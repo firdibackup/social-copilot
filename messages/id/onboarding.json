@@ -179,7 +179,8 @@
         "title": "Instagram sedang susah dibaca",
         "hint": "Profilnya belum bisa kami baca sekarang. Kamu tetap bisa lanjut dengan username ini, lalu menulis nama brand-mu sendiri."
       },
-      "keep": "Lanjut dengan @{username}"
+      "keep": "Lanjut dengan @{username}",
+      "searching": "Masih mencari akunmu di Instagram…"
     },
     "brand": {
       "title": "Ceritakan brand kamu",
@@ -209,6 +210,10 @@
         "en": "English",
         "mixed": "Campuran"
       }
+    },
+    "style": {
+      "title": "Gaya desain seperti apa yang kamu mau?",
+      "hint": "Jadi acuan font dan layout kontenmu. Warnanya tetap mengikuti warna brand-mu. Bisa diubah kapan saja di halaman Brand."
     },
     "posts": {
       "title": "Berapa post per minggu?",
@@ -246,7 +251,7 @@
     },
     "referral": {
       "title": "Tahu Carousely dari mana?",
-      "hint": "Satu pertanyaan terakhir, biar kami tahu cara menjangkau orang sepertimu."
+      "hint": "Biar kami tahu cara menjangkau orang sepertimu."
     },
     "logo": {
       "title": "Ini logo brand-mu?",

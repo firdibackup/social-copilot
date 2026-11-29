@@ -179,7 +179,8 @@
         "title": "Instagram is hard to read right now",
         "hint": "We can't read the profile right now. You can still continue with this username and type your brand's name yourself."
       },
-      "keep": "Continue with @{username}"
+      "keep": "Continue with @{username}",
+      "searching": "Still looking for your Instagram account…"
     },
     "brand": {
       "title": "Tell us about your brand",
@@ -209,6 +210,10 @@
         "en": "English",
         "mixed": "Mixed"
       }
+    },
+    "style": {
+      "title": "What design style do you want?",
+      "hint": "It sets the fonts and layout of your content. The colours still follow your brand colours. You can change it any time on the Brand page."
     },
     "posts": {
       "title": "How many posts a week?",
@@ -246,7 +251,7 @@
     },
     "referral": {
       "title": "Where did you hear about Carousely?",
-      "hint": "One last question, so we know how to reach people like you."
+      "hint": "So we know how to reach people like you."
     },
     "logo": {
       "title": "Is this your brand's logo?",
