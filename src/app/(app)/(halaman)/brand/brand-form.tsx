@@ -46,7 +46,7 @@ import {
   type VisualResult,
   type WebsiteSuggestions,
 } from './actions'
-import { ReferencesShortcut, useBrandTab } from './brand-tabs'
+import { useBrandTab } from './brand-tabs'
 
 export const LABEL = 'block space-y-1 text-sm font-medium text-zinc-900'
 export const FIELD =
@@ -177,7 +177,6 @@ export function BrandForm({ kit, references, instagramUsername, visualLimit }: B
       </div>
 
       <div hidden={tab !== 'visual'} className="space-y-6">
-      <ReferencesShortcut />
       <Section title={t('brandForm.text12')}>
         <div className="space-y-2">
           <p className="text-sm font-medium text-zinc-900">{t('fields.designStyle')}</p>

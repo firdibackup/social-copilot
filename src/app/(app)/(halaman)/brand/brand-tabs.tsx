@@ -9,10 +9,10 @@ export type BrandTab = (typeof BRAND_TABS)[number]
 
 const isBrandTab = (value: unknown): value is BrandTab => typeof value === 'string' && (BRAND_TABS as readonly string[]).includes(value)
 
-const TabContext = createContext<{ tab: BrandTab; open: (tab: BrandTab) => void; referenceCount: number }>({ tab: 'referensi', open: () => {}, referenceCount: 0 })
+const TabContext = createContext<BrandTab>('referensi')
 
 /** The tab the Brand page shows; the brand form hides the sections of the other tabs but keeps their edits. */
-export const useBrandTab = () => useContext(TabContext).tab
+export const useBrandTab = () => useContext(TabContext)
 
 const ICONS = { referensi: Images, visual: Palette, strategi: PenLine }
 
@@ -34,20 +34,20 @@ export function BrandTabs({ initial, referenceCount, children }: { initial: stri
   }
 
   return (
-    <TabContext.Provider value={{ tab, open, referenceCount }}>
-      <div role="tablist" aria-label={t('label')} className="sticky top-0 z-20 grid grid-cols-3 gap-1 rounded-xl border border-zinc-200 bg-white/95 p-1 shadow-sm backdrop-blur sm:inline-grid sm:grid-cols-[repeat(3,auto)]">
+    <TabContext.Provider value={tab}>
+      <div role="tablist" aria-label={t('label')} className="sticky top-0 z-20 grid grid-cols-3 gap-1 rounded-xl border border-hairline bg-zinc-100/95 p-1 backdrop-blur sm:inline-grid sm:grid-cols-[repeat(3,auto)]">
         {BRAND_TABS.map((key) => {
           const Icon = ICONS[key]
           const selected = tab === key
           return (
             <button key={key} type="button" role="tab" id={`tab-${key}`} aria-selected={selected} aria-controls={`panel-${key}`} onClick={() => open(key)}
-              className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-center text-xs leading-tight font-medium transition-colors sm:gap-2 sm:px-4 sm:text-sm ${
-                selected ? 'bg-zinc-900 text-white' : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900'
+              className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-center text-xs leading-tight transition-colors sm:gap-2 sm:px-4 sm:text-sm ${
+                selected ? 'bg-white font-semibold text-accent shadow-[0_1px_2px_rgb(43_33_160/0.08)]' : 'font-medium text-ink-muted hover:bg-white/70 hover:text-ink'
               }`}>
               <Icon size={16} aria-hidden="true" className="hidden sm:block" />
               {t(key)}
               {key === 'referensi' && (
-                <span className={`rounded-full px-1.5 text-xs ${selected ? 'bg-white/20 text-white' : 'bg-accent-soft text-accent'}`}>{referenceCount}</span>
+                <span className={`rounded-full px-1.5 text-xs ${selected ? 'bg-accent text-white' : 'bg-accent-soft text-accent'}`}>{referenceCount}</span>
               )}
             </button>
           )
@@ -64,22 +64,6 @@ export function BrandTabPanel({ tab, children }: { tab: BrandTab; children: Reac
   return (
     <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} hidden={current !== tab} className="space-y-10">
       {children}
-    </div>
-  )
-}
-
-/** On the Visual tab: the references decide the look more than the kit, so they are one click away. */
-export function ReferencesShortcut() {
-  const t = useTranslations('brand.tabs')
-  const { open, referenceCount } = useContext(TabContext)
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-accent/30 bg-accent-soft/40 px-4 py-3">
-      <p className="text-sm text-zinc-700">{t('shortcutText', { count: referenceCount })}</p>
-      <button type="button" onClick={() => { open('referensi'); window.scrollTo({ top: 0, behavior: 'smooth' }) }}
-        className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-zinc-800">
-        <Images size={15} aria-hidden="true" />
-        {t('shortcutButton')}
-      </button>
     </div>
   )
 }
