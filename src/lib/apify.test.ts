@@ -11,6 +11,7 @@ import {
   profilePostsInput,
   readCachedCompetitors,
   readCompetitors,
+  readProfileCaptions,
   readProfilePosts,
   saveCachedCompetitors,
   USERNAME_CACHE_TTL_MS,
@@ -188,6 +189,28 @@ describe('readProfilePosts', () => {
 
   it('asks the actor for one profile’s posts', () => {
     expect(profilePostsInput('kopi')).toEqual({ directUrls: ['https://www.instagram.com/kopi/'], resultsType: 'posts', resultsLimit: 24 })
+  })
+})
+
+describe('readProfileCaptions', () => {
+  it('reads the profile’s followers and every recent caption, Reels included', () => {
+    const items = [{ error: 'not found' }, {
+      username: 'Kopi', followersCount: 1200, latestPosts: [
+        { type: 'Video', caption: 'Cerita barista', url: 'https://www.instagram.com/p/a/', likesCount: 40, commentsCount: 3 },
+        { type: 'Sidecar', caption: 'Tips seduh', url: 'http://insecure', likesCount: null },
+        'rusak',
+      ],
+    }]
+    expect(readProfileCaptions(items, 'kopi')).toEqual({ followers: 1200, posts: [
+      { permalink: 'https://www.instagram.com/p/a/', caption: 'Cerita barista', likes: 40, comments: 3 },
+      { permalink: null, caption: 'Tips seduh', likes: null, comments: null },
+    ] })
+  })
+
+  it('is null without that profile', () => {
+    expect(readProfileCaptions([{ error: 'not found' }], 'kopi')).toBeNull()
+    expect(readProfileCaptions([{ username: 'lain', latestPosts: [] }], 'kopi')).toBeNull()
+    expect(readProfileCaptions(null, 'kopi')).toBeNull()
   })
 })
 

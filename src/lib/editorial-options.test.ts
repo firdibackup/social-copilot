@@ -1,18 +1,19 @@
 import { describe, expect, it } from 'vitest'
-import { canRequest, editorialGuide, parseUsername, pickCarousels, pickExamples, readChoice, readExample, REQUEST_COOLDOWN_MS, type EditorialExample } from './editorial-options'
+import { canRequest, editorialGuide, MAX_EXAMPLES, parseUsername, pickExamples, pickPosts, readChoice, readExample, readExamples, REQUEST_COOLDOWN_MS, type EditorialExample } from './editorial-options'
 
-const post = (likes: number | null, slides = 5, comments: number | null = 0) => ({ permalink: `p${likes}`, caption: '', images: Array(slides).fill('https://cdn/x.jpg'), likes, comments })
+const written = 'Tiga hal yang sering dilupakan pembeli rumah pertama sebelum akad, dan cara menghindarinya.'
+const post = (likes: number | null, caption = written, comments: number | null = 0) => ({ permalink: `p${likes}`, caption, likes, comments })
 
-describe('pickCarousels', () => {
-  it('takes the best carousels of three slides or more, with their lift against the typical one', () => {
-    const picked = pickCarousels([post(10), post(500, 2), post(40), post(20, 4, 5), post(5)], 2)
+describe('pickPosts', () => {
+  it('takes the best written captions of any post type, with their lift against the typical one', () => {
+    const picked = pickPosts([post(10), post(500, 'Promo! #rumah #kpr #promo #diskon #serpong #properti #hunian'), post(40), post(20, written, 5), post(5)], 2)
     expect(picked.map((item) => item.permalink)).toEqual(['p40', 'p20'])
-    // Scores 10, 40, 30 and 5: the typical carousel scores 20.
+    // Scores 10, 40, 30 and 5: the typical post scores 20. The hashtag-only caption is not read.
     expect(picked.map((item) => item.lift)).toEqual([2, 1.5])
   })
 
   it('keeps the newest without counts', () => {
-    expect(pickCarousels([post(null), post(null)], 1)).toEqual([expect.objectContaining({ permalink: 'pnull', lift: null })])
+    expect(pickPosts([post(null), post(null)], 1)).toEqual([expect.objectContaining({ permalink: 'pnull', lift: null })])
   })
 })
 
@@ -20,7 +21,15 @@ describe('reading the AI', () => {
   it('keeps a reading with a hook, two steps and a pattern', () => {
     expect(readExample({ hook: 'Angka + kesalahan', structure: ['Masalah', 'Solusi'], pattern: 'Bayar hook di slide 2' })).toMatchObject({ structure: ['Masalah', 'Solusi'] })
     expect(readExample({ hook: 'x', structure: ['a'], pattern: 'y' })).toBeNull()
-    expect(readExample({ educational: false, hook: 'Angka', structure: ['a', 'b'], pattern: 'y' })).toBeNull()
+  })
+
+  it('ties each reading to the caption it names, once, up to the limit', () => {
+    const posts = pickPosts([post(30), post(20), post(10)])
+    const reading = (number: unknown) => ({ post: number, angle: 'Ide', hook: 'Pertanyaan', structure: ['Masalah', 'Jalan keluar'], pattern: 'Jawab di kalimat kedua' })
+    const examples = readExamples({ examples: [reading(2), reading(2), reading(9), reading('1'), { post: 3, hook: 'x' }, reading(1)] }, posts)
+    expect(examples.map((example) => [example.permalink, example.likes, example.lift])).toEqual([['p20', 20, 1], ['p30', 30, 1.5]])
+    expect(readExamples({ examples: Array.from({ length: 9 }, (_, index) => reading(index + 1)) }, pickPosts(Array.from({ length: 9 }, (_, index) => post(index))))).toHaveLength(MAX_EXAMPLES)
+    expect(readExamples(null, posts)).toEqual([])
   })
 
   it('accepts only a username it offered', () => {
@@ -38,7 +47,7 @@ describe('reading the AI', () => {
 })
 
 const example = (angle: string, lift: number | null): EditorialExample => ({
-  permalink: null, likes: 10, comments: 2, lift, slides: 5, hook: 'Pertanyaan', structure: ['Masalah', 'Langkah'], angle, benefit: '', cta: 'Simpan', pattern: 'Bayar hook cepat',
+  permalink: null, likes: 10, comments: 2, lift, hook: 'Pertanyaan', structure: ['Masalah', 'Langkah'], angle, benefit: '', cta: 'Simpan', pattern: 'Bayar hook cepat',
 })
 
 describe('using the examples', () => {
@@ -53,6 +62,7 @@ describe('using the examples', () => {
     expect(guide).toContain('fakta dan suara brand ini, lalu permintaan owner, baru pola ini')
     expect(guide).toContain('Jangan salin kalimatnya')
     expect(guide).toContain('publik: 10 suka, 2 komentar')
+    expect(guide).toContain('Ide konten: tips')
     expect(editorialGuide('kopi.a', [])).toBe('')
   })
 
