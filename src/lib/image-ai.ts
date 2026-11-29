@@ -53,10 +53,18 @@ interface ImageContext {
 /**
  * A reference gives its layout to the role it is labelled for. An Umum one (`single`, or unlabelled) gives it only
  * to a cover or a one-image post; other slides take just its style, so they don't come out looking like covers.
+ * A template is always the one for the slide's role.
  */
 const givesLayout = (image: PromptImage, role: SlideRole | null) =>
-  image.kind === 'reference' &&
-  ((image.label !== undefined && image.label !== 'single') || role === null || role === 'cover')
+  image.kind === 'example' ||
+  (image.kind === 'reference' &&
+    ((image.label !== undefined && image.label !== 'single') || role === null || role === 'cover'))
+
+/**
+ * A design the owner chose: their own reference, or a Carousely template (a pack from the Acuan panel). It decides
+ * the slide's layout, type and look; only the brand's colours and the owner's design rules come before it.
+ */
+const isChosenDesign = (image: PromptImage) => image.kind === 'reference' || image.kind === 'example'
 
 /** What a reference the owner chose gives a slide besides its layout. */
 const referenceLook = (hasBrandColors: boolean) =>
@@ -83,8 +91,7 @@ function describeInputImage(image: PromptImage, index: number, context: ImageCon
       return `${name} is an image the owner attached, with this instruction for this slide: "${image.note ?? ''}". Follow it; where it conflicts with the other images or the layout described below, the instruction wins. If the instruction doesn’t say how, decide from the image: a finished design or post means follow its layout and style; a photo of a product, place or person means show it in this slide.`
     case 'example': {
       const slide = context.role ? EXAMPLE_SLIDES[context.role] : 'post'
-      const colours = context.colors ? ', and use the brand colours below instead of its colours' : ''
-      return `${name} is an example ${slide} in this design style: follow its layout: where the text sits, text size and hierarchy, panels, cards and graphic elements, framing and composition. It belongs to another brand: do not copy its words, logo, brand name, people or products${colours}.`
+      return `${name} is the ${slide} of the design template chosen for this post: match it. Copy its layout for this slide (where the text and photo sit, whether the text is set over the photo or on a panel, text size and hierarchy, panels, cards, lines and graphic elements, framing and composition) and its look (${referenceLook(context.colors)}). It belongs to another brand: do not copy its words, logo, brand name, people or products.`
     }
     case 'product':
       return `${name} is the owner's real photo${image.note ? ` of "${image.note}"` : ''} (a product, place or person): show this exact one in the scene and preserve its shape, colour, materials, packaging, label and visible branding exactly. Do not redesign it or replace it with a generic one.`
@@ -138,8 +145,15 @@ export const TYPOGRAPHY_RULES = [
   'Clear hierarchy with generous line spacing, and at least 8% margin from every edge.',
 ].join(' ')
 
+/** TYPOGRAPHY_RULES for a slide that follows a chosen design: where and how text sits is the design's. */
+const CHOSEN_TYPOGRAPHY_RULES = [
+  'Typography: crisp and professional; draw the fonts at their normal proportions, never condensed, squashed or distorted.',
+  'Keep every word legible at phone size: where the design sets text over a photo, keep that placement and give the text enough contrast with the photo behind it.',
+  'No effects on letters that the design does not have; at least 6% margin from every edge.',
+].join(' ')
+
 /**
- * Every layout keeps to these, whatever the reference or style: text in a column beside a photo got cut off in the
+ * Every layout without a chosen design keeps to these: text in a column beside a photo got cut off in the
  * feed, and photos ran off the edges.
  */
 export const LAYOUT_RULES = [
@@ -202,8 +216,8 @@ export function buildImagePrompt(
   lines.push(`Scene: ${input.scene}`)
   const context: ImageContext = { role, colors: (brand?.colors.length ?? 0) > 0 }
   lines.push(...images.map((image, index) => describeInputImage(image, index, context)))
-  // A reference the owner chose for this post: it decides the look of the slide, whichever part it lends the layout to.
-  const ruled = images.some((image) => image.kind === 'reference')
+  // A design the owner chose for this post: it decides the look of the slide, whichever part it lends the layout to.
+  const ruled = images.some(isChosenDesign)
   if (ruled) {
     lines.push(REFERENCE_RULES)
     if (context.colors) lines.push('Colour exception: use the brand colours below instead of the reference palette for backgrounds, graphic elements and text. Preserve the reference layout and typography, and do not recolour real products, people or logos.')
@@ -252,7 +266,8 @@ export function buildImagePrompt(
       )
       lines.push(TEXT_IN_FULL)
       if (role === 'isi' && !ownLayout) lines.push(TEXT_LEADS)
-      lines.push(TYPOGRAPHY_RULES)
+      // A chosen design may set text over a photo: the generic "text on a plain panel" rule would undo its layout.
+      lines.push(ruled ? CHOSEN_TYPOGRAPHY_RULES : TYPOGRAPHY_RULES)
     }
   } else {
     lines.push('Text: none. No words, letters, numbers, captions or watermarks, and no logos.')
