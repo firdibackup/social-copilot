@@ -2,13 +2,13 @@ import 'server-only'
 import { randomUUID } from 'node:crypto'
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import type { ReferenceLabel } from './brand-options'
+import type { ReferenceLabel, SlideRole } from './brand-options'
 import type { DesignStyleId } from './design-styles'
 import { describeError } from './errors'
 import { isUuid } from './params'
 import { toReferenceDataUrl } from './slide-image'
 import { db, unwrap } from './supabase'
-import { cleanStyles, type BankTemplate, type DesignTemplate, type TemplateStatus } from './template-options'
+import { cleanStyles, groupPacks, type BankTemplate, type DesignTemplate, type TemplatePack, type TemplateStatus } from './template-options'
 
 const BUCKET = 'templates'
 const VIEW_URL_TTL_SECONDS = 60 * 60
@@ -208,10 +208,32 @@ export async function deleteTemplate(id: string): Promise<void> {
 
 /** Every active, analysed template with its styles: Otomatis picks per role from it (see chooseRoleTemplates). */
 export async function listTemplateBank(): Promise<BankTemplate[]> {
-  const rows: { id: string; label: ReferenceLabel; styles: unknown }[] = unwrap(
-    await db().from('design_templates').select('id, label, styles').eq('status', 'ready').eq('active', true),
+  const rows: { id: string; label: ReferenceLabel; styles: unknown; note: string }[] = unwrap(
+    await db().from('design_templates').select('id, label, styles, note').eq('status', 'ready').eq('active', true),
   )
-  return rows.map(({ id, label, styles }) => ({ id, label, styles: cleanStyles(styles) }))
+  return rows.map(({ id, label, styles, note }) => ({ id, label, styles: cleanStyles(styles), note }))
+}
+
+/** A pack as the Acuan panel shows it: its slides' images, signed for an hour. Never logged. */
+export interface ShownPack extends TemplatePack {
+  urls: Record<SlideRole, string>
+}
+
+/** Every complete template pack (see groupPacks), with links to show its cover, inner slide and CTA. */
+export async function listTemplatePacks(): Promise<ShownPack[]> {
+  // One read with the file paths: an id list of every pack's templates would be too long for the request URL.
+  const rows: { id: string; label: ReferenceLabel; styles: unknown; note: string; storage_path: string }[] = unwrap(
+    await db().from('design_templates').select('id, label, styles, note, storage_path').eq('status', 'ready').eq('active', true),
+  )
+  const packs = groupPacks(rows.map(({ id, label, styles, note }) => ({ id, label, styles: cleanStyles(styles), note })))
+  const paths = new Map(rows.map((row) => [row.id, row.storage_path]))
+  const used = packs.flatMap((pack) => Object.values(pack.templates).map((id) => paths.get(id) ?? ''))
+  const urls = await signUrls(used)
+  const url = (id: string) => urls.get(paths.get(id) ?? '') ?? ''
+  return packs.map((pack) => ({
+    ...pack,
+    urls: { cover: url(pack.templates.cover), isi: url(pack.templates.isi), cta: url(pack.templates.cta) },
+  }))
 }
 
 /**

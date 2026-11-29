@@ -154,7 +154,8 @@
     "message67": "Tersimpan",
     "square": "Persegi 1:1",
     "portrait": "Portrait 4:5",
-    "trialCost": "Gratis: sisa {left} konten"
+    "trialCost": "Gratis: sisa {left} konten",
+    "acuanAside": "Acuan desain"
   },
   "contentList": {
     "message1": "Carousel {v0} slide",
@@ -305,6 +306,26 @@
     "message17": "Batal",
     "message18": "Geser slide ke depan",
     "message19": "Geser slide ke belakang"
+  },
+  "acuan": {
+    "title": "Acuan desain",
+    "hint": "Konten baru mengikuti 1 acuan: cover, isi, dan CTA. Warna tetap dari brand-mu.",
+    "loading": "Memuat acuan…",
+    "none": "Tanpa acuan: AI mendesain sendiri dari brand kit.",
+    "without": "Buat tanpa acuan",
+    "failed": "Acuan belum bisa dimuat.",
+    "retry": "Coba lagi",
+    "add": "Tambah acuan",
+    "mine": "Acuanmu ({count})",
+    "templates": "Template Carousely ({count})",
+    "mineEmpty": "Belum ada. Tambah dari unggahan, grid, Instagram-mu, atau akun lain.",
+    "slides": "{count} gambar",
+    "search": "Cari template",
+    "style": "Gaya desain",
+    "allStyles": "Semua gaya",
+    "noTemplates": "Tidak ada template yang cocok.",
+    "chip": "Acuan:",
+    "close": "Tutup"
   },
   "referencePicker": {
     "message1": "Referensi belum bisa dimuat. Coba lagi.",

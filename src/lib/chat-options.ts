@@ -19,6 +19,7 @@ import { wibDateKey } from './format'
 import { AUTO_PRODUCT, AUTO_REFERENCE } from './content-options'
 import { isTextDensity, type TextDensity } from './density-options'
 import { isUuid } from './params'
+import { isPackReference } from './template-options'
 
 /**
  * Mimo costs no credits; these cap it per WIB day through the atomic `sigap_daily_usage` counter. A script it
@@ -190,7 +191,7 @@ export type BulkState = 'proposed' | 'starting' | 'started' | 'cancelled'
 export interface BulkSettings {
   density: TextDensity
   productGroupId: string | null
-  /** Design the slides follow: AUTO_REFERENCE (all of the account's references), one group's id, or null for none. */
+  /** Design the slides follow: AUTO_REFERENCE (see startingReference), one group's id, a template pack, or null for none. */
   referenceId?: string | null
 }
 
@@ -202,7 +203,7 @@ export function parseBulkSettings(value: unknown, locale: Locale = 'id'): { sett
   if (productGroupId !== null && productGroupId !== AUTO_PRODUCT && !isUuid(productGroupId)) {
     return { error: t('productMissing') }
   }
-  if (referenceId !== null && referenceId !== AUTO_REFERENCE && !isUuid(referenceId)) return { error: t('referenceMissing') }
+  if (referenceId !== null && referenceId !== AUTO_REFERENCE && !isUuid(referenceId) && !isPackReference(referenceId)) return { error: t('referenceMissing') }
   return { settings: { density, productGroupId, referenceId } }
 }
 

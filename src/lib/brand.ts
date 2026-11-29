@@ -397,17 +397,19 @@ export async function removeLogo(userId: string, accountId: string): Promise<voi
 export async function listReferenceOptions(userId: string, accountId: string): Promise<ReferenceOption[]> {
   const rows = unwrap(await db()
     .from('brand_references')
-    .select('id, source_label, description, brand_reference_images(id)')
+    .select('id, source, source_label, description, brand_reference_images(id)')
     .eq('user_id', userId)
     .eq('account_id', accountId)
     .order('created_at', { ascending: false })) as {
       id: string
+      source: string
       source_label: string
       description: string
       brand_reference_images: { id: string }[]
     }[]
   return rows.map((row, index) => ({
     id: row.id,
+    source: row.source,
     label: [row.source_label, row.description].filter(Boolean).join(' · ') || `Referensi ${index + 1}`,
     slideCount: row.brand_reference_images.length,
   }))

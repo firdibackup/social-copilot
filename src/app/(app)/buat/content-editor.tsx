@@ -27,7 +27,6 @@ import {
   DEFAULT_SLIDES,
   MAX_SLIDES,
   type ProductOption,
-  type ReferenceOption,
 } from '@/lib/content-options'
 import { DENSITY_ORDER, isTextDensity, type TextDensity } from '@/lib/density-options'
 import type { Slot } from '@/lib/format'
@@ -52,7 +51,7 @@ import { MoreMenu } from './more-menu'
 import { PhotoPicker } from './photo-picker'
 import { PlatformDialog, type ThreadsLink } from './platform-dialog'
 import { PostMockup, type SlideItem, type SlideView } from './post-mockup'
-import { ReferencePicker } from './reference-picker'
+import { AcuanPanel, ReferencePicker, useAcuan } from './reference-picker'
 import { ScheduleButton } from './schedule-button'
 import { formatScript, useScriptText } from './script-text'
 import { ThreadsEditor, type StoredItem } from './threads-editor'
@@ -96,7 +95,8 @@ interface ContentEditorProps {
   /** The account's text density from Pengaturan, which a new post starts with. */
   defaultDensity: TextDensity
   products: ProductOption[]
-  references: ReferenceOption[]
+  /** The connected Instagram account, whose posts the Acuan panel can add as references; null without one. */
+  ownInstagram: string | null
   hasLogo: boolean
   /** Credits left in the period; null when they couldn't be read (the server still checks). */
   credits: number | null
@@ -144,7 +144,7 @@ export function ContentEditor({
   account,
   defaultDensity,
   products,
-  references,
+  ownInstagram,
   hasLogo,
   credits,
   trial,
@@ -227,6 +227,10 @@ export function ContentEditor({
   const [slideCount, setSlideCount] = useState(DEFAULT_SLIDES)
   const [format, setFormat] = useState<ImageFormat>('4:5')
   const [referenceId, setReferenceId] = useState(AUTO_REFERENCE)
+  // A new Instagram post shows its Acuan: the panel beside the editor, or a chip on a narrow screen.
+  const showAcuan = post === null && platform === 'instagram'
+  const acuan = useAcuan(referenceId, setReferenceId, showAcuan)
+  const acuanProps = { acuan, value: referenceId, onChange: setReferenceId, instagramUsername: ownInstagram, labelCredits: TASK_CREDITS.reference_labels }
   const [density, setDensity] = useState<TextDensity>(defaultDensity)
   // On when the brand has a logo: it is stamped at the place and size of Brand › Logo, the same on every slide.
   const [includeLogo, setIncludeLogo] = useState(hasLogo)
@@ -625,7 +629,7 @@ export function ContentEditor({
           ))}
         </select>
       </label>
-      {references.length > 0 && <ReferencePicker references={references} value={referenceId} onChange={setReferenceId} />}
+      <ReferencePicker {...acuanProps} className="lg:hidden" />
       <label
         className={CHIP}
         title={
@@ -738,7 +742,7 @@ export function ContentEditor({
     <p className="text-[13px] text-ink-muted">{t('message43')}</p>
   )
 
-  return (
+  const main = (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-3 md:px-8">
         <div className="mx-auto flex max-w-[680px] flex-col gap-4 pb-6">
@@ -1009,6 +1013,15 @@ export function ContentEditor({
           }}
         />
       )}
+    </div>
+  )
+  if (!showAcuan) return main
+  return (
+    <div className="flex min-h-0 flex-1">
+      {main}
+      <aside aria-label={t('acuanAside')} className="hidden w-80 shrink-0 overflow-y-auto border-l border-hairline bg-zinc-50/60 p-4 [scrollbar-width:thin] lg:block">
+        <AcuanPanel {...acuanProps} />
+      </aside>
     </div>
   )
 }

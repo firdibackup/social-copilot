@@ -8,7 +8,7 @@ import { getAccountIdea } from './ideas'
 import { createContentPost } from './posts'
 import { db } from './supabase'
 import { contentAttemptActive, GenerationCancelled } from './generation-cancellation'
-import { getBrandVisual, listReferencePool } from './brand'
+import { getBrandVisual, listReferenceOptions, listReferencePool } from './brand'
 import { listTemplateBank } from './templates'
 
 vi.mock('./ai', () => ({ loadAccountBrandContext: vi.fn(), aiErrorMessage: () => 'AI gagal' }))
@@ -19,7 +19,7 @@ vi.mock('./generation-cancellation', async (original) => ({ ...(await original<t
 vi.mock('./ideas', () => ({ getAccountIdea: vi.fn() }))
 vi.mock('./posts', async (original) => ({ ...(await original<typeof import('./posts')>()), createContentPost: vi.fn() }))
 vi.mock('./supabase', async (original) => ({ ...(await original<typeof import('./supabase')>()), db: vi.fn() }))
-vi.mock('./brand', () => ({ getBrandVisual: vi.fn(), listReferencePool: vi.fn() }))
+vi.mock('./brand', () => ({ getBrandVisual: vi.fn(), listReferenceOptions: vi.fn(), listReferencePool: vi.fn() }))
 vi.mock('./templates', () => ({ listTemplateBank: vi.fn() }))
 
 const rpc = vi.fn()
@@ -141,7 +141,59 @@ describe('durable content worker', () => {
       ])
     })
 
-    it('follows the template bank for Otomatis, in the style guessed from the kit, never the imported posts', async () => {
+    const PARKSPRING = { name: 'Parkspring', category: 'Perumahan tapak modern', visualStyle: '', colors: [], headingFont: '', bodyFont: '', designStyle: '' }
+
+    it('starts an unchosen Acuan from an own Instagram carousel, never a single photo', async () => {
+      const carousel = '22222222-2222-4222-8222-222222222222'
+      vi.mocked(getBrandVisual).mockResolvedValue(PARKSPRING)
+      vi.mocked(listReferenceOptions).mockResolvedValue([
+        { id: '33333333-3333-4333-8333-333333333333', label: 'Foto', source: 'instagram', slideCount: 1 },
+        { id: carousel, label: 'Carousel', source: 'instagram', slideCount: 3 },
+      ])
+      vi.mocked(listReferencePool).mockResolvedValue([
+        { id: 'r-cover', position: 0, label: 'cover' }, { id: 'r-isi', position: 1, label: 'isi' }, { id: 'r-cta', position: 2, label: 'cta' },
+      ])
+
+      await processContentJob({ ...job, kind: 'content', payload: { request } })
+
+      expect(listReferencePool).toHaveBeenCalledWith('owner', 'instagram', carousel)
+      expect(referencesOf().map((slide: { referenceImageId: string | null }) => slide.referenceImageId)).toEqual(['r-cover', 'r-isi', 'r-cta'])
+    })
+
+    it('takes every slide from one template pack of the brand style when there is no own carousel', async () => {
+      const note = 'Canva: Blue Tips (https://www.canva.com/templates/EAHPtg5PCL8-blue-tips/)'
+      vi.mocked(getBrandVisual).mockResolvedValue(PARKSPRING)
+      vi.mocked(listReferenceOptions).mockResolvedValue([])
+      vi.mocked(listTemplateBank).mockResolvedValue([
+        { id: 'pack-cover', label: 'cover', styles: ['profesional'], note },
+        { id: 'pack-isi', label: 'isi', styles: ['profesional'], note },
+        { id: 'pack-cta', label: 'cta', styles: ['profesional'], note },
+        { id: 'pro-cover', label: 'cover', styles: ['profesional'] },
+      ])
+
+      await processContentJob({ ...job, kind: 'content', payload: { request } })
+
+      expect(referencesOf().map((slide: { example: string | null }) => slide.example)).toEqual(['pack-cover', 'pack-isi', 'pack-cta'])
+      expect(listReferencePool).not.toHaveBeenCalled()
+    })
+
+    it('follows a pack the owner picked, and refuses one that is gone', async () => {
+      const note = 'Canva: Blue Tips (https://www.canva.com/templates/EAHPtg5PCL8-blue-tips/)'
+      vi.mocked(listTemplateBank).mockResolvedValue([
+        { id: 'pack-cover', label: 'cover', styles: ['profesional'], note },
+        { id: 'pack-isi', label: 'isi', styles: ['profesional'], note },
+        { id: 'pack-cta', label: 'cta', styles: ['profesional'], note },
+      ])
+
+      await processContentJob({ ...job, kind: 'content', payload: { request: { ...request, referenceId: 'pack:EAHPtg5PCL8' } } })
+      expect(referencesOf().map((slide: { example: string | null }) => slide.example)).toEqual(['pack-cover', 'pack-isi', 'pack-cta'])
+
+      await processContentJob({ ...job, kind: 'content', payload: { request: { ...request, referenceId: 'pack:EAHGiarytTc' } } })
+      expect(failContentJob).toHaveBeenLastCalledWith(expect.anything(), 'Template desain tidak ditemukan. Pilih acuan lain.')
+    })
+
+    it('falls back to a template per role of the style guessed from the kit when there is no pack', async () => {
+      vi.mocked(listReferenceOptions).mockResolvedValue([])
       vi.mocked(getBrandVisual).mockResolvedValue({ name: 'Parkspring', category: 'Perumahan tapak modern', visualStyle: '', colors: [], headingFont: '', bodyFont: '', designStyle: '' })
 
       await processContentJob({ ...job, kind: 'content', payload: { request } })

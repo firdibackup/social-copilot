@@ -154,7 +154,8 @@
     "message67": "Saved",
     "square": "Square 1:1",
     "portrait": "Portrait 4:5",
-    "trialCost": "Free: {left} posts left"
+    "trialCost": "Free: {left} posts left",
+    "acuanAside": "Design reference"
   },
   "contentList": {
     "message1": "{v0}-slide carousel",
@@ -305,6 +306,26 @@
     "message17": "Cancel",
     "message18": "Move slide earlier",
     "message19": "Move slide later"
+  },
+  "acuan": {
+    "title": "Design reference",
+    "hint": "A new post follows 1 reference: cover, content and CTA. Colours still come from your brand.",
+    "loading": "Loading references…",
+    "none": "No reference: the AI designs from your brand kit.",
+    "without": "Make it without a reference",
+    "failed": "References couldn't be loaded.",
+    "retry": "Try again",
+    "add": "Add a reference",
+    "mine": "Yours ({count})",
+    "templates": "Carousely templates ({count})",
+    "mineEmpty": "None yet. Add one from an upload, a grid, your Instagram or another account.",
+    "slides": "{count} images",
+    "search": "Search templates",
+    "style": "Design style",
+    "allStyles": "All styles",
+    "noTemplates": "No matching templates.",
+    "chip": "Reference:",
+    "close": "Close"
   },
   "referencePicker": {
     "message1": "Couldn't load references. Try again.",

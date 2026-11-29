@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { pickFirst, type Picker } from './brand-options'
-import { chooseRoleTemplates, cleanStyles, parseTemplateEdit, planTemplates, templateCoverage, type BankTemplate } from './template-options'
+import { chooseRoleTemplates, cleanStyles, groupPacks, isPackReference, packIdOf, packReference, packTemplates, parseTemplateEdit, planTemplates, startingReference, templateCoverage, type BankTemplate } from './template-options'
 
 const BANK: BankTemplate[] = [
   { id: 'pro-cover-1', label: 'cover', styles: ['profesional'] },
@@ -81,5 +81,62 @@ describe('parseTemplateEdit', () => {
       error: 'Gaya tidak dikenal.',
     })
     expect(parseTemplateEdit({ label: 'toString' }, ['tech'])).toHaveProperty('error')
+  })
+})
+
+describe('template packs', () => {
+  const canva = (id: string, title = 'Beige Tips Instagram Carousel') => `Canva: ${title} (https://www.canva.com/templates/${id}-beige-tips/)`
+  const bank: BankTemplate[] = [
+    { id: 'a-cover', label: 'cover', styles: ['minimalis'], note: canva('EAGzC86wtGA') },
+    { id: 'a-isi', label: 'isi', styles: ['minimalis'], note: canva('EAGzC86wtGA') },
+    { id: 'a-isi-2', label: 'isi', styles: ['minimalis'], note: canva('EAGzC86wtGA') },
+    { id: 'a-cta', label: 'cta', styles: ['minimalis'], note: `${canva('EAGzC86wtGA')} [hires]` },
+    { id: 'b-cover', label: 'cover', styles: ['bold'], note: canva('EAHGiarytTc') },
+    { id: 'b-cta', label: 'cta', styles: ['bold'], note: canva('EAHGiarytTc') },
+    { id: 'upload', label: 'cover', styles: ['bold'], note: '' },
+  ]
+
+  it('reads the source template from the import note', () => {
+    expect(packIdOf(canva('EAGzC86wtGA'))).toBe('EAGzC86wtGA')
+    expect(packIdOf('Template cover gaya bold nomor 01')).toBeNull()
+    expect(packIdOf(undefined)).toBeNull()
+  })
+
+  it('groups only complete sets, keeping the first template of each role', () => {
+    expect(groupPacks(bank)).toEqual([
+      { id: 'EAGzC86wtGA', style: 'minimalis', title: 'Beige Tips Instagram Carousel', templates: { cover: 'a-cover', isi: 'a-isi', cta: 'a-cta' } },
+    ])
+  })
+
+  it('gives every slide its role from the same pack, a single post the cover', () => {
+    const [pack] = groupPacks(bank)
+    expect(packTemplates(pack, ['cover', 'isi', 'isi', 'cta'])).toEqual(['a-cover', 'a-isi', 'a-isi', 'a-cta'])
+    expect(packTemplates(pack, [null])).toEqual(['a-cover'])
+  })
+
+  it('names a pack as a reference and refuses anything else', () => {
+    expect(isPackReference(packReference('EAGzC86wtGA'))).toBe(true)
+    expect(isPackReference('pack:../../etc')).toBe(false)
+    expect(isPackReference('EAGzC86wtGA')).toBe(false)
+  })
+})
+
+describe('startingReference', () => {
+  const packs = [{ id: 'MIN1234567', style: 'minimalis' as const }, { id: 'PRO1234567', style: 'profesional' as const }]
+
+  it('starts from an own Instagram carousel, never a single photo or another source', () => {
+    const groups = [
+      { id: 'photo', source: 'instagram', slideCount: 1 },
+      { id: 'upload', source: 'upload', slideCount: 3 },
+      { id: 'carousel', source: 'instagram', slideCount: 4 },
+    ]
+    expect(startingReference(groups, packs, 'minimalis', pickFirst)).toBe('carousel')
+  })
+
+  it('falls back to a pack of the brand style, then of its nearest style, then none', () => {
+    const photo = [{ id: 'photo', source: 'instagram', slideCount: 1 }]
+    expect(startingReference(photo, packs, 'minimalis', pickFirst)).toBe('pack:MIN1234567')
+    expect(startingReference([], packs.slice(1), 'minimalis', pickFirst)).toBe('pack:PRO1234567')
+    expect(startingReference([], [], 'minimalis', pickFirst)).toBe('')
   })
 })

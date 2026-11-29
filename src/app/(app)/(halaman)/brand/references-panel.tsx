@@ -60,9 +60,6 @@ interface ReferencesPanelProps {
 
 export function ReferencesPanel({ references, instagramUsername, labelCredits }: ReferencesPanelProps) {
   const t = useTranslations('brand')
-  const [picker, setPicker] = useState<'instagram' | 'other' | null>(null)
-  const [gridFile, setGridFile] = useState<File | null>(null)
-  const gridInput = useRef<HTMLInputElement>(null)
   useMissingPalettes(references)
 
   const room = MAX_REFERENCES - references.length
@@ -83,6 +80,44 @@ export function ReferencesPanel({ references, instagramUsername, labelCredits }:
           {t('referencesPanel.text3')}</p>
       </div>
 
+      <AddReferences room={room} permalinks={permalinks} instagramUsername={instagramUsername} labelCredits={labelCredits} />
+      {references.length === 0 ? (
+        <p className="rounded-xl border border-dashed border-zinc-300 p-8 text-center text-sm text-zinc-500">
+          {t('referencesPanel.text7')}</p>
+      ) : (
+        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {references.map((reference) => (
+            // The description changes when visual analysis runs; a new key picks it up in the card's state.
+            <ReferenceCard key={`${reference.id}:${reference.description}`} reference={reference} />
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
+
+/** Imported images arrive without a palette; the browser reads their pixels and saves one, then refreshes once. */
+/** Announced after references are added, so a panel outside Brand (Buat's Acuan) reloads its list. */
+export const REFERENCES_CHANGED = 'carousely:references-changed'
+const announceReferences = () => window.dispatchEvent(new Event(REFERENCES_CHANGED))
+
+interface AddReferencesProps {
+  /** How many more references fit in the gallery. */
+  room: number
+  /** Permalinks already in the gallery. */
+  permalinks: Set<string | null>
+  instagramUsername: string | null
+  labelCredits: number
+}
+
+/** The ways to add a reference: upload, cut a grid, own Instagram posts, another account's posts. */
+export function AddReferences({ room, permalinks, instagramUsername, labelCredits }: AddReferencesProps) {
+  const t = useTranslations('brand')
+  const [picker, setPicker] = useState<'instagram' | 'other' | null>(null)
+  const [gridFile, setGridFile] = useState<File | null>(null)
+  const gridInput = useRef<HTMLInputElement>(null)
+  return (
+    <>
       <div className="flex flex-wrap items-start gap-2">
         <UploadReferences disabled={room <= 0} />
         <input
@@ -146,22 +181,10 @@ export function ReferencesPanel({ references, instagramUsername, labelCredits }:
 
       {picker === 'instagram' && <OwnPosts room={room} imported={permalinks} onDone={() => setPicker(null)} />}
       {picker === 'other' && <OtherAccountPosts room={room} imported={permalinks} onDone={() => setPicker(null)} />}
-      {references.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-zinc-300 p-8 text-center text-sm text-zinc-500">
-          {t('referencesPanel.text7')}</p>
-      ) : (
-        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {references.map((reference) => (
-            // The description changes when visual analysis runs; a new key picks it up in the card's state.
-            <ReferenceCard key={`${reference.id}:${reference.description}`} reference={reference} />
-          ))}
-        </ul>
-      )}
-    </section>
+    </>
   )
 }
 
-/** Imported images arrive without a palette; the browser reads their pixels and saves one, then refreshes once. */
 function useMissingPalettes(references: BrandReference[]) {
   const router = useRouter()
   const started = useRef(new Set<string>())
@@ -226,7 +249,7 @@ function UploadReferences({ disabled }: { disabled: boolean }) {
     }
     setProgress(null)
     setErrors(failed)
-    if (uploaded > 0) router.refresh()
+    if (uploaded > 0) { router.refresh(); announceReferences() }
   }
 
   /**
@@ -298,7 +321,7 @@ function UploadReferences({ disabled }: { disabled: boolean }) {
     if (saved > 0 && (aiFailure || unread > 0)) {
       setNotice(aiFailure ? t('referencesPanel.groupUnreadAll', { v0: aiFailure }) : t('referencesPanel.groupUnread', { v0: unread }))
     }
-    if (saved > 0) router.refresh()
+    if (saved > 0) { router.refresh(); announceReferences() }
   }
 
   return (
@@ -513,6 +536,7 @@ function GridReferences({
     if (failure) return
     markAdded(tiles)
     router.refresh()
+    announceReferences()
     onDone()
   }
 
@@ -748,6 +772,7 @@ function PostPicker({ result, source, room, imported, onDone }: PostPickerProps)
       return
     }
     setErrors(response.failed)
+    announceReferences()
     if (response.failed.length === 0) onDone()
     else setSelected(new Set())
   }

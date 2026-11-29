@@ -45,7 +45,8 @@ import {
 } from '@/lib/chat-options'
 import { formatCreditShare } from '@/lib/billing-options'
 import { AUTO_PRODUCT, AUTO_REFERENCE, type ProductOption, type ReferenceOption } from '@/lib/content-options'
-import { ReferencePicker } from '../buat/reference-picker'
+import { ReferencePicker, useAcuan } from '../buat/reference-picker'
+import { TASK_CREDITS } from '@/lib/billing-options'
 import { DENSITY_ORDER, isTextDensity, type TextDensity } from '@/lib/density-options'
 import { BULLET, slideProblem, type ScriptSlide } from '@/lib/script-options'
 import { retryContentJobAction } from '../buat/content-actions'
@@ -561,6 +562,9 @@ function BulkPlanCard({ part, context }: { part: Extract<ChatPart, { type: 'bulk
   const { sessionId, messageId } = context
   const starting = part.state === 'starting'
   const editable = !starting && pending === null
+  const referenceValue = settings.referenceId === undefined ? AUTO_REFERENCE : settings.referenceId ?? ''
+  // Loaded only while the plan can still change: a chat keeps many old cards.
+  const acuan = useAcuan(referenceValue, (value) => setSettings((current) => ({ ...current, referenceId: value || null })), part.state === 'proposed')
 
   const totalShare = quotaShare(
     plan.reduce((sum, item) => sum + bulkItemCost(item, data?.rates), 0),
@@ -626,15 +630,10 @@ function BulkPlanCard({ part, context }: { part: Extract<ChatPart, { type: 'bulk
             </label>
             <div className="min-w-0 text-xs text-ink-muted">
               {t('design')}
-              {/* Buat's Acuan popup: every reference group with all its slides, so the owner sees the design first. */}
+              {/* Buat's Acuan panel in a dialog: the owner's references and Carousely's template packs. */}
               <div className="mt-1 flex min-h-9 items-center">
-                {context.references.length > 0 ? (
-                  <ReferencePicker
-                    references={context.references}
-                    value={settings.referenceId === undefined ? AUTO_REFERENCE : settings.referenceId ?? ''}
-                    onChange={(value) => setSettings((current) => ({ ...current, referenceId: value || null }))}
-                  />
-                ) : <span>{t('automatic')}</span>}
+                <ReferencePicker acuan={acuan} value={referenceValue} onChange={(value) => setSettings((current) => ({ ...current, referenceId: value || null }))}
+                  instagramUsername={null} labelCredits={TASK_CREDITS.reference_labels} />
               </div>
             </div>
           </div>
