@@ -48,16 +48,9 @@ const CAPTION_RULES = [
   '- Jangan mengarang fakta atau klaim yang tidak ada di topik atau fakta brand, misalnya harga, tanggal, lokasi, stok terbatas, atau "kualitas premium".',
 ]
 
-/**
- * Karsindo verb lesson (29 Nov): "subjek, tempat, komposisi, suasana" made the planner invent a scene of objects
- * (tracks, blank tiles, a plant) for a language example. The slide's content decides the kind of visual first.
- */
-const VISUAL_FORM_RULE =
-  'Pilih dulu bentuk visual dari isi slide: foto asli brand kalau ada yang cocok (isi productGroupId); diagram atau tabel berlabel untuk perbandingan, proses, langkah, atau perubahan; blok contoh tipografi untuk bahasa, angka, rumus, atau kutipan (contoh dari headline ditulis besar, mis. "go → went"); foto subjek hanya kalau slide membahas benda, tempat, atau orang nyata. Label diagram dan contoh memakai kata dari headline. Jangan minta objek dekoratif atau simbolis yang tidak menjelaskan isi (tanaman, perabot, ubin kosong, panah hiasan).'
-
 const SLIDE_RULES = [
   '- headline: SEMUA teks yang tertulis di gambar slide itu, dalam bahasa konten: judul, poin, atau contoh kalimat. Boleh 1–6 baris dipisah \\n, maksimal 300 karakter. Tulis kata dan kalimat lengkap: jangan pakai singkatan seperti "yg", "dgn", "utk", "krn", "tdk", atau "&", dan jangan memotong kalimat. Kosongkan hanya kalau gambar memang lebih kuat tanpa teks.',
-  `- scene: 1–2 kalimat tentang visualnya saja. ${VISUAL_FORM_RULE} Jangan tulis kalimat yang harus tampil di gambar di sini; itu tempatnya di headline.`,
+  '- scene: 1–2 kalimat tentang visualnya saja (subjek, tempat, komposisi, suasana). Jangan tulis kata atau kalimat yang harus tampil di gambar di sini; itu tempatnya di headline.',
 ]
 
 /**
@@ -66,7 +59,7 @@ const SLIDE_RULES = [
  */
 const SINGLE_SLIDE_RULES = [
   '- headline: SEMUA teks yang tertulis di gambar ini, dalam bahasa konten, tanpa batas jumlah baris (baris dipisah \\n). Kalau topik sudah memuat teks atau susunan desain yang harus tampil (judul, subjudul, kotak, daftar contoh, catatan, footer), salin SEMUA teks itu persis dan urut, termasuk nomor dan emoji; jangan diringkas, dipilih sebagian, atau ditulis ulang. Tulis kata dan kalimat lengkap: jangan pakai singkatan seperti "yg", "dgn", "utk", "krn", "tdk", atau "&". Kosongkan hanya kalau gambar memang lebih kuat tanpa teks.',
-  `- scene: visual dan tata letaknya, bukan teks yang tampil. Kalau topik memuat arahan gaya visual atau susunan desain (warna latar, warna judul dan kotak, font, kolom, ukuran huruf, jarak baris, ikon, kata yang ditebalkan atau diberi warna), tulis ulang SEMUA arahan itu di scene dengan lengkap dan spesifik. Kalau tidak ada, cukup 1–2 kalimat. ${VISUAL_FORM_RULE}`,
+  '- scene: visual dan tata letaknya, bukan teks yang tampil. Kalau topik memuat arahan gaya visual atau susunan desain (warna latar, warna judul dan kotak, font, kolom, ukuran huruf, jarak baris, ikon, kata yang ditebalkan atau diberi warna), tulis ulang SEMUA arahan itu di scene dengan lengkap dan spesifik. Kalau tidak ada, cukup 1–2 kalimat tentang subjek, komposisi, dan suasana.',
 ]
 
 const SINGLE_SYSTEM = [

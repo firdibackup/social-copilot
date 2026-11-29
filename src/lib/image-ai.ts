@@ -182,17 +182,6 @@ const TEXT_LEADS =
 const MODERN_LOOK =
   'Overall: contemporary and uncluttered; no clip-art, stock-template look, lens flares, glossy effects, heavy vignettes or busy borders. Every card, box, table cell or button holds words from the given text; never draw empty ones as decoration.'
 
-/** Karsindo verb slide (gen 1244): a template's photo area came out as blank tiles, arrows and a plant. */
-const VISUAL_RELEVANCE =
-  'Every picture on this slide must explain its text: a real subject the text is about, or a labelled diagram or table built from words in the given text. No decorative or symbolic objects (plants, furniture, blank tiles, ornamental arrows, abstract props) that the text does not mention.'
-
-/** A chosen design gives the photo area its place and size, not its content. */
-const ADAPT_PHOTO_AREA =
-  "Where the chosen design has a photo area and this slide has no owner's photo, keep that area's position and size but fill it with what explains the text: the text's examples set large as a typographic block, or a labelled diagram or table; a photo only when the scene asks for a real subject."
-
-const OWNER_PHOTO_ONLY =
-  "The owner's photo is the only picture on this slide: put it in the design's photo area, and add no AI illustration or extra objects beside it."
-
 /** Role layouts when the owner's own visual style leads and no reference was sent for the role. */
 const PLAIN_LAYOUTS: Record<LayoutRole, string> = {
   cover: 'Cover layout: the hook as a large headline in the upper part, one clear focal image or graphic below it, plenty of breathing room.',
@@ -285,9 +274,7 @@ export function buildImagePrompt(
   }
   // The logo is stamped afterwards (storeSlideImage), the same on every slide: the model only leaves its place free.
   if (input.includeLogo && brand?.logoPlacement) lines.push(logoClearanceRule(brand.logoPlacement))
-  lines.push(MODERN_LOOK, VISUAL_RELEVANCE)
-  if (images.some((image) => image.kind === 'product')) lines.push(OWNER_PHOTO_ONLY)
-  else if (ruled) lines.push(ADAPT_PHOTO_AREA)
+  lines.push(MODERN_LOOK)
   // Brand colours always apply; a chosen reference still supplies the typography.
   if (brand) lines.push(...describeBrandVisual(brand, style !== null || reference, ruled))
   // Last and outside the reference check: the owner's limits beat a reference, a style and the scene.
