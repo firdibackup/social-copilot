@@ -114,7 +114,7 @@
   },
   "page": {
     "text1": "Brand",
-    "text2": "Your brand identity, voice, and visual style. AI uses this text in every caption, with your palette, logo, and references ready for designs. AI analysis only fills the form, so review it before saving.",
+    "text2": "Your brand kit in three parts: design references, visual, and strategy and writing. AI analysis only fills the form, so check it and press Save.",
     "text3": "Loading brand kit…",
     "text4": "Setting up your brand from @",
     "text5": "account",
@@ -126,6 +126,7 @@
     "text1": "Design references",
     "text2": "Design examples to draw inspiration from: uploads, grid crops, your posts, or another account's posts. Palettes are calculated from image pixels. Note what you'd like to borrow from each reference, then run visual analysis in the Visuals section.",
     "text3": "Labels decide which slides follow each image: slides with the same role copy the design of a Cover, Content, or CTA image (layout, background, colours and lettering); General lends its look to slides that don't have a reference for their role yet. A reference chosen for a post decides its look, above the brand's colours and fonts.",
+    "labelsHow": "How the Cover, Content, CTA and General labels are used",
     "text4": "Split a profile screenshot or moodboard into references",
     "text5": "From grid",
     "text6": "From @",
@@ -428,5 +429,20 @@
     "daily": "The reference account can be changed or refreshed once a day.",
     "invalid": "That is not an Instagram username.",
     "failed": "Could not reach the server. Try again."
+  },
+  "tabs": {
+    "label": "Brand sections",
+    "referensi": "Design references",
+    "visual": "Visual",
+    "strategi": "Strategy & writing",
+    "introLabel": "Decides the look most",
+    "introTitle": "Design references are the main guide for your content",
+    "introText": "When you create content, the slides copy the layout, typography and style of the reference chosen as the guide. Colours still come from your brand palette.",
+    "tip1": "Use 3–5 carousels you like, with cover, content and CTA.",
+    "tip2": "Take them from your Instagram, another account, an upload or a grid.",
+    "tip3": "Note what to copy from each reference.",
+    "empty": "No references yet. Add one below so your content has its own design guide.",
+    "shortcutText": "Design references decide the look of your content most ({count} saved). The visual kit below completes them: colours, logo and fonts.",
+    "shortcutButton": "Manage design references"
   }
 }

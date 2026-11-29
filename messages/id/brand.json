@@ -114,7 +114,7 @@
   },
   "page": {
     "text1": "Brand",
-    "text2": "Identitas, gaya bahasa, dan gaya visual brand. Buat AI memakai teksnya di setiap caption; palet, logo, dan referensi disiapkan untuk desain. Hasil analisis AI hanya mengisi form, jadi periksa dulu lalu tekan Simpan.",
+    "text2": "Brand kit kamu dalam tiga bagian: referensi desain, visual, serta strategi dan tulisan. Hasil analisis AI hanya mengisi form, jadi periksa dulu lalu tekan Simpan.",
     "text3": "Memuat brand kit…",
     "text4": "Menyiapkan brand dari @",
     "text5": "akun",
@@ -126,6 +126,7 @@
     "text1": "Referensi desain",
     "text2": "Contoh desain yang ingin ditiru gayanya: unggahan, potongan grid, post akunmu, atau post akun lain. Palet dihitung dari piksel gambar. Tulis catatan apa yang mau diambil dari tiap referensi, lalu jalankan analisis visual di bagian Visual.",
     "text3": "Label menentukan slide mana yang meniru gambar itu: Cover, Isi, atau CTA ditiru desainnya (tata letak, latar, warna, dan gaya huruf) oleh slide berperan sama; Umum dipinjam tampilannya oleh slide yang belum punya referensi sesuai perannya. Referensi yang dipilih sebagai acuan saat membuat konten menentukan tampilannya, mengalahkan warna dan font brand.",
+    "labelsHow": "Cara label Cover, Isi, CTA, dan Umum dipakai",
     "text4": "Potong screenshot profil atau moodboard jadi beberapa referensi",
     "text5": "Dari grid",
     "text6": "Dari @",
@@ -428,5 +429,20 @@
     "daily": "Akun acuan bisa diganti atau diperbarui sekali sehari.",
     "invalid": "Itu bukan username Instagram.",
     "failed": "Gagal menghubungi server. Coba lagi."
+  },
+  "tabs": {
+    "label": "Bagian brand",
+    "referensi": "Referensi desain",
+    "visual": "Visual",
+    "strategi": "Strategi & tulisan",
+    "introLabel": "Paling menentukan tampilan",
+    "introTitle": "Referensi desain adalah acuan utama kontenmu",
+    "introText": "Saat membuat konten, slide meniru susunan, tipografi, dan gaya referensi yang dipilih sebagai acuan. Warnanya tetap dari palet brand.",
+    "tip1": "Pakai 3–5 carousel yang kamu suka, lengkap cover, isi, dan CTA.",
+    "tip2": "Ambil dari Instagram-mu, akun lain, unggahan, atau potongan grid.",
+    "tip3": "Tulis catatan apa yang mau ditiru dari tiap referensi.",
+    "empty": "Belum ada referensi. Tambahkan satu di bawah supaya kontenmu punya acuan desain sendiri.",
+    "shortcutText": "Tampilan konten paling ditentukan referensi desain ({count} tersimpan). Visual di bawah melengkapinya: warna, logo, dan font.",
+    "shortcutButton": "Kelola referensi desain"
   }
 }

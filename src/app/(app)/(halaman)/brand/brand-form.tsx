@@ -46,6 +46,7 @@ import {
   type VisualResult,
   type WebsiteSuggestions,
 } from './actions'
+import { ReferencesShortcut, useBrandTab } from './brand-tabs'
 
 export const LABEL = 'block space-y-1 text-sm font-medium text-zinc-900'
 export const FIELD =
@@ -128,8 +129,11 @@ export function BrandForm({ kit, references, instagramUsername, visualLimit }: B
     />
   )
 
+  const tab = useBrandTab()
+  // The design references have their own tab; the form (one save for both of its tabs) waits hidden there.
   return (
-    <form onSubmit={save} className="space-y-6">
+    <form onSubmit={save} hidden={tab === 'referensi'} className="space-y-6">
+      <div hidden={tab !== 'strategi'} className="space-y-6">
       <AnalysisCard
         websiteUrl={fields.websiteUrl}
         onWebsiteUrlChange={(value) => update('websiteUrl', value)}
@@ -170,6 +174,10 @@ export function BrandForm({ kit, references, instagramUsername, visualLimit }: B
         })}
       </Section>
 
+      </div>
+
+      <div hidden={tab !== 'visual'} className="space-y-6">
+      <ReferencesShortcut />
       <Section title={t('brandForm.text12')}>
         <div className="space-y-2">
           <p className="text-sm font-medium text-zinc-900">{t('fields.designStyle')}</p>
@@ -199,6 +207,7 @@ export function BrandForm({ kit, references, instagramUsername, visualLimit }: B
         />
         {text('designRules', { rows: 3, placeholder: t('brandForm.designRulesPlaceholder'), hint: t('brandForm.designRulesHint') })}
       </Section>
+      </div>
 
       <div className="sticky bottom-4 z-10 flex flex-wrap items-center gap-3 rounded-xl border border-zinc-200 bg-white/95 p-3 shadow-sm backdrop-blur">
         <button type="submit" disabled={pending || !dirty} className={PRIMARY_BUTTON}>
