@@ -13,8 +13,10 @@ import { getBillingCatalog } from '@/lib/billing-catalog'
 import { DEFAULT_CATALOG } from '@/lib/billing-catalog-options'
 import { getBrandKit, listReferences, VISUAL_REFERENCE_LIMIT } from '@/lib/brand'
 import { getConnection } from '@/lib/connection'
+import { getEditorialReference } from '@/lib/editorial-reference'
 import { describeError, loadErrorMessage } from '@/lib/errors'
 import { BrandForm } from './brand-form'
+import { EditorialCard } from './editorial-card'
 import { ReferencesPanel } from './references-panel'
 import { StrategyCard } from './strategy-card'
 import { SyncRefresher } from './sync-refresher'
@@ -48,13 +50,15 @@ async function BrandStudio() {
   const { userId, accountId } = await requireAccount()
   let data
   try {
-    const [kit, references, instagram, billing] = await Promise.all([
+    const [kit, references, instagram, billing, editorial] = await Promise.all([
       getBrandKit(userId, accountId),
       listReferences(userId, accountId),
       getConnection(userId),
       getBillingCatalog().catch(() => ({ catalog: DEFAULT_CATALOG })),
+      // The card is extra: the page still opens when it cannot be read.
+      getEditorialReference(userId, accountId).catch(() => null),
     ])
-    data = { kit, references, instagram, labelCredits: billing.catalog.rates.reference_labels }
+    data = { kit, references, instagram, labelCredits: billing.catalog.rates.reference_labels, editorial }
   } catch (error) {
     console.error('[brand] gagal memuat:', describeError(error))
     return <Notice tone="warning">{localizeLibraryMessage(loadErrorMessage(error), await getUserLocale())}</Notice>
@@ -76,6 +80,7 @@ async function BrandStudio() {
           {t('page.text7')}</Notice>
       )}
       <StrategyCard strategy={data.kit.strategy} syncing={syncing === 'running'} />
+      <EditorialCard reference={data.editorial} />
       {/* The form copies the kit into state once: remount it when the fill finishes, or it keeps the empty kit. */}
       <BrandForm
         key={syncing ?? 'siap'}

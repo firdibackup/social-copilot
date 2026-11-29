@@ -403,5 +403,30 @@
         "description": "Casual Indonesian with everyday English words."
       }
     }
+  },
+  "editorial": {
+    "title": "Writing reference account",
+    "hint": "One Instagram account in the same niche. Its best carousels are read once, and their patterns (hook shape, order, how the CTA is written) guide the script writer and Cari Ide. That account’s facts, prices and claims are never used.",
+    "busy": "Finding and reading the reference account. Usually a few minutes.",
+    "empty": "None yet. It is found automatically after the brand is analysed, or click Find now.",
+    "failedRun": "The reference account could not be read. Try again tomorrow, or enter another account.",
+    "none": "No account fits well enough yet. Enter a reference account of your choice.",
+    "followers": "{count} followers",
+    "read": "read {date}",
+    "patterns": "Patterns learned ({count} carousels)",
+    "example": "Carousel {number}",
+    "open": "open",
+    "hook": "Hook:",
+    "structure": "Order:",
+    "cta": "CTA:",
+    "pattern": "Pattern:",
+    "change": "Change the reference account",
+    "placeholder": "@account or profile link",
+    "use": "Use this account",
+    "refresh": "Refresh reference",
+    "search": "Find now",
+    "daily": "The reference account can be changed or refreshed once a day.",
+    "invalid": "That is not an Instagram username.",
+    "failed": "Could not reach the server. Try again."
   }
 }

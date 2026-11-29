@@ -403,5 +403,30 @@
         "description": "Bahasa Indonesia santai dengan selipan kata bahasa Inggris."
       }
     }
+  },
+  "editorial": {
+    "title": "Akun acuan tulisan",
+    "hint": "Satu akun Instagram di niche yang sama. Carousel terbaiknya dibaca sekali, lalu polanya (bentuk hook, urutan isi, cara CTA) dipakai penulis skrip dan Cari Ide. Fakta, harga, dan klaim akun itu tidak pernah dipakai.",
+    "busy": "Sedang mencari dan membaca akun acuan. Biasanya beberapa menit.",
+    "empty": "Belum ada. Akun acuan dicari otomatis setelah brand dianalisis, atau klik Cari sekarang.",
+    "failedRun": "Akun acuan gagal dibaca. Coba lagi besok, atau masukkan akun lain.",
+    "none": "Belum menemukan akun yang cukup cocok. Masukkan akun acuan pilihanmu.",
+    "followers": "{count} pengikut",
+    "read": "dibaca {date}",
+    "patterns": "Pola yang dipelajari ({count} carousel)",
+    "example": "Carousel {number}",
+    "open": "buka",
+    "hook": "Hook:",
+    "structure": "Urutan:",
+    "cta": "CTA:",
+    "pattern": "Pola:",
+    "change": "Ganti akun acuan",
+    "placeholder": "@akunacuan atau link profil",
+    "use": "Pakai akun ini",
+    "refresh": "Perbarui acuan",
+    "search": "Cari sekarang",
+    "daily": "Akun acuan bisa diganti atau diperbarui sekali sehari.",
+    "invalid": "Itu bukan username Instagram.",
+    "failed": "Gagal menghubungi server. Coba lagi."
   }
 }
