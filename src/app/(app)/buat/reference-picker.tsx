@@ -2,24 +2,27 @@
 
 import { useTranslations } from 'next-intl'
 import { Check, ChevronDown, Plus, Search, X } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { MediaImage } from '@/components/media-image'
 import { AddReferences, REFERENCES_CHANGED } from '@/app/(app)/(halaman)/brand/references-panel'
 import { MAX_REFERENCES, type BrandReference, type ReferenceLabel } from '@/lib/brand-options'
 import { AUTO_REFERENCE } from '@/lib/content-options'
 import { DESIGN_STYLE_IDS, isDesignStyle, type DesignStyleId } from '@/lib/design-styles'
 import { packReference, type TemplatePack } from '@/lib/template-options'
+import { matchesPack } from '@/lib/template-search'
 
 /** A pack as /api/content/references sends it (ShownPack): its slides' signed links. */
-type Pack = TemplatePack & { urls: Record<'cover' | 'isi' | 'cta', string> }
+export type Pack = TemplatePack & { urls: Record<'cover' | 'isi' | 'cta', string> }
 
-interface AcuanData {
+export interface AcuanData {
   groups: BrandReference[]
   packs: Pack[]
-  /** The brand's design style, which the template list starts filtered to. */
+  /** The brand's design style, which the template lists start filtered to. */
   style: DesignStyleId
-  /** The Acuan a new post starts with: an own Instagram carousel, else a pack of the style ('' for none). */
+  /** The Acuan a post starts with: an own Instagram carousel, else a pack of the style ('' for none). */
   starting: string
+  /** The pack picked in the showcase (`pack:<id>`), '' for none. */
+  chosen: string
 }
 
 /** Signed URLs last an hour; what was loaded a minute ago is reused. */
@@ -32,29 +35,27 @@ async function fetchAcuan(): Promise<AcuanData> {
 }
 
 /**
- * The account's references and Carousely's template packs for the Acuan panel. A value still at AUTO_REFERENCE
- * becomes the starting Acuan once loaded, so the owner always sees which one the post follows.
+ * The account's references and Carousely's template packs, reloaded when a reference is added anywhere.
+ * `onLoaded` gets each answer and the group just added since the previous one, if any.
  */
-export function useAcuan(value: string, onChange: (value: string) => void, enabled = true) {
+export function useAcuanData(enabled: boolean, onLoaded: (data: AcuanData, added: string | null) => void) {
   const [data, setData] = useState<AcuanData | null>(null)
   const [error, setError] = useState(false)
   const loadedAt = useRef(0)
   const known = useRef<Set<string> | null>(null)
-  const latest = useRef({ value, onChange })
+  const latest = useRef(onLoaded)
   useEffect(() => {
-    latest.current = { value, onChange }
+    latest.current = onLoaded
   })
 
   // The request and what its answer does are apart, so the effect below only subscribes to a promise.
   const apply = useCallback((next: AcuanData) => {
     loadedAt.current = Date.now()
-    // A group just added from the panel becomes the Acuan: it is what the owner meant to use.
-    const added = known.current ? next.groups.find((group) => !known.current!.has(group.id)) : undefined
+    const added = known.current ? next.groups.find((group) => !known.current!.has(group.id))?.id ?? null : null
     known.current = new Set(next.groups.map((group) => group.id))
     setData(next)
     setError(false)
-    if (added) latest.current.onChange(added.id)
-    else if (latest.current.value === AUTO_REFERENCE) latest.current.onChange(next.starting)
+    latest.current(next, added)
   }, [])
   const fail = useCallback(() => setError(true), [])
   const load = useCallback(() => fetchAcuan().then(apply, fail), [apply, fail])
@@ -70,10 +71,25 @@ export function useAcuan(value: string, onChange: (value: string) => void, enabl
   return { data, error, loading: data === null && !error, retry: () => void load() }
 }
 
-export type Acuan = ReturnType<typeof useAcuan>
+export type AcuanState = ReturnType<typeof useAcuanData>
 
-/** The slides of the chosen Acuan, Cover to CTA, with its name. */
-function chosenOf(data: AcuanData | null, value: string): { name: string; slides: { url: string; role: ReferenceLabel }[] } | null {
+/**
+ * One Acuan for one value (Mimo's bulk posts): a value still at AUTO_REFERENCE becomes the starting Acuan once
+ * loaded, and a group just added becomes the value.
+ */
+export function useAcuan(value: string, onChange: (value: string) => void, enabled = true) {
+  const latest = useRef({ value, onChange })
+  useEffect(() => {
+    latest.current = { value, onChange }
+  })
+  return useAcuanData(enabled, (data, added) => {
+    if (added) latest.current.onChange(added)
+    else if (latest.current.value === AUTO_REFERENCE) latest.current.onChange(data.starting)
+  })
+}
+
+/** An Acuan entry as the panels show it: its name and its slides, Cover to CTA. */
+export function shownOf(data: AcuanData | null, value: string): { name: string; slides: { url: string; role: ReferenceLabel }[] } | null {
   if (!data || !value || value === AUTO_REFERENCE) return null
   const group = data.groups.find((item) => item.id === value)
   if (group) return { name: group.sourceLabel || group.description, slides: group.images.map((image) => ({ url: image.url, role: image.label })) }
@@ -82,8 +98,32 @@ function chosenOf(data: AcuanData | null, value: string): { name: string; slides
   return null
 }
 
+/** The first three slides of one entry side by side, each tagged with its role. */
+export function SlideStrip({ slides }: { slides: { url: string; role: ReferenceLabel }[] }) {
+  const roleText = useTranslations('editor.referenceRoles')
+  return (
+    <span className="grid grid-cols-3 gap-1">
+      {slides.slice(0, 3).map((slide, index) => (
+        <span key={`${slide.url}-${index}`} className="relative">
+          <MediaImage src={slide.url} className="aspect-[4/5] w-full rounded-md bg-zinc-100 object-cover" />
+          <span className="absolute top-1 left-1 rounded bg-zinc-900/80 px-1 py-0.5 text-[10px] font-medium text-white">{roleText(slide.role)}</span>
+        </span>
+      ))}
+    </span>
+  )
+}
+
+/** The packs that match a search and a style ('' for every style). */
+export function usePackFilter(packs: Pack[], query: string, style: DesignStyleId | '') {
+  const styleText = useTranslations('common.design.styles')
+  return useMemo(
+    () => packs.filter((pack) => (!style || pack.style === style) && matchesPack(pack.title, styleText(`${pack.style}.label`), query)),
+    [packs, query, style, styleText],
+  )
+}
+
 interface PanelProps {
-  acuan: Acuan
+  acuan: AcuanState
   value: string
   onChange: (value: string) => void
   instagramUsername: string | null
@@ -92,13 +132,11 @@ interface PanelProps {
 }
 
 /**
- * The Acuan of a new post: the one design (cover, inner slides and CTA) its slides follow. The owner picks one of
- * their references or a Carousely template pack, adds a reference from an upload, a grid, their own Instagram or
- * another account, or goes without.
+ * One Acuan for Mimo's bulk posts: one of the owner's references or a Carousely template pack, a reference added
+ * from an upload, a grid, their Instagram or another account, or none.
  */
 export function AcuanPanel({ acuan, value, onChange, instagramUsername, labelCredits }: PanelProps) {
   const t = useTranslations('editor.acuan')
-  const roleText = useTranslations('editor.referenceRoles')
   const styleText = useTranslations('common.design.styles')
   const { data, error, loading, retry } = acuan
   const [picked, setTab] = useState<'mine' | 'templates' | null>(null)
@@ -108,51 +146,32 @@ export function AcuanPanel({ acuan, value, onChange, instagramUsername, labelCre
   const [query, setQuery] = useState('')
   const [style, setStyle] = useState<DesignStyleId | 'all' | ''>('')
   const shownStyle = style === 'all' ? '' : style || data?.style || ''
-  const chosen = chosenOf(data, value)
-  const packs = useMemo(() => {
-    const words = query.toLowerCase().split(/\s+/).filter(Boolean)
-    return (data?.packs ?? []).filter((pack) =>
-      (!shownStyle || pack.style === shownStyle) && words.every((word) => pack.title.toLowerCase().includes(word)),
-    )
-  }, [data, query, shownStyle])
+  const chosen = shownOf(data, value)
+  const packs = usePackFilter(data?.packs ?? [], query, shownStyle)
   const permalinks = useMemo(() => new Set((data?.groups ?? []).map((group) => group.permalink).filter(Boolean)), [data])
 
   return (
     <div className="space-y-4 text-sm">
       <div className="pr-8">
         <h2 className="font-semibold text-ink">{t('title')}</h2>
-        <p className="mt-0.5 text-xs text-ink-muted">{t('hint')}</p>
+        <p className="mt-0.5 text-xs text-ink-muted">{t('hintOne')}</p>
       </div>
 
       <div className="rounded-xl border border-hairline bg-white p-3" aria-live="polite">
         {chosen ? (
           <>
-            <p className="truncate text-xs font-medium text-ink">{chosen.name}</p>
-            <div className="mt-2 flex gap-1.5 overflow-x-auto [scrollbar-width:thin]">
-              {chosen.slides.map((slide, index) => (
-                <span key={`${slide.url}-${index}`} className="relative shrink-0">
-                  <MediaImage src={slide.url} className="h-24 w-[4.8rem] rounded-md bg-zinc-100 object-cover" />
-                  <span className="absolute top-1 left-1 rounded bg-zinc-900/80 px-1 py-0.5 text-[10px] font-medium text-white">{roleText(slide.role)}</span>
-                </span>
-              ))}
-            </div>
+            <p className="mb-2 truncate text-xs font-medium text-ink">{chosen.name}</p>
+            <SlideStrip slides={chosen.slides} />
+            <button type="button" onClick={() => onChange('')} className="mt-2 text-xs text-ink-muted underline underline-offset-2 hover:text-ink">
+              {t('without')}
+            </button>
           </>
         ) : (
-          <p className="text-xs text-ink-muted">{loading && !data ? t('loading') : t('none')}</p>
-        )}
-        {chosen && (
-          <button type="button" onClick={() => onChange('')} className="mt-2 text-xs text-ink-muted underline underline-offset-2 hover:text-ink">
-            {t('without')}
-          </button>
+          <p className="text-xs text-ink-muted">{loading ? t('loading') : t('none')}</p>
         )}
       </div>
 
-      {error && (
-        <p role="alert" className="text-xs text-red-700">
-          {t('failed')}{' '}
-          <button type="button" onClick={retry} className="underline">{t('retry')}</button>
-        </p>
-      )}
+      {error && <LoadError retry={retry} />}
 
       <div>
         <button type="button" onClick={() => setAdding(!adding)} aria-expanded={adding} disabled={!data}
@@ -181,20 +200,14 @@ export function AcuanPanel({ acuan, value, onChange, instagramUsername, labelCre
           {data && data.groups.length === 0 && <li className="text-xs text-ink-muted">{t('mineEmpty')}</li>}
           {data?.groups.map((group) => (
             <li key={group.id}>
-              <Option selected={value === group.id} onClick={() => onChange(group.id)} label={group.sourceLabel || group.description}
-                detail={t('slides', { count: group.images.length })} urls={group.images.slice(0, 3).map((image) => image.url)} />
+              <GroupOption selected={value === group.id} onClick={() => onChange(group.id)} group={group} />
             </li>
           ))}
         </ul>
       ) : (
         <div className="space-y-2">
           <div className="flex gap-2">
-            <label className="relative min-w-0 flex-1">
-              <span className="sr-only">{t('search')}</span>
-              <Search size={14} aria-hidden="true" className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-ink-soft" />
-              <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t('search')}
-                className="w-full rounded-lg border border-hairline bg-white py-1.5 pr-2 pl-8 text-xs focus:border-accent focus:outline-none" />
-            </label>
+            <SearchField value={query} onChange={setQuery} />
             <select value={shownStyle || 'all'} onChange={(event) => setStyle(isDesignStyle(event.target.value) ? event.target.value : 'all')}
               aria-label={t('style')} className="rounded-lg border border-hairline bg-white px-2 text-xs">
               <option value="all">{t('allStyles')}</option>
@@ -210,10 +223,6 @@ export function AcuanPanel({ acuan, value, onChange, instagramUsername, labelCre
                   <button type="button" aria-pressed={selected} onClick={() => onChange(packReference(pack.id))} title={pack.title}
                     className={`relative block w-full overflow-hidden rounded-lg border-2 text-left transition-colors ${selected ? 'border-accent' : 'border-transparent hover:border-zinc-300'}`}>
                     <MediaImage src={pack.urls.cover} alt={pack.title} className="aspect-[4/5] w-full bg-zinc-100 object-cover" />
-                    <span className="absolute right-1 bottom-1 flex gap-1">
-                      <MediaImage src={pack.urls.isi} className="h-10 w-8 rounded border border-white bg-zinc-100 object-cover" />
-                      <MediaImage src={pack.urls.cta} className="h-10 w-8 rounded border border-white bg-zinc-100 object-cover" />
-                    </span>
                     {selected && <Check size={16} aria-hidden="true" className="absolute top-1.5 right-1.5 rounded-full bg-accent p-0.5 text-white" />}
                   </button>
                 </li>
@@ -226,33 +235,56 @@ export function AcuanPanel({ acuan, value, onChange, instagramUsername, labelCre
   )
 }
 
-function Option({ selected, onClick, label, detail, urls }: { selected: boolean; onClick: () => void; label: string; detail: string; urls: string[] }) {
+export function LoadError({ retry }: { retry: () => void }) {
+  const t = useTranslations('editor.acuan')
+  return (
+    <p role="alert" className="text-xs text-red-700">
+      {t('failed')}{' '}
+      <button type="button" onClick={retry} className="underline">{t('retry')}</button>
+    </p>
+  )
+}
+
+export function SearchField({ value, onChange, large = false }: { value: string; onChange: (value: string) => void; large?: boolean }) {
+  const t = useTranslations('editor.acuan')
+  return (
+    <label className="relative min-w-0 flex-1">
+      <span className="sr-only">{t('search')}</span>
+      <Search size={large ? 16 : 14} aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-ink-soft" />
+      <input value={value} onChange={(event) => onChange(event.target.value)} placeholder={t('searchHint')}
+        className={`w-full rounded-lg border border-hairline bg-white pr-2 pl-9 focus:border-accent focus:outline-none ${large ? 'py-2.5 text-sm' : 'py-1.5 text-xs'}`} />
+    </label>
+  )
+}
+
+export function GroupOption({ selected, onClick, group }: { selected: boolean; onClick: () => void; group: BrandReference }) {
+  const t = useTranslations('editor.acuan')
   return (
     <button type="button" aria-pressed={selected} onClick={onClick}
       className={`flex w-full items-center gap-2 rounded-lg border-2 p-2 text-left transition-colors ${selected ? 'border-accent bg-accent-soft/40' : 'border-hairline hover:bg-zinc-50'}`}>
       <span className="flex shrink-0 gap-1">
-        {urls.map((url) => <MediaImage key={url} src={url} className="h-12 w-10 rounded bg-zinc-100 object-cover" />)}
+        {group.images.slice(0, 3).map((image) => <MediaImage key={image.id} src={image.url} className="h-12 w-10 rounded bg-zinc-100 object-cover" />)}
       </span>
       <span className="min-w-0">
-        <span className="block truncate text-xs font-medium text-ink">{label}</span>
-        <span className="block text-[11px] text-ink-muted">{detail}</span>
+        <span className="block truncate text-xs font-medium text-ink">{group.sourceLabel || group.description}</span>
+        <span className="block text-[11px] text-ink-muted">{t('slides', { count: group.images.length })}</span>
       </span>
+      {selected && <Check size={16} aria-hidden="true" className="ml-auto shrink-0 text-accent" />}
     </button>
   )
 }
 
 const CHIP = 'inline-flex items-center gap-1.5 rounded-lg border border-hairline bg-zinc-50 px-2 py-1 text-xs text-ink-muted'
 
-/** The Acuan as a composer chip that opens the panel in a dialog: Mimo, and Buat on a narrow screen. */
-export function ReferencePicker({ acuan, value, onChange, instagramUsername, labelCredits, className = '' }: PanelProps & { className?: string }) {
+/** A composer chip that opens an Acuan panel in a dialog: Mimo, and Buat on a narrow screen. */
+export function AcuanChip({ summary, className = '', children }: { summary: string; className?: string; children: ReactNode }) {
   const t = useTranslations('editor.acuan')
   const dialogRef = useRef<HTMLDialogElement>(null)
   const [open, setOpen] = useState(false)
-  const chosen = chosenOf(acuan.data, value)
   return (
     <>
       <button type="button" onClick={() => { setOpen(true); dialogRef.current?.showModal() }} className={`${CHIP} hover:bg-zinc-100 ${className}`}>
-        {t('chip')} <span className="max-w-48 truncate font-medium text-ink">{chosen?.name ?? (acuan.data ? t('none') : '…')}</span>
+        {t('chip')} <span className="max-w-48 truncate font-medium text-ink">{summary}</span>
         <ChevronDown size={12} aria-hidden="true" />
       </button>
       <dialog ref={dialogRef} onClose={() => setOpen(false)} aria-label={t('title')}
@@ -262,9 +294,20 @@ export function ReferencePicker({ acuan, value, onChange, instagramUsername, lab
             className="absolute top-3 right-3 rounded-full p-1.5 text-ink-muted transition-colors hover:bg-zinc-100 hover:text-ink">
             <X size={18} aria-hidden="true" />
           </button>
-          {open && <AcuanPanel acuan={acuan} value={value} onChange={onChange} instagramUsername={instagramUsername} labelCredits={labelCredits} />}
+          {open && children}
         </div>
       </dialog>
     </>
+  )
+}
+
+/** Mimo's Acuan: the chip with one Acuan's name, opening AcuanPanel. */
+export function ReferencePicker(props: PanelProps & { className?: string }) {
+  const t = useTranslations('editor.acuan')
+  const shown = shownOf(props.acuan.data, props.value)
+  return (
+    <AcuanChip summary={shown?.name ?? (props.acuan.data ? t('none') : '…')} className={props.className}>
+      <AcuanPanel {...props} />
+    </AcuanChip>
   )
 }

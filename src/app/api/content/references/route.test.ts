@@ -30,7 +30,7 @@ describe('reference picker data', () => {
     expect(listReferences).toHaveBeenCalledWith('u', 'a')
     expect(response.status).toBe(200)
     expect(response.headers.get('cache-control')).toBe('private, no-store')
-    expect(await response.json()).toEqual({ groups: [{ id: 'r1', source: 'upload', images }], packs: [], style: 'minimalis', starting: '' })
+    expect(await response.json()).toEqual({ groups: [{ id: 'r1', source: 'upload', images }], packs: [], style: 'minimalis', starting: '', chosen: '' })
   })
 
   it('starts from an own Instagram carousel, else the pack the owner picked', async () => {

@@ -309,7 +309,7 @@
   },
   "acuan": {
     "title": "Acuan desain",
-    "hint": "Konten baru mengikuti 1 acuan: cover, isi, dan CTA. Warna tetap dari brand-mu.",
+    "hint": "Pilih satu atau beberapa. Tiap post memakai 1 acuan utuh, jadi cover, isi, dan CTA tetap senada. Warna tetap dari brand-mu.",
     "loading": "Memuat acuan…",
     "none": "Tanpa acuan: AI mendesain sendiri dari brand kit.",
     "without": "Buat tanpa acuan",
@@ -325,7 +325,25 @@
     "allStyles": "Semua gaya",
     "noTemplates": "Tidak ada template yang cocok.",
     "chip": "Acuan:",
-    "close": "Tutup"
+    "close": "Tutup",
+    "hintOne": "Konten mengikuti 1 acuan: cover, isi, dan CTA. Warna tetap dari brand-mu.",
+    "used": "Dipakai untuk post baru",
+    "selected": "{count} dipilih",
+    "modeLabel": "Cara memakai",
+    "modes": {
+      "acak": "Acak tiap post",
+      "giliran": "Bergiliran",
+      "satu": "Satu saja"
+    },
+    "instagram": "Instagram-mu",
+    "instagramHint": "{count} carousel terbaca. Tiap post memakai 1 secara acak.",
+    "addOwn": "Unggah, grid, atau akun Instagram",
+    "gallery": "Galeri template Carousely",
+    "galleryHint": "{count} paket lengkap cover · isi · CTA, 8 gaya",
+    "remove": "Keluarkan dari acuan",
+    "usePacks": "Pakai {count} paket",
+    "summary": "{count} acuan · {mode}",
+    "searchHint": "Cari: kopi, properti, skincare, promo…"
   },
   "referencePicker": {
     "message1": "Referensi belum bisa dimuat. Coba lagi.",

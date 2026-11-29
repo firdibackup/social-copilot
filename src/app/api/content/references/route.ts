@@ -4,7 +4,7 @@ import { getBrandVisual, listReferences } from '@/lib/brand'
 import { pickRandom } from '@/lib/brand-options'
 import { templateStyleForBrand } from '@/lib/design-styles'
 import { describeError } from '@/lib/errors'
-import { startingReference } from '@/lib/template-options'
+import { packReference, startingReference } from '@/lib/template-options'
 import { listTemplatePacks } from '@/lib/templates'
 
 /**
@@ -26,7 +26,9 @@ export async function GET() {
       pickRandom,
       brand?.templatePack,
     )
-    return Response.json({ groups, packs, style, starting }, { headers })
+    // The pack picked in the showcase, which an account's first Acuan pool starts with.
+    const chosen = brand?.templatePack && packs.some((pack) => pack.id === brand.templatePack) ? packReference(brand.templatePack) : ''
+    return Response.json({ groups, packs, style, starting, chosen }, { headers })
   } catch (error) {
     console.error('[buat] referensi gagal dimuat:', describeError(error))
     return Response.json({ error: t('message1') }, { status: 500, headers })

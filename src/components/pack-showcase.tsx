@@ -45,7 +45,7 @@ export function PackShowcase({ designStyle, templatePack, onChange }: PackShowca
   const ofStyle = (packs ?? []).filter((pack) => pack.style === shown)
 
   return (
-    <div className="space-y-4">
+    <div className="@container space-y-4">
       <div role="radiogroup" aria-label={t('showcase.styles')} className="flex flex-wrap gap-2">
         {DESIGN_STYLE_IDS.map((id) => {
           const selected = designStyle === id
@@ -74,9 +74,9 @@ export function PackShowcase({ designStyle, templatePack, onChange }: PackShowca
           <button type="button" onClick={() => void load()} className="underline">{t('showcase.retry')}</button>
         </p>
       )}
-      {!packs && !failed && <div className="grid grid-cols-2 gap-3 sm:grid-cols-3" aria-busy="true">{[0, 1, 2].map((key) => <span key={key} className="aspect-[4/5] animate-pulse rounded-xl bg-zinc-100" />)}</div>}
+      {!packs && !failed && <div className="grid grid-cols-2 gap-3 @md:grid-cols-3 @3xl:grid-cols-5" aria-busy="true">{[0, 1, 2].map((key) => <span key={key} className="aspect-[4/5] animate-pulse rounded-xl bg-zinc-100" />)}</div>}
       {packs && (
-        <div role="radiogroup" aria-label={t('showcase.packs', { style: t(`styles.${shown}.label`) })} className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <div role="radiogroup" aria-label={t('showcase.packs', { style: t(`styles.${shown}.label`) })} className="grid grid-cols-2 gap-3 @md:grid-cols-3 @3xl:grid-cols-5">
           {ofStyle.map((pack) => {
             const selected = templatePack === pack.id
             return (

@@ -309,7 +309,7 @@
   },
   "acuan": {
     "title": "Design reference",
-    "hint": "A new post follows 1 reference: cover, content and CTA. Colours still come from your brand.",
+    "hint": "Pick one or several. Each post follows 1 whole reference, so its cover, content and CTA match. Colours still come from your brand.",
     "loading": "Loading references…",
     "none": "No reference: the AI designs from your brand kit.",
     "without": "Make it without a reference",
@@ -325,7 +325,25 @@
     "allStyles": "All styles",
     "noTemplates": "No matching templates.",
     "chip": "Reference:",
-    "close": "Close"
+    "close": "Close",
+    "hintOne": "The post follows 1 reference: cover, content and CTA. Colours still come from your brand.",
+    "used": "Used for new posts",
+    "selected": "{count} selected",
+    "modeLabel": "How to use them",
+    "modes": {
+      "acak": "Random per post",
+      "giliran": "In turn",
+      "satu": "Just one"
+    },
+    "instagram": "Your Instagram",
+    "instagramHint": "{count} carousels read. Each post uses 1 at random.",
+    "addOwn": "Upload, grid or an Instagram account",
+    "gallery": "Carousely template gallery",
+    "galleryHint": "{count} full packs of cover · content · CTA, 8 styles",
+    "remove": "Remove from references",
+    "usePacks": "Use {count} packs",
+    "summary": "{count} references · {mode}",
+    "searchHint": "Search: coffee, property, skincare, promo…"
   },
   "referencePicker": {
     "message1": "Couldn't load references. Try again.",

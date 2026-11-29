@@ -51,7 +51,8 @@ import { MoreMenu } from './more-menu'
 import { PhotoPicker } from './photo-picker'
 import { PlatformDialog, type ThreadsLink } from './platform-dialog'
 import { PostMockup, type SlideItem, type SlideView } from './post-mockup'
-import { AcuanPanel, ReferencePicker, useAcuan } from './reference-picker'
+import { AcuanPoolPanel, useAcuanPool, usePoolSummary } from './acuan-pool-panel'
+import { AcuanChip } from './reference-picker'
 import { ScheduleButton } from './schedule-button'
 import { formatScript, useScriptText } from './script-text'
 import { ThreadsEditor, type StoredItem } from './threads-editor'
@@ -226,11 +227,11 @@ export function ContentEditor({
   const [undo, setUndo] = useState<{ before: string; after: string } | null>(null)
   const [slideCount, setSlideCount] = useState(DEFAULT_SLIDES)
   const [format, setFormat] = useState<ImageFormat>('4:5')
-  const [referenceId, setReferenceId] = useState(AUTO_REFERENCE)
   // A new Instagram post shows its Acuan: the panel beside the editor, or a chip on a narrow screen.
   const showAcuan = post === null && platform === 'instagram'
-  const acuan = useAcuan(referenceId, setReferenceId, showAcuan)
-  const acuanProps = { acuan, value: referenceId, onChange: setReferenceId, instagramUsername: ownInstagram, labelCredits: TASK_CREDITS.reference_labels }
+  const acuanPool = useAcuanPool(scope, showAcuan)
+  const acuanSummary = usePoolSummary(acuanPool)
+  const acuanProps = { pool: acuanPool, instagramUsername: ownInstagram, labelCredits: TASK_CREDITS.reference_labels }
   const [density, setDensity] = useState<TextDensity>(defaultDensity)
   // On when the brand has a logo: it is stamped at the place and size of Brand › Logo, the same on every slide.
   const [includeLogo, setIncludeLogo] = useState(hasLogo)
@@ -500,7 +501,8 @@ export function ContentEditor({
           topic,
           slides: newSlides,
           format,
-          referenceId: referenceId || null,
+          // One entry of the pool; before the panel loaded, the server picks the starting Acuan.
+          referenceId: (acuanPool.next() ?? AUTO_REFERENCE) || null,
           // The planner picks the owner's photo for each slide whenever one fits.
           productGroupId: products.length > 0 ? AUTO_PRODUCT : null,
           // The planner picks the pillar itself; a post from an idea keeps the idea's.
@@ -629,7 +631,7 @@ export function ContentEditor({
           ))}
         </select>
       </label>
-      <ReferencePicker {...acuanProps} className="lg:hidden" />
+      <AcuanChip summary={acuanSummary} className="lg:hidden"><AcuanPoolPanel {...acuanProps} /></AcuanChip>
       <label
         className={CHIP}
         title={
@@ -1020,7 +1022,7 @@ export function ContentEditor({
     <div className="flex min-h-0 flex-1">
       {main}
       <aside aria-label={t('acuanAside')} className="hidden w-80 shrink-0 overflow-y-auto border-l border-hairline bg-zinc-50/60 p-4 [scrollbar-width:thin] lg:block">
-        <AcuanPanel {...acuanProps} />
+        <AcuanPoolPanel {...acuanProps} />
       </aside>
     </div>
   )
