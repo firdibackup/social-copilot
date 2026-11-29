@@ -149,8 +149,9 @@ async function runActor(input: Json, timeoutMs: number, outerSignal?: AbortSigna
   return body
 }
 
-export async function findCompetitors(search: CompetitorSearch, max: number, outerSignal?: AbortSignal): Promise<Competitor[]> {
-  return readCompetitors(await runActor(competitorInput(search, max), RUN_TIMEOUT_MS, outerSignal), max)
+/** `timeoutMs`: a person waits on Mimo's search; the worker's can take longer (a keyword search often takes 60–120 s). */
+export async function findCompetitors(search: CompetitorSearch, max: number, outerSignal?: AbortSignal, timeoutMs = RUN_TIMEOUT_MS): Promise<Competitor[]> {
+  return readCompetitors(await runActor(competitorInput(search, max), timeoutMs, outerSignal), max)
 }
 
 /** The onboarding's "Ini akun kamu?": one public profile by its username. */
@@ -244,6 +245,8 @@ export function readProfilePosts(items: unknown, max = PROFILE_POSTS_LIMIT): Ins
       images,
       isCarousel: slides.length > 1,
       permalink: httpsUrl(item.url) ? item.url : null,
+      likes: count(item.likesCount),
+      comments: count(item.commentsCount),
     })
     if (posts.length >= max) break
   }

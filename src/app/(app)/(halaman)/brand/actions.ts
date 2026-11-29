@@ -56,6 +56,8 @@ import { isUuid } from '@/lib/params'
 import { fetchImage, RemoteFetchError } from '@/lib/web-fetch'
 import { readWebsite } from '@/lib/website'
 import { parseStrategy, type ContentStrategy } from '@/lib/strategy-options'
+import { parseUsername } from '@/lib/editorial-options'
+import { EditorialRequestError, requestEditorialReference } from '@/lib/editorial-reference'
 
 /** Each action returns a message for the owner, or null when it worked. */
 type ActionError = string | null
@@ -687,3 +689,22 @@ export async function removeLogoAction(): Promise<ActionError> {
   refresh()
   return null
 }
+
+/** Brand › Akun acuan tulisan: '' reads the current account again (or searches), a username names another one. */
+export async function requestEditorialAction(input: unknown): Promise<ActionError> {
+  const t = await getTranslations('brand.editorial')
+  const { userId, accountId } = await requireAccount()
+  const typed = typeof input === 'string' ? input.trim() : ''
+  const username = typed ? parseUsername(typed) : null
+  if (typed && !username) return t('invalid')
+  try {
+    await requestEditorialReference(userId, accountId, username)
+  } catch (error) {
+    if (error instanceof EditorialRequestError) return error.message
+    console.error('[brand] akun acuan tulisan gagal diminta:', describeError(error))
+    return t('failed')
+  }
+  refresh()
+  return null
+}
+

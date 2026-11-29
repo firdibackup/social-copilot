@@ -18,6 +18,7 @@ import { HEADLINE_MAX_LENGTH, headlineLimit, MAX_SLIDES, sceneLimit, type Slide 
 import { chatCompletion, type ChatMessage } from './nine-router'
 import { clip, cleanScriptSlide, scriptHeadline, type ScriptSlide } from './script-options'
 import { pillarOf, pillarQuota } from './strategy-options'
+import { editorialForPrompt } from './editorial-reference'
 
 export const TITLE_MAX_LENGTH = 120
 export const IDEA_MAX_LENGTH = 200
@@ -514,6 +515,10 @@ export function suggestIdeas(
     Object.assign(input, { caseIds: cases.map((c) => c.id) })
     const messages = buildIdeasMessages(brand, recent, language, sources, hooks.templates)
     if (cases.length) messages.push({ role: 'user', content: caseGuide(cases) })
+    // Last and lowest: how a niche account writes, after the brand's facts and the owner's request.
+    const editorial = await editorialForPrompt(userId, sources.accountId, describeWritingBrand(brand))
+    if (editorial.guide) messages.push({ role: 'user', content: editorial.guide })
+    Object.assign(input, { editorialExamples: editorial.used })
     Object.assign(input, { messagesHash: createHash('sha256').update(JSON.stringify(messages)).digest('hex'), reasoningEffort: 'low' })
     const pillarIds = brand.strategy?.pillars.map((pillar) => pillar.id)
     const draft = parseIdeas(
@@ -647,6 +652,10 @@ export function writeScript(
     Object.assign(input, { caseIds: cases.map((c) => c.id) })
     const messages = buildScriptMessages(idea.title, brand, 'auto', brief, density, language, sources.assets, ownerRequest, hooks.templates)
     if (cases.length) messages.push({ role: 'user', content: caseGuide(cases) })
+    // Last and lowest: how a niche account writes, after the brand's facts and the owner's request.
+    const editorial = await editorialForPrompt(userId, sources.accountId, [idea.title, ownerRequest, brief].join('\n'))
+    if (editorial.guide) messages.push({ role: 'user', content: editorial.guide })
+    Object.assign(input, { editorialExamples: editorial.used })
     const hash = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex')
     // Hashes only: private prompts never enter diagnostic logs.
     Object.assign(input, { sourceHash: hash({ idea: idea.title, brand, brief, language, sources, ownerRequest }), messagesHash: hash(messages) })

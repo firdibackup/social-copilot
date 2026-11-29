@@ -15,6 +15,7 @@ import { refreshExpiringThreadsTokens } from '@/lib/threads-connection'
 import { processPost } from './publish'
 import { processStory } from './story-publish'
 import { processThreadsPost } from './threads-publish'
+import { claimEditorialReference, processEditorialReference } from '../lib/editorial-reference'
 
 const PUBLISH_IDLE_MS = 5_000
 const SLIDE_IDLE_MS = 3_000
@@ -24,6 +25,8 @@ const TOKEN_REFRESH_MS = 24 * 60 * 60 * 1000
 const SLIDE_SLOTS = 2
 /** Mimo's answers are looked for every second, so a message starts almost at once; 3 are answered at a time. */
 const CHAT_IDLE_MS = 1_000
+/** A brand's writing reference is found once; the queue is rarely busy. */
+const EDITORIAL_IDLE_MS = 15_000
 const CHAT_SLOTS = 3
 
 let stopping = false
@@ -139,6 +142,22 @@ async function contentLoop(): Promise<void> {
   }
 }
 
+/** Brand › Akun acuan tulisan: one brand at a time; a run waits minutes on Apify and the AI, never on a person. */
+async function editorialLoop(): Promise<void> {
+  while (!stopping) {
+    try {
+      const row = await claimEditorialReference()
+      if (row) {
+        await processEditorialReference(row)
+        continue
+      }
+    } catch (error) {
+      console.error('[worker] siklus akun acuan tulisan gagal:', describeError(error))
+    }
+    await sleep(EDITORIAL_IDLE_MS)
+  }
+}
+
 /** Mimo's answers: several at once, since an answer mostly waits on the AI. */
 async function chatLoop(): Promise<void> {
   while (!stopping) {
@@ -158,7 +177,7 @@ async function chatLoop(): Promise<void> {
 async function main(): Promise<void> {
   console.log(`[worker] berjalan: draft/skrip dicek setiap 3 detik, publish Instagram, Story, dan Threads setiap 5 detik, slide AI ${SLIDE_SLOTS} sekaligus, chat Mimo ${CHAT_SLOTS} sekaligus`)
   await Promise.all([
-    billingLoop(), contentLoop(), publishLoop(), storyLoop(), threadsLoop(), tokenLoop(),
+    billingLoop(), contentLoop(), publishLoop(), storyLoop(), threadsLoop(), tokenLoop(), editorialLoop(),
     ...Array.from({ length: SLIDE_SLOTS }, slideLoop),
     ...Array.from({ length: CHAT_SLOTS }, chatLoop),
   ])

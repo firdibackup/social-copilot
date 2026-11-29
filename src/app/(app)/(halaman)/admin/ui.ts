@@ -38,6 +38,7 @@ export const TASK_LABELS: Record<string, string> = {
   chat: 'Chat Mimo',
   deep_search: 'Intel Kompetitor',
   chat_summary: 'Ringkasan chat Mimo',
+  editorial_reference: 'Akun acuan tulisan',
 }
 
 export const ACTION_LABELS: Record<string, string> = {

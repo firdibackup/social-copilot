@@ -148,11 +148,13 @@ describe('readProfilePosts', () => {
     displayUrl: 'https://cdn.test/c0.jpg',
     images: ['https://cdn.test/c1.jpg', 'http://cdn.test/insecure.jpg', 'https://cdn.test/c2.jpg'],
     caption: 'Carousel',
+    likesCount: 120,
+    commentsCount: 8,
   }
 
-  it('reads photos and every carousel slide into picker posts', () => {
+  it('reads photos and every carousel slide into picker posts, with the public counts', () => {
     expect(readProfilePosts([image, carousel])).toEqual([
-      { id: 'img1', caption: 'Foto', imageUrl: 'https://cdn.test/1.jpg', images: ['https://cdn.test/1.jpg'], isCarousel: false, permalink: 'https://www.instagram.com/p/img1/' },
+      { id: 'img1', caption: 'Foto', imageUrl: 'https://cdn.test/1.jpg', images: ['https://cdn.test/1.jpg'], isCarousel: false, permalink: 'https://www.instagram.com/p/img1/', likes: null, comments: null },
       {
         id: 'car1',
         caption: 'Carousel',
@@ -160,6 +162,8 @@ describe('readProfilePosts', () => {
         images: ['https://cdn.test/c1.jpg', 'https://cdn.test/c2.jpg'],
         isCarousel: true,
         permalink: 'https://www.instagram.com/p/car1/',
+        likes: 120,
+        comments: 8,
       },
     ])
   })

@@ -54,6 +54,8 @@ export const TASK_CREDITS: Record<LoggedTask, number> = {
   chat_summary: 0,
   /** Per unit: see magicLayerUnits and OBJECT_SPLIT_UNITS. Not in the trial. */
   magic_layers: 10,
+  /** Brand › Akun acuan tulisan: run once per brand by the worker (runLogged's `unmetered`). */
+  editorial_reference: 0,
 }
 
 /**
