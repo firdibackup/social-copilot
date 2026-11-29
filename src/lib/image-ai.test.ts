@@ -246,21 +246,25 @@ describe('design styles in the prompt', () => {
     expect(carousel('isi', [{ kind: 'sibling' }])).not.toContain('Inner slide layout')
   })
 
-  it('copies the layout of a style example, never its brand, and takes the brand colours when there are some', () => {
+  it('follows a chosen template\'s layout and look like an owner reference, never its brand, with the brand colours', () => {
     const prompt = carousel('isi', [{ kind: 'example' }])
 
-    expect(prompt).toContain('image1 is an example inner content slide in this design style: follow its layout')
+    expect(prompt).toContain('image1 is the inner content slide of the design template chosen for this post: match it.')
+    expect(prompt).toContain('whether the text is set over the photo or on a panel')
     expect(prompt).toContain('do not copy its words, logo, brand name, people or products')
-    expect(prompt).toContain('use the brand colours below instead of its colours')
-    expect(prompt).not.toContain('Inner slide layout')
-    expect(prompt).not.toContain('The reference decides the layout')
+    expect(prompt).toContain("The owner's reference decides the design of this slide.")
+    expect(prompt).toContain('use the brand colours below instead of the reference palette')
+    // The generic layout and typography rules undid templates that set text over a photo.
+    for (const generic of ['Inner slide layout', 'stack the text and the imagery in full-width horizontal bands', 'set text on a plain area or a solid panel']) {
+      expect(prompt).not.toContain(generic)
+    }
     const colourless = buildImagePrompt({ ...INPUT, slide: inner }, null, [{ kind: 'example' }])
-    expect(colourless).toContain('image1 is an example inner content slide')
+    expect(colourless).toContain('background treatment, colour palette, typography style')
     expect(colourless).not.toContain('use the brand colours')
   })
 
-  it('calls a style example of a one-image post an example post', () => {
-    expect(buildImagePrompt(INPUT, null, [{ kind: 'example' }])).toContain('image1 is an example post in this design style')
+  it('calls the template of a one-image post its post', () => {
+    expect(buildImagePrompt(INPUT, null, [{ kind: 'example' }])).toContain('image1 is the post of the design template chosen for this post')
   })
 
   it('takes only the style of an Umum reference on an inner slide, which keeps its own layout', () => {
@@ -296,13 +300,15 @@ describe('design styles in the prompt', () => {
     }
     expect(chosen).toContain('Brand: ')
 
-    // Without a chosen reference the kit applies as before, also beside an admin template.
-    for (const images of [[], [{ kind: 'example' as const }]]) {
-      const plain = buildImagePrompt(scene, kit, images)
-      expect(plain).toContain('Brand colours: background #68462a.')
-      expect(plain).toContain('Set the first line in Montserrat bold')
-      expect(plain).not.toContain("The owner's reference decides the design")
-    }
+    // Without a chosen design the kit's fonts apply; a template is a chosen design, so its type wins.
+    const plain = buildImagePrompt(scene, kit, [])
+    expect(plain).toContain('Brand colours: background #68462a.')
+    expect(plain).toContain('Set the first line in Montserrat bold')
+    expect(plain).not.toContain("The owner's reference decides the design")
+    const template = buildImagePrompt(scene, kit, [{ kind: 'example' }])
+    expect(template).toContain('Brand colours: background #68462a.')
+    expect(template).toContain('Set the first line the way the reference sets its headline')
+    expect(template).not.toContain('Montserrat')
   })
 
   it.each(['cover', 'isi', 'cta'] as const)('uses brand colours with a %s reference and preserves product identity', (role) => {
