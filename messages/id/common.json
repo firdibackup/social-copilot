@@ -111,6 +111,13 @@
     "hint": "Hapus file yang tidak dipakai, terutama <b>gambar hasil AI</b> yang tidak masuk ke post mana pun. Kami sudah memilihkannya untukmu di Aset."
   },
   "design": {
+    "showcase": {
+      "styles": "Gaya desain",
+      "packs": "Desain {style}",
+      "failed": "Contoh desain belum bisa dimuat.",
+      "retry": "Coba lagi",
+      "empty": "Belum ada contoh desain untuk gaya ini. Gayanya tetap bisa dipilih."
+    },
     "styles": {
       "minimalis": {
         "label": "Minimalis Modern",

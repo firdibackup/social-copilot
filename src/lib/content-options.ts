@@ -8,13 +8,17 @@ import { lengthOf } from './brand-options'
 import { isTextDensity, type TextDensity } from './density-options'
 import { isImageFormat, MAX_SLIDES, type ImageFormat } from './image-options'
 import { isUuid } from './params'
+import { isPackReference } from './template-options'
 
 export const TOPIC_MAX_LENGTH = 5000
 export const INSTRUCTION_MAX_LENGTH = 500
 export const DEFAULT_SLIDES = 3
 export { MAX_SLIDES }
 
-/** The composer's reference choice that lets the server pick from all of the account's references. */
+/**
+ * The reference choice that lets the server pick the post's Acuan (see startingReference): Mimo's bulk posts and a
+ * composer whose Acuan panel did not load. The composer itself shows and sends a concrete one.
+ */
 export const AUTO_REFERENCE = 'auto'
 export const AUTO_PRODUCT = 'auto'
 const PILLAR_ID = /^[a-z0-9-]{1,40}$/
@@ -24,7 +28,7 @@ export interface ContentRequest {
   topic: string
   slides: number
   format: ImageFormat
-  /** Which references the slides follow: all of the account's (AUTO_REFERENCE, by label), one group's id, or none. */
+  /** The Acuan the slides follow: one group's id, a template pack (`pack:<id>`), AUTO_REFERENCE, or none. */
   referenceId: string | null
   /** Product groups the planner may choose from: all active groups, one group, or none. */
   productGroupId: string | null
@@ -48,6 +52,8 @@ export interface ProductOption {
 export interface ReferenceOption {
   id: string
   label: string
+  /** Where the group came from: an own Instagram carousel can be a post's starting Acuan. */
+  source: string
   /** Images in the group: a carousel lends each slide the matching one. */
   slideCount: number
 }
@@ -77,7 +83,7 @@ export function parseContentRequest(value: unknown, locale: Locale = 'id'): { re
     return { error: t('message4', { v0: MAX_SLIDES }) }
   }
   if (!isImageFormat(format)) return { error: t('message5') }
-  if (referenceId !== null && referenceId !== AUTO_REFERENCE && !isUuid(referenceId)) {
+  if (referenceId !== null && referenceId !== AUTO_REFERENCE && !isUuid(referenceId) && !isPackReference(referenceId)) {
     return { error: t('message6') }
   }
   if (productGroupId !== null && productGroupId !== AUTO_PRODUCT && !isUuid(productGroupId)) {

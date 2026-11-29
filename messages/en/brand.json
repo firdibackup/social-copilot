@@ -61,7 +61,7 @@
     "text10": "e.g. cheap, cheapest, free shipping",
     "text11": "AI may only use facts from here (and your brief) in captions.",
     "text12": "Visuals",
-    "text13": "A starting point for fonts and layouts. Your uploaded design references and Instagram references take priority.",
+    "text13": "Pick a style and one favourite design from the showcase. It becomes the starting reference in Buat when you have no carousel on Instagram; the colours still come from your brand palette.",
     "text14": "Saving…",
     "text15": "Save brand kit",
     "text16": "You have unsaved changes",
@@ -267,7 +267,8 @@
     "bodyFont": "Body font",
     "visualStyle": "Visual style",
     "accountKind": "Account type",
-    "designStyle": "Design style"
+    "designStyle": "Design style",
+    "templatePack": "Chosen design"
   },
   "colorRoles": {
     "utama": "Primary",
@@ -311,6 +312,7 @@
     "text4": "Website address must be at most 500 characters.",
     "text5": "Unknown account type.",
     "text6": "Unknown design style.",
+    "templatePack": "Unknown chosen design. Pick it again from the showcase.",
     "text7": "Your palette can have up to {v0} colors, each with a hex code and role."
   },
   "strategyValidation": {

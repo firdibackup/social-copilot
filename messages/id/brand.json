@@ -61,7 +61,7 @@
     "text10": "mis. murah, termurah, gratis ongkir",
     "text11": "Hanya fakta di sini (dan di brief) yang boleh dipakai AI di caption.",
     "text12": "Visual",
-    "text13": "Hanya acuan font dan layout awal. Referensi desain yang Anda unggah atau referensi dari Instagram akan diprioritaskan.",
+    "text13": "Pilih gaya dan satu desain favorit dari etalase. Desain itu jadi acuan awal di Buat kalau kamu belum punya carousel di Instagram; warnanya tetap dari palet brand.",
     "text14": "Menyimpan…",
     "text15": "Simpan brand kit",
     "text16": "Ada perubahan yang belum disimpan",
@@ -267,7 +267,8 @@
     "bodyFont": "Font isi",
     "visualStyle": "Gaya visual",
     "accountKind": "Jenis akun",
-    "designStyle": "Gaya desain"
+    "designStyle": "Gaya desain",
+    "templatePack": "Desain pilihan"
   },
   "colorRoles": {
     "utama": "Utama",
@@ -311,6 +312,7 @@
     "text4": "Website maksimal 500 karakter.",
     "text5": "Jenis akun tidak dikenal.",
     "text6": "Gaya desain tidak dikenal.",
+    "templatePack": "Desain pilihan tidak dikenal. Pilih lagi dari etalase.",
     "text7": "Palet maksimal {v0} warna, masing-masing dengan kode hex dan peran."
   },
   "strategyValidation": {

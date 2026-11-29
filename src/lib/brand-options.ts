@@ -24,6 +24,7 @@ export const BRAND_TEXT_LIMITS = {
   designRules: 1000,
   accountKind: 20,
   designStyle: 40,
+  templatePack: 24,
 } as const
 
 export type BrandTextField = keyof typeof BRAND_TEXT_LIMITS
@@ -44,6 +45,7 @@ export const FIELD_LABELS: Record<BrandTextField, string> = {
   designRules: 'Batasan desain',
   accountKind: 'Jenis akun',
   designStyle: 'Gaya desain',
+  templatePack: 'Desain pilihan',
 }
 
 export const COLOR_ROLES = {
@@ -57,6 +59,9 @@ export const COLOR_ROLES = {
 export type ColorRole = keyof typeof COLOR_ROLES
 
 export const MAX_COLORS = 6
+
+/** A template pack's id: its source template's (see template-options packIdOf). */
+export const isPackId = (value: unknown): value is string => typeof value === 'string' && /^[A-Za-z0-9_-]{6,24}$/.test(value)
 export const MAX_REFERENCES = 30
 export const PALETTE_SIZE = 5
 export const NOTE_MAX_LENGTH = 500
@@ -240,6 +245,7 @@ export const EMPTY_BRAND: BrandFields = {
   designRules: '',
   accountKind: '',
   designStyle: '',
+  templatePack: '',
   colors: [],
 }
 
@@ -322,6 +328,7 @@ export function parseBrandFields(input: unknown, locale: Locale = 'id'): { field
   }
   if (fields.accountKind && !isAccountKind(fields.accountKind)) return { error: t('validation.text5') }
   if (fields.designStyle && !isDesignStyle(fields.designStyle)) return { error: t('validation.text6') }
+  if (fields.templatePack && !isPackId(fields.templatePack)) return { error: t('validation.templatePack') }
   const colors = readColors(input.colors)
   if (!colors) return { error: t('validation.text7', { v0: MAX_COLORS }) }
   fields.colors = colors

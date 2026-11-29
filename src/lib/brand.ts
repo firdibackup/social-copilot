@@ -72,6 +72,7 @@ interface KitRow {
   design_rules: string
   account_kind: string
   design_style: string
+  template_pack: string
   logo_path: string | null
   logo_position: string
   logo_size: string
@@ -100,7 +101,7 @@ interface ReferenceRow {
 }
 
 const KIT_COLUMNS =
-  'name, category, description, website_url, audience, voice, words_use, words_avoid, facts, colors, heading_font, body_font, visual_style, design_rules, account_kind, design_style, logo_path, logo_position, logo_size, content_language, sync_status, strategy, updated_at'
+  'name, category, description, website_url, audience, voice, words_use, words_avoid, facts, colors, heading_font, body_font, visual_style, design_rules, account_kind, design_style, template_pack, logo_path, logo_position, logo_size, content_language, sync_status, strategy, updated_at'
 const REFERENCE_COLUMNS = 'id, source, source_label, permalink, palette, description, note'
 
 const bucket = () => db().storage.from(BUCKET)
@@ -135,6 +136,7 @@ function toFields(row: KitRow): BrandFields {
     designRules: row.design_rules ?? '',
     accountKind: row.account_kind,
     designStyle: row.design_style,
+    templatePack: row.template_pack ?? '',
     colors: colorsFrom(row.colors),
   }
 }
@@ -232,6 +234,7 @@ const COLUMN_OF: Record<keyof BrandFields, string> = {
   designRules: 'design_rules',
   accountKind: 'account_kind',
   designStyle: 'design_style',
+  templatePack: 'template_pack',
 }
 
 /** The kit's fields, or null without a kit: the new-account fill keeps what the onboarding put there. */
@@ -327,6 +330,7 @@ export async function saveBrandKit(userId: string, accountId: string, fields: Br
         design_rules: fields.designRules,
         account_kind: fields.accountKind,
         design_style: fields.designStyle,
+        template_pack: fields.templatePack,
         // The owner's own save settles a fill that failed; its notice has done its job.
         sync_status: null,
         updated_at: new Date().toISOString(),
@@ -397,17 +401,19 @@ export async function removeLogo(userId: string, accountId: string): Promise<voi
 export async function listReferenceOptions(userId: string, accountId: string): Promise<ReferenceOption[]> {
   const rows = unwrap(await db()
     .from('brand_references')
-    .select('id, source_label, description, brand_reference_images(id)')
+    .select('id, source, source_label, description, brand_reference_images(id)')
     .eq('user_id', userId)
     .eq('account_id', accountId)
     .order('created_at', { ascending: false })) as {
       id: string
+      source: string
       source_label: string
       description: string
       brand_reference_images: { id: string }[]
     }[]
   return rows.map((row, index) => ({
     id: row.id,
+    source: row.source,
     label: [row.source_label, row.description].filter(Boolean).join(' · ') || `Referensi ${index + 1}`,
     slideCount: row.brand_reference_images.length,
   }))
@@ -612,6 +618,8 @@ export interface BrandVisual {
   bodyFont: string
   /** A DESIGN_STYLES id, or empty. */
   designStyle: string
+  /** The template pack picked in the showcase; '' for none. */
+  templatePack?: string
   /** What the brand does; with the category it guesses a design style when none was chosen. */
   description?: string
   /** Where the logo is stamped on a slide that carries it; absent while the kit has no logo. */
@@ -623,7 +631,8 @@ export async function getBrandVisual(userId: string, accountId: string): Promise
   const row = await loadKit(userId, accountId)
   if (!row) return null
   const { name, category, description, visualStyle, designRules, colors, headingFont, bodyFont, designStyle } = toFields(row)
-  const visual: BrandVisual = { name, category, description, visualStyle, designRules, colors, headingFont, bodyFont, designStyle }
+  const { templatePack } = toFields(row)
+  const visual: BrandVisual = { name, category, description, visualStyle, designRules, colors, headingFont, bodyFont, designStyle, templatePack }
   if (row.logo_path) visual.logoPlacement = readLogoPlacement(row.logo_position, row.logo_size)
   const filled = colors.length > 0 || [name, category, visualStyle, designRules, headingFont, bodyFont, designStyle, row.logo_path].some(Boolean)
   return filled ? visual : null

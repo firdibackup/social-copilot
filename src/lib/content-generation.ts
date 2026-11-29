@@ -2,7 +2,7 @@ import 'server-only'
 import { aiErrorMessage, loadAccountBrandContext } from './ai'
 import { listProductGroups } from './assets'
 import { loadAttachment } from './attachments'
-import { getBrandVisual, listReferencePool } from './brand'
+import { getBrandVisual, listReferenceOptions, listReferencePool } from './brand'
 import { pickFirst, pickRandom, planReferenceImages, slideRoles, type SlideRole } from './brand-options'
 import { getConnectedAccountId } from './connection'
 import { loadScriptSources, planContent, writeScript } from './content-ai'
@@ -14,7 +14,7 @@ import { contentAttemptActive, GenerationCancelled, watchGeneration } from './ge
 import { getAccountIdea } from './ideas'
 import { ContentError, createContentPost, type SlideReference } from './posts'
 import { db, unwrap } from './supabase'
-import { planTemplates } from './template-options'
+import { groupPacks, isPackReference, PACK_PREFIX, packTemplates, planTemplates, startingReference } from './template-options'
 import { listTemplateBank } from './templates'
 
 /** One durable job, with a lease so a restarted worker cannot overwrite another worker's result. */
@@ -67,23 +67,49 @@ export async function processContentJob(job: ContentJob): Promise<void> {
 
 /**
  * Which design each slide follows, fixed when the post is made (post_slides keeps it, so retries and edits reuse it).
- * Otomatis follows the admin's template bank for the brand's style; the owner's own references are used only when
- * one group is picked, exactly that group. Imported Instagram posts are never picked on the owner's behalf.
+ * One group's images, or one template pack's cover, inner slide and CTA, so every slide follows the same design.
  */
 async function chooseSlideReferences(userId: string, accountId: string, request: ContentRequest): Promise<SlideReference[]> {
   const roles = slideRoles(request.slides)
-  if (!request.referenceId) return roles.map((role) => ({ role, referenceImageId: null, example: null }))
-  if (request.referenceId === AUTO_REFERENCE) {
-    const examples = await planStyleTemplates(userId, accountId, roles)
+  const none = roles.map((role) => ({ role, referenceImageId: null, example: null }))
+  let referenceId = request.referenceId
+  if (!referenceId) return none
+  if (referenceId === AUTO_REFERENCE) {
+    referenceId = await pickStartingReference(userId, accountId)
+    // Neither an own carousel nor a pack: each role takes a template of the brand's style from the bank.
+    if (!referenceId) {
+      const examples = await planStyleTemplates(userId, accountId, roles)
+      return roles.map((role, index) => ({ role, referenceImageId: null, example: examples[index] }))
+    }
+  }
+  if (isPackReference(referenceId)) {
+    const packId = referenceId.slice(PACK_PREFIX.length)
+    const pack = groupPacks(await listTemplateBank()).find((item) => item.id === packId)
+    if (!pack) throw new ContentError('Template desain tidak ditemukan. Pilih acuan lain.')
+    const examples = packTemplates(pack, roles)
     return roles.map((role, index) => ({ role, referenceImageId: null, example: examples[index] }))
   }
-  const pool = await listReferencePool(userId, accountId, request.referenceId)
+  const pool = await listReferencePool(userId, accountId, referenceId)
   if (pool.length === 0) throw new ContentError('Referensi brand tidak ditemukan.')
   const images = planReferenceImages(pool, roles, pickFirst)
   return roles.map((role, index) => ({ role, referenceImageId: images[index], example: null }))
 }
 
-/** One template set of the brand's style (chosen, else guessed from the kit), with fallbacks for missing roles. */
+/**
+ * The Acuan of a post that came without one chosen (Mimo's bulk posts, a composer whose panel did not load): an own
+ * Instagram carousel, else a pack of the brand's style. '' leaves the post without one when the bank is unreadable.
+ */
+async function pickStartingReference(userId: string, accountId: string): Promise<string> {
+  try {
+    const [brand, bank, groups] = await Promise.all([getBrandVisual(userId, accountId), listTemplateBank(), listReferenceOptions(userId, accountId)])
+    return startingReference(groups, groupPacks(bank), templateStyleForBrand(brand), pickRandom, brand?.templatePack)
+  } catch (error) {
+    console.error('[konten] acuan awal gagal dipilih, lanjut tanpa acuan:', describeError(error))
+    return ''
+  }
+}
+
+/** One template per role of the brand's style (chosen, else guessed from the kit), with fallbacks for missing roles. */
 async function planStyleTemplates(userId: string, accountId: string, roles: (SlideRole | null)[]): Promise<(string | null)[]> {
   try {
     const [brand, bank] = await Promise.all([getBrandVisual(userId, accountId), listTemplateBank()])

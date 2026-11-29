@@ -4,7 +4,7 @@ import type { Locale } from '@/i18n/locale-config'
 import idMessages from '../../messages/id/editor.json'
 import enMessages from '../../messages/en/editor.json'
 /** Design templates: the admin's example slides, shared by Admin › Template, the AI analysis and Buat Konten. */
-import { REFERENCE_LABELS, type Picker, type ReferenceLabel, type SlideRole } from './brand-options'
+import { isPackId, REFERENCE_LABELS, type Picker, type ReferenceLabel, type SlideRole } from './brand-options'
 import { DESIGN_STYLE_IDS, isDesignStyle, styleChain, type DesignStyleId } from './design-styles'
 
 export type TemplateStatus = 'pending' | 'ready' | 'failed'
@@ -55,6 +55,8 @@ export function cleanStyles(value: unknown): DesignStyleId[] {
 /** An active, analysed template of the bank, with every style it was filed under. */
 export interface BankTemplate extends PoolTemplate {
   styles: DesignStyleId[]
+  /** The import note, which names the source template of an imported one (see packIdOf). */
+  note?: string
 }
 
 /** The template a role follows and the style it was taken from (the brand's, a fallback's, or any). */
@@ -86,6 +88,85 @@ export function chooseRoleTemplates(bank: BankTemplate[], style: DesignStyleId, 
   const forRole = (label: SlideRole) => inChain(label) ?? general ?? anyStyle(label)
   return { cover: forRole('cover'), isi: forRole('isi'), cta: forRole('cta') }
 }
+
+/** A template set chosen as one design: the cover, inner and CTA slides of one source template. */
+export interface TemplatePack {
+  /** The source template's id (Canva's), so `pack:<id>` names it as a post's reference. */
+  id: string
+  style: DesignStyleId
+  /** The source template's name, for search. */
+  title: string
+  templates: Record<SlideRole, string>
+}
+
+export const PACK_PREFIX = 'pack:'
+const CANVA_PAGE = /canva\.com\/templates\/([A-Za-z0-9_-]{11})[-/]/
+
+/** Whether a post's reference names a template pack. */
+export const isPackReference = (value: unknown): value is string =>
+  typeof value === 'string' && value.startsWith(PACK_PREFIX) && isPackId(value.slice(PACK_PREFIX.length))
+
+export const packReference = (id: string) => `${PACK_PREFIX}${id}`
+
+/** The source template a bank template was cut from, from the link its import note keeps; null for an upload. */
+export function packIdOf(note: string | undefined): string | null {
+  return note ? CANVA_PAGE.exec(note)?.[1] ?? null : null
+}
+
+/** "Canva: <title> (<link>)" as written by the import, without the prefix and the link. */
+function titleOf(note: string): string {
+  return note.replace(/^Canva:\s*/, '').replace(/\s*\(https?:[^)]*\).*$/, '').trim()
+}
+
+/**
+ * The bank's templates grouped by the source template they were cut from. Only complete sets count: a cover, an
+ * inner slide and a CTA, so every slide of a post follows the same design. The first of each role is kept.
+ */
+export function groupPacks(bank: BankTemplate[]): TemplatePack[] {
+  const packs = new Map<string, { style: DesignStyleId; title: string; templates: Partial<Record<SlideRole, string>> }>()
+  for (const template of bank) {
+    const id = packIdOf(template.note)
+    const role = template.label
+    if (!id || role === 'single' || template.styles.length === 0) continue
+    const pack = packs.get(id) ?? { style: template.styles[0], title: titleOf(template.note ?? ''), templates: {} }
+    pack.templates[role] ??= template.id
+    packs.set(id, pack)
+  }
+  return [...packs].flatMap(([id, { style, title, templates }]) =>
+    templates.cover && templates.isi && templates.cta
+      ? [{ id, style, title, templates: { cover: templates.cover, isi: templates.isi, cta: templates.cta } }]
+      : [],
+  )
+}
+
+/** One of the owner's reference groups, as far as choosing a post's starting Acuan goes. */
+export interface StartingGroup {
+  id: string
+  source: string
+  slideCount: number
+}
+
+/**
+ * The Acuan a new post starts with: one of the owner's own Instagram carousels, at random (a single photo shows no
+ * layout); without one, the pack the owner picked in the showcase (`chosen`), else a random pack of the brand's
+ * style or its nearest style; '' when there is none.
+ */
+export function startingReference(
+  groups: StartingGroup[], packs: Pick<TemplatePack, 'id' | 'style'>[], style: DesignStyleId, pick: Picker, chosen = '',
+): string {
+  const own = pick(groups.filter((group) => group.source === 'instagram' && group.slideCount > 1))
+  if (own) return own.id
+  if (chosen && packs.some((pack) => pack.id === chosen)) return packReference(chosen)
+  for (const candidate of styleChain(style)) {
+    const pack = pick(packs.filter((item) => item.style === candidate))
+    if (pack) return packReference(pack.id)
+  }
+  return ''
+}
+
+/** Each slide's template from one pack; a one-image post takes its cover. */
+export const packTemplates = (pack: TemplatePack, roles: (SlideRole | null)[]): string[] =>
+  roles.map((role) => pack.templates[role ?? 'cover'])
 
 /** Each slide's template id from chooseRoleTemplates; a one-image post takes the cover's. */
 export function planTemplates(bank: BankTemplate[], style: DesignStyleId, roles: (SlideRole | null)[], pick: Picker): (string | null)[] {

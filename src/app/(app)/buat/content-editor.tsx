@@ -27,7 +27,6 @@ import {
   DEFAULT_SLIDES,
   MAX_SLIDES,
   type ProductOption,
-  type ReferenceOption,
 } from '@/lib/content-options'
 import { DENSITY_ORDER, isTextDensity, type TextDensity } from '@/lib/density-options'
 import type { Slot } from '@/lib/format'
@@ -52,7 +51,8 @@ import { MoreMenu } from './more-menu'
 import { PhotoPicker } from './photo-picker'
 import { PlatformDialog, type ThreadsLink } from './platform-dialog'
 import { PostMockup, type SlideItem, type SlideView } from './post-mockup'
-import { ReferencePicker } from './reference-picker'
+import { AcuanPoolPanel, useAcuanPool, usePoolSummary } from './acuan-pool-panel'
+import { AcuanChip } from './reference-picker'
 import { ScheduleButton } from './schedule-button'
 import { formatScript, useScriptText } from './script-text'
 import { ThreadsEditor, type StoredItem } from './threads-editor'
@@ -96,7 +96,8 @@ interface ContentEditorProps {
   /** The account's text density from Pengaturan, which a new post starts with. */
   defaultDensity: TextDensity
   products: ProductOption[]
-  references: ReferenceOption[]
+  /** The connected Instagram account, whose posts the Acuan panel can add as references; null without one. */
+  ownInstagram: string | null
   hasLogo: boolean
   /** Credits left in the period; null when they couldn't be read (the server still checks). */
   credits: number | null
@@ -144,7 +145,7 @@ export function ContentEditor({
   account,
   defaultDensity,
   products,
-  references,
+  ownInstagram,
   hasLogo,
   credits,
   trial,
@@ -226,7 +227,11 @@ export function ContentEditor({
   const [undo, setUndo] = useState<{ before: string; after: string } | null>(null)
   const [slideCount, setSlideCount] = useState(DEFAULT_SLIDES)
   const [format, setFormat] = useState<ImageFormat>('4:5')
-  const [referenceId, setReferenceId] = useState(AUTO_REFERENCE)
+  // A new Instagram post shows its Acuan: the panel beside the editor, or a chip on a narrow screen.
+  const showAcuan = post === null && platform === 'instagram'
+  const acuanPool = useAcuanPool(scope, showAcuan)
+  const acuanSummary = usePoolSummary(acuanPool)
+  const acuanProps = { pool: acuanPool, instagramUsername: ownInstagram, labelCredits: TASK_CREDITS.reference_labels }
   const [density, setDensity] = useState<TextDensity>(defaultDensity)
   // On when the brand has a logo: it is stamped at the place and size of Brand › Logo, the same on every slide.
   const [includeLogo, setIncludeLogo] = useState(hasLogo)
@@ -496,7 +501,8 @@ export function ContentEditor({
           topic,
           slides: newSlides,
           format,
-          referenceId: referenceId || null,
+          // One entry of the pool; before the panel loaded, the server picks the starting Acuan.
+          referenceId: (acuanPool.next() ?? AUTO_REFERENCE) || null,
           // The planner picks the owner's photo for each slide whenever one fits.
           productGroupId: products.length > 0 ? AUTO_PRODUCT : null,
           // The planner picks the pillar itself; a post from an idea keeps the idea's.
@@ -625,7 +631,7 @@ export function ContentEditor({
           ))}
         </select>
       </label>
-      {references.length > 0 && <ReferencePicker references={references} value={referenceId} onChange={setReferenceId} />}
+      <AcuanChip summary={acuanSummary} className="lg:hidden"><AcuanPoolPanel {...acuanProps} /></AcuanChip>
       <label
         className={CHIP}
         title={
@@ -738,7 +744,7 @@ export function ContentEditor({
     <p className="text-[13px] text-ink-muted">{t('message43')}</p>
   )
 
-  return (
+  const main = (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-3 md:px-8">
         <div className="mx-auto flex max-w-[680px] flex-col gap-4 pb-6">
@@ -1009,6 +1015,15 @@ export function ContentEditor({
           }}
         />
       )}
+    </div>
+  )
+  if (!showAcuan) return main
+  return (
+    <div className="flex min-h-0 flex-1">
+      {main}
+      <aside aria-label={t('acuanAside')} className="hidden w-80 shrink-0 overflow-y-auto border-l border-hairline bg-zinc-50/60 p-4 [scrollbar-width:thin] lg:block">
+        <AcuanPoolPanel {...acuanProps} />
+      </aside>
     </div>
   )
 }

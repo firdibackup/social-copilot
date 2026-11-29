@@ -30,7 +30,7 @@ async function AuthenticatedWorkspace({ children }: { children: ReactNode }) {
   const { userId, accountId } = await requireAccount()
   const scope = `${userId}:${accountId}`
   return (
-    <IntlMessages namespaces={['common', 'editor']}><EditorProvider key={scope} scope={scope}>
+    <IntlMessages namespaces={['common', 'editor', 'brand']}><EditorProvider key={scope} scope={scope}>
       <WorkspaceFrame list={
         <Suspense fallback={<div className="w-full shrink-0 md:w-[320px]"><LoadingState variant="line" label={t('message2')} /></div>}>
           <DraftList />

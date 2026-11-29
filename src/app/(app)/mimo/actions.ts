@@ -26,6 +26,7 @@ import {
 } from '@/lib/chat-options'
 import { enqueueContentJob, getContentJobByKey } from '@/lib/content-jobs'
 import { AUTO_PRODUCT, AUTO_REFERENCE } from '@/lib/content-options'
+import { isPackReference } from '@/lib/template-options'
 import { getDensityDefault } from '@/lib/density'
 import { describeError } from '@/lib/errors'
 import { deleteAccountIdea, ensureIdea, getAccountIdea } from '@/lib/ideas'
@@ -199,7 +200,7 @@ export async function startBulkAction(sessionId: string, messageId: string, bulk
           return t('productMissing')
         }
       }
-      if (settings.referenceId && settings.referenceId !== AUTO_REFERENCE) {
+      if (settings.referenceId && settings.referenceId !== AUTO_REFERENCE && !isPackReference(settings.referenceId)) {
         const references = await listReferenceOptions(userId, accountId)
         if (!references.some((reference) => reference.id === settings!.referenceId)) return t('referenceMissing')
       }

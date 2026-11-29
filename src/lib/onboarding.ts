@@ -1,5 +1,5 @@
 import 'server-only'
-import { isHex, type BrandColor, type BrandFields } from './brand-options'
+import { isHex, isPackId, type BrandColor, type BrandFields } from './brand-options'
 import { getConnectedAccountId } from './connection'
 import { isAccountKind, isDesignStyle } from './design-styles'
 import { CHOICE_QUESTIONS, EMPTY_ANSWERS, isPostsPerWeekChoice, type ChoiceQuestion, type OnboardingAnswers, type OnboardingStep } from './onboarding-options'
@@ -15,6 +15,7 @@ interface OnboardingRow {
   description: string
   audience: string
   design_style: string
+  template_pack: string
   heading_font: string
   body_font: string
   colors: unknown
@@ -33,10 +34,10 @@ interface OnboardingRow {
   completed_at: string | null
 }
 
-type KitAnswersRow = Pick<OnboardingRow, 'account_kind' | 'name' | 'category' | 'description' | 'audience' | 'design_style' | 'heading_font' | 'body_font' | 'colors'>
+type KitAnswersRow = Pick<OnboardingRow, 'account_kind' | 'name' | 'category' | 'description' | 'audience' | 'design_style' | 'heading_font' | 'body_font' | 'colors'> & Partial<Pick<OnboardingRow, 'template_pack'>>
 
 const COLUMNS =
-  'account_kind, name, category, description, audience, design_style, heading_font, body_font, colors, posts_per_week, referral_source, ' +
+  'account_kind, name, category, description, audience, design_style, template_pack, heading_font, body_font, colors, posts_per_week, referral_source, ' +
   'ig_username, no_instagram, goal, website, caption_language, posts_last_month, handler, skill_level, logo_choice, avatar_path, completed_at'
 
 const colorsFrom = (value: unknown): BrandColor[] =>
@@ -60,6 +61,7 @@ function answersOf(row: KitAnswersRow & Partial<OnboardingRow>): OnboardingAnswe
     description: row.description,
     audience: row.audience,
     designStyle: isDesignStyle(row.design_style) ? row.design_style : '',
+    templatePack: isPackId(row.template_pack) ? row.template_pack : '',
     headingFont: row.heading_font,
     bodyFont: row.body_font,
     colors: colorsFrom(row.colors),
@@ -97,7 +99,7 @@ export async function getOnboarding(userId: string): Promise<OnboardingAnswers> 
   const kit = unwrap(
     await db()
       .from('brand_kit')
-      .select('account_kind, name, category, description, audience, design_style, heading_font, body_font, colors')
+      .select('account_kind, name, category, description, audience, design_style, template_pack, heading_font, body_font, colors')
       .eq('user_id', userId)
       .eq('account_id', accountId)
       .maybeSingle(),
@@ -108,7 +110,7 @@ export async function getOnboarding(userId: string): Promise<OnboardingAnswers> 
 /** The brand kit fields the answers fill: only those answered, so a skipped step keeps what the kit has. */
 export function kitFieldsOf(answers: OnboardingAnswers): Partial<BrandFields> {
   const fields: Partial<BrandFields> = {}
-  for (const field of ['accountKind', 'name', 'category', 'description', 'audience', 'designStyle', 'headingFont', 'bodyFont'] as const) {
+  for (const field of ['accountKind', 'name', 'category', 'description', 'audience', 'designStyle', 'templatePack', 'headingFont', 'bodyFont'] as const) {
     if (answers[field]) fields[field] = answers[field]
   }
   if (answers.colors.length > 0) fields.colors = answers.colors
@@ -122,6 +124,7 @@ const COLUMN_OF = {
   description: 'description',
   audience: 'audience',
   designStyle: 'design_style',
+  templatePack: 'template_pack',
   headingFont: 'heading_font',
   bodyFont: 'body_font',
   colors: 'colors',
@@ -153,6 +156,7 @@ export async function saveOnboarding(userId: string, answers: OnboardingAnswers,
           description: answers.description,
           audience: answers.audience,
           design_style: answers.designStyle,
+          template_pack: answers.templatePack,
           heading_font: answers.headingFont,
           body_font: answers.bodyFont,
           colors: answers.colors,
