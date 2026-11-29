@@ -74,10 +74,11 @@ export function ReferencesPanel({ references, instagramUsername, labelCredits }:
             ({references.length}/{MAX_REFERENCES})
           </span>
         </h2>
-        <p className="max-w-2xl text-sm text-zinc-500">
-          {t('referencesPanel.text2')}</p>
-        <p className="max-w-2xl text-sm text-zinc-500">
-          {t('referencesPanel.text3')}</p>
+        {/* Why references matter is the Brand tab's intro (ReferencesIntro); the label rules stay one click away. */}
+        <details className="max-w-2xl text-sm text-zinc-500">
+          <summary className="cursor-pointer font-medium text-zinc-700">{t('referencesPanel.labelsHow')}</summary>
+          <p className="mt-1">{t('referencesPanel.text3')}</p>
+        </details>
       </div>
 
       <AddReferences room={room} permalinks={permalinks} instagramUsername={instagramUsername} labelCredits={labelCredits} />

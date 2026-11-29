@@ -15,7 +15,9 @@ import { getBrandKit, listReferences, VISUAL_REFERENCE_LIMIT } from '@/lib/brand
 import { getConnection } from '@/lib/connection'
 import { getEditorialReference } from '@/lib/editorial-reference'
 import { describeError, loadErrorMessage } from '@/lib/errors'
+import { firstValue, type SearchParams } from '@/lib/params'
 import { BrandForm } from './brand-form'
+import { BrandTabPanel, BrandTabs, ReferencesIntro } from './brand-tabs'
 import { EditorialCard } from './editorial-card'
 import { ReferencesPanel } from './references-panel'
 import { StrategyCard } from './strategy-card'
@@ -26,7 +28,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t('metadata.title') }
 }
 
-export default async function BrandPage() {
+export default async function BrandPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const t = await getTranslations('brand')
   return (
     <IntlMessages namespaces={['common', 'brand']}>
@@ -37,16 +39,17 @@ export default async function BrandPage() {
           {t('page.text2')}</p>
       </header>
       <Suspense fallback={<LoadingState variant="form" label={t('page.text3')} />}>
-        <BrandStudio />
+        <BrandStudio searchParams={searchParams} />
       </Suspense>
     </div>
     </IntlMessages>
   )
 }
 
-async function BrandStudio() {
+async function BrandStudio({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const t = await getTranslations('brand')
   await connection()
+  const tab = firstValue((await searchParams).tab)
   const { userId, accountId } = await requireAccount()
   let data
   try {
@@ -79,21 +82,29 @@ async function BrandStudio() {
         <Notice tone="warning">
           {t('page.text7')}</Notice>
       )}
-      <StrategyCard strategy={data.kit.strategy} syncing={syncing === 'running'} />
-      <EditorialCard reference={data.editorial} />
-      {/* The form copies the kit into state once: remount it when the fill finishes, or it keeps the empty kit. */}
-      <BrandForm
-        key={syncing ?? 'siap'}
-        kit={data.kit}
-        references={data.references}
-        instagramUsername={instagramUsername}
-        visualLimit={VISUAL_REFERENCE_LIMIT}
-      />
-      <ReferencesPanel
-        references={data.references}
-        instagramUsername={instagramUsername}
-        labelCredits={data.labelCredits}
-      />
+      <BrandTabs initial={tab} referenceCount={data.references.length}>
+        <BrandTabPanel tab="referensi">
+          <ReferencesIntro count={data.references.length} />
+          <ReferencesPanel
+            references={data.references}
+            instagramUsername={instagramUsername}
+            labelCredits={data.labelCredits}
+          />
+        </BrandTabPanel>
+        <BrandTabPanel tab="strategi">
+          <StrategyCard strategy={data.kit.strategy} syncing={syncing === 'running'} />
+          <EditorialCard reference={data.editorial} />
+        </BrandTabPanel>
+        {/* One form for the Visual and Strategi tabs, shown section by section. It copies the kit into state once:
+            remount it when the fill finishes, or it keeps the empty kit. */}
+        <BrandForm
+          key={syncing ?? 'siap'}
+          kit={data.kit}
+          references={data.references}
+          instagramUsername={instagramUsername}
+          visualLimit={VISUAL_REFERENCE_LIMIT}
+        />
+      </BrandTabs>
     </div>
   )
 }
