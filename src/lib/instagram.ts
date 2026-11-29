@@ -262,6 +262,9 @@ export interface InstagramPost {
   images: string[]
   isCarousel: boolean
   permalink: string | null
+  /** Public counts, when the source has them (Apify does; the reference pickers don't need them). */
+  likes?: number | null
+  comments?: number | null
 }
 
 /** The media fields a reference picker needs, carousel slides included. */

@@ -20,6 +20,7 @@ import { fetchOwnProfile, fetchRecentMedia, type InstagramPost } from './instagr
 import { readAvatar } from './instagram-lookup'
 import { fetchImage } from './web-fetch'
 import { readWebsite } from './website'
+import { ensureEditorialReference } from './editorial-reference'
 
 /** Posts read for the profile's captions; the newest IMPORTED of them become references. */
 const POSTS_READ = 12
@@ -199,6 +200,10 @@ async function fillBrandKit(
   } catch (error) {
     console.error('[brand] status isi otomatis gagal disimpan:', describeError(error))
   }
+  // With the brand known, the worker looks for its writing reference (Brand › Akun acuan tulisan), once.
+  await ensureEditorialReference(userId, accountId).catch((error: unknown) => {
+    console.error('[brand] akun acuan tulisan gagal diantrekan:', describeError(error))
+  })
 }
 
 /** One post as a reference group, with its cover's palette saved. Returns the palette. */

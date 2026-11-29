@@ -116,6 +116,8 @@ export type LoggedTask =
    * and the editor's "Pisahkan objek" on the background or an image layer (units: OBJECT_SPLIT_UNITS).
    */
   | 'magic_layers'
+  /** Brand › Akun acuan tulisan: finding a niche account and reading its carousels (Apify + AI), never charged. */
+  | 'editorial_reference'
 
 interface GenerationLog {
   reservation_id?: string | null

@@ -21,6 +21,7 @@ export function BillingForm({ catalog, version }: { catalog: BillingCatalog; ver
   asset_tags: t('billing_form.assetTagsPerPhoto'), reply_draft: t('billing_form.replyDraft'), template_analysis: t('billing_form.adminTemplateAnalysis'),
   reference_labels: t('billing_form.referenceCategoriesFromGrid'),
   chat: t('billing_form.mimoChatPerMessage'), deep_search: t('billing_form.researchInAdditionToDailyLimit'), chat_summary: t('billing_form.conversationSummary'),
+  editorial_reference: t('billing_form.editorialReference'),
 }
 
   const [config, setConfig] = useState(catalog)
