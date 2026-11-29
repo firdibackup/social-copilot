@@ -111,6 +111,13 @@
     "hint": "Delete unused files, especially <b>AI-generated images</b> that aren’t used in any post. We’ve already picked them out for you in Assets."
   },
   "design": {
+    "showcase": {
+      "styles": "Design styles",
+      "packs": "{style} designs",
+      "failed": "The designs couldn't be loaded.",
+      "retry": "Try again",
+      "empty": "No designs for this style yet. You can still pick the style."
+    },
     "styles": {
       "minimalis": {
         "label": "Modern Minimalist",

@@ -101,3 +101,12 @@ describe('parseWebsite', () => {
     expect(parseWebsite('toko ku.id')).toBeNull()
   })
 })
+
+describe('parseAnswers template pack', () => {
+  it('keeps a pack picked in the showcase and refuses anything else', () => {
+    expect(parseAnswers({ designStyle: 'profesional', templatePack: 'EAHPtg5PCL8' })).toEqual({
+      answers: { ...EMPTY_ANSWERS, designStyle: 'profesional', templatePack: 'EAHPtg5PCL8' },
+    })
+    expect(parseAnswers({ templatePack: '../../x' })).toHaveProperty('error')
+  })
+})

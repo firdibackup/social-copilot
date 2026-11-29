@@ -3,7 +3,7 @@ import type { Locale } from '@/i18n/locale-config'
 import idMessages from '../../messages/id/onboarding.json'
 import enMessages from '../../messages/en/onboarding.json'
 /** The onboarding wizard's answers and their validation, shared by /mulai and the server. */
-import { BRAND_TEXT_LIMITS, isObject, lengthOf, readColors, type BrandColor } from './brand-options'
+import { BRAND_TEXT_LIMITS, isObject, isPackId, lengthOf, readColors, type BrandColor } from './brand-options'
 import { isAccountKind, isDesignStyle, type AccountKind, type DesignStyleId } from './design-styles'
 
 export interface OnboardingAnswers {
@@ -13,6 +13,8 @@ export interface OnboardingAnswers {
   description: string
   audience: string
   designStyle: DesignStyleId | ''
+  /** The template pack picked from the design showcase, which also set designStyle; '' for none. */
+  templatePack: string
   headingFont: string
   bodyFont: string
   colors: BrandColor[]
@@ -91,6 +93,7 @@ export const EMPTY_ANSWERS: OnboardingAnswers = {
   description: '',
   audience: '',
   designStyle: '',
+  templatePack: '',
   headingFont: '',
   bodyFont: '',
   colors: [],
@@ -143,6 +146,11 @@ export function parseAnswers(input: unknown, locale: Locale = 'id'): { answers: 
   if (designStyle !== undefined && designStyle !== '') {
     if (!isDesignStyle(designStyle)) return { error: t('errors.style') }
     answers.designStyle = designStyle
+  }
+  const { templatePack } = input
+  if (templatePack !== undefined && templatePack !== '') {
+    if (!isPackId(templatePack)) return { error: t('errors.style') }
+    answers.templatePack = templatePack
   }
   const colors = readColors(input.colors)
   if (!colors) return { error: t('errors.colors') }

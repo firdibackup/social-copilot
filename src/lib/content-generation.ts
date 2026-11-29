@@ -102,7 +102,7 @@ async function chooseSlideReferences(userId: string, accountId: string, request:
 async function pickStartingReference(userId: string, accountId: string): Promise<string> {
   try {
     const [brand, bank, groups] = await Promise.all([getBrandVisual(userId, accountId), listTemplateBank(), listReferenceOptions(userId, accountId)])
-    return startingReference(groups, groupPacks(bank), templateStyleForBrand(brand), pickRandom)
+    return startingReference(groups, groupPacks(bank), templateStyleForBrand(brand), pickRandom, brand?.templatePack)
   } catch (error) {
     console.error('[konten] acuan awal gagal dipilih, lanjut tanpa acuan:', describeError(error))
     return ''

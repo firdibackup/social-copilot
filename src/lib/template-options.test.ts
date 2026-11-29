@@ -133,6 +133,12 @@ describe('startingReference', () => {
     expect(startingReference(groups, packs, 'minimalis', pickFirst)).toBe('carousel')
   })
 
+  it('falls back to the pack picked in the showcase while it still exists', () => {
+    expect(startingReference([], packs, 'minimalis', pickFirst, 'PRO1234567')).toBe('pack:PRO1234567')
+    expect(startingReference([], packs, 'minimalis', pickFirst, 'GONE123456')).toBe('pack:MIN1234567')
+    expect(startingReference([{ id: 'carousel', source: 'instagram', slideCount: 3 }], packs, 'minimalis', pickFirst, 'PRO1234567')).toBe('carousel')
+  })
+
   it('falls back to a pack of the brand style, then of its nearest style, then none', () => {
     const photo = [{ id: 'photo', source: 'instagram', slideCount: 1 }]
     expect(startingReference(photo, packs, 'minimalis', pickFirst)).toBe('pack:MIN1234567')

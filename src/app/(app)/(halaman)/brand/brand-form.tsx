@@ -5,7 +5,8 @@ import { useLocale, useTranslations } from 'next-intl'
 import { ImagePlus, Plus, Sparkles, X } from 'lucide-react'
 import { useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { confirmDialog } from '@/components/confirm-dialog'
-import { DesignStylePicker, FontPreview, FontSelect } from '@/components/design-style-picker'
+import { FontPreview, FontSelect } from '@/components/design-style-picker'
+import { PackShowcase } from '@/components/pack-showcase'
 import { ExternalImage, MediaImage } from '@/components/media-image'
 import { Notice } from '@/components/notice'
 import { useStorageFull } from '@/components/storage-full'
@@ -30,6 +31,7 @@ import {
   designStyleOf,
   isAccountKind,
   type AccountKind,
+  isDesignStyle,
 } from '@/lib/design-styles'
 import {
   analyzeProfileAction,
@@ -173,11 +175,8 @@ export function BrandForm({ kit, references, instagramUsername, visualLimit }: B
           <p className="text-sm font-medium text-zinc-900">{t('fields.designStyle')}</p>
           <p className="text-xs text-zinc-500">
             {t('brandForm.text13')}</p>
-          <DesignStylePicker
-            value={fields.designStyle}
-            onChange={(value) => update('designStyle', value)}
-            palette={primaryPalette(fields.colors)}
-          />
+          <PackShowcase designStyle={isDesignStyle(fields.designStyle) ? fields.designStyle : ''} templatePack={fields.templatePack}
+            onChange={(choice) => { update('designStyle', choice.designStyle); update('templatePack', choice.templatePack) }} />
         </div>
         <LogoField logoUrl={kit.logoUrl} placement={kit.logoPlacement} brandName={fields.name} background={primaryPalette(fields.colors)?.accent ?? null} />
         <PaletteField

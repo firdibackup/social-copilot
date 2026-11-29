@@ -5,7 +5,7 @@ import { ArrowLeft, ArrowRight, AtSign, BadgeCheck, Check, ImageUp, Lock } from 
 import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { CarouselyLogo } from '@/components/brand-mark'
-import { DesignStylePicker } from '@/components/design-style-picker'
+import { PackShowcase } from '@/components/pack-showcase'
 import { InstagramIcon } from '@/components/instagram-icon'
 import { LocaleToggle } from '@/components/locale-toggle'
 import { Notice } from '@/components/notice'
@@ -315,8 +315,8 @@ export function Wizard({ initial, extras }: { initial: OnboardingAnswers; extras
                 text={(id) => t(`flow.language.options.${id}`)} onPick={(id) => choose('captionLanguage', id)} />
             )}
             {step === 'style' && (
-              // Arrow keys move between these radios, so a pick waits for Lanjut instead of moving on by itself.
-              <DesignStylePicker value={answers.designStyle} onChange={(designStyle) => setAnswers({ ...answers, designStyle })} />
+              // A style alone answers it; a design may follow, so the step waits for Lanjut.
+              <PackShowcase designStyle={answers.designStyle} templatePack={answers.templatePack} onChange={(choice) => setAnswers({ ...answers, ...choice })} />
             )}
             {step === 'posts' && (
               <Choices label={title} options={POSTS_PER_WEEK_CHOICES} value={answers.postsPerWeek}

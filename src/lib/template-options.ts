@@ -4,7 +4,7 @@ import type { Locale } from '@/i18n/locale-config'
 import idMessages from '../../messages/id/editor.json'
 import enMessages from '../../messages/en/editor.json'
 /** Design templates: the admin's example slides, shared by Admin › Template, the AI analysis and Buat Konten. */
-import { REFERENCE_LABELS, type Picker, type ReferenceLabel, type SlideRole } from './brand-options'
+import { isPackId, REFERENCE_LABELS, type Picker, type ReferenceLabel, type SlideRole } from './brand-options'
 import { DESIGN_STYLE_IDS, isDesignStyle, styleChain, type DesignStyleId } from './design-styles'
 
 export type TemplateStatus = 'pending' | 'ready' | 'failed'
@@ -100,12 +100,11 @@ export interface TemplatePack {
 }
 
 export const PACK_PREFIX = 'pack:'
-const PACK_ID = /^[A-Za-z0-9_-]{6,24}$/
 const CANVA_PAGE = /canva\.com\/templates\/([A-Za-z0-9_-]{11})[-/]/
 
 /** Whether a post's reference names a template pack. */
 export const isPackReference = (value: unknown): value is string =>
-  typeof value === 'string' && value.startsWith(PACK_PREFIX) && PACK_ID.test(value.slice(PACK_PREFIX.length))
+  typeof value === 'string' && value.startsWith(PACK_PREFIX) && isPackId(value.slice(PACK_PREFIX.length))
 
 export const packReference = (id: string) => `${PACK_PREFIX}${id}`
 
@@ -149,11 +148,15 @@ export interface StartingGroup {
 
 /**
  * The Acuan a new post starts with: one of the owner's own Instagram carousels, at random (a single photo shows no
- * layout); without one, a random pack of the brand's style or its nearest style; '' when there is neither.
+ * layout); without one, the pack the owner picked in the showcase (`chosen`), else a random pack of the brand's
+ * style or its nearest style; '' when there is none.
  */
-export function startingReference(groups: StartingGroup[], packs: Pick<TemplatePack, 'id' | 'style'>[], style: DesignStyleId, pick: Picker): string {
+export function startingReference(
+  groups: StartingGroup[], packs: Pick<TemplatePack, 'id' | 'style'>[], style: DesignStyleId, pick: Picker, chosen = '',
+): string {
   const own = pick(groups.filter((group) => group.source === 'instagram' && group.slideCount > 1))
   if (own) return own.id
+  if (chosen && packs.some((pack) => pack.id === chosen)) return packReference(chosen)
   for (const candidate of styleChain(style)) {
     const pack = pick(packs.filter((item) => item.style === candidate))
     if (pack) return packReference(pack.id)

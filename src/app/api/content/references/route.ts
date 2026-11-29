@@ -24,6 +24,7 @@ export async function GET() {
       packs,
       style,
       pickRandom,
+      brand?.templatePack,
     )
     return Response.json({ groups, packs, style, starting }, { headers })
   } catch (error) {
