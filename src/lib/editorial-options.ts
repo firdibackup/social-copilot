@@ -1,30 +1,30 @@
 /**
  * The writing reference of a brand (Brand › Akun acuan tulisan): one public Instagram account in the same niche whose
- * best carousels show the script writer how a hook is paid off, how the content is ordered and how the CTA is
- * written. Only patterns are kept, never the account's facts, prices, promos, claims or words. Pure, shared by the
- * worker, the writer and the Brand page.
+ * best captions show the script writer what content ideas work, how a hook is paid off, how the text is ordered and
+ * how the CTA is written. Only captions are read (no slide images), so a run takes one scrape and one AI call. Only
+ * patterns are kept, never the account's facts, prices, promos, claims or words. Pure, shared by the worker, the
+ * writer and the Brand page.
  */
 
 export const EDITORIAL_STATUSES = ['pending', 'running', 'ready', 'none', 'failed'] as const
 export type EditorialStatus = (typeof EDITORIAL_STATUSES)[number]
 
-/** The patterns of one of the account's carousels. */
+/** The patterns of one of the account's posts, read from its caption. */
 export interface EditorialExample {
   permalink: string | null
   likes: number | null
   comments: number | null
-  /** Its likes and comments against the median of the account's carousels read (1 = typical); null without counts. */
+  /** Its likes and comments against the median of the captions read (1 = typical); null without counts. */
   lift: number | null
-  slides: number
   /** The hook's shape, not its words, e.g. "angka + kesalahan umum + akibatnya bagi pembaca". */
   hook: string
-  /** What each slide does, in order. */
+  /** What each part of the text does, in order. */
   structure: string[]
-  /** The angle the post takes on its topic. */
+  /** The content idea: the topic and the angle the post takes on it. */
   angle: string
   /** What the reader gets out of it. */
   benefit: string
-  /** How the closing slide asks for an action. */
+  /** How the post asks for an action. */
   cta: string
   /** The one thing worth adapting. */
   pattern: string
@@ -50,20 +50,20 @@ export interface EditorialReference {
   requestedAt: Date | null
 }
 
-/** A carousel as scraped, with the public counts Instagram shows. */
-export interface ScrapedCarousel {
+/** A post as scraped: its caption and the public counts Instagram shows. */
+export interface ScrapedPost {
   permalink: string | null
   caption: string
-  images: string[]
   likes: number | null
   comments: number | null
 }
 
-/** Carousels read per account, and slides read per carousel: the AI reads each slide image once per brand. */
+/** Patterns kept per account. */
 export const MAX_EXAMPLES = 4
-/** Carousels read to find MAX_EXAMPLES teaching ones: an event recap or a photo story teaches no script. */
-export const MAX_CAROUSELS_READ = 6
-export const MAX_SLIDES_READ = 6
+/** Captions the AI reads, in one call, to find them: the best by public counts. */
+export const MAX_CAPTIONS_READ = 12
+/** Shorter captions (a few words, an emoji, hashtags) show no writing. */
+export const MIN_CAPTION_LENGTH = 60
 /** The writer gets at most this many examples per request, the most relevant to it. */
 export const EXAMPLES_PER_PROMPT = 2
 /** How often the owner may ask for a new or refreshed account: each one scrapes Instagram again. */
@@ -78,7 +78,7 @@ export function parseUsername(input: unknown): string | null {
   return INSTAGRAM_USERNAME.test(value) ? value : null
 }
 
-const engagement = (post: Pick<ScrapedCarousel, 'likes' | 'comments'>) =>
+const engagement = (post: Pick<ScrapedPost, 'likes' | 'comments'>) =>
   post.likes === null && post.comments === null ? null : (post.likes ?? 0) + 2 * (post.comments ?? 0)
 
 const median = (values: number[]) => {
@@ -88,14 +88,15 @@ const median = (values: number[]) => {
 }
 
 /**
- * The carousels worth reading: three slides or more, the best by public likes and comments (a comment counts twice:
- * it takes more than a tap), each with its lift against the account's typical carousel. Without counts, the newest.
+ * The captions worth reading: long enough to show some writing, the best by public likes and comments (a comment
+ * counts twice: it takes more than a tap), each with its lift against the account's typical post. Without counts,
+ * the newest. Any post type: a Reel's caption is written like any other.
  */
-export function pickCarousels(posts: ScrapedCarousel[], max = MAX_EXAMPLES): (ScrapedCarousel & { lift: number | null })[] {
-  const carousels = posts.filter((post) => post.images.length >= 3)
-  const scores = carousels.map(engagement).filter((score): score is number => score !== null)
+export function pickPosts(posts: ScrapedPost[], max = MAX_CAPTIONS_READ): (ScrapedPost & { lift: number | null })[] {
+  const written = posts.filter((post) => post.caption.replace(/#\S+/g, '').trim().length >= MIN_CAPTION_LENGTH)
+  const scores = written.map(engagement).filter((score): score is number => score !== null)
   const typical = scores.length > 0 ? median(scores) : 0
-  return carousels
+  return written
     .map((post, index) => ({ post, index, score: engagement(post) }))
     .sort((a, b) => (b.score ?? -1) - (a.score ?? -1) || a.index - b.index)
     .slice(0, max)
@@ -104,10 +105,9 @@ export function pickCarousels(posts: ScrapedCarousel[], max = MAX_EXAMPLES): (Sc
 
 const clip = (value: unknown, max: number) => (typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, max) : '')
 
-/** The AI's reading of one carousel, or null when it is missing the parts the writer needs. */
+/** The AI's reading of one caption, or null when it is missing the parts the writer needs. */
 export function readExample(json: Record<string, unknown> | null): Pick<EditorialExample, 'hook' | 'structure' | 'angle' | 'benefit' | 'cta' | 'pattern'> | null {
-  // An event recap, a photo story or an ad teaches nothing about writing a tips carousel.
-  if (!json || json.educational === false) return null
+  if (!json) return null
   const structure = Array.isArray(json.structure) ? json.structure.map((step) => clip(step, 160)).filter(Boolean).slice(0, 10) : []
   const example = {
     hook: clip(json.hook, 240),
@@ -118,6 +118,27 @@ export function readExample(json: Record<string, unknown> | null): Pick<Editoria
     pattern: clip(json.pattern, 300),
   }
   return example.hook && example.structure.length >= 2 && example.pattern ? example : null
+}
+
+/**
+ * The AI's readings of the captions it was shown, by their number: at most MAX_EXAMPLES, one per post, each with the
+ * post's link and counts. A number it was not shown is dropped.
+ */
+export function readExamples(json: Record<string, unknown> | null, posts: (ScrapedPost & { lift: number | null })[]): EditorialExample[] {
+  const listed = Array.isArray(json?.examples) ? json.examples : []
+  const examples: EditorialExample[] = []
+  const used = new Set<number>()
+  for (const item of listed) {
+    if (examples.length >= MAX_EXAMPLES) break
+    const entry = typeof item === 'object' && item !== null ? (item as Record<string, unknown>) : null
+    const number = typeof entry?.post === 'number' ? entry.post : Number.NaN
+    const post = posts[number - 1]
+    const reading = readExample(entry)
+    if (!post || used.has(number) || !reading) continue
+    used.add(number)
+    examples.push({ permalink: post.permalink, likes: post.likes, comments: post.comments, lift: post.lift, ...reading })
+  }
+  return examples
 }
 
 /** The AI's choice among the candidates: a username it was given, or null when none fits well enough. */
@@ -167,14 +188,14 @@ export function editorialGuide(username: string, examples: EditorialExample[]): 
       `Contoh ${index + 1}${counts}:`,
       `- Bentuk hook: ${example.hook}`,
       `- Urutan isi: ${example.structure.join(' → ')}`,
-      example.angle && `- Sudut bahasan: ${example.angle}`,
+      example.angle && `- Ide konten: ${example.angle}`,
       example.benefit && `- Manfaat bagi pembaca: ${example.benefit}`,
       example.cta && `- Cara CTA: ${example.cta}`,
       `- Pola yang bisa diadaptasi: ${example.pattern}`,
     ].filter(Boolean).join('\n')
   })
   return [
-    `Pola editorial dari carousel akun acuan @${username} di niche yang sama. Pakai hanya CARA menyampaikannya: bentuk hook, cara hook dibayar, urutan isi, dan cara CTA.`,
+    `Pola editorial dari caption akun acuan @${username} di niche yang sama. Pakai hanya jenis ide kontennya dan CARA menyampaikannya: bentuk hook, cara hook dibayar, urutan isi, dan cara CTA.`,
     'Urutan prioritas: fakta dan suara brand ini, lalu permintaan owner, baru pola ini. Jangan salin kalimatnya, dan jangan pakai fakta, angka, harga, promo, klaim, nama, atau identitas akun itu sebagai milik brand ini.',
     ...lines,
   ].join('\n')
