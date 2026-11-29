@@ -10,7 +10,7 @@ import { BUTTON, CARD, FIELD, PRIMARY_BUTTON } from './brand-form'
 import { SyncRefresher } from './sync-refresher'
 
 /**
- * Brand › Akun acuan tulisan: the niche account whose carousels the script writer and Cari Ide learn patterns from,
+ * Brand › Akun acuan tulisan: the niche account whose captions the script writer and Cari Ide learn patterns from,
  * what was learned, and the owner's way to name another account or read the same one again.
  */
 export function EditorialCard({ reference }: { reference: EditorialReference | null }) {
@@ -69,6 +69,7 @@ export function EditorialCard({ reference }: { reference: EditorialReference | n
                     {t('example', { number: index + 1 })}
                     {example.permalink && <a href={example.permalink} target="_blank" rel="noreferrer" className="ml-2 text-xs font-normal text-zinc-500 underline">{t('open')}</a>}
                   </p>
+                  {example.angle && <p><span className="text-zinc-500">{t('idea')}</span> {example.angle}</p>}
                   <p><span className="text-zinc-500">{t('hook')}</span> {example.hook}</p>
                   <p><span className="text-zinc-500">{t('structure')}</span> {example.structure.join(' → ')}</p>
                   <p><span className="text-zinc-500">{t('cta')}</span> {example.cta}</p>

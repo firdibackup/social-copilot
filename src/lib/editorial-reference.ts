@@ -1,35 +1,31 @@
 import 'server-only'
 import { readJson, runLogged } from './ai'
-import { findCompetitors, fetchProfilePosts, getCachedCompetitors, saveCachedCompetitors, type Competitor, type CompetitorSearch } from './apify'
+import { fetchProfileCaptions, findCompetitors, getCachedCompetitors, saveCachedCompetitors, type Competitor, type CompetitorSearch } from './apify'
 import { getBrandFields } from './brand'
 import { getConnectedAccountId, getConnection } from './connection'
 import {
   canRequest,
   EDITORIAL_STATUSES,
   editorialGuide,
-  MAX_CAROUSELS_READ,
   MAX_EXAMPLES,
-  MAX_SLIDES_READ,
   parseUsername,
-  pickCarousels,
   pickExamples,
+  pickPosts,
   readChoice,
-  readExample,
+  readExamples,
   type EditorialCandidate,
   type EditorialExample,
   type EditorialReference,
   type EditorialStatus,
 } from './editorial-options'
 import { describeError } from './errors'
-import { chatCompletion, type ContentPart } from './nine-router'
-import { toReferenceDataUrl } from './slide-image'
+import { chatCompletion } from './nine-router'
 import { db, unwrap } from './supabase'
-import { fetchImage } from './web-fetch'
 
 /**
  * Brand › Akun acuan tulisan, the worker's side: find one public account in the brand's niche (or take the one the
- * owner named), scrape its recent posts once with Apify, read the slides of its best carousels and keep their
- * editorial patterns. The writer side (editorialForPrompt) only reads what is stored.
+ * owner named), scrape its profile once with Apify, read the captions of its best recent posts in one AI call and
+ * keep their editorial patterns (content ideas, hooks, order, CTA). No slide image is read: that took minutes. The writer side (editorialForPrompt) only reads what is stored.
  */
 
 interface Row {
@@ -139,10 +135,10 @@ export async function claimEditorialReference(): Promise<Row | null> {
  */
 async function searchPlan(brand: string): Promise<{ accounts: string[]; keywords: string[] }> {
   const answer = await chatCompletion([
-    { role: 'system', content: 'Kamu membantu mencari akun Instagram sejenis untuk dipelajari cara menulis carouselnya. Jawab JSON saja.' },
+    { role: 'system', content: 'Kamu membantu mencari akun Instagram sejenis untuk dipelajari ide konten dan cara menulis caption-nya. Jawab JSON saja.' },
     { role: 'user', content: [
       'Brand:', brand, '',
-      'Cari akun Instagram edukatif sejenis yang rutin membuat carousel tips/edukasi untuk audiens yang mirip, sebaiknya di negara dan bahasa yang sama, dengan skala yang masuk akal (bukan selalu yang terbesar).',
+      'Cari akun Instagram sejenis yang aktif dan menulis caption yang bagus (bukan hanya emoji/hashtag) untuk audiens yang mirip, sebaiknya di negara dan bahasa yang sama, dengan skala yang masuk akal (bukan selalu yang terbesar).',
       '1. "accounts": sampai 6 username yang benar-benar kamu ketahui ada (tanpa @). Jangan mengarang; kosongkan kalau tidak yakin.',
       '2. "keywords": 2 kata kunci pencarian akun (1–3 kata, tanpa nama brand ini).',
       'Format: {"accounts": ["…"], "keywords": ["…", "…"]}',
@@ -166,7 +162,6 @@ async function searchAccounts(search: CompetitorSearch, max: number): Promise<Co
 
 const summaryOf = (account: Competitor) => {
   const posts = account.recentPosts
-  const carousels = posts.filter((post) => post.type === 'Sidecar').length
   const likes = posts.map((post) => post.likes).filter((value): value is number => value !== null)
   return {
     username: account.username,
@@ -174,20 +169,19 @@ const summaryOf = (account: Competitor) => {
     bio: account.bio,
     followers: account.followers,
     posts: account.postsCount,
-    recentCarousels: `${carousels}/${posts.length}`,
     medianLikes: likes.length ? likes.sort((a, b) => a - b)[Math.floor(likes.length / 2)] : null,
     captions: posts.slice(0, 3).map((post) => post.caption.slice(0, 160)),
   }
 }
 
-/** The AI's pick among the accounts found, judged on fit and carousel quality before size; null when none fits. */
+/** The AI's pick among the accounts found, judged on fit and caption quality before size; null when none fits. */
 async function chooseAccount(brand: string, accounts: Competitor[]) {
   const answer = await chatCompletion([
-    { role: 'system', content: 'Kamu memilih satu akun Instagram yang carouselnya layak dipelajari sebuah brand. Jawab JSON saja.' },
+    { role: 'system', content: 'Kamu memilih satu akun Instagram yang ide konten dan caption-nya layak dipelajari sebuah brand. Jawab JSON saja.' },
     { role: 'user', content: [
       'Brand:', brand, '',
       'Kandidat (data publik):', JSON.stringify(accounts.map(summaryOf)), '',
-      'Yang dipelajari hanya CARA MENULIS carousel (hook, urutan isi, CTA), bukan bisnisnya. Pilih SATU akun dengan pertimbangan berurutan: (1) topik dan audiens paling mirip; (2) rutin membuat carousel edukatif (minimal 2 carousel di post terbaru), bukan hanya foto atau Reels; (3) interaksi konsisten di beberapa post, bukan satu yang viral; (4) jumlah follower hanya sinyal tambahan.',
+      'Yang dipelajari hanya IDE KONTEN dan CARA MENULIS caption (hook, urutan isi, CTA), bukan bisnisnya. Pilih SATU akun dengan pertimbangan berurutan: (1) topik dan audiens paling mirip; (2) caption-nya benar-benar ditulis (bercerita, menjelaskan, atau mengajak), bukan hanya emoji atau hashtag; (3) interaksi konsisten di beberapa post, bukan satu yang viral; (4) jumlah follower hanya sinyal tambahan.',
       'Skala hanya jadi masalah kalau model bisnisnya beda jauh dan akan menyesatkan cara bicara (mis. agen properti lokal meniru developer nasional). Kreator atau media edukatif besar dengan topik dan audiens yang sama tetap boleh dipilih.',
       'Kalau tidak ada yang cukup cocok, isi "username" dengan null. Jangan memaksakan akun yang salah.',
       'Format: {"username": "…" | null, "reason": "1–2 kalimat", "candidates": [{"username": "…", "fit": true|false, "reason": "singkat"}]}',
@@ -197,26 +191,20 @@ async function chooseAccount(brand: string, accounts: Competitor[]) {
 }
 
 const READ_TASK = [
-  'Ini slide-slide satu carousel Instagram dari akun lain (berurutan), beserta caption-nya. Baca tulisan di setiap slide.',
-  'Tugasmu menjelaskan POLA penulisannya supaya brand lain bisa belajar cara menyampaikan, bukan isinya.',
-  'Tulis dalam bahasa Indonesia, umum dan bisa dipakai brand lain: jangan menyebut nama akun, merek, produk, harga, angka, promo, atau klaim dari carousel ini.',
-  'Kalau carousel ini bukan edukasi/tips/penjelasan (mis. dokumentasi acara, cerita foto, iklan produk), jawab {"educational": false} saja.',
-  'Format JSON: {"educational": true, "hook": "bentuk hook-nya, mis. angka + kesalahan umum + akibatnya", "structure": ["fungsi slide 1", "fungsi slide 2", …], "angle": "sudut bahasan", "benefit": "manfaat untuk pembaca", "cta": "cara slide terakhir mengajak bertindak", "pattern": "satu pola yang paling layak diadaptasi, termasuk cara hook dibayar"}',
+  'Ini caption post Instagram dari akun lain, bernomor, dengan jumlah suka dan komentar publiknya.',
+  `Pilih sampai ${MAX_EXAMPLES} caption yang paling layak dipelajari (ide kontennya menarik dan tulisannya jelas), utamakan yang interaksinya tinggi, dan jelaskan POLA-nya supaya brand lain bisa belajar ide konten dan cara menyampaikan, bukan isinya.`,
+  'Tulis dalam bahasa Indonesia, umum dan bisa dipakai brand lain: jangan menyebut nama akun, merek, produk, harga, angka, promo, atau klaim dari caption itu.',
+  'Lewati caption yang isinya hanya pengumuman singkat, ucapan, atau daftar hashtag.',
+  'Format JSON: {"examples": [{"post": nomor caption, "angle": "ide kontennya: topik dan sudut bahasannya", "hook": "bentuk kalimat pembuka, mis. pertanyaan + masalah pembaca", "structure": ["fungsi bagian 1", "fungsi bagian 2", …], "benefit": "manfaat untuk pembaca", "cta": "cara mengajak bertindak", "pattern": "satu pola yang paling layak diadaptasi, termasuk cara hook dibayar"}]}',
 ].join('\n')
 
-/** One carousel's patterns, read from its slides. Images are sent once and never stored. */
-async function readCarousel(caption: string, images: string[]): Promise<ReturnType<typeof readExample>> {
-  const parts: ContentPart[] = [{ type: 'text', text: READ_TASK }, { type: 'text', text: `Caption: ${caption.slice(0, 600) || '(kosong)'}` }]
-  for (const [index, url] of images.slice(0, MAX_SLIDES_READ).entries()) {
-    try {
-      const { bytes } = await fetchImage(url, 8 * 1024 * 1024)
-      parts.push({ type: 'text', text: `Slide ${index + 1}` }, { type: 'image_url', image_url: { url: await toReferenceDataUrl(bytes) } })
-    } catch {
-      // An expired or blocked slide is skipped; the others still show the pattern.
-    }
-  }
-  if (!parts.some((part) => part.type === 'image_url')) return null
-  return readExample(readJson(await chatCompletion([{ role: 'user', content: parts }])))
+/** The patterns of the best captions, in one text-only AI call. */
+async function readCaptions(posts: ReturnType<typeof pickPosts>) {
+  const list = posts.map((post, index) => [
+    `#${index + 1} (${post.likes ?? '?'} suka, ${post.comments ?? '?'} komentar)`,
+    post.caption.slice(0, 1200),
+  ].join('\n')).join('\n\n')
+  return readExamples(readJson(await chatCompletion([{ role: 'user', content: `${READ_TASK}\n\n${list}` }], undefined, undefined, undefined, 'low')), posts)
 }
 
 function describeBrand(fields: Awaited<ReturnType<typeof getBrandFields>>, ownUsername: string | null): string {
@@ -243,10 +231,7 @@ export async function processEditorialReference(row: Row): Promise<void> {
       let username = parseUsername(row.requested_username)
       let reason = username ? 'Dipilih owner.' : ''
       let candidates: EditorialCandidate[] = []
-      let followers: number | null = null
-      if (username) {
-        followers = (await searchAccounts({ kind: 'username', usernames: [username] }, 1))[0]?.followers ?? null
-      } else {
+      if (!username) {
         const found = new Map<string, Competitor>()
         const plan = await searchPlan(brand)
         const keep = (accounts: Competitor[]) => {
@@ -264,20 +249,15 @@ export async function processEditorialReference(row: Row): Promise<void> {
         if (!choice.username) return { status: 'none' as const, reason: choice.reason || 'Tidak ada akun yang cukup cocok.', candidates }
         username = choice.username
         reason = choice.reason
-        followers = found.get(username)?.followers ?? null
       }
-      const posts = await fetchProfilePosts(username)
-      const picked = pickCarousels(posts.map((post) => ({
-        permalink: post.permalink, caption: post.caption, images: post.images, likes: post.likes ?? null, comments: post.comments ?? null,
-      }), MAX_CAROUSELS_READ))
-      const examples: EditorialExample[] = []
-      for (const carousel of picked) {
-        if (examples.length >= MAX_EXAMPLES) break
-        const reading = await readCarousel(carousel.caption, carousel.images).catch(() => null)
-        if (reading) examples.push({ permalink: carousel.permalink, likes: carousel.likes, comments: carousel.comments, lift: carousel.lift, slides: carousel.images.length, ...reading })
-      }
+      // One details run gives the followers and the captions: no second scrape, no slide image.
+      const profile = await fetchProfileCaptions(username)
+      if (!profile) return { status: 'none' as const, username, reason: `@${username} tidak ditemukan atau akunnya privat.`, candidates }
+      const followers = profile.followers
+      const picked = pickPosts(profile.posts)
+      const examples = picked.length > 0 ? await readCaptions(picked) : []
       if (examples.length === 0) {
-        return { status: 'none' as const, username, followers, reason: `@${username} tidak punya carousel yang bisa dibaca.`, candidates }
+        return { status: 'none' as const, username, followers, reason: `Caption @${username} terlalu singkat untuk dipelajari. Coba akun lain.`, candidates }
       }
       return { status: 'ready' as const, username, followers, reason, candidates, examples }
     }, { unmetered: true, logOutput: (value) => ({ status: value.status, username: 'username' in value ? value.username : null, examples: 'examples' in value ? value.examples?.length ?? 0 : 0 }) })

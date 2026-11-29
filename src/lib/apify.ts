@@ -217,6 +217,8 @@ export const PROFILE_POSTS_LIMIT = 24
 /** A profile's posts take longer than a details lookup (observed 30–60 s); still under a server action's patience. */
 const PROFILE_RUN_TIMEOUT_MS = 120_000
 const POST_CAPTION_LENGTH = 2200
+/** Instagram's profile page lists twelve latest posts. */
+const PROFILE_CAPTION_POSTS = 12
 
 const httpsUrl = (value: unknown): value is string => typeof value === 'string' && value.startsWith('https://')
 
@@ -262,6 +264,34 @@ export function profilePostsInput(username: string): Json {
 export async function fetchProfilePosts(username: string): Promise<InstagramPost[]> {
   if (!INSTAGRAM_USERNAME.test(username)) return []
   return readProfilePosts(await runActor(profilePostsInput(username), PROFILE_RUN_TIMEOUT_MS))
+}
+
+/** Brand › Akun acuan tulisan: one profile's followers and its recent posts' captions, every post type. */
+export interface ProfileCaptions {
+  followers: number | null
+  posts: { permalink: string | null; caption: string; likes: number | null; comments: number | null }[]
+}
+
+/** Reads the actor's `details` item of one profile into its captions. Null without that profile. Pure, for tests. */
+export function readProfileCaptions(items: unknown, username: string): ProfileCaptions | null {
+  const item = Array.isArray(items)
+    ? items.find((entry) => isObject(entry) && !('error' in entry) && typeof entry.username === 'string' && entry.username.toLowerCase() === username)
+    : null
+  if (!isObject(item)) return null
+  const posts = (Array.isArray(item.latestPosts) ? item.latestPosts : []).filter(isObject).map((post) => ({
+    permalink: httpsUrl(post.url) ? post.url : null,
+    caption: typeof post.caption === 'string' ? post.caption.slice(0, POST_CAPTION_LENGTH) : '',
+    likes: count(post.likesCount),
+    comments: count(post.commentsCount),
+  }))
+  return { followers: count(item.followersCount), posts }
+}
+
+/** One details run (about half a minute): the profile and its latest posts, captions included, no images read. */
+export async function fetchProfileCaptions(username: string, timeoutMs = PROFILE_RUN_TIMEOUT_MS): Promise<ProfileCaptions | null> {
+  if (!INSTAGRAM_USERNAME.test(username)) return null
+  const input = { directUrls: [`https://www.instagram.com/${username}/`], resultsType: 'details', resultsLimit: PROFILE_CAPTION_POSTS }
+  return readProfileCaptions(await runActor(input, timeoutMs), username)
 }
 
 /**
