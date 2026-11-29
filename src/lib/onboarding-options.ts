@@ -61,9 +61,9 @@ export const CHOICE_QUESTIONS = {
 } as const
 export type ChoiceQuestion = keyof typeof CHOICE_QUESTIONS
 
-/** The wizard's steps, in order; `last_step` in the database is one of them. */
+/** The wizard's steps, in order (see onboarding-steps.ts); `last_step` in the database is one of them. */
 export const ONBOARDING_STEPS = [
-  'instagram', 'confirm', 'brand', 'goal', 'website', 'language', 'posts', 'frequency', 'handler', 'skill', 'referral', 'logo', 'done',
+  'instagram', 'goal', 'website', 'language', 'style', 'posts', 'frequency', 'handler', 'skill', 'referral', 'confirm', 'brand', 'logo', 'done',
 ] as const
 export type OnboardingStep = (typeof ONBOARDING_STEPS)[number]
 export const isOnboardingStep = (value: unknown): value is OnboardingStep =>

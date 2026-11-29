@@ -5,6 +5,7 @@ import { ArrowLeft, ArrowRight, AtSign, BadgeCheck, Check, ImageUp, Lock } from 
 import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { CarouselyLogo } from '@/components/brand-mark'
+import { DesignStylePicker } from '@/components/design-style-picker'
 import { InstagramIcon } from '@/components/instagram-icon'
 import { LocaleToggle } from '@/components/locale-toggle'
 import { Notice } from '@/components/notice'
@@ -24,6 +25,7 @@ import {
   type OnboardingAnswers,
   type OnboardingStep,
 } from '@/lib/onboarding-options'
+import { firstOpenStep, isAnswered, nextOpenStep, stepsFor } from '@/lib/onboarding-steps'
 import {
   brandReadyAction,
   confirmInstagramAction,
@@ -59,41 +61,6 @@ export interface WizardExtras {
   unchecked: boolean
 }
 
-/** The steps this user walks: Instagram's two when not logged in with it, or the brand's own for one without Instagram. */
-function stepsFor(answers: OnboardingAnswers, connected: boolean, unchecked: boolean): OnboardingStep[] {
-  const first: OnboardingStep[] = connected ? [] : answers.noInstagram ? ['instagram', 'brand'] : unchecked ? ['instagram', 'confirm', 'brand'] : ['instagram', 'confirm']
-  // After the Instagram login the brand fill takes the logo from the account itself.
-  return [...first, 'goal', 'website', 'language', 'posts', 'frequency', 'handler', 'skill', 'referral', ...(connected ? [] : ['logo' as const]), 'done']
-}
-
-/** Whether a step has what it needs to move on. Website and logo may be skipped. */
-function isAnswered(step: OnboardingStep, answers: OnboardingAnswers, handle: string): boolean {
-  switch (step) {
-    case 'instagram': return handle.trim() !== ''
-    case 'confirm': return answers.igUsername !== ''
-    case 'brand': return answers.name.trim() !== ''
-    case 'goal': return answers.goal !== ''
-    case 'language': return answers.captionLanguage !== ''
-    case 'posts': return answers.postsPerWeek > 0
-    case 'frequency': return answers.postsLastMonth !== ''
-    case 'handler': return answers.handler !== ''
-    case 'skill': return answers.skillLevel !== ''
-    case 'referral': return answers.referralSource.trim() !== ''
-    default: return true
-  }
-}
-
-/** A returning user continues at the first question they have not answered. */
-function firstOpenStep(answers: OnboardingAnswers, connected: boolean, unchecked: boolean): OnboardingStep {
-  const named = answers.name.trim() !== ''
-  const identified = connected || (answers.igUsername !== '' && (!unchecked || named)) || (answers.noInstagram && named)
-  if (!identified) return answers.igUsername !== '' ? 'brand' : 'instagram'
-  const open = stepsFor(answers, connected, unchecked).find(
-    (step) => !['instagram', 'confirm', 'brand', 'website'].includes(step) && !isAnswered(step, answers, ''),
-  )
-  return open ?? (connected ? 'referral' : 'logo')
-}
-
 const isProfile = (lookup: LookupAnswer | null): lookup is Extract<LookupAnswer, { status: 'ok' | 'private' }> =>
   lookup?.status === 'ok' || lookup?.status === 'private'
 
@@ -106,6 +73,10 @@ export function Wizard({ initial, extras }: { initial: OnboardingAnswers; extras
   const [step, setStep] = useState<OnboardingStep>(() => firstOpenStep(initial, connected, extras.unchecked))
   const [handle, setHandle] = useState(initial.igUsername)
   const [lookup, setLookup] = useState<LookupAnswer | null>(null)
+  /** The lookup runs while the user answers the questions; "Ini akun kamu?" waits for it only if it is still going. */
+  const [searching, setSearching] = useState(false)
+  /** The username of the latest lookup: its answer is the one kept, and the same username is not looked up twice. */
+  const searchedFor = useRef<string | null>(null)
   const [avatarUrl, setAvatarUrl] = useState(extras.avatarUrl)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -155,14 +126,26 @@ export function Wizard({ initial, extras }: { initial: OnboardingAnswers; extras
     window.setTimeout(() => advance(next), 160)
   }
 
-  async function findAccount() {
-    setPending(true)
-    setError(null)
-    const result = await lookupInstagramAction(handle).catch((): LookupAnswer => ({ status: 'failed' }))
-    setPending(false)
-    setLookup(result)
-    setAnswers({ ...answers, noInstagram: false })
-    go('confirm')
+  /** Starts the lookup and moves on at once: the account is confirmed after the questions. */
+  function findAccount() {
+    const username = handle.trim()
+    if (searchedFor.current !== username) {
+      searchedFor.current = username
+      setLookup(null)
+      setSearching(true)
+      void lookupInstagramAction(username)
+        .catch((): LookupAnswer => ({ status: 'failed' }))
+        .then((result) => {
+          if (searchedFor.current !== username) return
+          setLookup(result)
+          setSearching(false)
+        })
+    }
+    const next = { ...answers, noInstagram: false }
+    const target = nextOpenStep(stepsFor(next, connected, unchecked), next, 'instagram')
+    setAnswers(next)
+    keep(next, target)
+    go(target)
   }
 
   async function confirmAccount() {
@@ -200,7 +183,9 @@ export function Wizard({ initial, extras }: { initial: OnboardingAnswers; extras
     const next = { ...answers, igUsername: '', noInstagram: true }
     setAnswers(next)
     setAvatarUrl(null)
+    searchedFor.current = null
     setLookup(null)
+    setSearching(false)
     setUnchecked(false)
     keep(next, 'brand')
     go('brand')
@@ -210,11 +195,11 @@ export function Wizard({ initial, extras }: { initial: OnboardingAnswers; extras
     event?.preventDefault()
     if (pending || !answered) return
     if (step === 'instagram') {
-      void findAccount()
+      findAccount()
       return
     }
     if (step === 'confirm') {
-      if (missed) return
+      if (missed || searching) return
       // Without a lookup the step was reached again with Kembali: the account is confirmed already.
       if (lookup) void confirmAccount()
       else advance()
@@ -227,6 +212,13 @@ export function Wizard({ initial, extras }: { initial: OnboardingAnswers; extras
         return
       }
       advance({ ...answers, website })
+      return
+    }
+    // A brand named after the account steps goes on to the questions not answered yet.
+    if (step === 'brand') {
+      const target = nextOpenStep(steps, answers, 'brand')
+      keep(answers, target)
+      go(target)
       return
     }
     advance()
@@ -291,7 +283,7 @@ export function Wizard({ initial, extras }: { initial: OnboardingAnswers; extras
             )}
 
             {step === 'confirm' && (
-              <ConfirmAccount lookup={lookup} confirmed={answers.igUsername} avatarUrl={avatarUrl} pending={pending} handle={handle}
+              <ConfirmAccount lookup={lookup} searching={searching} confirmed={answers.igUsername} avatarUrl={avatarUrl} pending={pending} handle={handle}
                 onYes={() => void confirmAccount()} onChange={() => go('instagram')} onNone={() => void withoutInstagram()} onKeep={() => void keepUsername()} />
             )}
 
@@ -322,6 +314,10 @@ export function Wizard({ initial, extras }: { initial: OnboardingAnswers; extras
               <Choices label={title} options={CAPTION_LANGUAGES} value={answers.captionLanguage} columns={3}
                 text={(id) => t(`flow.language.options.${id}`)} onPick={(id) => choose('captionLanguage', id)} />
             )}
+            {step === 'style' && (
+              // Arrow keys move between these radios, so a pick waits for Lanjut instead of moving on by itself.
+              <DesignStylePicker value={answers.designStyle} onChange={(designStyle) => setAnswers({ ...answers, designStyle })} />
+            )}
             {step === 'posts' && (
               <Choices label={title} options={POSTS_PER_WEEK_CHOICES} value={answers.postsPerWeek}
                 text={(count) => t('wizard.posts', { count })} onPick={(count) => choose('postsPerWeek', count)} />
@@ -337,7 +333,8 @@ export function Wizard({ initial, extras }: { initial: OnboardingAnswers; extras
               <Choices label={title} options={SKILL_LEVELS} value={answers.skillLevel} text={(id) => t(`flow.skill.options.${id}`)} onPick={(id) => choose('skillLevel', id)} />
             )}
             {step === 'referral' && (
-              <ReferralStep value={answers.referralSource} onChange={(referralSource) => setAnswers({ ...answers, referralSource })} />
+              <ReferralStep value={answers.referralSource} onChange={(referralSource) => setAnswers({ ...answers, referralSource })}
+                onPick={(referralSource) => choose('referralSource', referralSource)} />
             )}
             {step === 'logo' && (
               <LogoStep avatarUrl={avatarUrl} fromInstagram={answers.igUsername !== '' && answers.logoChoice !== 'upload'}
@@ -368,7 +365,7 @@ export function Wizard({ initial, extras }: { initial: OnboardingAnswers; extras
               )}
               {step !== 'logo' && !(step === 'confirm' && lookup) && (
                 <button type="submit" disabled={!answered || pending} aria-busy={pending} className={PRIMARY}>
-                  {step === 'instagram' && pending ? t('flow.instagram.searching') : t('wizard.next')}
+                  {t('wizard.next')}
                   <ArrowRight size={16} aria-hidden="true" />
                 </button>
               )}
@@ -425,6 +422,8 @@ function InstagramCallout() {
 
 interface ConfirmProps {
   lookup: LookupAnswer | null
+  /** The lookup started on the first step is still going. */
+  searching: boolean
   confirmed: string
   avatarUrl: string | null
   pending: boolean
@@ -436,9 +435,18 @@ interface ConfirmProps {
   onKeep: () => void
 }
 
-function ConfirmAccount({ lookup, confirmed, avatarUrl, pending, handle, onYes, onChange, onNone, onKeep }: ConfirmProps) {
+function ConfirmAccount({ lookup, searching, confirmed, avatarUrl, pending, handle, onYes, onChange, onNone, onKeep }: ConfirmProps) {
   const t = useTranslations('onboarding')
   const locale = useLocale()
+  if (searching) {
+    return (
+      <div className="flex items-center gap-3 rounded-2xl border border-hairline bg-white p-4" role="status">
+        <span className="size-5 shrink-0 animate-spin rounded-full border-2 border-accent border-t-transparent" aria-hidden="true" />
+        <p className="text-ink">{t('flow.confirm.searching')}</p>
+        <span className="ml-auto truncate text-sm text-ink-muted">@{handle.trim()}</span>
+      </div>
+    )
+  }
   if (!lookup) {
     return (
       <div className="flex items-center gap-3 rounded-2xl border border-hairline bg-white p-4">
@@ -535,7 +543,8 @@ function Choices<T extends string | number>({ label, options, value, text, onPic
 
 const isReadySource = (value: string) => (REFERRAL_SOURCES as readonly string[]).includes(value)
 
-function ReferralStep({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+/** A ready source is the answer and moves on by itself; "Lainnya" waits for the user's own words. */
+function ReferralStep({ value, onChange, onPick }: { value: string; onChange: (value: string) => void; onPick: (value: string) => void }) {
   const t = useTranslations('onboarding')
   // "Lainnya" stays chosen even while its text is still empty.
   const [other, setOther] = useState(value !== '' && !isReadySource(value))
@@ -550,7 +559,7 @@ function ReferralStep({ value, onChange }: { value: string; onChange: (value: st
             selected={!other && value === source}
             onSelect={() => {
               setOther(false)
-              onChange(source)
+              onPick(source)
             }}
             label={t(`sources.${source}`)}
           />
