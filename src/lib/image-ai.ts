@@ -87,10 +87,23 @@ const REFERENCE_RULES =
 const NO_PHOTO_RULES =
   'No photographs: the chosen template uses no photo, so neither does this slide. No photographic background, person, product shot or realistic scene, even where the scene describes one; this overrides the scene. Show its idea only with the template\'s own means: type, flat colour areas, shapes, lines and simple icons.'
 
+const ownPhoto = (images: PromptImage[]) => images.some((image) => image.kind === 'product' || image.kind === 'attachment')
+
 /** Whether a slide follows a template without a photo and shows no photo of the owner's. */
 export const typographicOnly = (images: PromptImage[]) =>
-  images.some((image) => image.kind === 'example' && image.photo === false) &&
-  !images.some((image) => image.kind === 'product' || image.kind === 'attachment')
+  images.some((image) => image.kind === 'example' && image.photo === false) && !ownPhoto(images)
+
+/**
+ * The owner's own references are not read for photos (they are many, and change), so the model judges from the
+ * image: without this the scene's photo won over a typographic reference.
+ */
+const REFERENCE_PHOTO_RULES =
+  'Photos follow the chosen design: if it uses no photograph (only type, flat colour, shapes, patterns or illustration), this slide has none either, even where the scene describes one; this overrides the scene. Then show the idea with the design\'s own means. If it does use photos, place one the way it does.'
+
+/** A chosen design whose use of photos is not known: the owner's reference, or a template not read yet. */
+const judgesPhotos = (images: PromptImage[]) =>
+  !ownPhoto(images) && !typographicOnly(images) &&
+  images.some((image) => image.kind === 'reference' || (image.kind === 'example' && (image.photo ?? null) === null))
 
 const ROLE_NAMES: Record<ColorRole, string> = {
   utama: 'primary',
@@ -243,6 +256,7 @@ export function buildImagePrompt(
     if (context.colors) lines.push('Colour exception: use the brand colours below instead of the reference palette for backgrounds, graphic elements and text. Preserve the reference layout and typography, and do not recolour real products, people or logos.')
   }
   if (typographicOnly(images)) lines.push(NO_PHOTO_RULES)
+  else if (judgesPhotos(images)) lines.push(REFERENCE_PHOTO_RULES)
 
   const reference = images.some((image) => givesLayout(image, role))
   // An owner reference is the complete design authority. Admin styles and generic brand visual settings are fallbacks,

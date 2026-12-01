@@ -20,6 +20,8 @@ export interface TemplateMark {
   at: MarkZone
   /** For a number only. */
   format?: NumberFormat
+  /** A big page number or arrow that is part of the design, rather than a small label. */
+  size?: 'large'
 }
 
 const isOneOf = <T extends string>(list: readonly T[], value: unknown): value is T =>
@@ -41,9 +43,11 @@ export function readMarks(value: unknown): TemplateMark[] {
     const fields = item as Record<string, unknown>
     const at = readZone(fields.at ?? fields.position)
     if (!isOneOf(MARK_KINDS, fields.kind) || !at || marks.some((mark) => mark.kind === fields.kind)) continue
-    marks.push(fields.kind === 'number'
+    const mark: TemplateMark = fields.kind === 'number'
       ? { kind: 'number', at, format: isOneOf(NUMBER_FORMATS, fields.format) ? fields.format : 'padded' }
-      : { kind: fields.kind, at })
+      : { kind: fields.kind, at }
+    // A progress bar runs along an edge at one thickness, whatever its length.
+    marks.push(fields.size === 'large' && mark.kind !== 'progress' ? { ...mark, size: 'large' } : mark)
   }
   return marks
 }

@@ -15,6 +15,10 @@ const DARK = '#16161d'
 const HANDLE_SIZE = 0.024
 const NUMBER_SIZE = 0.03
 const ARROW_WIDTH = 0.06
+/** A template's big page number, handle or arrow, part of its design. */
+const LARGE_HANDLE_SIZE = 0.034
+const LARGE_NUMBER_SIZE = 0.08
+const LARGE_ARROW_WIDTH = 0.13
 const PROGRESS_WIDTH = 0.2
 const PROGRESS_HEIGHT = 0.008
 const GAP = 0.025
@@ -47,8 +51,8 @@ function svgMark(width: number, height: number, body: (color: string) => string)
   }
 }
 
-function arrowMark(slideWidth: number): Drawn {
-  const width = Math.round(slideWidth * ARROW_WIDTH)
+function arrowMark(slideWidth: number, large: boolean): Drawn {
+  const width = Math.round(slideWidth * (large ? LARGE_ARROW_WIDTH : ARROW_WIDTH))
   const height = Math.round(width * 0.5)
   const stroke = Math.max(2, Math.round(width * 0.07))
   const middle = height / 2
@@ -65,13 +69,14 @@ function progressMark(slideWidth: number, index: number, count: number): Drawn {
 }
 
 async function drawnFor(mark: TemplateMark, slideWidth: number, slide: { index: number; count: number } | null, handle: string | null): Promise<Drawn | null> {
+  const large = mark.size === 'large'
   switch (mark.kind) {
     case 'handle':
-      return handle ? textMark(`@${handle.replace(/^@/, '')}`, Math.round(slideWidth * HANDLE_SIZE)) : null
+      return handle ? textMark(`@${handle.replace(/^@/, '')}`, Math.round(slideWidth * (large ? LARGE_HANDLE_SIZE : HANDLE_SIZE))) : null
     case 'number':
-      return slide ? textMark(numberText(mark.format ?? 'padded', slide.index, slide.count), Math.round(slideWidth * NUMBER_SIZE)) : null
+      return slide ? textMark(numberText(mark.format ?? 'padded', slide.index, slide.count), Math.round(slideWidth * (large ? LARGE_NUMBER_SIZE : NUMBER_SIZE))) : null
     case 'arrow':
-      return arrowMark(slideWidth)
+      return arrowMark(slideWidth, large)
     case 'progress':
       return slide ? progressMark(slideWidth, slide.index, slide.count) : null
   }
