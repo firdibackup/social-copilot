@@ -5,7 +5,7 @@ import { Check, LayoutGrid, Plus, X } from 'lucide-react'
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { InstagramIcon } from '@/components/instagram-icon'
 import { AddReferences } from '@/app/(app)/(halaman)/brand/references-panel'
-import { livePool, nextReference, OWN_INSTAGRAM, POOL_MODES, isPoolMode, startingPool, type PoolMode, type PoolSource } from '@/lib/acuan-pool'
+import { livePool, nextReference, OWN_INSTAGRAM, POOL_MODES, isPoolMode, poolMode, startingPool, type PoolMode, type PoolSource } from '@/lib/acuan-pool'
 import { MAX_REFERENCES } from '@/lib/brand-options'
 import { DESIGN_STYLE_IDS, type DesignStyleId } from '@/lib/design-styles'
 import { packReference } from '@/lib/template-options'
@@ -13,7 +13,8 @@ import { GroupOption, LoadError, SearchField, SlideStrip, shownOf, useAcuanData,
 
 interface Saved {
   pool: string[]
-  mode: PoolMode
+  /** The mode the owner picked; null follows the pool's size (see poolMode). */
+  mode: PoolMode | null
   /** Posts made in Bergiliran, so the next one takes the next entry. */
   turn: number
 }
@@ -23,8 +24,10 @@ const storageKey = (scope: string) => `carousely:acuan:${scope}`
 function readSaved(scope: string): Saved | null {
   try {
     const value = JSON.parse(window.localStorage.getItem(storageKey(scope)) ?? 'null')
-    if (!value || !Array.isArray(value.pool) || !isPoolMode(value.mode)) return null
-    return { pool: value.pool.filter((entry: unknown): entry is string => typeof entry === 'string'), mode: value.mode, turn: Number(value.turn) || 0 }
+    if (!value || !Array.isArray(value.pool)) return null
+    // Before version 2 every pool stored 'acak' whether or not the owner picked it: those follow the pool's size now.
+    const mode = value.version === 2 && isPoolMode(value.mode) ? value.mode : null
+    return { pool: value.pool.filter((entry: unknown): entry is string => typeof entry === 'string'), mode, turn: Number(value.turn) || 0 }
   } catch {
     return null
   }
@@ -32,7 +35,7 @@ function readSaved(scope: string): Saved | null {
 
 function writeSaved(scope: string, saved: Saved) {
   try {
-    window.localStorage.setItem(storageKey(scope), JSON.stringify(saved))
+    window.localStorage.setItem(storageKey(scope), JSON.stringify({ ...saved, version: 2 }))
   } catch {
     // Storage blocked: the pool lasts until the page closes.
   }
@@ -58,30 +61,32 @@ export function useAcuanPool(scope: string, enabled: boolean) {
   }, [scope])
 
   const acuan = useAcuanData(enabled, (data, added) => {
-    const current = latest.current ?? readSaved(scope) ?? { pool: startingPool(sourceOf(data), data.chosen, data.starting), mode: 'acak' as const, turn: 0 }
+    const current = latest.current ?? readSaved(scope) ?? { pool: startingPool(sourceOf(data), data.chosen, data.starting), mode: null, turn: 0 }
     const pool = added ? (current.mode === 'satu' ? [added] : [...current.pool, added]) : current.pool
     update({ ...current, pool })
   })
 
   const source = useMemo(() => (acuan.data ? sourceOf(acuan.data) : null), [acuan.data])
   const pool = saved && source ? livePool(saved.pool, source) : []
-  const mode = saved?.mode ?? 'acak'
+  const mode = poolMode(saved?.mode ?? null, pool.length)
 
   return {
     acuan,
     pool,
     mode,
-    /** Adds an entry, or takes it out; in Satu saja it replaces the pool. */
+    /** Whether the owner picked the mode, rather than it following the pool's size. */
+    modePicked: saved?.mode != null,
+    /** Adds an entry, or takes it out; in a Satu saja the owner picked it replaces the pool. */
     toggle(entry: string) {
       if (!saved) return
       const has = pool.includes(entry)
-      update({ ...saved, pool: has ? pool.filter((item) => item !== entry) : mode === 'satu' ? [entry] : [...pool, entry] })
+      update({ ...saved, pool: has ? pool.filter((item) => item !== entry) : saved.mode === 'satu' ? [entry] : [...pool, entry] })
     },
     /** The template packs picked in the gallery, in place of the pool's packs. */
     setPacks(packs: string[]) {
       if (!saved) return
       const kept = pool.filter((entry) => !entry.startsWith('pack:'))
-      update({ ...saved, pool: mode === 'satu' ? [packs[0] ?? kept[0]].filter(Boolean) : [...kept, ...packs] })
+      update({ ...saved, pool: saved.mode === 'satu' ? [packs[0] ?? kept[0]].filter(Boolean) : [...kept, ...packs] })
     },
     setMode(next: PoolMode) {
       if (!saved) return
@@ -93,8 +98,8 @@ export function useAcuanPool(scope: string, enabled: boolean) {
      */
     next(): string | undefined {
       if (!saved || !source) return undefined
-      const reference = nextReference(saved.pool, saved.mode, source, saved.turn, Math.random)
-      if (saved.mode === 'giliran') update({ ...saved, turn: saved.turn + 1 })
+      const reference = nextReference(saved.pool, mode, source, saved.turn, Math.random)
+      if (mode === 'giliran') update({ ...saved, turn: saved.turn + 1 })
       return reference
     },
   }
@@ -152,7 +157,7 @@ export function AcuanPoolPanel({ pool, instagramUsername, labelCredits }: PoolPa
         ))}
       </section>
 
-      {pool.pool.length > 1 || pool.mode !== 'acak' ? (
+      {pool.pool.length > 1 || pool.modePicked ? (
         <div role="radiogroup" aria-label={t('modeLabel')} className="grid grid-cols-3 gap-1 rounded-lg bg-zinc-100 p-1">
           {POOL_MODES.map((key) => (
             <button key={key} type="button" role="radio" aria-checked={pool.mode === key} onClick={() => pool.setMode(key)}
@@ -210,7 +215,7 @@ export function AcuanPoolPanel({ pool, instagramUsername, labelCredits }: PoolPa
       <dialog ref={galleryRef} onClose={() => setGalleryOpen(false)} aria-label={t('gallery')}
         className="m-auto h-[min(56rem,calc(100%-2rem))] w-[min(80rem,calc(100%-2rem))] rounded-2xl p-0 backdrop:bg-[rgba(20,21,31,0.3)] backdrop:backdrop-blur-[2px]">
         {galleryOpen && data && (
-          <TemplateGallery packs={data.packs} style={data.style} single={pool.mode === 'satu'}
+          <TemplateGallery packs={data.packs} style={data.style} single={pool.modePicked && pool.mode === 'satu'}
             initial={pool.pool.filter((entry) => entry.startsWith('pack:'))}
             onDone={(packs) => { if (packs) pool.setPacks(packs); galleryRef.current?.close() }} />
         )}
