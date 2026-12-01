@@ -4,6 +4,10 @@
  */
 export interface ZipEntry { name: string; data: Uint8Array }
 
+/** "carousely-slide-01.png", or "carousely-slide-01-draf.png" when the image holds edits that are not saved yet. */
+export const slideFileName = (number: string, ext: string, draft: boolean) =>
+  `carousely-slide-${number}${draft ? '-draf' : ''}.${ext}`
+
 const CRC_TABLE = (() => {
   const table = new Uint32Array(256)
   for (let n = 0; n < 256; n++) {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { crc32, zipStore } from './zip-store'
+import { crc32, slideFileName, zipStore } from './zip-store'
 
 const bytes = (text: string) => new TextEncoder().encode(text)
 
@@ -23,6 +23,11 @@ describe('zipStore', () => {
     expect(view.getUint32(secondOffset, true)).toBe(0x04034b50)
     const data = zip.slice(secondOffset + 30 + 'slide-02.png'.length, secondOffset + 30 + 'slide-02.png'.length + 6)
     expect(new TextDecoder().decode(data)).toBe('second')
+  })
+
+  it('marks slides drawn from unsaved edits in the file name', () => {
+    expect(slideFileName('02', 'png', true)).toBe('carousely-slide-02-draf.png')
+    expect(slideFileName('03', 'jpg', false)).toBe('carousely-slide-03.jpg')
   })
 
   it('rejects unsafe names', () => {

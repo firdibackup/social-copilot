@@ -23,7 +23,7 @@ import {
   type FrameLayer, type History, type ImageLayer, type Layer, type LayerDoc, type Reorder, type StrokeDash, type TextAlign, type TextLayer, type TextWeight, type ShapeLayer, type PathLayer,
 } from '@/lib/layer-doc'
 import { isLineKind } from '@/lib/shape-paths'
-import { zipStore } from '@/lib/zip-store'
+import { slideFileName, zipStore } from '@/lib/zip-store'
 import type { PostMedia } from '@/lib/posts'
 import { presetTextLayer, type TextPresetId } from '@/lib/text-presets'
 import {
@@ -755,23 +755,40 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onSli
     }
   }
 
-  /** Every slide in one ZIP: the open slide with its unsaved edits, the others as they are saved. */
+  /** Another slide's unsaved edits kept in this browser, drawn on its own background; null when it has none. */
+  async function draftOfSlide(item: PostMedia): Promise<{ doc: LayerDoc; base: string } | null> {
+    let raw: string | null = null
+    try { raw = window.localStorage.getItem(layerDraftKey(item.assetId)) } catch { return null }
+    if (!raw) return null
+    const result = await loadSlideLayersAction({ postId, assetId: item.assetId })
+    if ('error' in result || result.readOnly) return null
+    const doc = readDraft(raw, fitDoc(result.layers?.doc ?? emptyDoc(item.width, item.height)))
+    return doc ? { doc, base: result.layers?.baseAssetId ?? item.assetId } : null
+  }
+
+  /**
+   * Every slide in one ZIP, each as the user last left it: the open slide with its edits, other slides with their
+   * unsaved drafts from this browser, else as saved. Files drawn from unsaved edits are named "-draf".
+   */
   async function downloadAllSlides() {
     const snapshot = docWithCrop()
     if (!snapshot || working) return
     setError(null)
     setWorking(t('downloadingAll'))
+    const png = async (draw: LayerDoc, base: string) => new Uint8Array(await (await renderLayerPng(draw, base, familyOf)).arrayBuffer())
     try {
       const entries = await Promise.all(slides.map(async (item, index) => {
         const number = String(index + 1).padStart(2, '0')
         if (index + 1 === slide) {
-          return { name: `carousely-slide-${number}.png`, data: new Uint8Array(await (await renderLayerPng(snapshot, background, familyOf)).arrayBuffer()) }
+          return { name: slideFileName(number, 'png', dirty), data: await png(snapshot, background) }
         }
+        const draft = readOnly ? null : await draftOfSlide(item)
+        if (draft) return { name: slideFileName(number, 'png', true), data: await png(draft.doc, draft.base) }
         const response = await fetch(layerImageUrl(item.assetId))
         if (!response.ok) throw new Error('slide image')
         const type = response.headers.get('content-type') ?? ''
         const ext = type.includes('png') ? 'png' : type.includes('webp') ? 'webp' : 'jpg'
-        return { name: `carousely-slide-${number}.${ext}`, data: new Uint8Array(await response.arrayBuffer()) }
+        return { name: slideFileName(number, ext, false), data: new Uint8Array(await response.arrayBuffer()) }
       }))
       saveBlob(new Blob([zipStore(entries)], { type: 'application/zip' }), `carousely-${slides.length}-slide.zip`)
     } catch {
