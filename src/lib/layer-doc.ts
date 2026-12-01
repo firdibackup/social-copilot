@@ -20,6 +20,7 @@ export interface LayerFlags {
   rotation?: number
   locked?: boolean
   hidden?: boolean
+  groupId?: string
 }
 
 export type TextAlign = 'left' | 'center' | 'right'
@@ -163,7 +164,7 @@ const ID = /^[A-Za-z0-9_-]{1,40}$/
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const ROLES: ReadonlySet<string> = new Set(['logo', 'product', 'object', 'upload'])
 const ALIGNS: ReadonlySet<string> = new Set(['left', 'center', 'right'])
-const BOX_KEYS = ['id', 'x', 'y', 'w', 'h', 'kind', 'name', 'rotation', 'locked', 'hidden', 'field']
+const BOX_KEYS = ['id', 'x', 'y', 'w', 'h', 'kind', 'name', 'rotation', 'locked', 'hidden', 'field', 'groupId']
 const TEXT_FLAGS = ['italic', 'underline', 'uppercase', 'shadow'] as const
 const TEXT_KEYS = new Set([...BOX_KEYS, 'text', 'font', 'size', 'weight', 'color', 'align', 'lineHeight',
   ...TEXT_FLAGS, 'letterSpacing', 'opacity', 'gradient'])
@@ -230,12 +231,14 @@ function parseLayer(value: unknown, width: number, height: number): Layer | null
   if (value.rotation !== undefined && !finite(value.rotation, -360, 360)) return null
   if (['locked', 'hidden'].some((key) => value[key] !== undefined && typeof value[key] !== 'boolean')) return null
   if (value.field !== undefined && !isFieldConfig(value.field, String(value.kind))) return null
+  if (value.groupId !== undefined && (typeof value.groupId !== 'string' || !ID.test(value.groupId))) return null
   const box = { id: value.id, x, y, w, h,
     ...(value.name !== undefined ? { name: value.name as string } : {}),
     ...(value.rotation !== undefined ? { rotation: value.rotation as number } : {}),
     ...(value.locked !== undefined ? { locked: value.locked as boolean } : {}),
     ...(value.hidden !== undefined ? { hidden: value.hidden as boolean } : {}),
-    ...(value.field !== undefined ? { field: value.field as FieldConfig } : {}) }
+    ...(value.field !== undefined ? { field: value.field as FieldConfig } : {}),
+    ...(value.groupId !== undefined ? { groupId: value.groupId } : {}) }
   const { opacity } = value
   if (opacity !== undefined && !finite(opacity, LAYER_LIMITS.opacity.min, LAYER_LIMITS.opacity.max)) return null
   const extra: { opacity?: number } = opacity === undefined ? {} : { opacity }
@@ -689,6 +692,7 @@ export function duplicateLayer(doc: LayerDoc, id: string): { doc: LayerDoc; id: 
   const source = doc.layers.find((layer) => layer.id === id)
   if (!source) return { doc, id: null }
   const copy = clampBox({ ...source, id: newLayerId(doc), x: source.x + 20, y: source.y + 20, locked: false }, doc)
+  delete copy.groupId
   const layers = [...doc.layers]
   layers.splice(layers.indexOf(source) + 1, 0, copy)
   return { doc: { ...doc, layers }, id: copy.id }

@@ -51,6 +51,7 @@ export type Shortcut =
   | { kind: 'remove' }
   | { kind: 'nudge'; dx: number; dy: number }
   | { kind: 'reorder'; to: Reorder }
+  | { kind: 'group' } | { kind: 'ungroup' }
   | { kind: 'lock' }
   | { kind: 'add'; what: AddKind }
   | { kind: 'help' }
@@ -95,6 +96,7 @@ export function shortcutFor(event: KeyInput, typing = false): Shortcut | null {
     if (code === 'Slash') return { kind: 'help' }
     if (alt) return null
     if (key === 'z') return { kind: shift ? 'redo' : 'undo' }
+    if (key === 'g') return { kind: shift ? 'ungroup' : 'group' }
     if (shift) return null
     if (key === 'y') return { kind: 'redo' }
     if (key === 'd') return { kind: 'duplicate' }
@@ -137,6 +139,7 @@ export const copiedLayer = () => copied
 export function pasteLayer(doc: LayerDoc, layer: Layer): { doc: LayerDoc; layer: Layer } | null {
   if (doc.layers.length >= LAYER_LIMITS.layers) return null
   const pasted = clampBox({ ...layer, id: newLayerId(doc), x: layer.x + 20, y: layer.y + 20, locked: false }, doc) as Layer
+  delete pasted.groupId
   return { doc: { ...doc, layers: [...doc.layers, pasted] }, layer: pasted }
 }
 
@@ -192,6 +195,8 @@ export const SHORTCUT_HELP = [
     { id: 'cut', combos: [['mod', 'X']] },
     { id: 'paste', combos: [['mod', 'V']] },
     { id: 'duplicate', combos: [['mod', 'D']] },
+    { id: 'group', combos: [['mod', 'G']] },
+    { id: 'ungroup', combos: [['shift', 'mod', 'G']] },
     { id: 'remove', combos: [['delete']] },
     { id: 'nudge', combos: [['arrows'], ['shift', 'arrows']] },
     { id: 'lock', combos: [['alt', 'shift', 'L']] },

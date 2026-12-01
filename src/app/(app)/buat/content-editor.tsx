@@ -390,6 +390,7 @@ export function ContentEditor({
   }
 
   function movePhoto(index: number, offset: -1 | 1) {
+    if (index < 0 || index >= media.length || index + offset < 0 || index + offset >= media.length) return
     const next = [...media]
     ;[next[index], next[index + offset]] = [next[index + offset], next[index]]
     change({ media: next })
@@ -977,6 +978,7 @@ export function ContentEditor({
           slide={layerTarget.number}
           slides={media}
           onSlideChange={setLayerSlide}
+          onSlideMove={editable ? movePhoto : undefined}
           onFlush={flush}
           onClose={() => setLayerSlide(null)}
           billing={{ rate: TASK_CREDITS.magic_layers, planCredits, credits, trial }}

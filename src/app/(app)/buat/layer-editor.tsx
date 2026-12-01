@@ -5,6 +5,8 @@ import {
   ArrowDownToLine, ClipboardPaste, Crop, Scissors, ArrowUpToLine, Bold, CaseUpper, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Flag, Image as ImageIcon, ImagePlus,
   Italic, LoaderCircle, Redo2, RotateCcw, Sparkles, Stamp, TextAlignCenter, TextAlignEnd, TextAlignStart, Trash2, TriangleAlert, Type,
   Underline, Undo2, Upload, X, Shapes, Copy, LockKeyhole, EyeOff, Frame as FrameIcon, ImageMinus, Layers, Move, Replace,
+  AlignStartVertical, AlignCenterVertical, AlignEndVertical, AlignStartHorizontal, AlignCenterHorizontal, AlignEndHorizontal,
+  BetweenVerticalStart, BetweenHorizontalStart, Download, Images, Group as GroupIcon, Ungroup, ListChecks, Plus, SlidersHorizontal, PanelsTopLeft,
 } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
@@ -14,13 +16,14 @@ import { useStorageFull } from '@/components/storage-full'
 import type { Asset } from '@/lib/assets'
 import { DEFAULT_BODY_FONT, DEFAULT_HEADING_FONT } from '@/lib/design-styles'
 import { FIELD_PROMPT_LIMIT, fieldMaxChars, fieldReady } from '@/lib/design-fields'
-import { flattenDoc, loadFonts, loadImage, prepareLayerUpload } from '@/lib/layer-canvas'
+import { flattenDoc, loadFonts, loadImage, prepareLayerUpload, renderLayerPng } from '@/lib/layer-canvas'
 import type { GradientPreset } from '@/lib/gradients'
 import {
   createHistory, duplicateLayer, emptyDoc, emptyFrame, fillFrame, isFontName, LAYER_LIMITS, layerDraftKey, layerImageUrl, newImageLayer, newOverlayLayer, newPathLayer, newTextLayer, newShapeLayer, normalizePath, pathPointsAbsolute, redo, reorder, TEXT_WEIGHTS, undo,
   type FrameLayer, type History, type ImageLayer, type Layer, type LayerDoc, type Reorder, type StrokeDash, type TextAlign, type TextLayer, type TextWeight, type ShapeLayer, type PathLayer,
 } from '@/lib/layer-doc'
 import { isLineKind } from '@/lib/shape-paths'
+import { zipStore } from '@/lib/zip-store'
 import type { PostMedia } from '@/lib/posts'
 import { presetTextLayer, type TextPresetId } from '@/lib/text-presets'
 import {
@@ -39,7 +42,10 @@ import { addLayer, AMEND_MS, editStep, nudgeLayer, readDraft, removeLayer, repla
 import type { PenResult } from './layer-editor-pen'
 import { clipImageOf, clipIsPictureOnly, dragHasImage, frameAsImage, frameWithCrop, newFrameFromPreset, type ClipImage, type FramePreset } from './layer-editor-frame-math'
 import { FrameMenu } from './layer-editor-frames'
-import { allSelectable, cleanSelection, duplicateLayers, moveLayers, removeLayers, toggleSelection } from './layer-editor-select'
+import {
+  alignLayers, allSelectable, cleanSelection, distributeLayers, duplicateLayers, groupForLayer, groupLayers, moveLayers, removeLayers,
+  selectedGroup, toggleSelection, ungroupLayers, type LayerAlignment,
+} from './layer-editor-select'
 import { DashIcon, ShapeMenu } from './layer-editor-shapes'
 import { copiedLayer, copyLayer, isTyping, pasteCopied, shortcutFor } from './layer-editor-shortcuts'
 import { Thumbnail } from './thumbnail'
@@ -75,6 +81,7 @@ interface LayerEditorProps {
   slide: number
   slides: PostMedia[]
   onSlideChange: (assetId: string) => void
+  onSlideMove?: (index: number, offset: -1 | 1) => void
   /** Saves the post's pending edits before anything reads or replaces its slides. */
   onFlush: () => Promise<boolean>
   onClose: () => void
@@ -113,7 +120,7 @@ const CHIP = 'inline-flex min-h-10 items-center justify-center gap-1.5 rounded-l
  * Edit desain: the slide as layers over its background, full screen. Changes stay in the browser (and a draft in
  * localStorage) until Simpan flattens them into a new slide image.
  */
-export function LayerEditor({ postId, media, slide, slides, onSlideChange, onFlush, onClose, onMagicLayers, billing }: LayerEditorProps) {
+export function LayerEditor({ postId, media, slide, slides, onSlideChange, onSlideMove, onFlush, onClose, onMagicLayers, billing }: LayerEditorProps) {
   const t = useTranslations('editor.layerEditor')
   const locale = useLocale()
   const router = useRouter()
@@ -147,6 +154,9 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onFlu
   const [feedbackSent, setFeedbackSent] = useState(false)
   const [, setFontTick] = useState(0)
   const [sheetOpen, setSheetOpen] = useState(false)
+  const [mobilePanel, setMobilePanel] = useState<'slides' | 'layers' | null>(null)
+  const [layerPickMode, setLayerPickMode] = useState(false)
+  const activeSlideButton = useRef<HTMLButtonElement>(null)
   const [drawing, setDrawing] = useState(false)
   /** Potong: the image being cropped, as it is so far; committed as one step when done. */
   const [cropDraft, setCropDraftState] = useState<ImageLayer | null>(null)
@@ -167,12 +177,15 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onFlu
   const [cancellingSplit, setCancellingSplit] = useState(false)
   const [swap, setSwap] = useState<BackgroundSwap | null>(null)
   const [panelTab, setPanelTab] = useState<PanelTab>('text')
-  /** Wide screens: the tool drawer beside the rail; the open tool's own button closes it. */
-  const [drawerOpen, setDrawerOpen] = useState(true)
+  const [drawerOpen, setDrawerOpen] = useState(false)
   const wide = useWideScreen()
   const [elementQuery, setElementQuery] = useState('')
   /** The colour picked for new icons; null follows the slide's ink colour. */
   const [iconColor, setIconColor] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (wide || mobilePanel === 'slides') activeSlideButton.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [wide, mobilePanel, media.assetId, slide, loaded])
 
   useEffect(() => {
     const node = dialog.current
@@ -286,12 +299,39 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onFlu
   const multi = multiIds.length > 1
   const selected = multi ? null : doc?.layers.find((layer) => layer.id === selectedId) ?? null
   const selectionIds = multi ? multiIds : selected ? [selected.id] : []
+  const activeGroup = doc && multi ? selectedGroup(doc, multiIds) : selected?.groupId
   /** A selection of any size within `within` (the doc the ids belong to); the last one leads. */
   function selectMany(ids: string[], within: LayerDoc | null = doc) {
     const clean = within ? cleanSelection(within, ids) : []
     setPrimaryId(clean.at(-1) ?? null)
     setExtraIds(clean.slice(0, -1))
     if (clean.length) setAdding(null)
+  }
+  function changeGroup(ungroup: boolean) {
+    if (!doc || readOnly || working) return
+    if (ungroup && activeGroup) edit(ungroupLayers(doc, activeGroup))
+    else if (!ungroup && multi && !activeGroup) {
+      const grouped = groupLayers(doc, multiIds)
+      if (grouped !== doc) {
+        selectMany(groupForLayer(grouped, multiIds[0]), grouped)
+        edit(grouped)
+      }
+    }
+  }
+  function showMobilePanel(panel: 'slides' | 'layers' | null) {
+    setAdding(null)
+    setFrameTarget(null)
+    setMobilePanel(panel)
+    setSheetOpen(true)
+    if (panel === 'layers') setPanelTab('layers')
+  }
+  function toggleMobilePanel(panel: 'slides' | 'layers') {
+    if (mobilePanel === panel) {
+      setMobilePanel(null)
+      setSheetOpen(false)
+    } else {
+      showMobilePanel(panel)
+    }
   }
   const editSelected = (change: (layer: Layer) => Layer, key?: string) => {
     if (doc && selected) edit(updateLayer(doc, selected.id, change), key && `${key}:${selected.id}`)
@@ -338,18 +378,23 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onFlu
     return frameAsImage({ ...centred, assetId: frame.assetId }, source.width, source.height)
   }
 
-  /** Selesai: the crop session as one history step (none when nothing changed). */
-  function finishCrop() {
+  function docWithCrop(): LayerDoc | null {
     const draft = cropRef.current
-    setCropDraft(null)
-    if (!draft || !doc) return
+    if (!draft || !doc) return doc
     const layer = doc.layers.find((item) => item.id === draft.id)
-    if (!layer || (layer.kind !== 'image' && layer.kind !== 'frame')) return
+    if (!layer || (layer.kind !== 'image' && layer.kind !== 'frame')) return doc
     // A bingkai opened and closed without moving its picture: no step.
     const start = cropSource.current?.start
-    if (layer.kind === 'frame' && start?.id === draft.id && JSON.stringify(start.crop) === JSON.stringify(draft.crop)) return
+    if (layer.kind === 'frame' && start?.id === draft.id && JSON.stringify(start.crop) === JSON.stringify(draft.crop)) return doc
     const next = layer.kind === 'frame' ? frameWithCrop(layer, draft) : withCropOf(layer, draft)
-    if (JSON.stringify(next) !== JSON.stringify(layer)) edit(replaceLayer(doc, next))
+    return JSON.stringify(next) === JSON.stringify(layer) ? doc : replaceLayer(doc, next)
+  }
+
+  /** Selesai: the crop session as one history step (none when nothing changed). */
+  function finishCrop() {
+    const next = docWithCrop()
+    setCropDraft(null)
+    if (next && next !== doc) edit(next)
   }
 
   function stepHistory(direction: 'undo' | 'redo') {
@@ -639,7 +684,8 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onFlu
     if (working || assetId === media.assetId) return
     // Flush the debounce before unmounting this slide, including a draft not restored yet.
     try {
-      if (dirty && doc) window.localStorage.setItem(draftKey, serializeLayerDraft(doc, loaded?.version ?? null))
+      const next = docWithCrop()
+      if (next && (dirty || next !== doc)) window.localStorage.setItem(draftKey, serializeLayerDraft(next, loaded?.version ?? null))
     } catch {
       setError(t('draftSaveFailed'))
       return
@@ -649,6 +695,8 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onFlu
 
   async function save() {
     if (!doc || !loaded || readOnly || working) return
+    const savingDoc = docWithCrop() ?? doc
+    if (savingDoc !== doc) edit(savingDoc)
     setError(null)
     setSelectedId(null)
     setDrawing(false)
@@ -656,14 +704,14 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onFlu
     setWorking(t('saving'))
     try {
       if (!(await onFlush())) throw new Error(t('flushFailed'))
-      const prepared = await flattenDoc(doc, background, familyOf)
+      const prepared = await flattenDoc(savingDoc, background, familyOf)
       const form = new FormData()
       form.set('file', prepared.blob, 'slide.jpg')
       form.set('width', String(prepared.width))
       form.set('height', String(prepared.height))
       form.set('postId', postId)
       form.set('oldAssetId', media.assetId)
-      form.set('doc', JSON.stringify(doc))
+      form.set('doc', JSON.stringify(savingDoc))
       form.set('expectedVersion', loaded.version ?? '')
       // Pisahkan objek on the background: the cleaned image becomes the doc's background.
       if (swapped && swapped !== loaded.baseAssetId) form.set('backgroundAssetId', swapped)
@@ -679,6 +727,57 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onFlu
     } catch (caught) {
       setWorking(null)
       setError(caught instanceof Error && caught.message === t('flushFailed') ? caught.message : t('exportFailed'))
+    }
+  }
+
+  function saveBlob(blob: Blob, name: string) {
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = name
+    document.body.append(link)
+    link.click()
+    link.remove()
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
+
+  async function downloadSlide() {
+    const snapshot = docWithCrop()
+    if (!snapshot || working) return
+    setError(null)
+    setWorking(t('downloading'))
+    try {
+      saveBlob(await renderLayerPng(snapshot, background, familyOf), `carousely-slide-${String(slide).padStart(2, '0')}.png`)
+    } catch {
+      setError(t('exportFailed'))
+    } finally {
+      setWorking(null)
+    }
+  }
+
+  /** Every slide in one ZIP: the open slide with its unsaved edits, the others as they are saved. */
+  async function downloadAllSlides() {
+    const snapshot = docWithCrop()
+    if (!snapshot || working) return
+    setError(null)
+    setWorking(t('downloadingAll'))
+    try {
+      const entries = await Promise.all(slides.map(async (item, index) => {
+        const number = String(index + 1).padStart(2, '0')
+        if (index + 1 === slide) {
+          return { name: `carousely-slide-${number}.png`, data: new Uint8Array(await (await renderLayerPng(snapshot, background, familyOf)).arrayBuffer()) }
+        }
+        const response = await fetch(layerImageUrl(item.assetId))
+        if (!response.ok) throw new Error('slide image')
+        const type = response.headers.get('content-type') ?? ''
+        const ext = type.includes('png') ? 'png' : type.includes('webp') ? 'webp' : 'jpg'
+        return { name: `carousely-slide-${number}.${ext}`, data: new Uint8Array(await response.arrayBuffer()) }
+      }))
+      saveBlob(new Blob([zipStore(entries)], { type: 'application/zip' }), `carousely-${slides.length}-slide.zip`)
+    } catch {
+      setError(t('exportFailed'))
+    } finally {
+      setWorking(null)
     }
   }
 
@@ -799,6 +898,8 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onFlu
     switch (shortcut.kind) {
       case 'undo': return run(() => stepHistory('undo'))
       case 'redo': return run(() => stepHistory('redo'))
+      case 'group': if (multi && !activeGroup) return run(() => changeGroup(false)); return
+      case 'ungroup': if (activeGroup) return run(() => changeGroup(true)); return
       case 'paste': {
         // Not prevented, so the browser's paste event still fires with the system clipboard; it decides (above).
         // Where a browser sends no paste event, the editor's layer pastes anyway.
@@ -853,7 +954,7 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onFlu
         : layer.kind === 'frame' ? t('frames.label', { name: t(`shapes.${layer.shape}`) }) : t(`roles.${layer.role}`))
   const croppingFrame = Boolean(cropDraft && doc?.layers.some((layer) => layer.id === cropDraft.id && layer.kind === 'frame'))
 
-  // The tools: a rail and a drawer left of the canvas on wide screens, tabs inside the sheet otherwise.
+  // Keep the tools available without taking canvas width when the drawer is open.
   const drawerShown = drawerOpen || adding !== null
   const toolTabs = (
     <div role="tablist" aria-label={t('panelTabs.label')} aria-orientation={wide ? 'vertical' : 'horizontal'}
@@ -941,7 +1042,15 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onFlu
 
       {panelTab === 'layers' && (
         <section>
-          <h3 className="mb-2 text-xs font-semibold tracking-wide text-ink-soft uppercase">{t('layers')}</h3>
+          <div className="mb-2 flex min-w-0 items-center justify-between gap-2">
+            <h3 className="text-sm font-semibold text-ink">{t('layers')}</h3>
+            {doc.layers.length > 1 && <button type="button" aria-pressed={layerPickMode}
+              onClick={() => setLayerPickMode((value) => !value)}
+              className={`inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-xs font-medium focus-visible:outline-2 focus-visible:outline-accent ${
+                layerPickMode ? 'bg-accent-soft text-accent-deep' : 'text-ink-muted hover:bg-zinc-100 hover:text-ink'}`}>
+              <ListChecks size={15} aria-hidden="true" />{t('multi.choose')}
+            </button>}
+          </div>
           {doc.layers.length === 0 ? (
             <p className="rounded-lg border border-dashed border-hairline px-3 py-4 text-center text-xs leading-relaxed text-ink-muted">{t('noLayers')}</p>
           ) : (
@@ -951,10 +1060,11 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onFlu
                   <button
                     type="button"
                     aria-pressed={selectionIds.includes(layer.id)}
+                    disabled={layerPickMode && (layer.locked || layer.hidden)}
                     // Shift or ⌘/Ctrl + click adds to the selection or takes out of it, as on the slide.
                     onClick={(event) => {
                       setDrawing(false)
-                      if (event.shiftKey || event.metaKey || event.ctrlKey) selectMany(toggleSelection(selectionIds, layer.id))
+                      if (layerPickMode || event.shiftKey || event.metaKey || event.ctrlKey) selectMany(toggleSelection(selectionIds, layer.id))
                       else setSelectedId(layer.id)
                     }}
                     className={`flex min-h-11 w-full items-center gap-2.5 px-3 text-left text-sm transition-colors disabled:text-ink ${
@@ -1009,7 +1119,10 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onFlu
         if (cropDraft) finishCrop()
         else if (drawing) setDrawing(false)
         else if (adding) setAdding(null)
+        else if (!wide && mobilePanel) { setMobilePanel(null); setSheetOpen(false) }
         else if (selectedId) setSelectedId(null)
+        else if (!wide && sheetOpen) setSheetOpen(false)
+        else if (wide && drawerOpen) setDrawerOpen(false)
         else void close()
       }}
       onKeyDown={onKeyDown}
@@ -1020,14 +1133,25 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onFlu
     >
       <div className="flex h-dvh w-full flex-col overflow-clip bg-bg text-ink">
         {/* Top bar: icons on phones, so Simpan always fits. */}
-        <header className="flex h-14 shrink-0 items-center gap-0.5 border-b border-hairline bg-white pr-2 pl-1 pt-[env(safe-area-inset-top)] md:gap-1 md:px-3">
+        <header className="flex min-h-14 shrink-0 items-center gap-0.5 border-b border-hairline bg-white pr-2 pl-1 pt-[env(safe-area-inset-top)] md:gap-1 md:px-3">
           <button type="button" onClick={() => void close()} aria-label={t('close')} title={t('close')} className={TOOL} disabled={working !== null}>
             <X size={19} aria-hidden="true" />
           </button>
-          <h2 id="layer-editor-heading" className="flex min-w-0 flex-1 items-center gap-2 px-1 text-sm font-semibold md:text-base">
-             <span className="truncate">{t('title', { slide })}</span>
-            {readOnly && loaded && <span className="shrink-0 rounded-full bg-zinc-100 px-2 py-0.5 text-xs font-medium text-ink-muted">{t('viewOnly')}</span>}
+          <h2 id="layer-editor-heading" className="min-w-0 flex-1 px-1 font-display text-sm font-semibold md:text-base">
+            <span className="block truncate md:hidden">{t('slideHeading', { slide })}</span>
+            <span className="hidden truncate md:block">{t('title', { slide })}</span>
+            {loaded && <span role="status" className="block truncate font-sans text-[11px] font-medium text-ink-muted">
+              {t(readOnly ? 'viewOnly' : dirty || cropDraft || draft ? 'unsavedStatus' : 'savedStatus')}
+            </span>}
           </h2>
+          {loaded && <button type="button" onClick={() => void downloadSlide()} disabled={working !== null}
+            aria-label={t('downloadSlide')} title={t('downloadSlide')} className={TOOL}>
+            <Download size={18} aria-hidden="true" />
+          </button>}
+          {loaded && slides.length > 1 && <button type="button" onClick={() => void downloadAllSlides()} disabled={working !== null}
+            aria-label={t('downloadAll')} title={t('downloadAll')} className={TOOL}>
+            <Images size={18} aria-hidden="true" />
+          </button>}
            {!readOnly && history && (
             <>
               <button type="button" onClick={() => stepHistory('undo')} disabled={history.past.length === 0 || working !== null} aria-label={t('undo')} title={`${t('undo')} (Ctrl+Z)`} className={TOOL}>
@@ -1047,7 +1171,7 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onFlu
               <button
                 type="button"
                 onClick={() => void save()}
-                disabled={!dirty || working !== null}
+                disabled={(!dirty && !cropDraft) || working !== null}
                 className="ml-1 inline-flex h-10 shrink-0 items-center gap-2 rounded-lg bg-accent px-3.5 text-sm md:px-4 font-semibold text-white transition-colors hover:bg-accent-deep disabled:bg-zinc-200 disabled:text-ink-soft"
               >
                 {working === t('saving') && <LoaderCircle size={15} className="animate-spin" aria-hidden="true" />}
@@ -1056,17 +1180,6 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onFlu
             </>
           )}
         </header>
-
-        {slides.length > 1 && <nav aria-label={t('slides')} className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-hairline bg-white px-3 py-2">
-          {slides.map((item, index) => <button key={item.assetId} type="button" disabled={working !== null}
-            onClick={() => switchSlide(item.assetId)} aria-current={item.assetId === media.assetId ? 'page' : undefined}
-            aria-label={t('openSlide', { slide: index + 1 })}
-            className={`flex min-h-11 shrink-0 items-center gap-2 rounded-lg border px-2 py-1 text-sm disabled:opacity-50 ${item.assetId === media.assetId ? 'border-accent bg-accent/5 font-semibold text-accent-deep' : 'border-hairline hover:bg-zinc-50'}`}>
-            <Thumbnail id={item.assetId} src={item.url} size={96} className="h-9 w-7 rounded object-cover" />
-            <span>{index + 1}</span>
-          </button>)}
-          <span className="hidden shrink-0 px-2 text-xs text-ink-muted md:inline">{t('slideDraftHint')}</span>
-        </nav>}
 
         {loadError ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
@@ -1079,23 +1192,53 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onFlu
             {t('loading')}
           </div>
         ) : (
-          <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-clip md:flex-row">
+          <div className="relative flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-clip lg:flex-row">
+            <nav id="layer-slide-list" aria-label={t('slides')}
+              className={`order-2 shrink-0 items-center gap-2 overflow-auto border-t border-hairline bg-white px-3 py-2 lg:order-none lg:flex lg:w-28 lg:flex-col lg:items-stretch lg:border-t-0 lg:border-r lg:py-4 xl:w-32 ${
+                mobilePanel === 'slides' ? 'flex' : 'hidden'}`}>
+              <p className="hidden items-baseline justify-between gap-1 pb-1 text-sm font-semibold text-ink lg:flex">
+                {t('slideRail')}<span className="text-xs font-medium tabular-nums text-ink-muted">{slides.length}</span>
+              </p>
+              {!readOnly && onSlideMove && slides.length > 1 && (
+                <div className="flex shrink-0 items-center justify-between gap-1 lg:border-b lg:border-hairline lg:pb-2">
+                  <OrderButton icon={<ChevronUp size={16} aria-hidden="true" />} label={t('slideEarlier')}
+                    onClick={() => onSlideMove(slide - 1, -1)} disabled={slide <= 1 || working !== null} />
+                  <OrderButton icon={<ChevronDown size={16} aria-hidden="true" />} label={t('slideLater')}
+                    onClick={() => onSlideMove(slide - 1, 1)} disabled={slide >= slides.length || working !== null} />
+                </div>
+              )}
+              {slides.map((item, index) => {
+                const active = item.assetId === media.assetId
+                return <button key={item.assetId} ref={active ? activeSlideButton : undefined}
+                  type="button" disabled={working !== null} onClick={() => {
+                    if (active && !wide) { setMobilePanel(null); setSheetOpen(false) }
+                    else switchSlide(item.assetId)
+                  }} aria-current={active ? 'page' : undefined} aria-label={t('openSlide', { slide: index + 1 })}
+                  className={`flex min-h-11 shrink-0 items-center gap-2 rounded-lg border px-2 py-1 text-xs font-medium focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-50 lg:flex-col lg:items-stretch lg:gap-1 lg:p-1.5 ${
+                    active ? 'border-accent bg-accent-soft/60 text-accent-deep' : 'border-hairline text-ink-muted hover:bg-zinc-50'}`}>
+                  <Thumbnail id={item.assetId} src={item.url} size={256}
+                    className="h-10 w-8 rounded object-contain lg:aspect-[4/5] lg:h-auto lg:w-full lg:bg-bg" />
+                  <span className="tabular-nums lg:px-1">{index + 1}</span>
+                </button>
+              })}
+            </nav>
             {wide && (
-              <>
-                <nav aria-label={t('panelTabs.label')} className="w-[76px] shrink-0 overflow-y-auto border-r border-hairline bg-white p-2 [scrollbar-width:none]">
+              <div className="relative z-20 w-[68px] shrink-0 border-r border-hairline bg-white">
+                <nav aria-label={t('panelTabs.label')} className="h-full overflow-y-auto p-1.5 [scrollbar-width:none]">
                   {toolTabs}
                 </nav>
                 {drawerShown && (
-                  <aside aria-label={t(`panelTabs.${panelTab}`)} className="w-64 shrink-0 overflow-x-hidden overflow-y-auto overscroll-contain border-r border-hairline bg-white xl:w-72">
+                  <aside aria-label={t(`panelTabs.${panelTab}`)}
+                    className="absolute inset-y-0 left-full w-64 overflow-x-hidden overflow-y-auto overscroll-contain border-r border-hairline bg-white shadow-[8px_0_28px_-16px_rgba(23,24,39,0.4)] xl:w-72">
                     <fieldset disabled={readOnly || working !== null} className="m-0 w-full min-w-0 border-0 p-4">
                       {picker ?? toolPanel}
                     </fieldset>
                   </aside>
                 )}
-              </>
+              </div>
             )}
             {/* Canvas: never squeezed to nothing by the sheet below it. */}
-            <div className="relative flex min-h-[30dvh] min-w-0 flex-1 flex-col bg-[radial-gradient(circle_at_1px_1px,rgba(23,24,39,0.09)_1px,transparent_0)] [background-size:18px_18px]">
+            <div className="relative order-1 flex min-h-[25dvh] min-w-0 flex-1 flex-col bg-bg lg:order-none">
               {(draft || readOnly || error) && (
                 <div className="shrink-0 space-y-2 px-3 pt-3 md:px-6">
                   {draft && (
@@ -1116,7 +1259,7 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onFlu
                 </div>
               )}
               <div
-                className="flex min-h-40 min-w-0 flex-1 p-3 md:p-8"
+                className="flex min-h-0 min-w-0 flex-1 p-3 lg:p-8"
                 onPointerDown={(event) => { if (event.target === event.currentTarget && !drawing) setSelectedId(null) }}
               >
                 <LayerCanvas
@@ -1125,13 +1268,17 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onFlu
                   baseAssetId={background}
                   selectedId={selectedId}
                   extraIds={multi ? multiIds.filter((id) => id !== selectedId) : undefined}
-                  onSelectMany={(ids) => { if (!drawing) selectMany(ids) }}
+                  onSelectMany={(ids) => {
+                    if (drawing) return
+                    selectMany(ids)
+                    if (ids.length) { setMobilePanel(null); setSheetOpen(true) }
+                  }}
                   readOnly={readOnly || working !== null}
                   labelOf={labelOf}
                   onSelect={(id) => {
                     if (drawing) return
                     setSelectedId(id)
-                    if (id) { setAdding(null); setSheetOpen(true) }
+                    if (id) { setAdding(null); setMobilePanel(null); setSheetOpen(true) }
                   }}
                   onCommit={(next) => edit(next)}
                   onEditText={() => {
@@ -1161,25 +1308,16 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onFlu
               )}
             </div>
 
-            {/* Panel: a side panel on desktop, a bottom sheet on phones. */}
             <aside
               aria-label={t('panel')}
-              className="relative flex max-h-[45dvh] w-full min-w-0 shrink-0 flex-col overflow-clip rounded-t-2xl border-t border-hairline bg-white shadow-[0_-12px_30px_-18px_rgba(23,24,39,0.3)] md:max-h-none md:w-80 md:rounded-none md:border-t-0 md:border-l md:shadow-none xl:w-[340px]"
+              className="relative order-3 flex max-h-[42dvh] w-full min-w-0 shrink-0 flex-col overflow-clip border-t border-hairline bg-white lg:order-none lg:max-h-none lg:w-72 lg:border-t-0 lg:border-l xl:w-[326px]"
             >
-              <button
-                type="button"
-                onClick={() => setSheetOpen((open) => !open)}
-                aria-expanded={sheetOpen}
-                className="flex min-h-11 shrink-0 flex-col items-center justify-center gap-1 py-2 text-xs font-medium text-ink-muted md:hidden"
-              >
-                <span aria-hidden="true" className="h-1 w-10 rounded-full bg-zinc-300" />
-                <span>{sheetOpen ? t('sheetHide') : t('sheetShow')}</span>
-              </button>
               {/* A plain scroller around the fieldset: a scrolling <fieldset> isn't reliable in every browser. */}
-              <div data-sheet-scroll className={`min-h-0 w-full min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain md:block ${sheetOpen ? '' : 'hidden'}`}>
+              <div id="layer-properties-sheet" data-sheet-scroll
+                className={`min-h-0 w-full min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain lg:block ${sheetOpen && mobilePanel !== 'slides' ? '' : 'hidden'}`}>
                 <fieldset
                   disabled={readOnly || working !== null}
-                  className="m-0 w-full min-w-0 border-0 p-0 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:pt-4"
+                  className="m-0 w-full min-w-0 border-0 p-4"
                 >
                   <input
                     ref={fileInput}
@@ -1194,16 +1332,18 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onFlu
                       if (file) void uploadImage(file, frameTarget)
                     }}
                   />
-                  <div className={selected ? 'hidden md:block' : ''}>
+                  <div className={selected || multi || mobilePanel === 'layers' ? 'hidden' : ''}>
                     <AiFieldSummary doc={doc} labelOf={labelOf} onSelect={id => { setDrawing(false); setSelectedId(id); setAdding(null) }} />
                   </div>
-                  {!wide && picker ? picker : selected ? (
+                  {!wide && picker ? picker : !wide && mobilePanel === 'layers' ? toolPanel : selected ? (
                     <LayerPanel
                       layer={selected}
                       doc={doc}
                       label={labelOf(selected)}
                       textArea={textArea}
                       onChange={editSelected}
+                      onAlign={(alignment) => edit(alignLayers(doc, [selected.id], alignment))}
+                      onUngroup={activeGroup ? () => changeGroup(true) : undefined}
                       onReorder={(to) => edit(reorder(doc, selected.id, to))}
                       onRemove={remove}
                       onDuplicate={duplicate}
@@ -1218,8 +1358,16 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onFlu
                   ) : multi ? (
                     <section aria-labelledby="layer-multi" className="min-w-0 space-y-3">
                       <h2 id="layer-multi" className="text-sm font-semibold text-ink">{t('multi.title', { count: multiIds.length })}</h2>
-                      <p className="text-xs leading-relaxed text-ink-muted">{t('multi.hint')}</p>
+                      <PositionActions multiple={!activeGroup} distribute={!activeGroup && multiIds.length > 2 && !doc.layers.some(
+                        (layer) => layer.groupId && multiIds.includes(layer.id),
+                      )}
+                        onAlign={(alignment) => edit(alignLayers(doc, multiIds, alignment))}
+                        onDistribute={(axis) => edit(distributeLayers(doc, multiIds, axis))} />
                       <div className="grid grid-cols-2 gap-2">
+                        <button type="button" onClick={() => changeGroup(Boolean(activeGroup))} className={`${CHIP} col-span-2`}>
+                          {activeGroup ? <Ungroup size={15} aria-hidden="true" /> : <GroupIcon size={15} aria-hidden="true" />}
+                          {t(activeGroup ? 'multi.ungroup' : 'multi.group')}
+                        </button>
                         <button type="button" onClick={duplicate} disabled={full} className={CHIP}>
                           <Copy size={15} aria-hidden="true" />
                           {t('multi.duplicate')}
@@ -1235,6 +1383,7 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onFlu
                     </section>
                   ) : (
                     <div className="min-w-0 space-y-5">
+                      {wide && <p className="text-sm leading-relaxed text-ink-muted">{t('selectLayerHint')}</p>}
                       {!loaded.layered && !readOnly && onMagicLayers && (
                         <section className="relative overflow-hidden rounded-xl border border-accent/25 bg-[linear-gradient(135deg,var(--color-accent-soft),#fff_70%)] p-3.5">
                           <p className="text-sm font-semibold text-ink">{t('magicCtaTitle')}</p>
@@ -1275,6 +1424,19 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onFlu
                   )}
                 </fieldset>
               </div>
+              <nav aria-label={t('mobileTools')} className="grid shrink-0 grid-cols-3 border-t border-hairline bg-white px-2 pb-[env(safe-area-inset-bottom)] lg:hidden">
+                <MobileTool icon={<PanelsTopLeft size={17} />} label={t('slideRail')} panelId="layer-slide-list" open={mobilePanel === 'slides'}
+                  onClick={() => toggleMobilePanel('slides')} />
+                <MobileTool icon={selectionIds.length ? <SlidersHorizontal size={17} /> : <Plus size={18} />}
+                  label={t(selectionIds.length ? 'format' : 'insert')} panelId="layer-properties-sheet" open={sheetOpen && mobilePanel === null}
+                  onClick={() => {
+                    if (sheetOpen && mobilePanel === null) return setSheetOpen(false)
+                    if (!selectionIds.length && panelTab === 'layers') setPanelTab('text')
+                    showMobilePanel(null)
+                  }} />
+                <MobileTool icon={<Layers size={17} />} label={t('layers')} panelId="layer-properties-sheet" open={mobilePanel === 'layers'}
+                  onClick={() => toggleMobilePanel('layers')} />
+              </nav>
             </aside>
           </div>
         )}
@@ -1295,6 +1457,44 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onFlu
         />
       )}
     </dialog>
+  )
+}
+
+function MobileTool({ icon, label, panelId, open, onClick }: {
+  icon: ReactNode; label: string; panelId: string; open: boolean; onClick: () => void
+}) {
+  return <button type="button" aria-controls={panelId} aria-expanded={open} onClick={onClick}
+    className={`flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-lg text-[11px] font-semibold focus-visible:outline-2 focus-visible:outline-accent ${
+      open ? 'bg-accent-soft/60 text-accent-deep' : 'text-ink-muted hover:text-ink'}`}>
+    <span aria-hidden="true">{icon}</span>{label}
+  </button>
+}
+
+const POSITION_CONTROLS = [
+  ['left', AlignStartVertical], ['center', AlignCenterVertical], ['right', AlignEndVertical],
+  ['top', AlignStartHorizontal], ['middle', AlignCenterHorizontal], ['bottom', AlignEndHorizontal],
+] as const
+
+function PositionActions({ multiple, distribute, onAlign, onDistribute }: {
+  multiple?: boolean; distribute?: boolean; onAlign: (alignment: LayerAlignment) => void; onDistribute?: (axis: 'x' | 'y') => void
+}) {
+  const t = useTranslations('editor.layerEditor')
+  return (
+    <div className="space-y-2">
+      <span className={LABEL}>{t(multiple ? 'arrange.selection' : 'arrange.page')}</span>
+      <div className="grid grid-cols-3 gap-2">
+        {POSITION_CONTROLS.map(([alignment, Icon]) => (
+          <button key={alignment} type="button" onClick={() => onAlign(alignment)}
+            className="flex min-h-11 items-center justify-center gap-1.5 rounded-lg border border-hairline bg-white px-1.5 text-xs font-medium hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-accent">
+            <Icon size={14} aria-hidden="true" />{t(`arrange.${alignment}`)}
+          </button>
+        ))}
+      </div>
+      {distribute && <div className="grid grid-cols-2 gap-2">
+        <button type="button" className={CHIP} onClick={() => onDistribute?.('x')}><BetweenVerticalStart size={14} aria-hidden="true" />{t('arrange.spaceX')}</button>
+        <button type="button" className={CHIP} onClick={() => onDistribute?.('y')}><BetweenHorizontalStart size={14} aria-hidden="true" />{t('arrange.spaceY')}</button>
+      </div>}
+    </div>
   )
 }
 
@@ -1351,6 +1551,8 @@ interface LayerPanelProps {
   label: string
   textArea: React.RefObject<HTMLTextAreaElement | null>
   onChange: (change: (layer: Layer) => Layer, key?: string) => void
+  onAlign: (alignment: LayerAlignment) => void
+  onUngroup?: () => void
   onReorder: (to: Reorder) => void
   onRemove: () => void
   onDuplicate: () => void
@@ -1369,7 +1571,7 @@ interface LayerPanelProps {
 
 /** The selected layer's properties: text grouped as Huruf / Paragraf / Efek, images get their opacity. */
 function LayerPanel({
-  layer, doc, label, textArea, onChange, onReorder, onRemove, onDuplicate, onBack, cropping, onCrop, onSplit, splitDisabled,
+  layer, doc, label, textArea, onChange, onAlign, onUngroup, onReorder, onRemove, onDuplicate, onBack, cropping, onCrop, onSplit, splitDisabled,
   onFrameImage, onFrameEmpty,
 }: LayerPanelProps) {
   const t = useTranslations('editor.layerEditor')
@@ -1411,6 +1613,8 @@ function LayerPanel({
       </div>
 
       <fieldset disabled={layer.locked} className="m-0 min-w-0 space-y-4 border-0 p-0 disabled:opacity-60">
+      {onUngroup && <button type="button" className={CHIP} onClick={onUngroup}><Ungroup size={15} aria-hidden="true" />{t('multi.ungroup')}</button>}
+      {!layer.hidden && !cropping && <PositionActions onAlign={onAlign} />}
       {(layer.kind === 'text' || layer.kind === 'image') && <Group title={t('aiField')}>
         <label className="block"><span className={LABEL}>{t('fieldMode')}</span>
           <select className={FIELD} value={layer.field?.mode ?? 'static'} onChange={event => onChange(current => ({ ...current,

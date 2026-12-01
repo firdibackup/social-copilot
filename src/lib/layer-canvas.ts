@@ -357,8 +357,14 @@ export function textCss(layer: TextLayer, family: string): Record<string, string
  * then re-encodes with toInstagramJpeg like any upload.
  */
 export async function flattenDoc(doc: LayerDoc, baseAssetId: string, familyOf: FamilyOf): Promise<PreparedImage> {
+  const blob = await renderLayerPng(doc, baseAssetId, familyOf)
+  return toInstagramJpeg(new File([blob], 'slide.png', { type: 'image/png' }))
+}
+
+/** Draw the same slide as Simpan, with the document's original size and PNG encoding. */
+export async function renderLayerPng(doc: LayerDoc, baseAssetId: string, familyOf: FamilyOf): Promise<Blob> {
   const ids = [...new Set(doc.layers.flatMap((layer) => {
-    const id = layerAssetId(layer)
+    const id = layer.hidden ? null : layerAssetId(layer)
     return id ? [id] : []
   }))]
   const [base, ...loaded] = await Promise.all([
@@ -382,7 +388,7 @@ export async function flattenDoc(doc: LayerDoc, baseAssetId: string, familyOf: F
   drawDesignPage(ctx, design.pages[0], images, familyOf)
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'))
   if (!blob) throw new Error('Canvas tidak bisa diekspor')
-  return toInstagramJpeg(new File([blob], 'slide.png', { type: 'image/png' }))
+  return blob
 }
 
 // ---------- The owner's own image as a layer ----------
