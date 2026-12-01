@@ -11,6 +11,9 @@ export const POOL_MODES = ['acak', 'giliran', 'satu'] as const
 export type PoolMode = (typeof POOL_MODES)[number]
 export const isPoolMode = (value: unknown): value is PoolMode => typeof value === 'string' && (POOL_MODES as readonly string[]).includes(value)
 
+/** The mode in force: the one the owner picked, else Satu saja for one entry and Bergiliran for more. */
+export const poolMode = (picked: PoolMode | null, entries: number): PoolMode => picked ?? (entries > 1 ? 'giliran' : 'satu')
+
 /** What the account has now: an entry the owner deleted or a pack taken out of the bank is skipped. */
 export interface PoolSource {
   /** Ids of the own Instagram carousels (more than one image). */

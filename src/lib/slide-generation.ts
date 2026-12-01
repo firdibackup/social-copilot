@@ -9,6 +9,7 @@ import { GenerationCancelled, slideAttemptActive, watchGeneration } from './gene
 import { drawImage, imageErrorMessage, imageLog, type DrawnImage } from './image-ai'
 import type { ImageFormat } from './image-options'
 import { stampLogo } from './logo-stamp'
+import { stampMarks } from './mark-stamp'
 import { RouterApiError } from './nine-router'
 import { getPost, type Post } from './posts'
 import { toReferenceDataUrl, toSlideJpeg } from './slide-image'
@@ -46,6 +47,13 @@ export async function storeSlideImage(
       if (logo) bytes = await stampLogo(bytes, format, logo.bytes, logo.placement)
     } catch (error) {
       console.error('[slide] logo gagal ditempel:', describeError(error))
+    }
+  }
+  if (drawn.marks.marks.length > 0) {
+    try {
+      bytes = await stampMarks(bytes, format, drawn.marks.marks, drawn.marks.slide, drawn.marks.handle)
+    } catch (error) {
+      console.error('[slide] detail template gagal ditempel:', describeError(error))
     }
   }
   const image = await toSlideJpeg(bytes, format)

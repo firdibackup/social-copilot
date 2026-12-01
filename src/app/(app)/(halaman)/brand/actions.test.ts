@@ -218,7 +218,7 @@ describe('one image per request', () => {
 describe('classifyGridTilesAction', () => {
   it('returns each tile’s label and description in order, null where the AI read nothing', async () => {
     vi.mocked(classifyDesigns).mockResolvedValue(
-      new Map([['tile-2', { styles: ['bold' as const], label: 'cta' as const, note: 'Tombol di bawah' }]]),
+      new Map([['tile-2', { styles: ['bold' as const], label: 'cta' as const, note: 'Tombol di bawah', photo: null, marks: [] }]]),
     )
     const form = new FormData()
     form.append('tile', jpeg())

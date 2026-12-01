@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { livePool, nextReference, OWN_INSTAGRAM, startingPool, type PoolSource } from './acuan-pool'
+import { livePool, nextReference, OWN_INSTAGRAM, poolMode, startingPool, type PoolSource } from './acuan-pool'
 
 const source: PoolSource = { ownCarousels: ['c1', 'c2'], groups: ['c1', 'c2', 'upload'], packs: ['pack:A', 'pack:B'] }
 const first = () => 0
@@ -27,5 +27,15 @@ describe('acuan pool', () => {
     expect(startingPool(source, 'pack:B', 'pack:A')).toEqual([OWN_INSTAGRAM, 'pack:B'])
     expect(startingPool({ ...source, ownCarousels: [] }, '', 'pack:A')).toEqual(['pack:A'])
     expect(startingPool({ ...source, ownCarousels: [] }, 'pack:gone', '')).toEqual([])
+  })
+})
+
+describe('poolMode', () => {
+  it('is Satu saja for one entry and Bergiliran for more, until the owner picks one', () => {
+    expect(poolMode(null, 0)).toBe('satu')
+    expect(poolMode(null, 1)).toBe('satu')
+    expect(poolMode(null, 3)).toBe('giliran')
+    expect(poolMode('acak', 1)).toBe('acak')
+    expect(poolMode('satu', 3)).toBe('satu')
   })
 })
