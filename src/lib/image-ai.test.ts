@@ -443,6 +443,16 @@ describe('drawImage', () => {
     expect(withProduct.prompt).not.toContain('No photographs')
   })
 
+  it('lets the model judge photos from an owner reference it cannot read, never over the owner\'s own photo', async () => {
+    const reference = await drawImage(USER, ACCOUNT, { ...INPUT, referenceImageId: REFERENCE_IMAGE_ID, slide: inner })
+    const read = await drawImage(USER, ACCOUNT, { ...INPUT, example: 'foto', slide: inner })
+
+    expect(reference.prompt).toContain('Photos follow the chosen design: if it uses no photograph')
+    expect(read.prompt).toContain('Photos follow the chosen design')
+    vi.mocked(loadTemplateImage).mockResolvedValue({ dataUrl: exampleFile('foto'), photo: true, marks: [] })
+    expect((await drawImage(USER, ACCOUNT, { ...INPUT, example: 'foto', slide: inner })).prompt).not.toContain('Photos follow')
+  })
+
   it('stamps the template\'s small details instead of letting the model draw them, never where the logo goes', async () => {
     vi.mocked(loadTemplateImage).mockResolvedValue({
       dataUrl: exampleFile('nomor'), photo: true,

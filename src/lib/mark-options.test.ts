@@ -17,6 +17,11 @@ describe('readMarks', () => {
       { kind: 'progress', at: 'top-center' },
     ])
     expect(readMarks([{ kind: 'number', at: 'top-left', format: 'roman' }])).toEqual([{ kind: 'number', at: 'top-left', format: 'padded' }])
+    expect(readMarks([{ kind: 'number', at: 'top-right', size: 'large' }, { kind: 'progress', at: 'bottom-center', size: 'large' }, { kind: 'arrow', at: 'bottom-right', size: 'huge' }])).toEqual([
+      { kind: 'number', at: 'top-right', format: 'padded', size: 'large' },
+      { kind: 'progress', at: 'bottom-center' },
+      { kind: 'arrow', at: 'bottom-right' },
+    ])
     expect(readMarks(null)).toEqual([])
   })
 })
