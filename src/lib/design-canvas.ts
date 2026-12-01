@@ -2,6 +2,7 @@
 import type { Color, DesignNode, DesignPage, Paint, ShapeNode, TextNode, TextStyle } from './design-doc'
 import { isLineKind, shapeFillRule, strokeStyle, traceShape, tracePath } from './shape-paths'
 import { gradientGeometry } from './gradients'
+import { imageFilterCss } from './image-adjust'
 
 export type DesignImages = ReadonlyMap<string, { image: CanvasImageSource; width: number; height: number }>
 export const colorCss = ({ srgb: { r, g, b, a } }: Color) => `rgba(${r * 255},${g * 255},${b * 255},${a})`
@@ -106,7 +107,12 @@ function drawImage(ctx: CanvasRenderingContext2D, paint: Extract<Paint, { type: 
     context.drawImage(mask.image, 0, 0, source.width, source.height)
     image = masked
   }
+  if (paint.adjust) {
+    ctx.save()
+    ctx.filter = imageFilterCss(paint.adjust)
+  }
   ctx.drawImage(image, crop.x, crop.y, crop.width, crop.height, (w - dw) / 2, (h - dh) / 2, dw, dh)
+  if (paint.adjust) ctx.restore()
 }
 
 function fillPath(ctx: CanvasRenderingContext2D, paint: Paint, w: number, h: number, images: DesignImages, rule: CanvasFillRule = 'nonzero') {

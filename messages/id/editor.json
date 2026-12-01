@@ -635,6 +635,14 @@
     "downloading": "Menyiapkan PNG…",
     "downloadAll": "Unduh semua slide (ZIP)",
     "downloadingAll": "Menyiapkan ZIP semua slide…",
+    "adjust": {
+      "title": "Penyesuaian foto",
+      "reset": "Atur ulang",
+      "brightness": "Kecerahan",
+      "contrast": "Kontras",
+      "saturation": "Saturasi",
+      "blur": "Blur"
+    },
     "slideEarlier": "Geser slide lebih awal",
     "slideLater": "Geser slide lebih akhir",
     "slideRail": "Slide",

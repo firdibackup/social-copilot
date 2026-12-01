@@ -635,6 +635,14 @@
     "downloading": "Preparing PNG…",
     "downloadAll": "Download all slides (ZIP)",
     "downloadingAll": "Preparing a ZIP of all slides…",
+    "adjust": {
+      "title": "Photo adjustments",
+      "reset": "Reset",
+      "brightness": "Brightness",
+      "contrast": "Contrast",
+      "saturation": "Saturation",
+      "blur": "Blur"
+    },
     "slideEarlier": "Move slide earlier",
     "slideLater": "Move slide later",
     "slideRail": "Slides",

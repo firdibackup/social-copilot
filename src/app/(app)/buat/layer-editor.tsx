@@ -24,6 +24,7 @@ import {
 } from '@/lib/layer-doc'
 import { isLineKind } from '@/lib/shape-paths'
 import { slideFileName, zipStore } from '@/lib/zip-store'
+import { ADJUST_LIMITS, isNeutralAdjust, NEUTRAL_ADJUST, type ImageAdjust } from '@/lib/image-adjust'
 import type { PostMedia } from '@/lib/posts'
 import { presetTextLayer, type TextPresetId } from '@/lib/text-presets'
 import {
@@ -1912,6 +1913,13 @@ function LayerPanel({
           </div>
           <p className="text-[11px] leading-relaxed text-ink-soft">{t('imageResizeHint')}</p>
           <OpacitySlider value={layer.opacity ?? 1} onChange={setOpacity} />
+          <ImageAdjustFields value={layer.adjust ?? NEUTRAL_ADJUST}
+            onChange={(adjust, key) => onChange((current) => {
+              if (current.kind !== 'image') return current
+              const next: ImageLayer = { ...current, adjust }
+              if (isNeutralAdjust(adjust)) delete next.adjust
+              return next
+            }, key)} />
         </Group>
       )}
 
@@ -2026,6 +2034,28 @@ function Slider({ id, label, min, max, step, value, display, onChange }: {
         }}
         className="block h-8 w-full min-w-0 cursor-pointer accent-[var(--color-accent)]"
       />
+    </div>
+  )
+}
+
+/** Foto: brightness, contrast, saturation and blur, each its own undo step while dragging. */
+function ImageAdjustFields({ value, onChange }: { value: ImageAdjust; onChange: (value: ImageAdjust, key: string) => void }) {
+  const t = useTranslations('editor.layerEditor')
+  const { tone, blur } = ADJUST_LIMITS
+  const signed = (n: number) => (n > 0 ? `+${n}` : String(n))
+  return (
+    <div className="min-w-0 space-y-3">
+      <div className="flex items-center justify-between gap-2">
+        <span className={LABEL}>{t('adjust.title')}</span>
+        <button type="button" onClick={() => onChange(NEUTRAL_ADJUST, 'adjust-reset')} disabled={isNeutralAdjust(value)}
+          className="text-xs font-semibold text-accent hover:underline disabled:text-ink-soft disabled:no-underline">{t('adjust.reset')}</button>
+      </div>
+      {(['brightness', 'contrast', 'saturation'] as const).map((key) => (
+        <Slider key={key} id={`image-${key}`} label={t(`adjust.${key}`)} min={tone.min} max={tone.max} step={1}
+          value={value[key]} display={signed(value[key])} onChange={(n) => onChange({ ...value, [key]: n }, `adjust-${key}`)} />
+      ))}
+      <Slider id="image-blur" label={t('adjust.blur')} min={blur.min} max={blur.max} step={1}
+        value={value.blur} display={`${value.blur}px`} onChange={(n) => onChange({ ...value, blur: n }, 'adjust-blur')} />
     </div>
   )
 }
