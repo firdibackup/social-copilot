@@ -12,6 +12,7 @@ import { loadTemplateImage } from './templates'
 vi.mock('./assets', () => ({ loadProductImages: vi.fn() }))
 vi.mock('./attachments', () => ({ loadAttachment: vi.fn() }))
 vi.mock('./templates', () => ({ loadTemplateImage: vi.fn() }))
+vi.mock('./connection', () => ({ getConnectedAccountId: vi.fn(async () => 'ig-1'), getConnection: vi.fn(async () => ({ username: 'kopi.senja' })) }))
 
 vi.mock('./brand', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./brand')>()),
@@ -360,7 +361,7 @@ describe('drawImage', () => {
     vi.mocked(loadAttachment).mockReset()
     vi.mocked(loadTemplateImage)
       .mockReset()
-      .mockImplementation(async (key) => (key === 'hilang' ? null : exampleFile(key)))
+      .mockImplementation(async (key) => (key === 'hilang' ? null : { dataUrl: exampleFile(key), photo: null, marks: [] }))
     vi.mocked(generateImage).mockReset().mockResolvedValue(JPEG.toString('base64'))
   })
 
@@ -430,6 +431,33 @@ describe('drawImage', () => {
     expect(vi.mocked(generateImage).mock.calls[0][0].images).toEqual([exampleFile('langkah-bernomor')])
     expect(loadTemplateImage).toHaveBeenCalledWith('langkah-bernomor')
     expect(drawn.sent).toEqual(['example'])
+  })
+
+  it('keeps a slide photo-free when its template has no photo, unless the owner sends a photo', async () => {
+    vi.mocked(loadTemplateImage).mockResolvedValue({ dataUrl: exampleFile('bold'), photo: false, marks: [] })
+
+    const plain = await drawImage(USER, ACCOUNT, { ...INPUT, example: 'bold', slide: inner })
+    const withProduct = await drawImage(USER, ACCOUNT, { ...INPUT, example: 'bold', slide: inner, attachment: { dataUrl: dataUrl('A', 10), note: 'Tampilkan produk ini' } })
+
+    expect(plain.prompt).toContain('No photographs: the chosen template uses no photo')
+    expect(withProduct.prompt).not.toContain('No photographs')
+  })
+
+  it('stamps the template\'s small details instead of letting the model draw them, never where the logo goes', async () => {
+    vi.mocked(loadTemplateImage).mockResolvedValue({
+      dataUrl: exampleFile('nomor'), photo: true,
+      marks: [{ kind: 'number', at: 'top-right', format: 'fraction' }, { kind: 'handle', at: 'bottom-left' }, { kind: 'arrow', at: 'bottom-right' }],
+    })
+
+    vi.mocked(getBrandVisual).mockResolvedValue({ ...BRAND, logoPlacement: { position: 'bottom-right', size: 'medium' } })
+
+    const drawn = await drawImage(USER, ACCOUNT, { ...INPUT, example: 'nomor', slide: inner, includeLogo: true })
+
+    // The brand's logo sits bottom right, so the arrow there is left out.
+    expect(drawn.marks).toEqual({ marks: [{ kind: 'number', at: 'top-right', format: 'fraction' }, { kind: 'handle', at: 'bottom-left' }], slide: { index: 2, count: 5 }, handle: 'kopi.senja' })
+    expect(drawn.prompt).toContain('do not draw any account handle, slide number')
+    expect(drawn.prompt).toContain('the slide number in the top right corner, the account handle in the bottom left corner')
+    expect(drawn.prompt).not.toContain('No photographs')
   })
 
   it('lets an inner slide without a reference or example follow the first inner slide made', async () => {
@@ -545,9 +573,9 @@ describe('drawImage', () => {
 
 describe('imageLog', () => {
   it('keeps the byte count, the prompt and what was sent, never image data', () => {
-    const drawn = { bytes: new Uint8Array(1234), prompt: 'Kafe', sent: ['sibling' as const], skipped: ['logo (tidak ditemukan)'] }
+    const drawn = { bytes: new Uint8Array(1234), prompt: 'Kafe', sent: ['sibling' as const], skipped: ['logo (tidak ditemukan)'], marks: { marks: [], slide: null, handle: null } }
 
-    expect(imageLog(drawn)).toEqual({ bytes: 1234, prompt: 'Kafe', sent: ['sibling'], skipped: ['logo (tidak ditemukan)'] })
+    expect(imageLog(drawn)).toEqual({ bytes: 1234, prompt: 'Kafe', sent: ['sibling'], skipped: ['logo (tidak ditemukan)'], marks: [] })
   })
 })
 

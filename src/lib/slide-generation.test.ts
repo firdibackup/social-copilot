@@ -67,7 +67,7 @@ beforeEach(() => {
 })
 
 describe('storeSlideImage', () => {
-  const drawn = { bytes: new Uint8Array([1]) } as never
+  const drawn = { bytes: new Uint8Array([1]), marks: { marks: [], slide: null, handle: null } } as never
   const logo = { bytes: new Uint8Array([9]), placement: { position: 'top-left', size: 'small' } as const }
   const stamped = new Uint8Array([1, 9])
 

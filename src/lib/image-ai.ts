@@ -3,6 +3,7 @@ import { aiErrorMessage, snippetOf } from './ai'
 import { loadProductImages } from './assets'
 import { loadAttachment } from './attachments'
 import { getBrandVisual, loadReferenceImage, VISUAL_BODY_BUDGET, type BrandVisual } from './brand'
+import { getConnectedAccountId, getConnection } from './connection'
 import type { ColorRole, ReferenceLabel, SlideRole } from './brand-options'
 import { DEFAULT_BODY_FONT, DEFAULT_HEADING_FONT, styleForBrand, type LayoutRole } from './design-styles'
 import { describeError } from './errors'
@@ -10,6 +11,7 @@ import { HEADLINE_MAX_LENGTH, IMAGE_FORMATS, type ImageInput } from './image-opt
 import { generateImage, RouterApiError } from './nine-router'
 import { SlideImageError } from './slide-image'
 import { logoClearanceRule } from './logo-options'
+import { marksClearanceRule, marksForSlide, type TemplateMark } from './mark-options'
 import { loadTemplateImage } from './templates'
 
 export type InputImageKind = 'current' | 'attachment' | 'product' | 'reference' | 'example' | 'sibling'
@@ -20,6 +22,10 @@ export interface PromptImage {
   note?: string
   /** For a reference: which slide of its group it is. */
   label?: ReferenceLabel
+  /** For a template: whether its design uses a photo (null until read). */
+  photo?: boolean | null
+  /** For a template: its small details, stamped after the image is made. */
+  marks?: TemplateMark[]
 }
 
 const ROLE_LINES: Record<SlideRole, string> = {
@@ -73,6 +79,18 @@ const referenceLook = (hasBrandColors: boolean) =>
 /** A chosen reference controls composition and typography; the brand palette controls design colours. */
 const REFERENCE_RULES =
   'The owner\'s reference decides the design of this slide. Where the scene\'s wording about layout, colours, fonts or style differs from the reference, the reference wins: take from the scene only what to show.'
+
+/**
+ * A typographic template must stay typographic: the scene is written before the design is known and often asks
+ * for a photo, which the model then set behind the text. The owner's own photo or attachment still shows.
+ */
+const NO_PHOTO_RULES =
+  'No photographs: the chosen template uses no photo, so neither does this slide. No photographic background, person, product shot or realistic scene, even where the scene describes one; this overrides the scene. Show its idea only with the template\'s own means: type, flat colour areas, shapes, lines and simple icons.'
+
+/** Whether a slide follows a template without a photo and shows no photo of the owner's. */
+export const typographicOnly = (images: PromptImage[]) =>
+  images.some((image) => image.kind === 'example' && image.photo === false) &&
+  !images.some((image) => image.kind === 'product' || image.kind === 'attachment')
 
 const ROLE_NAMES: Record<ColorRole, string> = {
   utama: 'primary',
@@ -202,6 +220,8 @@ export function buildImagePrompt(
   input: Pick<ImageInput, 'scene' | 'headline' | 'format' | 'slide'> & Partial<Pick<ImageInput, 'includeLogo'>>,
   brand: BrandVisual | null,
   images: PromptImage[],
+  /** The template's small details this slide gets stamped (marksForSlide): the model keeps their places free. */
+  marks: TemplateMark[] = [],
 ): string {
   const lines = [`An Instagram post image, ${IMAGE_FORMATS[input.format].aspect}.`]
   const carousel = input.slide !== null && input.slide.count > 1
@@ -222,6 +242,7 @@ export function buildImagePrompt(
     lines.push(REFERENCE_RULES)
     if (context.colors) lines.push('Colour exception: use the brand colours below instead of the reference palette for backgrounds, graphic elements and text. Preserve the reference layout and typography, and do not recolour real products, people or logos.')
   }
+  if (typographicOnly(images)) lines.push(NO_PHOTO_RULES)
 
   const reference = images.some((image) => givesLayout(image, role))
   // An owner reference is the complete design authority. Admin styles and generic brand visual settings are fallbacks,
@@ -274,6 +295,7 @@ export function buildImagePrompt(
   }
   // The logo is stamped afterwards (storeSlideImage), the same on every slide: the model only leaves its place free.
   if (input.includeLogo && brand?.logoPlacement) lines.push(logoClearanceRule(brand.logoPlacement))
+  if (marks.length > 0) lines.push(marksClearanceRule(marks))
   lines.push(MODERN_LOOK)
   // Brand colours always apply; a chosen reference still supplies the typography.
   if (brand) lines.push(...describeBrandVisual(brand, style !== null || reference, ruled))
@@ -308,7 +330,7 @@ async function packImages(userId: string, accountId: string | null, input: Image
   const { currentImage, attachment, siblingImage, referenceImageId, example, productGroupId } = input
   const candidates: {
     kind: InputImageKind
-    load: () => Promise<{ dataUrl: string; note?: string; label?: ReferenceLabel } | null>
+    load: () => Promise<{ dataUrl: string; note?: string; label?: ReferenceLabel; photo?: boolean | null; marks?: TemplateMark[] } | null>
   }[] = []
   if (currentImage) candidates.push({ kind: 'current', load: async () => ({ dataUrl: currentImage }) })
   if (attachment) {
@@ -332,8 +354,8 @@ async function packImages(userId: string, accountId: string | null, input: Image
     candidates.push({
       kind: 'example',
       load: async () => {
-        const dataUrl = await loadTemplateImage(example)
-        return dataUrl ? { dataUrl } : null
+        const template = await loadTemplateImage(example)
+        return template ? { dataUrl: template.dataUrl, photo: template.photo, marks: template.marks } : null
       },
     })
   }
@@ -355,7 +377,7 @@ async function packImages(userId: string, accountId: string | null, input: Image
     }
     used += loaded.dataUrl.length
     packed.images.push(loaded.dataUrl)
-    packed.described.push({ kind: candidate.kind, note: loaded.note, label: loaded.label })
+    packed.described.push({ kind: candidate.kind, note: loaded.note, label: loaded.label, photo: loaded.photo, marks: loaded.marks })
   }
   return packed
 }
@@ -376,6 +398,15 @@ export interface DrawnImage {
   prompt: string
   sent: InputImageKind[]
   skipped: string[]
+  /** The template's small details to stamp on it (storeSlideImage), with what they show. */
+  marks: { marks: TemplateMark[]; slide: { index: number; count: number } | null; handle: string | null }
+}
+
+/** The connected account's username, for a handle mark; null for another account or when it cannot be read. */
+async function accountHandle(userId: string, accountId: string | null): Promise<string | null> {
+  if (!accountId) return null
+  const [connected, connection] = await Promise.all([getConnectedAccountId(userId), getConnection(userId)])
+  return connected === accountId && connection?.username ? connection.username : null
 }
 
 /**
@@ -386,7 +417,11 @@ export interface DrawnImage {
 export async function drawImage(userId: string, accountId: string | null, input: ImageInput, signal?: AbortSignal): Promise<DrawnImage> {
   signal?.throwIfAborted()
   const [brand, packed] = await Promise.all([orNull(async () => (accountId ? getBrandVisual(userId, accountId) : null), 'brand kit'), packImages(userId, accountId, input)])
-  const prompt = buildImagePrompt(input, brand, packed.described)
+  const templateMarks = packed.described.find((image) => image.kind === 'example')?.marks ?? []
+  const handle = templateMarks.some((mark) => mark.kind === 'handle') ? await orNull(() => accountHandle(userId, accountId), 'handle akun') : null
+  const logoZone = input.includeLogo && brand?.logoPlacement ? brand.logoPlacement.position : null
+  const marks = marksForSlide(templateMarks, input.slide, logoZone, handle)
+  const prompt = buildImagePrompt(input, brand, packed.described, marks)
   signal?.throwIfAborted()
   const b64 = await generateImage({ prompt, size: IMAGE_FORMATS[input.format].size, images: packed.images }, undefined, signal)
   return {
@@ -394,6 +429,7 @@ export async function drawImage(userId: string, accountId: string | null, input:
     prompt,
     sent: packed.described.map((image) => image.kind),
     skipped: packed.skipped,
+    marks: { marks, slide: input.slide ? { index: input.slide.index, count: input.slide.count } : null, handle },
   }
 }
 
@@ -403,6 +439,7 @@ export const imageLog = (image: DrawnImage) => ({
   prompt: image.prompt,
   sent: image.sent,
   skipped: image.skipped,
+  marks: image.marks.marks,
 })
 
 /** Owner-facing text for anything an image request throws. */

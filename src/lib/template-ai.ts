@@ -4,15 +4,19 @@ import { AiOutputError, readJson, runLogged, snippetOf } from './ai'
 import { visualBatches } from './asset-ai'
 import type { ReferenceLabel } from './brand-options'
 import { DESIGN_STYLE_IDS, DESIGN_STYLES, type DesignStyleId } from './design-styles'
+import { readMarks, type TemplateMark } from './mark-options'
 import { describeError } from './errors'
 import { chatCompletion, type ChatMessage, type ContentPart } from './nine-router'
 import { cleanStyles, isTemplateLabel, NOTE_MAX_LENGTH } from './template-options'
-import { failTemplateAnalysis, listTemplatesToAnalyze, loadTemplateImages, saveTemplateAnalysis } from './templates'
+import { failTemplateAnalysis, listTemplatesToAnalyze, listTemplatesWithoutDetails, loadTemplateImages, saveTemplateAnalysis, saveTemplateDetails } from './templates'
 
 export interface TemplateAnalysis {
   styles: DesignStyleId[]
   label: ReferenceLabel
   note: string
+  /** Whether the design uses a photograph; null when the AI did not say. */
+  photo: boolean | null
+  marks: TemplateMark[]
 }
 
 const SYSTEM = [
@@ -41,8 +45,10 @@ export function buildTemplateMessages(templates: { id: string; dataUrl: string }
         'Label slide:',
         ...LABEL_LINES,
         `Tambahkan "note": deskripsi layout singkat dalam ${language === 'en' ? 'English' : 'bahasa Indonesia'}, maksimal ${NOTE_MAX_LENGTH} karakter (posisi teks, panel, foto, elemen grafis).`,
+        'Tambahkan "photo": true kalau desain memakai foto (fotografi orang, produk, tempat, makanan, termasuk foto potongan atau di dalam bingkai); false kalau hanya tipografi, bentuk, warna polos, pola, ikon, atau ilustrasi.',
+        'Tambahkan "marks": detail kecil di tepi slide yang ada di gambar, masing-masing {"kind", "at"}. kind: "handle" (nama akun seperti @nama), "number" (nomor slide/halaman; tambahkan "format": "padded" untuk 01, "fraction" untuk 1/5, "plain" untuk 1), "arrow" (panah geser/swipe), "progress" (garis atau titik progres). at: top-left, top-center, top-right, bottom-left, bottom-center, bottom-right. Lewati detail yang tidak ada atau yang letaknya di tengah slide; [] kalau tidak ada.',
         'Gunakan ID persis seperti yang diberikan. Setiap ID harus muncul tepat sekali.',
-        'Format JSON: {"templates":{"<id>":{"styles":["…"],"label":"cover|isi|cta|single","note":"…"}}}',
+        'Format JSON: {"templates":{"<id>":{"styles":["…"],"label":"cover|isi|cta|single","note":"…","photo":true,"marks":[{"kind":"number","at":"top-right","format":"padded"}]}}}',
       ].join('\n'),
     },
   ]
@@ -81,7 +87,8 @@ export function readTemplateAnalyses(content: string, expectedIds: string[]): Ma
     const label = labelOf(fields.label)
     if (styles.length === 0 || !label) continue
     const note = typeof fields.note === 'string' ? fields.note.trim().slice(0, NOTE_MAX_LENGTH) : ''
-    analyses.set(id, { styles, label, note })
+    const photo = typeof fields.photo === 'boolean' ? fields.photo : null
+    analyses.set(id, { styles, label, note, photo, marks: readMarks(fields.marks) })
   }
   return analyses
 }
@@ -168,6 +175,45 @@ export async function analyzeTemplates(adminId: string, ids: string[] | null, la
     } catch (error) {
       console.error('[template] analisis gagal:', describeError(error))
       await failTemplateAnalysis(batchIds, error instanceof AiOutputError ? UNREAD : 'Analisis gagal. Coba lagi.')
+      result.failed += batchIds.length
+    }
+  }
+  return result
+}
+
+/**
+ * Fills in whether each template uses a photo and its small details, for templates read before these were asked
+ * (the Canva import): the same request as analyzeTemplates, but only photo and marks are saved, so an imported
+ * template keeps the style and label of its pack. Logged under the admin and never charged.
+ */
+export async function analyzeTemplateDetails(adminId: string, limit = 120, language: Locale = 'id'): Promise<AnalysisResult> {
+  const result: AnalysisResult = { analyzed: 0, failed: 0 }
+  const images = await loadTemplateImages(await listTemplatesWithoutDetails(limit))
+  for (const batch of visualBatches(images)) {
+    const batchIds = batch.map((image) => image.id)
+    try {
+      const analyses = await runLogged(
+        adminId,
+        'template_analysis',
+        { templateIds: batchIds, count: batchIds.length, details: true },
+        async () => {
+          const content = await chatCompletion(buildTemplateMessages(batch, language))
+          const read = readTemplateAnalyses(content, batchIds)
+          if (read.size === 0) throw new AiOutputError(snippetOf(content))
+          return read
+        },
+        { unmetered: true, logOutput: (read) => Object.fromEntries([...read].map(([id, item]) => [id, { photo: item.photo, marks: item.marks }])) },
+      )
+      let saved = 0
+      for (const [id, analysis] of analyses) {
+        if (analysis.photo === null) continue
+        await saveTemplateDetails(id, { photo: analysis.photo, marks: analysis.marks })
+        saved += 1
+      }
+      result.analyzed += saved
+      result.failed += batchIds.length - saved
+    } catch (error) {
+      console.error('[template] detail gagal dibaca:', describeError(error))
       result.failed += batchIds.length
     }
   }
