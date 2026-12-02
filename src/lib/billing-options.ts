@@ -3,7 +3,7 @@ import type { LoggedTask } from './ai'
 import idCommon from '../../messages/id/common.json'
 import enCommon from '../../messages/en/common.json'
 
-/** The one plan. Credits are the period's AI allowance: of 10,000, a 5-slide post (103 credits) is about 1%. */
+/** The one plan. Credits are the period's AI allowance: of 10,000, a 5-slide post (353 credits, Pisah ajaib included) is about 3.5%. */
 export interface Plan {
   name: string
   priceIdr: number
@@ -126,8 +126,12 @@ export interface TrialStatus {
 /** The answer to anything the trial doesn't cover or has used up; the client opens the upgrade dialog on it. */
 export const trialLimitMessage = (locale: Locale = 'id') => (locale === 'en' ? enCommon : idCommon).trial.limit
 
-/** A new post with `slides` images: its caption and plan plus every image. */
-export const contentCost = (slides: number, rates = { ...TASK_CREDITS, image: IMAGE_CREDITS }) => rates.content + slides * rates.image
+/**
+ * A new post with `slides` images: its caption and plan, every image, and every slide's Pisah ajaib, which the worker
+ * makes ahead (slide-layer-jobs.ts) and charges per slide as it runs, refunding a slide it can't split.
+ */
+export const contentCost = (slides: number, rates = { ...TASK_CREDITS, image: IMAGE_CREDITS }) =>
+  rates.content + slides * (rates.image + magicLayerUnits(true) * rates.magic_layers)
 
 /** Tagging `photos` photos with AI. */
 export const tagCost = (photos: number) => photos * TASK_CREDITS.asset_tags

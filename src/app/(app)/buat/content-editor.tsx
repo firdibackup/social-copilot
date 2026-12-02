@@ -18,7 +18,7 @@ import { PostStatusBadge } from '@/components/post-status-badge'
 import { isStorageFull, STORAGE_CLEANUP_HREF, useStorageFull } from '@/components/storage-full'
 import { ThreadsIcon } from '@/components/threads-icon'
 import type { Asset } from '@/lib/assets'
-import { formatCreditShare } from '@/lib/billing-options'
+import { contentCost as totalContentCost, formatCreditShare } from '@/lib/billing-options'
 import type { BillingCatalog } from '@/lib/billing-catalog-options'
 import { CAPTION_MAX_HASHTAGS, CAPTION_MAX_LENGTH, CAPTION_MAX_MENTIONS, inspectCaption } from '@/lib/caption'
 import {
@@ -174,7 +174,7 @@ export function ContentEditor({
 
   const FAILED = t('message4')
 
-  const contentCost = (slides: number) => TASK_CREDITS.content + slides * TASK_CREDITS.image
+  const contentCost = (slides: number) => totalContentCost(slides, TASK_CREDITS)
   const router = useRouter()
   const queryClient = useQueryClient()
   const scope = useEditorScope()
