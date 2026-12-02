@@ -3,6 +3,7 @@ import { aiErrorMessage, snippetOf } from './ai'
 import { loadProductImages } from './assets'
 import { loadAttachment } from './attachments'
 import { getBrandVisual, loadReferenceImage, VISUAL_BODY_BUDGET, type BrandVisual } from './brand'
+import { getConnectedAccountId, getConnection } from './connection'
 import type { ColorRole, ReferenceLabel, SlideRole } from './brand-options'
 import { DEFAULT_BODY_FONT, DEFAULT_HEADING_FONT, styleForBrand, type LayoutRole } from './design-styles'
 import { describeError } from './errors'
@@ -10,6 +11,7 @@ import { HEADLINE_MAX_LENGTH, IMAGE_FORMATS, type ImageInput } from './image-opt
 import { generateImage, RouterApiError } from './nine-router'
 import { SlideImageError } from './slide-image'
 import { logoClearanceRule } from './logo-options'
+import { marksClearanceRule, marksForSlide, type TemplateMark } from './mark-options'
 import { loadTemplateImage } from './templates'
 
 export type InputImageKind = 'current' | 'attachment' | 'product' | 'reference' | 'example' | 'sibling'
@@ -20,6 +22,10 @@ export interface PromptImage {
   note?: string
   /** For a reference: which slide of its group it is. */
   label?: ReferenceLabel
+  /** For a template: whether its design uses a photo (null until read). */
+  photo?: boolean | null
+  /** For a template: its small details, stamped after the image is made. */
+  marks?: TemplateMark[]
 }
 
 const ROLE_LINES: Record<SlideRole, string> = {
@@ -73,6 +79,31 @@ const referenceLook = (hasBrandColors: boolean) =>
 /** A chosen reference controls composition and typography; the brand palette controls design colours. */
 const REFERENCE_RULES =
   'The owner\'s reference decides the design of this slide. Where the scene\'s wording about layout, colours, fonts or style differs from the reference, the reference wins: take from the scene only what to show.'
+
+/**
+ * A typographic template must stay typographic: the scene is written before the design is known and often asks
+ * for a photo, which the model then set behind the text. The owner's own photo or attachment still shows.
+ */
+const NO_PHOTO_RULES =
+  'No photographs: the chosen template uses no photo, so neither does this slide. No photographic background, person, product shot or realistic scene, even where the scene describes one; this overrides the scene. Show its idea only with the template\'s own means: type, flat colour areas, shapes and lines, and icons or illustrations only where the template has them; a template of type alone gets type alone.'
+
+const ownPhoto = (images: PromptImage[]) => images.some((image) => image.kind === 'product' || image.kind === 'attachment')
+
+/** Whether a slide follows a template without a photo and shows no photo of the owner's. */
+export const typographicOnly = (images: PromptImage[]) =>
+  images.some((image) => image.kind === 'example' && image.photo === false) && !ownPhoto(images)
+
+/**
+ * The owner's own references are not read for photos (they are many, and change), so the model judges from the
+ * image: without this the scene's photo won over a typographic reference.
+ */
+const REFERENCE_PHOTO_RULES =
+  'Photos follow the chosen design: if it uses no photograph (only type, flat colour, shapes, patterns or illustration), this slide has none either, even where the scene describes one; this overrides the scene. Then show the idea with the design\'s own means. If it does use photos, place one the way it does.'
+
+/** A chosen design whose use of photos is not known: the owner's reference, or a template not read yet. */
+const judgesPhotos = (images: PromptImage[]) =>
+  !ownPhoto(images) && !typographicOnly(images) &&
+  images.some((image) => image.kind === 'reference' || (image.kind === 'example' && (image.photo ?? null) === null))
 
 const ROLE_NAMES: Record<ColorRole, string> = {
   utama: 'primary',
@@ -145,11 +176,16 @@ export const TYPOGRAPHY_RULES = [
   'Clear hierarchy with generous line spacing, and at least 8% margin from every edge.',
 ].join(' ')
 
+/** Templates often set text close to the edge, which Instagram's crop and phone corners then cut. */
+const SAFE_MARGIN =
+  'Safe area: keep every letter at least 7% of the slide\'s width away from each edge (top, bottom, left and right), even where the design sets its text closer; move the text inwards, not the design.'
+
 /** TYPOGRAPHY_RULES for a slide that follows a chosen design: where and how text sits is the design's. */
 const CHOSEN_TYPOGRAPHY_RULES = [
   'Typography: crisp and professional; draw the fonts at their normal proportions, never condensed, squashed or distorted.',
   'Keep every word legible at phone size: where the design sets text over a photo, keep that placement and give the text enough contrast with the photo behind it.',
-  'No effects on letters that the design does not have; at least 6% margin from every edge.',
+  'No effects on letters that the design does not have.',
+  SAFE_MARGIN,
 ].join(' ')
 
 /**
@@ -175,6 +211,26 @@ const TEXT_DESIGN_RULES = [
 /** The image model otherwise shortens text to fit the space a big photo leaves. */
 const TEXT_IN_FULL =
   'Every word of the text must appear in full and spelled exactly as given: never abbreviate, shorten, paraphrase or leave out words. Give the text the room it needs; when space is tight, make the photo or graphic smaller, never the text.'
+
+/**
+ * TEXT_IN_FULL for a slide that takes its layout from a chosen design: making room by shrinking the photos turned a
+ * template's photo grid into a text column, so the text fits the design instead.
+ */
+const TEXT_IN_DESIGN =
+  'Every word of the text must appear in full and spelled exactly as given: never abbreviate, shorten, paraphrase or leave out words. Fit it into the design\'s own text areas: where it is longer than the design\'s text, set it smaller or spread it over the design\'s text places; never change the composition to make room.'
+
+/**
+ * The inner slides and the CTA came out as a generic text slide although their template has a photo grid or a big
+ * step number: the cover held to its template, the other slides need the same words.
+ */
+const KEEP_COMPOSITION =
+  'Keep the template\'s composition for this slide exactly: the same arrangement and number of photos, grid cells, panels, big numerals and graphic elements, at the same places and proportions. Change only the words and what the photos or graphics show.'
+
+/** A template's big step number ("01") is part of its design, not of the given text, which forbids other words. */
+const stepNumberRule = (point: number) => {
+  const number = String(point).padStart(2, '0')
+  return `If the template shows a big step or point number as a design element (like "01"), draw "${number}" in its place and style; it is the only text allowed besides the given text.`
+}
 
 const TEXT_LEADS =
   'On this inner slide the text is the main element and takes the larger share of the slide; any photo or product is smaller and supports it.'
@@ -202,6 +258,8 @@ export function buildImagePrompt(
   input: Pick<ImageInput, 'scene' | 'headline' | 'format' | 'slide'> & Partial<Pick<ImageInput, 'includeLogo'>>,
   brand: BrandVisual | null,
   images: PromptImage[],
+  /** The template's small details this slide gets stamped (marksForSlide): the model keeps their places free. */
+  marks: TemplateMark[] = [],
 ): string {
   const lines = [`An Instagram post image, ${IMAGE_FORMATS[input.format].aspect}.`]
   const carousel = input.slide !== null && input.slide.count > 1
@@ -211,8 +269,10 @@ export function buildImagePrompt(
     )
   }
   const role = carousel ? (input.slide?.role ?? null) : null
+  // A design for this slide's role shows its layout; "no big title" would only take its big numerals away.
+  const reference = images.some((image) => givesLayout(image, role))
   if (role) lines.push(ROLE_LINES[role])
-  if (role && role !== 'cover') lines.push(NOT_COVER)
+  if (role && role !== 'cover' && !reference) lines.push(NOT_COVER)
   lines.push(`Scene: ${input.scene}`)
   const context: ImageContext = { role, colors: (brand?.colors.length ?? 0) > 0 }
   lines.push(...images.map((image, index) => describeInputImage(image, index, context)))
@@ -222,8 +282,10 @@ export function buildImagePrompt(
     lines.push(REFERENCE_RULES)
     if (context.colors) lines.push('Colour exception: use the brand colours below instead of the reference palette for backgrounds, graphic elements and text. Preserve the reference layout and typography, and do not recolour real products, people or logos.')
   }
+  if (typographicOnly(images)) lines.push(NO_PHOTO_RULES)
+  else if (judgesPhotos(images)) lines.push(REFERENCE_PHOTO_RULES)
+  if (reference && role) lines.push(KEEP_COMPOSITION)
 
-  const reference = images.some((image) => givesLayout(image, role))
   // An owner reference is the complete design authority. Admin styles and generic brand visual settings are fallbacks,
   // not ingredients to mix into a design the owner already supplied.
   const style = reference ? null : styleForBrand(brand)
@@ -261,10 +323,13 @@ export function buildImagePrompt(
       )
       lines.push(TEXT_IN_FULL, TEXT_DESIGN_RULES)
     } else {
+      const size = reference ? 'Set it at the sizes the design uses' : 'Make it large'
       lines.push(
-        `Text: render exactly this text and no other words: "${input.headline}".${breaks} Make it large, legible and fully inside the frame.${fonts}`,
+        `Text: render exactly this text and no other words: "${input.headline}".${breaks} ${size}, legible and fully inside the frame.${fonts}`,
       )
-      lines.push(TEXT_IN_FULL)
+      lines.push(reference ? TEXT_IN_DESIGN : TEXT_IN_FULL)
+      // A stamped number takes the template's number place already.
+      if (reference && role === 'isi' && input.slide && !marks.some((mark) => mark.kind === 'number')) lines.push(stepNumberRule(input.slide.index - 1))
       if (role === 'isi' && !ownLayout) lines.push(TEXT_LEADS)
       // A chosen design may set text over a photo: the generic "text on a plain panel" rule would undo its layout.
       lines.push(ruled ? CHOSEN_TYPOGRAPHY_RULES : TYPOGRAPHY_RULES)
@@ -274,6 +339,7 @@ export function buildImagePrompt(
   }
   // The logo is stamped afterwards (storeSlideImage), the same on every slide: the model only leaves its place free.
   if (input.includeLogo && brand?.logoPlacement) lines.push(logoClearanceRule(brand.logoPlacement))
+  if (marks.length > 0) lines.push(marksClearanceRule(marks))
   lines.push(MODERN_LOOK)
   // Brand colours always apply; a chosen reference still supplies the typography.
   if (brand) lines.push(...describeBrandVisual(brand, style !== null || reference, ruled))
@@ -308,7 +374,7 @@ async function packImages(userId: string, accountId: string | null, input: Image
   const { currentImage, attachment, siblingImage, referenceImageId, example, productGroupId } = input
   const candidates: {
     kind: InputImageKind
-    load: () => Promise<{ dataUrl: string; note?: string; label?: ReferenceLabel } | null>
+    load: () => Promise<{ dataUrl: string; note?: string; label?: ReferenceLabel; photo?: boolean | null; marks?: TemplateMark[] } | null>
   }[] = []
   if (currentImage) candidates.push({ kind: 'current', load: async () => ({ dataUrl: currentImage }) })
   if (attachment) {
@@ -332,8 +398,8 @@ async function packImages(userId: string, accountId: string | null, input: Image
     candidates.push({
       kind: 'example',
       load: async () => {
-        const dataUrl = await loadTemplateImage(example)
-        return dataUrl ? { dataUrl } : null
+        const template = await loadTemplateImage(example)
+        return template ? { dataUrl: template.dataUrl, photo: template.photo, marks: template.marks } : null
       },
     })
   }
@@ -355,7 +421,7 @@ async function packImages(userId: string, accountId: string | null, input: Image
     }
     used += loaded.dataUrl.length
     packed.images.push(loaded.dataUrl)
-    packed.described.push({ kind: candidate.kind, note: loaded.note, label: loaded.label })
+    packed.described.push({ kind: candidate.kind, note: loaded.note, label: loaded.label, photo: loaded.photo, marks: loaded.marks })
   }
   return packed
 }
@@ -376,6 +442,15 @@ export interface DrawnImage {
   prompt: string
   sent: InputImageKind[]
   skipped: string[]
+  /** The template's small details to stamp on it (storeSlideImage), with what they show. */
+  marks: { marks: TemplateMark[]; slide: { index: number; count: number } | null; handle: string | null }
+}
+
+/** The connected account's username, for a handle mark; null for another account or when it cannot be read. */
+async function accountHandle(userId: string, accountId: string | null): Promise<string | null> {
+  if (!accountId) return null
+  const [connected, connection] = await Promise.all([getConnectedAccountId(userId), getConnection(userId)])
+  return connected === accountId && connection?.username ? connection.username : null
 }
 
 /**
@@ -386,7 +461,11 @@ export interface DrawnImage {
 export async function drawImage(userId: string, accountId: string | null, input: ImageInput, signal?: AbortSignal): Promise<DrawnImage> {
   signal?.throwIfAborted()
   const [brand, packed] = await Promise.all([orNull(async () => (accountId ? getBrandVisual(userId, accountId) : null), 'brand kit'), packImages(userId, accountId, input)])
-  const prompt = buildImagePrompt(input, brand, packed.described)
+  const templateMarks = packed.described.find((image) => image.kind === 'example')?.marks ?? []
+  const handle = templateMarks.some((mark) => mark.kind === 'handle') ? await orNull(() => accountHandle(userId, accountId), 'handle akun') : null
+  const logoZone = input.includeLogo && brand?.logoPlacement ? brand.logoPlacement.position : null
+  const marks = marksForSlide(templateMarks, input.slide, logoZone, handle)
+  const prompt = buildImagePrompt(input, brand, packed.described, marks)
   signal?.throwIfAborted()
   const b64 = await generateImage({ prompt, size: IMAGE_FORMATS[input.format].size, images: packed.images }, undefined, signal)
   return {
@@ -394,6 +473,7 @@ export async function drawImage(userId: string, accountId: string | null, input:
     prompt,
     sent: packed.described.map((image) => image.kind),
     skipped: packed.skipped,
+    marks: { marks, slide: input.slide ? { index: input.slide.index, count: input.slide.count } : null, handle },
   }
 }
 
@@ -403,6 +483,7 @@ export const imageLog = (image: DrawnImage) => ({
   prompt: image.prompt,
   sent: image.sent,
   skipped: image.skipped,
+  marks: image.marks.marks,
 })
 
 /** Owner-facing text for anything an image request throws. */

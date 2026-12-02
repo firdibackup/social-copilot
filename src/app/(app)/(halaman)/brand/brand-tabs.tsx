@@ -2,7 +2,7 @@
 
 import { useTranslations } from 'next-intl'
 import { Images, Palette, PenLine } from 'lucide-react'
-import { createContext, useContext, useState, type ReactNode } from 'react'
+import { createContext, useContext, useState, type KeyboardEvent, type ReactNode } from 'react'
 
 export const BRAND_TABS = ['referensi', 'visual', 'strategi'] as const
 export type BrandTab = (typeof BRAND_TABS)[number]
@@ -33,14 +33,28 @@ export function BrandTabs({ initial, referenceCount, children }: { initial: stri
     window.history.replaceState(null, '', url)
   }
 
+  /** The arrow keys move between the tabs, Home and End go to the first and last (the ARIA tabs pattern). */
+  function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    const index = BRAND_TABS.indexOf(tab)
+    const last = BRAND_TABS.length - 1
+    const target = { ArrowRight: index === last ? 0 : index + 1, ArrowLeft: index === 0 ? last : index - 1, Home: 0, End: last }[event.key]
+    if (target === undefined) return
+    event.preventDefault()
+    const next = BRAND_TABS[target]
+    open(next)
+    document.getElementById(`tab-${next}`)?.focus()
+  }
+
   return (
     <TabContext.Provider value={tab}>
-      <div role="tablist" aria-label={t('label')} className="sticky top-0 z-20 grid grid-cols-3 gap-1 rounded-xl border border-hairline bg-zinc-100/95 p-1 backdrop-blur sm:inline-grid sm:grid-cols-[repeat(3,auto)]">
+      {/* The page's own background across the full width while it sticks, so content scrolling under it is hidden. */}
+      <div className="sticky top-0 z-20 -mx-4 -mt-2 bg-paper/95 px-4 py-2 backdrop-blur md:-mx-8 md:px-8">
+      <div role="tablist" aria-label={t('label')} onKeyDown={onKeyDown} className="grid grid-cols-3 gap-1 rounded-xl border border-hairline bg-zinc-100/95 p-1 sm:inline-grid sm:grid-cols-[repeat(3,auto)]">
         {BRAND_TABS.map((key) => {
           const Icon = ICONS[key]
           const selected = tab === key
           return (
-            <button key={key} type="button" role="tab" id={`tab-${key}`} aria-selected={selected} aria-controls={`panel-${key}`} onClick={() => open(key)}
+            <button key={key} type="button" role="tab" id={`tab-${key}`} aria-selected={selected} aria-controls={`panel-${key}`} tabIndex={selected ? 0 : -1} onClick={() => open(key)}
               className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-center text-xs leading-tight transition-colors sm:gap-2 sm:px-4 sm:text-sm ${
                 selected ? 'bg-white font-semibold text-accent shadow-[0_1px_2px_rgb(43_33_160/0.08)]' : 'font-medium text-ink-muted hover:bg-white/70 hover:text-ink'
               }`}>
@@ -52,6 +66,7 @@ export function BrandTabs({ initial, referenceCount, children }: { initial: stri
             </button>
           )
         })}
+      </div>
       </div>
       {children}
     </TabContext.Provider>

@@ -5,10 +5,11 @@ import { join } from 'node:path'
 import type { ReferenceLabel, SlideRole } from './brand-options'
 import type { DesignStyleId } from './design-styles'
 import { describeError } from './errors'
+import { packMarks, readMarks, type TemplateMark } from './mark-options'
 import { isUuid } from './params'
 import { toReferenceDataUrl } from './slide-image'
 import { db, unwrap } from './supabase'
-import { cleanStyles, groupPacks, type BankTemplate, type DesignTemplate, type TemplatePack, type TemplateStatus } from './template-options'
+import { cleanStyles, groupPacks, packIdOf, type BankTemplate, type DesignTemplate, type TemplatePack, type TemplateStatus } from './template-options'
 
 const BUCKET = 'templates'
 const VIEW_URL_TTL_SECONDS = 60 * 60
@@ -153,13 +154,14 @@ const now = () => new Date().toISOString()
 
 export async function saveTemplateAnalysis(
   id: string,
-  analysis: { styles: DesignStyleId[]; label: ReferenceLabel; note: string },
+  analysis: { styles: DesignStyleId[]; label: ReferenceLabel; note: string; photo: boolean | null; marks: TemplateMark[] },
 ): Promise<void> {
   unwrap(
     await db()
       .from('design_templates')
       .update({
         ...analysis,
+        details_at: analysis.photo === null ? null : now(),
         status: 'ready',
         error: null,
         analyzed_at: now(),
@@ -167,6 +169,18 @@ export async function saveTemplateAnalysis(
       })
       .eq('id', id),
   )
+}
+
+/** Templates whose photo and small details were never read, oldest first (analyzeTemplateDetails). */
+export async function listTemplatesWithoutDetails(limit: number): Promise<string[]> {
+  const rows: { id: string }[] = unwrap(
+    await db().from('design_templates').select('id').eq('status', 'ready').eq('active', true).is('details_at', null).order('created_at').limit(limit),
+  )
+  return rows.map((row) => row.id)
+}
+
+export async function saveTemplateDetails(id: string, details: { photo: boolean; marks: TemplateMark[] }): Promise<void> {
+  unwrap(await db().from('design_templates').update({ ...details, details_at: now(), updated_at: now() }).eq('id', id))
 }
 
 export async function failTemplateAnalysis(ids: string[], message: string): Promise<void> {
@@ -240,11 +254,31 @@ export async function listTemplatePacks(): Promise<ShownPack[]> {
  * A slide's template as a small data URL, by its id, or by the key of an imported file for a slide planned before
  * the import. Null when it no longer exists; a deactivated template still serves the slides that chose it.
  */
-export async function loadTemplateImage(idOrKey: string): Promise<string | null> {
+export interface LoadedTemplate {
+  dataUrl: string
+  /** Whether its design uses a photo; null until read. */
+  photo: boolean | null
+  marks: TemplateMark[]
+}
+
+export async function loadTemplateImage(idOrKey: string): Promise<LoadedTemplate | null> {
   const column = isUuid(idOrKey) ? 'id' : LEGACY_KEY.test(idOrKey) ? 'source_key' : null
   if (!column) return null
-  const row: { storage_path: string } | null = unwrap(
-    await db().from('design_templates').select('storage_path').eq(column, idOrKey).maybeSingle(),
+  const row: { id: string; storage_path: string; photo: boolean | null; marks: unknown; note: string | null } | null = unwrap(
+    await db().from('design_templates').select('id, storage_path, photo, marks, note').eq(column, idOrKey).maybeSingle(),
   )
-  return row ? loadTemplateDataUrl(row.storage_path) : null
+  if (!row) return null
+  const [dataUrl, siblings] = await Promise.all([loadTemplateDataUrl(row.storage_path), packSiblingMarks(row.id, row.note)])
+  return { dataUrl, photo: row.photo, marks: packMarks(readMarks(row.marks), siblings) }
+}
+
+/** The small details of the other templates of a template's pack (packMarks), cover first. */
+async function packSiblingMarks(id: string, note: string | null): Promise<TemplateMark[][]> {
+  const pack = packIdOf(note ?? undefined)
+  if (!pack) return []
+  const rows: { label: ReferenceLabel; marks: unknown }[] = unwrap(
+    await db().from('design_templates').select('label, marks').like('note', `%/templates/${pack}%`).neq('id', id).eq('status', 'ready'),
+  )
+  const order: ReferenceLabel[] = ['cover', 'isi', 'cta', 'single']
+  return rows.sort((a, b) => order.indexOf(a.label) - order.indexOf(b.label)).map((item) => readMarks(item.marks))
 }

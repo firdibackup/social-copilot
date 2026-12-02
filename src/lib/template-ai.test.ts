@@ -30,6 +30,8 @@ describe('readTemplateAnalyses', () => {
           styles: ['Tech', 'bold', 'hilang'],
           label: 'CTA',
           note: '  Tombol besar di bawah.  ',
+          photo: false,
+          marks: [{ kind: 'arrow', at: 'bottom-right' }, { kind: 'stiker', at: 'top-left' }],
         },
         b: { styles: ['editorial'], label: 'umum' },
         c: { styles: ['hilang'], label: 'cover' },
@@ -45,8 +47,10 @@ describe('readTemplateAnalyses', () => {
         styles: ['bold', 'tech'],
         label: 'cta',
         note: 'Tombol besar di bawah.',
+        photo: false,
+        marks: [{ kind: 'arrow', at: 'bottom-right' }],
       },
-      b: { styles: ['editorial'], label: 'single', note: '' },
+      b: { styles: ['editorial'], label: 'single', note: '', photo: null, marks: [] },
     })
   })
 
@@ -85,7 +89,7 @@ describe('classifyDesigns', () => {
 
     const read = await classifyDesigns('user-1', [image('a'), image('b')])
 
-    expect(Object.fromEntries(read)).toEqual({ a: { styles: ['bold'], label: 'cover', note: 'Judul besar' } })
+    expect(Object.fromEntries(read)).toEqual({ a: { styles: ['bold'], label: 'cover', note: 'Judul besar', photo: null, marks: [] } })
     const call = vi.mocked(runLogged).mock.calls[0]
     expect(call.slice(0, 3)).toEqual(['user-1', 'reference_labels', { count: 2 }])
     expect(call[4]).not.toHaveProperty('unmetered')
@@ -124,6 +128,8 @@ describe('analyzeTemplates', () => {
       styles: ['tech'],
       label: 'isi',
       note: 'x',
+      photo: null,
+      marks: [],
     })
     expect(failTemplateAnalysis).toHaveBeenCalledWith(['b'], expect.stringContaining('Atur manual'))
     expect(vi.mocked(runLogged).mock.calls[0]).toEqual([

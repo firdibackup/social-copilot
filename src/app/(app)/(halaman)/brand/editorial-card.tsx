@@ -5,6 +5,7 @@ import { ExternalLink, RefreshCw } from 'lucide-react'
 import { useState, useTransition, type FormEvent } from 'react'
 import { Notice } from '@/components/notice'
 import { canRequest, type EditorialReference } from '@/lib/editorial-options'
+import { DEFAULT_TIMEZONE } from '@/lib/format'
 import { requestEditorialAction } from './actions'
 import { BUTTON, CARD, FIELD, PRIMARY_BUTTON } from './brand-form'
 import { SyncRefresher } from './sync-refresher'
@@ -23,6 +24,9 @@ export function EditorialCard({ reference }: { reference: EditorialReference | n
   // A first render without a clock is fine here: the server re-checks the daily limit.
   const allowed = canRequest(reference, new Date())
   const number = new Intl.NumberFormat(locale === 'en' ? 'en' : 'id', { notation: 'compact', maximumFractionDigits: 1 })
+  // In WIB on the server and in the browser alike: in the browser's own zone a read in the evening (UTC) showed
+  // another day than the server's HTML, React error #418.
+  const readDate = reference?.fetchedAt?.toLocaleDateString(locale === 'en' ? 'en' : 'id', { day: 'numeric', month: 'short', year: 'numeric', timeZone: DEFAULT_TIMEZONE })
 
   function request(value: string) {
     setError(null)
@@ -57,7 +61,7 @@ export function EditorialCard({ reference }: { reference: EditorialReference | n
               @{reference.username}<ExternalLink size={13} aria-hidden="true" />
             </a>
             {reference.followers !== null && <span className="text-zinc-500">{t('followers', { count: number.format(reference.followers) })}</span>}
-            {reference.fetchedAt && <span className="text-zinc-500">· {t('read', { date: reference.fetchedAt.toLocaleDateString(locale === 'en' ? 'en' : 'id', { day: 'numeric', month: 'short', year: 'numeric' }) })}</span>}
+            {readDate && <span className="text-zinc-500">· {t('read', { date: readDate })}</span>}
           </p>
           {reference.reason && <p className="text-sm text-zinc-600">{reference.reason}</p>}
           <details className="rounded-lg border border-zinc-200 p-3 text-sm">
