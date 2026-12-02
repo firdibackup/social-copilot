@@ -1,7 +1,7 @@
 'use client'
 
 import { useLocale, useTranslations } from 'next-intl'
-import { Check, Image as ImageIcon, Scissors, Wallpaper, X } from 'lucide-react'
+import { Check, Image as ImageIcon, Sparkles, Wallpaper, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { CancelGenerationButton } from '@/components/cancel-generation-button'
 import { formatCreditShare, OBJECT_SPLIT_UNITS } from '@/lib/billing-options'
@@ -35,7 +35,7 @@ interface SplitObjectDialogProps {
 }
 
 /**
- * Pisahkan objek: take the main subject out of the slide's background or the selected picture, as its own layer.
+ * Pisah ajaib on a layered slide: take the main subject out of the slide's background or the selected picture, as its own layer.
  * What it costs, then its progress while the one request runs.
  */
 export function SplitObjectDialog({
@@ -107,7 +107,7 @@ export function SplitObjectDialog({
         <div className="relative overflow-hidden bg-[radial-gradient(120%_90%_at_0%_0%,var(--color-lavender)_0%,transparent_60%),radial-gradient(90%_80%_at_100%_0%,color-mix(in_srgb,var(--color-mint)_60%,transparent)_0%,transparent_65%)] px-5 pt-5 pb-4 sm:px-6">
           <div className="flex items-start gap-3">
             <span aria-hidden="true" className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-white text-accent shadow-[0_1px_3px_-1px_rgba(0,0,0,0.2)]">
-              <Scissors size={20} strokeWidth={2.2} />
+              <Sparkles size={20} strokeWidth={2.2} />
             </span>
             <div className="min-w-0 flex-1 pt-0.5">
               <h2 id="split-heading" className="flex items-center gap-2 text-lg leading-snug font-semibold text-ink">
@@ -208,7 +208,7 @@ export function SplitObjectDialog({
                   disabled={!source || (short && trial === null)}
                   className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-accent px-4 text-sm font-semibold text-white shadow-[0_1px_0_rgb(255_255_255/0.18)_inset,0_1px_2px_rgb(20_21_31/0.12)] transition-colors hover:bg-accent-deep disabled:bg-zinc-300 sm:min-h-10"
                 >
-                  <Scissors size={15} aria-hidden="true" />
+                  <Sparkles size={15} aria-hidden="true" />
                   {error ? t('split.retry') : t('split.run')}
                 </button>
               </>

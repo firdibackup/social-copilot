@@ -2,7 +2,7 @@
 
 import { useLocale, useTranslations } from 'next-intl'
 import {
-  ArrowDownToLine, ClipboardPaste, Crop, Scissors, ArrowUpToLine, Bold, CaseUpper, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Flag, FlipHorizontal2, FlipVertical2, Image as ImageIcon, ImagePlus,
+  ArrowDownToLine, ClipboardPaste, Crop, ArrowUpToLine, Bold, CaseUpper, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Flag, FlipHorizontal2, FlipVertical2, Image as ImageIcon, ImagePlus,
   Italic, LoaderCircle, Redo2, RotateCcw, Sparkles, Stamp, TextAlignCenter, TextAlignEnd, TextAlignStart, Trash2, TriangleAlert, Type,
   Underline, Undo2, Upload, X, Shapes, Copy, LockKeyhole, EyeOff, Frame as FrameIcon, ImageMinus, Layers, Move, Replace,
   AlignStartVertical, AlignCenterVertical, AlignEndVertical, AlignStartHorizontal, AlignCenterHorizontal, AlignEndHorizontal,
@@ -241,6 +241,8 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onSli
 
   const doc = history?.present ?? null
   const readOnly = loaded?.readOnly ?? true
+  /** Pisah ajaib on a slide with no layers yet: the whole-slide split, which runs outside the editor. */
+  const wholeSlideSplit = loaded && !loaded.layered && !readOnly ? onMagicLayers ?? null : null
   // The swap holds while its step is done (in the past or trimmed from it), not once it has been undone.
   const swapped = swap && history && !history.future.includes(swap.doc) ? swap.assetId : null
   const background = swapped ?? loaded?.baseAssetId ?? media.assetId
@@ -1192,11 +1194,17 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onSli
               <button type="button" onClick={() => stepHistory('redo')} disabled={history.future.length === 0 || working !== null} aria-label={t('redo')} title={`${t('redo')} (Ctrl+Shift+Z)`} className={TOOL}>
                 <Redo2 size={18} aria-hidden="true" />
               </button>
-              {billing && (
-                <button type="button" onClick={() => { finishCrop(); setDrawing(false); setSplitOpen(true) }} disabled={working !== null || full}
+              {(billing || wholeSlideSplit) && (
+                // Pisah ajaib: a flat slide splits whole (text, pictures, object); a layered one splits an object out.
+                <button type="button" onClick={() => {
+                  if (wholeSlideSplit) return void close(wholeSlideSplit)
+                  finishCrop()
+                  setDrawing(false)
+                  setSplitOpen(true)
+                }} disabled={working !== null || (!wholeSlideSplit && full)}
                   aria-haspopup="dialog" title={t('split.button')}
-                  className={`${TOOL} gap-1.5 md:w-auto md:px-3 md:text-sm md:font-medium`}>
-                  <Scissors size={17} aria-hidden="true" />
+                  className={`${TOOL} gap-1.5 text-accent md:w-auto md:px-3 md:text-sm md:font-medium`}>
+                  <Sparkles size={17} aria-hidden="true" />
                   <span className="max-md:sr-only">{t('split.button')}</span>
                 </button>
               )}
@@ -1921,7 +1929,7 @@ function LayerPanel({
             </button>
             {onSplit && (
               <button type="button" onClick={onSplit} disabled={splitDisabled} aria-haspopup="dialog" className={`${CHIP} min-w-0`}>
-                <Scissors size={15} aria-hidden="true" className="shrink-0" />
+                <Sparkles size={15} aria-hidden="true" className="shrink-0" />
                 <span className="truncate">{t('split.button')}</span>
               </button>
             )}

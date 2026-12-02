@@ -312,7 +312,7 @@ describe('magicLayersAction', () => {
       background: new Uint8Array([0xff, 0xd8, 0xff]), blocks: [], images: [], shapes: [], object: null, log: {},
     })
     vi.mocked(finishMagicLayers).mockRejectedValue(new LayerError('layers_exist'))
-    expect(await magicLayersAction(input)).toEqual({ error: expect.stringContaining('sudah punya lapisan') })
+    expect(await magicLayersAction(input)).toEqual({ error: expect.stringContaining('sudah berlapis') })
     expect(createAsset).toHaveBeenCalledWith(USER, expect.any(Blob), 1080, 1350, expect.objectContaining({ layer: true, enforceQuota: false }))
     expect(deleteAsset).toHaveBeenCalledWith(USER, NEW)
   })
@@ -330,7 +330,7 @@ describe('magicLayersAction', () => {
 
   it('refuses a slide that already has layers before charging', async () => {
     vi.mocked(getSlideLayers).mockResolvedValue({ doc: null, design: null, version: '2026-11-05T00:00:00+00:00', baseAssetId: OLD, originalAssetId: OLD })
-    expect(await magicLayersAction(input)).toEqual({ error: expect.stringContaining('sudah punya lapisan') })
+    expect(await magicLayersAction(input)).toEqual({ error: expect.stringContaining('sudah berlapis') })
     expect(runLogged).not.toHaveBeenCalled()
   })
 })
@@ -429,7 +429,7 @@ describe('splitObjectAction', () => {
     vi.mocked(splitSubject).mockResolvedValue(found)
     const { query } = queryMock({ data: [], error: null })
     vi.mocked(db).mockReturnValue({ ...query, rpc } as never)
-    expect(await splitObjectAction(input)).toEqual({ error: expect.stringContaining('Pisahkan objek dibatalkan') })
+    expect(await splitObjectAction(input)).toEqual({ error: expect.stringContaining('Pisah ajaib dibatalkan') })
     expect(deleteAsset).toHaveBeenCalledWith(USER, OBJECT)
     expect(deleteAsset).toHaveBeenCalledWith(USER, CLEANED)
   })
