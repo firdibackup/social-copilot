@@ -10,6 +10,8 @@ import {
   type ClosedShapeKind, type PathPoint, type PathVector, type ShapeKind, type StrokeDash,
 } from './shape-paths'
 import { copyGradient, parseGradient, type Gradient, type GradientPreset } from './gradients'
+import { isNeutralAdjust, parseImageAdjust, type ImageAdjust } from './image-adjust'
+export type { ImageAdjust } from './image-adjust'
 export type { ClosedShapeKind, PathPoint, PathVector, ShapeKind, StrokeDash } from './shape-paths'
 export type { Gradient, GradientStop, GradientPreset } from './gradients'
 
@@ -71,6 +73,8 @@ export interface ImageLayer extends Box, LayerFlags {
    * than the region squashes the image (a free resize).
    */
   crop?: ImageCrop
+  /** Brightness, contrast, saturation and blur; absent means none. */
+  adjust?: ImageAdjust
 }
 
 export interface ShapeLayer extends Box, LayerFlags {
@@ -168,7 +172,7 @@ const BOX_KEYS = ['id', 'x', 'y', 'w', 'h', 'kind', 'name', 'rotation', 'locked'
 const TEXT_FLAGS = ['italic', 'underline', 'uppercase', 'shadow'] as const
 const TEXT_KEYS = new Set([...BOX_KEYS, 'text', 'font', 'size', 'weight', 'color', 'align', 'lineHeight',
   ...TEXT_FLAGS, 'letterSpacing', 'opacity', 'gradient'])
-const IMAGE_KEYS = new Set([...BOX_KEYS, 'assetId', 'role', 'opacity', 'crop'])
+const IMAGE_KEYS = new Set([...BOX_KEYS, 'assetId', 'role', 'opacity', 'crop', 'adjust'])
 const SHAPE_KEYS = new Set([...BOX_KEYS, 'shape', 'color', 'radius', 'strokeColor', 'strokeWidth', 'dash', 'opacity', 'gradient'])
 const PATH_KEYS = new Set([...BOX_KEYS, 'points', 'closed', 'color', 'fill', 'strokeColor', 'strokeWidth', 'dash', 'opacity', 'gradient'])
 const FRAME_KEYS = new Set([...BOX_KEYS, 'shape', 'assetId', 'crop', 'color', 'radius', 'strokeColor', 'strokeWidth', 'opacity'])
@@ -274,8 +278,10 @@ function parseLayer(value: unknown, width: number, height: number): Layer | null
     if (typeof value.role !== 'string' || !ROLES.has(value.role)) return null
     const crop = value.crop === undefined ? undefined : parseImageCrop(value.crop)
     if (crop === null) return null
+    const adjust = value.adjust === undefined ? undefined : parseImageAdjust(value.adjust)
+    if (adjust === null) return null
     return { ...box, kind: 'image', assetId: value.assetId.toLowerCase(), role: value.role as ImageRole, ...extra,
-      ...(crop ? { crop } : {}) }
+      ...(crop ? { crop } : {}), ...(adjust && !isNeutralAdjust(adjust) ? { adjust } : {}) }
   }
   if (value.kind === 'frame') {
     if (!onlyKeys(value, FRAME_KEYS) || !isShapeKind(value.shape) || isLineKind(value.shape)) return null
