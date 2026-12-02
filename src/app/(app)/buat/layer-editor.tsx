@@ -19,7 +19,7 @@ import { FIELD_PROMPT_LIMIT, fieldMaxChars, fieldReady } from '@/lib/design-fiel
 import { flattenDoc, loadFonts, loadImage, prepareLayerUpload, renderLayerPng } from '@/lib/layer-canvas'
 import type { GradientPreset } from '@/lib/gradients'
 import {
-  createHistory, duplicateLayer, emptyDoc, emptyFrame, fillFrame, isFontName, LAYER_LIMITS, layerDraftKey, layerImageUrl, newImageLayer, newOverlayLayer, newPathLayer, newTextLayer, newShapeLayer, normalizePath, pathPointsAbsolute, redo, reorder, TEXT_WEIGHTS, undo,
+  createHistory, docColors, duplicateLayer, emptyDoc, emptyFrame, fillFrame, isFontName, LAYER_LIMITS, layerDraftKey, layerImageUrl, newImageLayer, newOverlayLayer, newPathLayer, newTextLayer, newShapeLayer, normalizePath, pathPointsAbsolute, redo, reorder, TEXT_WEIGHTS, undo,
   type FrameLayer, type History, type ImageLayer, type Layer, type LayerDoc, type Reorder, type StrokeDash, type TextAlign, type TextLayer, type TextWeight, type ShapeLayer, type PathLayer,
 } from '@/lib/layer-doc'
 import { isLineKind } from '@/lib/shape-paths'
@@ -47,6 +47,7 @@ import {
   alignLayers, allSelectable, cleanSelection, distributeLayers, duplicateLayers, groupForLayer, groupLayers, moveLayers, removeLayers,
   selectedGroup, toggleSelection, ungroupLayers, type LayerAlignment,
 } from './layer-editor-select'
+import { ColorPick, SwatchContext } from './layer-editor-color'
 import { DashIcon, ShapeMenu } from './layer-editor-shapes'
 import { copiedLayer, copyLayer, isTyping, pasteCopied, shortcutFor } from './layer-editor-shortcuts'
 import { Thumbnail } from './thumbnail'
@@ -1132,7 +1133,13 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onSli
       <AiElementCard disabled={full} rate={billing.rate} planCredits={billing.planCredits} credits={billing.credits} trial={billing.trial} onRun={runAiElement} />
     ) : null
 
+  const swatches = {
+    brand: loaded?.brand.colors ?? [],
+    design: doc ? docColors(doc) : [],
+  }
+
   return (
+    <SwatchContext value={swatches}>
     <dialog
       ref={dialog}
       aria-labelledby="layer-editor-heading"
@@ -1480,6 +1487,7 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onSli
         />
       )}
     </dialog>
+    </SwatchContext>
   )
 }
 
@@ -1710,7 +1718,7 @@ function LayerPanel({
             <FillControl id="shape-fill" label={t('fill.label')} fill={{ color: layer.color, gradient: layer.gradient }}
               onChange={(fill, key) => onChange((current) => withFill(current, fill), key)} />
           )}
-          <ColorField label={t('strokeColor')} value={layer.strokeColor} onChange={(strokeColor) => setPaint({ strokeColor }, 'strokeColor')} />
+          <ColorPick label={t('strokeColor')} value={layer.strokeColor} onChange={(strokeColor) => setPaint({ strokeColor }, 'strokeColor')} />
           <Slider id="shape-stroke" label={t('strokeWidth')} min={line ? 1 : 0} max={100} step={1} value={layer.strokeWidth} display={`${layer.strokeWidth}px`}
             onChange={(strokeWidth) => setPaint({ strokeWidth }, 'strokeWidth')} />
           <div>
@@ -1891,7 +1899,7 @@ function LayerPanel({
               </button>
             </div>
           )}
-          <ColorField label={t('strokeColor')} value={layer.strokeColor} onChange={(strokeColor) => setFrame({ strokeColor }, 'strokeColor')} />
+          <ColorPick label={t('strokeColor')} value={layer.strokeColor} onChange={(strokeColor) => setFrame({ strokeColor }, 'strokeColor')} />
           <Slider id="frame-stroke" label={t('strokeWidth')} min={0} max={100} step={1} value={layer.strokeWidth} display={`${layer.strokeWidth}px`}
             onChange={(strokeWidth) => setFrame({ strokeWidth }, 'strokeWidth')} />
           {layer.shape === 'rect' && <Slider id="frame-radius" label={t('radius')} min={0} max={Math.min(1000, layer.w / 2, layer.h / 2)} step={1}
@@ -1967,22 +1975,6 @@ function Switch({ label, checked, onChange }: { label: string; checked: boolean;
       <input type="checkbox" role="switch" checked={checked} onChange={(event) => onChange(event.target.checked)} className="peer sr-only" />
       <span aria-hidden="true" className="relative h-6 w-10 shrink-0 rounded-full bg-zinc-200 transition-colors peer-checked:bg-accent peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent after:absolute after:top-0.5 after:left-0.5 after:size-5 after:rounded-full after:bg-white after:shadow-sm after:transition-transform peer-checked:after:translate-x-4" />
     </label>
-  )
-}
-
-/** A swatch with its hex, opening the system colour picker (like the text colour). */
-function ColorField({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
-  return (
-    <div className="min-w-0">
-      <span className={LABEL}>{label}</span>
-      <label className="relative flex h-10 min-w-0 cursor-pointer items-center gap-2 rounded-lg border border-hairline bg-white pr-2.5 pl-1.5 text-xs tabular-nums text-ink focus-within:border-accent hover:border-zinc-300">
-        <span aria-hidden="true" className="size-6 shrink-0 rounded-md shadow-[inset_0_0_0_1px_rgba(23,24,39,0.15)]" style={{ background: value }} />
-        <span className="truncate">{value.toUpperCase()}</span>
-        <input type="color" aria-label={label} title={label} value={value.toLowerCase()}
-          onChange={(event) => onChange(event.target.value.toUpperCase())}
-          className="absolute inset-0 size-full cursor-pointer opacity-0" />
-      </label>
-    </div>
   )
 }
 

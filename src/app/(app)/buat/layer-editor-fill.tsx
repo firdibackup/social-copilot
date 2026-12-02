@@ -8,6 +8,7 @@ import {
   type Gradient, type GradientPreset,
 } from '@/lib/gradients'
 import type { Layer } from '@/lib/layer-doc'
+import { ColorPick } from './layer-editor-color'
 import { addStop, gradientFrom, normalAngle, removeStop, updateStop } from './layer-editor-gradient'
 
 /** A layer that can be filled with a gradient. */
@@ -91,7 +92,7 @@ export function FillControl({ id, label, fill, onChange }: {
       </div>
 
       {!gradient ? (
-        <ColorInput label={t('color')} value={fill.color} onChange={(color) => onChange({ color }, 'color')} />
+        <ColorPick label={t('color')} value={fill.color} onChange={(color) => onChange({ color }, 'color')} />
       ) : (
         <>
           <div>
@@ -165,7 +166,7 @@ export function FillControl({ id, label, fill, onChange }: {
                   <Trash2 size={14} aria-hidden="true" />
                 </button>
               </div>
-              <ColorInput label={t('fill.stopColor')} value={stop.color} onChange={(color) => setStop({ color }, 'gradientStop')} />
+              <ColorPick label={t('fill.stopColor')} value={stop.color} onChange={(color) => setStop({ color }, 'gradientStop')} />
               <Range id={`${id}-alpha`} label={t('fill.transparency')} min={0} max={100} step={1}
                 value={Math.round((1 - stop.alpha) * 100)} display={`${Math.round((1 - stop.alpha) * 100)}%`}
                 onChange={(value) => setStop({ alpha: 1 - value / 100 }, 'gradientStop')} />
@@ -350,21 +351,6 @@ function AngleControl({ id, angle, onChange }: { id: string; angle: number; onCh
           ))}
         </div>
       </div>
-    </div>
-  )
-}
-
-function ColorInput({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
-  return (
-    <div className="min-w-0">
-      <span className={LABEL}>{label}</span>
-      <label className="relative flex h-10 min-w-0 cursor-pointer items-center gap-2 rounded-lg border border-hairline bg-white pr-2.5 pl-1.5 text-xs tabular-nums text-ink focus-within:border-accent hover:border-zinc-300">
-        <span aria-hidden="true" className="size-6 shrink-0 rounded-md shadow-[inset_0_0_0_1px_rgba(23,24,39,0.15)]" style={{ background: value }} />
-        <span className="truncate">{value.toUpperCase()}</span>
-        <input type="color" aria-label={label} title={label} value={value.toLowerCase()}
-          onChange={(event) => onChange(event.target.value.toUpperCase())}
-          className="absolute inset-0 size-full cursor-pointer opacity-0" />
-      </label>
     </div>
   )
 }

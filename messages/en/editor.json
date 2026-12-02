@@ -625,6 +625,9 @@
     "page": "Slide {page} of {total}", "download": "Download slide PNG"
   },
   "layerEditor": {
+    "flip": { "label": "Flip image", "horizontal": "Flip horizontal", "vertical": "Flip vertical", "horizontalShort": "Horizontal", "verticalShort": "Vertical" },
+    "brandColors": "Brand colours",
+    "designColors": "Colours in this design",
     "multi": {"title": "{count} layers selected", "hint": "Drag any one of them to move them all, or nudge with the arrow keys. Shift+click adds to the selection or takes out of it.", "duplicate": "Duplicate", "remove": "Delete", "clear": "Clear selection", "choose": "Select multiple", "group": "Group", "ungroup": "Ungroup"},
     "arrange": {"page": "Align to page", "selection": "Align to selection", "left": "Left", "center": "Center", "right": "Right", "top": "Top", "middle": "Middle", "bottom": "Bottom", "spaceX": "Horizontal spacing", "spaceY": "Vertical spacing"},
     "insert": "Insert",

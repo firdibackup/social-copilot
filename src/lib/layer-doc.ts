@@ -321,6 +321,25 @@ export const docAssetIds = (doc: LayerDoc): string[] =>
     return id ? [id] : []
   }))]
 
+/** The solid colours a doc paints, most used first, for the colour pickers' "in this design" row. */
+export function docColors(doc: LayerDoc): string[] {
+  const count = new Map<string, number>()
+  const add = (color: string | undefined) => {
+    if (!color || !/^#[0-9a-f]{6}$/i.test(color)) return
+    const hex = color.toUpperCase()
+    count.set(hex, (count.get(hex) ?? 0) + 1)
+  }
+  for (const layer of doc.layers) {
+    if (layer.kind === 'image') continue
+    const gradient = layer.kind === 'frame' ? undefined : layer.gradient
+    if (gradient) gradient.stops.forEach((stop) => add(stop.color))
+    else if (layer.kind === 'text' || (layer.kind === 'path' && layer.fill)
+      || (layer.kind === 'shape' && !isLineKind(layer.shape))) add(layer.color)
+    if (layer.kind !== 'text' && layer.strokeWidth > 0) add(layer.strokeColor)
+  }
+  return [...count].sort((a, b) => b[1] - a[1]).map(([hex]) => hex)
+}
+
 // ---------- Text layout: the editor's DOM and the export canvas both use these, so lines wrap identically. ----------
 
 /** `ctx.font` / CSS `font` shorthand for a text layer, given the CSS family of its font. */
