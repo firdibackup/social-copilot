@@ -1,12 +1,60 @@
 import { describe, expect, it } from 'vitest'
 import { LAYER_LIMITS, parseLayerDoc, type Layer, type LayerDoc } from '@/lib/layer-doc'
 import {
-  allSelectable, cleanSelection, duplicateLayers, layerBounds, layersInRect, moveLayers, rectOf, removeLayers, selectionBounds, toggleSelection,
+  alignLayers, allSelectable, cleanSelection, distributeLayers, duplicateLayers, groupForLayer, groupLayers, layerBounds,
+  layersInRect, moveLayers, rectOf, removeLayers, selectedGroup, selectionBounds, toggleSelection, ungroupLayers,
 } from './layer-editor-select'
 
 const shape = (id: string, x: number, y: number, extra: Partial<Layer> = {}): Layer =>
   ({ id, kind: 'shape', shape: 'rect', color: '#000000', radius: 0, strokeColor: '#000000', strokeWidth: 0, x, y, w: 100, h: 100, ...extra }) as Layer
 const doc = (...layers: Layer[]): LayerDoc => ({ v: 1, width: 1000, height: 1000, layers })
+
+describe('align and distribute', () => {
+  it('aligns a rotated layer to the page by its visible edge', () => {
+    const value = doc(shape('a', 300, 200, { w: 150, h: 50, rotation: 90 }))
+    const aligned = alignLayers(value, ['a'], 'top')
+    expect(layerBounds(aligned.layers[0]).y).toBeCloseTo(0)
+    expect(aligned.layers[0].x).toBe(300)
+    expect(alignLayers(aligned, ['a'], 'top')).toBe(aligned)
+  })
+
+  it('aligns to the selection and ignores locked or missing layers', () => {
+    const value = doc(shape('a', 300, 300), shape('b', 100, 150), shape('c', 20, 10, { locked: true }))
+    const aligned = alignLayers(value, ['a', 'b', 'c', 'missing'], 'left')
+    expect(aligned.layers.map((layer) => [layer.x, layer.y])).toEqual([[100, 300], [100, 150], [20, 10]])
+    expect(aligned.layers[2]).toBe(value.layers[2])
+  })
+
+  it('equalizes horizontal gaps between layers of different widths without changing stacking order', () => {
+    const value = doc(shape('last', 600, 100), shape('first', 100, 100), shape('middle', 210, 100, { w: 200 }))
+    const distributed = distributeLayers(value, ['first', 'middle', 'last'], 'x')
+    expect(distributed.layers.map((layer) => [layer.id, layer.x])).toEqual([['last', 600], ['first', 100], ['middle', 300]])
+    expect(distributeLayers(value, ['first', 'last'], 'x')).toBe(value)
+  })
+})
+
+describe('persistent groups', () => {
+  it('round-trips selected members even when another layer is between them', () => {
+    const value = doc(shape('a', 100, 100), shape('between', 340, 300), shape('b', 220, 100))
+    const grouped = groupLayers(value, ['a', 'b'])
+    const groupId = selectedGroup(grouped, ['a', 'b'])
+    expect(groupId).toBeTruthy()
+    expect(parseLayerDoc(grouped)).toEqual({ doc: grouped })
+    expect(groupForLayer(grouped, 'a')).toEqual(['a', 'b'])
+    expect(grouped.layers.map((layer) => layer.id)).toEqual(['a', 'between', 'b'])
+    expect(ungroupLayers(grouped, groupId!)).toEqual(value)
+  })
+
+  it('preserves the distance between grouped layers when aligning and when duplicating', () => {
+    const grouped = groupLayers(doc(shape('a', 200, 150), shape('b', 370, 180)), ['a', 'b'])
+    const groupId = selectedGroup(grouped, ['a', 'b'])
+    const aligned = alignLayers(grouped, ['a', 'b'], 'left')
+    expect(aligned.layers.map((layer) => layer.x)).toEqual([0, 170])
+    const copy = duplicateLayers(aligned, ['a', 'b'])
+    expect(selectedGroup(copy.doc, copy.ids)).toBeTruthy()
+    expect(selectedGroup(copy.doc, copy.ids)).not.toBe(groupId)
+  })
+})
 
 describe('marquee', () => {
   const layers = [shape('a', 0, 0), shape('b', 300, 300), shape('c', 600, 600, { locked: true }), shape('d', 320, 320, { hidden: true })]
