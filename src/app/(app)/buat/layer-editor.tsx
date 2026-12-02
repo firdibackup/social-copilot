@@ -23,7 +23,7 @@ import {
   type FrameLayer, type History, type ImageLayer, type Layer, type LayerDoc, type Reorder, type StrokeDash, type TextAlign, type TextLayer, type TextWeight, type ShapeLayer, type PathLayer,
 } from '@/lib/layer-doc'
 import { isLineKind } from '@/lib/shape-paths'
-import { slideFileName, zipStore } from '@/lib/zip-store'
+import { activeSlideSource, slideFileName, zipStore } from '@/lib/zip-store'
 import type { PostMedia } from '@/lib/posts'
 import { presetTextLayer, type TextPresetId } from '@/lib/text-presets'
 import {
@@ -767,8 +767,9 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onSli
   }
 
   /**
-   * Every slide in one ZIP, each as the user last left it: the open slide with its edits, other slides with their
-   * unsaved drafts from this browser, else as saved. Files drawn from unsaved edits are named "-draf".
+   * Every slide in one ZIP, each as the user last left it: the open slide with its edits (or its restorable draft when
+   * Pulihkan is shown and nothing newer was edited), other slides with their unsaved drafts from this browser, else as
+   * saved. Files drawn from unsaved edits are named "-draf". Drafts are only read here.
    */
   async function downloadAllSlides() {
     const snapshot = docWithCrop()
@@ -780,10 +781,14 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onSli
       const entries = await Promise.all(slides.map(async (item, index) => {
         const number = String(index + 1).padStart(2, '0')
         if (index + 1 === slide) {
-          return { name: slideFileName(number, 'png', dirty), data: await png(snapshot, background) }
+          // Reads the pending draft only: the ZIP never restores, writes or forgets it.
+          const source = activeSlideSource({ readOnly, edited: dirty || cropDraft !== null, pendingDraft: draft !== null })
+          return source.from === 'draft' && draft
+            ? { name: slideFileName(number, 'png', true), data: await png(draft, loaded?.baseAssetId ?? media.assetId) }
+            : { name: slideFileName(number, 'png', source.draft), data: await png(snapshot, background) }
         }
-        const draft = readOnly ? null : await draftOfSlide(item)
-        if (draft) return { name: slideFileName(number, 'png', true), data: await png(draft.doc, draft.base) }
+        const other = readOnly ? null : await draftOfSlide(item)
+        if (other) return { name: slideFileName(number, 'png', true), data: await png(other.doc, other.base) }
         const response = await fetch(layerImageUrl(item.assetId))
         if (!response.ok) throw new Error('slide image')
         const type = response.headers.get('content-type') ?? ''
