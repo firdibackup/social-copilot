@@ -117,6 +117,8 @@ const FIELD = 'w-full rounded-lg border border-hairline bg-white px-2.5 py-2 tex
 const LABEL = 'mb-1 block text-xs font-medium text-ink-muted'
 const TOOL = 'inline-flex size-10 shrink-0 items-center justify-center rounded-lg text-ink transition-colors hover:bg-zinc-100 disabled:text-ink-soft disabled:hover:bg-transparent'
 const CHIP = 'inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg border border-hairline bg-white px-3 text-sm font-medium text-ink transition-colors hover:bg-zinc-50 disabled:text-ink-soft disabled:hover:bg-white'
+/** A pressed CHIP: its own colours, since CHIP's bg-white / text-ink would win over added ones. */
+const CHIP_ON = 'inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg border border-accent bg-accent px-3 text-sm font-medium text-white transition-colors hover:bg-accent-deep'
 
 /**
  * Edit desain: the slide as layers over its background, full screen. Changes stay in the browser (and a draft in
@@ -1871,7 +1873,7 @@ function LayerPanel({
                 <img src={layerImageUrl(layer.assetId)} alt="" draggable={false}
                   className="size-10 shrink-0 rounded-md bg-zinc-100 object-cover ring-1 ring-hairline pointer-coarse:size-11" />
                 <button type="button" data-crop-ui="" onClick={onCrop} aria-pressed={cropping}
-                  className={`${CHIP} min-w-0 flex-1 pointer-coarse:min-h-11 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent ${cropping ? 'border-accent bg-accent text-white hover:bg-accent-deep' : ''}`}>
+                  className={`${cropping ? CHIP_ON : CHIP} min-w-0 flex-1 pointer-coarse:min-h-11 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent`}>
                   <Move size={15} aria-hidden="true" className="shrink-0" />
                   <span className="truncate">{cropping ? t('cropping.done') : t('frames.reposition')}</span>
                 </button>
@@ -1913,7 +1915,7 @@ function LayerPanel({
           <div className={`grid min-w-0 gap-2 ${onSplit ? 'grid-cols-2' : 'grid-cols-1'}`}>
             {/* Not "outside" the crop: pressing it while cropping is Selesai, not a new crop. */}
             <button type="button" data-crop-ui="" onClick={onCrop} aria-pressed={cropping}
-              className={`${CHIP} min-w-0 ${cropping ? 'border-accent bg-accent text-white hover:bg-accent-deep' : ''}`}>
+              className={`${cropping ? CHIP_ON : CHIP} min-w-0`}>
               <Crop size={15} aria-hidden="true" className="shrink-0" />
               <span className="truncate">{cropping ? t('cropping.done') : t('cropping.start')}</span>
             </button>
