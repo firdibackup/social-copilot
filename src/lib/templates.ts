@@ -5,11 +5,11 @@ import { join } from 'node:path'
 import type { ReferenceLabel, SlideRole } from './brand-options'
 import type { DesignStyleId } from './design-styles'
 import { describeError } from './errors'
-import { readMarks, type TemplateMark } from './mark-options'
+import { packMarks, readMarks, type TemplateMark } from './mark-options'
 import { isUuid } from './params'
 import { toReferenceDataUrl } from './slide-image'
 import { db, unwrap } from './supabase'
-import { cleanStyles, groupPacks, type BankTemplate, type DesignTemplate, type TemplatePack, type TemplateStatus } from './template-options'
+import { cleanStyles, groupPacks, packIdOf, type BankTemplate, type DesignTemplate, type TemplatePack, type TemplateStatus } from './template-options'
 
 const BUCKET = 'templates'
 const VIEW_URL_TTL_SECONDS = 60 * 60
@@ -264,8 +264,21 @@ export interface LoadedTemplate {
 export async function loadTemplateImage(idOrKey: string): Promise<LoadedTemplate | null> {
   const column = isUuid(idOrKey) ? 'id' : LEGACY_KEY.test(idOrKey) ? 'source_key' : null
   if (!column) return null
-  const row: { storage_path: string; photo: boolean | null; marks: unknown } | null = unwrap(
-    await db().from('design_templates').select('storage_path, photo, marks').eq(column, idOrKey).maybeSingle(),
+  const row: { id: string; storage_path: string; photo: boolean | null; marks: unknown; note: string | null } | null = unwrap(
+    await db().from('design_templates').select('id, storage_path, photo, marks, note').eq(column, idOrKey).maybeSingle(),
   )
-  return row ? { dataUrl: await loadTemplateDataUrl(row.storage_path), photo: row.photo, marks: readMarks(row.marks) } : null
+  if (!row) return null
+  const [dataUrl, siblings] = await Promise.all([loadTemplateDataUrl(row.storage_path), packSiblingMarks(row.id, row.note)])
+  return { dataUrl, photo: row.photo, marks: packMarks(readMarks(row.marks), siblings) }
+}
+
+/** The small details of the other templates of a template's pack (packMarks), cover first. */
+async function packSiblingMarks(id: string, note: string | null): Promise<TemplateMark[][]> {
+  const pack = packIdOf(note ?? undefined)
+  if (!pack) return []
+  const rows: { label: ReferenceLabel; marks: unknown }[] = unwrap(
+    await db().from('design_templates').select('label, marks').like('note', `%/templates/${pack}%`).neq('id', id).eq('status', 'ready'),
+  )
+  const order: ReferenceLabel[] = ['cover', 'isi', 'cta', 'single']
+  return rows.sort((a, b) => order.indexOf(a.label) - order.indexOf(b.label)).map((item) => readMarks(item.marks))
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { layoutZone, marksClearanceRule, marksForSlide, numberText, readMarks, type TemplateMark } from './mark-options'
+import { isPageNumber, layoutZone, marksClearanceRule, marksForSlide, numberText, packMarks, readMarks, type TemplateMark } from './mark-options'
 
 describe('readMarks', () => {
   it('keeps one mark of each kind at an edge, reading the AI\'s words for a zone', () => {
@@ -24,6 +24,13 @@ describe('readMarks', () => {
     ])
     expect(readMarks(null)).toEqual([])
   })
+
+  it('drops a number that is not a page counter, like a year or a hashtag', () => {
+    expect(readMarks([{ kind: 'number', at: 'top-right', text: '#2027' }])).toEqual([])
+    expect(readMarks([{ kind: 'number', at: 'top-right', format: 'fraction', text: '01 of 05' }])).toEqual([{ kind: 'number', at: 'top-right', format: 'fraction' }])
+    expect(['01', '3/5', '01 of 05', 'Page 2', 'Hal. 3'].every(isPageNumber)).toBe(true)
+    expect(['#2027', '2027', 'Rp25', 'No. 12', 'Vol 3'].some(isPageNumber)).toBe(false)
+  })
 })
 
 describe('a slide\'s marks', () => {
@@ -31,7 +38,20 @@ describe('a slide\'s marks', () => {
 
   it('leaves out the logo\'s place, a handle without a username, and numbers outside a carousel', () => {
     expect(marksForSlide(marks, { index: 2, count: 5 }, 'bottom-right', 'kopi')).toEqual(marks.filter((mark) => mark.kind !== 'arrow'))
-    expect(marksForSlide(marks, null, null, null)).toEqual([{ kind: 'arrow', at: 'bottom-right' }])
+    expect(marksForSlide(marks, null, null, null)).toEqual([])
+  })
+
+  it('puts a swipe arrow only where there is a next slide', () => {
+    expect(marksForSlide(marks, { index: 4, count: 5 }, null, null).map((mark) => mark.kind)).toEqual(['number', 'arrow', 'progress'])
+    expect(marksForSlide(marks, { index: 5, count: 5 }, null, null).map((mark) => mark.kind)).toEqual(['number', 'progress'])
+  })
+
+  it('gives every slide of a pack the details any of its templates has, each template\'s own place first', () => {
+    // Green Minimal: the cover was read with an arrow, the CTA with a number, the inner slide with neither.
+    const cover: TemplateMark[] = [{ kind: 'arrow', at: 'bottom-right' }]
+    const cta: TemplateMark[] = [{ kind: 'number', at: 'top-right', format: 'padded' }, { kind: 'arrow', at: 'bottom-left' }]
+    expect(packMarks([], [cover, cta])).toEqual([{ kind: 'arrow', at: 'bottom-right' }, { kind: 'number', at: 'top-right', format: 'padded' }])
+    expect(packMarks(cta, [cover])).toEqual(cta)
   })
 
   it('writes the number as the template does', () => {

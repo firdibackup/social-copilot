@@ -34,7 +34,17 @@ function readZone(value: unknown): MarkZone | null {
   return isOneOf(MARK_ZONES, zone) ? zone : null
 }
 
-/** The marks a template has, at most one of each kind; anything unknown, or away from the edges, is left out. */
+/**
+ * A page counter as templates write one: "01", "1/5", "01 of 05", "Page 2". A year, an issue number or a hashtag such
+ * as "#2027" stays the same on every slide, so it is not one.
+ */
+const PAGE_NUMBER = /^(?:page|slide|hal(?:aman)?\.?)?\s*\d{1,2}(?:\s*(?:\/|of|dari)\s*\d{1,2})?$/i
+export const isPageNumber = (text: string) => PAGE_NUMBER.test(text.trim())
+
+/**
+ * The marks a template has, at most one of each kind; anything unknown, or away from the edges, is left out, and so
+ * is a number whose text (when the AI gave it) is not a page counter.
+ */
 export function readMarks(value: unknown): TemplateMark[] {
   if (!Array.isArray(value)) return []
   const marks: TemplateMark[] = []
@@ -43,6 +53,7 @@ export function readMarks(value: unknown): TemplateMark[] {
     const fields = item as Record<string, unknown>
     const at = readZone(fields.at ?? fields.position)
     if (!isOneOf(MARK_KINDS, fields.kind) || !at || marks.some((mark) => mark.kind === fields.kind)) continue
+    if (fields.kind === 'number' && typeof fields.text === 'string' && !isPageNumber(fields.text)) continue
     const mark: TemplateMark = fields.kind === 'number'
       ? { kind: 'number', at, format: isOneOf(NUMBER_FORMATS, fields.format) ? fields.format : 'padded' }
       : { kind: fields.kind, at }
@@ -58,12 +69,29 @@ export function numberText(format: NumberFormat, index: number, count: number): 
   return format === 'padded' ? String(index).padStart(2, '0') : String(index)
 }
 
-/** The marks this slide gets: none where the logo goes, and a number or progress bar only inside a carousel. */
+/**
+ * A pack's details, the same on each of its slides: the slide template's own, plus any kind that only its sibling
+ * templates show, where they show it. Each template is read alone, and one often lacks a detail the others have.
+ */
+export function packMarks(own: TemplateMark[], siblings: TemplateMark[][]): TemplateMark[] {
+  const marks = [...own]
+  for (const mark of siblings.flat()) {
+    if (!marks.some((item) => item.kind === mark.kind)) marks.push(mark)
+  }
+  return marks
+}
+
+/**
+ * The marks this slide gets: none where the logo goes, a number or progress bar only inside a carousel, and a swipe
+ * arrow only where there is a next slide.
+ */
 export function marksForSlide(marks: TemplateMark[], slide: { index: number; count: number } | null, logoZone: MarkZone | null, handle: string | null): TemplateMark[] {
+  const carousel = slide !== null && slide.count > 1
   return marks.filter((mark) => {
     if (mark.at === logoZone) return false
     if (mark.kind === 'handle') return Boolean(handle)
-    if (mark.kind === 'number' || mark.kind === 'progress') return slide !== null && slide.count > 1
+    if (mark.kind === 'number' || mark.kind === 'progress') return carousel
+    if (mark.kind === 'arrow') return carousel && slide.index < slide.count
     return true
   })
 }
