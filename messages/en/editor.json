@@ -589,6 +589,7 @@
     "resetFailed": "Couldn’t restore the original image. Try again.",
     "noOriginal": "The original image is no longer available.",
     "noText": "No text or elements to separate on this slide. No credits were used.",
+    "autoPreparing": "Magic split for this slide is being prepared automatically. Wait a moment.",
     "alreadyLayered": "This slide already has layers. Open Edit design, then use Magic split to separate an object.",
     "busy": "This slide is being processed. Please wait.",
     "cancelled": "Magic split cancelled. Your credits were refunded.",

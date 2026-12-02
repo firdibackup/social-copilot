@@ -17,9 +17,8 @@ import { describeError } from '@/lib/errors'
 import { editAttemptActive, GenerationCancelled, watchGeneration } from '@/lib/generation-cancellation'
 import { imageErrorMessage } from '@/lib/image-ai'
 import { docAssetIds, isFontName, parseLayerDoc, type LayerDoc } from '@/lib/layer-doc'
-import {
-  buildDoc, GRAPHIC_KINDS, NoSubjectError, NoTextError, splitSlide, splitSubject, type GraphicKind, type PlacedGraphic,
-} from '@/lib/magic-layers'
+import { GRAPHIC_KINDS, NoSubjectError, NoTextError, splitSubject, type GraphicKind } from '@/lib/magic-layers'
+import { makeMagicLayers } from '@/lib/magic-layers-run'
 import { isUuid } from '@/lib/params'
 import { getPost, type Post } from '@/lib/posts'
 import {
@@ -34,6 +33,7 @@ import {
   slideDesign,
   type LayerErrorCode,
 } from '@/lib/slide-layers'
+import { autoLayersPending } from '@/lib/slide-layer-jobs'
 import { hasSlidesInProgress } from '@/lib/slides'
 import { FileTooLargeError, hasStorageRoom, StorageFullError } from '@/lib/storage-quota'
 import { fileTooLargeMessage, storageFullMessage } from '@/lib/storage-quota-options'
@@ -141,6 +141,27 @@ export async function loadSlideLayersAction(input: { postId: string; assetId: st
   }
 }
 
+export type SlideLayerState = 'layered' | 'preparing' | 'none'
+
+/**
+ * Where ✨ Pisah ajaib goes for this slide: straight to the editor when it is split already (the worker splits new AI
+ * slides ahead), wait while the worker has it, or the dialog. Free; 'none' on any doubt, as the dialog checks again.
+ */
+export async function slideLayerStateAction(input: { postId: string; assetId: string }): Promise<SlideLayerState> {
+  const { userId, accountId } = await requireAccount()
+  const { postId, assetId } = input ?? {}
+  if (!isUuid(postId) || !isUuid(assetId)) return 'none'
+  try {
+    const post = await getPost(userId, postId, accountId)
+    if (!post?.media.some((item) => item.assetId === assetId)) return 'none'
+    if (await getSlideLayers(userId, assetId)) return 'layered'
+    return (await autoLayersPending(userId, assetId)) ? 'preparing' : 'none'
+  } catch (error) {
+    console.error('[lapisan] status pisah ajaib gagal dibaca:', describeError(error))
+    return 'none'
+  }
+}
+
 /**
  * Simpan: FormData with `file` (the flattened JPEG from toInstagramJpeg), `width`, `height`, `postId`, `oldAssetId`
  * and `doc` (JSON of a LayerDoc). Free. The slide shows the new image afterwards.
@@ -235,8 +256,6 @@ export async function magicLayersAction(input: {
 
   let watch: Awaited<ReturnType<typeof watchGeneration>> | undefined
   let started = false
-  // Layer images stored so far; they go again unless finish_magic_layers took them.
-  const created: string[] = []
   try {
     const begin = await db().rpc('begin_slide_edit', {
       p_user_id: userId, p_account_id: accountId, p_post_id: postId, p_id: operationId,
@@ -251,51 +270,25 @@ export async function magicLayersAction(input: {
     if (!post || !media) return { error: t('notFound') }
     if (!isEditable(post)) return { error: t('locked') }
     if (await getSlideLayers(userId, assetId)) return { error: t('alreadyLayered') }
+    // The worker is splitting it already, paid with the post: never twice.
+    if (await autoLayersPending(userId, assetId)) return { error: t('autoPreparing') }
 
     const result = await runLogged(
       userId,
       'magic_layers',
       { postId, assetId, splitObject },
-      async () => {
-        const bytes = await loadAssetBytes(userId, assetId)
-        if (!bytes) throw new LayerError('slide_not_found')
-        const split = await splitSlide({ bytes, width: media.width, height: media.height, splitObject }, watch!.signal)
-        await watch!.check()
-        // Already paid for, so past the quota too (like a slide job).
-        const store = async (image: Uint8Array, width: number, height: number) => {
-          const asset = await createAsset(userId, new Blob([image.slice().buffer]), width, height,
-            { accountId, origin: 'ai', layer: true, enforceQuota: false, locale })
-          created.push(asset.id)
-          return asset.id
-        }
-        const baseAssetId = await store(split.background, media.width, media.height)
-        let object: Parameters<typeof buildDoc>[4] = null
-        if (split.object) {
-          const { png, ...box } = split.object
-          const meta = await sharp(png).metadata()
-          object = { ...box, assetId: await store(png, meta.width, meta.height) }
-        }
-        // Each crop is exactly its box (w × h), cut from the original slide.
-        const images: PlacedGraphic[] = []
-        for (const { bytes: crop, ...box } of split.images) images.push({ ...box, assetId: await store(crop, box.w, box.h) })
-        const labels = Object.fromEntries(GRAPHIC_KINDS.map((kind) => [kind, t(`magicLabels.${kind}`)])) as Record<GraphicKind, string>
-        const visual = await getBrandVisual(userId, accountId)
-        const fonts = {
-          heading: isFontName(visual?.headingFont) ? visual.headingFont : DEFAULT_HEADING_FONT,
-          body: isFontName(visual?.bodyFont) ? visual.bodyFont : DEFAULT_BODY_FONT,
-        }
-        const doc = buildDoc(media.width, media.height, split.blocks, fonts, object, { images, shapes: split.shapes, labels })
-        await watch!.check()
-        await finishMagicLayers(userId, { id: operationId, postId, assetId, baseAssetId, doc })
-        created.length = 0
-        return split
-      },
+      () => makeMagicLayers({
+        userId, accountId, assetId, width: media.width, height: media.height, splitObject, locale,
+        labels: Object.fromEntries(GRAPHIC_KINDS.map((kind) => [kind, t(`magicLabels.${kind}`)])) as Record<GraphicKind, string>,
+        signal: watch!.signal,
+        check: () => watch!.check(),
+        finish: (baseAssetId, doc) => finishMagicLayers(userId, { id: operationId, postId, assetId, baseAssetId, doc }),
+      }),
       { model: await imageModel(), units: magicLayerUnits(splitObject), logOutput: (split) => split.log },
     )
     refresh()
     return { ok: true, notice: splitObject && !result.object ? t('noObject') : null }
   } catch (error) {
-    await cleanUp(userId, created)
     // runLogged has refunded: the error came from inside it.
     if (error instanceof NoTextError) return { error: t('noText') }
     if (error instanceof GenerationCancelled || watch?.signal.reason instanceof GenerationCancelled) return { error: t('cancelled') }

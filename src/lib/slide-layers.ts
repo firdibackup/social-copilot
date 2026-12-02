@@ -144,6 +144,17 @@ export async function finishMagicLayers(
   check(error)
 }
 
+/** The worker's Pisah ajaib made ahead (no edit job, see finish_auto_layers): `doc` over `baseAssetId`. */
+export async function finishAutoLayers(
+  userId: string,
+  input: { postId: string; assetId: string; baseAssetId: string; doc: LayerDoc },
+): Promise<void> {
+  const { error } = await db().rpc('finish_auto_layers', {
+    p_user_id: userId, p_post_id: input.postId, p_asset_id: input.assetId, p_base_asset_id: input.baseAssetId, p_doc: input.doc,
+  })
+  check(error)
+}
+
 /** Deletes images nothing uses; one that fails (or is in use after all) stays for storage cleanup. */
 export async function deleteUnused(userId: string, ids: string[]): Promise<void> {
   for (const id of new Set(ids)) {

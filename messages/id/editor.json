@@ -589,6 +589,7 @@
     "resetFailed": "Gagal kembali ke gambar asli. Coba lagi.",
     "noOriginal": "Gambar asli sudah tidak ada.",
     "noText": "Tidak ada teks atau elemen yang bisa dipisahkan di slide ini. Kredit tidak dipotong.",
+    "autoPreparing": "Pisah ajaib slide ini sedang disiapkan otomatis. Tunggu sebentar.",
     "alreadyLayered": "Slide ini sudah berlapis. Buka Edit desain, lalu pakai Pisah ajaib untuk memisahkan objek.",
     "busy": "Slide ini sedang diproses. Tunggu sebentar.",
     "cancelled": "Pisah ajaib dibatalkan. Kredit dikembalikan.",
