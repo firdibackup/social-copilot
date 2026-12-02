@@ -74,7 +74,7 @@ export function quotaMultiple(catalog: BillingCatalog, plan: CatalogPlan): numbe
 
 /** Mayar rejects payment amounts below Rp 1.000. */
 export const MIN_PRICE_IDR = 1_000
-/** Monthly post count shown instead of raw credits: what a 5-slide carousel really costs (103 credits by default). */
+/** Monthly post count shown instead of raw credits: what a 5-slide carousel really costs (353 credits by default, Pisah ajaib included). */
 export const estimatedPosts = (credits: number) => Math.floor(credits / contentCost(5))
 
 export interface PurchaseSnapshot {

@@ -10,6 +10,8 @@ import {
   type ClosedShapeKind, type PathPoint, type PathVector, type ShapeKind, type StrokeDash,
 } from './shape-paths'
 import { copyGradient, parseGradient, type Gradient, type GradientPreset } from './gradients'
+import { isNeutralAdjust, parseImageAdjust, type ImageAdjust } from './image-adjust'
+export type { ImageAdjust } from './image-adjust'
 export type { ClosedShapeKind, PathPoint, PathVector, ShapeKind, StrokeDash } from './shape-paths'
 export type { Gradient, GradientStop, GradientPreset } from './gradients'
 
@@ -20,6 +22,7 @@ export interface LayerFlags {
   rotation?: number
   locked?: boolean
   hidden?: boolean
+  groupId?: string
 }
 
 export type TextAlign = 'left' | 'center' | 'right'
@@ -70,6 +73,11 @@ export interface ImageLayer extends Box, LayerFlags {
    * than the region squashes the image (a free resize).
    */
   crop?: ImageCrop
+  /** Brightness, contrast, saturation and blur; absent means none. */
+  adjust?: ImageAdjust
+  /** Mirrored left to right / top to bottom; absent means not. */
+  flipX?: true
+  flipY?: true
 }
 
 export interface ShapeLayer extends Box, LayerFlags {
@@ -163,11 +171,11 @@ const ID = /^[A-Za-z0-9_-]{1,40}$/
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const ROLES: ReadonlySet<string> = new Set(['logo', 'product', 'object', 'upload'])
 const ALIGNS: ReadonlySet<string> = new Set(['left', 'center', 'right'])
-const BOX_KEYS = ['id', 'x', 'y', 'w', 'h', 'kind', 'name', 'rotation', 'locked', 'hidden', 'field']
+const BOX_KEYS = ['id', 'x', 'y', 'w', 'h', 'kind', 'name', 'rotation', 'locked', 'hidden', 'field', 'groupId']
 const TEXT_FLAGS = ['italic', 'underline', 'uppercase', 'shadow'] as const
 const TEXT_KEYS = new Set([...BOX_KEYS, 'text', 'font', 'size', 'weight', 'color', 'align', 'lineHeight',
   ...TEXT_FLAGS, 'letterSpacing', 'opacity', 'gradient'])
-const IMAGE_KEYS = new Set([...BOX_KEYS, 'assetId', 'role', 'opacity', 'crop'])
+const IMAGE_KEYS = new Set([...BOX_KEYS, 'assetId', 'role', 'opacity', 'crop', 'adjust', 'flipX', 'flipY'])
 const SHAPE_KEYS = new Set([...BOX_KEYS, 'shape', 'color', 'radius', 'strokeColor', 'strokeWidth', 'dash', 'opacity', 'gradient'])
 const PATH_KEYS = new Set([...BOX_KEYS, 'points', 'closed', 'color', 'fill', 'strokeColor', 'strokeWidth', 'dash', 'opacity', 'gradient'])
 const FRAME_KEYS = new Set([...BOX_KEYS, 'shape', 'assetId', 'crop', 'color', 'radius', 'strokeColor', 'strokeWidth', 'opacity'])
@@ -230,12 +238,14 @@ function parseLayer(value: unknown, width: number, height: number): Layer | null
   if (value.rotation !== undefined && !finite(value.rotation, -360, 360)) return null
   if (['locked', 'hidden'].some((key) => value[key] !== undefined && typeof value[key] !== 'boolean')) return null
   if (value.field !== undefined && !isFieldConfig(value.field, String(value.kind))) return null
+  if (value.groupId !== undefined && (typeof value.groupId !== 'string' || !ID.test(value.groupId))) return null
   const box = { id: value.id, x, y, w, h,
     ...(value.name !== undefined ? { name: value.name as string } : {}),
     ...(value.rotation !== undefined ? { rotation: value.rotation as number } : {}),
     ...(value.locked !== undefined ? { locked: value.locked as boolean } : {}),
     ...(value.hidden !== undefined ? { hidden: value.hidden as boolean } : {}),
-    ...(value.field !== undefined ? { field: value.field as FieldConfig } : {}) }
+    ...(value.field !== undefined ? { field: value.field as FieldConfig } : {}),
+    ...(value.groupId !== undefined ? { groupId: value.groupId } : {}) }
   const { opacity } = value
   if (opacity !== undefined && !finite(opacity, LAYER_LIMITS.opacity.min, LAYER_LIMITS.opacity.max)) return null
   const extra: { opacity?: number } = opacity === undefined ? {} : { opacity }
@@ -271,8 +281,12 @@ function parseLayer(value: unknown, width: number, height: number): Layer | null
     if (typeof value.role !== 'string' || !ROLES.has(value.role)) return null
     const crop = value.crop === undefined ? undefined : parseImageCrop(value.crop)
     if (crop === null) return null
+    const adjust = value.adjust === undefined ? undefined : parseImageAdjust(value.adjust)
+    if (adjust === null) return null
+    if ((value.flipX !== undefined && typeof value.flipX !== 'boolean') || (value.flipY !== undefined && typeof value.flipY !== 'boolean')) return null
     return { ...box, kind: 'image', assetId: value.assetId.toLowerCase(), role: value.role as ImageRole, ...extra,
-      ...(crop ? { crop } : {}) }
+      ...(crop ? { crop } : {}), ...(adjust && !isNeutralAdjust(adjust) ? { adjust } : {}),
+      ...(value.flipX ? { flipX: true } : {}), ...(value.flipY ? { flipY: true } : {}) }
   }
   if (value.kind === 'frame') {
     if (!onlyKeys(value, FRAME_KEYS) || !isShapeKind(value.shape) || isLineKind(value.shape)) return null
@@ -311,6 +325,25 @@ export const docAssetIds = (doc: LayerDoc): string[] =>
     const id = layerAssetId(layer)
     return id ? [id] : []
   }))]
+
+/** The solid colours a doc paints, most used first, for the colour pickers' "in this design" row. */
+export function docColors(doc: LayerDoc): string[] {
+  const count = new Map<string, number>()
+  const add = (color: string | undefined) => {
+    if (!color || !/^#[0-9a-f]{6}$/i.test(color)) return
+    const hex = color.toUpperCase()
+    count.set(hex, (count.get(hex) ?? 0) + 1)
+  }
+  for (const layer of doc.layers) {
+    if (layer.kind === 'image') continue
+    const gradient = layer.kind === 'frame' ? undefined : layer.gradient
+    if (gradient) gradient.stops.forEach((stop) => add(stop.color))
+    else if (layer.kind === 'text' || (layer.kind === 'path' && layer.fill)
+      || (layer.kind === 'shape' && !isLineKind(layer.shape))) add(layer.color)
+    if (layer.kind !== 'text' && layer.strokeWidth > 0) add(layer.strokeColor)
+  }
+  return [...count].sort((a, b) => b[1] - a[1]).map(([hex]) => hex)
+}
 
 // ---------- Text layout: the editor's DOM and the export canvas both use these, so lines wrap identically. ----------
 
@@ -689,6 +722,7 @@ export function duplicateLayer(doc: LayerDoc, id: string): { doc: LayerDoc; id: 
   const source = doc.layers.find((layer) => layer.id === id)
   if (!source) return { doc, id: null }
   const copy = clampBox({ ...source, id: newLayerId(doc), x: source.x + 20, y: source.y + 20, locked: false }, doc)
+  delete copy.groupId
   const layers = [...doc.layers]
   layers.splice(layers.indexOf(source) + 1, 0, copy)
   return { doc: { ...doc, layers }, id: copy.id }

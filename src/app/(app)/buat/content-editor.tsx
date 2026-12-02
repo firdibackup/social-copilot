@@ -18,7 +18,7 @@ import { PostStatusBadge } from '@/components/post-status-badge'
 import { isStorageFull, STORAGE_CLEANUP_HREF, useStorageFull } from '@/components/storage-full'
 import { ThreadsIcon } from '@/components/threads-icon'
 import type { Asset } from '@/lib/assets'
-import { formatCreditShare } from '@/lib/billing-options'
+import { contentCost as totalContentCost, formatCreditShare } from '@/lib/billing-options'
 import type { BillingCatalog } from '@/lib/billing-catalog-options'
 import { CAPTION_MAX_HASHTAGS, CAPTION_MAX_LENGTH, CAPTION_MAX_MENTIONS, inspectCaption } from '@/lib/caption'
 import {
@@ -56,7 +56,7 @@ import { AcuanChip } from './reference-picker'
 import { ScheduleButton } from './schedule-button'
 import { formatScript, useScriptText } from './script-text'
 import { ThreadsEditor, type StoredItem } from './threads-editor'
-import { magicLayersAction } from './layer-actions'
+import { magicLayersAction, slideLayerStateAction } from './layer-actions'
 import { MagicLayersDialog, type MagicResult } from './layer-editor-magic'
 import { saveBeforeNavigation, useSaveBeforeNavigation } from './use-save-before-navigation'
 import { useQueryClient } from '@tanstack/react-query'
@@ -68,6 +68,9 @@ import { createSaveQueue } from './save-queue'
 const LayerEditor = dynamic(() => import('./layer-editor').then((module) => module.LayerEditor), { ssr: false })
 const MAX_MEDIA = 10
 const AUTOSAVE_MS = 1000
+/** Pisah ajaib made ahead takes about a minute; a click while the worker has the slide waits this long for it. */
+const AUTO_LAYERS_POLL_MS = 3000
+const AUTO_LAYERS_WAIT_MS = 120_000
 const EDITABLE_STATUSES = new Set(['draft', 'scheduled', 'failed', 'cancelled'])
 
 
@@ -174,7 +177,7 @@ export function ContentEditor({
 
   const FAILED = t('message4')
 
-  const contentCost = (slides: number) => TASK_CREDITS.content + slides * TASK_CREDITS.image
+  const contentCost = (slides: number) => totalContentCost(slides, TASK_CREDITS)
   const router = useRouter()
   const queryClient = useQueryClient()
   const scope = useEditorScope()
@@ -390,6 +393,7 @@ export function ContentEditor({
   }
 
   function movePhoto(index: number, offset: -1 | 1) {
+    if (index < 0 || index >= media.length || index + offset < 0 || index + offset >= media.length) return
     const next = [...media]
     ;[next[index], next[index + offset]] = [next[index + offset], next[index]]
     change({ media: next })
@@ -439,6 +443,34 @@ export function ContentEditor({
     setNotice(null)
     // The editor replaces this slide on Simpan: the post's own edits go first.
     if (await flush()) setLayerSlide(assetId)
+  }
+
+  /**
+   * ✨ Pisah ajaib: a new AI slide is split ahead by the worker, so this mostly opens the editor at once; while the
+   * worker still has the slide it waits for it (about a minute at most), and a flat slide gets the dialog.
+   */
+  async function startMagic(assetId: string) {
+    if (!post) return
+    setNotice(null)
+    const state = () => slideLayerStateAction({ postId: post.id, assetId }).catch(() => 'none' as const)
+    let current = await state()
+    if (current === 'preparing') {
+      const slide = slideOf(assetId)?.number ?? 1
+      setBusy(layerText('autoBusy', { slide }))
+      for (let waited = 0; current === 'preparing' && waited < AUTO_LAYERS_WAIT_MS; waited += AUTO_LAYERS_POLL_MS) {
+        await new Promise((done) => window.setTimeout(done, AUTO_LAYERS_POLL_MS))
+        current = await state()
+      }
+      setBusy(null)
+    }
+    if (current === 'layered') {
+      router.refresh()
+      await openLayerEditor(assetId)
+    } else if (current === 'preparing') {
+      setNotice({ tone: 'error', text: layerText('autoSlow') })
+    } else {
+      setMagicSlide(assetId)
+    }
   }
 
   async function runMagic(splitObject: boolean): Promise<MagicResult> {
@@ -848,7 +880,7 @@ export function ContentEditor({
             onAdd={canAdd ? openPicker : undefined}
             maxSlides={MAX_MEDIA}
             onEditDesign={post ? (assetId) => void openLayerEditor(assetId) : undefined}
-            onMagicLayers={post ? (assetId) => { setNotice(null); setMagicSlide(assetId) } : undefined}
+            onMagicLayers={post ? (assetId) => void startMagic(assetId) : undefined}
             empty={
               job?.kind === 'content' && jobPending ? (
                 <GenerationProgress phase="writing" footer={t('message50')} />
@@ -977,13 +1009,13 @@ export function ContentEditor({
           slide={layerTarget.number}
           slides={media}
           onSlideChange={setLayerSlide}
+          onSlideMove={editable ? movePhoto : undefined}
           onFlush={flush}
           onClose={() => setLayerSlide(null)}
           billing={{ rate: TASK_CREDITS.magic_layers, planCredits, credits, trial }}
           onMagicLayers={() => {
             setLayerSlide(null)
-            setNotice(null)
-            setMagicSlide(layerTarget.media.assetId)
+            void startMagic(layerTarget.media.assetId)
           }}
         />
       )}

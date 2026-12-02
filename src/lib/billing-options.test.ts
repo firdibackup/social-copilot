@@ -21,10 +21,11 @@ describe('magic layer units', () => {
 })
 
 describe('contentCost', () => {
-  it('charges the caption and plan once plus 20 credits for every slide image', () => {
-    expect(contentCost(1)).toBe(23)
-    expect(contentCost(3)).toBe(63)
-    expect(contentCost(10)).toBe(203)
+  it('charges the caption and plan once plus every slide image and its Pisah ajaib (20 + 5 × 10 credits)', () => {
+    expect(contentCost(1)).toBe(73)
+    expect(contentCost(3)).toBe(213)
+    expect(contentCost(5)).toBe(353)
+    expect(contentCost(10)).toBe(703)
   })
 })
 

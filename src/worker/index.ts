@@ -10,6 +10,7 @@ import { claimDueStory } from '@/lib/post-stories'
 import { claimDueThreads } from '@/lib/post-threads'
 import { claimDuePost } from '@/lib/posts'
 import { processSlide } from '@/lib/slide-generation'
+import { claimSlideLayerJob, processSlideLayerJob } from '@/lib/slide-layer-jobs'
 import { claimNextSlide } from '@/lib/slides'
 import { refreshExpiringThreadsTokens } from '@/lib/threads-connection'
 import { processPost } from './publish'
@@ -28,6 +29,8 @@ const CHAT_IDLE_MS = 1_000
 /** A brand's writing reference is found once; the queue is rarely busy. */
 const EDITORIAL_IDLE_MS = 15_000
 const CHAT_SLOTS = 3
+/** Pisah ajaib made ahead for new slides, beside the slide slots so it never slows a post down; a split takes about a minute. */
+const LAYER_SLOTS = 2
 
 let stopping = false
 const wakers = new Set<() => void>()
@@ -158,6 +161,21 @@ async function editorialLoop(): Promise<void> {
   }
 }
 
+async function layerLoop(): Promise<void> {
+  while (!stopping) {
+    try {
+      const job = await claimSlideLayerJob()
+      if (job) {
+        await processSlideLayerJob(job)
+        continue
+      }
+    } catch (error) {
+      console.error('[worker] siklus pisah ajaib otomatis gagal:', describeError(error))
+    }
+    await sleep(SLIDE_IDLE_MS)
+  }
+}
+
 /** Mimo's answers: several at once, since an answer mostly waits on the AI. */
 async function chatLoop(): Promise<void> {
   while (!stopping) {
@@ -175,11 +193,12 @@ async function chatLoop(): Promise<void> {
 }
 
 async function main(): Promise<void> {
-  console.log(`[worker] berjalan: draft/skrip dicek setiap 3 detik, publish Instagram, Story, dan Threads setiap 5 detik, slide AI ${SLIDE_SLOTS} sekaligus, chat Mimo ${CHAT_SLOTS} sekaligus`)
+  console.log(`[worker] berjalan: draft/skrip dicek setiap 3 detik, publish Instagram, Story, dan Threads setiap 5 detik, slide AI ${SLIDE_SLOTS} sekaligus, pisah ajaib otomatis ${LAYER_SLOTS} sekaligus, chat Mimo ${CHAT_SLOTS} sekaligus`)
   await Promise.all([
     billingLoop(), contentLoop(), publishLoop(), storyLoop(), threadsLoop(), tokenLoop(), editorialLoop(),
     ...Array.from({ length: SLIDE_SLOTS }, slideLoop),
     ...Array.from({ length: CHAT_SLOTS }, chatLoop),
+    ...Array.from({ length: LAYER_SLOTS }, layerLoop),
   ])
   console.log('[worker] berhenti')
 }
