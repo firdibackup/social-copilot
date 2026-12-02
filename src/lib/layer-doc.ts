@@ -75,6 +75,9 @@ export interface ImageLayer extends Box, LayerFlags {
   crop?: ImageCrop
   /** Brightness, contrast, saturation and blur; absent means none. */
   adjust?: ImageAdjust
+  /** Mirrored left to right / top to bottom; absent means not. */
+  flipX?: true
+  flipY?: true
 }
 
 export interface ShapeLayer extends Box, LayerFlags {
@@ -172,7 +175,7 @@ const BOX_KEYS = ['id', 'x', 'y', 'w', 'h', 'kind', 'name', 'rotation', 'locked'
 const TEXT_FLAGS = ['italic', 'underline', 'uppercase', 'shadow'] as const
 const TEXT_KEYS = new Set([...BOX_KEYS, 'text', 'font', 'size', 'weight', 'color', 'align', 'lineHeight',
   ...TEXT_FLAGS, 'letterSpacing', 'opacity', 'gradient'])
-const IMAGE_KEYS = new Set([...BOX_KEYS, 'assetId', 'role', 'opacity', 'crop', 'adjust'])
+const IMAGE_KEYS = new Set([...BOX_KEYS, 'assetId', 'role', 'opacity', 'crop', 'adjust', 'flipX', 'flipY'])
 const SHAPE_KEYS = new Set([...BOX_KEYS, 'shape', 'color', 'radius', 'strokeColor', 'strokeWidth', 'dash', 'opacity', 'gradient'])
 const PATH_KEYS = new Set([...BOX_KEYS, 'points', 'closed', 'color', 'fill', 'strokeColor', 'strokeWidth', 'dash', 'opacity', 'gradient'])
 const FRAME_KEYS = new Set([...BOX_KEYS, 'shape', 'assetId', 'crop', 'color', 'radius', 'strokeColor', 'strokeWidth', 'opacity'])
@@ -280,8 +283,10 @@ function parseLayer(value: unknown, width: number, height: number): Layer | null
     if (crop === null) return null
     const adjust = value.adjust === undefined ? undefined : parseImageAdjust(value.adjust)
     if (adjust === null) return null
+    if ((value.flipX !== undefined && typeof value.flipX !== 'boolean') || (value.flipY !== undefined && typeof value.flipY !== 'boolean')) return null
     return { ...box, kind: 'image', assetId: value.assetId.toLowerCase(), role: value.role as ImageRole, ...extra,
-      ...(crop ? { crop } : {}), ...(adjust && !isNeutralAdjust(adjust) ? { adjust } : {}) }
+      ...(crop ? { crop } : {}), ...(adjust && !isNeutralAdjust(adjust) ? { adjust } : {}),
+      ...(value.flipX ? { flipX: true } : {}), ...(value.flipY ? { flipY: true } : {}) }
   }
   if (value.kind === 'frame') {
     if (!onlyKeys(value, FRAME_KEYS) || !isShapeKind(value.shape) || isLineKind(value.shape)) return null

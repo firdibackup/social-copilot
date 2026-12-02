@@ -2,7 +2,7 @@
 
 import { useLocale, useTranslations } from 'next-intl'
 import {
-  ArrowDownToLine, ClipboardPaste, Crop, Scissors, ArrowUpToLine, Bold, CaseUpper, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Flag, Image as ImageIcon, ImagePlus,
+  ArrowDownToLine, ClipboardPaste, Crop, Scissors, ArrowUpToLine, Bold, CaseUpper, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Flag, FlipHorizontal2, FlipVertical2, Image as ImageIcon, ImagePlus,
   Italic, LoaderCircle, Redo2, RotateCcw, Sparkles, Stamp, TextAlignCenter, TextAlignEnd, TextAlignStart, Trash2, TriangleAlert, Type,
   Underline, Undo2, Upload, X, Shapes, Copy, LockKeyhole, EyeOff, Frame as FrameIcon, ImageMinus, Layers, Move, Replace,
   AlignStartVertical, AlignCenterVertical, AlignEndVertical, AlignStartHorizontal, AlignCenterHorizontal, AlignEndHorizontal,
@@ -1925,6 +1925,23 @@ function LayerPanel({
                 <span className="truncate">{t('split.button')}</span>
               </button>
             )}
+          </div>
+          <div role="group" aria-labelledby="image-flip-label" className="grid min-w-0 grid-cols-2 gap-x-2">
+            <span id="image-flip-label" className={`${LABEL} col-span-2`}>{t('flip.label')}</span>
+            {(['flipX', 'flipY'] as const).map((axis) => (
+              <button key={axis} type="button" aria-pressed={Boolean(layer[axis])}
+                aria-label={t(axis === 'flipX' ? 'flip.horizontal' : 'flip.vertical')}
+                onClick={() => onChange((current) => {
+                  if (current.kind !== 'image') return current
+                  const next: ImageLayer = { ...current, [axis]: true }
+                  if (current[axis]) delete next[axis]
+                  return next
+                })}
+                className={`${layer[axis] ? CHIP_ON : CHIP} min-w-0`}>
+                {axis === 'flipX' ? <FlipHorizontal2 size={15} aria-hidden="true" className="shrink-0" /> : <FlipVertical2 size={15} aria-hidden="true" className="shrink-0" />}
+                <span aria-hidden="true" className="truncate">{t(axis === 'flipX' ? 'flip.horizontalShort' : 'flip.verticalShort')}</span>
+              </button>
+            ))}
           </div>
           <p className="text-[11px] leading-relaxed text-ink-soft">{t('imageResizeHint')}</p>
           <OpacitySlider value={layer.opacity ?? 1} onChange={setOpacity} />

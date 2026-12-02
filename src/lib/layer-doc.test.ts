@@ -406,3 +406,13 @@ describe('docColors', () => {
     expect(docColors({ v: 1, width: 1080, height: 1350, layers } as LayerDoc)).toEqual(['#FFFFFF', '#112233', '#ABCDEF', '#000000'])
   })
 })
+
+describe('image flip', () => {
+  it('keeps a flip only when on and refuses anything but a boolean', () => {
+    const image = { id: 'i1', kind: 'image', assetId: ASSET, role: 'upload', x: 0, y: 0, w: 100, h: 50 }
+    const read = (extra: object) => parseLayerDoc(doc([{ ...image, ...extra }]))
+    expect(read({ flipX: true, flipY: false })).toMatchObject({ doc: { layers: [{ flipX: true }] } })
+    expect('doc' in read({ flipY: false }) && 'flipY' in (read({ flipY: false }) as { doc: LayerDoc }).doc.layers[0]).toBe(false)
+    expect(read({ flipX: 'yes' })).toEqual({ error: 'layer' })
+  })
+})

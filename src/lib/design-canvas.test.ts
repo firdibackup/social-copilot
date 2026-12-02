@@ -83,6 +83,15 @@ describe('design crop and gradients', () => {
     expect(photo).toEqual(['drawImage', images.get(asset)!.image, 100, 100, 200, 100, 0, 0, 300, 50])
   })
 
+  it('mirrors a flipped image inside its own box', () => {
+    const calls = draw([{ id: 'i', kind: 'image', assetId: asset, role: 'upload', x: 10, y: 20, w: 300, h: 50, flipX: true }])
+    const at = calls.findLastIndex((call) => call[0] === 'drawImage')
+    expect(calls.slice(at - 2, at + 2)).toEqual([['translate', 300, 0], ['scale', -1, 1],
+      ['drawImage', images.get(asset)!.image, 0, 0, 400, 200, 0, 0, 300, 50], ['restore']])
+    const plain = draw([{ id: 'i', kind: 'image', assetId: asset, role: 'upload', x: 10, y: 20, w: 300, h: 50 }])
+    expect(plain.filter((call) => call[0] === 'scale' && call[1] === -1)).toEqual([])
+  })
+
   it('lays a layer gradient out exactly as layer-canvas does, for every angle and radial', () => {
     for (const angle of [0, 45, 90, 135, 180, 225, 270, 315, -30]) {
       for (const kind of ['linear', 'radial'] as const) {
