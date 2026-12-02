@@ -270,6 +270,9 @@ export function TemplateGallery({ packs, style, single, initial, onDone }: {
   const [shownStyle, setStyle] = useState<DesignStyleId | ''>(style)
   const [picked, setPicked] = useState<string[]>(initial)
   const shown = usePackFilter(packs, query, shownStyle)
+  // A search looks in one style only while a style is picked: say how many packs of the other styles match.
+  const everywhere = usePackFilter(packs, query, '')
+  const elsewhere = query.trim() && shownStyle ? everywhere.length - shown.length : 0
   const counts = useMemo(() => Object.fromEntries(DESIGN_STYLE_IDS.map((id) => [id, packs.filter((pack) => pack.style === id).length])), [packs])
 
   function toggle(reference: string) {
@@ -304,7 +307,14 @@ export function TemplateGallery({ packs, style, single, initial, onDone }: {
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto p-5 [scrollbar-width:thin]">
         {shown.length === 0 && <p className="text-sm text-ink-muted">{t('noTemplates')}</p>}
-        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        {elsewhere > 0 && (
+          <button type="button" onClick={() => setStyle('')}
+            className="mb-4 rounded-full border border-accent/40 bg-accent-soft/50 px-3 py-1.5 text-xs font-medium text-accent transition-colors hover:border-accent">
+            {t('searchAllStyles', { count: elsewhere })}
+          </button>
+        )}
+        {/* One column of minmax(0, 1fr) on a phone: an auto column grew to a title's full width and cut the card off. */}
+        <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {shown.map((pack) => {
             const reference = packReference(pack.id)
             const selected = picked.includes(reference)

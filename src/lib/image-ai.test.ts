@@ -443,6 +443,26 @@ describe('drawImage', () => {
     expect(withProduct.prompt).not.toContain('No photographs')
   })
 
+  it('holds an inner slide to its template\'s composition, big step number included, as tightly as the cover', async () => {
+    vi.mocked(loadTemplateImage).mockResolvedValue({ dataUrl: exampleFile('bold'), photo: false, marks: [] })
+
+    const prompt = (await drawImage(USER, ACCOUNT, { ...INPUT, example: 'bold', slide: { index: 3, count: 5, role: 'isi' } })).prompt
+    const recipe = buildImagePrompt({ ...INPUT, slide: { index: 3, count: 5, role: 'isi' } }, BRAND, [])
+
+    // "No big hook title" took a template's big "01" away; "make the photo smaller" turned a photo grid into a column.
+    expect(prompt).not.toContain('Do not make it look like a cover')
+    expect(prompt).toContain('Keep the template\'s composition for this slide exactly')
+    expect(prompt).toContain('never change the composition to make room')
+    expect(prompt).not.toContain('make the photo or graphic smaller')
+    expect(prompt).toContain('draw "02" in its place and style')
+    expect(prompt).toContain('at least 7% of the slide\'s width away from each edge')
+    expect(recipe).toContain('Do not make it look like a cover')
+    expect(recipe).not.toContain('Keep the template\'s composition')
+
+    vi.mocked(loadTemplateImage).mockResolvedValue({ dataUrl: exampleFile('bold'), photo: false, marks: [{ kind: 'number', at: 'top-right', format: 'padded' }] })
+    expect((await drawImage(USER, ACCOUNT, { ...INPUT, example: 'bold', slide: inner })).prompt).not.toContain('big step or point number')
+  })
+
   it('lets the model judge photos from an owner reference it cannot read, never over the owner\'s own photo', async () => {
     const reference = await drawImage(USER, ACCOUNT, { ...INPUT, referenceImageId: REFERENCE_IMAGE_ID, slide: inner })
     const read = await drawImage(USER, ACCOUNT, { ...INPUT, example: 'foto', slide: inner })

@@ -343,7 +343,8 @@
     "remove": "Keluarkan dari acuan",
     "usePacks": "Pakai {count} paket",
     "summary": "{count} acuan · {mode}",
-    "searchHint": "Cari: kopi, properti, skincare, promo…"
+    "searchHint": "Cari: kopi, properti, skincare, promo…",
+    "searchAllStyles": "{count} paket cocok di gaya lain · Cari di semua gaya"
   },
   "referencePicker": {
     "message1": "Referensi belum bisa dimuat. Coba lagi.",
