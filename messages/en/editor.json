@@ -952,6 +952,8 @@
       "stepFinish": "Preparing layers…",
       "wait": "Usually under a minute. Don't close this page."
     },
+    "autoBusy": "Preparing magic split for slide {slide}…",
+    "autoSlow": "Magic split for this slide is still being prepared. Try again in a moment.",
     "magicBusy": "Magic split on slide {slide}…",
     "weight": "Weight",
     "weights": {

@@ -952,6 +952,8 @@
       "stepFinish": "Menyiapkan lapisan…",
       "wait": "Biasanya kurang dari semenit. Jangan tutup halaman ini."
     },
+    "autoBusy": "Menyiapkan Pisah ajaib slide {slide}…",
+    "autoSlow": "Pisah ajaib slide ini masih disiapkan. Coba lagi sebentar lagi.",
     "magicBusy": "Pisah ajaib slide {slide}…",
     "weight": "Ketebalan",
     "weights": {
