@@ -1,7 +1,26 @@
 import { describe, expect, it } from 'vitest'
-import { crc32, slideFileName, zipStore } from './zip-store'
+import { activeSlideSource, crc32, slideFileName, zipStore } from './zip-store'
 
 const bytes = (text: string) => new TextEncoder().encode(text)
+
+describe('activeSlideSource (open slide in the ZIP)', () => {
+  it('uses the restorable draft while Pulihkan is shown and nothing newer was edited (QA 2026-12-02)', () => {
+    expect(activeSlideSource({ readOnly: false, edited: false, pendingDraft: true })).toEqual({ from: 'draft', draft: true })
+  })
+
+  it('keeps the canvas when the user edited after the draft was found', () => {
+    expect(activeSlideSource({ readOnly: false, edited: true, pendingDraft: true })).toEqual({ from: 'canvas', draft: true })
+  })
+
+  it('marks canvas edits as -draf and a clean canvas as saved', () => {
+    expect(activeSlideSource({ readOnly: false, edited: true, pendingDraft: false })).toEqual({ from: 'canvas', draft: true })
+    expect(activeSlideSource({ readOnly: false, edited: false, pendingDraft: false })).toEqual({ from: 'canvas', draft: false })
+  })
+
+  it('never uses a draft in view-only mode', () => {
+    expect(activeSlideSource({ readOnly: true, edited: false, pendingDraft: true })).toEqual({ from: 'canvas', draft: false })
+  })
+})
 
 describe('zipStore', () => {
   it('computes the standard CRC-32', () => {

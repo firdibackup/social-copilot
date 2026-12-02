@@ -8,6 +8,17 @@ export interface ZipEntry { name: string; data: Uint8Array }
 export const slideFileName = (number: string, ext: string, draft: boolean) =>
   `carousely-slide-${number}${draft ? '-draf' : ''}.${ext}`
 
+/**
+ * Where the open slide's ZIP image comes from. A restorable draft (Pulihkan still shown) wins over the saved view,
+ * unless the user has edited the canvas since; read-only slides always export what is on the canvas.
+ */
+export function activeSlideSource(state: { readOnly: boolean; edited: boolean; pendingDraft: boolean }):
+  { from: 'canvas' | 'draft'; draft: boolean } {
+  if (state.readOnly) return { from: 'canvas', draft: false }
+  if (!state.edited && state.pendingDraft) return { from: 'draft', draft: true }
+  return { from: 'canvas', draft: state.edited }
+}
+
 const CRC_TABLE = (() => {
   const table = new Uint32Array(256)
   for (let n = 0; n < 256; n++) {
