@@ -85,7 +85,7 @@ const REFERENCE_RULES =
  * for a photo, which the model then set behind the text. The owner's own photo or attachment still shows.
  */
 const NO_PHOTO_RULES =
-  'No photographs: the chosen template uses no photo, so neither does this slide. No photographic background, person, product shot or realistic scene, even where the scene describes one; this overrides the scene. Show its idea only with the template\'s own means: type, flat colour areas, shapes, lines and simple icons.'
+  'No photographs: the chosen template uses no photo, so neither does this slide. No photographic background, person, product shot or realistic scene, even where the scene describes one; this overrides the scene. Show its idea only with the template\'s own means: type, flat colour areas, shapes and lines, and icons or illustrations only where the template has them; a template of type alone gets type alone.'
 
 const ownPhoto = (images: PromptImage[]) => images.some((image) => image.kind === 'product' || image.kind === 'attachment')
 
@@ -176,11 +176,16 @@ export const TYPOGRAPHY_RULES = [
   'Clear hierarchy with generous line spacing, and at least 8% margin from every edge.',
 ].join(' ')
 
+/** Templates often set text close to the edge, which Instagram's crop and phone corners then cut. */
+const SAFE_MARGIN =
+  'Safe area: keep every letter at least 7% of the slide\'s width away from each edge (top, bottom, left and right), even where the design sets its text closer; move the text inwards, not the design.'
+
 /** TYPOGRAPHY_RULES for a slide that follows a chosen design: where and how text sits is the design's. */
 const CHOSEN_TYPOGRAPHY_RULES = [
   'Typography: crisp and professional; draw the fonts at their normal proportions, never condensed, squashed or distorted.',
   'Keep every word legible at phone size: where the design sets text over a photo, keep that placement and give the text enough contrast with the photo behind it.',
-  'No effects on letters that the design does not have; at least 6% margin from every edge.',
+  'No effects on letters that the design does not have.',
+  SAFE_MARGIN,
 ].join(' ')
 
 /**
@@ -206,6 +211,26 @@ const TEXT_DESIGN_RULES = [
 /** The image model otherwise shortens text to fit the space a big photo leaves. */
 const TEXT_IN_FULL =
   'Every word of the text must appear in full and spelled exactly as given: never abbreviate, shorten, paraphrase or leave out words. Give the text the room it needs; when space is tight, make the photo or graphic smaller, never the text.'
+
+/**
+ * TEXT_IN_FULL for a slide that takes its layout from a chosen design: making room by shrinking the photos turned a
+ * template's photo grid into a text column, so the text fits the design instead.
+ */
+const TEXT_IN_DESIGN =
+  'Every word of the text must appear in full and spelled exactly as given: never abbreviate, shorten, paraphrase or leave out words. Fit it into the design\'s own text areas: where it is longer than the design\'s text, set it smaller or spread it over the design\'s text places; never change the composition to make room.'
+
+/**
+ * The inner slides and the CTA came out as a generic text slide although their template has a photo grid or a big
+ * step number: the cover held to its template, the other slides need the same words.
+ */
+const KEEP_COMPOSITION =
+  'Keep the template\'s composition for this slide exactly: the same arrangement and number of photos, grid cells, panels, big numerals and graphic elements, at the same places and proportions. Change only the words and what the photos or graphics show.'
+
+/** A template's big step number ("01") is part of its design, not of the given text, which forbids other words. */
+const stepNumberRule = (point: number) => {
+  const number = String(point).padStart(2, '0')
+  return `If the template shows a big step or point number as a design element (like "01"), draw "${number}" in its place and style; it is the only text allowed besides the given text.`
+}
 
 const TEXT_LEADS =
   'On this inner slide the text is the main element and takes the larger share of the slide; any photo or product is smaller and supports it.'
@@ -244,8 +269,10 @@ export function buildImagePrompt(
     )
   }
   const role = carousel ? (input.slide?.role ?? null) : null
+  // A design for this slide's role shows its layout; "no big title" would only take its big numerals away.
+  const reference = images.some((image) => givesLayout(image, role))
   if (role) lines.push(ROLE_LINES[role])
-  if (role && role !== 'cover') lines.push(NOT_COVER)
+  if (role && role !== 'cover' && !reference) lines.push(NOT_COVER)
   lines.push(`Scene: ${input.scene}`)
   const context: ImageContext = { role, colors: (brand?.colors.length ?? 0) > 0 }
   lines.push(...images.map((image, index) => describeInputImage(image, index, context)))
@@ -257,8 +284,8 @@ export function buildImagePrompt(
   }
   if (typographicOnly(images)) lines.push(NO_PHOTO_RULES)
   else if (judgesPhotos(images)) lines.push(REFERENCE_PHOTO_RULES)
+  if (reference && role) lines.push(KEEP_COMPOSITION)
 
-  const reference = images.some((image) => givesLayout(image, role))
   // An owner reference is the complete design authority. Admin styles and generic brand visual settings are fallbacks,
   // not ingredients to mix into a design the owner already supplied.
   const style = reference ? null : styleForBrand(brand)
@@ -296,10 +323,13 @@ export function buildImagePrompt(
       )
       lines.push(TEXT_IN_FULL, TEXT_DESIGN_RULES)
     } else {
+      const size = reference ? 'Set it at the sizes the design uses' : 'Make it large'
       lines.push(
-        `Text: render exactly this text and no other words: "${input.headline}".${breaks} Make it large, legible and fully inside the frame.${fonts}`,
+        `Text: render exactly this text and no other words: "${input.headline}".${breaks} ${size}, legible and fully inside the frame.${fonts}`,
       )
-      lines.push(TEXT_IN_FULL)
+      lines.push(reference ? TEXT_IN_DESIGN : TEXT_IN_FULL)
+      // A stamped number takes the template's number place already.
+      if (reference && role === 'isi' && input.slide && !marks.some((mark) => mark.kind === 'number')) lines.push(stepNumberRule(input.slide.index - 1))
       if (role === 'isi' && !ownLayout) lines.push(TEXT_LEADS)
       // A chosen design may set text over a photo: the generic "text on a plain panel" rule would undo its layout.
       lines.push(ruled ? CHOSEN_TYPOGRAPHY_RULES : TYPOGRAPHY_RULES)
