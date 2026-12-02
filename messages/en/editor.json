@@ -343,7 +343,8 @@
     "remove": "Remove from references",
     "usePacks": "Use {count} packs",
     "summary": "{count} references · {mode}",
-    "searchHint": "Search: coffee, property, skincare, promo…"
+    "searchHint": "Search: coffee, property, skincare, promo…",
+    "searchAllStyles": "{count} matching packs in other styles · Search all styles"
   },
   "referencePicker": {
     "message1": "Couldn't load references. Try again.",
