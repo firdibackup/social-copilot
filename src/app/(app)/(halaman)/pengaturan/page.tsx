@@ -18,6 +18,7 @@ import { Notice } from '@/components/notice'
 import { BillingSettings } from './billing-settings'
 import { InactiveConnections } from './inactive-connections'
 import { DeleteAccount } from './delete-account'
+import { settingsView } from './settings-view'
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('settings')
@@ -45,6 +46,7 @@ async function Settings({ searchParams }: PengaturanPageProps) {
     console.error('[pengaturan] cek pembayaran:', describeError(error))
   })
   const [period, onboarded, user] = await Promise.all([getCurrentPeriod(userId), currentOnboarded(userId), currentUser()])
+  const view = settingsView({ paid: period !== null, onboarded })
   return (
     <div className="max-w-2xl space-y-6">
       <header className="space-y-1">
@@ -52,10 +54,10 @@ async function Settings({ searchParams }: PengaturanPageProps) {
         <p className="text-zinc-500">{t('page.plansCreditsAccountConnectionsAndAppPreferences')}</p>
       </header>
       <BillingSettings userId={userId} period={period} params={params} onboarded={onboarded} syncError={syncError} />
-      {!period ? <>
+      {view === 'inactive' ? <>
         <Notice tone="warning">{t('page.yourSubscriptionIsnTActiveYetChoose')}</Notice>
         <InactiveConnections userId={userId} params={params} />
-      </> : !onboarded ? <Notice tone="success">{t('page.yourPlanIsActive')} <Link href="/mulai" className="font-medium underline">{t('page.completeBrandSetup')}</Link>  {t('page.toStartUsingTheDashboard')}</Notice> : <>
+      </> : view === 'setup' ? <Notice tone="success">{t('page.yourPlanIsActive')} <Link href="/mulai" className="font-medium underline">{t('page.completeBrandSetup')}</Link>  {t('page.toStartUsingTheDashboard')}</Notice> : <>
       <Suspense
         fallback={<LoadingState variant="settings" label={t('page.loadingInstagramConnection')} className="rounded-xl border border-zinc-200 p-6" />}
       >
