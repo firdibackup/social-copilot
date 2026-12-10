@@ -1,0 +1,851 @@
+[
+  {
+    "slug": "daftar-dan-kenalan",
+    "collection": "mulai",
+    "order": 1,
+    "title": "Sign up and answer “Get to know you”",
+    "summary": "After this article, your account has a brand and is ready to make its first post.",
+    "minutes": 4,
+    "before": [
+      "An email address you use",
+      "Your brand name and what you do (a few words is enough)",
+      "Your brand’s Instagram username, if you have one"
+    ],
+    "steps": [
+      {
+        "title": "Open carousely.ai.id and sign up",
+        "body": "Open **carousely.ai.id**, click the sign-up button and follow the prompts. Once you are in, you land on the **Get to know you** page.",
+        "image": "daftar-dan-kenalan/1.png",
+        "alt": "The get-to-know-you page after sign-up, first field highlighted"
+      },
+      {
+        "title": "Choose what this Instagram account is for",
+        "body": "Pick one: **Business / shop**, **Service / professional**, **Creator / personal brand**, or **Education / community**. This helps Carousely match the tone and the ideas to you.",
+        "image": "daftar-dan-kenalan/2.png",
+        "alt": "Four account types, one highlighted"
+      },
+      {
+        "title": "Type your brand’s Instagram username",
+        "body": "Type the username in the **Instagram username** field, without the @. Carousely only reads your public profile and posts. You never need to enter your Instagram password.",
+        "image": "daftar-dan-kenalan/3.png",
+        "alt": "Instagram username field highlighted"
+      },
+      {
+        "title": "Check that it is your account",
+        "body": "Carousely shows the account it found. If it is right, click **Yes, that’s it**. If not, click **No, change it** and type again. No Instagram? Click **I don’t have Instagram**.",
+        "image": "daftar-dan-kenalan/4.png",
+        "alt": "Account confirmation card with the Yes button highlighted"
+      },
+      {
+        "title": "Tell us about your brand",
+        "body": "Fill in **Brand name** and, if you like, **About your business**. Two or three sentences is plenty. We use this to write your content.",
+        "image": "daftar-dan-kenalan/5.png",
+        "alt": "Brand name and description fields highlighted"
+      },
+      {
+        "title": "Answer a few short questions",
+        "body": "Choose your goal on social media, the language of your captions (**Indonesian**, **English** or **Mixed**), and how many posts per week. There are no wrong answers. Click **Next** after each question.",
+        "image": "daftar-dan-kenalan/6.png",
+        "alt": "Goal question with the Next button highlighted"
+      },
+      {
+        "title": "Pick a design style and one favourite design",
+        "body": "Choose one of the 8 styles, then the one design you like best. It becomes the starting reference for your fonts and layout. Colours still come from your brand.",
+        "image": "daftar-dan-kenalan/7.png",
+        "alt": "Style showcase with one design selected"
+      },
+      {
+        "title": "Choose your logo and wait for Mimo",
+        "body": "If the logo shown is right, click **Use this**. If not, click **Upload mine**. Mimo then studies your brand. When it is ready, click **Make the first post**.",
+        "image": "daftar-dan-kenalan/8.png",
+        "alt": "Logo screen with Use this highlighted, then the Make the first post screen"
+      }
+    ],
+    "tips": [
+      "You can change every answer later on the **Brand** page.",
+      "The Instagram lookup can take a few seconds. Wait until it finishes before closing the page, so your answers are saved.",
+      "Private accounts work too. Mimo will learn from your name, bio and answers only."
+    ],
+    "related": [
+      "hubungkan-instagram",
+      "kenali-layar-utama"
+    ]
+  },
+  {
+    "slug": "kenali-layar-utama",
+    "collection": "mulai",
+    "order": 2,
+    "title": "Get to know the main screen",
+    "summary": "You know what each menu on the left does and where to see your Instagram status and credits.",
+    "minutes": 3,
+    "before": [
+      "You are signed in at carousely.ai.id"
+    ],
+    "steps": [
+      {
+        "title": "Look at the menu on the left",
+        "body": "The main menu is on the left. On a phone it is the bar at the bottom. Each item opens one page.",
+        "image": "kenali-layar-utama/1.png",
+        "alt": "Left sidebar with all menu items highlighted"
+      },
+      {
+        "title": "Create: where you make content",
+        "body": "**Create** is the main place. You find ideas, make carousels, edit them and schedule them here.",
+        "image": "kenali-layar-utama/2.png",
+        "alt": "Create menu highlighted"
+      },
+      {
+        "title": "Mimo Chat: your AI assistant",
+        "body": "**Mimo Chat** is an assistant that knows your brand. Ask for ideas, ask for a content plan, or ask it to help schedule.",
+        "image": "kenali-layar-utama/3.png",
+        "alt": "Mimo Chat menu highlighted"
+      },
+      {
+        "title": "Calendar: your posting schedule",
+        "body": "**Calendar** shows every scheduled and published post, by month, week or list.",
+        "image": "kenali-layar-utama/4.png",
+        "alt": "Calendar menu highlighted"
+      },
+      {
+        "title": "Inbox: comments and DMs",
+        "body": "**Inbox** is where you read Instagram DMs and comments, and later set up Auto DM.",
+        "image": "kenali-layar-utama/5.png",
+        "alt": "Inbox menu highlighted"
+      },
+      {
+        "title": "Analytics, Assets, Brand and Settings",
+        "body": "**Analytics** shows post performance for the last 90 days. **Assets** keeps your product photos. **Brand** holds your identity and design references. **Settings** is for your account, Instagram and schedule.",
+        "image": "kenali-layar-utama/6.png",
+        "alt": "Analytics, Assets, Brand and Settings highlighted"
+      },
+      {
+        "title": "Check your Instagram status and AI credits",
+        "body": "At the bottom of the left menu you see **Connected accounts** and **AI credits**. If it says **Not connected** or **Reconnect needed**, follow the Connect Instagram article.",
+        "image": "kenali-layar-utama/7.png",
+        "alt": "Instagram status and AI credits highlighted"
+      }
+    ],
+    "tips": [
+      "The **Guide** button brings you back here any time.",
+      "Some pages, like Brand and Calendar, need a connected Instagram."
+    ],
+    "related": [
+      "hubungkan-instagram",
+      "kredit-dan-paket"
+    ]
+  },
+  {
+    "slug": "hubungkan-instagram",
+    "collection": "instagram",
+    "order": 1,
+    "title": "Connect your Instagram account",
+    "summary": "Your Instagram is connected, so Carousely can pull your logo, colours and example posts, then schedule and publish your content.",
+    "minutes": 4,
+    "before": [
+      "A Business or Creator Instagram account (not personal)",
+      "Your Instagram login. Carousely never sees your password"
+    ],
+    "steps": [
+      {
+        "title": "Check your Instagram account type",
+        "body": "Open your Instagram profile. If it has a **Professional dashboard** button, your account is already Business or Creator and you can skip to step 3.",
+        "image": "hubungkan-instagram/1.png",
+        "alt": "Instagram profile with the Professional dashboard button highlighted"
+      },
+      {
+        "title": "If it is personal, switch it first",
+        "body": "In the Instagram app open **Settings › Account type and tools › Switch to professional account**. It is free and can be switched back any time.",
+        "image": "hubungkan-instagram/2.png",
+        "alt": "Switch to professional account menu in the Instagram app"
+      },
+      {
+        "title": "Open Settings in Carousely",
+        "body": "Click **Settings** in the left menu. You will see the Instagram section titled **How to connect Instagram**.",
+        "image": "hubungkan-instagram/3.png",
+        "alt": "Settings menu and the Instagram section highlighted"
+      },
+      {
+        "title": "Click Connect Instagram",
+        "body": "Click the **Connect Instagram** button. You are taken to Instagram’s own page.",
+        "image": "hubungkan-instagram/4.png",
+        "alt": "Connect Instagram button highlighted"
+      },
+      {
+        "title": "Log in and allow every permission",
+        "body": "Log in on Instagram, then **allow every permission it asks for**. If one is left off, scheduling and automatic posting will not work.",
+        "image": "hubungkan-instagram/5.png",
+        "alt": "Instagram permission page with all permissions allowed"
+      },
+      {
+        "title": "Check that the status changed",
+        "body": "You return to Carousely and see **Instagram connected successfully**. In the left menu the status now shows your account name.",
+        "image": "hubungkan-instagram/6.png",
+        "alt": "Success message and account status in the left menu highlighted"
+      }
+    ],
+    "tips": [
+      "Once connected, your logo, colours and example posts come from your account, and the next free post unlocks.",
+      "If it says **Reconnect needed**, repeat steps 3 to 5.",
+      "One Instagram account can connect to only one Carousely account."
+    ],
+    "related": [
+      "masalah-umum",
+      "putuskan-instagram"
+    ]
+  },
+  {
+    "slug": "putuskan-instagram",
+    "collection": "instagram",
+    "order": 2,
+    "title": "Disconnect or switch your Instagram account",
+    "summary": "You know what happens when Instagram is disconnected, and how to connect it again.",
+    "minutes": 2,
+    "before": [
+      "You are signed in and Instagram is connected"
+    ],
+    "steps": [
+      {
+        "title": "Open Settings",
+        "body": "Click **Settings** in the left menu and find the Instagram section.",
+        "image": "putuskan-instagram/1.png",
+        "alt": "Instagram section in Settings highlighted"
+      },
+      {
+        "title": "Click Disconnect",
+        "body": "Click **Disconnect**. Carousely shows what will happen before you continue.",
+        "image": "putuskan-instagram/2.png",
+        "alt": "Disconnect button highlighted"
+      },
+      {
+        "title": "Read the warning",
+        "body": "The Instagram access token is deleted, and so is the Threads connection if there is one. **Scheduled posts become drafts again.** Brand kit, references, Assets and more are hidden for now.",
+        "image": "putuskan-instagram/3.png",
+        "alt": "Confirmation window with the list of effects highlighted"
+      },
+      {
+        "title": "Confirm or cancel",
+        "body": "Click **Disconnect account** to continue, or **Cancel** if you changed your mind.",
+        "image": "putuskan-instagram/4.png",
+        "alt": "Disconnect account and Cancel buttons highlighted"
+      }
+    ],
+    "tips": [
+      "Everything comes back when the same account is connected again.",
+      "If you connect a different Instagram account, the old one is replaced."
+    ],
+    "related": [
+      "hubungkan-instagram"
+    ]
+  },
+  {
+    "slug": "isi-brand-kit",
+    "collection": "brand",
+    "order": 1,
+    "title": "Fill in and check your Brand kit",
+    "summary": "Your brand identity is correct and saved, so the content sounds and looks like you.",
+    "minutes": 4,
+    "before": [
+      "Instagram is connected",
+      "A few minutes to read the AI analysis"
+    ],
+    "steps": [
+      {
+        "title": "Open the Brand page",
+        "body": "Click **Brand** in the left menu. The page has three parts: **design references**, **visuals**, and **strategy and writing**.",
+        "image": "isi-brand-kit/1.png",
+        "alt": "Brand menu and the three Brand tabs highlighted"
+      },
+      {
+        "title": "Wait for the automatic fill",
+        "body": "After Instagram is connected, your profile, logo, colours and design references fill in by themselves within moments. You will see **Preparing your brand…** while it works.",
+        "image": "isi-brand-kit/2.png",
+        "alt": "Preparing your brand message highlighted"
+      },
+      {
+        "title": "Check the visuals",
+        "body": "Check the logo, colours and fonts. Change anything that is off, for example a wrong logo or colours that do not fit.",
+        "image": "isi-brand-kit/3.png",
+        "alt": "Logo, colours and fonts highlighted"
+      },
+      {
+        "title": "Check strategy and writing",
+        "body": "Read the business description, target audience and writing style. **The AI analysis only fills in the form.** Fix anything that is not quite right before saving.",
+        "image": "isi-brand-kit/4.png",
+        "alt": "Strategy and writing form highlighted"
+      },
+      {
+        "title": "Set your weekly posting target",
+        "body": "Enter how many times a week you want to post. This becomes your schedule in Calendar and can be changed any time.",
+        "image": "isi-brand-kit/5.png",
+        "alt": "Posts per week field highlighted"
+      },
+      {
+        "title": "Press Save",
+        "body": "When everything is right, press **Save**. Changes are not saved until you do.",
+        "image": "isi-brand-kit/6.png",
+        "alt": "Save button highlighted"
+      }
+    ],
+    "tips": [
+      "The more complete and correct your Brand, the fewer revisions your content needs.",
+      "Product photos live in **Assets**, not in Design references."
+    ],
+    "related": [
+      "tambah-referensi-desain",
+      "apa-itu-acuan"
+    ]
+  },
+  {
+    "slug": "apa-itu-acuan",
+    "collection": "acuan",
+    "order": 1,
+    "title": "What is a design reference and what is it for?",
+    "summary": "You understand what a reference is, why it matters, and what Carousely copies from it.",
+    "minutes": 2,
+    "before": [],
+    "steps": [
+      {
+        "title": "A reference is a design whose style you want to follow",
+        "body": "Picture showing a designer an example and saying “make mine like this”. That is a reference. It can be an image you upload, a piece of a grid, a carousel from your Instagram, or a post from another account.",
+        "image": "apa-itu-acuan/1.png",
+        "alt": "Example reference card in the Design reference panel"
+      },
+      {
+        "title": "What it follows: layout, background and lettering",
+        "body": "Carousely follows the **layout, background and lettering style** of the reference. **Colours still come from your brand**, so the result looks like yours, not a copy.",
+        "image": "apa-itu-acuan/2.png",
+        "alt": "Reference and result with brand colours"
+      },
+      {
+        "title": "One post uses one whole reference",
+        "body": "Each post uses **1 full reference**: cover, body and CTA come from the same set. That keeps every slide matching.",
+        "image": "apa-itu-acuan/3.png",
+        "alt": "Cover, body and CTA from one set"
+      },
+      {
+        "title": "You may pick more than one",
+        "body": "You can pick several references. Carousely uses them **Random per post**, **In turn**, or **Just one**. Your feed stays varied, and each post stays tidy.",
+        "image": "apa-itu-acuan/4.png",
+        "alt": "The three How to use them options highlighted"
+      },
+      {
+        "title": "No reference works too",
+        "body": "If you pick nothing, click **Make it without a reference**. The AI designs from your Brand kit.",
+        "image": "apa-itu-acuan/5.png",
+        "alt": "Make it without a reference button highlighted"
+      }
+    ],
+    "tips": [
+      "A reference decides **how it looks**, not what it says. Facts, prices and promos still come from your brand.",
+      "Do not use someone else’s images to copy their identity. Use them to learn a style."
+    ],
+    "related": [
+      "tambah-referensi-desain",
+      "pilih-acuan-di-buat"
+    ]
+  },
+  {
+    "slug": "tambah-referensi-desain",
+    "collection": "acuan",
+    "order": 2,
+    "title": "Add a design reference",
+    "summary": "You have your own reference in Brand, from an upload, a grid or Instagram, with labels set.",
+    "minutes": 4,
+    "before": [
+      "A few example design images on your device, or an Instagram account whose design you like"
+    ],
+    "steps": [
+      {
+        "title": "Open Design references",
+        "body": "Click **Brand** in the left menu, then open **Design references**.",
+        "image": "tambah-referensi-desain/1.png",
+        "alt": "Design references section on the Brand page highlighted"
+      },
+      {
+        "title": "Choose how to add",
+        "body": "There are three ways: **Upload images** from your device, **From grid** to cut a profile screenshot or moodboard into several references, and **From @** to pull posts from an Instagram account.",
+        "image": "tambah-referensi-desain/2.png",
+        "alt": "Three buttons: Upload images, From grid, From @"
+      },
+      {
+        "title": "Upload or pick the images",
+        "body": "Choose files or type an Instagram username. Wait until the upload finishes. A format that will not open? Convert it to JPG or PNG first.",
+        "image": "tambah-referensi-desain/3.png",
+        "alt": "Upload progress or the list of Instagram posts"
+      },
+      {
+        "title": "Set a label for each image",
+        "body": "Choose a **Label**: **Cover**, **Body**, **CTA** or **General**. The label decides which slide follows that image. **General** is borrowed by slides that have no matching reference.",
+        "image": "tambah-referensi-desain/4.png",
+        "alt": "Label choice on each reference card highlighted"
+      },
+      {
+        "title": "Combine them into one reference (optional)",
+        "body": "If the images are one carousel, click **Create 1 reference** so cover, body and CTA stay matching.",
+        "image": "tambah-referensi-desain/5.png",
+        "alt": "Create 1 reference button highlighted"
+      },
+      {
+        "title": "Check the result",
+        "body": "Your reference appears in the list. It is also available in the **Reference** panel when you create content.",
+        "image": "tambah-referensi-desain/6.png",
+        "alt": "List of added references"
+      }
+    ],
+    "tips": [
+      "AI category detection is optional and uses a few credits.",
+      "If the gallery is full, delete old references first.",
+      "One reference has a limit on pieces. If you go over, split it into two."
+    ],
+    "related": [
+      "apa-itu-acuan",
+      "pilih-acuan-di-buat"
+    ]
+  },
+  {
+    "slug": "pilih-acuan-di-buat",
+    "collection": "acuan",
+    "order": 3,
+    "title": "Choose a reference on the Create page",
+    "summary": "You choose one or several references and how to use them before making content.",
+    "minutes": 4,
+    "before": [
+      "You know what a reference is (see the previous article)"
+    ],
+    "steps": [
+      {
+        "title": "Open the Create page",
+        "body": "Click **Create** in the left menu. The **Design reference** panel sits beside the editor. On a small screen it is a **Reference:** chip you can tap.",
+        "image": "pilih-acuan-di-buat/1.png",
+        "alt": "Design reference panel on the Create page highlighted"
+      },
+      {
+        "title": "See the starting references",
+        "body": "The first time you open it, the panel holds your Instagram carousels (**Your Instagram**) and the pack you picked at sign-up. If neither exists, a pack matching your brand style is used.",
+        "image": "pilih-acuan-di-buat/2.png",
+        "alt": "List of starting references"
+      },
+      {
+        "title": "Pick one or several",
+        "body": "Tick the references you want. The **selected** label shows how many. Each post still uses **1 whole reference**.",
+        "image": "pilih-acuan-di-buat/3.png",
+        "alt": "Ticked references and the selected count highlighted"
+      },
+      {
+        "title": "Choose How to use them",
+        "body": "Under **How to use them**, pick **Random per post**, **In turn** or **Just one**.",
+        "image": "pilih-acuan-di-buat/4.png",
+        "alt": "The three How to use them options highlighted"
+      },
+      {
+        "title": "Search Carousely templates",
+        "body": "Click **Carousely template gallery** to open many full packs (cover, body and CTA) in 8 styles. Type a word in **Search templates**, such as coffee, property, skincare or promo, then pick a pack and click **Use packs**.",
+        "image": "pilih-acuan-di-buat/5.png",
+        "alt": "Template gallery with the search box and style chips"
+      },
+      {
+        "title": "Add your own reference",
+        "body": "Click **Add a reference** to upload images, use a grid, or pull from an Instagram account.",
+        "image": "pilih-acuan-di-buat/6.png",
+        "alt": "Add a reference button highlighted"
+      }
+    ],
+    "tips": [
+      "Your choice is saved per account in this browser.",
+      "If a search finds nothing, try **Search all styles**."
+    ],
+    "related": [
+      "apa-itu-acuan",
+      "tambah-referensi-desain",
+      "cari-ide-dan-skrip"
+    ]
+  },
+  {
+    "slug": "cari-ide-dan-skrip",
+    "collection": "buat-konten",
+    "order": 1,
+    "title": "Make your first carousel: from Find ideas to done",
+    "summary": "You have one complete Instagram carousel with a script, images and caption.",
+    "minutes": 5,
+    "before": [
+      "Your Brand is filled in",
+      "AI credits or free posts available"
+    ],
+    "steps": [
+      {
+        "title": "Open the Create page",
+        "body": "Click **Create** in the left menu. On the left is the **Content list** with drafts, finished content and **Ideas**.",
+        "image": "cari-ide-dan-skrip/1.png",
+        "alt": "Create page with the Content list highlighted"
+      },
+      {
+        "title": "Click Find ideas",
+        "body": "Click **Find ideas**. Mimo writes **5 complete ideas with scripts** from your Brand. Wait until **Script ready** appears.",
+        "image": "cari-ide-dan-skrip/2.png",
+        "alt": "Find ideas button and the Ideas list highlighted"
+      },
+      {
+        "title": "Choose one idea",
+        "body": "Click the idea that fits best. If you do not like it, click **Delete idea**. You can also write your own topic.",
+        "image": "cari-ide-dan-skrip/3.png",
+        "alt": "One idea selected and the Delete idea button"
+      },
+      {
+        "title": "Read the slide script",
+        "body": "The script has several slides: a **hook** (the opener that grabs attention), the body, and a **CTA** (the call to action). Check the numbers and facts. Fix anything that is not quite right.",
+        "image": "cari-ide-dan-skrip/4.png",
+        "alt": "Slide script with Hook, Body and CTA labels highlighted"
+      },
+      {
+        "title": "Choose a design reference",
+        "body": "Look at the **Design reference** panel beside it and make sure the reference fits. See the article *Choose a reference on the Create page* if needed.",
+        "image": "cari-ide-dan-skrip/5.png",
+        "alt": "Design reference panel highlighted"
+      },
+      {
+        "title": "Make the images",
+        "body": "Click the button that makes the images. While it runs you will see **generating**. You do not have to wait on this page.",
+        "image": "cari-ide-dan-skrip/6.png",
+        "alt": "Make images button and the generating label highlighted"
+      },
+      {
+        "title": "Check the slides and caption",
+        "body": "Each slide appears as an image. Check the text and the look. If needed, change it with **Edit design** or ask the AI for a revision.",
+        "image": "cari-ide-dan-skrip/7.png",
+        "alt": "Finished slides and caption highlighted"
+      }
+    ],
+    "tips": [
+      "Always re-read the text on AI slides. Check numbers, prices and claims before posting.",
+      "If the script is ready but the images are not, you cannot schedule it yet.",
+      "Want many posts at once? Ask Mimo for a bulk content plan."
+    ],
+    "related": [
+      "pilih-acuan-di-buat",
+      "edit-slide-dan-pisah-ajaib",
+      "jadwalkan-posting"
+    ]
+  },
+  {
+    "slug": "edit-slide-dan-pisah-ajaib",
+    "collection": "editor",
+    "order": 1,
+    "title": "Edit a slide and use Magic split",
+    "summary": "You can change text, photos and objects on a slide like in an ordinary design editor.",
+    "minutes": 5,
+    "before": [
+      "A carousel already made on the Create page"
+    ],
+    "steps": [
+      {
+        "title": "Open the content to edit",
+        "body": "On the **Create** page, click a post in the **Content list**, then click the slide you want to change.",
+        "image": "edit-slide-dan-pisah-ajaib/1.png",
+        "alt": "Selected slide on the Create page highlighted"
+      },
+      {
+        "title": "Go to Edit design",
+        "body": "Click **Edit design**. The editor opens with your slide in the middle and the tools beside it.",
+        "image": "edit-slide-dan-pisah-ajaib/2.png",
+        "alt": "Edit design button and the editor highlighted"
+      },
+      {
+        "title": "Change text, colour or photo",
+        "body": "Click part of the slide to select it, then change it. Under each colour picker are **your brand colours**, usable in one tap. You can also flip an image.",
+        "image": "edit-slide-dan-pisah-ajaib/3.png",
+        "alt": "Colour picker with brand colours highlighted"
+      },
+      {
+        "title": "Use Magic split",
+        "body": "On a slide that is one whole picture, click the ✨ **Magic split** button. The AI separates **text, pictures and the main object** into layers you can move and edit one by one.",
+        "image": "edit-slide-dan-pisah-ajaib/4.png",
+        "alt": "Magic split ✨ button highlighted"
+      },
+      {
+        "title": "Wait, or start editing",
+        "body": "A new AI slide is usually split ahead in the background, so the editor opens straight away with the layers ready. If it is still working, you see **Preparing Magic split…**.",
+        "image": "edit-slide-dan-pisah-ajaib/5.png",
+        "alt": "Preparing Magic split message highlighted"
+      },
+      {
+        "title": "Save and download",
+        "body": "Save your changes. After that you can download slides as PNG or ZIP.",
+        "image": "edit-slide-dan-pisah-ajaib/6.png",
+        "alt": "Download button highlighted"
+      }
+    ],
+    "tips": [
+      "Magic split uses credits. If it fails or is cancelled, **credits are returned** and the slide is unchanged.",
+      "A slide that is already layered only separates the object from the background.",
+      "Slides in the editor can be reordered from the slide list."
+    ],
+    "related": [
+      "cari-ide-dan-skrip",
+      "kredit-dan-paket"
+    ]
+  },
+  {
+    "slug": "ngobrol-dengan-mimo",
+    "collection": "mimo",
+    "order": 1,
+    "title": "Chat with Mimo and make a content plan",
+    "summary": "You can ask Mimo to find ideas, make a bulk content plan and schedule it.",
+    "minutes": 4,
+    "before": [
+      "Your Brand is filled in",
+      "Mimo chat messages available"
+    ],
+    "steps": [
+      {
+        "title": "Open Mimo Chat",
+        "body": "Click **Mimo Chat** in the left menu. Type your message in the chat box at the bottom.",
+        "image": "ngobrol-dengan-mimo/1.png",
+        "alt": "Mimo Chat menu and chat box highlighted"
+      },
+      {
+        "title": "Ask in plain words",
+        "body": "For example: “Make content ideas for this week” or “A 30-day content plan”. Mimo knows your brand, so you do not have to explain from scratch.",
+        "image": "ngobrol-dengan-mimo/2.png",
+        "alt": "Example message in the Mimo chat"
+      },
+      {
+        "title": "Read the plan card",
+        "body": "For a plan with many posts, a **Bulk content plan** card appears with a list of posts. Read it before you approve.",
+        "image": "ngobrol-dengan-mimo/3.png",
+        "alt": "Bulk content plan card highlighted"
+      },
+      {
+        "title": "Approve or cancel",
+        "body": "Click the approval button on the card if it looks right. If not, cancel: you will see **Bulk content plan cancelled**.",
+        "image": "ngobrol-dengan-mimo/4.png",
+        "alt": "Approval and cancel buttons on the card"
+      },
+      {
+        "title": "Continue in Create",
+        "body": "A card marked **Script ready, continue in Create** means the script exists. Open **Create** to make the images.",
+        "image": "ngobrol-dengan-mimo/5.png",
+        "alt": "Card with the Script ready status highlighted"
+      },
+      {
+        "title": "Schedule from Mimo",
+        "body": "Ask Mimo to schedule. The **Schedule content** card shows the drafts that are ready. Pick one and schedule it.",
+        "image": "ngobrol-dengan-mimo/6.png",
+        "alt": "Schedule content card highlighted"
+      }
+    ],
+    "tips": [
+      "A ready script does not mean the images exist. Make the images first before scheduling.",
+      "Mimo chat messages have a daily limit."
+    ],
+    "related": [
+      "cari-ide-dan-skrip",
+      "jadwalkan-posting"
+    ]
+  },
+  {
+    "slug": "jadwalkan-posting",
+    "collection": "jadwal",
+    "order": 1,
+    "title": "Schedule and publish a post",
+    "summary": "Your post is scheduled or published straight to Instagram, and you can check it in Calendar.",
+    "minutes": 4,
+    "before": [
+      "Instagram is connected",
+      "The post has images and a caption"
+    ],
+    "steps": [
+      {
+        "title": "Open the post on the Create page",
+        "body": "Pick the post from the **Content list** on the **Create** page.",
+        "image": "jadwalkan-posting/1.png",
+        "alt": "Post selected in the Content list highlighted"
+      },
+      {
+        "title": "Click Schedule",
+        "body": "Click **Schedule**. Choose **Next available slot** for the quickest time, or **Choose your own date & time**.",
+        "image": "jadwalkan-posting/2.png",
+        "alt": "Schedule button and the two time options highlighted"
+      },
+      {
+        "title": "Pick the date and time",
+        "body": "All times are in **WIB (Asia/Jakarta)**. Pick the date, then the time. Click **Schedule** again to confirm.",
+        "image": "jadwalkan-posting/3.png",
+        "alt": "Date and time picker with the WIB note highlighted"
+      },
+      {
+        "title": "Or publish now",
+        "body": "Click **Publish now** to post right away. The post is sent to the chosen platform and enters the queue.",
+        "image": "jadwalkan-posting/4.png",
+        "alt": "Publish now button highlighted"
+      },
+      {
+        "title": "Check it in Calendar",
+        "body": "Open **Calendar**. The scheduled post appears on its date. Switch the view to **Month**, **Week** or **List**. Statuses: **pending**, **publishing**, **published** or **failed**.",
+        "image": "jadwalkan-posting/5.png",
+        "alt": "Calendar with a scheduled post and the view options highlighted"
+      }
+    ],
+    "tips": [
+      "No free slot yet? Set slots in **Settings** or in **Calendar**.",
+      "A time in the past cannot be used. Pick another time or **Publish now**.",
+      "A post that is already published is not removed from Instagram if you delete it in the app."
+    ],
+    "related": [
+      "ngobrol-dengan-mimo",
+      "masalah-umum"
+    ]
+  },
+  {
+    "slug": "balasan-dan-auto-dm",
+    "collection": "balasan",
+    "order": 1,
+    "title": "Inbox and Auto DM",
+    "summary": "You know how to read DMs and comments in Inbox, and the current status of Auto DM.",
+    "minutes": 3,
+    "before": [
+      "Instagram is connected"
+    ],
+    "steps": [
+      {
+        "title": "Open Inbox",
+        "body": "Click **Inbox** in the left menu. Your Instagram DMs and comments are here.",
+        "image": "balasan-dan-auto-dm/1.png",
+        "alt": "Inbox menu highlighted"
+      },
+      {
+        "title": "Read and reply",
+        "body": "Pick a conversation or comment to read it, then reply right from Carousely.",
+        "image": "balasan-dan-auto-dm/2.png",
+        "alt": "List of conversations in Inbox"
+      },
+      {
+        "title": "Check notifications",
+        "body": "The notification icon shows the latest DMs and comments. Click **Open all in Inbox** to see everything.",
+        "image": "balasan-dan-auto-dm/3.png",
+        "alt": "Notification icon and the Open all in Inbox button"
+      },
+      {
+        "title": "About Auto DM: coming soon",
+        "body": "Auto DM answers comments that contain a keyword with an automatic DM. **It is coming soon** and still awaiting Meta approval, so it is not available to everyone yet.",
+        "image": "balasan-dan-auto-dm/4.png",
+        "alt": "Auto DM page with the coming soon note"
+      }
+    ],
+    "tips": [
+      "This page needs a connected Instagram.",
+      "When Auto DM is available for your account, you will see **Auto DM rules** and a **+ Auto DM** button."
+    ],
+    "related": [
+      "hubungkan-instagram"
+    ]
+  },
+  {
+    "slug": "kredit-dan-paket",
+    "collection": "kredit",
+    "order": 1,
+    "title": "AI credits and plans",
+    "summary": "You know how credits work, where to see what is left, and what happens when they run out.",
+    "minutes": 3,
+    "before": [],
+    "steps": [
+      {
+        "title": "See your remaining AI credits",
+        "body": "At the bottom of the left menu are **AI credits** and **AI quota**, showing the percent used. Click **Plans & Credits** for details.",
+        "image": "kredit-dan-paket/1.png",
+        "alt": "AI quota and Plans & Credits button highlighted"
+      },
+      {
+        "title": "Understand how they are used",
+        "body": "AI features use credits: for example finding ideas, making content and images, and Magic split. The breakdown is under **Credit details & feature rates**.",
+        "image": "kredit-dan-paket/2.png",
+        "alt": "Credit details & feature rates highlighted"
+      },
+      {
+        "title": "Check your free plan",
+        "body": "On the free plan you see your remaining posts, Mimo messages and AI revisions. Connecting Instagram unlocks **+1 free post**.",
+        "image": "kredit-dan-paket/3.png",
+        "alt": "Free plan banner highlighted"
+      },
+      {
+        "title": "Choose a plan",
+        "body": "Click **See plans**, choose a plan and length, then pay. Payment goes through **Mayar** and is **prepaid with no automatic renewal**.",
+        "image": "kredit-dan-paket/4.png",
+        "alt": "Choose a plan page highlighted"
+      },
+      {
+        "title": "Renew before it ends",
+        "body": "Click **Renew** when your subscription is close to the end. Making and scheduling content needs an active plan.",
+        "image": "kredit-dan-paket/5.png",
+        "alt": "Renew button highlighted"
+      }
+    ],
+    "tips": [
+      "If Magic split fails or is cancelled, the credits are returned.",
+      "Check the plans page for the price and posts per month that apply today."
+    ],
+    "related": [
+      "edit-slide-dan-pisah-ajaib",
+      "cari-ide-dan-skrip"
+    ]
+  },
+  {
+    "slug": "masalah-umum",
+    "collection": "akun",
+    "order": 1,
+    "title": "Common problems and how to fix them",
+    "summary": "You know what the messages you often see mean and what to do.",
+    "minutes": 4,
+    "before": [],
+    "steps": [
+      {
+        "title": "“Reconnect needed”",
+        "body": "Your Instagram or Threads connection has expired. Open **Settings**, click **Connect Instagram**, and allow every permission.",
+        "image": "masalah-umum/1.png",
+        "alt": "Reconnect needed status in the left menu"
+      },
+      {
+        "title": "“Username not found” at sign-up",
+        "body": "Check the spelling. A username only has letters, numbers, dots and underscores, for example kopisinar.id. Or click **Continue without Instagram**.",
+        "image": "masalah-umum/2.png",
+        "alt": "Username not found message"
+      },
+      {
+        "title": "“Today’s lookups are used up”",
+        "body": "You have looked up a few usernames today. Carry on with the username you have, or try again tomorrow.",
+        "image": "masalah-umum/3.png",
+        "alt": "Lookup limit message"
+      },
+      {
+        "title": "“Instagram is hard to read” or a private account",
+        "body": "The profile cannot be read right now, or the account is private. You can still continue. Mimo learns from your name, bio and answers.",
+        "image": "masalah-umum/4.png",
+        "alt": "Instagram is hard to read message"
+      },
+      {
+        "title": "“This slot has passed” or “is already taken”",
+        "body": "Pick another slot or time in Calendar or when scheduling.",
+        "image": "masalah-umum/5.png",
+        "alt": "Slot has passed message"
+      },
+      {
+        "title": "“Wait for all slides to finish”",
+        "body": "A post cannot be scheduled until all its images are done. Wait until **generating** disappears.",
+        "image": "masalah-umum/6.png",
+        "alt": "Wait for slides message"
+      },
+      {
+        "title": "A post failed to publish",
+        "body": "Check that Instagram is still connected. If the post is marked **failed**, try again from Calendar or the Create page.",
+        "image": "masalah-umum/7.png",
+        "alt": "A failed post in Calendar"
+      }
+    ],
+    "tips": [
+      "Still stuck? Start again from the Connect Instagram article."
+    ],
+    "related": [
+      "hubungkan-instagram",
+      "jadwalkan-posting"
+    ]
+  }
+]

@@ -80,5 +80,6 @@
     "left": "Free plan: {contents} posts · {chats} Mimo messages · {revisions} AI revisions left.",
     "connect": "Connect Instagram: +1 free post",
     "plans": "See plans"
-  }
+  },
+  "guide": "Guide"
 }

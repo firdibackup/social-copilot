@@ -1,0 +1,851 @@
+[
+  {
+    "slug": "daftar-dan-kenalan",
+    "collection": "mulai",
+    "order": 1,
+    "title": "Daftar dan isi “Kenalan dulu”",
+    "summary": "Setelah artikel ini, akunmu sudah punya brand dan siap membuat konten pertama.",
+    "minutes": 4,
+    "before": [
+      "Alamat email aktif",
+      "Nama brand dan bidang usahamu (cukup beberapa kata)",
+      "Username Instagram brand-mu, kalau punya"
+    ],
+    "steps": [
+      {
+        "title": "Buka carousely.ai.id dan daftar",
+        "body": "Buka **carousely.ai.id**, lalu klik tombol daftar dan ikuti petunjuknya. Setelah masuk, kamu diarahkan ke halaman **Kenalan dulu**.",
+        "image": "daftar-dan-kenalan/1.png",
+        "alt": "Halaman Kenalan dulu setelah daftar, kolom pertama ditandai"
+      },
+      {
+        "title": "Pilih akun Instagram ini untuk apa",
+        "body": "Pilih salah satu: **Bisnis / toko**, **Jasa / profesional**, **Kreator / personal brand**, atau **Edukasi / komunitas**. Pilihan ini membantu Carousely menyesuaikan gaya bahasa dan ide kontennya.",
+        "image": "daftar-dan-kenalan/2.png",
+        "alt": "Empat pilihan jenis akun, satu ditandai"
+      },
+      {
+        "title": "Ketik username Instagram brand-mu",
+        "body": "Ketik username di kolom **Username Instagram**, tanpa tanda @. Carousely hanya membaca profil dan post publik. Kamu tidak perlu memasukkan password Instagram.",
+        "image": "daftar-dan-kenalan/3.png",
+        "alt": "Kolom Username Instagram ditandai"
+      },
+      {
+        "title": "Cek apakah itu akunmu",
+        "body": "Carousely menampilkan akun yang ditemukan. Kalau benar, klik **Ya, benar**. Kalau salah, klik **Bukan, ganti** lalu ketik ulang. Belum punya Instagram? Klik **Saya tidak punya Instagram**.",
+        "image": "daftar-dan-kenalan/4.png",
+        "alt": "Kartu konfirmasi akun dengan tombol Ya, benar ditandai"
+      },
+      {
+        "title": "Ceritakan brand-mu",
+        "body": "Isi **Nama brand** dan, kalau mau, **Tentang bisnismu**. Dua-tiga kalimat sudah cukup. Isian ini dipakai untuk menulis kontenmu.",
+        "image": "daftar-dan-kenalan/5.png",
+        "alt": "Kolom nama brand dan deskripsi ditandai"
+      },
+      {
+        "title": "Jawab beberapa pertanyaan singkat",
+        "body": "Pilih tujuan di social media, bahasa caption (**Indonesia**, **English**, atau **Campuran**), dan berapa post per minggu. Tidak ada jawaban yang salah. Klik **Lanjut** setiap kali selesai satu pertanyaan.",
+        "image": "daftar-dan-kenalan/6.png",
+        "alt": "Pertanyaan tujuan dengan tombol Lanjut ditandai"
+      },
+      {
+        "title": "Pilih gaya desain dan satu desain favorit",
+        "body": "Pilih salah satu dari 8 gaya, lalu satu desain yang paling kamu suka. Desain itu jadi acuan font dan layout kontenmu. Warnanya tetap mengikuti brand-mu.",
+        "image": "daftar-dan-kenalan/7.png",
+        "alt": "Etalase gaya desain, satu desain dipilih"
+      },
+      {
+        "title": "Pilih logo dan tunggu Mimo belajar",
+        "body": "Kalau logo yang muncul sudah benar, klik **Pakai ini**. Kalau tidak, klik **Upload punyaku**. Setelah itu Mimo mempelajari brand-mu. Kalau sudah siap, klik **Buat konten pertama**.",
+        "image": "daftar-dan-kenalan/8.png",
+        "alt": "Layar logo dengan tombol Pakai ini, lalu layar Buat konten pertama"
+      }
+    ],
+    "tips": [
+      "Semua jawaban bisa diubah kapan saja di halaman **Brand**.",
+      "Pencarian Instagram bisa memakan beberapa detik. Tunggu sampai selesai sebelum menutup halaman, supaya jawabanmu tersimpan.",
+      "Akun private tetap bisa dipakai. Mimo akan belajar dari nama, bio, dan jawabanmu saja."
+    ],
+    "related": [
+      "hubungkan-instagram",
+      "kenali-layar-utama"
+    ]
+  },
+  {
+    "slug": "kenali-layar-utama",
+    "collection": "mulai",
+    "order": 2,
+    "title": "Kenalan dengan layar utama",
+    "summary": "Kamu tahu fungsi setiap menu di sebelah kiri dan di mana melihat status Instagram dan kreditmu.",
+    "minutes": 3,
+    "before": [
+      "Kamu sudah masuk ke carousely.ai.id"
+    ],
+    "steps": [
+      {
+        "title": "Lihat menu di sebelah kiri",
+        "body": "Menu utama ada di sisi kiri layar. Di HP, menu ini ada di bar bawah. Setiap menu membuka satu halaman.",
+        "image": "kenali-layar-utama/1.png",
+        "alt": "Sidebar kiri dengan semua menu ditandai"
+      },
+      {
+        "title": "Buat: tempat membuat konten",
+        "body": "**Buat** adalah tempat utama. Di sini kamu mencari ide, membuat carousel, mengedit, lalu menjadwalkannya.",
+        "image": "kenali-layar-utama/2.png",
+        "alt": "Menu Buat ditandai"
+      },
+      {
+        "title": "Mimo Chat: asisten AI-mu",
+        "body": "**Mimo Chat** adalah asisten yang mengenal brand-mu. Tanya ide, minta rencana konten, atau minta bantuan menjadwalkan.",
+        "image": "kenali-layar-utama/3.png",
+        "alt": "Menu Mimo Chat ditandai"
+      },
+      {
+        "title": "Kalender: jadwal posting",
+        "body": "**Kalender** menampilkan semua post terjadwal dan yang sudah terbit, per bulan, minggu, atau daftar.",
+        "image": "kenali-layar-utama/4.png",
+        "alt": "Menu Kalender ditandai"
+      },
+      {
+        "title": "Balasan: komentar dan DM",
+        "body": "**Balasan** adalah tempat membaca DM dan komentar Instagram, dan nanti mengatur Auto DM.",
+        "image": "kenali-layar-utama/5.png",
+        "alt": "Menu Balasan ditandai"
+      },
+      {
+        "title": "Analitik, Aset, Brand, dan Pengaturan",
+        "body": "**Analitik** menunjukkan performa post 90 hari terakhir. **Aset** menyimpan foto produkmu. **Brand** berisi identitas dan referensi desain. **Pengaturan** untuk akun, Instagram, dan jadwal.",
+        "image": "kenali-layar-utama/6.png",
+        "alt": "Menu Analitik, Aset, Brand, dan Pengaturan ditandai"
+      },
+      {
+        "title": "Cek status Instagram dan Kredit AI",
+        "body": "Di bagian bawah menu kiri kamu melihat **Akun terhubung** dan **Kredit AI**. Kalau tertulis **Belum terhubung** atau **Perlu disambung ulang**, ikuti artikel Hubungkan Instagram.",
+        "image": "kenali-layar-utama/7.png",
+        "alt": "Status Instagram dan kuota Kredit AI ditandai"
+      }
+    ],
+    "tips": [
+      "Tombol **Panduan** membawamu kembali ke halaman ini kapan saja.",
+      "Beberapa halaman, seperti Brand dan Kalender, butuh Instagram yang terhubung."
+    ],
+    "related": [
+      "hubungkan-instagram",
+      "kredit-dan-paket"
+    ]
+  },
+  {
+    "slug": "hubungkan-instagram",
+    "collection": "instagram",
+    "order": 1,
+    "title": "Menghubungkan akun Instagram",
+    "summary": "Instagram-mu terhubung, jadi Carousely bisa mengambil logo, warna, dan contoh post, lalu menjadwalkan dan menerbitkan kontenmu.",
+    "minutes": 4,
+    "before": [
+      "Akun Instagram Bisnis atau Kreator (bukan pribadi)",
+      "Kamu ingat login Instagram-mu. Carousely tidak pernah melihat passwordmu"
+    ],
+    "steps": [
+      {
+        "title": "Cek jenis akun Instagram-mu",
+        "body": "Buka profil Instagram-mu. Kalau ada tombol **Dasbor profesional**, akunmu sudah Bisnis atau Kreator dan kamu bisa lanjut ke langkah 3.",
+        "image": "hubungkan-instagram/1.png",
+        "alt": "Profil Instagram dengan tombol Dasbor profesional ditandai"
+      },
+      {
+        "title": "Kalau masih akun pribadi, ubah dulu",
+        "body": "Di aplikasi Instagram buka **Pengaturan › Jenis akun dan alat › Beralih ke akun profesional**. Ini gratis dan bisa dikembalikan kapan saja.",
+        "image": "hubungkan-instagram/2.png",
+        "alt": "Menu Beralih ke akun profesional di aplikasi Instagram"
+      },
+      {
+        "title": "Buka Pengaturan di Carousely",
+        "body": "Klik **Pengaturan** di menu kiri. Kamu melihat bagian Instagram dengan tulisan **Cara menghubungkan Instagram**.",
+        "image": "hubungkan-instagram/3.png",
+        "alt": "Menu Pengaturan dan bagian Instagram ditandai"
+      },
+      {
+        "title": "Klik Hubungkan Instagram",
+        "body": "Klik tombol **Hubungkan Instagram**. Kamu dibawa ke halaman resmi Instagram.",
+        "image": "hubungkan-instagram/4.png",
+        "alt": "Tombol Hubungkan Instagram ditandai"
+      },
+      {
+        "title": "Login dan izinkan semua akses",
+        "body": "Login di halaman Instagram, lalu **izinkan semua akses yang diminta**. Kalau ada yang tidak dicentang, penjadwalan dan terbit otomatis tidak bisa jalan.",
+        "image": "hubungkan-instagram/5.png",
+        "alt": "Halaman izin Instagram, semua akses diizinkan"
+      },
+      {
+        "title": "Pastikan statusnya berubah",
+        "body": "Kamu kembali ke Carousely dan melihat **Instagram berhasil terhubung**. Di menu kiri, status berubah menjadi nama akunmu.",
+        "image": "hubungkan-instagram/6.png",
+        "alt": "Pesan berhasil terhubung dan status akun di menu kiri ditandai"
+      }
+    ],
+    "tips": [
+      "Setelah terhubung, logo, warna, dan contoh post diambil dari akunmu, dan konten gratis berikutnya terbuka.",
+      "Kalau muncul **Perlu disambung ulang**, ulangi langkah 3 sampai 5.",
+      "Satu akun Instagram hanya bisa tersambung ke satu akun Carousely."
+    ],
+    "related": [
+      "masalah-umum",
+      "putuskan-instagram"
+    ]
+  },
+  {
+    "slug": "putuskan-instagram",
+    "collection": "instagram",
+    "order": 2,
+    "title": "Memutuskan atau mengganti akun Instagram",
+    "summary": "Kamu tahu apa yang terjadi saat Instagram diputuskan, dan cara menghubungkannya lagi.",
+    "minutes": 2,
+    "before": [
+      "Kamu sudah masuk dan Instagram sudah terhubung"
+    ],
+    "steps": [
+      {
+        "title": "Buka Pengaturan",
+        "body": "Klik **Pengaturan** di menu kiri dan cari bagian Instagram.",
+        "image": "putuskan-instagram/1.png",
+        "alt": "Bagian Instagram di Pengaturan ditandai"
+      },
+      {
+        "title": "Klik Putuskan",
+        "body": "Klik **Putuskan**. Carousely menampilkan apa yang akan terjadi sebelum kamu lanjut.",
+        "image": "putuskan-instagram/2.png",
+        "alt": "Tombol Putuskan ditandai"
+      },
+      {
+        "title": "Baca peringatannya",
+        "body": "Token akses Instagram dihapus, begitu juga koneksi Threads kalau ada. **Posting terjadwal kembali jadi draft.** Brand kit, referensi, Aset, dan lainnya disembunyikan sementara.",
+        "image": "putuskan-instagram/3.png",
+        "alt": "Jendela konfirmasi dengan daftar dampak ditandai"
+      },
+      {
+        "title": "Konfirmasi atau batal",
+        "body": "Klik **Putuskan koneksi** untuk lanjut, atau **Batal** kalau berubah pikiran.",
+        "image": "putuskan-instagram/4.png",
+        "alt": "Tombol Putuskan koneksi dan Batal ditandai"
+      }
+    ],
+    "tips": [
+      "Semua data kembali kalau akun yang sama dihubungkan lagi.",
+      "Kalau kamu menghubungkan akun Instagram yang berbeda, akun lama akan digantikan."
+    ],
+    "related": [
+      "hubungkan-instagram"
+    ]
+  },
+  {
+    "slug": "isi-brand-kit",
+    "collection": "brand",
+    "order": 1,
+    "title": "Mengisi dan memeriksa Brand kit",
+    "summary": "Identitas brand-mu sudah benar dan tersimpan, jadi konten yang dibuat terdengar dan tampak seperti kamu.",
+    "minutes": 4,
+    "before": [
+      "Instagram sudah terhubung",
+      "Beberapa menit untuk membaca hasil analisis AI"
+    ],
+    "steps": [
+      {
+        "title": "Buka halaman Brand",
+        "body": "Klik **Brand** di menu kiri. Halaman ini punya tiga bagian: **referensi desain**, **visual**, serta **strategi dan tulisan**.",
+        "image": "isi-brand-kit/1.png",
+        "alt": "Menu Brand dan tiga tab halaman Brand ditandai"
+      },
+      {
+        "title": "Tunggu isi otomatis selesai",
+        "body": "Setelah Instagram terhubung, profil, logo, warna, dan referensi desain terisi sendiri dalam beberapa saat. Kamu akan melihat tulisan **Menyiapkan brand…** selama prosesnya.",
+        "image": "isi-brand-kit/2.png",
+        "alt": "Pesan Menyiapkan brand ditandai"
+      },
+      {
+        "title": "Periksa bagian visual",
+        "body": "Cek logo, warna, dan font. Ganti kalau ada yang tidak sesuai, misalnya logo yang salah atau warna yang kurang pas.",
+        "image": "isi-brand-kit/3.png",
+        "alt": "Bagian logo, warna, dan font ditandai"
+      },
+      {
+        "title": "Periksa bagian strategi dan tulisan",
+        "body": "Baca deskripsi bisnis, target audiens, dan gaya bahasa. **Hasil analisis AI hanya mengisi form.** Perbaiki yang kurang tepat sebelum menyimpan.",
+        "image": "isi-brand-kit/4.png",
+        "alt": "Form strategi dan tulisan ditandai"
+      },
+      {
+        "title": "Atur target posting per minggu",
+        "body": "Isi berapa kali kamu ingin posting per minggu. Angka ini jadi jadwal di Kalender dan bisa diubah kapan saja.",
+        "image": "isi-brand-kit/5.png",
+        "alt": "Kolom posting per minggu ditandai"
+      },
+      {
+        "title": "Tekan Simpan",
+        "body": "Setelah semua benar, tekan **Simpan**. Perubahan belum tersimpan sebelum kamu menekannya.",
+        "image": "isi-brand-kit/6.png",
+        "alt": "Tombol Simpan ditandai"
+      }
+    ],
+    "tips": [
+      "Makin lengkap dan benar Brand-mu, makin sedikit revisi yang perlu kamu lakukan di konten.",
+      "Foto produk dikelola di **Aset**, bukan di Referensi desain."
+    ],
+    "related": [
+      "tambah-referensi-desain",
+      "apa-itu-acuan"
+    ]
+  },
+  {
+    "slug": "apa-itu-acuan",
+    "collection": "acuan",
+    "order": 1,
+    "title": "Apa itu Acuan (referensi desain) dan untuk apa?",
+    "summary": "Kamu paham apa itu Acuan, kenapa penting, dan apa yang ditiru Carousely darinya.",
+    "minutes": 2,
+    "before": [],
+    "steps": [
+      {
+        "title": "Acuan adalah contoh desain yang ingin kamu tiru gayanya",
+        "body": "Bayangkan kamu menunjukkan contoh desain ke seorang desainer dan bilang “buatkan yang seperti ini”. Itulah Acuan. Bisa berupa gambar yang kamu unggah, potongan grid, carousel dari Instagram-mu, atau post akun lain.",
+        "image": "apa-itu-acuan/1.png",
+        "alt": "Contoh kartu Acuan di panel Acuan desain"
+      },
+      {
+        "title": "Yang ditiru: tata letak, latar, dan gaya huruf",
+        "body": "Carousely meniru **tata letak, latar, dan gaya huruf** dari Acuan. **Warnanya tetap mengikuti brand-mu**, jadi hasilnya terlihat seperti punyamu, bukan salinan.",
+        "image": "apa-itu-acuan/2.png",
+        "alt": "Contoh Acuan dan hasil konten dengan warna brand"
+      },
+      {
+        "title": "Satu post memakai satu Acuan utuh",
+        "body": "Setiap post memakai **1 Acuan penuh**: cover, isi, dan CTA berasal dari paket yang sama. Dengan begitu semua slide terlihat senada.",
+        "image": "apa-itu-acuan/3.png",
+        "alt": "Cover, isi, dan CTA dari satu paket"
+      },
+      {
+        "title": "Boleh memilih lebih dari satu",
+        "body": "Kamu boleh memilih beberapa Acuan. Carousely memakainya **Acak tiap post**, **Bergiliran**, atau **Satu saja**. Feed jadi bervariasi tapi tiap post tetap rapi.",
+        "image": "apa-itu-acuan/4.png",
+        "alt": "Tiga pilihan Cara memakai ditandai"
+      },
+      {
+        "title": "Tanpa Acuan juga bisa",
+        "body": "Kalau tidak memilih apa pun, klik **Buat tanpa acuan**. AI mendesain sendiri dari Brand kit-mu.",
+        "image": "apa-itu-acuan/5.png",
+        "alt": "Tombol Buat tanpa acuan ditandai"
+      }
+    ],
+    "tips": [
+      "Acuan menentukan **cara tampil**, bukan isi. Fakta, harga, dan promo tetap dari brand-mu.",
+      "Jangan memakai gambar milik orang lain sebagai Acuan untuk menyalin identitas mereka. Pakai untuk belajar gaya."
+    ],
+    "related": [
+      "tambah-referensi-desain",
+      "pilih-acuan-di-buat"
+    ]
+  },
+  {
+    "slug": "tambah-referensi-desain",
+    "collection": "acuan",
+    "order": 2,
+    "title": "Menambah referensi desain",
+    "summary": "Kamu punya referensi sendiri di Brand, dari unggahan, grid, atau Instagram, dan sudah diberi label.",
+    "minutes": 4,
+    "before": [
+      "Beberapa gambar contoh desain di perangkatmu, atau akun Instagram yang desainnya kamu suka"
+    ],
+    "steps": [
+      {
+        "title": "Buka bagian Referensi desain",
+        "body": "Klik **Brand** di menu kiri, lalu buka bagian **Referensi desain**.",
+        "image": "tambah-referensi-desain/1.png",
+        "alt": "Bagian Referensi desain di halaman Brand ditandai"
+      },
+      {
+        "title": "Pilih cara menambah",
+        "body": "Ada tiga cara: **Unggah gambar** dari perangkatmu, **Dari grid** untuk memotong screenshot profil atau moodboard jadi beberapa referensi, dan **Dari @** untuk mengambil post dari akun Instagram.",
+        "image": "tambah-referensi-desain/2.png",
+        "alt": "Tiga tombol: Unggah gambar, Dari grid, Dari @"
+      },
+      {
+        "title": "Unggah atau pilih gambarnya",
+        "body": "Pilih file atau ketik username Instagram. Tunggu sampai unggahan selesai. Format yang tidak terbaca? Ubah dulu ke JPG atau PNG.",
+        "image": "tambah-referensi-desain/3.png",
+        "alt": "Proses unggah atau daftar post Instagram"
+      },
+      {
+        "title": "Pilih label tiap gambar",
+        "body": "Tentukan **Label**: **Cover**, **Isi**, **CTA**, atau **Umum**. Label menentukan slide mana yang meniru gambar itu. **Umum** dipinjam oleh slide yang belum punya referensi sesuai.",
+        "image": "tambah-referensi-desain/4.png",
+        "alt": "Pilihan Label di tiap kartu referensi ditandai"
+      },
+      {
+        "title": "Gabungkan jadi satu referensi (opsional)",
+        "body": "Kalau gambar-gambarnya satu carousel, klik **Jadikan 1 referensi** supaya cover, isi, dan CTA tetap senada.",
+        "image": "tambah-referensi-desain/5.png",
+        "alt": "Tombol Jadikan 1 referensi ditandai"
+      },
+      {
+        "title": "Cek hasilnya",
+        "body": "Referensimu muncul di daftar. Referensi ini juga tersedia di panel **Acuan** saat kamu membuat konten.",
+        "image": "tambah-referensi-desain/6.png",
+        "alt": "Daftar referensi yang sudah ditambahkan"
+      }
+    ],
+    "tips": [
+      "Deteksi kategori dengan AI bersifat opsional dan memakai sedikit kredit.",
+      "Kalau galeri penuh, hapus referensi lama dulu.",
+      "Satu referensi punya batas jumlah potongan. Kalau melebihi, pecah jadi dua."
+    ],
+    "related": [
+      "apa-itu-acuan",
+      "pilih-acuan-di-buat"
+    ]
+  },
+  {
+    "slug": "pilih-acuan-di-buat",
+    "collection": "acuan",
+    "order": 3,
+    "title": "Memilih Acuan di halaman Buat",
+    "summary": "Kamu memilih satu atau beberapa Acuan dan cara memakainya sebelum membuat konten.",
+    "minutes": 4,
+    "before": [
+      "Sudah tahu apa itu Acuan (lihat artikel sebelumnya)"
+    ],
+    "steps": [
+      {
+        "title": "Buka halaman Buat",
+        "body": "Klik **Buat** di menu kiri. Panel **Acuan desain** ada di samping editor. Di layar kecil, panel ini berbentuk label **Acuan:** yang bisa diketuk.",
+        "image": "pilih-acuan-di-buat/1.png",
+        "alt": "Panel Acuan desain di halaman Buat ditandai"
+      },
+      {
+        "title": "Lihat acuan awalnya",
+        "body": "Pertama kali dibuka, panel berisi carousel Instagram-mu (**Instagram-mu**) dan paket yang kamu pilih saat daftar. Kalau keduanya belum ada, dipakai paket sesuai gaya brand.",
+        "image": "pilih-acuan-di-buat/2.png",
+        "alt": "Daftar acuan awal"
+      },
+      {
+        "title": "Pilih satu atau beberapa Acuan",
+        "body": "Centang Acuan yang kamu mau. Tulisan **dipilih** menunjukkan jumlahnya. Tiap post tetap memakai **1 acuan utuh**.",
+        "image": "pilih-acuan-di-buat/3.png",
+        "alt": "Acuan yang dicentang dan hitungan dipilih ditandai"
+      },
+      {
+        "title": "Pilih Cara memakai",
+        "body": "Di **Cara memakai**, pilih **Acak tiap post**, **Bergiliran**, atau **Satu saja**.",
+        "image": "pilih-acuan-di-buat/4.png",
+        "alt": "Tiga pilihan Cara memakai ditandai"
+      },
+      {
+        "title": "Cari template Carousely",
+        "body": "Klik **Galeri template Carousely** untuk membuka banyak paket lengkap (cover, isi, dan CTA) dalam 8 gaya. Ketik kata di **Cari template**, misalnya kopi, properti, skincare, atau promo, lalu pilih paket dan klik **Pakai paket**.",
+        "image": "pilih-acuan-di-buat/5.png",
+        "alt": "Galeri template dengan kolom Cari template dan chip gaya"
+      },
+      {
+        "title": "Tambah acuanmu sendiri",
+        "body": "Klik **Tambah acuan** untuk mengunggah gambar, memakai grid, atau mengambil dari akun Instagram.",
+        "image": "pilih-acuan-di-buat/6.png",
+        "alt": "Tombol Tambah acuan ditandai"
+      }
+    ],
+    "tips": [
+      "Pilihanmu tersimpan per akun di browser ini.",
+      "Kalau pencarian tidak menemukan apa pun, coba **Cari di semua gaya**."
+    ],
+    "related": [
+      "apa-itu-acuan",
+      "tambah-referensi-desain",
+      "cari-ide-dan-skrip"
+    ]
+  },
+  {
+    "slug": "cari-ide-dan-skrip",
+    "collection": "buat-konten",
+    "order": 1,
+    "title": "Membuat carousel pertama: Cari ide sampai jadi",
+    "summary": "Kamu punya satu carousel Instagram lengkap dengan skrip, gambar, dan caption.",
+    "minutes": 5,
+    "before": [
+      "Brand sudah diisi",
+      "Kredit AI atau konten gratis tersedia"
+    ],
+    "steps": [
+      {
+        "title": "Buka halaman Buat",
+        "body": "Klik **Buat** di menu kiri. Di sebelah kiri ada **Daftar konten** berisi draft, konten yang sudah dibuat, dan **Ide**.",
+        "image": "cari-ide-dan-skrip/1.png",
+        "alt": "Halaman Buat dengan Daftar konten ditandai"
+      },
+      {
+        "title": "Klik Cari ide",
+        "body": "Klik **Cari ide**. Mimo menyusun **5 ide lengkap beserta skrip** dari Brand-mu. Tunggu sampai muncul **Skrip siap**.",
+        "image": "cari-ide-dan-skrip/2.png",
+        "alt": "Tombol Cari ide dan daftar Ide ditandai"
+      },
+      {
+        "title": "Pilih satu ide",
+        "body": "Klik ide yang paling cocok. Kalau tidak suka, klik **Hapus ide**. Kamu juga bisa menulis topik sendiri.",
+        "image": "cari-ide-dan-skrip/3.png",
+        "alt": "Satu ide terpilih dan tombol Hapus ide"
+      },
+      {
+        "title": "Baca skrip slide-nya",
+        "body": "Skrip terdiri dari beberapa slide: **hook** (pembuka yang menarik perhatian), isi, dan **CTA** (ajakan bertindak). Periksa angka dan faktanya. Perbaiki yang kurang tepat.",
+        "image": "cari-ide-dan-skrip/4.png",
+        "alt": "Skrip slide dengan label Hook, Isi, dan CTA ditandai"
+      },
+      {
+        "title": "Pilih Acuan desain",
+        "body": "Lihat panel **Acuan desain** di samping dan pastikan acuannya sesuai. Lihat artikel *Memilih Acuan di halaman Buat* kalau perlu.",
+        "image": "cari-ide-dan-skrip/5.png",
+        "alt": "Panel Acuan desain ditandai"
+      },
+      {
+        "title": "Buat gambarnya",
+        "body": "Klik tombol untuk membuat gambar. Saat prosesnya berjalan, kamu melihat tulisan **sedang dibuat**. Kamu tidak perlu menunggu di halaman ini.",
+        "image": "cari-ide-dan-skrip/6.png",
+        "alt": "Tombol buat gambar dan tulisan sedang dibuat ditandai"
+      },
+      {
+        "title": "Periksa slide dan caption",
+        "body": "Setiap slide muncul sebagai gambar. Cek teks dan tampilannya. Kalau perlu, ubah lewat **Edit desain** atau minta revisi AI.",
+        "image": "cari-ide-dan-skrip/7.png",
+        "alt": "Hasil slide dan caption ditandai"
+      }
+    ],
+    "tips": [
+      "Teks di slide AI harus dibaca ulang. Periksa angka, harga, dan klaim sebelum posting.",
+      "Kalau skrip sudah siap tapi gambar belum dibuat, kamu belum bisa menjadwalkannya.",
+      "Mau banyak konten sekaligus? Minta Mimo membuat rencana konten massal."
+    ],
+    "related": [
+      "pilih-acuan-di-buat",
+      "edit-slide-dan-pisah-ajaib",
+      "jadwalkan-posting"
+    ]
+  },
+  {
+    "slug": "edit-slide-dan-pisah-ajaib",
+    "collection": "editor",
+    "order": 1,
+    "title": "Mengedit slide dan memakai Pisah ajaib",
+    "summary": "Kamu bisa mengubah teks, foto, dan objek di slide seperti di editor desain biasa.",
+    "minutes": 5,
+    "before": [
+      "Sudah ada carousel yang dibuat di halaman Buat"
+    ],
+    "steps": [
+      {
+        "title": "Buka konten yang mau diedit",
+        "body": "Di halaman **Buat**, klik post dari **Daftar konten**, lalu klik slide yang ingin diubah.",
+        "image": "edit-slide-dan-pisah-ajaib/1.png",
+        "alt": "Slide terpilih di halaman Buat ditandai"
+      },
+      {
+        "title": "Masuk ke Edit desain",
+        "body": "Klik **Edit desain**. Editor terbuka dengan slide-mu di tengah dan alat di samping.",
+        "image": "edit-slide-dan-pisah-ajaib/2.png",
+        "alt": "Tombol Edit desain dan editor ditandai"
+      },
+      {
+        "title": "Ubah teks, warna, atau foto",
+        "body": "Klik bagian slide untuk memilihnya, lalu ubah. Di bawah pemilih warna ada **warna brand-mu** yang bisa dipakai sekali ketuk. Kamu juga bisa membalik gambar.",
+        "image": "edit-slide-dan-pisah-ajaib/3.png",
+        "alt": "Pemilih warna dengan warna brand ditandai"
+      },
+      {
+        "title": "Pakai Pisah ajaib",
+        "body": "Pada slide yang berupa satu gambar utuh, klik tombol ✨ **Pisah ajaib**. AI memisahkan **teks, gambar, dan objek utama** jadi lapisan yang bisa digeser dan diedit satu per satu.",
+        "image": "edit-slide-dan-pisah-ajaib/4.png",
+        "alt": "Tombol ✨ Pisah ajaib ditandai"
+      },
+      {
+        "title": "Tunggu atau langsung edit",
+        "body": "Slide AI baru biasanya sudah dipisah otomatis di belakang layar, jadi editor terbuka langsung dengan lapisan siap. Kalau masih diproses, kamu melihat **Menyiapkan Pisah ajaib…**.",
+        "image": "edit-slide-dan-pisah-ajaib/5.png",
+        "alt": "Pesan Menyiapkan Pisah ajaib ditandai"
+      },
+      {
+        "title": "Simpan dan unduh",
+        "body": "Simpan perubahanmu. Setelah itu kamu bisa mengunduh slide sebagai PNG atau ZIP.",
+        "image": "edit-slide-dan-pisah-ajaib/6.png",
+        "alt": "Tombol unduh ditandai"
+      }
+    ],
+    "tips": [
+      "Pisah ajaib memakai kredit. Kalau gagal atau dibatalkan, **kredit dikembalikan** dan slide tidak berubah.",
+      "Pisah ajaib yang sudah berlapis hanya memisahkan objek dari latar.",
+      "Slide di editor bisa diurutkan ulang lewat daftar slide."
+    ],
+    "related": [
+      "cari-ide-dan-skrip",
+      "kredit-dan-paket"
+    ]
+  },
+  {
+    "slug": "ngobrol-dengan-mimo",
+    "collection": "mimo",
+    "order": 1,
+    "title": "Ngobrol dengan Mimo dan membuat rencana konten",
+    "summary": "Kamu bisa meminta Mimo mencari ide, membuat rencana konten massal, dan menjadwalkannya.",
+    "minutes": 4,
+    "before": [
+      "Brand sudah diisi",
+      "Pesan chat Mimo tersedia"
+    ],
+    "steps": [
+      {
+        "title": "Buka Mimo Chat",
+        "body": "Klik **Mimo Chat** di menu kiri. Ketik pesanmu di kolom chat di bawah.",
+        "image": "ngobrol-dengan-mimo/1.png",
+        "alt": "Menu Mimo Chat dan kolom chat ditandai"
+      },
+      {
+        "title": "Minta sesuatu dengan bahasa biasa",
+        "body": "Contoh: “Buatkan ide konten untuk minggu ini” atau “Rencana konten 30 hari”. Mimo mengenal brand-mu, jadi kamu tidak perlu menjelaskan dari awal.",
+        "image": "ngobrol-dengan-mimo/2.png",
+        "alt": "Contoh pesan di chat Mimo"
+      },
+      {
+        "title": "Baca kartu rencananya",
+        "body": "Untuk rencana banyak konten, muncul kartu **Rencana konten massal** berisi daftar konten. Baca dulu sebelum menyetujui.",
+        "image": "ngobrol-dengan-mimo/3.png",
+        "alt": "Kartu Rencana konten massal ditandai"
+      },
+      {
+        "title": "Setujui atau batalkan",
+        "body": "Klik tombol persetujuan di kartu kalau cocok. Kalau tidak, batalkan: akan muncul tulisan **Rencana konten massal dibatalkan**.",
+        "image": "ngobrol-dengan-mimo/4.png",
+        "alt": "Tombol persetujuan dan batal di kartu"
+      },
+      {
+        "title": "Lanjutkan di Buat",
+        "body": "Kartu yang berstatus **Skrip siap, lanjutkan di Buat** berarti skrip sudah ada. Buka **Buat** untuk membuat gambarnya.",
+        "image": "ngobrol-dengan-mimo/5.png",
+        "alt": "Kartu dengan status Skrip siap ditandai"
+      },
+      {
+        "title": "Jadwalkan dari Mimo",
+        "body": "Minta Mimo menjadwalkan. Kartu **Jadwalkan konten** menampilkan draft yang siap. Pilih lalu jadwalkan.",
+        "image": "ngobrol-dengan-mimo/6.png",
+        "alt": "Kartu Jadwalkan konten ditandai"
+      }
+    ],
+    "tips": [
+      "Skrip siap belum berarti gambar sudah jadi. Buat gambarnya dulu sebelum menjadwalkan.",
+      "Pesan chat Mimo ada batas hariannya."
+    ],
+    "related": [
+      "cari-ide-dan-skrip",
+      "jadwalkan-posting"
+    ]
+  },
+  {
+    "slug": "jadwalkan-posting",
+    "collection": "jadwal",
+    "order": 1,
+    "title": "Menjadwalkan dan menerbitkan post",
+    "summary": "Postinganmu terjadwal atau langsung terbit ke Instagram, dan kamu bisa memeriksanya di Kalender.",
+    "minutes": 4,
+    "before": [
+      "Instagram terhubung",
+      "Post sudah punya gambar dan caption"
+    ],
+    "steps": [
+      {
+        "title": "Buka post di halaman Buat",
+        "body": "Pilih post dari **Daftar konten** di halaman **Buat**.",
+        "image": "jadwalkan-posting/1.png",
+        "alt": "Post terpilih di Daftar konten ditandai"
+      },
+      {
+        "title": "Klik Jadwalkan",
+        "body": "Klik **Jadwalkan**. Pilih **Slot kosong berikutnya** untuk jadwal tercepat, atau **Pilih tanggal & jam sendiri**.",
+        "image": "jadwalkan-posting/2.png",
+        "alt": "Tombol Jadwalkan dan dua pilihan waktu ditandai"
+      },
+      {
+        "title": "Pilih tanggal dan jam",
+        "body": "Semua waktu memakai **WIB (Asia/Jakarta)**. Pilih tanggal, lalu jam. Klik **Jadwalkan** lagi untuk mengonfirmasi.",
+        "image": "jadwalkan-posting/3.png",
+        "alt": "Pemilih tanggal dan jam dengan tulisan WIB ditandai"
+      },
+      {
+        "title": "Atau terbitkan sekarang",
+        "body": "Klik **Terbitkan sekarang** kalau mau langsung terbit. Post dikirim ke platform yang dipilih dan masuk antrean.",
+        "image": "jadwalkan-posting/4.png",
+        "alt": "Tombol Terbitkan sekarang ditandai"
+      },
+      {
+        "title": "Cek di Kalender",
+        "body": "Buka **Kalender**. Post terjadwal muncul di tanggalnya. Ganti tampilan **Bulan**, **Minggu**, atau **Daftar**. Status: **menunggu**, **sedang terbit**, **terbit**, atau **gagal**.",
+        "image": "jadwalkan-posting/5.png",
+        "alt": "Kalender dengan post terjadwal dan pilihan tampilan ditandai"
+      }
+    ],
+    "tips": [
+      "Belum ada slot kosong? Atur slot di **Pengaturan** atau di **Kalender**.",
+      "Jadwal yang sudah lewat tidak bisa dipakai. Pilih waktu lain atau **Terbitkan sekarang**.",
+      "Post yang sudah terbit tidak ikut terhapus di Instagram kalau kamu menghapusnya dari aplikasi."
+    ],
+    "related": [
+      "ngobrol-dengan-mimo",
+      "masalah-umum"
+    ]
+  },
+  {
+    "slug": "balasan-dan-auto-dm",
+    "collection": "balasan",
+    "order": 1,
+    "title": "Balasan dan Auto DM",
+    "summary": "Kamu tahu cara membaca DM dan komentar di Balasan, dan status Auto DM saat ini.",
+    "minutes": 3,
+    "before": [
+      "Instagram terhubung"
+    ],
+    "steps": [
+      {
+        "title": "Buka Balasan",
+        "body": "Klik **Balasan** di menu kiri. Di sini ada DM dan komentar Instagram-mu.",
+        "image": "balasan-dan-auto-dm/1.png",
+        "alt": "Menu Balasan ditandai"
+      },
+      {
+        "title": "Baca dan balas",
+        "body": "Pilih percakapan atau komentar untuk membacanya, lalu balas langsung dari Carousely.",
+        "image": "balasan-dan-auto-dm/2.png",
+        "alt": "Daftar percakapan di Balasan"
+      },
+      {
+        "title": "Cek notifikasi",
+        "body": "Ikon notifikasi menampilkan DM dan komentar terbaru. Klik **Buka semua di Balasan** untuk melihat seluruhnya.",
+        "image": "balasan-dan-auto-dm/3.png",
+        "alt": "Ikon notifikasi dan tombol Buka semua di Balasan"
+      },
+      {
+        "title": "Soal Auto DM: segera hadir",
+        "body": "Auto DM membalas komentar berisi kata kunci lewat DM otomatis. **Fitur ini segera hadir** dan masih menunggu persetujuan Meta, jadi belum bisa dipakai oleh semua pengguna.",
+        "image": "balasan-dan-auto-dm/4.png",
+        "alt": "Halaman Auto DM dengan tulisan segera hadir"
+      }
+    ],
+    "tips": [
+      "Halaman ini butuh Instagram yang terhubung.",
+      "Kalau Auto DM sudah tersedia untuk akunmu, kamu akan melihat **Aturan Auto DM** dan tombol **+ Auto DM**."
+    ],
+    "related": [
+      "hubungkan-instagram"
+    ]
+  },
+  {
+    "slug": "kredit-dan-paket",
+    "collection": "kredit",
+    "order": 1,
+    "title": "Kredit AI dan paket",
+    "summary": "Kamu tahu cara kerja kredit, di mana melihat sisanya, dan apa yang terjadi kalau habis.",
+    "minutes": 3,
+    "before": [],
+    "steps": [
+      {
+        "title": "Lihat sisa Kredit AI",
+        "body": "Di bagian bawah menu kiri ada **Kredit AI** dan **Kuota AI** yang menunjukkan persen terpakai. Klik **Paket & Kredit** untuk detailnya.",
+        "image": "kredit-dan-paket/1.png",
+        "alt": "Kuota AI dan tombol Paket & Kredit ditandai"
+      },
+      {
+        "title": "Paham pemakaiannya",
+        "body": "Fitur AI memakai kredit: misalnya mencari ide, membuat konten dan gambar, serta Pisah ajaib. Rinciannya ada di **Detail kredit & tarif fitur**.",
+        "image": "kredit-dan-paket/2.png",
+        "alt": "Detail kredit & tarif fitur ditandai"
+      },
+      {
+        "title": "Cek paket gratismu",
+        "body": "Di paket gratis, kamu melihat sisa konten, pesan Mimo, dan revisi AI. Menghubungkan Instagram membuka **+1 konten gratis**.",
+        "image": "kredit-dan-paket/3.png",
+        "alt": "Banner paket gratis ditandai"
+      },
+      {
+        "title": "Pilih paket",
+        "body": "Klik **Lihat paket**, pilih paket dan lama langganan, lalu bayar. Pembayaran lewat **Mayar** dan **prabayar tanpa perpanjangan otomatis**.",
+        "image": "kredit-dan-paket/4.png",
+        "alt": "Halaman pilih paket ditandai"
+      },
+      {
+        "title": "Perpanjang sebelum berakhir",
+        "body": "Klik **Perpanjang** kalau langganan hampir habis. Pembuatan dan penjadwalan konten butuh paket aktif.",
+        "image": "kredit-dan-paket/5.png",
+        "alt": "Tombol Perpanjang ditandai"
+      }
+    ],
+    "tips": [
+      "Kalau Pisah ajaib gagal atau dibatalkan, kredit dikembalikan.",
+      "Cek halaman paket untuk harga dan jumlah post per bulan yang berlaku saat ini."
+    ],
+    "related": [
+      "edit-slide-dan-pisah-ajaib",
+      "cari-ide-dan-skrip"
+    ]
+  },
+  {
+    "slug": "masalah-umum",
+    "collection": "akun",
+    "order": 1,
+    "title": "Masalah umum dan cara mengatasinya",
+    "summary": "Kamu tahu apa arti pesan yang sering muncul dan apa yang harus dilakukan.",
+    "minutes": 4,
+    "before": [],
+    "steps": [
+      {
+        "title": "“Perlu disambung ulang”",
+        "body": "Koneksi Instagram atau Threads kedaluwarsa. Buka **Pengaturan**, klik **Hubungkan Instagram**, lalu izinkan semua akses.",
+        "image": "masalah-umum/1.png",
+        "alt": "Status Perlu disambung ulang di menu kiri"
+      },
+      {
+        "title": "“Username tidak ketemu” saat daftar",
+        "body": "Cek ejaan. Username hanya berisi huruf, angka, titik, dan garis bawah, contoh kopisinar.id. Atau klik **Lanjut tanpa Instagram**.",
+        "image": "masalah-umum/2.png",
+        "alt": "Pesan Username tidak ketemu"
+      },
+      {
+        "title": "“Pencarian hari ini sudah habis”",
+        "body": "Kamu sudah mencari beberapa username hari ini. Lanjutkan dengan username yang ada, atau coba lagi besok.",
+        "image": "masalah-umum/3.png",
+        "alt": "Pesan pencarian habis"
+      },
+      {
+        "title": "“Instagram sedang susah dibaca” atau akun private",
+        "body": "Profil belum bisa dibaca sekarang, atau akunnya private. Kamu tetap bisa lanjut. Mimo belajar dari nama, bio, dan jawabanmu.",
+        "image": "masalah-umum/4.png",
+        "alt": "Pesan Instagram sedang susah dibaca"
+      },
+      {
+        "title": "“Slot ini sudah lewat” atau “sudah terisi”",
+        "body": "Pilih slot atau waktu lain di Kalender atau saat menjadwalkan.",
+        "image": "masalah-umum/5.png",
+        "alt": "Pesan slot sudah lewat"
+      },
+      {
+        "title": "“Tunggu semua slide selesai dibuat”",
+        "body": "Post belum bisa dijadwalkan sebelum semua gambarnya selesai. Tunggu sampai tulisan **sedang dibuat** hilang.",
+        "image": "masalah-umum/6.png",
+        "alt": "Pesan menunggu slide selesai"
+      },
+      {
+        "title": "Post gagal terbit",
+        "body": "Cek apakah Instagram masih terhubung. Kalau post berstatus **gagal**, coba lagi dari Kalender atau halaman Buat.",
+        "image": "masalah-umum/7.png",
+        "alt": "Post berstatus gagal di Kalender"
+      }
+    ],
+    "tips": [
+      "Masih bingung? Mulai ulang dari artikel Hubungkan Instagram."
+    ],
+    "related": [
+      "hubungkan-instagram",
+      "jadwalkan-posting"
+    ]
+  }
+]

@@ -1,0 +1,79 @@
+[
+  {
+    "id": "mulai",
+    "id_title": "Mulai di sini",
+    "en_title": "Getting started",
+    "id_description": "Daftar, kenali layar, dan buat brand-mu.",
+    "en_description": "Sign up, learn the screen and set up your brand."
+  },
+  {
+    "id": "instagram",
+    "id_title": "Hubungkan Instagram & Threads",
+    "en_title": "Connect Instagram & Threads",
+    "id_description": "Sambungkan akunmu supaya bisa menjadwalkan dan menerbitkan.",
+    "en_description": "Connect your account so you can schedule and publish."
+  },
+  {
+    "id": "brand",
+    "id_title": "Brand",
+    "en_title": "Brand",
+    "id_description": "Identitas brand-mu: profil, logo, warna, dan gaya tulis.",
+    "en_description": "Your brand identity: profile, logo, colours and writing style."
+  },
+  {
+    "id": "acuan",
+    "id_title": "Referensi desain (Acuan)",
+    "en_title": "Design references",
+    "id_description": "Contoh desain yang ditiru gayanya oleh AI.",
+    "en_description": "Example designs the AI follows."
+  },
+  {
+    "id": "buat-konten",
+    "id_title": "Buat konten",
+    "en_title": "Create content",
+    "id_description": "Cari ide, buat skrip, gambar, dan caption.",
+    "en_description": "Find ideas, then make scripts, images and captions."
+  },
+  {
+    "id": "editor",
+    "id_title": "Edit desain & Pisah ajaib",
+    "en_title": "Design editor & Magic split",
+    "id_description": "Ubah slide dan pisahkan objek jadi lapisan.",
+    "en_description": "Change slides and split objects into layers."
+  },
+  {
+    "id": "mimo",
+    "id_title": "Mimo",
+    "en_title": "Mimo",
+    "id_description": "Asisten AI-mu untuk ide, rencana, dan jadwal.",
+    "en_description": "Your AI assistant for ideas, plans and scheduling."
+  },
+  {
+    "id": "jadwal",
+    "id_title": "Jadwal & terbit",
+    "en_title": "Schedule & publish",
+    "id_description": "Jadwalkan atau terbitkan, lalu cek di Kalender.",
+    "en_description": "Schedule or publish, then check Calendar."
+  },
+  {
+    "id": "balasan",
+    "id_title": "Balasan & Auto DM",
+    "en_title": "Replies & Auto DM",
+    "id_description": "Baca DM dan komentar. Auto DM segera hadir.",
+    "en_description": "Read DMs and comments. Auto DM is coming soon."
+  },
+  {
+    "id": "kredit",
+    "id_title": "Kredit & paket",
+    "en_title": "Credits & plans",
+    "id_description": "Cara kerja kredit dan paket.",
+    "en_description": "How credits and plans work."
+  },
+  {
+    "id": "akun",
+    "id_title": "Akun & pengaturan",
+    "en_title": "Account & settings",
+    "id_description": "Masalah umum dan pengaturan akun.",
+    "en_description": "Common problems and account settings."
+  }
+]

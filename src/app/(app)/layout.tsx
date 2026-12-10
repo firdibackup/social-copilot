@@ -1,7 +1,7 @@
 import { getTranslations } from 'next-intl/server'
 import Link from 'next/link'
 import { Suspense, type ReactNode } from 'react'
-import { PiCreditCard, PiShieldCheck, PiSignOut } from 'react-icons/pi'
+import { PiCreditCard, PiQuestion, PiShieldCheck, PiSignOut } from 'react-icons/pi'
 import { signOut } from '@/app/masuk/actions'
 import { AccountEmail } from '@/components/account-email'
 import { Breadcrumb } from '@/components/breadcrumb'
@@ -10,6 +10,8 @@ import { LocaleToggle } from '@/components/locale-toggle'
 import { InstagramStatus } from '@/components/instagram-status'
 import { ThreadsStatus } from '@/components/threads-status'
 import { MobileNav } from '@/components/mobile-nav'
+import { ProductTour } from '@/components/product-tour'
+import { IntlMessages } from '@/i18n/client-messages'
 import { NotificationBell } from '@/components/notification-bell'
 import { AdminSection, Sidebar } from '@/components/sidebar'
 import { CreditMeter, RenewalBanner, TrialBanner } from '@/components/subscription-status'
@@ -76,7 +78,10 @@ export default async function AppLayout({ children }: AppLayoutProps) {
                 <Suspense fallback={null}>
                   <AdminNav phone />
                 </Suspense>
-                <Link href="/pengaturan#paket" aria-label={t('plansCredits')} className={PHONE_ACTION}>
+                <Link href="/panduan" data-tour="panduan" aria-label={t('guide')} className={PHONE_ACTION}>
+                  <PiQuestion size={18} aria-hidden="true" />
+                </Link>
+                <Link href="/pengaturan#paket" data-tour="kredit" aria-label={t('plansCredits')} className={PHONE_ACTION}>
                   <PiCreditCard size={18} aria-hidden="true" />
                   <span className="hidden sm:inline">{t('plansCredits')}</span>
                 </Link>
@@ -99,6 +104,7 @@ export default async function AppLayout({ children }: AppLayoutProps) {
         </div>
       </div>
       <MobileNav />
+      <IntlMessages namespaces={['common', 'guide']}><ProductTour /></IntlMessages>
     </div>
   )
 }

@@ -3,7 +3,7 @@
 import { useTranslations } from 'next-intl'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { isActive, NAV_ITEMS } from './nav-items'
+import { isActive, NAV_ITEMS, tourTarget } from './nav-items'
 
 /** The phone's bottom bar, in place of the sidebar. Pages leave 56 px (plus the home indicator) free for it. */
 export function MobileNav() {
@@ -25,6 +25,7 @@ export function MobileNav() {
               <Link
                 href={item.href}
                 prefetch={true}
+                data-tour={tourTarget(item)}
                 aria-current={active ? 'page' : undefined}
                 className={`relative flex h-full flex-col items-center justify-center gap-0.5 px-0.5 text-[10px] font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-[-4px] ${active ? 'text-accent-deep' : 'text-ink-muted active:text-ink'}`}
               >

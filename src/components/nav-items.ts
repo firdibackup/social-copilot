@@ -57,4 +57,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
 /** Shown only to admins (ADMIN_EMAILS), in the sidebar under its own heading. */
 export const ADMIN_ITEM: NavItem = { href: '/admin', labelKey: 'admin', icon: PiShieldCheck, activeIcon: PiShieldCheckDuotone }
 
+/** The item's data-tour target for ProductTour: nav-kalender, nav-buat, … */
+export const tourTarget = (item: NavItem) => `nav-${item.href.slice(1)}`
+
 export const isActive = (item: NavItem, pathname: string) => pathname.startsWith(item.href)

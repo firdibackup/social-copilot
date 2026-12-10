@@ -4,10 +4,10 @@ import { useTranslations } from 'next-intl'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import type { ReactNode } from 'react'
-import { PiSignOut } from 'react-icons/pi'
+import { PiQuestion, PiSignOut } from 'react-icons/pi'
 import { signOut } from '@/app/masuk/actions'
 import { InstagramIcon } from './instagram-icon'
-import { ADMIN_ITEM, isActive, NAV_ITEMS, type NavItem } from './nav-items'
+import { ADMIN_ITEM, isActive, NAV_ITEMS, tourTarget, type NavItem } from './nav-items'
 import { ThreadsIcon } from './threads-icon'
 
 const SECTION_LABEL = 'px-3 pb-1 text-[12px] font-medium text-ink-muted'
@@ -52,7 +52,7 @@ export function Sidebar({ workspace, instagramStatus, threadsStatus, credits, ac
 
       <section aria-label={t('connectedAccounts')}>
         <p className={SECTION_LABEL}>{t('connect')}</p>
-        <Link href="/pengaturan#instagram" className={`${ITEM_CLASS} min-h-10 items-start py-2 text-ink-muted hover:bg-white/70 hover:text-ink`}>
+        <Link href="/pengaturan#instagram" data-tour="instagram" className={`${ITEM_CLASS} min-h-10 items-start py-2 text-ink-muted hover:bg-white/70 hover:text-ink`}>
           <InstagramIcon className="mt-0.5 shrink-0" />
           <span className="min-w-0">
             <span className="block text-ink">{t('platforms.instagram')}</span>
@@ -68,12 +68,16 @@ export function Sidebar({ workspace, instagramStatus, threadsStatus, credits, ac
         </Link>
       </section>
 
-      <section aria-label={t('aiCredits')}>
+      <section aria-label={t('aiCredits')} data-tour="kredit">
         <p className={SECTION_LABEL}>{t('credits')}</p>
         {credits}
       </section>
 
-      <div className="mt-auto border-t border-[#e3e0f5] px-1 pt-4">
+      <div className="mt-auto space-y-2 border-t border-[#e3e0f5] px-1 pt-4">
+        <Link href="/panduan" data-tour="panduan" className={`${ITEM_CLASS} min-h-11 text-ink-muted hover:bg-white/70 hover:text-ink`}>
+          <PiQuestion size={ICON_SIZE} aria-hidden="true" className="shrink-0" />
+          {t('guide')}
+        </Link>
         <form action={signOut} className="flex items-center gap-2">
           <span className="min-w-0 flex-1">{account}</span>
           <button
@@ -109,6 +113,7 @@ function NavLink({ item, active }: { item: NavItem; active: boolean }) {
     <Link
       href={item.href}
       prefetch={true}
+      data-tour={tourTarget(item)}
       aria-current={active ? 'page' : undefined}
       className={`${ITEM_CLASS} min-h-11 ${active ? 'bg-white font-semibold text-ink shadow-[0_1px_2px_rgb(43_33_160/0.08)]' : 'text-ink-muted hover:bg-white/70 hover:text-ink'}`}
     >

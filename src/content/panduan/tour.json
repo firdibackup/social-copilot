@@ -1,0 +1,136 @@
+{
+  "id": [
+    {
+      "target": "",
+      "title": "Selamat datang di Carousely",
+      "body": "Tur singkat ini mengenalkan menu utamamu. Kamu bisa menutupnya kapan saja dan mengulanginya dari tombol Panduan."
+    },
+    {
+      "target": "nav-buat",
+      "title": "Buat: tempat membuat konten",
+      "body": "Cari ide, buat carousel, edit slide, lalu jadwalkan. Sebagian besar waktumu ada di sini."
+    },
+    {
+      "target": "nav-mimo",
+      "title": "Mimo Chat: asisten AI-mu",
+      "body": "Tanya ide, minta rencana konten untuk sebulan, atau minta bantuan menjadwalkan. Mimo mengenal brand-mu."
+    },
+    {
+      "target": "nav-kalender",
+      "title": "Kalender: jadwal postingmu",
+      "body": "Lihat semua post terjadwal dan yang sudah terbit, per bulan, minggu, atau daftar."
+    },
+    {
+      "target": "nav-balasan",
+      "title": "Balasan: DM dan komentar",
+      "body": "Baca dan balas DM serta komentar Instagram dari satu tempat."
+    },
+    {
+      "target": "nav-analitik",
+      "title": "Analitik: performa postmu",
+      "body": "Lihat performa post 90 hari terakhir. Angka dari Instagram bisa terlambat sampai 48 jam."
+    },
+    {
+      "target": "nav-aset",
+      "title": "Aset: foto produkmu",
+      "body": "Simpan foto milikmu dan kelompokkan per produk, supaya AI memakai produk yang benar."
+    },
+    {
+      "target": "nav-brand",
+      "title": "Brand: identitas dan referensi desain",
+      "body": "Logo, warna, gaya tulis, dan referensi desain ada di sini. Periksa dan simpan supaya konten terasa seperti kamu."
+    },
+    {
+      "target": "nav-pengaturan",
+      "title": "Pengaturan",
+      "body": "Atur akun, hubungkan Instagram, dan atur slot jadwal postingmu."
+    },
+    {
+      "target": "instagram",
+      "title": "Status Instagram",
+      "body": "Pastikan statusnya terhubung. Kalau tertulis Belum terhubung atau Perlu disambung ulang, hubungkan lagi di Pengaturan."
+    },
+    {
+      "target": "kredit",
+      "title": "Kredit AI",
+      "body": "Fitur AI memakai kredit. Di sini kamu melihat berapa persen yang sudah terpakai."
+    },
+    {
+      "target": "panduan",
+      "title": "Butuh bantuan?",
+      "body": "Tombol Panduan membuka langkah demi langkah lengkap, dan kamu bisa mengulang tur ini kapan saja."
+    },
+    {
+      "target": "",
+      "title": "Siap membuat konten pertama",
+      "body": "Mulai dari menu Buat, lalu klik Cari ide. Selamat berkarya!"
+    }
+  ],
+  "en": [
+    {
+      "target": "",
+      "title": "Welcome to Carousely",
+      "body": "This short tour introduces your main menu. You can close it any time and replay it from the Guide button."
+    },
+    {
+      "target": "nav-buat",
+      "title": "Create: where you make content",
+      "body": "Find ideas, make carousels, edit slides, then schedule. Most of your time is spent here."
+    },
+    {
+      "target": "nav-mimo",
+      "title": "Mimo Chat: your AI assistant",
+      "body": "Ask for ideas, ask for a month-long content plan, or ask for help scheduling. Mimo knows your brand."
+    },
+    {
+      "target": "nav-kalender",
+      "title": "Calendar: your posting schedule",
+      "body": "See every scheduled and published post, by month, week or list."
+    },
+    {
+      "target": "nav-balasan",
+      "title": "Inbox: DMs and comments",
+      "body": "Read and reply to Instagram DMs and comments in one place."
+    },
+    {
+      "target": "nav-analitik",
+      "title": "Analytics: how your posts do",
+      "body": "See post performance for the last 90 days. Instagram figures can take up to 48 hours to appear."
+    },
+    {
+      "target": "nav-aset",
+      "title": "Assets: your product photos",
+      "body": "Keep your own photos and group them by product, so the AI uses the right product."
+    },
+    {
+      "target": "nav-brand",
+      "title": "Brand: identity and design references",
+      "body": "Your logo, colours, writing style and design references live here. Check and save them so content feels like you."
+    },
+    {
+      "target": "nav-pengaturan",
+      "title": "Settings",
+      "body": "Manage your account, connect Instagram and set your posting slots."
+    },
+    {
+      "target": "instagram",
+      "title": "Instagram status",
+      "body": "Make sure it says connected. If it says Not connected or Reconnect needed, connect again in Settings."
+    },
+    {
+      "target": "kredit",
+      "title": "AI credits",
+      "body": "AI features use credits. Here you see what percent is used."
+    },
+    {
+      "target": "panduan",
+      "title": "Need help?",
+      "body": "The Guide button opens the full step-by-step articles, and you can replay this tour any time."
+    },
+    {
+      "target": "",
+      "title": "Ready for your first post",
+      "body": "Start from the Create menu, then click Find ideas. Happy creating!"
+    }
+  ]
+}

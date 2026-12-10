@@ -1,0 +1,85 @@
+{
+  "metaTitle": "Carousely Guide",
+  "metaDescription": "Illustrated step-by-step guides for every Carousely feature.",
+  "header": {
+    "guide": "Guide",
+    "openApp": "Open the app",
+    "menu": "Guide menu",
+    "closeMenu": "Close menu"
+  },
+  "nav": {
+    "collections": "Collections",
+    "home": "Guide home",
+    "label": "Guide collections"
+  },
+  "search": {
+    "button": "Search the guide, e.g. “connect Instagram”",
+    "placeholder": "Type your question…",
+    "label": "Search the guide",
+    "noResults": "No article for “{query}” yet. Try other words, or ask Mimo.",
+    "hint": "↑ ↓ to choose, Enter to open",
+    "close": "Close search"
+  },
+  "home": {
+    "eyebrow": "Help center",
+    "title": "Make your first carousel, step by step.",
+    "lead": "Illustrated guides for every Carousely feature. Written for first-timers, without jargon.",
+    "firstTitle": "New here? Start with these 4 steps",
+    "first": [
+      {
+        "slug": "daftar-dan-kenalan",
+        "title": "Sign up and sign in",
+        "hint": "With Google or email."
+      },
+      {
+        "slug": "hubungkan-instagram",
+        "title": "Connect Instagram",
+        "hint": "So Carousely can schedule and publish."
+      },
+      {
+        "slug": "isi-brand-kit",
+        "title": "Complete your brand",
+        "hint": "Carousely learns your voice and design."
+      },
+      {
+        "slug": "cari-ide-dan-skrip",
+        "title": "Make your first post",
+        "hint": "Click Find ideas, pick one, done."
+      }
+    ],
+    "tourEyebrow": "Interactive tour",
+    "tourTitle": "Rather be shown around?",
+    "tourBody": "Mimo points at each menu inside the app. About 2 minutes.",
+    "tourCta": "Start the app tour",
+    "allTitle": "All collections",
+    "allHint": "Pick the topic you want to work on",
+    "articles": "{count, plural, one {# article} other {# articles}}"
+  },
+  "article": {
+    "steps": "{count, plural, one {# step} other {# steps}}",
+    "minutes": "≈ {count} min",
+    "before": "Before you start",
+    "step": "Step {number}",
+    "tips": "Tips",
+    "related": "Related articles",
+    "onThisPage": "On this page",
+    "previous": "Previous",
+    "next": "Next",
+    "helpTitle": "Still stuck?",
+    "helpBody": "Ask Mimo inside the app, or take the tour that points right at the buttons.",
+    "askMimo": "Ask Mimo",
+    "startTour": "Start the tour",
+    "zoom": "Enlarge image: {alt}",
+    "closeZoom": "Close image",
+    "noImage": "The image for this step is being prepared."
+  },
+  "tour": {
+    "stepOf": "Step {current} of {total}",
+    "back": "Back",
+    "next": "Next",
+    "done": "Done",
+    "skip": "Skip tour",
+    "close": "Close tour",
+    "label": "App tour"
+  }
+}
