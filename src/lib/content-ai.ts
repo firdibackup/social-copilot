@@ -9,13 +9,14 @@ import { listProductGroups } from './assets'
 import { describeError } from './errors'
 import { truncate, type BrandContext } from './brand-options'
 import { CAPTION_MAX_LENGTH } from './caption'
-import { carouselGuide, carouselStructure, COVER_RULE, densityRule, HOOK_QUALITY_RULE, FACT_USE_RULE, IDEA_EDITOR_PASS, IDEA_QUALITY_RULE, IDEA_VALUE_RULE, SCRIPT_EXAMPLES, singleDensityRule, VOICE_RULE, type HookArchetype } from './carousel-guide'
+import { carouselGuide, carouselStructure, COVER_RULE, densityRule, HOOK_QUALITY_RULE, FACT_USE_RULE, ILLUSTRATION_RULE, IDEA_EDITOR_PASS, IDEA_QUALITY_RULE, IDEA_VALUE_RULE, SCRIPT_EXAMPLES, singleDensityRule, VOICE_RULE, type HookArchetype } from './carousel-guide'
 import type { ContentRequest } from './content-options'
 import { DEFAULT_DENSITY, type TextDensity } from './density-options'
 import { formatLongDay, wibDateKey } from './format'
 import { isUuid } from './params'
 import { HEADLINE_MAX_LENGTH, headlineLimit, MAX_SLIDES, sceneLimit, type Slide } from './image-options'
-import { chatCompletion, type ChatMessage } from './nine-router'
+import { writerModel } from './app-settings'
+import { chatCompletion, RouterApiError, type ChatMessage } from './nine-router'
 import { clip, cleanScriptSlide, scriptHeadline, type ScriptSlide } from './script-options'
 import { pillarOf, pillarQuota } from './strategy-options'
 import { editorialForPrompt } from './editorial-reference'
@@ -491,7 +492,7 @@ export async function reviewIdeas(
   validPillarIds: Iterable<string> = [],
 ): Promise<SuggestedIdea[]> {
   try {
-    return parseIdeas(await chatCompletion(buildIdeasReviewMessages(brand, draft, language), undefined, undefined, undefined, 'low'), validPillarIds)
+    return parseIdeas(await writerCompletion(buildIdeasReviewMessages(brand, draft, language), undefined, undefined, 'low'), validPillarIds)
   } catch (error) {
     console.error('[konten] pemeriksaan editor ide gagal, memakai draf:', describeError(error))
     return draft
@@ -522,14 +523,14 @@ export function suggestIdeas(
     Object.assign(input, { messagesHash: createHash('sha256').update(JSON.stringify(messages)).digest('hex'), reasoningEffort: 'low' })
     const pillarIds = brand.strategy?.pillars.map((pillar) => pillar.id)
     const draft = parseIdeas(
-      await chatCompletion(messages, undefined, undefined, (router) => Object.assign(input, { router }), 'low'),
+      await writerCompletion(messages, undefined, (router) => Object.assign(input, { router }), 'low'),
       pillarIds,
     )
     const ideas = await reviewIdeas(brand, draft, language, pillarIds)
     Object.assign(input, { reviewed: ideas !== draft })
     await save(ideas)
     return ideas
-  })
+  }, { model: writerModel() })
 }
 
 /** One slide is a single post: an idea that fits one image (or a Reels idea turned into one image). */
@@ -574,6 +575,7 @@ export function buildScriptMessages(
         '',
         SCRIPT_EXAMPLES,
         '',
+        `- ${ILLUSTRATION_RULE}`,
         '- Periksa sebelum menjawab: (1) hapus slide isi yang bisa dibuang tanpa kehilangan info baru; (2) kalau frasa atau poin yang sama muncul di dua slide, tulis ulang salah satunya; (3) kalau arahan menyebut audiens, hook dan minimal satu slide isi menggambarkan momen nyata mereka (siapa, kapan, sedang apa), bukan kata umum seperti "rutinitas aktif" atau "pilihan aktivitas".',
         'Format JSON: {"slides": [{"label": "…", "title": "…", "body": "…"}]}',
         ...(assets.length > 0 ? ['', `Foto asli milik brand (deskripsinya fakta yang boleh dipakai di teks, mis. bentuk atau suasana tempatnya; pakai juga fasilitas lain di sini yang relevan dengan audiens):\n${assets.map((asset) => `- ${asset.title}${asset.description ? ` — ${asset.description}` : ''}`).join('\n')}`] : []),
@@ -659,10 +661,10 @@ export function writeScript(
     const hash = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex')
     // Hashes only: private prompts never enter diagnostic logs.
     Object.assign(input, { sourceHash: hash({ idea: idea.title, brand, brief, language, sources, ownerRequest }), messagesHash: hash(messages) })
-    const script = parseScriptAnswer(await chatCompletion(messages, undefined, signal, (response) => Object.assign(input, { response })))
+    const script = parseScriptAnswer(await writerCompletion(messages, signal, (response) => Object.assign(input, { response })))
     await save(script)
     return script
-  })
+  }, { model: writerModel() })
 }
 
 export function buildCaptionEditMessages(caption: string, instruction: string, brand: BrandContext | null, language: ContentLanguage = 'id'): ChatMessage[] {
@@ -751,4 +753,24 @@ export async function reviseSlide(
   language: ContentLanguage = 'id',
 ): Promise<Slide> {
   return parseSlide(await chatCompletion(buildSlideRevisionMessages(slide, instruction, attachment, single, language), undefined, signal), single)
+}
+
+/**
+ * Ideas and scripts are written by the writer model (writerModel); when 9Router can't serve it (a provider's
+ * credentials lapsed, as Claude's did on 2 Dec), the app's text model writes instead, so Cari ide and scripts keep
+ * working. A cancelled request is not retried.
+ */
+export async function writerCompletion(
+  messages: ChatMessage[],
+  signal?: AbortSignal,
+  onMetadata?: Parameters<typeof chatCompletion>[3],
+  reasoningEffort?: 'low',
+): Promise<string> {
+  try {
+    return await chatCompletion(messages, writerModel(), signal, onMetadata, reasoningEffort)
+  } catch (error) {
+    if (!(error instanceof RouterApiError) || signal?.aborted) throw error
+    console.error('[konten] model penulis gagal, pakai model teks:', describeError(error))
+    return chatCompletion(messages, undefined, signal, onMetadata, reasoningEffort)
+  }
 }

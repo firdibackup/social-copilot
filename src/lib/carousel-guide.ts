@@ -31,6 +31,13 @@ export const SECOND_HOOK_RULE =
 export const GOAL_RULE =
   'Tujuan dulu: sebelum menulis, tentukan satu tujuan post (disimpan, dibagikan, dikomentari, DM, atau kunjungan/pembelian) dan satu jenis carousel yang paling cocok dengan tujuan itu: panduan langkah, kurasi pilihan, perbandingan, mitos dan fakta, sebelum dan sesudah, atau cerita. Konten untuk menjangkau orang baru membahas masalah luas audiens dan ditutup ajakan simpan atau bagikan; konten untuk calon pembeli membahas satu masalah sempit yang memang dijawab fakta brand dan ditutup satu ajakan DM atau kunjungan dengan alasan yang jelas. Jangan tulis tujuan atau jenisnya di slide.'
 
+/**
+ * Sonnet writes sums and scenes that make a script worth saving, but a judge read some as promises: a tax rate
+ * without its conditions, "still 2.5 m above the flood" as a technical guarantee, every buyer on a mortgage.
+ */
+export const ILLUSTRATION_RULE =
+  'Angka contoh dan hitungan ilustrasi (harga, cicilan, pajak, biaya, ukuran, waktu) boleh dan berguna, asal: ditandai sebagai contoh ("misalnya", "contoh:"), tarif atau rumus umum ditulis sebagai perkiraan ("sekitar", "umumnya") karena dasar hitungannya bisa berbeda, tidak terdengar seperti jaminan hasil, keamanan, atau kondisi teknis, dan tidak menganggap semua pembaca berada di situasi yang sama (mis. tidak semua pembeli memakai KPR). Angka tentang brand tetap hanya dari fakta brand.'
+
 /** Hooks came out as generic yes/no questions ("Mencari hunian di X?"); this asks for a concrete promise. */
 export const HOOK_QUALITY_RULE =
   'Hook harus menampilkan satu hal nyata yang membuat orang berhenti menggulir: benda, kalimat persis, angka, adegan, atau kontras yang benar-benar dibahas di isi. Ujiannya: kalau hook itu masih cocok dipasang di brand lain, atau hanya menyebut kategori ("3 kesalahan…", "tips…", "cara memilih…"), tulis ulang. Hindari pertanyaan ya/tidak dan keluhan umum ("Mencari rumah?", "Bingung mulai dari mana?"). Pernyataan tegas, kutipan, atau perintah kecil lebih kuat daripada pertanyaan. Tulis 3 calon hook dengan mekanisme berbeda, lalu pakai yang paling tajam.'

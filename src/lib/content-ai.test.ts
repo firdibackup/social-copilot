@@ -22,6 +22,7 @@ import {
   writeScript,
   buildIdeasReviewMessages,
   reviewIdeas,
+  writerCompletion,
 } from './content-ai'
 import type { ContentRequest } from './content-options'
 import { chatCompletion, RouterApiError } from './nine-router'
@@ -931,3 +932,24 @@ describe('requests', () => {
 })
 import { DEFAULT_CATALOG } from './billing-catalog-options'
 vi.mock('./billing-catalog', () => ({ getBillingCatalog: vi.fn(async () => ({ version: 1, catalog: DEFAULT_CATALOG })) }))
+
+describe('writerCompletion', () => {
+  const MESSAGES = [{ role: 'user' as const, content: 'Tulis skrip.' }]
+  beforeEach(() => vi.mocked(chatCompletion).mockReset())
+
+  it('asks the writer model (Claude Sonnet) first', async () => {
+    vi.mocked(chatCompletion).mockResolvedValueOnce('skrip')
+    expect(await writerCompletion(MESSAGES)).toBe('skrip')
+    expect(vi.mocked(chatCompletion).mock.calls).toEqual([[MESSAGES, 'cc/claude-sonnet-5-5', undefined, undefined, undefined]])
+  })
+
+  it('falls back to the text model when 9Router cannot serve the writer, but not on other errors', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.mocked(chatCompletion).mockRejectedValueOnce(new RouterApiError('No active credentials for provider: claude', 404)).mockResolvedValueOnce('skrip')
+    expect(await writerCompletion(MESSAGES, undefined, undefined, 'low')).toBe('skrip')
+    expect(vi.mocked(chatCompletion).mock.calls[1]).toEqual([MESSAGES, undefined, undefined, undefined, 'low'])
+    vi.mocked(chatCompletion).mockRejectedValueOnce(new Error('parse'))
+    await expect(writerCompletion(MESSAGES)).rejects.toThrow('parse')
+    expect(chatCompletion).toHaveBeenCalledTimes(3)
+  })
+})
