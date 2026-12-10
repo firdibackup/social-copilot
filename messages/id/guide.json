@@ -1,0 +1,85 @@
+{
+  "metaTitle": "Panduan Carousely",
+  "metaDescription": "Panduan bergambar langkah demi langkah untuk setiap fitur Carousely.",
+  "header": {
+    "guide": "Panduan",
+    "openApp": "Buka aplikasi",
+    "menu": "Menu panduan",
+    "closeMenu": "Tutup menu"
+  },
+  "nav": {
+    "collections": "Koleksi",
+    "home": "Beranda panduan",
+    "label": "Koleksi panduan"
+  },
+  "search": {
+    "button": "Cari panduan, misalnya “hubungkan Instagram”",
+    "placeholder": "Ketik pertanyaanmu…",
+    "label": "Cari panduan",
+    "noResults": "Belum ada artikel untuk “{query}”. Coba kata lain, atau tanya Mimo.",
+    "hint": "↑ ↓ untuk memilih, Enter untuk membuka",
+    "close": "Tutup pencarian"
+  },
+  "home": {
+    "eyebrow": "Pusat bantuan",
+    "title": "Bikin carousel pertamamu, langkah demi langkah.",
+    "lead": "Panduan bergambar untuk setiap fitur Carousely. Ditulis untuk yang baru pertama kali, tanpa istilah teknis.",
+    "firstTitle": "Baru pertama kali? Mulai dari 4 langkah ini",
+    "first": [
+      {
+        "slug": "daftar-dan-kenalan",
+        "title": "Daftar dan masuk",
+        "hint": "Pakai Google atau email."
+      },
+      {
+        "slug": "hubungkan-instagram",
+        "title": "Hubungkan Instagram",
+        "hint": "Supaya Carousely bisa menjadwalkan dan menerbitkan."
+      },
+      {
+        "slug": "isi-brand-kit",
+        "title": "Lengkapi brand kamu",
+        "hint": "Carousely belajar gaya bahasa dan desainmu."
+      },
+      {
+        "slug": "cari-ide-dan-skrip",
+        "title": "Buat konten pertama",
+        "hint": "Klik Cari ide, pilih satu, jadi."
+      }
+    ],
+    "tourEyebrow": "Tur interaktif",
+    "tourTitle": "Lebih suka ditunjukkan langsung?",
+    "tourBody": "Mimo akan menunjuk menu demi menu di dalam aplikasi. Sekitar 2 menit.",
+    "tourCta": "Mulai tur aplikasi",
+    "allTitle": "Semua koleksi",
+    "allHint": "Pilih topik sesuai yang mau kamu kerjakan",
+    "articles": "{count, plural, other {# artikel}}"
+  },
+  "article": {
+    "steps": "{count, plural, other {# langkah}}",
+    "minutes": "± {count} menit",
+    "before": "Sebelum mulai",
+    "step": "Langkah {number}",
+    "tips": "Tips",
+    "related": "Artikel terkait",
+    "onThisPage": "Di artikel ini",
+    "previous": "Sebelumnya",
+    "next": "Berikutnya",
+    "helpTitle": "Masih bingung?",
+    "helpBody": "Tanya Mimo di dalam aplikasi, atau ikuti tur yang menunjuk langsung tombolnya.",
+    "askMimo": "Tanya Mimo",
+    "startTour": "Mulai tur",
+    "zoom": "Perbesar gambar: {alt}",
+    "closeZoom": "Tutup gambar",
+    "noImage": "Gambar langkah ini sedang disiapkan."
+  },
+  "tour": {
+    "stepOf": "Langkah {current} dari {total}",
+    "back": "Kembali",
+    "next": "Lanjut",
+    "done": "Selesai",
+    "skip": "Lewati tur",
+    "close": "Tutup tur",
+    "label": "Tur aplikasi"
+  }
+}
