@@ -522,7 +522,8 @@ async function cropGraphic(original: Uint8Array, width: number, height: number, 
 }
 
 /**
- * Reads the slide's text, graphics and flat shapes in one vision call, crops the graphics out of the original, and
+ * Reads the slide's text, graphics and flat shapes in one vision call, crops the graphics out of the original (minus
+ * the text over them), and
  * has all of it removed from the background in one edit that is kept only inside the elements' boxes. With
  * `splitObject` it then cuts the main subject out of that clean background and removes it there too. Throws
  * NoTextError before any image is generated when the slide has no element at all.
@@ -545,9 +546,12 @@ export async function splitSlide(
   signal?.throwIfAborted()
 
   const original = await rawRgb(bytes, width, height)
-  const images = await Promise.all(graphics.map((graphic) => cropGraphic(original, width, height, graphic)))
   const prompt = removePrompt(graphics, shapes, width, height)
   const cleaned = await rawRgb(await edit(prompt, reference, size, signal), width, height)
+  // Graphics are cut from the original with the text areas already repainted: text drawn over a graphic (a doodled
+  // circle around a word) becomes a text layer, so a crop of the original would put that text on the slide twice.
+  const textless = blocks.length ? compositeRaw(original, cleaned, textMask(width, height, blocks)) : original
+  const images = await Promise.all(graphics.map((graphic) => cropGraphic(textless, width, height, graphic)))
   // Only the extracted elements' areas are repainted: every other pixel is the original's.
   let background = compositeRaw(original, cleaned, textMask(width, height, [...blocks, ...images, ...shapes]))
   const log: Record<string, unknown> = {

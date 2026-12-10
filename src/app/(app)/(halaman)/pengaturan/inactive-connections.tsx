@@ -10,7 +10,9 @@ import { disconnectInstagram, disconnectThreads } from './actions'
 export async function InactiveConnections({ userId, params }: { userId: string; params: SearchParams }) {
   const t = await getTranslations('settings')
 
-  const [instagram, accountId] = await Promise.all([getConnection(userId), getConnectedAccountId(userId)])
+  const [connection, accountId] = await Promise.all([getConnection(userId), getConnectedAccountId(userId)])
+  // The placeholder from onboarding's username isn't a login with Instagram: nothing to disconnect.
+  const instagram = connection?.provisional ? null : connection
   const threads = accountId ? await getThreadsConnection(userId, accountId) : null
   const disconnected = ['ig', 'th'].some((key) => firstValue(params[key]) === 'disconnected')
   const failed = ['ig_error', 'th_error'].some((key) => firstValue(params[key]) === 'gagal_putus')

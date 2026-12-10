@@ -295,6 +295,23 @@ describe('splitSlide', () => {
     expect(result.log).toMatchObject({ blocks: 0, images: 1, shapes: 1, removeTextPrompt: prompt })
   })
 
+  it('leaves text drawn over a graphic out of its crop, so the text layer is not doubled', async () => {
+    vi.mocked(chatCompletion).mockResolvedValue(JSON.stringify({
+      blocks: [{ text: 'Blueberry', x: 0.6, y: 0.65, w: 0.15, h: 0.05, color: '#000000', size: 0.05, weight: 700, align: 'left' }],
+      images: [{ x: 0.5, y: 0.5, w: 0.3, h: 0.3, kind: 'illustration' }],
+    }))
+    vi.mocked(generateImage).mockResolvedValue((await solid(1088, 1360, 10, 200, 30)).toString('base64'))
+    const bytes = await sharp({ create: { width, height, channels: 3, background: { r: 200, g: 50, b: 50 } } })
+      .composite([{ input: await solid(36, 45, 20, 40, 220), left: 60, top: 75 }]).jpeg({ quality: 100 }).toBuffer()
+    const [graphic] = (await splitSlide({ bytes, width, height, splitObject: false })).images
+    expect(graphic).toMatchObject({ x: 58, y: 73 })
+    const crop = await sharp(graphic.bytes).raw().toBuffer({ resolveWithObject: true })
+    const at = (x: number, y: number) => [...crop.data.subarray((y * crop.info.width + x) * crop.info.channels, (y * crop.info.width + x) * crop.info.channels + 3)]
+    const near = (actual: number[], expected: number[]) => actual.every((value, index) => Math.abs(value - expected[index]) <= 12)
+    expect(near(at(23, 28), [10, 200, 30])).toBe(true) // under the text: repainted
+    expect(near(at(4, 4), [20, 40, 220])).toBe(true) // away from the text: the original graphic
+  })
+
   it('throws AiOutputError when the answer is not JSON', async () => {
     vi.mocked(chatCompletion).mockResolvedValue('Maaf, saya tidak bisa.')
     const bytes = await solid(width, height, 200, 50, 50)
