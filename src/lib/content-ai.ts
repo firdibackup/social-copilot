@@ -9,13 +9,14 @@ import { listProductGroups } from './assets'
 import { describeError } from './errors'
 import { truncate, type BrandContext } from './brand-options'
 import { CAPTION_MAX_LENGTH } from './caption'
-import { carouselGuide, carouselStructure, COVER_RULE, densityRule, HOOK_QUALITY_RULE, FACT_USE_RULE, IDEA_EDITOR_PASS, IDEA_QUALITY_RULE, IDEA_VALUE_RULE, SCRIPT_EXAMPLES, singleDensityRule, VOICE_RULE, type HookArchetype } from './carousel-guide'
+import { carouselGuide, carouselStructure, COVER_RULE, densityRule, HOOK_QUALITY_RULE, FACT_USE_RULE, ILLUSTRATION_RULE, IDEA_EDITOR_PASS, IDEA_QUALITY_RULE, IDEA_VALUE_RULE, SCRIPT_EXAMPLES, singleDensityRule, VOICE_RULE, type HookArchetype } from './carousel-guide'
 import type { ContentRequest } from './content-options'
 import { DEFAULT_DENSITY, type TextDensity } from './density-options'
 import { formatLongDay, wibDateKey } from './format'
 import { isUuid } from './params'
 import { HEADLINE_MAX_LENGTH, headlineLimit, MAX_SLIDES, sceneLimit, type Slide } from './image-options'
-import { chatCompletion, type ChatMessage } from './nine-router'
+import { writerModel } from './app-settings'
+import { chatCompletion, RouterApiError, type ChatMessage } from './nine-router'
 import { clip, cleanScriptSlide, scriptHeadline, type ScriptSlide } from './script-options'
 import { pillarOf, pillarQuota } from './strategy-options'
 import { editorialForPrompt } from './editorial-reference'
@@ -230,7 +231,7 @@ function buildScriptedContentMessages(
           pillarInstruction(brand, pillarId),
           '- title: judul singkat post untuk daftar konten, maksimal 8 kata.',
           `- caption: 2–4 paragraf pendek, sekitar 300–700 karakter sebelum hashtag, yang mendukung isi skrip tanpa menyalin semuanya: kalimat pembuka yang menarik, isi, lalu ajakan bertindak yang sama dengan slide terakhir skrip. Tutup dengan 3–8 hashtag relevan di baris terakhir.${carousel ? ' Ajak pembaca menggeser carousel kalau sesuai.' : ''}`,
-          `- slides: tepat ${slides} slide, sama urutannya dengan skrip. headline: salin teks slide itu dari skrip persis, tanpa diubah. scene: visual yang paling membantu teks slide itu terbaca dan dipahami; slide 1 harus membuat orang berhenti menggulir.`,
+          `- slides: tepat ${slides} slide, sama urutannya dengan skrip. headline: salin teks slide itu dari skrip persis, tanpa diubah. scene: visual yang paling membantu teks slide itu terbaca dan dipahami; slide 1 harus membuat orang berhenti menggulir; kalau cocok dengan brand dan audiensnya, tampilkan orang yang sedang mengalami situasi di hook (wajah dengan ekspresi, atau tangan yang sedang melakukan sesuatu), bukan sekadar benda atau bangunan kosong.`,
           `Format JSON: {"title": "…", "caption": "…", "slides": [{"headline": "…", "scene": "…", "productGroupId": ${products.length > 0 ? '"uuid atau null"' : 'null'}${attached}}]}`,
           ...(products.length > 0 ? ['', describeProducts(products)] : []),
           ...(attachment ? ['', ATTACHMENT_GUIDE] : []),
@@ -424,7 +425,7 @@ const IDEAS_EDITOR_SYSTEM = [
   'Kamu editor konten Instagram yang ketat untuk satu akun. Kamu menerima draf beberapa ide carousel (JSON) dan fakta brand. Perbaiki tiap ide sampai layak tayang, lalu kembalikan JSON dengan struktur yang sama persis: jumlah ide sama, urutan sama, pillarId tidak diubah.',
   'Periksa tiap ide berurutan dan tulis ulang bagian yang gagal:',
   '1. Janji hook. Hook yang paling kuat adalah masalah atau situasi nyata pembaca dengan kata-kata mereka sendiri, singkat (mis. "Baru sebentar main, sudah harus pulang?"); hook yang hanya judul topik atau nama fasilitas ditulis ulang begitu. Rumuskan janji hook dalam satu kalimat. Tiap judul slide isi harus menjawab janji itu secara langsung, dan semua yang disebut hook (benda, jumlah, masalah) benar-benar dibahas, dalam urutan yang sama. Hook yang menyebut masalah yang sudah terjadi ("slime menempel di baju") wajib punya slide cara mengatasinya, bukan hanya pencegahan. Kalau isi lebih kuat daripada janji hook, tulis ulang hook supaya menjanjikan persis isi itu. Title ide sama dengan hook.',
-  '2. Isi slide. Tiap slide isi membawa satu hal yang belum jelas bagi pembaca dan bisa langsung dipakai: langkah, pilihan, hitungan, atau contoh. Alasan disampaikan seperti orang mengobrol, bukan dengan rumus: jangan memulai dua slide dengan kata yang sama ("Karena…", "Supaya…", "Coba…") dan jangan memakai pola kalimat yang sama berulang. Uji sepele: slide yang hanya menyuruh hal yang semua orang sudah lakukan (minum, istirahat, foto, mengobrol) atau tips yang masih masuk akal untuk akun di luar kategori brand ditulis ulang dengan isi yang sungguh menjawab masalah di hook; kalau seluruh ide hanya berisi hal seperti itu, ganti idenya dengan masalah nyata audiens di pilar yang sama. Dua slide yang mengatakan hal yang sama digabung.',
+  '2. Isi slide. Tiap slide isi membawa satu hal yang belum jelas bagi pembaca dan bisa langsung dipakai: langkah, pilihan, hitungan, atau contoh. Alasan disampaikan seperti orang mengobrol, bukan dengan rumus: jangan memulai dua slide dengan kata yang sama ("Karena…", "Supaya…", "Coba…") dan jangan memakai pola kalimat yang sama berulang. Uji sepele: slide yang hanya menyuruh hal yang semua orang sudah lakukan (minum, istirahat, foto, mengobrol) atau tips yang masih masuk akal untuk akun di luar kategori brand ditulis ulang dengan isi yang sungguh menjawab masalah di hook; kalau seluruh ide hanya berisi hal seperti itu, ganti idenya dengan masalah nyata audiens di pilar yang sama. Dua slide yang mengatakan hal yang sama digabung. Judul slide 2 adalah hook kedua (Instagram bisa menampilkan slide 2 kepada orang yang melewati slide 1): harus dipahami tanpa cover, menyebut subjeknya, dan membuka dengan hal paling berguna atau mengejutkan dari isi, bukan "Pertama" atau lanjutan kalimat cover.',
   '3. Klaim. Hapus asumsi tentang hasil ("membantu transisi", "lebih hemat", "anak jadi tenang", "pasti betah"); ganti dengan saran ("coba", "bisa"). Hapus juga angka atau durasi karangan tentang perilaku orang ("15 menit pertama habis untuk…", "tiap 30–45 menit"): tulis tanpa angka. Saran yang bisa dibaca sebagai kebiasaan buruk (menyogok anak dengan hadiah supaya menurut) diganti dengan yang netral. Jangan menyimpulkan aturan, harga normal, isi tiket, penghematan, atau apa yang bisa dibawa pulang kalau tidak tertulis di fakta. Kalau hook menjanjikan aturan atau cara pakai yang faktanya tidak tersedia, ganti sudut idenya ke hal yang bisa dijawab penuh dari fakta dan pengetahuan umum yang pasti benar. Angka dari fakta dipakai persis; jangan menurunkan hitungan baru yang tidak cocok dengan angka lain di fakta.',
   '4. Brand. Di ide tips atau edukasi, slide isi tidak menyebut nama brand, alamat, tiket, harga, atau slogan, dan tidak mendeskripsikan fasilitas brand walau tanpa nama ("inflatable berkarakter bebek", "ada slime dan melukis"): isinya kriteria, langkah, atau contoh yang berlaku untuk masalah di hook. Brand muncul satu kali, di body slide CTA, lewat satu fakta yang berhubungan langsung dengan masalah itu, tanpa alamat lengkap dan tanpa daftar fasilitas.',
   '5. CTA. Judul CTA tepat satu tindakan, dan body-nya satu kalimat yang memberi alasan spesifik untuk ide itu tanpa menambah tindakan kedua (bukan "simpan lalu coba", bukan "kirim ke teman atau DM kami"). Di antara semua ide, paling banyak dua CTA yang mengajak datang atau membeli; sisanya menyimpan untuk dipakai pada saat tertentu, membagikan ke orang tertentu, berkomentar dengan jawaban spesifik, atau mencoba di rumah. Tidak ada dua CTA dengan kalimat yang sama. Tanpa desakan ("amankan sekarang", "sebelum habis").',
@@ -491,7 +492,7 @@ export async function reviewIdeas(
   validPillarIds: Iterable<string> = [],
 ): Promise<SuggestedIdea[]> {
   try {
-    return parseIdeas(await chatCompletion(buildIdeasReviewMessages(brand, draft, language), undefined, undefined, undefined, 'low'), validPillarIds)
+    return parseIdeas(await writerCompletion(buildIdeasReviewMessages(brand, draft, language), undefined, undefined, 'low'), validPillarIds)
   } catch (error) {
     console.error('[konten] pemeriksaan editor ide gagal, memakai draf:', describeError(error))
     return draft
@@ -522,14 +523,14 @@ export function suggestIdeas(
     Object.assign(input, { messagesHash: createHash('sha256').update(JSON.stringify(messages)).digest('hex'), reasoningEffort: 'low' })
     const pillarIds = brand.strategy?.pillars.map((pillar) => pillar.id)
     const draft = parseIdeas(
-      await chatCompletion(messages, undefined, undefined, (router) => Object.assign(input, { router }), 'low'),
+      await writerCompletion(messages, undefined, (router) => Object.assign(input, { router }), 'low'),
       pillarIds,
     )
     const ideas = await reviewIdeas(brand, draft, language, pillarIds)
     Object.assign(input, { reviewed: ideas !== draft })
     await save(ideas)
     return ideas
-  })
+  }, { model: writerModel() })
 }
 
 /** One slide is a single post: an idea that fits one image (or a Reels idea turned into one image). */
@@ -574,6 +575,7 @@ export function buildScriptMessages(
         '',
         SCRIPT_EXAMPLES,
         '',
+        `- ${ILLUSTRATION_RULE}`,
         '- Periksa sebelum menjawab: (1) hapus slide isi yang bisa dibuang tanpa kehilangan info baru; (2) kalau frasa atau poin yang sama muncul di dua slide, tulis ulang salah satunya; (3) kalau arahan menyebut audiens, hook dan minimal satu slide isi menggambarkan momen nyata mereka (siapa, kapan, sedang apa), bukan kata umum seperti "rutinitas aktif" atau "pilihan aktivitas".',
         'Format JSON: {"slides": [{"label": "…", "title": "…", "body": "…"}]}',
         ...(assets.length > 0 ? ['', `Foto asli milik brand (deskripsinya fakta yang boleh dipakai di teks, mis. bentuk atau suasana tempatnya; pakai juga fasilitas lain di sini yang relevan dengan audiens):\n${assets.map((asset) => `- ${asset.title}${asset.description ? ` — ${asset.description}` : ''}`).join('\n')}`] : []),
@@ -659,10 +661,10 @@ export function writeScript(
     const hash = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex')
     // Hashes only: private prompts never enter diagnostic logs.
     Object.assign(input, { sourceHash: hash({ idea: idea.title, brand, brief, language, sources, ownerRequest }), messagesHash: hash(messages) })
-    const script = parseScriptAnswer(await chatCompletion(messages, undefined, signal, (response) => Object.assign(input, { response })))
+    const script = parseScriptAnswer(await writerCompletion(messages, signal, (response) => Object.assign(input, { response })))
     await save(script)
     return script
-  })
+  }, { model: writerModel() })
 }
 
 export function buildCaptionEditMessages(caption: string, instruction: string, brand: BrandContext | null, language: ContentLanguage = 'id'): ChatMessage[] {
@@ -751,4 +753,24 @@ export async function reviseSlide(
   language: ContentLanguage = 'id',
 ): Promise<Slide> {
   return parseSlide(await chatCompletion(buildSlideRevisionMessages(slide, instruction, attachment, single, language), undefined, signal), single)
+}
+
+/**
+ * Ideas and scripts are written by the writer model (writerModel); when 9Router can't serve it (a provider's
+ * credentials lapsed, as Claude's did on 2 Dec), the app's text model writes instead, so Cari ide and scripts keep
+ * working. A cancelled request is not retried.
+ */
+export async function writerCompletion(
+  messages: ChatMessage[],
+  signal?: AbortSignal,
+  onMetadata?: Parameters<typeof chatCompletion>[3],
+  reasoningEffort?: 'low',
+): Promise<string> {
+  try {
+    return await chatCompletion(messages, writerModel(), signal, onMetadata, reasoningEffort)
+  } catch (error) {
+    if (!(error instanceof RouterApiError) || signal?.aborted) throw error
+    console.error('[konten] model penulis gagal, pakai model teks:', describeError(error))
+    return chatCompletion(messages, undefined, signal, onMetadata, reasoningEffort)
+  }
 }

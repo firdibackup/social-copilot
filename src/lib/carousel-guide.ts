@@ -20,6 +20,24 @@ export type HookArchetype = keyof typeof HOOK_ARCHETYPES | 'auto'
 export const VOICE_RULE =
   'Gaya bahasa semi-formal yang mengalir, seperti praktisi yang menjelaskan ke klien atau rekan kerja: kalimat aktif dan pendek, kata sehari-hari yang tetap sopan. Hindari bahasa kaku khas dokumen (merupakan, adalah sebuah, dalam rangka, guna, sebagaimana, hal ini, oleh karena itu, dapat dilakukan) dan hindari bahasa terlalu santai (gue/lo, wkwk, slang, singkatan chat, emoji berlebihan). Sapaan dan tingkat formalitas mengikuti gaya bahasa brand: brand formal tetap dibuat luwes, brand santai tetap rapi.'
 
+/**
+ * From the owner's carousel playbook (formula-caurosel-v1, 10 Dec): the parts the guide did not hold yet. Instagram
+ * shows slide 2 to people who skipped slide 1, and a slide that stands alone is the one people share.
+ */
+export const SECOND_HOOK_RULE =
+  'Slide 2 adalah hook kedua: Instagram bisa menampilkan slide 2 kepada orang yang melewati slide 1. Judul slide 2 harus tetap dipahami dan tetap menarik tanpa slide 1: sebut subjeknya dan buka dengan hal paling mengejutkan atau paling berguna dari isi, bukan pembuka seperti "Pertama", "Ini dia", "Jadi begini", atau lanjutan kalimat cover. Uji tangkapan layar untuk semua slide isi: kalau satu slide di-screenshot dan dibagikan sendirian ke story, judulnya tetap kalimat utuh yang benar dan berguna.'
+
+/** The playbook's first step: decide what the post is for, then let the carousel type and the CTA follow it. */
+export const GOAL_RULE =
+  'Tujuan dulu: sebelum menulis, tentukan satu tujuan post (disimpan, dibagikan, dikomentari, DM, atau kunjungan/pembelian) dan satu jenis carousel yang paling cocok dengan tujuan itu: panduan langkah, kurasi pilihan, perbandingan, mitos dan fakta, sebelum dan sesudah, atau cerita. Konten untuk menjangkau orang baru membahas masalah luas audiens dan ditutup ajakan simpan atau bagikan; konten untuk calon pembeli membahas satu masalah sempit yang memang dijawab fakta brand dan ditutup satu ajakan DM atau kunjungan dengan alasan yang jelas. Jangan tulis tujuan atau jenisnya di slide.'
+
+/**
+ * Sonnet writes sums and scenes that make a script worth saving, but a judge read some as promises: a tax rate
+ * without its conditions, "still 2.5 m above the flood" as a technical guarantee, every buyer on a mortgage.
+ */
+export const ILLUSTRATION_RULE =
+  'Angka contoh dan hitungan ilustrasi (harga, cicilan, pajak, biaya, ukuran, waktu) boleh dan berguna, asal: ditandai sebagai contoh ("misalnya", "contoh:"), tarif atau rumus umum ditulis sebagai perkiraan ("sekitar", "umumnya") karena dasar hitungannya bisa berbeda, tidak terdengar seperti jaminan hasil, keamanan, atau kondisi teknis, dan tidak menganggap semua pembaca berada di situasi yang sama (mis. tidak semua pembeli memakai KPR). Angka tentang brand tetap hanya dari fakta brand.'
+
 /** Hooks came out as generic yes/no questions ("Mencari hunian di X?"); this asks for a concrete promise. */
 export const HOOK_QUALITY_RULE =
   'Hook harus menampilkan satu hal nyata yang membuat orang berhenti menggulir: benda, kalimat persis, angka, adegan, atau kontras yang benar-benar dibahas di isi. Ujiannya: kalau hook itu masih cocok dipasang di brand lain, atau hanya menyebut kategori ("3 kesalahan…", "tips…", "cara memilih…"), tulis ulang. Hindari pertanyaan ya/tidak dan keluhan umum ("Mencari rumah?", "Bingung mulai dari mana?"). Pernyataan tegas, kutipan, atau perintah kecil lebih kuat daripada pertanyaan. Tulis 3 calon hook dengan mekanisme berbeda, lalu pakai yang paling tajam.'
@@ -114,6 +132,7 @@ export function carouselGuide(hook: HookArchetype = 'auto', density: TextDensity
     hookGuide(hooks),
     slideGuide(),
     `- ${HOOK_QUALITY_RULE}`,
+    `- ${GOAL_RULE}`,
     ...(hook === 'auto' ? [] : [`- Arah struktur yang diminta: ${HOOK_ARCHETYPES[hook]} Gunakan hanya jika sesuai konteks dan bukti; gaya bahasa tetap mengikuti brand.`]),
     ...(slides ? [`- Struktur ${slides} slide: ${carouselStructure(slides)}.`] : []),
     '- Peran struktur: Bridge menghubungkan hook ke konteks dan menjelaskan mengapa topik penting; Problem menunjukkan masalah, penyebab, atau dampak; Reframe memberi cara pandang baru; Value membayar janji hook dengan langkah, poin, atau framework yang dapat dipakai; Proof memakai contoh, demonstrasi, data, before/after, atau pengalaman yang benar-benar tersedia; Recap merangkum inti; CTA meminta tepat satu tindakan.',
@@ -137,6 +156,7 @@ export function carouselGuide(hook: HookArchetype = 'auto', density: TextDensity
     '- Tulis untuk pembaca, bukan untuk pengelola akun: jangan sebut "caption", "fakta brand", "riset", "referensi", atau "tercantum di promo" di teks slide.',
     '- CTA mengikuti tujuan post dan wajib berbeda antar ide: jangan menutup banyak slide dengan "Simpan … untuk …". Pilih tindakan yang paling dekat dengan hasil bisnis (survei, tanya lewat DM dengan kata kunci, simpan checklist, coba langsung) dan tulis alasannya dalam satu kalimat.',
     '- Slide 2 mulai membayar janji hook tanpa basa-basi. Hook menyebut "5 cara" berarti Value harus memberikan 5 cara lengkap.',
+    `- ${SECOND_HOOK_RULE}`,
     '- Janji hook wajib dibuktikan secara konkret: "bandingkan A dan B" berarti ada slide perbandingan berdampingan dengan kriteria yang sama (mis. waktu, biaya, risiko); "apa artinya" berarti ada jawaban nyata, bukan ajakan untuk memikirkannya.',
     '- Untuk topik fasilitas atau produk, jangan membagi isi menjadi satu slide per nama fasilitas lalu menjelaskan fungsi yang sudah jelas. Susun sebagai skenario penggunaan konkret: siapa melakukan apa, kapan, dan bagaimana memulainya. Contoh skenario adalah usulan ("coba", "misalnya"), bukan janji hasil atau testimoni. Jika audiens keluarga muda, hadirkan aktivitas bersama pasangan atau anak, dengan pendampingan anak; batas usia atau larangan memakai alat hanya disebut jika ada di fakta sumber. Detail yang belum diketahui dilewati saja, bukan diganti nasihat untuk bertanya atau mengecek.',
     '- Tiap slide isi membawa informasi baru yang belum ada di slide lain: jangan ulangi poin, manfaat, atau kalimat yang sama dengan kata berbeda. Hindari poin kosong seperti "pertimbangkan kenyamanan" atau "pikirkan kebutuhan Anda"; ganti dengan fakta, angka, contoh, atau langkah yang bisa langsung dipakai. Nasihat seperti "tanyakan rinciannya", "cek saat survei", "catat", atau "cocokkan dengan kebutuhan" juga poin kosong: paling banyak satu kalimat seperti itu per carousel, kecuali topiknya memang checklist. Isi nilainya dari fakta brand ditambah pengetahuan umum yang pasti benar (mis. arti istilah, cara menghitung, cara melakukan kegiatan umum), tanpa klaim baru tentang brand atau janji hasil kesehatan.',
