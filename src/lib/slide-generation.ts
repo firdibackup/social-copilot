@@ -13,6 +13,7 @@ import { stampMarks } from './mark-stamp'
 import { RouterApiError } from './nine-router'
 import { getPost, type Post } from './posts'
 import { toReferenceDataUrl, toSlideJpeg } from './slide-image'
+import { queueSlideLayers, type SlideLayerJob } from './slide-layer-jobs'
 import {
   attachSlide,
   failSlide,
@@ -95,6 +96,7 @@ export function isTransientSlideError(error: unknown): boolean {
 export async function processSlide({ userId, accountId, attemptCount, slide, lease }: ClaimedSlide): Promise<void> {
   let watch: Awaited<ReturnType<typeof watchGeneration>> | undefined
   let assetId: string | null = null
+  let attached: string | null = null
   try {
     watch = await watchGeneration(() => slideAttemptActive(slide.id, lease))
     await runLogged(
@@ -123,11 +125,13 @@ export async function processSlide({ userId, accountId, attemptCount, slide, lea
         await watch!.check()
         assetId = await storeSlideImage(userId, accountId, drawn, slide.format, slide.includeLogo)
         await attachSlide(slide.id, assetId, lease)
+        attached = assetId
         assetId = null
         return drawn
       },
       { model: await imageModel(), logOutput: imageLog },
     )
+    if (attached && accountId) await queueAutoLayers({ asset_id: attached, user_id: userId, account_id: accountId, post_id: slide.postId })
   } catch (error) {
     if (assetId) await deleteAsset(userId, assetId).catch((failure) => console.error('[slide] gambar sementara gagal dibersihkan:', describeError(failure)))
     if (error instanceof GenerationCancelled) return
@@ -145,5 +149,14 @@ export async function processSlide({ userId, accountId, attemptCount, slide, lea
     }
   } finally {
     watch?.stop()
+  }
+}
+
+/** Pisah ajaib made ahead for the new slide; the slide itself is done either way. */
+async function queueAutoLayers(job: SlideLayerJob): Promise<void> {
+  try {
+    await queueSlideLayers(job)
+  } catch (error) {
+    console.error('[slide] pisah ajaib otomatis gagal diantrekan:', describeError(error))
   }
 }

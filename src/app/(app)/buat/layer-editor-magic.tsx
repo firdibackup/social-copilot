@@ -21,19 +21,19 @@ interface MagicLayersDialogProps {
   credits: number | null
   /** Free credits left on the trial; null for a paying user. */
   trial: number | null
-  /** Runs Lapisan ajaib; `{ error: null }` means the page already answered (cancelled, upgrade or storage dialog). */
+  /** Runs Pisah ajaib on the whole slide; `{ error: null }` means the page already answered (cancelled, upgrade or storage dialog). */
   onRun: (splitObject: boolean) => Promise<MagicResult>
   onCancelRun: () => void
   cancelling: boolean
   onClose: () => void
 }
 
-/** ✨ Lapisan ajaib: what it does and costs, then its progress while the one request runs. */
+/** ✨ Pisah ajaib on a flat slide: what it does and costs, then its progress while the one request runs. */
 export function MagicLayersDialog({ slide, rate, planCredits, credits, trial, onRun, onCancelRun, cancelling, onClose }: MagicLayersDialogProps) {
   const t = useTranslations('editor.layerEditor')
   const locale = useLocale()
   const dialog = useRef<HTMLDialogElement>(null)
-  const [splitObject, setSplitObject] = useState(false)
+  const [splitObject, setSplitObject] = useState(true)
   const [running, setRunning] = useState(false)
   const [elapsed, setElapsed] = useState(0)
   const [error, setError] = useState<string | null>(null)

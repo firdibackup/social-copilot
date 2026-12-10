@@ -5,7 +5,7 @@ import { useLocale, useTranslations } from 'next-intl'
 import { useActionState, useEffect, useState } from 'react'
 import { Notice } from '@/components/notice'
 import { MIN_PRICE_IDR, type BillingCatalog, type CatalogPlan } from '@/lib/billing-catalog-options'
-import { formatRupiah } from '@/lib/billing-options'
+import { contentCost, formatRupiah } from '@/lib/billing-options'
 import { BUTTON, CARD, CARD_TITLE, FIELD, HINT, LABEL, PRIMARY_BUTTON } from '../ui'
 import { saveCatalogAction } from './billing-actions'
 
@@ -84,7 +84,7 @@ export function BillingForm({ catalog, version }: { catalog: BillingCatalog; ver
               readOnly={key === 'content_slide' || key === 'template_analysis'} value={rate} onChange={(e) => setConfig((current) => ({ ...current, rates: { ...current.rates, [key]: Number(e.target.value) } }))} /></label>
           ))}
         </div>
-        <p className={HINT}>{t('billing_form.estimated5SlideCarousel')} {config.rates.content + 5 * config.rates.image} {t('billing_form.creditsEditsAndScriptsAreChargedSeparately')}</p>
+        <p className={HINT}>{t('billing_form.estimated5SlideCarousel')} {contentCost(5, config.rates)} {t('billing_form.creditsEditsAndScriptsAreChargedSeparately')}</p>
       </fieldset>
       <fieldset className={CARD} disabled={pending}>
         <legend className={CARD_TITLE}>{t('billing_form.prioritySupport')}</legend>

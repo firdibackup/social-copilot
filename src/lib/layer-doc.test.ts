@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  clampBox, commit, createHistory, docAssetIds, fontShorthand, hitTest, isOutside, LAYER_LIMITS, lineBaseline, lineStart,
+  clampBox, commit, createHistory, docAssetIds, docColors, fontShorthand, hitTest, isOutside, LAYER_LIMITS, lineBaseline, lineStart,
   newTextLayer, newShapeLayer, duplicateLayer, parseLayerDoc, redo, reorder, resizeBox, snapBox, TEXT_WEIGHTS, undo, wrapText, type LayerDoc,
   type TextLayer, newPathLayer, normalizePath, pathPointsAbsolute, type PathLayer, newOverlayLayer, parseImageCrop,
   emptyFrame, fillFrame, FRAME_PLACEHOLDER, frameAt, frameCrop, newFrameLayer, type FrameLayer,
@@ -389,5 +389,30 @@ describe('frame layers', () => {
     expect(frameAt([frame, { ...top, hidden: true }], 300, 200)?.id).toBe('f1')
     expect(frameAt([frame, { ...top, locked: true }], 300, 200)?.id).toBe('f1')
     expect(frameAt(layers, 900, 900)).toBeNull()
+  })
+})
+
+describe('docColors', () => {
+  it('lists the solid colours a design paints, most used first, without unseen ones', () => {
+    const shape = { id: 's1', kind: 'shape', shape: 'rect', x: 0, y: 0, w: 10, h: 10, color: '#112233', radius: 0, strokeColor: '#445566', strokeWidth: 0 }
+    const layers = [
+      text,
+      { ...text, id: 't2', color: '#112233' },
+      shape,
+      { ...shape, id: 's2', shape: 'line', color: '#999999', strokeColor: '#ABCDEF', strokeWidth: 4 },
+      { ...shape, id: 's3', gradient: { kind: 'linear', angle: 90, stops: [{ offset: 0, color: '#000000', alpha: 1 }, { offset: 1, color: '#FFFFFF', alpha: 1 }] } },
+      sample.layers[1],
+    ]
+    expect(docColors({ v: 1, width: 1080, height: 1350, layers } as LayerDoc)).toEqual(['#FFFFFF', '#112233', '#ABCDEF', '#000000'])
+  })
+})
+
+describe('image flip', () => {
+  it('keeps a flip only when on and refuses anything but a boolean', () => {
+    const image = { id: 'i1', kind: 'image', assetId: ASSET, role: 'upload', x: 0, y: 0, w: 100, h: 50 }
+    const read = (extra: object) => parseLayerDoc(doc([{ ...image, ...extra }]))
+    expect(read({ flipX: true, flipY: false })).toMatchObject({ doc: { layers: [{ flipX: true }] } })
+    expect('doc' in read({ flipY: false }) && 'flipY' in (read({ flipY: false }) as { doc: LayerDoc }).doc.layers[0]).toBe(false)
+    expect(read({ flipX: 'yes' })).toEqual({ error: 'layer' })
   })
 })

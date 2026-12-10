@@ -4,6 +4,7 @@ import { isFieldConfig, type FieldConfig } from './design-fields'
 import { inspectCaption } from './caption'
 import { copyPathPoints, isPathPoints, isShapeKind, isStrokeDash, type PathPoint, type ShapeKind, type StrokeDash } from './shape-paths'
 import { designGradientAngle, type Gradient } from './gradients'
+import { parseImageAdjust, type ImageAdjust } from './image-adjust'
 export type { FieldConfig } from './design-fields'
 
 export type Color = { srgb: { r: number; g: number; b: number; a: number } }
@@ -18,7 +19,7 @@ export type Paint =
   | { type: 'none' }
   | { type: 'solid'; color: Color }
   | { type: 'gradient'; kind: 'linear' | 'radial'; angle: number; stops: { offset: number; color: Color }[] }
-  | { type: 'image'; assetId: string; fit: 'cover' | 'contain' | 'stretch'; crop?: Rect; maskAssetId?: string }
+  | { type: 'image'; assetId: string; fit: 'cover' | 'contain' | 'stretch'; crop?: Rect; maskAssetId?: string; adjust?: ImageAdjust; flipX?: true; flipY?: true }
 export type Effect = { kind: 'shadow'; dx: number; dy: number; blur: number; color: Color; opacity: number }
 export interface BaseNode {
   id: string
@@ -111,9 +112,10 @@ function paint(v: unknown): v is Paint {
   if (!object(v)) return false
   if (v.type === 'none') return keys(v, ['type'])
   if (v.type === 'solid') return keys(v, ['type', 'color']) && color(v.color)
-  if (v.type === 'image') return keys(v, ['type', 'assetId', 'fit', 'crop', 'maskAssetId']) && assetId(v.assetId)
+  if (v.type === 'image') return keys(v, ['type', 'assetId', 'fit', 'crop', 'maskAssetId', 'adjust', 'flipX', 'flipY']) && assetId(v.assetId)
     && oneOf(v.fit, ['cover', 'contain', 'stretch']) && (v.crop === undefined || cropRect(v.crop))
-    && (v.maskAssetId === undefined || assetId(v.maskAssetId))
+    && (v.maskAssetId === undefined || assetId(v.maskAssetId)) && (v.adjust === undefined || parseImageAdjust(v.adjust) !== null)
+    && (v.flipX === undefined || v.flipX === true) && (v.flipY === undefined || v.flipY === true)
   if (v.type !== 'gradient' || !keys(v, ['type', 'kind', 'angle', 'stops']) || !oneOf(v.kind, ['linear', 'radial'])
     || !number(v.angle, -360, 360) || !Array.isArray(v.stops) || v.stops.length < 2 || v.stops.length > 16) return false
   let last = -1
@@ -282,7 +284,9 @@ export function migrateLayerDoc(legacy: LayerDoc, identity: { id: string; pageId
         data: { carousely: { ...base.data?.carousely, role: 'frame' } } }
     }
     if (layer.kind === 'image') return { ...base, type: 'image', fill: { type: 'image', assetId: layer.assetId, fit: 'stretch',
-      ...(layer.crop ? { crop: { x: layer.crop.x, y: layer.crop.y, width: layer.crop.w, height: layer.crop.h } } : {}) },
+      ...(layer.crop ? { crop: { x: layer.crop.x, y: layer.crop.y, width: layer.crop.w, height: layer.crop.h } } : {}),
+      ...(layer.adjust ? { adjust: { ...layer.adjust } } : {}),
+      ...(layer.flipX ? { flipX: true as const } : {}), ...(layer.flipY ? { flipY: true as const } : {}) },
       data: { carousely: { ...base.data?.carousely, role: layer.role } } }
     const style: TextStyle = { fontFamily: layer.font, fontStyle: layer.italic ? 'Italic' : 'Regular', fontSize: layer.size,
       axes: { wght: layer.weight }, fill: layer.gradient ? gradientPaint(layer.gradient) : { type: 'solid', color: hexColor(layer.color) }, underline: layer.underline ?? false,

@@ -21,7 +21,7 @@ import {
 import { CropBar, CropOverlay } from './layer-editor-crop'
 import { clipImageOf, dragHasImage, dropLayerIntoFrame, type ClipImage } from './layer-editor-frame-math'
 import { EmptyFrameMark } from './layer-editor-frame-marks'
-import { layersInRect, moveLayers, rectOf, selectable, selectionBounds, toggleSelection } from './layer-editor-select'
+import { groupForLayer, layersInRect, moveLayers, rectOf, selectable, selectionBounds } from './layer-editor-select'
 import { fitTextHeights, handlesFor, moveLayer, NO_GUIDES, replaceLayer, resizeRotatedLayer, rotationFromDrag, withRotation, zoomCrop, type Guides } from './layer-editor-gesture'
 import { PenLayer, type PenResult } from './layer-editor-pen'
 import { SvgPathRecorder } from './layer-editor-shapes'
@@ -472,24 +472,35 @@ export function LayerCanvas({
   const picked = multi ? shown.layers.filter((layer) => selection.includes(layer.id) && !layer.hidden) : []
   const pickedBounds = selectionBounds(picked)
 
+  function selectLayerOrGroup(id: string) {
+    const peers = groupForLayer(doc, id)
+    if (onSelectMany && peers.length > 1) onSelectMany(peers)
+    else onSelect(id)
+  }
+
   function start(event: ReactPointerEvent<HTMLElement>, id: string, handle: Handle | null, point?: PointGrab, rotate?: { x: number; y: number }) {
     if (event.pointerType === 'mouse' && event.button !== 0) return
     event.stopPropagation()
     lastPress.current = performance.now()
     const plain = !handle && !point && !rotate
+    const peers = plain ? groupForLayer(doc, id) : []
     if (plain && event.shiftKey && onSelectMany) {
-      // Shift+click: into the selection or out of it. No drag starts.
-      onSelectMany(toggleSelection(selection, id))
+      const targets = peers.length > 1 ? peers : [id]
+      onSelectMany(targets.every((peer) => selection.includes(peer))
+        ? selection.filter((peer) => !targets.includes(peer))
+        : [...new Set([...selection, ...targets])])
       return
     }
     // A press on one of several selected layers keeps them all, to drag them together; a plain click picks it (end).
     const group = plain && multi && selection.includes(id)
-      ? doc.layers.filter((item) => selection.includes(item.id) && selectable(item)).map((item) => item.id) : undefined
+      ? doc.layers.filter((item) => selection.includes(item.id) && selectable(item)).map((item) => item.id)
+      : peers.length > 1 && onSelectMany ? peers : undefined
     if (!group) onSelect(id)
     if (readOnly) return
     const layer = doc.layers.find((item) => item.id === id)
     if (!layer) return
     if (layer.locked || layer.hidden) return
+    if (group && !selection.includes(id)) onSelectMany?.(group)
     event.currentTarget.setPointerCapture(event.pointerId)
     gesture.current = { id, handle, point, rotate, group, start: layer, x: event.clientX, y: event.clientY, pointerId: event.pointerId, moved: false,
       dx: 0, dy: 0, free: event.shiftKey }
@@ -566,7 +577,7 @@ export function LayerCanvas({
     setRotating(null)
     setDropFrame(null)
     // A click (no drag) on one of several selected layers picks that one.
-    if (keep && current.group && !current.moved) onSelect(current.id)
+    if (keep && current.group && !current.moved) selectLayerOrGroup(current.id)
     if (!keep || !current.moved || !result) return
     if (current.group) return onCommit(result.doc)
     const point = current.start.kind === 'image' && !current.handle ? canvasPoint(event.clientX, event.clientY) : undefined
@@ -756,7 +767,7 @@ export function LayerCanvas({
                 aria-pressed={selection.includes(layer.id)}
                 onPointerDown={(event) => start(event, layer.id, null)}
                 // Tab moves the selection; the focus a press brings is start()'s to decide.
-                onFocus={() => { if (performance.now() - lastPress.current > 500 && !selection.includes(layer.id)) onSelect(layer.id) }}
+                onFocus={() => { if (performance.now() - lastPress.current > 500 && !selection.includes(layer.id)) selectLayerOrGroup(layer.id) }}
                 onDoubleClick={() => openLayer(layer)}
                 className={`absolute touch-none rounded-[1px] outline-none hover:outline hover:outline-1 hover:outline-accent/70 focus-visible:outline-2 focus-visible:outline-accent ${readOnly ? '' : 'cursor-move'}`}
                 style={{ ...box(layer), ...(layer.field && layer.field.mode !== 'static'
