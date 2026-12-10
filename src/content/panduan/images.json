@@ -1,1 +1,426 @@
-{}
+{
+  "apa-itu-acuan/1-en.png": {
+    "width": 1511,
+    "height": 1188
+  },
+  "apa-itu-acuan/1.png": {
+    "width": 1511,
+    "height": 1188
+  },
+  "apa-itu-acuan/3-en.png": {
+    "width": 1423,
+    "height": 720
+  },
+  "apa-itu-acuan/3.png": {
+    "width": 1423,
+    "height": 720
+  },
+  "apa-itu-acuan/4-en.png": {
+    "width": 1511,
+    "height": 1511
+  },
+  "apa-itu-acuan/4.png": {
+    "width": 1511,
+    "height": 1511
+  },
+  "balasan-dan-auto-dm/1-en.png": {
+    "width": 1259,
+    "height": 774
+  },
+  "balasan-dan-auto-dm/1.png": {
+    "width": 1259,
+    "height": 774
+  },
+  "balasan-dan-auto-dm/2-en.png": {
+    "width": 1600,
+    "height": 573
+  },
+  "balasan-dan-auto-dm/2.png": {
+    "width": 1600,
+    "height": 573
+  },
+  "balasan-dan-auto-dm/3-en.png": {
+    "width": 1260,
+    "height": 539
+  },
+  "balasan-dan-auto-dm/3.png": {
+    "width": 1260,
+    "height": 539
+  },
+  "balasan-dan-auto-dm/4-en.png": {
+    "width": 1600,
+    "height": 534
+  },
+  "balasan-dan-auto-dm/4.png": {
+    "width": 1600,
+    "height": 534
+  },
+  "cari-ide-dan-skrip/1-en.png": {
+    "width": 1331,
+    "height": 1476
+  },
+  "cari-ide-dan-skrip/1.png": {
+    "width": 1366,
+    "height": 1476
+  },
+  "cari-ide-dan-skrip/2-en.png": {
+    "width": 1600,
+    "height": 955
+  },
+  "cari-ide-dan-skrip/2.png": {
+    "width": 1600,
+    "height": 955
+  },
+  "cari-ide-dan-skrip/3-en.png": {
+    "width": 1259,
+    "height": 773
+  },
+  "cari-ide-dan-skrip/3.png": {
+    "width": 1259,
+    "height": 773
+  },
+  "cari-ide-dan-skrip/4-en.png": {
+    "width": 1371,
+    "height": 1367
+  },
+  "cari-ide-dan-skrip/4.png": {
+    "width": 1359,
+    "height": 1367
+  },
+  "cari-ide-dan-skrip/5-en.png": {
+    "width": 1583,
+    "height": 1525
+  },
+  "cari-ide-dan-skrip/5.png": {
+    "width": 1583,
+    "height": 1525
+  },
+  "edit-slide-dan-pisah-ajaib/1-en.png": {
+    "width": 1527,
+    "height": 1259
+  },
+  "edit-slide-dan-pisah-ajaib/1.png": {
+    "width": 1573,
+    "height": 1259
+  },
+  "edit-slide-dan-pisah-ajaib/2-en.png": {
+    "width": 1475,
+    "height": 1259
+  },
+  "edit-slide-dan-pisah-ajaib/2.png": {
+    "width": 1475,
+    "height": 1259
+  },
+  "edit-slide-dan-pisah-ajaib/3-en.png": {
+    "width": 1220,
+    "height": 820
+  },
+  "edit-slide-dan-pisah-ajaib/3.png": {
+    "width": 1220,
+    "height": 820
+  },
+  "edit-slide-dan-pisah-ajaib/4-en.png": {
+    "width": 1220,
+    "height": 820
+  },
+  "edit-slide-dan-pisah-ajaib/4.png": {
+    "width": 1220,
+    "height": 820
+  },
+  "edit-slide-dan-pisah-ajaib/6-en.png": {
+    "width": 1220,
+    "height": 820
+  },
+  "edit-slide-dan-pisah-ajaib/6.png": {
+    "width": 1220,
+    "height": 820
+  },
+  "hubungkan-instagram/3-en.png": {
+    "width": 1600,
+    "height": 699
+  },
+  "hubungkan-instagram/3.png": {
+    "width": 1600,
+    "height": 702
+  },
+  "isi-brand-kit/1-en.png": {
+    "width": 1600,
+    "height": 623
+  },
+  "isi-brand-kit/1.png": {
+    "width": 1600,
+    "height": 623
+  },
+  "isi-brand-kit/3-en.png": {
+    "width": 1600,
+    "height": 811
+  },
+  "isi-brand-kit/3.png": {
+    "width": 1600,
+    "height": 811
+  },
+  "isi-brand-kit/4-en.png": {
+    "width": 1600,
+    "height": 980
+  },
+  "isi-brand-kit/4.png": {
+    "width": 1600,
+    "height": 980
+  },
+  "isi-brand-kit/5-en.png": {
+    "width": 1600,
+    "height": 533
+  },
+  "isi-brand-kit/5.png": {
+    "width": 1600,
+    "height": 533
+  },
+  "isi-brand-kit/6-en.png": {
+    "width": 1600,
+    "height": 665
+  },
+  "isi-brand-kit/6.png": {
+    "width": 1600,
+    "height": 665
+  },
+  "jadwalkan-posting/1-en.png": {
+    "width": 1259,
+    "height": 773
+  },
+  "jadwalkan-posting/1.png": {
+    "width": 1259,
+    "height": 773
+  },
+  "jadwalkan-posting/2-en.png": {
+    "width": 1443,
+    "height": 1295
+  },
+  "jadwalkan-posting/2.png": {
+    "width": 1455,
+    "height": 1295
+  },
+  "jadwalkan-posting/3-en.png": {
+    "width": 1299,
+    "height": 1295
+  },
+  "jadwalkan-posting/3.png": {
+    "width": 1336,
+    "height": 1295
+  },
+  "jadwalkan-posting/4-en.png": {
+    "width": 1223,
+    "height": 1295
+  },
+  "jadwalkan-posting/4.png": {
+    "width": 1223,
+    "height": 1295
+  },
+  "jadwalkan-posting/5-en.png": {
+    "width": 1475,
+    "height": 794
+  },
+  "jadwalkan-posting/5.png": {
+    "width": 1475,
+    "height": 794
+  },
+  "kenali-layar-utama/1-en.png": {
+    "width": 1295,
+    "height": 1618
+  },
+  "kenali-layar-utama/1.png": {
+    "width": 1295,
+    "height": 1618
+  },
+  "kenali-layar-utama/2-en.png": {
+    "width": 1259,
+    "height": 773
+  },
+  "kenali-layar-utama/2.png": {
+    "width": 1259,
+    "height": 773
+  },
+  "kenali-layar-utama/3-en.png": {
+    "width": 1259,
+    "height": 773
+  },
+  "kenali-layar-utama/3.png": {
+    "width": 1259,
+    "height": 773
+  },
+  "kenali-layar-utama/4-en.png": {
+    "width": 1259,
+    "height": 773
+  },
+  "kenali-layar-utama/4.png": {
+    "width": 1259,
+    "height": 773
+  },
+  "kenali-layar-utama/5-en.png": {
+    "width": 1259,
+    "height": 774
+  },
+  "kenali-layar-utama/5.png": {
+    "width": 1259,
+    "height": 774
+  },
+  "kenali-layar-utama/6-en.png": {
+    "width": 1259,
+    "height": 774
+  },
+  "kenali-layar-utama/6.png": {
+    "width": 1259,
+    "height": 774
+  },
+  "kenali-layar-utama/7-en.png": {
+    "width": 1295,
+    "height": 611
+  },
+  "kenali-layar-utama/7.png": {
+    "width": 1295,
+    "height": 611
+  },
+  "kredit-dan-paket/1-en.png": {
+    "width": 1600,
+    "height": 830
+  },
+  "kredit-dan-paket/1.png": {
+    "width": 1600,
+    "height": 829
+  },
+  "kredit-dan-paket/2-en.png": {
+    "width": 1600,
+    "height": 657
+  },
+  "kredit-dan-paket/2.png": {
+    "width": 1600,
+    "height": 687
+  },
+  "kredit-dan-paket/5-en.png": {
+    "width": 1600,
+    "height": 789
+  },
+  "kredit-dan-paket/5.png": {
+    "width": 1600,
+    "height": 789
+  },
+  "ngobrol-dengan-mimo/1-en.png": {
+    "width": 1600,
+    "height": 1000
+  },
+  "ngobrol-dengan-mimo/1.png": {
+    "width": 1600,
+    "height": 1000
+  },
+  "ngobrol-dengan-mimo/2-en.png": {
+    "width": 1600,
+    "height": 973
+  },
+  "ngobrol-dengan-mimo/2.png": {
+    "width": 1600,
+    "height": 956
+  },
+  "ngobrol-dengan-mimo/4-en.png": {
+    "width": 1600,
+    "height": 715
+  },
+  "ngobrol-dengan-mimo/4.png": {
+    "width": 1600,
+    "height": 715
+  },
+  "pilih-acuan-di-buat/1-en.png": {
+    "width": 1511,
+    "height": 1209
+  },
+  "pilih-acuan-di-buat/1.png": {
+    "width": 1511,
+    "height": 1197
+  },
+  "pilih-acuan-di-buat/2-en.png": {
+    "width": 1511,
+    "height": 1188
+  },
+  "pilih-acuan-di-buat/2.png": {
+    "width": 1511,
+    "height": 1188
+  },
+  "pilih-acuan-di-buat/3-en.png": {
+    "width": 1511,
+    "height": 1511
+  },
+  "pilih-acuan-di-buat/3.png": {
+    "width": 1511,
+    "height": 1511
+  },
+  "pilih-acuan-di-buat/4-en.png": {
+    "width": 1511,
+    "height": 1511
+  },
+  "pilih-acuan-di-buat/4.png": {
+    "width": 1511,
+    "height": 1511
+  },
+  "pilih-acuan-di-buat/5-en.png": {
+    "width": 1600,
+    "height": 505
+  },
+  "pilih-acuan-di-buat/5.png": {
+    "width": 1600,
+    "height": 505
+  },
+  "pilih-acuan-di-buat/6-en.png": {
+    "width": 1511,
+    "height": 1188
+  },
+  "pilih-acuan-di-buat/6.png": {
+    "width": 1511,
+    "height": 1188
+  },
+  "putuskan-instagram/1-en.png": {
+    "width": 1600,
+    "height": 699
+  },
+  "putuskan-instagram/1.png": {
+    "width": 1600,
+    "height": 702
+  },
+  "putuskan-instagram/2-en.png": {
+    "width": 1600,
+    "height": 533
+  },
+  "putuskan-instagram/2.png": {
+    "width": 1600,
+    "height": 533
+  },
+  "tambah-referensi-desain/1-en.png": {
+    "width": 1600,
+    "height": 844
+  },
+  "tambah-referensi-desain/1.png": {
+    "width": 1600,
+    "height": 844
+  },
+  "tambah-referensi-desain/2-en.png": {
+    "width": 1600,
+    "height": 543
+  },
+  "tambah-referensi-desain/2.png": {
+    "width": 1600,
+    "height": 543
+  },
+  "tambah-referensi-desain/4-en.png": {
+    "width": 1600,
+    "height": 948
+  },
+  "tambah-referensi-desain/4.png": {
+    "width": 1600,
+    "height": 948
+  },
+  "tambah-referensi-desain/6-en.png": {
+    "width": 1600,
+    "height": 987
+  },
+  "tambah-referensi-desain/6.png": {
+    "width": 1600,
+    "height": 987
+  }
+}
