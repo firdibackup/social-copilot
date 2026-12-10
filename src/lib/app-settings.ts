@@ -73,7 +73,14 @@ export function clearSettingsCache(): void {
 export const defaultTextModel = () => env('ROUTER_MODEL')
 export const defaultImageModel = () => process.env.ROUTER_IMAGE_MODEL?.trim() || DEFAULT_IMAGE_MODEL
 
-/** The chat model every text task uses. */
+/**
+ * Who writes ideas and scripts: Claude Sonnet wrote more useful scripts than the text model in a blind test
+ * (10 Dec 2026, ParkSpring: concrete sums and scenes instead of safe generalities). ROUTER_WRITER_MODEL overrides it.
+ */
+export const DEFAULT_WRITER_MODEL = 'cc/claude-sonnet-5-5'
+export const writerModel = () => process.env.ROUTER_WRITER_MODEL?.trim() || DEFAULT_WRITER_MODEL
+
+/** The chat model every other text task uses. */
 export async function textModel(): Promise<string> {
   return (await getAppSettings()).textModel ?? defaultTextModel()
 }
