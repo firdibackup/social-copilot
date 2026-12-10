@@ -13,6 +13,9 @@ const AUTH_PAGES = new Set(['/masuk', '/daftar'])
 /** No route lives here, so a rewrite to it renders the app's ordinary 404 with a real 404 status. */
 const NOT_FOUND_PATH = '/_tidak-ditemukan'
 
+/** Panduan, the public help center: every article is readable before signing up. */
+const isGuidePath = (pathname: string) => pathname === '/panduan' || pathname.startsWith('/panduan/')
+
 const isAdminPath = (pathname: string) => pathname === '/admin' || pathname.startsWith('/admin/')
 
 /**
@@ -27,8 +30,8 @@ export async function proxy(request: NextRequest) {
   if (pathname === '/' && (searchParams.has('code') || searchParams.has('error'))) {
     return NextResponse.rewrite(new URL(`/api/auth/instagram/callback${search}`, request.url))
   }
-  // The marketing page needs no session or auth-server round trip.
-  if (pathname === '/' || WEBHOOKS.has(pathname) || SEO_FILES.has(pathname)) return NextResponse.next()
+  // The marketing page and the help center need no session or auth-server round trip.
+  if (pathname === '/' || isGuidePath(pathname) || WEBHOOKS.has(pathname) || SEO_FILES.has(pathname)) return NextResponse.next()
 
   // The response that carries refreshed session cookies. setAll replaces it, so only the last one is returned.
   let response = NextResponse.next({ request })
