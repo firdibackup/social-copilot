@@ -190,7 +190,7 @@ export function AcuanPoolPanel({ pool, instagramUsername, labelCredits }: PoolPa
           <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-accent"><LayoutGrid size={16} aria-hidden="true" /></span>
           <span className="min-w-0">
             <span className="block text-xs font-semibold">{t('gallery')}</span>
-            <span className="block text-[11px] text-zinc-300">{t('galleryHint', { count: data?.packs.length ?? 0 })}</span>
+            {data && <span className="block text-[11px] text-zinc-300">{t('galleryHint', { count: data.packs.length })}</span>}
           </span>
         </button>
       </section>
