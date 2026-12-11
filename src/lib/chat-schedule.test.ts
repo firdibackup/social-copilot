@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { readScheduleItem } from './chat-schedule'
+import { readScheduleItem, scheduleSlots } from './chat-schedule'
 import { getContentJob } from './content-jobs'
 import { getAccountIdea } from './ideas'
 import { getPost } from './posts'
@@ -67,5 +67,20 @@ describe('schedule readiness from Buat', () => {
 
   it('allows a finished draft', async () => {
     expect(await readScheduleItem('u', 'a', REF)).toMatchObject({ stage: 'ready', postId: 'post' })
+  })
+})
+
+describe('scheduleSlots', () => {
+  const now = new Date('2099-10-25T00:00:00Z')
+  const at = (iso: string) => new Date(iso)
+
+  it('puts proposed times first, skipping past, taken and repeated ones', () => {
+    const slots = scheduleSlots(
+      [at('2099-10-25T12:00:00Z'), at('2099-10-24T12:00:00Z'), at('2099-10-26T12:00:00Z'), at('2099-10-25T12:00:00Z')],
+      [at('2099-10-25T12:00:00Z'), at('2099-10-27T02:00:00Z')],
+      [at('2099-10-26T12:00:00Z')],
+      now,
+    )
+    expect(slots).toEqual([at('2099-10-25T12:00:00Z'), at('2099-10-27T02:00:00Z')])
   })
 })

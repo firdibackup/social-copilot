@@ -1,4 +1,5 @@
 import { createTranslator } from 'use-intl/core'
+import type { AnalyticsDigest } from './analytics-insights'
 import type { Locale } from '@/i18n/locale-config'
 import idMessages from '../../messages/id/mimo.json'
 import enMessages from '../../messages/en/mimo.json'
@@ -328,7 +329,8 @@ export type ChatPart =
   | { type: 'analysis'; competitors: string[]; hooks: string[]; frequency: string; pillars: string[] }
   | { type: 'scripts'; items: ScriptItem[]; errors: string[] }
   | { type: 'content_status'; query: string; items: StatusItem[] }
-  | { type: 'schedule'; id: string; items: ScheduleRef[]; from?: string }
+  | { type: 'schedule'; id: string; items: ScheduleRef[]; from?: string; times?: string[] }
+  | ({ type: 'analytics'; syncedAt: string | null } & AnalyticsDigest)
   | { type: 'bulk'; id: string; state: BulkState; plan: BulkPlanItem[]; items: BulkItem[]; errors: string[]; settings?: BulkSettings }
   | {
       type: 'confirm'
@@ -375,6 +377,7 @@ export const TOOL_LABELS = {
   analyze_and_draft: idMessages.options.tools.analyze_and_draft,
   bulk_content: idMessages.options.tools.bulk_content,
   schedule_content: idMessages.options.tools.schedule_content,
+  read_analytics: idMessages.options.tools.read_analytics,
   update_content_strategy: idMessages.options.tools.update_content_strategy,
   create_auto_dm_rule: idMessages.options.tools.create_auto_dm_rule,
 }
@@ -385,8 +388,14 @@ export type SuggestionContext = 'empty' | 'after_deep_search' | 'after_script'
 
 const SUGGESTIONS = idMessages.options.suggestions
 
-/** Static snippets for where the chat stands: no AI request just for suggestions. */
-export const suggestionsFor = (context: SuggestionContext, locale: Locale = 'id') => Object.values((locale === 'en' ? enMessages.options.suggestions : SUGGESTIONS)[context])
+/** A new conversation's shortcut cards (mimo.chat.shortcuts), in the order they show. */
+export const MIMO_SHORTCUTS = ['pillar', 'weekIdeas', 'learnAccount', 'topContent', 'moreLikeTop', 'scheduleWeek'] as const
+export type MimoShortcut = (typeof MIMO_SHORTCUTS)[number]
+/** Shortcuts the owner finishes in the box (an @username); the others send at once. */
+export const shortcutNeedsInput = (shortcut: MimoShortcut) => shortcut === 'learnAccount'
+
+/** Static snippets for where the chat stands: no AI request just for suggestions. A new chat shows the shortcuts. */
+export const suggestionsFor = (context: Exclude<SuggestionContext, 'empty'>, locale: Locale = 'id') => Object.values((locale === 'en' ? enMessages.options.suggestions : SUGGESTIONS)[context])
 
 /** Which snippets fit after the newest message, or null for none. */
 export function suggestionContext(messages: Pick<ChatMessageView, 'role' | 'parts'>[]): SuggestionContext | null {

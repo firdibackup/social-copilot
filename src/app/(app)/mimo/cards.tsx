@@ -6,6 +6,7 @@ import type { Locale } from '@/i18n/locale-config'
 import { confirmDialog } from '@/components/confirm-dialog'
 import {
   BadgeCheck,
+  BarChart3,
   Check,
   ChevronDown,
   CircleAlert,
@@ -27,7 +28,9 @@ import Link from 'next/link'
 import { useState, useTransition, type ReactNode } from 'react'
 import { ExternalImage } from '@/components/media-image'
 import { isStorageFull, STORAGE_CLEANUP_HREF, useStorageFull } from '@/components/storage-full'
-import { formatCount } from '@/lib/analytics-metrics'
+import { formatCount, formatRate } from '@/lib/analytics-metrics'
+import { BUCKET_HOURS } from '@/lib/analytics-insights'
+import { weekdayShort } from '@/lib/schedule-slots'
 import {
   analyzeRequest,
   BULK_ANGLE_MAX_LENGTH,
@@ -126,6 +129,8 @@ export function PartView({ part, context }: { part: ChatPart; context: CardConte
       return <ContentStatusCard query={part.query} items={part.items} context={context} />
     case 'bulk':
       return <BulkCard part={part} context={context} />
+    case 'analytics':
+      return <AnalyticsCard part={part} />
     case 'schedule':
       return <ScheduleCard sessionId={context.sessionId} messageId={context.messageId} cardId={part.id} />
     case 'confirm':
@@ -300,6 +305,78 @@ function Bullets({ items }: { items: string[] }) {
         </li>
       ))}
     </ul>
+  )
+}
+
+const hourLabel = (hour: number) => `${String(hour).padStart(2, '0')}.00`
+
+/** read_analytics: the account's own numbers, so the owner sees what Mimo bases its advice on. */
+function AnalyticsCard({ part }: { part: Extract<ChatPart, { type: 'analytics' }> }) {
+  const t = useTranslations('mimo.cards')
+  const locale = useLocale()
+  const days = weekdayShort(locale)
+  const stats = [
+    { label: t('statPosts'), value: formatCount(part.summary.postCount, locale) },
+    { label: t('statViews'), value: formatCount(part.summary.views, locale) },
+    { label: t('statInteractions'), value: formatCount(part.summary.interactions, locale) },
+    { label: t('statEngagement'), value: formatRate(part.summary.engagementRate, locale) },
+  ]
+  const times = [...part.bestDays, ...part.bestHours.filter((slot) => !part.bestDays.some((day) => day.hour === slot.hour))].slice(0, 4)
+  return (
+    <ToolResult icon={BarChart3} label={t('analyticsTitle', { days: part.days })}>
+      <div className="space-y-4">
+        <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {stats.map((stat) => (
+            <div key={stat.label} className="rounded-xl bg-zinc-50 px-3 py-2">
+              <dt className="text-[11px] font-medium text-ink-muted">{stat.label}</dt>
+              <dd className="mt-0.5 text-base font-semibold tabular-nums text-ink">{stat.value}</dd>
+            </div>
+          ))}
+        </dl>
+        {part.top.length > 0 && (
+          <div>
+            <h4 className="text-xs font-semibold text-ink-muted">{t('topPosts')}</h4>
+            <ol className="mt-1.5 divide-y divide-hairline">
+              {part.top.map((post, index) => (
+                <li key={post.mediaId} className="flex items-start gap-3 py-2">
+                  <span className="mt-0.5 w-4 shrink-0 text-xs font-semibold tabular-nums text-ink-soft">{index + 1}</span>
+                  <div className="min-w-0 flex-1">
+                    <p className="line-clamp-2 text-sm text-ink">{post.caption || t('noCaption')}</p>
+                    <p className="mt-0.5 text-xs text-ink-muted">
+                      {t('postMeta', { format: post.format, date: post.postedAt.slice(0, 10), interactions: formatCount(post.interactions, locale), rate: formatRate(post.engagementRate, locale) })}
+                    </p>
+                  </div>
+                  {post.permalink && (
+                    <a href={post.permalink} target="_blank" rel="noopener noreferrer nofollow" aria-label={t('openPost')}
+                      className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-zinc-100 hover:text-ink">
+                      <ExternalLink size={14} aria-hidden="true" />
+                    </a>
+                  )}
+                </li>
+              ))}
+            </ol>
+          </div>
+        )}
+        {times.length > 0 && (
+          <div>
+            <h4 className="text-xs font-semibold text-ink-muted">{t('bestTimes')}</h4>
+            <ul className="mt-1.5 flex flex-wrap gap-1.5">
+              {times.map((slot) => (
+                <li key={`${slot.weekday}-${slot.hour}`} className="rounded-full bg-accent-soft px-2.5 py-1 text-xs font-medium text-accent">
+                  {slot.weekday ? `${days[slot.weekday - 1]} ` : ''}{hourLabel(slot.hour)}–{hourLabel((slot.hour + BUCKET_HOURS) % 24)}
+                  <span className="font-normal text-ink-muted"> · {t('slotAverage', { count: formatCount(slot.avgInteractions, locale), posts: slot.posts })}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {part.formats.length > 1 && (
+          <p className="text-xs text-ink-muted">
+            {part.formats.map((format) => t('formatLine', { format: format.format, posts: format.posts, count: formatCount(format.avgInteractions, locale) })).join(' · ')}
+          </p>
+        )}
+      </div>
+    </ToolResult>
   )
 }
 

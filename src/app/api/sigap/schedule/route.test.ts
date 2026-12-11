@@ -29,7 +29,7 @@ it('reloads stored references with live status rather than persisting transient 
   const response = await GET(request())
   expect(response.status).toBe(200)
   expect(response.headers.get('cache-control')).toBe('private, no-store')
-  expect(loadScheduleData).toHaveBeenCalledWith('owner', 'account', [{ kind: 'idea', id: 'idea', title: 'Kopi' }], undefined, 'id')
+  expect(loadScheduleData).toHaveBeenCalledWith('owner', 'account', [{ kind: 'idea', id: 'idea', title: 'Kopi' }], undefined, 'id', [])
 })
 
 it('rejects another account session before loading content', async () => {
@@ -49,5 +49,5 @@ it('rejects malformed identifiers and unknown cards', async () => {
 it('supports existing started bulk cards', async () => {
   vi.mocked(getMessage).mockResolvedValue({ parts: [{ type: 'bulk', id: CARD, state: 'started', items: [{ postId: 'post', title: 'Kopi' }] }] } as never)
   expect((await GET(request())).status).toBe(200)
-  expect(loadScheduleData).toHaveBeenCalledWith('owner', 'account', [{ kind: 'post', id: 'post', title: 'Kopi' }], undefined, 'id')
+  expect(loadScheduleData).toHaveBeenCalledWith('owner', 'account', [{ kind: 'post', id: 'post', title: 'Kopi' }], undefined, 'id', [])
 })

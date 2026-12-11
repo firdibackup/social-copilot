@@ -27,7 +27,8 @@ export async function GET(request: Request) {
     else if (card?.type === 'bulk' && card.state === 'started') refs = card.items.map((item) => ({ kind: 'post', id: item.postId, title: item.title }))
     else return Response.json({ error: t('cardMissing') }, { status: 404, headers })
     const from = card.type === 'schedule' && card.from ? parseWibInput(card.from) : null
-    return Response.json(await loadScheduleData(userId, accountId, refs, from ?? undefined, locale), { headers })
+    const proposed = card.type === 'schedule' ? (card.times ?? []).flatMap((time) => parseWibInput(time) ?? []) : []
+    return Response.json(await loadScheduleData(userId, accountId, refs, from ?? undefined, locale, proposed), { headers })
   } catch (error) {
     console.error('[mimo] jadwal gagal dimuat:', describeError(error))
     return Response.json({ error: t('scheduleError') }, { status: 500, headers })

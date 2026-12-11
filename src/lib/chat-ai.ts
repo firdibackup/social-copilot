@@ -36,6 +36,10 @@ import { DEFAULT_SLIDES, MAX_SLIDES } from './content-options'
 import { getDensityDefault } from './density'
 import { DEFAULT_DENSITY, type TextDensity } from './density-options'
 import { ConfigError, describeError } from './errors'
+import { getSyncState, listAnalyticsPosts } from './analytics'
+import { digestAnalytics, INSIGHT_SORTS } from './analytics-insights'
+import { isSyncStale, RANGES, SYNC_DAYS } from './analytics-metrics'
+import { syncAnalytics } from './analytics-sync'
 import { parseInstagramUsername } from './instagram'
 import { formatLongDay, wibDateKey } from './format'
 import { addIdea, deleteAccountIdea, getAccountIdea, reviseAccountIdea, saveAccountIdeaScript } from './ideas'
@@ -220,6 +224,26 @@ const SCHEDULE_CONTENT: ToolSchema = {
         postIds: { type: 'array', items: { type: 'string' }, description: 'ID post tertentu dari hasil tool atau riwayat, bila owner merujuk konten tertentu.' },
         ideaIds: { type: 'array', items: { type: 'string' }, description: 'ID skrip tersimpan yang ingin dibuat gambarnya lalu dijadwalkan.' },
         from: { type: 'string', description: 'Opsional: mulai mencari slot pada waktu WIB YYYY-MM-DDTHH:mm sesuai permintaan owner.' },
+        times: { type: 'array', items: { type: 'string' }, description: `Opsional: waktu WIB YYYY-MM-DDTHH:mm yang diusulkan, satu per konten, mis. dari jam terbaik read_analytics. Maksimal ${MAX_SCHEDULE_ITEMS}; owner tetap bisa mengubahnya di kartu.` },
+      },
+    },
+  },
+}
+
+const READ_ANALYTICS: ToolSchema = {
+  type: 'function',
+  function: {
+    name: 'read_analytics',
+    description: [
+      'Baca analitik Instagram akun ini sendiri (data menu Analitik, sampai 90 hari): total views, interaksi, engagement rate, konten paling ramai dan paling sepi (caption, format, tanggal WIB), jam dan hari posting terbaik (WIB), dan performa per format. Gratis.',
+      'Pakai sebelum menyusun pillar, ide, atau jadwal dari data akun, dan setiap kali owner bertanya soal performa, konten terlaris, atau waktu posting.',
+    ].join(' '),
+    parameters: {
+      type: 'object',
+      properties: {
+        days: { type: 'integer', enum: [...RANGES], description: 'Rentang hari ke belakang. Bawaan 90.' },
+        sort: { type: 'string', enum: [...INSIGHT_SORTS], description: 'Urutan konten teratas: interactions (bawaan), engagement, views, saved, shares, comments.' },
+        limit: { type: 'integer', description: 'Jumlah konten teratas, 1–10. Bawaan 5.' },
       },
     },
   },
@@ -320,6 +344,7 @@ export function chatTools(deepSearch: boolean): ToolSchema[] {
     ANALYZE_AND_DRAFT,
     BULK_CONTENT,
     SCHEDULE_CONTENT,
+    READ_ANALYTICS,
     UPDATE_CONTENT_STRATEGY,
     UPDATE_DESIGN_RULES,
     ...(DM_APPROVED ? [CREATE_AUTO_DM_RULE] : []),
@@ -350,6 +375,8 @@ const SYSTEM_RULES = [
   '- Jangan buat slide yang hanya menyebut daftar kriteria, pertanyaan, atau poin yang baru dijawab di slide berikutnya: gabungkan pertanyaan dan jawabannya di satu slide.',
   '- Angka di hook (mis. "3 hal") wajib sama dengan jumlah poin yang benar-benar terisi dari fakta yang tersedia. Kalau fakta untuk salah satu poin tidak ada, kurangi angkanya atau hapus angka dari hook, jangan mengarang.',
   '- Untuk beberapa konten utuh sekaligus (skrip dan gambar), pakai bulk_content: tool itu hanya menampilkan rencana. Skrip dan gambar baru dibuat setelah owner menekan Setuju di kartu; jangan bilang kontennya sudah dibuat.',
+  '- Data performa akun owner sendiri ada di read_analytics. Pakai untuk menyusun pillar (porsi mengikuti topik yang paling direspons), ide baru (ulangi pola konten terlaris dengan sudut baru), dan jadwal (jam terbaik). Sebut angka hanya dari hasil tool, dan katakan kalau datanya masih sedikit.',
+  '- Saat menjadwalkan dengan data analitik, isi times di schedule_content dengan jam terbaik read_analytics pada hari-hari yang diminta.',
   '- Untuk menjadwalkan konten, pakai schedule_content. Gunakan postIds/ideaIds dari riwayat bila owner merujuk konten tertentu, atau topic kosong untuk draft terbaru. Kartu membaca data Buat dan slot Kalender. Belum terjadwal sampai owner menekan Jadwalkan yang siap. Gambar yang masih diproses harus ditunggu; owner bisa menjadwalkan sisanya yang sudah siap. Skrip saja bisa dibuat gambarnya lewat kartu dahulu.',
 ]
 
@@ -433,6 +460,10 @@ export function historyText(message: Pick<ChatMessageView, 'content' | 'parts'>)
         ]
       case 'schedule':
         return [`[Kartu jadwal: ${part.items.map((item) => `${item.kind}Id=${item.id} "${item.title}"`).join('; ')}. Status diperiksa langsung di kartu; panggil schedule_content lagi untuk mengetahui status terbaru. Ini bukan bukti sudah terjadwal.]`]
+      case 'analytics':
+        return [
+          `[Kartu analitik ${part.days} hari: ${part.summary.postCount} post; teratas menurut ${part.sort}: ${part.top.map((post) => `"${post.caption.slice(0, 60)}" (${post.format}, ${post.interactions ?? '—'} interaksi)`).join('; ') || 'tidak ada'}. Panggil read_analytics lagi untuk angka lengkap.]`,
+        ]
       case 'bulk': {
         const state = {
           proposed: 'menunggu persetujuan owner, belum ada yang dibuat',
@@ -549,8 +580,12 @@ async function runScheduleContent(context: ToolContext, args: Json): Promise<Too
   }
   const from = args.from ? parseWibInput(String(args.from)) : null
   if (args.from && !from) return failure('schedule_content', 'Waktu mulai tidak valid. Gunakan waktu WIB.')
+  const times = (Array.isArray(args.times) ? args.times : []).flatMap((value) => {
+    const at = typeof value === 'string' ? parseWibInput(value) : null
+    return at ? [at] : []
+  }).slice(0, MAX_SCHEDULE_ITEMS)
   const selected = refs.length ? refs.slice(0, MAX_SCHEDULE_ITEMS) : await discoverScheduleRefs(context.userId, context.accountId, text(args.topic, 200), context.language)
-  const data = await loadScheduleData(context.userId, context.accountId, selected, from ?? undefined, context.language)
+  const data = await loadScheduleData(context.userId, context.accountId, selected, from ?? undefined, context.language, times)
   const seen = new Set<string>()
   const items = data.items.filter((item) => {
     const key = item.postId || item.id
@@ -559,8 +594,49 @@ async function runScheduleContent(context: ToolContext, args: Json): Promise<Too
     return true
   })
   return {
-    part: { type: 'schedule', id: crypto.randomUUID(), items: items.map(({ kind, id, title }) => ({ kind, id, title })), ...(from ? { from: toWibInput(from) } : {}) },
+    part: {
+      type: 'schedule',
+      id: crypto.randomUUID(),
+      items: items.map(({ kind, id, title }) => ({ kind, id, title })),
+      ...(from ? { from: toWibInput(from) } : {}),
+      ...(times.length ? { times: times.map(toWibInput) } : {}),
+    },
     result: JSON.stringify({ items, slots: data.slots, note: 'Kartu tampil. Owner memilih waktu dan menjadwalkan yang siap. Belum ada perubahan.' }),
+  }
+}
+
+/** A sync may run this long inside an answer; past it Mimo reads the stored numbers and the sync carries on. */
+const ANALYTICS_SYNC_WAIT_MS = 45_000
+
+async function runAnalytics(context: ToolContext, args: Json): Promise<ToolOutcome> {
+  const { userId, accountId } = context
+  const days = RANGES.find((range) => range === args.days) ?? SYNC_DAYS
+  const sort = INSIGHT_SORTS.find((name) => name === args.sort) ?? 'interactions'
+  const limit = Math.min(Math.max(Math.trunc(Number(args.limit) || 5), 1), 10)
+  const state = await getSyncState(userId, accountId)
+  if (isSyncStale(state?.startedAt ?? null, new Date())) {
+    // Fresh numbers when the page has not synced lately; a missing connection or permission just leaves what is stored.
+    const sync = syncAnalytics(userId, accountId).catch((error: unknown) => {
+      console.error('[mimo] sync analitik gagal:', describeError(error))
+    })
+    await Promise.race([sync, new Promise((done) => setTimeout(done, ANALYTICS_SYNC_WAIT_MS))])
+  }
+  const posts = await listAnalyticsPosts(userId, accountId, new Date(Date.now() - days * 86_400_000))
+  if (posts.length === 0) {
+    return {
+      part: null,
+      result: 'Belum ada data analitik untuk akun ini. Sarankan owner menyambungkan Instagram di Pengaturan (dengan izin insights), lalu membuka menu Analitik. Jangan mengarang angka.',
+    }
+  }
+  const digest = digestAnalytics(posts, days, sort, limit)
+  const synced = (await getSyncState(userId, accountId))?.finishedAt ?? null
+  return {
+    part: { type: 'analytics', ...digest, syncedAt: synced?.toISOString() ?? null },
+    result: JSON.stringify({
+      ...digest,
+      syncedAt: synced ? toWibInput(synced) : null,
+      note: 'Waktu dalam WIB. weekday 1 = Senin … 7 = Minggu; hour adalah awal rentang 3 jam. posts = jumlah post pendukung: sedikit berarti belum pasti. engagementRate = interaksi per views. Kartu ringkasan sudah tampil.',
+    }),
   }
 }
 
@@ -971,6 +1047,8 @@ async function runTool(context: ToolContext, call: ToolCall): Promise<ToolOutcom
         return [await runBulkContent(context, args)]
       case 'schedule_content':
         return [await runScheduleContent(context, args)]
+      case 'read_analytics':
+        return [await runAnalytics(context, args)]
       case 'update_content_strategy':
         return [runStrategy(context, args)]
       case 'update_design_rules':
