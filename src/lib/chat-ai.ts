@@ -462,7 +462,7 @@ export function historyText(message: Pick<ChatMessageView, 'content' | 'parts'>)
         return [`[Kartu jadwal: ${part.items.map((item) => `${item.kind}Id=${item.id} "${item.title}"`).join('; ')}. Status diperiksa langsung di kartu; panggil schedule_content lagi untuk mengetahui status terbaru. Ini bukan bukti sudah terjadwal.]`]
       case 'analytics':
         return [
-          `[Kartu analitik ${part.days} hari: ${part.summary.postCount} post; teratas menurut ${part.sort}: ${part.top.map((post) => `"${post.caption.slice(0, 60)}" (${post.format}, ${post.interactions ?? '—'} interaksi)`).join('; ') || 'tidak ada'}. Panggil read_analytics lagi untuk angka lengkap.]`,
+          `[Kartu analitik ${part.days} hari: ${part.summary.postCount} post; teratas menurut ${part.sort}: ${part.top.map((post) => `"${truncate(post.caption, 60)}" (${post.format}, ${post.interactions ?? '—'} interaksi)`).join('; ') || 'tidak ada'}. Panggil read_analytics lagi untuk angka lengkap.]`,
         ]
       case 'bulk': {
         const state = {

@@ -32,6 +32,13 @@ describe('digestAnalytics', () => {
     expect(digest.bestDays[0]).toEqual({ weekday: 1, hour: 18, posts: 1, avgInteractions: 300 })
   })
 
+  it('cuts a long caption without splitting an emoji, so the card stores as valid JSON', () => {
+    const caption = `${'a'.repeat(279)}🔥 lanjut`
+    const [ranked] = digestAnalytics([post('x', 19, 19, 10, 100, { caption })], 30).top
+    expect(ranked.caption.isWellFormed()).toBe(true)
+    expect(ranked.caption.endsWith('🔥')).toBe(true)
+  })
+
   it('compares formats and totals', () => {
     const digest = digestAnalytics(posts, 30)
     expect(digest.formats.map((format) => [format.format, format.posts])).toEqual([['carousel', 4], ['reels', 1]])
