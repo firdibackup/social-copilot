@@ -426,5 +426,29 @@
   "tur-buat-konten/grid.png": {
     "width": 1199,
     "height": 1499
+  },
+  "tur-buat-konten/kepadatan.png": {
+    "width": 320,
+    "height": 184
+  },
+  "tur-buat-konten/logo.png": {
+    "width": 330,
+    "height": 80
+  },
+  "tur-buat-konten/pisah-ajaib.png": {
+    "width": 316,
+    "height": 190
+  },
+  "tur-buat-konten/platform.png": {
+    "width": 1144,
+    "height": 528
+  },
+  "tur-buat-konten/tempel-gambar.png": {
+    "width": 491,
+    "height": 262
+  },
+  "tur-buat-konten/terbit.png": {
+    "width": 448,
+    "height": 345
   }
 }
