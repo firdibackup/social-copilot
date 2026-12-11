@@ -7,6 +7,9 @@ import { createContext, useContext, useState, type KeyboardEvent, type ReactNode
 export const BRAND_TABS = ['referensi', 'visual', 'strategi'] as const
 export type BrandTab = (typeof BRAND_TABS)[number]
 
+/** The tab's data-tour, so a tour step can open it (TourStep.reveal). */
+export const brandTabTarget = (tab: BrandTab) => `brand-tab-${tab}`
+
 const isBrandTab = (value: unknown): value is BrandTab => typeof value === 'string' && (BRAND_TABS as readonly string[]).includes(value)
 
 const TabContext = createContext<BrandTab>('referensi')
@@ -54,7 +57,7 @@ export function BrandTabs({ initial, referenceCount, children }: { initial: stri
           const Icon = ICONS[key]
           const selected = tab === key
           return (
-            <button key={key} type="button" role="tab" id={`tab-${key}`} aria-selected={selected} aria-controls={`panel-${key}`} tabIndex={selected ? 0 : -1} onClick={() => open(key)}
+            <button key={key} data-tour={brandTabTarget(key)} type="button" role="tab" id={`tab-${key}`} aria-selected={selected} aria-controls={`panel-${key}`} tabIndex={selected ? 0 : -1} onClick={() => open(key)}
               className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-center text-xs leading-tight transition-colors sm:gap-2 sm:px-4 sm:text-sm ${
                 selected ? 'bg-white font-semibold text-accent shadow-[0_1px_2px_rgb(43_33_160/0.08)]' : 'font-medium text-ink-muted hover:bg-white/70 hover:text-ink'
               }`}>

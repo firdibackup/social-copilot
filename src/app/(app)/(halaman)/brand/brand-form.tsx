@@ -156,23 +156,26 @@ export function BrandForm({ kit, references, instagramUsername, visualLimit }: B
         {text('description', { rows: 3, placeholder: t('brandForm.text5') })}
       </Section>
 
-      <Section title={t('brandForm.text6')}>
-        {text('audience', { placeholder: t('brandForm.text7') })}
-        {text('voice', {
-          rows: 3,
-          placeholder: t('brandForm.text8'),
-        })}
-        <ContentLanguageField chosen={kit.contentLanguage} />
-        <div className="grid gap-4 sm:grid-cols-2">
-          {text('wordsUse', { rows: 2, placeholder: t('brandForm.text9') })}
-          {text('wordsAvoid', { rows: 2, placeholder: t('brandForm.text10') })}
-        </div>
-        {text('facts', {
-          rows: 5,
-          placeholder: t('brandForm.factsPlaceholder'),
-          hint: t('brandForm.text11'),
-        })}
-      </Section>
+      {/* The Brand tour's "voice and facts" step points here. */}
+      <div data-tour="brand-suara">
+        <Section title={t('brandForm.text6')}>
+          {text('audience', { placeholder: t('brandForm.text7') })}
+          {text('voice', {
+            rows: 3,
+            placeholder: t('brandForm.text8'),
+          })}
+          <ContentLanguageField chosen={kit.contentLanguage} />
+          <div className="grid gap-4 sm:grid-cols-2">
+            {text('wordsUse', { rows: 2, placeholder: t('brandForm.text9') })}
+            {text('wordsAvoid', { rows: 2, placeholder: t('brandForm.text10') })}
+          </div>
+          {text('facts', {
+            rows: 5,
+            placeholder: t('brandForm.factsPlaceholder'),
+            hint: t('brandForm.text11'),
+          })}
+        </Section>
+      </div>
 
       </div>
 
@@ -318,7 +321,7 @@ function AnalysisCard(props: AnalysisCardProps) {
   }
 
   return (
-    <section className={`${CARD} border-zinc-300 bg-zinc-50`}>
+    <section data-tour="brand-isi-otomatis" className={`${CARD} border-zinc-300 bg-zinc-50`}>
       <div className="space-y-1">
         <h2 className="flex items-center gap-2 font-medium text-zinc-900">
           <Sparkles size={16} aria-hidden="true" />
