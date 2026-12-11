@@ -71,7 +71,9 @@
     "startTour": "Mulai tur",
     "zoom": "Perbesar gambar: {alt}",
     "closeZoom": "Tutup gambar",
-    "noImage": "Gambar langkah ini sedang disiapkan."
+    "noImage": "Gambar langkah ini sedang disiapkan.",
+    "tourButton": "Mulai tur",
+    "tourHint": "Mimo menunjukkan langkah tutorial ini langsung di aplikasi"
   },
   "tour": {
     "stepOf": "Langkah {current} dari {total}",
@@ -81,5 +83,12 @@
     "skip": "Lewati tur",
     "close": "Tutup tur",
     "label": "Tur aplikasi"
+  },
+  "tourMenu": {
+    "button": "Tur per tutorial",
+    "title": "Tur interaktif",
+    "hint": "Pilih tutorial, Mimo menunjukkan langkahnya langsung di layar.",
+    "app": "Tur aplikasi (semua menu)",
+    "all": "Buka Panduan lengkap"
   }
 }

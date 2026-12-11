@@ -2,9 +2,10 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { getLocale, getTranslations } from 'next-intl/server'
-import { ArrowLeft, ArrowRight, Lightbulb, ListChecks, MessageCircle, Play } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Compass, Lightbulb, ListChecks, MessageCircle, Play } from 'lucide-react'
 import { resolveLocale } from '@/i18n/locale-config'
-import { findGuideArticle, guideArticles, guideCollections, guideHref, guideImage, findGuideArticleBySlug, plainText, TOUR_HREF } from '@/lib/guide'
+import { findGuideArticle, guideArticles, guideCollections, guideHref, guideImage, findGuideArticleBySlug, plainText } from '@/lib/guide'
+import { TOUR_HREF, tourHref } from '@/lib/tours'
 import { GuideImage } from '../../guide-image'
 import { GuideText } from '../../guide-text'
 
@@ -32,16 +33,26 @@ export default async function GuideArticlePage({ params }: PageProps<'/panduan/[
   const at = order.findIndex((item) => item.slug === article.slug)
   const previous = order[at - 1]
   const next = order[at + 1]
+  // This article's own tour, on the page where the task is done; none for signing up or troubleshooting.
+  const tour = tourHref(article.slug)
   const related = (article.related ?? []).map((slug) => findGuideArticleBySlug(locale, slug)).filter((item) => item !== null)
 
   return (
     <div className="flex justify-center gap-10 px-4 pt-8 pb-20 sm:px-8 lg:pt-12">
       <article className="w-full max-w-[760px] min-w-0">
-        <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 text-sm text-ink-muted">
-          <Link href="/panduan" className="hover:text-ink">{t('nav.home')}</Link>
-          <span aria-hidden="true">/</span>
-          <Link href={`/panduan/${collection.id}`} className="hover:text-ink">{collection.title}</Link>
-        </nav>
+        <div className="flex items-start justify-between gap-3">
+          <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 pt-2 text-sm text-ink-muted">
+            <Link href="/panduan" className="hover:text-ink">{t('nav.home')}</Link>
+            <span aria-hidden="true">/</span>
+            <Link href={`/panduan/${collection.id}`} className="hover:text-ink">{collection.title}</Link>
+          </nav>
+          {tour && (
+            <Link href={tour} title={t('article.tourHint')} className="inline-flex h-10 shrink-0 items-center gap-2 rounded-xl border border-accent/30 bg-lavender/60 px-3 text-sm font-semibold text-accent-deep transition-colors hover:bg-lavender focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
+              <Compass size={17} aria-hidden="true" />
+              {t('article.tourButton')}
+            </Link>
+          )}
+        </div>
         <h1 className="mt-3 font-display text-[32px] leading-[1.08] font-extrabold tracking-[-0.03em] text-balance sm:text-[46px]">{article.title}</h1>
         <p className="mt-3 text-[17px] leading-relaxed text-ink-muted sm:text-lg"><GuideText text={article.summary} /></p>
         <p className="mt-4 flex flex-wrap gap-2 text-xs font-medium text-ink-muted">
@@ -102,7 +113,7 @@ export default async function GuideArticlePage({ params }: PageProps<'/panduan/[
           </div>
           <div className="flex shrink-0 gap-2">
             <Link href="/mimo" className="inline-flex h-11 items-center gap-2 rounded-xl bg-white/10 px-4 text-sm font-semibold hover:bg-white/20"><MessageCircle size={16} aria-hidden="true" />{t('article.askMimo')}</Link>
-            <Link href={TOUR_HREF} className="inline-flex h-11 items-center gap-2 rounded-xl bg-white px-4 text-sm font-semibold text-ink hover:bg-lavender"><Play size={14} aria-hidden="true" className="fill-current" />{t('article.startTour')}</Link>
+            <Link href={tour ?? TOUR_HREF} className="inline-flex h-11 items-center gap-2 rounded-xl bg-white px-4 text-sm font-semibold text-ink hover:bg-lavender"><Play size={14} aria-hidden="true" className="fill-current" />{t('article.startTour')}</Link>
           </div>
         </section>
 
