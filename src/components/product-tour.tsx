@@ -7,11 +7,21 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type 
 import { createPortal } from 'react-dom'
 import { resolveLocale } from '@/i18n/locale-config'
 import { tourPlacement, visibleTourSteps, type TourRect } from '@/lib/tour'
-import { APP_TOUR, findTour, inlineParts, TOUR_EVENT, type TourStep } from '@/lib/tours'
+import { guideImage } from '@/lib/panduan-images'
+import { APP_TOUR, findTour, firstVisitTour, inlineParts, TOUR_EVENT, type TourStep } from '@/lib/tours'
 import { MimoMascot } from './mimo-mascot'
 
 /** The app tour was seen on this device (finished or closed): it no longer starts by itself. */
 const DONE_KEY = 'carousely.tour.v1'
+/** The page tours seen on this device (a JSON list of slugs), each started by itself only on its page's first visit. */
+const PAGES_KEY = 'carousely.tour.pages.v1'
+
+function seenPages(): string[] {
+  try {
+    const value: unknown = JSON.parse(window.localStorage.getItem(PAGES_KEY) ?? '[]')
+    return Array.isArray(value) ? value.filter((slug): slug is string => typeof slug === 'string') : []
+  } catch { return [] }
+}
 /** How long a tour waits for its page's elements, which stream in, looking every TARGET_POLL_MS. */
 const TARGET_WAIT_MS = 5000
 const TARGET_POLL_MS = 250
@@ -31,6 +41,8 @@ export function ProductTour() {
   const router = useRouter()
   const pathname = usePathname()
   const [steps, setSteps] = useState<TourStep[] | null>(null)
+  /** The running tour's slug, marked seen when it ends. */
+  const running = useRef<string | null>(null)
   const [index, setIndex] = useState(0)
   const [rect, setRect] = useState<TourRect | null>(null)
   const [viewport, setViewport] = useState({ width: 0, height: 0 })
@@ -50,15 +62,17 @@ export function ProductTour() {
     if (!tour) return
     window.clearTimeout(waiting.current)
     const until = Date.now() + TARGET_WAIT_MS
-    const wanted = tour.steps.filter((step) => step.target).length
+    // A step with a picture explains itself in the middle too: the tour doesn't wait for its element, it looks for it on its turn.
+    const wanted = tour.steps.filter((step) => step.target && !step.image).length
     const attempt = () => {
       const found = visibleTourSteps(tour.steps, (target) => findTarget(target) !== null)
-      const pointed = found.filter((step) => step.target).length
+      const pointed = found.filter((step) => step.target && !step.image).length
       if (pointed < wanted && Date.now() < until) {
         waiting.current = window.setTimeout(attempt, TARGET_POLL_MS)
         return
       }
       focused.current = null
+      running.current = tour.slug
       setIndex(0)
       // None of the page's elements is there (an empty state): the cards still explain, in the middle of the screen.
       setSteps(pointed === 0 && wanted > 0 ? tour.steps.map((step) => ({ ...step, target: '' })) : found)
@@ -67,7 +81,11 @@ export function ProductTour() {
   }, [locale])
 
   const finish = useCallback(() => {
-    try { window.localStorage.setItem(DONE_KEY, '1') } catch { /* private mode: it may show again */ }
+    try {
+      window.localStorage.setItem(DONE_KEY, '1')
+      const seen = seenPages()
+      if (running.current && !seen.includes(running.current)) window.localStorage.setItem(PAGES_KEY, JSON.stringify([...seen, running.current]))
+    } catch { /* private mode: it may show again */ }
     setSteps(null)
     setRect(null)
   }, [])
@@ -82,14 +100,17 @@ export function ProductTour() {
     start(requested)
   }, [requested, pathname, router, start])
 
-  // A first visit: the app tour, once the page has painted its menus.
+  // A first visit: the app tour, once the page has painted its menus; after it, each page's own tour on its first visit.
   useEffect(() => {
-    let seen = true
-    try { seen = window.localStorage.getItem(DONE_KEY) === '1' } catch { /* no storage: don't nag */ }
-    if (seen || new URLSearchParams(window.location.search).has('tur')) return
-    const timer = window.setTimeout(() => start(APP_TOUR), 1200)
+    let next: string | null = null
+    try {
+      const page = firstVisitTour(pathname)
+      next = window.localStorage.getItem(DONE_KEY) !== '1' ? APP_TOUR : page && !seenPages().includes(page) ? page : null
+    } catch { /* no storage: don't nag */ }
+    if (!next || new URLSearchParams(window.location.search).has('tur')) return
+    const timer = window.setTimeout(() => start(next), 1200)
     return () => window.clearTimeout(timer)
-  }, [start])
+  }, [pathname, start])
 
   useEffect(() => {
     const onStart = (event: Event) => start((event as CustomEvent<string | undefined>).detail ?? APP_TOUR)
@@ -142,6 +163,7 @@ export function ProductTour() {
   }, [step, cardSize, viewport])
 
   if (!steps || !step) return null
+  const image = guideImage(step.image, locale)
   const last = index === steps.length - 1
   const sheet = viewport.width > 0 && viewport.width < SHEET_WIDTH
   const next = () => (last ? finish() : setIndex(index + 1))
@@ -191,6 +213,11 @@ export function ProductTour() {
             <X size={16} aria-hidden="true" />
           </button>
         </div>
+        {image && (
+          // eslint-disable-next-line @next/next/no-img-element -- a static, already sized webp in /public
+          <img src={image.src} width={image.width} height={image.height} alt={step.alt ?? step.title} decoding="async"
+            className={`mt-3 block w-full rounded-xl border border-hairline bg-zinc-50 object-contain ${sheet ? 'max-h-[28dvh]' : 'max-h-[min(240px,32dvh)]'}`} />
+        )}
         <h2 id={titleId} className="mt-3 font-display text-[22px] leading-snug font-extrabold tracking-[-0.02em]">{step.title}</h2>
         <p id={bodyId} className="mt-1.5 text-[15.5px] leading-relaxed text-ink-muted">
           {inlineParts(step.body).map((part, i) => (part.bold ? <strong key={i} className="font-semibold text-ink">{part.text}</strong> : <span key={i}>{part.text}</span>))}

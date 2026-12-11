@@ -671,6 +671,7 @@ export function ContentEditor({
       </label>
       <AcuanChip summary={acuanSummary} className="lg:hidden"><AcuanPoolPanel {...acuanProps} /></AcuanChip>
       <label
+        data-tour="kepadatan"
         className={CHIP}
         title={
           script
@@ -691,7 +692,7 @@ export function ContentEditor({
         </select>
       </label>
       {hasLogo && (
-        <label className={CHIP}>
+        <label data-tour="logo" className={CHIP}>
           <input type="checkbox" checked={includeLogo} onChange={(event) => setIncludeLogo(event.target.checked)} className="accent-accent" />
           Logo
         </label>
@@ -815,6 +816,7 @@ export function ContentEditor({
             />
             {post && (
               <button
+                data-tour="pilih-platform"
                 type="button"
                 onClick={() => platformRef.current?.showModal()}
                 aria-label={t('message45')}
@@ -1096,7 +1098,7 @@ function PlatformTabs({ platform, onSelect, instagramOn, threadsOn }: PlatformTa
     { key: 'threads' as const, label: 'Threads', icon: <ThreadsIcon size={18} />, on: threadsOn },
   ]
   return (
-    <div role="tablist" aria-label="Platform" className={`inline-flex h-10 items-center gap-0.5 rounded-xl border border-hairline bg-white p-1 ${TOOL_SHADOW}`}>
+    <div data-tour="platform" role="tablist" aria-label="Platform" className={`inline-flex h-10 items-center gap-0.5 rounded-xl border border-hairline bg-white p-1 ${TOOL_SHADOW}`}>
       {tabs.map((tab) => (
         <button
           key={tab.key}

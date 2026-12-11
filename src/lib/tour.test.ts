@@ -33,4 +33,9 @@ describe('visibleTourSteps', () => {
     const steps = [{ target: '' }, { target: 'nav-buat' }, { target: 'nav-analitik' }, { target: '' }]
     expect(visibleTourSteps(steps, (target) => target === 'nav-buat')).toEqual([{ target: '' }, { target: 'nav-buat' }, { target: '' }])
   })
+
+  it('keeps a step with a picture when its element is not on screen yet', () => {
+    const steps = [{ target: 'logo', image: 'a/1.png' }, { target: 'kepadatan' }]
+    expect(visibleTourSteps(steps, () => false)).toEqual([{ target: 'logo', image: 'a/1.png' }])
+  })
 })

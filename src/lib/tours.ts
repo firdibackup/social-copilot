@@ -1,6 +1,7 @@
 import type { Locale } from '@/i18n/locale-config'
 import articleTours from '@/content/panduan/tur-artikel.json'
 import appTour from '@/content/panduan/tour.json'
+import pageTours from '@/content/panduan/tur-halaman.json'
 
 /**
  * The in-app tours: the app tour (kenali-layar-utama, the menus) and one per guide article, each on the page where
@@ -11,6 +12,11 @@ export interface TourStep {
   target: string
   title: string
   body: string
+  /** gambar/<path> of a screenshot or example shown in the card (guideImage). A step with one stays, in the middle
+   * of the screen, when its element isn't on the page: the picture still shows what it is about. */
+  image?: string
+  /** What the picture shows, for screen readers; the title when absent. */
+  alt?: string
 }
 
 export interface Tour {
@@ -27,7 +33,27 @@ export const APP_TOUR = 'kenali-layar-utama'
 export const TOUR_EVENT = 'carousely:tour'
 
 type TourContent = { page: string } & Record<Locale, TourStep[]>
-const TOURS: Record<string, TourContent> = { [APP_TOUR]: { page: '/kalender', ...appTour }, ...articleTours }
+/** A page's own walk-through, not tied to one guide article: it has its own title in the tour menu. */
+type PageTourContent = TourContent & { title: Record<Locale, string> }
+const PAGE_TOURS: Record<string, PageTourContent> = pageTours
+const TOURS: Record<string, TourContent> = { [APP_TOUR]: { page: '/kalender', ...appTour }, ...PAGE_TOURS, ...articleTours }
+
+/**
+ * The tour that starts by itself the first time each page is opened, once the app tour has been seen. Only pages
+ * whose tour runs on that very page.
+ */
+const FIRST_VISIT: Record<string, string> = {
+  '/buat': 'buat-konten',
+  '/mimo': 'ngobrol-dengan-mimo',
+  '/kalender': 'jadwalkan-posting',
+  '/balasan': 'balasan-dan-auto-dm',
+  '/brand': 'tambah-referensi-desain',
+}
+export const firstVisitTour = (pathname: string): string | null => (Object.hasOwn(FIRST_VISIT, pathname) ? FIRST_VISIT[pathname] : null)
+
+/** The page tours for the tour menu, with their own titles. */
+export const pageTourMenu = (locale: Locale): { slug: string; title: string; href: string }[] =>
+  Object.entries(PAGE_TOURS).map(([slug, tour]) => ({ slug, title: tour.title[locale], href: tourHref(slug) as string }))
 
 /** Every slug with a tour. */
 export const tourSlugs = (): string[] => Object.keys(TOURS)
