@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { centredTourSteps, tourPlacement, visibleTourSteps } from './tour'
+import { centredTourSteps, tourPlacement, visibleTourSteps, waitForTargets } from './tour'
 
 const VIEW = { width: 1440, height: 900 }
 const CARD = { width: 460, height: 260 }
@@ -44,5 +44,21 @@ describe('centredTourSteps', () => {
   it('moves only the steps without a picture to the middle, so a picture step still points at its element', () => {
     const steps = [{ target: '' }, { target: 'brand-tab', image: 'b/tab.png' }, { target: 'brand-simpan' }]
     expect(centredTourSteps(steps)).toEqual([{ target: '' }, { target: 'brand-tab', image: 'b/tab.png' }, { target: '' }])
+  })
+})
+
+describe('waitForTargets', () => {
+  it('waits while nothing showed, up to the limit', () => {
+    expect(waitForTargets(0, 3, 1000, null, 5000)).toBe(true)
+    expect(waitForTargets(0, 3, 5000, null, 5000)).toBe(false)
+  })
+
+  it('starts at once when every element is there', () => {
+    expect(waitForTargets(3, 3, 0, 0, 5000)).toBe(false)
+  })
+
+  it('waits only briefly for the rest once some showed, so a phone without the side menu is not kept waiting', () => {
+    expect(waitForTargets(2, 9, 400, 200, 5000)).toBe(true)
+    expect(waitForTargets(2, 9, 900, 700, 5000)).toBe(false)
   })
 })
