@@ -17,6 +17,10 @@ export interface TourStep {
   image?: string
   /** What the picture shows, for screen readers; the title when absent. */
   alt?: string
+  /** A looping animation (tourVideo) shown instead of the picture; its poster when motion is reduced. */
+  video?: string
+  /** The data-tour of a control that shows the target, e.g. its tab: clicked when the target is hidden on its turn. */
+  reveal?: string
 }
 
 export interface Tour {
@@ -67,8 +71,15 @@ export function findTour(value: string | null | undefined, locale: Locale): Tour
   return tour && { slug: slug as string, page: tour.page, steps: tour[locale] }
 }
 
+/** Articles whose "Mulai tur" is their page's own tour rather than one of their own. */
+const ARTICLE_PAGE_TOURS: Record<string, string> = {
+  'kelola-foto-di-aset': 'kenali-aset',
+  'baca-analitik-instagram': 'kenali-analitik',
+}
+
 /** The link that opens a tour's page and starts it there; null when the article has no tour. */
-export function tourHref(slug: string): string | null {
+export function tourHref(article: string): string | null {
+  const slug = Object.hasOwn(ARTICLE_PAGE_TOURS, article) ? ARTICLE_PAGE_TOURS[article] : article
   if (!Object.hasOwn(TOURS, slug)) return null
   const { page } = TOURS[slug]
   return `${page}${page.includes('?') ? '&' : '?'}tur=${encodeURIComponent(slug)}`
