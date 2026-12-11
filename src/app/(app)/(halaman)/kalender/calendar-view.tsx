@@ -504,7 +504,7 @@ async function WeekPost({ post, now }: { post: Post; now: Date }) {
       )}
       <span className="min-w-0 flex-1">
         <span className="line-clamp-2 text-xs font-medium text-zinc-900">{postLabel(post, locale)}</span>
-        <span className="mt-0.5 flex items-center gap-1 text-[11px] text-zinc-500">
+        <span className="mt-0.5 flex flex-wrap items-center gap-1 text-[11px] text-zinc-500">
           <span aria-hidden="true" className={`size-1.5 shrink-0 rounded-full ${STATUS_DOT_CLASS[post.status]}`} />
           <span className={`tabular-nums ${isLate(post, now) ? 'font-medium text-orange-700' : ''}`}>
             {post.scheduledAt && formatTime(post.scheduledAt, locale)}
