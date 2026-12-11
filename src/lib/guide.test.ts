@@ -40,7 +40,8 @@ describe('guide content', () => {
     expect(tourHref('hubungkan-instagram')).toBe('/pengaturan?tur=hubungkan-instagram')
     const menu = tourMenu('en')
     const articles = guideArticles('en').map((a) => a.slug).filter((slug) => tourSlugs().includes(slug))
-    expect(menu.map((m) => m.slug)).toEqual([articles[0], 'buat-konten', ...articles.slice(1)])
+    const pages = ['buat-konten', 'kenali-brand', 'kenali-aset', 'kenali-mimo', 'kenali-kalender', 'kenali-analitik']
+    expect(menu.map((m) => m.slug)).toEqual([articles[0], ...pages, ...articles.slice(1)])
     expect(menu[1]).toEqual({ slug: 'buat-konten', title: 'Get to know the Create page', href: '/buat?tur=buat-konten' })
     expect(menu[0]).toEqual({ slug: APP_TOUR, title: findGuideArticleBySlug('en', APP_TOUR)!.title, href: TOUR_HREF })
   })

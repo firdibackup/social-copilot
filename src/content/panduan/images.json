@@ -423,6 +423,78 @@
     "width": 1600,
     "height": 987
   },
+  "tur-analitik/ringkasan.png": {
+    "width": 672,
+    "height": 342
+  },
+  "tur-analitik/tabel.png": {
+    "width": 1096,
+    "height": 262
+  },
+  "tur-aset/hasil-ai.png": {
+    "width": 1110,
+    "height": 640
+  },
+  "tur-aset/panel-foto.png": {
+    "width": 708,
+    "height": 607
+  },
+  "tur-aset/pilih-banyak.png": {
+    "width": 820,
+    "height": 400
+  },
+  "tur-aset/produk.png": {
+    "width": 709,
+    "height": 444
+  },
+  "tur-aset/rapikan.png": {
+    "width": 1110,
+    "height": 232
+  },
+  "tur-aset/unggah.png": {
+    "width": 820,
+    "height": 444
+  },
+  "tur-aset/website.png": {
+    "width": 288,
+    "height": 118
+  },
+  "tur-brand/batasan.png": {
+    "width": 1000,
+    "height": 128
+  },
+  "tur-brand/gaya.png": {
+    "width": 1012,
+    "height": 465
+  },
+  "tur-brand/isi-otomatis.png": {
+    "width": 1040,
+    "height": 265
+  },
+  "tur-brand/label.png": {
+    "width": 345,
+    "height": 552
+  },
+  "tur-brand/logo-warna.png": {
+    "width": 1011,
+    "height": 647
+  },
+  "tur-brand/referensi.png": {
+    "width": 700,
+    "height": 610
+  },
+  "tur-brand/strategi.png": {
+    "width": 1040,
+    "height": 600
+  },
+  "tur-brand/suara.png": {
+    "width": 1010,
+    "height": 555
+  },
+  "tur-brand/tab.png": {
+    "width": 700,
+    "height": 190
+  },
   "tur-buat-konten/grid.png": {
     "width": 1199,
     "height": 1499
@@ -450,5 +522,33 @@
   "tur-buat-konten/terbit.png": {
     "width": 448,
     "height": 345
+  },
+  "tur-kalender/bulan.png": {
+    "width": 1110,
+    "height": 745
+  },
+  "tur-kalender/slot.png": {
+    "width": 640,
+    "height": 286
+  },
+  "tur-kalender/status.png": {
+    "width": 1125,
+    "height": 212
+  },
+  "tur-mimo/analitik.png": {
+    "width": 712,
+    "height": 640
+  },
+  "tur-mimo/pintasan.png": {
+    "width": 752,
+    "height": 450
+  },
+  "tur-mimo/rencana.png": {
+    "width": 712,
+    "height": 632
+  },
+  "tur-mimo/tulis.png": {
+    "width": 750,
+    "height": 160
   }
 }

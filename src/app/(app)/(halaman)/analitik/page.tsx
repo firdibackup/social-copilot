@@ -106,7 +106,7 @@ async function AnalyticsView({ searchParams }: { searchParams: Promise<SearchPar
       </SyncPanel>
       <ConnectionNotice instagram={instagram} hasPermission={hasPermission} />
       <RangeNav current={range} />
-      <section aria-label={t('summary.label')} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <section data-tour="analitik-ringkasan" aria-label={t('summary.label')} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard label={t('summary.posts')} value={formatCount(summary.postCount, locale)} note={t('summary.days', { count: range })} />
         <StatCard label={t('summary.views')} value={formatCount(summary.views, locale)} note={t('summary.withMetrics')} />
         <StatCard label={t('summary.interactions')} value={formatCount(summary.interactions, locale)} note={t('summary.interactionNote')} />
@@ -141,7 +141,7 @@ async function ConnectionNotice({ instagram, hasPermission }: { instagram: Conne
 async function RangeNav({ current }: { current: RangeDays }) {
   const t = await getTranslations('analytics')
   return (
-    <nav aria-label={t('range.label')} className="inline-flex rounded-lg border border-zinc-200 bg-white p-0.5 text-sm">
+    <nav data-tour="analitik-rentang" aria-label={t('range.label')} className="inline-flex rounded-lg border border-zinc-200 bg-white p-0.5 text-sm">
       {RANGES.map((days) => (
         <Link
           key={days}
@@ -187,7 +187,7 @@ const NUMBER_HEADS = ['views', 'reach', 'likes', 'comments', 'shares', 'saved', 
 async function PostTable({ posts, appIds }: { posts: AnalyticsPost[]; appIds: Set<string> }) {
   const t = await getTranslations('analytics')
   return (
-    <div className={`${CARD} overflow-x-auto`}>
+    <div data-tour="analitik-tabel" className={`${CARD} overflow-x-auto`}>
       <table className="w-full min-w-[56rem] text-sm">
         <thead className="border-b border-zinc-200 text-left text-xs font-medium tracking-wide text-zinc-500 uppercase">
           <tr>

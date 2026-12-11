@@ -174,6 +174,7 @@ export function ChatComposer({ busy, deepSearch, researchDaily, onToggleDeepSear
             <Paperclip size={18} aria-hidden="true" />
           </button>
           <label
+            data-tour="mimo-intel"
             title={locked ? t('locked') : undefined}
             className={`inline-flex items-center gap-2 rounded-full px-2 py-1 text-xs font-medium text-ink-muted select-none ${locked ? 'cursor-not-allowed opacity-60' : 'cursor-pointer hover:bg-zinc-100'}`}
           >

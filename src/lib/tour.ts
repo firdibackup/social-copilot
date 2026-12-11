@@ -15,6 +15,14 @@ export function visibleTourSteps<T extends { target: string; image?: string }>(s
   return steps.filter((step) => step.target === '' || step.image || onScreen(step.target))
 }
 
+/**
+ * None of the page's pointed elements is there (an empty state, or another tab): those cards explain in the middle. A
+ * step with a picture keeps its target, looked up on its turn like in visibleTourSteps.
+ */
+export function centredTourSteps<T extends { target: string; image?: string }>(steps: T[]): T[] {
+  return steps.map((step) => (step.image ? step : { ...step, target: '' }))
+}
+
 const MARGIN = 16
 const GAP = 18
 

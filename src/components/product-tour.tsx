@@ -6,7 +6,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import { resolveLocale } from '@/i18n/locale-config'
-import { tourPlacement, visibleTourSteps, type TourRect } from '@/lib/tour'
+import { centredTourSteps, tourPlacement, visibleTourSteps, type TourRect } from '@/lib/tour'
 import { guideImage } from '@/lib/panduan-images'
 import { APP_TOUR, findTour, firstVisitTour, inlineParts, TOUR_EVENT, type TourStep } from '@/lib/tours'
 import { MimoMascot } from './mimo-mascot'
@@ -75,7 +75,7 @@ export function ProductTour() {
       running.current = tour.slug
       setIndex(0)
       // None of the page's elements is there (an empty state): the cards still explain, in the middle of the screen.
-      setSteps(pointed === 0 && wanted > 0 ? tour.steps.map((step) => ({ ...step, target: '' })) : found)
+      setSteps(pointed === 0 && wanted > 0 ? centredTourSteps(tour.steps) : found)
     }
     attempt()
   }, [locale])
@@ -148,10 +148,18 @@ export function ProductTour() {
     }
   }, [step])
 
+  // Measured again whenever the card grows after its step painted (its picture or font loading), so it stays on screen.
   useLayoutEffect(() => {
-    if (!card.current) return
-    const { offsetWidth: width, offsetHeight: height } = card.current
-    setCardSize((size) => (size.width === width && size.height === height ? size : { width, height }))
+    const element = card.current
+    if (!element) return
+    const measure = () => {
+      const { offsetWidth: width, offsetHeight: height } = element
+      setCardSize((size) => (size.width === width && size.height === height ? size : { width, height }))
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    return () => observer.disconnect()
   }, [step, viewport.width])
 
   // Once per step, after the card is placed: a hidden (not yet measured) button can't take focus.

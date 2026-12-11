@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { tourPlacement, visibleTourSteps } from './tour'
+import { centredTourSteps, tourPlacement, visibleTourSteps } from './tour'
 
 const VIEW = { width: 1440, height: 900 }
 const CARD = { width: 460, height: 260 }
@@ -37,5 +37,12 @@ describe('visibleTourSteps', () => {
   it('keeps a step with a picture when its element is not on screen yet', () => {
     const steps = [{ target: 'logo', image: 'a/1.png' }, { target: 'kepadatan' }]
     expect(visibleTourSteps(steps, () => false)).toEqual([{ target: 'logo', image: 'a/1.png' }])
+  })
+})
+
+describe('centredTourSteps', () => {
+  it('moves only the steps without a picture to the middle, so a picture step still points at its element', () => {
+    const steps = [{ target: '' }, { target: 'brand-tab', image: 'b/tab.png' }, { target: 'brand-simpan' }]
+    expect(centredTourSteps(steps)).toEqual([{ target: '' }, { target: 'brand-tab', image: 'b/tab.png' }, { target: '' }])
   })
 })

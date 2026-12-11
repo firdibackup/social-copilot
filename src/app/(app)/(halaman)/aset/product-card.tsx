@@ -48,7 +48,7 @@ export function ProductCard({ groups, covers, filter, onFilter }: ProductCardPro
   }
 
   return (
-    <section aria-labelledby="produk-judul" className="rounded-xl border border-hairline bg-paper p-4">
+    <section data-tour="aset-produk" aria-labelledby="produk-judul" className="rounded-xl border border-hairline bg-paper p-4">
       <div className="flex items-center justify-between gap-2">
         <h2 id="produk-judul" className="text-sm font-semibold text-ink">
           {t('productCard.text4')}</h2>

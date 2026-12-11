@@ -702,7 +702,7 @@ function PaletteField({ colors, onChange, websiteColors }: PaletteFieldProps) {
                 value={color.role}
                 onChange={(event) => change(index, { role: event.target.value as ColorRole })}
                 aria-label={t('brandForm.text43', { v0: index + 1 })}
-                className={`${FIELD} w-auto`}
+                className={FIELD.replace('w-full', 'w-auto')}
               >
                 {ROLE_ORDER.map((role) => (
                   <option key={role} value={role}>

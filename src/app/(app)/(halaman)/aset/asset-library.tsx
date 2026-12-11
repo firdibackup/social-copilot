@@ -106,7 +106,7 @@ export function AssetLibraryView({ library, websiteUrl, rates }: AssetLibraryVie
       )}
 
       <div className="flex items-end gap-2 border-b border-hairline">
-        <div role="tablist" aria-label={t('assetLibrary.text1')} className="flex gap-1">
+        <div data-tour="aset-jenis" role="tablist" aria-label={t('assetLibrary.text1')} className="flex gap-1">
           {(
             [
               ['mine', t('assetLibrary.text2'), library.mine.length],
@@ -131,6 +131,7 @@ export function AssetLibraryView({ library, websiteUrl, rates }: AssetLibraryVie
         </div>
         {!cleaning && (
           <button
+            data-tour="aset-rapikan"
             type="button"
             onClick={() => setCleaning(true)}
             className="mb-1.5 ml-auto inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-ink-muted transition-colors hover:bg-accent-soft hover:text-accent-deep"
@@ -246,7 +247,7 @@ function PhotoGrid(props: PhotoGridProps) {
   }
   const allSelected = selected.length === assets.length
   return (
-    <section aria-label={t('assetLibrary.text11')} className="space-y-3">
+    <section data-tour="aset-foto" aria-label={t('assetLibrary.text11')} className="space-y-3">
       <div className="flex min-h-9 items-center justify-between gap-3">
         <label className="flex items-center gap-2 text-sm text-ink-muted">
           <input
