@@ -241,7 +241,7 @@
       {
         "target": "",
         "title": "Strategi & tulisan: isi otomatis",
-        "body": "Di tab **Strategi & tulisan**, klik **Isi otomatis**. AI membaca website-mu (hingga 11 halaman) plus bio dan 12 caption terbaru Instagram-mu, lalu mengisi draf. Periksa dulu sebelum disimpan.",
+        "body": "Di tab **Strategi & tulisan**, isi **Website** di kartu **Isi otomatis** lalu klik **Analisis**. AI membaca halaman depan dan hingga 10 halaman lain, plus bio dan 12 caption terbaru Instagram-mu, lalu mengisi draf. Periksa dulu sebelum disimpan.",
         "image": "tur-brand/isi-otomatis.png",
         "alt": "Kartu Isi otomatis dari website dan Instagram"
       },
@@ -316,7 +316,7 @@
       {
         "target": "",
         "title": "Strategy & writing: Autofill",
-        "body": "On the **Strategy & writing** tab, click **Autofill**. The AI reads your website (up to 11 pages) plus your Instagram bio and 12 latest captions, then fills in a draft. Check it before you save.",
+        "body": "On the **Strategy & writing** tab, enter your **Website** in the **Autofill** card and click **Analyze**. The AI reads your home page and up to 10 more pages, plus your Instagram bio and 12 latest captions, then fills in a draft. Check it before you save.",
         "image": "tur-brand/isi-otomatis.png",
         "alt": "The Autofill card from website and Instagram"
       },
@@ -496,7 +496,7 @@
       {
         "target": "",
         "title": "Mimo membaca analitikmu",
-        "body": "Tanya “gimana performa akun aku?” dan Mimo menampilkan kartu **Analitik**: views, interaksi, dan konten teratas, lalu menjelaskan polanya. Butuh Instagram yang tersambung.",
+        "body": "Tanya “gimana performa akun aku?” dan Mimo menampilkan kartu **Analitik**: views, interaksi, konten teratas, dan waktu posting terbaik, lalu menjelaskan polanya. Butuh Instagram yang tersambung.",
         "image": "tur-mimo/analitik.png",
         "alt": "Kartu analitik di percakapan Mimo"
       },
@@ -541,7 +541,7 @@
       {
         "target": "",
         "title": "Mimo reads your analytics",
-        "body": "Ask “how is my account doing?” and Mimo shows an **Analytics** card: views, interactions and top posts, then explains the pattern. Needs a connected Instagram.",
+        "body": "Ask “how is my account doing?” and Mimo shows an **Analytics** card: views, interactions, top posts and best posting times, then explains the pattern. Needs a connected Instagram.",
         "image": "tur-mimo/analitik.png",
         "alt": "An analytics card in a Mimo conversation"
       },
@@ -591,7 +591,7 @@
       {
         "target": "",
         "title": "Baca status post",
-        "body": "Tiap post punya status: **menunggu**, **sedang terbit**, **terbit**, atau **gagal**. Tanda **+Story** berarti slide pertama ikut terbit ke Story. Klik post untuk membuka dan mengubahnya.",
+        "body": "Tiap post punya status: **Terjadwal**, **Sedang terbit**, **Terbit**, atau **Gagal**. Di tampilan **Daftar**, saring post per status. Tanda **+Story** berarti slide pertama ikut terbit ke Story. Klik post untuk membuka dan mengubahnya.",
         "image": "tur-kalender/status.png",
         "alt": "Post di kalender dengan status dan tanda +Story"
       },
@@ -629,7 +629,7 @@
       {
         "target": "",
         "title": "Read post status",
-        "body": "Each post has a status: **pending**, **publishing**, **published** or **failed**. A **+Story** badge means the first slide also goes to Story. Click a post to open and edit it.",
+        "body": "Each post has a status: **Scheduled**, **Publishing**, **Published** or **Failed**. In **List** view you can filter posts by status. A **+Story** badge means the first slide also goes to Story. Click a post to open and edit it.",
         "image": "tur-kalender/status.png",
         "alt": "Posts in the calendar with status and a +Story badge"
       },
