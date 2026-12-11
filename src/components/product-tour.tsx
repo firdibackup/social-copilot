@@ -2,24 +2,28 @@
 
 import { ArrowLeft, ArrowRight, Check, X } from 'lucide-react'
 import { useLocale, useTranslations } from 'next-intl'
-import { usePathname, useRouter } from 'next/navigation'
+import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import { resolveLocale } from '@/i18n/locale-config'
 import { tourPlacement, visibleTourSteps, type TourRect } from '@/lib/tour'
-import { inlineParts, TOUR_EVENT, tourSteps, type TourStep } from '@/lib/guide'
+import { APP_TOUR, findTour, inlineParts, TOUR_EVENT, type TourStep } from '@/lib/tours'
 import { MimoMascot } from './mimo-mascot'
 
-/** Seen once on this device: finished or closed. ?tur=1 and the TOUR_EVENT start it again. */
+/** The app tour was seen on this device (finished or closed): it no longer starts by itself. */
 const DONE_KEY = 'carousely.tour.v1'
+/** How long a tour waits for its page's elements, which stream in, looking every TARGET_POLL_MS. */
+const TARGET_WAIT_MS = 5000
+const TARGET_POLL_MS = 250
 /** Below this width the card is a bottom sheet. */
 const SHEET_WIDTH = 700
 const GAP = 6
 
 /**
- * The app tour: Mimo points at one part of the screen at a time (data-tour="…" on the element), with a card saying
- * "Langkah 3 dari 12", Kembali and Lanjut. It starts once on the first visit, from the guide's "Mulai tur" (?tur=1)
- * and on TOUR_EVENT. A step whose element isn't on screen (e.g. Analitik on a phone) is left out of the count.
+ * The tours: Mimo points at one part of the screen at a time (data-tour="…" on the element), with a card saying
+ * "Langkah 3 dari 12", Kembali and Lanjut. ?tur=<slug> starts that article's tour (the guide's "Mulai tur" and the
+ * header's tour menu link to its page with it), TOUR_EVENT starts one on the open page, and the app tour starts once
+ * on a first visit. A step whose element isn't on screen (e.g. Analitik on a phone) is left out of the count.
  */
 export function ProductTour() {
   const locale = resolveLocale(useLocale())
@@ -38,12 +42,28 @@ export function ProductTour() {
   const titleId = useId()
   const bodyId = useId()
 
-  const start = useCallback(() => {
-    const found = visibleTourSteps(tourSteps(locale), (target) => findTarget(target) !== null)
-    if (found.length === 0) return
-    focused.current = null
-    setIndex(0)
-    setSteps(found)
+  const requested = useSearchParams().get('tur')
+  const waiting = useRef(0)
+
+  const start = useCallback((slug: string) => {
+    const tour = findTour(slug, locale)
+    if (!tour) return
+    window.clearTimeout(waiting.current)
+    const until = Date.now() + TARGET_WAIT_MS
+    const wanted = tour.steps.filter((step) => step.target).length
+    const attempt = () => {
+      const found = visibleTourSteps(tour.steps, (target) => findTarget(target) !== null)
+      const pointed = found.filter((step) => step.target).length
+      if (pointed < wanted && Date.now() < until) {
+        waiting.current = window.setTimeout(attempt, TARGET_POLL_MS)
+        return
+      }
+      focused.current = null
+      setIndex(0)
+      // None of the page's elements is there (an empty state): the cards still explain, in the middle of the screen.
+      setSteps(pointed === 0 && wanted > 0 ? tour.steps.map((step) => ({ ...step, target: '' })) : found)
+    }
+    attempt()
   }, [locale])
 
   const finish = useCallback(() => {
@@ -52,28 +72,32 @@ export function ProductTour() {
     setRect(null)
   }, [])
 
-  // ?tur=1 (the guide's button), the event, or a first visit.
+  // ?tur=<slug>: start it and drop the parameter, so a reload doesn't start it again.
   useEffect(() => {
+    if (!requested) return
     const params = new URLSearchParams(window.location.search)
-    let timer: number | undefined
-    if (params.get('tur') === '1') {
-      params.delete('tur')
-      const query = params.toString()
-      router.replace(`${pathname}${query ? `?${query}` : ''}`, { scroll: false })
-      timer = window.setTimeout(start, 400)
-    } else {
-      let seen = true
-      try { seen = window.localStorage.getItem(DONE_KEY) === '1' } catch { /* no storage: don't nag */ }
-      // After the page has painted its menus, so the first target can be found.
-      if (!seen) timer = window.setTimeout(start, 1200)
-    }
-    window.addEventListener(TOUR_EVENT, start)
+    params.delete('tur')
+    const query = params.toString()
+    router.replace(`${pathname}${query ? `?${query}` : ''}${window.location.hash}`, { scroll: false })
+    start(requested)
+  }, [requested, pathname, router, start])
+
+  // A first visit: the app tour, once the page has painted its menus.
+  useEffect(() => {
+    let seen = true
+    try { seen = window.localStorage.getItem(DONE_KEY) === '1' } catch { /* no storage: don't nag */ }
+    if (seen || new URLSearchParams(window.location.search).has('tur')) return
+    const timer = window.setTimeout(() => start(APP_TOUR), 1200)
+    return () => window.clearTimeout(timer)
+  }, [start])
+
+  useEffect(() => {
+    const onStart = (event: Event) => start((event as CustomEvent<string | undefined>).detail ?? APP_TOUR)
+    window.addEventListener(TOUR_EVENT, onStart)
     return () => {
-      window.clearTimeout(timer)
-      window.removeEventListener(TOUR_EVENT, start)
+      window.removeEventListener(TOUR_EVENT, onStart)
+      window.clearTimeout(waiting.current)
     }
-    // Once per mount: the guide lives outside the app's layout, so its "Mulai tur" link mounts this afresh.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [start])
 
   const step = steps?.[index] ?? null

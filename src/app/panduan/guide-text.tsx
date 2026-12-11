@@ -1,4 +1,4 @@
-import { inlineParts } from '@/lib/guide'
+import { inlineParts } from '@/lib/tours'
 
 /** A step's text with its **button names** marked the way the guide shows them: bold, on a mint highlight. */
 export function GuideText({ text }: { text: string }) {

@@ -1,6 +1,6 @@
 // Copies the help center's content from the team's shared folder into the repo:
 //   node scripts/panduan-sync.mjs <folder>   (e.g. ~/OpenBot/Shared/carousely/panduan)
-// konten/{id,en,tour,koleksi}.json → src/content/panduan/, and every gambar/<slug>/<n>[-en].png → a webp under
+// konten/{id,en,tour,tur-artikel,koleksi}.json → src/content/panduan/, and every gambar/<slug>/<n>[-en].png → a webp under
 // public/panduan/ plus images.json (its size), so an article only shows the screenshots that exist.
 import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
@@ -12,7 +12,7 @@ const content = 'src/content/panduan'
 const images = 'public/panduan'
 mkdirSync(content, { recursive: true })
 
-for (const name of ['id', 'en', 'tour', 'koleksi']) {
+for (const name of ['id', 'en', 'tour', 'tur-artikel', 'koleksi']) {
   const json = JSON.parse(readFileSync(join(source, 'konten', `${name}.json`), 'utf8'))
   writeFileSync(join(content, `${name}.json`), `${JSON.stringify(json, null, 2)}\n`)
 }

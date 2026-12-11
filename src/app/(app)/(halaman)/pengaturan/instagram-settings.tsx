@@ -103,7 +103,7 @@ export async function InstagramSettings({ searchParams }: InstagramSettingsProps
   const fromWizard = firstValue(params.baru) === '1' && result.kind === 'ok' && !result.connection
 
   return (
-    <section id="instagram" aria-labelledby="instagram-heading" className="space-y-4">
+    <section data-tour="ig-bagian" id="instagram" aria-labelledby="instagram-heading" className="space-y-4">
       {fromWizard && (
         <Notice tone="success">
           {t('instagram_settings.brandStyleSavedOneLastStepConnect')}</Notice>
@@ -237,6 +237,7 @@ function ConnectLink({ label }: { label: string }) {
   return (
     <a
       href="/api/auth/instagram/start"
+      data-tour="ig-hubungkan"
       className="inline-flex items-center rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-primary-hover"
     >
       {label}

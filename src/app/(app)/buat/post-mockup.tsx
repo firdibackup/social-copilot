@@ -231,7 +231,7 @@ function DesignTools({ assetId, onEditDesign, onMagicLayers }: {
   return (
     <>
       {onEditDesign && (
-        <button type="button" onClick={() => onEditDesign(assetId)} aria-label={t('editDesign')} title={t('editDesign')} className={SIDE_BUTTON}>
+        <button data-tour="edit-desain" type="button" onClick={() => onEditDesign(assetId)} aria-label={t('editDesign')} title={t('editDesign')} className={SIDE_BUTTON}>
           <PenLine size={18} aria-hidden="true" />
         </button>
       )}

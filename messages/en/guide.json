@@ -71,7 +71,9 @@
     "startTour": "Start the tour",
     "zoom": "Enlarge image: {alt}",
     "closeZoom": "Close image",
-    "noImage": "The image for this step is being prepared."
+    "noImage": "The image for this step is being prepared.",
+    "tourButton": "Start tour",
+    "tourHint": "Mimo shows this tutorial's steps right in the app"
   },
   "tour": {
     "stepOf": "Step {current} of {total}",
@@ -81,5 +83,12 @@
     "skip": "Skip tour",
     "close": "Close tour",
     "label": "App tour"
+  },
+  "tourMenu": {
+    "button": "Tutorial tours",
+    "title": "Interactive tours",
+    "hint": "Pick a tutorial and Mimo shows its steps right on screen.",
+    "app": "App tour (all menus)",
+    "all": "Open the full guide"
   }
 }

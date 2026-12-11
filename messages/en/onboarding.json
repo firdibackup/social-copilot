@@ -275,7 +275,12 @@
         "ready": "Preparing your workspace"
       },
       "start": "Make the first post",
-      "retry": "Try again"
+      "retry": "Try again",
+      "learn": {
+        "title": "Learn as you go",
+        "body": "Once you're in, Mimo takes you on a short tour. A tour for every tutorial is always under the compass icon at the top right.",
+        "guide": "Open the guide"
+      }
     }
   }
 }

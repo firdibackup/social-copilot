@@ -42,7 +42,7 @@ export function SessionList({ sessions, activeId, now, className }: SessionListP
     }, 100)
   }
   return (
-    <aside aria-label={t('label')} className={`${className} min-h-0 w-full flex-1 flex-col`}>
+    <aside data-tour="mimo-riwayat" aria-label={t('label')} className={`${className} min-h-0 w-full flex-1 flex-col`}>
       <div className="px-4 pt-3 pb-2">
         <Link
           href="/mimo"

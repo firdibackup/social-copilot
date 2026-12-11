@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import collections from '@/content/panduan/koleksi.json'
 import {
-  findGuideArticleBySlug, guideArticles, guideCollections, guideImage, guideSearchIndex, inlineParts, searchGuide, tourSteps,
+  findGuideArticleBySlug, guideArticles, guideCollections, guideImage, guideSearchIndex, searchGuide, tourMenu,
 } from './guide'
+import { APP_TOUR, findTour, inlineParts, TOUR_HREF, tourHref, tourSlugs } from './tours'
 
 describe('guide content', () => {
   it('has every article in both languages, in a known collection, with related links that exist', () => {
@@ -15,7 +16,30 @@ describe('guide content', () => {
       expect(article.steps.length).toBeGreaterThan(0)
       for (const slug of article.related ?? []) expect(findGuideArticleBySlug('id', slug), `${article.slug} → ${slug}`).not.toBeNull()
     }
-    expect(tourSteps('en').map((s) => s.target)).toEqual(tourSteps('id').map((s) => s.target))
+  })
+
+  it('has one tour per article that has a page in the app, the same in both languages', () => {
+    for (const slug of tourSlugs()) {
+      expect(findGuideArticleBySlug('id', slug), slug).not.toBeNull()
+      const [id, en] = [findTour(slug, 'id'), findTour(slug, 'en')]
+      expect(id?.page, slug).toMatch(/^\/[a-z]/)
+      expect(id!.steps.length, slug).toBeGreaterThan(1)
+      expect(en!.steps.map((s) => s.target), slug).toEqual(id!.steps.map((s) => s.target))
+    }
+  })
+
+  it('finds a tour by slug, ?tur=1 as the app tour, and nothing else', () => {
+    expect(findTour('1', 'id')?.slug).toBe(APP_TOUR)
+    expect(TOUR_HREF).toBe('/kalender?tur=kenali-layar-utama')
+    expect(findTour('tidak-ada', 'id')).toBeNull()
+    expect(findTour('constructor', 'id')).toBeNull()
+    expect(findTour(null, 'id')).toBeNull()
+    expect(tourHref('tidak-ada')).toBeNull()
+    expect(tourHref('isi-brand-kit')).toBe('/brand?tab=visual&tur=isi-brand-kit')
+    expect(tourHref('hubungkan-instagram')).toBe('/pengaturan?tur=hubungkan-instagram')
+    const menu = tourMenu('en')
+    expect(menu.map((m) => m.slug)).toEqual(guideArticles('en').map((a) => a.slug).filter((slug) => tourSlugs().includes(slug)))
+    expect(menu[0]).toEqual({ slug: APP_TOUR, title: findGuideArticleBySlug('en', APP_TOUR)!.title, href: TOUR_HREF })
   })
 
   it('orders collections as listed and articles by their order', () => {

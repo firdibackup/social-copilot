@@ -185,12 +185,15 @@ export function BrandForm({ kit, references, instagramUsername, visualLimit }: B
           <PackShowcase designStyle={isDesignStyle(fields.designStyle) ? fields.designStyle : ''} templatePack={fields.templatePack}
             onChange={(choice) => { update('designStyle', choice.designStyle); update('templatePack', choice.templatePack) }} />
         </div>
-        <LogoField logoUrl={kit.logoUrl} placement={kit.logoPlacement} brandName={fields.name} background={primaryPalette(fields.colors)?.accent ?? null} />
-        <PaletteField
-          colors={fields.colors}
-          onChange={(colors) => update('colors', colors)}
-          websiteColors={website?.colors ?? []}
-        />
+        {/* The tour's "logo and colours" step points here: the whole tab is taller than any screen. */}
+        <div data-tour="brand-visual" className="space-y-4">
+          <LogoField logoUrl={kit.logoUrl} placement={kit.logoPlacement} brandName={fields.name} background={primaryPalette(fields.colors)?.accent ?? null} />
+          <PaletteField
+            colors={fields.colors}
+            onChange={(colors) => update('colors', colors)}
+            websiteColors={website?.colors ?? []}
+          />
+        </div>
         <FontFields fields={fields} suggested={suggested} fonts={website?.fonts ?? []} onChange={update} />
         <VisualStyleField
           value={fields.visualStyle}
@@ -209,7 +212,7 @@ export function BrandForm({ kit, references, instagramUsername, visualLimit }: B
       </div>
 
       <div className="sticky bottom-4 z-10 flex flex-wrap items-center gap-3 rounded-xl border border-zinc-200 bg-white/95 p-3 shadow-sm backdrop-blur">
-        <button type="submit" disabled={pending || !dirty} className={PRIMARY_BUTTON}>
+        <button data-tour="brand-simpan" type="submit" disabled={pending || !dirty} className={PRIMARY_BUTTON}>
           {pending ? t('brandForm.text14') : t('brandForm.text15')}
         </button>
         {dirty && !result && (

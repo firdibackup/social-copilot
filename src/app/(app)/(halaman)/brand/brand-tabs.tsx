@@ -49,7 +49,7 @@ export function BrandTabs({ initial, referenceCount, children }: { initial: stri
     <TabContext.Provider value={tab}>
       {/* The page's own background across the full width while it sticks, so content scrolling under it is hidden. */}
       <div className="sticky top-0 z-20 -mx-4 -mt-2 bg-paper/95 px-4 py-2 backdrop-blur md:-mx-8 md:px-8">
-      <div role="tablist" aria-label={t('label')} onKeyDown={onKeyDown} className="grid grid-cols-3 gap-1 rounded-xl border border-hairline bg-zinc-100/95 p-1 sm:inline-grid sm:grid-cols-[repeat(3,auto)]">
+      <div data-tour="brand-tab" role="tablist" aria-label={t('label')} onKeyDown={onKeyDown} className="grid grid-cols-3 gap-1 rounded-xl border border-hairline bg-zinc-100/95 p-1 sm:inline-grid sm:grid-cols-[repeat(3,auto)]">
         {BRAND_TABS.map((key) => {
           const Icon = ICONS[key]
           const selected = tab === key

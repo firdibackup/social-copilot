@@ -61,6 +61,11 @@
       "body": "Tombol Panduan membuka langkah demi langkah lengkap, dan kamu bisa mengulang tur ini kapan saja."
     },
     {
+      "target": "tur",
+      "title": "Tur per tutorial",
+      "body": "Klik ikon kompas di kanan atas kapan saja: pilih tutorial, lalu Mimo menunjukkan langkahnya langsung di layar."
+    },
+    {
       "target": "",
       "title": "Siap membuat konten pertama",
       "body": "Mulai dari menu Buat, lalu klik Cari ide. Selamat berkarya!"
@@ -126,6 +131,11 @@
       "target": "panduan",
       "title": "Need help?",
       "body": "The Guide button opens the full step-by-step articles, and you can replay this tour any time."
+    },
+    {
+      "target": "tur",
+      "title": "A tour for every tutorial",
+      "body": "Click the compass icon at the top right any time: pick a tutorial and Mimo shows its steps right on screen."
     },
     {
       "target": "",

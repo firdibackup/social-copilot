@@ -110,7 +110,7 @@ async function BalasanView({ searchParams }: { searchParams: Promise<SearchParam
       </header>
 
       <div className="flex flex-wrap items-end justify-between gap-3 border-b border-zinc-200">
-        <nav aria-label={t('replyType')} className="flex gap-6">
+        <nav data-tour="balasan-jenis" aria-label={t('replyType')} className="flex gap-6">
           <TabLink href={DM_APPROVED ? dmHref(dmFilter) : '/balasan?tab=dm'} active={tab === 'dm'} label="DM" locked={!DM_APPROVED} />
           <TabLink href={commentsHref(filter)} active={tab === 'komentar'} label={t('comments')} />
         </nav>
@@ -152,7 +152,7 @@ async function BalasanView({ searchParams }: { searchParams: Promise<SearchParam
         </div>
       ) : (
         <div className="space-y-4">
-          <nav aria-label={t('commentPlatform')} className="flex flex-wrap gap-2">
+          <nav data-tour="balasan-platform" aria-label={t('commentPlatform')} className="flex flex-wrap gap-2">
             <PlatformLink
               href={commentsHref(filter)}
               active={platform === 'instagram'}

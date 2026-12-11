@@ -156,7 +156,7 @@ export function Composer({
   const idle = attachError ?? blocked ?? [cost, SEND_HINT].filter(Boolean).join(' · ')
 
   return (
-    <div className="rounded-2xl border border-hairline bg-white p-3 shadow-[0_8px_24px_-12px_rgba(0,0,0,0.18)]">
+    <div data-tour="topik" className="rounded-2xl border border-hairline bg-white p-3 shadow-[0_8px_24px_-12px_rgba(0,0,0,0.18)]">
       {children && <div className="mb-2 flex flex-wrap items-center gap-2">{children}</div>}
       {attachment && (
         <div className="mb-2 flex items-center gap-2">

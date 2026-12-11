@@ -137,7 +137,7 @@ export function AcuanPoolPanel({ pool, instagramUsername, labelCredits }: PoolPa
   const permalinks = useMemo(() => new Set((data?.groups ?? []).map((group) => group.permalink).filter(Boolean)), [data])
 
   return (
-    <div className="space-y-4 text-sm">
+    <div data-tour="acuan" className="space-y-4 text-sm">
       <div className="pr-8">
         <div className="flex items-center justify-between gap-2">
           <h2 className="font-semibold text-ink">{t('title')}</h2>
@@ -158,7 +158,7 @@ export function AcuanPoolPanel({ pool, instagramUsername, labelCredits }: PoolPa
       </section>
 
       {pool.pool.length > 1 || pool.modePicked ? (
-        <div role="radiogroup" aria-label={t('modeLabel')} className="grid grid-cols-3 gap-1 rounded-lg bg-zinc-100 p-1">
+        <div data-tour="acuan-cara" role="radiogroup" aria-label={t('modeLabel')} className="grid grid-cols-3 gap-1 rounded-lg bg-zinc-100 p-1">
           {POOL_MODES.map((key) => (
             <button key={key} type="button" role="radio" aria-checked={pool.mode === key} onClick={() => pool.setMode(key)}
               className={`rounded-md px-1 py-1.5 text-xs font-medium transition-colors ${pool.mode === key ? 'bg-white text-ink shadow-sm' : 'text-ink-muted hover:text-ink'}`}>
@@ -177,7 +177,7 @@ export function AcuanPoolPanel({ pool, instagramUsername, labelCredits }: PoolPa
             <span><span className="block font-medium text-ink">{t('instagram')}</span><span className="text-ink-muted">{t('instagramHint', { count: ownCarousels })}</span></span>
           </button>
         )}
-        <button type="button" onClick={() => setAdding(!adding)} aria-expanded={adding} disabled={!data}
+        <button data-tour="acuan-tambah" type="button" onClick={() => setAdding(!adding)} aria-expanded={adding} disabled={!data}
           className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-zinc-300 px-3 py-2 text-xs font-medium text-ink transition-colors hover:bg-zinc-50 disabled:opacity-50">
           <Plus size={14} aria-hidden="true" />
           {t('addOwn')}
@@ -185,7 +185,7 @@ export function AcuanPoolPanel({ pool, instagramUsername, labelCredits }: PoolPa
         {adding && data && (
           <AddReferences room={MAX_REFERENCES - data.groups.length} permalinks={permalinks} instagramUsername={instagramUsername} labelCredits={labelCredits} />
         )}
-        <button type="button" disabled={!data} onClick={() => { setGalleryOpen(true); galleryRef.current?.showModal() }}
+        <button data-tour="acuan-galeri" type="button" disabled={!data} onClick={() => { setGalleryOpen(true); galleryRef.current?.showModal() }}
           className="flex w-full items-center gap-3 rounded-xl bg-ink p-3 text-left text-white transition-colors hover:bg-zinc-800 disabled:opacity-50">
           <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-accent"><LayoutGrid size={16} aria-hidden="true" /></span>
           <span className="min-w-0">

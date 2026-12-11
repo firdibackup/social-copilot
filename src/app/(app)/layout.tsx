@@ -1,4 +1,4 @@
-import { getTranslations } from 'next-intl/server'
+import { getLocale, getTranslations } from 'next-intl/server'
 import Link from 'next/link'
 import { Suspense, type ReactNode } from 'react'
 import { PiCreditCard, PiQuestion, PiShieldCheck, PiSignOut } from 'react-icons/pi'
@@ -11,6 +11,9 @@ import { InstagramStatus } from '@/components/instagram-status'
 import { ThreadsStatus } from '@/components/threads-status'
 import { MobileNav } from '@/components/mobile-nav'
 import { ProductTour } from '@/components/product-tour'
+import { TourMenu } from '@/components/tour-menu'
+import { resolveLocale } from '@/i18n/locale-config'
+import { tourMenu } from '@/lib/guide'
 import { IntlMessages } from '@/i18n/client-messages'
 import { NotificationBell } from '@/components/notification-bell'
 import { AdminSection, Sidebar } from '@/components/sidebar'
@@ -71,6 +74,9 @@ export default async function AppLayout({ children }: AppLayoutProps) {
             <Breadcrumb />
             <div className="ml-auto flex shrink-0 items-center gap-1">
               {/* The language control lives here on every screen size, beside the notification bell. */}
+              <Suspense fallback={null}>
+                <Tours />
+              </Suspense>
               <LocaleToggle variant="app" className="mr-1" />
               <NotificationBell />
               {/* Admin, Langganan and Keluar from the sidebar, which the phone's bottom bar has no room for. */}
@@ -104,7 +110,10 @@ export default async function AppLayout({ children }: AppLayoutProps) {
         </div>
       </div>
       <MobileNav />
-      <IntlMessages namespaces={['common', 'guide']}><ProductTour /></IntlMessages>
+      {/* useSearchParams (?tur=…) needs a boundary of its own. */}
+      <Suspense fallback={null}>
+        <IntlMessages namespaces={['common', 'guide']}><ProductTour /></IntlMessages>
+      </Suspense>
     </div>
   )
 }
@@ -121,4 +130,10 @@ async function AdminNav({ phone = false }: { phone?: boolean }) {
       <span className="hidden sm:inline">{t('admin')}</span>
     </Link>
   )
+}
+
+/** The header's tour menu (top right), one tour per tutorial in the guide. */
+async function Tours() {
+  const locale = resolveLocale(await getLocale())
+  return <IntlMessages namespaces={['common', 'guide']}><TourMenu tours={tourMenu(locale)} /></IntlMessages>
 }
