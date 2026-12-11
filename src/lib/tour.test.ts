@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { centredTourSteps, tourPlacement, visibleTourSteps, waitForTargets } from './tour'
+import { centredTourSteps, scrollIntoBand, sheetSide, tourPlacement, visibleShare, visibleTourSteps, waitForTargets } from './tour'
 
 const VIEW = { width: 1440, height: 900 }
 const CARD = { width: 460, height: 260 }
@@ -25,6 +25,36 @@ describe('tourPlacement', () => {
     expect(place.left).toBeGreaterThanOrEqual(16)
     expect(place.left + 358).toBeLessThanOrEqual(390 - 16)
     expect(place.top + 300).toBeLessThanOrEqual(844 - 16)
+  })
+
+  it('stays on screen while the element is still below it (Brand step 7 put the card at y 984 on a 900 px screen)', () => {
+    expect(tourPlacement({ top: 1500, left: 300, width: 1000, height: 600 }, { width: 460, height: 500 }, VIEW)).toEqual({ top: 200, left: 490 })
+    expect(tourPlacement({ top: -900, left: 300, width: 1000, height: 600 }, { width: 460, height: 500 }, VIEW)).toEqual({ top: 200, left: 490 })
+  })
+
+  it('starts a card taller than the screen at its top', () => {
+    expect(tourPlacement({ top: 100, left: 700, width: 200, height: 40 }, { width: 460, height: 1000 }, VIEW)!.top).toBe(16)
+  })
+})
+
+describe('phone sheet', () => {
+  const PHONE = 844
+  const SHEET = 520
+
+  it('measures how much of the highlight shows above the sheet', () => {
+    expect(visibleShare({ top: 400, left: 0, width: 300, height: 100 }, { top: 0, bottom: PHONE - SHEET })).toBe(0)
+    expect(visibleShare({ top: 274, left: 0, width: 300, height: 100 }, { top: 0, bottom: PHONE - SHEET })).toBe(0.5)
+  })
+
+  it('scrolls a short element to the middle of the room above the sheet, a tall one to its top', () => {
+    const band = { top: 64, bottom: PHONE - SHEET - 12 }
+    expect(scrollIntoBand({ top: 600, left: 0, width: 300, height: 100 }, band)).toBe(600 - 138)
+    expect(scrollIntoBand({ top: 600, left: 0, width: 300, height: 900 }, band)).toBe(600 - 64)
+  })
+
+  it('moves the sheet to the top for a bar stuck to the bottom of the page', () => {
+    expect(sheetSide({ top: 740, left: 0, width: 300, height: 56 }, PHONE, SHEET)).toBe('top')
+    expect(sheetSide({ top: 120, left: 0, width: 300, height: 56 }, PHONE, SHEET)).toBe('bottom')
   })
 })
 

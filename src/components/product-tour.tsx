@@ -6,7 +6,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import { resolveLocale } from '@/i18n/locale-config'
-import { centredTourSteps, tourPlacement, visibleTourSteps, waitForTargets, type TourRect } from '@/lib/tour'
+import { centredTourSteps, scrollIntoBand, sheetSide, tourPlacement, visibleShare, visibleTourSteps, waitForTargets, type TourRect } from '@/lib/tour'
 import { guideImage, tourVideo } from '@/lib/panduan-images'
 import { APP_TOUR, findTour, firstVisitTour, inlineParts, TOUR_EVENT, type TourStep } from '@/lib/tours'
 import { MimoMascot } from './mimo-mascot'
@@ -28,6 +28,8 @@ const TARGET_POLL_MS = 250
 /** Below this width the card is a bottom sheet. */
 const SHEET_WIDTH = 700
 const GAP = 6
+/** On a phone, a highlighted element scrolls to just under the page's 56 px header, above the sheet. */
+const PHONE_TOP = 64
 
 /**
  * The tours: Mimo points at one part of the screen at a time (data-tour="…" on the element), with a card saying
@@ -47,6 +49,8 @@ export function ProductTour() {
   const [rect, setRect] = useState<TourRect | null>(null)
   const [viewport, setViewport] = useState({ width: 0, height: 0 })
   const [cardSize, setCardSize] = useState({ width: 0, height: 0 })
+  /** Where a phone's sheet sits: at the top when the highlighted element is stuck to the bottom of the screen. */
+  const [side, setSide] = useState<'bottom' | 'top'>('bottom')
   const card = useRef<HTMLDivElement>(null)
   const primary = useRef<HTMLButtonElement>(null)
   /** The step whose Lanjut button got focus. */
@@ -136,25 +140,49 @@ export function ProductTour() {
 
   const step = steps?.[index] ?? null
 
-  // Follow the element: scrolled into view on each step, measured again on scroll and resize. A hidden one is shown
-  // first by its step's reveal control (e.g. Brand's Visual tab), then looked up once that has painted.
+  // Follow the element: scrolled into view on each step (on a phone, into the room above the sheet), measured again on
+  // scroll and resize, and whenever the page around it changes size (Brand's showcase loading above it). A hidden
+  // one is shown first by its step's reveal control (e.g. Brand's Visual tab), then looked up once that has painted.
   useEffect(() => {
     if (!step) return
     let element: HTMLElement | null = null
     let frame = 0
     let revealing = 0
+    // Its first call only reports the sizes as they are, while a smooth scroll may still be on its way.
+    let observed = false
+    const layout = new ResizeObserver(() => {
+      // Pushed out of sight by something loading around it: back into view, without the smooth scroll.
+      if (observed && element && seenShare(element, card.current) === 0) align(false)
+      observed = true
+      measure()
+    })
+    const align = (smooth: boolean) => {
+      if (!element) return setSide('bottom')
+      if (window.innerWidth >= SHEET_WIDTH) {
+        const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        element.scrollIntoView({ block: 'center', inline: 'nearest', behavior: smooth && !reduce ? 'smooth' : 'auto' })
+        return
+      }
+      // At once, so where it lands can be measured: into its scrolling column first, then above the sheet.
+      element.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+      const sheetHeight = card.current?.offsetHeight ?? 0
+      const by = scrollIntoBand(element.getBoundingClientRect(), { top: PHONE_TOP, bottom: window.innerHeight - sheetHeight - 12 })
+      scroller(element)?.scrollBy({ top: by, behavior: 'instant' })
+      setSide(sheetSide(element.getBoundingClientRect(), window.innerHeight, sheetHeight))
+    }
     const point = () => {
       element = step.target ? findTarget(step.target) : null
-      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-      element?.scrollIntoView({ block: 'center', inline: 'nearest', behavior: reduce ? 'auto' : 'smooth' })
+      align(true)
+      for (let node = element; node && node !== document.body; node = node.parentElement) layout.observe(node)
       measure()
     }
     const measure = () => {
       cancelAnimationFrame(frame)
       frame = requestAnimationFrame(() => {
-        setViewport({ width: window.innerWidth, height: window.innerHeight })
+        setViewport((size) => (size.width === window.innerWidth && size.height === window.innerHeight ? size : { width: window.innerWidth, height: window.innerHeight }))
         const box = element?.getBoundingClientRect()
-        setRect(box ? { top: box.top, left: box.left, width: box.width, height: box.height } : null)
+        setRect((old) => (box && old && old.top === box.top && old.left === box.left && old.width === box.width && old.height === box.height
+          ? old : box ? { top: box.top, left: box.left, width: box.width, height: box.height } : null))
       })
     }
     const reveal = step.target && step.reveal && !findTarget(step.target) ? findTarget(step.reveal) : null
@@ -167,10 +195,19 @@ export function ProductTour() {
     return () => {
       window.clearTimeout(revealing)
       cancelAnimationFrame(frame)
+      layout.disconnect()
       window.removeEventListener('resize', measure)
       window.removeEventListener('scroll', measure, true)
     }
   }, [step])
+
+  // Esc closes the tour wherever focus is (a click on the dimmed page takes it off the card).
+  useEffect(() => {
+    if (!steps) return
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') finish() }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [steps, finish])
 
   // Measured again whenever the card grows after its step painted (its picture or font loading), so it stays on screen.
   useLayoutEffect(() => {
@@ -206,13 +243,13 @@ export function ProductTour() {
   const hole = rect && { top: rect.top - GAP, left: rect.left - GAP, width: rect.width + GAP * 2, height: rect.height + GAP * 2 }
   const place = !sheet ? tourPlacement(hole, cardSize, viewport) : null
   const cardStyle: CSSProperties = sheet ? {} : place ? { top: place.top, left: place.left } : { visibility: 'hidden' }
+  const top = sheet && side === 'top'
 
   return createPortal(
     <div
       className="fixed inset-0 z-[100]"
       onKeyDown={(event) => {
-        if (event.key === 'Escape') finish()
-        else if (event.key === 'ArrowRight') next()
+        if (event.key === 'ArrowRight') next()
         else if (event.key === 'ArrowLeft') back()
         else if (event.key === 'Tab') trapFocus(event, card.current)
       }}
@@ -235,11 +272,13 @@ export function ProductTour() {
         aria-labelledby={titleId}
         aria-describedby={bodyId}
         style={cardStyle}
-        className={sheet
-          ? 'animate-modal-in absolute inset-x-0 bottom-0 rounded-t-3xl bg-white px-5 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))] text-ink shadow-[0_-18px_40px_-20px_rgb(20_21_31/0.45)]'
-          : 'animate-modal-in absolute w-[min(460px,calc(100vw-32px))] rounded-[22px] bg-white px-6 pt-5 pb-5 text-ink shadow-[0_24px_60px_-12px_rgb(20_21_31/0.4)] transition-[top,left] duration-[350ms] ease-out motion-reduce:transition-none'}
+        className={top
+          ? 'animate-modal-in absolute inset-x-0 top-0 max-h-[85dvh] overflow-y-auto rounded-b-3xl bg-white px-5 pt-[calc(1rem+env(safe-area-inset-top))] pb-5 text-ink shadow-[0_18px_40px_-20px_rgb(20_21_31/0.45)]'
+          : sheet
+          ? 'animate-modal-in absolute inset-x-0 bottom-0 max-h-[85dvh] overflow-y-auto rounded-t-3xl bg-white px-5 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))] text-ink shadow-[0_-18px_40px_-20px_rgb(20_21_31/0.45)]'
+          : 'animate-modal-in absolute max-h-[calc(100dvh-32px)] w-[min(460px,calc(100vw-32px))] overflow-y-auto rounded-[22px] bg-white px-6 pt-5 pb-5 text-ink shadow-[0_24px_60px_-12px_rgb(20_21_31/0.4)] transition-[top,left] duration-[350ms] ease-out motion-reduce:transition-none'}
       >
-        {sheet && <span aria-hidden="true" className="mx-auto mb-3 block h-1 w-10 rounded-full bg-zinc-200" />}
+        {sheet && !top && <span aria-hidden="true" className="mx-auto mb-3 block h-1 w-10 rounded-full bg-zinc-200" />}
         <div className="flex items-center gap-3">
           <MimoMascot size={40} mood="smile" still />
           <p className="flex-1 text-xs font-semibold tracking-[0.12em] text-accent uppercase">{t('stepOf', { current: index + 1, total: steps.length })}</p>
@@ -283,6 +322,22 @@ export function ProductTour() {
     </div>,
     document.body,
   )
+}
+
+/** The nearest parent that scrolls: the app's window never does, each page's column does. */
+function scroller(element: HTMLElement): HTMLElement | null {
+  for (let node = element.parentElement; node; node = node.parentElement) {
+    const { overflowY } = getComputedStyle(node)
+    if ((overflowY === 'auto' || overflowY === 'scroll') && node.scrollHeight > node.clientHeight) return node
+  }
+  return null
+}
+
+/** How much of the element shows: on a phone, beside the sheet (above it, or below it at the top). */
+function seenShare(element: HTMLElement, sheet: HTMLElement | null): number {
+  const box = element.getBoundingClientRect()
+  const height = window.innerWidth < SHEET_WIDTH ? sheet?.offsetHeight ?? 0 : 0
+  return Math.max(visibleShare(box, { top: 0, bottom: window.innerHeight - height }), visibleShare(box, { top: height, bottom: window.innerHeight }))
 }
 
 /** The first element on screen for a data-tour value: the sidebar's on a desktop, the bottom bar's on a phone. */
