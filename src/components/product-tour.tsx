@@ -6,8 +6,8 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import { resolveLocale } from '@/i18n/locale-config'
-import { centredTourSteps, tourPlacement, visibleTourSteps, type TourRect } from '@/lib/tour'
-import { guideImage } from '@/lib/panduan-images'
+import { centredTourSteps, tourPlacement, visibleTourSteps, waitForTargets, type TourRect } from '@/lib/tour'
+import { guideImage, tourVideo } from '@/lib/panduan-images'
 import { APP_TOUR, findTour, firstVisitTour, inlineParts, TOUR_EVENT, type TourStep } from '@/lib/tours'
 import { MimoMascot } from './mimo-mascot'
 
@@ -61,13 +61,16 @@ export function ProductTour() {
     const tour = findTour(slug, locale)
     if (!tour) return
     window.clearTimeout(waiting.current)
-    const until = Date.now() + TARGET_WAIT_MS
+    const began = Date.now()
+    let firstSeen: number | null = null
     // A step with a picture explains itself in the middle too: the tour doesn't wait for its element, it looks for it on its turn.
     const wanted = tour.steps.filter((step) => step.target && !step.image).length
     const attempt = () => {
       const found = visibleTourSteps(tour.steps, (target) => findTarget(target) !== null)
       const pointed = found.filter((step) => step.target && !step.image).length
-      if (pointed < wanted && Date.now() < until) {
+      const now = Date.now()
+      if (pointed > 0) firstSeen ??= now
+      if (waitForTargets(pointed, wanted, now - began, firstSeen === null ? null : now - firstSeen, TARGET_WAIT_MS)) {
         waiting.current = window.setTimeout(attempt, TARGET_POLL_MS)
         return
       }
@@ -89,6 +92,16 @@ export function ProductTour() {
     setSteps(null)
     setRect(null)
   }, [])
+
+  // The app tour done to its end: this page's own tour follows at once, when it hasn't been seen.
+  const complete = useCallback(() => {
+    const ended = running.current
+    finish()
+    const page = firstVisitTour(window.location.pathname)
+    try {
+      if (ended === APP_TOUR && page && !seenPages().includes(page)) start(page)
+    } catch { /* no storage: don't nag */ }
+  }, [finish, start])
 
   // ?tur=<slug>: start it and drop the parameter, so a reload doesn't start it again.
   useEffect(() => {
@@ -123,13 +136,19 @@ export function ProductTour() {
 
   const step = steps?.[index] ?? null
 
-  // Follow the element: scrolled into view on each step, measured again on scroll and resize.
+  // Follow the element: scrolled into view on each step, measured again on scroll and resize. A hidden one is shown
+  // first by its step's reveal control (e.g. Brand's Visual tab), then looked up once that has painted.
   useEffect(() => {
     if (!step) return
-    const element = step.target ? findTarget(step.target) : null
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    element?.scrollIntoView({ block: 'center', inline: 'nearest', behavior: reduce ? 'auto' : 'smooth' })
+    let element: HTMLElement | null = null
     let frame = 0
+    let revealing = 0
+    const point = () => {
+      element = step.target ? findTarget(step.target) : null
+      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      element?.scrollIntoView({ block: 'center', inline: 'nearest', behavior: reduce ? 'auto' : 'smooth' })
+      measure()
+    }
     const measure = () => {
       cancelAnimationFrame(frame)
       frame = requestAnimationFrame(() => {
@@ -138,10 +157,15 @@ export function ProductTour() {
         setRect(box ? { top: box.top, left: box.left, width: box.width, height: box.height } : null)
       })
     }
-    measure()
+    const reveal = step.target && step.reveal && !findTarget(step.target) ? findTarget(step.reveal) : null
+    if (reveal) {
+      reveal.click()
+      revealing = window.setTimeout(point, 80)
+    } else point()
     window.addEventListener('resize', measure)
     window.addEventListener('scroll', measure, true)
     return () => {
+      window.clearTimeout(revealing)
       cancelAnimationFrame(frame)
       window.removeEventListener('resize', measure)
       window.removeEventListener('scroll', measure, true)
@@ -171,10 +195,13 @@ export function ProductTour() {
   }, [step, cardSize, viewport])
 
   if (!steps || !step) return null
-  const image = guideImage(step.image, locale)
-  const last = index === steps.length - 1
   const sheet = viewport.width > 0 && viewport.width < SHEET_WIDTH
-  const next = () => (last ? finish() : setIndex(index + 1))
+  const image = guideImage(step.image, locale)
+  const video = tourVideo(step.video, locale)
+  const still = video !== null && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  const pictureClass = `mt-3 block w-full rounded-xl border border-hairline bg-zinc-50 object-contain ${sheet ? 'max-h-[28dvh]' : 'max-h-[min(240px,32dvh)]'}`
+  const last = index === steps.length - 1
+  const next = () => (last ? complete() : setIndex(index + 1))
   const back = () => setIndex(Math.max(0, index - 1))
   const hole = rect && { top: rect.top - GAP, left: rect.left - GAP, width: rect.width + GAP * 2, height: rect.height + GAP * 2 }
   const place = !sheet ? tourPlacement(hole, cardSize, viewport) : null
@@ -221,11 +248,17 @@ export function ProductTour() {
             <X size={16} aria-hidden="true" />
           </button>
         </div>
-        {image && (
+        {video && !still ? (
+          <video key={video.webm} autoPlay muted loop playsInline width={video.width} height={video.height} poster={video.poster}
+            aria-label={step.alt ?? step.title} className={pictureClass}>
+            <source src={video.webm} type="video/webm" />
+            <source src={video.mp4} type="video/mp4" />
+          </video>
+        ) : video || image ? (
           // eslint-disable-next-line @next/next/no-img-element -- a static, already sized webp in /public
-          <img src={image.src} width={image.width} height={image.height} alt={step.alt ?? step.title} decoding="async"
-            className={`mt-3 block w-full rounded-xl border border-hairline bg-zinc-50 object-contain ${sheet ? 'max-h-[28dvh]' : 'max-h-[min(240px,32dvh)]'}`} />
-        )}
+          <img src={video ? video.poster : image!.src} width={video ? video.width : image!.width} height={video ? video.height : image!.height}
+            alt={step.alt ?? step.title} decoding="async" className={pictureClass} />
+        ) : null}
         <h2 id={titleId} className="mt-3 font-display text-[22px] leading-snug font-extrabold tracking-[-0.02em]">{step.title}</h2>
         <p id={bodyId} className="mt-1.5 text-[15.5px] leading-relaxed text-ink-muted">
           {inlineParts(step.body).map((part, i) => (part.bold ? <strong key={i} className="font-semibold text-ink">{part.text}</strong> : <span key={i}>{part.text}</span>))}

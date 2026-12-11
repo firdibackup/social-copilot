@@ -1,9 +1,10 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { NAV_ITEMS, tourTarget } from '@/components/nav-items'
-import { guideImage } from './panduan-images'
-import { findTour, firstVisitTour, tourSlugs } from './tours'
+import { BRAND_TABS, brandTabTarget } from '@/app/(app)/(halaman)/brand/brand-tabs'
+import { guideImage, tourVideo } from './panduan-images'
+import { findTour, firstVisitTour, tourHref, tourSlugs } from './tours'
 
 const files = (dir: string): string[] => readdirSync(dir).flatMap((name) => {
   const path = join(dir, name)
@@ -12,13 +13,14 @@ const files = (dir: string): string[] => readdirSync(dir).flatMap((name) => {
 
 describe('tours', () => {
   it('point only at elements the app marks with data-tour', () => {
-    const marked = new Set(NAV_ITEMS.map(tourTarget))
+    const marked = new Set([...NAV_ITEMS.map(tourTarget), ...BRAND_TABS.map(brandTabTarget)])
     for (const file of files('src')) {
       for (const match of readFileSync(file, 'utf8').matchAll(/data-tour="([a-z-]+)"/g)) marked.add(match[1])
     }
     for (const slug of tourSlugs()) {
       for (const step of findTour(slug, 'id')!.steps) {
         if (step.target) expect(marked.has(step.target), `${slug}: ${step.target}`).toBe(true)
+        if (step.reveal) expect(marked.has(step.reveal), `${slug}: ${step.reveal}`).toBe(true)
       }
     }
   })
@@ -28,6 +30,11 @@ describe('tours', () => {
       for (const locale of ['id', 'en'] as const) {
         for (const step of findTour(slug, locale)!.steps) {
           if (step.image) expect(guideImage(step.image, locale), `${slug}: ${step.image}`).not.toBeNull()
+          if (step.video) {
+            const video = tourVideo(step.video, locale)
+            expect(video, `${slug}: ${step.video}`).not.toBeNull()
+            for (const file of [video!.webm, video!.mp4, video!.poster]) expect(existsSync(`public${file}`), file).toBe(true)
+          }
         }
       }
     }
@@ -39,5 +46,11 @@ describe('tours', () => {
     }
     expect(firstVisitTour('/pengaturan')).toBeNull()
     expect(firstVisitTour('toString')).toBeNull()
+  })
+
+  it('starts the Aset and Analitik articles on their page tours', () => {
+    expect(tourHref('kelola-foto-di-aset')).toBe('/aset?tur=kenali-aset')
+    expect(tourHref('baca-analitik-instagram')).toBe('/analitik?tur=kenali-analitik')
+    expect(tourHref('tidak-ada')).toBeNull()
   })
 })

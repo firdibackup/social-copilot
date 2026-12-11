@@ -55,3 +55,16 @@ export function tourPlacement(
   // Nowhere beside it fits: the bottom of the screen, over whatever is there.
   return { top: viewport.height - card.height - MARGIN, left: middleX }
 }
+
+/** How long a tour still waits once some of its page's elements showed: the rest stream in with them. */
+export const TARGET_SETTLE_MS = 600
+
+/**
+ * Whether a starting tour keeps waiting for its page's elements: until all are there, for at most maxWait, and only
+ * TARGET_SETTLE_MS after the first one showed, so an element that is never there (a menu a phone doesn't have) doesn't
+ * hold the card back for seconds.
+ */
+export function waitForTargets(pointed: number, wanted: number, waitedMs: number, sinceFirstMs: number | null, maxWaitMs: number): boolean {
+  if (pointed >= wanted || waitedMs >= maxWaitMs) return false
+  return sinceFirstMs === null || sinceFirstMs < TARGET_SETTLE_MS
+}

@@ -423,21 +423,37 @@
     "width": 1600,
     "height": 987
   },
+  "tur-analitik/pembuka.png": {
+    "width": 824,
+    "height": 440
+  },
+  "tur-analitik/refresh.png": {
+    "width": 824,
+    "height": 440
+  },
+  "tur-analitik/rentang.png": {
+    "width": 824,
+    "height": 440
+  },
   "tur-analitik/ringkasan.png": {
     "width": 672,
     "height": 342
   },
   "tur-analitik/tabel.png": {
-    "width": 1096,
-    "height": 262
+    "width": 689,
+    "height": 274
   },
   "tur-aset/hasil-ai.png": {
-    "width": 1110,
-    "height": 640
+    "width": 568,
+    "height": 357
   },
   "tur-aset/panel-foto.png": {
     "width": 708,
     "height": 607
+  },
+  "tur-aset/pembuka.png": {
+    "width": 824,
+    "height": 440
   },
   "tur-aset/pilih-banyak.png": {
     "width": 820,
@@ -448,8 +464,8 @@
     "height": 444
   },
   "tur-aset/rapikan.png": {
-    "width": 1110,
-    "height": 232
+    "width": 623,
+    "height": 379
   },
   "tur-aset/unggah.png": {
     "width": 820,
@@ -460,36 +476,44 @@
     "height": 118
   },
   "tur-brand/batasan.png": {
-    "width": 1000,
-    "height": 128
+    "width": 540,
+    "height": 161
   },
   "tur-brand/gaya.png": {
-    "width": 1012,
-    "height": 465
+    "width": 620,
+    "height": 328
   },
   "tur-brand/isi-otomatis.png": {
-    "width": 1040,
-    "height": 265
+    "width": 580,
+    "height": 291
   },
   "tur-brand/label.png": {
-    "width": 345,
-    "height": 552
+    "width": 357,
+    "height": 225
   },
   "tur-brand/logo-warna.png": {
-    "width": 1011,
-    "height": 647
+    "width": 316,
+    "height": 308
+  },
+  "tur-brand/pembuka.png": {
+    "width": 824,
+    "height": 440
   },
   "tur-brand/referensi.png": {
-    "width": 700,
-    "height": 610
+    "width": 436,
+    "height": 304
+  },
+  "tur-brand/simpan.png": {
+    "width": 824,
+    "height": 440
   },
   "tur-brand/strategi.png": {
-    "width": 1040,
-    "height": 600
+    "width": 608,
+    "height": 378
   },
   "tur-brand/suara.png": {
-    "width": 1010,
-    "height": 555
+    "width": 516,
+    "height": 362
   },
   "tur-brand/tab.png": {
     "width": 700,
@@ -524,28 +548,52 @@
     "height": 345
   },
   "tur-kalender/bulan.png": {
-    "width": 1110,
-    "height": 745
+    "width": 643,
+    "height": 344
+  },
+  "tur-kalender/pembuka.png": {
+    "width": 824,
+    "height": 440
+  },
+  "tur-kalender/post-baru.png": {
+    "width": 824,
+    "height": 440
   },
   "tur-kalender/slot.png": {
     "width": 640,
     "height": 286
   },
   "tur-kalender/status.png": {
-    "width": 1125,
-    "height": 212
+    "width": 632,
+    "height": 226
+  },
+  "tur-kalender/target.png": {
+    "width": 824,
+    "height": 440
   },
   "tur-mimo/analitik.png": {
-    "width": 712,
-    "height": 640
+    "width": 468,
+    "height": 336
+  },
+  "tur-mimo/intel.png": {
+    "width": 824,
+    "height": 440
+  },
+  "tur-mimo/pembuka.png": {
+    "width": 824,
+    "height": 440
   },
   "tur-mimo/pintasan.png": {
     "width": 752,
     "height": 450
   },
   "tur-mimo/rencana.png": {
-    "width": 712,
-    "height": 632
+    "width": 704,
+    "height": 248
+  },
+  "tur-mimo/riwayat.png": {
+    "width": 824,
+    "height": 440
   },
   "tur-mimo/tulis.png": {
     "width": 750,

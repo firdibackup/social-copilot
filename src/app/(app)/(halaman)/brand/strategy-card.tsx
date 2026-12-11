@@ -126,7 +126,7 @@ function StrategyCardBody({ strategy, syncing }: StrategyCardProps) {
   }
 
   return (
-    <section className={`${CARD} relative overflow-hidden`} aria-labelledby="strategi-konten-judul">
+    <section data-tour="brand-strategi" className={`${CARD} relative overflow-hidden`} aria-labelledby="strategi-konten-judul">
       <div aria-hidden="true" className="absolute inset-x-0 top-0 h-1 bg-linear-to-r from-accent via-accent/60 to-transparent" />
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="max-w-xl space-y-1">
