@@ -180,7 +180,6 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onSli
   const [splitOperation, setSplitOperation] = useState<string | null>(null)
   const [cancellingSplit, setCancellingSplit] = useState(false)
   const [swap, setSwap] = useState<BackgroundSwap | null>(null)
-  // The tools open on Elemen, so the editor starts with something to add rather than an empty rail.
   const [panelTab, setPanelTab] = useState<PanelTab>('elements')
   const [drawerOpen, setDrawerOpen] = useState(true)
   const wide = useWideScreen()
@@ -227,8 +226,8 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onSli
           brand: result.brand,
         })
         setHistory(createHistory(initial))
-        // A slide that already has layers opens on them; a flat one on the text styles.
-        setPanelTab(initial.layers.length > 0 ? 'layers' : 'text')
+        // Every slide opens on Elemen with its drawer out, so the tools are in reach at once.
+        setPanelTab('elements')
         if (!result.readOnly) {
           let raw: string | null = null
           try { raw = window.localStorage.getItem(draftKey) } catch { /* private mode */ }
