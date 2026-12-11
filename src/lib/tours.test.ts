@@ -42,8 +42,10 @@ describe('tours', () => {
 
   it('start a page tour on its first visit, only for pages that have one', () => {
     for (const page of ['/buat', '/mimo', '/kalender', '/analitik', '/aset', '/brand', '/balasan']) {
-      expect(findTour(firstVisitTour(page), 'id')?.page, page).toBe(page)
+      // Its own page, or a view of it (Buat's composer, /buat?baru=1).
+      expect(findTour(firstVisitTour(page), 'id')?.page.split('?')[0], page).toBe(page)
     }
+    expect(tourHref('buat-konten')).toBe('/buat?baru=1&tur=buat-konten')
     expect(firstVisitTour('/pengaturan')).toBeNull()
     expect(firstVisitTour('toString')).toBeNull()
   })

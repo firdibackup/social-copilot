@@ -1,6 +1,6 @@
 {
   "buat-konten": {
-    "page": "/buat",
+    "page": "/buat?baru=1",
     "title": {
       "id": "Kenali halaman Buat",
       "en": "Get to know the Create page"

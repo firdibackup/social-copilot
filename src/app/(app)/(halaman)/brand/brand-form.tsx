@@ -181,8 +181,8 @@ export function BrandForm({ kit, references, instagramUsername, visualLimit }: B
 
       <div hidden={tab !== 'visual'} className="space-y-6">
       <Section title={t('brandForm.text12')}>
-        {/* The Brand tour points at each part of this tab: style, logo and colours, design rules. */}
-        <div data-tour="brand-gaya" className="space-y-2">
+        {/* The Brand tour points at each part of this tab: style (PackShowcase), logo and colours, design rules. */}
+        <div className="space-y-2">
           <p className="text-sm font-medium text-zinc-900">{t('fields.designStyle')}</p>
           <p className="text-xs text-zinc-500">
             {t('brandForm.text13')}</p>
