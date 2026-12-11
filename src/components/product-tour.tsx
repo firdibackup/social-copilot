@@ -62,7 +62,7 @@ export function ProductTour() {
     if (!tour) return
     window.clearTimeout(waiting.current)
     const until = Date.now() + TARGET_WAIT_MS
-    // A step with a picture explains itself in the middle too: the tour doesn't wait for its element.
+    // A step with a picture explains itself in the middle too: the tour doesn't wait for its element, it looks for it on its turn.
     const wanted = tour.steps.filter((step) => step.target && !step.image).length
     const attempt = () => {
       const found = visibleTourSteps(tour.steps, (target) => findTarget(target) !== null)
