@@ -954,6 +954,7 @@
     },
     "autoBusy": "Menyiapkan Pisah ajaib slide {slide}…",
     "autoSlow": "Pisah ajaib slide ini masih disiapkan. Coba lagi sebentar lagi.",
+    "autoCancel": "Batal",
     "magicBusy": "Pisah ajaib slide {slide}…",
     "weight": "Ketebalan",
     "weights": {

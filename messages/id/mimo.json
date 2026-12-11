@@ -6,7 +6,40 @@
     "newChat": "Chat baru",
     "hello": "Halo, saya Mimo",
     "suggestions": "Saran pesan",
-    "intro": "Tanya soal tren, cek konten yang sudah ada, riset akun kompetitor dengan Intel Kompetitor, tulis skrip carousel, atau rapikan strategi dan Auto DM. Skrip langsung tersimpan sebagai ide di Buat."
+    "intro": "Klik pintasan di bawah atau tulis sendiri. Mimo bisa membaca analitik akun kamu, riset akun lain dengan Intel Kompetitor, menulis skrip carousel, menyusun strategi, dan menjadwalkan konten.",
+    "shortcuts": {
+      "label": "Pintasan",
+      "pillar": {
+        "title": "Susun content pillar",
+        "description": "Dari brand dan konten yang paling direspons",
+        "prompt": "Susun content pillar dari brand aku. Cek analitik akun aku dulu supaya porsi tiap pillar mengikuti topik yang paling direspons audiens, lalu usulkan strateginya."
+      },
+      "weekIdeas": {
+        "title": "5 ide minggu ini",
+        "description": "Sesuai pillar dan porsinya",
+        "prompt": "Buatkan 5 ide konten untuk minggu ini sesuai pillar aku dan porsinya. Pakai pelajaran dari konten aku yang paling ramai."
+      },
+      "learnAccount": {
+        "title": "Pelajari akun lain",
+        "description": "Ambil pola hook, pillar, dan frekuensinya",
+        "prompt": "Pelajari akun @"
+      },
+      "topContent": {
+        "title": "Bedah konten terlaris",
+        "description": "Kenapa konten teratas kamu berhasil",
+        "prompt": "Bedah 5 konten aku yang paling ramai 90 hari terakhir: kenapa berhasil, pola hook, topik, dan formatnya, lalu apa yang perlu aku ulangi dan hindari."
+      },
+      "moreLikeTop": {
+        "title": "Ide dari konten terlaris",
+        "description": "Ulangi pola yang terbukti, sudut baru",
+        "prompt": "Lihat konten aku yang paling ramai, lalu buatkan 5 ide baru dengan pola yang sama tapi sudut berbeda."
+      },
+      "scheduleWeek": {
+        "title": "Jadwalkan minggu ini",
+        "description": "Di jam audiens kamu paling aktif",
+        "prompt": "Jadwalkan konten aku untuk minggu ini. Pakai jam posting terbaik dari analitik aku."
+      }
+    }
   },
   "composer": {
     "imageError": "Gambar tidak bisa dibaca browser. Coba gambar lain.",
@@ -183,7 +216,18 @@
         "label": "Lengkap",
         "description": "Tidak dipadatkan: penjelasan utuh, contoh, dan tips."
       }
-    }
+    },
+    "analyticsTitle": "Analitik {days} hari terakhir",
+    "statPosts": "Post",
+    "statViews": "Views",
+    "statInteractions": "Interaksi",
+    "statEngagement": "Engagement",
+    "topPosts": "Konten teratas",
+    "postMeta": "{format} · {date} · {interactions} interaksi · {rate}",
+    "openPost": "Buka post di Instagram",
+    "bestTimes": "Waktu posting terbaik (WIB)",
+    "slotAverage": "rata-rata {count} interaksi, {posts} post",
+    "formatLine": "{format}: {posts} post, rata-rata {count} interaksi"
   },
   "options": {
     "invalidDesignRules": "Batasan desain tidak valid.",
@@ -213,16 +257,11 @@
       "bulk_content": "Mimo sedang menyusun rencana konten massal…",
       "schedule_content": "Mimo sedang menyiapkan jadwal dari draft di Buat…",
       "update_content_strategy": "Mimo sedang menyusun strategi…",
-      "create_auto_dm_rule": "Mimo sedang menyusun aturan Auto DM…"
+      "create_auto_dm_rule": "Mimo sedang menyusun aturan Auto DM…",
+      "read_analytics": "Mimo sedang membaca analitik akun…"
     },
     "thinking": "Mimo sedang berpikir…",
     "suggestions": {
-      "empty": {
-        "0": "Cari 5 konten yang lagi trending buat niche aku",
-        "1": "Analisis kompetitor @username, buatkan konten mirip",
-        "2": "Cek apakah ide [topik] sudah pernah dibuat",
-        "3": "Rapikan strategi konten aku"
-      },
       "after_deep_search": {
         "0": "Buatkan skrip dari semua ini",
         "1": "Analisis pattern-nya aja",

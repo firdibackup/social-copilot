@@ -435,8 +435,8 @@
       },
       {
         "target": "mimo-saran",
-        "title": "Atau pilih saran",
-        "body": "Klik salah satu saran untuk mulai cepat."
+        "title": "Atau pilih pintasan",
+        "body": "Klik kartu pintasan. Mimo langsung mengerjakannya dengan data brand dan analitik kamu."
       },
       {
         "target": "mimo-riwayat",
@@ -457,8 +457,8 @@
       },
       {
         "target": "mimo-saran",
-        "title": "Or pick a suggestion",
-        "body": "Click a suggestion for a quick start."
+        "title": "Or pick a shortcut",
+        "body": "Click a shortcut card. Mimo gets to work right away with your brand and analytics data."
       },
       {
         "target": "mimo-riwayat",

@@ -22,6 +22,8 @@ import {
 } from './chat-ai'
 import type { ChatPart } from './chat-options'
 import { discoverScheduleRefs, loadScheduleData } from './chat-schedule'
+import { getSyncState, listAnalyticsPosts } from './analytics'
+import { syncAnalytics } from './analytics-sync'
 import { enqueueContentJob } from './content-jobs'
 import { addIdea, getAccountIdea, saveAccountIdeaScript } from './ideas'
 import { chatCompletion, chatWithTools, webSearch, type ChatAnswer } from './nine-router'
@@ -75,6 +77,8 @@ vi.mock('./ideas', () => ({
 
 vi.mock('./content-jobs', () => ({ enqueueContentJob: vi.fn() }))
 vi.mock('./chat-schedule', () => ({ discoverScheduleRefs: vi.fn(), loadScheduleData: vi.fn() }))
+vi.mock('./analytics', () => ({ getSyncState: vi.fn(), listAnalyticsPosts: vi.fn() }))
+vi.mock('./analytics-sync', () => ({ syncAnalytics: vi.fn() }))
 vi.mock('./brand', () => ({ getAccountBrandContext: vi.fn() }))
 vi.mock('./billing', () => ({ creditsUsed: vi.fn(), getCurrentPeriod: vi.fn() }))
 
@@ -122,6 +126,7 @@ describe('chatTools', () => {
       'analyze_and_draft',
       'bulk_content',
       'schedule_content',
+      'read_analytics',
       'update_content_strategy',
       'update_design_rules',
     ])
@@ -486,6 +491,45 @@ describe('answerChat', () => {
       .mockResolvedValueOnce({ content: 'Pilih waktunya.', toolCalls: [] })
     const reply = await answerChat(request())
     expect(reply.parts[0]).toMatchObject({ type: 'schedule', from: '2099-10-25T12:00', items: [{ kind: 'post', id: postId, title: 'Kopi' }] })
+  })
+
+  it('proposes the analytics times on the schedule card', async () => {
+    vi.mocked(discoverScheduleRefs).mockResolvedValue([])
+    vi.mocked(loadScheduleData).mockResolvedValue({ items: [], slots: [], planCredits: 10000 })
+    vi.mocked(chatWithTools).mockResolvedValueOnce(call('schedule_content', { times: ['2099-10-25T19:00', 'besok', '2099-10-26T19:00'] }))
+      .mockResolvedValueOnce({ content: 'Pilih waktunya.', toolCalls: [] })
+    const reply = await answerChat(request())
+    expect(reply.parts[0]).toMatchObject({ type: 'schedule', times: ['2099-10-25T19:00', '2099-10-26T19:00'] })
+    expect(vi.mocked(loadScheduleData).mock.calls[0][5]).toEqual([new Date('2099-10-25T12:00:00Z'), new Date('2099-10-26T12:00:00Z')])
+  })
+
+  it('reads the account analytics: top posts for the card and the model, syncing only when stale', async () => {
+    const post = (id: string, interactions: number, caption: string) => ({
+      mediaId: id, mediaType: 'CAROUSEL_ALBUM', productType: 'FEED', caption, permalink: `https://instagram.com/p/${id}`,
+      thumbnailUrl: 'https://cdn.example/signed', postedAt: new Date('2026-10-20T12:00:00Z'), views: 1000, reach: 800,
+      likes: interactions, comments: 0, shares: 0, saved: 0, totalInteractions: interactions, insightsError: null,
+    })
+    vi.mocked(getSyncState).mockResolvedValue({ startedAt: new Date(), finishedAt: new Date(), updated: 2, failed: 0 })
+    vi.mocked(listAnalyticsPosts).mockResolvedValue([post('1', 10, 'Sepi'), post('2', 90, 'Promo kopi susu')])
+    vi.mocked(chatWithTools).mockResolvedValueOnce(call('read_analytics', { limit: 1 }))
+      .mockResolvedValueOnce({ content: 'Promo paling ramai.', toolCalls: [] })
+    const reply = await answerChat(request())
+    expect(syncAnalytics).not.toHaveBeenCalled()
+    expect(reply.parts[0]).toMatchObject({ type: 'analytics', days: 90, top: [{ mediaId: '2', interactions: 90 }] })
+    expect(JSON.stringify(reply.parts)).not.toContain('cdn.example')
+    expect(JSON.stringify(vi.mocked(chatWithTools).mock.calls[1][0].at(-1))).toContain('Promo kopi susu')
+  })
+
+  it('says there is no analytics yet instead of inventing numbers', async () => {
+    vi.mocked(getSyncState).mockResolvedValue(null)
+    vi.mocked(syncAnalytics).mockRejectedValue(new Error('Instagram belum terhubung'))
+    vi.mocked(listAnalyticsPosts).mockResolvedValue([])
+    vi.mocked(chatWithTools).mockResolvedValueOnce(call('read_analytics', {}))
+      .mockResolvedValueOnce({ content: 'Sambungkan Instagram dulu.', toolCalls: [] })
+    const reply = await answerChat(request())
+    expect(syncAnalytics).toHaveBeenCalledWith(USER, 'account-1')
+    expect(reply.parts).toEqual([])
+    expect(JSON.stringify(vi.mocked(chatWithTools).mock.calls[1][0].at(-1))).toContain('Belum ada data analitik')
   })
 
   it('sends a PDF as quoted text once, and images as image parts', async () => {

@@ -18,7 +18,7 @@ import { getAccountIdea, listIdeas } from './ideas'
 import { getPost, listContentPosts, PostLockedError } from './posts'
 import { scheduleProblem } from './publish-checks'
 import { getScheduleSettings, listTakenTimes } from './schedule'
-import { nextEmptySlots, SLOT_LOOKAHEAD_DAYS } from './schedule-slots'
+import { MIN_SLOT_LEAD_MS, nextEmptySlots, SLOT_LOOKAHEAD_DAYS } from './schedule-slots'
 import { listUnfinishedSlides } from './slides'
 import { db, unwrap } from './supabase'
 
@@ -97,7 +97,22 @@ export async function discoverScheduleRefs(userId: string, accountId: string, qu
   return refs.slice(0, MAX_SCHEDULE_ITEMS)
 }
 
-export async function loadScheduleData(userId: string, accountId: string, refs: ScheduleRef[], from?: Date, locale: Locale = 'id'): Promise<ScheduleData> {
+/**
+ * The card's free times: the proposed ones first (e.g. Mimo's best hours from Analitik) when they are far enough
+ * ahead and free, then the posting slots. Pure, for tests.
+ */
+export function scheduleSlots(proposed: readonly Date[], open: readonly Date[], taken: readonly Date[], now: Date): Date[] {
+  const busy = new Set(taken.map((date) => date.getTime()))
+  const picked: Date[] = []
+  for (const at of [...proposed, ...open]) {
+    if (at.getTime() - now.getTime() < MIN_SLOT_LEAD_MS || busy.has(at.getTime())) continue
+    busy.add(at.getTime())
+    picked.push(at)
+  }
+  return picked.slice(0, MAX_SCHEDULE_ITEMS)
+}
+
+export async function loadScheduleData(userId: string, accountId: string, refs: ScheduleRef[], from?: Date, locale: Locale = 'id', proposed: readonly Date[] = []): Promise<ScheduleData> {
   const now = new Date()
   const start = from && from > now ? from : now
   const end = new Date(start.getTime() + SLOT_LOOKAHEAD_DAYS * 86400000)
@@ -107,5 +122,6 @@ export async function loadScheduleData(userId: string, accountId: string, refs: 
     getScheduleSettings(userId, accountId), listTakenTimes(userId, accountId, start, end), getCurrentPeriod(userId),
   ])
   const plan = period?.plan ?? await getPlan()
-  return { items, slots: nextEmptySlots(settings.slots, taken, start, MAX_SCHEDULE_ITEMS).map(toWibInput), planCredits: plan.credits }
+  const slots = scheduleSlots(proposed, nextEmptySlots(settings.slots, taken, start, MAX_SCHEDULE_ITEMS), taken, now)
+  return { items, slots: slots.map(toWibInput), planCredits: plan.credits }
 }

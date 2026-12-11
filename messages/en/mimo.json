@@ -6,7 +6,40 @@
     "newChat": "New chat",
     "hello": "Hi, I’m Mimo",
     "suggestions": "Suggested messages",
-    "intro": "Explore trends, check existing content, research accounts with Competitor Intel, write carousel scripts, or refine your strategy and Auto DM. Scripts are saved as ideas in Create."
+    "intro": "Pick a shortcut below or type your own. Mimo can read your account analytics, research other accounts with Competitor Intel, write carousel scripts, build your strategy, and schedule content.",
+    "shortcuts": {
+      "label": "Shortcuts",
+      "pillar": {
+        "title": "Build content pillars",
+        "description": "From your brand and best-performing posts",
+        "prompt": "Build content pillars from my brand. Check my account analytics first so each pillar’s share follows the topics my audience responds to most, then propose the strategy."
+      },
+      "weekIdeas": {
+        "title": "5 ideas for this week",
+        "description": "Matched to your pillars and their shares",
+        "prompt": "Give me 5 content ideas for this week that fit my pillars and their shares. Use what worked in my best-performing posts."
+      },
+      "learnAccount": {
+        "title": "Study another account",
+        "description": "Get its hooks, pillars, and posting rhythm",
+        "prompt": "Study the account @"
+      },
+      "topContent": {
+        "title": "Break down top posts",
+        "description": "Why your best posts worked",
+        "prompt": "Break down my 5 best-performing posts from the last 90 days: why they worked, their hook patterns, topics, and formats, and what I should repeat or avoid."
+      },
+      "moreLikeTop": {
+        "title": "Ideas from top posts",
+        "description": "Same proven pattern, fresh angle",
+        "prompt": "Look at my best-performing posts, then give me 5 new ideas that follow the same pattern from a different angle."
+      },
+      "scheduleWeek": {
+        "title": "Schedule this week",
+        "description": "When your audience is most active",
+        "prompt": "Schedule my content for this week. Use my best posting times from analytics."
+      }
+    }
   },
   "composer": {
     "imageError": "Your browser couldn't read this image. Try another one.",
@@ -183,7 +216,18 @@
         "label": "Detailed",
         "description": "Full explanations, examples, and tips without condensing."
       }
-    }
+    },
+    "analyticsTitle": "Analytics, last {days} days",
+    "statPosts": "Posts",
+    "statViews": "Views",
+    "statInteractions": "Interactions",
+    "statEngagement": "Engagement",
+    "topPosts": "Top posts",
+    "postMeta": "{format} · {date} · {interactions} interactions · {rate}",
+    "openPost": "Open post on Instagram",
+    "bestTimes": "Best posting times (WIB)",
+    "slotAverage": "avg {count} interactions, {posts} posts",
+    "formatLine": "{format}: {posts} posts, avg {count} interactions"
   },
   "options": {
     "invalidDesignRules": "Invalid design rules.",
@@ -213,16 +257,11 @@
       "bulk_content": "Mimo is putting together a bulk content plan…",
       "schedule_content": "Mimo is preparing a schedule from drafts in Create…",
       "update_content_strategy": "Mimo is building a strategy…",
-      "create_auto_dm_rule": "Mimo is preparing an Auto DM rule…"
+      "create_auto_dm_rule": "Mimo is preparing an Auto DM rule…",
+      "read_analytics": "Mimo is reading your account analytics…"
     },
     "thinking": "Mimo is thinking…",
     "suggestions": {
-      "empty": {
-        "0": "Find 5 trending posts in my niche",
-        "1": "Analyze competitor @username and create similar content",
-        "2": "Check whether I’ve already created content about [topic]",
-        "3": "Refine my content strategy"
-      },
       "after_deep_search": {
         "0": "Write scripts from all of these",
         "1": "Just analyze the patterns",
