@@ -81,14 +81,32 @@ export function scrollIntoBand(rect: TourRect, band: TourBand): number {
   return rect.top - (rect.height <= room ? band.top + (room - rect.height) / 2 : band.top)
 }
 
+/** The page's scrolling column: where it shows on screen and how far it can still scroll. */
+export interface TourColumn {
+  top: number
+  bottom: number
+  scrollTop: number
+  maxScroll: number
+}
+
 /**
- * Where a phone's sheet goes: at the bottom, unless the top leaves more of the element in view (a bar stuck to the
- * bottom of the page, or the end of a page that can't scroll any further).
+ * Where a phone's sheet goes and how far the element's column scrolls: of the sheet at the bottom (the element in the
+ * room above it) and at the top (the element below it), the one that shows more of the element, the bottom on a tie.
+ * The column can only scroll so far, so a bar stuck to the bottom of the page, or the end of a page, takes the top.
  */
-export function sheetSide(rect: TourRect, viewportHeight: number, sheetHeight: number): 'bottom' | 'top' {
-  const below = visibleShare(rect, { top: 0, bottom: viewportHeight - sheetHeight })
-  const above = visibleShare(rect, { top: sheetHeight, bottom: viewportHeight })
-  return above > below ? 'top' : 'bottom'
+export function phoneSheet(rect: TourRect, column: TourColumn, viewportHeight: number, sheetHeight: number): { side: 'bottom' | 'top'; by: number } {
+  const bands = {
+    bottom: { top: column.top + 12, bottom: Math.min(column.bottom, viewportHeight - sheetHeight) - 12 },
+    top: { top: Math.max(column.top, sheetHeight) + 12, bottom: column.bottom - 12 },
+  }
+  const [below, above] = (['bottom', 'top'] as const).map((side) => {
+    const band = bands[side]
+    const by = Math.min(Math.max(scrollIntoBand(rect, band), -column.scrollTop), column.maxScroll - column.scrollTop)
+    // Field by field: a DOMRect's are getters, which a spread drops.
+    return { side, by, seen: visibleShare({ top: rect.top - by, left: rect.left, width: rect.width, height: rect.height }, band) }
+  })
+  const best = above.seen > below.seen ? above : below
+  return { side: best.side, by: best.by }
 }
 
 /** How long a tour still waits once some of its page's elements showed: the rest stream in with them. */

@@ -6,7 +6,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import { resolveLocale } from '@/i18n/locale-config'
-import { centredTourSteps, scrollIntoBand, sheetSide, tourPlacement, visibleShare, visibleTourSteps, waitForTargets, type TourRect } from '@/lib/tour'
+import { centredTourSteps, phoneSheet, scrollIntoBand, tourPlacement, visibleShare, visibleTourSteps, waitForTargets, type TourRect } from '@/lib/tour'
 import { guideImage, tourVideo } from '@/lib/panduan-images'
 import { APP_TOUR, findTour, firstVisitTour, inlineParts, TOUR_EVENT, type TourStep } from '@/lib/tours'
 import { MimoMascot } from './mimo-mascot'
@@ -28,8 +28,6 @@ const TARGET_POLL_MS = 250
 /** Below this width the card is a bottom sheet. */
 const SHEET_WIDTH = 700
 const GAP = 6
-/** On a phone, a highlighted element scrolls to just under the page's 56 px header, above the sheet. */
-const PHONE_TOP = 64
 
 /**
  * The tours: Mimo points at one part of the screen at a time (data-tour="…" on the element), with a card saying
@@ -64,6 +62,12 @@ export function ProductTour() {
   const start = useCallback((slug: string) => {
     const tour = findTour(slug, locale)
     if (!tour) return
+    // A tour whose page is a view (Buat's composer, /buat?baru=1: a phone shows only the list without it) opens that
+    // view when the bare page is open, then waits for its elements like any page; an open post is left alone.
+    const [path, query] = tour.page.split('?')
+    const others = new URLSearchParams(window.location.search)
+    others.delete('tur')
+    if (query && window.location.pathname === path && others.size === 0) router.replace(tour.page, { scroll: false })
     window.clearTimeout(waiting.current)
     const began = Date.now()
     let firstSeen: number | null = null
@@ -85,7 +89,7 @@ export function ProductTour() {
       setSteps(pointed === 0 && wanted > 0 ? centredTourSteps(tour.steps) : found)
     }
     attempt()
-  }, [locale])
+  }, [locale, router])
 
   const finish = useCallback(() => {
     try {
@@ -158,17 +162,37 @@ export function ProductTour() {
     })
     const align = (smooth: boolean) => {
       if (!element) return setSide('bottom')
+      const column = scroller(element)
+      const height = card.current?.offsetHeight ?? 0
+      // Under the column's own top edge (the page header stays put above it).
+      const top = (column?.getBoundingClientRect().top ?? 0) + 12
       if (window.innerWidth >= SHEET_WIDTH) {
         const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-        element.scrollIntoView({ block: 'center', inline: 'nearest', behavior: smooth && !reduce ? 'smooth' : 'auto' })
+        const behavior = smooth && !reduce ? 'smooth' : 'instant'
+        const box = element.getBoundingClientRect()
+        const width = card.current?.offsetWidth ?? 0
+        // Room beside it (a sidebar menu): centred, the card at its side. Otherwise the card goes below it, so the
+        // element scrolls up far enough to leave the card that room.
+        if (height === 0 || box.right + 18 + width <= window.innerWidth - 16 || box.left - 18 - width >= 16) {
+          element.scrollIntoView({ block: 'center', inline: 'nearest', behavior })
+        } else column?.scrollBy({ top: scrollIntoBand(box, { top, bottom: window.innerHeight - height - 34 }), behavior })
         return
       }
-      // At once, so where it lands can be measured: into its scrolling column first, then above the sheet.
+      // At once, so where it lands can be measured: into its scrolling column first, then beside the sheet.
       element.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-      const sheetHeight = card.current?.offsetHeight ?? 0
-      const by = scrollIntoBand(element.getBoundingClientRect(), { top: PHONE_TOP, bottom: window.innerHeight - sheetHeight - 12 })
-      scroller(element)?.scrollBy({ top: by, behavior: 'instant' })
-      setSide(sheetSide(element.getBoundingClientRect(), window.innerHeight, sheetHeight))
+      const frame = column?.getBoundingClientRect()
+      const edges = { top: frame?.top ?? 0, bottom: frame?.bottom ?? window.innerHeight }
+      const before = element.getBoundingClientRect().top
+      const place = phoneSheet(element.getBoundingClientRect(), {
+        ...edges,
+        scrollTop: column?.scrollTop ?? 0,
+        maxScroll: column ? column.scrollHeight - column.clientHeight : 0,
+      }, window.innerHeight, height)
+      column?.scrollBy({ top: place.by, behavior: 'instant' })
+      // A sticky element (Brand's save bar) stays put while its column scrolls: the sheet goes where it really is.
+      const after = element.getBoundingClientRect()
+      const moved = Math.abs(after.top - (before - place.by)) < 2
+      setSide(moved ? place.side : phoneSheet(after, { ...edges, scrollTop: 0, maxScroll: 0 }, window.innerHeight, height).side)
     }
     const point = () => {
       element = step.target ? findTarget(step.target) : null
@@ -236,7 +260,8 @@ export function ProductTour() {
   const image = guideImage(step.image, locale)
   const video = tourVideo(step.video, locale)
   const still = video !== null && window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  const pictureClass = `mt-3 block w-full rounded-xl border border-hairline bg-zinc-50 object-contain ${sheet ? 'max-h-[28dvh]' : 'max-h-[min(240px,32dvh)]'}`
+  // A phone's sheet stays compact: what it leaves beside it is the room for the highlighted element.
+  const pictureClass = `block w-full rounded-xl border border-hairline bg-zinc-50 object-contain ${sheet ? 'mt-2 max-h-[22dvh]' : 'mt-3 max-h-[min(240px,32dvh)]'}`
   const last = index === steps.length - 1
   const next = () => (last ? complete() : setIndex(index + 1))
   const back = () => setIndex(Math.max(0, index - 1))
@@ -280,7 +305,7 @@ export function ProductTour() {
       >
         {sheet && !top && <span aria-hidden="true" className="mx-auto mb-3 block h-1 w-10 rounded-full bg-zinc-200" />}
         <div className="flex items-center gap-3">
-          <MimoMascot size={40} mood="smile" still />
+          <MimoMascot size={sheet ? 32 : 40} mood="smile" still />
           <p className="flex-1 text-xs font-semibold tracking-[0.12em] text-accent uppercase">{t('stepOf', { current: index + 1, total: steps.length })}</p>
           <button type="button" onClick={finish} aria-label={t('close')}
             className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg border border-hairline text-ink-muted hover:bg-zinc-50 hover:text-ink focus-visible:outline-2 focus-visible:outline-accent">
@@ -298,14 +323,14 @@ export function ProductTour() {
           <img src={video ? video.poster : image!.src} width={video ? video.width : image!.width} height={video ? video.height : image!.height}
             alt={step.alt ?? step.title} decoding="async" className={pictureClass} />
         ) : null}
-        <h2 id={titleId} className="mt-3 font-display text-[22px] leading-snug font-extrabold tracking-[-0.02em]">{step.title}</h2>
-        <p id={bodyId} className="mt-1.5 text-[15.5px] leading-relaxed text-ink-muted">
+        <h2 id={titleId} className={`font-display leading-snug font-extrabold tracking-[-0.02em] ${sheet ? 'mt-2 text-lg' : 'mt-3 text-[22px]'}`}>{step.title}</h2>
+        <p id={bodyId} className={`mt-1.5 text-ink-muted ${sheet ? 'text-[14.5px] leading-normal' : 'text-[15.5px] leading-relaxed'}`}>
           {inlineParts(step.body).map((part, i) => (part.bold ? <strong key={i} className="font-semibold text-ink">{part.text}</strong> : <span key={i}>{part.text}</span>))}
         </p>
-        <div aria-hidden="true" className="mt-4 flex gap-1">
+        <div aria-hidden="true" className={`flex gap-1 ${sheet ? 'mt-3' : 'mt-4'}`}>
           {steps.map((_, i) => <span key={i} className={`h-[5px] flex-1 rounded-full ${i <= index ? 'bg-accent' : 'bg-zinc-200'}`} />)}
         </div>
-        <div className="mt-4 flex items-center gap-2">
+        <div className={`flex items-center gap-2 ${sheet ? 'mt-3' : 'mt-4'}`}>
           {!sheet && !last && (
             <button type="button" onClick={finish} className="mr-auto text-sm text-ink-muted underline underline-offset-4 hover:text-ink">{t('skip')}</button>
           )}

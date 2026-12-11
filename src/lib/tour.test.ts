@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { centredTourSteps, scrollIntoBand, sheetSide, tourPlacement, visibleShare, visibleTourSteps, waitForTargets } from './tour'
+import { centredTourSteps, phoneSheet, scrollIntoBand, tourPlacement, visibleShare, visibleTourSteps, waitForTargets } from './tour'
 
 const VIEW = { width: 1440, height: 900 }
 const CARD = { width: 460, height: 260 }
@@ -52,9 +52,15 @@ describe('phone sheet', () => {
     expect(scrollIntoBand({ top: 600, left: 0, width: 300, height: 900 }, band)).toBe(600 - 64)
   })
 
-  it('moves the sheet to the top for a bar stuck to the bottom of the page', () => {
-    expect(sheetSide({ top: 740, left: 0, width: 300, height: 56 }, PHONE, SHEET)).toBe('top')
-    expect(sheetSide({ top: 120, left: 0, width: 300, height: 56 }, PHONE, SHEET)).toBe('bottom')
+  it('scrolls the element above the sheet, or puts the sheet on top when the column cannot scroll it there', () => {
+    const column = { top: 155, bottom: 780, scrollTop: 400, maxScroll: 2000 }
+    // Room above the sheet: 155+12 to 324-12; a 100 px field scrolls into its middle (top at 189.5).
+    expect(phoneSheet({ top: 600, left: 0, width: 300, height: 100 }, column, PHONE, SHEET)).toEqual({ side: 'bottom', by: 600 - 189.5 })
+    // A DOMRect, whose fields are getters: the Aset upload box near the end of a short page goes under a top sheet.
+    const box = Object.create({ get top() { return 632 }, get left() { return 16 }, get width() { return 343 }, get height() { return 156 } })
+    expect(phoneSheet(box, { top: 161, bottom: 788, scrollTop: 56, maxScroll: 222 }, PHONE, 498)).toEqual({ side: 'top', by: 67 })
+    // Brand's save bar, stuck to the bottom of the column: nothing to scroll, the sheet goes on top.
+    expect(phoneSheet({ top: 700, left: 0, width: 300, height: 56 }, { ...column, scrollTop: 2000 }, PHONE, SHEET).side).toBe('top')
   })
 })
 
