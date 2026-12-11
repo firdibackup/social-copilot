@@ -11,18 +11,21 @@ import { isTrialLimit, showUpgradeDialog } from '@/components/upgrade-dialog'
 import { MimoMascot } from '@/components/mimo-mascot'
 import {
   pdfPlaceholder,
+  shortcutNeedsInput,
   suggestionContext,
   suggestionsFor,
   TOOL_LABELS,
   type ChatEvent,
   type ChatMessageView,
   type ChatPart,
+  type MimoShortcut,
 } from '@/lib/chat-options'
 import { AttachmentBubble, PartView, type CardContext } from './cards'
 import { ChatComposer, type Draft } from './composer'
 import { ConversationLink as Link } from './conversation-link'
 import { useMimoScope } from './mimo-provider'
 import { receiveAnswer, mimoKeys } from './mimo-query'
+import { MimoShortcuts } from './shortcuts'
 
 
 interface MimoChatProps {
@@ -83,6 +86,8 @@ export function MimoChat({ sessionId, messages, activeJob, products, defaultDens
   const [deepSearch, setDeepSearch] = useState(false)
   const [openId, setOpenId] = useState(sessionId)
   const scroller = useRef<HTMLDivElement>(null)
+  /** Makes a repeated shortcut draft count again (Draft.at). */
+  const shortcutDrafts = useRef(0)
   /** Synchronous per-conversation guard for two clicks before React commits the pending state. */
   const sending = useRef(new Set<string | null>())
   /** The jobs this tab already follows, so a refetched conversation doesn't start a second follower. */
@@ -195,6 +200,17 @@ export function MimoChat({ sessionId, messages, activeJob, products, defaultDens
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeJobId, sessionId])
 
+  /** A shortcut card: an @username goes to the box with Intel Kompetitor on; the rest go to Mimo at once. */
+  function pickShortcut(shortcut: MimoShortcut) {
+    const text = t(`shortcuts.${shortcut}.prompt`)
+    if (shortcutNeedsInput(shortcut)) {
+      if (researchDaily > 0) setDeepSearch(true)
+      setDraft({ text, at: ++shortcutDrafts.current })
+    } else {
+      void send(text, [])
+    }
+  }
+
   /** Sends one message; true once the route took it (the composer then clears). */
   async function send(text: string, files: File[]): Promise<boolean> {
     const startedIn = sessionId
@@ -281,7 +297,7 @@ export function MimoChat({ sessionId, messages, activeJob, products, defaultDens
 
       <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto w-full max-w-3xl space-y-5 px-4 py-6">
-          {shown.length === 0 && !pending && !resumed && <EmptyState />}
+          {shown.length === 0 && !pending && !resumed && <EmptyState onPick={pickShortcut} />}
           {shown.map((message) =>
             message.role === 'user' ? (
               <UserMessage key={message.id} content={message.content} parts={message.parts} />
@@ -301,7 +317,7 @@ export function MimoChat({ sessionId, messages, activeJob, products, defaultDens
 
       <div className="shrink-0 border-t border-hairline bg-paper">
         <div className="mx-auto w-full max-w-3xl space-y-2 px-4 pt-3 pb-4">
-          {context && (
+          {context && context !== 'empty' && (
             <SuggestedPrompts
               suggestions={suggestionsFor(context, locale)}
               onPick={(text) => setDraft({ text, at: Date.now() })}
@@ -322,15 +338,18 @@ export function MimoChat({ sessionId, messages, activeJob, products, defaultDens
   )
 }
 
-function EmptyState() {
+function EmptyState({ onPick }: { onPick: (shortcut: MimoShortcut) => void }) {
   const t = useTranslations('mimo.chat')
   return (
-    <div className="flex flex-col items-center py-10 text-center">
+    <div className="flex flex-col items-center py-8 text-center">
       <MimoMascot size={104} composer />
       <h1 className="mt-2 text-xl font-semibold tracking-tight text-ink">{t('hello')}</h1>
       <p className="mt-1 max-w-md text-sm text-ink-muted">
         {t('intro')}
       </p>
+      <div className="mt-6 w-full">
+        <MimoShortcuts onPick={onPick} />
+      </div>
     </div>
   )
 }

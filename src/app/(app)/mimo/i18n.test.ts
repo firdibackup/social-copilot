@@ -27,7 +27,7 @@ describe('Mimo translations', () => {
   })
 
   it('localizes the prompts sent by suggestion and analysis buttons', () => {
-    expect(suggestionsFor('empty')[0]).toBe('Cari 5 konten yang lagi trending buat niche aku')
+    expect(suggestionsFor('after_script')[0]).toBe('Ubah hook-nya')
     expect(suggestionsFor('after_script', 'en')[0]).toBe('Change the hook')
     expect(analyzeRequest(['brand'], 'en')).toBe('Analyze content patterns for @brand: hooks, posting frequency, and content pillars.')
   })

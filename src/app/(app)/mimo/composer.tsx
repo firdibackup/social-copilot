@@ -3,7 +3,7 @@
 import { useTranslations, useLocale } from 'next-intl'
 
 import { FileText, Image as ImageIcon, Lock, Paperclip, Send, X } from 'lucide-react'
-import { useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react'
 import {
   ATTACHMENT_ACCEPT,
   attachmentsProblem,
@@ -64,6 +64,14 @@ export function ChatComposer({ busy, deepSearch, researchDaily, onToggleDeepSear
     setSeenDraft(draft)
     setText(draft.text)
   }
+
+  useEffect(() => {
+    // A suggestion to finish, e.g. "Pelajari akun @": the cursor waits at its end.
+    const box = field.current
+    if (!seenDraft || !box) return
+    box.focus()
+    box.setSelectionRange(box.value.length, box.value.length)
+  }, [seenDraft])
 
   const disabled = busy || preparing
   const locked = researchDaily < 1

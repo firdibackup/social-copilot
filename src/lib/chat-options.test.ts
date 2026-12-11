@@ -123,7 +123,7 @@ describe('suggestions', () => {
   })
 
   it('are static snippets', () => {
-    expect(suggestionsFor('empty')).toHaveLength(4)
+    expect(suggestionsFor('after_deep_search')).toHaveLength(3)
     expect(suggestionsFor('after_script')).toContain('Ubah hook-nya')
   })
 
