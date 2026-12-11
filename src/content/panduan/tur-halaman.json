@@ -15,7 +15,7 @@
         "target": "cari-ide",
         "title": "Belum punya ide? Cari ide",
         "body": "Klik **Cari ide** untuk mendapat beberapa ide konten yang cocok dengan brand-mu. Pilih satu, Carousely menyiapkan skripnya.",
-        "image": "cari-ide-dan-skrip/2.png",
+        "image": "tur-buat-konten/cari-ide.png",
         "alt": "Daftar ide konten dari tombol Cari ide"
       },
       {
@@ -56,8 +56,8 @@
       {
         "target": "edit-desain",
         "title": "Edit desain",
-        "body": "Di samping slide ada ikon untuk membuka editor: ganti teks, warna, gambar, dan posisi. Kalau slide belum ada, langkah ini dilewati.",
-        "image": "edit-slide-dan-pisah-ajaib/2.png",
+        "body": "Di samping slide ada ikon **Edit desain** untuk membuka editor: ganti teks, warna, gambar, dan posisi. Ikonnya muncul setelah slide jadi; sebelum itu, gambar ini menunjukkan letaknya.",
+        "image": "tur-buat-konten/edit-desain.png",
         "alt": "Ikon Edit desain di samping slide"
       },
       {
@@ -71,14 +71,14 @@
         "target": "acuan",
         "title": "Acuan: contoh gaya desain",
         "body": "Acuan adalah contoh desain yang ditiru gayanya. Ambil dari **akun Instagram**, **Galeri template Carousely**, **unggah** gambar sendiri, atau **grid** feed.",
-        "image": "pilih-acuan-di-buat/6.png",
+        "image": "tur-buat-konten/acuan.png",
         "alt": "Panel Acuan desain dengan pilihan unggah, grid, akun Instagram, dan galeri template"
       },
       {
         "target": "acuan-galeri",
         "title": "Saran: mulai dari 1 template",
         "body": "Paling mudah, buka **Galeri template Carousely** dan pilih **satu** template saja. Hasilnya konsisten. Kalau memakai beberapa acuan, atur **Cara memakai** ke **Satu saja**.",
-        "image": "pilih-acuan-di-buat/5.png",
+        "image": "tur-buat-konten/acuan-galeri.png",
         "alt": "Galeri template Carousely"
       },
       {
@@ -104,7 +104,7 @@
         "target": "cari-ide",
         "title": "No idea yet? Find ideas",
         "body": "Click **Find ideas** for a few content ideas that fit your brand. Pick one and Carousely prepares the script.",
-        "image": "cari-ide-dan-skrip/2.png",
+        "image": "tur-buat-konten/cari-ide.png",
         "alt": "Content ideas from the Find ideas button"
       },
       {
@@ -145,8 +145,8 @@
       {
         "target": "edit-desain",
         "title": "Edit design",
-        "body": "Next to a slide is an icon that opens the editor: change text, colors, pictures and positions. If there is no slide yet, this step is skipped.",
-        "image": "edit-slide-dan-pisah-ajaib/2.png",
+        "body": "Next to a slide is the **Edit design** icon, which opens the editor: change text, colors, pictures and positions. The icon shows once the slides are ready; until then, this picture shows where it is.",
+        "image": "tur-buat-konten/edit-desain.png",
         "alt": "The Edit design icon next to a slide"
       },
       {
@@ -160,14 +160,14 @@
         "target": "acuan",
         "title": "References: style examples",
         "body": "A reference is a design whose style gets copied. Take one from an **Instagram account**, the **Carousely template gallery**, an **upload** of your own, or a feed **grid**.",
-        "image": "pilih-acuan-di-buat/6.png",
+        "image": "tur-buat-konten/acuan.png",
         "alt": "The Design references panel with upload, grid, Instagram account and template gallery"
       },
       {
         "target": "acuan-galeri",
         "title": "Tip: start with 1 template",
         "body": "The easiest start: open the **Carousely template gallery** and pick **one** template. The results stay consistent. With several references, set **How to use them** to **Just one**.",
-        "image": "pilih-acuan-di-buat/5.png",
+        "image": "tur-buat-konten/acuan-galeri.png",
         "alt": "The Carousely template gallery"
       },
       {
@@ -222,7 +222,7 @@
         "video": "brand-label"
       },
       {
-        "target": "brand-visual",
+        "target": "brand-gaya",
         "title": "Visual: gaya desain dan desain favorit",
         "body": "Di tab **Visual**, pilih gaya desain dan satu desain favorit dari etalase. Kalau kamu belum punya carousel di Instagram, desain ini jadi acuan awal di Buat. Warnanya tetap dari palet brand-mu.",
         "image": "tur-brand/gaya.png",
@@ -230,7 +230,7 @@
         "reveal": "brand-tab-visual"
       },
       {
-        "target": "brand-visual",
+        "target": "brand-logo",
         "title": "Logo, warna, dan font",
         "body": "**Unggah logo** (PNG transparan paling rapi), atur **palet warna** sampai 6 warna dengan perannya (Utama, Sekunder, Aksen, Latar, Teks), lalu pilih **font judul** dan **font isi**.",
         "image": "tur-brand/logo-warna.png",
@@ -238,7 +238,7 @@
         "reveal": "brand-tab-visual"
       },
       {
-        "target": "brand-visual",
+        "target": "brand-batasan",
         "title": "Batasan desain: aturan wajib",
         "body": "Tulis hal yang **wajib** atau **dilarang** di gambar, mis. “jangan pakai ilustrasi kartun”. Semua gambar konten mematuhinya, juga saat memakai referensi. Bisa juga diatur lewat Mimo.",
         "image": "tur-brand/batasan.png",
@@ -311,7 +311,7 @@
         "video": "brand-label"
       },
       {
-        "target": "brand-visual",
+        "target": "brand-gaya",
         "title": "Visual: design style and favorite design",
         "body": "On the **Visual** tab, pick a design style and one favorite design from the showcase. If you don't have carousels on Instagram yet, it is the starting reference in Create. Its colors still come from your brand palette.",
         "image": "tur-brand/gaya.png",
@@ -319,7 +319,7 @@
         "reveal": "brand-tab-visual"
       },
       {
-        "target": "brand-visual",
+        "target": "brand-logo",
         "title": "Logo, colors and fonts",
         "body": "**Upload your logo** (a transparent PNG looks best), set a **color palette** of up to 6 colors with their roles (Primary, Secondary, Accent, Background, Text), then pick a **heading font** and a **body font**.",
         "image": "tur-brand/logo-warna.png",
@@ -327,7 +327,7 @@
         "reveal": "brand-tab-visual"
       },
       {
-        "target": "brand-visual",
+        "target": "brand-batasan",
         "title": "Design rules: must-follow",
         "body": "Write what images **must** or **must not** have, e.g. “no cartoon illustrations”. Every content image follows them, even with a reference. You can also set them through Mimo.",
         "image": "tur-brand/batasan.png",

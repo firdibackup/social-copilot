@@ -181,15 +181,15 @@ export function BrandForm({ kit, references, instagramUsername, visualLimit }: B
 
       <div hidden={tab !== 'visual'} className="space-y-6">
       <Section title={t('brandForm.text12')}>
-        <div className="space-y-2">
+        {/* The Brand tour points at each part of this tab: style, logo and colours, design rules. */}
+        <div data-tour="brand-gaya" className="space-y-2">
           <p className="text-sm font-medium text-zinc-900">{t('fields.designStyle')}</p>
           <p className="text-xs text-zinc-500">
             {t('brandForm.text13')}</p>
           <PackShowcase designStyle={isDesignStyle(fields.designStyle) ? fields.designStyle : ''} templatePack={fields.templatePack}
             onChange={(choice) => { update('designStyle', choice.designStyle); update('templatePack', choice.templatePack) }} />
         </div>
-        {/* The tour's "logo and colours" step points here: the whole tab is taller than any screen. */}
-        <div data-tour="brand-visual" className="space-y-4">
+        <div data-tour="brand-logo" className="space-y-4">
           <LogoField logoUrl={kit.logoUrl} placement={kit.logoPlacement} brandName={fields.name} background={primaryPalette(fields.colors)?.accent ?? null} />
           <PaletteField
             colors={fields.colors}
@@ -210,7 +210,9 @@ export function BrandForm({ kit, references, instagramUsername, visualLimit }: B
           }}
           referenceCount={Math.min(references.length, visualLimit)}
         />
-        {text('designRules', { rows: 3, placeholder: t('brandForm.designRulesPlaceholder'), hint: t('brandForm.designRulesHint') })}
+        <div data-tour="brand-batasan">
+          {text('designRules', { rows: 3, placeholder: t('brandForm.designRulesPlaceholder'), hint: t('brandForm.designRulesHint') })}
+        </div>
       </Section>
       </div>
 
