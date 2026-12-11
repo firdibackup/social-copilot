@@ -3,7 +3,7 @@ import enArticles from '@/content/panduan/en.json'
 import idArticles from '@/content/panduan/id.json'
 import imageSizes from '@/content/panduan/images.json'
 import collections from '@/content/panduan/koleksi.json'
-import tour from '@/content/panduan/tour.json'
+import { tourHref, tourSlugs } from './tours'
 
 /**
  * Panduan (/panduan): the help center's articles and the in-app tour, written by the team in the shared folder and
@@ -37,13 +37,6 @@ export interface GuideCollection {
   title: string
   description: string
   articles: GuideArticle[]
-}
-
-export interface TourStep {
-  /** The element's data-tour value; empty for a card in the middle of the screen. */
-  target: string
-  title: string
-  body: string
 }
 
 const ARTICLES: Record<Locale, GuideArticle[]> = { id: idArticles, en: enArticles }
@@ -86,19 +79,6 @@ export function guideImage(path: string | undefined, locale: Locale): { src: str
 }
 
 /** **bold** spans of a step's text, for rendering without HTML. An unclosed ** stays as written. */
-export function inlineParts(text: string): { text: string; bold: boolean }[] {
-  const parts: { text: string; bold: boolean }[] = []
-  const pattern = /\*\*(.+?)\*\*/g
-  let last = 0
-  for (const match of text.matchAll(pattern)) {
-    if (match.index > last) parts.push({ text: text.slice(last, match.index), bold: false })
-    parts.push({ text: match[1], bold: true })
-    last = match.index + match[0].length
-  }
-  if (last < text.length) parts.push({ text: text.slice(last), bold: false })
-  return parts
-}
-
 export const plainText = (text: string) => text.replace(/\*\*(.+?)\*\*/g, '$1')
 
 export interface GuideSearchEntry {
@@ -151,9 +131,10 @@ export function searchGuide(index: GuideSearchEntry[], query: string, limit = 8)
 
 const escape = (word: string) => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
-/** The tour starts on the calendar, the first page after sign-in; ProductTour starts on ?tur=1. */
-export const TOUR_HREF = '/kalender?tur=1'
-/** The window event that starts the tour on the page that is open. */
-export const TOUR_EVENT = 'carousely:tour'
-
-export const tourSteps = (locale: Locale): TourStep[] => tour[locale]
+/** The guide's tours in article order, with the article's title, for the app's tour menu. */
+export function tourMenu(locale: Locale): { slug: string; title: string; href: string }[] {
+  const slugs = new Set(tourSlugs())
+  return guideArticles(locale)
+    .filter((article) => slugs.has(article.slug))
+    .map((article) => ({ slug: article.slug, title: article.title, href: tourHref(article.slug) as string }))
+}

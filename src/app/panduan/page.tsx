@@ -4,7 +4,8 @@ import { getLocale, getTranslations } from 'next-intl/server'
 import { ArrowRight, Play } from 'lucide-react'
 import { MimoMascot } from '@/components/mimo-mascot'
 import { resolveLocale } from '@/i18n/locale-config'
-import { findGuideArticleBySlug, guideCollections, guideHref, guideSearchIndex, TOUR_HREF } from '@/lib/guide'
+import { findGuideArticleBySlug, guideCollections, guideHref, guideSearchIndex } from '@/lib/guide'
+import { TOUR_HREF } from '@/lib/tours'
 import { GuideSearch } from './guide-search'
 
 export const metadata: Metadata = { alternates: { canonical: '/panduan' } }

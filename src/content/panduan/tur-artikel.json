@@ -1,0 +1,616 @@
+{
+  "hubungkan-instagram": {
+    "page": "/pengaturan",
+    "id": [
+      {
+        "target": "",
+        "title": "Hubungkan Instagram",
+        "body": "Supaya Carousely bisa menjadwalkan dan menerbitkan, sambungkan akun Instagram **Business** atau **Creator**. Masih akun pribadi? Ubah dulu di aplikasi Instagram."
+      },
+      {
+        "target": "nav-pengaturan",
+        "title": "Semua koneksi ada di Pengaturan",
+        "body": "Di menu **Pengaturan** kamu menyambungkan Instagram dan Threads, dan mengatur paket."
+      },
+      {
+        "target": "ig-bagian",
+        "title": "Bagian Instagram",
+        "body": "Di sini terlihat akun yang tersambung dan statusnya."
+      },
+      {
+        "target": "ig-hubungkan",
+        "title": "Klik Hubungkan Instagram",
+        "body": "Kamu dibawa ke halaman login Instagram. Masuk, lalu izinkan **semua akses** yang diminta supaya posting dan balasan berjalan."
+      },
+      {
+        "target": "instagram",
+        "title": "Cek statusnya",
+        "body": "Setelah berhasil, status di menu kiri berubah dari Belum terhubung menjadi nama akunmu."
+      }
+    ],
+    "en": [
+      {
+        "target": "",
+        "title": "Connect Instagram",
+        "body": "So Carousely can schedule and publish, connect an Instagram **Business** or **Creator** account. Still a personal account? Switch it in the Instagram app first."
+      },
+      {
+        "target": "nav-pengaturan",
+        "title": "Every connection lives in Settings",
+        "body": "In **Settings** you connect Instagram and Threads and manage your plan."
+      },
+      {
+        "target": "ig-bagian",
+        "title": "The Instagram section",
+        "body": "This shows the connected account and its status."
+      },
+      {
+        "target": "ig-hubungkan",
+        "title": "Click Connect Instagram",
+        "body": "You go to Instagram's login page. Sign in and allow **every permission** it asks for, so posting and replies work."
+      },
+      {
+        "target": "instagram",
+        "title": "Check the status",
+        "body": "Once it works, the status in the left menu changes from Not connected to your account name."
+      }
+    ]
+  },
+  "putuskan-instagram": {
+    "page": "/pengaturan",
+    "id": [
+      {
+        "target": "ig-bagian",
+        "title": "Akun yang tersambung",
+        "body": "Bagian Instagram menunjukkan akun yang sedang dipakai Carousely."
+      },
+      {
+        "target": "ig-putuskan",
+        "title": "Klik Putuskan",
+        "body": "Carousely minta konfirmasi dulu. Post terjadwal untuk akun ini berubah jadi draf, tidak dihapus."
+      },
+      {
+        "target": "",
+        "title": "Mau ganti akun?",
+        "body": "Setelah diputus, klik **Hubungkan Instagram** lagi dan login dengan akun yang lain."
+      }
+    ],
+    "en": [
+      {
+        "target": "ig-bagian",
+        "title": "The connected account",
+        "body": "The Instagram section shows the account Carousely is using."
+      },
+      {
+        "target": "ig-putuskan",
+        "title": "Click Disconnect",
+        "body": "Carousely asks you to confirm first. Posts scheduled for this account become drafts; nothing is deleted."
+      },
+      {
+        "target": "",
+        "title": "Switching accounts?",
+        "body": "After disconnecting, click **Connect Instagram** again and sign in with the other account."
+      }
+    ]
+  },
+  "isi-brand-kit": {
+    "page": "/brand?tab=visual",
+    "id": [
+      {
+        "target": "nav-brand",
+        "title": "Brand: identitas akunmu",
+        "body": "Carousely memakai isi Brand untuk menulis dan mendesain konten yang terasa seperti milikmu."
+      },
+      {
+        "target": "brand-tab",
+        "title": "Tiga bagian Brand",
+        "body": "**Referensi desain**, **Visual**, dan **Strategi & tulisan**. Periksa ketiganya sekali."
+      },
+      {
+        "target": "brand-visual",
+        "title": "Visual: logo, warna, gaya",
+        "body": "Pastikan logo dan warnanya benar. Warna ini dipakai di semua slide."
+      },
+      {
+        "target": "brand-simpan",
+        "title": "Simpan perubahan",
+        "body": "Tombol **Simpan brand kit** aktif setelah ada yang kamu ubah."
+      },
+      {
+        "target": "",
+        "title": "Jangan lupa Strategi & tulisan",
+        "body": "Buka tab **Strategi & tulisan** untuk cek gaya bahasa dan target posting per minggu."
+      }
+    ],
+    "en": [
+      {
+        "target": "nav-brand",
+        "title": "Brand: who you are",
+        "body": "Carousely uses your Brand to write and design content that feels like yours."
+      },
+      {
+        "target": "brand-tab",
+        "title": "Three parts",
+        "body": "**Design references**, **Visual** and **Strategy & writing**. Check all three once."
+      },
+      {
+        "target": "brand-visual",
+        "title": "Visual: logo, colours, style",
+        "body": "Make sure the logo and colours are right. These colours go on every slide."
+      },
+      {
+        "target": "brand-simpan",
+        "title": "Save your changes",
+        "body": "**Save brand kit** turns on once you change something."
+      },
+      {
+        "target": "",
+        "title": "Don't skip Strategy & writing",
+        "body": "Open **Strategy & writing** to check your tone of voice and posts per week."
+      }
+    ]
+  },
+  "apa-itu-acuan": {
+    "page": "/buat",
+    "id": [
+      {
+        "target": "",
+        "title": "Acuan = contoh desain",
+        "body": "Acuan adalah desain yang ingin kamu tiru gayanya: tata letak, latar, dan gaya huruf. Warnanya tetap dari brand-mu."
+      },
+      {
+        "target": "acuan",
+        "title": "Panel Acuan",
+        "body": "Di halaman **Buat**, acuan untuk post baru diatur di panel ini."
+      },
+      {
+        "target": "acuan-galeri",
+        "title": "Galeri template",
+        "body": "Belum punya contoh? Pilih dari **Galeri template Carousely**: paket cover, isi, dan CTA."
+      },
+      {
+        "target": "acuan-cara",
+        "title": "Lebih dari satu acuan",
+        "body": "Pilih beberapa acuan, lalu atur **Cara memakai**: acak, bergiliran, atau satu saja."
+      },
+      {
+        "target": "",
+        "title": "Tanpa acuan juga bisa",
+        "body": "Kalau tidak memilih, Carousely memakai gaya dari brand-mu."
+      }
+    ],
+    "en": [
+      {
+        "target": "",
+        "title": "A reference is a design example",
+        "body": "A reference is a design whose style you want: layout, background and type. The colours stay your brand's."
+      },
+      {
+        "target": "acuan",
+        "title": "The reference panel",
+        "body": "On **Create**, this panel sets the references for new posts."
+      },
+      {
+        "target": "acuan-galeri",
+        "title": "Template gallery",
+        "body": "No example yet? Pick one from the **Carousely template gallery**: packs of cover, content and CTA."
+      },
+      {
+        "target": "acuan-cara",
+        "title": "More than one",
+        "body": "Pick several, then choose **How to use them**: random, in turn, or just one."
+      },
+      {
+        "target": "",
+        "title": "No reference is fine too",
+        "body": "Without one, Carousely uses your brand's style."
+      }
+    ]
+  },
+  "tambah-referensi-desain": {
+    "page": "/brand",
+    "id": [
+      {
+        "target": "referensi",
+        "title": "Referensi desain",
+        "body": "Kumpulan desain yang kamu suka. Carousely belajar gayanya untuk kontenmu."
+      },
+      {
+        "target": "ref-unggah",
+        "title": "Unggah gambar",
+        "body": "Pilih gambar carousel dari komputer atau HP-mu."
+      },
+      {
+        "target": "ref-grid",
+        "title": "Dari grid",
+        "body": "Punya screenshot grid Instagram? Carousely memotongnya jadi gambar satu per satu."
+      },
+      {
+        "target": "ref-akun",
+        "title": "Dari akun Instagram",
+        "body": "Ambil desain langsung dari akun Instagram-mu atau akun lain yang kamu suka."
+      },
+      {
+        "target": "",
+        "title": "Beri label",
+        "body": "Setelah gambar masuk, pilih labelnya: cover, isi, atau CTA. Beberapa gambar bisa digabung jadi satu referensi."
+      }
+    ],
+    "en": [
+      {
+        "target": "referensi",
+        "title": "Design references",
+        "body": "The designs you like. Carousely learns their style for your content."
+      },
+      {
+        "target": "ref-unggah",
+        "title": "Upload images",
+        "body": "Pick carousel images from your computer or phone."
+      },
+      {
+        "target": "ref-grid",
+        "title": "From grid",
+        "body": "Have a screenshot of an Instagram grid? Carousely cuts it into single images."
+      },
+      {
+        "target": "ref-akun",
+        "title": "From an Instagram account",
+        "body": "Take designs straight from your Instagram or another account you like."
+      },
+      {
+        "target": "",
+        "title": "Label them",
+        "body": "Once images are in, label each one: cover, content or CTA. Several images can be combined into one reference."
+      }
+    ]
+  },
+  "pilih-acuan-di-buat": {
+    "page": "/buat",
+    "id": [
+      {
+        "target": "acuan",
+        "title": "Acuan untuk post baru",
+        "body": "Panel ini menentukan gaya desain post yang akan kamu buat."
+      },
+      {
+        "target": "acuan-galeri",
+        "title": "Cari dari galeri",
+        "body": "Buka **Galeri template Carousely**, cari dengan **Cari template**, lalu pilih paket."
+      },
+      {
+        "target": "acuan-tambah",
+        "title": "Tambah acuanmu sendiri",
+        "body": "Unggah gambar, potong dari grid, atau ambil dari akun Instagram."
+      },
+      {
+        "target": "acuan-cara",
+        "title": "Cara memakai",
+        "body": "Kalau memilih beberapa acuan, tentukan dipakai acak, bergiliran, atau satu saja."
+      },
+      {
+        "target": "topik",
+        "title": "Lanjut buat konten",
+        "body": "Tulis topik di sini atau pakai **Cari ide**. Desainnya mengikuti acuan yang dipilih."
+      }
+    ],
+    "en": [
+      {
+        "target": "acuan",
+        "title": "References for new posts",
+        "body": "This panel sets the design style of the post you're about to make."
+      },
+      {
+        "target": "acuan-galeri",
+        "title": "Browse the gallery",
+        "body": "Open the **Carousely template gallery**, use **Search templates**, then pick a pack."
+      },
+      {
+        "target": "acuan-tambah",
+        "title": "Add your own",
+        "body": "Upload images, cut them from a grid, or take them from an Instagram account."
+      },
+      {
+        "target": "acuan-cara",
+        "title": "How to use them",
+        "body": "With several references, choose random, in turn, or just one."
+      },
+      {
+        "target": "topik",
+        "title": "Then create",
+        "body": "Write a topic here or use **Find ideas**. The design follows the references you picked."
+      }
+    ]
+  },
+  "cari-ide-dan-skrip": {
+    "page": "/buat",
+    "id": [
+      {
+        "target": "cari-ide",
+        "title": "Klik Cari ide",
+        "body": "Mimo membuat 5 ide lengkap dengan skrip dari isi Brand-mu."
+      },
+      {
+        "target": "daftar-konten",
+        "title": "Pilih satu ide",
+        "body": "Ide muncul di daftar ini. Klik satu untuk membuka skrip slide-nya."
+      },
+      {
+        "target": "topik",
+        "title": "Atau tulis topikmu sendiri",
+        "body": "Ketik topik atau ide konten di sini, lalu kirim."
+      },
+      {
+        "target": "acuan",
+        "title": "Pilih Acuan desain",
+        "body": "Atur gaya desainnya sebelum membuat gambar."
+      },
+      {
+        "target": "",
+        "title": "Buat gambarnya",
+        "body": "Setelah skrip cocok, buat gambar slide-nya, lalu periksa slide dan caption sebelum dijadwalkan."
+      }
+    ],
+    "en": [
+      {
+        "target": "cari-ide",
+        "title": "Click Find ideas",
+        "body": "Mimo makes 5 complete ideas with scripts from your Brand."
+      },
+      {
+        "target": "daftar-konten",
+        "title": "Pick an idea",
+        "body": "Ideas appear in this list. Click one to open its slide script."
+      },
+      {
+        "target": "topik",
+        "title": "Or write your own topic",
+        "body": "Type a topic or content idea here and send it."
+      },
+      {
+        "target": "acuan",
+        "title": "Choose a design reference",
+        "body": "Set the design style before making the images."
+      },
+      {
+        "target": "",
+        "title": "Make the images",
+        "body": "Once the script is right, make the slide images, then check slides and caption before scheduling."
+      }
+    ]
+  },
+  "edit-slide-dan-pisah-ajaib": {
+    "page": "/buat",
+    "id": [
+      {
+        "target": "daftar-konten",
+        "title": "Buka kontennya",
+        "body": "Pilih konten yang sudah jadi dari daftar ini."
+      },
+      {
+        "target": "edit-desain",
+        "title": "Edit desain",
+        "body": "Klik ikon **Edit desain** di samping slide untuk mengubah teks, warna, atau foto."
+      },
+      {
+        "target": "",
+        "title": "Pisah ajaib",
+        "body": "Di editor, **Pisah ajaib** memisahkan teks dan objek dari gambar jadi lapisan yang bisa digeser dan diubah."
+      },
+      {
+        "target": "",
+        "title": "Simpan dan unduh",
+        "body": "Simpan perubahan. Slide bisa diunduh sebagai PNG atau ZIP."
+      }
+    ],
+    "en": [
+      {
+        "target": "daftar-konten",
+        "title": "Open the post",
+        "body": "Pick a finished post from this list."
+      },
+      {
+        "target": "edit-desain",
+        "title": "Edit design",
+        "body": "Click the **Edit design** icon beside the slide to change text, colours or photos."
+      },
+      {
+        "target": "",
+        "title": "Magic split",
+        "body": "In the editor, **Magic split** separates text and objects from the image into layers you can move and edit."
+      },
+      {
+        "target": "",
+        "title": "Save and download",
+        "body": "Save your changes. Slides download as PNG or ZIP."
+      }
+    ]
+  },
+  "ngobrol-dengan-mimo": {
+    "page": "/mimo",
+    "id": [
+      {
+        "target": "mimo-tulis",
+        "title": "Tulis dengan bahasa biasa",
+        "body": "Contoh: buatkan rencana konten 2 minggu untuk promo akhir bulan."
+      },
+      {
+        "target": "mimo-saran",
+        "title": "Atau pilih saran",
+        "body": "Klik salah satu saran untuk mulai cepat."
+      },
+      {
+        "target": "mimo-riwayat",
+        "title": "Riwayat obrolan",
+        "body": "Obrolan lama tersimpan di sini dan bisa dilanjutkan kapan saja."
+      },
+      {
+        "target": "",
+        "title": "Kartu rencana",
+        "body": "Untuk rencana konten, Mimo menampilkan kartu. Setujui untuk membuat skripnya, lalu lanjutkan di **Buat** atau jadwalkan."
+      }
+    ],
+    "en": [
+      {
+        "target": "mimo-tulis",
+        "title": "Write like you talk",
+        "body": "For example: plan 2 weeks of content for an end-of-month sale."
+      },
+      {
+        "target": "mimo-saran",
+        "title": "Or pick a suggestion",
+        "body": "Click a suggestion for a quick start."
+      },
+      {
+        "target": "mimo-riwayat",
+        "title": "Chat history",
+        "body": "Earlier chats are kept here; carry on any time."
+      },
+      {
+        "target": "",
+        "title": "Plan cards",
+        "body": "For a content plan Mimo shows a card. Approve it to write the scripts, then carry on in **Create** or schedule."
+      }
+    ]
+  },
+  "jadwalkan-posting": {
+    "page": "/kalender",
+    "id": [
+      {
+        "target": "post-baru",
+        "title": "Buat post baru",
+        "body": "Mulai dari sini, atau buka post yang sudah ada di **Buat**."
+      },
+      {
+        "target": "",
+        "title": "Klik Jadwalkan",
+        "body": "Di halaman Buat, klik **Jadwalkan** pada post, lalu pilih tanggal dan jam (WIB). Bisa juga diterbitkan sekarang."
+      },
+      {
+        "target": "kalender-tampilan",
+        "title": "Cek di Kalender",
+        "body": "Post terjadwal muncul di sini. Ganti tampilan **Bulan**, **Minggu**, atau **Daftar**."
+      },
+      {
+        "target": "instagram",
+        "title": "Pastikan Instagram tersambung",
+        "body": "Post hanya bisa terbit kalau status Instagram di sini terhubung."
+      }
+    ],
+    "en": [
+      {
+        "target": "post-baru",
+        "title": "Start a post",
+        "body": "Start here, or open an existing post in **Create**."
+      },
+      {
+        "target": "",
+        "title": "Click Schedule",
+        "body": "On Create, click **Schedule** on the post and pick a date and time (WIB). You can also publish right away."
+      },
+      {
+        "target": "kalender-tampilan",
+        "title": "Check the calendar",
+        "body": "Scheduled posts show up here. Switch between **Month**, **Week** and **List**."
+      },
+      {
+        "target": "instagram",
+        "title": "Keep Instagram connected",
+        "body": "Posts only publish while Instagram shows as connected here."
+      }
+    ]
+  },
+  "balasan-dan-auto-dm": {
+    "page": "/balasan",
+    "id": [
+      {
+        "target": "balasan-jenis",
+        "title": "DM dan Komentar",
+        "body": "Komentar bisa dibaca dan dibalas di sini. DM menyusul."
+      },
+      {
+        "target": "balasan-platform",
+        "title": "Instagram atau Threads",
+        "body": "Komentar dari tiap platform dipisah di sini."
+      },
+      {
+        "target": "notifikasi",
+        "title": "Notifikasi",
+        "body": "Lonceng ini memberi tahu komentar baru dan hal penting lainnya."
+      },
+      {
+        "target": "",
+        "title": "Auto DM segera hadir",
+        "body": "Balasan DM otomatis masih menunggu persetujuan Meta. Sementara itu, balas langsung dari halaman ini."
+      }
+    ],
+    "en": [
+      {
+        "target": "balasan-jenis",
+        "title": "DMs and comments",
+        "body": "Read and answer comments here. DMs are coming."
+      },
+      {
+        "target": "balasan-platform",
+        "title": "Instagram or Threads",
+        "body": "Each platform's comments are kept apart here."
+      },
+      {
+        "target": "notifikasi",
+        "title": "Notifications",
+        "body": "This bell tells you about new comments and other important things."
+      },
+      {
+        "target": "",
+        "title": "Auto DM is coming soon",
+        "body": "Automatic DM replies are waiting for Meta's approval. Until then, reply right from this page."
+      }
+    ]
+  },
+  "kredit-dan-paket": {
+    "page": "/pengaturan",
+    "id": [
+      {
+        "target": "kredit",
+        "title": "Sisa Kredit AI",
+        "body": "Kredit terpakai setiap kali AI bekerja: cari ide, buat gambar, Pisah ajaib."
+      },
+      {
+        "target": "paket",
+        "title": "Paket & Kredit",
+        "body": "Paketmu, masa aktif, dan riwayat pembayaran ada di sini."
+      },
+      {
+        "target": "kredit-detail",
+        "title": "Detail kredit & tarif fitur",
+        "body": "Buka untuk melihat berapa kredit tiap fitur."
+      },
+      {
+        "target": "paket-cta",
+        "title": "Pilih atau perpanjang paket",
+        "body": "Klik **Pilih Paket**, atau **Perpanjang** kalau paketmu aktif, sebelum masa aktif berakhir."
+      }
+    ],
+    "en": [
+      {
+        "target": "kredit",
+        "title": "AI credits left",
+        "body": "Credits are used whenever AI works: ideas, images, Magic split."
+      },
+      {
+        "target": "paket",
+        "title": "Plan & credits",
+        "body": "Your plan, its dates and your payments are here."
+      },
+      {
+        "target": "kredit-detail",
+        "title": "Credit details & feature rates",
+        "body": "Open it to see what each feature costs."
+      },
+      {
+        "target": "paket-cta",
+        "title": "Choose or renew",
+        "body": "Click **Choose a Plan**, or **Renew** when your plan is active, before it ends."
+      }
+    ]
+  }
+}
