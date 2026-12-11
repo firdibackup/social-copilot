@@ -21,6 +21,13 @@
     "en_description": "Your brand identity: profile, logo, colours and writing style."
   },
   {
+    "id": "aset",
+    "id_title": "Aset foto",
+    "en_title": "Photo assets",
+    "id_description": "Simpan, kelompokkan, dan beri tag foto produk untuk AI.",
+    "en_description": "Store, group and tag product photos for the AI."
+  },
+  {
     "id": "acuan",
     "id_title": "Referensi desain (Acuan)",
     "en_title": "Design references",
@@ -54,6 +61,13 @@
     "en_title": "Schedule & publish",
     "id_description": "Jadwalkan atau terbitkan, lalu cek di Kalender.",
     "en_description": "Schedule or publish, then check Calendar."
+  },
+  {
+    "id": "analitik",
+    "id_title": "Analitik",
+    "en_title": "Analytics",
+    "id_description": "Baca performa post Instagram dan tentukan konten berikutnya.",
+    "en_description": "Read your Instagram post performance and plan what's next."
   },
   {
     "id": "balasan",

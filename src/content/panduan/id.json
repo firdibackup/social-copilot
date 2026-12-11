@@ -190,7 +190,8 @@
     ],
     "related": [
       "masalah-umum",
-      "putuskan-instagram"
+      "putuskan-instagram",
+      "baca-analitik-instagram"
     ]
   },
   {
@@ -256,6 +257,10 @@
         "alt": "Menu Brand dan tiga tab halaman Brand ditandai"
       },
       {
+        "title": "Beri label pada referensi desain",
+        "body": "Di bagian **Referensi desain**, setiap gambar punya **Label**: **Cover**, **Isi**, **CTA**, atau **Umum**. Label menentukan slide mana yang meniru gambar itu. Detailnya ada di artikel *Menambah referensi desain*."
+      },
+      {
         "title": "Tunggu isi otomatis selesai",
         "body": "Setelah Instagram terhubung, profil, logo, warna, dan referensi desain terisi sendiri dalam beberapa saat. Kamu akan melihat tulisan **Menyiapkan brand…** selama prosesnya.",
         "image": "isi-brand-kit/2.png",
@@ -263,13 +268,13 @@
       },
       {
         "title": "Periksa bagian visual",
-        "body": "Cek logo, warna, dan font. Ganti kalau ada yang tidak sesuai, misalnya logo yang salah atau warna yang kurang pas.",
+        "body": "Cek logo, warna, dan font. Ganti kalau ada yang tidak sesuai, misalnya logo yang salah atau warna yang kurang pas. Logo ditempel di tempat yang sama pada setiap slide, tidak digambar ulang oleh AI. Posisi dan ukurannya bisa diatur, dan berlaku untuk slide yang dibuat setelah itu.",
         "image": "isi-brand-kit/3.png",
         "alt": "Bagian logo, warna, dan font ditandai"
       },
       {
         "title": "Periksa bagian strategi dan tulisan",
-        "body": "Baca deskripsi bisnis, target audiens, dan gaya bahasa. **Hasil analisis AI hanya mengisi form.** Perbaiki yang kurang tepat sebelum menyimpan.",
+        "body": "Baca deskripsi bisnis, target audiens, dan gaya bahasa. **Hasil analisis AI hanya mengisi form.** Perbaiki yang kurang tepat sebelum menyimpan. Isi juga **Batasan desain** (aturan yang wajib dipatuhi semua gambar konten, juga saat memakai referensi) dan **Fakta brand**, misalnya jam buka dan alamat, satu poin per baris.",
         "image": "isi-brand-kit/4.png",
         "alt": "Form strategi dan tulisan ditandai"
       },
@@ -288,11 +293,13 @@
     ],
     "tips": [
       "Makin lengkap dan benar Brand-mu, makin sedikit revisi yang perlu kamu lakukan di konten.",
-      "Foto produk dikelola di **Aset**, bukan di Referensi desain."
+      "Foto produk dikelola di **Aset**, bukan di Referensi desain.",
+      "**Batasan desain** juga bisa diatur lewat Mimo, misalnya dengan mengetik “atur batasan desain…”."
     ],
     "related": [
       "tambah-referensi-desain",
-      "apa-itu-acuan"
+      "apa-itu-acuan",
+      "kelola-foto-di-aset"
     ]
   },
   {
@@ -323,8 +330,8 @@
         "alt": "Cover, isi, dan CTA dari satu paket"
       },
       {
-        "title": "Boleh memilih lebih dari satu",
-        "body": "Kamu boleh memilih beberapa Acuan. Carousely memakainya **Acak tiap post**, **Bergiliran**, atau **Satu saja**. Feed jadi bervariasi tapi tiap post tetap rapi.",
+        "title": "Mulai dengan satu Acuan",
+        "body": "Kami sarankan **memilih 1 Acuan** dulu. Kalau belum punya, ambil paket dari **Galeri template Carousely**, cocok untuk pemula. Dengan satu Acuan, semua post punya gaya yang sama. Kamu boleh memilih lebih dari satu, lalu Carousely memakainya **Acak tiap post**, **Bergiliran**, atau **Satu saja**. Feed jadi lebih beragam, tapi tiap post tetap memakai satu Acuan utuh.",
         "image": "apa-itu-acuan/4.png",
         "alt": "Tiga pilihan Cara memakai ditandai"
       },
@@ -337,7 +344,8 @@
     ],
     "tips": [
       "Acuan menentukan **cara tampil**, bukan isi. Fakta, harga, dan promo tetap dari brand-mu.",
-      "Jangan memakai gambar milik orang lain sebagai Acuan untuk menyalin identitas mereka. Pakai untuk belajar gaya."
+      "Jangan memakai gambar milik orang lain sebagai Acuan untuk menyalin identitas mereka. Pakai untuk belajar gaya.",
+      "Baru mulai? Satu Acuan sudah cukup. Tambah yang lain nanti kalau feed-mu terasa monoton."
     ],
     "related": [
       "tambah-referensi-desain",
@@ -407,7 +415,7 @@
     "collection": "acuan",
     "order": 3,
     "title": "Memilih Acuan di halaman Buat",
-    "summary": "Kamu memilih satu atau beberapa Acuan dan cara memakainya sebelum membuat konten.",
+    "summary": "Kamu memilih Acuan (sebaiknya satu dulu) dan cara memakainya sebelum membuat konten.",
     "minutes": 4,
     "before": [
       "Sudah tahu apa itu Acuan (lihat artikel sebelumnya)"
@@ -426,20 +434,20 @@
         "alt": "Daftar acuan awal"
       },
       {
-        "title": "Pilih satu atau beberapa Acuan",
-        "body": "Centang Acuan yang kamu mau. Tulisan **dipilih** menunjukkan jumlahnya. Tiap post tetap memakai **1 acuan utuh**.",
+        "title": "Pilih Acuan, sebaiknya satu dulu",
+        "body": "Centang Acuan yang kamu mau. Sarannya **pilih 1** dulu. Belum punya? Ambil dari **Galeri template Carousely** (langkah 5). Tulisan **dipilih** menunjukkan jumlahnya. Tiap post tetap memakai **1 acuan utuh**.",
         "image": "pilih-acuan-di-buat/3.png",
         "alt": "Acuan yang dicentang dan hitungan dipilih ditandai"
       },
       {
-        "title": "Pilih Cara memakai",
-        "body": "Di **Cara memakai**, pilih **Acak tiap post**, **Bergiliran**, atau **Satu saja**.",
+        "title": "Pilih Cara memakai (kalau lebih dari satu)",
+        "body": "Kalau kamu memilih lebih dari satu Acuan, atur di **Cara memakai**: **Acak tiap post** (tiap post memilih acak dari Acuan yang dicentang), **Bergiliran** (Acuan dipakai bergantian), atau **Satu saja** (hanya satu Acuan yang dipakai).",
         "image": "pilih-acuan-di-buat/4.png",
         "alt": "Tiga pilihan Cara memakai ditandai"
       },
       {
         "title": "Cari template Carousely",
-        "body": "Klik **Galeri template Carousely** untuk membuka banyak paket lengkap (cover, isi, dan CTA) dalam 8 gaya. Ketik kata di **Cari template**, misalnya kopi, properti, skincare, atau promo, lalu pilih paket dan klik **Pakai paket**.",
+        "body": "Klik **Galeri template Carousely** untuk membuka banyak paket lengkap (cover, isi, dan CTA) dalam 8 gaya. Ini pilihan paling mudah buat pemula. Ketik kata di **Cari template**, misalnya kopi, properti, skincare, atau promo, lalu pilih paket dan klik **Pakai paket**.",
         "image": "pilih-acuan-di-buat/5.png",
         "alt": "Galeri template dengan kolom Cari template dan chip gaya"
       },
@@ -466,7 +474,7 @@
     "order": 1,
     "title": "Membuat carousel pertama: Cari ide sampai jadi",
     "summary": "Kamu punya satu carousel Instagram lengkap dengan skrip, gambar, dan caption.",
-    "minutes": 5,
+    "minutes": 6,
     "before": [
       "Brand sudah diisi",
       "Kredit AI atau konten gratis tersedia"
@@ -486,9 +494,13 @@
       },
       {
         "title": "Pilih satu ide",
-        "body": "Klik ide yang paling cocok. Kalau tidak suka, klik **Hapus ide**. Kamu juga bisa menulis topik sendiri.",
+        "body": "Klik ide yang paling cocok. Kalau tidak suka, klik **Hapus ide**. Kamu juga bisa menulis topik sendiri, dan melampirkan gambar atau menempel screenshot langsung di kolom teks dengan **Ctrl/⌘+V**.",
         "image": "cari-ide-dan-skrip/3.png",
         "alt": "Satu ide terpilih dan tombol Hapus ide"
+      },
+      {
+        "title": "Atur banyaknya teks",
+        "body": "Di menu **Teks**, pilih seberapa padat tulisan di slide isi: **Padat** (judul dan poin kunci saja, paling cepat dibaca), **Ringkas** (judul, satu kalimat penjelasan, beberapa poin singkat), **Seimbang** (1–2 kalimat penjelasan, poin atau contoh), atau **Lengkap** (penjelasan utuh, contoh, tips). Hook dan CTA tetap singkat. Pilihan bawaannya diatur di **Pengaturan**."
       },
       {
         "title": "Baca skrip slide-nya",
@@ -513,17 +525,24 @@
         "body": "Setiap slide muncul sebagai gambar. Cek teks dan tampilannya. Kalau perlu, ubah lewat **Edit desain** atau minta revisi AI.",
         "image": "cari-ide-dan-skrip/7.png",
         "alt": "Hasil slide dan caption ditandai"
+      },
+      {
+        "title": "Pilih tempat terbit, termasuk Story",
+        "body": "Setelah konten dibuka, klik **Pilih platform**. Nyalakan **Instagram**, **Threads**, dan **Bagikan juga ke Story** sesuai kebutuhan. Story memakai slide pertama dalam ukuran 9:16 dan tidak bisa berisi link, jadi pembaca diarahkan ke nama akunmu. Threads harus sudah terhubung di **Pengaturan**."
       }
     ],
     "tips": [
       "Teks di slide AI harus dibaca ulang. Periksa angka, harga, dan klaim sebelum posting.",
       "Kalau skrip sudah siap tapi gambar belum dibuat, kamu belum bisa menjadwalkannya.",
-      "Mau banyak konten sekaligus? Minta Mimo membuat rencana konten massal."
+      "Mau banyak konten sekaligus? Minta Mimo membuat rencana konten massal.",
+      "Skrip yang sudah ada tidak berubah kalau kamu mengganti **Teks**. Susun ulang skripnya supaya pilihan baru dipakai.",
+      "Mau semua post Instagram ikut ke Story? Nyalakan **Selalu bagikan ke Story** di **Pengaturan**. Kamu masih bisa mematikannya per post."
     ],
     "related": [
       "pilih-acuan-di-buat",
       "edit-slide-dan-pisah-ajaib",
-      "jadwalkan-posting"
+      "jadwalkan-posting",
+      "kelola-foto-di-aset"
     ]
   },
   {
@@ -531,7 +550,7 @@
     "collection": "editor",
     "order": 1,
     "title": "Mengedit slide dan memakai Pisah ajaib",
-    "summary": "Kamu bisa mengubah teks, foto, dan objek di slide seperti di editor desain biasa.",
+    "summary": "Kamu memisahkan slide jadi lapisan dengan Pisah ajaib dulu, lalu mengubah teks, foto, dan objeknya satu per satu.",
     "minutes": 5,
     "before": [
       "Sudah ada carousel yang dibuat di halaman Buat"
@@ -550,22 +569,22 @@
         "alt": "Tombol Edit desain dan editor ditandai"
       },
       {
-        "title": "Ubah teks, warna, atau foto",
-        "body": "Klik bagian slide untuk memilihnya, lalu ubah. Di bawah pemilih warna ada **warna brand-mu** yang bisa dipakai sekali ketuk. Kamu juga bisa membalik gambar.",
-        "image": "edit-slide-dan-pisah-ajaib/3.png",
-        "alt": "Pemilih warna dengan warna brand ditandai"
-      },
-      {
         "title": "Pakai Pisah ajaib",
-        "body": "Pada slide yang berupa satu gambar utuh, klik tombol ✨ **Pisah ajaib**. AI memisahkan **teks, gambar, dan objek utama** jadi lapisan yang bisa digeser dan diedit satu per satu.",
+        "body": "Mulai dari sini, sebelum mengubah teks. Pada slide yang berupa satu gambar utuh, klik **Pisah ajaib** di kartu panel kanan editor. AI memisahkan **teks, gambar, dan objek utama** jadi lapisan yang bisa digeser dan diedit satu per satu.",
         "image": "edit-slide-dan-pisah-ajaib/4.png",
         "alt": "Tombol ✨ Pisah ajaib ditandai"
       },
       {
-        "title": "Tunggu atau langsung edit",
+        "title": "Tunggu sebentar, atau langsung lanjut",
         "body": "Slide AI baru biasanya sudah dipisah otomatis di belakang layar, jadi editor terbuka langsung dengan lapisan siap. Kalau masih diproses, kamu melihat **Menyiapkan Pisah ajaib…**.",
         "image": "edit-slide-dan-pisah-ajaib/5.png",
         "alt": "Pesan Menyiapkan Pisah ajaib ditandai"
+      },
+      {
+        "title": "Baru ubah teks, warna, atau foto",
+        "body": "Setelah slide terpisah jadi lapisan, klik bagian slide untuk memilihnya, lalu ubah. Di bawah pemilih warna ada **warna brand-mu** yang bisa dipakai sekali ketuk. Kamu juga bisa membalik gambar.",
+        "image": "edit-slide-dan-pisah-ajaib/3.png",
+        "alt": "Pemilih warna dengan warna brand ditandai"
       },
       {
         "title": "Simpan dan unduh",
@@ -575,6 +594,7 @@
       }
     ],
     "tips": [
+      "Urutan yang disarankan: **Pisah ajaib** dulu, baru edit teks. Teks pada slide utuh belum berupa lapisan sendiri.",
       "Pisah ajaib memakai kredit. Kalau gagal atau dibatalkan, **kredit dikembalikan** dan slide tidak berubah.",
       "Pisah ajaib yang sudah berlapis hanya memisahkan objek dari latar.",
       "Slide di editor bisa diurutkan ulang lewat daftar slide."
@@ -603,6 +623,12 @@
         "alt": "Menu Mimo Chat dan kolom chat ditandai"
       },
       {
+        "title": "Mulai dari pintasan",
+        "body": "Di layar awal ada kartu pintasan: **Susun content pillar**, **5 ide minggu ini**, **Pelajari akun lain**, **Bedah konten terlaris**, **Ide dari konten terlaris**, dan **Jadwalkan minggu ini**. Klik salah satu, Mimo langsung mengerjakannya. **Pelajari akun lain** khusus paket Pro dan Max.",
+        "image": "tur-mimo/pintasan.png",
+        "alt": "Kartu pintasan di layar awal Mimo Chat"
+      },
+      {
         "title": "Minta sesuatu dengan bahasa biasa",
         "body": "Contoh: “Buatkan ide konten untuk minggu ini” atau “Rencana konten 30 hari”. Mimo mengenal brand-mu, jadi kamu tidak perlu menjelaskan dari awal.",
         "image": "ngobrol-dengan-mimo/2.png",
@@ -610,13 +636,13 @@
       },
       {
         "title": "Baca kartu rencananya",
-        "body": "Untuk rencana banyak konten, muncul kartu **Rencana konten massal** berisi daftar konten. Baca dulu sebelum menyetujui.",
+        "body": "Untuk rencana banyak konten, muncul kartu **Rencana konten massal** berisi judul-judul konten. Ubah judulnya atau hapus dari rencana dulu. Belum ada kuota terpakai sampai kamu menyetujuinya.",
         "image": "ngobrol-dengan-mimo/3.png",
         "alt": "Kartu Rencana konten massal ditandai"
       },
       {
         "title": "Setujui atau batalkan",
-        "body": "Klik tombol persetujuan di kartu kalau cocok. Kalau tidak, batalkan: akan muncul tulisan **Rencana konten massal dibatalkan**.",
+        "body": "Klik **Setuju, buat N konten** di kartu kalau cocok (N = jumlah konten di rencana). Setelah itu skrip dan gambar tiap konten dibuat otomatis. Kalau tidak cocok, batalkan: akan muncul tulisan **Rencana konten massal dibatalkan**.",
         "image": "ngobrol-dengan-mimo/4.png",
         "alt": "Tombol persetujuan dan batal di kartu"
       },
@@ -635,11 +661,13 @@
     ],
     "tips": [
       "Skrip siap belum berarti gambar sudah jadi. Buat gambarnya dulu sebelum menjadwalkan.",
-      "Pesan chat Mimo ada batas hariannya."
+      "Pesan chat Mimo ada batas hariannya.",
+      "Kolom tulis Mimo punya pilihan **Intel Kompetitor**, tersedia di paket Pro dan Max."
     ],
     "related": [
       "cari-ide-dan-skrip",
-      "jadwalkan-posting"
+      "jadwalkan-posting",
+      "baca-analitik-instagram"
     ]
   },
   {
@@ -662,7 +690,7 @@
       },
       {
         "title": "Klik Jadwalkan",
-        "body": "Klik **Jadwalkan**. Pilih **Slot kosong berikutnya** untuk jadwal tercepat, atau **Pilih tanggal & jam sendiri**.",
+        "body": "Klik **Jadwalkan**. Pilih **Slot kosong berikutnya** untuk jadwal tercepat, atau **Pilih tanggal & jam sendiri**. Slot adalah jam posting tetap yang kamu atur di **Pengaturan › Jadwal** (atau di Kalender).",
         "image": "jadwalkan-posting/2.png",
         "alt": "Tombol Jadwalkan dan dua pilihan waktu ditandai"
       },
@@ -686,13 +714,14 @@
       }
     ],
     "tips": [
-      "Belum ada slot kosong? Atur slot di **Pengaturan** atau di **Kalender**.",
+      "Belum ada slot kosong? Atur slot di **Pengaturan › Jadwal** atau di **Kalender**.",
       "Jadwal yang sudah lewat tidak bisa dipakai. Pilih waktu lain atau **Terbitkan sekarang**.",
       "Post yang sudah terbit tidak ikut terhapus di Instagram kalau kamu menghapusnya dari aplikasi."
     ],
     "related": [
       "ngobrol-dengan-mimo",
-      "masalah-umum"
+      "masalah-umum",
+      "baca-analitik-instagram"
     ]
   },
   {
@@ -846,6 +875,121 @@
     "related": [
       "hubungkan-instagram",
       "jadwalkan-posting"
+    ]
+  },
+  {
+    "slug": "kelola-foto-di-aset",
+    "collection": "aset",
+    "order": 1,
+    "title": "Mengelola foto produk di Aset",
+    "summary": "Foto produkmu tersimpan rapi per produk dan bertag, jadi lebih mudah ditemukan saat membuat konten.",
+    "minutes": 4,
+    "before": [
+      "Beberapa foto produk (atau alamat website yang sudah diisi di Brand)",
+      "Kredit AI kalau ingin tag otomatis"
+    ],
+    "steps": [
+      {
+        "title": "Buka halaman Aset",
+        "body": "Klik **Aset** di menu. Ada dua tab: **Milik saya** untuk foto yang kamu unggah, dan **Hasil AI** untuk gambar slide dari halaman Buat.",
+        "image": "tur-aset/hasil-ai.png",
+        "alt": "Tab Hasil AI berisi enam gambar slide Kopi Senja yang dibuat di halaman Buat"
+      },
+      {
+        "title": "Unggah foto",
+        "body": "Klik **Unggah foto** atau tarik foto ke kotaknya. Centang **Tag otomatis dengan AI** kalau ingin AI memberi tag. Ini memakai kredit (bawaannya 1 kredit per foto, angkanya tertulis di sebelah kotak centang). Tanpa centang, kamu bisa menulis tag sendiri di **Ubah foto**.",
+        "image": "tur-aset/unggah.png",
+        "alt": "Tombol Unggah foto dengan pilihan Masukkan ke produk dan centang Tag otomatis dengan AI"
+      },
+      {
+        "title": "Kelompokkan foto per produk",
+        "body": "Klik **Tambah produk**, beri nama, lalu masukkan fotonya. Foto yang dikelompokkan per produk dan bertag lebih mudah ditemukan saat kamu membuat konten tentang produk itu.",
+        "image": "tur-aset/produk.png",
+        "alt": "Daftar produk Kopi Senja: Kopi Susu Gula Aren, Es Kopi Hitam, dan Matcha Latte, masing-masing 2 foto"
+      },
+      {
+        "title": "Ambil foto dari website",
+        "body": "Isi alamat website di **Brand**. Setelah itu kartu **Dari website** punya tombol **Ambil gambar**: membaca hingga 11 halaman, menyimpan maksimal 40 gambar, lalu AI mengelompokkannya per produk dan memberi tag. Ini memakai kredit per batch (hingga 12 gambar), jumlahnya tertulis di kartu.",
+        "image": "tur-aset/website.png",
+        "alt": "Kartu Dari website: isi alamat website di Brand untuk mengambil foto produk"
+      },
+      {
+        "title": "Atur satu foto",
+        "body": "Klik foto untuk membuka **Ubah foto**: pindahkan ke produk lain, ubah tag, atau **Jeda**. Foto yang dijeda tidak dipakai AI, tapi tetap bisa kamu pilih sendiri untuk post.",
+        "image": "tur-aset/panel-foto.png",
+        "alt": "Panel Ubah foto: produk Kopi Susu Gula Aren, status Aktif atau Jeda, kolom tag, dan tombol Buat dengan AI"
+      },
+      {
+        "title": "Atur banyak foto sekaligus",
+        "body": "Centang beberapa foto, lalu pakai bilah di atasnya: **Masukkan ke produk**, **Keluarkan**, **Aktifkan**, **Jeda**, **Buat tag AI** (memakai kredit), atau **Hapus**.",
+        "image": "tur-aset/pilih-banyak.png",
+        "alt": "Dua foto Matcha Latte dicentang, dengan bilah Keluarkan, Aktifkan, Jeda, Buat tag AI, dan Hapus"
+      },
+      {
+        "title": "Rapikan penyimpanan",
+        "body": "Klik **Rapikan penyimpanan** untuk melihat gambar hasil AI yang tidak dipakai di post mana pun. Hapus centang pada gambar yang mau kamu simpan, lalu hapus sisanya.",
+        "image": "tur-aset/rapikan.png",
+        "alt": "Jendela Rapikan penyimpanan untuk gambar hasil AI yang tidak dipakai di post"
+      }
+    ],
+    "tips": [
+      "Foto produk disimpan di **Aset**. Contoh desain yang mau ditiru disimpan di **Brand › Referensi desain**.",
+      "Foto yang masih dipakai di post tidak ikut dihapus saat merapikan penyimpanan."
+    ],
+    "related": [
+      "isi-brand-kit",
+      "cari-ide-dan-skrip"
+    ]
+  },
+  {
+    "slug": "baca-analitik-instagram",
+    "collection": "analitik",
+    "order": 1,
+    "title": "Membaca Analitik Instagram di Carousely",
+    "summary": "Kamu tahu post mana yang paling berhasil dalam 7, 30, atau 90 hari terakhir, dan apa yang sebaiknya dibuat berikutnya.",
+    "minutes": 3,
+    "before": [
+      "Akun Instagram Bisnis atau Kreator yang sudah terhubung",
+      "Minimal beberapa post dalam 90 hari terakhir"
+    ],
+    "steps": [
+      {
+        "title": "Buka Analitik dan pilih rentang",
+        "body": "Klik **Analitik** di menu, lalu pilih **7 hari**, **30 hari**, atau **90 hari**. Semua angka di bawahnya ikut berubah.",
+        "image": "tur-analitik/ringkasan.png",
+        "alt": "Pilihan rentang 7, 30, dan 90 hari di atas kartu ringkasan analitik"
+      },
+      {
+        "title": "Baca empat kartu ringkasan",
+        "body": "**Total post**, **Views**, **Interaksi** (suka + komentar + share + simpan), dan **Engagement rate** (interaksi dibagi views). Bandingkan dengan rentang sebelumnya untuk melihat arah akunmu.",
+        "image": "tur-analitik/ringkasan.png",
+        "alt": "Empat kartu ringkasan: Total post, Views, Interaksi, dan Engagement rate"
+      },
+      {
+        "title": "Lihat performa tiap post",
+        "body": "Tabel merinci views, reach, suka, komentar, share, simpan, dan ER untuk tiap post. Tanda **Lewat app** berarti post itu terbit dari Carousely.",
+        "image": "tur-analitik/tabel.png",
+        "alt": "Tabel performa tiga post carousel: views, reach, suka, komentar, share, simpan, dan ER"
+      },
+      {
+        "title": "Perbarui data",
+        "body": "Klik **Refresh** untuk mengambil data terbaru dari Instagram. Setelah sync, tunggu 10 menit sebelum refresh lagi. Angka dari Instagram bisa terlambat sampai 48 jam."
+      },
+      {
+        "title": "Minta Mimo menjelaskan",
+        "body": "Di **Mimo Chat**, pakai pintasan **Bedah konten terlaris** atau **Ide dari konten terlaris**. Mimo membaca performa kontenmu, menjelaskan polanya, dan menyarankan konten berikutnya.",
+        "image": "tur-mimo/analitik.png",
+        "alt": "Kartu Analitik 90 hari di chat Mimo: views, interaksi, konten teratas, dan waktu posting terbaik"
+      }
+    ],
+    "tips": [
+      "Analitik saat ini hanya untuk Instagram, belum untuk Threads.",
+      "Kalau muncul ajakan menghubungkan ulang Instagram, izinnya kedaluwarsa atau kurang. Hubungkan ulang, lalu klik **Refresh**.",
+      "Data yang masih sedikit baru menunjukkan pola awal, belum kesimpulan."
+    ],
+    "related": [
+      "ngobrol-dengan-mimo",
+      "hubungkan-instagram"
     ]
   }
 ]

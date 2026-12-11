@@ -190,7 +190,8 @@
     ],
     "related": [
       "masalah-umum",
-      "putuskan-instagram"
+      "putuskan-instagram",
+      "baca-analitik-instagram"
     ]
   },
   {
@@ -256,6 +257,10 @@
         "alt": "Brand menu and the three Brand tabs highlighted"
       },
       {
+        "title": "Label your design references",
+        "body": "In **Design references**, every image has a **Label**: **Cover**, **Body**, **CTA** or **General**. The label decides which slide follows that image. The details are in the article *Add a design reference*."
+      },
+      {
         "title": "Wait for the automatic fill",
         "body": "After Instagram is connected, your profile, logo, colours and design references fill in by themselves within moments. You will see **Preparing your brand…** while it works.",
         "image": "isi-brand-kit/2.png",
@@ -263,13 +268,13 @@
       },
       {
         "title": "Check the visuals",
-        "body": "Check the logo, colours and fonts. Change anything that is off, for example a wrong logo or colours that do not fit.",
+        "body": "Check the logo, colours and fonts. Change anything that is off, for example a wrong logo or colours that do not fit. The logo is placed in the same spot on every slide, not redrawn by the AI. You can set its position and size, and that applies to slides made afterwards.",
         "image": "isi-brand-kit/3.png",
         "alt": "Logo, colours and fonts highlighted"
       },
       {
         "title": "Check strategy and writing",
-        "body": "Read the business description, target audience and writing style. **The AI analysis only fills in the form.** Fix anything that is not quite right before saving.",
+        "body": "Read the business description, target audience and writing style. **The AI analysis only fills in the form.** Fix anything that is not quite right before saving. Also fill in **Design rules** (rules every content image must follow, even with a reference) and **Brand facts**, such as opening hours and address, one point per line.",
         "image": "isi-brand-kit/4.png",
         "alt": "Strategy and writing form highlighted"
       },
@@ -288,11 +293,13 @@
     ],
     "tips": [
       "The more complete and correct your Brand, the fewer revisions your content needs.",
-      "Product photos live in **Assets**, not in Design references."
+      "Product photos live in **Assets**, not in Design references.",
+      "You can also set **Design rules** through Mimo, for example by typing “set design rules…”."
     ],
     "related": [
       "tambah-referensi-desain",
-      "apa-itu-acuan"
+      "apa-itu-acuan",
+      "kelola-foto-di-aset"
     ]
   },
   {
@@ -323,8 +330,8 @@
         "alt": "Cover, body and CTA from one set"
       },
       {
-        "title": "You may pick more than one",
-        "body": "You can pick several references. Carousely uses them **Random per post**, **In turn**, or **Just one**. Your feed stays varied, and each post stays tidy.",
+        "title": "Start with one reference",
+        "body": "We suggest **picking 1 reference** first. If you do not have one, take a pack from the **Carousely template gallery**, a good start for beginners. With one reference, every post shares the same style. You may pick more than one, and Carousely then uses them **Random per post**, **In turn**, or **Just one**. Your feed gets more variety, but each post still uses one whole reference.",
         "image": "apa-itu-acuan/4.png",
         "alt": "The three How to use them options highlighted"
       },
@@ -337,7 +344,8 @@
     ],
     "tips": [
       "A reference decides **how it looks**, not what it says. Facts, prices and promos still come from your brand.",
-      "Do not use someone else’s images to copy their identity. Use them to learn a style."
+      "Do not use someone else’s images to copy their identity. Use them to learn a style.",
+      "Just starting? One reference is enough. Add more later if your feed starts to feel samey."
     ],
     "related": [
       "tambah-referensi-desain",
@@ -407,7 +415,7 @@
     "collection": "acuan",
     "order": 3,
     "title": "Choose a reference on the Create page",
-    "summary": "You choose one or several references and how to use them before making content.",
+    "summary": "You choose a reference (ideally just one to begin with) and how to use it before making content.",
     "minutes": 4,
     "before": [
       "You know what a reference is (see the previous article)"
@@ -426,20 +434,20 @@
         "alt": "List of starting references"
       },
       {
-        "title": "Pick one or several",
-        "body": "Tick the references you want. The **selected** label shows how many. Each post still uses **1 whole reference**.",
+        "title": "Pick a reference, ideally just one",
+        "body": "Tick the reference you want. We suggest **picking 1** first. Do not have one? Take a pack from the **Carousely template gallery** (step 5). The **selected** label shows how many. Each post still uses **1 whole reference**.",
         "image": "pilih-acuan-di-buat/3.png",
         "alt": "Ticked references and the selected count highlighted"
       },
       {
-        "title": "Choose How to use them",
-        "body": "Under **How to use them**, pick **Random per post**, **In turn** or **Just one**.",
+        "title": "Choose How to use them (if you picked several)",
+        "body": "If you picked more than one reference, set **How to use them**: **Random per post** (each post picks at random from the ticked references), **In turn** (they are used one after another), or **Just one** (only one reference is used).",
         "image": "pilih-acuan-di-buat/4.png",
         "alt": "The three How to use them options highlighted"
       },
       {
         "title": "Search Carousely templates",
-        "body": "Click **Carousely template gallery** to open many full packs (cover, body and CTA) in 8 styles. Type a word in **Search templates**, such as coffee, property, skincare or promo, then pick a pack and click **Use packs**.",
+        "body": "Click **Carousely template gallery** to open many full packs (cover, body and CTA) in 8 styles. This is the easiest choice for beginners. Type a word in **Search templates**, such as coffee, property, skincare or promo, then pick a pack and click **Use packs**.",
         "image": "pilih-acuan-di-buat/5.png",
         "alt": "Template gallery with the search box and style chips"
       },
@@ -466,7 +474,7 @@
     "order": 1,
     "title": "Make your first carousel: from Find ideas to done",
     "summary": "You have one complete Instagram carousel with a script, images and caption.",
-    "minutes": 5,
+    "minutes": 6,
     "before": [
       "Your Brand is filled in",
       "AI credits or free posts available"
@@ -486,9 +494,13 @@
       },
       {
         "title": "Choose one idea",
-        "body": "Click the idea that fits best. If you do not like it, click **Delete idea**. You can also write your own topic.",
+        "body": "Click the idea that fits best. If you do not like it, click **Delete idea**. You can also write your own topic, and attach an image or paste a screenshot straight into the text box with **Ctrl/⌘+V**.",
         "image": "cari-ide-dan-skrip/3.png",
         "alt": "One idea selected and the Delete idea button"
+      },
+      {
+        "title": "Set how much text",
+        "body": "In the **Text** menu, choose how dense the writing on content slides is: **Compact** (title and key points only, quickest to read), **Concise** (a title, one sentence of explanation, a few short points), **Balanced** (1–2 sentences of explanation, points or examples) or **Detailed** (full explanations, examples, tips). Hooks and CTAs stay short. The default is set in **Settings**."
       },
       {
         "title": "Read the slide script",
@@ -513,17 +525,24 @@
         "body": "Each slide appears as an image. Check the text and the look. If needed, change it with **Edit design** or ask the AI for a revision.",
         "image": "cari-ide-dan-skrip/7.png",
         "alt": "Finished slides and caption highlighted"
+      },
+      {
+        "title": "Choose where it goes, Story included",
+        "body": "Once the post is open, click **Choose platforms**. Turn on **Instagram**, **Threads** and **Also share to Story** as you need. Story uses the first slide at 9:16 and cannot carry a link, so people are pointed to your username. Threads must already be connected in **Settings**."
       }
     ],
     "tips": [
       "Always re-read the text on AI slides. Check numbers, prices and claims before posting.",
       "If the script is ready but the images are not, you cannot schedule it yet.",
-      "Want many posts at once? Ask Mimo for a bulk content plan."
+      "Want many posts at once? Ask Mimo for a bulk content plan.",
+      "An existing script does not change when you switch **Text**. Rebuild the script so the new choice is used.",
+      "Want every Instagram post to go to Story too? Turn on **Always share to Story** in **Settings**. You can still turn it off per post."
     ],
     "related": [
       "pilih-acuan-di-buat",
       "edit-slide-dan-pisah-ajaib",
-      "jadwalkan-posting"
+      "jadwalkan-posting",
+      "kelola-foto-di-aset"
     ]
   },
   {
@@ -531,7 +550,7 @@
     "collection": "editor",
     "order": 1,
     "title": "Edit a slide and use Magic split",
-    "summary": "You can change text, photos and objects on a slide like in an ordinary design editor.",
+    "summary": "You split the slide into layers with Magic split first, then change its text, photos and objects one by one.",
     "minutes": 5,
     "before": [
       "A carousel already made on the Create page"
@@ -550,22 +569,22 @@
         "alt": "Edit design button and the editor highlighted"
       },
       {
-        "title": "Change text, colour or photo",
-        "body": "Click part of the slide to select it, then change it. Under each colour picker are **your brand colours**, usable in one tap. You can also flip an image.",
-        "image": "edit-slide-dan-pisah-ajaib/3.png",
-        "alt": "Colour picker with brand colours highlighted"
-      },
-      {
         "title": "Use Magic split",
-        "body": "On a slide that is one whole picture, click the ✨ **Magic split** button. The AI separates **text, pictures and the main object** into layers you can move and edit one by one.",
+        "body": "Start here, before changing any text. On a slide that is one whole picture, click **Magic split** in the card in the editor’s right panel. The AI separates **text, pictures and the main object** into layers you can move and edit one by one.",
         "image": "edit-slide-dan-pisah-ajaib/4.png",
         "alt": "Magic split ✨ button highlighted"
       },
       {
-        "title": "Wait, or start editing",
+        "title": "Wait a moment, or carry on",
         "body": "A new AI slide is usually split ahead in the background, so the editor opens straight away with the layers ready. If it is still working, you see **Preparing Magic split…**.",
         "image": "edit-slide-dan-pisah-ajaib/5.png",
         "alt": "Preparing Magic split message highlighted"
+      },
+      {
+        "title": "Then change text, colour or photo",
+        "body": "Once the slide is split into layers, click part of it to select it, then change it. Under each colour picker are **your brand colours**, usable in one tap. You can also flip an image.",
+        "image": "edit-slide-dan-pisah-ajaib/3.png",
+        "alt": "Colour picker with brand colours highlighted"
       },
       {
         "title": "Save and download",
@@ -575,6 +594,7 @@
       }
     ],
     "tips": [
+      "Suggested order: **Magic split** first, then edit the text. Text on a whole-picture slide is not its own layer yet.",
       "Magic split uses credits. If it fails or is cancelled, **credits are returned** and the slide is unchanged.",
       "A slide that is already layered only separates the object from the background.",
       "Slides in the editor can be reordered from the slide list."
@@ -603,6 +623,12 @@
         "alt": "Mimo Chat menu and chat box highlighted"
       },
       {
+        "title": "Start from a shortcut",
+        "body": "The start screen has shortcut cards: **Build content pillars**, **5 ideas for this week**, **Study another account**, **Break down top posts**, **Ideas from top posts** and **Schedule this week**. Click one and Mimo gets to work. **Study another account** is for Pro and Max plans only.",
+        "image": "tur-mimo/pintasan.png",
+        "alt": "Shortcut cards on the Mimo Chat start screen"
+      },
+      {
         "title": "Ask in plain words",
         "body": "For example: “Make content ideas for this week” or “A 30-day content plan”. Mimo knows your brand, so you do not have to explain from scratch.",
         "image": "ngobrol-dengan-mimo/2.png",
@@ -610,13 +636,13 @@
       },
       {
         "title": "Read the plan card",
-        "body": "For a plan with many posts, a **Bulk content plan** card appears with a list of posts. Read it before you approve.",
+        "body": "For a plan with many posts, a **Bulk content plan** card appears with the post titles. Edit a title or remove it from the plan first. No quota is used until you approve.",
         "image": "ngobrol-dengan-mimo/3.png",
         "alt": "Bulk content plan card highlighted"
       },
       {
         "title": "Approve or cancel",
-        "body": "Click the approval button on the card if it looks right. If not, cancel: you will see **Bulk content plan cancelled**.",
+        "body": "Click **Approve, create N posts** on the card if it looks right (N is the number of posts in the plan). After that, scripts and images for each post are created automatically. If not, cancel: you will see **Bulk content plan cancelled**.",
         "image": "ngobrol-dengan-mimo/4.png",
         "alt": "Approval and cancel buttons on the card"
       },
@@ -635,11 +661,13 @@
     ],
     "tips": [
       "A ready script does not mean the images exist. Make the images first before scheduling.",
-      "Mimo chat messages have a daily limit."
+      "Mimo chat messages have a daily limit.",
+      "The Mimo text box has a **Competitor Intel** option, available on Pro and Max plans."
     ],
     "related": [
       "cari-ide-dan-skrip",
-      "jadwalkan-posting"
+      "jadwalkan-posting",
+      "baca-analitik-instagram"
     ]
   },
   {
@@ -662,7 +690,7 @@
       },
       {
         "title": "Click Schedule",
-        "body": "Click **Schedule**. Choose **Next available slot** for the quickest time, or **Choose your own date & time**.",
+        "body": "Click **Schedule**. Choose **Next available slot** for the quickest time, or **Choose your own date & time**. Slots are fixed posting times you set in **Settings › Schedule** (or in Calendar).",
         "image": "jadwalkan-posting/2.png",
         "alt": "Schedule button and the two time options highlighted"
       },
@@ -686,13 +714,14 @@
       }
     ],
     "tips": [
-      "No free slot yet? Set slots in **Settings** or in **Calendar**.",
+      "No free slot yet? Set slots in **Settings › Schedule** or in **Calendar**.",
       "A time in the past cannot be used. Pick another time or **Publish now**.",
       "A post that is already published is not removed from Instagram if you delete it in the app."
     ],
     "related": [
       "ngobrol-dengan-mimo",
-      "masalah-umum"
+      "masalah-umum",
+      "baca-analitik-instagram"
     ]
   },
   {
@@ -846,6 +875,121 @@
     "related": [
       "hubungkan-instagram",
       "jadwalkan-posting"
+    ]
+  },
+  {
+    "slug": "kelola-foto-di-aset",
+    "collection": "aset",
+    "order": 1,
+    "title": "Managing product photos in Assets",
+    "summary": "Your product photos are grouped by product and tagged, so they are easier to find when you make content.",
+    "minutes": 4,
+    "before": [
+      "A few product photos (or a website address saved in Brand)",
+      "AI credits if you want automatic tags"
+    ],
+    "steps": [
+      {
+        "title": "Open Assets",
+        "body": "Click **Assets** in the menu. There are two tabs: **My photos** for photos you upload, and **AI creations** for slide images made in Create.",
+        "image": "tur-aset/hasil-ai.png",
+        "alt": "The AI creations tab with six Kopi Senja slide images made in Create"
+      },
+      {
+        "title": "Upload photos",
+        "body": "Click **Upload photos** or drag photos into the box. Tick **Auto-tag with AI** if you want the AI to tag them. This uses credits (1 credit per photo by default, the number is shown next to the checkbox). Leave it off to write tags yourself in **Edit photo**.",
+        "image": "tur-aset/unggah.png",
+        "alt": "The photo upload button with Add to product and the automatic AI tagging checkbox"
+      },
+      {
+        "title": "Group photos by product",
+        "body": "Click **Add product**, name it, then add its photos. Photos grouped by product and tagged are easier to find when you make content about that product.",
+        "image": "tur-aset/produk.png",
+        "alt": "Kopi Senja products: Kopi Susu Gula Aren, Es Kopi Hitam and Matcha Latte, 2 photos each"
+      },
+      {
+        "title": "Pull photos from your website",
+        "body": "Save your website address in **Brand**. The **From website** card then has an **Import images** button: it reads up to 11 pages and saves up to 40 images, then the AI groups them by product and tags them. It uses credits per batch (up to 12 images), shown on the card.",
+        "image": "tur-aset/website.png",
+        "alt": "The From website card: add your website in Brand to pull product photos"
+      },
+      {
+        "title": "Manage one photo",
+        "body": "Click a photo to open **Edit photo**: move it to another product, change its tags, or **Pause** it. The AI doesn't use paused photos, but you can still pick them yourself for a post.",
+        "image": "tur-aset/panel-foto.png",
+        "alt": "The Edit photo panel: product Kopi Susu Gula Aren, Active or Paused status, tags and an AI tag button"
+      },
+      {
+        "title": "Manage many photos at once",
+        "body": "Tick several photos, then use the bar above them: **Add to product**, **Remove**, **Activate**, **Pause**, **Generate AI tags** (uses credits), or **Delete**.",
+        "image": "tur-aset/pilih-banyak.png",
+        "alt": "Two Matcha Latte photos selected, with Remove, Activate, Pause, AI tags and Delete in the action bar"
+      },
+      {
+        "title": "Clean up storage",
+        "body": "Click **Clean up storage** to see AI images that no post uses. Untick the ones you want to keep, then delete the rest.",
+        "image": "tur-aset/rapikan.png",
+        "alt": "The Clean up storage window for AI images not used in any post"
+      }
+    ],
+    "tips": [
+      "Product photos live in **Assets**. Designs you want copied live in **Brand › Design references**.",
+      "Photos still used in a post are not deleted when you clean up storage."
+    ],
+    "related": [
+      "isi-brand-kit",
+      "cari-ide-dan-skrip"
+    ]
+  },
+  {
+    "slug": "baca-analitik-instagram",
+    "collection": "analitik",
+    "order": 1,
+    "title": "Reading your Instagram Analytics",
+    "summary": "See which posts worked best over the last 7, 30 or 90 days, and what to make next.",
+    "minutes": 3,
+    "before": [
+      "A connected Instagram Business or Creator account",
+      "At least a few posts in the last 90 days"
+    ],
+    "steps": [
+      {
+        "title": "Open Analytics and pick a range",
+        "body": "Click **Analytics** in the menu, then pick **7 days**, **30 days** or **90 days**. Every number below changes with it.",
+        "image": "tur-analitik/ringkasan.png",
+        "alt": "The 7, 30 and 90 day range options above the analytics summary cards"
+      },
+      {
+        "title": "Read the four summary cards",
+        "body": "**Total posts**, **Views**, **Interactions** (likes + comments + shares + saves) and **Engagement rate** (interactions divided by views). Compare with the previous range to see where your account is heading.",
+        "image": "tur-analitik/ringkasan.png",
+        "alt": "Four summary cards: Total posts, Views, Interactions and Engagement rate"
+      },
+      {
+        "title": "See how each post did",
+        "body": "The table lists views, reach, likes, comments, shares, saves and ER for every post. A **Via app** tag means the post was published from Carousely.",
+        "image": "tur-analitik/tabel.png",
+        "alt": "Performance table for three carousel posts: views, reach, likes, comments, shares, saves and ER"
+      },
+      {
+        "title": "Refresh the data",
+        "body": "Click **Refresh** to fetch the latest numbers from Instagram. After a sync, wait 10 minutes before refreshing again. Instagram's numbers can lag by up to 48 hours."
+      },
+      {
+        "title": "Ask Mimo to explain",
+        "body": "In **Mimo Chat**, use the **Break down top posts** or **Ideas from top posts** shortcut. Mimo reads how your content performed, explains the pattern and suggests what to make next.",
+        "image": "tur-mimo/analitik.png",
+        "alt": "A 90-day Analytics card in Mimo chat: views, interactions, top posts and best posting times"
+      }
+    ],
+    "tips": [
+      "Analytics covers Instagram only for now, not Threads.",
+      "If you're asked to reconnect Instagram, its permission expired or is missing. Reconnect, then click **Refresh**.",
+      "With only a few posts, the numbers show an early pattern, not a conclusion."
+    ],
+    "related": [
+      "ngobrol-dengan-mimo",
+      "hubungkan-instagram"
     ]
   }
 ]
