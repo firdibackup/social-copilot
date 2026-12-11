@@ -17,7 +17,7 @@ export function WebsiteCard({ websiteUrl, creditCost }: { websiteUrl: string; cr
   const host = websiteUrl.replace(/^https?:\/\//, '').replace(/\/$/, '')
 
   return (
-    <section aria-labelledby="website-judul" className="rounded-xl border border-hairline bg-paper p-4">
+    <section data-tour="aset-website" aria-labelledby="website-judul" className="rounded-xl border border-hairline bg-paper p-4">
       <h2 id="website-judul" className="flex items-center gap-2 text-sm font-semibold text-ink">
         <Globe size={16} aria-hidden="true" />
         {t('websiteCard.text1')}</h2>

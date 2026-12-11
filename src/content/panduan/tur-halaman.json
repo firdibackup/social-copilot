@@ -84,7 +84,7 @@
       {
         "target": "acuan-tambah",
         "title": "Dari grid feed",
-        "body": "Punya feed yang rapi seperti ini? Unggah tangkapan layar **grid**-nya lewat **Unggah, grid, atau akun Instagram**. Carousely membaca gaya seluruh grid dan memakainya untuk konten berikutnya.",
+        "body": "Punya feed yang rapi seperti ini? Unggah tangkapan layar **grid**-nya lewat **Unggah, grid, atau akun Instagram**, lalu pilih **Dari grid**. Carousely memotongnya jadi beberapa acuan, dan kamu tinggal memberi label Cover, Isi, atau CTA.",
         "image": "tur-buat-konten/grid.png",
         "alt": "Contoh grid feed Instagram 3 kali 3"
       },
@@ -173,7 +173,7 @@
       {
         "target": "acuan-tambah",
         "title": "From a feed grid",
-        "body": "Have a tidy feed like this? Upload a screenshot of the **grid** with **Upload, grid or an Instagram account**. Carousely reads the style of the whole grid and uses it for your next content.",
+        "body": "Have a tidy feed like this? Upload a screenshot of the **grid** with **Upload, grid or an Instagram account**, then choose **From grid**. Carousely cuts it into several references, and you label each one Cover, Content or CTA.",
         "image": "tur-buat-konten/grid.png",
         "alt": "An example 3 by 3 Instagram feed grid"
       },
@@ -181,6 +181,545 @@
         "target": "",
         "title": "Ready to create",
         "body": "Send your topic, check the result, then **Schedule** or publish it. Replay this tour any time from the compass icon at the top right."
+      }
+    ]
+  },
+  "kenali-brand": {
+    "page": "/brand",
+    "title": {
+      "id": "Kenali halaman Brand",
+      "en": "Get to know the Brand page"
+    },
+    "id": [
+      {
+        "target": "",
+        "title": "Brand: bekal AI untuk semua kontenmu",
+        "body": "Semua konten yang dibuat AI mengikuti isi halaman ini: gaya desain, logo, warna, gaya bahasa, dan strateginya. Makin lengkap Brand, makin mirip hasilnya dengan brand-mu."
+      },
+      {
+        "target": "brand-tab",
+        "title": "Tiga bagian Brand",
+        "body": "Brand terbagi tiga tab: **Referensi desain** (contoh desain yang ditiru), **Visual** (gaya, logo, warna, font), dan **Strategi & tulisan** (profil, gaya bahasa, pilar konten).",
+        "image": "tur-brand/tab.png",
+        "alt": "Tab Referensi desain, Visual, dan Strategi & tulisan"
+      },
+      {
+        "target": "referensi",
+        "title": "Referensi desain: contoh yang ditiru",
+        "body": "Kumpulkan desain yang ingin ditiru gayanya: **unggah gambar**, potong **grid** feed, ambil dari **post akunmu**, atau dari **akun lain**. Carousely meniru tata letak, latar, dan gaya hurufnya.",
+        "image": "tur-brand/referensi.png",
+        "alt": "Panel Referensi desain dengan tombol unggah, grid, dan akun Instagram"
+      },
+      {
+        "target": "",
+        "title": "Beri label: Cover, Isi, CTA, Umum",
+        "body": "Tiap referensi punya label. Slide **Cover**, **Isi**, dan **CTA** meniru referensi berlabel sama. **Umum** dipakai slide yang belum punya referensi sesuai perannya. Tulis juga catatan, mis. “ambil layout-nya, bukan warnanya”.",
+        "image": "tur-brand/label.png",
+        "alt": "Kartu referensi dengan label slide dan catatan"
+      },
+      {
+        "target": "brand-visual",
+        "title": "Visual: gaya desain dan desain favorit",
+        "body": "Di tab **Visual**, pilih gaya desain dan satu desain favorit dari etalase. Kalau kamu belum punya carousel di Instagram, desain ini jadi acuan awal di Buat. Warnanya tetap dari palet brand-mu.",
+        "image": "tur-brand/gaya.png",
+        "alt": "Pilihan gaya desain dan etalase desain"
+      },
+      {
+        "target": "brand-visual",
+        "title": "Logo, warna, dan font",
+        "body": "**Unggah logo** (PNG transparan paling rapi), atur **palet warna** sampai 6 warna dengan perannya (Utama, Sekunder, Aksen, Latar, Teks), lalu pilih **font judul** dan **font isi**.",
+        "image": "tur-brand/logo-warna.png",
+        "alt": "Logo, palet warna, dan pilihan font"
+      },
+      {
+        "target": "brand-visual",
+        "title": "Batasan desain: aturan wajib",
+        "body": "Tulis hal yang **wajib** atau **dilarang** di gambar, mis. “jangan pakai ilustrasi kartun”. Semua gambar konten mematuhinya, juga saat memakai referensi. Bisa juga diatur lewat Mimo.",
+        "image": "tur-brand/batasan.png",
+        "alt": "Kolom Batasan desain"
+      },
+      {
+        "target": "",
+        "title": "Strategi & tulisan: isi otomatis",
+        "body": "Di tab **Strategi & tulisan**, klik **Isi otomatis**. AI membaca website-mu (hingga 11 halaman) plus bio dan 12 caption terbaru Instagram-mu, lalu mengisi draf. Periksa dulu sebelum disimpan.",
+        "image": "tur-brand/isi-otomatis.png",
+        "alt": "Kartu Isi otomatis dari website dan Instagram"
+      },
+      {
+        "target": "",
+        "title": "Identitas, suara, dan fakta",
+        "body": "Isi **target audiens**, **gaya bahasa**, kata yang dipakai dan dihindari. Di **Fakta brand**, tulis hal yang pasti benar seperti jam buka dan alamat. AI hanya memakai fakta dari sini di caption.",
+        "image": "tur-brand/suara.png",
+        "alt": "Kolom audiens, gaya bahasa, dan fakta brand"
+      },
+      {
+        "target": "",
+        "title": "Strategi konten: pilar dan frekuensi",
+        "body": "**Strategi konten** berisi pilar konten dengan takarannya (total 100%), fokus saat ini, dan berapa post per minggu. Ide dan skrip AI mengikuti strategi ini, dan target post per minggu muncul di Kalender.",
+        "image": "tur-brand/strategi.png",
+        "alt": "Kartu Strategi konten dengan pilar dan takaran"
+      },
+      {
+        "target": "brand-simpan",
+        "title": "Jangan lupa simpan",
+        "body": "Isian bertanda **kuning** berasal dari AI dan belum disimpan. Periksa, lalu klik **Simpan brand kit**. Konten berikutnya langsung memakai brand terbaru."
+      }
+    ],
+    "en": [
+      {
+        "target": "",
+        "title": "Brand: what the AI knows about you",
+        "body": "Everything the AI makes follows this page: design style, logo, colors, tone of voice and strategy. The more complete your Brand, the more the results look like you."
+      },
+      {
+        "target": "brand-tab",
+        "title": "Three parts of Brand",
+        "body": "Brand has three tabs: **Design references** (designs to copy the style of), **Visual** (style, logo, colors, fonts) and **Strategy & writing** (profile, tone of voice, content pillars).",
+        "image": "tur-brand/tab.png",
+        "alt": "The Design references, Visual and Strategy & writing tabs"
+      },
+      {
+        "target": "referensi",
+        "title": "Design references: designs to copy",
+        "body": "Collect designs whose style you want: **upload images**, cut a feed **grid**, take **your own posts**, or another account's. Carousely copies their layout, background and lettering.",
+        "image": "tur-brand/referensi.png",
+        "alt": "The Design references panel with upload, grid and Instagram account buttons"
+      },
+      {
+        "target": "",
+        "title": "Label them: Cover, Content, CTA, General",
+        "body": "Each reference has a label. **Cover**, **Content** and **CTA** slides copy the reference with the same label. **General** is used by slides that have no reference for their role. Add a note too, e.g. “take the layout, not the colors”.",
+        "image": "tur-brand/label.png",
+        "alt": "A reference card with slide labels and a note"
+      },
+      {
+        "target": "brand-visual",
+        "title": "Visual: design style and favorite design",
+        "body": "On the **Visual** tab, pick a design style and one favorite design from the showcase. If you don't have carousels on Instagram yet, it is the starting reference in Create. Its colors still come from your brand palette.",
+        "image": "tur-brand/gaya.png",
+        "alt": "Design styles and the design showcase"
+      },
+      {
+        "target": "brand-visual",
+        "title": "Logo, colors and fonts",
+        "body": "**Upload your logo** (a transparent PNG looks best), set a **color palette** of up to 6 colors with their roles (Primary, Secondary, Accent, Background, Text), then pick a **heading font** and a **body font**.",
+        "image": "tur-brand/logo-warna.png",
+        "alt": "Logo, color palette and font choices"
+      },
+      {
+        "target": "brand-visual",
+        "title": "Design rules: must-follow",
+        "body": "Write what images **must** or **must not** have, e.g. “no cartoon illustrations”. Every content image follows them, even with a reference. You can also set them through Mimo.",
+        "image": "tur-brand/batasan.png",
+        "alt": "The Design rules field"
+      },
+      {
+        "target": "",
+        "title": "Strategy & writing: Autofill",
+        "body": "On the **Strategy & writing** tab, click **Autofill**. The AI reads your website (up to 11 pages) plus your Instagram bio and 12 latest captions, then fills in a draft. Check it before you save.",
+        "image": "tur-brand/isi-otomatis.png",
+        "alt": "The Autofill card from website and Instagram"
+      },
+      {
+        "target": "",
+        "title": "Identity, voice and facts",
+        "body": "Fill in your **audience**, **tone of voice**, and the words to use and avoid. In **Brand facts**, write what is surely true, like opening hours and address. The AI only uses facts from here in captions.",
+        "image": "tur-brand/suara.png",
+        "alt": "Audience, tone of voice and brand facts fields"
+      },
+      {
+        "target": "",
+        "title": "Content strategy: pillars and frequency",
+        "body": "The **Content strategy** has your content pillars with their shares (100% in total), current focus and posts per week. AI ideas and scripts follow it, and the weekly target shows in the Calendar.",
+        "image": "tur-brand/strategi.png",
+        "alt": "The Content strategy card with pillars and shares"
+      },
+      {
+        "target": "brand-simpan",
+        "title": "Remember to save",
+        "body": "Fields marked **yellow** come from the AI and are not saved yet. Check them, then click **Save brand kit**. Your next content uses the new brand right away."
+      }
+    ]
+  },
+  "kenali-aset": {
+    "page": "/aset",
+    "title": {
+      "id": "Kenali halaman Aset",
+      "en": "Get to know the Assets page"
+    },
+    "id": [
+      {
+        "target": "",
+        "title": "Aset: gudang foto untuk kontenmu",
+        "body": "Di sini tersimpan foto produkmu, foto dari website, dan gambar hasil AI. Saat membuat konten, AI memilih foto dari sini, jadi makin rapi Aset, makin tepat fotonya."
+      },
+      {
+        "target": "aset-unggah",
+        "title": "Unggah foto",
+        "body": "Klik **Unggah foto** atau tarik foto ke sini. Setelah tersimpan, AI memberi **tag** otomatis supaya foto mudah ditemukan saat membuat konten.",
+        "image": "tur-aset/unggah.png",
+        "alt": "Kotak unggah foto"
+      },
+      {
+        "target": "aset-produk",
+        "title": "Kelompokkan per produk",
+        "body": "Buat **Produk**, mis. “Kopi Susu Gula Aren”, lalu masukkan fotonya. AI jadi memakai foto produk yang benar saat membuat konten tentang produk itu. Klik nama produk untuk melihat fotonya saja.",
+        "image": "tur-aset/produk.png",
+        "alt": "Kartu Produk berisi daftar produk dan jumlah fotonya"
+      },
+      {
+        "target": "aset-website",
+        "title": "Ambil foto dari website",
+        "body": "Punya website? **Ambil gambar** membaca hingga 11 halaman, menyimpan sampai 40 gambar, lalu AI mengelompokkannya per produk dan memberi tag. Alamat website diisi di Brand.",
+        "image": "tur-aset/website.png",
+        "alt": "Kartu Dari website"
+      },
+      {
+        "target": "aset-foto",
+        "title": "Atur satu foto",
+        "body": "Klik foto untuk membuka detailnya: pindahkan ke produk, ubah **tag**, atau **Jeda**. Foto yang dijeda tidak dipakai AI, tapi tetap bisa kamu pilih sendiri untuk post.",
+        "image": "tur-aset/panel-foto.png",
+        "alt": "Panel detail foto dengan produk, status, dan tag"
+      },
+      {
+        "target": "aset-foto",
+        "title": "Atur banyak foto sekaligus",
+        "body": "Centang beberapa foto, lalu pakai bilah di atas: **Masukkan ke produk**, **Jeda** atau **Aktifkan**, **Buat tag AI**, atau **Hapus**.",
+        "image": "tur-aset/pilih-banyak.png",
+        "alt": "Bilah aksi untuk beberapa foto terpilih"
+      },
+      {
+        "target": "aset-jenis",
+        "title": "Milik saya dan Hasil AI",
+        "body": "Tab **Milik saya** berisi foto yang kamu unggah. Tab **Hasil AI** berisi gambar slide dari halaman Buat, jadi hasil lama mudah dicari lagi.",
+        "image": "tur-aset/hasil-ai.png",
+        "alt": "Tab Hasil AI berisi gambar slide"
+      },
+      {
+        "target": "aset-rapikan",
+        "title": "Rapikan penyimpanan",
+        "body": "**Rapikan penyimpanan** mencari gambar hasil AI yang tidak dipakai di post mana pun. Semua sudah dipilih; hapus centang yang mau disimpan, lalu hapus sisanya untuk menambah ruang.",
+        "image": "tur-aset/rapikan.png",
+        "alt": "Jendela Rapikan penyimpanan"
+      }
+    ],
+    "en": [
+      {
+        "target": "",
+        "title": "Assets: the photo store for your content",
+        "body": "Your product photos, photos from your website and AI-made images live here. When making content, the AI picks photos from here, so the tidier your Assets, the better the picks."
+      },
+      {
+        "target": "aset-unggah",
+        "title": "Upload photos",
+        "body": "Click **Upload photos** or drag photos here. Once saved, the AI adds **tags** so the right photo is easy to find when making content.",
+        "image": "tur-aset/unggah.png",
+        "alt": "The photo upload box"
+      },
+      {
+        "target": "aset-produk",
+        "title": "Group by product",
+        "body": "Create a product under **Products**, e.g. “Iced palm-sugar latte”, then put its photos in it. The AI then uses the right product photos when making content about it. Click a product name to see only its photos.",
+        "image": "tur-aset/produk.png",
+        "alt": "The Products card with products and their photo counts"
+      },
+      {
+        "target": "aset-website",
+        "title": "Take photos from your website",
+        "body": "Have a website? **Import images** reads up to 11 pages, saves up to 40 images, then the AI groups them by product and tags them. Your website address is set in Brand.",
+        "image": "tur-aset/website.png",
+        "alt": "The From website card"
+      },
+      {
+        "target": "aset-foto",
+        "title": "Manage one photo",
+        "body": "Click a photo to open its details: move it to a product, edit its **tags**, or **Pause** it. The AI skips paused photos, but you can still pick them yourself for a post.",
+        "image": "tur-aset/panel-foto.png",
+        "alt": "The photo panel with product, status and tags"
+      },
+      {
+        "target": "aset-foto",
+        "title": "Manage many photos at once",
+        "body": "Tick several photos, then use the bar on top: **Add to product**, **Pause** or **Activate**, **Generate AI tags**, or **Delete**.",
+        "image": "tur-aset/pilih-banyak.png",
+        "alt": "The action bar for several selected photos"
+      },
+      {
+        "target": "aset-jenis",
+        "title": "My photos and AI creations",
+        "body": "The **My photos** tab has the photos you uploaded. The **AI creations** tab has the slide images from Create, so older results are easy to find again.",
+        "image": "tur-aset/hasil-ai.png",
+        "alt": "The AI creations tab with slide images"
+      },
+      {
+        "target": "aset-rapikan",
+        "title": "Clean up storage",
+        "body": "**Clean up storage** finds AI images that no post uses. They come pre-selected; untick the ones to keep, then delete the rest to free up space.",
+        "image": "tur-aset/rapikan.png",
+        "alt": "The Clean up storage window"
+      }
+    ]
+  },
+  "kenali-mimo": {
+    "page": "/mimo",
+    "title": {
+      "id": "Kenali Mimo Chat",
+      "en": "Get to know Mimo Chat"
+    },
+    "id": [
+      {
+        "target": "",
+        "title": "Mimo: asisten konten yang bisa bertindak",
+        "body": "Mimo bukan sekadar chat. Mimo bisa membaca analitik akunmu, menyusun strategi dan ide, menulis skrip carousel, sampai menjadwalkan konten."
+      },
+      {
+        "target": "mimo-saran",
+        "title": "Mulai dari pintasan",
+        "body": "Klik salah satu kartu: **Susun content pillar**, **5 ide minggu ini**, **Pelajari akun lain**, **Bedah konten terlaris**, **Ide dari konten terlaris**, atau **Jadwalkan minggu ini**. Mimo langsung mengerjakannya.",
+        "image": "tur-mimo/pintasan.png",
+        "alt": "Enam kartu pintasan Mimo"
+      },
+      {
+        "target": "mimo-tulis",
+        "title": "Atau tulis dengan bahasa biasa",
+        "body": "Tulis seperti ngobrol, mis. “buatkan 3 konten promo minggu ini”. Kamu juga bisa melampirkan gambar atau PDF (maks. 5 MB) sebagai bahan.",
+        "image": "tur-mimo/tulis.png",
+        "alt": "Kolom pesan Mimo dengan lampiran"
+      },
+      {
+        "target": "",
+        "title": "Rencana yang bisa kamu ubah",
+        "body": "Saat diminta membuat konten, Mimo menyiapkan **kartu rencana** berisi judul-judul konten. Ubah atau hapus judulnya dulu, lalu setujui supaya kontennya dibuat.",
+        "image": "tur-mimo/rencana.png",
+        "alt": "Kartu rencana konten dari Mimo"
+      },
+      {
+        "target": "",
+        "title": "Mimo membaca analitikmu",
+        "body": "Tanya “gimana performa akun aku?” dan Mimo menampilkan kartu **Analitik**: views, interaksi, dan konten teratas, lalu menjelaskan polanya. Butuh Instagram yang tersambung.",
+        "image": "tur-mimo/analitik.png",
+        "alt": "Kartu analitik di percakapan Mimo"
+      },
+      {
+        "target": "mimo-intel",
+        "title": "Intel Kompetitor",
+        "body": "Nyalakan **Intel Kompetitor** supaya Mimo meriset akun Instagram lain secara lebih dalam. Tersedia di paket Pro dan Max."
+      },
+      {
+        "target": "mimo-riwayat",
+        "title": "Riwayat obrolan",
+        "body": "Semua obrolan tersimpan di sini. Klik untuk melanjutkan, atau mulai **Chat baru** untuk topik lain."
+      }
+    ],
+    "en": [
+      {
+        "target": "",
+        "title": "Mimo: a content assistant that acts",
+        "body": "Mimo is more than a chat. It can read your account analytics, plan strategy and ideas, write carousel scripts, and even schedule content."
+      },
+      {
+        "target": "mimo-saran",
+        "title": "Start from a shortcut",
+        "body": "Click a card: **Build content pillars**, **5 ideas for this week**, **Study another account**, **Break down top posts**, **Ideas from top posts**, or **Schedule this week**. Mimo gets to work right away.",
+        "image": "tur-mimo/pintasan.png",
+        "alt": "Mimo’s six shortcut cards"
+      },
+      {
+        "target": "mimo-tulis",
+        "title": "Or just write normally",
+        "body": "Write like you talk, e.g. “make 3 promo posts for this week”. You can also attach an image or PDF (up to 5 MB) as material.",
+        "image": "tur-mimo/tulis.png",
+        "alt": "The Mimo message box with an attachment"
+      },
+      {
+        "target": "",
+        "title": "A plan you can edit",
+        "body": "When you ask for content, Mimo prepares a **plan card** with content titles. Edit or remove titles first, then approve it to have the content made.",
+        "image": "tur-mimo/rencana.png",
+        "alt": "A content plan card from Mimo"
+      },
+      {
+        "target": "",
+        "title": "Mimo reads your analytics",
+        "body": "Ask “how is my account doing?” and Mimo shows an **Analytics** card: views, interactions and top posts, then explains the pattern. Needs a connected Instagram.",
+        "image": "tur-mimo/analitik.png",
+        "alt": "An analytics card in a Mimo conversation"
+      },
+      {
+        "target": "mimo-intel",
+        "title": "Competitor Intel",
+        "body": "Turn on **Competitor Intel** so Mimo researches other Instagram accounts in more depth. Available on the Pro and Max plans."
+      },
+      {
+        "target": "mimo-riwayat",
+        "title": "Chat history",
+        "body": "Every chat is saved here. Click one to continue, or start a **New chat** for another topic."
+      }
+    ]
+  },
+  "kenali-kalender": {
+    "page": "/kalender",
+    "title": {
+      "id": "Kenali Kalender",
+      "en": "Get to know the Calendar"
+    },
+    "id": [
+      {
+        "target": "",
+        "title": "Kalender: semua jadwal post",
+        "body": "Semua post yang terjadwal dan sudah terbit ada di sini, lengkap dengan statusnya."
+      },
+      {
+        "target": "kalender-tampilan",
+        "title": "Bulan, Minggu, atau Daftar",
+        "body": "Ganti tampilan sesuai kebutuhan: **Bulan** untuk gambaran besar, **Minggu** untuk detail per jam, **Daftar** untuk melihat post berurutan dan menyaring statusnya.",
+        "image": "tur-kalender/bulan.png",
+        "alt": "Tampilan bulan dengan post terjadwal"
+      },
+      {
+        "target": "kalender-target",
+        "title": "Target post per minggu",
+        "body": "Target ini diambil dari frekuensi di **Strategi konten** Brand. Tiap minggu terlihat sudah berapa post dari targetnya."
+      },
+      {
+        "target": "kalender-slot",
+        "title": "Slot posting",
+        "body": "Atur jam-jam posting tetap per hari. Slot kosong muncul di kalender: klik untuk **Buat** post baru atau **Pilih** post jadi yang belum terjadwal.",
+        "image": "tur-kalender/slot.png",
+        "alt": "Jendela Slot posting dengan jam per hari"
+      },
+      {
+        "target": "",
+        "title": "Baca status post",
+        "body": "Tiap post punya status: **menunggu**, **sedang terbit**, **terbit**, atau **gagal**. Tanda **+Story** berarti slide pertama ikut terbit ke Story. Klik post untuk membuka dan mengubahnya.",
+        "image": "tur-kalender/status.png",
+        "alt": "Post di kalender dengan status dan tanda +Story"
+      },
+      {
+        "target": "post-baru",
+        "title": "Post baru",
+        "body": "Klik **Post baru** untuk langsung ke halaman Buat. Setelah konten jadi, klik **Jadwalkan** dan post muncul di kalender ini."
+      }
+    ],
+    "en": [
+      {
+        "target": "",
+        "title": "Calendar: every scheduled post",
+        "body": "Every scheduled and published post is here, with its status."
+      },
+      {
+        "target": "kalender-tampilan",
+        "title": "Month, Week or List",
+        "body": "Switch views as you need: **Month** for the big picture, **Week** for hour-by-hour detail, **List** to see posts in order and filter by status.",
+        "image": "tur-kalender/bulan.png",
+        "alt": "The month view with scheduled posts"
+      },
+      {
+        "target": "kalender-target",
+        "title": "Weekly post target",
+        "body": "This target comes from the frequency in your Brand **Content strategy**. Each week shows how many posts you have against it."
+      },
+      {
+        "target": "kalender-slot",
+        "title": "Posting slots",
+        "body": "Set fixed posting times for each day. Empty slots show in the calendar: click one to **Create** a new post or **Choose** a finished post that isn’t scheduled yet.",
+        "image": "tur-kalender/slot.png",
+        "alt": "The Posting slots window with times per day"
+      },
+      {
+        "target": "",
+        "title": "Read post status",
+        "body": "Each post has a status: **pending**, **publishing**, **published** or **failed**. A **+Story** badge means the first slide also goes to Story. Click a post to open and edit it.",
+        "image": "tur-kalender/status.png",
+        "alt": "Posts in the calendar with status and a +Story badge"
+      },
+      {
+        "target": "post-baru",
+        "title": "New post",
+        "body": "Click **New post** to go straight to Create. Once the content is ready, click **Schedule** and the post appears in this calendar."
+      }
+    ]
+  },
+  "kenali-analitik": {
+    "page": "/analitik",
+    "title": {
+      "id": "Kenali Analitik",
+      "en": "Get to know Analytics"
+    },
+    "id": [
+      {
+        "target": "",
+        "title": "Analitik: lihat apa yang berhasil",
+        "body": "Halaman ini menampilkan performa post Instagram-mu hingga 90 hari terakhir. Butuh akun Instagram Bisnis atau Kreator yang tersambung."
+      },
+      {
+        "target": "analitik-rentang",
+        "title": "Pilih rentang waktu",
+        "body": "Pilih berapa hari ke belakang yang mau dilihat. Semua angka di bawahnya ikut berubah."
+      },
+      {
+        "target": "analitik-ringkasan",
+        "title": "Ringkasan angka",
+        "body": "**Total post**, **Views**, **Interaksi** (suka, komentar, share, simpan), dan **Engagement rate** (interaksi dibagi views). Ini cara cepat melihat akunmu naik atau turun.",
+        "image": "tur-analitik/ringkasan.png",
+        "alt": "Empat kartu ringkasan analitik"
+      },
+      {
+        "target": "analitik-tabel",
+        "title": "Performa tiap post",
+        "body": "Tabel ini merinci views, reach, suka, komentar, share, dan simpan untuk tiap post. Tanda **Lewat app** berarti post itu terbit dari Carousely.",
+        "image": "tur-analitik/tabel.png",
+        "alt": "Tabel performa post"
+      },
+      {
+        "target": "analitik-refresh",
+        "title": "Perbarui data",
+        "body": "Data diambil dari Instagram secara berkala. Klik **Refresh** untuk mengambil yang terbaru (bisa lagi 10 menit setelah sync terakhir). Angka Instagram kadang terlambat beberapa jam."
+      },
+      {
+        "target": "",
+        "title": "Minta Mimo menjelaskan",
+        "body": "Bingung membaca angkanya? Di **Mimo Chat**, pakai pintasan **Bedah konten terlaris** atau **Ide dari konten terlaris**. Mimo membaca analitik ini dan memberi saran konten berikutnya.",
+        "image": "tur-mimo/analitik.png",
+        "alt": "Kartu analitik di percakapan Mimo"
+      }
+    ],
+    "en": [
+      {
+        "target": "",
+        "title": "Analytics: see what works",
+        "body": "This page shows how your Instagram posts did over up to the last 90 days. It needs a connected Business or Creator Instagram account."
+      },
+      {
+        "target": "analitik-rentang",
+        "title": "Pick a time range",
+        "body": "Choose how many days back to look at. All the numbers below change with it."
+      },
+      {
+        "target": "analitik-ringkasan",
+        "title": "Summary numbers",
+        "body": "**Total posts**, **Views**, **Interactions** (likes, comments, shares, saves) and **Engagement rate** (interactions divided by views). A quick way to see if your account is going up or down.",
+        "image": "tur-analitik/ringkasan.png",
+        "alt": "The four analytics summary cards"
+      },
+      {
+        "target": "analitik-tabel",
+        "title": "How each post did",
+        "body": "This table breaks down views, reach, likes, comments, shares and saves for each post. A **Via app** tag means the post was published from Carousely.",
+        "image": "tur-analitik/tabel.png",
+        "alt": "The post performance table"
+      },
+      {
+        "target": "analitik-refresh",
+        "title": "Refresh the data",
+        "body": "Data is pulled from Instagram regularly. Click **Refresh** for the latest (again 10 minutes after the last sync). Instagram numbers can lag by a few hours."
+      },
+      {
+        "target": "",
+        "title": "Ask Mimo to explain",
+        "body": "Not sure what the numbers mean? In **Mimo Chat**, use the **Break down top posts** or **Ideas from top posts** shortcut. Mimo reads these analytics and suggests what to post next.",
+        "image": "tur-mimo/analitik.png",
+        "alt": "An analytics card in a Mimo conversation"
       }
     ]
   }

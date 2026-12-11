@@ -75,7 +75,7 @@ export function UploadZone({ groups, defaultGroupId, creditCost }: UploadZonePro
 
   const busy = progress !== null
   return (
-    <section aria-label={t('uploadZone.text7')} className="space-y-2">
+    <section data-tour="aset-unggah" aria-label={t('uploadZone.text7')} className="space-y-2">
       <div
         onDragOver={(event) => {
           event.preventDefault()

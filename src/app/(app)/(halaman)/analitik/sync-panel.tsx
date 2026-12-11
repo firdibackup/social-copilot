@@ -45,7 +45,7 @@ export function SyncPanel({ children, canSync, shouldSyncNow, lastSync }: SyncPa
     <div className="space-y-4">
       <header className="flex flex-wrap items-start justify-between gap-4">
         {children}
-        <button type="button" onClick={() => sync(false)} disabled={!canSync || pending} className={BUTTON}>
+        <button data-tour="analitik-refresh" type="button" onClick={() => sync(false)} disabled={!canSync || pending} className={BUTTON}>
           <RefreshCw size={16} aria-hidden="true" className={pending ? 'animate-spin' : undefined} />
           {t('refresh')}
         </button>

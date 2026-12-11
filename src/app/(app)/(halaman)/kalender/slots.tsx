@@ -197,6 +197,7 @@ export function SlotsButton({ slots, isDefault }: { slots: PostingSlot[]; isDefa
   return (
     <>
       <button
+        data-tour="kalender-slot"
         type="button"
         onClick={() => dialog.current?.showModal()}
         className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-[10px] border border-zinc-200 bg-white px-3 text-sm font-medium whitespace-nowrap text-zinc-800 transition-colors duration-150 hover:border-zinc-300 hover:bg-zinc-50"

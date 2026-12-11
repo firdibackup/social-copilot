@@ -44,10 +44,12 @@ const TOURS: Record<string, TourContent> = { [APP_TOUR]: { page: '/kalender', ..
  */
 const FIRST_VISIT: Record<string, string> = {
   '/buat': 'buat-konten',
-  '/mimo': 'ngobrol-dengan-mimo',
-  '/kalender': 'jadwalkan-posting',
+  '/mimo': 'kenali-mimo',
+  '/kalender': 'kenali-kalender',
+  '/analitik': 'kenali-analitik',
+  '/aset': 'kenali-aset',
+  '/brand': 'kenali-brand',
   '/balasan': 'balasan-dan-auto-dm',
-  '/brand': 'tambah-referensi-desain',
 }
 export const firstVisitTour = (pathname: string): string | null => (Object.hasOwn(FIRST_VISIT, pathname) ? FIRST_VISIT[pathname] : null)
 
