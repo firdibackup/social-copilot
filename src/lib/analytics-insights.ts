@@ -1,4 +1,5 @@
 import { engagementRate, summarize, type Summary } from './analytics-metrics'
+import { truncate } from './brand-options'
 
 /** What Mimo reads of one post: never its signed thumbnail link. */
 export interface InsightPost {
@@ -95,7 +96,8 @@ function ranked(post: InsightPost): RankedPost {
   return {
     mediaId: post.mediaId,
     format: formatOf(post),
-    caption: post.caption.replace(/\s+/g, ' ').trim().slice(0, CAPTION_LENGTH),
+    // By code point: a cut through an emoji leaves half a surrogate pair, which jsonb refuses to store.
+    caption: truncate(post.caption.replace(/\s+/g, ' ').trim(), CAPTION_LENGTH),
     permalink: post.permalink,
     postedAt: wib(post.postedAt).toISOString().slice(0, 16),
     views: post.views,
