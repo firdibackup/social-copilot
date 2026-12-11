@@ -1,7 +1,7 @@
 'use client'
 
 import { useLocale, useTranslations } from 'next-intl'
-import { ArrowLeft, ArrowRight, AtSign, BadgeCheck, Check, ImageUp, Lock } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ArrowUpRight, AtSign, BadgeCheck, Check, Compass, ImageUp, Lock } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { CarouselyLogo } from '@/components/brand-mark'
@@ -740,7 +740,16 @@ function Finishing({ answers, avatarUrl, onBack, onDone }: FinishingProps) {
               </li>
             ))}
           </ul>
-          <button type="button" onClick={() => next && onDone(next)} disabled={!next} className={`${PRIMARY} mt-10`}>
+          {/* While the brand is being learnt: where to learn the app (a new tab, so this screen keeps working). */}
+          <div className="mt-8 w-full max-w-sm rounded-2xl border border-accent/25 bg-lavender/50 p-4 text-left">
+            <p className="flex items-center gap-2 text-sm font-semibold text-ink"><Compass size={16} aria-hidden="true" className="text-accent" />{t('flow.done.learn.title')}</p>
+            <p className="mt-1 text-sm leading-relaxed text-ink-muted">{t('flow.done.learn.body')}</p>
+            <a href="/panduan" target="_blank" rel="noopener" className="mt-3 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-accent-deep underline-offset-4 hover:underline">
+              {t('flow.done.learn.guide')}
+              <ArrowUpRight size={15} aria-hidden="true" />
+            </a>
+          </div>
+          <button type="button" onClick={() => next && onDone(next)} disabled={!next} className={`${PRIMARY} mt-8`}>
             {t('flow.done.start')}
             <ArrowRight size={16} aria-hidden="true" />
           </button>

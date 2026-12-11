@@ -275,7 +275,12 @@
         "ready": "Menyiapkan ruang kerjamu"
       },
       "start": "Buat konten pertama",
-      "retry": "Coba lagi"
+      "retry": "Coba lagi",
+      "learn": {
+        "title": "Belajar sambil jalan",
+        "body": "Begitu masuk, Mimo mengajakmu tur singkat. Tur per tutorial selalu ada di ikon kompas kanan atas.",
+        "guide": "Buka Panduan"
+      }
     }
   }
 }
