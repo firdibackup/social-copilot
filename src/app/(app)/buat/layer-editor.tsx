@@ -180,8 +180,9 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onSli
   const [splitOperation, setSplitOperation] = useState<string | null>(null)
   const [cancellingSplit, setCancellingSplit] = useState(false)
   const [swap, setSwap] = useState<BackgroundSwap | null>(null)
-  const [panelTab, setPanelTab] = useState<PanelTab>('text')
-  const [drawerOpen, setDrawerOpen] = useState(false)
+  // The tools open on Elemen, so the editor starts with something to add rather than an empty rail.
+  const [panelTab, setPanelTab] = useState<PanelTab>('elements')
+  const [drawerOpen, setDrawerOpen] = useState(true)
   const wide = useWideScreen()
   const [elementQuery, setElementQuery] = useState('')
   /** The colour picked for new icons; null follows the slide's ink colour. */
@@ -1194,20 +1195,6 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onSli
               <button type="button" onClick={() => stepHistory('redo')} disabled={history.future.length === 0 || working !== null} aria-label={t('redo')} title={`${t('redo')} (Ctrl+Shift+Z)`} className={TOOL}>
                 <Redo2 size={18} aria-hidden="true" />
               </button>
-              {(billing || wholeSlideSplit) && (
-                // Pisah ajaib: a flat slide splits whole (text, pictures, object); a layered one splits an object out.
-                <button type="button" onClick={() => {
-                  if (wholeSlideSplit) return void close(wholeSlideSplit)
-                  finishCrop()
-                  setDrawing(false)
-                  setSplitOpen(true)
-                }} disabled={working !== null || (!wholeSlideSplit && full)}
-                  aria-haspopup="dialog" title={t('split.button')}
-                  className={`${TOOL} gap-1.5 text-accent md:w-auto md:px-3 md:text-sm md:font-medium`}>
-                  <Sparkles size={17} aria-hidden="true" />
-                  <span className="max-md:sr-only">{t('split.button')}</span>
-                </button>
-              )}
               <button
                 type="button"
                 onClick={() => void save()}
@@ -1424,13 +1411,13 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onSli
                   ) : (
                     <div className="min-w-0 space-y-5">
                       {wide && <p className="text-sm leading-relaxed text-ink-muted">{t('selectLayerHint')}</p>}
-                      {!loaded.layered && !readOnly && onMagicLayers && (
+                      {wholeSlideSplit && (
                         <section className="relative overflow-hidden rounded-xl border border-accent/25 bg-[linear-gradient(135deg,var(--color-accent-soft),#fff_70%)] p-3.5">
                           <p className="text-sm font-semibold text-ink">{t('magicCtaTitle')}</p>
                           <p className="mt-1 text-xs leading-relaxed text-ink-muted">{t('magicCtaDescription')}</p>
                           <button
                             type="button"
-                            onClick={() => void close(onMagicLayers)}
+                            onClick={() => void close(wholeSlideSplit)}
                             className="mt-3 inline-flex min-h-10 items-center gap-2 rounded-lg bg-accent px-3.5 text-sm font-semibold text-white transition-colors hover:bg-accent-deep disabled:bg-zinc-200 disabled:text-ink-soft"
                           >
                             <Sparkles size={15} aria-hidden="true" />
