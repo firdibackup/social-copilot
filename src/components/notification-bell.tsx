@@ -147,7 +147,7 @@ export function NotificationBell() {
   const visibleItems = filter === 'unread' ? feed.items.filter((item) => item.unread) : feed.items
 
   return (
-    <div ref={root} className="relative">
+    <div data-tour="notifikasi" ref={root} className="relative">
       <button
         type="button"
         aria-label={label}

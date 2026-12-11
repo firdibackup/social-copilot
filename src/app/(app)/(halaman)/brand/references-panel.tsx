@@ -66,7 +66,7 @@ export function ReferencesPanel({ references, instagramUsername, labelCredits }:
   const permalinks = new Set(references.map((reference) => reference.permalink).filter(Boolean))
 
   return (
-    <section aria-labelledby="referensi-desain" className="space-y-4">
+    <section data-tour="referensi" aria-labelledby="referensi-desain" className="space-y-4">
       <div className="space-y-1">
         <h2 id="referensi-desain" className="text-lg font-semibold tracking-tight text-zinc-900">
           {t('referencesPanel.text1')}{' '}
@@ -137,7 +137,7 @@ export function AddReferences({ room, permalinks, instagramUsername, labelCredit
             }
           }}
         />
-        <button
+        <button data-tour="ref-grid"
           type="button"
           onClick={() => gridInput.current?.click()}
           disabled={room <= 0}
@@ -147,7 +147,7 @@ export function AddReferences({ room, permalinks, instagramUsername, labelCredit
           <Grid2x2 size={16} aria-hidden="true" />
           {t('referencesPanel.text5')}</button>
         {instagramUsername && (
-          <button
+          <button data-tour="ref-akun"
             type="button"
             onClick={() => setPicker(picker === 'instagram' ? null : 'instagram')}
             aria-expanded={picker === 'instagram'}
@@ -156,7 +156,7 @@ export function AddReferences({ room, permalinks, instagramUsername, labelCredit
             {t('referencesPanel.fromAccount', { username: instagramUsername })}
           </button>
         )}
-        <button
+        <button data-tour="ref-akun"
           type="button"
           onClick={() => setPicker(picker === 'other' ? null : 'other')}
           disabled={room <= 0}
@@ -341,7 +341,7 @@ function UploadReferences({ disabled }: { disabled: boolean }) {
           if (files.length > 0) void upload(files)
         }}
       />
-      <button
+      <button data-tour="ref-unggah"
         type="button"
         onClick={() => inputRef.current?.click()}
         disabled={disabled || progress !== null}

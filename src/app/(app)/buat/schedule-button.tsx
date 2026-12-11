@@ -103,7 +103,7 @@ export function ScheduleButton({ post, caption, assetIds, slot, queue, disabled 
   }
 
   return (
-    <div className="ml-auto flex flex-col items-end gap-1.5">
+    <div data-tour="jadwalkan" className="ml-auto flex flex-col items-end gap-1.5">
       <div className="flex h-10">
         <button
           type="button"

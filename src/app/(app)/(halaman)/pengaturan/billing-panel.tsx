@@ -232,7 +232,7 @@ export function BillingPanel(props: Props) {
     })
   }
 
-  return <section id="paket" aria-labelledby="paket-heading" className="scroll-mt-6 space-y-4">
+  return <section data-tour="paket" id="paket" aria-labelledby="paket-heading" className="scroll-mt-6 space-y-4">
     <h2 id="paket-heading" className="text-lg font-semibold text-ink">{t('billing_panel.planCredits')}</h2>
     {props.syncError && <Notice tone="warning">{t('billing_panel.couldnTCheckTheLatestPaymentStatus')}</Notice>}
     {failedFulfillment && <Notice tone="warning">{t('billing_panel.yourUpgradePaymentWasReceivedButThe')} {failedFulfillment.id} {t('billing_panel.toResolveThis')}</Notice>}
@@ -252,15 +252,15 @@ export function BillingPanel(props: Props) {
           <p className="text-xs text-ink-muted">{period.end < period.activeUntil ? t('billing_panel.quotaRenewsOn', { v0: date(period.end) }) : t('billing_panel.quotaIsValidUntil', { v0: date(period.end) })} {t('billing_panel.unusedQuotaDoesnTRollOverTo')}</p>
         </div>}
         <div className="flex flex-wrap gap-2">
-          {period ? <button ref={trigger} onClick={() => open('renew')} className={PRIMARY}><CreditCard size={16} aria-hidden="true" />{t('billing_panel.renew')}</button>
-            : <Link href="/langganan" className={PRIMARY}><CreditCard size={16} aria-hidden="true" />{payments.some((payment) => payment.status === 'paid') ? t('billing_panel.reactivate') : t('billing_panel.chooseAPlan')}</Link>}
+          {period ? <button data-tour="paket-cta" ref={trigger} onClick={() => open('renew')} className={PRIMARY}><CreditCard size={16} aria-hidden="true" />{t('billing_panel.renew')}</button>
+            : <Link data-tour="paket-cta" href="/langganan" className={PRIMARY}><CreditCard size={16} aria-hidden="true" />{payments.some((payment) => payment.status === 'paid') ? t('billing_panel.reactivate') : t('billing_panel.chooseAPlan')}</Link>}
           {!!upgradePlans.length && <button onClick={() => open('upgrade')} className={BUTTON}>{t('billing_panel.upgradePlan')}<ArrowUpRight size={16} aria-hidden="true" /></button>}
           {waiting && <button onClick={() => open('status')} className={BUTTON}>{t('billing_panel.pendingPayment')}</button>}
         </div>
         {!enabled && <p className="text-sm text-ink-muted">{t('billing_panel.paymentsArenTEnabledYetAccessYou')}</p>}
         {period?.plan?.prioritySupport && catalog.supportUrl && <a href={catalog.supportUrl} target="_blank" rel="noreferrer" className="inline-block text-sm font-medium text-primary underline underline-offset-4">{t('billing_panel.prioritySupport')} {catalog.supportHours || t('billing_panel.contactTheTeam')}</a>}
       </div>
-      <details className="border-t border-hairline px-5 py-4 sm:px-6"><summary className="cursor-pointer text-sm font-medium text-ink">{t('billing_panel.creditDetailsFeatureRates')}</summary>
+      <details data-tour="kredit-detail" className="border-t border-hairline px-5 py-4 sm:px-6"><summary className="cursor-pointer text-sm font-medium text-ink">{t('billing_panel.creditDetailsFeatureRates')}</summary>
         <div className="mt-4 space-y-4 text-sm text-ink-muted">
           {period && usage && <p>{t('billing_panel.period')} {date(period.start)}–{date(period.end)} {t('billing_panel.quota')} {number(usage.credits)} {t('billing_panel.credits2')}</p>}
           <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-2">

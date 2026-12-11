@@ -72,7 +72,7 @@ export function FindIdeasButton() {
 
   return (
     <div className="flex flex-col items-end">
-      <button
+      <button data-tour="cari-ide"
         ref={button}
         type="button"
         disabled={pending}

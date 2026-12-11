@@ -155,13 +155,13 @@ export async function CalendarView({ searchParams }: { searchParams: Promise<Sea
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <nav aria-label={t('page.view')} className="inline-flex rounded-[10px] bg-zinc-100 p-1 text-sm">
+          <nav data-tour="kalender-tampilan" aria-label={t('page.view')} className="inline-flex rounded-[10px] bg-zinc-100 p-1 text-sm">
             <ViewLink href="/kalender" active={view === 'bulan'} label={t('page.month')} />
             <ViewLink href="/kalender?tampilan=minggu" active={view === 'minggu'} label={t('page.week')} />
             <ViewLink href="/kalender?tampilan=daftar" active={view === 'daftar'} label={t('page.list')} />
           </nav>
           {schedule && <SlotsButton slots={schedule.slots} isDefault={!schedule.isCustom} />}
-          <Link
+          <Link data-tour="post-baru"
             href="/buat"
             className="btn-signature inline-flex min-h-11 items-center gap-1.5 rounded-[10px] px-3.5 text-sm font-semibold whitespace-nowrap"
           >

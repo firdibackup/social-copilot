@@ -404,7 +404,7 @@ function ToolCallIndicator({ tool }: { tool: string | null }) {
 function SuggestedPrompts({ suggestions, onPick }: { suggestions: string[]; onPick: (text: string) => void }) {
   const t = useTranslations('mimo.chat')
   return (
-    <div className="flex flex-wrap gap-1.5" aria-label={t('suggestions')}>
+    <div data-tour="mimo-saran" className="flex flex-wrap gap-1.5" aria-label={t('suggestions')}>
       {suggestions.map((suggestion) => (
         <button
           key={suggestion}

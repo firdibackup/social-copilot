@@ -125,7 +125,7 @@ export function ChatComposer({ busy, deepSearch, researchDaily, onToggleDeepSear
   }
 
   return (
-    <div className="space-y-2">
+    <div data-tour="mimo-tulis" className="space-y-2">
       <div className="flex items-end gap-2.5">
       {/* Mimo listens beside the box: its face follows what is typed, and it cheers when the message goes. */}
       <MimoMascot size={40} composer mood={busy ? 'thinking' : 'idle'} className="mb-1 shrink-0" />

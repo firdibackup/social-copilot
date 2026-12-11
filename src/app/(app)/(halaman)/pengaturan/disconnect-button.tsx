@@ -31,7 +31,7 @@ export function InstagramDisconnectButton({ username, scheduledCount }: Instagra
 
   return (
     <>
-      <button type="button" onClick={() => dialog.current?.showModal()} className={BUTTON}>
+      <button data-tour="ig-putuskan" type="button" onClick={() => dialog.current?.showModal()} className={BUTTON}>
         {t('disconnect_button.disconnect')}</button>
       <dialog
         ref={dialog}
