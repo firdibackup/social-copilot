@@ -1,9 +1,8 @@
 import type { Locale } from '@/i18n/locale-config'
 import enArticles from '@/content/panduan/en.json'
 import idArticles from '@/content/panduan/id.json'
-import imageSizes from '@/content/panduan/images.json'
 import collections from '@/content/panduan/koleksi.json'
-import { tourHref, tourSlugs } from './tours'
+import { pageTourMenu, tourHref, tourSlugs } from './tours'
 
 /**
  * Panduan (/panduan): the help center's articles and the in-app tour, written by the team in the shared folder and
@@ -67,16 +66,7 @@ export function findGuideArticleBySlug(locale: Locale, slug: string): GuideArtic
   return ARTICLES[locale].find((article) => article.slug === slug) ?? null
 }
 
-const SIZES: Record<string, { width: number; height: number }> = imageSizes
-
-/** A step's synced screenshot: the English one (`1-en.png`) when there is one for English, else the shared one. */
-export function guideImage(path: string | undefined, locale: Locale): { src: string; width: number; height: number } | null {
-  if (!path) return null
-  const english = path.replace(/\.png$/, '-en.png')
-  const key = locale === 'en' && SIZES[english] ? english : path
-  const size = SIZES[key]
-  return size ? { src: `/panduan/${key.replace(/\.png$/, '.webp')}`, ...size } : null
-}
+export { guideImage } from './panduan-images'
 
 /** **bold** spans of a step's text, for rendering without HTML. An unclosed ** stays as written. */
 export const plainText = (text: string) => text.replace(/\*\*(.+?)\*\*/g, '$1')
@@ -134,7 +124,9 @@ const escape = (word: string) => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 /** The guide's tours in article order, with the article's title, for the app's tour menu. */
 export function tourMenu(locale: Locale): { slug: string; title: string; href: string }[] {
   const slugs = new Set(tourSlugs())
-  return guideArticles(locale)
+  const articles = guideArticles(locale)
     .filter((article) => slugs.has(article.slug))
     .map((article) => ({ slug: article.slug, title: article.title, href: tourHref(article.slug) as string }))
+  // The page tours (e.g. all of Buat) right after the app tour, which is the first article.
+  return [...articles.slice(0, 1), ...pageTourMenu(locale), ...articles.slice(1)]
 }

@@ -7,8 +7,9 @@ export interface TourRect {
 }
 
 /** Steps whose element is on screen; a step without a target (a card in the middle) always stays. */
-export function visibleTourSteps<T extends { target: string }>(steps: T[], onScreen: (target: string) => boolean): T[] {
-  return steps.filter((step) => step.target === '' || onScreen(step.target))
+export function visibleTourSteps<T extends { target: string; image?: string }>(steps: T[], onScreen: (target: string) => boolean): T[] {
+  // A step with a picture still explains without its element (e.g. Story before there is a post): in the middle.
+  return steps.flatMap((step) => (step.target === '' || onScreen(step.target) ? [step] : step.image ? [{ ...step, target: '' }] : []))
 }
 
 const MARGIN = 16

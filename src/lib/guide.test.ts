@@ -3,7 +3,7 @@ import collections from '@/content/panduan/koleksi.json'
 import {
   findGuideArticleBySlug, guideArticles, guideCollections, guideImage, guideSearchIndex, searchGuide, tourMenu,
 } from './guide'
-import { APP_TOUR, findTour, inlineParts, TOUR_HREF, tourHref, tourSlugs } from './tours'
+import { APP_TOUR, findTour, inlineParts, pageTourMenu, TOUR_HREF, tourHref, tourSlugs } from './tours'
 
 describe('guide content', () => {
   it('has every article in both languages, in a known collection, with related links that exist', () => {
@@ -20,7 +20,8 @@ describe('guide content', () => {
 
   it('has one tour per article that has a page in the app, the same in both languages', () => {
     for (const slug of tourSlugs()) {
-      expect(findGuideArticleBySlug('id', slug), slug).not.toBeNull()
+      const pageTour = pageTourMenu('id').some((tour) => tour.slug === slug)
+      expect(pageTour || findGuideArticleBySlug('id', slug) !== null, slug).toBe(true)
       const [id, en] = [findTour(slug, 'id'), findTour(slug, 'en')]
       expect(id?.page, slug).toMatch(/^\/[a-z]/)
       expect(id!.steps.length, slug).toBeGreaterThan(1)
@@ -38,7 +39,9 @@ describe('guide content', () => {
     expect(tourHref('isi-brand-kit')).toBe('/brand?tab=visual&tur=isi-brand-kit')
     expect(tourHref('hubungkan-instagram')).toBe('/pengaturan?tur=hubungkan-instagram')
     const menu = tourMenu('en')
-    expect(menu.map((m) => m.slug)).toEqual(guideArticles('en').map((a) => a.slug).filter((slug) => tourSlugs().includes(slug)))
+    const articles = guideArticles('en').map((a) => a.slug).filter((slug) => tourSlugs().includes(slug))
+    expect(menu.map((m) => m.slug)).toEqual([articles[0], 'buat-konten', ...articles.slice(1)])
+    expect(menu[1]).toEqual({ slug: 'buat-konten', title: 'Get to know the Create page', href: '/buat?tur=buat-konten' })
     expect(menu[0]).toEqual({ slug: APP_TOUR, title: findGuideArticleBySlug('en', APP_TOUR)!.title, href: TOUR_HREF })
   })
 

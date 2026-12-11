@@ -2,7 +2,8 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { NAV_ITEMS, tourTarget } from '@/components/nav-items'
-import { findTour, tourSlugs } from './tours'
+import { guideImage } from './panduan-images'
+import { findTour, firstVisitTour, tourSlugs } from './tours'
 
 const files = (dir: string): string[] => readdirSync(dir).flatMap((name) => {
   const path = join(dir, name)
@@ -20,5 +21,21 @@ describe('tours', () => {
         if (step.target) expect(marked.has(step.target), `${slug}: ${step.target}`).toBe(true)
       }
     }
+  })
+
+  it('show only pictures that were synced, in both languages', () => {
+    for (const slug of tourSlugs()) {
+      for (const locale of ['id', 'en'] as const) {
+        for (const step of findTour(slug, locale)!.steps) {
+          if (step.image) expect(guideImage(step.image, locale), `${slug}: ${step.image}`).not.toBeNull()
+        }
+      }
+    }
+  })
+
+  it('start a page tour on its first visit, only for pages that have one', () => {
+    expect(findTour(firstVisitTour('/buat'), 'id')?.page).toBe('/buat')
+    expect(firstVisitTour('/pengaturan')).toBeNull()
+    expect(firstVisitTour('toString')).toBeNull()
   })
 })

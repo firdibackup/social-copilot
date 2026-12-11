@@ -1,0 +1,187 @@
+{
+  "buat-konten": {
+    "page": "/buat",
+    "title": {
+      "id": "Kenali halaman Buat",
+      "en": "Get to know the Create page"
+    },
+    "id": [
+      {
+        "target": "",
+        "title": "Selamat datang di Buat",
+        "body": "Di sini kamu membuat konten carousel dari nol: cari ide, tulis topik, atur teks dan logo, pilih platform, lalu rapikan desainnya. Ikuti langkahnya satu per satu."
+      },
+      {
+        "target": "cari-ide",
+        "title": "Belum punya ide? Cari ide",
+        "body": "Klik **Cari ide** untuk mendapat beberapa ide konten yang cocok dengan brand-mu. Pilih satu, Carousely menyiapkan skripnya.",
+        "image": "cari-ide-dan-skrip/2.png",
+        "alt": "Daftar ide konten dari tombol Cari ide"
+      },
+      {
+        "target": "topik",
+        "title": "Konten baru: tulis apa saja",
+        "body": "Tulis topik, instruksi, atau poin yang kamu mau, sepanjang apa pun. Mau pakai foto atau tangkapan layar? **Tempel** gambar dengan Ctrl/⌘+V di kolom ini, atau klik ikon gambar.",
+        "image": "tur-buat-konten/tempel-gambar.png",
+        "alt": "Kolom topik berisi instruksi dan gambar yang ditempel"
+      },
+      {
+        "target": "kepadatan",
+        "title": "Atur banyaknya teks",
+        "body": "Pilih **Teks** sesuai isi konten: **Padat** untuk kalimat pendek, **Ringkas**, **Seimbang**, sampai **Lengkap** untuk penjelasan yang lebih panjang.",
+        "image": "tur-buat-konten/kepadatan.png",
+        "alt": "Pilihan Teks: Padat, Ringkas, Seimbang, Lengkap"
+      },
+      {
+        "target": "logo",
+        "title": "Pakai logo atau tidak",
+        "body": "Centang **Logo** supaya logo brand ikut di desain, atau kosongkan kalau tidak perlu. Pilihan ini muncul setelah kamu mengunggah logo di **Brand**.",
+        "image": "tur-buat-konten/logo.png",
+        "alt": "Kotak centang Logo di samping pilihan Teks"
+      },
+      {
+        "target": "platform",
+        "title": "Instagram dan Threads, terpisah atau barengan",
+        "body": "Carousely membuat isi yang berbeda untuk **Instagram** (carousel) dan **Threads** (utas teks). Buka tab-nya untuk melihat dan mengedit masing-masing, atau biarkan keduanya jalan barengan dari satu topik.",
+        "image": "tur-buat-konten/platform.png",
+        "alt": "Tab Instagram dan Threads di atas pratinjau"
+      },
+      {
+        "target": "pilih-platform",
+        "title": "Terbit di mana saja, termasuk Story",
+        "body": "Setelah konten jadi, klik ikon ini untuk memilih tempat terbit: **Instagram**, **Story 9:16**, dan **Threads**. Nyalakan yang kamu mau, semuanya terbit sekaligus.",
+        "image": "tur-buat-konten/terbit.png",
+        "alt": "Jendela Pilih platform dengan Instagram, Story, dan Threads"
+      },
+      {
+        "target": "edit-desain",
+        "title": "Edit desain",
+        "body": "Klik ikon ini di samping slide untuk membuka editor: ganti teks, warna, gambar, dan posisi.",
+        "image": "edit-slide-dan-pisah-ajaib/2.png",
+        "alt": "Ikon Edit desain di samping slide"
+      },
+      {
+        "target": "",
+        "title": "Mau ubah teks di gambar? Pisahkan dulu",
+        "body": "Teks di slide harus **dipisahkan** dari gambarnya dulu supaya bisa diklik dan diedit. Carousely biasanya melakukannya otomatis setelah konten dibuat. Kalau teks belum bisa diklik, buka **Edit desain** lalu klik **Pisah ajaib** di panel kanan.",
+        "image": "tur-buat-konten/pisah-ajaib.png",
+        "alt": "Tombol Pisah ajaib di panel kanan editor"
+      },
+      {
+        "target": "acuan",
+        "title": "Acuan: contoh gaya desain",
+        "body": "Acuan adalah contoh desain yang ditiru gayanya. Ambil dari **akun Instagram**, **Galeri template Carousely**, **unggah** gambar sendiri, atau **grid** feed.",
+        "image": "pilih-acuan-di-buat/6.png",
+        "alt": "Panel Acuan desain dengan pilihan unggah, grid, akun Instagram, dan galeri template"
+      },
+      {
+        "target": "acuan-galeri",
+        "title": "Saran: mulai dari 1 template",
+        "body": "Paling mudah, buka **Galeri template Carousely** dan pilih **satu** template saja. Hasilnya konsisten. Kalau memakai beberapa acuan, atur **Cara memakai** ke **Satu saja**.",
+        "image": "pilih-acuan-di-buat/5.png",
+        "alt": "Galeri template Carousely"
+      },
+      {
+        "target": "acuan-tambah",
+        "title": "Dari grid feed",
+        "body": "Punya feed yang rapi seperti ini? Unggah tangkapan layar **grid**-nya lewat **Unggah, grid, atau akun Instagram**. Carousely membaca gaya seluruh grid dan memakainya untuk konten berikutnya.",
+        "image": "tur-buat-konten/grid.png",
+        "alt": "Contoh grid feed Instagram 3 kali 3"
+      },
+      {
+        "target": "",
+        "title": "Siap membuat",
+        "body": "Kirim topikmu, periksa hasilnya, lalu **Jadwalkan** atau terbitkan. Tur ini bisa diulang kapan saja dari ikon kompas di kanan atas."
+      }
+    ],
+    "en": [
+      {
+        "target": "",
+        "title": "Welcome to Create",
+        "body": "This is where you make a carousel from scratch: find an idea, write a topic, set the text and logo, pick platforms, then polish the design. Follow along step by step."
+      },
+      {
+        "target": "cari-ide",
+        "title": "No idea yet? Find ideas",
+        "body": "Click **Find ideas** for a few content ideas that fit your brand. Pick one and Carousely prepares the script.",
+        "image": "cari-ide-dan-skrip/2.png",
+        "alt": "Content ideas from the Find ideas button"
+      },
+      {
+        "target": "topik",
+        "title": "New content: write anything",
+        "body": "Write a topic, instructions, or the points you want, any length. Want a photo or screenshot in it? **Paste** an image with Ctrl/⌘+V in this box, or click the image icon.",
+        "image": "tur-buat-konten/tempel-gambar.png",
+        "alt": "The topic box with instructions and a pasted image"
+      },
+      {
+        "target": "kepadatan",
+        "title": "Set how much text",
+        "body": "Pick **Text** to fit the content: **Compact** for short lines, **Concise**, **Balanced**, up to **Detailed** for longer explanations.",
+        "image": "tur-buat-konten/kepadatan.png",
+        "alt": "Text options: Compact, Concise, Balanced, Detailed"
+      },
+      {
+        "target": "logo",
+        "title": "Logo or no logo",
+        "body": "Tick **Logo** to put your brand logo on the design, or leave it off. This appears once you upload a logo in **Brand**.",
+        "image": "tur-buat-konten/logo.png",
+        "alt": "The Logo checkbox next to the Text option"
+      },
+      {
+        "target": "platform",
+        "title": "Instagram and Threads, separate or together",
+        "body": "Carousely writes different content for **Instagram** (a carousel) and **Threads** (a text thread). Open each tab to view and edit it, or let both run together from one topic.",
+        "image": "tur-buat-konten/platform.png",
+        "alt": "Instagram and Threads tabs above the preview"
+      },
+      {
+        "target": "pilih-platform",
+        "title": "Publish anywhere, Story included",
+        "body": "Once the content is ready, click this icon to choose where it goes: **Instagram**, **Story 9:16** and **Threads**. Turn on the ones you want and they publish together.",
+        "image": "tur-buat-konten/terbit.png",
+        "alt": "The Choose platforms window with Instagram, Story and Threads"
+      },
+      {
+        "target": "edit-desain",
+        "title": "Edit design",
+        "body": "Click this icon next to a slide to open the editor: change text, colors, pictures and positions.",
+        "image": "edit-slide-dan-pisah-ajaib/2.png",
+        "alt": "The Edit design icon next to a slide"
+      },
+      {
+        "target": "",
+        "title": "Want to change text in the picture? Split it first",
+        "body": "Slide text must be **split** from the picture before you can click and edit it. Carousely usually does this on its own after making the content. If the text still can't be clicked, open **Edit design** and click **Magic split** in the right panel.",
+        "image": "tur-buat-konten/pisah-ajaib.png",
+        "alt": "The Magic split button in the editor's right panel"
+      },
+      {
+        "target": "acuan",
+        "title": "References: style examples",
+        "body": "A reference is a design whose style gets copied. Take one from an **Instagram account**, the **Carousely template gallery**, an **upload** of your own, or a feed **grid**.",
+        "image": "pilih-acuan-di-buat/6.png",
+        "alt": "The Design references panel with upload, grid, Instagram account and template gallery"
+      },
+      {
+        "target": "acuan-galeri",
+        "title": "Tip: start with 1 template",
+        "body": "The easiest start: open the **Carousely template gallery** and pick **one** template. The results stay consistent. With several references, set **How to use them** to **Just one**.",
+        "image": "pilih-acuan-di-buat/5.png",
+        "alt": "The Carousely template gallery"
+      },
+      {
+        "target": "acuan-tambah",
+        "title": "From a feed grid",
+        "body": "Have a tidy feed like this? Upload a screenshot of the **grid** with **Upload, grid or an Instagram account**. Carousely reads the style of the whole grid and uses it for your next content.",
+        "image": "tur-buat-konten/grid.png",
+        "alt": "An example 3 by 3 Instagram feed grid"
+      },
+      {
+        "target": "",
+        "title": "Ready to create",
+        "body": "Send your topic, check the result, then **Schedule** or publish it. Replay this tour any time from the compass icon at the top right."
+      }
+    ]
+  }
+}
