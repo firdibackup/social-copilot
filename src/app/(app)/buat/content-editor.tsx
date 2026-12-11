@@ -669,7 +669,7 @@ export function ContentEditor({
           ))}
         </select>
       </label>
-      <AcuanChip summary={acuanSummary} className="lg:hidden"><AcuanPoolPanel {...acuanProps} /></AcuanChip>
+      <AcuanChip summary={acuanSummary} className="lg:hidden" tour="acuan"><AcuanPoolPanel {...acuanProps} /></AcuanChip>
       <label
         data-tour="kepadatan"
         className={CHIP}

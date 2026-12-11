@@ -437,11 +437,11 @@
   },
   "tur-analitik/ringkasan.png": {
     "width": 672,
-    "height": 342
+    "height": 366
   },
   "tur-analitik/tabel.png": {
     "width": 689,
-    "height": 274
+    "height": 298
   },
   "tur-aset/hasil-ai.png": {
     "width": 568,
@@ -519,6 +519,38 @@
     "width": 700,
     "height": 190
   },
+  "tur-buat-konten/acuan-en.png": {
+    "width": 595,
+    "height": 591
+  },
+  "tur-buat-konten/acuan-galeri-en.png": {
+    "width": 824,
+    "height": 480
+  },
+  "tur-buat-konten/acuan-galeri.png": {
+    "width": 824,
+    "height": 480
+  },
+  "tur-buat-konten/acuan.png": {
+    "width": 595,
+    "height": 559
+  },
+  "tur-buat-konten/cari-ide-en.png": {
+    "width": 824,
+    "height": 480
+  },
+  "tur-buat-konten/cari-ide.png": {
+    "width": 824,
+    "height": 480
+  },
+  "tur-buat-konten/edit-desain-en.png": {
+    "width": 824,
+    "height": 480
+  },
+  "tur-buat-konten/edit-desain.png": {
+    "width": 824,
+    "height": 480
+  },
   "tur-buat-konten/grid.png": {
     "width": 1199,
     "height": 1499
@@ -535,9 +567,13 @@
     "width": 316,
     "height": 190
   },
+  "tur-buat-konten/platform-en.png": {
+    "width": 824,
+    "height": 480
+  },
   "tur-buat-konten/platform.png": {
-    "width": 1144,
-    "height": 528
+    "width": 824,
+    "height": 480
   },
   "tur-buat-konten/tempel-gambar.png": {
     "width": 491,
@@ -573,7 +609,7 @@
   },
   "tur-mimo/analitik.png": {
     "width": 468,
-    "height": 336
+    "height": 360
   },
   "tur-mimo/intel.png": {
     "width": 824,

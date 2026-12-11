@@ -37,9 +37,13 @@ export function tourPlacement(
   viewport: { width: number; height: number },
 ): { top: number; left: number } | null {
   if (card.width === 0 || viewport.width === 0) return null
-  const clampLeft = (left: number) => Math.min(Math.max(left, MARGIN), viewport.width - card.width - MARGIN)
-  const clampTop = (top: number) => Math.min(Math.max(top, MARGIN), viewport.height - card.height - MARGIN)
-  if (!hole) return { top: clampTop((viewport.height - card.height) / 2), left: clampLeft((viewport.width - card.width) / 2) }
+  // MARGIN wins over the far edge: a card taller than the screen starts at its top (and scrolls inside).
+  const clampLeft = (left: number) => Math.max(MARGIN, Math.min(left, viewport.width - card.width - MARGIN))
+  const clampTop = (top: number) => Math.max(MARGIN, Math.min(top, viewport.height - card.height - MARGIN))
+  const centred = { top: clampTop((viewport.height - card.height) / 2), left: clampLeft((viewport.width - card.width) / 2) }
+  // An element still off screen (its page scrolling to it, or pushed down by something loading above it): a side
+  // "above" it would be below the screen's edge, so the card waits in the middle until it is measured in view.
+  if (!hole || hole.top >= viewport.height || hole.top + hole.height <= 0) return centred
   const right = hole.left + hole.width
   const bottom = hole.top + hole.height
   const middleY = clampTop(hole.top + hole.height / 2 - card.height / 2)
@@ -51,9 +55,58 @@ export function tourPlacement(
     left: hole.left - GAP - card.width >= MARGIN && { top: middleY, left: hole.left - GAP - card.width },
   }
   const order = right < viewport.width / 3 ? (['right', 'below', 'above', 'left'] as const) : (['below', 'above', 'right', 'left'] as const)
-  for (const side of order) if (sides[side]) return sides[side]
+  for (const side of order) {
+    const place = sides[side]
+    if (place) return { top: clampTop(place.top), left: clampLeft(place.left) }
+  }
   // Nowhere beside it fits: the bottom of the screen, over whatever is there.
-  return { top: viewport.height - card.height - MARGIN, left: middleX }
+  return { top: clampTop(viewport.height - card.height - MARGIN), left: middleX }
+}
+
+/** A horizontal strip of the screen, e.g. what a phone's bottom sheet leaves above it. */
+export interface TourBand {
+  top: number
+  bottom: number
+}
+
+/** How much of the element's height shows inside the band, 0 to 1. */
+export function visibleShare(rect: TourRect, band: TourBand): number {
+  if (rect.height <= 0) return 0
+  return Math.max(0, Math.min(rect.top + rect.height, band.bottom) - Math.max(rect.top, band.top)) / rect.height
+}
+
+/** How far to scroll so the element sits in the band: centred when it fits, its top at the band's top when it doesn't. */
+export function scrollIntoBand(rect: TourRect, band: TourBand): number {
+  const room = band.bottom - band.top
+  return rect.top - (rect.height <= room ? band.top + (room - rect.height) / 2 : band.top)
+}
+
+/** The page's scrolling column: where it shows on screen and how far it can still scroll. */
+export interface TourColumn {
+  top: number
+  bottom: number
+  scrollTop: number
+  maxScroll: number
+}
+
+/**
+ * Where a phone's sheet goes and how far the element's column scrolls: of the sheet at the bottom (the element in the
+ * room above it) and at the top (the element below it), the one that shows more of the element, the bottom on a tie.
+ * The column can only scroll so far, so a bar stuck to the bottom of the page, or the end of a page, takes the top.
+ */
+export function phoneSheet(rect: TourRect, column: TourColumn, viewportHeight: number, sheetHeight: number): { side: 'bottom' | 'top'; by: number } {
+  const bands = {
+    bottom: { top: column.top + 12, bottom: Math.min(column.bottom, viewportHeight - sheetHeight) - 12 },
+    top: { top: Math.max(column.top, sheetHeight) + 12, bottom: column.bottom - 12 },
+  }
+  const [below, above] = (['bottom', 'top'] as const).map((side) => {
+    const band = bands[side]
+    const by = Math.min(Math.max(scrollIntoBand(rect, band), -column.scrollTop), column.maxScroll - column.scrollTop)
+    // Field by field: a DOMRect's are getters, which a spread drops.
+    return { side, by, seen: visibleShare({ top: rect.top - by, left: rect.left, width: rect.width, height: rect.height }, band) }
+  })
+  const best = above.seen > below.seen ? above : below
+  return { side: best.side, by: best.by }
 }
 
 /** How long a tour still waits once some of its page's elements showed: the rest stream in with them. */

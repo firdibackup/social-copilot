@@ -277,13 +277,14 @@ export function GroupOption({ selected, onClick, group }: { selected: boolean; o
 const CHIP = 'inline-flex items-center gap-1.5 rounded-lg border border-hairline bg-zinc-50 px-2 py-1 text-xs text-ink-muted'
 
 /** A composer chip that opens an Acuan panel in a dialog: Mimo, and Buat on a narrow screen. */
-export function AcuanChip({ summary, className = '', children }: { summary: string; className?: string; children: ReactNode }) {
+/** `tour`: the chip's data-tour (Buat's "acuan" step points at it on a phone, where the panel is behind it). */
+export function AcuanChip({ summary, className = '', tour, children }: { summary: string; className?: string; tour?: string; children: ReactNode }) {
   const t = useTranslations('editor.acuan')
   const dialogRef = useRef<HTMLDialogElement>(null)
   const [open, setOpen] = useState(false)
   return (
     <>
-      <button type="button" onClick={() => { setOpen(true); dialogRef.current?.showModal() }} className={`${CHIP} hover:bg-zinc-100 ${className}`}>
+      <button data-tour={tour} type="button" onClick={() => { setOpen(true); dialogRef.current?.showModal() }} className={`${CHIP} hover:bg-zinc-100 ${className}`}>
         {t('chip')} <span className="max-w-48 truncate font-medium text-ink">{summary}</span>
         <ChevronDown size={12} aria-hidden="true" />
       </button>

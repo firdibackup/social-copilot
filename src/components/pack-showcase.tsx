@@ -46,7 +46,8 @@ export function PackShowcase({ designStyle, templatePack, onChange }: PackShowca
 
   return (
     <div className="@container space-y-4">
-      <div role="radiogroup" aria-label={t('showcase.styles')} className="flex flex-wrap gap-2">
+      {/* The Brand tour's style step points at the styles: the packs below can be taller than the screen. */}
+      <div data-tour="brand-gaya" role="radiogroup" aria-label={t('showcase.styles')} className="flex flex-wrap gap-2">
         {DESIGN_STYLE_IDS.map((id) => {
           const selected = designStyle === id
           return (
