@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { NextRequest } from 'next/server'
-import { proxy } from './proxy'
+import { config, proxy } from './proxy'
 
 const session = vi.hoisted(() => ({ userId: null as string | null, email: 'pengguna@example.com' }))
 
@@ -90,5 +90,14 @@ describe('proxy', () => {
 
   it('still sends visitors without a session from the admin pages to sign in', async () => {
     expect((await visit('/admin')).headers.get('location')).toBe(`${ORIGIN}/masuk?next=%2Fadmin`)
+  })
+
+  it('never runs for static images or the tour videos, so they load without a session round trip', () => {
+    // Next anchors the matcher source at both ends.
+    const runs = (path: string) => config.matcher.some((source) => new RegExp(`^${source}$`).test(path))
+    for (const path of ['/panduan/tur-brand/pembuka.webp', '/panduan-anim/brand-label.webm', '/panduan-anim/brand-label-en.mp4']) {
+      expect(runs(path), path).toBe(false)
+    }
+    expect(runs('/kalender')).toBe(true)
   })
 })
