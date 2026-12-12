@@ -33,8 +33,11 @@ const CHAT_IDLE_MS = 1_000
 /** A brand's writing reference is found once; the queue is rarely busy. */
 const EDITORIAL_IDLE_MS = 15_000
 const CHAT_SLOTS = 3
-/** Pisah ajaib made ahead for new slides, beside the slide slots so it never slows a post down; a split takes about a minute. */
-const LAYER_SLOTS = 2
+/**
+ * Pisah ajaib made ahead for new slides, beside the slide slots so it never slows a post down; a split takes 25–60 s.
+ * Slides now come in two waves of up to 5 at once, so 4 slots keep the last slide from waiting behind the others.
+ */
+const LAYER_SLOTS = 4
 
 let stopping = false
 const wakers = new Set<() => void>()
