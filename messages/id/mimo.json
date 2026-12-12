@@ -36,7 +36,7 @@
       },
       "scheduleWeek": {
         "title": "Jadwalkan minggu ini",
-        "description": "Di jam audiens kamu paling aktif",
+        "description": "Di jam post kamu paling ramai",
         "prompt": "Jadwalkan konten aku untuk minggu ini. Pakai jam posting terbaik dari analitik aku."
       }
     }

@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { ArrowRight, ArrowUpRight } from 'lucide-react'
 import { JsonLd } from '@/components/json-ld'
 import landing from '@/components/landing/landing.module.css'
 import { blogCategories, livePosts, PAGE_SIZE, type BlogCategory, type PostSummary } from '@/lib/blog'
@@ -15,6 +16,15 @@ import styles from './blog.module.css'
 export const BLOG_COPY = {
   name: 'Blog Carousely',
   heading: 'Blog Carousely',
+  listHeading: 'Ide dan cara membuat konten Instagram untuk usahamu',
+  listLead: 'Panduan praktis soal carousel, jadwal posting, dan ide konten untuk UMKM dan kreator di Indonesia.',
+  categoryEyebrow: 'Kategori',
+  count: (n: number) => `${n} artikel`,
+  latest: 'Artikel terbaru',
+  latestNote: 'Diurutkan dari yang terbaru',
+  readMore: 'Baca artikel',
+  homeHeading: 'Dari Blog Carousely',
+  homeLink: 'Lihat semua artikel',
   description: 'Tips konten Instagram untuk UMKM dan kreator: carousel, ide konten, jadwal posting, dan cara membaca hasilnya.',
   home: 'Beranda',
   blog: 'Blog',
@@ -31,10 +41,10 @@ export const BLOG_COPY = {
   onThisPage: 'Daftar isi',
   related: 'Artikel terkait',
   authorName: 'Tim Carousely',
-  authorBio: 'Tim di balik Carousely, aplikasi untuk merencanakan, membuat, dan menjadwalkan konten Instagram. Kami menulis dari pengalaman membantu UMKM dan kreator mengelola konten.',
-  ctaTitle: 'Coba Carousely gratis',
-  ctaText: 'Buat carousel Instagram dari ide sampai jadwal posting, dalam satu aplikasi.',
-  ctaButton: 'Daftar gratis',
+  authorBio: 'Tim Carousely menulis panduan praktis seputar konten Instagram untuk UMKM dan kreator.',
+  ctaTitle: 'Buat carousel pertamamu dari ide, bukan dari halaman kosong.',
+  ctaText: 'Buat carousel Instagram dari ide sampai jadwal posting, dalam satu aplikasi. 3 kredit gratis, tanpa kartu kredit.',
+  ctaButton: 'Coba Carousely gratis',
   rss: 'Blog Carousely',
 } as const
 
@@ -44,9 +54,9 @@ export const blogAlternates = (canonical: string): Metadata['alternates'] => ({ 
 const dateFormat = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta' })
 export const formatDate = (date: Date) => dateFormat.format(date)
 
-export function Crumbs({ items }: { items: { name: string; href?: string }[] }) {
+export function Crumbs({ items, wide = false }: { items: { name: string; href?: string }[]; wide?: boolean }) {
   return (
-    <nav aria-label={BLOG_COPY.breadcrumb} className={landing.crumbs}>
+    <nav aria-label={BLOG_COPY.breadcrumb} className={wide ? `${landing.crumbs} ${styles.crumbsWide}` : landing.crumbs}>
       <ol>{items.map((item) => <li key={item.name} aria-current={item.href ? undefined : 'page'}>{item.href ? <Link href={item.href}>{item.name}</Link> : item.name}</li>)}</ol>
     </nav>
   )
@@ -55,19 +65,63 @@ export function Crumbs({ items }: { items: { name: string; href?: string }[] }) 
 export function PostCard({ post, category, featured = false, headingLevel = 2 }: { post: PostSummary; category?: BlogCategory; featured?: boolean; headingLevel?: 2 | 3 }) {
   const Heading = headingLevel === 2 ? 'h2' : 'h3'
   const image = post.cover
-    ? imageTag({ src: post.cover.src, alt: post.cover.alt, width: post.cover.width, height: post.cover.height, widths: post.cover.widths }, { lcp: featured, sizes: featured ? '(min-width: 1000px) 600px, 100vw' : '(min-width: 1000px) 340px, (min-width: 760px) 50vw, 100vw' })
+    ? imageTag({ src: post.cover.src, alt: post.cover.alt, width: post.cover.width, height: post.cover.height, widths: post.cover.widths }, { lcp: featured, sizes: featured ? '(min-width: 1000px) 680px, 100vw' : '(min-width: 1000px) 380px, (min-width: 760px) 50vw, 100vw' })
     : ''
   return (
     <Link href={`/blog/${post.slug}`} className={styles.card}>
       {/* The image tag comes from imageTag, which escapes every attribute. */}
-      {image && <span dangerouslySetInnerHTML={{ __html: image }} style={{ display: 'contents' }} />}
+      {image && <span className={styles.cardImage} dangerouslySetInnerHTML={{ __html: image }} />}
       <span className={styles.cardBody}>
         {category && <span className={styles.pill}>{category.name}</span>}
         <Heading>{post.title}</Heading>
         {post.excerpt && <p>{post.excerpt}</p>}
-        {post.publishedAt && <span className={styles.meta}><time dateTime={post.publishedAt.toISOString()}>{formatDate(post.publishedAt)}</time></span>}
+        <PostMeta post={post} />
+        {featured && <span className={styles.readMore}>{BLOG_COPY.readMore} <ArrowRight size={16} aria-hidden="true" /></span>}
       </span>
     </Link>
+  )
+}
+
+/** "{date} · {n} menit baca" under a card. */
+function PostMeta({ post }: { post: PostSummary }) {
+  if (!post.publishedAt && !post.minutes) return null
+  return (
+    <span className={styles.meta}>
+      {post.publishedAt && <time dateTime={post.publishedAt.toISOString()}>{formatDate(post.publishedAt)}</time>}
+      {post.publishedAt && post.minutes ? <span aria-hidden="true">·</span> : null}
+      {post.minutes ? <span>{BLOG_COPY.minutes(post.minutes)}</span> : null}
+    </span>
+  )
+}
+
+/** The dark sign-up box closing a list page or an article (SPEC-DESAIN §2); `ref` names where the visitor signed up from. */
+export function BlogCta({ source }: { source: string }) {
+  return (
+    <section className={styles.cta} aria-labelledby="blog-cta">
+      <div>
+        <h2 id="blog-cta">{BLOG_COPY.ctaTitle}</h2>
+        <p>{BLOG_COPY.ctaText}</p>
+      </div>
+      <Link href={`/daftar?ref=${source}`}>{BLOG_COPY.ctaButton} <ArrowUpRight size={16} aria-hidden="true" /></Link>
+    </section>
+  )
+}
+
+/** The home page's three newest articles, once there are at least three (blog SPEC §2); Indonesian only, like the blog. */
+export async function LatestPosts() {
+  const [posts, categories] = await Promise.all([livePosts(), blogCategories()])
+  if (posts.length < 3) return null
+  const byId = new Map(categories.map((item) => [item.id, item]))
+  return (
+    <section className={`${styles.wrap} ${styles.homeBlog}`} aria-labelledby="home-blog-heading">
+      <div className={styles.sectionHead}>
+        <h2 id="home-blog-heading">{BLOG_COPY.homeHeading}</h2>
+        <Link href="/blog">{BLOG_COPY.homeLink} <ArrowRight size={16} aria-hidden="true" /></Link>
+      </div>
+      <ul className={styles.grid}>
+        {posts.slice(0, 3).map((post) => <li key={post.id}><PostCard post={post} category={post.categoryId ? byId.get(post.categoryId) : undefined} headingLevel={3} /></li>)}
+      </ul>
+    </section>
   )
 }
 
@@ -115,6 +169,7 @@ export async function BlogList({ page, category }: { page: number; category?: Bl
   const base = siteUrl().origin
   const listPath = category ? `/blog/kategori/${category.slug}` : '/blog'
   const crumbs = [{ name: BLOG_COPY.home, path: '/' }, { name: BLOG_COPY.blog, path: '/blog' }, ...(category ? [{ name: category.name, path: listPath }] : [])]
+  // The page name in data and titles stays "Blog Carousely"; the visible H1 and lead follow the design (SPEC-DESAIN §2).
   const heading = category ? category.name : BLOG_COPY.heading
   const description = category ? category.description : BLOG_COPY.description
   const featured = !category && page === 1 ? shown[0] : undefined
@@ -136,27 +191,47 @@ export async function BlogList({ page, category }: { page: number; category?: Bl
           publisher: { '@id': `${base}/#org` },
         },
       ]} />
-      <Crumbs items={[{ name: BLOG_COPY.home, href: '/' }, ...(category ? [{ name: BLOG_COPY.blog, href: '/blog' }, { name: category.name }] : [{ name: BLOG_COPY.blog }])]} />
+      <Crumbs wide items={[{ name: BLOG_COPY.home, href: '/' }, ...(category ? [{ name: BLOG_COPY.blog, href: '/blog' }, { name: category.name }] : [{ name: BLOG_COPY.blog }])]} />
       <div className={styles.wrap}>
         <header className={styles.listIntro}>
-          <h1>{heading}{page > 1 ? ` · ${BLOG_COPY.page(page)}` : ''}</h1>
-          <p>{description}</p>
+          <p className={styles.eyebrow}>{category ? BLOG_COPY.categoryEyebrow : BLOG_COPY.heading}</p>
+          <h1>{category ? category.name : BLOG_COPY.listHeading}{page > 1 ? ` · ${BLOG_COPY.page(page)}` : ''}</h1>
+          <p>{category ? category.description : BLOG_COPY.listLead}</p>
         </header>
         <CategoryChips categories={liveCategories(categories, posts)} current={category?.slug} />
         {shown.length === 0 ? (
           <p className={styles.empty}>{BLOG_COPY.empty} <Link href="/panduan" className={landing.guideLink}>{BLOG_COPY.emptyLink}</Link></p>
+        ) : category ? (
+          <>
+            <p className={styles.count}>{BLOG_COPY.count(shown.length)}</p>
+            <ul className={styles.grid}>
+              {shown.map((post) => <li key={post.id}><PostCard post={post} category={category} /></li>)}
+            </ul>
+          </>
         ) : (
-          <ul className={styles.grid}>
-            {featured && <li className={styles.featured}><PostCard post={featured} category={featured.categoryId ? byId.get(featured.categoryId) : undefined} featured /></li>}
-            {rest.map((post) => <li key={post.id}><PostCard post={post} category={post.categoryId ? byId.get(post.categoryId) : undefined} /></li>)}
-          </ul>
+          <>
+            {featured && <div className={styles.featured}><PostCard post={featured} category={featured.categoryId ? byId.get(featured.categoryId) : undefined} featured /></div>}
+            {rest.length > 0 && (
+              <section aria-labelledby="latest-heading">
+                <div className={styles.sectionHead}>
+                  <h2 id="latest-heading">{BLOG_COPY.latest}</h2>
+                  <span>{BLOG_COPY.latestNote}</span>
+                </div>
+                <ul className={styles.grid}>
+                  {rest.map((post) => <li key={post.id}><PostCard post={post} category={post.categoryId ? byId.get(post.categoryId) : undefined} headingLevel={3} /></li>)}
+                </ul>
+              </section>
+            )}
+          </>
         )}
         {pages > 1 && (
           <nav aria-label={BLOG_COPY.page(page)} className={styles.pager}>
             {page > 1 && <Link href={pageHref(listPath, page - 1)} rel="prev">← {BLOG_COPY.previous}</Link>}
+            <span>{BLOG_COPY.page(page)} dari {pages}</span>
             {page < pages && <Link href={pageHref(listPath, page + 1)} rel="next">{BLOG_COPY.next} →</Link>}
           </nav>
         )}
+        {shown.length > 0 && <BlogCta source={category ? `blog-kategori-${category.slug}` : 'blog-index'} />}
       </div>
     </>
   )

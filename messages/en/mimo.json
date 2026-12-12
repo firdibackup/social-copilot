@@ -36,7 +36,7 @@
       },
       "scheduleWeek": {
         "title": "Schedule this week",
-        "description": "When your audience is most active",
+        "description": "When your posts get the most engagement",
         "prompt": "Schedule my content for this week. Use my best posting times from analytics."
       }
     }

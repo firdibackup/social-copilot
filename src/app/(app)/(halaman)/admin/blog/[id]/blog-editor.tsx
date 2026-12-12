@@ -237,7 +237,7 @@ export function BlogEditor({ post, categories, others, targets, stockReady, stor
   const saveLabel = { saved: `Tersimpan ${time.format(savedAt)}`, dirty: live ? 'Perubahan belum disimpan' : 'Menyimpan sebentar lagi…', saving: 'Menyimpan…', error: 'Gagal menyimpan' }[saveState]
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
       <div className="min-w-0 space-y-4">
         <div className="flex flex-wrap items-center gap-3 text-sm">
           <Link href="/admin/blog" className="text-zinc-500 hover:text-zinc-900">← Semua artikel</Link>
@@ -260,7 +260,7 @@ export function BlogEditor({ post, categories, others, targets, stockReady, stor
         <p className="text-xs text-zinc-500">{analysis.words} kata · {analysis.headings.length} heading · {analysis.images.length} gambar · {analysis.links.filter((link) => link.internal).length} link internal</p>
       </div>
 
-      <aside className="space-y-6 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto lg:pr-1" aria-label="Pengaturan artikel">
+      <aside className="min-w-0 space-y-6 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto lg:pr-1" aria-label="Pengaturan artikel">
         <section aria-labelledby="publish-heading" className="space-y-3 rounded-xl border border-zinc-200 bg-white p-4">
           <h3 id="publish-heading" className="font-semibold text-zinc-900">Terbit</h3>
           <label className="block text-sm">
@@ -366,12 +366,14 @@ function ToolButton({ label, active, onClick, children, disabled }: { label: str
 
 /** Paragraph, H2/H3 only (the title is the H1), marks, lists, quote, link, image, CTA, table, undo. */
 function Toolbar({ editor, onImage, onLink, onCta }: { editor: Editor | null; onImage: () => void; onLink: () => void; onCta: () => void }) {
+  // Read the `editor` prop, not the snapshot's: with immediatelyRender off the editor arrives after the first render, and the
+  // snapshot keeps its cached `editor: null` until the first transaction, so the toolbar stayed hidden until the body was clicked.
   const state = useEditorState({
     editor,
-    selector: ({ editor: current }) => current ? ({
-      h2: current.isActive('heading', { level: 2 }), h3: current.isActive('heading', { level: 3 }), bold: current.isActive('bold'), italic: current.isActive('italic'),
-      bullet: current.isActive('bulletList'), ordered: current.isActive('orderedList'), quote: current.isActive('blockquote'), link: current.isActive('link'),
-      table: current.isActive('table'), image: current.isActive('blogImage'), canUndo: current.can().undo(), canRedo: current.can().redo(),
+    selector: () => editor ? ({
+      h2: editor.isActive('heading', { level: 2 }), h3: editor.isActive('heading', { level: 3 }), bold: editor.isActive('bold'), italic: editor.isActive('italic'),
+      bullet: editor.isActive('bulletList'), ordered: editor.isActive('orderedList'), quote: editor.isActive('blockquote'), link: editor.isActive('link'),
+      table: editor.isActive('table'), image: editor.isActive('blogImage'), canUndo: editor.can().undo(), canRedo: editor.can().redo(),
     }) : null,
   })
   if (!editor || !state) return <div className="h-11" />

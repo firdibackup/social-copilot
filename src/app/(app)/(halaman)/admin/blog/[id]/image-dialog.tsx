@@ -34,6 +34,8 @@ export function ImageDialog({ open, cover, stockReady, onClose, onDone }: {
   const [alt, setAlt] = useState('')
   const [caption, setCaption] = useState('')
   const [file, setFile] = useState<File | null>(null)
+  // A new key clears the file input with the state: otherwise it still shows the last file and picking it again fires no change.
+  const [fileKey, setFileKey] = useState(0)
   const [prompt, setPrompt] = useState('')
   const [style, setStyle] = useState<(typeof STYLES)[number]['id']>('foto')
   const [query, setQuery] = useState('')
@@ -57,6 +59,7 @@ export function ImageDialog({ open, cover, stockReady, onClose, onDone }: {
     if (!result.ok) return setError(result.error)
     onDone({ ...result.value, caption: tab === 'ai' ? caption.trim() || AI_CAPTION : caption.trim() })
     setFile(null)
+    setFileKey((key) => key + 1)
     setPrompt('')
     setChosen(null)
     setAlt('')
@@ -120,7 +123,7 @@ export function ImageDialog({ open, cover, stockReady, onClose, onDone }: {
             <div role="tabpanel" id="image-tab-upload" aria-labelledby="image-tab-button-upload" className="space-y-2">
               <label className="block text-sm">
                 <span className="font-medium text-zinc-700">File (JPG, PNG, WebP, AVIF, maks. 10 MB)</span>
-                <input type="file" accept={ACCEPT} onChange={(event) => setFile(event.target.files?.[0] ?? null)} className="mt-1 block w-full text-sm" />
+                <input key={fileKey} type="file" accept={ACCEPT} onChange={(event) => setFile(event.target.files?.[0] ?? null)} className="mt-1 block w-full text-sm" />
               </label>
               {file && <p className="text-xs text-zinc-500">{file.name} · {(file.size / 1024 / 1024).toFixed(1)} MB. Dikompres ke WebP dan dibuat beberapa ukuran.</p>}
             </div>

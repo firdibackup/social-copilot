@@ -8,6 +8,7 @@ import { DEFAULT_CATALOG } from '@/lib/billing-catalog-options'
 import { LandingPricing } from '@/components/landing/landing-pricing'
 import { organizationNode } from '@/lib/seo'
 import { siteUrl } from '@/lib/site'
+import { LatestPosts } from '@/app/(publik)/blog/blog-ui'
 
 export async function generateMetadata(): Promise<Metadata> {
   const [t, locale] = await Promise.all([getTranslations('landing.metadata'), getLocale()])
@@ -51,7 +52,12 @@ async function StructuredData() {
 }
 
 export default function Page() {
-  return <><Suspense fallback={null}><StructuredData /></Suspense><IntlMessages namespaces={['common', 'landing']}><LandingPage pricing={<Suspense fallback={<LandingPricing catalog={DEFAULT_CATALOG} />}><Pricing /></Suspense>} /></IntlMessages></>
+  return <><Suspense fallback={null}><StructuredData /></Suspense><IntlMessages namespaces={['common', 'landing']}><LandingPage pricing={<Suspense fallback={<LandingPricing catalog={DEFAULT_CATALOG} />}><Pricing /></Suspense>} blog={<Suspense fallback={null}><HomeBlog /></Suspense>} /></IntlMessages></>
+}
+
+/** The three newest blog articles; the blog is Indonesian only, so the English home page leaves them out. */
+async function HomeBlog() {
+  return (await getLocale()) === 'id' ? <LatestPosts /> : null
 }
 
 async function Pricing() {

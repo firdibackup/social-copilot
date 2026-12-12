@@ -23,7 +23,7 @@ function subscribeMotion(callback: () => void) {
   return () => query.removeEventListener('change', callback)
 }
 
-export function LandingPage({ pricing }: { pricing: ReactNode }) {
+export function LandingPage({ pricing, blog }: { pricing: ReactNode; blog?: ReactNode }) {
   const t = useTranslations('landing')
   const reduceMotion = useSyncExternalStore(subscribeMotion, () => matchMedia(motionQuery).matches, () => false)
   const [paused, setPaused] = useState(false)
@@ -40,6 +40,7 @@ export function LandingPage({ pricing }: { pricing: ReactNode }) {
       {/* The full pricing and FAQ have pages of their own (/harga, /faq); the home page shows a taste and links there. */}
       <p className={styles.pageLink}><Link href="/harga">{t('pages.seePricing')} <ArrowRight size={16} aria-hidden="true" /></Link></p>
       <FaqSection limit={4} more={<Link href="/faq">{t('pages.seeAllFaq')} <ArrowRight size={16} aria-hidden="true" /></Link>} />
+      {blog}
       <section className={styles.finalCta} aria-labelledby="cta-title">
         <div className={styles.ctaCopy}>
           <span className={styles.ctaEyebrow}>{t('cta.eyebrow')}</span>
