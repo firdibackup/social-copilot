@@ -31,7 +31,7 @@ export const BLOG_COPY = {
   onThisPage: 'Daftar isi',
   related: 'Artikel terkait',
   authorName: 'Tim Carousely',
-  authorBio: 'Tim di balik Carousely, aplikasi untuk merencanakan, membuat, dan menjadwalkan konten Instagram. Kami menulis dari pengalaman membantu UMKM dan kreator mengelola konten.',
+  authorBio: 'Tim Carousely menulis panduan praktis seputar konten Instagram untuk UMKM dan kreator.',
   ctaTitle: 'Coba Carousely gratis',
   ctaText: 'Buat carousel Instagram dari ide sampai jadwal posting, dalam satu aplikasi.',
   ctaButton: 'Daftar gratis',
