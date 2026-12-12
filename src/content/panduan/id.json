@@ -429,13 +429,13 @@
       },
       {
         "title": "Lihat acuan awalnya",
-        "body": "Pertama kali dibuka, panel berisi carousel Instagram-mu (**Instagram-mu**) dan paket yang kamu pilih saat daftar. Kalau keduanya belum ada, dipakai paket sesuai gaya brand.",
+        "body": "Pertama kali dibuka, panel berisi kartu **Instagram-mu** yang menampilkan desain carousel dari akun Instagram yang terhubung, dan paket yang kamu pilih saat daftar. Kalau keduanya belum ada, dipakai paket sesuai gaya brand.",
         "image": "pilih-acuan-di-buat/2.png",
         "alt": "Daftar acuan awal"
       },
       {
         "title": "Pilih Acuan, sebaiknya satu dulu",
-        "body": "Centang Acuan yang kamu mau. Sarannya **pilih 1** dulu. Belum punya? Ambil dari **Galeri template Carousely** (langkah 5). Tulisan **dipilih** menunjukkan jumlahnya. Tiap post tetap memakai **1 acuan utuh**.",
+        "body": "Ketuk kartu acuan untuk **Pakai**, ketuk lagi untuk melepasnya. Kartu yang dilepas tetap tampil, jadi bisa dipakai lagi kapan saja. Sarannya **pilih 1** dulu. Belum punya? Ambil dari **Galeri template Carousely** (langkah 5). Tulisan **dipilih** menunjukkan jumlahnya. Tiap post tetap memakai **1 acuan utuh**.",
         "image": "pilih-acuan-di-buat/3.png",
         "alt": "Acuan yang dicentang dan hitungan dipilih ditandai"
       },
@@ -453,7 +453,7 @@
       },
       {
         "title": "Tambah acuanmu sendiri",
-        "body": "Klik **Tambah acuan** untuk mengunggah gambar, memakai grid, atau mengambil dari akun Instagram.",
+        "body": "Klik **Unggah, grid, atau akun lain** untuk mengunggah gambar, memakai grid, atau mengambil dari akun Instagram lain. Desain dari Instagram-mu sudah ada di kartu **Instagram-mu**.",
         "image": "pilih-acuan-di-buat/6.png",
         "alt": "Tombol Tambah acuan ditandai"
       }

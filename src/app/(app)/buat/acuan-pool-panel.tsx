@@ -2,6 +2,7 @@
 
 import { useTranslations } from 'next-intl'
 import { Check, LayoutGrid, Plus, X } from 'lucide-react'
+import { MediaImage } from '@/components/media-image'
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { InstagramIcon } from '@/components/instagram-icon'
 import { AddReferences } from '@/app/(app)/(halaman)/brand/references-panel'
@@ -9,7 +10,8 @@ import { livePool, nextReference, OWN_INSTAGRAM, POOL_MODES, isPoolMode, poolMod
 import { MAX_REFERENCES } from '@/lib/brand-options'
 import { DESIGN_STYLE_IDS, type DesignStyleId } from '@/lib/design-styles'
 import { packReference } from '@/lib/template-options'
-import { GroupOption, LoadError, SearchField, SlideStrip, shownOf, useAcuanData, usePackFilter, type AcuanData, type Pack } from './reference-picker'
+import { GroupOption, LoadError, SearchField, SelectMark, SlideStrip, shownOf, useAcuanData, usePackFilter, type AcuanData, type Pack } from './reference-picker'
+import type { BrandReference } from '@/lib/brand-options'
 
 interface Saved {
   pool: string[]
@@ -41,8 +43,11 @@ function writeSaved(scope: string, saved: Saved) {
   }
 }
 
+/** The account's own carousels: together they are one entry, Instagram-mu (OWN_INSTAGRAM). */
+const isOwnCarousel = (group: BrandReference) => group.source === 'instagram' && group.images.length > 1
+
 const sourceOf = (data: AcuanData): PoolSource => ({
-  ownCarousels: data.groups.filter((group) => group.source === 'instagram' && group.images.length > 1).map((group) => group.id),
+  ownCarousels: data.groups.filter(isOwnCarousel).map((group) => group.id),
   groups: data.groups.map((group) => group.id),
   packs: data.packs.map((pack) => packReference(pack.id)),
 })
@@ -132,8 +137,10 @@ export function AcuanPoolPanel({ pool, instagramUsername, labelCredits }: PoolPa
   const galleryRef = useRef<HTMLDialogElement>(null)
   const [galleryOpen, setGalleryOpen] = useState(false)
   const [adding, setAdding] = useState(false)
-  const [showMine, setShowMine] = useState(false)
-  const ownCarousels = data?.groups.filter((group) => group.source === 'instagram' && group.images.length > 1).length ?? 0
+  const ownCarousels = useMemo(() => data?.groups.filter(isOwnCarousel) ?? [], [data])
+  // Uploads, grid cuts, other accounts and single photos: each is its own card, picked or not.
+  const otherGroups = useMemo(() => data?.groups.filter((group) => !isOwnCarousel(group)) ?? [], [data])
+  const packsInPool = pool.pool.filter((entry) => entry.startsWith('pack:'))
   const permalinks = useMemo(() => new Set((data?.groups ?? []).map((group) => group.permalink).filter(Boolean)), [data])
 
   return (
@@ -148,13 +155,18 @@ export function AcuanPoolPanel({ pool, instagramUsername, labelCredits }: PoolPa
 
       {error && <LoadError retry={retry} />}
 
+      {/* Every reference the owner has stays on show, picked or not: a tap uses it or leaves it out, nothing vanishes. */}
       <section aria-label={t('used')} className="space-y-2">
         <p className="text-[11px] font-semibold tracking-wide text-ink-soft uppercase">{t('used')}</p>
         {loading && <p className="text-xs text-ink-muted">{t('loading')}</p>}
-        {data && pool.pool.length === 0 && <p className="rounded-xl border border-dashed border-zinc-300 p-3 text-xs text-ink-muted">{t('none')}</p>}
-        {data && pool.pool.map((entry) => (
-          <PoolEntry key={entry} entry={entry} data={data} ownCarousels={ownCarousels} instagramUsername={instagramUsername} onRemove={() => pool.toggle(entry)} />
+        {data && ownCarousels.length > 0 && (
+          <InstagramCard carousels={ownCarousels} username={instagramUsername} selected={pool.pool.includes(OWN_INSTAGRAM)} onToggle={() => pool.toggle(OWN_INSTAGRAM)} />
+        )}
+        {data && otherGroups.map((group) => (
+          <GroupOption key={group.id} selected={pool.pool.includes(group.id)} onClick={() => pool.toggle(group.id)} group={group} />
         ))}
+        {data && packsInPool.map((entry) => <PackEntry key={entry} entry={entry} data={data} onRemove={() => pool.toggle(entry)} />)}
+        {data && pool.pool.length === 0 && <p className="rounded-xl border border-dashed border-zinc-300 p-3 text-xs text-ink-muted">{t('none')}</p>}
       </section>
 
       {pool.pool.length > 1 || pool.modePicked ? (
@@ -170,20 +182,14 @@ export function AcuanPoolPanel({ pool, instagramUsername, labelCredits }: PoolPa
 
       <section aria-label={t('add')} className="space-y-2">
         <p className="text-[11px] font-semibold tracking-wide text-ink-soft uppercase">{t('add')}</p>
-        {ownCarousels > 0 && !pool.pool.includes(OWN_INSTAGRAM) && (
-          <button type="button" onClick={() => pool.toggle(OWN_INSTAGRAM)}
-            className="flex w-full items-center gap-2 rounded-xl border border-hairline bg-white p-2.5 text-left text-xs transition-colors hover:bg-zinc-50">
-            <InstagramIcon width={16} height={16} aria-hidden="true" />
-            <span><span className="block font-medium text-ink">{t('instagram')}</span><span className="text-ink-muted">{t('instagramHint', { count: ownCarousels })}</span></span>
-          </button>
-        )}
         <button data-tour="acuan-tambah" type="button" onClick={() => setAdding(!adding)} aria-expanded={adding} disabled={!data}
           className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-zinc-300 px-3 py-2 text-xs font-medium text-ink transition-colors hover:bg-zinc-50 disabled:opacity-50">
           <Plus size={14} aria-hidden="true" />
           {t('addOwn')}
         </button>
+        {/* The account's own posts come in through the Instagram-mu card, so only other sources are offered here. */}
         {adding && data && (
-          <AddReferences room={MAX_REFERENCES - data.groups.length} permalinks={permalinks} instagramUsername={instagramUsername} labelCredits={labelCredits} />
+          <AddReferences room={MAX_REFERENCES - data.groups.length} permalinks={permalinks} instagramUsername={null} labelCredits={labelCredits} />
         )}
         <button data-tour="acuan-galeri" type="button" disabled={!data} onClick={() => { setGalleryOpen(true); galleryRef.current?.showModal() }}
           className="flex w-full items-center gap-3 rounded-xl bg-ink p-3 text-left text-white transition-colors hover:bg-zinc-800 disabled:opacity-50">
@@ -195,28 +201,11 @@ export function AcuanPoolPanel({ pool, instagramUsername, labelCredits }: PoolPa
         </button>
       </section>
 
-      {data && data.groups.length > 0 && (
-        <section className="space-y-2">
-          <button type="button" onClick={() => setShowMine(!showMine)} aria-expanded={showMine} className="text-xs font-medium text-ink underline-offset-2 hover:underline">
-            {t('mine', { count: data.groups.length })}
-          </button>
-          {showMine && (
-            <ul className="space-y-2">
-              {data.groups.map((group) => (
-                <li key={group.id}>
-                  <GroupOption selected={pool.pool.includes(group.id)} onClick={() => pool.toggle(group.id)} group={group} />
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      )}
-
       <dialog ref={galleryRef} onClose={() => setGalleryOpen(false)} aria-label={t('gallery')}
         className="m-auto h-[min(56rem,calc(100%-2rem))] w-[min(80rem,calc(100%-2rem))] rounded-2xl p-0 backdrop:bg-[rgba(20,21,31,0.3)] backdrop:backdrop-blur-[2px]">
         {galleryOpen && data && (
           <TemplateGallery packs={data.packs} style={data.style} single={pool.modePicked && pool.mode === 'satu'}
-            initial={pool.pool.filter((entry) => entry.startsWith('pack:'))}
+            initial={packsInPool}
             onDone={(packs) => { if (packs) pool.setPacks(packs); galleryRef.current?.close() }} />
         )}
       </dialog>
@@ -224,35 +213,62 @@ export function AcuanPoolPanel({ pool, instagramUsername, labelCredits }: PoolPa
   )
 }
 
-function PoolEntry({ entry, data, ownCarousels, instagramUsername, onRemove }: {
-  entry: string; data: AcuanData; ownCarousels: number; instagramUsername: string | null; onRemove: () => void
+/**
+ * The account's own Instagram carousels as one card, with the designs Carousely took from them. A tap uses them or
+ * leaves them out; the card stays either way, so the owner can always bring it back.
+ */
+function InstagramCard({ carousels, username, selected, onToggle }: {
+  carousels: BrandReference[]; username: string | null; selected: boolean; onToggle: () => void
 }) {
+  const t = useTranslations('editor.acuan')
+  // One carousel: its slides. Several: each one's cover.
+  const images = carousels.length === 1 ? carousels[0].images : carousels.map((group) => group.images[0])
+  const shown = images.slice(0, 4)
+  const more = images.length - shown.length
+  return (
+    <button data-tour="acuan-instagram" type="button" aria-pressed={selected} onClick={onToggle}
+      className={`w-full rounded-xl border-2 p-2.5 text-left transition-colors ${selected ? 'border-accent bg-white' : 'border-hairline bg-white hover:bg-zinc-50'}`}>
+      <span className="flex items-center gap-2.5">
+        <span className={`flex size-9 shrink-0 items-center justify-center rounded-full border-2 ${selected ? 'border-accent text-accent' : 'border-zinc-300 text-ink-muted'}`}>
+          <InstagramIcon width={16} height={16} aria-hidden="true" />
+        </span>
+        <span className="min-w-0 flex-1 text-xs">
+          <span className="block font-medium text-ink">{t('instagram')}</span>
+          <span className="block break-words text-ink-muted">{username ? `@${username} · ` : ''}{t('instagramRead', { count: carousels.length })}</span>
+        </span>
+        <SelectMark selected={selected} />
+      </span>
+      <span className={`mt-2 grid grid-cols-4 gap-1 transition-opacity ${selected ? '' : 'opacity-60'}`}>
+        {shown.map((image, index) => (
+          <span key={image.id} className="relative">
+            <MediaImage src={image.url} className="aspect-[4/5] w-full rounded-md bg-zinc-100 object-cover" />
+            {more > 0 && index === shown.length - 1 && (
+              <span className="absolute inset-0 flex items-center justify-center rounded-md bg-black/45 text-[11px] font-semibold text-white">+{more}</span>
+            )}
+          </span>
+        ))}
+      </span>
+    </button>
+  )
+}
+
+/** A template pack from the gallery in the pool; leaving it out returns it to the gallery. */
+function PackEntry({ entry, data, onRemove }: { entry: string; data: AcuanData; onRemove: () => void }) {
   const t = useTranslations('editor.acuan')
   const styleText = useTranslations('common.design.styles')
   const pack = data.packs.find((item) => packReference(item.id) === entry)
   const shown = shownOf(data, entry)
+  if (!shown) return null
   return (
     <div className="relative rounded-xl border-2 border-accent bg-white p-2">
       <button type="button" onClick={onRemove} aria-label={t('remove')}
         className="absolute top-1.5 right-1.5 z-10 rounded-full bg-white/90 p-1 text-ink-muted shadow-sm transition-colors hover:text-ink">
         <X size={12} aria-hidden="true" />
       </button>
-      {entry === OWN_INSTAGRAM ? (
-        <div className="flex items-center gap-2.5 pr-6">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-full border-2 border-accent text-accent"><InstagramIcon width={16} height={16} aria-hidden="true" /></span>
-          <span className="min-w-0 text-xs">
-            <span className="block truncate font-medium text-ink">{instagramUsername ? `${t('instagram')} · @${instagramUsername}` : t('instagram')}</span>
-            <span className="text-ink-muted">{t('instagramHint', { count: ownCarousels })}</span>
-          </span>
-        </div>
-      ) : shown ? (
-        <>
-          <SlideStrip slides={shown.slides} />
-          <p className="mt-1.5 truncate pr-4 text-[11px] font-medium text-ink">
-            {pack ? `${styleText(`${pack.style}.label`)} · ${pack.title}` : shown.name}
-          </p>
-        </>
-      ) : null}
+      <SlideStrip slides={shown.slides} />
+      <p className="mt-1.5 truncate pr-4 text-[11px] font-medium text-ink">
+        {pack ? `${styleText(`${pack.style}.label`)} · ${pack.title}` : shown.name}
+      </p>
     </div>
   )
 }
