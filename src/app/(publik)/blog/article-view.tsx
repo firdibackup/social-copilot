@@ -1,4 +1,3 @@
-import Image from 'next/image'
 import Link from 'next/link'
 import type { BlogCategory, BlogPost, PostSummary } from '@/lib/blog'
 import { analyzeDoc, imageTag, readingMinutes } from '@/lib/blog-render'
@@ -33,7 +32,7 @@ export function ArticleView({ post, category, categories, related, doc, preview 
         <h1>{post.title || '(tanpa judul)'}</h1>
         {post.excerpt && <p className={styles.lead}>{post.excerpt}</p>}
         <p className={styles.meta}>
-          <span>{BLOG_COPY.authorName}</span>
+          <a href={BLOG_COPY.authorUrl} rel="author noopener" target="_blank">{BLOG_COPY.authorName}</a>
           {post.publishedAt && <time dateTime={post.publishedAt.toISOString()}>{formatDate(post.publishedAt)}</time>}
           {updated && <span>{BLOG_COPY.updated} <time dateTime={updated.toISOString()}>{formatDate(updated)}</time></span>}
           <span>{BLOG_COPY.minutes(readingMinutes(doc.words))}</span>
@@ -61,11 +60,12 @@ export function ArticleView({ post, category, categories, related, doc, preview 
           )}
           {/* analyzeDoc is the allowlist sanitizer (src/lib/blog-render.ts): stored JSON never reaches the page as HTML. */}
           <div className={styles.body} dangerouslySetInnerHTML={{ __html: doc.html }} />
-          <aside className={styles.author} aria-label={BLOG_COPY.authorName}>
-            <Image src="/brand/carousely-mark.webp" alt="" width={48} height={48} />
+          <aside className={styles.author} aria-label={`${BLOG_COPY.writtenBy} ${BLOG_COPY.authorName}`}>
+            <span className={styles.authorAvatar} aria-hidden="true">FA</span>
             <div>
-              <strong>{BLOG_COPY.authorName}</strong>
+              <strong>{BLOG_COPY.writtenBy} {BLOG_COPY.authorName}</strong>
               <p>{BLOG_COPY.authorBio}</p>
+              <a href={BLOG_COPY.authorUrl} rel="author noopener" target="_blank">{BLOG_COPY.authorLink} ↗</a>
             </div>
           </aside>
           <BlogCta source={`blog-${post.slug}`} />

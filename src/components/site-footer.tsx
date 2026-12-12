@@ -86,7 +86,7 @@ export function SiteFooter({ extra, width = 'wide', className = '' }: SiteFooter
         </div>
 
         <div className="flex flex-col gap-6 border-t border-hairline py-8 md:flex-row md:items-end md:justify-between">
-          <address aria-label={t('address')} className="max-w-md leading-relaxed text-ink-muted not-italic">
+          <address aria-label={t('address')} className="max-w-xl leading-relaxed text-ink-muted not-italic">
             <strong className="block font-semibold text-ink">{COMPANY.name}</strong>
             {COMPANY.address.map((line) => (
               <span key={line} className="block">{line}</span>
@@ -95,6 +95,8 @@ export function SiteFooter({ extra, width = 'wide', className = '' }: SiteFooter
               <a href={COMPANY.phoneHref} className={`${linkClass} whitespace-nowrap`}>{COMPANY.phone}</a>
               <span aria-hidden="true" className="text-ink-soft">·</span>
               <a href={supportMailto()} className={linkClass}>{COMPANY.email}</a>
+              <span aria-hidden="true" className="text-ink-soft">·</span>
+              <a href={COMPANY.instagram} target="_blank" rel="noopener" className={linkClass}>Instagram @carousely.ai</a>
             </span>
           </address>
           <p className="text-[12px] text-ink-soft">{t('copyright', { year: COMPANY.copyrightYear })}</p>

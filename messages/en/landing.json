@@ -709,15 +709,8 @@
       "email": "Email",
       "phone": "Phone",
       "address": "Address",
-      "topicsTitle": "Choose your topic",
       "guideTitle": "How to use Carousely",
-      "guideLink": "Open the Guide",
-      "topics": {
-        "bug": "Bug report",
-        "billing": "Billing question",
-        "feature": "Feature request",
-        "partnership": "Partnership"
-      }
+      "guideLink": "Open the Guide"
     },
     "breadcrumb": "Breadcrumb"
   }

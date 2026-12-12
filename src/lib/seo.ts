@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { getLocale, getTranslations } from 'next-intl/server'
+import { COMPANY } from './company'
 
 /** The home page's link picture, the default for every page without one of its own. */
 export const DEFAULT_OG_IMAGE = '/og-image.jpg'
@@ -25,7 +26,7 @@ export async function socialMetadata({ title, description, url, type = 'website'
 
 /** Carousely as a schema.org Organization: on every page whose structured data names it (author, publisher). */
 export const organizationNode = (base: string) =>
-  ({ '@type': 'Organization', '@id': `${base}/#org`, name: 'Carousely', url: `${base}/`, logo: `${base}/brand/carousely-mark.webp` })
+  ({ '@type': 'Organization', '@id': `${base}/#org`, name: 'Carousely', url: `${base}/`, logo: `${base}/brand/carousely-mark.webp`, sameAs: [COMPANY.instagram] })
 
 /** A page's breadcrumb (Beranda › Harga) as a schema.org BreadcrumbList; the last item is the page itself. */
 export const breadcrumbNode = (base: string, items: { name: string; path: string }[]) => ({
