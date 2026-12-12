@@ -709,15 +709,8 @@
       "email": "Email",
       "phone": "Telepon",
       "address": "Alamat",
-      "topicsTitle": "Pilih topik pesanmu",
       "guideTitle": "Cara pakai Carousely",
-      "guideLink": "Buka Panduan",
-      "topics": {
-        "bug": "Laporan bug",
-        "billing": "Pertanyaan tagihan",
-        "feature": "Permintaan fitur",
-        "partnership": "Kerja sama"
-      }
+      "guideLink": "Buka Panduan"
     },
     "breadcrumb": "Jejak halaman"
   }

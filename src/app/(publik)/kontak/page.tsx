@@ -6,21 +6,13 @@ import styles from '@/components/landing/landing.module.css'
 import { COMPANY, supportMailto } from '@/lib/company'
 import { publicPageMetadata, PublicPageIntro } from '../public-page'
 
-const TOPICS = ['bug', 'billing', 'feature', 'partnership'] as const
-
 export const generateMetadata = (): Promise<Metadata> => publicPageMetadata('kontak')
 
-/** How to reach Carousely (COMPANY, as in the footer), an email per topic with its subject filled in, and the guide. */
+/** How to reach Carousely (COMPANY, as in the footer) and the guide. */
 export default async function ContactPage() {
   const t = await getTranslations('landing.pages.kontak')
   return <>
     <PublicPageIntro page="kontak" />
-    <section className={styles.pageBlock} aria-labelledby="topik-title">
-      <h2 id="topik-title">{t('topicsTitle')}</h2>
-      <ul className={styles.pageGrid}>
-        {TOPICS.map((topic) => <li key={topic}><a href={supportMailto(t(`topics.${topic}`))} className={`${styles.pageCard} block hover:border-primary`}><h3>{t(`topics.${topic}`)}</h3><p>{COMPANY.email}</p></a></li>)}
-      </ul>
-    </section>
     <section className={styles.pageBlock} aria-label={COMPANY.name}>
       <ul className={styles.pageGrid}>
         <li className={styles.pageCard}><h3><Mail size={16} aria-hidden="true" className="mr-2 inline" />{t('email')}</h3><p><a href={supportMailto()} className={styles.guideLink}>{COMPANY.email}</a></p></li>
