@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation'
 import { useState, useTransition } from 'react'
 import { CATEGORY_WORDS, categoryDescriptionOk } from '@/lib/blog-options'
-import { slugify, wordCount } from '@/lib/blog-render'
+import { slugDraft, slugify, wordCount } from '@/lib/blog-render'
 import type { BlogCategory } from '@/lib/blog'
 import { deleteCategoryAction, saveCategoryAction } from './actions'
 
@@ -61,7 +61,7 @@ export function CategoryManager({ categories }: { categories: BlogCategory[] }) 
         </label>
         <label className="text-sm">
           <span className="font-medium text-zinc-700">Slug</span>
-          <input maxLength={60} value={form.slug} placeholder={slugify(form.name)} onChange={(event) => setForm({ ...form, slug: slugify(event.target.value) })} className="mt-1 h-10 w-full rounded-lg border border-zinc-300 px-3" />
+          <input maxLength={60} value={form.slug} placeholder={slugify(form.name)} onChange={(event) => setForm({ ...form, slug: slugDraft(event.target.value) })} onBlur={() => setForm({ ...form, slug: slugify(form.slug) })} className="mt-1 h-10 w-full rounded-lg border border-zinc-300 px-3" />
         </label>
         <label className="text-sm sm:col-span-2">
           <span className="font-medium text-zinc-700">Deskripsi (tampil di atas daftar kategori)</span>
