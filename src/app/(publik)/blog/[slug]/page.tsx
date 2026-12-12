@@ -11,6 +11,7 @@ import { breadcrumbNode, organizationNode, socialMetadata } from '@/lib/seo'
 import { siteUrl } from '@/lib/site'
 import { BLOG_COPY, blogAlternates, Crumbs, formatDate, PostCard } from '../blog-ui'
 import styles from '../blog.module.css'
+import { CtaBeacon } from './cta-beacon'
 
 /** The live post, following an old slug or an archived post's replacement; 404 for anything else. */
 async function load(params: PageProps<'/blog/[slug]'>['params']): Promise<BlogPost> {
@@ -168,6 +169,7 @@ export default async function BlogArticlePage({ params }: PageProps<'/blog/[slug
             </ul>
           </section>
         )}
+        <CtaBeacon slug={post.slug} />
       </article>
     </>
   )
