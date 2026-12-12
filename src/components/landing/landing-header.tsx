@@ -17,6 +17,7 @@ export const SITE_PAGES = [
   { href: '/fitur', label: 'features' },
   { href: '/harga', label: 'pricing' },
   { href: '/panduan', label: 'guide' },
+  { href: '/blog', label: 'blog' },
   { href: '/faq', label: 'faq' },
   { href: '/kontak', label: 'contact' },
 ] as const
@@ -28,7 +29,7 @@ export function LandingHeader() {
   const pathname = usePathname()
   const [menuOpen, setMenuOpen] = useState(false)
   const links = (onClick?: () => void) => SITE_PAGES.map(({ href, label }) => (
-    <Link key={href} href={href} aria-current={pathname === href ? 'page' : undefined} onClick={onClick}>{site(label)}</Link>
+    <Link key={href} href={href} aria-current={pathname === href || pathname.startsWith(`${href}/`) ? 'page' : undefined} onClick={onClick}>{site(label)}</Link>
   ))
   return <header className={styles.header}>
     <Link href="/" aria-label={t('home')}><CarouselyLogo size={34} /></Link>

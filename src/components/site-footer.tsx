@@ -34,6 +34,7 @@ export function SiteFooter({ extra, width = 'wide', className = '' }: SiteFooter
       links: [
         { href: '/fitur', label: t('features') },
         { href: '/panduan', label: t('guide') },
+        { href: '/blog', label: t('blog') },
         { href: '/faq', label: t('faq') },
         { href: '/masuk', label: t('login') },
       ],

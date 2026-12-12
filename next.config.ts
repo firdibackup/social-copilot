@@ -21,6 +21,11 @@ const nextConfig: NextConfig = {
     // re-encoded on the server, so the request itself may still be larger.
     serverActions: { bodySizeLimit: "9mb" },
   },
+  async headers() {
+    // Admin pages (the blog's draft preview among them) are disallowed in robots.txt; this keeps them out of the
+    // index even when linked from somewhere (SPEC.md §1).
+    return [{ source: "/admin/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] }];
+  },
   async redirects() {
     return [
       // Studio became part of Buat.

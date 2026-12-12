@@ -375,7 +375,8 @@
 
 /* The public pages beside the home page: Fitur, Harga, FAQ, Kontak. */
 .crumbs { max-width: 1104px; margin: 8px auto 0; padding: 0 44px; font-size: 13px; color: var(--lp-muted); }
-.crumbs ol { display: flex; gap: 8px; list-style: none; margin: 0; padding: 0; }
+.crumbs ol { display: flex; flex-wrap: wrap; gap: 4px 8px; list-style: none; margin: 0; padding: 0; }
+.crumbs li:not(:last-child) { white-space: nowrap; }
 .crumbs li + li::before { content: '›'; margin-right: 8px; color: #b3adc6; }
 .pageIntro { max-width: 760px; margin: 0 auto; padding: 36px 28px 56px; text-align: center; }
 .pageIntro h1 { font-size: clamp(36px, 4.4vw, 56px); line-height: 1.08; letter-spacing: -.04em; font-weight: 650; margin: 0; text-wrap: balance; }

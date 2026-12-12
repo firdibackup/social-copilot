@@ -1,6 +1,8 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
+import { LOCALE_COOKIE } from './i18n/locale-config'
 import { parseAdminEmails } from './lib/admin-options'
+import { blogRoute } from './lib/blog-redirects'
 import { PRIVATE_PATHS } from './lib/site'
 
 /** Meta's DM webhook and Mayar's payment webhook: they send no cookies, so they skip the session round trip. */
@@ -16,6 +18,9 @@ const NOT_FOUND_PATH = '/_tidak-ditemukan'
 
 /** Panduan, the public help center: every article is readable before signing up. */
 const isGuidePath = (pathname: string) => pathname === '/panduan' || pathname.startsWith('/panduan/')
+
+/** The public blog: no session, and always Indonesian (SPEC.md §3: one language, no hreflang). */
+const isBlogPath = (pathname: string) => pathname === '/blog' || pathname.startsWith('/blog/')
 
 const isAdminPath = (pathname: string) => pathname === '/admin' || pathname.startsWith('/admin/')
 
@@ -37,6 +42,7 @@ export async function proxy(request: NextRequest) {
   }
   // The marketing page and the help center need no session or auth-server round trip.
   if (pathname === '/' || isGuidePath(pathname) || WEBHOOKS.has(pathname) || SEO_FILES.has(pathname)) return NextResponse.next()
+  if (isBlogPath(pathname)) return blogResponse(request, pathname)
   // Any other path has no page: a real 404 rather than the sign-in page, which search engines read as a soft 404.
   if (!PUBLIC_PATHS.has(pathname) && !isAppPath(pathname)) return NextResponse.rewrite(new URL(NOT_FOUND_PATH, request.url))
 
@@ -74,6 +80,25 @@ export async function proxy(request: NextRequest) {
     return redirectWithCookies(response, login)
   }
   return response
+}
+
+/**
+ * A blog page, answered by status first (blog-redirects.ts): 301 for an old slug or a replaced archived post, 410
+ * for one removed, a real 404 for drafts, scheduled posts and unknown paths. The rest renders in Indonesian whatever
+ * the visitor's language cookie, which the response leaves untouched.
+ */
+async function blogResponse(request: NextRequest, pathname: string): Promise<NextResponse> {
+  const route = await blogRoute(pathname)
+  if (route.status === 301) return NextResponse.redirect(new URL(route.to, request.url), 301)
+  if (route.status === 404) return NextResponse.rewrite(new URL(NOT_FOUND_PATH, request.url))
+  if (route.status === 410) {
+    return new NextResponse(
+      '<!doctype html><html lang="id"><meta charset="utf-8"><meta name="robots" content="noindex"><title>Artikel tidak tersedia · Carousely</title><body style="font-family:system-ui,sans-serif;max-width:560px;margin:15vh auto;padding:0 24px;line-height:1.6"><h1>Artikel ini sudah tidak tersedia</h1><p>Artikel ini sudah dihapus dari Blog Carousely.</p><p><a href="/blog">Lihat artikel lain di Blog</a></p></body></html>',
+      { status: 410, headers: { 'Content-Type': 'text/html; charset=utf-8' } },
+    )
+  }
+  request.cookies.set(LOCALE_COOKIE, 'id')
+  return NextResponse.next({ request })
 }
 
 /** A redirect that keeps whatever setAll wrote, e.g. the cleared cookies of a session that could not be refreshed. */
