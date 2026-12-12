@@ -43,9 +43,9 @@
 /* Article */
 .article { max-width: 1104px; margin: 0 auto; padding: 0 44px 80px; }
 .article.articlePreview { padding-left: 0; padding-right: 0; }
-.articleHead { max-width: 760px; margin: 0 auto; padding: 28px 0 28px; }
-.articleHead h1 { font-size: clamp(32px, 4vw, 50px); line-height: 1.1; letter-spacing: -.035em; font-weight: 650; margin: 12px 0 0; text-wrap: balance; }
-.articleHead .lead { color: var(--lp-muted); font-size: 18px; line-height: 1.7; margin: 16px 0 0; }
+.articleHead { max-width: 960px; margin: 0 auto; padding: 36px 0 36px; }
+.articleHead h1 { max-width: 900px; font-size: clamp(30px, 3.4vw, 46px); line-height: 1.16; letter-spacing: -.025em; font-weight: 650; margin: 16px 0 0; text-wrap: balance; }
+.articleHead .lead { max-width: 760px; color: var(--lp-muted); font-size: 18px; line-height: 1.7; margin: 20px 0 0; }
 .articleHead .meta { margin-top: 18px; }
 .cover { max-width: 960px; margin: 0 auto 36px; }
 .cover img { display: block; width: 100%; height: auto; border-radius: 20px; background: #f1effa; }
@@ -96,7 +96,10 @@
 .body :global(.blog-cta-button) { display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: 12px; background: var(--lp-primary); color: #fff !important; text-decoration: none !important; font-weight: 600; font-size: 15px; }
 
 .author { display: flex; gap: 16px; align-items: flex-start; margin: 48px 0 0; padding: 22px; border: 1px solid var(--lp-line); border-radius: 18px; }
-.author img { flex-shrink: 0; border-radius: 12px; }
+.authorAvatar { flex-shrink: 0; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 999px; background: #eeebfe; color: #4f43d9; font-weight: 700; font-size: 16px; }
+.author a { display: inline-block; margin-top: 8px; color: var(--lp-primary); font-size: 14px; font-weight: 600; }
+.articleHead .meta a { color: var(--lp-ink); font-weight: 600; }
+.articleHead .meta a:hover { color: var(--lp-primary); }
 .author p { margin: 4px 0 0; color: var(--lp-muted); font-size: 15px; line-height: 1.65; }
 .author strong { font-size: 16px; }
 .cta { margin: 80px 0 0; padding: 48px 56px; border-radius: 24px; background: linear-gradient(120deg, #171827, #2a2564); color: #fff; display: flex; flex-wrap: wrap; gap: 24px 40px; align-items: center; justify-content: space-between; }

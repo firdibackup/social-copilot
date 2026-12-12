@@ -84,7 +84,7 @@ export default async function BlogArticlePage({ params }: PageProps<'/blog/[slug
           image: cover ? [cover.crops.wide, cover.crops.standard, cover.crops.square] : undefined,
           datePublished: post.publishedAt?.toISOString(),
           dateModified: (post.modifiedAt ?? post.publishedAt)?.toISOString(),
-          author: { '@id': `${base}/#org` },
+          author: { '@type': 'Person', name: BLOG_COPY.authorName, url: BLOG_COPY.authorUrl, sameAs: [BLOG_COPY.authorUrl] },
           publisher: { '@id': `${base}/#org` },
           mainEntityOfPage: url,
           inLanguage: 'id-ID',
