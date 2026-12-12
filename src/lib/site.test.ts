@@ -1,28 +1,59 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import robots from '@/app/robots'
 import sitemap from '@/app/sitemap'
 
+const live = (slug: string, categoryId: string | null, extra: object = {}) => ({
+  id: slug, slug, title: slug, excerpt: '', cover: null, categoryId, tags: [], status: 'published', noindex: false, focusKeyword: '', seoTitle: '', metaDescription: '',
+  publishedAt: new Date('2026-12-10T02:00:00Z'), modifiedAt: new Date('2026-12-11T02:00:00Z'), updatedAt: new Date('2026-12-11T02:00:00Z'), ...extra,
+})
+
+vi.mock('@/lib/blog', () => ({
+  // livePosts already leaves out drafts, scheduled and archived posts (the query); noindex ones are left to the sitemap.
+  livePosts: async () => [
+    live('cara-membuat-carousel-instagram', 'cat-a', { cover: { src: 'https://db.example/storage/v1/object/public/blog/c-1600.webp' } }),
+    live('artikel-noindex', 'cat-b', { noindex: true }),
+  ],
+  blogCategories: async () => [
+    { id: 'cat-a', slug: 'carousel-instagram', name: 'Carousel', description: '' },
+    { id: 'cat-b', slug: 'kosong', name: 'Kosong', description: '' },
+  ],
+}))
+
 describe('robots and sitemap', () => {
-  it('lists only public pages and keeps the app out of search', () => {
+  it('lists only public pages and keeps the app out of search', async () => {
     process.env.APP_URL = 'https://carousely.example'
-    const urls = sitemap().map(entry => entry.url)
-    expect(urls.filter(url => !url.includes('/panduan/'))).toEqual([
+    const entries = await sitemap()
+    const urls = entries.map(entry => entry.url)
+    expect(urls.filter(url => !url.includes('/panduan/') && !url.includes('/blog/'))).toEqual([
       'https://carousely.example/', 'https://carousely.example/fitur', 'https://carousely.example/harga',
-      'https://carousely.example/panduan', 'https://carousely.example/faq', 'https://carousely.example/kontak',
+      'https://carousely.example/panduan', 'https://carousely.example/blog', 'https://carousely.example/faq', 'https://carousely.example/kontak',
       'https://carousely.example/privasi', 'https://carousely.example/syarat', 'https://carousely.example/refund',
       'https://carousely.example/hapus-data',
     ])
     // Every guide article, once.
-    expect(urls.filter(url => url.includes('/panduan/'))).toHaveLength(new Set(urls).size - 10)
+    expect(urls.filter(url => url.includes('/panduan/'))).toHaveLength(new Set(urls.filter(url => !url.includes('/blog/'))).size - 11)
     expect(urls).toContain('https://carousely.example/panduan/instagram/hubungkan-instagram')
     // All 13 collection pages too, each linking its articles.
     expect(urls.filter(url => /\/panduan\/[^/]+$/.test(url))).toHaveLength(13)
     expect(urls).toContain('https://carousely.example/panduan/brand')
-    // No made-up dates: the content has no honest edit date.
-    expect(sitemap().every(entry => entry.lastModified === undefined)).toBe(true)
+    // No made-up dates: the static content has no honest edit date.
+    expect(entries.filter(entry => !entry.url.includes('/blog/')).every(entry => entry.lastModified === undefined)).toBe(true)
     const { rules, sitemap: map } = robots()
     expect(map).toBe('https://carousely.example/sitemap.xml')
     const disallow = (Array.isArray(rules) ? rules[0] : rules).disallow
     expect(disallow).toEqual(expect.arrayContaining(['/api/', '/kalender', '/mulai', '/langganan']))
+  })
+
+  it('lists live indexable articles with their content date and only the categories that have one', async () => {
+    process.env.APP_URL = 'https://carousely.example'
+    const blog = (await sitemap()).filter(entry => entry.url.includes('/blog/'))
+    expect(blog).toEqual([
+      {
+        url: 'https://carousely.example/blog/cara-membuat-carousel-instagram',
+        lastModified: new Date('2026-12-11T02:00:00Z'),
+        images: ['https://db.example/storage/v1/object/public/blog/c-1600.webp'],
+      },
+      { url: 'https://carousely.example/blog/kategori/carousel-instagram', lastModified: new Date('2026-12-11T02:00:00Z') },
+    ])
   })
 })

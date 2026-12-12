@@ -5,6 +5,9 @@ import { join } from 'node:path'
 import { config, isAppPath, proxy } from './proxy'
 
 const session = vi.hoisted(() => ({ userId: null as string | null, email: 'pengguna@example.com' }))
+const blogRoutes = vi.hoisted(() => new Map<string, { status: 301; to: string } | { status: 404 } | { status: 410 }>())
+
+vi.mock('./lib/blog-redirects', () => ({ blogRoute: async (path: string) => blogRoutes.get(path) ?? { status: 200 } }))
 
 vi.mock('@supabase/ssr', () => ({
   createServerClient: () => ({
@@ -21,6 +24,7 @@ const ORIGIN = 'https://social-copilot.ngrok-free.app'
 const visit = (path: string) => proxy(new NextRequest(`${ORIGIN}${path}`))
 
 beforeEach(() => {
+  blogRoutes.clear()
   session.userId = null
   session.email = 'pengguna@example.com'
   vi.stubEnv('ADMIN_EMAILS', 'Owner@Example.com')
@@ -96,7 +100,7 @@ describe('proxy', () => {
   })
 
   it('answers a path no page serves with a real 404, not the sign-in page', async () => {
-    for (const path of ['/tidak-ada-xyz', '/blog', '/fiturku', '/mulai-gratis', '/api', '/kalenderku']) {
+    for (const path of ['/tidak-ada-xyz', '/blogku', '/fiturku', '/mulai-gratis', '/api', '/kalenderku']) {
       const response = await visit(path)
       expect(response.headers.get('location'), path).toBeNull()
       expect(response.headers.get('x-middleware-rewrite'), path).toBe(`${ORIGIN}/_tidak-ditemukan`)
@@ -111,13 +115,37 @@ describe('proxy', () => {
       const segment = /^\(.*\)$/.test(entry.name) ? '' : `/${entry.name}`
       return routes(join(dir, entry.name), path + segment)
     })
-    const app = routes(join(__dirname, 'app'), '').filter((path) => path !== '/' && !path.startsWith('/panduan')
+    const app = routes(join(__dirname, 'app'), '').filter((path) => path !== '/' && !path.startsWith('/panduan') && !path.startsWith('/blog')
       && !['/masuk', '/daftar', '/fitur', '/harga', '/faq', '/kontak', '/privasi', '/syarat', '/refund', '/hapus-data', '/auth/callback', '/api/webhooks/instagram', '/api/webhooks/mayar'].includes(path))
     expect(app).toEqual(expect.arrayContaining(['/kalender', '/buat', '/mimo', '/langganan', '/mulai', '/admin/pengguna', '/api/sigap/chat']))
     for (const path of app) {
       expect(isAppPath(path), path).toBe(true)
       expect((await visit(path)).headers.get('location'), path).toBe(`${ORIGIN}/masuk?next=${encodeURIComponent(path)}`)
     }
+  })
+
+  it('serves the blog without a session, always in Indonesian, leaving the visitor\'s language cookie alone', async () => {
+    for (const path of ['/blog', '/blog/cara-membuat-carousel-instagram', '/blog/kategori/carousel-instagram', '/blog/halaman/2', '/blog/rss.xml']) {
+      const request = new NextRequest(`${ORIGIN}${path}`, { headers: { cookie: 'locale=en' } })
+      const response = await proxy(request)
+      expect(response.headers.get('location'), path).toBeNull()
+      expect(response.headers.get('x-middleware-next'), path).toBe('1')
+      expect(request.cookies.get('locale')?.value, path).toBe('id')
+      expect(response.headers.get('set-cookie'), path).toBeNull()
+    }
+  })
+
+  it('answers an old slug with one 301, an archived article with 410 and a draft with a real 404', async () => {
+    blogRoutes.set('/blog/slug-lama', { status: 301, to: '/blog/slug-baru' })
+    blogRoutes.set('/blog/diarsipkan', { status: 410 })
+    blogRoutes.set('/blog/masih-draf', { status: 404 })
+    const moved = await visit('/blog/slug-lama')
+    expect(moved.status).toBe(301)
+    expect(moved.headers.get('location')).toBe(`${ORIGIN}/blog/slug-baru`)
+    const gone = await visit('/blog/diarsipkan')
+    expect(gone.status).toBe(410)
+    expect(await gone.text()).toContain('sudah tidak tersedia')
+    expect((await visit('/blog/masih-draf')).headers.get('x-middleware-rewrite')).toBe(`${ORIGIN}/_tidak-ditemukan`)
   })
 
   it('never runs for static images or the tour videos, so they load without a session round trip', () => {
