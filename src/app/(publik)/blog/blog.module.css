@@ -55,6 +55,10 @@
 .body h4 { font-size: 18px; font-weight: 650; margin: 1.4em 0 .4em; }
 .body a { color: var(--lp-primary); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
 .body ul, .body ol { margin: 0 0 1.15em; padding-left: 1.4em; }
+/* Tailwind's preflight clears list markers; an article's lists keep their bullets and numbers. */
+.body ul { list-style: disc; }
+.body ol { list-style: decimal; }
+.body ul ul { list-style: circle; }
 .body li { margin: .35em 0; }
 .body li > p { margin: 0; }
 .body blockquote { margin: 1.4em 0; padding: 4px 0 4px 20px; border-left: 3px solid var(--lp-primary); color: #3f3f55; font-style: italic; }
