@@ -277,6 +277,12 @@
         "body": "Panel ini menentukan gaya desain post yang akan kamu buat."
       },
       {
+        "target": "acuan-instagram",
+        "title": "Desain dari Instagram-mu",
+        "body": "Kartu **Instagram-mu** menampilkan desain carousel yang diambil dari akun Instagram yang terhubung. Ketuk kartunya untuk **Pakai** atau melepasnya. Kalau dilepas, kartunya tetap di sini dan bisa dipakai lagi kapan saja.",
+        "fallback": "acuan"
+      },
+      {
         "target": "acuan-galeri",
         "title": "Cari dari galeri",
         "body": "Buka **Galeri template Carousely**, cari dengan **Cari template**, lalu pilih paket.",
@@ -285,7 +291,7 @@
       {
         "target": "acuan-tambah",
         "title": "Tambah acuanmu sendiri",
-        "body": "Unggah gambar, potong dari grid, atau ambil dari akun Instagram.",
+        "body": "Unggah gambar, potong dari grid, atau ambil dari akun Instagram lain. Desain dari Instagram-mu sudah ada di kartu **Instagram-mu**.",
         "fallback": "acuan"
       },
       {
@@ -306,6 +312,12 @@
         "body": "This panel sets the design style of the post you're about to make."
       },
       {
+        "target": "acuan-instagram",
+        "title": "Designs from your Instagram",
+        "body": "The **Your Instagram** card shows the carousel designs taken from your connected Instagram account. Tap the card to **Use** it or leave it out. When left out, the card stays here so you can use it again any time.",
+        "fallback": "acuan"
+      },
+      {
         "target": "acuan-galeri",
         "title": "Browse the gallery",
         "body": "Open the **Carousely template gallery**, use **Search templates**, then pick a pack.",
@@ -314,7 +326,7 @@
       {
         "target": "acuan-tambah",
         "title": "Add your own",
-        "body": "Upload images, cut them from a grid, or take them from an Instagram account.",
+        "body": "Upload images, cut them from a grid, or take them from another Instagram account. Designs from your own Instagram are already on the **Your Instagram** card.",
         "fallback": "acuan"
       },
       {

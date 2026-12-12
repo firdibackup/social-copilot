@@ -429,13 +429,13 @@
       },
       {
         "title": "See the starting references",
-        "body": "The first time you open it, the panel holds your Instagram carousels (**Your Instagram**) and the pack you picked at sign-up. If neither exists, a pack matching your brand style is used.",
+        "body": "The first time you open it, the panel holds the **Your Instagram** card, showing carousel designs from your connected Instagram account, and the pack you picked at sign-up. If neither exists, a pack matching your brand style is used.",
         "image": "pilih-acuan-di-buat/2.png",
         "alt": "List of starting references"
       },
       {
         "title": "Pick a reference, ideally just one",
-        "body": "Tick the reference you want. We suggest **picking 1** first. Do not have one? Take a pack from the **Carousely template gallery** (step 5). The **selected** label shows how many. Each post still uses **1 whole reference**.",
+        "body": "Tap a reference card to **Use** it, and tap again to leave it out. A card you leave out stays on show, so you can use it again any time. We suggest **picking 1** first. Do not have one? Take a pack from the **Carousely template gallery** (step 5). The **selected** label shows how many. Each post still uses **1 whole reference**.",
         "image": "pilih-acuan-di-buat/3.png",
         "alt": "Ticked references and the selected count highlighted"
       },
@@ -453,7 +453,7 @@
       },
       {
         "title": "Add your own reference",
-        "body": "Click **Add a reference** to upload images, use a grid, or pull from an Instagram account.",
+        "body": "Click **Upload, grid or another account** to upload images, use a grid, or pull from another Instagram account. Designs from your own Instagram are already on the **Your Instagram** card.",
         "image": "pilih-acuan-di-buat/6.png",
         "alt": "Add a reference button highlighted"
       }
