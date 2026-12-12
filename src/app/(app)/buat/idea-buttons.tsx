@@ -2,11 +2,11 @@
 
 import { useTranslations } from 'next-intl'
 
-import { LoaderCircle, Sparkles, X } from 'lucide-react'
-import { useLayoutEffect, useRef, useState, useTransition, type ReactNode } from 'react'
+import { LoaderCircle, ShieldCheck, Sparkles, X } from 'lucide-react'
+import { useEffect, useLayoutEffect, useRef, useState, useTransition, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import { alertDialog } from '@/components/confirm-dialog'
-import { deleteIdeaAction, generateIdeasAction, generateScriptAction } from './content-actions'
+import { deleteIdeaAction, generateIdeasAction, generateScriptAction, ideaJobAction } from './content-actions'
 import { saveBeforeNavigation } from './use-save-before-navigation'
 
 
@@ -50,25 +50,63 @@ export function OpenIdeaButton({ id, ready, className, children }: { id: string;
   </>
 }
 
-/** Ten new ideas from the brand kit. */
+/** How often the button looks at a search; one takes 30 to 90 seconds. */
+const IDEA_POLL_MS = 2_000
+
+/**
+ * New ideas from the brand kit. The worker finds them (idea_jobs), so the owner may close the page; the button follows
+ * the search, picks it up again after a reload, and refreshes the list when it ends.
+ */
 export function FindIdeasButton() {
   const t = useTranslations('editor.ideaButtons')
 
   const FAILED = t('message1')
 
+  const router = useRouter()
   const button = useRef<HTMLButtonElement>(null)
   const scrollTop = useRef<number | null>(null)
-  const [pending, startTransition] = useTransition()
+  const [jobId, setJobId] = useState<string | null>(null)
+  const [starting, setStarting] = useState(false)
+  const [refreshing, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
+  const pending = starting || jobId !== null || refreshing
 
-  // Restore the list's own scroller after the refreshed server tree commits,
-  // before paint. Restoring inside the action would run before that update.
+  // A search still going after a reload, or started in another tab: follow it.
+  useEffect(() => {
+    let live = true
+    ideaJobAction().then((job) => { if (live && job) setJobId(job.id) }, () => undefined)
+    return () => { live = false }
+  }, [])
+
+  useEffect(() => {
+    if (!jobId) return
+    let live = true
+    let timer: ReturnType<typeof setTimeout>
+    const look = async () => {
+      const job = await ideaJobAction(jobId).catch(() => undefined)
+      if (!live) return
+      // undefined: the server could not be reached this time; look again.
+      if (job === undefined || job?.status === 'pending' || job?.status === 'running') {
+        timer = setTimeout(look, IDEA_POLL_MS)
+        return
+      }
+      if (job?.status === 'failed') setError(job.error ?? FAILED)
+      const list = button.current?.closest<HTMLElement>('[data-content-list-scroll]')
+      scrollTop.current = list?.scrollTop ?? null
+      setJobId(null)
+      startTransition(() => router.refresh())
+    }
+    timer = setTimeout(look, IDEA_POLL_MS)
+    return () => { live = false; clearTimeout(timer) }
+  }, [jobId, router, FAILED])
+
+  // Restore the list's own scroller after the refreshed server tree commits, before paint.
   useLayoutEffect(() => {
-    if (pending || scrollTop.current === null) return
+    if (refreshing || scrollTop.current === null) return
     const list = button.current?.closest<HTMLElement>('[data-content-list-scroll]')
     if (list) list.scrollTop = scrollTop.current
     scrollTop.current = null
-  }, [pending])
+  }, [refreshing])
 
   return (
     <div className="flex flex-col items-end">
@@ -76,13 +114,13 @@ export function FindIdeasButton() {
         ref={button}
         type="button"
         disabled={pending}
-        onClick={() => {
-          const list = button.current?.closest<HTMLElement>('[data-content-list-scroll]')
-          scrollTop.current = list?.scrollTop ?? null
+        onClick={async () => {
           setError(null)
-          startTransition(async () => {
-            setError(await generateIdeasAction().catch(() => FAILED))
-          })
+          setStarting(true)
+          const result = await generateIdeasAction().catch(() => ({ error: FAILED }))
+          setStarting(false)
+          if ('error' in result) setError(result.error)
+          else setJobId(result.jobId)
         }}
         className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-accent transition-colors hover:bg-accent-soft disabled:opacity-60"
       >
@@ -93,6 +131,12 @@ export function FindIdeasButton() {
         )}
         {pending ? t('message3') : t('message4')}
       </button>
+      {jobId && (
+        <p role="status" className="mt-1 flex max-w-[240px] items-start gap-1.5 rounded-lg border border-mint bg-mint/55 px-2 py-1 text-left text-[11.5px] font-semibold leading-snug text-mint-ink">
+          <ShieldCheck size={13} strokeWidth={2.25} aria-hidden="true" className="mt-px shrink-0" />
+          {t('leave')}
+        </p>
+      )}
       {error && (
         <p role="alert" className="mt-1 max-w-[240px] text-right text-xs text-red-700">
           {error}

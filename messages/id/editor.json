@@ -223,7 +223,8 @@
     "message3": "Mencari ide…",
     "message4": "Cari ide",
     "message5": "Hapus ide",
-    "message6": "Ide tidak dapat dihapus"
+    "message6": "Ide tidak dapat dihapus",
+    "leave": "Boleh tutup halaman. Ide muncul di sini setelah selesai, biasanya sekitar 1 menit."
   },
   "layout": {
     "message1": "Memuat konten…",
