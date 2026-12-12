@@ -675,7 +675,7 @@ async function runIntel(context: ToolContext, args: Json): Promise<ToolOutcome> 
   if (!context.deepSearch) return failure('intel_kompetitor', 'Nyalakan tombol Intel Kompetitor di kotak pesan dulu.')
   // Before the cache: a hit costs no slot, but a plan without research mustn't read other runs' results either.
   if (await researchLimit(context.userId) < 1) {
-    return failure('intel_kompetitor', 'Riset langsung Instagram (Intel Kompetitor) tidak tersedia di paket ini. Upgrade ke Pro atau Max untuk memakainya.')
+    return failure('intel_kompetitor', 'Riset langsung Instagram (Intel Kompetitor) belum termasuk di paket kamu. Cek halaman Langganan untuk paket yang tersedia.')
   }
   const search = competitorSearch(args)
   if (!search) return { part: null, result: 'Gagal: isi usernames atau keyword.' }
