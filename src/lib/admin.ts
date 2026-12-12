@@ -404,6 +404,10 @@ export type AdminAction =
   | 'create_case'
   | 'update_case'
   | 'delete_case'
+  | 'publish_post'
+  | 'unpublish_post'
+  | 'archive_post'
+  | 'delete_post'
 
 /** Records what an admin did. A log that can't be written doesn't undo the action. */
 export async function logAdminAction(
