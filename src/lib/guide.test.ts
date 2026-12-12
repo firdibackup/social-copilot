@@ -25,7 +25,7 @@ describe('guide content', () => {
       const [id, en] = [findTour(slug, 'id'), findTour(slug, 'en')]
       expect(id?.page, slug).toMatch(/^\/[a-z]/)
       expect(id!.steps.length, slug).toBeGreaterThan(1)
-      expect(en!.steps.map((s) => s.target), slug).toEqual(id!.steps.map((s) => s.target))
+      expect(en!.steps.map((s) => [s.target, s.fallback]), slug).toEqual(id!.steps.map((s) => [s.target, s.fallback]))
     }
   })
 

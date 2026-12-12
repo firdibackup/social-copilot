@@ -151,7 +151,7 @@
     ]
   },
   "apa-itu-acuan": {
-    "page": "/buat",
+    "page": "/buat?baru=1",
     "id": [
       {
         "target": "",
@@ -166,7 +166,8 @@
       {
         "target": "acuan-galeri",
         "title": "Galeri template",
-        "body": "Belum punya contoh? Pilih dari **Galeri template Carousely**: paket cover, isi, dan CTA."
+        "body": "Belum punya contoh? Pilih dari **Galeri template Carousely**: paket cover, isi, dan CTA.",
+        "fallback": "acuan"
       },
       {
         "target": "acuan-cara",
@@ -193,7 +194,8 @@
       {
         "target": "acuan-galeri",
         "title": "Template gallery",
-        "body": "No example yet? Pick one from the **Carousely template gallery**: packs of cover, content and CTA."
+        "body": "No example yet? Pick one from the **Carousely template gallery**: packs of cover, content and CTA.",
+        "fallback": "acuan"
       },
       {
         "target": "acuan-cara",
@@ -265,7 +267,7 @@
     ]
   },
   "pilih-acuan-di-buat": {
-    "page": "/buat",
+    "page": "/buat?baru=1",
     "id": [
       {
         "target": "acuan",
@@ -275,12 +277,14 @@
       {
         "target": "acuan-galeri",
         "title": "Cari dari galeri",
-        "body": "Buka **Galeri template Carousely**, cari dengan **Cari template**, lalu pilih paket."
+        "body": "Buka **Galeri template Carousely**, cari dengan **Cari template**, lalu pilih paket.",
+        "fallback": "acuan"
       },
       {
         "target": "acuan-tambah",
         "title": "Tambah acuanmu sendiri",
-        "body": "Unggah gambar, potong dari grid, atau ambil dari akun Instagram."
+        "body": "Unggah gambar, potong dari grid, atau ambil dari akun Instagram.",
+        "fallback": "acuan"
       },
       {
         "target": "acuan-cara",
@@ -302,12 +306,14 @@
       {
         "target": "acuan-galeri",
         "title": "Browse the gallery",
-        "body": "Open the **Carousely template gallery**, use **Search templates**, then pick a pack."
+        "body": "Open the **Carousely template gallery**, use **Search templates**, then pick a pack.",
+        "fallback": "acuan"
       },
       {
         "target": "acuan-tambah",
         "title": "Add your own",
-        "body": "Upload images, cut them from a grid, or take them from an Instagram account."
+        "body": "Upload images, cut them from a grid, or take them from an Instagram account.",
+        "fallback": "acuan"
       },
       {
         "target": "acuan-cara",
@@ -389,7 +395,8 @@
       {
         "target": "edit-desain",
         "title": "Edit desain",
-        "body": "Klik ikon **Edit desain** di samping slide untuk mengubah teks, warna, atau foto."
+        "body": "Klik ikon **Edit desain** di samping slide untuk mengubah teks, warna, atau foto.",
+        "fallback": "pratinjau"
       },
       {
         "target": "",
@@ -411,7 +418,8 @@
       {
         "target": "edit-desain",
         "title": "Edit design",
-        "body": "Click the **Edit design** icon beside the slide to change text, colours or photos."
+        "body": "Click the **Edit design** icon beside the slide to change text, colours or photos.",
+        "fallback": "pratinjau"
       },
       {
         "target": "",

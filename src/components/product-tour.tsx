@@ -6,19 +6,20 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import { resolveLocale } from '@/i18n/locale-config'
-import { centredTourSteps, phoneSheet, scrollIntoBand, tourPlacement, visibleShare, visibleTourSteps, waitForTargets, type TourRect } from '@/lib/tour'
+import { centredTourSteps, phoneSheet, scrollIntoBand, tourKeys, tourPlacement, visibleShare, visibleTourSteps, waitForTargets, waitsForTarget, type TourRect } from '@/lib/tour'
 import { guideImage, tourVideo } from '@/lib/panduan-images'
 import { APP_TOUR, findTour, firstVisitTour, inlineParts, TOUR_EVENT, type TourStep } from '@/lib/tours'
 import { MimoMascot } from './mimo-mascot'
 
-/** The app tour was seen on this device (finished or closed): it no longer starts by itself. */
-const DONE_KEY = 'carousely.tour.v1'
-/** The page tours seen on this device (a JSON list of slugs), each started by itself only on its page's first visit. */
-const PAGES_KEY = 'carousely.tour.pages.v1'
+/**
+ * What this account has seen on this device (tourKeys): done, the app tour (finished or closed), which then no longer
+ * starts by itself; pages, the page tours seen (a JSON list of slugs), each started by itself only on its first visit.
+ */
+type TourKeys = ReturnType<typeof tourKeys>
 
-function seenPages(): string[] {
+function seenPages(keys: TourKeys): string[] {
   try {
-    const value: unknown = JSON.parse(window.localStorage.getItem(PAGES_KEY) ?? '[]')
+    const value: unknown = JSON.parse(window.localStorage.getItem(keys.pages) ?? '[]')
     return Array.isArray(value) ? value.filter((slug): slug is string => typeof slug === 'string') : []
   } catch { return [] }
 }
@@ -33,9 +34,10 @@ const GAP = 6
  * The tours: Mimo points at one part of the screen at a time (data-tour="…" on the element), with a card saying
  * "Langkah 3 dari 12", Kembali and Lanjut. ?tur=<slug> starts that article's tour (the guide's "Mulai tur" and the
  * header's tour menu link to its page with it), TOUR_EVENT starts one on the open page, and the app tour starts once
- * on a first visit. A step whose element isn't on screen (e.g. Analitik on a phone) is left out of the count.
+ * on a first visit. A step whose element isn't on screen is left out of the count, unless it has a picture or a
+ * fallback (Analitik and the Instagram status on a phone, which has no sidebar).
  */
-export function ProductTour() {
+export function ProductTour({ userId }: { userId: string }) {
   const locale = resolveLocale(useLocale())
   const t = useTranslations('guide.tour')
   const router = useRouter()
@@ -57,6 +59,14 @@ export function ProductTour() {
   const bodyId = useId()
 
   const requested = useSearchParams().get('tur')
+  const keys = useRef<TourKeys | null>(null)
+  /** This account's keys, its older device-wide ones moved over on first use; null without storage (private mode). */
+  const storageKeys = useCallback(() => {
+    try {
+      keys.current ??= tourKeys(window.localStorage, userId)
+    } catch { /* no storage */ }
+    return keys.current
+  }, [userId])
   const waiting = useRef(0)
 
   const start = useCallback((slug: string) => {
@@ -72,12 +82,17 @@ export function ProductTour() {
     const began = Date.now()
     let firstSeen: number | null = null
     // A step with a picture explains itself in the middle too: the tour doesn't wait for its element, it looks for it on its turn.
-    const wanted = tour.steps.filter((step) => step.target && !step.image).length
+    // So does a step with a fallback (Analitik: no element on a phone); it points at the fallback, or explains in the middle.
+    const waited = tour.steps.filter(waitsForTarget)
+    const wanted = waited.length
     const attempt = () => {
       const found = visibleTourSteps(tour.steps, (target) => findTarget(target) !== null)
-      const pointed = found.filter((step) => step.target && !step.image).length
+      const shown = waited.map((step) => findTarget(step.target)).filter((element) => element !== null)
+      const pointed = shown.length
       const now = Date.now()
-      if (pointed > 0) firstSeen ??= now
+      // The settling starts with the page's own elements: the menus around it are there at once, while the page
+      // (Brand's form) may still be streaming in.
+      if (shown.some((element) => element.closest('main'))) firstSeen ??= now
       if (waitForTargets(pointed, wanted, now - began, firstSeen === null ? null : now - firstSeen, TARGET_WAIT_MS)) {
         waiting.current = window.setTimeout(attempt, TARGET_POLL_MS)
         return
@@ -92,24 +107,26 @@ export function ProductTour() {
   }, [locale, router])
 
   const finish = useCallback(() => {
+    const keys = storageKeys()
     try {
-      window.localStorage.setItem(DONE_KEY, '1')
-      const seen = seenPages()
-      if (running.current && !seen.includes(running.current)) window.localStorage.setItem(PAGES_KEY, JSON.stringify([...seen, running.current]))
+      if (keys) {
+        window.localStorage.setItem(keys.done, '1')
+        const seen = seenPages(keys)
+        if (running.current && !seen.includes(running.current)) window.localStorage.setItem(keys.pages, JSON.stringify([...seen, running.current]))
+      }
     } catch { /* private mode: it may show again */ }
     setSteps(null)
     setRect(null)
-  }, [])
+  }, [storageKeys])
 
   // The app tour done to its end: this page's own tour follows at once, when it hasn't been seen.
   const complete = useCallback(() => {
     const ended = running.current
     finish()
     const page = firstVisitTour(window.location.pathname)
-    try {
-      if (ended === APP_TOUR && page && !seenPages().includes(page)) start(page)
-    } catch { /* no storage: don't nag */ }
-  }, [finish, start])
+    const keys = storageKeys()
+    if (ended === APP_TOUR && page && keys && !seenPages(keys).includes(page)) start(page)
+  }, [finish, start, storageKeys])
 
   // ?tur=<slug>: start it and drop the parameter, so a reload doesn't start it again.
   useEffect(() => {
@@ -124,14 +141,15 @@ export function ProductTour() {
   // A first visit: the app tour, once the page has painted its menus; after it, each page's own tour on its first visit.
   useEffect(() => {
     let next: string | null = null
+    const keys = storageKeys()
     try {
       const page = firstVisitTour(pathname)
-      next = window.localStorage.getItem(DONE_KEY) !== '1' ? APP_TOUR : page && !seenPages().includes(page) ? page : null
+      if (keys) next = window.localStorage.getItem(keys.done) !== '1' ? APP_TOUR : page && !seenPages(keys).includes(page) ? page : null
     } catch { /* no storage: don't nag */ }
     if (!next || new URLSearchParams(window.location.search).has('tur')) return
     const timer = window.setTimeout(() => start(next), 1200)
     return () => window.clearTimeout(timer)
-  }, [pathname, start])
+  }, [pathname, start, storageKeys])
 
   useEffect(() => {
     const onStart = (event: Event) => start((event as CustomEvent<string | undefined>).detail ?? APP_TOUR)
@@ -195,7 +213,7 @@ export function ProductTour() {
       setSide(moved ? place.side : phoneSheet(after, { ...edges, scrollTop: 0, maxScroll: 0 }, window.innerHeight, height).side)
     }
     const point = () => {
-      element = step.target ? findTarget(step.target) : null
+      element = step.target ? findTarget(step.target) ?? (step.fallback ? findTarget(step.fallback) : null) : null
       align(true)
       for (let node = element; node && node !== document.body; node = node.parentElement) layout.observe(node)
       measure()

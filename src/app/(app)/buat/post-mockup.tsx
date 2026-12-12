@@ -100,7 +100,8 @@ export function PostMockup(props: PostMockupProps) {
         <SlideStrip {...props} className="hidden max-h-[560px] w-14 shrink-0 flex-col gap-2 overflow-y-auto md:flex" />
       )}
       <div className="w-full max-w-[340px] space-y-2">
-        <article aria-label={t('message1')} className="overflow-hidden rounded-xl border border-hairline bg-white">
+        {/* data-tour: where Buat's tour points at the post's tools before a new account has a post. */}
+        <article data-tour="pratinjau" aria-label={t('message1')} className="overflow-hidden rounded-xl border border-hairline bg-white">
           <header className="flex items-center gap-2 px-3 py-2.5">
             <Avatar src={avatarUrl} name={username} className="size-8" />
             <span className="truncate text-[13px] font-semibold text-ink">{username}</span>

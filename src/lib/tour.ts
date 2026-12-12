@@ -6,21 +6,49 @@ export interface TourRect {
   height: number
 }
 
+type PointedStep = { target: string; image?: string; fallback?: string }
+
+/** A step that stays without its element: it explains in the middle (a picture), or points elsewhere (a fallback). */
+const keepsWithout = (step: PointedStep) => Boolean(step.image) || step.fallback !== undefined
+
 /**
  * Steps whose element is on screen; a step without a target (a card in the middle) always stays, and so does a step
- * with a picture: it still explains without its element (e.g. Story before there is a post), so the card shows in the
- * middle when the element isn't there by its turn, and points at it when it is.
+ * with a picture or a fallback: it still explains without its element (e.g. Story before there is a post, Analitik on
+ * a phone without the sidebar), so the card points at the fallback or shows in the middle when the element isn't
+ * there by its turn, and points at it when it is.
  */
-export function visibleTourSteps<T extends { target: string; image?: string }>(steps: T[], onScreen: (target: string) => boolean): T[] {
-  return steps.filter((step) => step.target === '' || step.image || onScreen(step.target))
+export function visibleTourSteps<T extends PointedStep>(steps: T[], onScreen: (target: string) => boolean): T[] {
+  return steps.filter((step) => step.target === '' || keepsWithout(step) || onScreen(step.target))
 }
+
+/** The steps a starting tour waits for: those that need their own element to be there. */
+export const waitsForTarget = (step: PointedStep) => step.target !== '' && !keepsWithout(step)
 
 /**
  * None of the page's pointed elements is there (an empty state, or another tab): those cards explain in the middle. A
- * step with a picture keeps its target, looked up on its turn like in visibleTourSteps.
+ * step with a picture or a fallback keeps its target, looked up on its turn like in visibleTourSteps.
  */
-export function centredTourSteps<T extends { target: string; image?: string }>(steps: T[]): T[] {
-  return steps.map((step) => (step.image ? step : { ...step, target: '' }))
+export function centredTourSteps<T extends PointedStep>(steps: T[]): T[] {
+  return steps.map((step) => (keepsWithout(step) ? step : { ...step, target: '' }))
+}
+
+/** Before they were per account: what the device had seen of the tours, adopted by the first account opened on it. */
+const LEGACY_TOUR_KEYS = { done: 'carousely.tour.v1', pages: 'carousely.tour.pages.v1' } as const
+
+/**
+ * Where one account's seen tours are kept on this device: the app tour done, and the page tours seen. Per account, so
+ * a new sign-up on a browser where someone already took the tour still gets the app tour on its first login. What the
+ * device saw before is moved to the first account that opens here (the one that saw it, as a rule), not shown again.
+ */
+export function tourKeys(storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>, userId: string): { done: string; pages: string } {
+  const keys = { done: `${LEGACY_TOUR_KEYS.done}:${userId}`, pages: `${LEGACY_TOUR_KEYS.pages}:${userId}` }
+  for (const name of ['done', 'pages'] as const) {
+    const old = storage.getItem(LEGACY_TOUR_KEYS[name])
+    if (old === null) continue
+    if (storage.getItem(keys[name]) === null) storage.setItem(keys[name], old)
+    storage.removeItem(LEGACY_TOUR_KEYS[name])
+  }
+  return keys
 }
 
 const MARGIN = 16
@@ -109,13 +137,13 @@ export function phoneSheet(rect: TourRect, column: TourColumn, viewportHeight: n
   return { side: best.side, by: best.by }
 }
 
-/** How long a tour still waits once some of its page's elements showed: the rest stream in with them. */
+/** How long a tour still waits once some of its page's elements (not the menus around it) showed: the rest stream in with them. */
 export const TARGET_SETTLE_MS = 600
 
 /**
  * Whether a starting tour keeps waiting for its page's elements: until all are there, for at most maxWait, and only
- * TARGET_SETTLE_MS after the first one showed, so an element that is never there (a menu a phone doesn't have) doesn't
- * hold the card back for seconds.
+ * TARGET_SETTLE_MS after the first one showed, so an element that is never there (a choice a new account doesn't have
+ * yet) doesn't hold the card back for seconds.
  */
 export function waitForTargets(pointed: number, wanted: number, waitedMs: number, sinceFirstMs: number | null, maxWaitMs: number): boolean {
   if (pointed >= wanted || waitedMs >= maxWaitMs) return false

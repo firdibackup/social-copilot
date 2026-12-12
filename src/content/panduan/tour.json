@@ -28,12 +28,14 @@
     {
       "target": "nav-analitik",
       "title": "Analitik: performa postmu",
-      "body": "Lihat performa post 90 hari terakhir. Angka dari Instagram bisa terlambat sampai 48 jam."
+      "body": "Lihat performa post 90 hari terakhir. Angka dari Instagram bisa terlambat sampai 48 jam.",
+      "fallback": ""
     },
     {
       "target": "nav-aset",
       "title": "Aset: foto produkmu",
-      "body": "Simpan foto milikmu dan kelompokkan per produk, supaya AI memakai produk yang benar."
+      "body": "Simpan foto milikmu dan kelompokkan per produk, supaya AI memakai produk yang benar.",
+      "fallback": ""
     },
     {
       "target": "nav-brand",
@@ -48,7 +50,8 @@
     {
       "target": "instagram",
       "title": "Status Instagram",
-      "body": "Pastikan statusnya terhubung. Kalau tertulis Belum terhubung atau Perlu disambung ulang, hubungkan lagi di Pengaturan."
+      "body": "Pastikan statusnya terhubung. Kalau tertulis Belum terhubung atau Perlu disambung ulang, hubungkan lagi di Pengaturan.",
+      "fallback": "nav-pengaturan"
     },
     {
       "target": "kredit",
@@ -100,12 +103,14 @@
     {
       "target": "nav-analitik",
       "title": "Analytics: how your posts do",
-      "body": "See post performance for the last 90 days. Instagram figures can take up to 48 hours to appear."
+      "body": "See post performance for the last 90 days. Instagram figures can take up to 48 hours to appear.",
+      "fallback": ""
     },
     {
       "target": "nav-aset",
       "title": "Assets: your product photos",
-      "body": "Keep your own photos and group them by product, so the AI uses the right product."
+      "body": "Keep your own photos and group them by product, so the AI uses the right product.",
+      "fallback": ""
     },
     {
       "target": "nav-brand",
@@ -120,7 +125,8 @@
     {
       "target": "instagram",
       "title": "Instagram status",
-      "body": "Make sure it says connected. If it says Not connected or Reconnect needed, connect again in Settings."
+      "body": "Make sure it says connected. If it says Not connected or Reconnect needed, connect again in Settings.",
+      "fallback": "nav-pengaturan"
     },
     {
       "target": "kredit",

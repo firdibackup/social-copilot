@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { centredTourSteps, phoneSheet, scrollIntoBand, tourPlacement, visibleShare, visibleTourSteps, waitForTargets } from './tour'
+import { centredTourSteps, phoneSheet, scrollIntoBand, tourKeys, tourPlacement, visibleShare, visibleTourSteps, waitForTargets, waitsForTarget } from './tour'
 
 const VIEW = { width: 1440, height: 900 }
 const CARD = { width: 460, height: 260 }
@@ -73,6 +73,41 @@ describe('visibleTourSteps', () => {
   it('keeps a step with a picture when its element is not on screen yet', () => {
     const steps = [{ target: 'logo', image: 'a/1.png' }, { target: 'kepadatan' }]
     expect(visibleTourSteps(steps, () => false)).toEqual([{ target: 'logo', image: 'a/1.png' }])
+  })
+})
+
+describe('a step with a fallback (no sidebar on a phone)', () => {
+  const steps = [{ target: 'nav-buat' }, { target: 'nav-analitik', fallback: '' }, { target: 'instagram', fallback: 'nav-pengaturan' }]
+
+  it('stays when its element is not on screen, and the tour does not wait for it', () => {
+    expect(visibleTourSteps(steps, (target) => target === 'nav-buat')).toEqual(steps)
+    expect(steps.filter(waitsForTarget)).toEqual([{ target: 'nav-buat' }])
+  })
+
+  it('keeps its target when the page has none of its elements', () => {
+    expect(centredTourSteps(steps)).toEqual([{ target: '' }, steps[1], steps[2]])
+  })
+})
+
+describe('tourKeys', () => {
+  const storage = (entries: Record<string, string>) => {
+    const map = new Map(Object.entries(entries))
+    return { map, getItem: (key: string) => map.get(key) ?? null, setItem: (key: string, value: string) => void map.set(key, value), removeItem: (key: string) => void map.delete(key) }
+  }
+
+  it('keeps each account apart, so a new sign-up on the same browser still gets the app tour', () => {
+    const device = storage({ 'carousely.tour.v1:old': '1' })
+    const keys = tourKeys(device, 'new')
+    expect(keys).toEqual({ done: 'carousely.tour.v1:new', pages: 'carousely.tour.pages.v1:new' })
+    expect(device.getItem(keys.done)).toBeNull()
+  })
+
+  it('moves what the device saw before to the first account opened, once', () => {
+    const device = storage({ 'carousely.tour.v1': '1', 'carousely.tour.pages.v1': '["buat-konten"]' })
+    tourKeys(device, 'owner')
+    expect(Object.fromEntries(device.map)).toEqual({ 'carousely.tour.v1:owner': '1', 'carousely.tour.pages.v1:owner': '["buat-konten"]' })
+    tourKeys(device, 'new')
+    expect(device.getItem('carousely.tour.v1:new')).toBeNull()
   })
 })
 

@@ -51,14 +51,16 @@
         "title": "Terbit di mana saja, termasuk Story",
         "body": "Setelah kamu membuka sebuah konten, tombol **Pilih platform** muncul. Nyalakan **Instagram**, **Threads**, dan **Bagikan juga ke Story**, lalu semuanya terbit bersamaan. Story memakai slide pertama dan tidak bisa berisi link.",
         "image": "tur-buat-konten/terbit.png",
-        "alt": "Jendela Pilih platform dengan Instagram, Story, dan Threads"
+        "alt": "Jendela Pilih platform dengan Instagram, Story, dan Threads",
+        "fallback": "pratinjau"
       },
       {
         "target": "edit-desain",
         "title": "Edit desain",
         "body": "Di samping slide ada ikon **Edit desain** untuk membuka editor: ganti teks, warna, gambar, dan posisi. Ikonnya muncul setelah slide jadi; sebelum itu, gambar ini menunjukkan letaknya.",
         "image": "tur-buat-konten/edit-desain.png",
-        "alt": "Ikon Edit desain di samping slide"
+        "alt": "Ikon Edit desain di samping slide",
+        "fallback": "pratinjau"
       },
       {
         "target": "",
@@ -79,14 +81,16 @@
         "title": "Saran: mulai dari 1 template",
         "body": "Paling mudah, buka **Galeri template Carousely** dan pilih **satu** template saja. Hasilnya konsisten. Kalau memakai beberapa acuan, atur **Cara memakai** ke **Satu saja**.",
         "image": "tur-buat-konten/acuan-galeri.png",
-        "alt": "Galeri template Carousely"
+        "alt": "Galeri template Carousely",
+        "fallback": "acuan"
       },
       {
         "target": "acuan-tambah",
         "title": "Dari grid feed",
         "body": "Punya feed yang rapi seperti ini? Unggah tangkapan layar **grid**-nya lewat **Unggah, grid, atau akun Instagram**, lalu pilih **Dari grid**. Carousely memotongnya jadi beberapa acuan, dan kamu tinggal memberi label Cover, Isi, atau CTA.",
         "image": "tur-buat-konten/grid.png",
-        "alt": "Contoh grid feed Instagram 3 kali 3"
+        "alt": "Contoh grid feed Instagram 3 kali 3",
+        "fallback": "acuan"
       },
       {
         "target": "",
@@ -140,14 +144,16 @@
         "title": "Publish anywhere, Story included",
         "body": "Once you open a post, the **Choose platforms** button appears. Turn on **Instagram**, **Threads** and **Also share to Story**, and they publish together. Story uses the first slide and cannot carry a link.",
         "image": "tur-buat-konten/terbit.png",
-        "alt": "The Choose platforms window with Instagram, Story and Threads"
+        "alt": "The Choose platforms window with Instagram, Story and Threads",
+        "fallback": "pratinjau"
       },
       {
         "target": "edit-desain",
         "title": "Edit design",
         "body": "Next to a slide is the **Edit design** icon, which opens the editor: change text, colors, pictures and positions. The icon shows once the slides are ready; until then, this picture shows where it is.",
         "image": "tur-buat-konten/edit-desain.png",
-        "alt": "The Edit design icon next to a slide"
+        "alt": "The Edit design icon next to a slide",
+        "fallback": "pratinjau"
       },
       {
         "target": "",
@@ -168,14 +174,16 @@
         "title": "Tip: start with 1 template",
         "body": "The easiest start: open the **Carousely template gallery** and pick **one** template. The results stay consistent. With several references, set **How to use them** to **Just one**.",
         "image": "tur-buat-konten/acuan-galeri.png",
-        "alt": "The Carousely template gallery"
+        "alt": "The Carousely template gallery",
+        "fallback": "acuan"
       },
       {
         "target": "acuan-tambah",
         "title": "From a feed grid",
         "body": "Have a tidy feed like this? Upload a screenshot of the **grid** with **Upload, grid or an Instagram account**, then choose **From grid**. Carousely cuts it into several references, and you label each one Cover, Content or CTA.",
         "image": "tur-buat-konten/grid.png",
-        "alt": "An example 3 by 3 Instagram feed grid"
+        "alt": "An example 3 by 3 Instagram feed grid",
+        "fallback": "acuan"
       },
       {
         "target": "",

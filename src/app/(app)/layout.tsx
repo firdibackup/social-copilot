@@ -112,7 +112,7 @@ export default async function AppLayout({ children }: AppLayoutProps) {
       <MobileNav />
       {/* useSearchParams (?tur=…) needs a boundary of its own. */}
       <Suspense fallback={null}>
-        <IntlMessages namespaces={['common', 'guide']}><ProductTour /></IntlMessages>
+        <Tour />
       </Suspense>
     </div>
   )
@@ -130,6 +130,13 @@ async function AdminNav({ phone = false }: { phone?: boolean }) {
       <span className="hidden sm:inline">{t('admin')}</span>
     </Link>
   )
+}
+
+/** The tours, remembered per account: a new sign-up on a shared browser still gets the app tour. */
+async function Tour() {
+  const user = await currentUser()
+  if (!user) return null
+  return <IntlMessages namespaces={['common', 'guide']}><ProductTour userId={user.id} /></IntlMessages>
 }
 
 /** The header's tour menu (top right), one tour per tutorial in the guide. */
