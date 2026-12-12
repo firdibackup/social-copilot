@@ -3,7 +3,7 @@ import { cacheLife, cacheTag } from 'next/cache'
 import {
   parsePostInput, postStatus, publishBlockers, MAX_CONTENT_BYTES, type BlogCover, type BlogPostInput, type Check, type OtherPost, type PostStatus,
 } from './blog-options'
-import { analyzeDoc, isSlug, slugify, uniqueSlug, type DocNode, type RenderOptions } from './blog-render'
+import { analyzeDoc, isSlug, readingMinutes, slugify, uniqueSlug, type DocNode, type RenderOptions } from './blog-render'
 import { db, unwrap } from './supabase'
 
 /** Every cached blog read carries this tag; each admin write expires it (updateTag / revalidateTag). */
@@ -81,6 +81,8 @@ export interface PostSummary {
   focusKeyword: string
   seoTitle: string
   metaDescription: string
+  /** Reading time, on the public list only (livePosts reads the content for it). */
+  minutes?: number
 }
 
 export interface BlogPost extends PostSummary, BlogPostInput {
@@ -133,8 +135,9 @@ export async function livePosts(): Promise<PostSummary[]> {
   'use cache'
   cacheLife('minutes')
   cacheTag(BLOG_TAG)
-  const rows = unwrap(await db().from('blog_posts').select(SUMMARY_COLUMNS).eq('status', 'published').lte('published_at', new Date().toISOString()).order('published_at', { ascending: false }).limit(500)) as PostRow[]
-  return rows.map(toSummary)
+  const rows = unwrap(await db().from('blog_posts').select(`${SUMMARY_COLUMNS}, content`).eq('status', 'published').lte('published_at', new Date().toISOString()).order('published_at', { ascending: false }).limit(500)) as PostRow[]
+  // Cards show "n menit baca"; the content is read here once per cache window, not kept in the summary.
+  return rows.map((row) => ({ ...toSummary(row), minutes: readingMinutes(analyzeDoc(row.content).words) }))
 }
 
 export async function blogCategories(): Promise<BlogCategory[]> {
