@@ -5,6 +5,7 @@ import { describeError } from '@/lib/errors'
 import { reconcilePayments } from '@/lib/billing'
 import { claimChatJob, processChatJob } from '@/lib/chat-jobs'
 import { claimContentJob } from '@/lib/content-jobs'
+import { claimIdeaJob, processIdeaJob } from '@/lib/idea-jobs'
 import { processContentJob } from '@/lib/content-generation'
 import { claimDueStory } from '@/lib/post-stories'
 import { claimDueThreads } from '@/lib/post-threads'
@@ -33,6 +34,8 @@ const CHAT_IDLE_MS = 1_000
 /** A brand's writing reference is found once; the queue is rarely busy. */
 const EDITORIAL_IDLE_MS = 15_000
 const CHAT_SLOTS = 3
+/** Cari ide: a search takes 30 to 90 seconds and mostly waits on the AI, so 2 owners are served at once. */
+const IDEA_SLOTS = 2
 /** Pisah ajaib made ahead for new slides, beside the slide slots so it never slows a post down; a split takes about a minute. */
 const LAYER_SLOTS = 2
 
@@ -180,6 +183,22 @@ async function layerLoop(): Promise<void> {
   }
 }
 
+/** Cari ide, so the ideas arrive even when the owner closes the page. */
+async function ideaLoop(): Promise<void> {
+  while (!stopping) {
+    try {
+      const job = await claimIdeaJob()
+      if (job) {
+        await processIdeaJob(job)
+        continue
+      }
+    } catch (error) {
+      console.error('[worker] siklus cari ide gagal:', describeError(error))
+    }
+    await sleep(CHAT_IDLE_MS)
+  }
+}
+
 /** Mimo's answers: several at once, since an answer mostly waits on the AI. */
 async function chatLoop(): Promise<void> {
   while (!stopping) {
@@ -197,11 +216,12 @@ async function chatLoop(): Promise<void> {
 }
 
 async function main(): Promise<void> {
-  console.log(`[worker] berjalan: draft/skrip dicek setiap 3 detik, publish Instagram, Story, dan Threads setiap 5 detik, slide AI ${SLIDE_SLOTS} sekaligus, pisah ajaib otomatis ${LAYER_SLOTS} sekaligus, chat Mimo ${CHAT_SLOTS} sekaligus`)
+  console.log(`[worker] berjalan: draft/skrip dicek setiap 3 detik, publish Instagram, Story, dan Threads setiap 5 detik, slide AI ${SLIDE_SLOTS} sekaligus, pisah ajaib otomatis ${LAYER_SLOTS} sekaligus, chat Mimo ${CHAT_SLOTS} sekaligus, cari ide ${IDEA_SLOTS} sekaligus`)
   await Promise.all([
     billingLoop(), contentLoop(), publishLoop(), storyLoop(), threadsLoop(), tokenLoop(), editorialLoop(),
     ...Array.from({ length: SLIDE_SLOTS }, slideLoop),
     ...Array.from({ length: CHAT_SLOTS }, chatLoop),
+    ...Array.from({ length: IDEA_SLOTS }, ideaLoop),
     ...Array.from({ length: LAYER_SLOTS }, layerLoop),
   ])
   console.log('[worker] berhenti')
