@@ -25,7 +25,8 @@
       {
         "target": "instagram",
         "title": "Cek statusnya",
-        "body": "Setelah berhasil, status di menu kiri berubah dari Belum terhubung menjadi nama akunmu."
+        "body": "Setelah berhasil, status di menu kiri berubah dari Belum terhubung menjadi nama akunmu.",
+        "fallback": "ig-bagian"
       }
     ],
     "en": [
@@ -52,7 +53,8 @@
       {
         "target": "instagram",
         "title": "Check the status",
-        "body": "Once it works, the status in the left menu changes from Not connected to your account name."
+        "body": "Once it works, the status in the left menu changes from Not connected to your account name.",
+        "fallback": "ig-bagian"
       }
     ]
   },
@@ -343,12 +345,14 @@
       {
         "target": "topik",
         "title": "Atau tulis topikmu sendiri",
-        "body": "Ketik topik atau ide konten di sini, lalu kirim."
+        "body": "Ketik topik atau ide konten di sini, lalu kirim.",
+        "fallback": "konten-baru"
       },
       {
         "target": "acuan",
         "title": "Pilih Acuan desain",
-        "body": "Atur gaya desainnya sebelum membuat gambar."
+        "body": "Atur gaya desainnya sebelum membuat gambar.",
+        "fallback": ""
       },
       {
         "target": "",
@@ -370,12 +374,14 @@
       {
         "target": "topik",
         "title": "Or write your own topic",
-        "body": "Type a topic or content idea here and send it."
+        "body": "Type a topic or content idea here and send it.",
+        "fallback": "konten-baru"
       },
       {
         "target": "acuan",
         "title": "Choose a design reference",
-        "body": "Set the design style before making the images."
+        "body": "Set the design style before making the images.",
+        "fallback": ""
       },
       {
         "target": "",

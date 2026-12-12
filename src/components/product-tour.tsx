@@ -6,9 +6,9 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import { resolveLocale } from '@/i18n/locale-config'
-import { centredTourSteps, phoneSheet, scrollIntoBand, tourKeys, tourPlacement, visibleShare, visibleTourSteps, waitForTargets, waitsForTarget, type TourRect } from '@/lib/tour'
+import { centredTourSteps, phoneSheet, scrollIntoBand, tourHole, tourKeys, tourPlacement, visibleShare, visibleTourSteps, waitForTargets, waitsForTarget, type TourRect } from '@/lib/tour'
 import { guideImage, tourVideo } from '@/lib/panduan-images'
-import { APP_TOUR, findTour, firstVisitTour, inlineParts, TOUR_EVENT, type TourStep } from '@/lib/tours'
+import { APP_TOUR, APP_TOUR_NEXT, findTour, firstVisitTour, inlineParts, TOUR_EVENT, tourHref, type TourStep } from '@/lib/tours'
 import { MimoMascot } from './mimo-mascot'
 
 /**
@@ -37,7 +37,7 @@ const GAP = 6
  * on a first visit. A step whose element isn't on screen is left out of the count, unless it has a picture or a
  * fallback (Analitik and the Instagram status on a phone, which has no sidebar).
  */
-export function ProductTour({ userId }: { userId: string }) {
+export function ProductTour({ userId, instagramConnected }: { userId: string; instagramConnected: boolean }) {
   const locale = resolveLocale(useLocale())
   const t = useTranslations('guide.tour')
   const router = useRouter()
@@ -119,14 +119,18 @@ export function ProductTour({ userId }: { userId: string }) {
     setRect(null)
   }, [storageKeys])
 
-  // The app tour done to its end: this page's own tour follows at once, when it hasn't been seen.
+  // The app tour done to its end: without Instagram connected, on to connecting it (Pengaturan's Hubungkan button);
+  // otherwise this page's own tour follows at once, when it hasn't been seen (else on the page's next visit).
   const complete = useCallback(() => {
     const ended = running.current
     finish()
+    if (ended !== APP_TOUR) return
+    const connect = instagramConnected ? null : tourHref(APP_TOUR_NEXT)
+    if (connect) return router.push(connect, { scroll: false })
     const page = firstVisitTour(window.location.pathname)
     const keys = storageKeys()
-    if (ended === APP_TOUR && page && keys && !seenPages(keys).includes(page)) start(page)
-  }, [finish, start, storageKeys])
+    if (page && keys && !seenPages(keys).includes(page)) start(page)
+  }, [finish, instagramConnected, router, start, storageKeys])
 
   // ?tur=<slug>: start it and drop the parameter, so a reload doesn't start it again.
   useEffect(() => {
@@ -283,7 +287,7 @@ export function ProductTour({ userId }: { userId: string }) {
   const last = index === steps.length - 1
   const next = () => (last ? complete() : setIndex(index + 1))
   const back = () => setIndex(Math.max(0, index - 1))
-  const hole = rect && { top: rect.top - GAP, left: rect.left - GAP, width: rect.width + GAP * 2, height: rect.height + GAP * 2 }
+  const hole = rect && tourHole(rect, GAP, viewport.width)
   const place = !sheet ? tourPlacement(hole, cardSize, viewport) : null
   const cardStyle: CSSProperties = sheet ? {} : place ? { top: place.top, left: place.left } : { visibility: 'hidden' }
   const top = sheet && side === 'top'

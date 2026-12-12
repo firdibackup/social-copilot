@@ -51,6 +51,16 @@ export function tourKeys(storage: Pick<Storage, 'getItem' | 'setItem' | 'removeI
   return keys
 }
 
+/**
+ * The highlighted hole: the element with a margin around it, kept inside the screen's sides so an element at the edge
+ * (Kalender, first in a phone's bottom bar) keeps its whole outline. A viewport not measured yet (0) doesn't clip.
+ */
+export function tourHole(rect: TourRect, margin: number, viewportWidth: number): TourRect {
+  const left = Math.max(0, rect.left - margin)
+  const right = viewportWidth > 0 ? Math.min(viewportWidth, rect.left + rect.width + margin) : rect.left + rect.width + margin
+  return { top: rect.top - margin, left, width: right - left, height: rect.height + margin * 2 }
+}
+
 const MARGIN = 16
 const GAP = 18
 

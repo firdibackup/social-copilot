@@ -78,7 +78,9 @@ export function ContentList({ posts, ideas, strategy }: ContentListProps) {
     <aside data-tour="daftar-konten" aria-label={t('message3')} className={`${editing ? 'hidden md:flex' : 'flex'} min-h-0 w-full shrink-0 flex-col md:w-[320px] md:border-r md:border-hairline`}>
       <ContentQueuePoll posts={posts} />
       <div className="px-4 pt-3 pb-2">
+        {/* data-tour: the Cari ide tour's "write your own topic" step on a phone, where this list hides the composer. */}
         <Link
+          data-tour="konten-baru"
           href={`/buat?baru=1${tab}`}
           className="flex h-10 items-center justify-center gap-2 rounded-xl bg-accent text-sm font-semibold text-white transition-colors hover:bg-accent-deep"
         >
