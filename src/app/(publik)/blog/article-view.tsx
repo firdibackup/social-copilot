@@ -25,8 +25,9 @@ export function ArticleView({ post, category, categories, related, doc, preview 
   const cover = post.cover
   const coverCaption = cover ? cover.caption : ''
 
+  // Inside the app shell the preview drops the side padding the shell already gives.
   return (
-    <article className={styles.article}>
+    <article className={preview ? `${styles.article} ${styles.articlePreview}` : styles.article}>
       <header className={styles.articleHead}>
         {category && (preview ? <span className={styles.pill}>{category.name}</span> : <Link href={`/blog/kategori/${category.slug}`} className={styles.pill}>{category.name}</Link>)}
         <h1>{post.title || '(tanpa judul)'}</h1>
