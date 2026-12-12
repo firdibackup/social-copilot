@@ -116,7 +116,7 @@ describe('proxy', () => {
       return routes(join(dir, entry.name), path + segment)
     })
     const app = routes(join(__dirname, 'app'), '').filter((path) => path !== '/' && !path.startsWith('/panduan') && !path.startsWith('/blog')
-      && !['/masuk', '/daftar', '/fitur', '/harga', '/faq', '/kontak', '/privasi', '/syarat', '/refund', '/hapus-data', '/auth/callback', '/api/webhooks/instagram', '/api/webhooks/mayar'].includes(path))
+      && !['/masuk', '/daftar', '/fitur', '/harga', '/faq', '/kontak', '/privasi', '/syarat', '/refund', '/hapus-data', '/auth/callback', '/api/webhooks/instagram', '/api/webhooks/mayar', '/api/blog/cta'].includes(path))
     expect(app).toEqual(expect.arrayContaining(['/kalender', '/buat', '/mimo', '/langganan', '/mulai', '/admin/pengguna', '/api/sigap/chat']))
     for (const path of app) {
       expect(isAppPath(path), path).toBe(true)
@@ -131,7 +131,7 @@ describe('proxy', () => {
       expect(response.headers.get('location'), path).toBeNull()
       expect(response.headers.get('x-middleware-next'), path).toBe('1')
       expect(request.cookies.get('locale')?.value, path).toBe('id')
-      expect(response.headers.get('set-cookie'), path).toBeNull()
+      expect(response.cookies.get('locale'), path).toBeUndefined()
     }
   })
 
@@ -146,6 +146,23 @@ describe('proxy', () => {
     expect(gone.status).toBe(410)
     expect(await gone.text()).toContain('sudah tidak tersedia')
     expect((await visit('/blog/masih-draf')).headers.get('x-middleware-rewrite')).toBe(`${ORIGIN}/_tidak-ditemukan`)
+  })
+
+  it('keeps where a visitor came from: first landing page and referrer, then the ref of the button that sent them to sign up', async () => {
+    const landing = await proxy(new NextRequest(`${ORIGIN}/blog/cara-membuat-carousel`, { headers: { referer: 'https://www.google.com/search?q=carousel' } }))
+    const first = landing.cookies.get('cr_src')
+    expect(JSON.parse(first!.value)).toEqual({ s: '', p: '/blog/cara-membuat-carousel', r: 'www.google.com' })
+    expect(first).toMatchObject({ httpOnly: true, sameSite: 'lax', secure: true, maxAge: 2592000 })
+
+    const signup = await proxy(new NextRequest(`${ORIGIN}/daftar?ref=blog-cara-membuat-carousel`, { headers: { cookie: `cr_src=${encodeURIComponent(first!.value)}` } }))
+    expect(JSON.parse(signup.cookies.get('cr_src')!.value)).toEqual({ s: 'blog-cara-membuat-carousel', p: '/blog/cara-membuat-carousel', r: 'www.google.com' })
+
+    // Prefetches, app pages and the counter itself leave it alone; the counter needs no session.
+    expect((await proxy(new NextRequest(`${ORIGIN}/fitur`, { headers: { 'next-router-prefetch': '1' } }))).cookies.get('cr_src')).toBeUndefined()
+    expect((await visit('/kalender')).cookies.get('cr_src')).toBeUndefined()
+    const beacon = await proxy(new NextRequest(`${ORIGIN}/api/blog/cta`, { method: 'POST', body: 'slug' }))
+    expect(beacon.headers.get('x-middleware-next')).toBe('1')
+    expect(beacon.cookies.get('cr_src')).toBeUndefined()
   })
 
   it('never runs for static images or the tour videos, so they load without a session round trip', () => {

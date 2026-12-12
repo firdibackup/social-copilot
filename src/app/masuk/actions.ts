@@ -6,6 +6,7 @@ import { authClient } from '@/lib/auth'
 import { describeError } from '@/lib/errors'
 import { appUrl } from '@/lib/env'
 import { safeNext } from '@/lib/params'
+import { recordSignupSource } from '@/lib/signup-source'
 
 export interface AuthState {
   error: string | null
@@ -74,6 +75,7 @@ export async function signUp(_previous: AuthState, formData: FormData): Promise<
   }
   // Without auto confirm, Supabase would wait for an email link; there is no SMTP to send one.
   if (!data.session) return { error: t('createdInactive'), email }
+  await recordSignupSource(data.user)
   redirect('/mulai')
 }
 

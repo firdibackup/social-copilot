@@ -2,11 +2,14 @@ import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 import { LOCALE_COOKIE } from './i18n/locale-config'
 import { parseAdminEmails } from './lib/admin-options'
+import { ATTRIBUTION_COOKIE, ATTRIBUTION_MAX_AGE, nextAttribution, parseAttribution, serializeAttribution } from './lib/attribution'
 import { blogRoute } from './lib/blog-redirects'
 import { PRIVATE_PATHS } from './lib/site'
 
 /** Meta's DM webhook and Mayar's payment webhook: they send no cookies, so they skip the session round trip. */
 const WEBHOOKS = new Set(['/api/webhooks/instagram', '/api/webhooks/mayar'])
+/** The blog's sign-up button counter: anonymous visitors send it, so it skips the session round trip too. */
+const BEACONS = new Set(['/api/blog/cta'])
 /** Crawler files: public, and never worth a session round trip. */
 const SEO_FILES = new Set(['/robots.txt', '/sitemap.xml', '/manifest.webmanifest'])
 /** Pages reachable without a session: sign in and up, and the legal pages (Meta links to the privacy one). */
@@ -34,6 +37,10 @@ export const isAppPath = (pathname: string) =>
  * one place.
  */
 export async function proxy(request: NextRequest) {
+  return attribute(request, await route(request))
+}
+
+async function route(request: NextRequest): Promise<NextResponse> {
   const { pathname, search, searchParams } = request.nextUrl
   // The Meta app's redirect URI is the bare domain, so Instagram returns to `/`.
   // Handle OAuth before serving the public landing page.
@@ -41,7 +48,7 @@ export async function proxy(request: NextRequest) {
     return NextResponse.rewrite(new URL(`/api/auth/instagram/callback${search}`, request.url))
   }
   // The marketing page and the help center need no session or auth-server round trip.
-  if (pathname === '/' || isGuidePath(pathname) || WEBHOOKS.has(pathname) || SEO_FILES.has(pathname)) return NextResponse.next()
+  if (pathname === '/' || isGuidePath(pathname) || WEBHOOKS.has(pathname) || BEACONS.has(pathname) || SEO_FILES.has(pathname)) return NextResponse.next()
   if (isBlogPath(pathname)) return blogResponse(request, pathname)
   // Any other path has no page: a real 404 rather than the sign-in page, which search engines read as a soft 404.
   if (!PUBLIC_PATHS.has(pathname) && !isAppPath(pathname)) return NextResponse.rewrite(new URL(NOT_FOUND_PATH, request.url))
@@ -99,6 +106,22 @@ async function blogResponse(request: NextRequest, pathname: string): Promise<Nex
   }
   request.cookies.set(LOCALE_COOKIE, 'id')
   return NextResponse.next({ request })
+}
+
+/**
+ * Keeps the sign-up attribution cookie (attribution.ts) on page views of the public pages a visitor can land on:
+ * set on the first one, its source replaced by a later link's `ref`. Prefetches and client navigations don't count.
+ */
+function attribute(request: NextRequest, response: NextResponse): NextResponse {
+  const { pathname, searchParams, hostname, protocol } = request.nextUrl
+  const landing = pathname === '/' || isGuidePath(pathname) || isBlogPath(pathname) || (PUBLIC_PATHS.has(pathname) && pathname !== '/auth/callback')
+  if (!landing || request.method !== 'GET' || request.headers.has('rsc') || request.headers.has('next-router-prefetch')) return response
+  const current = parseAttribution(request.cookies.get(ATTRIBUTION_COOKIE)?.value)
+  const next = nextAttribution(current, { ref: searchParams.get('ref'), pathname, referer: request.headers.get('referer'), host: hostname })
+  if (next) {
+    response.cookies.set(ATTRIBUTION_COOKIE, serializeAttribution(next), { maxAge: ATTRIBUTION_MAX_AGE, httpOnly: true, sameSite: 'lax', secure: protocol === 'https:', path: '/' })
+  }
+  return response
 }
 
 /** A redirect that keeps whatever setAll wrote, e.g. the cleared cookies of a session that could not be refreshed. */

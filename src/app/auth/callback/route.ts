@@ -3,6 +3,7 @@ import { authClient } from '@/lib/auth'
 import { appUrl } from '@/lib/env'
 import { describeError } from '@/lib/errors'
 import { safeNext } from '@/lib/params'
+import { recordSignupSource } from '@/lib/signup-source'
 
 /** Public PKCE return: exchange the one-use code and write the session to cookies. */
 export async function GET(request: Request) {
@@ -14,6 +15,8 @@ export async function GET(request: Request) {
       const { data, error } = await (await authClient()).auth.exchangeCodeForSession(code)
       if (error) throw error
       if (data.session) {
+        // A first Google sign-in is the sign-up: keep where the visitor came from.
+        await recordSignupSource(data.user)
         // Subscription and onboarding checks remain in the destination's existing guards.
         return NextResponse.redirect(new URL(next, appUrl('/')), {
           headers: { 'Cache-Control': 'private, no-store' },
