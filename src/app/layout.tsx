@@ -5,6 +5,7 @@ import { DialogHost } from "@/components/confirm-dialog";
 import { Suspense } from "react";
 import { getUserLocale } from "@/i18n/locale";
 import { IntlMessages } from "@/i18n/client-messages";
+import { DEFAULT_OG_IMAGE } from "@/lib/seo";
 import { siteUrl } from "@/lib/site";
 import "./globals.css";
 
@@ -16,12 +17,20 @@ const bricolage = Bricolage_Grotesque({
 });
 
 export async function generateMetadata(): Promise<Metadata> {
-  const t = await getTranslations('shell');
+  const [t, social] = await Promise.all([getTranslations('shell'), getTranslations('landing.metadata')]);
   return {
   metadataBase: siteUrl(),
   applicationName: "Carousely",
   title: { default: "Carousely", template: "%s · Carousely" },
   description: t('description'),
+  // The link preview for every page that sets none of its own (a page with its own title uses socialMetadata).
+  openGraph: {
+    siteName: "Carousely",
+    locale: "id_ID",
+    type: "website",
+    images: [{ url: DEFAULT_OG_IMAGE, width: 1200, height: 630, alt: social('ogAlt') }],
+  },
+  twitter: { card: "summary_large_image", images: [DEFAULT_OG_IMAGE] },
   };
 }
 

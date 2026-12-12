@@ -7,7 +7,12 @@ const nextConfig: NextConfig = {
   // Mimo's PDF reader: pdfjs loads its worker and canvas at run time, which the bundler can't place.
   serverExternalPackages: ["pdf-parse", "@napi-rs/canvas"],
   // The slide marks (mark-stamp.ts) set the handle and slide number in this font when a slide is edited in Buat or Mimo.
-  outputFileTracingIncludes: { "/buat": ["./assets/fonts/Inter-Bold.ttf"], "/mimo": ["./assets/fonts/Inter-Bold.ttf"] },
+  outputFileTracingIncludes: {
+    "/buat": ["./assets/fonts/Inter-Bold.ttf"],
+    "/mimo": ["./assets/fonts/Inter-Bold.ttf"],
+    // The guide articles' link pictures read their fonts and logo at run time when one wasn't built ahead.
+    "/panduan/[collection]/[slug]/opengraph-image": ["./assets/og/*"],
+  },
   experimental: {
     agentUpgrade: "security",
     // Three 5 MB Mimo attachments plus multipart overhead; the route validates each file itself.

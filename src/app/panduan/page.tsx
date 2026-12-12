@@ -5,10 +5,21 @@ import { ArrowRight, Play } from 'lucide-react'
 import { MimoMascot } from '@/components/mimo-mascot'
 import { resolveLocale } from '@/i18n/locale-config'
 import { findGuideArticleBySlug, guideCollections, guideHref, guideSearchIndex } from '@/lib/guide'
+import { socialMetadata } from '@/lib/seo'
 import { TOUR_HREF } from '@/lib/tours'
 import { GuideSearch } from './guide-search'
 
-export const metadata: Metadata = { alternates: { canonical: '/panduan' } }
+const HUB_TITLE = { id: 'Panduan Carousely: cara pakai AI carousel Instagram', en: 'Carousely Guide: how to use the AI Instagram carousel maker' }
+
+export async function generateMetadata(): Promise<Metadata> {
+  const [locale, t] = await Promise.all([getLocale().then(resolveLocale), getTranslations('guide')])
+  const title = HUB_TITLE[locale]
+  return {
+    title: { absolute: title },
+    alternates: { canonical: '/panduan' },
+    ...(await socialMetadata({ title, description: t('metaDescription'), url: '/panduan', image: '/og-panduan.jpg' })),
+  }
+}
 
 export default async function GuideHome() {
   const locale = resolveLocale(await getLocale())

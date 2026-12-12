@@ -1,10 +1,12 @@
 import type { Metadata } from 'next'
 import { getTranslations } from 'next-intl/server'
+import { socialMetadata } from '@/lib/seo'
 import { LegalDocument } from '../legal-document'
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('legal')
-  return { title: t('refund.title'), alternates: { canonical: '/refund' } }
+  const title = t('refund.title')
+  return { title, alternates: { canonical: '/refund' }, ...(await socialMetadata({ title: `${title} · Carousely`, url: '/refund' })) }
 }
 
 /** Kebijakan Refund. Public (PUBLIC_PATHS in proxy.ts). */

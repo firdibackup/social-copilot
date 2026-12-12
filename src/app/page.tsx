@@ -37,7 +37,7 @@ async function StructuredData() {
     '@context': 'https://schema.org',
     '@graph': [
       { '@type': 'Organization', '@id': `${base}/#org`, name: 'Carousely', url: `${base}/`, logo: `${base}/brand/carousely-mark.webp` },
-      { '@type': 'WebSite', '@id': `${base}/#website`, name: 'Carousely', url: `${base}/`, publisher: { '@id': `${base}/#org` }, inLanguage: 'id-ID' },
+      { '@type': 'WebSite', '@id': `${base}/#website`, name: 'Carousely', alternateName: ['Carousely AI', 'carousely.ai.id'], url: `${base}/`, publisher: { '@id': `${base}/#org` }, inLanguage: 'id-ID' },
       {
         '@type': 'SoftwareApplication', name: 'Carousely', url: `${base}/`, image: `${base}/og-image.jpg`,
         applicationCategory: 'BusinessApplication', operatingSystem: 'Web', description: t('metadata.description'),
