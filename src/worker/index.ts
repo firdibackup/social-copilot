@@ -36,8 +36,11 @@ const EDITORIAL_IDLE_MS = 15_000
 const CHAT_SLOTS = 3
 /** Cari ide: a search takes 30 to 90 seconds and mostly waits on the AI, so 2 owners are served at once. */
 const IDEA_SLOTS = 2
-/** Pisah ajaib made ahead for new slides, beside the slide slots so it never slows a post down; a split takes about a minute. */
-const LAYER_SLOTS = 2
+/**
+ * Pisah ajaib made ahead for new slides, beside the slide slots so it never slows a post down; a split takes 25–60 s.
+ * Slides now come in two waves of up to 5 at once, so 4 slots keep the last slide from waiting behind the others.
+ */
+const LAYER_SLOTS = 4
 
 let stopping = false
 const wakers = new Set<() => void>()

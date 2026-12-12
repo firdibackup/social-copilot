@@ -69,7 +69,7 @@ const LayerEditor = dynamic(() => import('./layer-editor').then((module) => modu
 const MAX_MEDIA = 10
 const AUTOSAVE_MS = 1000
 /** Pisah ajaib made ahead takes about a minute; a click while the worker has the slide waits this long for it. */
-const AUTO_LAYERS_POLL_MS = 3000
+const AUTO_LAYERS_POLL_MS = 1500
 const AUTO_LAYERS_WAIT_MS = 120_000
 const EDITABLE_STATUSES = new Set(['draft', 'scheduled', 'failed', 'cancelled'])
 
