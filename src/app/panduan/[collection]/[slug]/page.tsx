@@ -5,7 +5,7 @@ import { getLocale, getTranslations } from 'next-intl/server'
 import { ArrowLeft, ArrowRight, Compass, Lightbulb, ListChecks, MessageCircle, Play } from 'lucide-react'
 import { resolveLocale } from '@/i18n/locale-config'
 import { findGuideArticle, guideArticles, guideCollections, guideHref, guideImage, findGuideArticleBySlug, plainText, type GuideArticle } from '@/lib/guide'
-import { socialMetadata } from '@/lib/seo'
+import { organizationNode, socialMetadata } from '@/lib/seo'
 import { siteUrl } from '@/lib/site'
 import { TOUR_HREF, tourHref } from '@/lib/tours'
 import { GuideImage } from '../../guide-image'
@@ -30,13 +30,14 @@ export async function generateMetadata({ params }: PageProps<'/panduan/[collecti
   }
 }
 
-/** Breadcrumb and Article structured data, from what the page shows. */
+/** Breadcrumb and Article structured data, from what the page shows, with the Organization its author refers to. */
 function StructuredData({ article, collection, home }: { article: GuideArticle; collection: { id: string; title: string }; home: string }) {
   const base = siteUrl().origin
   const url = `${base}${guideHref(article)}`
   const graph = {
     '@context': 'https://schema.org',
     '@graph': [
+      organizationNode(base),
       {
         '@type': 'BreadcrumbList',
         itemListElement: [
