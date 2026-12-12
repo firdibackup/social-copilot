@@ -21,6 +21,7 @@ describe('tours', () => {
       for (const step of findTour(slug, 'id')!.steps) {
         if (step.target) expect(marked.has(step.target), `${slug}: ${step.target}`).toBe(true)
         if (step.reveal) expect(marked.has(step.reveal), `${slug}: ${step.reveal}`).toBe(true)
+        if (step.fallback) expect(marked.has(step.fallback), `${slug}: ${step.fallback}`).toBe(true)
       }
     }
   })

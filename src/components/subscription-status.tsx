@@ -99,8 +99,9 @@ export async function TrialBanner() {
           revisions: left(TRIAL_LIMITS.revision, status.revisionUsed),
         })}
       </span>
+      {/* The app tour's Instagram step on a phone, whose sidebar (with the status) is hidden. */}
       {!status.connected && (
-        <Link href="/pengaturan#instagram" className="font-medium text-accent underline underline-offset-2">
+        <Link href="/pengaturan#instagram" data-tour="instagram" className="font-medium text-accent underline underline-offset-2">
           {t('trial.connect')}
         </Link>
       )}

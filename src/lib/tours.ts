@@ -21,6 +21,9 @@ export interface TourStep {
   video?: string
   /** The data-tour of a control that shows the target, e.g. its tab: clicked when the target is hidden on its turn. */
   reveal?: string
+  /** Where the step points when its target isn't on screen (a phone has no sidebar), e.g. Pengaturan for the Instagram
+   * status; empty, or not there either: the card explains in the middle. Without one, such a step is left out. */
+  fallback?: string
 }
 
 export interface Tour {
