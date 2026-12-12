@@ -13,6 +13,11 @@ describe('robots and sitemap', () => {
     // Every guide article, once.
     expect(urls.filter(url => url.includes('/panduan/'))).toHaveLength(new Set(urls).size - 6)
     expect(urls).toContain('https://carousely.example/panduan/instagram/hubungkan-instagram')
+    // All 13 collection pages too, each linking its articles.
+    expect(urls.filter(url => /\/panduan\/[^/]+$/.test(url))).toHaveLength(13)
+    expect(urls).toContain('https://carousely.example/panduan/brand')
+    // No made-up dates: the content has no honest edit date.
+    expect(sitemap().every(entry => entry.lastModified === undefined)).toBe(true)
     const { rules, sitemap: map } = robots()
     expect(map).toBe('https://carousely.example/sitemap.xml')
     const disallow = (Array.isArray(rules) ? rules[0] : rules).disallow
