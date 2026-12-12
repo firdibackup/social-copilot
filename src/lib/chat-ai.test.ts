@@ -724,7 +724,8 @@ describe('answerChat', () => {
       expect(findCompetitors).not.toHaveBeenCalled()
       expect(reserveDailyUsage).not.toHaveBeenCalledWith(USER, 'deep_search')
       expect(reply.parts.some((part) => part.type === 'competitors')).toBe(false)
-      expect(JSON.stringify(vi.mocked(chatWithTools).mock.calls[1][0].at(-1))).toContain('Pro atau Max')
+      expect(JSON.stringify(vi.mocked(chatWithTools).mock.calls[1][0].at(-1))).toContain('belum termasuk di paket kamu')
+      expect(JSON.stringify(vi.mocked(chatWithTools).mock.calls[1][0].at(-1))).not.toContain('Pro atau Max')
     })
   })
 
