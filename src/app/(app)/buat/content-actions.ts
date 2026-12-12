@@ -14,14 +14,15 @@ import { requireAccount } from '@/lib/auth'
 import { lengthOf } from '@/lib/brand-options'
 import { TRIAL_MAX_SLIDES, trialLimitMessage } from '@/lib/billing-options'
 import { CAPTION_MAX_LENGTH } from '@/lib/caption'
-import { editCaption, loadScriptSources, reviseSlide, suggestIdeas } from '@/lib/content-ai'
+import { editCaption, reviseSlide } from '@/lib/content-ai'
 import { enqueueContentJob, getContentJob } from '@/lib/content-jobs'
 import { parseContentRequest, parseInstruction } from '@/lib/content-options'
 import { isTextDensity } from '@/lib/density-options'
 import { getDensityDefault } from '@/lib/density'
 import { describeError } from '@/lib/errors'
 import { editAttemptActive, GenerationCancelled, watchGeneration } from '@/lib/generation-cancellation'
-import { addIdeas, deleteIdea, recentTitles, saveIdeaScript } from '@/lib/ideas'
+import { deleteIdea, saveIdeaScript } from '@/lib/ideas'
+import { enqueueIdeaJob, getActiveIdeaJob, getIdeaJob, type IdeaJobState } from '@/lib/idea-jobs'
 import { drawImage, imageErrorMessage, imageLog } from '@/lib/image-ai'
 import type { ImageFormat } from '@/lib/image-options'
 import { isUuid } from '@/lib/params'
@@ -278,21 +279,28 @@ export async function editCaptionAction(input: unknown): Promise<CaptionResult> 
 }
 
 /** Ten new ideas from the brand kit, unlike the open ones and the newest posts. */
-export async function generateIdeasAction(): Promise<ActionError> {
+/** Cari ide, queued for the worker: the ideas arrive in the list even when the owner closes the page. */
+export async function generateIdeasAction(): Promise<{ jobId: string } | { error: string }> {
   const t = await getTranslations('editor.contentActions')
   const locale = await getLocale()
 
   const { userId, accountId } = await requireAccount()
   try {
     const brand = await loadBrandContext(userId)
-    if (!brand) return t('message13')
-    await suggestIdeas(userId, brand, await recentTitles(userId, accountId), (ideas) => addIdeas(userId, accountId, ideas), await getContentLanguage(userId, accountId, locale), await loadScriptSources(userId, accountId))
+    if (!brand) return { error: t('message13') }
+    return { jobId: await enqueueIdeaJob(userId, accountId, await getContentLanguage(userId, accountId, locale)) }
   } catch (error) {
-    console.error('[buat] ide gagal dibuat:', describeError(error))
-    return aiErrorMessage(error)
+    console.error('[buat] cari ide gagal diantrekan:', describeError(error))
+    return { error: aiErrorMessage(error) }
   }
-  refresh()
-  return null
+}
+
+/** A search the button follows: the one given, or without an id the account's search still going (after a reload). */
+export async function ideaJobAction(jobId?: unknown): Promise<IdeaJobState | null> {
+  const { userId, accountId } = await requireAccount()
+  if (jobId === undefined) return getActiveIdeaJob(userId, accountId)
+  if (!isUuid(jobId)) return null
+  return getIdeaJob(userId, accountId, jobId)
 }
 
 /** Open an idea's durable draft; explicit rewrites requeue only a finished/failed script job. */

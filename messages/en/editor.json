@@ -223,7 +223,8 @@
     "message3": "Finding ideas…",
     "message4": "Find ideas",
     "message5": "Delete idea",
-    "message6": "Couldn't delete idea"
+    "message6": "Couldn't delete idea",
+    "leave": "You can close this page. The ideas show up here when ready, usually in about a minute."
   },
   "layout": {
     "message1": "Loading content…",
