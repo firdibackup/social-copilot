@@ -1,7 +1,7 @@
 'use client'
 
 import { useTranslations } from 'next-intl'
-import { Check } from 'lucide-react'
+import { Check, ShieldCheck } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { CarouselyLoop } from '@/components/brand-mark'
 
@@ -49,10 +49,11 @@ export function GenerationProgress({ phase, done = 0, total = 0, note, footer, c
   const count = phase !== 'writing' && total > 1 ? `${Math.min(done + 1, total)}/${total}` : null
 
   return (
-    <div className={`absolute inset-0 flex flex-col bg-bg text-left ${roomy ? 'px-11' : 'px-6'} pt-5 pb-4`}>
+    <div className={`absolute inset-0 flex flex-col bg-bg text-left [container-type:size] ${roomy ? 'px-11' : 'px-6'} pt-5 pb-4`}>
       {corner && <div className="absolute top-2.5 right-2.5 z-10">{corner}</div>}
       <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4">
-        <CarouselyLoop size={40} />
+        {/* A short card (1:1) drops the logo, so every step stays readable. */}
+        <div className="[@container(max-height:340px)]:hidden"><CarouselyLoop size={40} /></div>
         <ol aria-label={t('message5')} className="w-full divide-y divide-hairline overflow-hidden rounded-2xl border border-hairline bg-white shadow-[0_1px_2px_rgba(23,24,39,0.04)]">
           {STEPS.map((label, index) => {
             const state = index < current ? 'done' : index === current ? 'active' : 'next'
@@ -88,7 +89,13 @@ export function GenerationProgress({ phase, done = 0, total = 0, note, footer, c
             <span className="generation-sheen absolute inset-0 motion-reduce:hidden" />
           </div>
         </div>
-        {footer && <div className="text-center text-[11.5px] leading-snug text-ink-muted">{footer}</div>}
+        {footer && (
+          // Stands out so owners see they may leave: the job runs on the server, not in this tab.
+          <div className={`flex items-start gap-2 rounded-xl border border-mint bg-mint/55 px-3 py-1.5 text-left ${roomy ? '-mx-7' : '-mx-2'} text-[12.5px] font-semibold leading-snug text-mint-ink`}>
+            <ShieldCheck aria-hidden="true" size={16} strokeWidth={2.25} className="mt-px shrink-0" />
+            <div className="min-w-0">{footer}</div>
+          </div>
+        )}
       </div>
       <p role="status" aria-live="polite" className="sr-only">
         {t('message6', { v0: current + 1, v1: STEPS.length, v2: STEPS[current], v3: count && current === 2 ? `, slide ${count}` : '' })}
