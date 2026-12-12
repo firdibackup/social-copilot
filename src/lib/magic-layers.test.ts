@@ -349,6 +349,25 @@ describe('splitSlide', () => {
     expect(result.log.objectFound).toBe(true)
   })
 
+  it('makes the green-screen and removal edits of the subject at the same time', async () => {
+    vi.mocked(chatCompletion)
+      .mockResolvedValueOnce('{"blocks":[{"text":"Promo","x":0.1,"y":0.05,"w":0.5,"h":0.1,"size":0.1}]}')
+      .mockResolvedValueOnce('{"subject":{"x":0.3,"y":0.4,"w":0.4,"h":0.4}}')
+    const green = (await solid(1088, 1360, 0, 255, 0)).toString('base64')
+    let inFlight = 0
+    let most = 0
+    vi.mocked(generateImage).mockImplementation(async () => {
+      most = Math.max(most, ++inFlight)
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      inFlight--
+      return green
+    })
+    const bytes = await solid(width, height, 200, 50, 50)
+    await splitSlide({ bytes, width, height, splitObject: true })
+    expect(generateImage).toHaveBeenCalledTimes(3)
+    expect(most).toBe(2)
+  })
+
   it('asks the stronger reader for the subject', async () => {
     vi.mocked(chatCompletion)
       .mockResolvedValueOnce('{"blocks":[{"text":"Promo","x":0.1,"y":0.05,"w":0.5,"h":0.1,"size":0.1}]}')

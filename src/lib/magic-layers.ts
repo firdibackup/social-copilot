@@ -623,14 +623,17 @@ async function cutSubject(rgb: Uint8Array, alpha: Uint8Array | null, width: numb
   signal?.throwIfAborted()
   const frame = editFrame(width, height)
   const reference = await rawReference(rgb, width, height, frame)
-  const green = await editRaw(GREEN_SCREEN_PROMPT, reference, frame, width, height, signal)
+  // Both edits start from the same reference and neither needs the other: run at once, the subject costs one edit's
+  // wait (±20 s) instead of two.
+  const [green, removed] = await Promise.all([
+    editRaw(GREEN_SCREEN_PROMPT, reference, frame, width, height, signal),
+    editRaw(REMOVE_SUBJECT_PROMPT, reference, frame, width, height, signal),
+  ])
   const keyed = chromaKey(green, width, height)
   if (alpha) for (let pixel = 0; pixel < alpha.length; pixel++) keyed[pixel * 4 + 3] = Math.round((keyed[pixel * 4 + 3] * alpha[pixel]) / 255)
   const crop = grownBox(subject, CROP_PAD, width, height)
   const region = await sharp(keyed, { raw: { width, height, channels: 4 } }).extract(crop).raw().toBuffer()
   const png = await encodePng(region, crop.width, crop.height)
-  signal?.throwIfAborted()
-  const removed = await editRaw(REMOVE_SUBJECT_PROMPT, reference, frame, width, height, signal)
   const cleaned = compositeRaw(rgb, removed, textMask(width, height, [subject], SUBJECT_PAD, SUBJECT_FEATHER))
   Object.assign(log, { size: frame.size, greenScreenPrompt: GREEN_SCREEN_PROMPT, removeSubjectPrompt: REMOVE_SUBJECT_PROMPT, objectBytes: png.length })
   return { object: { png, box: { x: crop.left, y: crop.top, w: crop.width, h: crop.height } }, cleaned, log }
