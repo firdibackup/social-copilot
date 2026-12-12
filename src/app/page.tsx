@@ -6,6 +6,7 @@ import { Suspense } from 'react'
 import { getDisplayedBillingCatalog } from '@/lib/billing-catalog'
 import { DEFAULT_CATALOG } from '@/lib/billing-catalog-options'
 import { LandingPricing } from '@/components/landing/landing-pricing'
+import { organizationNode } from '@/lib/seo'
 import { siteUrl } from '@/lib/site'
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -28,25 +29,20 @@ export async function generateMetadata(): Promise<Metadata> {
   }
 }
 
-/** Structured data mirroring what the page shows: the product, its free trial, and the visible FAQ. */
+/** Structured data mirroring what the page shows: the product and its free trial (the FAQ's FAQPage is on /faq). */
 async function StructuredData() {
   const t = await getTranslations('landing')
   const base = siteUrl().origin
-  const faq = ['audience', 'account', 'ai', 'start', 'demo'] as const
   const graph = {
     '@context': 'https://schema.org',
     '@graph': [
-      { '@type': 'Organization', '@id': `${base}/#org`, name: 'Carousely', url: `${base}/`, logo: `${base}/brand/carousely-mark.webp` },
-      { '@type': 'WebSite', '@id': `${base}/#website`, name: 'Carousely', alternateName: ['Carousely AI', 'carousely.ai.id'], url: `${base}/`, publisher: { '@id': `${base}/#org` }, inLanguage: 'id-ID' },
+      organizationNode(base),
+      { '@type': 'WebSite', '@id': `${base}/#website`, name: 'Carousely', alternateName: ['Carousely Indonesia', 'carousely.ai.id'], url: `${base}/`, publisher: { '@id': `${base}/#org` }, inLanguage: 'id-ID' },
       {
         '@type': 'SoftwareApplication', name: 'Carousely', url: `${base}/`, image: `${base}/og-image.jpg`,
         applicationCategory: 'BusinessApplication', operatingSystem: 'Web', description: t('metadata.description'),
         offers: { '@type': 'Offer', price: 0, priceCurrency: 'IDR', description: t('trial.cta') },
         publisher: { '@id': `${base}/#org` },
-      },
-      {
-        '@type': 'FAQPage',
-        mainEntity: faq.map(key => ({ '@type': 'Question', name: t(`faq.${key}Question`), acceptedAnswer: { '@type': 'Answer', text: t(`faq.${key}Answer`) } })),
       },
     ],
   }

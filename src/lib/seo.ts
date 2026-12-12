@@ -22,3 +22,13 @@ export async function socialMetadata({ title, description, url, type = 'website'
     twitter: { card: 'summary_large_image', title, description, ...(images && { images: images.map((item) => item.url) }) },
   }
 }
+
+/** Carousely as a schema.org Organization: on every page whose structured data names it (author, publisher). */
+export const organizationNode = (base: string) =>
+  ({ '@type': 'Organization', '@id': `${base}/#org`, name: 'Carousely', url: `${base}/`, logo: `${base}/brand/carousely-mark.webp` })
+
+/** A page's breadcrumb (Beranda › Harga) as a schema.org BreadcrumbList; the last item is the page itself. */
+export const breadcrumbNode = (base: string, items: { name: string; path: string }[]) => ({
+  '@type': 'BreadcrumbList',
+  itemListElement: items.map((item, index) => ({ '@type': 'ListItem', position: index + 1, name: item.name, item: `${base}${item.path}` })),
+})

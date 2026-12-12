@@ -679,5 +679,46 @@
     "sume": {
       "quote": "Carousely helps us turn technical topics like UPS, cooling, and redundancy into <mark>carousels our clients can easily understand.</mark> It looks professional and stays true to our brand."
     }
+  },
+  "pages": {
+    "home": "Home",
+    "seeAllFaq": "See all FAQs",
+    "seePricing": "See pricing details",
+    "fitur": {
+      "title": "AI carousel, caption, and Instagram scheduling features",
+      "description": "See Carousely's features: create carousels and captions with AI, match your brand's style, schedule Instagram posts, manage comments and DMs, and read analytics.",
+      "heading": "Carousely features",
+      "guideLink": "Read the guide"
+    },
+    "harga": {
+      "title": "Carousely plan pricing",
+      "description": "Compare Carousely plans and how AI credits work. Start with 3 free credits, no credit card, then choose Pro or Max.",
+      "heading": "Carousely pricing",
+      "creditsLink": "Read the full guide"
+    },
+    "faq": {
+      "title": "FAQ: questions about Carousely",
+      "description": "Answers to frequently asked questions about Carousely: supported Instagram accounts, AI credits, reviewing AI results before posting, and how to start.",
+      "heading": "Frequently asked questions",
+      "moreHelp": "Still stuck? Read"
+    },
+    "kontak": {
+      "title": "Contact and support",
+      "description": "Contact the Carousely team for bug reports, billing questions, feature requests, or partnerships. See the Guide for step-by-step instructions.",
+      "heading": "Contact Carousely",
+      "email": "Email",
+      "phone": "Phone",
+      "address": "Address",
+      "topicsTitle": "Choose your topic",
+      "guideTitle": "How to use Carousely",
+      "guideLink": "Open the Guide",
+      "topics": {
+        "bug": "Bug report",
+        "billing": "Billing question",
+        "feature": "Feature request",
+        "partnership": "Partnership"
+      }
+    },
+    "breadcrumb": "Breadcrumb"
   }
 }

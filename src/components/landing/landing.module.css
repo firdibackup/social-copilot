@@ -366,3 +366,32 @@
 @media (prefers-reduced-motion: reduce) {
   .landing *, .landing *::before, .landing *::after { scroll-behavior: auto !important; animation: none !important; transition: none !important; }
 }
+
+/* Links from the home page's pricing and FAQ to their own pages (/harga, /faq). */
+.pageLink { text-align: center; margin: 28px auto 72px; font-size: 15px; font-weight: 600; }
+.pageLink a, .faqMore a, .crumbs a, .guideLink { display: inline-flex; align-items: center; gap: 8px; color: var(--lp-primary); }
+.pageLink a:hover, .faqMore a:hover, .guideLink:hover { text-decoration: underline; text-underline-offset: 3px; }
+.faqMore { margin: 22px 0 0; font-size: 14px; font-weight: 600; }
+
+/* The public pages beside the home page: Fitur, Harga, FAQ, Kontak. */
+.crumbs { max-width: 1104px; margin: 8px auto 0; padding: 0 44px; font-size: 13px; color: var(--lp-muted); }
+.crumbs ol { display: flex; gap: 8px; list-style: none; margin: 0; padding: 0; }
+.crumbs li + li::before { content: '›'; margin-right: 8px; color: #b3adc6; }
+.pageIntro { max-width: 760px; margin: 0 auto; padding: 36px 28px 56px; text-align: center; }
+.pageIntro h1 { font-size: clamp(36px, 4.4vw, 56px); line-height: 1.08; letter-spacing: -.04em; font-weight: 650; margin: 0; text-wrap: balance; }
+.pageIntro p { color: var(--lp-muted); font-size: 16px; line-height: 1.75; margin: 18px 0 0; }
+.pageIntro .navCta { margin-top: 28px; }
+.pageBlock { max-width: 1104px; margin: 0 auto; padding: 72px 44px; }
+.pageBlock h2 { margin-bottom: 28px; }
+.pageBlock ol, .pageBlock ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 14px; }
+.pageCard { border: 1px solid var(--lp-line); border-radius: 14px; padding: 20px 22px; background: #fff; }
+.pageCard h3 { font-size: 16px; font-weight: 650; margin: 0 0 6px; }
+.pageCard p { margin: 0; color: var(--lp-muted); font-size: 14px; line-height: 1.75; }
+.pageGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+.guideLink { margin-top: 10px; font-size: 14px; font-weight: 600; }
+.pageBlock .pageTips { margin-top: 14px; }
+@media (max-width: 760px) {
+  .crumbs { padding: 0 24px; }
+  .pageIntro { padding: 24px 24px 40px; }
+  .pageBlock { padding: 48px 24px; }
+}

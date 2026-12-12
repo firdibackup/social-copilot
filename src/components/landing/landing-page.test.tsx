@@ -7,7 +7,7 @@ import idLanding from '../../../messages/id/landing.json'
 import enLanding from '../../../messages/en/landing.json'
 import { LandingPage } from './landing-page'
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: () => undefined }) }))
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: () => undefined }), usePathname: () => '/' }))
 vi.mock('@/i18n/actions', () => ({ setLocale: async () => undefined }))
 
 const catalogs = {
@@ -70,6 +70,15 @@ describe.each(['id', 'en'] as const)('homepage story (%s)', locale => {
       expect(image).toMatch(/\bwidth="[1-9]\d*"/)
       expect(image).toMatch(/\bheight="[1-9]\d*"/)
     }
+  })
+
+  it('links its main pages (sitelinks) as pages, and shows four FAQs with the rest on /faq', () => {
+    const html = renderLanding(locale)
+    for (const page of ['/fitur', '/harga', '/panduan', '/faq', '/kontak']) expect(html).toContain(`href="${page}"`)
+    expect(html).not.toMatch(/href="\/?#(fitur|harga|faq|tur-fitur)"/)
+    expect(html.match(/<details>/g)).toHaveLength(4)
+    expect(html).toContain(catalogs[locale].landing.pages.seeAllFaq)
+    expect(html).toContain(catalogs[locale].landing.pages.seePricing)
   })
 
   it('preserves four sample folders and twenty covers below the real RE/MAX work', () => {

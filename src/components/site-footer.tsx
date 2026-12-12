@@ -25,17 +25,16 @@ export function SiteFooter({ extra, width = 'wide', className = '' }: SiteFooter
     {
       title: t('company'),
       links: [
-        { href: '/#harga', label: t('pricing') },
-        { href: supportMailto(), label: t('contact') },
+        { href: '/harga', label: t('pricing') },
+        { href: '/kontak', label: t('contact') },
       ],
     },
     {
       title: t('product'),
       links: [
-        { href: '/#fitur', label: t('features') },
-        { href: '/#tur-fitur', label: t('workflow') },
-        { href: '/#faq', label: t('faq') },
+        { href: '/fitur', label: t('features') },
         { href: '/panduan', label: t('guide') },
+        { href: '/faq', label: t('faq') },
         { href: '/masuk', label: t('login') },
       ],
     },

@@ -679,5 +679,46 @@
     "sume": {
       "quote": "Carousely membantu kami mengubah topik teknis seperti UPS, cooling, dan redundansi menjadi <mark>carousel yang mudah dipahami klien.</mark> Tampilannya profesional dan tetap sesuai brand kami."
     }
+  },
+  "pages": {
+    "home": "Beranda",
+    "seeAllFaq": "Lihat semua FAQ",
+    "seePricing": "Lihat detail harga",
+    "fitur": {
+      "title": "Fitur AI carousel, caption, dan jadwal Instagram",
+      "description": "Lihat fitur Carousely: buat carousel dan caption dengan AI, tiru gaya brand, jadwalkan posting Instagram, kelola komentar dan DM, serta baca analitik.",
+      "heading": "Fitur Carousely",
+      "guideLink": "Baca panduannya"
+    },
+    "harga": {
+      "title": "Harga paket Carousely",
+      "description": "Bandingkan paket Carousely dan cara kerja kredit AI. Mulai dengan 3 kredit gratis tanpa kartu kredit, lalu pilih Pro atau Max.",
+      "heading": "Harga Carousely",
+      "creditsLink": "Baca panduan lengkapnya"
+    },
+    "faq": {
+      "title": "FAQ: pertanyaan seputar Carousely",
+      "description": "Jawaban atas pertanyaan yang sering ditanyakan tentang Carousely: akun Instagram yang didukung, kredit AI, hasil AI sebelum terbit, dan cara mulai.",
+      "heading": "Pertanyaan yang sering ditanyakan",
+      "moreHelp": "Masih ada kendala? Baca"
+    },
+    "kontak": {
+      "title": "Kontak dan bantuan",
+      "description": "Hubungi tim Carousely untuk laporan bug, pertanyaan tagihan, permintaan fitur, atau kerja sama. Lihat juga Panduan untuk cara pakai langkah demi langkah.",
+      "heading": "Kontak Carousely",
+      "email": "Email",
+      "phone": "Telepon",
+      "address": "Alamat",
+      "topicsTitle": "Pilih topik pesanmu",
+      "guideTitle": "Cara pakai Carousely",
+      "guideLink": "Buka Panduan",
+      "topics": {
+        "bug": "Laporan bug",
+        "billing": "Pertanyaan tagihan",
+        "feature": "Permintaan fitur",
+        "partnership": "Kerja sama"
+      }
+    },
+    "breadcrumb": "Jejak halaman"
   }
 }

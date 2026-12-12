@@ -10,7 +10,7 @@ import { DesignStylePicker } from '@/components/design-style-picker'
 import { LandingPage } from './landing-page'
 import { OrbitHero } from './orbit-hero'
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: () => undefined }) }))
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: () => undefined }), usePathname: () => '/' }))
 vi.mock('@/i18n/actions', () => ({ setLocale: async () => undefined }))
 vi.mock('@/components/font-previews', () => ({ FONT_FAMILY: {}, fontFamilyOf: () => undefined }))
 
