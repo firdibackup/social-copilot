@@ -1,11 +1,12 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 import { parseAdminEmails } from './lib/admin-options'
+import { PRIVATE_PATHS } from './lib/site'
 
 /** Meta's DM webhook and Mayar's payment webhook: they send no cookies, so they skip the session round trip. */
 const WEBHOOKS = new Set(['/api/webhooks/instagram', '/api/webhooks/mayar'])
 /** Crawler files: public, and never worth a session round trip. */
-const SEO_FILES = new Set(['/robots.txt', '/sitemap.xml'])
+const SEO_FILES = new Set(['/robots.txt', '/sitemap.xml', '/manifest.webmanifest'])
 /** Pages reachable without a session: sign in and up, and the legal pages (Meta links to the privacy one). */
 const PUBLIC_PATHS = new Set(['/masuk', '/daftar', '/privasi', '/syarat', '/refund', '/hapus-data', '/auth/callback'])
 /** Signed-in users who open these go to the app instead. */
@@ -17,6 +18,10 @@ const NOT_FOUND_PATH = '/_tidak-ditemukan'
 const isGuidePath = (pathname: string) => pathname === '/panduan' || pathname.startsWith('/panduan/')
 
 const isAdminPath = (pathname: string) => pathname === '/admin' || pathname.startsWith('/admin/')
+
+/** The signed-in app, auth and API (the paths kept out of search): a visitor without a session signs in first. */
+export const isAppPath = (pathname: string) =>
+  PRIVATE_PATHS.some((prefix) => (prefix.endsWith('/') ? pathname.startsWith(prefix) : pathname === prefix || pathname.startsWith(`${prefix}/`)))
 
 /**
  * Refreshes the Supabase session on every request and sends visitors without one to /masuk. Pages and server
@@ -32,6 +37,8 @@ export async function proxy(request: NextRequest) {
   }
   // The marketing page and the help center need no session or auth-server round trip.
   if (pathname === '/' || isGuidePath(pathname) || WEBHOOKS.has(pathname) || SEO_FILES.has(pathname)) return NextResponse.next()
+  // Any other path has no page: a real 404 rather than the sign-in page, which search engines read as a soft 404.
+  if (!PUBLIC_PATHS.has(pathname) && !isAppPath(pathname)) return NextResponse.rewrite(new URL(NOT_FOUND_PATH, request.url))
 
   // The response that carries refreshed session cookies. setAll replaces it, so only the last one is returned.
   let response = NextResponse.next({ request })

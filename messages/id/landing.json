@@ -148,6 +148,7 @@
     "pauseMotion": "Jeda animasi"
   },
   "nav": {
+    "guide": "Panduan",
     "skip": "Langsung ke konten",
     "home": "Carousely beranda",
     "mobile": "Navigasi seluler",

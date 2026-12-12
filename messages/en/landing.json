@@ -148,6 +148,7 @@
     "pauseMotion": "Pause animations"
   },
   "nav": {
+    "guide": "Guide",
     "skip": "Skip to content",
     "home": "Carousely home",
     "mobile": "Mobile navigation",

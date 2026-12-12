@@ -306,7 +306,7 @@
     "slug": "apa-itu-acuan",
     "collection": "acuan",
     "order": 1,
-    "title": "What is a design reference and what is it for?",
+    "title": "What is a design reference (Acuan)?",
     "summary": "You understand what a reference is, why it matters, and what Carousely copies from it.",
     "minutes": 2,
     "before": [],
@@ -472,7 +472,7 @@
     "slug": "cari-ide-dan-skrip",
     "collection": "buat-konten",
     "order": 1,
-    "title": "Make your first carousel: from Find ideas to done",
+    "title": "Make your first carousel with AI",
     "summary": "You have one complete Instagram carousel with a script, images and caption.",
     "minutes": 6,
     "before": [
@@ -608,7 +608,7 @@
     "slug": "ngobrol-dengan-mimo",
     "collection": "mimo",
     "order": 1,
-    "title": "Chat with Mimo and make a content plan",
+    "title": "Make a content plan with Mimo",
     "summary": "You can ask Mimo to find ideas, make a bulk content plan and schedule it.",
     "minutes": 4,
     "before": [

@@ -4,7 +4,9 @@ import { notFound } from 'next/navigation'
 import { getLocale, getTranslations } from 'next-intl/server'
 import { ArrowLeft, ArrowRight, Compass, Lightbulb, ListChecks, MessageCircle, Play } from 'lucide-react'
 import { resolveLocale } from '@/i18n/locale-config'
-import { findGuideArticle, guideArticles, guideCollections, guideHref, guideImage, findGuideArticleBySlug, plainText } from '@/lib/guide'
+import { findGuideArticle, guideArticles, guideCollections, guideHref, guideImage, findGuideArticleBySlug, plainText, type GuideArticle } from '@/lib/guide'
+import { socialMetadata } from '@/lib/seo'
+import { siteUrl } from '@/lib/site'
 import { TOUR_HREF, tourHref } from '@/lib/tours'
 import { GuideImage } from '../../guide-image'
 import { GuideText } from '../../guide-text'
@@ -17,7 +19,46 @@ async function load(params: PageProps<'/panduan/[collection]/[slug]'>['params'])
 
 export async function generateMetadata({ params }: PageProps<'/panduan/[collection]/[slug]'>): Promise<Metadata> {
   const { article } = await load(params)
-  return article ? { title: article.title, description: plainText(article.summary), alternates: { canonical: guideHref(article) } } : {}
+  if (!article) return {}
+  const description = plainText(article.summary)
+  return {
+    title: article.title,
+    description,
+    alternates: { canonical: guideHref(article) },
+    // The picture is this folder's opengraph-image.
+    ...(await socialMetadata({ title: article.title, description, url: guideHref(article), type: 'article', image: false })),
+  }
+}
+
+/** Breadcrumb and Article structured data, from what the page shows. */
+function StructuredData({ article, collection, home }: { article: GuideArticle; collection: { id: string; title: string }; home: string }) {
+  const base = siteUrl().origin
+  const url = `${base}${guideHref(article)}`
+  const graph = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: home, item: `${base}/panduan` },
+          { '@type': 'ListItem', position: 2, name: collection.title, item: `${base}/panduan/${collection.id}` },
+          { '@type': 'ListItem', position: 3, name: article.title },
+        ],
+      },
+      {
+        '@type': 'Article',
+        headline: article.title,
+        description: plainText(article.summary),
+        inLanguage: 'id-ID',
+        mainEntityOfPage: url,
+        image: `${url}/opengraph-image`,
+        author: { '@id': `${base}/#org` },
+        publisher: { '@id': `${base}/#org` },
+      },
+    ],
+  }
+  // Escape "<" so article text can never close the tag.
+  return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(graph).replace(/</g, '\\u003c') }} />
 }
 
 /**
@@ -27,7 +68,7 @@ export async function generateMetadata({ params }: PageProps<'/panduan/[collecti
 export default async function GuideArticlePage({ params }: PageProps<'/panduan/[collection]/[slug]'>) {
   const { locale, article } = await load(params)
   if (!article) notFound()
-  const t = await getTranslations('guide')
+  const [t, site] = await Promise.all([getTranslations('guide'), getTranslations('common.site')])
   const collection = guideCollections(locale).find((item) => item.id === article.collection)!
   const order = guideArticles(locale)
   const at = order.findIndex((item) => item.slug === article.slug)
@@ -39,6 +80,7 @@ export default async function GuideArticlePage({ params }: PageProps<'/panduan/[
 
   return (
     <div className="flex justify-center gap-10 px-4 pt-8 pb-20 sm:px-8 lg:pt-12">
+      <StructuredData article={article} collection={collection} home={site('guide')} />
       <article className="w-full max-w-[760px] min-w-0">
         <div className="flex items-start justify-between gap-3">
           <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 pt-2 text-sm text-ink-muted">

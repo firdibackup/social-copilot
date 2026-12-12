@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { NextRequest } from 'next/server'
-import { config, proxy } from './proxy'
+import { readdirSync } from 'node:fs'
+import { join } from 'node:path'
+import { config, isAppPath, proxy } from './proxy'
 
 const session = vi.hoisted(() => ({ userId: null as string | null, email: 'pengguna@example.com' }))
 
@@ -73,7 +75,8 @@ describe('proxy', () => {
     for (const path of ['/admin', '/admin/pengguna?id=x', '/admin/pengaturan', '/admin/pengetahuan?tab=kasus&id=baru']) {
       expect((await visit(path)).headers.get('x-middleware-rewrite'), path).toBe(`${ORIGIN}/_tidak-ditemukan`)
     }
-    expect((await visit('/administrasi')).headers.get('x-middleware-rewrite')).toBeNull()
+    // Not an admin page: no app route at all, so the plain 404 for everyone.
+    expect(isAppPath('/administrasi')).toBe(false)
 
     vi.stubEnv('ADMIN_EMAILS', '')
     session.email = ''
@@ -90,6 +93,31 @@ describe('proxy', () => {
 
   it('still sends visitors without a session from the admin pages to sign in', async () => {
     expect((await visit('/admin')).headers.get('location')).toBe(`${ORIGIN}/masuk?next=%2Fadmin`)
+  })
+
+  it('answers a path no page serves with a real 404, not the sign-in page', async () => {
+    for (const path of ['/tidak-ada-xyz', '/blog', '/fitur', '/mulai-gratis', '/api', '/kalenderku']) {
+      const response = await visit(path)
+      expect(response.headers.get('location'), path).toBeNull()
+      expect(response.headers.get('x-middleware-rewrite'), path).toBe(`${ORIGIN}/_tidak-ditemukan`)
+    }
+    expect((await visit('/manifest.webmanifest')).headers.get('x-middleware-next')).toBe('1')
+  })
+
+  it('still sends a visitor without a session to sign in from every app route', async () => {
+    // Every page and API route on disk, minus the public ones: none may fall into the 404 above.
+    const routes = (dir: string, path: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+      if (!entry.isDirectory()) return /^(page|route)\.tsx?$/.test(entry.name) ? [path || '/'] : []
+      const segment = /^\(.*\)$/.test(entry.name) ? '' : `/${entry.name}`
+      return routes(join(dir, entry.name), path + segment)
+    })
+    const app = routes(join(__dirname, 'app'), '').filter((path) => path !== '/' && !path.startsWith('/panduan')
+      && !['/masuk', '/daftar', '/privasi', '/syarat', '/refund', '/hapus-data', '/auth/callback', '/api/webhooks/instagram', '/api/webhooks/mayar'].includes(path))
+    expect(app).toEqual(expect.arrayContaining(['/kalender', '/buat', '/mimo', '/langganan', '/mulai', '/admin/pengguna', '/api/sigap/chat']))
+    for (const path of app) {
+      expect(isAppPath(path), path).toBe(true)
+      expect((await visit(path)).headers.get('location'), path).toBe(`${ORIGIN}/masuk?next=${encodeURIComponent(path)}`)
+    }
   })
 
   it('never runs for static images or the tour videos, so they load without a session round trip', () => {

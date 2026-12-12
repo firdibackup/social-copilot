@@ -5,6 +5,7 @@ import { getLocale, getTranslations } from 'next-intl/server'
 import { ArrowRight } from 'lucide-react'
 import { resolveLocale } from '@/i18n/locale-config'
 import { guideCollections, guideHref } from '@/lib/guide'
+import { socialMetadata } from '@/lib/seo'
 
 async function findCollection(id: string) {
   const locale = resolveLocale(await getLocale())
@@ -14,7 +15,14 @@ async function findCollection(id: string) {
 export async function generateMetadata({ params }: PageProps<'/panduan/[collection]'>): Promise<Metadata> {
   const { collection: id } = await params
   const collection = await findCollection(id)
-  return collection ? { title: collection.title, description: collection.description, alternates: { canonical: `/panduan/${id}` } } : {}
+  if (!collection) return {}
+  const t = await getTranslations('guide')
+  return {
+    title: collection.title,
+    description: collection.description,
+    alternates: { canonical: `/panduan/${id}` },
+    ...(await socialMetadata({ title: `${collection.title} · ${t('metaTitle')}`, description: collection.description, url: `/panduan/${id}` })),
+  }
 }
 
 /** One collection: its articles in order, each with what it gets done. */
