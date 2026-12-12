@@ -3,7 +3,7 @@
     "audienceAnswer": "Untuk pemilik UMKM, kreator, dan pengelola media sosial yang ingin menyiapkan konten dan mengelola Instagram dari satu tempat. Kamu bisa mulai dari ide sederhana, foto produk, atau materi yang sudah ada.",
     "demoAnswer": "Preview ini adalah demo interaktif dengan data contoh. Mencoba ide, melihat jadwal, atau membalas di demo tidak membuat konten dan tidak mengirim pesan ke akun Instagram sungguhan.",
     "accountAnswer": "Gunakan akun Instagram Business atau Creator. Hubungkan lewat alur resmi Instagram di pengaturan Carousely, lalu berikan izin yang diperlukan untuk fitur publikasi dan pesan.",
-    "startAnswer": "Buat akun gratis, hubungkan Instagram, lalu lengkapi informasi brand kamu. Akun baru mendapat 3 kredit gratis (1 konten = 3 kredit) dan 3 pesan Mimo untuk mencoba. Setelah itu, pilih paket Pro atau Max untuk melanjutkan.",
+    "startAnswer": "Buat akun gratis, hubungkan Instagram, lalu lengkapi informasi brand kamu. Akun baru mendapat 3 kredit gratis (1 konten = 3 kredit) dan 3 pesan Mimo untuk mencoba. Setelah itu, pilih paket berbayar yang sesuai untuk melanjutkan.",
     "aiAnswer": "Tidak. Hasil AI berupa draf yang bisa kamu tinjau dan sunting. Kamu yang memutuskan konten mana yang dipakai dan kapan dijadwalkan.",
     "demoQuestion": "Apakah preview di halaman ini terhubung ke akun asli?",
     "accountQuestion": "Akun Instagram apa yang bisa dihubungkan?",
@@ -692,7 +692,7 @@
     },
     "harga": {
       "title": "Harga paket Carousely",
-      "description": "Bandingkan paket Carousely dan cara kerja kredit AI. Mulai dengan 3 kredit gratis tanpa kartu kredit, lalu pilih Pro atau Max.",
+      "description": "Bandingkan paket Carousely dan cara kerja kredit AI. Mulai dengan 3 kredit gratis tanpa kartu kredit, lalu pilih paket yang sesuai untuk brand-mu.",
       "heading": "Harga Carousely",
       "creditsLink": "Baca panduan lengkapnya"
     },

@@ -3,7 +3,7 @@
     "audienceAnswer": "For small business owners, creators, and social media managers who want to create content and manage Instagram in one place. Start with a simple idea, a product photo, or content you already have.",
     "demoAnswer": "This preview is an interactive demo with sample data. Trying ideas, viewing schedules, or sending demo replies won't create content or send messages to real Instagram accounts.",
     "accountAnswer": "Use an Instagram Business or Creator account. Connect through Instagram's official flow in Carousely settings and grant the permissions needed for publishing and messaging.",
-    "startAnswer": "Create a free account, connect Instagram, and set up your brand. New accounts get 3 free credits (1 post = 3 credits) and 3 Mimo messages to try it out. After that, choose Pro or Max to keep going.",
+    "startAnswer": "Create a free account, connect Instagram, and set up your brand. New accounts get 3 free credits (1 post = 3 credits) and 3 Mimo messages to try it out. After that, pick a paid plan that fits to keep going.",
     "aiAnswer": "No. AI output is a starting point for you to review and edit. You decide which content to use and when to schedule it.",
     "demoQuestion": "Is this preview connected to a real account?",
     "accountQuestion": "Which Instagram accounts can I connect?",
@@ -692,7 +692,7 @@
     },
     "harga": {
       "title": "Carousely plan pricing",
-      "description": "Compare Carousely plans and how AI credits work. Start with 3 free credits, no credit card, then choose Pro or Max.",
+      "description": "Compare Carousely plans and how AI credits work. Start with 3 free credits, no credit card, then pick the plan that fits your brand.",
       "heading": "Carousely pricing",
       "creditsLink": "Read the full guide"
     },
