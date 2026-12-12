@@ -10,7 +10,7 @@ import { MimoIcon } from '@/components/mimo-mascot-icon'
 import { InstagramFillIcon } from '@/components/brand-icons'
 import styles from './feature-tour.module.css'
 
-type Stop = 'chat' | 'schedule' | 'design' | 'autodm' | 'analytics'
+export type Stop = 'chat' | 'schedule' | 'design' | 'autodm' | 'analytics'
 type Side = 'top' | 'right' | 'left' | 'center'
 type Face = 'idle' | 'smile' | 'happy' | 'wink' | 'wow'
 
@@ -632,7 +632,8 @@ function AnalyticsDemo() {
 
 /* ──────────────────────────── Section ──────────────────────────── */
 
-export function FeatureTour({ motionEnabled }: { motionEnabled: boolean }) {
+/** `guides`: on /fitur, each feature's guide article (its href and the link's label), linked under its text. */
+export function FeatureTour({ motionEnabled, guides }: { motionEnabled: boolean; guides?: { label: string; hrefs: Record<Stop, string> } }) {
   const t = useTranslations('landing.featureTour')
   const root = useRef<HTMLElement>(null)
   const armed = useRef<Partial<Record<Stop, boolean>>>({})
@@ -685,6 +686,7 @@ export function FeatureTour({ motionEnabled }: { motionEnabled: boolean }) {
             <span className={styles.kicker}><b>{String(index + 1).padStart(2, '0')}</b>{t(`steps.${stop}.kicker`)}<span className={styles.srOnly}> ({t('count', { current: index + 1, total: STOPS.length })})</span></span>
             <h3 id={`ft-${stop}-title`}>{t(`steps.${stop}.title`)}</h3>
             <p>{t(`steps.${stop}.body`)}</p>
+            {guides && <Link href={guides.hrefs[stop]} className={styles.guideLink}>{guides.label} <ArrowUpRight size={15} aria-hidden="true" /></Link>}
             <aside className={motionEnabled ? `${styles.sneak} ${styles.sneakTour}` : styles.sneak}><MimoAvatar size={34} /><span><small>{t('sneak')}</small>{t(`steps.${stop}.say`)}</span></aside>
           </motion.div>
           <motion.div className={styles.demo} {...reveal(.12)}>{demos[stop]}</motion.div>

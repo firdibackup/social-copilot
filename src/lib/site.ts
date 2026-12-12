@@ -2,7 +2,7 @@
 export const siteUrl = () => new URL(process.env.APP_URL || 'http://localhost:3000')
 
 /** Paths search engines may index. Everything else is the signed-in app, auth or API. */
-export const INDEXABLE_PATHS = ['/', '/panduan', '/privasi', '/syarat', '/refund', '/hapus-data'] as const
+export const INDEXABLE_PATHS = ['/', '/fitur', '/harga', '/panduan', '/faq', '/kontak', '/privasi', '/syarat', '/refund', '/hapus-data'] as const
 
 /** Private areas kept out of search. /masuk and /daftar stay crawlable so their noindex tag is seen. */
 export const PRIVATE_PATHS = [

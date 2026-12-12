@@ -1,13 +1,11 @@
 'use client'
 
 import { useTranslations } from 'next-intl'
-import { LocaleToggle } from '@/components/locale-toggle'
 import Link from 'next/link'
 import Image from 'next/image'
 import { useState, useSyncExternalStore, type ReactNode } from 'react'
 import { MotionConfig } from 'framer-motion'
-import { ArrowUpRight, Check, CircleHelp, Menu, Pause, Play, Plus, X } from 'lucide-react'
-import { CarouselyLogo } from '@/components/brand-mark'
+import { ArrowRight, ArrowUpRight, Check, Pause, Play } from 'lucide-react'
 import { SiteFooter } from '@/components/site-footer'
 import styles from './landing.module.css'
 import { ContentShowcase } from './homepage-story'
@@ -15,6 +13,8 @@ import { OrbitHero } from './orbit-hero'
 import { FeatureTour } from './feature-tour'
 import { MimoTour } from './mimo-tour'
 import { Testimonials } from './testimonials'
+import { FaqSection } from './faq-section'
+import { LandingHeader } from './landing-header'
 
 const motionQuery = '(prefers-reduced-motion: reduce)'
 function subscribeMotion(callback: () => void) {
@@ -25,32 +25,21 @@ function subscribeMotion(callback: () => void) {
 
 export function LandingPage({ pricing }: { pricing: ReactNode }) {
   const t = useTranslations('landing')
-  const faqs = [
-    { q: t('faq.audienceQuestion'), a: t('faq.audienceAnswer') },
-    { q: t('faq.accountQuestion'), a: t('faq.accountAnswer') },
-    { q: t('faq.aiQuestion'), a: t('faq.aiAnswer') },
-    { q: t('faq.startQuestion'), a: t('faq.startAnswer') },
-    { q: t('faq.demoQuestion'), a: t('faq.demoAnswer') },
-  ]
   const reduceMotion = useSyncExternalStore(subscribeMotion, () => matchMedia(motionQuery).matches, () => false)
   const [paused, setPaused] = useState(false)
-  const [menuOpen, setMenuOpen] = useState(false)
   const motionEnabled = !reduceMotion && !paused
   return <MotionConfig reducedMotion={motionEnabled ? 'user' : 'always'} transition={motionEnabled ? undefined : { duration: 0 }}><div className={styles.landing}>
     <a href="#main-content" className={styles.skipLink}>{t('nav.skip')}</a>
-    <header className={styles.header}>
-      <Link href="/" aria-label={t('nav.home')}><CarouselyLogo size={34} /></Link>
-      <nav className={styles.desktopNav} aria-label={t('nav.main')}><a href="#fitur">{t('nav.features')}</a><a href="#tur-fitur">{t('nav.workflow')}</a><a href="#harga">{t('nav.pricing')}</a><a href="#faq">{t('nav.faq')}</a><Link href="/panduan">{t('nav.guide')}</Link></nav>
-      <div className={styles.headerActions}><LocaleToggle variant="landing" className={styles.desktopLocaleToggle} /><Link href="/masuk" className={styles.loginLink}>{t('nav.login')}</Link><Link href="/daftar" className={styles.navCta}>{t('nav.start')} <ArrowUpRight size={16} /></Link><button type="button" className={styles.menuToggle} aria-label={menuOpen ? t('nav.close') : t('nav.open')} aria-expanded={menuOpen} aria-controls="landing-mobile-menu" onClick={() => setMenuOpen(!menuOpen)}>{menuOpen ? <X size={22} /> : <Menu size={22} />}</button></div>
-      {menuOpen && <nav id="landing-mobile-menu" className={styles.mobileMenu} aria-label={t('nav.mobile')} onKeyDown={(event) => { if (event.key === 'Escape') { setMenuOpen(false); document.querySelector<HTMLButtonElement>(`.${styles.menuToggle}`)?.focus() } }}><a href="#fitur" onClick={() => setMenuOpen(false)}>{t('nav.features')}</a><a href="#tur-fitur" onClick={() => setMenuOpen(false)}>{t('nav.workflow')}</a><a href="#harga" onClick={() => setMenuOpen(false)}>{t('nav.pricing')}</a><a href="#faq" onClick={() => setMenuOpen(false)}>{t('nav.faq')}</a><Link href="/panduan">{t('nav.guide')}</Link><Link href="/masuk">{t('nav.accountLogin')}</Link><LocaleToggle variant="landing" className={styles.mobileLocaleToggle} /></nav>}
-    </header>
+    <LandingHeader />
     <main id="main-content">
       <OrbitHero paused={paused} reduceMotion={reduceMotion} />
       <FeatureTour motionEnabled={motionEnabled} />
       <ContentShowcase motionEnabled={motionEnabled} />
       <Testimonials motionEnabled={motionEnabled} />
       {pricing}
-      <section className={styles.faq} id="faq" aria-labelledby="faq-title"><div><CircleHelp size={29} /><h2 id="faq-title">{t('faq.title')}</h2><p>{t('faq.subtitle1')}<br />{t('faq.subtitle2')}</p></div><div className={styles.faqList}>{faqs.map(({ q, a }) => <details key={q}><summary>{q}<Plus size={19} /></summary><p>{a}</p></details>)}</div></section>
+      {/* The full pricing and FAQ have pages of their own (/harga, /faq); the home page shows a taste and links there. */}
+      <p className={styles.pageLink}><Link href="/harga">{t('pages.seePricing')} <ArrowRight size={16} aria-hidden="true" /></Link></p>
+      <FaqSection limit={4} more={<Link href="/faq">{t('pages.seeAllFaq')} <ArrowRight size={16} aria-hidden="true" /></Link>} />
       <section className={styles.finalCta} aria-labelledby="cta-title">
         <div className={styles.ctaCopy}>
           <span className={styles.ctaEyebrow}>{t('cta.eyebrow')}</span>

@@ -7,11 +7,13 @@ describe('robots and sitemap', () => {
     process.env.APP_URL = 'https://carousely.example'
     const urls = sitemap().map(entry => entry.url)
     expect(urls.filter(url => !url.includes('/panduan/'))).toEqual([
-      'https://carousely.example/', 'https://carousely.example/panduan', 'https://carousely.example/privasi',
-      'https://carousely.example/syarat', 'https://carousely.example/refund', 'https://carousely.example/hapus-data',
+      'https://carousely.example/', 'https://carousely.example/fitur', 'https://carousely.example/harga',
+      'https://carousely.example/panduan', 'https://carousely.example/faq', 'https://carousely.example/kontak',
+      'https://carousely.example/privasi', 'https://carousely.example/syarat', 'https://carousely.example/refund',
+      'https://carousely.example/hapus-data',
     ])
     // Every guide article, once.
-    expect(urls.filter(url => url.includes('/panduan/'))).toHaveLength(new Set(urls).size - 6)
+    expect(urls.filter(url => url.includes('/panduan/'))).toHaveLength(new Set(urls).size - 10)
     expect(urls).toContain('https://carousely.example/panduan/instagram/hubungkan-instagram')
     // All 13 collection pages too, each linking its articles.
     expect(urls.filter(url => /\/panduan\/[^/]+$/.test(url))).toHaveLength(13)

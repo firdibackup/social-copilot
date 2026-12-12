@@ -361,3 +361,7 @@
 @media (max-width: 759px) {
   .sneak { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 }
+
+/* /fitur: the feature's guide article, under its text. */
+.guideLink { display: inline-flex; align-items: center; gap: 6px; margin-top: 12px; font-size: 14px; font-weight: 600; color: var(--lp-primary, var(--color-primary)); }
+.guideLink:hover { text-decoration: underline; text-underline-offset: 3px; }
