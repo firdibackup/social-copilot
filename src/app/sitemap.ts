@@ -1,9 +1,14 @@
 import type { MetadataRoute } from 'next'
+import { connection } from 'next/server'
 import { blogCategories, livePosts } from '@/lib/blog'
 import { guideArticles, guideCollections, guideHref } from '@/lib/guide'
 import { INDEXABLE_PATHS, siteUrl } from '@/lib/site'
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  // Rendered per request: the build-time copy was never revalidated on Vercel, so published posts stayed out. The
+  // blog reads are still cached (cacheLife minutes, tag 'blog'), so a publish, unpublish or archive shows here at once
+  // (updateTag) or within minutes.
+  await connection()
   const base = siteUrl()
   // The site's main pages (the header's links, sitelinks candidates) rank under the home page; the legal ones last.
   const main = new Set<string>(['/fitur', '/harga', '/panduan', '/blog', '/faq', '/kontak'])

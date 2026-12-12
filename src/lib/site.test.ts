@@ -7,6 +7,9 @@ const live = (slug: string, categoryId: string | null, extra: object = {}) => ({
   publishedAt: new Date('2026-12-10T02:00:00Z'), modifiedAt: new Date('2026-12-11T02:00:00Z'), updatedAt: new Date('2026-12-11T02:00:00Z'), ...extra,
 })
 
+// The sitemap renders per request; outside one, connection() has nothing to wait for.
+vi.mock('next/server', () => ({ connection: async () => {} }))
+
 vi.mock('@/lib/blog', () => ({
   // livePosts already leaves out drafts, scheduled and archived posts (the query); noindex ones are left to the sitemap.
   livePosts: async () => [
