@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { NAV_ITEMS, tourTarget } from '@/components/nav-items'
 import { BRAND_TABS, brandTabTarget } from '@/app/(app)/(halaman)/brand/brand-tabs'
 import { guideImage, tourVideo } from './panduan-images'
-import { findTour, firstVisitTour, tourHref, tourSlugs } from './tours'
+import { APP_TOUR_NEXT, findTour, firstVisitTour, tourHref, tourSlugs } from './tours'
 
 const files = (dir: string): string[] => readdirSync(dir).flatMap((name) => {
   const path = join(dir, name)
@@ -24,6 +24,11 @@ describe('tours', () => {
         if (step.fallback) expect(marked.has(step.fallback), `${slug}: ${step.fallback}`).toBe(true)
       }
     }
+  })
+
+  it('lead from the app tour to connecting Instagram, on Pengaturan', () => {
+    expect(tourHref(APP_TOUR_NEXT)).toBe('/pengaturan?tur=hubungkan-instagram')
+    expect(findTour(APP_TOUR_NEXT, 'id')!.steps.some((step) => step.target === 'ig-hubungkan')).toBe(true)
   })
 
   it('show only pictures that were synced, in both languages', () => {

@@ -36,6 +36,8 @@ export interface Tour {
 
 /** The tour of the menus: started once on a first visit, and by older ?tur=1 links. */
 export const APP_TOUR = 'kenali-layar-utama'
+/** Where the app tour leads when it ends and Instagram isn't connected yet: connecting it, on Pengaturan. */
+export const APP_TOUR_NEXT = 'hubungkan-instagram'
 /** The window event that starts a tour on the page that is open; detail = the tour's slug, or none for APP_TOUR. */
 export const TOUR_EVENT = 'carousely:tour'
 

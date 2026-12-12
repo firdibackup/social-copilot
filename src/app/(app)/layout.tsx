@@ -20,6 +20,7 @@ import { AdminSection, Sidebar } from '@/components/sidebar'
 import { CreditMeter, RenewalBanner, TrialBanner } from '@/components/subscription-status'
 import { WorkspaceBadge } from '@/components/workspace-badge'
 import { currentUser, isAdmin } from '@/lib/auth'
+import { getConnection } from '@/lib/connection'
 
 interface AppLayoutProps {
   children: ReactNode
@@ -132,11 +133,16 @@ async function AdminNav({ phone = false }: { phone?: boolean }) {
   )
 }
 
-/** The tours, remembered per account: a new sign-up on a shared browser still gets the app tour. */
+/**
+ * The tours, remembered per account: a new sign-up on a shared browser still gets the app tour, which ends at
+ * connecting Instagram while it isn't (a placeholder account counts as not connected).
+ */
 async function Tour() {
   const user = await currentUser()
   if (!user) return null
-  return <IntlMessages namespaces={['common', 'guide']}><ProductTour userId={user.id} /></IntlMessages>
+  const connection = await getConnection(user.id).catch(() => null)
+  const instagramConnected = Boolean(connection && !connection.provisional)
+  return <IntlMessages namespaces={['common', 'guide']}><ProductTour userId={user.id} instagramConnected={instagramConnected} /></IntlMessages>
 }
 
 /** The header's tour menu (top right), one tour per tutorial in the guide. */

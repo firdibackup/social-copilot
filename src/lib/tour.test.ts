@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { centredTourSteps, phoneSheet, scrollIntoBand, tourKeys, tourPlacement, visibleShare, visibleTourSteps, waitForTargets, waitsForTarget } from './tour'
+import { centredTourSteps, phoneSheet, scrollIntoBand, tourHole, tourKeys, tourPlacement, visibleShare, visibleTourSteps, waitForTargets, waitsForTarget } from './tour'
 
 const VIEW = { width: 1440, height: 900 }
 const CARD = { width: 460, height: 260 }
@@ -86,6 +86,14 @@ describe('a step with a fallback (no sidebar on a phone)', () => {
 
   it('keeps its target when the page has none of its elements', () => {
     expect(centredTourSteps(steps)).toEqual([{ target: '' }, steps[1], steps[2]])
+  })
+})
+
+describe('tourHole', () => {
+  it('keeps an element at the screen edge whole, and pads one in the middle', () => {
+    expect(tourHole({ top: 782, left: 0, width: 63, height: 56 }, 6, 390)).toEqual({ top: 776, left: 0, width: 69, height: 68 })
+    expect(tourHole({ top: 10, left: 340, width: 50, height: 20 }, 6, 390)).toEqual({ top: 4, left: 334, width: 56, height: 32 })
+    expect(tourHole({ top: 10, left: 100, width: 50, height: 20 }, 6, 0)).toEqual({ top: 4, left: 94, width: 62, height: 32 })
   })
 })
 
