@@ -269,8 +269,20 @@ export function GroupOption({ selected, onClick, group }: { selected: boolean; o
         <span className="block truncate text-xs font-medium text-ink">{group.sourceLabel || group.description}</span>
         <span className="block text-[11px] text-ink-muted">{t('slides', { count: group.images.length })}</span>
       </span>
-      {selected && <Check size={16} aria-hidden="true" className="ml-auto shrink-0 text-accent" />}
+      <span className="ml-auto"><SelectMark selected={selected} /></span>
     </button>
+  )
+}
+
+/** "Dipakai" with a tick when picked, "Pakai" when not: says what a tap does. */
+export function SelectMark({ selected }: { selected: boolean }) {
+  const t = useTranslations('editor.acuan')
+  return selected ? (
+    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-accent px-2 py-0.5 text-[11px] font-medium text-white">
+      <Check size={12} strokeWidth={3} aria-hidden="true" />{t('inUse')}
+    </span>
+  ) : (
+    <span className="shrink-0 rounded-full border border-zinc-300 px-2 py-0.5 text-[11px] font-medium text-ink-muted">{t('use')}</span>
   )
 }
 
