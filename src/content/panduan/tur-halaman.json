@@ -72,9 +72,15 @@
       {
         "target": "acuan",
         "title": "Acuan: contoh gaya desain",
-        "body": "Acuan adalah contoh desain yang ditiru gayanya. Ambil dari **akun Instagram**, **Galeri template Carousely**, **unggah** gambar sendiri, atau **grid** feed.",
+        "body": "Acuan adalah contoh desain yang ditiru gayanya. Semua acuanmu tampil di panel ini: ketuk kartu untuk **Pakai** atau melepasnya. Tambah dari **Galeri template Carousely**, **unggah** gambar sendiri, **grid** feed, atau akun Instagram lain.",
         "image": "tur-buat-konten/acuan.png",
         "alt": "Panel Acuan desain dengan pilihan unggah, grid, akun Instagram, dan galeri template"
+      },
+      {
+        "target": "acuan-instagram",
+        "title": "Desain dari Instagram-mu",
+        "body": "Kartu **Instagram-mu** menampilkan desain carousel yang diambil dari akun Instagram yang terhubung. Ketuk kartunya untuk **Pakai** atau melepasnya. Kalau dilepas, kartunya tetap di sini dan bisa dipakai lagi kapan saja.",
+        "fallback": "acuan"
       },
       {
         "target": "acuan-galeri",
@@ -87,7 +93,7 @@
       {
         "target": "acuan-tambah",
         "title": "Dari grid feed",
-        "body": "Punya feed yang rapi seperti ini? Unggah tangkapan layar **grid**-nya lewat **Unggah, grid, atau akun Instagram**, lalu pilih **Dari grid**. Carousely memotongnya jadi beberapa acuan, dan kamu tinggal memberi label Cover, Isi, atau CTA.",
+        "body": "Punya feed yang rapi seperti ini? Unggah tangkapan layar **grid**-nya lewat **Unggah, grid, atau akun lain**, lalu pilih **Dari grid**. Carousely memotongnya jadi beberapa acuan, dan kamu tinggal memberi label Cover, Isi, atau CTA.",
         "image": "tur-buat-konten/grid.png",
         "alt": "Contoh grid feed Instagram 3 kali 3",
         "fallback": "acuan"
@@ -165,9 +171,15 @@
       {
         "target": "acuan",
         "title": "References: style examples",
-        "body": "A reference is a design whose style gets copied. Take one from an **Instagram account**, the **Carousely template gallery**, an **upload** of your own, or a feed **grid**.",
+        "body": "A reference is a design whose style gets copied. All your references show in this panel: tap a card to **Use** it or leave it out. Add more from the **Carousely template gallery**, an **upload** of your own, a feed **grid**, or another Instagram account.",
         "image": "tur-buat-konten/acuan.png",
         "alt": "The Design references panel with upload, grid, Instagram account and template gallery"
+      },
+      {
+        "target": "acuan-instagram",
+        "title": "Designs from your Instagram",
+        "body": "The **Your Instagram** card shows the carousel designs taken from your connected Instagram account. Tap the card to **Use** it or leave it out. When left out, the card stays here so you can use it again any time.",
+        "fallback": "acuan"
       },
       {
         "target": "acuan-galeri",
@@ -180,7 +192,7 @@
       {
         "target": "acuan-tambah",
         "title": "From a feed grid",
-        "body": "Have a tidy feed like this? Upload a screenshot of the **grid** with **Upload, grid or an Instagram account**, then choose **From grid**. Carousely cuts it into several references, and you label each one Cover, Content or CTA.",
+        "body": "Have a tidy feed like this? Upload a screenshot of the **grid** with **Upload, grid or another account**, then choose **From grid**. Carousely cuts it into several references, and you label each one Cover, Content or CTA.",
         "image": "tur-buat-konten/grid.png",
         "alt": "An example 3 by 3 Instagram feed grid",
         "fallback": "acuan"
