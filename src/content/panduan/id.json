@@ -306,7 +306,7 @@
     "slug": "apa-itu-acuan",
     "collection": "acuan",
     "order": 1,
-    "title": "Apa itu Acuan (referensi desain) dan untuk apa?",
+    "title": "Apa itu Acuan (referensi desain)?",
     "summary": "Kamu paham apa itu Acuan, kenapa penting, dan apa yang ditiru Carousely darinya.",
     "minutes": 2,
     "before": [],
@@ -472,7 +472,7 @@
     "slug": "cari-ide-dan-skrip",
     "collection": "buat-konten",
     "order": 1,
-    "title": "Membuat carousel pertama: Cari ide sampai jadi",
+    "title": "Membuat carousel pertama dengan AI",
     "summary": "Kamu punya satu carousel Instagram lengkap dengan skrip, gambar, dan caption.",
     "minutes": 6,
     "before": [
@@ -608,7 +608,7 @@
     "slug": "ngobrol-dengan-mimo",
     "collection": "mimo",
     "order": 1,
-    "title": "Ngobrol dengan Mimo dan membuat rencana konten",
+    "title": "Membuat rencana konten dengan Mimo",
     "summary": "Kamu bisa meminta Mimo mencari ide, membuat rencana konten massal, dan menjadwalkannya.",
     "minutes": 4,
     "before": [
