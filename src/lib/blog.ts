@@ -245,7 +245,8 @@ function inputColumns(input: BlogPostInput) {
 export function parseEditorPayload(value: unknown): BlogPostInput {
   const input = parsePostInput(value, isBlogImage)
   if (JSON.stringify(input.content).length > MAX_CONTENT_BYTES) throw new BlogError('Isi artikel terlalu besar untuk disimpan.')
-  if (!input.slug) input.slug = slugify(input.title)
+  // A slug saved mid-typing ("cara-") is finished here, as the field does on blur.
+  input.slug = slugify(input.slug) || slugify(input.title)
   if (!isSlug(input.slug)) throw new BlogError('Slug hanya boleh huruf kecil, angka, dan tanda hubung (maks. 60).')
   return input
 }
@@ -357,7 +358,7 @@ export async function deleteDraft(id: string): Promise<void> {
 
 export async function saveCategory(input: { id?: string; name: string; slug: string; description: string }): Promise<string> {
   const name = input.name.trim().slice(0, 80)
-  const slug = (input.slug.trim() || slugify(name)).slice(0, 60)
+  const slug = slugify(input.slug) || slugify(name)
   if (!name) throw new BlogError('Nama kategori wajib diisi.')
   if (!isSlug(slug)) throw new BlogError('Slug kategori hanya huruf kecil, angka, dan tanda hubung.')
   const description = input.description.trim().slice(0, 2000)

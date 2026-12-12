@@ -154,6 +154,20 @@ export function slugify(text: string, max = SLUG_MAX): string {
     .replace(/-+$/g, '')
 }
 
+/**
+ * A slug while it's being typed: the same characters as slugify, but a hyphen just typed (trailing, or one in a row)
+ * stays so the next word can follow. slugify finishes it on blur and on save.
+ */
+export function slugDraft(text: string, max = SLUG_MAX): string {
+  return text
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+/, '')
+    .slice(0, max)
+}
+
 export const isSlug = (value: string) => value.length > 0 && value.length <= SLUG_MAX && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(value)
 
 /** `base`, or `base-2`, `base-3`… whichever isn't taken. */

@@ -11,7 +11,7 @@ import type { BlogCategory, BlogPost, PostVersion } from '@/lib/blog'
 import {
   EXCERPT_MAX, publishBlockers, publishWarnings, toWib, parseWib, type BlogCover, type BlogImageData, type BlogPostInput, type Check, type OtherPost,
 } from '@/lib/blog-options'
-import { analyzeDoc, slugify, type DocNode } from '@/lib/blog-render'
+import { analyzeDoc, slugDraft, slugify, type DocNode } from '@/lib/blog-render'
 import {
   archivePostAction, deleteDraftAction, publishPostAction, savePostAction, unpublishPostAction, versionAction, versionsAction,
 } from '../actions'
@@ -323,7 +323,7 @@ export function BlogEditor({ post, categories, others, targets, stockReady, stor
             <span className="font-medium text-zinc-700">Slug</span>
             <span className="mt-1 flex items-center rounded-lg border border-zinc-300 px-3">
               <span className="text-zinc-400">/blog/</span>
-              <input value={input.slug} maxLength={60} onChange={(event) => { setSlugTouched(true); set({ slug: slugify(event.target.value) }) }} className="h-10 min-w-0 flex-1 border-0 bg-transparent focus:outline-none" />
+              <input value={input.slug} maxLength={60} onChange={(event) => { setSlugTouched(true); set({ slug: slugDraft(event.target.value) }) }} onBlur={() => { if (slugify(input.slug) !== input.slug) set({ slug: slugify(input.slug) }) }} className="h-10 min-w-0 flex-1 border-0 bg-transparent focus:outline-none" />
             </span>
             {status === 'published' && <span className="text-xs text-zinc-500">Mengubah slug artikel terbit membuat redirect 301 otomatis dari URL lama.</span>}
           </label>

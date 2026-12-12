@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { analyzeDoc, imageSrcSet, safeHref, slugify, uniqueSlug } from './blog-render'
+import { analyzeDoc, imageSrcSet, safeHref, slugDraft, slugify, uniqueSlug } from './blog-render'
 
 const STORAGE = 'https://db.example.id'
 const stored = (name: string) => `${STORAGE}/storage/v1/object/public/blog/2026/${name}`
@@ -104,5 +104,16 @@ describe('safeHref and srcset', () => {
   it('lists only the stored widths', () => {
     expect(imageSrcSet(stored('a-960.webp'), [640, 960])).toBe(`${stored('a-640.webp')} 640w, ${stored('a-960.webp')} 960w`)
     expect(imageSrcSet(stored('a-640.webp'), [640])).toBeNull()
+  })
+})
+
+describe('slugDraft', () => {
+  it('keeps a hyphen while the slug is typed, letter by letter, and slugify finishes it', () => {
+    let value = ''
+    for (const key of 'cara-membuat-carousel-') value = slugDraft(value + key)
+    expect(value).toBe('cara-membuat-carousel-')
+    expect(slugDraft('Cara  Membuat ')).toBe('cara-membuat-')
+    expect(slugDraft('-awal')).toBe('awal')
+    expect(slugify(value)).toBe('cara-membuat-carousel')
   })
 })

@@ -6,7 +6,6 @@ import { LoadingState } from '@/components/loading-state'
 import { requireAdmin } from '@/lib/auth'
 import { adminPosts, blogCategories, type PostSummary } from '@/lib/blog'
 import type { PostStatus } from '@/lib/blog-options'
-import { stockConfigured } from '@/lib/blog-stock'
 import { createPostAction } from './actions'
 import { CategoryManager } from './category-manager'
 
@@ -42,7 +41,7 @@ async function BlogAdmin() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-semibold text-zinc-900">Artikel blog</h2>
-          <p className="text-sm text-zinc-500">{posts.length} artikel · <Link href="/blog" className="underline" target="_blank">Lihat /blog</Link>{stockConfigured() ? '' : ' · Stok foto belum dikonfigurasi (PEXELS_API_KEY)'}</p>
+          <p className="text-sm text-zinc-500">{posts.length} artikel · <Link href="/blog" className="underline" target="_blank">Lihat /blog</Link></p>
         </div>
         <form action={createPostAction}>
           <button type="submit" className="inline-flex h-10 items-center rounded-lg bg-zinc-900 px-4 text-sm font-medium text-white hover:bg-zinc-700">+ Artikel baru</button>

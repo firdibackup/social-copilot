@@ -17,9 +17,10 @@ const ACCEPT = 'image/jpeg,image/png,image/webp,image/avif'
 const MAX_BYTES = 10 * 1024 * 1024
 
 /**
- * One dialog for every image, the cover included (SPEC.md §8): Unggah, Generate AI, Stok foto. Alt text comes first
- * and is required (≥5 characters, not a file name); an AI image's caption can be reworded, not emptied; a stock
- * photo's credit is filled in from the source and can't be removed.
+ * One dialog for every image, the cover included (SPEC.md §8): Unggah and Generate AI. Alt text comes first and is
+ * required (≥5 characters, not a file name); an AI image's caption can be reworded, not emptied. The owner dropped
+ * stock photos; their tab shows only when a stock key is configured on the server, with the source's credit filled in
+ * and not removable.
  */
 export function ImageDialog({ open, cover, stockReady, onClose, onDone }: {
   open: boolean
@@ -112,7 +113,7 @@ export function ImageDialog({ open, cover, stockReady, onClose, onDone }: {
           <div role="tablist" aria-label="Sumber gambar" className="flex flex-wrap gap-1">
             {tabButton('upload', 'Unggah')}
             {tabButton('ai', 'Generate AI')}
-            {tabButton('stock', 'Stok foto')}
+            {stockReady && tabButton('stock', 'Stok foto')}
           </div>
 
           {tab === 'upload' && (
@@ -143,35 +144,29 @@ export function ImageDialog({ open, cover, stockReady, onClose, onDone }: {
             </div>
           )}
 
-          {tab === 'stock' && (
+          {stockReady && tab === 'stock' && (
             <div role="tabpanel" id="image-tab-stock" aria-labelledby="image-tab-button-stock" className="space-y-3">
-              {!stockReady ? (
-                <p role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">Stok foto belum dikonfigurasi (kunci API Pexels belum diisi di server). Pakai Unggah atau Generate AI dulu.</p>
-              ) : (
-                <>
-                  <form onSubmit={search} className="flex gap-2">
-                    <label className="sr-only" htmlFor="stock-query">Cari foto</label>
-                    <input id="stock-query" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Cari foto, mis. coffee shop, smartphone" className="h-10 min-w-0 flex-1 rounded-lg border border-zinc-300 px-3 text-sm" />
-                    <button type="submit" disabled={pending || query.trim().length < 2} className="h-10 rounded-lg border border-zinc-300 px-4 text-sm font-medium disabled:opacity-50">Cari</button>
-                  </form>
-                  {photos && photos.length === 0 && <p className="text-sm text-zinc-500">Tidak ada hasil. Coba kata lain (bahasa Inggris sering lebih banyak hasilnya).</p>}
-                  {photos && photos.length > 0 && (
-                    <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                      {photos.map((photo) => (
-                        <li key={photo.id}>
-                          <button type="button" onClick={() => { setChosen(photo); if (!alt && photo.alt) setAlt(photo.alt) }} aria-pressed={chosen?.id === photo.id}
-                            className={`block w-full overflow-hidden rounded-lg border-2 text-left ${chosen?.id === photo.id ? 'border-indigo-600' : 'border-transparent'}`}>
-                            {/* eslint-disable-next-line @next/next/no-img-element -- a remote thumbnail in an admin-only dialog */}
-                            <img src={photo.thumb} alt={photo.alt || `Foto oleh ${photo.credit.name}`} className="aspect-[4/3] w-full object-cover" loading="lazy" />
-                            <span className="block truncate px-1 py-0.5 text-[11px] text-zinc-500">{photo.credit.name}</span>
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                  {chosen && <p className="text-xs text-zinc-600">Atribusi otomatis: Foto: {chosen.credit.name} / {chosen.credit.source}</p>}
-                </>
+              <form onSubmit={search} className="flex gap-2">
+                <label className="sr-only" htmlFor="stock-query">Cari foto</label>
+                <input id="stock-query" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Cari foto, mis. coffee shop, smartphone" className="h-10 min-w-0 flex-1 rounded-lg border border-zinc-300 px-3 text-sm" />
+                <button type="submit" disabled={pending || query.trim().length < 2} className="h-10 rounded-lg border border-zinc-300 px-4 text-sm font-medium disabled:opacity-50">Cari</button>
+              </form>
+              {photos && photos.length === 0 && <p className="text-sm text-zinc-500">Tidak ada hasil. Coba kata lain (bahasa Inggris sering lebih banyak hasilnya).</p>}
+              {photos && photos.length > 0 && (
+                <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  {photos.map((photo) => (
+                    <li key={photo.id}>
+                      <button type="button" onClick={() => { setChosen(photo); if (!alt && photo.alt) setAlt(photo.alt) }} aria-pressed={chosen?.id === photo.id}
+                        className={`block w-full overflow-hidden rounded-lg border-2 text-left ${chosen?.id === photo.id ? 'border-indigo-600' : 'border-transparent'}`}>
+                        {/* eslint-disable-next-line @next/next/no-img-element -- a remote thumbnail in an admin-only dialog */}
+                        <img src={photo.thumb} alt={photo.alt || `Foto oleh ${photo.credit.name}`} className="aspect-[4/3] w-full object-cover" loading="lazy" />
+                        <span className="block truncate px-1 py-0.5 text-[11px] text-zinc-500">{photo.credit.name}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
               )}
+              {chosen && <p className="text-xs text-zinc-600">Atribusi otomatis: Foto: {chosen.credit.name} / {chosen.credit.source}</p>}
             </div>
           )}
 
@@ -188,7 +183,7 @@ export function ImageDialog({ open, cover, stockReady, onClose, onDone }: {
         </div>
         <footer className="flex justify-end gap-2 border-t border-zinc-200 px-5 py-3">
           <button type="button" onClick={onClose} className="h-10 rounded-lg border border-zinc-300 px-4 text-sm">Batal</button>
-          <button type="button" onClick={submit} disabled={pending || (tab === 'stock' && !stockReady)} className="h-10 rounded-lg bg-zinc-900 px-4 text-sm font-medium text-white disabled:opacity-50">
+          <button type="button" onClick={submit} disabled={pending} className="h-10 rounded-lg bg-zinc-900 px-4 text-sm font-medium text-white disabled:opacity-50">
             {pending ? (tab === 'ai' ? 'Membuat gambar…' : 'Memproses…') : tab === 'ai' ? 'Buat gambar' : 'Pakai gambar'}
           </button>
         </footer>
