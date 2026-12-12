@@ -22,8 +22,12 @@ const PUBLISH_IDLE_MS = 5_000
 const SLIDE_IDLE_MS = 3_000
 /** Threads tokens left alone for 60 days can't be refreshed any more; once a day keeps idle ones alive. */
 const TOKEN_REFRESH_MS = 24 * 60 * 60 * 1000
-/** Slides made at once, across posts; within a post they still go one at a time. */
-const SLIDE_SLOTS = 2
+/**
+ * Slides made at once, across posts. Within a post they go in two waves (claim_next_slide): cover, CTA and the first
+ * inner slide together, then the other inner slides once one inner slide is ready. 9Router answered 8 image requests
+ * at once without a 429 or a slowdown (13 Dec 2026); 6 leaves room for Pisah ajaib and the editor's own requests.
+ */
+const SLIDE_SLOTS = 6
 /** Mimo's answers are looked for every second, so a message starts almost at once; 3 are answered at a time. */
 const CHAT_IDLE_MS = 1_000
 /** A brand's writing reference is found once; the queue is rarely busy. */
