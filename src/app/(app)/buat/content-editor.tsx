@@ -909,9 +909,9 @@ export function ContentEditor({
                 <GenerationProgress
                   phase="writing"
                   footer={
-                    <span className="flex flex-col items-center gap-2">
+                    <span className="flex flex-col items-start gap-1.5">
                        {t('message51')} {busy === null && (
-                        <button type="button" onClick={openPicker} className="font-medium text-ink underline underline-offset-2 hover:text-accent">
+                        <button type="button" onClick={openPicker} className="font-semibold text-mint-ink underline underline-offset-2 hover:text-ink">
                            {t('message52')} </button>
                       )}
                     </span>
