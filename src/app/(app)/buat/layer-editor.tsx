@@ -184,7 +184,8 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onSli
   const [loaded, setLoaded] = useState<Loaded | null>(opened?.loaded ?? null)
   const [history, setHistory] = useState<History | null>(() => (opened ? createHistory(opened.loaded.initial) : null))
   const [draft, setDraft] = useState<LayerDoc | null>(() => (opened && !opened.loaded.readOnly ? storedDraft(draftKey, opened.loaded.initial) : null))
-  const [openView] = useState(() => editorView(postId).canvas)
+  // Only another page of the same open editor keeps the zoom and scroll; opening the editor again starts fitted.
+  const [openView] = useState(() => { const view = editorView(postId).canvas; return view?.restore ? view : null })
   const saves = useSyncExternalStore(subscribeSaves, saveState, saveState)
   const [selectedId, setPrimaryId] = useState<string | null>(null)
   /** The other layers of a selection of several (Shift+click, the marquee, ⌘A); `selectedId` leads. */
