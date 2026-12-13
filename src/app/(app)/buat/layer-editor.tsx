@@ -9,7 +9,7 @@ import {
   BetweenVerticalStart, BetweenHorizontalStart, Download, Images, Group as GroupIcon, Ungroup, ListChecks, Plus, SlidersHorizontal, PanelsTopLeft, LayoutTemplate,
 } from 'lucide-react'
 import { useRouter } from 'next/navigation'
-import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { confirmDialog } from '@/components/confirm-dialog'
 import { FontPicker } from '@/components/font-picker'
 import { useStorageFull } from '@/components/storage-full'
@@ -201,9 +201,19 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onSli
   const [replacing, setReplacing] = useState(true)
   const room = MAX_SLIDES - slides.length
 
+  const pageScroller = useRef<HTMLDivElement>(null)
+  const activePage = useRef<HTMLElement>(null)
   useEffect(() => {
-    if (wide || mobilePanel === 'slides') activeSlideButton.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-  }, [wide, mobilePanel, media.assetId, slide, loaded])
+    if (mobilePanel === 'slides') activeSlideButton.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [mobilePanel, media.assetId, slide, loaded])
+  // The other pages show at the open page's size, so zooming it zooms them all, as in Canva.
+  const [pageHeight, setPageHeight] = useState<number | null>(null)
+  // The canvas opens on this slide's page; only the canvas scrolls, never the dialog.
+  useLayoutEffect(() => {
+    const scroller = pageScroller.current
+    const page = activePage.current
+    if (wide && scroller && page) scroller.scrollTop = page.offsetTop - scroller.offsetTop
+  }, [wide, media.assetId, slide, loaded])
 
   useEffect(() => {
     const node = dialog.current
@@ -526,7 +536,8 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onSli
    * Template: one page replaces this slide's design (its fill becomes the background, one undo step, saved with Simpan),
    * or the pages are stored as new slides after the post's own and the editor moves to the first of them.
    */
-  async function applyTemplate(set: TemplateSet, pages: number[]) {
+  async function applyTemplate(set: TemplateSet, pages: number[], adding = !replacing) {
+    const replacing = !adding
     if (!doc || readOnly || working || pages.length === 0) return
     const page = set.doc.pages[pages[0]]
     if (replacing && (page.width !== doc.width || page.height !== doc.height)) return setError(tt('sizeMismatch'))
@@ -568,8 +579,10 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onSli
         if (!storageFull(result.error)) setError(result.error)
         return
       }
-      keepDraft()
-      onSlidesAdded(result.assetIds)
+      // The editor moves to the new pages, so this one is saved as on switching pages (after: saving swaps its asset).
+      setWorking(null)
+      if (dirty || cropDraft ? await persist() : keepDraft()) onSlidesAdded(result.assetIds)
+      else router.refresh()
     } catch (caught) {
       setError(caught instanceof Error && caught.message === t('flushFailed') ? caught.message : tt('failed'))
     } finally {
@@ -767,13 +780,20 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onSli
     }
   }
 
-  function switchSlide(assetId: string) {
+  /** Another page of the canvas: this one is saved first when it changed, as in Canva. */
+  async function switchSlide(assetId: string) {
     if (working || assetId === media.assetId) return
-    if (keepDraft()) onSlideChange(assetId)
+    if (dirty || cropDraft) { if (await persist()) onSlideChange(assetId) }
+    else if (keepDraft()) onSlideChange(assetId)
   }
 
   async function save() {
-    if (!doc || !loaded || readOnly || working) return
+    if (await persist()) onClose()
+  }
+
+  /** Flattens this slide and swaps it into the post; false (with the error shown) when it didn't save. */
+  async function persist(): Promise<boolean> {
+    if (!doc || !loaded || readOnly || working) return false
     const savingDoc = docWithCrop() ?? doc
     if (savingDoc !== doc) edit(savingDoc)
     setError(null)
@@ -798,14 +818,15 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onSli
       if ('error' in result) {
         setWorking(null)
         if (!storageFull(result.error)) setError(result.error)
-        return
+        return false
       }
       forgetDraft()
       router.refresh()
-      onClose()
+      return true
     } catch (caught) {
       setWorking(null)
       setError(caught instanceof Error && caught.message === t('flushFailed') ? caught.message : t('exportFailed'))
+      return false
     }
   }
 
@@ -1313,7 +1334,7 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onSli
         ) : (
           <div className="relative flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-clip lg:flex-row">
             <nav id="layer-slide-list" aria-label={t('slides')}
-              className={`order-2 shrink-0 items-center gap-2 overflow-auto border-t border-hairline bg-white px-3 py-2 lg:order-none lg:flex lg:w-28 lg:flex-col lg:items-stretch lg:border-t-0 lg:border-r lg:py-4 xl:w-32 ${
+              className={`order-2 shrink-0 items-center gap-2 overflow-auto border-t border-hairline bg-white px-3 py-2 lg:hidden ${
                 mobilePanel === 'slides' ? 'flex' : 'hidden'}`}>
               <p className="hidden items-baseline justify-between gap-1 pb-1 text-sm font-semibold text-ink lg:flex">
                 {t('slideRail')}<span className="text-xs font-medium tabular-nums text-ink-muted">{slides.length}</span>
@@ -1383,8 +1404,28 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onSli
                     onChange={editSelected} onReorder={(to) => doc && edit(reorder(doc, selected.id, to))} onDuplicate={duplicate} onRemove={remove} />
                 </div>
               )}
+              {/* Wide screens: every slide on one scrolling canvas, as in Canva; the open one is live, the rest are its pictures. */}
+              <div ref={pageScroller} className={wide ? 'flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain' : 'contents'}>
+              {(wide ? slides : [media]).map((item, index) => item.assetId !== media.assetId ? (
+                <section key={item.assetId} aria-label={t('pageLabel', { number: index + 1 })} className="flex shrink-0 flex-col">
+                  <PageBar number={index + 1} total={slides.length} onMove={!readOnly && onSlideMove ? (delta) => onSlideMove(index, delta) : undefined}
+                    disabled={working !== null} />
+                  <button type="button" onClick={() => void switchSlide(item.assetId)} disabled={working !== null}
+                    aria-label={t('openSlide', { slide: index + 1 })}
+                    className="group flex items-center justify-center px-8 pb-8 focus-visible:outline-none">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={item.url} alt="" loading="lazy" decoding="async" width={item.width} height={item.height}
+                      style={{ height: pageHeight ?? undefined, aspectRatio: `${item.width} / ${item.height}` }}
+                      className="h-[60dvh] w-auto max-w-full object-contain bg-white shadow-[0_6px_28px_-12px_rgba(23,24,39,0.35)] ring-accent transition-shadow group-hover:ring-2 group-focus-visible:ring-2" />
+                  </button>
+                </section>
+              ) : (
+              <section key={item.assetId} ref={activePage} aria-label={wide ? t('pageLabel', { number: index + 1 }) : undefined}
+                className={wide ? 'flex h-full shrink-0 flex-col' : 'contents'}>
+              {wide && <PageBar number={slide} total={slides.length} active disabled={working !== null}
+                onMove={!readOnly && onSlideMove ? (delta) => onSlideMove(slide - 1, delta) : undefined} />}
               <div
-                className="flex min-h-0 min-w-0 flex-1 p-3 lg:p-8"
+                className="flex min-h-0 min-w-0 flex-1 p-3 lg:px-8 lg:pt-0 lg:pb-8"
                 onPointerDown={(event) => { if (event.target === event.currentTarget && !drawing) setSelectedId(null) }}
               >
                 <LayerCanvas
@@ -1421,7 +1462,20 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onSli
                   onCropReset={croppingFrame ? resetFrameCrop : undefined}
                   onFillFrame={(id) => chooseImage(id)}
                   onDropImage={(image, frameId) => void uploadImage(image, frameId)}
+                  onShownHeight={setPageHeight}
                 />
+              </div>
+              </section>
+              ))}
+              {wide && !readOnly && (
+                <div className="flex shrink-0 justify-center px-8 pb-10">
+                  <button type="button" onClick={() => doc && void applyTemplate(blankSet(doc.width, doc.height), [0], true)}
+                    disabled={working !== null || room < 1} title={room < 1 ? tt('noRoom', { count: 0 }) : undefined}
+                    className="inline-flex min-h-11 w-full max-w-md items-center justify-center gap-2 rounded-xl border border-dashed border-zinc-300 bg-white/70 text-sm font-semibold text-ink transition-colors hover:border-accent hover:text-accent disabled:opacity-50">
+                    <Plus size={16} aria-hidden="true" />{t('addPage')}
+                  </button>
+                </div>
+              )}
               </div>
               {working && (
                 <div role="status" className="absolute inset-0 z-10 flex items-center justify-center bg-white/40 backdrop-blur-[1px]">
@@ -1583,6 +1637,28 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onSli
       )}
     </dialog>
     </SwatchContext>
+  )
+}
+
+/** A page's head on the canvas: its number, and moving it earlier or later in the post. */
+function PageBar({ number, total, active = false, disabled, onMove }: {
+  number: number
+  total: number
+  active?: boolean
+  disabled: boolean
+  onMove?: (delta: -1 | 1) => void
+}) {
+  const t = useTranslations('editor.layerEditor')
+  return (
+    <div className="flex h-12 shrink-0 items-center justify-center gap-3 px-8">
+      <p className={`text-sm font-semibold tabular-nums ${active ? 'text-ink' : 'text-ink-muted'}`}>{t('pageLabel', { number })}</p>
+      {onMove && total > 1 && (
+        <div className="flex items-center gap-1">
+          <OrderButton icon={<ChevronUp size={16} aria-hidden="true" />} label={t('slideEarlier')} onClick={() => onMove(-1)} disabled={disabled || number <= 1} />
+          <OrderButton icon={<ChevronDown size={16} aria-hidden="true" />} label={t('slideLater')} onClick={() => onMove(1)} disabled={disabled || number >= total} />
+        </div>
+      )}
+    </div>
   )
 }
 

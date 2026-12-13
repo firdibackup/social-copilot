@@ -141,6 +141,8 @@ interface LayerCanvasProps {
   onFillFrame?: (id: string) => void
   /** An image file dropped from the device: into the frame under it (`frameId`), else as a new layer. */
   onDropImage?: (image: ClipImage, frameId: string | null) => void
+  /** The slide's height on screen at the current zoom, for pages shown beside it. */
+  onShownHeight?: (height: number) => void
 }
 
 /**
@@ -150,6 +152,7 @@ interface LayerCanvasProps {
 export function LayerCanvas({
   doc, baseAssetId, selectedId, extraIds = NO_IDS, readOnly, labelOf, onSelect, onSelectMany, onCommit, onEditText, onBaseTone, drawing = false, onDrawEnd,
   cropping = null, onCropChange, onCropStart, onCropEnd, cropFixed = false, onCropReset, onFillFrame, onDropImage,
+  onShownHeight,
 }: LayerCanvasProps) {
   const t = useTranslations('editor.layerEditor')
   const areaRef = useRef<HTMLDivElement>(null)
@@ -231,6 +234,8 @@ export function LayerCanvas({
   const fillScale = measured ? (doc.height * fillWidth / doc.width + 40 > area.height ? Math.max(1, fillWidth - 16) : fillWidth) / doc.width : 0
   const scale = zoom === 'fit' ? fitScale : zoom === 'fill' ? fillScale : zoom
   const minScale = Math.min(ZOOM_MIN, fitScale || ZOOM_MIN)
+  const shownHeight = Math.round(doc.height * scale)
+  useEffect(() => { if (shownHeight > 0) onShownHeight?.(shownHeight) }, [shownHeight, onShownHeight])
 
   /**
    * Zooms to a scale or mode, keeping the slide point under `at` (client px; the viewport's centre by default)
