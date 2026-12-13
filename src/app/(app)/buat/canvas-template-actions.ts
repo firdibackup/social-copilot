@@ -2,7 +2,6 @@
 
 import { randomUUID } from 'node:crypto'
 import { getLocale, getTranslations } from 'next-intl/server'
-import { setPhotos, templateSet, withPhotos } from '@/content/templates'
 import { createAsset, InvalidImageError } from '@/lib/assets'
 import { requireAccount } from '@/lib/auth'
 import { archiveCanvasTemplate, CanvasTemplateError, getCanvasTemplate, listCanvasTemplates, saveCanvasTemplate } from '@/lib/canvas-templates'
@@ -13,14 +12,9 @@ import { clonePage } from '@/lib/design-operations'
 import { STARTER_SIZES, STARTER_TEMPLATES, starterPage } from '@/lib/starter-templates'
 import { DESIGN_LIMITS, parseDesignDoc, type DesignDoc } from '@/lib/design-doc'
 import { isUuid } from '@/lib/params'
-import { getPost, savePost } from '@/lib/posts'
-import { inspectCaption } from '@/lib/caption'
-import { revalidatePath } from 'next/cache'
+import { getPost } from '@/lib/posts'
 import { assetSizes, deleteUnused, getSlideLayers, slideDesign } from '@/lib/slide-layers'
 import { FileTooLargeError, StorageFullError } from '@/lib/storage-quota'
-
-/** Instagram's carousel limit, as Buat enforces it. */
-const MAX_POST_MEDIA = 10
 
 export async function listCanvasTemplatesAction() {
   const { userId, accountId } = await requireAccount()
@@ -44,45 +38,6 @@ export async function createCanvasTemplateAction(input: { name: string; starterI
     return { id: saved.id }
   } catch (error) {
     console.error('[template] gagal membuat:', describeError(error))
-    return { error: t('saveFailed') }
-  }
-}
-
-/**
- * "Pakai template": a saved copy of a built-in set, every page with fresh ids, ready to open in the editor. FormData:
- * `slug`; `photos`, JSON mapping each demo photo the set uses to the owner's uploaded copy of it
- * (uploadLayerImageAction), so the slots open filled; and `file`, a JPEG of the first page for "Template saya".
- * saveCanvasTemplate checks that the images are the account's.
- */
-export async function copyTemplateSetAction(form: FormData): Promise<{ id: string } | { error: string }> {
-  const { userId, accountId } = await requireAccount()
-  const t = await getTranslations('editor.layerActions')
-  const locale = await getLocale()
-  const slug = form.get('slug')
-  const set = typeof slug === 'string' ? templateSet(slug) : null
-  const file = form.get('file')
-  if (!set || !(file instanceof Blob)) return { error: t('invalid') }
-  let assets: unknown
-  try { assets = JSON.parse(String(form.get('photos'))) } catch { return { error: t('invalid') } }
-  const needed = setPhotos(set)
-  if (typeof assets !== 'object' || assets === null || Array.isArray(assets) || Object.keys(assets).length !== needed.length
-    || needed.some(photo => !isUuid((assets as Record<string, unknown>)[photo]))) return { error: t('invalid') }
-  const source = withPhotos(set, photo => (assets as Record<string, string>)[photo])
-  const name = set.name[locale === 'en' ? 'en' : 'id']
-  const doc: DesignDoc = { ...source, id: randomUUID(), title: name, pages: source.pages.map(page => clonePage(page, randomUUID)) }
-  if ('error' in parseDesignDoc(doc)) return { error: t('badDoc') }
-  let previewId: string | null = null
-  try {
-    const first = doc.pages[0]
-    const preview = await createAsset(userId, file, first.width, first.height, { accountId, origin: 'ai', locale })
-    previewId = preview.id
-    const saved = await saveCanvasTemplate(userId, accountId, { id: doc.id, name, doc, previewAssetId: preview.id, expectedVersion: null })
-    return { id: saved.id }
-  } catch (error) {
-    if (previewId) await deleteUnused(userId, [previewId])
-    if (error instanceof StorageFullError || error instanceof FileTooLargeError || error instanceof InvalidImageError) return { error: error.message }
-    if (error instanceof CanvasTemplateError && error.code === 'invalid_media') return { error: t('invalid') }
-    console.error('[template] gagal memakai set:', describeError(error))
     return { error: t('saveFailed') }
   }
 }
@@ -243,41 +198,6 @@ export async function saveSlideTemplateAction(form: FormData): Promise<{ id: str
     if (error instanceof StorageFullError || error instanceof FileTooLargeError || error instanceof InvalidImageError) return { error: error.message }
     if (error instanceof CanvasTemplateError) return { error: t(error.code === 'conflict' ? 'conflict' : error.code === 'invalid_media' ? 'badImage' : 'badDoc') }
     console.error('[template] gagal menyimpan:', describeError(error))
-    return { error: t('saveFailed') }
-  }
-}
-
-/**
- * "Jadikan carousel": the template's pages, drawn in the editor (FormData `file`, `width` and `height` per page, in
- * order, JPEG), become the photos of a new draft carousel with the template's `caption`. A carousel needs one size, so
- * mixed sizes are refused. The draft opens in Buat like any other; nothing is scheduled. Images stored before a failure
- * are removed again.
- */
-export async function templateToPostAction(form: FormData): Promise<{ postId: string } | { error: string }> {
-  const { userId, accountId } = await requireAccount()
-  const t = await getTranslations('editor.layerActions')
-  const locale = await getLocale()
-  const files = form.getAll('file')
-  const widths = form.getAll('width').map(Number)
-  const heights = form.getAll('height').map(Number)
-  const [width, height] = [widths[0], heights[0]]
-  const caption = String(form.get('caption') ?? '').replace(/\r\n/g, '\n')
-  if (!files.length || files.length > DESIGN_LIMITS.pages || files.length > MAX_POST_MEDIA || !files.every(file => file instanceof Blob)
-    || widths.length !== files.length || heights.length !== files.length
-    || widths.some(side => side !== width) || heights.some(side => side !== height)
-    || ![width, height].every(side => Number.isInteger(side) && side > 0 && side <= 2160)) return { error: t('invalid') }
-  const problems = inspectCaption(caption, locale).errors
-  if (problems.length) return { error: problems.join(' ') }
-  const stored: string[] = []
-  try {
-    for (const file of files as Blob[]) stored.push((await createAsset(userId, file, width, height, { accountId, locale })).id)
-    const postId = await savePost(userId, { id: null, caption, status: 'draft', scheduledAt: null, assetIds: stored }, locale)
-    revalidatePath('/buat', 'layout')
-    return { postId }
-  } catch (error) {
-    if (stored.length) await deleteUnused(userId, stored)
-    if (error instanceof StorageFullError || error instanceof FileTooLargeError || error instanceof InvalidImageError) return { error: error.message }
-    console.error('[template] gagal dijadikan carousel:', describeError(error))
     return { error: t('saveFailed') }
   }
 }

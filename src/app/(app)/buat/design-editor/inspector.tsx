@@ -1,12 +1,10 @@
 'use client'
 
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslations } from 'next-intl'
 import { ChevronDown, Sparkles, TriangleAlert } from 'lucide-react'
 import { inspectCaption } from '@/lib/caption'
-import { EFFECT_DEFAULTS, FADE_DIRECTIONS, fadeDirection, withEffect, type FadeDirection } from '@/lib/effects'
-import { canBackdropBlur, EFFECT_LIMITS, walkNodes, type DesignDoc, type DesignNode, type DesignPage, type Effect, type EffectKind,
-  type TextNode } from '@/lib/design-doc'
+import { walkNodes, type DesignDoc, type DesignNode, type DesignPage, type TextNode } from '@/lib/design-doc'
 import { FIELD_PROMPT_LIMIT, fieldMaxChars, type FieldConfig } from '@/lib/design-fields'
 import { plainText, withText } from '@/lib/design-nodes'
 
@@ -71,8 +69,6 @@ export function Inspector({ doc, page, node, fields, editingText, onDoneEditing,
         </select></label>}
     </Section>}
 
-    {node && <EffectsSection node={node} onEdit={onEdit} />}
-
     {doc.pages.length > 1 && <Section title={t('slideSection')} open={!node}>
       <label className={LABEL}>{t('repeat')}
         <select className={INPUT} value={page.repeat?.mode ?? 'once'} onChange={event => onPage({ repeat: event.target.value === 'once' ? null
@@ -124,73 +120,6 @@ function FieldSection({ node, editingText, onDoneEditing, onEdit }: { node: Desi
       <p className="text-xs text-ink-muted">{t('capacity', { count: capacity })}</p>
       <p className="text-xs leading-relaxed text-ink-muted">{t('exampleHint')}</p>
     </>}
-  </Section>
-}
-
-function Slider({ label, value, min, max, step = 1, display, disabled, onChange }: { label: string; value: number; min: number; max: number
-  step?: number; display: string; disabled: boolean; onChange: (value: number) => void }) {
-  const id = useId()
-  return <div>
-    <div className="flex items-baseline justify-between gap-2">
-      <label htmlFor={id} className="text-xs text-ink-muted">{label}</label>
-      <output htmlFor={id} className="text-xs font-medium text-ink tabular-nums">{display}</output>
-    </div>
-    <input id={id} type="range" min={min} max={max} step={step} value={value} disabled={disabled}
-      onChange={event => { const next = Number(event.target.value); if (Number.isFinite(next)) onChange(Math.min(max, Math.max(min, next))) }}
-      className="block h-6 w-full cursor-pointer accent-accent disabled:cursor-not-allowed" />
-  </div>
-}
-
-/** Blur for every node, background blur for closed shapes, fade towards a side or the edges. */
-function EffectsSection({ node, onEdit }: { node: DesignNode; onEdit: (nodeId: string, changes: Partial<DesignNode>) => void }) {
-  const t = useTranslations('editor.designEditor')
-  const effects = node.effects ?? []
-  const disabled = !!node.locked
-  const find = <K extends EffectKind>(kind: K) => effects.find((effect): effect is Extract<Effect, { kind: K }> => effect.kind === kind)
-  // One effect per kind: replacing keeps the others (a migrated shadow included) and their order.
-  const set = (kind: EffectKind, next: Effect | null) => {
-    onEdit(node.id, { effects: withEffect(effects, kind, next) })
-  }
-  const toggle = (kind: 'blur' | 'backdropBlur' | 'fade', label: string) =>
-    <label className="flex items-center justify-between gap-2 text-xs font-medium text-ink">{label}
-      <input type="checkbox" role="switch" checked={!!find(kind)} disabled={disabled}
-        onChange={event => set(kind, event.target.checked ? { ...EFFECT_DEFAULTS[kind] } : null)} className="size-4 accent-accent" />
-    </label>
-  const blur = find('blur')
-  const backdrop = find('backdropBlur')
-  const fade = find('fade')
-  const percent = (n: number) => `${Math.round(n * 100)}%`
-  return <Section title={t('effects')} open={effects.some(effect => effect.kind !== 'shadow')}>
-    <div className="space-y-2">
-      {toggle('blur', t('effectBlur'))}
-      {blur && <Slider label={t('blurRadius')} value={blur.radius} min={0} max={EFFECT_LIMITS.blur.max} display={`${blur.radius}px`}
-        disabled={disabled} onChange={radius => set('blur', { ...blur, radius })} />}
-    </div>
-    {canBackdropBlur(node) && <div className="space-y-2">
-      {toggle('backdropBlur', t('effectBackdrop'))}
-      {backdrop ? <Slider label={t('blurRadius')} value={backdrop.radius} min={0} max={EFFECT_LIMITS.blur.max} display={`${backdrop.radius}px`}
-        disabled={disabled} onChange={radius => set('backdropBlur', { ...backdrop, radius })} />
-        : <p className="text-[11px] leading-relaxed text-ink-muted">{t('effectBackdropHint')}</p>}
-    </div>}
-    <div className="space-y-2">
-      {toggle('fade', t('effectFade'))}
-      {fade && <>
-        <fieldset disabled={disabled}>
-          <legend className="text-xs text-ink-muted">{t('fadeDirection')}</legend>
-          <div className="mt-1 grid grid-cols-5 gap-1">
-            {(Object.keys(FADE_DIRECTIONS) as FadeDirection[]).map(key => <button key={key} type="button" aria-pressed={fadeDirection(fade) === key}
-              onClick={() => set('fade', { ...fade, ...FADE_DIRECTIONS[key] })}
-              className="rounded-md border border-hairline px-1 py-1.5 text-[11px] text-ink hover:bg-zinc-50 aria-pressed:border-accent aria-pressed:bg-accent-soft aria-pressed:text-accent">
-              {t(`fadeDirections.${key}`)}</button>)}
-          </div>
-        </fieldset>
-        {/* start < end always holds: each slider stops 5% short of the other. */}
-        <Slider label={t('fadeStart')} value={Math.round(fade.start * 100)} min={0} max={Math.max(0, Math.round(fade.end * 100) - 5)} display={percent(fade.start)}
-          disabled={disabled} onChange={value => set('fade', { ...fade, start: value / 100 })} />
-        <Slider label={t('fadeEnd')} value={Math.round(fade.end * 100)} min={Math.min(100, Math.round(fade.start * 100) + 5)} max={100} display={percent(fade.end)}
-          disabled={disabled} onChange={value => set('fade', { ...fade, end: value / 100 })} />
-      </>}
-    </div>
   </Section>
 }
 

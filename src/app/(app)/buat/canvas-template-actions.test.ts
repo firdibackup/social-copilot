@@ -2,17 +2,14 @@ import { beforeEach, expect, it, vi } from 'vitest'
 import { createAsset } from '@/lib/assets'
 import { archiveCanvasTemplate, CanvasTemplateError, getCanvasTemplate, saveCanvasTemplate } from '@/lib/canvas-templates'
 import { migrateLayerDoc } from '@/lib/design-doc'
-import { getPost, savePost } from '@/lib/posts'
+import { getPost } from '@/lib/posts'
 import { assetSizes, deleteUnused, getSlideLayers } from '@/lib/slide-layers'
-import { setPhotos, TEMPLATE_SETS } from '@/content/templates'
-import { walkNodes } from '@/lib/design-doc'
-import { copyTemplateSetAction, templateToPostAction, getCanvasTemplateAction, manageCanvasTemplateAction, saveSlideTemplateAction, saveTemplateDocumentAction } from './canvas-template-actions'
+import { getCanvasTemplateAction, manageCanvasTemplateAction, saveSlideTemplateAction, saveTemplateDocumentAction } from './canvas-template-actions'
 
 vi.mock('@/lib/auth', () => ({ requireAccount: async () => ({ userId: 'user', accountId: 'account' }) }))
 vi.mock('next-intl/server', () => ({ getLocale: async () => 'id', getTranslations: async () => (key: string) => key }))
 vi.mock('@/lib/assets', async original => ({ ...await original<typeof import('@/lib/assets')>(), createAsset: vi.fn() }))
-vi.mock('@/lib/posts', () => ({ getPost: vi.fn(), savePost: vi.fn() }))
-vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
+vi.mock('@/lib/posts', () => ({ getPost: vi.fn() }))
 vi.mock('@/lib/canvas-templates', async original => ({ ...await original<typeof import('@/lib/canvas-templates')>(),
   saveCanvasTemplate: vi.fn(), getCanvasTemplate: vi.fn(), archiveCanvasTemplate: vi.fn() }))
 vi.mock('@/lib/slide-layers', async original => ({ ...await original<typeof import('@/lib/slide-layers')>(),
@@ -161,96 +158,3 @@ it('copies versioned drafts for other slides and refuses stale, foreign and dupl
   }
   expect(createAsset).not.toHaveBeenCalled()
 })
-
-function copyForm(slug: string, photos: unknown) {
-  const value = new FormData()
-  value.set('slug', slug)
-  value.set('photos', JSON.stringify(photos))
-  value.set('file', new Blob(['preview']))
-  return value
-}
-const withSlots = TEMPLATE_SETS.find(set => setPhotos(set).length > 0)!
-const uploads = (set: typeof withSlots) => Object.fromEntries(setPhotos(set).map((photo, index) => [photo, id(50 + index)]))
-
-it('copies a template set into the active account with fresh ids for every page and node', async () => {
-  const set = TEMPLATE_SETS[0]
-  expect(await copyTemplateSetAction(copyForm(set.slug, uploads(set)))).toEqual({ id: id(4) })
-  const [user, account, input] = vi.mocked(saveCanvasTemplate).mock.calls[0]
-  expect([user, account, input.expectedVersion, input.previewAssetId, input.name]).toEqual(['user', 'account', null, id(3), set.name.id])
-  expect(input.id).toBe(input.doc.id)
-  const before = new Set([set.doc.id, ...set.doc.pages.flatMap(page => [page.id, ...walkNodes(page.children).map(node => node.id)])])
-  const after = [input.doc.id, ...input.doc.pages.flatMap(page => [page.id, ...walkNodes(page.children).map(node => node.id)])]
-  expect(after).toHaveLength(before.size)
-  expect(after.some(value => before.has(value))).toBe(false)
-  expect(input.doc.pages).toHaveLength(set.doc.pages.length)
-  expect(input.doc.meta).toEqual(set.doc.meta)
-})
-
-it('fills every photo slot with the owner\'s copy of its demo photo and keeps the slot\'s effects', async () => {
-  const assets = uploads(withSlots)
-  expect(await copyTemplateSetAction(copyForm(withSlots.slug, assets))).toEqual({ id: id(4) })
-  const input = vi.mocked(saveCanvasTemplate).mock.calls[0][2]
-  const source = withSlots.doc.pages.flatMap(page => walkNodes(page.children))
-  const copied = input.doc.pages.flatMap(page => walkNodes(page.children))
-  source.forEach((node, index) => {
-    const photo = withSlots.photos[node.id]
-    const copy = copied[index]
-    if (!photo) return expect(copy.type === 'shape' || copy.type === 'image' ? copy.fill : null).toEqual(node.type === 'shape' || node.type === 'image' ? node.fill : null)
-    expect(copy).toMatchObject({ type: 'shape', fill: { type: 'image', assetId: assets[photo], fit: 'cover' }, data: { carousely: { role: 'photo' } } })
-    expect(copy.effects).toEqual(node.effects)
-  })
-  expect(input.doc.assets.map(asset => asset.id).sort()).toEqual([...new Set(Object.values(assets))].sort())
-})
-
-it('refuses unknown sets, missing or foreign photo maps, and images from another account', async () => {
-  for (const slug of ['nope', '', '../tips-bernomor']) expect(await copyTemplateSetAction(copyForm(slug, {}))).toEqual({ error: 'invalid' })
-  const assets = uploads(withSlots)
-  const [first] = setPhotos(withSlots)
-  for (const photos of [{}, null, [], 'x', { ...assets, [first]: 'not-a-uuid' }, { ...assets, extra: id(9) }]) {
-    expect(await copyTemplateSetAction(copyForm(withSlots.slug, photos))).toEqual({ error: 'invalid' })
-  }
-  expect(saveCanvasTemplate).not.toHaveBeenCalled()
-  expect(createAsset).not.toHaveBeenCalled()
-  vi.mocked(saveCanvasTemplate).mockRejectedValueOnce(new CanvasTemplateError('invalid_media'))
-  expect(await copyTemplateSetAction(copyForm(withSlots.slug, assets))).toEqual({ error: 'invalid' })
-  expect(deleteUnused).toHaveBeenCalledWith('user', [id(3)])
-})
-
-function slides(count: number, size: (index: number) => number[] = () => [1080, 1350]) {
-  const value = new FormData()
-  for (let index = 0; index < count; index++) {
-    value.append('file', new Blob([`slide ${index}`]))
-    value.append('width', String(size(index)[0]))
-    value.append('height', String(size(index)[1]))
-  }
-  value.set('caption', 'Halo dari Kopi Senja')
-  return value
-}
-
-it('turns every page into a photo of a new draft carousel, in order', async () => {
-  let next = 20
-  vi.mocked(createAsset).mockImplementation(async () => ({ id: id(next++) }) as never)
-  vi.mocked(savePost).mockResolvedValue(id(30))
-  expect(await templateToPostAction(slides(3))).toEqual({ postId: id(30) })
-  expect(vi.mocked(createAsset).mock.calls.map(call => [call[2], call[3], call[4]?.accountId])).toEqual(Array(3).fill([1080, 1350, 'account']))
-  expect(savePost).toHaveBeenCalledWith('user', { id: null, caption: 'Halo dari Kopi Senja', status: 'draft', scheduledAt: null,
-    assetIds: [id(20), id(21), id(22)] }, 'id')
-})
-
-it('refuses empty, oversized or mixed-size carousels without storing anything', async () => {
-  for (const form of [slides(0), slides(11), slides(2, index => index ? [1080, 1080] : [1080, 1350]), slides(1, () => [0, 1350])]) {
-    expect(await templateToPostAction(form)).toEqual({ error: 'invalid' })
-  }
-  expect(createAsset).not.toHaveBeenCalled()
-  expect(savePost).not.toHaveBeenCalled()
-})
-
-it('removes the stored slides again when the draft cannot be saved', async () => {
-  let next = 40
-  vi.mocked(createAsset).mockImplementation(async () => ({ id: id(next++) }) as never)
-  vi.mocked(savePost).mockRejectedValue(new Error('db down'))
-  vi.spyOn(console, 'error').mockImplementation(() => undefined)
-  expect(await templateToPostAction(slides(2))).toEqual({ error: 'saveFailed' })
-  expect(deleteUnused).toHaveBeenCalledWith('user', [id(40), id(41)])
-})
-
