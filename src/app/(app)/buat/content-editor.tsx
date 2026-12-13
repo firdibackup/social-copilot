@@ -49,7 +49,7 @@ import {
 } from './content-actions'
 import { MoreMenu } from './more-menu'
 import { PhotoPicker } from './photo-picker'
-import { TemplateStart } from './template-picker'
+import { TemplateFill, TemplateStart } from './template-picker'
 import { PlatformDialog, type ThreadsLink } from './platform-dialog'
 import { PostMockup, type SlideItem, type SlideView } from './post-mockup'
 import { AcuanPoolPanel, useAcuanPool, usePoolSummary } from './acuan-pool-panel'
@@ -974,6 +974,12 @@ export function ContentEditor({
                         className="rounded-lg border border-hairline bg-white px-3 py-1.5 text-sm font-medium text-ink transition-colors hover:bg-zinc-50"
                       >
                          {t('message52')} </button>
+                      {platform === 'instagram' && idea && script && (
+                        <TemplateFill ideaId={idea.id} script={script.script} onError={storageFull}
+                          cost={formatCreditShare(TASK_CREDITS.content, planCredits, locale)}
+                          short={short(TASK_CREDITS.content) ? SHORT : null}
+                          onCreated={(postId, assetIds) => openPost(postId, assetIds[0])} />
+                      )}
                       {platform === 'instagram' && <TemplateStart onError={storageFull} onCreated={(postId, assetIds) => {
                         openPost(postId, assetIds[0])
                       }} />}
