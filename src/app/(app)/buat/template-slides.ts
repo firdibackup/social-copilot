@@ -45,6 +45,14 @@ async function uploadPhotos(set: TemplateSet, pages: number[]): Promise<{ photos
   return { photos }
 }
 
+/** "Mulai kosong": one white page of the slide's size, as a set with no photos. */
+export function blankSet(width: number, height: number): TemplateSet {
+  const id = crypto.randomUUID()
+  return { slug: 'kosong', name: { id: 'Kosong', en: 'Blank' }, description: { id: '', en: '' }, category: 'cover', photos: {},
+    doc: { format: 'carousely.design', schemaVersion: 1, id, title: '', unit: 'px', dpi: 96, assets: [], fonts: [], meta: {},
+      pages: [{ id: crypto.randomUUID(), name: '', width, height, background: { type: 'solid', color: { srgb: { r: 1, g: 1, b: 1, a: 1 } } }, children: [] }] } }
+}
+
 async function jpeg(canvas: HTMLCanvasElement): Promise<PreparedImage> {
   const png = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/png'))
   if (!png) throw new Error('canvas_export_failed')

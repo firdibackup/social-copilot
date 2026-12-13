@@ -661,6 +661,7 @@
     "rotating": "{angle}° · hold Shift for 15° steps",
     "panelTabs": {
       "label": "Panel sections",
+      "templates": "Templates",
       "text": "Text",
       "elements": "Elements",
       "images": "Images",
@@ -1342,5 +1343,27 @@
     "close": "Close",
     "templateSets": "Template sets",
     "canvas": "Page {n} canvas"
+  },
+  "templates": {
+    "tab": "Templates",
+    "replace": "Replace this slide",
+    "add": "Add as new slides",
+    "blank": "Start blank",
+    "blankHint": "A white slide with nothing on it.",
+    "sets": "Template sets",
+    "useAll": "Use all ({count} slides)",
+    "noRoom": "This post has room for {count} more slides.",
+    "page": "{number}. {name}",
+    "slides": "{count} slides",
+    "busy": "Preparing the template…",
+    "added": "{count} slides added at the end of the post.",
+    "sizeMismatch": "This slide isn't 4:5 like the templates. Use Add as new slides.",
+    "replaceHint": "This slide's design is replaced. Undo brings it back, and nothing is stored until you press Save.",
+    "addHint": "New slides are saved to this draft at once, with their sample photos.",
+    "start": "Start from a template",
+    "pickerTitle": "Start from a template",
+    "pickerHint": "Pick a set or a single page. The slides are saved as a draft right away and you can edit them.",
+    "close": "Close",
+    "failed": "The template couldn't be prepared. Try again."
   }
 }

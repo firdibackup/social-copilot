@@ -661,6 +661,7 @@
     "rotating": "{angle}° · tahan Shift untuk kelipatan 15°",
     "panelTabs": {
       "label": "Bagian panel",
+      "templates": "Template",
       "text": "Teks",
       "elements": "Elemen",
       "images": "Gambar",
@@ -1342,5 +1343,27 @@
     "close": "Tutup",
     "templateSets": "Set template",
     "canvas": "Kanvas slide {n}"
+  },
+  "templates": {
+    "tab": "Template",
+    "replace": "Ganti slide ini",
+    "add": "Tambah sebagai slide baru",
+    "blank": "Mulai kosong",
+    "blankHint": "Slide putih tanpa isi.",
+    "sets": "Set template",
+    "useAll": "Pakai semua ({count} slide)",
+    "noRoom": "Post ini hanya muat {count} slide lagi.",
+    "page": "{number}. {name}",
+    "slides": "{count} slide",
+    "busy": "Menyiapkan template…",
+    "added": "{count} slide ditambahkan di akhir post.",
+    "sizeMismatch": "Ukuran slide ini bukan 4:5 seperti template. Pakai Tambah sebagai slide baru.",
+    "replaceHint": "Desain slide ini diganti. Bisa dibatalkan dengan Urungkan, dan baru tersimpan saat kamu menekan Simpan.",
+    "addHint": "Slide baru langsung tersimpan di draft ini, lengkap dengan foto contohnya.",
+    "start": "Mulai dari template",
+    "pickerTitle": "Mulai dari template",
+    "pickerHint": "Pilih set atau satu halaman. Slide langsung tersimpan sebagai draft dan bisa kamu edit.",
+    "close": "Tutup",
+    "failed": "Template gagal disiapkan. Coba lagi."
   }
 }

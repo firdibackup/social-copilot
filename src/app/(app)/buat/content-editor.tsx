@@ -49,6 +49,7 @@ import {
 } from './content-actions'
 import { MoreMenu } from './more-menu'
 import { PhotoPicker } from './photo-picker'
+import { TemplateStart } from './template-picker'
 import { PlatformDialog, type ThreadsLink } from './platform-dialog'
 import { PostMockup, type SlideItem, type SlideView } from './post-mockup'
 import { AcuanPoolPanel, useAcuanPool, usePoolSummary } from './acuan-pool-panel'
@@ -438,6 +439,12 @@ export function ContentEditor({
   const slideOf = (assetId: string | null) => {
     const index = media.findIndex((item) => item.assetId === assetId)
     return index < 0 ? null : { media: media[index], number: index + 1 }
+  }
+  // A slide a template just added in Edit desain: the editor moves to it once the refreshed post lists it.
+  const [pendingSlide, setPendingSlide] = useState<string | null>(null)
+  if (pendingSlide && media.some((item) => item.assetId === pendingSlide)) {
+    setPendingSlide(null)
+    setLayerSlide(pendingSlide)
   }
   const layerTarget = slideOf(layerSlide)
   const magicTarget = slideOf(magicSlide)
@@ -951,12 +958,18 @@ export function ContentEditor({
                     <DeleteDraftButton id={job.post_id} onError={(text) => setNotice({ tone: 'error', text })} />
                   )}
                   {busy === null && (
-                    <button
-                      type="button"
-                      onClick={openPicker}
-                      className="rounded-lg border border-hairline bg-white px-3 py-1.5 text-sm font-medium text-ink transition-colors hover:bg-zinc-50"
-                    >
-                       {t('message52')} </button>
+                    <span className="flex flex-wrap items-center justify-center gap-2">
+                      <button
+                        type="button"
+                        onClick={openPicker}
+                        className="rounded-lg border border-hairline bg-white px-3 py-1.5 text-sm font-medium text-ink transition-colors hover:bg-zinc-50"
+                      >
+                         {t('message52')} </button>
+                      {platform === 'instagram' && <TemplateStart onError={storageFull} onCreated={(postId, assetIds) => {
+                        openPost(postId)
+                        setPendingSlide(assetIds[0])
+                      }} />}
+                    </span>
                   )}
                 </span>
               )
@@ -1030,6 +1043,10 @@ export function ContentEditor({
           slide={layerTarget.number}
           slides={media}
           onSlideChange={setLayerSlide}
+          onSlidesAdded={(assetIds) => {
+            router.refresh()
+            setPendingSlide(assetIds[0])
+          }}
           onSlideMove={editable ? movePhoto : undefined}
           onFlush={flush}
           onClose={() => setLayerSlide(null)}

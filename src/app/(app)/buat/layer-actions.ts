@@ -65,6 +65,12 @@ const MESSAGE_OF: Record<LayerErrorCode, Parameters<Translate>[0]> = {
   invalid_document: 'badDoc',
 }
 
+/** Where one of the user's images came from (upload, website, ai), or null when it isn't theirs. */
+async function assetOrigin(userId: string, id: string): Promise<string | null> {
+  const row = unwrap(await db().from('assets').select('origin').eq('id', id).eq('user_id', userId).maybeSingle()) as { origin: string } | null
+  return row?.origin ?? null
+}
+
 const cleanUp = (userId: string, ids: string[]) => Promise.all(ids.map((id) => deleteAsset(userId, id)
   .catch((failure) => console.error('[lapisan] gambar sementara gagal dibersihkan:', describeError(failure)))))
 
@@ -129,7 +135,8 @@ export async function loadSlideLayersAction(input: { postId: string; assetId: st
         version: layers.version,
         baseAssetId: layers.baseAssetId,
         hasOriginal: layers.originalAssetId !== null,
-        fromMagic: layers.baseAssetId !== layers.originalAssetId,
+        // A template slide has its own background too, but only an AI split's is an AI image.
+        fromMagic: layers.baseAssetId !== layers.originalAssetId && (await assetOrigin(userId, layers.baseAssetId)) === 'ai',
       },
       sizes,
       readOnly,

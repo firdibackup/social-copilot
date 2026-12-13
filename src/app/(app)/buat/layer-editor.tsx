@@ -6,7 +6,7 @@ import {
   Italic, LoaderCircle, Redo2, RotateCcw, Sparkles, Stamp, TextAlignCenter, TextAlignEnd, TextAlignStart, Trash2, TriangleAlert, Type,
   Underline, Undo2, Upload, X, Shapes, Copy, LockKeyhole, EyeOff, Frame as FrameIcon, ImageMinus, Layers, Move, Replace,
   AlignStartVertical, AlignCenterVertical, AlignEndVertical, AlignStartHorizontal, AlignCenterHorizontal, AlignEndHorizontal,
-  BetweenVerticalStart, BetweenHorizontalStart, Download, Images, Group as GroupIcon, Ungroup, ListChecks, Plus, SlidersHorizontal, PanelsTopLeft,
+  BetweenVerticalStart, BetweenHorizontalStart, Download, Images, Group as GroupIcon, Ungroup, ListChecks, Plus, SlidersHorizontal, PanelsTopLeft, LayoutTemplate,
 } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
@@ -52,6 +52,10 @@ import { DashIcon, ShapeMenu } from './layer-editor-shapes'
 import { copiedLayer, copyLayer, isTyping, pasteCopied, shortcutFor } from './layer-editor-shortcuts'
 import { Thumbnail } from './thumbnail'
 import { serializeLayerDraft } from '@/lib/layer-draft'
+import type { TemplateSet } from '@/content/templates'
+import { templateSlidesAction } from './template-actions'
+import { TemplateSets } from './template-picker'
+import { blankSet, templateSlides } from './template-slides'
 import { EFFECT_DEFAULTS, EFFECT_LIMITS, FADE_DIRECTIONS, fadeDirection, withEffect, type Effect, type EffectKind, type FadeDirection } from '@/lib/effects'
 
 interface Loaded {
@@ -69,7 +73,9 @@ interface Loaded {
 }
 
 /** The idle panel's sections; a selected layer or the image picker replaces them. */
-const PANEL_TABS = ['text', 'elements', 'images', 'layers'] as const
+/** Instagram's carousel limit. */
+const MAX_SLIDES = 10
+const PANEL_TABS = ['templates', 'text', 'elements', 'images', 'layers'] as const
 type PanelTab = (typeof PANEL_TABS)[number]
 /** An icon's and an AI element's first width on the slide, as fractions of the canvas width. */
 const ICON_SHARE = 0.16
@@ -85,6 +91,8 @@ interface LayerEditorProps {
   slides: PostMedia[]
   onSlideChange: (assetId: string) => void
   onSlideMove?: (index: number, offset: -1 | 1) => void
+  /** A template stored new slides (in order) after the post's own: refresh the post and open the first of them. */
+  onSlidesAdded: (assetIds: string[]) => void
   /** Saves the post's pending edits before anything reads or replaces its slides. */
   onFlush: () => Promise<boolean>
   onClose: () => void
@@ -125,7 +133,7 @@ const CHIP_ON = 'inline-flex min-h-10 items-center justify-center gap-1.5 rounde
  * Edit desain: the slide as layers over its background, full screen. Changes stay in the browser (and a draft in
  * localStorage) until Simpan flattens them into a new slide image.
  */
-export function LayerEditor({ postId, media, slide, slides, onSlideChange, onSlideMove, onFlush, onClose, onMagicLayers, billing }: LayerEditorProps) {
+export function LayerEditor({ postId, media, slide, slides, onSlideChange, onSlideMove, onSlidesAdded, onFlush, onClose, onMagicLayers, billing }: LayerEditorProps) {
   const t = useTranslations('editor.layerEditor')
   const locale = useLocale()
   const router = useRouter()
@@ -187,6 +195,10 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onSli
   const [elementQuery, setElementQuery] = useState('')
   /** The colour picked for new icons; null follows the slide's ink colour. */
   const [iconColor, setIconColor] = useState<string | null>(null)
+  const tt = useTranslations('editor.templates')
+  /** Template: replace this slide's design, or add the pages after the post's slides. */
+  const [replacing, setReplacing] = useState(true)
+  const room = MAX_SLIDES - slides.length
 
   useEffect(() => {
     if (wide || mobilePanel === 'slides') activeSlideButton.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
@@ -509,6 +521,61 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onSli
     return { ok: true }
   }
 
+  /**
+   * Template: one page replaces this slide's design (its fill becomes the background, one undo step, saved with Simpan),
+   * or the pages are stored as new slides after the post's own and the editor moves to the first of them.
+   */
+  async function applyTemplate(set: TemplateSet, pages: number[]) {
+    if (!doc || readOnly || working || pages.length === 0) return
+    const page = set.doc.pages[pages[0]]
+    if (replacing && (page.width !== doc.width || page.height !== doc.height)) return setError(tt('sizeMismatch'))
+    setError(null)
+    setWorking(tt('busy'))
+    try {
+      if (!replacing && !(await onFlush())) throw new Error(t('flushFailed'))
+      const made = await templateSlides(set, replacing ? pages.slice(0, 1) : pages)
+      if ('error' in made) {
+        if (!storageFull(made.error)) setError(made.error)
+        return
+      }
+      if (replacing) {
+        const [slideMade] = made.slides
+        const form = new FormData()
+        form.set('file', slideMade.background.blob, 'latar.jpg')
+        form.set('width', String(slideMade.background.width))
+        form.set('height', String(slideMade.background.height))
+        const uploaded = await uploadLayerImageAction(form)
+        if ('error' in uploaded) {
+          if (!storageFull(uploaded.error)) setError(uploaded.error)
+          return
+        }
+        const next = fitDoc(slideMade.doc)
+        edit(next)
+        setSwap({ doc: next, assetId: uploaded.assetId })
+        setSelectedId(null)
+        return
+      }
+      const form = new FormData()
+      form.set('postId', postId)
+      for (const item of made.slides) {
+        form.append('full', item.full.blob, 'slide.jpg')
+        form.append('background', item.background.blob, 'latar.jpg')
+        form.append('doc', JSON.stringify(item.doc))
+      }
+      const result = await templateSlidesAction(form)
+      if ('error' in result) {
+        if (!storageFull(result.error)) setError(result.error)
+        return
+      }
+      keepDraft()
+      onSlidesAdded(result.assetIds)
+    } catch (caught) {
+      setError(caught instanceof Error && caught.message === t('flushFailed') ? caught.message : tt('failed'))
+    } finally {
+      setWorking(null)
+    }
+  }
+
   async function cancelSplit() {
     if (!splitOperation || cancellingSplit) return
     setCancellingSplit(true)
@@ -687,17 +754,21 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onSli
     then()
   }
 
-  function switchSlide(assetId: string) {
-    if (working || assetId === media.assetId) return
-    // Flush the debounce before unmounting this slide, including a draft not restored yet.
+  /** Flushes the debounce before this slide unmounts, including a draft not restored yet; false when it can't. */
+  function keepDraft(): boolean {
     try {
       const next = docWithCrop()
       if (next && (dirty || next !== doc)) window.localStorage.setItem(draftKey, serializeLayerDraft(next, loaded?.version ?? null))
+      return true
     } catch {
       setError(t('draftSaveFailed'))
-      return
+      return false
     }
-    onSlideChange(assetId)
+  }
+
+  function switchSlide(assetId: string) {
+    if (working || assetId === media.assetId) return
+    if (keepDraft()) onSlideChange(assetId)
   }
 
   async function save() {
@@ -987,7 +1058,7 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onSli
   const drawerShown = drawerOpen || adding !== null
   const toolTabs = (
     <div role="tablist" aria-label={t('panelTabs.label')} aria-orientation={wide ? 'vertical' : 'horizontal'}
-      className={wide ? 'flex flex-col gap-1' : 'grid grid-cols-4 gap-0.5 rounded-xl border border-hairline bg-zinc-50 p-0.5'}>
+      className={wide ? 'flex flex-col gap-1' : 'grid grid-cols-5 gap-0.5 rounded-xl border border-hairline bg-zinc-50 p-0.5'}>
       {PANEL_TABS.map((tab) => (
         <button
           key={tab}
@@ -1010,7 +1081,8 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onSli
             : `inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg px-1 text-xs font-semibold transition-colors pointer-coarse:min-h-11 focus-visible:outline-2 focus-visible:outline-accent ${
               panelTab === tab ? 'bg-white text-ink shadow-[0_1px_2px_rgba(23,24,39,0.12)]' : 'text-ink-muted hover:text-ink'}`}
         >
-          {tab === 'text' ? <Type size={wide ? 18 : 14} aria-hidden="true" /> : tab === 'elements' ? <Shapes size={wide ? 18 : 14} aria-hidden="true" />
+          {tab === 'templates' ? <LayoutTemplate size={wide ? 18 : 14} aria-hidden="true" />
+            : tab === 'text' ? <Type size={wide ? 18 : 14} aria-hidden="true" /> : tab === 'elements' ? <Shapes size={wide ? 18 : 14} aria-hidden="true" />
             : tab === 'images' ? <ImageIcon size={wide ? 18 : 14} aria-hidden="true" /> : <Layers size={wide ? 18 : 14} aria-hidden="true" />}
           {t(`panelTabs.${tab}`)}
         </button>
@@ -1020,6 +1092,25 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onSli
   const toolPanel = !doc || !loaded ? null : (
     <div role="tabpanel" id="layer-tabpanel" aria-labelledby={`layer-tab-${panelTab}`} className="min-w-0 space-y-5">
       {full && panelTab !== 'layers' && <p className="text-xs text-ink-muted">{t('full', { max: LAYER_LIMITS.layers })}</p>}
+
+      {panelTab === 'templates' && (
+        <section className="min-w-0 space-y-4">
+          <button type="button" onClick={() => void applyTemplate(blankSet(doc.width, doc.height), [0])} disabled={readOnly || Boolean(working) || (!replacing && room < 1)}
+            className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border-[1.5px] border-dashed border-hairline text-sm font-semibold text-ink transition-colors hover:border-accent hover:text-accent disabled:text-ink-soft disabled:hover:border-hairline">
+            <Plus size={16} aria-hidden="true" />{tt('blank')}
+          </button>
+          <div role="radiogroup" aria-label={tt('tab')} className="grid grid-cols-2 gap-0.5 rounded-xl border border-hairline bg-zinc-50 p-0.5 text-xs font-semibold">
+            {([true, false] as const).map((value) => <button key={String(value)} type="button" role="radio" aria-checked={replacing === value}
+              onClick={() => setReplacing(value)}
+              className={`min-h-10 rounded-lg px-2 leading-tight ${replacing === value ? 'bg-white text-ink shadow-[0_1px_2px_rgba(23,24,39,0.12)]' : 'text-ink-muted hover:text-ink'}`}>
+              {tt(value ? 'replace' : 'add')}</button>)}
+          </div>
+          <p className="text-[11px] leading-relaxed text-ink-muted">{tt(replacing ? 'replaceHint' : 'addHint')}</p>
+          <h3 className="text-[11px] font-semibold tracking-wide text-ink-soft uppercase">{tt('sets')}</h3>
+          <TemplateSets disabled={readOnly || Boolean(working)} many={!replacing} room={replacing ? 1 : room}
+            onUse={(set, pages) => void applyTemplate(set, pages)} />
+        </section>
+      )}
 
       {panelTab === 'text' && (
         <>
