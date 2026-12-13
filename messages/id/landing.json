@@ -3,7 +3,7 @@
     "audienceAnswer": "Untuk pemilik UMKM, kreator, dan pengelola media sosial yang ingin menyiapkan konten dan mengelola Instagram dari satu tempat. Kamu bisa mulai dari ide sederhana, foto produk, atau materi yang sudah ada.",
     "demoAnswer": "Preview ini adalah demo interaktif dengan data contoh. Mencoba ide, melihat jadwal, atau membalas di demo tidak membuat konten dan tidak mengirim pesan ke akun Instagram sungguhan.",
     "accountAnswer": "Gunakan akun Instagram Business atau Creator. Hubungkan lewat alur resmi Instagram di pengaturan Carousely, lalu berikan izin yang diperlukan untuk fitur publikasi dan pesan.",
-    "startAnswer": "Buat akun gratis, hubungkan Instagram, lalu lengkapi informasi brand kamu. Akun baru mendapat 3 kredit gratis (1 konten = 3 kredit) dan 3 pesan Mimo untuk mencoba. Setelah itu, pilih paket berbayar yang sesuai untuk melanjutkan.",
+    "startAnswer": "Buat akun gratis, hubungkan Instagram, lalu lengkapi informasi brand kamu. Akun baru mendapat 2 carousel AI gratis, ditambah 1 lagi setelah menghubungkan Instagram (maks. 5 slide per carousel), dan 10 pesan Mimo untuk mencoba. Setelah itu, pilih paket berbayar yang sesuai untuk melanjutkan.",
     "aiAnswer": "Tidak. Hasil AI berupa draf yang bisa kamu tinjau dan sunting. Kamu yang memutuskan konten mana yang dipakai dan kapan dijadwalkan.",
     "demoQuestion": "Apakah preview di halaman ini terhubung ke akun asli?",
     "accountQuestion": "Akun Instagram apa yang bisa dihubungkan?",
@@ -106,7 +106,7 @@
     "title2": "kita buat bareng.",
     "body": "Perkenalkan brand kamu sekali. Carousely membantu membuat carousel, caption, sampai jadwal tayangnya.",
     "start": "Mulai gratis",
-    "note": "3 kredit gratis, tanpa kartu kredit",
+    "note": "3 carousel gratis, tanpa kartu kredit",
     "chip": "Siap tayang"
   },
   "hero": {
@@ -174,7 +174,7 @@
   },
   "metadata": {
     "title": "Carousely: AI Carousel Instagram dan Jadwal Posting",
-    "description": "Buat carousel, caption, dan jadwal posting Instagram otomatis dengan AI. Cocok untuk UMKM dan kreator. Coba 3 kredit gratis, tanpa kartu kredit.",
+    "description": "Buat carousel, caption, dan jadwal posting Instagram otomatis dengan AI. Cocok untuk UMKM dan kreator. Coba 3 carousel gratis, tanpa kartu kredit.",
     "socialDescription": "Konten Instagram dibuat AI, tayang otomatis. Carousel, caption, jadwal posting, dan auto DM dalam satu workspace.",
     "ogAlt": "Carousely: konten Instagram dibuat AI dan tayang otomatis"
   },
@@ -192,7 +192,7 @@
       "chatbot": "Mimo AI Chatbot",
       "creation": "Ide, skrip, carousel, gambar, dan caption dengan AI",
       "calendar": "Kalender dan penjadwalan konten",
-      "accounts": "1 akun Instagram + 1 akun Threads (segera hadir)",
+      "accounts": "1 akun Instagram + 1 akun Threads",
       "analytics": "Analitik Instagram",
       "allPro": "Semua fitur Pro",
       "support": "Dukungan prioritas 1-on-1",
@@ -487,7 +487,7 @@
   },
   "trialPrompt": {
     "title": "Sekarang giliran brand kamu.",
-    "body": "Tulis username Instagram kamu, lalu lanjut daftar. Akun baru langsung dapat 3 kredit gratis untuk mencoba."
+    "body": "Tulis username Instagram kamu, lalu lanjut daftar. Akun baru langsung dapat 3 carousel gratis untuk mencoba."
   },
   "trial": {
     "label": "Username Instagram",
@@ -692,7 +692,7 @@
     },
     "harga": {
       "title": "Harga paket Carousely",
-      "description": "Bandingkan paket Carousely dan cara kerja kredit AI. Mulai dengan 3 kredit gratis tanpa kartu kredit, lalu pilih paket yang sesuai untuk brand-mu.",
+      "description": "Bandingkan paket Carousely dan cara kerja kredit AI. Mulai dengan 3 carousel gratis tanpa kartu kredit, lalu pilih paket yang sesuai untuk brand-mu.",
       "heading": "Harga Carousely",
       "creditsLink": "Baca panduan lengkapnya"
     },
