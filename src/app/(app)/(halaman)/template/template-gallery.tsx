@@ -51,6 +51,8 @@ export function TemplateGallery() {
     startTransition(async () => {
       const result = await copyTemplateSetAction(set.slug).catch(() => ({ error: t('loadFailed') }))
       if ('error' in result) { setError(result.error); return }
+      // Next keeps this page mounted (hidden) after navigating; a modal dialog left open would make the editor inert.
+      dialog.current?.close()
       router.push(`/template/${result.id}`)
     })
   }
