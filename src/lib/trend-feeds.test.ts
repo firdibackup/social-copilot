@@ -1,0 +1,33 @@
+import { describe, expect, it } from 'vitest'
+import { cleanText, parseFeed } from './trend-feeds'
+
+const feed = { url: 'https://example.com/rss', source: 'Contoh', hint: 'umkm' as const }
+
+describe('parseFeed', () => {
+  it('reads link or guid, CDATA, entities, and drops markup from the description', () => {
+    const xml = `<rss><channel>
+      <item><guid>https://www.cnnindonesia.com/teknologi/1/a</guid><pubDate>Mon, 14 Dec 2026 00:30:00 +0700</pubDate>
+        <title><![CDATA[Harga &amp; Promo HP]]></title>
+        <description><![CDATA[ <img src="https://x/y.jpg"/> Ringkasan &quot;singkat&quot;.]]></description></item>
+      <item><link>https://www.liputan6.com/bisnis/read/2</link><guid isPermaLink="false">2</guid>
+        <title>Kedua</title><description>&lt;p&gt;Teks&lt;/p&gt;</description><pubDate>Sun, 13 Dec 2026 23:26:08 +0700</pubDate></item>
+    </channel></rss>`
+    expect(parseFeed(xml, feed)).toEqual([
+      { url: 'https://www.cnnindonesia.com/teknologi/1/a', title: 'Harga & Promo HP', description: 'Ringkasan "singkat".',
+        publishedAt: '2026-12-13T17:30:00.000Z', source: 'Contoh', hint: 'umkm' },
+      { url: 'https://www.liputan6.com/bisnis/read/2', title: 'Kedua', description: 'Teks',
+        publishedAt: '2026-12-13T16:26:08.000Z', source: 'Contoh', hint: 'umkm' },
+    ])
+  })
+
+  it('skips items without a web link, a title or a readable date', () => {
+    const xml = `<item><guid>123</guid><title>A</title><pubDate>Mon, 14 Dec 2026 00:30:00 +0700</pubDate></item>
+      <item><link>https://a.id/1</link><title></title><pubDate>Mon, 14 Dec 2026 00:30:00 +0700</pubDate></item>
+      <item><link>https://a.id/2</link><title>B</title><pubDate>kemarin</pubDate></item>`
+    expect(parseFeed(xml, feed)).toEqual([])
+  })
+
+  it('cleans numeric entities and collapses whitespace', () => {
+    expect(cleanText('  Kopi&#160;&#x2014;\n senja  ')).toBe('Kopi — senja')
+  })
+})
