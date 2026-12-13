@@ -7,7 +7,9 @@ import { imageFilterCss } from './image-adjust'
 export type DesignImages = ReadonlyMap<string, { image: CanvasImageSource; width: number; height: number }>
 export const colorCss = ({ srgb: { r, g, b, a } }: Color) => `rgba(${r * 255},${g * 255},${b * 255},${a})`
 type Segment = { text: string; style: TextStyle; width: number }
-export type DesignTextLine = { segments: Segment[]; width: number; height: number; ascent: number; descent: number; align: 'left' | 'center' | 'right'; direction: 'ltr' | 'rtl' | 'inherit' }
+export type DesignTextLine = { segments: Segment[]; width: number; height: number; ascent: number; descent: number; align: 'left' | 'center' | 'right'; direction: 'ltr' | 'rtl' | 'inherit'
+  /** The index of the paragraph the line belongs to. */
+  paragraph: number }
 
 function setFont(ctx: CanvasRenderingContext2D, style: TextStyle, familyOf: (name: string) => string) {
   ctx.font = `${style.fontStyle === 'Italic' ? 'italic ' : ''}${style.axes.wght} ${style.fontSize}px ${familyOf(style.fontFamily)}`
@@ -18,12 +20,13 @@ function setFont(ctx: CanvasRenderingContext2D, style: TextStyle, familyOf: (nam
 export function layoutDesignText(ctx: CanvasRenderingContext2D, node: TextNode, familyOf: (name: string) => string, factor = 1): DesignTextLine[] {
   const lines: DesignTextLine[] = []
   const maxWidth = node.box.mode === 'autoWidth' ? Infinity : node.box.width
-  for (const paragraph of node.content) {
+  for (const [index, paragraph] of node.content.entries()) {
     const fontSize = (size: number) => node.box.autoFit.enabled
       ? Math.max(node.box.autoFit.min, Math.min(node.box.autoFit.max, size * factor)) : size * factor
     const first = { ...paragraph.runs[0].style, fontSize: fontSize(paragraph.runs[0].style.fontSize) }
     const fresh = (): DesignTextLine => ({ segments: [], width: 0, height: first.fontSize * paragraph.style.lineHeight,
-      ascent: 0, descent: 0, align: paragraph.style.align, direction: paragraph.style.direction === 'auto' ? 'inherit' : paragraph.style.direction })
+      ascent: 0, descent: 0, align: paragraph.style.align, direction: paragraph.style.direction === 'auto' ? 'inherit' : paragraph.style.direction,
+      paragraph: index })
     let line = fresh()
     let pendingSpace: TextStyle | null = null
     const add = (text: string, style: TextStyle) => {
@@ -141,7 +144,8 @@ function shapePath(ctx: CanvasRenderingContext2D, node: ShapeNode) {
 /** Whether a shape node is filled: lines never are, nor open-or-closed paths with no fill paint. */
 const shapeFilled = (node: ShapeNode) => node.fill.type !== 'none' && (node.kind === 'path' || !isLineKind(node.kind))
 
-function drawText(ctx: CanvasRenderingContext2D, node: TextNode, familyOf: (name: string) => string) {
+/** The text's lines after auto-fit, and where the first one starts in the box (vertical alignment). */
+function fitText(ctx: CanvasRenderingContext2D, node: TextNode, familyOf: (name: string) => string) {
   let lines = layoutDesignText(ctx, node, familyOf)
   let height = lines.reduce((sum, line) => sum + line.height, 0)
   if (node.box.autoFit.enabled) {
@@ -152,7 +156,51 @@ function drawText(ctx: CanvasRenderingContext2D, node: TextNode, familyOf: (name
       if (height <= node.box.height && lines.every(line => line.width <= node.box.width)) break
     }
   }
-  let top = node.box.verticalAlign === 'middle' ? (node.box.height - height) / 2 : node.box.verticalAlign === 'bottom' ? node.box.height - height : 0
+  const top = node.box.verticalAlign === 'middle' ? (node.box.height - height) / 2 : node.box.verticalAlign === 'bottom' ? node.box.height - height : 0
+  return { lines, top }
+}
+
+/** A run of one style placed in the text box, for turning a text node into single-style slide text layers. */
+export interface TextPiece { text: string; style: TextStyle; align: 'left' | 'center' | 'right'; lineHeight: number; x: number; y: number; w: number; h: number }
+
+/**
+ * The node's text as single-style pieces, positioned in its box as drawn: a paragraph of one style stays whole (it
+ * wraps again in a box of the same width); a paragraph mixing styles becomes one piece per line and style.
+ */
+export function textPieces(ctx: CanvasRenderingContext2D, node: TextNode, familyOf: (name: string) => string): TextPiece[] {
+  const { lines, top } = fitText(ctx, node, familyOf)
+  const pieces: TextPiece[] = []
+  const same = (a: TextStyle, b: TextStyle) => JSON.stringify(a) === JSON.stringify(b)
+  let y = top
+  for (const [index, paragraph] of node.content.entries()) {
+    const own = lines.filter(line => line.paragraph === index)
+    const height = own.reduce((sum, line) => sum + line.height, 0)
+    const styled = own.flatMap(line => line.segments)
+    const { align, lineHeight } = paragraph.style
+    if (styled.length && paragraph.runs.every(run => same(run.style, paragraph.runs[0].style))) {
+      pieces.push({ text: paragraph.runs.map(run => run.text).join(''), style: styled[0].style, align, lineHeight, x: 0, y, w: node.box.width, h: height })
+      y += height
+    } else for (const line of own) {
+      let x = line.align === 'center' ? (node.box.width - line.width) / 2 : line.align === 'right' ? node.box.width - line.width : 0
+      for (const part of line.segments) {
+        const text = part.text.trimStart()
+        setFont(ctx, part.style, familyOf)
+        const lead = part.width - ctx.measureText(text).width
+        const width = ctx.measureText(text.trimEnd()).width
+        // A little room so the piece never wraps again in its own box.
+        if (text.trim()) pieces.push({ text: text.trimEnd(), style: part.style, align: 'left', lineHeight, x: x + lead, y, w: Math.ceil(width * 1.04) + 4, h: line.height })
+        x += part.width
+      }
+      y += line.height
+    }
+  }
+  return pieces
+}
+
+function drawText(ctx: CanvasRenderingContext2D, node: TextNode, familyOf: (name: string) => string) {
+  const fitted = fitText(ctx, node, familyOf)
+  const lines = fitted.lines
+  let top = fitted.top
   ctx.textBaseline = 'alphabetic'
   ctx.textAlign = 'left'
   for (const line of lines) {

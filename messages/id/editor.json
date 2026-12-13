@@ -595,6 +595,7 @@
     "autoPreparing": "Pisah ajaib slide ini sedang disiapkan otomatis. Tunggu sebentar.",
     "alreadyLayered": "Slide ini sudah berlapis. Buka Edit desain, lalu pakai Pisah ajaib untuk memisahkan objek.",
     "busy": "Slide ini sedang diproses. Tunggu sebentar.",
+    "tooManySlides": "Satu post maksimal {count} slide.",
     "cancelled": "Pisah ajaib dibatalkan. Kredit dikembalikan.",
     "magicFailed": "Pisah ajaib gagal. Kredit dikembalikan dan slide tidak berubah.",
     "noLogo": "Belum ada logo. Unggah logo di halaman Brand.",

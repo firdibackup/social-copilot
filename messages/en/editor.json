@@ -595,6 +595,7 @@
     "autoPreparing": "Magic split for this slide is being prepared automatically. Wait a moment.",
     "alreadyLayered": "This slide already has layers. Open Edit design, then use Magic split to separate an object.",
     "busy": "This slide is being processed. Please wait.",
+    "tooManySlides": "A post holds at most {count} slides.",
     "cancelled": "Magic split cancelled. Your credits were refunded.",
     "magicFailed": "Magic split failed. Your credits were refunded and the slide is unchanged.",
     "noLogo": "No logo yet. Upload one on the Brand page.",
