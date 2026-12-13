@@ -19,7 +19,7 @@ const idea: TrendIdea = {
 
 const render = (props: Partial<Parameters<typeof IdeasView>[0]> = {}) => renderToStaticMarkup(
   <NextIntlClientProvider locale="id" messages={{ ideas }} timeZone="Asia/Jakarta">
-    <IdeasView ideas={[idea]} lockedCount={0} lastRunAt="2026-12-13T19:55:00Z" moments={upcomingMoments(new Date(now))} now={now} locale="id" error={null} {...props} />
+    <IdeasView ideas={[idea]} lockedCount={0} lastRunAt="2026-12-13T19:55:00Z" moments={upcomingMoments(new Date(now))} now={now} locale="id" failed={false} {...props} />
   </NextIntlClientProvider>,
 )
 

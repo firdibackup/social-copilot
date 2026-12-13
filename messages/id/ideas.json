@@ -5,7 +5,7 @@
     "updated": "Diperbarui {time}",
     "updatedNever": "Belum diperbarui",
     "loading": "Memuat ide konten…",
-    "loadFailed": "Ide tren belum bisa dimuat: {error}"
+    "loadFailed": "Ide tren belum bisa dimuat. Muat ulang sebentar lagi; momen jualan di atas tetap bisa dipakai."
   },
   "moments": {
     "heading": "Momen jualan terdekat",
@@ -154,6 +154,6 @@
   "errors": {
     "missing": "Ide ini sudah tidak ada di daftar. Muat ulang halaman.",
     "locked": "Ide ini khusus paket berbayar.",
-    "failed": "Ide belum bisa dibuka: {error}"
+    "failed": "Ide belum bisa dibuka. Coba lagi sebentar lagi."
   }
 }

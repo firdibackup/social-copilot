@@ -5,7 +5,7 @@
     "updated": "Updated {time}",
     "updatedNever": "Not updated yet",
     "loading": "Loading content ideas…",
-    "loadFailed": "Trend ideas couldn't load: {error}"
+    "loadFailed": "Trend ideas couldn't load. Reload in a moment; the sales moments above still work."
   },
   "moments": {
     "heading": "Upcoming sales moments",
@@ -154,6 +154,6 @@
   "errors": {
     "missing": "This idea is no longer on the list. Reload the page.",
     "locked": "This idea is on paid plans only.",
-    "failed": "The idea couldn't be opened: {error}"
+    "failed": "The idea couldn't be opened. Try again in a moment."
   }
 }

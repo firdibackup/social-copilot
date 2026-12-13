@@ -29,12 +29,12 @@ async function Ideas() {
   const paid = Boolean(period) || Boolean(user && isAdmin(user))
   const now = new Date()
   let list: TrendList | null = null
-  let error: string | null = null
+  let failed = false
   try {
     list = await listTrendIdeas(userId, accountId, paid, now)
   } catch (cause) {
     console.error('[ide] daftar ide tren gagal dimuat:', describeError(cause))
-    error = describeError(cause)
+    failed = true
   }
   return (
     <IntlMessages namespaces={['common', 'ideas']}>
@@ -45,7 +45,7 @@ async function Ideas() {
         moments={upcomingMoments(now)}
         now={now.getTime()}
         locale={locale}
-        error={error}
+        failed={failed}
       />
     </IntlMessages>
   )

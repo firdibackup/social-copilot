@@ -32,7 +32,7 @@ export async function startTrendCarouselAction(trendId: unknown): Promise<StartR
     return { href: `/buat?ide=${ideaId}` }
   } catch (error) {
     console.error('[ide] jadikan carousel gagal:', describeError(error))
-    return { error: t('errors.failed', { error: describeError(error) }) }
+    return { error: t('errors.failed') }
   }
 }
 
@@ -50,6 +50,6 @@ export async function startMomentCarouselAction(key: unknown, date: unknown): Pr
     return { href: `/buat?ide=${ideaId}` }
   } catch (error) {
     console.error('[ide] momen jualan gagal dibuka:', describeError(error))
-    return { error: t('errors.failed', { error: describeError(error) }) }
+    return { error: t('errors.failed') }
   }
 }

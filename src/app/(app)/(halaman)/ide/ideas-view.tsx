@@ -21,7 +21,8 @@ interface IdeasViewProps {
   /** The server's clock, so relative times match between the page and the browser. */
   now: number
   locale: string
-  error: string | null
+  /** The trend list couldn't be read (the reason is in the server log). */
+  failed: boolean
 }
 
 function relative(iso: string, now: number, locale: string): string {
@@ -33,7 +34,7 @@ function relative(iso: string, now: number, locale: string): string {
   return format.format(Math.round(hours / 24), 'day')
 }
 
-export function IdeasView({ ideas, lockedCount, lastRunAt, moments, now, locale, error }: IdeasViewProps) {
+export function IdeasView({ ideas, lockedCount, lastRunAt, moments, now, locale, failed }: IdeasViewProps) {
   const t = useTranslations('ideas')
   const router = useRouter()
   const [category, setCategory] = useState<TrendCategory | null>(null)
@@ -81,7 +82,7 @@ export function IdeasView({ ideas, lockedCount, lastRunAt, moments, now, locale,
       {moments.length > 0 && <Moments moments={moments} now={now} opening={opening} onOpen={open} />}
 
       {failure && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">{failure}</p>}
-      {error && <p role="alert" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">{t('page.loadFailed', { error })}</p>}
+      {failed && <p role="alert" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">{t('page.loadFailed')}</p>}
 
       {ideas.length > 0 && (
         <div className="space-y-3">
@@ -121,7 +122,7 @@ export function IdeasView({ ideas, lockedCount, lastRunAt, moments, now, locale,
           ))}
         </ul>
       ) : (
-        !error && (
+        !failed && (
           <p className="rounded-xl border border-dashed border-hairline bg-white px-4 py-8 text-center text-sm text-ink-muted">
             {ideas.length > 0 ? t('empty.filtered') : t('empty.none')}
           </p>
