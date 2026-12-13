@@ -11,7 +11,7 @@ import { AUTO_PRODUCT, AUTO_REFERENCE, type ContentRequest } from './content-opt
 import { templateStyleForBrand } from './design-styles'
 import { describeError } from './errors'
 import { contentAttemptActive, GenerationCancelled, watchGeneration } from './generation-cancellation'
-import { getAccountIdea } from './ideas'
+import { getAccountIdea, getIdeaBrief } from './ideas'
 import { ContentError, createContentPost, type SlideReference } from './posts'
 import { db, unwrap } from './supabase'
 import { groupPacks, isPackReference, PACK_PREFIX, packTemplates, planTemplates, startingReference } from './template-options'
@@ -34,7 +34,7 @@ export async function processContentJob(job: ContentJob): Promise<void> {
       await writeScript(job.user_id, idea, async (script) => {
         await watch!.check()
         unwrap(await db().rpc('finish_script_job', { p_post_id: job.post_id, p_lease: job.lease, p_script: script }))
-      }, job.payload.brief ?? '', brand, watch.signal, job.payload.density, language, await loadScriptSources(job.user_id, job.account_id))
+      }, job.payload.brief || await getIdeaBrief(job.user_id, idea.id), brand, watch.signal, job.payload.density, language, await loadScriptSources(job.user_id, job.account_id))
       return
     }
     const request = job.payload.request
