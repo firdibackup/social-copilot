@@ -162,6 +162,7 @@ function closedShape(v: Obj): boolean {
   if (v.kind === 'path') return object(v.path) && v.path.closed === true
   return isShapeKind(v.kind) && !isLineKind(v.kind)
 }
+export const canBackdropBlur = (node: DesignNode) => closedShape(node as unknown as Obj)
 
 function effects(v: Obj): boolean {
   if (v.effects === undefined) return true
