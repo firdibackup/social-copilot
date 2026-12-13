@@ -1,6 +1,8 @@
 'use client'
 
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { useTranslations } from 'next-intl'
+import { ImagePlus } from 'lucide-react'
 import { fontFamilyOf } from '@/components/font-previews'
 import type { DesignNode, DesignPage } from '@/lib/design-doc'
 import { renderDesignCanvas } from '@/lib/design-browser'
@@ -29,6 +31,7 @@ export function PageCanvas({ page, zoom, selectedId, active, disabled, onSelect,
   onEditText: (nodeId: string) => void
   onRendered?: (canvas: HTMLCanvasElement) => void
 }) {
+  const t = useTranslations('editor.designEditor')
   const canvas = useRef<HTMLCanvasElement>(null)
   const overlay = useRef<HTMLDivElement>(null)
   const drag = useRef<Drag | null>(null)
@@ -136,6 +139,9 @@ export function PageCanvas({ page, zoom, selectedId, active, disabled, onSelect,
     const handle = event.currentTarget.dataset.handle as Handle | 'rotate'
     if (selected) startHandle(event, selected, handle)
   }
+  // An empty photo slot says what it is for (editor only; the render and the export show just its fill).
+  const emptySlots = page.children.filter(node => !node.hidden && node.type === 'shape' && node.kind === 'rect'
+    && node.data?.carousely?.role === 'photo' && node.fill.type !== 'image')
   const outlined = page.children.filter(node => !node.hidden && node.type !== 'group' && node.data?.carousely?.field && node.data.carousely.field.mode !== 'static')
 
   return (
@@ -165,6 +171,15 @@ export function PageCanvas({ page, zoom, selectedId, active, disabled, onSelect,
           return <div key={node.id} aria-hidden="true" className="pointer-events-none absolute border-2 border-dashed"
             style={{ left: box.x * zoom, top: box.y * zoom, width: box.w * zoom, height: box.h * zoom, transform: `rotate(${rotation}deg)`,
               borderColor: ready ? '#16a34a' : '#ef4444' }} />
+        })}
+        {emptySlots.map(node => {
+          const { box, rotation } = shown(node)
+          return <div key={`slot-${node.id}`} className="pointer-events-none absolute grid place-items-center p-2"
+            style={{ left: box.x * zoom, top: box.y * zoom, width: box.w * zoom, height: box.h * zoom, transform: `rotate(${rotation}deg)` }}>
+            <span className="flex max-w-full items-center gap-1.5 rounded-full bg-white/90 px-3 py-1.5 text-xs font-medium text-ink shadow-sm">
+              <ImagePlus size={14} aria-hidden="true" className="shrink-0" /><span className="truncate">{t('emptySlot')}</span>
+            </span>
+          </div>
         })}
         {guides.vertical.map(x => <div key={`v${x}`} aria-hidden="true" className="pointer-events-none absolute top-0 bottom-0 w-px bg-[#ff3ea5]" style={{ left: x * zoom }} />)}
         {guides.horizontal.map(y => <div key={`h${y}`} aria-hidden="true" className="pointer-events-none absolute right-0 left-0 h-px bg-[#ff3ea5]" style={{ top: y * zoom }} />)}
