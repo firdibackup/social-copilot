@@ -1505,7 +1505,10 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onSli
                   {error && <Banner tone="error">{error}</Banner>}
                   {saves.error && (
                     <Banner tone="error">
-                      <span className="flex-1">{t('pageSaveFailed', { error: saves.error })}</span>
+                      <span className="flex-1">
+                        {t('pageSaveFailed', { number: slides.findIndex((item) => item.assetId === saves.error?.assetId) + 1 })}
+                        <span className="block text-xs opacity-80">{saves.error.message}</span>
+                      </span>
                       <button type="button" onClick={clearSaveError} aria-label={t('close')} className="text-ink-muted hover:text-ink"><X size={15} aria-hidden="true" /></button>
                     </Banner>
                   )}
@@ -1746,10 +1749,10 @@ function PageBar({ number, total, width, active, saving, disabled, onMove }: {
       </p>
       {onMove && total > 1 && (
         <span className="flex shrink-0 items-center">
-          <button type="button" className={button} aria-label={t('slideEarlier')} title={t('slideEarlier')} onClick={() => onMove(-1)} disabled={disabled || number <= 1}>
+          <button type="button" className={button} aria-label={t('slideUp')} title={t('slideUp')} onClick={() => onMove(-1)} disabled={disabled || number <= 1}>
             <ChevronUp size={16} aria-hidden="true" />
           </button>
-          <button type="button" className={button} aria-label={t('slideLater')} title={t('slideLater')} onClick={() => onMove(1)} disabled={disabled || number >= total}>
+          <button type="button" className={button} aria-label={t('slideDown')} title={t('slideDown')} onClick={() => onMove(1)} disabled={disabled || number >= total}>
             <ChevronDown size={16} aria-hidden="true" />
           </button>
         </span>

@@ -60,7 +60,7 @@ describe('saveInBackground', () => {
       build: async () => { throw new Error('Gambar terlalu besar.') },
     })
     await savesSettled()
-    expect(saveState().error).toBe('Gambar terlalu besar.')
+    expect(saveState().error).toEqual({ assetId: 'c', message: 'Gambar terlalu besar.' })
     expect(saveState().saving.has('c')).toBe(false)
     expect(saveState().previews.has('c')).toBe(false)
     expect(saveSlideLayersAction).not.toHaveBeenCalled()

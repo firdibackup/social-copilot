@@ -70,8 +70,8 @@ export interface SaveState {
   saving: ReadonlySet<string>
   /** The flattened picture of a slide just saved (old and new asset), shown until the post's own picture arrives. */
   previews: ReadonlyMap<string, string>
-  /** The last background save that failed; its changes stay in the slide's local draft. */
-  error: string | null
+  /** The last background save that failed (the slide's asset, unchanged, and why); its changes stay in its local draft. */
+  error: { assetId: string; message: string } | null
 }
 
 let state: SaveState = { saving: new Set(), previews: new Map(), error: null }
@@ -113,7 +113,7 @@ export function saveInBackground(input: {
     if ('error' in result) {
       const kept = new Map(state.previews)
       kept.delete(assetId)
-      emit({ ...state, saving, previews: kept, error: result.error })
+      emit({ ...state, saving, previews: kept, error: { assetId, message: result.error } })
       return
     }
     try { window.localStorage.removeItem(layerDraftKey(assetId)) } catch { /* private mode */ }
