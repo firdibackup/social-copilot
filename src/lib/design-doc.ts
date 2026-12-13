@@ -2,7 +2,7 @@
 import { isFontName, parseLayerDoc, type LayerDoc } from './layer-doc'
 import { isFieldConfig, type FieldConfig } from './design-fields'
 import { inspectCaption } from './caption'
-import { copyPathPoints, isPathPoints, isShapeKind, isStrokeDash, type PathPoint, type ShapeKind, type StrokeDash } from './shape-paths'
+import { copyPathPoints, isLineKind, isPathPoints, isShapeKind, isStrokeDash, type PathPoint, type ShapeKind, type StrokeDash } from './shape-paths'
 import { designGradientAngle, type Gradient } from './gradients'
 import { parseImageAdjust, type ImageAdjust } from './image-adjust'
 export type { FieldConfig } from './design-fields'
@@ -20,7 +20,19 @@ export type Paint =
   | { type: 'solid'; color: Color }
   | { type: 'gradient'; kind: 'linear' | 'radial'; angle: number; stops: { offset: number; color: Color }[] }
   | { type: 'image'; assetId: string; fit: 'cover' | 'contain' | 'stretch'; crop?: Rect; maskAssetId?: string; adjust?: ImageAdjust; flipX?: true; flipY?: true }
-export type Effect = { kind: 'shadow'; dx: number; dy: number; blur: number; color: Color; opacity: number }
+/**
+ * At most one effect of each kind per node. `backdropBlur` blurs what lies behind a closed shape (not lines or open paths).
+ * A `fade` keeps the node fully visible up to `start` and is transparent from `end` on (fractions of the node box);
+ * linear fades use the Paint angle convention (0 = towards the right, 90 = towards the bottom), radial ones run from
+ * the centre to the farthest corner and ignore `angle`.
+ */
+export type Effect =
+  | { kind: 'shadow'; dx: number; dy: number; blur: number; color: Color; opacity: number }
+  | { kind: 'blur'; radius: number }
+  | { kind: 'backdropBlur'; radius: number }
+  | { kind: 'fade'; type: 'linear' | 'radial'; angle: number; start: number; end: number }
+export type EffectKind = Effect['kind']
+export const EFFECT_LIMITS = { blur: { max: 100 }, fadeAngle: { min: -360, max: 360 } } as const
 export interface BaseNode {
   id: string
   name: string
@@ -134,6 +146,30 @@ function textStyle(v: unknown): boolean {
     && (v.letterSpacing === undefined || number(v.letterSpacing, -10, 50)) && (v.case === undefined || oneOf(v.case, ['none', 'upper']))
 }
 
+function effect(v: unknown): v is Effect {
+  if (!object(v)) return false
+  if (v.kind === 'shadow') return keys(v, ['kind', 'dx', 'dy', 'blur', 'color', 'opacity'])
+    && number(v.dx, -512, 512) && number(v.dy, -512, 512) && number(v.blur, 0, 512) && color(v.color) && number(v.opacity, 0, 1)
+  if (v.kind === 'blur' || v.kind === 'backdropBlur') return keys(v, ['kind', 'radius']) && number(v.radius, 0, EFFECT_LIMITS.blur.max)
+  return v.kind === 'fade' && keys(v, ['kind', 'type', 'angle', 'start', 'end']) && oneOf(v.type, ['linear', 'radial'])
+    && number(v.angle, EFFECT_LIMITS.fadeAngle.min, EFFECT_LIMITS.fadeAngle.max)
+    && number(v.start, 0, 1) && number(v.end, 0, 1) && v.start < v.end
+}
+
+/** Backdrop blur clips to the shape's outline, so only shapes with a closed one may carry it. */
+function closedShape(v: Obj): boolean {
+  if (v.type !== 'shape') return false
+  if (v.kind === 'path') return object(v.path) && v.path.closed === true
+  return isShapeKind(v.kind) && !isLineKind(v.kind)
+}
+
+function effects(v: Obj): boolean {
+  if (v.effects === undefined) return true
+  if (!Array.isArray(v.effects) || v.effects.length > 8 || !v.effects.every(effect)) return false
+  const kinds = v.effects.map((item) => item.kind)
+  return new Set(kinds).size === kinds.length && (!kinds.includes('backdropBlur') || closedShape(v))
+}
+
 const BASE_KEYS = ['id', 'name', 'type', 'transform', 'size', 'opacity', 'locked', 'hidden', 'decorative', 'effects', 'data']
 function node(v: unknown, ids: Set<string>, depth: number, budget: { count: number; text: number }): boolean {
   if (!object(v) || depth > DESIGN_LIMITS.depth || ++budget.count > DESIGN_LIMITS.nodes || !uuid(v.id) || ids.has(v.id.toLowerCase())
@@ -143,10 +179,7 @@ function node(v: unknown, ids: Set<string>, depth: number, budget: { count: numb
     || !object(v.size) || !keys(v.size, ['width', 'height']) || !number(v.size.width, 0.01, 8000) || !number(v.size.height, 0.01, 8000)
     || !number(v.opacity, 0, 1) || ['locked', 'hidden', 'decorative'].some((key) => v[key] !== undefined && typeof v[key] !== 'boolean')) return false
   ids.add(v.id.toLowerCase())
-  if (v.effects !== undefined && (!Array.isArray(v.effects) || v.effects.length > 8 || !v.effects.every((effect) => object(effect)
-    && keys(effect, ['kind', 'dx', 'dy', 'blur', 'color', 'opacity']) && effect.kind === 'shadow'
-    && number(effect.dx, -512, 512) && number(effect.dy, -512, 512) && number(effect.blur, 0, 512)
-    && color(effect.color) && number(effect.opacity, 0, 1)))) return false
+  if (!effects(v)) return false
   if (v.data !== undefined) {
     if (!object(v.data) || !keys(v.data, ['carousely'])) return false
     const data = v.data.carousely
