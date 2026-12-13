@@ -13,9 +13,14 @@ import { clonePage } from '@/lib/design-operations'
 import { STARTER_SIZES, STARTER_TEMPLATES, starterPage } from '@/lib/starter-templates'
 import { DESIGN_LIMITS, parseDesignDoc, type DesignDoc } from '@/lib/design-doc'
 import { isUuid } from '@/lib/params'
-import { getPost } from '@/lib/posts'
+import { getPost, savePost } from '@/lib/posts'
+import { inspectCaption } from '@/lib/caption'
+import { revalidatePath } from 'next/cache'
 import { assetSizes, deleteUnused, getSlideLayers, slideDesign } from '@/lib/slide-layers'
 import { FileTooLargeError, StorageFullError } from '@/lib/storage-quota'
+
+/** Instagram's carousel limit, as Buat enforces it. */
+const MAX_POST_MEDIA = 10
 
 export async function listCanvasTemplatesAction() {
   const { userId, accountId } = await requireAccount()
@@ -238,6 +243,41 @@ export async function saveSlideTemplateAction(form: FormData): Promise<{ id: str
     if (error instanceof StorageFullError || error instanceof FileTooLargeError || error instanceof InvalidImageError) return { error: error.message }
     if (error instanceof CanvasTemplateError) return { error: t(error.code === 'conflict' ? 'conflict' : error.code === 'invalid_media' ? 'badImage' : 'badDoc') }
     console.error('[template] gagal menyimpan:', describeError(error))
+    return { error: t('saveFailed') }
+  }
+}
+
+/**
+ * "Jadikan carousel": the template's pages, drawn in the editor (FormData `file`, `width` and `height` per page, in
+ * order, JPEG), become the photos of a new draft carousel with the template's `caption`. A carousel needs one size, so
+ * mixed sizes are refused. The draft opens in Buat like any other; nothing is scheduled. Images stored before a failure
+ * are removed again.
+ */
+export async function templateToPostAction(form: FormData): Promise<{ postId: string } | { error: string }> {
+  const { userId, accountId } = await requireAccount()
+  const t = await getTranslations('editor.layerActions')
+  const locale = await getLocale()
+  const files = form.getAll('file')
+  const widths = form.getAll('width').map(Number)
+  const heights = form.getAll('height').map(Number)
+  const [width, height] = [widths[0], heights[0]]
+  const caption = String(form.get('caption') ?? '').replace(/\r\n/g, '\n')
+  if (!files.length || files.length > DESIGN_LIMITS.pages || files.length > MAX_POST_MEDIA || !files.every(file => file instanceof Blob)
+    || widths.length !== files.length || heights.length !== files.length
+    || widths.some(side => side !== width) || heights.some(side => side !== height)
+    || ![width, height].every(side => Number.isInteger(side) && side > 0 && side <= 2160)) return { error: t('invalid') }
+  const problems = inspectCaption(caption, locale).errors
+  if (problems.length) return { error: problems.join(' ') }
+  const stored: string[] = []
+  try {
+    for (const file of files as Blob[]) stored.push((await createAsset(userId, file, width, height, { accountId, locale })).id)
+    const postId = await savePost(userId, { id: null, caption, status: 'draft', scheduledAt: null, assetIds: stored }, locale)
+    revalidatePath('/buat', 'layout')
+    return { postId }
+  } catch (error) {
+    if (stored.length) await deleteUnused(userId, stored)
+    if (error instanceof StorageFullError || error instanceof FileTooLargeError || error instanceof InvalidImageError) return { error: error.message }
+    console.error('[template] gagal dijadikan carousel:', describeError(error))
     return { error: t('saveFailed') }
   }
 }

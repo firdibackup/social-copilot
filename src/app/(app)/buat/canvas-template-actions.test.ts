@@ -2,16 +2,17 @@ import { beforeEach, expect, it, vi } from 'vitest'
 import { createAsset } from '@/lib/assets'
 import { archiveCanvasTemplate, CanvasTemplateError, getCanvasTemplate, saveCanvasTemplate } from '@/lib/canvas-templates'
 import { migrateLayerDoc } from '@/lib/design-doc'
-import { getPost } from '@/lib/posts'
+import { getPost, savePost } from '@/lib/posts'
 import { assetSizes, deleteUnused, getSlideLayers } from '@/lib/slide-layers'
 import { setPhotos, TEMPLATE_SETS } from '@/content/templates'
 import { walkNodes } from '@/lib/design-doc'
-import { copyTemplateSetAction, getCanvasTemplateAction, manageCanvasTemplateAction, saveSlideTemplateAction, saveTemplateDocumentAction } from './canvas-template-actions'
+import { copyTemplateSetAction, templateToPostAction, getCanvasTemplateAction, manageCanvasTemplateAction, saveSlideTemplateAction, saveTemplateDocumentAction } from './canvas-template-actions'
 
 vi.mock('@/lib/auth', () => ({ requireAccount: async () => ({ userId: 'user', accountId: 'account' }) }))
 vi.mock('next-intl/server', () => ({ getLocale: async () => 'id', getTranslations: async () => (key: string) => key }))
 vi.mock('@/lib/assets', async original => ({ ...await original<typeof import('@/lib/assets')>(), createAsset: vi.fn() }))
-vi.mock('@/lib/posts', () => ({ getPost: vi.fn() }))
+vi.mock('@/lib/posts', () => ({ getPost: vi.fn(), savePost: vi.fn() }))
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 vi.mock('@/lib/canvas-templates', async original => ({ ...await original<typeof import('@/lib/canvas-templates')>(),
   saveCanvasTemplate: vi.fn(), getCanvasTemplate: vi.fn(), archiveCanvasTemplate: vi.fn() }))
 vi.mock('@/lib/slide-layers', async original => ({ ...await original<typeof import('@/lib/slide-layers')>(),
@@ -214,3 +215,42 @@ it('refuses unknown sets, missing or foreign photo maps, and images from another
   expect(await copyTemplateSetAction(copyForm(withSlots.slug, assets))).toEqual({ error: 'invalid' })
   expect(deleteUnused).toHaveBeenCalledWith('user', [id(3)])
 })
+
+function slides(count: number, size: (index: number) => number[] = () => [1080, 1350]) {
+  const value = new FormData()
+  for (let index = 0; index < count; index++) {
+    value.append('file', new Blob([`slide ${index}`]))
+    value.append('width', String(size(index)[0]))
+    value.append('height', String(size(index)[1]))
+  }
+  value.set('caption', 'Halo dari Kopi Senja')
+  return value
+}
+
+it('turns every page into a photo of a new draft carousel, in order', async () => {
+  let next = 20
+  vi.mocked(createAsset).mockImplementation(async () => ({ id: id(next++) }) as never)
+  vi.mocked(savePost).mockResolvedValue(id(30))
+  expect(await templateToPostAction(slides(3))).toEqual({ postId: id(30) })
+  expect(vi.mocked(createAsset).mock.calls.map(call => [call[2], call[3], call[4]?.accountId])).toEqual(Array(3).fill([1080, 1350, 'account']))
+  expect(savePost).toHaveBeenCalledWith('user', { id: null, caption: 'Halo dari Kopi Senja', status: 'draft', scheduledAt: null,
+    assetIds: [id(20), id(21), id(22)] }, 'id')
+})
+
+it('refuses empty, oversized or mixed-size carousels without storing anything', async () => {
+  for (const form of [slides(0), slides(11), slides(2, index => index ? [1080, 1080] : [1080, 1350]), slides(1, () => [0, 1350])]) {
+    expect(await templateToPostAction(form)).toEqual({ error: 'invalid' })
+  }
+  expect(createAsset).not.toHaveBeenCalled()
+  expect(savePost).not.toHaveBeenCalled()
+})
+
+it('removes the stored slides again when the draft cannot be saved', async () => {
+  let next = 40
+  vi.mocked(createAsset).mockImplementation(async () => ({ id: id(next++) }) as never)
+  vi.mocked(savePost).mockRejectedValue(new Error('db down'))
+  vi.spyOn(console, 'error').mockImplementation(() => undefined)
+  expect(await templateToPostAction(slides(2))).toEqual({ error: 'saveFailed' })
+  expect(deleteUnused).toHaveBeenCalledWith('user', [id(40), id(41)])
+})
+

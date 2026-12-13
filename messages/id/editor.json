@@ -1331,6 +1331,9 @@
     "setSlide": "Slide {number} dari {total}",
     "useTemplate": "Pakai template",
     "usingTemplate": "Menyiapkan…",
+    "toCarousel": "Jadikan carousel",
+    "toCarouselBusy": "Membuat draft…",
+    "toCarouselHint": "Simpan semua halaman sebagai draft carousel di Buat",
     "close": "Tutup",
     "templateSets": "Set template",
     "canvas": "Kanvas slide {n}"

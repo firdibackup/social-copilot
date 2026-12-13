@@ -4,7 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { useRouter } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import {
-  ArrowLeft, ChevronDown, ChevronUp, Copy, Download, Eye, EyeOff, ImagePlus, Layers, LayoutTemplate, Lock, LockOpen,
+  ArrowLeft, ChevronDown, ChevronUp, Copy, Download, Eye, EyeOff, GalleryHorizontalEnd, ImagePlus, Layers, LayoutTemplate, Lock, LockOpen,
   Plus, Redo2, Shapes, Trash2, Type, Undo2, ZoomIn, ZoomOut,
 } from 'lucide-react'
 import { confirmDialog } from '@/components/confirm-dialog'
@@ -14,7 +14,7 @@ import { renderDesignCanvas } from '@/lib/design-browser'
 import { applyDesignOperation, cloneNode, type DesignOperation } from '@/lib/design-operations'
 import { fieldReady } from '@/lib/design-fields'
 import { newTextNode } from '@/lib/design-nodes'
-import { saveTemplateDocumentAction } from '../canvas-template-actions'
+import { saveTemplateDocumentAction, templateToPostAction } from '../canvas-template-actions'
 import { LeftPanel, type PanelKey } from './left-panels'
 import { ContextToolbar } from './context-toolbar'
 import { Inspector } from './inspector'
@@ -214,6 +214,31 @@ export function DesignEditorShell({ initial, version: initialVersion }: { initia
     } catch { setError(t('renderFailed')) }
   }
 
+  /** "Jadikan carousel": every page drawn at full size becomes a photo of a new draft, which then opens in Buat. */
+  const [converting, setConverting] = useState(false)
+  async function toCarousel() {
+    setConverting(true)
+    setError(null)
+    try {
+      if (dirty) await save()
+      const current = docRef.current
+      const form = new FormData()
+      for (const [index, item] of current.pages.entries()) {
+        const image = await renderDesignCanvas(current, index, familyOf)
+        const blob = await new Promise<Blob>((resolve, reject) => image.toBlob(value => value ? resolve(value) : reject(new Error('export')), 'image/jpeg', 0.92))
+        form.append('file', blob, `slide-${index + 1}.jpg`)
+        form.append('width', String(item.width))
+        form.append('height', String(item.height))
+      }
+      const caption = current.meta.caption
+      form.set('caption', caption?.mode === 'static' ? caption.value : '')
+      const result = await templateToPostAction(form)
+      if ('error' in result) { setError(result.error); return }
+      router.push(`/buat?id=${result.postId}`)
+    } catch { setError(t('renderFailed')) }
+    finally { setConverting(false) }
+  }
+
   const statusLabel = { saved: t('saved'), unsaved: t('unsaved'), saving: t('saving'), failed: t('saveFailed'), conflict: t('conflict') }[shownStatus]
   const pageGap = 72
 
@@ -237,7 +262,10 @@ export function DesignEditorShell({ initial, version: initialVersion }: { initia
         <span role="status" className={`text-xs ${shownStatus === 'failed' || shownStatus === 'conflict' ? 'text-red-600' : 'text-ink-muted'}`}>{statusLabel}</span>
         <button type="button" className={ICON_BUTTON} aria-label={t('download')} title={t('download')} onClick={() => void download()}><Download size={18} /></button>
         <button type="button" disabled={!dirty || status === 'saving' || status === 'conflict'} onClick={() => void save()}
-          className="h-9 rounded-lg bg-accent px-4 text-sm font-semibold text-white hover:bg-accent-deep disabled:opacity-50">{t('save')}</button>
+          className="h-9 rounded-lg border border-hairline px-4 text-sm font-semibold text-ink hover:border-accent disabled:opacity-50">{t('save')}</button>
+        <button type="button" disabled={converting || status === 'saving' || status === 'conflict'} title={t('toCarouselHint')} onClick={() => void toCarousel()}
+          className="inline-flex h-9 items-center gap-2 rounded-lg bg-accent px-4 text-sm font-semibold text-white hover:bg-accent-deep disabled:opacity-50">
+          <GalleryHorizontalEnd size={16} aria-hidden="true" />{converting ? t('toCarouselBusy') : t('toCarousel')}</button>
       </header>
 
       <div className="flex min-h-0 flex-1">

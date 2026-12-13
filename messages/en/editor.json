@@ -1331,6 +1331,9 @@
     "setSlide": "Slide {number} of {total}",
     "useTemplate": "Use template",
     "usingTemplate": "Preparing…",
+    "toCarousel": "Make carousel",
+    "toCarouselBusy": "Creating draft…",
+    "toCarouselHint": "Save every page as a draft carousel in Create",
     "close": "Close",
     "templateSets": "Template sets",
     "canvas": "Page {n} canvas"
