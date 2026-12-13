@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cleanText, parseFeed } from './trend-feeds'
+import { cleanText, feedImage, parseFeed } from './trend-feeds'
 
 const feed = { url: 'https://example.com/rss', source: 'Contoh', hint: 'umkm' as const }
 
@@ -14,9 +14,9 @@ describe('parseFeed', () => {
     </channel></rss>`
     expect(parseFeed(xml, feed)).toEqual([
       { url: 'https://www.cnnindonesia.com/teknologi/1/a', title: 'Harga & Promo HP', description: 'Ringkasan "singkat".',
-        publishedAt: '2026-12-13T17:30:00.000Z', source: 'Contoh', hint: 'umkm' },
+        publishedAt: '2026-12-13T17:30:00.000Z', source: 'Contoh', hint: 'umkm', imageUrl: 'https://x/y.jpg' },
       { url: 'https://www.liputan6.com/bisnis/read/2', title: 'Kedua', description: 'Teks',
-        publishedAt: '2026-12-13T16:26:08.000Z', source: 'Contoh', hint: 'umkm' },
+        publishedAt: '2026-12-13T16:26:08.000Z', source: 'Contoh', hint: 'umkm', imageUrl: null },
     ])
   })
 
@@ -25,6 +25,18 @@ describe('parseFeed', () => {
       <item><link>https://a.id/1</link><title></title><pubDate>Mon, 14 Dec 2026 00:30:00 +0700</pubDate></item>
       <item><link>https://a.id/2</link><title>B</title><pubDate>kemarin</pubDate></item>`
     expect(parseFeed(xml, feed)).toEqual([])
+  })
+
+  it("takes the outlet's https thumbnail, from an enclosure first, and ignores relative or http ones", () => {
+    // detik: the enclosure, with its query escaped.
+    expect(feedImage(`<description><![CDATA[ <img src="https://a.net/x_169.webp?w=360&q=90"/> Teks]]></description>
+      <enclosure length="25000" type="image/jpeg" url="https://a.net/x_169.webp?w=360&amp;q=90"/>`)).toBe('https://a.net/x_169.webp?w=360&q=90')
+    // detik's broken items carry only "?w=360": the card shows its icon.
+    expect(feedImage('<description><![CDATA[ <img src="?w=360&q=90"/> Teks]]></description><enclosure url="?w=360&amp;q=90"/>')).toBeNull()
+    expect(feedImage('<media:content url="https://static.republika.co.id/a.jpg" medium="image"/>')).toBe('https://static.republika.co.id/a.jpg')
+    expect(feedImage('<description>&lt;img src="https://img.antaranews.com/b.jpg"&gt; Teks</description>')).toBe('https://img.antaranews.com/b.jpg')
+    expect(feedImage('<enclosure url="http://a.id/c.jpg"/>')).toBeNull()
+    expect(feedImage('<description>Tanpa foto</description>')).toBeNull()
   })
 
   it('cleans numeric entities and collapses whitespace', () => {

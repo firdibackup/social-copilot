@@ -29,7 +29,10 @@ interface TrendRow {
   score: number
   source: string
   published_at: string
+  image_url: string | null
 }
+
+const TREND_COLUMNS = 'id, url, title, summary, angle, category, score, source, published_at, image_url'
 
 const toIdea = (row: TrendRow, made: boolean): TrendIdea => ({
   id: row.id,
@@ -41,6 +44,7 @@ const toIdea = (row: TrendRow, made: boolean): TrendIdea => ({
   score: row.score,
   source: row.source,
   publishedAt: row.published_at,
+  imageUrl: row.image_url ?? null,
   made,
 })
 
@@ -59,7 +63,7 @@ export interface TrendList {
 export async function listTrendIdeas(userId: string, accountId: string, paid: boolean, now = new Date()): Promise<TrendList> {
   const since = new Date(now.getTime() - TREND_MAX_AGE_HOURS * 3_600_000).toISOString()
   const [rows, run] = await Promise.all([
-    db().from('trend_ideas').select('id, url, title, summary, angle, category, score, source, published_at')
+    db().from('trend_ideas').select(`${TREND_COLUMNS}`)
       .gte('published_at', since).order('published_at', { ascending: false }).limit(500),
     db().from('trend_runs').select('finished_at').not('finished_at', 'is', null).order('started_at', { ascending: false }).limit(1).maybeSingle(),
   ])
@@ -79,7 +83,7 @@ export async function listTrendIdeas(userId: string, accountId: string, paid: bo
 
 /** One idea for "Buat carousel", if it is still on the list. */
 export async function getTrendIdea(id: string): Promise<TrendIdea | null> {
-  const row = unwrap(await db().from('trend_ideas').select('id, url, title, summary, angle, category, score, source, published_at')
+  const row = unwrap(await db().from('trend_ideas').select(`${TREND_COLUMNS}`)
     .eq('id', id).maybeSingle()) as TrendRow | null
   return row ? toIdea(row, false) : null
 }
@@ -164,7 +168,7 @@ export async function refreshTrendIdeas(now = new Date()): Promise<number> {
         const item = batch[entry.index]
         return {
           url: item.url, title: item.title, summary: entry.summary, angle: entry.angle, category: entry.category,
-          score: entry.score, source: item.source, published_at: item.publishedAt,
+          score: entry.score, source: item.source, published_at: item.publishedAt, image_url: item.imageUrl,
         }
       })
       if (kept.length) {

@@ -1,9 +1,10 @@
 import type { TrendCategory } from './trend-options'
 
 /*
- * The news feeds Ide Konten reads every hour: public RSS of Indonesian outlets, by desk. Only the headline, link, date
- * and the feed's own short description are read; article pages and photos are never fetched (copyright), and every
- * idea links back to its source.
+ * The news feeds Ide Konten reads every hour: public RSS of Indonesian outlets, by desk. Only what the feed itself
+ * carries is read: headline, link, date, short description and the thumbnail address the outlet put in it. Article
+ * pages are never fetched and pictures are never downloaded or put in a carousel: the card shows the outlet's own
+ * thumbnail from its server, and every idea links back to its source.
  */
 
 export interface TrendFeed {
@@ -14,6 +15,15 @@ export interface TrendFeed {
 }
 
 export const TREND_FEEDS: readonly TrendFeed[] = [
+  { url: 'https://finance.detik.com/rss', source: 'detikFinance', hint: 'umkm' },
+  { url: 'https://inet.detik.com/rss', source: 'detikInet', hint: 'teknologi' },
+  { url: 'https://food.detik.com/rss', source: 'detikFood', hint: 'kuliner' },
+  { url: 'https://wolipop.detik.com/rss', source: 'Wolipop', hint: 'fashion' },
+  { url: 'https://hot.detik.com/rss', source: 'detikHot', hint: 'viral' },
+  { url: 'https://health.detik.com/rss', source: 'detikHealth', hint: 'gaya_hidup' },
+  { url: 'https://travel.detik.com/rss', source: 'detikTravel', hint: 'gaya_hidup' },
+  { url: 'https://sport.detik.com/rss', source: 'detikSport', hint: 'olahraga' },
+  { url: 'https://news.detik.com/rss', source: 'detikNews', hint: 'umum' },
   { url: 'https://www.cnbcindonesia.com/entrepreneur/rss', source: 'CNBC Indonesia', hint: 'umkm' },
   { url: 'https://www.antaranews.com/rss/ekonomi-bisnis.xml', source: 'ANTARA', hint: 'umkm' },
   { url: 'https://feed.liputan6.com/rss/bisnis', source: 'Liputan6', hint: 'umkm' },
@@ -42,6 +52,8 @@ export interface FeedItem {
   publishedAt: string
   source: string
   hint: TrendCategory
+  /** The thumbnail the outlet put in the feed (https only), shown on the card from its own server. */
+  imageUrl: string | null
 }
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' }
@@ -67,6 +79,20 @@ const tag = (block: string, name: string) => block.match(new RegExp(`<${name}(?:
 
 const clip = (text: string, max: number) => (text.length <= max ? text : `${text.slice(0, max - 1).replace(/\s+\S*$/, '')}…`)
 
+/**
+ * The item's thumbnail: an enclosure, media:content or media:thumbnail image, else the first <img> of its description
+ * or content. Only an absolute https address (an http one would be blocked on the page; detik sometimes leaves only
+ * "?w=360").
+ */
+export function feedImage(block: string): string | null {
+  const unwrapped = decodeEntities(block.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1'))
+  const candidates = [
+    ...unwrapped.matchAll(/<(?:enclosure|media:content|media:thumbnail)\b[^>]*?\burl=["']([^"']+)["'][^>]*>/gi),
+    ...unwrapped.matchAll(/<img\b[^>]*?\bsrc=["']([^"']+)["'][^>]*>/gi),
+  ].map((match) => decodeEntities(match[1]).trim())
+  return candidates.find((url) => /^https:\/\/[^\s"'<>]+$/.test(url) && url.length <= 1000) ?? null
+}
+
 /** The items of an RSS 2.0 feed with a web link, a title and a readable date; anything else is skipped. */
 export function parseFeed(xml: string, feed: TrendFeed): FeedItem[] {
   const items: FeedItem[] = []
@@ -84,6 +110,7 @@ export function parseFeed(xml: string, feed: TrendFeed): FeedItem[] {
       publishedAt: new Date(time).toISOString(),
       source: feed.source,
       hint: feed.hint,
+      imageUrl: feedImage(block),
     })
   }
   return items

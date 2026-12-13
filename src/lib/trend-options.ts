@@ -39,6 +39,8 @@ export interface TrendIdea {
   score: number
   source: string
   publishedAt: string
+  /** The outlet's thumbnail from its feed, shown from its own server; null when the feed had none. */
+  imageUrl: string | null
   /** The owner already turned it into a carousel. */
   made: boolean
 }

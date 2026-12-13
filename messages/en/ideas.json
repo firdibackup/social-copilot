@@ -268,7 +268,7 @@
     "filtered": "No ideas match. Try another category or keyword.",
     "filteredFree": "None of the free ideas match. Choose All, or subscribe to Lite to see the rest."
   },
-  "note": "Headlines come from the original outlets, and summaries are written by AI from those outlets' summaries. Carousels you make are rewritten by AI and credit the source.",
+  "note": "Headlines come from the original outlets, and summaries are written by AI from those outlets' summaries. Carousels you make are rewritten by AI and credit the source. Card photos load from the outlet's own site and are never used in your carousel.",
   "errors": {
     "missing": "This idea is no longer on the list. Reload the page.",
     "locked": "This idea needs a Lite subscription.",

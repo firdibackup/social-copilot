@@ -268,7 +268,7 @@
     "filtered": "Tidak ada ide yang cocok. Coba kategori atau kata kunci lain.",
     "filteredFree": "Tidak ada yang cocok di ide gratis yang tampil. Pilih Semua, atau langganan Lite untuk melihat yang lain."
   },
-  "note": "Judul berita berasal dari media aslinya, dan ringkasan ditulis AI dari ringkasan media itu. Carousel yang kamu buat ditulis ulang oleh AI dan mencantumkan sumbernya.",
+  "note": "Judul berita berasal dari media aslinya, dan ringkasan ditulis AI dari ringkasan media itu. Carousel yang kamu buat ditulis ulang oleh AI dan mencantumkan sumbernya. Foto di kartu dimuat dari situs media itu dan tidak dipakai di carousel.",
   "errors": {
     "missing": "Ide ini sudah tidak ada di daftar. Muat ulang halaman.",
     "locked": "Ide ini terbuka dengan langganan Lite.",

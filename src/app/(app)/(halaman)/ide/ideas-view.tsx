@@ -233,39 +233,54 @@ function IdeaCard({ idea, now, locale, opening, disabled, onMake }: {
   idea: TrendIdea; now: number; locale: string; opening: boolean; disabled: boolean; onMake: () => void
 }) {
   const t = useTranslations('ideas')
+  // An outlet's thumbnail can be gone or refused; the card then shows the icon, as for a story without one.
+  const [broken, setBroken] = useState(false)
+  const score = t('card.score', { score: idea.score })
   return (
-    <article className="flex h-full flex-col rounded-xl border border-hairline bg-white p-4">
-      <div className="flex items-start justify-between gap-2">
-        <p className="text-xs text-ink-muted">
-          <span aria-hidden="true">{TREND_CATEGORY_EMOJI[idea.category]}</span> {t(`filters.category.${idea.category}`)}
-          {' · '}{relative(idea.publishedAt, now, locale)}
-        </p>
-        <span className="flex shrink-0 items-center gap-1.5">
+    <article className="flex h-full flex-col overflow-hidden rounded-xl border border-hairline bg-white">
+      <div className="relative aspect-[16/9] bg-zinc-100">
+        {idea.imageUrl && !broken ? (
+          // The outlet's own thumbnail from its server, as its feed offers it: next/image would proxy and store it.
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={idea.imageUrl} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer"
+            onError={() => setBroken(true)} className="size-full object-cover" />
+        ) : (
+          <span className="flex size-full items-center justify-center text-accent/70">
+            <PiLightbulb size={34} aria-hidden="true" />
+          </span>
+        )}
+        <span title={score} aria-label={score}
+          className="absolute top-2 right-2 rounded-full bg-white/95 px-2 py-0.5 text-xs font-semibold tabular-nums text-accent-deep shadow-sm">{idea.score}</span>
+      </div>
+      <div className="flex flex-1 flex-col p-4">
+        <div className="flex items-start justify-between gap-2">
+          <p className="text-xs text-ink-muted">
+            <span aria-hidden="true">{TREND_CATEGORY_EMOJI[idea.category]}</span> {t(`filters.category.${idea.category}`)}
+            {' · '}{relative(idea.publishedAt, now, locale)}
+          </p>
           {idea.made && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700">
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700">
               <PiCheckCircle size={13} aria-hidden="true" />{t('card.made')}
             </span>
           )}
-          <span title={t('card.score', { score: idea.score })} aria-label={t('card.score', { score: idea.score })}
-            className="rounded-full bg-accent-soft px-2 py-0.5 text-xs font-semibold tabular-nums text-accent-deep">{idea.score}</span>
-        </span>
-      </div>
-      <h3 className="mt-2 text-base leading-snug font-semibold text-ink">{idea.title}</h3>
-      {idea.summary && <p className="mt-1 line-clamp-3 text-sm text-ink-muted">{idea.summary}</p>}
-      <p className="mt-3 rounded-lg bg-accent-soft/50 px-3 py-2 text-sm text-ink">
-        <PiLightbulb size={14} aria-hidden="true" className="mr-1 inline align-[-2px] text-accent" />
-        <span className="font-semibold text-accent-deep">{t('card.idea')}</span> {idea.angle}
-      </p>
-      <div className="mt-auto flex items-center gap-2 pt-4">
-        <button type="button" onClick={onMake} disabled={disabled}
-          className="inline-flex h-9 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg bg-accent px-3 text-sm font-semibold whitespace-nowrap text-white hover:bg-accent-deep disabled:opacity-60">
-          {opening ? <PiArrowsClockwise size={16} aria-hidden="true" className="animate-spin" /> : <PiSparkle size={16} aria-hidden="true" />}
-          {opening ? t('card.making') : t('card.make')}
-        </button>
-        <a href={idea.url} target="_blank" rel="noopener noreferrer nofollow" title={t('card.source', { source: idea.source })}
-          className="inline-flex h-9 max-w-[45%] items-center gap-1 rounded-lg border border-hairline px-2.5 text-sm text-ink-muted hover:text-ink">
-          <span className="truncate">{idea.source}</span><PiArrowSquareOut size={14} aria-hidden="true" className="shrink-0" />
-        </a>
+        </div>
+        <h3 className="mt-2 text-base leading-snug font-semibold text-ink">{idea.title}</h3>
+        {idea.summary && <p className="mt-1 line-clamp-3 text-sm text-ink-muted">{idea.summary}</p>}
+        <p className="mt-3 rounded-lg bg-accent-soft/50 px-3 py-2 text-sm text-ink">
+          <PiLightbulb size={14} aria-hidden="true" className="mr-1 inline align-[-2px] text-accent" />
+          <span className="font-semibold text-accent-deep">{t('card.idea')}</span> {idea.angle}
+        </p>
+        <div className="mt-auto flex items-center gap-2 pt-4">
+          <button type="button" onClick={onMake} disabled={disabled}
+            className="inline-flex h-9 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg bg-accent px-3 text-sm font-semibold whitespace-nowrap text-white hover:bg-accent-deep disabled:opacity-60">
+            {opening ? <PiArrowsClockwise size={16} aria-hidden="true" className="animate-spin" /> : <PiSparkle size={16} aria-hidden="true" />}
+            {opening ? t('card.making') : t('card.make')}
+          </button>
+          <a href={idea.url} target="_blank" rel="noopener noreferrer nofollow" title={t('card.source', { source: idea.source })}
+            className="inline-flex h-9 max-w-[45%] items-center gap-1 rounded-lg border border-hairline px-2.5 text-sm text-ink-muted hover:text-ink">
+            <span className="truncate">{idea.source}</span><PiArrowSquareOut size={14} aria-hidden="true" className="shrink-0" />
+          </a>
+        </div>
       </div>
     </article>
   )

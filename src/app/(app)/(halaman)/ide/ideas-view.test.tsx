@@ -17,6 +17,7 @@ const idea: TrendIdea = {
   title: 'Bill Gates Peringatkan Tiap Pekan Ada Serangan Siber pada 2027', summary: 'Serangan siber diperkirakan tiap pekan mulai 2027.',
   angle: 'Akun toko online rawan diretas. Slide: checklist keamanan.', category: 'teknologi', score: 66,
   source: 'CNN Indonesia', publishedAt: '2026-12-13T17:30:00Z', made: true,
+  imageUrl: 'https://akcdn.detik.net.id/visual/2020/07/01/bill-gates-2_169.jpeg?w=360&q=90',
 }
 
 const render = (props: Partial<Parameters<typeof IdeasView>[0]> = {}) => renderToStaticMarkup(
@@ -47,6 +48,12 @@ describe('IdeasView', () => {
     const html = render({ lockedCount: 289 })
     expect(html).toContain('289 ide lainnya terbuka dengan langganan Lite')
     expect(html).toContain('href="/langganan"')
+  })
+
+  it("shows the outlet's thumbnail without sending a referrer, and an icon when the story has none", () => {
+    expect(render()).toContain('src="https://akcdn.detik.net.id/visual/2020/07/01/bill-gates-2_169.jpeg?w=360&amp;q=90"')
+    expect(render()).toContain('referrerPolicy="no-referrer"')
+    expect(render({ ideas: [{ ...idea, imageUrl: null }] })).not.toContain('<img')
   })
 
   it('explains an empty list instead of showing nothing', () => {
