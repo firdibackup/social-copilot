@@ -1,7 +1,7 @@
 {
   "page": {
     "title": "Ide Konten",
-    "description": "Berita & tren terbaru pilihan AI, lengkap dengan ide sudut pandang untuk usahamu. Ketuk Jadikan carousel, skripnya langsung disusun di Buat.",
+    "description": "Berita dan tren pilihan AI, lengkap dengan ide bahasan untuk usahamu. Klik Buat carousel, skripnya disusun di halaman Buat.",
     "updated": "Diperbarui {time}",
     "updatedNever": "Belum diperbarui",
     "loading": "Memuat ide konten…",
@@ -11,103 +11,220 @@
     "heading": "Momen jualan terdekat",
     "inDays": "{days, plural, =0 {Hari ini} =1 {Besok} other {# hari lagi}} · {date}",
     "approximate": "perkiraan",
-    "open": "Jadikan carousel: {prompt}"
+    "open": "Buat carousel: {prompt}",
+    "choose": "Pilih idenya",
+    "close": "Tutup"
   },
   "moment": {
     "newYear": {
       "name": "Tahun Baru",
-      "prompt": "Carousel resolusi & promo awal tahun untuk pelanggan"
+      "prompt": "Carousel resolusi & promo awal tahun untuk pelanggan",
+      "angles": {
+        "a1": "Rencana usaha kami tahun ini dan cara pelanggan bisa ikut",
+        "a2": "Produk yang paling dicari pelanggan tahun lalu",
+        "a3": "Cara mulai kebiasaan baru dibantu produk kami"
+      }
     },
     "promo11": {
       "name": "Promo 1.1",
-      "prompt": "Carousel promo 1.1 yang bikin pelanggan langsung checkout"
+      "prompt": "Carousel promo 1.1 yang bikin pelanggan langsung checkout",
+      "angles": {
+        "a1": "Cara ikut promo 1.1 kami: syarat, batas waktu, dan cara pesan",
+        "a2": "Produk yang paling pas dibeli saat 1.1",
+        "a3": "Daftar cek sebelum checkout supaya tidak salah pilih"
+      }
     },
     "valentine": {
       "name": "Valentine",
-      "prompt": "Carousel ide hadiah & promo Valentine untuk pelanggan"
+      "prompt": "Carousel ide hadiah & promo Valentine untuk pelanggan",
+      "angles": {
+        "a1": "Ide hadiah dari produk kami untuk orang tersayang",
+        "a2": "Hadiah sesuai karakter penerimanya",
+        "a3": "Cara pesan supaya hadiah sampai tepat waktu"
+      }
     },
     "womensDay": {
       "name": "Hari Perempuan Internasional",
-      "prompt": "Carousel apresiasi perempuan di balik usaha & pelanggan setia"
+      "prompt": "Carousel apresiasi perempuan di balik usaha & pelanggan setia",
+      "angles": {
+        "a1": "Kenalan dengan perempuan di balik usaha kami",
+        "a2": "Cerita pelanggan perempuan yang tumbuh bersama kami",
+        "a3": "Pelajaran usaha dari perempuan di sekitar kami"
+      }
     },
     "kartini": {
       "name": "Hari Kartini",
-      "prompt": "Carousel Hari Kartini: cerita perempuan hebat di sekitar usaha kita"
+      "prompt": "Carousel Hari Kartini: cerita perempuan hebat di sekitar usaha kita",
+      "angles": {
+        "a1": "Perempuan hebat di balik usaha kami",
+        "a2": "Semangat Kartini dalam keseharian kami",
+        "a3": "Ide hadiah apresiasi untuk perempuan di sekitarmu"
+      }
     },
     "education": {
       "name": "Hari Pendidikan Nasional",
-      "prompt": "Carousel edukasi seputar produk untuk Hari Pendidikan Nasional"
+      "prompt": "Carousel edukasi seputar produk untuk Hari Pendidikan Nasional",
+      "angles": {
+        "a1": "Hal tentang produk kami yang sering disalahpahami",
+        "a2": "Cara memilih produk yang tepat, langkah demi langkah",
+        "a3": "Di balik layar: cara produk kami dibuat"
+      }
     },
     "childrensDay": {
       "name": "Hari Anak Nasional",
-      "prompt": "Carousel Hari Anak Nasional: ide kegiatan & promo ramah keluarga"
+      "prompt": "Carousel Hari Anak Nasional: ide kegiatan & promo ramah keluarga",
+      "angles": {
+        "a1": "Ide kegiatan bareng anak di rumah",
+        "a2": "Pilihan produk kami yang ramah keluarga",
+        "a3": "Cerita masa kecil tim di balik usaha ini"
+      }
     },
     "independence": {
       "name": "HUT RI",
-      "prompt": "Carousel semangat 17 Agustus & promo kemerdekaan untuk pelanggan"
+      "prompt": "Carousel semangat 17 Agustus & promo kemerdekaan untuk pelanggan",
+      "angles": {
+        "a1": "Promo kemerdekaan kami: apa saja dan sampai kapan",
+        "a2": "Bahan, mitra, atau karya lokal di balik produk kami",
+        "a3": "Ide merayakan 17 Agustus bareng pelanggan"
+      }
     },
     "customerDay": {
       "name": "Hari Pelanggan Nasional",
-      "prompt": "Carousel terima kasih & promo spesial Hari Pelanggan Nasional"
+      "prompt": "Carousel terima kasih & promo spesial Hari Pelanggan Nasional",
+      "angles": {
+        "a1": "Terima kasih untuk pelanggan, lengkap dengan cerita dari toko",
+        "a2": "Pertanyaan pelanggan yang paling sering kami jawab",
+        "a3": "Cara kami menangani masukan dan keluhan"
+      }
     },
     "batik": {
       "name": "Hari Batik Nasional",
-      "prompt": "Carousel Hari Batik: cara tampil dengan batik & kaitannya dengan usaha kita"
+      "prompt": "Carousel Hari Batik: cara tampil dengan batik & kaitannya dengan usaha kita",
+      "angles": {
+        "a1": "Cerita batik atau motif di sekitar usaha kami",
+        "a2": "Padu padan batik untuk kerja santai",
+        "a3": "Foto tim pakai batik dan cerita di baliknya"
+      }
     },
     "youthPledge": {
       "name": "Sumpah Pemuda",
-      "prompt": "Carousel Sumpah Pemuda: semangat anak muda membangun usaha lokal"
+      "prompt": "Carousel Sumpah Pemuda: semangat anak muda membangun usaha lokal",
+      "angles": {
+        "a1": "Perjalanan kami merintis usaha lokal",
+        "a2": "Pelajaran untuk anak muda yang mau mulai usaha",
+        "a3": "Kenalan dengan tim muda kami"
+      }
     },
     "teachersDay": {
       "name": "Hari Guru Nasional",
-      "prompt": "Carousel ucapan & promo apresiasi untuk guru di Hari Guru Nasional"
+      "prompt": "Carousel ucapan & promo apresiasi untuk guru di Hari Guru Nasional",
+      "angles": {
+        "a1": "Ide hadiah sederhana untuk guru",
+        "a2": "Ucapan terima kasih untuk guru dari tim kami",
+        "a3": "Pelajaran dari guru yang masih kami pakai di usaha"
+      }
     },
     "blackFriday": {
       "name": "Black Friday",
-      "prompt": "Carousel promo Black Friday yang jelas syarat & batas waktunya"
+      "prompt": "Carousel promo Black Friday yang jelas syarat & batas waktunya",
+      "angles": {
+        "a1": "Promo Black Friday kami: syarat dan batas waktu yang jelas",
+        "a2": "Cara belanja saat diskon tanpa menyesal",
+        "a3": "Produk yang paling layak masuk daftar belanja"
+      }
     },
     "harbolnas": {
       "name": "Harbolnas 12.12",
-      "prompt": "Carousel promo Harbolnas 12.12 yang bikin pelanggan langsung checkout"
+      "prompt": "Carousel promo Harbolnas 12.12 yang bikin pelanggan langsung checkout",
+      "angles": {
+        "a1": "Panduan ikut promo 12.12 kami dari awal sampai bayar",
+        "a2": "Pilihan hadiah akhir tahun yang bisa dibeli saat 12.12",
+        "a3": "Jadwal dan cara pesan supaya tidak kehabisan waktu"
+      }
     },
     "mothersDay": {
       "name": "Hari Ibu",
-      "prompt": "Carousel ucapan & ide hadiah Hari Ibu untuk pelanggan"
+      "prompt": "Carousel ucapan & ide hadiah Hari Ibu untuk pelanggan",
+      "angles": {
+        "a1": "Ide hadiah Hari Ibu dari produk kami",
+        "a2": "Ucapan untuk ibu yang bisa disimpan dan dibagikan",
+        "a3": "Cerita ibu di balik usaha kami"
+      }
     },
     "christmas": {
       "name": "Natal",
-      "prompt": "Carousel ucapan & promo spesial Natal"
+      "prompt": "Carousel ucapan & promo spesial Natal",
+      "angles": {
+        "a1": "Ucapan Natal dan jadwal buka kami selama libur",
+        "a2": "Ide bingkisan Natal dari produk kami",
+        "a3": "Batas pesan supaya kiriman sampai sebelum Natal"
+      }
     },
     "newYearsEve": {
       "name": "Malam Tahun Baru",
-      "prompt": "Carousel kilas balik setahun usaha & terima kasih pelanggan"
+      "prompt": "Carousel kilas balik setahun usaha & terima kasih pelanggan",
+      "angles": {
+        "a1": "Kilas balik setahun usaha kami",
+        "a2": "Terima kasih untuk pelanggan yang menemani setahun ini",
+        "a3": "Ide pelengkap acara malam tahun baru"
+      }
     },
     "twinDate": {
       "name": "Promo {month}.{month}",
-      "prompt": "Carousel promo tanggal kembar {month}.{month} untuk usaha saya"
+      "prompt": "Carousel promo tanggal kembar {month}.{month} untuk usaha saya",
+      "angles": {
+        "a1": "Cara ikut promo tanggal kembar kami",
+        "a2": "Produk andalan yang pas dibeli saat promo",
+        "a3": "Pertanyaan yang sering muncul soal promo, dijawab"
+      }
     },
     "payday": {
       "name": "Gajian {monthName}",
-      "prompt": "Carousel promo gajian akhir bulan untuk usaha saya"
+      "prompt": "Carousel promo gajian akhir bulan untuk usaha saya",
+      "angles": {
+        "a1": "Pilihan produk untuk menghadiahi diri setelah gajian",
+        "a2": "Cara atur belanja gajian tanpa boros",
+        "a3": "Paket hemat kami: isinya dan cocok untuk siapa"
+      }
     },
     "lunarNewYear": {
       "name": "Imlek",
-      "prompt": "Carousel ucapan & promo spesial Imlek"
+      "prompt": "Carousel ucapan & promo spesial Imlek",
+      "angles": {
+        "a1": "Ucapan Imlek dan jadwal buka kami",
+        "a2": "Ide bingkisan Imlek dari produk kami",
+        "a3": "Cara pesan bingkisan supaya sampai tepat waktu"
+      }
     },
     "ramadan": {
       "name": "Awal Ramadan",
-      "prompt": "Carousel sambut Ramadan: promo & jadwal layanan selama puasa"
+      "prompt": "Carousel sambut Ramadan: promo & jadwal layanan selama puasa",
+      "angles": {
+        "a1": "Jadwal buka, pesan, dan antar selama Ramadan",
+        "a2": "Ide sahur atau buka bersama produk kami",
+        "a3": "Persiapan pesan hampers Lebaran sejak awal"
+      }
     },
     "eidFitr": {
       "name": "Idulfitri",
-      "prompt": "Carousel ucapan Idulfitri & promo Lebaran untuk pelanggan"
+      "prompt": "Carousel ucapan Idulfitri & promo Lebaran untuk pelanggan",
+      "angles": {
+        "a1": "Ucapan Idulfitri dan jadwal libur kami",
+        "a2": "Ide hampers Lebaran dari produk kami",
+        "a3": "Batas pesan dan kirim sebelum mudik"
+      }
     },
     "eidAdha": {
       "name": "Iduladha",
-      "prompt": "Carousel ucapan Iduladha & info layanan selama libur"
+      "prompt": "Carousel ucapan Iduladha & info layanan selama libur",
+      "angles": {
+        "a1": "Ucapan Iduladha dan info layanan selama libur",
+        "a2": "Ide hidangan atau kumpul keluarga bareng produk kami",
+        "a3": "Cerita berbagi dari tim kami"
+      }
     }
   },
-  "momentBrief": "Momen jualan: {name}, {date}{approximate, select, true { (tanggal perkiraan, belum ditetapkan pemerintah)} other {}}. Kaitkan dengan produk dan pelanggan brand ini. Jangan mengarang diskon, harga, atau syarat promo: tulis [diskon kamu] atau [syarat promo] bila belum ada datanya.",
+  "momentBrief": "Momen jualan: {name}, {date}{approximate, select, true { (tanggal perkiraan, bisa bergeser)} other {}}. Kaitkan dengan produk dan pelanggan brand ini. Jangan mengarang diskon, harga, atau syarat promo: tulis [diskon kamu] atau [syarat promo] bila belum ada datanya.",
   "trendBrief": "Ide ini dari berita {source} ({date}): \"{title}\". Ringkasan: {summary} Pakai hanya fakta dari berita ini, jangan menambah angka atau klaim. Kaitkan dengan usaha dan pelanggan brand ini, tulis ulang dengan kata-kata sendiri, dan sebutkan sumbernya di slide terakhir: \"Sumber: {source}\".",
   "filters": {
     "all": "Semua",
@@ -133,27 +250,28 @@
     }
   },
   "card": {
-    "score": "Skor {score} dari 100",
+    "score": "Cocok untuk usaha: {score}/100",
     "idea": "Ide:",
-    "make": "Jadikan carousel",
+    "make": "Buat carousel",
     "making": "Menyiapkan…",
     "made": "Sudah dibuat",
     "source": "Baca di {source}",
     "ago": "{time}"
   },
   "locked": {
-    "title": "{count, plural, other {# ide lainnya}} khusus paket berbayar",
-    "body": "Berita & tren dipilihkan AI setiap jam, lengkap dengan ide sudut pandang untuk usahamu.",
-    "cta": "Lihat paket"
+    "title": "{count, plural, other {# ide lainnya}} terbuka dengan langganan Lite",
+    "body": "Berita dan tren dipilih AI setiap jam, lengkap dengan ide bahasan untuk usahamu.",
+    "cta": "Langganan Lite"
   },
   "empty": {
-    "none": "Ide tren pertama sedang disiapkan. AI memilih berita setiap jam; coba buka lagi sebentar lagi. Sementara itu, pakai momen jualan di atas.",
-    "filtered": "Tidak ada ide yang cocok. Coba kategori atau kata kunci lain."
+    "none": "Ide tren pertama sedang disiapkan. Coba buka lagi sebentar lagi. Sementara itu, pakai momen jualan di atas.",
+    "filtered": "Tidak ada ide yang cocok. Coba kategori atau kata kunci lain.",
+    "filteredFree": "Tidak ada yang cocok di ide gratis yang tampil. Pilih Semua, atau langganan Lite untuk melihat yang lain."
   },
   "note": "Judul berita berasal dari media aslinya, dan ringkasan ditulis AI dari ringkasan media itu. Carousel yang kamu buat ditulis ulang oleh AI dan mencantumkan sumbernya.",
   "errors": {
     "missing": "Ide ini sudah tidak ada di daftar. Muat ulang halaman.",
-    "locked": "Ide ini khusus paket berbayar.",
+    "locked": "Ide ini terbuka dengan langganan Lite.",
     "failed": "Ide belum bisa dibuka. Coba lagi sebentar lagi."
   }
 }

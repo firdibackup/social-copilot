@@ -42,14 +42,19 @@ const FIXED: { key: MomentKey; emoji: string; month: number; day: number }[] = [
   { key: 'newYearsEve', emoji: '🎉', month: 12, day: 31 },
 ]
 
-/** Imlek is set by the Chinese calendar; Ramadan, Idulfitri and Iduladha are estimates (hisab) until the sidang isbat. */
+/** Imlek, Idulfitri and Iduladha 2027 are in the SKB 3 Menteri; the start of Ramadan is an estimate until the sidang isbat. */
 const LUNAR: { key: MomentKey; emoji: string; date: string; approximate?: boolean }[] = [
   { key: 'lunarNewYear', emoji: '🧧', date: '2027-02-06' },
   { key: 'ramadan', emoji: '🌙', date: '2027-02-08', approximate: true },
-  { key: 'eidFitr', emoji: '🕌', date: '2027-03-10', approximate: true },
-  { key: 'eidAdha', emoji: '🐐', date: '2027-05-17', approximate: true },
+  { key: 'eidFitr', emoji: '🕌', date: '2027-03-10' },
+  { key: 'eidAdha', emoji: '🐐', date: '2027-05-17' },
   { key: 'lunarNewYear', emoji: '🧧', date: '2028-01-26' },
 ]
+
+/** Each moment has three ready angles (`moment.<key>.angles.a1–a3`); the one the owner picks becomes the idea. */
+export const MOMENT_ANGLES = ['a1', 'a2', 'a3'] as const
+export type MomentAngle = (typeof MOMENT_ANGLES)[number]
+export const isMomentAngle = (value: unknown): value is MomentAngle => MOMENT_ANGLES.includes(value as MomentAngle)
 
 const pad = (n: number) => String(n).padStart(2, '0')
 const iso = (year: number, month: number, day: number) => `${year}-${pad(month)}-${pad(day)}`

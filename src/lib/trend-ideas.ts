@@ -77,7 +77,7 @@ export async function listTrendIdeas(userId: string, accountId: string, paid: bo
   }
 }
 
-/** One idea for "Jadikan carousel", if it is still on the list. */
+/** One idea for "Buat carousel", if it is still on the list. */
 export async function getTrendIdea(id: string): Promise<TrendIdea | null> {
   const row = unwrap(await db().from('trend_ideas').select('id, url, title, summary, angle, category, score, source, published_at')
     .eq('id', id).maybeSingle()) as TrendRow | null

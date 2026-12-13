@@ -14,7 +14,7 @@ describe('upcomingMoments', () => {
 
   it('marks the Islamic holidays as estimates and finds Black Friday', () => {
     expect(names('2027-02-01T00:00:00Z', 40, 20)).toContain('2027-02-08 ramadan~')
-    expect(names('2027-02-01T00:00:00Z', 40, 20)).toContain('2027-03-10 eidFitr~')
+    expect(names('2027-02-01T00:00:00Z', 40, 20)).toContain('2027-03-10 eidFitr')
     expect(names('2027-11-20T00:00:00Z', 10, 20)).toContain('2027-11-26 blackFriday')
   })
 

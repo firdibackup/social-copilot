@@ -6,7 +6,7 @@ import { IDEA_MAX_LENGTH } from '@/lib/content-ai'
 import { describeError } from '@/lib/errors'
 import { addBriefedIdea } from '@/lib/ideas'
 import { isUuid } from '@/lib/params'
-import { upcomingMoments } from '@/lib/sales-moments'
+import { isMomentAngle, upcomingMoments } from '@/lib/sales-moments'
 import { getTrendIdea, isFreeTrendIdea, markTrendUsed } from '@/lib/trend-ideas'
 import { momentText } from './moment-text'
 
@@ -14,7 +14,7 @@ export type StartResult = { href: string } | { error: string }
 
 const clip = (text: string, max: number) => (text.length <= max ? text : `${text.slice(0, max - 1).trimEnd()}…`)
 
-/** Jadikan carousel on a trend idea: it becomes one of the account's ideas with the story as its facts, opened in Buat. */
+/** Buat carousel on a trend idea: it becomes one of the account's ideas with the story as its facts, opened in Buat. */
 export async function startTrendCarouselAction(trendId: unknown): Promise<StartResult> {
   const t = await getTranslations('ideas')
   const { userId, accountId } = await requireAccount()
@@ -36,17 +36,17 @@ export async function startTrendCarouselAction(trendId: unknown): Promise<StartR
   }
 }
 
-/** Jadikan carousel on a sales moment: only a moment still on the upcoming list, so the date in the brief is real. */
-export async function startMomentCarouselAction(key: unknown, date: unknown): Promise<StartResult> {
+/** Buat carousel on a sales moment with one of its angles: only a moment still on the upcoming list, so the date in the brief is real. */
+export async function startMomentCarouselAction(key: unknown, date: unknown, angle: unknown): Promise<StartResult> {
   const t = await getTranslations('ideas')
   const { userId, accountId } = await requireAccount()
   const moment = upcomingMoments(new Date()).find((item) => item.key === key && item.date === date)
-  if (!moment) return { error: t('errors.missing') }
+  if (!moment || !isMomentAngle(angle)) return { error: t('errors.missing') }
   try {
     const locale = await getLocale()
-    const { name, prompt, dateLabel } = momentText(t, moment, locale)
+    const { name, angles, dateLabel } = momentText(t, moment, locale)
     const brief = t('momentBrief', { name, date: dateLabel, approximate: moment.approximate ? 'true' : 'false' })
-    const ideaId = await addBriefedIdea(userId, accountId, clip(prompt, IDEA_MAX_LENGTH), brief)
+    const ideaId = await addBriefedIdea(userId, accountId, clip(angles[angle], IDEA_MAX_LENGTH), brief)
     return { href: `/buat?ide=${ideaId}` }
   } catch (error) {
     console.error('[ide] momen jualan gagal dibuka:', describeError(error))

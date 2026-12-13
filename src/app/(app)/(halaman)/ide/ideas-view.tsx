@@ -4,8 +4,8 @@ import { useLocale, useTranslations } from 'next-intl'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useMemo, useState, useTransition } from 'react'
-import { PiArrowRight, PiArrowSquareOut, PiArrowsClockwise, PiCheckCircle, PiLightbulb, PiLockSimple, PiMagnifyingGlass, PiSparkle } from 'react-icons/pi'
-import { daysBetween, jakartaDate, type SalesMoment } from '@/lib/sales-moments'
+import { PiArrowRight, PiArrowSquareOut, PiArrowsClockwise, PiCheckCircle, PiLightbulb, PiLockSimple, PiMagnifyingGlass, PiSparkle, PiX } from 'react-icons/pi'
+import { daysBetween, jakartaDate, MOMENT_ANGLES, type SalesMoment } from '@/lib/sales-moments'
 import {
   matchesTrendQuery, sortTrendIdeas, TREND_CATEGORIES, TREND_CATEGORY_EMOJI, TREND_SORTS,
   type TrendCategory, type TrendIdea, type TrendSort,
@@ -124,7 +124,8 @@ export function IdeasView({ ideas, lockedCount, lastRunAt, moments, now, locale,
       ) : (
         !failed && (
           <p className="rounded-xl border border-dashed border-hairline bg-white px-4 py-8 text-center text-sm text-ink-muted">
-            {ideas.length > 0 ? t('empty.filtered') : t('empty.none')}
+            {/* A free account filters only its few open ideas, so "nothing matches" alone would mislead. */}
+            {ideas.length === 0 ? t('empty.none') : lockedCount > 0 ? t('empty.filteredFree') : t('empty.filtered')}
           </p>
         )
       )}
@@ -161,6 +162,10 @@ function Moments({ moments, now, opening, onOpen }: {
   const t = useTranslations('ideas')
   const locale = useLocale()
   const today = jakartaDate(new Date(now))
+  // A moment opens its three angles first; the picked angle becomes the idea.
+  const [picked, setPicked] = useState<string | null>(null)
+  const chosen = moments.find((moment) => `${moment.key}-${moment.date}` === picked)
+  const chosenText = chosen && momentText(t, chosen, locale)
   return (
     <section aria-labelledby="moments-heading">
       <h2 id="moments-heading" className="mb-2 text-xs font-semibold tracking-wide text-ink-muted uppercase">{t('moments.heading')}</h2>
@@ -171,9 +176,10 @@ function Moments({ moments, now, opening, onOpen }: {
           return (
             <li key={key} className="shrink-0">
               <button type="button" disabled={opening !== null} title={text.prompt}
-                aria-label={t('moments.open', { prompt: text.prompt })}
-                onClick={() => onOpen(key, () => startMomentCarouselAction(moment.key, moment.date))}
-                className="group flex items-center gap-2.5 rounded-xl border border-hairline bg-white py-2 pr-3 pl-2.5 text-left transition hover:border-accent/50 hover:shadow-sm disabled:opacity-60">
+                aria-expanded={picked === key} aria-controls={picked === key ? 'moment-angles' : undefined}
+                onClick={() => setPicked(picked === key ? null : key)}
+                className={`group flex items-center gap-2.5 rounded-xl border bg-white py-2 pr-3 pl-2.5 text-left transition hover:border-accent/50 hover:shadow-sm disabled:opacity-60 ${
+                  picked === key ? 'border-accent' : 'border-hairline'}`}>
                 <span aria-hidden="true" className="text-xl">{moment.emoji}</span>
                 <span className="min-w-0">
                   <span className="block text-sm font-semibold whitespace-nowrap text-ink">{text.name}</span>
@@ -182,14 +188,43 @@ function Moments({ moments, now, opening, onOpen }: {
                     {moment.approximate && ` · ${t('moments.approximate')}`}
                   </span>
                 </span>
-                {opening === key
-                  ? <PiArrowsClockwise size={16} aria-hidden="true" className="animate-spin text-accent" />
-                  : <PiArrowRight size={16} aria-hidden="true" className="text-ink-muted transition group-hover:translate-x-0.5 group-hover:text-accent" />}
+                <PiArrowRight size={16} aria-hidden="true"
+                  className={`text-ink-muted transition group-hover:text-accent ${picked === key ? 'rotate-90 text-accent' : 'group-hover:translate-x-0.5'}`} />
               </button>
             </li>
           )
         })}
       </ul>
+      {chosen && chosenText && (
+        <div id="moment-angles" className="mt-2 rounded-xl border border-accent/30 bg-white p-3">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-sm font-semibold text-ink">
+              <span aria-hidden="true">{chosen.emoji}</span> {chosenText.name} · {t('moments.choose')}
+            </h3>
+            <button type="button" onClick={() => setPicked(null)} aria-label={t('moments.close')}
+              className="rounded-md p-1 text-ink-muted hover:bg-zinc-100 hover:text-ink">
+              <PiX size={16} aria-hidden="true" />
+            </button>
+          </div>
+          <ul className="mt-2 grid gap-2 sm:grid-cols-3">
+            {MOMENT_ANGLES.map((angle) => {
+              const key = `${picked}-${angle}`
+              return (
+                <li key={angle}>
+                  <button type="button" disabled={opening !== null} aria-label={t('moments.open', { prompt: chosenText.angles[angle] })}
+                    onClick={() => onOpen(key, () => startMomentCarouselAction(chosen.key, chosen.date, angle))}
+                    className="group flex h-full w-full items-start gap-2 rounded-lg border border-hairline px-3 py-2.5 text-left text-sm text-ink transition hover:border-accent/50 hover:bg-accent-soft/30 disabled:opacity-60">
+                    <span className="flex-1">{chosenText.angles[angle]}</span>
+                    {opening === key
+                      ? <PiArrowsClockwise size={16} aria-hidden="true" className="mt-0.5 shrink-0 animate-spin text-accent" />
+                      : <PiSparkle size={16} aria-hidden="true" className="mt-0.5 shrink-0 text-ink-muted group-hover:text-accent" />}
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        </div>
+      )}
     </section>
   )
 }
