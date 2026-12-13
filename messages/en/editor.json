@@ -1324,6 +1324,15 @@
     "desktopOnly": "The editor needs a laptop-sized screen. Open it on a computer to edit.",
     "openEditor": "Open template editor",
     "newTemplate": "New template",
+    "setsTitle": "Templates",
+    "setsIntro": "Ready-made carousel sets. Pick one, then adjust its text and photos in the editor.",
+    "setPages": "{count, plural, one {# slide} other {# slides}}",
+    "setPreview": "Preview {name}",
+    "setSlide": "Slide {number} of {total}",
+    "useTemplate": "Use template",
+    "usingTemplate": "Preparing…",
+    "close": "Close",
+    "templateSets": "Template sets",
     "canvas": "Page {n} canvas"
   }
 }

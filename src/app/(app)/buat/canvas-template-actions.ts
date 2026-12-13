@@ -2,6 +2,7 @@
 
 import { randomUUID } from 'node:crypto'
 import { getLocale, getTranslations } from 'next-intl/server'
+import { templateSet } from '@/content/templates'
 import { createAsset, InvalidImageError } from '@/lib/assets'
 import { requireAccount } from '@/lib/auth'
 import { archiveCanvasTemplate, CanvasTemplateError, getCanvasTemplate, listCanvasTemplates, saveCanvasTemplate } from '@/lib/canvas-templates'
@@ -38,6 +39,25 @@ export async function createCanvasTemplateAction(input: { name: string; starterI
     return { id: saved.id }
   } catch (error) {
     console.error('[template] gagal membuat:', describeError(error))
+    return { error: t('saveFailed') }
+  }
+}
+
+/** "Pakai template": a saved copy of a built-in set, every page with fresh ids, ready to open in the editor. */
+export async function copyTemplateSetAction(slug: string): Promise<{ id: string } | { error: string }> {
+  const { userId, accountId } = await requireAccount()
+  const t = await getTranslations('editor.layerActions')
+  const set = typeof slug === 'string' ? templateSet(slug) : null
+  if (!set) return { error: t('invalid') }
+  const name = set.name[await getLocale() === 'en' ? 'en' : 'id']
+  const doc: DesignDoc = { ...structuredClone(set.doc), id: randomUUID(), title: name,
+    pages: set.doc.pages.map(page => clonePage(page, randomUUID)) }
+  if ('error' in parseDesignDoc(doc)) return { error: t('badDoc') }
+  try {
+    const saved = await saveCanvasTemplate(userId, accountId, { id: doc.id, name, doc, previewAssetId: null, expectedVersion: null })
+    return { id: saved.id }
+  } catch (error) {
+    console.error('[template] gagal memakai set:', describeError(error))
     return { error: t('saveFailed') }
   }
 }

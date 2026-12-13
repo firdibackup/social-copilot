@@ -4,7 +4,9 @@ import { archiveCanvasTemplate, CanvasTemplateError, getCanvasTemplate, saveCanv
 import { migrateLayerDoc } from '@/lib/design-doc'
 import { getPost } from '@/lib/posts'
 import { assetSizes, deleteUnused, getSlideLayers } from '@/lib/slide-layers'
-import { getCanvasTemplateAction, manageCanvasTemplateAction, saveSlideTemplateAction, saveTemplateDocumentAction } from './canvas-template-actions'
+import { TEMPLATE_SETS } from '@/content/templates'
+import { walkNodes } from '@/lib/design-doc'
+import { copyTemplateSetAction, getCanvasTemplateAction, manageCanvasTemplateAction, saveSlideTemplateAction, saveTemplateDocumentAction } from './canvas-template-actions'
 
 vi.mock('@/lib/auth', () => ({ requireAccount: async () => ({ userId: 'user', accountId: 'account' }) }))
 vi.mock('next-intl/server', () => ({ getLocale: async () => 'id', getTranslations: async () => (key: string) => key }))
@@ -157,4 +159,23 @@ it('copies versioned drafts for other slides and refuses stale, foreign and dupl
     expect(await saveSlideTemplateAction(value)).toEqual({ error })
   }
   expect(createAsset).not.toHaveBeenCalled()
+})
+
+it('copies a template set into the active account with fresh ids for every page and node', async () => {
+  const set = TEMPLATE_SETS[0]
+  expect(await copyTemplateSetAction(set.slug)).toEqual({ id: id(4) })
+  const [user, account, input] = vi.mocked(saveCanvasTemplate).mock.calls[0]
+  expect([user, account, input.expectedVersion, input.previewAssetId, input.name]).toEqual(['user', 'account', null, null, set.name.id])
+  expect(input.id).toBe(input.doc.id)
+  const before = new Set([set.doc.id, ...set.doc.pages.flatMap(page => [page.id, ...walkNodes(page.children).map(node => node.id)])])
+  const after = [input.doc.id, ...input.doc.pages.flatMap(page => [page.id, ...walkNodes(page.children).map(node => node.id)])]
+  expect(after).toHaveLength(before.size)
+  expect(after.some(value => before.has(value))).toBe(false)
+  expect(input.doc.pages).toHaveLength(set.doc.pages.length)
+  expect(input.doc.meta).toEqual(set.doc.meta)
+})
+
+it('refuses unknown template sets without saving', async () => {
+  for (const slug of ['nope', '', '../tips-bernomor', 42 as never]) expect(await copyTemplateSetAction(slug)).toEqual({ error: 'invalid' })
+  expect(saveCanvasTemplate).not.toHaveBeenCalled()
 })

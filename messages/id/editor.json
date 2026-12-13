@@ -1324,6 +1324,15 @@
     "desktopOnly": "Editor template butuh layar seukuran laptop. Buka di komputer untuk mengedit.",
     "openEditor": "Buka editor template",
     "newTemplate": "Template baru",
+    "setsTitle": "Template",
+    "setsIntro": "Set carousel siap pakai. Pilih satu, lalu sesuaikan teks dan fotonya di editor.",
+    "setPages": "{count} slide",
+    "setPreview": "Pratinjau {name}",
+    "setSlide": "Slide {number} dari {total}",
+    "useTemplate": "Pakai template",
+    "usingTemplate": "Menyiapkan…",
+    "close": "Tutup",
+    "templateSets": "Set template",
     "canvas": "Kanvas slide {n}"
   }
 }
