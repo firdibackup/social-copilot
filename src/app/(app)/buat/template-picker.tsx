@@ -156,7 +156,7 @@ export function TemplateStart({ onCreated, onError }: { onCreated: (postId: stri
 }
 
 /**
- * "Isi template dari skrip": the owner picks a set and the AI writes its text boxes and caption from the idea's script
+ * "Isi desain otomatis": the owner picks a set and the AI writes its text boxes and caption from the idea's script
  * (cover, inner pages in turn, closing); the pages then become a draft that opens in Edit desain, photo slots empty.
  */
 export function TemplateFill({ ideaId, script, cost, short, onCreated, onError }: {

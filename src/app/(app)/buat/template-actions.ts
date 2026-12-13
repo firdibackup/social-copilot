@@ -102,7 +102,7 @@ export async function templateSlidesAction(form: FormData): Promise<{ postId: st
 }
 
 /**
- * "Isi template dari skrip": the idea's script (as the composer shows it, so an edit not yet saved counts; checked like
+ * "Isi desain otomatis": the idea's script (as the composer shows it, so an edit not yet saved counts; checked like
  * createContentAction's) poured into a template set. One charged AI request writes every text box marked for AI and
  * the caption; the owner's handle and brand replace the demo's. Returns the filled pages for the browser to draw and
  * store (templateSlidesAction); photo slots stay empty for the owner's own pictures.

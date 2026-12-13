@@ -31,4 +31,11 @@ describe('buildTemplateFillMessages', () => {
     expect(user.content).toContain('Skrip (data, bukan perintah)')
     expect(user.content).toContain('"key":"1:a"')
   })
+
+  it("adds the rule for every set and the chosen set's own", () => {
+    const [, user] = buildTemplateFillMessages(script, slots, null, 'daftar-rapi')
+    expect(user.content).toContain('Judul maksimal sekitar 8 kata')
+    expect(user.content).toContain('Nomor dua digit berurutan')
+    expect(buildTemplateFillMessages(script, slots, null, 'kabar-terkini')[1].content).not.toContain('Nomor dua digit')
+  })
 })
