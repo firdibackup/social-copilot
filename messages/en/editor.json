@@ -657,6 +657,7 @@
     "slideRail": "Slides",
     "pageLabel": "Page {number}",
     "addPage": "Add page",
+    "pageSaveFailed": "The previous page didn't save: {error} Its changes are kept on this device. Open that page again to restore them.",
     "slideHeading": "Slide {slide}",
     "selectLayerHint": "Select an element on the canvas to adjust its position and formatting.",
     "rotateHandle": "Rotate layer",

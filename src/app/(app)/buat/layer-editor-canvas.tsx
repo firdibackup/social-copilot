@@ -5,7 +5,7 @@ import { Frame as FrameGlyph, ImagePlus, Keyboard, Minus, Plus, RotateCw, Scan, 
 import { createPortal } from 'react-dom'
 import {
   useEffect, useEffectEvent, useLayoutEffect, useRef, useState,
-  type DragEvent as ReactDragEvent, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent,
+  type ReactNode, type DragEvent as ReactDragEvent, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent,
 } from 'react'
 import { fontFamilyOf } from '@/components/font-previews'
 import type { FontName } from '@/lib/design-styles'
@@ -31,7 +31,22 @@ import {
 } from './layer-editor-shortcuts'
 
 /** A fixed scale, or one that follows the area: the whole slide ('fit') or its full width ('fill'). */
-type ZoomMode = number | 'fit' | 'fill'
+export type ZoomMode = number | 'fit' | 'fill'
+
+/** Where the canvas was: its zoom, the area's size and the scroll; `restore` puts another page's canvas just there. */
+export interface CanvasView {
+  zoom: ZoomMode
+  area: { width: number; height: number }
+  left: number
+  top: number
+  restore?: boolean
+}
+
+/** Stacked pages (wide screens): a page's head above it and the gap between pages, in screen px. */
+export const PAGE_HEAD = 44
+export const PAGE_GAP = 28
+/** The room beside stacked pages, each side, in screen px. */
+const STACK_SIDE = 48
 
 export const familyOf = (font: FontName) => fontFamilyOf(font) ?? 'sans-serif'
 
@@ -141,8 +156,16 @@ interface LayerCanvasProps {
   onFillFrame?: (id: string) => void
   /** An image file dropped from the device: into the frame under it (`frameId`), else as a new layer. */
   onDropImage?: (image: ClipImage, frameId: string | null) => void
-  /** The slide's height on screen at the current zoom, for pages shown beside it. */
-  onShownHeight?: (height: number) => void
+  /**
+   * Wide screens: the post's other pages around this one, in the same scroller and at the same zoom, as in Canva.
+   * Gets the slide (with its handles) and the scale; whatever isn't the slide carries data-outside-slide.
+   */
+  stack?: (slide: ReactNode, scale: number) => ReactNode
+  /** The canvas as it was last left, so the next page opens with the same zoom and scroll. */
+  view?: CanvasView | null
+  onViewChange?: (view: CanvasView) => void
+  /** The slide as saved, shown until its layers are first drawn, so opening a page never flashes. */
+  placeholderUrl?: string
 }
 
 /**
@@ -152,15 +175,19 @@ interface LayerCanvasProps {
 export function LayerCanvas({
   doc, baseAssetId, selectedId, extraIds = NO_IDS, readOnly, labelOf, onSelect, onSelectMany, onCommit, onEditText, onBaseTone, drawing = false, onDrawEnd,
   cropping = null, onCropChange, onCropStart, onCropEnd, cropFixed = false, onCropReset, onFillFrame, onDropImage,
-  onShownHeight,
+  stack, view = null, onViewChange, placeholderUrl,
 }: LayerCanvasProps) {
   const t = useTranslations('editor.layerEditor')
   const areaRef = useRef<HTMLDivElement>(null)
   const baseRef = useRef<HTMLImageElement>(null)
-  const [area, setArea] = useState({ width: 0, height: 0 })
+  const [area, setArea] = useState(view?.area ?? { width: 0, height: 0 })
   const rootRef = useRef<HTMLDivElement>(null)
   const [baseLoaded, setBaseLoaded] = useState(false)
-  const [zoom, setZoom] = useState<ZoomMode>('fit')
+  const [zoom, setZoom] = useState<ZoomMode>(view?.zoom ?? 'fit')
+  const stacked = stack !== undefined
+  /** Stacked pages: the slide point (canvas px) to keep under a client point once a zoom renders, measured on screen. */
+  const screenAnchor = useRef<{ px: number; py: number; cx: number; cy: number } | null>(null)
+  const [drawn, setDrawn] = useState(false)
   /** The slide point to keep under the cursor (or centre) once a zoom renders, and the scale it's heading to. */
   const anchor = useRef<{ px: number; py: number; sx: number; sy: number } | null>(null)
   const pendingScale = useRef<number | null>(null)
@@ -228,14 +255,45 @@ export function LayerCanvas({
 
   const padding = area.width < 600 ? 24 : 64
   const measured = area.width > 0 && area.height > 0
-  const fitScale = measured ? Math.min(Math.max(1, area.width - 40) / doc.width, Math.max(1, area.height - padding) / doc.height) : 0
+  const fitScale = !measured ? 0 : stacked
+    ? Math.min(Math.max(1, area.width - 2 * STACK_SIDE) / doc.width, Math.max(1, area.height - PAGE_HEAD - 2 * PAGE_GAP) / doc.height)
+    : Math.min(Math.max(1, area.width - 40) / doc.width, Math.max(1, area.height - padding) / doc.height)
   // Fill width: the slide as wide as the area; it then scrolls down, so leave room for a scrollbar.
-  const fillWidth = Math.max(1, area.width - 40)
+  const fillWidth = Math.max(1, area.width - (stacked ? 2 * STACK_SIDE : 40))
   const fillScale = measured ? (doc.height * fillWidth / doc.width + 40 > area.height ? Math.max(1, fillWidth - 16) : fillWidth) / doc.width : 0
   const scale = zoom === 'fit' ? fitScale : zoom === 'fill' ? fillScale : zoom
   const minScale = Math.min(ZOOM_MIN, fitScale || ZOOM_MIN)
-  const shownHeight = Math.round(doc.height * scale)
-  useEffect(() => { if (shownHeight > 0) onShownHeight?.(shownHeight) }, [shownHeight, onShownHeight])
+
+  // The view follows every zoom, resize and scroll, for the page that opens next.
+  const reportView = useEffectEvent(() => {
+    const node = areaRef.current
+    if (node && measured) onViewChange?.({ zoom, area, left: node.scrollLeft, top: node.scrollTop })
+  })
+  useEffect(() => { reportView() }, [zoom, area])
+  useEffect(() => {
+    const node = areaRef.current
+    if (!node) return
+    const scrolled = () => reportView()
+    node.addEventListener('scroll', scrolled, { passive: true })
+    return () => node.removeEventListener('scroll', scrolled)
+  }, [])
+  // Stacked pages open where the last page was left (a page clicked opens in place), else on this page.
+  const placed = useRef(false)
+  useLayoutEffect(() => {
+    const node = areaRef.current
+    const slide = slideRef.current
+    if (placed.current || !stacked || !node || !slide || scale <= 0) return
+    placed.current = true
+    if (view?.restore) {
+      node.scrollLeft = view.left
+      node.scrollTop = view.top
+      return
+    }
+    const at = slide.getBoundingClientRect()
+    const box = node.getBoundingClientRect()
+    node.scrollTop += at.top - box.top - PAGE_HEAD - PAGE_GAP
+    node.scrollLeft += at.left - box.left - (node.clientWidth - at.width) / 2
+  })
 
   /**
    * Zooms to a scale or mode, keeping the slide point under `at` (client px; the viewport's centre by default)
@@ -251,6 +309,7 @@ export function LayerCanvas({
     if (Math.abs(target - scale) < 1e-4) {
       // Back where it is on screen: nothing will render, so nothing to re-anchor.
       anchor.current = null
+      screenAnchor.current = null
       pendingScale.current = null
       return
     }
@@ -258,6 +317,13 @@ export function LayerCanvas({
     const rect = node.getBoundingClientRect()
     const sx = at ? at.x - rect.left : node.clientWidth / 2
     const sy = at ? at.y - rect.top : node.clientHeight / 2
+    if (stacked) {
+      // Pages above this one move the slide in the scroller: measure where it is instead of working it out.
+      const slide = slideRef.current?.getBoundingClientRect()
+      if (slide) screenAnchor.current ??= { px: (rect.left + sx - slide.left) / scale, py: (rect.top + sy - slide.top) / scale, cx: rect.left + sx, cy: rect.top + sy }
+      pendingScale.current = target
+      return
+    }
     anchor.current ??= {
       px: slidePointAt(node.scrollLeft, sx, node.clientWidth, doc.width, base),
       py: slidePointAt(node.scrollTop, sy, node.clientHeight, doc.height, base),
@@ -271,8 +337,15 @@ export function LayerCanvas({
   useLayoutEffect(() => {
     const node = areaRef.current
     const point = anchor.current
+    const onScreen = screenAnchor.current
     anchor.current = null
+    screenAnchor.current = null
     pendingScale.current = null
+    const slide = slideRef.current?.getBoundingClientRect()
+    if (node && onScreen && slide && scale > 0) {
+      node.scrollLeft += slide.left + onScreen.px * scale - onScreen.cx
+      node.scrollTop += slide.top + onScreen.py * scale - onScreen.cy
+    }
     if (!node || !point || scale <= 0) return
     node.scrollLeft = scrollToKeep(point.px, point.sx, node.clientWidth, doc.width, scale)
     node.scrollTop = scrollToKeep(point.py, point.sy, node.clientHeight, doc.height, scale)
@@ -404,15 +477,29 @@ export function LayerCanvas({
         gesture.current = null
         setLive(null)
       }
+      const slide = slideRef.current?.getBoundingClientRect()
       pinch.current = {
         distance: Math.max(1, distance), scale,
-        px: slidePointAt(node.scrollLeft, sx, node.clientWidth, doc.width, scale),
-        py: slidePointAt(node.scrollTop, sy, node.clientHeight, doc.height, scale),
+        px: stacked && slide ? (mid.x - slide.left) / scale : slidePointAt(node.scrollLeft, sx, node.clientWidth, doc.width, scale),
+        py: stacked && slide ? (mid.y - slide.top) / scale : slidePointAt(node.scrollTop, sy, node.clientHeight, doc.height, scale),
       }
       return
     }
     const target = clampZoom(pinch.current.scale * distance / pinch.current.distance, minScale)
     const base = pendingScale.current ?? scale
+    if (stacked) {
+      const slide = slideRef.current?.getBoundingClientRect()
+      if (!slide) return
+      if (Math.abs(target - base) < 1e-3) {
+        node.scrollLeft += slide.left + pinch.current.px * scale - mid.x
+        node.scrollTop += slide.top + pinch.current.py * scale - mid.y
+        return
+      }
+      screenAnchor.current = { px: pinch.current.px, py: pinch.current.py, cx: mid.x, cy: mid.y }
+      pendingScale.current = target
+      setZoom(target)
+      return
+    }
     if (Math.abs(target - base) < 1e-3) {
       node.scrollLeft = scrollToKeep(pinch.current.px, sx, node.clientWidth, doc.width, base)
       node.scrollTop = scrollToKeep(pinch.current.py, sy, node.clientHeight, doc.height, base)
@@ -626,6 +713,8 @@ export function LayerCanvas({
 
   /** A press on empty space: lets go of the selection (unless Shift adds to it) and may become a marquee. */
   function pressEmpty(event: ReactPointerEvent<HTMLDivElement>) {
+    // Another page, a page's head or its buttons: theirs, not a press on the canvas around the slide.
+    if ((event.target as Element).closest('[data-outside-slide]')) return
     if (drawing || cropping || (event.pointerType === 'mouse' && event.button !== 0)) return
     if (!event.shiftKey) onSelect(null)
     const node = areaRef.current
@@ -700,35 +789,7 @@ export function LayerCanvas({
   const zoomValue = typeof zoom === 'string' ? zoom : presetValue ?? 'custom'
   const tip = (label: string, combo: readonly string[]) => `${label} (${comboTitle(combo, mac)})`
 
-  return (
-    <div ref={rootRef} className="relative flex min-h-0 min-w-0 flex-1 flex-col">
-    {(drawing || cropping) && <div ref={setBarHost} className="contents" />}
-    <div
-      ref={areaRef}
-      className={`relative min-h-0 flex-1 overflow-auto overscroll-contain outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent/60 ${
-        panning ? 'cursor-grabbing! **:cursor-grabbing!' : spaceHeld ? 'cursor-grab! **:cursor-grab!' : ''}`}
-      tabIndex={0}
-      role="region"
-      aria-label={t('canvas')}
-      aria-describedby="layer-canvas-keys"
-      // Panning goes first, over layers, handles and the pen alike.
-      onPointerDownCapture={startPan}
-      onPointerMove={(event) => { movePan(event); moveMarquee(event) }}
-      onPointerUp={(event) => { endPan(event); endMarquee(event) }}
-      onPointerCancel={(event) => { endPan(event); endMarquee(event) }}
-      // Windows' middle-click autoscroll would fight the pan.
-      onMouseDown={(event) => { if (event.button === 1) event.preventDefault() }}
-      // A press anywhere around the slide lets go of the selection; presses on a layer or handle stop in start().
-      // While drawing, a press off the slide does nothing: the outline stays and so does the selection.
-      onPointerDown={pressEmpty}
-      onKeyDown={tabLayers}
-      onDragOver={dragOver}
-      onDragLeave={dragLeave}
-      onDrop={drop}
-    >
-      <span id="layer-canvas-keys" className="sr-only">{t('shortcuts.canvasHint')}</span>
-      {scale > 0 && (
-        <div style={{ minWidth: '100%', minHeight: '100%', width: doc.width * scale + 40, height: doc.height * scale + 40 }} className="flex items-center justify-center p-5">
+  const slideNode = (
         <div
           ref={slideRef}
           className="relative shadow-[0_18px_50px_-18px_rgba(23,24,39,0.45),0_0_0_1px_rgba(23,24,39,0.06)]"
@@ -737,6 +798,7 @@ export function LayerCanvas({
           {/* What gets saved, at the doc's own pixel size. */}
           <div
             aria-hidden="true"
+            data-slide-render=""
             className={`absolute top-0 left-0 origin-top-left overflow-hidden bg-zinc-100 select-none ${baseLoaded ? '' : 'shimmer'}`}
             style={{ width: doc.width, height: doc.height, transform: `scale(${scale})` }}
           >
@@ -750,8 +812,12 @@ export function LayerCanvas({
               onLoad={(event) => measureTone(event.currentTarget)}
               className={`absolute inset-0 size-full max-w-none transition-opacity duration-300 ${baseLoaded ? 'opacity-100' : 'opacity-0'}`}
             />
-            <DocumentCanvas doc={shown} baseAssetId={baseAssetId} />
+            <DocumentCanvas doc={shown} baseAssetId={baseAssetId} onDrawn={() => setDrawn(true)} />
           </div>
+          {placeholderUrl && !drawn && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={placeholderUrl} alt="" aria-hidden="true" draggable={false} className="pointer-events-none absolute inset-0 size-full select-none" />
+          )}
 
           {/* Hit areas, frame and handles, in screen px. */}
           <div
@@ -922,8 +988,44 @@ export function LayerCanvas({
             )}
           </div>
         </div>
+  )
+
+  return (
+    <div ref={rootRef} className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+    {(drawing || cropping) && <div ref={setBarHost} className="contents" />}
+    <div
+      ref={areaRef}
+      className={`relative min-h-0 flex-1 overflow-auto overscroll-contain outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent/60 ${
+        panning ? 'cursor-grabbing! **:cursor-grabbing!' : spaceHeld ? 'cursor-grab! **:cursor-grab!' : ''}`}
+      tabIndex={0}
+      role="region"
+      aria-label={t('canvas')}
+      aria-describedby="layer-canvas-keys"
+      // Panning goes first, over layers, handles and the pen alike.
+      onPointerDownCapture={startPan}
+      onPointerMove={(event) => { movePan(event); moveMarquee(event) }}
+      onPointerUp={(event) => { endPan(event); endMarquee(event) }}
+      onPointerCancel={(event) => { endPan(event); endMarquee(event) }}
+      // Windows' middle-click autoscroll would fight the pan.
+      onMouseDown={(event) => { if (event.button === 1) event.preventDefault() }}
+      // A press anywhere around the slide lets go of the selection; presses on a layer or handle stop in start().
+      // While drawing, a press off the slide does nothing: the outline stays and so does the selection.
+      onPointerDown={pressEmpty}
+      onKeyDown={tabLayers}
+      onDragOver={dragOver}
+      onDragLeave={dragLeave}
+      onDrop={drop}
+    >
+      <span id="layer-canvas-keys" className="sr-only">{t('shortcuts.canvasHint')}</span>
+      {scale > 0 && (stacked ? (
+        <div className="flex min-h-full flex-col items-center" style={{ minWidth: '100%', width: doc.width * scale + 2 * STACK_SIDE, gap: PAGE_GAP, padding: `${PAGE_GAP}px ${STACK_SIDE}px` }}>
+          {stack(slideNode, scale)}
         </div>
-      )}
+      ) : (
+        <div style={{ minWidth: '100%', minHeight: '100%', width: doc.width * scale + 40, height: doc.height * scale + 40 }} className="flex items-center justify-center p-5">
+          {slideNode}
+        </div>
+      ))}
     </div>
     <div data-crop-ui="" role="group" aria-label={t('zoom')} className="relative flex h-11 shrink-0 items-center justify-center gap-1 border-t border-hairline bg-white px-2">
       <button type="button" aria-label={t('zoomOut')} title={tip(t('zoomOut'), ['mod', '-'])} disabled={scale <= minScale + 1e-6} onClick={() => zoomStepTo(-1)} className={ZOOM_BUTTON}><Minus size={16} aria-hidden="true" /></button>
@@ -1084,11 +1186,12 @@ function PathHandles({ layer, scale, label, handleLabel, onGrab }: {
 }
 
 /** Editor and export draw through the same node renderer; DOM remains only for accessible controls. */
-function DocumentCanvas({ doc, baseAssetId }: { doc: LayerDoc; baseAssetId: string }) {
+function DocumentCanvas({ doc, baseAssetId, onDrawn }: { doc: LayerDoc; baseAssetId: string; onDrawn?: () => void }) {
   const ref = useRef<HTMLCanvasElement>(null)
   const images = useRef(new Map<string, Promise<HTMLImageElement>>())
   const [failed, setFailed] = useState(false)
   const t = useTranslations('editor.layerEditor')
+  const drew = useEffectEvent(() => onDrawn?.())
   useEffect(() => {
     let live = true
     const ids = [...new Set([baseAssetId, ...doc.layers.flatMap(layer => {
@@ -1112,7 +1215,8 @@ function DocumentCanvas({ doc, baseAssetId }: { doc: LayerDoc; baseAssetId: stri
         nodeIds: doc.layers.map(() => crypto.randomUUID()) }, baseAssetId)
       drawDesignPage(context, design.pages[0], new Map(sources), familyOf)
       setFailed(false)
-    }).catch(() => { if (live) setFailed(true) })
+      drew()
+    }).catch(() => { if (live) { setFailed(true); drew() } })
     return () => { live = false }
   }, [doc, baseAssetId])
   return <>

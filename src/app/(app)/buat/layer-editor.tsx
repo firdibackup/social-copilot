@@ -38,7 +38,11 @@ import type { ElementIcon } from './layer-editor-icons'
 import { FillControl, OverlayMenu, withFill } from './layer-editor-fill'
 import { SplitObjectDialog, type SplitRun, type SplitSource } from './layer-editor-split'
 import { placeBackgroundSplit, placeLayerSplit } from './layer-editor-split-place'
-import { familyOf, fitDoc, LayerCanvas, type BaseTone } from './layer-editor-canvas'
+import { familyOf, fitDoc, LayerCanvas, PAGE_HEAD, type BaseTone } from './layer-editor-canvas'
+import {
+  cachedLayers, clearSaveError, editorView, forgetLayers, loadLayers, rememberView, saveInBackground, savesSettled, saveState, subscribeSaves,
+} from './layer-editor-session'
+import type { LoadLayersResult } from './layer-actions'
 import { addLayer, AMEND_MS, editStep, nudgeLayer, readDraft, removeLayer, replaceLayer, sameDoc, updateLayer } from './layer-editor-gesture'
 import type { PenResult } from './layer-editor-pen'
 import { clipImageOf, clipIsPictureOnly, dragHasImage, frameAsImage, frameWithCrop, newFrameFromPreset, type ClipImage, type FramePreset } from './layer-editor-frame-math'
@@ -71,6 +75,30 @@ interface Loaded {
   initial: LayerDoc
   /** The brand kit's fonts and colours, for Gaya teks and a new icon's colour. */
   brand: EditorBrand
+}
+
+/** A slide's stored layers (or none yet: an empty doc over the slide itself) as the editor opens them. */
+function openSlide(result: Exclude<LoadLayersResult, { error: string }>, media: PostMedia): { loaded: Loaded } {
+  const stored = result.layers
+  return {
+    loaded: {
+      baseAssetId: stored?.baseAssetId ?? media.assetId,
+      version: stored?.version ?? null,
+      hasOriginal: stored?.hasOriginal ?? false,
+      fromMagic: stored?.fromMagic ?? false,
+      layered: stored !== null,
+      readOnly: result.readOnly,
+      initial: fitDoc(stored?.doc ?? emptyDoc(media.width, media.height)),
+      brand: result.brand,
+    },
+  }
+}
+
+/** Changes kept on this device from an earlier visit, unless they match what's stored. */
+function storedDraft(key: string, initial: LayerDoc): LayerDoc | null {
+  let raw: string | null = null
+  try { raw = window.localStorage.getItem(key) } catch { /* private mode */ }
+  return readDraft(raw, initial)
 }
 
 /** The idle panel's sections; a selected layer or the image picker replaces them. */
@@ -148,9 +176,16 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onSli
 
   const [attempt, setAttempt] = useState(0)
   const [loadError, setLoadError] = useState<string | null>(null)
-  const [loaded, setLoaded] = useState<Loaded | null>(null)
-  const [history, setHistory] = useState<History | null>(null)
-  const [draft, setDraft] = useState<LayerDoc | null>(null)
+  // A page fetched ahead (or just saved) opens at once, with no loading step between pages.
+  const [opened] = useState(() => {
+    const cached = cachedLayers(media.assetId)
+    return cached && !('error' in cached) ? openSlide(cached, media) : null
+  })
+  const [loaded, setLoaded] = useState<Loaded | null>(opened?.loaded ?? null)
+  const [history, setHistory] = useState<History | null>(() => (opened ? createHistory(opened.loaded.initial) : null))
+  const [draft, setDraft] = useState<LayerDoc | null>(() => (opened && !opened.loaded.readOnly ? storedDraft(draftKey, opened.loaded.initial) : null))
+  const [openView] = useState(() => editorView(postId).canvas)
+  const saves = useSyncExternalStore(subscribeSaves, saveState, saveState)
   const [selectedId, setPrimaryId] = useState<string | null>(null)
   /** The other layers of a selection of several (Shift+click, the marquee, ⌘A); `selectedId` leads. */
   const [extraIds, setExtraIds] = useState<string[]>([])
@@ -190,8 +225,10 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onSli
   const [splitOperation, setSplitOperation] = useState<string | null>(null)
   const [cancellingSplit, setCancellingSplit] = useState(false)
   const [swap, setSwap] = useState<BackgroundSwap | null>(null)
-  const [panelTab, setPanelTab] = useState<PanelTab>('elements')
-  const [drawerOpen, setDrawerOpen] = useState(true)
+  // The open tool stays as it was on the last page; a first open starts on Elemen with its drawer out.
+  const [panelTab, setPanelTab] = useState<PanelTab>(() => (PANEL_TABS as readonly string[]).includes(editorView(postId).panelTab ?? '') ? editorView(postId).panelTab as PanelTab : 'elements')
+  const [drawerOpen, setDrawerOpen] = useState(() => editorView(postId).drawerOpen)
+  useEffect(() => { rememberView(postId, { panelTab, drawerOpen }) }, [postId, panelTab, drawerOpen])
   const wide = useWideScreen()
   const [elementQuery, setElementQuery] = useState('')
   /** The colour picked for new icons; null follows the slide's ink colour. */
@@ -201,21 +238,11 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onSli
   const [replacing, setReplacing] = useState(true)
   const room = MAX_SLIDES - slides.length
 
-  const pageScroller = useRef<HTMLDivElement>(null)
-  const activePage = useRef<HTMLElement>(null)
   useEffect(() => {
     if (mobilePanel === 'slides') activeSlideButton.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }, [mobilePanel, media.assetId, slide, loaded])
-  // The other pages show at the open page's size, so zooming it zooms them all, as in Canva.
-  const [pageHeight, setPageHeight] = useState<number | null>(null)
-  // The canvas opens on this slide's page; only the canvas scrolls, never the dialog.
+  // Before paint: a page switch remounts the editor, and the dialog mustn't blink shut in between.
   useLayoutEffect(() => {
-    const scroller = pageScroller.current
-    const page = activePage.current
-    if (wide && scroller && page) scroller.scrollTop = page.offsetTop - scroller.offsetTop
-  }, [wide, media.assetId, slide, loaded])
-
-  useEffect(() => {
     const node = dialog.current
     if (node && !node.open) node.showModal()
     const root = document.documentElement
@@ -228,8 +255,9 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onSli
 
   // Open: the stored layers, or an empty doc over the slide itself.
   useEffect(() => {
+    if (opened && attempt === 0) return
     let live = true
-    loadSlideLayersAction({ postId, assetId: media.assetId })
+    loadLayers(postId, media.assetId)
       .catch(() => ({ error: loadFailed }))
       .then((result) => {
         if (!live) return
@@ -237,31 +265,20 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onSli
           setLoadError(result.error)
           return
         }
-        const stored = result.layers
-        const initial = fitDoc(stored?.doc ?? emptyDoc(media.width, media.height))
-        setLoaded({
-          baseAssetId: stored?.baseAssetId ?? media.assetId,
-          version: stored?.version ?? null,
-          hasOriginal: stored?.hasOriginal ?? false,
-          fromMagic: stored?.fromMagic ?? false,
-          layered: stored !== null,
-          readOnly: result.readOnly,
-          initial,
-          brand: result.brand,
-        })
-        setHistory(createHistory(initial))
-        // Every slide opens on Elemen with its drawer out, so the tools are in reach at once.
-        setPanelTab('elements')
-        if (!result.readOnly) {
-          let raw: string | null = null
-          try { raw = window.localStorage.getItem(draftKey) } catch { /* private mode */ }
-          setDraft(readDraft(raw, initial))
-        }
+        const next = openSlide(result, media)
+        setLoaded(next.loaded)
+        setHistory(createHistory(next.loaded.initial))
+        if (!next.loaded.readOnly) setDraft(storedDraft(draftKey, next.loaded.initial))
       })
     return () => {
       live = false
     }
-  }, [attempt, postId, media.assetId, media.width, media.height, draftKey, loadFailed])
+  }, [attempt, opened, postId, media, draftKey, loadFailed])
+
+  // The post's other pages are fetched ahead, so picking one never waits.
+  useEffect(() => {
+    for (const item of slides) if (!saveState().saving.has(item.assetId)) void loadLayers(postId, item.assetId).catch(() => undefined)
+  }, [postId, slides])
 
   const doc = history?.present ?? null
   const readOnly = loaded?.readOnly ?? true
@@ -755,16 +772,11 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onSli
   }
 
   /** Leaves the editor, asking first when there are unsaved changes; `then` runs once it's let go. */
+  /** Leaves the editor; changes are saved first, as in Canva, and `then` runs once they are. */
   async function close(then: () => void = onClose) {
     if (working) return
-    if (dirty && !(await confirmDialog({
-      title: t('discardTitle'),
-      description: t('discardDescription'),
-      confirmLabel: t('discard'),
-      cancelLabel: t('keepEditing'),
-      tone: 'danger',
-    }))) return
-    if (dirty) forgetDraft()
+    if ((dirty || cropDraft) && !(await persist())) return
+    forgetLayers()
     then()
   }
 
@@ -780,54 +792,110 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onSli
     }
   }
 
-  /** Another page of the canvas: this one is saved first when it changed, as in Canva. */
+  /**
+   * Another page of the canvas opens in place, at once: this one, when it changed, is flattened here and sent in the
+   * background (its draft stays on the device until the save lands).
+   */
+  const switching = useRef(false)
   async function switchSlide(assetId: string) {
-    if (working || assetId === media.assetId) return
-    if (dirty || cropDraft) { if (await persist()) onSlideChange(assetId) }
-    else if (keepDraft()) onSlideChange(assetId)
+    if (working || switching.current || assetId === media.assetId || saves.saving.has(assetId)) return
+    switching.current = true
+    try {
+      if (dirty || cropDraft) {
+        const build = saveJob()
+        if (!build || !keepDraft()) return
+        saveInBackground({ postId, assetId: media.assetId, build, preview: shownPage(), failed: t('failed'), onSaved: () => router.refresh() })
+      } else if (!keepDraft()) return
+      const canvas = editorView(postId).canvas
+      if (canvas) rememberView(postId, { canvas: { ...canvas, restore: true } })
+      onSlideChange(assetId)
+    } finally {
+      switching.current = false
+    }
   }
 
   async function save() {
-    if (await persist()) onClose()
+    if (await persist()) {
+      forgetLayers()
+      onClose()
+    }
   }
 
-  /** Flattens this slide and swaps it into the post; false (with the error shown) when it didn't save. */
-  async function persist(): Promise<boolean> {
-    if (!doc || !loaded || readOnly || working) return false
+  /**
+   * Saving this slide as it is now: the doc and its background are fixed here, the flattening (a moment's work) waits
+   * for the returned job, which gives the form for saveSlideLayersAction or throws an error worded for the user.
+   */
+  function saveJob(): (() => Promise<FormData>) | null {
+    if (!doc || !loaded || readOnly) return null
     const savingDoc = docWithCrop() ?? doc
-    if (savingDoc !== doc) edit(savingDoc)
-    setError(null)
-    setSelectedId(null)
-    setDrawing(false)
-    setCropDraft(null)
-    setWorking(t('saving'))
-    try {
-      if (!(await onFlush())) throw new Error(t('flushFailed'))
-      const prepared = await flattenDoc(savingDoc, background, familyOf)
+    const base = background
+    const version = loaded.version ?? ''
+    // Pisahkan objek on the background: the cleaned image becomes the doc's background.
+    const cleaned = swapped && swapped !== loaded.baseAssetId ? swapped : null
+    const assetId = media.assetId
+    const flushFailed = t('flushFailed')
+    const exportFailed = t('exportFailed')
+    return async () => {
+      if (!(await onFlush())) throw new Error(flushFailed)
+      const prepared = await flattenDoc(savingDoc, base, familyOf).catch(() => { throw new Error(exportFailed) })
       const form = new FormData()
       form.set('file', prepared.blob, 'slide.jpg')
       form.set('width', String(prepared.width))
       form.set('height', String(prepared.height))
       form.set('postId', postId)
-      form.set('oldAssetId', media.assetId)
+      form.set('oldAssetId', assetId)
       form.set('doc', JSON.stringify(savingDoc))
-      form.set('expectedVersion', loaded.version ?? '')
-      // Pisahkan objek on the background: the cleaned image becomes the doc's background.
-      if (swapped && swapped !== loaded.baseAssetId) form.set('backgroundAssetId', swapped)
-      const result = await saveSlideLayersAction(form).catch(() => ({ error: t('failed') }))
-      if ('error' in result) {
-        setWorking(null)
-        if (!storageFull(result.error)) setError(result.error)
-        return false
-      }
-      forgetDraft()
-      router.refresh()
-      return true
-    } catch (caught) {
+      form.set('expectedVersion', version)
+      if (cleaned) form.set('backgroundAssetId', cleaned)
+      return form
+    }
+  }
+
+  /** The open page as it shows now (background and layers, half size), to stand in while it saves in the background. */
+  function shownPage(): string | null {
+    const render = dialog.current?.querySelector<HTMLElement>('[data-slide-render]')
+    const base = render?.querySelector('img')
+    const layers = render?.querySelector('canvas')
+    if (!base || !layers || !base.naturalWidth) return null
+    try {
+      const canvas = document.createElement('canvas')
+      canvas.width = Math.round(layers.width / 2)
+      canvas.height = Math.round(layers.height / 2)
+      const context = canvas.getContext('2d')
+      if (!context) return null
+      context.drawImage(base, 0, 0, canvas.width, canvas.height)
+      context.drawImage(layers, 0, 0, canvas.width, canvas.height)
+      return canvas.toDataURL('image/jpeg', 0.85)
+    } catch {
+      return null
+    }
+  }
+
+  /** Flattens this slide and swaps it into the post (after any page still saving); false, the error shown, when it didn't. */
+  async function persist(): Promise<boolean> {
+    if (!doc || !loaded || readOnly || working) return false
+    const savingDoc = docWithCrop() ?? doc
+    if (savingDoc !== doc) edit(savingDoc)
+    const build = saveJob()
+    if (!build) return false
+    setError(null)
+    setSelectedId(null)
+    setDrawing(false)
+    setCropDraft(null)
+    setWorking(t('saving'))
+    await savesSettled()
+    const result = await build()
+      .then((form) => saveSlideLayersAction(form).catch(() => ({ error: t('failed') })))
+      .catch((caught: unknown) => ({ error: caught instanceof Error && caught.message ? caught.message : t('exportFailed') }))
+    if ('error' in result) {
       setWorking(null)
-      setError(caught instanceof Error && caught.message === t('flushFailed') ? caught.message : t('exportFailed'))
+      if (!storageFull(result.error)) setError(result.error)
       return false
     }
+    forgetDraft()
+    forgetLayers(media.assetId)
+    router.refresh()
+    return true
   }
 
   function saveBlob(blob: Blob, name: string) {
@@ -1256,6 +1324,42 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onSli
     design: doc ? docColors(doc) : [],
   }
 
+  /** Wide screens: every page of the post on the one canvas, at the canvas's zoom, as in Canva; this one is live. */
+  const stack = wide ? (slideNode: ReactNode, scale: number) => (
+    <>
+      {slides.map((item, index) => {
+        const active = item.assetId === media.assetId
+        const width = Math.round((active && doc ? doc.width : item.width) * scale)
+        const height = Math.round((active && doc ? doc.height : item.height) * scale)
+        const saving = saves.saving.has(item.assetId)
+        return (
+          <section key={item.assetId} aria-label={t('pageLabel', { number: index + 1 })} aria-current={active ? 'page' : undefined}
+            className="flex shrink-0 flex-col items-center">
+            <PageBar number={index + 1} total={slides.length} width={width} active={active} saving={saving}
+              disabled={working !== null || saves.saving.size > 0}
+              onMove={!readOnly && onSlideMove ? (delta) => onSlideMove(index, delta) : undefined} />
+            {active ? slideNode : (
+              <button type="button" data-outside-slide="" onClick={() => void switchSlide(item.assetId)} disabled={working !== null || saving}
+                aria-label={t('openSlide', { slide: index + 1 })} style={{ width, height }}
+                className="relative block shrink-0 bg-white shadow-[0_18px_50px_-18px_rgba(23,24,39,0.45),0_0_0_1px_rgba(23,24,39,0.06)] outline-none transition-shadow hover:ring-2 hover:ring-accent/50 focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-wait">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={saves.previews.get(item.assetId) ?? item.url} alt="" draggable={false} className="size-full object-contain select-none" />
+              </button>
+            )}
+          </section>
+        )
+      })}
+      {!readOnly && (
+        <button type="button" data-outside-slide="" onClick={() => doc && void applyTemplate(blankSet(doc.width, doc.height), [0], true)}
+          disabled={working !== null || room < 1} title={room < 1 ? tt('noRoom', { count: 0 }) : undefined}
+          style={{ width: Math.round((doc?.width ?? media.width) * scale) }}
+          className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg border border-dashed border-zinc-300 bg-white/70 text-sm font-semibold text-ink transition-colors hover:border-accent hover:text-accent disabled:opacity-50">
+          <Plus size={16} aria-hidden="true" />{t('addPage')}
+        </button>
+      )}
+    </>
+  ) : undefined
+
   return (
     <SwatchContext value={swatches}>
     <dialog
@@ -1278,6 +1382,8 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onSli
       onDragOver={(event) => { if (dragHasImage(event.dataTransfer)) event.preventDefault() }}
       onDrop={(event) => { if (dragHasImage(event.dataTransfer)) event.preventDefault() }}
       className="fixed inset-0 m-0 h-dvh max-h-none w-screen max-w-none overflow-clip bg-transparent p-0 backdrop:bg-[rgba(20,21,31,0.55)]"
+      // Another page opening in place mustn't replay the modal's zoom-in, or every page grows 4% after the click.
+      style={openView?.restore ? { animation: 'none' } : undefined}
     >
       <div className="flex h-dvh w-full flex-col overflow-clip bg-bg text-ink">
         {/* Top bar: icons on phones, so Simpan always fits. */}
@@ -1379,7 +1485,7 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onSli
             )}
             {/* Canvas: never squeezed to nothing by the sheet below it. */}
             <div className="relative order-1 flex min-h-[25dvh] min-w-0 flex-1 flex-col bg-bg lg:order-none">
-              {(draft || readOnly || error) && (
+              {(draft || readOnly || error || saves.error) && (
                 <div className="shrink-0 space-y-2 px-3 pt-3 md:px-6">
                   {draft && (
                     <Banner tone="info">
@@ -1396,6 +1502,12 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onSli
                   )}
                   {readOnly && <Banner tone="info">{t('readOnly')}</Banner>}
                   {error && <Banner tone="error">{error}</Banner>}
+                  {saves.error && (
+                    <Banner tone="error">
+                      <span className="flex-1">{t('pageSaveFailed', { error: saves.error })}</span>
+                      <button type="button" onClick={clearSaveError} aria-label={t('close')} className="text-ink-muted hover:text-ink"><X size={15} aria-hidden="true" /></button>
+                    </Banner>
+                  )}
                 </div>
               )}
               {wide && selected && !cropDraft && !readOnly && (
@@ -1404,28 +1516,8 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onSli
                     onChange={editSelected} onReorder={(to) => doc && edit(reorder(doc, selected.id, to))} onDuplicate={duplicate} onRemove={remove} />
                 </div>
               )}
-              {/* Wide screens: every slide on one scrolling canvas, as in Canva; the open one is live, the rest are its pictures. */}
-              <div ref={pageScroller} className={wide ? 'flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain' : 'contents'}>
-              {(wide ? slides : [media]).map((item, index) => item.assetId !== media.assetId ? (
-                <section key={item.assetId} aria-label={t('pageLabel', { number: index + 1 })} className="flex shrink-0 flex-col">
-                  <PageBar number={index + 1} total={slides.length} onMove={!readOnly && onSlideMove ? (delta) => onSlideMove(index, delta) : undefined}
-                    disabled={working !== null} />
-                  <button type="button" onClick={() => void switchSlide(item.assetId)} disabled={working !== null}
-                    aria-label={t('openSlide', { slide: index + 1 })}
-                    className="group flex items-center justify-center px-8 pb-8 focus-visible:outline-none">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={item.url} alt="" loading="lazy" decoding="async" width={item.width} height={item.height}
-                      style={{ height: pageHeight ?? undefined, aspectRatio: `${item.width} / ${item.height}` }}
-                      className="h-[60dvh] w-auto max-w-full object-contain bg-white shadow-[0_6px_28px_-12px_rgba(23,24,39,0.35)] ring-accent transition-shadow group-hover:ring-2 group-focus-visible:ring-2" />
-                  </button>
-                </section>
-              ) : (
-              <section key={item.assetId} ref={activePage} aria-label={wide ? t('pageLabel', { number: index + 1 }) : undefined}
-                className={wide ? 'flex h-full shrink-0 flex-col' : 'contents'}>
-              {wide && <PageBar number={slide} total={slides.length} active disabled={working !== null}
-                onMove={!readOnly && onSlideMove ? (delta) => onSlideMove(slide - 1, delta) : undefined} />}
               <div
-                className="flex min-h-0 min-w-0 flex-1 p-3 lg:px-8 lg:pt-0 lg:pb-8"
+                className={`flex min-h-0 min-w-0 flex-1 ${wide ? '' : 'p-3'}`}
                 onPointerDown={(event) => { if (event.target === event.currentTarget && !drawing) setSelectedId(null) }}
               >
                 <LayerCanvas
@@ -1462,20 +1554,11 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onSli
                   onCropReset={croppingFrame ? resetFrameCrop : undefined}
                   onFillFrame={(id) => chooseImage(id)}
                   onDropImage={(image, frameId) => void uploadImage(image, frameId)}
-                  onShownHeight={setPageHeight}
+                  stack={stack}
+                  view={openView}
+                  onViewChange={(next) => rememberView(postId, { canvas: next })}
+                  placeholderUrl={saves.previews.get(media.assetId) ?? media.url}
                 />
-              </div>
-              </section>
-              ))}
-              {wide && !readOnly && (
-                <div className="flex shrink-0 justify-center px-8 pb-10">
-                  <button type="button" onClick={() => doc && void applyTemplate(blankSet(doc.width, doc.height), [0], true)}
-                    disabled={working !== null || room < 1} title={room < 1 ? tt('noRoom', { count: 0 }) : undefined}
-                    className="inline-flex min-h-11 w-full max-w-md items-center justify-center gap-2 rounded-xl border border-dashed border-zinc-300 bg-white/70 text-sm font-semibold text-ink transition-colors hover:border-accent hover:text-accent disabled:opacity-50">
-                    <Plus size={16} aria-hidden="true" />{t('addPage')}
-                  </button>
-                </div>
-              )}
               </div>
               {working && (
                 <div role="status" className="absolute inset-0 z-10 flex items-center justify-center bg-white/40 backdrop-blur-[1px]">
@@ -1640,23 +1723,35 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onSli
   )
 }
 
-/** A page's head on the canvas: its number, and moving it earlier or later in the post. */
-function PageBar({ number, total, active = false, disabled, onMove }: {
+/** A page's head on the canvas, as wide as the page: its number, and moving it earlier or later in the post. */
+function PageBar({ number, total, width, active, saving, disabled, onMove }: {
   number: number
   total: number
-  active?: boolean
+  width: number
+  active: boolean
+  saving: boolean
   disabled: boolean
   onMove?: (delta: -1 | 1) => void
 }) {
   const t = useTranslations('editor.layerEditor')
+  const button = 'inline-flex size-8 items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-zinc-200/70 hover:text-ink disabled:opacity-35 disabled:hover:bg-transparent'
+  // Zoomed far out the page is narrower than its label, so the bar keeps a readable width and the save note shrinks to its spinner.
+  const narrow = width < 240
   return (
-    <div className="flex h-12 shrink-0 items-center justify-center gap-3 px-8">
-      <p className={`text-sm font-semibold tabular-nums ${active ? 'text-ink' : 'text-ink-muted'}`}>{t('pageLabel', { number })}</p>
+    <div data-outside-slide="" className="flex shrink-0 items-center justify-between gap-2" style={{ width: Math.max(width, 176), height: PAGE_HEAD }}>
+      <p className={`flex min-w-0 items-center gap-2 whitespace-nowrap text-sm font-semibold tabular-nums ${active ? 'text-ink' : 'text-ink-muted'}`}>
+        {t('pageLabel', { number })}
+        {saving && <span className="inline-flex items-center gap-1 text-xs font-medium text-ink-muted" title={t('saving')}><LoaderCircle size={12} className="animate-spin" aria-hidden="true" /><span className={narrow ? 'sr-only' : undefined}>{t('saving')}</span></span>}
+      </p>
       {onMove && total > 1 && (
-        <div className="flex items-center gap-1">
-          <OrderButton icon={<ChevronUp size={16} aria-hidden="true" />} label={t('slideEarlier')} onClick={() => onMove(-1)} disabled={disabled || number <= 1} />
-          <OrderButton icon={<ChevronDown size={16} aria-hidden="true" />} label={t('slideLater')} onClick={() => onMove(1)} disabled={disabled || number >= total} />
-        </div>
+        <span className="flex shrink-0 items-center">
+          <button type="button" className={button} aria-label={t('slideEarlier')} title={t('slideEarlier')} onClick={() => onMove(-1)} disabled={disabled || number <= 1}>
+            <ChevronUp size={16} aria-hidden="true" />
+          </button>
+          <button type="button" className={button} aria-label={t('slideLater')} title={t('slideLater')} onClick={() => onMove(1)} disabled={disabled || number >= total}>
+            <ChevronDown size={16} aria-hidden="true" />
+          </button>
+        </span>
       )}
     </div>
   )

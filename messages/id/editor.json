@@ -657,6 +657,7 @@
     "slideRail": "Slide",
     "pageLabel": "Halaman {number}",
     "addPage": "Tambah halaman",
+    "pageSaveFailed": "Halaman sebelumnya belum tersimpan: {error} Perubahannya tetap ada di perangkat ini. Buka lagi halaman itu untuk memulihkannya.",
     "slideHeading": "Slide {slide}",
     "selectLayerHint": "Pilih elemen di kanvas untuk mengatur posisi dan format.",
     "rotateHandle": "Putar lapisan",
