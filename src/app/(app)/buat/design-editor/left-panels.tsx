@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import { ArrowRight, Circle, Eye, EyeOff, ImagePlus, Lock, LockOpen, Minus, Plus, RectangleHorizontal, Square, Triangle, Type } from 'lucide-react'
 import { fontFamilyOf } from '@/components/font-previews'
+import { TEMPLATE_SETS } from '@/content/templates'
 import type { CanvasTemplateSummary } from '@/lib/canvas-templates'
 import type { DesignDoc, DesignNode, DesignPage, ShapeNode } from '@/lib/design-doc'
 import { renderDesignCanvas } from '@/lib/design-browser'
@@ -91,6 +92,14 @@ function TemplatesPanel({ page, onInsertPages, onError }: Props) {
         {item.previewAssetId ? <img src={layerImageUrl(item.previewAssetId)} alt="" className="mb-1 w-full rounded-lg bg-zinc-100 object-cover" />
           : <span className="mb-1 block aspect-[4/5] rounded-lg bg-zinc-100" />}
         <span className="line-clamp-1">{item.name}</span>
+      </button>)}
+    </div>
+    <p className={HEADING}>{t('templateSets')}</p>
+    <div className="grid grid-cols-2 gap-2 px-4 pb-3">
+      {TEMPLATE_SETS.map(set => <button key={set.slug} type="button" className="group text-left text-[11px] text-ink-muted"
+        onClick={() => onInsertPages(set.doc.pages.map(source => clonePage(source)), replace)}>
+        <PageThumb page={set.doc.pages[0]} className="ring-accent group-hover:ring-2" />
+        <span className="mt-1 line-clamp-1 group-hover:text-ink">{set.name[locale === 'en' ? 'en' : 'id']} · {t('setPages', { count: set.doc.pages.length })}</span>
       </button>)}
     </div>
     <p className={HEADING}>{t('defaults')}</p>
