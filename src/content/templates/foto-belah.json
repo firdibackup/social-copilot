@@ -1,0 +1,1358 @@
+{
+ "format": "carousely.design",
+ "schemaVersion": 1,
+ "id": "7f4f05d1-5d58-4fe1-b318-0932b408299b",
+ "title": "Foto Belah",
+ "unit": "px",
+ "dpi": 96,
+ "pages": [
+  {
+   "id": "3b89cdac-8109-4ad9-aaee-584dd91cdfe4",
+   "name": "Cover",
+   "width": 1080,
+   "height": 1350,
+   "background": {
+    "type": "solid",
+    "color": {
+     "srgb": {
+      "r": 0.9647,
+      "g": 0.9529,
+      "b": 0.9176,
+      "a": 1.0
+     }
+    }
+   },
+   "children": [
+    {
+     "id": "ef6d0dec-738c-444f-8a96-b595017c5bf1",
+     "name": "Foto utama",
+     "transform": {
+      "x": 0,
+      "y": 0,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 1080,
+      "height": 760
+     },
+     "opacity": 1,
+     "type": "shape",
+     "kind": "rect",
+     "cornerRadius": 0,
+     "fill": {
+      "type": "gradient",
+      "kind": "linear",
+      "angle": 45,
+      "stops": [
+       {
+        "offset": 0,
+        "color": {
+         "srgb": {
+          "r": 0.9255,
+          "g": 0.9137,
+          "b": 0.8902,
+          "a": 1
+         }
+        }
+       },
+       {
+        "offset": 1,
+        "color": {
+         "srgb": {
+          "r": 0.8275,
+          "g": 0.8078,
+          "b": 0.7686,
+          "a": 1
+         }
+        }
+       }
+      ]
+     },
+     "data": {
+      "carousely": {
+       "role": "photo"
+      }
+     }
+    },
+    {
+     "id": "ad3f72b0-ec75-48ba-aed5-b5afd862cd01",
+     "name": "Panel",
+     "transform": {
+      "x": 0,
+      "y": 700,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 1080,
+      "height": 700
+     },
+     "opacity": 1,
+     "type": "shape",
+     "kind": "rect",
+     "cornerRadius": 64,
+     "fill": {
+      "type": "solid",
+      "color": {
+       "srgb": {
+        "r": 0.9647,
+        "g": 0.9529,
+        "b": 0.9176,
+        "a": 1.0
+       }
+      }
+     }
+    },
+    {
+     "id": "c49983db-03b4-40a1-a636-4703a81dc794",
+     "name": "Lencana",
+     "transform": {
+      "x": 72,
+      "y": 636,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 128,
+      "height": 128
+     },
+     "opacity": 1,
+     "type": "shape",
+     "kind": "ellipse",
+     "cornerRadius": 0,
+     "fill": {
+      "type": "solid",
+      "color": {
+       "srgb": {
+        "r": 0.3686,
+        "g": 0.4353,
+        "b": 0.2157,
+        "a": 1.0
+       }
+      }
+     },
+     "stroke": {
+      "color": {
+       "srgb": {
+        "r": 0.9647,
+        "g": 0.9529,
+        "b": 0.9176,
+        "a": 1.0
+       }
+      },
+      "width": 8
+     }
+    },
+    {
+     "id": "30e07fdd-ee89-49a3-bf64-f169fe8a4cc3",
+     "name": "Jumlah",
+     "transform": {
+      "x": 72,
+      "y": 636,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 128,
+      "height": 128
+     },
+     "opacity": 1,
+     "data": {
+      "carousely": {
+       "field": {
+        "kind": "text",
+        "mode": "ai",
+        "prompt": "Jumlah poin, hanya angka.",
+        "length": "short"
+       },
+       "role": "lainnya"
+      }
+     },
+     "type": "text",
+     "box": {
+      "mode": "fixed",
+      "width": 128,
+      "height": 128,
+      "autoFit": {
+       "enabled": false,
+       "min": 35,
+       "max": 64
+      },
+      "verticalAlign": "middle"
+     },
+     "content": [
+      {
+       "runs": [
+        {
+         "text": "3",
+         "style": {
+          "fontFamily": "Plus Jakarta Sans",
+          "fontStyle": "Regular",
+          "fontSize": 64,
+          "axes": {
+           "wght": 800
+          },
+          "fill": {
+           "type": "solid",
+           "color": {
+            "srgb": {
+             "r": 1.0,
+             "g": 1.0,
+             "b": 1.0,
+             "a": 1.0
+            }
+           }
+          }
+         }
+        }
+       ],
+       "style": {
+        "align": "center",
+        "direction": "auto",
+        "lineHeight": 1.25
+       }
+      }
+     ]
+    },
+    {
+     "id": "31cb76ff-0a9b-4693-8190-1bab7a68e576",
+     "name": "Judul",
+     "transform": {
+      "x": 72,
+      "y": 800,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 936,
+      "height": 260
+     },
+     "opacity": 1,
+     "data": {
+      "carousely": {
+       "field": {
+        "kind": "text",
+        "mode": "ai",
+        "prompt": "Judul panduan, memuat janji manfaat.",
+        "length": "medium"
+       },
+       "role": "judul"
+      }
+     },
+     "type": "text",
+     "box": {
+      "mode": "fixed",
+      "width": 936,
+      "height": 260,
+      "autoFit": {
+       "enabled": true,
+       "min": 43,
+       "max": 78
+      },
+      "verticalAlign": "top"
+     },
+     "content": [
+      {
+       "runs": [
+        {
+         "text": "Cara menikmati kopi",
+         "style": {
+          "fontFamily": "Plus Jakarta Sans",
+          "fontStyle": "Regular",
+          "fontSize": 78,
+          "axes": {
+           "wght": 800
+          },
+          "fill": {
+           "type": "solid",
+           "color": {
+            "srgb": {
+             "r": 0.2431,
+             "g": 0.2902,
+             "b": 0.1333,
+             "a": 1.0
+            }
+           }
+          },
+          "letterSpacing": -3.5
+         }
+        }
+       ],
+       "style": {
+        "align": "left",
+        "direction": "auto",
+        "lineHeight": 1.05
+       }
+      },
+      {
+       "runs": [
+        {
+         "text": "saat cuaca panas",
+         "style": {
+          "fontFamily": "Plus Jakarta Sans",
+          "fontStyle": "Regular",
+          "fontSize": 78,
+          "axes": {
+           "wght": 800
+          },
+          "fill": {
+           "type": "solid",
+           "color": {
+            "srgb": {
+             "r": 0.2431,
+             "g": 0.2902,
+             "b": 0.1333,
+             "a": 1.0
+            }
+           }
+          },
+          "letterSpacing": -3.5
+         }
+        }
+       ],
+       "style": {
+        "align": "left",
+        "direction": "auto",
+        "lineHeight": 1.05
+       }
+      }
+     ]
+    },
+    {
+     "id": "58f017c5-e2cd-4c5e-9a48-6984fa834074",
+     "name": "Isi",
+     "transform": {
+      "x": 72,
+      "y": 1080,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 936,
+      "height": 110
+     },
+     "opacity": 1,
+     "data": {
+      "carousely": {
+       "field": {
+        "kind": "text",
+        "mode": "ai",
+        "prompt": "Satu kalimat pendukung.",
+        "length": "medium"
+       },
+       "role": "isi"
+      }
+     },
+     "type": "text",
+     "box": {
+      "mode": "fixed",
+      "width": 936,
+      "height": 110,
+      "autoFit": {
+       "enabled": true,
+       "min": 24,
+       "max": 34
+      },
+      "verticalAlign": "top"
+     },
+     "content": [
+      {
+       "runs": [
+        {
+         "text": "Tetap segar dan nikmat, dari pagi sampai sore.",
+         "style": {
+          "fontFamily": "Inter",
+          "fontStyle": "Regular",
+          "fontSize": 34,
+          "axes": {
+           "wght": 400
+          },
+          "fill": {
+           "type": "solid",
+           "color": {
+            "srgb": {
+             "r": 0.3333,
+             "g": 0.3412,
+             "b": 0.4157,
+             "a": 1.0
+            }
+           }
+          }
+         }
+        }
+       ],
+       "style": {
+        "align": "left",
+        "direction": "auto",
+        "lineHeight": 1.4
+       }
+      }
+     ]
+    },
+    {
+     "id": "9de37164-f1cc-4d44-b0ae-1d4708b5c698",
+     "name": "Akun",
+     "transform": {
+      "x": 72,
+      "y": 1254,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 420,
+      "height": 44
+     },
+     "opacity": 1,
+     "data": {
+      "carousely": {
+       "field": {
+        "kind": "text",
+        "mode": "static"
+       },
+       "role": "lainnya"
+      }
+     },
+     "type": "text",
+     "box": {
+      "mode": "fixed",
+      "width": 420,
+      "height": 44,
+      "autoFit": {
+       "enabled": false,
+       "min": 24,
+       "max": 30
+      },
+      "verticalAlign": "top"
+     },
+     "content": [
+      {
+       "runs": [
+        {
+         "text": "@kopisenja.id",
+         "style": {
+          "fontFamily": "Inter",
+          "fontStyle": "Regular",
+          "fontSize": 30,
+          "axes": {
+           "wght": 600
+          },
+          "fill": {
+           "type": "solid",
+           "color": {
+            "srgb": {
+             "r": 0.2431,
+             "g": 0.2902,
+             "b": 0.1333,
+             "a": 1.0
+            }
+           }
+          }
+         }
+        }
+       ],
+       "style": {
+        "align": "left",
+        "direction": "auto",
+        "lineHeight": 1.25
+       }
+      }
+     ]
+    },
+    {
+     "id": "38c9ae57-e858-48b2-bf44-9631c8f375b6",
+     "name": "Geser",
+     "transform": {
+      "x": 708,
+      "y": 1254,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 300,
+      "height": 44
+     },
+     "opacity": 1,
+     "data": {
+      "carousely": {
+       "field": {
+        "kind": "text",
+        "mode": "static"
+       },
+       "role": "cta"
+      }
+     },
+     "type": "text",
+     "box": {
+      "mode": "fixed",
+      "width": 300,
+      "height": 44,
+      "autoFit": {
+       "enabled": false,
+       "min": 24,
+       "max": 30
+      },
+      "verticalAlign": "top"
+     },
+     "content": [
+      {
+       "runs": [
+        {
+         "text": "Geser →",
+         "style": {
+          "fontFamily": "Inter",
+          "fontStyle": "Regular",
+          "fontSize": 30,
+          "axes": {
+           "wght": 700
+          },
+          "fill": {
+           "type": "solid",
+           "color": {
+            "srgb": {
+             "r": 0.3686,
+             "g": 0.4353,
+             "b": 0.2157,
+             "a": 1.0
+            }
+           }
+          }
+         }
+        }
+       ],
+       "style": {
+        "align": "right",
+        "direction": "auto",
+        "lineHeight": 1.25
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "5485d566-9691-4961-ad39-9ad71aa19440",
+   "name": "Isi",
+   "width": 1080,
+   "height": 1350,
+   "background": {
+    "type": "solid",
+    "color": {
+     "srgb": {
+      "r": 0.9647,
+      "g": 0.9529,
+      "b": 0.9176,
+      "a": 1.0
+     }
+    }
+   },
+   "children": [
+    {
+     "id": "7e7327ed-7367-40da-a1b7-cf28ac7a09a5",
+     "name": "Kata kunci (latar)",
+     "transform": {
+      "x": 72,
+      "y": 92,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 157,
+      "height": 68
+     },
+     "opacity": 1,
+     "type": "shape",
+     "kind": "rect",
+     "cornerRadius": 34.0,
+     "fill": {
+      "type": "solid",
+      "color": {
+       "srgb": {
+        "r": 0.8941,
+        "g": 0.9098,
+        "b": 0.8235,
+        "a": 1.0
+       }
+      }
+     }
+    },
+    {
+     "id": "c89fdcc7-8d24-4d2e-aa91-3b6d466f9bb5",
+     "name": "Kata kunci",
+     "transform": {
+      "x": 72,
+      "y": 92,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 157,
+      "height": 68
+     },
+     "opacity": 1,
+     "data": {
+      "carousely": {
+       "field": {
+        "kind": "text",
+        "mode": "ai",
+        "prompt": "Penanda poin, misalnya Cara 1.",
+        "length": "short"
+       },
+       "role": "lainnya"
+      }
+     },
+     "type": "text",
+     "box": {
+      "mode": "fixed",
+      "width": 157,
+      "height": 68,
+      "autoFit": {
+       "enabled": true,
+       "min": 24,
+       "max": 30
+      },
+      "verticalAlign": "middle"
+     },
+     "content": [
+      {
+       "runs": [
+        {
+         "text": "Cara 1",
+         "style": {
+          "fontFamily": "Inter",
+          "fontStyle": "Regular",
+          "fontSize": 30,
+          "axes": {
+           "wght": 700
+          },
+          "fill": {
+           "type": "solid",
+           "color": {
+            "srgb": {
+             "r": 0.2431,
+             "g": 0.2902,
+             "b": 0.1333,
+             "a": 1.0
+            }
+           }
+          }
+         }
+        }
+       ],
+       "style": {
+        "align": "center",
+        "direction": "auto",
+        "lineHeight": 1.1
+       }
+      }
+     ]
+    },
+    {
+     "id": "1a1cfcda-6689-4971-98f4-a8b129ce8cd8",
+     "name": "Judul poin",
+     "transform": {
+      "x": 72,
+      "y": 190,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 936,
+      "height": 180
+     },
+     "opacity": 1,
+     "data": {
+      "carousely": {
+       "field": {
+        "kind": "text",
+        "mode": "ai",
+        "prompt": "Judul slide, singkat dan memancing rasa ingin tahu.",
+        "length": "medium"
+       },
+       "role": "judul"
+      }
+     },
+     "type": "text",
+     "box": {
+      "mode": "fixed",
+      "width": 936,
+      "height": 180,
+      "autoFit": {
+       "enabled": true,
+       "min": 38,
+       "max": 70
+      },
+      "verticalAlign": "top"
+     },
+     "content": [
+      {
+       "runs": [
+        {
+         "text": "Pilih es kopi",
+         "style": {
+          "fontFamily": "Plus Jakarta Sans",
+          "fontStyle": "Regular",
+          "fontSize": 70,
+          "axes": {
+           "wght": 800
+          },
+          "fill": {
+           "type": "solid",
+           "color": {
+            "srgb": {
+             "r": 0.2431,
+             "g": 0.2902,
+             "b": 0.1333,
+             "a": 1.0
+            }
+           }
+          },
+          "letterSpacing": -3
+         }
+        }
+       ],
+       "style": {
+        "align": "left",
+        "direction": "auto",
+        "lineHeight": 1.06
+       }
+      },
+      {
+       "runs": [
+        {
+         "text": "dengan susu oat",
+         "style": {
+          "fontFamily": "Plus Jakarta Sans",
+          "fontStyle": "Regular",
+          "fontSize": 70,
+          "axes": {
+           "wght": 800
+          },
+          "fill": {
+           "type": "solid",
+           "color": {
+            "srgb": {
+             "r": 0.2431,
+             "g": 0.2902,
+             "b": 0.1333,
+             "a": 1.0
+            }
+           }
+          },
+          "letterSpacing": -3
+         }
+        }
+       ],
+       "style": {
+        "align": "left",
+        "direction": "auto",
+        "lineHeight": 1.06
+       }
+      }
+     ]
+    },
+    {
+     "id": "9f141ebf-8543-41ff-8c3f-bc6c1e21a6fc",
+     "name": "Isi poin",
+     "transform": {
+      "x": 72,
+      "y": 392,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 936,
+      "height": 190
+     },
+     "opacity": 1,
+     "data": {
+      "carousely": {
+       "field": {
+        "kind": "text",
+        "mode": "ai",
+        "prompt": "Penjelasan poin 1-2 kalimat, tanpa klaim kesehatan.",
+        "length": "long"
+       },
+       "role": "isi"
+      }
+     },
+     "type": "text",
+     "box": {
+      "mode": "fixed",
+      "width": 936,
+      "height": 190,
+      "autoFit": {
+       "enabled": true,
+       "min": 24,
+       "max": 36
+      },
+      "verticalAlign": "top"
+     },
+     "content": [
+      {
+       "runs": [
+        {
+         "text": "Rasanya creamy dengan sentuhan gurih, enak diminum dingin di siang hari.",
+         "style": {
+          "fontFamily": "Inter",
+          "fontStyle": "Regular",
+          "fontSize": 36,
+          "axes": {
+           "wght": 400
+          },
+          "fill": {
+           "type": "solid",
+           "color": {
+            "srgb": {
+             "r": 0.0902,
+             "g": 0.0941,
+             "b": 0.1529,
+             "a": 1.0
+            }
+           }
+          }
+         }
+        }
+       ],
+       "style": {
+        "align": "left",
+        "direction": "auto",
+        "lineHeight": 1.45
+       }
+      }
+     ]
+    },
+    {
+     "id": "eff54d52-4322-4600-ae9e-8a1e464803a2",
+     "name": "Foto poin",
+     "transform": {
+      "x": 72,
+      "y": 610,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 936,
+      "height": 580
+     },
+     "opacity": 1,
+     "type": "shape",
+     "kind": "rect",
+     "cornerRadius": 40,
+     "fill": {
+      "type": "gradient",
+      "kind": "linear",
+      "angle": 45,
+      "stops": [
+       {
+        "offset": 0,
+        "color": {
+         "srgb": {
+          "r": 0.9255,
+          "g": 0.9137,
+          "b": 0.8902,
+          "a": 1
+         }
+        }
+       },
+       {
+        "offset": 1,
+        "color": {
+         "srgb": {
+          "r": 0.8275,
+          "g": 0.8078,
+          "b": 0.7686,
+          "a": 1
+         }
+        }
+       }
+      ]
+     },
+     "data": {
+      "carousely": {
+       "role": "photo"
+      }
+     }
+    },
+    {
+     "id": "319d496c-f01a-4834-a70b-aef2c3a641ef",
+     "name": "Akun",
+     "transform": {
+      "x": 72,
+      "y": 1256,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 420,
+      "height": 44
+     },
+     "opacity": 1,
+     "data": {
+      "carousely": {
+       "field": {
+        "kind": "text",
+        "mode": "static"
+       },
+       "role": "lainnya"
+      }
+     },
+     "type": "text",
+     "box": {
+      "mode": "fixed",
+      "width": 420,
+      "height": 44,
+      "autoFit": {
+       "enabled": false,
+       "min": 24,
+       "max": 30
+      },
+      "verticalAlign": "top"
+     },
+     "content": [
+      {
+       "runs": [
+        {
+         "text": "@kopisenja.id",
+         "style": {
+          "fontFamily": "Inter",
+          "fontStyle": "Regular",
+          "fontSize": 30,
+          "axes": {
+           "wght": 600
+          },
+          "fill": {
+           "type": "solid",
+           "color": {
+            "srgb": {
+             "r": 0.2431,
+             "g": 0.2902,
+             "b": 0.1333,
+             "a": 1.0
+            }
+           }
+          }
+         }
+        }
+       ],
+       "style": {
+        "align": "left",
+        "direction": "auto",
+        "lineHeight": 1.25
+       }
+      }
+     ]
+    }
+   ],
+   "repeat": {
+    "mode": "ai"
+   }
+  },
+  {
+   "id": "54848996-072c-45b3-afe6-3770a9fa711e",
+   "name": "Penutup",
+   "width": 1080,
+   "height": 1350,
+   "background": {
+    "type": "solid",
+    "color": {
+     "srgb": {
+      "r": 0.9647,
+      "g": 0.9529,
+      "b": 0.9176,
+      "a": 1.0
+     }
+    }
+   },
+   "children": [
+    {
+     "id": "e0f3aa7b-34f4-4d5e-a67f-1a5ce0e37e71",
+     "name": "Foto penutup",
+     "transform": {
+      "x": 0,
+      "y": 0,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 1080,
+      "height": 700
+     },
+     "opacity": 1,
+     "type": "shape",
+     "kind": "rect",
+     "cornerRadius": 0,
+     "fill": {
+      "type": "gradient",
+      "kind": "linear",
+      "angle": 45,
+      "stops": [
+       {
+        "offset": 0,
+        "color": {
+         "srgb": {
+          "r": 0.9255,
+          "g": 0.9137,
+          "b": 0.8902,
+          "a": 1
+         }
+        }
+       },
+       {
+        "offset": 1,
+        "color": {
+         "srgb": {
+          "r": 0.8275,
+          "g": 0.8078,
+          "b": 0.7686,
+          "a": 1
+         }
+        }
+       }
+      ]
+     },
+     "data": {
+      "carousely": {
+       "role": "photo"
+      }
+     }
+    },
+    {
+     "id": "bbb67425-af1e-4d45-93c5-e80830857e2b",
+     "name": "Panel",
+     "transform": {
+      "x": 0,
+      "y": 640,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 1080,
+      "height": 760
+     },
+     "opacity": 1,
+     "type": "shape",
+     "kind": "rect",
+     "cornerRadius": 64,
+     "fill": {
+      "type": "solid",
+      "color": {
+       "srgb": {
+        "r": 0.9647,
+        "g": 0.9529,
+        "b": 0.9176,
+        "a": 1.0
+       }
+      }
+     }
+    },
+    {
+     "id": "87c6bd74-5142-4980-8066-42d943447a8f",
+     "name": "Penutup",
+     "transform": {
+      "x": 72,
+      "y": 730,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 936,
+      "height": 220
+     },
+     "opacity": 1,
+     "data": {
+      "carousely": {
+       "field": {
+        "kind": "text",
+        "mode": "ai",
+        "prompt": "Pertanyaan atau kesimpulan penutup.",
+        "length": "short"
+       },
+       "role": "cta"
+      }
+     },
+     "type": "text",
+     "box": {
+      "mode": "fixed",
+      "width": 936,
+      "height": 220,
+      "autoFit": {
+       "enabled": true,
+       "min": 41,
+       "max": 74
+      },
+      "verticalAlign": "top"
+     },
+     "content": [
+      {
+       "runs": [
+        {
+         "text": "Mana yang mau kamu",
+         "style": {
+          "fontFamily": "Plus Jakarta Sans",
+          "fontStyle": "Regular",
+          "fontSize": 74,
+          "axes": {
+           "wght": 800
+          },
+          "fill": {
+           "type": "solid",
+           "color": {
+            "srgb": {
+             "r": 0.2431,
+             "g": 0.2902,
+             "b": 0.1333,
+             "a": 1.0
+            }
+           }
+          },
+          "letterSpacing": -3
+         }
+        }
+       ],
+       "style": {
+        "align": "left",
+        "direction": "auto",
+        "lineHeight": 1.06
+       }
+      },
+      {
+       "runs": [
+        {
+         "text": "coba duluan?",
+         "style": {
+          "fontFamily": "Plus Jakarta Sans",
+          "fontStyle": "Regular",
+          "fontSize": 74,
+          "axes": {
+           "wght": 800
+          },
+          "fill": {
+           "type": "solid",
+           "color": {
+            "srgb": {
+             "r": 0.2431,
+             "g": 0.2902,
+             "b": 0.1333,
+             "a": 1.0
+            }
+           }
+          },
+          "letterSpacing": -3
+         }
+        }
+       ],
+       "style": {
+        "align": "left",
+        "direction": "auto",
+        "lineHeight": 1.06
+       }
+      }
+     ]
+    },
+    {
+     "id": "06b4e37a-0dc9-4d02-9e49-a610914f76f7",
+     "name": "Ajakan (latar)",
+     "transform": {
+      "x": 72,
+      "y": 1000,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 332,
+      "height": 88
+     },
+     "opacity": 1,
+     "type": "shape",
+     "kind": "rect",
+     "cornerRadius": 44.0,
+     "fill": {
+      "type": "solid",
+      "color": {
+       "srgb": {
+        "r": 0.3686,
+        "g": 0.4353,
+        "b": 0.2157,
+        "a": 1.0
+       }
+      }
+     }
+    },
+    {
+     "id": "ae5994a7-3ac2-41d6-ad01-43fe378b8946",
+     "name": "Ajakan",
+     "transform": {
+      "x": 72,
+      "y": 1000,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 332,
+      "height": 88
+     },
+     "opacity": 1,
+     "data": {
+      "carousely": {
+       "field": {
+        "kind": "text",
+        "mode": "static"
+       },
+       "role": "cta"
+      }
+     },
+     "type": "text",
+     "box": {
+      "mode": "fixed",
+      "width": 332,
+      "height": 88,
+      "autoFit": {
+       "enabled": true,
+       "min": 24,
+       "max": 30
+      },
+      "verticalAlign": "middle"
+     },
+     "content": [
+      {
+       "runs": [
+        {
+         "text": "Simpan post ini",
+         "style": {
+          "fontFamily": "Inter",
+          "fontStyle": "Regular",
+          "fontSize": 30,
+          "axes": {
+           "wght": 700
+          },
+          "fill": {
+           "type": "solid",
+           "color": {
+            "srgb": {
+             "r": 1.0,
+             "g": 1.0,
+             "b": 1.0,
+             "a": 1.0
+            }
+           }
+          }
+         }
+        }
+       ],
+       "style": {
+        "align": "center",
+        "direction": "auto",
+        "lineHeight": 1.1
+       }
+      }
+     ]
+    },
+    {
+     "id": "85d278e2-d8c4-4da5-b7bb-6a8e76daaebe",
+     "name": "Akun",
+     "transform": {
+      "x": 72,
+      "y": 1254,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 420,
+      "height": 44
+     },
+     "opacity": 1,
+     "data": {
+      "carousely": {
+       "field": {
+        "kind": "text",
+        "mode": "static"
+       },
+       "role": "lainnya"
+      }
+     },
+     "type": "text",
+     "box": {
+      "mode": "fixed",
+      "width": 420,
+      "height": 44,
+      "autoFit": {
+       "enabled": false,
+       "min": 24,
+       "max": 30
+      },
+      "verticalAlign": "top"
+     },
+     "content": [
+      {
+       "runs": [
+        {
+         "text": "@kopisenja.id",
+         "style": {
+          "fontFamily": "Inter",
+          "fontStyle": "Regular",
+          "fontSize": 30,
+          "axes": {
+           "wght": 600
+          },
+          "fill": {
+           "type": "solid",
+           "color": {
+            "srgb": {
+             "r": 0.2431,
+             "g": 0.2902,
+             "b": 0.1333,
+             "a": 1.0
+            }
+           }
+          }
+         }
+        }
+       ],
+       "style": {
+        "align": "left",
+        "direction": "auto",
+        "lineHeight": 1.25
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "assets": [],
+ "fonts": [
+  {
+   "family": "Inter"
+  },
+  {
+   "family": "Plus Jakarta Sans"
+  }
+ ],
+ "meta": {
+  "caption": {
+   "mode": "ai",
+   "prompt": "Caption panduan: janji manfaat, ringkas tiap poin dalam 1 baris, ajakan simpan, 3-5 hashtag."
+  }
+ }
+}
