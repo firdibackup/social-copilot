@@ -7,7 +7,7 @@ import { useLocale, useTranslations } from 'next-intl'
 import { ArrowLeft, LoaderCircle, RefreshCw, SlidersHorizontal } from 'lucide-react'
 import Link from 'next/link'
 import dynamic from 'next/dynamic'
-import { useRouter } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react'
 import { confirmDialog } from '@/components/confirm-dialog'
 import { InstagramIcon } from '@/components/instagram-icon'
@@ -184,9 +184,10 @@ export function ContentEditor({
   const scope = useEditorScope()
   const [requestKey, setRequestKey] = useState('')
   const [threadsFooter, setThreadsFooter] = useState<HTMLElement | null>(null)
-  /** A post keeps the day, slot and tab it was opened with. */
-  const openPost = (id: string) => {
+  /** A post keeps the day, slot and tab it was opened with; `desain` names a slide to open in Edit desain. */
+  const openPost = (id: string, desain?: string) => {
     const params = new URLSearchParams({ id })
+    if (desain) params.set('desain', desain)
     if (day) params.set('tanggal', day)
     if (slotParam) params.set('slot', slotParam)
     if (platform === 'threads') params.set('platform', 'threads')
@@ -440,8 +441,16 @@ export function ContentEditor({
     const index = media.findIndex((item) => item.assetId === assetId)
     return index < 0 ? null : { media: media[index], number: index + 1 }
   }
-  // A slide a template just added in Edit desain: the editor moves to it once the refreshed post lists it.
-  const [pendingSlide, setPendingSlide] = useState<string | null>(null)
+  // A slide a template just made: Edit desain opens on it once the post lists it. A new draft names it in the URL
+  // (`?desain=`), which outlives the remount, or the reload, that opening the new post brings.
+  const desainParam = useSearchParams().get('desain')
+  const [pendingSlide, setPendingSlide] = useState<string | null>(post ? desainParam : null)
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    if (!layerSlide || params.get('desain') !== layerSlide) return
+    params.delete('desain')
+    window.history.replaceState(null, '', `/buat?${params}`)
+  }, [layerSlide])
   if (pendingSlide && media.some((item) => item.assetId === pendingSlide)) {
     setPendingSlide(null)
     setLayerSlide(pendingSlide)
@@ -966,8 +975,7 @@ export function ContentEditor({
                       >
                          {t('message52')} </button>
                       {platform === 'instagram' && <TemplateStart onError={storageFull} onCreated={(postId, assetIds) => {
-                        openPost(postId)
-                        setPendingSlide(assetIds[0])
+                        openPost(postId, assetIds[0])
                       }} />}
                     </span>
                   )}
