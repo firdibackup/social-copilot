@@ -12,10 +12,16 @@ import { copyTemplateSetAction } from '@/app/(app)/buat/canvas-template-actions'
 import { previewImageUrl, setPreview, uploadSetPhotos } from '@/app/(app)/buat/design-editor/template-photos'
 
 const familyOf = (name: string) => fontFamilyOf(name) ?? 'sans-serif'
-/** One page drawn with the editor's own renderer, so the gallery shows exactly what opens. */
-function SetPage({ doc, index, width, className = '' }: { doc: DesignDoc; index: number; width: number; className?: string }) {
+/**
+ * One page drawn with the editor's own renderer, so the gallery shows exactly what opens. It pulses while the photos
+ * and fonts load and says so when drawing fails; `retry` adds a button for that (not inside a card, which is a button).
+ */
+function SetPage({ doc, index, width, className = '', retry = false }: { doc: DesignDoc; index: number; width: number; className?: string; retry?: boolean }) {
+  const t = useTranslations('editor.designEditor')
   const ref = useRef<HTMLCanvasElement>(null)
   const page = doc.pages[index]
+  const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading')
+  const [attempt, setAttempt] = useState(0)
   useEffect(() => {
     let live = true
     void renderDesignCanvas(doc, index, familyOf, width / page.width, previewImageUrl).then(image => {
@@ -24,11 +30,19 @@ function SetPage({ doc, index, width, className = '' }: { doc: DesignDoc; index:
       target.width = image.width
       target.height = image.height
       target.getContext('2d')?.drawImage(image, 0, 0)
-    }).catch(() => undefined)
+      setState('ready')
+    }).catch(() => { if (live) setState('failed') })
     return () => { live = false }
-  }, [doc, index, page.width, width])
-  return <canvas ref={ref} aria-hidden="true" className={`w-full rounded-xl bg-zinc-100 ${className}`}
-    style={{ aspectRatio: `${page.width} / ${page.height}` }} />
+  }, [doc, index, page.width, width, attempt])
+  return <span className="relative block">
+    <canvas ref={ref} aria-hidden="true" className={`block w-full rounded-xl bg-zinc-100 ${state === 'loading' ? 'animate-pulse' : ''} ${className}`}
+      style={{ aspectRatio: `${page.width} / ${page.height}` }} />
+    {state === 'failed' && <span role="status" className="absolute inset-0 flex flex-col items-center justify-center gap-2 rounded-xl bg-zinc-100 p-3 text-center text-xs text-ink-muted">
+      {t('previewFailed')}
+      {retry && <button type="button" onClick={() => { setState('loading'); setAttempt(value => value + 1) }}
+        className="rounded-lg border border-hairline bg-white px-3 py-1 font-medium text-ink hover:border-accent">{t('retry')}</button>}
+    </span>}
+  </span>
 }
 
 /** Built-in multi-page sets; a card opens every page, and "Pakai template" saves a copy and opens it in the editor. */
@@ -98,7 +112,7 @@ export function TemplateGallery() {
         </div>
         <ol aria-label={t('setPreview', { name: open.name[locale] })} className="flex snap-x gap-3 overflow-x-auto pb-2">
           {open.doc.pages.map((page, index) => <li key={page.id} className="w-52 shrink-0 snap-start">
-            <SetPage doc={setPreview(open)} index={index} width={416} />
+            <SetPage doc={setPreview(open)} index={index} width={416} retry />
             <span className="mt-1 block text-center text-xs text-ink-muted">{t('setSlide', { number: index + 1, total: open.doc.pages.length })}</span>
           </li>)}
         </ol>
