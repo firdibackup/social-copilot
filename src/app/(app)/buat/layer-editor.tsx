@@ -52,6 +52,7 @@ import { DashIcon, ShapeMenu } from './layer-editor-shapes'
 import { copiedLayer, copyLayer, isTyping, pasteCopied, shortcutFor } from './layer-editor-shortcuts'
 import { Thumbnail } from './thumbnail'
 import { serializeLayerDraft } from '@/lib/layer-draft'
+import { EFFECT_DEFAULTS, EFFECT_LIMITS, FADE_DIRECTIONS, fadeDirection, withEffect, type Effect, type EffectKind, type FadeDirection } from '@/lib/effects'
 
 interface Loaded {
   baseAssetId: string
@@ -1851,6 +1852,7 @@ function LayerPanel({
               />
               <span aria-hidden="true" className="relative h-6 w-10 shrink-0 rounded-full bg-zinc-200 transition-colors peer-checked:bg-accent peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent after:absolute after:top-0.5 after:left-0.5 after:size-5 after:rounded-full after:bg-white after:shadow-sm after:transition-transform peer-checked:after:translate-x-4" />
             </label>
+            <LayerEffects layer={layer} onChange={onChange} />
           </Group>
         </>
       )}
@@ -1948,6 +1950,8 @@ function LayerPanel({
             }, key)} />
         </Group>
       )}
+
+      {layer.kind !== 'text' && <Group title={t('groups.effects')}><LayerEffects layer={layer} onChange={onChange} /></Group>}
 
       <div>
         <span className={LABEL}>{t('order')}</span>
@@ -2068,6 +2072,61 @@ function ImageAdjustFields({ value, onChange }: { value: ImageAdjust; onChange: 
         value={value.blur} display={`${value.blur}px`} onChange={(n) => onChange({ ...value, blur: n }, 'adjust-blur')} />
     </div>
   )
+}
+
+/**
+ * Blur and fade for every layer, glass (blur behind) for closed outlines, and a drop shadow for all but text, which
+ * keeps its own soft shadow switch. Each slider drag is one undo step per effect.
+ */
+function LayerEffects({ layer, onChange }: { layer: Layer; onChange: LayerPanelProps['onChange'] }) {
+  const t = useTranslations('editor.designEditor')
+  const shadowLabel = useTranslations('editor.layerEditor')('shadow')
+  const effects = layer.effects ?? []
+  const find = <K extends EffectKind>(kind: K) => effects.find((effect): effect is Extract<Effect, { kind: K }> => effect.kind === kind)
+  const set = (kind: EffectKind, next: Effect | null, key?: string) => onChange((current) => {
+    const list = withEffect(current.effects ?? [], kind, next)
+    const updated = { ...current, effects: list } as Layer
+    if (!list.length) delete updated.effects
+    return updated
+  }, key)
+  const closed = layer.kind === 'frame' || (layer.kind === 'shape' && !isLineKind(layer.shape)) || (layer.kind === 'path' && layer.closed)
+  const kinds: (keyof typeof EFFECT_DEFAULTS)[] = ['blur', ...(closed ? ['backdropBlur' as const] : []), 'fade', ...(layer.kind === 'text' ? [] : ['shadow' as const])]
+  const labels = { blur: t('effectBlur'), backdropBlur: t('effectBackdrop'), fade: t('effectFade'), shadow: shadowLabel }
+  const percent = (n: number) => `${Math.round(n * 100)}%`
+  const blur = find('blur')
+  const backdrop = find('backdropBlur')
+  const fade = find('fade')
+  const shadow = find('shadow')
+  return <div className="min-w-0 space-y-3">
+    {kinds.map((kind) => <div key={kind} className="min-w-0 space-y-2">
+      <Switch label={labels[kind]} checked={Boolean(find(kind))} onChange={(on) => set(kind, on ? structuredClone(EFFECT_DEFAULTS[kind]) as Effect : null)} />
+      {kind === 'blur' && blur && <Slider id="effect-blur" label={t('blurRadius')} min={0} max={EFFECT_LIMITS.blur.max} step={1} value={blur.radius}
+        display={`${blur.radius}px`} onChange={(radius) => set('blur', { ...blur, radius }, 'effect-blur')} />}
+      {kind === 'backdropBlur' && (backdrop
+        ? <Slider id="effect-backdrop" label={t('blurRadius')} min={0} max={EFFECT_LIMITS.blur.max} step={1} value={backdrop.radius}
+          display={`${backdrop.radius}px`} onChange={(radius) => set('backdropBlur', { ...backdrop, radius }, 'effect-backdrop')} />
+        : <p className="text-[11px] leading-relaxed text-ink-soft">{t('effectBackdropHint')}</p>)}
+      {kind === 'fade' && fade && <>
+        <div role="group" aria-label={t('fadeDirection')} className="grid grid-cols-5 gap-1">
+          {(Object.keys(FADE_DIRECTIONS) as FadeDirection[]).map((direction) => <button key={direction} type="button"
+            aria-pressed={fadeDirection(fade) === direction} onClick={() => set('fade', { ...fade, ...FADE_DIRECTIONS[direction] })}
+            className="min-h-9 rounded-md border border-hairline px-1 text-[11px] text-ink hover:bg-zinc-50 aria-pressed:border-accent aria-pressed:bg-accent-soft aria-pressed:text-accent">
+            {t(`fadeDirections.${direction}`)}</button>)}
+        </div>
+        {/* start < end always holds: each slider stops 5% short of the other. */}
+        <Slider id="effect-fade-start" label={t('fadeStart')} min={0} max={Math.max(0, Math.round(fade.end * 100) - 5)} step={1}
+          value={Math.round(fade.start * 100)} display={percent(fade.start)} onChange={(value) => set('fade', { ...fade, start: value / 100 }, 'effect-fade-start')} />
+        <Slider id="effect-fade-end" label={t('fadeEnd')} min={Math.min(100, Math.round(fade.start * 100) + 5)} max={100} step={1}
+          value={Math.round(fade.end * 100)} display={percent(fade.end)} onChange={(value) => set('fade', { ...fade, end: value / 100 }, 'effect-fade-end')} />
+      </>}
+      {kind === 'shadow' && shadow && <>
+        <Slider id="effect-shadow-blur" label={t('blurRadius')} min={0} max={120} step={1} value={shadow.blur}
+          display={`${shadow.blur}px`} onChange={(value) => set('shadow', { ...shadow, blur: value }, 'effect-shadow-blur')} />
+        <Slider id="effect-shadow-opacity" label={t('shadowOpacity')} min={0} max={100} step={1} value={Math.round(shadow.opacity * 100)}
+          display={percent(shadow.opacity)} onChange={(value) => set('shadow', { ...shadow, opacity: value / 100 }, 'effect-shadow-opacity')} />
+      </>}
+    </div>)}
+  </div>
 }
 
 function OpacitySlider({ value, onChange }: { value: number; onChange: (value: number) => void }) {

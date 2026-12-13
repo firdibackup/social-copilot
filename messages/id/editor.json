@@ -1303,6 +1303,7 @@
       "right": "Kanan",
       "center": "Tengah"
     },
+    "shadowOpacity": "Kepekatan bayangan",
     "fadeStart": "Mulai pudar",
     "fadeEnd": "Hilang penuh",
     "slideSection": "Slide",

@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { useTranslations } from 'next-intl'
 import { ChevronDown, Sparkles, TriangleAlert } from 'lucide-react'
 import { inspectCaption } from '@/lib/caption'
+import { EFFECT_DEFAULTS, FADE_DIRECTIONS, fadeDirection, withEffect, type FadeDirection } from '@/lib/effects'
 import { canBackdropBlur, EFFECT_LIMITS, walkNodes, type DesignDoc, type DesignNode, type DesignPage, type Effect, type EffectKind,
   type TextNode } from '@/lib/design-doc'
 import { FIELD_PROMPT_LIMIT, fieldMaxChars, type FieldConfig } from '@/lib/design-fields'
@@ -126,20 +127,6 @@ function FieldSection({ node, editingText, onDoneEditing, onEdit }: { node: Desi
   </Section>
 }
 
-type FadeDirection = 'top' | 'bottom' | 'left' | 'right' | 'center'
-/** Each direction is where the node fades out to, as a Paint angle (0 = right, 90 = down), or radial for the edges. */
-const FADE_DIRECTIONS: Record<FadeDirection, { type: 'linear' | 'radial'; angle: number }> = {
-  top: { type: 'linear', angle: 270 }, bottom: { type: 'linear', angle: 90 }, left: { type: 'linear', angle: 180 },
-  right: { type: 'linear', angle: 0 }, center: { type: 'radial', angle: 0 },
-}
-const fadeDirection = (fade: Extract<Effect, { kind: 'fade' }>): FadeDirection => fade.type === 'radial' ? 'center'
-  : (Object.keys(FADE_DIRECTIONS) as FadeDirection[]).find(key => key !== 'center' && FADE_DIRECTIONS[key].angle === ((fade.angle % 360) + 360) % 360) ?? 'bottom'
-const EFFECT_DEFAULTS = {
-  blur: { kind: 'blur', radius: 8 },
-  backdropBlur: { kind: 'backdropBlur', radius: 24 },
-  fade: { kind: 'fade', ...FADE_DIRECTIONS.bottom, start: 0.5, end: 1 },
-} as const satisfies Record<'blur' | 'backdropBlur' | 'fade', Effect>
-
 function Slider({ label, value, min, max, step = 1, display, disabled, onChange }: { label: string; value: number; min: number; max: number
   step?: number; display: string; disabled: boolean; onChange: (value: number) => void }) {
   const id = useId()
@@ -162,12 +149,9 @@ function EffectsSection({ node, onEdit }: { node: DesignNode; onEdit: (nodeId: s
   const find = <K extends EffectKind>(kind: K) => effects.find((effect): effect is Extract<Effect, { kind: K }> => effect.kind === kind)
   // One effect per kind: replacing keeps the others (a migrated shadow included) and their order.
   const set = (kind: EffectKind, next: Effect | null) => {
-    const kept = effects.filter(effect => effect.kind !== kind)
-    const at = effects.findIndex(effect => effect.kind === kind)
-    const list = next ? (at < 0 ? [...kept, next] : [...kept.slice(0, at), next, ...kept.slice(at)]) : kept
-    onEdit(node.id, { effects: list })
+    onEdit(node.id, { effects: withEffect(effects, kind, next) })
   }
-  const toggle = (kind: keyof typeof EFFECT_DEFAULTS, label: string) =>
+  const toggle = (kind: 'blur' | 'backdropBlur' | 'fade', label: string) =>
     <label className="flex items-center justify-between gap-2 text-xs font-medium text-ink">{label}
       <input type="checkbox" role="switch" checked={!!find(kind)} disabled={disabled}
         onChange={event => set(kind, event.target.checked ? { ...EFFECT_DEFAULTS[kind] } : null)} className="size-4 accent-accent" />

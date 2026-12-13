@@ -1303,6 +1303,7 @@
       "right": "Right",
       "center": "Edges"
     },
+    "shadowOpacity": "Shadow strength",
     "fadeStart": "Fade starts",
     "fadeEnd": "Fully gone",
     "slideSection": "Page",

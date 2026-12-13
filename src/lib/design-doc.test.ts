@@ -258,3 +258,18 @@ describe('frame migration', () => {
     expect(designAssetIds(migrateLayerDoc({ v: 1, width: 1080, height: 1350, layers: [{ ...frame, assetId: id(9) }] }, one, id(6)))).toContain(id(9))
   })
 })
+
+describe('layer effects in the migrated design', () => {
+  it('carries a layer\'s effects to its node and keeps the text shadow toggle beside them', () => {
+    const fade = { kind: 'fade' as const, type: 'linear' as const, angle: 90, start: 0.4, end: 1 }
+    const legacyDoc = { v: 1 as const, width: 1080, height: 1350, layers: [
+      { id: 't1', kind: 'text' as const, x: 0, y: 0, w: 500, h: 100, text: 'Halo', font: 'Inter' as const, size: 50, weight: 700 as const,
+        color: '#FFFFFF', align: 'left' as const, lineHeight: 1.2, shadow: true, effects: [{ kind: 'blur' as const, radius: 2 }] },
+      { id: 's1', kind: 'shape' as const, shape: 'rect' as const, x: 0, y: 0, w: 100, h: 100, color: '#FFFFFF', radius: 0, strokeColor: '#000000', strokeWidth: 0, effects: [fade] },
+    ] }
+    const design = migrateLayerDoc(legacyDoc, { id: id(1), pageId: id(2), nodeIds: [id(3), id(4)] }, id(6))
+    const [textNode, shapeNode] = design.pages[0].children
+    expect(textNode.effects?.map((effect) => effect.kind)).toEqual(['blur', 'shadow'])
+    expect(shapeNode.effects).toEqual([fade])
+  })
+})
