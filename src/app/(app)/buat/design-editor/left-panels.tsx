@@ -4,7 +4,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import { ArrowRight, Circle, Eye, EyeOff, ImagePlus, Lock, LockOpen, Minus, Plus, RectangleHorizontal, Square, Triangle, Type } from 'lucide-react'
 import { fontFamilyOf } from '@/components/font-previews'
-import { TEMPLATE_SETS } from '@/content/templates'
+import { TEMPLATE_SETS, withPhotos } from '@/content/templates'
+import { previewImageUrl, setPreview, uploadSetPhotos } from './template-photos'
 import type { CanvasTemplateSummary } from '@/lib/canvas-templates'
 import type { DesignDoc, DesignNode, DesignPage, ShapeNode } from '@/lib/design-doc'
 import { renderDesignCanvas } from '@/lib/design-browser'
@@ -41,13 +42,13 @@ export function LeftPanel(props: Props) {
 }
 
 /** A rendered thumbnail of a page, drawn once with the same renderer as the canvas. */
-function PageThumb({ page, className = '' }: { page: DesignPage; className?: string }) {
+function PageThumb({ page, className = '', imageUrl }: { page: DesignPage; className?: string; imageUrl?: (id: string) => string }) {
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
     let live = true
     const doc: DesignDoc = { format: 'carousely.design', schemaVersion: 1, id: page.id, title: '', unit: 'px', dpi: 96, pages: [page], assets: [], fonts: [], meta: {} }
     const scale = 220 / page.width
-    void renderDesignCanvas(doc, 0, familyOf, scale).then(image => {
+    void renderDesignCanvas(doc, 0, familyOf, scale, imageUrl).then(image => {
       const target = ref.current
       if (!live || !target) return
       target.width = image.width
@@ -55,7 +56,7 @@ function PageThumb({ page, className = '' }: { page: DesignPage; className?: str
       target.getContext('2d')?.drawImage(image, 0, 0)
     }).catch(() => undefined)
     return () => { live = false }
-  }, [page])
+  }, [page, imageUrl])
   return <canvas ref={ref} className={`w-full rounded-lg bg-zinc-100 ${className}`} style={{ aspectRatio: `${page.width} / ${page.height}` }} />
 }
 
@@ -97,8 +98,12 @@ function TemplatesPanel({ page, onInsertPages, onError }: Props) {
     <p className={HEADING}>{t('templateSets')}</p>
     <div className="grid grid-cols-2 gap-2 px-4 pb-3">
       {TEMPLATE_SETS.map(set => <button key={set.slug} type="button" className="group text-left text-[11px] text-ink-muted"
-        onClick={() => onInsertPages(set.doc.pages.map(source => clonePage(source)), replace)}>
-        <PageThumb page={set.doc.pages[0]} className="ring-accent group-hover:ring-2" />
+        onClick={async () => {
+          const uploaded = await uploadSetPhotos(set).catch(() => ({ error: t('loadFailed') }))
+          if ('error' in uploaded) { onError(uploaded.error); return }
+          onInsertPages(withPhotos(set, photo => uploaded.photos[photo]).pages.map(source => clonePage(source)), replace)
+        }}>
+        <PageThumb page={setPreview(set).pages[0]} imageUrl={previewImageUrl} className="ring-accent group-hover:ring-2" />
         <span className="mt-1 line-clamp-1 group-hover:text-ink">{set.name[locale === 'en' ? 'en' : 'id']} · {t('setPages', { count: set.doc.pages.length })}</span>
       </button>)}
     </div>

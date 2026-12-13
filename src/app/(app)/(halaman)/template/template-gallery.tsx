@@ -9,16 +9,16 @@ import { TEMPLATE_SETS, type TemplateSet } from '@/content/templates'
 import { renderDesignCanvas } from '@/lib/design-browser'
 import type { DesignDoc } from '@/lib/design-doc'
 import { copyTemplateSetAction } from '@/app/(app)/buat/canvas-template-actions'
+import { previewImageUrl, setPreview, uploadSetPhotos } from '@/app/(app)/buat/design-editor/template-photos'
 
 const familyOf = (name: string) => fontFamilyOf(name) ?? 'sans-serif'
-
 /** One page drawn with the editor's own renderer, so the gallery shows exactly what opens. */
 function SetPage({ doc, index, width, className = '' }: { doc: DesignDoc; index: number; width: number; className?: string }) {
   const ref = useRef<HTMLCanvasElement>(null)
   const page = doc.pages[index]
   useEffect(() => {
     let live = true
-    void renderDesignCanvas(doc, index, familyOf, width / page.width).then(image => {
+    void renderDesignCanvas(doc, index, familyOf, width / page.width, previewImageUrl).then(image => {
       const target = ref.current
       if (!live || !target) return
       target.width = image.width
@@ -49,7 +49,18 @@ export function TemplateGallery() {
 
   function use(set: TemplateSet) {
     startTransition(async () => {
-      const result = await copyTemplateSetAction(set.slug).catch(() => ({ error: t('loadFailed') }))
+      const result = await (async () => {
+        const uploaded = await uploadSetPhotos(set)
+        if ('error' in uploaded) return uploaded
+        // The first page as "Template saya" shows it; the demo photos look the same as the owner's copies of them.
+        const image = await renderDesignCanvas(setPreview(set), 0, familyOf, 0.5, previewImageUrl)
+        const blob = await new Promise<Blob>((resolve, reject) => image.toBlob(value => value ? resolve(value) : reject(new Error('export')), 'image/jpeg', 0.85))
+        const form = new FormData()
+        form.set('slug', set.slug)
+        form.set('photos', JSON.stringify(uploaded.photos))
+        form.set('file', blob, 'template.jpg')
+        return copyTemplateSetAction(form)
+      })().catch(() => ({ error: t('loadFailed') }))
       if ('error' in result) { setError(result.error); return }
       // Next keeps this page mounted (hidden) after navigating; a modal dialog left open would make the editor inert.
       dialog.current?.close()
@@ -68,7 +79,7 @@ export function TemplateGallery() {
         <button type="button" onClick={() => show(set)} aria-haspopup="dialog"
           className="group block w-full rounded-xl text-left text-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent">
           <span className="relative block">
-            <SetPage doc={set.doc} index={0} width={320} className="ring-accent group-hover:ring-2" />
+            <SetPage doc={setPreview(set)} index={0} width={320} className="ring-accent group-hover:ring-2" />
             <span className="absolute top-2 right-2 rounded-full bg-black/60 px-2 py-0.5 text-[11px] font-medium text-white tabular-nums">
               {t('setPages', { count: set.doc.pages.length })}</span>
           </span>
@@ -91,7 +102,7 @@ export function TemplateGallery() {
         </div>
         <ol aria-label={t('setPreview', { name: open.name[locale] })} className="flex snap-x gap-3 overflow-x-auto pb-2">
           {open.doc.pages.map((page, index) => <li key={page.id} className="w-52 shrink-0 snap-start">
-            <SetPage doc={open.doc} index={index} width={416} />
+            <SetPage doc={setPreview(open)} index={index} width={416} />
             <span className="mt-1 block text-center text-xs text-ink-muted">{t('setSlide', { number: index + 1, total: open.doc.pages.length })}</span>
           </li>)}
         </ol>

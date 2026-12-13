@@ -4,7 +4,7 @@ import { archiveCanvasTemplate, CanvasTemplateError, getCanvasTemplate, saveCanv
 import { migrateLayerDoc } from '@/lib/design-doc'
 import { getPost } from '@/lib/posts'
 import { assetSizes, deleteUnused, getSlideLayers } from '@/lib/slide-layers'
-import { TEMPLATE_SETS } from '@/content/templates'
+import { setPhotos, TEMPLATE_SETS } from '@/content/templates'
 import { walkNodes } from '@/lib/design-doc'
 import { copyTemplateSetAction, getCanvasTemplateAction, manageCanvasTemplateAction, saveSlideTemplateAction, saveTemplateDocumentAction } from './canvas-template-actions'
 
@@ -161,11 +161,21 @@ it('copies versioned drafts for other slides and refuses stale, foreign and dupl
   expect(createAsset).not.toHaveBeenCalled()
 })
 
+function copyForm(slug: string, photos: unknown) {
+  const value = new FormData()
+  value.set('slug', slug)
+  value.set('photos', JSON.stringify(photos))
+  value.set('file', new Blob(['preview']))
+  return value
+}
+const withSlots = TEMPLATE_SETS.find(set => setPhotos(set).length > 0)!
+const uploads = (set: typeof withSlots) => Object.fromEntries(setPhotos(set).map((photo, index) => [photo, id(50 + index)]))
+
 it('copies a template set into the active account with fresh ids for every page and node', async () => {
   const set = TEMPLATE_SETS[0]
-  expect(await copyTemplateSetAction(set.slug)).toEqual({ id: id(4) })
+  expect(await copyTemplateSetAction(copyForm(set.slug, uploads(set)))).toEqual({ id: id(4) })
   const [user, account, input] = vi.mocked(saveCanvasTemplate).mock.calls[0]
-  expect([user, account, input.expectedVersion, input.previewAssetId, input.name]).toEqual(['user', 'account', null, null, set.name.id])
+  expect([user, account, input.expectedVersion, input.previewAssetId, input.name]).toEqual(['user', 'account', null, id(3), set.name.id])
   expect(input.id).toBe(input.doc.id)
   const before = new Set([set.doc.id, ...set.doc.pages.flatMap(page => [page.id, ...walkNodes(page.children).map(node => node.id)])])
   const after = [input.doc.id, ...input.doc.pages.flatMap(page => [page.id, ...walkNodes(page.children).map(node => node.id)])]
@@ -175,7 +185,32 @@ it('copies a template set into the active account with fresh ids for every page 
   expect(input.doc.meta).toEqual(set.doc.meta)
 })
 
-it('refuses unknown template sets without saving', async () => {
-  for (const slug of ['nope', '', '../tips-bernomor', 42 as never]) expect(await copyTemplateSetAction(slug)).toEqual({ error: 'invalid' })
+it('fills every photo slot with the owner\'s copy of its demo photo and keeps the slot\'s effects', async () => {
+  const assets = uploads(withSlots)
+  expect(await copyTemplateSetAction(copyForm(withSlots.slug, assets))).toEqual({ id: id(4) })
+  const input = vi.mocked(saveCanvasTemplate).mock.calls[0][2]
+  const source = withSlots.doc.pages.flatMap(page => walkNodes(page.children))
+  const copied = input.doc.pages.flatMap(page => walkNodes(page.children))
+  source.forEach((node, index) => {
+    const photo = withSlots.photos[node.id]
+    const copy = copied[index]
+    if (!photo) return expect(copy.type === 'shape' || copy.type === 'image' ? copy.fill : null).toEqual(node.type === 'shape' || node.type === 'image' ? node.fill : null)
+    expect(copy).toMatchObject({ type: 'shape', fill: { type: 'image', assetId: assets[photo], fit: 'cover' }, data: { carousely: { role: 'photo' } } })
+    expect(copy.effects).toEqual(node.effects)
+  })
+  expect(input.doc.assets.map(asset => asset.id).sort()).toEqual([...new Set(Object.values(assets))].sort())
+})
+
+it('refuses unknown sets, missing or foreign photo maps, and images from another account', async () => {
+  for (const slug of ['nope', '', '../tips-bernomor']) expect(await copyTemplateSetAction(copyForm(slug, {}))).toEqual({ error: 'invalid' })
+  const assets = uploads(withSlots)
+  const [first] = setPhotos(withSlots)
+  for (const photos of [{}, null, [], 'x', { ...assets, [first]: 'not-a-uuid' }, { ...assets, extra: id(9) }]) {
+    expect(await copyTemplateSetAction(copyForm(withSlots.slug, photos))).toEqual({ error: 'invalid' })
+  }
   expect(saveCanvasTemplate).not.toHaveBeenCalled()
+  expect(createAsset).not.toHaveBeenCalled()
+  vi.mocked(saveCanvasTemplate).mockRejectedValueOnce(new CanvasTemplateError('invalid_media'))
+  expect(await copyTemplateSetAction(copyForm(withSlots.slug, assets))).toEqual({ error: 'invalid' })
+  expect(deleteUnused).toHaveBeenCalledWith('user', [id(3)])
 })

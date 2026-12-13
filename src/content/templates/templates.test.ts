@@ -1,9 +1,9 @@
-import { readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { designAssetIds, parseDesignDoc, walkNodes } from '@/lib/design-doc'
 import { isFontName } from '@/lib/layer-doc'
-import { TEMPLATE_SETS } from '.'
+import { DEMO_PHOTOS, demoPhotoUrl, TEMPLATE_SETS } from '.'
 
 const dir = fileURLToPath(new URL('.', import.meta.url))
 const files = readdirSync(dir).filter(file => file.endsWith('.json'))
@@ -35,5 +35,14 @@ describe('template sets', () => {
     for (const set of TEMPLATE_SETS) for (const text of [set.name.id, set.name.en, set.description.id, set.description.en]) {
       expect(text.trim().length).toBeGreaterThan(0)
     }
+  })
+
+  it('maps demo photos only onto photo slots, and every demo photo ships as a file', () => {
+    for (const set of TEMPLATE_SETS) {
+      const slots = new Set(set.doc.pages.flatMap(page => walkNodes(page.children))
+        .filter(node => node.type === 'shape' && node.kind === 'rect' && node.data?.carousely?.role === 'photo').map(node => node.id))
+      for (const id of Object.keys(set.photos)) expect(slots.has(id), `${set.slug}: ${id}`).toBe(true)
+    }
+    for (const photo of DEMO_PHOTOS) expect(existsSync(fileURLToPath(new URL(`../../../public${demoPhotoUrl(photo)}`, import.meta.url))), photo).toBe(true)
   })
 })

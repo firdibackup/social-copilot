@@ -2,7 +2,7 @@
 
 import { randomUUID } from 'node:crypto'
 import { getLocale, getTranslations } from 'next-intl/server'
-import { templateSet } from '@/content/templates'
+import { setPhotos, templateSet, withPhotos } from '@/content/templates'
 import { createAsset, InvalidImageError } from '@/lib/assets'
 import { requireAccount } from '@/lib/auth'
 import { archiveCanvasTemplate, CanvasTemplateError, getCanvasTemplate, listCanvasTemplates, saveCanvasTemplate } from '@/lib/canvas-templates'
@@ -43,20 +43,40 @@ export async function createCanvasTemplateAction(input: { name: string; starterI
   }
 }
 
-/** "Pakai template": a saved copy of a built-in set, every page with fresh ids, ready to open in the editor. */
-export async function copyTemplateSetAction(slug: string): Promise<{ id: string } | { error: string }> {
+/**
+ * "Pakai template": a saved copy of a built-in set, every page with fresh ids, ready to open in the editor. FormData:
+ * `slug`; `photos`, JSON mapping each demo photo the set uses to the owner's uploaded copy of it
+ * (uploadLayerImageAction), so the slots open filled; and `file`, a JPEG of the first page for "Template saya".
+ * saveCanvasTemplate checks that the images are the account's.
+ */
+export async function copyTemplateSetAction(form: FormData): Promise<{ id: string } | { error: string }> {
   const { userId, accountId } = await requireAccount()
   const t = await getTranslations('editor.layerActions')
+  const locale = await getLocale()
+  const slug = form.get('slug')
   const set = typeof slug === 'string' ? templateSet(slug) : null
-  if (!set) return { error: t('invalid') }
-  const name = set.name[await getLocale() === 'en' ? 'en' : 'id']
-  const doc: DesignDoc = { ...structuredClone(set.doc), id: randomUUID(), title: name,
-    pages: set.doc.pages.map(page => clonePage(page, randomUUID)) }
+  const file = form.get('file')
+  if (!set || !(file instanceof Blob)) return { error: t('invalid') }
+  let assets: unknown
+  try { assets = JSON.parse(String(form.get('photos'))) } catch { return { error: t('invalid') } }
+  const needed = setPhotos(set)
+  if (typeof assets !== 'object' || assets === null || Array.isArray(assets) || Object.keys(assets).length !== needed.length
+    || needed.some(photo => !isUuid((assets as Record<string, unknown>)[photo]))) return { error: t('invalid') }
+  const source = withPhotos(set, photo => (assets as Record<string, string>)[photo])
+  const name = set.name[locale === 'en' ? 'en' : 'id']
+  const doc: DesignDoc = { ...source, id: randomUUID(), title: name, pages: source.pages.map(page => clonePage(page, randomUUID)) }
   if ('error' in parseDesignDoc(doc)) return { error: t('badDoc') }
+  let previewId: string | null = null
   try {
-    const saved = await saveCanvasTemplate(userId, accountId, { id: doc.id, name, doc, previewAssetId: null, expectedVersion: null })
+    const first = doc.pages[0]
+    const preview = await createAsset(userId, file, first.width, first.height, { accountId, origin: 'ai', locale })
+    previewId = preview.id
+    const saved = await saveCanvasTemplate(userId, accountId, { id: doc.id, name, doc, previewAssetId: preview.id, expectedVersion: null })
     return { id: saved.id }
   } catch (error) {
+    if (previewId) await deleteUnused(userId, [previewId])
+    if (error instanceof StorageFullError || error instanceof FileTooLargeError || error instanceof InvalidImageError) return { error: error.message }
+    if (error instanceof CanvasTemplateError && error.code === 'invalid_media') return { error: t('invalid') }
     console.error('[template] gagal memakai set:', describeError(error))
     return { error: t('saveFailed') }
   }
