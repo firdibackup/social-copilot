@@ -168,6 +168,7 @@
     "message8": "No posts yet. Start with an idea below, or write your own topic.",
     "message9": "Ideas",
     "generating": "generating",
+    "trendIdeas": "Ideas from news, trends & sales moments",
     "emptyIdeas": "Choose Find ideas: Mimo creates 5 complete ideas with scripts from your Brand.",
     "scriptReady": "Script ready · {count, plural, one {# slide} other {# slides}}"
   },

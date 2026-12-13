@@ -6,6 +6,6 @@ export const INDEXABLE_PATHS = ['/', '/fitur', '/harga', '/panduan', '/blog', '/
 
 /** Private areas kept out of search. /masuk and /daftar stay crawlable so their noindex tag is seen. */
 export const PRIVATE_PATHS = [
-  '/api/', '/auth/', '/mulai', '/langganan', '/admin', '/buat', '/mimo', '/kalender', '/analitik',
+  '/api/', '/auth/', '/mulai', '/langganan', '/admin', '/buat', '/ide', '/mimo', '/kalender', '/analitik',
   '/aset', '/balasan', '/brand', '/pengaturan',
 ] as const

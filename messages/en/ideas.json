@@ -1,0 +1,159 @@
+{
+  "page": {
+    "title": "Content Ideas",
+    "description": "The latest news & trends picked by AI, each with an angle for your business. Tap Make a carousel and its script is written in Create.",
+    "updated": "Updated {time}",
+    "updatedNever": "Not updated yet",
+    "loading": "Loading content ideas…",
+    "loadFailed": "Trend ideas couldn't load: {error}"
+  },
+  "moments": {
+    "heading": "Upcoming sales moments",
+    "inDays": "{days, plural, =0 {Today} =1 {Tomorrow} other {In # days}} · {date}",
+    "approximate": "estimate",
+    "open": "Make a carousel: {prompt}"
+  },
+  "moment": {
+    "newYear": {
+      "name": "New Year",
+      "prompt": "Carousel with New Year resolutions & an early-year promo for customers"
+    },
+    "promo11": {
+      "name": "1.1 Sale",
+      "prompt": "Carousel for a 1.1 sale that gets customers to check out"
+    },
+    "valentine": {
+      "name": "Valentine's Day",
+      "prompt": "Carousel with Valentine's gift ideas & a promo for customers"
+    },
+    "womensDay": {
+      "name": "International Women's Day",
+      "prompt": "Carousel celebrating the women behind the business & loyal customers"
+    },
+    "kartini": {
+      "name": "Kartini Day",
+      "prompt": "Kartini Day carousel: stories of inspiring women around our business"
+    },
+    "education": {
+      "name": "National Education Day",
+      "prompt": "Educational carousel about our products for National Education Day"
+    },
+    "childrensDay": {
+      "name": "National Children's Day",
+      "prompt": "National Children's Day carousel: family-friendly activities & promo"
+    },
+    "independence": {
+      "name": "Independence Day",
+      "prompt": "Carousel with the 17 August spirit & an Independence Day promo"
+    },
+    "customerDay": {
+      "name": "National Customer Day",
+      "prompt": "Carousel thanking customers with a National Customer Day special"
+    },
+    "batik": {
+      "name": "National Batik Day",
+      "prompt": "Batik Day carousel: how to wear batik & how it ties to our business"
+    },
+    "youthPledge": {
+      "name": "Youth Pledge Day",
+      "prompt": "Youth Pledge carousel: young people building local businesses"
+    },
+    "teachersDay": {
+      "name": "National Teachers' Day",
+      "prompt": "Carousel with wishes & an appreciation promo for teachers"
+    },
+    "blackFriday": {
+      "name": "Black Friday",
+      "prompt": "Black Friday promo carousel with clear terms & deadline"
+    },
+    "harbolnas": {
+      "name": "12.12 Harbolnas",
+      "prompt": "Carousel for a 12.12 Harbolnas sale that gets customers to check out"
+    },
+    "mothersDay": {
+      "name": "Mother's Day",
+      "prompt": "Carousel with Mother's Day wishes & gift ideas for customers"
+    },
+    "christmas": {
+      "name": "Christmas",
+      "prompt": "Carousel with Christmas wishes & a special promo"
+    },
+    "newYearsEve": {
+      "name": "New Year's Eve",
+      "prompt": "Carousel looking back on the year & thanking customers"
+    },
+    "twinDate": {
+      "name": "{month}.{month} Sale",
+      "prompt": "Carousel for a {month}.{month} twin-date sale for my business"
+    },
+    "payday": {
+      "name": "Payday {monthName}",
+      "prompt": "Carousel for an end-of-month payday promo for my business"
+    },
+    "lunarNewYear": {
+      "name": "Lunar New Year",
+      "prompt": "Carousel with Lunar New Year wishes & a special promo"
+    },
+    "ramadan": {
+      "name": "Start of Ramadan",
+      "prompt": "Ramadan carousel: promos & opening hours during the fasting month"
+    },
+    "eidFitr": {
+      "name": "Eid al-Fitr",
+      "prompt": "Carousel with Eid al-Fitr wishes & a Lebaran promo for customers"
+    },
+    "eidAdha": {
+      "name": "Eid al-Adha",
+      "prompt": "Carousel with Eid al-Adha wishes & holiday service info"
+    }
+  },
+  "momentBrief": "Sales moment: {name}, {date}{approximate, select, true { (estimated date, not yet set by the government)} other {}}. Tie it to this brand's products and customers. Don't invent discounts, prices or promo terms: write [your discount] or [promo terms] when there is no data.",
+  "trendBrief": "This idea comes from a {source} story ({date}): \"{title}\". Summary: {summary} Use only facts from this story and don't add numbers or claims. Tie it to this brand's business and customers, rewrite it in your own words, and credit the source on the last slide: \"Source: {source}\".",
+  "filters": {
+    "all": "All",
+    "category": {
+      "umkm": "Small business",
+      "kuliner": "Food",
+      "fashion": "Fashion & Beauty",
+      "teknologi": "Tech & Digital",
+      "gaya_hidup": "Lifestyle",
+      "viral": "Viral & Trends",
+      "olahraga": "Sports",
+      "dunia": "World",
+      "umum": "General news"
+    },
+    "categories": "Categories",
+    "search": "Search topics…",
+    "searchLabel": "Search ideas",
+    "sort": "Sort",
+    "sorts": {
+      "smart": "Recommended",
+      "latest": "Latest",
+      "score": "Highest score"
+    }
+  },
+  "card": {
+    "score": "Score {score} of 100",
+    "idea": "Idea:",
+    "make": "Make a carousel",
+    "making": "Preparing…",
+    "made": "Already made",
+    "source": "Read on {source}",
+    "ago": "{time}"
+  },
+  "locked": {
+    "title": "{count, plural, one {# more idea} other {# more ideas}} on paid plans",
+    "body": "News & trends picked by AI every hour, each with an angle for your business.",
+    "cta": "See plans"
+  },
+  "empty": {
+    "none": "The first trend ideas are being prepared. AI picks the news every hour; check back shortly. Meanwhile, use the sales moments above.",
+    "filtered": "No ideas match. Try another category or keyword."
+  },
+  "note": "Headlines come from the original outlets, and summaries are written by AI from those outlets' summaries. Carousels you make are rewritten by AI and credit the source.",
+  "errors": {
+    "missing": "This idea is no longer on the list. Reload the page.",
+    "locked": "This idea is on paid plans only.",
+    "failed": "The idea couldn't be opened: {error}"
+  }
+}
