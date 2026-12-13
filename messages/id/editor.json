@@ -1283,6 +1283,8 @@
     "capacity": "Muat sekitar {count} karakter",
     "exampleHint": "Teks di kanvas menjadi contoh bentuk yang ditiru AI.",
     "content": "Isi teks",
+    "toolbar": "Alat lapisan",
+    "rotation": "Putar",
     "position": "Posisi",
     "x": "X",
     "y": "Y",

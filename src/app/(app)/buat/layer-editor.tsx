@@ -55,6 +55,7 @@ import { serializeLayerDraft } from '@/lib/layer-draft'
 import type { TemplateSet } from '@/content/templates'
 import { templateSlidesAction } from './template-actions'
 import { TemplateSets } from './template-picker'
+import { LayerToolbar } from './layer-editor-toolbar'
 import { blankSet, templateSlides } from './template-slides'
 import { EFFECT_DEFAULTS, EFFECT_LIMITS, FADE_DIRECTIONS, fadeDirection, withEffect, type Effect, type EffectKind, type FadeDirection } from '@/lib/effects'
 
@@ -1374,6 +1375,12 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onSli
                   )}
                   {readOnly && <Banner tone="info">{t('readOnly')}</Banner>}
                   {error && <Banner tone="error">{error}</Banner>}
+                </div>
+              )}
+              {wide && selected && !cropDraft && !readOnly && (
+                <div className="pointer-events-none absolute inset-x-0 top-2 z-10 flex justify-center px-3">
+                  <LayerToolbar layer={selected} page={doc ?? { width: media.width, height: media.height }} canDuplicate={!full}
+                    onChange={editSelected} onReorder={(to) => doc && edit(reorder(doc, selected.id, to))} onDuplicate={duplicate} onRemove={remove} />
                 </div>
               )}
               <div

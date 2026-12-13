@@ -1283,6 +1283,8 @@
     "capacity": "Box fits about {count}",
     "exampleHint": "The canvas text is the example the AI copies the shape of.",
     "content": "Text",
+    "toolbar": "Layer tools",
+    "rotation": "Rotation",
     "position": "Position",
     "x": "X",
     "y": "Y",
