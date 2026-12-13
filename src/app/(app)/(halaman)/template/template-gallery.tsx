@@ -78,13 +78,9 @@ export function TemplateGallery() {
       {TEMPLATE_SETS.map(set => <li key={set.slug}>
         <button type="button" onClick={() => show(set)} aria-haspopup="dialog"
           className="group block w-full rounded-xl text-left text-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent">
-          <span className="relative block">
-            <SetPage doc={setPreview(set)} index={0} width={320} className="ring-accent group-hover:ring-2" />
-            <span className="absolute top-2 right-2 rounded-full bg-black/60 px-2 py-0.5 text-[11px] font-medium text-white tabular-nums">
-              {t('setPages', { count: set.doc.pages.length })}</span>
-          </span>
+          <SetPage doc={setPreview(set)} index={0} width={320} className="ring-accent group-hover:ring-2" />
           <span className="mt-2 block font-medium text-ink">{set.name[locale]}</span>
-          <span className="block text-xs text-ink-muted">{t(`categories.${set.category}`)}</span>
+          <span className="block text-xs text-ink-muted">{t(`categories.${set.category}`)} · {t('setPages', { count: set.doc.pages.length })}</span>
         </button>
       </li>)}
     </ul>
