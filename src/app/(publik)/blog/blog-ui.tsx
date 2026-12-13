@@ -46,7 +46,7 @@ export const BLOG_COPY = {
   authorBio: 'Menulis panduan praktis seputar konten Instagram untuk UMKM dan kreator di Blog Carousely.',
   authorLink: 'Profil LinkedIn',
   ctaTitle: 'Buat carousel pertamamu dari ide, bukan dari halaman kosong.',
-  ctaText: 'Buat carousel Instagram dari ide sampai jadwal posting, dalam satu aplikasi. 3 kredit gratis, tanpa kartu kredit.',
+  ctaText: 'Buat carousel Instagram dari ide sampai jadwal posting, dalam satu aplikasi. 3 carousel gratis, tanpa kartu kredit.',
   ctaButton: 'Coba Carousely gratis',
   rss: 'Blog Carousely',
 } as const
