@@ -393,9 +393,29 @@ export function DesignEditorShell({ initial, version: initialVersion }: { initia
 function Minimap({ pages, current, onPick }: { pages: DesignPage[]; current: number; onPick: (index: number) => void }) {
   return <div className="absolute right-4 bottom-4 z-20 flex max-h-[45%] flex-col gap-1.5 overflow-y-auto rounded-xl border border-hairline bg-white p-1.5 shadow-sm">
     {pages.map((page, index) => <button key={page.id} type="button" onClick={() => onPick(index)} aria-label={page.name}
-      className={`w-12 rounded border-2 ${index === current ? 'border-accent' : 'border-transparent'}`}
-      style={{ aspectRatio: `${page.width} / ${page.height}`, background: page.background.type === 'solid' ? colorHex(page.background.color) : '#e6e8ed' }} />)}
+      className={`w-12 overflow-hidden rounded border-2 ${index === current ? 'border-accent' : 'border-transparent'}`}>
+      <MiniPage page={page} />
+    </button>)}
   </div>
+}
+
+/** A page's real content at minimap size; pages are immutable, so only an edited page draws again. */
+function MiniPage({ page }: { page: DesignPage }) {
+  const ref = useRef<HTMLCanvasElement>(null)
+  useEffect(() => {
+    let live = true
+    const doc: DesignDoc = { format: 'carousely.design', schemaVersion: 1, id: page.id, title: '', unit: 'px', dpi: 96, pages: [page], assets: [], fonts: [], meta: {} }
+    void renderDesignCanvas(doc, 0, familyOf, 96 / page.width).then(image => {
+      const target = ref.current
+      if (!live || !target) return
+      target.width = image.width
+      target.height = image.height
+      target.getContext('2d')?.drawImage(image, 0, 0)
+    }).catch(() => undefined)
+    return () => { live = false }
+  }, [page])
+  return <canvas ref={ref} aria-hidden="true" className="block w-full"
+    style={{ aspectRatio: `${page.width} / ${page.height}`, background: page.background.type === 'solid' ? colorHex(page.background.color) : '#e6e8ed' }} />
 }
 
 type MenuActions = {
