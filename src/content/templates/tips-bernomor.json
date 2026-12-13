@@ -1,0 +1,1193 @@
+{
+  "format": "carousely.design",
+  "schemaVersion": 1,
+  "id": "7e3a0000-0000-4000-8001-000000000001",
+  "title": "Tips bernomor",
+  "unit": "px",
+  "dpi": 96,
+  "pages": [
+    {
+      "id": "7e3a0000-0000-4000-8001-000000000002",
+      "name": "Slide 1",
+      "width": 1080,
+      "height": 1350,
+      "background": {
+        "type": "solid",
+        "color": {
+          "srgb": {
+            "r": 0.396078431372549,
+            "g": 0.34509803921568627,
+            "b": 0.9607843137254902,
+            "a": 1
+          }
+        }
+      },
+      "children": [
+        {
+          "id": "7e3a0000-0000-4000-8001-000000000003",
+          "name": "Label",
+          "type": "text",
+          "transform": {
+            "x": 88,
+            "y": 120,
+            "scaleX": 1,
+            "scaleY": 1,
+            "rotation": 0
+          },
+          "size": {
+            "width": 600,
+            "height": 40
+          },
+          "opacity": 1,
+          "box": {
+            "mode": "fixed",
+            "width": 600,
+            "height": 40,
+            "autoFit": {
+              "enabled": true,
+              "min": 14,
+              "max": 28
+            },
+            "verticalAlign": "top"
+          },
+          "content": [
+            {
+              "runs": [
+                {
+                  "text": "PANDUAN SINGKAT",
+                  "style": {
+                    "fontFamily": "Plus Jakarta Sans",
+                    "fontStyle": "Regular",
+                    "fontSize": 28,
+                    "axes": {
+                      "wght": 700
+                    },
+                    "fill": {
+                      "type": "solid",
+                      "color": {
+                        "srgb": {
+                          "r": 0.9137254901960784,
+                          "g": 0.8980392156862745,
+                          "b": 1,
+                          "a": 1
+                        }
+                      }
+                    },
+                    "underline": false,
+                    "letterSpacing": 12,
+                    "case": "upper"
+                  }
+                }
+              ],
+              "style": {
+                "align": "left",
+                "direction": "auto",
+                "lineHeight": 1.15
+              }
+            }
+          ],
+          "data": {
+            "carousely": {
+              "role": "lainnya"
+            }
+          }
+        },
+        {
+          "id": "7e3a0000-0000-4000-8001-000000000004",
+          "name": "Judul",
+          "type": "text",
+          "transform": {
+            "x": 88,
+            "y": 200,
+            "scaleX": 1,
+            "scaleY": 1,
+            "rotation": 0
+          },
+          "size": {
+            "width": 904,
+            "height": 790
+          },
+          "opacity": 1,
+          "box": {
+            "mode": "fixed",
+            "width": 904,
+            "height": 790,
+            "autoFit": {
+              "enabled": true,
+              "min": 60,
+              "max": 120
+            },
+            "verticalAlign": "top"
+          },
+          "content": [
+            {
+              "runs": [
+                {
+                  "text": "5 cara bikin pelanggan balik lagi",
+                  "style": {
+                    "fontFamily": "Plus Jakarta Sans",
+                    "fontStyle": "Regular",
+                    "fontSize": 120,
+                    "axes": {
+                      "wght": 800
+                    },
+                    "fill": {
+                      "type": "solid",
+                      "color": {
+                        "srgb": {
+                          "r": 1,
+                          "g": 1,
+                          "b": 1,
+                          "a": 1
+                        }
+                      }
+                    },
+                    "underline": false,
+                    "letterSpacing": 0,
+                    "case": "none"
+                  }
+                }
+              ],
+              "style": {
+                "align": "left",
+                "direction": "auto",
+                "lineHeight": 1.02
+              }
+            }
+          ],
+          "data": {
+            "carousely": {
+              "field": {
+                "kind": "text",
+                "mode": "ai",
+                "prompt": "Judul cover yang memancing rasa penasaran tentang topik konten",
+                "length": "medium"
+              },
+              "role": "judul"
+            }
+          }
+        },
+        {
+          "id": "7e3a0000-0000-4000-8001-000000000005",
+          "name": "Garis aksen",
+          "type": "shape",
+          "kind": "rect",
+          "transform": {
+            "x": 88,
+            "y": 1050,
+            "scaleX": 1,
+            "scaleY": 1,
+            "rotation": 0
+          },
+          "size": {
+            "width": 120,
+            "height": 12
+          },
+          "opacity": 1,
+          "cornerRadius": 6,
+          "fill": {
+            "type": "solid",
+            "color": {
+              "srgb": {
+                "r": 0.7215686274509804,
+                "g": 0.9529411764705882,
+                "b": 0.8392156862745098,
+                "a": 1
+              }
+            }
+          }
+        },
+        {
+          "id": "7e3a0000-0000-4000-8001-000000000006",
+          "name": "Subjudul",
+          "type": "text",
+          "transform": {
+            "x": 88,
+            "y": 1100,
+            "scaleX": 1,
+            "scaleY": 1,
+            "rotation": 0
+          },
+          "size": {
+            "width": 904,
+            "height": 90
+          },
+          "opacity": 1,
+          "box": {
+            "mode": "fixed",
+            "width": 904,
+            "height": 90,
+            "autoFit": {
+              "enabled": true,
+              "min": 20,
+              "max": 40
+            },
+            "verticalAlign": "top"
+          },
+          "content": [
+            {
+              "runs": [
+                {
+                  "text": "Geser untuk lihat caranya →",
+                  "style": {
+                    "fontFamily": "Plus Jakarta Sans",
+                    "fontStyle": "Regular",
+                    "fontSize": 40,
+                    "axes": {
+                      "wght": 500
+                    },
+                    "fill": {
+                      "type": "solid",
+                      "color": {
+                        "srgb": {
+                          "r": 1,
+                          "g": 1,
+                          "b": 1,
+                          "a": 1
+                        }
+                      }
+                    },
+                    "underline": false,
+                    "letterSpacing": 0,
+                    "case": "none"
+                  }
+                }
+              ],
+              "style": {
+                "align": "left",
+                "direction": "auto",
+                "lineHeight": 1.15
+              }
+            }
+          ],
+          "data": {
+            "carousely": {
+              "field": {
+                "kind": "text",
+                "mode": "ai",
+                "prompt": "Satu kalimat ajakan untuk geser carousel",
+                "length": "short"
+              },
+              "role": "subjudul"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "7e3a0000-0000-4000-8001-000000000007",
+      "name": "Slide 2",
+      "width": 1080,
+      "height": 1350,
+      "background": {
+        "type": "solid",
+        "color": {
+          "srgb": {
+            "r": 1,
+            "g": 1,
+            "b": 1,
+            "a": 1
+          }
+        }
+      },
+      "children": [
+        {
+          "id": "7e3a0000-0000-4000-8001-000000000008",
+          "name": "Nomor",
+          "type": "text",
+          "transform": {
+            "x": 88,
+            "y": 120,
+            "scaleX": 1,
+            "scaleY": 1,
+            "rotation": 0
+          },
+          "size": {
+            "width": 400,
+            "height": 220
+          },
+          "opacity": 1,
+          "box": {
+            "mode": "fixed",
+            "width": 400,
+            "height": 220,
+            "autoFit": {
+              "enabled": true,
+              "min": 100,
+              "max": 200
+            },
+            "verticalAlign": "top"
+          },
+          "content": [
+            {
+              "runs": [
+                {
+                  "text": "01",
+                  "style": {
+                    "fontFamily": "Plus Jakarta Sans",
+                    "fontStyle": "Regular",
+                    "fontSize": 200,
+                    "axes": {
+                      "wght": 800
+                    },
+                    "fill": {
+                      "type": "solid",
+                      "color": {
+                        "srgb": {
+                          "r": 0.396078431372549,
+                          "g": 0.34509803921568627,
+                          "b": 0.9607843137254902,
+                          "a": 1
+                        }
+                      }
+                    },
+                    "underline": false,
+                    "letterSpacing": 0,
+                    "case": "none"
+                  }
+                }
+              ],
+              "style": {
+                "align": "left",
+                "direction": "auto",
+                "lineHeight": 1.15
+              }
+            }
+          ],
+          "data": {
+            "carousely": {
+              "role": "lainnya"
+            }
+          }
+        },
+        {
+          "id": "7e3a0000-0000-4000-8001-000000000009",
+          "name": "Judul",
+          "type": "text",
+          "transform": {
+            "x": 88,
+            "y": 380,
+            "scaleX": 1,
+            "scaleY": 1,
+            "rotation": 0
+          },
+          "size": {
+            "width": 904,
+            "height": 260
+          },
+          "opacity": 1,
+          "box": {
+            "mode": "fixed",
+            "width": 904,
+            "height": 260,
+            "autoFit": {
+              "enabled": true,
+              "min": 38,
+              "max": 76
+            },
+            "verticalAlign": "top"
+          },
+          "content": [
+            {
+              "runs": [
+                {
+                  "text": "Sapa pelanggan dengan namanya",
+                  "style": {
+                    "fontFamily": "Plus Jakarta Sans",
+                    "fontStyle": "Regular",
+                    "fontSize": 76,
+                    "axes": {
+                      "wght": 800
+                    },
+                    "fill": {
+                      "type": "solid",
+                      "color": {
+                        "srgb": {
+                          "r": 0.09019607843137255,
+                          "g": 0.09411764705882353,
+                          "b": 0.15294117647058825,
+                          "a": 1
+                        }
+                      }
+                    },
+                    "underline": false,
+                    "letterSpacing": 0,
+                    "case": "none"
+                  }
+                }
+              ],
+              "style": {
+                "align": "left",
+                "direction": "auto",
+                "lineHeight": 1.08
+              }
+            }
+          ],
+          "data": {
+            "carousely": {
+              "field": {
+                "kind": "text",
+                "mode": "ai",
+                "prompt": "Judul satu poin tips yang konkret",
+                "length": "medium"
+              },
+              "role": "judul"
+            }
+          }
+        },
+        {
+          "id": "7e3a0000-0000-4000-8001-000000000010",
+          "name": "Isi",
+          "type": "text",
+          "transform": {
+            "x": 88,
+            "y": 680,
+            "scaleX": 1,
+            "scaleY": 1,
+            "rotation": 0
+          },
+          "size": {
+            "width": 904,
+            "height": 510
+          },
+          "opacity": 1,
+          "box": {
+            "mode": "fixed",
+            "width": 904,
+            "height": 510,
+            "autoFit": {
+              "enabled": true,
+              "min": 20,
+              "max": 40
+            },
+            "verticalAlign": "top"
+          },
+          "content": [
+            {
+              "runs": [
+                {
+                  "text": "Hal sederhana ini bikin orang merasa diingat. Catat nama pelanggan tetap dan sebut saat mereka datang lagi.",
+                  "style": {
+                    "fontFamily": "Plus Jakarta Sans",
+                    "fontStyle": "Regular",
+                    "fontSize": 40,
+                    "axes": {
+                      "wght": 400
+                    },
+                    "fill": {
+                      "type": "solid",
+                      "color": {
+                        "srgb": {
+                          "r": 0.4196078431372549,
+                          "g": 0.42745098039215684,
+                          "b": 0.5019607843137255,
+                          "a": 1
+                        }
+                      }
+                    },
+                    "underline": false,
+                    "letterSpacing": 0,
+                    "case": "none"
+                  }
+                }
+              ],
+              "style": {
+                "align": "left",
+                "direction": "auto",
+                "lineHeight": 1.4
+              }
+            }
+          ],
+          "data": {
+            "carousely": {
+              "field": {
+                "kind": "text",
+                "mode": "ai",
+                "prompt": "Penjelasan singkat dan praktis untuk poin ini",
+                "length": "long"
+              },
+              "role": "isi"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "7e3a0000-0000-4000-8001-000000000011",
+      "name": "Slide 3",
+      "width": 1080,
+      "height": 1350,
+      "background": {
+        "type": "solid",
+        "color": {
+          "srgb": {
+            "r": 1,
+            "g": 1,
+            "b": 1,
+            "a": 1
+          }
+        }
+      },
+      "children": [
+        {
+          "id": "7e3a0000-0000-4000-8001-000000000012",
+          "name": "Nomor",
+          "type": "text",
+          "transform": {
+            "x": 88,
+            "y": 120,
+            "scaleX": 1,
+            "scaleY": 1,
+            "rotation": 0
+          },
+          "size": {
+            "width": 400,
+            "height": 220
+          },
+          "opacity": 1,
+          "box": {
+            "mode": "fixed",
+            "width": 400,
+            "height": 220,
+            "autoFit": {
+              "enabled": true,
+              "min": 100,
+              "max": 200
+            },
+            "verticalAlign": "top"
+          },
+          "content": [
+            {
+              "runs": [
+                {
+                  "text": "02",
+                  "style": {
+                    "fontFamily": "Plus Jakarta Sans",
+                    "fontStyle": "Regular",
+                    "fontSize": 200,
+                    "axes": {
+                      "wght": 800
+                    },
+                    "fill": {
+                      "type": "solid",
+                      "color": {
+                        "srgb": {
+                          "r": 0.396078431372549,
+                          "g": 0.34509803921568627,
+                          "b": 0.9607843137254902,
+                          "a": 1
+                        }
+                      }
+                    },
+                    "underline": false,
+                    "letterSpacing": 0,
+                    "case": "none"
+                  }
+                }
+              ],
+              "style": {
+                "align": "left",
+                "direction": "auto",
+                "lineHeight": 1.15
+              }
+            }
+          ],
+          "data": {
+            "carousely": {
+              "role": "lainnya"
+            }
+          }
+        },
+        {
+          "id": "7e3a0000-0000-4000-8001-000000000013",
+          "name": "Judul",
+          "type": "text",
+          "transform": {
+            "x": 88,
+            "y": 380,
+            "scaleX": 1,
+            "scaleY": 1,
+            "rotation": 0
+          },
+          "size": {
+            "width": 904,
+            "height": 260
+          },
+          "opacity": 1,
+          "box": {
+            "mode": "fixed",
+            "width": 904,
+            "height": 260,
+            "autoFit": {
+              "enabled": true,
+              "min": 38,
+              "max": 76
+            },
+            "verticalAlign": "top"
+          },
+          "content": [
+            {
+              "runs": [
+                {
+                  "text": "Kasih bonus kecil tanpa diminta",
+                  "style": {
+                    "fontFamily": "Plus Jakarta Sans",
+                    "fontStyle": "Regular",
+                    "fontSize": 76,
+                    "axes": {
+                      "wght": 800
+                    },
+                    "fill": {
+                      "type": "solid",
+                      "color": {
+                        "srgb": {
+                          "r": 0.09019607843137255,
+                          "g": 0.09411764705882353,
+                          "b": 0.15294117647058825,
+                          "a": 1
+                        }
+                      }
+                    },
+                    "underline": false,
+                    "letterSpacing": 0,
+                    "case": "none"
+                  }
+                }
+              ],
+              "style": {
+                "align": "left",
+                "direction": "auto",
+                "lineHeight": 1.08
+              }
+            }
+          ],
+          "data": {
+            "carousely": {
+              "field": {
+                "kind": "text",
+                "mode": "ai",
+                "prompt": "Judul satu poin tips yang konkret",
+                "length": "medium"
+              },
+              "role": "judul"
+            }
+          }
+        },
+        {
+          "id": "7e3a0000-0000-4000-8001-000000000014",
+          "name": "Isi",
+          "type": "text",
+          "transform": {
+            "x": 88,
+            "y": 680,
+            "scaleX": 1,
+            "scaleY": 1,
+            "rotation": 0
+          },
+          "size": {
+            "width": 904,
+            "height": 510
+          },
+          "opacity": 1,
+          "box": {
+            "mode": "fixed",
+            "width": 904,
+            "height": 510,
+            "autoFit": {
+              "enabled": true,
+              "min": 20,
+              "max": 40
+            },
+            "verticalAlign": "top"
+          },
+          "content": [
+            {
+              "runs": [
+                {
+                  "text": "Sampel gratis atau catatan terima kasih tulisan tangan terasa personal dan sering dibagikan ke media sosial.",
+                  "style": {
+                    "fontFamily": "Plus Jakarta Sans",
+                    "fontStyle": "Regular",
+                    "fontSize": 40,
+                    "axes": {
+                      "wght": 400
+                    },
+                    "fill": {
+                      "type": "solid",
+                      "color": {
+                        "srgb": {
+                          "r": 0.4196078431372549,
+                          "g": 0.42745098039215684,
+                          "b": 0.5019607843137255,
+                          "a": 1
+                        }
+                      }
+                    },
+                    "underline": false,
+                    "letterSpacing": 0,
+                    "case": "none"
+                  }
+                }
+              ],
+              "style": {
+                "align": "left",
+                "direction": "auto",
+                "lineHeight": 1.4
+              }
+            }
+          ],
+          "data": {
+            "carousely": {
+              "field": {
+                "kind": "text",
+                "mode": "ai",
+                "prompt": "Penjelasan singkat dan praktis untuk poin ini",
+                "length": "long"
+              },
+              "role": "isi"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "7e3a0000-0000-4000-8001-000000000015",
+      "name": "Slide 4",
+      "width": 1080,
+      "height": 1350,
+      "background": {
+        "type": "solid",
+        "color": {
+          "srgb": {
+            "r": 1,
+            "g": 1,
+            "b": 1,
+            "a": 1
+          }
+        }
+      },
+      "children": [
+        {
+          "id": "7e3a0000-0000-4000-8001-000000000016",
+          "name": "Nomor",
+          "type": "text",
+          "transform": {
+            "x": 88,
+            "y": 120,
+            "scaleX": 1,
+            "scaleY": 1,
+            "rotation": 0
+          },
+          "size": {
+            "width": 400,
+            "height": 220
+          },
+          "opacity": 1,
+          "box": {
+            "mode": "fixed",
+            "width": 400,
+            "height": 220,
+            "autoFit": {
+              "enabled": true,
+              "min": 100,
+              "max": 200
+            },
+            "verticalAlign": "top"
+          },
+          "content": [
+            {
+              "runs": [
+                {
+                  "text": "03",
+                  "style": {
+                    "fontFamily": "Plus Jakarta Sans",
+                    "fontStyle": "Regular",
+                    "fontSize": 200,
+                    "axes": {
+                      "wght": 800
+                    },
+                    "fill": {
+                      "type": "solid",
+                      "color": {
+                        "srgb": {
+                          "r": 0.396078431372549,
+                          "g": 0.34509803921568627,
+                          "b": 0.9607843137254902,
+                          "a": 1
+                        }
+                      }
+                    },
+                    "underline": false,
+                    "letterSpacing": 0,
+                    "case": "none"
+                  }
+                }
+              ],
+              "style": {
+                "align": "left",
+                "direction": "auto",
+                "lineHeight": 1.15
+              }
+            }
+          ],
+          "data": {
+            "carousely": {
+              "role": "lainnya"
+            }
+          }
+        },
+        {
+          "id": "7e3a0000-0000-4000-8001-000000000017",
+          "name": "Judul",
+          "type": "text",
+          "transform": {
+            "x": 88,
+            "y": 380,
+            "scaleX": 1,
+            "scaleY": 1,
+            "rotation": 0
+          },
+          "size": {
+            "width": 904,
+            "height": 260
+          },
+          "opacity": 1,
+          "box": {
+            "mode": "fixed",
+            "width": 904,
+            "height": 260,
+            "autoFit": {
+              "enabled": true,
+              "min": 38,
+              "max": 76
+            },
+            "verticalAlign": "top"
+          },
+          "content": [
+            {
+              "runs": [
+                {
+                  "text": "Minta masukan, lalu tindak lanjuti",
+                  "style": {
+                    "fontFamily": "Plus Jakarta Sans",
+                    "fontStyle": "Regular",
+                    "fontSize": 76,
+                    "axes": {
+                      "wght": 800
+                    },
+                    "fill": {
+                      "type": "solid",
+                      "color": {
+                        "srgb": {
+                          "r": 0.09019607843137255,
+                          "g": 0.09411764705882353,
+                          "b": 0.15294117647058825,
+                          "a": 1
+                        }
+                      }
+                    },
+                    "underline": false,
+                    "letterSpacing": 0,
+                    "case": "none"
+                  }
+                }
+              ],
+              "style": {
+                "align": "left",
+                "direction": "auto",
+                "lineHeight": 1.08
+              }
+            }
+          ],
+          "data": {
+            "carousely": {
+              "field": {
+                "kind": "text",
+                "mode": "ai",
+                "prompt": "Judul satu poin tips yang konkret",
+                "length": "medium"
+              },
+              "role": "judul"
+            }
+          }
+        },
+        {
+          "id": "7e3a0000-0000-4000-8001-000000000018",
+          "name": "Isi",
+          "type": "text",
+          "transform": {
+            "x": 88,
+            "y": 680,
+            "scaleX": 1,
+            "scaleY": 1,
+            "rotation": 0
+          },
+          "size": {
+            "width": 904,
+            "height": 510
+          },
+          "opacity": 1,
+          "box": {
+            "mode": "fixed",
+            "width": 904,
+            "height": 510,
+            "autoFit": {
+              "enabled": true,
+              "min": 20,
+              "max": 40
+            },
+            "verticalAlign": "top"
+          },
+          "content": [
+            {
+              "runs": [
+                {
+                  "text": "Tanyakan apa yang bisa lebih baik. Saat saran mereka kamu terapkan, kabari. Pelanggan jadi merasa ikut memiliki.",
+                  "style": {
+                    "fontFamily": "Plus Jakarta Sans",
+                    "fontStyle": "Regular",
+                    "fontSize": 40,
+                    "axes": {
+                      "wght": 400
+                    },
+                    "fill": {
+                      "type": "solid",
+                      "color": {
+                        "srgb": {
+                          "r": 0.4196078431372549,
+                          "g": 0.42745098039215684,
+                          "b": 0.5019607843137255,
+                          "a": 1
+                        }
+                      }
+                    },
+                    "underline": false,
+                    "letterSpacing": 0,
+                    "case": "none"
+                  }
+                }
+              ],
+              "style": {
+                "align": "left",
+                "direction": "auto",
+                "lineHeight": 1.4
+              }
+            }
+          ],
+          "data": {
+            "carousely": {
+              "field": {
+                "kind": "text",
+                "mode": "ai",
+                "prompt": "Penjelasan singkat dan praktis untuk poin ini",
+                "length": "long"
+              },
+              "role": "isi"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "7e3a0000-0000-4000-8001-000000000019",
+      "name": "Slide 5",
+      "width": 1080,
+      "height": 1350,
+      "background": {
+        "type": "solid",
+        "color": {
+          "srgb": {
+            "r": 0.396078431372549,
+            "g": 0.34509803921568627,
+            "b": 0.9607843137254902,
+            "a": 1
+          }
+        }
+      },
+      "children": [
+        {
+          "id": "7e3a0000-0000-4000-8001-000000000020",
+          "name": "Judul",
+          "type": "text",
+          "transform": {
+            "x": 88,
+            "y": 297,
+            "scaleX": 1,
+            "scaleY": 1,
+            "rotation": 0
+          },
+          "size": {
+            "width": 904,
+            "height": 420
+          },
+          "opacity": 1,
+          "box": {
+            "mode": "fixed",
+            "width": 904,
+            "height": 420,
+            "autoFit": {
+              "enabled": true,
+              "min": 44,
+              "max": 88
+            },
+            "verticalAlign": "top"
+          },
+          "content": [
+            {
+              "runs": [
+                {
+                  "text": "Bermanfaat? Simpan dan bagikan ke temanmu",
+                  "style": {
+                    "fontFamily": "Plus Jakarta Sans",
+                    "fontStyle": "Regular",
+                    "fontSize": 88,
+                    "axes": {
+                      "wght": 800
+                    },
+                    "fill": {
+                      "type": "solid",
+                      "color": {
+                        "srgb": {
+                          "r": 1,
+                          "g": 1,
+                          "b": 1,
+                          "a": 1
+                        }
+                      }
+                    },
+                    "underline": false,
+                    "letterSpacing": 0,
+                    "case": "none"
+                  }
+                }
+              ],
+              "style": {
+                "align": "left",
+                "direction": "auto",
+                "lineHeight": 1.06
+              }
+            }
+          ],
+          "data": {
+            "carousely": {
+              "field": {
+                "kind": "text",
+                "mode": "ai",
+                "prompt": "Ajakan menyimpan dan membagikan konten",
+                "length": "medium"
+              },
+              "role": "cta"
+            }
+          }
+        },
+        {
+          "id": "7e3a0000-0000-4000-8001-000000000021",
+          "name": "Tombol",
+          "type": "shape",
+          "kind": "rect",
+          "transform": {
+            "x": 88,
+            "y": 990,
+            "scaleX": 1,
+            "scaleY": 1,
+            "rotation": 0
+          },
+          "size": {
+            "width": 560,
+            "height": 120
+          },
+          "opacity": 1,
+          "cornerRadius": 60,
+          "fill": {
+            "type": "solid",
+            "color": {
+              "srgb": {
+                "r": 1,
+                "g": 1,
+                "b": 1,
+                "a": 1
+              }
+            }
+          }
+        },
+        {
+          "id": "7e3a0000-0000-4000-8001-000000000022",
+          "name": "Teks tombol",
+          "type": "text",
+          "transform": {
+            "x": 88,
+            "y": 990,
+            "scaleX": 1,
+            "scaleY": 1,
+            "rotation": 0
+          },
+          "size": {
+            "width": 560,
+            "height": 120
+          },
+          "opacity": 1,
+          "box": {
+            "mode": "fixed",
+            "width": 560,
+            "height": 120,
+            "autoFit": {
+              "enabled": true,
+              "min": 20,
+              "max": 40
+            },
+            "verticalAlign": "middle"
+          },
+          "content": [
+            {
+              "runs": [
+                {
+                  "text": "Ikuti @usernamekamu",
+                  "style": {
+                    "fontFamily": "Plus Jakarta Sans",
+                    "fontStyle": "Regular",
+                    "fontSize": 40,
+                    "axes": {
+                      "wght": 700
+                    },
+                    "fill": {
+                      "type": "solid",
+                      "color": {
+                        "srgb": {
+                          "r": 0.396078431372549,
+                          "g": 0.34509803921568627,
+                          "b": 0.9607843137254902,
+                          "a": 1
+                        }
+                      }
+                    },
+                    "underline": false,
+                    "letterSpacing": 0,
+                    "case": "none"
+                  }
+                }
+              ],
+              "style": {
+                "align": "center",
+                "direction": "auto",
+                "lineHeight": 1.15
+              }
+            }
+          ],
+          "data": {
+            "carousely": {
+              "role": "cta"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "assets": [],
+  "fonts": [],
+  "meta": {
+    "caption": {
+      "mode": "ai",
+      "prompt": "Caption carousel tips bernomor: kalimat pembuka yang memancing, ringkas poinnya, tutup dengan ajakan simpan dan ikuti akun."
+    }
+  }
+}
