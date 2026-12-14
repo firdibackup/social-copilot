@@ -3,7 +3,7 @@ import { describeError } from './errors'
 import { db, unwrap } from './supabase'
 import { screenTrends } from './trend-ai'
 import { chunkByLength, fairPick, parseFeed, TREND_FEEDS, type FeedItem } from './trend-feeds'
-import { FREE_TREND_LIMIT, isTrendCategory, sortTrendIdeas, TREND_MAX_AGE_HOURS, type TrendIdea } from './trend-options'
+import { freeTrendIdeas, isTrendCategory, jakartaDayStart, TREND_MAX_AGE_HOURS, type TrendIdea } from './trend-options'
 import { fetchPublic } from './web-fetch'
 import { jakartaDate } from './sales-moments'
 
@@ -56,8 +56,16 @@ export interface TrendList {
   lastRunAt: string | null
 }
 
+/** Today's ideas for an owner without a paid period (`freeTrendIdeas`): the same three all day, on the list and at "Buat carousel". */
+async function freeTrendRows(now: Date): Promise<TrendRow[]> {
+  const since = new Date(jakartaDayStart(now.getTime()) - TREND_MAX_AGE_HOURS * 3_600_000).toISOString()
+  const rows = unwrap(await db().from('trend_ideas').select(`${TREND_COLUMNS}, created_at`)
+    .gte('published_at', since).order('published_at', { ascending: false }).limit(1000)) as (TrendRow & { created_at: string })[]
+  return freeTrendIdeas(rows.map((row) => ({ ...row, publishedAt: row.published_at, createdAt: row.created_at })), now.getTime())
+}
+
 /**
- * The page's list: every idea of the last three days for a paying owner, the three best for everyone else (the rest
+ * The page's list: every idea of the last three days for a paying owner, today's three for everyone else (the rest
  * are only counted, so they never reach the browser).
  */
 export async function listTrendIdeas(userId: string, accountId: string, paid: boolean, now = new Date()): Promise<TrendList> {
@@ -68,7 +76,8 @@ export async function listTrendIdeas(userId: string, accountId: string, paid: bo
     db().from('trend_runs').select('finished_at').not('finished_at', 'is', null).order('started_at', { ascending: false }).limit(1).maybeSingle(),
   ])
   const all = unwrap(rows) as TrendRow[]
-  const shown = paid ? all : sortTrendIdeas(all.map((row) => ({ ...row, publishedAt: row.published_at })), 'smart', now.getTime()).slice(0, FREE_TREND_LIMIT)
+  const shown = paid ? all : await freeTrendRows(now)
+  const shownIds = new Set(shown.map((row) => row.id))
   // All of the account's uses, not `.in()` the shown ids: a paying owner's hundreds of ids would make the GET too long
   // for the gateway. Uses go with their idea after a week, so the list stays short.
   const used = shown.length
@@ -78,7 +87,7 @@ export async function listTrendIdeas(userId: string, accountId: string, paid: bo
   return {
     ideas: shown.map((row) => toIdea(row, used.has(row.id))),
     total: all.length,
-    lockedCount: all.length - shown.length,
+    lockedCount: all.filter((row) => !shownIds.has(row.id)).length,
     lastRunAt: (unwrap(run) as { finished_at: string } | null)?.finished_at ?? null,
   }
 }
@@ -91,15 +100,11 @@ export async function getTrendIdea(id: string): Promise<TrendIdea | null> {
 }
 
 /**
- * Whether a free owner may open this idea: only the three the page showed them. Recomputed, so a guessed id of a
- * locked idea doesn't open it.
+ * Whether a free owner may open this idea: only today's three the page showed them. Recomputed, so a guessed id of a
+ * locked idea doesn't open it; the three only change at midnight WIB.
  */
 export async function isFreeTrendIdea(id: string, now = new Date()): Promise<boolean> {
-  const since = new Date(now.getTime() - TREND_MAX_AGE_HOURS * 3_600_000).toISOString()
-  const rows = unwrap(await db().from('trend_ideas').select('id, score, published_at').gte('published_at', since).limit(500)) as
-    { id: string; score: number; published_at: string }[]
-  return sortTrendIdeas(rows.map((row) => ({ ...row, publishedAt: row.published_at })), 'smart', now.getTime())
-    .slice(0, FREE_TREND_LIMIT).some((row) => row.id === id)
+  return (await freeTrendRows(now)).some((row) => row.id === id)
 }
 
 export async function markTrendUsed(userId: string, accountId: string, trendId: string): Promise<void> {

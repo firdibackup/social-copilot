@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { matchesTrendQuery, sortTrendIdeas } from './trend-options'
+import { freeTrendIdeas, jakartaDayStart, matchesTrendQuery, sortTrendIdeas } from './trend-options'
 
 const now = Date.parse('2026-12-14T12:00:00Z')
 const idea = (id: string, score: number, hoursAgo: number) => ({ id, score, publishedAt: new Date(now - hoursAgo * 3_600_000).toISOString() })
@@ -12,6 +12,28 @@ describe('sortTrendIdeas', () => {
   it('sorts by time or by score', () => {
     expect(sortTrendIdeas(ideas, 'latest', now).map((i) => i.id)).toEqual(['fresh-weak', 'fresh-good', 'old-strong'])
     expect(sortTrendIdeas(ideas, 'score', now).map((i) => i.id)).toEqual(['old-strong', 'fresh-good', 'fresh-weak'])
+  })
+})
+
+describe('freeTrendIdeas', () => {
+  // 14 Dec 2026, 19:00 WIB; the WIB day began at 13 Dec 17:00 UTC.
+  const day = Date.parse('2026-12-13T17:00:00Z')
+  const found = (id: string, score: number, publishedHoursAgo: number, foundHoursAfterMidnight: number) =>
+    ({ ...idea(id, score, publishedHoursAgo), createdAt: new Date(day + foundHoursAfterMidnight * 3_600_000).toISOString() })
+  it('starts the day at midnight WIB', () => {
+    expect(jakartaDayStart(now)).toBe(day)
+    expect(jakartaDayStart(day - 1)).toBe(day - 86_400_000)
+  })
+  it('keeps the same three all day, whatever is found later', () => {
+    const morning = [found('a', 80, 20, -2), found('b', 70, 22, -3), found('c', 60, 24, -1), found('d', 50, 30, -5)]
+    const picks = freeTrendIdeas(morning, now).map((i) => i.id)
+    expect(picks).toEqual(['a', 'b', 'c'])
+    const evening = [...morning, found('hot', 99, 1, 6)]
+    expect(freeTrendIdeas(evening, now + 4 * 3_600_000).map((i) => i.id)).toEqual(picks)
+  })
+  it("tops up from today's first finds when the night before had too few", () => {
+    const ideas = [found('a', 80, 20, -2), found('y', 99, 1, 5), found('x', 40, 2, 3), found('z', 90, 1, 5)]
+    expect(freeTrendIdeas(ideas, now).map((i) => i.id)).toEqual(['a', 'x', 'y'])
   })
 })
 
