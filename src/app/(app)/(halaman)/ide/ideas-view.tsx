@@ -243,7 +243,7 @@ function IdeaCard({ idea, now, locale, opening, disabled, onMake }: {
           // The outlet's own thumbnail from its server, as its feed offers it: next/image would proxy and store it.
           // eslint-disable-next-line @next/next/no-img-element
           <img src={idea.imageUrl} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer"
-            onError={() => setBroken(true)} className="size-full object-cover" />
+            onError={() => setBroken(true)} className="size-full object-cover object-[50%_30%]" />
         ) : (
           <span className="flex size-full items-center justify-center text-accent/70">
             <PiLightbulb size={34} aria-hidden="true" />
