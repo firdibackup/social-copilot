@@ -37,9 +37,18 @@ describe('planTemplateFill + applyTemplateFill', () => {
     const set = templateSet('daftar-rapi')!
     const plan = planTemplateFill(set.doc, 3, owner)
     expect(Object.values(plan.fixed)).toEqual(expect.arrayContaining(['@tokorina', 'Toko Rina']))
-    expect(plan.slots.every(slot => slot.max >= 12 && slot.prompt.length > 0)).toBe(true)
+    expect(plan.slots.every(slot => slot.max >= 2 && slot.prompt.length > 0)).toBe(true)
     // "Bagikan ke teman ngopimu" fits only a coffee shop: the AI rewrites it.
     expect(plan.slots.some(slot => slot.prompt.includes('teman ngopimu'))).toBe(true)
+  })
+
+  it('keeps a pill label to what fits on its one line', () => {
+    // kabar-terkini's "Menu baru" pill: "Telepon & SMS" wrapped onto two lines in it.
+    const set = templateSet('kabar-terkini')!
+    const plan = planTemplateFill(set.doc, 4, owner)
+    const pill = plan.slots.find(slot => slot.slide === 3 && slot.role === 'lainnya')!
+    expect(pill.max).toBeGreaterThanOrEqual('Menu baru'.length)
+    expect(pill.max).toBeLessThan('Telepon & SMS'.length)
   })
 
   it('cuts a swapped box that would outgrow its design down to the handle', () => {

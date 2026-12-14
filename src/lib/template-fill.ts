@@ -75,6 +75,9 @@ function textNodes(page: DesignPage): TextNode[] {
   return walkNodes(page.children).filter((node): node is TextNode => node.type === 'text')
 }
 
+/** Characters of bold-ish UI text that fit one line `width` wide, counted wide (≈0.62 em each) so a label never wraps. */
+const labelChars = (width: number, fontSize: number) => (width > 0 && fontSize > 0 ? Math.floor(width / (fontSize * 0.62)) : 0)
+
 /** What the AI writes and what is swapped, for `slideCount` slides of `doc`. */
 export function planTemplateFill(doc: DesignDoc, slideCount: number, owner: FillOwner): TemplateFillPlan {
   const pages = planPages(doc.pages.length, slideCount)
@@ -89,18 +92,20 @@ export function planTemplateFill(doc: DesignDoc, slideCount: number, owner: Fill
       const field = meta?.field
       const style = node.content[0]?.runs[0]?.style
       const lineHeight = node.content[0]?.style.lineHeight ?? 1.2
+      const original = textOf(node)
+      // A one-line label (a pill, a number) must stay one line: its box is about as wide as the demo text.
+      const oneLine = style && !original.includes('\n') ? Math.max(Array.from(original).length, labelChars(node.box.width, style.fontSize)) : Infinity
       if (field?.kind === 'text' && field.mode === 'ai') {
         const max = style ? fieldMaxChars(node.box.width, node.box.height, style.fontSize, lineHeight, field.length) : 0
-        slots.push({ key, slide, role, prompt: field.prompt, max: Math.max(12, max) })
+        slots.push({ key, slide, role, prompt: field.prompt, max: field.length === 'short' ? Math.min(Math.max(12, max), oneLine) : Math.max(12, max) })
         continue
       }
-      const original = textOf(node)
       const swapped = swapDemo(original, owner)
       const text = swapped ?? original
       if (DEMO_WORDS.test(text) || HAS_DEMO_HANDLE.test(text)) {
         // Said more than a handle or a name: the AI writes words that do the same job for this brand.
         slots.push({ key, slide, role, prompt: `Ganti teks contoh "${original}" dengan teks yang fungsinya sama untuk brand ini.`,
-          max: Math.max(12, Array.from(original).length + 8) })
+          max: Math.min(Math.max(12, Array.from(original).length + 8), oneLine) })
       } else if (swapped !== null) {
         fixed[key] = swapped
       }
