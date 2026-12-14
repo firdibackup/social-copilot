@@ -8,7 +8,7 @@ import { createPortal } from 'react-dom'
 import { resolveLocale } from '@/i18n/locale-config'
 import { centredTourSteps, phoneSheet, scrollIntoBand, tourHole, tourKeys, tourPlacement, visibleShare, visibleTourSteps, waitForTargets, waitsForTarget, type TourRect } from '@/lib/tour'
 import { guideImage, tourVideo } from '@/lib/panduan-images'
-import { APP_TOUR, APP_TOUR_NEXT, findTour, firstVisitTour, inlineParts, TOUR_EVENT, tourHref, type TourStep } from '@/lib/tours'
+import { APP_TOUR, APP_TOUR_NEXT, findTour, firstVisitTour, inlineParts, TOUR_EVENT, tourHref, tourSlugs, type TourStep } from '@/lib/tours'
 import { MimoMascot } from './mimo-mascot'
 
 /**
@@ -118,6 +118,15 @@ export function ProductTour({ userId, instagramConnected }: { userId: string; in
     setSteps(null)
     setRect(null)
   }, [storageKeys])
+
+  // Skipped or closed: no page tour starts by itself any more (Panduan still starts each one).
+  const skip = useCallback(() => {
+    const keys = storageKeys()
+    try {
+      if (keys) window.localStorage.setItem(keys.pages, JSON.stringify(tourSlugs()))
+    } catch { /* private mode: it may show again */ }
+    finish()
+  }, [finish, storageKeys])
 
   // The app tour done to its end: without Instagram connected, on to connecting it (Pengaturan's Hubungkan button);
   // otherwise this page's own tour follows at once, when it hasn't been seen (else on the page's next visit).
@@ -250,10 +259,10 @@ export function ProductTour({ userId, instagramConnected }: { userId: string; in
   // Esc closes the tour wherever focus is (a click on the dimmed page takes it off the card).
   useEffect(() => {
     if (!steps) return
-    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') finish() }
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') skip() }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [steps, finish])
+  }, [steps, skip])
 
   // Measured again whenever the card grows after its step painted (its picture or font loading), so it stays on screen.
   useLayoutEffect(() => {
@@ -329,7 +338,7 @@ export function ProductTour({ userId, instagramConnected }: { userId: string; in
         <div className="flex items-center gap-3">
           <MimoMascot size={sheet ? 32 : 40} mood="smile" still />
           <p className="flex-1 text-xs font-semibold tracking-[0.12em] text-accent uppercase">{t('stepOf', { current: index + 1, total: steps.length })}</p>
-          <button type="button" onClick={finish} aria-label={t('close')}
+          <button type="button" onClick={skip} aria-label={t('close')}
             className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg border border-hairline text-ink-muted hover:bg-zinc-50 hover:text-ink focus-visible:outline-2 focus-visible:outline-accent">
             <X size={16} aria-hidden="true" />
           </button>
@@ -354,7 +363,7 @@ export function ProductTour({ userId, instagramConnected }: { userId: string; in
         </div>
         <div className={`flex items-center gap-2 ${sheet ? 'mt-3' : 'mt-4'}`}>
           {!sheet && !last && (
-            <button type="button" onClick={finish} className="mr-auto text-sm text-ink-muted underline underline-offset-4 hover:text-ink">{t('skip')}</button>
+            <button type="button" onClick={skip} className="mr-auto text-sm text-ink-muted underline underline-offset-4 hover:text-ink">{t('skip')}</button>
           )}
           <button type="button" onClick={back} disabled={index === 0}
             className={`${sheet ? 'flex-1' : last ? 'ml-auto' : ''} inline-flex h-11 items-center justify-center gap-1.5 rounded-xl border border-hairline bg-white px-4 text-sm font-semibold text-ink hover:bg-zinc-50 disabled:opacity-40`}>
