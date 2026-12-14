@@ -1070,7 +1070,7 @@ export function ContentEditor({
                       ? job.error
                     : script
                       ? t('message60', { v0: script.script.length })
-                      : t('message61', { v0: slideCount })}
+                      : templateMode ? null : t('message61', { v0: slideCount })}
                   {(job?.status === 'cancelled' || (job?.kind === 'script' && job.status === 'ready' && busy === null)) && (
                     <DeleteDraftButton id={job.post_id} onError={(text) => setNotice({ tone: 'error', text })} />
                   )}
