@@ -1365,7 +1365,7 @@
     "title": "Desain",
     "template": {
       "label": "Template Carousely",
-      "hint": "Rekomendasi · hemat"
+      "hint": "Disarankan · hemat"
     },
     "ai": {
       "label": "Desain AI",
@@ -1382,9 +1382,10 @@
     "picked": "Dipilih",
     "chip": "Desain:",
     "chipTemplate": "Template · {name}",
-    "preview": "Pratinjau {name}. Teks dari skripmu, foto dari Asetmu.",
-    "placeholder": "Tulis topik atau tempel skrip. AI menulis skripnya, lalu mengisi template.",
+    "preview": "Contoh {name}. Teksnya nanti dari skripmu.",
+    "placeholder": "Tulis topik atau tempel catatanmu. AI menyusun skripnya, lalu mengisi template.",
     "filling": "AI mengisi template {name}…",
-    "starting": "Menyiapkan skrip…"
+    "starting": "Menyiapkan skrip…",
+    "writing": "Menyusun skrip. Tetap di halaman ini supaya template {name} langsung terisi."
   }
 }

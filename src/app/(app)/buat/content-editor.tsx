@@ -56,7 +56,7 @@ import { MoreMenu } from './more-menu'
 import { PhotoPicker } from './photo-picker'
 import { brandedPreview, fillTemplate, TemplateStart, TemplateThumb } from './template-picker'
 import { startTopicIdeaAction } from './template-actions'
-import { AUTO_TEMPLATE, chosenTemplate, DesignPanel, holdTemplate, rememberTemplate, takeHeldTemplate, useDesignChoice, useLastTemplate } from './design-panel'
+import { AUTO_TEMPLATE, chosenTemplate, DesignPanel, holdTemplate, rememberTemplate, takeHeldTemplate, useDesignChoice, useHeldTemplate, useLastTemplate } from './design-panel'
 import type { TemplateSet } from '@/content/templates'
 import { PlatformDialog, type ThreadsLink } from './platform-dialog'
 import { PostMockup, type SlideItem, type SlideView } from './post-mockup'
@@ -274,6 +274,8 @@ export function ContentEditor({
   const newSlides = script?.script.length ?? slideCount
   const template = chosenTemplate(design, shape, idea?.title ?? draft.text, lastTemplate)
   const templateTint = design.original ? null : tint
+  // Only this tab fills a held template, so while its script is written the owner is asked to stay.
+  const held = useHeldTemplate(templateMode ? (idea?.id ?? null) : null)
 
   const unsaved = version !== savedVersion
 
@@ -1028,7 +1030,7 @@ export function ContentEditor({
                   phase="writing"
                   footer={
                     <span className="flex flex-col items-start gap-1.5">
-                       {t('message51')} {busy === null && (
+                       {held ? designText('writing', { name: template.name[locale === 'en' ? 'en' : 'id'] }) : t('message51')} {busy === null && (
                         <button type="button" onClick={openPicker} className="font-semibold text-mint-ink underline underline-offset-2 hover:text-ink">
                            {t('message52')} </button>
                       )}

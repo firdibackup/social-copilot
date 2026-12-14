@@ -96,7 +96,20 @@ export function holdTemplate(ideaId: string, slug: string) {
   } catch {
     // Storage blocked: the owner presses Buat once more when the script is in.
   }
+  for (const listener of listeners) listener()
 }
+const readHeld = (ideaId: string) => {
+  try {
+    return window.sessionStorage.getItem(pendingKey(ideaId))
+  } catch {
+    return null
+  }
+}
+/** Whether a template waits for this idea's script in this tab (the page then asks the owner to stay). */
+export function useHeldTemplate(ideaId: string | null): boolean {
+  return useSyncExternalStore(subscribe, () => (ideaId ? readHeld(ideaId) !== null : false), () => false)
+}
+
 /** The held choice for this idea (a slug or AUTO_TEMPLATE), taken off the hold; null when none or too old. */
 export function takeHeldTemplate(ideaId: string): string | null {
   try {
