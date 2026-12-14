@@ -11,17 +11,18 @@ const LINE_KINDS = new Set(['line', 'arrow'])
 const words = (text: string) => new Set(text.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').match(/[\p{L}\p{N}]+/gu) ?? [])
 
 /**
- * The owner's photos for a filled template's photo slots, by node id. Each slot takes the unused photo whose tags
+ * The owner's photos for a filled template's photo slots, one map per page by node id (a repeated page keeps its
+ * template's node ids, so each page has its own photos). Each slot takes the unused photo whose tags
  * (and product name) share the most words with its page's text, then with the whole script; ties keep the library's
  * order (newest first). Only a photo that shares a word is used, and each fills one slot: the other slots stay empty
  * for the owner (the editor marks them "Tambah foto").
  */
-export function pickSlotPhotos(doc: DesignDoc, photos: readonly SlotPhoto[], script: string): Record<string, string> {
+export function pickSlotPhotos(doc: DesignDoc, photos: readonly SlotPhoto[], script: string): Record<string, string>[] {
   const scriptWords = words(script)
   const photoWords = photos.map((photo) => words([...photo.tags, photo.product ?? ''].join(' ')))
   const used = new Set<number>()
-  const chosen: Record<string, string> = {}
-  for (const page of doc.pages) {
+  return doc.pages.map((page) => {
+    const chosen: Record<string, string> = {}
     const nodes = walkNodes(page.children)
     const pageWords = words(nodes.flatMap((node) => node.type === 'text' ? node.content.flatMap((line) => line.runs.map((run) => run.text)) : []).join(' '))
     for (const node of nodes) {
@@ -48,8 +49,13 @@ export function pickSlotPhotos(doc: DesignDoc, photos: readonly SlotPhoto[], scr
       used.add(best)
       chosen[node.id] = photos[best].id
     }
-  }
-  return chosen
+    return chosen
+  })
+}
+
+/** `doc` with each page's own photos (`pages[i]`, asset ids by slot) drawn in its slots. */
+export function placePagePhotos(doc: DesignDoc, pages: readonly Readonly<Record<string, string>>[]): DesignDoc {
+  return { ...doc, pages: doc.pages.map((page, index) => placeOwnPhotos({ ...doc, pages: [page] }, pages[index] ?? {}).pages[0]) }
 }
 
 /** The photo slots of a page, in drawing order: where Ganti template puts the slide's own photos back. */

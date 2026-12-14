@@ -4,6 +4,7 @@ import { getContentLanguage } from './brand'
 import type { ContentRequest } from './content-options'
 import type { TextDensity } from './density-options'
 import type { ScriptSlide } from './script-options'
+import type { TemplateJobRequest } from './template-job-options'
 import { hasStorageRoom, StorageFullError } from './storage-quota'
 import { db, unwrap } from './supabase'
 
@@ -27,6 +28,10 @@ export interface ContentJob {
     brief?: string
     /** A script that goes straight on to its caption and images once written (finish_script_job), with this request. */
     auto?: { request: ContentRequest & { language?: ContentLanguage } }
+    /** Template Carousely: the worker's template loop makes the post (claim_template_job), not the Desain AI loop. */
+    template?: TemplateJobRequest
+    /** What a finished template job left for the editor to say. */
+    result?: { emptyPhotos: number }
   }
 }
 
@@ -63,6 +68,11 @@ export async function enqueueContentJob(userId: string, accountId: string, reque
 
 export async function claimContentJob(): Promise<ContentJob | null> {
   const rows = unwrap(await db().rpc('claim_content_job')) as ContentJob[]
+  return rows[0] ?? null
+}
+
+export async function claimTemplateJob(): Promise<ContentJob | null> {
+  const rows = unwrap(await db().rpc('claim_template_job')) as ContentJob[]
   return rows[0] ?? null
 }
 

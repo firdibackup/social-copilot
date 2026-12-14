@@ -20,19 +20,24 @@ describe('pickSlotPhotos', () => {
       [text('t2', 'Croissant hangat tiap pagi'), slot('b')],
       [slot('c'), slot('line', 'line'), text('t3', 'Suasana kafe yang tenang')],
     )
-    expect(pickSlotPhotos(filled, photos, 'Menu sarapan')).toEqual({ a: 'eskopi', b: 'croissant', c: 'interior' })
+    expect(pickSlotPhotos(filled, photos, 'Menu sarapan')).toEqual([{ a: 'eskopi' }, { b: 'croissant' }, { c: 'interior' }])
   })
 
   it('leaves a slot empty rather than use a photo that matches nothing, or once the photos run out', () => {
     const news = doc([slot('a'), text('t', 'WhatsApp sempat gangguan pagi ini')])
-    expect(pickSlotPhotos(news, photos, 'Pengguna WhatsApp tidak bisa kirim pesan')).toEqual({})
+    expect(pickSlotPhotos(news, photos, 'Pengguna WhatsApp tidak bisa kirim pesan')).toEqual([{}])
     const kopi = doc([slot('a'), slot('b'), text('t', 'kopi')])
-    expect(pickSlotPhotos(kopi, photos, '')).toEqual({ a: 'eskopi' })
-    expect(pickSlotPhotos(kopi, [], 'kopi')).toEqual({})
+    expect(pickSlotPhotos(kopi, photos, '')).toEqual([{ a: 'eskopi' }])
+    expect(pickSlotPhotos(kopi, [], 'kopi')).toEqual([{}])
+  })
+
+  it('gives a repeated page (same slot ids) its own photo', () => {
+    const repeated = doc([slot('a'), text('t', 'Es kopi')], [slot('a'), text('t', 'Croissant')])
+    expect(pickSlotPhotos(repeated, photos, '')).toEqual([{ a: 'eskopi' }, { a: 'croissant' }])
   })
 
   it('falls back to the whole script when the page has no matching words', () => {
     const filled = doc([slot('a'), text('t', 'Judul')])
-    expect(pickSlotPhotos(filled, photos, 'Cerita croissant kami')).toEqual({ a: 'croissant' })
+    expect(pickSlotPhotos(filled, photos, 'Cerita croissant kami')).toEqual([{ a: 'croissant' }])
   })
 })

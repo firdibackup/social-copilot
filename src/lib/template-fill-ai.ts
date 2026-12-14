@@ -52,8 +52,8 @@ export function parseTemplateFill(content: string, script: readonly ScriptSlide[
 }
 
 /**
- * One charged request (the base price of a post, no AI images: `content` with zero image units) that writes every
- * slot and the caption.
+ * One charged request (the base price of a post plus `photos` AI images: `content` with that many image units) that
+ * writes every slot and the caption.
  */
 export function fillTemplateText(
   userId: string,
@@ -61,8 +61,10 @@ export function fillTemplateText(
   script: readonly ScriptSlide[],
   slots: readonly FillSlot[],
   brand: BrandContext | null,
+  /** AI photos the job draws after this, paid here with the post like a Desain AI post's images. */
+  photos = 0,
 ): Promise<{ texts: Record<string, string>; caption: string }> {
-  return runLogged(userId, 'content', { ...input, slides: script.length, slots: slots.length },
+  return runLogged(userId, 'content', { ...input, slides: script.length, slots: slots.length, photos },
     async () => parseTemplateFill(await chatCompletion(buildTemplateFillMessages(script, slots, brand, input.template)), script, slots),
-    { units: 0 })
+    { units: photos })
 }
