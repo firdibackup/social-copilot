@@ -2,7 +2,7 @@ import 'server-only'
 import { describeError } from './errors'
 import { db, unwrap } from './supabase'
 import { screenTrends } from './trend-ai'
-import { chunkByLength, parseFeed, TREND_FEEDS, type FeedItem } from './trend-feeds'
+import { chunkByLength, fairPick, parseFeed, TREND_FEEDS, type FeedItem } from './trend-feeds'
 import { FREE_TREND_LIMIT, isTrendCategory, sortTrendIdeas, TREND_MAX_AGE_HOURS, type TrendIdea } from './trend-options'
 import { fetchPublic } from './web-fetch'
 import { jakartaDate } from './sales-moments'
@@ -11,7 +11,7 @@ import { jakartaDate } from './sales-moments'
 export const TREND_RUN_EVERY_MS = 60 * 60_000
 /** Stories older than this aren't judged: the list is about what is happening now. */
 const FRESH_HOURS = 36
-/** At most this many new stories are judged per run (newest first), in batches the model answers reliably. */
+/** At most this many new stories are judged per run (shared across feeds, `fairPick`), in batches the model answers reliably. */
 const MAX_PER_RUN = 90
 const BATCH = 15
 /** A story below this score isn't worth an owner's time. */
@@ -153,8 +153,7 @@ export async function refreshTrendIdeas(now = new Date()): Promise<number> {
       if (time >= fresh && time <= now.getTime() + 3_600_000 && !byUrl.has(item.url)) byUrl.set(item.url, item)
     }
     const known = await knownUrls([...byUrl.keys()])
-    const todo = [...byUrl.values()].filter((item) => !known.has(item.url))
-      .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt)).slice(0, MAX_PER_RUN)
+    const todo = fairPick([...byUrl.values()].filter((item) => !known.has(item.url)), MAX_PER_RUN)
     const today = jakartaDate(now)
     for (let i = 0; i < todo.length; i += BATCH) {
       const batch = todo.slice(i, i + BATCH)

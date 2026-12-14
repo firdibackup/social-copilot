@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { chunkByLength, cleanText, feedImage, parseFeed } from './trend-feeds'
+import { chunkByLength, cleanText, fairPick, feedImage, parseFeed, type FeedItem } from './trend-feeds'
 
 const feed = { url: 'https://example.com/rss', source: 'Contoh', hint: 'umkm' as const }
 
@@ -58,5 +58,52 @@ describe('chunkByLength', () => {
     // A value longer than the budget still goes, alone.
     expect(chunkByLength(['a', 'x'.repeat(2000), 'b'])).toEqual([['a'], ['x'.repeat(2000)], ['b']])
     expect(chunkByLength([])).toEqual([])
+  })
+})
+
+describe('parseFeed with Google Trends', () => {
+  const trends = { url: 'https://trends.google.com/trending/rss?geo=ID', source: 'Google Trends', hint: 'viral' as const }
+
+  it('makes each search term a story from its first linked article, the term and other headlines as description', () => {
+    const xml = `<rss xmlns:ht="https://trends.google.com/trending/rss"><channel>
+      <link>https://trends.google.com/trending/rss?geo=ID</link>
+      <item><title>persib vs jdt</title><ht:approx_traffic>200+</ht:approx_traffic><description/>
+        <link>https://trends.google.com/trending/rss?geo=ID</link><pubDate>Mon, 14 Dec 2026 05:20:00 -0800</pubDate>
+        <ht:picture>https://encrypted-tbn2.gstatic.com/images?q=tbn:A</ht:picture><ht:picture_source>Kabar Terdepan</ht:picture_source>
+        <ht:news_item><ht:news_item_title>Persib Tantang Johor Darul Ta&#8217;zim</ht:news_item_title><ht:news_item_snippet/>
+          <ht:news_item_url>https://kabarterdepan.com/persib-jdt/</ht:news_item_url>
+          <ht:news_item_picture>https://encrypted-tbn2.gstatic.com/images?q=tbn:B</ht:news_item_picture>
+          <ht:news_item_source>Kabar Terdepan</ht:news_item_source></ht:news_item>
+        <ht:news_item><ht:news_item_title>Jadwal Persib Vs JDT</ht:news_item_title>
+          <ht:news_item_url>https://onefootball.com/id/berita/1</ht:news_item_url><ht:news_item_source>OneFootball</ht:news_item_source></ht:news_item>
+      </item>
+      <item><title>tanpa berita</title><pubDate>Mon, 14 Dec 2026 05:10:00 -0800</pubDate><link>https://trends.google.com/trending/rss?geo=ID</link>
+        <ht:news_item><ht:news_item_title>Link http</ht:news_item_title><ht:news_item_url>http://a.id/x</ht:news_item_url></ht:news_item></item>
+    </channel></rss>`
+    expect(parseFeed(xml, trends)).toEqual([{
+      url: 'https://kabarterdepan.com/persib-jdt/',
+      title: 'Persib Tantang Johor Darul Ta\u2019zim',
+      description: 'Sedang ramai dicari di Google Indonesia: "persib vs jdt" (200+ pencarian). Berita lain: Jadwal Persib Vs JDT',
+      publishedAt: '2026-12-14T13:20:00.000Z',
+      source: 'Kabar Terdepan',
+      hint: 'viral',
+      imageUrl: 'https://encrypted-tbn2.gstatic.com/images?q=tbn:A',
+    }])
+  })
+})
+
+describe('fairPick', () => {
+  const item = (source: string, hour: number): FeedItem => ({
+    url: `https://${source}.id/${hour}`, title: `${source} ${hour}`, description: '', source, hint: 'umum', imageUrl: null,
+    publishedAt: new Date(Date.UTC(2026, 11, 14, hour)).toISOString(),
+  })
+
+  it("takes every feed's newest story before any feed's second, newest first, up to the limit", () => {
+    const busy = [10, 9, 8, 7, 6].map((hour) => item('detik', hour))
+    const quiet = [item('bbc', 3), item('bbc', 1)]
+    const titles = (items: FeedItem[]) => items.map((entry) => entry.title)
+    expect(titles(fairPick([...busy, ...quiet], 4))).toEqual(['detik 10', 'bbc 3', 'detik 9', 'bbc 1'])
+    expect(titles(fairPick([...quiet, ...busy], 20))).toEqual(['detik 10', 'bbc 3', 'detik 9', 'bbc 1', 'detik 8', 'detik 7', 'detik 6'])
+    expect(fairPick([], 5)).toEqual([])
   })
 })
