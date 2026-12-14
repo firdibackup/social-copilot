@@ -2,7 +2,8 @@ import type { TrendCategory } from './trend-options'
 
 /*
  * The news feeds Ide Konten reads every hour: public RSS of Indonesian outlets, by desk, and Google Trends Indonesia
- * (what people search for now, each with the news Google links to it). Only what the feed itself carries is read:
+ * and its provinces (what people search for now, each with the news Google links to it; only Indonesian outlets, no
+ * betting pages). Only what the feed itself carries is read:
  * headline, link, date, short description and the thumbnail address the outlet put in it. Article
  * pages are never fetched and pictures are never downloaded or put in a carousel: the card shows the outlet's own
  * thumbnail from its server, and every idea links back to its source.
@@ -19,16 +20,33 @@ export const TREND_FEEDS: readonly TrendFeed[] = [
   { url: 'https://finance.detik.com/rss', source: 'detikFinance', hint: 'umkm' },
   { url: 'https://inet.detik.com/rss', source: 'detikInet', hint: 'teknologi' },
   { url: 'https://food.detik.com/rss', source: 'detikFood', hint: 'kuliner' },
+  { url: 'https://feed.fimela.com/rss/food', source: 'Fimela', hint: 'kuliner' },
+  { url: 'https://www.detik.com/properti/rss', source: 'detikProperti', hint: 'umkm' },
+  { url: 'https://www.detik.com/pop/rss', source: 'detikPop', hint: 'viral' },
   { url: 'https://wolipop.detik.com/rss', source: 'Wolipop', hint: 'fashion' },
   { url: 'https://hot.detik.com/rss', source: 'detikHot', hint: 'viral' },
   { url: 'https://health.detik.com/rss', source: 'detikHealth', hint: 'gaya_hidup' },
   { url: 'https://travel.detik.com/rss', source: 'detikTravel', hint: 'gaya_hidup' },
   { url: 'https://sport.detik.com/rss', source: 'detikSport', hint: 'olahraga' },
   { url: 'https://trends.google.com/trending/rss?geo=ID', source: 'Google Trends', hint: 'viral' },
+  // Provinces: the national list has only 10 terms; these add what people search for in each region.
+  { url: 'https://trends.google.com/trending/rss?geo=ID-JK', source: 'Google Trends', hint: 'viral' },
+  { url: 'https://trends.google.com/trending/rss?geo=ID-JB', source: 'Google Trends', hint: 'viral' },
+  { url: 'https://trends.google.com/trending/rss?geo=ID-JT', source: 'Google Trends', hint: 'viral' },
+  { url: 'https://trends.google.com/trending/rss?geo=ID-JI', source: 'Google Trends', hint: 'viral' },
+  { url: 'https://trends.google.com/trending/rss?geo=ID-YO', source: 'Google Trends', hint: 'viral' },
+  { url: 'https://trends.google.com/trending/rss?geo=ID-BT', source: 'Google Trends', hint: 'viral' },
+  { url: 'https://trends.google.com/trending/rss?geo=ID-BA', source: 'Google Trends', hint: 'viral' },
+  { url: 'https://trends.google.com/trending/rss?geo=ID-SU', source: 'Google Trends', hint: 'viral' },
+  { url: 'https://trends.google.com/trending/rss?geo=ID-SN', source: 'Google Trends', hint: 'viral' },
+  { url: 'https://trends.google.com/trending/rss?geo=ID-KT', source: 'Google Trends', hint: 'viral' },
+  { url: 'https://trends.google.com/trending/rss?geo=ID-RI', source: 'Google Trends', hint: 'viral' },
   { url: 'https://news.detik.com/rss', source: 'detikNews', hint: 'umum' },
   { url: 'https://news.detik.com/internasional/rss', source: 'detikNews', hint: 'dunia' },
   { url: 'https://www.beautynesia.id/rss', source: 'Beautynesia', hint: 'fashion' },
   { url: 'https://feed.fimela.com/rss/fashion', source: 'Fimela', hint: 'fashion' },
+  { url: 'https://sindikasi.okezone.com/index.php/rss/12/RSS2.0', source: 'Okezone', hint: 'fashion' },
+  { url: 'https://editorial.femaledaily.com/feed', source: 'Female Daily', hint: 'fashion' },
   { url: 'https://oto.detik.com/rss', source: 'detikOto', hint: 'teknologi' },
   { url: 'https://www.detik.com/edu/rss', source: 'detikEdu', hint: 'umum' },
   { url: 'https://www.cnbcindonesia.com/entrepreneur/rss', source: 'CNBC Indonesia', hint: 'umkm' },
@@ -46,6 +64,8 @@ export const TREND_FEEDS: readonly TrendFeed[] = [
   { url: 'https://feed.liputan6.com/rss/tekno', source: 'Liputan6', hint: 'teknologi' },
   { url: 'https://feed.liputan6.com/rss/otomotif', source: 'Liputan6', hint: 'teknologi' },
   { url: 'https://sindikasi.okezone.com/index.php/rss/16/RSS2.0', source: 'Okezone', hint: 'teknologi' },
+  { url: 'https://tekno.sindonews.com/rss', source: 'SINDOnews', hint: 'teknologi' },
+  { url: 'https://gizmologi.id/feed/', source: 'Gizmologi', hint: 'teknologi' },
   { url: 'https://www.antaranews.com/rss/tekno.xml', source: 'ANTARA', hint: 'teknologi' },
   { url: 'https://www.cnnindonesia.com/gaya-hidup/rss', source: 'CNN Indonesia', hint: 'gaya_hidup' },
   { url: 'https://www.cnbcindonesia.com/lifestyle/rss', source: 'CNBC Indonesia', hint: 'gaya_hidup' },
@@ -54,21 +74,30 @@ export const TREND_FEEDS: readonly TrendFeed[] = [
   { url: 'https://feed.liputan6.com/rss/health', source: 'Liputan6', hint: 'gaya_hidup' },
   { url: 'https://feed.liputan6.com/rss/citizen6', source: 'Liputan6', hint: 'gaya_hidup' },
   { url: 'https://www.hipwee.com/feed/', source: 'Hipwee', hint: 'gaya_hidup' },
+  { url: 'https://lifestyle.sindonews.com/rss', source: 'SINDOnews', hint: 'gaya_hidup' },
   { url: 'https://www.cnnindonesia.com/hiburan/rss', source: 'CNN Indonesia', hint: 'viral' },
   { url: 'https://feed.liputan6.com/rss/showbiz', source: 'Liputan6', hint: 'viral' },
   { url: 'https://www.antaranews.com/rss/hiburan.xml', source: 'ANTARA', hint: 'viral' },
+  { url: 'https://sindikasi.okezone.com/index.php/rss/13/RSS2.0', source: 'Okezone', hint: 'viral' },
+  { url: 'https://www.kapanlagi.com/feed/index.xml', source: 'KapanLagi', hint: 'viral' },
   { url: 'https://www.cnnindonesia.com/olahraga/rss', source: 'CNN Indonesia', hint: 'olahraga' },
   { url: 'https://www.antaranews.com/rss/olahraga.xml', source: 'ANTARA', hint: 'olahraga' },
   { url: 'https://feed.liputan6.com/rss/bola', source: 'Liputan6', hint: 'olahraga' },
+  { url: 'https://sports.sindonews.com/rss', source: 'SINDOnews', hint: 'olahraga' },
+  { url: 'https://sindikasi.okezone.com/index.php/rss/2/RSS2.0', source: 'Okezone', hint: 'olahraga' },
+  { url: 'https://sindikasi.okezone.com/index.php/rss/14/RSS2.0', source: 'Okezone', hint: 'olahraga' },
   { url: 'https://www.cnnindonesia.com/internasional/rss', source: 'CNN Indonesia', hint: 'dunia' },
   { url: 'https://feed.liputan6.com/rss/global', source: 'Liputan6', hint: 'dunia' },
   { url: 'https://feeds.bbci.co.uk/indonesia/rss.xml', source: 'BBC News Indonesia', hint: 'dunia' },
+  { url: 'https://international.sindonews.com/rss', source: 'SINDOnews', hint: 'dunia' },
   { url: 'https://www.antaranews.com/rss/terkini.xml', source: 'ANTARA', hint: 'umum' },
   { url: 'https://www.cnbcindonesia.com/news/rss', source: 'CNBC Indonesia', hint: 'umum' },
   { url: 'https://www.cnnindonesia.com/nasional/rss', source: 'CNN Indonesia', hint: 'umum' },
   { url: 'https://sindikasi.okezone.com/index.php/rss/1/RSS2.0', source: 'Okezone', hint: 'umum' },
   { url: 'https://lapi.kumparan.com/v2.0/rss/', source: 'kumparan', hint: 'umum' },
   { url: 'https://www.inews.id/feed', source: 'iNews', hint: 'umum' },
+  { url: 'https://nasional.sindonews.com/rss', source: 'SINDOnews', hint: 'umum' },
+  { url: 'https://feed.liputan6.com/rss/news', source: 'Liputan6', hint: 'umum' },
 ]
 
 export interface FeedItem {
@@ -129,6 +158,17 @@ function sharper(url: string): string {
 
 const httpsUrl = (value: string) => (/^https:\/\/[^\s"'<>]+$/.test(value) && value.length <= 1000 ? value : null)
 
+/** Betting and odds pages ride on sports trends; never an idea's link. */
+const GAMBLING = /\b(odds|betting|taruhan|slot|togel|judi|casino|kasino|gacor|prediksi skor|prediksi-skor)\b|oddsportal|dongqiudi/i
+
+/** Indonesian outlets Google links to: a .id domain, or a known outlet on .com/.net/.co. */
+const OUTLET_HOSTS = /(^|\.)(detik|kompas|cnnindonesia|cnbcindonesia|liputan6|tribunnews|okezone|sindonews|kumparan|tempo|antaranews|suara|viva|idntimes|merdeka|bola|kapanlagi|jpnn|beritasatu|bisnis|kontan|katadata|republika|jawapos|grid|fimela|hipwee|brilio|dream|wolipop|beautynesia|haibunda|insertlive|cnbc|medcom|metrotvnews|kompasiana|tvonenews|idxchannel|inews|okezone|celebrities|matamata|herstory|popbela|femaledaily|bolasport|goal)\.(com|net|co|tv)$/i
+
+export function isIndonesianOutlet(url: string): boolean {
+  const host = new URL(url).hostname.toLowerCase()
+  return host.endsWith('.id') || OUTLET_HOSTS.test(host)
+}
+
 /**
  * A Google Trends item: a search term with its rough search count and the news Google links to it. The story is the
  * first linked article (its link, headline, outlet and picture); the term and the other headlines become its
@@ -140,10 +180,11 @@ function trendsItem(block: string, feed: TrendFeed): FeedItem | null {
     title: cleanText(tag(item, 'ht:news_item_title')),
     source: cleanText(tag(item, 'ht:news_item_source')),
     picture: httpsUrl(cleanText(tag(item, 'ht:news_item_picture'))),
-  })).filter((item) => item.url && item.title)
+  })).filter((item) => item.url && item.title && isIndonesianOutlet(item.url) && !GAMBLING.test(`${item.url} ${item.title}`))
   const term = cleanText(tag(block, 'title'))
   const time = Date.parse(cleanText(tag(block, 'pubDate')))
-  if (!news.length || !term || !Number.isFinite(time)) return null
+  // A term with only betting, foreign or unknown sites behind it isn't an idea for an Indonesian shop.
+  if (!news.length || !term || GAMBLING.test(term) || !Number.isFinite(time)) return null
   const traffic = cleanText(tag(block, 'ht:approx_traffic'))
   const others = news.slice(1).map((item) => item.title).join('; ')
   return {
