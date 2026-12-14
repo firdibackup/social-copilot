@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { contentCost, formatCreditShare, formatRupiah, magicLayerUnits, OBJECT_SPLIT_UNITS, TASK_CREDITS, usedPercent } from './billing-options'
+import { aiTemplateCost, contentCost, formatCreditShare, formatRupiah, magicLayerUnits, OBJECT_SPLIT_UNITS, TASK_CREDITS, usedPercent } from './billing-options'
 
 describe('TASK_CREDITS', () => {
   it('makes Mimo free: its chat, research and summary rows only count toward the daily limits', () => {
@@ -26,6 +26,14 @@ describe('contentCost', () => {
     expect(contentCost(3)).toBe(213)
     expect(contentCost(5)).toBe(353)
     expect(contentCost(10)).toBe(703)
+  })
+})
+
+describe('aiTemplateCost', () => {
+  it('charges a template with AI photos half a Desain AI post of the same length, rounded up', () => {
+    expect(aiTemplateCost(1)).toBe(37)
+    expect(aiTemplateCost(5)).toBe(177)
+    expect(aiTemplateCost(10)).toBe(352)
   })
 })
 

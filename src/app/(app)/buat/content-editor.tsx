@@ -19,7 +19,7 @@ import { isStorageFull, STORAGE_CLEANUP_HREF, useStorageFull } from '@/component
 import { ThreadsIcon } from '@/components/threads-icon'
 import type { Asset } from '@/lib/assets'
 import type { BrandColor } from '@/lib/brand-options'
-import { contentCost as totalContentCost, formatCreditShare } from '@/lib/billing-options'
+import { aiTemplateCost, contentCost as totalContentCost, formatCreditShare } from '@/lib/billing-options'
 import type { BillingCatalog } from '@/lib/billing-catalog-options'
 import { CAPTION_MAX_HASHTAGS, CAPTION_MAX_LENGTH, CAPTION_MAX_MENTIONS, inspectCaption } from '@/lib/caption'
 import {
@@ -618,7 +618,10 @@ export function ContentEditor({
   }
 
   // The template's text is one charged request; a script still to be written is paid for first.
-  const templateCost = TASK_CREDITS.content + (script ? 0 : TASK_CREDITS.content_script)
+  // With AI photos a template post costs half a Desain AI post of its length; else its text, and a script still to write.
+  const templateCost = design.aiPhotos
+    ? aiTemplateCost(newSlides, TASK_CREDITS)
+    : TASK_CREDITS.content + (script ? 0 : TASK_CREDITS.content_script)
   if (!post && templateMode) {
     const cost = templateCost
     composer = {
@@ -758,7 +761,7 @@ export function ContentEditor({
       suggested={chosenTemplate({ ...design, slug: AUTO_TEMPLATE }, shape, idea?.title ?? draft.text, lastTemplate)}
       acuan={<AcuanPoolPanel {...acuanProps} />}
       disabled={busy !== null}
-      photoCost={trial !== null ? null : t('message62', { v0: '', v1: formatCreditShare(TASK_CREDITS.image, planCredits, locale) })}
+      photoCost={trial !== null ? null : t('message62', { v0: '≈ ', v1: formatCreditShare(aiTemplateCost(newSlides, TASK_CREDITS), planCredits, locale) })}
     />
   )
 

@@ -1364,7 +1364,7 @@
   },
   "design": {
     "aiPhotos": "AI photos for empty slots",
-    "aiPhotosHint": "Used when no Assets photo fits. {cost} per photo.",
+    "aiPhotosHint": "Used when no Assets photo fits. The carousel then costs {cost}, half of AI design.",
     "aiPhotosFree": "Used when no Assets photo fits. Included in the free post.",
     "previewPage": "Page {page} of {total}",
     "title": "Design",

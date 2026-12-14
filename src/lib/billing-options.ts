@@ -133,6 +133,10 @@ export const trialLimitMessage = (locale: Locale = 'id') => (locale === 'en' ? e
 export const contentCost = (slides: number, rates = { ...TASK_CREDITS, image: IMAGE_CREDITS }) =>
   rates.content + slides * (rates.image + magicLayerUnits(true) * rates.magic_layers)
 
+/** A Template Carousely post whose empty photo slots get AI photos: half a Desain AI post of the same length, script included. */
+export const aiTemplateCost = (slides: number, rates = { ...TASK_CREDITS, image: IMAGE_CREDITS }) =>
+  Math.ceil(contentCost(slides, rates) / 2)
+
 /** Tagging `photos` photos with AI. */
 export const tagCost = (photos: number) => photos * TASK_CREDITS.asset_tags
 

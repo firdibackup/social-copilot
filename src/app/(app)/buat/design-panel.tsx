@@ -104,7 +104,7 @@ export function DesignPanel({ choice, onChange, tint, owner, suggested, acuan, d
   suggested: TemplateSet
   acuan: ReactNode
   disabled: boolean
-  /** What one AI photo costs, as the composer shows costs; null on the free trial, where photos come with the post. */
+  /** What the post costs with AI photos (half a Desain AI post), as the composer shows costs; null on the free trial. */
   photoCost: string | null
 }) {
   const t = useTranslations('editor.design')

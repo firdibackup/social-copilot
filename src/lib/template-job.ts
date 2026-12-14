@@ -3,6 +3,8 @@ import sharp from 'sharp'
 import { templateSet } from '@/content/templates'
 import { aiErrorMessage, loadAccountBrandContext, runLogged } from './ai'
 import { createAsset, listSlotPhotos, loadAssetBytes } from './assets'
+import { aiTemplateCost } from './billing-options'
+import { getBillingCatalog } from './billing-catalog'
 import { getBrandKit } from './brand'
 import { getConnectedAccountId, getConnection } from './connection'
 import { loadScriptSources, writeScript } from './content-ai'
@@ -29,7 +31,7 @@ const PHOTO_SLOTS = 3
 
 async function drawSlotPhoto(job: ContentJob, prompt: string, square: boolean, signal: AbortSignal, locale: 'id' | 'en'): Promise<string> {
   const format = square ? '1:1' : '4:5'
-  // Paid with the post (fillTemplateText's units), as a Desain AI post's images are: logged at no charge.
+  // Paid with the post (fillTemplateText's cost), as a Desain AI post's images are: logged at no charge.
   const b64 = await runLogged(job.user_id, 'content_slide', { purpose: 'template_photo', postId: job.post_id, prompt },
     () => generateImage({ prompt, size: IMAGE_FORMATS[format].size, images: [] }, undefined, signal), { logOutput: () => null })
   const { data, info } = await sharp(Buffer.from(b64, 'base64')).jpeg({ quality: 88 }).toBuffer({ resolveWithObject: true })
@@ -103,6 +105,7 @@ export async function processTemplateJob(job: ContentJob): Promise<void> {
       getBrandKit(job.user_id, job.account_id),
     ])
     let script = job.payload.script ?? idea.script
+    const wroteScript = !script
     if (!script) {
       await watch.check()
       script = await writeScript(job.user_id, idea, async (written) => {
@@ -121,8 +124,11 @@ export async function processTemplateJob(job: ContentJob): Promise<void> {
     const wanted = request.aiPhotos && !source
       ? plan.pages.flatMap((_, page) => photoSlotIds(set.doc, plan.pages[page]).filter(id => !own[page]?.[id]).map(id => ({ page, id })))
       : []
+    // With AI photos the post costs half a Desain AI post of its length; the script written above is part of that.
+    const rates = wanted.length ? (await getBillingCatalog()).catalog.rates : null
+    const cost = rates ? Math.max(rates.content, aiTemplateCost(script.length, rates) - (wroteScript ? rates.content_script : 0)) : undefined
     const written = plan.slots.length || wanted.length
-      ? await fillTemplateText(job.user_id, { ideaId: idea.id, template: set.slug }, script, plan.slots, brand, wanted.length)
+      ? await fillTemplateText(job.user_id, { ideaId: idea.id, template: set.slug, photos: wanted.length }, script, plan.slots, brand, cost)
       : { texts: {}, caption: '' }
     const label = locale === 'en' ? 'Source' : 'Sumber'
     let doc: DesignDoc = applyTemplateFill(set.doc, plan, source ? creditSource(plan, written.texts, source, label) : written.texts)

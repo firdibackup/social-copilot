@@ -1364,7 +1364,7 @@
   },
   "design": {
     "aiPhotos": "Foto AI untuk slot kosong",
-    "aiPhotosHint": "Dipakai kalau tidak ada foto Aset yang cocok. {cost} per foto.",
+    "aiPhotosHint": "Dipakai kalau tidak ada foto Aset yang cocok. Carousel jadi {cost}, separuh Desain AI.",
     "aiPhotosFree": "Dipakai kalau tidak ada foto Aset yang cocok. Sudah termasuk konten gratis.",
     "previewPage": "Halaman {page} dari {total}",
     "title": "Desain",
