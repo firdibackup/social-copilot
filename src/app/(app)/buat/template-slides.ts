@@ -13,7 +13,8 @@ const family = familyOf as (name: string) => string
 /** Thumbnails show each set with its demo photos in the slots, as its slides open. */
 const DEMO = 'demo:'
 const PREVIEWS = new Map(TEMPLATE_SETS.map(set => [set.slug, withPhotos(set, photo => `${DEMO}${photo}`)]))
-export const setPreview = (set: TemplateSet): DesignDoc => PREVIEWS.get(set.slug) ?? set.doc
+export const setPreview = (set: TemplateSet): DesignDoc =>
+  PREVIEWS.get(set.slug) ?? (Object.keys(set.photos).length ? withPhotos(set, photo => `${DEMO}${photo}`) : set.doc)
 /** Where a preview's image lives: demo photos are static files, anything else is the owner's image. */
 export function previewImageUrl(id: string): string {
   const photo = id.startsWith(DEMO) ? id.slice(DEMO.length) : null

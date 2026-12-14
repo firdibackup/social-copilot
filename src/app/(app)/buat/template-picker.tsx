@@ -5,8 +5,10 @@ import { useLocale, useTranslations } from 'next-intl'
 import { ChevronLeft, LayoutTemplate, LoaderCircle, Plus, X } from 'lucide-react'
 import { TEMPLATE_SETS, type TemplateSet } from '@/content/templates'
 import { renderDesignCanvas } from '@/lib/design-browser'
-import { designAssetIds, walkNodes, type DesignDoc } from '@/lib/design-doc'
+import type { DesignDoc } from '@/lib/design-doc'
 import { applyBrandColors, type BrandTint } from '@/lib/template-brand'
+import { ownerText, type FillOwner } from '@/lib/template-fill'
+import { placeOwnPhotos } from '@/lib/template-photos'
 import { familyOf } from './layer-editor-canvas'
 import type { ScriptSlide } from '@/lib/script-options'
 import { fillTemplateAction, templateSlidesAction } from './template-actions'
@@ -49,7 +51,9 @@ export function TemplateThumb({ doc, index, width }: { doc: DesignDoc; index: nu
  * The template sets as cards; a set opens to its pages. Picking a page uses that page, "Pakai semua" every page.
  * `many` false offers single pages only (replacing one slide). `room` caps how many pages may be added at once.
  */
-export function TemplateSets({ disabled, many, room, onUse, wide = false }: {
+export function TemplateSets({ disabled, many, room, onUse, wide = false, brand = null }: {
+  /** Previews in the account's colours, handle and name. */
+  brand?: TemplateBrand | null
   disabled: boolean
   many: boolean
   room: number
@@ -62,7 +66,7 @@ export function TemplateSets({ disabled, many, room, onUse, wide = false }: {
   const locale = useLocale() === 'en' ? 'en' : 'id'
   const [open, setOpen] = useState<TemplateSet | null>(null)
   if (open) {
-    const preview = setPreview(open)
+    const preview = brandedPreview(open, brand)
     const all = open.doc.pages.map((_, index) => index)
     return <div className="min-w-0 space-y-3">
       <button type="button" onClick={() => setOpen(null)} className="-ml-1 inline-flex min-h-9 items-center gap-1 rounded-lg px-1 text-sm font-semibold text-ink hover:bg-zinc-100">
@@ -89,7 +93,7 @@ export function TemplateSets({ disabled, many, room, onUse, wide = false }: {
     {TEMPLATE_SETS.map(set => <button key={set.slug} type="button" disabled={disabled} onClick={() => setOpen(set)}
       className="group min-w-0 text-left disabled:cursor-not-allowed disabled:opacity-60">
       <span className="block rounded-lg transition-shadow group-hover:shadow-[0_0_0_2px_var(--color-accent)] group-focus-visible:shadow-[0_0_0_2px_var(--color-accent)]">
-        <TemplateThumb doc={setPreview(set)} index={0} width={200} />
+        <TemplateThumb doc={brandedPreview(set, brand)} index={0} width={200} />
       </span>
       <span className="mt-1 block truncate text-xs font-medium text-ink">{set.name[locale]}</span>
       <span className="block text-[11px] text-ink-muted">{t('slides', { count: set.doc.pages.length })}</span>
@@ -101,7 +105,11 @@ export function TemplateSets({ disabled, many, room, onUse, wide = false }: {
  * "Mulai dari template" on a new post: the picked pages become a draft at once (with their sample photos), which
  * `onCreated` opens. `onError` shows a failure the caller words (a full storage, say) instead of the dialog.
  */
-export function TemplateStart({ onCreated, onError }: { onCreated: (postId: string, assetIds: string[]) => void; onError: (text: string) => boolean }) {
+export function TemplateStart({ onCreated, onError, brand = null }: {
+  onCreated: (postId: string, assetIds: string[]) => void
+  onError: (text: string) => boolean
+  brand?: TemplateBrand | null
+}) {
   const t = useTranslations('editor.templates')
   const dialog = useRef<HTMLDialogElement>(null)
   const [busy, setBusy] = useState(false)
@@ -110,7 +118,7 @@ export function TemplateStart({ onCreated, onError }: { onCreated: (postId: stri
     setBusy(true)
     setError(null)
     try {
-      const made = await templateSlides(set, pages)
+      const made = await templateSlides(brandedSet(set, brand), pages)
       if ('error' in made) { if (!onError(made.error)) setError(made.error); return }
       const form = new FormData()
       for (const item of made.slides) {
@@ -149,25 +157,36 @@ export function TemplateStart({ onCreated, onError }: { onCreated: (postId: stri
         {busy && <p role="status" className="flex items-center gap-2 text-sm text-ink-muted"><LoaderCircle size={15} aria-hidden="true" className="animate-spin" />{t('busy')}</p>}
         {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
         <div className="max-h-[65vh] overflow-y-auto pr-1">
-          <TemplateSets wide disabled={busy} many room={10} onUse={(set, pages) => void use(set, pages)} />
+          <TemplateSets wide brand={brand} disabled={busy} many room={10} onUse={(set, pages) => void use(set, pages)} />
         </div>
       </div>
     </dialog>
   </>
 }
 
-/** Each set's preview in a brand's colours, contrast fixed; made once per set and colour pair. */
+/** The account a template is drawn for: the brand's colours (null keeps the set's own) and its handle and name. */
+export interface TemplateBrand { tint: BrandTint | null; owner: FillOwner }
+
+const brandKey = (brand: TemplateBrand | null) =>
+  brand ? `${brand.tint ? `${brand.tint.utama}${brand.tint.aksen}` : ''}|${brand.owner.handle}|${brand.owner.brand}` : ''
+const branded = (doc: DesignDoc, slug: string, brand: TemplateBrand | null) =>
+  brand ? ownerText(brand.tint ? applyBrandColors(doc, slug, brand.tint).doc : doc, brand.owner) : doc
+
+/** Each set's preview in the brand's colours (contrast fixed) with its handle and name; made once per set and brand. */
 const BRANDED = new Map<string, DesignDoc>()
-export function brandedPreview(set: TemplateSet, tint: BrandTint | null): DesignDoc {
-  const doc = setPreview(set)
-  if (!tint) return doc
-  const key = `${set.slug}|${tint.utama}|${tint.aksen}`
+export function brandedPreview(set: TemplateSet, brand: TemplateBrand | null): DesignDoc {
+  if (!brand) return setPreview(set)
+  const key = `${set.slug}|${brandKey(brand)}`
   const cached = BRANDED.get(key)
   if (cached) return cached
-  const branded = applyBrandColors(doc, set.slug, tint).doc
-  BRANDED.set(key, branded)
-  return branded
+  const doc = branded(setPreview(set), set.slug, brand)
+  BRANDED.set(key, doc)
+  return doc
 }
+
+/** A set as the brand's own: its pages recoloured and its demo handle and name swapped, demo photos kept. */
+export const brandedSet = (set: TemplateSet, brand: TemplateBrand | null): TemplateSet =>
+  brand ? { ...set, slug: `${set.slug}:${brandKey(brand)}`, doc: branded(set.doc, set.slug, brand) } : set
 
 /**
  * Buat with Template: the AI writes the set's text boxes and caption from the idea's script (one charged request),
@@ -182,13 +201,8 @@ export async function fillTemplate({ ideaId, set, script, tint }: {
 }): Promise<{ postId: string; assetIds: string[] } | { error: string }> {
   const filled = await fillTemplateAction({ ideaId, slug: set.slug, script })
   if ('error' in filled) return filled
-  const doc = structuredClone(tint ? applyBrandColors(filled.doc, set.slug, tint).doc : filled.doc)
   // The owner's photos the server picked go into their slots; the rest stay empty to fill in Edit desain.
-  for (const node of doc.pages.flatMap(page => walkNodes(page.children))) {
-    const assetId = filled.photos[node.id]
-    if (assetId && node.type === 'shape') node.fill = { type: 'image', assetId, fit: 'cover' }
-  }
-  doc.assets = designAssetIds(doc).map(id => ({ id, kind: 'image' }))
+  const doc = placeOwnPhotos(tint ? applyBrandColors(filled.doc, set.slug, tint).doc : filled.doc, filled.photos)
   // A set of its own: no demo photos, and not the gallery's cached preview of the original.
   const made = await templateSlides({ ...set, slug: `${set.slug}:isi`, photos: {}, doc }, doc.pages.map((_, index) => index), filled.photos)
   if ('error' in made) return made

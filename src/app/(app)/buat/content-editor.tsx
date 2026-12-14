@@ -113,6 +113,8 @@ interface ContentEditorProps {
   hasLogo: boolean
   /** The brand kit's colours, which Carousely templates take on. */
   brandColors: BrandColor[]
+  /** The brand kit's name, put in templates instead of the demo's. */
+  brandName: string
   /** What the idea reads as (news, a list, a promo…), for Biar AI pilih; null without an idea. */
   shape: IdeaShape | null
   /** Credits left in the period; null when they couldn't be read (the server still checks). */
@@ -164,6 +166,7 @@ export function ContentEditor({
   ownInstagram,
   hasLogo,
   brandColors,
+  brandName,
   shape,
   credits,
   trial,
@@ -274,6 +277,8 @@ export function ContentEditor({
   const newSlides = script?.script.length ?? slideCount
   const template = chosenTemplate(design, shape, idea?.title ?? draft.text, lastTemplate)
   const templateTint = design.original ? null : tint
+  const owner = useMemo(() => ({ handle: account.username ?? '', brand: brandName }), [account.username, brandName])
+  const templateBrand = useMemo(() => ({ tint: templateTint, owner }), [templateTint, owner])
   // Only this tab fills a held template, so while its script is written the owner is asked to stay.
   const held = useHeldTemplate(templateMode ? (idea?.id ?? null) : null)
 
@@ -749,6 +754,7 @@ export function ContentEditor({
       choice={design}
       onChange={setDesign}
       tint={tint}
+      owner={owner}
       suggested={chosenTemplate({ ...design, slug: AUTO_TEMPLATE }, shape, idea?.title ?? draft.text, lastTemplate)}
       acuan={<AcuanPoolPanel {...acuanProps} />}
       disabled={busy !== null}
@@ -1060,7 +1066,7 @@ export function ContentEditor({
                 <span className="flex flex-col items-center gap-3">
                   {templateMode && !draft.writing && (
                     <span className="block w-40 sm:w-48">
-                      <TemplateThumb doc={brandedPreview(template, templateTint)} index={0} width={192} />
+                      <TemplateThumb doc={brandedPreview(template, templateBrand)} index={0} width={192} />
                       <span className="mt-1.5 block text-[11px] text-ink-muted">{designText('preview', { name: template.name[locale === 'en' ? 'en' : 'id'] })}</span>
                     </span>
                   )}
@@ -1084,7 +1090,7 @@ export function ContentEditor({
                         className="rounded-lg border border-hairline bg-white px-3 py-1.5 text-sm font-medium text-ink transition-colors hover:bg-zinc-50"
                       >
                          {t('message52')} </button>
-                      {platform === 'instagram' && <TemplateStart onError={storageFull} onCreated={(postId, assetIds) => {
+                      {platform === 'instagram' && <TemplateStart brand={templateBrand} onError={storageFull} onCreated={(postId, assetIds) => {
                         openPost(postId, assetIds[0])
                       }} />}
                     </span>
@@ -1169,6 +1175,7 @@ export function ContentEditor({
           onFlush={flush}
           onClose={() => setLayerSlide(null)}
           billing={{ rate: TASK_CREDITS.magic_layers, planCredits, credits, trial }}
+          brand={templateBrand}
           onMagicLayers={() => {
             setLayerSlide(null)
             void startMagic(layerTarget.media.assetId)

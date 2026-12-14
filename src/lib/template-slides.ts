@@ -103,3 +103,23 @@ export function templatePageLayers(page: DesignPage, piecesOf: (node: TextNode) 
 
 /** The page with its elements removed: what the slide's background image shows. */
 export const pageBackground = (page: DesignPage): DesignPage => ({ ...page, children: [] })
+
+/**
+ * A slide's words for Ganti template: its text layers grouped back into the boxes they were drawn from (a box's
+ * pieces share its id, then "-1", "-2"…), biggest text first. Handles are left out: the new page puts the owner's in.
+ */
+export function slideTextBlocks(doc: LayerDoc): string[] {
+  const blocks = new Map<string, { size: number; y: number; pieces: { x: number; y: number; text: string }[] }>()
+  for (const layer of doc.layers) {
+    if (layer.kind !== 'text' || layer.hidden || !layer.text.trim() || layer.text.trim().startsWith('@')) continue
+    const id = layer.id.replace(/-\d{1,2}$/, '')
+    const block = blocks.get(id) ?? { size: layer.size, y: layer.y, pieces: [] }
+    block.size = Math.max(block.size, layer.size)
+    block.y = Math.min(block.y, layer.y)
+    block.pieces.push({ x: layer.x, y: layer.y, text: layer.text })
+    blocks.set(id, block)
+  }
+  return [...blocks.values()]
+    .sort((a, b) => b.size - a.size || a.y - b.y)
+    .map((block) => block.pieces.sort((a, b) => a.y - b.y || a.x - b.x).map((piece) => piece.text.trim()).join(' ').replace(/\s+/g, ' ').trim())
+}

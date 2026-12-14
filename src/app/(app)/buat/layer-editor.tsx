@@ -58,7 +58,11 @@ import { Thumbnail } from './thumbnail'
 import { serializeLayerDraft } from '@/lib/layer-draft'
 import type { TemplateSet } from '@/content/templates'
 import { templateSlidesAction } from './template-actions'
-import { TemplateSets } from './template-picker'
+import { brandedSet, TemplateSets, type TemplateBrand } from './template-picker'
+import { swapTemplatePage } from '@/lib/template-fill'
+import { photoSlotIds, placeOwnPhotos } from '@/lib/template-photos'
+import { slideTextBlocks } from '@/lib/template-slides'
+import { applyBrandColors } from '@/lib/template-brand'
 import { LayerToolbar } from './layer-editor-toolbar'
 import { blankSet, templateSlides } from './template-slides'
 import { EFFECT_DEFAULTS, EFFECT_LIMITS, FADE_DIRECTIONS, fadeDirection, withEffect, type Effect, type EffectKind, type FadeDirection } from '@/lib/effects'
@@ -129,6 +133,8 @@ interface LayerEditorProps {
   onMagicLayers?: () => void
   /** What Pisahkan objek costs and what's left; unset hides it. */
   billing?: { rate: number; planCredits: number; credits: number | null; trial: number | null }
+  /** The account's colours, handle and name, which templates take on; null keeps them as designed. */
+  brand?: TemplateBrand | null
 }
 
 const WIDE_QUERY = '(min-width: 1024px)'
@@ -162,7 +168,7 @@ const CHIP_ON = 'inline-flex min-h-10 items-center justify-center gap-1.5 rounde
  * Edit desain: the slide as layers over its background, full screen. Changes stay in the browser (and a draft in
  * localStorage) until Simpan flattens them into a new slide image.
  */
-export function LayerEditor({ postId, media, slide, slides, onSlideChange, onSlideMove, onSlidesAdded, onFlush, onClose, onMagicLayers, billing }: LayerEditorProps) {
+export function LayerEditor({ postId, media, slide, slides, onSlideChange, onSlideMove, onSlidesAdded, onFlush, onClose, onMagicLayers, billing, brand = null }: LayerEditorProps) {
   const t = useTranslations('editor.layerEditor')
   const locale = useLocale()
   const router = useRouter()
@@ -563,7 +569,7 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onSli
     setWorking(tt('busy'))
     try {
       if (!replacing && !(await onFlush())) throw new Error(t('flushFailed'))
-      const made = await templateSlides(set, replacing ? pages.slice(0, 1) : pages)
+      const made = replacing ? await swappedSlide(set, pages[0], doc) : await templateSlides(brandedSet(set, brand), pages)
       if ('error' in made) {
         if (!storageFull(made.error)) setError(made.error)
         return
@@ -606,6 +612,20 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onSli
     } finally {
       setWorking(null)
     }
+  }
+
+  /**
+   * Ganti slide ini: the new page carries this slide's words (biggest into the biggest box), its photos in the new
+   * photo slots, and the brand's colours, handle and name; the demo's text and photos stay out.
+   */
+  function swappedSlide(set: TemplateSet, pageIndex: number, current: LayerDoc) {
+    const owner = brand?.owner ?? { handle: '', brand: '' }
+    const swapped = swapTemplatePage(set.doc, pageIndex, slideTextBlocks(current), owner)
+    const tinted = brand?.tint ? applyBrandColors(swapped, set.slug, brand.tint).doc : swapped
+    const photos = current.layers.flatMap(layer => layer.kind === 'frame' && layer.assetId && !layer.hidden ? [layer.assetId] : [])
+    const own = Object.fromEntries(photoSlotIds(tinted).slice(0, photos.length).map((id, index) => [id, photos[index]]))
+    const page = placeOwnPhotos(tinted, own)
+    return templateSlides({ ...set, slug: `${set.slug}:ganti`, photos: {}, doc: page }, [0], own)
   }
 
   async function cancelSplit() {
@@ -1198,7 +1218,7 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onSli
           </div>
           <p className="text-[11px] leading-relaxed text-ink-muted">{tt(replacing ? 'replaceHint' : 'addHint')}</p>
           <h3 className="text-[11px] font-semibold tracking-wide text-ink-soft uppercase">{tt('sets')}</h3>
-          <TemplateSets disabled={readOnly || Boolean(working)} many={!replacing} room={replacing ? 1 : room}
+          <TemplateSets brand={brand} disabled={readOnly || Boolean(working)} many={!replacing} room={replacing ? 1 : room}
             onUse={(set, pages) => void applyTemplate(set, pages)} />
         </section>
       )}

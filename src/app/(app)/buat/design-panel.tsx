@@ -8,6 +8,7 @@ import { TEMPLATE_SETS, templateSet, type TemplateSet } from '@/content/template
 import type { BrandTint } from '@/lib/template-brand'
 import { ideaShape, SHAPE_SETS, type IdeaShape } from '@/lib/template-pick'
 import { brandedPreview, TemplateThumb } from './template-picker'
+import type { FillOwner } from '@/lib/template-fill'
 
 /** How Buat draws a new carousel: a Carousely template filled from the script, or slides drawn by the AI. */
 export type DesignMode = 'template' | 'ai'
@@ -130,11 +131,13 @@ const RING = (on: boolean) =>
  * Buat's Desain panel for a new carousel: Template Carousely (filled from the script, in the brand's colours) or
  * Desain AI (the Acuan panel, `acuan`). Picking a template only changes the preview; credits are spent on Buat.
  */
-export function DesignPanel({ choice, onChange, tint, suggested, acuan, disabled }: {
+export function DesignPanel({ choice, onChange, tint, owner, suggested, acuan, disabled }: {
   choice: DesignChoice
   onChange: (patch: Partial<DesignChoice>) => void
   /** The brand's colours for the templates; null when the brand has none. */
   tint: BrandTint | null
+  /** The account's handle and brand name, shown in the previews instead of the demo's. */
+  owner: FillOwner
   /** The set Biar AI pilih would use now. */
   suggested: TemplateSet
   acuan: ReactNode
@@ -215,7 +218,7 @@ export function DesignPanel({ choice, onChange, tint, suggested, acuan, disabled
             {TEMPLATE_SETS.map((set) => (
               <button key={set.slug} type="button" disabled={disabled} aria-pressed={choice.slug === set.slug} onClick={() => onChange({ slug: set.slug })} className={CARD}>
                 <span className={RING(choice.slug === set.slug)}>
-                  <TemplateThumb doc={brandedPreview(set, shown)} index={0} width={160} />
+                  <TemplateThumb doc={brandedPreview(set, { tint: shown, owner })} index={0} width={160} />
                 </span>
                 {choice.slug === set.slug && <Picked label={t('picked')} />}
                 <span className="mt-1 block truncate text-xs text-ink-muted">{set.name[locale]}</span>

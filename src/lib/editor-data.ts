@@ -32,7 +32,7 @@ export async function loadEditorSupport({ userId, accountId }: AccountScope) {
     getDensityDefault(userId, accountId).catch(() => DEFAULT_DENSITY),
     getBillingCatalog(),
   ])
-  return { instagram, kit: { logoUrl: kit.logoUrl, colors: kit.colors }, products, references, credits: balance?.remaining ?? null, trial,
+  return { instagram, kit: { logoUrl: kit.logoUrl, colors: kit.colors, name: kit.name }, products, references, credits: balance?.remaining ?? null, trial,
     plan: balance?.period.plan ?? legacyPlan, rates: billing.catalog.rates, threads, defaultDensity }
 }
 

@@ -151,3 +151,32 @@ export function scriptFallback(slot: FillSlot, script: readonly ScriptSlide[]): 
   if (slot.role === 'subjudul') return slide.body.split('\n')[0] ?? ''
   return ''
 }
+
+/** The owner's handle and brand in place of the demo's in every text box: previews, and pages added as they are. */
+export function ownerText(doc: DesignDoc, owner: FillOwner): DesignDoc {
+  if (!owner.handle && !owner.brand) return doc
+  const swap = (nodes: DesignPage['children']): DesignPage['children'] => nodes.map(node => {
+    if (node.type === 'group') return { ...node, children: swap(node.children) }
+    if (node.type !== 'text') return node
+    return { ...node, content: node.content.map(paragraph => ({ ...paragraph, runs: paragraph.runs.map(run => {
+      let text = run.text
+      if (owner.handle) text = text.replace(DEMO_HANDLE, `@${owner.handle}`)
+      if (owner.brand) text = text.replace(DEMO_BRAND, match => match === match.toUpperCase() ? owner.brand.toUpperCase() : owner.brand)
+      return text === run.text ? run : { ...run, text }
+    }) })) }
+  })
+  return { ...doc, pages: doc.pages.map(page => ({ ...page, children: swap(page.children) })) }
+}
+
+/**
+ * Ganti template on one slide: page `pageIndex` of `doc` as a one-page doc carrying the slide's own words. `texts`
+ * (biggest first, slideTextBlocks) go into the page's AI boxes, biggest box first; boxes left over are emptied rather
+ * than keep the demo's words, and the owner's handle and brand replace the demo's.
+ */
+export function swapTemplatePage(doc: DesignDoc, pageIndex: number, texts: readonly string[], owner: FillOwner): DesignDoc {
+  const single: DesignDoc = { ...doc, pages: [doc.pages[pageIndex]] }
+  const plan = planTemplateFill(single, 1, owner)
+  const sizes = new Map(textNodes(single.pages[0]).map(node => [`1:${node.id}`, node.content[0]?.runs[0]?.style.fontSize ?? 0]))
+  const slots = [...plan.slots].sort((a, b) => (sizes.get(b.key) ?? 0) - (sizes.get(a.key) ?? 0))
+  return applyTemplateFill(single, plan, Object.fromEntries(slots.map((slot, index) => [slot.key, texts[index] ?? ''])))
+}

@@ -18,15 +18,17 @@ describe('pickSlotPhotos', () => {
     const filled = doc(
       [slot('a'), text('t1', 'Es kopi gula aren yang pas')],
       [text('t2', 'Croissant hangat tiap pagi'), slot('b')],
-      [slot('c'), slot('line', 'line')],
+      [slot('c'), slot('line', 'line'), text('t3', 'Suasana kafe yang tenang')],
     )
     expect(pickSlotPhotos(filled, photos, 'Menu sarapan')).toEqual({ a: 'eskopi', b: 'croissant', c: 'interior' })
   })
 
-  it('takes the newest when nothing matches, and leaves slots empty when the photos run out', () => {
-    const filled = doc([slot('a'), slot('b')], [slot('c')])
-    expect(pickSlotPhotos(filled, photos.slice(0, 2), '')).toEqual({ a: 'interior', b: 'croissant' })
-    expect(pickSlotPhotos(filled, [], 'kopi')).toEqual({})
+  it('leaves a slot empty rather than use a photo that matches nothing, or once the photos run out', () => {
+    const news = doc([slot('a'), text('t', 'WhatsApp sempat gangguan pagi ini')])
+    expect(pickSlotPhotos(news, photos, 'Pengguna WhatsApp tidak bisa kirim pesan')).toEqual({})
+    const kopi = doc([slot('a'), slot('b'), text('t', 'kopi')])
+    expect(pickSlotPhotos(kopi, photos, '')).toEqual({ a: 'eskopi' })
+    expect(pickSlotPhotos(kopi, [], 'kopi')).toEqual({})
   })
 
   it('falls back to the whole script when the page has no matching words', () => {

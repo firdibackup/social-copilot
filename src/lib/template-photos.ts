@@ -1,4 +1,4 @@
-import { walkNodes, type DesignDoc } from './design-doc'
+import { designAssetIds, walkNodes, type DesignDoc } from './design-doc'
 
 /** One of the owner's photos a template slot may take: its tags and its product's name say what it shows. */
 export interface SlotPhoto {
@@ -13,8 +13,8 @@ const words = (text: string) => new Set(text.toLowerCase().normalize('NFKD').rep
 /**
  * The owner's photos for a filled template's photo slots, by node id. Each slot takes the unused photo whose tags
  * (and product name) share the most words with its page's text, then with the whole script; ties keep the library's
- * order (newest first). A photo fills one slot only, so with fewer photos than slots the rest stay empty for the
- * owner (the editor marks them "Tambah foto").
+ * order (newest first). Only a photo that shares a word is used, and each fills one slot: the other slots stay empty
+ * for the owner (the editor marks them "Tambah foto").
  */
 export function pickSlotPhotos(doc: DesignDoc, photos: readonly SlotPhoto[], script: string): Record<string, string> {
   const scriptWords = words(script)
@@ -43,10 +43,30 @@ export function pickSlotPhotos(doc: DesignDoc, photos: readonly SlotPhoto[], scr
           bestScore = score
         }
       })
-      if (best < 0) return chosen
+      // An unrelated photo (es kopi on a WhatsApp outage story) is worse than an empty slot the owner fills.
+      if (best < 0 || bestScore < 1) continue
       used.add(best)
       chosen[node.id] = photos[best].id
     }
   }
   return chosen
+}
+
+/** The photo slots of a page, in drawing order: where Ganti template puts the slide's own photos back. */
+export function photoSlotIds(doc: DesignDoc, pageIndex = 0): string[] {
+  return walkNodes(doc.pages[pageIndex]?.children ?? [])
+    .filter((node) => node.type === 'shape' && node.data?.carousely?.role === 'photo' && !LINE_KINDS.has(node.kind))
+    .map((node) => node.id)
+}
+
+/** `doc` with the owner's photos (asset ids by slot) drawn in their slots, for the preview and the slide image. */
+export function placeOwnPhotos(doc: DesignDoc, own: Readonly<Record<string, string>>): DesignDoc {
+  if (!Object.keys(own).length) return doc
+  const placed = structuredClone(doc)
+  for (const node of placed.pages.flatMap((page) => walkNodes(page.children))) {
+    const assetId = own[node.id]
+    if (assetId && node.type === 'shape') node.fill = { type: 'image', assetId, fit: 'cover' }
+  }
+  placed.assets = designAssetIds(placed).map((id) => ({ id, kind: 'image' as const }))
+  return placed
 }
