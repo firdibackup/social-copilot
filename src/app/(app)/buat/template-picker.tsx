@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
-import { ChevronLeft, LayoutTemplate, LoaderCircle, Plus, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, LayoutTemplate, LoaderCircle, Plus, X } from 'lucide-react'
 import { TEMPLATE_SETS, type TemplateSet } from '@/content/templates'
 import { renderDesignCanvas } from '@/lib/design-browser'
 import type { DesignDoc } from '@/lib/design-doc'
@@ -15,7 +15,7 @@ import { previewImageUrl, setPreview, templateSlides } from './template-slides'
 const family = familyOf as (name: string) => string
 
 /** One page drawn with the slide renderer, as the slide will look. Pulses while loading; says so when it fails. */
-export function TemplateThumb({ doc, index, width }: { doc: DesignDoc; index: number; width: number }) {
+export function TemplateThumb({ doc, index, width, bare = false }: { doc: DesignDoc; index: number; width: number; bare?: boolean }) {
   const t = useTranslations('editor.designEditor')
   const ref = useRef<HTMLCanvasElement>(null)
   const page = doc.pages[index]
@@ -35,7 +35,7 @@ export function TemplateThumb({ doc, index, width }: { doc: DesignDoc; index: nu
   }, [doc, index, page.width, width, attempt])
   return <span className="relative block">
     <canvas ref={ref} aria-hidden="true" style={{ aspectRatio: `${page.width} / ${page.height}` }}
-      className={`block w-full rounded-lg bg-zinc-100 ring-1 ring-hairline ${state === 'loading' ? 'animate-pulse' : ''}`} />
+      className={`block w-full bg-zinc-100 ${bare ? '' : 'rounded-lg ring-1 ring-hairline'} ${state === 'loading' ? 'animate-pulse' : ''}`} />
     {state === 'failed' && <span className="absolute inset-0 flex flex-col items-center justify-center gap-1 rounded-lg bg-zinc-100 p-2 text-center text-[11px] text-ink-muted">
       {t('previewFailed')}
       <span role="button" tabIndex={0} onClick={event => { event.stopPropagation(); setState('loading'); setAttempt(value => value + 1) }}
@@ -45,29 +45,54 @@ export function TemplateThumb({ doc, index, width }: { doc: DesignDoc; index: nu
   </span>
 }
 
-/** Every page of a set in turn, as the carousel will run; a dot shows one page. Still when motion is reduced. */
-export function TemplateSlideshow({ doc, width, pageLabel }: { doc: DesignDoc; width: number; pageLabel: (page: number, total: number) => string }) {
+/**
+ * A set's pages filling the post's image before the post exists, run like the carousel will: arrows and dots as in
+ * Instagram, a page every few seconds unless motion is reduced or the pointer rests on it, and × to drop the set.
+ */
+export function TemplateCover({ doc, name, onRemove }: { doc: DesignDoc; name: string; onRemove: () => void }) {
+  const t = useTranslations('editor.design')
   const [shown, setShown] = useState(0)
   const [paused, setPaused] = useState(false)
   const total = doc.pages.length
   const index = shown % total
   useEffect(() => {
     if (paused || total < 2 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    const timer = setInterval(() => setShown(value => (value + 1) % total), 2500)
+    const timer = setInterval(() => setShown(value => (value + 1) % total), 3000)
     return () => clearInterval(timer)
   }, [paused, total])
-  return <span className="block" onPointerEnter={() => setPaused(true)} onPointerLeave={() => setPaused(false)}>
-    <TemplateThumb doc={doc} index={index} width={width} />
-    {total > 1 && <span className="mt-1 flex justify-center">
-      {doc.pages.map((_, page) => (
-        <button key={page} type="button" aria-label={pageLabel(page + 1, total)} aria-current={page === index}
-          onClick={() => { setShown(page); setPaused(true) }} className="flex size-6 items-center justify-center rounded-full">
-          <span className={`size-1.5 rounded-full transition-colors ${page === index ? 'bg-ink' : 'bg-zinc-300'}`} />
-        </button>
-      ))}
-    </span>}
-  </span>
+  const go = (page: number) => { setShown((page + total) % total); setPaused(true) }
+  return <div className="absolute inset-0 overflow-hidden" onPointerEnter={() => setPaused(true)} onPointerLeave={() => setPaused(false)}
+    onFocus={() => setPaused(true)} onBlur={() => setPaused(false)}>
+    {/* Drawn at twice the post's width so the text stays sharp on a dense screen. */}
+    <TemplateThumb doc={doc} index={index} width={680} bare />
+    <span className="absolute top-3 left-3 max-w-[60%] truncate rounded-full bg-black/60 px-2 py-0.5 text-xs font-medium text-white">
+      {t('coverLabel', { name, page: index + 1, total })}
+    </span>
+    <button type="button" aria-label={t('coverRemove', { name })} title={t('coverRemove', { name })} onClick={onRemove}
+      className={`${ROUND_BUTTON} absolute top-2.5 right-2.5`}>
+      <X size={16} aria-hidden="true" />
+    </button>
+    {total > 1 && <>
+      {index > 0 && <button type="button" aria-label={t('coverPrevious')} onClick={() => go(index - 1)} className={`${ROUND_BUTTON} absolute top-1/2 left-2 -translate-y-1/2`}>
+        <ChevronLeft size={18} aria-hidden="true" />
+      </button>}
+      {index < total - 1 && <button type="button" aria-label={t('coverNext')} onClick={() => go(index + 1)} className={`${ROUND_BUTTON} absolute top-1/2 right-2 -translate-y-1/2`}>
+        <ChevronRight size={18} aria-hidden="true" />
+      </button>}
+      <span className="absolute inset-x-0 bottom-1 flex justify-center">
+        {doc.pages.map((_, page) => (
+          <button key={page} type="button" aria-label={t('previewPage', { page: page + 1, total })} aria-current={page === index}
+            onClick={() => go(page)} className="flex size-6 items-center justify-center rounded-full">
+            <span className={`size-1.5 rounded-full shadow-[0_0_2px_rgba(0,0,0,0.5)] ${page === index ? 'bg-white' : 'bg-white/50'}`} />
+          </button>
+        ))}
+      </span>
+    </>}
+  </div>
 }
+
+const ROUND_BUTTON =
+  'flex size-8 items-center justify-center rounded-full bg-white/95 text-ink shadow-[0_1px_3px_-1px_rgba(0,0,0,0.3)] transition-transform hover:scale-105'
 
 /**
  * The template sets as cards; a set opens to its pages. Picking a page uses that page, "Pakai semua" every page.

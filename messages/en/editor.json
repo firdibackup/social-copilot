@@ -1363,6 +1363,10 @@
     "topicMissing": "Write a topic or the script first."
   },
   "design": {
+    "coverLabel": "Sample {name} · {page}/{total}",
+    "coverRemove": "Remove the {name} template and let AI pick",
+    "coverPrevious": "Previous page",
+    "coverNext": "Next page",
     "aiPhotos": "AI photos for empty slots",
     "aiPhotosHint": "Used when no Assets photo fits. The carousel then costs {cost}, half of AI design.",
     "aiPhotosFree": "Used when no Assets photo fits. Included in the free post.",
@@ -1387,7 +1391,6 @@
     "picked": "Selected",
     "chip": "Design:",
     "chipTemplate": "Template · {name}",
-    "preview": "Sample of {name}. Your script replaces the text.",
     "placeholder": "Write a topic or paste your notes. AI writes the script, then fills the template.",
     "create": "Create carousel · {cost}",
     "createTrial": "Create carousel · free, {left} left",

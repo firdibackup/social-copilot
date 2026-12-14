@@ -52,7 +52,7 @@ import {
 } from './content-actions'
 import { MoreMenu } from './more-menu'
 import { PhotoPicker } from './photo-picker'
-import { brandedPreview, TemplateSlideshow, TemplateStart } from './template-picker'
+import { brandedPreview, TemplateCover, TemplateStart } from './template-picker'
 import { startTemplateAction } from './template-actions'
 import { AUTO_TEMPLATE, chosenTemplate, DesignPanel, rememberTemplate, useDesignChoice, useLastTemplate } from './design-panel'
 import type { TemplateSet } from '@/content/templates'
@@ -1032,6 +1032,10 @@ export function ContentEditor({
             maxSlides={MAX_MEDIA}
             onEditDesign={post ? (assetId) => void openLayerEditor(assetId) : undefined}
             onMagicLayers={post ? (assetId) => void startMagic(assetId) : undefined}
+            cover={!post && templateMode && design.slug !== AUTO_TEMPLATE && !draft.writing && job?.kind !== 'content' ? (
+              <TemplateCover key={template.slug} doc={brandedPreview(template, templateBrand)} name={template.name[locale === 'en' ? 'en' : 'id']}
+                onRemove={() => setDesign({ slug: AUTO_TEMPLATE })} />
+            ) : undefined}
             empty={
               job?.kind === 'content' && jobPending ? (
                 <GenerationProgress phase="writing" footer={t('message50')} />
@@ -1068,13 +1072,6 @@ export function ContentEditor({
                 t('message57')
               ) : (
                 <span className="flex flex-col items-center gap-3">
-                  {templateMode && !draft.writing && design.slug !== AUTO_TEMPLATE && (
-                    <span className="block w-40 sm:w-48">
-                      <TemplateSlideshow key={template.slug} doc={brandedPreview(template, templateBrand)} width={192}
-                        pageLabel={(page, total) => designText('previewPage', { page, total })} />
-                      <span className="mt-0.5 block text-[11px] text-ink-muted">{designText('preview', { name: template.name[locale === 'en' ? 'en' : 'id'] })}</span>
-                    </span>
-                  )}
                   {draft.writing
                     ? t('message58')
                     : job?.status === 'cancelled'

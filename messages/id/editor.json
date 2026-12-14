@@ -1363,6 +1363,10 @@
     "topicMissing": "Tulis topik atau skripnya dulu."
   },
   "design": {
+    "coverLabel": "Contoh {name} · {page}/{total}",
+    "coverRemove": "Hapus template {name}, biar AI pilih",
+    "coverPrevious": "Halaman sebelumnya",
+    "coverNext": "Halaman berikutnya",
     "aiPhotos": "Foto AI untuk slot kosong",
     "aiPhotosHint": "Dipakai kalau tidak ada foto Aset yang cocok. Carousel jadi {cost}, separuh Desain AI.",
     "aiPhotosFree": "Dipakai kalau tidak ada foto Aset yang cocok. Sudah termasuk konten gratis.",
@@ -1387,7 +1391,6 @@
     "picked": "Dipilih",
     "chip": "Desain:",
     "chipTemplate": "Template · {name}",
-    "preview": "Contoh {name}. Teksnya nanti dari skripmu.",
     "placeholder": "Tulis topik atau tempel catatanmu. AI menyusun skripnya, lalu mengisi template.",
     "create": "Buat carousel · {cost}",
     "createTrial": "Buat carousel · gratis, sisa {left}",
