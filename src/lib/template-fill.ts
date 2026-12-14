@@ -174,16 +174,24 @@ export function ownerText(doc: DesignDoc, owner: FillOwner): DesignDoc {
 }
 
 /**
- * Ganti template on one slide: page `pageIndex` of `doc` as a one-page doc carrying the slide's own words. `texts`
- * (biggest first, slideTextBlocks) go into the page's AI boxes, biggest box first; boxes left over are emptied rather
+ * Ganti template on one slide: page `pageIndex` of `doc` as a one-page doc carrying the slide's own words. Each block
+ * (biggest first, slideTextBlocks, with the role of the template box it came from when known) goes into a box of the
+ * same role (heading to heading, body to body), the rest biggest into biggest; boxes left over are emptied rather
  * than keep the demo's words, and the owner's handle and brand replace the demo's.
  */
-export function swapTemplatePage(doc: DesignDoc, pageIndex: number, texts: readonly string[], owner: FillOwner): DesignDoc {
+export function swapTemplatePage(doc: DesignDoc, pageIndex: number, blocks: readonly { text: string; role?: string | null }[], owner: FillOwner): DesignDoc {
   const single: DesignDoc = { ...doc, pages: [doc.pages[pageIndex]] }
   const plan = planTemplateFill(single, 1, owner)
   const sizes = new Map(textNodes(single.pages[0]).map(node => [`1:${node.id}`, node.content[0]?.runs[0]?.style.fontSize ?? 0]))
   const slots = [...plan.slots].sort((a, b) => (sizes.get(b.key) ?? 0) - (sizes.get(a.key) ?? 0))
-  return applyTemplateFill(single, plan, Object.fromEntries(slots.map((slot, index) => [slot.key, texts[index] ?? ''])))
+  const left = [...blocks]
+  const texts: Record<string, string> = {}
+  for (const slot of slots) {
+    const index = left.findIndex(block => block.role === slot.role)
+    if (index >= 0) texts[slot.key] = left.splice(index, 1)[0].text
+  }
+  for (const slot of slots) if (!(slot.key in texts)) texts[slot.key] = left.shift()?.text ?? ''
+  return applyTemplateFill(single, plan, texts)
 }
 
 const CREDIT_ROLES = ['isi', 'subjudul', 'judul'] as const

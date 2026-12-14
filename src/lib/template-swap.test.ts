@@ -18,18 +18,34 @@ describe("Ganti template keeps the slide's words", () => {
       text('judul', 'WhatsApp Down', 90, 200), text('judul-1', 'Pagi Ini', 90, 300),
       text('handle', '@tokoku.id', 24, 1280),
     ] } as unknown as LayerDoc
-    expect(slideTextBlocks(slide)).toEqual(['WhatsApp Down Pagi Ini', 'WhatsApp sempat gangguan'])
+    expect(slideTextBlocks(slide).map(block => block.text)).toEqual(['WhatsApp Down Pagi Ini', 'WhatsApp sempat gangguan'])
   })
 
   it("puts them in the new page's boxes, biggest first, with no demo words, handle or brand left", () => {
     const set = templateSet('label-tegas')!
-    const swapped = swapTemplatePage(set.doc, 0, ['WhatsApp Down Pagi Ini', 'Pengguna tidak bisa kirim pesan'], owner)
+    const swapped = swapTemplatePage(set.doc, 0, [{ text: 'WhatsApp Down Pagi Ini' }, { text: 'Pengguna tidak bisa kirim pesan' }], owner)
     expect(swapped.pages).toHaveLength(1)
     const texts = words(swapped)
     expect(texts).toContain('WhatsApp Down Pagi Ini')
     const all = texts.join('\n')
     expect(all).not.toMatch(/kopi|croissant|@kopisenja/i)
     expect(swapped.pages[0].id).not.toBe(set.doc.pages[0].id)
+  })
+
+  it('keeps each block in a box of the same role: body to body, label to label', () => {
+    // A kabar-terkini body slide (label, heading, body) swapped to editorial-serif's: the body went into the kicker.
+    const from = templateSet('kabar-terkini')!.doc.pages[1]
+    const to = templateSet('editorial-serif')!
+    const role = (id: string) => walkNodes(from.children).find(node => node.id === id)?.data?.carousely?.role as string
+    const ids = walkNodes(from.children).filter(node => node.type === 'text' && node.data?.carousely?.field?.mode === 'ai').map(node => node.id)
+    const sample: Record<string, string> = { judul: 'Lumut mudah dipadukan', isi: 'Hijau lumut serasi dengan krem dan denim.', lainnya: 'Warna lumut' }
+    const blocks = ids.map(id => ({ text: sample[role(id)], role: role(id) }))
+    const page = to.doc.pages.findIndex(item => item.name === 'Isi')
+    const swapped = swapTemplatePage(to.doc, page, blocks, owner)
+    const byRole = (name: string) => walkNodes(swapped.pages[0].children)
+      .flatMap(node => node.type === 'text' && node.data?.carousely?.role === name ? [node.content.map(line => line.runs.map(run => run.text).join('')).join('\n')] : [])
+    expect(byRole('isi')).toContain(sample.isi)
+    expect(byRole('judul')).toContain(sample.judul)
   })
 
   it("swaps the demo handle and brand for the owner's in previews", () => {

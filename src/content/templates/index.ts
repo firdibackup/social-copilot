@@ -77,6 +77,14 @@ export const TEMPLATE_SETS: readonly TemplateSet[] = [
 
 export const templateSet = (slug: string) => TEMPLATE_SETS.find(set => set.slug === slug) ?? null
 
+let textRoles: Map<string, string> | null = null
+/** The role (judul, isi, subjudul, lainnya…) of a text box of any set by its id, which its slide layers keep; null for others. */
+export function templateTextRole(id: string): string | null {
+  textRoles ??= new Map(TEMPLATE_SETS.flatMap(set => set.doc.pages.flatMap(page => walkNodes(page.children)))
+    .flatMap(node => node.type === 'text' && typeof node.data?.carousely?.role === 'string' ? [[node.id, node.data.carousely.role] as const] : []))
+  return textRoles.get(id) ?? null
+}
+
 /** The demo photos a set uses, each once. */
 export const setPhotos = (set: TemplateSet): DemoPhoto[] => [...new Set(Object.values(set.photos))]
 

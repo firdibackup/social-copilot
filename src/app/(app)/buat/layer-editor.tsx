@@ -56,7 +56,7 @@ import { DashIcon, ShapeMenu } from './layer-editor-shapes'
 import { copiedLayer, copyLayer, isTyping, pasteCopied, shortcutFor } from './layer-editor-shortcuts'
 import { Thumbnail } from './thumbnail'
 import { serializeLayerDraft } from '@/lib/layer-draft'
-import type { TemplateSet } from '@/content/templates'
+import { templateTextRole, type TemplateSet } from '@/content/templates'
 import { templateSlidesAction } from './template-actions'
 import { brandedSet, TemplateSets, type TemplateBrand } from './template-picker'
 import { swapTemplatePage } from '@/lib/template-fill'
@@ -615,12 +615,13 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onSli
   }
 
   /**
-   * Ganti slide ini: the new page carries this slide's words (biggest into the biggest box), its photos in the new
+   * Ganti slide ini: the new page carries this slide's words (each into a box of the same role), its photos in the new
    * photo slots, and the brand's colours, handle and name; the demo's text and photos stay out.
    */
   function swappedSlide(set: TemplateSet, pageIndex: number, current: LayerDoc) {
     const owner = brand?.owner ?? { handle: '', brand: '' }
-    const swapped = swapTemplatePage(set.doc, pageIndex, slideTextBlocks(current), owner)
+    const blocks = slideTextBlocks(current).map(block => ({ text: block.text, role: templateTextRole(block.id) }))
+    const swapped = swapTemplatePage(set.doc, pageIndex, blocks, owner)
     const tinted = brand?.tint ? applyBrandColors(swapped, set.slug, brand.tint).doc : swapped
     const photos = current.layers.flatMap(layer => layer.kind === 'frame' && layer.assetId && !layer.hidden ? [layer.assetId] : [])
     const own = Object.fromEntries(photoSlotIds(tinted).slice(0, photos.length).map((id, index) => [id, photos[index]]))

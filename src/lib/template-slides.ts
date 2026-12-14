@@ -106,9 +106,10 @@ export const pageBackground = (page: DesignPage): DesignPage => ({ ...page, chil
 
 /**
  * A slide's words for Ganti template: its text layers grouped back into the boxes they were drawn from (a box's
- * pieces share its id, then "-1", "-2"…), biggest text first. Handles are left out: the new page puts the owner's in.
+ * pieces share its id, then "-1", "-2"…), biggest text first, each with that box's id. Handles are left out: the new
+ * page puts the owner's in.
  */
-export function slideTextBlocks(doc: LayerDoc): string[] {
+export function slideTextBlocks(doc: LayerDoc): { id: string; text: string }[] {
   const blocks = new Map<string, { size: number; y: number; pieces: { x: number; y: number; text: string }[] }>()
   for (const layer of doc.layers) {
     if (layer.kind !== 'text' || layer.hidden || !layer.text.trim() || layer.text.trim().startsWith('@')) continue
@@ -119,7 +120,7 @@ export function slideTextBlocks(doc: LayerDoc): string[] {
     block.pieces.push({ x: layer.x, y: layer.y, text: layer.text })
     blocks.set(id, block)
   }
-  return [...blocks.values()]
-    .sort((a, b) => b.size - a.size || a.y - b.y)
-    .map((block) => block.pieces.sort((a, b) => a.y - b.y || a.x - b.x).map((piece) => piece.text.trim()).join(' ').replace(/\s+/g, ' ').trim())
+  return [...blocks.entries()]
+    .sort(([, a], [, b]) => b.size - a.size || a.y - b.y)
+    .map(([id, block]) => ({ id, text: block.pieces.sort((a, b) => a.y - b.y || a.x - b.x).map((piece) => piece.text.trim()).join(' ').replace(/\s+/g, ' ').trim() }))
 }
