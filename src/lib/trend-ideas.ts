@@ -116,7 +116,8 @@ export async function trendRunDue(now = Date.now()): Promise<boolean> {
 
 async function readFeeds(): Promise<FeedItem[]> {
   const results = await Promise.allSettled(TREND_FEEDS.map(async (feed) => {
-    const { bytes } = await fetchPublic(feed.url, FEED_MAX_BYTES)
+    // detik's servers now and then hang on a request and answer the next one at once: one more try.
+    const { bytes } = await fetchPublic(feed.url, FEED_MAX_BYTES).catch(() => fetchPublic(feed.url, FEED_MAX_BYTES))
     return parseFeed(new TextDecoder().decode(bytes), feed)
   }))
   results.forEach((result, i) => {

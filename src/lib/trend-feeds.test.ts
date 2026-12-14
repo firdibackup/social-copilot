@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { chunkByLength, cleanText, fairPick, feedImage, parseFeed, type FeedItem } from './trend-feeds'
+import { chunkByLength, cleanText, fairPick, feedImage, isIndonesianOutlet, parseFeed, type FeedItem } from './trend-feeds'
 
 const feed = { url: 'https://example.com/rss', source: 'Contoh', hint: 'umkm' as const }
 
@@ -64,31 +64,46 @@ describe('chunkByLength', () => {
 describe('parseFeed with Google Trends', () => {
   const trends = { url: 'https://trends.google.com/trending/rss?geo=ID', source: 'Google Trends', hint: 'viral' as const }
 
-  it('makes each search term a story from its first linked article, the term and other headlines as description', () => {
+  it('makes each search term a story from its first Indonesian article (no betting or foreign sites), the term and other headlines as description', () => {
     const xml = `<rss xmlns:ht="https://trends.google.com/trending/rss"><channel>
       <link>https://trends.google.com/trending/rss?geo=ID</link>
       <item><title>persib vs jdt</title><ht:approx_traffic>200+</ht:approx_traffic><description/>
         <link>https://trends.google.com/trending/rss?geo=ID</link><pubDate>Mon, 14 Dec 2026 05:20:00 -0800</pubDate>
         <ht:picture>https://encrypted-tbn2.gstatic.com/images?q=tbn:A</ht:picture><ht:picture_source>Kabar Terdepan</ht:picture_source>
         <ht:news_item><ht:news_item_title>Persib Tantang Johor Darul Ta&#8217;zim</ht:news_item_title><ht:news_item_snippet/>
-          <ht:news_item_url>https://kabarterdepan.com/persib-jdt/</ht:news_item_url>
+          <ht:news_item_url>https://bola.kompas.com/persib-jdt/</ht:news_item_url>
           <ht:news_item_picture>https://encrypted-tbn2.gstatic.com/images?q=tbn:B</ht:news_item_picture>
-          <ht:news_item_source>Kabar Terdepan</ht:news_item_source></ht:news_item>
+          <ht:news_item_source>Kompas.com</ht:news_item_source></ht:news_item>
         <ht:news_item><ht:news_item_title>Jadwal Persib Vs JDT</ht:news_item_title>
-          <ht:news_item_url>https://onefootball.com/id/berita/1</ht:news_item_url><ht:news_item_source>OneFootball</ht:news_item_source></ht:news_item>
+          <ht:news_item_url>https://www.bola.net/persib/1</ht:news_item_url><ht:news_item_source>Bola.net</ht:news_item_source></ht:news_item>
       </item>
+      <item><title>super league</title><pubDate>Mon, 14 Dec 2026 05:15:00 -0800</pubDate><link>https://trends.google.com/trending/rss?geo=ID</link>
+        <ht:news_item><ht:news_item_title>PSIM vs Arema Odds: 1X2</ht:news_item_title><ht:news_item_url>https://aktualita.co.id/odds/1</ht:news_item_url></ht:news_item>
+        <ht:news_item><ht:news_item_title>Doctor Doom Playable</ht:news_item_title><ht:news_item_url>https://www.gameinformer.com/x</ht:news_item_url></ht:news_item></item>
       <item><title>tanpa berita</title><pubDate>Mon, 14 Dec 2026 05:10:00 -0800</pubDate><link>https://trends.google.com/trending/rss?geo=ID</link>
         <ht:news_item><ht:news_item_title>Link http</ht:news_item_title><ht:news_item_url>http://a.id/x</ht:news_item_url></ht:news_item></item>
     </channel></rss>`
     expect(parseFeed(xml, trends)).toEqual([{
-      url: 'https://kabarterdepan.com/persib-jdt/',
+      url: 'https://bola.kompas.com/persib-jdt/',
       title: 'Persib Tantang Johor Darul Ta\u2019zim',
       description: 'Sedang ramai dicari di Google Indonesia: "persib vs jdt" (200+ pencarian). Berita lain: Jadwal Persib Vs JDT',
       publishedAt: '2026-12-14T13:20:00.000Z',
-      source: 'Kabar Terdepan',
+      source: 'Kompas.com',
       hint: 'viral',
       imageUrl: 'https://encrypted-tbn2.gstatic.com/images?q=tbn:A',
     }])
+  })
+})
+
+describe('isIndonesianOutlet', () => {
+  it('accepts .id domains and known outlets, not foreign or unknown sites', () => {
+    expect(isIndonesianOutlet('https://kabarterdepan.com/x')).toBe(false)
+    expect(isIndonesianOutlet('https://www.kompas.com/x')).toBe(true)
+    expect(isIndonesianOutlet('https://money.kompas.com/x')).toBe(true)
+    expect(isIndonesianOutlet('https://onefootball.com/id/berita/1')).toBe(false)
+    expect(isIndonesianOutlet('https://www.bola.net/x')).toBe(true)
+    expect(isIndonesianOutlet('https://aktualita.co.id/x')).toBe(true)
+    expect(isIndonesianOutlet('https://notdetik.com/x')).toBe(false)
   })
 })
 
