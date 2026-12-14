@@ -44,6 +44,13 @@ describe('IdeasView', () => {
     expect(html).toContain('Gajian Des')
   })
 
+  it('offers every category, also when the open ideas cover only one', () => {
+    const html = render({ lockedCount: 40 })
+    const group = html.slice(html.indexOf('role="group"'), html.indexOf('</div>', html.indexOf('role="group"')))
+    expect(group.match(/<button/g)).toHaveLength(10)
+    expect(group).toContain('Kuliner')
+  })
+
   it('counts the ideas kept for Lite and links to the plans', () => {
     const html = render({ lockedCount: 289 })
     expect(html).toContain('289 ide lainnya terbuka dengan langganan Lite')

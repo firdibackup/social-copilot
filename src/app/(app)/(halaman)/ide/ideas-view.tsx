@@ -44,8 +44,6 @@ export function IdeasView({ ideas, lockedCount, lastRunAt, moments, now, locale,
   const [failure, setFailure] = useState<string | null>(null)
   const [, startTransition] = useTransition()
 
-  // Only categories that have ideas, so a chip never leads to an empty list.
-  const categories = useMemo(() => TREND_CATEGORIES.filter((item) => ideas.some((idea) => idea.category === item)), [ideas])
   const shown = useMemo(
     () => sortTrendIdeas(ideas.filter((idea) => (!category || idea.category === category) && matchesTrendQuery(idea, query)), sort, now),
     [ideas, category, query, sort, now],
@@ -88,7 +86,8 @@ export function IdeasView({ ideas, lockedCount, lastRunAt, moments, now, locale,
         <div className="space-y-3">
           <div role="group" aria-label={t('filters.categories')} className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
             <Chip active={category === null} onClick={() => setCategory(null)}>{t('filters.all')}</Chip>
-            {categories.map((item) => (
+            {/* Every category, also on the free plan: an empty one says so (and why, for a free account). */}
+            {TREND_CATEGORIES.map((item) => (
               <Chip key={item} active={category === item} onClick={() => setCategory(item)}>
                 <span aria-hidden="true">{TREND_CATEGORY_EMOJI[item]}</span> {t(`filters.category.${item}`)}
               </Chip>

@@ -63,6 +63,28 @@ export function sortTrendIdeas<T extends Pick<TrendIdea, 'score' | 'publishedAt'
   return [...ideas].sort(compare[sort])
 }
 
+const JAKARTA_OFFSET_MS = 7 * 3_600_000
+const DAY_MS = 86_400_000
+
+/** Midnight in Jakarta (WIB, no daylight saving) that began the day of `now`, in ms. */
+export const jakartaDayStart = (now: number) => Math.floor((now + JAKARTA_OFFSET_MS) / DAY_MS) * DAY_MS - JAKARTA_OFFSET_MS
+
+/**
+ * The ideas an owner without a paid period gets today: the best of those found before midnight WIB, ranked as at
+ * midnight, so the three stay the same all day and the list and "Buat carousel" agree. A day with fewer adds the
+ * first ideas found today, in the order they came. `ideas` must reach back TREND_MAX_AGE_HOURS before that midnight.
+ */
+export function freeTrendIdeas<T extends Pick<TrendIdea, 'id' | 'score' | 'publishedAt'> & { createdAt: string }>(ideas: readonly T[], now: number): T[] {
+  const day = jakartaDayStart(now)
+  const since = day - TREND_MAX_AGE_HOURS * 3_600_000
+  const found = (idea: T) => new Date(idea.createdAt).getTime()
+  const picks = sortTrendIdeas(ideas.filter((idea) => found(idea) < day && new Date(idea.publishedAt).getTime() >= since), 'smart', day)
+    .slice(0, FREE_TREND_LIMIT)
+  const today = ideas.filter((idea) => found(idea) >= day)
+    .sort((a, b) => found(a) - found(b) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+  return [...picks, ...today.slice(0, FREE_TREND_LIMIT - picks.length)]
+}
+
 /** Search over the title, summary, angle and source, every word required, accents and case ignored. */
 export function matchesTrendQuery(idea: Pick<TrendIdea, 'title' | 'summary' | 'angle' | 'source'>, query: string): boolean {
   const fold = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
