@@ -1,0 +1,85 @@
+import { createTranslator, NextIntlClientProvider } from 'next-intl'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { describe, expect, it, vi } from 'vitest'
+import ideasEn from '../../../../../messages/en/ideas.json'
+import ideas from '../../../../../messages/id/ideas.json'
+import { isMomentAngle, MOMENT_ANGLES, upcomingMoments } from '@/lib/sales-moments'
+import type { TrendIdea } from '@/lib/trend-options'
+import { IdeasView } from './ideas-view'
+import { momentText } from './moment-text'
+
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }))
+vi.mock('./actions', () => ({ startTrendCarouselAction: vi.fn(), startMomentCarouselAction: vi.fn() }))
+
+const now = Date.parse('2026-12-13T20:00:00Z')
+const idea: TrendIdea = {
+  id: '11111111-1111-4111-8111-111111111111', url: 'https://www.cnnindonesia.com/teknologi/1/a',
+  title: 'Bill Gates Peringatkan Tiap Pekan Ada Serangan Siber pada 2027', summary: 'Serangan siber diperkirakan tiap pekan mulai 2027.',
+  angle: 'Akun toko online rawan diretas. Slide: checklist keamanan.', category: 'teknologi', score: 66,
+  source: 'CNN Indonesia', publishedAt: '2026-12-13T17:30:00Z', made: true,
+  imageUrl: 'https://akcdn.detik.net.id/visual/2020/07/01/bill-gates-2_169.jpeg?w=360&q=90',
+}
+
+const render = (props: Partial<Parameters<typeof IdeasView>[0]> = {}) => renderToStaticMarkup(
+  <NextIntlClientProvider locale="id" messages={{ ideas }} timeZone="Asia/Jakarta">
+    <IdeasView ideas={[idea]} lockedCount={0} lastRunAt="2026-12-13T19:55:00Z" moments={upcomingMoments(new Date(now))} now={now} locale="id" failed={false} {...props} />
+  </NextIntlClientProvider>,
+)
+
+describe('IdeasView', () => {
+  it('shows an idea with its angle, score, source link and made state', () => {
+    const html = render()
+    expect(html).toContain('Bill Gates Peringatkan')
+    expect(html).toContain('Akun toko online rawan diretas.')
+    expect(html).toContain('Cocok untuk usaha: 66/100')
+    expect(html).toContain('rel="noopener noreferrer nofollow"')
+    expect(html).toContain('Sudah dibuat')
+    expect(html).toContain('Diperbarui 5 mnt lalu')
+  })
+
+  it('lists the nearest sales moments with how far away they are', () => {
+    const html = render()
+    expect(html).toContain('Hari Ibu')
+    expect(html).toContain('8 hari lagi · 22 Des')
+    expect(html).toContain('Gajian Des')
+  })
+
+  it('counts the ideas kept for Lite and links to the plans', () => {
+    const html = render({ lockedCount: 289 })
+    expect(html).toContain('289 ide lainnya terbuka dengan langganan Lite')
+    expect(html).toContain('href="/langganan"')
+  })
+
+  it("shows the outlet's thumbnail without sending a referrer, and an icon when the story has none", () => {
+    expect(render()).toContain('src="https://akcdn.detik.net.id/visual/2020/07/01/bill-gates-2_169.jpeg?w=360&amp;q=90"')
+    expect(render()).toContain('referrerPolicy="no-referrer"')
+    expect(render({ ideas: [{ ...idea, imageUrl: null }] })).not.toContain('<img')
+  })
+
+  it('explains an empty list instead of showing nothing', () => {
+    expect(render({ ideas: [], lastRunAt: null })).toContain('Ide tren pertama sedang disiapkan')
+  })
+
+  it('offers the three angles of a moment only after it is picked', () => {
+    const html = render()
+    expect(html).toContain('aria-expanded="false"')
+    expect(html).not.toContain('Ide hadiah Hari Ibu dari produk kami')
+  })
+})
+
+describe('moment angles', () => {
+  // Every moment a year ahead, in both languages, has three angles to pick from.
+  const moments = upcomingMoments(new Date(now), 400, 100)
+  it.each([['id', ideas], ['en', ideasEn]] as const)('are written for every moment in %s', (locale, messages) => {
+    const t = createTranslator({ locale, messages: { ideas: messages }, namespace: 'ideas' })
+    for (const moment of moments) {
+      const { angles } = momentText(t, moment, locale)
+      expect(MOMENT_ANGLES.map((angle) => angles[angle]).filter((text) => text && !text.startsWith('ideas.'))).toHaveLength(3)
+    }
+  })
+
+  it('only takes a1 to a3 from the browser', () => {
+    expect(MOMENT_ANGLES.every(isMomentAngle)).toBe(true)
+    expect([undefined, 'a4', 'prompt', 1].some(isMomentAngle)).toBe(false)
+  })
+})

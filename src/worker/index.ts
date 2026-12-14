@@ -14,6 +14,7 @@ import { processSlide } from '@/lib/slide-generation'
 import { claimSlideLayerJob, processSlideLayerJob } from '@/lib/slide-layer-jobs'
 import { claimNextSlide } from '@/lib/slides'
 import { refreshExpiringThreadsTokens } from '@/lib/threads-connection'
+import { refreshTrendIdeas, trendRunDue } from '@/lib/trend-ideas'
 import { processPost } from './publish'
 import { processStory } from './story-publish'
 import { processThreadsPost } from './threads-publish'
@@ -41,6 +42,8 @@ const IDEA_SLOTS = 2
  * Slides now come in two waves of up to 5 at once, so 4 slots keep the last slide from waiting behind the others.
  */
 const LAYER_SLOTS = 4
+/** Ide Konten refreshes every hour; looking every 5 minutes catches the hour soon after a restart. */
+const TREND_CHECK_MS = 5 * 60_000
 
 let stopping = false
 const wakers = new Set<() => void>()
@@ -202,6 +205,21 @@ async function ideaLoop(): Promise<void> {
   }
 }
 
+/** Ide Konten: news and trends judged by the AI every hour, for every owner at once. */
+async function trendLoop(): Promise<void> {
+  while (!stopping) {
+    try {
+      if (await trendRunDue()) {
+        const added = await refreshTrendIdeas()
+        console.log(`[worker] ide tren diperbarui: ${added} ide baru`)
+      }
+    } catch (error) {
+      console.error('[worker] pembaruan ide tren gagal:', describeError(error))
+    }
+    await sleep(TREND_CHECK_MS)
+  }
+}
+
 /** Mimo's answers: several at once, since an answer mostly waits on the AI. */
 async function chatLoop(): Promise<void> {
   while (!stopping) {
@@ -219,9 +237,9 @@ async function chatLoop(): Promise<void> {
 }
 
 async function main(): Promise<void> {
-  console.log(`[worker] berjalan: draft/skrip dicek setiap 3 detik, publish Instagram, Story, dan Threads setiap 5 detik, slide AI ${SLIDE_SLOTS} sekaligus, pisah ajaib otomatis ${LAYER_SLOTS} sekaligus, chat Mimo ${CHAT_SLOTS} sekaligus, cari ide ${IDEA_SLOTS} sekaligus`)
+  console.log(`[worker] berjalan: draft/skrip dicek setiap 3 detik, publish Instagram, Story, dan Threads setiap 5 detik, slide AI ${SLIDE_SLOTS} sekaligus, pisah ajaib otomatis ${LAYER_SLOTS} sekaligus, chat Mimo ${CHAT_SLOTS} sekaligus, cari ide ${IDEA_SLOTS} sekaligus, ide tren tiap jam`)
   await Promise.all([
-    billingLoop(), contentLoop(), publishLoop(), storyLoop(), threadsLoop(), tokenLoop(), editorialLoop(),
+    billingLoop(), contentLoop(), publishLoop(), storyLoop(), threadsLoop(), tokenLoop(), editorialLoop(), trendLoop(),
     ...Array.from({ length: SLIDE_SLOTS }, slideLoop),
     ...Array.from({ length: CHAT_SLOTS }, chatLoop),
     ...Array.from({ length: IDEA_SLOTS }, ideaLoop),

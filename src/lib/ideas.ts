@@ -173,3 +173,28 @@ export async function recentTitles(userId: string, accountId: string): Promise<s
   const titles = (unwrap(posts) as { title: string }[]).map((post) => post.title)
   return [...ideas.map((idea) => idea.title), ...titles]
 }
+
+/** An idea written from outside facts (a news story, a sales moment): the script writer reads `brief` with it. */
+export async function addBriefedIdea(userId: string, accountId: string, title: string, brief: string): Promise<string> {
+  const row = unwrap(
+    await db()
+      .from('content_ideas')
+      .insert({ user_id: userId, account_id: accountId, title, brief })
+      .select('id')
+      .single(),
+  ) as { id: string }
+  return row.id
+}
+
+/**
+ * The facts an idea came with, or '' for an idea the owner or Cari ide wrote. Best effort: the script is still written
+ * from the idea alone when the facts can't be read.
+ */
+export async function getIdeaBrief(userId: string, id: string): Promise<string> {
+  const { data, error } = await db().from('content_ideas').select('brief').eq('id', id).eq('user_id', userId).maybeSingle()
+  if (error) {
+    console.error('[ide] brief ide gagal dibaca, lanjut tanpa:', error.message)
+    return ''
+  }
+  return (data as { brief: string | null } | null)?.brief ?? ''
+}

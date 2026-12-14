@@ -1,0 +1,277 @@
+{
+  "page": {
+    "title": "Content Ideas",
+    "description": "News and trends picked by AI, each with an idea for your business. Click Create carousel and its script is written in Create.",
+    "updated": "Updated {time}",
+    "updatedNever": "Not updated yet",
+    "loading": "Loading content ideas…",
+    "loadFailed": "Trend ideas couldn't load. Reload in a moment; the sales moments above still work."
+  },
+  "moments": {
+    "heading": "Upcoming sales moments",
+    "inDays": "{days, plural, =0 {Today} =1 {Tomorrow} other {In # days}} · {date}",
+    "approximate": "estimate",
+    "open": "Create carousel: {prompt}",
+    "choose": "Pick an idea",
+    "close": "Close"
+  },
+  "moment": {
+    "newYear": {
+      "name": "New Year",
+      "prompt": "Carousel with New Year resolutions & an early-year promo for customers",
+      "angles": {
+        "a1": "Our plans for the year and how customers can join in",
+        "a2": "What customers looked for most last year",
+        "a3": "Starting a new habit with help from our products"
+      }
+    },
+    "promo11": {
+      "name": "1.1 Sale",
+      "prompt": "Carousel for a 1.1 sale that gets customers to check out",
+      "angles": {
+        "a1": "How to join our 1.1 sale: terms, deadline and how to order",
+        "a2": "The products most worth buying on 1.1",
+        "a3": "A pre-checkout checklist so you pick the right one"
+      }
+    },
+    "valentine": {
+      "name": "Valentine's Day",
+      "prompt": "Carousel with Valentine's gift ideas & a promo for customers",
+      "angles": {
+        "a1": "Gift ideas from our products for someone you love",
+        "a2": "Gifts to match the person receiving them",
+        "a3": "How to order so the gift arrives on time"
+      }
+    },
+    "womensDay": {
+      "name": "International Women's Day",
+      "prompt": "Carousel celebrating the women behind the business & loyal customers",
+      "angles": {
+        "a1": "Meet the women behind our business",
+        "a2": "Stories of women customers who grew with us",
+        "a3": "Business lessons from women around us"
+      }
+    },
+    "kartini": {
+      "name": "Kartini Day",
+      "prompt": "Kartini Day carousel: stories of inspiring women around our business",
+      "angles": {
+        "a1": "The remarkable women behind our business",
+        "a2": "The spirit of Kartini in our daily work",
+        "a3": "Appreciation gift ideas for women around you"
+      }
+    },
+    "education": {
+      "name": "National Education Day",
+      "prompt": "Educational carousel about our products for National Education Day",
+      "angles": {
+        "a1": "Things people often get wrong about our products",
+        "a2": "Choosing the right product, step by step",
+        "a3": "Behind the scenes: how our products are made"
+      }
+    },
+    "childrensDay": {
+      "name": "National Children's Day",
+      "prompt": "National Children's Day carousel: family-friendly activities & promo",
+      "angles": {
+        "a1": "Things to do with your kids at home",
+        "a2": "Family-friendly picks from our range",
+        "a3": "Childhood stories from the team behind the business"
+      }
+    },
+    "independence": {
+      "name": "Independence Day",
+      "prompt": "Carousel with the 17 August spirit & an Independence Day promo",
+      "angles": {
+        "a1": "Our Independence Day promo: what and until when",
+        "a2": "The local ingredients, partners or craft behind our products",
+        "a3": "Ways to celebrate 17 August with customers"
+      }
+    },
+    "customerDay": {
+      "name": "National Customer Day",
+      "prompt": "Carousel thanking customers with a National Customer Day special",
+      "angles": {
+        "a1": "A thank-you to customers, with stories from the shop",
+        "a2": "The questions customers ask us most",
+        "a3": "How we handle feedback and complaints"
+      }
+    },
+    "batik": {
+      "name": "National Batik Day",
+      "prompt": "Batik Day carousel: how to wear batik & how it ties to our business",
+      "angles": {
+        "a1": "A batik or motif story from around our business",
+        "a2": "Ways to wear batik for a relaxed workday",
+        "a3": "The team in batik and the story behind it"
+      }
+    },
+    "youthPledge": {
+      "name": "Youth Pledge Day",
+      "prompt": "Youth Pledge carousel: young people building local businesses",
+      "angles": {
+        "a1": "How we started our local business",
+        "a2": "Lessons for young people starting a business",
+        "a3": "Meet our young team"
+      }
+    },
+    "teachersDay": {
+      "name": "National Teachers' Day",
+      "prompt": "Carousel with wishes & an appreciation promo for teachers",
+      "angles": {
+        "a1": "Simple gift ideas for teachers",
+        "a2": "Our team says thank you to teachers",
+        "a3": "Lessons from teachers we still use at work"
+      }
+    },
+    "blackFriday": {
+      "name": "Black Friday",
+      "prompt": "Black Friday promo carousel with clear terms & deadline",
+      "angles": {
+        "a1": "Our Black Friday promo: clear terms and deadline",
+        "a2": "How to shop a sale without regrets",
+        "a3": "The products most worth adding to your list"
+      }
+    },
+    "harbolnas": {
+      "name": "12.12 Harbolnas",
+      "prompt": "Carousel for a 12.12 Harbolnas sale that gets customers to check out",
+      "angles": {
+        "a1": "Joining our 12.12 sale, from browsing to payment",
+        "a2": "Year-end gifts you can pick up on 12.12",
+        "a3": "Timing and how to order so you do not miss out"
+      }
+    },
+    "mothersDay": {
+      "name": "Mother's Day",
+      "prompt": "Carousel with Mother's Day wishes & gift ideas for customers",
+      "angles": {
+        "a1": "Mother's Day gift ideas from our range",
+        "a2": "Words for mum to save and share",
+        "a3": "The mothers behind our business"
+      }
+    },
+    "christmas": {
+      "name": "Christmas",
+      "prompt": "Carousel with Christmas wishes & a special promo",
+      "angles": {
+        "a1": "Christmas wishes and our holiday opening hours",
+        "a2": "Christmas hamper ideas from our range",
+        "a3": "Order deadlines for delivery before Christmas"
+      }
+    },
+    "newYearsEve": {
+      "name": "New Year's Eve",
+      "prompt": "Carousel looking back on the year & thanking customers",
+      "angles": {
+        "a1": "Our year in review",
+        "a2": "Thank you to the customers who stayed with us this year",
+        "a3": "Ideas to round off your New Year's Eve"
+      }
+    },
+    "twinDate": {
+      "name": "{month}.{month} Sale",
+      "prompt": "Carousel for a {month}.{month} twin-date sale for my business",
+      "angles": {
+        "a1": "How to join our twin-date sale",
+        "a2": "Our best picks to buy during the sale",
+        "a3": "Common questions about the promo, answered"
+      }
+    },
+    "payday": {
+      "name": "Payday {monthName}",
+      "prompt": "Carousel for an end-of-month payday promo for my business",
+      "angles": {
+        "a1": "Treats for yourself after payday",
+        "a2": "Spending your salary without overdoing it",
+        "a3": "Our value bundle: what is in it and who it suits"
+      }
+    },
+    "lunarNewYear": {
+      "name": "Lunar New Year",
+      "prompt": "Carousel with Lunar New Year wishes & a special promo",
+      "angles": {
+        "a1": "Lunar New Year wishes and our opening hours",
+        "a2": "Lunar New Year gift ideas from our range",
+        "a3": "How to order hampers so they arrive on time"
+      }
+    },
+    "ramadan": {
+      "name": "Start of Ramadan",
+      "prompt": "Ramadan carousel: promos & opening hours during the fasting month",
+      "angles": {
+        "a1": "Opening, ordering and delivery hours in Ramadan",
+        "a2": "Sahur and iftar ideas with our products",
+        "a3": "Planning your Lebaran hampers early"
+      }
+    },
+    "eidFitr": {
+      "name": "Eid al-Fitr",
+      "prompt": "Carousel with Eid al-Fitr wishes & a Lebaran promo for customers",
+      "angles": {
+        "a1": "Eid wishes and our holiday closing dates",
+        "a2": "Lebaran hamper ideas from our range",
+        "a3": "Order and shipping deadlines before the holiday trip home"
+      }
+    },
+    "eidAdha": {
+      "name": "Eid al-Adha",
+      "prompt": "Carousel with Eid al-Adha wishes & holiday service info",
+      "angles": {
+        "a1": "Eid al-Adha wishes and holiday service hours",
+        "a2": "Family gathering ideas with our products",
+        "a3": "A story of sharing from our team"
+      }
+    }
+  },
+  "momentBrief": "Sales moment: {name}, {date}{approximate, select, true { (estimated date, may shift)} other {}}. Tie it to this brand's products and customers. Don't invent discounts, prices or promo terms: write [your discount] or [promo terms] when there is no data.",
+  "trendBrief": "This idea comes from a {source} story ({date}): \"{title}\". Summary: {summary} Use only facts from this story and don't add numbers or claims. Tie it to this brand's business and customers, rewrite it in your own words, and credit the source on the last slide: \"Source: {source}\".",
+  "filters": {
+    "all": "All",
+    "category": {
+      "umkm": "Small business",
+      "kuliner": "Food",
+      "fashion": "Fashion & Beauty",
+      "teknologi": "Tech & Digital",
+      "gaya_hidup": "Lifestyle",
+      "viral": "Viral & Trends",
+      "olahraga": "Sports",
+      "dunia": "Geopolitics & World",
+      "umum": "General news"
+    },
+    "categories": "Categories",
+    "search": "Search topics…",
+    "searchLabel": "Search ideas",
+    "sort": "Sort",
+    "sorts": {
+      "smart": "Recommended",
+      "latest": "Latest",
+      "score": "Highest score"
+    }
+  },
+  "card": {
+    "score": "Business fit: {score}/100",
+    "idea": "Idea:",
+    "make": "Create carousel",
+    "making": "Preparing…",
+    "made": "Already made",
+    "source": "Read on {source}",
+    "ago": "{time}"
+  },
+  "locked": {
+    "title": "{count, plural, one {# more idea} other {# more ideas}} with a Lite subscription",
+    "body": "News and trends picked by AI every hour, each with an idea for your business.",
+    "cta": "Subscribe to Lite"
+  },
+  "empty": {
+    "none": "The first trend ideas are being prepared. Check back shortly. Meanwhile, use the sales moments above.",
+    "filtered": "No ideas match. Try another category or keyword.",
+    "filteredFree": "None of the free ideas match. Choose All, or subscribe to Lite to see the rest."
+  },
+  "note": "Headlines come from the original outlets, and summaries are written by AI from those outlets' summaries. Carousels you make are rewritten by AI and credit the source. Card photos load from the outlet's own site and are never used in your carousel.",
+  "errors": {
+    "missing": "This idea is no longer on the list. Reload the page.",
+    "locked": "This idea needs a Lite subscription.",
+    "failed": "The idea couldn't be opened. Try again in a moment."
+  }
+}
