@@ -82,6 +82,8 @@ describe('parseFeed with Google Trends', () => {
         <ht:news_item><ht:news_item_title>Doctor Doom Playable</ht:news_item_title><ht:news_item_url>https://www.gameinformer.com/x</ht:news_item_url></ht:news_item></item>
       <item><title>tanpa berita</title><pubDate>Mon, 14 Dec 2026 05:10:00 -0800</pubDate><link>https://trends.google.com/trending/rss?geo=ID</link>
         <ht:news_item><ht:news_item_title>Link http</ht:news_item_title><ht:news_item_url>http://a.id/x</ht:news_item_url></ht:news_item></item>
+      <item><title>magrib hari ini</title><ht:approx_traffic>500+</ht:approx_traffic><pubDate>Mon, 14 Dec 2026 05:05:00 -0800</pubDate>
+        <link>https://trends.google.com/trending/rss?geo=ID</link></item>
     </channel></rss>`
     expect(parseFeed(xml, trends)).toEqual([{
       url: 'https://bola.kompas.com/persib-jdt/',
@@ -104,6 +106,12 @@ describe('isIndonesianOutlet', () => {
     expect(isIndonesianOutlet('https://www.bola.net/x')).toBe(true)
     expect(isIndonesianOutlet('https://aktualita.co.id/x')).toBe(true)
     expect(isIndonesianOutlet('https://notdetik.com/x')).toBe(false)
+    expect(isIndonesianOutlet('https://www.antaranews.com/berita/1')).toBe(false)
+    expect(isIndonesianOutlet('https://jatim.antaranews.com/berita/1')).toBe(false)
+    expect(isIndonesianOutlet('https://www.republika.co.id/berita/1')).toBe(false)
+    expect(isIndonesianOutlet('https://www.bbc.com/indonesia/articles/1')).toBe(false)
+    expect(isIndonesianOutlet('https://www.cnbc.com/2026/12/14/x.html')).toBe(false)
+    expect(isIndonesianOutlet('https://www.cnbcindonesia.com/news/1')).toBe(true)
   })
 })
 
