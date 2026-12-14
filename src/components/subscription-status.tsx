@@ -13,13 +13,15 @@ import { formatDateTime } from '@/lib/format'
 const DAY_MS = 24 * 60 * 60 * 1000
 const WARN_DAYS = 3
 
-/** The share of this period's AI credits spent, or null when it can't be read (logged). */
-async function loadUsage(): Promise<number | null> {
+/** The share of this period's AI credits spent, or what is left of the free plan; null when it can't be read (logged). */
+async function loadUsage(): Promise<{ percent: number } | { trial: { left: number; limit: number } } | null> {
   await connection()
   const userId = await requireUser()
   try {
     const period = await currentPeriod(userId)
-    return period ? (await getUsage(userId, period)).percent : null
+    if (period) return { percent: (await getUsage(userId, period)).percent }
+    const status = await trialStatus(userId)
+    return status && { trial: { left: Math.max(0, status.contentLimit - status.contentUsed), limit: status.contentLimit } }
   } catch (error) {
     console.error('[langganan] kredit sidebar gagal:', describeError(error))
     return null
@@ -28,17 +30,19 @@ async function loadUsage(): Promise<number | null> {
 
 /** The sidebar's KREDIT meter links to the billing section in settings. */
 export async function CreditMeter() {
-  const percent = await loadUsage()
-  return <CreditBar percent={percent} />
+  const usage = await loadUsage()
+  return usage && 'trial' in usage ? <CreditBar percent={null} trial={usage.trial} /> : <CreditBar percent={usage?.percent ?? null} />
 }
 
-export function CreditBar({ percent }: { percent: number | null }) {
+/** A free-plan user has no credit period: the meter counts the free posts instead. */
+export function CreditBar({ percent: spent, trial }: { percent: number | null; trial?: { left: number; limit: number } }) {
   const t = useTranslations('shell')
+  const percent = trial ? (trial.limit > 0 ? Math.round(((trial.limit - trial.left) / trial.limit) * 100) : 100) : spent
   return (
     <Link href="/pengaturan#paket" className="block min-h-11 space-y-2 rounded-[10px] px-3 py-2 transition-colors duration-150 hover:bg-white/70 focus-visible:outline-2 focus-visible:outline-offset-[-2px]">
       <span className="flex justify-between text-xs">
         <span className="text-ink-muted">{t('quota')}</span>
-        <span className="font-medium text-ink">{percent === null ? '–' : t('used', { percent })}</span>
+        <span className="font-medium text-ink">{trial ? t('trial.meter', { left: trial.left }) : percent === null ? '–' : t('used', { percent })}</span>
       </span>
       <span className="block h-1.5 overflow-hidden rounded-full bg-[#e3e0f5]" role="presentation">
         <span

@@ -77,6 +77,8 @@ import { createSaveQueue } from './save-queue'
 const LayerEditor = dynamic(() => import('./layer-editor').then((module) => module.LayerEditor), { ssr: false })
 const MAX_MEDIA = 10
 const AUTOSAVE_MS = 1000
+/** sessionStorage, by post id: how many photo slots of a carousel just made from a template are still empty. */
+const EMPTY_PHOTOS_KEY = 'carousely:foto-kosong:'
 /** Pisah ajaib made ahead takes about a minute; a click while the worker has the slide waits this long for it. */
 const AUTO_LAYERS_POLL_MS = 1500
 const AUTO_LAYERS_WAIT_MS = 120_000
@@ -233,6 +235,18 @@ export function ContentEditor({
   const [active, setActive] = useState(0)
   const [target, setTarget] = useState<'slide' | 'caption'>('slide')
   const [notice, setNotice] = useState<{ tone: NoticeTone; text: string } | null>(null)
+  const postId = post?.id
+  // A carousel just made from a template says once how many of its photo slots are still empty.
+  useEffect(() => {
+    if (!postId) return
+    const key = `${EMPTY_PHOTOS_KEY}${postId}`
+    const count = Number(sessionStorage.getItem(key))
+    sessionStorage.removeItem(key)
+    if (count > 0) {
+      const timer = setTimeout(() => setNotice({ tone: 'warning', text: designText('photoEmpty', { count }) }))
+      return () => clearTimeout(timer)
+    }
+  }, [postId, designText])
   const storageFull = useStorageFull()
   const [busy, setBusy] = useState<string | null>(null)
   const [remaking, setRemaking] = useState(false)
@@ -573,6 +587,7 @@ export function ContentEditor({
       // The draft the script was written in became this post; the idea keeps its script.
       if (job?.kind === 'script') await deleteDraftAction(job.post_id).catch(() => null)
       setBusy(null)
+      if (result.emptyPhotos > 0) sessionStorage.setItem(`${EMPTY_PHOTOS_KEY}${result.postId}`, String(result.emptyPhotos))
       openPost(result.postId, result.assetIds[0])
       return true
     }
@@ -1114,6 +1129,7 @@ export function ContentEditor({
             <Composer
               placeholder={composer.placeholder}
               cost={trial !== null ? t('trialCost', { left: trial }) : t('message62', { v0: post ? '' : '≈ ', v1: formatCreditShare(composerCost, planCredits, locale) })}
+              sendLabel={post ? undefined : trial !== null ? designText('createTrial', { left: trial }) : designText('create', { cost: t('message62', { v0: '≈ ', v1: formatCreditShare(composerCost, planCredits, locale) }) })}
               blocked={composer.blocked}
               busyLabel={busy ?? (draft.writing ? t('message63') : null)}
               onCancel={submitting || editOperation || jobPending ? cancelCurrent : undefined}

@@ -8,7 +8,7 @@ import { renderDesignCanvas } from '@/lib/design-browser'
 import type { DesignDoc } from '@/lib/design-doc'
 import { applyBrandColors, type BrandTint } from '@/lib/template-brand'
 import { ownerText, type FillOwner } from '@/lib/template-fill'
-import { placeOwnPhotos } from '@/lib/template-photos'
+import { photoSlotIds, placeOwnPhotos } from '@/lib/template-photos'
 import { familyOf } from './layer-editor-canvas'
 import type { ScriptSlide } from '@/lib/script-options'
 import { fillTemplateAction, templateSlidesAction } from './template-actions'
@@ -198,7 +198,7 @@ export async function fillTemplate({ ideaId, set, script, tint }: {
   set: TemplateSet
   script: ScriptSlide[]
   tint: BrandTint | null
-}): Promise<{ postId: string; assetIds: string[] } | { error: string }> {
+}): Promise<{ postId: string; assetIds: string[]; emptyPhotos: number } | { error: string }> {
   const filled = await fillTemplateAction({ ideaId, slug: set.slug, script })
   if ('error' in filled) return filled
   // The owner's photos the server picked go into their slots; the rest stay empty to fill in Edit desain.
@@ -213,5 +213,8 @@ export async function fillTemplate({ ideaId, set, script, tint }: {
     form.append('doc', JSON.stringify(item.doc))
   }
   if (filled.caption) form.set('caption', filled.caption)
-  return templateSlidesAction(form)
+  const saved = await templateSlidesAction(form)
+  if ('error' in saved) return saved
+  const emptyPhotos = doc.pages.flatMap((_, index) => photoSlotIds(doc, index)).filter((id) => !filled.photos[id]).length
+  return { ...saved, emptyPhotos }
 }
