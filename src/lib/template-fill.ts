@@ -180,3 +180,20 @@ export function swapTemplatePage(doc: DesignDoc, pageIndex: number, texts: reado
   const slots = [...plan.slots].sort((a, b) => (sizes.get(b.key) ?? 0) - (sizes.get(a.key) ?? 0))
   return applyTemplateFill(single, plan, Object.fromEntries(slots.map((slot, index) => [slot.key, texts[index] ?? ''])))
 }
+
+const CREDIT_ROLES = ['isi', 'subjudul', 'judul'] as const
+
+/**
+ * A news carousel credits its outlet on the last slide: "Sumber: <outlet>" is added under the text of its body box
+ * (else its subtitle, else its heading) unless the AI already wrote it. Returns the texts with the credit in.
+ */
+export function creditSource(plan: TemplateFillPlan, texts: Record<string, string>, source: string, label = 'Sumber'): Record<string, string> {
+  const last = plan.pages.length
+  const credit = `${label}: ${source}`
+  const onLast = plan.slots.filter(slot => slot.slide === last)
+  if (onLast.some(slot => (texts[slot.key] ?? '').toLowerCase().includes(source.toLowerCase()))) return texts
+  const slot = CREDIT_ROLES.map(role => onLast.find(item => item.role === role)).find(Boolean)
+  if (!slot) return texts
+  const text = (texts[slot.key] ?? '').trim()
+  return { ...texts, [slot.key]: text ? `${text}\n${credit}` : credit }
+}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { TEMPLATE_SETS } from '@/content/templates'
-import { ideaShape, pickTemplate, SHAPE_SETS } from './template-pick'
+import { ideaShape, newsSource, pickTemplate, SHAPE_SETS } from './template-pick'
 
 const NEWS = 'Ide ini dari berita detikFood (14 Des 2026): "Indonesia Masuk Top 5". Ringkasan: Indonesia masuk lima besar konsumen kopi Asia.'
 const NEWS_FIGURES = 'Ide ini dari berita CNBC Indonesia (14 Des 2026): "Harga beras naik". Ringkasan: Harga beras naik 12% dalam sebulan.'
@@ -32,5 +32,14 @@ describe('pickTemplate', () => {
     expect(pickTemplate({ title: 'Kopi makin diminati', brief: NEWS })).toBe('kabar-terkini')
     expect(pickTemplate({ title: 'Kopi makin diminati', brief: NEWS, lastSlug: 'kabar-terkini' })).toBe('sorot-malam')
     expect(pickTemplate({ title: '3 cara menjaga rasa', lastSlug: 'kabar-terkini' })).toBe('daftar-rapi')
+  })
+})
+
+describe('newsSource', () => {
+  it('names the outlet of a news brief only', () => {
+    expect(newsSource(NEWS)).toBe('detikFood')
+    expect(newsSource('This idea comes from a CNN Indonesia story (14 Dec 2026): "x". Summary: y')).toBe('CNN Indonesia')
+    expect(newsSource('Momen jualan: Hari Ibu, 22 Des 2026.')).toBeNull()
+    expect(newsSource('')).toBeNull()
   })
 })

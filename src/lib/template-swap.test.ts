@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { templateSet } from '@/content/templates'
 import { walkNodes, type DesignDoc } from './design-doc'
 import type { LayerDoc } from './layer-doc'
-import { ownerText, swapTemplatePage } from './template-fill'
+import { creditSource, ownerText, swapTemplatePage } from './template-fill'
 import { slideTextBlocks } from './template-slides'
 
 const words = (doc: DesignDoc) => walkNodes(doc.pages[0].children)
@@ -37,5 +37,19 @@ describe("Ganti template keeps the slide's words", () => {
     const all = set.doc.pages.map((_, index) => words({ ...ownerText(set.doc, owner), pages: [ownerText(set.doc, owner).pages[index]] }).join('\n')).join('\n')
     expect(all).not.toMatch(/@kopisenja\.id/i)
     expect(all).toContain('@tokoku.id')
+  })
+})
+
+describe('creditSource', () => {
+  const plan = { pages: [0, 1, 2], fixed: {}, slots: [
+    { key: '1:j', slide: 1, role: 'judul', prompt: '', max: 40 },
+    { key: '3:j', slide: 3, role: 'judul', prompt: '', max: 40 },
+    { key: '3:i', slide: 3, role: 'isi', prompt: '', max: 120 },
+  ] }
+  it("adds the outlet under the last slide's body, once", () => {
+    expect(creditSource(plan, { '3:i': 'Simpan untuk nanti.' }, 'SINDOnews')['3:i']).toBe('Simpan untuk nanti.\nSumber: SINDOnews')
+    const already = { '3:i': 'Sumber: SINDOnews' }
+    expect(creditSource(plan, already, 'SINDOnews')).toBe(already)
+    expect(creditSource({ ...plan, slots: plan.slots.slice(0, 2) }, {}, 'Liputan6', 'Source')['3:j']).toBe('Source: Liputan6')
   })
 })

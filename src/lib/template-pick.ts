@@ -69,3 +69,10 @@ export function pickTemplate(input: PickInput): string {
   const [first, second] = SHAPE_SETS[ideaShape(input)]
   return input.lastSlug === first ? second : first
 }
+
+const NEWS_SOURCE = /^(?:Ide ini dari berita|This idea comes from a) (.+?) (?:story )?\(/
+
+/** The outlet a news idea came from (its brief names it), which the carousel must credit; null for other ideas. */
+export function newsSource(brief: string): string | null {
+  return NEWS_SOURCE.exec(brief)?.[1]?.trim() || null
+}

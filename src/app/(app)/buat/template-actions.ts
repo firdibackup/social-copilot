@@ -10,7 +10,7 @@ import { getConnection } from '@/lib/connection'
 import type { DesignDoc } from '@/lib/design-doc'
 import { describeError } from '@/lib/errors'
 import { IDEA_MAX_LENGTH } from '@/lib/content-ai'
-import { addBriefedIdea, getAccountIdea } from '@/lib/ideas'
+import { addBriefedIdea, getAccountIdea, getIdeaBrief } from '@/lib/ideas'
 import { docAssetIds, parseLayerDoc, type LayerDoc } from '@/lib/layer-doc'
 import { isUuid } from '@/lib/params'
 import { getPost, PostLockedError, savePost } from '@/lib/posts'
@@ -18,9 +18,10 @@ import { parseScript } from '@/lib/script-options'
 import { deleteUnused, finishAutoLayers, ownsAssets } from '@/lib/slide-layers'
 import { hasSlidesInProgress } from '@/lib/slides'
 import { FileTooLargeError, StorageFullError } from '@/lib/storage-quota'
-import { applyTemplateFill, planTemplateFill } from '@/lib/template-fill'
+import { applyTemplateFill, creditSource, planTemplateFill } from '@/lib/template-fill'
 import { fillTemplateText, TEMPLATE_CAPTION_MAX } from '@/lib/template-fill-ai'
 import { pickSlotPhotos } from '@/lib/template-photos'
+import { newsSource } from '@/lib/template-pick'
 import { fileTooLargeMessage, storageFullMessage } from '@/lib/storage-quota-options'
 
 /** Instagram's carousel limit, as save_post enforces it. */
@@ -118,20 +119,29 @@ export async function fillTemplateAction(input: { ideaId: unknown; slug: unknown
   const parsed = parseScript(input.script, locale)
   if ('error' in parsed) return parsed
   try {
-    const [idea, connection, brand, photos] = await Promise.all([
+    const [idea, connection, brand, photos, brief] = await Promise.all([
       getAccountIdea(userId, accountId, input.ideaId), getConnection(userId), loadAccountBrandContext(userId, accountId),
       // Without the library the slots stay empty for the owner; the fill itself goes on.
       listSlotPhotos(userId, accountId).catch((error) => {
         console.error('[template] foto aset gagal dibaca:', describeError(error))
         return []
       }),
+      getIdeaBrief(userId, input.ideaId),
     ])
     if (!idea) return { error: t('fillMissing') }
     const plan = planTemplateFill(set.doc, parsed.script.length, { handle: connection?.username ?? '', brand: brand?.name ?? '' })
-    const { texts, caption } = plan.slots.length
+    const written = plan.slots.length
       ? await fillTemplateText(userId, { ideaId: idea.id, template: set.slug }, parsed.script, plan.slots, brand)
       : { texts: {}, caption: '' }
-    const doc = applyTemplateFill(set.doc, plan, texts)
+    const texts = written.texts
+    let caption = written.caption
+    // A news idea credits its outlet on the last slide and in the caption, whatever the AI wrote.
+    const source = newsSource(brief)
+    const label = locale === 'en' ? 'Source' : 'Sumber'
+    const doc = applyTemplateFill(set.doc, plan, source ? creditSource(plan, texts, source, label) : texts)
+    if (source && !caption.toLowerCase().includes(source.toLowerCase())) {
+      caption = `${caption.trim()}\n\n${label}: ${source}`.trim().slice(0, TEMPLATE_CAPTION_MAX)
+    }
     const scriptText = parsed.script.map((slide) => `${slide.title}\n${slide.body}`).join('\n')
     return { doc, caption, photos: pickSlotPhotos(doc, photos, `${idea.title}\n${scriptText}`) }
   } catch (error) {
