@@ -3,7 +3,7 @@ import { createAsset } from '@/lib/assets'
 import { getPost, savePost } from '@/lib/posts'
 import { deleteUnused, finishAutoLayers, ownsAssets } from '@/lib/slide-layers'
 import { hasSlidesInProgress } from '@/lib/slides'
-import { getAccountIdea } from '@/lib/ideas'
+import { getAccountIdea, getIdeaBrief } from '@/lib/ideas'
 import { fillTemplateText } from '@/lib/template-fill-ai'
 import { fillTemplateAction, templateSlidesAction } from './template-actions'
 
@@ -15,7 +15,7 @@ vi.mock('@/lib/posts', async original => ({ ...await original<typeof import('@/l
 vi.mock('@/lib/slides', () => ({ hasSlidesInProgress: vi.fn() }))
 vi.mock('@/lib/ai', () => ({ aiErrorMessage: () => 'AI gagal', loadAccountBrandContext: async () => ({ name: 'Toko Rina' }) }))
 vi.mock('@/lib/connection', () => ({ getConnection: async () => ({ username: 'tokorina' }) }))
-vi.mock('@/lib/ideas', () => ({ getAccountIdea: vi.fn() }))
+vi.mock('@/lib/ideas', () => ({ getAccountIdea: vi.fn(), getIdeaBrief: vi.fn() }))
 vi.mock('@/lib/template-fill-ai', () => ({ TEMPLATE_CAPTION_MAX: 2200, fillTemplateText: vi.fn() }))
 vi.mock('@/lib/slide-layers', async original => ({ ...await original<typeof import('@/lib/slide-layers')>(),
   deleteUnused: vi.fn(), finishAutoLayers: vi.fn(), ownsAssets: vi.fn() }))
@@ -100,6 +100,7 @@ describe('fillTemplateAction', () => {
   ]
   beforeEach(() => {
     vi.mocked(getAccountIdea).mockResolvedValue({ id: id(1), title: 'Keamanan akun', pillarId: null, script } as never)
+    vi.mocked(getIdeaBrief).mockResolvedValue('')
     vi.mocked(fillTemplateText).mockImplementation(async (_user, _input, _script, slots) => ({
       texts: Object.fromEntries(slots.map(slot => [slot.key, `Teks ${slot.key.split(':')[0]}`])), caption: 'Caption #keamanan',
     }))
@@ -114,6 +115,15 @@ describe('fillTemplateAction', () => {
     expect(text).not.toMatch(/kopi\s*senja|kopisenja/i)
     expect(text).toContain('@tokorina')
     expect(vi.mocked(fillTemplateText).mock.calls[0][1]).toEqual({ ideaId: id(1), template: 'kabar-terkini' })
+  })
+
+  it('credits the outlet of a news idea at the end of the slides and in the caption', async () => {
+    vi.mocked(getIdeaBrief).mockResolvedValue('Ide ini dari berita detikInet (14 Des 2026): "Akun diretas". Ringkasan: x')
+    const result = await fillTemplateAction({ ideaId: id(1), slug: 'kabar-terkini', script })
+    if ('error' in result) throw new Error(result.error)
+    expect(result.caption).toBe('Caption #keamanan\n\nSumber: detikInet')
+    // kabar-terkini closes with a short label only, so the credit sits under the last body text.
+    expect(JSON.stringify(result.doc.pages[2])).toContain('Sumber: detikInet')
   })
 
   it('refuses an unknown template or idea and a broken script without asking the AI', async () => {

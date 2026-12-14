@@ -184,16 +184,18 @@ export function swapTemplatePage(doc: DesignDoc, pageIndex: number, texts: reado
 const CREDIT_ROLES = ['isi', 'subjudul', 'judul'] as const
 
 /**
- * A news carousel credits its outlet on the last slide: "Sumber: <outlet>" is added under the text of its body box
- * (else its subtitle, else its heading) unless the AI already wrote it. Returns the texts with the credit in.
+ * A news carousel credits its outlet at its end: "Sumber: <outlet>" is added under the body box (else the subtitle,
+ * else the heading) of the last slide that has one, unless the AI already named the outlet there or on the last slide. Returns the texts with the credit in.
  */
 export function creditSource(plan: TemplateFillPlan, texts: Record<string, string>, source: string, label = 'Sumber'): Record<string, string> {
-  const last = plan.pages.length
   const credit = `${label}: ${source}`
-  const onLast = plan.slots.filter(slot => slot.slide === last)
-  if (onLast.some(slot => (texts[slot.key] ?? '').toLowerCase().includes(source.toLowerCase()))) return texts
-  const slot = CREDIT_ROLES.map(role => onLast.find(item => item.role === role)).find(Boolean)
+  // The last slide that has a text block for it: a closing slide may hold only a short label.
+  const slot = [...new Set(plan.slots.map(item => item.slide))].sort((a, b) => b - a)
+    .map(slide => CREDIT_ROLES.map(role => plan.slots.find(item => item.slide === slide && item.role === role)).find(Boolean))
+    .find(Boolean)
   if (!slot) return texts
+  const named = (key: string) => (texts[key] ?? '').toLowerCase().includes(source.toLowerCase())
+  if (plan.slots.some(item => (item.slide === slot.slide || item.slide === plan.pages.length) && named(item.key))) return texts
   const text = (texts[slot.key] ?? '').trim()
   return { ...texts, [slot.key]: text ? `${text}\n${credit}` : credit }
 }
