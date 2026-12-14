@@ -2,7 +2,7 @@ import 'server-only'
 import { describeError } from './errors'
 import { db, unwrap } from './supabase'
 import { screenTrends } from './trend-ai'
-import { parseFeed, TREND_FEEDS, type FeedItem } from './trend-feeds'
+import { chunkByLength, parseFeed, TREND_FEEDS, type FeedItem } from './trend-feeds'
 import { FREE_TREND_LIMIT, isTrendCategory, sortTrendIdeas, TREND_MAX_AGE_HOURS, type TrendIdea } from './trend-options'
 import { fetchPublic } from './web-fetch'
 import { jakartaDate } from './sales-moments'
@@ -69,9 +69,11 @@ export async function listTrendIdeas(userId: string, accountId: string, paid: bo
   ])
   const all = unwrap(rows) as TrendRow[]
   const shown = paid ? all : sortTrendIdeas(all.map((row) => ({ ...row, publishedAt: row.published_at })), 'smart', now.getTime()).slice(0, FREE_TREND_LIMIT)
+  // All of the account's uses, not `.in()` the shown ids: a paying owner's hundreds of ids would make the GET too long
+  // for the gateway. Uses go with their idea after a week, so the list stays short.
   const used = shown.length
-    ? new Set((unwrap(await db().from('trend_idea_uses').select('trend_id').eq('user_id', userId).eq('account_id', accountId)
-      .in('trend_id', shown.map((row) => row.id))) as { trend_id: string }[]).map((row) => row.trend_id))
+    ? new Set((unwrap(await db().from('trend_idea_uses').select('trend_id').eq('user_id', userId)
+      .eq('account_id', accountId)) as { trend_id: string }[]).map((row) => row.trend_id))
     : new Set<string>()
   return {
     ideas: shown.map((row) => toIdea(row, used.has(row.id))),
@@ -126,8 +128,7 @@ async function readFeeds(): Promise<FeedItem[]> {
 /** The URLs among `urls` already judged or listed. */
 async function knownUrls(urls: string[]): Promise<Set<string>> {
   const known = new Set<string>()
-  for (let i = 0; i < urls.length; i += 40) {
-    const chunk = urls.slice(i, i + 40)
+  for (const chunk of chunkByLength(urls)) {
     const [seen, listed] = await Promise.all([
       db().from('trend_seen').select('url').in('url', chunk),
       db().from('trend_ideas').select('url').in('url', chunk),

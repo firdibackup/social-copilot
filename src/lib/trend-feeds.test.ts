@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cleanText, feedImage, parseFeed } from './trend-feeds'
+import { chunkByLength, cleanText, feedImage, parseFeed } from './trend-feeds'
 
 const feed = { url: 'https://example.com/rss', source: 'Contoh', hint: 'umkm' as const }
 
@@ -45,5 +45,18 @@ describe('parseFeed', () => {
 
   it('cleans numeric entities and collapses whitespace', () => {
     expect(cleanText('  Kopi&#160;&#x2014;\n senja  ')).toBe('Kopi — senja')
+  })
+})
+
+describe('chunkByLength', () => {
+  it('keeps every value, in order, with each chunk under the budget once encoded', () => {
+    const urls = Array.from({ length: 100 }, (_, i) => `https://finance.detik.com/berita-ekonomi-bisnis/d-${8000000 + i}/judul-berita-yang-cukup-panjang-${i}`)
+    const chunks = chunkByLength(urls)
+    expect(chunks.flat()).toEqual(urls)
+    expect(chunks.length).toBeGreaterThan(5)
+    for (const chunk of chunks) expect(chunk.reduce((sum, url) => sum + encodeURIComponent(url).length + 3, 0)).toBeLessThanOrEqual(1500)
+    // A value longer than the budget still goes, alone.
+    expect(chunkByLength(['a', 'x'.repeat(2000), 'b'])).toEqual([['a'], ['x'.repeat(2000)], ['b']])
+    expect(chunkByLength([])).toEqual([])
   })
 })

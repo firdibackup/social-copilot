@@ -128,3 +128,25 @@ export function parseFeed(xml: string, feed: TrendFeed): FeedItem[] {
   }
   return items
 }
+
+/**
+ * Splits values for `.in()` filters so each query string stays under `budget` bytes once encoded: the gateway in front
+ * of the self-hosted Supabase answers 502 when a GET line passes about 4 KB (30 detik links already do).
+ */
+export function chunkByLength(values: readonly string[], budget = 1500): string[][] {
+  const chunks: string[][] = []
+  let chunk: string[] = []
+  let size = 0
+  for (const value of values) {
+    const length = encodeURIComponent(value).length + 3
+    if (chunk.length && size + length > budget) {
+      chunks.push(chunk)
+      chunk = []
+      size = 0
+    }
+    chunk.push(value)
+    size += length
+  }
+  if (chunk.length) chunks.push(chunk)
+  return chunks
+}
