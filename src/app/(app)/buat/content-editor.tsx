@@ -8,7 +8,7 @@ import { ArrowLeft, LoaderCircle, RefreshCw, SlidersHorizontal } from 'lucide-re
 import Link from 'next/link'
 import dynamic from 'next/dynamic'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from 'react'
 import { confirmDialog } from '@/components/confirm-dialog'
 import { InstagramIcon } from '@/components/instagram-icon'
 import { CancelGenerationButton } from '@/components/cancel-generation-button'
@@ -18,6 +18,7 @@ import { PostStatusBadge } from '@/components/post-status-badge'
 import { isStorageFull, STORAGE_CLEANUP_HREF, useStorageFull } from '@/components/storage-full'
 import { ThreadsIcon } from '@/components/threads-icon'
 import type { Asset } from '@/lib/assets'
+import type { BrandColor } from '@/lib/brand-options'
 import { contentCost as totalContentCost, formatCreditShare } from '@/lib/billing-options'
 import type { BillingCatalog } from '@/lib/billing-catalog-options'
 import { CAPTION_MAX_HASHTAGS, CAPTION_MAX_LENGTH, CAPTION_MAX_MENTIONS, inspectCaption } from '@/lib/caption'
@@ -35,21 +36,28 @@ import type { ContentJob } from '@/lib/content-jobs'
 import { IMAGE_FORMATS, isImageFormat, type ImageFormat } from '@/lib/image-options'
 import type { Post, PostMedia } from '@/lib/posts'
 import { scriptHeadline } from '@/lib/script-options'
+import { brandTint } from '@/lib/template-brand'
+import type { IdeaShape } from '@/lib/template-pick'
 import { Composer } from './composer'
 import { DeleteDraftButton } from './delete-draft-button'
 import { cancelGeneration, type CancelTarget } from './cancel-generation'
 import {
   createContentAction,
+  deleteDraftAction,
   deleteSlideAction,
   editCaptionAction,
   editSlideAction,
+  generateScriptAction,
   retrySlideAction,
   retryContentJobAction,
   saveContentAction,
 } from './content-actions'
 import { MoreMenu } from './more-menu'
 import { PhotoPicker } from './photo-picker'
-import { TemplateFill, TemplateStart } from './template-picker'
+import { brandedPreview, fillTemplate, TemplateStart, TemplateThumb } from './template-picker'
+import { startTopicIdeaAction } from './template-actions'
+import { AUTO_TEMPLATE, chosenTemplate, DesignPanel, holdTemplate, rememberTemplate, takeHeldTemplate, useDesignChoice, useLastTemplate } from './design-panel'
+import type { TemplateSet } from '@/content/templates'
 import { PlatformDialog, type ThreadsLink } from './platform-dialog'
 import { PostMockup, type SlideItem, type SlideView } from './post-mockup'
 import { AcuanPoolPanel, useAcuanPool, usePoolSummary } from './acuan-pool-panel'
@@ -103,6 +111,10 @@ interface ContentEditorProps {
   /** The connected Instagram account, whose posts the Acuan panel can add as references; null without one. */
   ownInstagram: string | null
   hasLogo: boolean
+  /** The brand kit's colours, which Carousely templates take on. */
+  brandColors: BrandColor[]
+  /** What the idea reads as (news, a list, a promo…), for Biar AI pilih; null without an idea. */
+  shape: IdeaShape | null
   /** Credits left in the period; null when they couldn't be read (the server still checks). */
   credits: number | null
   /** Free credits left on the trial; null for a paying user. */
@@ -151,6 +163,8 @@ export function ContentEditor({
   products,
   ownInstagram,
   hasLogo,
+  brandColors,
+  shape,
   credits,
   trial,
   planCredits,
@@ -166,6 +180,7 @@ export function ContentEditor({
   threadsEditable,
 }: ContentEditorProps) {
   const t = useTranslations('editor.contentEditor')
+  const designText = useTranslations('editor.design')
   const densityText = useTranslations('editor.density')
   const layerText = useTranslations('editor.layerEditor')
   const locale = useLocale()
@@ -237,6 +252,11 @@ export function ContentEditor({
   const acuanPool = useAcuanPool(scope, showAcuan)
   const acuanSummary = usePoolSummary(acuanPool)
   const acuanProps = { pool: acuanPool, instagramUsername: ownInstagram, labelCredits: TASK_CREDITS.reference_labels }
+  const [design, setDesign] = useDesignChoice()
+  const lastTemplate = useLastTemplate(scope)
+  const tint = useMemo(() => brandTint(brandColors), [brandColors])
+  // A new Instagram post is drawn from a Carousely template unless the owner chose Desain AI.
+  const templateMode = showAcuan && design.mode === 'template'
   const [density, setDensity] = useState<TextDensity>(defaultDensity)
   // On when the brand has a logo: it is stamped at the place and size of Brand › Logo, the same on every slide.
   const [includeLogo, setIncludeLogo] = useState(hasLogo)
@@ -252,6 +272,8 @@ export function ContentEditor({
   const script = read && 'script' in read ? read : null
   const scriptError = read && 'error' in read ? read.error : null
   const newSlides = script?.script.length ?? slideCount
+  const template = chosenTemplate(design, shape, idea?.title ?? draft.text, lastTemplate)
+  const templateTint = design.original ? null : tint
 
   const unsaved = version !== savedVersion
 
@@ -524,6 +546,63 @@ export function ContentEditor({
     if (error) setNotice({ tone: 'error', text: error })
   }
 
+  /**
+   * Buat in Template mode. With the idea's script the template is filled at once. Without one the script is written
+   * first (a typed topic becomes an idea), and the template is held until the script is in.
+   */
+  async function sendTemplate(text: string, set: TemplateSet): Promise<boolean> {
+    if (jobPending || busy !== null) return false
+    setNotice(null)
+    const fail = (error: string) => {
+      setBusy(null)
+      if (!storageFull(error)) setNotice({ tone: 'error', text: error })
+      return false
+    }
+    if (idea && script) {
+      setBusy(designText('filling', { name: set.name[locale === 'en' ? 'en' : 'id'] }))
+      const result = await fillTemplate({ ideaId: idea.id, set, script: script.script, tint: templateTint }).catch(() => ({ error: FAILED }))
+      if ('error' in result) return fail(result.error)
+      rememberTemplate(scope, set.slug)
+      // The draft the script was written in became this post; the idea keeps its script.
+      if (job?.kind === 'script') await deleteDraftAction(job.post_id).catch(() => null)
+      setBusy(null)
+      openPost(result.postId, result.assetIds[0])
+      return true
+    }
+    if (idea) {
+      holdTemplate(idea.id, design.slug === AUTO_TEMPLATE ? AUTO_TEMPLATE : set.slug)
+      await draft.write()
+      return true
+    }
+    setBusy(designText('starting'))
+    const started = await startTopicIdeaAction(text).catch(() => ({ error: FAILED }))
+    if ('error' in started) return fail(started.error)
+    holdTemplate(started.ideaId, design.slug === AUTO_TEMPLATE ? AUTO_TEMPLATE : set.slug)
+    const written = await generateScriptAction(started.ideaId, density).catch(() => ({ error: FAILED }))
+    if ('error' in written) {
+      // The idea stays: opening it offers to write the script again.
+      router.push(`/buat?ide=${started.ideaId}`)
+      return fail(written.error)
+    }
+    setBusy(null)
+    router.replace(`/buat?id=${written.postId}`)
+    router.refresh()
+    return true
+  }
+
+  // A template held while its script was written is filled as soon as the script is in.
+  const hasScript = script !== null
+  const fillHeld = useEffectEvent(() => {
+    if (!templateMode || !idea || !script || draft.writing || busy !== null || jobPending) return
+    const held = takeHeldTemplate(idea.id)
+    if (held) void sendTemplate('', chosenTemplate({ ...design, slug: held }, shape, idea.title, lastTemplate))
+  })
+  useEffect(() => {
+    // After this render: the fill sets the editor's busy state.
+    const timer = setTimeout(fillHeld, 0)
+    return () => clearTimeout(timer)
+  }, [hasScript, draft.writing])
+
   let composer: {
     placeholder: string
     cost: number
@@ -531,7 +610,17 @@ export function ContentEditor({
     send: (text: string, attachment: string | null) => Promise<boolean>
   }
 
-  if (!post) {
+  // The template's text is one charged request; a script still to be written is paid for first.
+  const templateCost = TASK_CREDITS.content + (script ? 0 : TASK_CREDITS.content_script)
+  if (!post && templateMode) {
+    const cost = templateCost
+    composer = {
+      placeholder: designText('placeholder'),
+      cost,
+      blocked: job?.status === 'failed' || job?.status === 'cancelled' ? t('message11') : scriptError ?? (short(cost) ? SHORT : null),
+      send: (text) => sendTemplate(text, template),
+    }
+  } else if (!post) {
     const cost = contentCost(newSlides)
     composer = {
       placeholder: t('message10'),
@@ -653,13 +742,24 @@ export function ContentEditor({
     }
   }
 
+  const designPanel = (
+    <DesignPanel
+      choice={design}
+      onChange={setDesign}
+      tint={tint}
+      suggested={chosenTemplate({ ...design, slug: AUTO_TEMPLATE }, shape, idea?.title ?? draft.text, lastTemplate)}
+      acuan={<AcuanPoolPanel {...acuanProps} />}
+      disabled={busy !== null}
+    />
+  )
+
   const options = !post ? (
     <>
       {read ? (
         <span className={CHIP} title={t('message22')}>
            {t('message23')} <span className="font-medium text-ink">{script ? (script.script.length === 1 ? 'Single post' : t('message24', { v0: script.script.length })) : t('message25')}</span>
         </span>
-      ) : (
+      ) : templateMode ? null : (
         <label className={CHIP}>
           Slide
           <select value={slideCount} onChange={(event) => setSlideCount(Number(event.target.value))} className={CHIP_SELECT}>
@@ -685,7 +785,7 @@ export function ContentEditor({
           ))}
         </select>
       </label>
-      <AcuanChip summary={acuanSummary} className="lg:hidden" tour="acuan"><AcuanPoolPanel {...acuanProps} /></AcuanChip>
+      <AcuanChip label={designText('chip')} summary={design.mode === 'ai' ? `${designText('ai.label')} · ${acuanSummary}` : designText('chipTemplate', { name: design.slug === AUTO_TEMPLATE ? designText('auto') : template.name[locale === 'en' ? 'en' : 'id'] })} className="lg:hidden" tour="acuan">{designPanel}</AcuanChip>
       <label
         data-tour="kepadatan"
         className={CHIP}
@@ -707,7 +807,7 @@ export function ContentEditor({
           ))}
         </select>
       </label>
-      {hasLogo && (
+      {hasLogo && !templateMode && (
         <label data-tour="logo" className={CHIP}>
           <input type="checkbox" checked={includeLogo} onChange={(event) => setIncludeLogo(event.target.checked)} className="accent-accent" />
           Logo
@@ -758,7 +858,9 @@ export function ContentEditor({
   ) : null
 
   const counts = inspectCaption(caption, locale)
-  const composerCost = post ? (target === 'caption' ? TASK_CREDITS.caption_edit : TASK_CREDITS.slide_edit) : contentCost(newSlides)
+  const composerCost = post
+    ? (target === 'caption' ? TASK_CREDITS.caption_edit : TASK_CREDITS.slide_edit)
+    : templateMode ? templateCost : contentCost(newSlides)
   const username = account.username ?? t('message38')
   // Not while an AI request runs: actions run one at a time, so an autosave typed during a slide edit would run
   // after it with the old photo list and drop the new image.
@@ -954,6 +1056,12 @@ export function ContentEditor({
                 t('message57')
               ) : (
                 <span className="flex flex-col items-center gap-3">
+                  {templateMode && !draft.writing && (
+                    <span className="block w-40 sm:w-48">
+                      <TemplateThumb doc={brandedPreview(template, templateTint)} index={0} width={192} />
+                      <span className="mt-1.5 block text-[11px] text-ink-muted">{designText('preview', { name: template.name[locale === 'en' ? 'en' : 'id'] })}</span>
+                    </span>
+                  )}
                   {draft.writing
                     ? t('message58')
                     : job?.status === 'cancelled'
@@ -974,12 +1082,6 @@ export function ContentEditor({
                         className="rounded-lg border border-hairline bg-white px-3 py-1.5 text-sm font-medium text-ink transition-colors hover:bg-zinc-50"
                       >
                          {t('message52')} </button>
-                      {platform === 'instagram' && idea && script && (
-                        <TemplateFill ideaId={idea.id} script={script.script} onError={storageFull}
-                          cost={formatCreditShare(TASK_CREDITS.content, planCredits, locale)}
-                          short={short(TASK_CREDITS.content) ? SHORT : null}
-                          onCreated={(postId, assetIds) => openPost(postId, assetIds[0])} />
-                      )}
                       {platform === 'instagram' && <TemplateStart onError={storageFull} onCreated={(postId, assetIds) => {
                         openPost(postId, assetIds[0])
                       }} />}
@@ -1105,8 +1207,8 @@ export function ContentEditor({
   return (
     <div className="flex min-h-0 flex-1">
       {main}
-      <aside aria-label={t('acuanAside')} className="hidden w-80 shrink-0 overflow-y-auto border-l border-hairline bg-zinc-50/60 p-4 [scrollbar-width:thin] lg:block">
-        <AcuanPoolPanel {...acuanProps} />
+      <aside aria-label={designText('title')} className="hidden w-80 shrink-0 overflow-y-auto border-l border-hairline bg-zinc-50/60 p-4 [scrollbar-width:thin] lg:block">
+        {designPanel}
       </aside>
     </div>
   )

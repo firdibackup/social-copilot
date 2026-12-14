@@ -9,7 +9,8 @@ import { requireAccount } from '@/lib/auth'
 import { getConnection } from '@/lib/connection'
 import type { DesignDoc } from '@/lib/design-doc'
 import { describeError } from '@/lib/errors'
-import { getAccountIdea } from '@/lib/ideas'
+import { IDEA_MAX_LENGTH } from '@/lib/content-ai'
+import { addBriefedIdea, getAccountIdea } from '@/lib/ideas'
 import { docAssetIds, parseLayerDoc, type LayerDoc } from '@/lib/layer-doc'
 import { isUuid } from '@/lib/params'
 import { getPost, PostLockedError, savePost } from '@/lib/posts'
@@ -128,5 +129,25 @@ export async function fillTemplateAction(input: { ideaId: unknown; slug: unknown
   } catch (error) {
     console.error('[template] isi template dari skrip gagal:', describeError(error))
     return { error: aiErrorMessage(error) }
+  }
+}
+
+const clip = (text: string, max: number) => (text.length <= max ? text : `${text.slice(0, max - 1).trimEnd()}…`)
+
+/**
+ * A topic typed in Buat with Template chosen: it becomes one of the account's ideas, so its script is written and
+ * kept like any idea's, and the template is filled from that script. A long request keeps its whole text as the facts.
+ */
+export async function startTopicIdeaAction(topic: unknown): Promise<{ ideaId: string } | { error: string }> {
+  const t = await getTranslations('editor.templates')
+  const { userId, accountId } = await requireAccount()
+  const text = typeof topic === 'string' ? topic.replace(/\r\n/g, '\n').trim() : ''
+  if (!text) return { error: t('topicMissing') }
+  const title = clip(text.split('\n', 1)[0].trim(), IDEA_MAX_LENGTH)
+  try {
+    return { ideaId: await addBriefedIdea(userId, accountId, title, text === title ? '' : clip(text, 2000)) }
+  } catch (error) {
+    console.error('[template] ide dari topik gagal dibuat:', describeError(error))
+    return { error: t('failed') }
   }
 }

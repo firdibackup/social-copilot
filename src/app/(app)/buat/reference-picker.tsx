@@ -290,14 +290,14 @@ const CHIP = 'inline-flex items-center gap-1.5 rounded-lg border border-hairline
 
 /** A composer chip that opens an Acuan panel in a dialog: Mimo, and Buat on a narrow screen. */
 /** `tour`: the chip's data-tour (Buat's "acuan" step points at it on a phone, where the panel is behind it). */
-export function AcuanChip({ summary, className = '', tour, children }: { summary: string; className?: string; tour?: string; children: ReactNode }) {
+export function AcuanChip({ label, summary, className = '', tour, children }: { label?: string; summary: string; className?: string; tour?: string; children: ReactNode }) {
   const t = useTranslations('editor.acuan')
   const dialogRef = useRef<HTMLDialogElement>(null)
   const [open, setOpen] = useState(false)
   return (
     <>
       <button data-tour={tour} type="button" onClick={() => { setOpen(true); dialogRef.current?.showModal() }} className={`${CHIP} hover:bg-zinc-100 ${className}`}>
-        {t('chip')} <span className="max-w-48 truncate font-medium text-ink">{summary}</span>
+        {label ?? t('chip')} <span className="max-w-48 truncate font-medium text-ink">{summary}</span>
         <ChevronDown size={12} aria-hidden="true" />
       </button>
       <dialog ref={dialogRef} onClose={() => setOpen(false)} aria-label={t('title')}

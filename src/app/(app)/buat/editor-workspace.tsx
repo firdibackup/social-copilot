@@ -164,6 +164,8 @@ export function EditorWorkspace({ initial }: { initial: EditorInitial }) {
           }))}
           ownInstagram={instagramReady ? instagram.username : null}
           hasLogo={kit.logoUrl !== null}
+          brandColors={kit.colors ?? []}
+          shape={data.shape ?? null}
           credits={credits}
           trial={trial}
           planCredits={plan.credits}

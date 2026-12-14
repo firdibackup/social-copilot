@@ -11,13 +11,14 @@ import { getDensityDefault } from './density'
 import { DEFAULT_DENSITY } from './density-options'
 import { describeError } from './errors'
 import { toSlot } from './format'
-import { getAccountIdea } from './ideas'
+import { getAccountIdea, getIdeaBrief } from './ideas'
 import { firstValue, isUuid, type SearchParams } from './params'
 import { listThreadItems } from './post-threads'
 import { getPost } from './posts'
 import { getScheduleSettings, listTakenTimes } from './schedule'
 import { nextEmptySlots, SLOT_LOOKAHEAD_DAYS } from './schedule-slots'
 import { listUnfinishedSlides } from './slides'
+import { ideaShape } from './template-pick'
 import { getThreadsConnection } from './threads-connection'
 
 const DAY_MS = 86_400_000
@@ -31,7 +32,7 @@ export async function loadEditorSupport({ userId, accountId }: AccountScope) {
     getDensityDefault(userId, accountId).catch(() => DEFAULT_DENSITY),
     getBillingCatalog(),
   ])
-  return { instagram, kit: { logoUrl: kit.logoUrl }, products, references, credits: balance?.remaining ?? null, trial,
+  return { instagram, kit: { logoUrl: kit.logoUrl, colors: kit.colors }, products, references, credits: balance?.remaining ?? null, trial,
     plan: balance?.period.plan ?? legacyPlan, rates: billing.catalog.rates, threads, defaultDensity }
 }
 
@@ -54,8 +55,14 @@ export async function loadEditorDetail({ userId, accountId }: AccountScope, para
     getScheduleSettings(userId, accountId).catch(logAndNull),
     listTakenTimes(userId, accountId, now, new Date(now.getTime() + SLOT_LOOKAHEAD_DAYS * DAY_MS)).catch(() => []),
   ])
+  // What "Biar AI pilih" reads from the idea: its title, the facts it came with and its script.
+  const shape = idea ? ideaShape({
+    title: idea.title,
+    brief: await getIdeaBrief(userId, idea.id),
+    script: idea.script?.map((slide) => `${slide.title}\n${slide.body}`).join('\n') ?? '',
+  }) : null
   return {
-    post, job, idea, threadItems,
+    post, job, idea, threadItems, shape,
     slides: slides.map(({ id, position, format, status, error }) => ({
       id, position, format, status: status === 'ready' ? 'generating' as const : status, error,
     })),

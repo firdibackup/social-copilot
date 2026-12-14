@@ -154,8 +154,7 @@
     "message67": "Saved",
     "square": "Square 1:1",
     "portrait": "Portrait 4:5",
-    "trialCost": "Free: {left} posts left",
-    "acuanAside": "Design reference"
+    "trialCost": "Free: {left} posts left"
   },
   "contentList": {
     "message1": "{v0}-slide carousel",
@@ -1359,11 +1358,33 @@
     "pickerHint": "Pick a set or a single page. The slides are saved as a draft right away and you can edit them.",
     "close": "Close",
     "failed": "The template couldn't be prepared. Try again.",
-    "fill": "Fill a design automatically",
-    "fillCost": "The AI writes the template text and caption from this script · {cost}",
-    "fillTitle": "Fill a design automatically",
-    "fillHint": "Pick a design. AI writes each slide and the caption from your script ({count} slides), then you get a draft you can edit. Add your own photos. Cost {cost}.",
-    "fillBusy": "The AI is filling the template…",
-    "fillMissing": "The idea or template wasn't found. Reload the page."
+    "fillMissing": "The idea or template wasn't found. Reload the page.",
+    "topicMissing": "Write a topic or the script first."
+  },
+  "design": {
+    "title": "Design",
+    "template": {
+      "label": "Carousely template",
+      "hint": "Recommended · saves credits"
+    },
+    "ai": {
+      "label": "AI design",
+      "hint": "Each slide drawn by AI"
+    },
+    "brandColors": "Brand colours",
+    "original": "Use the template's own colours",
+    "noColors": "Templates keep their own colours. Add brand colours so they take yours.",
+    "brandLink": "Open Brand",
+    "pick": "Pick a template",
+    "auto": "Let AI pick",
+    "autoNow": "For this content: {name}",
+    "autoLabel": "Automatic",
+    "picked": "Selected",
+    "chip": "Design:",
+    "chipTemplate": "Template · {name}",
+    "preview": "{name} preview. The text comes from your script.",
+    "placeholder": "Write a topic or paste a script. AI writes the script, then fills the template.",
+    "filling": "The AI is filling {name}…",
+    "starting": "Preparing the script…"
   }
 }

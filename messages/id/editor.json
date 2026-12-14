@@ -154,8 +154,7 @@
     "message67": "Tersimpan",
     "square": "Persegi 1:1",
     "portrait": "Portrait 4:5",
-    "trialCost": "Gratis: sisa {left} konten",
-    "acuanAside": "Acuan desain"
+    "trialCost": "Gratis: sisa {left} konten"
   },
   "contentList": {
     "message1": "Carousel {v0} slide",
@@ -1359,11 +1358,33 @@
     "pickerHint": "Pilih set atau satu halaman. Slide langsung tersimpan sebagai draft dan bisa kamu edit.",
     "close": "Tutup",
     "failed": "Template gagal disiapkan. Coba lagi.",
-    "fill": "Isi desain otomatis",
-    "fillCost": "AI menulis teks template dan caption dari skrip ini · {cost}",
-    "fillTitle": "Isi desain otomatis",
-    "fillHint": "Pilih desain. AI menulis teks tiap slide dan caption dari skrip ({count} slide), lalu jadi draft yang bisa kamu edit. Foto kamu tambahkan sendiri. Biaya {cost}.",
-    "fillBusy": "AI sedang mengisi template…",
-    "fillMissing": "Ide atau template tidak ditemukan. Muat ulang halaman."
+    "fillMissing": "Ide atau template tidak ditemukan. Muat ulang halaman.",
+    "topicMissing": "Tulis topik atau skripnya dulu."
+  },
+  "design": {
+    "title": "Desain",
+    "template": {
+      "label": "Template Carousely",
+      "hint": "Rekomendasi · hemat"
+    },
+    "ai": {
+      "label": "Desain AI",
+      "hint": "Digambar AI per slide"
+    },
+    "brandColors": "Warna brand",
+    "original": "Pakai warna asli template",
+    "noColors": "Template memakai warna aslinya. Isi warna brand supaya template ikut warnamu.",
+    "brandLink": "Buka Brand",
+    "pick": "Pilih template",
+    "auto": "Biar AI pilih",
+    "autoNow": "Untuk konten ini: {name}",
+    "autoLabel": "Otomatis",
+    "picked": "Dipilih",
+    "chip": "Desain:",
+    "chipTemplate": "Template · {name}",
+    "preview": "Pratinjau {name}. Teksnya diisi dari skripmu.",
+    "placeholder": "Tulis topik atau tempel skrip. AI menulis skripnya, lalu mengisi template.",
+    "filling": "AI mengisi template {name}…",
+    "starting": "Menyiapkan skrip…"
   }
 }
