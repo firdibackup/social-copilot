@@ -37,6 +37,10 @@ describe('parseFeed', () => {
     expect(feedImage('<description>&lt;img src="https://img.antaranews.com/b.jpg"&gt; Teks</description>')).toBe('https://img.antaranews.com/b.jpg')
     expect(feedImage('<enclosure url="http://a.id/c.jpg"/>')).toBeNull()
     expect(feedImage('<description>Tanpa foto</description>')).toBeNull()
+    // detik's CDN: 360 px becomes 720, a bigger width or another host stays as the feed gave it.
+    expect(feedImage('<enclosure url="https://akcdn.detik.net.id/visual/a_169.jpeg?w=360&amp;q=90"/>')).toBe('https://akcdn.detik.net.id/visual/a_169.jpeg?w=720&q=90')
+    expect(feedImage('<enclosure url="https://akcdn.detik.net.id/visual/b_169.jpeg?w=1200&amp;q=90"/>')).toBe('https://akcdn.detik.net.id/visual/b_169.jpeg?w=1200&q=90')
+    expect(feedImage('<enclosure url="https://akcdn.detik.net.id/visual/c_169.jpeg?q=90&amp;w=360"/>')).toBe('https://akcdn.detik.net.id/visual/c_169.jpeg?q=90&w=720')
   })
 
   it('cleans numeric entities and collapses whitespace', () => {

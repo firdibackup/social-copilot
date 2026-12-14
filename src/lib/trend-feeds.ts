@@ -24,22 +24,28 @@ export const TREND_FEEDS: readonly TrendFeed[] = [
   { url: 'https://travel.detik.com/rss', source: 'detikTravel', hint: 'gaya_hidup' },
   { url: 'https://sport.detik.com/rss', source: 'detikSport', hint: 'olahraga' },
   { url: 'https://news.detik.com/rss', source: 'detikNews', hint: 'umum' },
+  { url: 'https://news.detik.com/internasional/rss', source: 'detikNews', hint: 'dunia' },
+  { url: 'https://www.beautynesia.id/rss', source: 'Beautynesia', hint: 'fashion' },
   { url: 'https://www.cnbcindonesia.com/entrepreneur/rss', source: 'CNBC Indonesia', hint: 'umkm' },
   { url: 'https://www.antaranews.com/rss/ekonomi-bisnis.xml', source: 'ANTARA', hint: 'umkm' },
   { url: 'https://feed.liputan6.com/rss/bisnis', source: 'Liputan6', hint: 'umkm' },
-  { url: 'https://rss.tempo.co/bisnis', source: 'Tempo', hint: 'umkm' },
   { url: 'https://www.republika.co.id/rss/ekonomi', source: 'Republika', hint: 'umkm' },
   { url: 'https://www.cnnindonesia.com/ekonomi/rss', source: 'CNN Indonesia', hint: 'umkm' },
   { url: 'https://www.cnnindonesia.com/teknologi/rss', source: 'CNN Indonesia', hint: 'teknologi' },
   { url: 'https://www.cnbcindonesia.com/tech/rss', source: 'CNBC Indonesia', hint: 'teknologi' },
+  { url: 'https://feed.liputan6.com/rss/tekno', source: 'Liputan6', hint: 'teknologi' },
   { url: 'https://www.antaranews.com/rss/tekno.xml', source: 'ANTARA', hint: 'teknologi' },
   { url: 'https://www.cnnindonesia.com/gaya-hidup/rss', source: 'CNN Indonesia', hint: 'gaya_hidup' },
   { url: 'https://www.cnbcindonesia.com/lifestyle/rss', source: 'CNBC Indonesia', hint: 'gaya_hidup' },
   { url: 'https://www.antaranews.com/rss/lifestyle.xml', source: 'ANTARA', hint: 'gaya_hidup' },
+  { url: 'https://feed.liputan6.com/rss/lifestyle', source: 'Liputan6', hint: 'gaya_hidup' },
+  { url: 'https://www.cnnindonesia.com/hiburan/rss', source: 'CNN Indonesia', hint: 'viral' },
+  { url: 'https://feed.liputan6.com/rss/showbiz', source: 'Liputan6', hint: 'viral' },
   { url: 'https://www.cnnindonesia.com/olahraga/rss', source: 'CNN Indonesia', hint: 'olahraga' },
   { url: 'https://www.antaranews.com/rss/olahraga.xml', source: 'ANTARA', hint: 'olahraga' },
+  { url: 'https://feed.liputan6.com/rss/bola', source: 'Liputan6', hint: 'olahraga' },
   { url: 'https://www.cnnindonesia.com/internasional/rss', source: 'CNN Indonesia', hint: 'dunia' },
-  { url: 'https://www.antaranews.com/rss/dunia.xml', source: 'ANTARA', hint: 'dunia' },
+  { url: 'https://feed.liputan6.com/rss/global', source: 'Liputan6', hint: 'dunia' },
   { url: 'https://www.antaranews.com/rss/terkini.xml', source: 'ANTARA', hint: 'umum' },
   { url: 'https://www.cnbcindonesia.com/news/rss', source: 'CNBC Indonesia', hint: 'umum' },
 ]
@@ -82,7 +88,7 @@ const clip = (text: string, max: number) => (text.length <= max ? text : `${text
 /**
  * The item's thumbnail: an enclosure, media:content or media:thumbnail image, else the first <img> of its description
  * or content. Only an absolute https address (an http one would be blocked on the page; detik sometimes leaves only
- * "?w=360").
+ * "?w=360"), and detik's at 720 px wide.
  */
 export function feedImage(block: string): string | null {
   const unwrapped = decodeEntities(block.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1'))
@@ -90,7 +96,14 @@ export function feedImage(block: string): string | null {
     ...unwrapped.matchAll(/<(?:enclosure|media:content|media:thumbnail)\b[^>]*?\burl=["']([^"']+)["'][^>]*>/gi),
     ...unwrapped.matchAll(/<img\b[^>]*?\bsrc=["']([^"']+)["'][^>]*>/gi),
   ].map((match) => decodeEntities(match[1]).trim())
-  return candidates.find((url) => /^https:\/\/[^\s"'<>]+$/.test(url) && url.length <= 1000) ?? null
+  const found = candidates.find((url) => /^https:\/\/[^\s"'<>]+$/.test(url) && url.length <= 1000)
+  return found ? sharper(found) : null
+}
+
+/** detik's CDN sizes by ?w=; its feeds (detik, CNN Indonesia) ask for 360 px, blurry on a phone card, so ask for 720. */
+function sharper(url: string): string {
+  if (!url.startsWith('https://akcdn.detik.net.id/')) return url
+  return url.replace(/([?&]w=)(\d+)(?=&|$)/, (match, key: string, width: string) => (Number(width) < 720 ? `${key}720` : match))
 }
 
 /** The items of an RSS 2.0 feed with a web link, a title and a readable date; anything else is skipped. */
