@@ -4,7 +4,7 @@ import { getLocale, getTranslations } from 'next-intl/server'
 import { revalidatePath } from 'next/cache'
 import { templateSet } from '@/content/templates'
 import { aiErrorMessage, loadAccountBrandContext } from '@/lib/ai'
-import { createAsset, InvalidImageError } from '@/lib/assets'
+import { createAsset, InvalidImageError, listSlotPhotos } from '@/lib/assets'
 import { requireAccount } from '@/lib/auth'
 import { getConnection } from '@/lib/connection'
 import type { DesignDoc } from '@/lib/design-doc'
@@ -20,6 +20,7 @@ import { hasSlidesInProgress } from '@/lib/slides'
 import { FileTooLargeError, StorageFullError } from '@/lib/storage-quota'
 import { applyTemplateFill, planTemplateFill } from '@/lib/template-fill'
 import { fillTemplateText, TEMPLATE_CAPTION_MAX } from '@/lib/template-fill-ai'
+import { pickSlotPhotos } from '@/lib/template-photos'
 import { fileTooLargeMessage, storageFullMessage } from '@/lib/storage-quota-options'
 
 /** Instagram's carousel limit, as save_post enforces it. */
@@ -108,7 +109,7 @@ export async function templateSlidesAction(form: FormData): Promise<{ postId: st
  * the caption; the owner's handle and brand replace the demo's. Returns the filled pages for the browser to draw and
  * store (templateSlidesAction); photo slots stay empty for the owner's own pictures.
  */
-export async function fillTemplateAction(input: { ideaId: unknown; slug: unknown; script: unknown }): Promise<{ doc: DesignDoc; caption: string } | { error: string }> {
+export async function fillTemplateAction(input: { ideaId: unknown; slug: unknown; script: unknown }): Promise<{ doc: DesignDoc; caption: string; photos: Record<string, string> } | { error: string }> {
   const t = await getTranslations('editor.templates')
   const locale = await getLocale()
   const { userId, accountId } = await requireAccount()
@@ -117,15 +118,22 @@ export async function fillTemplateAction(input: { ideaId: unknown; slug: unknown
   const parsed = parseScript(input.script, locale)
   if ('error' in parsed) return parsed
   try {
-    const [idea, connection, brand] = await Promise.all([
+    const [idea, connection, brand, photos] = await Promise.all([
       getAccountIdea(userId, accountId, input.ideaId), getConnection(userId), loadAccountBrandContext(userId, accountId),
+      // Without the library the slots stay empty for the owner; the fill itself goes on.
+      listSlotPhotos(userId, accountId).catch((error) => {
+        console.error('[template] foto aset gagal dibaca:', describeError(error))
+        return []
+      }),
     ])
     if (!idea) return { error: t('fillMissing') }
     const plan = planTemplateFill(set.doc, parsed.script.length, { handle: connection?.username ?? '', brand: brand?.name ?? '' })
     const { texts, caption } = plan.slots.length
       ? await fillTemplateText(userId, { ideaId: idea.id, template: set.slug }, parsed.script, plan.slots, brand)
       : { texts: {}, caption: '' }
-    return { doc: applyTemplateFill(set.doc, plan, texts), caption }
+    const doc = applyTemplateFill(set.doc, plan, texts)
+    const scriptText = parsed.script.map((slide) => `${slide.title}\n${slide.body}`).join('\n')
+    return { doc, caption, photos: pickSlotPhotos(doc, photos, `${idea.title}\n${scriptText}`) }
   } catch (error) {
     console.error('[template] isi template dari skrip gagal:', describeError(error))
     return { error: aiErrorMessage(error) }

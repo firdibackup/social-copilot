@@ -1382,7 +1382,7 @@
     "picked": "Dipilih",
     "chip": "Desain:",
     "chipTemplate": "Template · {name}",
-    "preview": "Pratinjau {name}. Teksnya diisi dari skripmu.",
+    "preview": "Pratinjau {name}. Teks dari skripmu, foto dari Asetmu.",
     "placeholder": "Tulis topik atau tempel skrip. AI menulis skripnya, lalu mengisi template.",
     "filling": "AI mengisi template {name}…",
     "starting": "Menyiapkan skrip…"

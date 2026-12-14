@@ -64,9 +64,10 @@ export interface TemplateSlide { doc: LayerDoc; background: PreparedImage; full:
 
 /**
  * The chosen pages of `set` as slides, their photo slots filled with the demo photos (uploaded as the owner's layer
- * images first). Text is measured with the editor's fonts, so the layers line up with the page as designed.
+ * images first), or with the owner's own photos `own` names by slot (already in the doc's fills). Text is measured
+ * with the editor's fonts, so the layers line up with the page as designed.
  */
-export async function templateSlides(set: TemplateSet, pages: number[]): Promise<{ slides: TemplateSlide[] } | { error: string }> {
+export async function templateSlides(set: TemplateSet, pages: number[], own: Readonly<Record<string, string>> = {}): Promise<{ slides: TemplateSlide[] } | { error: string }> {
   const uploaded = await uploadPhotos(set, pages)
   if ('error' in uploaded) return uploaded
   const preview = setPreview(set)
@@ -81,7 +82,7 @@ export async function templateSlides(set: TemplateSet, pages: number[]): Promise
     if (!context) throw new Error('canvas_unavailable')
     const doc = templatePageLayers(page, node => textPieces(context, node, family), nodeId => {
       const photo = set.photos[nodeId]
-      return photo ? uploaded.photos[photo] : undefined
+      return own[nodeId] ?? (photo ? uploaded.photos[photo] : undefined)
     })
     slides.push({ doc, background: await jpeg(background), full: await jpeg(full) })
   }

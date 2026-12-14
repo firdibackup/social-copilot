@@ -5,7 +5,7 @@ import { useLocale, useTranslations } from 'next-intl'
 import { ChevronLeft, LayoutTemplate, LoaderCircle, Plus, X } from 'lucide-react'
 import { TEMPLATE_SETS, type TemplateSet } from '@/content/templates'
 import { renderDesignCanvas } from '@/lib/design-browser'
-import type { DesignDoc } from '@/lib/design-doc'
+import { designAssetIds, walkNodes, type DesignDoc } from '@/lib/design-doc'
 import { applyBrandColors, type BrandTint } from '@/lib/template-brand'
 import { familyOf } from './layer-editor-canvas'
 import type { ScriptSlide } from '@/lib/script-options'
@@ -171,8 +171,8 @@ export function brandedPreview(set: TemplateSet, tint: BrandTint | null): Design
 
 /**
  * Buat with Template: the AI writes the set's text boxes and caption from the idea's script (one charged request),
- * the brand's colours go on (`tint`, null keeps the set's own), and the pages become a draft. Photo slots stay
- * empty for the owner's photos.
+ * the brand's colours go on (`tint`, null keeps the set's own), the owner's photos from Aset fill the slots they
+ * fit, and the pages become a draft.
  */
 export async function fillTemplate({ ideaId, set, script, tint }: {
   ideaId: string
@@ -182,9 +182,15 @@ export async function fillTemplate({ ideaId, set, script, tint }: {
 }): Promise<{ postId: string; assetIds: string[] } | { error: string }> {
   const filled = await fillTemplateAction({ ideaId, slug: set.slug, script })
   if ('error' in filled) return filled
-  const doc = tint ? applyBrandColors(filled.doc, set.slug, tint).doc : filled.doc
+  const doc = structuredClone(tint ? applyBrandColors(filled.doc, set.slug, tint).doc : filled.doc)
+  // The owner's photos the server picked go into their slots; the rest stay empty to fill in Edit desain.
+  for (const node of doc.pages.flatMap(page => walkNodes(page.children))) {
+    const assetId = filled.photos[node.id]
+    if (assetId && node.type === 'shape') node.fill = { type: 'image', assetId, fit: 'cover' }
+  }
+  doc.assets = designAssetIds(doc).map(id => ({ id, kind: 'image' }))
   // A set of its own: no demo photos, and not the gallery's cached preview of the original.
-  const made = await templateSlides({ ...set, slug: `${set.slug}:isi`, photos: {}, doc }, doc.pages.map((_, index) => index))
+  const made = await templateSlides({ ...set, slug: `${set.slug}:isi`, photos: {}, doc }, doc.pages.map((_, index) => index), filled.photos)
   if ('error' in made) return made
   const form = new FormData()
   for (const item of made.slides) {

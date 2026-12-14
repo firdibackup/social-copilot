@@ -1382,7 +1382,7 @@
     "picked": "Selected",
     "chip": "Design:",
     "chipTemplate": "Template · {name}",
-    "preview": "{name} preview. The text comes from your script.",
+    "preview": "{name} preview. Text from your script, photos from your Assets.",
     "placeholder": "Write a topic or paste a script. AI writes the script, then fills the template.",
     "filling": "The AI is filling {name}…",
     "starting": "Preparing the script…"

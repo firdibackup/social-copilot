@@ -1,3 +1,4 @@
+import type { SlotPhoto } from './template-photos'
 import { createTranslator } from 'use-intl/core'
 import type { Locale } from '@/i18n/locale-config'
 import idMessages from '../../messages/id/assets.json'
@@ -173,6 +174,19 @@ export async function listAssets(userId: string, accountId: string, set?: 'mine'
   )
   const urls = await signMediaUrls(rows.map((row) => row.storage_path))
   return rows.map((row, index) => toAsset(row, urls[index]))
+}
+
+/**
+ * The account's own photos a template slot may take, newest first: active, never AI results or layer images, with
+ * their tags and product name. No view URLs: the editor reads them through the layer-image route.
+ */
+export async function listSlotPhotos(userId: string, accountId: string): Promise<SlotPhoto[]> {
+  const rows = unwrap(
+    await db().from('assets').select('id, tags, asset_groups(title)').eq('user_id', userId).eq('account_id', accountId)
+      .neq('origin', 'ai').eq('is_active', true).not('storage_path', 'like', '%/layers/%')
+      .order('created_at', { ascending: false }).limit(LIBRARY_LIMIT),
+  ) as unknown as { id: string; tags: string[] | null; asset_groups: { title: string } | null }[]
+  return rows.map((row) => ({ id: row.id, tags: row.tags ?? [], product: row.asset_groups?.title ?? null }))
 }
 
 /** The user's assets among `ids`, in the order of `ids`, with view URLs. Missing ones drop out. */
