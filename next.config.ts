@@ -24,7 +24,11 @@ const nextConfig: NextConfig = {
   async headers() {
     // Admin pages (the blog's draft preview among them) are disallowed in robots.txt; this keeps them out of the
     // index even when linked from somewhere (SPEC.md §1).
-    return [{ source: "/admin/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] }];
+    const noindex = [{ key: "X-Robots-Tag", value: "noindex, nofollow" }];
+    // Staging and previews (VERCEL_ENV preview or a custom environment) stay out of search on every path, also
+    // when their Vercel login is opened for a share link or a bypass token.
+    if (process.env.VERCEL_ENV && process.env.VERCEL_ENV !== "production") return [{ source: "/:path*", headers: noindex }];
+    return [{ source: "/admin/:path*", headers: noindex }];
   },
   async redirects() {
     return [
