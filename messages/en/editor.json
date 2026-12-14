@@ -1338,6 +1338,7 @@
     "canvas": "Page {n} canvas"
   },
   "templates": {
+    "scriptWriting": "This idea's script is still being written. Wait a moment, then press Create again.",
     "tab": "Templates",
     "replace": "Replace this slide",
     "add": "Add as new slides",
@@ -1362,6 +1363,10 @@
     "topicMissing": "Write a topic or the script first."
   },
   "design": {
+    "aiPhotos": "AI photos for empty slots",
+    "aiPhotosHint": "Used when no Assets photo fits. {cost} per photo.",
+    "aiPhotosFree": "Used when no Assets photo fits. Included in the free post.",
+    "previewPage": "Page {page} of {total}",
     "title": "Design",
     "template": {
       "label": "Carousely template",
@@ -1384,9 +1389,6 @@
     "chipTemplate": "Template · {name}",
     "preview": "Sample of {name}. Your script replaces the text.",
     "placeholder": "Write a topic or paste your notes. AI writes the script, then fills the template.",
-    "filling": "The AI is filling {name}…",
-    "starting": "Preparing the script…",
-    "writing": "Writing the script. Stay on this page so {name} fills in right away.",
     "create": "Create carousel · {cost}",
     "createTrial": "Create carousel · free, {left} left",
     "photoEmpty": "{count, plural, one {# photo slot is} other {# photo slots are}} still empty. In Edit design, select it and choose Add image, or drag a photo into it."

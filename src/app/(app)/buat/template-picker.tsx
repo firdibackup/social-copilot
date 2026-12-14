@@ -8,10 +8,8 @@ import { renderDesignCanvas } from '@/lib/design-browser'
 import type { DesignDoc } from '@/lib/design-doc'
 import { applyBrandColors, type BrandTint } from '@/lib/template-brand'
 import { ownerText, type FillOwner } from '@/lib/template-fill'
-import { photoSlotIds, placeOwnPhotos } from '@/lib/template-photos'
 import { familyOf } from './layer-editor-canvas'
-import type { ScriptSlide } from '@/lib/script-options'
-import { fillTemplateAction, templateSlidesAction } from './template-actions'
+import { templateSlidesAction } from './template-actions'
 import { previewImageUrl, setPreview, templateSlides } from './template-slides'
 
 const family = familyOf as (name: string) => string
@@ -43,6 +41,30 @@ export function TemplateThumb({ doc, index, width }: { doc: DesignDoc; index: nu
       <span role="button" tabIndex={0} onClick={event => { event.stopPropagation(); setState('loading'); setAttempt(value => value + 1) }}
         onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); event.stopPropagation(); setState('loading'); setAttempt(value => value + 1) } }}
         className="font-semibold text-accent underline">{t('retry')}</span>
+    </span>}
+  </span>
+}
+
+/** Every page of a set in turn, as the carousel will run; a dot shows one page. Still when motion is reduced. */
+export function TemplateSlideshow({ doc, width, pageLabel }: { doc: DesignDoc; width: number; pageLabel: (page: number, total: number) => string }) {
+  const [shown, setShown] = useState(0)
+  const [paused, setPaused] = useState(false)
+  const total = doc.pages.length
+  const index = shown % total
+  useEffect(() => {
+    if (paused || total < 2 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const timer = setInterval(() => setShown(value => (value + 1) % total), 2500)
+    return () => clearInterval(timer)
+  }, [paused, total])
+  return <span className="block" onPointerEnter={() => setPaused(true)} onPointerLeave={() => setPaused(false)}>
+    <TemplateThumb doc={doc} index={index} width={width} />
+    {total > 1 && <span className="mt-1 flex justify-center">
+      {doc.pages.map((_, page) => (
+        <button key={page} type="button" aria-label={pageLabel(page + 1, total)} aria-current={page === index}
+          onClick={() => { setShown(page); setPaused(true) }} className="flex size-6 items-center justify-center rounded-full">
+          <span className={`size-1.5 rounded-full transition-colors ${page === index ? 'bg-ink' : 'bg-zinc-300'}`} />
+        </button>
+      ))}
     </span>}
   </span>
 }
@@ -187,34 +209,3 @@ export function brandedPreview(set: TemplateSet, brand: TemplateBrand | null): D
 /** A set as the brand's own: its pages recoloured and its demo handle and name swapped, demo photos kept. */
 export const brandedSet = (set: TemplateSet, brand: TemplateBrand | null): TemplateSet =>
   brand ? { ...set, slug: `${set.slug}:${brandKey(brand)}`, doc: branded(set.doc, set.slug, brand) } : set
-
-/**
- * Buat with Template: the AI writes the set's text boxes and caption from the idea's script (one charged request),
- * the brand's colours go on (`tint`, null keeps the set's own), the owner's photos from Aset fill the slots they
- * fit, and the pages become a draft.
- */
-export async function fillTemplate({ ideaId, set, script, tint }: {
-  ideaId: string
-  set: TemplateSet
-  script: ScriptSlide[]
-  tint: BrandTint | null
-}): Promise<{ postId: string; assetIds: string[]; emptyPhotos: number } | { error: string }> {
-  const filled = await fillTemplateAction({ ideaId, slug: set.slug, script })
-  if ('error' in filled) return filled
-  // The owner's photos the server picked go into their slots; the rest stay empty to fill in Edit desain.
-  const doc = placeOwnPhotos(tint ? applyBrandColors(filled.doc, set.slug, tint).doc : filled.doc, filled.photos)
-  // A set of its own: no demo photos, and not the gallery's cached preview of the original.
-  const made = await templateSlides({ ...set, slug: `${set.slug}:isi`, photos: {}, doc }, doc.pages.map((_, index) => index), filled.photos)
-  if ('error' in made) return made
-  const form = new FormData()
-  for (const item of made.slides) {
-    form.append('full', item.full.blob, 'slide.jpg')
-    form.append('background', item.background.blob, 'latar.jpg')
-    form.append('doc', JSON.stringify(item.doc))
-  }
-  if (filled.caption) form.set('caption', filled.caption)
-  const saved = await templateSlidesAction(form)
-  if ('error' in saved) return saved
-  const emptyPhotos = doc.pages.flatMap((_, index) => photoSlotIds(doc, index)).filter((id) => !filled.photos[id]).length
-  return { ...saved, emptyPhotos }
-}

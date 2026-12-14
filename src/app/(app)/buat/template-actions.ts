@@ -2,26 +2,24 @@
 
 import { getLocale, getTranslations } from 'next-intl/server'
 import { revalidatePath } from 'next/cache'
-import { templateSet } from '@/content/templates'
-import { aiErrorMessage, loadAccountBrandContext } from '@/lib/ai'
-import { createAsset, InvalidImageError, listSlotPhotos } from '@/lib/assets'
+import { trialCredits } from '@/lib/ai'
+import { createAsset, InvalidImageError } from '@/lib/assets'
 import { requireAccount } from '@/lib/auth'
-import { getConnection } from '@/lib/connection'
-import type { DesignDoc } from '@/lib/design-doc'
-import { describeError } from '@/lib/errors'
+import { trialLimitMessage } from '@/lib/billing-options'
 import { IDEA_MAX_LENGTH } from '@/lib/content-ai'
-import { addBriefedIdea, getAccountIdea, getIdeaBrief } from '@/lib/ideas'
+import { enqueueContentJob, getContentJobByKey } from '@/lib/content-jobs'
+import { isTextDensity } from '@/lib/density-options'
+import { describeError } from '@/lib/errors'
+import { addBriefedIdea } from '@/lib/ideas'
 import { docAssetIds, parseLayerDoc, type LayerDoc } from '@/lib/layer-doc'
 import { isUuid } from '@/lib/params'
 import { getPost, PostLockedError, savePost } from '@/lib/posts'
 import { parseScript } from '@/lib/script-options'
 import { deleteUnused, finishAutoLayers, ownsAssets } from '@/lib/slide-layers'
 import { hasSlidesInProgress } from '@/lib/slides'
-import { FileTooLargeError, StorageFullError } from '@/lib/storage-quota'
-import { applyTemplateFill, creditSource, planTemplateFill } from '@/lib/template-fill'
-import { fillTemplateText, TEMPLATE_CAPTION_MAX } from '@/lib/template-fill-ai'
-import { pickSlotPhotos } from '@/lib/template-photos'
-import { newsSource } from '@/lib/template-pick'
+import { FileTooLargeError, hasStorageRoom, StorageFullError } from '@/lib/storage-quota'
+import { TEMPLATE_CAPTION_MAX } from '@/lib/template-fill-ai'
+import { parseTemplateRequest } from '@/lib/template-job-options'
 import { fileTooLargeMessage, storageFullMessage } from '@/lib/storage-quota-options'
 
 /** Instagram's carousel limit, as save_post enforces it. */
@@ -104,68 +102,49 @@ export async function templateSlidesAction(form: FormData): Promise<{ postId: st
   }
 }
 
-/**
- * "Isi desain otomatis": the idea's script (as the composer shows it, so an edit not yet saved counts; checked like
- * createContentAction's) poured into a template set. One charged AI request writes every text box marked for AI and
- * the caption; the owner's handle and brand replace the demo's. Returns the filled pages for the browser to draw and
- * store (templateSlidesAction); photo slots stay empty for the owner's own pictures.
- */
-export async function fillTemplateAction(input: { ideaId: unknown; slug: unknown; script: unknown }): Promise<{ doc: DesignDoc; caption: string; photos: Record<string, string> } | { error: string }> {
-  const t = await getTranslations('editor.templates')
-  const locale = await getLocale()
-  const { userId, accountId } = await requireAccount()
-  const set = typeof input.slug === 'string' ? templateSet(input.slug) : null
-  if (!isUuid(input.ideaId) || !set) return { error: t('fillMissing') }
-  const parsed = parseScript(input.script, locale)
-  if ('error' in parsed) return parsed
-  try {
-    const [idea, connection, brand, photos, brief] = await Promise.all([
-      getAccountIdea(userId, accountId, input.ideaId), getConnection(userId), loadAccountBrandContext(userId, accountId),
-      // Without the library the slots stay empty for the owner; the fill itself goes on.
-      listSlotPhotos(userId, accountId).catch((error) => {
-        console.error('[template] foto aset gagal dibaca:', describeError(error))
-        return []
-      }),
-      getIdeaBrief(userId, input.ideaId),
-    ])
-    if (!idea) return { error: t('fillMissing') }
-    const plan = planTemplateFill(set.doc, parsed.script.length, { handle: connection?.username ?? '', brand: brand?.name ?? '' })
-    const written = plan.slots.length
-      ? await fillTemplateText(userId, { ideaId: idea.id, template: set.slug }, parsed.script, plan.slots, brand)
-      : { texts: {}, caption: '' }
-    const texts = written.texts
-    let caption = written.caption
-    // A news idea credits its outlet on the last slide and in the caption, whatever the AI wrote.
-    const source = newsSource(brief)
-    const label = locale === 'en' ? 'Source' : 'Sumber'
-    const doc = applyTemplateFill(set.doc, plan, source ? creditSource(plan, texts, source, label) : texts)
-    if (source && !caption.toLowerCase().includes(source.toLowerCase())) {
-      caption = `${caption.trim()}\n\n${label}: ${source}`.trim().slice(0, TEMPLATE_CAPTION_MAX)
-    }
-    const scriptText = parsed.script.map((slide) => `${slide.title}\n${slide.body}`).join('\n')
-    return { doc, caption, photos: pickSlotPhotos(doc, photos, `${idea.title}\n${scriptText}`) }
-  } catch (error) {
-    console.error('[template] isi template dari skrip gagal:', describeError(error))
-    return { error: aiErrorMessage(error) }
-  }
-}
-
 const clip = (text: string, max: number) => (text.length <= max ? text : `${text.slice(0, max - 1).trimEnd()}…`)
 
 /**
- * A topic typed in Buat with Template chosen: it becomes one of the account's ideas, so its script is written and
- * kept like any idea's, and the template is filled from that script. A long request keeps its whole text as the facts.
+ * Buat in Template mode: the draft and its job are saved here and the worker does the rest (script when the idea has
+ * none, the template's text, Aset or AI photos, the pages drawn), so the owner may leave the page. A typed topic
+ * becomes one of the account's ideas first; a long request keeps its whole text as the facts.
  */
-export async function startTopicIdeaAction(topic: unknown): Promise<{ ideaId: string } | { error: string }> {
+export async function startTemplateAction(input: {
+  requestKey: unknown; ideaId: unknown; topic: unknown; slug: unknown; original: unknown; aiPhotos: unknown; density: unknown; script: unknown
+}): Promise<{ postId: string } | { error: string }> {
   const t = await getTranslations('editor.templates')
+  const locale = await getLocale()
   const { userId, accountId } = await requireAccount()
-  const text = typeof topic === 'string' ? topic.replace(/\r\n/g, '\n').trim() : ''
-  if (!text) return { error: t('topicMissing') }
-  const title = clip(text.split('\n', 1)[0].trim(), IDEA_MAX_LENGTH)
+  const template = parseTemplateRequest({ slug: input.slug, original: input.original, aiPhotos: input.aiPhotos })
+  if (!isUuid(input.requestKey) || !template || (input.ideaId !== null && !isUuid(input.ideaId))) return { error: t('fillMissing') }
+  const requestKey = input.requestKey
+  const scripted = input.script == null ? null : parseScript(input.script, locale)
+  if (scripted && 'error' in scripted) return scripted
+  const density = isTextDensity(input.density) ? input.density : undefined
   try {
-    return { ideaId: await addBriefedIdea(userId, accountId, title, text === title ? '' : clip(text, 2000)) }
+    // A second press of the same Buat returns its draft instead of a second idea.
+    const sent = await getContentJobByKey(userId, accountId, requestKey)
+    if (sent) return { postId: sent.post_id }
+    if (!(await hasStorageRoom(userId))) return { error: storageFullMessage(locale) }
+    // The worker charges the trial atomically; this only spares a draft that could never be made.
+    const trial = await trialCredits(userId)
+    if (trial !== null && trial < 1) return { error: trialLimitMessage(locale) }
+    let ideaId = input.ideaId
+    if (ideaId === null) {
+      const text = typeof input.topic === 'string' ? input.topic.replace(/\r\n/g, '\n').trim() : ''
+      if (!text) return { error: t('topicMissing') }
+      const title = clip(text.split('\n', 1)[0].trim(), IDEA_MAX_LENGTH)
+      ideaId = await addBriefedIdea(userId, accountId, title, text === title ? '' : clip(text, 2000))
+    }
+    const postId = await enqueueContentJob(userId, accountId, requestKey, ideaId, 'content',
+      { template, script: scripted?.script, density }, locale)
+    revalidatePath('/buat', 'layout')
+    return { postId }
   } catch (error) {
-    console.error('[template] ide dari topik gagal dibuat:', describeError(error))
+    if (error instanceof StorageFullError) return { error: storageFullMessage(locale) }
+    // The idea's script is still being written in another tab: Buat waits for it.
+    if (describeError(error).includes('script_not_ready')) return { error: t('scriptWriting') }
+    console.error('[template] template gagal diantrekan:', describeError(error))
     return { error: t('failed') }
   }
 }

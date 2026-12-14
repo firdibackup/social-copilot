@@ -43,20 +43,18 @@ import { DeleteDraftButton } from './delete-draft-button'
 import { cancelGeneration, type CancelTarget } from './cancel-generation'
 import {
   createContentAction,
-  deleteDraftAction,
   deleteSlideAction,
   editCaptionAction,
   editSlideAction,
-  generateScriptAction,
   retrySlideAction,
   retryContentJobAction,
   saveContentAction,
 } from './content-actions'
 import { MoreMenu } from './more-menu'
 import { PhotoPicker } from './photo-picker'
-import { brandedPreview, fillTemplate, TemplateStart, TemplateThumb } from './template-picker'
-import { startTopicIdeaAction } from './template-actions'
-import { AUTO_TEMPLATE, chosenTemplate, DesignPanel, holdTemplate, rememberTemplate, takeHeldTemplate, useDesignChoice, useHeldTemplate, useLastTemplate } from './design-panel'
+import { brandedPreview, TemplateSlideshow, TemplateStart } from './template-picker'
+import { startTemplateAction } from './template-actions'
+import { AUTO_TEMPLATE, chosenTemplate, DesignPanel, rememberTemplate, useDesignChoice, useLastTemplate } from './design-panel'
 import type { TemplateSet } from '@/content/templates'
 import { PlatformDialog, type ThreadsLink } from './platform-dialog'
 import { PostMockup, type SlideItem, type SlideView } from './post-mockup'
@@ -237,16 +235,19 @@ export function ContentEditor({
   const [notice, setNotice] = useState<{ tone: NoticeTone; text: string } | null>(null)
   const postId = post?.id
   // A carousel just made from a template says once how many of its photo slots are still empty.
+  const emptyPhotos = job?.status === 'ready' ? (job.payload.result?.emptyPhotos ?? 0) : 0
   useEffect(() => {
-    if (!postId) return
+    if (!postId || emptyPhotos < 1) return
     const key = `${EMPTY_PHOTOS_KEY}${postId}`
-    const count = Number(sessionStorage.getItem(key))
-    sessionStorage.removeItem(key)
-    if (count > 0) {
-      const timer = setTimeout(() => setNotice({ tone: 'warning', text: designText('photoEmpty', { count }) }))
-      return () => clearTimeout(timer)
+    try {
+      if (localStorage.getItem(key)) return
+      localStorage.setItem(key, '1')
+    } catch {
+      // Storage blocked: the notice may show again on the next visit.
     }
-  }, [postId, designText])
+    const timer = setTimeout(() => setNotice({ tone: 'warning', text: designText('photoEmpty', { count: emptyPhotos }) }))
+    return () => clearTimeout(timer)
+  }, [postId, emptyPhotos, designText])
   const storageFull = useStorageFull()
   const [busy, setBusy] = useState<string | null>(null)
   const [remaking, setRemaking] = useState(false)
@@ -293,8 +294,6 @@ export function ContentEditor({
   const templateTint = design.original ? null : tint
   const owner = useMemo(() => ({ handle: account.username ?? '', brand: brandName }), [account.username, brandName])
   const templateBrand = useMemo(() => ({ tint: templateTint, owner }), [templateTint, owner])
-  // Only this tab fills a held template, so while its script is written the owner is asked to stay.
-  const held = useHeldTemplate(templateMode ? (idea?.id ?? null) : null)
 
   const unsaved = version !== savedVersion
 
@@ -568,62 +567,48 @@ export function ContentEditor({
   }
 
   /**
-   * Buat in Template mode. With the idea's script the template is filled at once. Without one the script is written
-   * first (a typed topic becomes an idea), and the template is held until the script is in.
+   * Buat in Template mode: the draft and its job are saved, then the worker writes the script when there is none,
+   * fills the template and draws its photos, so the owner may leave. A typed topic becomes an idea first.
    */
   async function sendTemplate(text: string, set: TemplateSet): Promise<boolean> {
     if (jobPending || busy !== null) return false
+    const submissionKey = requestKey || crypto.randomUUID()
+    setRequestKey(submissionKey)
     setNotice(null)
-    const fail = (error: string) => {
+    cancelSubmission.current = false
+    setSubmitting(true)
+    setBusy(t('message13'))
+    const result = await startTemplateAction({
+      requestKey: submissionKey,
+      ideaId: idea?.id ?? null,
+      topic: text,
+      slug: set.slug,
+      original: design.original,
+      aiPhotos: design.aiPhotos,
+      density,
+      script: script?.script ?? null,
+    }).catch(() => ({ error: FAILED }))
+    setSubmitting(false)
+    if ('error' in result) {
+      setCancelling(false)
       setBusy(null)
-      if (!storageFull(error)) setNotice({ tone: 'error', text: error })
+      if (!storageFull(result.error)) setNotice({ tone: 'error', text: result.error })
       return false
     }
-    if (idea && script) {
-      setBusy(designText('filling', { name: set.name[locale === 'en' ? 'en' : 'id'] }))
-      const result = await fillTemplate({ ideaId: idea.id, set, script: script.script, tint: templateTint }).catch(() => ({ error: FAILED }))
-      if ('error' in result) return fail(result.error)
-      rememberTemplate(scope, set.slug)
-      // The draft the script was written in became this post; the idea keeps its script.
-      if (job?.kind === 'script') await deleteDraftAction(job.post_id).catch(() => null)
+    rememberTemplate(scope, set.slug)
+    if (cancelSubmission.current) {
+      const cancelled = await cancelGeneration(result.postId, 'content', undefined, locale)
+      setCancelling(false)
       setBusy(null)
-      if (result.emptyPhotos > 0) sessionStorage.setItem(`${EMPTY_PHOTOS_KEY}${result.postId}`, String(result.emptyPhotos))
-      openPost(result.postId, result.assetIds[0])
-      return true
+      if (cancelled.error) {
+        setNotice({ tone: 'error', text: cancelled.error })
+        openPost(result.postId)
+        return false
+      }
     }
-    if (idea) {
-      holdTemplate(idea.id, design.slug === AUTO_TEMPLATE ? AUTO_TEMPLATE : set.slug)
-      await draft.write()
-      return true
-    }
-    setBusy(designText('starting'))
-    const started = await startTopicIdeaAction(text).catch(() => ({ error: FAILED }))
-    if ('error' in started) return fail(started.error)
-    holdTemplate(started.ideaId, design.slug === AUTO_TEMPLATE ? AUTO_TEMPLATE : set.slug)
-    const written = await generateScriptAction(started.ideaId, density).catch(() => ({ error: FAILED }))
-    if ('error' in written) {
-      // The idea stays: opening it offers to write the script again.
-      router.push(`/buat?ide=${started.ideaId}`)
-      return fail(written.error)
-    }
-    setBusy(null)
-    router.replace(`/buat?id=${written.postId}`)
-    router.refresh()
+    openPost(result.postId)
     return true
   }
-
-  // A template held while its script was written is filled as soon as the script is in.
-  const hasScript = script !== null
-  const fillHeld = useEffectEvent(() => {
-    if (!templateMode || !idea || !script || draft.writing || busy !== null || jobPending) return
-    const held = takeHeldTemplate(idea.id)
-    if (held) void sendTemplate('', chosenTemplate({ ...design, slug: held }, shape, idea.title, lastTemplate))
-  })
-  useEffect(() => {
-    // After this render: the fill sets the editor's busy state.
-    const timer = setTimeout(fillHeld, 0)
-    return () => clearTimeout(timer)
-  }, [hasScript, draft.writing])
 
   let composer: {
     placeholder: string
@@ -773,6 +758,7 @@ export function ContentEditor({
       suggested={chosenTemplate({ ...design, slug: AUTO_TEMPLATE }, shape, idea?.title ?? draft.text, lastTemplate)}
       acuan={<AcuanPoolPanel {...acuanProps} />}
       disabled={busy !== null}
+      photoCost={trial !== null ? null : t('message62', { v0: '', v1: formatCreditShare(TASK_CREDITS.image, planCredits, locale) })}
     />
   )
 
@@ -1051,7 +1037,7 @@ export function ContentEditor({
                   phase="writing"
                   footer={
                     <span className="flex flex-col items-start gap-1.5">
-                       {held ? designText('writing', { name: template.name[locale === 'en' ? 'en' : 'id'] }) : t('message51')} {busy === null && (
+                       {t('message51')} {busy === null && (
                         <button type="button" onClick={openPicker} className="font-semibold text-mint-ink underline underline-offset-2 hover:text-ink">
                            {t('message52')} </button>
                       )}
@@ -1079,10 +1065,11 @@ export function ContentEditor({
                 t('message57')
               ) : (
                 <span className="flex flex-col items-center gap-3">
-                  {templateMode && !draft.writing && (
+                  {templateMode && !draft.writing && design.slug !== AUTO_TEMPLATE && (
                     <span className="block w-40 sm:w-48">
-                      <TemplateThumb doc={brandedPreview(template, templateBrand)} index={0} width={192} />
-                      <span className="mt-1.5 block text-[11px] text-ink-muted">{designText('preview', { name: template.name[locale === 'en' ? 'en' : 'id'] })}</span>
+                      <TemplateSlideshow key={template.slug} doc={brandedPreview(template, templateBrand)} width={192}
+                        pageLabel={(page, total) => designText('previewPage', { page, total })} />
+                      <span className="mt-0.5 block text-[11px] text-ink-muted">{designText('preview', { name: template.name[locale === 'en' ? 'en' : 'id'] })}</span>
                     </span>
                   )}
                   {draft.writing
@@ -1105,7 +1092,7 @@ export function ContentEditor({
                         className="rounded-lg border border-hairline bg-white px-3 py-1.5 text-sm font-medium text-ink transition-colors hover:bg-zinc-50"
                       >
                          {t('message52')} </button>
-                      {platform === 'instagram' && <TemplateStart brand={templateBrand} onError={storageFull} onCreated={(postId, assetIds) => {
+                      {platform === 'instagram' && !templateMode && <TemplateStart brand={templateBrand} onError={storageFull} onCreated={(postId, assetIds) => {
                         openPost(postId, assetIds[0])
                       }} />}
                     </span>

@@ -21,13 +21,12 @@ export interface DesignChoice {
   slug: string
   /** Keep the set's own colours instead of the brand's. */
   original: boolean
+  /** Photo slots no Aset photo fits are drawn by AI, paid per photo. */
+  aiPhotos: boolean
 }
 
 const CHOICE_KEY = 'carousely:desain'
 const lastKey = (scope: string) => `carousely:template-terakhir:${scope}`
-const pendingKey = (ideaId: string) => `carousely:template-tunda:${ideaId}`
-/** A template waiting for its script is filled only if the script comes within this time. */
-const PENDING_MS = 15 * 60_000
 
 // localStorage as an external store: every editor and tab sees a change at once, and the server renders the default.
 const listeners = new Set<() => void>()
@@ -59,9 +58,9 @@ function parseChoice(raw: string | null): DesignChoice {
   try {
     const value = JSON.parse(raw ?? 'null')
     const slug = typeof value?.slug === 'string' && (value.slug === AUTO_TEMPLATE || templateSet(value.slug)) ? value.slug : AUTO_TEMPLATE
-    return { mode: value?.mode === 'ai' ? 'ai' : 'template', slug, original: value?.original === true }
+    return { mode: value?.mode === 'ai' ? 'ai' : 'template', slug, original: value?.original === true, aiPhotos: value?.aiPhotos !== false }
   } catch {
-    return { mode: 'template', slug: AUTO_TEMPLATE, original: false }
+    return { mode: 'template', slug: AUTO_TEMPLATE, original: false, aiPhotos: true }
   }
 }
 
@@ -86,43 +85,6 @@ export function chosenTemplate(choice: DesignChoice, shape: IdeaShape | null, to
   return templateSet(last === first ? second : first) ?? TEMPLATE_SETS[0]
 }
 
-/**
- * A template chosen before the idea had a script: kept for this tab while the AI writes the script, then filled.
- * Biar AI pilih is kept as such and picks once the script is in. sessionStorage, so it follows the page to the
- * script's draft and no other tab acts on it.
- */
-export function holdTemplate(ideaId: string, slug: string) {
-  try {
-    window.sessionStorage.setItem(pendingKey(ideaId), JSON.stringify({ slug, at: Date.now() }))
-  } catch {
-    // Storage blocked: the owner presses Buat once more when the script is in.
-  }
-  for (const listener of listeners) listener()
-}
-const readHeld = (ideaId: string) => {
-  try {
-    return window.sessionStorage.getItem(pendingKey(ideaId))
-  } catch {
-    return null
-  }
-}
-/** Whether a template waits for this idea's script in this tab (the page then asks the owner to stay). */
-export function useHeldTemplate(ideaId: string | null): boolean {
-  return useSyncExternalStore(subscribe, () => (ideaId ? readHeld(ideaId) !== null : false), () => false)
-}
-
-/** The held choice for this idea (a slug or AUTO_TEMPLATE), taken off the hold; null when none or too old. */
-export function takeHeldTemplate(ideaId: string): string | null {
-  try {
-    const value = JSON.parse(window.sessionStorage.getItem(pendingKey(ideaId)) ?? 'null')
-    window.sessionStorage.removeItem(pendingKey(ideaId))
-    const fresh = value && Date.now() - value.at < PENDING_MS && typeof value.slug === 'string'
-    return fresh && (value.slug === AUTO_TEMPLATE || templateSet(value.slug)) ? value.slug : null
-  } catch {
-    return null
-  }
-}
-
 const CARD = 'group relative min-w-0 text-left disabled:cursor-not-allowed disabled:opacity-60'
 const RING = (on: boolean) =>
   `block rounded-lg transition-shadow ${on ? 'shadow-[0_0_0_2px_var(--color-accent)]' : 'group-hover:shadow-[0_0_0_2px_var(--color-hairline-strong,#d4d4d8)] group-focus-visible:shadow-[0_0_0_2px_var(--color-accent)]'}`
@@ -131,7 +93,7 @@ const RING = (on: boolean) =>
  * Buat's Desain panel for a new carousel: Template Carousely (filled from the script, in the brand's colours) or
  * Desain AI (the Acuan panel, `acuan`). Picking a template only changes the preview; credits are spent on Buat.
  */
-export function DesignPanel({ choice, onChange, tint, owner, suggested, acuan, disabled }: {
+export function DesignPanel({ choice, onChange, tint, owner, suggested, acuan, disabled, photoCost }: {
   choice: DesignChoice
   onChange: (patch: Partial<DesignChoice>) => void
   /** The brand's colours for the templates; null when the brand has none. */
@@ -142,6 +104,8 @@ export function DesignPanel({ choice, onChange, tint, owner, suggested, acuan, d
   suggested: TemplateSet
   acuan: ReactNode
   disabled: boolean
+  /** What one AI photo costs, as the composer shows costs; null on the free trial, where photos come with the post. */
+  photoCost: string | null
 }) {
   const t = useTranslations('editor.design')
   const locale = useLocale() === 'en' ? 'en' : 'id'
@@ -202,6 +166,20 @@ export function DesignPanel({ choice, onChange, tint, owner, suggested, acuan, d
               </Link>
             </p>
           )}
+          <label className="flex cursor-pointer items-start justify-between gap-3 text-sm text-ink">
+            <span>
+              {t('aiPhotos')}
+              <span className="block text-xs text-ink-muted">{photoCost === null ? t('aiPhotosFree') : t('aiPhotosHint', { cost: photoCost })}</span>
+            </span>
+            <input
+              type="checkbox"
+              role="switch"
+              checked={choice.aiPhotos}
+              disabled={disabled}
+              onChange={(event) => onChange({ aiPhotos: event.target.checked })}
+              className="mt-0.5 size-4 shrink-0 accent-accent"
+            />
+          </label>
           <p className="text-xs font-semibold text-ink">{t('pick')}</p>
           <div className="grid grid-cols-2 gap-3">
             <button type="button" disabled={disabled} aria-pressed={choice.slug === AUTO_TEMPLATE} onClick={() => onChange({ slug: AUTO_TEMPLATE })} className={CARD}>

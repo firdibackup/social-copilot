@@ -3,9 +3,11 @@ import { createAsset } from '@/lib/assets'
 import { getPost, savePost } from '@/lib/posts'
 import { deleteUnused, finishAutoLayers, ownsAssets } from '@/lib/slide-layers'
 import { hasSlidesInProgress } from '@/lib/slides'
-import { getAccountIdea, getIdeaBrief } from '@/lib/ideas'
-import { fillTemplateText } from '@/lib/template-fill-ai'
-import { fillTemplateAction, templateSlidesAction } from './template-actions'
+import { trialCredits } from '@/lib/ai'
+import { enqueueContentJob, getContentJobByKey } from '@/lib/content-jobs'
+import { addBriefedIdea } from '@/lib/ideas'
+import { hasStorageRoom } from '@/lib/storage-quota'
+import { startTemplateAction, templateSlidesAction } from './template-actions'
 
 vi.mock('@/lib/auth', () => ({ requireAccount: async () => ({ userId: 'user', accountId: 'account' }) }))
 vi.mock('next-intl/server', () => ({ getLocale: async () => 'id', getTranslations: async () => (key: string) => key }))
@@ -13,10 +15,10 @@ vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 vi.mock('@/lib/assets', async original => ({ ...await original<typeof import('@/lib/assets')>(), createAsset: vi.fn() }))
 vi.mock('@/lib/posts', async original => ({ ...await original<typeof import('@/lib/posts')>(), getPost: vi.fn(), savePost: vi.fn() }))
 vi.mock('@/lib/slides', () => ({ hasSlidesInProgress: vi.fn() }))
-vi.mock('@/lib/ai', () => ({ aiErrorMessage: () => 'AI gagal', loadAccountBrandContext: async () => ({ name: 'Toko Rina' }) }))
-vi.mock('@/lib/connection', () => ({ getConnection: async () => ({ username: 'tokorina' }) }))
-vi.mock('@/lib/ideas', () => ({ getAccountIdea: vi.fn(), getIdeaBrief: vi.fn() }))
-vi.mock('@/lib/template-fill-ai', () => ({ TEMPLATE_CAPTION_MAX: 2200, fillTemplateText: vi.fn() }))
+vi.mock('@/lib/ai', () => ({ trialCredits: vi.fn() }))
+vi.mock('@/lib/content-jobs', () => ({ enqueueContentJob: vi.fn(), getContentJobByKey: vi.fn() }))
+vi.mock('@/lib/ideas', () => ({ addBriefedIdea: vi.fn() }))
+vi.mock('@/lib/storage-quota', async original => ({ ...await original<typeof import('@/lib/storage-quota')>(), hasStorageRoom: vi.fn() }))
 vi.mock('@/lib/slide-layers', async original => ({ ...await original<typeof import('@/lib/slide-layers')>(),
   deleteUnused: vi.fn(), finishAutoLayers: vi.fn(), ownsAssets: vi.fn() }))
 
@@ -91,52 +93,47 @@ it('gives a draft made from a filled template its caption, and refuses one past 
   expect(await templateSlidesAction(form)).toEqual({ error: 'invalid' })
 })
 
-describe('fillTemplateAction', () => {
-  const script = [
-    { label: 'Hook', title: 'Akun tokomu rawan diretas', body: '' },
-    { label: 'IN', title: 'Pakai sandi unik', body: 'Satu sandi untuk satu akun.' },
-    { label: 'IN', title: 'Nyalakan verifikasi 2 langkah', body: 'Kode masuk ke HP-mu.' },
-    { label: 'CTA', title: 'Simpan post ini', body: 'Sumber: CNN Indonesia' },
-  ]
+describe('startTemplateAction', () => {
+  const ask = (patch: Record<string, unknown> = {}) => startTemplateAction({
+    requestKey: id(7), ideaId: id(1), topic: '', slug: 'kabar-terkini', original: false, aiPhotos: true, density: 'padat', script: null, ...patch,
+  })
   beforeEach(() => {
-    vi.mocked(getAccountIdea).mockResolvedValue({ id: id(1), title: 'Keamanan akun', pillarId: null, script } as never)
-    vi.mocked(getIdeaBrief).mockResolvedValue('')
-    vi.mocked(fillTemplateText).mockImplementation(async (_user, _input, _script, slots) => ({
-      texts: Object.fromEntries(slots.map(slot => [slot.key, `Teks ${slot.key.split(':')[0]}`])), caption: 'Caption #keamanan',
-    }))
+    vi.mocked(getContentJobByKey).mockResolvedValue(null)
+    vi.mocked(hasStorageRoom).mockResolvedValue(true)
+    vi.mocked(trialCredits).mockResolvedValue(null)
+    vi.mocked(enqueueContentJob).mockResolvedValue(id(60))
+    vi.mocked(addBriefedIdea).mockResolvedValue(id(2))
   })
 
-  it("writes one page per slide from the owner's script, the demo handle swapped for the owner's", async () => {
-    const result = await fillTemplateAction({ ideaId: id(1), slug: 'kabar-terkini', script })
-    if ('error' in result) throw new Error(result.error)
-    expect(result.doc.pages.map(page => page.name)).toEqual(['Cover', 'Isi', 'Isi', 'Penutup'])
-    expect(result.caption).toBe('Caption #keamanan')
-    const text = JSON.stringify(result.doc.pages)
-    expect(text).not.toMatch(/kopi\s*senja|kopisenja/i)
-    expect(text).toContain('@tokorina')
-    expect(vi.mocked(fillTemplateText).mock.calls[0][1]).toEqual({ ideaId: id(1), template: 'kabar-terkini' })
+  it("queues the idea's post for the worker with the template, colours and photo choice", async () => {
+    await expect(ask()).resolves.toEqual({ postId: id(60) })
+    expect(vi.mocked(enqueueContentJob).mock.calls[0]).toEqual(['user', 'account', id(7), id(1), 'content',
+      { template: { slug: 'kabar-terkini', original: false, aiPhotos: true }, script: undefined, density: 'padat' }, 'id'])
   })
 
-  it('credits the outlet of a news idea at the end of the slides and in the caption', async () => {
-    vi.mocked(getIdeaBrief).mockResolvedValue('Ide ini dari berita detikInet (14 Des 2026): "Akun diretas". Ringkasan: x')
-    const result = await fillTemplateAction({ ideaId: id(1), slug: 'kabar-terkini', script })
-    if ('error' in result) throw new Error(result.error)
-    expect(result.caption).toBe('Caption #keamanan\n\nSumber: detikInet')
-    // kabar-terkini closes with a short label only, so the credit sits under the last body text.
-    expect(JSON.stringify(result.doc.pages[2])).toContain('Sumber: detikInet')
+  it('makes a typed topic an idea first, its long text kept as the facts', async () => {
+    await ask({ ideaId: null, topic: 'Cara aman belanja online\nPakai kartu virtual dan cek URL.' })
+    expect(addBriefedIdea).toHaveBeenCalledWith('user', 'account', 'Cara aman belanja online', 'Cara aman belanja online\nPakai kartu virtual dan cek URL.')
+    expect(vi.mocked(enqueueContentJob).mock.calls[0][3]).toBe(id(2))
   })
 
-  it('refuses an unknown template or idea and a broken script without asking the AI', async () => {
-    expect(await fillTemplateAction({ ideaId: id(1), slug: 'tidak-ada', script })).toEqual({ error: 'fillMissing' })
-    expect(await fillTemplateAction({ ideaId: 'x', slug: 'kabar-terkini', script })).toEqual({ error: 'fillMissing' })
-    expect(await fillTemplateAction({ ideaId: id(1), slug: 'kabar-terkini', script: [] })).toHaveProperty('error')
-    vi.mocked(getAccountIdea).mockResolvedValueOnce(null)
-    expect(await fillTemplateAction({ ideaId: id(1), slug: 'kabar-terkini', script })).toEqual({ error: 'fillMissing' })
-    expect(fillTemplateText).not.toHaveBeenCalled()
+  it('returns the draft of a Buat already sent instead of a second idea', async () => {
+    vi.mocked(getContentJobByKey).mockResolvedValueOnce({ post_id: id(61) } as never)
+    await expect(ask({ ideaId: null, topic: 'Topik' })).resolves.toEqual({ postId: id(61) })
+    expect(addBriefedIdea).not.toHaveBeenCalled()
+    expect(enqueueContentJob).not.toHaveBeenCalled()
   })
 
-  it('shows the AI failure in plain words', async () => {
-    vi.mocked(fillTemplateText).mockRejectedValueOnce(new Error('router down'))
-    expect(await fillTemplateAction({ ideaId: id(1), slug: 'kabar-terkini', script })).toEqual({ error: 'AI gagal' })
+  it('refuses an unknown template, an empty topic and a spent trial without queueing', async () => {
+    await expect(ask({ slug: 'tidak-ada' })).resolves.toEqual({ error: 'fillMissing' })
+    await expect(ask({ ideaId: null, topic: '  ' })).resolves.toEqual({ error: 'topicMissing' })
+    vi.mocked(trialCredits).mockResolvedValueOnce(0)
+    await expect(ask()).resolves.toHaveProperty('error')
+    expect(enqueueContentJob).not.toHaveBeenCalled()
+  })
+
+  it("asks to wait while the idea's script is still being written", async () => {
+    vi.mocked(enqueueContentJob).mockRejectedValueOnce(new Error('script_not_ready'))
+    await expect(ask()).resolves.toEqual({ error: 'scriptWriting' })
   })
 })

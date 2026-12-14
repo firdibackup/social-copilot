@@ -1338,6 +1338,7 @@
     "canvas": "Kanvas slide {n}"
   },
   "templates": {
+    "scriptWriting": "Skrip ide ini masih ditulis. Tunggu sebentar lalu tekan Buat lagi.",
     "tab": "Template",
     "replace": "Ganti slide ini",
     "add": "Tambah sebagai slide baru",
@@ -1362,6 +1363,10 @@
     "topicMissing": "Tulis topik atau skripnya dulu."
   },
   "design": {
+    "aiPhotos": "Foto AI untuk slot kosong",
+    "aiPhotosHint": "Dipakai kalau tidak ada foto Aset yang cocok. {cost} per foto.",
+    "aiPhotosFree": "Dipakai kalau tidak ada foto Aset yang cocok. Sudah termasuk konten gratis.",
+    "previewPage": "Halaman {page} dari {total}",
     "title": "Desain",
     "template": {
       "label": "Template Carousely",
@@ -1384,9 +1389,6 @@
     "chipTemplate": "Template · {name}",
     "preview": "Contoh {name}. Teksnya nanti dari skripmu.",
     "placeholder": "Tulis topik atau tempel catatanmu. AI menyusun skripnya, lalu mengisi template.",
-    "filling": "AI mengisi template {name}…",
-    "starting": "Menyiapkan skrip…",
-    "writing": "Menyusun skrip. Tetap di halaman ini supaya template {name} langsung terisi.",
     "create": "Buat carousel · {cost}",
     "createTrial": "Buat carousel · gratis, sisa {left}",
     "photoEmpty": "{count} slot foto masih kosong. Di Edit desain, pilih slotnya lalu Isi gambar, atau seret foto ke dalamnya."
