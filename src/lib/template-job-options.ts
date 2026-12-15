@@ -44,30 +44,32 @@ export const slotShape = (width: number, height: number): SlotShape => {
   return ratio > 1.25 ? 'wide' : ratio > 0.9 ? 'square' : 'tall'
 }
 
-const COMPOSITION: Record<SlotShape, string> = {
+/** Where things go in each shape: labels lie on the top edge, a tall slot's text card on its lower half. */
+export const COMPOSITION: Record<SlotShape, string> = {
   wide: 'Wide frame. The main object sits in the centre, large but fully inside the frame with a margin around it; the bottom tenth is only plain ground.',
   square: 'Square frame. The main object sits in the centre, large but fully inside the frame with a margin around it.',
-  tall: 'Tall frame. The main object is large and sits fully in the upper half; the lower part continues as simple, darker ground, because a text card covers it.',
+  tall: 'Tall frame. The main object is large and sits fully between 10% and 55% of the height; the lower part continues as simple, darker ground, because a text card covers it.',
 }
 
 /**
- * A Boost FYP slide's picture: `visual` is the object or scene the script's writer chose for this slide, `palette` the
- * colours all slides of the carousel share. Never the event itself: a news carousel must not show made-up people or
- * scenes that pass for what happened (CEO decision of 15 Dec 2026), and the slide says "Ilustrasi AI" on it.
+ * A Boost FYP slide's picture: `scene` is what planVisuals chose for this slide from the story, `mood` the light all
+ * slides of the carousel share. Never the event itself: a news carousel must not show made-up people or scenes that
+ * pass for what happened (CEO decision of 15 Dec 2026), and the slide says "Ilustrasi AI" on it.
  */
 export function boostIllustrationPrompt(topic: string, slide: Pick<ScriptSlide, 'title' | 'body'>,
-  { visual = '', palette = '', shape = 'wide' }: { visual?: string; palette?: string; shape?: SlotShape } = {}): string {
+  { scene = '', mood = '', shape = 'wide' }: { scene?: string; mood?: string; shape?: SlotShape } = {}): string {
   const says = [slide.title, slide.body].map(part => part.trim()).filter(Boolean).join('. ')
   return [
-    'The key picture for one slide of a premium news carousel on Instagram. It must stop the scroll and be understood in one second without any text.',
-    visual ? `Scene: ${visual}.` : 'Scene: one concrete everyday object or place that stands for what the slide says.',
+    'The picture for one slide of a news carousel on Instagram. Someone who sees only the picture must understand what the news is about.',
+    `The news: ${topic}.`,
+    scene ? `Scene: ${scene}.` : 'Scene: the real object or place this slide talks about, shown plainly.',
     `What the slide says (for meaning only, never write it in the picture): ${says || topic}.`,
-    `The topic: ${topic}.`,
-    'Look: high-end editorial 3D render, like a magazine cover. One bold idea, real tactile materials, rich colour, cinematic studio light with deep soft shadows, crisp detail, strong depth.',
-    palette ? `Colours shared by every slide: ${palette}.` : '',
+    'Show only things that belong to this news. Add no products, food, drinks, plants or decoration from another subject.',
+    'Look: photorealistic editorial photography for a news magazine. Real materials in their own natural colours, one clear subject, crisp detail, strong depth, light that draws the eye.',
+    mood ? `Light and mood shared by every slide: ${mood}.` : '',
     COMPOSITION[shape],
     'The scene fills the frame edge to edge: no white or empty background, no borders, no collage, no split screen.',
-    'No people, faces, hands or crowds, no public figures. Do not depict or recreate the news event, an accident, a disaster or a crime.',
+    'No faces, crowds or public figures; hands are fine. Do not depict or recreate the news event, an accident, a disaster or a crime.',
     'No text, letters, numbers, flags, watermarks, real logos or real app icons: use plain generic shapes instead.',
   ].filter(Boolean).join('\n')
 }

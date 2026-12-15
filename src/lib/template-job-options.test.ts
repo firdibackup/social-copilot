@@ -30,18 +30,17 @@ describe('slotPhotoPrompt', () => {
 describe('boostIllustrationPrompt', () => {
   const slide = { title: 'Tarif naik Rp1.000', body: 'Mulai 1 Januari.' }
 
-  it("draws the script's own idea in the shared colours, never people, the event or words", () => {
-    const prompt = boostIllustrationPrompt('Tarif KRL naik', slide, { visual: 'A giant train ticket split in two', palette: 'teal and amber', shape: 'tall' })
-    expect(prompt).toContain('Scene: A giant train ticket split in two.')
-    expect(prompt).toContain('Colours shared by every slide: teal and amber.')
-    expect(prompt).toContain('No people, faces, hands')
-    expect(prompt).toContain('No text, letters')
+  it('draws the chosen scene in the shared light, with nothing from outside the news', () => {
+    const prompt = boostIllustrationPrompt('Tarif KRL naik', slide, { scene: 'A train ticket gate at Manggarai station', mood: 'early morning light', shape: 'tall' })
+    expect(prompt).toContain('Scene: A train ticket gate at Manggarai station.')
+    expect(prompt).toContain('Light and mood shared by every slide: early morning light.')
+    for (const rule of ['Show only things that belong to this news', 'No faces, crowds or public figures', 'No text, letters']) expect(prompt).toContain(rule)
   })
 
-  it('still has a scene when the script named none', () => {
+  it('still has a scene when none was chosen', () => {
     const prompt = boostIllustrationPrompt('Tarif KRL naik', slide)
-    expect(prompt).toContain('one concrete everyday object')
-    expect(prompt).not.toContain('Colours shared')
+    expect(prompt).toContain('Scene: the real object or place this slide talks about')
+    expect(prompt).not.toContain('Light and mood')
   })
 
   it('composes for the shape of the slot', () => {
