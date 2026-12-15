@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { boostSlideCount, boostStructure, buildBoostScriptMessages, opinionIndex, parseBoostAnswer, type BoostStory } from './boost-script'
+import { boostSlideCount, boostStructure, buildBoostScriptMessages, calmHook, opinionIndex, parseBoostAnswer, type BoostStory } from './boost-script'
 
 const story: BoostStory = {
   title: 'Tarif KRL naik mulai Januari',
@@ -54,5 +54,37 @@ describe('parseBoostAnswer', () => {
     expect(result.slides[3]).toMatchObject({ label: 'Menurut kami', title: 'Menurut kami: Wajar asal layanan membaik' })
     expect(result.slides[4].body).toBe('Sumber: detikNews · 15 Desember 2026')
     expect(result.caption).toBe(`Tarif KRL naik.\n\nKamu setuju?\n\nSumber: detikNews (${story.url})`)
+  })
+})
+
+describe('news rules', () => {
+  it('turns an all-capitals hook into a sentence and leaves a normal one alone', () => {
+    expect(calmHook('TARIF KRL NAIK MULAI JANUARI!')).toBe('Tarif krl naik mulai januari!')
+    expect(calmHook('Tarif KRL naik mulai Januari')).toBe('Tarif KRL naik mulai Januari')
+  })
+
+  it('keeps no opinion slide for a sensitive story', () => {
+    const answer = JSON.stringify({
+      sensitif: true,
+      slides: [
+        { label: 'Hook', title: 'Banjir rendam 3 kecamatan di Bekasi', body: '' },
+        { label: 'Kejadian', title: 'Air naik sejak Senin malam', body: 'Banjir merendam tiga kecamatan.' },
+        { label: 'Kenapa penting', title: 'Jalur utama ditutup', body: 'Warga diminta memutar.' },
+        { label: 'Fakta', title: '1.200 warga mengungsi', body: 'Menurut BPBD setempat.' },
+        { label: 'CTA', title: 'Bagikan ke yang tinggal di sana', body: '' },
+      ],
+      caption: 'Banjir di Bekasi.',
+    })
+    const result = parseBoostAnswer(answer, story)
+    expect(result.sensitive).toBe(true)
+    expect(opinionIndex(result.slides, false)).toBe(-1)
+    expect(result.slides.some(slide => /menurut kami/i.test(slide.title))).toBe(false)
+  })
+
+  it('asks for whole news sentences and bans the shouting words', () => {
+    const [system, user] = buildBoostScriptMessages(story, null)
+    expect(user.content).toContain('3 kalimat lengkap seperti berita')
+    expect(system.content).toContain('"Geger"')
+    expect(system.content).toContain('TIDAK ada slide pendapat')
   })
 })

@@ -8,7 +8,7 @@ import { getBillingCatalog } from './billing-catalog'
 import { getBrandKit } from './brand'
 import { getAppSettings } from './app-settings'
 import { boostCoverAsset, loadBoostSource } from './boost-job'
-import { addBadge, addSourceLine, badgeSpot, boostPattern, markOpinion, newsBand, pageFont, textCardPage } from './boost-layout'
+import { addBadge, addSourceLine, badgeSpot, boostPattern, boostScriptText, markOpinion, newsBand, pageFont, textCardPage } from './boost-layout'
 import { opinionIndex, writeBoostScript } from './boost-script'
 import { getConnectedAccountId, getConnection } from './connection'
 import { loadScriptSources, writeScript } from './content-ai'
@@ -143,7 +143,8 @@ export async function processTemplateJob(job: ContentJob): Promise<void> {
     const own = pickSlotPhotos(applyTemplateFill(set.doc, plan, {}), library, scriptText)
     const source = newsSource(brief)
     // Boost: what each slide shows. Text slides keep no photo; the cover takes the news photo when it may.
-    const opinion = boostSource ? opinionIndex(script) : -1
+    // Only a slide labelled as opinion is one: a sensitive story has none.
+    const opinion = boostSource ? opinionIndex(script, false) : -1
     const kinds = boostSource ? boostPattern(script.length, opinion) : null
     let coverFrom: PostOrigin['coverFrom'] = null
     let newsCredit: string | null = null
@@ -187,7 +188,10 @@ export async function processTemplateJob(job: ContentJob): Promise<void> {
     const label = locale === 'en' ? 'Source' : 'Sumber'
     // Boost credits its story on the closing slide itself (boostBadges); other news on its last text box.
     let texts = source && !kinds ? creditSource(plan, written.texts, source, label) : written.texts
-    if (kinds) texts = markOpinion(plan, texts, opinion + 1, locale === 'en' ? 'Our take' : 'Menurut kami', locale === 'en' ? 'Opinion' : 'Opini')
+    if (kinds) {
+      texts = boostScriptText(plan, texts, script)
+      if (opinion > 0) texts = markOpinion(plan, texts, opinion + 1, locale === 'en' ? 'Our take' : 'Menurut kami', locale === 'en' ? 'Opinion' : 'Opini')
+    }
     let doc: DesignDoc = applyTemplateFill(set.doc, plan, texts)
     let caption = boostCaption || written.caption
     if (boostSource && !caption.includes(boostSource.story.url)) {
@@ -241,7 +245,7 @@ export async function processTemplateJob(job: ContentJob): Promise<void> {
     await saveSlides(job, caption, slides, locale)
     const empty = doc.pages.reduce((count, _, page) => count + photoSlotIds(doc, page).filter(id => !own[page]?.[id]).length, 0)
     unwrap(await db().from('content_jobs').update({ status: 'ready', lease: null, error: null,
-      payload: { ...job.payload, script, result: { emptyPhotos: empty, ...(kinds ? { opinionSlide: opinion + 1 } : {}) } } })
+      payload: { ...job.payload, script, result: { emptyPhotos: empty, ...(kinds && opinion > 0 ? { opinionSlide: opinion + 1 } : {}) } } })
       .eq('post_id', job.post_id).eq('lease', job.lease).eq('status', 'running'))
     const placed = own.reduce((count, page) => count + Object.keys(page ?? {}).length, 0)
     await recordPostOrigin({

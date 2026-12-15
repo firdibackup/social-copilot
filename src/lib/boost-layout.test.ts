@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { templateSet } from '@/content/templates'
-import { addBadge, addSourceLine, badgeSpot, boostPattern, markOpinion, newsBand, textCardPage } from './boost-layout'
+import { addBadge, addSourceLine, badgeSpot, boostPattern, boostScriptText, markOpinion, newsBand, textCardPage } from './boost-layout'
 import { walkNodes, type DesignPage } from './design-doc'
 import { planTemplateFill } from './template-fill'
 import { photoSlotIds } from './template-photos'
@@ -76,5 +76,19 @@ describe('markOpinion', () => {
     expect(texts[keyword.key]).toBe('Opini')
     expect(markOpinion(plan, { [title.key]: 'Menurut kami: sudah' }, 6, 'Menurut kami', 'Opini')[title.key]).toBe('Menurut kami: sudah')
     expect(walkNodes(set.doc.pages[1].children).some(node => node.id === title.key.split(':')[1])).toBe(true)
+  })
+})
+
+describe('boostScriptText', () => {
+  it("puts each slide's body into its body box whole, and the hook on the cover", () => {
+    const plan = planTemplateFill(set.doc, 3, { handle: 'warung', brand: 'Warung' })
+    const body = 'PT KAI menaikkan tarif KRL Rp1.000 mulai 1 Januari 2027. Kenaikan berlaku untuk 25 km pertama. Menurut Dirut KAI Commuter, dana dipakai untuk perawatan 1.200 kereta dan perbaikan stasiun di Jabodetabek.'
+    const script = [{ label: 'Hook', title: 'Tarif KRL naik Rp1.000', body: '' }, { label: 'Kejadian', title: 'Naik mulai Januari', body }, { label: 'CTA', title: 'Simpan', body: '' }]
+    const isi = plan.slots.find(slot => slot.slide === 2 && slot.role === 'isi')!
+    const cover = plan.slots.find(slot => slot.slide === 1 && slot.role === 'judul')!
+    expect(isi.max).toBeLessThan(body.length)
+    const texts = boostScriptText(plan, { [isi.key]: 'Tarif naik.', [cover.key]: 'Kabar KRL' }, script)
+    expect(texts[isi.key]).toBe(body)
+    expect(texts[cover.key]).toBe('Tarif KRL naik Rp1.000')
   })
 })

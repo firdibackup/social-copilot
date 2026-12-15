@@ -6,7 +6,7 @@
  */
 import type { Color, DesignNode, DesignPage, ShapeNode, TextNode } from './design-doc'
 import { walkNodes } from './design-doc'
-import { clip } from './script-options'
+import { clip, type ScriptSlide } from './script-options'
 import type { TemplateFillPlan } from './template-fill'
 
 /** Nodes this close to the bottom edge are footers (handle, "Geser"), which stay where they are. */
@@ -132,6 +132,24 @@ export function markOpinion(plan: TemplateFillPlan, texts: Record<string, string
     } else if (slot.role === 'lainnya' && slot.max >= Array.from(label).length && slot.max <= 24) {
       next[slot.key] = label
     }
+  }
+  return next
+}
+
+/** A news slide's body box holds this much: at 36 px it shrinks itself down to no less than 24 px to fit. */
+export const BOOST_BODY_MAX = 300
+
+/**
+ * The script's own words in the template, not a shorter rewrite: each slide's body goes into its body box whole (up
+ * to BOOST_BODY_MAX), and the cover's heading is the hook when it fits there.
+ */
+export function boostScriptText(plan: TemplateFillPlan, texts: Record<string, string>, script: readonly ScriptSlide[]): Record<string, string> {
+  const next = { ...texts }
+  for (const slot of plan.slots) {
+    const slide = script[slot.slide - 1]
+    if (!slide) continue
+    if (slot.role === 'isi' && slot.slide > 1 && slide.body.trim()) next[slot.key] = clip(slide.body.trim(), BOOST_BODY_MAX)
+    if (slot.role === 'judul' && slot.slide === 1 && slide.title && Array.from(slide.title).length <= slot.max) next[slot.key] = slide.title
   }
   return next
 }
