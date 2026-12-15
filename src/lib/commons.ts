@@ -8,7 +8,7 @@ export interface CommonsPhoto {
   license: string
   /** The file's page: where its author and licence are stated. */
   pageUrl: string
-  /** Small enough for a contact sheet, and large enough to work from. */
+  /** 500 px wide for a contact sheet, and as large as it needs to be to work from. */
   thumbUrl: string
   imageUrl: string
   width: number
@@ -26,6 +26,7 @@ const FREE = /^(cc0\b|public domain$|pd\b|cc[ -]by[ -]\d)/i
 /** Files whose use is limited by something other than copyright: a living person's likeness, insignia, Nazi symbols. */
 const RESTRICTED = /personality|insignia|communist|nazi/i
 const PER_QUERY = 5
+const THUMB = 500
 
 interface ApiPage {
   title?: string
@@ -52,11 +53,13 @@ export function readCommonsAnswer(body: unknown): CommonsPhoto[] {
     if (!FREE.test(license) || RESTRICTED.test(field('Restrictions')) || Math.min(width, height) < MIN_SIDE) return []
     // Maps, scans of whole pages and panoramas make no cover.
     if (width / height > 2.6 || height / width > 2.2) return []
-    const large = info.thumburl ?? info.url
+    const thumb = info.thumburl ?? info.url
+    // Wikimedia serves a resized copy freely, but stops answering (429) after a few whole originals.
+    const large = width > 1280 ? 1280 : width > 960 ? 960 : 0
     return [{
       title: (page.title ?? '').replace(/^File:/, '').replace(/\.[a-z]+$/i, ''),
       author: field('Artist').slice(0, 80) || 'Wikimedia Commons', license, pageUrl: info.descriptionurl,
-      thumbUrl: large.replace(/\/1280px-/, '/500px-'), imageUrl: large, width, height,
+      thumbUrl: thumb, imageUrl: large ? thumb.replace(`/${THUMB}px-`, `/${large}px-`) : info.url, width, height,
     }]
   })
 }
@@ -66,7 +69,7 @@ async function search(query: string, signal: AbortSignal): Promise<CommonsPhoto[
   url.search = new URLSearchParams({
     action: 'query', format: 'json', formatversion: '2', generator: 'search', gsrnamespace: '6', gsrlimit: '20',
     gsrsearch: `${query.replace(/[^\p{L}\p{N} -]/gu, ' ')} filetype:bitmap haslicense:attribution|unrestricted`,
-    prop: 'imageinfo', iiprop: 'url|size|mime|extmetadata', iiurlwidth: '1280',
+    prop: 'imageinfo', iiprop: 'url|size|mime|extmetadata', iiurlwidth: String(THUMB),
     iiextmetadatafilter: 'LicenseShortName|Artist|Restrictions',
   }).toString()
   // Commons answers "too busy" now and then, with status 200; a moment later it works.

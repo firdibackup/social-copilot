@@ -58,6 +58,7 @@ describe('Commons cover', () => {
     const prompt = commonsCoverPrompt({ photos: [cover('Ani')], scene: 'photo 1 at dusk' }, story, 'WhatsApp mati?', 'cool light')
     expect(prompt).toContain('Scene: photo 1 at dusk.')
     expect(prompt).toContain('no readable digits')
+    expect(prompt).toContain('none of its sentences')
     expect(prompt).toContain('No faces')
   })
 

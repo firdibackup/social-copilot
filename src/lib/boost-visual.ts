@@ -99,6 +99,7 @@ export async function planVisuals(story: BoostStory, slides: readonly ScriptSlid
 export interface CommonsCover { photos: { photo: CommonsPhoto; bytes: Buffer }[]; scene: string }
 
 const CANDIDATES = 16
+const DOWNLOADS = 6
 const COVER_PHOTOS = 3
 const CELL = { width: 320, height: 260, columns: 4 }
 
@@ -157,22 +158,27 @@ async function download(url: string): Promise<Buffer> {
 /** Free photos from Wikimedia Commons that fit the story's cover, chosen by looking at them; null when none does. */
 export async function findCommonsCover(story: BoostStory, hook: string, plan: VisualPlan, signal: AbortSignal): Promise<CommonsCover | null> {
   const found = await searchCommons(plan.queries, CANDIDATES, signal)
-  const shown = (await Promise.all(found.map(async (photo) =>
-    download(photo.thumbUrl).then((thumb) => [{ photo, thumb }], () => [])))).flat()
-  if (shown.length === 0) return null
+  const shown: { photo: CommonsPhoto; thumb: Buffer }[] = []
+  for (let start = 0; start < found.length; start += DOWNLOADS) {
+    shown.push(...(await Promise.all(found.slice(start, start + DOWNLOADS).map(async (photo) =>
+      download(photo.thumbUrl).then((thumb) => [{ photo, thumb }], () => [])))).flat())
+  }
+  if (shown.length === 0) {
+    console.error('[boost] tidak ada foto Wikimedia yang bisa dilihat untuk:', plan.queries.join(', '))
+    return null
+  }
   const photos = shown.map((item) => item.photo)
   const messages = buildPickMessages(story, hook, plan, photos, await contactSheet(shown.map((item) => item.thumb)))
   const { picked, scene } = parsePick(await writerCompletion(messages, signal, undefined, 'low'), photos.length, plan.sensitive ? 1 : COVER_PHOTOS)
+  if (picked.length === 0) return null
   const chosen = await Promise.all(picked.map(async (index) => ({
     photo: photos[index],
     bytes: await download(photos[index].imageUrl).catch((error) => {
-      console.error('[boost] foto Wikimedia gagal diambil:', describeError(error))
-      return null
+      console.error('[boost] foto Wikimedia besar gagal diambil, pakai yang kecil:', describeError(error))
+      return shown[index].thumb
     }),
   })))
-  // The scene names the photos by their order: with one missing it would describe the wrong ones.
-  if (chosen.length === 0 || chosen.some((item) => item.bytes === null)) return null
-  return { photos: chosen as CommonsCover['photos'], scene }
+  return { photos: chosen, scene }
 }
 
 /** The chosen photos as the image model gets them; together they stay under 9Router's 1 MB request limit. */
@@ -191,6 +197,7 @@ export function commonsCoverPrompt(cover: CommonsCover, story: Pick<BoostStory, 
     mood ? `Light and mood: ${mood}.` : '',
     COMPOSITION.tall,
     'Price boards, meters, clocks, calendars, flight boards and number plates carry no readable digits: leave them blank or out of focus, because figures from an old photograph would contradict the news.',
+    'A screen or poster keeps its mark and colours but none of its sentences: show that area as plain shapes or simple blocks, never as readable text in any language.',
     'Add nothing the story is not about. No faces, no public figures, no crowds. Do not recreate the news event, an accident or a crime.',
     'No added text, letters, numbers, watermarks, frames or borders.',
   ].filter(Boolean).join('\n')

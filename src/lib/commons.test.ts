@@ -5,7 +5,7 @@ const page = (title: string, license: string, extra: Record<string, unknown> = {
   title: `File:${title}.jpg`, index: 1,
   imageinfo: [{
     width: 2000, height: 1500, mime: 'image/jpeg', url: `https://upload.wikimedia.org/${title}.jpg`,
-    thumburl: `https://upload.wikimedia.org/thumb/${title}.jpg/1280px-${title}.jpg`,
+    thumburl: `https://upload.wikimedia.org/thumb/${title}.jpg/500px-${title}.jpg`,
     descriptionurl: `https://commons.wikimedia.org/wiki/File:${title}.jpg`,
     extmetadata: { LicenseShortName: { value: license }, Artist: { value: '<a href="//x">Budi &amp; Ani</a>' }, ...meta }, ...extra,
   }],
@@ -19,6 +19,12 @@ describe('readCommonsAnswer', () => {
       thumbUrl: 'https://upload.wikimedia.org/thumb/Truk.jpg/500px-Truk.jpg',
       imageUrl: 'https://upload.wikimedia.org/thumb/Truk.jpg/1280px-Truk.jpg', width: 2000, height: 1500,
     }])
+  })
+
+  it('works from a resized copy, and from the original only when that is small already', () => {
+    const large = (width: number) => readCommonsAnswer({ query: { pages: [page('a', 'CC0', { width })] } })[0].imageUrl
+    expect(large(1200)).toBe('https://upload.wikimedia.org/thumb/a.jpg/960px-a.jpg')
+    expect(large(900)).toBe('https://upload.wikimedia.org/a.jpg')
   })
 
   it('keeps only licences that allow a changed, commercial post', () => {
