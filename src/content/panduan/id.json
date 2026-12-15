@@ -539,10 +539,65 @@
       "Mau semua post Instagram ikut ke Story? Nyalakan **Selalu bagikan ke Story** di **Pengaturan**. Kamu masih bisa mematikannya per post."
     ],
     "related": [
+      "ubah-berita-jadi-carousel",
       "pilih-acuan-di-buat",
       "edit-slide-dan-pisah-ajaib",
       "jadwalkan-posting",
       "kelola-foto-di-aset"
+    ]
+  },
+  {
+    "slug": "ubah-berita-jadi-carousel",
+    "collection": "buat-konten",
+    "order": 2,
+    "title": "Mengubah berita jadi carousel dengan Boost FYP",
+    "summary": "Kamu punya carousel dari berita yang sedang ramai, lengkap dengan sumber dan pendapatmu sendiri.",
+    "minutes": 4,
+    "before": [
+      "Brand sudah diisi",
+      "Kuota AI atau konten gratis masih ada"
+    ],
+    "steps": [
+      {
+        "title": "Buka Boost FYP",
+        "body": "Klik **Boost FYP** di menu kiri. Di HP, buka **Buat**, lalu ketuk **Boost FYP: tren & momen jualan** di daftar konten. Boost FYP mencarikan berita yang bisa kamu bahas. Ini bukan iklan berbayar dan tidak menjamin kontenmu masuk FYP."
+      },
+      {
+        "title": "Pilih bagian yang kamu butuhkan",
+        "body": "**Tren Hari Ini** berisi berita terbaru. **Momen Jualan** berisi hari besar dan tanggal promo yang sudah dekat. **Disimpan** berisi ide milikmu, termasuk yang belum selesai."
+      },
+      {
+        "title": "Baca kartunya",
+        "body": "Angka **Cocok** (0 sampai 100) adalah perkiraan AI: makin tinggi, makin pas untuk dibahas usaha. **Ide untuk usahamu** memberi saran cara membahasnya. Klik nama medianya untuk membaca berita asli."
+      },
+      {
+        "title": "Klik Boost jadi carousel",
+        "body": "Halaman Buat terbuka dengan berita dan sumbernya sudah terisi. Sampai di sini kuota belum terpakai."
+      },
+      {
+        "title": "Tekan Buat carousel",
+        "body": "Kuota yang dipakai, atau sisa konten gratismu, tertulis di tombol **Buat carousel**. AI membaca beritanya, lalu menulis slide dan caption. Kamu boleh menutup halaman ini sambil menunggu."
+      },
+      {
+        "title": "Cek fakta dan pendapatnya",
+        "body": "Bandingkan angka, nama, dan tanggal dengan berita aslinya. Kalau ada slide **Menurut kami**, isinya draf pendapat dari AI. Ubah sampai terdengar seperti pendapatmu. Berita duka, bencana, atau politik tidak diberi slide pendapat."
+      },
+      {
+        "title": "Jadwalkan atau terbitkan",
+        "body": "Klik **Jadwalkan** untuk memilih waktu tayang. Di jendela yang sama ada **Terbitkan sekarang**."
+      }
+    ],
+    "tips": [
+      "Jangan hapus nama media di slide terakhir dan caption. Pembaca perlu tahu asal beritanya.",
+      "Pilih berita yang bisa kamu tambahi pengalaman dari usahamu sendiri.",
+      "Tanpa langganan, kamu bisa membuka 3 ide berita per hari. Semua Momen Jualan tetap bisa dibuka.",
+      "Kartu bertanda **Belum selesai** bisa dibuka lagi lewat **Lanjutkan**, jadi tidak perlu membuat dari awal."
+    ],
+    "related": [
+      "cari-ide-dan-skrip",
+      "edit-slide-dan-pisah-ajaib",
+      "jadwalkan-posting",
+      "kredit-dan-paket"
     ]
   },
   {
