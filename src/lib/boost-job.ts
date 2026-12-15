@@ -1,11 +1,13 @@
 import 'server-only'
 import sharp from 'sharp'
 import { readArticle } from './boost-article'
-import { newsCover, type CoverSlot } from './boost-photo'
+import { drawnCover, newsCover, type CoverSlot } from './boost-photo'
 import type { BoostStory } from './boost-script'
+import { commonsCoverPrompt, commonsCredit, coverReferences, findCommonsCover, type VisualPlan } from './boost-visual'
 import { clip } from './script-options'
 import { createAsset } from './assets'
 import { describeError } from './errors'
+import { boostIllustrationPrompt } from './template-job-options'
 import { getTrendIdea } from './trend-ideas'
 
 /** What a Boost FYP job works from: the story, and the outlet's photo when its credit allows it. */
@@ -43,21 +45,78 @@ export async function loadBoostSource(trendId: string, locale: 'id' | 'en', sign
   }
 }
 
-/**
- * The cover slot's picture from the news photo (newsCover: the photo on top, its surroundings drawn on below by
- * `extend`), stored as a layer image of the owner's.
- */
-export async function boostCoverAsset(
-  owner: { userId: string; accountId: string },
-  photo: Buffer,
-  slot: CoverSlot,
-  extend: Parameters<typeof newsCover>[2],
-  locale: 'id' | 'en',
-): Promise<{ assetId: string; extended: boolean }> {
-  const { image, extended } = await newsCover(photo, slot, extend,
-    (error) => console.error('[boost] foto berita gagal diperluas AI, pakai latar blur:', describeError(error)))
-  const { width = slot.width, height = slot.height } = await sharp(image).metadata()
+/** A finished cover picture, stored as a layer image of the owner's. */
+export async function storeCover(owner: { userId: string; accountId: string }, image: Buffer, origin: 'ai' | 'upload', locale: 'id' | 'en'): Promise<string> {
+  const { width = 0, height = 0 } = await sharp(image).metadata()
   const asset = await createAsset(owner.userId, new Blob([new Uint8Array(image)], { type: 'image/jpeg' }), width, height,
-    { accountId: owner.accountId, origin: 'upload', layer: true, locale })
-  return { assetId: asset.id, extended }
+    { accountId: owner.accountId, origin, layer: true, locale })
+  return asset.id
+}
+
+export interface BoostCover {
+  image: Buffer
+  from: 'artikel' | 'commons' | 'ai'
+  /** What the cover prints on its photo; null for a picture that is AI's alone ("Ilustrasi AI"). */
+  label: string | null
+  /** Who took the Commons photos and under what licence, for the caption. */
+  credit: string
+  /** The Commons pages of those photos. */
+  pages: string[]
+}
+
+/** One image request: the prompt, its input pictures (data URLs) and the size. */
+export type DrawCover = (prompt: string, images: string[], size: string) => Promise<Buffer>
+
+const COVER_SIZE = '1088x1360'
+
+/**
+ * The cover's picture, best source first (the owner's order of 15 Dec 2026): the outlet's photo when it is good enough
+ * (its own pixels, with its surroundings drawn on), else free photos from Wikimedia Commons blended into one scene that
+ * carries the hook, else a picture by AI alone. A sensitive story's Commons photo is shown as taken, never blended.
+ * `draw` is null when the owner turned AI pictures off. Null when there is no picture at all.
+ */
+export async function makeBoostCover(
+  source: BoostSource,
+  hook: { title: string; body: string },
+  newsPhoto: Buffer | null,
+  plan: VisualPlan | null,
+  slot: CoverSlot,
+  draw: DrawCover | null,
+  locale: 'id' | 'en',
+  signal: AbortSignal,
+): Promise<BoostCover | null> {
+  const extend = draw && ((prompt: string, image: string, size: string) => draw(prompt, [image], size))
+  const failed = (what: string) => (error: unknown) => {
+    if (signal.aborted) throw error
+    console.error(`[boost] ${what}:`, describeError(error))
+    return null
+  }
+  const photographed = (photo: Buffer) => newsCover(photo, slot, extend, failed('latar foto gagal diperluas AI, pakai latar blur'))
+
+  // Without a plan the photo was never judged: its credit and size already passed.
+  if (newsPhoto && source.photo && (plan?.newsPhotoFits ?? true)) {
+    const made = await photographed(newsPhoto).catch(failed('foto berita gagal dipakai'))
+    if (made) {
+      const changed = locale === 'en' ? 'extended by AI' : 'latar diperluas AI'
+      return { image: made.image, from: 'artikel', label: made.extended ? `${source.photo.label} · ${changed}` : source.photo.label, credit: '', pages: [] }
+    }
+  }
+  const commons = plan && await findCommonsCover(source.story, hook.title, plan, signal).catch(failed('foto Wikimedia gagal dicari'))
+  if (commons) {
+    const blend = draw && !plan.sensitive
+    const image = blend
+      ? await coverReferences(commons).then((images) => draw(commonsCoverPrompt(commons, source.story, hook.title, plan.mood), images, COVER_SIZE))
+        .then((picture) => drawnCover(picture, slot)).catch(failed('foto Wikimedia gagal dipadukan'))
+      : null
+    const single = image ? commons : { ...commons, photos: commons.photos.slice(0, 1) }
+    const made = image ?? await photographed(single.photos[0].bytes).then((cover) => cover.image).catch(failed('foto Wikimedia gagal dipakai'))
+    if (made) {
+      const { label, caption } = commonsCredit(single, locale, image !== null)
+      return { image: made, from: 'commons', label, credit: caption, pages: single.photos.map(({ photo }) => photo.pageUrl) }
+    }
+  }
+  if (!draw) return null
+  const prompt = boostIllustrationPrompt(source.story.title, hook, { scene: plan?.cover, mood: plan?.mood, shape: 'tall' })
+  const image = await draw(prompt, [], COVER_SIZE).then((picture) => drawnCover(picture, slot)).catch(failed('cover AI gagal dibuat'))
+  return image && { image, from: 'ai', label: null, credit: '', pages: [] }
 }

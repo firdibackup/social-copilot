@@ -95,6 +95,15 @@ export async function newsCover(
   return { image, extended: true }
 }
 
+/** A drawn cover picture (4:5) in its slot: all of it on the page, none lost above its top edge. */
+export async function drawnCover(picture: Buffer, slot: CoverSlot): Promise<Buffer> {
+  const width = Math.round(slot.width)
+  const top = Math.max(0, Math.round(slot.top))
+  const height = Math.round(slot.height) - top
+  return sharp(await sharp(picture).resize(width, height, { fit: 'cover', position: 'top', kernel: 'lanczos3' }).toBuffer())
+    .extend({ top, extendWith: 'copy' }).jpeg({ quality: 90 }).toBuffer()
+}
+
 /** The photo on top of a 4:5 canvas over a blur of its own lower part, as a data URL for the image model. */
 async function unfinishedCanvas(own: Buffer, width: number, tall: number): Promise<string> {
   const height = Math.round(CANVAS.width * tall / width)

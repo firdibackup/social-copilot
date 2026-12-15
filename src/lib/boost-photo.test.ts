@@ -1,6 +1,6 @@
 import sharp from 'sharp'
 import { describe, expect, it, vi } from 'vitest'
-import { fetchNewsPhoto, newsCover, photoHeight } from './boost-photo'
+import { drawnCover, fetchNewsPhoto, newsCover, photoHeight } from './boost-photo'
 import { fetchImage } from './web-fetch'
 
 vi.mock('server-only', () => ({}))
@@ -57,5 +57,17 @@ describe('fetchNewsPhoto', () => {
     expect(await fetchNewsPhoto('https://x.id/a.jpg')).toBeNull()
     vi.mocked(fetchImage).mockResolvedValueOnce({ bytes: await flat(850, 566, '#fff') } as never)
     expect(await fetchNewsPhoto('https://x.id/a.jpg')).toBeInstanceOf(Buffer)
+  })
+})
+
+describe('drawnCover', () => {
+  it('keeps the whole picture below the part of the slot that is off the page', async () => {
+    const red = await sharp({ create: { width: 1088, height: 1360, channels: 3, background: '#0000ff' } })
+      .composite([{ input: { create: { width: 1088, height: 100, channels: 3, background: '#ff0000' } }, left: 0, top: 0 }]).png().toBuffer()
+    const cover = await drawnCover(red, { width: 1080, height: 1470, top: 120 })
+    expect(await sharp(cover).metadata()).toMatchObject({ width: 1080, height: 1470, format: 'jpeg' })
+    const { data } = await sharp(cover).extract({ left: 540, top: 190, width: 1, height: 40 }).raw().toBuffer({ resolveWithObject: true })
+    expect(data[0]).toBeGreaterThan(200)
+    expect(data[39 * 3 + 2]).toBeGreaterThan(200)
   })
 })

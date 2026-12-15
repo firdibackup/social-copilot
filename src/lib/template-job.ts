@@ -6,11 +6,12 @@ import { createAsset, listSlotPhotos, loadAssetBytes } from './assets'
 import { aiTemplateCost } from './billing-options'
 import { getBillingCatalog } from './billing-catalog'
 import { getBrandKit } from './brand'
-import { getAppSettings } from './app-settings'
-import { boostCoverAsset, loadBoostSource } from './boost-job'
+import { getAppSettings, writerModel } from './app-settings'
+import { loadBoostSource, makeBoostCover, storeCover, type BoostCover } from './boost-job'
 import { addBadge, addSourceLine, badgeSpot, boostScriptText, markOpinion, pageFont, textCardPage } from './boost-layout'
 import { fetchNewsPhoto } from './boost-photo'
 import { opinionIndex, writeBoostScript } from './boost-script'
+import { planVisuals } from './boost-visual'
 import { getConnectedAccountId, getConnection } from './connection'
 import { loadScriptSources, writeScript } from './content-ai'
 import { failContentJob, type ContentJob } from './content-jobs'
@@ -21,7 +22,7 @@ import { getAccountIdea, getIdeaBrief, saveIdeaScript } from './ideas'
 import { generateImage } from './nine-router'
 import { recordPostOrigin, postSource, type PostOrigin } from './post-origins'
 import { ContentError, savePost } from './posts'
-import type { ScriptSlide } from './script-options'
+import { clip, type ScriptSlide } from './script-options'
 import { deleteUnused, finishAutoLayers } from './slide-layers'
 import { db, unwrap } from './supabase'
 import { applyBrandColors, brandTint } from './template-brand'
@@ -91,9 +92,9 @@ async function saveSlides(job: ContentJob, caption: string, slides: RenderedSlid
  * page drawn and saved as editable slides of the job's draft.
  *
  * Boost FYP (an idea made from a trend): the article is read in full and the script written from it (hook, what
- * happened, facts, why it matters, "Menurut kami", call to action with the source). Every slide has a picture: the
- * cover the outlet's photo with its surroundings drawn on by AI when its credit allows it, every other slot an Aset
- * photo that fits or an AI illustration labelled "Ilustrasi AI".
+ * happened, facts, why it matters, "Menurut kami", call to action with the source). Every slide has a picture chosen
+ * from the story alone: the cover from the outlet's photo or from Wikimedia Commons (makeBoostCover), every other slot
+ * an AI illustration labelled "Ilustrasi AI".
  */
 export async function processTemplateJob(job: ContentJob): Promise<void> {
   let watch: Awaited<ReturnType<typeof watchGeneration>> | undefined
@@ -128,9 +129,6 @@ export async function processTemplateJob(job: ContentJob): Promise<void> {
     let script = job.payload.script ?? idea.script
     const wroteScript = !script
     let boostCaption = ''
-    // What each slide's AI picture shows, from the script's writer; empty when the script was already there.
-    let visuals: string[] = []
-    let palette = ''
     const saveScript = async (written: ScriptSlide[]) => {
       await watch!.check()
       if (!(await saveIdeaScript(job.user_id, idea.id, written))) throw new ContentError('Ide sudah dihapus.')
@@ -140,8 +138,6 @@ export async function processTemplateJob(job: ContentJob): Promise<void> {
       const written = await writeBoostScript(job.user_id, idea.id, boostSource.story, brand, language, saveScript, watch.signal)
       script = written.slides
       boostCaption = written.caption
-      visuals = written.visuals
-      palette = written.palette
     } else if (!script) {
       await watch.check()
       script = await writeScript(job.user_id, idea, saveScript, job.payload.brief || brief, brand, watch.signal, job.payload.density, language,
@@ -151,13 +147,16 @@ export async function processTemplateJob(job: ContentJob): Promise<void> {
 
     const plan = planTemplateFill(set.doc, script.length, { handle: connection?.username ?? '', brand: brand?.name ?? '' })
     const scriptText = `${idea.title}\n${script.map(slide => `${slide.title}\n${slide.body}`).join('\n')}`
-    const own = pickSlotPhotos(applyTemplateFill(set.doc, plan, {}), library, scriptText)
+    // Boost's pictures show the story: an Aset photo that merely shares a word with it would change what it is about.
+    const own: ReturnType<typeof pickSlotPhotos> = boostSource ? plan.pages.map(() => ({}))
+      : pickSlotPhotos(applyTemplateFill(set.doc, plan, {}), library, scriptText)
     const source = newsSource(brief)
     // Only a slide labelled as opinion is one: a sensitive story has none.
     const opinion = boostSource ? opinionIndex(script, false) : -1
-    const news: { placed: boolean; label: string | null } = { placed: false, label: null }
+    const coverNode = boostSource
+      ? walkNodes(set.doc.pages[plan.pages[0]].children).find(node => node.id === photoSlotIds(set.doc, plan.pages[0])[0])
+      : undefined
     let newsPhoto: Buffer | null = null
-    const coverNode = walkNodes(set.doc.pages[plan.pages[0]].children).find(node => node.id === photoSlotIds(set.doc, plan.pages[0])[0])
     if (boostSource?.photo && settings.boostNewsPhotos && coverNode) {
       newsPhoto = await fetchNewsPhoto(boostSource.photo.url).catch((error) => {
         console.error('[boost] foto berita gagal diambil:', describeError(error))
@@ -165,12 +164,20 @@ export async function processTemplateJob(job: ContentJob): Promise<void> {
       })
       await watch.check()
     }
-    const isNewsCover = (page: number, id: string) => newsPhoto !== null && page === 0 && id === coverNode?.id
+    // What the pictures show: asked apart from the script, without the brand (boost-visual). Part of the post's price.
+    const visuals = boostSource && (request.aiPhotos || coverNode)
+      ? await runLogged(job.user_id, 'content_slide', { purpose: 'boost_visual', postId: job.post_id },
+        () => planVisuals(boostSource.story, script!, newsPhoto, watch!.signal), { model: writerModel() }).catch((error) => {
+        if (watch!.signal.aborted) throw error
+        console.error('[boost] rencana gambar gagal, pakai isi slide:', describeError(error))
+        return null
+      })
+      : null
+    await watch.check()
     // A news story's slot waits for an official photo the owner uploads, never a made-up picture of the event. Boost's
     // slides take an illustration instead, labelled as AI.
     const wanted = request.aiPhotos && (!source || boostSource)
-      ? plan.pages.flatMap((_, page) => photoSlotIds(set.doc, plan.pages[page])
-        .filter(id => !own[page]?.[id] && !isNewsCover(page, id)).map(id => ({ page, id })))
+      ? plan.pages.flatMap((_, page) => photoSlotIds(set.doc, plan.pages[page]).filter(id => !own[page]?.[id]).map(id => ({ page, id })))
       : []
     // With AI photos the post costs half a Desain AI post of its length; the script written above is part of that.
     // Boost never charges more than Buat showed for its usual length, though a long article may get a slide more.
@@ -199,13 +206,15 @@ export async function processTemplateJob(job: ContentJob): Promise<void> {
     await watch.check()
 
     const drawn = new Set<string>()
-    const pictures = wanted.map(({ page, id }) => async () => {
+    let cover: BoostCover | null = null
+    const isCover = (page: number, id: string) => page === 0 && id === coverNode?.id
+    const pictures = wanted.filter(({ page, id }) => !isCover(page, id)).map(({ page, id }) => async () => {
       const node = walkNodes(doc.pages[page].children).find(child => child.id === id)
       const shape = node ? slotShape(node.size.width, node.size.height) : 'square'
       const slide = script![page] ?? script![0]
       try {
         const prompt = boostSource
-          ? boostIllustrationPrompt(idea.title, slide, { visual: visuals[page], palette, shape })
+          ? boostIllustrationPrompt(idea.title, slide, { scene: visuals?.scenes[page], mood: visuals?.mood, shape })
           : slotPhotoPrompt(idea.title, slide)
         const assetId = await drawSlotPhoto(job, prompt, shape, watch!.signal, locale)
         own[page] = { ...own[page], [id]: assetId }
@@ -216,29 +225,27 @@ export async function processTemplateJob(job: ContentJob): Promise<void> {
         console.error('[template] foto AI gagal dibuat:', describeError(error))
       }
     })
-    if (newsPhoto && coverNode && boostSource?.photo) {
-      const photo = newsPhoto
-      const { label: credit } = boostSource.photo
+    if (boostSource && coverNode) {
+      const owner = { userId: job.user_id, accountId: job.account_id }
+      const slot = { width: coverNode.size.width, height: coverNode.size.height, top: Math.max(0, -coverNode.transform.y) }
+      const draw = request.aiPhotos
+        ? (prompt: string, images: string[], size: string) => drawPicture(job, { prompt, size, images }, 'boost_cover', watch!.signal)
+        : null
       pictures.unshift(async () => {
-        const extend = request.aiPhotos
-          ? (prompt: string, image: string, size: string) => drawPicture(job, { prompt, size, images: [image] }, 'boost_cover', watch!.signal)
-          : null
-        try {
-          const { assetId, extended } = await boostCoverAsset({ userId: job.user_id, accountId: job.account_id }, photo,
-            { width: coverNode.size.width, height: coverNode.size.height, top: Math.max(0, -coverNode.transform.y) }, extend, locale)
-          own[0] = { ...own[0], [coverNode.id]: assetId }
-          news.placed = true
-          news.label = extended ? `${credit} · ${locale === 'en' ? 'extended by AI' : 'latar diperluas AI'}` : credit
-        } catch (error) {
-          if (watch!.signal.aborted) throw error
-          console.error('[boost] foto berita gagal dipakai:', describeError(error))
-        }
+        const made = await makeBoostCover(boostSource, script![0], newsPhoto, visuals, slot, draw, locale, watch!.signal)
+        if (!made) return
+        own[0] = { ...own[0], [coverNode.id]: await storeCover(owner, made.image, made.from === 'ai' ? 'ai' : 'upload', locale) }
+        if (made.from === 'ai') drawn.add(`0:${coverNode.id}`)
+        cover = made
       })
     }
     for (let start = 0; start < pictures.length; start += PHOTO_SLOTS) {
       await Promise.all(pictures.slice(start, start + PHOTO_SLOTS).map(draw => draw()))
       await watch.check()
     }
+
+    const made = cover as BoostCover | null
+    if (made?.credit) caption = withCredit(caption, made.credit)
 
     if (boostSource) {
       // Boost: a slide whose every photo slot is still empty becomes a text card, not an empty "Tambah foto" frame.
@@ -254,7 +261,7 @@ export async function processTemplateJob(job: ContentJob): Promise<void> {
     if (boostSource) {
       const sourceLine = `${label}: ${boostSource.story.source} · ${boostSource.story.date}`
       doc = { ...doc, pages: doc.pages.map((page, index) => {
-        const badged = boostBadges(page, index, own[index] ?? {}, drawn, news.label, locale)
+        const badged = boostBadges(page, index, own[index] ?? {}, drawn, made?.label ?? null, locale)
         return index === doc.pages.length - 1 ? addSourceLine(badged, sourceLine, pageFont(page)) : badged
       }) }
     }
@@ -263,11 +270,13 @@ export async function processTemplateJob(job: ContentJob): Promise<void> {
     await saveSlides(job, caption, slides, locale)
     const empty = doc.pages.reduce((count, _, page) => count + photoSlotIds(doc, page).filter(id => !own[page]?.[id]).length, 0)
     unwrap(await db().from('content_jobs').update({ status: 'ready', lease: null, error: null,
-      payload: { ...job.payload, script, result: { emptyPhotos: empty, ...(opinion > 0 ? { opinionSlide: opinion + 1 } : {}) } } })
+      payload: { ...job.payload, script, result: { emptyPhotos: empty, ...(opinion > 0 ? { opinionSlide: opinion + 1 } : {}),
+        ...(made?.pages.length ? { coverPhotos: made.pages } : {}) } } })
       .eq('post_id', job.post_id).eq('lease', job.lease).eq('status', 'running'))
     const placed = own.reduce((count, page) => count + Object.keys(page ?? {}).length, 0)
     const hasCover = Object.keys(own[0] ?? {}).length > 0
-    const coverFrom: PostOrigin['coverFrom'] = news.placed ? 'artikel'
+    // A cover made from Commons photos counts as drawn by AI; the job keeps their pages (coverPhotos).
+    const coverFrom: PostOrigin['coverFrom'] = made ? (made.from === 'artikel' ? 'artikel' : 'ai')
       : hasCover ? ([...drawn].some(key => key.startsWith('0:')) ? 'ai' : 'aset')
       : boostSource ? 'teks' : null
     await recordPostOrigin({
@@ -275,7 +284,7 @@ export async function processTemplateJob(job: ContentJob): Promise<void> {
       brandColors: !request.original, source: postSource(idea, brief), trendIdeaId: idea.trendId ?? null,
       coverFrom,
       photoAiIllustration: boostSource ? drawn.size : 0, slideCount: script.length,
-      photoAset: placed - drawn.size - (news.placed ? 1 : 0), photoAi: drawn.size, photoEmpty: empty,
+      photoAset: placed - drawn.size - (made && made.from !== 'ai' ? 1 : 0), photoAi: drawn.size, photoEmpty: empty,
       creditsShown: request.creditsShown ?? null, creditsCharged: scriptPaid + (filled ? (photoCost ?? rates.content) : 0),
     })
   } catch (error) {
@@ -287,7 +296,13 @@ export async function processTemplateJob(job: ContentJob): Promise<void> {
   }
 }
 
-/** Boost's labels on a finished page: the news photo's credit on the cover, "Ilustrasi AI" on each AI picture. */
+/** The Commons credit under the caption, whole: a licence asks for it, so the words above it are cut instead. */
+function withCredit(caption: string, credit: string): string {
+  const room = TEMPLATE_CAPTION_MAX - Array.from(credit).length - 2
+  return `${clip(caption.trim(), room)}\n\n${credit}`
+}
+
+/** Boost's labels on a finished page: the photo's credit on the cover, "Ilustrasi AI" on each AI picture. */
 function boostBadges(page: DesignPage, index: number, own: Readonly<Record<string, string>>, drawn: ReadonlySet<string>,
   newsLabel: string | null, locale: 'id' | 'en'): DesignPage {
   const font = pageFont(page)
