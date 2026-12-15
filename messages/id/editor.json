@@ -1395,7 +1395,7 @@
     "create": "Buat carousel · {cost}",
     "createTrial": "Buat carousel · gratis, sisa {left}",
     "boostNote": "Mode Boost: saat kamu tekan Buat, AI membaca berita lengkapnya lalu menulis 5–8 slide dengan sumbernya. Kamu boleh menutup halaman ini.",
-    "boostOpinion": "Slide {slide} \"Menurut kami\" adalah opini draf AI: baca dan sesuaikan sebelum posting.",
+    "boostOpinion": "Slide {slide} \"Menurut kami\": Ini draf pendapat dari AI. Baca dan sesuaikan sebelum posting.",
     "photoEmpty": "{count} slot foto masih kosong. Di Edit desain, pilih slotnya lalu Isi gambar, atau seret foto ke dalamnya."
   }
 }

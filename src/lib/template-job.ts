@@ -187,7 +187,7 @@ export async function processTemplateJob(job: ContentJob): Promise<void> {
     const label = locale === 'en' ? 'Source' : 'Sumber'
     // Boost credits its story on the closing slide itself (boostBadges); other news on its last text box.
     let texts = source && !kinds ? creditSource(plan, written.texts, source, label) : written.texts
-    if (kinds) texts = markOpinion(plan, texts, opinion + 1, locale === 'en' ? 'In our view' : 'Menurut kami', locale === 'en' ? 'Opinion' : 'Opini')
+    if (kinds) texts = markOpinion(plan, texts, opinion + 1, locale === 'en' ? 'Our take' : 'Menurut kami', locale === 'en' ? 'Opinion' : 'Opini')
     let doc: DesignDoc = applyTemplateFill(set.doc, plan, texts)
     let caption = boostCaption || written.caption
     if (boostSource && !caption.includes(boostSource.story.url)) {

@@ -1,7 +1,7 @@
 {
   "page": {
     "title": "Boost FYP",
-    "description": "News and trends picked by AI for your business. Click Boost into a carousel: the full article is rewritten in your words, with its source and your take.",
+    "description": "News and trends picked by AI for your business. Click Boost into a carousel: AI rewrites the story with its source, plus a draft opinion you can edit.",
     "updated": "Updated {time}",
     "updatedNever": "Not updated yet",
     "loading": "Loading Boost FYP…",
@@ -269,9 +269,9 @@
     "filtered": "No ideas match. Try another category or keyword.",
     "filteredFree": "None of the free ideas match. Choose All, or subscribe to Lite to see the rest.",
     "moments": "No sales moments coming up soon.",
-    "saved": "No saved ideas yet. Ideas from Boost into a carousel and from Create show up here."
+    "saved": "No saved ideas yet. Ideas you Boost or make on the Create page show up here."
   },
-  "note": "Headlines come from the original outlets, and summaries are written by AI from those outlets' summaries. Carousels you make are rewritten by AI and credit the source. A news photo is used on the cover only when its credit is the outlet's own, never changed by AI and labelled \"Photo: …\"; otherwise the cover is text.",
+  "note": "Headlines come from the original outlets, and card summaries are written by AI. When you press Create, AI reads the article, rewrites it and credits the source. The article's main photo goes on the cover, with credit, when it can be used; otherwise the cover uses large text.",
   "errors": {
     "missing": "This idea is no longer on the list. Reload the page.",
     "locked": "This idea needs a Lite subscription.",

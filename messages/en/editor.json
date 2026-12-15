@@ -1395,7 +1395,7 @@
     "create": "Create carousel · {cost}",
     "createTrial": "Create carousel · free, {left} left",
     "boostNote": "Boost mode: when you press Create, AI reads the whole article and writes 5–8 slides that credit the source. You may close this page.",
-    "boostOpinion": "Slide {slide} \"In our view\" is an opinion drafted by AI: read and adjust it before posting.",
+    "boostOpinion": "Slide {slide} \"Our take\": This is an AI draft opinion. Read and adjust it before you post.",
     "photoEmpty": "{count, plural, one {# photo slot is} other {# photo slots are}} still empty. In Edit design, select it and choose Add image, or drag a photo into it."
   }
 }

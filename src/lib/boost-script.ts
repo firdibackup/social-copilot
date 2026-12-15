@@ -36,13 +36,13 @@ export function boostStructure(count: number): string[] {
   return ['Hook', 'Kejadian', ...Array.from({ length: Math.max(0, count - 5) }, () => 'Fakta'), 'Kenapa penting', 'Menurut kami', 'CTA']
 }
 
-const OPINION = /menurut kami|in our view|opini|opinion/i
-const OPINION_PREFIX: Record<ContentLanguage, string> = { id: 'Menurut kami', mixed: 'Menurut kami', en: 'In our view' }
+const OPINION = /menurut kami|our take|opini|opinion/i
+const OPINION_PREFIX: Record<ContentLanguage, string> = { id: 'Menurut kami', mixed: 'Menurut kami', en: 'Our take' }
 const SOURCE_LABEL: Record<ContentLanguage, string> = { id: 'Sumber', mixed: 'Sumber', en: 'Source' }
 
 /** The opinion slide: the one labelled so, else the one before the last. */
 export function opinionIndex(slides: readonly Pick<ScriptSlide, 'label' | 'title'>[]): number {
-  const found = slides.findIndex((slide, index) => index > 0 && (OPINION.test(slide.label) || /^(menurut kami|in our view)/i.test(slide.title)))
+  const found = slides.findIndex((slide, index) => index > 0 && (OPINION.test(slide.label) || /^(menurut kami|our take)/i.test(slide.title)))
   return found > 0 ? found : Math.max(1, slides.length - 2)
 }
 

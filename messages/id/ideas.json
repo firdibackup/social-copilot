@@ -1,7 +1,7 @@
 {
   "page": {
     "title": "Boost FYP",
-    "description": "Berita dan tren pilihan AI untuk usahamu. Klik Boost jadi carousel: isinya ditulis ulang lengkap dari artikelnya, dengan sumber dan pendapatmu.",
+    "description": "Berita dan tren pilihan AI untuk usahamu. Klik Boost jadi carousel: AI menulis ulang beritanya dengan sumber, plus draf pendapat yang bisa kamu ubah.",
     "updated": "Diperbarui {time}",
     "updatedNever": "Belum diperbarui",
     "loading": "Memuat Boost FYP…",
@@ -269,9 +269,9 @@
     "filtered": "Tidak ada ide yang cocok. Coba kategori atau kata kunci lain.",
     "filteredFree": "Tidak ada yang cocok di ide gratis yang tampil. Pilih Semua, atau langganan Lite untuk melihat yang lain.",
     "moments": "Belum ada momen jualan dalam waktu dekat.",
-    "saved": "Belum ada ide tersimpan. Ide dari Boost jadi carousel dan dari Buat muncul di sini."
+    "saved": "Belum ada ide tersimpan. Ide yang kamu Boost atau kamu buat di halaman Buat muncul di sini."
   },
-  "note": "Judul berita berasal dari media aslinya, dan ringkasan ditulis AI dari ringkasan media itu. Carousel yang kamu buat ditulis ulang oleh AI dan mencantumkan sumbernya. Foto berita hanya dipakai di cover bila kreditnya milik media itu sendiri, tanpa diubah AI dan dengan keterangan \"Foto: …\"; selain itu cover memakai teks.",
+  "note": "Judul berita berasal dari media aslinya, dan ringkasan di kartu ditulis AI. Saat kamu menekan Buat, AI membaca artikelnya lalu menulis ulang dan mencantumkan sumbernya. Foto utama artikel dipakai di cover, dengan kredit, kalau bisa dipakai; kalau tidak, cover memakai teks besar.",
   "errors": {
     "missing": "Ide ini sudah tidak ada di daftar. Muat ulang halaman.",
     "locked": "Ide ini terbuka dengan langganan Lite.",
