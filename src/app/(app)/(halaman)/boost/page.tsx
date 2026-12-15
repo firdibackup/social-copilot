@@ -6,6 +6,7 @@ import { IntlMessages } from '@/i18n/client-messages'
 import { currentPeriod, currentUser, isAdmin, requireAccount } from '@/lib/auth'
 import { describeError } from '@/lib/errors'
 import { upcomingMoments } from '@/lib/sales-moments'
+import { listIdeas } from '@/lib/ideas'
 import { listTrendIdeas, type TrendList } from '@/lib/trend-ideas'
 import { IdeasView } from './ideas-view'
 
@@ -14,7 +15,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t('title') }
 }
 
-export default async function IdePage() {
+export default async function BoostPage() {
   const t = await getTranslations('ideas.page')
   return (
     <Suspense fallback={<LoadingState label={t('loading')} />}>
@@ -25,7 +26,11 @@ export default async function IdePage() {
 
 async function Ideas() {
   const { userId, accountId } = await requireAccount()
-  const [period, user, locale] = await Promise.all([currentPeriod(userId), currentUser(), getLocale()])
+  const [period, user, locale, ideas] = await Promise.all([currentPeriod(userId), currentUser(), getLocale(),
+    listIdeas(userId, accountId).catch((cause) => {
+      console.error('[boost] ide tersimpan gagal dimuat:', describeError(cause))
+      return []
+    })])
   const paid = Boolean(period) || Boolean(user && isAdmin(user))
   const now = new Date()
   let list: TrendList | null = null
@@ -33,7 +38,7 @@ async function Ideas() {
   try {
     list = await listTrendIdeas(userId, accountId, paid, now)
   } catch (cause) {
-    console.error('[ide] daftar ide tren gagal dimuat:', describeError(cause))
+    console.error('[boost] daftar tren gagal dimuat:', describeError(cause))
     failed = true
   }
   return (
@@ -46,6 +51,7 @@ async function Ideas() {
         now={now.getTime()}
         locale={locale}
         failed={failed}
+        saved={ideas.map((idea) => ({ id: idea.id, title: idea.title, scripted: idea.script !== null, boosted: idea.trendId !== null }))}
       />
     </IntlMessages>
   )

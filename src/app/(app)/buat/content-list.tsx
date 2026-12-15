@@ -126,7 +126,7 @@ export function ContentList({ posts, ideas, strategy }: ContentListProps) {
         </ListSection>
 
         <ListSection title={t('message9')} count={shownIdeas.length} action={<FindIdeasButton />}>
-          <Link href="/ide" className="mb-1 flex items-center gap-2 rounded-lg px-2 py-2 text-sm font-medium text-accent-deep hover:bg-accent-soft/50">
+          <Link href="/boost" className="mb-1 flex items-center gap-2 rounded-lg px-2 py-2 text-sm font-medium text-accent-deep hover:bg-accent-soft/50">
             <Lightbulb size={16} aria-hidden="true" />{t('trendIdeas')}
           </Link>
           {shownIdeas.length === 0 ? (

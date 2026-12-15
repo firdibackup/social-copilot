@@ -58,7 +58,7 @@ describe('robots and sitemap', () => {
       }
       process.env.VERCEL_ENV = 'production'
       const { rules } = robots()
-      expect((Array.isArray(rules) ? rules[0] : rules).disallow).toEqual(expect.arrayContaining(['/buat', '/ide']))
+      expect((Array.isArray(rules) ? rules[0] : rules).disallow).toEqual(expect.arrayContaining(['/buat', '/boost', '/ide']))
     } finally {
       if (before === undefined) delete process.env.VERCEL_ENV
       else process.env.VERCEL_ENV = before

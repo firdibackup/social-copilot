@@ -4,7 +4,7 @@ import { useLocale, useTranslations } from 'next-intl'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useMemo, useState, useTransition } from 'react'
-import { PiArrowRight, PiArrowSquareOut, PiArrowsClockwise, PiCheckCircle, PiLightbulb, PiLockSimple, PiMagnifyingGlass, PiSparkle, PiX } from 'react-icons/pi'
+import { PiArrowRight, PiArrowSquareOut, PiArrowsClockwise, PiCheckCircle, PiFireDuotone, PiLightbulb, PiLockSimple, PiMagnifyingGlass, PiSparkle, PiX } from 'react-icons/pi'
 import { daysBetween, jakartaDate, MOMENT_ANGLES, type SalesMoment } from '@/lib/sales-moments'
 import {
   matchesTrendQuery, sortTrendIdeas, TREND_CATEGORIES, TREND_CATEGORY_EMOJI, TREND_SORTS,
@@ -23,7 +23,16 @@ interface IdeasViewProps {
   locale: string
   /** The trend list couldn't be read (the reason is in the server log). */
   failed: boolean
+  /** The account's ideas (Disimpan), newest first. */
+  saved?: SavedIdea[]
+  /** The tab shown first. */
+  initialTab?: Tab
 }
+
+export interface SavedIdea { id: string; title: string; scripted: boolean; boosted: boolean }
+
+const TABS = ['trends', 'moments', 'saved'] as const
+type Tab = (typeof TABS)[number]
 
 function relative(iso: string, now: number, locale: string): string {
   const minutes = Math.round((new Date(iso).getTime() - now) / 60_000)
@@ -34,9 +43,10 @@ function relative(iso: string, now: number, locale: string): string {
   return format.format(Math.round(hours / 24), 'day')
 }
 
-export function IdeasView({ ideas, lockedCount, lastRunAt, moments, now, locale, failed }: IdeasViewProps) {
+export function IdeasView({ ideas, lockedCount, lastRunAt, moments, now, locale, failed, saved = [], initialTab = 'trends' }: IdeasViewProps) {
   const t = useTranslations('ideas')
   const router = useRouter()
+  const [tab, setTab] = useState<Tab>(initialTab)
   const [category, setCategory] = useState<TrendCategory | null>(null)
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<TrendSort>('smart')
@@ -68,7 +78,10 @@ export function IdeasView({ ideas, lockedCount, lastRunAt, moments, now, locale,
     <div className="mx-auto max-w-6xl space-y-6">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 max-w-2xl">
-          <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">{t('page.title')}</h1>
+          <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight text-zinc-900">
+            <PiFireDuotone size={26} aria-hidden="true" className="text-accent" />{t('page.title')}
+          </h1>
+          <p className="mt-1 text-sm font-medium text-ink">{t('page.tagline')}</p>
           <p className="mt-1 text-sm text-ink-muted">{t('page.description')}</p>
         </div>
         <p className="inline-flex items-center gap-1.5 text-xs text-ink-muted">
@@ -77,9 +90,28 @@ export function IdeasView({ ideas, lockedCount, lastRunAt, moments, now, locale,
         </p>
       </header>
 
-      {moments.length > 0 && <Moments moments={moments} now={now} opening={opening} onOpen={open} />}
+      <div role="tablist" aria-label={t('page.title')} className="flex gap-1 border-b border-hairline">
+        {TABS.map((item) => (
+          <button key={item} type="button" role="tab" id={`boost-tab-${item}`} aria-selected={tab === item} aria-controls="boost-panel"
+            onClick={() => setTab(item)}
+            className={`-mb-px min-h-11 border-b-2 px-3 text-sm font-semibold transition-colors ${
+              tab === item ? 'border-accent text-ink' : 'border-transparent text-ink-muted hover:text-ink'}`}>
+            {t(`tabs.${item}`)}
+            {item === 'saved' && saved.length > 0 && <span className="ml-1.5 text-xs font-medium text-ink-muted tabular-nums">{saved.length}</span>}
+          </button>
+        ))}
+      </div>
 
       {failure && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">{failure}</p>}
+
+      <div id="boost-panel" role="tabpanel" aria-labelledby={`boost-tab-${tab}`} className="space-y-6">
+      {tab === 'moments' && (moments.length > 0
+        ? <Moments moments={moments} now={now} opening={opening} onOpen={open} />
+        : <p className="rounded-xl border border-dashed border-hairline bg-white px-4 py-8 text-center text-sm text-ink-muted">{t('empty.moments')}</p>)}
+
+      {tab === 'saved' && <Saved saved={saved} />}
+
+      {tab === 'trends' && <>
       {failed && <p role="alert" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">{t('page.loadFailed')}</p>}
 
       {ideas.length > 0 && (
@@ -139,9 +171,35 @@ export function IdeasView({ ideas, lockedCount, lastRunAt, moments, now, locale,
           </Link>
         </section>
       )}
+      </>}
+      </div>
 
       <p className="text-xs text-ink-muted">{t('note')}</p>
     </div>
+  )
+}
+
+/** Disimpan: the account's ideas, each opening in Buat (a Boost one in Boost mode). */
+function Saved({ saved }: { saved: SavedIdea[] }) {
+  const t = useTranslations('ideas')
+  if (saved.length === 0) {
+    return <p className="rounded-xl border border-dashed border-hairline bg-white px-4 py-8 text-center text-sm text-ink-muted">{t('empty.saved')}</p>
+  }
+  return (
+    <ul className="divide-y divide-hairline rounded-xl border border-hairline bg-white">
+      {saved.map((idea) => (
+        <li key={idea.id}>
+          <Link href={`/buat?ide=${idea.id}`} className="flex min-h-12 items-center gap-3 px-4 py-2.5 text-sm hover:bg-zinc-50">
+            {idea.boosted
+              ? <PiFireDuotone size={18} aria-label={t('saved.boosted')} className="shrink-0 text-accent" />
+              : <PiLightbulb size={18} aria-hidden="true" className="shrink-0 text-ink-muted" />}
+            <span className="min-w-0 flex-1 truncate font-medium text-ink">{idea.title}</span>
+            <span className="shrink-0 text-xs text-ink-muted">{idea.scripted ? t('saved.scripted') : t('saved.noScript')}</span>
+            <PiArrowRight size={14} aria-hidden="true" className="shrink-0 text-ink-muted" />
+          </Link>
+        </li>
+      ))}
+    </ul>
   )
 }
 

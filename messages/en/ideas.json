@@ -1,11 +1,12 @@
 {
   "page": {
-    "title": "Content Ideas",
-    "description": "News and trends picked by AI, each with an idea for your business. Click Create carousel and its script is written in Create.",
+    "title": "Boost FYP",
+    "description": "News and trends picked by AI for your business. Click Boost into a carousel: the full article is rewritten in your words, with its source and your take.",
     "updated": "Updated {time}",
     "updatedNever": "Not updated yet",
-    "loading": "Loading content ideas…",
-    "loadFailed": "Trend ideas couldn't load. Reload in a moment; the sales moments above still work."
+    "loading": "Loading Boost FYP…",
+    "loadFailed": "Trend ideas couldn't load. Reload in a moment; the sales moments above still work.",
+    "tagline": "Today's trend, today's carousel. Post it while it's still hot."
   },
   "moments": {
     "heading": "Upcoming sales moments",
@@ -252,7 +253,7 @@
   "card": {
     "score": "Business fit: {score}/100",
     "idea": "Idea:",
-    "make": "Create carousel",
+    "make": "Boost into a carousel",
     "making": "Preparing…",
     "made": "Already made",
     "source": "Read on {source}",
@@ -266,12 +267,24 @@
   "empty": {
     "none": "The first trend ideas are being prepared. Check back shortly. Meanwhile, use the sales moments above.",
     "filtered": "No ideas match. Try another category or keyword.",
-    "filteredFree": "None of the free ideas match. Choose All, or subscribe to Lite to see the rest."
+    "filteredFree": "None of the free ideas match. Choose All, or subscribe to Lite to see the rest.",
+    "moments": "No sales moments coming up soon.",
+    "saved": "No saved ideas yet. Ideas from Boost into a carousel and from Create show up here."
   },
-  "note": "Headlines come from the original outlets, and summaries are written by AI from those outlets' summaries. Carousels you make are rewritten by AI and credit the source. Card photos load from the outlet's own site and are never used in your carousel.",
+  "note": "Headlines come from the original outlets, and summaries are written by AI from those outlets' summaries. Carousels you make are rewritten by AI and credit the source. A news photo is used on the cover only when its credit is the outlet's own, never changed by AI and labelled \"Photo: …\"; otherwise the cover is text.",
   "errors": {
     "missing": "This idea is no longer on the list. Reload the page.",
     "locked": "This idea needs a Lite subscription.",
     "failed": "The idea couldn't be opened. Try again in a moment."
+  },
+  "tabs": {
+    "trends": "Today's Trends",
+    "moments": "Sales Moments",
+    "saved": "Saved"
+  },
+  "saved": {
+    "boosted": "From Boost FYP",
+    "scripted": "Script ready",
+    "noScript": "No script yet"
   }
 }

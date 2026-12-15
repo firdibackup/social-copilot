@@ -36,6 +36,8 @@ const nextConfig: NextConfig = {
       { source: "/studio", destination: "/buat", permanent: true },
       // Mimo is the new name for the AI chat; Next preserves the query string.
       { source: "/sigap", destination: "/mimo", permanent: true },
+      // Ide Konten became Boost FYP (CEO, 15 Dec 2026); both stay signed-in only and out of search.
+      { source: "/ide", destination: "/boost", permanent: true },
     ];
   },
   turbopack: {

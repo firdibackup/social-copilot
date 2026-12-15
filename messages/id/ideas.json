@@ -1,11 +1,12 @@
 {
   "page": {
-    "title": "Ide Konten",
-    "description": "Berita dan tren pilihan AI, lengkap dengan ide bahasan untuk usahamu. Klik Buat carousel, skripnya disusun di halaman Buat.",
+    "title": "Boost FYP",
+    "description": "Berita dan tren pilihan AI untuk usahamu. Klik Boost jadi carousel: isinya ditulis ulang lengkap dari artikelnya, dengan sumber dan pendapatmu.",
     "updated": "Diperbarui {time}",
     "updatedNever": "Belum diperbarui",
-    "loading": "Memuat ide konten…",
-    "loadFailed": "Ide tren belum bisa dimuat. Muat ulang sebentar lagi; momen jualan di atas tetap bisa dipakai."
+    "loading": "Memuat Boost FYP…",
+    "loadFailed": "Ide tren belum bisa dimuat. Muat ulang sebentar lagi; momen jualan di atas tetap bisa dipakai.",
+    "tagline": "Tren hari ini, jadi carousel hari ini. Posting selagi masih hangat."
   },
   "moments": {
     "heading": "Momen jualan terdekat",
@@ -252,7 +253,7 @@
   "card": {
     "score": "Cocok untuk usaha: {score}/100",
     "idea": "Ide:",
-    "make": "Buat carousel",
+    "make": "Boost jadi carousel",
     "making": "Menyiapkan…",
     "made": "Sudah dibuat",
     "source": "Baca di {source}",
@@ -266,12 +267,24 @@
   "empty": {
     "none": "Ide tren pertama sedang disiapkan. Coba buka lagi sebentar lagi. Sementara itu, pakai momen jualan di atas.",
     "filtered": "Tidak ada ide yang cocok. Coba kategori atau kata kunci lain.",
-    "filteredFree": "Tidak ada yang cocok di ide gratis yang tampil. Pilih Semua, atau langganan Lite untuk melihat yang lain."
+    "filteredFree": "Tidak ada yang cocok di ide gratis yang tampil. Pilih Semua, atau langganan Lite untuk melihat yang lain.",
+    "moments": "Belum ada momen jualan dalam waktu dekat.",
+    "saved": "Belum ada ide tersimpan. Ide dari Boost jadi carousel dan dari Buat muncul di sini."
   },
-  "note": "Judul berita berasal dari media aslinya, dan ringkasan ditulis AI dari ringkasan media itu. Carousel yang kamu buat ditulis ulang oleh AI dan mencantumkan sumbernya. Foto di kartu dimuat dari situs media itu dan tidak dipakai di carousel.",
+  "note": "Judul berita berasal dari media aslinya, dan ringkasan ditulis AI dari ringkasan media itu. Carousel yang kamu buat ditulis ulang oleh AI dan mencantumkan sumbernya. Foto berita hanya dipakai di cover bila kreditnya milik media itu sendiri, tanpa diubah AI dan dengan keterangan \"Foto: …\"; selain itu cover memakai teks.",
   "errors": {
     "missing": "Ide ini sudah tidak ada di daftar. Muat ulang halaman.",
     "locked": "Ide ini terbuka dengan langganan Lite.",
     "failed": "Ide belum bisa dibuka. Coba lagi sebentar lagi."
+  },
+  "tabs": {
+    "trends": "Tren Hari Ini",
+    "moments": "Momen Jualan",
+    "saved": "Disimpan"
+  },
+  "saved": {
+    "boosted": "Dari Boost FYP",
+    "scripted": "Skrip siap",
+    "noScript": "Belum ada skrip"
   }
 }

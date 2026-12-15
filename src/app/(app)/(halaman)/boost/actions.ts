@@ -27,11 +27,11 @@ export async function startTrendCarouselAction(trendId: unknown): Promise<StartR
     const date = new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'id-ID', { dateStyle: 'long', timeZone: 'Asia/Jakarta' })
       .format(new Date(trend.publishedAt))
     const brief = t('trendBrief', { source: trend.source, date, title: trend.title, summary: trend.summary || trend.title })
-    const ideaId = await addBriefedIdea(userId, accountId, clip(trend.angle, IDEA_MAX_LENGTH), clip(brief, 2000))
+    const ideaId = await addBriefedIdea(userId, accountId, clip(trend.angle, IDEA_MAX_LENGTH), clip(brief, 2000), trend.id)
     await markTrendUsed(userId, accountId, trend.id)
     return { href: `/buat?ide=${ideaId}` }
   } catch (error) {
-    console.error('[ide] jadikan carousel gagal:', describeError(error))
+    console.error('[boost] boost jadi carousel gagal:', describeError(error))
     return { error: t('errors.failed') }
   }
 }
