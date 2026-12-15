@@ -267,7 +267,7 @@
     "saving": "Menyimpan…",
     "boost": "Boost FYP",
     "boostNewsPhotos": "Pakai foto berita di cover",
-    "boostNewsPhotosHint": "Foto asli dari media (hanya yang kreditnya milik media itu sendiri), tanpa diubah AI. Matikan agar semua cover Boost memakai teks besar.",
+    "boostNewsPhotosHint": "Foto utama artikel dipakai di cover dengan kreditnya, dan AI memperluas latarnya tanpa mengubah fotonya. Foto kantor berita, stok, media sosial, dan \"Istimewa\" tidak dipakai. Matikan agar semua cover Boost memakai gambar AI.",
     "saveModelsManualAccess": "Simpan model & akses manual",
     "lastUpdated": "Terakhir diubah",
     "default": "Default: {v0}",

@@ -1,8 +1,7 @@
 /*
- * Boost FYP pages from a news template's pages (CEO decision of 15 Dec 2026, Shared/carousely/fitur-ide): the cover
- * shows the outlet's photo as a 16:9 band, and the inner slides alternate between text cards and neutral pictures.
- * A text card is the template's own page without its photo slot: the panel under the photo grows to the top and the
- * words move to the middle. Pure, so it is tested without the renderer.
+ * Boost FYP pages from a news template's pages: every slide has a picture, with its labels on it. A slide whose
+ * picture could not be made becomes a text card, the template's own page without its photo slot: the panel under the
+ * photo grows to the top and the words move to the middle. Pure, so it is tested without the renderer.
  */
 import type { Color, DesignNode, DesignPage, ShapeNode, TextNode } from './design-doc'
 import { walkNodes } from './design-doc'
@@ -64,7 +63,7 @@ const base = (name: string, x: number, y: number, width: number, height: number)
 })
 
 /**
- * A small dark pill with white words on top of `page`, at (x, y): "Foto: <kredit>" under a news photo, "Ilustrasi AI"
+ * A small dark pill with white words on top of `page`, at (x, y): "Foto: <kredit>" on a news photo, "Ilustrasi AI"
  * on a drawn picture. 24 px, the smallest text Carousely puts on a slide. `fontFamily` is the page's own.
  */
 export function addBadge(page: DesignPage, text: string, x: number, y: number, fontFamily = 'Inter'): DesignPage {
@@ -94,29 +93,9 @@ export function addSourceLine(page: DesignPage, text: string, fontFamily?: strin
   return addBadge(page, text, x, above - BADGE_HEIGHT - 24, fontFamily)
 }
 
-/** The band a news photo takes in a photo slot (boost-photo's newsCover): the slot's top 16:9, or all of a wide slot. */
-export function newsBand(slot: Box, pageHeight: number): Box {
-  const top = Math.max(0, slot.y)
-  const height = slot.width / Math.max(1, slot.height) >= 1.5 ? slot.y + slot.height - top : Math.round(slot.width * 9 / 16)
-  return { x: slot.x, y: top, width: slot.width, height: Math.min(height, pageHeight - top) }
-}
-
-/** Badge position inside the bottom-left corner of `box`, or its top-left with `top`. */
-export function badgeSpot(box: Box, top = false): { x: number; y: number } {
-  return { x: Math.max(0, box.x) + 24, y: top ? Math.max(0, box.y) + 24 : box.y + box.height - BADGE_HEIGHT - 20 }
-}
-
-/**
- * What each slide of a Boost carousel shows, by position: the cover takes the news photo (or is a text card); inner
- * slides alternate text, picture, text, picture…; the opinion slide and the closing slide are text.
- */
-export type BoostSlideKind = 'cover' | 'text' | 'picture'
-export function boostPattern(slides: number, opinion: number): BoostSlideKind[] {
-  return Array.from({ length: slides }, (_, index): BoostSlideKind => {
-    if (index === 0) return 'cover'
-    if (index === slides - 1 || index === opinion) return 'text'
-    return index % 2 === 0 ? 'picture' : 'text'
-  })
+/** A badge's place on a picture: its top-left corner, as far as the page shows it. */
+export function badgeSpot(box: Pick<Box, 'x' | 'y'>): { x: number; y: number } {
+  return { x: Math.max(0, box.x) + 24, y: Math.max(0, box.y) + 24 }
 }
 
 /**
@@ -141,7 +120,8 @@ export const BOOST_BODY_MAX = 300
 
 /**
  * The script's own words in the template, not a shorter rewrite: each slide's body goes into its body box whole (up
- * to BOOST_BODY_MAX), and the cover's heading is the hook when it fits there.
+ * to BOOST_BODY_MAX), and the cover's heading is the whole hook. A cover heading's box shrinks its words to about 55%,
+ * which holds well over 1.6 times the characters it was measured for.
  */
 export function boostScriptText(plan: TemplateFillPlan, texts: Record<string, string>, script: readonly ScriptSlide[]): Record<string, string> {
   const next = { ...texts }
@@ -149,7 +129,9 @@ export function boostScriptText(plan: TemplateFillPlan, texts: Record<string, st
     const slide = script[slot.slide - 1]
     if (!slide) continue
     if (slot.role === 'isi' && slot.slide > 1 && slide.body.trim()) next[slot.key] = clip(slide.body.trim(), BOOST_BODY_MAX)
-    if (slot.role === 'judul' && slot.slide === 1 && slide.title && Array.from(slide.title).length <= slot.max) next[slot.key] = slide.title
+    if (slot.slide !== 1) continue
+    if (slot.role === 'judul' && slide.title && Array.from(slide.title).length <= slot.max * 1.6) next[slot.key] = slide.title
+    if (slot.role === 'subjudul' && slide.body.trim() && Array.from(slide.body.trim()).length <= slot.max) next[slot.key] = slide.body.trim()
   }
   return next
 }

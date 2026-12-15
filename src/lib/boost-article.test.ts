@@ -13,6 +13,20 @@ describe('articleParagraphs', () => {
   })
 })
 
+describe('a story broken with <br> in one block (SINDOnews)', () => {
+  it('is read line by line, without the related stories after it', () => {
+    const lines = Array.from({ length: 5 }, (_, index) => `${LONG} (${index + 1})`)
+    const html = `<body><div class="detail-desc" id="detail-desc">${lines.join('<br><br>')}<br>Baca Juga: ${LONG}</div><div class="paging"><a href="/x/6">2</a> ${LONG} (lain)</div></body>`
+    expect(articleParagraphs(html)).toEqual(lines)
+  })
+
+  it('finds its pages, linked by paragraph number', () => {
+    const url = 'https://tekno.sindonews.com/read/1/judul'
+    const html = `<a href="${url}/5" data-ci-pagination-page="2">2</a><a href="${url}/10" data-ci-pagination-page="3">3</a>`
+    expect(nextPageUrls(html, url)).toEqual([`${url}/5`, `${url}/10`])
+  })
+})
+
 describe('pages', () => {
   it('asks detik for its one-page version', () => {
     expect(firstPageUrl('https://news.detik.com/berita/d-123/judul')).toBe('https://news.detik.com/berita/d-123/judul?single=1')
@@ -50,6 +64,11 @@ describe('newsPhotoUrl', () => {
     const html = '<meta content="https://img.okezone.com/content/2026/12/15/foto.jpg" property="og:image">'
     expect(newsPhotoUrl(null, html, 'https://news.okezone.com/read/1')).toBe('https://img.okezone.com/content/2026/12/15/foto.jpg')
   })
+
+  it('falls back to the RSS picture on a page without one', () => {
+    expect(newsPhotoUrl('https://pict.sindonews.net/foto.jpg', '<html></html>', 'https://tekno.sindonews.com/read/1')).toBe('https://pict.sindonews.net/foto.jpg')
+    expect(newsPhotoUrl('http://pict.sindonews.net/foto.jpg', '<html></html>', 'https://tekno.sindonews.com/read/1')).toBeNull()
+  })
 })
 
 describe('photo credit', () => {
@@ -59,13 +78,20 @@ describe('photo credit', () => {
     expect(photoCredit('<p>Tanpa keterangan foto</p>')).toBeNull()
   })
 
-  it("allows only the outlet's own photo", () => {
-    expect(creditAllowed('Tias Budiarto/CNBC Indonesia', 'https://www.cnbcindonesia.com/news/1', 'CNBC Indonesia')).toBe(true)
-    expect(creditAllowed('Aisyah Kamaliah/detikINET', 'https://inet.detik.com/x', 'detikINET')).toBe(true)
-    expect(creditAllowed('REUTERS/Willy Kurniawan', 'https://www.cnbcindonesia.com/news/1', 'CNBC Indonesia')).toBe(false)
-    expect(creditAllowed('Istimewa', 'https://news.detik.com/x', 'detikNews')).toBe(false)
-    expect(creditAllowed('Dok. Mayapada', 'https://news.okezone.com/read/1', 'Okezone')).toBe(false)
-    expect(creditAllowed('Pexels', 'https://www.cnnindonesia.com/x', 'CNN Indonesia')).toBe(false)
-    expect(creditAllowed(null, 'https://www.cnnindonesia.com/x', 'CNN Indonesia')).toBe(false)
+  it('reads the other ways outlets print it', () => {
+    expect(photoCredit('<div class="photo-caption">WhatsApp di ponsel. FOTO/Dok. SINDOnews</div>')).toBe('Dok. SINDOnews')
+    expect(photoCredit('<figcaption>Gedung bank sentral. (Dok. Bank Indonesia)</figcaption>')).toBe('Dok. Bank Indonesia')
+  })
+
+  it('refuses photos the outlet cannot speak for, and takes the rest', () => {
+    for (const credit of ['Tias Budiarto/CNBC Indonesia', 'Dok. Mayapada', 'Grandyos Zafna/detikcom']) expect(creditAllowed(credit)).toBe(true)
+    for (const credit of ['REUTERS/Willy Kurniawan', 'ANTARA FOTO/Budi', 'Istimewa', 'Pexels', 'Instagram @warung']) expect(creditAllowed(credit)).toBe(false)
+  })
+
+  it('searches a caption without a readable credit for an agency', () => {
+    expect(creditAllowed(null)).toBe(true)
+    expect(creditAllowed(null, 'Warga antre di antara dua stasiun')).toBe(true)
+    expect(creditAllowed(null, 'Warga antre, foto ANTARA')).toBe(false)
+    expect(creditAllowed(null, 'Warga antre. Reuters')).toBe(false)
   })
 })

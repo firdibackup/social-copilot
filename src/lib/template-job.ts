@@ -8,7 +8,8 @@ import { getBillingCatalog } from './billing-catalog'
 import { getBrandKit } from './brand'
 import { getAppSettings } from './app-settings'
 import { boostCoverAsset, loadBoostSource } from './boost-job'
-import { addBadge, addSourceLine, badgeSpot, boostPattern, boostScriptText, markOpinion, newsBand, pageFont, textCardPage } from './boost-layout'
+import { addBadge, addSourceLine, badgeSpot, boostScriptText, markOpinion, pageFont, textCardPage } from './boost-layout'
+import { fetchNewsPhoto } from './boost-photo'
 import { opinionIndex, writeBoostScript } from './boost-script'
 import { getConnectedAccountId, getConnection } from './connection'
 import { loadScriptSources, writeScript } from './content-ai'
@@ -17,7 +18,6 @@ import { walkNodes, type DesignDoc, type DesignPage } from './design-doc'
 import { describeError } from './errors'
 import { contentAttemptActive, GenerationCancelled, watchGeneration } from './generation-cancellation'
 import { getAccountIdea, getIdeaBrief, saveIdeaScript } from './ideas'
-import { IMAGE_FORMATS } from './image-options'
 import { generateImage } from './nine-router'
 import { recordPostOrigin, postSource, type PostOrigin } from './post-origins'
 import { ContentError, savePost } from './posts'
@@ -29,18 +29,24 @@ import { applyTemplateFill, creditSource, planTemplateFill } from './template-fi
 import { fillTemplateText, TEMPLATE_CAPTION_MAX } from './template-fill-ai'
 import { photoSlotIds, pickSlotPhotos, placePagePhotos } from './template-photos'
 import { BOOST_SLIDES, newsSource } from './template-pick'
-import { boostIllustrationPrompt, parseTemplateRequest, slotPhotoPrompt } from './template-job-options'
+import { boostIllustrationPrompt, parseTemplateRequest, slotPhotoPrompt, slotShape, type SlotShape } from './template-job-options'
 import { renderTemplatePages, type RenderedSlide } from './template-render'
 
-/** At most this many AI photos are drawn at once for one post. */
-const PHOTO_SLOTS = 3
+/** At most this many AI pictures are drawn at once for one post. */
+const PHOTO_SLOTS = 4
+/** What the image model is asked for, by the slot's shape; the slot crops it. */
+const SHAPE_SIZES: Record<SlotShape, string> = { wide: '1536x1024', square: '1024x1024', tall: '1088x1360' }
 
-async function drawSlotPhoto(job: ContentJob, prompt: string, square: boolean, signal: AbortSignal, locale: 'id' | 'en'): Promise<string> {
-  const format = square ? '1:1' : '4:5'
-  // Paid with the post (fillTemplateText's cost), as a Desain AI post's images are: logged at no charge.
-  const b64 = await runLogged(job.user_id, 'content_slide', { purpose: 'template_photo', postId: job.post_id, prompt },
-    () => generateImage({ prompt, size: IMAGE_FORMATS[format].size, images: [] }, undefined, signal), { logOutput: () => null })
-  const { data, info } = await sharp(Buffer.from(b64, 'base64')).jpeg({ quality: 88 }).toBuffer({ resolveWithObject: true })
+/** One picture by the image model. Paid with the post (fillTemplateText's cost), as a Desain AI post's images are: logged at no charge. */
+async function drawPicture(job: ContentJob, input: { prompt: string; size: string; images: string[] }, purpose: string, signal: AbortSignal): Promise<Buffer> {
+  const b64 = await runLogged(job.user_id, 'content_slide', { purpose, postId: job.post_id, prompt: input.prompt },
+    () => generateImage(input, undefined, signal), { logOutput: () => null })
+  return Buffer.from(b64, 'base64')
+}
+
+async function drawSlotPhoto(job: ContentJob, prompt: string, shape: SlotShape, signal: AbortSignal, locale: 'id' | 'en'): Promise<string> {
+  const drawn = await drawPicture(job, { prompt, size: SHAPE_SIZES[shape], images: [] }, 'template_photo', signal)
+  const { data, info } = await sharp(drawn).jpeg({ quality: 88 }).toBuffer({ resolveWithObject: true })
   const asset = await createAsset(job.user_id, new Blob([new Uint8Array(data)], { type: 'image/jpeg' }), info.width, info.height,
     { accountId: job.account_id, origin: 'ai', layer: true, locale })
   return asset.id
@@ -85,9 +91,9 @@ async function saveSlides(job: ContentJob, caption: string, slides: RenderedSlid
  * page drawn and saved as editable slides of the job's draft.
  *
  * Boost FYP (an idea made from a trend): the article is read in full and the script written from it (hook, what
- * happened, facts, why it matters, "Menurut kami", call to action with the source); the cover shows the outlet's own
- * photo as a 16:9 band when its credit passes the filter, else it is a text card; inner slides alternate text cards
- * and neutral pictures (Aset, or AI illustrations labelled "Ilustrasi AI").
+ * happened, facts, why it matters, "Menurut kami", call to action with the source). Every slide has a picture: the
+ * cover the outlet's photo with its surroundings drawn on by AI when its credit allows it, every other slot an Aset
+ * photo that fits or an AI illustration labelled "Ilustrasi AI".
  */
 export async function processTemplateJob(job: ContentJob): Promise<void> {
   let watch: Awaited<ReturnType<typeof watchGeneration>> | undefined
@@ -122,6 +128,9 @@ export async function processTemplateJob(job: ContentJob): Promise<void> {
     let script = job.payload.script ?? idea.script
     const wroteScript = !script
     let boostCaption = ''
+    // What each slide's AI picture shows, from the script's writer; empty when the script was already there.
+    let visuals: string[] = []
+    let palette = ''
     const saveScript = async (written: ScriptSlide[]) => {
       await watch!.check()
       if (!(await saveIdeaScript(job.user_id, idea.id, written))) throw new ContentError('Ide sudah dihapus.')
@@ -131,6 +140,8 @@ export async function processTemplateJob(job: ContentJob): Promise<void> {
       const written = await writeBoostScript(job.user_id, idea.id, boostSource.story, brand, language, saveScript, watch.signal)
       script = written.slides
       boostCaption = written.caption
+      visuals = written.visuals
+      palette = written.palette
     } else if (!script) {
       await watch.check()
       script = await writeScript(job.user_id, idea, saveScript, job.payload.brief || brief, brand, watch.signal, job.payload.density, language,
@@ -142,44 +153,30 @@ export async function processTemplateJob(job: ContentJob): Promise<void> {
     const scriptText = `${idea.title}\n${script.map(slide => `${slide.title}\n${slide.body}`).join('\n')}`
     const own = pickSlotPhotos(applyTemplateFill(set.doc, plan, {}), library, scriptText)
     const source = newsSource(brief)
-    // Boost: what each slide shows. Text slides keep no photo; the cover takes the news photo when it may.
     // Only a slide labelled as opinion is one: a sensitive story has none.
     const opinion = boostSource ? opinionIndex(script, false) : -1
-    const kinds = boostSource ? boostPattern(script.length, opinion) : null
-    let coverFrom: PostOrigin['coverFrom'] = null
-    let newsCredit: string | null = null
-    if (boostSource && kinds) {
-      kinds.forEach((kind, page) => { if (kind === 'text') own[page] = {} })
-      const coverPage = set.doc.pages[plan.pages[0]]
-      const slotId = photoSlotIds(set.doc, plan.pages[0])[0]
-      const slot = slotId ? walkNodes(coverPage.children).find(node => node.id === slotId) : undefined
-      if (slot && boostSource.photo && settings.boostNewsPhotos) {
-        await watch.check()
-        const assetId = await boostCoverAsset({ userId: job.user_id, accountId: job.account_id }, boostSource.photo.url,
-          { width: slot.size.width, height: slot.size.height, y: slot.transform.y }, locale, watch.signal).catch((error) => {
-          if (watch!.signal.aborted) throw error
-          console.error('[boost] foto berita gagal dipakai:', describeError(error))
-          return null
-        })
-        if (assetId) {
-          own[0] = { ...own[0], [slot.id]: assetId }
-          coverFrom = 'artikel'
-          newsCredit = boostSource.photo.credit
-        }
-      }
+    const news: { placed: boolean; label: string | null } = { placed: false, label: null }
+    let newsPhoto: Buffer | null = null
+    const coverNode = walkNodes(set.doc.pages[plan.pages[0]].children).find(node => node.id === photoSlotIds(set.doc, plan.pages[0])[0])
+    if (boostSource?.photo && settings.boostNewsPhotos && coverNode) {
+      newsPhoto = await fetchNewsPhoto(boostSource.photo.url).catch((error) => {
+        console.error('[boost] foto berita gagal diambil:', describeError(error))
+        return null
+      })
+      await watch.check()
     }
+    const isNewsCover = (page: number, id: string) => newsPhoto !== null && page === 0 && id === coverNode?.id
     // A news story's slot waits for an official photo the owner uploads, never a made-up picture of the event. Boost's
-    // picture slides take a neutral illustration instead, labelled as AI.
-    const wanted = request.aiPhotos && (!source || kinds)
-      ? plan.pages.flatMap((_, page) => kinds && kinds[page] !== 'picture'
-        ? []
-        : photoSlotIds(set.doc, plan.pages[page]).filter(id => !own[page]?.[id]).map(id => ({ page, id })))
+    // slides take an illustration instead, labelled as AI.
+    const wanted = request.aiPhotos && (!source || boostSource)
+      ? plan.pages.flatMap((_, page) => photoSlotIds(set.doc, plan.pages[page])
+        .filter(id => !own[page]?.[id] && !isNewsCover(page, id)).map(id => ({ page, id })))
       : []
     // With AI photos the post costs half a Desain AI post of its length; the script written above is part of that.
     // Boost never charges more than Buat showed for its usual length, though a long article may get a slide more.
     const scriptPaid = wroteScript ? rates.content_script : 0
     const photoCost = wanted.length
-      ? Math.max(rates.content, Math.min(aiTemplateCost(script.length, rates), kinds ? aiTemplateCost(BOOST_SLIDES, rates) : Infinity) - scriptPaid)
+      ? Math.max(rates.content, Math.min(aiTemplateCost(script.length, rates), boostSource ? aiTemplateCost(BOOST_SLIDES, rates) : Infinity) - scriptPaid)
       : undefined
     const filled = plan.slots.length > 0 || wanted.length > 0
     const written = filled
@@ -187,8 +184,8 @@ export async function processTemplateJob(job: ContentJob): Promise<void> {
       : { texts: {}, caption: '' }
     const label = locale === 'en' ? 'Source' : 'Sumber'
     // Boost credits its story on the closing slide itself (boostBadges); other news on its last text box.
-    let texts = source && !kinds ? creditSource(plan, written.texts, source, label) : written.texts
-    if (kinds) {
+    let texts = source && !boostSource ? creditSource(plan, written.texts, source, label) : written.texts
+    if (boostSource) {
       texts = boostScriptText(plan, texts, script)
       if (opinion > 0) texts = markOpinion(plan, texts, opinion + 1, locale === 'en' ? 'Our take' : 'Menurut kami', locale === 'en' ? 'Opinion' : 'Opini')
     }
@@ -202,26 +199,48 @@ export async function processTemplateJob(job: ContentJob): Promise<void> {
     await watch.check()
 
     const drawn = new Set<string>()
-    for (let start = 0; start < wanted.length; start += PHOTO_SLOTS) {
-      await Promise.all(wanted.slice(start, start + PHOTO_SLOTS).map(async ({ page, id }) => {
-        const node = walkNodes(doc.pages[page].children).find(child => child.id === id)
-        const square = node ? node.size.width / Math.max(1, node.size.height) > 0.9 : false
-        const slide = script![page] ?? script![0]
+    const pictures = wanted.map(({ page, id }) => async () => {
+      const node = walkNodes(doc.pages[page].children).find(child => child.id === id)
+      const shape = node ? slotShape(node.size.width, node.size.height) : 'square'
+      const slide = script![page] ?? script![0]
+      try {
+        const prompt = boostSource
+          ? boostIllustrationPrompt(idea.title, slide, { visual: visuals[page], palette, shape })
+          : slotPhotoPrompt(idea.title, slide)
+        const assetId = await drawSlotPhoto(job, prompt, shape, watch!.signal, locale)
+        own[page] = { ...own[page], [id]: assetId }
+        drawn.add(`${page}:${id}`)
+      } catch (error) {
+        if (watch!.signal.aborted) throw error
+        // The slot stays empty with its "Tambah foto" mark; the post is not lost for one picture.
+        console.error('[template] foto AI gagal dibuat:', describeError(error))
+      }
+    })
+    if (newsPhoto && coverNode && boostSource?.photo) {
+      const photo = newsPhoto
+      const { label: credit } = boostSource.photo
+      pictures.unshift(async () => {
+        const extend = request.aiPhotos
+          ? (prompt: string, image: string, size: string) => drawPicture(job, { prompt, size, images: [image] }, 'boost_cover', watch!.signal)
+          : null
         try {
-          const prompt = kinds ? boostIllustrationPrompt(idea.title, slide) : slotPhotoPrompt(idea.title, slide)
-          const assetId = await drawSlotPhoto(job, prompt, square, watch!.signal, locale)
-          own[page] = { ...own[page], [id]: assetId }
-          drawn.add(`${page}:${id}`)
+          const { assetId, extended } = await boostCoverAsset({ userId: job.user_id, accountId: job.account_id }, photo,
+            { width: coverNode.size.width, height: coverNode.size.height, top: Math.max(0, -coverNode.transform.y) }, extend, locale)
+          own[0] = { ...own[0], [coverNode.id]: assetId }
+          news.placed = true
+          news.label = extended ? `${credit} · ${locale === 'en' ? 'extended by AI' : 'latar diperluas AI'}` : credit
         } catch (error) {
           if (watch!.signal.aborted) throw error
-          // The slot stays empty with its "Tambah foto" mark; the post is not lost for one picture.
-          console.error('[template] foto AI gagal dibuat:', describeError(error))
+          console.error('[boost] foto berita gagal dipakai:', describeError(error))
         }
-      }))
+      })
+    }
+    for (let start = 0; start < pictures.length; start += PHOTO_SLOTS) {
+      await Promise.all(pictures.slice(start, start + PHOTO_SLOTS).map(draw => draw()))
       await watch.check()
     }
 
-    if (kinds) {
+    if (boostSource) {
       // Boost: a slide whose every photo slot is still empty becomes a text card, not an empty "Tambah foto" frame.
       doc = { ...doc, pages: doc.pages.map((page, index) => {
         const slots = photoSlotIds(doc, index)
@@ -229,14 +248,13 @@ export async function processTemplateJob(job: ContentJob): Promise<void> {
         own[index] = {}
         return textCardPage(page, slots)
       }) }
-      coverFrom ??= Object.keys(own[0] ?? {}).length ? 'aset' : 'teks'
     }
     const tint = request.original ? null : brandTint(kit.colors ?? [])
     doc = placePagePhotos(tint ? applyBrandColors(doc, set.slug, tint).doc : doc, own)
-    if (kinds && boostSource) {
+    if (boostSource) {
       const sourceLine = `${label}: ${boostSource.story.source} · ${boostSource.story.date}`
       doc = { ...doc, pages: doc.pages.map((page, index) => {
-        const badged = boostBadges(page, index, own[index] ?? {}, drawn, newsCredit, locale)
+        const badged = boostBadges(page, index, own[index] ?? {}, drawn, news.label, locale)
         return index === doc.pages.length - 1 ? addSourceLine(badged, sourceLine, pageFont(page)) : badged
       }) }
     }
@@ -245,15 +263,19 @@ export async function processTemplateJob(job: ContentJob): Promise<void> {
     await saveSlides(job, caption, slides, locale)
     const empty = doc.pages.reduce((count, _, page) => count + photoSlotIds(doc, page).filter(id => !own[page]?.[id]).length, 0)
     unwrap(await db().from('content_jobs').update({ status: 'ready', lease: null, error: null,
-      payload: { ...job.payload, script, result: { emptyPhotos: empty, ...(kinds && opinion > 0 ? { opinionSlide: opinion + 1 } : {}) } } })
+      payload: { ...job.payload, script, result: { emptyPhotos: empty, ...(opinion > 0 ? { opinionSlide: opinion + 1 } : {}) } } })
       .eq('post_id', job.post_id).eq('lease', job.lease).eq('status', 'running'))
     const placed = own.reduce((count, page) => count + Object.keys(page ?? {}).length, 0)
+    const hasCover = Object.keys(own[0] ?? {}).length > 0
+    const coverFrom: PostOrigin['coverFrom'] = news.placed ? 'artikel'
+      : hasCover ? ([...drawn].some(key => key.startsWith('0:')) ? 'ai' : 'aset')
+      : boostSource ? 'teks' : null
     await recordPostOrigin({
       postId: job.post_id, userId: job.user_id, mode: 'template', templateSlug: set.slug, pickedBy: request.pickedBy ?? null,
       brandColors: !request.original, source: postSource(idea, brief), trendIdeaId: idea.trendId ?? null,
-      coverFrom: coverFrom ?? (Object.keys(own[0] ?? {}).length ? ([...drawn].some(key => key.startsWith('0:')) ? 'ai' : 'aset') : null),
-      photoAiIllustration: kinds ? drawn.size : 0, slideCount: script.length,
-      photoAset: placed - drawn.size - (coverFrom === 'artikel' ? 1 : 0), photoAi: drawn.size, photoEmpty: empty,
+      coverFrom,
+      photoAiIllustration: boostSource ? drawn.size : 0, slideCount: script.length,
+      photoAset: placed - drawn.size - (news.placed ? 1 : 0), photoAi: drawn.size, photoEmpty: empty,
       creditsShown: request.creditsShown ?? null, creditsCharged: scriptPaid + (filled ? (photoCost ?? rates.content) : 0),
     })
   } catch (error) {
@@ -265,20 +287,15 @@ export async function processTemplateJob(job: ContentJob): Promise<void> {
   }
 }
 
-/** Boost's labels on a finished page: "Foto: <kredit>" under the news photo, "Ilustrasi AI" on each AI picture. */
+/** Boost's labels on a finished page: the news photo's credit on the cover, "Ilustrasi AI" on each AI picture. */
 function boostBadges(page: DesignPage, index: number, own: Readonly<Record<string, string>>, drawn: ReadonlySet<string>,
-  credit: string | null, locale: 'id' | 'en'): DesignPage {
+  newsLabel: string | null, locale: 'id' | 'en'): DesignPage {
   const font = pageFont(page)
-  const slots = walkNodes(page.children).filter(node => node.id in own)
-  let next = page
-  if (index === 0 && credit && slots[0]) {
-    const band = newsBand({ x: slots[0].transform.x, y: slots[0].transform.y, width: slots[0].size.width, height: slots[0].size.height }, page.height)
-    const spot = badgeSpot(band)
-    next = addBadge(next, `${locale === 'en' ? 'Photo' : 'Foto'}: ${credit}`, spot.x, spot.y, font)
-  }
-  for (const slot of slots.filter(node => drawn.has(`${index}:${node.id}`))) {
-    const spot = badgeSpot({ x: slot.transform.x, y: slot.transform.y, width: slot.size.width, height: slot.size.height }, true)
-    next = addBadge(next, locale === 'en' ? 'AI illustration' : 'Ilustrasi AI', spot.x, spot.y, font)
-  }
-  return next
+  const label = (id: string) => drawn.has(`${index}:${id}`) ? (locale === 'en' ? 'AI illustration' : 'Ilustrasi AI') : index === 0 ? newsLabel : null
+  return walkNodes(page.children).filter(node => node.id in own).reduce((next, node) => {
+    const text = label(node.id)
+    if (!text) return next
+    const spot = badgeSpot(node.transform)
+    return addBadge(next, text, spot.x, spot.y, font)
+  }, page)
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { templateSet } from '@/content/templates'
-import { addBadge, addSourceLine, badgeSpot, boostPattern, boostScriptText, markOpinion, newsBand, textCardPage } from './boost-layout'
+import { addBadge, addSourceLine, badgeSpot, boostScriptText, markOpinion, textCardPage } from './boost-layout'
 import { walkNodes, type DesignPage } from './design-doc'
 import { planTemplateFill } from './template-fill'
 import { photoSlotIds } from './template-photos'
@@ -32,20 +32,18 @@ describe('textCardPage', () => {
 })
 
 describe('badges', () => {
-  it('puts the credit inside the bottom of the 16:9 band and the label on top, 24 px white', () => {
-    const band = newsBand({ x: 0, y: -120, width: 1080, height: 1350 }, 1350)
-    expect(band).toEqual({ x: 0, y: 0, width: 1080, height: 608 })
-    const spot = badgeSpot(band)
+  it('puts a label in the top-left corner the page shows, in 24 px on one line', () => {
+    const spot = badgeSpot({ x: 0, y: -120 })
+    expect(spot).toEqual({ x: 24, y: 24 })
+    expect(badgeSpot({ x: 72, y: 630 })).toEqual({ x: 96, y: 654 })
     const page = addBadge(set.doc.pages[0], 'Foto: Tias Budiarto/CNBC Indonesia', spot.x, spot.y)
     const text = page.children.at(-1)!
     expect(text.type).toBe('text')
-    expect(text.transform).toMatchObject({ x: 24, y: 548 })
     if (text.type === 'text') {
       expect(text.content[0].runs[0]).toMatchObject({ text: 'Foto: Tias Budiarto/CNBC Indonesia', style: { fontSize: 24 } })
       expect(text.box.width).toBeGreaterThan(34 * 24 * 0.6)
     }
     expect(page.children.at(-2)!.type).toBe('shape')
-    expect(newsBand({ x: 72, y: 630, width: 936, height: 520 }, 1350)).toEqual({ x: 72, y: 630, width: 936, height: 520 })
   })
 })
 
@@ -55,13 +53,6 @@ describe('addSourceLine', () => {
     const line = page.children.at(-1)!
     // The "Ikuti" pill starts at y 1196; the words start at x 72.
     expect(line.transform).toMatchObject({ x: 72, y: 1196 - 40 - 24 })
-  })
-})
-
-describe('boostPattern', () => {
-  it('alternates text and pictures between the cover and the text-only opinion and closing', () => {
-    expect(boostPattern(7, 5)).toEqual(['cover', 'text', 'picture', 'text', 'picture', 'text', 'text'])
-    expect(boostPattern(5, 3)).toEqual(['cover', 'text', 'picture', 'text', 'text'])
   })
 })
 
@@ -90,5 +81,13 @@ describe('boostScriptText', () => {
     const texts = boostScriptText(plan, { [isi.key]: 'Tarif naik.', [cover.key]: 'Kabar KRL' }, script)
     expect(texts[isi.key]).toBe(body)
     expect(texts[cover.key]).toBe('Tarif KRL naik Rp1.000')
+  })
+  it('keeps a hook longer than the cover was measured for whole, up to what its box can shrink', () => {
+    const plan = planTemplateFill(set.doc, 3, { handle: 'warung', brand: 'Warung' })
+    const cover = plan.slots.find(slot => slot.slide === 1 && slot.role === 'judul')!
+    const hook = (length: number) => [{ label: 'Hook', title: 'x'.repeat(length), body: '' }]
+    const fits = Math.floor(cover.max * 1.6)
+    expect(boostScriptText(plan, {}, hook(fits))[cover.key]).toHaveLength(fits)
+    expect(boostScriptText(plan, { [cover.key]: 'Versi pendek' }, hook(fits + 1))[cover.key]).toBe('Versi pendek')
   })
 })

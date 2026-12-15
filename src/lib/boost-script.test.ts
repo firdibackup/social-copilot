@@ -88,3 +88,23 @@ describe('news rules', () => {
     expect(system.content).toContain('TIDAK ada slide pendapat')
   })
 })
+
+describe('hook and pictures', () => {
+  it('asks for five hook candidates, a picture idea per slide and shared colours', () => {
+    const [, user] = buildBoostScriptMessages(story, null)
+    expect(user.content).toContain('5 kandidat di "hook_kandidat"')
+    expect(user.content).toContain('"gambar"')
+    expect(user.content).toContain('"warna"')
+  })
+
+  it('reads them by slide, with an empty idea where the model gave none', () => {
+    const slide = (title: string, gambar?: unknown) => ({ label: 'Fakta', title, body: 'Isi.', gambar })
+    const result = parseBoostAnswer(JSON.stringify({
+      warna: 'deep teal and amber.',
+      slides: [slide('Satu', 'A giant train ticket\n split in two.'), slide('Dua'), slide('Tiga', 7), slide('Empat', 'A coin tower')],
+      caption: '',
+    }), story)
+    expect(result.visuals).toEqual(['A giant train ticket split in two', '', '', 'A coin tower'])
+    expect(result.palette).toBe('deep teal and amber')
+  })
+})

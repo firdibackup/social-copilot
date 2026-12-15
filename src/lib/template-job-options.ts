@@ -37,20 +37,37 @@ export function slotPhotoPrompt(topic: string, slide: Pick<ScriptSlide, 'title' 
   ].join('\n')
 }
 
+/** How a photo slot is drawn: the size the image model is asked for, and where its main object goes. */
+export type SlotShape = 'wide' | 'square' | 'tall'
+export const slotShape = (width: number, height: number): SlotShape => {
+  const ratio = width / Math.max(1, height)
+  return ratio > 1.25 ? 'wide' : ratio > 0.9 ? 'square' : 'tall'
+}
+
+const COMPOSITION: Record<SlotShape, string> = {
+  wide: 'Wide frame. The main object sits in the centre, large but fully inside the frame with a margin around it; the bottom tenth is only plain ground.',
+  square: 'Square frame. The main object sits in the centre, large but fully inside the frame with a margin around it.',
+  tall: 'Tall frame. The main object is large and sits fully in the upper half; the lower part continues as simple, darker ground, because a text card covers it.',
+}
+
 /**
- * A Boost FYP slide's picture: a neutral illustration of the subject, never of the event itself. A news carousel
- * must not show made-up people or scenes that pass for what happened (CEO decision of 15 Dec 2026); the slide says
- * "Ilustrasi AI" on it.
+ * A Boost FYP slide's picture: `visual` is the object or scene the script's writer chose for this slide, `palette` the
+ * colours all slides of the carousel share. Never the event itself: a news carousel must not show made-up people or
+ * scenes that pass for what happened (CEO decision of 15 Dec 2026), and the slide says "Ilustrasi AI" on it.
  */
-export function boostIllustrationPrompt(topic: string, slide: Pick<ScriptSlide, 'title' | 'body'>): string {
-  const subject = [slide.title, slide.body].map(part => part.trim()).filter(Boolean).join('. ')
+export function boostIllustrationPrompt(topic: string, slide: Pick<ScriptSlide, 'title' | 'body'>,
+  { visual = '', palette = '', shape = 'wide' }: { visual?: string; palette?: string; shape?: SlotShape } = {}): string {
+  const says = [slide.title, slide.body].map(part => part.trim()).filter(Boolean).join('. ')
   return [
-    'A clean, neutral editorial illustration for one slide of an Instagram carousel about a news topic.',
-    `What the slide says: ${subject || topic}.`,
+    'The key picture for one slide of a premium news carousel on Instagram. It must stop the scroll and be understood in one second without any text.',
+    visual ? `Scene: ${visual}.` : 'Scene: one concrete everyday object or place that stands for what the slide says.',
+    `What the slide says (for meaning only, never write it in the picture): ${says || topic}.`,
     `The topic: ${topic}.`,
-    'Show the general subject through objects, symbols, places or abstract shapes (for example a phone, a chart, a shop shelf, a city skyline).',
-    'No people, no faces, no hands, no crowds, no public figures. Do not depict or recreate the news event, an accident, a disaster or a crime.',
-    'No text, letters, numbers, logos, flags of real organisations or watermarks.',
-    'Flat or soft 3D illustration style, calm colours, plenty of empty space.',
-  ].join('\n')
+    'Look: high-end editorial 3D render, like a magazine cover. One bold idea, real tactile materials, rich colour, cinematic studio light with deep soft shadows, crisp detail, strong depth.',
+    palette ? `Colours shared by every slide: ${palette}.` : '',
+    COMPOSITION[shape],
+    'The scene fills the frame edge to edge: no white or empty background, no borders, no collage, no split screen.',
+    'No people, faces, hands or crowds, no public figures. Do not depict or recreate the news event, an accident, a disaster or a crime.',
+    'No text, letters, numbers, flags, watermarks, real logos or real app icons: use plain generic shapes instead.',
+  ].filter(Boolean).join('\n')
 }

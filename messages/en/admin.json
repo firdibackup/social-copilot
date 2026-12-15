@@ -267,7 +267,7 @@
     "saving": "Saving…",
     "boost": "Boost FYP",
     "boostNewsPhotos": "Use the news photo on the cover",
-    "boostNewsPhotosHint": "The outlet's own photo (only when its credit is the outlet's), never changed by AI. Turn off to give every Boost cover big text instead.",
+    "boostNewsPhotosHint": "The article's main photo goes on the cover with its credit, and AI extends its background without changing the photo. Agency, stock, social media and uncredited (\"Istimewa\") photos are not used. Turn off to give every Boost cover an AI picture.",
     "saveModelsManualAccess": "Save models & manual access",
     "lastUpdated": "Last updated",
     "default": "Default: {v0}",

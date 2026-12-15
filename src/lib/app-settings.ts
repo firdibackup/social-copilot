@@ -16,7 +16,7 @@ export interface AppSettings {
   textModel: string | null
   imageModel: string | null
   plan: Plan
-  /** "Foto berita" on Boost FYP covers; off, every Boost cover is the big-text one (CEO decision §4). */
+  /** "Foto berita" on Boost FYP covers; off, every Boost cover is an AI picture (owner, 15 Dec 2026). */
   boostNewsPhotos: boolean
   updatedAt: Date | null
 }
