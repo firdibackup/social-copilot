@@ -68,8 +68,10 @@ function parseChoice(raw: string | null): DesignChoice {
 export function useDesignChoice(): [DesignChoice, (patch: Partial<DesignChoice>) => void] {
   const raw = useSyncExternalStore(subscribe, () => readStored(CHOICE_KEY), () => null)
   const choice = useMemo(() => parseChoice(raw), [raw])
-  return [choice, (patch) => writeStored(CHOICE_KEY, JSON.stringify({ ...choice, ...patch }))]
+  return [choice, patchChoice]
 }
+/** Onto what is stored now, not what was rendered: while the page hydrates that is still the server's default. */
+const patchChoice = (patch: Partial<DesignChoice>) => writeStored(CHOICE_KEY, JSON.stringify({ ...parseChoice(readStored(CHOICE_KEY)), ...patch }))
 
 /** The set the account's last template draft used, so the next Biar AI pilih can take the other of the pair. */
 export function useLastTemplate(scope: string): string | null {

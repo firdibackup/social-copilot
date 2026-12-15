@@ -281,13 +281,12 @@ export function ContentEditor({
   const [design, setDesign] = useDesignChoice()
   const lastTemplate = useLastTemplate(scope)
   // Boost FYP: an idea made from a trend opens as a news template (AI's pick) that the worker writes from the article.
+  // Once per opening, whatever was stored: the choice after that is the owner's.
   const boost = post === null && Boolean(idea?.trendId)
-  const boostOpened = useRef<string | null>(null)
+  const boostId = boost ? idea?.id : undefined
   useEffect(() => {
-    if (!boost || !idea || boostOpened.current === idea.id) return
-    boostOpened.current = idea.id
-    if (design.mode !== 'template' || design.slug !== AUTO_TEMPLATE) setDesign({ mode: 'template', slug: AUTO_TEMPLATE })
-  }, [boost, idea, design.mode, design.slug, setDesign])
+    if (boostId) setDesign({ mode: 'template', slug: AUTO_TEMPLATE })
+  }, [boostId, setDesign])
   const tint = useMemo(() => brandTint(brandColors), [brandColors])
   // A new Instagram post is drawn from a Carousely template unless the owner chose Desain AI.
   const templateMode = showAcuan && design.mode === 'template'
@@ -819,7 +818,7 @@ export function ContentEditor({
           ))}
         </select>
       </label>
-      <AcuanChip label={designText('chip')} summary={design.mode === 'ai' ? `${designText('ai.label')} · ${acuanSummary}` : designText('chipTemplate', { name: design.slug === AUTO_TEMPLATE ? designText('auto') : template.name[locale === 'en' ? 'en' : 'id'] })} className="lg:hidden" tour="desain">{designPanel}</AcuanChip>
+      <AcuanChip label={designText('chip')} summary={design.mode === 'ai' ? `${designText('ai.label')} · ${acuanSummary}` : designText('chipTemplate', { name: design.slug === AUTO_TEMPLATE ? designText('auto') : template.name[locale === 'en' ? 'en' : 'id'] })} className="lg:hidden" tour="desain" summaryTour={design.mode === 'template' ? 'desain-template' : undefined}>{designPanel}</AcuanChip>
       <label
         data-tour="kepadatan"
         className={CHIP}
