@@ -423,7 +423,7 @@
     "steps": [
       {
         "title": "Buka halaman Buat",
-        "body": "Klik **Buat** di menu kiri. Panel **Acuan desain** ada di samping editor. Di layar kecil, panel ini berbentuk label **Acuan:** yang bisa diketuk.",
+        "body": "Klik **Buat** di menu kiri, lalu pilih **Desain AI** di panel **Desain**. Panel **Acuan desain** muncul di bawahnya. Di layar kecil, ketuk dulu label **Desain:** di kotak topik.",
         "image": "pilih-acuan-di-buat/1.png",
         "alt": "Panel Acuan desain di halaman Buat ditandai"
       },
@@ -509,8 +509,8 @@
         "alt": "Skrip slide dengan label Hook, Isi, dan CTA ditandai"
       },
       {
-        "title": "Pilih Acuan desain",
-        "body": "Lihat panel **Acuan desain** di samping dan pastikan acuannya sesuai. Lihat artikel *Memilih Acuan di halaman Buat* kalau perlu.",
+        "title": "Pilih desain",
+        "body": "Di panel **Desain**, pilih **Template Carousely** (hemat kuota, cocok untuk mulai) atau **Desain AI** (tiap slide digambar dari nol). Bingung? Biarkan di **Biar AI pilih**. Untuk Desain AI, kamu bisa menentukan acuannya, lihat artikel *Memilih Acuan di halaman Buat*.",
         "image": "cari-ide-dan-skrip/5.png",
         "alt": "Panel Acuan desain ditandai"
       },

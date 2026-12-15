@@ -163,18 +163,20 @@
       {
         "target": "acuan",
         "title": "Panel Acuan",
-        "body": "Di halaman **Buat**, acuan untuk post baru diatur di panel ini."
+        "body": "Di halaman **Buat**, pilih **Desain AI** dulu. Panel acuan muncul di bawahnya.",
+        "fallback": "desain"
       },
       {
         "target": "acuan-galeri",
         "title": "Galeri template",
         "body": "Belum punya contoh? Pilih dari **Galeri template Carousely**: paket cover, isi, dan CTA.",
-        "fallback": "acuan"
+        "fallback": "desain"
       },
       {
         "target": "acuan-cara",
         "title": "Lebih dari satu acuan",
-        "body": "Pilih beberapa acuan, lalu atur **Cara memakai**: acak, bergiliran, atau satu saja."
+        "body": "Pilih beberapa acuan, lalu atur **Cara memakai**: acak, bergiliran, atau satu saja.",
+        "fallback": "desain"
       },
       {
         "target": "",
@@ -191,18 +193,20 @@
       {
         "target": "acuan",
         "title": "The reference panel",
-        "body": "On **Create**, this panel sets the references for new posts."
+        "body": "On **Create**, choose **AI design** first. The reference panel shows below it.",
+        "fallback": "desain"
       },
       {
         "target": "acuan-galeri",
         "title": "Template gallery",
         "body": "No example yet? Pick one from the **Carousely template gallery**: packs of cover, content and CTA.",
-        "fallback": "acuan"
+        "fallback": "desain"
       },
       {
         "target": "acuan-cara",
         "title": "More than one",
-        "body": "Pick several, then choose **How to use them**: random, in turn, or just one."
+        "body": "Pick several, then choose **How to use them**: random, in turn, or just one.",
+        "fallback": "desain"
       },
       {
         "target": "",
@@ -272,32 +276,34 @@
     "page": "/buat?baru=1",
     "id": [
       {
-        "target": "acuan",
+        "target": "desain",
         "title": "Acuan untuk post baru",
-        "body": "Panel ini menentukan gaya desain post yang akan kamu buat."
+        "body": "Acuan dipakai untuk **Desain AI**. Pilih **Desain AI** di sini, lalu panel acuannya muncul di bawahnya.",
+        "fallback": ""
       },
       {
         "target": "acuan-instagram",
         "title": "Desain dari Instagram-mu",
         "body": "Kartu **Instagram-mu** menampilkan desain carousel yang diambil dari akun Instagram yang terhubung. Ketuk kartunya untuk **Pakai** atau melepasnya. Kalau dilepas, kartunya tetap di sini dan bisa dipakai lagi kapan saja.",
-        "fallback": "acuan"
+        "fallback": "desain"
       },
       {
         "target": "acuan-galeri",
         "title": "Cari dari galeri",
         "body": "Buka **Galeri template Carousely**, cari dengan **Cari template**, lalu pilih paket.",
-        "fallback": "acuan"
+        "fallback": "desain"
       },
       {
         "target": "acuan-tambah",
         "title": "Tambah acuanmu sendiri",
         "body": "Unggah gambar, potong dari grid, atau ambil dari akun Instagram lain. Desain dari Instagram-mu sudah ada di kartu **Instagram-mu**.",
-        "fallback": "acuan"
+        "fallback": "desain"
       },
       {
         "target": "acuan-cara",
         "title": "Cara memakai",
-        "body": "Kalau memilih beberapa acuan, tentukan dipakai acak, bergiliran, atau satu saja."
+        "body": "Kalau memilih beberapa acuan, tentukan dipakai acak, bergiliran, atau satu saja.",
+        "fallback": "desain"
       },
       {
         "target": "topik",
@@ -307,32 +313,34 @@
     ],
     "en": [
       {
-        "target": "acuan",
+        "target": "desain",
         "title": "References for new posts",
-        "body": "This panel sets the design style of the post you're about to make."
+        "body": "References are for **AI design**. Choose **AI design** here, and the reference panel shows below it.",
+        "fallback": ""
       },
       {
         "target": "acuan-instagram",
         "title": "Designs from your Instagram",
         "body": "The **Your Instagram** card shows the carousel designs taken from your connected Instagram account. Tap the card to **Use** it or leave it out. When left out, the card stays here so you can use it again any time.",
-        "fallback": "acuan"
+        "fallback": "desain"
       },
       {
         "target": "acuan-galeri",
         "title": "Browse the gallery",
         "body": "Open the **Carousely template gallery**, use **Search templates**, then pick a pack.",
-        "fallback": "acuan"
+        "fallback": "desain"
       },
       {
         "target": "acuan-tambah",
         "title": "Add your own",
         "body": "Upload images, cut them from a grid, or take them from another Instagram account. Designs from your own Instagram are already on the **Your Instagram** card.",
-        "fallback": "acuan"
+        "fallback": "desain"
       },
       {
         "target": "acuan-cara",
         "title": "How to use them",
-        "body": "With several references, choose random, in turn, or just one."
+        "body": "With several references, choose random, in turn, or just one.",
+        "fallback": "desain"
       },
       {
         "target": "topik",
@@ -361,9 +369,9 @@
         "fallback": "konten-baru"
       },
       {
-        "target": "acuan",
-        "title": "Pilih Acuan desain",
-        "body": "Atur gaya desainnya sebelum membuat gambar.",
+        "target": "desain",
+        "title": "Pilih desain",
+        "body": "**Template Carousely** paling gampang untuk mulai. **Desain AI** menggambar tiap slide dari nol.",
         "fallback": ""
       },
       {
@@ -390,9 +398,9 @@
         "fallback": "konten-baru"
       },
       {
-        "target": "acuan",
-        "title": "Choose a design reference",
-        "body": "Set the design style before making the images.",
+        "target": "desain",
+        "title": "Pick a design",
+        "body": "**Carousely template** is the easiest start. **AI design** draws every slide from scratch.",
         "fallback": ""
       },
       {

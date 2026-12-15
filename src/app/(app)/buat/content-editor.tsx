@@ -819,7 +819,7 @@ export function ContentEditor({
           ))}
         </select>
       </label>
-      <AcuanChip label={designText('chip')} summary={design.mode === 'ai' ? `${designText('ai.label')} · ${acuanSummary}` : designText('chipTemplate', { name: design.slug === AUTO_TEMPLATE ? designText('auto') : template.name[locale === 'en' ? 'en' : 'id'] })} className="lg:hidden" tour="acuan">{designPanel}</AcuanChip>
+      <AcuanChip label={designText('chip')} summary={design.mode === 'ai' ? `${designText('ai.label')} · ${acuanSummary}` : designText('chipTemplate', { name: design.slug === AUTO_TEMPLATE ? designText('auto') : template.name[locale === 'en' ? 'en' : 'id'] })} className="lg:hidden" tour="desain">{designPanel}</AcuanChip>
       <label
         data-tour="kepadatan"
         className={CHIP}
@@ -900,7 +900,7 @@ export function ContentEditor({
   // after it with the old photo list and drop the new image.
   const captionLocked = locked || busy !== null
   const captionArea = post ? (
-    <div className="space-y-1">
+    <div data-tour="caption" className="space-y-1">
       <p className="text-[13px] font-semibold text-ink">{username}</p>
       <textarea
         value={caption}

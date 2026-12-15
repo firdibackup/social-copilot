@@ -180,7 +180,7 @@ export function Composer({
           <span className="text-xs text-ink-muted">{t('message8')}</span>
         </div>
       )}
-      <div className="max-h-[30vh] overflow-y-auto md:max-h-[40vh] overscroll-contain [scrollbar-width:thin]">
+      <div data-tour="tulis-topik" className="max-h-[30vh] overflow-y-auto md:max-h-[40vh] overscroll-contain [scrollbar-width:thin]">
         <div className="relative">
           {/* Sizes the box to its text, also in browsers without field-sizing, and shows the formatted text. */}
           <div
@@ -238,6 +238,7 @@ export function Composer({
           {busy ? (busyLabel ?? t('message11')) : idle}
         </span>
         {busy && onCancel ? <CancelGenerationButton onClick={onCancel} pending={cancelling} /> : <button
+          data-tour="tombol-buat"
           type="button"
           onClick={() => void send()}
           disabled={!canSend}

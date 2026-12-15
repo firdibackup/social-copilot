@@ -423,7 +423,7 @@
     "steps": [
       {
         "title": "Open the Create page",
-        "body": "Click **Create** in the left menu. The **Design reference** panel sits beside the editor. On a small screen it is a **Reference:** chip you can tap.",
+        "body": "Click **Create** in the left menu, then choose **AI design** in the **Design** panel. The **Design reference** panel shows below it. On a small screen, tap the **Design:** chip in the topic box first.",
         "image": "pilih-acuan-di-buat/1.png",
         "alt": "Design reference panel on the Create page highlighted"
       },
@@ -509,8 +509,8 @@
         "alt": "Slide script with Hook, Body and CTA labels highlighted"
       },
       {
-        "title": "Choose a design reference",
-        "body": "Look at the **Design reference** panel beside it and make sure the reference fits. See the article *Choose a reference on the Create page* if needed.",
+        "title": "Pick a design",
+        "body": "In the **Design** panel, choose **Carousely template** (uses less quota, good to start with) or **AI design** (every slide drawn from scratch). Not sure? Leave it on **Let AI pick**. With AI design you can set the reference, see the article *Choose a reference on the Create page*.",
         "image": "cari-ide-dan-skrip/5.png",
         "alt": "Design reference panel highlighted"
       },

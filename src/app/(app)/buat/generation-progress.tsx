@@ -49,7 +49,7 @@ export function GenerationProgress({ phase, done = 0, total = 0, note, footer, c
   const count = phase !== 'writing' && total > 1 ? `${Math.min(done + 1, total)}/${total}` : null
 
   return (
-    <div className={`absolute inset-0 flex flex-col bg-bg text-left [container-type:size] ${roomy ? 'px-11' : 'px-6'} pt-5 pb-4`}>
+    <div data-tour="sedang-dibuat" className={`absolute inset-0 flex flex-col bg-bg text-left [container-type:size] ${roomy ? 'px-11' : 'px-6'} pt-5 pb-4`}>
       {corner && <div className="absolute top-2.5 right-2.5 z-10">{corner}</div>}
       <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4">
         {/* A short card (1:1) drops the logo, so every step stays readable. */}

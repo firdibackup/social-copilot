@@ -1,206 +1,323 @@
 {
-  "buat-konten": {
+  "buat-carousel": {
     "page": "/buat?baru=1",
+    "bare": true,
     "title": {
       "id": "Kenali halaman Buat",
       "en": "Get to know the Create page"
     },
     "id": [
       {
-        "target": "",
-        "title": "Selamat datang di Buat",
-        "body": "Di sini kamu membuat konten carousel dari nol: cari ide, tulis topik, atur teks dan logo, pilih platform, lalu rapikan desainnya. Ikuti langkahnya satu per satu."
+        "target": "tulis-topik",
+        "title": "Mulai dari satu topik",
+        "body": "Satu kalimat sudah cukup. Contoh: **3 cara menyeduh kopi di rumah**. AI yang menyusun isi tiap slide.",
+        "fallback": "topik"
       },
       {
-        "target": "cari-ide",
-        "title": "Belum punya ide? Cari ide",
-        "body": "Klik **Cari ide** untuk mendapat beberapa ide konten yang cocok dengan brand-mu. Pilih satu, Carousely menyiapkan skripnya.",
-        "image": "tur-buat-konten/cari-ide.png",
-        "alt": "Daftar ide konten dari tombol Cari ide"
+        "target": "desain",
+        "title": "Pilih cara desainnya",
+        "body": "**Template Carousely** lebih hemat dan paling gampang untuk mulai. **Desain AI** menggambar tiap slide dari nol.",
+        "fallback": ""
+      },
+      {
+        "target": "desain-template",
+        "title": "Bingung pilih template?",
+        "body": "Biarkan di **Biar AI pilih**. AI memilihkan yang cocok dengan topikmu.",
+        "fallback": "desain"
+      },
+      {
+        "target": "tombol-buat",
+        "title": "Tekan Buat carousel",
+        "body": "Slide dan caption dibuat sekaligus. Tulisan di tombol menunjukkan kuota yang dipakai, atau sisa konten gratismu.",
+        "fallback": "topik"
+      },
+      {
+        "target": "pratinjau",
+        "title": "Hasilnya muncul di sini",
+        "body": "Baca dulu, lalu jadwalkan. Sekarang giliranmu: tulis satu topik. Tur ini bisa diulang dari ikon kompas di atas.",
+        "fallback": ""
+      }
+    ],
+    "en": [
+      {
+        "target": "tulis-topik",
+        "title": "Start with one topic",
+        "body": "One sentence is enough. Example: **3 ways to brew coffee at home**. The AI writes what goes on each slide.",
+        "fallback": "topik"
+      },
+      {
+        "target": "desain",
+        "title": "Pick how it is designed",
+        "body": "**Carousely template** uses less quota and is the easiest start. **AI design** draws every slide from scratch.",
+        "fallback": ""
+      },
+      {
+        "target": "desain-template",
+        "title": "Not sure which template?",
+        "body": "Leave it on **Let AI pick**. The AI chooses one that fits your topic.",
+        "fallback": "desain"
+      },
+      {
+        "target": "tombol-buat",
+        "title": "Press Create carousel",
+        "body": "Slides and caption are made together. The button shows the quota it uses, or how many free posts you have left.",
+        "fallback": "topik"
+      },
+      {
+        "target": "pratinjau",
+        "title": "Your result shows up here",
+        "body": "Read it first, then schedule it. Your turn: write one topic. Replay this tour from the compass icon at the top.",
+        "fallback": ""
+      }
+    ]
+  },
+  "hasil-carousel": {
+    "page": "/buat",
+    "needs": "edit-desain",
+    "title": {
+      "id": "Cek dan jadwalkan carousel",
+      "en": "Check and schedule a carousel"
+    },
+    "after": "sedang-dibuat",
+    "id": [
+      {
+        "target": "slide",
+        "title": "Baca setiap slide",
+        "body": "Pindah slide dengan panah di samping gambar. Cek angka, harga, dan nama. Slide yang tidak perlu bisa dihapus lewat ikon tempat sampah.",
+        "fallback": ""
+      },
+      {
+        "target": "edit-desain",
+        "title": "Ganti teks atau foto",
+        "body": "Klik ikon pensil ini untuk membuka editor, lalu klik bagian slide yang mau diubah.",
+        "fallback": "pratinjau"
       },
       {
         "target": "topik",
-        "title": "Konten baru: tulis apa saja",
-        "body": "Tulis topik, instruksi, atau poin yang kamu mau, sepanjang apa pun. Mau pakai foto atau tangkapan layar? **Tempel** gambar dengan Ctrl/⌘+V di kolom ini, atau klik ikon gambar.",
-        "image": "tur-buat-konten/tempel-gambar.png",
-        "alt": "Kolom topik berisi instruksi dan gambar yang ditempel"
+        "title": "Atau minta AI yang mengubah",
+        "body": "Pilih **Slide** atau **Caption**, tulis maumu, lalu kirim. Contoh: **buat judulnya lebih pendek**. Cara ini memakai kuota.",
+        "fallback": ""
       },
       {
-        "target": "kepadatan",
-        "title": "Atur banyaknya teks",
-        "body": "Pilih **Teks** sesuai isi konten: **Padat** untuk kalimat pendek, **Ringkas**, **Seimbang**, sampai **Lengkap** untuk penjelasan yang lebih panjang.",
-        "image": "tur-buat-konten/kepadatan.png",
-        "alt": "Pilihan Teks: Padat, Ringkas, Seimbang, Lengkap"
-      },
-      {
-        "target": "logo",
-        "title": "Pakai logo atau tidak",
-        "body": "Centang **Logo** supaya logo brand ikut di desain, atau kosongkan kalau tidak perlu. Pilihan ini muncul setelah kamu mengunggah logo di **Brand**.",
-        "image": "tur-buat-konten/logo.png",
-        "alt": "Kotak centang Logo di samping pilihan Teks"
-      },
-      {
-        "target": "platform",
-        "title": "Instagram dan Threads punya ide sendiri",
-        "body": "Carousel Instagram dan utas Threads bisa punya ide masing-masing. Klik **Post Threads baru** untuk menulis utas tersendiri, atau tulis versi Threads di dalam post Instagram. Threads harus sudah terhubung di **Pengaturan**.",
-        "image": "tur-buat-konten/platform.png",
-        "alt": "Tab Instagram dan Threads di atas pratinjau"
+        "target": "caption",
+        "title": "Rapikan caption",
+        "body": "Caption sudah ditulis AI. Klik teksnya untuk mengubahnya sendiri. Perubahanmu tersimpan otomatis.",
+        "fallback": "pratinjau"
       },
       {
         "target": "pilih-platform",
-        "title": "Terbit di mana saja, termasuk Story",
-        "body": "Setelah kamu membuka sebuah konten, tombol **Pilih platform** muncul. Nyalakan **Instagram**, **Threads**, dan **Bagikan juga ke Story**, lalu semuanya terbit bersamaan. Story memakai slide pertama dan tidak bisa berisi link.",
+        "title": "Pilih tempat terbit",
+        "body": "Nyalakan **Instagram**, **Threads**, atau **Story** di sini. Akunnya harus sudah terhubung di **Pengaturan**.",
         "image": "tur-buat-konten/terbit.png",
         "alt": "Jendela Pilih platform dengan Instagram, Story, dan Threads",
         "fallback": "pratinjau"
       },
       {
-        "target": "edit-desain",
-        "title": "Edit desain",
-        "body": "Di samping slide ada ikon **Edit desain** untuk membuka editor: ganti teks, warna, gambar, dan posisi. Ikonnya muncul setelah slide jadi; sebelum itu, gambar ini menunjukkan letaknya.",
-        "image": "tur-buat-konten/edit-desain.png",
-        "alt": "Ikon Edit desain di samping slide",
+        "target": "jadwalkan",
+        "title": "Jadwalkan atau terbitkan",
+        "body": "Tekan **Jadwalkan** untuk memilih waktu tayang. Di jendela yang sama ada **Terbitkan sekarang**. Yang belum selesai tersimpan di **Draft & konten**.",
         "fallback": "pratinjau"
-      },
-      {
-        "target": "",
-        "title": "Mau ubah teks di gambar? Pisahkan dulu",
-        "body": "Teks di slide harus **dipisahkan** dari gambarnya dulu supaya bisa diklik dan diedit. Carousely biasanya melakukannya otomatis setelah konten dibuat. Kalau teks belum bisa diklik, buka **Edit desain** lalu klik **Pisah ajaib** di panel kanan.",
-        "image": "tur-buat-konten/pisah-ajaib.png",
-        "alt": "Tombol Pisah ajaib di panel kanan editor"
-      },
-      {
-        "target": "acuan",
-        "title": "Acuan: contoh gaya desain",
-        "body": "Acuan adalah contoh desain yang ditiru gayanya. Semua acuanmu tampil di panel ini: ketuk kartu untuk **Pakai** atau melepasnya. Tambah dari **Galeri template Carousely**, **unggah** gambar sendiri, **grid** feed, atau akun Instagram lain.",
-        "image": "tur-buat-konten/acuan.png",
-        "alt": "Panel Acuan desain dengan pilihan unggah, grid, akun Instagram, dan galeri template"
-      },
-      {
-        "target": "acuan-instagram",
-        "title": "Desain dari Instagram-mu",
-        "body": "Kartu **Instagram-mu** menampilkan desain carousel yang diambil dari akun Instagram yang terhubung. Ketuk kartunya untuk **Pakai** atau melepasnya. Kalau dilepas, kartunya tetap di sini dan bisa dipakai lagi kapan saja.",
-        "fallback": "acuan"
-      },
-      {
-        "target": "acuan-galeri",
-        "title": "Saran: mulai dari 1 template",
-        "body": "Paling mudah, buka **Galeri template Carousely** dan pilih **satu** template saja. Hasilnya konsisten. Kalau memakai beberapa acuan, atur **Cara memakai** ke **Satu saja**.",
-        "image": "tur-buat-konten/acuan-galeri.png",
-        "alt": "Galeri template Carousely",
-        "fallback": "acuan"
-      },
-      {
-        "target": "acuan-tambah",
-        "title": "Dari grid feed",
-        "body": "Punya feed yang rapi seperti ini? Unggah tangkapan layar **grid**-nya lewat **Unggah, grid, atau akun lain**, lalu pilih **Dari grid**. Carousely memotongnya jadi beberapa acuan, dan kamu tinggal memberi label Cover, Isi, atau CTA.",
-        "image": "tur-buat-konten/grid.png",
-        "alt": "Contoh grid feed Instagram 3 kali 3",
-        "fallback": "acuan"
-      },
-      {
-        "target": "",
-        "title": "Siap membuat",
-        "body": "Kirim topikmu, periksa hasilnya, lalu **Jadwalkan** atau terbitkan. Tur ini bisa diulang kapan saja dari ikon kompas di kanan atas."
       }
     ],
     "en": [
       {
-        "target": "",
-        "title": "Welcome to Create",
-        "body": "This is where you make a carousel from scratch: find an idea, write a topic, set the text and logo, pick platforms, then polish the design. Follow along step by step."
+        "target": "slide",
+        "title": "Read every slide",
+        "body": "Move between slides with the arrows beside the picture. Check numbers, prices and names. Remove a slide you don't need with the bin icon.",
+        "fallback": ""
       },
       {
-        "target": "cari-ide",
-        "title": "No idea yet? Find ideas",
-        "body": "Click **Find ideas** for a few content ideas that fit your brand. Pick one and Carousely prepares the script.",
-        "image": "tur-buat-konten/cari-ide.png",
-        "alt": "Content ideas from the Find ideas button"
+        "target": "edit-desain",
+        "title": "Change text or a photo",
+        "body": "Click this pencil icon to open the editor, then click the part of the slide you want to change.",
+        "fallback": "pratinjau"
       },
       {
         "target": "topik",
-        "title": "New content: write anything",
-        "body": "Write a topic, instructions, or the points you want, any length. Want a photo or screenshot in it? **Paste** an image with Ctrl/⌘+V in this box, or click the image icon.",
-        "image": "tur-buat-konten/tempel-gambar.png",
-        "alt": "The topic box with instructions and a pasted image"
+        "title": "Or ask the AI to change it",
+        "body": "Choose **Slide** or **Caption**, write what you want, then send. Example: **make the headline shorter**. This uses quota.",
+        "fallback": ""
       },
       {
-        "target": "kepadatan",
-        "title": "Set how much text",
-        "body": "Pick **Text** to fit the content: **Compact** for short lines, **Concise**, **Balanced**, up to **Detailed** for longer explanations.",
-        "image": "tur-buat-konten/kepadatan.png",
-        "alt": "Text options: Compact, Concise, Balanced, Detailed"
-      },
-      {
-        "target": "logo",
-        "title": "Logo or no logo",
-        "body": "Tick **Logo** to put your brand logo on the design, or leave it off. This appears once you upload a logo in **Brand**.",
-        "image": "tur-buat-konten/logo.png",
-        "alt": "The Logo checkbox next to the Text option"
-      },
-      {
-        "target": "platform",
-        "title": "Instagram and Threads can have their own ideas",
-        "body": "An Instagram carousel and a Threads thread can each have its own idea. Click **New Threads post** to write a thread by itself, or write a Threads version inside an Instagram post. Threads must be connected in **Settings**.",
-        "image": "tur-buat-konten/platform.png",
-        "alt": "Instagram and Threads tabs above the preview"
+        "target": "caption",
+        "title": "Tidy up the caption",
+        "body": "The AI already wrote a caption. Click the text to change it yourself. Your changes save on their own.",
+        "fallback": "pratinjau"
       },
       {
         "target": "pilih-platform",
-        "title": "Publish anywhere, Story included",
-        "body": "Once you open a post, the **Choose platforms** button appears. Turn on **Instagram**, **Threads** and **Also share to Story**, and they publish together. Story uses the first slide and cannot carry a link.",
+        "title": "Choose where it goes",
+        "body": "Turn on **Instagram**, **Threads** or **Story** here. The account must already be connected in **Settings**.",
         "image": "tur-buat-konten/terbit.png",
         "alt": "The Choose platforms window with Instagram, Story and Threads",
         "fallback": "pratinjau"
       },
       {
-        "target": "edit-desain",
-        "title": "Edit design",
-        "body": "Next to a slide is the **Edit design** icon, which opens the editor: change text, colors, pictures and positions. The icon shows once the slides are ready; until then, this picture shows where it is.",
-        "image": "tur-buat-konten/edit-desain.png",
-        "alt": "The Edit design icon next to a slide",
+        "target": "jadwalkan",
+        "title": "Schedule or publish",
+        "body": "Press **Schedule** to pick a time. **Publish now** is in the same window. Anything unfinished stays in your **Drafts & content**.",
         "fallback": "pratinjau"
+      }
+    ]
+  },
+  "buat-lanjutan": {
+    "page": "/buat?baru=1",
+    "title": {
+      "id": "Buat: fitur lanjutan",
+      "en": "Create: advanced features"
+    },
+    "id": [
+      {
+        "target": "kepadatan",
+        "title": "Atur banyaknya teks",
+        "body": "Pilih **Teks** sesuai isi kontenmu, dari **Padat** untuk kalimat pendek sampai **Lengkap** untuk penjelasan panjang."
       },
       {
-        "target": "",
-        "title": "Want to change text in the picture? Split it first",
-        "body": "Slide text must be **split** from the picture before you can click and edit it. Carousely usually does this on its own after making the content. If the text still can't be clicked, open **Edit design** and click **Magic split** in the right panel.",
-        "image": "tur-buat-konten/pisah-ajaib.png",
-        "alt": "The Magic split button in the editor's right panel"
+        "target": "logo",
+        "title": "Pakai logo atau tidak",
+        "body": "Centang **Logo** supaya logo brand ikut di desain. Kosongkan kalau tidak perlu."
+      },
+      {
+        "target": "platform",
+        "title": "Threads punya editor sendiri",
+        "body": "Pindah ke **Threads** untuk menulis utas. Akunnya harus sudah terhubung di **Pengaturan**."
       },
       {
         "target": "acuan",
-        "title": "References: style examples",
-        "body": "A reference is a design whose style gets copied. All your references show in this panel: tap a card to **Use** it or leave it out. Add more from the **Carousely template gallery**, an **upload** of your own, a feed **grid**, or another Instagram account.",
-        "image": "tur-buat-konten/acuan.png",
-        "alt": "The Design references panel with upload, grid, Instagram account and template gallery"
-      },
-      {
-        "target": "acuan-instagram",
-        "title": "Designs from your Instagram",
-        "body": "The **Your Instagram** card shows the carousel designs taken from your connected Instagram account. Tap the card to **Use** it or leave it out. When left out, the card stays here so you can use it again any time.",
-        "fallback": "acuan"
-      },
-      {
-        "target": "acuan-galeri",
-        "title": "Tip: start with 1 template",
-        "body": "The easiest start: open the **Carousely template gallery** and pick **one** template. The results stay consistent. With several references, set **How to use them** to **Just one**.",
-        "image": "tur-buat-konten/acuan-galeri.png",
-        "alt": "The Carousely template gallery",
-        "fallback": "acuan"
-      },
-      {
-        "target": "acuan-tambah",
-        "title": "From a feed grid",
-        "body": "Have a tidy feed like this? Upload a screenshot of the **grid** with **Upload, grid or another account**, then choose **From grid**. Carousely cuts it into several references, and you label each one Cover, Content or CTA.",
-        "image": "tur-buat-konten/grid.png",
-        "alt": "An example 3 by 3 Instagram feed grid",
-        "fallback": "acuan"
+        "title": "Tiru gaya desain lain",
+        "body": "Di **Desain AI**, pilih contoh desain yang gayanya mau ditiru. Ambil dari galeri, unggah gambar, atau pakai desain Instagram-mu.",
+        "fallback": "desain"
       },
       {
         "target": "",
-        "title": "Ready to create",
-        "body": "Send your topic, check the result, then **Schedule** or publish it. Replay this tour any time from the compass icon at the top right."
+        "title": "Teks di gambar belum bisa diklik?",
+        "body": "Setelah slide jadi, buka **Edit desain**, lalu klik **Pisah ajaib** di panel kanan. Teksnya terpisah dari gambar dan bisa diubah."
+      }
+    ],
+    "en": [
+      {
+        "target": "kepadatan",
+        "title": "Set how much text",
+        "body": "Pick **Text** to fit your content, from **Compact** for short lines to **Detailed** for longer explanations."
+      },
+      {
+        "target": "logo",
+        "title": "Logo or no logo",
+        "body": "Tick **Logo** to put your brand logo on the design. Leave it off if you don't need it."
+      },
+      {
+        "target": "platform",
+        "title": "Threads has its own editor",
+        "body": "Switch to **Threads** to write a thread. The account must already be connected in **Settings**."
+      },
+      {
+        "target": "acuan",
+        "title": "Copy the style of another design",
+        "body": "In **AI design**, choose an example whose style you want. Take one from the gallery, upload a picture, or use your Instagram designs.",
+        "fallback": "desain"
+      },
+      {
+        "target": "",
+        "title": "Can't click the text in a picture?",
+        "body": "Once the slides are ready, open **Edit design** and click **Magic split** in the right panel. The text comes off the picture and can be changed."
+      }
+    ]
+  },
+  "boost-di-buat": {
+    "page": "/buat",
+    "needs": "boost-berita",
+    "unlisted": true,
+    "title": {
+      "id": "Boost FYP di halaman Buat",
+      "en": "Boost FYP on the Create page"
+    },
+    "id": [
+      {
+        "target": "boost-berita",
+        "title": "Beritanya sudah masuk",
+        "body": "Ini berita yang tadi kamu pilih. Klik **Sumber** kalau mau membaca lengkapnya.",
+        "fallback": ""
+      },
+      {
+        "target": "tombol-buat",
+        "title": "Tinggal tekan satu tombol",
+        "body": "Topiknya sudah terisi. Tekan **Buat carousel**, lalu AI membaca beritanya, menulis slide, dan menyiapkan gambarnya.",
+        "fallback": "topik"
+      },
+      {
+        "target": "",
+        "title": "Satu hal sebelum posting",
+        "body": "Baca slide **Menurut kami**. Itu draf pendapat dari AI, jadi sesuaikan dulu dengan pendapatmu."
+      }
+    ],
+    "en": [
+      {
+        "target": "boost-berita",
+        "title": "Your story is here",
+        "body": "This is the story you just picked. Click **Source** to read it in full.",
+        "fallback": ""
+      },
+      {
+        "target": "tombol-buat",
+        "title": "Just press one button",
+        "body": "The topic is filled in. Press **Create carousel** and the AI reads the story, writes the slides and prepares the pictures.",
+        "fallback": "topik"
+      },
+      {
+        "target": "",
+        "title": "One thing before you post",
+        "body": "Read the **Our take** slide. It is an opinion drafted by the AI, so change it to what you really think."
+      }
+    ]
+  },
+  "kenali-boost": {
+    "page": "/boost",
+    "title": {
+      "id": "Kenali Boost FYP",
+      "en": "Get to know Boost FYP"
+    },
+    "id": [
+      {
+        "target": "boost-tab",
+        "title": "Ada 3 bagian",
+        "body": "**Tren Hari Ini** berisi berita terbaru. **Momen Jualan** berisi hari besar dan tanggal promo. **Disimpan** berisi ide milikmu.",
+        "fallback": ""
+      },
+      {
+        "target": "boost-kartu",
+        "title": "Baca kartunya",
+        "body": "Angka **Cocok** menunjukkan seberapa pas beritanya untuk usaha. **Ide untuk usahamu** memberi saran cara membahasnya.",
+        "reveal": "boost-tab-trends",
+        "fallback": ""
+      },
+      {
+        "target": "boost-tombol",
+        "title": "Suka satu berita? Tekan ini",
+        "body": "**Boost jadi carousel** membuka halaman Buat dengan topik yang sudah terisi. Kuota baru terpakai setelah kamu menekan **Buat carousel** di sana.",
+        "reveal": "boost-tab-trends",
+        "fallback": ""
+      }
+    ],
+    "en": [
+      {
+        "target": "boost-tab",
+        "title": "There are 3 parts",
+        "body": "**Today's Trends** has the latest news. **Sales Moments** has holidays and promo dates. **Saved** has your own ideas.",
+        "fallback": ""
+      },
+      {
+        "target": "boost-kartu",
+        "title": "Read a card",
+        "body": "The **Fit** number shows how well the story suits a business. **Idea for your business** suggests how to talk about it.",
+        "reveal": "boost-tab-trends",
+        "fallback": ""
+      },
+      {
+        "target": "boost-tombol",
+        "title": "Like a story? Press this",
+        "body": "**Boost into a carousel** opens the Create page with the topic filled in. Quota is only used once you press **Create carousel** there.",
+        "reveal": "boost-tab-trends",
+        "fallback": ""
       }
     ]
   },

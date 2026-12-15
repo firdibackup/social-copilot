@@ -25,7 +25,7 @@ export function BoostStory({ story }: { story: Story }) {
   const t = useTranslations('editor.design')
   const [broken, setBroken] = useState(false)
   return (
-    <section aria-label={t('boostStory')} className="absolute inset-0 flex flex-col overflow-hidden bg-white text-left">
+    <section data-tour="boost-berita" aria-label={t('boostStory')} className="absolute inset-0 flex flex-col overflow-hidden bg-white text-left">
       {story.imageUrl && !broken && (
         // The outlet's own thumbnail from its server: next/image would proxy and store it.
         // eslint-disable-next-line @next/next/no-img-element

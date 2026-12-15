@@ -101,6 +101,44 @@ export function tourPlacement(
   return { top: clampTop(viewport.height - card.height - MARGIN), left: middleX }
 }
 
+/**
+ * A phone's card as a callout right beside the highlighted hole, on the side phoneSheet chose: its top. Null when it
+ * doesn't fit there (a tall element, a card with a picture): then it stays a sheet at that edge of the screen.
+ */
+export function phoneCallout(hole: TourRect | null, side: 'bottom' | 'top', cardHeight: number, viewportHeight: number): number | null {
+  if (!hole || cardHeight === 0) return null
+  const top = side === 'top' ? hole.top - GAP - cardHeight : hole.top + hole.height + GAP
+  return top >= MARGIN && top + cardHeight <= viewportHeight - MARGIN ? top : null
+}
+
+/** How far the card's beak stays from its rounded corners. */
+const BEAK_INSET = 30
+
+/**
+ * The middle of the card's beak, on the card's edge that faces the hole and in front of what they share, so it points
+ * at the element also when the card was pushed aside by the screen's edge. Null when the card isn't beside the hole.
+ */
+export function tourBeak(hole: TourRect | null, card: TourRect): { top: number; left: number } | null {
+  if (!hole) return null
+  const shared = (from: number, size: number, cardFrom: number, cardSize: number) => {
+    const start = Math.max(from, cardFrom)
+    const end = Math.min(from + size, cardFrom + cardSize)
+    return end <= start ? null : Math.max(cardFrom + BEAK_INSET, Math.min((start + end) / 2, cardFrom + cardSize - BEAK_INSET))
+  }
+  const beside = (distance: number) => distance >= 0 && distance <= GAP + 1
+  const below = beside(card.top - hole.top - hole.height)
+  if (below || beside(hole.top - card.top - card.height)) {
+    const left = shared(hole.left, hole.width, card.left, card.width)
+    return left === null ? null : { top: below ? card.top : card.top + card.height, left }
+  }
+  const after = beside(card.left - hole.left - hole.width)
+  if (after || beside(hole.left - card.left - card.width)) {
+    const top = shared(hole.top, hole.height, card.top, card.height)
+    return top === null ? null : { top, left: after ? card.left : card.left + card.width }
+  }
+  return null
+}
+
 /** A horizontal strip of the screen, e.g. what a phone's bottom sheet leaves above it. */
 export interface TourBand {
   top: number

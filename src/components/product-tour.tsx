@@ -6,14 +6,15 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import { resolveLocale } from '@/i18n/locale-config'
-import { centredTourSteps, phoneSheet, scrollIntoBand, tourHole, tourKeys, tourPlacement, visibleShare, visibleTourSteps, waitForTargets, waitsForTarget, type TourRect } from '@/lib/tour'
+import { centredTourSteps, phoneCallout, phoneSheet, scrollIntoBand, tourBeak, tourHole, tourKeys, tourPlacement, visibleShare, visibleTourSteps, waitForTargets, waitsForTarget, type TourRect } from '@/lib/tour'
 import { guideImage, tourVideo } from '@/lib/panduan-images'
-import { APP_TOUR, APP_TOUR_NEXT, findTour, firstVisitTour, inlineParts, TOUR_EVENT, tourHref, tourSlugs, type TourStep } from '@/lib/tours'
+import { APP_TOUR, APP_TOUR_NEXT, awaited, findTour, inlineParts, pendingTours, skippedWith, TOUR_EVENT, tourForNow, tourHref, type TourStep } from '@/lib/tours'
+import { findTourTarget } from '@/lib/tour-target'
 import { MimoMascot } from './mimo-mascot'
 
 /**
  * What this account has seen on this device (tourKeys): done, the app tour (finished or closed), which then no longer
- * starts by itself; pages, the page tours seen (a JSON list of slugs), each started by itself only on its first visit.
+ * starts by itself; pages, the page tours seen (a JSON list of slugs), each started by itself only once.
  */
 type TourKeys = ReturnType<typeof tourKeys>
 
@@ -26,16 +27,24 @@ function seenPages(keys: TourKeys): string[] {
 /** How long a tour waits for its page's elements, which stream in, looking every TARGET_POLL_MS. */
 const TARGET_WAIT_MS = 5000
 const TARGET_POLL_MS = 250
-/** Below this width the card is a bottom sheet. */
+/** When a tour starts by itself: after the page has painted, then looked at every so often for a later moment of the
+ * page (Buat's carousel being ready), since nothing tells when that comes. */
+const AUTO_FIRST_MS = 1200
+const AUTO_POLL_MS = 1000
+/** Below this width the card is as wide as the screen: beside the element, or a sheet when it doesn't fit there. */
 const SHEET_WIDTH = 700
 const GAP = 6
+/** The largest element that gets the pulsing ring. */
+const PULSE_MAX = 280
+/** The phone callout's distance from the screen's sides (inset-x-2). */
+const PHONE_INSET = 8
 
 /**
  * The tours: Mimo points at one part of the screen at a time (data-tour="…" on the element), with a card saying
  * "Langkah 3 dari 12", Kembali and Lanjut. ?tur=<slug> starts that article's tour (the guide's "Mulai tur" and the
- * header's tour menu link to its page with it), TOUR_EVENT starts one on the open page, and the app tour starts once
- * on a first visit. A step whose element isn't on screen is left out of the count, unless it has a picture or a
- * fallback (Analitik and the Instagram status on a phone, which has no sidebar).
+ * header's tour menu link to its page with it), TOUR_EVENT starts one on the open page, and the app tour and the
+ * page tours (AUTO_TOURS) start once by themselves. A step whose element isn't on screen is left out of the count,
+ * unless it has a picture or a fallback (Analitik and the Instagram status on a phone, which has no sidebar).
  */
 export function ProductTour({ userId, instagramConnected }: { userId: string; instagramConnected: boolean }) {
   const locale = resolveLocale(useLocale())
@@ -43,7 +52,7 @@ export function ProductTour({ userId, instagramConnected }: { userId: string; in
   const router = useRouter()
   const pathname = usePathname()
   const [steps, setSteps] = useState<TourStep[] | null>(null)
-  /** The running tour's slug, marked seen when it ends. */
+  /** The tour that runs or is about to (waiting for its elements), marked seen when it ends. */
   const running = useRef<string | null>(null)
   const [index, setIndex] = useState(0)
   const [rect, setRect] = useState<TourRect | null>(null)
@@ -68,6 +77,16 @@ export function ProductTour({ userId, instagramConnected }: { userId: string; in
     return keys.current
   }, [userId])
   const waiting = useRef(0)
+  /** Closed since the page loaded: not started again by itself even when the storage kept nothing. */
+  const closed = useRef(new Set<string>())
+  /** The awaited elements (a carousel being made) that were on screen since the app was opened. */
+  const witnessed = useRef(new Set<string>())
+  /** Whether a tour may no longer start by itself; true for all without storage (don't nag). */
+  const isSeen = useCallback((slug: string) => {
+    const keys = storageKeys()
+    if (!keys || closed.current.has(slug)) return true
+    return slug === APP_TOUR ? window.localStorage.getItem(keys.done) === '1' : seenPages(keys).includes(slug)
+  }, [storageKeys])
 
   const start = useCallback((slug: string) => {
     const tour = findTour(slug, locale)
@@ -79,6 +98,7 @@ export function ProductTour({ userId, instagramConnected }: { userId: string; in
     others.delete('tur')
     if (query && window.location.pathname === path && others.size === 0) router.replace(tour.page, { scroll: false })
     window.clearTimeout(waiting.current)
+    running.current = tour.slug
     const began = Date.now()
     let firstSeen: number | null = null
     // A step with a picture explains itself in the middle too: the tour doesn't wait for its element, it looks for it on its turn.
@@ -86,8 +106,8 @@ export function ProductTour({ userId, instagramConnected }: { userId: string; in
     const waited = tour.steps.filter(waitsForTarget)
     const wanted = waited.length
     const attempt = () => {
-      const found = visibleTourSteps(tour.steps, (target) => findTarget(target) !== null)
-      const shown = waited.map((step) => findTarget(step.target)).filter((element) => element !== null)
+      const found = visibleTourSteps(tour.steps, onScreen)
+      const shown = waited.map((step) => findTourTarget(step.target)).filter((element) => element !== null)
       const pointed = shown.length
       const now = Date.now()
       // The settling starts with the page's own elements: the menus around it are there at once, while the page
@@ -97,14 +117,22 @@ export function ProductTour({ userId, instagramConnected }: { userId: string; in
         waiting.current = window.setTimeout(attempt, TARGET_POLL_MS)
         return
       }
+      waiting.current = 0
       focused.current = null
-      running.current = tour.slug
       setIndex(0)
       // None of the page's elements is there (an empty state): the cards still explain, in the middle of the screen.
       setSteps(pointed === 0 && wanted > 0 ? centredTourSteps(tour.steps) : found)
     }
     attempt()
   }, [locale, router])
+
+  /** A tour still waiting for its elements is dropped: its page was left, or this component goes. */
+  const dropWaiting = useCallback(() => {
+    if (waiting.current === 0) return
+    window.clearTimeout(waiting.current)
+    waiting.current = 0
+    running.current = null
+  }, [])
 
   const finish = useCallback(() => {
     const keys = storageKeys()
@@ -115,15 +143,17 @@ export function ProductTour({ userId, instagramConnected }: { userId: string; in
         if (running.current && !seen.includes(running.current)) window.localStorage.setItem(keys.pages, JSON.stringify([...seen, running.current]))
       }
     } catch { /* private mode: it may show again */ }
+    if (running.current) closed.current.add(running.current)
+    running.current = null
     setSteps(null)
     setRect(null)
   }, [storageKeys])
 
-  // Skipped or closed: no page tour starts by itself any more (Panduan still starts each one).
+  // Skipped or closed: the other tours it covers (skippedWith) don't start by themselves either (the menu and Panduan still start each one).
   const skip = useCallback(() => {
     const keys = storageKeys()
     try {
-      if (keys) window.localStorage.setItem(keys.pages, JSON.stringify(tourSlugs()))
+      if (keys) window.localStorage.setItem(keys.pages, JSON.stringify([...new Set([...seenPages(keys), ...skippedWith(running.current)])]))
     } catch { /* private mode: it may show again */ }
     finish()
   }, [finish, storageKeys])
@@ -136,10 +166,9 @@ export function ProductTour({ userId, instagramConnected }: { userId: string; in
     if (ended !== APP_TOUR) return
     const connect = instagramConnected ? null : tourHref(APP_TOUR_NEXT)
     if (connect) return router.push(connect, { scroll: false })
-    const page = firstVisitTour(window.location.pathname)
-    const keys = storageKeys()
-    if (page && keys && !seenPages(keys).includes(page)) start(page)
-  }, [finish, instagramConnected, router, start, storageKeys])
+    const page = tourForNow(pendingTours(window.location.pathname, isSeen), window.location.search, onScreen, witnessed.current)
+    if (page) start(page)
+  }, [finish, instagramConnected, isSeen, router, start])
 
   // ?tur=<slug>: start it and drop the parameter, so a reload doesn't start it again.
   useEffect(() => {
@@ -151,27 +180,35 @@ export function ProductTour({ userId, instagramConnected }: { userId: string; in
     start(requested)
   }, [requested, pathname, router, start])
 
-  // A first visit: the app tour, once the page has painted its menus; after it, each page's own tour on its first visit.
+  // By themselves, each once: the app tour on a first visit, then each page's own tours when their moment is there.
   useEffect(() => {
-    let next: string | null = null
-    const keys = storageKeys()
-    try {
-      const page = firstVisitTour(pathname)
-      if (keys) next = window.localStorage.getItem(keys.done) !== '1' ? APP_TOUR : page && !seenPages(keys).includes(page) ? page : null
-    } catch { /* no storage: don't nag */ }
-    if (!next || new URLSearchParams(window.location.search).has('tur')) return
-    const timer = window.setTimeout(() => start(next), 1200)
-    return () => window.clearTimeout(timer)
-  }, [pathname, start, storageKeys])
+    let timer = 0
+    const look = () => {
+      const app = !isSeen(APP_TOUR)
+      const pending = pendingTours(pathname, isSeen)
+      if (!app && pending.length === 0) return
+      for (const target of awaited(pending)) if (onScreen(target)) witnessed.current.add(target)
+      if (running.current === null && !occupied() && !new URLSearchParams(window.location.search).has('tur')) {
+        const next = app ? APP_TOUR : tourForNow(pending, window.location.search, onScreen, witnessed.current)
+        if (next) start(next)
+      }
+      timer = window.setTimeout(look, AUTO_POLL_MS)
+    }
+    timer = window.setTimeout(look, AUTO_FIRST_MS)
+    return () => {
+      window.clearTimeout(timer)
+      dropWaiting()
+    }
+  }, [pathname, start, dropWaiting, isSeen])
 
   useEffect(() => {
     const onStart = (event: Event) => start((event as CustomEvent<string | undefined>).detail ?? APP_TOUR)
     window.addEventListener(TOUR_EVENT, onStart)
     return () => {
       window.removeEventListener(TOUR_EVENT, onStart)
-      window.clearTimeout(waiting.current)
+      dropWaiting()
     }
-  }, [start])
+  }, [start, dropWaiting])
 
   const step = steps?.[index] ?? null
 
@@ -205,7 +242,9 @@ export function ProductTour({ userId, instagramConnected }: { userId: string; in
         // Room beside it (a sidebar menu): centred, the card at its side. Otherwise the card goes below it, so the
         // element scrolls up far enough to leave the card that room.
         if (height === 0 || box.right + 18 + width <= window.innerWidth - 16 || box.left - 18 - width >= 16) {
-          element.scrollIntoView({ block: 'center', inline: 'nearest', behavior })
+          // Taller than its column (a long caption): from its first line.
+          const block = column && box.height > column.clientHeight ? 'start' : 'center'
+          element.scrollIntoView({ block, inline: 'nearest', behavior })
         } else column?.scrollBy({ top: scrollIntoBand(box, { top, bottom: window.innerHeight - height - 34 }), behavior })
         return
       }
@@ -226,8 +265,10 @@ export function ProductTour({ userId, instagramConnected }: { userId: string; in
       setSide(moved ? place.side : phoneSheet(after, { ...edges, scrollTop: 0, maxScroll: 0 }, window.innerHeight, height).side)
     }
     const point = () => {
-      element = step.target ? findTarget(step.target) ?? (step.fallback ? findTarget(step.fallback) : null) : null
+      element = step.target ? findTourTarget(step.target) ?? (step.fallback ? findTourTarget(step.fallback) : null) : null
       align(true)
+      layout.disconnect()
+      observed = false
       for (let node = element; node && node !== document.body; node = node.parentElement) layout.observe(node)
       measure()
     }
@@ -235,20 +276,26 @@ export function ProductTour({ userId, instagramConnected }: { userId: string; in
       cancelAnimationFrame(frame)
       frame = requestAnimationFrame(() => {
         setViewport((size) => (size.width === window.innerWidth && size.height === window.innerHeight ? size : { width: window.innerWidth, height: window.innerHeight }))
-        const box = element?.getBoundingClientRect()
+        const box = element && shownBox(element)
         setRect((old) => (box && old && old.top === box.top && old.left === box.left && old.width === box.width && old.height === box.height
           ? old : box ? { top: box.top, left: box.left, width: box.width, height: box.height } : null))
       })
     }
-    const reveal = step.target && step.reveal && !findTarget(step.target) ? findTarget(step.reveal) : null
+    const reveal = step.target && step.reveal && !findTourTarget(step.target) ? findTourTarget(step.reveal) : null
     if (reveal) {
       reveal.click()
       revealing = window.setTimeout(point, 80)
     } else point()
+    // Not there yet, or replaced while the page streams in (Boost FYP's tabs): pointed at once it is.
+    const looking = window.setInterval(() => {
+      const target = findTourTarget(step.target)
+      if (target && target !== element) point()
+    }, TARGET_POLL_MS)
     window.addEventListener('resize', measure)
     window.addEventListener('scroll', measure, true)
     return () => {
       window.clearTimeout(revealing)
+      window.clearInterval(looking)
       cancelAnimationFrame(frame)
       layout.disconnect()
       window.removeEventListener('resize', measure)
@@ -298,8 +345,11 @@ export function ProductTour({ userId, instagramConnected }: { userId: string; in
   const back = () => setIndex(Math.max(0, index - 1))
   const hole = rect && tourHole(rect, GAP, viewport.width)
   const place = !sheet ? tourPlacement(hole, cardSize, viewport) : null
-  const cardStyle: CSSProperties = sheet ? {} : place ? { top: place.top, left: place.left } : { visibility: 'hidden' }
+  const beside = sheet ? phoneCallout(hole, side, cardSize.height, viewport.height) : null
+  const cardStyle: CSSProperties = beside !== null ? { top: beside } : sheet ? {} : place ? { top: place.top, left: place.left } : { visibility: 'hidden' }
   const top = sheet && side === 'top'
+  const beak = beside !== null ? tourBeak(hole, { top: beside, left: PHONE_INSET, width: viewport.width - 2 * PHONE_INSET, height: cardSize.height })
+    : place && tourBeak(hole, { ...place, ...cardSize })
 
   return createPortal(
     <div
@@ -318,8 +368,13 @@ export function ProductTour({ userId, instagramConnected }: { userId: string; in
           className="pointer-events-none absolute rounded-[14px] transition-all duration-[350ms] ease-out motion-reduce:transition-none"
           style={{ ...hole, boxShadow: '0 0 0 3px #fff, 0 0 0 9px rgb(233 229 255 / 0.85), 0 0 0 9999px rgb(23 24 39 / 0.58)' }}
         >
-          <span className="absolute -inset-[9px] animate-ping rounded-[20px] border-2 border-lavender opacity-60 [animation-duration:1.6s] motion-reduce:hidden" />
+          {/* Only around a small element: it doubles in size, across the whole screen for a large one. */}
+          {Math.max(hole.width, hole.height) <= PULSE_MAX && <span className="absolute -inset-[9px] animate-ping rounded-[20px] border-2 border-lavender opacity-60 [animation-duration:1.6s] motion-reduce:hidden" />}
         </div>
+      )}
+      {beak && (
+        <span key={`${index}-${side}`} aria-hidden="true" style={beak}
+          className={`animate-modal-in pointer-events-none absolute z-10 -mt-[7px] -ml-[7px] size-3.5 before:absolute before:inset-0 before:rotate-45 before:rounded-[2px] before:bg-white ${sheet ? '' : '[animation-delay:300ms] [animation-fill-mode:backwards]'}`} />
       )}
       <div
         ref={card}
@@ -328,13 +383,16 @@ export function ProductTour({ userId, instagramConnected }: { userId: string; in
         aria-labelledby={titleId}
         aria-describedby={bodyId}
         style={cardStyle}
-        className={top
-          ? 'animate-modal-in absolute inset-x-0 top-0 max-h-[85dvh] overflow-y-auto rounded-b-3xl bg-white px-5 pt-[calc(1rem+env(safe-area-inset-top))] pb-5 text-ink shadow-[0_18px_40px_-20px_rgb(20_21_31/0.45)]'
+        // The phone's callout and sheets keep one text width, so the callout is never taller than the sheet it was measured as.
+        className={beside !== null
+          ? 'animate-modal-in absolute inset-x-2 rounded-[20px] bg-white px-4 py-4 text-ink shadow-[0_18px_40px_-16px_rgb(20_21_31/0.5)]'
+          : top
+          ? 'animate-modal-in absolute inset-x-0 top-0 max-h-[85dvh] overflow-y-auto rounded-b-3xl bg-white px-6 pt-[calc(1rem+env(safe-area-inset-top))] pb-5 text-ink shadow-[0_18px_40px_-20px_rgb(20_21_31/0.45)]'
           : sheet
-          ? 'animate-modal-in absolute inset-x-0 bottom-0 max-h-[85dvh] overflow-y-auto rounded-t-3xl bg-white px-5 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))] text-ink shadow-[0_-18px_40px_-20px_rgb(20_21_31/0.45)]'
-          : 'animate-modal-in absolute max-h-[calc(100dvh-32px)] w-[min(460px,calc(100vw-32px))] overflow-y-auto rounded-[22px] bg-white px-6 pt-5 pb-5 text-ink shadow-[0_24px_60px_-12px_rgb(20_21_31/0.4)] transition-[top,left] duration-[350ms] ease-out motion-reduce:transition-none'}
+          ? 'animate-modal-in absolute inset-x-0 bottom-0 max-h-[85dvh] overflow-y-auto rounded-t-3xl bg-white px-6 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))] text-ink shadow-[0_-18px_40px_-20px_rgb(20_21_31/0.45)]'
+          : `animate-modal-in absolute max-h-[calc(100dvh-32px)] ${video || image ? 'w-[min(460px,calc(100vw-32px))]' : 'w-[min(368px,calc(100vw-32px))]'} overflow-y-auto rounded-[22px] bg-white px-6 pt-5 pb-5 text-ink shadow-[0_24px_60px_-12px_rgb(20_21_31/0.4)] transition-[top,left] duration-[350ms] ease-out motion-reduce:transition-none`}
       >
-        {sheet && !top && <span aria-hidden="true" className="mx-auto mb-3 block h-1 w-10 rounded-full bg-zinc-200" />}
+        {sheet && !top && beside === null && <span aria-hidden="true" className="mx-auto mb-3 block h-1 w-10 rounded-full bg-zinc-200" />}
         <div className="flex items-center gap-3">
           <MimoMascot size={sheet ? 32 : 40} mood="smile" still />
           <p className="flex-1 text-xs font-semibold tracking-[0.12em] text-accent uppercase">{t('stepOf', { current: index + 1, total: steps.length })}</p>
@@ -354,7 +412,7 @@ export function ProductTour({ userId, instagramConnected }: { userId: string; in
           <img src={video ? video.poster : image!.src} width={video ? video.width : image!.width} height={video ? video.height : image!.height}
             alt={step.alt ?? step.title} decoding="async" className={pictureClass} />
         ) : null}
-        <h2 id={titleId} className={`font-display leading-snug font-extrabold tracking-[-0.02em] ${sheet ? 'mt-2 text-lg' : 'mt-3 text-[22px]'}`}>{step.title}</h2>
+        <h2 id={titleId} className={`font-display leading-snug font-extrabold tracking-[-0.02em] ${sheet ? 'mt-2 text-lg' : image || video ? 'mt-3 text-[22px]' : 'mt-3 text-xl'}`}>{step.title}</h2>
         <p id={bodyId} className={`mt-1.5 text-ink-muted ${sheet ? 'text-[14.5px] leading-normal' : 'text-[15.5px] leading-relaxed'}`}>
           {inlineParts(step.body).map((part, i) => (part.bold ? <strong key={i} className="font-semibold text-ink">{part.text}</strong> : <span key={i}>{part.text}</span>))}
         </p>
@@ -365,10 +423,10 @@ export function ProductTour({ userId, instagramConnected }: { userId: string; in
           {!sheet && !last && (
             <button type="button" onClick={skip} className="mr-auto text-sm text-ink-muted underline underline-offset-4 hover:text-ink">{t('skip')}</button>
           )}
-          <button type="button" onClick={back} disabled={index === 0}
-            className={`${sheet ? 'flex-1' : last ? 'ml-auto' : ''} inline-flex h-11 items-center justify-center gap-1.5 rounded-xl border border-hairline bg-white px-4 text-sm font-semibold text-ink hover:bg-zinc-50 disabled:opacity-40`}>
+          {index > 0 && <button type="button" onClick={back}
+            className={`${sheet ? 'flex-1' : last ? 'ml-auto' : ''} inline-flex h-11 items-center justify-center gap-1.5 rounded-xl border border-hairline bg-white px-4 text-sm font-semibold text-ink hover:bg-zinc-50`}>
             <ArrowLeft size={16} aria-hidden="true" /> {t('back')}
-          </button>
+          </button>}
           <button ref={primary} type="button" onClick={next}
             className={`${sheet ? 'flex-[1.4]' : ''} inline-flex h-11 items-center justify-center gap-1.5 rounded-xl bg-accent px-5 text-sm font-semibold text-white hover:bg-accent-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent`}>
             {last ? <>{t('done')} <Check size={16} aria-hidden="true" /></> : <>{t('next')} <ArrowRight size={16} aria-hidden="true" /></>}
@@ -389,6 +447,15 @@ function scroller(element: HTMLElement): HTMLElement | null {
   return null
 }
 
+/** The part of the element its scrolling column shows, so the spotlight never runs over the header or the composer. */
+function shownBox(element: HTMLElement) {
+  const { top, left, width, height, bottom } = element.getBoundingClientRect()
+  const column = scroller(element)?.getBoundingClientRect()
+  const from = column ? Math.max(top, column.top) : top
+  const to = column ? Math.min(bottom, column.bottom) : bottom
+  return to > from ? { top: from, left, width, height: to - from } : { top, left, width, height }
+}
+
 /** How much of the element shows: on a phone, beside the sheet (above it, or below it at the top). */
 function seenShare(element: HTMLElement, sheet: HTMLElement | null): number {
   const box = element.getBoundingClientRect()
@@ -396,13 +463,14 @@ function seenShare(element: HTMLElement, sheet: HTMLElement | null): number {
   return Math.max(visibleShare(box, { top: 0, bottom: window.innerHeight - height }), visibleShare(box, { top: height, bottom: window.innerHeight }))
 }
 
-/** The first element on screen for a data-tour value: the sidebar's on a desktop, the bottom bar's on a phone. */
-function findTarget(target: string): HTMLElement | null {
-  if (!target) return null
-  for (const element of document.querySelectorAll<HTMLElement>(`[data-tour="${CSS.escape(target)}"]`)) {
-    if (element.getClientRects().length > 0 && getComputedStyle(element).visibility !== 'hidden') return element
-  }
-  return null
+const onScreen = (target: string) => findTourTarget(target) !== null
+
+/** The owner is in the middle of something: typing, or in a window over the page. No tour starts over that. */
+function occupied(): boolean {
+  const field = document.activeElement
+  // An empty field can just have been focused by the page.
+  if (field instanceof HTMLElement && (field.isContentEditable ? field.textContent : field.matches('input, textarea') && (field as HTMLInputElement).value)) return true
+  return [...document.querySelectorAll('dialog[open], [role="dialog"]')].some((element) => element.getClientRects().length > 0)
 }
 
 function trapFocus(event: React.KeyboardEvent, root: HTMLElement | null) {

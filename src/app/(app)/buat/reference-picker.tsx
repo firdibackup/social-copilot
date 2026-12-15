@@ -289,7 +289,7 @@ export function SelectMark({ selected }: { selected: boolean }) {
 const CHIP = 'inline-flex items-center gap-1.5 rounded-lg border border-hairline bg-zinc-50 px-2 py-1 text-xs text-ink-muted'
 
 /** A composer chip that opens an Acuan panel in a dialog: Mimo, and Buat on a narrow screen. */
-/** `tour`: the chip's data-tour (Buat's "acuan" step points at it on a phone, where the panel is behind it). */
+/** `tour`: the chip's data-tour (Buat's "desain" step points at it on a phone, where the panel is behind it). */
 export function AcuanChip({ label, summary, className = '', tour, children }: { label?: string; summary: string; className?: string; tour?: string; children: ReactNode }) {
   const t = useTranslations('editor.acuan')
   const dialogRef = useRef<HTMLDialogElement>(null)

@@ -119,16 +119,18 @@ export function IdeasView({ ideas, lockedCount, lastRunAt, moments, now, locale,
         </p>
       </header>
 
-      <div role="tablist" aria-label={t('page.title')} className="flex gap-1 border-b border-hairline">
-        {TABS.map((item) => (
-          <button key={item} type="button" role="tab" id={`boost-tab-${item}`} aria-selected={tab === item} aria-controls="boost-panel"
-            onClick={() => setTab(item)}
-            className={`-mb-px min-h-11 border-b-2 px-3 text-sm font-semibold transition-colors ${
-              tab === item ? 'border-accent text-ink' : 'border-transparent text-ink-muted hover:text-ink'}`}>
-            {t(`tabs.${item}`)}
-            {item === 'saved' && saved.length > 0 && <span className="ml-1.5 text-xs font-medium text-ink-muted tabular-nums">{saved.length}</span>}
-          </button>
-        ))}
+      <div className="border-b border-hairline">
+        <div data-tour="boost-tab" role="tablist" aria-label={t('page.title')} className="flex w-fit gap-1">
+          {TABS.map((item) => (
+            <button key={item} type="button" role="tab" id={`boost-tab-${item}`} data-tour={`boost-tab-${item}`} aria-selected={tab === item} aria-controls="boost-panel"
+              onClick={() => setTab(item)}
+              className={`-mb-px min-h-11 border-b-2 px-3 text-sm font-semibold transition-colors ${
+                tab === item ? 'border-accent text-ink' : 'border-transparent text-ink-muted hover:text-ink'}`}>
+              {t(`tabs.${item}`)}
+              {item === 'saved' && saved.length > 0 && <span className="ml-1.5 text-xs font-medium text-ink-muted tabular-nums">{saved.length}</span>}
+            </button>
+          ))}
+        </div>
       </div>
 
       {failure && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">{failure}</p>}
@@ -329,22 +331,23 @@ function IdeaCard({ idea, now, locale, opening, disabled, onMake }: {
   const t = useTranslations('ideas')
   // An outlet's thumbnail can be gone or refused; the cover then shows the category's icon, as for a story without one.
   const [broken, setBroken] = useState(false)
+  const photo = broken ? null : idea.imageUrl
   const Icon = CATEGORY_ICON[idea.category]
   const score = t('card.score', { score: idea.score })
   const done = idea.work ? idea.work.done : idea.made
   // The whole cover follows its headline: this ::after lies over it, under the source link.
   const headline = 'line-clamp-3 text-left group-hover:text-accent-deep after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:rounded-2xl focus-visible:after:ring-3 focus-visible:after:ring-accent focus-visible:after:ring-inset'
   return (
-    <article className="group relative flex h-full flex-col pr-3">
+    <article data-tour="boost-kartu" className="group relative flex h-full flex-col pr-3">
       <div className="relative">
         <span aria-hidden="true" className="absolute inset-y-5 -right-3 w-10 rounded-2xl bg-accent-soft/60 transition-transform duration-300 ease-out group-hover:translate-x-1 motion-reduce:transition-none" />
         <span aria-hidden="true" className="absolute inset-y-2.5 -right-1.5 w-10 rounded-2xl bg-[#d3ccff] transition-transform duration-300 ease-out group-hover:translate-x-0.5 motion-reduce:transition-none" />
         <div className="relative isolate overflow-hidden rounded-2xl border border-hairline bg-[#f3f1ff]">
           <div className="relative -z-10 aspect-[3/2] overflow-hidden bg-accent-soft">
-            {idea.imageUrl && !broken ? (
+            {photo ? (
               // The outlet's own thumbnail from its server, as its feed offers it: next/image would proxy and store it.
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={idea.imageUrl} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer"
+              <img src={photo} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer"
                 onError={() => setBroken(true)} className="absolute inset-0 size-full object-cover object-[50%_30%]" />
             ) : (
               <Icon size={56} aria-hidden="true" className="absolute inset-x-0 top-[28%] mx-auto text-accent/60" />
@@ -358,7 +361,7 @@ function IdeaCard({ idea, now, locale, opening, disabled, onMake }: {
             )}
           </div>
           <div className="-mt-12 px-3">
-            <p className="inline-flex items-center gap-1 rounded-full bg-accent-soft px-2.5 py-1 text-xs font-semibold text-accent-deep">
+            <p className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold text-accent-deep ${photo ? 'bg-accent-soft' : 'bg-white'}`}>
               <Icon size={14} aria-hidden="true" />{t(`filters.category.${idea.category}`)}
             </p>
             <h3 className="mt-1.5 flex h-[5.75rem] items-center rounded-xl bg-white px-3.5 py-3 font-display text-[17px] leading-[1.3] font-semibold tracking-tight text-ink">
@@ -389,7 +392,7 @@ function IdeaCard({ idea, now, locale, opening, disabled, onMake }: {
             {idea.work.done ? t('card.open') : t('card.continue')}<PiArrowRight size={16} aria-hidden="true" />
           </Link>
         ) : (
-          <button type="button" onClick={onMake} disabled={disabled}
+          <button data-tour="boost-tombol" type="button" onClick={onMake} disabled={disabled}
             className="flex h-10 w-full items-center justify-center gap-1.5 rounded-lg bg-accent px-3 text-sm font-semibold text-white hover:bg-accent-deep disabled:opacity-60">
             {opening ? <PiArrowsClockwise size={16} aria-hidden="true" className="animate-spin" /> : <PiSparkle size={16} aria-hidden="true" />}
             {opening ? t('card.making') : t('card.make')}

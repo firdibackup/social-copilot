@@ -108,7 +108,7 @@ export function PostMockup(props: PostMockupProps) {
             <Avatar src={avatarUrl} name={username} className="size-8" />
             <span className="truncate text-[13px] font-semibold text-ink">{username}</span>
           </header>
-          <div className="relative bg-zinc-100" style={{ aspectRatio: ratio }}>
+          <div data-tour="slide" className="relative bg-zinc-100" style={{ aspectRatio: ratio }}>
             {current ? (
               <Stage {...props} item={current} />
             ) : cover ? (

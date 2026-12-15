@@ -113,7 +113,7 @@ export function DesignPanel({ choice, onChange, tint, owner, suggested, acuan, d
   return (
     <div className="min-w-0 space-y-4">
       <h2 className="text-sm font-semibold text-ink">{t('title')}</h2>
-      <div role="radiogroup" aria-label={t('title')} className="grid grid-cols-2 gap-1 rounded-xl bg-zinc-100 p-1">
+      <div data-tour="desain" role="radiogroup" aria-label={t('title')} className="grid grid-cols-2 gap-1 rounded-xl bg-zinc-100 p-1">
         {(['template', 'ai'] as const).map((mode) => (
           <button
             key={mode}
@@ -182,7 +182,7 @@ export function DesignPanel({ choice, onChange, tint, owner, suggested, acuan, d
           </label>
           <p className="text-xs font-semibold text-ink">{t('pick')}</p>
           <div className="grid grid-cols-2 gap-3">
-            <button type="button" disabled={disabled} aria-pressed={choice.slug === AUTO_TEMPLATE} onClick={() => onChange({ slug: AUTO_TEMPLATE })} className={CARD}>
+            <button data-tour="desain-template" type="button" disabled={disabled} aria-pressed={choice.slug === AUTO_TEMPLATE} onClick={() => onChange({ slug: AUTO_TEMPLATE })} className={CARD}>
               <span className={`${RING(choice.slug === AUTO_TEMPLATE)} flex aspect-[4/5] flex-col justify-end gap-1 bg-gradient-to-br from-accent to-accent-deep p-3 text-white`}>
                 <span className="flex items-center gap-1 text-sm font-semibold">
                   <Sparkles size={14} aria-hidden="true" />
