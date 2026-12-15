@@ -1,0 +1,80 @@
+import { describe, expect, it } from 'vitest'
+import { templateSet } from '@/content/templates'
+import { addBadge, addSourceLine, badgeSpot, boostPattern, markOpinion, newsBand, textCardPage } from './boost-layout'
+import { walkNodes, type DesignPage } from './design-doc'
+import { planTemplateFill } from './template-fill'
+import { photoSlotIds } from './template-photos'
+
+const set = templateSet('kabar-terkini')!
+const ys = (page: DesignPage) => Object.fromEntries(page.children.map(node => [node.name, node.transform.y]))
+
+describe('textCardPage', () => {
+  it('turns an inner news page into a text card: no photo, the panel to the top, the words in the middle', () => {
+    const page = set.doc.pages[1]
+    const card = textCardPage(page, photoSlotIds(set.doc, 1))
+    expect(photoSlotIds({ ...set.doc, pages: [card] }, 0)).toEqual([])
+    const panel = card.children.find(node => node.name === 'Panel')!
+    expect(panel.transform.y).toBe(0)
+    expect(panel.transform.y + panel.size.height).toBe(600 + 820)
+    const before = ys(page)
+    const after = ys(card)
+    // The block (keyword 552 … body 1176) is centred above the footer at 1258, every part moved alike.
+    expect(after['Kata kunci']).toBe(317)
+    expect(after['Judul poin'] - after['Kata kunci']).toBe(before['Judul poin'] - before['Kata kunci'])
+    expect(after['Isi poin'] - after['Kata kunci']).toBe(before['Isi poin'] - before['Kata kunci'])
+    expect(after.Akun).toBe(before.Akun)
+  })
+
+  it('leaves a page without photo slots as it is', () => {
+    const page = set.doc.pages[1]
+    expect(textCardPage(page, [])).toBe(page)
+  })
+})
+
+describe('badges', () => {
+  it('puts the credit inside the bottom of the 16:9 band and the label on top, 24 px white', () => {
+    const band = newsBand({ x: 0, y: -120, width: 1080, height: 1350 }, 1350)
+    expect(band).toEqual({ x: 0, y: 0, width: 1080, height: 608 })
+    const spot = badgeSpot(band)
+    const page = addBadge(set.doc.pages[0], 'Foto: Tias Budiarto/CNBC Indonesia', spot.x, spot.y)
+    const text = page.children.at(-1)!
+    expect(text.type).toBe('text')
+    expect(text.transform).toMatchObject({ x: 24, y: 548 })
+    if (text.type === 'text') {
+      expect(text.content[0].runs[0]).toMatchObject({ text: 'Foto: Tias Budiarto/CNBC Indonesia', style: { fontSize: 24 } })
+      expect(text.box.width).toBeGreaterThan(34 * 24 * 0.6)
+    }
+    expect(page.children.at(-2)!.type).toBe('shape')
+    expect(newsBand({ x: 72, y: 630, width: 936, height: 520 }, 1350)).toEqual({ x: 72, y: 630, width: 936, height: 520 })
+  })
+})
+
+describe('addSourceLine', () => {
+  it('credits the story just above the closing slide\'s call to action, in line with its words', () => {
+    const page = addSourceLine(set.doc.pages[2], 'Sumber: detikNews · 15 Desember 2026')
+    const line = page.children.at(-1)!
+    // The "Ikuti" pill starts at y 1196; the words start at x 72.
+    expect(line.transform).toMatchObject({ x: 72, y: 1196 - 40 - 24 })
+  })
+})
+
+describe('boostPattern', () => {
+  it('alternates text and pictures between the cover and the text-only opinion and closing', () => {
+    expect(boostPattern(7, 5)).toEqual(['cover', 'text', 'picture', 'text', 'picture', 'text', 'text'])
+    expect(boostPattern(5, 3)).toEqual(['cover', 'text', 'picture', 'text', 'text'])
+  })
+})
+
+describe('markOpinion', () => {
+  it('starts the heading with "Menurut kami" and labels the slide as opinion', () => {
+    const plan = planTemplateFill(set.doc, 7, { handle: 'warung', brand: 'Warung' })
+    const slots = plan.slots.filter(slot => slot.slide === 6)
+    const title = slots.find(slot => slot.role === 'judul')!
+    const keyword = slots.find(slot => slot.role === 'lainnya')!
+    const texts = markOpinion(plan, { [title.key]: 'Ini langkah yang tepat', [keyword.key]: 'Tarif' }, 6, 'Menurut kami', 'Opini')
+    expect(texts[title.key]).toBe('Menurut kami: Ini langkah yang tepat')
+    expect(texts[keyword.key]).toBe('Opini')
+    expect(markOpinion(plan, { [title.key]: 'Menurut kami: sudah' }, 6, 'Menurut kami', 'Opini')[title.key]).toBe('Menurut kami: sudah')
+    expect(walkNodes(set.doc.pages[1].children).some(node => node.id === title.key.split(':')[1])).toBe(true)
+  })
+})
