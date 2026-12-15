@@ -13,6 +13,9 @@ export interface Idea {
   pillarId: string | null
   /** The slide-by-slide script written from the idea, once the owner asked for one. */
   script: ScriptSlide[] | null
+  /** The Boost FYP trend (trend_ideas) it was made from: Buat opens it in Boost mode. */
+  /** The trend a Boost FYP idea was made from; absent or null for other ideas. */
+  trendId?: string | null
 }
 
 interface IdeaRow {
@@ -20,12 +23,15 @@ interface IdeaRow {
   title: string
   pillar_id: string | null
   script: unknown
+  trend_id: string | null
 }
+
+const IDEA_COLUMNS = 'id, title, pillar_id, script, trend_id'
 
 /** A stored script that no longer passes the checks is dropped rather than failing the page. */
 const toIdea = (row: IdeaRow): Idea => {
   const parsed = row.script === null ? null : parseScript(row.script)
-  return { id: row.id, title: row.title, pillarId: row.pillar_id, script: parsed && 'script' in parsed ? parsed.script : null }
+  return { id: row.id, title: row.title, pillarId: row.pillar_id, script: parsed && 'script' in parsed ? parsed.script : null, trendId: row.trend_id ?? null }
 }
 
 /** The account's ideas, newest first. */
@@ -33,7 +39,7 @@ export async function listIdeas(userId: string, accountId: string): Promise<Idea
   const rows = unwrap(
     await db()
       .from('content_ideas')
-      .select('id, title, pillar_id, script')
+      .select(IDEA_COLUMNS)
       .eq('user_id', userId)
       .eq('account_id', accountId)
       .order('created_at', { ascending: false })
@@ -44,7 +50,7 @@ export async function listIdeas(userId: string, accountId: string): Promise<Idea
 
 export async function getIdea(userId: string, id: string): Promise<Idea | null> {
   const row = unwrap(
-    await db().from('content_ideas').select('id, title, pillar_id, script').eq('id', id).eq('user_id', userId).maybeSingle(),
+    await db().from('content_ideas').select(IDEA_COLUMNS).eq('id', id).eq('user_id', userId).maybeSingle(),
   ) as IdeaRow | null
   return row ? toIdea(row) : null
 }
@@ -54,7 +60,7 @@ export async function getAccountIdea(userId: string, accountId: string, id: stri
   const row = unwrap(
     await db()
       .from('content_ideas')
-      .select('id, title, pillar_id, script')
+      .select(IDEA_COLUMNS)
       .eq('id', id)
       .eq('user_id', userId)
       .eq('account_id', accountId)
@@ -175,11 +181,11 @@ export async function recentTitles(userId: string, accountId: string): Promise<s
 }
 
 /** An idea written from outside facts (a news story, a sales moment): the script writer reads `brief` with it. */
-export async function addBriefedIdea(userId: string, accountId: string, title: string, brief: string): Promise<string> {
+export async function addBriefedIdea(userId: string, accountId: string, title: string, brief: string, trendId: string | null = null): Promise<string> {
   const row = unwrap(
     await db()
       .from('content_ideas')
-      .insert({ user_id: userId, account_id: accountId, title, brief })
+      .insert({ user_id: userId, account_id: accountId, title, brief, ...(trendId ? { trend_id: trendId } : {}) })
       .select('id')
       .single(),
   ) as { id: string }
