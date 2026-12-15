@@ -3,7 +3,9 @@ import { describeError } from './errors'
 import { db, unwrap } from './supabase'
 import { screenTrends } from './trend-ai'
 import { chunkByLength, fairPick, parseFeed, TREND_FEEDS, type FeedItem } from './trend-feeds'
-import { freeTrendIdeas, isTrendCategory, jakartaDayStart, TREND_MAX_AGE_HOURS, type TrendIdea } from './trend-options'
+import {
+  freeTrendIdeas, isTrendCategory, jakartaDayStart, TREND_MAX_AGE_HOURS, trendWork, type TrendIdea, type TrendWork,
+} from './trend-options'
 import { fetchPublic } from './web-fetch'
 import { jakartaDate } from './sales-moments'
 
@@ -34,7 +36,7 @@ interface TrendRow {
 
 const TREND_COLUMNS = 'id, url, title, summary, angle, category, score, source, published_at, image_url'
 
-const toIdea = (row: TrendRow, made: boolean): TrendIdea => ({
+const toIdea = (row: TrendRow, made: boolean, work: TrendWork | null = null): TrendIdea => ({
   id: row.id,
   url: row.url,
   title: row.title,
@@ -46,6 +48,7 @@ const toIdea = (row: TrendRow, made: boolean): TrendIdea => ({
   publishedAt: row.published_at,
   imageUrl: row.image_url ?? null,
   made,
+  work,
 })
 
 export interface TrendList {
@@ -84,12 +87,22 @@ export async function listTrendIdeas(userId: string, accountId: string, paid: bo
     ? new Set((unwrap(await db().from('trend_idea_uses').select('trend_id').eq('user_id', userId)
       .eq('account_id', accountId)) as { trend_id: string }[]).map((row) => row.trend_id))
     : new Set<string>()
+  const work = used.size ? await accountTrendWork(userId, accountId) : new Map<string, TrendWork>()
   return {
-    ideas: shown.map((row) => toIdea(row, used.has(row.id))),
+    ideas: shown.map((row) => toIdea(row, used.has(row.id), work.get(row.id))),
     total: all.length,
     lockedCount: all.filter((row) => !shownIds.has(row.id)).length,
     lastRunAt: (unwrap(run) as { finished_at: string } | null)?.finished_at ?? null,
   }
+}
+
+/** The account's boosted stories and where each one continues in Buat. */
+async function accountTrendWork(userId: string, accountId: string): Promise<Map<string, TrendWork>> {
+  const ideas = unwrap(await db().from('content_ideas').select('id, trend_id').eq('user_id', userId).eq('account_id', accountId)
+    .not('trend_id', 'is', null).order('created_at', { ascending: false }).limit(100)) as { id: string; trend_id: string }[]
+  if (ideas.length === 0) return new Map()
+  return trendWork(ideas, unwrap(await db().from('content_jobs').select('idea_id, post_id, kind, status').eq('user_id', userId)
+    .eq('account_id', accountId).in('idea_id', ideas.map((idea) => idea.id))) as Parameters<typeof trendWork>[1])
 }
 
 /** One idea for "Buat carousel", if it is still on the list. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { freeTrendIdeas, jakartaDayStart, matchesTrendQuery, sortTrendIdeas } from './trend-options'
+import { freeTrendIdeas, jakartaDayStart, matchesTrendQuery, sortTrendIdeas, trendWork } from './trend-options'
 
 const now = Date.parse('2026-12-14T12:00:00Z')
 const idea = (id: string, score: number, hoursAgo: number) => ({ id, score, publishedAt: new Date(now - hoursAgo * 3_600_000).toISOString() })
@@ -43,5 +43,19 @@ describe('matchesTrendQuery', () => {
     expect(matchesTrendQuery(story, 'KOPI kafe')).toBe(true)
     expect(matchesTrendQuery(story, 'kopi teh')).toBe(false)
     expect(matchesTrendQuery(story, '  ')).toBe(true)
+  })
+})
+
+describe('trendWork', () => {
+  const ideas = [{ id: 'i3', trend_id: 'a' }, { id: 'i2', trend_id: 'b' }, { id: 'i1', trend_id: 'a' }]
+  const job = (idea_id: string, status = 'ready', kind = 'content') => ({ idea_id, post_id: `p-${idea_id}`, kind, status })
+  it('opens the idea until Buat has a post for it', () => {
+    expect(trendWork(ideas, []).get('a')).toEqual({ href: '/buat?ide=i3', done: false })
+    expect(trendWork(ideas, [job('i2', 'running')]).get('b')).toEqual({ href: '/buat?id=p-i2', done: false })
+    expect(trendWork(ideas, [job('i2', 'ready', 'script')]).get('b')).toEqual({ href: '/buat?id=p-i2', done: false })
+  })
+  it('prefers a finished carousel over a newer try', () => {
+    expect(trendWork(ideas, [job('i1')]).get('a')).toEqual({ href: '/buat?id=p-i1', done: true })
+    expect(trendWork(ideas, [job('i1'), job('i3')]).get('a')).toEqual({ href: '/buat?id=p-i3', done: true })
   })
 })

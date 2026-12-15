@@ -3,11 +3,16 @@
 import { useLocale, useTranslations } from 'next-intl'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useMemo, useState, useTransition } from 'react'
-import { PiArrowRight, PiArrowSquareOut, PiArrowsClockwise, PiCheckCircle, PiFireDuotone, PiLightbulb, PiLockSimple, PiMagnifyingGlass, PiSparkle, PiX } from 'react-icons/pi'
+import { useLayoutEffect, useMemo, useRef, useState, useTransition } from 'react'
+import type { IconType } from 'react-icons'
+import {
+  PiArrowRight, PiArrowSquareOut, PiArrowsClockwise, PiCheckCircle, PiDeviceMobileDuotone, PiDressDuotone, PiFireDuotone, PiForkKnifeDuotone,
+  PiGlobeHemisphereEastDuotone, PiLightbulb, PiLockSimple, PiMagnifyingGlass, PiNewspaperDuotone, PiPencilSimple, PiPlantDuotone,
+  PiSoccerBallDuotone, PiSparkle, PiStorefrontDuotone, PiTrendUpDuotone, PiX,
+} from 'react-icons/pi'
 import { daysBetween, jakartaDate, MOMENT_ANGLES, type SalesMoment } from '@/lib/sales-moments'
 import {
-  matchesTrendQuery, sortTrendIdeas, TREND_CATEGORIES, TREND_CATEGORY_EMOJI, TREND_SORTS,
+  matchesTrendQuery, sortTrendIdeas, TREND_CATEGORIES, TREND_SORTS,
   type TrendCategory, type TrendIdea, type TrendSort,
 } from '@/lib/trend-options'
 import { startMomentCarouselAction, startTrendCarouselAction, type StartResult } from './actions'
@@ -34,6 +39,18 @@ export interface SavedIdea { id: string; title: string; scripted: boolean; boost
 const TABS = ['trends', 'moments', 'saved'] as const
 type Tab = (typeof TABS)[number]
 
+const CATEGORY_ICON: Record<TrendCategory, IconType> = {
+  umkm: PiStorefrontDuotone,
+  kuliner: PiForkKnifeDuotone,
+  fashion: PiDressDuotone,
+  teknologi: PiDeviceMobileDuotone,
+  gaya_hidup: PiPlantDuotone,
+  viral: PiTrendUpDuotone,
+  olahraga: PiSoccerBallDuotone,
+  dunia: PiGlobeHemisphereEastDuotone,
+  umum: PiNewspaperDuotone,
+}
+
 function relative(iso: string, now: number, locale: string): string {
   const minutes = Math.round((new Date(iso).getTime() - now) / 60_000)
   const format = new Intl.RelativeTimeFormat(locale === 'en' ? 'en' : 'id', { numeric: 'auto', style: 'short' })
@@ -53,6 +70,18 @@ export function IdeasView({ ideas, lockedCount, lastRunAt, moments, now, locale,
   const [opening, setOpening] = useState<string | null>(null)
   const [failure, setFailure] = useState<string | null>(null)
   const [, startTransition] = useTransition()
+
+  // Next keeps this page alive while Buat is open, its state included. Leaving it ends the "Menyiapkan…" of the story
+  // that was opened, and coming back reads the list again, so that story shows what became of it.
+  const left = useRef(false)
+  useLayoutEffect(() => {
+    if (left.current) router.refresh()
+    left.current = false
+    return () => {
+      left.current = true
+      setOpening(null)
+    }
+  }, [router])
 
   const shown = useMemo(
     () => sortTrendIdeas(ideas.filter((idea) => (!category || idea.category === category) && matchesTrendQuery(idea, query)), sort, now),
@@ -119,11 +148,14 @@ export function IdeasView({ ideas, lockedCount, lastRunAt, moments, now, locale,
           <div role="group" aria-label={t('filters.categories')} className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
             <Chip active={category === null} onClick={() => setCategory(null)}>{t('filters.all')}</Chip>
             {/* Every category, also on the free plan: an empty one says so (and why, for a free account). */}
-            {TREND_CATEGORIES.map((item) => (
-              <Chip key={item} active={category === item} onClick={() => setCategory(item)}>
-                <span aria-hidden="true">{TREND_CATEGORY_EMOJI[item]}</span> {t(`filters.category.${item}`)}
-              </Chip>
-            ))}
+            {TREND_CATEGORIES.map((item) => {
+              const Icon = CATEGORY_ICON[item]
+              return (
+                <Chip key={item} active={category === item} onClick={() => setCategory(item)}>
+                  <Icon size={16} aria-hidden="true" className={category === item ? '' : 'text-accent'} /> {t(`filters.category.${item}`)}
+                </Chip>
+              )
+            })}
           </div>
           <div className="flex flex-col gap-2 sm:flex-row">
             <label className="relative flex-1">
@@ -143,8 +175,9 @@ export function IdeasView({ ideas, lockedCount, lastRunAt, moments, now, locale,
         </div>
       )}
 
+      {/* auto-rows-fr: every row is as high as the tallest, so all the cards are one size. */}
       {shown.length > 0 ? (
-        <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <ul className="grid auto-rows-fr gap-x-5 gap-y-8 sm:grid-cols-2 xl:grid-cols-3">
           {shown.map((idea) => (
             <li key={idea.id} className="min-w-0">
               <IdeaCard idea={idea} now={now} locale={locale} opening={opening === idea.id} disabled={opening !== null}
@@ -286,64 +319,82 @@ function Moments({ moments, now, opening, onOpen }: {
   )
 }
 
+/**
+ * A story as the cover of the carousel it becomes: the photo, the headline on the white panel Boost covers have, and
+ * the next slides waiting behind it. Title and photo have a fixed share, so the covers match whatever the story.
+ */
 function IdeaCard({ idea, now, locale, opening, disabled, onMake }: {
   idea: TrendIdea; now: number; locale: string; opening: boolean; disabled: boolean; onMake: () => void
 }) {
   const t = useTranslations('ideas')
-  // An outlet's thumbnail can be gone or refused; the card then shows the icon, as for a story without one.
+  // An outlet's thumbnail can be gone or refused; the cover then shows the category's icon, as for a story without one.
   const [broken, setBroken] = useState(false)
+  const Icon = CATEGORY_ICON[idea.category]
   const score = t('card.score', { score: idea.score })
+  const done = idea.work ? idea.work.done : idea.made
+  // The whole cover follows its headline: this ::after lies over it, under the source link.
+  const headline = 'line-clamp-3 text-left group-hover:text-accent-deep after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:rounded-2xl focus-visible:after:ring-3 focus-visible:after:ring-accent focus-visible:after:ring-inset'
   return (
-    <article className="group relative flex h-full flex-col overflow-hidden rounded-xl border border-hairline bg-white transition hover:border-accent/50 hover:shadow-sm">
-      <div className="relative aspect-[16/9] bg-zinc-100">
-        {idea.imageUrl && !broken ? (
-          // The outlet's own thumbnail from its server, as its feed offers it: next/image would proxy and store it.
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={idea.imageUrl} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer"
-            onError={() => setBroken(true)} className="size-full object-cover object-[50%_30%]" />
-        ) : (
-          <span className="flex size-full items-center justify-center text-accent/70">
-            <PiLightbulb size={34} aria-hidden="true" />
-          </span>
-        )}
-        <span title={score} aria-label={score}
-          className="absolute top-2 right-2 rounded-full bg-white/95 px-2 py-0.5 text-xs font-semibold tabular-nums text-accent-deep shadow-sm">{idea.score}</span>
-      </div>
-      <div className="flex flex-1 flex-col p-4">
-        <div className="flex items-start justify-between gap-2">
-          <p className="text-xs text-ink-muted">
-            <span aria-hidden="true">{TREND_CATEGORY_EMOJI[idea.category]}</span> {t(`filters.category.${idea.category}`)}
-            {' · '}{relative(idea.publishedAt, now, locale)}
-          </p>
-          {idea.made && (
-            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700">
-              <PiCheckCircle size={13} aria-hidden="true" />{t('card.made')}
-            </span>
-          )}
+    <article className="group relative flex h-full flex-col pr-3">
+      <div className="relative">
+        <span aria-hidden="true" className="absolute inset-y-5 -right-3 w-10 rounded-2xl bg-accent-soft/60 transition-transform duration-300 ease-out group-hover:translate-x-1 motion-reduce:transition-none" />
+        <span aria-hidden="true" className="absolute inset-y-2.5 -right-1.5 w-10 rounded-2xl bg-[#d3ccff] transition-transform duration-300 ease-out group-hover:translate-x-0.5 motion-reduce:transition-none" />
+        <div className="relative isolate overflow-hidden rounded-2xl border border-hairline bg-[#f3f1ff]">
+          <div className="relative -z-10 aspect-[3/2] overflow-hidden bg-accent-soft">
+            {idea.imageUrl && !broken ? (
+              // The outlet's own thumbnail from its server, as its feed offers it: next/image would proxy and store it.
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={idea.imageUrl} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer"
+                onError={() => setBroken(true)} className="absolute inset-0 size-full object-cover object-[50%_30%]" />
+            ) : (
+              <Icon size={56} aria-hidden="true" className="absolute inset-x-0 top-[28%] mx-auto text-accent/60" />
+            )}
+            {(done || idea.work) && (
+              <span className={`absolute top-3 left-3 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold ${
+                done ? 'bg-mint text-mint-ink' : 'bg-white text-ink'}`}>
+                {done ? <PiCheckCircle size={14} aria-hidden="true" /> : <PiPencilSimple size={14} aria-hidden="true" />}
+                {done ? t('card.made') : t('card.draft')}
+              </span>
+            )}
+          </div>
+          <div className="-mt-12 px-3">
+            <p className="inline-flex items-center gap-1 rounded-full bg-accent-soft px-2.5 py-1 text-xs font-semibold text-accent-deep">
+              <Icon size={14} aria-hidden="true" />{t(`filters.category.${idea.category}`)}
+            </p>
+            <h3 className="mt-1.5 flex h-[5.75rem] items-center rounded-xl bg-white px-3.5 py-3 font-display text-[17px] leading-[1.3] font-semibold tracking-tight text-ink">
+              {idea.work
+                ? <Link href={idea.work.href} className={headline}>{idea.title}</Link>
+                : <button type="button" onClick={onMake} disabled={disabled} className={headline}>{idea.title}</button>}
+            </h3>
+          </div>
+          <div className="flex h-11 items-center justify-between gap-3 px-4 text-xs text-ink-muted">
+            <p className="flex min-w-0 items-center gap-1">
+              <a href={idea.url} target="_blank" rel="noopener noreferrer nofollow" title={t('card.source', { source: idea.source })}
+                className="relative z-10 inline-flex min-h-9 min-w-0 items-center gap-1 font-medium underline-offset-2 hover:text-ink hover:underline">
+                <span className="truncate">{idea.source}</span><PiArrowSquareOut size={13} aria-hidden="true" className="shrink-0" />
+              </a>
+              <span className="shrink-0">· {relative(idea.publishedAt, now, locale)}</span>
+            </p>
+            <span title={score} aria-label={score} className="shrink-0 font-semibold text-accent-deep tabular-nums">{t('card.fit', { score: idea.score })}</span>
+          </div>
         </div>
-        <h3 className="mt-2 text-base leading-snug font-semibold text-ink">
-          {/* The whole card opens Buat: this button's ::after lies over it, under the two controls below. */}
+      </div>
+      <p className="mt-3 px-1 text-sm leading-relaxed text-ink">
+        <span className="font-semibold text-accent-deep">{t('card.idea')}:</span> {idea.angle}
+      </p>
+      <div className="relative z-10 mt-auto pt-3">
+        {idea.work ? (
+          <Link href={idea.work.href}
+            className="flex h-10 items-center justify-center gap-1.5 rounded-lg border border-accent/40 bg-white px-3 text-sm font-semibold text-accent-deep hover:border-accent hover:bg-accent-soft/40">
+            {idea.work.done ? t('card.open') : t('card.continue')}<PiArrowRight size={16} aria-hidden="true" />
+          </Link>
+        ) : (
           <button type="button" onClick={onMake} disabled={disabled}
-            className="text-left group-hover:text-accent-deep after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:rounded-xl focus-visible:after:ring-2 focus-visible:after:ring-accent">
-            {idea.title}
-          </button>
-        </h3>
-        {idea.summary && <p className="mt-1 line-clamp-3 text-sm text-ink-muted">{idea.summary}</p>}
-        <p className="mt-3 rounded-lg bg-accent-soft/50 px-3 py-2 text-sm text-ink">
-          <PiLightbulb size={14} aria-hidden="true" className="mr-1 inline align-[-2px] text-accent" />
-          <span className="font-semibold text-accent-deep">{t('card.idea')}</span> {idea.angle}
-        </p>
-        <div className="relative z-10 mt-auto flex items-center gap-2 pt-4">
-          <button type="button" onClick={onMake} disabled={disabled}
-            className="inline-flex h-9 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg bg-accent px-3 text-sm font-semibold whitespace-nowrap text-white hover:bg-accent-deep disabled:opacity-60">
+            className="flex h-10 w-full items-center justify-center gap-1.5 rounded-lg bg-accent px-3 text-sm font-semibold text-white hover:bg-accent-deep disabled:opacity-60">
             {opening ? <PiArrowsClockwise size={16} aria-hidden="true" className="animate-spin" /> : <PiSparkle size={16} aria-hidden="true" />}
             {opening ? t('card.making') : t('card.make')}
           </button>
-          <a href={idea.url} target="_blank" rel="noopener noreferrer nofollow" title={t('card.source', { source: idea.source })}
-            className="inline-flex h-9 max-w-[45%] items-center gap-1 rounded-lg border border-hairline px-2.5 text-sm text-ink-muted hover:text-ink">
-            <span className="truncate">{idea.source}</span><PiArrowSquareOut size={14} aria-hidden="true" className="shrink-0" />
-          </a>
-        </div>
+        )}
       </div>
     </article>
   )

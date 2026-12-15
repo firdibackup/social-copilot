@@ -1,21 +1,9 @@
 /*
- * Ide Konten (/ide): what the page and the worker share about trend ideas. Client-safe: no server imports.
+ * Boost FYP (/boost): what the page and the worker share about trend ideas. Client-safe: no server imports.
  */
 
 export const TREND_CATEGORIES = ['umkm', 'kuliner', 'fashion', 'teknologi', 'gaya_hidup', 'viral', 'olahraga', 'dunia', 'umum'] as const
 export type TrendCategory = (typeof TREND_CATEGORIES)[number]
-
-export const TREND_CATEGORY_EMOJI: Record<TrendCategory, string> = {
-  umkm: '🏪',
-  kuliner: '🍜',
-  fashion: '💄',
-  teknologi: '📱',
-  gaya_hidup: '🌿',
-  viral: '🔥',
-  olahraga: '⚽',
-  dunia: '🌍',
-  umum: '📰',
-}
 
 export const isTrendCategory = (value: unknown): value is TrendCategory =>
   typeof value === 'string' && (TREND_CATEGORIES as readonly string[]).includes(value)
@@ -43,6 +31,29 @@ export interface TrendIdea {
   imageUrl: string | null
   /** The owner already turned it into a carousel. */
   made: boolean
+  /** What the account has of this story, to go on with instead of starting a second one. */
+  work: TrendWork | null
+}
+
+export interface TrendWork { href: string; done: boolean }
+
+/**
+ * Where each boosted story continues: its post when Buat has one (done once the slides are ready), else the idea that
+ * still waits in Buat. `ideas` is newest first, and a finished carousel wins over a newer try that isn't.
+ */
+export function trendWork(
+  ideas: readonly { id: string; trend_id: string }[],
+  jobs: readonly { idea_id: string; post_id: string; kind: string; status: string }[],
+): Map<string, TrendWork> {
+  const jobOf = new Map(jobs.map((job) => [job.idea_id, job]))
+  const work = new Map<string, TrendWork>()
+  for (const idea of ideas) {
+    const job = jobOf.get(idea.id)
+    const done = job?.kind === 'content' && job.status === 'ready'
+    if (work.has(idea.trend_id) && (!done || work.get(idea.trend_id)!.done)) continue
+    work.set(idea.trend_id, { href: job ? `/buat?id=${job.post_id}` : `/buat?ide=${idea.id}`, done })
+  }
+  return work
 }
 
 const hoursSince = (iso: string, now: number) => Math.max(0, (now - new Date(iso).getTime()) / 3_600_000)

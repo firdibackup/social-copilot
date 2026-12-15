@@ -16,7 +16,7 @@ const idea: TrendIdea = {
   id: '11111111-1111-4111-8111-111111111111', url: 'https://www.cnnindonesia.com/teknologi/1/a',
   title: 'Bill Gates Peringatkan Tiap Pekan Ada Serangan Siber pada 2027', summary: 'Serangan siber diperkirakan tiap pekan mulai 2027.',
   angle: 'Akun toko online rawan diretas. Slide: checklist keamanan.', category: 'teknologi', score: 66,
-  source: 'CNN Indonesia', publishedAt: '2026-12-13T17:30:00Z', made: true,
+  source: 'CNN Indonesia', publishedAt: '2026-12-13T17:30:00Z', made: true, work: null,
   imageUrl: 'https://akcdn.detik.net.id/visual/2020/07/01/bill-gates-2_169.jpeg?w=360&q=90',
 }
 
@@ -35,6 +35,17 @@ describe('IdeasView', () => {
     expect(html).toContain('rel="noopener noreferrer nofollow"')
     expect(html).toContain('Sudah dibuat')
     expect(html).toContain('Diperbarui 5 mnt lalu')
+  })
+
+  it('goes on with a boosted story instead of starting a second one', () => {
+    const done = render({ ideas: [{ ...idea, work: { href: '/buat?id=p1', done: true } }] })
+    expect(done).toContain('href="/buat?id=p1"')
+    expect(done).toContain('Buka carousel')
+    expect(done.slice(done.indexOf('<article'))).not.toContain('Boost jadi carousel')
+    const draft = render({ ideas: [{ ...idea, work: { href: '/buat?ide=i1', done: false } }] })
+    expect(draft).toContain('Belum selesai')
+    expect(draft).toContain('Lanjutkan')
+    expect(draft).not.toContain('Sudah dibuat')
   })
 
   it('opens Buat from the headline, which covers the whole card', () => {
