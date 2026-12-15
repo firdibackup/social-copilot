@@ -6,6 +6,7 @@ import { planTemplateFill } from './template-fill'
 import { photoSlotIds } from './template-photos'
 
 const set = templateSet('kabar-terkini')!
+const slotOf = (page: number) => set.doc.pages[page].children.find(node => photoSlotIds(set.doc, page).includes(node.id))!
 const ys = (page: DesignPage) => Object.fromEntries(page.children.map(node => [node.name, node.transform.y]))
 
 describe('textCardPage', () => {
@@ -33,9 +34,9 @@ describe('textCardPage', () => {
 
 describe('badges', () => {
   it('puts a label in the top-left corner the page shows, in 24 px on one line', () => {
-    const spot = badgeSpot({ x: 0, y: -120 })
+    const spot = badgeSpot(set.doc.pages[0], slotOf(0))
     expect(spot).toEqual({ x: 24, y: 24 })
-    expect(badgeSpot({ x: 72, y: 630 })).toEqual({ x: 96, y: 654 })
+    expect(badgeSpot(set.doc.pages[1], slotOf(1))).toEqual({ x: 24, y: 24 })
     const page = addBadge(set.doc.pages[0], 'Foto: Tias Budiarto/CNBC Indonesia', spot.x, spot.y)
     const text = page.children.at(-1)!
     expect(text.type).toBe('text')
@@ -44,6 +45,11 @@ describe('badges', () => {
       expect(text.box.width).toBeGreaterThan(34 * 24 * 0.6)
     }
     expect(page.children.at(-2)!.type).toBe('shape')
+  })
+
+  it('goes below a heading that reaches over the picture', () => {
+    // The closing slide's picture starts at y 380, its heading's box ends at y 490.
+    expect(badgeSpot(set.doc.pages[2], slotOf(2))).toEqual({ x: 24, y: 506 })
   })
 })
 

@@ -93,9 +93,17 @@ export function addSourceLine(page: DesignPage, text: string, fontFamily?: strin
   return addBadge(page, text, x, above - BADGE_HEIGHT - 24, fontFamily)
 }
 
-/** A badge's place on a picture: its top-left corner, as far as the page shows it. */
-export function badgeSpot(box: Pick<Box, 'x' | 'y'>): { x: number; y: number } {
-  return { x: Math.max(0, box.x) + 24, y: Math.max(0, box.y) + 24 }
+/**
+ * A badge's place on the picture in `slot`: its top-left corner, as far as the page shows it, or right below the
+ * page's words when they reach over that corner (a closing slide's heading), as long as that is its upper half.
+ */
+export function badgeSpot(page: DesignPage, slot: DesignNode): { x: number; y: number } {
+  const x = Math.max(0, slot.transform.x) + 24
+  const corner = Math.max(0, slot.transform.y) + 24
+  const words = page.children.filter(node => node.type === 'text').map(boxOf).sort((a, b) => a.y - b.y)
+  const y = words.reduce((top, box) => box.y < top + BADGE_HEIGHT && box.y + box.height > top ? box.y + box.height + 16 : top, corner)
+  const middle = (Math.max(0, slot.transform.y) + Math.min(page.height, slot.transform.y + slot.size.height)) / 2
+  return { x, y: y + BADGE_HEIGHT <= middle ? y : corner }
 }
 
 /**

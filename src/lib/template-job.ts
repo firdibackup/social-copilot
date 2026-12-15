@@ -261,8 +261,8 @@ export async function processTemplateJob(job: ContentJob): Promise<void> {
     if (boostSource) {
       const sourceLine = `${label}: ${boostSource.story.source} · ${boostSource.story.date}`
       doc = { ...doc, pages: doc.pages.map((page, index) => {
-        const badged = boostBadges(page, index, own[index] ?? {}, drawn, made?.label ?? null, locale)
-        return index === doc.pages.length - 1 ? addSourceLine(badged, sourceLine, pageFont(page)) : badged
+        const sourced = index === doc.pages.length - 1 ? addSourceLine(page, sourceLine, pageFont(page)) : page
+        return boostBadges(sourced, index, own[index] ?? {}, drawn, made?.label ?? null, locale)
       }) }
     }
     const slides = await renderTemplatePages(doc, own, id => loadAssetBytes(job.user_id, id))
@@ -310,7 +310,7 @@ function boostBadges(page: DesignPage, index: number, own: Readonly<Record<strin
   return walkNodes(page.children).filter(node => node.id in own).reduce((next, node) => {
     const text = label(node.id)
     if (!text) return next
-    const spot = badgeSpot(node.transform)
+    const spot = badgeSpot(page, node)
     return addBadge(next, text, spot.x, spot.y, font)
   }, page)
 }
