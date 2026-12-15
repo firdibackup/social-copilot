@@ -16,7 +16,8 @@ export interface CommonsPhoto {
 }
 
 const API = 'https://commons.wikimedia.org/w/api.php'
-const USER_AGENT = 'CarouselyBot/1.0 (+https://carousely.ai.id)'
+/** Wikimedia refuses servers that don't say who they are and where to reach them, so its photos are fetched with this too. */
+export const USER_AGENT = 'CarouselyBot/1.0 (+https://carousely.ai.id)'
 const MIN_SIDE = 700
 /**
  * CC0, public domain and CC BY only. CC BY-SA is left out: a cover made from such a photo would have to carry the same

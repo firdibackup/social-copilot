@@ -98,6 +98,7 @@ async function readLimited(response: Response, maxBytes: number): Promise<Uint8A
 
 export interface FetchPublicOptions {
   allowedHostname?: string
+  userAgent?: string
 }
 
 export interface Fetched {
@@ -119,7 +120,7 @@ export async function fetchPublic(input: string, maxBytes: number, options: Fetc
     await assertPublicDns(url.hostname)
     const response = await fetch(url, {
       redirect: 'manual',
-      headers: { 'user-agent': USER_AGENT, accept: '*/*' },
+      headers: { 'user-agent': options.userAgent ?? USER_AGENT, accept: '*/*' },
       signal: AbortSignal.timeout(TIMEOUT_MS),
     }).catch((error: unknown) => {
       const timedOut = error instanceof Error && error.name === 'TimeoutError'
@@ -142,8 +143,8 @@ export async function fetchPublic(input: string, maxBytes: number, options: Fetc
 }
 
 /** A JPEG, PNG or WebP, judged by its bytes. */
-export async function fetchImage(input: string, maxBytes = MAX_IMAGE_BYTES): Promise<{ bytes: Uint8Array; type: ImageType }> {
-  const { bytes } = await fetchPublic(input, maxBytes)
+export async function fetchImage(input: string, maxBytes = MAX_IMAGE_BYTES, options: FetchPublicOptions = {}): Promise<{ bytes: Uint8Array; type: ImageType }> {
+  const { bytes } = await fetchPublic(input, maxBytes, options)
   const type = imageType(bytes)
   if (!type) throw new RemoteFetchError('File itu bukan gambar JPEG, PNG, atau WebP.')
   return { bytes, type }

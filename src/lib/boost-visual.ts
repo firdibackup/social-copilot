@@ -2,7 +2,7 @@ import 'server-only'
 import sharp from 'sharp'
 import { AiOutputError, quote, readJson, snippetOf } from './ai'
 import { articleExcerpt, type BoostStory } from './boost-script'
-import { searchCommons, type CommonsPhoto } from './commons'
+import { searchCommons, USER_AGENT, type CommonsPhoto } from './commons'
 import { writerCompletion } from './content-ai'
 import { describeError } from './errors'
 import type { ChatMessage } from './nine-router'
@@ -151,7 +151,7 @@ export function parsePick(content: string, count: number, max: number): { picked
 
 /** Wikimedia's image server drops a connection now and then, so a failed photo gets a second try. */
 async function download(url: string): Promise<Buffer> {
-  const read = async () => Buffer.from((await fetchImage(url, 12_000_000)).bytes)
+  const read = async () => Buffer.from((await fetchImage(url, 12_000_000, { userAgent: USER_AGENT })).bytes)
   return read().catch(read)
 }
 
