@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { centredTourSteps, phoneCallout, phoneSheet, scrollIntoBand, tourBeak, tourHole, tourKeys, tourPlacement, visibleShare, visibleTourSteps, waitForTargets, waitsForTarget } from './tour'
+import { centredTourSteps, phoneCallout, phoneSheet, remainingTourSteps, scrollIntoBand, tourBeak, tourHole, tourKeys, tourPlacement, visibleShare, visibleTourSteps, waitForTargets, waitsForTarget } from './tour'
 
 const VIEW = { width: 1440, height: 900 }
 const CARD = { width: 460, height: 260 }
@@ -121,7 +121,27 @@ describe('a step with a fallback (no sidebar on a phone)', () => {
   })
 
   it('keeps its target when the page has none of its elements', () => {
-    expect(centredTourSteps(steps)).toEqual([{ target: '' }, steps[1], steps[2]])
+    expect(centredTourSteps(steps, () => false)).toEqual([{ target: '' }, steps[1], steps[2]])
+  })
+})
+
+describe('an optional step (the template choice, gone while Desain AI is on)', () => {
+  const steps = [{ target: 'tulis-topik' }, { target: 'desain', fallback: '' }, { target: 'desain-template', optional: true }, { target: 'pratinjau', fallback: '' }]
+  const without = steps.filter((step) => !step.optional)
+  const all = () => true
+  const noTemplate = (target: string) => target !== 'desain-template'
+
+  it('counts only with its element, and the tour does not wait for it', () => {
+    expect(visibleTourSteps(steps, all)).toEqual(steps)
+    expect(visibleTourSteps(steps, noTemplate)).toEqual(without)
+    expect(steps.filter(waitsForTarget)).toEqual([{ target: 'tulis-topik' }])
+    expect(centredTourSteps(steps, () => false)).toEqual([{ target: '' }, without[1], without[2]])
+  })
+
+  it('leaves a running tour when its element goes before its turn, not after', () => {
+    expect(remainingTourSteps(steps, steps[0], all)).toBe(steps)
+    expect(remainingTourSteps(steps, steps[0], noTemplate)).toEqual(without)
+    expect(remainingTourSteps(steps, steps[3], noTemplate)).toBe(steps)
   })
 })
 
@@ -158,7 +178,7 @@ describe('tourKeys', () => {
 describe('centredTourSteps', () => {
   it('moves only the steps without a picture to the middle, so a picture step still points at its element', () => {
     const steps = [{ target: '' }, { target: 'brand-tab', image: 'b/tab.png' }, { target: 'brand-simpan' }]
-    expect(centredTourSteps(steps)).toEqual([{ target: '' }, { target: 'brand-tab', image: 'b/tab.png' }, { target: '' }])
+    expect(centredTourSteps(steps, () => false)).toEqual([{ target: '' }, { target: 'brand-tab', image: 'b/tab.png' }, { target: '' }])
   })
 })
 

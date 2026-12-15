@@ -24,6 +24,11 @@ export interface TourStep {
   /** Where the step points when its target isn't on screen (a phone has no sidebar), e.g. Pengaturan for the Instagram
    * status; empty, or not there either: the card explains in the middle. Without one, such a step is left out. */
   fallback?: string
+  /** Only about its element: left out, and not waited for, when that isn't on screen (the template choice while Desain
+   * AI is on). */
+  optional?: boolean
+  /** What the card says instead when its target isn't on screen (every Boost FYP story already used, so no button). */
+  otherwise?: { title: string; body: string }
 }
 
 export interface Tour {
@@ -53,6 +58,8 @@ interface PageTour {
   after?: string
   /** Starts by itself only on the page without an open post or idea (?id=, ?ide=), and not in Threads' editor. */
   bare?: boolean
+  /** Starts by itself only while the field in this data-tour is empty: someone who already wrote a topic knows how. */
+  blank?: string
   /** Not in the menu: it only makes sense at its own moment (Buat opened from a Boost FYP story). */
   unlisted?: boolean
 }
@@ -88,13 +95,21 @@ export const skippedWith = (slug: string | null): string[] =>
 /** What the pending tours wait for (PageTour.after), to be noted while it is on screen. */
 export const awaited = (pending: string[]): string[] => pending.flatMap((slug) => PAGE_TOURS[slug]?.after ?? [])
 
-/** Which of the pending tours fits the page as it is now; null when none does (yet). `shown`: the awaited elements seen so far. */
-export function tourForNow(pending: string[], search: string, onScreen: (target: string) => boolean, shown: ReadonlySet<string> = new Set()): string | null {
+/** What tourForNow asks the page: what is on screen, the awaited elements seen so far, and whether a field has text. */
+export interface TourPage {
+  search: string
+  onScreen: (target: string) => boolean
+  shown: ReadonlySet<string>
+  filled: (target: string) => boolean
+}
+
+/** Which of the pending tours fits the page as it is now; null when none does (yet). */
+export function tourForNow(pending: string[], { search, onScreen, shown, filled }: TourPage): string | null {
   const params = new URLSearchParams(search)
   const open = params.has('id') || params.has('ide') || params.get('platform') === 'threads'
   return pending.find((slug) => {
-    const { needs, after, bare }: Partial<PageTour> = PAGE_TOURS[slug] ?? {}
-    return !(bare && open) && (!after || shown.has(after)) && (!needs || onScreen(needs))
+    const { needs, after, bare, blank }: Partial<PageTour> = PAGE_TOURS[slug] ?? {}
+    return !(bare && open) && (!after || shown.has(after)) && (!needs || onScreen(needs)) && !(blank && filled(blank))
   }) ?? null
 }
 
@@ -125,6 +140,13 @@ export function findTour(value: string | null | undefined, locale: Locale): Tour
 const ARTICLE_PAGE_TOURS: Record<string, string> = {
   'kelola-foto-di-aset': 'kenali-aset',
   'baca-analitik-instagram': 'kenali-analitik',
+  'ubah-berita-jadi-carousel': 'kenali-boost',
+}
+
+/** Which page is open, for holding page tours after the app tour: a post, an idea and Buat's composer are pages of their own. */
+export function tourPageKey(pathname: string, search: string): string {
+  const params = new URLSearchParams(search)
+  return [pathname, ...['id', 'ide', 'baru'].map((name) => params.get(name) ?? '')].join('|')
 }
 
 /** The link that opens a tour's page and starts it there; null when the article has no tour. */

@@ -6,9 +6,9 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import { resolveLocale } from '@/i18n/locale-config'
-import { centredTourSteps, phoneCallout, phoneSheet, scrollIntoBand, tourBeak, tourHole, tourKeys, tourPlacement, visibleShare, visibleTourSteps, waitForTargets, waitsForTarget, type TourRect } from '@/lib/tour'
+import { centredTourSteps, phoneCallout, phoneSheet, remainingTourSteps, scrollIntoBand, tourBeak, tourHole, tourKeys, tourPlacement, visibleShare, visibleTourSteps, waitForTargets, waitsForTarget, type TourRect } from '@/lib/tour'
 import { guideImage, tourVideo } from '@/lib/panduan-images'
-import { APP_TOUR, APP_TOUR_NEXT, awaited, findTour, inlineParts, pendingTours, skippedWith, TOUR_EVENT, tourForNow, tourHref, type TourStep } from '@/lib/tours'
+import { APP_TOUR, APP_TOUR_NEXT, awaited, findTour, inlineParts, pendingTours, skippedWith, TOUR_EVENT, tourForNow, tourHref, tourPageKey, type TourPage, type TourStep } from '@/lib/tours'
 import { findTourTarget } from '@/lib/tour-target'
 import { MimoMascot } from './mimo-mascot'
 
@@ -60,6 +60,8 @@ export function ProductTour({ userId, instagramConnected }: { userId: string; in
   const [cardSize, setCardSize] = useState({ width: 0, height: 0 })
   /** Where a phone's sheet sits: at the top when the highlighted element is stuck to the bottom of the screen. */
   const [side, setSide] = useState<'bottom' | 'top'>('bottom')
+  /** The step's own element isn't there: its card says what it has for that (TourStep.otherwise). */
+  const [missing, setMissing] = useState(false)
   const card = useRef<HTMLDivElement>(null)
   const primary = useRef<HTMLButtonElement>(null)
   /** The step whose Lanjut button got focus. */
@@ -81,6 +83,8 @@ export function ProductTour({ userId, instagramConnected }: { userId: string; in
   const closed = useRef(new Set<string>())
   /** The awaited elements (a carousel being made) that were on screen since the app was opened. */
   const witnessed = useRef(new Set<string>())
+  /** The page the app tour ended on (tourPageKey): its own tours wait until another page was opened. */
+  const held = useRef<string | null>(null)
   /** Whether a tour may no longer start by itself; true for all without storage (don't nag). */
   const isSeen = useCallback((slug: string) => {
     const keys = storageKeys()
@@ -88,7 +92,8 @@ export function ProductTour({ userId, instagramConnected }: { userId: string; in
     return slug === APP_TOUR ? window.localStorage.getItem(keys.done) === '1' : seenPages(keys).includes(slug)
   }, [storageKeys])
 
-  const start = useCallback((slug: string) => {
+  // `byItself`: it gives way to an owner who starts doing something while it still waits (typing a topic in Buat).
+  const start = useCallback((slug: string, byItself = false) => {
     const tour = findTour(slug, locale)
     if (!tour) return
     // A tour whose page is a view (Buat's composer, /buat?baru=1: a phone shows only the list without it) opens that
@@ -106,6 +111,11 @@ export function ProductTour({ userId, instagramConnected }: { userId: string; in
     const waited = tour.steps.filter(waitsForTarget)
     const wanted = waited.length
     const attempt = () => {
+      if (byItself && (occupied() || tourForNow([tour.slug], pageNow(witnessed.current)) === null)) {
+        waiting.current = 0
+        running.current = null
+        return
+      }
       const found = visibleTourSteps(tour.steps, onScreen)
       const shown = waited.map((step) => findTourTarget(step.target)).filter((element) => element !== null)
       const pointed = shown.length
@@ -121,7 +131,7 @@ export function ProductTour({ userId, instagramConnected }: { userId: string; in
       focused.current = null
       setIndex(0)
       // None of the page's elements is there (an empty state): the cards still explain, in the middle of the screen.
-      setSteps(pointed === 0 && wanted > 0 ? centredTourSteps(tour.steps) : found)
+      setSteps(pointed === 0 && wanted > 0 ? centredTourSteps(tour.steps, onScreen) : found)
     }
     attempt()
   }, [locale, router])
@@ -144,6 +154,7 @@ export function ProductTour({ userId, instagramConnected }: { userId: string; in
       }
     } catch { /* private mode: it may show again */ }
     if (running.current) closed.current.add(running.current)
+    if (running.current === APP_TOUR) held.current = openPage()
     running.current = null
     setSteps(null)
     setRect(null)
@@ -158,17 +169,15 @@ export function ProductTour({ userId, instagramConnected }: { userId: string; in
     finish()
   }, [finish, storageKeys])
 
-  // The app tour done to its end: without Instagram connected, on to connecting it (Pengaturan's Hubungkan button);
-  // otherwise this page's own tour follows at once, when it hasn't been seen (else on the page's next visit).
+  // The app tour done to its end: without Instagram connected, on to connecting it (Pengaturan's Hubungkan button).
+  // No page tour follows at once (held): two in a row is too much to take in.
   const complete = useCallback(() => {
     const ended = running.current
     finish()
     if (ended !== APP_TOUR) return
     const connect = instagramConnected ? null : tourHref(APP_TOUR_NEXT)
-    if (connect) return router.push(connect, { scroll: false })
-    const page = tourForNow(pendingTours(window.location.pathname, isSeen), window.location.search, onScreen, witnessed.current)
-    if (page) start(page)
-  }, [finish, instagramConnected, isSeen, router, start])
+    if (connect) router.push(connect, { scroll: false })
+  }, [finish, instagramConnected, router])
 
   // ?tur=<slug>: start it and drop the parameter, so a reload doesn't start it again.
   useEffect(() => {
@@ -183,17 +192,20 @@ export function ProductTour({ userId, instagramConnected }: { userId: string; in
   // By themselves, each once: the app tour on a first visit, then each page's own tours when their moment is there.
   useEffect(() => {
     let timer = 0
+    const release = () => { if (held.current !== openPage()) held.current = null }
     const look = () => {
+      release()
       const app = !isSeen(APP_TOUR)
       const pending = pendingTours(pathname, isSeen)
       if (!app && pending.length === 0) return
       for (const target of awaited(pending)) if (onScreen(target)) witnessed.current.add(target)
       if (running.current === null && !occupied() && !new URLSearchParams(window.location.search).has('tur')) {
-        const next = app ? APP_TOUR : tourForNow(pending, window.location.search, onScreen, witnessed.current)
-        if (next) start(next)
+        const next = app ? APP_TOUR : held.current === null ? tourForNow(pending, pageNow(witnessed.current)) : null
+        if (next) start(next, true)
       }
       timer = window.setTimeout(look, AUTO_POLL_MS)
     }
+    release()
     timer = window.setTimeout(look, AUTO_FIRST_MS)
     return () => {
       window.clearTimeout(timer)
@@ -265,7 +277,9 @@ export function ProductTour({ userId, instagramConnected }: { userId: string; in
       setSide(moved ? place.side : phoneSheet(after, { ...edges, scrollTop: 0, maxScroll: 0 }, window.innerHeight, height).side)
     }
     const point = () => {
-      element = step.target ? findTourTarget(step.target) ?? (step.fallback ? findTourTarget(step.fallback) : null) : null
+      const target = findTourTarget(step.target)
+      setMissing(step.target !== '' && target === null)
+      element = target ?? findTourTarget(step.fallback ?? '')
       align(true)
       layout.disconnect()
       observed = false
@@ -290,6 +304,8 @@ export function ProductTour({ userId, instagramConnected }: { userId: string; in
     const looking = window.setInterval(() => {
       const target = findTourTarget(step.target)
       if (target && target !== element) point()
+      // The template choice leaves when the saved Desain AI arrives after the server's default.
+      setSteps((all) => all && remainingTourSteps(all, step, onScreen))
     }, TARGET_POLL_MS)
     window.addEventListener('resize', measure)
     window.addEventListener('scroll', measure, true)
@@ -325,16 +341,24 @@ export function ProductTour({ userId, instagramConnected }: { userId: string; in
     return () => observer.disconnect()
   }, [step, viewport.width])
 
-  // Once per step, after the card is placed: a hidden (not yet measured) button can't take focus.
+  // Once per step, after the card is placed: a hidden button can't take focus, and it stays hidden for a moment after
+  // the card was measured (with reduced motion through the global transition rule), so it is tried until it has it.
   useEffect(() => {
     const button = primary.current
-    if (!step || focused.current === step || !button || getComputedStyle(button).visibility === 'hidden') return
-    button.focus({ preventScroll: true })
-    focused.current = step
+    if (!step || focused.current === step || !button) return
+    let frame = 0
+    const focus = () => {
+      button.focus({ preventScroll: true })
+      if (document.activeElement === button) focused.current = step
+      else frame = requestAnimationFrame(focus)
+    }
+    focus()
+    return () => cancelAnimationFrame(frame)
   }, [step, cardSize, viewport])
 
   if (!steps || !step) return null
   const sheet = viewport.width > 0 && viewport.width < SHEET_WIDTH
+  const { title, body } = (missing && step.otherwise) || step
   const image = guideImage(step.image, locale)
   const video = tourVideo(step.video, locale)
   const still = video !== null && window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -365,7 +389,8 @@ export function ProductTour({ userId, instagramConnected }: { userId: string; in
       {hole && (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute rounded-[14px] transition-all duration-[350ms] ease-out motion-reduce:transition-none"
+          // A phone's page and card move at once, so its spotlight does too: gliding, it would light the wrong spot for a moment.
+          className={`pointer-events-none absolute rounded-[14px] ${sheet ? '' : 'transition-all duration-[350ms] ease-out motion-reduce:transition-none'}`}
           style={{ ...hole, boxShadow: '0 0 0 3px #fff, 0 0 0 9px rgb(233 229 255 / 0.85), 0 0 0 9999px rgb(23 24 39 / 0.58)' }}
         >
           {/* Only around a small element: it doubles in size, across the whole screen for a large one. */}
@@ -412,9 +437,9 @@ export function ProductTour({ userId, instagramConnected }: { userId: string; in
           <img src={video ? video.poster : image!.src} width={video ? video.width : image!.width} height={video ? video.height : image!.height}
             alt={step.alt ?? step.title} decoding="async" className={pictureClass} />
         ) : null}
-        <h2 id={titleId} className={`font-display leading-snug font-extrabold tracking-[-0.02em] ${sheet ? 'mt-2 text-lg' : image || video ? 'mt-3 text-[22px]' : 'mt-3 text-xl'}`}>{step.title}</h2>
+        <h2 id={titleId} className={`font-display leading-snug font-extrabold tracking-[-0.02em] ${sheet ? 'mt-2 text-lg' : image || video ? 'mt-3 text-[22px]' : 'mt-3 text-xl'}`}>{title}</h2>
         <p id={bodyId} className={`mt-1.5 text-ink-muted ${sheet ? 'text-[14.5px] leading-normal' : 'text-[15.5px] leading-relaxed'}`}>
-          {inlineParts(step.body).map((part, i) => (part.bold ? <strong key={i} className="font-semibold text-ink">{part.text}</strong> : <span key={i}>{part.text}</span>))}
+          {inlineParts(body).map((part, i) => (part.bold ? <strong key={i} className="font-semibold text-ink">{part.text}</strong> : <span key={i}>{part.text}</span>))}
         </p>
         <div aria-hidden="true" className={`flex gap-1 ${sheet ? 'mt-3' : 'mt-4'}`}>
           {steps.map((_, i) => <span key={i} className={`h-[5px] flex-1 rounded-full ${i <= index ? 'bg-accent' : 'bg-zinc-200'}`} />)}
@@ -464,6 +489,12 @@ function seenShare(element: HTMLElement, sheet: HTMLElement | null): number {
 }
 
 const onScreen = (target: string) => findTourTarget(target) !== null
+
+/** Whether the field in this element has text. */
+const filled = (target: string) => Boolean(findTourTarget(target)?.querySelector<HTMLInputElement | HTMLTextAreaElement>('textarea, input')?.value.trim())
+
+const pageNow = (shown: ReadonlySet<string>): TourPage => ({ search: window.location.search, onScreen, shown, filled })
+const openPage = () => tourPageKey(window.location.pathname, window.location.search)
 
 /** The owner is in the middle of something: typing, or in a window over the page. No tour starts over that. */
 function occupied(): boolean {

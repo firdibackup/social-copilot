@@ -2,6 +2,7 @@
   "buat-carousel": {
     "page": "/buat?baru=1",
     "bare": true,
+    "blank": "tulis-topik",
     "title": {
       "id": "Kenali halaman Buat",
       "en": "Get to know the Create page"
@@ -10,8 +11,7 @@
       {
         "target": "tulis-topik",
         "title": "Mulai dari satu topik",
-        "body": "Satu kalimat sudah cukup. Contoh: **3 cara menyeduh kopi di rumah**. AI yang menyusun isi tiap slide.",
-        "fallback": "topik"
+        "body": "Satu kalimat sudah cukup. Contoh: **3 cara menyeduh kopi di rumah**. AI yang menyusun isi tiap slide."
       },
       {
         "target": "desain",
@@ -23,7 +23,7 @@
         "target": "desain-template",
         "title": "Bingung pilih template?",
         "body": "Biarkan di **Biar AI pilih**. AI memilihkan yang cocok dengan topikmu.",
-        "fallback": "desain"
+        "optional": true
       },
       {
         "target": "tombol-buat",
@@ -42,8 +42,7 @@
       {
         "target": "tulis-topik",
         "title": "Start with one topic",
-        "body": "One sentence is enough. Example: **3 ways to brew coffee at home**. The AI writes what goes on each slide.",
-        "fallback": "topik"
+        "body": "One sentence is enough. Example: **3 ways to brew coffee at home**. The AI writes what goes on each slide."
       },
       {
         "target": "desain",
@@ -55,7 +54,7 @@
         "target": "desain-template",
         "title": "Not sure which template?",
         "body": "Leave it on **Let AI pick**. The AI chooses one that fits your topic.",
-        "fallback": "desain"
+        "optional": true
       },
       {
         "target": "tombol-buat",
@@ -247,7 +246,7 @@
       {
         "target": "",
         "title": "Satu hal sebelum posting",
-        "body": "Baca slide **Menurut kami**. Itu draf pendapat dari AI, jadi sesuaikan dulu dengan pendapatmu."
+        "body": "Cocokkan angka dan nama dengan beritanya. Kalau ada slide **Menurut kami**, itu draf pendapat dari AI, jadi sesuaikan dengan pendapatmu."
       }
     ],
     "en": [
@@ -266,7 +265,7 @@
       {
         "target": "",
         "title": "One thing before you post",
-        "body": "Read the **Our take** slide. It is an opinion drafted by the AI, so change it to what you really think."
+        "body": "Check numbers and names against the story. If there is an **Our take** slide, it is an AI draft opinion, so make it what you really think."
       }
     ]
   },
@@ -279,14 +278,14 @@
     "id": [
       {
         "target": "boost-tab",
-        "title": "Ada 3 bagian",
-        "body": "**Tren Hari Ini** berisi berita terbaru. **Momen Jualan** berisi hari besar dan tanggal promo. **Disimpan** berisi ide milikmu.",
+        "title": "Boost FYP mencarikan bahan konten",
+        "body": "**Tren Hari Ini** berisi berita terbaru. **Momen Jualan** berisi hari besar dan tanggal promo. Pilih satu, lalu jadikan carousel.",
         "fallback": ""
       },
       {
         "target": "boost-kartu",
         "title": "Baca kartunya",
-        "body": "Angka **Cocok** menunjukkan seberapa pas beritanya untuk usaha. **Ide untuk usahamu** memberi saran cara membahasnya.",
+        "body": "Angka **Cocok** (0-100) adalah perkiraan AI: makin tinggi, makin pas untuk usaha. **Ide untuk usahamu** memberi saran cara membahasnya.",
         "reveal": "boost-tab-trends",
         "fallback": ""
       },
@@ -295,20 +294,24 @@
         "title": "Suka satu berita? Tekan ini",
         "body": "**Boost jadi carousel** membuka halaman Buat dengan topik yang sudah terisi. Kuota baru terpakai setelah kamu menekan **Buat carousel** di sana.",
         "reveal": "boost-tab-trends",
-        "fallback": ""
+        "fallback": "boost-tab-moments",
+        "otherwise": {
+          "title": "Mau topik lain?",
+          "body": "Berita yang sudah kamu pakai bisa dibuka lagi dari kartunya. Berita baru masuk setiap hari. Butuh sekarang? Coba **Momen Jualan**."
+        }
       }
     ],
     "en": [
       {
         "target": "boost-tab",
-        "title": "There are 3 parts",
-        "body": "**Today's Trends** has the latest news. **Sales Moments** has holidays and promo dates. **Saved** has your own ideas.",
+        "title": "Boost FYP finds things to post about",
+        "body": "**Today's Trends** has the latest news. **Sales Moments** has holidays and promo dates. Pick one and turn it into a carousel.",
         "fallback": ""
       },
       {
         "target": "boost-kartu",
         "title": "Read a card",
-        "body": "The **Fit** number shows how well the story suits a business. **Idea for your business** suggests how to talk about it.",
+        "body": "The **Fit** number (0-100) is an AI estimate: higher suits a business better. **Idea for your business** suggests how to talk about it.",
         "reveal": "boost-tab-trends",
         "fallback": ""
       },
@@ -317,7 +320,11 @@
         "title": "Like a story? Press this",
         "body": "**Boost into a carousel** opens the Create page with the topic filled in. Quota is only used once you press **Create carousel** there.",
         "reveal": "boost-tab-trends",
-        "fallback": ""
+        "fallback": "boost-tab-moments",
+        "otherwise": {
+          "title": "Want another topic?",
+          "body": "A story you already used can be opened again from its card. New stories come in every day. Need one now? Try **Sales Moments**."
+        }
       }
     ]
   },
@@ -523,7 +530,7 @@
       {
         "target": "aset-unggah",
         "title": "Unggah foto",
-        "body": "Klik **Unggah foto** atau tarik foto ke sini. Kalau kotak **Tag otomatis dengan AI** dicentang, tiap foto memakai kredit (bawaannya 1 kredit per foto, angkanya tertulis di sebelah kotak). Tag membantu foto ditemukan saat membuat konten.",
+        "body": "Klik **Unggah foto** atau tarik foto ke sini. Kalau kotak **Tag otomatis dengan AI** dicentang, tiap foto memakai sedikit kuota (angkanya tertulis di sebelah kotak). Tag membantu foto ditemukan saat membuat konten.",
         "image": "tur-aset/unggah.png",
         "alt": "Tombol Unggah foto dengan pilihan Masukkan ke produk dan centang Tag otomatis dengan AI",
         "video": "aset-unggah"
@@ -539,7 +546,7 @@
       {
         "target": "aset-website",
         "title": "Ambil foto dari website",
-        "body": "Punya website? **Ambil gambar** membaca hingga 11 halaman, menyimpan sampai 40 gambar, lalu AI mengelompokkannya per produk dan memberi tag. Ini memakai kredit per batch, jumlahnya tertulis di kartu. Alamat website diisi di Brand.",
+        "body": "Punya website? **Ambil gambar** membaca hingga 11 halaman, menyimpan sampai 40 gambar, lalu AI mengelompokkannya per produk dan memberi tag. Ini memakai kuota, jumlahnya tertulis di kartu. Alamat website diisi di Brand.",
         "image": "tur-aset/website.png",
         "alt": "Kartu Dari website: isi alamat website di Brand untuk mengambil foto produk"
       },
@@ -553,7 +560,7 @@
       {
         "target": "aset-foto",
         "title": "Atur banyak foto sekaligus",
-        "body": "Centang beberapa foto, lalu pakai bilah di atas: **Masukkan ke produk**, **Jeda** atau **Aktifkan**, **Buat tag AI** (memakai kredit), atau **Hapus**.",
+        "body": "Centang beberapa foto, lalu pakai bilah di atas: **Masukkan ke produk**, **Jeda** atau **Aktifkan**, **Buat tag AI** (memakai kuota), atau **Hapus**.",
         "image": "tur-aset/pilih-banyak.png",
         "alt": "Dua foto Matcha Latte dicentang, dengan bilah Keluarkan, Aktifkan, Jeda, Buat tag AI, dan Hapus"
       },
@@ -583,7 +590,7 @@
       {
         "target": "aset-unggah",
         "title": "Upload photos",
-        "body": "Click **Upload photos** or drag photos here. If **Auto-tag with AI** is ticked, each photo uses credits (1 credit per photo by default, the number is shown next to the box). Tags help the right photo get found when making content.",
+        "body": "Click **Upload photos** or drag photos here. If **Auto-tag with AI** is ticked, each photo uses a little quota (the number is shown next to the box). Tags help the right photo get found when making content.",
         "image": "tur-aset/unggah.png",
         "alt": "The photo upload button with Add to product and the automatic AI tagging checkbox",
         "video": "aset-unggah"
@@ -599,7 +606,7 @@
       {
         "target": "aset-website",
         "title": "Take photos from your website",
-        "body": "Have a website? **Import images** reads up to 11 pages, saves up to 40 images, then the AI groups them by product and tags them. It uses credits per batch, shown on the card. Your website address is set in Brand.",
+        "body": "Have a website? **Import images** reads up to 11 pages, saves up to 40 images, then the AI groups them by product and tags them. It uses quota, shown on the card. Your website address is set in Brand.",
         "image": "tur-aset/website.png",
         "alt": "The From website card: add your website in Brand to pull product photos"
       },
@@ -613,7 +620,7 @@
       {
         "target": "aset-foto",
         "title": "Manage many photos at once",
-        "body": "Tick several photos, then use the bar on top: **Add to product**, **Pause** or **Activate**, **Generate AI tags** (uses credits), or **Delete**.",
+        "body": "Tick several photos, then use the bar on top: **Add to product**, **Pause** or **Activate**, **Generate AI tags** (uses quota), or **Delete**.",
         "image": "tur-aset/pilih-banyak.png",
         "alt": "Two Matcha Latte photos selected, with Remove, Activate, Pause, AI tags and Delete in the action bar"
       },

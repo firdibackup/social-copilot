@@ -605,8 +605,8 @@
     "id": [
       {
         "target": "kredit",
-        "title": "Sisa Kredit AI",
-        "body": "Kredit terpakai setiap kali AI bekerja: cari ide, buat gambar, Pisah ajaib."
+        "title": "Sisa kuota AI",
+        "body": "Kuota terpakai setiap kali AI bekerja: cari ide, buat gambar, Pisah ajaib."
       },
       {
         "target": "paket",
@@ -616,7 +616,7 @@
       {
         "target": "kredit-detail",
         "title": "Detail kredit & tarif fitur",
-        "body": "Buka untuk melihat berapa kredit tiap fitur."
+        "body": "Buka untuk melihat berapa kuota yang dipakai tiap fitur."
       },
       {
         "target": "paket-cta",
@@ -627,8 +627,8 @@
     "en": [
       {
         "target": "kredit",
-        "title": "AI credits left",
-        "body": "Credits are used whenever AI works: ideas, images, Magic split."
+        "title": "AI quota left",
+        "body": "Quota is used whenever AI works: ideas, images, Magic split."
       },
       {
         "target": "paket",
@@ -638,7 +638,7 @@
       {
         "target": "kredit-detail",
         "title": "Credit details & feature rates",
-        "body": "Open it to see what each feature costs."
+        "body": "Open it to see how much quota each feature uses."
       },
       {
         "target": "paket-cta",

@@ -6,7 +6,7 @@ export interface TourRect {
   height: number
 }
 
-type PointedStep = { target: string; image?: string; fallback?: string }
+type PointedStep = { target: string; image?: string; fallback?: string; optional?: boolean }
 
 /** A step that stays without its element: it explains in the middle (a picture), or points elsewhere (a fallback). */
 const keepsWithout = (step: PointedStep) => Boolean(step.image) || step.fallback !== undefined
@@ -22,14 +22,22 @@ export function visibleTourSteps<T extends PointedStep>(steps: T[], onScreen: (t
 }
 
 /** The steps a starting tour waits for: those that need their own element to be there. */
-export const waitsForTarget = (step: PointedStep) => step.target !== '' && !keepsWithout(step)
+export const waitsForTarget = (step: PointedStep) => step.target !== '' && !keepsWithout(step) && !step.optional
 
 /**
  * None of the page's pointed elements is there (an empty state, or another tab): those cards explain in the middle. A
- * step with a picture or a fallback keeps its target, looked up on its turn like in visibleTourSteps.
+ * step with a picture or a fallback keeps its target, looked up on its turn like in visibleTourSteps. An optional one
+ * is about its element only: without it, it goes.
  */
-export function centredTourSteps<T extends PointedStep>(steps: T[]): T[] {
-  return steps.map((step) => (keepsWithout(step) ? step : { ...step, target: '' }))
+export function centredTourSteps<T extends PointedStep>(steps: T[], onScreen: (target: string) => boolean): T[] {
+  return steps.filter((step) => !step.optional || onScreen(step.target)).map((step) => (keepsWithout(step) || step.optional ? step : { ...step, target: '' }))
+}
+
+/** The running tour's steps without the optional ones still to come whose element left the screen (the same array when none did). */
+export function remainingTourSteps<T extends PointedStep>(steps: T[], current: T, onScreen: (target: string) => boolean): T[] {
+  const at = steps.indexOf(current)
+  const kept = steps.filter((step, i) => i <= at || !step.optional || onScreen(step.target))
+  return kept.length === steps.length ? steps : kept
 }
 
 /** Before they were per account: what the device had seen of the tours, adopted by the first account opened on it. */
