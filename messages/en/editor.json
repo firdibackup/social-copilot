@@ -1394,7 +1394,9 @@
     "placeholder": "Write a topic or paste your notes. AI writes the script, then fills the template.",
     "create": "Create carousel · {cost}",
     "createTrial": "Create carousel · free, {left} left",
-    "boostNote": "Boost mode: when you press Create, AI reads the whole article and writes 5–8 slides that credit the source. You may close this page.",
+    "boostNote": "Press Create: AI reads the whole article, writes 5–8 slides with a hook and the source, then makes a picture for each slide. You may close this page.",
+    "boostStory": "The story for this carousel",
+    "boostSource": "Source: {source} · {date}",
     "boostOpinion": "Slide {slide} \"Our take\": This is an AI draft opinion. Read and adjust it before you post.",
     "photoEmpty": "{count, plural, one {# photo slot is} other {# photo slots are}} still empty. In Edit design, select it and choose Add image, or drag a photo into it."
   }

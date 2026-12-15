@@ -167,6 +167,7 @@ export function EditorWorkspace({ initial }: { initial: EditorInitial }) {
           brandColors={kit.colors ?? []}
           brandName={kit.name ?? ''}
           shape={data.shape ?? null}
+          story={data.story ?? null}
           credits={credits}
           trial={trial}
           planCredits={plan.credits}

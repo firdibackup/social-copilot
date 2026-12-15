@@ -37,6 +37,12 @@ describe('IdeasView', () => {
     expect(html).toContain('Diperbarui 5 mnt lalu')
   })
 
+  it('opens Buat from the headline, which covers the whole card', () => {
+    const heading = /<h3[^>]*>([\s\S]*?)<\/h3>/.exec(render())![1]
+    expect(heading).toMatch(/<button type="button"[^>]*after:inset-0/)
+    expect(heading).toContain('Bill Gates Peringatkan')
+  })
+
   it('lists the nearest sales moments with how far away they are', () => {
     const html = render({ initialTab: 'moments' })
     expect(html).toContain('Hari Ibu')

@@ -146,7 +146,7 @@ export function IdeasView({ ideas, lockedCount, lastRunAt, moments, now, locale,
       {shown.length > 0 ? (
         <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {shown.map((idea) => (
-            <li key={idea.id}>
+            <li key={idea.id} className="min-w-0">
               <IdeaCard idea={idea} now={now} locale={locale} opening={opening === idea.id} disabled={opening !== null}
                 onMake={() => open(idea.id, () => startTrendCarouselAction(idea.id))} />
             </li>
@@ -294,7 +294,7 @@ function IdeaCard({ idea, now, locale, opening, disabled, onMake }: {
   const [broken, setBroken] = useState(false)
   const score = t('card.score', { score: idea.score })
   return (
-    <article className="flex h-full flex-col overflow-hidden rounded-xl border border-hairline bg-white">
+    <article className="group relative flex h-full flex-col overflow-hidden rounded-xl border border-hairline bg-white transition hover:border-accent/50 hover:shadow-sm">
       <div className="relative aspect-[16/9] bg-zinc-100">
         {idea.imageUrl && !broken ? (
           // The outlet's own thumbnail from its server, as its feed offers it: next/image would proxy and store it.
@@ -321,13 +321,19 @@ function IdeaCard({ idea, now, locale, opening, disabled, onMake }: {
             </span>
           )}
         </div>
-        <h3 className="mt-2 text-base leading-snug font-semibold text-ink">{idea.title}</h3>
+        <h3 className="mt-2 text-base leading-snug font-semibold text-ink">
+          {/* The whole card opens Buat: this button's ::after lies over it, under the two controls below. */}
+          <button type="button" onClick={onMake} disabled={disabled}
+            className="text-left group-hover:text-accent-deep after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:rounded-xl focus-visible:after:ring-2 focus-visible:after:ring-accent">
+            {idea.title}
+          </button>
+        </h3>
         {idea.summary && <p className="mt-1 line-clamp-3 text-sm text-ink-muted">{idea.summary}</p>}
         <p className="mt-3 rounded-lg bg-accent-soft/50 px-3 py-2 text-sm text-ink">
           <PiLightbulb size={14} aria-hidden="true" className="mr-1 inline align-[-2px] text-accent" />
           <span className="font-semibold text-accent-deep">{t('card.idea')}</span> {idea.angle}
         </p>
-        <div className="mt-auto flex items-center gap-2 pt-4">
+        <div className="relative z-10 mt-auto flex items-center gap-2 pt-4">
           <button type="button" onClick={onMake} disabled={disabled}
             className="inline-flex h-9 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg bg-accent px-3 text-sm font-semibold whitespace-nowrap text-white hover:bg-accent-deep disabled:opacity-60">
             {opening ? <PiArrowsClockwise size={16} aria-hidden="true" className="animate-spin" /> : <PiSparkle size={16} aria-hidden="true" />}

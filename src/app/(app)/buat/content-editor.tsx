@@ -38,6 +38,7 @@ import type { Post, PostMedia } from '@/lib/posts'
 import { scriptHeadline } from '@/lib/script-options'
 import { brandTint } from '@/lib/template-brand'
 import { BOOST_SLIDES, BOOST_TEMPLATE, type IdeaShape } from '@/lib/template-pick'
+import { BoostSourceLink, BoostStory } from './boost-story'
 import { Composer } from './composer'
 import { DeleteDraftButton } from './delete-draft-button'
 import { cancelGeneration, type CancelTarget } from './cancel-generation'
@@ -117,6 +118,8 @@ interface ContentEditorProps {
   brandName: string
   /** What the idea reads as (news, a list, a promo…), for Biar AI pilih; null without an idea. */
   shape: IdeaShape | null
+  /** The news story behind a Boost FYP idea; null for any other, or once the story is gone (7 days). */
+  story: EditorDetail['story'] | null
   /** Credits left in the period; null when they couldn't be read (the server still checks). */
   credits: number | null
   /** Free credits left on the trial; null for a paying user. */
@@ -168,6 +171,7 @@ export function ContentEditor({
   brandColors,
   brandName,
   shape,
+  story,
   credits,
   trial,
   planCredits,
@@ -927,12 +931,18 @@ export function ContentEditor({
         </p>
       )}
     </div>
+  ) : boost && story && templateMode ? (
+    <div className="space-y-1 text-[13px] text-ink-muted">
+      <p>{designText('boostNote')}</p>
+      {/* A chosen template covers the story above; its source stays in sight here. */}
+      {design.slug !== AUTO_TEMPLATE && <BoostSourceLink story={story} />}
+    </div>
   ) : (
     <p className="text-[13px] text-ink-muted">{t('message43')}</p>
   )
 
   const main = (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-3 md:px-8">
         <div className="mx-auto flex max-w-[680px] flex-col gap-4 pb-6">
           <Link href="/buat" className="inline-flex items-center gap-1 text-sm text-ink-muted md:hidden">
@@ -1053,6 +1063,8 @@ export function ContentEditor({
             cover={!post && templateMode && design.slug !== AUTO_TEMPLATE && !draft.writing && job?.kind !== 'content' ? (
               <TemplateCover key={template.slug} doc={brandedPreview(template, templateBrand)} name={template.name[locale === 'en' ? 'en' : 'id']}
                 onRemove={() => setDesign({ slug: AUTO_TEMPLATE })} />
+            ) : boost && story && templateMode && !script && !job && !draft.writing ? (
+              <BoostStory story={story} />
             ) : undefined}
             empty={
               job?.kind === 'content' && jobPending ? (

@@ -15,6 +15,7 @@ import { getAccountIdea, getIdeaBrief } from './ideas'
 import { firstValue, isUuid, type SearchParams } from './params'
 import { listThreadItems } from './post-threads'
 import { getPost } from './posts'
+import { getTrendIdea } from './trend-ideas'
 import { getScheduleSettings, listTakenTimes } from './schedule'
 import { nextEmptySlots, SLOT_LOOKAHEAD_DAYS } from './schedule-slots'
 import { listUnfinishedSlides } from './slides'
@@ -61,8 +62,11 @@ export async function loadEditorDetail({ userId, accountId }: AccountScope, para
     brief: await getIdeaBrief(userId, idea.id),
     script: idea.script?.map((slide) => `${slide.title}\n${slide.body}`).join('\n') ?? '',
   }) : null
+  // Boost FYP: the story the carousel is made from, shown with its source; gone once the trend is (after 7 days).
+  const trend = idea?.trendId ? await getTrendIdea(idea.trendId).catch(logAndNull) : null
+  const story = trend && { title: trend.title, summary: trend.summary, source: trend.source, url: trend.url, publishedAt: trend.publishedAt, imageUrl: trend.imageUrl }
   return {
-    post, job, idea, threadItems, shape,
+    post, job, idea, story, threadItems, shape,
     slides: slides.map(({ id, position, format, status, error }) => ({
       id, position, format, status: status === 'ready' ? 'generating' as const : status, error,
     })),

@@ -1394,7 +1394,9 @@
     "placeholder": "Tulis topik atau tempel catatanmu. AI menyusun skripnya, lalu mengisi template.",
     "create": "Buat carousel · {cost}",
     "createTrial": "Buat carousel · gratis, sisa {left}",
-    "boostNote": "Mode Boost: saat kamu tekan Buat, AI membaca berita lengkapnya lalu menulis 5–8 slide dengan sumbernya. Kamu boleh menutup halaman ini.",
+    "boostNote": "Tekan Buat: AI membaca berita lengkapnya, menulis 5–8 slide dengan hook dan sumbernya, lalu membuat gambar untuk tiap slide. Kamu boleh menutup halaman ini.",
+    "boostStory": "Berita yang dijadikan carousel",
+    "boostSource": "Sumber: {source} · {date}",
     "boostOpinion": "Slide {slide} \"Menurut kami\": Ini draf pendapat dari AI. Baca dan sesuaikan sebelum posting.",
     "photoEmpty": "{count} slot foto masih kosong. Di Edit desain, pilih slotnya lalu Isi gambar, atau seret foto ke dalamnya."
   }

@@ -271,7 +271,7 @@
     "moments": "Belum ada momen jualan dalam waktu dekat.",
     "saved": "Belum ada ide tersimpan. Ide yang kamu Boost atau kamu buat di halaman Buat muncul di sini."
   },
-  "note": "Judul berita berasal dari media aslinya, dan ringkasan di kartu ditulis AI. Saat kamu menekan Buat, AI membaca artikelnya lalu menulis ulang dan mencantumkan sumbernya. Foto utama artikel dipakai di cover, dengan kredit, kalau bisa dipakai; kalau tidak, cover memakai teks besar.",
+  "note": "Judul berita berasal dari media aslinya, dan ringkasan di kartu ditulis AI. Saat kamu menekan Buat, AI membaca artikelnya lalu menulis ulang dan mencantumkan sumbernya. Foto utama artikel dipakai di cover dengan kredit kalau boleh dipakai, dan latarnya diperluas AI. Slide lain memakai ilustrasi AI yang diberi label.",
   "errors": {
     "missing": "Ide ini sudah tidak ada di daftar. Muat ulang halaman.",
     "locked": "Ide ini terbuka dengan langganan Lite.",
