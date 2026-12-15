@@ -1,8 +1,7 @@
 import { getLocale, getTranslations } from 'next-intl/server'
 import Link from 'next/link'
 import { Suspense, type ReactNode } from 'react'
-import { PiCreditCard, PiQuestion, PiShieldCheck, PiSignOut } from 'react-icons/pi'
-import { signOut } from '@/app/masuk/actions'
+import { PiCreditCard, PiQuestion } from 'react-icons/pi'
 import { AccountEmail } from '@/components/account-email'
 import { Breadcrumb } from '@/components/breadcrumb'
 import { LoadingState } from '@/components/loading-state'
@@ -80,11 +79,9 @@ export default async function AppLayout({ children }: AppLayoutProps) {
               </Suspense>
               <LocaleToggle variant="app" className="mr-1" />
               <NotificationBell />
-              {/* Admin, Langganan and Keluar from the sidebar, which the phone's bottom bar has no room for. */}
+              {/* Panduan and Langganan from the sidebar, which the phone's bottom bar has no room for. Keluar and Admin
+                  are at the top of Pengaturan there: two more buttons pushed the compass over the home icon. */}
               <div className="flex items-center gap-1 md:hidden">
-                <Suspense fallback={null}>
-                  <AdminNav phone />
-                </Suspense>
                 <Link href="/panduan" data-tour="panduan" aria-label={t('guide')} className={PHONE_ACTION}>
                   <PiQuestion size={18} aria-hidden="true" />
                 </Link>
@@ -92,11 +89,6 @@ export default async function AppLayout({ children }: AppLayoutProps) {
                   <PiCreditCard size={18} aria-hidden="true" />
                   <span className="hidden sm:inline">{t('plansCredits')}</span>
                 </Link>
-                <form action={signOut}>
-                  <button type="submit" aria-label={t('signOut')} className={PHONE_ACTION}>
-                    <PiSignOut size={18} aria-hidden="true" />
-                  </button>
-                </form>
               </div>
             </div>
           </header>
@@ -119,18 +111,10 @@ export default async function AppLayout({ children }: AppLayoutProps) {
   )
 }
 
-/** The Admin link, for admins only: in the sidebar, or in the phone's header, whose bottom bar has no room. */
-async function AdminNav({ phone = false }: { phone?: boolean }) {
-  const t = await getTranslations('shell')
+/** The sidebar's Admin link, for admins only. */
+async function AdminNav() {
   const user = await currentUser()
-  if (!user || !isAdmin(user)) return null
-  if (!phone) return <AdminSection />
-  return (
-    <Link href="/admin" aria-label={t('admin')} className={PHONE_ACTION}>
-      <PiShieldCheck size={18} aria-hidden="true" />
-      <span className="hidden sm:inline">{t('admin')}</span>
-    </Link>
-  )
+  return user && isAdmin(user) ? <AdminSection /> : null
 }
 
 /**

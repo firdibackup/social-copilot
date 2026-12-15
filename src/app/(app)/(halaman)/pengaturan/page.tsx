@@ -11,13 +11,14 @@ import { ScheduleSettings } from './schedule-settings'
 import { StorySettings } from './story-settings'
 import { ThreadsSettings } from './threads-settings'
 import Link from 'next/link'
-import { currentOnboarded, currentUser, requireUser } from '@/lib/auth'
+import { currentOnboarded, currentUser, isAdmin, requireUser } from '@/lib/auth'
 import { getCurrentPeriod, syncPendingPayments } from '@/lib/billing'
 import { describeError } from '@/lib/errors'
 import { Notice } from '@/components/notice'
 import { BillingSettings } from './billing-settings'
 import { InactiveConnections } from './inactive-connections'
 import { DeleteAccount } from './delete-account'
+import { PhoneAccount } from './phone-account'
 import { settingsView } from './settings-view'
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -53,6 +54,7 @@ async function Settings({ searchParams }: PengaturanPageProps) {
         <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">{t('page.settings')}</h1>
         <p className="text-zinc-500">{t('page.plansCreditsAccountConnectionsAndAppPreferences')}</p>
       </header>
+      <PhoneAccount email={user?.email ?? ''} admin={user !== null && isAdmin(user)} />
       <BillingSettings userId={userId} period={period} params={params} onboarded={onboarded} syncError={syncError} />
       {view === 'inactive' ? <>
         <Notice tone="warning">{t('page.yourSubscriptionIsnTActiveYetChoose')}</Notice>
