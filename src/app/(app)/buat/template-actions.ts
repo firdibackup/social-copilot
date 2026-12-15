@@ -13,6 +13,7 @@ import { describeError } from '@/lib/errors'
 import { addBriefedIdea } from '@/lib/ideas'
 import { docAssetIds, parseLayerDoc, type LayerDoc } from '@/lib/layer-doc'
 import { isUuid } from '@/lib/params'
+import { countTemplateSwap } from '@/lib/post-origins'
 import { getPost, PostLockedError, savePost } from '@/lib/posts'
 import { parseScript } from '@/lib/script-options'
 import { deleteUnused, finishAutoLayers, ownsAssets } from '@/lib/slide-layers'
@@ -102,6 +103,12 @@ export async function templateSlidesAction(form: FormData): Promise<{ postId: st
   }
 }
 
+/** "Ganti template" on a slide, counted for the draft → posted analytics. Never fails the edit. */
+export async function countTemplateSwapAction(postId: unknown): Promise<void> {
+  const { userId } = await requireAccount()
+  if (isUuid(postId)) await countTemplateSwap(userId, postId)
+}
+
 const clip = (text: string, max: number) => (text.length <= max ? text : `${text.slice(0, max - 1).trimEnd()}…`)
 
 /**
@@ -111,11 +118,14 @@ const clip = (text: string, max: number) => (text.length <= max ? text : `${text
  */
 export async function startTemplateAction(input: {
   requestKey: unknown; ideaId: unknown; topic: unknown; slug: unknown; original: unknown; aiPhotos: unknown; density: unknown; script: unknown
+  /** For the analytics: "Biar AI pilih" or the owner's own pick, and the credits the button showed. */
+  pickedBy?: unknown; creditsShown?: unknown
 }): Promise<{ postId: string } | { error: string }> {
   const t = await getTranslations('editor.templates')
   const locale = await getLocale()
   const { userId, accountId } = await requireAccount()
-  const template = parseTemplateRequest({ slug: input.slug, original: input.original, aiPhotos: input.aiPhotos })
+  const template = parseTemplateRequest({ slug: input.slug, original: input.original, aiPhotos: input.aiPhotos,
+    pickedBy: input.pickedBy, creditsShown: input.creditsShown })
   if (!isUuid(input.requestKey) || !template || (input.ideaId !== null && !isUuid(input.ideaId))) return { error: t('fillMissing') }
   const requestKey = input.requestKey
   const scripted = input.script == null ? null : parseScript(input.script, locale)

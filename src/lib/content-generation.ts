@@ -12,6 +12,7 @@ import { templateStyleForBrand } from './design-styles'
 import { describeError } from './errors'
 import { contentAttemptActive, GenerationCancelled, watchGeneration } from './generation-cancellation'
 import { getAccountIdea, getIdeaBrief } from './ideas'
+import { postSource, recordPostOrigin } from './post-origins'
 import { ContentError, createContentPost, type SlideReference } from './posts'
 import { db, unwrap } from './supabase'
 import { groupPacks, isPackReference, PACK_PREFIX, packTemplates, planTemplates, startingReference } from './template-options'
@@ -51,11 +52,15 @@ export async function processContentJob(job: ContentJob): Promise<void> {
       throw new ContentError('Produk tidak ditemukan.')
     }
     await watch.check()
+    let slides = 0
     await planContent(job.user_id, request, async (plan) => {
       await watch!.check()
+      slides = plan.slides.length
       return createContentPost(job.user_id, request, plan, references, job.payload.attachmentPath ?? null,
         { postId: job.post_id, lease: job.lease! })
     }, products, attachment, job.payload.script ?? null, brand, watch.signal, language)
+    // The draft exists: where it came from is only analytics, so a failure here is logged, never the job's.
+    await recordAiOrigin(job, slides).catch((error) => console.error('[analitik] asal draft gagal dicatat:', describeError(error)))
   } catch (error) {
     if (error instanceof GenerationCancelled) return
     console.error('[worker] draft gagal:', describeError(error))
@@ -118,4 +123,12 @@ async function planStyleTemplates(userId: string, accountId: string, roles: (Sli
     console.error('[konten] template desain gagal dimuat, lanjut tanpa template:', describeError(error))
     return roles.map(() => null)
   }
+}
+
+/** A Desain AI draft's origin: manual, Boost or a sales moment, by its idea. */
+async function recordAiOrigin(job: ContentJob, slides: number): Promise<void> {
+  const idea = job.idea_id ? await getAccountIdea(job.user_id, job.account_id, job.idea_id) : null
+  const brief = idea ? await getIdeaBrief(job.user_id, idea.id) : ''
+  await recordPostOrigin({ postId: job.post_id, userId: job.user_id, mode: 'ai', source: idea ? postSource(idea, brief) : 'manual',
+    trendIdeaId: idea?.trendId ?? null, slideCount: slides, photoAi: slides })
 }

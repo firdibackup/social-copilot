@@ -57,7 +57,7 @@ import { copiedLayer, copyLayer, isTyping, pasteCopied, shortcutFor } from './la
 import { Thumbnail } from './thumbnail'
 import { serializeLayerDraft } from '@/lib/layer-draft'
 import { templateTextRole, type TemplateSet } from '@/content/templates'
-import { templateSlidesAction } from './template-actions'
+import { countTemplateSwapAction, templateSlidesAction } from './template-actions'
 import { brandedSet, TemplateSets, type TemplateBrand } from './template-picker'
 import { swapTemplatePage } from '@/lib/template-fill'
 import { photoSlotIds, placeOwnPhotos } from '@/lib/template-photos'
@@ -589,6 +589,7 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onSli
         edit(next)
         setSwap({ doc: next, assetId: uploaded.assetId })
         setSelectedId(null)
+        void countTemplateSwapAction(postId).catch(() => undefined)
         return
       }
       const form = new FormData()

@@ -31,7 +31,7 @@ export interface ContentJob {
     /** Template Carousely: the worker's template loop makes the post (claim_template_job), not the Desain AI loop. */
     template?: TemplateJobRequest
     /** What a finished template job left for the editor to say. */
-    result?: { emptyPhotos: number }
+    result?: { emptyPhotos: number; opinionSlide?: number }
   }
 }
 

@@ -167,7 +167,7 @@
     "message8": "No posts yet. Start with an idea below, or write your own topic.",
     "message9": "Ideas",
     "generating": "generating",
-    "trendIdeas": "Ideas from news, trends & sales moments",
+    "trendIdeas": "Boost FYP: trends & sales moments",
     "emptyIdeas": "Choose Find ideas: Mimo creates 5 complete ideas with scripts from your Brand.",
     "scriptReady": "Script ready · {count, plural, one {# slide} other {# slides}}"
   },
@@ -1394,6 +1394,8 @@
     "placeholder": "Write a topic or paste your notes. AI writes the script, then fills the template.",
     "create": "Create carousel · {cost}",
     "createTrial": "Create carousel · free, {left} left",
+    "boostNote": "Boost mode: when you press Create, AI reads the whole article and writes 5–8 slides that credit the source. You may close this page.",
+    "boostOpinion": "Slide {slide} \"In our view\" is an opinion drafted by AI: read and adjust it before posting.",
     "photoEmpty": "{count, plural, one {# photo slot is} other {# photo slots are}} still empty. In Edit design, select it and choose Add image, or drag a photo into it."
   }
 }

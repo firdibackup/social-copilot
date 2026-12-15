@@ -35,6 +35,7 @@ describe('parseSettings', () => {
         textModel: 'cc/claude-haiku-4-5-20251001',
         imageModel: null,
         plan: { name: 'Carousely 30 hari', priceIdr: 99_000, days: 30, credits: 10_000 },
+        boostNewsPhotos: false,
       },
     })
   })

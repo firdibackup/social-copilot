@@ -76,3 +76,8 @@ const NEWS_SOURCE = /^(?:Ide ini dari berita|This idea comes from a) (.+?) (?:st
 export function newsSource(brief: string): string | null {
   return NEWS_SOURCE.exec(brief)?.[1]?.trim() || null
 }
+
+/** Boost FYP's set for "Biar AI pilih": a news layout with a photo on the cover and on the inner slides. */
+export const BOOST_TEMPLATE = 'kabar-terkini'
+/** Slides of a Boost FYP carousel when the article is read in full; what Buat shows and the most it charges for. */
+export const BOOST_SLIDES = 7

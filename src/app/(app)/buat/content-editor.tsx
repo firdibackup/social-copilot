@@ -37,7 +37,7 @@ import { IMAGE_FORMATS, isImageFormat, type ImageFormat } from '@/lib/image-opti
 import type { Post, PostMedia } from '@/lib/posts'
 import { scriptHeadline } from '@/lib/script-options'
 import { brandTint } from '@/lib/template-brand'
-import type { IdeaShape } from '@/lib/template-pick'
+import { BOOST_SLIDES, BOOST_TEMPLATE, type IdeaShape } from '@/lib/template-pick'
 import { Composer } from './composer'
 import { DeleteDraftButton } from './delete-draft-button'
 import { cancelGeneration, type CancelTarget } from './cancel-generation'
@@ -55,7 +55,7 @@ import { PhotoPicker } from './photo-picker'
 import { brandedPreview, TemplateCover, TemplateStart } from './template-picker'
 import { startTemplateAction } from './template-actions'
 import { AUTO_TEMPLATE, chosenTemplate, DesignPanel, rememberTemplate, useDesignChoice, useLastTemplate } from './design-panel'
-import type { TemplateSet } from '@/content/templates'
+import { templateSet, type TemplateSet } from '@/content/templates'
 import { PlatformDialog, type ThreadsLink } from './platform-dialog'
 import { PostMockup, type SlideItem, type SlideView } from './post-mockup'
 import { AcuanPoolPanel, useAcuanPool, usePoolSummary } from './acuan-pool-panel'
@@ -236,8 +236,10 @@ export function ContentEditor({
   const postId = post?.id
   // A carousel just made from a template says once how many of its photo slots are still empty.
   const emptyPhotos = job?.status === 'ready' ? (job.payload.result?.emptyPhotos ?? 0) : 0
+  // A Boost FYP carousel says once that its "Menurut kami" slide is the AI's draft of an opinion, to check first.
+  const opinionSlide = job?.status === 'ready' ? (job.payload.result?.opinionSlide ?? 0) : 0
   useEffect(() => {
-    if (!postId || emptyPhotos < 1) return
+    if (!postId || (emptyPhotos < 1 && opinionSlide < 1)) return
     const key = `${EMPTY_PHOTOS_KEY}${postId}`
     try {
       if (localStorage.getItem(key)) return
@@ -245,9 +247,11 @@ export function ContentEditor({
     } catch {
       // Storage blocked: the notice may show again on the next visit.
     }
-    const timer = setTimeout(() => setNotice({ tone: 'warning', text: designText('photoEmpty', { count: emptyPhotos }) }))
+    const text = [opinionSlide > 0 ? designText('boostOpinion', { slide: opinionSlide }) : '',
+      emptyPhotos > 0 ? designText('photoEmpty', { count: emptyPhotos }) : ''].filter(Boolean).join(' ')
+    const timer = setTimeout(() => setNotice({ tone: 'warning', text }))
     return () => clearTimeout(timer)
-  }, [postId, emptyPhotos, designText])
+  }, [postId, emptyPhotos, opinionSlide, designText])
   const storageFull = useStorageFull()
   const [busy, setBusy] = useState<string | null>(null)
   const [remaking, setRemaking] = useState(false)
@@ -272,6 +276,14 @@ export function ContentEditor({
   const acuanProps = { pool: acuanPool, instagramUsername: ownInstagram, labelCredits: TASK_CREDITS.reference_labels }
   const [design, setDesign] = useDesignChoice()
   const lastTemplate = useLastTemplate(scope)
+  // Boost FYP: an idea made from a trend opens as a news template (AI's pick) that the worker writes from the article.
+  const boost = post === null && Boolean(idea?.trendId)
+  const boostOpened = useRef<string | null>(null)
+  useEffect(() => {
+    if (!boost || !idea || boostOpened.current === idea.id) return
+    boostOpened.current = idea.id
+    if (design.mode !== 'template' || design.slug !== AUTO_TEMPLATE) setDesign({ mode: 'template', slug: AUTO_TEMPLATE })
+  }, [boost, idea, design.mode, design.slug, setDesign])
   const tint = useMemo(() => brandTint(brandColors), [brandColors])
   // A new Instagram post is drawn from a Carousely template unless the owner chose Desain AI.
   const templateMode = showAcuan && design.mode === 'template'
@@ -281,7 +293,8 @@ export function ContentEditor({
   const pickerRef = useRef<HTMLDialogElement>(null)
   const short = (cost: number) => credits !== null && cost > credits
   // The trial covers only a new carousel: scripts, edits and captions open the upgrade dialog from the server's answer.
-  const draft = useScriptText(post ? null : idea, trial === null && !short(TASK_CREDITS.content_script), density, (text) => {
+  // A Boost idea's script is written by the worker from the whole article, not here from the summary.
+  const draft = useScriptText(post ? null : idea, trial === null && !short(TASK_CREDITS.content_script) && !boost, density, (text) => {
     if (!storageFull(text)) setNotice({ tone: 'error', text: t('message5', { v0: text }) })
   },
     job,
@@ -289,8 +302,11 @@ export function ContentEditor({
   const read = post ? null : draft.read
   const script = read && 'script' in read ? read : null
   const scriptError = read && 'error' in read ? read.error : null
-  const newSlides = script?.script.length ?? slideCount
-  const template = chosenTemplate(design, shape, idea?.title ?? draft.text, lastTemplate)
+  const newSlides = script?.script.length ?? (boost ? BOOST_SLIDES : slideCount)
+  const pickTemplate = (choice: typeof design) => boost && choice.slug === AUTO_TEMPLATE
+    ? templateSet(BOOST_TEMPLATE)!
+    : chosenTemplate(choice, shape, idea?.title ?? draft.text, lastTemplate)
+  const template = pickTemplate(design)
   const templateTint = design.original ? null : tint
   const owner = useMemo(() => ({ handle: account.username ?? '', brand: brandName }), [account.username, brandName])
   const templateBrand = useMemo(() => ({ tint: templateTint, owner }), [templateTint, owner])
@@ -587,6 +603,8 @@ export function ContentEditor({
       aiPhotos: design.aiPhotos,
       density,
       script: script?.script ?? null,
+      pickedBy: design.slug === AUTO_TEMPLATE ? 'ai' : 'user',
+      creditsShown: templateCost,
     }).catch(() => ({ error: FAILED }))
     setSubmitting(false)
     if ('error' in result) {
@@ -758,7 +776,7 @@ export function ContentEditor({
       onChange={setDesign}
       tint={tint}
       owner={owner}
-      suggested={chosenTemplate({ ...design, slug: AUTO_TEMPLATE }, shape, idea?.title ?? draft.text, lastTemplate)}
+      suggested={pickTemplate({ ...design, slug: AUTO_TEMPLATE })}
       acuan={<AcuanPoolPanel {...acuanProps} />}
       disabled={busy !== null}
       photoCost={trial !== null ? null : t('message62', { v0: '≈ ', v1: formatCreditShare(aiTemplateCost(newSlides, TASK_CREDITS), planCredits, locale) })}
@@ -1080,7 +1098,7 @@ export function ContentEditor({
                       ? job.error
                     : script
                       ? t('message60', { v0: script.script.length })
-                      : templateMode ? null : t('message61', { v0: slideCount })}
+                      : templateMode ? (boost ? designText('boostNote') : null) : t('message61', { v0: slideCount })}
                   {(job?.status === 'cancelled' || (job?.kind === 'script' && job.status === 'ready' && busy === null)) && (
                     <DeleteDraftButton id={job.post_id} onError={(text) => setNotice({ tone: 'error', text })} />
                   )}

@@ -22,6 +22,7 @@ interface SettingsFormProps {
     planPrice: number
     planDays: number
     planCredits: number
+    boostNewsPhotos: boolean
   }
   /** What applies when a model field is empty. */
   defaults: { textModel: string | null; imageModel: string }
@@ -108,6 +109,17 @@ export function SettingsForm({ values, defaults, textModels, textPresets, imageM
           </label>
         </div>
         {perPost !== null && <p className={HINT}>{t('settings_form.enoughForAbout')} {perPost} {t('settings_form.label3SlideCarouselPostsPerPeriod')}</p>}
+      </section>
+
+      <section className={CARD}>
+        <h2 className={CARD_TITLE}>{t('settings_form.boost')}</h2>
+        <label className="flex items-start gap-3 text-sm">
+          <input name="boostNewsPhotos" type="checkbox" defaultChecked={values.boostNewsPhotos} className="mt-1 size-4" />
+          <span className="space-y-1">
+            <span className="block font-medium">{t('settings_form.boostNewsPhotos')}</span>
+            <span className={`block ${HINT}`}>{t('settings_form.boostNewsPhotosHint')}</span>
+          </span>
+        </label>
       </section>
 
       {state.error && <Notice tone="error">{state.error}</Notice>}
