@@ -2,7 +2,7 @@ import type { Locale } from '@/i18n/locale-config'
 import enArticles from '@/content/panduan/en.json'
 import idArticles from '@/content/panduan/id.json'
 import collections from '@/content/panduan/koleksi.json'
-import { pageTourMenu, tourHref, tourSlugs } from './tours'
+import { pageTourMenu, tourHref, tourSlugs, type TourMenuItem } from './tours'
 
 /**
  * Panduan (/panduan): the help center's articles and the in-app tour, written by the team in the shared folder and
@@ -122,7 +122,7 @@ export function searchGuide(index: GuideSearchEntry[], query: string, limit = 8)
 const escape = (word: string) => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 /** The guide's tours in article order, with the article's title, for the app's tour menu. */
-export function tourMenu(locale: Locale): { slug: string; title: string; href: string }[] {
+export function tourMenu(locale: Locale): TourMenuItem[] {
   const slugs = new Set(tourSlugs())
   const articles = guideArticles(locale)
     .filter((article) => slugs.has(article.slug))

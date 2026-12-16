@@ -416,3 +416,23 @@ describe('image flip', () => {
     expect(read({ flipX: 'yes' })).toEqual({ error: 'layer' })
   })
 })
+
+describe('layer effects', () => {
+  const fade = { kind: 'fade', type: 'linear', angle: 90, start: 0.5, end: 1 }
+  const shape = { id: 's1', kind: 'shape', shape: 'rect', x: 0, y: 0, w: 200, h: 200, color: '#FFFFFF', radius: 0, strokeColor: '#000000', strokeWidth: 0 }
+
+  it('keeps blur, fade, glass and shadow on the layers that can carry them', () => {
+    const glass = { ...shape, effects: [{ kind: 'backdropBlur', radius: 20 }, { kind: 'blur', radius: 4 }] }
+    const photo = { id: 'f1', kind: 'frame', shape: 'rect', x: 0, y: 0, w: 200, h: 200, color: '#D9DCE3', radius: 0, strokeColor: '#000000', strokeWidth: 0, assetId: ASSET, effects: [fade] }
+    const shadowed = { ...text, effects: [{ kind: 'shadow', dx: 0, dy: 8, blur: 20, color: { srgb: { r: 0, g: 0, b: 0, a: 1 } }, opacity: 0.3 }] }
+    const result = parseLayerDoc(doc([glass, photo, shadowed]))
+    expect('doc' in result && result.doc.layers.map((layer) => layer.effects)).toEqual([glass.effects, [fade], shadowed.effects])
+  })
+
+  it('refuses glass on a line, two effects of one kind and out-of-range values', () => {
+    for (const bad of [{ ...shape, shape: 'line', effects: [{ kind: 'backdropBlur', radius: 10 }] }, { ...text, effects: [{ kind: 'backdropBlur', radius: 10 }] },
+      { ...shape, effects: [fade, fade] }, { ...shape, effects: [{ kind: 'blur', radius: 500 }] }, { ...shape, effects: [{ ...fade, start: 1, end: 0.5 }] }]) {
+      expect(parseLayerDoc(doc([bad]))).toEqual({ error: 'layer' })
+    }
+  })
+})

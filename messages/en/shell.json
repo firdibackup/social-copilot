@@ -3,6 +3,7 @@
     "calendar": "Calendar",
     "mimo": "Mimo Chat",
     "create": "Create",
+    "ideas": "Boost FYP",
     "inbox": "Inbox",
     "analytics": "Analytics",
     "assets": "Assets",
@@ -22,6 +23,7 @@
   "aiCredits": "AI credits",
   "credits": "Credits",
   "signOut": "Sign out",
+  "account": "Account",
   "admin": "Admin",
   "home": "Home",
   "breadcrumb": "Breadcrumb",
@@ -79,7 +81,8 @@
   "trial": {
     "left": "Free plan: {contents} posts · {chats} Mimo messages · {revisions} AI revisions left.",
     "connect": "Connect Instagram: +1 free post",
-    "plans": "See plans"
+    "plans": "See plans",
+    "meter": "Free: {left} posts left"
   },
   "guide": "Guide"
 }

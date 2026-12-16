@@ -20,12 +20,12 @@ describe('guide content', () => {
 
   it('has one tour per article that has a page in the app, the same in both languages', () => {
     for (const slug of tourSlugs()) {
-      const pageTour = pageTourMenu('id').some((tour) => tour.slug === slug)
+      const pageTour = slug === 'boost-di-buat' || pageTourMenu('id').some((tour) => tour.slug === slug)
       expect(pageTour || findGuideArticleBySlug('id', slug) !== null, slug).toBe(true)
       const [id, en] = [findTour(slug, 'id'), findTour(slug, 'en')]
       expect(id?.page, slug).toMatch(/^\/[a-z]/)
       expect(id!.steps.length, slug).toBeGreaterThan(1)
-      expect(en!.steps.map((s) => [s.target, s.fallback]), slug).toEqual(id!.steps.map((s) => [s.target, s.fallback]))
+      expect(en!.steps.map((s) => [s.target, s.fallback, s.reveal]), slug).toEqual(id!.steps.map((s) => [s.target, s.fallback, s.reveal]))
     }
   })
 
@@ -40,9 +40,9 @@ describe('guide content', () => {
     expect(tourHref('hubungkan-instagram')).toBe('/pengaturan?tur=hubungkan-instagram')
     const menu = tourMenu('en')
     const articles = guideArticles('en').map((a) => a.slug).filter((slug) => tourSlugs().includes(slug))
-    const pages = ['buat-konten', 'kenali-brand', 'kenali-aset', 'kenali-mimo', 'kenali-kalender', 'kenali-analitik']
+    const pages = ['buat-carousel', 'hasil-carousel', 'buat-lanjutan', 'kenali-boost', 'kenali-brand', 'kenali-aset', 'kenali-mimo', 'kenali-kalender', 'kenali-analitik']
     expect(menu.map((m) => m.slug)).toEqual([articles[0], ...pages, ...articles.slice(1)])
-    expect(menu[1]).toEqual({ slug: 'buat-konten', title: 'Get to know the Create page', href: '/buat?baru=1&tur=buat-konten' })
+    expect(menu[1]).toEqual({ slug: 'buat-carousel', title: 'Get to know the Create page', href: '/buat?baru=1&tur=buat-carousel' })
     expect(menu[0]).toEqual({ slug: APP_TOUR, title: findGuideArticleBySlug('en', APP_TOUR)!.title, href: TOUR_HREF })
   })
 

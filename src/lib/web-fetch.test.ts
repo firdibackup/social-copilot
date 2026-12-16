@@ -112,6 +112,13 @@ describe('fetchImage', () => {
     await expect(fetchImage('https://kopisinar.id/logo.jpg')).resolves.toMatchObject({ type: 'image/png' })
   })
 
+  it('introduces itself as asked', async () => {
+    fetchMock.mockImplementation(async () => new Response(PNG))
+
+    await fetchImage('https://kopisinar.id/a.png', 1024, { userAgent: 'CarouselyBot/1.0 (+https://carousely.ai.id)' })
+    expect(new Headers(fetchMock.mock.calls[0][1]?.headers).get('user-agent')).toBe('CarouselyBot/1.0 (+https://carousely.ai.id)')
+  })
+
   it('rejects files that are not JPEG, PNG or WebP', async () => {
     fetchMock.mockResolvedValueOnce(new Response('<svg></svg>', { headers: { 'content-type': 'image/png' } }))
 

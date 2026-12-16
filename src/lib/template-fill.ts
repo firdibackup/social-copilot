@@ -1,0 +1,214 @@
+/**
+ * A finished script poured into a template set: which page each slide uses, which text boxes the AI writes, and the
+ * filled pages. Pure, so the server (which asks the AI) and the browser (which draws the slides) agree.
+ *
+ * Pages: the set's first page is the cover, its last the closing slide, and the pages between repeat for the inner
+ * slides. Text: every box marked `mode: 'ai'` is written from the script; a fixed box keeps its words unless they are
+ * the Kopi Senja demo (handle, brand name, coffee wording, "Contoh"), which is replaced by the owner's handle and
+ * brand, or rewritten by the AI when it says more than that.
+ */
+import { fieldMaxChars } from './design-fields'
+import type { DesignDoc, DesignPage, TextNode } from './design-doc'
+import { walkNodes } from './design-doc'
+import type { ScriptSlide } from './script-options'
+
+/** One text box the AI writes: `key` is "<slide>:<nodeId>", slides counted from 1. */
+export interface FillSlot {
+  key: string
+  slide: number
+  role: string
+  prompt: string
+  /** Characters the box holds at its designed size. */
+  max: number
+}
+
+export interface TemplateFillPlan {
+  /** The set's page index for each slide, in order. */
+  pages: number[]
+  slots: FillSlot[]
+  /** Fixed boxes whose demo words were swapped without the AI (handle, brand name). */
+  fixed: Record<string, string>
+}
+
+export interface FillOwner {
+  /** Instagram username without "@", or '' when no account is connected. */
+  handle: string
+  /** The brand kit's name, or ''. */
+  brand: string
+}
+
+const DEMO_HANDLE = /@kopisenja\.id/gi
+const HAS_DEMO_HANDLE = /@kopisenja\.id/i
+const DEMO_BRAND = /kopi\s*senja/gi
+/** Words that only fit the demo coffee shop, or mark sample data. */
+const DEMO_WORDS = /kopi\s*senja|kopisenja|ngopi|kopi|\bcontoh\b/i
+
+const textOf = (node: TextNode) => node.content.map(paragraph => paragraph.runs.map(run => run.text).join('')).join('\n')
+
+/**
+ * Which page each slide uses: cover, the middle pages in turn, closing. A set of one page repeats it; of two, the
+ * second carries every slide after the cover.
+ */
+export function planPages(pageCount: number, slideCount: number): number[] {
+  if (pageCount < 1 || slideCount < 1) return []
+  if (pageCount === 1) return Array.from({ length: slideCount }, () => 0)
+  if (slideCount === 1) return [0]
+  if (pageCount === 2) return [0, ...Array.from({ length: slideCount - 1 }, () => 1)]
+  const inner = Array.from({ length: pageCount - 2 }, (_, index) => index + 1)
+  return [0, ...Array.from({ length: slideCount - 2 }, (_, index) => inner[index % inner.length]), pageCount - 1]
+}
+
+/** Characters a swapped box may grow by before it is cut down to the handle: a pill sized for the demo would overflow. */
+const SWAP_GROWTH = 6
+
+/** The demo words of a fixed box with the owner's handle and brand put in; null when nothing changed. */
+function swapDemo(text: string, owner: FillOwner): string | null {
+  let next = text
+  if (owner.handle) next = next.replace(DEMO_HANDLE, `@${owner.handle}`)
+  if (owner.brand) next = next.replace(DEMO_BRAND, match => match === match.toUpperCase() ? owner.brand.toUpperCase() : owner.brand)
+  // "Ikuti @kopisenja.id" with a long username: the handle alone still fits better than a wrapped line.
+  if (owner.handle && HAS_DEMO_HANDLE.test(text) && Array.from(next).length > Array.from(text).length + SWAP_GROWTH) next = `@${owner.handle}`
+  return next === text ? null : next
+}
+
+function textNodes(page: DesignPage): TextNode[] {
+  return walkNodes(page.children).filter((node): node is TextNode => node.type === 'text')
+}
+
+/** Characters of bold-ish UI text that fit one line `width` wide, counted wide (≈0.62 em each) so a label never wraps. */
+const labelChars = (width: number, fontSize: number) => (width > 0 && fontSize > 0 ? Math.floor(width / (fontSize * 0.62)) : 0)
+
+/** What the AI writes and what is swapped, for `slideCount` slides of `doc`. */
+export function planTemplateFill(doc: DesignDoc, slideCount: number, owner: FillOwner): TemplateFillPlan {
+  const pages = planPages(doc.pages.length, slideCount)
+  const slots: FillSlot[] = []
+  const fixed: Record<string, string> = {}
+  pages.forEach((pageIndex, index) => {
+    const slide = index + 1
+    for (const node of textNodes(doc.pages[pageIndex])) {
+      const key = `${slide}:${node.id}`
+      const meta = node.data?.carousely
+      const role = typeof meta?.role === 'string' ? meta.role : 'lainnya'
+      const field = meta?.field
+      const style = node.content[0]?.runs[0]?.style
+      const lineHeight = node.content[0]?.style.lineHeight ?? 1.2
+      const original = textOf(node)
+      // A one-line label (a pill, a number) must stay one line: its box is about as wide as the demo text.
+      const oneLine = style && !original.includes('\n') ? Math.max(Array.from(original).length, labelChars(node.box.width, style.fontSize)) : Infinity
+      if (field?.kind === 'text' && field.mode === 'ai') {
+        const max = style ? fieldMaxChars(node.box.width, node.box.height, style.fontSize, lineHeight, field.length) : 0
+        slots.push({ key, slide, role, prompt: field.prompt, max: field.length === 'short' ? Math.min(Math.max(12, max), oneLine) : Math.max(12, max) })
+        continue
+      }
+      const swapped = swapDemo(original, owner)
+      const text = swapped ?? original
+      if (DEMO_WORDS.test(text) || HAS_DEMO_HANDLE.test(text)) {
+        // Said more than a handle or a name: the AI writes words that do the same job for this brand.
+        slots.push({ key, slide, role, prompt: `Ganti teks contoh "${original}" dengan teks yang fungsinya sama untuk brand ini.`,
+          max: Math.min(Math.max(12, Array.from(original).length + 8), oneLine) })
+      } else if (swapped !== null) {
+        fixed[key] = swapped
+      }
+    }
+  })
+  return { pages, slots, fixed }
+}
+
+/** The box's words replaced, one paragraph per line, in the style of its first run and paragraph. */
+function setText(node: TextNode, text: string): TextNode {
+  const first = node.content[0]
+  const run = first?.runs[0]
+  if (!first || !run) return node
+  return { ...node, content: text.split('\n').map(line => ({ runs: [{ text: line, style: structuredClone(run.style) }], style: { ...first.style } })) }
+}
+
+/**
+ * The filled pages, one per slide, each a copy of its template page with a fresh id and the written or swapped text.
+ * Boxes without an answer keep their designed text, except demo words, which are emptied rather than published.
+ */
+export function applyTemplateFill(doc: DesignDoc, plan: TemplateFillPlan, texts: Record<string, string>): DesignDoc {
+  const slotKeys = new Set(plan.slots.map(slot => slot.key))
+  const pages = plan.pages.map((pageIndex, index): DesignPage => {
+    const slide = index + 1
+    const page = structuredClone(doc.pages[pageIndex])
+    const fill = (nodes: DesignPage['children']): DesignPage['children'] => nodes.map(node => {
+      if (node.type === 'group') return { ...node, children: fill(node.children) }
+      if (node.type !== 'text') return node
+      const key = `${slide}:${node.id}`
+      if (key in texts) return setText(node, texts[key])
+      if (key in plan.fixed) return setText(node, plan.fixed[key])
+      return slotKeys.has(key) && DEMO_WORDS.test(textOf(node)) ? setText(node, '') : node
+    })
+    return { ...page, id: crypto.randomUUID(), repeat: null, children: fill(page.children) }
+  })
+  return { ...structuredClone(doc), id: crypto.randomUUID(), pages }
+}
+
+/**
+ * The text the script itself gives a box, when the AI left it out: the slide's heading for a title, its body for body
+ * text, the body's first line for a subtitle. '' otherwise.
+ */
+export function scriptFallback(slot: FillSlot, script: readonly ScriptSlide[]): string {
+  const slide = script[slot.slide - 1]
+  if (!slide) return ''
+  if (slot.role === 'judul') return slide.title
+  if (slot.role === 'isi') return slide.body
+  if (slot.role === 'subjudul') return slide.body.split('\n')[0] ?? ''
+  return ''
+}
+
+/** The owner's handle and brand in place of the demo's in every text box: previews, and pages added as they are. */
+export function ownerText(doc: DesignDoc, owner: FillOwner): DesignDoc {
+  if (!owner.handle && !owner.brand) return doc
+  const swap = (nodes: DesignPage['children']): DesignPage['children'] => nodes.map(node => {
+    if (node.type === 'group') return { ...node, children: swap(node.children) }
+    if (node.type !== 'text') return node
+    return { ...node, content: node.content.map(paragraph => ({ ...paragraph, runs: paragraph.runs.map(run => {
+      let text = run.text
+      if (owner.handle) text = text.replace(DEMO_HANDLE, `@${owner.handle}`)
+      if (owner.brand) text = text.replace(DEMO_BRAND, match => match === match.toUpperCase() ? owner.brand.toUpperCase() : owner.brand)
+      return text === run.text ? run : { ...run, text }
+    }) })) }
+  })
+  return { ...doc, pages: doc.pages.map(page => ({ ...page, children: swap(page.children) })) }
+}
+
+/**
+ * Ganti template on one slide: page `pageIndex` of `doc` as a one-page doc carrying the slide's own words. Each block
+ * (biggest first, slideTextBlocks, with the role of the template box it came from when known) goes into a box of the
+ * same role (heading to heading, body to body), the rest biggest into biggest; boxes left over are emptied rather
+ * than keep the demo's words, and the owner's handle and brand replace the demo's.
+ */
+export function swapTemplatePage(doc: DesignDoc, pageIndex: number, blocks: readonly { text: string; role?: string | null }[], owner: FillOwner): DesignDoc {
+  const single: DesignDoc = { ...doc, pages: [doc.pages[pageIndex]] }
+  const plan = planTemplateFill(single, 1, owner)
+  const sizes = new Map(textNodes(single.pages[0]).map(node => [`1:${node.id}`, node.content[0]?.runs[0]?.style.fontSize ?? 0]))
+  const slots = [...plan.slots].sort((a, b) => (sizes.get(b.key) ?? 0) - (sizes.get(a.key) ?? 0))
+  const left = [...blocks]
+  const texts: Record<string, string> = {}
+  for (const slot of slots) {
+    const index = left.findIndex(block => block.role === slot.role)
+    if (index >= 0) texts[slot.key] = left.splice(index, 1)[0].text
+  }
+  for (const slot of slots) if (!(slot.key in texts)) texts[slot.key] = left.shift()?.text ?? ''
+  return applyTemplateFill(single, plan, texts)
+}
+
+const CREDIT_ROLES = ['isi', 'subjudul', 'judul'] as const
+
+/**
+ * A news carousel credits its outlet at its end: "Sumber: <outlet>" is added under the body box (else the subtitle,
+ * else the heading) of the last slide that has one, unless the AI already named the outlet there or on the last slide. Returns the texts with the credit in.
+ */
+export function creditSource(plan: TemplateFillPlan, texts: Record<string, string>, source: string, label = 'Sumber'): Record<string, string> {
+  const credit = `${label}: ${source}`
+  // The last slide that has a text block for it: a closing slide may hold only a short label.
+  const slot = [...new Set(plan.slots.map(item => item.slide))].sort((a, b) => b - a)
+    .map(slide => CREDIT_ROLES.map(role => plan.slots.find(item => item.slide === slide && item.role === role)).find(Boolean))
+    .find(Boolean)
+  if (!slot) return texts
+  const named = (key: string) => (texts[key] ?? '').toLowerCase().includes(source.toLowerCase())
+  if (plan.slots.some(item => (item.slide === slot.slide || item.slide === plan.pages.length) && named(item.key))) return texts
+  const text = (texts[slot.key] ?? '').trim()
+  return { ...texts, [slot.key]: text ? `${text}\n${credit}` : credit }
+}

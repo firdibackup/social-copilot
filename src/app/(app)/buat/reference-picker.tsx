@@ -289,15 +289,15 @@ export function SelectMark({ selected }: { selected: boolean }) {
 const CHIP = 'inline-flex items-center gap-1.5 rounded-lg border border-hairline bg-zinc-50 px-2 py-1 text-xs text-ink-muted'
 
 /** A composer chip that opens an Acuan panel in a dialog: Mimo, and Buat on a narrow screen. */
-/** `tour`: the chip's data-tour (Buat's "acuan" step points at it on a phone, where the panel is behind it). */
-export function AcuanChip({ summary, className = '', tour, children }: { summary: string; className?: string; tour?: string; children: ReactNode }) {
+/** `tour`, `summaryTour`: the data-tour of the chip and of its summary (Buat's "desain" and "desain-template" steps point at them on a phone, where the panel is behind the chip). */
+export function AcuanChip({ label, summary, className = '', tour, summaryTour, children }: { label?: string; summary: string; className?: string; tour?: string; summaryTour?: string; children: ReactNode }) {
   const t = useTranslations('editor.acuan')
   const dialogRef = useRef<HTMLDialogElement>(null)
   const [open, setOpen] = useState(false)
   return (
     <>
       <button data-tour={tour} type="button" onClick={() => { setOpen(true); dialogRef.current?.showModal() }} className={`${CHIP} hover:bg-zinc-100 ${className}`}>
-        {t('chip')} <span className="max-w-48 truncate font-medium text-ink">{summary}</span>
+        {label ?? t('chip')} <span data-tour={summaryTour} className="max-w-48 truncate font-medium text-ink">{summary}</span>
         <ChevronDown size={12} aria-hidden="true" />
       </button>
       <dialog ref={dialogRef} onClose={() => setOpen(false)} aria-label={t('title')}

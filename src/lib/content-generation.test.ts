@@ -4,7 +4,7 @@ import { getConnectedAccountId } from './connection'
 import { planContent, writeScript } from './content-ai'
 import { processContentJob } from './content-generation'
 import { failContentJob, type ContentJob } from './content-jobs'
-import { getAccountIdea } from './ideas'
+import { getAccountIdea, getIdeaBrief } from './ideas'
 import { createContentPost } from './posts'
 import { db } from './supabase'
 import { contentAttemptActive, GenerationCancelled } from './generation-cancellation'
@@ -16,7 +16,7 @@ vi.mock('./connection', () => ({ getConnectedAccountId: vi.fn() }))
 vi.mock('./content-ai', () => ({ planContent: vi.fn(), writeScript: vi.fn(), loadScriptSources: vi.fn(async () => ({ assets: [] })) }))
 vi.mock('./content-jobs', () => ({ failContentJob: vi.fn() }))
 vi.mock('./generation-cancellation', async (original) => ({ ...(await original<typeof import('./generation-cancellation')>()), contentAttemptActive: vi.fn() }))
-vi.mock('./ideas', () => ({ getAccountIdea: vi.fn() }))
+vi.mock('./ideas', () => ({ getAccountIdea: vi.fn(), getIdeaBrief: vi.fn(async () => '') }))
 vi.mock('./posts', async (original) => ({ ...(await original<typeof import('./posts')>()), createContentPost: vi.fn() }))
 vi.mock('./supabase', async (original) => ({ ...(await original<typeof import('./supabase')>()), db: vi.fn() }))
 vi.mock('./brand', () => ({ getBrandVisual: vi.fn(), listReferenceOptions: vi.fn(), listReferencePool: vi.fn() }))
@@ -79,6 +79,17 @@ describe('durable content worker', () => {
     await processContentJob({ ...job, payload: { density: 'lengkap', brief: 'Tulis tepat 4 slide.' } })
 
     expect(writeScript).toHaveBeenCalledWith('owner', expect.anything(), expect.any(Function), 'Tulis tepat 4 slide.', null, expect.any(AbortSignal), 'lengkap', 'id', { assets: [] })
+  })
+
+  it('writes an Ide Konten idea\'s script from the story it came with', async () => {
+    vi.mocked(getAccountIdea).mockResolvedValue({ id: 'idea', title: 'Kopi', script: null, pillarId: null })
+    vi.mocked(getIdeaBrief).mockResolvedValueOnce('Ide ini dari berita ANTARA.')
+    vi.mocked(writeScript).mockImplementation(async (_user, _idea, save) => { await save([]); return [] })
+
+    await processContentJob(job)
+
+    expect(getIdeaBrief).toHaveBeenCalledWith('owner', 'idea')
+    expect(writeScript).toHaveBeenCalledWith('owner', expect.anything(), expect.any(Function), 'Ide ini dari berita ANTARA.', null, expect.any(AbortSignal), 'lengkap', 'id', { assets: [] })
   })
 
   it('passes a queued English locale to script generation without request cookies', async () => {

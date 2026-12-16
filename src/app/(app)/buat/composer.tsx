@@ -16,6 +16,8 @@ interface ComposerProps {
   placeholder: string
   /** What a send costs, e.g. "≈ 6,3% kuota". */
   cost: string | null
+  /** Words on the send button, e.g. "Buat carousel · ≈ 6,3% kuota"; it then carries the cost, and the hint doesn't. */
+  sendLabel?: string
   /** Why sending is off right now, shown instead of the cost. */
   blocked: string | null
   /** Set while a request of the editor runs, e.g. "Membuat ulang slide 2…". */
@@ -63,6 +65,7 @@ async function toAttachment(file: File, locale: Locale = 'id'): Promise<string> 
 export function Composer({
   placeholder,
   cost,
+  sendLabel,
   blocked,
   busyLabel,
   onCancel,
@@ -153,7 +156,7 @@ export function Composer({
     void attach(image)
   }
 
-  const idle = attachError ?? blocked ?? [cost, SEND_HINT].filter(Boolean).join(' · ')
+  const idle = attachError ?? blocked ?? [sendLabel ? null : cost, SEND_HINT].filter(Boolean).join(' · ')
 
   return (
     <div data-tour="topik" className="rounded-2xl border border-hairline bg-white p-3 shadow-[0_8px_24px_-12px_rgba(0,0,0,0.18)]">
@@ -177,7 +180,7 @@ export function Composer({
           <span className="text-xs text-ink-muted">{t('message8')}</span>
         </div>
       )}
-      <div className="max-h-[30vh] overflow-y-auto md:max-h-[40vh] overscroll-contain [scrollbar-width:thin]">
+      <div data-tour="tulis-topik" className="max-h-[30vh] overflow-y-auto md:max-h-[40vh] overscroll-contain [scrollbar-width:thin]">
         <div className="relative">
           {/* Sizes the box to its text, also in browsers without field-sizing, and shows the formatted text. */}
           <div
@@ -235,13 +238,15 @@ export function Composer({
           {busy ? (busyLabel ?? t('message11')) : idle}
         </span>
         {busy && onCancel ? <CancelGenerationButton onClick={onCancel} pending={cancelling} /> : <button
+          data-tour="tombol-buat"
           type="button"
           onClick={() => void send()}
           disabled={!canSend}
-          aria-label={t('message12')}
+          aria-label={sendLabel ?? t('message12')}
           title={SEND_HINT}
-          className={`flex size-9 shrink-0 items-center justify-center rounded-full text-white transition-colors ${canSend ? 'bg-accent hover:bg-accent-deep' : 'bg-zinc-300'}`}
+          className={`flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-full text-white transition-colors ${sendLabel ? 'px-4 text-sm font-semibold whitespace-nowrap' : 'w-9'} ${canSend ? 'bg-accent hover:bg-accent-deep' : 'bg-zinc-300'}`}
         >
+          {sendLabel && <span>{sendLabel}</span>}
           {busy ? <LoaderCircle size={18} className="animate-spin" aria-hidden="true" /> : <ArrowUp size={18} aria-hidden="true" />}
         </button>}
       </div>

@@ -31,6 +31,7 @@ export interface SettingsInput {
   textModel: string | null
   imageModel: string | null
   plan: Plan
+  boostNewsPhotos: boolean
 }
 
 type Fields = Record<string, unknown>
@@ -73,7 +74,8 @@ export function parseSettings(fields: Fields, locale: Locale = 'id'): { settings
   const credits = parseWhole(fields.planCredits, 1, MAX_ADJUSTMENT)
   if (credits === null) return { error: t('admin_options.creditsPerPeriodMustBeANumber') }
 
-  return { settings: { textModel, imageModel, plan: { name, priceIdr, days, credits } } }
+  // A checkbox: sent as "on" when ticked, absent when not.
+  return { settings: { textModel, imageModel, plan: { name, priceIdr, days, credits }, boostNewsPhotos: fields.boostNewsPhotos === 'on' } }
 }
 
 /** Days of free subscription to grant. */

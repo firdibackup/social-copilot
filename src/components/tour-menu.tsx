@@ -4,13 +4,10 @@ import Link from 'next/link'
 import { useTranslations } from 'next-intl'
 import { useEffect, useRef, useState } from 'react'
 import { PiArrowRight, PiCompass, PiPlayFill } from 'react-icons/pi'
-import { APP_TOUR } from '@/lib/tours'
+import { findTourTarget } from '@/lib/tour-target'
+import { APP_TOUR, TOUR_EVENT, type TourMenuItem } from '@/lib/tours'
 
-export interface TourMenuItem {
-  slug: string
-  title: string
-  href: string
-}
+const ROW = 'flex min-h-11 items-center gap-3 rounded-xl px-2.5 py-2 text-sm text-ink transition-colors hover:bg-lavender/60 focus-visible:outline-2 focus-visible:outline-accent'
 
 /** The header's tour button (top right): every tutorial's tour, each opening its page with Mimo pointing the way. */
 export function TourMenu({ tours }: { tours: TourMenuItem[] }) {
@@ -58,20 +55,36 @@ export function TourMenu({ tours }: { tours: TourMenuItem[] }) {
             <p className="mt-0.5 text-xs leading-relaxed text-ink-muted">{t('hint')}</p>
           </div>
           <ul className="max-h-[min(26rem,60dvh)] overflow-y-auto px-2 pb-2">
-            {tours.map((tour) => (
-              <li key={tour.slug}>
-                <Link
-                  href={tour.href}
-                  onClick={() => setOpen(false)}
-                  className="flex min-h-11 items-center gap-3 rounded-xl px-2.5 py-2 text-sm text-ink transition-colors hover:bg-lavender/60 focus-visible:outline-2 focus-visible:outline-accent"
-                >
+            {tours.filter((tour) => !tour.needs || findTourTarget(tour.needs)).map((tour) => {
+              const label = (
+                <>
                   <span aria-hidden="true" className="inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-lavender text-accent-deep">
                     <PiPlayFill size={11} />
                   </span>
                   <span className="min-w-0 flex-1 leading-snug">{tour.slug === APP_TOUR ? t('app') : tour.title}</span>
-                </Link>
-              </li>
-            ))}
+                </>
+              )
+              return (
+                <li key={tour.slug}>
+                  {tour.needs ? (
+                    // What the tour is about is open (a finished carousel): start here. A link would leave it, as
+                    // Buat follows every link itself.
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOpen(false)
+                        window.dispatchEvent(new CustomEvent(TOUR_EVENT, { detail: tour.slug }))
+                      }}
+                      className={`${ROW} w-full cursor-pointer text-left`}
+                    >
+                      {label}
+                    </button>
+                  ) : (
+                    <Link href={tour.href} onClick={() => setOpen(false)} className={ROW}>{label}</Link>
+                  )}
+                </li>
+              )
+            })}
           </ul>
           <Link href="/panduan" onClick={() => setOpen(false)} className="flex min-h-11 items-center justify-between gap-2 border-t border-hairline px-4 py-2.5 text-sm font-medium text-accent-deep hover:bg-lavender/40">
             {t('all')}

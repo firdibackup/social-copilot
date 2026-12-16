@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { centredTourSteps, phoneSheet, scrollIntoBand, tourHole, tourKeys, tourPlacement, visibleShare, visibleTourSteps, waitForTargets, waitsForTarget } from './tour'
+import { centredTourSteps, phoneCallout, phoneSheet, remainingTourSteps, scrollIntoBand, tourBeak, tourHole, tourKeys, tourPlacement, visibleShare, visibleTourSteps, waitForTargets, waitsForTarget } from './tour'
 
 const VIEW = { width: 1440, height: 900 }
 const CARD = { width: 460, height: 260 }
@@ -64,6 +64,42 @@ describe('phone sheet', () => {
   })
 })
 
+describe('phoneCallout', () => {
+  const button = { top: 721, left: 108, width: 259, height: 48 }
+
+  it('puts the card right beside the element, on the side the sheet chose', () => {
+    expect(phoneCallout(button, 'top', 245, 844)).toBe(721 - 18 - 245)
+    expect(phoneCallout({ ...button, top: 266 }, 'bottom', 245, 844)).toBe(266 + 48 + 18)
+  })
+
+  it('stays a sheet without an element, or when the card does not fit beside it', () => {
+    expect(phoneCallout(null, 'bottom', 245, 844)).toBeNull()
+    expect(phoneCallout({ ...button, top: 63, height: 530 }, 'bottom', 261, 844)).toBeNull()
+    expect(phoneCallout({ ...button, top: 200 }, 'top', 245, 844)).toBeNull()
+  })
+})
+
+describe('tourBeak', () => {
+  const card = { top: 300, left: 500, width: 368, height: 260 }
+
+  it('sits on the edge that faces the element, in front of it', () => {
+    expect(tourBeak({ top: 232, left: 600, width: 100, height: 50 }, card)).toEqual({ top: 300, left: 650 })
+    expect(tourBeak({ top: 578, left: 600, width: 100, height: 50 }, card)).toEqual({ top: 560, left: 650 })
+    expect(tourBeak({ top: 340, left: 382, width: 100, height: 50 }, card)).toEqual({ top: 365, left: 500 })
+    expect(tourBeak({ top: 340, left: 886, width: 100, height: 50 }, card)).toEqual({ top: 365, left: 868 })
+  })
+
+  it('stays clear of the rounded corners when the card was pushed aside', () => {
+    expect(tourBeak({ top: 232, left: 490, width: 30, height: 50 }, card)).toEqual({ top: 300, left: 530 })
+  })
+
+  it('is left out when the card is not beside the element', () => {
+    expect(tourBeak(null, card)).toBeNull()
+    expect(tourBeak({ top: 20, left: 600, width: 100, height: 50 }, card)).toBeNull()
+    expect(tourBeak({ top: 320, left: 520, width: 100, height: 50 }, card)).toBeNull()
+  })
+})
+
 describe('visibleTourSteps', () => {
   it('drops steps whose element is not on screen and keeps the centred ones', () => {
     const steps = [{ target: '' }, { target: 'nav-buat' }, { target: 'nav-analitik' }, { target: '' }]
@@ -85,7 +121,27 @@ describe('a step with a fallback (no sidebar on a phone)', () => {
   })
 
   it('keeps its target when the page has none of its elements', () => {
-    expect(centredTourSteps(steps)).toEqual([{ target: '' }, steps[1], steps[2]])
+    expect(centredTourSteps(steps, () => false)).toEqual([{ target: '' }, steps[1], steps[2]])
+  })
+})
+
+describe('an optional step (the template choice, gone while Desain AI is on)', () => {
+  const steps = [{ target: 'tulis-topik' }, { target: 'desain', fallback: '' }, { target: 'desain-template', optional: true }, { target: 'pratinjau', fallback: '' }]
+  const without = steps.filter((step) => !step.optional)
+  const all = () => true
+  const noTemplate = (target: string) => target !== 'desain-template'
+
+  it('counts only with its element, and the tour does not wait for it', () => {
+    expect(visibleTourSteps(steps, all)).toEqual(steps)
+    expect(visibleTourSteps(steps, noTemplate)).toEqual(without)
+    expect(steps.filter(waitsForTarget)).toEqual([{ target: 'tulis-topik' }])
+    expect(centredTourSteps(steps, () => false)).toEqual([{ target: '' }, without[1], without[2]])
+  })
+
+  it('leaves a running tour when its element goes before its turn, not after', () => {
+    expect(remainingTourSteps(steps, steps[0], all)).toBe(steps)
+    expect(remainingTourSteps(steps, steps[0], noTemplate)).toEqual(without)
+    expect(remainingTourSteps(steps, steps[3], noTemplate)).toBe(steps)
   })
 })
 
@@ -122,7 +178,7 @@ describe('tourKeys', () => {
 describe('centredTourSteps', () => {
   it('moves only the steps without a picture to the middle, so a picture step still points at its element', () => {
     const steps = [{ target: '' }, { target: 'brand-tab', image: 'b/tab.png' }, { target: 'brand-simpan' }]
-    expect(centredTourSteps(steps)).toEqual([{ target: '' }, { target: 'brand-tab', image: 'b/tab.png' }, { target: '' }])
+    expect(centredTourSteps(steps, () => false)).toEqual([{ target: '' }, { target: 'brand-tab', image: 'b/tab.png' }, { target: '' }])
   })
 })
 

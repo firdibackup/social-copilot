@@ -4,8 +4,12 @@ import { loadFont } from './font-loader'
 import { loadImage } from './layer-canvas'
 import { layerImageUrl } from './layer-doc'
 
-/** Render offscreen first so a failed or superseded load never clears the visible design. `scale` < 1 draws a thumbnail. */
-export async function renderDesignCanvas(doc: DesignDoc, pageIndex: number, family: (name: string) => string, scale = 1): Promise<HTMLCanvasElement> {
+/**
+ * Render offscreen first so a failed or superseded load never clears the visible design. `scale` < 1 draws a thumbnail.
+ * `imageUrl` says where an asset id's picture lives (the template gallery points demo photos at static files).
+ */
+export async function renderDesignCanvas(doc: DesignDoc, pageIndex: number, family: (name: string) => string, scale = 1,
+  imageUrl: (id: string) => string = layerImageUrl): Promise<HTMLCanvasElement> {
   const page = doc.pages[pageIndex]
   if (!page) throw new Error('page_not_found')
   const styles = walkNodes(page.children).flatMap(node => node.type === 'text' ? node.content.flatMap(paragraph => paragraph.runs.map(run => run.style)) : [])
@@ -16,7 +20,7 @@ export async function renderDesignCanvas(doc: DesignDoc, pageIndex: number, fami
   }
   const ids = designAssetIds({ ...doc, pages: [page], assets: [], fonts: [] })
   const [images] = await Promise.all([Promise.all(ids.map(async id => {
-    const image = await loadImage(layerImageUrl(id))
+    const image = await loadImage(imageUrl(id))
     return [id, { image, width: image.naturalWidth, height: image.naturalHeight }] as const
   })), fonts()])
   const canvas = document.createElement('canvas')

@@ -92,6 +92,57 @@ describe('design document migration', () => {
   })
 })
 
+describe('design effects', () => {
+  const shadow = { kind: 'shadow', dx: 0, dy: 4, blur: 8, color: hexColor('#000000'), opacity: 0.4 }
+  const blur = { kind: 'blur', radius: 12 }
+  const backdrop = { kind: 'backdropBlur', radius: 30 }
+  const fade = { kind: 'fade', type: 'linear', angle: 90, start: 0.4, end: 1 }
+  const shape = (kind: ShapeNode['kind'], effects: unknown[], closed?: boolean) => {
+    const doc = sample()
+    doc.pages[0].children.push({ id: id(20), name: 'Kartu', type: 'shape', transform: { x: 0, y: 0, scaleX: 1, scaleY: 1, rotation: 0 },
+      size: { width: 200, height: 100 }, opacity: 1, kind, cornerRadius: 0, fill: { type: 'solid', color: hexColor('#ffffff') },
+      ...(kind === 'path' ? { path: { points: [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 0.5, y: 1 }], closed: closed ?? true } } : {}),
+      effects: effects as never })
+    return doc
+  }
+  const withEffects = (effects: unknown[]) => {
+    const doc = sample()
+    doc.pages[0].children[1].effects = effects as never
+    return doc
+  }
+
+  it('accepts one effect of each kind, including backdrop blur on closed shapes', () => {
+    expect(parseDesignDoc(withEffects([shadow, blur, fade]))).toHaveProperty('doc')
+    expect(parseDesignDoc(withEffects([{ ...fade, type: 'radial', start: 0, end: 0.01 }]))).toHaveProperty('doc')
+    expect(parseDesignDoc(withEffects([{ ...blur, radius: 0 }, { ...fade, angle: -360 }]))).toHaveProperty('doc')
+    for (const kind of ['rect', 'pill', 'ellipse'] as const) expect(parseDesignDoc(shape(kind, [shadow, backdrop, blur, fade]))).toHaveProperty('doc')
+    expect(parseDesignDoc(shape('path', [backdrop], true))).toHaveProperty('doc')
+  })
+
+  it('rejects malformed effects, out-of-range values and unknown keys', () => {
+    for (const effects of [
+      [{ ...blur, radius: 101 }], [{ ...blur, radius: -1 }], [{ ...blur, radius: Infinity }], [{ ...blur, radius: '4' }],
+      [{ ...blur, extra: 1 }], [{ kind: 'glow', radius: 4 }], [{ kind: 'blur' }],
+      [{ ...fade, start: 0.6, end: 0.6 }], [{ ...fade, start: 0.8, end: 0.2 }], [{ ...fade, end: 1.1 }], [{ ...fade, start: -0.1 }],
+      [{ ...fade, type: 'conic' }], [{ ...fade, angle: 400 }], [{ ...fade, angle: NaN }], [{ ...fade, color: '#000' }],
+      [{ kind: 'fade', type: 'linear', start: 0, end: 1 }], [{ ...shadow, radius: 2 }], 'blur', [null],
+    ]) expect(parseDesignDoc(withEffects(effects as unknown[])), JSON.stringify(effects)).toEqual({ error: 'invalid' })
+  })
+
+  it('allows at most one effect of each kind', () => {
+    for (const effects of [[shadow, shadow], [blur, { ...blur, radius: 2 }], [fade, { ...fade, type: 'radial' }]]) {
+      expect(parseDesignDoc(withEffects(effects))).toEqual({ error: 'invalid' })
+    }
+    expect(parseDesignDoc(shape('rect', [backdrop, backdrop]))).toEqual({ error: 'invalid' })
+  })
+
+  it('keeps backdrop blur to closed shapes', () => {
+    expect(parseDesignDoc(withEffects([backdrop]))).toEqual({ error: 'invalid' })
+    expect(parseDesignDoc(shape('line', [backdrop]))).toEqual({ error: 'invalid' })
+    expect(parseDesignDoc(shape('path', [backdrop], false))).toEqual({ error: 'invalid' })
+  })
+})
+
 describe('design validation', () => {
   it('shares platform caption limits, counting emoji as code points', () => {
     const doc = sample()
@@ -205,5 +256,20 @@ describe('frame migration', () => {
     const node = migrate({ ...frame, assetId: id(9), crop: { x: 0.1, y: 0.2, w: 0.5, h: 0.6 } })
     expect(node.fill).toEqual({ type: 'image', assetId: id(9), fit: 'cover', crop: { x: 0.1, y: 0.2, width: 0.5, height: 0.6 } })
     expect(designAssetIds(migrateLayerDoc({ v: 1, width: 1080, height: 1350, layers: [{ ...frame, assetId: id(9) }] }, one, id(6)))).toContain(id(9))
+  })
+})
+
+describe('layer effects in the migrated design', () => {
+  it('carries a layer\'s effects to its node and keeps the text shadow toggle beside them', () => {
+    const fade = { kind: 'fade' as const, type: 'linear' as const, angle: 90, start: 0.4, end: 1 }
+    const legacyDoc = { v: 1 as const, width: 1080, height: 1350, layers: [
+      { id: 't1', kind: 'text' as const, x: 0, y: 0, w: 500, h: 100, text: 'Halo', font: 'Inter' as const, size: 50, weight: 700 as const,
+        color: '#FFFFFF', align: 'left' as const, lineHeight: 1.2, shadow: true, effects: [{ kind: 'blur' as const, radius: 2 }] },
+      { id: 's1', kind: 'shape' as const, shape: 'rect' as const, x: 0, y: 0, w: 100, h: 100, color: '#FFFFFF', radius: 0, strokeColor: '#000000', strokeWidth: 0, effects: [fade] },
+    ] }
+    const design = migrateLayerDoc(legacyDoc, { id: id(1), pageId: id(2), nodeIds: [id(3), id(4)] }, id(6))
+    const [textNode, shapeNode] = design.pages[0].children
+    expect(textNode.effects?.map((effect) => effect.kind)).toEqual(['blur', 'shadow'])
+    expect(shapeNode.effects).toEqual([fade])
   })
 })

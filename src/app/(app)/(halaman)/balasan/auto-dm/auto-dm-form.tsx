@@ -3,7 +3,7 @@
 import { useLocale, useTranslations } from 'next-intl'
 
 import { useRouter } from 'next/navigation'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Notice } from '@/components/notice'
 import {
   BUTTON_MAX_LENGTH,
@@ -72,6 +72,9 @@ export function AutoDmForm({ ruleId, initial, title, username, avatarUrl }: Auto
       () => setPostsError(t('couldnTLoadPostsReloadThePage')),
     )
   }, [t])
+
+  // Next keeps the form alive after Simpan leads back to the list: opened again, it must not still be saving.
+  useLayoutEffect(() => () => setSaving(false), [])
 
   const set: SetField = (key, value) => setRule((current) => ({ ...current, [key]: value }))
   const problem = ruleProblem(normalizeRule(rule), locale)

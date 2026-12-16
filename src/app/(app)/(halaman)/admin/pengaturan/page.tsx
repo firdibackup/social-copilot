@@ -65,6 +65,7 @@ async function Settings() {
           planPrice: settings.plan.priceIdr,
           planDays: settings.plan.days,
           planCredits: settings.plan.credits,
+          boostNewsPhotos: settings.boostNewsPhotos,
         }}
         defaults={{ textModel: envTextModel, imageModel: defaultImageModel() }}
         textModels={textModels}

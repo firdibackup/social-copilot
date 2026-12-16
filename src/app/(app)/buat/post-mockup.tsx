@@ -64,6 +64,8 @@ interface PostMockupProps {
   caption: ReactNode
   /** Shown in place of the image when the post has none yet and none can be added here. */
   empty: ReactNode
+  /** Fills the image area before the post has any (a chosen template's pages); `empty` and the add card wait behind it. */
+  cover?: ReactNode
   /** Opens the photo picker. Set while photos can be added: a card after the last slide and a tile in the strip. */
   onAdd?: () => void
   /** How many photos a post can hold. */
@@ -87,7 +89,7 @@ const SIDE_BUTTON =
 export function PostMockup(props: PostMockupProps) {
   const t = useTranslations('editor.postMockup')
 
-  const { username, avatarUrl, items, active, onSelect, ratio, caption, empty, onAdd, maxSlides } = props
+  const { username, avatarUrl, items, active, onSelect, ratio, caption, empty, cover, onAdd, maxSlides } = props
   const current = items[active]
   const slots = items.length + (onAdd ? 1 : 0)
   const tools = current?.kind === 'image' && props.editable && !props.remaking && (props.onEditDesign || props.onMagicLayers)
@@ -106,9 +108,11 @@ export function PostMockup(props: PostMockupProps) {
             <Avatar src={avatarUrl} name={username} className="size-8" />
             <span className="truncate text-[13px] font-semibold text-ink">{username}</span>
           </header>
-          <div className="relative bg-zinc-100" style={{ aspectRatio: ratio }}>
+          <div data-tour="slide" className="relative bg-zinc-100" style={{ aspectRatio: ratio }}>
             {current ? (
               <Stage {...props} item={current} />
+            ) : cover ? (
+              cover
             ) : onAdd ? (
               <AddCard count={items.length} max={maxSlides} onAdd={onAdd} />
             ) : (

@@ -2,12 +2,13 @@
 import { isFontName, parseLayerDoc, type LayerDoc } from './layer-doc'
 import { isFieldConfig, type FieldConfig } from './design-fields'
 import { inspectCaption } from './caption'
-import { copyPathPoints, isPathPoints, isShapeKind, isStrokeDash, type PathPoint, type ShapeKind, type StrokeDash } from './shape-paths'
+import { copyPathPoints, isLineKind, isPathPoints, isShapeKind, isStrokeDash, type PathPoint, type ShapeKind, type StrokeDash } from './shape-paths'
 import { designGradientAngle, type Gradient } from './gradients'
 import { parseImageAdjust, type ImageAdjust } from './image-adjust'
+import { isColor, isEffectList, type Color, type Effect } from './effects'
+export { EFFECT_LIMITS, type Color, type Effect, type EffectKind } from './effects'
 export type { FieldConfig } from './design-fields'
 
-export type Color = { srgb: { r: number; g: number; b: number; a: number } }
 export type Rect = { x: number; y: number; width: number; height: number }
 /**
  * `angle` is in degrees from the +x axis (0 = towards the right, 90 = towards the bottom), i.e. CSS angle − 90.
@@ -20,7 +21,6 @@ export type Paint =
   | { type: 'solid'; color: Color }
   | { type: 'gradient'; kind: 'linear' | 'radial'; angle: number; stops: { offset: number; color: Color }[] }
   | { type: 'image'; assetId: string; fit: 'cover' | 'contain' | 'stretch'; crop?: Rect; maskAssetId?: string; adjust?: ImageAdjust; flipX?: true; flipY?: true }
-export type Effect = { kind: 'shadow'; dx: number; dy: number; blur: number; color: Color; opacity: number }
 export interface BaseNode {
   id: string
   name: string
@@ -98,11 +98,7 @@ const string = (v: unknown, max: number): v is string => typeof v === 'string' &
 const oneOf = (v: unknown, values: readonly unknown[]) => values.includes(v)
 const uuid = (v: unknown): v is string => typeof v === 'string' && UUID.test(v)
 const assetId = (v: unknown): v is string => typeof v === 'string' && ASSET_ID.test(v)
-function color(v: unknown): v is Color {
-  if (!object(v) || !keys(v, ['srgb']) || !object(v.srgb)) return false
-  const channels = v.srgb
-  return keys(channels, ['r', 'g', 'b', 'a']) && ['r', 'g', 'b', 'a'].every((key) => number(channels[key], 0, 1))
-}
+const color = isColor
 /** A crop in fractions of the source image; the small slack absorbs float error from the editor's crop math. */
 const cropRect = (v: unknown): v is Rect => object(v) && keys(v, ['x', 'y', 'width', 'height'])
   && number(v.x, 0, 0.99) && number(v.y, 0, 0.99) && number(v.width, 0.01, 1) && number(v.height, 0.01, 1)
@@ -134,6 +130,16 @@ function textStyle(v: unknown): boolean {
     && (v.letterSpacing === undefined || number(v.letterSpacing, -10, 50)) && (v.case === undefined || oneOf(v.case, ['none', 'upper']))
 }
 
+/** Backdrop blur clips to the shape's outline, so only shapes with a closed one may carry it. */
+function closedShape(v: Obj): boolean {
+  if (v.type !== 'shape') return false
+  if (v.kind === 'path') return object(v.path) && v.path.closed === true
+  return isShapeKind(v.kind) && !isLineKind(v.kind)
+}
+export const canBackdropBlur = (node: DesignNode) => closedShape(node as unknown as Obj)
+
+const effects = (v: Obj): boolean => v.effects === undefined || isEffectList(v.effects, closedShape(v))
+
 const BASE_KEYS = ['id', 'name', 'type', 'transform', 'size', 'opacity', 'locked', 'hidden', 'decorative', 'effects', 'data']
 function node(v: unknown, ids: Set<string>, depth: number, budget: { count: number; text: number }): boolean {
   if (!object(v) || depth > DESIGN_LIMITS.depth || ++budget.count > DESIGN_LIMITS.nodes || !uuid(v.id) || ids.has(v.id.toLowerCase())
@@ -143,10 +149,7 @@ function node(v: unknown, ids: Set<string>, depth: number, budget: { count: numb
     || !object(v.size) || !keys(v.size, ['width', 'height']) || !number(v.size.width, 0.01, 8000) || !number(v.size.height, 0.01, 8000)
     || !number(v.opacity, 0, 1) || ['locked', 'hidden', 'decorative'].some((key) => v[key] !== undefined && typeof v[key] !== 'boolean')) return false
   ids.add(v.id.toLowerCase())
-  if (v.effects !== undefined && (!Array.isArray(v.effects) || v.effects.length > 8 || !v.effects.every((effect) => object(effect)
-    && keys(effect, ['kind', 'dx', 'dy', 'blur', 'color', 'opacity']) && effect.kind === 'shadow'
-    && number(effect.dx, -512, 512) && number(effect.dy, -512, 512) && number(effect.blur, 0, 512)
-    && color(effect.color) && number(effect.opacity, 0, 1)))) return false
+  if (!effects(v)) return false
   if (v.data !== undefined) {
     if (!object(v.data) || !keys(v.data, ['carousely'])) return false
     const data = v.data.carousely
@@ -266,7 +269,8 @@ export function migrateLayerDoc(legacy: LayerDoc, identity: { id: string; pageId
       : layer.kind === 'shape' ? layer.shape : layer.kind === 'path' ? 'path' : layer.kind === 'frame' ? 'frame' : layer.role),
       transform: { x: layer.x, y: layer.y, scaleX: 1, scaleY: 1, rotation: layer.rotation ?? 0 }, size: { width: layer.w, height: layer.h }, opacity: layer.opacity ?? 1,
       ...(layer.locked !== undefined ? { locked: layer.locked } : {}), ...(layer.hidden !== undefined ? { hidden: layer.hidden } : {}),
-      ...(layer.field ? { data: { carousely: { field: layer.field } } } : {}) }
+      ...(layer.field ? { data: { carousely: { field: layer.field } } } : {}),
+      ...(layer.effects ? { effects: structuredClone(layer.effects) } : {}) }
     if (layer.kind === 'shape' || layer.kind === 'path') {
       const stroke = { color: hexColor(layer.strokeColor), width: layer.strokeWidth, ...(layer.dash ? { dash: layer.dash } : {}) }
       const fill: Paint = layer.gradient ? gradientPaint(layer.gradient) : { type: 'solid', color: hexColor(layer.color) }
@@ -294,8 +298,9 @@ export function migrateLayerDoc(legacy: LayerDoc, identity: { id: string; pageId
     return { ...base, type: 'text', box: { mode: 'autoHeight', width: layer.w, height: layer.h,
       autoFit: { enabled: false, min: 12, max: 400 }, verticalAlign: 'top' },
     content: [{ runs: [{ text: layer.text, style }], style: { align: layer.align, direction: 'auto', lineHeight: layer.lineHeight } }],
-    ...(layer.shadow ? { effects: [{ kind: 'shadow' as const, dx: 0, dy: layer.size * 0.04, blur: layer.size * 0.08,
-      color: hexColor('#000000'), opacity: 0.45 }] } : {}) }
+    // The soft text shadow toggle, unless the layer carries its own shadow effect.
+    ...(layer.shadow && !layer.effects?.some((effect) => effect.kind === 'shadow') ? { effects: [...(base.effects ?? []),
+      { kind: 'shadow' as const, dx: 0, dy: layer.size * 0.04, blur: layer.size * 0.08, color: hexColor('#000000'), opacity: 0.45 }] } : {}) }
   })
   if (originalAssetId) children.unshift({ id: identity.nodeIds.at(-1)!, name: 'Gambar asli', type: 'image',
     transform: { x: 0, y: 0, scaleX: 1, scaleY: 1, rotation: 0 }, size: { width: doc.width, height: doc.height },

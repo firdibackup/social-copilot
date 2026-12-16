@@ -4,21 +4,25 @@
 import { describeError } from '@/lib/errors'
 import { reconcilePayments } from '@/lib/billing'
 import { claimChatJob, processChatJob } from '@/lib/chat-jobs'
-import { claimContentJob } from '@/lib/content-jobs'
+import { claimContentJob, claimTemplateJob } from '@/lib/content-jobs'
 import { claimIdeaJob, processIdeaJob } from '@/lib/idea-jobs'
 import { processContentJob } from '@/lib/content-generation'
 import { claimDueStory } from '@/lib/post-stories'
 import { claimDueThreads } from '@/lib/post-threads'
 import { claimDuePost } from '@/lib/posts'
 import { processSlide } from '@/lib/slide-generation'
+import { processTemplateJob } from '@/lib/template-job'
 import { claimSlideLayerJob, processSlideLayerJob } from '@/lib/slide-layer-jobs'
 import { claimNextSlide } from '@/lib/slides'
 import { refreshExpiringThreadsTokens } from '@/lib/threads-connection'
+import { refreshTrendIdeas, trendRunDue } from '@/lib/trend-ideas'
 import { processPost } from './publish'
 import { processStory } from './story-publish'
 import { processThreadsPost } from './threads-publish'
 import { claimEditorialReference, processEditorialReference } from '../lib/editorial-reference'
 
+/** Template posts made at once: each draws up to 3 AI photos at a time and its pages in memory. */
+const TEMPLATE_SLOTS = 2
 const PUBLISH_IDLE_MS = 5_000
 const SLIDE_IDLE_MS = 3_000
 /** Threads tokens left alone for 60 days can't be refreshed any more; once a day keeps idle ones alive. */
@@ -41,6 +45,8 @@ const IDEA_SLOTS = 2
  * Slides now come in two waves of up to 5 at once, so 4 slots keep the last slide from waiting behind the others.
  */
 const LAYER_SLOTS = 4
+/** Ide Konten refreshes every hour; looking every 5 minutes catches the hour soon after a restart. */
+const TREND_CHECK_MS = 5 * 60_000
 
 let stopping = false
 const wakers = new Set<() => void>()
@@ -155,6 +161,22 @@ async function contentLoop(): Promise<void> {
   }
 }
 
+/** Template Carousely posts: the script, the text, the photos and the pages drawn here, so the owner may leave. */
+async function templateLoop(): Promise<void> {
+  while (!stopping) {
+    try {
+      const job = await claimTemplateJob()
+      if (job) {
+        await processTemplateJob(job)
+        continue
+      }
+    } catch (error) {
+      console.error('[worker] siklus template gagal:', describeError(error))
+    }
+    await sleep(SLIDE_IDLE_MS)
+  }
+}
+
 /** Brand › Akun acuan tulisan: one brand at a time; a run waits minutes on Apify and the AI, never on a person. */
 async function editorialLoop(): Promise<void> {
   while (!stopping) {
@@ -202,6 +224,21 @@ async function ideaLoop(): Promise<void> {
   }
 }
 
+/** Ide Konten: news and trends judged by the AI every hour, for every owner at once. */
+async function trendLoop(): Promise<void> {
+  while (!stopping) {
+    try {
+      if (await trendRunDue()) {
+        const added = await refreshTrendIdeas()
+        console.log(`[worker] ide tren diperbarui: ${added} ide baru`)
+      }
+    } catch (error) {
+      console.error('[worker] pembaruan ide tren gagal:', describeError(error))
+    }
+    await sleep(TREND_CHECK_MS)
+  }
+}
+
 /** Mimo's answers: several at once, since an answer mostly waits on the AI. */
 async function chatLoop(): Promise<void> {
   while (!stopping) {
@@ -219,13 +256,20 @@ async function chatLoop(): Promise<void> {
 }
 
 async function main(): Promise<void> {
-  console.log(`[worker] berjalan: draft/skrip dicek setiap 3 detik, publish Instagram, Story, dan Threads setiap 5 detik, slide AI ${SLIDE_SLOTS} sekaligus, pisah ajaib otomatis ${LAYER_SLOTS} sekaligus, chat Mimo ${CHAT_SLOTS} sekaligus, cari ide ${IDEA_SLOTS} sekaligus`)
+  // WORKER_ONLY=template runs the template loop alone: a second worker for a branch whose other loops the main one runs.
+  if (process.env.WORKER_ONLY === 'template') {
+    console.log(`[worker] berjalan: hanya template ${TEMPLATE_SLOTS} sekaligus`)
+    await Promise.all(Array.from({ length: TEMPLATE_SLOTS }, templateLoop))
+    return
+  }
+  console.log(`[worker] berjalan: draft/skrip dicek setiap 3 detik, publish Instagram, Story, dan Threads setiap 5 detik, slide AI ${SLIDE_SLOTS} sekaligus, pisah ajaib otomatis ${LAYER_SLOTS} sekaligus, chat Mimo ${CHAT_SLOTS} sekaligus, cari ide ${IDEA_SLOTS} sekaligus, ide tren tiap jam`)
   await Promise.all([
-    billingLoop(), contentLoop(), publishLoop(), storyLoop(), threadsLoop(), tokenLoop(), editorialLoop(),
+    billingLoop(), contentLoop(), publishLoop(), storyLoop(), threadsLoop(), tokenLoop(), editorialLoop(), trendLoop(),
     ...Array.from({ length: SLIDE_SLOTS }, slideLoop),
     ...Array.from({ length: CHAT_SLOTS }, chatLoop),
     ...Array.from({ length: IDEA_SLOTS }, ideaLoop),
     ...Array.from({ length: LAYER_SLOTS }, layerLoop),
+    ...Array.from({ length: TEMPLATE_SLOTS }, templateLoop),
   ])
   console.log('[worker] berhenti')
 }

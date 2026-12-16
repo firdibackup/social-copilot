@@ -1,0 +1,1320 @@
+{
+ "format": "carousely.design",
+ "schemaVersion": 1,
+ "id": "fd637987-270e-46b6-b5d7-0884bc5d9430",
+ "title": "Sorot Malam",
+ "unit": "px",
+ "dpi": 96,
+ "pages": [
+  {
+   "id": "e1e2e96a-fa83-4689-baf3-b8662e90841f",
+   "name": "Cover",
+   "width": 1080,
+   "height": 1350,
+   "background": {
+    "type": "solid",
+    "color": {
+     "srgb": {
+      "r": 0.0902,
+      "g": 0.0941,
+      "b": 0.1529,
+      "a": 1.0
+     }
+    }
+   },
+   "children": [
+    {
+     "id": "5810692e-87a8-4e6e-b9df-e8b209ca1a13",
+     "name": "Foto utama",
+     "transform": {
+      "x": 0,
+      "y": 0,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 1080,
+      "height": 1350
+     },
+     "opacity": 1,
+     "type": "shape",
+     "kind": "rect",
+     "cornerRadius": 0,
+     "fill": {
+      "type": "gradient",
+      "kind": "linear",
+      "angle": 45,
+      "stops": [
+       {
+        "offset": 0,
+        "color": {
+         "srgb": {
+          "r": 0.2902,
+          "g": 0.2902,
+          "b": 0.3216,
+          "a": 1
+         }
+        }
+       },
+       {
+        "offset": 1,
+        "color": {
+         "srgb": {
+          "r": 0.149,
+          "g": 0.149,
+          "b": 0.1725,
+          "a": 1
+         }
+        }
+       }
+      ]
+     },
+     "data": {
+      "carousely": {
+       "role": "photo"
+      }
+     }
+    },
+    {
+     "id": "409c3beb-e7ef-4b68-b3ac-8f8353d04739",
+     "name": "Bayangan atas",
+     "transform": {
+      "x": 0,
+      "y": 0,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 1080,
+      "height": 360
+     },
+     "opacity": 1,
+     "type": "shape",
+     "kind": "rect",
+     "cornerRadius": 0,
+     "fill": {
+      "type": "gradient",
+      "kind": "linear",
+      "angle": 90,
+      "stops": [
+       {
+        "offset": 0,
+        "color": {
+         "srgb": {
+          "r": 0.0902,
+          "g": 0.0941,
+          "b": 0.1529,
+          "a": 0.82
+         }
+        }
+       },
+       {
+        "offset": 1,
+        "color": {
+         "srgb": {
+          "r": 0.0902,
+          "g": 0.0941,
+          "b": 0.1529,
+          "a": 0
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "id": "aaae84ad-c26a-4ff3-b941-327f1578ccf2",
+     "name": "Bayangan bawah",
+     "transform": {
+      "x": 0,
+      "y": 520,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 1080,
+      "height": 830
+     },
+     "opacity": 1,
+     "type": "shape",
+     "kind": "rect",
+     "cornerRadius": 0,
+     "fill": {
+      "type": "gradient",
+      "kind": "linear",
+      "angle": 90,
+      "stops": [
+       {
+        "offset": 0,
+        "color": {
+         "srgb": {
+          "r": 0.0902,
+          "g": 0.0941,
+          "b": 0.1529,
+          "a": 0
+         }
+        }
+       },
+       {
+        "offset": 0.45,
+        "color": {
+         "srgb": {
+          "r": 0.0902,
+          "g": 0.0941,
+          "b": 0.1529,
+          "a": 0.72
+         }
+        }
+       },
+       {
+        "offset": 1,
+        "color": {
+         "srgb": {
+          "r": 0.0902,
+          "g": 0.0941,
+          "b": 0.1529,
+          "a": 0.96
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "id": "e8dcef44-3d92-4f15-a829-f9de263d72a4",
+     "name": "Kategori",
+     "transform": {
+      "x": 72,
+      "y": 80,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 936,
+      "height": 44
+     },
+     "opacity": 1,
+     "data": {
+      "carousely": {
+       "field": {
+        "kind": "text",
+        "mode": "ai",
+        "prompt": "Label kategori singkat, huruf besar.",
+        "length": "short"
+       },
+       "role": "lainnya"
+      }
+     },
+     "type": "text",
+     "box": {
+      "mode": "fixed",
+      "width": 936,
+      "height": 44,
+      "autoFit": {
+       "enabled": false,
+       "min": 24,
+       "max": 30
+      },
+      "verticalAlign": "top"
+     },
+     "content": [
+      {
+       "runs": [
+        {
+         "text": "CERITA DI BALIK CANGKIR",
+         "style": {
+          "fontFamily": "Inter",
+          "fontStyle": "Regular",
+          "fontSize": 30,
+          "axes": {
+           "wght": 700
+          },
+          "fill": {
+           "type": "solid",
+           "color": {
+            "srgb": {
+             "r": 0.949,
+             "g": 0.7686,
+             "b": 0.4275,
+             "a": 1.0
+            }
+           }
+          },
+          "letterSpacing": 12
+         }
+        }
+       ],
+       "style": {
+        "align": "left",
+        "direction": "auto",
+        "lineHeight": 1.25
+       }
+      }
+     ]
+    },
+    {
+     "id": "71c7d2ab-c150-471b-9dda-3bab4c962405",
+     "name": "Judul",
+     "transform": {
+      "x": 72,
+      "y": 750,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 936,
+      "height": 290
+     },
+     "opacity": 1,
+     "data": {
+      "carousely": {
+       "field": {
+        "kind": "text",
+        "mode": "ai",
+        "prompt": "Judul 2 baris: baris 2 adalah penekanan.",
+        "length": "medium"
+       },
+       "role": "judul"
+      }
+     },
+     "type": "text",
+     "box": {
+      "mode": "fixed",
+      "width": 936,
+      "height": 290,
+      "autoFit": {
+       "enabled": true,
+       "min": 48,
+       "max": 88
+      },
+      "verticalAlign": "top"
+     },
+     "content": [
+      {
+       "runs": [
+        {
+         "text": "Dari kebun di Garut",
+         "style": {
+          "fontFamily": "Plus Jakarta Sans",
+          "fontStyle": "Regular",
+          "fontSize": 88,
+          "axes": {
+           "wght": 800
+          },
+          "fill": {
+           "type": "solid",
+           "color": {
+            "srgb": {
+             "r": 1.0,
+             "g": 1.0,
+             "b": 1.0,
+             "a": 1.0
+            }
+           }
+          },
+          "letterSpacing": -3.5
+         }
+        }
+       ],
+       "style": {
+        "align": "left",
+        "direction": "auto",
+        "lineHeight": 1.02
+       }
+      },
+      {
+       "runs": [
+        {
+         "text": "sampai ke cangkirmu.",
+         "style": {
+          "fontFamily": "Playfair Display",
+          "fontStyle": "Italic",
+          "fontSize": 88,
+          "axes": {
+           "wght": 700
+          },
+          "fill": {
+           "type": "solid",
+           "color": {
+            "srgb": {
+             "r": 0.949,
+             "g": 0.7686,
+             "b": 0.4275,
+             "a": 1.0
+            }
+           }
+          },
+          "letterSpacing": -2
+         }
+        }
+       ],
+       "style": {
+        "align": "left",
+        "direction": "auto",
+        "lineHeight": 1.02
+       }
+      }
+     ]
+    },
+    {
+     "id": "148da597-289c-4f58-8d94-a4850d8a61d9",
+     "name": "Isi",
+     "transform": {
+      "x": 72,
+      "y": 1060,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 900,
+      "height": 130
+     },
+     "opacity": 1,
+     "data": {
+      "carousely": {
+       "field": {
+        "kind": "text",
+        "mode": "ai",
+        "prompt": "Satu kalimat pendukung judul.",
+        "length": "medium"
+       },
+       "role": "isi"
+      }
+     },
+     "type": "text",
+     "box": {
+      "mode": "fixed",
+      "width": 900,
+      "height": 130,
+      "autoFit": {
+       "enabled": true,
+       "min": 24,
+       "max": 34
+      },
+      "verticalAlign": "top"
+     },
+     "content": [
+      {
+       "runs": [
+        {
+         "text": "Biji arabika kami disangrai tiap Senin pagi, jadi rasanya selalu segar.",
+         "style": {
+          "fontFamily": "Inter",
+          "fontStyle": "Regular",
+          "fontSize": 34,
+          "axes": {
+           "wght": 400
+          },
+          "fill": {
+           "type": "solid",
+           "color": {
+            "srgb": {
+             "r": 1.0,
+             "g": 1.0,
+             "b": 1.0,
+             "a": 0.9
+            }
+           }
+          }
+         }
+        }
+       ],
+       "style": {
+        "align": "left",
+        "direction": "auto",
+        "lineHeight": 1.4
+       }
+      }
+     ]
+    },
+    {
+     "id": "c936c245-05b3-4b39-b02e-7c9c3a78c36d",
+     "name": "Akun",
+     "transform": {
+      "x": 72,
+      "y": 1258,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 420,
+      "height": 44
+     },
+     "opacity": 1,
+     "data": {
+      "carousely": {
+       "field": {
+        "kind": "text",
+        "mode": "static"
+       },
+       "role": "lainnya"
+      }
+     },
+     "type": "text",
+     "box": {
+      "mode": "fixed",
+      "width": 420,
+      "height": 44,
+      "autoFit": {
+       "enabled": false,
+       "min": 24,
+       "max": 30
+      },
+      "verticalAlign": "top"
+     },
+     "content": [
+      {
+       "runs": [
+        {
+         "text": "@kopisenja.id",
+         "style": {
+          "fontFamily": "Inter",
+          "fontStyle": "Regular",
+          "fontSize": 30,
+          "axes": {
+           "wght": 600
+          },
+          "fill": {
+           "type": "solid",
+           "color": {
+            "srgb": {
+             "r": 0.7882,
+             "g": 0.7922,
+             "b": 0.8392,
+             "a": 1.0
+            }
+           }
+          }
+         }
+        }
+       ],
+       "style": {
+        "align": "left",
+        "direction": "auto",
+        "lineHeight": 1.25
+       }
+      }
+     ]
+    },
+    {
+     "id": "d7f83994-2613-4b24-9698-0dab90a44fb4",
+     "name": "Geser",
+     "transform": {
+      "x": 708,
+      "y": 1258,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 300,
+      "height": 44
+     },
+     "opacity": 1,
+     "data": {
+      "carousely": {
+       "field": {
+        "kind": "text",
+        "mode": "static"
+       },
+       "role": "cta"
+      }
+     },
+     "type": "text",
+     "box": {
+      "mode": "fixed",
+      "width": 300,
+      "height": 44,
+      "autoFit": {
+       "enabled": false,
+       "min": 24,
+       "max": 30
+      },
+      "verticalAlign": "top"
+     },
+     "content": [
+      {
+       "runs": [
+        {
+         "text": "Geser →",
+         "style": {
+          "fontFamily": "Inter",
+          "fontStyle": "Regular",
+          "fontSize": 30,
+          "axes": {
+           "wght": 700
+          },
+          "fill": {
+           "type": "solid",
+           "color": {
+            "srgb": {
+             "r": 0.949,
+             "g": 0.7686,
+             "b": 0.4275,
+             "a": 1.0
+            }
+           }
+          }
+         }
+        }
+       ],
+       "style": {
+        "align": "right",
+        "direction": "auto",
+        "lineHeight": 1.25
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "3d9fc793-c8be-4033-8a5b-58bffa9dff6b",
+   "name": "Isi",
+   "width": 1080,
+   "height": 1350,
+   "background": {
+    "type": "solid",
+    "color": {
+     "srgb": {
+      "r": 0.0902,
+      "g": 0.0941,
+      "b": 0.1529,
+      "a": 1.0
+     }
+    }
+   },
+   "children": [
+    {
+     "id": "31d79ecf-8150-4d0e-9120-cc7f31e51a49",
+     "name": "Foto poin",
+     "transform": {
+      "x": 0,
+      "y": 0,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 1080,
+      "height": 1350
+     },
+     "opacity": 1,
+     "type": "shape",
+     "kind": "rect",
+     "cornerRadius": 0,
+     "fill": {
+      "type": "gradient",
+      "kind": "linear",
+      "angle": 45,
+      "stops": [
+       {
+        "offset": 0,
+        "color": {
+         "srgb": {
+          "r": 0.2902,
+          "g": 0.2902,
+          "b": 0.3216,
+          "a": 1
+         }
+        }
+       },
+       {
+        "offset": 1,
+        "color": {
+         "srgb": {
+          "r": 0.149,
+          "g": 0.149,
+          "b": 0.1725,
+          "a": 1
+         }
+        }
+       }
+      ]
+     },
+     "data": {
+      "carousely": {
+       "role": "photo"
+      }
+     }
+    },
+    {
+     "id": "3ac82a5e-4740-4fb3-b0d4-af136b862dba",
+     "name": "Bayangan bawah",
+     "transform": {
+      "x": 0,
+      "y": 460,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 1080,
+      "height": 890
+     },
+     "opacity": 1,
+     "type": "shape",
+     "kind": "rect",
+     "cornerRadius": 0,
+     "fill": {
+      "type": "gradient",
+      "kind": "linear",
+      "angle": 90,
+      "stops": [
+       {
+        "offset": 0,
+        "color": {
+         "srgb": {
+          "r": 0.0902,
+          "g": 0.0941,
+          "b": 0.1529,
+          "a": 0
+         }
+        }
+       },
+       {
+        "offset": 0.4,
+        "color": {
+         "srgb": {
+          "r": 0.0902,
+          "g": 0.0941,
+          "b": 0.1529,
+          "a": 0.78
+         }
+        }
+       },
+       {
+        "offset": 1,
+        "color": {
+         "srgb": {
+          "r": 0.0902,
+          "g": 0.0941,
+          "b": 0.1529,
+          "a": 0.97
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "id": "e2fadc2c-8f8a-4ace-b48f-0352d4a35fad",
+     "name": "Judul poin",
+     "transform": {
+      "x": 72,
+      "y": 780,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 936,
+      "height": 230
+     },
+     "opacity": 1,
+     "data": {
+      "carousely": {
+       "field": {
+        "kind": "text",
+        "mode": "ai",
+        "prompt": "Judul slide, singkat dan memancing rasa ingin tahu. Baris 2 adalah penekanan.",
+        "length": "medium"
+       },
+       "role": "judul"
+      }
+     },
+     "type": "text",
+     "box": {
+      "mode": "fixed",
+      "width": 936,
+      "height": 230,
+      "autoFit": {
+       "enabled": true,
+       "min": 43,
+       "max": 78
+      },
+      "verticalAlign": "top"
+     },
+     "content": [
+      {
+       "runs": [
+        {
+         "text": "Sangrai kecil,",
+         "style": {
+          "fontFamily": "Plus Jakarta Sans",
+          "fontStyle": "Regular",
+          "fontSize": 78,
+          "axes": {
+           "wght": 800
+          },
+          "fill": {
+           "type": "solid",
+           "color": {
+            "srgb": {
+             "r": 1.0,
+             "g": 1.0,
+             "b": 1.0,
+             "a": 1.0
+            }
+           }
+          },
+          "letterSpacing": -3
+         }
+        }
+       ],
+       "style": {
+        "align": "left",
+        "direction": "auto",
+        "lineHeight": 1.04
+       }
+      },
+      {
+       "runs": [
+        {
+         "text": "rasa lebih terjaga.",
+         "style": {
+          "fontFamily": "Playfair Display",
+          "fontStyle": "Italic",
+          "fontSize": 78,
+          "axes": {
+           "wght": 700
+          },
+          "fill": {
+           "type": "solid",
+           "color": {
+            "srgb": {
+             "r": 0.949,
+             "g": 0.7686,
+             "b": 0.4275,
+             "a": 1.0
+            }
+           }
+          },
+          "letterSpacing": -2
+         }
+        }
+       ],
+       "style": {
+        "align": "left",
+        "direction": "auto",
+        "lineHeight": 1.04
+       }
+      }
+     ]
+    },
+    {
+     "id": "3aaf5584-5595-43cf-be5f-4578ec19c9fe",
+     "name": "Isi poin",
+     "transform": {
+      "x": 72,
+      "y": 1030,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 900,
+      "height": 190
+     },
+     "opacity": 1,
+     "data": {
+      "carousely": {
+       "field": {
+        "kind": "text",
+        "mode": "ai",
+        "prompt": "Penjelasan poin 1-2 kalimat.",
+        "length": "long"
+       },
+       "role": "isi"
+      }
+     },
+     "type": "text",
+     "box": {
+      "mode": "fixed",
+      "width": 900,
+      "height": 190,
+      "autoFit": {
+       "enabled": true,
+       "min": 24,
+       "max": 34
+      },
+      "verticalAlign": "top"
+     },
+     "content": [
+      {
+       "runs": [
+        {
+         "text": "Kami sangrai sedikit demi sedikit. Lebih repot, tapi aromanya tidak hilang saat sampai di cangkirmu.",
+         "style": {
+          "fontFamily": "Inter",
+          "fontStyle": "Regular",
+          "fontSize": 34,
+          "axes": {
+           "wght": 400
+          },
+          "fill": {
+           "type": "solid",
+           "color": {
+            "srgb": {
+             "r": 1.0,
+             "g": 1.0,
+             "b": 1.0,
+             "a": 0.9
+            }
+           }
+          }
+         }
+        }
+       ],
+       "style": {
+        "align": "left",
+        "direction": "auto",
+        "lineHeight": 1.45
+       }
+      }
+     ]
+    },
+    {
+     "id": "c288f01f-f43b-4683-8d4a-115b72ec0a5e",
+     "name": "Akun",
+     "transform": {
+      "x": 72,
+      "y": 1258,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 420,
+      "height": 44
+     },
+     "opacity": 1,
+     "data": {
+      "carousely": {
+       "field": {
+        "kind": "text",
+        "mode": "static"
+       },
+       "role": "lainnya"
+      }
+     },
+     "type": "text",
+     "box": {
+      "mode": "fixed",
+      "width": 420,
+      "height": 44,
+      "autoFit": {
+       "enabled": false,
+       "min": 24,
+       "max": 30
+      },
+      "verticalAlign": "top"
+     },
+     "content": [
+      {
+       "runs": [
+        {
+         "text": "@kopisenja.id",
+         "style": {
+          "fontFamily": "Inter",
+          "fontStyle": "Regular",
+          "fontSize": 30,
+          "axes": {
+           "wght": 600
+          },
+          "fill": {
+           "type": "solid",
+           "color": {
+            "srgb": {
+             "r": 0.7882,
+             "g": 0.7922,
+             "b": 0.8392,
+             "a": 1.0
+            }
+           }
+          }
+         }
+        }
+       ],
+       "style": {
+        "align": "left",
+        "direction": "auto",
+        "lineHeight": 1.25
+       }
+      }
+     ]
+    }
+   ],
+   "repeat": {
+    "mode": "ai"
+   }
+  },
+  {
+   "id": "9d8ce2f8-da13-4e5d-aa85-eb460fe04023",
+   "name": "Penutup",
+   "width": 1080,
+   "height": 1350,
+   "background": {
+    "type": "solid",
+    "color": {
+     "srgb": {
+      "r": 0.0902,
+      "g": 0.0941,
+      "b": 0.1529,
+      "a": 1.0
+     }
+    }
+   },
+   "children": [
+    {
+     "id": "aea000d1-7824-4529-b73e-428ec83a6982",
+     "name": "Cahaya",
+     "transform": {
+      "x": 140,
+      "y": 260,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 800,
+      "height": 800
+     },
+     "opacity": 1,
+     "type": "shape",
+     "kind": "ellipse",
+     "cornerRadius": 0,
+     "fill": {
+      "type": "gradient",
+      "kind": "radial",
+      "angle": -90,
+      "stops": [
+       {
+        "offset": 0,
+        "color": {
+         "srgb": {
+          "r": 0.949,
+          "g": 0.7686,
+          "b": 0.4275,
+          "a": 0.32
+         }
+        }
+       },
+       {
+        "offset": 1,
+        "color": {
+         "srgb": {
+          "r": 0.949,
+          "g": 0.7686,
+          "b": 0.4275,
+          "a": 0
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "id": "042ffe59-5bdb-4e7d-a91f-ce59b282ec91",
+     "name": "Pertanyaan",
+     "transform": {
+      "x": 96,
+      "y": 430,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 888,
+      "height": 300
+     },
+     "opacity": 1,
+     "data": {
+      "carousely": {
+       "field": {
+        "kind": "text",
+        "mode": "ai",
+        "prompt": "Pertanyaan penutup yang mengajak komentar.",
+        "length": "short"
+       },
+       "role": "lainnya"
+      }
+     },
+     "type": "text",
+     "box": {
+      "mode": "fixed",
+      "width": 888,
+      "height": 300,
+      "autoFit": {
+       "enabled": true,
+       "min": 53,
+       "max": 96
+      },
+      "verticalAlign": "top"
+     },
+     "content": [
+      {
+       "runs": [
+        {
+         "text": "Sudah coba",
+         "style": {
+          "fontFamily": "Plus Jakarta Sans",
+          "fontStyle": "Regular",
+          "fontSize": 96,
+          "axes": {
+           "wght": 800
+          },
+          "fill": {
+           "type": "solid",
+           "color": {
+            "srgb": {
+             "r": 1.0,
+             "g": 1.0,
+             "b": 1.0,
+             "a": 1.0
+            }
+           }
+          },
+          "letterSpacing": -3.5
+         }
+        }
+       ],
+       "style": {
+        "align": "center",
+        "direction": "auto",
+        "lineHeight": 1.04
+       }
+      },
+      {
+       "runs": [
+        {
+         "text": "yang mana?",
+         "style": {
+          "fontFamily": "Playfair Display",
+          "fontStyle": "Italic",
+          "fontSize": 96,
+          "axes": {
+           "wght": 700
+          },
+          "fill": {
+           "type": "solid",
+           "color": {
+            "srgb": {
+             "r": 0.949,
+             "g": 0.7686,
+             "b": 0.4275,
+             "a": 1.0
+            }
+           }
+          },
+          "letterSpacing": -3.5
+         }
+        }
+       ],
+       "style": {
+        "align": "center",
+        "direction": "auto",
+        "lineHeight": 1.04
+       }
+      }
+     ]
+    },
+    {
+     "id": "dde62ced-235e-41a2-87fe-e3f133bd5321",
+     "name": "Ajakan (latar)",
+     "transform": {
+      "x": 310,
+      "y": 800,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 460,
+      "height": 88
+     },
+     "opacity": 1,
+     "type": "shape",
+     "kind": "rect",
+     "cornerRadius": 44.0,
+     "fill": {
+      "type": "solid",
+      "color": {
+       "srgb": {
+        "r": 0.949,
+        "g": 0.7686,
+        "b": 0.4275,
+        "a": 1.0
+       }
+      }
+     }
+    },
+    {
+     "id": "368868ef-ab0a-4b06-9784-e049d129cb81",
+     "name": "Ajakan",
+     "transform": {
+      "x": 310,
+      "y": 800,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 460,
+      "height": 88
+     },
+     "opacity": 1,
+     "data": {
+      "carousely": {
+       "field": {
+        "kind": "text",
+        "mode": "static"
+       },
+       "role": "cta"
+      }
+     },
+     "type": "text",
+     "box": {
+      "mode": "fixed",
+      "width": 460,
+      "height": 88,
+      "autoFit": {
+       "enabled": true,
+       "min": 24,
+       "max": 30
+      },
+      "verticalAlign": "middle"
+     },
+     "content": [
+      {
+       "runs": [
+        {
+         "text": "Ceritakan di komentar",
+         "style": {
+          "fontFamily": "Inter",
+          "fontStyle": "Regular",
+          "fontSize": 30,
+          "axes": {
+           "wght": 800
+          },
+          "fill": {
+           "type": "solid",
+           "color": {
+            "srgb": {
+             "r": 0.0902,
+             "g": 0.0941,
+             "b": 0.1529,
+             "a": 1.0
+            }
+           }
+          }
+         }
+        }
+       ],
+       "style": {
+        "align": "center",
+        "direction": "auto",
+        "lineHeight": 1.1
+       }
+      }
+     ]
+    },
+    {
+     "id": "d60f7c2c-3c1a-4293-a627-ce9bbf33893f",
+     "name": "Akun",
+     "transform": {
+      "x": 330,
+      "y": 1258,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 420,
+      "height": 44
+     },
+     "opacity": 1,
+     "data": {
+      "carousely": {
+       "field": {
+        "kind": "text",
+        "mode": "static"
+       },
+       "role": "lainnya"
+      }
+     },
+     "type": "text",
+     "box": {
+      "mode": "fixed",
+      "width": 420,
+      "height": 44,
+      "autoFit": {
+       "enabled": false,
+       "min": 24,
+       "max": 30
+      },
+      "verticalAlign": "top"
+     },
+     "content": [
+      {
+       "runs": [
+        {
+         "text": "@kopisenja.id",
+         "style": {
+          "fontFamily": "Inter",
+          "fontStyle": "Regular",
+          "fontSize": 30,
+          "axes": {
+           "wght": 600
+          },
+          "fill": {
+           "type": "solid",
+           "color": {
+            "srgb": {
+             "r": 0.7882,
+             "g": 0.7922,
+             "b": 0.8392,
+             "a": 1.0
+            }
+           }
+          }
+         }
+        }
+       ],
+       "style": {
+        "align": "center",
+        "direction": "auto",
+        "lineHeight": 1.25
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "assets": [],
+ "fonts": [
+  {
+   "family": "Inter"
+  },
+  {
+   "family": "Playfair Display"
+  },
+  {
+   "family": "Plus Jakarta Sans"
+  }
+ ],
+ "meta": {
+  "caption": {
+   "mode": "ai",
+   "prompt": "Caption bercerita: pembuka yang memancing, 2-3 kalimat cerita, pertanyaan untuk komentar, 3-5 hashtag."
+  }
+ }
+}

@@ -16,6 +16,8 @@ export interface AppSettings {
   textModel: string | null
   imageModel: string | null
   plan: Plan
+  /** "Foto berita" on Boost FYP covers; off, every Boost cover is an AI picture (owner, 15 Dec 2026). */
+  boostNewsPhotos: boolean
   updatedAt: Date | null
 }
 
@@ -26,10 +28,11 @@ interface SettingsRow {
   plan_price_idr: number | null
   plan_days: number | null
   plan_credits: number | null
+  boost_news_photos?: boolean | null
   updated_at: string
 }
 
-const DEFAULTS: AppSettings = { textModel: null, imageModel: null, plan: DEFAULT_PLAN, updatedAt: null }
+const DEFAULTS: AppSettings = { textModel: null, imageModel: null, plan: DEFAULT_PLAN, boostNewsPhotos: true, updatedAt: null }
 
 let cached: { settings: AppSettings; at: number } | null = null
 
@@ -44,6 +47,7 @@ function fromRow(row: SettingsRow | null): AppSettings {
       days: row.plan_days ?? DEFAULT_PLAN.days,
       credits: row.plan_credits ?? DEFAULT_PLAN.credits,
     },
+    boostNewsPhotos: row.boost_news_photos ?? true,
     updatedAt: new Date(row.updated_at),
   }
 }
@@ -106,6 +110,7 @@ export async function saveAppSettings(adminId: string, input: SettingsInput): Pr
         plan_price_idr: input.plan.priceIdr,
         plan_days: input.plan.days,
         plan_credits: input.plan.credits,
+        boost_news_photos: input.boostNewsPhotos,
         updated_at: new Date().toISOString(),
         updated_by: adminId,
       }),

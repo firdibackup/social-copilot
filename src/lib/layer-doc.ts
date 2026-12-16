@@ -11,6 +11,7 @@ import {
 } from './shape-paths'
 import { copyGradient, parseGradient, type Gradient, type GradientPreset } from './gradients'
 import { isNeutralAdjust, parseImageAdjust, type ImageAdjust } from './image-adjust'
+import { isEffectList, type Effect } from './effects'
 export type { ImageAdjust } from './image-adjust'
 export type { ClosedShapeKind, PathPoint, PathVector, ShapeKind, StrokeDash } from './shape-paths'
 export type { Gradient, GradientStop, GradientPreset } from './gradients'
@@ -23,6 +24,8 @@ export interface LayerFlags {
   locked?: boolean
   hidden?: boolean
   groupId?: string
+  /** Blur, fade, backdrop blur (closed outlines only) and shadow, drawn as on a design node; absent means none. */
+  effects?: Effect[]
 }
 
 export type TextAlign = 'left' | 'center' | 'right'
@@ -171,7 +174,7 @@ const ID = /^[A-Za-z0-9_-]{1,40}$/
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const ROLES: ReadonlySet<string> = new Set(['logo', 'product', 'object', 'upload'])
 const ALIGNS: ReadonlySet<string> = new Set(['left', 'center', 'right'])
-const BOX_KEYS = ['id', 'x', 'y', 'w', 'h', 'kind', 'name', 'rotation', 'locked', 'hidden', 'field', 'groupId']
+const BOX_KEYS = ['id', 'x', 'y', 'w', 'h', 'kind', 'name', 'rotation', 'locked', 'hidden', 'field', 'groupId', 'effects']
 const TEXT_FLAGS = ['italic', 'underline', 'uppercase', 'shadow'] as const
 const TEXT_KEYS = new Set([...BOX_KEYS, 'text', 'font', 'size', 'weight', 'color', 'align', 'lineHeight',
   ...TEXT_FLAGS, 'letterSpacing', 'opacity', 'gradient'])
@@ -239,13 +242,18 @@ function parseLayer(value: unknown, width: number, height: number): Layer | null
   if (['locked', 'hidden'].some((key) => value[key] !== undefined && typeof value[key] !== 'boolean')) return null
   if (value.field !== undefined && !isFieldConfig(value.field, String(value.kind))) return null
   if (value.groupId !== undefined && (typeof value.groupId !== 'string' || !ID.test(value.groupId))) return null
+  // Backdrop blur clips to the outline, so lines and open paths can't carry it.
+  const closed = value.kind === 'frame' || (value.kind === 'shape' && isShapeKind(value.shape) && !isLineKind(value.shape))
+    || (value.kind === 'path' && value.closed === true)
+  if (value.effects !== undefined && !isEffectList(value.effects, closed)) return null
   const box = { id: value.id, x, y, w, h,
     ...(value.name !== undefined ? { name: value.name as string } : {}),
     ...(value.rotation !== undefined ? { rotation: value.rotation as number } : {}),
     ...(value.locked !== undefined ? { locked: value.locked as boolean } : {}),
     ...(value.hidden !== undefined ? { hidden: value.hidden as boolean } : {}),
     ...(value.field !== undefined ? { field: value.field as FieldConfig } : {}),
-    ...(value.groupId !== undefined ? { groupId: value.groupId } : {}) }
+    ...(value.groupId !== undefined ? { groupId: value.groupId } : {}),
+    ...(Array.isArray(value.effects) && value.effects.length ? { effects: structuredClone(value.effects as Effect[]) } : {}) }
   const { opacity } = value
   if (opacity !== undefined && !finite(opacity, LAYER_LIMITS.opacity.min, LAYER_LIMITS.opacity.max)) return null
   const extra: { opacity?: number } = opacity === undefined ? {} : { opacity }

@@ -47,6 +47,24 @@ describe('robots and sitemap', () => {
     expect(disallow).toEqual(expect.arrayContaining(['/api/', '/kalender', '/mulai', '/langganan']))
   })
 
+  it('keeps staging and preview deployments out of search entirely', () => {
+    const before = process.env.VERCEL_ENV
+    try {
+      for (const env of ['preview', 'staging']) {
+        process.env.VERCEL_ENV = env
+        const { rules, sitemap: map } = robots()
+        expect(map, env).toBeUndefined()
+        expect(Array.isArray(rules) ? rules : [rules], env).toEqual([{ userAgent: '*', disallow: '/' }])
+      }
+      process.env.VERCEL_ENV = 'production'
+      const { rules } = robots()
+      expect((Array.isArray(rules) ? rules[0] : rules).disallow).toEqual(expect.arrayContaining(['/buat', '/boost', '/ide']))
+    } finally {
+      if (before === undefined) delete process.env.VERCEL_ENV
+      else process.env.VERCEL_ENV = before
+    }
+  })
+
   it('lists live indexable articles with their content date and only the categories that have one', async () => {
     process.env.APP_URL = 'https://carousely.example'
     const blog = (await sitemap()).filter(entry => entry.url.includes('/blog/'))

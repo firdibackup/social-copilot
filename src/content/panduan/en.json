@@ -423,7 +423,7 @@
     "steps": [
       {
         "title": "Open the Create page",
-        "body": "Click **Create** in the left menu. The **Design reference** panel sits beside the editor. On a small screen it is a **Reference:** chip you can tap.",
+        "body": "Click **Create** in the left menu, then choose **AI design** in the **Design** panel. The **Design reference** panel shows below it. On a small screen, tap the **Design:** chip in the topic box first.",
         "image": "pilih-acuan-di-buat/1.png",
         "alt": "Design reference panel on the Create page highlighted"
       },
@@ -509,8 +509,8 @@
         "alt": "Slide script with Hook, Body and CTA labels highlighted"
       },
       {
-        "title": "Choose a design reference",
-        "body": "Look at the **Design reference** panel beside it and make sure the reference fits. See the article *Choose a reference on the Create page* if needed.",
+        "title": "Pick a design",
+        "body": "In the **Design** panel, choose **Carousely template** (uses less quota, good to start with) or **AI design** (every slide drawn from scratch). Not sure? Leave it on **Let AI pick**. With AI design you can set the reference, see the article *Choose a reference on the Create page*.",
         "image": "cari-ide-dan-skrip/5.png",
         "alt": "Design reference panel highlighted"
       },
@@ -539,10 +539,65 @@
       "Want every Instagram post to go to Story too? Turn on **Always share to Story** in **Settings**. You can still turn it off per post."
     ],
     "related": [
+      "ubah-berita-jadi-carousel",
       "pilih-acuan-di-buat",
       "edit-slide-dan-pisah-ajaib",
       "jadwalkan-posting",
       "kelola-foto-di-aset"
+    ]
+  },
+  {
+    "slug": "ubah-berita-jadi-carousel",
+    "collection": "buat-konten",
+    "order": 2,
+    "title": "Turn a news story into a carousel with Boost FYP",
+    "summary": "You have a carousel about a story people are talking about, with its source and your own opinion.",
+    "minutes": 4,
+    "before": [
+      "Your Brand is filled in",
+      "AI quota or free posts available"
+    ],
+    "steps": [
+      {
+        "title": "Open Boost FYP",
+        "body": "Click **Boost FYP** in the left menu. On a phone, open **Create**, then tap **Boost FYP: trends & sales moments** in the content list. Boost FYP finds news you can talk about. It is not a paid ad and does not guarantee a place on the FYP."
+      },
+      {
+        "title": "Choose the part you need",
+        "body": "**Today's Trends** has the latest news. **Sales Moments** has holidays and promo dates coming up. **Saved** has your own ideas, unfinished ones included."
+      },
+      {
+        "title": "Read the card",
+        "body": "The **Fit** number (0 to 100) is an AI estimate: the higher it is, the better the story suits a business. **Idea for your business** suggests how to talk about it. Click the outlet's name to read the original story."
+      },
+      {
+        "title": "Click Boost into a carousel",
+        "body": "The Create page opens with the story and its source filled in. No quota has been used so far."
+      },
+      {
+        "title": "Press Create carousel",
+        "body": "The **Create carousel** button shows the quota it uses, or how many free posts you have left. The AI reads the story, then writes the slides and caption. You may close the page while you wait."
+      },
+      {
+        "title": "Check the facts and the opinion",
+        "body": "Compare numbers, names and dates with the original story. If there is an **Our take** slide, it is an opinion drafted by the AI. Change it until it sounds like you. Stories about grief, disasters or politics get no opinion slide."
+      },
+      {
+        "title": "Schedule or publish",
+        "body": "Click **Schedule** to pick a time. **Publish now** is in the same window."
+      }
+    ],
+    "tips": [
+      "Keep the outlet's name on the last slide and in the caption. Readers need to know where the story came from.",
+      "Pick stories you can add your own business experience to.",
+      "Without a subscription you can open 3 news ideas a day. Every Sales Moment stays open to you.",
+      "A card marked **Not finished** opens again with **Continue**, so you don't have to start over."
+    ],
+    "related": [
+      "cari-ide-dan-skrip",
+      "edit-slide-dan-pisah-ajaib",
+      "jadwalkan-posting",
+      "kredit-dan-paket"
     ]
   },
   {

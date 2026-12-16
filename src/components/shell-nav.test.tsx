@@ -87,4 +87,11 @@ describe('app shell navigation', () => {
     expect(high).toContain('bg-amber-500')
     expect(high).toContain('92% used')
   })
+
+  it('counts the free posts left for a free-plan user instead of a dash', () => {
+    const html = render('id', <CreditBar percent={null} trial={{ left: 1, limit: 2 }} />)
+    expect(html).toContain('Gratis: sisa 1 konten')
+    expect(html).toContain('width:50%')
+    expect(html).not.toContain('–')
+  })
 })
