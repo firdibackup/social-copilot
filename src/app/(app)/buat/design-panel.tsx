@@ -22,8 +22,6 @@ export interface DesignChoice {
   slug: string
   /** Keep the set's own colours instead of the brand's. */
   original: boolean
-  /** Photo slots no Aset photo fits are drawn by AI, paid per photo. */
-  aiPhotos: boolean
 }
 
 const CHOICE_KEY = 'carousely:desain'
@@ -59,9 +57,9 @@ function parseChoice(raw: string | null): DesignChoice {
   try {
     const value = JSON.parse(raw ?? 'null')
     const slug = typeof value?.slug === 'string' && (value.slug === AUTO_TEMPLATE || templateSet(value.slug)) ? value.slug : AUTO_TEMPLATE
-    return { mode: value?.mode === 'ai' ? 'ai' : 'template', slug, original: value?.original === true, aiPhotos: value?.aiPhotos !== false }
+    return { mode: value?.mode === 'ai' ? 'ai' : 'template', slug, original: value?.original === true }
   } catch {
-    return { mode: 'template', slug: AUTO_TEMPLATE, original: false, aiPhotos: true }
+    return { mode: 'template', slug: AUTO_TEMPLATE, original: false }
   }
 }
 
@@ -116,7 +114,7 @@ const RING = (on: boolean) =>
  * Buat's Desain panel for a new carousel: Template Carousely (filled from the script, in the brand's colours) or
  * Desain AI (the Acuan panel, `acuan`). Picking a template only changes the preview; credits are spent on Buat.
  */
-export function DesignPanel({ choice, onChange, tint, owner, suggested, acuan, disabled, photoCost }: {
+export function DesignPanel({ choice, onChange, tint, owner, suggested, acuan, disabled }: {
   choice: DesignChoice
   onChange: (patch: Partial<DesignChoice>) => void
   /** The brand's colours for the templates; null when the brand has none. */
@@ -127,8 +125,6 @@ export function DesignPanel({ choice, onChange, tint, owner, suggested, acuan, d
   suggested: TemplateSet
   acuan: ReactNode
   disabled: boolean
-  /** What the post costs with AI photos (half a Desain AI post), as the composer shows costs; null on the free trial. */
-  photoCost: string | null
 }) {
   const t = useTranslations('editor.design')
   const locale = useLocale() === 'en' ? 'en' : 'id'
@@ -189,20 +185,6 @@ export function DesignPanel({ choice, onChange, tint, owner, suggested, acuan, d
               </Link>
             </p>
           )}
-          <label className="flex cursor-pointer items-start justify-between gap-3 text-sm text-ink">
-            <span>
-              {t('aiPhotos')}
-              <span className="block text-xs text-ink-muted">{photoCost === null ? t('aiPhotosFree') : t('aiPhotosHint', { cost: photoCost })}</span>
-            </span>
-            <input
-              type="checkbox"
-              role="switch"
-              checked={choice.aiPhotos}
-              disabled={disabled}
-              onChange={(event) => onChange({ aiPhotos: event.target.checked })}
-              className="mt-0.5 size-4 shrink-0 accent-accent"
-            />
-          </label>
           <p className="text-xs font-semibold text-ink">{t('pick')}</p>
           <div className="grid grid-cols-2 gap-3">
             <button data-tour="desain-template" type="button" disabled={disabled} aria-pressed={choice.slug === AUTO_TEMPLATE} onClick={() => onChange({ slug: AUTO_TEMPLATE })} className={CARD}>

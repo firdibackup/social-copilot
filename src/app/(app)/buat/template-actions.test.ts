@@ -97,7 +97,7 @@ it('gives a draft made from a filled template its caption, and refuses one past 
 
 describe('startTemplateAction', () => {
   const ask = (patch: Record<string, unknown> = {}) => startTemplateAction({
-    requestKey: id(7), ideaId: id(1), topic: '', slug: 'kabar-terkini', original: false, aiPhotos: true, density: 'padat', script: null, ...patch,
+    requestKey: id(7), ideaId: id(1), topic: '', slug: 'kabar-terkini', original: false, density: 'padat', script: null, ...patch,
   })
   beforeEach(() => {
     vi.mocked(getContentJobByKey).mockResolvedValue(null)
@@ -108,7 +108,7 @@ describe('startTemplateAction', () => {
     vi.mocked(readPhotoAttachment).mockResolvedValue(null)
   })
 
-  it("queues the idea's post for the worker with the template, colours and photo choice", async () => {
+  it("queues the idea's post for the worker with the template, its colours and AI photos for the slots Aset can't fill", async () => {
     await expect(ask()).resolves.toEqual({ postId: id(60) })
     expect(vi.mocked(enqueueContentJob).mock.calls[0]).toEqual(['user', 'account', id(7), id(1), 'content',
       { template: { slug: 'kabar-terkini', original: false, aiPhotos: true }, script: undefined, density: 'padat' }, 'id'])

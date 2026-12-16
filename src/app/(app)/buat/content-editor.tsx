@@ -601,7 +601,6 @@ export function ContentEditor({
       topic: text,
       slug: set.slug,
       original: design.original,
-      aiPhotos: design.aiPhotos,
       density,
       script: script?.script ?? null,
       pickedBy: design.slug === AUTO_TEMPLATE ? 'ai' : 'user',
@@ -637,11 +636,8 @@ export function ContentEditor({
     send: (text: string, attachment: string | null) => Promise<boolean>
   }
 
-  // The template's text is one charged request; a script still to be written is paid for first.
-  // With AI photos a template post costs half a Desain AI post of its length; else its text, and a script still to write.
-  const templateCost = design.aiPhotos
-    ? aiTemplateCost(newSlides, TASK_CREDITS)
-    : TASK_CREDITS.content + (script ? 0 : TASK_CREDITS.content_script)
+  // Photo slots no Aset photo fits are drawn by AI: a template post costs half a Desain AI post of its length.
+  const templateCost = aiTemplateCost(newSlides, TASK_CREDITS)
   if (!post && templateMode) {
     const cost = templateCost
     composer = {
@@ -781,7 +777,6 @@ export function ContentEditor({
       suggested={pickTemplate({ ...design, slug: AUTO_TEMPLATE })}
       acuan={<AcuanPoolPanel {...acuanProps} />}
       disabled={busy !== null}
-      photoCost={trial !== null ? null : t('message62', { v0: '≈ ', v1: formatCreditShare(aiTemplateCost(newSlides, TASK_CREDITS), planCredits, locale) })}
     />
   )
 

@@ -1367,9 +1367,6 @@
     "coverRemove": "Remove the {name} template and let AI pick",
     "coverPrevious": "Previous page",
     "coverNext": "Next page",
-    "aiPhotos": "AI photos for empty slots",
-    "aiPhotosHint": "Used when no Assets photo fits. The carousel then costs {cost}, half of AI design.",
-    "aiPhotosFree": "Used when no Assets photo fits. Included in the free post.",
     "previewPage": "Page {page} of {total}",
     "title": "Design",
     "template": {

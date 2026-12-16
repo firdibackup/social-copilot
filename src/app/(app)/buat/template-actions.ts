@@ -120,7 +120,7 @@ const clip = (text: string, max: number) => (text.length <= max ? text : `${text
  * becomes one of the account's ideas first; a long request keeps its whole text as the facts.
  */
 export async function startTemplateAction(input: {
-  requestKey: unknown; ideaId: unknown; topic: unknown; slug: unknown; original: unknown; aiPhotos: unknown; density: unknown; script: unknown
+  requestKey: unknown; ideaId: unknown; topic: unknown; slug: unknown; original: unknown; density: unknown; script: unknown
   /** For the analytics: "Biar AI pilih" or the owner's own pick, and the credits the button showed. */
   pickedBy?: unknown; creditsShown?: unknown
   /** The composer's image (a data URL): the photo of the template's cover. */
@@ -129,7 +129,7 @@ export async function startTemplateAction(input: {
   const t = await getTranslations('editor.templates')
   const locale = await getLocale()
   const { userId, accountId } = await requireAccount()
-  const template = parseTemplateRequest({ slug: input.slug, original: input.original, aiPhotos: input.aiPhotos,
+  const template = parseTemplateRequest({ slug: input.slug, original: input.original, aiPhotos: true,
     pickedBy: input.pickedBy, creditsShown: input.creditsShown })
   if (!isUuid(input.requestKey) || !template || (input.ideaId !== null && !isUuid(input.ideaId))) return { error: t('fillMissing') }
   const requestKey = input.requestKey

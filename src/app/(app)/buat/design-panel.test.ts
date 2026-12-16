@@ -3,12 +3,12 @@ import { AUTO_TEMPLATE, boostChoice, chosenTemplate, type DesignChoice } from '.
 
 vi.mock('./template-picker', () => ({ brandedPreview: vi.fn(), TemplateThumb: vi.fn() }))
 
-const AI: DesignChoice = { mode: 'ai', slug: 'label-tegas', original: true, aiPhotos: false }
-const AUTO: DesignChoice = { mode: 'template', slug: AUTO_TEMPLATE, original: false, aiPhotos: true }
+const AI: DesignChoice = { mode: 'ai', slug: 'label-tegas', original: true }
+const AUTO: DesignChoice = { mode: 'template', slug: AUTO_TEMPLATE, original: false }
 
 describe('boostChoice', () => {
   it("opens a story as a template picked by AI and keeps the owner's stored choice as it was", () => {
-    expect(boostChoice(AI)).toEqual({ mode: 'template', slug: AUTO_TEMPLATE, original: true, aiPhotos: false })
+    expect(boostChoice(AI)).toEqual({ mode: 'template', slug: AUTO_TEMPLATE, original: true })
     expect(AI.mode).toBe('ai')
   })
 
