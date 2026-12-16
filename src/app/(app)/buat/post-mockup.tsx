@@ -107,6 +107,25 @@ export function PostMockup(props: PostMockupProps) {
           <header className="flex items-center gap-2 px-3 py-2.5">
             <Avatar src={avatarUrl} name={username} className="size-8" />
             <span className="truncate text-[13px] font-semibold text-ink">{username}</span>
+            {/* Above the slide, not on it: its corners hold words of its own ("Ilustrasi AI", a photo's credit). */}
+            <span className="ml-auto flex shrink-0 items-center gap-1.5">
+              {current && items.length > 1 && (
+                <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-xs font-medium text-ink-muted tabular-nums">
+                  {active + 1}/{items.length}
+                </span>
+              )}
+              {current?.kind === 'image' && props.editable && !props.remaking && (
+                <button
+                  type="button"
+                  aria-label={t('message5')}
+                  title={t('message5')}
+                  onClick={() => props.onRemove(current.media.assetId)}
+                  className="-my-1.5 -mr-2 flex size-11 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-red-50 hover:text-red-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                >
+                  <Trash2 size={18} aria-hidden="true" />
+                </button>
+              )}
+            </span>
           </header>
           <div data-tour="slide" className="relative bg-zinc-100" style={{ aspectRatio: ratio }}>
             {current ? (
@@ -117,11 +136,6 @@ export function PostMockup(props: PostMockupProps) {
               <AddCard count={items.length} max={maxSlides} onAdd={onAdd} />
             ) : (
               <div className="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-ink-muted">{empty}</div>
-            )}
-            {current && items.length > 1 && (
-              <span className="absolute top-3 left-3 rounded-full bg-black/60 px-2 py-0.5 text-xs font-medium text-white">
-                {active + 1}/{items.length}
-              </span>
             )}
             {active > 0 && (
               <button type="button" aria-label={t('message2')} onClick={() => onSelect(active - 1)} className={`${ROUND_BUTTON} absolute top-1/2 left-2 -translate-y-1/2`}>
@@ -151,7 +165,7 @@ export function PostMockup(props: PostMockupProps) {
   )
 }
 
-function Stage({ item, items, remaking, running, editable, onRemove, onRetry, onDropSlide, onCancelSlide, cancelling }: PostMockupProps & { item: SlideItem }) {
+function Stage({ item, items, remaking, running, onRetry, onDropSlide, onCancelSlide, cancelling }: PostMockupProps & { item: SlideItem }) {
   const t = useTranslations('editor.postMockup')
 
   if (item.kind === 'image') {
@@ -162,16 +176,6 @@ function Stage({ item, items, remaking, running, editable, onRemove, onRetry, on
           <div className="shimmer absolute inset-0 flex items-center justify-center opacity-90">
             <Working label={t('message4')} />
           </div>
-        )}
-        {editable && !remaking && (
-          <button
-            type="button"
-            aria-label={t('message5')}
-            onClick={() => onRemove(item.media.assetId)}
-            className={`${ROUND_BUTTON} absolute top-2.5 right-2.5`}
-          >
-            <Trash2 size={15} aria-hidden="true" />
-          </button>
         )}
       </>
     )

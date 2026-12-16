@@ -82,7 +82,7 @@
       {
         "target": "slide",
         "title": "Baca setiap slide",
-        "body": "Pindah slide dengan panah di samping gambar. Cek angka, harga, dan nama. Slide yang tidak perlu bisa dihapus lewat ikon tempat sampah.",
+        "body": "Pindah slide dengan panah di samping gambar. Cek angka, harga, dan nama. Slide yang tidak perlu bisa dihapus lewat ikon tempat sampah di atas gambar.",
         "fallback": ""
       },
       {
@@ -122,7 +122,7 @@
       {
         "target": "slide",
         "title": "Read every slide",
-        "body": "Move between slides with the arrows beside the picture. Check numbers, prices and names. Remove a slide you don't need with the bin icon.",
+        "body": "Move between slides with the arrows beside the picture. Check numbers, prices and names. Remove a slide you don't need with the bin icon above the picture.",
         "fallback": ""
       },
       {
