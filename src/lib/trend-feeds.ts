@@ -69,7 +69,6 @@ export const TREND_FEEDS: readonly TrendFeed[] = [
   { url: 'https://feed.liputan6.com/rss/lifestyle', source: 'Liputan6', hint: 'gaya_hidup' },
   { url: 'https://feed.liputan6.com/rss/health', source: 'Liputan6', hint: 'gaya_hidup' },
   { url: 'https://feed.liputan6.com/rss/citizen6', source: 'Liputan6', hint: 'gaya_hidup' },
-  { url: 'https://www.hipwee.com/feed/', source: 'Hipwee', hint: 'gaya_hidup' },
   { url: 'https://lifestyle.sindonews.com/rss', source: 'SINDOnews', hint: 'gaya_hidup' },
   { url: 'https://www.cnnindonesia.com/hiburan/rss', source: 'CNN Indonesia', hint: 'viral' },
   { url: 'https://feed.liputan6.com/rss/showbiz', source: 'Liputan6', hint: 'viral' },
@@ -116,11 +115,14 @@ export function decodeEntities(text: string): string {
   })
 }
 
+/** An entity whose "&" the outlet lost while escaping it twice (Okezone's "Eksporamp;nbsp;"), given its "&" back. */
+const mendEntities = (text: string) => text.replace(/&?(?:amp;)+(?=(?:#x[0-9a-f]+|#\d+|nbsp|quot|apos|lt|gt);)/gi, '&')
+
 /** Text of a tag's content: CDATA unwrapped, markup dropped, entities decoded, whitespace collapsed. */
 export function cleanText(raw: string): string {
   const unwrapped = raw.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
   // Entities first: a description can carry escaped markup (&lt;img …&gt;) that must go too.
-  return decodeEntities(decodeEntities(unwrapped).replace(/<[^>]*>/g, ' ')).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()
+  return decodeEntities(mendEntities(decodeEntities(unwrapped)).replace(/<[^>]*>/g, ' ')).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()
 }
 
 const tag = (block: string, name: string) => block.match(new RegExp(`<${name}(?:\\s[^>]*)?>([\\s\\S]*?)</${name}>`, 'i'))?.[1] ?? ''

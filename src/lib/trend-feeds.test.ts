@@ -43,6 +43,14 @@ describe('parseFeed', () => {
     expect(feedImage('<enclosure url="https://akcdn.detik.net.id/visual/c_169.jpeg?q=90&amp;w=360"/>')).toBe('https://akcdn.detik.net.id/visual/c_169.jpeg?q=90&w=720')
   })
 
+  it("drops an entity the outlet escaped twice or cut the & from (Okezone's titles)", () => {
+    const title = (raw: string) => parseFeed(`<item><title>${raw}</title><link>https://a.id/1</link><pubDate>Tue, 15 Dec 2026 10:00:00 +0700</pubDate></item>`,
+      { url: 'https://a.id/rss', source: 'A', hint: 'umum' })[0].title
+    expect(title('Beri Kepastian Eksporamp;nbsp;')).toBe('Beri Kepastian Ekspor')
+    expect(title('Harga&amp;amp;nbsp;Beras &amp;amp;quot;Naik&amp;amp;quot;')).toBe('Harga Beras "Naik"')
+    expect(title('Promo R&amp;B di Lamp; Kafe')).toBe('Promo R&B di Lamp; Kafe')
+  })
+
   it('cleans numeric entities and collapses whitespace', () => {
     expect(cleanText('  Kopi&#160;&#x2014;\n senja  ')).toBe('Kopi — senja')
   })
