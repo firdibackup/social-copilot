@@ -8,6 +8,7 @@ const JPEG_QUALITY = 90
 const REFERENCE_WIDTH = 640
 const REFERENCE_QUALITY = 80
 const WEBSITE_QUALITY = 85
+const PHOTO_MAX_EDGE = 1600
 /** Above any photo the app takes; a small file declaring huge dimensions would otherwise be decoded in full. */
 const MAX_INPUT_PIXELS = 40_000_000
 const WEBSITE_MIN_EDGE = 240
@@ -74,6 +75,23 @@ export async function toWebsiteJpeg(bytes: Uint8Array): Promise<SlideImage> {
           .resize(width, height)
           .flatten({ background: '#ffffff' })
           .jpeg({ quality: Math.round(quality * 100) }),
+    )
+    return { bytes: new Uint8Array(data), width: attempt.width, height: attempt.height }
+  } catch (error) {
+    if (error instanceof SlideImageError) throw error
+    throw new SlideImageError(error instanceof Error ? error.message : 'Gambar tidak bisa dibaca')
+  }
+}
+
+/** The owner's attached photo as it goes into a template: upright, uncropped, at most 1600 px on the long edge. */
+export async function toPhotoJpeg(bytes: Uint8Array): Promise<SlideImage> {
+  try {
+    const { autoOrient } = await sharp(bytes, { limitInputPixels: MAX_INPUT_PIXELS }).metadata()
+    const scale = Math.min(1, PHOTO_MAX_EDGE / Math.max(autoOrient.width, autoOrient.height))
+    const { data, attempt } = await encodeStoredJpeg(
+      storedJpegAttempts(Math.max(1, Math.round(autoOrient.width * scale)), Math.max(1, Math.round(autoOrient.height * scale)), JPEG_QUALITY / 100),
+      ({ width, height, quality }) => sharp(bytes, { limitInputPixels: MAX_INPUT_PIXELS }).autoOrient().resize(width, height)
+        .flatten({ background: '#ffffff' }).jpeg({ quality: Math.round(quality * 100) }),
     )
     return { bytes: new Uint8Array(data), width: attempt.width, height: attempt.height }
   } catch (error) {

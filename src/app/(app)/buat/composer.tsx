@@ -7,7 +7,7 @@ import idMessages from '@/../messages/id/editor.json'
 import enMessages from '@/../messages/en/editor.json'
 
 import { ArrowUp, ImagePlus, LoaderCircle, X } from 'lucide-react'
-import { useRef, useState, type ClipboardEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { MediaImage } from '@/components/media-image'
 import { CancelGenerationButton } from '@/components/cancel-generation-button'
 import { toReferenceJpeg } from '@/lib/image'
@@ -33,6 +33,10 @@ interface ComposerProps {
   format?: (text: string) => ReactNode
   /** One image may go along with the request. Off for caption edits, which keep it for when it is on again. */
   canAttach: boolean
+  /** Set when the image is used as a photo of the post: what happens to it, said beside it. */
+  photoNote?: string
+  /** Told when an image is attached or taken away. */
+  onAttachChange?: (attached: boolean) => void
   /** The attachment is a JPEG data URL. True clears the text and the attachment. */
   onSend: (text: string, attachment: string | null) => Promise<boolean>
   /** Options above the text: new content's slide count and format, or what the edit is for. */
@@ -41,14 +45,16 @@ interface ComposerProps {
 
 
 
+const ATTACHMENT_MAX_EDGE = 1600
+
 // One box model for the textarea and the copy under it, so both wrap the same.
 const TEXT = 'min-h-[43px] w-full whitespace-pre-wrap break-words px-1 text-[13px] leading-relaxed'
 
-/** What the owner picked or pasted, as a JPEG data URL of at most 1080 px; the server makes it smaller again. */
+/** What the owner picked or pasted, as a JPEG data URL of at most 1600 px: sharp on a cover; as a reference the server makes it smaller. */
 async function toAttachment(file: File, locale: Locale = 'id'): Promise<string> {
   const t = createTranslator({ locale, messages: locale === 'en' ? enMessages : idMessages, namespace: 'composer' })
 
-  const { blob } = await toReferenceJpeg(file)
+  const { blob } = await toReferenceJpeg(file, ATTACHMENT_MAX_EDGE)
   return new Promise((resolve, reject) => {
     const reader = new FileReader()
     reader.onload = () => resolve(String(reader.result))
@@ -75,6 +81,8 @@ export function Composer({
   readOnly = false,
   format,
   canAttach,
+  photoNote,
+  onAttachChange,
   onSend,
   children,
 }: ComposerProps) {
@@ -96,6 +104,9 @@ export function Composer({
   const attachment = canAttach ? staged : null
   const busy = sending || busyLabel !== null
   const canSend = text.trim() !== '' && !busy && !reading && !readOnly && blocked === null
+
+  const attached = attachment !== null
+  useEffect(() => onAttachChange?.(attached), [attached, onAttachChange])
 
   function type(next: string) {
     setOwnText(next)
@@ -177,7 +188,7 @@ export function Composer({
               <X size={12} aria-hidden="true" />
             </button>
           </span>
-          <span className="text-xs text-ink-muted">{t('message8')}</span>
+          <span className="text-xs text-ink-muted">{photoNote ?? t('message8')}</span>
         </div>
       )}
       <div data-tour="tulis-topik" className="max-h-[30vh] overflow-y-auto md:max-h-[40vh] overscroll-contain [scrollbar-width:thin]">
@@ -196,7 +207,7 @@ export function Composer({
             onKeyDown={onKeyDown}
             onPaste={onPaste}
             readOnly={readOnly}
-            placeholder={attachment ? ATTACH_PLACEHOLDER : placeholder}
+            placeholder={attachment && !photoNote ? ATTACH_PLACEHOLDER : placeholder}
             aria-label={placeholder}
             className={`${TEXT} absolute inset-0 resize-none overflow-hidden border-0 bg-transparent caret-accent selection:bg-accent/20 placeholder:text-ink-soft focus:outline-none ${format ? 'text-transparent' : 'text-ink'}`}
           />

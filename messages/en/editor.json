@@ -1398,6 +1398,8 @@
     "boostStory": "The story for this carousel",
     "boostSource": "Source: {source} · {date}",
     "boostOpinion": "Slide {slide} \"Our take\": This is an AI draft opinion. Read and adjust it before you post.",
+    "photoCover": "This image becomes the photo on the cover slide.",
+    "photoNoSlot": "This template's cover has no room for a photo, so this image won't be used. Pick another template.",
     "photoEmpty": "{count, plural, one {# photo slot is} other {# photo slots are}} still empty. In Edit design, select it and choose Add image, or drag a photo into it."
   }
 }

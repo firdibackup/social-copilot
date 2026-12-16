@@ -152,10 +152,10 @@ export interface PreparedReference {
   palette: string[]
 }
 
-/** Browser only: a design reference as JPEG, uncropped and at most 1080 px on the long edge, with its palette. */
-export async function toReferenceJpeg(file: File): Promise<PreparedReference> {
+/** Browser only: a design reference as JPEG, uncropped and at most `maxEdge` px on the long edge, with its palette. */
+export async function toReferenceJpeg(file: File, maxEdge = REFERENCE_MAX_EDGE): Promise<PreparedReference> {
   const bitmap = await createImageBitmap(file)
-  const scale = Math.min(1, REFERENCE_MAX_EDGE / Math.max(bitmap.width, bitmap.height))
+  const scale = Math.min(1, maxEdge / Math.max(bitmap.width, bitmap.height))
   const canvas = document.createElement('canvas')
   canvas.width = Math.max(1, Math.round(bitmap.width * scale))
   canvas.height = Math.max(1, Math.round(bitmap.height * scale))

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { DesignDoc } from './design-doc'
-import { pickSlotPhotos } from './template-photos'
+import { templateSet } from '@/content/templates'
+import { coverTakesPhoto, pickSlotPhotos } from './template-photos'
 
 const text = (id: string, words: string) => ({ id, type: 'text', content: [{ runs: [{ text: words }] }] })
 const slot = (id: string, kind = 'rect') => ({ id, type: 'shape', kind, data: { carousely: { role: 'photo' } } })
@@ -39,5 +40,12 @@ describe('pickSlotPhotos', () => {
   it('falls back to the whole script when the page has no matching words', () => {
     const filled = doc([slot('a'), text('t', 'Judul')])
     expect(pickSlotPhotos(filled, photos, 'Cerita croissant kami')).toEqual([{ a: 'croissant' }])
+  })
+})
+
+describe('coverTakesPhoto', () => {
+  it('is for a cover with a real photo area, not a small portrait or words only', () => {
+    expect(['kabar-terkini', 'kartu-kaca', 'daftar-rapi', 'kutipan-tokoh', 'angka-bicara'].filter((slug) => coverTakesPhoto(templateSet(slug)!.doc)))
+      .toEqual(['kabar-terkini', 'kartu-kaca', 'daftar-rapi'])
   })
 })

@@ -3,10 +3,11 @@
 import { useLocale, useTranslations } from 'next-intl'
 import { Check, Sparkles } from 'lucide-react'
 import Link from 'next/link'
-import { useMemo, useSyncExternalStore, type ReactNode } from 'react'
+import { useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { TEMPLATE_SETS, templateSet, type TemplateSet } from '@/content/templates'
 import type { BrandTint } from '@/lib/template-brand'
 import { ideaShape, SHAPE_SETS, type IdeaShape } from '@/lib/template-pick'
+import { coverTakesPhoto } from '@/lib/template-photos'
 import { brandedPreview, TemplateThumb } from './template-picker'
 import type { FillOwner } from '@/lib/template-fill'
 
@@ -65,7 +66,7 @@ function parseChoice(raw: string | null): DesignChoice {
 }
 
 /** The owner's last design choice, remembered in the browser; Template with Biar AI pilih at first. */
-export function useDesignChoice(): [DesignChoice, (patch: Partial<DesignChoice>) => void] {
+function useDesignChoice(): [DesignChoice, (patch: Partial<DesignChoice>) => void] {
   const raw = useSyncExternalStore(subscribe, () => readStored(CHOICE_KEY), () => null)
   const choice = useMemo(() => parseChoice(raw), [raw])
   return [choice, patchChoice]
@@ -73,18 +74,38 @@ export function useDesignChoice(): [DesignChoice, (patch: Partial<DesignChoice>)
 /** Onto what is stored now, not what was rendered: while the page hydrates that is still the server's default. */
 const patchChoice = (patch: Partial<DesignChoice>) => writeStored(CHOICE_KEY, JSON.stringify({ ...parseChoice(readStored(CHOICE_KEY)), ...patch }))
 
+/**
+ * The design of the editor on show. A Boost FYP story (`boostId`) opens as a template picked by AI whatever was
+ * stored, and opening one stores nothing: only what the owner changes is remembered for the next content.
+ */
+export function useEditorDesign(boostId: string | undefined): [DesignChoice, (patch: Partial<DesignChoice>) => void] {
+  const [stored, store] = useDesignChoice()
+  const [changed, setChanged] = useState<{ boostId: string; patch: Partial<DesignChoice> } | null>(null)
+  const patch = changed?.boostId === boostId ? changed?.patch : undefined
+  const design = useMemo(() => boostId ? boostChoice(stored, patch) : stored, [boostId, stored, patch])
+  const change = (next: Partial<DesignChoice>) => {
+    if (boostId) setChanged({ boostId, patch: { ...patch, ...next } })
+    store(next)
+  }
+  return [design, change]
+}
+export const boostChoice = (stored: DesignChoice, changed: Partial<DesignChoice> = {}): DesignChoice =>
+  ({ ...stored, mode: 'template', slug: AUTO_TEMPLATE, ...changed })
+
 /** The set the account's last template draft used, so the next Biar AI pilih can take the other of the pair. */
 export function useLastTemplate(scope: string): string | null {
   return useSyncExternalStore(subscribe, () => readStored(lastKey(scope)), () => null)
 }
 export const rememberTemplate = (scope: string, slug: string) => writeStored(lastKey(scope), slug)
 
-/** The set Buat uses: the owner's pick, or for Biar AI pilih the idea's shape (else the typed topic's). */
-export function chosenTemplate(choice: DesignChoice, shape: IdeaShape | null, topic: string, last: string | null): TemplateSet {
+/** The set Buat uses: the owner's pick, or for Biar AI pilih the idea's shape (else the typed topic's), with room on its cover for an attached `photo`. */
+export function chosenTemplate(choice: DesignChoice, shape: IdeaShape | null, topic: string, last: string | null, photo = false): TemplateSet {
   const picked = choice.slug === AUTO_TEMPLATE ? null : templateSet(choice.slug)
   if (picked) return picked
   const [first, second] = SHAPE_SETS[shape ?? ideaShape({ title: topic })]
-  return templateSet(last === first ? second : first) ?? TEMPLATE_SETS[0]
+  const set = templateSet(last === first ? second : first) ?? TEMPLATE_SETS[0]
+  if (!photo || coverTakesPhoto(set.doc)) return set
+  return [first, second].map(templateSet).find((other) => other && coverTakesPhoto(other.doc)) ?? set
 }
 
 const CARD = 'group relative min-w-0 text-left disabled:cursor-not-allowed disabled:opacity-60'

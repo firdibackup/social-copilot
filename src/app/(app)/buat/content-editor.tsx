@@ -55,7 +55,8 @@ import { MoreMenu } from './more-menu'
 import { PhotoPicker } from './photo-picker'
 import { brandedPreview, TemplateCover, TemplateStart } from './template-picker'
 import { startTemplateAction } from './template-actions'
-import { AUTO_TEMPLATE, chosenTemplate, DesignPanel, rememberTemplate, useDesignChoice, useLastTemplate } from './design-panel'
+import { photoSlotIds } from '@/lib/template-photos'
+import { AUTO_TEMPLATE, chosenTemplate, DesignPanel, rememberTemplate, useEditorDesign, useLastTemplate } from './design-panel'
 import { templateSet, type TemplateSet } from '@/content/templates'
 import { PlatformDialog, type ThreadsLink } from './platform-dialog'
 import { PostMockup, type SlideItem, type SlideView } from './post-mockup'
@@ -278,15 +279,12 @@ export function ContentEditor({
   const acuanPool = useAcuanPool(scope, showAcuan)
   const acuanSummary = usePoolSummary(acuanPool)
   const acuanProps = { pool: acuanPool, instagramUsername: ownInstagram, labelCredits: TASK_CREDITS.reference_labels }
-  const [design, setDesign] = useDesignChoice()
   const lastTemplate = useLastTemplate(scope)
   // Boost FYP: an idea made from a trend opens as a news template (AI's pick) that the worker writes from the article.
-  // Once per opening, whatever was stored: the choice after that is the owner's.
   const boost = post === null && Boolean(idea?.trendId)
-  const boostId = boost ? idea?.id : undefined
-  useEffect(() => {
-    if (boostId) setDesign({ mode: 'template', slug: AUTO_TEMPLATE })
-  }, [boostId, setDesign])
+  const [design, setDesign] = useEditorDesign(boost ? idea?.id : undefined)
+  // Whether the composer holds an image: a template puts it on its cover.
+  const [hasAttachment, setHasAttachment] = useState(false)
   const tint = useMemo(() => brandTint(brandColors), [brandColors])
   // A new Instagram post is drawn from a Carousely template unless the owner chose Desain AI.
   const templateMode = showAcuan && design.mode === 'template'
@@ -308,7 +306,7 @@ export function ContentEditor({
   const newSlides = script?.script.length ?? (boost ? BOOST_SLIDES : slideCount)
   const pickTemplate = (choice: typeof design) => boost && choice.slug === AUTO_TEMPLATE
     ? templateSet(BOOST_TEMPLATE)!
-    : chosenTemplate(choice, shape, idea?.title ?? draft.text, lastTemplate)
+    : chosenTemplate(choice, shape, idea?.title ?? draft.text, lastTemplate, hasAttachment)
   const template = pickTemplate(design)
   const templateTint = design.original ? null : tint
   const owner = useMemo(() => ({ handle: account.username ?? '', brand: brandName }), [account.username, brandName])
@@ -589,7 +587,7 @@ export function ContentEditor({
    * Buat in Template mode: the draft and its job are saved, then the worker writes the script when there is none,
    * fills the template and draws its photos, so the owner may leave. A typed topic becomes an idea first.
    */
-  async function sendTemplate(text: string, set: TemplateSet): Promise<boolean> {
+  async function sendTemplate(text: string, set: TemplateSet, attachment: string | null): Promise<boolean> {
     if (jobPending || busy !== null) return false
     const submissionKey = requestKey || crypto.randomUUID()
     setRequestKey(submissionKey)
@@ -608,6 +606,7 @@ export function ContentEditor({
       script: script?.script ?? null,
       pickedBy: design.slug === AUTO_TEMPLATE ? 'ai' : 'user',
       creditsShown: templateCost,
+      attachment,
     }).catch(() => ({ error: FAILED }))
     setSubmitting(false)
     if ('error' in result) {
@@ -649,7 +648,7 @@ export function ContentEditor({
       placeholder: designText('placeholder'),
       cost,
       blocked: job?.status === 'failed' || job?.status === 'cancelled' ? t('message11') : scriptError ?? (short(cost) ? SHORT : null),
-      send: (text) => sendTemplate(text, template),
+      send: (text, attachment) => sendTemplate(text, template, attachment),
     }
   } else if (!post) {
     const cost = contentCost(newSlides)
@@ -1155,6 +1154,8 @@ export function ContentEditor({
               readOnly={draft.writing}
               format={post ? undefined : formatScript}
               canAttach={!post || target === 'slide'}
+              onAttachChange={setHasAttachment}
+              photoNote={!templateMode ? undefined : designText(photoSlotIds(template.doc).length ? 'photoCover' : 'photoNoSlot')}
               onSend={composer.send}
             >
               {options}

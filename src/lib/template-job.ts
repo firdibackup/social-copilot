@@ -3,6 +3,7 @@ import sharp from 'sharp'
 import { templateSet } from '@/content/templates'
 import { aiErrorMessage, loadAccountBrandContext, runLogged } from './ai'
 import { createAsset, listSlotPhotos, loadAssetBytes } from './assets'
+import { loadAttachment, removeAttachment } from './attachments'
 import { aiTemplateCost } from './billing-options'
 import { getBillingCatalog } from './billing-catalog'
 import { getBrandKit } from './brand'
@@ -43,6 +44,15 @@ async function drawPicture(job: ContentJob, input: { prompt: string; size: strin
   const b64 = await runLogged(job.user_id, 'content_slide', { purpose, postId: job.post_id, prompt: input.prompt },
     () => generateImage(input, undefined, signal), { logOutput: () => null })
   return Buffer.from(b64, 'base64')
+}
+
+/** The image the owner attached in Buat, as a layer picture of this post. */
+async function storeAttached(job: ContentJob, dataUrl: string, locale: 'id' | 'en'): Promise<string> {
+  const bytes = Buffer.from(dataUrl.slice(dataUrl.indexOf(',') + 1), 'base64')
+  const { width, height } = await sharp(bytes).metadata()
+  const asset = await createAsset(job.user_id, new Blob([new Uint8Array(bytes)], { type: 'image/jpeg' }), width, height,
+    { accountId: job.account_id, origin: 'upload', layer: true, locale })
+  return asset.id
 }
 
 async function drawSlotPhoto(job: ContentJob, prompt: string, shape: SlotShape, signal: AbortSignal, locale: 'id' | 'en'): Promise<string> {
@@ -88,7 +98,8 @@ async function saveSlides(job: ContentJob, caption: string, slides: RenderedSlid
 /**
  * A Template Carousely post, made in the worker so the owner may leave: the idea's script (written first when it
  * has none), the template's text boxes and caption by one charged AI request, the owner's Aset photos where they fit,
- * AI photos for the other slots (not for news: those wait for an official photo), the brand's colours, then every
+ * AI photos for the other slots (not for news: those wait for an official photo), the image attached in Buat on the
+ * cover, the brand's colours, then every
  * page drawn and saved as editable slides of the job's draft.
  *
  * Boost FYP (an idea made from a trend): the article is read in full and the script written from it (hook, what
@@ -111,7 +122,7 @@ export async function processTemplateJob(job: ContentJob): Promise<void> {
     if (!idea) throw new ContentError('Ide sudah dihapus.')
     const language = job.payload.language ?? 'id'
     const locale = language === 'en' ? 'en' : 'id'
-    const [brand, brief, connection, library, kit, boostSource, settings, catalog] = await Promise.all([
+    const [brand, brief, connection, library, kit, boostSource, settings, catalog, attached] = await Promise.all([
       loadAccountBrandContext(job.user_id, job.account_id),
       getIdeaBrief(job.user_id, idea.id),
       getConnection(job.user_id),
@@ -124,6 +135,7 @@ export async function processTemplateJob(job: ContentJob): Promise<void> {
       idea.trendId ? loadBoostSource(idea.trendId, locale, watch.signal) : null,
       getAppSettings(),
       getBillingCatalog(),
+      job.payload.attachmentPath ? loadAttachment(job.user_id, job.payload.attachmentPath) : null,
     ])
     const rates = catalog.catalog.rates
     let script = job.payload.script ?? idea.script
@@ -150,10 +162,13 @@ export async function processTemplateJob(job: ContentJob): Promise<void> {
     // Boost's pictures show the story: an Aset photo that merely shares a word with it would change what it is about.
     const own: ReturnType<typeof pickSlotPhotos> = boostSource ? plan.pages.map(() => ({}))
       : pickSlotPhotos(applyTemplateFill(set.doc, plan, {}), library, scriptText)
+    // The owner's attached image is the cover's photo, before any of Aset, the news or AI.
+    const attachedIds = attached ? photoSlotIds(set.doc, plan.pages[0]) : []
+    const ownCover = attachedIds.length > 0
     const source = newsSource(brief)
     // Only a slide labelled as opinion is one: a sensitive story has none.
     const opinion = boostSource ? opinionIndex(script, false) : -1
-    const coverNode = boostSource
+    const coverNode = boostSource && !ownCover
       ? walkNodes(set.doc.pages[plan.pages[0]].children).find(node => node.id === photoSlotIds(set.doc, plan.pages[0])[0])
       : undefined
     let newsPhoto: Buffer | null = null
@@ -177,7 +192,7 @@ export async function processTemplateJob(job: ContentJob): Promise<void> {
     // A news story's slot waits for an official photo the owner uploads, never a made-up picture of the event. Boost's
     // slides take an illustration instead, labelled as AI.
     const wanted = request.aiPhotos && (!source || boostSource)
-      ? plan.pages.flatMap((_, page) => photoSlotIds(set.doc, plan.pages[page]).filter(id => !own[page]?.[id]).map(id => ({ page, id })))
+      ? plan.pages.flatMap((_, page) => photoSlotIds(set.doc, plan.pages[page]).filter(id => !(page === 0 && ownCover) && !own[page]?.[id]).map(id => ({ page, id })))
       : []
     // With AI photos the post costs half a Desain AI post of its length; the script written above is part of that.
     // Boost never charges more than Buat showed for its usual length, though a long article may get a slide more.
@@ -205,6 +220,10 @@ export async function processTemplateJob(job: ContentJob): Promise<void> {
     }
     await watch.check()
 
+    if (attached && ownCover) {
+      const assetId = await storeAttached(job, attached, locale)
+      own[0] = Object.fromEntries(attachedIds.map(id => [id, assetId]))
+    }
     const drawn = new Set<string>()
     let cover: BoostCover | null = null
     const isCover = (page: number, id: string) => page === 0 && id === coverNode?.id
@@ -270,9 +289,12 @@ export async function processTemplateJob(job: ContentJob): Promise<void> {
     await saveSlides(job, caption, slides, locale)
     const empty = doc.pages.reduce((count, _, page) => count + photoSlotIds(doc, page).filter(id => !own[page]?.[id]).length, 0)
     unwrap(await db().from('content_jobs').update({ status: 'ready', lease: null, error: null,
-      payload: { ...job.payload, script, result: { emptyPhotos: empty, ...(opinion > 0 ? { opinionSlide: opinion + 1 } : {}),
+      payload: { ...job.payload, ...(job.payload.attachmentPath ? { attachmentPath: null } : {}), script, result: { emptyPhotos: empty, ...(opinion > 0 ? { opinionSlide: opinion + 1 } : {}),
         ...(made?.pages.length ? { coverPhotos: made.pages } : {}) } } })
       .eq('post_id', job.post_id).eq('lease', job.lease).eq('status', 'running'))
+    if (job.payload.attachmentPath) {
+      await removeAttachment(job.payload.attachmentPath).catch(error => console.error('[template] lampiran gagal dibersihkan:', describeError(error)))
+    }
     const placed = own.reduce((count, page) => count + Object.keys(page ?? {}).length, 0)
     const hasCover = Object.keys(own[0] ?? {}).length > 0
     // A cover made from Commons photos counts as drawn by AI; the job keeps their pages (coverPhotos).
