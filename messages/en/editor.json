@@ -146,6 +146,7 @@
     "message59": "Script generation cancelled. Click Write script to continue.",
     "message60": "Edit the script below if needed, then send it: AI creates a caption and {v0} slides using the exact text.",
     "message61": "Write a topic below: AI creates a caption and {v0} slides together.",
+    "priceRange": "{min}–{max}",
     "message62": "{v0}{v1} quota",
     "message63": "Writing a script from your idea…",
     "message64": "{v0}: not included in publishing yet",
@@ -1377,9 +1378,12 @@
       "label": "AI design",
       "hint": "Each slide drawn by AI"
     },
-    "brandColors": "Brand colours",
-    "original": "Use the template's own colours",
-    "noColors": "Templates keep their own colours. Add brand colours so they take yours.",
+    "colors": {
+      "title": "Colours",
+      "brand": "Brand colours",
+      "template": "Template colours"
+    },
+    "noColors": "Your brand has no colours yet, so templates keep their own.",
     "brandLink": "Open Brand",
     "pick": "Pick a template",
     "auto": "Let AI pick",
@@ -1391,7 +1395,7 @@
     "placeholder": "Write a topic or paste your notes. AI writes the script, then fills the template.",
     "create": "Create carousel · {cost}",
     "createTrial": "Create carousel · free, {left} left",
-    "boostNote": "Press Create: AI reads the whole article, writes 5–8 slides with a hook and the source, then makes a picture for each slide. You may close this page.",
+    "boostNote": "Press Create: AI reads the whole article, writes 3–6 slides with a hook and the source, then makes a picture for each slide. You may close this page.",
     "boostStory": "The story for this carousel",
     "boostSource": "Source: {source} · {date}",
     "boostOpinion": "Slide {slide} \"Our take\": This is an AI draft opinion. Read and adjust it before you post.",

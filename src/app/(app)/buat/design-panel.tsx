@@ -5,7 +5,7 @@ import { Check, Sparkles } from 'lucide-react'
 import Link from 'next/link'
 import { useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { TEMPLATE_SETS, templateSet, type TemplateSet } from '@/content/templates'
-import type { BrandTint } from '@/lib/template-brand'
+import { TEMPLATE_COLOR_ROLES, type BrandTint } from '@/lib/template-brand'
 import { ideaShape, SHAPE_SETS, type IdeaShape } from '@/lib/template-pick'
 import { coverTakesPhoto } from '@/lib/template-photos'
 import { brandedPreview, TemplateThumb } from './template-picker'
@@ -129,6 +129,13 @@ export function DesignPanel({ choice, onChange, tint, owner, suggested, acuan, d
   const t = useTranslations('editor.design')
   const locale = useLocale() === 'en' ? 'en' : 'id'
   const shown = choice.original ? null : tint
+  // Without brand colours every template already keeps its own.
+  const colors = shown ? 'brand' : 'template'
+  const roles = TEMPLATE_COLOR_ROLES[choice.slug === AUTO_TEMPLATE ? suggested.slug : choice.slug]
+  const swatches = {
+    brand: tint ? [tint.utama, tint.aksen] : [],
+    template: [roles?.utama[0], roles?.aksen[0]].filter((hex) => hex !== undefined),
+  }
   return (
     <div className="min-w-0 space-y-4">
       <h2 className="text-sm font-semibold text-ink">{t('title')}</h2>
@@ -155,36 +162,41 @@ export function DesignPanel({ choice, onChange, tint, owner, suggested, acuan, d
         acuan
       ) : (
         <>
-          {tint ? (
-            <div className="space-y-2.5 text-sm text-ink">
-              <p className="flex items-center justify-between gap-3">
-                {t('brandColors')}
-                <span className="flex gap-1" aria-hidden="true">
-                  {[tint.utama, tint.aksen].map((hex, index) => (
-                    <span key={index} className="size-4 rounded-full ring-1 ring-black/10" style={{ background: hex }} />
-                  ))}
-                </span>
-              </p>
-              <label className="flex cursor-pointer items-center justify-between gap-3">
-                {t('original')}
-                <input
-                  type="checkbox"
-                  role="switch"
-                  checked={choice.original}
-                  disabled={disabled}
-                  onChange={(event) => onChange({ original: event.target.checked })}
-                  className="size-4 accent-accent"
-                />
-              </label>
+          <div className="space-y-2">
+            <p className="text-xs font-semibold text-ink">{t('colors.title')}</p>
+            <div role="radiogroup" aria-label={t('colors.title')} className="grid grid-cols-2 gap-1 rounded-xl bg-zinc-100 p-1">
+              {(['brand', 'template'] as const).map((source) => (
+                <button
+                  key={source}
+                  type="button"
+                  role="radio"
+                  aria-checked={colors === source}
+                  disabled={disabled || (source === 'brand' && !tint)}
+                  onClick={() => onChange({ original: source === 'template' })}
+                  className={`flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-2 text-[13px] font-semibold transition-colors disabled:cursor-not-allowed ${
+                    colors === source ? 'bg-white text-ink shadow-[0_1px_3px_-1px_rgba(0,0,0,0.15)]' : 'text-ink-muted enabled:hover:bg-white/60'
+                  }`}
+                >
+                  {swatches[source].length > 0 && (
+                    <span className="flex shrink-0 -space-x-1" aria-hidden="true">
+                      {swatches[source].map((hex, index) => (
+                        <span key={index} className="size-3.5 rounded-full ring-1 ring-black/10" style={{ background: hex }} />
+                      ))}
+                    </span>
+                  )}
+                  {t(`colors.${source}`)}
+                </button>
+              ))}
             </div>
-          ) : (
-            <p className="text-xs leading-relaxed text-ink-muted">
-              {t('noColors')}{' '}
-              <Link href="/brand" className="font-medium text-accent underline underline-offset-2">
-                {t('brandLink')}
-              </Link>
-            </p>
-          )}
+            {!tint && (
+              <p className="text-xs leading-relaxed text-ink-muted">
+                {t('noColors')}{' '}
+                <Link href="/brand" className="font-medium text-accent underline underline-offset-2">
+                  {t('brandLink')}
+                </Link>
+              </p>
+            )}
+          </div>
           <p className="text-xs font-semibold text-ink">{t('pick')}</p>
           <div className="grid grid-cols-2 gap-3">
             <button data-tour="desain-template" type="button" disabled={disabled} aria-pressed={choice.slug === AUTO_TEMPLATE} onClick={() => onChange({ slug: AUTO_TEMPLATE })} className={CARD}>
