@@ -4,7 +4,8 @@ import { getPost, savePost } from '@/lib/posts'
 import { deleteUnused, finishAutoLayers, ownsAssets } from '@/lib/slide-layers'
 import { hasSlidesInProgress } from '@/lib/slides'
 import { trialCredits } from '@/lib/ai'
-import { enqueueContentJob, getContentJobByKey } from '@/lib/content-jobs'
+import { readPhotoAttachment, removeAttachment, saveAttachment } from '@/lib/attachments'
+import { enqueueContentJob, getContentJob, getContentJobByKey } from '@/lib/content-jobs'
 import { addBriefedIdea } from '@/lib/ideas'
 import { hasStorageRoom } from '@/lib/storage-quota'
 import { startTemplateAction, templateSlidesAction } from './template-actions'
@@ -16,7 +17,8 @@ vi.mock('@/lib/assets', async original => ({ ...await original<typeof import('@/
 vi.mock('@/lib/posts', async original => ({ ...await original<typeof import('@/lib/posts')>(), getPost: vi.fn(), savePost: vi.fn() }))
 vi.mock('@/lib/slides', () => ({ hasSlidesInProgress: vi.fn() }))
 vi.mock('@/lib/ai', () => ({ trialCredits: vi.fn() }))
-vi.mock('@/lib/content-jobs', () => ({ enqueueContentJob: vi.fn(), getContentJobByKey: vi.fn() }))
+vi.mock('@/lib/content-jobs', () => ({ enqueueContentJob: vi.fn(), getContentJob: vi.fn(), getContentJobByKey: vi.fn() }))
+vi.mock('@/lib/attachments', () => ({ readPhotoAttachment: vi.fn(async () => null), saveAttachment: vi.fn(), removeAttachment: vi.fn() }))
 vi.mock('@/lib/ideas', () => ({ addBriefedIdea: vi.fn() }))
 vi.mock('@/lib/storage-quota', async original => ({ ...await original<typeof import('@/lib/storage-quota')>(), hasStorageRoom: vi.fn() }))
 vi.mock('@/lib/slide-layers', async original => ({ ...await original<typeof import('@/lib/slide-layers')>(),
@@ -95,7 +97,7 @@ it('gives a draft made from a filled template its caption, and refuses one past 
 
 describe('startTemplateAction', () => {
   const ask = (patch: Record<string, unknown> = {}) => startTemplateAction({
-    requestKey: id(7), ideaId: id(1), topic: '', slug: 'kabar-terkini', original: false, aiPhotos: true, density: 'padat', script: null, ...patch,
+    requestKey: id(7), ideaId: id(1), topic: '', slug: 'kabar-terkini', original: false, density: 'padat', script: null, ...patch,
   })
   beforeEach(() => {
     vi.mocked(getContentJobByKey).mockResolvedValue(null)
@@ -103,12 +105,33 @@ describe('startTemplateAction', () => {
     vi.mocked(trialCredits).mockResolvedValue(null)
     vi.mocked(enqueueContentJob).mockResolvedValue(id(60))
     vi.mocked(addBriefedIdea).mockResolvedValue(id(2))
+    vi.mocked(readPhotoAttachment).mockResolvedValue(null)
   })
 
-  it("queues the idea's post for the worker with the template, colours and photo choice", async () => {
+  it("queues the idea's post for the worker with the template, its colours and AI photos for the slots Aset can't fill", async () => {
     await expect(ask()).resolves.toEqual({ postId: id(60) })
     expect(vi.mocked(enqueueContentJob).mock.calls[0]).toEqual(['user', 'account', id(7), id(1), 'content',
       { template: { slug: 'kabar-terkini', original: false, aiPhotos: true }, script: undefined, density: 'padat' }, 'id'])
+  })
+
+  it('sends an attached image along as the cover photo, and drops the copy a second press saved', async () => {
+    vi.mocked(readPhotoAttachment).mockResolvedValue({ bytes: new Uint8Array([1]) })
+    vi.mocked(saveAttachment).mockResolvedValue('user/lampiran/a.jpg')
+    vi.mocked(getContentJob).mockResolvedValue({ payload: { attachmentPath: 'user/lampiran/a.jpg' } } as never)
+    await ask({ attachment: 'data:image/jpeg;base64,AA==' })
+    expect(vi.mocked(enqueueContentJob).mock.calls[0][5]).toMatchObject({ attachmentPath: 'user/lampiran/a.jpg' })
+    expect(removeAttachment).not.toHaveBeenCalled()
+    vi.mocked(getContentJob).mockResolvedValue({ payload: { attachmentPath: 'user/lampiran/lain.jpg' } } as never)
+    await ask({ attachment: 'data:image/jpeg;base64,AA==' })
+    expect(removeAttachment).toHaveBeenCalledWith('user/lampiran/a.jpg')
+  })
+
+  it('refuses a broken image, and keeps none for a template without a cover photo', async () => {
+    vi.mocked(readPhotoAttachment).mockResolvedValue({ error: 'Gambar lampiran tidak bisa dibaca.' })
+    await expect(ask({ attachment: 'x' })).resolves.toEqual({ error: 'Gambar lampiran tidak bisa dibaca.' })
+    expect(enqueueContentJob).not.toHaveBeenCalled()
+    await expect(ask({ slug: 'angka-bicara', attachment: 'x' })).resolves.toEqual({ postId: id(60) })
+    expect(saveAttachment).not.toHaveBeenCalled()
   })
 
   it('makes a typed topic an idea first, its long text kept as the facts', async () => {

@@ -3,10 +3,11 @@
 import { useLocale, useTranslations } from 'next-intl'
 import { Check, Sparkles } from 'lucide-react'
 import Link from 'next/link'
-import { useMemo, useSyncExternalStore, type ReactNode } from 'react'
+import { useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { TEMPLATE_SETS, templateSet, type TemplateSet } from '@/content/templates'
-import type { BrandTint } from '@/lib/template-brand'
+import { TEMPLATE_COLOR_ROLES, type BrandTint } from '@/lib/template-brand'
 import { ideaShape, SHAPE_SETS, type IdeaShape } from '@/lib/template-pick'
+import { coverTakesPhoto } from '@/lib/template-photos'
 import { brandedPreview, TemplateThumb } from './template-picker'
 import type { FillOwner } from '@/lib/template-fill'
 
@@ -21,8 +22,6 @@ export interface DesignChoice {
   slug: string
   /** Keep the set's own colours instead of the brand's. */
   original: boolean
-  /** Photo slots no Aset photo fits are drawn by AI, paid per photo. */
-  aiPhotos: boolean
 }
 
 const CHOICE_KEY = 'carousely:desain'
@@ -58,14 +57,14 @@ function parseChoice(raw: string | null): DesignChoice {
   try {
     const value = JSON.parse(raw ?? 'null')
     const slug = typeof value?.slug === 'string' && (value.slug === AUTO_TEMPLATE || templateSet(value.slug)) ? value.slug : AUTO_TEMPLATE
-    return { mode: value?.mode === 'ai' ? 'ai' : 'template', slug, original: value?.original === true, aiPhotos: value?.aiPhotos !== false }
+    return { mode: value?.mode === 'ai' ? 'ai' : 'template', slug, original: value?.original === true }
   } catch {
-    return { mode: 'template', slug: AUTO_TEMPLATE, original: false, aiPhotos: true }
+    return { mode: 'template', slug: AUTO_TEMPLATE, original: false }
   }
 }
 
 /** The owner's last design choice, remembered in the browser; Template with Biar AI pilih at first. */
-export function useDesignChoice(): [DesignChoice, (patch: Partial<DesignChoice>) => void] {
+function useDesignChoice(): [DesignChoice, (patch: Partial<DesignChoice>) => void] {
   const raw = useSyncExternalStore(subscribe, () => readStored(CHOICE_KEY), () => null)
   const choice = useMemo(() => parseChoice(raw), [raw])
   return [choice, patchChoice]
@@ -73,18 +72,38 @@ export function useDesignChoice(): [DesignChoice, (patch: Partial<DesignChoice>)
 /** Onto what is stored now, not what was rendered: while the page hydrates that is still the server's default. */
 const patchChoice = (patch: Partial<DesignChoice>) => writeStored(CHOICE_KEY, JSON.stringify({ ...parseChoice(readStored(CHOICE_KEY)), ...patch }))
 
+/**
+ * The design of the editor on show. A Boost FYP story (`boostId`) opens as a template picked by AI whatever was
+ * stored, and opening one stores nothing: only what the owner changes is remembered for the next content.
+ */
+export function useEditorDesign(boostId: string | undefined): [DesignChoice, (patch: Partial<DesignChoice>) => void] {
+  const [stored, store] = useDesignChoice()
+  const [changed, setChanged] = useState<{ boostId: string; patch: Partial<DesignChoice> } | null>(null)
+  const patch = changed?.boostId === boostId ? changed?.patch : undefined
+  const design = useMemo(() => boostId ? boostChoice(stored, patch) : stored, [boostId, stored, patch])
+  const change = (next: Partial<DesignChoice>) => {
+    if (boostId) setChanged({ boostId, patch: { ...patch, ...next } })
+    store(next)
+  }
+  return [design, change]
+}
+export const boostChoice = (stored: DesignChoice, changed: Partial<DesignChoice> = {}): DesignChoice =>
+  ({ ...stored, mode: 'template', slug: AUTO_TEMPLATE, ...changed })
+
 /** The set the account's last template draft used, so the next Biar AI pilih can take the other of the pair. */
 export function useLastTemplate(scope: string): string | null {
   return useSyncExternalStore(subscribe, () => readStored(lastKey(scope)), () => null)
 }
 export const rememberTemplate = (scope: string, slug: string) => writeStored(lastKey(scope), slug)
 
-/** The set Buat uses: the owner's pick, or for Biar AI pilih the idea's shape (else the typed topic's). */
-export function chosenTemplate(choice: DesignChoice, shape: IdeaShape | null, topic: string, last: string | null): TemplateSet {
+/** The set Buat uses: the owner's pick, or for Biar AI pilih the idea's shape (else the typed topic's), with room on its cover for an attached `photo`. */
+export function chosenTemplate(choice: DesignChoice, shape: IdeaShape | null, topic: string, last: string | null, photo = false): TemplateSet {
   const picked = choice.slug === AUTO_TEMPLATE ? null : templateSet(choice.slug)
   if (picked) return picked
   const [first, second] = SHAPE_SETS[shape ?? ideaShape({ title: topic })]
-  return templateSet(last === first ? second : first) ?? TEMPLATE_SETS[0]
+  const set = templateSet(last === first ? second : first) ?? TEMPLATE_SETS[0]
+  if (!photo || coverTakesPhoto(set.doc)) return set
+  return [first, second].map(templateSet).find((other) => other && coverTakesPhoto(other.doc)) ?? set
 }
 
 const CARD = 'group relative min-w-0 text-left disabled:cursor-not-allowed disabled:opacity-60'
@@ -95,7 +114,7 @@ const RING = (on: boolean) =>
  * Buat's Desain panel for a new carousel: Template Carousely (filled from the script, in the brand's colours) or
  * Desain AI (the Acuan panel, `acuan`). Picking a template only changes the preview; credits are spent on Buat.
  */
-export function DesignPanel({ choice, onChange, tint, owner, suggested, acuan, disabled, photoCost }: {
+export function DesignPanel({ choice, onChange, tint, owner, suggested, acuan, disabled }: {
   choice: DesignChoice
   onChange: (patch: Partial<DesignChoice>) => void
   /** The brand's colours for the templates; null when the brand has none. */
@@ -106,12 +125,17 @@ export function DesignPanel({ choice, onChange, tint, owner, suggested, acuan, d
   suggested: TemplateSet
   acuan: ReactNode
   disabled: boolean
-  /** What the post costs with AI photos (half a Desain AI post), as the composer shows costs; null on the free trial. */
-  photoCost: string | null
 }) {
   const t = useTranslations('editor.design')
   const locale = useLocale() === 'en' ? 'en' : 'id'
   const shown = choice.original ? null : tint
+  // Without brand colours every template already keeps its own.
+  const colors = shown ? 'brand' : 'template'
+  const roles = TEMPLATE_COLOR_ROLES[choice.slug === AUTO_TEMPLATE ? suggested.slug : choice.slug]
+  const swatches = {
+    brand: tint ? [tint.utama, tint.aksen] : [],
+    template: [roles?.utama[0], roles?.aksen[0]].filter((hex) => hex !== undefined),
+  }
   return (
     <div className="min-w-0 space-y-4">
       <h2 className="text-sm font-semibold text-ink">{t('title')}</h2>
@@ -138,50 +162,41 @@ export function DesignPanel({ choice, onChange, tint, owner, suggested, acuan, d
         acuan
       ) : (
         <>
-          {tint ? (
-            <div className="space-y-2.5 text-sm text-ink">
-              <p className="flex items-center justify-between gap-3">
-                {t('brandColors')}
-                <span className="flex gap-1" aria-hidden="true">
-                  {[tint.utama, tint.aksen].map((hex, index) => (
-                    <span key={index} className="size-4 rounded-full ring-1 ring-black/10" style={{ background: hex }} />
-                  ))}
-                </span>
-              </p>
-              <label className="flex cursor-pointer items-center justify-between gap-3">
-                {t('original')}
-                <input
-                  type="checkbox"
-                  role="switch"
-                  checked={choice.original}
-                  disabled={disabled}
-                  onChange={(event) => onChange({ original: event.target.checked })}
-                  className="size-4 accent-accent"
-                />
-              </label>
+          <div className="space-y-2">
+            <p className="text-xs font-semibold text-ink">{t('colors.title')}</p>
+            <div role="radiogroup" aria-label={t('colors.title')} className="grid grid-cols-2 gap-1 rounded-xl bg-zinc-100 p-1">
+              {(['brand', 'template'] as const).map((source) => (
+                <button
+                  key={source}
+                  type="button"
+                  role="radio"
+                  aria-checked={colors === source}
+                  disabled={disabled || (source === 'brand' && !tint)}
+                  onClick={() => onChange({ original: source === 'template' })}
+                  className={`flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-2 text-[13px] font-semibold transition-colors disabled:cursor-not-allowed ${
+                    colors === source ? 'bg-white text-ink shadow-[0_1px_3px_-1px_rgba(0,0,0,0.15)]' : 'text-ink-muted enabled:hover:bg-white/60'
+                  }`}
+                >
+                  {swatches[source].length > 0 && (
+                    <span className="flex shrink-0 -space-x-1" aria-hidden="true">
+                      {swatches[source].map((hex, index) => (
+                        <span key={index} className="size-3.5 rounded-full ring-1 ring-black/10" style={{ background: hex }} />
+                      ))}
+                    </span>
+                  )}
+                  {t(`colors.${source}`)}
+                </button>
+              ))}
             </div>
-          ) : (
-            <p className="text-xs leading-relaxed text-ink-muted">
-              {t('noColors')}{' '}
-              <Link href="/brand" className="font-medium text-accent underline underline-offset-2">
-                {t('brandLink')}
-              </Link>
-            </p>
-          )}
-          <label className="flex cursor-pointer items-start justify-between gap-3 text-sm text-ink">
-            <span>
-              {t('aiPhotos')}
-              <span className="block text-xs text-ink-muted">{photoCost === null ? t('aiPhotosFree') : t('aiPhotosHint', { cost: photoCost })}</span>
-            </span>
-            <input
-              type="checkbox"
-              role="switch"
-              checked={choice.aiPhotos}
-              disabled={disabled}
-              onChange={(event) => onChange({ aiPhotos: event.target.checked })}
-              className="mt-0.5 size-4 shrink-0 accent-accent"
-            />
-          </label>
+            {!tint && (
+              <p className="text-xs leading-relaxed text-ink-muted">
+                {t('noColors')}{' '}
+                <Link href="/brand" className="font-medium text-accent underline underline-offset-2">
+                  {t('brandLink')}
+                </Link>
+              </p>
+            )}
+          </div>
           <p className="text-xs font-semibold text-ink">{t('pick')}</p>
           <div className="grid grid-cols-2 gap-3">
             <button data-tour="desain-template" type="button" disabled={disabled} aria-pressed={choice.slug === AUTO_TEMPLATE} onClick={() => onChange({ slug: AUTO_TEMPLATE })} className={CARD}>

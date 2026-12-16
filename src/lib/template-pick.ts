@@ -79,5 +79,8 @@ export function newsSource(brief: string): string | null {
 
 /** Boost FYP's set for "Biar AI pilih": a news layout with a photo on the cover and on the inner slides. */
 export const BOOST_TEMPLATE = 'kabar-terkini'
-/** Slides of a Boost FYP carousel when the article is read in full; what Buat shows and the most it charges for. */
-export const BOOST_SLIDES = 7
+/**
+ * Slides of a template carousel whose script the AI writes from a story or a typed topic: as many as the content needs
+ * (the owner's decision of 2026-12-16). Buat shows the price of both ends before the length is known.
+ */
+export const AUTO_SLIDES = { min: 3, max: 6 } as const

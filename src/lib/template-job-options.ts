@@ -6,7 +6,7 @@ export interface TemplateJobRequest {
   slug: string
   /** "Pakai warna asli template": the template's own colours instead of the brand's. */
   original: boolean
-  /** Photo slots no Aset photo fits are drawn by AI (paid per photo); off leaves them empty. */
+  /** Photo slots no Aset photo fits are drawn by AI. Buat always asks for it; only jobs from before 16 Dec 2026 may hold false. */
   aiPhotos: boolean
   /** For the analytics only: "Biar AI pilih" or the owner's own choice, and the credits Buat showed. */
   pickedBy?: 'ai' | 'user'

@@ -146,6 +146,7 @@
     "message59": "Penyusunan skrip dibatalkan. Klik Susun skrip untuk melanjutkan.",
     "message60": "Ubah skrip di kotak bawah bila perlu, lalu kirim: AI membuat caption dan {v0} slide persis dari teksnya.",
     "message61": "Tulis topik di bawah: AI menyusun caption dan {v0} slide sekaligus.",
+    "priceRange": "{min}–{max}",
     "message62": "{v0}{v1} kuota",
     "message63": "Menyusun skrip dari ide…",
     "message64": "{v0}: belum ikut diposting",
@@ -1367,9 +1368,6 @@
     "coverRemove": "Hapus template {name}, biar AI pilih",
     "coverPrevious": "Halaman sebelumnya",
     "coverNext": "Halaman berikutnya",
-    "aiPhotos": "Foto AI untuk slot kosong",
-    "aiPhotosHint": "Dipakai kalau tidak ada foto Aset yang cocok. Carousel jadi {cost}, separuh Desain AI.",
-    "aiPhotosFree": "Dipakai kalau tidak ada foto Aset yang cocok. Sudah termasuk konten gratis.",
     "previewPage": "Halaman {page} dari {total}",
     "title": "Desain",
     "template": {
@@ -1380,9 +1378,12 @@
       "label": "Desain AI",
       "hint": "Digambar AI per slide"
     },
-    "brandColors": "Warna brand",
-    "original": "Pakai warna asli template",
-    "noColors": "Template memakai warna aslinya. Isi warna brand supaya template ikut warnamu.",
+    "colors": {
+      "title": "Warna",
+      "brand": "Brand",
+      "template": "Template"
+    },
+    "noColors": "Warna brand belum diisi, jadi template memakai warna aslinya.",
     "brandLink": "Buka Brand",
     "pick": "Pilih template",
     "auto": "Biar AI pilih",
@@ -1394,10 +1395,12 @@
     "placeholder": "Tulis topik atau tempel catatanmu. AI menyusun skripnya, lalu mengisi template.",
     "create": "Buat carousel · {cost}",
     "createTrial": "Buat carousel · gratis, sisa {left}",
-    "boostNote": "Tekan Buat: AI membaca berita lengkapnya, menulis 5–8 slide dengan hook dan sumbernya, lalu membuat gambar untuk tiap slide. Kamu boleh menutup halaman ini.",
+    "boostNote": "Tekan Buat: AI membaca berita lengkapnya, menulis 3–6 slide dengan hook dan sumbernya, lalu membuat gambar untuk tiap slide. Kamu boleh menutup halaman ini.",
     "boostStory": "Berita yang dijadikan carousel",
     "boostSource": "Sumber: {source} · {date}",
     "boostOpinion": "Slide {slide} \"Menurut kami\": Ini draf pendapat dari AI. Baca dan sesuaikan sebelum posting.",
+    "photoCover": "Gambar ini jadi foto di slide sampul.",
+    "photoNoSlot": "Sampul template ini tidak punya tempat foto, jadi gambar ini tidak dipakai. Pilih template lain.",
     "photoEmpty": "{count} slot foto masih kosong. Di Edit desain, pilih slotnya lalu Isi gambar, atau seret foto ke dalamnya."
   }
 }

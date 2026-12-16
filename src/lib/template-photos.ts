@@ -65,6 +65,12 @@ export function photoSlotIds(doc: DesignDoc, pageIndex = 0): string[] {
     .map((node) => node.id)
 }
 
+/** Whether the cover has a real photo area (not just a small portrait): where an image attached in Buat goes. */
+export function coverTakesPhoto(doc: DesignDoc): boolean {
+  const slots = new Set(photoSlotIds(doc))
+  return walkNodes(doc.pages[0]?.children ?? []).some((node) => slots.has(node.id) && node.size.width >= doc.pages[0].width / 2)
+}
+
 /** `doc` with the owner's photos (asset ids by slot) drawn in their slots, for the preview and the slide image. */
 export function placeOwnPhotos(doc: DesignDoc, own: Readonly<Record<string, string>>): DesignDoc {
   if (!Object.keys(own).length) return doc

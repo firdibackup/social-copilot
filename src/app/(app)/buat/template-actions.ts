@@ -5,9 +5,10 @@ import { revalidatePath } from 'next/cache'
 import { trialCredits } from '@/lib/ai'
 import { createAsset, InvalidImageError } from '@/lib/assets'
 import { requireAccount } from '@/lib/auth'
+import { readPhotoAttachment, removeAttachment, saveAttachment } from '@/lib/attachments'
 import { trialLimitMessage } from '@/lib/billing-options'
 import { IDEA_MAX_LENGTH } from '@/lib/content-ai'
-import { enqueueContentJob, getContentJobByKey } from '@/lib/content-jobs'
+import { enqueueContentJob, getContentJob, getContentJobByKey } from '@/lib/content-jobs'
 import { isTextDensity } from '@/lib/density-options'
 import { describeError } from '@/lib/errors'
 import { addBriefedIdea } from '@/lib/ideas'
@@ -21,6 +22,8 @@ import { hasSlidesInProgress } from '@/lib/slides'
 import { FileTooLargeError, hasStorageRoom, StorageFullError } from '@/lib/storage-quota'
 import { TEMPLATE_CAPTION_MAX } from '@/lib/template-fill-ai'
 import { parseTemplateRequest } from '@/lib/template-job-options'
+import { photoSlotIds } from '@/lib/template-photos'
+import { templateSet } from '@/content/templates'
 import { fileTooLargeMessage, storageFullMessage } from '@/lib/storage-quota-options'
 
 /** Instagram's carousel limit, as save_post enforces it. */
@@ -117,14 +120,16 @@ const clip = (text: string, max: number) => (text.length <= max ? text : `${text
  * becomes one of the account's ideas first; a long request keeps its whole text as the facts.
  */
 export async function startTemplateAction(input: {
-  requestKey: unknown; ideaId: unknown; topic: unknown; slug: unknown; original: unknown; aiPhotos: unknown; density: unknown; script: unknown
+  requestKey: unknown; ideaId: unknown; topic: unknown; slug: unknown; original: unknown; density: unknown; script: unknown
   /** For the analytics: "Biar AI pilih" or the owner's own pick, and the credits the button showed. */
   pickedBy?: unknown; creditsShown?: unknown
+  /** The composer's image (a data URL): the photo of the template's cover. */
+  attachment?: unknown
 }): Promise<{ postId: string } | { error: string }> {
   const t = await getTranslations('editor.templates')
   const locale = await getLocale()
   const { userId, accountId } = await requireAccount()
-  const template = parseTemplateRequest({ slug: input.slug, original: input.original, aiPhotos: input.aiPhotos,
+  const template = parseTemplateRequest({ slug: input.slug, original: input.original, aiPhotos: true,
     pickedBy: input.pickedBy, creditsShown: input.creditsShown })
   if (!isUuid(input.requestKey) || !template || (input.ideaId !== null && !isUuid(input.ideaId))) return { error: t('fillMissing') }
   const requestKey = input.requestKey
@@ -139,6 +144,9 @@ export async function startTemplateAction(input: {
     // The worker charges the trial atomically; this only spares a draft that could never be made.
     const trial = await trialCredits(userId)
     if (trial !== null && trial < 1) return { error: trialLimitMessage(locale) }
+    // A set without a photo on its cover has no place for it; Buat says so beside the image.
+    const photo = photoSlotIds(templateSet(template.slug)!.doc).length ? await readPhotoAttachment(input.attachment) : null
+    if (photo && 'error' in photo) return photo
     let ideaId = input.ideaId
     if (ideaId === null) {
       const text = typeof input.topic === 'string' ? input.topic.replace(/\r\n/g, '\n').trim() : ''
@@ -146,8 +154,16 @@ export async function startTemplateAction(input: {
       const title = clip(text.split('\n', 1)[0].trim(), IDEA_MAX_LENGTH)
       ideaId = await addBriefedIdea(userId, accountId, title, text === title ? '' : clip(text, 2000))
     }
+    const attachmentPath = photo ? await saveAttachment(userId, photo) : null
     const postId = await enqueueContentJob(userId, accountId, requestKey, ideaId, 'content',
-      { template, script: scripted?.script, density }, locale)
+      { template, script: scripted?.script, density, ...(attachmentPath ? { attachmentPath } : {}) }, locale)
+    // The same Buat sent twice at once keeps the first one's image; this one is unused.
+    if (attachmentPath) {
+      try {
+        const job = await getContentJob(userId, postId)
+        if (job && job.payload.attachmentPath !== attachmentPath) await removeAttachment(attachmentPath)
+      } catch (error) { console.error('[template] lampiran antrean gagal dibersihkan:', describeError(error)) }
+    }
     revalidatePath('/buat', 'layout')
     return { postId }
   } catch (error) {

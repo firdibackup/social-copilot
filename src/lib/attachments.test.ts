@@ -1,7 +1,7 @@
 import sharp from 'sharp'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { dbMock } from '@/test/query-mock'
-import { ATTACHMENT_MAX_LENGTH, loadAttachment, readAttachment, removeAttachment, saveAttachment } from './attachments'
+import { ATTACHMENT_MAX_LENGTH, loadAttachment, readAttachment, readPhotoAttachment, removeAttachment, saveAttachment } from './attachments'
 import { db } from './supabase'
 
 vi.mock('./supabase', async (importOriginal) => ({
@@ -26,6 +26,16 @@ function mockStorage() {
 }
 
 beforeEach(() => vi.mocked(db).mockReset())
+
+describe('readPhotoAttachment', () => {
+  it('keeps the photo sharp and whole for a cover, and refuses what readAttachment refuses', async () => {
+    const read = await readPhotoAttachment(dataUrl('image/png', await png(2000, 1000)))
+    if (!read || 'error' in read) throw new Error('expected a photo')
+    expect(await sharp(read.bytes).metadata()).toMatchObject({ format: 'jpeg', width: 1600, height: 800 })
+    expect(await readPhotoAttachment(null)).toBeNull()
+    expect(await readPhotoAttachment(dataUrl('image/png', Buffer.from('bukan')))).toEqual({ error: 'Gambar lampiran tidak bisa dibaca.' })
+  })
+})
 
 describe('readAttachment', () => {
   it('has nothing to read without an attachment', async () => {
@@ -72,7 +82,7 @@ describe('saveAttachment', () => {
   it('stores the JPEG in the owner’s lampiran folder of the brand bucket', async () => {
     const { storage, bucket } = mockStorage()
 
-    const path = await saveAttachment(USER, { dataUrl: 'data:image/jpeg;base64,AQI=', bytes: new Uint8Array([1, 2]) })
+    const path = await saveAttachment(USER, { bytes: new Uint8Array([1, 2]) })
 
     expect(path).toMatch(new RegExp(`^${USER}/lampiran/[0-9a-f-]{36}\\.jpg$`))
     expect(bucket).toHaveBeenCalledWith('brand')

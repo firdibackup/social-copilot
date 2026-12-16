@@ -9,6 +9,7 @@ import {
   buildContentMessages,
   buildIdeasMessages,
   buildScriptMessages,
+  fitScript,
   buildSlideRevisionMessages,
   editCaption,
   parseCaption,
@@ -768,6 +769,15 @@ describe('requests', () => {
       await expect(planContent(USER, { ...REQUEST, slides: 3 }, async () => 'post-1', [], null, SCRIPT)).rejects.toThrow()
       expect(chatCompletion).not.toHaveBeenCalled()
     })
+  })
+
+  it('asks for the length a caller wants and keeps the closing slide of a longer answer', () => {
+    const prompt = String(buildScriptMessages('Bedanya IN, ON, AT', null, 'auto', '', undefined, 'id', [], '', [], { min: 3, max: 6 })[1].content)
+    expect(prompt).toContain('jumlah slide yang paling pas dengan isi ide: 3–6 slide')
+    expect(prompt).not.toContain('7 slide:')
+    const script = Array.from({ length: 8 }, (_, index) => ({ label: `S${index + 1}`, title: 'T', body: '' }))
+    expect(fitScript(script, 6).map(slide => slide.label)).toEqual(['S1', 'S2', 'S3', 'S4', 'S5', 'S8'])
+    expect(fitScript(script.slice(0, 3), 6)).toHaveLength(3)
   })
 
   describe('writeScript', () => {
