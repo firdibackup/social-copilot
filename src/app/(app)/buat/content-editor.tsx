@@ -117,6 +117,8 @@ interface ContentEditorProps {
   brandColors: BrandColor[]
   /** The brand kit's name, put in templates instead of the demo's. */
   brandName: string
+  /** The brand kit's website, for the same. */
+  brandWebsite: string | null
   /** What the idea reads as (news, a list, a promo…), for Biar AI pilih; null without an idea. */
   shape: IdeaShape | null
   /** The news story behind a Boost FYP idea; null for any other, or once the story is gone (7 days). */
@@ -171,6 +173,7 @@ export function ContentEditor({
   hasLogo,
   brandColors,
   brandName,
+  brandWebsite,
   shape,
   story,
   credits,
@@ -311,7 +314,7 @@ export function ContentEditor({
     : chosenTemplate(choice, shape, idea?.title ?? draft.text, lastTemplate, hasAttachment)
   const template = pickTemplate(design)
   const templateTint = design.original ? null : tint
-  const owner = useMemo(() => ({ handle: account.username ?? '', brand: brandName }), [account.username, brandName])
+  const owner = useMemo(() => ({ handle: account.username ?? '', brand: brandName, website: brandWebsite }), [account.username, brandName, brandWebsite])
   const templateBrand = useMemo(() => ({ tint: templateTint, owner }), [templateTint, owner])
 
   const unsaved = version !== savedVersion

@@ -4,8 +4,8 @@
  *
  * Pages: the set's first page is the cover, its last the closing slide, and the pages between repeat for the inner
  * slides. Text: every box marked `mode: 'ai'` is written from the script; a fixed box keeps its words unless they are
- * the Kopi Senja demo (handle, brand name, coffee wording, "Contoh"), which is replaced by the owner's handle and
- * brand, or rewritten by the AI when it says more than that.
+ * the demo's (Kopi Senja, "Nama Brand", @brandkamu, coffee wording, "Contoh"), which is replaced by the owner's handle,
+ * brand and website, or rewritten by the AI when it says more than that.
  */
 import { fieldMaxChars } from './design-fields'
 import type { DesignDoc, DesignPage, TextNode } from './design-doc'
@@ -35,13 +35,20 @@ export interface FillOwner {
   handle: string
   /** The brand kit's name, or ''. */
   brand: string
+  /** The brand kit's website, shown as its bare host; the handle stands in for it when absent. */
+  website?: string | null
 }
 
-const DEMO_HANDLE = /@kopisenja\.id/gi
-const HAS_DEMO_HANDLE = /@kopisenja\.id/i
-const DEMO_BRAND = /kopi\s*senja/gi
+// "@brandkamu" but not the end of "halo@brandkamu.com".
+const DEMO_HANDLE = /@kopisenja\.id|(?<!\w)@brandkamu(?!\.com)/gi
+const HAS_DEMO_HANDLE = new RegExp(DEMO_HANDLE.source, 'i')
+const DEMO_BRAND = /kopi\s*senja|nama\s+brand/gi
+const DEMO_SITE = /(?:halo@)?brandkamu\.com/gi
+const DEMO_PHONE = /08xx-xxxx-xxxx/gi
+/** Contact details that only exist for the demo: never published. */
+const DEMO_CONTACT = /brandkamu|08xx-/i
 /** Words that only fit the demo coffee shop, or mark sample data. */
-const DEMO_WORDS = /kopi\s*senja|kopisenja|ngopi|kopi|\bcontoh\b/i
+const DEMO_WORDS = /kopi\s*senja|kopisenja|ngopi|kopi|nama\s+brand|\bcontoh\b/i
 
 const textOf = (node: TextNode) => node.content.map(paragraph => paragraph.runs.map(run => run.text).join('')).join('\n')
 
@@ -61,11 +68,27 @@ export function planPages(pageCount: number, slideCount: number): number[] {
 /** Characters a swapped box may grow by before it is cut down to the handle: a pill sized for the demo would overflow. */
 const SWAP_GROWTH = 6
 
-/** The demo words of a fixed box with the owner's handle and brand put in; null when nothing changed. */
-function swapDemo(text: string, owner: FillOwner): string | null {
+const siteHost = (url: string) => url.trim().replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/[/?#].*$/, '')
+
+/** `text` with the demo's handle, brand, website and phone number replaced by the owner's; what the owner lacks stays. */
+function swapOwner(text: string, owner: FillOwner): string {
   let next = text
   if (owner.handle) next = next.replace(DEMO_HANDLE, `@${owner.handle}`)
-  if (owner.brand) next = next.replace(DEMO_BRAND, match => match === match.toUpperCase() ? owner.brand.toUpperCase() : owner.brand)
+  if (owner.brand) next = next.replace(DEMO_BRAND, match => {
+    // "Nama" over "Brand" keeps its two lines.
+    const name = match.includes('\n') ? halves(owner.brand).join('\n') : owner.brand
+    return match === match.toUpperCase() ? name.toUpperCase() : name
+  })
+  const site = siteHost(owner.website ?? '') || (owner.handle ? `@${owner.handle}` : '')
+  if (site) next = next.replace(DEMO_SITE, site)
+  // The brand kit has no phone number, and Instagram's own inbox always works.
+  if (owner.handle) next = next.replace(DEMO_PHONE, 'Kirim DM')
+  return next
+}
+
+/** The demo words of a fixed box with the owner's put in; null when nothing changed. */
+function swapDemo(text: string, owner: FillOwner): string | null {
+  let next = swapOwner(text, owner)
   // "Ikuti @kopisenja.id" with a long username: the handle alone still fits better than a wrapped line.
   if (owner.handle && HAS_DEMO_HANDLE.test(text) && Array.from(next).length > Array.from(text).length + SWAP_GROWTH) next = `@${owner.handle}`
   return next === text ? null : next
@@ -102,7 +125,9 @@ export function planTemplateFill(doc: DesignDoc, slideCount: number, owner: Fill
       }
       const swapped = swapDemo(original, owner)
       const text = swapped ?? original
-      if (DEMO_WORDS.test(text) || HAS_DEMO_HANDLE.test(text)) {
+      if (DEMO_CONTACT.test(text)) {
+        fixed[key] = ''
+      } else if (DEMO_WORDS.test(text) || HAS_DEMO_HANDLE.test(text)) {
         // Said more than a handle or a name: the AI writes words that do the same job for this brand.
         slots.push({ key, slide, role, prompt: `Ganti teks contoh "${original}" dengan teks yang fungsinya sama untuk brand ini.`,
           max: Math.min(Math.max(12, Array.from(original).length + 8), oneLine) })
@@ -173,16 +198,16 @@ export function scriptFallback(slot: FillSlot, script: readonly ScriptSlide[]): 
   return ''
 }
 
-/** The owner's handle and brand in place of the demo's in every text box: previews, and pages added as they are. */
+/** The owner's handle, brand and website in place of the demo's in every text box: previews, and pages added as they are. */
 export function ownerText(doc: DesignDoc, owner: FillOwner): DesignDoc {
   if (!owner.handle && !owner.brand) return doc
   const swap = (nodes: DesignPage['children']): DesignPage['children'] => nodes.map(node => {
     if (node.type === 'group') return { ...node, children: swap(node.children) }
     if (node.type !== 'text') return node
+    // The brand name over two paragraphs, which no single run holds.
+    if (owner.brand && /^nama\nbrand$/i.test(textOf(node))) return setText(node, swapOwner(textOf(node), owner))
     return { ...node, content: node.content.map(paragraph => ({ ...paragraph, runs: paragraph.runs.map(run => {
-      let text = run.text
-      if (owner.handle) text = text.replace(DEMO_HANDLE, `@${owner.handle}`)
-      if (owner.brand) text = text.replace(DEMO_BRAND, match => match === match.toUpperCase() ? owner.brand.toUpperCase() : owner.brand)
+      const text = swapOwner(run.text, owner)
       return text === run.text ? run : { ...run, text }
     }) })) }
   })

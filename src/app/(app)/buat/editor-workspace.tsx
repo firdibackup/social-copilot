@@ -166,6 +166,7 @@ export function EditorWorkspace({ initial }: { initial: EditorInitial }) {
           hasLogo={kit.logoUrl !== null}
           brandColors={kit.colors ?? []}
           brandName={kit.name ?? ''}
+          brandWebsite={kit.websiteUrl ?? null}
           shape={data.shape ?? null}
           story={data.story ?? null}
           credits={credits}

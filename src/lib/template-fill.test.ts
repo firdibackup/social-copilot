@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { TEMPLATE_SETS, templateSet } from '@/content/templates'
 import type { DesignDoc, TextNode } from './design-doc'
 import { walkNodes } from './design-doc'
-import { applyTemplateFill, planPages, planTemplateFill, scriptFallback } from './template-fill'
+import { applyTemplateFill, ownerText, planPages, planTemplateFill, scriptFallback } from './template-fill'
 
 const texts = (doc: DesignDoc) => doc.pages.flatMap(page => walkNodes(page.children))
   .filter((node): node is TextNode => node.type === 'text')
@@ -23,12 +23,12 @@ describe('planPages', () => {
 describe('planTemplateFill + applyTemplateFill', () => {
   const owner = { handle: 'tokorina', brand: 'Toko Rina' }
 
-  it.each(TEMPLATE_SETS.map(set => [set.slug, set] as const))('%s leaves none of the Kopi Senja demo in a filled carousel', (_slug, set) => {
+  it.each(TEMPLATE_SETS.map(set => [set.slug, set] as const))('%s leaves none of the demo in a filled carousel', (_slug, set) => {
     for (const slides of [1, 2, 5, 10]) {
       const plan = planTemplateFill(set.doc, slides, owner)
       const filled = applyTemplateFill(set.doc, plan, Object.fromEntries(plan.slots.map(slot => [slot.key, `Isi ${slot.key}`])))
       expect(filled.pages).toHaveLength(slides)
-      expect(texts(filled).join('\n')).not.toMatch(/kopi\s*senja|kopisenja|ngopi|\bcontoh\b/i)
+      expect(texts(filled).join('\n')).not.toMatch(/kopi\s*senja|kopisenja|ngopi|\bcontoh\b|nama\s+brand|brandkamu|08xx/i)
       expect(new Set(filled.pages.map(page => page.id)).size).toBe(slides)
     }
   })
@@ -40,6 +40,18 @@ describe('planTemplateFill + applyTemplateFill', () => {
     expect(plan.slots.every(slot => slot.max >= 2 && slot.prompt.length > 0)).toBe(true)
     // "Bagikan ke teman ngopimu" fits only a coffee shop: the AI rewrites it.
     expect(plan.slots.some(slot => slot.prompt.includes('teman ngopimu'))).toBe(true)
+  })
+
+  it("puts the owner's name, website and Instagram in the contact lines, and never publishes the demo's", () => {
+    const set = templateSet('griya-hijau')!
+    const plan = planTemplateFill(set.doc, 2, { ...owner, website: 'https://www.tokorina.id/katalog?x=1' })
+    expect(Object.values(plan.fixed)).toEqual(expect.arrayContaining(['Toko\nRina', 'tokorina.id', 'Kirim DM']))
+    // Without a website the handle stands there; without an account either, the line stays empty.
+    expect(Object.values(planTemplateFill(set.doc, 2, owner).fixed)).toContain('@tokorina')
+    expect(Object.values(planTemplateFill(set.doc, 2, { handle: '', brand: 'Toko Rina' }).fixed)).toContain('')
+    const preview = texts(ownerText(set.doc, { ...owner, website: 'tokorina.id' })).join('\n')
+    expect(preview).toContain('tokorina.id')
+    expect(preview).not.toMatch(/nama\s+brand|brandkamu|08xx/i)
   })
 
   it('keeps a pill label to what fits on its one line', () => {
