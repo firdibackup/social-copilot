@@ -107,7 +107,7 @@ export function PostMockup(props: PostMockupProps) {
           <header className="flex items-center gap-2 px-3 py-2.5">
             <Avatar src={avatarUrl} name={username} className="size-8" />
             <span className="truncate text-[13px] font-semibold text-ink">{username}</span>
-            {/* Above the slide, not on it: its corners hold words of its own ("Ilustrasi AI", a photo's credit). */}
+            {/* Above the slide, not on it: its corners hold words of its own (a photo's credit). */}
             <span className="ml-auto flex shrink-0 items-center gap-1.5">
               {current && items.length > 1 && (
                 <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-xs font-medium text-ink-muted tabular-nums">

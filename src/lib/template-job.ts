@@ -105,7 +105,7 @@ async function saveSlides(job: ContentJob, caption: string, slides: RenderedSlid
  * Boost FYP (an idea made from a trend): the article is read in full and the script written from it (hook, what
  * happened, facts, why it matters, "Menurut kami", call to action with the source). Every slide has a picture chosen
  * from the story alone: the cover from the outlet's photo or from Wikimedia Commons (makeBoostCover), every other slot
- * an AI illustration labelled "Ilustrasi AI".
+ * an AI illustration.
  */
 export async function processTemplateJob(job: ContentJob): Promise<void> {
   let watch: Awaited<ReturnType<typeof watchGeneration>> | undefined
@@ -281,7 +281,7 @@ export async function processTemplateJob(job: ContentJob): Promise<void> {
       const sourceLine = `${label}: ${boostSource.story.source} · ${boostSource.story.date}`
       doc = { ...doc, pages: doc.pages.map((page, index) => {
         const sourced = index === doc.pages.length - 1 ? addSourceLine(page, sourceLine, pageFont(page)) : page
-        return boostBadges(sourced, index, own[index] ?? {}, drawn, made?.label ?? null, locale)
+        return index === 0 && coverNode && made?.label ? creditBadge(sourced, coverNode.id, made.label) : sourced
       }) }
     }
     const slides = await renderTemplatePages(doc, own, id => loadAssetBytes(job.user_id, id))
@@ -324,15 +324,10 @@ function withCredit(caption: string, credit: string): string {
   return `${clip(caption.trim(), room)}\n\n${credit}`
 }
 
-/** Boost's labels on a finished page: the photo's credit on the cover, "Ilustrasi AI" on each AI picture. */
-function boostBadges(page: DesignPage, index: number, own: Readonly<Record<string, string>>, drawn: ReadonlySet<string>,
-  newsLabel: string | null, locale: 'id' | 'en'): DesignPage {
-  const font = pageFont(page)
-  const label = (id: string) => drawn.has(`${index}:${id}`) ? (locale === 'en' ? 'AI illustration' : 'Ilustrasi AI') : index === 0 ? newsLabel : null
-  return walkNodes(page.children).filter(node => node.id in own).reduce((next, node) => {
-    const text = label(node.id)
-    if (!text) return next
-    const spot = badgeSpot(page, node)
-    return addBadge(next, text, spot.x, spot.y, font)
-  }, page)
+/** The photo's credit on the finished cover, on the picture in `slot`. */
+function creditBadge(page: DesignPage, slot: string, credit: string): DesignPage {
+  const node = walkNodes(page.children).find(({ id }) => id === slot)
+  if (!node) return page
+  const spot = badgeSpot(page, node)
+  return addBadge(page, credit, spot.x, spot.y, pageFont(page))
 }

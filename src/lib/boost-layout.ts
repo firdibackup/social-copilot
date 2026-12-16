@@ -63,8 +63,8 @@ const base = (name: string, x: number, y: number, width: number, height: number)
 })
 
 /**
- * A small dark pill with white words on top of `page`, at (x, y): "Foto: <kredit>" on a news photo, "Ilustrasi AI"
- * on a drawn picture. 24 px, the smallest text Carousely puts on a slide. `fontFamily` is the page's own.
+ * A small dark pill with white words on top of `page`, at (x, y): "Foto: <kredit>" on a news photo. 24 px, the
+ * smallest text Carousely puts on a slide. `fontFamily` is the page's own.
  */
 export function addBadge(page: DesignPage, text: string, x: number, y: number, fontFamily = 'Inter'): DesignPage {
   // Counted wide (≈0.62 em a character, as template-fill's labels are) so the words never wrap.
