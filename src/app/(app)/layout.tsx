@@ -70,7 +70,7 @@ export default async function AppLayout({ children }: AppLayoutProps) {
       />
       <div className="flex min-w-0 flex-1 flex-col md:py-3 md:pr-3">
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-paper md:rounded-2xl md:border md:border-hairline">
-          <header className="flex h-14 shrink-0 items-center gap-2 border-b border-hairline px-4 md:px-5">
+          <header className="flex h-14 shrink-0 items-center gap-2 border-b border-hairline px-4 max-[374px]:px-3 md:px-5">
             <Breadcrumb />
             <div className="ml-auto flex shrink-0 items-center gap-1">
               {/* The language control lives here on every screen size, beside the notification bell. */}
