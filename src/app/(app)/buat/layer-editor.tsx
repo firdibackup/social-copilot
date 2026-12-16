@@ -56,7 +56,7 @@ import { DashIcon, ShapeMenu } from './layer-editor-shapes'
 import { copiedLayer, copyLayer, isTyping, pasteCopied, shortcutFor } from './layer-editor-shortcuts'
 import { Thumbnail } from './thumbnail'
 import { serializeLayerDraft } from '@/lib/layer-draft'
-import { templateTextRole, type TemplateSet } from '@/content/templates'
+import { isDemoCutout, templateTextRole, type TemplateSet } from '@/content/templates'
 import { countTemplateSwapAction, templateSlidesAction } from './template-actions'
 import { brandedSet, TemplateSets, type TemplateBrand } from './template-picker'
 import { swapTemplatePage } from '@/lib/template-fill'
@@ -627,7 +627,9 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onSli
     const photos = current.layers.flatMap(layer => layer.kind === 'frame' && layer.assetId && !layer.hidden ? [layer.assetId] : [])
     const own = Object.fromEntries(photoSlotIds(tinted).slice(0, photos.length).map((id, index) => [id, photos[index]]))
     const page = placeOwnPhotos(tinted, own)
-    return templateSlides({ ...set, slug: `${set.slug}:ganti`, photos: {}, doc: page }, [0], own)
+    // The template's cutouts are part of its look, so they stay.
+    const cutouts = Object.fromEntries(Object.entries(set.photos).filter(([, photo]) => isDemoCutout(photo)))
+    return templateSlides({ ...set, slug: `${set.slug}:ganti`, photos: cutouts, doc: page }, [0], own)
   }
 
   async function cancelSplit() {

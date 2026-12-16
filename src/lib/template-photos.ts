@@ -1,4 +1,4 @@
-import { designAssetIds, walkNodes, type DesignDoc } from './design-doc'
+import { designAssetIds, walkNodes, type DesignDoc, type DesignNode, type ShapeNode } from './design-doc'
 
 /** One of the owner's photos a template slot may take: its tags and its product's name say what it shows. */
 export interface SlotPhoto {
@@ -6,6 +6,16 @@ export interface SlotPhoto {
   tags: readonly string[]
   product: string | null
 }
+
+/**
+ * A slot for a picture without a background (a person, a house, a 3D object) that belongs to the template: shown whole
+ * and see-through around it. It is not a photo slot, so the owner's photos and AI photos never land in it.
+ */
+export const isCutout = (node: DesignNode) => node.type === 'shape' && node.data?.carousely?.role === 'cutout'
+
+/** A slot's picture: a photo fills it, a cutout is shown whole. */
+export const slotFill = (node: ShapeNode, assetId: string): ShapeNode['fill'] =>
+  ({ type: 'image', assetId, fit: isCutout(node) ? 'contain' : 'cover' })
 
 const LINE_KINDS = new Set(['line', 'arrow'])
 const words = (text: string) => new Set(text.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').match(/[\p{L}\p{N}]+/gu) ?? [])
@@ -77,7 +87,7 @@ export function placeOwnPhotos(doc: DesignDoc, own: Readonly<Record<string, stri
   const placed = structuredClone(doc)
   for (const node of placed.pages.flatMap((page) => walkNodes(page.children))) {
     const assetId = own[node.id]
-    if (assetId && node.type === 'shape') node.fill = { type: 'image', assetId, fit: 'cover' }
+    if (assetId && node.type === 'shape') node.fill = slotFill(node, assetId)
   }
   placed.assets = designAssetIds(placed).map((id) => ({ id, kind: 'image' as const }))
   return placed

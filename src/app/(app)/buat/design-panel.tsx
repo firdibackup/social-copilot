@@ -221,14 +221,15 @@ export function DesignPanel({ choice, onChange, tint, owner, suggested, acuan, d
               <span className="mt-1 block truncate text-xs font-medium text-ink">{t('autoLabel')}</span>
               <span className="block truncate text-[11px] text-ink-muted">{choice.kind ? tk(choice.kind) : t('autoAny')}</span>
             </button>
-            {TEMPLATE_SETS.filter((set) => !choice.kind || set.kinds.includes(choice.kind)).map((set) => (
+            {/* A single page would repeat on every slide; the editor's own gallery offers it. */}
+            {TEMPLATE_SETS.filter((set) => set.doc.pages.length > 1 && (!choice.kind || set.kinds.includes(choice.kind))).map((set) => (
               <button key={set.slug} type="button" disabled={disabled} aria-pressed={choice.slug === set.slug} onClick={() => onChange({ slug: set.slug })} className={CARD}>
                 <span className={RING(choice.slug === set.slug)}>
                   <TemplateThumb doc={brandedPreview(set, { tint: shown, owner })} index={0} width={160} />
                 </span>
                 {choice.slug === set.slug && <Picked label={t('picked')} />}
                 <span className="mt-1 block truncate text-xs font-medium text-ink">{set.name[locale]}</span>
-                <span className="block truncate text-[11px] text-ink-muted">{kindNames(set, tk)}</span>
+                <span className="block truncate text-[11px] text-ink-muted">{kindNames(set, tk, locale)}</span>
               </button>
             ))}
           </div>

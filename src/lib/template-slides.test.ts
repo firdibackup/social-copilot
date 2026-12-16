@@ -33,6 +33,18 @@ describe('templatePageLayers', () => {
     expect(empty.layers.find(layer => layer.id === slot.id)).not.toHaveProperty('assetId')
   })
 
+  it('makes a cutout an ordinary picture, or nothing without one, and keeps drawn paths', () => {
+    const set = TEMPLATE_SETS.find(item => item.slug === 'griya-hijau')!
+    const pages = set.doc.pages.map(page => ({ page, doc: templatePageLayers(page, pieces, () => PHOTO), empty: templatePageLayers(page, pieces, () => undefined) }))
+    const { page, doc, empty } = pages.find(({ page }) => page.children.some(node => node.data?.carousely?.role === 'cutout'))!
+    const cutout = page.children.find(node => node.data?.carousely?.role === 'cutout')!
+    expect(doc.layers.find(layer => layer.id === cutout.id)).toMatchObject({ kind: 'image', assetId: PHOTO })
+    expect(empty.layers.some(layer => layer.id === cutout.id)).toBe(false)
+    const path = TEMPLATE_SETS.flatMap(item => item.doc.pages).flatMap(item => item.children.map(node => ({ item, node })))
+      .find(({ node }) => node.type === 'shape' && node.kind === 'path')!
+    expect(templatePageLayers(path.item, pieces, () => undefined).layers.find(layer => layer.id === path.node.id)).toMatchObject({ kind: 'path' })
+  })
+
   it('converts the design gradient angle to the slide convention and a see-through fill to a flat gradient', () => {
     const page = { id: 'p', name: 'p', width: 1080, height: 1350, background: { type: 'none' as const }, children: [
       { id: '33333333-3333-4333-8333-333333333333', name: 'a', type: 'shape' as const, kind: 'rect' as const, cornerRadius: 0, opacity: 1,

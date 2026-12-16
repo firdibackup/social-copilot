@@ -18,7 +18,11 @@ const EXPECTED: Record<string, Record<string, string>> = {
   'label-tegas': { '#F05A28': '#7A4128' },
   'sorot-malam': { '#F2C46D': '#E8A93B' },
 }
-const FIXES: Record<string, number> = { 'etalase-produk': 5, 'label-tegas': 1 }
+// etalase-produk had 5 in Design's run, which read its wide text boxes as lying on the bottle photo; the words are beside it.
+const FIXES: Record<string, number> = {
+  'label-tegas': 1, 'griya-hijau': 8, 'lime-studio': 7, 'kartu-otomasi': 2, 'rumah-tab': 14, 'surya-biru': 1,
+  'panggung-acara': 5, 'kotak-belajar': 5, 'jurus-jualan': 3,
+}
 
 describe('brandTint', () => {
   it("takes the kit's main colour, and accent, secondary or main as the accent", () => {

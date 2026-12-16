@@ -6,9 +6,10 @@ import { colorHex, type Color, type DesignPage, type Paint, type ShapeNode, type
 import type { TextPiece } from './design-canvas'
 import { GRADIENT_LIMITS, type Gradient } from './gradients'
 import {
-  isFontName, LAYER_LIMITS, TEXT_WEIGHTS, type FrameLayer, type Layer, type LayerDoc, type ShapeLayer, type TextLayer, type TextWeight,
+  isFontName, LAYER_LIMITS, TEXT_WEIGHTS, type FrameLayer, type ImageLayer, type Layer, type LayerDoc, type PathLayer, type ShapeLayer, type TextLayer, type TextWeight,
 } from './layer-doc'
-import { isLineKind, isShapeKind } from './shape-paths'
+import { copyPathPoints, isLineKind, isShapeKind } from './shape-paths'
+import { isCutout } from './template-photos'
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
 const opacityOf = (value: number) => clamp(value, LAYER_LIMITS.opacity.min, LAYER_LIMITS.opacity.max)
@@ -71,30 +72,43 @@ function textLayers(node: TextNode, page: DesignPage, pieces: TextPiece[]): Text
   })
 }
 
-function shapeLayer(node: ShapeNode, page: DesignPage, photo: string | undefined): ShapeLayer | FrameLayer {
-  if (node.kind === 'path' || !isShapeKind(node.kind)) throw new Error('template_shape_unsupported')
+function shapeLayer(node: ShapeNode, page: DesignPage, photo: string | undefined): ShapeLayer | FrameLayer | PathLayer {
+  if (node.kind !== 'path' && !isShapeKind(node.kind)) throw new Error('template_shape_unsupported')
   const stroke = { strokeColor: node.stroke ? hex(node.stroke.color) : '#000000', strokeWidth: clamp(node.stroke?.width ?? 0, 0, 100) }
   const radius = clamp(node.cornerRadius, 0, 1000)
-  const common = { ...box(node, page, node.id), ...stroke, radius,
+  const common = { ...box(node, page, node.id), ...stroke,
     ...(node.opacity < 1 ? { opacity: opacityOf(node.opacity) } : {}),
     ...(node.effects?.length ? { effects: structuredClone(node.effects) } : {}) }
+  if (node.kind === 'path') {
+    if (!node.path) throw new Error('template_shape_unsupported')
+    return { ...common, kind: 'path', points: copyPathPoints(node.path.points), closed: node.path.closed, fill: node.path.closed && node.fill.type !== 'none',
+      ...layerFill(node.fill), ...(node.stroke?.dash ? { dash: node.stroke.dash } : {}) }
+  }
   if (node.data?.carousely?.role === 'photo' && !isLineKind(node.kind)) {
     const placeholder = node.fill.type === 'solid' ? hex(node.fill.color) : node.fill.type === 'gradient' ? hex(node.fill.stops[0].color) : '#D9DCE3'
-    return { ...common, kind: 'frame', shape: node.kind, color: placeholder, ...(photo ? { assetId: photo } : {}) }
+    return { ...common, radius, kind: 'frame', shape: node.kind, color: placeholder, ...(photo ? { assetId: photo } : {}) }
   }
-  return { ...common, kind: 'shape', shape: node.kind, ...(isLineKind(node.kind) ? { color: stroke.strokeColor } : layerFill(node.fill)),
+  return { ...common, radius, kind: 'shape', shape: node.kind, ...(isLineKind(node.kind) ? { color: stroke.strokeColor } : layerFill(node.fill)),
     ...(node.stroke?.dash ? { dash: node.stroke.dash } : {}) }
+}
+
+/** A cutout (a person or object without a background) is an ordinary picture, not a frame; without one it draws nothing. */
+function cutoutLayer(node: ShapeNode, page: DesignPage, picture: string | undefined): ImageLayer[] {
+  if (!picture) return []
+  return [{ ...box(node, page, node.id), kind: 'image', assetId: picture, role: 'upload',
+    ...(node.opacity < 1 ? { opacity: opacityOf(node.opacity) } : {}),
+    ...(node.effects?.length ? { effects: structuredClone(node.effects) } : {}) }]
 }
 
 /**
  * The layers of `page`, back to front, for a slide whose background image is the page fill. `photoOf` names the
- * picture for a photo slot (absent leaves an empty frame). Throws on what a slide can't hold (groups, image nodes,
- * paths, more than the layer limit).
+ * picture for a photo slot (absent leaves an empty frame) or a cutout (absent leaves it out). Throws on what a slide
+ * can't hold (groups, image nodes, more than the layer limit).
  */
 export function templatePageLayers(page: DesignPage, piecesOf: (node: TextNode) => TextPiece[], photoOf: (nodeId: string) => string | undefined): LayerDoc {
   const layers: Layer[] = page.children.flatMap((node): Layer[] => {
     if (node.type === 'text') return textLayers(node, page, piecesOf(node))
-    if (node.type === 'shape') return [shapeLayer(node, page, photoOf(node.id))]
+    if (node.type === 'shape') return isCutout(node) ? cutoutLayer(node, page, photoOf(node.id)) : [shapeLayer(node, page, photoOf(node.id))]
     throw new Error('template_node_unsupported')
   })
   if (layers.length > LAYER_LIMITS.layers) throw new Error('template_too_many_layers')

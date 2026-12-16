@@ -1,5 +1,5 @@
 import type { BrandColor } from './brand-options'
-import type { DesignDoc } from './design-doc'
+import type { DesignDoc, Paint, TextNode } from './design-doc'
 
 /*
  * A template in the owner's brand colours (Design's rule, 14 Dec 2026, Shared/carousely/desain/ide-konten/warna-peran.json):
@@ -16,11 +16,21 @@ export const TEMPLATE_COLOR_ROLES: Readonly<Record<string, { utama: readonly str
   'editorial-serif': { utama: ['#F05A28'], aksen: [] },
   'etalase-produk': { utama: ['#F05A28', '#D9481C', '#B23A12'], aksen: ['#F6BE56', '#FFD56A', '#FFF6E0'] },
   'foto-belah': { utama: ['#3E4A22', '#5E6F37', '#E4E8D2'], aksen: [] },
+  'griya-hijau': { utama: ['#7AC143', '#5FB421', '#8BCF52', '#5DA32C', '#F4FFD8', '#FBFFE6', '#EFFFC2', '#C9F08A'], aksen: [] },
+  'jurus-jualan': { utama: ['#1970DE', '#1257B4', '#0A2A8C', '#4A94F0', '#8DB8F0', '#BFD6F3'], aksen: [] },
   'kabar-terkini': { utama: ['#6558F5', '#4F43D9', '#EEEBFE', '#F7F5FF', '#FBFAFF'], aksen: [] },
   'kartu-kaca': { utama: ['#6558F5', '#4F43D9', '#EEEBFE'], aksen: [] },
+  'kartu-otomasi': { utama: ['#F9574F'], aksen: [] },
+  'kotak-belajar': { utama: ['#4A55DB', '#6470F3'], aksen: ['#CFEB57', '#B4D330', '#B9DB3C'] },
   'kutipan-tokoh': { utama: ['#C4553A', '#9E3F29', '#F6E3DA'], aksen: [] },
   'label-tegas': { utama: ['#F05A28'], aksen: [] },
+  'lime-studio': { utama: ['#C3E026', '#B1CE20', '#EEFF9A'], aksen: [] },
+  'panggung-acara': { utama: ['#2A469E', '#5A70BC', '#8C93AE', '#0B1570', '#4A5FA8'], aksen: ['#D9DB57', '#8E9038'] },
+  'rumah-tab': { utama: ['#0647A6', '#1C5DC0', '#12305E', '#E6EBF5', '#FAFBFD'], aksen: ['#FF6A1F'] },
+  'siasat-merah': { utama: ['#E11414', '#B80000', '#D20A0A', '#7E0000', '#E5534A', '#F03A2C', '#FFD9D0'], aksen: [] },
+  'siasat-merah-sampul': { utama: ['#E11414'], aksen: [] },
   'sorot-malam': { utama: [], aksen: ['#F2C46D'] },
+  'surya-biru': { utama: ['#0A7CFF', '#0A3F86', '#2E93FF', '#0057C8', '#003C8C', '#7BBCFF', '#0E3A66'], aksen: ['#CDF55B'] },
 }
 
 /** The two brand colours a template takes. */
@@ -31,6 +41,8 @@ const INK = '#171827'
 const WHITE = '#FFFFFF'
 /** The dark veil the sets lay over photos; text on a photo is read against it. */
 const SCRIM = '#26262C'
+/** Below this contrast in the template itself, text is decoration. */
+const FAINT = 2
 
 /** The brand kit's main and accent colours (accent: else secondary, else main), or null without a usable main one. */
 export function brandTint(colors: readonly BrandColor[]): BrandTint | null {
@@ -122,52 +134,78 @@ function swapColors(value: unknown, swaps: Map<string, string>): void {
   for (const item of Object.values(object)) swapColors(item, swaps)
 }
 
-type Node = DesignDoc['pages'][number]['children'][number]
-const solidHex = (node: Node): { hex: string; alpha: number } | null => {
-  if (node.type !== 'shape' || node.fill.type !== 'solid') return null
-  return { hex: srgbHex(node.fill.color.srgb), alpha: node.fill.color.srgb.a }
+type Page = DesignDoc['pages'][number]
+type Under = { hex: string; photo: boolean }
+
+/** A paint's colour at (u, v), 0–1 across its box: a gradient is read where the text stands. */
+function paintAt(paint: Paint, u: number, v: number): { hex: string; alpha: number } | null {
+  if (paint.type === 'solid') return { hex: srgbHex(paint.color.srgb), alpha: paint.color.srgb.a }
+  if (paint.type !== 'gradient') return null
+  const angle = (paint.angle ?? 0) * Math.PI / 180
+  const [cos, sin] = [Math.cos(angle), Math.sin(angle)]
+  const at = paint.kind === 'radial' ? Math.hypot(u - 0.5, v - 0.5) * 2
+    : 0.5 + ((u - 0.5) * cos + (v - 0.5) * sin) / (Math.abs(cos) + Math.abs(sin))
+  const next = paint.stops.findIndex((stop) => stop.offset >= at)
+  const to = paint.stops.at(next)!
+  const from = paint.stops[Math.max(0, (next < 0 ? paint.stops.length : next) - 1)]
+  const share = to.offset > from.offset ? Math.min(1, (at - from.offset) / (to.offset - from.offset)) : 1
+  const mix = (key: keyof Srgb) => from.color.srgb[key] + (to.color.srgb[key] - from.color.srgb[key]) * share
+  return { hex: toHex([mix('r'), mix('g'), mix('b')]), alpha: mix('a') }
+}
+
+/** The middle of the words themselves, as a distance from the box's left edge: a short label sits at one end of a wide box. */
+function wordsCentre(node: TextNode): number {
+  const widest = Math.max(...node.content.map(({ runs }) => runs.reduce((sum, run) => sum + Array.from(run.text).length * run.style.fontSize * 0.55, 0)))
+  const half = Math.min(node.size.width, widest) / 2
+  const align = node.content[0]?.style.align
+  return align === 'left' ? half : align === 'right' ? node.size.width - half : node.size.width / 2
+}
+
+/** What lies under the middle of the text at `index`: the last shape over 60 % opaque, else the page, or a photo slot. */
+function underText(page: Page, node: TextNode, index: number): Under {
+  const cx = node.transform.x + wordsCentre(node)
+  const cy = node.transform.y + node.size.height / 2
+  let under: Under = { hex: paintAt(page.background, cx / page.width, cy / page.height)?.hex ?? WHITE, photo: false }
+  for (const below of page.children.slice(0, index)) {
+    const u = (cx - below.transform.x) / below.size.width
+    const v = (cy - below.transform.y) / below.size.height
+    if (!(u >= 0 && u <= 1 && v >= 0 && v <= 1) || below.type !== 'shape') continue
+    if (below.data?.carousely?.role === 'photo') { under = { ...under, photo: true }; continue }
+    const paint = paintAt(below.fill, u, v)
+    if (paint && paint.alpha > 0.6) under = { hex: paint.hex, photo: false }
+  }
+  return under
 }
 
 /**
- * Text against what lies under its centre (the last solid shape over 60 % opaque, else the page): at least 4.5:1, 3:1
- * from 48 px; failing that, ink or white, whichever reads better. Text over a photo slot is read against the scrim,
- * and only colours the swap made are touched: failing, the brand accent, else white. Returns how many runs changed.
+ * Text against what lies under its middle: at least 4.5:1, 3:1 from 48 px; failing that, ink or white, whichever reads
+ * better. Text that was just as faint in the template is meant to be (a watermark) and stays. Text over a photo slot is
+ * read against the scrim, and only colours the swap made are touched: failing, the brand accent, else white. Returns how
+ * many runs changed.
  */
-function fixContrast(doc: DesignDoc, changed: ReadonlySet<string>, tint: BrandTint): number {
+function fixContrast(doc: DesignDoc, original: DesignDoc, changed: ReadonlySet<string>, tint: BrandTint): number {
   let fixes = 0
-  for (const page of doc.pages) {
-    const background = page.background.type === 'solid' ? srgbHex(page.background.color.srgb) : WHITE
-    page.children.forEach((node, index) => {
-      if (node.type !== 'text') return
-      const cx = node.transform.x + node.size.width / 2
-      const cy = node.transform.y + node.size.height / 2
-      let under = background
-      let photo = false
-      for (const below of page.children.slice(0, index)) {
-        const { x, y } = below.transform
-        if (cx < x || cx > x + below.size.width || cy < y || cy > y + below.size.height) continue
-        if (below.data?.carousely?.role === 'photo') { photo = true; continue }
-        const solid = solidHex(below)
-        if (solid && solid.alpha > 0.6) { under = solid.hex; photo = false }
+  doc.pages.forEach((page, pageIndex) => page.children.forEach((node, index) => {
+    if (node.type !== 'text') return
+    const before = original.pages[pageIndex].children[index] as TextNode
+    const { hex: under, photo } = underText(page, node, index)
+    const wasUnder = underText(original.pages[pageIndex], before, index).hex
+    node.content.forEach((paragraph, p) => paragraph.runs.forEach((run, r) => {
+      const was = before.content[p].runs[r].style.fill
+      if (run.style.fill.type !== 'solid' || was.type !== 'solid') return
+      const color = run.style.fill.color.srgb
+      const hex = srgbHex(color)
+      const need = run.style.fontSize >= 48 ? 3 : 4.5
+      if (photo) {
+        if (!changed.has(hex) || contrastRatio(hex, SCRIM) >= need) return
+        setSrgb(color, contrastRatio(tint.aksen, SCRIM) >= need ? tint.aksen : WHITE)
+      } else {
+        if (contrastRatio(hex, under) >= need || contrastRatio(srgbHex(was.color.srgb), wasUnder) < FAINT) return
+        setSrgb(color, contrastRatio(INK, under) >= contrastRatio(WHITE, under) ? INK : WHITE)
       }
-      for (const paragraph of node.content) {
-        for (const run of paragraph.runs) {
-          if (run.style.fill.type !== 'solid') continue
-          const color = run.style.fill.color.srgb
-          const hex = srgbHex(color)
-          const need = run.style.fontSize >= 48 ? 3 : 4.5
-          if (photo) {
-            if (!changed.has(hex) || contrastRatio(hex, SCRIM) >= need) continue
-            setSrgb(color, contrastRatio(tint.aksen, SCRIM) >= need ? tint.aksen : WHITE)
-          } else {
-            if (contrastRatio(hex, under) >= need) continue
-            setSrgb(color, contrastRatio(INK, under) >= contrastRatio(WHITE, under) ? INK : WHITE)
-          }
-          fixes++
-        }
-      }
-    })
-  }
+      fixes++
+    }))
+  }))
   return fixes
 }
 
@@ -177,5 +215,5 @@ export function applyBrandColors(doc: DesignDoc, slug: string, tint: BrandTint):
   if (swaps.size === 0) return { doc, fixes: 0 }
   const copy = structuredClone(doc)
   swapColors(copy.pages, swaps)
-  return { doc: copy, fixes: fixContrast(copy, new Set(swaps.values()), tint) }
+  return { doc: copy, fixes: fixContrast(copy, doc, new Set(swaps.values()), tint) }
 }
