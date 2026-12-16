@@ -30,7 +30,7 @@ import { applyBrandColors, brandTint } from './template-brand'
 import { applyTemplateFill, creditSource, planTemplateFill } from './template-fill'
 import { fillTemplateText, TEMPLATE_CAPTION_MAX } from './template-fill-ai'
 import { photoSlotIds, pickSlotPhotos, placePagePhotos } from './template-photos'
-import { BOOST_SLIDES, newsSource } from './template-pick'
+import { AUTO_SLIDES, newsSource } from './template-pick'
 import { boostIllustrationPrompt, parseTemplateRequest, slotPhotoPrompt, slotShape, type SlotShape } from './template-job-options'
 import { renderTemplatePages, type RenderedSlide } from './template-render'
 
@@ -153,7 +153,7 @@ export async function processTemplateJob(job: ContentJob): Promise<void> {
     } else if (!script) {
       await watch.check()
       script = await writeScript(job.user_id, idea, saveScript, job.payload.brief || brief, brand, watch.signal, job.payload.density, language,
-        await loadScriptSources(job.user_id, job.account_id))
+        await loadScriptSources(job.user_id, job.account_id), '', AUTO_SLIDES)
     }
     await watch.check()
 
@@ -195,10 +195,10 @@ export async function processTemplateJob(job: ContentJob): Promise<void> {
       ? plan.pages.flatMap((_, page) => photoSlotIds(set.doc, plan.pages[page]).filter(id => !(page === 0 && ownCover) && !own[page]?.[id]).map(id => ({ page, id })))
       : []
     // With AI photos the post costs half a Desain AI post of its length; the script written above is part of that.
-    // Boost never charges more than Buat showed for its usual length, though a long article may get a slide more.
+    // A script written here has at most AUTO_SLIDES.max slides, the top of the price Buat showed.
     const scriptPaid = wroteScript ? rates.content_script : 0
     const photoCost = wanted.length
-      ? Math.max(rates.content, Math.min(aiTemplateCost(script.length, rates), boostSource ? aiTemplateCost(BOOST_SLIDES, rates) : Infinity) - scriptPaid)
+      ? Math.max(rates.content, aiTemplateCost(script.length, rates) - scriptPaid)
       : undefined
     const filled = plan.slots.length > 0 || wanted.length > 0
     const written = filled

@@ -536,6 +536,13 @@ export function suggestIdeas(
 /** One slide is a single post: an idea that fits one image (or a Reels idea turned into one image). */
 const MIN_SCRIPT_SLIDES = 1
 
+/** The fewest and most slides a caller wants; without it the writer picks from 1 to MAX_SLIDES. */
+export interface ScriptLength { min: number; max: number }
+
+/** A script of at most `max` slides: extra inner slides go, the closing one stays. */
+export const fitScript = (script: ScriptSlide[], max: number): ScriptSlide[] =>
+  script.length > max ? [...script.slice(0, max - 1), script[script.length - 1]] : script
+
 /** What an inner script slide's body holds at each density; never applied to the cover. */
 const SCRIPT_BODY: Record<TextDensity, string> = {
   padat: '2–3 poin sangat singkat dengan awalan "- " (misalnya "- In the room"), tanpa kalimat penjelasan dan tanpa baris Tips.',
@@ -558,11 +565,13 @@ export function buildScriptMessages(
   assets: ProductCandidate[] = [],
   ownerRequest = '',
   hooks: HookTemplate[] = [],
+  length?: ScriptLength,
 ): ChatMessage[] {
+  const { min, max } = length ?? { min: MIN_SCRIPT_SLIDES, max: MAX_SLIDES }
   const prompt = [
         `${brand ? describeWritingBrand(brand) : ''}Tugas: kembangkan ide di bawah menjadi skrip carousel Instagram, slide demi slide, yang memperjelas ide itu sampai pembaca benar-benar paham dan bisa langsung memakainya.`,
-        `- Tentukan sendiri jumlah slide yang paling pas dengan isi ide: ${MIN_SCRIPT_SLIDES}–${MAX_SLIDES} slide. Satu poin utama per slide isi; jangan menambah slide hanya supaya banyak, dan jangan memadatkan banyak poin ke satu slide.`,
-        `- Susunan wajib mengikuti jumlah slide yang dipilih:\n${Array.from({ length: MAX_SLIDES - MIN_SCRIPT_SLIDES + 1 }, (_, index) => { const count = index + MIN_SCRIPT_SLIDES; return `  - ${count} slide: ${carouselStructure(count)}` }).join('\n')}\nGabungkan peran sesuai susunan di atas dan jangan menambah filler.`,
+        `- Tentukan sendiri jumlah slide yang paling pas dengan isi ide: ${min}–${max} slide. Satu poin utama per slide isi; jangan menambah slide hanya supaya banyak, dan jangan memadatkan banyak poin ke satu slide.`,
+        `- Susunan wajib mengikuti jumlah slide yang dipilih:\n${Array.from({ length: max - min + 1 }, (_, index) => { const count = index + min; return `  - ${count} slide: ${carouselStructure(count)}` }).join('\n')}\nGabungkan peran sesuai susunan di atas dan jangan menambah filler.`,
         '- label: nama singkat peran atau isi slide untuk owner, 1–3 kata, misalnya "Hook", nama poinnya, atau "CTA" (boleh digabung seperti "AT + CTA").',
         '- Kalau 1 slide: title berisi hook, body berisi isi inti yang langsung bermanfaat; aturan cover tanpa isi tidak berlaku.',
         `- Cover: ${COVER_RULE} title berisi hook tersebut; body cover berisi subheading tersebut atau string kosong ("").`,
@@ -589,6 +598,7 @@ export function buildScriptMessages(
             ]
           : []),
         '',
+        ...(length ? [`Panjang akhir ${min}–${max} slide, tidak boleh lebih: ringkas dan langsung ke inti, seperti rangkuman dengan sedikit penjelasan. Mulai dari ${min} slide; tambah satu hanya kalau ada poin baru yang benar-benar perlu.`] : []),
         `Hanya pakai fakta dari ${brand?.facts ? 'ide dan fakta brand di atas' : 'ide di atas'}${assets.length > 0 ? ', deskripsi foto asli brand' : ''}, ditambah pengetahuan umum yang pasti benar untuk konten edukasi. ${NO_INVENTED_CLAIMS}`,
       ].join('\n')
   return [{ role: 'system', content: languagePrompt(SCRIPT_SYSTEM, language) }, { role: 'user', content: prompt }]
@@ -644,6 +654,7 @@ export function writeScript(
   language: ContentLanguage = 'id',
   sources: ScriptSources = { assets: [] },
   ownerRequest = '',
+  length?: ScriptLength,
 ): Promise<ScriptSlide[]> {
   const input = { ideaId: idea.id, idea: idea.title, density, ...(brief ? { brief } : {}), ...(ownerRequest ? { ownerRequest } : {}) }
   return runLogged(userId, 'content_script', input, async () => {
@@ -652,7 +663,7 @@ export function writeScript(
     Object.assign(input, { hookIds: hooks.templates.map((h) => h.id), hookSource: hooks.source })
     const cases = await retrieveCases(userId, sources.accountId, [idea.title, ownerRequest].join('\n'))
     Object.assign(input, { caseIds: cases.map((c) => c.id) })
-    const messages = buildScriptMessages(idea.title, brand, 'auto', brief, density, language, sources.assets, ownerRequest, hooks.templates)
+    const messages = buildScriptMessages(idea.title, brand, 'auto', brief, density, language, sources.assets, ownerRequest, hooks.templates, length)
     if (cases.length) messages.push({ role: 'user', content: caseGuide(cases) })
     // Last and lowest: how a niche account writes, after the brand's facts and the owner's request.
     const editorial = await editorialForPrompt(userId, sources.accountId, [idea.title, ownerRequest, brief].join('\n'))
@@ -661,7 +672,7 @@ export function writeScript(
     const hash = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex')
     // Hashes only: private prompts never enter diagnostic logs.
     Object.assign(input, { sourceHash: hash({ idea: idea.title, brand, brief, language, sources, ownerRequest }), messagesHash: hash(messages) })
-    const script = parseScriptAnswer(await writerCompletion(messages, signal, (response) => Object.assign(input, { response })))
+    const script = fitScript(parseScriptAnswer(await writerCompletion(messages, signal, (response) => Object.assign(input, { response }))), length?.max ?? MAX_SLIDES)
     await save(script)
     return script
   }, { model: writerModel() })

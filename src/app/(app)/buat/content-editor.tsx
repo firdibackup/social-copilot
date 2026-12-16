@@ -37,7 +37,7 @@ import { IMAGE_FORMATS, isImageFormat, type ImageFormat } from '@/lib/image-opti
 import type { Post, PostMedia } from '@/lib/posts'
 import { scriptHeadline } from '@/lib/script-options'
 import { brandTint } from '@/lib/template-brand'
-import { BOOST_SLIDES, BOOST_TEMPLATE, type IdeaShape } from '@/lib/template-pick'
+import { AUTO_SLIDES, BOOST_TEMPLATE, type IdeaShape } from '@/lib/template-pick'
 import { BoostSourceLink, BoostStory } from './boost-story'
 import { Composer } from './composer'
 import { DeleteDraftButton } from './delete-draft-button'
@@ -303,7 +303,8 @@ export function ContentEditor({
   const read = post ? null : draft.read
   const script = read && 'script' in read ? read : null
   const scriptError = read && 'error' in read ? read.error : null
-  const newSlides = script?.script.length ?? (boost ? BOOST_SLIDES : slideCount)
+  // In Template mode the AI picks the length of a script it still has to write: at most this many slides.
+  const newSlides = script?.script.length ?? (templateMode ? AUTO_SLIDES.max : slideCount)
   const pickTemplate = (choice: typeof design) => boost && choice.slug === AUTO_TEMPLATE
     ? templateSet(BOOST_TEMPLATE)!
     : chosenTemplate(choice, shape, idea?.title ?? draft.text, lastTemplate, hasAttachment)
@@ -888,6 +889,11 @@ export function ContentEditor({
   const composerCost = post
     ? (target === 'caption' ? TASK_CREDITS.caption_edit : TASK_CREDITS.slide_edit)
     : templateMode ? templateCost : contentCost(newSlides)
+  // What sending costs: a range while the AI still has to pick how many slides the content needs.
+  const share = (cost: number) => formatCreditShare(cost, planCredits, locale)
+  const composerShare = !post && templateMode && !script
+    ? t('priceRange', { min: share(aiTemplateCost(AUTO_SLIDES.min, TASK_CREDITS)).replace('%', ''), max: share(composerCost) })
+    : share(composerCost)
   const username = account.username ?? t('message38')
   // Not while an AI request runs: actions run one at a time, so an autosave typed during a slide edit would run
   // after it with the old photo list and drop the new image.
@@ -1138,8 +1144,8 @@ export function ContentEditor({
           <div className="mx-auto max-w-[680px]">
             <Composer
               placeholder={composer.placeholder}
-              cost={trial !== null ? t('trialCost', { left: trial }) : t('message62', { v0: post ? '' : '≈ ', v1: formatCreditShare(composerCost, planCredits, locale) })}
-              sendLabel={post ? undefined : trial !== null ? designText('createTrial', { left: trial }) : designText('create', { cost: t('message62', { v0: '≈ ', v1: formatCreditShare(composerCost, planCredits, locale) }) })}
+              cost={trial !== null ? t('trialCost', { left: trial }) : t('message62', { v0: post ? '' : '≈ ', v1: composerShare })}
+              sendLabel={post ? undefined : trial !== null ? designText('createTrial', { left: trial }) : designText('create', { cost: t('message62', { v0: '≈ ', v1: composerShare }) })}
               blocked={composer.blocked}
               busyLabel={busy ?? (draft.writing ? t('message63') : null)}
               onCancel={submitting || editOperation || jobPending ? cancelCurrent : undefined}
