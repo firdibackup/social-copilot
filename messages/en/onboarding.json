@@ -137,7 +137,7 @@
   "flow": {
     "instagram": {
       "title": "Let Carousely get to know your brand",
-      "hint": "Type your brand's Instagram username. Mimo reads its profile, and you get {contents} free posts and {chats} Mimo chat messages at once.",
+      "hint": "Type your brand's Instagram username. Mimo reads its profile, and you get {contents, plural, one {# free post} other {# free posts}} and {chats} Mimo chat messages at once.",
       "label": "Instagram username",
       "placeholder": "yourusername",
       "privacy": "We only read the public profile and posts. No Instagram password needed.",
@@ -267,7 +267,7 @@
     },
     "done": {
       "title": "Mimo is learning your brand",
-      "hint": "You can make your first post in a moment. Free: {contents} posts and {chats} Mimo chat messages.",
+      "hint": "You can make your first post in a moment. Free: {contents, plural, one {# post} other {# posts}} and {chats} Mimo chat messages.",
       "lines": {
         "profile": "Reading your profile and tone of voice",
         "website": "Reading your website",
