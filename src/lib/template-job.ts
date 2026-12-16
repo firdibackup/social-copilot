@@ -1,6 +1,8 @@
 import 'server-only'
+import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
 import sharp from 'sharp'
-import { templateSet } from '@/content/templates'
+import { demoPhotoUrl, templateSet, type TemplateSet } from '@/content/templates'
 import { aiErrorMessage, loadAccountBrandContext, runLogged } from './ai'
 import { createAsset, listSlotPhotos, loadAssetBytes } from './assets'
 import { loadAttachment, removeAttachment } from './attachments'
@@ -29,7 +31,7 @@ import { db, unwrap } from './supabase'
 import { applyBrandColors, brandTint } from './template-brand'
 import { applyTemplateFill, creditSource, planTemplateFill } from './template-fill'
 import { fillTemplateText, TEMPLATE_CAPTION_MAX } from './template-fill-ai'
-import { photoSlotIds, pickSlotPhotos, placePagePhotos } from './template-photos'
+import { isCutout, photoSlotIds, pickSlotPhotos, placePagePhotos } from './template-photos'
 import { AUTO_SLIDES, newsSource } from './template-pick'
 import { boostIllustrationPrompt, parseTemplateRequest, slotPhotoPrompt, slotShape, type SlotShape } from './template-job-options'
 import { renderTemplatePages, type RenderedSlide } from './template-render'
@@ -53,6 +55,29 @@ async function storeAttached(job: ContentJob, dataUrl: string, locale: 'id' | 'e
   const asset = await createAsset(job.user_id, new Blob([new Uint8Array(bytes)], { type: 'image/jpeg' }), width, height,
     { accountId: job.account_id, origin: 'upload', layer: true, locale })
   return asset.id
+}
+
+/** The set's own see-through pictures per page, stored as layer pictures of this post; one used twice is stored once. */
+async function storeCutouts(job: ContentJob, set: TemplateSet, pages: readonly number[], locale: 'id' | 'en'): Promise<Record<string, string>[]> {
+  const stored = new Map<string, string>()
+  const placed: Record<string, string>[] = []
+  for (const page of pages) {
+    const pictures: Record<string, string> = {}
+    for (const { id } of walkNodes(set.doc.pages[page].children).filter(isCutout)) {
+      const photo = set.photos[id]
+      if (!photo) continue
+      if (!stored.has(photo)) {
+        const bytes = await readFile(join(process.cwd(), 'public', demoPhotoUrl(photo)))
+        const { width, height } = await sharp(bytes).metadata()
+        const asset = await createAsset(job.user_id, new Blob([new Uint8Array(bytes)], { type: 'image/png' }), width, height,
+          { accountId: job.account_id, origin: 'upload', layer: true, locale })
+        stored.set(photo, asset.id)
+      }
+      pictures[id] = stored.get(photo)!
+    }
+    placed.push(pictures)
+  }
+  return placed
 }
 
 async function drawSlotPhoto(job: ContentJob, prompt: string, shape: SlotShape, signal: AbortSignal, locale: 'id' | 'en'): Promise<string> {
@@ -157,7 +182,7 @@ export async function processTemplateJob(job: ContentJob): Promise<void> {
     }
     await watch.check()
 
-    const plan = planTemplateFill(set.doc, script.length, { handle: connection?.username ?? '', brand: brand?.name ?? '' })
+    const plan = planTemplateFill(set.doc, script.length, { handle: connection?.username ?? '', brand: brand?.name ?? '', website: kit.websiteUrl })
     const scriptText = `${idea.title}\n${script.map(slide => `${slide.title}\n${slide.body}`).join('\n')}`
     // Boost's pictures show the story: an Aset photo that merely shares a word with it would change what it is about.
     const own: ReturnType<typeof pickSlotPhotos> = boostSource ? plan.pages.map(() => ({}))
@@ -276,7 +301,10 @@ export async function processTemplateJob(job: ContentJob): Promise<void> {
       }) }
     }
     const tint = request.original ? null : brandTint(kit.colors ?? [])
-    doc = placePagePhotos(tint ? applyBrandColors(doc, set.slug, tint).doc : doc, own)
+    // The template's own pictures come along whatever photos the owner has; only `own` counts as the post's photos.
+    const cutouts = await storeCutouts(job, set, plan.pages, locale)
+    const pagePictures = doc.pages.map((_, index) => ({ ...cutouts[index], ...own[index] }))
+    doc = placePagePhotos(tint ? applyBrandColors(doc, set.slug, tint).doc : doc, pagePictures)
     if (boostSource) {
       const sourceLine = `${label}: ${boostSource.story.source} · ${boostSource.story.date}`
       doc = { ...doc, pages: doc.pages.map((page, index) => {
@@ -284,7 +312,7 @@ export async function processTemplateJob(job: ContentJob): Promise<void> {
         return index === 0 && coverNode && made?.label ? creditBadge(sourced, coverNode.id, made.label) : sourced
       }) }
     }
-    const slides = await renderTemplatePages(doc, own, id => loadAssetBytes(job.user_id, id))
+    const slides = await renderTemplatePages(doc, pagePictures, id => loadAssetBytes(job.user_id, id))
     await watch.check()
     await saveSlides(job, caption, slides, locale)
     const empty = doc.pages.reduce((count, _, page) => count + photoSlotIds(doc, page).filter(id => !own[page]?.[id]).length, 0)

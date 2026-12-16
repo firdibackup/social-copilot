@@ -35,7 +35,7 @@ async function uploadPhotos(set: TemplateSet, pages: number[]): Promise<{ photos
     const blob = await response.blob()
     const bitmap = await createImageBitmap(blob)
     const form = new FormData()
-    form.set('file', blob, `${photo}.jpg`)
+    form.set('file', blob, demoPhotoUrl(photo).split('/').at(-1))
     form.set('width', String(bitmap.width))
     form.set('height', String(bitmap.height))
     bitmap.close()

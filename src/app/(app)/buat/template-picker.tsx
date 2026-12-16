@@ -95,8 +95,9 @@ export function TemplateCover({ doc, name, onRemove }: { doc: DesignDoc; name: s
 const ROUND_BUTTON =
   'flex size-8 items-center justify-center rounded-full bg-white/95 text-ink shadow-[0_1px_3px_-1px_rgba(0,0,0,0.3)] transition-transform hover:scale-105'
 
-/** "Berita · Cerita": what a set is for. */
-export const kindNames = (set: TemplateSet, t: (kind: TemplateKind) => string) => set.kinds.map(kind => t(kind)).join(' · ')
+/** "Properti · Promo": the business a set is drawn for, when it has one, and what it is for. */
+export const kindNames = (set: TemplateSet, t: (kind: TemplateKind) => string, locale: 'id' | 'en') =>
+  [...(set.field ? [set.field[locale]] : []), ...set.kinds.map(kind => t(kind))].join(' · ')
 
 /** The kinds of template as chips, Semua first. */
 export function KindFilter({ value, onChange, disabled }: { value: TemplateKind | null; onChange: (kind: TemplateKind | null) => void; disabled: boolean }) {
@@ -163,7 +164,7 @@ export function TemplateSets({ disabled, many, room, onUse, wide = false, brand 
           <TemplateThumb doc={brandedPreview(set, brand)} index={0} width={200} />
         </span>
         <span className="mt-1 block truncate text-xs font-medium text-ink">{set.name[locale]}</span>
-        <span className="block truncate text-[11px] text-ink-muted">{kindNames(set, tk)}</span>
+        <span className="block truncate text-[11px] text-ink-muted">{kindNames(set, tk, locale)}</span>
         <span className="block text-[11px] text-ink-muted">{t('slides', { count: set.doc.pages.length })}</span>
       </button>)}
     </div>
@@ -237,7 +238,7 @@ export function TemplateStart({ onCreated, onError, brand = null }: {
 export interface TemplateBrand { tint: BrandTint | null; owner: FillOwner }
 
 const brandKey = (brand: TemplateBrand | null) =>
-  brand ? `${brand.tint ? `${brand.tint.utama}${brand.tint.aksen}` : ''}|${brand.owner.handle}|${brand.owner.brand}` : ''
+  brand ? `${brand.tint ? `${brand.tint.utama}${brand.tint.aksen}` : ''}|${brand.owner.handle}|${brand.owner.brand}|${brand.owner.website ?? ''}` : ''
 const branded = (doc: DesignDoc, slug: string, brand: TemplateBrand | null) =>
   brand ? ownerText(brand.tint ? applyBrandColors(doc, slug, brand.tint).doc : doc, brand.owner) : doc
 

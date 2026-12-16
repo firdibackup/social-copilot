@@ -5,12 +5,13 @@ import { useLocale, useTranslations } from 'next-intl'
 import { ArrowRight, Circle, Eye, EyeOff, ImagePlus, Lock, LockOpen, Minus, Plus, RectangleHorizontal, Square, Triangle, Type } from 'lucide-react'
 import { fontFamilyOf } from '@/components/font-previews'
 import type { CanvasTemplateSummary } from '@/lib/canvas-templates'
-import type { DesignDoc, DesignNode, DesignPage, ShapeNode } from '@/lib/design-doc'
+import type { DesignDoc, DesignNode, DesignPage } from '@/lib/design-doc'
 import { renderDesignCanvas } from '@/lib/design-browser'
 import { clonePage } from '@/lib/design-operations'
 import { newImageNode, newShapeNode, newTextNode, type NewShape, type NewText } from '@/lib/design-nodes'
 import { prepareLayerUpload } from '@/lib/layer-canvas'
 import { layerImageUrl } from '@/lib/layer-doc'
+import { isCutout, slotFill } from '@/lib/template-photos'
 import { STARTER_CATEGORIES, STARTER_TEMPLATES, starterFormatOf, starterPage } from '@/lib/starter-templates'
 import { getCanvasTemplateAction, listCanvasTemplatesAction } from '../canvas-template-actions'
 import { logoLayerAssetAction, uploadLayerImageAction } from '../layer-actions'
@@ -145,7 +146,7 @@ function UploadsPanel({ page, selected, onInsertNode, onEdit, onError }: Props) 
   const input = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
   /** A photo slot that is selected gets the upload as its fill, so the layout is kept; otherwise a new image layer. */
-  const slot = selected?.type === 'shape' && selected.kind === 'rect' && selected.data?.carousely?.role === 'photo' ? selected as ShapeNode : null
+  const slot = selected?.type === 'shape' && selected.kind === 'rect' && (selected.data?.carousely?.role === 'photo' || isCutout(selected)) ? selected : null
   async function upload(file: File) {
     setBusy(true)
     try {
@@ -156,7 +157,7 @@ function UploadsPanel({ page, selected, onInsertNode, onEdit, onError }: Props) 
       form.set('height', String(prepared.height))
       const result = await uploadLayerImageAction(form)
       if ('error' in result) { onError(result.error); return }
-      if (slot) onEdit(slot.id, { fill: { type: 'image', assetId: result.assetId, fit: 'cover' } })
+      if (slot) onEdit(slot.id, { fill: slotFill(slot, result.assetId) })
       else onInsertNode(newImageNode(page, result, crypto.randomUUID(), file.name.slice(0, 80) || 'Gambar', 'upload'), t('upload'))
     } catch { onError(t('loadFailed')) }
     finally { setBusy(false) }
