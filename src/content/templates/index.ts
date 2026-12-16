@@ -38,7 +38,7 @@ export const TEMPLATE_SETS: readonly TemplateSet[] = [
     name: { id: 'Kabar terkini', en: 'Latest news' },
     description: { id: 'Foto memudar ke latar, label kategori dan kartu judul putih. Cocok untuk info dan pengumuman.', en: 'Photo fading into the background with a tag and a white headline card. For news and announcements.' } },
   { slug: 'sorot-malam', category: 'cover', doc: sorotMalam as DesignDoc,
-    photos: { '5810692e-87a8-4e6e-b9df-e8b209ca1a13': 'foto-biji', '31d79ecf-8150-4d0e-9120-cc7f31e51a49': 'foto-sangrai' },
+    photos: { '5810692e-87a8-4e6e-b9df-e8b209ca1a13': 'foto-biji', '31d79ecf-8150-4d0e-9120-cc7f31e51a49': 'foto-sangrai', 'b1d53a0e-6c1f-4d0b-9f0c-5a7c2f6e8d14': 'foto-v60' },
     name: { id: 'Sorot malam', en: 'Night spotlight' },
     description: { id: 'Foto penuh bernuansa gelap dengan aksen amber dan judul serif. Kesan sinematik untuk cerita.', en: 'Full dark photo with amber accents and a serif headline. Cinematic, for stories.' } },
   { slug: 'label-tegas', category: 'content', doc: labelTegas as DesignDoc,

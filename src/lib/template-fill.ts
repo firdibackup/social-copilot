@@ -114,12 +114,28 @@ export function planTemplateFill(doc: DesignDoc, slideCount: number, owner: Fill
   return { pages, slots, fixed }
 }
 
-/** The box's words replaced, one paragraph per line, in the style of its first run and paragraph. */
+/** `text` cut at the space nearest its middle, so a two-line design keeps its second line. */
+function halves(text: string): string[] {
+  const middle = text.length / 2
+  const cut = [...text.matchAll(/\s+/g)].map(match => match.index).sort((a, b) => Math.abs(a - middle) - Math.abs(b - middle))[0]
+  return cut === undefined ? [text] : [text.slice(0, cut), text.slice(cut).trimStart()]
+}
+
+/**
+ * The box's words replaced, one paragraph per line, in the styles the box was designed with: a heading whose last line
+ * is set apart (another colour or face) keeps that emphasis on its last line, and a one-line answer is cut in two for it.
+ */
 function setText(node: TextNode, text: string): TextNode {
-  const first = node.content[0]
-  const run = first?.runs[0]
-  if (!first || !run) return node
-  return { ...node, content: text.split('\n').map(line => ({ runs: [{ text: line, style: structuredClone(run.style) }], style: { ...first.style } })) }
+  const designed = node.content.flatMap(paragraph => paragraph.runs[0] ? [{ run: paragraph.runs[0].style, style: paragraph.style }] : [])
+  if (designed.length === 0) return node
+  const emphasis = designed[designed.length - 1]
+  const emphasised = designed.length > 1 && JSON.stringify(emphasis.run) !== JSON.stringify(designed[0].run)
+  // Lines of two sizes ("Rp" over the price) are two things, not one sentence to cut.
+  const lines = emphasised && !text.includes('\n') && emphasis.run.fontSize === designed[0].run.fontSize ? halves(text) : text.split('\n')
+  return { ...node, content: lines.map((line, index) => {
+    const { run, style } = emphasised && lines.length > 1 && index === lines.length - 1 ? emphasis : designed[0]
+    return { runs: [{ text: line, style: structuredClone(run) }], style: { ...style } }
+  }) }
 }
 
 /**

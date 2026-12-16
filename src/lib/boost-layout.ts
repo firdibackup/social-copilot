@@ -22,14 +22,18 @@ function without(nodes: DesignNode[], ids: ReadonlySet<string>): DesignNode[] {
 
 /**
  * `page` as a text card: the photo slots `slotIds` taken out, a shape that starts inside a slot and runs below it
- * (the panel under the photo) grown to the slot's top, and every node but the page-wide ones and the footers moved
- * as one block to the middle of the space above the footers.
+ * (the panel under the photo) grown to the slot's top, the shade that only darkened the photo for the words taken out
+ * too, and every node but the page-wide ones and the footers moved as one block to the middle of the space above the
+ * footers.
  */
 export function textCardPage(page: DesignPage, slotIds: readonly string[]): DesignPage {
   const ids = new Set(slotIds)
   const slots = page.children.filter(node => ids.has(node.id)).map(boxOf)
   if (slots.length === 0) return page
-  const grown = without(page.children, ids).map(node => {
+  const inside = (box: Box) => slots.some(slot => box.y >= slot.y && box.y + box.height <= slot.y + slot.height && box.width >= slot.width)
+  const shade = (node: DesignNode) => node.type === 'shape' && node.fill.type === 'gradient'
+    && node.fill.stops.some(stop => stop.color.srgb.a === 0) && inside(boxOf(node))
+  const grown = without(page.children, ids).filter(node => !shade(node)).map(node => {
     if (node.type !== 'shape') return node
     const box = boxOf(node)
     const slot = slots.find(rect => box.y >= rect.y && box.y < rect.y + rect.height && box.y + box.height > rect.y + rect.height)
@@ -62,13 +66,15 @@ const base = (name: string, x: number, y: number, width: number, height: number)
   size: { width, height },
 })
 
+// Counted wide (≈0.62 em a character, as template-fill's labels are) so the words never wrap.
+const badgeWidth = (text: string) => Math.ceil(Array.from(text).length * BADGE_FONT * 0.62) + BADGE_PAD * 2
+
 /**
  * A small dark pill with white words on top of `page`, at (x, y): "Foto: <kredit>" on a news photo. 24 px, the
  * smallest text Carousely puts on a slide. `fontFamily` is the page's own.
  */
 export function addBadge(page: DesignPage, text: string, x: number, y: number, fontFamily = 'Inter'): DesignPage {
-  // Counted wide (≈0.62 em a character, as template-fill's labels are) so the words never wrap.
-  const width = Math.min(page.width - x - BADGE_PAD, Math.ceil(Array.from(text).length * BADGE_FONT * 0.62) + BADGE_PAD * 2)
+  const width = Math.min(page.width - x - BADGE_PAD, badgeWidth(text))
   const pill: ShapeNode = { ...base(`Latar ${text}`, x, y, width, BADGE_HEIGHT), type: 'shape', kind: 'rect',
     cornerRadius: BADGE_HEIGHT / 2, fill: { type: 'solid', color: SHADE } }
   const words: TextNode = {
@@ -83,13 +89,15 @@ export function addBadge(page: DesignPage, text: string, x: number, y: number, f
 
 /**
  * The story's source on the closing slide ("Sumber: detikcom · 15 Desember 2026"), as a pill just above its footer
- * (the call-to-action pill, the handle) and in line with its words.
+ * (the call-to-action pill, the handle) and in line with its words: centred where they all are, else at their left edge.
  */
 export function addSourceLine(page: DesignPage, text: string, fontFamily?: string): DesignPage {
   const footers = page.children.map(boxOf).filter(box => box.y >= page.height / 2 && box.y + box.height >= page.height - EDGE)
   const above = Math.min(page.height - EDGE, ...footers.map(box => box.y))
   const words = page.children.filter(node => node.type === 'text')
-  const x = words.length ? Math.min(...words.map(node => node.transform.x)) : 72
+  const centred = words.length > 0 && words.every(node => node.content.every(line => line.style.align === 'center'))
+  const x = centred ? Math.max(BADGE_PAD, Math.round((page.width - badgeWidth(text)) / 2))
+    : words.length ? Math.min(...words.map(node => node.transform.x)) : 72
   return addBadge(page, text, x, above - BADGE_HEIGHT - 24, fontFamily)
 }
 

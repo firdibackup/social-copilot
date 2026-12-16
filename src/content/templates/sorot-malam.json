@@ -24,6 +24,65 @@
    },
    "children": [
     {
+     "id": "c4a8f1e2-5d37-4b96-8e0a-73f2d9b1c650",
+     "name": "Cahaya",
+     "transform": {
+      "x": 250,
+      "y": -650,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 1500,
+      "height": 1500
+     },
+     "opacity": 1,
+     "type": "shape",
+     "kind": "rect",
+     "cornerRadius": 0,
+     "fill": {
+      "type": "gradient",
+      "kind": "radial",
+      "angle": -90,
+      "stops": [
+       {
+        "offset": 0,
+        "color": {
+         "srgb": {
+          "r": 0.949,
+          "g": 0.7686,
+          "b": 0.4275,
+          "a": 0.3
+         }
+        }
+       },
+       {
+        "offset": 0.3,
+        "color": {
+         "srgb": {
+          "r": 0.949,
+          "g": 0.7686,
+          "b": 0.4275,
+          "a": 0.13
+         }
+        }
+       },
+       {
+        "offset": 0.7,
+        "color": {
+         "srgb": {
+          "r": 0.949,
+          "g": 0.7686,
+          "b": 0.4275,
+          "a": 0
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
      "id": "5810692e-87a8-4e6e-b9df-e8b209ca1a13",
      "name": "Foto utama",
      "transform": {
@@ -593,6 +652,65 @@
    },
    "children": [
     {
+     "id": "a9d35b70-2e14-4c8f-b6a1-0c5e8f7d4213",
+     "name": "Cahaya",
+     "transform": {
+      "x": 250,
+      "y": -650,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 1500,
+      "height": 1500
+     },
+     "opacity": 1,
+     "type": "shape",
+     "kind": "rect",
+     "cornerRadius": 0,
+     "fill": {
+      "type": "gradient",
+      "kind": "radial",
+      "angle": -90,
+      "stops": [
+       {
+        "offset": 0,
+        "color": {
+         "srgb": {
+          "r": 0.949,
+          "g": 0.7686,
+          "b": 0.4275,
+          "a": 0.3
+         }
+        }
+       },
+       {
+        "offset": 0.3,
+        "color": {
+         "srgb": {
+          "r": 0.949,
+          "g": 0.7686,
+          "b": 0.4275,
+          "a": 0.13
+         }
+        }
+       },
+       {
+        "offset": 0.7,
+        "color": {
+         "srgb": {
+          "r": 0.949,
+          "g": 0.7686,
+          "b": 0.4275,
+          "a": 0
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
      "id": "31d79ecf-8150-4d0e-9120-cc7f31e51a49",
      "name": "Foto poin",
      "transform": {
@@ -709,7 +827,7 @@
      "name": "Judul poin",
      "transform": {
       "x": 72,
-      "y": 780,
+      "y": 760,
       "scaleX": 1,
       "scaleY": 1,
       "rotation": 0
@@ -814,7 +932,7 @@
      "name": "Isi poin",
      "transform": {
       "x": 72,
-      "y": 1030,
+      "y": 1010,
       "scaleX": 1,
       "scaleY": 1,
       "rotation": 0
@@ -977,19 +1095,19 @@
      "id": "aea000d1-7824-4529-b73e-428ec83a6982",
      "name": "Cahaya",
      "transform": {
-      "x": 140,
-      "y": 260,
+      "x": 250,
+      "y": -650,
       "scaleX": 1,
       "scaleY": 1,
       "rotation": 0
      },
      "size": {
-      "width": 800,
-      "height": 800
+      "width": 1500,
+      "height": 1500
      },
      "opacity": 1,
      "type": "shape",
-     "kind": "ellipse",
+     "kind": "rect",
      "cornerRadius": 0,
      "fill": {
       "type": "gradient",
@@ -1003,12 +1121,23 @@
           "r": 0.949,
           "g": 0.7686,
           "b": 0.4275,
-          "a": 0.32
+          "a": 0.3
          }
         }
        },
        {
-        "offset": 1,
+        "offset": 0.3,
+        "color": {
+         "srgb": {
+          "r": 0.949,
+          "g": 0.7686,
+          "b": 0.4275,
+          "a": 0.13
+         }
+        }
+       },
+       {
+        "offset": 0.7,
         "color": {
          "srgb": {
           "r": 0.949,
@@ -1022,27 +1151,137 @@
      }
     },
     {
-     "id": "042ffe59-5bdb-4e7d-a91f-ce59b282ec91",
-     "name": "Pertanyaan",
+     "id": "b1d53a0e-6c1f-4d0b-9f0c-5a7c2f6e8d14",
+     "name": "Foto penutup",
      "transform": {
-      "x": 96,
-      "y": 430,
+      "x": 0,
+      "y": 0,
       "scaleX": 1,
       "scaleY": 1,
       "rotation": 0
      },
      "size": {
-      "width": 888,
-      "height": 300
+      "width": 1080,
+      "height": 1350
+     },
+     "opacity": 1,
+     "type": "shape",
+     "kind": "rect",
+     "cornerRadius": 0,
+     "fill": {
+      "type": "gradient",
+      "kind": "linear",
+      "angle": 45,
+      "stops": [
+       {
+        "offset": 0,
+        "color": {
+         "srgb": {
+          "r": 0.2902,
+          "g": 0.2902,
+          "b": 0.3216,
+          "a": 1
+         }
+        }
+       },
+       {
+        "offset": 1,
+        "color": {
+         "srgb": {
+          "r": 0.149,
+          "g": 0.149,
+          "b": 0.1725,
+          "a": 1
+         }
+        }
+       }
+      ]
+     },
+     "data": {
+      "carousely": {
+       "role": "photo"
+      }
+     }
+    },
+    {
+     "id": "0f4b7c52-3a9e-4e57-8d26-c1e0a95b7f38",
+     "name": "Bayangan bawah",
+     "transform": {
+      "x": 0,
+      "y": 320,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 1080,
+      "height": 1030
+     },
+     "opacity": 1,
+     "type": "shape",
+     "kind": "rect",
+     "cornerRadius": 0,
+     "fill": {
+      "type": "gradient",
+      "kind": "linear",
+      "angle": 90,
+      "stops": [
+       {
+        "offset": 0,
+        "color": {
+         "srgb": {
+          "r": 0.0902,
+          "g": 0.0941,
+          "b": 0.1529,
+          "a": 0
+         }
+        }
+       },
+       {
+        "offset": 0.36,
+        "color": {
+         "srgb": {
+          "r": 0.0902,
+          "g": 0.0941,
+          "b": 0.1529,
+          "a": 0.78
+         }
+        }
+       },
+       {
+        "offset": 1,
+        "color": {
+         "srgb": {
+          "r": 0.0902,
+          "g": 0.0941,
+          "b": 0.1529,
+          "a": 0.97
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "id": "7e2a6d91-84c3-4b1f-a5d7-2b90f3c6e845",
+     "name": "Label",
+     "transform": {
+      "x": 72,
+      "y": 684,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 936,
+      "height": 44
      },
      "opacity": 1,
      "data": {
       "carousely": {
        "field": {
         "kind": "text",
-        "mode": "ai",
-        "prompt": "Pertanyaan penutup yang mengajak komentar.",
-        "length": "short"
+        "mode": "static"
        },
        "role": "lainnya"
       }
@@ -1050,8 +1289,81 @@
      "type": "text",
      "box": {
       "mode": "fixed",
-      "width": 888,
-      "height": 300,
+      "width": 936,
+      "height": 44,
+      "autoFit": {
+       "enabled": false,
+       "min": 24,
+       "max": 30
+      },
+      "verticalAlign": "top"
+     },
+     "content": [
+      {
+       "runs": [
+        {
+         "text": "GILIRAN KAMU",
+         "style": {
+          "fontFamily": "Inter",
+          "fontStyle": "Regular",
+          "fontSize": 30,
+          "axes": {
+           "wght": 700
+          },
+          "fill": {
+           "type": "solid",
+           "color": {
+            "srgb": {
+             "r": 0.949,
+             "g": 0.7686,
+             "b": 0.4275,
+             "a": 1.0
+            }
+           }
+          },
+          "letterSpacing": 12
+         }
+        }
+       ],
+       "style": {
+        "align": "left",
+        "direction": "auto",
+        "lineHeight": 1.25
+       }
+      }
+     ]
+    },
+    {
+     "id": "042ffe59-5bdb-4e7d-a91f-ce59b282ec91",
+     "name": "Pertanyaan",
+     "transform": {
+      "x": 72,
+      "y": 746,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 936,
+      "height": 230
+     },
+     "opacity": 1,
+     "data": {
+      "carousely": {
+       "field": {
+        "kind": "text",
+        "mode": "ai",
+        "prompt": "Pertanyaan penutup yang mengajak komentar, 2 baris dipisah baris baru: baris 2 adalah penekanan.",
+        "length": "medium"
+       },
+       "role": "lainnya"
+      }
+     },
+     "type": "text",
+     "box": {
+      "mode": "fixed",
+      "width": 936,
+      "height": 230,
       "autoFit": {
        "enabled": true,
        "min": 53,
@@ -1087,7 +1399,7 @@
         }
        ],
        "style": {
-        "align": "center",
+        "align": "left",
         "direction": "auto",
         "lineHeight": 1.04
        }
@@ -1119,7 +1431,7 @@
         }
        ],
        "style": {
-        "align": "center",
+        "align": "left",
         "direction": "auto",
         "lineHeight": 1.04
        }
@@ -1130,8 +1442,8 @@
      "id": "dde62ced-235e-41a2-87fe-e3f133bd5321",
      "name": "Ajakan (latar)",
      "transform": {
-      "x": 310,
-      "y": 800,
+      "x": 72,
+      "y": 1006,
       "scaleX": 1,
       "scaleY": 1,
       "rotation": 0
@@ -1160,8 +1472,8 @@
      "id": "368868ef-ab0a-4b06-9784-e049d129cb81",
      "name": "Ajakan",
      "transform": {
-      "x": 310,
-      "y": 800,
+      "x": 72,
+      "y": 1006,
       "scaleX": 1,
       "scaleY": 1,
       "rotation": 0
@@ -1230,7 +1542,7 @@
      "id": "d60f7c2c-3c1a-4293-a627-ce9bbf33893f",
      "name": "Akun",
      "transform": {
-      "x": 330,
+      "x": 72,
       "y": 1258,
       "scaleX": 1,
       "scaleY": 1,
@@ -1289,7 +1601,7 @@
         }
        ],
        "style": {
-        "align": "center",
+        "align": "left",
         "direction": "auto",
         "lineHeight": 1.25
        }
