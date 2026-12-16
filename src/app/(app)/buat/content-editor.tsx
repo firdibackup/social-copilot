@@ -189,6 +189,7 @@ export function ContentEditor({
 }: ContentEditorProps) {
   const t = useTranslations('editor.contentEditor')
   const designText = useTranslations('editor.design')
+  const kindText = useTranslations('editor.templates.kinds')
   const densityText = useTranslations('editor.density')
   const layerText = useTranslations('editor.layerEditor')
   const locale = useLocale()
@@ -305,7 +306,7 @@ export function ContentEditor({
   const scriptError = read && 'error' in read ? read.error : null
   // In Template mode the AI picks the length of a script it still has to write: at most this many slides.
   const newSlides = script?.script.length ?? (templateMode ? AUTO_SLIDES.max : slideCount)
-  const pickTemplate = (choice: typeof design) => boost && choice.slug === AUTO_TEMPLATE
+  const pickTemplate = (choice: typeof design) => boost && choice.slug === AUTO_TEMPLATE && !choice.kind
     ? templateSet(BOOST_TEMPLATE)!
     : chosenTemplate(choice, shape, idea?.title ?? draft.text, lastTemplate, hasAttachment)
   const template = pickTemplate(design)
@@ -813,7 +814,7 @@ export function ContentEditor({
           ))}
         </select>
       </label>
-      <AcuanChip label={designText('chip')} summary={design.mode === 'ai' ? `${designText('ai.label')} · ${acuanSummary}` : designText('chipTemplate', { name: design.slug === AUTO_TEMPLATE ? designText('auto') : template.name[locale === 'en' ? 'en' : 'id'] })} className="lg:hidden" tour="desain" summaryTour={design.mode === 'template' ? 'desain-template' : undefined}>{designPanel}</AcuanChip>
+      <AcuanChip label={designText('chip')} summary={design.mode === 'ai' ? `${designText('ai.label')} · ${acuanSummary}` : designText('chipTemplate', { name: design.slug === AUTO_TEMPLATE ? (design.kind ? `${designText('auto')} · ${kindText(design.kind)}` : designText('auto')) : template.name[locale === 'en' ? 'en' : 'id'] })} className="lg:hidden" tour="desain" summaryTour={design.mode === 'template' ? 'desain-template' : undefined}>{designPanel}</AcuanChip>
       <label
         data-tour="kepadatan"
         className={CHIP}

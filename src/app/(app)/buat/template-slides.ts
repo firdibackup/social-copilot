@@ -49,7 +49,7 @@ async function uploadPhotos(set: TemplateSet, pages: number[]): Promise<{ photos
 /** "Mulai kosong": one white page of the slide's size, as a set with no photos. */
 export function blankSet(width: number, height: number): TemplateSet {
   const id = crypto.randomUUID()
-  return { slug: 'kosong', name: { id: 'Kosong', en: 'Blank' }, description: { id: '', en: '' }, category: 'cover', photos: {},
+  return { slug: 'kosong', name: { id: 'Kosong', en: 'Blank' }, description: { id: '', en: '' }, kinds: [], photos: {},
     doc: { format: 'carousely.design', schemaVersion: 1, id, title: '', unit: 'px', dpi: 96, assets: [], fonts: [], meta: {},
       pages: [{ id: crypto.randomUUID(), name: '', width, height, background: { type: 'solid', color: { srgb: { r: 1, g: 1, b: 1, a: 1 } } }, children: [] }] } }
 }

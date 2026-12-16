@@ -1,5 +1,5 @@
 import { designAssetIds, walkNodes, type DesignDoc } from '@/lib/design-doc'
-import type { StarterCategory } from '@/lib/starter-templates'
+import type { TemplateKind } from '@/lib/template-pick'
 import kabarTerkini from './kabar-terkini.json'
 import sorotMalam from './sorot-malam.json'
 import labelTegas from './label-tegas.json'
@@ -27,49 +27,50 @@ export interface TemplateSet {
   slug: string
   name: { id: string; en: string }
   description: { id: string; en: string }
-  category: StarterCategory
+  /** What the set is for, its best use first; the pickers filter by it. */
+  kinds: readonly TemplateKind[]
   doc: DesignDoc
   photos: Readonly<Record<string, DemoPhoto>>
 }
 
 export const TEMPLATE_SETS: readonly TemplateSet[] = [
-  { slug: 'kabar-terkini', category: 'content', doc: kabarTerkini as DesignDoc,
+  { slug: 'kabar-terkini', kinds: ['berita'], doc: kabarTerkini as DesignDoc,
     photos: { '89dfb89a-d2d5-4da0-a1c0-ac7e24a2c886': 'foto-jendela', '0a21001d-8e77-4fa1-82a1-6f46e9b04f32': 'foto-aren', 'def6c040-7cb2-4d31-845f-6b016bb8458b': 'foto-pagi' },
     name: { id: 'Kabar terkini', en: 'Latest news' },
     description: { id: 'Foto memudar ke latar, label kategori dan kartu judul putih. Cocok untuk info dan pengumuman.', en: 'Photo fading into the background with a tag and a white headline card. For news and announcements.' } },
-  { slug: 'sorot-malam', category: 'cover', doc: sorotMalam as DesignDoc,
+  { slug: 'sorot-malam', kinds: ['berita', 'cerita'], doc: sorotMalam as DesignDoc,
     photos: { '5810692e-87a8-4e6e-b9df-e8b209ca1a13': 'foto-biji', '31d79ecf-8150-4d0e-9120-cc7f31e51a49': 'foto-sangrai', 'b1d53a0e-6c1f-4d0b-9f0c-5a7c2f6e8d14': 'foto-v60' },
     name: { id: 'Sorot malam', en: 'Night spotlight' },
     description: { id: 'Foto penuh bernuansa gelap dengan aksen amber dan judul serif. Kesan sinematik untuk cerita.', en: 'Full dark photo with amber accents and a serif headline. Cinematic, for stories.' } },
-  { slug: 'label-tegas', category: 'content', doc: labelTegas as DesignDoc,
+  { slug: 'label-tegas', kinds: ['promo'], doc: labelTegas as DesignDoc,
     photos: { 'fff6e836-1006-4226-b294-86711edc76fc': 'foto-eskopi', '0cfb68d5-ea1e-40b8-a423-4e96e3ac986f': 'foto-loyang', '7756c106-938b-44e9-8084-f2cf05ad0594': 'foto-cheers' },
     name: { id: 'Label tegas', en: 'Bold label' },
     description: { id: 'Foto penuh dengan label oranye yang tegas. Cocok untuk promo dan pengumuman cepat.', en: 'Full photo with bold orange labels. Made for promos and quick announcements.' } },
-  { slug: 'editorial-serif', category: 'content', doc: editorialSerif as DesignDoc,
+  { slug: 'editorial-serif', kinds: ['cerita', 'kutipan'], doc: editorialSerif as DesignDoc,
     photos: { 'acc079ff-9e28-4992-836c-28e8774b92c2': 'foto-sarapan' },
     name: { id: 'Editorial serif', en: 'Editorial serif' },
     description: { id: 'Gaya majalah: serif elegan, banyak ruang putih, satu foto yang memudar.', en: 'Magazine style: elegant serif, generous white space and one fading photo.' } },
-  { slug: 'kartu-kaca', category: 'cover', doc: kartuKaca as DesignDoc,
+  { slug: 'kartu-kaca', kinds: ['tips', 'data'], doc: kartuKaca as DesignDoc,
     photos: { '7dbd6ca1-5e5d-4e63-a465-d8717c17b99c': 'foto-interior', 'e5b75547-c3d6-4326-96ed-a10a4e2c7d16': 'foto-kerja', '95bdb2de-f85c-4c83-93f6-f94cee63b893': 'foto-interior', '73ae4c94-e855-499b-b064-0888157a114a': 'foto-pagi', '57cafa07-8aae-48e4-803c-9f529852e9eb': 'foto-interior' },
     name: { id: 'Kartu kaca', en: 'Glass card' },
     description: { id: 'Latar foto yang di-blur dengan kartu kaca buram di atasnya. Lembut dan modern.', en: 'Blurred photo background with a frosted glass card on top. Soft and modern.' } },
-  { slug: 'kutipan-tokoh', category: 'quote', doc: kutipanTokoh as DesignDoc,
+  { slug: 'kutipan-tokoh', kinds: ['kutipan'], doc: kutipanTokoh as DesignDoc,
     photos: { 'e73bc4ac-fcac-429b-8169-a416de326d94': 'foto-pemilik' },
     name: { id: 'Kutipan tokoh', en: 'Featured quote' },
     description: { id: 'Kutipan besar bernuansa terakota, nama dan foto kecil. Untuk testimoni asli atau kata pemilik.', en: 'Large terracotta quote with a name and small photo. For real testimonials or owner words.' } },
-  { slug: 'angka-bicara', category: 'data', doc: angkaBicara as DesignDoc,
+  { slug: 'angka-bicara', kinds: ['data'], doc: angkaBicara as DesignDoc,
     photos: {},
     name: { id: 'Angka bicara', en: 'Numbers talk' },
     description: { id: 'Angka besar sebagai pusat perhatian, tanpa foto. Untuk data, hasil, dan pencapaian.', en: 'One big number as the focal point, no photo. For data, results and milestones.' } },
-  { slug: 'foto-belah', category: 'content', doc: fotoBelah as DesignDoc,
+  { slug: 'foto-belah', kinds: ['tips', 'cerita'], doc: fotoBelah as DesignDoc,
     photos: { 'ef6d0dec-738c-444f-8a96-b595017c5bf1': 'foto-jendela', 'eff54d52-4322-4600-ae9e-8a1e464803a2': 'foto-oat', 'e0f3aa7b-34f4-4d5e-a67f-1a5ce0e37e71': 'foto-pemilik' },
     name: { id: 'Foto belah', en: 'Split photo' },
     description: { id: 'Halaman dibelah foto dan teks, krem dan hijau zaitun. Rapi untuk panduan langkah demi langkah.', en: 'Page split between photo and text in cream and olive. Tidy for step-by-step guides.' } },
-  { slug: 'daftar-rapi', category: 'content', doc: daftarRapi as DesignDoc,
+  { slug: 'daftar-rapi', kinds: ['tips'], doc: daftarRapi as DesignDoc,
     photos: { 'a6de35ae-42a4-4d1a-9c2c-22e1870c9d45': 'foto-v60' },
     name: { id: 'Daftar rapi', en: 'Neat list' },
     description: { id: 'Hitam-putih dengan satu aksen biru, nomor langkah besar. Cepat dipakai untuk tips dan checklist.', en: 'Black and white with one blue accent and big step numbers. Quick for tips and checklists.' } },
-  { slug: 'etalase-produk', category: 'promo', doc: etalaseProduk as DesignDoc,
+  { slug: 'etalase-produk', kinds: ['promo'], doc: etalaseProduk as DesignDoc,
     photos: { '745f1b34-e84c-43f3-a7e4-3b7daf99c3ac': 'foto-botol', '017fe698-6045-417c-91b9-0a61aa45c285': 'foto-aren' },
     name: { id: 'Etalase produk', en: 'Product showcase' },
     description: { id: 'Foto produk memudar ke kuning hangat, lencana harga oranye, penutup ajakan pesan.', en: 'Product photo fading into warm yellow, an orange price badge and an order close.' } },
