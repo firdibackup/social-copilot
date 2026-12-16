@@ -274,7 +274,7 @@
     "moments": "No sales moments coming up soon.",
     "saved": "No saved ideas yet. Ideas you Boost or make on the Create page show up here."
   },
-  "note": "Headlines come from the original outlets, and the ideas on the cards are written by AI. When you press Create, AI reads the article, rewrites it and credits the source. The article's main photo goes on the cover with its credit when it may be used, with its background extended by AI. The other slides use labelled AI illustrations.",
+  "note": "Headlines come from the original outlets, and the ideas on the cards are written by AI. When you press Create, AI reads the article, rewrites it and credits the source. The article's main photo goes on the cover with its credit when it may be used, with its background extended by AI. The other slides use AI illustrations.",
   "errors": {
     "missing": "This idea is no longer on the list. Reload the page.",
     "locked": "This idea needs a Lite subscription.",

@@ -54,7 +54,7 @@ export const COMPOSITION: Record<SlotShape, string> = {
 /**
  * A Boost FYP slide's picture: `scene` is what planVisuals chose for this slide from the story, `mood` the light all
  * slides of the carousel share. Never the event itself: a news carousel must not show made-up people or scenes that
- * pass for what happened (CEO decision of 15 Dec 2026), and the slide says "Ilustrasi AI" on it.
+ * pass for what happened (CEO decision of 15 Dec 2026). The slide carries no AI label (owner, 16 Dec 2026).
  */
 export function boostIllustrationPrompt(topic: string, slide: Pick<ScriptSlide, 'title' | 'body'>,
   { scene = '', mood = '', shape = 'wide' }: { scene?: string; mood?: string; shape?: SlotShape } = {}): string {

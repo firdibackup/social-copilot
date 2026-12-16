@@ -26,6 +26,21 @@ describe('textCardPage', () => {
     expect(after.Akun).toBe(before.Akun)
   })
 
+  it('takes the shade out with a full-page photo and keeps the glow behind it', () => {
+    const doc = templateSet('sorot-malam')!.doc
+    doc.pages.forEach((page, index) => {
+      const card = textCardPage(page, photoSlotIds(doc, index))
+      const names = card.children.map(node => node.name)
+      expect(names).toContain('Cahaya')
+      expect(names.filter(name => name.startsWith('Bayangan') || name.startsWith('Foto'))).toEqual([])
+    })
+    // Heading and body move as one block.
+    const before = ys(doc.pages[1])
+    const after = ys(textCardPage(doc.pages[1], photoSlotIds(doc, 1)))
+    expect(after['Judul poin']).toBeLessThan(before['Judul poin'])
+    expect(after['Isi poin'] - after['Judul poin']).toBe(before['Isi poin'] - before['Judul poin'])
+  })
+
   it('leaves a page without photo slots as it is', () => {
     const page = set.doc.pages[1]
     expect(textCardPage(page, [])).toBe(page)
@@ -59,6 +74,20 @@ describe('addSourceLine', () => {
     const line = page.children.at(-1)!
     // The "Ikuti" pill starts at y 1196; the words start at x 72.
     expect(line.transform).toMatchObject({ x: 72, y: 1196 - 40 - 24 })
+  })
+
+  it('centres it on a closing slide whose words are all centred', () => {
+    const page = addSourceLine(templateSet('label-tegas')!.doc.pages[2], 'Sumber: detikPop · 16 Desember 2026')
+    const line = page.children.at(-1)!
+    expect(Math.abs(line.transform.x * 2 + line.size.width - page.width)).toBeLessThanOrEqual(1)
+  })
+
+  it('stays clear of the call to action on the Sorot malam closing slide', () => {
+    const closing = templateSet('sorot-malam')!.doc.pages[2]
+    const line = addSourceLine(closing, 'Sumber: detikPop · 16 Desember 2026').children.at(-1)!
+    const action = closing.children.find(node => node.name === 'Ajakan')!
+    expect(line.transform.x).toBe(72)
+    expect(line.transform.y - (action.transform.y + action.size.height)).toBeGreaterThanOrEqual(32)
   })
 })
 

@@ -77,6 +77,21 @@ describe('planTemplateFill + applyTemplateFill', () => {
     expect(node.content[1].runs[0].style).toEqual(set.doc.pages[1].children.flatMap(n => n.type === 'text' && n.id === node.id ? [n.content[0].runs[0].style] : [])[0])
     expect(texts(filled)).toContain('Geser →')
   })
+
+  it('keeps the last line of a two-style heading set apart, and cuts a one-line answer in two for it', () => {
+    const set = templateSet('sorot-malam')!
+    const plan = planTemplateFill(set.doc, 3, owner)
+    const slot = plan.slots.find(item => item.slide === 3)!
+    const lines = (answer: string) => {
+      const page = applyTemplateFill(set.doc, plan, { [slot.key]: answer }).pages[2]
+      const node = walkNodes(page.children).find((item): item is TextNode => item.type === 'text' && item.id === slot.key.split(':')[1])!
+      return node.content.map(line => [line.runs[0].text, line.runs[0].style.fontFamily])
+    }
+    expect(lines('Mau nonton nggak?')).toEqual([['Mau nonton', 'Plus Jakarta Sans'], ['nggak?', 'Playfair Display']])
+    expect(lines('Tim maraton\natau dicicil?')).toEqual([['Tim maraton', 'Plus Jakarta Sans'], ['atau dicicil?', 'Playfair Display']])
+    expect(lines('Satu\ndua\ntiga?').map(line => line[1])).toEqual(['Plus Jakarta Sans', 'Plus Jakarta Sans', 'Playfair Display'])
+    expect(lines('Setuju?')).toEqual([['Setuju?', 'Plus Jakarta Sans']])
+  })
 })
 
 describe('scriptFallback', () => {

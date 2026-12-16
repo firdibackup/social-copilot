@@ -56,7 +56,7 @@ export async function storeCover(owner: { userId: string; accountId: string }, i
 export interface BoostCover {
   image: Buffer
   from: 'artikel' | 'commons' | 'ai'
-  /** What the cover prints on its photo; null for a picture that is AI's alone ("Ilustrasi AI"). */
+  /** What the cover prints on its photo; null for a picture that is AI's alone. */
   label: string | null
   /** Who took the Commons photos and under what licence, for the caption. */
   credit: string
