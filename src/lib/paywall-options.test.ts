@@ -34,7 +34,7 @@ describe('paywallOffer', () => {
 })
 
 describe('paywallReason', () => {
-  const fresh = { contentLimit: 2, contentUsed: 0, chatUsed: 0, revisionUsed: 0, connected: false }
+  const fresh = { contentLimit: 1, contentUsed: 0, chatUsed: 0, revisionUsed: 0, connected: false }
 
   it('keeps what the caller knows', () => {
     expect(paywallReason('chat', { ...fresh, contentUsed: 2 })).toBe('chat')

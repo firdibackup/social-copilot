@@ -79,16 +79,16 @@ export const AI_ELEMENT_UNITS = 2
 /**
  * The free trial of a user who has never paid or whose period ended. Nothing in it ever resets.
  *
- * Content: TRIAL_CONTENTS new AI carousels at once and one more after the Instagram login, of at most
+ * Content: TRIAL_CONTENTS new AI carousel at once and one more after the Instagram login, of at most
  * TRIAL_MAX_SLIDES slides. Each is TRIAL_TASKS.content trial credits; the database decides the allowance
  * (trial_content_allowance, reserve_trial_credits), so every caller charges the same.
  */
-export const TRIAL_CONTENTS = 2
-export const TRIAL_CONTENTS_CONNECTED = 3
+export const TRIAL_CONTENTS = 1
+export const TRIAL_CONTENTS_CONNECTED = 2
 export const TRIAL_MAX_SLIDES = 5
 
 /** Mimo messages a user without a paid period may send, in total. */
-export const TRIAL_CHAT_MESSAGES = 10
+export const TRIAL_CHAT_MESSAGES = 5
 
 /**
  * What the trial covers at a fixed price: a new AI carousel (its images ride on it, as for a paid post), and
