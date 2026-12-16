@@ -8,6 +8,7 @@ import { renderDesignCanvas } from '@/lib/design-browser'
 import type { DesignDoc } from '@/lib/design-doc'
 import { applyBrandColors, type BrandTint } from '@/lib/template-brand'
 import { ownerText, type FillOwner } from '@/lib/template-fill'
+import { TEMPLATE_KINDS, type TemplateKind } from '@/lib/template-pick'
 import { familyOf } from './layer-editor-canvas'
 import { templateSlidesAction } from './template-actions'
 import { previewImageUrl, setPreview, templateSlides } from './template-slides'
@@ -94,6 +95,21 @@ export function TemplateCover({ doc, name, onRemove }: { doc: DesignDoc; name: s
 const ROUND_BUTTON =
   'flex size-8 items-center justify-center rounded-full bg-white/95 text-ink shadow-[0_1px_3px_-1px_rgba(0,0,0,0.3)] transition-transform hover:scale-105'
 
+/** "Berita · Cerita": what a set is for. */
+export const kindNames = (set: TemplateSet, t: (kind: TemplateKind) => string) => set.kinds.map(kind => t(kind)).join(' · ')
+
+/** The kinds of template as chips, Semua first. */
+export function KindFilter({ value, onChange, disabled }: { value: TemplateKind | null; onChange: (kind: TemplateKind | null) => void; disabled: boolean }) {
+  const t = useTranslations('editor.templates')
+  return <div role="group" aria-label={t('kindsLabel')} className="flex flex-wrap gap-1.5">
+    {[null, ...TEMPLATE_KINDS].map(kind => <button key={kind ?? 'semua'} type="button" aria-pressed={value === kind} disabled={disabled} onClick={() => onChange(kind)}
+      className={`min-h-9 pointer-coarse:min-h-11 rounded-full border px-3 text-xs font-medium transition-colors disabled:opacity-60 ${
+        value === kind ? 'border-accent bg-accent text-white' : 'border-hairline bg-white text-ink enabled:hover:bg-zinc-50'}`}>
+      {kind ? t(`kinds.${kind}`) : t('kindsAll')}
+    </button>)}
+  </div>
+}
+
 /**
  * The template sets as cards; a set opens to its pages. Picking a page uses that page, "Pakai semua" every page.
  * `many` false offers single pages only (replacing one slide). `room` caps how many pages may be added at once.
@@ -111,7 +127,9 @@ export function TemplateSets({ disabled, many, room, onUse, wide = false, brand 
   const grid = wide ? 'grid-cols-2 sm:grid-cols-4 lg:grid-cols-5' : 'grid-cols-2'
   const t = useTranslations('editor.templates')
   const locale = useLocale() === 'en' ? 'en' : 'id'
+  const tk = useTranslations('editor.templates.kinds')
   const [open, setOpen] = useState<TemplateSet | null>(null)
+  const [kind, setKind] = useState<TemplateKind | null>(null)
   if (open) {
     const preview = brandedPreview(open, brand)
     const all = open.doc.pages.map((_, index) => index)
@@ -136,15 +154,19 @@ export function TemplateSets({ disabled, many, room, onUse, wide = false, brand 
       </div>
     </div>
   }
-  return <div className={`grid min-w-0 gap-3 ${grid}`}>
-    {TEMPLATE_SETS.map(set => <button key={set.slug} type="button" disabled={disabled} onClick={() => setOpen(set)}
-      className="group min-w-0 text-left disabled:cursor-not-allowed disabled:opacity-60">
-      <span className="block rounded-lg transition-shadow group-hover:shadow-[0_0_0_2px_var(--color-accent)] group-focus-visible:shadow-[0_0_0_2px_var(--color-accent)]">
-        <TemplateThumb doc={brandedPreview(set, brand)} index={0} width={200} />
-      </span>
-      <span className="mt-1 block truncate text-xs font-medium text-ink">{set.name[locale]}</span>
-      <span className="block text-[11px] text-ink-muted">{t('slides', { count: set.doc.pages.length })}</span>
-    </button>)}
+  return <div className="min-w-0 space-y-3">
+    <KindFilter value={kind} onChange={setKind} disabled={disabled} />
+    <div className={`grid gap-3 ${grid}`}>
+      {TEMPLATE_SETS.filter(set => !kind || set.kinds.includes(kind)).map(set => <button key={set.slug} type="button" disabled={disabled} onClick={() => setOpen(set)}
+        className="group min-w-0 text-left disabled:cursor-not-allowed disabled:opacity-60">
+        <span className="block rounded-lg transition-shadow group-hover:shadow-[0_0_0_2px_var(--color-accent)] group-focus-visible:shadow-[0_0_0_2px_var(--color-accent)]">
+          <TemplateThumb doc={brandedPreview(set, brand)} index={0} width={200} />
+        </span>
+        <span className="mt-1 block truncate text-xs font-medium text-ink">{set.name[locale]}</span>
+        <span className="block truncate text-[11px] text-ink-muted">{kindNames(set, tk)}</span>
+        <span className="block text-[11px] text-ink-muted">{t('slides', { count: set.doc.pages.length })}</span>
+      </button>)}
+    </div>
   </div>
 }
 

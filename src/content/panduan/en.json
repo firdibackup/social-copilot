@@ -510,7 +510,7 @@
       },
       {
         "title": "Pick a design",
-        "body": "In the **Design** panel, choose **Carousely template** (uses less quota, good to start with) or **AI design** (every slide drawn from scratch). Not sure? Leave it on **Let AI pick**. With AI design you can set the reference, see the article *Choose a reference on the Create page*.",
+        "body": "In the **Design** panel, choose **Carousely template** (uses less quota, good to start with) or **AI design** (every slide drawn from scratch). You can filter templates by **type**: News, Tips, Promo & product, Numbers & data, Quotes or Stories. Not sure? Leave it on **Let AI pick**; once you pick a type, AI chooses within it. With AI design you can set the reference, see the article *Choose a reference on the Create page*.",
         "image": "cari-ide-dan-skrip/5.png",
         "alt": "Design reference panel highlighted"
       },

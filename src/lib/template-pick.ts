@@ -20,6 +20,26 @@ export const SHAPE_SETS: Readonly<Record<IdeaShape, readonly [string, string]>> 
   kilas: ['foto-belah', 'sorot-malam'],
 }
 
+/** The kinds the owner picks from (Berita, Tips…), in the order shown, each with the idea shapes it covers, its usual one first. */
+export const KIND_SHAPES = {
+  berita: ['berita'],
+  tips: ['langkah'],
+  promo: ['promo', 'produk'],
+  data: ['data'],
+  kutipan: ['kutipan'],
+  cerita: ['cerita', 'ucapan', 'kilas'],
+} as const satisfies Record<string, readonly IdeaShape[]>
+export type TemplateKind = keyof typeof KIND_SHAPES
+export const TEMPLATE_KINDS = Object.keys(KIND_SHAPES) as TemplateKind[]
+export const isTemplateKind = (value: unknown): value is TemplateKind => (TEMPLATE_KINDS as readonly unknown[]).includes(value)
+
+/** The shape Biar AI pilih designs for: the idea's own, unless the owner picked a kind that doesn't cover it. */
+export function shapeInKind(shape: IdeaShape, kind: TemplateKind | null): IdeaShape {
+  if (!kind) return shape
+  const shapes: readonly IdeaShape[] = KIND_SHAPES[kind]
+  return shapes.includes(shape) ? shape : shapes[0]
+}
+
 // Design's DETEKSI rules, the title first (its "angle"), then the brief and script (its "ringkasan").
 const LIST = /^\s*(\d+|dua|tiga|empat|lima|enam|tujuh|delapan|sembilan|sepuluh|two|three|four|five|six|seven)\s+(cara|tips?|langkah|alasan|hal|ide|trik|kesalahan|rekomendasi|ways?|steps?|reasons?|ideas?|mistakes?)\b/i
 const PROMO = /\b(promo|diskon|gratis|potongan|cashback|paket|bundling|flash ?sale|discount|free|sale)\b/i

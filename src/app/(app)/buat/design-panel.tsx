@@ -6,9 +6,9 @@ import Link from 'next/link'
 import { useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { TEMPLATE_SETS, templateSet, type TemplateSet } from '@/content/templates'
 import { TEMPLATE_COLOR_ROLES, type BrandTint } from '@/lib/template-brand'
-import { ideaShape, SHAPE_SETS, type IdeaShape } from '@/lib/template-pick'
+import { ideaShape, isTemplateKind, SHAPE_SETS, shapeInKind, type IdeaShape, type TemplateKind } from '@/lib/template-pick'
 import { coverTakesPhoto } from '@/lib/template-photos'
-import { brandedPreview, TemplateThumb } from './template-picker'
+import { brandedPreview, KindFilter, kindNames, TemplateThumb } from './template-picker'
 import type { FillOwner } from '@/lib/template-fill'
 
 /** How Buat draws a new carousel: a Carousely template filled from the script, or slides drawn by the AI. */
@@ -20,6 +20,8 @@ export interface DesignChoice {
   mode: DesignMode
   /** A set's slug, or AUTO_TEMPLATE. */
   slug: string
+  /** Only templates of this kind, also for AUTO_TEMPLATE; null for every kind. */
+  kind: TemplateKind | null
   /** Keep the set's own colours instead of the brand's. */
   original: boolean
 }
@@ -57,9 +59,9 @@ function parseChoice(raw: string | null): DesignChoice {
   try {
     const value = JSON.parse(raw ?? 'null')
     const slug = typeof value?.slug === 'string' && (value.slug === AUTO_TEMPLATE || templateSet(value.slug)) ? value.slug : AUTO_TEMPLATE
-    return { mode: value?.mode === 'ai' ? 'ai' : 'template', slug, original: value?.original === true }
+    return { mode: value?.mode === 'ai' ? 'ai' : 'template', slug, kind: isTemplateKind(value?.kind) ? value.kind : null, original: value?.original === true }
   } catch {
-    return { mode: 'template', slug: AUTO_TEMPLATE, original: false }
+    return { mode: 'template', slug: AUTO_TEMPLATE, kind: null, original: false }
   }
 }
 
@@ -88,7 +90,11 @@ export function useEditorDesign(boostId: string | undefined): [DesignChoice, (pa
   return [design, change]
 }
 export const boostChoice = (stored: DesignChoice, changed: Partial<DesignChoice> = {}): DesignChoice =>
-  ({ ...stored, mode: 'template', slug: AUTO_TEMPLATE, ...changed })
+  ({ ...stored, mode: 'template', slug: AUTO_TEMPLATE, kind: null, ...changed })
+
+/** Picking a kind keeps a chosen set of that kind; any other gives way to Biar AI pilih within the kind. */
+export const kindPatch = (choice: DesignChoice, kind: TemplateKind | null): Partial<DesignChoice> =>
+  !kind || templateSet(choice.slug)?.kinds.includes(kind) ? { kind } : { kind, slug: AUTO_TEMPLATE }
 
 /** The set the account's last template draft used, so the next Biar AI pilih can take the other of the pair. */
 export function useLastTemplate(scope: string): string | null {
@@ -96,11 +102,11 @@ export function useLastTemplate(scope: string): string | null {
 }
 export const rememberTemplate = (scope: string, slug: string) => writeStored(lastKey(scope), slug)
 
-/** The set Buat uses: the owner's pick, or for Biar AI pilih the idea's shape (else the typed topic's), with room on its cover for an attached `photo`. */
+/** The set Buat uses: the owner's pick, or for Biar AI pilih the idea's shape (else the typed topic's), within the kind picked, with room on its cover for an attached `photo`. */
 export function chosenTemplate(choice: DesignChoice, shape: IdeaShape | null, topic: string, last: string | null, photo = false): TemplateSet {
   const picked = choice.slug === AUTO_TEMPLATE ? null : templateSet(choice.slug)
   if (picked) return picked
-  const [first, second] = SHAPE_SETS[shape ?? ideaShape({ title: topic })]
+  const [first, second] = SHAPE_SETS[shapeInKind(shape ?? ideaShape({ title: topic }), choice.kind)]
   const set = templateSet(last === first ? second : first) ?? TEMPLATE_SETS[0]
   if (!photo || coverTakesPhoto(set.doc)) return set
   return [first, second].map(templateSet).find((other) => other && coverTakesPhoto(other.doc)) ?? set
@@ -127,6 +133,7 @@ export function DesignPanel({ choice, onChange, tint, owner, suggested, acuan, d
   disabled: boolean
 }) {
   const t = useTranslations('editor.design')
+  const tk = useTranslations('editor.templates.kinds')
   const locale = useLocale() === 'en' ? 'en' : 'id'
   const shown = choice.original ? null : tint
   // Without brand colours every template already keeps its own.
@@ -197,7 +204,10 @@ export function DesignPanel({ choice, onChange, tint, owner, suggested, acuan, d
               </p>
             )}
           </div>
-          <p className="text-xs font-semibold text-ink">{t('pick')}</p>
+          <div className="space-y-2">
+            <p className="text-xs font-semibold text-ink">{t('pick')}</p>
+            <KindFilter value={choice.kind} onChange={(kind) => onChange(kindPatch(choice, kind))} disabled={disabled} />
+          </div>
           <div className="grid grid-cols-2 gap-3">
             <button data-tour="desain-template" type="button" disabled={disabled} aria-pressed={choice.slug === AUTO_TEMPLATE} onClick={() => onChange({ slug: AUTO_TEMPLATE })} className={CARD}>
               <span className={`${RING(choice.slug === AUTO_TEMPLATE)} flex aspect-[4/5] flex-col justify-end gap-1 bg-gradient-to-br from-accent to-accent-deep p-3 text-white`}>
@@ -208,15 +218,17 @@ export function DesignPanel({ choice, onChange, tint, owner, suggested, acuan, d
                 <span className="text-[11px] leading-snug text-white/85">{t('autoNow', { name: suggested.name[locale] })}</span>
               </span>
               {choice.slug === AUTO_TEMPLATE && <Picked label={t('picked')} />}
-              <span className="mt-1 block truncate text-xs text-ink-muted">{t('autoLabel')}</span>
+              <span className="mt-1 block truncate text-xs font-medium text-ink">{t('autoLabel')}</span>
+              <span className="block truncate text-[11px] text-ink-muted">{choice.kind ? tk(choice.kind) : t('autoAny')}</span>
             </button>
-            {TEMPLATE_SETS.map((set) => (
+            {TEMPLATE_SETS.filter((set) => !choice.kind || set.kinds.includes(choice.kind)).map((set) => (
               <button key={set.slug} type="button" disabled={disabled} aria-pressed={choice.slug === set.slug} onClick={() => onChange({ slug: set.slug })} className={CARD}>
                 <span className={RING(choice.slug === set.slug)}>
                   <TemplateThumb doc={brandedPreview(set, { tint: shown, owner })} index={0} width={160} />
                 </span>
                 {choice.slug === set.slug && <Picked label={t('picked')} />}
-                <span className="mt-1 block truncate text-xs text-ink-muted">{set.name[locale]}</span>
+                <span className="mt-1 block truncate text-xs font-medium text-ink">{set.name[locale]}</span>
+                <span className="block truncate text-[11px] text-ink-muted">{kindNames(set, tk)}</span>
               </button>
             ))}
           </div>

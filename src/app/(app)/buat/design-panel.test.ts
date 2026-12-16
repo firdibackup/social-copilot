@@ -1,14 +1,16 @@
 import { describe, expect, it, vi } from 'vitest'
-import { AUTO_TEMPLATE, boostChoice, chosenTemplate, type DesignChoice } from './design-panel'
+import { AUTO_TEMPLATE, boostChoice, chosenTemplate, kindPatch, type DesignChoice } from './design-panel'
+import { TEMPLATE_SETS } from '@/content/templates'
+import { KIND_SHAPES, SHAPE_SETS, TEMPLATE_KINDS } from '@/lib/template-pick'
 
 vi.mock('./template-picker', () => ({ brandedPreview: vi.fn(), TemplateThumb: vi.fn() }))
 
-const AI: DesignChoice = { mode: 'ai', slug: 'label-tegas', original: true }
-const AUTO: DesignChoice = { mode: 'template', slug: AUTO_TEMPLATE, original: false }
+const AI: DesignChoice = { mode: 'ai', slug: 'label-tegas', kind: 'promo', original: true }
+const AUTO: DesignChoice = { mode: 'template', slug: AUTO_TEMPLATE, kind: null, original: false }
 
 describe('boostChoice', () => {
   it("opens a story as a template picked by AI and keeps the owner's stored choice as it was", () => {
-    expect(boostChoice(AI)).toEqual({ mode: 'template', slug: AUTO_TEMPLATE, original: true })
+    expect(boostChoice(AI)).toEqual({ mode: 'template', slug: AUTO_TEMPLATE, kind: null, original: true })
     expect(AI.mode).toBe('ai')
   })
 
@@ -27,5 +29,29 @@ describe('chosenTemplate with an attached image', () => {
 
   it("never changes the owner's own pick", () => {
     expect(chosenTemplate({ ...AUTO, slug: 'angka-bicara' }, 'data', '', null, true).slug).toBe('angka-bicara')
+  })
+})
+
+describe('template kinds', () => {
+  it('has at least two sets per kind, and every pair Biar AI pilih can use there is of that kind', () => {
+    for (const kind of TEMPLATE_KINDS) {
+      const slugs = TEMPLATE_SETS.filter((set) => set.kinds.includes(kind)).map((set) => set.slug)
+      expect(slugs.length, kind).toBeGreaterThan(1)
+      for (const shape of KIND_SHAPES[kind]) expect(slugs, kind).toEqual(expect.arrayContaining([...SHAPE_SETS[shape]]))
+    }
+  })
+
+  it('keeps Biar AI pilih within the kind, whatever the idea looks like', () => {
+    expect(chosenTemplate({ ...AUTO, kind: 'promo' }, 'berita', '', null).slug).toBe('label-tegas')
+    expect(chosenTemplate({ ...AUTO, kind: 'promo' }, 'berita', '', 'label-tegas').slug).toBe('etalase-produk')
+    expect(chosenTemplate({ ...AUTO, kind: 'cerita' }, 'kilas', '', null).slug).toBe('foto-belah')
+    expect(chosenTemplate({ ...AUTO, kind: 'data' }, null, '3 cara seduh kopi', null).slug).toBe('angka-bicara')
+  })
+
+  it('drops a chosen set only when the new kind does not have it', () => {
+    const picked = { ...AUTO, slug: 'sorot-malam' }
+    expect(kindPatch(picked, 'berita')).toEqual({ kind: 'berita' })
+    expect(kindPatch(picked, 'promo')).toEqual({ kind: 'promo', slug: AUTO_TEMPLATE })
+    expect(kindPatch(picked, null)).toEqual({ kind: null })
   })
 })

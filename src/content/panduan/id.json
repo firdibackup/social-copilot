@@ -510,7 +510,7 @@
       },
       {
         "title": "Pilih desain",
-        "body": "Di panel **Desain**, pilih **Template Carousely** (hemat kuota, cocok untuk mulai) atau **Desain AI** (tiap slide digambar dari nol). Bingung? Biarkan di **Biar AI pilih**. Untuk Desain AI, kamu bisa menentukan acuannya, lihat artikel *Memilih Acuan di halaman Buat*.",
+        "body": "Di panel **Desain**, pilih **Template Carousely** (hemat kuota, cocok untuk mulai) atau **Desain AI** (tiap slide digambar dari nol). Template bisa disaring menurut **jenis**: Berita, Tips, Promo & produk, Angka & data, Kutipan, atau Cerita. Bingung? Biarkan di **Biar AI pilih**; kalau jenisnya sudah kamu pilih, AI memilih dari jenis itu saja. Untuk Desain AI, kamu bisa menentukan acuannya, lihat artikel *Memilih Acuan di halaman Buat*.",
         "image": "cari-ide-dan-skrip/5.png",
         "alt": "Panel Acuan desain ditandai"
       },
