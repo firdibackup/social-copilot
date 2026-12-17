@@ -214,6 +214,31 @@ export function ownerText(doc: DesignDoc, owner: FillOwner): DesignDoc {
   return { ...doc, pages: doc.pages.map(page => ({ ...page, children: swap(page.children) })) }
 }
 
+/** A set's sample logo that shows its trade (a house on griya-hijau); other sets' logos are plain shapes. */
+const TRADE_LOGO = /^Logo: rumah$/
+
+/** `doc` with a trade's sample logo replaced by the owner's initial, in the same colour and place. */
+export function brandMark(doc: DesignDoc, owner: FillOwner): DesignDoc {
+  const initial = (owner.brand.match(/[\p{L}\p{N}]/u) ?? owner.handle.match(/[\p{L}\p{N}]/u))?.[0].toUpperCase()
+  if (!initial) return doc
+  return { ...doc, pages: doc.pages.map(page => {
+    const style = textNodes(page)[0]?.content[0]?.runs[0]?.style
+    return { ...page, children: page.children.map((node): DesignPage['children'][number] => {
+      if (!style || node.type !== 'shape' || !TRADE_LOGO.test(node.name ?? '')) return node
+      const size = Math.round(Math.max(node.size.width, node.size.height) * 1.2)
+      const box = { width: size * 2, height: Math.round(size * 1.2) }
+      return {
+        id: node.id, name: 'Logo: inisial', type: 'text', opacity: node.opacity,
+        transform: { ...node.transform, x: node.transform.x + (node.size.width - box.width) / 2, y: node.transform.y + (node.size.height - box.height) / 2 },
+        size: box, data: { carousely: { field: { kind: 'text', mode: 'static' } } },
+        box: { mode: 'fixed', ...box, autoFit: { enabled: false, min: size, max: size }, verticalAlign: 'middle' },
+        content: [{ runs: [{ text: initial, style: { ...structuredClone(style), fontSize: size, fontStyle: 'Regular', axes: { wght: 800 }, letterSpacing: 0, fill: structuredClone(node.fill) } }],
+          style: { align: 'center', direction: 'auto', lineHeight: 1.2 } }],
+      }
+    }) }
+  }) }
+}
+
 /**
  * Ganti template on one slide: page `pageIndex` of `doc` as a one-page doc carrying the slide's own words. Each block
  * (biggest first, slideTextBlocks, with the role of the template box it came from when known) goes into a box of the

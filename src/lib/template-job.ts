@@ -29,7 +29,8 @@ import { clip, type ScriptSlide } from './script-options'
 import { deleteUnused, finishAutoLayers } from './slide-layers'
 import { db, unwrap } from './supabase'
 import { applyBrandColors, brandTint } from './template-brand'
-import { applyTemplateFill, creditSource, planTemplateFill } from './template-fill'
+import { elementPicturePrompt, elementSpots, makeElement, placeElements, planElements, type ElementChoice, type ElementSpot, type MadeElement } from './template-elements'
+import { applyTemplateFill, brandMark, creditSource, planTemplateFill, type FillOwner } from './template-fill'
 import { fillTemplateText, TEMPLATE_CAPTION_MAX } from './template-fill-ai'
 import { isCutout, photoSlotIds, pickSlotPhotos, placePagePhotos } from './template-photos'
 import { AUTO_SLIDES, newsSource } from './template-pick'
@@ -38,6 +39,8 @@ import { renderTemplatePages, type RenderedSlide } from './template-render'
 
 /** At most this many AI pictures are drawn at once for one post. */
 const PHOTO_SLOTS = 4
+/** The elements' planner reads this much of a Boost story; the script says the rest. */
+const ELEMENT_STORY_MAX = 1500
 /** What the image model is asked for, by the slot's shape; the slot crops it. */
 const SHAPE_SIZES: Record<SlotShape, string> = { wide: '1536x1024', square: '1024x1024', tall: '1088x1360' }
 
@@ -57,15 +60,18 @@ async function storeAttached(job: ContentJob, dataUrl: string, locale: 'id' | 'e
   return asset.id
 }
 
-/** The set's own see-through pictures per page, stored as layer pictures of this post; one used twice is stored once. */
-async function storeCutouts(job: ContentJob, set: TemplateSet, pages: readonly number[], locale: 'id' | 'en'): Promise<Record<string, string>[]> {
+/**
+ * The set's own see-through pictures per page, but for those a new element replaced (`replaced`), stored as layer
+ * pictures of this post; one used twice is stored once.
+ */
+async function storeCutouts(job: ContentJob, set: TemplateSet, pages: readonly number[], replaced: ReadonlySet<string>, locale: 'id' | 'en'): Promise<Record<string, string>[]> {
   const stored = new Map<string, string>()
   const placed: Record<string, string>[] = []
-  for (const page of pages) {
+  for (const [index, page] of pages.entries()) {
     const pictures: Record<string, string> = {}
     for (const { id } of walkNodes(set.doc.pages[page].children).filter(isCutout)) {
       const photo = set.photos[id]
-      if (!photo) continue
+      if (!photo || replaced.has(`${index}:${id}`)) continue
       if (!stored.has(photo)) {
         const bytes = await readFile(join(process.cwd(), 'public', demoPhotoUrl(photo)))
         const { width, height } = await sharp(bytes).metadata()
@@ -78,6 +84,17 @@ async function storeCutouts(job: ContentJob, set: TemplateSet, pages: readonly n
     placed.push(pictures)
   }
   return placed
+}
+
+/** The picture for one element of the template, stored; null when none could be made, and the element is left out. */
+async function storeElement(job: ContentJob, spot: ElementSpot, choice: ElementChoice, sensitive: boolean, taken: Set<string>, topic: string, accent: string | null, signal: AbortSignal, locale: 'id' | 'en'): Promise<{ from: 'ai' | 'emoji'; assetId: string; width: number; height: number } | null> {
+  const made = await makeElement(spot, choice, sensitive, taken,
+    (shape, reference) => drawPicture(job, { prompt: elementPicturePrompt(choice.object, topic, shape, accent), size: SHAPE_SIZES[shape], images: [reference] }, 'template_element', signal),
+    signal, (error) => console.error('[template] elemen gagal dibuat:', describeError(error)))
+  if (!made) return null
+  const asset = await createAsset(job.user_id, new Blob([new Uint8Array(made.png)], { type: 'image/png' }), made.width, made.height,
+    { accountId: job.account_id, origin: made.from === 'ai' ? 'ai' : 'upload', layer: true, locale })
+  return { from: made.from, assetId: asset.id, width: made.width, height: made.height }
 }
 
 async function drawSlotPhoto(job: ContentJob, prompt: string, shape: SlotShape, signal: AbortSignal, locale: 'id' | 'en'): Promise<string> {
@@ -123,7 +140,8 @@ async function saveSlides(job: ContentJob, caption: string, slides: RenderedSlid
 /**
  * A Template Carousely post, made in the worker so the owner may leave: the idea's script (written first when it
  * has none), the template's text boxes and caption by one charged AI request, the owner's Aset photos where they fit,
- * AI photos for the other slots (not for news: those wait for an official photo), the image attached in Buat on the
+ * AI photos for the other slots (not for news: those wait for an official photo), elements that fit the content in
+ * place of the template's own (template-elements), the image attached in Buat on the
  * cover, the brand's colours, then every
  * page drawn and saved as editable slides of the job's draft.
  *
@@ -182,7 +200,8 @@ export async function processTemplateJob(job: ContentJob): Promise<void> {
     }
     await watch.check()
 
-    const plan = planTemplateFill(set.doc, script.length, { handle: connection?.username ?? '', brand: brand?.name ?? '', website: kit.websiteUrl })
+    const owner: FillOwner = { handle: connection?.username ?? '', brand: brand?.name ?? '', website: kit.websiteUrl }
+    const plan = planTemplateFill(set.doc, script.length, owner)
     const scriptText = `${idea.title}\n${script.map(slide => `${slide.title}\n${slide.body}`).join('\n')}`
     // Boost's pictures show the story: an Aset photo that merely shares a word with it would change what it is about.
     const own: ReturnType<typeof pickSlotPhotos> = boostSource ? plan.pages.map(() => ({}))
@@ -204,30 +223,50 @@ export async function processTemplateJob(job: ContentJob): Promise<void> {
       })
       await watch.check()
     }
+    // The template's pictures without a background: the ones that don't fit this content are replaced.
+    const spots = request.aiPhotos ? await elementSpots(set, plan.pages) : []
+    // A Boost slide's photo shows the news by itself: the sample element on top of it goes, and nothing replaces it.
+    const asked = boostSource ? spots.filter(spot => !spot.overPhoto) : spots
     // What the pictures show: asked apart from the script, without the brand (boost-visual). Part of the post's price.
-    const visuals = boostSource && (request.aiPhotos || coverNode)
-      ? await runLogged(job.user_id, 'content_slide', { purpose: 'boost_visual', postId: job.post_id },
+    const planningVisuals = boostSource && (request.aiPhotos || coverNode)
+      ? runLogged(job.user_id, 'content_slide', { purpose: 'boost_visual', postId: job.post_id },
         () => planVisuals(boostSource.story, script!, newsPhoto, watch!.signal), { model: writerModel() }).catch((error) => {
         if (watch!.signal.aborted) throw error
         console.error('[boost] rencana gambar gagal, pakai isi slide:', describeError(error))
         return null
       })
       : null
+    const planningElements = asked.length
+      ? runLogged(job.user_id, 'content_slide', { purpose: 'template_elements', postId: job.post_id },
+        () => planElements({ title: idea.title, story: boostSource ? clip(boostSource.story.article || boostSource.story.summary, ELEMENT_STORY_MAX) : undefined }, script!, set, asked, watch!.signal), { model: writerModel() }).catch((error) => {
+        if (watch!.signal.aborted) throw error
+        console.error('[template] rencana elemen gagal:', describeError(error))
+        return null
+      })
+      : null
+    const [visuals, elements] = await Promise.all([planningVisuals, planningElements])
     await watch.check()
+    // Without an answer for it, an element stays the template's own, but not on a news story it has nothing to do with.
+    const changing = spots.flatMap((spot): { spot: ElementSpot; choice: ElementChoice | null }[] => {
+      const choice = elements?.choices[spot.key]
+      return choice ? (choice.keep ? [] : [{ spot, choice }]) : boostSource ? [{ spot, choice: null }] : []
+    })
+    const bigElements = changing.filter(({ spot, choice }) => spot.large && choice).length
     // A news story's slot waits for an official photo the owner uploads, never a made-up picture of the event. Boost's
     // slides take an illustration instead, labelled as AI.
     const wanted = request.aiPhotos && (!source || boostSource)
       ? plan.pages.flatMap((_, page) => photoSlotIds(set.doc, plan.pages[page]).filter(id => !(page === 0 && ownCover) && !own[page]?.[id]).map(id => ({ page, id })))
       : []
-    // With AI photos the post costs half a Desain AI post of its length; the script written above is part of that.
+    // With AI photos or elements the post costs half a Desain AI post of its length; the script written above is part of that.
     // A script written here has at most AUTO_SLIDES.max slides, the top of the price Buat showed.
     const scriptPaid = wroteScript ? rates.content_script : 0
-    const photoCost = wanted.length
+    const pictureCount = wanted.length + bigElements
+    const photoCost = pictureCount
       ? Math.max(rates.content, aiTemplateCost(script.length, rates) - scriptPaid)
       : undefined
-    const filled = plan.slots.length > 0 || wanted.length > 0
+    const filled = plan.slots.length > 0 || pictureCount > 0
     const written = filled
-      ? await fillTemplateText(job.user_id, { ideaId: idea.id, template: set.slug, photos: wanted.length }, script, plan.slots, brand, photoCost)
+      ? await fillTemplateText(job.user_id, { ideaId: idea.id, template: set.slug, photos: pictureCount }, script, plan.slots, brand, photoCost)
       : { texts: {}, caption: '' }
     const label = locale === 'en' ? 'Source' : 'Sumber'
     // Boost credits its story on the closing slide itself (boostBadges); other news on its last text box.
@@ -236,7 +275,7 @@ export async function processTemplateJob(job: ContentJob): Promise<void> {
       texts = boostScriptText(plan, texts, script)
       if (opinion > 0) texts = markOpinion(plan, texts, opinion + 1, locale === 'en' ? 'Our take' : 'Menurut kami', locale === 'en' ? 'Opinion' : 'Opini')
     }
-    let doc: DesignDoc = applyTemplateFill(set.doc, plan, texts)
+    let doc: DesignDoc = brandMark(applyTemplateFill(set.doc, plan, texts), owner)
     let caption = boostCaption || written.caption
     if (boostSource && !caption.includes(boostSource.story.url)) {
       caption = `${caption.trim()}\n\n${label}: ${boostSource.story.source} (${boostSource.story.url})`.trim().slice(0, TEMPLATE_CAPTION_MAX)
@@ -270,7 +309,6 @@ export async function processTemplateJob(job: ContentJob): Promise<void> {
       }
     })
     if (boostSource && coverNode) {
-      const owner = { userId: job.user_id, accountId: job.account_id }
       const slot = { width: coverNode.size.width, height: coverNode.size.height, top: Math.max(0, -coverNode.transform.y) }
       const draw = request.aiPhotos
         ? (prompt: string, images: string[], size: string) => drawPicture(job, { prompt, size, images }, 'boost_cover', watch!.signal)
@@ -278,9 +316,24 @@ export async function processTemplateJob(job: ContentJob): Promise<void> {
       pictures.unshift(async () => {
         const made = await makeBoostCover(boostSource, script![0], newsPhoto, visuals, slot, draw, locale, watch!.signal)
         if (!made) return
-        own[0] = { ...own[0], [coverNode.id]: await storeCover(owner, made.image, made.from === 'ai' ? 'ai' : 'upload', locale) }
+        own[0] = { ...own[0], [coverNode.id]: await storeCover({ userId: job.user_id, accountId: job.account_id }, made.image, made.from === 'ai' ? 'ai' : 'upload', locale) }
         if (made.from === 'ai') drawn.add(`0:${coverNode.id}`)
         cover = made
+      })
+    }
+    const tint = request.original ? null : brandTint(kit.colors ?? [])
+    const madeElements: MadeElement[] = []
+    const takenEmoji = new Set<string>()
+    let elementsByAi = 0
+    for (const { spot, choice } of changing) {
+      if (!choice) {
+        madeElements.push({ spot, object: '', picture: null })
+        continue
+      }
+      pictures.push(async () => {
+        const picture = await storeElement(job, spot, choice, elements!.sensitive, takenEmoji, idea.title, tint?.aksen ?? null, watch!.signal, locale)
+        if (picture?.from === 'ai') elementsByAi++
+        madeElements.push({ spot, object: choice.object, picture })
       })
     }
     for (let start = 0; start < pictures.length; start += PHOTO_SLOTS) {
@@ -290,6 +343,8 @@ export async function processTemplateJob(job: ContentJob): Promise<void> {
 
     const made = cover as BoostCover | null
     if (made?.credit) caption = withCredit(caption, made.credit)
+    const placedElements = placeElements(doc, madeElements)
+    doc = placedElements.doc
 
     if (boostSource) {
       // Boost: a slide whose every photo slot is still empty becomes a text card, not an empty "Tambah foto" frame.
@@ -300,10 +355,10 @@ export async function processTemplateJob(job: ContentJob): Promise<void> {
         return textCardPage(page, slots)
       }) }
     }
-    const tint = request.original ? null : brandTint(kit.colors ?? [])
-    // The template's own pictures come along whatever photos the owner has; only `own` counts as the post's photos.
-    const cutouts = await storeCutouts(job, set, plan.pages, locale)
-    const pagePictures = doc.pages.map((_, index) => ({ ...cutouts[index], ...own[index] }))
+    // The template's own elements that stay come along whatever photos the owner has; only `own` counts as the post's photos.
+    const replaced = new Set(madeElements.flatMap(({ spot }) => spot.ids.map(id => `${spot.page}:${id}`)))
+    const cutouts = await storeCutouts(job, set, plan.pages, replaced, locale)
+    const pagePictures = doc.pages.map((_, index) => ({ ...cutouts[index], ...placedElements.pictures[index], ...own[index] }))
     doc = placePagePhotos(tint ? applyBrandColors(doc, set.slug, tint).doc : doc, pagePictures)
     if (boostSource) {
       const sourceLine = `${label}: ${boostSource.story.source} · ${boostSource.story.date}`
@@ -333,8 +388,8 @@ export async function processTemplateJob(job: ContentJob): Promise<void> {
       postId: job.post_id, userId: job.user_id, mode: 'template', templateSlug: set.slug, pickedBy: request.pickedBy ?? null,
       brandColors: !request.original, source: postSource(idea, brief), trendIdeaId: idea.trendId ?? null,
       coverFrom,
-      photoAiIllustration: boostSource ? drawn.size : 0, slideCount: script.length,
-      photoAset: placed - drawn.size - (made && made.from !== 'ai' ? 1 : 0), photoAi: drawn.size, photoEmpty: empty,
+      photoAiIllustration: boostSource ? drawn.size + elementsByAi : 0, slideCount: script.length,
+      photoAset: placed - drawn.size - (made && made.from !== 'ai' ? 1 : 0), photoAi: drawn.size + elementsByAi, photoEmpty: empty,
       creditsShown: request.creditsShown ?? null, creditsCharged: scriptPaid + (filled ? (photoCost ?? rates.content) : 0),
     })
   } catch (error) {

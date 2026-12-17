@@ -64,14 +64,19 @@ export interface DrawnElement {
   log: { prompt: string; bytes: number; width: number; height: number }
 }
 
-/**
- * Draws `subject` and returns it cut out. Throws NoElementError when the model filled the frame instead of drawing
- * one object on green (nothing left after keying, or nothing keyed at all).
- */
+/** Draws `subject` and returns it cut out. */
 export async function drawElement(subject: string, signal?: AbortSignal): Promise<DrawnElement> {
   const prompt = elementPrompt(subject)
   const b64 = await generateImage({ prompt, size: IMAGE_FORMATS['1:1'].size, images: [] }, undefined, signal)
-  const { data, info } = await sharp(Buffer.from(b64, 'base64')).removeAlpha().raw().toBuffer({ resolveWithObject: true })
+  return keyElement(Buffer.from(b64, 'base64'), prompt)
+}
+
+/**
+ * The object of a picture drawn on the green screen, cut out. Throws NoElementError when the model filled the frame
+ * instead of drawing one object on green (nothing left after keying, or nothing keyed at all).
+ */
+export async function keyElement(image: Buffer, prompt: string): Promise<DrawnElement> {
+  const { data, info } = await sharp(image).removeAlpha().raw().toBuffer({ resolveWithObject: true })
   const keyed = chromaKey(new Uint8Array(data), info.width, info.height)
   const bounds = visibleBounds(keyed, info.width, info.height)
   // Nothing left, or the whole frame left: the green screen was not drawn.
