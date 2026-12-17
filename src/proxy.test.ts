@@ -35,6 +35,16 @@ afterEach(() => {
 })
 
 describe('proxy', () => {
+  it('blocks writes and OAuth while viewing a user, but allows the return control', async () => {
+    session.userId = 'admin'
+    session.email = 'owner@example.com'
+    const headers = { cookie: 'admin-view=signed-token' }
+    for (const [path, method] of [['/kalender', 'POST'], ['/api/generation/cancel', 'POST'], ['/api/auth/instagram/start', 'GET'], ['/auth/callback?code=x', 'GET']]) {
+      expect((await proxy(new NextRequest(`${ORIGIN}${path}`, { method, headers }))).status).toBe(403)
+    }
+    expect((await proxy(new NextRequest(`${ORIGIN}/api/admin/view`, { method: 'POST', headers }))).status).toBe(200)
+    expect((await proxy(new NextRequest(`${ORIGIN}/kalender`, { headers }))).status).toBe(200)
+  })
   it('serves the public landing page with or without a session', async () => {
     for (const userId of [null, 'user-1']) {
       session.userId = userId

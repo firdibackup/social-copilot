@@ -42,6 +42,12 @@ export async function proxy(request: NextRequest) {
 
 async function route(request: NextRequest): Promise<NextResponse> {
   const { pathname, search, searchParams } = request.nextUrl
+  // Keep a support visit read-only, including OAuth callbacks and Server Actions.
+  if (request.cookies.has('admin-view') && pathname !== '/api/admin/view' &&
+      (!['GET', 'HEAD'].includes(request.method) || pathname.startsWith('/api/auth/') || pathname === '/auth/callback' ||
+       (pathname === '/' && (searchParams.has('code') || searchParams.has('error'))))) {
+    return new NextResponse('Mode lihat pengguna hanya-baca. Kembali ke admin untuk melakukan perubahan.', { status: 403 })
+  }
   // The Meta app's redirect URI is the bare domain, so Instagram returns to `/`.
   // Handle OAuth before serving the public landing page.
   if (pathname === '/' && (searchParams.has('code') || searchParams.has('error'))) {

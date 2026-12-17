@@ -1,4 +1,12 @@
 {
+  "view": {
+    "title": "Akses sementara",
+    "description": "Lihat halaman dan aktivitas pengguna dalam mode hanya-baca selama 15 menit. Akses dicatat di log admin dan berlaku di semua tab browser ini.",
+    "start": "Lihat sebagai pengguna",
+    "active": "Melihat {email} · hanya-baca · maksimal 15 menit",
+    "expired": "Akses sementara berakhir. Tampilan kembali ke akun admin.",
+    "stop": "Kembali ke admin"
+  },
   "actions": {
     "couldnTSaveSettingsHaveYouRun": "Pengaturan gagal disimpan. Sudah menjalankan migrasi admin?",
     "settingsSavedTheyLlApplyToThe": "Pengaturan disimpan. Berlaku untuk permintaan AI berikutnya.",
@@ -282,6 +290,7 @@
     "imageModelTestResult": "Hasil tes model gambar"
   },
   "pengguna_page": {
+    "loginMethod": "Metode login",
     "loadingUsers": "Memuat pengguna…",
     "allUsers": "← Semua pengguna",
     "userAndTheirDataDeleted": "Pengguna dihapus beserta datanya.",

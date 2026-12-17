@@ -92,6 +92,7 @@ async function Users({ searchParams }: PenggunaPageProps) {
             <thead className="border-b border-zinc-100">
               <tr>
                 <th className={TH}>{t('pengguna_page.users')}</th>
+                <th className={TH}>{t('pengguna_page.loginMethod')}</th>
                 <th className={TH}>Instagram</th>
                 <th className={TH}>{t('pengguna_page.subscription')}</th>
                 <th className={TH}>{t('pengguna_page.creditsThisPeriod')}</th>
@@ -106,6 +107,9 @@ async function Users({ searchParams }: PenggunaPageProps) {
                       {user.email || t('pengguna_page.noEmail')}
                     </Link>
                     {user.bannedUntil && <span className="ml-2 rounded bg-red-50 px-1.5 py-0.5 text-xs text-red-700">{t('pengguna_page.blocked')}</span>}
+                  </td>
+                  <td className={`${TD} text-zinc-700`}>
+                    <span className="capitalize">{user.loginProviders.join(', ') || '–'}</span>
                   </td>
                   <td className={`${TD} text-zinc-700`}>
                     {user.instagram ? (

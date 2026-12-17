@@ -52,6 +52,7 @@ export async function UserDetail({ id }: { id: string }) {
         <dl className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
           <Fact label={t('pengguna_user_detail.joined')}>{formatDateTime(user.createdAt, locale)}</Fact>
           <Fact label={t('pengguna_user_detail.lastSignIn')}>{user.lastSignInAt ? formatDateTime(user.lastSignInAt, locale) : '–'}</Fact>
+          <Fact label={t('pengguna_page.loginMethod')}><span className="capitalize">{user.loginProviders.join(', ') || '–'}</span></Fact>
           <Fact label="Instagram">
             {user.instagram ? `@${user.instagram.username}${user.instagram.status === 'active' ? '' : t('pengguna_user_detail.reconnectNeeded')}` : '–'}
           </Fact>
@@ -75,6 +76,15 @@ export async function UserDetail({ id }: { id: string }) {
           </p>
         )}
       </section>
+
+      {!isSelf && <section className={CARD}>
+        <h2 className={CARD_TITLE}>{t('view.title')}</h2>
+        <p className="text-sm text-zinc-500">{t('view.description')}</p>
+        <form action="/api/admin/view" method="post">
+          <input type="hidden" name="userId" value={user.id} />
+          <button type="submit" className="min-h-11 rounded-lg bg-zinc-900 px-4 text-sm font-medium text-white">{t('view.start')}</button>
+        </form>
+      </section>}
 
       <UserActions
         userId={user.id}

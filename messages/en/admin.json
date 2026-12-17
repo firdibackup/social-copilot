@@ -1,4 +1,12 @@
 {
+  "view": {
+    "title": "Temporary access",
+    "description": "View this user's pages and activity in read-only mode for 15 minutes. Access is logged and applies to all tabs in this browser.",
+    "start": "View as user",
+    "active": "Viewing {email} · read-only · up to 15 minutes",
+    "expired": "Temporary access expired. Viewing your admin account again.",
+    "stop": "Return to admin"
+  },
   "actions": {
     "couldnTSaveSettingsHaveYouRun": "Couldn't save settings. Have you run the admin migration?",
     "settingsSavedTheyLlApplyToThe": "Settings saved. They'll apply to the next AI request.",
@@ -282,6 +290,7 @@
     "imageModelTestResult": "Image model test result"
   },
   "pengguna_page": {
+    "loginMethod": "Login method",
     "loadingUsers": "Loading users…",
     "allUsers": "← All users",
     "userAndTheirDataDeleted": "User and their data deleted.",

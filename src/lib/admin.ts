@@ -26,6 +26,7 @@ export class AdminError extends Error {
 export interface AdminUser {
   id: string
   email: string
+  loginProviders: string[]
   createdAt: Date
   lastSignInAt: Date | null
   /** Set while the account is blocked. */
@@ -169,6 +170,7 @@ function toAdminUser(
   return {
     id: user.id,
     email: user.email ?? '',
+    loginProviders: [...new Set((user.identities ?? []).map((identity) => identity.provider))],
     createdAt: new Date(user.created_at),
     lastSignInAt: toDate(user.last_sign_in_at),
     bannedUntil: bannedUntil(user, now),
@@ -512,21 +514,26 @@ export async function setBanned(admin: SessionUser, userId: string, banned: bool
 
 /** Every Storage object under `prefix`, folders included. */
 async function listObjects(bucket: string, prefix: string): Promise<string[]> {
-  const { data, error } = await db().storage.from(bucket).list(prefix, { limit: PAGE_SIZE })
-  if (error) throw new Error(`Supabase Storage: ${error.message}`)
   const paths: string[] = []
-  for (const item of data) {
-    const path = `${prefix}/${item.name}`
-    // Folders come back without an id.
-    if (item.id === null) paths.push(...(await listObjects(bucket, path)))
-    else paths.push(path)
+  for (let offset = 0; ; offset += PAGE_SIZE) {
+    const { data, error } = await db().storage.from(bucket).list(prefix, {
+      limit: PAGE_SIZE, offset, sortBy: { column: 'name', order: 'asc' },
+    })
+    if (error) throw new Error(`Supabase Storage: ${error.message}`)
+    for (const item of data) {
+      const path = `${prefix}/${item.name}`
+      // Folders come back without an id.
+      if (item.id === null) paths.push(...(await listObjects(bucket, path)))
+      else paths.push(path)
+    }
+    if (data.length < PAGE_SIZE) break
   }
   return paths
 }
 
 /**
- * Deletes the user and, through the cascades, all their rows. Their files go afterwards, best effort: the account is
- * what matters, and files left over are only storage. `confirmEmail` must match, so a slip of the hand can't do it.
+ * Remove files before Auth so a Storage failure keeps the account available for retry.
+ * `confirmEmail` must match, so a slip of the hand can't do it.
  */
 export async function deleteUser(admin: SessionUser, userId: string, confirmEmail: string): Promise<void> {
   const t = await getTranslations('admin')
@@ -536,16 +543,13 @@ export async function deleteUser(admin: SessionUser, userId: string, confirmEmai
   if (!user.email || confirmEmail.trim().toLowerCase() !== user.email.toLowerCase()) {
     throw new AdminError(t('admin.typeTheUserSExactEmailTo'))
   }
+  for (const bucket of STORAGE_BUCKETS) {
+    const paths = await listObjects(bucket, userId)
+    for (let offset = 0; offset < paths.length; offset += PAGE_SIZE) {
+      unwrap(await db().storage.from(bucket).remove(paths.slice(offset, offset + PAGE_SIZE)))
+    }
+  }
   const { error } = await db().auth.admin.deleteUser(userId)
   if (error) throw new Error(`Supabase Auth: ${error.message}`)
   await logAdminAction(admin, 'delete_user', targetOf(user))
-
-  for (const bucket of STORAGE_BUCKETS) {
-    try {
-      const paths = await listObjects(bucket, userId)
-      if (paths.length > 0) unwrap(await db().storage.from(bucket).remove(paths))
-    } catch (error) {
-      console.error(`[admin] file ${bucket} pengguna terhapus gagal dibersihkan:`, describeError(error))
-    }
-  }
 }

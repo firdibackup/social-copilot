@@ -8,6 +8,7 @@ import { IntlMessages } from "@/i18n/client-messages";
 import { DEFAULT_OG_IMAGE } from "@/lib/seo";
 import { siteUrl } from "@/lib/site";
 import "./globals.css";
+import { AdminViewBanner } from '@/components/admin-view-banner';
 
 /** The brand face, for headings only; body and UI text use the system (San Francisco) stack in globals.css. */
 const bricolage = Bricolage_Grotesque({
@@ -54,6 +55,7 @@ async function LocalizedDocument({ children }: Pick<LayoutProps<"/">, "children"
         <IntlMessages namespaces={['common', 'shell']}>
           {children}
           <DialogHost />
+          <Suspense fallback={null}><AdminViewBanner /></Suspense>
         </IntlMessages>
       </body>
     </html>

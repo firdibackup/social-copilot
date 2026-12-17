@@ -10,6 +10,8 @@ import { getConnectedAccountId } from './connection'
 import { env } from './env'
 import { describeError } from './errors'
 import { isOnboarded } from './onboarding'
+import { ADMIN_VIEW_COOKIE, verifyAdminView } from './admin-view-token'
+import { db } from './supabase'
 
 export interface SessionUser {
   id: string
@@ -37,13 +39,36 @@ export async function authClient() {
 }
 
 /** The signed-in user, or null. getClaims verifies the token; getSession would trust the cookie as it is. */
-export const currentUser = cache(async (): Promise<SessionUser | null> => {
+export const signedInUser = cache(async (): Promise<SessionUser | null> => {
   // Checking the token's expiry reads the clock, which Cache Components refuse during a prerender.
   await connection()
   const { data } = await (await authClient()).auth.getClaims()
   const claims = data?.claims
   if (!claims?.sub) return null
   return { id: claims.sub, email: typeof claims.email === 'string' ? claims.email : '' }
+})
+
+export const adminView = cache(async () => {
+  const token = (await cookies()).get(ADMIN_VIEW_COOKIE)?.value
+  if (!token) return null
+  const admin = await signedInUser()
+  if (!admin || !isAdmin(admin)) return null
+  const client = await authClient()
+  const [{ data: claims }, { data: live, error }] = await Promise.all([client.auth.getClaims(), client.auth.getUser()])
+  if (error || !live.user || live.user.id !== admin.id || !isAdmin({ id: live.user.id, email: live.user.email ?? '' })) return null
+  const sessionId = claims?.claims?.session_id
+  if (typeof sessionId !== 'string') return null
+  const value = verifyAdminView(token, env('SUPABASE_SERVICE_ROLE_KEY'), admin.id, sessionId)
+  if (!value) return null
+  const { data, error: targetError } = await db().auth.admin.getUserById(value.userId)
+  if (targetError || !data.user || data.user.deleted_at) return null
+  return { ...value, email: data.user.email ?? '' }
+})
+
+export const currentUser = cache(async (): Promise<SessionUser | null> => {
+  const view = await adminView()
+  if (view) return { id: view.userId, email: view.email }
+  return signedInUser()
 })
 
 /** The signed-in user's id. Every page and server action that touches data calls this, not only proxy.ts. */
@@ -62,7 +87,7 @@ export const isAdmin = (user: SessionUser) =>
  * that they exist.
  */
 export async function requireAdmin(): Promise<SessionUser> {
-  const user = await currentUser()
+  const user = await signedInUser()
   if (!user) redirect('/masuk')
   if (!isAdmin(user)) notFound()
   return user

@@ -189,7 +189,7 @@ describe('deleteUser', () => {
     expect(fake.auth.deleteUser).not.toHaveBeenCalled()
   })
 
-  it('removes the user’s files, folders included, and survives a bucket that fails', async () => {
+  it('keeps the account retryable when Storage fails', async () => {
     fake.storage.list.mockImplementation(async (prefix: string) => {
       if (prefix === USER) return { data: [{ name: 'a.jpg', id: '1' }, { name: 'refs', id: null }], error: null }
       if (prefix === `${USER}/refs`) return { data: [{ name: 'b.png', id: '2' }], error: null }
@@ -197,14 +197,36 @@ describe('deleteUser', () => {
     })
     fake.storage.remove.mockResolvedValueOnce(ok([])).mockRejectedValueOnce(new Error('storage down'))
 
-    await deleteUser(ADMIN, USER, 'budi@example.com')
+    await expect(deleteUser(ADMIN, USER, 'budi@example.com')).rejects.toThrow('storage down')
 
     expect(fake.storage.remove).toHaveBeenCalledWith([`${USER}/a.jpg`, `${USER}/refs/b.png`])
-    expect(inserts('admin_log')[0]).toMatchObject({ action: 'delete_user', target_email: 'budi@example.com' })
+    expect(fake.auth.deleteUser).not.toHaveBeenCalled()
+    expect(inserts('admin_log')).toEqual([])
+  })
+
+  it('lists every page and deletes in batches before deleting Auth', async () => {
+    const page = Array.from({ length: 1000 }, (_, i) => ({ name: `${i}.jpg`, id: `${i}` }))
+    fake.storage.list.mockResolvedValueOnce(ok(page)).mockResolvedValueOnce(ok([{ name: 'last.jpg', id: 'last' }]))
+    fake.storage.remove.mockResolvedValue(ok([]))
+    await deleteUser(ADMIN, USER, 'budi@example.com')
+    expect(fake.storage.list).toHaveBeenCalledWith(USER, expect.objectContaining({ offset: 1000 }))
+    expect(fake.storage.remove.mock.calls.map(([paths]) => paths.length)).toEqual([1000, 1])
+    expect(fake.storage.remove.mock.invocationCallOrder[1]).toBeLessThan(fake.auth.deleteUser.mock.invocationCallOrder[0])
   })
 })
 
 describe('archived accounts', () => {
+  it('shows linked login providers without duplicates and handles missing identities', async () => {
+    fake.auth.listUsers.mockResolvedValue(ok({ users: [
+      { id: 'u1', created_at: '2026-10-01', identities: [{ provider: 'google' }, { provider: 'email' }, { provider: 'google' }] },
+      { id: 'u2', created_at: '2026-10-02' },
+    ] }))
+    fake.results.push(ok([]))
+    const users = await listAdminUsers()
+    expect(users.find((user) => user.id === 'u1')?.loginProviders).toEqual(['google', 'email'])
+    expect(users.find((user) => user.id === 'u2')?.loginProviders).toEqual([])
+  })
+
   beforeEach(() => {
     fake.auth.listUsers.mockResolvedValue({ data: { users: [
       { id: 'u1', email: 'budi@example.com', created_at: '2026-10-01T00:00:00Z' },
