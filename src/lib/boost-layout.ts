@@ -90,8 +90,12 @@ export function addBadge(page: DesignPage, text: string, x: number, y: number, f
 /**
  * The story's source on the closing slide ("Sumber: detikcom · 15 Desember 2026"), as a pill just above its footer
  * (the call-to-action pill, the handle) and in line with its words: centred where they all are, else at their left edge.
+ * Nothing is added when the slide's own words already end with it (the script's closing slide does).
  */
 export function addSourceLine(page: DesignPage, text: string, fontFamily?: string): DesignPage {
+  const flat = (value: string) => value.toLowerCase().replace(/\s+/g, ' ')
+  if (walkNodes(page.children).some(node => node.type === 'text'
+    && flat(node.content.map(line => line.runs.map(run => run.text).join('')).join(' ')).includes(flat(text)))) return page
   const footers = page.children.map(boxOf).filter(box => box.y >= page.height / 2 && box.y + box.height >= page.height - EDGE)
   const above = Math.min(page.height - EDGE, ...footers.map(box => box.y))
   const words = page.children.filter(node => node.type === 'text')
