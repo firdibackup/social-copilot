@@ -659,7 +659,7 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Harga dari pengguna. Biarkan Rp[harga] bila belum ada.",
+        "prompt": "Harga dari bahan, lengkap dengan Rp. Bila bahan tidak menyebut harga, tulis \"Tanya harga\" tanpa angka.",
         "length": "short"
        },
        "role": "isi"
@@ -680,7 +680,7 @@
       {
        "runs": [
         {
-         "text": "Contoh: Rp[harga]",
+         "text": "Tanya harga",
          "style": {
           "fontFamily": "Plus Jakarta Sans",
           "fontStyle": "Regular",
@@ -4441,7 +4441,7 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Jarak ke tempat ke-1. Biarkan [x] bila belum ada datanya.",
+        "prompt": "Waktu tempuh ke tempat ke-1, hanya dari bahan. Bila bahan tidak menyebutnya, tulis \"Dekat\" dan nama tempatnya, tanpa angka.",
         "length": "short"
        },
        "role": "isi"
@@ -4462,7 +4462,7 @@
       {
        "runs": [
         {
-         "text": "[x] menit ke sekolah",
+         "text": "Dekat sekolah",
          "style": {
           "fontFamily": "Plus Jakarta Sans",
           "fontStyle": "Regular",
@@ -4575,7 +4575,7 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Jarak ke tempat ke-2. Biarkan [x] bila belum ada datanya.",
+        "prompt": "Waktu tempuh ke tempat ke-2, hanya dari bahan. Bila bahan tidak menyebutnya, tulis \"Dekat\" dan nama tempatnya, tanpa angka.",
         "length": "short"
        },
        "role": "isi"
@@ -4596,7 +4596,7 @@
       {
        "runs": [
         {
-         "text": "[x] menit ke rumah sakit",
+         "text": "Dekat rumah sakit",
          "style": {
           "fontFamily": "Plus Jakarta Sans",
           "fontStyle": "Regular",
@@ -4787,7 +4787,7 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Jarak ke tempat ke-3. Biarkan [x] bila belum ada datanya.",
+        "prompt": "Waktu tempuh ke tempat ke-3, hanya dari bahan. Bila bahan tidak menyebutnya, tulis \"Dekat\" dan nama tempatnya, tanpa angka.",
         "length": "short"
        },
        "role": "isi"
@@ -4808,7 +4808,7 @@
       {
        "runs": [
         {
-         "text": "[x] menit ke pusat belanja",
+         "text": "Dekat pusat belanja",
          "style": {
           "fontFamily": "Plus Jakarta Sans",
           "fontStyle": "Regular",
@@ -5662,7 +5662,7 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Harga dari pengguna. Biarkan Rp[harga] bila belum ada.",
+        "prompt": "Harga dari bahan, lengkap dengan Rp. Bila bahan tidak menyebut harga, tulis \"Tanya harga\" tanpa angka.",
         "length": "short"
        },
        "role": "lainnya"
@@ -5683,7 +5683,7 @@
       {
        "runs": [
         {
-         "text": "Rp[harga]",
+         "text": "Tanya harga",
          "style": {
           "fontFamily": "Plus Jakarta Sans",
           "fontStyle": "Regular",
@@ -5867,7 +5867,7 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Harga dari pengguna. Biarkan Rp[harga] bila belum ada.",
+        "prompt": "Harga dari bahan, lengkap dengan Rp. Bila bahan tidak menyebut harga, tulis \"Tanya harga\" tanpa angka.",
         "length": "short"
        },
        "role": "lainnya"
@@ -5888,7 +5888,7 @@
       {
        "runs": [
         {
-         "text": "Rp[harga]",
+         "text": "Tanya harga",
          "style": {
           "fontFamily": "Plus Jakarta Sans",
           "fontStyle": "Regular",

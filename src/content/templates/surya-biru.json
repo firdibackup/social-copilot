@@ -1997,7 +1997,7 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Angka hemat dari pengguna. Biarkan [x] bila belum ada, dan tetap tulis Contoh.",
+        "prompt": "Dua kata pendek: kata ajakan lalu manfaat. Persen hemat hanya dari bahan; bila tidak ada, tanpa angka, misalnya \"Cek hemat\".",
         "length": "short"
        },
        "role": "isi"
@@ -2018,7 +2018,7 @@
       {
        "runs": [
         {
-         "text": "Contoh",
+         "text": "Cek",
          "style": {
           "fontFamily": "Montserrat",
           "fontStyle": "Regular",
@@ -2051,7 +2051,7 @@
       {
        "runs": [
         {
-         "text": "hemat [x]%",
+         "text": "hemat",
          "style": {
           "fontFamily": "Montserrat",
           "fontStyle": "Regular",
@@ -7104,7 +7104,7 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Angka contoh dari pengguna. Tetap tulis Contoh.",
+        "prompt": "Angka di layar alat (persen atau daya), hanya dari bahan. Bila tidak ada, tulis dua kata tanpa angka, misalnya \"Daya aman\".",
         "length": "short"
        },
        "role": "isi"
@@ -7125,7 +7125,7 @@
       {
        "runs": [
         {
-         "text": "Contoh: 80%",
+         "text": "Daya aman",
          "style": {
           "fontFamily": "Montserrat",
           "fontStyle": "Regular",
