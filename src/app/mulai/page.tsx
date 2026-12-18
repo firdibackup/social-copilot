@@ -7,9 +7,9 @@ import { LoadingState } from '@/components/loading-state'
 import { Notice } from '@/components/notice'
 import { requireUser } from '@/lib/auth'
 import { ConfigError, describeError } from '@/lib/errors'
-import { getConnection } from '@/lib/connection'
-import { avatarUrl } from '@/lib/instagram-lookup'
-import { getOnboarding, getOnboardingExtras } from '@/lib/onboarding'
+import { getBrandKit } from '@/lib/brand'
+import { getConnectedAccountId, getConnection } from '@/lib/connection'
+import { getOnboarding } from '@/lib/onboarding'
 import type { OnboardingAnswers } from '@/lib/onboarding-options'
 import type { SearchParams } from '@/lib/params'
 import { Wizard, type WizardExtras } from './wizard'
@@ -21,7 +21,8 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /**
  * The onboarding wizard, full screen and outside the (app) group: requireActiveUser sends every user here until it is
- * finished or skipped. A user without a paid period starts on the free trial.
+ * finished or skipped. The first step is the Instagram login, which cannot be skipped: Carousely reads the account's
+ * posts for the brand's strategy, content pillars and design. A user without a paid period starts on the free trial.
  */
 export default function MulaiPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   return (
@@ -49,16 +50,18 @@ async function WizardLoader({ searchParams }: { searchParams: Promise<SearchPara
   let answers: OnboardingAnswers
   let extras: WizardExtras
   try {
-    const [saved, stored, connection, params] = await Promise.all([
-      getOnboarding(userId), getOnboardingExtras(userId), getConnection(userId), searchParams,
+    const [saved, connection, accountId, params] = await Promise.all([
+      getOnboarding(userId), getConnection(userId), getConnectedAccountId(userId), searchParams,
     ])
+    // A placeholder account from the earlier onboarding is no login: the first step still asks for it.
+    const connected = connection && !connection.provisional && accountId ? connection.username : null
     answers = saved
     extras = {
-      avatarUrl: await avatarUrl(stored.avatarPath),
-      // The Instagram login can be done from the first step; the callback then returns here.
-      connected: connection && !connection.provisional ? connection.username : null,
+      // The login's brand fill sets the logo from the profile picture, often while the questions are answered.
+      avatarUrl: connected && accountId ? (await getBrandKit(userId, accountId)).logoUrl : null,
+      // The Instagram login starts on the first step; the callback then returns here.
+      connected,
       loginFailed: typeof params.ig_error === 'string',
-      unchecked: saved.igUsername !== '' && !stored.hasProfile,
     }
   } catch (error) {
     console.error('[mulai] gagal memuat:', describeError(error))

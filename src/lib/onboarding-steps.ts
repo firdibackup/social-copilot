@@ -1,28 +1,25 @@
-/** Which steps of the onboarding wizard a user walks, and where they go next. Shared by /mulai and its tests. */
-import type { OnboardingAnswers, OnboardingStep } from './onboarding-options'
+/** Which steps of the onboarding wizard a user walks. Shared by /mulai and its tests. */
+import type { OnboardingAnswers } from './onboarding-options'
 
-/** The one-tap questions, asked while the Instagram lookup runs in the background. */
+/** The one-tap questions, asked after the Instagram login. */
 export const QUESTION_STEPS = ['goal', 'website', 'language', 'style', 'posts', 'frequency', 'handler', 'skill', 'referral'] as const
 
-const isQuestion = (step: OnboardingStep) => (QUESTION_STEPS as readonly string[]).includes(step)
+/** A step the wizard shows; 'confirm', 'brand' and 'logo' are only in older users' saved progress. */
+export type WizardStep = 'instagram' | (typeof QUESTION_STEPS)[number] | 'done'
 
 /**
- * The steps this user walks. After the Instagram login: the questions only. Without Instagram: the brand's own name
- * first. Otherwise the username, the questions, and only then "Ini akun kamu?", so the lookup has time to finish;
- * the brand's name follows when the lookup could not read the profile.
+ * The steps this user walks. The Instagram login comes first and cannot be skipped (the owner's decision of
+ * 2026-12-19): Carousely reads the account's posts for the strategy, the content pillars and the design. The login
+ * leaves the page and returns to it, so after it only the questions are left.
  */
-export function stepsFor(answers: OnboardingAnswers, connected: boolean, unchecked: boolean): OnboardingStep[] {
-  if (connected) return [...QUESTION_STEPS, 'done']
-  if (answers.noInstagram) return ['instagram', 'brand', ...QUESTION_STEPS, 'logo', 'done']
-  return ['instagram', ...QUESTION_STEPS, 'confirm', ...(unchecked ? ['brand' as const] : []), 'logo', 'done']
+export function stepsFor(connected: boolean): WizardStep[] {
+  return connected ? [...QUESTION_STEPS, 'done'] : ['instagram', ...QUESTION_STEPS, 'done']
 }
 
-/** Whether a step has what it needs to move on. Website and logo may be skipped. */
-export function isAnswered(step: OnboardingStep, answers: OnboardingAnswers, handle: string): boolean {
+/** Whether a step has what it needs to move on. Website may be skipped; Instagram is passed by logging in only. */
+export function isAnswered(step: WizardStep, answers: OnboardingAnswers): boolean {
   switch (step) {
-    case 'instagram': return handle.trim() !== ''
-    case 'confirm': return answers.igUsername !== ''
-    case 'brand': return answers.name.trim() !== ''
+    case 'instagram': return false
     case 'goal': return answers.goal !== ''
     case 'language': return answers.captionLanguage !== ''
     case 'style': return answers.designStyle !== ''
@@ -35,19 +32,8 @@ export function isAnswered(step: OnboardingStep, answers: OnboardingAnswers, han
   }
 }
 
-/** After `from`: the first question still open, or the first step that is not a question. Answered ones are not asked twice. */
-export function nextOpenStep(steps: OnboardingStep[], answers: OnboardingAnswers, from: OnboardingStep): OnboardingStep {
-  return steps.slice(steps.indexOf(from) + 1).find((step) => !isQuestion(step) || (step !== 'website' && !isAnswered(step, answers, ''))) ?? 'done'
-}
-
-/** A returning user continues at the first step they have not done. */
-export function firstOpenStep(answers: OnboardingAnswers, connected: boolean, unchecked: boolean): OnboardingStep {
-  const open = QUESTION_STEPS.find((step) => step !== 'website' && !isAnswered(step, answers, ''))
-  if (connected) return open ?? 'referral'
-  const named = answers.name.trim() !== ''
-  if (answers.noInstagram) return named ? (open ?? 'logo') : 'brand'
-  // A username is kept only once confirmed: one typed before the tab closed is asked again.
-  if (answers.igUsername === '') return 'instagram'
-  if (unchecked && !named) return 'brand'
-  return open ?? 'logo'
+/** A returning user continues at the first step they have not done: without the login, that is the login. */
+export function firstOpenStep(answers: OnboardingAnswers, connected: boolean): WizardStep {
+  if (!connected) return 'instagram'
+  return QUESTION_STEPS.find((step) => step !== 'website' && !isAnswered(step, answers)) ?? 'referral'
 }

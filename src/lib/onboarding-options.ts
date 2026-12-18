@@ -63,7 +63,10 @@ export const CHOICE_QUESTIONS = {
 } as const
 export type ChoiceQuestion = keyof typeof CHOICE_QUESTIONS
 
-/** The wizard's steps, in order (see onboarding-steps.ts); `last_step` in the database is one of them. */
+/**
+ * Every step `last_step` in the database can hold, in order. The wizard walks those in onboarding-steps.ts; 'confirm',
+ * 'brand' and 'logo' are from the username flow before the Instagram login became required, kept for older rows.
+ */
 export const ONBOARDING_STEPS = [
   'instagram', 'goal', 'website', 'language', 'style', 'posts', 'frequency', 'handler', 'skill', 'referral', 'confirm', 'brand', 'logo', 'done',
 ] as const
