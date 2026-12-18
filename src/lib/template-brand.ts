@@ -27,8 +27,6 @@ export const TEMPLATE_COLOR_ROLES: Readonly<Record<string, { utama: readonly str
   'lime-studio': { utama: ['#C3E026', '#B1CE20', '#EEFF9A'], aksen: [] },
   'panggung-acara': { utama: ['#2A469E', '#5A70BC', '#8C93AE', '#0B1570', '#4A5FA8'], aksen: ['#D9DB57', '#8E9038'] },
   'rumah-tab': { utama: ['#0647A6', '#1C5DC0', '#12305E', '#E6EBF5', '#FAFBFD'], aksen: ['#FF6A1F'] },
-  'siasat-merah': { utama: ['#E11414', '#B80000', '#D20A0A', '#7E0000', '#E5534A', '#F03A2C', '#FFD9D0'], aksen: [] },
-  'siasat-merah-sampul': { utama: ['#E11414'], aksen: [] },
   'sorot-malam': { utama: [], aksen: ['#F2C46D'] },
   'surya-biru': { utama: ['#0A7CFF', '#0A3F86', '#2E93FF', '#0057C8', '#003C8C', '#7BBCFF', '#0E3A66'], aksen: ['#CDF55B'] },
 }
