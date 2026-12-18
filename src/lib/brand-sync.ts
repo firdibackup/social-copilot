@@ -17,9 +17,7 @@ import { describeError } from './errors'
 import { imageType } from './image'
 import { paletteFromBytes } from './image-palette'
 import { fetchOwnProfile, fetchRecentMedia, type InstagramPost } from './instagram'
-import { readAvatar } from './instagram-lookup'
 import { fetchImage } from './web-fetch'
-import { readWebsite } from './website'
 import { ensureEditorialReference } from './editorial-reference'
 
 /** Posts read for the profile's captions; the newest IMPORTED of them become references. */
@@ -72,43 +70,6 @@ export async function syncNewAccount(
       logo: url && !options.keepLogo ? async () => (await fetchImage(url, MAX_LOGO_BYTES)).bytes : null,
       posts,
     }
-  })
-}
-
-/** What the onboarding knows of a user who has not logged in with Instagram: the lookup, a website, a picked logo. */
-export interface ProvisionalSource {
-  /** The confirmed profile, or for a user without one what they wrote about the brand as its name and biography. */
-  instagram: { username: string; name: string; biography: string; captions: string[] } | null
-  websiteUrl: string
-  /** Our stored copy of the picture the user picked as the logo. */
-  logoPath: string | null
-}
-
-/**
- * The same fill for the placeholder account of a user who has not logged in with Instagram yet, from what the
- * onboarding read: the public profile, the website, and the picture the user picked as the logo, whose colours
- * become the brand colours. References and the visual style wait for the login.
- */
-export async function syncProvisionalAccount(
-  userId: string,
-  accountId: string,
-  source: ProvisionalSource,
-  postsPerWeek?: number,
-  language: Locale = 'id',
-): Promise<void> {
-  const { logoPath } = source
-  await fillBrandKit(userId, accountId, postsPerWeek, language, async () => {
-    let website: ProfileSources['website'] = null
-    if (source.websiteUrl) {
-      try {
-        const facts = await readWebsite(source.websiteUrl)
-        website = { url: facts.url, pages: facts.pages.map(({ url, title, description, text }) => ({ url, title, description, text })) }
-      } catch (error) {
-        console.error('[brand] website onboarding gagal dibaca:', describeError(error))
-      }
-    }
-    const { username = '', name = '', biography = '', captions = [] } = source.instagram ?? {}
-    return { profile: { username, name, biography }, captions, website, logo: logoPath ? () => readAvatar(logoPath) : null, posts: [] }
   })
 }
 

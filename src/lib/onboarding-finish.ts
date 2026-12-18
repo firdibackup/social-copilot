@@ -1,5 +1,5 @@
 import 'server-only'
-import { saveContentLanguage } from './brand'
+import { getBrandFields, saveContentLanguage, updateBrandKit } from './brand'
 import { getConnectedAccountId, isProvisionalAccount } from './connection'
 import { saveOnboarding } from './onboarding'
 import type { OnboardingAnswers } from './onboarding-options'
@@ -14,5 +14,9 @@ export async function finishOnboarding(userId: string, answers: OnboardingAnswer
   await saveOnboarding(userId, answers, true)
   // "Caption post-mu pakai bahasa apa?" is the brand's content language (Brand › Bahasa konten).
   if (answers.captionLanguage) await saveContentLanguage(userId, accountId, answers.captionLanguage)
+  // The login's fill reads Instagram only; the answered website is kept for Brand, without overwriting the owner's.
+  if (answers.website && !(await getBrandFields(userId, accountId))?.websiteUrl) {
+    await updateBrandKit(userId, accountId, { websiteUrl: answers.website })
+  }
   return true
 }

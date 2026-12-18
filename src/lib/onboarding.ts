@@ -140,7 +140,7 @@ export function kitColumnsOf(answers: OnboardingAnswers): Record<string, unknown
 /**
  * Saves the answers and the step the user reached; `complete` ends the wizard. A user who already has an account
  * connected gets the answers in that account's kit at once; for an account connected later, the Instagram callback
- * seeds the kit from them. The Instagram username is not among them: confirmInstagram sets it.
+ * seeds the kit from them. The Instagram username is not among them: markInstagramVerified sets it.
  */
 export async function saveOnboarding(userId: string, answers: OnboardingAnswers, complete: boolean, step?: OnboardingStep): Promise<void> {
   const now = new Date().toISOString()
@@ -189,49 +189,6 @@ export async function saveOnboarding(userId: string, answers: OnboardingAnswers,
     )
   }
   if (answers.postsPerWeek) await applyPostsPerWeek(userId, accountId, answers.postsPerWeek)
-}
-
-/** What the wizard needs besides the answers: the picked picture, and whether the confirmed username has a profile. */
-export interface OnboardingExtras {
-  avatarPath: string | null
-  /** False for a username kept without a lookup: the brand then needs a name from the user. */
-  hasProfile: boolean
-}
-
-export async function getOnboardingExtras(userId: string): Promise<OnboardingExtras> {
-  const row = unwrap(await db().from('onboarding').select('avatar_path, ig_profile').eq('user_id', userId).maybeSingle()) as
-    { avatar_path: string | null; ig_profile: { username?: unknown } | null } | null
-  return { avatarPath: row?.avatar_path ?? null, hasProfile: typeof row?.ig_profile?.username === 'string' }
-}
-
-/**
- * "Ya, benar": the looked-up profile becomes the user's. `profile` and `avatarPath` come from the server's own
- * lookup, never from the client. An empty username clears it (Bukan, ganti / Saya tidak punya Instagram).
- */
-export async function confirmInstagram(
-  userId: string,
-  confirmed: { username: string; profile: Record<string, unknown>; avatarPath: string | null } | null,
-): Promise<void> {
-  const now = new Date().toISOString()
-  unwrap(
-    await db().from('onboarding').upsert(
-      {
-        user_id: userId,
-        ig_username: confirmed?.username ?? '',
-        ig_verified: false,
-        ig_profile: confirmed?.profile ?? null,
-        avatar_path: confirmed?.avatarPath ?? null,
-        ...(confirmed ? { no_instagram: false } : {}),
-        updated_at: now,
-      },
-      { onConflict: 'user_id' },
-    ),
-  )
-}
-
-/** The picture the user picked as the logo: the Instagram one stays, an upload replaces it. */
-export async function setOnboardingLogo(userId: string, path: string): Promise<void> {
-  unwrap(await db().from('onboarding').update({ avatar_path: path, logo_choice: 'upload', updated_at: new Date().toISOString() }).eq('user_id', userId))
 }
 
 /**

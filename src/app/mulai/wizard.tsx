@@ -371,7 +371,7 @@ function Finishing({ answers, avatarUrl, onBack, onDone }: FinishingProps) {
   const [error, setError] = useState<string | null>(null)
   const [attempt, setAttempt] = useState(0)
   const [shown, setShown] = useState(1)
-  const lines = (['profile', answers.website ? 'website' : null, 'strategy', 'ready'] as const).filter((line) => line !== null)
+  const lines = ['profile', 'strategy', 'ready'] as const
 
   useEffect(() => {
     let live = true

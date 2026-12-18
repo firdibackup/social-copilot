@@ -23,10 +23,11 @@ export interface OnboardingAnswers {
   /** Where the user heard of Carousely: a REFERRAL_SOURCES label or their own words; '' while unanswered. */
   referralSource: string
   /**
-   * The Instagram username the user confirmed in "Ini akun kamu?". Only the server sets it (confirmInstagram), from
-   * its own lookup; '' until then and for a user without Instagram.
+   * The username of the Instagram account the user logged in with. Only the server sets it (markInstagramVerified);
+   * '' until then. Older rows may hold a username typed before the login became required.
    */
   igUsername: string
+  /** "Saya tidak punya Instagram" from before the login became required; kept for older rows. */
   noInstagram: boolean
   goal: Goal | ''
   website: string
