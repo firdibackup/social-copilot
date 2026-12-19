@@ -13,8 +13,9 @@ export const TEMPLATE_FILL_SYSTEM = `Kamu mengisi kotak teks sebuah template car
 Setiap kotak punya nomor slide, peran (judul, subjudul, isi, cta, lainnya), petunjuk, dan batas karakter.
 Aturan:
 - Tulis isi kotak dari slide skrip dengan nomor yang sama, sesuai petunjuk dan perannya. Judul dan isi boleh dipadatkan, maknanya tetap.
+- Kotak yang meminta harga, tanggal, jam, atau tempat boleh mengambilnya dari slide skrip mana pun. Pakai kata pengganti hanya kalau seluruh skrip tidak menyebutnya.
 - Hanya fakta dari skrip. Jangan mengarang angka, harga, nama, tanggal, sumber, atau klaim.
-- Patuhi batas karakter tiap kotak. Tanpa markdown, tanpa tanda kutip pembungkus.
+- Patuhi batas karakter tiap kotak. Kalau kepanjangan, tulis ulang jadi kalimat utuh yang lebih pendek. Tanpa markdown, tanpa tanda kutip pembungkus.
 - Pakai bahasa skrip.
 - Kotak yang tidak punya bahan di skrip: tulis teks pendek yang umum dan aman (mis. ajakan geser atau simpan), jangan mengarang fakta.
 - Caption Instagram: 2–4 paragraf pendek dari skrip dengan satu ajakan, lalu 3–8 hashtag relevan di baris terakhir. Jika skrip menyebut sumber berita, cantumkan nama sumbernya.
@@ -35,6 +36,19 @@ export function buildTemplateFillMessages(script: readonly ScriptSlide[], slots:
 }
 
 /**
+ * A box's text within its limit. A few letters over stay, set a little smaller by applyTemplateFill: "Sampai akhir
+ * bulan" must not end at "Sampai akhir". Further over, the last whole clause stays when it keeps half of the text:
+ * "Tiga es kopi susu, bayar" says less than "Tiga es kopi susu". A comma between digits (Rp1,8 miliar) is not a clause.
+ */
+export function clipToBox(value: string, max: number): string {
+  if (Array.from(value).length <= max + Math.max(4, Math.round(max / 4))) return value
+  const cut = clip(value, max)
+  if (cut === value || /[.!?]$/.test(cut) || value[cut.length] === '\n') return cut
+  const end = Math.max(...[', ', '; ', ': '].map((mark) => cut.lastIndexOf(mark)))
+  return end >= cut.length / 2 ? cut.slice(0, end) : cut
+}
+
+/**
  * Every slot's text from the model's answer, clipped to its box; a slot it left out takes the script's own text for
  * that role. Throws AiOutputError when the answer has no texts at all.
  */
@@ -45,7 +59,7 @@ export function parseTemplateFill(content: string, script: readonly ScriptSlide[
   const texts: Record<string, string> = {}
   for (const slot of slots) {
     const value = typeof answer[slot.key] === 'string' ? (answer[slot.key] as string).replace(/\r\n/g, '\n').trim() : ''
-    texts[slot.key] = clip(value || scriptFallback(slot, script), slot.max)
+    texts[slot.key] = clipToBox(value || scriptFallback(slot, script), slot.max)
   }
   const caption = typeof json?.caption === 'string' ? clip(json.caption.replace(/\r\n/g, '\n').trim(), TEMPLATE_CAPTION_MAX) : ''
   return { texts, caption }

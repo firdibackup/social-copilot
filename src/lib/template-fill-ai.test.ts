@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { AiOutputError } from './ai'
-import { buildTemplateFillMessages, parseTemplateFill } from './template-fill-ai'
+import { buildTemplateFillMessages, clipToBox, parseTemplateFill } from './template-fill-ai'
 
 const script = [{ label: 'Hook', title: 'Akun tokomu rawan diretas', body: 'Ini cara menjaganya.' }]
 const slots = [
@@ -21,6 +21,24 @@ describe('parseTemplateFill', () => {
   it('refuses an answer without texts', () => {
     expect(() => parseTemplateFill('Maaf, tidak bisa.', script, slots)).toThrow(AiOutputError)
     expect(() => parseTemplateFill('{"texts": ["a"]}', script, slots)).toThrow(AiOutputError)
+  })
+})
+
+describe('clipToBox', () => {
+  it('keeps a text a few letters over its box whole', () => {
+    expect(clipToBox('Sampai akhir bulan', 14)).toBe('Sampai akhir bulan')
+    expect(clipToBox('Ajak dua, tetap gratis', 18)).toBe('Ajak dua, tetap gratis')
+  })
+  it('ends a text that is far too long on a whole clause', () => {
+    expect(clipToBox('Tiga es kopi susu gula aren, bayar dua gelas saja minggu ini', 36)).toBe('Tiga es kopi susu gula aren')
+  })
+  it('keeps a whole sentence, a whole line and a decimal comma', () => {
+    expect(clipToBox('Kopi, teh, dan susu. Semua ada di sini', 25)).toBe('Kopi, teh, dan susu.')
+    expect(clipToBox('Kopi dan teh, susu\nSemua ada di sini', 22)).toBe('Kopi dan teh, susu')
+    expect(clipToBox('Rumah baru Rp1,8 miliar nego sampai jadi', 24)).toBe('Rumah baru Rp1,8 miliar')
+  })
+  it('cuts at a word when the only clause would leave too little', () => {
+    expect(clipToBox('Ya, promo ini berlaku sepanjang minggu', 25)).toBe('Ya, promo ini berlaku')
   })
 })
 

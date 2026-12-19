@@ -167,8 +167,9 @@ function setText(node: TextNode, text: string): TextNode {
 const OWNER_TEXT_MIN = 12
 
 /**
- * A box now holding the owner's words, allowed to shrink them: boxes sized for "@kopisenja.id" wrapped a long username
- * onto a second line. Left as designed when the words surely fit (≈0.72 em is wider than any handle's average letter).
+ * A box holding the owner's words, or an answer a little over its limit, allowed to shrink them: boxes sized for
+ * "@kopisenja.id" wrapped a long username onto a second line. Left as designed when the words surely fit (≈0.72 em is
+ * wider than any handle's average letter).
  */
 function shrinkToFit(node: TextNode): TextNode {
   const size = Math.max(0, ...node.content.flatMap(paragraph => paragraph.runs.map(run => run.style.fontSize)))
@@ -183,7 +184,7 @@ function shrinkToFit(node: TextNode): TextNode {
  * Boxes without an answer keep their designed text, except demo words, which are emptied rather than published.
  */
 export function applyTemplateFill(doc: DesignDoc, plan: TemplateFillPlan, texts: Record<string, string>): DesignDoc {
-  const slotKeys = new Set(plan.slots.map(slot => slot.key))
+  const slotMax = new Map(plan.slots.map(slot => [slot.key, slot.max]))
   const pages = plan.pages.map((pageIndex, index): DesignPage => {
     const slide = index + 1
     const page = structuredClone(doc.pages[pageIndex])
@@ -191,9 +192,12 @@ export function applyTemplateFill(doc: DesignDoc, plan: TemplateFillPlan, texts:
       if (node.type === 'group') return { ...node, children: fill(node.children) }
       if (node.type !== 'text') return node
       const key = `${slide}:${node.id}`
-      if (key in texts) return setText(node, texts[key])
+      if (key in texts) {
+        const filled = setText(node, texts[key])
+        return Array.from(texts[key]).length > (slotMax.get(key) ?? Infinity) ? shrinkToFit(filled) : filled
+      }
       if (key in plan.fixed) return shrinkToFit(setText(node, plan.fixed[key]))
-      return slotKeys.has(key) && DEMO_WORDS.test(textOf(node)) ? setText(node, '') : node
+      return slotMax.has(key) && DEMO_WORDS.test(textOf(node)) ? setText(node, '') : node
     })
     return { ...page, id: crypto.randomUUID(), repeat: null, children: fill(page.children) }
   })
