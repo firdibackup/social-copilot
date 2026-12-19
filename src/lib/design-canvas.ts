@@ -9,7 +9,9 @@ export const colorCss = ({ srgb: { r, g, b, a } }: Color) => `rgba(${r * 255},${
 type Segment = { text: string; style: TextStyle; width: number }
 export type DesignTextLine = { segments: Segment[]; width: number; height: number; ascent: number; descent: number; align: 'left' | 'center' | 'right'; direction: 'ltr' | 'rtl' | 'inherit'
   /** The index of the paragraph the line belongs to. */
-  paragraph: number }
+  paragraph: number
+  /** The line ends inside a word that is wider than the box. */
+  broken?: boolean }
 
 function setFont(ctx: CanvasRenderingContext2D, style: TextStyle, familyOf: (name: string) => string) {
   ctx.font = `${style.fontStyle === 'Italic' ? 'italic ' : ''}${style.axes.wght} ${style.fontSize}px ${familyOf(style.fontFamily)}`
@@ -67,7 +69,7 @@ export function layoutDesignText(ctx: CanvasRenderingContext2D, node: TextNode, 
         if (wordWidth <= maxWidth) add(token, style)
         else for (const char of Array.from(token)) {
           setFont(ctx, style, familyOf)
-          if (line.segments.length && line.width + ctx.measureText(char).width > maxWidth) finish()
+          if (line.segments.length && line.width + ctx.measureText(char).width > maxWidth) { line.broken = true; finish() }
           add(char, style)
         }
       }
@@ -153,7 +155,8 @@ function fitText(ctx: CanvasRenderingContext2D, node: TextNode, familyOf: (name:
     for (let size = Math.min(largest, node.box.autoFit.max); size >= node.box.autoFit.min; size--) {
       lines = layoutDesignText(ctx, node, familyOf, size / largest)
       height = lines.reduce((sum, line) => sum + line.height, 0)
-      if (height <= node.box.height && lines.every(line => line.width <= node.box.width)) break
+      // A word cut in two fits the box but reads broken: go smaller while the box's minimum allows it.
+      if (height <= node.box.height && lines.every(line => line.width <= node.box.width && !line.broken)) break
     }
   }
   const top = node.box.verticalAlign === 'middle' ? (node.box.height - height) / 2 : node.box.verticalAlign === 'bottom' ? node.box.height - height : 0

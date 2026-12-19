@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { TEMPLATE_SETS, templateSet } from '@/content/templates'
+import { textPieces } from './design-canvas'
 import type { DesignDoc, TextNode } from './design-doc'
 import { walkNodes } from './design-doc'
 import { applyTemplateFill, ownerText, planPages, planTemplateFill, scriptFallback } from './template-fill'
@@ -115,5 +116,36 @@ describe('scriptFallback', () => {
     expect(scriptFallback(slot('subjudul'), script)).toBe('Baris 1')
     expect(scriptFallback(slot('cta'), script)).toBe('')
     expect(scriptFallback(slot('judul', 2), script)).toBe('')
+  })
+})
+
+describe("Instagram's longest usernames", () => {
+  const handle = 'sangat_panjang_sekali.namanya1'
+  const owner = { handle, brand: 'Toko Rina' }
+  const ctx = { font: '', letterSpacing: '', measureText(this: { font: string }, value: string) {
+    const size = Number(/([\d.]+)px/.exec(this.font)![1])
+    return { width: Array.from(value).length * size * 0.62, fontBoundingBoxAscent: size * 0.8, fontBoundingBoxDescent: size * 0.2 }
+  } } as unknown as CanvasRenderingContext2D
+  const handleBoxes = (doc: DesignDoc) => doc.pages.flatMap(page => walkNodes(page.children))
+    .filter((node): node is TextNode => node.type === 'text' && node.content.some(line => line.runs.some(run => run.text.includes(handle))))
+
+  it.each(TEMPLATE_SETS.map(set => [set.slug, set] as const))('%s keeps them on one line, in the carousel and its preview', (_slug, set) => {
+    const plan = planTemplateFill(set.doc, set.doc.pages.length, owner)
+    for (const node of handleBoxes(applyTemplateFill(set.doc, plan, {}))) {
+      const [piece] = textPieces(ctx, node, name => name)
+      expect(piece.h).toBeCloseTo(piece.style.fontSize * piece.lineHeight)
+    }
+    for (const node of handleBoxes(ownerText(set.doc, owner))) {
+      const word = textPieces(ctx, node, name => name)[0]
+      expect((handle.length + 1) * word.style.fontSize * 0.62).toBeLessThanOrEqual(node.box.width)
+    }
+  })
+
+  it('leaves a short username at its designed size', () => {
+    const set = templateSet('angka-bicara')!
+    const boxes = applyTemplateFill(set.doc, planTemplateFill(set.doc, 3, { handle: 'tokorina', brand: '' }), {})
+    const sizes = boxes.pages.flatMap(page => walkNodes(page.children)).filter((node): node is TextNode => node.type === 'text' && node.content[0].runs[0].text === '@tokorina')
+      .map(node => textPieces(ctx, node, name => name)[0].style.fontSize)
+    expect(sizes).toEqual([30, 30, 30])
   })
 })
