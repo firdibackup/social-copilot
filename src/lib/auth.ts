@@ -11,6 +11,7 @@ import { env } from './env'
 import { describeError } from './errors'
 import { isOnboarded } from './onboarding'
 import { ADMIN_VIEW_COOKIE, verifyAdminView } from './admin-view-token'
+import { sessionClaims } from './session-claims'
 import { db } from './supabase'
 
 export interface SessionUser {
@@ -38,12 +39,11 @@ export async function authClient() {
   })
 }
 
-/** The signed-in user, or null. getClaims verifies the token; getSession would trust the cookie as it is. */
+/** The signed-in user, or null, from the verified token (session-claims.ts), never from the cookie as it is. */
 export const signedInUser = cache(async (): Promise<SessionUser | null> => {
   // Checking the token's expiry reads the clock, which Cache Components refuse during a prerender.
   await connection()
-  const { data } = await (await authClient()).auth.getClaims()
-  const claims = data?.claims
+  const claims = await sessionClaims(await authClient())
   if (!claims?.sub) return null
   return { id: claims.sub, email: typeof claims.email === 'string' ? claims.email : '' }
 })

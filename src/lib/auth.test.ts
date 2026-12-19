@@ -18,7 +18,10 @@ vi.mock('next/navigation', () => ({
 }))
 vi.mock('@supabase/ssr', () => ({
   createServerClient: () => ({
-    auth: { getClaims: async () => ({ data: session.userId ? { claims: { sub: session.userId, email: session.email } } : null }) },
+    auth: {
+      getSession: async () => ({ data: { session: session.userId ? { access_token: `${session.userId} ${session.email}` } : null } }),
+      getClaims: async () => ({ data: session.userId ? { claims: { sub: session.userId, email: session.email } } : null }),
+    },
   }),
 }))
 vi.mock('./billing', () => ({ getCurrentPeriod: vi.fn() }))
