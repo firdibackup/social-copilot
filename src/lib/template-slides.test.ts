@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { TextNode } from './design-doc'
+import type { ShapeNode, TextNode } from './design-doc'
 import type { TextPiece } from './design-canvas'
 import { parseLayerDoc } from './layer-doc'
 import { TEMPLATE_SETS } from '@/content/templates'
@@ -34,15 +34,14 @@ describe('templatePageLayers', () => {
   })
 
   it('makes a cutout an ordinary picture, or nothing without one, and keeps drawn paths', () => {
-    const set = TEMPLATE_SETS.find(item => item.slug === 'griya-hijau')!
-    const pages = set.doc.pages.map(page => ({ page, doc: templatePageLayers(page, pieces, () => PHOTO), empty: templatePageLayers(page, pieces, () => undefined) }))
-    const { page, doc, empty } = pages.find(({ page }) => page.children.some(node => node.data?.carousely?.role === 'cutout'))!
-    const cutout = page.children.find(node => node.data?.carousely?.role === 'cutout')!
-    expect(doc.layers.find(layer => layer.id === cutout.id)).toMatchObject({ kind: 'image', assetId: PHOTO })
-    expect(empty.layers.some(layer => layer.id === cutout.id)).toBe(false)
-    const path = TEMPLATE_SETS.flatMap(item => item.doc.pages).flatMap(item => item.children.map(node => ({ item, node })))
-      .find(({ node }) => node.type === 'shape' && node.kind === 'path')!
-    expect(templatePageLayers(path.item, pieces, () => undefined).layers.find(layer => layer.id === path.node.id)).toMatchObject({ kind: 'path' })
+    const page = structuredClone(TEMPLATE_SETS.find(item => item.slug === 'kabar-terkini')!.doc.pages[0])
+    const slot = page.children.find((node): node is ShapeNode => node.type === 'shape' && node.data?.carousely?.role === 'photo')!
+    const cutout: ShapeNode = { ...structuredClone(slot), id: '55555555-5555-4555-8555-555555555555', data: { carousely: { role: 'cutout' } } }
+    const path: ShapeNode = { ...structuredClone(slot), id: '66666666-6666-4666-8666-666666666666', kind: 'path', data: undefined, effects: undefined,
+      fill: { type: 'solid', color: { srgb: { r: 0, g: 0, b: 0, a: 1 } } }, path: { closed: true, points: [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 0.5, y: 1 }] } }
+    page.children = [cutout, path]
+    expect(templatePageLayers(page, pieces, () => PHOTO).layers).toMatchObject([{ id: cutout.id, kind: 'image', assetId: PHOTO }, { id: path.id, kind: 'path' }])
+    expect(templatePageLayers(page, pieces, () => undefined).layers.map(layer => layer.id)).toEqual([path.id])
   })
 
   it('converts the design gradient angle to the slide convention and a see-through fill to a flat gradient', () => {

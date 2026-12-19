@@ -56,11 +56,11 @@ import { DashIcon, ShapeMenu } from './layer-editor-shapes'
 import { copiedLayer, copyLayer, isTyping, pasteCopied, shortcutFor } from './layer-editor-shortcuts'
 import { Thumbnail } from './thumbnail'
 import { serializeLayerDraft } from '@/lib/layer-draft'
-import { isDemoCutout, templateTextRole, type TemplateSet } from '@/content/templates'
+import { templateTextRole, type TemplateSet } from '@/content/templates'
 import { countTemplateSwapAction, templateSlidesAction } from './template-actions'
 import { brandedSet, TemplateSets, type TemplateBrand } from './template-picker'
-import { brandMark, swapTemplatePage } from '@/lib/template-fill'
-import { carryElements, MADE_ELEMENT, photoSlotIds, placeOwnPhotos } from '@/lib/template-photos'
+import { swapTemplatePage } from '@/lib/template-fill'
+import { photoSlotIds, placeOwnPhotos } from '@/lib/template-photos'
 import { slideTextBlocks } from '@/lib/template-slides'
 import { applyBrandColors } from '@/lib/template-brand'
 import { LayerToolbar } from './layer-editor-toolbar'
@@ -617,22 +617,16 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onSli
 
   /**
    * Ganti slide ini: the new page carries this slide's words (each into a box of the same role), its photos in the new
-   * photo slots, the elements made for it in place of the template's, and the brand's colours, handle and name; the
-   * demo's text and photos stay out.
+   * photo slots, and the brand's colours, handle and name; the demo's text and photos stay out.
    */
   function swappedSlide(set: TemplateSet, pageIndex: number, current: LayerDoc) {
     const owner = brand?.owner ?? { handle: '', brand: '' }
     const blocks = slideTextBlocks(current).map(block => ({ text: block.text, role: templateTextRole(block.id) }))
-    const swapped = brandMark(swapTemplatePage(set.doc, pageIndex, blocks, owner), owner)
+    const swapped = swapTemplatePage(set.doc, pageIndex, blocks, owner)
     const tinted = brand?.tint ? applyBrandColors(swapped, set.slug, brand.tint).doc : swapped
     const photos = current.layers.flatMap(layer => layer.kind === 'frame' && layer.assetId && !layer.hidden ? [layer.assetId] : [])
-    // Elements made for this slide's words move along; the template's own then stay out.
-    const elements = current.layers.flatMap(layer => layer.kind === 'image' && !layer.hidden && layer.name?.startsWith(MADE_ELEMENT.trim()) ? [layer] : [])
-    const carried = carryElements(tinted, elements)
-    const own = { ...Object.fromEntries(photoSlotIds(tinted).slice(0, photos.length).map((id, index) => [id, photos[index]])), ...carried.pictures }
-    const page = placeOwnPhotos(carried.doc, own)
-    const cutouts = elements.length ? {} : Object.fromEntries(Object.entries(set.photos).filter(([, photo]) => isDemoCutout(photo)))
-    return templateSlides({ ...set, slug: `${set.slug}:ganti`, photos: cutouts, doc: page }, [0], own)
+    const own = Object.fromEntries(photoSlotIds(tinted).slice(0, photos.length).map((id, index) => [id, photos[index]]))
+    return templateSlides({ ...set, slug: `${set.slug}:ganti`, photos: {}, doc: placeOwnPhotos(tinted, own) }, [0], own)
   }
 
   async function cancelSplit() {
