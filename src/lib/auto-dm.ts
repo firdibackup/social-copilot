@@ -263,7 +263,7 @@ export async function updateConversationRun(
   if (row) await updateRun(userId, row.id, update)
 }
 
-/** The rule's newest run in that conversation still waits for a button tap. */
+/** The rule's newest run in that conversation still waits for a button tap, or its last step failed and may be tried again. */
 export async function isAwaitingTap(userId: string, ruleId: string, igsid: string): Promise<boolean> {
   const row = unwrap(
     await db()
@@ -276,7 +276,7 @@ export async function isAwaitingTap(userId: string, ruleId: string, igsid: strin
       .limit(1)
       .maybeSingle(),
   ) as { step: RunStep } | null
-  return row?.step === 'opener_sent' || row?.step === 'follow_requested'
+  return row?.step === 'opener_sent' || row?.step === 'follow_requested' || row?.step === 'failed'
 }
 
 /** The conversations Auto DM talked in, for the inbox's "Otomatis" filter. */

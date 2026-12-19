@@ -493,6 +493,28 @@ export async function listMediaComments(accessToken: string, mediaId: string, ma
   return { comments, isComplete }
 }
 
+/** The newest comments of the account's newest posts, in one request, and which posts those are. */
+export async function listRecentComments(
+  accessToken: string,
+  posts: number,
+  perPost: number,
+): Promise<{ mediaIds: string[]; comments: PostComment[] }> {
+  const body = await request(
+    graphUrl('/me/media', {
+      fields: `id,comments.limit(${perPost}){${COMMENT_FIELDS}}`,
+      limit: String(posts),
+      access_token: accessToken,
+    }),
+  )
+  const read = (Array.isArray(body.data) ? body.data : []).flatMap((item: unknown) => {
+    if (!isObject(item) || typeof item.id !== 'string') return []
+    const mediaId = item.id
+    const data = isObject(item.comments) && Array.isArray(item.comments.data) ? item.comments.data : []
+    return [{ mediaId, comments: data.flatMap((comment) => toComment(comment, mediaId, null) ?? []) }]
+  })
+  return { mediaIds: read.map((post) => post.mediaId), comments: read.flatMap((post) => post.comments) }
+}
+
 /** A public reply under a comment. Returns the new comment's id. */
 export async function replyToComment(accessToken: string, commentId: string, message: string): Promise<string> {
   const body = await graphPost(`/${commentId}/replies`, { message, access_token: accessToken })

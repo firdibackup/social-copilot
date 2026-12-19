@@ -1,5 +1,5 @@
 import 'server-only'
-import { runAutoDm, type AutoDmTrigger } from './auto-dm-runner'
+import { AUTO_DM_FRESH_MS, runAutoDm, type AutoDmTrigger } from './auto-dm-runner'
 import { getCurrentPeriod } from './billing'
 import {
   claimDmSync,
@@ -37,8 +37,6 @@ const SECOND_MS = 1000
 /** The worker's look for new DMs: Instagram answers this in about 3 seconds, the 100 conversations in 20 to 25. */
 const POLL_CONVERSATIONS = 5
 const POLL_MESSAGES = 10
-/** Auto DM answers a DM the pull brought only this long after it was sent: never an old chat that is imported. */
-const AUTO_DM_FRESH_MS = 10 * 60 * 1000
 
 export async function ensureWebhookSubscription(userId: string): Promise<void> {
   try {
@@ -104,7 +102,10 @@ export function newMessages(remote: readonly InstagramConversation[], storedMids
     .sort((a, b) => a.sentAt.getTime() - b.sentAt.getTime())
 }
 
-/** The newly stored DMs Auto DM may answer: sent just now by a customer the owner hasn't answered since. */
+/**
+ * The newly stored DMs Auto DM may answer: sent just now by a customer the owner hasn't answered since. A button tapped
+ * several times in a row counts once.
+ */
 export function freshTriggers(
   remote: readonly InstagramConversation[],
   added: readonly MessageEvent[],
@@ -116,6 +117,7 @@ export function freshTriggers(
       const conversation = remote.find(({ igsid }) => igsid === message.igsid)
       return !conversation?.messages.some((other) => !other.fromCustomer && other.sentAt >= message.sentAt)
     })
+    .filter((message, index, fresh) => !fresh.slice(index + 1).some((later) => later.igsid === message.igsid && later.text === message.text))
     .map((message) => ({ kind: 'dm', message }))
 }
 

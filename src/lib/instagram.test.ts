@@ -16,6 +16,7 @@ import {
   getMediaInsights,
   listInstagramConversations,
   listMediaComments,
+  listRecentComments,
   listMediaSince,
   parseInstagramUsername,
   publishContainer,
@@ -700,5 +701,22 @@ describe('listMediaComments', () => {
       ['202', '101'],
       ['101', null],
     ])
+  })
+})
+
+describe('listRecentComments', () => {
+  it('reads the newest comments of every post in one request, posts without comments included', async () => {
+    const comment = { id: '101', text: 'MAU', timestamp: '2026-12-19T15:59:05+0000', from: { id: '9012', username: 'budi' }, hidden: false }
+    fetchMock.mockResolvedValueOnce(jsonResponse({ data: [{ id: '555', comments: { data: [comment] } }, { id: '556' }] }))
+
+    const result = await listRecentComments('token', 50, 25)
+
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(result).toEqual({
+      mediaIds: ['555', '556'],
+      comments: [
+        { id: '101', mediaId: '555', parentId: null, fromId: '9012', username: 'budi', text: 'MAU', createdAt: new Date('2026-12-19T15:59:05Z'), isHidden: false },
+      ],
+    })
   })
 })

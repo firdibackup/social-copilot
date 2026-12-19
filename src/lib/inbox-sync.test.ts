@@ -138,4 +138,10 @@ describe('freshTriggers', () => {
   it('leaves a DM alone once the owner answered it', () => {
     expect(mids([message('sesudah', 1), message('balasan', 2, false), message('sebelum', 3)])).toEqual(['sesudah'])
   })
+
+  it('counts a button tapped several times in a row once', () => {
+    const taps = [message('t1', 3), message('t2', 2), message('t3', 1)].map((tap) => ({ ...tap, text: 'Kirim linknya' }))
+
+    expect(mids([...taps, message('makasih', 0)])).toEqual(['t3', 'makasih'])
+  })
 })
