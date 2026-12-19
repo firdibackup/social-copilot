@@ -10,6 +10,7 @@ import {
   PiGlobeHemisphereEastDuotone, PiLightbulb, PiLockSimple, PiMagnifyingGlass, PiNewspaperDuotone, PiPencilSimple, PiPlantDuotone,
   PiSoccerBallDuotone, PiSparkle, PiStorefrontDuotone, PiTrendUpDuotone, PiX,
 } from 'react-icons/pi'
+import { LinkIcon } from '@/components/link-icon'
 import { daysBetween, jakartaDate, MOMENT_ANGLES, type SalesMoment } from '@/lib/sales-moments'
 import {
   matchesTrendQuery, sortTrendIdeas, TREND_CATEGORIES, TREND_SORTS,
@@ -230,7 +231,7 @@ function Saved({ saved }: { saved: SavedIdea[] }) {
               : <PiLightbulb size={18} aria-hidden="true" className="shrink-0 text-ink-muted" />}
             <span className="min-w-0 flex-1 truncate font-medium text-ink">{idea.title}</span>
             <span className="shrink-0 text-xs text-ink-muted">{idea.scripted ? t('saved.scripted') : t('saved.noScript')}</span>
-            <PiArrowRight size={14} aria-hidden="true" className="shrink-0 text-ink-muted" />
+            <LinkIcon size={16}><PiArrowRight size={14} aria-hidden="true" className="shrink-0 text-ink-muted" /></LinkIcon>
           </Link>
         </li>
       ))}

@@ -7,10 +7,10 @@ const notificationMessages = (locale: Locale) => locale === 'en' ? enMessages : 
 /** Read, reply and notification rules for Balasan's DMs and comments. Pure, so the browser and tests share them. */
 
 /**
- * Meta rejected instagram_business_manage_messages (App Review, Nov 2026). While false, connecting doesn't ask for it,
- * webhooks skip messages, Auto DM doesn't run, and DM features show locked. Flip once Meta approves it.
+ * Whether Meta allows instagram_business_manage_messages: rejected Nov 2026, approved Dec 2026. Set to false, connecting
+ * doesn't ask for it, webhooks skip messages, Auto DM doesn't run, and DM features show locked.
  */
-export const DM_APPROVED = false
+export const DM_APPROVED: boolean = true
 
 /** Instagram's limit for a text DM, including private replies to comments. */
 export const REPLY_MAX_LENGTH = 1000

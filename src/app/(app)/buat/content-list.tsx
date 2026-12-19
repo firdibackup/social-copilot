@@ -6,7 +6,7 @@ import type { Locale } from '@/i18n/locale-config'
 import idMessages from '@/../messages/id/editor.json'
 import enMessages from '@/../messages/en/editor.json'
 
-import { Lightbulb, Plus } from 'lucide-react'
+import { Lightbulb, LoaderCircle, Plus } from 'lucide-react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
@@ -140,18 +140,24 @@ export function ContentList({ posts, ideas, strategy }: ContentListProps) {
                     ready={idea.script !== null}
                     className={`${ITEM} pr-9 ${idea.id === selectedIdeaId ? ACTIVE : ''}`}
                   >
-                    <span className="flex size-12 shrink-0 items-center justify-center rounded-xl border border-hairline bg-white text-ink-muted">
-                      <Lightbulb size={18} strokeWidth={1.75} aria-hidden="true" />
-                    </span>
-                    <span className="min-w-0">
-                      <span className="block text-[14px] leading-snug font-medium text-ink">{idea.title}</span>
-                      {pillarOf(strategy, idea.pillarId) && (
-                        <span className="mt-1 inline-flex max-w-full truncate rounded-md bg-zinc-100 px-1.5 py-0.5 text-[10px] text-ink-muted">
-                          {pillarOf(strategy, idea.pillarId)?.name}
-                        </span>
-                      )}
-                      {idea.script && <span className="mt-0.5 block text-xs text-ink-muted">{t('scriptReady', { count: idea.script.length })}</span>}
-                    </span>
+                    {(opening) => <>
+                      <span className="flex size-12 shrink-0 items-center justify-center rounded-xl border border-hairline bg-white text-ink-muted">
+                        {opening
+                          ? <LoaderCircle size={20} className="animate-spin text-accent-deep motion-reduce:animate-none" aria-hidden="true" />
+                          : <Lightbulb size={18} strokeWidth={1.75} aria-hidden="true" />}
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block text-[14px] leading-snug font-medium text-ink">{idea.title}</span>
+                        {pillarOf(strategy, idea.pillarId) && (
+                          <span className="mt-1 inline-flex max-w-full truncate rounded-md bg-zinc-100 px-1.5 py-0.5 text-[10px] text-ink-muted">
+                            {pillarOf(strategy, idea.pillarId)?.name}
+                          </span>
+                        )}
+                        {opening
+                          ? <span role="status" className="mt-0.5 block text-xs font-medium text-accent-deep">{t('openingIdea')}</span>
+                          : idea.script && <span className="mt-0.5 block text-xs text-ink-muted">{t('scriptReady', { count: idea.script.length })}</span>}
+                      </span>
+                    </>}
                   </OpenIdeaButton>
                   <DeleteIdeaButton id={idea.id}
                     hide={() => setHiddenIdeas((current) => new Set(current).add(idea.id))}

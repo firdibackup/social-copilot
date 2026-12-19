@@ -355,7 +355,7 @@
       {
         "target": "cari-ide",
         "title": "Klik Cari ide",
-        "body": "Mimo membuat 5 ide lengkap dengan skrip dari isi Brand-mu."
+        "body": "Mimo membuat 3 ide lengkap dengan skrip dari isi Brand-mu."
       },
       {
         "target": "daftar-konten",
@@ -384,7 +384,7 @@
       {
         "target": "cari-ide",
         "title": "Click Find ideas",
-        "body": "Mimo makes 5 complete ideas with scripts from your Brand."
+        "body": "Mimo makes 3 complete ideas with scripts from your Brand."
       },
       {
         "target": "daftar-konten",
@@ -559,7 +559,7 @@
       {
         "target": "balasan-jenis",
         "title": "DM dan Komentar",
-        "body": "Komentar bisa dibaca dan dibalas di sini. DM menyusul."
+        "body": "Baca dan balas DM serta komentar Instagram di sini."
       },
       {
         "target": "balasan-platform",
@@ -573,15 +573,15 @@
       },
       {
         "target": "",
-        "title": "Auto DM segera hadir",
-        "body": "Balasan DM otomatis masih menunggu persetujuan Meta. Sementara itu, balas langsung dari halaman ini."
+        "title": "Auto DM",
+        "body": "Klik + Auto DM untuk mengirim DM otomatis ke orang yang komentar dengan kata kunci pilihanmu."
       }
     ],
     "en": [
       {
         "target": "balasan-jenis",
         "title": "DMs and comments",
-        "body": "Read and answer comments here. DMs are coming."
+        "body": "Read and answer Instagram DMs and comments here."
       },
       {
         "target": "balasan-platform",
@@ -595,8 +595,8 @@
       },
       {
         "target": "",
-        "title": "Auto DM is coming soon",
-        "body": "Automatic DM replies are waiting for Meta's approval. Until then, reply right from this page."
+        "title": "Auto DM",
+        "body": "Click + Auto DM to send an automatic DM to anyone who comments with your keyword."
       }
     ]
   },

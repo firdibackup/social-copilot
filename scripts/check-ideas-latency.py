@@ -7,7 +7,7 @@ assert "{ router }), 'low')" in section, 'Cari Ide must bound reasoning effort'
 assert "...(reasoningEffort ? { reasoning_effort: reasoningEffort } : {})" in r
 assert 'reasoningEffort?: \'low\'' in r
 assert 'const REQUEST_TIMEOUT_MS = 120_000' in r and 'const MAX_TOKENS = 16_000' in r
-assert 'const IDEAS_COUNT = 5' in a and 'ideas.length !== IDEAS_COUNT' in a
+assert 'const IDEAS_COUNT = 3' in a and 'ideas.length !== IDEAS_COUNT' in a
 assert 'await save(ideas)' in section and "runLogged(userId, 'content_ideas'" in section
 assert 'publicEncrypt' not in a and 'capture:' not in section
 print('PASS: scoped effort, five-result/parser/save/charging, timeout and token cap preserved; capture removed')

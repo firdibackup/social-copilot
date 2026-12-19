@@ -66,6 +66,7 @@
     "synced": "Komentar dari {posts} post ditarik.",
     "replyLimit": "Balasan komentar maksimal {max} karakter.",
     "dmLimit": "DM maksimal {max} karakter.",
+    "dmPermission": "DM butuh izin baru dari Instagram. Hubungkan ulang Instagram sekali di Pengaturan.",
     "dmLocked": "DM segera hadir, menunggu persetujuan Meta."
   },
   "commentItem": {
@@ -149,8 +150,10 @@
     "connectThreads": "Hubungkan Threads di <settings>Pengaturan</settings> untuk melihat dan membalas balasan di post Threads.",
     "threadsExpired": "Token Threads kedaluwarsa atau dicabut, jadi balasan tidak bisa ditarik. <reconnect>Hubungkan ulang Threads</reconnect> dengan @{username}.",
     "threadsPermission": "Komentar Threads butuh izin membaca balasan. <reconnect>Hubungkan ulang Threads</reconnect> sekali.",
-    "instagramExpired": "Token Instagram kedaluwarsa atau dicabut, jadi komentar tidak bisa ditarik. <reconnect>Hubungkan ulang Instagram</reconnect> dengan @{username}.",
+    "instagramExpired": "Token Instagram kedaluwarsa atau dicabut, jadi DM dan komentar tidak bisa ditarik. <reconnect>Hubungkan ulang Instagram</reconnect> dengan @{username}.",
     "instagramPermission": "Komentar butuh izin baru untuk membaca dan membalas komentar. <reconnect>Hubungkan ulang Instagram</reconnect> sekali dan masuk dengan @{username}.",
+    "dmPermission": "DM dan Auto DM butuh izin baru dari Instagram. <reconnect>Hubungkan ulang Instagram</reconnect> sekali dan masuk dengan @{username}.",
+    "dmNeedsPlan": "DM masuk dan Auto DM berjalan otomatis setelah paketmu aktif. <plans>Lihat paket</plans>.",
     "dmLocked": "DM dan Auto DM segera hadir. Fitur ini menunggu persetujuan Meta; komentar Instagram dan Threads tetap bisa dibalas dari tab Komentar."
   },
   "pendingLink": {

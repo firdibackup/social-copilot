@@ -66,6 +66,7 @@
     "synced": "Fetched comments from {posts} posts.",
     "replyLimit": "Comment replies can be up to {max} characters.",
     "dmLimit": "DMs can be up to {max} characters.",
+    "dmPermission": "DMs need a new Instagram permission. Reconnect Instagram once in Settings.",
     "dmLocked": "DMs are coming soon, awaiting Meta approval."
   },
   "commentItem": {
@@ -149,8 +150,10 @@
     "connectThreads": "Connect Threads in <settings>Settings</settings> to view and respond to replies on Threads posts.",
     "threadsExpired": "Your Threads token expired or was revoked, so replies cannot be fetched. <reconnect>Reconnect Threads</reconnect> as @{username}.",
     "threadsPermission": "Threads comments need permission to read replies. <reconnect>Reconnect Threads</reconnect> once.",
-    "instagramExpired": "Your Instagram token expired or was revoked, so comments cannot be fetched. <reconnect>Reconnect Instagram</reconnect> as @{username}.",
+    "instagramExpired": "Your Instagram token expired or was revoked, so DMs and comments cannot be fetched. <reconnect>Reconnect Instagram</reconnect> as @{username}.",
     "instagramPermission": "Comments need new permissions to read and reply. <reconnect>Reconnect Instagram</reconnect> once and sign in as @{username}.",
+    "dmPermission": "DMs and Auto DM need a new Instagram permission. <reconnect>Reconnect Instagram</reconnect> once as @{username}.",
+    "dmNeedsPlan": "Incoming DMs and Auto DM start working once your plan is active. <plans>See plans</plans>.",
     "dmLocked": "DMs and Auto DM are coming soon. They await Meta approval; Instagram and Threads comments can still be answered from the Comments tab."
   },
   "pendingLink": {

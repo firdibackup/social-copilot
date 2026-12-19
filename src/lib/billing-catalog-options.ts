@@ -38,17 +38,15 @@ export const DEFAULT_CATALOG: BillingCatalog = {
 export const shownPlans = (catalog: BillingCatalog) => catalog.plans.filter((plan) => plan.active || plan.waitlist)
 
 /** The lines of a plan card's feature list; each has a text in landing.pricing.features and billing.subscribe.features. */
-export type PlanFeature = 'chatbot' | 'creation' | 'calendar' | 'accounts' | 'analytics' | 'allPro' | 'dmSoon' | 'support' | 'earlyAccess'
+export type PlanFeature = 'chatbot' | 'creation' | 'calendar' | 'accounts' | 'analytics' | 'allPro' | 'dm' | 'support' | 'earlyAccess'
 
 /**
- * What a plan's card lists, the same on the homepage's "Pilih paket" and on /langganan: Max stands on Pro's list,
- * a waitlist plan adds DM and Auto DM (the Segera hadir badge and the waitlist button say it isn't open yet), then
- * the plan's own extras.
+ * What a plan's card lists, the same on the homepage's "Pilih paket" and on /langganan: every plan has DM and Auto DM,
+ * Max stands on Pro's list, then the plan's own extras.
  */
 export function planFeatures(plan: CatalogPlan): PlanFeature[] {
   return [
-    ...(plan.id === 'max' ? ['allPro'] as const : ['chatbot', 'creation', 'calendar', 'accounts', 'analytics'] as const),
-    ...(plan.waitlist && !plan.active ? ['dmSoon'] as const : []),
+    ...(plan.id === 'max' ? ['allPro'] as const : ['chatbot', 'creation', 'calendar', 'accounts', 'dm', 'analytics'] as const),
     ...(plan.prioritySupport ? ['support'] as const : []),
     ...(plan.earlyAccess ? ['earlyAccess'] as const : []),
   ]

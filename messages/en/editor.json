@@ -169,7 +169,8 @@
     "message9": "Ideas",
     "generating": "generating",
     "trendIdeas": "Boost FYP: trends & sales moments",
-    "emptyIdeas": "Choose Find ideas: Mimo creates 5 complete ideas with scripts from your Brand.",
+    "emptyIdeas": "Choose Find ideas: Mimo creates 3 complete ideas with scripts from your Brand.",
+    "openingIdea": "Opening idea…",
     "scriptReady": "Script ready · {count, plural, one {# slide} other {# slides}}"
   },
   "deleteDraftButton": {
@@ -220,12 +221,11 @@
   },
   "ideaButtons": {
     "message1": "Couldn't reach the server. Try again.",
-    "message2": "Saving draft…",
     "message3": "Finding ideas…",
     "message4": "Find ideas",
     "message5": "Delete idea",
     "message6": "Couldn't delete idea",
-    "leave": "You can close this page. The ideas show up here when ready, usually in about a minute."
+    "leave": "You can close this page. The ideas show up here when ready, usually in under a minute."
   },
   "layout": {
     "message1": "Loading content…",

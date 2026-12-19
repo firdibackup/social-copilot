@@ -15,6 +15,7 @@ import { getConnection, type Connection } from '@/lib/connection'
 import { describeError } from '@/lib/errors'
 import { DM_APPROVED } from '@/lib/inbox-rules'
 import { firstValue, isUuid, type SearchParams } from '@/lib/params'
+import { DmNotices } from '../instagram-notice'
 import { loadBrand } from '../inbox'
 import { AutoDmForm } from './auto-dm-form'
 
@@ -69,13 +70,16 @@ async function AutoDmEditor({ searchParams }: AutoDmPageProps) {
 
   const brand = await loadBrand(userId, accountId, instagram)
   return (
-    <AutoDmForm
-      key={rule?.id ?? 'baru'}
-      ruleId={rule?.id ?? null}
-      initial={rule ? toRuleInput(rule) : EMPTY_RULE}
-      title={rule?.name ?? t('createAutoDm')}
-      username={instagram?.username ?? t('yourAccount')}
-      avatarUrl={brand.logoUrl}
-    />
+    <div className="space-y-6">
+      <DmNotices userId={userId} instagram={instagram} />
+      <AutoDmForm
+        key={rule?.id ?? 'baru'}
+        ruleId={rule?.id ?? null}
+        initial={rule ? toRuleInput(rule) : EMPTY_RULE}
+        title={rule?.name ?? t('createAutoDm')}
+        username={instagram?.username ?? t('yourAccount')}
+        avatarUrl={brand.logoUrl}
+      />
+    </div>
   )
 }

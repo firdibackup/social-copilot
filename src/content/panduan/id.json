@@ -101,7 +101,7 @@
       },
       {
         "title": "Balasan: komentar dan DM",
-        "body": "**Balasan** adalah tempat membaca DM dan komentar Instagram, dan nanti mengatur Auto DM.",
+        "body": "**Balasan** adalah tempat membaca DM dan komentar Instagram, dan mengatur Auto DM.",
         "image": "kenali-layar-utama/5.png",
         "alt": "Menu Balasan ditandai"
       },
@@ -481,7 +481,7 @@
       },
       {
         "title": "Klik Cari ide",
-        "body": "Klik **Cari ide**. Mimo menyusun **5 ide lengkap beserta skrip** dari Brand-mu. Tunggu sampai muncul **Skrip siap**.",
+        "body": "Klik **Cari ide**. Mimo menyusun **3 ide lengkap beserta skrip** dari Brand-mu. Tunggu sampai muncul **Skrip siap**.",
         "image": "cari-ide-dan-skrip/2.png",
         "alt": "Tombol Cari ide dan daftar Ide ditandai"
       },
@@ -777,7 +777,7 @@
     "collection": "balasan",
     "order": 1,
     "title": "Balasan dan Auto DM",
-    "summary": "Kamu tahu cara membaca DM dan komentar di Balasan, dan status Auto DM saat ini.",
+    "summary": "Kamu tahu cara membaca DM dan komentar di Balasan, dan cara membuat Auto DM.",
     "minutes": 3,
     "before": [
       "Instagram terhubung"
@@ -802,15 +802,15 @@
         "alt": "Ikon notifikasi dan tombol Buka semua di Balasan"
       },
       {
-        "title": "Soal Auto DM: segera hadir",
-        "body": "Auto DM membalas komentar berisi kata kunci lewat DM otomatis. **Fitur ini segera hadir** dan masih menunggu persetujuan Meta, jadi belum bisa dipakai oleh semua pengguna.",
+        "title": "Buat Auto DM",
+        "body": "Klik **+ Auto DM**, tentukan kata kuncinya, lalu tulis pesannya. Setiap komentar yang berisi kata kunci itu dibalas lewat DM secara otomatis.",
         "image": "balasan-dan-auto-dm/4.png",
-        "alt": "Halaman Auto DM dengan tulisan segera hadir"
+        "alt": "Tombol + Auto DM di halaman Balasan"
       }
     ],
     "tips": [
       "Halaman ini butuh Instagram yang terhubung.",
-      "Kalau Auto DM sudah tersedia untuk akunmu, kamu akan melihat **Aturan Auto DM** dan tombol **+ Auto DM**."
+      "Instagram-mu terhubung sebelum fitur DM dibuka? Hubungkan ulang sekali lewat tautan di tab **DM** supaya izinnya ikut."
     ],
     "related": [
       "hubungkan-instagram"
