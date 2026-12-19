@@ -3,7 +3,7 @@
     "audienceAnswer": "For small business owners, creators, and social media managers who want to create content and manage Instagram in one place. Start with a simple idea, a product photo, or content you already have.",
     "demoAnswer": "This preview is an interactive demo with sample data. Trying ideas, viewing schedules, or sending demo replies won't create content or send messages to real Instagram accounts.",
     "accountAnswer": "Use an Instagram Business or Creator account. Connect through Instagram's official flow in Carousely settings and grant the permissions needed for publishing and messaging.",
-    "startAnswer": "Create a free account, connect Instagram, and set up your brand. New accounts get 3 free credits (1 post = 3 credits) and 3 Mimo messages to try it out. After that, pick a paid plan that fits to keep going.",
+    "startAnswer": "Create a free account, connect Instagram, and set up your brand. New accounts get 2 free AI carousels, plus 1 more after connecting Instagram (up to 5 slides each), and 10 Mimo messages to try it out. After that, pick a paid plan that fits to keep going.",
     "aiAnswer": "No. AI output is a starting point for you to review and edit. You decide which content to use and when to schedule it.",
     "demoQuestion": "Is this preview connected to a real account?",
     "accountQuestion": "Which Instagram accounts can I connect?",
@@ -106,7 +106,7 @@
     "title2": "shall we make it together?",
     "body": "Introduce your brand once. Carousely helps with the carousel, the caption, and the posting schedule.",
     "start": "Start for free",
-    "note": "3 free credits, no card needed",
+    "note": "3 free carousels, no card needed",
     "chip": "Ready to post"
   },
   "hero": {
@@ -174,7 +174,7 @@
   },
   "metadata": {
     "title": "Carousely: AI Instagram Carousels and Post Scheduling",
-    "description": "Create Instagram carousels, captions, and a posting schedule with AI. Built for small businesses and creators. Try 3 free credits, no card.",
+    "description": "Create Instagram carousels, captions, and a posting schedule with AI. Built for small businesses and creators. Try 3 free carousels, no card.",
     "socialDescription": "Instagram content made by AI, published automatically. Carousels, captions, scheduling, and auto DM in one workspace.",
     "ogAlt": "Carousely: Instagram content made by AI, published automatically"
   },
@@ -487,12 +487,12 @@
   },
   "trialPrompt": {
     "title": "Now it's your brand's turn.",
-    "body": "Enter your Instagram username, then continue to sign up. New accounts get 3 free credits to try it out."
+    "body": "Enter your Instagram username, then continue to sign up. New accounts get 3 free carousels to try it out."
   },
   "trial": {
     "label": "Instagram username",
     "placeholder": "@yourusername",
-    "cta": "Try 3 free credits",
+    "cta": "Try 3 free carousels",
     "submitting": "Getting ready…",
     "handleSpace": "This is your Instagram username, not your brand name. Usernames have no spaces, e.g. @kopikita",
     "handleInvalid": "Instagram usernames may only contain letters, numbers, dots (.) and underscores (_), up to 30 characters.",
@@ -692,7 +692,7 @@
     },
     "harga": {
       "title": "Carousely plan pricing",
-      "description": "Compare Carousely plans and how AI credits work. Start with 3 free credits, no credit card, then pick the plan that fits your brand.",
+      "description": "Compare Carousely plans and how AI credits work. Start with 3 free carousels, no credit card, then pick the plan that fits your brand.",
       "heading": "Carousely pricing",
       "creditsLink": "Read the full guide"
     },
