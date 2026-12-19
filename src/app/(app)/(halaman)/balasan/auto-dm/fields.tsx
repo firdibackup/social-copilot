@@ -58,7 +58,7 @@ export function Segmented<T extends string>({ label, options, value, onChange }:
           role="radio"
           aria-checked={value === option.value}
           onClick={() => onChange(option.value)}
-          className={`rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors ${
+          className={`rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors max-md:min-h-11 ${
             value === option.value ? 'bg-zinc-900 text-white' : 'text-zinc-600 hover:text-zinc-900'
           }`}
         >
@@ -154,31 +154,6 @@ export function CountedInput({ label, value, onChange, placeholder, max }: Count
   )
 }
 
-interface TextAreaProps {
-  label: string
-  value: string
-  onChange: (value: string) => void
-  placeholder: string
-  max: number
-  rows: number
-}
-
-export function TextArea({ label, value, onChange, placeholder, max, rows }: TextAreaProps) {
-  return (
-    <label className="block space-y-1">
-      <span className="text-sm font-medium text-zinc-900">{label}</span>
-      <textarea
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        maxLength={max}
-        rows={rows}
-        placeholder={placeholder}
-        className={FIELD}
-      />
-    </label>
-  )
-}
-
 interface TagInputProps {
   values: string[]
   onChange: (values: string[]) => void
@@ -219,7 +194,7 @@ export function TagInput({ values, onChange, placeholder, maxLength, maxCount, e
               type="button"
               aria-label={t('removeKeyword', { keyword })}
               onClick={() => onChange(values.filter((value) => value !== keyword))}
-              className="text-zinc-500 hover:text-zinc-900"
+              className="-my-1 -mr-2 grid size-7 place-items-center text-zinc-500 hover:text-zinc-900 max-md:size-9"
             >
               <X size={14} aria-hidden="true" />
             </button>
@@ -236,7 +211,7 @@ export function TagInput({ values, onChange, placeholder, maxLength, maxCount, e
           maxLength={maxLength}
           placeholder={values.length === 0 ? placeholder : ''}
           aria-label={t('keywords')}
-          className="min-w-32 flex-1 bg-transparent px-1 py-0.5 text-sm text-zinc-900 placeholder:text-zinc-400 focus:outline-none"
+          className="min-w-32 flex-1 bg-transparent px-1 py-0.5 text-sm max-md:min-h-8 text-zinc-900 placeholder:text-zinc-400 focus:outline-none"
         />
       </div>
       <p className={HELPER}>{t('oneMatchingKeywordIsEnoughCapitalizationDoesnTMatter')}</p>
@@ -247,7 +222,7 @@ export function TagInput({ values, onChange, placeholder, maxLength, maxCount, e
               key={example}
               type="button"
               onClick={() => add(example)}
-              className="rounded-full border border-zinc-200 bg-white px-2.5 py-0.5 font-medium text-zinc-800 hover:bg-zinc-50"
+              className="rounded-full border border-zinc-200 bg-white px-2.5 py-0.5 font-medium text-zinc-800 hover:bg-zinc-50 max-md:min-h-10 max-md:px-3"
             >
               {example}
             </button>
@@ -287,7 +262,7 @@ export function Variations({ values, onChange, maxLength, maxCount }: Variations
               type="button"
               aria-label={t('removeVariation', { number: index + 1 })}
               onClick={() => onChange(values.filter((_, at) => at !== index))}
-              className="text-zinc-400 hover:text-zinc-900"
+              className="grid size-9 shrink-0 place-items-center text-zinc-400 hover:text-zinc-900 max-md:size-11"
             >
               <X size={16} aria-hidden="true" />
             </button>
@@ -298,7 +273,7 @@ export function Variations({ values, onChange, maxLength, maxCount }: Variations
         <button
           type="button"
           onClick={() => onChange([...values, ''])}
-          className="inline-flex items-center gap-1 text-sm font-medium text-zinc-700 hover:text-zinc-900"
+          className="inline-flex items-center gap-1 text-sm font-medium text-zinc-700 hover:text-zinc-900 max-md:min-h-11"
         >
           <Plus size={14} aria-hidden="true" />
           {t('addVariation')}

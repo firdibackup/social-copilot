@@ -1,18 +1,23 @@
 import { describe, expect, it } from 'vitest'
 import {
-  dmAfterTap,
   EMPTY_RULE,
-  firstDm,
+  keywordRule,
   matchesText,
+  needsFollowCheck,
+  nextDm,
   parseRuleInput,
   pickRule,
   pickVariation,
   postbackPayload,
   ruleIdFromPayload,
   ruleProblem,
+  tappedRule,
   toRuleInput,
+  type AnswerKind,
   type AutoDmRule,
   type AutoDmRuleInput,
+  type PersonRun,
+  type RunStep,
 } from './auto-dm-rules'
 
 const RULE_ID = '00000000-0000-4000-8000-000000000001'
@@ -68,25 +73,50 @@ describe('pickRule', () => {
   const any = rule({ id: 'any', scope: 'one', mediaId: '111', matchAny: true })
 
   it('prefers a rule of the post over one of every post, and keywords over any comment', () => {
-    expect(pickRule([all, any, one], { source: 'comment', mediaId: '111', text: 'MAU' })?.id).toBe('one')
-    expect(pickRule([all, any], { source: 'comment', mediaId: '111', text: 'MAU' })?.id).toBe('any')
-    expect(pickRule([all, any], { source: 'comment', mediaId: '111', text: 'bagus' })?.id).toBe('any')
+    expect(pickRule([all, any, one], { mediaId: '111', text: 'MAU' })?.id).toBe('one')
+    expect(pickRule([all, any], { mediaId: '111', text: 'MAU' })?.id).toBe('any')
+    expect(pickRule([all, any], { mediaId: '111', text: 'bagus' })?.id).toBe('any')
   })
 
   it('ignores rules of another post', () => {
-    expect(pickRule([one], { source: 'comment', mediaId: '222', text: 'MAU' })).toBeNull()
-    expect(pickRule([all, one], { source: 'comment', mediaId: '222', text: 'MAU' })?.id).toBe('all')
+    expect(pickRule([one], { mediaId: '222', text: 'MAU' })).toBeNull()
+    expect(pickRule([all, one], { mediaId: '222', text: 'MAU' })?.id).toBe('all')
   })
 
   it('takes the older rule when two equal ones match', () => {
     const older = rule({ id: 'older', createdAt: new Date('2026-10-01T00:00:00Z') })
-    expect(pickRule([all, older], { source: 'comment', mediaId: '111', text: 'MAU' })?.id).toBe('older')
+    expect(pickRule([all, older], { mediaId: '111', text: 'MAU' })?.id).toBe('older')
+  })
+})
+
+describe('keywordRule', () => {
+  const now = new Date('2026-12-19T10:00:00Z')
+  const run = (step: RunStep, hoursAgo = 1): PersonRun => {
+    const date = new Date(now.getTime() - hoursAgo * 60 * 60 * 1000)
+    return { step, buttons: [], createdAt: date, updatedAt: date }
+  }
+  const closed = rule({ id: 'closed', keywords: ['MAU'] })
+  const open = rule({ id: 'open', keywords: ['MAU'], dmTrigger: true, scope: 'one', mediaId: '111' })
+  const picked = (rules: AutoDmRule[], runs: Record<string, PersonRun>, text = 'MAU') =>
+    keywordRule(rules, new Map(Object.entries(runs)), text, now)?.id
+
+  it('answers a new person only with rules that opted in', () => {
+    expect(picked([closed], {})).toBeUndefined()
+    expect(picked([closed, open], {})).toBe('open')
   })
 
-  it('answers DMs only with rules that opted in', () => {
-    expect(pickRule([all], { source: 'dm', mediaId: null, text: 'MAU' })).toBeNull()
-    const dm = rule({ id: 'dm', dmTrigger: true, scope: 'one', mediaId: '111' })
-    expect(pickRule([all, dm], { source: 'dm', mediaId: null, text: 'MAU' })?.id).toBe('dm')
+  it('goes on with an unfinished flow of a rule that did not opt in, until it is finished or a day old', () => {
+    for (const step of ['started', 'opener_sent', 'follow_requested', 'failed'] as const) {
+      expect(picked([closed], { closed: run(step) })).toBe('closed')
+      expect(picked([closed], { closed: run(step) }, 'halo')).toBeUndefined()
+      expect(picked([closed], { closed: run(step, 25) })).toBeUndefined()
+    }
+    expect(picked([closed], { closed: run('main_sent') })).toBeUndefined()
+  })
+
+  it('puts the unfinished flow before another rule with the same keyword', () => {
+    expect(picked([open, closed], { closed: run('follow_requested') })).toBe('closed')
+    expect(picked([open, closed], { closed: run('main_sent') })).toBe('open')
   })
 })
 
@@ -136,6 +166,12 @@ describe('ruleProblem and parseRuleInput', () => {
     })
   })
 
+  it('reads a rule from a form that does not know the "belum follow" text yet', () => {
+    const old: Partial<AutoDmRuleInput> = input()
+    delete old.notFollowText
+    expect(parseRuleInput(old)).toEqual({ rule: expect.objectContaining({ notFollowText: '' }) })
+  })
+
   it('refuses a payload of the wrong shape', () => {
     expect(parseRuleInput({ ...input(), keywords: 'MAU' })).toEqual({ error: 'Data aturan tidak terbaca.' })
     expect(parseRuleInput(null)).toEqual({ error: 'Data aturan tidak terbaca.' })
@@ -144,37 +180,77 @@ describe('ruleProblem and parseRuleInput', () => {
 })
 
 describe('the DMs a rule sends', () => {
+  const next = (target: AutoDmRule, kind: AnswerKind, step: RunStep, follows: boolean | null = null) =>
+    nextDm(target, 'kopisenja', { kind, step, follows })
+  const gated = rule({ followGate: true, followText: 'Follow dulu yuk', followButton: 'Sudah follow ✅' })
+
   it('opens with the button message, then asks to follow or sends the main message', () => {
-    const gated = rule({ followGate: true, followText: 'Follow dulu yuk', followButton: 'Sudah follow ✅' })
-    expect(firstDm(gated)).toEqual({
+    expect(next(gated, 'keyword', 'started')).toEqual({
       step: 'opener_sent',
       message: {
         text: 'Mau linknya? Tekan tombol di bawah 👇',
         buttons: [{ type: 'postback', title: 'Kirim linknya', payload: `autodm:${RULE_ID}` }],
       },
     })
-    expect(dmAfterTap(gated, false).step).toBe('follow_requested')
-    expect(dmAfterTap(gated, false).message.buttons).toEqual([
-      { type: 'postback', title: 'Sudah follow ✅', payload: `autodm:${RULE_ID}` },
-    ])
-    expect(dmAfterTap(gated, true).step).toBe('main_sent')
+    expect(next(gated, 'tap', 'opener_sent', false).message).toEqual({
+      text: 'Follow dulu yuk',
+      buttons: [
+        { type: 'web_url', title: 'Buka profil', url: 'https://www.instagram.com/kopisenja/' },
+        { type: 'postback', title: 'Sudah follow ✅', payload: `autodm:${RULE_ID}` },
+      ],
+    })
+    expect(next(gated, 'tap', 'opener_sent', true).step).toBe('main_sent')
   })
 
-  it('starts with the follow request or the main message when there is no opener', () => {
-    expect(firstDm(rule({ opener: false, followGate: true, followText: 'Follow', followButton: 'Sudah' })).step).toBe(
-      'follow_requested',
-    )
-    expect(firstDm(rule({ opener: false }))).toEqual({
-      step: 'main_sent',
-      message: { text: 'Ini linknya: https://contoh.id/ebook', buttons: [] },
-    })
+  it('checks the follow for every DM but the opener and a main message they already got', () => {
+    expect(needsFollowCheck(gated, 'keyword', 'started')).toBe(false)
+    expect(needsFollowCheck(gated, 'tap', 'opener_sent')).toBe(true)
+    expect(needsFollowCheck(gated, 'keyword', 'follow_requested')).toBe(true)
+    expect(needsFollowCheck(gated, 'tap', 'main_sent')).toBe(false)
+    expect(needsFollowCheck(rule(), 'tap', 'opener_sent')).toBe(false)
+  })
+
+  it('always has a DM with text within Instagram’s limit, whatever the state', () => {
+    const long = { ...gated, notFollowText: '{akun}'.repeat(106) }
+    for (const opener of [true, false]) {
+      for (const kind of ['keyword', 'tap'] as const) {
+        for (const step of ['started', 'opener_sent', 'follow_requested', 'main_sent', 'failed'] as const) {
+          for (const follows of [true, false, null]) {
+            const { text } = next({ ...long, opener }, kind, step, follows).message
+            expect(text.length).toBeGreaterThan(0)
+            expect(text.length).toBeLessThanOrEqual(640)
+          }
+        }
+      }
+    }
   })
 
   it('adds the link button to the main message', () => {
     const linked = rule({ linkButton: true, linkText: 'Download', linkUrl: 'https://contoh.id/ebook' })
-    expect(dmAfterTap(linked, false).message.buttons).toEqual([
+    expect(next(linked, 'tap', 'opener_sent').message.buttons).toEqual([
       { type: 'web_url', title: 'Download', url: 'https://contoh.id/ebook' },
     ])
+  })
+})
+
+describe('tappedRule', () => {
+  const now = new Date('2026-12-19T16:00:00Z')
+  const other = rule({ id: '00000000-0000-4000-8000-000000000002', openerButton: 'Kirim linknya' })
+  const run = (step: RunStep, minutesAgo: number): PersonRun => {
+    const date = new Date(now.getTime() - minutesAgo * 60_000)
+    return { step, buttons: [], createdAt: date, updatedAt: date }
+  }
+
+  it('prefers the rule that still waits when two rules share a button title', () => {
+    const runs = new Map([[RULE_ID, run('opener_sent', 30)], [other.id, run('main_sent', 1)]])
+    expect(tappedRule([rule(), other], runs, 'Kirim linknya', now)?.rule.id).toBe(RULE_ID)
+  })
+
+  it('ignores the title from someone the rule never wrote to, and "sudah" a day later', () => {
+    expect(tappedRule([rule()], new Map(), 'Kirim linknya', now)).toBeNull()
+    const gated = rule({ followGate: true, followButton: 'Sudah follow' })
+    expect(tappedRule([gated], new Map([[RULE_ID, run('follow_requested', 60)]]), 'sudah', now)?.typed).toBe(true)
+    expect(tappedRule([gated], new Map([[RULE_ID, run('follow_requested', 25 * 60)]]), 'sudah', now)).toBeNull()
   })
 })
 

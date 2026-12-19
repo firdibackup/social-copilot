@@ -48,21 +48,22 @@ export async function POST(request: Request): Promise<Response> {
       const userId = await findUserByInstagramId(accountId)
       if (!userId || !(await getCurrentPeriod(userId))) continue
       const triggers: AutoDmTrigger[] = []
+      // Before storing, so what is stored gets its answer even when a later write fails: Meta's retry skips it.
+      after(() => runAutoDm(userId, accountId, triggers))
       for (const event of parseMessageEvents(payload, accountId)) {
         if (!(await recordMessage(userId, event)) || !event.fromCustomer) continue
-        await fillProfile(userId, event.igsid)
         triggers.push({ kind: 'dm', message: event })
+        await fillProfile(userId, event.igsid)
       }
       for (const postback of parsePostbackEvents(payload, accountId)) {
         // The tapped button reads as the customer's message, which also opens the 24-hour reply window.
         const { mid, igsid, title, sentAt } = postback
         const event = { mid, igsid, fromCustomer: true, text: title || null, sentAt }
         if (!(await recordMessage(userId, event))) continue
-        await fillProfile(userId, postback.igsid)
         triggers.push({ kind: 'postback', postback })
+        await fillProfile(userId, postback.igsid)
       }
       for (const comment of await storeComments(userId, accountId, payload)) triggers.push({ kind: 'comment', comment })
-      if (triggers.length > 0) after(() => runAutoDm(userId, accountId, triggers))
     }
   } catch (error) {
     console.error('[balasan] webhook gagal disimpan:', describeError(error))

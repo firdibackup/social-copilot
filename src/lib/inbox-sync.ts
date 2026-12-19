@@ -1,4 +1,5 @@
 import 'server-only'
+import { listAutoDmMids } from './auto-dm'
 import { AUTO_DM_FRESH_MS, runAutoDm, type AutoDmTrigger } from './auto-dm-runner'
 import { getCurrentPeriod } from './billing'
 import {
@@ -37,6 +38,9 @@ const SECOND_MS = 1000
 /** The worker's look for new DMs: Instagram answers this in about 3 seconds, the 100 conversations in 20 to 25. */
 const POLL_CONVERSATIONS = 5
 const POLL_MESSAGES = 10
+/** After a failed look, more people may have written than the newest few. */
+const CATCH_UP_CONVERSATIONS = 25
+const behind = new Set<string>()
 
 export async function ensureWebhookSubscription(userId: string): Promise<void> {
   try {
@@ -102,23 +106,24 @@ export function newMessages(remote: readonly InstagramConversation[], storedMids
     .sort((a, b) => a.sentAt.getTime() - b.sentAt.getTime())
 }
 
-/**
- * The newly stored DMs Auto DM may answer: sent just now by a customer the owner hasn't answered since. A button tapped
- * several times in a row counts once.
- */
-export function freshTriggers(
+/** The newly stored DMs customers sent just now, the only ones Auto DM may answer. */
+export function freshMessages(added: readonly MessageEvent[], now: Date): MessageEvent[] {
+  return added.filter((message) => message.fromCustomer && now.getTime() - message.sentAt.getTime() < AUTO_DM_FRESH_MS)
+}
+
+/** `fresh` for Auto DM, with whether the owner wrote back since; Auto DM's own DMs (`autoMids`) don't count. */
+export function dmTriggers(
   remote: readonly InstagramConversation[],
-  added: readonly MessageEvent[],
-  now: Date,
+  fresh: readonly MessageEvent[],
+  autoMids: ReadonlySet<string>,
 ): AutoDmTrigger[] {
-  return added
-    .filter((message) => message.fromCustomer && now.getTime() - message.sentAt.getTime() < AUTO_DM_FRESH_MS)
-    .filter((message) => {
-      const conversation = remote.find(({ igsid }) => igsid === message.igsid)
-      return !conversation?.messages.some((other) => !other.fromCustomer && other.sentAt >= message.sentAt)
-    })
-    .filter((message, index, fresh) => !fresh.slice(index + 1).some((later) => later.igsid === message.igsid && later.text === message.text))
-    .map((message) => ({ kind: 'dm', message }))
+  return fresh.map((message) => {
+    const conversation = remote.find(({ igsid }) => igsid === message.igsid)
+    const ownerAnswered = conversation?.messages.some(
+      (other) => !other.fromCustomer && other.sentAt >= message.sentAt && !autoMids.has(other.mid),
+    )
+    return { kind: 'dm', message, ownerAnswered: ownerAnswered === true }
+  })
 }
 
 /**
@@ -134,10 +139,23 @@ async function pullDms(userId: string, conversations: number, perConversation?: 
   const since = new Date(Math.min(...sent) - SECOND_MS)
   const storedMids = await listStoredMids(userId, remote.map((conversation) => conversation.igsid), since)
   const missing = newMessages(remote, storedMids)
-  const isNew = await mapLimit(missing, IMPORT_CONCURRENCY, (message) => recordMessage(userId, message))
+  // Everything Auto DM needs is read before storing: a stored message is never offered again.
+  const people = new Set(freshMessages(missing, new Date()).map((message) => message.igsid))
+  const answers = people.size > 0 && (await getCurrentPeriod(userId)) !== null
+  const autoMids = answers ? await listAutoDmMids(userId, [...people]) : new Set<string>()
+  const failures: unknown[] = []
+  const isNew = await mapLimit(missing, IMPORT_CONCURRENCY, (message) =>
+    recordMessage(userId, message).catch((error: unknown) => {
+      failures.push(error)
+      return false
+    }),
+  )
   const added = missing.filter((_, index) => isNew[index])
-  const triggers = freshTriggers(remote, added, new Date())
-  if (triggers.length > 0 && (await getCurrentPeriod(userId))) await runAutoDm(userId, account.instagramUserId, triggers)
+  if (answers) {
+    await runAutoDm(userId, account.instagramUserId, dmTriggers(remote, freshMessages(added, new Date()), autoMids))
+  }
+  // The next pull brings what wasn't stored.
+  if (failures.length > 0) throw failures[0]
   return added
 }
 
@@ -147,7 +165,9 @@ async function pullDms(userId: string, conversations: number, perConversation?: 
  */
 export async function pollDms({ userId, watched }: DmPoll): Promise<void> {
   try {
-    const added = await pullDms(userId, POLL_CONVERSATIONS, POLL_MESSAGES)
+    const count = behind.has(userId) ? CATCH_UP_CONVERSATIONS : POLL_CONVERSATIONS
+    const added = await pullDms(userId, count, POLL_MESSAGES)
+    behind.delete(userId)
     const synced = watched && (await syncConversations(userId)) !== 'cooldown'
     if (added.length === 0 && !synced) return
     const { instagramUserId } = await getPublishingAccount(userId)
@@ -161,7 +181,8 @@ export async function pollDms({ userId, watched }: DmPoll): Promise<void> {
       await markNeedsReconnect(userId)
       return
     }
-    await delayDmPoll(userId)
+    behind.add(userId)
+    await delayDmPoll(userId, error)
     throw error
   }
 }

@@ -1,9 +1,18 @@
 import 'server-only'
-import { PERSON_COOLDOWN_HOURS, type AutoDmRule, type AutoDmRuleInput, type RunStep } from './auto-dm-rules'
+import {
+  PERSON_COOLDOWN_HOURS,
+  type AnswerKind,
+  type AutoDmRule,
+  type AutoDmRuleInput,
+  type PersonRun,
+  type RunStep,
+} from './auto-dm-rules'
 import { db, unwrap } from './supabase'
 
 // ponytail: the "Otomatis" filter reads the conversations of the newest 100 runs; page when automations grow.
 const RUN_CONVERSATION_LIMIT = 100
+/** Longer than the slowest answer: five Instagram calls of 15 seconds. A process that died frees the person after it. */
+const ANSWER_LEASE_SECONDS = 90
 
 interface RuleRow {
   id: string
@@ -22,6 +31,7 @@ interface RuleRow {
   follow_gate: boolean
   follow_text: string
   follow_button: string
+  not_follow_text: string
   main_text: string
   link_button: boolean
   link_text: string
@@ -31,7 +41,8 @@ interface RuleRow {
 
 const RULE_COLUMNS =
   'id, name, is_active, media_id, match_any, keywords, whole_word, dm_trigger, public_reply, public_replies, opener, ' +
-  'opener_text, opener_button, follow_gate, follow_text, follow_button, main_text, link_button, link_text, link_url, created_at'
+  'opener_text, opener_button, follow_gate, follow_text, follow_button, not_follow_text, main_text, link_button, link_text, ' +
+  'link_url, created_at'
 
 const toRule = (row: RuleRow): AutoDmRule => ({
   id: row.id,
@@ -52,6 +63,7 @@ const toRule = (row: RuleRow): AutoDmRule => ({
   followGate: row.follow_gate,
   followText: row.follow_text,
   followButton: row.follow_button,
+  notFollowText: row.not_follow_text,
   mainText: row.main_text,
   linkButton: row.link_button,
   linkText: row.link_text,
@@ -73,6 +85,7 @@ const toRow = (rule: AutoDmRuleInput) => ({
   follow_gate: rule.followGate,
   follow_text: rule.followText,
   follow_button: rule.followButton,
+  not_follow_text: rule.notFollowText,
   main_text: rule.mainText,
   link_button: rule.linkButton,
   link_text: rule.linkText,
@@ -195,15 +208,14 @@ export async function latestRuns(userId: string, ruleIds: readonly string[]): Pr
 }
 
 export interface RunClaim {
-  source: 'comment' | 'dm'
-  /** The comment id or the DM's mid. */
+  source: 'comment'
   triggerId: string
   personId: string | null
   username: string | null
   text: string
 }
 
-/** Starts a run unless the comment or DM already started one or the rule answered this person today. */
+/** Starts a comment's run unless the comment already started one or the rule answered this person today. */
 export async function claimRun(userId: string, ruleId: string, claim: RunClaim): Promise<string | null> {
   const id: unknown = unwrap(
     await db().rpc('claim_auto_dm_run', {
@@ -220,63 +232,101 @@ export async function claimRun(userId: string, ruleId: string, claim: RunClaim):
   return typeof id === 'string' ? id : null
 }
 
-export interface RunUpdate {
-  step: RunStep
-  error: string | null
-  /** The DM conversation, once the first DM is out. */
-  igsid?: string | null
-}
-
-export async function updateRun(userId: string, runId: string, update: RunUpdate): Promise<void> {
-  unwrap(
+/**
+ * Where each rule stands with the person of this conversation: their newest run per rule. A comment whose first DM
+ * didn't go out has no conversation yet, only the person (`person_id`, the same id).
+ */
+export async function listPersonRuns(userId: string, igsid: string): Promise<Map<string, PersonRun>> {
+  // The id goes into a filter expression.
+  if (!/^\d+$/.test(igsid)) return new Map()
+  const rows = unwrap(
     await db()
       .from('auto_dm_runs')
-      .update({
-        step: update.step,
-        error: update.error,
-        ...(update.igsid && { igsid: update.igsid }),
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', runId)
-      .eq('user_id', userId),
+      .select('rule_id, step, buttons, created_at, updated_at')
+      .eq('user_id', userId)
+      .or(`igsid.eq.${igsid},person_id.eq.${igsid}`)
+      .order('created_at', { ascending: true }),
+  ) as { rule_id: string; step: RunStep; buttons: string[]; created_at: string; updated_at: string }[]
+  // Oldest first, so the newest run of a rule is the one that stays.
+  return new Map(
+    rows.map((row) => [
+      row.rule_id,
+      { step: row.step, buttons: row.buttons, createdAt: new Date(row.created_at), updatedAt: new Date(row.updated_at) },
+    ]),
   )
 }
 
-/** A button tap moves the newest run of this rule in that conversation; a tap without one changes nothing. */
-export async function updateConversationRun(
-  userId: string,
-  ruleId: string,
-  igsid: string,
-  update: RunUpdate,
-): Promise<void> {
-  const row = unwrap(
-    await db()
-      .from('auto_dm_runs')
-      .select('id')
-      .eq('user_id', userId)
-      .eq('rule_id', ruleId)
-      .eq('igsid', igsid)
-      .order('created_at', { ascending: false })
-      .limit(1)
-      .maybeSingle(),
-  ) as { id: string } | null
-  if (row) await updateRun(userId, row.id, update)
+/** The DMs Auto DM itself sent in these conversations. */
+export async function listAutoDmMids(userId: string, igsids: readonly string[]): Promise<Set<string>> {
+  if (igsids.length === 0) return new Set()
+  const rows = unwrap(
+    await db().from('auto_dm_runs').select('sent_mids').eq('user_id', userId).in('igsid', [...igsids]),
+  ) as { sent_mids: string[] }[]
+  return new Set(rows.flatMap((row) => row.sent_mids))
 }
 
-/** The rule's newest run in that conversation still waits for a button tap, or its last step failed and may be tried again. */
-export async function isAwaitingTap(userId: string, ruleId: string, igsid: string): Promise<boolean> {
-  const row = unwrap(
-    await db()
-      .from('auto_dm_runs')
-      .select('step')
-      .eq('user_id', userId)
-      .eq('rule_id', ruleId)
-      .eq('igsid', igsid)
-      .order('created_at', { ascending: false })
-      .limit(1)
-      .maybeSingle(),
-  ) as { step: RunStep } | null
-  return row?.step === 'opener_sent' || row?.step === 'follow_requested' || row?.step === 'failed'
+export interface AnswerClaim {
+  kind: AnswerKind
+  mid: string
+  igsid: string
+  username: string | null
+  text: string
+  sentAt: Date
+}
+
+/**
+ * Takes the next answer to this person, so webhook and worker, or two taps, never answer at the same time. Null when
+ * the message already has its answer or the one on its way will cover it.
+ */
+export async function claimAnswer(
+  userId: string,
+  ruleId: string,
+  claim: AnswerClaim,
+): Promise<{ id: string; step: RunStep } | null> {
+  const [row] = unwrap(
+    await db().rpc('claim_auto_dm_answer', {
+      p_user_id: userId,
+      p_rule_id: ruleId,
+      p_tap: claim.kind === 'tap',
+      p_mid: claim.mid,
+      p_igsid: claim.igsid,
+      p_username: claim.username,
+      p_text: claim.text,
+      p_sent_at: claim.sentAt.toISOString(),
+      p_person_hours: PERSON_COOLDOWN_HOURS,
+      p_lease_seconds: ANSWER_LEASE_SECONDS,
+    }),
+  ) as { run_id: string; run_step: RunStep }[]
+  return row ? { id: row.run_id, step: row.run_step } : null
+}
+
+export interface AnswerResult {
+  step: RunStep
+  error: string | null
+  /** The DM conversation, once the first DM to a commenter is out. */
+  igsid?: string | null
+  /** Messages the person sent up to here are answered by this. */
+  through: Date
+  /** The DM that went out, and its tappable buttons; null when none did. */
+  sent: { mid: string; buttons: string[] } | null
+}
+
+/** Stores how an answer ended. True when a tap came in meanwhile that it doesn't cover: answer again. */
+export async function finishAnswer(userId: string, runId: string, result: AnswerResult): Promise<boolean> {
+  const goesOn: unknown = unwrap(
+    await db().rpc('finish_auto_dm_answer', {
+      p_user_id: userId,
+      p_run_id: runId,
+      p_step: result.step,
+      p_error: result.error,
+      p_igsid: result.igsid ?? null,
+      p_through: result.through.toISOString(),
+      p_mid: result.sent?.mid ?? null,
+      p_buttons: result.sent?.buttons ?? [],
+      p_lease_seconds: ANSWER_LEASE_SECONDS,
+    }),
+  )
+  return goesOn === true
 }
 
 /** The conversations Auto DM talked in, for the inbox's "Otomatis" filter. */

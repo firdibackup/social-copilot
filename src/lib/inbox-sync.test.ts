@@ -1,24 +1,44 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { listAutoDmMids } from './auto-dm'
+import { runAutoDm } from './auto-dm-runner'
+import { getCurrentPeriod } from './billing'
 import {
   claimWebhookSubscription,
+  delayDmPoll,
+  getPublishingAccount,
   getValidAccessToken,
   markWebhooksSubscribed,
 } from './connection'
-import { markProfileTried, saveProfile, type Conversation } from './dm'
-import { ensureWebhookSubscription, freshTriggers, newMessages, profilesToRead, readProfiles } from './inbox-sync'
-import { fetchCustomerProfile, subscribeToWebhooks } from './instagram'
+import { listConversations, listStoredMids, markProfileTried, recordMessage, saveProfile, type Conversation } from './dm'
+import { dmTriggers, ensureWebhookSubscription, freshMessages, newMessages, pollDms, profilesToRead, readProfiles } from './inbox-sync'
+import { fetchCustomerProfile, listInstagramConversations, subscribeToWebhooks } from './instagram'
 
 vi.mock('./connection', () => ({
   claimWebhookSubscription: vi.fn(),
+  delayDmPoll: vi.fn(),
+  getPublishingAccount: vi.fn(),
   getValidAccessToken: vi.fn(),
   markNeedsReconnect: vi.fn(),
   markWebhooksSubscribed: vi.fn(),
   NeedsReconnectError: class NeedsReconnectError extends Error {},
 }))
-vi.mock('./dm', () => ({ markProfileTried: vi.fn(), saveProfile: vi.fn() }))
+vi.mock('./auto-dm', () => ({ listAutoDmMids: vi.fn() }))
+vi.mock('./auto-dm-runner', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./auto-dm-runner')>()),
+  runAutoDm: vi.fn(),
+}))
+vi.mock('./billing', () => ({ getCurrentPeriod: vi.fn() }))
+vi.mock('./dm', () => ({
+  listConversations: vi.fn(),
+  listStoredMids: vi.fn(),
+  markProfileTried: vi.fn(),
+  recordMessage: vi.fn(),
+  saveProfile: vi.fn(),
+}))
 vi.mock('./instagram', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./instagram')>()),
   fetchCustomerProfile: vi.fn(),
+  listInstagramConversations: vi.fn(),
   subscribeToWebhooks: vi.fn(),
 }))
 
@@ -123,25 +143,54 @@ describe('newMessages', () => {
   })
 })
 
-describe('freshTriggers', () => {
+describe('what the pull hands to Auto DM', () => {
   const message = (mid: string, minutesAgo: number, fromCustomer = true) => ({
     mid, igsid: 'a', fromCustomer, text: mid, sentAt: new Date(NOW.getTime() - minutesAgo * 60_000),
   })
-  const remote = (...messages: ReturnType<typeof message>[]) => [{ igsid: 'a', updatedAt: NOW, messages }]
-  const mids = (messages: ReturnType<typeof message>[]) =>
-    freshTriggers(remote(...messages), messages, NOW).map((trigger) => trigger.kind === 'dm' && trigger.message.mid)
+  const answered = (autoMids: string[], ...messages: ReturnType<typeof message>[]) =>
+    dmTriggers([{ igsid: 'a', updatedAt: NOW, messages }], freshMessages(messages, NOW), new Set(autoMids)).map(
+      (trigger) => trigger.kind === 'dm' && [trigger.message.mid, trigger.ownerAnswered],
+    )
 
-  it('answers a DM that just came in, never an imported old one', () => {
-    expect(mids([message('baru', 1), message('lama', 11)])).toEqual(['baru'])
+  it('is a DM that just came in, never an imported old one', () => {
+    expect(answered([], message('baru', 1), message('lama', 11))).toEqual([['baru', false]])
   })
 
-  it('leaves a DM alone once the owner answered it', () => {
-    expect(mids([message('sesudah', 1), message('balasan', 2, false), message('sebelum', 3)])).toEqual(['sesudah'])
+  it('says when the owner answered since, which Auto DM’s own DMs don’t count as', () => {
+    const messages = [message('sesudah', 1), message('balasan', 2, false), message('sebelum', 3)]
+    expect(answered([], ...messages)).toEqual([['sesudah', false], ['sebelum', true]])
+    expect(answered(['balasan'], ...messages)).toEqual([['sesudah', false], ['sebelum', false]])
   })
+})
 
-  it('counts a button tapped several times in a row once', () => {
-    const taps = [message('t1', 3), message('t2', 2), message('t3', 1)].map((tap) => ({ ...tap, text: 'Kirim linknya' }))
+describe('pollDms', () => {
+  it('answers what was stored when another message fails to store, and then looks at more conversations', async () => {
+    const message = (mid: string, igsid: string) => ({ mid, igsid, fromCustomer: true, text: 'MAU', sentAt: new Date() })
+    vi.mocked(getPublishingAccount).mockResolvedValue({ accessToken: 'token', instagramUserId: '1784', username: 'toko' })
+    vi.mocked(listInstagramConversations).mockResolvedValue([
+      { igsid: '1', messages: [message('gagal', '1')] },
+      { igsid: '2', messages: [message('tersimpan', '2')] },
+    ] as never)
+    vi.mocked(listStoredMids).mockResolvedValue(new Set())
+    vi.mocked(listAutoDmMids).mockResolvedValue(new Set())
+    vi.mocked(listConversations).mockResolvedValue([])
+    vi.mocked(getCurrentPeriod).mockResolvedValue({} as never)
+    const failure = new Error('database mati')
+    vi.mocked(recordMessage).mockImplementation(async (_user, { mid }) => {
+      if (mid === 'gagal') throw failure
+      return true
+    })
 
-    expect(mids([...taps, message('makasih', 0)])).toEqual(['t3', 'makasih'])
+    await expect(pollDms({ userId: 'user-1', watched: false })).rejects.toThrow(failure)
+
+    expect(vi.mocked(runAutoDm).mock.calls[0][2]).toEqual([
+      { kind: 'dm', message: expect.objectContaining({ mid: 'tersimpan' }), ownerAnswered: false },
+    ])
+    expect(delayDmPoll).toHaveBeenCalledWith('user-1', failure)
+
+    vi.mocked(recordMessage).mockResolvedValue(true)
+    await pollDms({ userId: 'user-1', watched: false })
+    await pollDms({ userId: 'user-1', watched: false })
+    expect(vi.mocked(listInstagramConversations).mock.calls.map((args) => args[2])).toEqual([5, 25, 5])
   })
 })

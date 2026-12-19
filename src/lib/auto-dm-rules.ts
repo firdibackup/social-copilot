@@ -21,6 +21,12 @@ export const TEXT_MAX_LENGTH = 1000
 export const URL_MAX_LENGTH = 2000
 /** One run per rule and person in this many hours, however often they comment. */
 export const PERSON_COOLDOWN_HOURS = 24
+/** What a tap gets while the person doesn't follow yet, unless the owner wrote their own. {akun} is the username. */
+export const DEFAULT_NOT_FOLLOW_TEXT =
+  'Kayaknya kamu belum follow @{akun} nih. Follow dulu ya, habis itu tekan tombolnya lagi 😊'
+/** Instagram didn't say whether they follow: never claims they don't. */
+export const FOLLOW_UNREADABLE_TEXT = 'Sebentar ya, status follow kamu belum kebaca. Coba tekan tombolnya sekali lagi 🙏'
+export const PROFILE_BUTTON = 'Buka profil'
 export const EXAMPLE_KEYWORDS = ['MAU', 'LINK', 'HARGA'] as const
 
 const PAYLOAD_PREFIX = 'autodm:'
@@ -48,6 +54,8 @@ export interface AutoDmRuleInput {
   followGate: boolean
   followText: string
   followButton: string
+  /** The answer to "Sudah follow" of someone who doesn't follow yet. Empty: DEFAULT_NOT_FOLLOW_TEXT. */
+  notFollowText: string
   mainText: string
   linkButton: boolean
   linkText: string
@@ -76,6 +84,7 @@ export const EMPTY_RULE: AutoDmRuleInput = {
   followGate: false,
   followText: '',
   followButton: '',
+  notFollowText: '',
   mainText: '',
   linkButton: false,
   linkText: '',
@@ -114,9 +123,8 @@ export interface PlannedDm {
   message: OutgoingDm
 }
 
-export interface RuleTrigger {
-  source: 'comment' | 'dm'
-  /** The post commented on; null for a DM. */
+export interface CommentTrigger {
+  /** The post commented on; null when Instagram doesn't say. */
   mediaId: string | null
   text: string
 }
@@ -136,15 +144,14 @@ export function matchesText(rule: Pick<AutoDmRuleInput, 'matchAny' | 'keywords' 
 /** Rank of a rule when several match: its post's rule before every post's, keywords before any comment. */
 const rank = (rule: AutoDmRule) => (rule.mediaId === null ? 2 : 0) + (rule.matchAny ? 1 : 0)
 
-/** The one rule a comment or DM sets off, or null. Expects the account's active rules. */
-export function pickRule<T extends AutoDmRule>(rules: readonly T[], trigger: RuleTrigger): T | null {
+const byRank = (a: AutoDmRule, b: AutoDmRule) => rank(a) - rank(b) || a.createdAt.getTime() - b.createdAt.getTime()
+
+/** The one rule a comment sets off, or null. Expects the account's active rules. */
+export function pickRule<T extends AutoDmRule>(rules: readonly T[], trigger: CommentTrigger): T | null {
   const candidates = rules.filter(
-    (rule) =>
-      (trigger.source === 'dm' ? rule.dmTrigger : rule.mediaId === null || rule.mediaId === trigger.mediaId) &&
-      matchesText(rule, trigger.text),
+    (rule) => (rule.mediaId === null || rule.mediaId === trigger.mediaId) && matchesText(rule, trigger.text),
   )
-  const sorted = candidates.toSorted((a, b) => rank(a) - rank(b) || a.createdAt.getTime() - b.createdAt.getTime())
-  return sorted[0] ?? null
+  return candidates.toSorted(byRank)[0] ?? null
 }
 
 const isHttpsUrl = (value: string) => {
@@ -197,6 +204,7 @@ function messageProblem(rule: AutoDmRuleInput, locale: Locale): string | null {
     buttonProblem(rule.opener, rule.openerButton, t('openerButtonRequired'), locale) ??
     textProblem(rule.followGate, rule.followText, t('followRequired'), TEMPLATE_TEXT_MAX_LENGTH, locale) ??
     buttonProblem(rule.followGate, rule.followButton, t('followButtonRequired'), locale) ??
+    textProblem(false, rule.notFollowText, '', TEMPLATE_TEXT_MAX_LENGTH, locale) ??
     textProblem(true, rule.mainText, t('mainRequired'), mainMax, locale) ??
     buttonProblem(rule.linkButton, rule.linkText, t('linkButtonRequired'), locale) ??
     (rule.linkUrl.length > URL_MAX_LENGTH || (rule.linkButton && !isHttpsUrl(rule.linkUrl.trim()))
@@ -227,6 +235,7 @@ export function normalizeRule(rule: AutoDmRuleInput): AutoDmRuleInput {
     openerButton: rule.openerButton.trim(),
     followText: rule.followText.trim(),
     followButton: rule.followButton.trim(),
+    notFollowText: rule.notFollowText.trim(),
     mainText: rule.mainText.trim(),
     linkText: rule.linkText.trim(),
     linkUrl: rule.linkUrl.trim(),
@@ -245,6 +254,7 @@ const STRING_FIELDS = [
   'openerButton',
   'followText',
   'followButton',
+  'notFollowText',
   'mainText',
   'linkText',
   'linkUrl',
@@ -252,9 +262,11 @@ const STRING_FIELDS = [
 const BOOLEAN_FIELDS = ['matchAny', 'wholeWord', 'dmTrigger', 'publicReply', 'opener', 'followGate', 'linkButton'] as const
 
 /** The rule the browser sent, checked field by field, normalized and validated. */
-export function parseRuleInput(value: unknown, locale: Locale = 'id'): { rule: AutoDmRuleInput } | { error: string } {
+export function parseRuleInput(input: unknown, locale: Locale = 'id'): { rule: AutoDmRuleInput } | { error: string } {
   const t = ruleTranslations(locale)
-  if (!isObject(value)) return { error: t('unreadable') }
+  if (!isObject(input)) return { error: t('unreadable') }
+  // A form opened before notFollowText existed doesn't send it.
+  const value: Json = { notFollowText: '', ...input }
   const { scope, mediaId, keywords, publicReplies } = value
   const isShaped =
     STRING_FIELDS.every((field) => typeof value[field] === 'string') &&
@@ -290,26 +302,123 @@ export function mainDm(rule: AutoDmRule): PlannedDm {
   return { step: 'main_sent', message: { text: rule.mainText, buttons } }
 }
 
-function followDm(rule: AutoDmRule): PlannedDm {
-  return { step: 'follow_requested', message: { text: rule.followText, buttons: [postback(rule, rule.followButton)] } }
-}
+/** A DM that waits for the follow: the profile to follow, and the button to check again. */
+const followDm = (rule: AutoDmRule, username: string, text: string): PlannedDm => ({
+  step: 'follow_requested',
+  message: {
+    text: text.replaceAll('{akun}', username).slice(0, TEMPLATE_TEXT_MAX_LENGTH),
+    buttons: [
+      { type: 'web_url', title: PROFILE_BUTTON, url: `https://www.instagram.com/${username}/` },
+      postback(rule, rule.followButton),
+    ],
+  },
+})
 
-/** The DM a comment or keyword DM gets: the opener, else the follow request, else the main message. */
-export function firstDm(rule: AutoDmRule): PlannedDm {
-  if (rule.opener) {
+/** What a rule answers: a comment or DM with its keyword, or a tap (also typed, e.g. "sudah") on one of its buttons. */
+export type AnswerKind = 'keyword' | 'tap'
+
+const sendsOpener = (rule: AutoDmRule, kind: AnswerKind, step: RunStep) =>
+  kind === 'keyword' && rule.opener && step !== 'follow_requested' && step !== 'main_sent'
+
+/** Whether the next DM depends on the person following the account. Not once they got the main message. */
+export const needsFollowCheck = (rule: AutoDmRule, kind: AnswerKind, step: RunStep): boolean =>
+  rule.followGate && step !== 'main_sent' && !sendsOpener(rule, kind, step)
+
+/**
+ * The next DM of a person whose run stands at `step` ('started' for a new one). Every combination has one, so a
+ * keyword or tap is never left without an answer. `follows` is null when it wasn't checked or Instagram didn't say.
+ */
+export function nextDm(
+  rule: AutoDmRule,
+  username: string,
+  { kind, step, follows }: { kind: AnswerKind; step: RunStep; follows: boolean | null },
+): PlannedDm {
+  if (sendsOpener(rule, kind, step)) {
     return { step: 'opener_sent', message: { text: rule.openerText, buttons: [postback(rule, rule.openerButton)] } }
   }
-  return rule.followGate ? followDm(rule) : mainDm(rule)
+  if (!needsFollowCheck(rule, kind, step) || follows) return mainDm(rule)
+  if (kind === 'keyword') return followDm(rule, username, rule.followText)
+  if (follows === null) return followDm(rule, username, FOLLOW_UNREADABLE_TEXT)
+  return followDm(rule, username, step === 'follow_requested' ? rule.notFollowText || DEFAULT_NOT_FOLLOW_TEXT : rule.followText)
 }
 
-/** After a tap on the opener or "Sudah follow": followers (or everyone, without the gate) get the main message. */
-export function dmAfterTap(rule: AutoDmRule, follows: boolean): PlannedDm {
-  return rule.followGate && !follows ? followDm(rule) : mainDm(rule)
+/** Where a rule stands with one person. */
+export interface PersonRun {
+  step: RunStep
+  /** The button titles it sent, also ones the owner has renamed since. */
+  buttons: string[]
+  createdAt: Date
+  updatedAt: Date
 }
 
-/** The rules with a button of this title: in a pulled conversation a tap is only a message with the button's text. */
-export function rulesWithButton(rules: readonly AutoDmRule[], text: string): AutoDmRule[] {
-  return rules.filter((rule) => text !== '' && (text === rule.openerButton || text === rule.followButton))
+const PERSON_COOLDOWN_MS = PERSON_COOLDOWN_HOURS * 60 * 60 * 1000
+const isRecent = (date: Date, now: Date) => now.getTime() - date.getTime() < PERSON_COOLDOWN_MS
+/** Lower case, without punctuation and emoji. */
+const plainWords = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+
+const FOLLOWED = /^(ok |oke |okay )?(sudah|udah|sdh|udh|dah|done|followed)( (ku|aku|saya))?( (follow|folow|difollow|followed))?( (ya|kak|min|kok|nih))*$/
+const FILLER = /^(dong|donk|kak|ka|min|ya|lagi|gan|sis|bang|plis|please|pls| )*$/
+
+/**
+ * The rule whose button this message is: in a pulled conversation a tap is only a message with the button's title.
+ * "sudah", "udah follow" or "done" counts as one while a rule waits for the follow. A run that still waits goes before
+ * a finished one, then the latest.
+ */
+export function tappedRule(
+  rules: readonly AutoDmRule[],
+  runs: ReadonlyMap<string, PersonRun>,
+  text: string,
+  now: Date,
+): { rule: AutoDmRule; typed: boolean } | null {
+  const isFollowed = FOLLOWED.test(plainWords(text))
+  const tapped = rules.flatMap((rule) => {
+    const run = runs.get(rule.id)
+    if (!run) return []
+    const isButton = text !== '' && [...run.buttons, rule.openerButton, rule.followButton].includes(text)
+    const isTyped = isFollowed && rule.followGate && run.step === 'follow_requested' && isRecent(run.updatedAt, now)
+    return isButton || isTyped ? [{ rule, run, typed: !isButton }] : []
+  })
+  const isDone = (run: PersonRun) => Number(run.step === 'main_sent')
+  const [first] = tapped.toSorted(
+    (a, b) => isDone(a.run) - isDone(b.run) || b.run.updatedAt.getTime() - a.run.updatedAt.getTime(),
+  )
+  return first ? { rule: first.rule, typed: first.typed } : null
+}
+
+/**
+ * Whether a DM that matches the rule's keywords is answered, given its run with this person today. An unfinished flow
+ * goes on; a finished one only for the keyword by itself ("MAU", "mau dong kak"), so "mau tanya ongkir" stays a chat
+ * with the owner. "Kata apa pun" matches every message, so it answers a person once a day.
+ */
+function answersKeyword(rule: AutoDmRule, run: PersonRun | undefined, text: string, now: Date): boolean {
+  if (!run || !isRecent(run.createdAt, now)) return true
+  if (rule.matchAny) return false
+  if (run.step !== 'main_sent') return true
+  const words = plainWords(text)
+  return rule.keywords.some((keyword) => {
+    const typed = plainWords(keyword)
+    return words === typed || (words.startsWith(`${typed} `) && FILLER.test(words.slice(typed.length)))
+  })
+}
+
+/**
+ * The one rule that answers a DM with its keyword, or null. A flow this person hasn't finished today goes first and
+ * goes on even when the rule's "Juga balas kalau ada yang DM kata kuncinya" (`dmTrigger`) is off.
+ */
+export function keywordRule(
+  rules: readonly AutoDmRule[],
+  runs: ReadonlyMap<string, PersonRun>,
+  text: string,
+  now: Date,
+): AutoDmRule | null {
+  const isWaiting = (rule: AutoDmRule) => {
+    const run = runs.get(rule.id)
+    return run !== undefined && !rule.matchAny && run.step !== 'main_sent' && isRecent(run.createdAt, now)
+  }
+  const [rule] = rules
+    .filter((candidate) => (candidate.dmTrigger || isWaiting(candidate)) && matchesText(candidate, text))
+    .toSorted((a, b) => Number(isWaiting(b)) - Number(isWaiting(a)) || byRank(a, b))
+  return rule && answersKeyword(rule, runs.get(rule.id), text, now) ? rule : null
 }
 
 /** One public reply variation, picked at random so replies don't read like a bot. */
