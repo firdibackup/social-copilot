@@ -641,7 +641,7 @@ export interface InstagramConversation {
 }
 
 /** Instagram gives the details of only a conversation's 20 newest messages. */
-const CONVERSATION_FIELDS = 'updated_time,participants,messages.limit(20){id,created_time,from,message}'
+const CONVERSATION_MESSAGES = 20
 const CONVERSATION_PAGE_SIZE = 25
 
 function dateOf(value: unknown): Date | null {
@@ -672,11 +672,12 @@ function toConversation(item: unknown, accountId: string): InstagramConversation
   return { igsid, updatedAt, messages: messages.flatMap((message) => toConversationMessage(message, accountId, igsid) ?? []) }
 }
 
-/** The account's DM conversations, newest first, at most `max`, each with its newest messages. */
+/** The account's DM conversations, newest first, at most `max`, each with its `perConversation` newest messages. */
 export async function listInstagramConversations(
   accessToken: string,
   accountId: string,
   max: number,
+  perConversation = CONVERSATION_MESSAGES,
 ): Promise<InstagramConversation[]> {
   let conversations: InstagramConversation[] = []
   let read = 0
@@ -685,8 +686,8 @@ export async function listInstagramConversations(
     const body = await request(
       graphUrl('/me/conversations', {
         platform: 'instagram',
-        fields: CONVERSATION_FIELDS,
-        limit: String(CONVERSATION_PAGE_SIZE),
+        fields: `updated_time,participants,messages.limit(${perConversation}){id,created_time,from,message}`,
+        limit: String(Math.min(CONVERSATION_PAGE_SIZE, max)),
         access_token: accessToken,
         ...(after ? { after } : {}),
       }),

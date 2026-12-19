@@ -263,6 +263,22 @@ export async function updateConversationRun(
   if (row) await updateRun(userId, row.id, update)
 }
 
+/** The rule's newest run in that conversation still waits for a button tap. */
+export async function isAwaitingTap(userId: string, ruleId: string, igsid: string): Promise<boolean> {
+  const row = unwrap(
+    await db()
+      .from('auto_dm_runs')
+      .select('step')
+      .eq('user_id', userId)
+      .eq('rule_id', ruleId)
+      .eq('igsid', igsid)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+  ) as { step: RunStep } | null
+  return row?.step === 'opener_sent' || row?.step === 'follow_requested'
+}
+
 /** The conversations Auto DM talked in, for the inbox's "Otomatis" filter. */
 export async function listAutoDmConversationIds(userId: string, accountId: string): Promise<string[]> {
   const rows = unwrap(

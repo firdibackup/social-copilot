@@ -1,4 +1,6 @@
 import { after } from 'next/server'
+import { isAwaitingTap } from '@/lib/auto-dm'
+import { ruleIdFromPayload } from '@/lib/auto-dm-rules'
 import { runAutoDm, type AutoDmTrigger } from '@/lib/auto-dm-runner'
 import { getCurrentPeriod } from '@/lib/billing'
 import { markReplies, saveComments, type CommentInput } from '@/lib/comments'
@@ -57,7 +59,10 @@ export async function POST(request: Request): Promise<Response> {
         // The tapped button reads as the customer's message, which also opens the 24-hour reply window.
         const { mid, igsid, title, sentAt } = postback
         const event = { mid, igsid, fromCustomer: true, text: title || null, sentAt }
-        if (!(await recordMessage(userId, event))) continue
+        // The worker's pull may have stored the tap as a plain message first; its rule still waits for this one.
+        const ruleId = ruleIdFromPayload(postback.payload)
+        const isNew = await recordMessage(userId, event)
+        if (!isNew && !(ruleId && (await isAwaitingTap(userId, ruleId, igsid)))) continue
         await fillProfile(userId, postback.igsid)
         triggers.push({ kind: 'postback', postback })
       }

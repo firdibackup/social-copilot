@@ -1,4 +1,5 @@
 import 'server-only'
+import { createHash } from 'node:crypto'
 import { markDmSent } from './comments'
 import type { MessageEvent } from './dm-webhook'
 import { isProfileStale } from './inbox-rules'
@@ -10,6 +11,8 @@ const REPLY_WINDOW_MS = 24 * 60 * 60 * 1000
 // ponytail: newest 100 conversations and the last 200 messages of one; paginate when an inbox outgrows them.
 const CONVERSATION_LIMIT = 100
 const MESSAGE_LIMIT = 200
+/** Conversations dmVersion looks at; news in an older one moves it to the top. */
+const VERSION_CONVERSATIONS = 20
 
 export interface Conversation {
   igsid: string
@@ -226,6 +229,18 @@ export async function listConversations(
   if (waitingOnly) query = query.eq('last_from_customer', true)
   if (igsids) query = query.in('igsid', [...igsids])
   return (unwrap(await query) as ConversationRow[]).map(toConversation)
+}
+
+/** Changes whenever the inbox would show something new: a message, a conversation or a profile. */
+export async function dmVersion(userId: string, accountId: string): Promise<string> {
+  const result = await db()
+    .from('dm_conversations')
+    .select('last_message_at, last_incoming_at, profile_fetched_at', { count: 'exact' })
+    .eq('user_id', userId)
+    .eq('account_id', accountId)
+    .order('last_message_at', { ascending: false })
+    .limit(VERSION_CONVERSATIONS)
+  return createHash('sha1').update(JSON.stringify([result.count, unwrap(result)])).digest('hex')
 }
 
 /** The bell's recent candidates: conversations that still wait for the owner, newest first. */
