@@ -44,15 +44,17 @@ describe('planTemplateFill + applyTemplateFill', () => {
   })
 
   it("puts the owner's name, website and Instagram in the contact lines, and never publishes the demo's", () => {
-    const set = templateSet('griya-hijau')!
-    const plan = planTemplateFill(set.doc, 2, { ...owner, website: 'https://www.tokorina.id/katalog?x=1' })
-    expect(Object.values(plan.fixed)).toEqual(expect.arrayContaining(['Toko\nRina', 'tokorina.id', 'Kirim DM']))
+    const doc = structuredClone(templateSet('daftar-rapi')!.doc)
+    const box = walkNodes(doc.pages[0].children).find((node): node is TextNode => node.type === 'text')!
+    const line = (id: string, words: string[]): TextNode => ({ ...structuredClone(box), id, data: { carousely: { field: { kind: 'text', mode: 'static' } } },
+      content: words.map(text => ({ ...structuredClone(box.content[0]), runs: [{ ...structuredClone(box.content[0].runs[0]), text }] })) })
+    doc.pages = [{ ...doc.pages[0], children: [line('name', ['Nama', 'Brand']), line('site', ['brandkamu.com']), line('phone', ['08xx-xxxx-xxxx'])] }]
+    const fixed = (who: Parameters<typeof planTemplateFill>[2]) => planTemplateFill(doc, 1, who).fixed
+    expect(fixed({ ...owner, website: 'https://www.tokorina.id/katalog?x=1' })).toEqual({ '1:name': 'Toko\nRina', '1:site': 'tokorina.id', '1:phone': 'Kirim DM' })
     // Without a website the handle stands there; without an account either, the line stays empty.
-    expect(Object.values(planTemplateFill(set.doc, 2, owner).fixed)).toContain('@tokorina')
-    expect(Object.values(planTemplateFill(set.doc, 2, { handle: '', brand: 'Toko Rina' }).fixed)).toContain('')
-    const preview = texts(ownerText(set.doc, { ...owner, website: 'tokorina.id' })).join('\n')
-    expect(preview).toContain('tokorina.id')
-    expect(preview).not.toMatch(/nama\s+brand|brandkamu|08xx/i)
+    expect(fixed(owner)['1:site']).toBe('@tokorina')
+    expect(fixed({ handle: '', brand: 'Toko Rina' })['1:site']).toBe('')
+    expect(texts(ownerText(doc, { ...owner, website: 'tokorina.id' }))).toEqual(['Toko\nRina', 'tokorina.id', 'Kirim DM'])
   })
 
   it('keeps a pill label to what fits on its one line', () => {

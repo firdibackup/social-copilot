@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { designAssetIds, parseDesignDoc, walkNodes } from '@/lib/design-doc'
 import { isFontName } from '@/lib/layer-doc'
-import { DEMO_CUTOUTS, DEMO_PHOTOS, demoPhotoUrl, isDemoCutout, TEMPLATE_SETS } from '.'
+import { DEMO_PHOTOS, demoPhotoUrl, TEMPLATE_SETS } from '.'
 
 const dir = fileURLToPath(new URL('.', import.meta.url))
 const files = readdirSync(dir).filter(file => file.endsWith('.json'))
@@ -37,14 +37,14 @@ describe('template sets', () => {
     }
   })
 
-  it('maps demo photos onto photo slots and cutouts onto cutout slots, and every one ships as a file', () => {
+  it('maps demo photos onto photo slots, has no see-through elements, and ships every photo as a file', () => {
     for (const set of TEMPLATE_SETS) {
       const roles = new Map(set.doc.pages.flatMap(page => walkNodes(page.children))
         .flatMap(node => node.type === 'shape' && node.kind !== 'path' ? [[node.id, node.data?.carousely?.role]] : []))
-      for (const [id, photo] of Object.entries(set.photos)) expect(roles.get(id), `${set.slug}: ${id}`).toBe(isDemoCutout(photo) ? 'cutout' : 'photo')
-      // A cutout without a picture would draw nothing.
-      for (const [id, role] of roles) if (role === 'cutout') expect(set.photos[id], `${set.slug}: ${id}`).toBeDefined()
+      for (const id of Object.keys(set.photos)) expect(roles.get(id), `${set.slug}: ${id}`).toBe('photo')
+      // Sample objects that came with a set never matched what the post was about.
+      expect([...roles.values()], set.slug).not.toContain('cutout')
     }
-    for (const photo of [...DEMO_PHOTOS, ...DEMO_CUTOUTS]) expect(existsSync(fileURLToPath(new URL(`../../../public${demoPhotoUrl(photo)}`, import.meta.url))), photo).toBe(true)
+    for (const photo of DEMO_PHOTOS) expect(existsSync(fileURLToPath(new URL(`../../../public${demoPhotoUrl(photo)}`, import.meta.url))), photo).toBe(true)
   })
 })

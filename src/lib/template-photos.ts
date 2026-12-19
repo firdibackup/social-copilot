@@ -8,23 +8,10 @@ export interface SlotPhoto {
 }
 
 /**
- * A slot for a picture without a background (a person, a house, a 3D object) that belongs to the template's look: shown
- * whole and see-through around it. It is not a photo slot, so the owner's photos and AI photos never land in it; what
- * it shows is decided in template-elements.
+ * A slot for a picture without a background, shown whole. No set has one any more; designs saved from the sets that did
+ * still do. It is not a photo slot, so the owner's photos and AI photos never land in it.
  */
 export const isCutout = (node: DesignNode) => node.type === 'shape' && node.data?.carousely?.role === 'cutout'
-
-/** Starts the name of an element made for its slide ("Elemen: credit card"); a demo element's starts with "Objek:". */
-export const MADE_ELEMENT = 'Elemen: '
-
-export interface Box { x: number; y: number; width: number; height: number }
-
-/** `ratio` (width ÷ height) as large as fits in `room`, standing on its floor (`stand`) or in its middle. */
-export function fitIn(room: Box, ratio: number, stand: boolean): Box {
-  const width = Math.max(0, Math.min(room.width, room.height * ratio))
-  const height = width / ratio
-  return { x: room.x + (room.width - width) / 2, y: room.y + (room.height - height) * (stand ? 1 : 0.5), width, height }
-}
 
 /** A slot's picture: a photo fills it, a cutout is shown whole. */
 export const slotFill = (node: ShapeNode, assetId: string): ShapeNode['fill'] =>
@@ -104,24 +91,4 @@ export function placeOwnPhotos(doc: DesignDoc, own: Readonly<Record<string, stri
   }
   placed.assets = designAssetIds(placed).map((id) => ({ id, kind: 'image' as const }))
   return placed
-}
-
-/**
- * A page's cutouts (`doc`'s first page) taken by the elements another slide already has, the biggest in the biggest
- * and each in its own shape: which picture each takes, by node id. Cutouts left over stay without one.
- */
-export function carryElements(doc: DesignDoc, elements: readonly { assetId: string; w: number; h: number }[]): { doc: DesignDoc; pictures: Record<string, string> } {
-  const area = (node: DesignNode) => node.size.width * node.size.height
-  const placed = structuredClone(doc)
-  const nodes = walkNodes(placed.pages[0].children).filter(isCutout).sort((a, b) => area(b) - area(a))
-  const pictures: Record<string, string> = {}
-  for (const [index, element] of [...elements].sort((a, b) => b.w * b.h - a.w * a.h).slice(0, nodes.length).entries()) {
-    const node = nodes[index]
-    const box = fitIn({ x: node.transform.x, y: node.transform.y, ...node.size }, element.w / element.h, true)
-    node.transform = { ...node.transform, x: box.x, y: box.y }
-    node.size = { width: box.width, height: box.height }
-    node.name = MADE_ELEMENT.trim()
-    pictures[node.id] = element.assetId
-  }
-  return { doc: placed, pictures }
 }

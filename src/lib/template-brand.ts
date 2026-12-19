@@ -16,19 +16,11 @@ export const TEMPLATE_COLOR_ROLES: Readonly<Record<string, { utama: readonly str
   'editorial-serif': { utama: ['#F05A28'], aksen: [] },
   'etalase-produk': { utama: ['#F05A28', '#D9481C', '#B23A12'], aksen: ['#F6BE56', '#FFD56A', '#FFF6E0'] },
   'foto-belah': { utama: ['#3E4A22', '#5E6F37', '#E4E8D2'], aksen: [] },
-  'griya-hijau': { utama: ['#7AC143', '#5FB421', '#8BCF52', '#5DA32C', '#F4FFD8', '#FBFFE6', '#EFFFC2', '#C9F08A'], aksen: [] },
-  'jurus-jualan': { utama: ['#1970DE', '#1257B4', '#0A2A8C', '#4A94F0', '#8DB8F0', '#BFD6F3'], aksen: [] },
   'kabar-terkini': { utama: ['#6558F5', '#4F43D9', '#EEEBFE', '#F7F5FF', '#FBFAFF'], aksen: [] },
   'kartu-kaca': { utama: ['#6558F5', '#4F43D9', '#EEEBFE'], aksen: [] },
-  'kartu-otomasi': { utama: ['#F9574F'], aksen: [] },
-  'kotak-belajar': { utama: ['#4A55DB', '#6470F3'], aksen: ['#CFEB57', '#B4D330', '#B9DB3C'] },
   'kutipan-tokoh': { utama: ['#C4553A', '#9E3F29', '#F6E3DA'], aksen: [] },
   'label-tegas': { utama: ['#F05A28'], aksen: [] },
-  'lime-studio': { utama: ['#C3E026', '#B1CE20', '#EEFF9A'], aksen: [] },
-  'panggung-acara': { utama: ['#2A469E', '#5A70BC', '#8C93AE', '#0B1570', '#4A5FA8'], aksen: ['#D9DB57', '#8E9038'] },
-  'rumah-tab': { utama: ['#0647A6', '#1C5DC0', '#12305E', '#E6EBF5', '#FAFBFD'], aksen: ['#FF6A1F'] },
   'sorot-malam': { utama: [], aksen: ['#F2C46D'] },
-  'surya-biru': { utama: ['#0A7CFF', '#0A3F86', '#2E93FF', '#0057C8', '#003C8C', '#7BBCFF', '#0E3A66'], aksen: ['#CDF55B'] },
 }
 
 /** The two brand colours a template takes. */
