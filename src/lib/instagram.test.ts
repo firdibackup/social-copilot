@@ -369,22 +369,27 @@ describe('fetchCustomerProfile', () => {
 })
 
 describe('subscribeToWebhooks', () => {
-  it('subscribes the account to comments only while DMs await Meta approval', async () => {
+  it('subscribes the account to DMs, Auto DM button taps and comments', async () => {
     fetchMock.mockResolvedValue(jsonResponse({ success: true }))
 
     await subscribeToWebhooks('token-1', INSTAGRAM_SCOPES)
     const [url, init] = fetchMock.mock.calls[0]
     expect(String(url)).toBe('https://graph.instagram.com/me/subscribed_apps')
     expect(Object.fromEntries(init?.body as URLSearchParams)).toEqual({
-      subscribed_fields: 'comments',
+      subscribed_fields: 'messages,messaging_postbacks,comments',
       access_token: 'token-1',
     })
   })
 
   it('makes no call when nothing it may subscribe to was granted, which Meta would refuse', async () => {
-    await subscribeToWebhooks('token-1', ['instagram_business_basic', 'instagram_business_manage_messages'])
+    await subscribeToWebhooks('token-1', ['instagram_business_basic'])
     expect(fetchMock).not.toHaveBeenCalled()
-    expect(INSTAGRAM_SCOPES).not.toContain('instagram_business_manage_messages')
+  })
+
+  it('leaves the DM fields out for an account connected before DMs opened', async () => {
+    fetchMock.mockResolvedValue(jsonResponse({ success: true }))
+    await subscribeToWebhooks('token-1', INSTAGRAM_SCOPES.filter((scope) => scope !== 'instagram_business_manage_messages'))
+    expect((fetchMock.mock.calls[0][1]?.body as URLSearchParams).get('subscribed_fields')).toBe('comments')
   })
 
   it('fails when Meta does not confirm', async () => {

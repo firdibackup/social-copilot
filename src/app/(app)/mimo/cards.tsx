@@ -26,6 +26,7 @@ import {
 } from 'lucide-react'
 import Link from 'next/link'
 import { useState, useTransition, type ReactNode } from 'react'
+import { LinkIcon } from '@/components/link-icon'
 import { ExternalImage } from '@/components/media-image'
 import { isStorageFull, STORAGE_CLEANUP_HREF, useStorageFull } from '@/components/storage-full'
 import { formatCount, formatRate } from '@/lib/analytics-metrics'
@@ -495,7 +496,7 @@ function ScriptPreviewCard({ item, context }: { item: ScriptItem; context: CardC
       </ol>
       <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-hairline pt-3">
         <Link href={`/buat?ide=${item.ideaId}`} className={PRIMARY}>
-          <Check size={14} aria-hidden="true" />
+          <LinkIcon size={14}><Check size={14} aria-hidden="true" /></LinkIcon>
           {t('approve')}
         </Link>
         <button
@@ -567,7 +568,7 @@ function ContentStatusCard({
                 className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-accent hover:underline"
               >
                 {t('openCreate')}
-                <ExternalLink size={12} aria-hidden="true" />
+                <LinkIcon size={12}><ExternalLink size={12} aria-hidden="true" /></LinkIcon>
               </Link>
             </li>
           ))}

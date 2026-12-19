@@ -78,10 +78,10 @@ describe('plan cards', () => {
     description: 'Lebih banyak ruang untuk produksi dan riset konten.' })
 
   it('lists the same features for a plan wherever its card is shown', () => {
-    expect(planFeatures(plan({}))).toEqual(['chatbot', 'creation', 'calendar', 'accounts', 'analytics'])
-    // A waitlist plan adds DM and Auto DM; Max stands on Pro's list and adds its own extras.
-    expect(planFeatures(pro)).toEqual(['chatbot', 'creation', 'calendar', 'accounts', 'analytics', 'dmSoon'])
-    expect(planFeatures(max)).toEqual(['allPro', 'dmSoon', 'support', 'earlyAccess'])
+    expect(planFeatures(plan({}))).toEqual(['chatbot', 'creation', 'calendar', 'accounts', 'dm', 'analytics'])
+    // Max stands on Pro's list and adds its own extras.
+    expect(planFeatures(pro)).toEqual(['chatbot', 'creation', 'calendar', 'accounts', 'dm', 'analytics'])
+    expect(planFeatures(max)).toEqual(['allPro', 'support', 'earlyAccess'])
     expect(planFeatures({ ...max, active: true })).toEqual(['allPro', 'support', 'earlyAccess'])
   })
 
@@ -103,7 +103,7 @@ describe('plan cards', () => {
   })
 
   it('keeps the card texts of /langganan word for word those of the homepage, and silent about Meta', () => {
-    const features: PlanFeature[] = ['chatbot', 'creation', 'calendar', 'accounts', 'analytics', 'allPro', 'dmSoon', 'support', 'earlyAccess']
+    const features: PlanFeature[] = ['chatbot', 'creation', 'calendar', 'accounts', 'analytics', 'allPro', 'dm', 'support', 'earlyAccess']
     for (const [landing, billing] of [[idLanding, idBilling], [enLanding, enBilling]] as const) {
       expect(Object.keys(billing.subscribe.features).sort()).toEqual([...features].sort())
       for (const feature of features) expect(billing.subscribe.features[feature], feature).toBe(landing.pricing.features[feature])

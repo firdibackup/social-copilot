@@ -169,7 +169,8 @@
     "message9": "Ide",
     "generating": "sedang dibuat",
     "trendIdeas": "Boost FYP: tren & momen jualan",
-    "emptyIdeas": "Pilih Cari ide: Mimo menyusun 5 ide lengkap beserta skrip dari Brand Anda.",
+    "emptyIdeas": "Pilih Cari ide: Mimo menyusun 3 ide lengkap beserta skrip dari Brand Anda.",
+    "openingIdea": "Membuka ide…",
     "scriptReady": "Skrip siap · {count} slide"
   },
   "deleteDraftButton": {
@@ -220,12 +221,11 @@
   },
   "ideaButtons": {
     "message1": "Gagal menghubungi server. Coba lagi.",
-    "message2": "Menyimpan draft…",
     "message3": "Mencari ide…",
     "message4": "Cari ide",
     "message5": "Hapus ide",
     "message6": "Ide tidak dapat dihapus",
-    "leave": "Boleh tutup halaman. Ide muncul di sini setelah selesai, biasanya sekitar 1 menit."
+    "leave": "Boleh tutup halaman. Ide muncul di sini setelah selesai, biasanya kurang dari 1 menit."
   },
   "layout": {
     "message1": "Memuat konten…",

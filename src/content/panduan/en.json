@@ -101,7 +101,7 @@
       },
       {
         "title": "Inbox: comments and DMs",
-        "body": "**Inbox** is where you read Instagram DMs and comments, and later set up Auto DM.",
+        "body": "**Inbox** is where you read Instagram DMs and comments, and set up Auto DM.",
         "image": "kenali-layar-utama/5.png",
         "alt": "Inbox menu highlighted"
       },
@@ -481,7 +481,7 @@
       },
       {
         "title": "Click Find ideas",
-        "body": "Click **Find ideas**. Mimo writes **5 complete ideas with scripts** from your Brand. Wait until **Script ready** appears.",
+        "body": "Click **Find ideas**. Mimo writes **3 complete ideas with scripts** from your Brand. Wait until **Script ready** appears.",
         "image": "cari-ide-dan-skrip/2.png",
         "alt": "Find ideas button and the Ideas list highlighted"
       },
@@ -777,7 +777,7 @@
     "collection": "balasan",
     "order": 1,
     "title": "Inbox and Auto DM",
-    "summary": "You know how to read DMs and comments in Inbox, and the current status of Auto DM.",
+    "summary": "You know how to read DMs and comments in Inbox, and how to create an Auto DM.",
     "minutes": 3,
     "before": [
       "Instagram is connected"
@@ -802,15 +802,15 @@
         "alt": "Notification icon and the Open all in Inbox button"
       },
       {
-        "title": "About Auto DM: coming soon",
-        "body": "Auto DM answers comments that contain a keyword with an automatic DM. **It is coming soon** and still awaiting Meta approval, so it is not available to everyone yet.",
+        "title": "Create an Auto DM",
+        "body": "Click **+ Auto DM**, choose the keyword, then write the message. Every comment that contains the keyword gets an automatic DM.",
         "image": "balasan-dan-auto-dm/4.png",
-        "alt": "Auto DM page with the coming soon note"
+        "alt": "The + Auto DM button on the Inbox page"
       }
     ],
     "tips": [
       "This page needs a connected Instagram.",
-      "When Auto DM is available for your account, you will see **Auto DM rules** and a **+ Auto DM** button."
+      "Connected Instagram before DMs opened? Reconnect once from the link on the **DM** tab so the permission is included."
     ],
     "related": [
       "hubungkan-instagram"

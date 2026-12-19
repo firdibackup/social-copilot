@@ -1,4 +1,3 @@
-import { ConnectInstagramNotice } from '@/components/connect-instagram-notice'
 import { inboxLoadError } from './action-utils'
 import { IntlMessages } from '@/i18n/client-messages'
 import { getTranslations } from 'next-intl/server'
@@ -13,7 +12,7 @@ import { requireAccount } from '@/lib/auth'
 import { latestRuns, listRules } from '@/lib/auto-dm'
 import { getConnection, type Connection } from '@/lib/connection'
 import { describeError } from '@/lib/errors'
-import { COMMENTS_SCOPE } from '@/lib/instagram'
+import { COMMENTS_SCOPE, MESSAGES_SCOPE } from '@/lib/instagram'
 import { DM_APPROVED } from '@/lib/inbox-rules'
 import { firstValue, type SearchParams } from '@/lib/params'
 import { THREADS_REPLIES_SCOPE } from '@/lib/threads'
@@ -22,6 +21,7 @@ import type { CommentPlatform } from './comment-item'
 import { Comments, commentsHref, loadComments, type CommentsData } from './comments'
 import { FilterSelect, RefreshButton, type Pull } from './controls'
 import { AutoDmRules, type RuleCard } from './auto-dm-rules'
+import { DmNotices, InstagramNotice, RECONNECT_LINK } from './instagram-notice'
 import { dmHref, Inbox, loadBrand, loadInbox, type Brand, type DmFilter, type Filter } from './inbox'
 import { loadThreadsComments, ThreadsComments, type ThreadsCommentsData } from './threads-comments'
 import { PendingLink } from './pending-link'
@@ -49,8 +49,6 @@ export default async function BalasanPage({ searchParams }: BalasanPageProps) {
     </IntlMessages>
   )
 }
-
-const RECONNECT_LINK = 'font-medium underline underline-offset-2'
 
 async function BalasanView({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const t = await getTranslations('inbox.page')
@@ -92,7 +90,7 @@ async function BalasanView({ searchParams }: { searchParams: Promise<SearchParam
       : instagram?.status !== 'active'
         ? null
         : tab === 'dm'
-          ? DM_APPROVED ? 'dm' : null
+          ? DM_APPROVED && instagram.scopes.includes(MESSAGES_SCOPE) ? 'dm' : null
           : instagram.scopes.includes(COMMENTS_SCOPE)
             ? 'komentar'
             : null
@@ -147,6 +145,7 @@ async function BalasanView({ searchParams }: { searchParams: Promise<SearchParam
         <Notice tone="warning">{t('dmLocked')}</Notice>
       ) : tab === 'dm' ? (
         <div className="space-y-8">
+          <DmNotices userId={userId} instagram={instagram} />
           <DmTab userId={userId} accountId={accountId} filter={dmFilter} params={params} brand={brand} now={now} />
           <RulesSection userId={userId} accountId={accountId} username={instagram?.username ?? t('yourAccount')} />
         </div>
@@ -265,7 +264,7 @@ async function CommentsTab({ instagram, ...props }: TabProps & { instagram: Conn
   }
   return (
     <div className="space-y-4">
-      <CommentsNotice instagram={instagram} />
+      <InstagramNotice instagram={instagram} scope={COMMENTS_SCOPE} />
       <Comments data={data} filter={filter} brand={brand} now={now} />
     </div>
   )
@@ -308,28 +307,6 @@ async function ThreadsNotice({ threads }: { threads: ThreadsConnection | null })
   }
   if (!threads.scopes.includes(THREADS_REPLIES_SCOPE)) {
     return <Notice tone="warning">{t.rich('threadsPermission', { reconnect: (chunks) => <a href="/api/auth/threads/start" className={RECONNECT_LINK}>{chunks}</a> })}</Notice>
-  }
-  return null
-}
-async function CommentsNotice({ instagram }: { instagram: Connection | null }) {
-  const t = await getTranslations('inbox.page')
-  if (!instagram) return <Notice tone="warning">{t('connectYourInstagramAccountInSettingsFirst')}</Notice>
-  if (instagram.provisional) return <ConnectInstagramNotice />
-  // A plain <a>: the route redirects off-site to Instagram.
-
-  if (instagram.status === 'needs_reconnect') {
-    return (
-      <Notice tone="error">
-        {t.rich('instagramExpired', { username: instagram.username, reconnect: (chunks) => <a href="/api/auth/instagram/start" className={RECONNECT_LINK}>{chunks}</a> })}
-      </Notice>
-    )
-  }
-  if (!instagram.scopes.includes(COMMENTS_SCOPE)) {
-    return (
-      <Notice tone="warning">
-        {t.rich('instagramPermission', { username: instagram.username, reconnect: (chunks) => <a href="/api/auth/instagram/start" className={RECONNECT_LINK}>{chunks}</a> })}
-      </Notice>
-    )
   }
   return null
 }

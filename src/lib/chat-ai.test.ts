@@ -129,6 +129,7 @@ describe('chatTools', () => {
       'read_analytics',
       'update_content_strategy',
       'update_design_rules',
+      'create_auto_dm_rule',
     ])
   })
 })

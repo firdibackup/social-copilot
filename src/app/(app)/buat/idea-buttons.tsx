@@ -13,7 +13,7 @@ import { saveBeforeNavigation } from './use-save-before-navigation'
 
 
 /** Enqueue before navigation: clicking an idea creates its durable draft exactly once. */
-export function OpenIdeaButton({ id, ready, className, children }: { id: string; ready: boolean; className: string; children: ReactNode }) {
+export function OpenIdeaButton({ id, ready, className, children }: { id: string; ready: boolean; className: string; children: (opening: boolean) => ReactNode }) {
   const t = useTranslations('editor.ideaButtons')
 
   const FAILED = t('message1')
@@ -21,10 +21,13 @@ export function OpenIdeaButton({ id, ready, className, children }: { id: string;
   const router = useRouter()
   const storageFull = useStorageFull()
   const lock = useRef(false)
-  const [pending, setPending] = useState(false)
+  const [saving, setPending] = useState(false)
+  // Opening the idea's page takes a moment on the server: the row keeps its spinner until that page shows.
+  const [opening, startOpening] = useTransition()
+  const pending = saving || opening
   const [error, setError] = useState<string | null>(null)
   return <>
-    <button type="button" disabled={pending} className={className} onClick={async () => {
+    <button type="button" disabled={pending} aria-busy={pending} className={`${className} ${pending ? 'cursor-wait bg-accent-soft' : ''}`} onClick={async () => {
       if (lock.current) return
       lock.current = true
       setPending(true)
@@ -35,18 +38,18 @@ export function OpenIdeaButton({ id, ready, className, children }: { id: string;
         return
       }
       if (ready) {
-        router.push(`/buat?ide=${id}`)
+        startOpening(() => router.push(`/buat?ide=${id}`))
         lock.current = false
         setPending(false)
         return
       }
       const result = await generateScriptAction(id).catch(() => ({ error: FAILED }))
       if ('error' in result) setError(storageFull(result.error) ? null : result.error)
-      else { router.push(`/buat?id=${result.postId}`); router.refresh() }
+      else startOpening(() => { router.push(`/buat?id=${result.postId}`); router.refresh() })
       lock.current = false
       setPending(false)
     }}>
-      {pending ? <span role="status" className="text-sm">{t('message2')}</span> : children}
+      {children(pending)}
     </button>
     {error && <p role="alert" className="text-xs text-red-700">{error}</p>}
   </>

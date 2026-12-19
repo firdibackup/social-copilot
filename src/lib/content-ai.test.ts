@@ -357,15 +357,15 @@ describe('parseContentPlan', () => {
 
 describe('parseIdeas', () => {
   const script = [{ label: 'Hook', title: 'Mulai', body: '' }, { label: 'CTA', title: 'Ayo', body: '' }]
-  const fillFive = (ideas: object[]) => [...ideas, ...Array.from({ length: 5 - ideas.length }, (_, index) => ({ title: `Tambahan ${index}`, script }))]
+  const fillThree = (ideas: object[]) => [...ideas, ...Array.from({ length: 3 - ideas.length }, (_, index) => ({ title: `Tambahan ${index}`, script }))]
 
-  it('trims, drops duplicates and keeps at most five', () => {
+  it('trims, drops duplicates and keeps at most three', () => {
     const ideas = [' Satu ', 'Satu', '', ...Array.from({ length: 12 }, (_, index) => `Ide ${index}`)]
       .map((title) => ({ title, script }))
 
     const parsed = parseIdeas(JSON.stringify({ ideas }))
 
-    expect(parsed).toHaveLength(5)
+    expect(parsed).toHaveLength(3)
     expect(parsed.slice(0, 2)).toEqual([
       { title: 'Satu', pillarId: null, script },
       { title: 'Ide 0', pillarId: null, script },
@@ -373,12 +373,12 @@ describe('parseIdeas', () => {
   })
 
   it('cuts an idea to 200 code points', () => {
-    const ideas = fillFive([{ title: '😀'.repeat(300), script }])
+    const ideas = fillThree([{ title: '😀'.repeat(300), script }])
     expect(Array.from(parseIdeas(JSON.stringify({ ideas }))[0].title)).toHaveLength(200)
   })
 
   it('keeps only valid pillar ids', () => {
-    const ideas = fillFive([
+    const ideas = fillThree([
       { title: 'Tips seduh', pillarId: 'edukasi', script },
       { title: 'Promo akhir pekan', pillarId: 'tidak-ada', script },
       { title: 'Cerita barista', script },
@@ -393,7 +393,7 @@ describe('parseIdeas', () => {
 
   it.each([
     ['no ideas', '{"ideas": []}'],
-    ['fewer than five complete ideas', JSON.stringify({ ideas: fillFive([]).slice(0, 4) })],
+    ['fewer than three complete ideas', JSON.stringify({ ideas: fillThree([]).slice(0, 2) })],
     ['a provider notice', 'Maaf, coba lagi.'],
   ])('throws an AiOutputError for %s', (_label, answer) => {
     expect(() => parseIdeas(answer)).toThrow(AiOutputError)
@@ -543,7 +543,7 @@ describe('buildIdeasMessages', () => {
     const user = String(buildIdeasMessages(BRAND, ['Promo Senin', 'Tips seduh'])[1].content)
 
     expect(user).toMatch(/^Tentang brand/)
-    expect(user).toContain('buat 5 ide')
+    expect(user).toContain('buat 3 ide')
     expect(user).toContain('Jangan ulangi ide atau post yang sudah ada:\n"""\nPromo Senin\nTips seduh\n"""')
   })
 
@@ -569,8 +569,8 @@ describe('buildIdeasMessages', () => {
 
     const user = String(buildIdeasMessages(brand, [])[1].content)
 
-    expect(user).toContain('Edukasi Kopi (edukasi): 3 ide')
-    expect(user).toContain('Cerita Kedai (cerita): 2 ide')
+    expect(user).toContain('Edukasi Kopi (edukasi): 2 ide')
+    expect(user).toContain('Cerita Kedai (cerita): 1 ide')
     expect(user).toContain('Promo (promo): 0 ide')
     expect(user).toContain('"pillarId": "…", "script":')
     expect(user).toContain('sesuai strategi konten di atas')
@@ -832,7 +832,7 @@ describe('requests', () => {
       expect(prompt).not.toMatch(/"visual"|"layout"|- visual:|- layout:/)
       expect(messages.every((message) => typeof message.content === 'string')).toBe(true)
       const script = [{ label: 'Hook', title: 'Gerak bersama', body: '', visual: 'Foto Outdoor Gym', layout: 'Foto penuh; judul di atas' }]
-      const ideas = parseIdeas(JSON.stringify({ ideas: Array.from({ length: 5 }, (_, i) => ({ title: `Ide ${i}`, script })) }))
+      const ideas = parseIdeas(JSON.stringify({ ideas: Array.from({ length: 3 }, (_, i) => ({ title: `Ide ${i}`, script })) }))
       expect(ideas[0].script).toEqual([{ label: 'Hook', title: 'Gerak bersama', body: '' }])
     })
 
@@ -854,7 +854,7 @@ describe('requests', () => {
 
     it('keeps the draft when the editor\'s pass fails or answers something unreadable', async () => {
       const script = [{ label: 'Hook', title: 'Mulai', body: 'Lihat alasannya.' }, { label: 'CTA', title: 'Simpan', body: '' }]
-      const draft = Array.from({ length: 5 }, (_, index) => ({ title: `Ide ${index + 1}`, pillarId: null, script }))
+      const draft = Array.from({ length: 3 }, (_, index) => ({ title: `Ide ${index + 1}`, pillarId: null, script }))
       vi.spyOn(console, 'error').mockImplementation(() => {})
 
       vi.mocked(chatCompletion).mockRejectedValueOnce(new Error('9Router down'))
@@ -871,14 +871,14 @@ describe('requests', () => {
 
     it('saves complete ideas with scripts inside one charged request', async () => {
       const script = [{ label: 'Hook', title: 'Mulai', body: 'Lihat alasannya.' }, { label: 'CTA', title: 'Simpan', body: '' }]
-      const rawIdeas = Array.from({ length: 5 }, (_, index) => ({ title: `Ide ${index + 1}`, script }))
+      const rawIdeas = Array.from({ length: 3 }, (_, index) => ({ title: `Ide ${index + 1}`, script }))
       const expected = rawIdeas.map((idea) => ({ ...idea, pillarId: null }))
       vi.mocked(chatCompletion).mockResolvedValue(JSON.stringify({ ideas: rawIdeas }))
       const save = vi.fn(async () => {})
 
       await expect(suggestIdeas(USER, BRAND, ['Promo Senin'], save)).resolves.toEqual(expected)
       expect(save).toHaveBeenCalledWith(expected)
-      expect(String(vi.mocked(chatCompletion).mock.calls[0][0][1].content)).toContain('5 ide')
+      expect(String(vi.mocked(chatCompletion).mock.calls[0][0][1].content)).toContain('3 ide')
       expect(String(vi.mocked(chatCompletion).mock.calls[0][0][1].content)).toContain('"script"')
       expect(String(vi.mocked(chatCompletion).mock.calls[0][0][1].content)).toContain('2 slide: slide 1 = Hook; slide 2 = Value + CTA')
       expect(String(vi.mocked(chatCompletion).mock.calls[0][0][1].content)).toContain('10 slide: slide 1 = Hook')
@@ -893,7 +893,7 @@ describe('requests', () => {
 
     it('logs only how many titles were avoided', async () => {
       const script = [{ label: 'Hook', title: 'Mulai', body: '' }, { label: 'CTA', title: 'Ayo', body: '' }]
-      vi.mocked(chatCompletion).mockResolvedValue(JSON.stringify({ ideas: Array.from({ length: 5 }, (_, index) => ({ title: `Ide ${index + 1}`, script })) }))
+      vi.mocked(chatCompletion).mockResolvedValue(JSON.stringify({ ideas: Array.from({ length: 3 }, (_, index) => ({ title: `Ide ${index + 1}`, script })) }))
       const save = vi.fn(async () => {})
       await suggestIdeas(USER, BRAND, ['Promo Senin'], save)
       expect(save).toHaveBeenCalledOnce()
@@ -902,7 +902,7 @@ describe('requests', () => {
 
     it('costs nothing when the ideas cannot be stored', async () => {
       const script = [{ label: 'Hook', title: 'Mulai', body: '' }, { label: 'CTA', title: 'Ayo', body: '' }]
-      vi.mocked(chatCompletion).mockResolvedValue(JSON.stringify({ ideas: Array.from({ length: 5 }, (_, index) => ({ title: `Ide ${index + 1}`, script })) }))
+      vi.mocked(chatCompletion).mockResolvedValue(JSON.stringify({ ideas: Array.from({ length: 3 }, (_, index) => ({ title: `Ide ${index + 1}`, script })) }))
 
       await expect(suggestIdeas(USER, BRAND, [], async () => Promise.reject(new Error('Supabase: down')))).rejects.toThrow()
       expect(rows()).toEqual([expect.objectContaining({ status: 'failed', credits: 0 })])
