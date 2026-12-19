@@ -137,14 +137,18 @@
     "instagram": {
       "title": "Connect your brand’s Instagram",
       "hint": "Carousely reads your posts to work out the strategy, content pillars and design style that fit your brand. Then you get {contents} free posts and {chats} Mimo chat messages.",
-      "privacy": "You log in on Instagram’s own page. Carousely never sees your password.",
       "loginFailed": "The Instagram login didn’t work. Make sure your account is Business or Creator, then try again.",
       "calloutTitle": "What Carousely does with your account:",
       "readStrategy": "Reads your posts and captions to draft your strategy and content pillars",
       "readDesign": "Takes your logo, colours and visual style for your post designs",
       "bonusPublish": "Schedules and publishes posts straight to Instagram",
       "login": "Log in with Instagram",
-      "check": "This login works for Business or Creator accounts only. How to check: open your Instagram profile. If it has a <b>Professional dashboard</b> button, you’re set. A personal account switches for free in Instagram Settings › <b>Account type and tools</b> › <b>Switch to professional account</b>."
+      "accountTitle": "Creator or Business account required",
+      "accountPersonal": "Personal accounts can’t log in here. Turn on a professional account in the Instagram app first. It’s free:",
+      "accountStep1": "Open <b>Settings</b>",
+      "accountStep2": "Choose <b>Account type and tools</b>",
+      "accountStep3": "Tap <b>Switch to professional account</b>, then pick <b>Creator</b> or <b>Business</b>",
+      "accountReady": "Already see a <b>Professional dashboard</b> button on your profile? You’re set, just log in."
     },
     "goal": {
       "title": "What is your main goal on social media?",
