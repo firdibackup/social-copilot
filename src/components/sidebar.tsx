@@ -52,14 +52,14 @@ export function Sidebar({ workspace, instagramStatus, threadsStatus, credits, ac
 
       <section aria-label={t('connectedAccounts')}>
         <p className={SECTION_LABEL}>{t('connect')}</p>
-        <Link href="/pengaturan#instagram" data-tour="instagram" className={`${ITEM_CLASS} min-h-10 items-start py-2 text-ink-muted hover:bg-white/70 hover:text-ink`}>
+        <Link prefetch={false} href="/pengaturan#instagram" data-tour="instagram" className={`${ITEM_CLASS} min-h-10 items-start py-2 text-ink-muted hover:bg-white/70 hover:text-ink`}>
           <InstagramIcon className="mt-0.5 shrink-0" />
           <span className="min-w-0">
             <span className="block text-ink">{t('platforms.instagram')}</span>
             {instagramStatus}
           </span>
         </Link>
-        <Link href="/pengaturan#threads" className={`${ITEM_CLASS} min-h-10 items-start py-2 text-ink-muted hover:bg-white/70 hover:text-ink`}>
+        <Link prefetch={false} href="/pengaturan#threads" className={`${ITEM_CLASS} min-h-10 items-start py-2 text-ink-muted hover:bg-white/70 hover:text-ink`}>
           <ThreadsIcon className="mt-0.5 shrink-0" />
           <span className="min-w-0">
             <span className="block text-ink">{t('platforms.threads')}</span>
@@ -74,7 +74,7 @@ export function Sidebar({ workspace, instagramStatus, threadsStatus, credits, ac
       </section>
 
       <div className="mt-auto space-y-2 border-t border-[#e3e0f5] px-1 pt-4">
-        <Link href="/panduan" data-tour="panduan" className={`${ITEM_CLASS} min-h-11 text-ink-muted hover:bg-white/70 hover:text-ink`}>
+        <Link prefetch={false} href="/panduan" data-tour="panduan" className={`${ITEM_CLASS} min-h-11 text-ink-muted hover:bg-white/70 hover:text-ink`}>
           <PiQuestion size={ICON_SIZE} aria-hidden="true" className="shrink-0" />
           {t('guide')}
         </Link>
@@ -112,7 +112,7 @@ function NavLink({ item, active }: { item: NavItem; active: boolean }) {
   return (
     <Link
       href={item.href}
-      prefetch={true}
+      prefetch={item === ADMIN_ITEM ? false : undefined}
       data-tour={tourTarget(item)}
       aria-current={active ? 'page' : undefined}
       className={`${ITEM_CLASS} min-h-11 ${active ? 'bg-white font-semibold text-ink shadow-[0_1px_2px_rgb(43_33_160/0.08)]' : 'text-ink-muted hover:bg-white/70 hover:text-ink'}`}
