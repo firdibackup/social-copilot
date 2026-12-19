@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { claimRun, isAwaitingTap, listRules, updateConversationRun, updateRun } from './auto-dm'
+import { claimAnswer, claimRun, finishAnswer, listPersonRuns, listRules } from './auto-dm'
 import { EMPTY_RULE, type AutoDmRule } from './auto-dm-rules'
 import { runAutoDm, type AutoDmTrigger } from './auto-dm-runner'
 import { recordOwnReply, type CommentInput } from './comments'
@@ -9,11 +9,11 @@ import { fetchFollowsBusiness, InstagramApiError, replyToComment, sendAutoDm } f
 
 vi.mock('./inbox-rules', async (importOriginal) => ({ ...(await importOriginal<typeof import('./inbox-rules')>()), DM_APPROVED: true }))
 vi.mock('./auto-dm', () => ({
+  claimAnswer: vi.fn(),
   claimRun: vi.fn(),
-  isAwaitingTap: vi.fn(),
+  finishAnswer: vi.fn(),
+  listPersonRuns: vi.fn(),
   listRules: vi.fn(),
-  updateConversationRun: vi.fn(),
-  updateRun: vi.fn(),
 }))
 vi.mock('./comments', () => ({ recordOwnReply: vi.fn() }))
 vi.mock('./connection', async (importOriginal) => ({
@@ -77,6 +77,9 @@ beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => {})
   vi.mocked(listRules).mockResolvedValue([rule()])
   vi.mocked(claimRun).mockResolvedValue('run-1')
+  vi.mocked(claimAnswer).mockResolvedValue({ id: 'run-1', step: 'started' })
+  vi.mocked(finishAnswer).mockResolvedValue(false)
+  vi.mocked(listPersonRuns).mockResolvedValue(new Map())
   vi.mocked(getPublishingAccount).mockResolvedValue({ accessToken: 'token', instagramUserId: ACCOUNT, username: 'toko' })
   vi.mocked(sendAutoDm).mockResolvedValue({ messageId: 'mid-out', recipientId: CUSTOMER })
   vi.mocked(replyToComment).mockResolvedValue('reply-1')
@@ -107,7 +110,13 @@ describe('a comment', () => {
       { messageId: 'mid-out', recipientId: CUSTOMER },
       'Mau linknya?',
     )
-    expect(updateRun).toHaveBeenCalledWith(USER, 'run-1', { step: 'opener_sent', error: null, igsid: CUSTOMER })
+    expect(finishAnswer).toHaveBeenCalledWith(USER, 'run-1', {
+      step: 'opener_sent',
+      error: null,
+      igsid: CUSTOMER,
+      through: expect.any(Date),
+      sent: { mid: 'mid-out', buttons: ['Kirim linknya'] },
+    })
   })
 
   it('also gets a public reply under its thread when the rule asks for one', async () => {
@@ -132,11 +141,11 @@ describe('a comment', () => {
     await runAutoDm(USER, ACCOUNT, [comment()])
 
     expect(sendAutoDm).toHaveBeenCalled()
-    expect(updateRun).toHaveBeenCalledWith(USER, 'run-1', {
-      step: 'opener_sent',
-      error: 'Balasan komentar gagal. Instagram menolak: Komentar dibatasi',
-      igsid: CUSTOMER,
-    })
+    expect(finishAnswer).toHaveBeenCalledWith(
+      USER,
+      'run-1',
+      expect.objectContaining({ step: 'opener_sent', error: 'Balasan komentar gagal. Instagram menolak: Komentar dibatasi' }),
+    )
   })
 
   it('is skipped when it is the account’s own, matches no rule, or was already answered', async () => {
@@ -154,10 +163,26 @@ describe('a comment', () => {
     await runAutoDm(USER, ACCOUNT, [comment()])
 
     expect(markNeedsReconnect).toHaveBeenCalledWith(USER)
-    expect(updateRun).toHaveBeenCalledWith(USER, 'run-1', {
-      step: 'failed',
-      error: 'Token Instagram kedaluwarsa atau dicabut. Hubungkan ulang di Pengaturan.',
-    })
+    expect(finishAnswer).toHaveBeenCalledWith(
+      USER,
+      'run-1',
+      expect.objectContaining({
+        step: 'failed',
+        error: 'Token Instagram kedaluwarsa atau dicabut. Hubungkan ulang di Pengaturan.',
+      }),
+    )
+  })
+
+  it('gets the main message at once when the rule has no opener and Instagram says they follow', async () => {
+    vi.mocked(listRules).mockResolvedValue([rule({ opener: false, followGate: true, followText: 'Follow dulu', followButton: 'Sudah' })])
+    vi.mocked(fetchFollowsBusiness)
+      .mockResolvedValueOnce(true)
+      .mockRejectedValueOnce(new InstagramApiError('User consent is required', 230, 403))
+
+    await runAutoDm(USER, ACCOUNT, [comment(), comment({ id: '556' })])
+
+    expect(vi.mocked(sendAutoDm).mock.calls.map((call) => call[3].text)).toEqual(['Ini linknya', 'Follow dulu'])
+    expect(finishAnswer).toHaveBeenLastCalledWith(USER, 'run-1', expect.objectContaining({ step: 'follow_requested', error: null }))
   })
 
   it('goes on with the next trigger when one throws', async () => {
@@ -165,95 +190,50 @@ describe('a comment', () => {
 
     await runAutoDm(USER, ACCOUNT, [comment(), comment({ id: '557' })])
 
-    expect(updateRun).toHaveBeenCalledWith(USER, 'run-2', expect.objectContaining({ step: 'opener_sent' }))
+    expect(finishAnswer).toHaveBeenCalledWith(USER, 'run-2', expect.objectContaining({ step: 'opener_sent' }))
   })
 })
 
 describe('a DM', () => {
   it('starts the flow only for rules that also answer DMs', async () => {
     await runAutoDm(USER, ACCOUNT, [dm('MAU')])
-    expect(claimRun).not.toHaveBeenCalled()
+    expect(claimAnswer).not.toHaveBeenCalled()
 
     vi.mocked(listRules).mockResolvedValue([rule({ dmTrigger: true, opener: false })])
     vi.mocked(getConversation).mockResolvedValue({ username: 'budi' } as Awaited<ReturnType<typeof getConversation>>)
     await runAutoDm(USER, ACCOUNT, [dm('MAU')])
 
-    expect(claimRun).toHaveBeenCalledWith(USER, RULE_ID, {
-      source: 'dm',
-      triggerId: 'm1',
-      personId: CUSTOMER,
+    expect(claimAnswer).toHaveBeenCalledWith(USER, RULE_ID, {
+      kind: 'keyword',
+      mid: 'm1',
+      igsid: CUSTOMER,
       username: 'budi',
       text: 'MAU',
+      sentAt: expect.any(Date),
     })
     expect(sendAutoDm).toHaveBeenCalledWith('token', ACCOUNT, { id: CUSTOMER }, { text: 'Ini linknya', buttons: [] })
     expect(recordMessage).toHaveBeenCalledWith(USER, expect.objectContaining({ mid: 'mid-out', fromCustomer: false }))
-    expect(updateRun).toHaveBeenCalledWith(USER, 'run-1', { step: 'main_sent', error: null, igsid: CUSTOMER })
-  })
-})
-
-describe('a button tap the worker pulled as a plain message', () => {
-  it('goes on with the flow while its run waits for the tap', async () => {
-    vi.mocked(isAwaitingTap).mockResolvedValue(true)
-
-    await runAutoDm(USER, ACCOUNT, [dm('Kirim linknya')])
-
-    expect(isAwaitingTap).toHaveBeenCalledWith(USER, RULE_ID, CUSTOMER)
-    expect(sendAutoDm).toHaveBeenCalledWith('token', ACCOUNT, { id: CUSTOMER }, { text: 'Ini linknya', buttons: [] })
-    expect(updateConversationRun).toHaveBeenCalledWith(USER, RULE_ID, CUSTOMER, { step: 'main_sent', error: null })
-    expect(claimRun).not.toHaveBeenCalled()
-  })
-
-  it('checks the follow after "Sudah follow", and answers nothing once the flow is done', async () => {
-    vi.mocked(listRules).mockResolvedValue([rule({ opener: false, followGate: true, followText: 'Follow dulu', followButton: 'Sudah follow' })])
-    vi.mocked(isAwaitingTap).mockResolvedValueOnce(true).mockResolvedValueOnce(false)
-    vi.mocked(fetchFollowsBusiness).mockResolvedValue(true)
-
-    await runAutoDm(USER, ACCOUNT, [dm('Sudah follow'), dm('Sudah follow')])
-
-    expect(fetchFollowsBusiness).toHaveBeenCalledWith('token', CUSTOMER)
-    expect(vi.mocked(sendAutoDm).mock.calls.map((call) => call[3].text)).toEqual(['Ini linknya'])
+    expect(finishAnswer).toHaveBeenCalledWith(USER, 'run-1', expect.objectContaining({ step: 'main_sent', error: null }))
   })
 })
 
 describe('a button tap', () => {
-  it('gets the main message with its link button when there is no follow gate', async () => {
-    vi.mocked(listRules).mockResolvedValue([
-      rule({ linkButton: true, linkText: 'Download', linkUrl: 'https://contoh.id/ebook' }),
-    ])
-
-    await runAutoDm(USER, ACCOUNT, [tap])
-
-    expect(fetchFollowsBusiness).not.toHaveBeenCalled()
-    expect(sendAutoDm).toHaveBeenCalledWith('token', ACCOUNT, { id: CUSTOMER }, {
-      text: 'Ini linknya',
-      buttons: [{ type: 'web_url', title: 'Download', url: 'https://contoh.id/ebook' }],
-    })
-    expect(updateConversationRun).toHaveBeenCalledWith(USER, RULE_ID, CUSTOMER, { step: 'main_sent', error: null })
-  })
-
-  it('asks a non-follower to follow first, and gives a follower the main message', async () => {
-    vi.mocked(listRules).mockResolvedValue([rule({ followGate: true, followText: 'Follow dulu', followButton: 'Sudah follow' })])
-    vi.mocked(fetchFollowsBusiness).mockResolvedValueOnce(false).mockResolvedValueOnce(true)
-
-    await runAutoDm(USER, ACCOUNT, [tap])
-    await runAutoDm(USER, ACCOUNT, [tap])
-
-    expect(vi.mocked(sendAutoDm).mock.calls.map((call) => call[3].text)).toEqual(['Follow dulu', 'Ini linknya'])
-    expect(updateConversationRun).toHaveBeenNthCalledWith(1, USER, RULE_ID, CUSTOMER, { step: 'follow_requested', error: null })
-    expect(updateConversationRun).toHaveBeenNthCalledWith(2, USER, RULE_ID, CUSTOMER, { step: 'main_sent', error: null })
-  })
-
-  it('sends nothing when the follow check fails', async () => {
+  it('asks for a reconnect when the follow check finds a dead token, without a second try', async () => {
     vi.mocked(listRules).mockResolvedValue([rule({ followGate: true, followText: 'Follow dulu', followButton: 'Sudah' })])
-    vi.mocked(fetchFollowsBusiness).mockRejectedValue(new InstagramApiError('Instagram tidak memberi status follow', null, 200))
+    vi.mocked(fetchFollowsBusiness).mockRejectedValue(new InstagramApiError('Token expired', 190, 400))
 
     await runAutoDm(USER, ACCOUNT, [tap])
 
-    expect(sendAutoDm).not.toHaveBeenCalled()
-    expect(updateConversationRun).toHaveBeenCalledWith(USER, RULE_ID, CUSTOMER, {
-      step: 'failed',
-      error: 'Instagram menolak: Instagram tidak memberi status follow',
-    })
+    expect(fetchFollowsBusiness).toHaveBeenCalledTimes(1)
+    expect(markNeedsReconnect).toHaveBeenCalledWith(USER)
+    expect(finishAnswer).toHaveBeenCalledWith(
+      USER,
+      'run-1',
+      expect.objectContaining({
+        step: 'failed',
+        error: 'Token Instagram kedaluwarsa atau dicabut. Hubungkan ulang di Pengaturan.',
+      }),
+    )
   })
 
   it('is ignored for a paused or deleted rule and for other buttons', async () => {

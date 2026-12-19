@@ -5,7 +5,7 @@ import {
   markWebhooksSubscribed,
 } from './connection'
 import { markProfileTried, saveProfile, type Conversation } from './dm'
-import { ensureWebhookSubscription, freshTriggers, newMessages, profilesToRead, readProfiles } from './inbox-sync'
+import { dmTriggers, ensureWebhookSubscription, freshMessages, newMessages, profilesToRead, readProfiles } from './inbox-sync'
 import { fetchCustomerProfile, subscribeToWebhooks } from './instagram'
 
 vi.mock('./connection', () => ({
@@ -15,6 +15,7 @@ vi.mock('./connection', () => ({
   markWebhooksSubscribed: vi.fn(),
   NeedsReconnectError: class NeedsReconnectError extends Error {},
 }))
+vi.mock('./auto-dm', () => ({ listAutoDmMids: vi.fn() }))
 vi.mock('./dm', () => ({ markProfileTried: vi.fn(), saveProfile: vi.fn() }))
 vi.mock('./instagram', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./instagram')>()),
@@ -123,25 +124,22 @@ describe('newMessages', () => {
   })
 })
 
-describe('freshTriggers', () => {
+describe('what the pull hands to Auto DM', () => {
   const message = (mid: string, minutesAgo: number, fromCustomer = true) => ({
     mid, igsid: 'a', fromCustomer, text: mid, sentAt: new Date(NOW.getTime() - minutesAgo * 60_000),
   })
-  const remote = (...messages: ReturnType<typeof message>[]) => [{ igsid: 'a', updatedAt: NOW, messages }]
-  const mids = (messages: ReturnType<typeof message>[]) =>
-    freshTriggers(remote(...messages), messages, NOW).map((trigger) => trigger.kind === 'dm' && trigger.message.mid)
+  const answered = (autoMids: string[], ...messages: ReturnType<typeof message>[]) =>
+    dmTriggers([{ igsid: 'a', updatedAt: NOW, messages }], freshMessages(messages, NOW), new Set(autoMids)).map(
+      (trigger) => trigger.kind === 'dm' && [trigger.message.mid, trigger.ownerAnswered],
+    )
 
-  it('answers a DM that just came in, never an imported old one', () => {
-    expect(mids([message('baru', 1), message('lama', 11)])).toEqual(['baru'])
+  it('is a DM that just came in, never an imported old one', () => {
+    expect(answered([], message('baru', 1), message('lama', 11))).toEqual([['baru', false]])
   })
 
-  it('leaves a DM alone once the owner answered it', () => {
-    expect(mids([message('sesudah', 1), message('balasan', 2, false), message('sebelum', 3)])).toEqual(['sesudah'])
-  })
-
-  it('counts a button tapped several times in a row once', () => {
-    const taps = [message('t1', 3), message('t2', 2), message('t3', 1)].map((tap) => ({ ...tap, text: 'Kirim linknya' }))
-
-    expect(mids([...taps, message('makasih', 0)])).toEqual(['t3', 'makasih'])
+  it('says when the owner answered since, which Auto DM’s own DMs don’t count as', () => {
+    const messages = [message('sesudah', 1), message('balasan', 2, false), message('sebelum', 3)]
+    expect(answered([], ...messages)).toEqual([['sesudah', false], ['sebelum', true]])
+    expect(answered(['balasan'], ...messages)).toEqual([['sesudah', false], ['sebelum', false]])
   })
 })

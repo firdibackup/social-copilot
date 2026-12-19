@@ -1,4 +1,5 @@
 import 'server-only'
+import { listAutoDmMids } from './auto-dm'
 import { AUTO_DM_FRESH_MS, runAutoDm, type AutoDmTrigger } from './auto-dm-runner'
 import { getCurrentPeriod } from './billing'
 import {
@@ -102,23 +103,24 @@ export function newMessages(remote: readonly InstagramConversation[], storedMids
     .sort((a, b) => a.sentAt.getTime() - b.sentAt.getTime())
 }
 
-/**
- * The newly stored DMs Auto DM may answer: sent just now by a customer the owner hasn't answered since. A button tapped
- * several times in a row counts once.
- */
-export function freshTriggers(
+/** The newly stored DMs customers sent just now, the only ones Auto DM may answer. */
+export function freshMessages(added: readonly MessageEvent[], now: Date): MessageEvent[] {
+  return added.filter((message) => message.fromCustomer && now.getTime() - message.sentAt.getTime() < AUTO_DM_FRESH_MS)
+}
+
+/** `fresh` for Auto DM, with whether the owner wrote back since; Auto DM's own DMs (`autoMids`) don't count. */
+export function dmTriggers(
   remote: readonly InstagramConversation[],
-  added: readonly MessageEvent[],
-  now: Date,
+  fresh: readonly MessageEvent[],
+  autoMids: ReadonlySet<string>,
 ): AutoDmTrigger[] {
-  return added
-    .filter((message) => message.fromCustomer && now.getTime() - message.sentAt.getTime() < AUTO_DM_FRESH_MS)
-    .filter((message) => {
-      const conversation = remote.find(({ igsid }) => igsid === message.igsid)
-      return !conversation?.messages.some((other) => !other.fromCustomer && other.sentAt >= message.sentAt)
-    })
-    .filter((message, index, fresh) => !fresh.slice(index + 1).some((later) => later.igsid === message.igsid && later.text === message.text))
-    .map((message) => ({ kind: 'dm', message }))
+  return fresh.map((message) => {
+    const conversation = remote.find(({ igsid }) => igsid === message.igsid)
+    const ownerAnswered = conversation?.messages.some(
+      (other) => !other.fromCustomer && other.sentAt >= message.sentAt && !autoMids.has(other.mid),
+    )
+    return { kind: 'dm', message, ownerAnswered: ownerAnswered === true }
+  })
 }
 
 /**
@@ -136,8 +138,11 @@ async function pullDms(userId: string, conversations: number, perConversation?: 
   const missing = newMessages(remote, storedMids)
   const isNew = await mapLimit(missing, IMPORT_CONCURRENCY, (message) => recordMessage(userId, message))
   const added = missing.filter((_, index) => isNew[index])
-  const triggers = freshTriggers(remote, added, new Date())
-  if (triggers.length > 0 && (await getCurrentPeriod(userId))) await runAutoDm(userId, account.instagramUserId, triggers)
+  const fresh = freshMessages(added, new Date())
+  if (fresh.length > 0 && (await getCurrentPeriod(userId))) {
+    const autoMids = await listAutoDmMids(userId, [...new Set(fresh.map((message) => message.igsid))])
+    await runAutoDm(userId, account.instagramUserId, dmTriggers(remote, fresh, autoMids))
+  }
   return added
 }
 
