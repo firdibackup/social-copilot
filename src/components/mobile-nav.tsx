@@ -24,7 +24,6 @@ export function MobileNav() {
             <li key={item.href} className="min-w-0 flex-1">
               <Link
                 href={item.href}
-                prefetch={true}
                 data-tour={tourTarget(item)}
                 aria-current={active ? 'page' : undefined}
                 className={`relative flex h-full flex-col items-center justify-center gap-0.5 px-0.5 text-[10px] font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-[-4px] ${active ? 'text-accent-deep' : 'text-ink-muted active:text-ink'}`}

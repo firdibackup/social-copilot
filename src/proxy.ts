@@ -4,6 +4,7 @@ import { LOCALE_COOKIE } from './i18n/locale-config'
 import { parseAdminEmails } from './lib/admin-options'
 import { ATTRIBUTION_COOKIE, ATTRIBUTION_MAX_AGE, nextAttribution, parseAttribution, serializeAttribution } from './lib/attribution'
 import { blogRoute } from './lib/blog-redirects'
+import { sessionClaims } from './lib/session-claims'
 import { PRIVATE_PATHS } from './lib/site'
 
 /** Meta's DM webhook and Mayar's payment webhook: they send no cookies, so they skip the session round trip. */
@@ -76,9 +77,11 @@ async function route(request: NextRequest): Promise<NextResponse> {
       },
     },
   )
-  const { data } = await supabase.auth.getClaims()
-  const signedIn = Boolean(data?.claims?.sub)
-  const email = typeof data?.claims?.email === 'string' ? data.claims.email.toLowerCase() : ''
+  // The sign-in pages ask the auth server afresh: a page that found the session ended sends the visitor here, and a
+  // remembered yes would send them straight back.
+  const claims = AUTH_PAGES.has(pathname) ? (await supabase.auth.getClaims()).data?.claims : await sessionClaims(supabase)
+  const signedIn = Boolean(claims?.sub)
+  const email = typeof claims?.email === 'string' ? claims.email.toLowerCase() : ''
 
   // requireAdmin() runs inside Suspense, after the 200 is sent; answering here makes the admin pages a real 404
   // for everyone else, exactly like a path that doesn't exist.

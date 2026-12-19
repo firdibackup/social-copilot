@@ -261,6 +261,7 @@ export async function chatWithTools(
   tools: ToolSchema[],
   model?: string,
   signal?: AbortSignal,
+  reasoningEffort?: 'low',
 ): Promise<ChatAnswer> {
   const response = await post(
     '/chat/completions',
@@ -270,6 +271,7 @@ export async function chatWithTools(
       ...(tools.length > 0 ? { tools } : {}),
       stream: false,
       max_tokens: MAX_TOKENS,
+      ...(reasoningEffort ? { reasoning_effort: reasoningEffort } : {}),
     },
     REQUEST_TIMEOUT_MS,
     undefined,

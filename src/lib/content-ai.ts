@@ -672,7 +672,7 @@ export function writeScript(
     const hash = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex')
     // Hashes only: private prompts never enter diagnostic logs.
     Object.assign(input, { sourceHash: hash({ idea: idea.title, brand, brief, language, sources, ownerRequest }), messagesHash: hash(messages) })
-    const script = fitScript(parseScriptAnswer(await writerCompletion(messages, signal, (response) => Object.assign(input, { response }))), length?.max ?? MAX_SLIDES)
+    const script = fitScript(parseScriptAnswer(await writerCompletion(messages, signal, (response) => Object.assign(input, { response }), 'low')), length?.max ?? MAX_SLIDES)
     await save(script)
     return script
   }, { model: writerModel() })
@@ -763,7 +763,7 @@ export async function reviseSlide(
   single = false,
   language: ContentLanguage = 'id',
 ): Promise<Slide> {
-  return parseSlide(await chatCompletion(buildSlideRevisionMessages(slide, instruction, attachment, single, language), undefined, signal), single)
+  return parseSlide(await chatCompletion(buildSlideRevisionMessages(slide, instruction, attachment, single, language), undefined, signal, undefined, 'low'), single)
 }
 
 /**

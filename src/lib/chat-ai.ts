@@ -902,17 +902,17 @@ async function runAnalyzeAndDraft(context: ToolContext, args: Json): Promise<Too
 
   const requests = scriptRequests(args.scripts, context.brand?.strategy ?? null)
   if (requests.length > 0) {
-    const items: ScriptItem[] = []
     const errors: string[] = []
-    // Sequential on purpose: each charged write sees credits consumed by the previous script.
-    for (const request of requests) {
+    // All at once: runLogged reserves each script's credits in the database under a lock, so they can't overspend.
+    const items = (await Promise.all(requests.map(async (request) => {
       try {
-        items.push(await draftScript(context, request))
+        return await draftScript(context, request)
       } catch (error) {
         console.error('[mimo] skrip gagal:', describeError(error))
         errors.push(`${request.title}: ${ownerMessage(error)}`)
+        return null
       }
-    }
+    }))).filter((item) => item !== null)
     outcomes.push({
       part: { type: 'scripts', items, errors },
       result: JSON.stringify({
@@ -1103,12 +1103,12 @@ export async function answerChat(request: ChatRequest): Promise<ChatReply> {
       input,
       async () => {
         const signal = AbortSignal.timeout(ANSWER_TIMEOUT_MS)
-        const [brand, density] = await Promise.all([
+        const [brand, density, hooks] = await Promise.all([
           loadAccountBrandContext(userId, accountId),
           getDensityDefault(userId, accountId).catch(() => DEFAULT_DENSITY),
+          retrieveHooks(turn.text),
         ])
         const context: ToolContext = { userId, accountId, brand, density, deepSearch, signal, language, contentLanguage, ownerRequest: turn.text }
-        const hooks = await retrieveHooks(turn.text)
         Object.assign(input, { hookIds: hooks.templates.map((h) => h.id), hookSource: hooks.source })
         const tools = chatTools(deepSearch)
         const messages: ConversationMessage[] = [
@@ -1122,18 +1122,22 @@ export async function answerChat(request: ChatRequest): Promise<ChatReply> {
           { role: 'user', content: userContent(turn) },
         ]
         for (let round = 0; ; round++) {
-          const answer = await chatWithTools(messages, tools, undefined, signal)
+          // 'low': the admin's model as it is, without a long think before every turn.
+          const answer = await chatWithTools(messages, tools, undefined, signal, 'low')
           if (answer.toolCalls.length === 0) return answer.content.trim()
           // The last round's calls are not run: the model has had its turns.
           if (round === MAX_TOOL_TURNS) return answer.content.trim() || (language === 'en' ? "There are too many steps for one reply. Please continue with a smaller request." : TOO_MANY_STEPS)
           messages.push({ role: 'assistant', content: answer.content || null, tool_calls: answer.toolCalls })
-          for (const call of answer.toolCalls) {
+          // Calls of one turn don't see each other's results, so they run together; their order is kept.
+          const results = await Promise.all(answer.toolCalls.map((call) => {
             onTool(call.function.name)
             toolNames.push(call.function.name)
-            const outcomes = await runTool(context, call)
+            return runTool(context, call)
+          }))
+          results.forEach((outcomes, index) => {
             for (const outcome of outcomes) if (outcome.part) parts.push(outcome.part)
-            messages.push({ role: 'tool', tool_call_id: call.id, content: outcomes.map((outcome) => outcome.result).join('\n') })
-          }
+            messages.push({ role: 'tool', tool_call_id: answer.toolCalls[index].id, content: outcomes.map((outcome) => outcome.result).join('\n') })
+          })
         }
       },
       { logOutput: (answer) => ({ tools: toolNames, chars: lengthOf(answer) }) },

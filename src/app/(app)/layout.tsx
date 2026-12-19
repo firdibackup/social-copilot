@@ -82,10 +82,10 @@ export default async function AppLayout({ children }: AppLayoutProps) {
               {/* Panduan and Langganan from the sidebar, which the phone's bottom bar has no room for. Keluar and Admin
                   are at the top of Pengaturan there: two more buttons pushed the compass over the home icon. */}
               <div className="flex items-center gap-1 md:hidden">
-                <Link href="/panduan" data-tour="panduan" aria-label={t('guide')} className={PHONE_ACTION}>
+                <Link prefetch={false} href="/panduan" data-tour="panduan" aria-label={t('guide')} className={PHONE_ACTION}>
                   <PiQuestion size={18} aria-hidden="true" />
                 </Link>
-                <Link href="/pengaturan#paket" data-tour="kredit" aria-label={t('plansCredits')} className={PHONE_ACTION}>
+                <Link prefetch={false} href="/pengaturan#paket" data-tour="kredit" aria-label={t('plansCredits')} className={PHONE_ACTION}>
                   <PiCreditCard size={18} aria-hidden="true" />
                   <span className="hidden sm:inline">{t('plansCredits')}</span>
                 </Link>
