@@ -121,7 +121,7 @@ function StatusBar() {
 function Avatar({ username, avatarUrl, size = 'size-7' }: { username: string; avatarUrl: string | null; size?: string }) {
   if (avatarUrl) return <ExternalImage src={avatarUrl} className={`${size} shrink-0 rounded-full bg-white object-cover`} />
   return (
-    <span className={`${size} flex shrink-0 items-center justify-center rounded-full bg-zinc-700 text-[11px] font-semibold`}>
+    <span className={`${size} flex shrink-0 items-center justify-center rounded-full bg-zinc-700 text-[11px] font-semibold text-white`}>
       {username.charAt(0).toUpperCase() || '?'}
     </span>
   )

@@ -150,11 +150,14 @@ const NextButton = ({ onClick, children }: { onClick: () => void; children: Reac
 function Bubble({ text, buttons }: { text: string; buttons: string[] }) {
   return (
     <div className="mt-1.5 w-fit max-w-full overflow-hidden rounded-xl bg-zinc-100 text-[13px] text-zinc-800">
-      <p className="line-clamp-2 px-3 py-2 break-words">{text}</p>
+      {/* The padding sits outside the clamp: inside it, the third line would show through. */}
+      <div className="px-3 py-2">
+        <p className="line-clamp-2 break-words">{text}</p>
+      </div>
       {buttons.length > 0 && (
-        <p className="flex divide-x divide-zinc-200 border-t border-zinc-200 text-center font-semibold text-accent-deep">
+        <p className="flex flex-col divide-zinc-200 border-t border-zinc-200 max-sm:divide-y sm:flex-row sm:divide-x text-center font-semibold text-accent-deep">
           {buttons.map((title) => (
-            <span key={title} className="min-w-0 flex-1 truncate px-3 py-1.5">
+            <span key={title} className="min-w-0 truncate sm:flex-1 px-3 py-1.5">
               {title}
             </span>
           ))}
