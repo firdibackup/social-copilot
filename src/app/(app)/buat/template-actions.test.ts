@@ -7,10 +7,12 @@ import { trialCredits } from '@/lib/ai'
 import { readPhotoAttachment, removeAttachment, saveAttachment } from '@/lib/attachments'
 import { enqueueContentJob, getContentJob, getContentJobByKey } from '@/lib/content-jobs'
 import { addBriefedIdea } from '@/lib/ideas'
+import { instagramLoginMessage } from '@/lib/instagram-login'
 import { hasStorageRoom } from '@/lib/storage-quota'
 import { startTemplateAction, templateSlidesAction } from './template-actions'
 
-vi.mock('@/lib/auth', () => ({ requireAccount: async () => ({ userId: 'user', accountId: 'account' }) }))
+const account = vi.hoisted(() => ({ id: 'account' }))
+vi.mock('@/lib/auth', () => ({ requireAccount: async () => ({ userId: 'user', accountId: account.id }) }))
 vi.mock('next-intl/server', () => ({ getLocale: async () => 'id', getTranslations: async () => (key: string) => key }))
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 vi.mock('@/lib/assets', async original => ({ ...await original<typeof import('@/lib/assets')>(), createAsset: vi.fn() }))
@@ -152,6 +154,13 @@ describe('startTemplateAction', () => {
     await expect(ask({ ideaId: null, topic: '  ' })).resolves.toEqual({ error: 'topicMissing' })
     vi.mocked(trialCredits).mockResolvedValueOnce(0)
     await expect(ask()).resolves.toHaveProperty('error')
+    expect(enqueueContentJob).not.toHaveBeenCalled()
+  })
+
+  it('asks for the Instagram login in a placeholder account, saving nothing', async () => {
+    account.id = 'pra-user'
+    await expect(ask({ ideaId: null, topic: 'Topik' }).finally(() => { account.id = 'account' })).resolves.toEqual({ error: instagramLoginMessage('id') })
+    expect(addBriefedIdea).not.toHaveBeenCalled()
     expect(enqueueContentJob).not.toHaveBeenCalled()
   })
 
