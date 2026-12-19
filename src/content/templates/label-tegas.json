@@ -486,7 +486,7 @@
       {
        "runs": [
         {
-         "text": "Geser untuk syaratnya →",
+         "text": "Geser untuk detailnya →",
          "style": {
           "fontFamily": "Inter",
           "fontStyle": "Regular",
@@ -1340,7 +1340,7 @@
       {
        "runs": [
         {
-         "text": "CARANYA",
+         "text": "INTINYA",
          "style": {
           "fontFamily": "Plus Jakarta Sans",
           "fontStyle": "Regular",

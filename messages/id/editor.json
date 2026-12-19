@@ -1357,6 +1357,12 @@
     "pickerTitle": "Mulai dari template",
     "pickerHint": "Pilih set atau satu halaman. Slide langsung tersimpan sebagai draft dan bisa kamu edit.",
     "close": "Tutup",
-    "failed": "Template gagal disiapkan. Coba lagi."
+    "failed": "Template gagal disiapkan. Coba lagi.",
+    "fill": "Isi desain otomatis",
+    "fillCost": "AI menulis teks template dan caption dari skrip ini · {cost}",
+    "fillTitle": "Isi desain otomatis",
+    "fillHint": "Pilih desain. AI menulis teks tiap slide dan caption dari skrip ({count} slide), lalu jadi draft yang bisa kamu edit. Foto kamu tambahkan sendiri. Biaya {cost}.",
+    "fillBusy": "AI sedang mengisi template…",
+    "fillMissing": "Ide atau template tidak ditemukan. Muat ulang halaman."
   }
 }

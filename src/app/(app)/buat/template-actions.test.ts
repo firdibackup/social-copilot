@@ -1,9 +1,11 @@
-import { beforeEach, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createAsset } from '@/lib/assets'
 import { getPost, savePost } from '@/lib/posts'
 import { deleteUnused, finishAutoLayers, ownsAssets } from '@/lib/slide-layers'
 import { hasSlidesInProgress } from '@/lib/slides'
-import { templateSlidesAction } from './template-actions'
+import { getAccountIdea } from '@/lib/ideas'
+import { fillTemplateText } from '@/lib/template-fill-ai'
+import { fillTemplateAction, templateSlidesAction } from './template-actions'
 
 vi.mock('@/lib/auth', () => ({ requireAccount: async () => ({ userId: 'user', accountId: 'account' }) }))
 vi.mock('next-intl/server', () => ({ getLocale: async () => 'id', getTranslations: async () => (key: string) => key }))
@@ -11,6 +13,10 @@ vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 vi.mock('@/lib/assets', async original => ({ ...await original<typeof import('@/lib/assets')>(), createAsset: vi.fn() }))
 vi.mock('@/lib/posts', async original => ({ ...await original<typeof import('@/lib/posts')>(), getPost: vi.fn(), savePost: vi.fn() }))
 vi.mock('@/lib/slides', () => ({ hasSlidesInProgress: vi.fn() }))
+vi.mock('@/lib/ai', () => ({ aiErrorMessage: () => 'AI gagal', loadAccountBrandContext: async () => ({ name: 'Toko Rina' }) }))
+vi.mock('@/lib/connection', () => ({ getConnection: async () => ({ username: 'tokorina' }) }))
+vi.mock('@/lib/ideas', () => ({ getAccountIdea: vi.fn() }))
+vi.mock('@/lib/template-fill-ai', () => ({ TEMPLATE_CAPTION_MAX: 2200, fillTemplateText: vi.fn() }))
 vi.mock('@/lib/slide-layers', async original => ({ ...await original<typeof import('@/lib/slide-layers')>(),
   deleteUnused: vi.fn(), finishAutoLayers: vi.fn(), ownsAssets: vi.fn() }))
 
@@ -74,4 +80,53 @@ it('removes the stored images when the post fails to save, and keeps a flat slid
   vi.mocked(finishAutoLayers).mockRejectedValueOnce(new Error('layers'))
   expect(await templateSlidesAction(slides([doc()]))).toEqual({ postId: id(50), assetIds: [id(102)] })
   expect(deleteUnused).toHaveBeenCalledWith('user', [id(103)])
+})
+
+it('gives a draft made from a filled template its caption, and refuses one past the limit', async () => {
+  const form = slides([doc()])
+  form.set('caption', 'Caption dari AI')
+  await templateSlidesAction(form)
+  expect(savePost).toHaveBeenCalledWith('user', expect.objectContaining({ id: null, caption: 'Caption dari AI' }), 'id')
+  form.set('caption', 'x'.repeat(2201))
+  expect(await templateSlidesAction(form)).toEqual({ error: 'invalid' })
+})
+
+describe('fillTemplateAction', () => {
+  const script = [
+    { label: 'Hook', title: 'Akun tokomu rawan diretas', body: '' },
+    { label: 'IN', title: 'Pakai sandi unik', body: 'Satu sandi untuk satu akun.' },
+    { label: 'IN', title: 'Nyalakan verifikasi 2 langkah', body: 'Kode masuk ke HP-mu.' },
+    { label: 'CTA', title: 'Simpan post ini', body: 'Sumber: CNN Indonesia' },
+  ]
+  beforeEach(() => {
+    vi.mocked(getAccountIdea).mockResolvedValue({ id: id(1), title: 'Keamanan akun', pillarId: null, script } as never)
+    vi.mocked(fillTemplateText).mockImplementation(async (_user, _input, _script, slots) => ({
+      texts: Object.fromEntries(slots.map(slot => [slot.key, `Teks ${slot.key.split(':')[0]}`])), caption: 'Caption #keamanan',
+    }))
+  })
+
+  it("writes one page per slide from the owner's script, the demo handle swapped for the owner's", async () => {
+    const result = await fillTemplateAction({ ideaId: id(1), slug: 'kabar-terkini', script })
+    if ('error' in result) throw new Error(result.error)
+    expect(result.doc.pages.map(page => page.name)).toEqual(['Cover', 'Isi', 'Isi', 'Penutup'])
+    expect(result.caption).toBe('Caption #keamanan')
+    const text = JSON.stringify(result.doc.pages)
+    expect(text).not.toMatch(/kopi\s*senja|kopisenja/i)
+    expect(text).toContain('@tokorina')
+    expect(vi.mocked(fillTemplateText).mock.calls[0][1]).toEqual({ ideaId: id(1), template: 'kabar-terkini' })
+  })
+
+  it('refuses an unknown template or idea and a broken script without asking the AI', async () => {
+    expect(await fillTemplateAction({ ideaId: id(1), slug: 'tidak-ada', script })).toEqual({ error: 'fillMissing' })
+    expect(await fillTemplateAction({ ideaId: 'x', slug: 'kabar-terkini', script })).toEqual({ error: 'fillMissing' })
+    expect(await fillTemplateAction({ ideaId: id(1), slug: 'kabar-terkini', script: [] })).toHaveProperty('error')
+    vi.mocked(getAccountIdea).mockResolvedValueOnce(null)
+    expect(await fillTemplateAction({ ideaId: id(1), slug: 'kabar-terkini', script })).toEqual({ error: 'fillMissing' })
+    expect(fillTemplateText).not.toHaveBeenCalled()
+  })
+
+  it('shows the AI failure in plain words', async () => {
+    vi.mocked(fillTemplateText).mockRejectedValueOnce(new Error('router down'))
+    expect(await fillTemplateAction({ ideaId: id(1), slug: 'kabar-terkini', script })).toEqual({ error: 'AI gagal' })
+  })
 })

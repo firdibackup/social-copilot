@@ -2,12 +2,13 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
-import { ChevronLeft, LayoutTemplate, LoaderCircle, Plus, X } from 'lucide-react'
+import { ChevronLeft, LayoutTemplate, LoaderCircle, Plus, Sparkles, X } from 'lucide-react'
 import { TEMPLATE_SETS, type TemplateSet } from '@/content/templates'
 import { renderDesignCanvas } from '@/lib/design-browser'
 import type { DesignDoc } from '@/lib/design-doc'
 import { familyOf } from './layer-editor-canvas'
-import { templateSlidesAction } from './template-actions'
+import type { ScriptSlide } from '@/lib/script-options'
+import { fillTemplateAction, templateSlidesAction } from './template-actions'
 import { previewImageUrl, setPreview, templateSlides } from './template-slides'
 
 const family = familyOf as (name: string) => string
@@ -148,6 +149,90 @@ export function TemplateStart({ onCreated, onError }: { onCreated: (postId: stri
         {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
         <div className="max-h-[65vh] overflow-y-auto pr-1">
           <TemplateSets wide disabled={busy} many room={10} onUse={(set, pages) => void use(set, pages)} />
+        </div>
+      </div>
+    </dialog>
+  </>
+}
+
+/**
+ * "Isi desain otomatis": the owner picks a set and the AI writes its text boxes and caption from the idea's script
+ * (cover, inner pages in turn, closing); the pages then become a draft that opens in Edit desain, photo slots empty.
+ */
+export function TemplateFill({ ideaId, script, cost, short, onCreated, onError }: {
+  ideaId: string
+  script: ScriptSlide[]
+  /** The credits one fill takes, as the composer words prices. */
+  cost: string
+  /** Not enough credits: the button says so instead of opening. */
+  short: string | null
+  onCreated: (postId: string, assetIds: string[]) => void
+  onError: (text: string) => boolean
+}) {
+  const t = useTranslations('editor.templates')
+  const locale = useLocale() === 'en' ? 'en' : 'id'
+  const dialog = useRef<HTMLDialogElement>(null)
+  const [busy, setBusy] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  async function fill(set: TemplateSet) {
+    setBusy(set.slug)
+    setError(null)
+    try {
+      const filled = await fillTemplateAction({ ideaId, slug: set.slug, script })
+      if ('error' in filled) { if (!onError(filled.error)) setError(filled.error); return }
+      // A set of its own: no demo photos, and not the gallery's cached preview of the original.
+      const made = await templateSlides({ ...set, slug: `${set.slug}:isi`, photos: {}, doc: filled.doc }, filled.doc.pages.map((_, index) => index))
+      if ('error' in made) { if (!onError(made.error)) setError(made.error); return }
+      const form = new FormData()
+      for (const item of made.slides) {
+        form.append('full', item.full.blob, 'slide.jpg')
+        form.append('background', item.background.blob, 'latar.jpg')
+        form.append('doc', JSON.stringify(item.doc))
+      }
+      if (filled.caption) form.set('caption', filled.caption)
+      const result = await templateSlidesAction(form)
+      if ('error' in result) { if (!onError(result.error)) setError(result.error); return }
+      dialog.current?.close()
+      onCreated(result.postId, result.assetIds)
+    } catch {
+      setError(t('failed'))
+    } finally {
+      setBusy(null)
+    }
+  }
+  return <>
+    <button type="button" disabled={short !== null} title={short ?? t('fillCost', { cost })}
+      onClick={() => { setError(null); dialog.current?.showModal() }}
+      className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-sm font-semibold text-white transition-colors hover:bg-accent-deep disabled:bg-zinc-200 disabled:text-ink-soft">
+      <Sparkles size={15} aria-hidden="true" />{t('fill')}
+    </button>
+    <dialog ref={dialog} aria-labelledby="template-fill-heading" onCancel={event => { if (busy) event.preventDefault() }}
+      className="m-auto w-[min(60rem,calc(100%-2rem))] rounded-2xl p-0 text-left backdrop:bg-[rgba(20,21,31,0.3)] backdrop:backdrop-blur-[2px]">
+      <div className="space-y-4 p-5">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h2 id="template-fill-heading" className="text-lg font-semibold text-ink">{t('fillTitle')}</h2>
+            <p className="mt-1 text-sm text-ink-muted">{t('fillHint', { count: script.length, cost })}</p>
+          </div>
+          <button type="button" onClick={() => dialog.current?.close()} disabled={busy !== null} aria-label={t('close')}
+            className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg text-ink-muted hover:bg-zinc-100 hover:text-ink disabled:opacity-50">
+            <X size={18} aria-hidden="true" />
+          </button>
+        </div>
+        {busy && <p role="status" className="flex items-center gap-2 text-sm text-ink-muted"><LoaderCircle size={15} aria-hidden="true" className="animate-spin" />{t('fillBusy')}</p>}
+        {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+        <div className="grid max-h-[65vh] grid-cols-2 gap-3 overflow-y-auto pr-1 sm:grid-cols-4 lg:grid-cols-5">
+          {TEMPLATE_SETS.map(set => <button key={set.slug} type="button" disabled={busy !== null} onClick={() => void fill(set)}
+            className="group min-w-0 text-left disabled:cursor-not-allowed disabled:opacity-60">
+            <span className="relative block rounded-lg transition-shadow group-hover:shadow-[0_0_0_2px_var(--color-accent)] group-focus-visible:shadow-[0_0_0_2px_var(--color-accent)]">
+              <TemplateThumb doc={setPreview(set)} index={0} width={200} />
+              {busy === set.slug && <span className="absolute inset-0 flex items-center justify-center rounded-lg bg-white/60">
+                <LoaderCircle size={22} aria-hidden="true" className="animate-spin text-accent" />
+              </span>}
+            </span>
+            <span className="mt-1 block truncate text-xs font-medium text-ink">{set.name[locale]}</span>
+            <span className="block truncate text-[11px] text-ink-muted">{set.description[locale]}</span>
+          </button>)}
         </div>
       </div>
     </dialog>

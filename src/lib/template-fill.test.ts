@@ -1,0 +1,83 @@
+import { describe, expect, it } from 'vitest'
+import { TEMPLATE_SETS, templateSet } from '@/content/templates'
+import type { DesignDoc, TextNode } from './design-doc'
+import { walkNodes } from './design-doc'
+import { applyTemplateFill, planPages, planTemplateFill, scriptFallback } from './template-fill'
+
+const texts = (doc: DesignDoc) => doc.pages.flatMap(page => walkNodes(page.children))
+  .filter((node): node is TextNode => node.type === 'text')
+  .map(node => node.content.map(paragraph => paragraph.runs.map(run => run.text).join('')).join('\n'))
+
+describe('planPages', () => {
+  it('uses the cover first, the middle pages in turn and the closing page last', () => {
+    expect(planPages(3, 1)).toEqual([0])
+    expect(planPages(3, 2)).toEqual([0, 2])
+    expect(planPages(3, 5)).toEqual([0, 1, 1, 1, 2])
+    expect(planPages(4, 6)).toEqual([0, 1, 2, 1, 2, 3])
+    expect(planPages(2, 3)).toEqual([0, 1, 1])
+    expect(planPages(1, 2)).toEqual([0, 0])
+    expect(planPages(0, 3)).toEqual([])
+  })
+})
+
+describe('planTemplateFill + applyTemplateFill', () => {
+  const owner = { handle: 'tokorina', brand: 'Toko Rina' }
+
+  it.each(TEMPLATE_SETS.map(set => [set.slug, set] as const))('%s leaves none of the Kopi Senja demo in a filled carousel', (_slug, set) => {
+    for (const slides of [1, 2, 5, 10]) {
+      const plan = planTemplateFill(set.doc, slides, owner)
+      const filled = applyTemplateFill(set.doc, plan, Object.fromEntries(plan.slots.map(slot => [slot.key, `Isi ${slot.key}`])))
+      expect(filled.pages).toHaveLength(slides)
+      expect(texts(filled).join('\n')).not.toMatch(/kopi\s*senja|kopisenja|ngopi|\bcontoh\b/i)
+      expect(new Set(filled.pages.map(page => page.id)).size).toBe(slides)
+    }
+  })
+
+  it("swaps the demo handle and brand for the owner's without the AI, and asks the AI only for marked or demo boxes", () => {
+    const set = templateSet('daftar-rapi')!
+    const plan = planTemplateFill(set.doc, 3, owner)
+    expect(Object.values(plan.fixed)).toEqual(expect.arrayContaining(['@tokorina', 'Toko Rina']))
+    expect(plan.slots.every(slot => slot.max >= 12 && slot.prompt.length > 0)).toBe(true)
+    // "Bagikan ke teman ngopimu" fits only a coffee shop: the AI rewrites it.
+    expect(plan.slots.some(slot => slot.prompt.includes('teman ngopimu'))).toBe(true)
+  })
+
+  it('cuts a swapped box that would outgrow its design down to the handle', () => {
+    const set = templateSet('kabar-terkini')!
+    const short = planTemplateFill(set.doc, 3, { handle: 'tokorina', brand: '' })
+    expect(Object.values(short.fixed)).toContain('Ikuti @tokorina')
+    const long = planTemplateFill(set.doc, 3, { handle: 'uji_template_adb64e9f', brand: '' })
+    expect(Object.values(long.fixed)).toContain('@uji_template_adb64e9f')
+    expect(Object.values(long.fixed)).not.toContain('Ikuti @uji_template_adb64e9f')
+  })
+
+  it('without a connected account, the AI rewrites boxes that carry the demo handle', () => {
+    const set = templateSet('kabar-terkini')!
+    const plan = planTemplateFill(set.doc, 3, { handle: '', brand: '' })
+    expect(plan.slots.some(slot => slot.prompt.includes('@kopisenja.id'))).toBe(true)
+    expect(Object.keys(plan.fixed)).toEqual([])
+  })
+
+  it('writes each line as a paragraph in the box style and keeps fixed words that are not demo', () => {
+    const set = templateSet('kabar-terkini')!
+    const plan = planTemplateFill(set.doc, 3, owner)
+    const slot = plan.slots.find(item => item.role === 'isi')!
+    const filled = applyTemplateFill(set.doc, plan, { [slot.key]: 'Baris satu\nBaris dua' })
+    const node = walkNodes(filled.pages[slot.slide - 1].children).find((item): item is TextNode => item.type === 'text' && item.id === slot.key.split(':')[1])!
+    expect(node.content.map(paragraph => paragraph.runs[0].text)).toEqual(['Baris satu', 'Baris dua'])
+    expect(node.content[1].runs[0].style).toEqual(set.doc.pages[1].children.flatMap(n => n.type === 'text' && n.id === node.id ? [n.content[0].runs[0].style] : [])[0])
+    expect(texts(filled)).toContain('Geser →')
+  })
+})
+
+describe('scriptFallback', () => {
+  const script = [{ label: 'Hook', title: 'Judul', body: 'Baris 1\nBaris 2' }]
+  it("takes the script's heading, body or first line by role, nothing else", () => {
+    const slot = (role: string, slide = 1) => ({ key: `${slide}:n`, slide, role, prompt: '', max: 50 })
+    expect(scriptFallback(slot('judul'), script)).toBe('Judul')
+    expect(scriptFallback(slot('isi'), script)).toBe('Baris 1\nBaris 2')
+    expect(scriptFallback(slot('subjudul'), script)).toBe('Baris 1')
+    expect(scriptFallback(slot('cta'), script)).toBe('')
+    expect(scriptFallback(slot('judul', 2), script)).toBe('')
+  })
+})

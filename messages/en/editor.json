@@ -1357,6 +1357,12 @@
     "pickerTitle": "Start from a template",
     "pickerHint": "Pick a set or a single page. The slides are saved as a draft right away and you can edit them.",
     "close": "Close",
-    "failed": "The template couldn't be prepared. Try again."
+    "failed": "The template couldn't be prepared. Try again.",
+    "fill": "Fill a design automatically",
+    "fillCost": "The AI writes the template text and caption from this script · {cost}",
+    "fillTitle": "Fill a design automatically",
+    "fillHint": "Pick a design. AI writes each slide and the caption from your script ({count} slides), then you get a draft you can edit. Add your own photos. Cost {cost}.",
+    "fillBusy": "The AI is filling the template…",
+    "fillMissing": "The idea or template wasn't found. Reload the page."
   }
 }

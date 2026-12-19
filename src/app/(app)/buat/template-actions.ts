@@ -2,15 +2,23 @@
 
 import { getLocale, getTranslations } from 'next-intl/server'
 import { revalidatePath } from 'next/cache'
+import { templateSet } from '@/content/templates'
+import { aiErrorMessage, loadAccountBrandContext } from '@/lib/ai'
 import { createAsset, InvalidImageError } from '@/lib/assets'
 import { requireAccount } from '@/lib/auth'
+import { getConnection } from '@/lib/connection'
+import type { DesignDoc } from '@/lib/design-doc'
 import { describeError } from '@/lib/errors'
+import { getAccountIdea } from '@/lib/ideas'
 import { docAssetIds, parseLayerDoc, type LayerDoc } from '@/lib/layer-doc'
 import { isUuid } from '@/lib/params'
 import { getPost, PostLockedError, savePost } from '@/lib/posts'
+import { parseScript } from '@/lib/script-options'
 import { deleteUnused, finishAutoLayers, ownsAssets } from '@/lib/slide-layers'
 import { hasSlidesInProgress } from '@/lib/slides'
 import { FileTooLargeError, StorageFullError } from '@/lib/storage-quota'
+import { applyTemplateFill, planTemplateFill } from '@/lib/template-fill'
+import { fillTemplateText, TEMPLATE_CAPTION_MAX } from '@/lib/template-fill-ai'
 import { fileTooLargeMessage, storageFullMessage } from '@/lib/storage-quota-options'
 
 /** Instagram's carousel limit, as save_post enforces it. */
@@ -20,7 +28,7 @@ const EDITABLE_STATUSES = new Set(['draft', 'scheduled', 'failed', 'cancelled'])
 /**
  * Template pages as editable slides. FormData: for each slide in order `full` (the page drawn, JPEG), `background`
  * (the page's own fill, JPEG) and `doc` (its LayerDoc JSON, all of one size); optional `postId` appends them to that
- * post, else they become a new draft. Each slide shows `full` and opens in Edit desain as its layers over `background`.
+ * post, else they become a new draft, with `caption` when given (a template filled from a script). Each slide shows `full` and opens in Edit desain as its layers over `background`.
  */
 export async function templateSlidesAction(form: FormData): Promise<{ postId: string; assetIds: string[] } | { error: string }> {
   const t = await getTranslations('editor.layerActions')
@@ -30,7 +38,9 @@ export async function templateSlidesAction(form: FormData): Promise<{ postId: st
   const backgrounds = form.getAll('background')
   const raws = form.getAll('doc')
   const target = form.get('postId')
+  const caption = form.get('caption') ?? ''
   if (target !== null && !isUuid(target)) return { error: t('invalid') }
+  if (typeof caption !== 'string' || caption.length > TEMPLATE_CAPTION_MAX) return { error: t('invalid') }
   if (fulls.length === 0 || fulls.length > MAX_POST_MEDIA || backgrounds.length !== fulls.length || raws.length !== fulls.length
     || ![...fulls, ...backgrounds].every(file => file instanceof Blob)) return { error: t('invalid') }
   const docs: LayerDoc[] = []
@@ -68,7 +78,7 @@ export async function templateSlidesAction(form: FormData): Promise<{ postId: st
     const postId = await savePost(userId, post
       ? { id: post.id, caption: post.caption, status: post.status === 'scheduled' ? 'scheduled' : 'draft',
         scheduledAt: post.status === 'scheduled' ? post.scheduledAt : null, assetIds: [...post.media.map(item => item.assetId), ...added] }
-      : { id: null, caption: '', status: 'draft', scheduledAt: null, assetIds: added }, locale)
+      : { id: null, caption, status: 'draft', scheduledAt: null, assetIds: added }, locale)
     stored.length = 0
     // The slides exist now: one whose layers fail to attach stays a flat slide, which still edits like any other.
     for (const [index, slide] of slides.entries()) {
@@ -88,5 +98,35 @@ export async function templateSlidesAction(form: FormData): Promise<{ postId: st
     if (error instanceof InvalidImageError || error instanceof PostLockedError) return { error: error.message }
     console.error('[template] slide template gagal dibuat:', describeError(error))
     return { error: t('saveFailed') }
+  }
+}
+
+/**
+ * "Isi desain otomatis": the idea's script (as the composer shows it, so an edit not yet saved counts; checked like
+ * createContentAction's) poured into a template set. One charged AI request writes every text box marked for AI and
+ * the caption; the owner's handle and brand replace the demo's. Returns the filled pages for the browser to draw and
+ * store (templateSlidesAction); photo slots stay empty for the owner's own pictures.
+ */
+export async function fillTemplateAction(input: { ideaId: unknown; slug: unknown; script: unknown }): Promise<{ doc: DesignDoc; caption: string } | { error: string }> {
+  const t = await getTranslations('editor.templates')
+  const locale = await getLocale()
+  const { userId, accountId } = await requireAccount()
+  const set = typeof input.slug === 'string' ? templateSet(input.slug) : null
+  if (!isUuid(input.ideaId) || !set) return { error: t('fillMissing') }
+  const parsed = parseScript(input.script, locale)
+  if ('error' in parsed) return parsed
+  try {
+    const [idea, connection, brand] = await Promise.all([
+      getAccountIdea(userId, accountId, input.ideaId), getConnection(userId), loadAccountBrandContext(userId, accountId),
+    ])
+    if (!idea) return { error: t('fillMissing') }
+    const plan = planTemplateFill(set.doc, parsed.script.length, { handle: connection?.username ?? '', brand: brand?.name ?? '' })
+    const { texts, caption } = plan.slots.length
+      ? await fillTemplateText(userId, { ideaId: idea.id, template: set.slug }, parsed.script, plan.slots, brand)
+      : { texts: {}, caption: '' }
+    return { doc: applyTemplateFill(set.doc, plan, texts), caption }
+  } catch (error) {
+    console.error('[template] isi template dari skrip gagal:', describeError(error))
+    return { error: aiErrorMessage(error) }
   }
 }
