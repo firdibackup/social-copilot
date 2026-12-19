@@ -137,14 +137,18 @@
     "instagram": {
       "title": "Hubungkan Instagram brand kamu",
       "hint": "Carousely membaca post-mu untuk menyusun strategi, pilar konten, dan gaya desain yang pas buat brand-mu. Setelah itu kamu dapat {contents} konten gratis dan {chats} pesan chat Mimo.",
-      "privacy": "Login lewat halaman resmi Instagram. Carousely tidak pernah melihat password-mu.",
       "loginFailed": "Login Instagram belum berhasil. Pastikan akunmu Bisnis atau Kreator, lalu coba lagi.",
       "calloutTitle": "Yang Carousely lakukan dengan akunmu:",
       "readStrategy": "Membaca post dan caption-mu untuk menyusun strategi dan pilar konten",
       "readDesign": "Mengambil logo, warna, dan gaya visual post-mu untuk desain kontenmu",
       "bonusPublish": "Menjadwalkan dan menerbitkan konten langsung ke Instagram",
       "login": "Login dengan Instagram",
-      "check": "Login ini hanya untuk akun Bisnis atau Kreator. Cara cek: buka profil Instagram-mu. Kalau ada tombol <b>Dasbor profesional</b>, akunmu sudah siap. Akun pribadi bisa diubah gratis lewat Pengaturan Instagram › <b>Jenis akun dan alat</b> › <b>Beralih ke akun profesional</b>."
+      "accountTitle": "Wajib akun Kreator atau Bisnis",
+      "accountPersonal": "Akun pribadi tidak bisa login di sini. Aktifkan dulu akun profesionalnya di aplikasi Instagram, gratis:",
+      "accountStep1": "Buka <b>Pengaturan</b>",
+      "accountStep2": "Pilih <b>Jenis akun dan alat</b>",
+      "accountStep3": "Ketuk <b>Beralih ke akun profesional</b>, lalu pilih <b>Kreator</b> atau <b>Bisnis</b>",
+      "accountReady": "Sudah ada tombol <b>Dasbor profesional</b> di profilmu? Akunmu siap, langsung login."
     },
     "goal": {
       "title": "Apa tujuan utamamu di social media?",

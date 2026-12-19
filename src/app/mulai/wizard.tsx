@@ -1,7 +1,7 @@
 'use client'
 
 import { useTranslations } from 'next-intl'
-import { ArrowLeft, ArrowRight, ArrowUpRight, Check, Compass, Lock } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ArrowUpRight, Check, Compass, TriangleAlert } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { CarouselyLogo } from '@/components/brand-mark'
@@ -224,6 +224,7 @@ function Shell({ index, total, children }: { index: number; total: number; child
  */
 function InstagramLogin({ failed }: { failed: boolean }) {
   const t = useTranslations('onboarding')
+  const bold = (chunks: ReactNode) => <strong className="font-semibold">{chunks}</strong>
   return (
     <>
       {failed && <Notice tone="warning">{t('flow.instagram.loginFailed')}</Notice>}
@@ -242,13 +243,19 @@ function InstagramLogin({ failed }: { failed: boolean }) {
         <InstagramIcon width={16} height={16} aria-hidden="true" />
         {t('flow.instagram.login')}
       </a>
-      <p className="flex items-start gap-2 text-sm text-ink-muted">
-        <Lock size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
-        {t('flow.instagram.privacy')}
-      </p>
-      <p className="text-xs text-pretty text-ink-muted">
-        {t.rich('flow.instagram.check', { b: (chunks) => <strong className="font-semibold text-ink">{chunks}</strong> })}
-      </p>
+      <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
+        <p className="flex items-center gap-2 text-base font-semibold">
+          <TriangleAlert size={18} className="shrink-0 text-amber-600" aria-hidden="true" />
+          {t('flow.instagram.accountTitle')}
+        </p>
+        <p className="mt-2 text-pretty">{t('flow.instagram.accountPersonal')}</p>
+        <ol className="mt-2 list-decimal space-y-1 pl-5">
+          {(['accountStep1', 'accountStep2', 'accountStep3'] as const).map((key) => (
+            <li key={key}>{t.rich(`flow.instagram.${key}`, { b: bold })}</li>
+          ))}
+        </ol>
+        <p className="mt-3 border-t border-amber-200 pt-3 text-pretty">{t.rich('flow.instagram.accountReady', { b: bold })}</p>
+      </div>
     </>
   )
 }
