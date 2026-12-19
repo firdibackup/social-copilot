@@ -1,15 +1,19 @@
 import 'server-only'
+import { runAutoDm, type AutoDmTrigger } from './auto-dm-runner'
+import { getCurrentPeriod } from './billing'
 import {
   claimDmSync,
   claimWebhookSubscription,
+  delayDmPoll,
   getPublishingAccount,
   getValidAccessToken,
   markNeedsReconnect,
   markWebhooksSubscribed,
   NeedsReconnectError,
   releaseDmSync,
+  type DmPoll,
 } from './connection'
-import { listStoredMids, markProfileTried, recordMessage, saveProfile, type Conversation } from './dm'
+import { listConversations, listStoredMids, markProfileTried, recordMessage, saveProfile, type Conversation } from './dm'
 import type { MessageEvent } from './dm-webhook'
 import { describeError } from './errors'
 import { isProfileStale } from './inbox-rules'
@@ -23,8 +27,6 @@ import {
 import { mapLimit } from './map-limit'
 
 const SUBSCRIBE_RETRY_MS = 60 * 60 * 1000
-/** Profiles read per inbox load, a few at a time, so a large old inbox fills over a few visits. */
-export const PROFILE_BATCH = 12
 const PROFILE_CONCURRENCY = 4
 /** Opening the DM tab or Muat ulang reads Instagram's conversations again only this long after the last pull. */
 const DM_SYNC_COOLDOWN_MS = 10 * 60 * 1000
@@ -32,6 +34,11 @@ const DM_SYNC_COOLDOWN_MS = 10 * 60 * 1000
 const MAX_CONVERSATIONS = 100
 const IMPORT_CONCURRENCY = 4
 const SECOND_MS = 1000
+/** The worker's look for new DMs: Instagram answers this in about 3 seconds, the 100 conversations in 20 to 25. */
+const POLL_CONVERSATIONS = 5
+const POLL_MESSAGES = 10
+/** Auto DM answers a DM the pull brought only this long after it was sent: never an old chat that is imported. */
+const AUTO_DM_FRESH_MS = 10 * 60 * 1000
 
 export async function ensureWebhookSubscription(userId: string): Promise<void> {
   try {
@@ -51,7 +58,7 @@ export async function ensureWebhookSubscription(userId: string): Promise<void> {
 
 /** The conversations whose customer profile was never read, or was read over 3 days ago. */
 export function profilesToRead(conversations: readonly Conversation[], now: Date): Conversation[] {
-  return conversations.filter((conversation) => isProfileStale(conversation.profileFetchedAt, now)).slice(0, PROFILE_BATCH)
+  return conversations.filter((conversation) => isProfileStale(conversation.profileFetchedAt, now))
 }
 
 /**
@@ -97,30 +104,79 @@ export function newMessages(remote: readonly InstagramConversation[], storedMids
     .sort((a, b) => a.sentAt.getTime() - b.sentAt.getTime())
 }
 
+/** The newly stored DMs Auto DM may answer: sent just now by a customer the owner hasn't answered since. */
+export function freshTriggers(
+  remote: readonly InstagramConversation[],
+  added: readonly MessageEvent[],
+  now: Date,
+): AutoDmTrigger[] {
+  return added
+    .filter((message) => message.fromCustomer && now.getTime() - message.sentAt.getTime() < AUTO_DM_FRESH_MS)
+    .filter((message) => {
+      const conversation = remote.find(({ igsid }) => igsid === message.igsid)
+      return !conversation?.messages.some((other) => !other.fromCustomer && other.sentAt >= message.sentAt)
+    })
+    .map((message) => ({ kind: 'dm', message }))
+}
+
+/**
+ * Stores the messages Instagram has that the webhook never brought, and lets Auto DM answer the fresh ones. Messages
+ * are keyed on `mid`, so whoever stores one first, webhook or pull, is the only one to answer it.
+ */
+async function pullDms(userId: string, conversations: number, perConversation?: number): Promise<MessageEvent[]> {
+  const account = await getPublishingAccount(userId)
+  const remote = await listInstagramConversations(account.accessToken, account.instagramUserId, conversations, perConversation)
+  const sent = remote.flatMap((conversation) => conversation.messages.map((message) => message.sentAt.getTime()))
+  if (sent.length === 0) return []
+  // Instagram's times drop the milliseconds the webhook keeps, so a stored copy is never older than this.
+  const since = new Date(Math.min(...sent) - SECOND_MS)
+  const storedMids = await listStoredMids(userId, remote.map((conversation) => conversation.igsid), since)
+  const missing = newMessages(remote, storedMids)
+  const isNew = await mapLimit(missing, IMPORT_CONCURRENCY, (message) => recordMessage(userId, message))
+  const added = missing.filter((_, index) => isNew[index])
+  const triggers = freshTriggers(remote, added, new Date())
+  if (triggers.length > 0 && (await getCurrentPeriod(userId))) await runAutoDm(userId, account.instagramUserId, triggers)
+  return added
+}
+
+/**
+ * The worker's look at one claimed connection. While the owner has the DM tab open it also brings the whole inbox
+ * (every 10 minutes at most) and the customers' names and photos, so none of that holds up the owner's replies.
+ */
+export async function pollDms({ userId, watched }: DmPoll): Promise<void> {
+  try {
+    const added = await pullDms(userId, POLL_CONVERSATIONS, POLL_MESSAGES)
+    const synced = watched && (await syncConversations(userId)) !== 'cooldown'
+    if (added.length === 0 && !synced) return
+    const { instagramUserId } = await getPublishingAccount(userId)
+    const people = new Set(added.map((message) => message.igsid))
+    const conversations = await listConversations(userId, instagramUserId, false)
+    const shown = synced ? conversations : conversations.filter(({ igsid }) => people.has(igsid))
+    await readProfiles(userId, profilesToRead(shown, new Date()))
+  } catch (error) {
+    if (error instanceof NeedsReconnectError) return
+    if (error instanceof InstagramApiError && error.isInvalidToken) {
+      await markNeedsReconnect(userId)
+      return
+    }
+    await delayDmPoll(userId)
+    throw error
+  }
+}
+
 export interface DmSyncResult {
   /** Messages that weren't stored yet. */
   messages: number
 }
 
 /**
- * Stores the DMs Instagram has that the webhook never brought: chats from before the account was connected, or
- * while the webhook was off. Messages are keyed on `mid`, so a repeat stores nothing twice. Answers 'cooldown' when
- * a pull started less than 10 minutes ago; a failed pull frees its claim.
+ * Pulls the whole inbox: chats from before the account was connected, or while nothing brought them. Answers
+ * 'cooldown' when a pull started less than 10 minutes ago; a failed pull frees its claim.
  */
 export async function syncConversations(userId: string): Promise<DmSyncResult | 'cooldown'> {
   if (!(await claimDmSync(userId, DM_SYNC_COOLDOWN_MS))) return 'cooldown'
   try {
-    const account = await getPublishingAccount(userId)
-    const remote = await listInstagramConversations(account.accessToken, account.instagramUserId, MAX_CONVERSATIONS)
-    const sent = remote.flatMap((conversation) => conversation.messages.map((message) => message.sentAt.getTime()))
-    if (sent.length === 0) return { messages: 0 }
-    // Instagram's times drop the milliseconds the webhook keeps, so a stored copy is never older than this.
-    const since = new Date(Math.min(...sent) - SECOND_MS)
-    const storedMids = await listStoredMids(userId, remote.map((conversation) => conversation.igsid), since)
-    const added = await mapLimit(newMessages(remote, storedMids), IMPORT_CONCURRENCY, (message) =>
-      recordMessage(userId, message),
-    )
-    return { messages: added.filter(Boolean).length }
+    return { messages: (await pullDms(userId, MAX_CONVERSATIONS)).length }
   } catch (error) {
     await releaseDmSync(userId).catch((releaseError: unknown) =>
       console.error('[balasan] klaim tarik DM gagal dilepas:', describeError(releaseError)),

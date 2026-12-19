@@ -161,7 +161,8 @@
   },
   "replyBox": {
     "itSBeenOver24HoursSinceTheCustomer": "It's been over 24 hours since the customer's last message, so Instagram won't accept replies from this app. Reply in Instagram, or wait for the customer to message again.",
-    "writeADm": "Write a DM…"
+    "writeADm": "Write a DM…",
+    "sending": "Sending…"
   },
   "threadsActions": {
     "threadsIsnTConnectedOrItsTokenExpiredReconnect": "Threads isn't connected or its token expired. Reconnect in Settings.",

@@ -27,6 +27,8 @@ interface ComposerProps {
   /** ✨ AI: a draft from the conversation, or the owner's text tidied. */
   draft: (text: string) => Promise<DraftResult>
   autoFocus?: boolean
+  /** The caller shows the text as sent right away: the field empties at once, and takes the text back if it failed. */
+  instant?: boolean
 }
 
 /**
@@ -41,6 +43,7 @@ export function Composer({
   send,
   draft,
   autoFocus = false,
+  instant = false,
 }: ComposerProps) {
   const t = useTranslations('inbox.composer')
   const [text, setText] = useState('')
@@ -79,13 +82,15 @@ export function Composer({
 
   async function submit() {
     if (busy || text.trim() === '') return
-    setBusy('send')
     setError(null)
+    if (instant) setText('')
+    else setBusy('send')
     const failure = await send(text).catch(() => t('couldnTSendTryAgain'))
-    setBusy(null)
+    if (!instant) setBusy(null)
     if (failure) {
       setError(failure)
-    } else {
+      if (instant) setText((typed) => (typed ? `${text}\n${typed}` : text).slice(0, maxLength))
+    } else if (!instant) {
       setText('')
     }
   }

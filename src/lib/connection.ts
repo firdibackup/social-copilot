@@ -214,6 +214,31 @@ export async function releaseDmSync(userId: string): Promise<void> {
   unwrap(await db().from('instagram_connections').update({ dms_synced_at: null }).eq('user_id', userId))
 }
 
+/** The owner has the DM tab open: the worker looks for their new DMs every few seconds instead of every minute. */
+export async function markDmsWatched(userId: string): Promise<void> {
+  unwrap(
+    await db().from('instagram_connections').update({ dms_watched_at: new Date().toISOString() }).eq('user_id', userId),
+  )
+}
+
+export interface DmPoll {
+  userId: string
+  /** The owner has the DM tab open. */
+  watched: boolean
+}
+
+/** The next connection whose DMs are due for a look (claim_dm_poll holds the intervals), the watched ones first. */
+export async function claimDmPoll(): Promise<DmPoll | null> {
+  const rows = unwrap(await db().rpc('claim_dm_poll')) as { user_id: string; watched: boolean }[]
+  return rows.length > 0 ? { userId: rows[0].user_id, watched: rows[0].watched } : null
+}
+
+/** Instagram refused: this connection's next look waits a minute more, also while its owner watches. */
+export async function delayDmPoll(userId: string): Promise<void> {
+  const later = new Date(Date.now() + 60_000).toISOString()
+  unwrap(await db().from('instagram_connections').update({ dms_polled_at: later }).eq('user_id', userId))
+}
+
 /** Putuskan: the account's scheduled posts become drafts and the connection goes. Returns how many were drafted. */
 export async function disconnectInstagram(userId: string): Promise<number> {
   return unwrap(await db().rpc('disconnect_instagram', { p_user_id: userId })) as number

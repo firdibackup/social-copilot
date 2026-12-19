@@ -14,12 +14,12 @@ import {
 } from '@/lib/dm'
 import { DM_APPROVED, REPLY_MAX_LENGTH } from '@/lib/inbox-rules'
 import { describeError } from '@/lib/errors'
-import { PROFILE_BATCH, readProfiles, syncConversations } from '@/lib/inbox-sync'
+import { syncConversations } from '@/lib/inbox-sync'
 import { sendDirectMessage } from '@/lib/instagram'
 import { draftReply, REPLY_CONTEXT_MESSAGES } from '@/lib/reply-ai'
 import { inboxAiError, instagramErrorMessage, text, type ActionError, type DraftResult, type SyncState } from './action-utils'
 
-/** Opening the DM tab and Muat ulang: stores the DMs Instagram has that the webhook never brought, at most every 10 minutes. */
+/** Muat ulang on the DM tab: pulls the whole inbox from Instagram, at most every 10 minutes. */
 export async function syncDmsAction(): Promise<SyncState> {
   const t = await getTranslations('inbox.actions')
   if (!DM_APPROVED) return { status: 'error', message: t('dmLocked') }
@@ -68,20 +68,6 @@ export async function sendReply(igsid: unknown, reply: unknown): Promise<ActionE
   )
   refresh()
   return null
-}
-
-export async function syncProfilesAction(value: unknown): Promise<void> {
-  const { userId, accountId } = await requireAccount()
-  if (!Array.isArray(value)) return
-  const ids = [...new Set(value.filter((item): item is string => typeof item === 'string' && item !== ''))].slice(0, PROFILE_BATCH)
-  try {
-    const conversations = (
-      await Promise.all(ids.map((igsid) => getConversation(userId, accountId, igsid)))
-    ).filter((conversation) => conversation !== null)
-    if ((await readProfiles(userId, conversations)).length > 0) refresh()
-  } catch (error) {
-    console.error('[balasan] profil lama gagal diisi:', describeError(error))
-  }
 }
 
 /**
