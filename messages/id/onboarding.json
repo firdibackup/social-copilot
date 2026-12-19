@@ -113,8 +113,7 @@
     "saveFailed": "Jawaban gagal disimpan. Coba lagi.",
     "configurationError": "Konfigurasi belum lengkap: {message}.",
     "databaseError": "Database tidak bisa diakses. Periksa konfigurasi Supabase di .env.local.",
-    "logoInvalid": "Logo harus berupa gambar PNG, JPEG, atau WebP.",
-    "logoTooLarge": "Logo terlalu besar. Maksimal 2 MB."
+    "needsInstagram": "Hubungkan Instagram dulu untuk menyelesaikan pengaturan awal."
   },
   "errors": {
     "invalid": "Jawaban tidak valid.",
@@ -136,56 +135,16 @@
   },
   "flow": {
     "instagram": {
-      "title": "Biar Carousely kenal brand kamu",
-      "hint": "Tulis username Instagram brand-mu. Mimo membaca profilnya, lalu kamu langsung dapat {contents} konten gratis dan {chats} pesan chat Mimo.",
-      "label": "Username Instagram",
-      "placeholder": "usernamekamu",
-      "privacy": "Kami hanya membaca profil dan post publik. Tidak perlu password Instagram.",
-      "searching": "Mencari akunmu…",
-      "none": "Saya tidak punya Instagram",
-      "loginFailed": "Login Instagram belum berhasil. Kamu tetap bisa lanjut dengan username, lalu menghubungkannya nanti di Pengaturan.",
-      "calloutTitle": "Punya akun Bisnis atau Kreator? Login dengan Instagram, dapat bonus:",
-      "bonusContent": "Konten gratis ke-{count} langsung terbuka",
-      "bonusPublish": "Jadwalkan dan terbitkan konten langsung ke Instagram",
-      "bonusBrand": "Brand kit lebih lengkap: logo, warna, dan contoh post diambil otomatis",
+      "title": "Hubungkan Instagram brand kamu",
+      "hint": "Carousely membaca post-mu untuk menyusun strategi, pilar konten, dan gaya desain yang pas buat brand-mu. Setelah itu kamu dapat {contents} konten gratis dan {chats} pesan chat Mimo.",
+      "privacy": "Login lewat halaman resmi Instagram. Carousely tidak pernah melihat password-mu.",
+      "loginFailed": "Login Instagram belum berhasil. Pastikan akunmu Bisnis atau Kreator, lalu coba lagi.",
+      "calloutTitle": "Yang Carousely lakukan dengan akunmu:",
+      "readStrategy": "Membaca post dan caption-mu untuk menyusun strategi dan pilar konten",
+      "readDesign": "Mengambil logo, warna, dan gaya visual post-mu untuk desain kontenmu",
+      "bonusPublish": "Menjadwalkan dan menerbitkan konten langsung ke Instagram",
       "login": "Login dengan Instagram",
-      "check": "Cara cek: buka profil Instagram-mu. Kalau ada tombol <b>Dasbor profesional</b>, akunmu Bisnis atau Kreator. Akun pribadi cukup pakai username dulu, dan bisa login belakangan."
-    },
-    "confirm": {
-      "title": "Ini akun kamu?",
-      "hint": "Pastikan dulu, supaya Mimo belajar dari akun yang benar.",
-      "yes": "Ya, benar",
-      "no": "Bukan, ganti",
-      "change": "Ganti",
-      "retry": "Coba username lain",
-      "without": "Lanjut tanpa Instagram",
-      "verified": "Terverifikasi",
-      "followers": "{count} pengikut",
-      "posts": "{count} post",
-      "privateNote": "Akun ini private, jadi Mimo belajar dari nama, bio, dan jawabanmu saja.",
-      "not_found": {
-        "title": "Username tidak ketemu",
-        "hint": "Cek lagi ejaannya, atau lanjut tanpa Instagram."
-      },
-      "invalid": {
-        "title": "Itu bukan username Instagram",
-        "hint": "Username hanya berisi huruf, angka, titik, dan garis bawah. Contoh: kopisinar.id"
-      },
-      "limited": {
-        "title": "Pencarian hari ini sudah habis",
-        "hint": "Kamu sudah mencari beberapa username hari ini. Kamu tetap bisa lanjut dengan username ini."
-      },
-      "failed": {
-        "title": "Instagram sedang susah dibaca",
-        "hint": "Profilnya belum bisa kami baca sekarang. Kamu tetap bisa lanjut dengan username ini, lalu menulis nama brand-mu sendiri."
-      },
-      "keep": "Lanjut dengan @{username}",
-      "searching": "Masih mencari akunmu di Instagram…"
-    },
-    "brand": {
-      "title": "Ceritakan brand kamu",
-      "hint": "Cukup nama dan satu-dua kalimat. Mimo memakainya untuk menulis konten pertamamu.",
-      "about": "Tentang bisnismu (boleh dikosongkan)"
+      "check": "Login ini hanya untuk akun Bisnis atau Kreator. Cara cek: buka profil Instagram-mu. Kalau ada tombol <b>Dasbor profesional</b>, akunmu sudah siap. Akun pribadi bisa diubah gratis lewat Pengaturan Instagram › <b>Jenis akun dan alat</b> › <b>Beralih ke akun profesional</b>."
     },
     "goal": {
       "title": "Apa tujuan utamamu di social media?",
@@ -253,24 +212,11 @@
       "title": "Tahu Carousely dari mana?",
       "hint": "Biar kami tahu cara menjangkau orang sepertimu."
     },
-    "logo": {
-      "title": "Ini logo brand-mu?",
-      "hint": "Logo dipasang di kontenmu, dan warnanya jadi warna brand. Bisa diganti kapan saja di halaman Brand.",
-      "alt": "Logo brand",
-      "fromInstagram": "Diambil dari foto profil Instagram-mu",
-      "uploaded": "Logo yang kamu unggah",
-      "empty": "Belum ada logo",
-      "use": "Pakai ini",
-      "upload": "Upload punyaku",
-      "uploading": "Mengunggah…",
-      "skip": "Lanjut tanpa logo"
-    },
     "done": {
       "title": "Mimo sedang mempelajari brand-mu",
       "hint": "Sebentar lagi kamu bisa membuat konten pertamamu. Gratis: {contents} konten dan {chats} pesan chat Mimo.",
       "lines": {
         "profile": "Membaca profil dan gaya bahasamu",
-        "website": "Membaca website-mu",
         "strategy": "Menyusun pilar dan strategi konten",
         "ready": "Menyiapkan ruang kerjamu"
       },

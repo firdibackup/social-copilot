@@ -357,6 +357,14 @@
       }
     }
   },
+  "instagramLogin": {
+    "needed": "Login dengan Instagram dulu untuk membuat konten.",
+    "title": "Login Instagram dulu, yuk",
+    "why": "Konten dibuat dari akun Instagram kamu: strategi, pilar konten, dan gaya desainnya dibaca dari sana. Brand, ide, dan draf yang sudah ada tetap tersimpan.",
+    "personal": "Perlu akun profesional (Bisnis atau Kreator). Gantinya gratis di aplikasi Instagram: Pengaturan › Jenis akun dan alat.",
+    "login": "Login dengan Instagram",
+    "later": "Nanti"
+  },
   "trial": {
     "limit": "Jatah gratis kamu sudah habis. Berlangganan untuk lanjut.",
     "title": "Sebulan konten, siap tayang",

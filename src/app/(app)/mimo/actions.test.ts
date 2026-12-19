@@ -11,11 +11,13 @@ import { remainingCredits } from '@/lib/ai'
 import { DEFAULT_CATALOG } from '@/lib/billing-catalog-options'
 vi.mock('@/lib/billing-catalog', () => ({ getBillingCatalog: vi.fn(async () => ({ version: 1, catalog: DEFAULT_CATALOG })) }))
 import { listProductGroups } from '@/lib/assets'
+import { requireAccount } from '@/lib/auth'
 import { contentCost, TASK_CREDITS } from '@/lib/billing-options'
 import { getMessage, getSession, updateBulkCard } from '@/lib/chat'
 import type { BulkPlanItem, ChatPart } from '@/lib/chat-options'
 import { enqueueContentJob, getContentJobByKey, type ContentJob } from '@/lib/content-jobs'
 import { deleteAccountIdea, ensureIdea, getAccountIdea } from '@/lib/ideas'
+import { instagramLoginMessage } from '@/lib/instagram-login'
 import { cancelBulkAction, startBulkAction } from './actions'
 
 vi.mock('@/lib/auth', () => ({ requireAccount: vi.fn(async () => ({ userId: USER, accountId: ACCOUNT })) }))
@@ -76,6 +78,13 @@ describe('startBulkAction', () => {
     vi.mocked(listProductGroups).mockReset().mockResolvedValue([])
     let post = 0
     vi.mocked(enqueueContentJob).mockReset().mockImplementation(async () => `post-${++post}`)
+  })
+
+  it('asks for the Instagram login in a placeholder account, leaving the card as proposed', async () => {
+    vi.mocked(requireAccount).mockResolvedValueOnce({ userId: USER, accountId: `pra-${USER}` } as never)
+    expect(await startBulkAction(SESSION, MESSAGE, BULK, edits([PLAN[0]]))).toBe(instagramLoginMessage('id'))
+    expect(updateBulkCard).not.toHaveBeenCalled()
+    expect(enqueueContentJob).not.toHaveBeenCalled()
   })
 
   it('queues every post once approved: new topics write their script and go on to images by themselves', async () => {

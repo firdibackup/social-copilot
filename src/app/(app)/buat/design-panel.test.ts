@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { AUTO_TEMPLATE, boostChoice, chosenTemplate, kindPatch, type DesignChoice } from './design-panel'
+import { AUTO_TEMPLATE, chosenTemplate, editorChoice, kindPatch, type DesignChoice } from './design-panel'
 import { TEMPLATE_SETS } from '@/content/templates'
 import { KIND_SHAPES, SHAPE_SETS, TEMPLATE_KINDS } from '@/lib/template-pick'
 
@@ -8,14 +8,19 @@ vi.mock('./template-picker', () => ({ brandedPreview: vi.fn(), TemplateThumb: vi
 const AI: DesignChoice = { mode: 'ai', slug: 'label-tegas', kind: 'promo', original: true }
 const AUTO: DesignChoice = { mode: 'template', slug: AUTO_TEMPLATE, kind: null, original: false }
 
-describe('boostChoice', () => {
+describe('editorChoice', () => {
   it("opens a story as a template picked by AI and keeps the owner's stored choice as it was", () => {
-    expect(boostChoice(AI)).toEqual({ mode: 'template', slug: AUTO_TEMPLATE, kind: null, original: true })
+    expect(editorChoice(AI, true)).toEqual({ mode: 'template', slug: AUTO_TEMPLATE, kind: null, original: true })
     expect(AI.mode).toBe('ai')
   })
 
-  it('follows what the owner changes on that story', () => {
-    expect(boostChoice(AUTO, { mode: 'ai' })).toEqual({ ...AUTO, mode: 'ai' })
+  it('opens other new content as Desain AI, even when a template was stored last time', () => {
+    expect(editorChoice(AUTO, false)).toEqual({ ...AUTO, mode: 'ai' })
+  })
+
+  it('follows what the owner changes on that content', () => {
+    expect(editorChoice(AUTO, true, { mode: 'ai' })).toEqual({ ...AUTO, mode: 'ai' })
+    expect(editorChoice(AUTO, false, { mode: 'template' })).toEqual(AUTO)
   })
 })
 

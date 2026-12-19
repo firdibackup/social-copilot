@@ -357,6 +357,14 @@
       }
     }
   },
+  "instagramLogin": {
+    "needed": "Log in with Instagram first to make content.",
+    "title": "Log in with Instagram first",
+    "why": "Content is made from your Instagram account: its strategy, content pillars and design style are read from there. Your brand, ideas and drafts stay saved.",
+    "personal": "You need a professional account (Business or Creator). Switching is free in the Instagram app: Settings › Account type and tools.",
+    "login": "Log in with Instagram",
+    "later": "Later"
+  },
   "trial": {
     "limit": "Your free allowance is used up. Subscribe to continue.",
     "title": "A month of content, ready to post",

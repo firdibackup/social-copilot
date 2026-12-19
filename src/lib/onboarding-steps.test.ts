@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { EMPTY_ANSWERS, type OnboardingAnswers } from './onboarding-options'
-import { firstOpenStep, nextOpenStep, stepsFor } from './onboarding-steps'
+import { firstOpenStep, isAnswered, stepsFor } from './onboarding-steps'
 
 const answered: OnboardingAnswers = {
   ...EMPTY_ANSWERS,
@@ -15,47 +15,27 @@ const answered: OnboardingAnswers = {
 }
 
 describe('stepsFor', () => {
-  it('asks the questions while the lookup runs and confirms the account after them', () => {
-    expect(stepsFor(EMPTY_ANSWERS, false, false)).toEqual([
-      'instagram', 'goal', 'website', 'language', 'style', 'posts', 'frequency', 'handler', 'skill', 'referral', 'confirm', 'logo', 'done',
-    ])
-  })
-
-  it('asks the brand name after the confirmation when the profile could not be read', () => {
-    expect(stepsFor(EMPTY_ANSWERS, false, true).slice(-4)).toEqual(['confirm', 'brand', 'logo', 'done'])
-  })
-
-  it('asks the brand name first without Instagram, and only the questions after the Instagram login', () => {
-    expect(stepsFor({ ...EMPTY_ANSWERS, noInstagram: true }, false, false).slice(0, 3)).toEqual(['instagram', 'brand', 'goal'])
-    expect(stepsFor(EMPTY_ANSWERS, true, false)).toEqual(['goal', 'website', 'language', 'style', 'posts', 'frequency', 'handler', 'skill', 'referral', 'done'])
+  it('starts with the Instagram login, and asks only the questions after it', () => {
+    expect(stepsFor(false)).toEqual(['instagram', 'goal', 'website', 'language', 'style', 'posts', 'frequency', 'handler', 'skill', 'referral', 'done'])
+    expect(stepsFor(true)).toEqual(['goal', 'website', 'language', 'style', 'posts', 'frequency', 'handler', 'skill', 'referral', 'done'])
   })
 })
 
-describe('nextOpenStep', () => {
-  it('goes from the username to the first question, or straight to the confirmation when all are answered', () => {
-    expect(nextOpenStep(stepsFor(EMPTY_ANSWERS, false, false), EMPTY_ANSWERS, 'instagram')).toBe('goal')
-    expect(nextOpenStep(stepsFor(answered, false, false), answered, 'instagram')).toBe('confirm')
-    expect(nextOpenStep(stepsFor({ ...answered, designStyle: '' }, false, false), { ...answered, designStyle: '' }, 'instagram')).toBe('style')
-  })
-
-  it('goes from a late brand name to the logo', () => {
-    expect(nextOpenStep(stepsFor(answered, false, true), answered, 'brand')).toBe('logo')
+describe('isAnswered', () => {
+  it('never lets the Instagram step be passed without logging in, even with a username typed earlier', () => {
+    expect(isAnswered('instagram', { ...answered, igUsername: 'kopisinar' })).toBe(false)
   })
 })
 
 describe('firstOpenStep', () => {
-  it('asks again for a username that was never confirmed', () => {
-    expect(firstOpenStep(answered, false, false)).toBe('instagram')
+  it('sends a user without the login to it, whatever they answered before', () => {
+    expect(firstOpenStep({ ...answered, igUsername: 'kopisinar' }, false)).toBe('instagram')
+    expect(firstOpenStep({ ...EMPTY_ANSWERS, noInstagram: true, name: 'Kopi Senja' }, false)).toBe('instagram')
   })
 
-  it('continues a confirmed user at the first open question, then the logo', () => {
-    expect(firstOpenStep({ ...answered, igUsername: 'kopisinar', designStyle: '' }, false, false)).toBe('style')
-    expect(firstOpenStep({ ...answered, igUsername: 'kopisinar' }, false, false)).toBe('logo')
-    expect(firstOpenStep({ ...answered, igUsername: 'kopisinar' }, false, true)).toBe('brand')
-  })
-
-  it('ends a connected user at the referral question', () => {
-    expect(firstOpenStep(answered, true, false)).toBe('referral')
-    expect(firstOpenStep(EMPTY_ANSWERS, true, false)).toBe('goal')
+  it('continues a connected user at the first open question, else the referral question', () => {
+    expect(firstOpenStep({ ...answered, designStyle: '' }, true)).toBe('style')
+    expect(firstOpenStep(answered, true)).toBe('referral')
+    expect(firstOpenStep(EMPTY_ANSWERS, true)).toBe('goal')
   })
 })

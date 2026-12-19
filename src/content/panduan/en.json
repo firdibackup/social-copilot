@@ -8,8 +8,8 @@
     "minutes": 4,
     "before": [
       "An email address you use",
-      "Your brand name and what you do (a few words is enough)",
-      "Your brand’s Instagram username, if you have one"
+      "A Business or Creator Instagram account for your brand",
+      "Your Instagram login. Carousely never sees your password"
     ],
     "steps": [
       {
@@ -25,22 +25,16 @@
         "alt": "Four account types, one highlighted"
       },
       {
-        "title": "Type your brand’s Instagram username",
-        "body": "Type the username in the **Instagram username** field, without the @. Carousely only reads your public profile and posts. You never need to enter your Instagram password.",
-        "image": "daftar-dan-kenalan/3.png",
-        "alt": "Instagram username field highlighted"
+        "title": "Log in with Instagram",
+        "body": "Click **Log in with Instagram**. You go to Instagram’s own page. Log in and allow every permission asked. This step is required: Carousely reads your posts to work out your brand’s strategy, content pillars and design style.",
+        "image": "hubungkan-instagram/5.png",
+        "alt": "Instagram permission page, every permission allowed"
       },
       {
-        "title": "Check that it is your account",
-        "body": "Carousely shows the account it found. If it is right, click **Yes, that’s it**. If not, click **No, change it** and type again. No Instagram? Click **I don’t have Instagram**.",
-        "image": "daftar-dan-kenalan/4.png",
-        "alt": "Account confirmation card with the Yes button highlighted"
-      },
-      {
-        "title": "Tell us about your brand",
-        "body": "Fill in **Brand name** and, if you like, **About your business**. Two or three sentences is plenty. We use this to write your content.",
-        "image": "daftar-dan-kenalan/5.png",
-        "alt": "Brand name and description fields highlighted"
+        "title": "Login failed? Check your account type",
+        "body": "This login works for Business or Creator accounts only. Open your Instagram profile. If there is no **Professional dashboard** button, go to **Settings › Account type and tools › Switch to professional account**. It’s free. Then click **Log in with Instagram** again.",
+        "image": "hubungkan-instagram/2.png",
+        "alt": "Switch to professional account menu in the Instagram app"
       },
       {
         "title": "Answer a few short questions",
@@ -55,16 +49,15 @@
         "alt": "Style showcase with one design selected"
       },
       {
-        "title": "Choose your logo and wait for Mimo",
-        "body": "If the logo shown is right, click **Use this**. If not, click **Upload mine**. Mimo then studies your brand. When it is ready, click **Make the first post**.",
+        "title": "Wait for Mimo",
+        "body": "Mimo studies your brand from Instagram: logo, colours and sample posts. When it is ready, click **Make the first post**.",
         "image": "daftar-dan-kenalan/8.png",
-        "alt": "Logo screen with Use this highlighted, then the Make the first post screen"
+        "alt": "The Make the first post screen"
       }
     ],
     "tips": [
       "You can change every answer later on the **Brand** page.",
-      "The Instagram lookup can take a few seconds. Wait until it finishes before closing the page, so your answers are saved.",
-      "Private accounts work too. Mimo will learn from your name, bio and answers only."
+      "Still on a personal account? Switch to a professional account first. It’s free; the Connect Instagram article shows how."
     ],
     "related": [
       "hubungkan-instagram",
@@ -888,22 +881,10 @@
         "alt": "Reconnect needed status in the left menu"
       },
       {
-        "title": "“Username not found” at sign-up",
-        "body": "Check the spelling. A username only has letters, numbers, dots and underscores, for example kopisinar.id. Or click **Continue without Instagram**.",
-        "image": "masalah-umum/2.png",
-        "alt": "Username not found message"
-      },
-      {
-        "title": "“Today’s lookups are used up”",
-        "body": "You have looked up a few usernames today. Carry on with the username you have, or try again tomorrow.",
-        "image": "masalah-umum/3.png",
-        "alt": "Lookup limit message"
-      },
-      {
-        "title": "“Instagram is hard to read” or a private account",
-        "body": "The profile cannot be read right now, or the account is private. You can still continue. Mimo learns from your name, bio and answers.",
-        "image": "masalah-umum/4.png",
-        "alt": "Instagram is hard to read message"
+        "title": "“The Instagram login didn’t work” at sign-up",
+        "body": "The login works for Business or Creator accounts only. Switch your account to professional in the Instagram app (free), then click **Log in with Instagram** again and allow every permission.",
+        "image": "hubungkan-instagram/2.png",
+        "alt": "Switch to professional account menu in the Instagram app"
       },
       {
         "title": "“This slot has passed” or “is already taken”",

@@ -3037,7 +3037,7 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Judul pendek, 3 sampai 7 kata.",
+        "prompt": "Judul halaman cara yang keliru, 3 sampai 5 kata, diakhiri titik dua, misalnya \"Yang sering keliru:\". Bukan tips.",
         "length": "short"
        },
        "role": "judul"

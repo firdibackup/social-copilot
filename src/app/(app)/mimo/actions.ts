@@ -24,12 +24,14 @@ import {
   type BulkPlanItem,
   type ChatPart,
 } from '@/lib/chat-options'
+import { isProvisionalAccount } from '@/lib/connection'
 import { enqueueContentJob, getContentJobByKey } from '@/lib/content-jobs'
 import { AUTO_PRODUCT, AUTO_REFERENCE } from '@/lib/content-options'
 import { isPackReference } from '@/lib/template-options'
 import { getDensityDefault } from '@/lib/density'
 import { describeError } from '@/lib/errors'
 import { deleteAccountIdea, ensureIdea, getAccountIdea } from '@/lib/ideas'
+import { instagramLoginMessage } from '@/lib/instagram-login'
 import { isUuid } from '@/lib/params'
 import { ContentError } from '@/lib/posts'
 import { parseStrategy } from '@/lib/strategy-options'
@@ -174,6 +176,7 @@ export async function startBulkAction(sessionId: string, messageId: string, bulk
   const t = await getTranslations('mimo.actions')
   const { userId, accountId } = await requireAccount()
   const locale = await getUserLocale()
+  if (isProvisionalAccount(accountId)) return instagramLoginMessage(locale)
   if (!(await hasStorageRoom(userId))) return storageFullMessage(await getUserLocale())
   try {
     const found = await loadBulkCard(userId, accountId, sessionId, messageId, bulkId)

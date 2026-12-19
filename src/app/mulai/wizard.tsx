@@ -1,7 +1,7 @@
 'use client'
 
-import { useLocale, useTranslations } from 'next-intl'
-import { ArrowLeft, ArrowRight, ArrowUpRight, AtSign, BadgeCheck, Check, Compass, ImageUp, Lock } from 'lucide-react'
+import { useTranslations } from 'next-intl'
+import { ArrowLeft, ArrowRight, ArrowUpRight, Check, Compass, Lock } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { CarouselyLogo } from '@/components/brand-mark'
@@ -9,8 +9,7 @@ import { PackShowcase } from '@/components/pack-showcase'
 import { InstagramIcon } from '@/components/instagram-icon'
 import { LocaleToggle } from '@/components/locale-toggle'
 import { Notice } from '@/components/notice'
-import { BRAND_TEXT_LIMITS } from '@/lib/brand-options'
-import { TRIAL_CHAT_MESSAGES, TRIAL_CONTENTS, TRIAL_CONTENTS_CONNECTED } from '@/lib/billing-options'
+import { TRIAL_CHAT_MESSAGES, TRIAL_CONTENTS_CONNECTED } from '@/lib/billing-options'
 import {
   CAPTION_LANGUAGES,
   GOALS,
@@ -23,18 +22,9 @@ import {
   WEBSITE_MAX_LENGTH,
   parseWebsite,
   type OnboardingAnswers,
-  type OnboardingStep,
 } from '@/lib/onboarding-options'
-import { firstOpenStep, isAnswered, nextOpenStep, stepsFor } from '@/lib/onboarding-steps'
-import {
-  brandReadyAction,
-  confirmInstagramAction,
-  lookupInstagramAction,
-  saveOnboardingAction,
-  uploadLogoAction,
-  type LookupAnswer,
-} from './actions'
-import { HANDLE_STORAGE_KEY } from './handle'
+import { firstOpenStep, isAnswered, stepsFor, type WizardStep } from '@/lib/onboarding-steps'
+import { brandReadyAction, saveOnboardingAction } from './actions'
 
 const FIELD =
   'block w-full rounded-xl border border-hairline bg-white px-4 py-3 text-base text-ink placeholder:text-ink-soft focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent'
@@ -51,55 +41,28 @@ const READY_WAIT_MS = 45_000
 const READY_POLL_MS = 3_000
 
 export interface WizardExtras {
-  /** The confirmed profile's picture or the uploaded logo. */
+  /** The connected account's profile picture. */
   avatarUrl: string | null
   /** The Instagram account the user logged in with, when they did. */
   connected: string | null
   /** The Instagram login was tried and failed. */
   loginFailed: boolean
-  /** The confirmed username came without a profile (the lookup could not read it), so the brand needs a name. */
-  unchecked: boolean
 }
-
-const isProfile = (lookup: LookupAnswer | null): lookup is Extract<LookupAnswer, { status: 'ok' | 'private' }> =>
-  lookup?.status === 'ok' || lookup?.status === 'private'
 
 export function Wizard({ initial, extras }: { initial: OnboardingAnswers; extras: WizardExtras }) {
   const t = useTranslations('onboarding')
   const router = useRouter()
   const connected = extras.connected !== null
   const [answers, setAnswers] = useState<OnboardingAnswers>(initial)
-  const [unchecked, setUnchecked] = useState(extras.unchecked)
-  const [step, setStep] = useState<OnboardingStep>(() => firstOpenStep(initial, connected, extras.unchecked))
-  const [handle, setHandle] = useState(initial.igUsername)
-  const [lookup, setLookup] = useState<LookupAnswer | null>(null)
-  /** The lookup runs while the user answers the questions; "Ini akun kamu?" waits for it only if it is still going. */
-  const [searching, setSearching] = useState(false)
-  /** The username of the latest lookup: its answer is the one kept, and the same username is not looked up twice. */
-  const searchedFor = useRef<string | null>(null)
-  const [avatarUrl, setAvatarUrl] = useState(extras.avatarUrl)
-  const [pending, setPending] = useState(false)
+  const [step, setStep] = useState<WizardStep>(() => firstOpenStep(initial, connected))
   const [error, setError] = useState<string | null>(null)
   const heading = useRef<HTMLHeadingElement>(null)
 
-  const steps = stepsFor(answers, connected, unchecked)
+  const steps = stepsFor(connected)
   const index = Math.max(0, steps.indexOf(step))
-  const answered = isAnswered(step, answers, handle)
-  /** Why the lookup found no profile to confirm, when it did not: the step then offers another try instead. */
-  const missed = step === 'confirm' && lookup && !isProfile(lookup) ? lookup.status : null
+  const answered = isAnswered(step, answers)
 
-  /** The username typed on the landing page, once: the first step's field asks for it when it gets the focus. */
-  function recallHandle() {
-    try {
-      const remembered = window.localStorage.getItem(HANDLE_STORAGE_KEY)
-      window.localStorage.removeItem(HANDLE_STORAGE_KEY)
-      if (remembered) setHandle((current) => current || remembered)
-    } catch {
-      // Storage is blocked: the user types it.
-    }
-  }
-
-  function go(next: OnboardingStep) {
+  function go(next: WizardStep) {
     setStep(next)
     setError(null)
     // The new question is announced and Enter keeps working from it.
@@ -107,13 +70,12 @@ export function Wizard({ initial, extras }: { initial: OnboardingAnswers; extras
   }
 
   /** Kept as the user goes, so a closed tab loses nothing; a failure here only matters at the end. */
-  function keep(next: OnboardingAnswers, reached: OnboardingStep) {
+  function keep(next: OnboardingAnswers, reached: WizardStep) {
     void saveOnboardingAction(next, false, reached).catch(() => undefined)
   }
 
-  function advance(next: OnboardingAnswers = answers, withoutProfile = unchecked) {
-    const list = stepsFor(next, connected, withoutProfile)
-    const target = list[Math.min(list.length - 1, list.indexOf(step) + 1)]
+  function advance(next: OnboardingAnswers = answers) {
+    const target = steps[Math.min(steps.length - 1, steps.indexOf(step) + 1)]
     setAnswers(next)
     keep(next, target)
     go(target)
@@ -126,85 +88,9 @@ export function Wizard({ initial, extras }: { initial: OnboardingAnswers; extras
     window.setTimeout(() => advance(next), 160)
   }
 
-  /** Starts the lookup and moves on at once: the account is confirmed after the questions. */
-  function findAccount() {
-    const username = handle.trim()
-    if (searchedFor.current !== username) {
-      searchedFor.current = username
-      setLookup(null)
-      setSearching(true)
-      void lookupInstagramAction(username)
-        .catch((): LookupAnswer => ({ status: 'failed' }))
-        .then((result) => {
-          if (searchedFor.current !== username) return
-          setLookup(result)
-          setSearching(false)
-        })
-    }
-    const next = { ...answers, noInstagram: false }
-    const target = nextOpenStep(stepsFor(next, connected, unchecked), next, 'instagram')
-    setAnswers(next)
-    keep(next, target)
-    go(target)
-  }
-
-  async function confirmAccount() {
-    if (!isProfile(lookup)) return
-    setPending(true)
-    const result = await confirmInstagramAction(lookup.profile.username).catch(() => ({ error: t('wizard.failed') }))
-    setPending(false)
-    if ('error' in result) {
-      setError(result.error)
-      return
-    }
-    setAvatarUrl(lookup.avatarUrl)
-    setUnchecked(false)
-    advance({ ...answers, igUsername: lookup.profile.username, noInstagram: false }, false)
-  }
-
-  /** The lookup could not read Instagram: the typed username is kept as it is, and the user names the brand. */
-  async function keepUsername() {
-    setPending(true)
-    const result = await confirmInstagramAction(handle, true).catch(() => ({ error: t('wizard.failed') }))
-    setPending(false)
-    if ('error' in result) {
-      setError(result.error)
-      return
-    }
-    setAvatarUrl(null)
-    setUnchecked(true)
-    advance({ ...answers, igUsername: handle.trim().toLowerCase().replace(/^@+/, ''), noInstagram: false }, true)
-  }
-
-  async function withoutInstagram() {
-    setPending(true)
-    await confirmInstagramAction(null).catch(() => undefined)
-    setPending(false)
-    const next = { ...answers, igUsername: '', noInstagram: true }
-    setAnswers(next)
-    setAvatarUrl(null)
-    searchedFor.current = null
-    setLookup(null)
-    setSearching(false)
-    setUnchecked(false)
-    keep(next, 'brand')
-    go('brand')
-  }
-
   function forward(event?: FormEvent) {
     event?.preventDefault()
-    if (pending || !answered) return
-    if (step === 'instagram') {
-      findAccount()
-      return
-    }
-    if (step === 'confirm') {
-      if (missed || searching) return
-      // Without a lookup the step was reached again with Kembali: the account is confirmed already.
-      if (lookup) void confirmAccount()
-      else advance()
-      return
-    }
+    if (!answered) return
     if (step === 'website') {
       const website = parseWebsite(answers.website)
       if (website === null) {
@@ -214,25 +100,16 @@ export function Wizard({ initial, extras }: { initial: OnboardingAnswers; extras
       advance({ ...answers, website })
       return
     }
-    // A brand named after the account steps goes on to the questions not answered yet.
-    if (step === 'brand') {
-      const target = nextOpenStep(steps, answers, 'brand')
-      keep(answers, target)
-      go(target)
-      return
-    }
     advance()
   }
 
-  const title = missed ? t(`flow.confirm.${missed}.title`) : t(`flow.${step}.title`)
-  const hint = missed
-    ? t(`flow.confirm.${missed}.hint`)
-    : t(`flow.${step}.hint`, { contents: TRIAL_CONTENTS, chats: TRIAL_CHAT_MESSAGES })
+  const title = t(`flow.${step}.title`)
+  const hint = t(`flow.${step}.hint`, { contents: TRIAL_CONTENTS_CONNECTED, chats: TRIAL_CHAT_MESSAGES })
 
   if (step === 'done') {
     return (
       <Shell index={index} total={steps.length}>
-        <Finishing answers={answers} avatarUrl={avatarUrl} onBack={() => go(steps[Math.max(0, steps.length - 2)])} onDone={(href) => router.push(href)} />
+        <Finishing answers={answers} avatarUrl={extras.avatarUrl} onBack={() => go(steps[Math.max(0, steps.length - 2)])} onDone={(href) => router.push(href)} />
       </Shell>
     )
   }
@@ -250,57 +127,7 @@ export function Wizard({ initial, extras }: { initial: OnboardingAnswers; extras
           <p className="mt-2 text-pretty text-ink-muted">{hint}</p>
 
           <div className="mt-8 space-y-5">
-            {step === 'instagram' && (
-              <>
-                {extras.loginFailed && <Notice tone="warning">{t('flow.instagram.loginFailed')}</Notice>}
-                <label className="block">
-                  <span className="sr-only">{t('flow.instagram.label')}</span>
-                  <span className="relative block">
-                    <AtSign size={18} className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-ink-soft" aria-hidden="true" />
-                    <input
-                      autoFocus
-                      onFocus={recallHandle}
-                      value={handle}
-                      onChange={(event) => { setHandle(event.target.value.replace(/^@+/, '')); setError(null) }}
-                      maxLength={200}
-                      autoCapitalize="none"
-                      autoCorrect="off"
-                      spellCheck={false}
-                      placeholder={t('flow.instagram.placeholder')}
-                      className={`${FIELD} pl-11`}
-                    />
-                  </span>
-                </label>
-                <p className="flex items-start gap-2 text-sm text-ink-muted">
-                  <Lock size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
-                  {t('flow.instagram.privacy')}
-                </p>
-                <InstagramCallout />
-                <button type="button" onClick={() => void withoutInstagram()} disabled={pending} className="text-sm font-medium text-ink-muted underline underline-offset-4 hover:text-ink">
-                  {t('flow.instagram.none')}
-                </button>
-              </>
-            )}
-
-            {step === 'confirm' && (
-              <ConfirmAccount lookup={lookup} searching={searching} confirmed={answers.igUsername} avatarUrl={avatarUrl} pending={pending} handle={handle}
-                onYes={() => void confirmAccount()} onChange={() => go('instagram')} onNone={() => void withoutInstagram()} onKeep={() => void keepUsername()} />
-            )}
-
-            {step === 'brand' && (
-              <>
-                <label className="block space-y-1.5">
-                  <span className="text-sm font-medium text-ink">{t('wizard.name')}</span>
-                  <input autoFocus value={answers.name} onChange={(event) => setAnswers({ ...answers, name: event.target.value })}
-                    maxLength={BRAND_TEXT_LIMITS.name} placeholder={t('wizard.namePlaceholder')} className={FIELD} />
-                </label>
-                <label className="block space-y-1.5">
-                  <span className="text-sm font-medium text-ink">{t('flow.brand.about')}</span>
-                  <textarea value={answers.description} onChange={(event) => setAnswers({ ...answers, description: event.target.value })}
-                    maxLength={BRAND_TEXT_LIMITS.description} rows={3} placeholder={t('wizard.descriptionPlaceholder')} className={FIELD} />
-                </label>
-              </>
-            )}
+            {step === 'instagram' && <InstagramLogin failed={extras.loginFailed} />}
 
             {step === 'goal' && (
               <Choices label={title} options={GOALS} value={answers.goal} text={(id) => t(`flow.goal.options.${id}`)} onPick={(id) => choose('goal', id)} />
@@ -336,12 +163,6 @@ export function Wizard({ initial, extras }: { initial: OnboardingAnswers; extras
               <ReferralStep value={answers.referralSource} onChange={(referralSource) => setAnswers({ ...answers, referralSource })}
                 onPick={(referralSource) => choose('referralSource', referralSource)} />
             )}
-            {step === 'logo' && (
-              <LogoStep avatarUrl={avatarUrl} fromInstagram={answers.igUsername !== '' && answers.logoChoice !== 'upload'}
-                onUploaded={(url) => { setAvatarUrl(url); setAnswers({ ...answers, logoChoice: 'upload' }) }}
-                onUse={() => advance({ ...answers, logoChoice: answers.logoChoice === 'upload' ? 'upload' : 'instagram' })}
-                onSkip={() => advance({ ...answers, logoChoice: 'none' })} onError={setError} />
-            )}
           </div>
 
           {error && (
@@ -351,31 +172,33 @@ export function Wizard({ initial, extras }: { initial: OnboardingAnswers; extras
           )}
         </div>
 
-        <footer className="sticky bottom-0 border-t border-hairline bg-bg/90 backdrop-blur">
-          <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-5 py-3">
-            <button type="button" onClick={() => index > 0 && go(steps[index - 1])} disabled={index === 0 || pending} className={GHOST}>
-              <ArrowLeft size={16} aria-hidden="true" />
-              {t('wizard.back')}
-            </button>
-            <div className="flex items-center gap-3">
-              {step === 'website' && (
-                <button type="button" onClick={() => advance({ ...answers, website: '' })} className={GHOST}>
-                  {t('wizard.skip')}
-                </button>
-              )}
-              {step !== 'logo' && !(step === 'confirm' && lookup) && (
-                <button type="submit" disabled={!answered || pending} aria-busy={pending} className={PRIMARY}>
+        {/* The login step has no way on but the login itself. */}
+        {step !== 'instagram' && (
+          <footer className="sticky bottom-0 border-t border-hairline bg-bg/90 backdrop-blur">
+            <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-5 py-3">
+              <button type="button" onClick={() => index > 0 && go(steps[index - 1])} disabled={index === 0} className={GHOST}>
+                <ArrowLeft size={16} aria-hidden="true" />
+                {t('wizard.back')}
+              </button>
+              <div className="flex items-center gap-3">
+                {step === 'website' && (
+                  <button type="button" onClick={() => advance({ ...answers, website: '' })} className={GHOST}>
+                    {t('wizard.skip')}
+                  </button>
+                )}
+                <button type="submit" disabled={!answered} className={PRIMARY}>
                   {t('wizard.next')}
                   <ArrowRight size={16} aria-hidden="true" />
                 </button>
-              )}
+              </div>
             </div>
-          </div>
-        </footer>
+          </footer>
+        )}
       </form>
     </Shell>
   )
 }
+
 
 function Shell({ index, total, children }: { index: number; total: number; children: ReactNode }) {
   const t = useTranslations('onboarding')
@@ -395,117 +218,41 @@ function Shell({ index, total, children }: { index: number; total: number; child
   )
 }
 
-/** Why and how to log in with Instagram: what it opens, and how to tell a business or creator account. */
-function InstagramCallout() {
+/**
+ * The first step: the Instagram login, which cannot be skipped. What Carousely reads from the account, and how to tell
+ * a business or creator account (Instagram's login takes only those).
+ */
+function InstagramLogin({ failed }: { failed: boolean }) {
   const t = useTranslations('onboarding')
   return (
-    <div className="rounded-2xl border border-accent/30 bg-accent/5 p-4">
-      <p className="font-medium text-ink">{t('flow.instagram.calloutTitle')}</p>
-      <ul className="mt-2 space-y-1.5 text-sm text-ink">
-        {(['bonusContent', 'bonusPublish', 'bonusBrand'] as const).map((key) => (
-          <li key={key} className="flex gap-2">
-            <Check size={16} className="mt-0.5 shrink-0 text-emerald-600" aria-hidden="true" />
-            {t(`flow.instagram.${key}`, { count: TRIAL_CONTENTS_CONNECTED })}
-          </li>
-        ))}
-      </ul>
-      <a href={INSTAGRAM_LOGIN_HREF} className={`${SECONDARY} mt-3 w-full sm:w-auto`}>
+    <>
+      {failed && <Notice tone="warning">{t('flow.instagram.loginFailed')}</Notice>}
+      <div className="rounded-2xl border border-accent/30 bg-accent/5 p-4">
+        <p className="font-medium text-ink">{t('flow.instagram.calloutTitle')}</p>
+        <ul className="mt-2 space-y-1.5 text-sm text-ink">
+          {(['readStrategy', 'readDesign', 'bonusPublish'] as const).map((key) => (
+            <li key={key} className="flex gap-2">
+              <Check size={16} className="mt-0.5 shrink-0 text-emerald-600" aria-hidden="true" />
+              {t(`flow.instagram.${key}`)}
+            </li>
+          ))}
+        </ul>
+      </div>
+      <a href={INSTAGRAM_LOGIN_HREF} className={`${PRIMARY} w-full`}>
         <InstagramIcon width={16} height={16} aria-hidden="true" />
         {t('flow.instagram.login')}
       </a>
-      <p className="mt-3 text-xs text-pretty text-ink-muted">
+      <p className="flex items-start gap-2 text-sm text-ink-muted">
+        <Lock size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
+        {t('flow.instagram.privacy')}
+      </p>
+      <p className="text-xs text-pretty text-ink-muted">
         {t.rich('flow.instagram.check', { b: (chunks) => <strong className="font-semibold text-ink">{chunks}</strong> })}
       </p>
-    </div>
-  )
-}
-
-interface ConfirmProps {
-  lookup: LookupAnswer | null
-  /** The lookup started on the first step is still going. */
-  searching: boolean
-  confirmed: string
-  avatarUrl: string | null
-  pending: boolean
-  onYes: () => void
-  onChange: () => void
-  onNone: () => void
-  /** What the user typed, and the way on with it when Instagram could not be read. */
-  handle: string
-  onKeep: () => void
-}
-
-function ConfirmAccount({ lookup, searching, confirmed, avatarUrl, pending, handle, onYes, onChange, onNone, onKeep }: ConfirmProps) {
-  const t = useTranslations('onboarding')
-  const locale = useLocale()
-  if (searching) {
-    return (
-      <div className="flex items-center gap-3 rounded-2xl border border-hairline bg-white p-4" role="status">
-        <span className="size-5 shrink-0 animate-spin rounded-full border-2 border-accent border-t-transparent" aria-hidden="true" />
-        <p className="text-ink">{t('flow.confirm.searching')}</p>
-        <span className="ml-auto truncate text-sm text-ink-muted">@{handle.trim()}</span>
-      </div>
-    )
-  }
-  if (!lookup) {
-    return (
-      <div className="flex items-center gap-3 rounded-2xl border border-hairline bg-white p-4">
-        <Avatar url={avatarUrl} name={confirmed} />
-        <p className="font-medium text-ink">@{confirmed}</p>
-        <button type="button" onClick={onChange} className={`${GHOST} ml-auto`}>{t('flow.confirm.change')}</button>
-      </div>
-    )
-  }
-  if (!isProfile(lookup)) {
-    return (
-      <div className="flex flex-col gap-3 sm:flex-row">
-        {/* Instagram could not be read, which says nothing about the username: the user may go on with it. */}
-        {(lookup.status === 'failed' || lookup.status === 'limited') && (
-          <button type="button" onClick={onKeep} disabled={pending} aria-busy={pending} className={PRIMARY}>
-            {t('flow.confirm.keep', { username: handle.trim().replace(/^@+/, '') })}
-          </button>
-        )}
-        <button type="button" onClick={onChange} disabled={pending} className={lookup.status === 'failed' || lookup.status === 'limited' ? SECONDARY : PRIMARY}>{t('flow.confirm.retry')}</button>
-        <button type="button" onClick={onNone} disabled={pending} className={SECONDARY}>{t('flow.confirm.without')}</button>
-      </div>
-    )
-  }
-  const { profile } = lookup
-  const compact = new Intl.NumberFormat(locale === 'en' ? 'en' : 'id', { notation: 'compact', maximumFractionDigits: 1 })
-  return (
-    <>
-      <div className="rounded-2xl border border-hairline bg-white p-5">
-        <div className="flex items-center gap-4">
-          <Avatar url={lookup.avatarUrl} name={profile.name || profile.username} large />
-          <div className="min-w-0">
-            <p className="flex items-center gap-1.5 truncate text-lg font-semibold text-ink">
-              {profile.name || `@${profile.username}`}
-              {profile.verified && <BadgeCheck size={18} className="shrink-0 text-accent" aria-label={t('flow.confirm.verified')} />}
-            </p>
-            <p className="truncate text-sm text-ink-muted">@{profile.username}</p>
-            {(profile.followers !== null || profile.postsCount !== null) && (
-              <p className="mt-1 text-sm text-ink-muted">
-                {[
-                  profile.followers !== null && t('flow.confirm.followers', { count: compact.format(profile.followers) }),
-                  profile.postsCount !== null && t('flow.confirm.posts', { count: compact.format(profile.postsCount) }),
-                ].filter(Boolean).join(' · ')}
-              </p>
-            )}
-          </div>
-        </div>
-        {profile.bio && <p className="mt-4 line-clamp-4 text-sm whitespace-pre-line text-ink">{profile.bio}</p>}
-        {lookup.status === 'private' && <p className="mt-4 rounded-xl bg-zinc-100 px-3 py-2 text-sm text-ink-muted">{t('flow.confirm.privateNote')}</p>}
-      </div>
-      <div className="flex flex-col gap-3 sm:flex-row">
-        <button type="button" onClick={onYes} disabled={pending} aria-busy={pending} className={`${PRIMARY} sm:flex-1`}>
-          <Check size={16} aria-hidden="true" />
-          {t('flow.confirm.yes')}
-        </button>
-        <button type="button" onClick={onChange} disabled={pending} className={`${SECONDARY} sm:flex-1`}>{t('flow.confirm.no')}</button>
-      </div>
     </>
   )
 }
+
 
 function Avatar({ url, name, large = false }: { url: string | null; name: string; large?: boolean }) {
   const size = large ? 'size-20 text-2xl' : 'size-12 text-lg'
@@ -610,66 +357,6 @@ function OptionCard({ selected, onSelect, label }: { selected: boolean; onSelect
   )
 }
 
-interface LogoProps {
-  avatarUrl: string | null
-  /** Whether the picture shown is the Instagram profile picture, not an upload. */
-  fromInstagram: boolean
-  onUploaded: (url: string) => void
-  onUse: () => void
-  onSkip: () => void
-  onError: (message: string | null) => void
-}
-
-function LogoStep({ avatarUrl, fromInstagram, onUploaded, onUse, onSkip, onError }: LogoProps) {
-  const t = useTranslations('onboarding')
-  const input = useRef<HTMLInputElement>(null)
-  const [uploading, setUploading] = useState(false)
-
-  async function upload(file: File | undefined) {
-    if (!file) return
-    setUploading(true)
-    onError(null)
-    const form = new FormData()
-    form.set('logo', file)
-    const result = await uploadLogoAction(form).catch(() => ({ error: t('wizard.failed') }))
-    setUploading(false)
-    if ('error' in result) onError(result.error)
-    else onUploaded(result.url)
-  }
-
-  return (
-    <>
-      <div className="flex flex-col items-center gap-3 rounded-2xl border border-hairline bg-white p-6">
-        {avatarUrl ? (
-          // A signed link to our own storage, shown once.
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={avatarUrl} alt={t('flow.logo.alt')} className="size-32 rounded-2xl border border-hairline object-cover" />
-        ) : (
-          <span className="flex size-32 items-center justify-center rounded-2xl bg-zinc-100 text-ink-soft"><ImageUp size={32} aria-hidden="true" /></span>
-        )}
-        <p className="text-sm text-ink-muted">{avatarUrl ? (fromInstagram ? t('flow.logo.fromInstagram') : t('flow.logo.uploaded')) : t('flow.logo.empty')}</p>
-      </div>
-      <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" tabIndex={-1}
-        onChange={(event) => { void upload(event.target.files?.[0]); event.target.value = '' }} />
-      <div className="flex flex-col gap-3 sm:flex-row">
-        {avatarUrl && (
-          <button type="button" onClick={onUse} disabled={uploading} className={`${PRIMARY} sm:flex-1`}>
-            <Check size={16} aria-hidden="true" />
-            {t('flow.logo.use')}
-          </button>
-        )}
-        <button type="button" onClick={() => input.current?.click()} disabled={uploading} aria-busy={uploading} className={`${avatarUrl ? SECONDARY : PRIMARY} sm:flex-1`}>
-          <ImageUp size={16} aria-hidden="true" />
-          {uploading ? t('flow.logo.uploading') : t('flow.logo.upload')}
-        </button>
-      </div>
-      <button type="button" onClick={onSkip} disabled={uploading} className="text-sm font-medium text-ink-muted underline underline-offset-4 hover:text-ink">
-        {t('flow.logo.skip')}
-      </button>
-    </>
-  )
-}
-
 interface FinishingProps {
   answers: OnboardingAnswers
   avatarUrl: string | null
@@ -684,7 +371,7 @@ function Finishing({ answers, avatarUrl, onBack, onDone }: FinishingProps) {
   const [error, setError] = useState<string | null>(null)
   const [attempt, setAttempt] = useState(0)
   const [shown, setShown] = useState(1)
-  const lines = (['profile', answers.website ? 'website' : null, 'strategy', 'ready'] as const).filter((line) => line !== null)
+  const lines = ['profile', 'strategy', 'ready'] as const
 
   useEffect(() => {
     let live = true
@@ -719,7 +406,7 @@ function Finishing({ answers, avatarUrl, onBack, onDone }: FinishingProps) {
     <div className="mx-auto flex w-full max-w-xl flex-1 animate-fade-in flex-col items-center px-5 py-12 text-center sm:py-20">
       <Avatar url={avatarUrl} name={answers.name || answers.igUsername || 'C'} large />
       <h1 className="mt-6 text-2xl font-semibold tracking-tight text-balance text-ink sm:text-3xl">{t('flow.done.title')}</h1>
-      <p className="mt-2 text-pretty text-ink-muted">{t('flow.done.hint', { contents: TRIAL_CONTENTS, chats: TRIAL_CHAT_MESSAGES })}</p>
+      <p className="mt-2 text-pretty text-ink-muted">{t('flow.done.hint', { contents: TRIAL_CONTENTS_CONNECTED, chats: TRIAL_CHAT_MESSAGES })}</p>
       {error ? (
         <div className="mt-8 w-full space-y-4 text-left">
           <Notice tone="error">{error}</Notice>

@@ -10,11 +10,13 @@ import { bulkContentRequest } from '@/lib/bulk-content'
 import { getMessage, getSession } from '@/lib/chat'
 import { commitMimoSchedule, readScheduleItem, scheduleIdeaJob } from '@/lib/chat-schedule'
 import { MAX_SCHEDULE_ITEMS, type ScheduleRef, type ScheduleResult } from '@/lib/chat-schedule-options'
+import { isProvisionalAccount } from '@/lib/connection'
 import { enqueueContentJob, getContentJob } from '@/lib/content-jobs'
 import { getDensityDefault } from '@/lib/density'
 import { describeError } from '@/lib/errors'
 import { parseWibInput } from '@/lib/format'
 import { getAccountIdea } from '@/lib/ideas'
+import { instagramLoginMessage } from '@/lib/instagram-login'
 import { isUuid } from '@/lib/params'
 import { PostLockedError } from '@/lib/posts'
 import { listTakenTimes } from '@/lib/schedule'
@@ -101,6 +103,7 @@ export async function makeScheduleImagesAction(sessionId: string, messageId: str
   const t = await getTranslations('mimo.scheduleActions')
   const locale = await getUserLocale()
   const { userId, accountId } = await requireAccount()
+  if (isProvisionalAccount(accountId)) return instagramLoginMessage(locale)
   try {
     const refs = await scheduleCardRefs(sessionId, messageId, cardId)
     const ref = refs?.find((ref) => ref.id === refId)

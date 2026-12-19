@@ -65,7 +65,7 @@ function parseChoice(raw: string | null): DesignChoice {
   }
 }
 
-/** The owner's last design choice, remembered in the browser; Template with Biar AI pilih at first. */
+/** The owner's last design choice, remembered in the browser; Biar AI pilih at first. useEditorDesign sets the mode. */
 function useDesignChoice(): [DesignChoice, (patch: Partial<DesignChoice>) => void] {
   const raw = useSyncExternalStore(subscribe, () => readStored(CHOICE_KEY), () => null)
   const choice = useMemo(() => parseChoice(raw), [raw])
@@ -75,22 +75,24 @@ function useDesignChoice(): [DesignChoice, (patch: Partial<DesignChoice>) => voi
 const patchChoice = (patch: Partial<DesignChoice>) => writeStored(CHOICE_KEY, JSON.stringify({ ...parseChoice(readStored(CHOICE_KEY)), ...patch }))
 
 /**
- * The design of the editor on show. A Boost FYP story (`boostId`) opens as a template picked by AI whatever was
- * stored, and opening one stores nothing: only what the owner changes is remembered for the next content.
+ * The design of the editor on show. New content opens as Desain AI and a Boost FYP story (`boostId`) as a template
+ * picked by AI, whatever was stored (the owner's decision of 2026-12-19): a mode the owner switches to lasts for this
+ * content only. The rest of what they change (set, kind, colours) is remembered for the next.
  */
 export function useEditorDesign(boostId: string | undefined): [DesignChoice, (patch: Partial<DesignChoice>) => void] {
   const [stored, store] = useDesignChoice()
-  const [changed, setChanged] = useState<{ boostId: string; patch: Partial<DesignChoice> } | null>(null)
-  const patch = changed?.boostId === boostId ? changed?.patch : undefined
-  const design = useMemo(() => boostId ? boostChoice(stored, patch) : stored, [boostId, stored, patch])
+  const scope = boostId ?? ''
+  const [changed, setChanged] = useState<{ scope: string; patch: Partial<DesignChoice> } | null>(null)
+  const patch = changed?.scope === scope ? changed.patch : undefined
+  const design = useMemo(() => editorChoice(stored, Boolean(boostId), patch), [boostId, stored, patch])
   const change = (next: Partial<DesignChoice>) => {
-    if (boostId) setChanged({ boostId, patch: { ...patch, ...next } })
+    setChanged({ scope, patch: { ...patch, ...next } })
     store(next)
   }
   return [design, change]
 }
-export const boostChoice = (stored: DesignChoice, changed: Partial<DesignChoice> = {}): DesignChoice =>
-  ({ ...stored, mode: 'template', slug: AUTO_TEMPLATE, kind: null, ...changed })
+export const editorChoice = (stored: DesignChoice, boost: boolean, changed: Partial<DesignChoice> = {}): DesignChoice =>
+  boost ? { ...stored, mode: 'template', slug: AUTO_TEMPLATE, kind: null, ...changed } : { ...stored, mode: 'ai', ...changed }
 
 /** Picking a kind keeps a chosen set of that kind; any other gives way to Biar AI pilih within the kind. */
 export const kindPatch = (choice: DesignChoice, kind: TemplateKind | null): Partial<DesignChoice> =>
@@ -147,7 +149,7 @@ export function DesignPanel({ choice, onChange, tint, owner, suggested, acuan, d
     <div className="min-w-0 space-y-4">
       <h2 className="text-sm font-semibold text-ink">{t('title')}</h2>
       <div data-tour="desain" role="radiogroup" aria-label={t('title')} className="grid grid-cols-2 gap-1 rounded-xl bg-zinc-100 p-1">
-        {(['template', 'ai'] as const).map((mode) => (
+        {(['ai', 'template'] as const).map((mode) => (
           <button
             key={mode}
             type="button"
@@ -160,7 +162,7 @@ export function DesignPanel({ choice, onChange, tint, owner, suggested, acuan, d
             }`}
           >
             <span className={`block text-[13px] font-semibold ${choice.mode === mode ? 'text-ink' : 'text-ink-muted'}`}>{t(`${mode}.label`)}</span>
-            <span className={`block text-[11px] ${choice.mode === mode && mode === 'template' ? 'text-accent' : 'text-ink-muted'}`}>{t(`${mode}.hint`)}</span>
+            <span className={`block text-[11px] ${choice.mode === mode && mode === 'ai' ? 'text-accent' : 'text-ink-muted'}`}>{t(`${mode}.hint`)}</span>
           </button>
         ))}
       </div>

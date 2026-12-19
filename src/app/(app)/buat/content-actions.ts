@@ -14,6 +14,7 @@ import { requireAccount } from '@/lib/auth'
 import { lengthOf } from '@/lib/brand-options'
 import { TRIAL_MAX_SLIDES, trialLimitMessage } from '@/lib/billing-options'
 import { CAPTION_MAX_LENGTH } from '@/lib/caption'
+import { isProvisionalAccount } from '@/lib/connection'
 import { editCaption, reviseSlide } from '@/lib/content-ai'
 import { enqueueContentJob, getContentJob } from '@/lib/content-jobs'
 import { parseContentRequest, parseInstruction } from '@/lib/content-options'
@@ -25,6 +26,7 @@ import { deleteIdea, saveIdeaScript } from '@/lib/ideas'
 import { enqueueIdeaJob, getActiveIdeaJob, getIdeaJob, type IdeaJobState } from '@/lib/idea-jobs'
 import { drawImage, imageErrorMessage, imageLog } from '@/lib/image-ai'
 import type { ImageFormat } from '@/lib/image-options'
+import { instagramLoginMessage } from '@/lib/instagram-login'
 import { isUuid } from '@/lib/params'
 import { parseScript } from '@/lib/script-options'
 import {
@@ -78,6 +80,7 @@ export async function createContentAction(input: unknown): Promise<CreateResult>
   const locale = await getLocale()
 
   const { userId, accountId } = await requireAccount()
+  if (isProvisionalAccount(accountId)) return { error: instagramLoginMessage(locale) }
   const parsed = parseContentRequest(input, locale)
   if ('error' in parsed) return parsed
   const requestKey = isObject(input) ? input.requestKey : null
@@ -309,6 +312,7 @@ export async function generateScriptAction(ideaId: unknown, density: unknown = n
   const locale = await getLocale()
 
   const { userId, accountId } = await requireAccount()
+  if (isProvisionalAccount(accountId)) return { error: instagramLoginMessage(locale) }
   if (!isUuid(ideaId)) return { error: t('message14') }
   try {
     density ??= await getDensityDefault(userId, accountId)

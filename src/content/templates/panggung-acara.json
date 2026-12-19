@@ -341,7 +341,7 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Tanggal acara dari pengguna. Biarkan [tanggal acara] bila belum ada.",
+        "prompt": "Tanggal acara dari bahan, sama di semua slide. Bila bahan tidak menyebut tanggal, tulis \"Segera hadir\".",
         "length": "short"
        },
        "role": "lainnya"
@@ -362,7 +362,7 @@
       {
        "runs": [
         {
-         "text": "[tanggal acara]",
+         "text": "Segera hadir",
          "style": {
           "fontFamily": "Poppins",
           "fontStyle": "Regular",
@@ -1212,7 +1212,7 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Tanggal acara dari pengguna. Biarkan [tanggal acara] bila belum ada.",
+        "prompt": "Tanggal acara dari bahan, sama di semua slide. Bila bahan tidak menyebut tanggal, tulis \"Segera hadir\".",
         "length": "short"
        },
        "role": "lainnya"
@@ -1233,7 +1233,7 @@
       {
        "runs": [
         {
-         "text": "[tanggal acara]",
+         "text": "Segera hadir",
          "style": {
           "fontFamily": "Poppins",
           "fontStyle": "Regular",
@@ -1527,7 +1527,7 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Besar diskon dari pengguna. Biarkan berlabel Contoh bila belum ada.",
+        "prompt": "Besar diskon dari bahan, misalnya \"Diskon\" lalu angkanya. Bila bahan tidak menyebut diskon, tulis \"Cek promo\" tanpa angka.",
         "length": "short"
        },
        "role": "isi"
@@ -1548,7 +1548,7 @@
       {
        "runs": [
         {
-         "text": "Contoh:",
+         "text": "Cek",
          "style": {
           "fontFamily": "Poppins",
           "fontStyle": "Regular",
@@ -1581,7 +1581,7 @@
       {
        "runs": [
         {
-         "text": "50%",
+         "text": "promo",
          "style": {
           "fontFamily": "Poppins",
           "fontStyle": "Regular",
@@ -2384,7 +2384,7 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Tanggal acara dari pengguna. Biarkan [tanggal acara] bila belum ada.",
+        "prompt": "Tanggal acara dari bahan, sama di semua slide. Bila bahan tidak menyebut tanggal, tulis \"Segera hadir\".",
         "length": "short"
        },
        "role": "lainnya"
@@ -2405,7 +2405,7 @@
       {
        "runs": [
         {
-         "text": "[tanggal acara]",
+         "text": "Segera hadir",
          "style": {
           "fontFamily": "Poppins",
           "fontStyle": "Regular",
@@ -3181,7 +3181,7 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Tanggal acara dari pengguna. Biarkan [tanggal acara] bila belum ada.",
+        "prompt": "Tanggal acara dari bahan, sama di semua slide. Bila bahan tidak menyebut tanggal, tulis \"Segera hadir\".",
         "length": "short"
        },
        "role": "lainnya"
@@ -3202,7 +3202,7 @@
       {
        "runs": [
         {
-         "text": "[tanggal acara]",
+         "text": "Segera hadir",
          "style": {
           "fontFamily": "Poppins",
           "fontStyle": "Regular",
@@ -3425,7 +3425,7 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Nama pembicara dari pengguna. Biarkan kurung siku bila belum ada.",
+        "prompt": "Nama pembicara dari bahan. Bila tidak ada, tulis \"Pembicara tamu\", jangan mengarang nama.",
         "length": "short"
        },
        "role": "isi"
@@ -3446,7 +3446,7 @@
       {
        "runs": [
         {
-         "text": "[Nama pembicara]",
+         "text": "Pembicara tamu",
          "style": {
           "fontFamily": "Poppins",
           "fontStyle": "Regular",
@@ -3499,7 +3499,7 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Jabatan dan perusahaan dari pengguna. Biarkan kurung siku bila belum ada.",
+        "prompt": "Jabatan dan perusahaan pembicara dari bahan. Bila tidak ada, tulis \"Segera diumumkan\".",
         "length": "short"
        },
        "role": "isi"
@@ -3520,7 +3520,7 @@
       {
        "runs": [
         {
-         "text": "[Jabatan, perusahaan]",
+         "text": "Segera diumumkan",
          "style": {
           "fontFamily": "Poppins",
           "fontStyle": "Regular",
@@ -4141,7 +4141,7 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Tanggal acara dari pengguna. Biarkan [tanggal acara] bila belum ada.",
+        "prompt": "Tanggal acara dari bahan, sama di semua slide. Bila bahan tidak menyebut tanggal, tulis \"Segera hadir\".",
         "length": "short"
        },
        "role": "lainnya"
@@ -4162,7 +4162,7 @@
       {
        "runs": [
         {
-         "text": "[tanggal acara]",
+         "text": "Segera hadir",
          "style": {
           "fontFamily": "Poppins",
           "fontStyle": "Regular",
@@ -4462,7 +4462,7 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Tanggal sesi ke-1 dari pengguna. Biarkan kurung siku bila belum ada.",
+        "prompt": "Tanggal sesi ke-1 dari bahan. Bila tidak ada, tulis \"Sesi 1\".",
         "length": "short"
        },
        "role": "isi"
@@ -4483,7 +4483,7 @@
       {
        "runs": [
         {
-         "text": "[tgl 1]",
+         "text": "Sesi 1",
          "style": {
           "fontFamily": "Poppins",
           "fontStyle": "Regular",
@@ -4794,7 +4794,7 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Tanggal sesi ke-2 dari pengguna. Biarkan kurung siku bila belum ada.",
+        "prompt": "Tanggal sesi ke-2 dari bahan. Bila tidak ada, tulis \"Sesi 2\".",
         "length": "short"
        },
        "role": "isi"
@@ -4815,7 +4815,7 @@
       {
        "runs": [
         {
-         "text": "[tgl 2]",
+         "text": "Sesi 2",
          "style": {
           "fontFamily": "Poppins",
           "fontStyle": "Regular",
@@ -5126,7 +5126,7 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Tanggal sesi ke-3 dari pengguna. Biarkan kurung siku bila belum ada.",
+        "prompt": "Tanggal sesi ke-3 dari bahan. Bila tidak ada, tulis \"Sesi 3\".",
         "length": "short"
        },
        "role": "isi"
@@ -5147,7 +5147,7 @@
       {
        "runs": [
         {
-         "text": "[tgl 3]",
+         "text": "Sesi 3",
          "style": {
           "fontFamily": "Poppins",
           "fontStyle": "Regular",
@@ -5901,7 +5901,7 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Tanggal acara dari pengguna. Biarkan [tanggal acara] bila belum ada.",
+        "prompt": "Tanggal acara dari bahan, sama di semua slide. Bila bahan tidak menyebut tanggal, tulis \"Segera hadir\".",
         "length": "short"
        },
        "role": "lainnya"
@@ -5922,7 +5922,7 @@
       {
        "runs": [
         {
-         "text": "[tanggal acara]",
+         "text": "Segera hadir",
          "style": {
           "fontFamily": "Poppins",
           "fontStyle": "Regular",
@@ -6645,7 +6645,7 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Tanggal acara dari pengguna. Biarkan [tanggal acara] bila belum ada.",
+        "prompt": "Tanggal acara dari bahan, sama di semua slide. Bila bahan tidak menyebut tanggal, tulis \"Segera hadir\".",
         "length": "short"
        },
        "role": "lainnya"
@@ -6666,7 +6666,7 @@
       {
        "runs": [
         {
-         "text": "[tanggal acara]",
+         "text": "Segera hadir",
          "style": {
           "fontFamily": "Poppins",
           "fontStyle": "Regular",
@@ -7429,7 +7429,7 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Tanggal acara dari pengguna. Biarkan [tanggal acara] bila belum ada.",
+        "prompt": "Tanggal acara dari bahan, sama di semua slide. Bila bahan tidak menyebut tanggal, tulis \"Segera hadir\".",
         "length": "short"
        },
        "role": "lainnya"
@@ -7450,7 +7450,7 @@
       {
        "runs": [
         {
-         "text": "[tanggal acara]",
+         "text": "Segera hadir",
          "style": {
           "fontFamily": "Poppins",
           "fontStyle": "Regular",
@@ -8337,7 +8337,7 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Tanggal acara dari pengguna. Biarkan [tanggal acara] bila belum ada.",
+        "prompt": "Tanggal acara dari bahan, sama di semua slide. Bila bahan tidak menyebut tanggal, tulis \"Segera hadir\".",
         "length": "short"
        },
        "role": "lainnya"
@@ -8358,7 +8358,7 @@
       {
        "runs": [
         {
-         "text": "[tanggal acara]",
+         "text": "Segera hadir",
          "style": {
           "fontFamily": "Poppins",
           "fontStyle": "Regular",
@@ -8411,7 +8411,7 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Penyelenggara dari pengguna. Biarkan kurung siku bila belum ada.",
+        "prompt": "Penyelenggara dari bahan, atau nama brand ini, lalu \"mempersembahkan:\".",
         "length": "short"
        },
        "role": "isi"
@@ -8432,7 +8432,7 @@
       {
        "runs": [
         {
-         "text": "[Penyelenggara] mempersembahkan:",
+         "text": "Kopi Senja mempersembahkan:",
          "style": {
           "fontFamily": "Poppins",
           "fontStyle": "Regular",
@@ -8485,7 +8485,7 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Nama acara dari pengguna. Biarkan [NAMA ACARA] bila belum ada.",
+        "prompt": "Nama acara dari bahan, huruf besar. Bila tidak ada, tulis nama pendek dari topik bahan.",
         "length": "short"
        },
        "role": "judul"
@@ -8506,7 +8506,7 @@
       {
        "runs": [
         {
-         "text": "[NAMA ACARA]",
+         "text": "ACARA KAMI",
          "style": {
           "fontFamily": "Poppins",
           "fontStyle": "Regular",
@@ -8666,7 +8666,7 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Tanggal dan jam dari pengguna. Biarkan kurung siku bila belum ada.",
+        "prompt": "Tanggal lalu jam acara dari bahan. Bila tidak ada, tulis \"Segera hadir\".",
         "length": "short"
        },
        "role": "isi"
@@ -8687,7 +8687,7 @@
       {
        "runs": [
         {
-         "text": "[tanggal]",
+         "text": "Segera",
          "style": {
           "fontFamily": "Poppins",
           "fontStyle": "Regular",
@@ -8720,7 +8720,7 @@
       {
        "runs": [
         {
-         "text": "[jam]",
+         "text": "hadir",
          "style": {
           "fontFamily": "Poppins",
           "fontStyle": "Regular",
@@ -8866,7 +8866,7 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Tempat acara dari pengguna. Biarkan kurung siku bila belum ada.",
+        "prompt": "Tempat acara dari bahan, diawali \"Tempat:\". Bila tidak ada, tulis \"Tempat: info via DM\".",
         "length": "short"
        },
        "role": "isi"
@@ -8887,7 +8887,7 @@
       {
        "runs": [
         {
-         "text": "Tempat: [lokasi]",
+         "text": "Tempat: info via DM",
          "style": {
           "fontFamily": "Poppins",
           "fontStyle": "Regular",
@@ -8970,7 +8970,7 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Harga tiket dari pengguna. Biarkan berlabel Contoh bila belum ada.",
+        "prompt": "Harga tiket dari bahan, diawali \"Tiket:\". Bila bahan tidak menyebut harga tiket, tulis \"Info tiket via DM\".",
         "length": "short"
        },
        "role": "isi"
@@ -8991,7 +8991,7 @@
       {
        "runs": [
         {
-         "text": "Tiket: Contoh Rp[harga]",
+         "text": "Info tiket via DM",
          "style": {
           "fontFamily": "Poppins",
           "fontStyle": "Regular",

@@ -1375,11 +1375,11 @@
     "title": "Design",
     "template": {
       "label": "Carousely template",
-      "hint": "Recommended · saves credits"
+      "hint": "Uses less quota"
     },
     "ai": {
       "label": "AI design",
-      "hint": "Each slide drawn by AI"
+      "hint": "Recommended · drawn by AI"
     },
     "colors": {
       "title": "Colours",

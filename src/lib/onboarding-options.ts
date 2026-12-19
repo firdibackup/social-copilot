@@ -23,10 +23,11 @@ export interface OnboardingAnswers {
   /** Where the user heard of Carousely: a REFERRAL_SOURCES label or their own words; '' while unanswered. */
   referralSource: string
   /**
-   * The Instagram username the user confirmed in "Ini akun kamu?". Only the server sets it (confirmInstagram), from
-   * its own lookup; '' until then and for a user without Instagram.
+   * The username of the Instagram account the user logged in with. Only the server sets it (markInstagramVerified);
+   * '' until then. Older rows may hold a username typed before the login became required.
    */
   igUsername: string
+  /** "Saya tidak punya Instagram" from before the login became required; kept for older rows. */
   noInstagram: boolean
   goal: Goal | ''
   website: string
@@ -63,7 +64,10 @@ export const CHOICE_QUESTIONS = {
 } as const
 export type ChoiceQuestion = keyof typeof CHOICE_QUESTIONS
 
-/** The wizard's steps, in order (see onboarding-steps.ts); `last_step` in the database is one of them. */
+/**
+ * Every step `last_step` in the database can hold, in order. The wizard walks those in onboarding-steps.ts; 'confirm',
+ * 'brand' and 'logo' are from the username flow before the Instagram login became required, kept for older rows.
+ */
 export const ONBOARDING_STEPS = [
   'instagram', 'goal', 'website', 'language', 'style', 'posts', 'frequency', 'handler', 'skill', 'referral', 'confirm', 'brand', 'logo', 'done',
 ] as const

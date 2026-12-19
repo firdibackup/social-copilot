@@ -16,7 +16,7 @@
       {
         "target": "desain",
         "title": "Pilih cara desainnya",
-        "body": "**Template Carousely** lebih hemat dan paling gampang untuk mulai. **Desain AI** menggambar tiap slide dari nol.",
+        "body": "**Desain AI** sudah terpilih: tiap slide digambar dari nol. Mau lebih hemat kuota? Pilih **Template Carousely**.",
         "fallback": ""
       },
       {
@@ -47,7 +47,7 @@
       {
         "target": "desain",
         "title": "Pick how it is designed",
-        "body": "**Carousely template** uses less quota and is the easiest start. **AI design** draws every slide from scratch.",
+        "body": "**AI design** is picked already: every slide is drawn from scratch. Want to use less quota? Pick **Carousely template**.",
         "fallback": ""
       },
       {

@@ -8,8 +8,8 @@
     "minutes": 4,
     "before": [
       "Alamat email aktif",
-      "Nama brand dan bidang usahamu (cukup beberapa kata)",
-      "Username Instagram brand-mu, kalau punya"
+      "Akun Instagram Bisnis atau Kreator untuk brand-mu",
+      "Ingat login Instagram-mu. Carousely tidak pernah melihat password-mu"
     ],
     "steps": [
       {
@@ -25,22 +25,16 @@
         "alt": "Empat pilihan jenis akun, satu ditandai"
       },
       {
-        "title": "Ketik username Instagram brand-mu",
-        "body": "Ketik username di kolom **Username Instagram**, tanpa tanda @. Carousely hanya membaca profil dan post publik. Kamu tidak perlu memasukkan password Instagram.",
-        "image": "daftar-dan-kenalan/3.png",
-        "alt": "Kolom Username Instagram ditandai"
+        "title": "Login dengan Instagram",
+        "body": "Klik **Login dengan Instagram**. Kamu dibawa ke halaman resmi Instagram. Login, lalu izinkan semua akses yang diminta. Langkah ini wajib: Carousely membaca post-mu untuk menyusun strategi, pilar konten, dan gaya desain brand-mu.",
+        "image": "hubungkan-instagram/5.png",
+        "alt": "Halaman izin Instagram, semua akses diizinkan"
       },
       {
-        "title": "Cek apakah itu akunmu",
-        "body": "Carousely menampilkan akun yang ditemukan. Kalau benar, klik **Ya, benar**. Kalau salah, klik **Bukan, ganti** lalu ketik ulang. Belum punya Instagram? Klik **Saya tidak punya Instagram**.",
-        "image": "daftar-dan-kenalan/4.png",
-        "alt": "Kartu konfirmasi akun dengan tombol Ya, benar ditandai"
-      },
-      {
-        "title": "Ceritakan brand-mu",
-        "body": "Isi **Nama brand** dan, kalau mau, **Tentang bisnismu**. Dua-tiga kalimat sudah cukup. Isian ini dipakai untuk menulis kontenmu.",
-        "image": "daftar-dan-kenalan/5.png",
-        "alt": "Kolom nama brand dan deskripsi ditandai"
+        "title": "Login gagal? Cek jenis akunmu",
+        "body": "Login ini hanya untuk akun Bisnis atau Kreator. Buka profil Instagram-mu. Kalau tidak ada tombol **Dasbor profesional**, buka **Pengaturan › Jenis akun dan alat › Beralih ke akun profesional**. Gratis. Lalu klik **Login dengan Instagram** lagi.",
+        "image": "hubungkan-instagram/2.png",
+        "alt": "Menu Beralih ke akun profesional di aplikasi Instagram"
       },
       {
         "title": "Jawab beberapa pertanyaan singkat",
@@ -55,16 +49,15 @@
         "alt": "Etalase gaya desain, satu desain dipilih"
       },
       {
-        "title": "Pilih logo dan tunggu Mimo belajar",
-        "body": "Kalau logo yang muncul sudah benar, klik **Pakai ini**. Kalau tidak, klik **Upload punyaku**. Setelah itu Mimo mempelajari brand-mu. Kalau sudah siap, klik **Buat konten pertama**.",
+        "title": "Tunggu Mimo belajar",
+        "body": "Mimo mempelajari brand-mu dari Instagram: logo, warna, dan contoh post. Kalau sudah siap, klik **Buat konten pertama**.",
         "image": "daftar-dan-kenalan/8.png",
-        "alt": "Layar logo dengan tombol Pakai ini, lalu layar Buat konten pertama"
+        "alt": "Layar Buat konten pertama"
       }
     ],
     "tips": [
       "Semua jawaban bisa diubah kapan saja di halaman **Brand**.",
-      "Pencarian Instagram bisa memakan beberapa detik. Tunggu sampai selesai sebelum menutup halaman, supaya jawabanmu tersimpan.",
-      "Akun private tetap bisa dipakai. Mimo akan belajar dari nama, bio, dan jawabanmu saja."
+      "Masih akun pribadi? Ubah dulu ke akun profesional. Gratis, caranya ada di artikel Menghubungkan akun Instagram."
     ],
     "related": [
       "hubungkan-instagram",
@@ -888,22 +881,10 @@
         "alt": "Status Perlu disambung ulang di menu kiri"
       },
       {
-        "title": "“Username tidak ketemu” saat daftar",
-        "body": "Cek ejaan. Username hanya berisi huruf, angka, titik, dan garis bawah, contoh kopisinar.id. Atau klik **Lanjut tanpa Instagram**.",
-        "image": "masalah-umum/2.png",
-        "alt": "Pesan Username tidak ketemu"
-      },
-      {
-        "title": "“Pencarian hari ini sudah habis”",
-        "body": "Kamu sudah mencari beberapa username hari ini. Lanjutkan dengan username yang ada, atau coba lagi besok.",
-        "image": "masalah-umum/3.png",
-        "alt": "Pesan pencarian habis"
-      },
-      {
-        "title": "“Instagram sedang susah dibaca” atau akun private",
-        "body": "Profil belum bisa dibaca sekarang, atau akunnya private. Kamu tetap bisa lanjut. Mimo belajar dari nama, bio, dan jawabanmu.",
-        "image": "masalah-umum/4.png",
-        "alt": "Pesan Instagram sedang susah dibaca"
+        "title": "“Login Instagram belum berhasil” saat daftar",
+        "body": "Login hanya bisa untuk akun Bisnis atau Kreator. Ubah akunmu ke akun profesional di aplikasi Instagram (gratis), lalu klik **Login dengan Instagram** lagi dan izinkan semua akses.",
+        "image": "hubungkan-instagram/2.png",
+        "alt": "Menu Beralih ke akun profesional di aplikasi Instagram"
       },
       {
         "title": "“Slot ini sudah lewat” atau “sudah terisi”",

@@ -7,11 +7,13 @@ import { createAsset, InvalidImageError } from '@/lib/assets'
 import { requireAccount } from '@/lib/auth'
 import { readPhotoAttachment, removeAttachment, saveAttachment } from '@/lib/attachments'
 import { trialLimitMessage } from '@/lib/billing-options'
+import { isProvisionalAccount } from '@/lib/connection'
 import { IDEA_MAX_LENGTH } from '@/lib/content-ai'
 import { enqueueContentJob, getContentJob, getContentJobByKey } from '@/lib/content-jobs'
 import { isTextDensity } from '@/lib/density-options'
 import { describeError } from '@/lib/errors'
 import { addBriefedIdea } from '@/lib/ideas'
+import { instagramLoginMessage } from '@/lib/instagram-login'
 import { docAssetIds, parseLayerDoc, type LayerDoc } from '@/lib/layer-doc'
 import { isUuid } from '@/lib/params'
 import { countTemplateSwap } from '@/lib/post-origins'
@@ -140,6 +142,7 @@ export async function startTemplateAction(input: {
     // A second press of the same Buat returns its draft instead of a second idea.
     const sent = await getContentJobByKey(userId, accountId, requestKey)
     if (sent) return { postId: sent.post_id }
+    if (isProvisionalAccount(accountId)) return { error: instagramLoginMessage(locale) }
     if (!(await hasStorageRoom(userId))) return { error: storageFullMessage(locale) }
     // The worker charges the trial atomically; this only spares a draft that could never be made.
     const trial = await trialCredits(userId)

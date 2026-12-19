@@ -6,6 +6,7 @@ import { LoaderCircle, ShieldCheck, Sparkles, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, useTransition, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import { alertDialog } from '@/components/confirm-dialog'
+import { useStorageFull } from '@/components/storage-full'
 import { deleteIdeaAction, generateIdeasAction, generateScriptAction, ideaJobAction } from './content-actions'
 import { saveBeforeNavigation } from './use-save-before-navigation'
 
@@ -18,6 +19,7 @@ export function OpenIdeaButton({ id, ready, className, children }: { id: string;
   const FAILED = t('message1')
 
   const router = useRouter()
+  const storageFull = useStorageFull()
   const lock = useRef(false)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -39,7 +41,7 @@ export function OpenIdeaButton({ id, ready, className, children }: { id: string;
         return
       }
       const result = await generateScriptAction(id).catch(() => ({ error: FAILED }))
-      if ('error' in result) setError(result.error)
+      if ('error' in result) setError(storageFull(result.error) ? null : result.error)
       else { router.push(`/buat?id=${result.postId}`); router.refresh() }
       lock.current = false
       setPending(false)

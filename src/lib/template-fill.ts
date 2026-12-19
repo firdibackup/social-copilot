@@ -163,6 +163,21 @@ function setText(node: TextNode, text: string): TextNode {
   }) }
 }
 
+/** The smallest an owner's name or handle is drawn (the pages are 1080 wide): 30 characters, Instagram's longest, still fit the narrowest box (260). */
+const OWNER_TEXT_MIN = 12
+
+/**
+ * A box now holding the owner's words, allowed to shrink them: boxes sized for "@kopisenja.id" wrapped a long username
+ * onto a second line. Left as designed when the words surely fit (≈0.72 em is wider than any handle's average letter).
+ */
+function shrinkToFit(node: TextNode): TextNode {
+  const size = Math.max(0, ...node.content.flatMap(paragraph => paragraph.runs.map(run => run.style.fontSize)))
+  const longest = Math.max(0, ...textOf(node).split('\n').map(line => Array.from(line).length))
+  if (longest * size * 0.72 <= node.box.width) return node
+  const { enabled, min, max } = node.box.autoFit
+  return { ...node, box: { ...node.box, autoFit: { enabled: true, min: Math.min(min, OWNER_TEXT_MIN), max: enabled ? max : Math.max(size, OWNER_TEXT_MIN) } } }
+}
+
 /**
  * The filled pages, one per slide, each a copy of its template page with a fresh id and the written or swapped text.
  * Boxes without an answer keep their designed text, except demo words, which are emptied rather than published.
@@ -177,7 +192,7 @@ export function applyTemplateFill(doc: DesignDoc, plan: TemplateFillPlan, texts:
       if (node.type !== 'text') return node
       const key = `${slide}:${node.id}`
       if (key in texts) return setText(node, texts[key])
-      if (key in plan.fixed) return setText(node, plan.fixed[key])
+      if (key in plan.fixed) return shrinkToFit(setText(node, plan.fixed[key]))
       return slotKeys.has(key) && DEMO_WORDS.test(textOf(node)) ? setText(node, '') : node
     })
     return { ...page, id: crypto.randomUUID(), repeat: null, children: fill(page.children) }
@@ -205,11 +220,12 @@ export function ownerText(doc: DesignDoc, owner: FillOwner): DesignDoc {
     if (node.type === 'group') return { ...node, children: swap(node.children) }
     if (node.type !== 'text') return node
     // The brand name over two paragraphs, which no single run holds.
-    if (owner.brand && /^nama\nbrand$/i.test(textOf(node))) return setText(node, swapOwner(textOf(node), owner))
-    return { ...node, content: node.content.map(paragraph => ({ ...paragraph, runs: paragraph.runs.map(run => {
+    if (owner.brand && /^nama\nbrand$/i.test(textOf(node))) return shrinkToFit(setText(node, swapOwner(textOf(node), owner)))
+    const swapped = { ...node, content: node.content.map(paragraph => ({ ...paragraph, runs: paragraph.runs.map(run => {
       const text = swapOwner(run.text, owner)
       return text === run.text ? run : { ...run, text }
     }) })) }
+    return textOf(swapped) === textOf(node) ? node : shrinkToFit(swapped)
   })
   return { ...doc, pages: doc.pages.map(page => ({ ...page, children: swap(page.children) })) }
 }

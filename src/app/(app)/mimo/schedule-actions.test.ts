@@ -14,10 +14,12 @@ import { getMessage, getSession } from '@/lib/chat'
 import { commitMimoSchedule, readScheduleItem, scheduleIdeaJob } from '@/lib/chat-schedule'
 import { enqueueContentJob, getContentJob } from '@/lib/content-jobs'
 import { getAccountIdea } from '@/lib/ideas'
+import { instagramLoginMessage } from '@/lib/instagram-login'
 import { listTakenTimes } from '@/lib/schedule'
 import { makeScheduleImagesAction, scheduleFromMimoAction } from './schedule-actions'
 
-vi.mock('@/lib/auth', () => ({ requireAccount: async () => ({ userId: 'owner', accountId: 'account' }) }))
+const account = vi.hoisted(() => ({ id: 'account' }))
+vi.mock('@/lib/auth', () => ({ requireAccount: async () => ({ userId: 'owner', accountId: account.id }) }))
 vi.mock('next/cache', () => ({ refresh: vi.fn() }))
 vi.mock('@/lib/ai', () => ({ remainingCredits: vi.fn(), aiErrorMessage: () => 'AI gagal.' }))
 vi.mock('@/lib/chat', () => ({ getMessage: vi.fn(), getSession: vi.fn() }))
@@ -137,4 +139,10 @@ describe('images before scheduling', () => {
     expect(await makeScheduleImagesAction(SESSION, MESSAGE, CARD, IDEA)).toContain('Kuota')
     expect(enqueueContentJob).not.toHaveBeenCalled()
   })
+})
+
+it('asks for the Instagram login before making images in a placeholder account', async () => {
+  account.id = 'pra-owner'
+  await expect(makeScheduleImagesAction(SESSION, MESSAGE, CARD, IDEA).finally(() => { account.id = 'account' })).resolves.toBe(instagramLoginMessage('id'))
+  expect(enqueueContentJob).not.toHaveBeenCalled()
 })
