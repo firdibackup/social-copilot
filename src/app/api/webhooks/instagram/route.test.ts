@@ -40,6 +40,11 @@ const entry = (account: string, mid: string, extra: Record<string, unknown> = {}
 
 const message = (mid: string, extra: Record<string, unknown> = {}) => ({ object: 'instagram', entry: [entry(ACCOUNT, mid, extra)] })
 
+/** What the webhook left for after its answer. */
+async function runAfter() {
+  for (const [task] of vi.mocked(after).mock.calls) if (typeof task === 'function') await task()
+}
+
 beforeEach(() => {
   vi.resetAllMocks()
   vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -229,8 +234,7 @@ describe('POST /api/webhooks/instagram', () => {
       sentAt: new Date(1792130401000),
     })
     expect(runAutoDm).not.toHaveBeenCalled()
-    const task = vi.mocked(after).mock.calls[0][0]
-    if (typeof task === 'function') await task()
+    await runAfter()
     expect(runAutoDm).toHaveBeenCalledWith(USER, ACCOUNT, [
       { kind: 'dm', message: expect.objectContaining({ mid: 'm1', text: 'MAU' }) },
       { kind: 'postback', postback: expect.objectContaining({ mid: 'p1', payload: 'autodm:rule' }) },
@@ -248,7 +252,8 @@ describe('POST /api/webhooks/instagram', () => {
     echo.entry[0].messaging[0].recipient = { id: CUSTOMER }
     expect((await webhook(echo)).status).toBe(200)
 
-    expect(after).not.toHaveBeenCalled()
+    await runAfter()
+    expect(vi.mocked(runAutoDm).mock.calls.map(([, , triggers]) => triggers)).toEqual([[], []])
   })
 
   it('answers a tap it stored first, and leaves one the worker stored first to the worker', async () => {
@@ -262,10 +267,24 @@ describe('POST /api/webhooks/instagram', () => {
     vi.mocked(recordMessage).mockResolvedValueOnce(true).mockResolvedValueOnce(false)
 
     expect((await webhook(tap)).status).toBe(200)
-    expect(after).toHaveBeenCalledTimes(1)
-
     expect((await webhook(tap)).status).toBe(200)
-    expect(after).toHaveBeenCalledTimes(1)
+
+    await runAfter()
+    expect(vi.mocked(runAutoDm).mock.calls.map(([, , triggers]) => triggers.length)).toEqual([1, 0])
+  })
+
+  it('still answers what it stored when a later message fails to store', async () => {
+    const body = message('m1')
+    body.entry[0].messaging.push({ ...body.entry[0].messaging[0], message: { ...body.entry[0].messaging[0].message, mid: 'm2' } })
+    vi.mocked(recordMessage).mockResolvedValueOnce(true).mockRejectedValueOnce(new Error('database mati'))
+
+    // Meta sends it all again, and then m1 is no longer new.
+    expect((await webhook(body)).status).toBe(500)
+
+    await runAfter()
+    expect(runAutoDm).toHaveBeenCalledExactlyOnceWith(USER, ACCOUNT, [
+      { kind: 'dm', message: expect.objectContaining({ mid: 'm1' }) },
+    ])
   })
 
   it('stores no comments for a DM-only payload', async () => {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   EMPTY_RULE,
+  keywordRule,
   matchesText,
   needsFollowCheck,
   nextDm,
@@ -72,25 +73,50 @@ describe('pickRule', () => {
   const any = rule({ id: 'any', scope: 'one', mediaId: '111', matchAny: true })
 
   it('prefers a rule of the post over one of every post, and keywords over any comment', () => {
-    expect(pickRule([all, any, one], { source: 'comment', mediaId: '111', text: 'MAU' })?.id).toBe('one')
-    expect(pickRule([all, any], { source: 'comment', mediaId: '111', text: 'MAU' })?.id).toBe('any')
-    expect(pickRule([all, any], { source: 'comment', mediaId: '111', text: 'bagus' })?.id).toBe('any')
+    expect(pickRule([all, any, one], { mediaId: '111', text: 'MAU' })?.id).toBe('one')
+    expect(pickRule([all, any], { mediaId: '111', text: 'MAU' })?.id).toBe('any')
+    expect(pickRule([all, any], { mediaId: '111', text: 'bagus' })?.id).toBe('any')
   })
 
   it('ignores rules of another post', () => {
-    expect(pickRule([one], { source: 'comment', mediaId: '222', text: 'MAU' })).toBeNull()
-    expect(pickRule([all, one], { source: 'comment', mediaId: '222', text: 'MAU' })?.id).toBe('all')
+    expect(pickRule([one], { mediaId: '222', text: 'MAU' })).toBeNull()
+    expect(pickRule([all, one], { mediaId: '222', text: 'MAU' })?.id).toBe('all')
   })
 
   it('takes the older rule when two equal ones match', () => {
     const older = rule({ id: 'older', createdAt: new Date('2026-10-01T00:00:00Z') })
-    expect(pickRule([all, older], { source: 'comment', mediaId: '111', text: 'MAU' })?.id).toBe('older')
+    expect(pickRule([all, older], { mediaId: '111', text: 'MAU' })?.id).toBe('older')
+  })
+})
+
+describe('keywordRule', () => {
+  const now = new Date('2026-12-19T10:00:00Z')
+  const run = (step: RunStep, hoursAgo = 1): PersonRun => {
+    const date = new Date(now.getTime() - hoursAgo * 60 * 60 * 1000)
+    return { step, buttons: [], createdAt: date, updatedAt: date }
+  }
+  const closed = rule({ id: 'closed', keywords: ['MAU'] })
+  const open = rule({ id: 'open', keywords: ['MAU'], dmTrigger: true, scope: 'one', mediaId: '111' })
+  const picked = (rules: AutoDmRule[], runs: Record<string, PersonRun>, text = 'MAU') =>
+    keywordRule(rules, new Map(Object.entries(runs)), text, now)?.id
+
+  it('answers a new person only with rules that opted in', () => {
+    expect(picked([closed], {})).toBeUndefined()
+    expect(picked([closed, open], {})).toBe('open')
   })
 
-  it('answers DMs only with rules that opted in', () => {
-    expect(pickRule([all], { source: 'dm', mediaId: null, text: 'MAU' })).toBeNull()
-    const dm = rule({ id: 'dm', dmTrigger: true, scope: 'one', mediaId: '111' })
-    expect(pickRule([all, dm], { source: 'dm', mediaId: null, text: 'MAU' })?.id).toBe('dm')
+  it('goes on with an unfinished flow of a rule that did not opt in, until it is finished or a day old', () => {
+    for (const step of ['started', 'opener_sent', 'follow_requested', 'failed'] as const) {
+      expect(picked([closed], { closed: run(step) })).toBe('closed')
+      expect(picked([closed], { closed: run(step) }, 'halo')).toBeUndefined()
+      expect(picked([closed], { closed: run(step, 25) })).toBeUndefined()
+    }
+    expect(picked([closed], { closed: run('main_sent') })).toBeUndefined()
+  })
+
+  it('puts the unfinished flow before another rule with the same keyword', () => {
+    expect(picked([open, closed], { closed: run('follow_requested') })).toBe('closed')
+    expect(picked([open, closed], { closed: run('main_sent') })).toBe('open')
   })
 })
 

@@ -156,7 +156,7 @@ export async function pollComments(userId: string): Promise<void> {
       await markNeedsReconnect(userId)
       return
     }
-    await delayCommentPoll(userId)
+    await delayCommentPoll(userId, error)
     throw error
   }
 }

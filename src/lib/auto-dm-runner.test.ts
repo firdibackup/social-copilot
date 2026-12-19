@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { claimAnswer, claimRun, finishAnswer, listPersonRuns, listRules } from './auto-dm'
 import { EMPTY_RULE, type AutoDmRule } from './auto-dm-rules'
 import { runAutoDm, type AutoDmTrigger } from './auto-dm-runner'
@@ -243,6 +243,40 @@ describe('a button tap', () => {
     await runAutoDm(USER, ACCOUNT, [tap, other])
 
     expect(sendAutoDm).not.toHaveBeenCalled()
+  })
+})
+
+describe('when Instagram does not take the DM', () => {
+  beforeEach(() => void vi.useFakeTimers({ toFake: ['setTimeout'] }))
+  afterEach(() => void vi.useRealTimers())
+  const keyword = { ...dm('MAU') }
+  const run = async (trigger: AutoDmTrigger) => {
+    vi.mocked(listRules).mockResolvedValue([rule({ dmTrigger: true })])
+    const done = runAutoDm(USER, ACCOUNT, [trigger])
+    await vi.runAllTimersAsync()
+    await done
+  }
+
+  it.each([
+    ['comment', comment()],
+    ['keyword', keyword],
+    ['tap', tap],
+  ])('tries a %s once more after "too many requests", which surely sent nothing', async (_kind, trigger) => {
+    vi.mocked(sendAutoDm).mockRejectedValueOnce(new InstagramApiError('Terlalu banyak permintaan', 613, 400))
+    await run(trigger)
+    expect(sendAutoDm).toHaveBeenCalledTimes(2)
+    expect(finishAnswer).toHaveBeenCalledExactlyOnceWith(USER, 'run-1', expect.objectContaining({ error: null, sent: expect.anything() }))
+  })
+
+  it.each([
+    ['comment', comment()],
+    ['keyword', keyword],
+    ['tap', tap],
+  ])('never repeats a %s after a timeout: the DM may have gone out', async (_kind, trigger) => {
+    vi.mocked(sendAutoDm).mockRejectedValue(new InstagramApiError('Instagram tidak menjawab', null, 0))
+    await run(trigger)
+    expect(sendAutoDm).toHaveBeenCalledTimes(1)
+    expect(finishAnswer).toHaveBeenCalledExactlyOnceWith(USER, 'run-1', expect.objectContaining({ step: 'failed', sent: null }))
   })
 })
 

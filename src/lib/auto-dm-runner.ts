@@ -1,7 +1,7 @@
 import 'server-only'
 import { claimAnswer, claimRun, finishAnswer, listPersonRuns, listRules, type AnswerClaim, type AnswerResult } from './auto-dm'
 import {
-  answersKeyword,
+  keywordRule,
   needsFollowCheck,
   nextDm,
   pickRule,
@@ -34,6 +34,7 @@ export const AUTO_DM_FRESH_MS = 10 * 60 * 1000
 /** Taps this soon after a follow check began are the same burst: nobody opens the profile, follows and taps again faster. */
 const BURST_MS = 3000
 const FOLLOW_RETRY_MS = 1000
+const SEND_RETRY_MS = 3000
 
 const RECONNECT = 'Token Instagram kedaluwarsa atau dicabut. Hubungkan ulang di Pengaturan.'
 
@@ -58,6 +59,25 @@ async function keep(write: () => Promise<unknown>): Promise<void> {
   }
 }
 
+/**
+ * Sends a DM, once more when Instagram turned it down for being too busy. Only then is it sure that nothing went out:
+ * after a timeout the person may have it already, and a second one would be a duplicate.
+ */
+async function send(
+  account: PublishingAccount,
+  recipient: Parameters<typeof sendAutoDm>[2],
+  message: OutgoingDm,
+): ReturnType<typeof sendAutoDm> {
+  const attempt = () => sendAutoDm(account.accessToken, account.instagramUserId, recipient, message)
+  try {
+    return await attempt()
+  } catch (error) {
+    if (!(error instanceof InstagramApiError) || !error.isRateLimited) throw error
+  }
+  await new Promise((resolve) => setTimeout(resolve, SEND_RETRY_MS))
+  return attempt()
+}
+
 /** A public reply under the comment's thread. Returns why it failed, without stopping the DM. */
 async function replyPublicly(
   userId: string,
@@ -80,7 +100,7 @@ async function replyPublicly(
 
 async function onComment(userId: string, accountId: string, rules: AutoDmRule[], comment: CommentInput): Promise<void> {
   if (comment.isFromOwner) return
-  const rule = pickRule(rules, { source: 'comment', mediaId: comment.mediaId, text: comment.text })
+  const rule = pickRule(rules, { mediaId: comment.mediaId, text: comment.text })
   if (!rule) return
   const runId = await claimRun(userId, rule.id, {
     source: 'comment',
@@ -101,7 +121,7 @@ async function onComment(userId: string, accountId: string, rules: AutoDmRule[],
         ? await fetchFollowsBusiness(account.accessToken, comment.fromId).catch(() => null)
         : null
     const planned = nextDm(rule, account.username, { kind: 'keyword', step: 'started', follows })
-    const sent = await sendAutoDm(account.accessToken, account.instagramUserId, { comment_id: comment.id }, planned.message)
+    const sent = await send(account, { comment_id: comment.id }, planned.message)
     await keep(() => recordPrivateReply(userId, { commentId: comment.id, username: comment.username }, sent, planned.message.text))
     result = {
       step: planned.step,
@@ -138,8 +158,8 @@ async function onDm(
     return answerPerson(userId, tapped.rule, { kind: 'tap', mid, igsid, username: null, text, sentAt })
   }
   if (ownerAnswered) return
-  const rule = pickRule(rules, { source: 'dm', mediaId: null, text })
-  if (!rule || !answersKeyword(rule, runs.get(rule.id), text, now)) return
+  const rule = keywordRule(rules, runs, text, now)
+  if (!rule) return
   const username = (await getConversation(userId, accountId, igsid))?.username ?? null
   await answerPerson(userId, rule, { kind: 'keyword', mid, igsid, username, text, sentAt })
 }
@@ -183,7 +203,7 @@ async function sendNext(
       ? await readFollows(userId, account.accessToken, igsid)
       : { follows: null, error: null, checkedAt: Date.now() }
     const planned = nextDm(rule, account.username, { kind, step, follows })
-    const sent = await sendAutoDm(account.accessToken, account.instagramUserId, { id: igsid }, planned.message)
+    const sent = await send(account, { id: igsid }, planned.message)
     const sentAt = Date.now()
     await recordSent(userId, igsid, sent.messageId, planned.message.text)
     const answeredThrough = () => {
@@ -238,7 +258,7 @@ function answer(userId: string, accountId: string, rules: AutoDmRule[], trigger:
  * Meta, so it never throws: a failed step lands on its run, anything else in the log.
  */
 export async function runAutoDm(userId: string, accountId: string, triggers: readonly AutoDmTrigger[]): Promise<void> {
-  if (!DM_APPROVED) return
+  if (!DM_APPROVED || triggers.length === 0) return
   let rules: AutoDmRule[]
   try {
     rules = await listRules(userId, accountId, true)

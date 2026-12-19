@@ -232,14 +232,19 @@ export async function claimRun(userId: string, ruleId: string, claim: RunClaim):
   return typeof id === 'string' ? id : null
 }
 
-/** Where each rule stands with the person of this conversation: their newest run per rule. */
+/**
+ * Where each rule stands with the person of this conversation: their newest run per rule. A comment whose first DM
+ * didn't go out has no conversation yet, only the person (`person_id`, the same id).
+ */
 export async function listPersonRuns(userId: string, igsid: string): Promise<Map<string, PersonRun>> {
+  // The id goes into a filter expression.
+  if (!/^\d+$/.test(igsid)) return new Map()
   const rows = unwrap(
     await db()
       .from('auto_dm_runs')
       .select('rule_id, step, buttons, created_at, updated_at')
       .eq('user_id', userId)
-      .eq('igsid', igsid)
+      .or(`igsid.eq.${igsid},person_id.eq.${igsid}`)
       .order('created_at', { ascending: true }),
   ) as { rule_id: string; step: RunStep; buttons: string[]; created_at: string; updated_at: string }[]
   // Oldest first, so the newest run of a rule is the one that stays.

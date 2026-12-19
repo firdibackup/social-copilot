@@ -32,6 +32,7 @@ const INVALID_TOKEN_CODE = 190
  * through a minute later (2026-10-30).
  */
 const TRANSIENT_CODES = new Set([-2, 1, 2, 4, 17, 32, 341, 368, 613, 9004])
+const RATE_LIMIT_CODES = new Set([4, 17, 32, 613, 80002])
 const USERNAME = /^[a-z0-9._]{1,30}$/
 /** First path segments of instagram.com links that are not profiles. */
 const NOT_PROFILES = new Set(['p', 'reel', 'reels', 'tv', 'explore', 'stories', 'accounts', 'direct'])
@@ -83,6 +84,11 @@ export class InstagramApiError extends Error {
   /** Expired, revoked or otherwise unusable token: the owner must reconnect. */
   get isInvalidToken(): boolean {
     return this.code === INVALID_TOKEN_CODE
+  }
+
+  /** Too many requests: Instagram turned this one down without doing anything. */
+  get isRateLimited(): boolean {
+    return this.status === 429 || (this.code !== null && RATE_LIMIT_CODES.has(this.code))
   }
 
   /** Network failures (status 0), server errors and throttling. Anything else is a rejection. */

@@ -1,25 +1,44 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { listAutoDmMids } from './auto-dm'
+import { runAutoDm } from './auto-dm-runner'
+import { getCurrentPeriod } from './billing'
 import {
   claimWebhookSubscription,
+  delayDmPoll,
+  getPublishingAccount,
   getValidAccessToken,
   markWebhooksSubscribed,
 } from './connection'
-import { markProfileTried, saveProfile, type Conversation } from './dm'
-import { dmTriggers, ensureWebhookSubscription, freshMessages, newMessages, profilesToRead, readProfiles } from './inbox-sync'
-import { fetchCustomerProfile, subscribeToWebhooks } from './instagram'
+import { listConversations, listStoredMids, markProfileTried, recordMessage, saveProfile, type Conversation } from './dm'
+import { dmTriggers, ensureWebhookSubscription, freshMessages, newMessages, pollDms, profilesToRead, readProfiles } from './inbox-sync'
+import { fetchCustomerProfile, listInstagramConversations, subscribeToWebhooks } from './instagram'
 
 vi.mock('./connection', () => ({
   claimWebhookSubscription: vi.fn(),
+  delayDmPoll: vi.fn(),
+  getPublishingAccount: vi.fn(),
   getValidAccessToken: vi.fn(),
   markNeedsReconnect: vi.fn(),
   markWebhooksSubscribed: vi.fn(),
   NeedsReconnectError: class NeedsReconnectError extends Error {},
 }))
 vi.mock('./auto-dm', () => ({ listAutoDmMids: vi.fn() }))
-vi.mock('./dm', () => ({ markProfileTried: vi.fn(), saveProfile: vi.fn() }))
+vi.mock('./auto-dm-runner', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./auto-dm-runner')>()),
+  runAutoDm: vi.fn(),
+}))
+vi.mock('./billing', () => ({ getCurrentPeriod: vi.fn() }))
+vi.mock('./dm', () => ({
+  listConversations: vi.fn(),
+  listStoredMids: vi.fn(),
+  markProfileTried: vi.fn(),
+  recordMessage: vi.fn(),
+  saveProfile: vi.fn(),
+}))
 vi.mock('./instagram', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./instagram')>()),
   fetchCustomerProfile: vi.fn(),
+  listInstagramConversations: vi.fn(),
   subscribeToWebhooks: vi.fn(),
 }))
 
@@ -141,5 +160,37 @@ describe('what the pull hands to Auto DM', () => {
     const messages = [message('sesudah', 1), message('balasan', 2, false), message('sebelum', 3)]
     expect(answered([], ...messages)).toEqual([['sesudah', false], ['sebelum', true]])
     expect(answered(['balasan'], ...messages)).toEqual([['sesudah', false], ['sebelum', false]])
+  })
+})
+
+describe('pollDms', () => {
+  it('answers what was stored when another message fails to store, and then looks at more conversations', async () => {
+    const message = (mid: string, igsid: string) => ({ mid, igsid, fromCustomer: true, text: 'MAU', sentAt: new Date() })
+    vi.mocked(getPublishingAccount).mockResolvedValue({ accessToken: 'token', instagramUserId: '1784', username: 'toko' })
+    vi.mocked(listInstagramConversations).mockResolvedValue([
+      { igsid: '1', messages: [message('gagal', '1')] },
+      { igsid: '2', messages: [message('tersimpan', '2')] },
+    ] as never)
+    vi.mocked(listStoredMids).mockResolvedValue(new Set())
+    vi.mocked(listAutoDmMids).mockResolvedValue(new Set())
+    vi.mocked(listConversations).mockResolvedValue([])
+    vi.mocked(getCurrentPeriod).mockResolvedValue({} as never)
+    const failure = new Error('database mati')
+    vi.mocked(recordMessage).mockImplementation(async (_user, { mid }) => {
+      if (mid === 'gagal') throw failure
+      return true
+    })
+
+    await expect(pollDms({ userId: 'user-1', watched: false })).rejects.toThrow(failure)
+
+    expect(vi.mocked(runAutoDm).mock.calls[0][2]).toEqual([
+      { kind: 'dm', message: expect.objectContaining({ mid: 'tersimpan' }), ownerAnswered: false },
+    ])
+    expect(delayDmPoll).toHaveBeenCalledWith('user-1', failure)
+
+    vi.mocked(recordMessage).mockResolvedValue(true)
+    await pollDms({ userId: 'user-1', watched: false })
+    await pollDms({ userId: 'user-1', watched: false })
+    expect(vi.mocked(listInstagramConversations).mock.calls.map((args) => args[2])).toEqual([5, 25, 5])
   })
 })

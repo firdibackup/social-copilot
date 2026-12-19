@@ -1,5 +1,6 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { claimOrphanRows, disconnectInstagram, draftScheduledPosts, shouldRefreshToken } from './connection'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { claimOrphanRows, delayCommentPoll, delayDmPoll, disconnectInstagram, draftScheduledPosts, shouldRefreshToken } from './connection'
+import { InstagramApiError } from './instagram'
 import { db } from './supabase'
 
 vi.mock('./supabase', async (importOriginal) => ({
@@ -23,6 +24,24 @@ describe('shouldRefreshToken', () => {
 
   it('keeps a token with more than 7 days left', () => {
     expect(shouldRefreshToken(hoursAgo(48), daysFromNow(30), NOW)).toBe(false)
+  })
+})
+
+describe('delayDmPoll and delayCommentPoll', () => {
+  const update = vi.fn()
+  beforeEach(() => {
+    vi.useFakeTimers({ now: NOW })
+    update.mockReset().mockReturnValue({ eq: async () => ({ data: null, error: null }) })
+    vi.mocked(db).mockReturnValue({ from: () => ({ update }) } as never)
+  })
+  afterEach(() => void vi.useRealTimers())
+
+  it('looks again within seconds after one error, and after a minute when Instagram is too busy', async () => {
+    await delayDmPoll('user-1', new InstagramApiError('Instagram tidak menjawab', null, 0))
+    await delayCommentPoll('user-1', new InstagramApiError('Terlalu banyak permintaan', 4, 400))
+
+    expect(update).toHaveBeenNthCalledWith(1, { dms_polled_at: '2026-10-14T00:00:05.000Z' })
+    expect(update).toHaveBeenNthCalledWith(2, { comments_polled_at: '2026-10-14T00:01:00.000Z' })
   })
 })
 

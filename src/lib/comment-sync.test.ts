@@ -56,6 +56,6 @@ it('waits longer before the next look when Instagram limits the calls', async ()
 
   await expect(pollComments('user-1')).rejects.toThrow('Terlalu banyak permintaan')
 
-  expect(delayCommentPoll).toHaveBeenCalledWith('user-1')
+  expect(delayCommentPoll).toHaveBeenCalledWith('user-1', expect.objectContaining({ isRateLimited: true }))
   expect(runAutoDm).not.toHaveBeenCalled()
 })

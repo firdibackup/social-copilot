@@ -25,8 +25,8 @@ export const PERSON_COOLDOWN_HOURS = 24
 export const DEFAULT_NOT_FOLLOW_TEXT =
   'Kayaknya kamu belum follow @{akun} nih. Follow dulu ya, habis itu tekan tombolnya lagi 😊'
 /** Instagram didn't say whether they follow: never claims they don't. */
-const FOLLOW_UNREADABLE_TEXT = 'Sebentar ya, status follow kamu belum kebaca. Coba tekan tombolnya sekali lagi 🙏'
-const PROFILE_BUTTON = 'Buka profil'
+export const FOLLOW_UNREADABLE_TEXT = 'Sebentar ya, status follow kamu belum kebaca. Coba tekan tombolnya sekali lagi 🙏'
+export const PROFILE_BUTTON = 'Buka profil'
 export const EXAMPLE_KEYWORDS = ['MAU', 'LINK', 'HARGA'] as const
 
 const PAYLOAD_PREFIX = 'autodm:'
@@ -123,9 +123,8 @@ export interface PlannedDm {
   message: OutgoingDm
 }
 
-export interface RuleTrigger {
-  source: 'comment' | 'dm'
-  /** The post commented on; null for a DM. */
+export interface CommentTrigger {
+  /** The post commented on; null when Instagram doesn't say. */
   mediaId: string | null
   text: string
 }
@@ -145,15 +144,14 @@ export function matchesText(rule: Pick<AutoDmRuleInput, 'matchAny' | 'keywords' 
 /** Rank of a rule when several match: its post's rule before every post's, keywords before any comment. */
 const rank = (rule: AutoDmRule) => (rule.mediaId === null ? 2 : 0) + (rule.matchAny ? 1 : 0)
 
-/** The one rule a comment or DM sets off, or null. Expects the account's active rules. */
-export function pickRule<T extends AutoDmRule>(rules: readonly T[], trigger: RuleTrigger): T | null {
+const byRank = (a: AutoDmRule, b: AutoDmRule) => rank(a) - rank(b) || a.createdAt.getTime() - b.createdAt.getTime()
+
+/** The one rule a comment sets off, or null. Expects the account's active rules. */
+export function pickRule<T extends AutoDmRule>(rules: readonly T[], trigger: CommentTrigger): T | null {
   const candidates = rules.filter(
-    (rule) =>
-      (trigger.source === 'dm' ? rule.dmTrigger : rule.mediaId === null || rule.mediaId === trigger.mediaId) &&
-      matchesText(rule, trigger.text),
+    (rule) => (rule.mediaId === null || rule.mediaId === trigger.mediaId) && matchesText(rule, trigger.text),
   )
-  const sorted = candidates.toSorted((a, b) => rank(a) - rank(b) || a.createdAt.getTime() - b.createdAt.getTime())
-  return sorted[0] ?? null
+  return candidates.toSorted(byRank)[0] ?? null
 }
 
 const isHttpsUrl = (value: string) => {
@@ -392,7 +390,7 @@ export function tappedRule(
  * goes on; a finished one only for the keyword by itself ("MAU", "mau dong kak"), so "mau tanya ongkir" stays a chat
  * with the owner. "Kata apa pun" matches every message, so it answers a person once a day.
  */
-export function answersKeyword(rule: AutoDmRule, run: PersonRun | undefined, text: string, now: Date): boolean {
+function answersKeyword(rule: AutoDmRule, run: PersonRun | undefined, text: string, now: Date): boolean {
   if (!run || !isRecent(run.createdAt, now)) return true
   if (rule.matchAny) return false
   if (run.step !== 'main_sent') return true
@@ -401,6 +399,26 @@ export function answersKeyword(rule: AutoDmRule, run: PersonRun | undefined, tex
     const typed = plainWords(keyword)
     return words === typed || (words.startsWith(`${typed} `) && FILLER.test(words.slice(typed.length)))
   })
+}
+
+/**
+ * The one rule that answers a DM with its keyword, or null. A flow this person hasn't finished today goes first and
+ * goes on even when the rule's "Juga balas kalau ada yang DM kata kuncinya" (`dmTrigger`) is off.
+ */
+export function keywordRule(
+  rules: readonly AutoDmRule[],
+  runs: ReadonlyMap<string, PersonRun>,
+  text: string,
+  now: Date,
+): AutoDmRule | null {
+  const isWaiting = (rule: AutoDmRule) => {
+    const run = runs.get(rule.id)
+    return run !== undefined && !rule.matchAny && run.step !== 'main_sent' && isRecent(run.createdAt, now)
+  }
+  const [rule] = rules
+    .filter((candidate) => (candidate.dmTrigger || isWaiting(candidate)) && matchesText(candidate, text))
+    .toSorted((a, b) => Number(isWaiting(b)) - Number(isWaiting(a)) || byRank(a, b))
+  return rule && answersKeyword(rule, runs.get(rule.id), text, now) ? rule : null
 }
 
 /** One public reply variation, picked at random so replies don't read like a bot. */

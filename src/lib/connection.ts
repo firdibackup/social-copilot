@@ -233,9 +233,15 @@ export async function claimDmPoll(): Promise<DmPoll | null> {
   return rows.length > 0 ? { userId: rows[0].user_id, watched: rows[0].watched } : null
 }
 
-/** Instagram refused: this connection's next look waits a minute more, also while its owner watches. */
-export async function delayDmPoll(userId: string): Promise<void> {
-  const later = new Date(Date.now() + 60_000).toISOString()
+/** When to look again after a failed look: soon, as someone may wait for their answer, unless Instagram is too busy. */
+function nextLook(error: unknown): string {
+  const isRateLimited = error instanceof InstagramApiError && error.isRateLimited
+  return new Date(Date.now() + (isRateLimited ? 60_000 : 5_000)).toISOString()
+}
+
+/** The look failed: this connection's next one waits, also while its owner watches. */
+export async function delayDmPoll(userId: string, error: unknown): Promise<void> {
+  const later = nextLook(error)
   unwrap(await db().from('instagram_connections').update({ dms_polled_at: later }).eq('user_id', userId))
 }
 
@@ -245,8 +251,8 @@ export async function claimCommentPoll(): Promise<string | null> {
 }
 
 /** As delayDmPoll, for the look at comments. */
-export async function delayCommentPoll(userId: string): Promise<void> {
-  const later = new Date(Date.now() + 60_000).toISOString()
+export async function delayCommentPoll(userId: string, error: unknown): Promise<void> {
+  const later = nextLook(error)
   unwrap(await db().from('instagram_connections').update({ comments_polled_at: later }).eq('user_id', userId))
 }
 

@@ -13,7 +13,6 @@ const CONCURRENCY = 3
 /** Waits before the 2nd and 3rd try of a post after a transient Graph error. */
 const RETRY_DELAYS_MS = [2_000, 8_000]
 /** Graph's throttling codes, 80002 being Instagram's per-account limit: once hit, the rest of the sync waits. */
-const RATE_LIMIT_CODES = new Set([4, 17, 32, 613, 80002])
 const ERROR_MAX_LENGTH = 200
 const THROTTLED = 'Instagram membatasi permintaan untuk sementara. Coba Refresh lagi nanti.'
 const UNAVAILABLE = 'Instagram sedang bermasalah. Coba Refresh lagi nanti.'
@@ -33,7 +32,7 @@ export interface SyncResult {
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 const isRateLimit = (error: unknown) =>
-  error instanceof InstagramApiError && error.code !== null && RATE_LIMIT_CODES.has(error.code)
+  error instanceof InstagramApiError && error.isRateLimited
 
 /**
  * Shared by the posts of one sync: after a rate limit, or a post that ran out of retries, the rest fail with this

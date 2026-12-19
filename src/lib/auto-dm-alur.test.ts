@@ -3,14 +3,14 @@ import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { promisify } from 'node:util'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { AnswerClaim, AnswerResult } from './auto-dm'
 import { DEFAULT_NOT_FOLLOW_TEXT, EMPTY_RULE, type AutoDmRule, type OutgoingDm, type PersonRun, type RunStep } from './auto-dm-rules'
+import { claimRun, type AnswerClaim, type AnswerResult, type RunClaim } from './auto-dm'
 import { runAutoDm } from './auto-dm-runner'
 import { fetchFollowsBusiness, InstagramApiError, sendAutoDm } from './instagram'
 
 /**
  * Whole Auto DM conversations, as a customer sees them. The runs live in memory by default, in a copy of what the
- * migration's two functions do. AUTO_DM_TEST_DB=<url of an empty, throwaway Postgres> runs the same conversations
+ * migration's functions do. AUTO_DM_TEST_DB=<url of an empty, throwaway Postgres> runs the same conversations
  * against the real SQL.
  */
 const TEST_DB = process.env.AUTO_DM_TEST_DB
@@ -18,7 +18,9 @@ const TEST_DB = process.env.AUTO_DM_TEST_DB
 interface StoredRun extends PersonRun {
   id: string
   ruleId: string
-  igsid: string
+  trigger: string
+  person: string | null
+  igsid: string | null
   error: string | null
   mids: string[]
   answering: boolean
@@ -31,21 +33,38 @@ const { state } = vi.hoisted(() => ({
 }))
 const runs = state.runs as StoredRun[]
 
+const HOUR_MS = 60 * 60 * 1000
+const newRun = (ruleId: string, trigger: string, person: string | null): StoredRun => {
+  const now = new Date()
+  return {
+    id: randomUUID(), ruleId, trigger, person, igsid: null, step: 'started', error: null, buttons: [], mids: [],
+    createdAt: now, updatedAt: now, answering: false, through: 0, pending: 0,
+  }
+}
+
 const memory = {
+  async claimRun(_user: string, ruleId: string, claim: RunClaim) {
+    const isLocked = runs.some((run) => {
+      const age = Date.now() - run.createdAt.getTime()
+      const isStuck = run.step === 'started' && age > 5 * 60 * 1000
+      return run.ruleId === ruleId && run.person === claim.personId && age < 24 * HOUR_MS && run.step !== 'failed' && !isStuck
+    })
+    if (isLocked || runs.some((run) => run.trigger === claim.triggerId)) return null
+    const run = newRun(ruleId, claim.triggerId, claim.personId)
+    runs.push(run)
+    return run.id
+  },
   async claimAnswer(_user: string, ruleId: string, claim: AnswerClaim) {
     const isTap = claim.kind === 'tap'
     const run = runs.findLast(
       (candidate) =>
         candidate.ruleId === ruleId &&
-        candidate.igsid === claim.igsid &&
-        (isTap || Date.now() - candidate.createdAt.getTime() < 24 * 60 * 60 * 1000),
+        [candidate.igsid, candidate.person].includes(claim.igsid) &&
+        (isTap || Date.now() - candidate.createdAt.getTime() < 24 * HOUR_MS),
     )
     if (!run) {
-      const now = new Date()
-      const started: StoredRun = {
-        id: randomUUID(), ruleId, igsid: claim.igsid, step: 'started', error: null, buttons: [], mids: [],
-        createdAt: now, updatedAt: now, answering: true, through: claim.sentAt.getTime(), pending: 0,
-      }
+      const started = newRun(ruleId, claim.mid, claim.igsid)
+      Object.assign(started, { igsid: claim.igsid, answering: true, through: claim.sentAt.getTime() })
       runs.push(started)
       return { id: started.id, step: started.step }
     }
@@ -55,7 +74,7 @@ const memory = {
       if (isTap) run.pending = Math.max(run.pending, sentAt)
       return null
     }
-    Object.assign(run, { answering: true, pending: 0, through: sentAt })
+    Object.assign(run, { answering: true, pending: 0, through: sentAt, igsid: claim.igsid })
     return { id: run.id, step: run.step }
   },
   async finishAnswer(_user: string, id: string, result: AnswerResult) {
@@ -63,14 +82,14 @@ const memory = {
     if (!run) return false
     const answering = run.pending > result.through.getTime()
     Object.assign(run, {
-      step: result.step, error: result.error, updatedAt: new Date(), answering, pending: 0,
+      step: result.step, error: result.error, updatedAt: new Date(), answering, pending: 0, igsid: result.igsid ?? run.igsid,
       through: Math.max(run.through, result.through.getTime(), run.pending),
       buttons: [...new Set([...run.buttons, ...(result.sent?.buttons ?? [])])],
     })
     return answering
   },
   async listPersonRuns(_user: string, igsid: string) {
-    return new Map(runs.filter((run) => run.igsid === igsid).map((run) => [run.ruleId, { ...run }]))
+    return new Map(runs.filter((run) => [run.igsid, run.person].includes(igsid)).map((run) => [run.ruleId, { ...run }]))
   },
 }
 
@@ -88,6 +107,10 @@ const literal = (value: unknown): string => {
 const call = (name: string, ...args: unknown[]) => sql(`select to_json(r) from public.${name}(${args.map(literal).join(',')}) r`)
 
 const postgres = {
+  async claimRun(user: string, ruleId: string, { source, triggerId, personId, username, text }: RunClaim) {
+    const row = await call('claim_auto_dm_run', user, ruleId, source, triggerId, personId, username, text, 24)
+    return row ? (JSON.parse(row) as string | null) : null
+  },
   async claimAnswer(user: string, ruleId: string, claim: AnswerClaim) {
     const { kind, mid, igsid, username, text, sentAt } = claim
     const row = await call('claim_auto_dm_answer', user, ruleId, kind === 'tap', mid, igsid, username, text, sentAt, 24, 90)
@@ -101,7 +124,7 @@ const postgres = {
   },
   async listPersonRuns(user: string, igsid: string) {
     const rows = await sql(`select coalesce(json_agg(r order by created_at), '[]') from public.auto_dm_runs r
-      where user_id = ${literal(user)} and igsid = ${literal(igsid)}`)
+      where user_id = ${literal(user)} and (igsid = ${literal(igsid)} or person_id = ${literal(igsid)})`)
     return new Map(
       (JSON.parse(rows) as { rule_id: string; step: RunStep; buttons: string[]; created_at: string; updated_at: string; error: string }[]).map(
         (row) => [row.rule_id, { ...row, createdAt: new Date(row.created_at), updatedAt: new Date(row.updated_at) }],
@@ -114,7 +137,7 @@ vi.mock('./inbox-rules', async (importOriginal) => ({ ...(await importOriginal<t
 vi.mock('./auto-dm', () => {
   const store = () => (TEST_DB ? postgres : memory)
   return {
-    claimRun: vi.fn(),
+    claimRun: (...args: Parameters<typeof memory.claimRun>) => store().claimRun(...args),
     listRules: async () => state.rules,
     claimAnswer: (...args: Parameters<typeof memory.claimAnswer>) => store().claimAnswer(...args),
     finishAnswer: (...args: Parameters<typeof memory.finishAnswer>) => store().finishAnswer(...args),
@@ -172,6 +195,19 @@ const write = (text: string, sentAt = at(0), mid: string = randomUUID(), ownerAn
 const tapButton = (title: string, sentAt = at(0), mid: string = randomUUID()) => {
   arrive(sentAt)
   return runAutoDm(USER, '1784', [{ kind: 'postback', postback: { mid, igsid: customer, title, payload: `autodm:${rule.id}`, sentAt } }])
+}
+/** The customer comments. */
+const comment = (text: string, id: string = randomUUID()) =>
+  runAutoDm(USER, '1784', [
+    {
+      kind: 'comment',
+      comment: { id, mediaId: '111', parentId: null, fromId: customer, username: 'rani', text, createdAt: new Date(), isHidden: false, isFromOwner: false },
+    },
+  ])
+/** The last run began this much longer ago. */
+async function age(minutes: number) {
+  if (TEST_DB) await sql(`update public.auto_dm_runs set created_at = created_at - interval '${minutes} minutes' where rule_id = '${rule.id}'`)
+  else for (const run of runs) run.createdAt = new Date(run.createdAt.getTime() - minutes * 60 * 1000)
 }
 const texts = () => sent.map((dm) => dm.text)
 const run = async () => (await (TEST_DB ? postgres : memory).listPersonRuns(USER, customer)).get(rule.id) as unknown as StoredRun
@@ -422,5 +458,71 @@ describe('tombol lama', () => {
     follows(false)
     await tapButton('sudah follow')
     expect(texts()).toEqual([FOLLOW])
+  })
+})
+
+describe('"Juga balas kalau ada yang DM kata kuncinya" mati', () => {
+  beforeEach(() => given({ dmTrigger: false }))
+
+  it('yang alurnya belum selesai tetap dijawab saat mengetik kata kuncinya, sesudah selesai tidak lagi', async () => {
+    follows(false, false, true, true)
+    await comment('MAU')
+    await write('MAU', at(5))
+    await write('MAU', at(10))
+    expect(texts()).toEqual([FOLLOW, FOLLOW, MAIN])
+    await write('MAU', at(15))
+    expect(texts()).toHaveLength(3)
+    await write('sudah follow', at(20))
+    expect(texts().slice(3)).toEqual([MAIN])
+  })
+
+  it('tanpa alur, atau alurnya sudah lewat 24 jam, kata kuncinya tidak dijawab; tombolnya tetap', async () => {
+    await write('MAU')
+    expect(sent).toEqual([])
+    follows(false, false)
+    await comment('MAU')
+    await age(25 * 60)
+    await write('MAU', at(5))
+    expect(texts()).toEqual([FOLLOW])
+    await write('sudah follow', at(10))
+    expect(texts()).toEqual([FOLLOW, NOT_FOLLOWING])
+  })
+})
+
+describe('komentar', () => {
+  beforeEach(() => given({ dmTrigger: false, followGate: false }))
+
+  it('yang sudah dapat DM tidak dapat lagi dalam 24 jam', async () => {
+    await comment('MAU')
+    await comment('MAU')
+    expect(texts()).toEqual([MAIN])
+  })
+
+  it('DM pertama gagal: komentar yang sama tidak diulang, komentar berikutnya dijawab', async () => {
+    vi.mocked(sendAutoDm).mockRejectedValueOnce(new InstagramApiError('Instagram tidak menjawab', null, 0))
+    await comment('MAU', 'pertama')
+    await comment('MAU', 'pertama')
+    expect(sent).toEqual([])
+    expect(await run()).toMatchObject({ step: 'failed', error: 'Instagram menolak: Instagram tidak menjawab' })
+    await comment('MAU', 'kedua')
+    expect(texts()).toEqual([MAIN])
+  })
+
+  it('DM pertama gagal: kata kunci lewat DM juga dijawab', async () => {
+    vi.mocked(sendAutoDm).mockRejectedValueOnce(new InstagramApiError('Instagram tidak menjawab', null, 0))
+    await comment('MAU')
+    await write('MAU', at(5))
+    expect(texts()).toEqual([MAIN])
+  })
+
+  it('yang macet di tengah jalan hanya menahan komentar berikutnya 5 menit', async () => {
+    await claimRun(USER, rule.id, { source: 'comment', triggerId: 'macet', personId: customer, username: 'rani', text: 'MAU' })
+    await comment('MAU', 'kedua')
+    expect(sent).toEqual([])
+    await age(6)
+    await comment('MAU', 'macet')
+    expect(sent).toEqual([])
+    await comment('MAU', 'ketiga')
+    expect(texts()).toEqual([MAIN])
   })
 })
