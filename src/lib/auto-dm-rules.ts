@@ -307,6 +307,11 @@ export function dmAfterTap(rule: AutoDmRule, follows: boolean): PlannedDm {
   return rule.followGate && !follows ? followDm(rule) : mainDm(rule)
 }
 
+/** The rules with a button of this title: in a pulled conversation a tap is only a message with the button's text. */
+export function rulesWithButton(rules: readonly AutoDmRule[], text: string): AutoDmRule[] {
+  return rules.filter((rule) => text !== '' && (text === rule.openerButton || text === rule.followButton))
+}
+
 /** One public reply variation, picked at random so replies don't read like a bot. */
 export function pickVariation(variations: readonly string[], random: () => number = Math.random): string {
   return variations[Math.min(variations.length - 1, Math.floor(random() * variations.length))]

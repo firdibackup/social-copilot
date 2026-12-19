@@ -1,6 +1,6 @@
 import 'server-only'
-import { claimRun, listRules, updateConversationRun, updateRun, type RunUpdate } from './auto-dm'
-import { dmAfterTap, firstDm, pickRule, pickVariation, ruleIdFromPayload, type AutoDmRule } from './auto-dm-rules'
+import { claimRun, isAwaitingTap, listRules, updateConversationRun, updateRun, type RunUpdate } from './auto-dm'
+import { dmAfterTap, firstDm, pickRule, pickVariation, ruleIdFromPayload, rulesWithButton, type AutoDmRule } from './auto-dm-rules'
 import { recordOwnReply, type CommentInput } from './comments'
 import { getPublishingAccount, markNeedsReconnect, NeedsReconnectError, type PublishingAccount } from './connection'
 import { getConversation, recordMessage, recordPrivateReply } from './dm'
@@ -9,11 +9,14 @@ import { describeError } from './errors'
 import { DM_APPROVED } from './inbox-rules'
 import { fetchFollowsBusiness, InstagramApiError, replyToComment, sendAutoDm } from './instagram'
 
-/** What one webhook brought that an Auto DM rule may answer: only what was stored for the first time. */
+/** What one webhook or pull brought that an Auto DM rule may answer: only what was stored for the first time. */
 export type AutoDmTrigger =
   | { kind: 'comment'; comment: CommentInput }
   | { kind: 'dm'; message: MessageEvent }
   | { kind: 'postback'; postback: PostbackEvent }
+
+/** Auto DM answers a DM or comment the worker pulled only this long after it was sent: never an old one. */
+export const AUTO_DM_FRESH_MS = 10 * 60 * 1000
 
 const RECONNECT = 'Token Instagram kedaluwarsa atau dicabut. Hubungkan ulang di Pengaturan.'
 
@@ -96,6 +99,9 @@ const recordSent = (userId: string, igsid: string, messageId: string, text: stri
 
 async function onDm(userId: string, accountId: string, rules: AutoDmRule[], message: MessageEvent): Promise<void> {
   if (!message.fromCustomer || !message.text) return
+  for (const tapped of rulesWithButton(rules, message.text)) {
+    if (await isAwaitingTap(userId, tapped.id, message.igsid)) return answerTap(userId, tapped, message.igsid)
+  }
   const rule = pickRule(rules, { source: 'dm', mediaId: null, text: message.text })
   if (!rule) return
   const conversation = await getConversation(userId, accountId, message.igsid)
@@ -120,20 +126,22 @@ async function onDm(userId: string, accountId: string, rules: AutoDmRule[], mess
 async function onPostback(userId: string, rules: AutoDmRule[], postback: PostbackEvent): Promise<void> {
   const ruleId = ruleIdFromPayload(postback.payload)
   const rule = ruleId ? rules.find((candidate) => candidate.id === ruleId) : undefined
-  if (!rule) return
+  if (rule) await answerTap(userId, rule, postback.igsid)
+}
 
+async function answerTap(userId: string, rule: AutoDmRule, igsid: string): Promise<void> {
   let update: RunUpdate
   try {
     const account = await getPublishingAccount(userId)
-    const follows = rule.followGate ? await fetchFollowsBusiness(account.accessToken, postback.igsid) : true
+    const follows = rule.followGate ? await fetchFollowsBusiness(account.accessToken, igsid) : true
     const planned = dmAfterTap(rule, follows)
-    const sent = await sendAutoDm(account.accessToken, account.instagramUserId, { id: postback.igsid }, planned.message)
-    await recordSent(userId, postback.igsid, sent.messageId, planned.message.text)
+    const sent = await sendAutoDm(account.accessToken, account.instagramUserId, { id: igsid }, planned.message)
+    await recordSent(userId, igsid, sent.messageId, planned.message.text)
     update = { step: planned.step, error: null }
   } catch (error) {
     update = { step: 'failed', error: await failureText(userId, error) }
   }
-  await updateConversationRun(userId, rule.id, postback.igsid, update)
+  await updateConversationRun(userId, rule.id, igsid, update)
 }
 
 function answer(userId: string, accountId: string, rules: AutoDmRule[], trigger: AutoDmTrigger): Promise<void> {

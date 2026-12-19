@@ -1,7 +1,6 @@
 import { createHmac } from 'node:crypto'
 import { after } from 'next/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { isAwaitingTap } from '@/lib/auto-dm'
 import { runAutoDm } from '@/lib/auto-dm-runner'
 import { getCurrentPeriod } from '@/lib/billing'
 import { markReplies, saveComments } from '@/lib/comments'
@@ -11,7 +10,6 @@ import { fetchCustomerProfile } from '@/lib/instagram'
 import { GET, POST } from './route'
 
 vi.mock('next/server', () => ({ after: vi.fn() }))
-vi.mock('@/lib/auto-dm', () => ({ isAwaitingTap: vi.fn() }))
 vi.mock('@/lib/auto-dm-runner', () => ({ runAutoDm: vi.fn() }))
 vi.mock('@/lib/billing', () => ({ getCurrentPeriod: vi.fn() }))
 vi.mock('@/lib/comments', () => ({ markReplies: vi.fn(), saveComments: vi.fn() }))
@@ -253,7 +251,7 @@ describe('POST /api/webhooks/instagram', () => {
     expect(after).not.toHaveBeenCalled()
   })
 
-  it('answers a tap the worker stored first while its rule waits for it, and no repeat after that', async () => {
+  it('answers a tap it stored first, and leaves one the worker stored first to the worker', async () => {
     const tap = message('p1')
     tap.entry[0].messaging[0] = {
       sender: { id: CUSTOMER },
@@ -261,14 +259,11 @@ describe('POST /api/webhooks/instagram', () => {
       timestamp: 1792130401000,
       postback: { mid: 'p1', title: 'Kirim linknya', payload: 'autodm:11111111-1111-4111-8111-111111111111' },
     } as never
-    vi.mocked(recordMessage).mockResolvedValue(false)
+    vi.mocked(recordMessage).mockResolvedValueOnce(true).mockResolvedValueOnce(false)
 
-    vi.mocked(isAwaitingTap).mockResolvedValueOnce(true)
     expect((await webhook(tap)).status).toBe(200)
-    expect(isAwaitingTap).toHaveBeenCalledWith(USER, '11111111-1111-4111-8111-111111111111', CUSTOMER)
     expect(after).toHaveBeenCalledTimes(1)
 
-    vi.mocked(isAwaitingTap).mockResolvedValueOnce(false)
     expect((await webhook(tap)).status).toBe(200)
     expect(after).toHaveBeenCalledTimes(1)
   })

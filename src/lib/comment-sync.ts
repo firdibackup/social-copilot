@@ -1,5 +1,7 @@
 import 'server-only'
 import { saveMediaBasics } from './analytics'
+import { listRules } from './auto-dm'
+import { AUTO_DM_FRESH_MS, runAutoDm } from './auto-dm-runner'
 import {
   claimCommentSync,
   markReplies,
@@ -8,7 +10,7 @@ import {
   saveComments,
   type CommentInput,
 } from './comments'
-import { getConnection, getPublishingAccount, NeedsReconnectError } from './connection'
+import { delayCommentPoll, getConnection, getPublishingAccount, markNeedsReconnect, NeedsReconnectError } from './connection'
 import { describeError } from './errors'
 import { COMMENT_DAYS, isOwnComment } from './inbox-rules'
 import {
@@ -16,8 +18,10 @@ import {
   InstagramApiError,
   listMediaComments,
   listMediaSince,
+  listRecentComments,
   type MediaComments,
   type OwnMedia,
+  type PostComment,
 } from './instagram'
 import { mapLimit } from './map-limit'
 
@@ -29,6 +33,11 @@ const CONCURRENCY = 3
 const MAX_POSTS = 60
 const MAX_COMMENTS_PER_POST = 200
 const DAY_MS = 24 * 60 * 60 * 1000
+// ponytail: the worker's look reads the 25 newest comments of the 50 newest posts, about a second in one request, and
+// offers Auto DM the same comment until it is 10 minutes old (its claim answers once); remember the seen ones when
+// posts get hundreds of matching comments in that time.
+const POLL_POSTS = 50
+const POLL_COMMENTS = 25
 
 /** The connection was made before Balasan read comments: the owner must reconnect once. */
 export class MissingCommentsPermissionError extends Error {
@@ -106,6 +115,48 @@ export async function syncComments(userId: string, accountId: string): Promise<C
     await releaseCommentSync(userId, accountId).catch((releaseError: unknown) =>
       console.error('[balasan] klaim tarik komentar gagal dilepas:', describeError(releaseError)),
     )
+    throw error
+  }
+}
+
+/** The comments of a post with its own rule that is older than the posts just read. A deleted post keeps its rule. */
+async function readRulePost(accessToken: string, mediaId: string): Promise<PostComment[]> {
+  try {
+    return (await listMediaComments(accessToken, mediaId, POLL_COMMENTS)).comments
+  } catch (error) {
+    if (error instanceof InstagramApiError && (error.isInvalidToken || error.isTransient)) throw error
+    return []
+  }
+}
+
+/**
+ * The worker's look at the comments of one claimed account, for when Meta's webhook stays silent: stores the ones of
+ * the last 10 minutes and lets Auto DM answer them. A comment the webhook brought too is answered once, by its claim.
+ */
+export async function pollComments(userId: string): Promise<void> {
+  try {
+    const { accessToken, instagramUserId: accountId, username } = await getPublishingAccount(userId)
+    const [recent, rules] = await Promise.all([
+      listRecentComments(accessToken, POLL_POSTS, POLL_COMMENTS),
+      listRules(userId, accountId, true),
+    ])
+    const older = new Set(rules.flatMap(({ mediaId }) => (mediaId && !recent.mediaIds.includes(mediaId) ? [mediaId] : [])))
+    const olderComments = await mapLimit([...older], CONCURRENCY, (mediaId) => readRulePost(accessToken, mediaId))
+    const comments: CommentInput[] = [...recent.comments, ...olderComments.flat()]
+      .filter((comment) => Date.now() - comment.createdAt.getTime() < AUTO_DM_FRESH_MS)
+      .map((comment) => ({ ...comment, isFromOwner: isOwnComment(comment, accountId, username) }))
+      .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
+    if (comments.length === 0) return
+    await saveComments(userId, accountId, comments, 'insert')
+    await markReplies(userId, comments.map((comment) => comment.mediaId))
+    await runAutoDm(userId, accountId, comments.map((comment) => ({ kind: 'comment', comment })))
+  } catch (error) {
+    if (error instanceof NeedsReconnectError) return
+    if (error instanceof InstagramApiError && error.isInvalidToken) {
+      await markNeedsReconnect(userId)
+      return
+    }
+    await delayCommentPoll(userId)
     throw error
   }
 }

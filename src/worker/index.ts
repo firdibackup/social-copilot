@@ -1,7 +1,8 @@
 // Worker: `npm run worker`. Runs apart from Next, locally or on the VPS under pm2/systemd. Loops in one process:
 // publishing scheduled posts to Instagram (and their Stories) and to Threads, making AI slides so they don't depend on the owner's
 // browser tab, and refreshing Threads tokens once a day.
-import { claimDmPoll } from '@/lib/connection'
+import { pollComments } from '@/lib/comment-sync'
+import { claimCommentPoll, claimDmPoll } from '@/lib/connection'
 import { describeError } from '@/lib/errors'
 import { pollDms } from '@/lib/inbox-sync'
 import { reconcilePayments } from '@/lib/billing'
@@ -48,10 +49,12 @@ const IDEA_SLOTS = 2
  */
 const LAYER_SLOTS = 4
 /**
- * DMs: each look waits about 3 seconds on Instagram, so 4 at once serve 4 owners with the DM tab open every 3 to 4
- * seconds, or about 80 accounts a minute in the background.
+ * DMs: each look waits about 3 seconds on Instagram, so 4 at once serve 4 owners with the DM tab open or an
+ * active Auto DM rule every 3 to 4 seconds, or about 80 accounts a minute in the background.
  */
 const DM_SLOTS = 4
+/** Comments for Auto DM: a look takes about a second, so 2 at once serve 10 accounts with rules every 5 seconds. */
+const COMMENT_SLOTS = 2
 const DM_IDLE_MS = 1_000
 /** Ide Konten refreshes every hour; looking every 5 minutes catches the hour soon after a restart. */
 const TREND_CHECK_MS = 5 * 60_000
@@ -263,7 +266,10 @@ async function chatLoop(): Promise<void> {
   }
 }
 
-/** New DMs, also when Meta's webhook stays silent: every 3 seconds while the owner has them open, else every minute. */
+/**
+ * New DMs, also when Meta's webhook stays silent: every 3 seconds while the owner has them open or runs Auto DM, else
+ * every minute.
+ */
 async function dmLoop(): Promise<void> {
   while (!stopping) {
     try {
@@ -279,6 +285,22 @@ async function dmLoop(): Promise<void> {
   }
 }
 
+/** New comments for Auto DM, also when Meta's webhook stays silent. */
+async function commentLoop(): Promise<void> {
+  while (!stopping) {
+    try {
+      const userId = await claimCommentPoll()
+      if (userId) {
+        await pollComments(userId)
+        continue
+      }
+    } catch (error) {
+      console.error('[worker] tarik komentar gagal:', describeError(error))
+    }
+    await sleep(DM_IDLE_MS)
+  }
+}
+
 async function main(): Promise<void> {
   // WORKER_ONLY=template runs the template loop alone: a second worker for a branch whose other loops the main one runs.
   if (process.env.WORKER_ONLY === 'template') {
@@ -286,13 +308,14 @@ async function main(): Promise<void> {
     await Promise.all(Array.from({ length: TEMPLATE_SLOTS }, templateLoop))
     return
   }
-  console.log(`[worker] berjalan: draft/skrip dicek setiap 3 detik, publish Instagram, Story, dan Threads setiap 5 detik, slide AI ${SLIDE_SLOTS} sekaligus, pisah ajaib otomatis ${LAYER_SLOTS} sekaligus, chat Mimo ${CHAT_SLOTS} sekaligus, cari ide ${IDEA_SLOTS} sekaligus, DM baru tiap 3 detik saat dibuka (selain itu tiap menit), ide tren tiap jam`)
+  console.log(`[worker] berjalan: draft/skrip dicek setiap 3 detik, publish Instagram, Story, dan Threads setiap 5 detik, slide AI ${SLIDE_SLOTS} sekaligus, pisah ajaib otomatis ${LAYER_SLOTS} sekaligus, chat Mimo ${CHAT_SLOTS} sekaligus, cari ide ${IDEA_SLOTS} sekaligus, DM baru tiap 3 detik saat dibuka atau ada Auto DM aktif (selain itu tiap menit), komentar untuk Auto DM tiap 5 detik, ide tren tiap jam`)
   await Promise.all([
     billingLoop(), contentLoop(), publishLoop(), storyLoop(), threadsLoop(), tokenLoop(), editorialLoop(), trendLoop(),
     ...Array.from({ length: SLIDE_SLOTS }, slideLoop),
     ...Array.from({ length: CHAT_SLOTS }, chatLoop),
     ...Array.from({ length: IDEA_SLOTS }, ideaLoop),
     ...Array.from({ length: DM_SLOTS }, dmLoop),
+    ...Array.from({ length: COMMENT_SLOTS }, commentLoop),
     ...Array.from({ length: LAYER_SLOTS }, layerLoop),
     ...Array.from({ length: TEMPLATE_SLOTS }, templateLoop),
   ])

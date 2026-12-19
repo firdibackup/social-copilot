@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { claimRun, listRules, updateConversationRun, updateRun } from './auto-dm'
+import { claimRun, isAwaitingTap, listRules, updateConversationRun, updateRun } from './auto-dm'
 import { EMPTY_RULE, type AutoDmRule } from './auto-dm-rules'
 import { runAutoDm, type AutoDmTrigger } from './auto-dm-runner'
 import { recordOwnReply, type CommentInput } from './comments'
@@ -10,6 +10,7 @@ import { fetchFollowsBusiness, InstagramApiError, replyToComment, sendAutoDm } f
 vi.mock('./inbox-rules', async (importOriginal) => ({ ...(await importOriginal<typeof import('./inbox-rules')>()), DM_APPROVED: true }))
 vi.mock('./auto-dm', () => ({
   claimRun: vi.fn(),
+  isAwaitingTap: vi.fn(),
   listRules: vi.fn(),
   updateConversationRun: vi.fn(),
   updateRun: vi.fn(),
@@ -187,6 +188,30 @@ describe('a DM', () => {
     expect(sendAutoDm).toHaveBeenCalledWith('token', ACCOUNT, { id: CUSTOMER }, { text: 'Ini linknya', buttons: [] })
     expect(recordMessage).toHaveBeenCalledWith(USER, expect.objectContaining({ mid: 'mid-out', fromCustomer: false }))
     expect(updateRun).toHaveBeenCalledWith(USER, 'run-1', { step: 'main_sent', error: null, igsid: CUSTOMER })
+  })
+})
+
+describe('a button tap the worker pulled as a plain message', () => {
+  it('goes on with the flow while its run waits for the tap', async () => {
+    vi.mocked(isAwaitingTap).mockResolvedValue(true)
+
+    await runAutoDm(USER, ACCOUNT, [dm('Kirim linknya')])
+
+    expect(isAwaitingTap).toHaveBeenCalledWith(USER, RULE_ID, CUSTOMER)
+    expect(sendAutoDm).toHaveBeenCalledWith('token', ACCOUNT, { id: CUSTOMER }, { text: 'Ini linknya', buttons: [] })
+    expect(updateConversationRun).toHaveBeenCalledWith(USER, RULE_ID, CUSTOMER, { step: 'main_sent', error: null })
+    expect(claimRun).not.toHaveBeenCalled()
+  })
+
+  it('checks the follow after "Sudah follow", and answers nothing once the flow is done', async () => {
+    vi.mocked(listRules).mockResolvedValue([rule({ opener: false, followGate: true, followText: 'Follow dulu', followButton: 'Sudah follow' })])
+    vi.mocked(isAwaitingTap).mockResolvedValueOnce(true).mockResolvedValueOnce(false)
+    vi.mocked(fetchFollowsBusiness).mockResolvedValue(true)
+
+    await runAutoDm(USER, ACCOUNT, [dm('Sudah follow'), dm('Sudah follow')])
+
+    expect(fetchFollowsBusiness).toHaveBeenCalledWith('token', CUSTOMER)
+    expect(vi.mocked(sendAutoDm).mock.calls.map((call) => call[3].text)).toEqual(['Ini linknya'])
   })
 })
 
