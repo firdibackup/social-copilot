@@ -249,6 +249,8 @@
     "askThemToFollowFirst": "Ask them to follow first",
     "onlyFollowersGetTheMainMessageEveryoneElseIs": "Only followers get the main message. Everyone else is asked to follow first with this message.",
     "followRequestMessage": "Follow request message",
+    "notFollowMessage": "Message if they still don't follow",
+    "notFollowHelper": "Sent when they tap the button without following. Leave it empty to use the example above. '{akun}' becomes your username.",
     "thenAfterTappingTheButtonTheyReceive": "Then, after tapping the button, they receive…",
     "theDmMessage": "The DM message…",
     "mainMessage": "Main message",

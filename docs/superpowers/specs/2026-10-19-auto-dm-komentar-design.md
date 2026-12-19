@@ -24,7 +24,7 @@ Sumber: `auto-dm-spec.md` (analisis fitur Auto DM Bleam). Dokumen ini mencatat a
 - Dedupe: satu run per komentar atau `mid` DM (`claim_auto_dm_run()`, dengan advisory lock), dan satu run per rule per orang dalam 24 jam, supaya orang yang berkomentar "MAU" lima kali tetap menerima satu DM.
 - Hanya webhook yang memicu. Komentar yang ditarik lewat Muat ulang tidak memicu, karena bisa berisi komentar dari sebelum rule dibuat.
 - Komentar milik akun sendiri tidak memicu. Balasan komentar (reply) memicu seperti komentar biasa. Balasan publik dipasang di bawah komentar teratas thread-nya.
-- Kalau cek follow gagal, atau Instagram tidak memberi nilainya, run dicatat gagal dan tidak ada yang dikirim. Ini supaya tombol "Sudah follow" tidak berputar terus.
+- **Diubah 2026-12-19 (alur tidak pernah diam).** Kalau cek follow gagal, atau Instagram tidak memberi nilainya, cek diulang sekali. Kalau tetap gagal, orangnya diminta menekan tombolnya sekali lagi dan kartu aturan mencatat "Status follow tidak terbaca". Dulu tidak ada yang dikirim, jadi orangnya mengira alurnya mati. Setiap tekan "Sudah follow" saat belum follow dijawab teks `not_follow_text`. Perilaku lengkap per keadaan ada di `src/lib/auto-dm-alur.test.ts`.
 - Rule yang dijeda mengabaikan pemicu baru dan juga ketukan tombol dari percakapan lama.
 - Pesan yang memakai tombol (template) maksimal 640 karakter (batas Meta). Pesan utama tanpa tombol link maksimal 1000.
 - Teks tombol postback yang diketuk dicatat sebagai pesan pelanggan, sehingga thread di inbox lengkap. `mid` postback juga menjadi dedupe untuk retry webhook.

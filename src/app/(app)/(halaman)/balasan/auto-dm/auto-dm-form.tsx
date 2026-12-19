@@ -7,6 +7,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Notice } from '@/components/notice'
 import {
   BUTTON_MAX_LENGTH,
+  DEFAULT_NOT_FOLLOW_TEXT,
   EXAMPLE_KEYWORDS,
   KEYWORD_MAX_LENGTH,
   MAX_KEYWORDS,
@@ -296,6 +297,15 @@ function MessageSections({ rule, set }: SectionsProps) {
             placeholder={placeholders.followButton}
             max={BUTTON_MAX_LENGTH}
           />
+          <TextArea
+            label={t('notFollowMessage')}
+            value={rule.notFollowText}
+            onChange={(value) => set('notFollowText', value)}
+            placeholder={DEFAULT_NOT_FOLLOW_TEXT}
+            max={TEMPLATE_TEXT_MAX_LENGTH}
+            rows={2}
+          />
+          <Helper>{t('notFollowHelper')}</Helper>
         </Toggle>
       </Section>
 

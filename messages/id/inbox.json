@@ -249,6 +249,8 @@
     "askThemToFollowFirst": "Minta follow dulu",
     "onlyFollowersGetTheMainMessageEveryoneElseIs": "Pesan utamanya cuma dikirim ke yang sudah follow. Yang belum, diminta follow dulu lewat pesan berikut.",
     "followRequestMessage": "Pesan ajakan follow",
+    "notFollowMessage": "Pesan kalau ternyata belum follow",
+    "notFollowHelper": "Dikirim saat tombolnya ditekan padahal belum follow. Kosongkan untuk memakai contoh di atas. '{akun}' diganti username-mu.",
     "thenAfterTappingTheButtonTheyReceive": "Lalu setelah tombol ditekan, mereka dapat…",
     "theDmMessage": "Isi DM-nya…",
     "mainMessage": "Pesan utama",
