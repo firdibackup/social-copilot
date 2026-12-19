@@ -11,6 +11,7 @@ import { Notice } from '@/components/notice'
 import { requireAccount } from '@/lib/auth'
 import { latestRuns, listRules } from '@/lib/auto-dm'
 import { getConnection, type Connection } from '@/lib/connection'
+import { dmVersion } from '@/lib/dm'
 import { describeError } from '@/lib/errors'
 import { COMMENTS_SCOPE, MESSAGES_SCOPE } from '@/lib/instagram'
 import { DM_APPROVED } from '@/lib/inbox-rules'
@@ -19,7 +20,7 @@ import { THREADS_REPLIES_SCOPE } from '@/lib/threads'
 import { getThreadsConnection, type ThreadsConnection } from '@/lib/threads-connection'
 import type { CommentPlatform } from './comment-item'
 import { Comments, commentsHref, loadComments, type CommentsData } from './comments'
-import { FilterSelect, RefreshButton, type Pull } from './controls'
+import { FilterSelect, LiveDms, RefreshButton, type Pull } from './controls'
 import { AutoDmRules, type RuleCard } from './auto-dm-rules'
 import { DmNotices, InstagramNotice, RECONNECT_LINK } from './instagram-notice'
 import { dmHref, Inbox, loadBrand, loadInbox, type Brand, type DmFilter, type Filter } from './inbox'
@@ -60,7 +61,8 @@ async function BalasanView({ searchParams }: { searchParams: Promise<SearchParam
   const tab: Tab = tabParam === 'komentar' || (!DM_APPROVED && tabParam !== 'dm') ? 'komentar' : 'dm'
   const filterParam = firstValue(params.filter)
   const filter: Filter = filterParam === 'semua' ? 'semua' : 'belum'
-  const dmFilter: DmFilter = filterParam === 'otomatis' ? 'otomatis' : filter
+  // DM opens on every conversation, so an answered one doesn't leave the list; Komentar still opens on the unanswered.
+  const dmFilter: DmFilter = filterParam === 'belum' || filterParam === 'otomatis' ? filterParam : 'semua'
   const platform: CommentPlatform = tab === 'komentar' && firstValue(params.platform) === 'threads' ? 'threads' : 'instagram'
   const now = new Date()
 
@@ -117,7 +119,7 @@ async function BalasanView({ searchParams }: { searchParams: Promise<SearchParam
             value={tab === 'dm' ? dmFilter : filter}
             hrefs={
               tab === 'dm'
-                ? { belum: dmHref('belum'), semua: dmHref('semua'), otomatis: dmHref('otomatis') }
+                ? { semua: dmHref('semua'), belum: dmHref('belum'), otomatis: dmHref('otomatis') }
                 : { belum: commentsHref('belum', undefined, platform), semua: commentsHref('semua', undefined, platform) }
             }
           />}
@@ -228,13 +230,21 @@ interface TabProps {
 async function DmTab({ userId, accountId, filter, params, brand, now }: Omit<TabProps, 'filter'> & { filter: DmFilter }) {
   const selectedId = firstValue(params.c)
   let data: Awaited<ReturnType<typeof loadInbox>>
+  let version: string
   try {
+    // Read first: a message stored meanwhile then shows as a newer version, never as one already on screen.
+    version = await dmVersion(userId, accountId)
     data = await loadInbox(userId, accountId, filter, selectedId, now)
   } catch (error) {
     console.error('[balasan] DM gagal dimuat:', describeError(error))
     return <Notice tone="warning">{await inboxLoadError(error)}</Notice>
   }
-  return <Inbox {...data} filter={filter} selectedId={selectedId} brand={brand} now={now} />
+  return (
+    <>
+      <LiveDms version={version} />
+      <Inbox {...data} filter={filter} selectedId={selectedId} brand={brand} now={now} />
+    </>
+  )
 }
 
 async function RulesSection({ userId, accountId, username }: { userId: string; accountId: string; username: string }) {

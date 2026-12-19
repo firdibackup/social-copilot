@@ -15,8 +15,7 @@ import {
 import { describeError } from '@/lib/errors'
 import { formatListTime, formatShortDateTime } from '@/lib/format'
 import { isConversationUnread } from '@/lib/inbox-rules'
-import { profilesToRead } from '@/lib/inbox-sync'
-import { MarkConversationSeen, SyncProfiles } from './controls'
+import { MarkConversationSeen } from './controls'
 import { ReplyBox } from './reply-box'
 import { ScrollToEnd } from './scroll-to-end'
 
@@ -46,7 +45,7 @@ interface Thread {
 
 export function dmHref(filter: DmFilter, igsid?: string): string {
   const params = new URLSearchParams()
-  if (filter !== 'belum') params.set('filter', filter)
+  if (filter !== 'semua') params.set('filter', filter)
   if (igsid) params.set('c', igsid)
   const query = params.toString()
   return query ? `/balasan?${query}` : '/balasan'
@@ -103,14 +102,9 @@ export async function Inbox({ conversations, thread, filter, selectedId, brand, 
     thread && !conversations.some((conversation) => conversation.igsid === thread.conversation.igsid)
       ? [thread.conversation, ...conversations]
       : conversations
-  const candidates = thread
-    ? [thread.conversation, ...list.filter((conversation) => conversation.igsid !== thread.conversation.igsid)]
-    : list
-  const staleProfiles = profilesToRead(candidates, now).map((conversation) => conversation.igsid)
 
   return (
     <section aria-label="DM" className="space-y-3">
-      <SyncProfiles igsids={staleProfiles} />
       {selectedId && !thread && (
         <p role="alert" className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
           {t('conversationNotFound')}
@@ -188,7 +182,7 @@ async function ThreadView({ thread, brand }: { thread: Thread; brand: Brand }) {
   const name = conversation.name ?? (conversation.username ? `@${conversation.username}` : t('instagramUser'))
   return (
     <div className="space-y-4 border-t border-zinc-100 bg-zinc-50 px-3 py-4 sm:px-5">
-      <MarkConversationSeen igsid={conversation.igsid} />
+      <MarkConversationSeen igsid={conversation.igsid} lastMessageAt={conversation.lastMessageAt.toISOString()} />
       <div className="flex items-center gap-3">
         <ProfileAvatar src={conversation.profilePicUrl} name={name} className="size-11" />
         <div className="min-w-0">

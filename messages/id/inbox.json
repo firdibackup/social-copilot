@@ -161,7 +161,8 @@
   },
   "replyBox": {
     "itSBeenOver24HoursSinceTheCustomer": "Sudah lewat 24 jam sejak pesan terakhir pelanggan, jadi Instagram tidak menerima balasan dari aplikasi. Balas lewat aplikasi Instagram, atau tunggu pelanggan mengirim pesan lagi.",
-    "writeADm": "Tulis DM…"
+    "writeADm": "Tulis DM…",
+    "sending": "Mengirim…"
   },
   "threadsActions": {
     "threadsIsnTConnectedOrItsTokenExpiredReconnect": "Threads belum terhubung atau tokennya kedaluwarsa. Hubungkan ulang di Pengaturan.",

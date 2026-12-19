@@ -7,7 +7,7 @@ import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState, useTransition } from 'react'
 import { NOTIFICATIONS_CHANGED } from '@/components/notification-bell'
 import type { SyncState } from './action-utils'
-import { markConversationSeenAction, syncDmsAction, syncProfilesAction } from './actions'
+import { markConversationSeenAction, syncDmsAction } from './actions'
 import { markPostSeenAction, syncCommentsAction } from './comment-actions'
 import { markThreadsPostSeenAction, syncThreadsRepliesAction } from './threads-actions'
 
@@ -18,8 +18,8 @@ const BUTTON =
 export type Pull = 'dm' | 'komentar' | 'threads' | null
 
 /**
- * New DMs arrive through the webhook while the page is open; this fetches them. It also pulls the tab's DMs or
- * comments from Instagram (at most every 10 minutes), and does so once as the tab opens.
+ * Pulls the tab's DMs or comments from Instagram (at most every 10 minutes). Comments and Threads replies are also
+ * pulled once as the tab opens; DMs aren't, since the worker brings them and a pull would hold up the owner's replies.
  */
 export function RefreshButton({ pull }: { pull: Pull }) {
   const t = useTranslations('inbox.controls')
@@ -48,7 +48,7 @@ export function RefreshButton({ pull }: { pull: Pull }) {
   }
 
   useEffect(() => {
-    if (!pull || hasPulled.current) return
+    if (!pull || pull === 'dm' || hasPulled.current) return
     hasPulled.current = true
     reload(true)
     // Once per mount of the tab.
@@ -77,6 +77,46 @@ export function RefreshButton({ pull }: { pull: Pull }) {
       )}
     </div>
   )
+}
+
+const LIVE_MS = 3_000
+
+/**
+ * Keeps the DM tab live: asks every 3 seconds whether something new was stored and reloads the page's data when it
+ * was. Asking also tells the worker that the owner is watching. `version` is what the page shows now.
+ */
+export function LiveDms({ version }: { version: string }) {
+  const router = useRouter()
+  const [pending, startTransition] = useTransition()
+  const shown = useRef({ version, pending })
+  useEffect(() => {
+    shown.current = { version, pending }
+  }, [version, pending])
+
+  useEffect(() => {
+    let asking = false
+    async function ask() {
+      if (asking || document.visibilityState !== 'visible') return
+      asking = true
+      try {
+        const response = await fetch('/api/balasan/dm', { cache: 'no-store' })
+        const latest = response.ok ? ((await response.json()) as { version: string }).version : null
+        if (latest && latest !== shown.current.version && !shown.current.pending) startTransition(() => router.refresh())
+      } catch {
+        // Offline for a moment: the next round asks again.
+      } finally {
+        asking = false
+      }
+    }
+    void ask()
+    const timer = window.setInterval(ask, LIVE_MS)
+    document.addEventListener('visibilitychange', ask)
+    return () => {
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', ask)
+    }
+  }, [router])
+  return null
 }
 
 type FilterValue = 'belum' | 'semua' | 'otomatis'
@@ -121,21 +161,16 @@ export function FilterSelect({ value, hrefs }: FilterSelectProps) {
   )
 }
 
-/** Marks the open DM thread read once it shows: an action from the browser, never a write during render. */
 const notifyBell = () => window.dispatchEvent(new Event(NOTIFICATIONS_CHANGED))
 
-export function MarkConversationSeen({ igsid }: { igsid: string }) {
+/**
+ * Marks the open DM thread read once it shows, and again for each message that arrives while it is open: an action
+ * from the browser, never a write during render.
+ */
+export function MarkConversationSeen({ igsid, lastMessageAt }: { igsid: string; lastMessageAt: string }) {
   useEffect(() => {
     void markConversationSeenAction(igsid).then(notifyBell, () => {})
-  }, [igsid])
-  return null
-}
-
-export function SyncProfiles({ igsids }: { igsids: string[] }) {
-  const key = igsids.join(',')
-  useEffect(() => {
-    if (key) void syncProfilesAction(key.split(',')).catch(() => {})
-  }, [key])
+  }, [igsid, lastMessageAt])
   return null
 }
 
