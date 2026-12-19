@@ -28,12 +28,14 @@ describe('durable cancellation watcher', () => {
     expect(vi.getTimerCount()).toBe(0)
   })
 
-  it('fails closed when the lease cannot be checked', async () => {
+  it('keeps the request going through a database hiccup, and fails closed before storing', async () => {
     vi.useFakeTimers()
     const error = new Error('database unavailable')
+    vi.spyOn(console, 'error').mockImplementation(() => {})
     const watch = await watchGeneration(vi.fn().mockResolvedValueOnce(true).mockRejectedValue(error))
     await vi.advanceTimersByTimeAsync(1000)
-    expect(watch.signal.reason).toBe(error)
+    expect(watch.signal.aborted).toBe(false)
+    await expect(watch.check()).rejects.toBe(error)
     watch.stop()
   })
 })

@@ -1,4 +1,5 @@
 import 'server-only'
+import { describeError } from './errors'
 import { db, unwrap } from './supabase'
 
 export class GenerationCancelled extends Error {
@@ -6,7 +7,11 @@ export class GenerationCancelled extends Error {
   constructor() { super('Pembuatan dibatalkan.') }
 }
 
-/** Poll the durable lease across web/worker processes; never let an old attempt commit after retry. */
+/**
+ * Poll the durable lease across web/worker processes; never let an old attempt commit after retry. A poll the database
+ * could not answer waits for the next one, so a short hiccup doesn't throw away a paid image; `check`, which runs before
+ * anything is stored, still fails closed.
+ */
 export async function watchGeneration(isActive: () => Promise<boolean>) {
   const controller = new AbortController()
   let stopped = false
@@ -20,7 +25,9 @@ export async function watchGeneration(isActive: () => Promise<boolean>) {
     controller.signal.throwIfAborted()
   }
   const poll = async () => {
-    try { await check() } catch (error) { controller.abort(error) }
+    await check().catch((error: unknown) => {
+      if (!(error instanceof GenerationCancelled)) console.error('[generate] status belum terbaca:', describeError(error))
+    })
     if (!stopped && !controller.signal.aborted) timer = setTimeout(() => void poll(), 1000)
   }
   await check()
