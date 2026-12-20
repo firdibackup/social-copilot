@@ -18,6 +18,7 @@ import { getPost } from './posts'
 import { getTrendIdea } from './trend-ideas'
 import { getScheduleSettings, listTakenTimes } from './schedule'
 import { nextEmptySlots, SLOT_LOOKAHEAD_DAYS } from './schedule-slots'
+import { listSlideEdits } from './slide-edit-jobs'
 import { listUnfinishedSlides } from './slides'
 import { ideaShape } from './template-pick'
 import { getThreadsConnection } from './threads-connection'
@@ -46,9 +47,10 @@ export async function loadEditorDetail({ userId, accountId }: AccountScope, para
   // Check account ownership before loading dependent records or signing their media.
   const post = postId ? await getPost(userId, postId, accountId) : null
   const jobPromise = post ? getContentJob(userId, post.id) : Promise.resolve(null)
-  const [job, slides, idea, threadItems, schedule, taken] = await Promise.all([
+  const [job, slides, edits, idea, threadItems, schedule, taken] = await Promise.all([
     jobPromise,
     post ? listUnfinishedSlides(userId, post.id) : [],
+    post ? listSlideEdits(userId, post.id, now) : [],
     jobPromise.then((job) => job?.kind === 'script' && job.idea_id
       ? getAccountIdea(userId, accountId, job.idea_id)
       : !postId && isUuid(ideaParam) ? getAccountIdea(userId, accountId, ideaParam) : null),
@@ -66,7 +68,7 @@ export async function loadEditorDetail({ userId, accountId }: AccountScope, para
   const trend = idea?.trendId ? await getTrendIdea(idea.trendId).catch(logAndNull) : null
   const story = trend && { title: trend.title, summary: trend.summary, source: trend.source, url: trend.url, publishedAt: trend.publishedAt, imageUrl: trend.imageUrl }
   return {
-    post, job, idea, story, threadItems, shape,
+    post, job, edits, idea, story, threadItems, shape,
     slides: slides.map(({ id, position, format, status, error }) => ({
       id, position, format, status: status === 'ready' ? 'generating' as const : status, error,
     })),

@@ -9,7 +9,8 @@
     "failed": "Creation failed · try again",
     "writingScript": "Writing script…",
     "writingContent": "Writing caption and slides…",
-    "scriptReady": "Draft · script ready"
+    "scriptReady": "Draft · script ready",
+    "editInProgress": "Wait for the slide revision to finish, then try again."
   },
   "captionValidation": {
     "length": "Caption exceeds 2,200 characters.",
@@ -82,7 +83,9 @@
     "message29": "Wait until the draft is ready.",
     "message30": "Wait until all slides are ready.",
     "message31": "Scheduled posts need at least 1 photo. Cancel the schedule before removing all photos.",
-    "message32": "Couldn't save your changes. Try again."
+    "message32": "Couldn't save your changes. Try again.",
+    "editRunning": "This slide is still being revised. Wait a moment.",
+    "editNotQueued": "The revision couldn't start because of a problem on our server. Your quota wasn't used. Try again."
   },
   "contentEditor": {
     "message1": "Not enough AI quota. Renew on the Subscription page.",
@@ -1406,5 +1409,35 @@
     "photoCover": "This image becomes the photo on the cover slide.",
     "photoNoSlot": "This template's cover has no room for a photo, so this image won't be used. Pick another template.",
     "photoEmpty": "{count, plural, one {# photo slot is} other {# photo slots are}} still empty. In Edit design, select it and choose Add image, or drag a photo into it."
+  },
+  "slideEdits": {
+    "running": "Revising slide {n}. Usually about 1 minute.",
+    "slow": "Slide {n} is taking longer than usual, still working.",
+    "leave": "You can leave this page. The revision keeps running.",
+    "offline": "You're offline. Slide {n} is still being revised on the server.",
+    "done": "Slide {n} is updated.",
+    "badge": "Revising…",
+    "cancel": "Cancel revision",
+    "failedBadge": "Revision failed",
+    "wait": "This slide is still being revised.",
+    "failed": "Slide {n} was not updated.",
+    "instruction": "Your instruction: {text}",
+    "retry": "Try again",
+    "dismiss": "Close",
+    "plans": "See plans",
+    "cleanup": "Clean up in Assets",
+    "cancelled": "Revision cancelled. Your old image is safe.",
+    "error": {
+      "quota": "You've used your AI quota. Your old image is safe.",
+      "trial": "You've used your free revisions. Your old image is safe.",
+      "busy": "The AI is busy. Your old image is safe and this revision's quota was returned. Try again in a few minutes.",
+      "connection": "The AI couldn't be reached or took too long. Your old image is safe and this revision's quota was returned.",
+      "server": "Something went wrong on our server. Your old image is safe and this revision's quota was returned.",
+      "refused": "The AI couldn't make an image from this instruction. Your old image is safe and this revision's quota was returned. Change the instruction, then try again.",
+      "changed": "This slide changed or was removed during the revision. This revision's quota was returned.",
+      "locked": "The post is being published or already is, so its image can't change. This revision's quota was returned.",
+      "storage": "Your storage is full. Your old image is safe and this revision's quota was returned.",
+      "stopped": "The work stopped on our server. Your old image is safe and this revision's quota was returned."
+    }
   }
 }

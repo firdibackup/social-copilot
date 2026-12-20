@@ -9,7 +9,8 @@
     "failed": "Pembuatan gagal · coba lagi",
     "writingScript": "Menyusun skrip…",
     "writingContent": "Menyusun caption dan slide…",
-    "scriptReady": "Draft · skrip siap"
+    "scriptReady": "Draft · skrip siap",
+    "editInProgress": "Tunggu revisi slide selesai, lalu coba lagi."
   },
   "captionValidation": {
     "length": "Caption lebih dari 2.200 karakter.",
@@ -82,7 +83,9 @@
     "message29": "Tunggu draft selesai dibuat.",
     "message30": "Tunggu semua slide selesai dibuat.",
     "message31": "Post terjadwal butuh minimal 1 foto. Batalkan jadwalnya dulu untuk mengosongkan foto.",
-    "message32": "Perubahan gagal disimpan. Coba lagi."
+    "message32": "Perubahan gagal disimpan. Coba lagi.",
+    "editRunning": "Slide ini masih direvisi. Tunggu sebentar.",
+    "editNotQueued": "Revisi belum bisa dimulai karena ada gangguan di server kami. Kuotamu tidak berkurang. Coba lagi."
   },
   "contentEditor": {
     "message1": "Kuota AI tidak cukup. Perpanjang di halaman Langganan.",
@@ -1406,5 +1409,35 @@
     "photoCover": "Gambar ini jadi foto di slide sampul.",
     "photoNoSlot": "Sampul template ini tidak punya tempat foto, jadi gambar ini tidak dipakai. Pilih template lain.",
     "photoEmpty": "{count} slot foto masih kosong. Di Edit desain, pilih slotnya lalu Isi gambar, atau seret foto ke dalamnya."
+  },
+  "slideEdits": {
+    "running": "Merevisi slide {n}. Biasanya sekitar 1 menit.",
+    "slow": "Revisi slide {n} lebih lama dari biasanya, masih dikerjakan.",
+    "leave": "Kamu bisa pindah halaman. Revisi tetap berjalan.",
+    "offline": "Koneksimu terputus. Revisi slide {n} tetap berjalan di server.",
+    "done": "Slide {n} sudah diperbarui.",
+    "badge": "Sedang direvisi…",
+    "cancel": "Batalkan revisi",
+    "failedBadge": "Revisi gagal",
+    "wait": "Slide ini masih direvisi.",
+    "failed": "Slide {n} belum jadi diperbarui.",
+    "instruction": "Instruksimu: {text}",
+    "retry": "Coba lagi",
+    "dismiss": "Tutup",
+    "plans": "Lihat paket",
+    "cleanup": "Bersihkan di Aset",
+    "cancelled": "Revisi dibatalkan. Gambar lama tetap aman.",
+    "error": {
+      "quota": "Kuota AI kamu habis. Gambar lama tetap aman.",
+      "trial": "Jatah revisi gratis kamu habis. Gambar lama tetap aman.",
+      "busy": "AI sedang padat. Gambar lama tetap aman, dan kuota revisi ini dikembalikan. Coba lagi beberapa menit lagi.",
+      "connection": "AI tidak bisa dihubungi atau terlalu lama menjawab. Gambar lama tetap aman, dan kuota revisi ini dikembalikan.",
+      "server": "Ada gangguan di server kami. Gambar lama tetap aman, dan kuota revisi ini dikembalikan.",
+      "refused": "AI tidak bisa membuat gambar dari instruksi ini. Gambar lama tetap aman, dan kuota revisi ini dikembalikan. Ubah instruksinya, lalu coba lagi.",
+      "changed": "Slide ini sudah berubah atau dihapus selama direvisi. Kuota revisi ini dikembalikan.",
+      "locked": "Post sedang atau sudah diterbitkan, jadi gambarnya tidak bisa diubah. Kuota revisi ini dikembalikan.",
+      "storage": "Penyimpananmu penuh. Gambar lama tetap aman, dan kuota revisi ini dikembalikan.",
+      "stopped": "Prosesnya terhenti di server kami. Gambar lama tetap aman, dan kuota revisi ini dikembalikan."
+    }
   }
 }

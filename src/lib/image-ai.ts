@@ -1,5 +1,5 @@
 import 'server-only'
-import { aiErrorMessage, snippetOf } from './ai'
+import { aiErrorMessage } from './ai'
 import { loadProductImages } from './assets'
 import { loadAttachment } from './attachments'
 import { getBrandVisual, loadReferenceImage, VISUAL_BODY_BUDGET, type BrandVisual } from './brand'
@@ -489,12 +489,8 @@ export const imageLog = (image: DrawnImage) => ({
 /** Owner-facing text for anything an image request throws. */
 export function imageErrorMessage(error: unknown): string {
   if (error instanceof SlideImageError) return 'Gambar dari layanan AI tidak bisa dibaca. Coba lagi.'
-  if (error instanceof RouterApiError) {
-    const detail = snippetOf(error.message)
-    if (error.status === 200) return `Gambar gagal dibuat: ${detail}`
-    if (error.status === 400 || error.status === 404) {
-      return `9Router menolak permintaan gambar: ${detail} Periksa model gambar di Admin › Pengaturan.`
-    }
+  if (error instanceof RouterApiError && (error.status === 200 || error.status === 400)) {
+    return 'AI tidak bisa membuat gambar ini. Ubah instruksinya, lalu coba lagi.'
   }
   return aiErrorMessage(error)
 }

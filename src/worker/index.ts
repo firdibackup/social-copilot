@@ -1,6 +1,6 @@
 // Worker: `npm run worker`. Runs apart from Next, locally or on the VPS under pm2/systemd. Loops in one process:
 // publishing scheduled posts to Instagram (and their Stories) and to Threads, making AI slides so they don't depend on the owner's
-// browser tab, and refreshing Threads tokens once a day.
+// browser tab, revising them, and refreshing Threads tokens once a day.
 import { pollComments } from '@/lib/comment-sync'
 import { claimCommentPoll, claimDmPoll } from '@/lib/connection'
 import { describeError } from '@/lib/errors'
@@ -15,6 +15,7 @@ import { claimDueThreads } from '@/lib/post-threads'
 import { claimDuePost } from '@/lib/posts'
 import { processSlide } from '@/lib/slide-generation'
 import { processTemplateJob } from '@/lib/template-job'
+import { claimSlideEdit, processSlideEditJob } from '@/lib/slide-edit-jobs'
 import { claimSlideLayerJob, processSlideLayerJob } from '@/lib/slide-layer-jobs'
 import { claimNextSlide } from '@/lib/slides'
 import { refreshExpiringThreadsTokens } from '@/lib/threads-connection'
@@ -44,6 +45,8 @@ const EDITORIAL_IDLE_MS = 15_000
 const CHAT_SLOTS = 3
 /** Cari ide: a search takes 30 to 90 seconds and mostly waits on the AI, so 2 owners are served at once. */
 const IDEA_SLOTS = 2
+/** Slide revisions: the owner is watching, so they are looked for every second and have slots of their own. */
+const EDIT_SLOTS = 4
 /**
  * Pisah ajaib made ahead for new slides, beside the slide slots so it never slows a post down; a split takes 25–60 s.
  * Slides now come in two waves of up to 5 at once, so 4 slots keep the last slide from waiting behind the others.
@@ -87,6 +90,7 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
 const nextSlide = inTurn(claimNextSlide, () => sleep(SLIDE_IDLE_MS), () => stopping)
 const nextTemplateJob = inTurn(claimTemplateJob, () => sleep(SLIDE_IDLE_MS), () => stopping)
 const nextSlideLayerJob = inTurn(claimSlideLayerJob, () => sleep(SLIDE_IDLE_MS), () => stopping)
+const nextSlideEdit = inTurn(claimSlideEdit, () => sleep(CHAT_IDLE_MS), () => stopping)
 const nextIdeaJob = inTurn(claimIdeaJob, () => sleep(CHAT_IDLE_MS), () => stopping)
 const nextChatJob = inTurn(claimChatJob, () => sleep(CHAT_IDLE_MS), () => stopping)
 const nextDmPoll = inTurn(claimDmPoll, () => sleep(DM_IDLE_MS), () => stopping)
@@ -228,6 +232,22 @@ async function layerLoop(): Promise<void> {
   }
 }
 
+/** Slide revisions from the composer, so they land even when the owner leaves the page. */
+async function editLoop(): Promise<void> {
+  while (!stopping) {
+    try {
+      const job = await nextSlideEdit()
+      if (job) {
+        await processSlideEditJob(job)
+        continue
+      }
+    } catch (error) {
+      console.error('[worker] siklus revisi slide gagal:', describeError(error))
+    }
+    await sleep(CHAT_IDLE_MS)
+  }
+}
+
 /** Cari ide, so the ideas arrive even when the owner closes the page. */
 async function ideaLoop(): Promise<void> {
   while (!stopping) {
@@ -317,10 +337,11 @@ async function main(): Promise<void> {
     await Promise.all(Array.from({ length: TEMPLATE_SLOTS }, templateLoop))
     return
   }
-  console.log(`[worker] berjalan: draft/skrip dicek setiap 3 detik, publish Instagram, Story, dan Threads setiap 5 detik, slide AI ${SLIDE_SLOTS} sekaligus, pisah ajaib otomatis ${LAYER_SLOTS} sekaligus, chat Mimo ${CHAT_SLOTS} sekaligus, cari ide ${IDEA_SLOTS} sekaligus, DM baru tiap 3 detik saat dibuka atau ada Auto DM aktif (selain itu tiap menit), komentar untuk Auto DM tiap 5 detik, ide tren tiap jam`)
+  console.log(`[worker] berjalan: draft/skrip dicek setiap 3 detik, publish Instagram, Story, dan Threads setiap 5 detik, slide AI ${SLIDE_SLOTS} sekaligus, revisi slide ${EDIT_SLOTS} sekaligus, pisah ajaib otomatis ${LAYER_SLOTS} sekaligus, chat Mimo ${CHAT_SLOTS} sekaligus, cari ide ${IDEA_SLOTS} sekaligus, DM baru tiap 3 detik saat dibuka atau ada Auto DM aktif (selain itu tiap menit), komentar untuk Auto DM tiap 5 detik, ide tren tiap jam`)
   await Promise.all([
     billingLoop(), contentLoop(), publishLoop(), storyLoop(), threadsLoop(), tokenLoop(), editorialLoop(), trendLoop(),
     ...Array.from({ length: SLIDE_SLOTS }, slideLoop),
+    ...Array.from({ length: EDIT_SLOTS }, editLoop),
     ...Array.from({ length: CHAT_SLOTS }, chatLoop),
     ...Array.from({ length: IDEA_SLOTS }, ideaLoop),
     ...Array.from({ length: DM_SLOTS }, dmLoop),

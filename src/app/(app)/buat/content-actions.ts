@@ -5,27 +5,23 @@ import { getLocale } from 'next-intl/server'
 import { getTranslations } from 'next-intl/server'
 
 import { refresh } from 'next/cache'
-import { aiErrorMessage, loadBrandContext, runLogged, trialCredits } from '@/lib/ai'
+import { aiErrorMessage, AiLimitError, loadBrandContext, trialCredits, TrialLimitError } from '@/lib/ai'
 import { getContentLanguage } from '@/lib/brand'
-import { imageModel } from '@/lib/app-settings'
-import { deleteAsset, loadAssetBytes } from '@/lib/assets'
 import { readAttachment, removeAttachment, saveAttachment } from '@/lib/attachments'
 import { requireAccount } from '@/lib/auth'
 import { lengthOf } from '@/lib/brand-options'
 import { TRIAL_MAX_SLIDES, trialLimitMessage } from '@/lib/billing-options'
 import { CAPTION_MAX_LENGTH } from '@/lib/caption'
 import { isProvisionalAccount } from '@/lib/connection'
-import { editCaption, reviseSlide } from '@/lib/content-ai'
+import { editCaption } from '@/lib/content-ai'
 import { enqueueContentJob, getContentJob } from '@/lib/content-jobs'
 import { parseContentRequest, parseInstruction } from '@/lib/content-options'
 import { isTextDensity } from '@/lib/density-options'
 import { getDensityDefault } from '@/lib/density'
 import { describeError } from '@/lib/errors'
-import { editAttemptActive, GenerationCancelled, watchGeneration } from '@/lib/generation-cancellation'
+import { GenerationCancelled } from '@/lib/generation-cancellation'
 import { deleteIdea, saveIdeaScript } from '@/lib/ideas'
 import { enqueueIdeaJob, getActiveIdeaJob, getIdeaJob, type IdeaJobState } from '@/lib/idea-jobs'
-import { drawImage, imageErrorMessage, imageLog } from '@/lib/image-ai'
-import type { ImageFormat } from '@/lib/image-options'
 import { instagramLoginMessage } from '@/lib/instagram-login'
 import { isUuid } from '@/lib/params'
 import { parseScript } from '@/lib/script-options'
@@ -34,19 +30,23 @@ import {
   deletePost,
   getPost,
   PostLockedError,
+  saveCaption,
   savePost,
-  type Post,
 } from '@/lib/posts'
-import { storeSlideImage } from '@/lib/slide-generation'
-import { toReferenceDataUrl } from '@/lib/slide-image'
+import { isEditable } from '@/lib/post-status'
+import {
+  assertSlideEditAffordable,
+  dismissSlideEdit,
+  enqueueSlideEdit,
+  retrySlideEdit,
+  SlideEditError,
+} from '@/lib/slide-edit-jobs'
 import { FileTooLargeError, hasStorageRoom, StorageFullError } from '@/lib/storage-quota'
 import { storageFullMessage } from '@/lib/storage-quota-options'
 import {
   deleteUnfinishedSlide,
-  findSlideByAsset,
   hasSlidesInProgress,
   retrySlide,
-  SlideError,
 } from '@/lib/slides'
 import { db, unwrap } from '@/lib/supabase'
 
@@ -63,11 +63,8 @@ export type ScriptResult = { postId: string } | { error: string }
 type Json = Record<string, unknown>
 
 const isObject = (value: unknown): value is Json => typeof value === 'object' && value !== null
-const EDITABLE_STATUSES = new Set(['draft', 'scheduled', 'failed', 'cancelled'])
 const MAX_MEDIA = 10
 
-
-const isEditable = (post: Post) => EDITABLE_STATUSES.has(post.status) && !post.isLocked
 /** Textareas submit CRLF; count newlines once, as the editor and Instagram do. */
 const captionOf = (value: unknown) => (typeof value === 'string' ? value.replace(/\r\n/g, '\n') : '')
 
@@ -160,17 +157,25 @@ export async function deleteSlideAction(slideId: unknown): Promise<ActionError> 
   return null
 }
 
+/** Why a revision can't start, for the owner; the upgrade and storage dialogs open on the same words. */
+async function editRefusal(error: unknown): Promise<string> {
+  const t = await getTranslations('editor.contentActions')
+  if (error instanceof AiLimitError) return error instanceof TrialLimitError ? trialLimitMessage(await getLocale()) : error.message
+  if (error instanceof GenerationCancelled) return t('message11')
+  if (error instanceof SlideEditError) return t(error.code === 'locked' ? 'message7' : 'message9')
+  if (error instanceof StorageFullError) return storageFullMessage(await getLocale())
+  if (error instanceof FileTooLargeError) return error.message
+  console.error('[buat] revisi slide gagal diantrekan:', describeError(error))
+  return t('editNotQueued')
+}
+
 /**
- * Remakes one slide as the owner asked, with the image they attached, if any: the AI rewrites its text and scene,
- * then draws it again from its current image. One charge covers both. The old photo stays in Aset; the attachment
- * is not kept, since the new image already carries it.
+ * Queues the remake of one slide as the owner asked, with the image they attached, if any; the worker makes it
+ * (processSlideEditJob). `operationId` is the click: sending it again, after a dropped connection, queues nothing new.
  */
 export async function editSlideAction(input: unknown): Promise<ActionError> {
   const t = await getTranslations('editor.contentActions')
   const locale = await getLocale()
-
-  const LOCKED = t('message7')
-
   const { userId, accountId } = await requireAccount()
   const postId = isObject(input) ? input.postId : null
   const assetId = isObject(input) ? input.assetId : null
@@ -178,87 +183,52 @@ export async function editSlideAction(input: unknown): Promise<ActionError> {
   if (!isUuid(postId) || !isUuid(assetId) || !isUuid(operationId)) return t('message2')
   const instruction = parseInstruction(isObject(input) ? input.instruction : null, locale)
   if (typeof instruction !== 'string') return instruction.error
-  if (!(await hasStorageRoom(userId))) return storageFullMessage(await getLocale())
-
-  let watch: Awaited<ReturnType<typeof watchGeneration>> | undefined
-  let newAssetId: string | null = null
-  let started = false
   try {
-    started = unwrap(await db().rpc('begin_slide_edit', {
-      p_user_id: userId, p_account_id: accountId, p_post_id: postId, p_id: operationId,
-    }))
-    if (!started) return t('message8')
-    watch = await watchGeneration(() => editAttemptActive(userId, operationId))
+    if (!(await hasStorageRoom(userId))) return storageFullMessage(locale)
     const attachment = await readAttachment(isObject(input) ? input.attachment : null)
     if (attachment && 'error' in attachment) return attachment.error
-    const post = await getPost(userId, postId)
-    const index = post ? post.media.findIndex((item) => item.assetId === assetId) : -1
-    if (!post || index < 0) return t('message9')
-    if (!isEditable(post)) return LOCKED
-    const media = post.media[index]
-    const source = await findSlideByAsset(userId, assetId)
-    // An uploaded photo has no prompt: it keeps its own shape, square when it isn't portrait.
-    const format: ImageFormat = source?.format ?? (media.width >= media.height ? '1:1' : '4:5')
-    const referenceImageId = source?.referenceImageId ?? null
-    const productGroupId = source?.productGroupId ?? null
-    const role = source?.role ?? null
-    const includeLogo = source?.includeLogo ?? false
-    const example = source?.example ?? null
-
-    await runLogged(
-      userId,
-      'slide_edit',
-      { postId, assetId, instruction, attachment: attachment !== null },
-      async () => {
-        const [revised, bytes] = await Promise.all([
-          reviseSlide({ headline: source?.headline ?? '', scene: source?.scene ?? '' }, instruction, attachment?.dataUrl ?? null,
-            watch!.signal, post.media.length === 1, await getContentLanguage(userId, accountId, locale)),
-          loadAssetBytes(userId, assetId),
-        ])
-        if (!bytes) throw new SlideError(t('message10'))
-        await watch!.check()
-        const drawn = await drawImage(userId, accountId, {
-          ...revised,
-          format,
-          referenceImageId,
-          example,
-          productGroupId,
-          includeLogo,
-          siblingImage: null,
-          currentImage: await toReferenceDataUrl(bytes),
-          attachment: attachment ? { dataUrl: attachment.dataUrl, note: instruction } : null,
-          slide: post.media.length > 1 ? { index: index + 1, count: post.media.length, role } : null,
-        }, watch!.signal)
-        await watch!.check()
-        newAssetId = await storeSlideImage(userId, accountId, drawn, format, includeLogo)
-        unwrap(await db().rpc('finish_slide_edit', { p_user_id: userId, p_id: operationId, p_replacement: {
-          postId,
-          oldAssetId: assetId,
-          newAssetId,
-          ...revised,
-          format,
-          role,
-          referenceImageId,
-          productGroupId,
-          includeLogo,
-          example,
-        } }))
-        newAssetId = null
-        return drawn
-      },
-      { model: await imageModel(), logOutput: imageLog },
-    )
+    await assertSlideEditAffordable(userId)
+    const answer = await enqueueSlideEdit(userId, accountId, {
+      id: operationId, postId, assetId, instruction, attachment,
+      language: await getContentLanguage(userId, accountId, locale),
+    })
+    if (answer === 'busy') return t('editRunning')
+    if (answer === 'cancelled') return t('message11')
   } catch (error) {
-    if (newAssetId) await deleteAsset(userId, newAssetId).catch((failure) => console.error('[buat] gambar sementara gagal dibersihkan:', describeError(failure)))
-    if (error instanceof GenerationCancelled) return t('message11')
-    if (error instanceof SlideError) return error.message
-    console.error('[buat] edit slide gagal:', describeError(error))
-    return imageErrorMessage(error)
-  } finally {
-    watch?.stop()
-    if (started) await db().from('slide_edit_jobs').update({ status: 'failed' }).eq('id', operationId)
-      .eq('user_id', userId).eq('status', 'running')
+    return editRefusal(error)
   }
+  refresh()
+  return null
+}
+
+/** Coba lagi on a failed revision: the same instruction and attachment, as a new charge (the failed one was given back). */
+export async function retrySlideEditAction(id: unknown): Promise<ActionError> {
+  const t = await getTranslations('editor.contentActions')
+  const { userId, accountId } = await requireAccount()
+  if (!isUuid(id)) return t('message2')
+  try {
+    if (!(await hasStorageRoom(userId))) return storageFullMessage(await getLocale())
+    await assertSlideEditAffordable(userId)
+    if (await retrySlideEdit(userId, accountId, id) === 'busy') return t('editRunning')
+  } catch (error) {
+    return editRefusal(error)
+  }
+  refresh()
+  return null
+}
+
+/** Takes a failed revision off the editor; the slide stays as it is. */
+export async function dismissSlideEditAction(id: unknown): Promise<ActionError> {
+  const t = await getTranslations('editor.contentActions')
+  const { userId } = await requireAccount()
+  if (!isUuid(id)) return t('message2')
+  try {
+    await dismissSlideEdit(userId, id)
+  } catch (error) {
+    console.error('[buat] revisi gagal ditutup:', describeError(error))
+    return t('message4')
+  }
+  refresh()
   return null
 }
 
@@ -410,8 +380,9 @@ export async function deleteIdeaAction(id: unknown): Promise<ActionError> {
 }
 
 /**
- * The editor's autosave: caption and photo order, keeping the post's status and schedule. A post without an id is
- * a new draft from the owner's own photos.
+ * The editor's autosave, keeping the post's status and schedule. Without `assetIds` only the caption changes: that also
+ * works while a slide is being revised, whose new image a list of photos from before would drop. A post without an id is a
+ * new draft from the owner's own photos.
  */
 export async function saveContentAction(input: unknown): Promise<SaveResult> {
   const t = await getTranslations('editor.contentActions')
@@ -437,6 +408,7 @@ export async function saveContentAction(input: unknown): Promise<SaveResult> {
     if (job && (job.kind === 'script' || job.status !== 'ready')) return { error: t('message29') }
     if (!isEditable(post)) return { error: LOCKED }
     if (await hasSlidesInProgress(userId, postId)) return { error: t('message30') }
+    if (input.assetIds === undefined) return (await saveCaption(userId, post, caption)) ? { postId } : { error: LOCKED }
     const scheduled = post.status === 'scheduled'
     if (scheduled && assetIds.length === 0) {
       return { error: t('message31') }

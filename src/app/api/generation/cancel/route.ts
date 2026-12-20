@@ -3,6 +3,7 @@ import { getTranslations } from 'next-intl/server'
 import { requireAccount } from '@/lib/auth'
 import { describeError } from '@/lib/errors'
 import { isUuid } from '@/lib/params'
+import { forgetCancelledEdit } from '@/lib/slide-edit-jobs'
 import { db, unwrap } from '@/lib/supabase'
 
 /** A separate HTTP request can cancel an image edit while its server action is still running. */
@@ -23,6 +24,10 @@ export async function POST(request: Request) {
       p_user_id: userId, p_account_id: accountId, p_post_id: input.postId,
       p_target: input.target, p_id: ['slide', 'edit'].includes(input.target) ? input.id : null,
     }))
+    if (cancelled && input.target === 'edit') {
+      await forgetCancelledEdit(userId, input.id)
+        .catch((error: unknown) => console.error('[buat] lampiran revisi gagal dibersihkan:', describeError(error)))
+    }
     return Response.json({ cancelled })
   } catch (error) {
     console.error('[buat] pembatalan gagal:', describeError(error))

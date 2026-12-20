@@ -8,6 +8,7 @@ const row: ContentRevisionRow = {
     { id: 'b', status: 'pending', updated_at: 'one' },
     { id: 'a', status: 'generating', updated_at: 'one' },
   ],
+  slide_edit_jobs: [],
 }
 
 describe('contentRevision', () => {
@@ -22,5 +23,13 @@ describe('contentRevision', () => {
   it('detects job cancellation and removed slides', () => {
     expect(contentRevision({ ...row, content_jobs: { kind: 'content', status: 'cancelled' } })).not.toBe(contentRevision(row))
     expect(contentRevision({ ...row, post_slides: [] })).not.toBe(contentRevision(row))
+  })
+  it('changes when a slide revision starts and ends, not when the worker picks it up or for Pisah ajaib', () => {
+    const edit = (status: string, asset_id: string | null = 'asset-1') =>
+      contentRevision({ ...row, slide_edit_jobs: [{ id: 'edit-1', asset_id, status }] })
+    expect(edit('pending')).not.toBe(contentRevision(row))
+    expect(edit('running')).toBe(edit('pending'))
+    expect(new Set([edit('running'), edit('ready'), edit('failed')]).size).toBe(3)
+    expect(edit('running', null)).toBe(contentRevision(row))
   })
 })

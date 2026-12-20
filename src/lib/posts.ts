@@ -5,7 +5,7 @@ import idMessages from '../../messages/id/editor.json'
 import enMessages from '../../messages/en/editor.json'
 
 const postTranslations = (locale: Locale) => createTranslator({ locale, messages: locale === 'en' ? enMessages : idMessages, namespace: 'posts' })
-import { contentRevision, type ContentRevisionRow } from './content-revision'
+import { activeEdits, contentRevision, type ContentRevisionRow, type SlideEditRow } from './content-revision'
 import { signMediaUrls } from './assets'
 import { truncate, type SlideRole } from './brand-options'
 import type { ContentPlan } from './content-ai'
@@ -207,9 +207,21 @@ export async function savePost(userId: string, input: PostInput, locale: Locale 
   if (error?.message === 'post_locked') {
     throw new PostLockedError(t('lockedContent'))
   }
+  if (error?.message === 'edit_in_progress') throw new PostLockedError(t('editInProgress'))
   if (error?.message === 'wrong_account') throw new PostLockedError(t('wrongAccount'))
   if (error) throw new Error(`Supabase: ${error.message}`)
   return data as string
+}
+
+/** Changes the caption alone, keeping photos and schedule; a failed or cancelled post becomes a draft, as in save_post. */
+export async function saveCaption(userId: string, post: Pick<Post, 'id' | 'status'>, caption: string): Promise<boolean> {
+  const draft = { status: 'draft', scheduled_at: null, attempt_count: 0, next_attempt_at: null, locked_at: null, last_error: null }
+  const rows: unknown[] = unwrap(
+    await db().from('posts')
+      .update({ caption, updated_at: now(), ...(post.status === 'scheduled' ? {} : draft) })
+      .eq('id', post.id).eq('user_id', userId).eq('status', post.status).is('ig_container_id', null).select('id'),
+  )
+  return rows.length === 1
 }
 
 /** Puts a finished post on the schedule without touching its content: Kalender's Pilih (see schedule_post). */
@@ -302,7 +314,7 @@ export interface ContentListItem {
   coverUrl: string | null
   /** Photos plus slides still being made. */
   slideCount: number
-  /** Slides still waiting or being made. */
+  /** Slides still waiting, being made or being revised. */
   inProgress: number
   instagramEnabled: boolean
   threadsEnabled: boolean
@@ -322,6 +334,7 @@ interface ContentListRow {
   scheduled_at: string | null
   post_media: { position: number; assets: { id: string; storage_path: string } }[]
   post_slides: { id: string; status: string; updated_at: string }[]
+  slide_edit_jobs?: SlideEditRow[]
   instagram_enabled: boolean
   post_threads: { enabled: boolean } | { enabled: boolean }[] | null
 }
@@ -336,7 +349,7 @@ export async function listContentPosts(userId: string, accountId: string, locale
     await db()
       .from('posts')
       .select(
-        'id, updated_at, title, caption, status, scheduled_at, instagram_enabled, post_media(position, assets(id, storage_path)), post_slides(id, status, updated_at), post_threads(enabled), content_jobs(kind, status)',
+        'id, updated_at, title, caption, status, scheduled_at, instagram_enabled, post_media(position, assets(id, storage_path)), post_slides(id, status, updated_at), post_threads(enabled), content_jobs(kind, status), slide_edit_jobs(id, asset_id, status)',
       )
       .eq('user_id', userId)
       .eq('account_id', accountId)
@@ -358,7 +371,7 @@ export async function listContentPosts(userId: string, accountId: string, locale
       : pending ? (job.kind === 'script' ? t('writingScript') : t('writingContent'))
         : job?.kind === 'script' ? t('scriptReady') : null
     return {
-      revision: contentRevision({ ...row, content_jobs: row.content_jobs ?? null }),
+      revision: contentRevision({ ...row, content_jobs: row.content_jobs ?? null, slide_edit_jobs: row.slide_edit_jobs ?? [] }),
       generation,
       id: row.id,
       label: postLabel(row, locale),
@@ -368,7 +381,8 @@ export async function listContentPosts(userId: string, accountId: string, locale
       coverUrl: covers[index] ? urls[urlIndex++] : null,
       coverAssetId: [...row.post_media].sort((a, b) => a.position - b.position)[0]?.assets.id ?? null,
       slideCount: row.post_media.length + unfinished.length,
-      inProgress: (pending ? 1 : 0) + unfinished.filter((slide) => slide.status === 'pending' || slide.status === 'generating').length,
+      inProgress: (pending ? 1 : 0) + unfinished.filter((slide) => slide.status === 'pending' || slide.status === 'generating').length
+        + activeEdits(row.slide_edit_jobs),
       instagramEnabled: row.instagram_enabled,
       threadsEnabled: threadsEnabledOf(row.post_threads),
     }
@@ -379,7 +393,7 @@ export async function listContentPosts(userId: string, accountId: string, locale
 export async function getContentRevisions(userId: string, accountId: string, ids: string[]) {
   if (ids.length === 0) return {}
   const rows = unwrap(await db().from('posts')
-    .select('id, updated_at, post_slides(id, status, updated_at), content_jobs(kind, status)')
+    .select('id, updated_at, post_slides(id, status, updated_at), content_jobs(kind, status), slide_edit_jobs(id, asset_id, status)')
     .eq('user_id', userId).eq('account_id', accountId).in('id', ids)
     .overrideTypes<ContentRevisionRow[], { merge: false }>())
   return Object.fromEntries(rows.map((row) => [row.id, contentRevision(row)]))

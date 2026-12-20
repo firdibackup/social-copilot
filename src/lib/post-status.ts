@@ -10,6 +10,11 @@ export const STATUS_LABELS: Record<PostStatus, string> = {
   cancelled: 'Dibatalkan',
 }
 
+const EDITABLE_STATUSES: ReadonlySet<PostStatus> = new Set(['draft', 'scheduled', 'failed', 'cancelled'])
+
+/** Whether the owner may still change the post's content. */
+export const isEditable = (post: { status: PostStatus; isLocked: boolean }) => EDITABLE_STATUSES.has(post.status) && !post.isLocked
+
 const LATE_AFTER_MS = 5 * 60 * 1000
 
 export function isPostStatus(value: unknown): value is PostStatus {

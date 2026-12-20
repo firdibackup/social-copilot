@@ -325,3 +325,5 @@ revoke execute on function public.enqueue_slide_edit(uuid,text,uuid,uuid,uuid,js
   public.claim_slide_edit() from public, anon, authenticated;
 grant execute on function public.enqueue_slide_edit(uuid,text,uuid,uuid,uuid,jsonb), public.retry_slide_edit(uuid,text,uuid),
   public.claim_slide_edit() to service_role;
+
+notify pgrst, 'reload schema';

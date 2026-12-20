@@ -17,6 +17,7 @@ import { instagramLoginMessage } from '@/lib/instagram-login'
 import { docAssetIds, parseLayerDoc, type LayerDoc } from '@/lib/layer-doc'
 import { isUuid } from '@/lib/params'
 import { countTemplateSwap } from '@/lib/post-origins'
+import { isEditable } from '@/lib/post-status'
 import { getPost, PostLockedError, savePost } from '@/lib/posts'
 import { parseScript } from '@/lib/script-options'
 import { deleteUnused, finishAutoLayers, ownsAssets } from '@/lib/slide-layers'
@@ -30,7 +31,6 @@ import { fileTooLargeMessage, storageFullMessage } from '@/lib/storage-quota-opt
 
 /** Instagram's carousel limit, as save_post enforces it. */
 const MAX_POST_MEDIA = 10
-const EDITABLE_STATUSES = new Set(['draft', 'scheduled', 'failed', 'cancelled'])
 
 /**
  * Template pages as editable slides. FormData: for each slide in order `full` (the page drawn, JPEG), `background`
@@ -68,7 +68,7 @@ export async function templateSlidesAction(form: FormData): Promise<{ postId: st
     const post = target ? await getPost(userId, target, accountId) : null
     if (target) {
       if (!post) return { error: t('notFound') }
-      if (!EDITABLE_STATUSES.has(post.status) || post.isLocked) return { error: t('locked') }
+      if (!isEditable(post)) return { error: t('locked') }
       if (await hasSlidesInProgress(userId, target)) return { error: t('busy') }
       if (post.media.length + docs.length > MAX_POST_MEDIA) return { error: t('tooManySlides', { count: MAX_POST_MEDIA }) }
     }
