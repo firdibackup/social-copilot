@@ -2,7 +2,7 @@
 
 import { useTranslations, useLocale } from 'next-intl'
 
-import { History, LoaderCircle } from 'lucide-react'
+import { Check, History, LoaderCircle } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
@@ -18,6 +18,7 @@ import {
   type ChatEvent,
   type ChatMessageView,
   type ChatPart,
+  type ChatStep,
   type MimoShortcut,
 } from '@/lib/chat-options'
 import { AttachmentBubble, PartView, type CardContext } from './cards'
@@ -44,8 +45,19 @@ interface MimoChatProps {
 interface Pending {
   text: string
   parts: ChatPart[]
-  tool: string | null
+  progress: Progress
 }
+
+/** What Mimo has done so far: the tool it last started, all of them, and the answer as far as it is written. */
+interface Progress {
+  tool: string | null
+  steps: ChatStep[]
+  text: string
+}
+
+const STARTING: Progress = { tool: null, steps: [], text: '' }
+/** An owner who scrolled further up than this is reading: the answer grows without pulling them down. */
+const NEAR_BOTTOM_PX = 120
 
 /** How many more times the chat follows a job whose stream ended early (a cut connection, or the route's time). */
 const MAX_FOLLOWS = 8
@@ -80,12 +92,13 @@ export function MimoChat({ sessionId, messages, activeJob, products, defaultDens
   const [received, setReceived] = useState<ChatMessageView[]>([])
   const [pending, setPending] = useState<Pending | null>(null)
   const [error, setError] = useState<string | null>(null)
-  /** The job picked up after a reload: the tool Mimo is on, and whether its answer has arrived. */
-  const [followed, setFollowed] = useState<{ id: string; tool: string | null; over: boolean } | null>(null)
+  /** The job picked up after a reload: how far Mimo is, and whether its answer has arrived. */
+  const [followed, setFollowed] = useState<{ id: string; progress: Progress; over: boolean } | null>(null)
   const [draft, setDraft] = useState<Draft | null>(null)
   const [deepSearch, setDeepSearch] = useState(false)
   const [openId, setOpenId] = useState(sessionId)
   const scroller = useRef<HTMLDivElement>(null)
+  const atBottom = useRef(true)
   /** Makes a repeated shortcut draft count again (Draft.at). */
   const shortcutDrafts = useRef(0)
   /** Synchronous per-conversation guard for two clicks before React commits the pending state. */
@@ -112,17 +125,22 @@ export function MimoChat({ sessionId, messages, activeJob, products, defaultDens
   const shown = [...messages, ...received.filter((message) => !known.has(message.id))]
   // Mimo is still answering a message sent before this page was opened: no pending bubble, the message is stored.
   const resumed = activeJob && !pending && !(followed?.id === activeJob.id && followed.over)
-    ? { tool: followed?.id === activeJob.id ? followed.tool : activeJob.tool }
+    ? followed?.id === activeJob.id ? followed.progress : { ...STARTING, tool: activeJob.tool }
     : null
   const context = pending || resumed ? null : suggestionContext(shown)
   const count = shown.length
   const waiting = pending !== null || resumed !== null
-  const tool = pending?.tool ?? resumed?.tool
+  const progress = pending?.progress ?? resumed
 
   useEffect(() => {
     const element = scroller.current
     if (element) element.scrollTop = element.scrollHeight
-  }, [count, waiting, tool])
+  }, [count, waiting])
+
+  useEffect(() => {
+    const element = scroller.current
+    if (element && atBottom.current) element.scrollTop = element.scrollHeight
+  }, [progress])
 
   /**
    * Reads a job's events: what Mimo is doing, then its answer or failure. `finished` once that last event came;
@@ -156,8 +174,9 @@ export function MimoChat({ sessionId, messages, activeJob, products, defaultDens
         }
         if (!here()) continue
         if (event.type === 'tool') {
-          setPending((current) => current && { ...current, tool: event.name })
-          if (resumedId) setFollowed({ id: resumedId, tool: event.name, over: false })
+          const progress = { tool: event.name, steps: event.steps, text: event.text }
+          setPending((current) => current && { ...current, progress })
+          if (resumedId) setFollowed({ id: resumedId, progress, over: false })
         } else if (event.type === 'done') {
           setReceived((current) => [...current, event.user, event.assistant])
           setPending(null)
@@ -186,7 +205,7 @@ export function MimoChat({ sessionId, messages, activeJob, products, defaultDens
       if (response?.ok && response.body) finished = (await consume(response.body, startedIn, here, jobId)).finished
     }
     if (!here()) return
-    setFollowed({ id: jobId, tool: null, over: true })
+    setFollowed({ id: jobId, progress: STARTING, over: true })
     // Also when it never finished here: the stored conversation says whether the job is still running.
     void client.invalidateQueries({ queryKey: mimoKeys.conversation(scope, startedIn) })
   }
@@ -231,7 +250,7 @@ export function MimoChat({ sessionId, messages, activeJob, products, defaultDens
       name: file.name,
       size: file.size,
     }))
-    setPending({ text, parts, tool: null })
+    setPending({ text, parts, progress: STARTING })
 
     let response: Response
     try {
@@ -295,7 +314,11 @@ export function MimoChat({ sessionId, messages, activeJob, products, defaultDens
         )}
       </div>
 
-      <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto">
+      <div
+        ref={scroller}
+        onScroll={({ currentTarget: box }) => { atBottom.current = box.scrollHeight - box.scrollTop - box.clientHeight < NEAR_BOTTOM_PX }}
+        className="min-h-0 flex-1 overflow-y-auto"
+      >
         <div className="mx-auto w-full max-w-3xl space-y-5 px-4 py-6">
           {shown.length === 0 && !pending && !resumed && <EmptyState onPick={pickShortcut} />}
           {shown.map((message) =>
@@ -308,10 +331,10 @@ export function MimoChat({ sessionId, messages, activeJob, products, defaultDens
           {pending && (
             <>
               <UserMessage content={pending.text} parts={pending.parts} />
-              <ToolCallIndicator tool={pending.tool} />
+              <AnswerInProgress {...pending.progress} />
             </>
           )}
-          {resumed && <ToolCallIndicator tool={resumed.tool} />}
+          {resumed && <AnswerInProgress {...resumed} />}
         </div>
       </div>
 
@@ -406,17 +429,41 @@ function AssistantMessage({ message, context }: { message: ChatMessageView; cont
   )
 }
 
-/** What Mimo is doing while the answer is on its way. */
-function ToolCallIndicator({ tool }: { tool: string | null }) {
+/** The answer on its way: the tools that are through keep a check mark, the running one turns, the text grows below. */
+function AnswerInProgress({ tool, steps, text }: Progress) {
   const labels = useTranslations('mimo.options')
+  const known = steps.filter((step): step is ChatStep & { name: keyof typeof TOOL_LABELS } => Object.hasOwn(TOOL_LABELS, step.name))
+  const running = known.filter((step) => !step.done)
+  // A worker from before the steps only says which tool it is on.
+  const current = running.length > 0 ? running.map((step) => step.name) : steps.length === 0 && tool && Object.hasOwn(TOOL_LABELS, tool) ? [tool as keyof typeof TOOL_LABELS] : []
   return (
-    <div className="flex items-center gap-3" role="status">
+    <div className="flex gap-3">
       <MimoMark live />
-      <span className="inline-flex items-center gap-2 text-sm text-ink-muted">
-        <LoaderCircle size={14} className="animate-spin" aria-hidden="true" />
-        {tool && Object.hasOwn(TOOL_LABELS, tool) ? labels(`tools.${tool as keyof typeof TOOL_LABELS}`) : labels('thinking')}
-      </span>
+      <div className="min-w-0 flex-1 space-y-3 pt-1.5">
+        <ul className="space-y-1.5 text-sm text-ink-muted empty:hidden" role="status">
+          {known.filter((step) => step.done).map((step) => (
+            <li key={step.name} className="flex items-center gap-2">
+              <Check size={14} className="shrink-0 text-accent" aria-hidden="true" />
+              {labels(`toolsDone.${step.name}`)}
+              <span className="sr-only">{labels('stepDone')}</span>
+            </li>
+          ))}
+          {current.map((name) => <Doing key={name} label={labels(`tools.${name}`)} />)}
+          {current.length === 0 && !text && <Doing label={labels('thinking')} />}
+        </ul>
+        {/* Outside the status: a screen reader would read every piece again. The stored answer takes its place. */}
+        {text && <p className="text-sm leading-relaxed break-words whitespace-pre-wrap text-ink">{text.trimStart()}</p>}
+      </div>
     </div>
+  )
+}
+
+function Doing({ label }: { label: string }) {
+  return (
+    <li className="flex items-center gap-2">
+      <LoaderCircle size={14} className="shrink-0 animate-spin" aria-hidden="true" />
+      {label}
+    </li>
   )
 }
 

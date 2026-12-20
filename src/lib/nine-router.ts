@@ -253,8 +253,62 @@ export function readChatAnswer(body: unknown): ChatAnswer {
 }
 
 /**
+ * Reads a streamed completion (`stream: true`; checked through 9Router on 2026-12-20): text and tool calls arrive in
+ * pieces, a call's `arguments` split over many events under one `index`. `onText` gets the text so far, once per
+ * chunk of the network. Without a `finish_reason` the stream was cut, and half an answer is never taken for one.
+ */
+async function readChatStream(body: ReadableStream<Uint8Array>, onText: (text: string) => void): Promise<ChatAnswer> {
+  const decoder = new TextDecoder()
+  const calls: { id?: unknown; function: { name: string; arguments: string } }[] = []
+  let content = ''
+  let shown = ''
+  let finished = false
+  let buffer = ''
+  const read = (line: string) => {
+    if (!line.startsWith('data:')) return
+    let event: unknown
+    try {
+      event = JSON.parse(line.slice(5))
+    } catch {
+      return // `[DONE]`, or an event that carries nothing for us.
+    }
+    if (isObject(event) && event.error) {
+      const message = errorMessage(event, 200)
+      // The HTTP status is already 200 here; the provider's own one is in the message.
+      throw new RouterApiError(message, Number(/\[(\d{3})\]/.exec(message)?.[1] ?? 200))
+    }
+    const choice = isObject(event) && Array.isArray(event.choices) ? event.choices[0] : undefined
+    if (!isObject(choice)) return
+    if (typeof choice.finish_reason === 'string') finished = true
+    const delta = isObject(choice.delta) ? choice.delta : {}
+    if (typeof delta.content === 'string') content += delta.content
+    for (const piece of Array.isArray(delta.tool_calls) ? delta.tool_calls : []) {
+      if (!isObject(piece) || !isObject(piece.function)) continue
+      const call = (calls[typeof piece.index === 'number' ? piece.index : 0] ??= { function: { name: '', arguments: '' } })
+      if (piece.id) call.id = piece.id
+      if (typeof piece.function.name === 'string') call.function.name += piece.function.name
+      if (typeof piece.function.arguments === 'string') call.function.arguments += piece.function.arguments
+    }
+  }
+  const reader = body.getReader()
+  for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) {
+    buffer += decoder.decode(chunk.value, { stream: true })
+    const lines = buffer.split(/\r?\n/)
+    buffer = lines.pop() ?? ''
+    lines.forEach(read)
+    if (content !== shown) onText((shown = content))
+  }
+  read(buffer)
+  if (!finished) throw new RouterApiError('Stream jawaban dari 9Router terputus', 0)
+  return readChatAnswer({
+    choices: [{ message: { content, tool_calls: calls.filter(Boolean).map((call) => ({ ...call, function: { ...call.function, arguments: call.function.arguments || '{}' } })) } }],
+  })
+}
+
+/**
  * One turn of a conversation the model may answer with tool calls (OpenAI `tools`; verified through 9Router with
  * Claude Haiku 4.5 on 2026-10-21: `finish_reason: tool_calls`, then a `role: tool` message gets the final text).
+ * With `onText` the answer is streamed and handed over while it is being written.
  */
 export async function chatWithTools(
   messages: ConversationMessage[],
@@ -262,6 +316,7 @@ export async function chatWithTools(
   model?: string,
   signal?: AbortSignal,
   reasoningEffort?: 'low',
+  onText?: (text: string) => void,
 ): Promise<ChatAnswer> {
   const response = await post(
     '/chat/completions',
@@ -269,14 +324,21 @@ export async function chatWithTools(
       model: model ?? (await textModel()),
       messages,
       ...(tools.length > 0 ? { tools } : {}),
-      stream: false,
+      stream: onText !== undefined,
       max_tokens: MAX_TOKENS,
       ...(reasoningEffort ? { reasoning_effort: reasoningEffort } : {}),
     },
     REQUEST_TIMEOUT_MS,
-    undefined,
+    onText && 'text/event-stream',
     signal,
   )
+  if (onText && response.ok && response.body && response.headers.get('content-type')?.includes('event-stream')) {
+    return readChatStream(response.body, onText).catch((error: unknown) => {
+      if (error instanceof RouterApiError) throw error
+      signal?.throwIfAborted()
+      throw new RouterApiError('Stream jawaban dari 9Router terputus', 0)
+    })
+  }
   const body: unknown = await response.json().catch(() => null)
   if (!response.ok) throw new RouterApiError(errorMessage(body, response.status), response.status)
   return readChatAnswer(body)

@@ -64,7 +64,45 @@ describe('processChatJob', () => {
       return { content: 'Jawaban', parts: [] }
     })
     await processChatJob(job)
-    expect(store.updates).toContainEqual({ tool: 'web_search' })
+    expect(store.updates).toContainEqual({ tool: 'web_search', steps: [{ name: 'web_search', done: false }] })
+  })
+
+  it('keeps finished tools, also when one is called twice at once', async () => {
+    vi.mocked(answerChat).mockImplementation(async (request) => {
+      for (const name of ['web_search', 'web_search', 'read_analytics']) request.onTool(name)
+      request.onToolDone?.('web_search')
+      expect(store.updates.at(-1)).toEqual({ steps: [{ name: 'web_search', done: false }, { name: 'read_analytics', done: false }] })
+      request.onToolDone?.('web_search')
+      expect(store.updates.at(-1)).toEqual({ steps: [{ name: 'web_search', done: true }, { name: 'read_analytics', done: false }] })
+      return { content: 'Jawaban', parts: [] }
+    })
+    await processChatJob(job)
+    expect(store.updates.at(-1)).toMatchObject({ status: 'done', steps: [], partial: null })
+  })
+
+  it('stores the text so far now and then, not word by word, and nothing after the answer', async () => {
+    vi.useFakeTimers()
+    try {
+      vi.mocked(answerChat).mockImplementation(async (request) => {
+        let text = ''
+        for (let word = 0; word < 100; word++) {
+          request.onText?.((text += 'kata '))
+          await new Promise((resolve) => setTimeout(resolve, 20))
+        }
+        request.onText?.(`${text}akhir`)
+        return { content: `${text}akhir`, parts: [] }
+      })
+      const processing = processChatJob(job)
+      await vi.runAllTimersAsync()
+      await processing
+      const written = store.updates.flatMap((update) => (typeof update.partial === 'string' ? [update.partial.length] : []))
+      // 2 seconds of writing.
+      expect(written).toHaveLength(3)
+      expect(written).toEqual([...written].sort((a, b) => a - b))
+      expect(store.updates.at(-1)).toMatchObject({ status: 'done', partial: null })
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('ends the job as failed, and never throws, when the answer cannot be made or its conversation is gone', async () => {
@@ -82,20 +120,22 @@ describe('processChatJob', () => {
 })
 
 describe('followChatJob', () => {
+  const idle = { steps: [], partial: null }
   const follow = async () => {
     const events: ChatEvent[] = []
     const ended = await followChatJob('user-1', 'job-1', (event) => events.push(event), 'Jawaban gagal dibuat.')
     return { events, ended }
   }
 
-  it('says each new tool once, then hands over both messages', async () => {
+  it('says each change once, then hands over both messages', async () => {
     vi.useFakeTimers()
     try {
       store.rows.push(
-        { ...job, status: 'pending' },
-        { ...job, tool: 'web_search' },
-        { ...job, tool: 'web_search' },
-        { ...job, status: 'done', assistant_message_id: 'm-answer', payload: { created: true } },
+        { ...job, ...idle, status: 'pending' },
+        { ...job, ...idle, tool: 'web_search' },
+        { ...job, ...idle, tool: 'web_search' },
+        { ...job, tool: 'web_search', steps: [{ name: 'web_search', done: true }], partial: 'Jaw' },
+        { ...job, ...idle, status: 'done', assistant_message_id: 'm-answer', created: true },
       )
       vi.mocked(getMessage).mockImplementation(async (_user, _session, id) => (id === 'm-user' ? message('m-user', 'user', 'Halo') : message('m-answer', 'assistant', 'Jawaban')))
       const result = follow()
@@ -103,7 +143,8 @@ describe('followChatJob', () => {
       const { events, ended } = await result
       expect(ended).toBe(true)
       expect(events).toEqual([
-        { type: 'tool', name: 'web_search' },
+        { type: 'tool', name: 'web_search', steps: [], text: '' },
+        { type: 'tool', name: 'web_search', steps: [{ name: 'web_search', done: true }], text: 'Jaw' },
         { type: 'done', sessionId: 'session-1', created: true, user: message('m-user', 'user', 'Halo'), assistant: message('m-answer', 'assistant', 'Jawaban') },
       ])
     } finally {

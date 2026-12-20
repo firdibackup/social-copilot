@@ -260,6 +260,18 @@
       "create_auto_dm_rule": "Mimo is preparing an Auto DM rule…",
       "read_analytics": "Mimo is reading your account analytics…"
     },
+    "toolsDone": {
+      "web_search": "Searched the web",
+      "check_content_status": "Checked existing content",
+      "intel_kompetitor": "Looked for competitors",
+      "analyze_and_draft": "Worked on scripts",
+      "bulk_content": "Put together a bulk content plan",
+      "schedule_content": "Prepared a schedule from drafts in Create",
+      "update_content_strategy": "Worked on a strategy",
+      "create_auto_dm_rule": "Prepared an Auto DM rule",
+      "read_analytics": "Read your account analytics"
+    },
+    "stepDone": "done",
     "thinking": "Mimo is thinking…",
     "suggestions": {
       "after_deep_search": {

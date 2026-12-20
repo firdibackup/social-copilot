@@ -2,7 +2,7 @@ import 'server-only'
 import type { ContentLanguage, Locale } from './ai-language'
 import { answerChat, persistableParts, summarizeChat, type UserTurn } from './chat-ai'
 import { addMessage, getMessage, getSession, loadHistory } from './chat'
-import type { ChatEvent } from './chat-options'
+import type { ChatEvent, ChatStep } from './chat-options'
 import { describeError } from './errors'
 import { db, unwrap } from './supabase'
 
@@ -16,6 +16,8 @@ import { db, unwrap } from './supabase'
 const HEARTBEAT_MS = 20_000
 /** How often a follower looks at the job. */
 const FOLLOW_INTERVAL_MS = 700
+/** How often the answer being written is stored at most: the text so far, never word by word. */
+const PARTIAL_INTERVAL_MS = 700
 /** A follower stops before the web request's limit; the chat then follows again. */
 const FOLLOW_MAX_MS = 240_000
 
@@ -41,7 +43,14 @@ interface ChatJobRow {
   tool: string | null
 }
 
-const COLUMNS = 'id, user_id, account_id, session_id, user_message_id, assistant_message_id, payload, status, tool'
+/** What a follower reads every time it looks; not the payload, which may hold the owner's images. */
+interface FollowedJob extends Pick<ChatJobRow, 'session_id' | 'user_message_id' | 'assistant_message_id' | 'status' | 'tool'> {
+  created: boolean | null
+  partial: string | null
+  steps: ChatStep[]
+}
+
+const FOLLOW_COLUMNS = 'session_id, user_message_id, assistant_message_id, status, tool, partial, steps, created:payload->created'
 
 /** Queues the answer to `userMessageId`. */
 export async function enqueueChatJob(
@@ -76,8 +85,8 @@ export async function getActiveChatJob(userId: string, sessionId: string): Promi
   return rows[0] ?? null
 }
 
-async function loadJob(userId: string, id: string): Promise<ChatJobRow | null> {
-  return unwrap(await db().from('chat_jobs').select(COLUMNS).eq('id', id).eq('user_id', userId).maybeSingle()) as ChatJobRow | null
+async function loadJob(userId: string, id: string): Promise<FollowedJob | null> {
+  return unwrap(await db().from('chat_jobs').select(FOLLOW_COLUMNS).eq('id', id).eq('user_id', userId).maybeSingle()) as FollowedJob | null
 }
 
 /** The worker's next job, or null when none waits. */
@@ -94,10 +103,42 @@ async function endJob(id: string, created: boolean, values: { status: 'done' | '
   unwrap(
     await db()
       .from('chat_jobs')
-      .update({ ...values, payload: { created }, tool: null, finished_at: new Date().toISOString() })
+      .update({ ...values, payload: { created }, tool: null, partial: null, steps: [], finished_at: new Date().toISOString() })
       .eq('id', id)
       .eq('status', 'running'),
   )
+}
+
+/**
+ * Keeps on the job what the chat shows while Mimo works: its tools and the text so far. A tool is stored at once,
+ * text at most every PARTIAL_INTERVAL_MS. Only for the waiting owner, so a write that fails is let go.
+ */
+function progressOf(jobId: string) {
+  // How many calls of each tool still run; a turn may ask for the same one twice.
+  const running = new Map<string, number>()
+  let text = ''
+  let savedAt = 0
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const save = (values: Record<string, unknown>) =>
+    void db().from('chat_jobs').update(values).eq('id', jobId).eq('status', 'running').then(undefined, () => undefined)
+  const count = (name: string, change: number) => {
+    running.set(name, (running.get(name) ?? 0) + change)
+    const steps: ChatStep[] = [...running].map(([step, calls]) => ({ name: step, done: calls === 0 }))
+    save({ steps, ...(change > 0 ? { tool: name } : {}) })
+  }
+  return {
+    onTool: (name: string) => count(name, 1),
+    onToolDone: (name: string) => count(name, -1),
+    onText: (written: string) => {
+      text = written
+      timer ??= setTimeout(() => {
+        timer = undefined
+        savedAt = Date.now()
+        save({ partial: text })
+      }, Math.max(0, savedAt + PARTIAL_INTERVAL_MS - Date.now()))
+    },
+    stop: () => clearTimeout(timer),
+  }
 }
 
 /**
@@ -110,6 +151,7 @@ export async function processChatJob(job: ChatJobRow): Promise<void> {
     void db().from('chat_jobs').update({ claimed_at: new Date().toISOString() }).eq('id', job.id).eq('status', 'running')
       .then(undefined, () => undefined)
   }, HEARTBEAT_MS)
+  const { stop, ...progress } = progressOf(job.id)
   try {
     const session = await getSession(userId, accountId, job.session_id)
     if (!session) throw new Error('percakapan sudah dihapus')
@@ -124,9 +166,7 @@ export async function processChatJob(job: ChatJobRow): Promise<void> {
       deepSearch: payload.deepSearch,
       language: payload.language,
       contentLanguage: payload.contentLanguage,
-      onTool: (name) => {
-        void db().from('chat_jobs').update({ tool: name }).eq('id', job.id).eq('status', 'running').then(undefined, () => undefined)
-      },
+      ...progress,
     })
     // Signed profile pictures never enter the database, so the stored answer shows competitors without them.
     const assistant = await addMessage(userId, job.session_id, { role: 'assistant', content: reply.content, parts: persistableParts(reply.parts) })
@@ -136,12 +176,13 @@ export async function processChatJob(job: ChatJobRow): Promise<void> {
     console.error('[mimo] jawaban gagal dibuat:', describeError(error))
     await endJob(job.id, payload.created === true, { status: 'failed' }).catch((failure: unknown) => console.error('[mimo] status pekerjaan gagal disimpan:', describeError(failure)))
   } finally {
+    stop()
     clearInterval(beat)
   }
 }
 
 /**
- * Follows a job for the chat: a `tool` event whenever Mimo starts another tool, then `done` with both messages or
+ * Follows a job for the chat: a `tool` event whenever Mimo's tools or its text moved on, then `done` with both messages or
  * `error`. Returns false when the time is up before the job ended: the chat follows again. `failed` is the text
  * the owner reads when the answer could not be made.
  */
@@ -153,7 +194,7 @@ export async function followChatJob(
   signal?: AbortSignal,
 ): Promise<boolean> {
   const until = Date.now() + FOLLOW_MAX_MS
-  let tool: string | null = null
+  let shown = ''
   while (Date.now() < until && !signal?.aborted) {
     const job = await loadJob(userId, jobId)
     if (!job) {
@@ -170,12 +211,14 @@ export async function followChatJob(
         job.assistant_message_id ? getMessage(userId, job.session_id, job.assistant_message_id) : null,
       ])
       if (!user || !assistant) send({ type: 'error', sessionId: job.session_id, message: failed })
-      else send({ type: 'done', sessionId: job.session_id, created: job.payload.created === true, user, assistant })
+      else send({ type: 'done', sessionId: job.session_id, created: job.created === true, user, assistant })
       return true
     }
-    if (job.tool && job.tool !== tool) {
-      tool = job.tool
-      send({ type: 'tool', name: tool })
+    const event: ChatEvent = { type: 'tool', name: job.tool, steps: job.steps, text: job.partial ?? '' }
+    const state = JSON.stringify(event)
+    if (state !== shown && (shown || job.tool || job.partial)) {
+      shown = state
+      send(event)
     }
     await new Promise((resolve) => setTimeout(resolve, FOLLOW_INTERVAL_MS))
   }
