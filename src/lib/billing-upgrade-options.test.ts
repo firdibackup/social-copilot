@@ -9,7 +9,7 @@ describe('immediate upgrade proration', () => {
   it('charges half the price difference halfway through a 30-day month', () => {
     const quote = quoteUpgrade([term()], max, 1, new Date('2026-04-16T00:00:00Z'))
     expect(quote.total).toBe(105000)
-    expect(quote.additionalCredits).toBe(10000)
+    expect(quote.additionalCredits).toBe(5_400)
     expect(quote.activeUntil).toBe('2026-05-01T00:00:00.000Z')
   })
   it('includes prepaid future months and retains their original discount', () => {

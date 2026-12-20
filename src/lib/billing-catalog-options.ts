@@ -24,7 +24,7 @@ export interface BillingCatalog {
 }
 export const DEFAULT_CATALOG: BillingCatalog = {
   plans: [
-    { id: 'pro', name: 'Pro', priceIdr: 139_000, days: 30, credits: 2_500, active: true,
+    { id: 'pro', name: 'Pro', priceIdr: 139_000, days: 30, credits: 7_100, active: true,
       description: 'Untuk rutin membuat dan menjadwalkan konten.', chatDaily: 100, researchDaily: 5,
       prioritySupport: false, earlyAccess: false },
     { id: 'max', name: 'Max', priceIdr: 349_000, days: 30, credits: 12_500, active: true,
