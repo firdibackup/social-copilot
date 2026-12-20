@@ -36,8 +36,10 @@ const text = (value: unknown) => (typeof value === 'string' ? value.replace(/\r\
 const firstLine = (value: string) => value.split('\n', 1)[0].trim()
 
 /** The text of a request, with the owner's image after it when there is one. */
-const withImage = (text: string, image: string | null): ChatMessage['content'] =>
-  image ? [{ type: 'text', text }, { type: 'image_url', image_url: { url: image } }] : text
+const withImage = (text: string, ...images: (string | null)[]): ChatMessage['content'] => {
+  const sent = images.filter((image) => image !== null)
+  return sent.length > 0 ? [{ type: 'text', text }, ...sent.map((url) => ({ type: 'image_url' as const, image_url: { url } }))] : text
+}
 
 const JSON_ONLY = '- Balas HANYA dengan satu objek JSON sesuai format yang diminta, tanpa teks lain.'
 
@@ -541,7 +543,11 @@ export interface ScriptLength { min: number; max: number }
 
 /** A script of at most `max` slides: extra inner slides go, the closing one stays. */
 export const fitScript = (script: ScriptSlide[], max: number): ScriptSlide[] =>
-  script.length > max ? [...script.slice(0, max - 1), script[script.length - 1]] : script
+  script.length <= max ? script : max < 2 ? script.slice(0, 1) : [...script.slice(0, max - 1), script[script.length - 1]]
+
+/** The owner's request behind another slide count: the same script, fitted into that many slides. */
+export const resizeRequest = ({ slides, text }: { slides: number; text: string }): string =>
+  `Ubah skrip di bawah menjadi tepat ${slides} slide. Pertahankan hook, poin terpenting, gaya bahasa, dan ajakannya; gabungkan atau ringkas poin kalau slidenya berkurang, pecah poin yang padat kalau bertambah.\n\n${text}`
 
 /** What an inner script slide's body holds at each density; never applied to the cover. */
 const SCRIPT_BODY: Record<TextDensity, string> = {
@@ -598,7 +604,7 @@ export function buildScriptMessages(
             ]
           : []),
         '',
-        ...(length ? [`Panjang akhir ${min}–${max} slide, tidak boleh lebih: ringkas dan langsung ke inti, seperti rangkuman dengan sedikit penjelasan. Mulai dari ${min} slide; tambah satu hanya kalau ada poin baru yang benar-benar perlu.`] : []),
+        ...(length && min === max ? [`Panjang akhir tepat ${max} slide, tidak kurang dan tidak lebih.`] : length ? [`Panjang akhir ${min}–${max} slide, tidak boleh lebih: ringkas dan langsung ke inti, seperti rangkuman dengan sedikit penjelasan. Mulai dari ${min} slide; tambah satu hanya kalau ada poin baru yang benar-benar perlu.`] : []),
         `Hanya pakai fakta dari ${brand?.facts ? 'ide dan fakta brand di atas' : 'ide di atas'}${assets.length > 0 ? ', deskripsi foto asli brand' : ''}, ditambah pengetahuan umum yang pasti benar untuk konten edukasi. ${NO_INVENTED_CLAIMS}`,
       ].join('\n')
   return [{ role: 'system', content: languagePrompt(SCRIPT_SYSTEM, language) }, { role: 'user', content: prompt }]
@@ -713,12 +719,22 @@ export function editCaption(userId: string, caption: string, instruction: string
   })
 }
 
+interface RevisionOptions {
+  /** The slide's image now, as a data URL: the model sees what the owner is talking about. */
+  current?: string | null
+  attachment?: string | null
+  /** The slide may hold a single post's amount of text. */
+  single?: boolean
+  language?: ContentLanguage
+}
+
+/** A slide after the owner's change, and the change itself as an order to the image model. */
+export interface SlideRevision extends Slide { change: string }
+
 export function buildSlideRevisionMessages(
   slide: Slide,
   instruction: string,
-  attachment: string | null = null,
-  single = false,
-  language: ContentLanguage = 'id',
+  { current = null, attachment = null, single = false, language = 'id' }: RevisionOptions = {},
 ): ChatMessage[] {
   return [
     { role: 'system', content: languagePrompt(single ? SINGLE_SLIDE_SYSTEM : SLIDE_SYSTEM, language) },
@@ -726,8 +742,13 @@ export function buildSlideRevisionMessages(
       role: 'user',
       content: withImage(
         [
-          'Tugas: ubah slide di bawah sesuai permintaan owner. Ubah hanya bagian yang diminta, dan salin sisanya persis.',
-          'Format JSON: {"headline": "…", "scene": "…"}',
+          'Tugas: ubah slide di bawah sesuai permintaan owner. Kerjakan semua yang diminta sekaligus, ubah hanya bagian itu, dan salin sisanya persis.',
+          'Format JSON: {"headline": "…", "scene": "…", "change": "…"}',
+          ...(current ? [`Gambar ${attachment ? 'pertama ' : ''}di pesan ini adalah slide itu sekarang${attachment ? '; gambar kedua lampiran owner' : ''}.`] : []),
+          '- headline: ubah hanya kalau owner meminta isi teksnya berubah. Permintaan tentang ukuran, posisi, warna, gaya huruf, gambar, atau layout tidak mengubah isi teks: salin persis.',
+          ...(current && !slide.headline ? ['- Kalau gambar slide memuat teks, salin dulu seluruh teksnya persis ke headline (baris dipisah \\n), lalu terapkan permintaan owner; kosongkan hanya kalau gambarnya memang tanpa teks.'] : []),
+          '- scene: gambaran slide setelah perubahan; hapus kalimat lama yang bertentangan dengan permintaan owner.',
+          '- change: perintah untuk AI gambar dalam bahasa Inggris, 1–4 kalimat: apa yang berubah, seberapa banyak, dan apa yang mengalah supaya muat. Pakai ukuran yang jelas terlihat, misalnya "Make all body text about 40% larger and shrink the photo to the lower third to make room". Kalau permintaannya umum ("kurang bagus", "rapikan layoutnya"), lihat gambarnya dan putuskan perbaikan yang paling jelas terlihat.',
           '',
           `Permintaan owner:\n${quote(instruction)}`,
           ...(attachment ? ['', ATTACHED_TO_EDIT] : []),
@@ -735,6 +756,7 @@ export function buildSlideRevisionMessages(
           `headline sekarang:\n${quote(slide.headline || '(kosong: gambar tanpa teks)')}`,
           `scene sekarang:\n${quote(slide.scene || '(belum ada: tulis dari permintaan owner)')}`,
         ].join('\n'),
+        current,
         attachment,
       ),
     },
@@ -752,18 +774,12 @@ export function parseSlide(content: string, single = false): Slide {
 }
 
 /**
- * The slide's headline and scene with the owner's change, seeing the image they attached to it, if any. Runs inside
- * the slide_edit request that pays for it. A single post's slide keeps the single post's limits.
+ * The slide's headline and scene with the owner's change, and that change in concrete terms. It sees the slide and the
+ * image they attached to it, if any. Runs inside the slide_edit request that pays for it.
  */
-export async function reviseSlide(
-  slide: Slide,
-  instruction: string,
-  attachment: string | null = null,
-  signal?: AbortSignal,
-  single = false,
-  language: ContentLanguage = 'id',
-): Promise<Slide> {
-  return parseSlide(await chatCompletion(buildSlideRevisionMessages(slide, instruction, attachment, single, language), undefined, signal, undefined, 'low'), single)
+export async function reviseSlide(slide: Slide, instruction: string, options: RevisionOptions = {}, signal?: AbortSignal): Promise<SlideRevision> {
+  const content = await chatCompletion(buildSlideRevisionMessages(slide, instruction, options), undefined, signal, undefined, 'low')
+  return { ...parseSlide(content, options.single), change: truncate(text(readJson(content)?.change), sceneLimit(false)) }
 }
 
 /**

@@ -28,7 +28,7 @@ describe('English AI prompts', () => {
       buildIdeasMessages(brand, [], 'en'),
       buildScriptMessages('Kopi', null, 'auto', '', 'seimbang', 'en'),
       buildCaptionEditMessages('Kopi', 'Singkat', null, 'en'),
-      buildSlideRevisionMessages({ headline: 'Kopi', scene: 'Kafe' }, 'Malam', null, false, 'en'),
+      buildSlideRevisionMessages({ headline: 'Kopi', scene: 'Kafe' }, 'Malam', { language: 'en' }),
       buildProfileMessages({ website: null, instagram: null }, 'en'),
       buildVisualMessages([], 'en'),
       buildStrategyMessages({ brand, recent: [] }, 'en'),

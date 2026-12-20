@@ -629,7 +629,7 @@ describe('buildSlideRevisionMessages', () => {
   })
 
   it('shows an attached image and says it goes to the image model with the request', () => {
-    const user = buildSlideRevisionMessages({ headline: 'Pagi', scene: 'Kafe' }, 'pakai foto ini', 'data:image/jpeg;base64,AQI=')[1]
+    const user = buildSlideRevisionMessages({ headline: 'Pagi', scene: 'Kafe' }, 'pakai foto ini', { attachment: 'data:image/jpeg;base64,AQI=' })[1]
       .content
 
     if (typeof user === 'string') throw new Error('expected text and an image')
@@ -778,6 +778,7 @@ describe('requests', () => {
     const script = Array.from({ length: 8 }, (_, index) => ({ label: `S${index + 1}`, title: 'T', body: '' }))
     expect(fitScript(script, 6).map(slide => slide.label)).toEqual(['S1', 'S2', 'S3', 'S4', 'S5', 'S8'])
     expect(fitScript(script.slice(0, 3), 6)).toHaveLength(3)
+    expect(fitScript(script, 1).map(slide => slide.label)).toEqual(['S1'])
   })
 
   describe('writeScript', () => {
@@ -930,11 +931,12 @@ describe('requests', () => {
 
   describe('reviseSlide', () => {
     it('asks for the revised slide without logging it, since slide_edit pays for it', async () => {
-      vi.mocked(chatCompletion).mockResolvedValue('{"headline": "Malam", "scene": "Kafe malam"}')
+      vi.mocked(chatCompletion).mockResolvedValue('{"headline": "Malam", "scene": "Kafe malam", "change": "Make it night."}')
 
       await expect(reviseSlide({ headline: 'Pagi', scene: 'Kafe pagi' }, 'jadi malam')).resolves.toEqual({
         headline: 'Malam',
         scene: 'Kafe malam',
+        change: 'Make it night.',
       })
       expect(database.inserted).toEqual([])
     })

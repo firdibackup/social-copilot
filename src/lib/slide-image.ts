@@ -101,12 +101,12 @@ export async function toPhotoJpeg(bytes: Uint8Array): Promise<SlideImage> {
 }
 
 /** A small JPEG data URL of a stored slide, for 9Router to keep its look in another image. */
-export async function toReferenceDataUrl(bytes: Uint8Array): Promise<string> {
+export async function toReferenceDataUrl(bytes: Uint8Array, maxWidth = REFERENCE_WIDTH): Promise<string> {
   try {
     const metadata = await sharp(bytes, { limitInputPixels: MAX_INPUT_PIXELS }).metadata()
     const sourceWidth = metadata.autoOrient.width
     const sourceHeight = metadata.autoOrient.height
-    const width = Math.min(sourceWidth, REFERENCE_WIDTH)
+    const width = Math.min(sourceWidth, maxWidth)
     const height = Math.max(1, Math.round((sourceHeight * width) / sourceWidth))
     const { data } = await encodeStoredJpeg(
       storedJpegAttempts(width, height, REFERENCE_QUALITY / 100),
