@@ -405,6 +405,9 @@ export function sourceTitle(title: string, url: string): string {
     return title
   }
   const words = slug.replace(/\.[a-z]+$/i, '').split(/[-_+\s]+/).filter((word) => word && !/\d{5,}/.test(word))
+  // Some sites end the address with a code ("q9t01-00-g9v5v"); "v60" and "2026" are words.
+  const code = words.findIndex((word) => word.length > 4 && /\d/.test(word) && /[a-z]/i.test(word))
+  if (code >= 0) words.length = code
   if (words.length < 3) return title
   const name = words.join(' ')
   return name[0].toUpperCase() + name.slice(1)

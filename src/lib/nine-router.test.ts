@@ -351,6 +351,7 @@ describe('sourceTitle', () => {
     expect(sourceTitle('Tren kopi 2026', 'https://a.test/x-y-z')).toBe('Tren kopi 2026')
     expect(sourceTitle('a.test', 'https://a.test/')).toBe('a.test')
     expect(sourceTitle('a.test', 'https://a.test/%E0%A4%A')).toBe('a.test')
+    expect(sourceTitle('a.test', 'https://a.test/tren-kopi-v60-2026-q9t01-00-g9v5v')).toBe('Tren kopi v60 2026')
     expect(sourceTitle('a.test', 'https://a.test/read/resep-es-kopi-12345678.html')).toBe('Resep es kopi')
   })
 })

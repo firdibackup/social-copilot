@@ -50,7 +50,7 @@ import { formatLongDay, wibDateKey } from './format'
 import { addIdea, deleteAccountIdea, getAccountIdea, listIdeas, recentTitles, reviseAccountIdea, saveAccountIdeaScript } from './ideas'
 import { isRepeat } from './idea-repeat'
 import { chatCompletion, chatWithTools, webSearch, type ContentPart, type ConversationMessage, type ToolCall, type ToolSchema } from './nine-router'
-import { scriptHeadline } from './script-options'
+import { clip, scriptHeadline } from './script-options'
 import { discoverScheduleRefs, loadScheduleData } from './chat-schedule'
 import { MAX_SCHEDULE_ITEMS, type ScheduleRef } from './chat-schedule-options'
 import { isUuid } from './params'
@@ -1069,9 +1069,9 @@ async function runAnalyzeAndDraft(context: ToolContext, args: Json): Promise<Too
     const part: ChatPart = {
       type: 'analysis',
       competitors: cleanList(analysis.competitors, MAX_COMPETITORS).map((name) => name.replace(/^@/, '')),
-      hooks: cleanList(analysis.hooks, 6).map((hook) => truncate(hook, 200)),
-      frequency: text(analysis.frequency, 200),
-      pillars: cleanList(analysis.pillars, 6).map((pillar) => truncate(pillar, 200)),
+      hooks: cleanList(analysis.hooks, 6).map((hook) => clip(hook, 200)),
+      frequency: clip(text(analysis.frequency, 2000), 200),
+      pillars: cleanList(analysis.pillars, 6).map((pillar) => clip(pillar, 200)),
     }
     if (part.hooks.length > 0 || part.pillars.length > 0 || part.frequency) {
       outcomes.push({ part, result: 'Kartu analisis tampil ke owner.' })
