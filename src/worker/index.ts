@@ -19,6 +19,7 @@ import { claimSlideLayerJob, processSlideLayerJob } from '@/lib/slide-layer-jobs
 import { claimNextSlide } from '@/lib/slides'
 import { refreshExpiringThreadsTokens } from '@/lib/threads-connection'
 import { refreshTrendIdeas, trendRunDue } from '@/lib/trend-ideas'
+import { inTurn } from './in-turn'
 import { processPost } from './publish'
 import { processStory } from './story-publish'
 import { processThreadsPost } from './threads-publish'
@@ -83,6 +84,14 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   })
 }
 
+const nextSlide = inTurn(claimNextSlide, () => sleep(SLIDE_IDLE_MS), () => stopping)
+const nextTemplateJob = inTurn(claimTemplateJob, () => sleep(SLIDE_IDLE_MS), () => stopping)
+const nextSlideLayerJob = inTurn(claimSlideLayerJob, () => sleep(SLIDE_IDLE_MS), () => stopping)
+const nextIdeaJob = inTurn(claimIdeaJob, () => sleep(CHAT_IDLE_MS), () => stopping)
+const nextChatJob = inTurn(claimChatJob, () => sleep(CHAT_IDLE_MS), () => stopping)
+const nextDmPoll = inTurn(claimDmPoll, () => sleep(DM_IDLE_MS), () => stopping)
+const nextCommentPoll = inTurn(claimCommentPoll, () => sleep(DM_IDLE_MS), () => stopping)
+
 async function publishLoop(): Promise<void> {
   while (!stopping) {
     try {
@@ -145,7 +154,7 @@ async function tokenLoop(): Promise<void> {
 async function slideLoop(): Promise<void> {
   while (!stopping) {
     try {
-      const claimed = await claimNextSlide()
+      const claimed = await nextSlide()
       if (claimed) {
         await processSlide(claimed)
         continue
@@ -176,7 +185,7 @@ async function contentLoop(): Promise<void> {
 async function templateLoop(): Promise<void> {
   while (!stopping) {
     try {
-      const job = await claimTemplateJob()
+      const job = await nextTemplateJob()
       if (job) {
         await processTemplateJob(job)
         continue
@@ -207,7 +216,7 @@ async function editorialLoop(): Promise<void> {
 async function layerLoop(): Promise<void> {
   while (!stopping) {
     try {
-      const job = await claimSlideLayerJob()
+      const job = await nextSlideLayerJob()
       if (job) {
         await processSlideLayerJob(job)
         continue
@@ -223,7 +232,7 @@ async function layerLoop(): Promise<void> {
 async function ideaLoop(): Promise<void> {
   while (!stopping) {
     try {
-      const job = await claimIdeaJob()
+      const job = await nextIdeaJob()
       if (job) {
         await processIdeaJob(job)
         continue
@@ -254,7 +263,7 @@ async function trendLoop(): Promise<void> {
 async function chatLoop(): Promise<void> {
   while (!stopping) {
     try {
-      const job = await claimChatJob()
+      const job = await nextChatJob()
       if (job) {
         await processChatJob(job)
         continue
@@ -273,7 +282,7 @@ async function chatLoop(): Promise<void> {
 async function dmLoop(): Promise<void> {
   while (!stopping) {
     try {
-      const poll = await claimDmPoll()
+      const poll = await nextDmPoll()
       if (poll) {
         await pollDms(poll)
         continue
@@ -289,7 +298,7 @@ async function dmLoop(): Promise<void> {
 async function commentLoop(): Promise<void> {
   while (!stopping) {
     try {
-      const userId = await claimCommentPoll()
+      const userId = await nextCommentPoll()
       if (userId) {
         await pollComments(userId)
         continue

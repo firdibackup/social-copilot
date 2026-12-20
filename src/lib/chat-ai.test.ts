@@ -730,7 +730,7 @@ describe('answerChat', () => {
     })
   })
 
-  it('writes multiple requested scripts sequentially', async () => {
+  it('writes multiple requested scripts at once, in the order asked', async () => {
     vi.mocked(chatWithTools)
       .mockResolvedValueOnce(call('analyze_and_draft', { scripts: [{ idea: 'Satu' }, { idea: 'Dua' }] }))
       .mockResolvedValueOnce({ content: 'Dua skrip siap.', toolCalls: [] })
@@ -753,7 +753,7 @@ describe('answerChat', () => {
 
     const reply = await answerChat(request())
 
-    expect(peak).toBe(1)
+    expect(peak).toBe(2)
     expect(addIdea).toHaveBeenNthCalledWith(1, USER, 'account-1', expect.objectContaining({ title: 'Satu' }))
     expect(addIdea).toHaveBeenNthCalledWith(2, USER, 'account-1', expect.objectContaining({ title: 'Dua' }))
     expect(reply.parts).toEqual([

@@ -12,6 +12,7 @@ vi.mock('./lib/blog-redirects', () => ({ blogRoute: async (path: string) => blog
 vi.mock('@supabase/ssr', () => ({
   createServerClient: () => ({
     auth: {
+      getSession: async () => ({ data: { session: session.userId ? { access_token: `${session.userId} ${session.email}` } : null } }),
       getClaims: async () => ({
         data: session.userId ? { claims: { sub: session.userId, email: session.email } } : null,
         error: null,
