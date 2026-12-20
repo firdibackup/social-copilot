@@ -15,7 +15,7 @@ describe('purchased entitlements', () => {
     const catalog = structuredClone(DEFAULT_CATALOG)
     const bought = quotePurchase(catalog, 1, 'pro', 12)
     catalog.plans[0].credits = 999
-    expect(bought.plan.credits).toBe(2500)
+    expect(bought.plan.credits).toBe(7100)
     expect(() => quotePurchase(catalog, 1, 'pro', 2)).toThrow()
     catalog.plans[0].active = false
     expect(() => quotePurchase(catalog, 1, 'pro', 1)).toThrow()

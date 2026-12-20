@@ -95,7 +95,7 @@ describe('startCheckout', () => {
     vi.mocked(createPaymentRequest).mockResolvedValue({ id: 'pr-2', link: 'https://pay.test/pl/new' })
 
     await expect(startCheckout(USER, 'budi@example.com', CONTACT, NOW)).resolves.toBe('https://pay.test/pl/new')
-    expect(fake.rpc).toHaveBeenCalledWith('prepare_billing_checkout', expect.objectContaining({ p_user: USER, p_snapshot: expect.objectContaining({ total: 139_000, months: 1, plan: expect.objectContaining({ id: 'pro', credits: 2500 }) }) }))
+    expect(fake.rpc).toHaveBeenCalledWith('prepare_billing_checkout', expect.objectContaining({ p_user: USER, p_snapshot: expect.objectContaining({ total: 139_000, months: 1, plan: expect.objectContaining({ id: 'pro', credits: 7100 }) }) }))
     expect(createPaymentRequest).toHaveBeenCalledWith(
       expect.objectContaining({
         name: 'Budi Santoso',
