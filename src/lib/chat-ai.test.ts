@@ -467,23 +467,25 @@ describe('answerChat', () => {
     ])
   })
 
-  it('sends back ideas that already exist once, then leaves out what is still a repeat', async () => {
+  it('replaces ideas that already exist, adding the new ones to the same card', async () => {
     vi.mocked(recentTitles).mockResolvedValueOnce(['Cold brew 12 jam, kenapa rasanya lebih halus'])
     vi.mocked(proposedTitles).mockResolvedValueOnce(['Delapan stop kontak untuk kerja seharian'])
     const ideas = (...titles: string[]) => call('suggest_ideas', { title: 'Ide', items: titles.map((title) => ({ title, angle: 'Sudut', pillar: 'edukasi kopi' })) })
     vi.mocked(chatWithTools)
       .mockResolvedValueOnce(ideas('Kenapa cold brew 12 jam lebih halus', 'Biji kopi lokal Temanggung'))
       .mockResolvedValueOnce(ideas('Delapan stop kontak untuk kerja', 'Biji kopi lokal Temanggung'))
+      .mockResolvedValueOnce(ideas('Cangkir dingin bikin kopi cepat hambar'))
       .mockResolvedValueOnce({ content: 'Pilih yang cocok.', toolCalls: [] })
 
     const reply = await answerChat(request({ turn: { text: 'Kasih 2 ide', images: [], pdf: null } }))
 
     const prompts = vi.mocked(chatWithTools).mock.calls
     expect(prompts[0][0][0].content).toContain('Delapan stop kontak untuk kerja seharian')
-    expect(JSON.stringify(prompts[1][0])).toContain('sudah pernah diusulkan: \\"Kenapa cold brew 12 jam lebih halus')
+    expect(JSON.stringify(prompts[1][0])).toContain('Kenapa cold brew 12 jam lebih halus')
     expect(reply.parts).toEqual([{
       type: 'ideas', title: 'Ide',
-      items: [{ key: expect.any(String), title: 'Biji kopi lokal Temanggung', angle: 'Sudut', pillarId: 'p-edukasi', pillar: 'Edukasi kopi', when: null }],
+      items: ['Biji kopi lokal Temanggung', 'Cangkir dingin bikin kopi cepat hambar'].map((title) => (
+        { key: expect.any(String), title, angle: 'Sudut', pillarId: 'p-edukasi', pillar: 'Edukasi kopi', when: null })),
     }])
   })
 

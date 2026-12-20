@@ -68,6 +68,7 @@ export const MAX_TOOL_TURNS = 6
 const SEARCH_RESULTS = 5
 const MAX_SCRIPTS = 5
 const BRIEF_MAX_LENGTH = 1_500
+const IDEA_RETRIES = 2
 const MAX_COPIES = 15
 const SUMMARY_MAX_LENGTH = 4_000
 const SUMMARY_TIMEOUT_MS = 60_000
@@ -607,7 +608,10 @@ interface ToolContext {
   made: string[]
   /** Titles Mimo proposed in other conversations. */
   proposed: string[]
-  /** The model was told once in this answer to replace ideas that exist already. */
+  /** The idea card that still waits for ideas in place of repeats, and how often the model was sent back for them. */
+  ideaCard: Extract<ChatPart, { type: 'ideas' }> | null
+  ideaRetries: number
+  /** The model was told once in this answer to replace bulk topics that exist already. */
   repeatTold: boolean
 }
 
@@ -650,7 +654,9 @@ async function runContentStatus(context: ToolContext, args: Json): Promise<ToolO
   const items = await findContent(context.userId, context.accountId, topic, context.language)
   return {
     part: { type: 'content_status', query: topic, items },
-    result: items.length > 0 ? JSON.stringify(items) : 'Belum ada post atau ide dengan topik ini.',
+    result: items.length > 0
+      ? JSON.stringify({ items, note: 'Kartu sudah menampilkan daftar ini. Jangan tulis ulang satu per satu; cukup simpulkan dan sarankan langkah berikutnya.' })
+      : 'Belum ada post atau ide dengan topik ini.',
   }
 }
 
@@ -672,31 +678,34 @@ export function ideaItems(value: unknown, strategy: ContentStrategy | null): Ide
   }).slice(0, MAX_IDEAS)
 }
 
-/** Sends the model back once for new ideas in place of `repeats`. */
-function replaceRepeats(context: ToolContext, repeats: string[]): ToolOutcome | null {
-  if (repeats.length === 0 || context.repeatTold) return null
-  context.repeatTold = true
-  return {
-    part: null,
-    result: `Gagal: ide ini sudah ada atau sudah pernah diusulkan: ${repeats.map(quoted).join('; ')}. Ganti masing-masing dengan topik atau sudut yang benar-benar baru, lalu panggil tool ini lagi dengan daftar lengkap. Kartu belum tampil.`,
-  }
-}
-
+/**
+ * Shows the new ideas at once and sends the model back for the ones that exist already; what it brings next joins the
+ * same card, so it never writes the whole list again.
+ */
 function runSuggestIdeas(context: ToolContext, args: Json): ToolOutcome {
   const items = ideaItems(args.items, context.brand?.strategy ?? null)
   if (items.length === 0) return { part: null, result: 'Gagal: isi items, tiap item dengan title dan angle.' }
+  const open = context.ideaCard
+  const added = items.filter((item) => !open?.items.some((shown) => isRepeat(item.title, [shown.title])))
   const existing = [...context.made, ...context.proposed]
-  const fresh = items.filter((item) => !isRepeat(item.title, existing))
-  const retry = replaceRepeats(context, items.filter((item) => !fresh.includes(item)).map((item) => item.title))
-  if (retry) return retry
-  if (fresh.length === 0) return failure('suggest_ideas', 'Ide yang muncul sama dengan konten yang sudah ada. Coba minta topik lain.')
+  const repeats = added.filter((item) => isRepeat(item.title, existing))
+  const all = [...(open?.items ?? []), ...added.filter((item) => !repeats.includes(item))].slice(0, MAX_IDEAS)
+  if (all.every((item) => item.when)) all.sort((a, b) => a.when!.localeCompare(b.when!))
+
+  const again = repeats.length > 0 && context.ideaRetries < IDEA_RETRIES
+  if (again) context.ideaRetries += 1
+  if (all.length === 0 && !again) return failure('suggest_ideas', 'Ide yang muncul sama dengan konten yang sudah ada. Coba minta topik lain.')
+  const card = open ?? { type: 'ideas' as const, title: text(args.title, 80) || 'Ide konten', items: all }
+  card.items = all
+  context.ideaCard = again && all.length > 0 ? card : null
+  const names = repeats.map((item) => quoted(item.title)).join('; ')
   return {
-    part: { type: 'ideas', title: text(args.title, 80) || 'Ide konten', items: fresh },
-    result: JSON.stringify({
-      shown: fresh.length,
-      dropped: items.length - fresh.length,
-      note: 'Kartu ide tampil. Owner bisa menyimpan ide ke Buat atau meminta dibuatkan kontennya dari kartu. Jangan tulis ulang idenya.',
-    }),
+    part: open || all.length === 0 ? null : card,
+    result: [
+      all.length > 0 && `Kartu ide tampil dengan ${all.length} ide. Owner bisa menyimpan ide ke Buat atau meminta dibuatkan kontennya dari kartu. Jangan tulis ulang idenya.`,
+      again && `${repeats.length} ide tidak ditampilkan karena sudah ada atau sudah pernah diusulkan: ${names}. Panggil suggest_ideas sekali lagi, items berisi ${repeats.length} penggantinya saja, dengan topik yang benar-benar baru.`,
+      repeats.length > 0 && !again && `${repeats.length} ide tidak ditampilkan karena sudah ada: ${names}. Sebut jumlah ide yang tampil apa adanya.`,
+    ].filter(Boolean).join(' '),
   }
 }
 
@@ -995,8 +1004,14 @@ async function runBulkContent(context: ToolContext, args: Json): Promise<ToolOut
   if (requests.length === 0) return { part: null, result: 'Gagal: isi items, tiap item dengan topic atau ideaId (salah satu).' }
   // What the owner named themselves is theirs to ask for again.
   const topics = requests.flatMap((request) => (request.ideaId === undefined ? [request.topic] : []))
-  const retry = replaceRepeats(context, topics.filter((topic) => isRepeat(topic, context.made) && !isRepeat(topic, context.ownerRequest.split('\n'))))
-  if (retry) return retry
+  const repeats = topics.filter((topic) => isRepeat(topic, context.made) && !isRepeat(topic, context.ownerRequest.split('\n')))
+  if (repeats.length > 0 && !context.repeatTold) {
+    context.repeatTold = true
+    return {
+      part: null,
+      result: `Gagal: topik ini sudah ada: ${repeats.map(quoted).join('; ')}. Ganti masing-masing dengan topik atau sudut yang benar-benar baru, lalu panggil tool ini lagi dengan daftar lengkap. Kartu belum tampil.`,
+    }
+  }
   const asked = Array.isArray(args.items) ? args.items.length : 0
   // An idea already saved from the idea card is continued, not made a second time.
   const saved = topics.some((topic) => context.made.includes(topic)) ? await listIdeas(userId, accountId) : []
@@ -1268,7 +1283,7 @@ export async function answerChat(request: ChatRequest): Promise<ChatReply> {
           recentTitles(userId, accountId).catch(() => []),
           proposedTitles(userId, accountId, session.id).catch(() => []),
         ])
-        const context: ToolContext = { userId, accountId, brand, density, deepSearch, signal, language, contentLanguage, ownerRequest: turn.text, made, proposed, repeatTold: false }
+        const context: ToolContext = { userId, accountId, brand, density, deepSearch, signal, language, contentLanguage, ownerRequest: turn.text, made, proposed, ideaCard: null, ideaRetries: 0, repeatTold: false }
         Object.assign(input, { hookIds: hooks.templates.map((h) => h.id), hookSource: hooks.source })
         const tools = chatTools(deepSearch)
         const messages: ConversationMessage[] = [
