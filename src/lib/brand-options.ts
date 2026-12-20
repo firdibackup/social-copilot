@@ -7,25 +7,9 @@ import en from '../../messages/en/brand.json'
 /** Fields, limits and validation of the brand kit, shared by the /brand page and the server. */
 import { isAccountKind, isDesignStyle } from './design-styles'
 import type { ContentStrategy } from './strategy-options'
+import { BRAND_TEXT_LIMITS, PALETTE_SIZE, isObject, isPackId, lengthOf, type Json } from './content-basics'
 
-export const BRAND_TEXT_LIMITS = {
-  name: 100,
-  category: 100,
-  description: 1000,
-  websiteUrl: 500,
-  audience: 300,
-  voice: 1000,
-  wordsUse: 500,
-  wordsAvoid: 500,
-  facts: 2000,
-  headingFont: 100,
-  bodyFont: 100,
-  visualStyle: 2000,
-  designRules: 1000,
-  accountKind: 20,
-  designStyle: 40,
-  templatePack: 24,
-} as const
+export { BRAND_TEXT_LIMITS, PALETTE_SIZE, isObject, isPackId, lengthOf, truncate, type Json } from './content-basics'
 
 export type BrandTextField = keyof typeof BRAND_TEXT_LIMITS
 
@@ -60,10 +44,7 @@ export type ColorRole = keyof typeof COLOR_ROLES
 
 export const MAX_COLORS = 6
 
-/** A template pack's id: its source template's (see template-options packIdOf). */
-export const isPackId = (value: unknown): value is string => typeof value === 'string' && /^[A-Za-z0-9_-]{6,24}$/.test(value)
 export const MAX_REFERENCES = 30
-export const PALETTE_SIZE = 5
 export const NOTE_MAX_LENGTH = 500
 export const DESCRIPTION_MAX_LENGTH = 1000
 /** Logos are uploaded as they are, so they stay small. */
@@ -248,13 +229,6 @@ export const EMPTY_BRAND: BrandFields = {
   templatePack: '',
   colors: [],
 }
-
-export type Json = Record<string, unknown>
-
-export const isObject = (value: unknown): value is Json => typeof value === 'object' && value !== null
-/** Code points, as the counters and Postgres count them. */
-export const lengthOf = (text: string) => Array.from(text).length
-export const truncate = (text: string, max: number) => Array.from(text).slice(0, max).join('')
 
 const HEX = /^#[0-9a-f]{6}$/
 

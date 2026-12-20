@@ -99,7 +99,10 @@
     "waiting": "{count, plural, one {# post is} other {# posts are}} still processing. You can schedule the ready ones first.",
     "success": "{count, plural, one {# post} other {# posts}} scheduled.",
     "scheduleReady": "Schedule ready posts{count}",
-    "refresh": "Refresh status"
+    "refresh": "Refresh status",
+    "noneReady": "Nothing can be scheduled yet. Make the images first, or fix each item with its button.",
+    "pickOne": "Tick at least one item to schedule.",
+    "pickTime": "Set a publish time for every ticked item."
   },
   "cards": {
     "design": "Design",
@@ -242,7 +245,27 @@
     "copyFailed": "Couldn't copy. Select the text and copy it yourself.",
     "copyLabel": "Copy text {number}",
     "contentList": "Content you already have",
-    "noContent": "No content or ideas in this account yet."
+    "noContent": "No content or ideas in this account yet.",
+    "tone": "Tone",
+    "focus": "Focus",
+    "postsPerWeek": "{count, plural, one {# post} other {# posts}} a week",
+    "fullScript": "View full script",
+    "onlyOutline": "Show outline only",
+    "confirmTitles": {
+      "strategy": "Update content strategy",
+      "auto_dm_rule": "Create Auto DM rule",
+      "design_rules": "Update design rules"
+    },
+    "rule": {
+      "anyComment": "When someone leaves any comment",
+      "keywordComment": "When a comment contains",
+      "allPosts": "Applies to every post.",
+      "allPostsAndDm": "Applies to every post, and when the word is sent as a DM.",
+      "publicReply": "Reply to the comment (picked at random)",
+      "opener": "Send the opening DM",
+      "follow": "Ask for a follow first",
+      "main": "Send the main message"
+    }
   },
   "options": {
     "invalidDesignRules": "Invalid design rules.",

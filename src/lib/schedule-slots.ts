@@ -7,7 +7,7 @@ import { createTranslator } from 'use-intl/core'
 import type { Locale } from '@/i18n/locale-config'
 import idCalendar from '../../messages/id/calendar.json'
 import enCalendar from '../../messages/en/calendar.json'
-import { isObject } from './brand-options'
+import { isObject } from './content-basics'
 import { parseWibInput, wibDateKey } from './format'
 
 export interface PostingSlot {

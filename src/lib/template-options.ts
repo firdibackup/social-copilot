@@ -4,7 +4,8 @@ import type { Locale } from '@/i18n/locale-config'
 import idMessages from '../../messages/id/editor.json'
 import enMessages from '../../messages/en/editor.json'
 /** Design templates: the admin's example slides, shared by Admin › Template, the AI analysis and Buat Konten. */
-import { isPackId, REFERENCE_LABELS, type Picker, type ReferenceLabel, type SlideRole } from './brand-options'
+import { REFERENCE_LABELS, type Picker, type ReferenceLabel, type SlideRole } from './brand-options'
+import { packReference } from './content-basics'
 import { DESIGN_STYLE_IDS, isDesignStyle, styleChain, type DesignStyleId } from './design-styles'
 
 export type TemplateStatus = 'pending' | 'ready' | 'failed'
@@ -99,14 +100,9 @@ export interface TemplatePack {
   templates: Record<SlideRole, string>
 }
 
-export const PACK_PREFIX = 'pack:'
+export { isPackReference, PACK_PREFIX, packReference } from './content-basics'
+
 const CANVA_PAGE = /canva\.com\/templates\/([A-Za-z0-9_-]{11})[-/]/
-
-/** Whether a post's reference names a template pack. */
-export const isPackReference = (value: unknown): value is string =>
-  typeof value === 'string' && value.startsWith(PACK_PREFIX) && isPackId(value.slice(PACK_PREFIX.length))
-
-export const packReference = (id: string) => `${PACK_PREFIX}${id}`
 
 /** The source template a bank template was cut from, from the link its import note keeps; null for an upload. */
 export function packIdOf(note: string | undefined): string | null {

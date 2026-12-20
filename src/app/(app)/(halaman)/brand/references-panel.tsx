@@ -39,7 +39,7 @@ import {
   uploadReferenceAction,
   type PostsResult,
 } from './actions'
-import { BUTTON, CARD, FIELD, LABEL, PRIMARY_BUTTON } from './brand-form'
+import { BUTTON, CARD, FIELD, LABEL, PRIMARY_BUTTON } from './form-style'
 
 /** importReferencesAction takes at most this many at once. */
 const MAX_IMPORT = 12

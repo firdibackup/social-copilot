@@ -6,9 +6,9 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { MediaImage } from '@/components/media-image'
 import { AddReferences, REFERENCES_CHANGED } from '@/app/(app)/(halaman)/brand/references-panel'
 import { MAX_REFERENCES, type BrandReference, type ReferenceLabel } from '@/lib/brand-options'
-import { AUTO_REFERENCE } from '@/lib/content-options'
+import { AUTO_REFERENCE, packReference } from '@/lib/content-basics'
 import { DESIGN_STYLE_IDS, isDesignStyle, type DesignStyleId } from '@/lib/design-styles'
-import { packReference, type TemplatePack } from '@/lib/template-options'
+import type { TemplatePack } from '@/lib/template-options'
 import { matchesPack } from '@/lib/template-search'
 
 /** A pack as /api/content/references sends it (ShownPack): its slides' signed links. */
@@ -286,7 +286,7 @@ export function SelectMark({ selected }: { selected: boolean }) {
   )
 }
 
-const CHIP = 'inline-flex items-center gap-1.5 rounded-lg border border-hairline bg-zinc-50 px-2 py-1 text-xs text-ink-muted'
+const CHIP = 'inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-lg border border-hairline bg-zinc-50 px-2 py-1 text-xs text-ink-muted'
 
 /** A composer chip that opens an Acuan panel in a dialog: Mimo, and Buat on a narrow screen. */
 /** `tour`, `summaryTour`: the data-tour of the chip and of its summary (Buat's "desain" and "desain-template" steps point at them on a phone, where the panel is behind the chip). */
@@ -298,7 +298,7 @@ export function AcuanChip({ label, summary, className = '', tour, summaryTour, c
     <>
       <button data-tour={tour} type="button" onClick={() => { setOpen(true); dialogRef.current?.showModal() }} className={`${CHIP} hover:bg-zinc-100 ${className}`}>
         {label ?? t('chip')} <span data-tour={summaryTour} className="max-w-48 truncate font-medium text-ink">{summary}</span>
-        <ChevronDown size={12} aria-hidden="true" />
+        <ChevronDown size={12} aria-hidden="true" className="shrink-0" />
       </button>
       <dialog ref={dialogRef} onClose={() => setOpen(false)} aria-label={t('title')}
         className="m-auto w-[min(26rem,calc(100%-2rem))] rounded-2xl p-0 backdrop:bg-[rgba(20,21,31,0.3)] backdrop:backdrop-blur-[2px]">

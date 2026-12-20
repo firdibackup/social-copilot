@@ -1,5 +1,5 @@
 import { engagementRate, summarize, type Summary } from './analytics-metrics'
-import { truncate } from './brand-options'
+import { truncate } from './content-basics'
 
 /** What Mimo reads of one post: never its signed thumbnail link. */
 export interface InsightPost {

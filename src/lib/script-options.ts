@@ -1,35 +1,15 @@
-import { intlLocale } from '@/i18n/locale-config'
-
 import { createTranslator } from 'use-intl/core'
 import type { Locale } from '@/i18n/locale-config'
 import idMessages from '../../messages/id/editor.json'
 import enMessages from '../../messages/en/editor.json'
 /** A post's slide-by-slide script, written by the AI from an idea and edited by the owner. Shared by the editor and the server. */
-import { lengthOf, truncate } from './brand-options'
-import { HEADLINE_MAX_LENGTH, headlineLimit, MAX_SLIDES } from './image-options'
+import { isObject, lengthOf, truncate } from './content-basics'
+import { HEADLINE_MAX_LENGTH, MAX_SLIDES } from './image-options'
+import { SCRIPT_LABEL_MAX_LENGTH, SCRIPT_TITLE_MAX_LENGTH, slideIssue, type ScriptSlide } from './script-check'
 
-/** A body line that is a point: its "- " or "• " marker, then its text. */
-export const BULLET = /^(\s*[-•]\s)(.*)$/
+export { BULLET, SCRIPT_LABEL_MAX_LENGTH, SCRIPT_TITLE_MAX_LENGTH, scriptHeadline, type ScriptSlide } from './script-check'
 
-export const SCRIPT_LABEL_MAX_LENGTH = 40
-export const SCRIPT_TITLE_MAX_LENGTH = 120
-
-export interface ScriptSlide {
-  /** What the slide is for the owner, e.g. "Hook", "IN", or "CTA"; not written on the image. */
-  label: string
-  /** The slide's heading on the image. */
-  title: string
-  /** The rest of the slide's text: sentences or points, one per line. */
-  body: string
-}
-
-type Json = Record<string, unknown>
-
-const isObject = (value: unknown): value is Json => typeof value === 'object' && value !== null
 const text = (value: unknown) => (typeof value === 'string' ? value.replace(/\r\n/g, '\n').trim() : '')
-
-/** Everything the slide's image shows: the heading, then the body. */
-export const scriptHeadline = (slide: ScriptSlide) => [slide.title, slide.body].filter(Boolean).join('\n')
 
 /** Clip at a sentence or word boundary; only a word longer than the limit is cut inside. */
 export function clip(value: string, max: number): string {
@@ -56,18 +36,10 @@ export function cleanScriptSlide(value: unknown): ScriptSlide | null {
 
 /** Why the slide can't be made as written, or null. A single post's one slide gets the single post's text limit. */
 export function slideProblem(slide: ScriptSlide, number: number, single = false, locale: Locale = 'id'): string | null {
+  const issue = slideIssue(slide, number, single, locale)
+  if (!issue) return null
   const t = createTranslator({ locale, messages: locale === 'en' ? enMessages : idMessages, namespace: 'scriptOptions' })
-
-  if (!slide.title && !slide.body) return t('message1', { v0: number })
-  if (lengthOf(slide.label) > SCRIPT_LABEL_MAX_LENGTH) return t('message2', { v0: number })
-  if (lengthOf(slide.title) > SCRIPT_TITLE_MAX_LENGTH) return t('message3', { v0: number, v1: SCRIPT_TITLE_MAX_LENGTH })
-  const limit = headlineLimit(single)
-  if (lengthOf(scriptHeadline(slide)) > limit) {
-    return single
-      ? t('message4', { v0: limit.toLocaleString(intlLocale(locale)) })
-      : t('message5', { v0: number, v1: limit })
-  }
-  return null
+  return t(issue.key, issue.values)
 }
 
 /** Validates a script the owner edited or that was stored. The server action's parameter type is only a hint. */

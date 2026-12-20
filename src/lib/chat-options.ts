@@ -10,17 +10,15 @@ const optionsTranslator = (locale: Locale = 'id') => createTranslator({ locale, 
 import type { ContentStrategy } from './strategy-options'
 import type { ScheduleRef } from './chat-schedule-options'
 import type { AutoDmRuleInput } from './auto-dm-rules'
-import type { ScriptSlide } from './script-options'
+import type { ScriptSlide } from './script-check'
 import { contentCost, TASK_CREDITS } from './billing-options'
 import type { BillingCatalog } from './billing-catalog-options'
-import { BRAND_TEXT_LIMITS, truncate } from './brand-options'
+import { AUTO_PRODUCT, AUTO_REFERENCE, BRAND_TEXT_LIMITS, isPackReference, truncate } from './content-basics'
 
 const DESIGN_RULES_MAX_LENGTH = BRAND_TEXT_LIMITS.designRules
 import { wibDateKey } from './format'
-import { AUTO_PRODUCT, AUTO_REFERENCE } from './content-options'
 import { isTextDensity, type TextDensity } from './density-options'
 import { isUuid } from './params'
-import { isPackReference } from './template-options'
 
 /**
  * Mimo costs no credits; these cap it per WIB day through the atomic `sigap_daily_usage` counter. A script it
@@ -341,7 +339,13 @@ export interface CopyItem {
   text: string
 }
 
-export type ConfirmKind = 'strategy' | 'auto_dm_rule' | 'design_rules'
+/** What a confirmation card would save, by its kind. */
+type ConfirmChange =
+  | { kind: 'strategy'; payload: ContentStrategy }
+  | { kind: 'auto_dm_rule'; payload: AutoDmRuleInput }
+  | { kind: 'design_rules'; payload: DesignRulesInput }
+
+export type ConfirmKind = ConfirmChange['kind']
 
 export type ChatPart =
   | { type: 'attachment'; kind: AttachmentKind; name: string; size: number }
@@ -356,18 +360,13 @@ export type ChatPart =
   | { type: 'schedule'; id: string; items: ScheduleRef[]; from?: string; times?: string[] }
   | ({ type: 'analytics'; syncedAt: string | null } & AnalyticsDigest)
   | { type: 'bulk'; id: string; state: BulkState; plan: BulkPlanItem[]; items: BulkItem[]; errors: string[]; settings?: BulkSettings }
-  | {
-      type: 'confirm'
-      id: string
-      kind: ConfirmKind
-      title: string
-      lines: string[]
-      payload: ContentStrategy | AutoDmRuleInput | DesignRulesInput
-      state: 'pending' | 'saved' | 'cancelled'
-    }
+  | ({ type: 'confirm'; id: string; title: string; lines: string[]; state: 'pending' | 'saved' | 'cancelled' } & ConfirmChange)
   | { type: 'tool_error'; tool: string; message: string }
   /** The whole answer failed; the message's text is empty. */
   | { type: 'failed'; message: string }
+
+/** Cards that are the answer themselves; the numbers and sources Mimo read on the way only back them. */
+export const isResultPart = (part: ChatPart) => ['ideas', 'bulk', 'scripts', 'copy', 'confirm', 'schedule'].includes(part.type)
 
 export interface ChatMessageView {
   id: string

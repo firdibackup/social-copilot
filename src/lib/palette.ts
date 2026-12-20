@@ -1,4 +1,4 @@
-import { PALETTE_SIZE } from './brand-options'
+import { PALETTE_SIZE } from './content-basics'
 
 /** Images are shrunk to this many pixels on the long edge before counting: plenty for a palette. */
 const SAMPLE_EDGE = 96

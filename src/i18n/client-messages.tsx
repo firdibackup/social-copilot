@@ -1,11 +1,12 @@
 import {NextIntlClientProvider} from 'next-intl';
 import type {ReactNode} from 'react';
 import {getUserLocale} from './locale';
-import {loadMessages, type MessageNamespace} from './messages';
+import {loadMessages, pickMessages, type MessagePath} from './messages';
 
 interface IntlMessagesProps {
   children: ReactNode;
-  namespaces: readonly MessageNamespace[];
+  /** A whole namespace, or one part of a large one: `editor.acuan`. */
+  namespaces: readonly MessagePath[];
 }
 
 /**
@@ -15,7 +16,7 @@ interface IntlMessagesProps {
 export async function IntlMessages({children, namespaces}: IntlMessagesProps) {
   const locale = await getUserLocale();
   const allMessages = await loadMessages(locale);
-  const messages = Object.fromEntries(namespaces.map((namespace) => [namespace, allMessages[namespace]]));
+  const messages = pickMessages(allMessages, namespaces);
 
   return (
     <NextIntlClientProvider locale={locale} messages={messages} timeZone="Asia/Jakarta">

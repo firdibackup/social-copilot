@@ -25,7 +25,7 @@ import {
   type StrategyFocus,
 } from '@/lib/strategy-options'
 import { generateStrategyAction, saveStrategyAction } from './actions'
-import { BUTTON, CARD, FIELD, LABEL, PRIMARY_BUTTON } from './brand-form'
+import { BUTTON, CARD, FIELD, LABEL, PRIMARY_BUTTON } from './form-style'
 
 /** Fields the AI filled that the owner hasn't saved yet (same marker as the brand form). */
 const SUGGESTED = 'border-amber-300 bg-amber-50/40'

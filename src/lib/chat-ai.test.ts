@@ -261,6 +261,12 @@ describe('resultsFirst', () => {
     expect(resultsFirst([analytics, status('kopi'), status(''), ideas])).toEqual([status(''), ideas, analytics])
   })
 
+  it('puts a proposal before its sources and keeps the topic check that was asked with it', () => {
+    const sources: ChatPart = { type: 'sources', query: 'kopi', results: [] }
+    const copy: ChatPart = { type: 'copy', title: 'Caption', items: [] }
+    expect(resultsFirst([sources, status('kopi'), copy])).toEqual([status('kopi'), copy, sources])
+  })
+
   it('keeps an answer that made nothing as it is', () => {
     expect(resultsFirst([analytics, status('kopi')])).toEqual([analytics, status('kopi')])
   })

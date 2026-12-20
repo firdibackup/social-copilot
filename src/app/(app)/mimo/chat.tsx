@@ -5,11 +5,12 @@ import { useTranslations, useLocale } from 'next-intl'
 import { Check, History, LoaderCircle } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Notice } from '@/components/notice'
 import { isTrialLimit, showUpgradeDialog } from '@/components/upgrade-dialog'
 import { MimoMascot } from '@/components/mimo-mascot'
 import {
+  isResultPart,
   pdfPlaceholder,
   shortcutNeedsInput,
   suggestionContext,
@@ -21,7 +22,8 @@ import {
   type ChatStep,
   type MimoShortcut,
 } from '@/lib/chat-options'
-import { AttachmentBubble, PartView, type CardContext } from './cards'
+import type { CardContext } from './card-frame'
+import { AttachmentBubble, PartView } from './cards'
 import { ChatComposer, type Draft } from './composer'
 import { ConversationLink as Link } from './conversation-link'
 import { useMimoScope } from './mimo-provider'
@@ -298,8 +300,14 @@ export function MimoChat({ sessionId, messages, activeJob, products, defaultDens
     return true
   }
 
-  const ask = (text: string) => void send(text, [])
-  const cardContext = (message: ChatMessageView): CardContext => ({ sessionId, messageId: message.id, ask: pending || resumed ? null : ask, products, defaultDensity, references })
+  // The cards keep one `ask`, so a growing answer doesn't draw every older message again.
+  const latestSend = useRef(send)
+  useLayoutEffect(() => { latestSend.current = send })
+  const ask = useCallback((text: string) => void latestSend.current(text, []), [])
+  const shared = useMemo(
+    () => ({ sessionId, ask: waiting ? null : ask, products, defaultDensity, references }),
+    [sessionId, waiting, ask, products, defaultDensity, references],
+  )
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -326,7 +334,7 @@ export function MimoChat({ sessionId, messages, activeJob, products, defaultDens
             message.role === 'user' ? (
               <UserMessage key={message.id} content={message.content} parts={message.parts} />
             ) : (
-              <AssistantMessage key={message.id} message={message} context={cardContext(message)} />
+              <AssistantMessage key={message.id} message={message} shared={shared} />
             ),
           )}
           {pending && (
@@ -390,7 +398,7 @@ function userText(content: string, parts: ChatPart[]): string {
     .trim()
 }
 
-function UserMessage({ content, parts }: { content: string; parts: ChatPart[] }) {
+const UserMessage = memo(function UserMessage({ content, parts }: { content: string; parts: ChatPart[] }) {
   const text = userText(content, parts)
   const files = parts.flatMap((part) => (part.type === 'attachment' ? [part] : []))
   return (
@@ -409,26 +417,28 @@ function UserMessage({ content, parts }: { content: string; parts: ChatPart[] })
       )}
     </div>
   )
-}
+})
 
 /** Mimo beside a message: a still smile, or a live, thinking face while the answer is on its way. */
 function MimoMark({ live = false }: { live?: boolean }) {
   return <MimoMascot size={28} still={!live} mood={live ? 'thinking' : 'smile'} className="mt-0.5 shrink-0" />
 }
 
-function AssistantMessage({ message, context }: { message: ChatMessageView; context: CardContext }) {
+const AssistantMessage = memo(function AssistantMessage({ message, shared }: { message: ChatMessageView; shared: Omit<CardContext, 'messageId'> }) {
+  const context = useMemo(() => ({ ...shared, messageId: message.id }), [shared, message.id])
+  const hasResult = message.parts.some(isResultPart)
   return (
     <div className="flex gap-3">
       <MimoMark />
       <div className="min-w-0 flex-1 space-y-3">
         {message.parts.map((part, index) => (
-          <PartView key={index} part={part} context={context} />
+          <PartView key={index} part={part} context={context} folded={hasResult} />
         ))}
         {message.content && <RichText text={message.content} />}
       </div>
     </div>
   )
-}
+})
 
 /** The answer on its way: the tools that are through keep a check mark, the running one turns, the text grows below. */
 function AnswerInProgress({ tool, steps, text }: Progress) {

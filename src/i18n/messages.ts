@@ -1,3 +1,4 @@
+import type {AbstractIntlMessages} from 'next-intl';
 import type {Locale} from './locale';
 
 import idCommon from '../../messages/id/common.json';
@@ -66,6 +67,9 @@ export const MESSAGE_NAMESPACES = [
 
 export type MessageNamespace = (typeof MESSAGE_NAMESPACES)[number];
 
+/** A whole namespace, or one part of a large one: `editor.acuan`. */
+export type MessagePath = MessageNamespace | `${MessageNamespace}.${string}`;
+
 export const idMessages = {
   common: idCommon,
   shell: idShell,
@@ -120,4 +124,15 @@ const messagesByLocale: Record<Locale, typeof idMessages> = {
 /** Static imports keep every catalog visible to Turbopack. */
 export async function loadMessages(locale: Locale): Promise<typeof idMessages> {
   return messagesByLocale[locale];
+}
+
+/** The catalog cut down to these paths, in the same shape. */
+export function pickMessages(all: typeof idMessages, paths: readonly MessagePath[]): AbstractIntlMessages {
+  const catalog = all as unknown as Record<string, AbstractIntlMessages>;
+  const picked: Record<string, AbstractIntlMessages> = {};
+  for (const path of paths) {
+    const [namespace, part] = path.split('.');
+    picked[namespace] = part ? {...picked[namespace], [part]: catalog[namespace][part]} : catalog[namespace];
+  }
+  return picked;
 }

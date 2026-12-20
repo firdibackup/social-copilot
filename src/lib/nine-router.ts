@@ -379,6 +379,40 @@ export function readSearchResults(body: unknown, max: number): SearchResult[] {
     .slice(0, max)
 }
 
+const isGoogleRedirect = (url: string) => url.startsWith('https://vertexaisearch.cloud.google.com/grounding-api-redirect/')
+const REDIRECT_TIMEOUT_MS = 3_000
+
+/** The page behind Google's redirect link, read from its `Location` without opening the page; the link itself when that fails. */
+async function pageUrl(url: string): Promise<string> {
+  if (!isGoogleRedirect(url)) return url
+  try {
+    const response = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(REDIRECT_TIMEOUT_MS) })
+    await response.body?.cancel()
+    const target = new URL(response.headers.get('location') ?? '')
+    return target.protocol === 'https:' || target.protocol === 'http:' ? target.href : url
+  } catch {
+    return url
+  }
+}
+
+/** A title the owner can read: the provider often gives the site's name only, then the address says what the page is. */
+export function sourceTitle(title: string, url: string): string {
+  if (!/^[\w-]+(\.[\w-]+)+$/.test(title)) return title
+  let slug = ''
+  try {
+    slug = decodeURIComponent(new URL(url).pathname.split('/').filter(Boolean).at(-1) ?? '')
+  } catch {
+    return title
+  }
+  const words = slug.replace(/\.[a-z]+$/i, '').split(/[-_+\s]+/).filter((word) => word && !/\d{5,}/.test(word))
+  // Some sites end the address with a code ("q9t01-00-g9v5v"); "v60" and "2026" are words.
+  const code = words.findIndex((word) => word.length > 4 && /\d/.test(word) && /[a-z]/i.test(word))
+  if (code >= 0) words.length = code
+  if (words.length < 3) return title
+  const name = words.join(' ')
+  return name[0].toUpperCase() + name.slice(1)
+}
+
 /** A web search through 9Router (`POST /search`, the `ag` provider; verified 2026-10-21). */
 export async function webSearch(query: string, maxResults: number, signal?: AbortSignal): Promise<SearchResult[]> {
   const response = await post(
@@ -390,7 +424,11 @@ export async function webSearch(query: string, maxResults: number, signal?: Abor
   )
   const body: unknown = await response.json().catch(() => null)
   if (!response.ok) throw new RouterApiError(errorMessage(body, response.status), response.status)
-  return readSearchResults(body, maxResults)
+  const results = await Promise.all(readSearchResults(body, maxResults).map(async (result) => {
+    const url = await pageUrl(result.url)
+    return { ...result, url, title: sourceTitle(result.title, url) }
+  }))
+  return results.filter((result, index) => results.findIndex((other) => other.url === result.url) === index)
 }
 
 const LIST_TIMEOUT_MS = 15_000

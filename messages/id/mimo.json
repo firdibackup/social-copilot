@@ -99,7 +99,10 @@
     "waiting": "{count} konten masih diproses. Kamu bisa menjadwalkan yang siap dahulu.",
     "success": "{count} konten berhasil dijadwalkan.",
     "scheduleReady": "Jadwalkan yang siap{count}",
-    "refresh": "Perbarui status"
+    "refresh": "Perbarui status",
+    "noneReady": "Belum ada yang bisa dijadwalkan. Buat gambarnya dahulu atau perbaiki lewat tombol di tiap konten.",
+    "pickOne": "Centang minimal satu konten untuk dijadwalkan.",
+    "pickTime": "Isi waktu terbit tiap konten yang dicentang."
   },
   "cards": {
     "design": "Desain",
@@ -242,7 +245,27 @@
     "copyFailed": "Gagal menyalin. Pilih teksnya lalu salin manual.",
     "copyLabel": "Salin teks {number}",
     "contentList": "Konten yang sudah ada",
-    "noContent": "Belum ada konten atau ide di akun ini."
+    "noContent": "Belum ada konten atau ide di akun ini.",
+    "tone": "Gaya bahasa",
+    "focus": "Fokus",
+    "postsPerWeek": "{count} post per minggu",
+    "fullScript": "Lihat isi lengkap",
+    "onlyOutline": "Tampilkan garis besar saja",
+    "confirmTitles": {
+      "strategy": "Perbarui strategi konten",
+      "auto_dm_rule": "Buat aturan Auto DM",
+      "design_rules": "Perbarui batasan desain"
+    },
+    "rule": {
+      "anyComment": "Saat ada komentar apa pun",
+      "keywordComment": "Saat komentar berisi kata",
+      "allPosts": "Berlaku di semua post.",
+      "allPostsAndDm": "Berlaku di semua post, juga saat kata itu dikirim lewat DM.",
+      "publicReply": "Balas komentarnya (dipilih acak)",
+      "opener": "Kirim DM pembuka",
+      "follow": "Minta follow dulu",
+      "main": "Kirim pesan utama"
+    }
   },
   "options": {
     "invalidDesignRules": "Batasan desain tidak valid.",

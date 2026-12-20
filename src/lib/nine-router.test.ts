@@ -7,6 +7,7 @@ import {
   readChatAnswer,
   readImageStream,
   readSearchResults,
+  sourceTitle,
   RouterApiError,
   webSearch,
   type ChatMessage,
@@ -324,5 +325,33 @@ describe('webSearch', () => {
     const [url, init] = fetchMock.mock.calls[0]
     expect(url).toBe('https://router.example/v1/search')
     expect(JSON.parse(String(init?.body))).toEqual({ model: 'ag', query: 'tren kopi', search_type: 'web', max_results: 3 })
+  })
+
+  it('gives the page behind a Google redirect once, with a title read from its address', async () => {
+    const redirect = (id: string) => `https://vertexaisearch.cloud.google.com/grounding-api-redirect/${id}`
+    const results = ['a', 'b', 'mati'].map((id) => ({ title: 'kompas.com', url: redirect(id), snippet: id }))
+    fetchMock.mockImplementation(async (input) => {
+      const url = String(input)
+      if (url.endsWith('/search')) return jsonResponse({ results })
+      if (url.endsWith('/mati')) throw new Error('timeout')
+      return new Response(null, { status: 302, headers: { location: 'https://kompas.com/food/tren-kopi-susu-2026' } })
+    })
+
+    const found = await webSearch('tren kopi', 5)
+    expect(found.map(({ title, url }) => ({ title, url }))).toEqual([
+      { title: 'Tren kopi susu 2026', url: 'https://kompas.com/food/tren-kopi-susu-2026' },
+      { title: 'kompas.com', url: redirect('mati') },
+    ])
+    expect(fetchMock.mock.calls[1][1]).toMatchObject({ redirect: 'manual' })
+  })
+})
+
+describe('sourceTitle', () => {
+  it('keeps a real title and a name whose address says nothing', () => {
+    expect(sourceTitle('Tren kopi 2026', 'https://a.test/x-y-z')).toBe('Tren kopi 2026')
+    expect(sourceTitle('a.test', 'https://a.test/')).toBe('a.test')
+    expect(sourceTitle('a.test', 'https://a.test/%E0%A4%A')).toBe('a.test')
+    expect(sourceTitle('a.test', 'https://a.test/tren-kopi-v60-2026-q9t01-00-g9v5v')).toBe('Tren kopi v60 2026')
+    expect(sourceTitle('a.test', 'https://a.test/read/resep-es-kopi-12345678.html')).toBe('Resep es kopi')
   })
 })
