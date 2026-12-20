@@ -1,4 +1,5 @@
 import 'server-only'
+import { cache } from 'react'
 import { getPlan, textModel } from './app-settings'
 import { creditsUsed, getCurrentPeriod, type Period } from './billing'
 import { TRIAL_COUNTED, TRIAL_LIMITS, TRIAL_TASKS, trialLimitMessage, type TrialStatus } from './billing-options'
@@ -146,8 +147,8 @@ export async function remainingCredits(userId: string): Promise<Credits> {
   return { remaining: Math.max(0, plan.credits - used), period }
 }
 
-/** What a user without a paid period has used of the trial, or null for a paying user. */
-export async function trialStatus(userId: string): Promise<TrialStatus | null> {
+/** What a user without a paid period has used of the trial, or null for a paying user. Cached per request: the app's header and sidebar both show it. */
+export const trialStatus = cache(async (userId: string): Promise<TrialStatus | null> => {
   if (await getCurrentPeriod(userId)) return null
   const status = unwrap(await db().rpc('trial_status', { p_user: userId })) as Record<string, unknown> | null
   const count = (key: string) => (typeof status?.[key] === 'number' ? (status[key] as number) : null)
@@ -156,7 +157,7 @@ export async function trialStatus(userId: string): Promise<TrialStatus | null> {
     throw new Error('Supabase: jatah gratis tidak terbaca; sudah menjalankan migrasi free access?')
   }
   return { contentLimit, contentUsed, chatUsed, revisionUsed, connected: status?.connected === true }
-}
+})
 
 /** Free carousels left for a user without a paid period, or null for a paying user. */
 export async function trialCredits(userId: string): Promise<number | null> {
@@ -166,6 +167,21 @@ export async function trialCredits(userId: string): Promise<number | null> {
 
 export const quotaSpentMessage = (period: Period) =>
   `Kuota AI periode ini tidak cukup. Kuota baru mulai ${formatShortDate(period.end)}, atau perpanjang di halaman Langganan.`
+
+/** All trial users together reached the day's cap (app_settings.trial_daily_contents); this user's own posts are still there. */
+export const TRIAL_FULL_MESSAGE = 'Konten gratis untuk hari ini sedang penuh karena banyak yang membuat. Jatahmu tidak berkurang, coba lagi besok.'
+
+/** Longer than any request with its retries; what a killed worker or web request held is given back after this. */
+const STALE_HOLD_MS = 60 * 60_000
+
+/** Gives back credits still held by requests that can no longer finish, and tells how many holds that were. */
+export async function releaseStaleCredits(now = Date.now()): Promise<number> {
+  const rows = unwrap(
+    await db().from('credit_reservations').update({ status: 'released' })
+      .eq('status', 'reserved').lt('created_at', new Date(now - STALE_HOLD_MS).toISOString()).select('id'),
+  ) as { id: string }[]
+  return rows.length
+}
 
 async function logGeneration(row: GenerationLog): Promise<void> {
   try {
@@ -226,7 +242,10 @@ export async function runLogged<T>(
     }
     if (cost > 0) {
       reservation = unwrap(await db().rpc('reserve_trial_credits', { p_user: userId, p_allowance: cost, p_cost: cost })) as string | null
-      if (!reservation) throw new TrialLimitError()
+      if (!reservation) {
+        const status = await trialStatus(userId)
+        throw status && status.contentUsed < status.contentLimit ? new AiLimitError(TRIAL_FULL_MESSAGE) : new TrialLimitError()
+      }
     }
   } else if (period) {
     const [plan, used] = await Promise.all([period.plan ?? getPlan(), creditsUsed(userId, period.start)])
