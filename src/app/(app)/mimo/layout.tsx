@@ -5,6 +5,12 @@ import { LoadingState } from '@/components/loading-state'
 import { requireAccount } from '@/lib/auth'
 import { MimoProvider } from './mimo-provider'
 
+/** Buat's and Brand's texts are large; the cards only use these parts of them (the Acuan panel, a script's problems). */
+const NAMESPACES = [
+  'common', 'mimo', 'editor.acuan', 'editor.referenceRoles', 'editor.scriptOptions',
+  'brand.referencesPanel', 'brand.shared', 'brand.referenceLabels', 'brand.sources', 'brand.focus',
+] as const
+
 export default async function MimoLayout({ children }: { children: ReactNode }) {
   const t = await getTranslations('mimo.page')
   return <Suspense fallback={<LoadingState variant="chat" className="h-full" label={t('loading')} />}><AuthenticatedWorkspace>{children}</AuthenticatedWorkspace></Suspense>
@@ -13,5 +19,5 @@ export default async function MimoLayout({ children }: { children: ReactNode }) 
 async function AuthenticatedWorkspace({ children }: { children: ReactNode }) {
   const { userId, accountId } = await requireAccount()
   const scope = `${userId}:${accountId}`
-  return <IntlMessages namespaces={['common', 'mimo', 'editor', 'brand']}><MimoProvider key={scope} scope={scope} revision={new Date().getTime()}>{children}</MimoProvider></IntlMessages>
+  return <IntlMessages namespaces={NAMESPACES}><MimoProvider key={scope} scope={scope} revision={new Date().getTime()}>{children}</MimoProvider></IntlMessages>
 }

@@ -16,92 +16,35 @@ import {
   FileText,
   Globe,
   Image as ImageIcon,
-  Layers,
   Lightbulb,
   LoaderCircle,
-  RotateCw,
   Search,
   Trash2,
   Users,
-  X,
-  type LucideIcon,
 } from 'lucide-react'
+import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useState, useTransition, type ReactNode } from 'react'
+import { useState, useTransition } from 'react'
 import { LinkIcon } from '@/components/link-icon'
 import { ExternalImage } from '@/components/media-image'
-import { isStorageFull, STORAGE_CLEANUP_HREF, useStorageFull } from '@/components/storage-full'
 import { formatCount, formatRate } from '@/lib/analytics-metrics'
 import { BUCKET_HOURS } from '@/lib/analytics-insights'
 import { dateFormat, parseWibInput } from '@/lib/format'
 import { weekdayShort } from '@/lib/schedule-slots'
-import {
-  analyzeRequest,
-  BULK_ANGLE_MAX_LENGTH,
-  BULK_TITLE_MAX_LENGTH,
-  bulkItemCost,
-  type BulkEdit,
-  type BulkItem,
-  type BulkPlanItem,
-  type BulkStage,
-  type BulkStatus,
-  type BulkSettings,
-  type ChatPart,
-  type CompetitorView,
-  type ScriptItem,
-} from '@/lib/chat-options'
-import { formatCreditShare } from '@/lib/billing-options'
-import { AUTO_PRODUCT, AUTO_REFERENCE, type ProductOption, type ReferenceOption } from '@/lib/content-options'
-import { ReferencePicker, useAcuan } from '../buat/reference-picker'
-import { TASK_CREDITS } from '@/lib/billing-options'
-import { DENSITY_ORDER, isTextDensity, type TextDensity } from '@/lib/density-options'
-import { BULLET, slideProblem, type ScriptSlide } from '@/lib/script-options'
-import { retryContentJobAction } from '../buat/content-actions'
-import { cancelBulkAction, discardScriptAction, resolveConfirmAction, saveIdeasAction, startBulkAction } from './actions'
-import { useBulkStatus } from './use-bulk-status'
-import { ScheduleCard } from './schedule-card'
+import { analyzeRequest, type ChatPart, type CompetitorView, type ScriptItem } from '@/lib/chat-options'
+import { BULLET, slideIssue, type ScriptSlide } from '@/lib/script-check'
+import { discardScriptAction, saveIdeasAction } from './actions'
+import { Bullets, ErrorText, GHOST, NUMBER, PRIMARY, SECONDARY, ToolResult, type CardContext } from './card-frame'
+import { ToolConfirmCard } from './confirm-card'
 
-
-const SMALL_BUTTON =
-  'inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition-colors disabled:opacity-60'
-const PRIMARY = `${SMALL_BUTTON} bg-accent text-white hover:bg-accent-deep`
-const SECONDARY = `${SMALL_BUTTON} border border-hairline bg-paper text-ink hover:bg-zinc-50`
-const GHOST = `${SMALL_BUTTON} text-ink-muted hover:bg-zinc-100 hover:text-ink`
-
-/** Where a card's buttons act, and how they ask Mimo something next. */
-export interface CardContext {
-  sessionId: string | null
-  messageId: string
-  /** Sends a message to Mimo, e.g. from Analisis yang dipilih. Null while an answer is on its way. */
-  ask: ((text: string) => void) | null
-  products: Pick<ProductOption, 'id' | 'label' | 'imageCount'>[]
-  defaultDensity: TextDensity
-  /** Brand › Referensi groups the bulk card can pin as the design. */
-  references: ReferenceOption[]
-}
+const LoadingCard = () => <div className="h-40 animate-pulse rounded-2xl border border-hairline bg-zinc-50 motion-reduce:animate-none" aria-hidden="true" />
+// The two heaviest cards (the Acuan panel with its fonts, the schedule) download only in a chat that has one.
+const BulkCard = dynamic(() => import('./bulk-cards').then((module) => module.BulkCard), { loading: LoadingCard })
+const ScheduleCard = dynamic(() => import('./schedule-card').then((module) => module.ScheduleCard), { loading: LoadingCard })
 
 export const formatBytes = (size: number, locale: Locale = 'id') =>
   size >= 1024 * 1024 ? `${(size / (1024 * 1024)).toFixed(1).replace('.', locale === 'id' ? ',' : '.')} MB` : `${Math.max(1, Math.round(size / 1024))} KB`
-
-/** One thin frame for every tool's result: an icon, a label, then what the tool found. */
-function ToolResult({ icon: Icon, label, children }: { icon: LucideIcon; label: ReactNode; children: ReactNode }) {
-  return (
-    <section className="rounded-2xl border border-hairline bg-paper">
-      <h3 className="flex items-center gap-2 border-b border-hairline px-4 py-2.5 text-xs font-medium text-ink-muted">
-        <Icon size={14} strokeWidth={1.75} aria-hidden="true" />
-        <span className="min-w-0 truncate">{label}</span>
-      </h3>
-      <div className="px-4 py-3">{children}</div>
-    </section>
-  )
-}
-
-const ErrorText = ({ children }: { children: ReactNode }) => (
-  <p role="alert" className="text-xs text-red-700">
-    {children}
-  </p>
-)
 
 /** A file the owner sent. A PDF's text was read once and not kept, so only its name stays. */
 export function AttachmentBubble({ kind, name, size }: { kind: 'image' | 'pdf'; name: string; size: number }) {
@@ -116,14 +59,14 @@ export function AttachmentBubble({ kind, name, size }: { kind: 'image' | 'pdf'; 
   )
 }
 
-/** Everything a message shows beside its text, in the order the tools ran. */
-export function PartView({ part, context }: { part: ChatPart; context: CardContext }) {
+/** Everything a message shows beside its text, in the order the tools ran. `folded`: the answer has its own result card and this only backs it. */
+export function PartView({ part, context, folded = false }: { part: ChatPart; context: CardContext; folded?: boolean }) {
   const t = useTranslations('mimo.cards')
   switch (part.type) {
     case 'attachment':
       return null
     case 'sources':
-      return <SourcesCard query={part.query} results={part.results} />
+      return <SourcesCard query={part.query} results={part.results} folded={folded} />
     case 'competitors':
       return <CompetitorList query={part.query} competitors={part.competitors} context={context} />
     case 'analysis':
@@ -139,7 +82,7 @@ export function PartView({ part, context }: { part: ChatPart; context: CardConte
     case 'bulk':
       return <BulkCard part={part} context={context} />
     case 'analytics':
-      return <AnalyticsCard part={part} />
+      return <AnalyticsCard part={part} folded={folded} />
     case 'schedule':
       return <ScheduleCard sessionId={context.sessionId} messageId={context.messageId} cardId={part.id} />
     case 'confirm':
@@ -169,10 +112,16 @@ const hostOf = (url: string) => {
   }
 }
 
-function SourcesCard({ query, results }: { query: string; results: { title: string; url: string }[] }) {
+/** Answers from before the links were resolved still hold Google's redirect: its host says nothing about the page. */
+const sourceHost = ({ title, url }: { title: string; url: string }) => {
+  const host = hostOf(url)
+  return host === title || host === 'vertexaisearch.cloud.google.com' ? null : host
+}
+
+function SourcesCard({ query, results, folded }: { query: string; results: { title: string; url: string }[]; folded: boolean }) {
   const t = useTranslations('mimo.cards')
   return (
-    <ToolResult icon={Globe} label={t('webResults', { query })}>
+    <ToolResult icon={Globe} label={t('webResults', { query })} folded={folded}>
       {results.length === 0 ? (
         <p className="text-sm text-ink-muted">{t('noResults')}</p>
       ) : (
@@ -186,7 +135,7 @@ function SourcesCard({ query, results }: { query: string; results: { title: stri
                 className="group flex items-baseline gap-2 text-sm text-ink hover:text-accent"
               >
                 <span className="min-w-0 truncate group-hover:underline">{result.title || hostOf(result.url)}</span>
-                <span className="shrink-0 text-xs text-ink-soft">{hostOf(result.url)}</span>
+                <span className="shrink-0 text-xs text-ink-muted">{sourceHost(result)}</span>
               </a>
             </li>
           ))}
@@ -302,25 +251,10 @@ function CompetitorCard({
   )
 }
 
-function Bullets({ items }: { items: string[] }) {
-  return (
-    <ul className="mt-1 space-y-0.5 text-sm text-ink">
-      {items.map((item) => (
-        <li key={item} className="flex gap-2">
-          <span className="text-accent" aria-hidden="true">
-            •
-          </span>
-          <span>{item}</span>
-        </li>
-      ))}
-    </ul>
-  )
-}
-
 const hourLabel = (hour: number) => `${String(hour).padStart(2, '0')}.00`
 
 /** read_analytics: the account's own numbers, so the owner sees what Mimo bases its advice on. */
-function AnalyticsCard({ part }: { part: Extract<ChatPart, { type: 'analytics' }> }) {
+function AnalyticsCard({ part, folded }: { part: Extract<ChatPart, { type: 'analytics' }>; folded: boolean }) {
   const t = useTranslations('mimo.cards')
   const locale = useLocale()
   const days = weekdayShort(locale)
@@ -332,7 +266,7 @@ function AnalyticsCard({ part }: { part: Extract<ChatPart, { type: 'analytics' }
   ]
   const times = [...part.bestDays, ...part.bestHours.filter((slot) => !part.bestDays.some((day) => day.hour === slot.hour))].slice(0, 4)
   return (
-    <ToolResult icon={BarChart3} label={t('analyticsTitle', { days: part.days })}>
+    <ToolResult icon={BarChart3} label={t('analyticsTitle', { days: part.days })} folded={folded}>
       <div className="space-y-4">
         <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {stats.map((stat) => (
@@ -441,10 +375,13 @@ function SlideBody({ body }: { body: string }) {
   )
 }
 
-function SlideRow({ slide, number }: { slide: ScriptSlide; number: number }) {
+/** One slide: its heading in the outline, all of its text when open or when the owner has to fix it. */
+function SlideRow({ slide, number, open }: { slide: ScriptSlide; number: number; open: boolean }) {
   const t = useTranslations('mimo.cards')
+  const problems = useTranslations('editor.scriptOptions')
   const locale = useLocale()
-  const problem = slideProblem(slide, number, false, locale)
+  const issue = slideIssue(slide, number, false, locale)
+  const problem = issue && problems(issue.key, issue.values)
   return (
     <li className="flex gap-3">
       <span
@@ -455,7 +392,7 @@ function SlideRow({ slide, number }: { slide: ScriptSlide; number: number }) {
       <div className="min-w-0 flex-1">
         {slide.label && <p className={`text-[11px] font-medium uppercase ${problem ? 'text-red-700' : 'text-ink-muted'}`}>{slide.label}</p>}
         {slide.title && <p className="text-sm font-semibold text-ink">{slide.title}</p>}
-        {slide.body && <SlideBody body={slide.body} />}
+        {slide.body && (open || problem || !slide.title) && <SlideBody body={slide.body} />}
         {problem && <p className="mt-0.5 text-xs text-red-700">{t('fixProblem', { problem })}</p>}
       </div>
     </li>
@@ -467,7 +404,7 @@ function ScriptBatch({ items, errors, context }: { items: ScriptItem[]; errors: 
   return (
     <div className="space-y-3">
       {items.map((item) => (
-        <ScriptPreviewCard key={item.ideaId} item={item} context={context} />
+        <ScriptPreviewCard key={item.ideaId} item={item} context={context} outline={items.length > 1} />
       ))}
       {errors.length > 0 && (
         <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
@@ -479,8 +416,10 @@ function ScriptBatch({ items, errors, context }: { items: ScriptItem[]; errors: 
   )
 }
 
-function ScriptPreviewCard({ item, context }: { item: ScriptItem; context: CardContext }) {
+/** A script to judge: a single one opens in full, several start as outlines so they can be compared. */
+function ScriptPreviewCard({ item, context, outline }: { item: ScriptItem; context: CardContext; outline: boolean }) {
   const t = useTranslations('mimo.cards')
+  const [open, setOpen] = useState(!outline)
   const [pending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
   const { sessionId, messageId } = context
@@ -497,11 +436,15 @@ function ScriptPreviewCard({ item, context }: { item: ScriptItem; context: CardC
   return (
     <ToolResult icon={FileText} label={t('scriptSlides', { count: item.script.length })}>
       <h4 className="text-[15px] leading-snug font-semibold text-ink">{item.title}</h4>
-      <ol className="mt-3 space-y-3">
+      <ol className={`mt-3 ${open ? 'space-y-3' : 'space-y-2'}`}>
         {item.script.map((slide, index) => (
-          <SlideRow key={index} slide={slide} number={index + 1} />
+          <SlideRow key={index} slide={slide} number={index + 1} open={open} />
         ))}
       </ol>
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className={`${GHOST} mt-2 -ml-3`}>
+        <ChevronDown size={14} className={`transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
+        {t(open ? 'onlyOutline' : 'fullScript')}
+      </button>
       <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-hairline pt-3">
         <Link href={`/buat?ide=${item.ideaId}`} className={PRIMARY}>
           <LinkIcon size={14}><Check size={14} aria-hidden="true" /></LinkIcon>
@@ -536,8 +479,6 @@ function ScriptPreviewCard({ item, context }: { item: ScriptItem; context: CardC
     </ToolResult>
   )
 }
-
-const NUMBER = 'inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-accent-soft text-[11px] font-semibold text-accent'
 
 const IDEA_TIME: Intl.DateTimeFormatOptions = { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }
 
@@ -715,504 +656,5 @@ function ContentStatusCard({
         </ul>
       )}
     </ToolResult>
-  )
-}
-
-const BULK_STAGES: Record<BulkStage, { tone: string; spin?: boolean }> = {
-  writing: { tone: 'text-ink-muted', spin: true },
-  review: { tone: 'text-accent' },
-  drafting: { tone: 'text-ink-muted', spin: true },
-  rendering: { tone: 'text-ink-muted', spin: true },
-  done: { tone: 'text-emerald-700' },
-  failed: { tone: 'text-red-700' },
-  cancelled: { tone: 'text-ink-soft' },
-  gone: { tone: 'text-ink-soft' },
-}
-
-const LINK = 'inline-flex shrink-0 items-center gap-1 text-xs font-medium text-accent hover:underline'
-const FIELD =
-  'block w-full rounded-lg border border-hairline bg-paper px-2.5 py-1.5 text-sm text-ink placeholder:text-ink-soft focus:border-accent/60 focus:outline-none'
-
-/** A cost as owners see it: a share of the plan's quota, never raw credits. Null without a plan to compare to. */
-const quotaShare = (cost: number, planCredits: number | undefined, locale: Locale, t: ReturnType<typeof useTranslations<'mimo.cards'>>) =>
-  planCredits && planCredits > 0 ? t('quotaShare', { share: formatCreditShare(cost, planCredits, locale) }) : null
-
-/** Mimo's bulk card, by where it stands: a plan to edit, a start to finish, a cancelled plan, or posts on their way. */
-function BulkCard({ part, context }: { part: Extract<ChatPart, { type: 'bulk' }>; context: CardContext }) {
-  const t = useTranslations('mimo.cards')
-  switch (part.state) {
-    case 'proposed':
-    case 'starting':
-      return <BulkPlanCard part={part} context={context} />
-    case 'cancelled':
-      return (
-        <p className="flex items-center gap-2 rounded-xl border border-dashed border-hairline px-4 py-3 text-sm text-ink-muted">
-          <X size={14} aria-hidden="true" />
-          {t('bulkCancelled')}
-        </p>
-      )
-    case 'started':
-      return <BulkContentCard items={part.items} errors={part.errors} cardId={part.id} context={context} />
-  }
-}
-
-/**
- * The plan before anything is written or charged. The owner can rename new topics, change angles of what still
- * needs a script, and drop posts; Setuju starts them all. `starting` shows it read-only with a way to finish.
- */
-function BulkPlanCard({ part, context }: { part: Extract<ChatPart, { type: 'bulk' }>; context: CardContext }) {
-  const t = useTranslations('mimo.cards')
-  const locale = useLocale()
-  const { data } = useBulkStatus([])
-  const [draft, setPlan] = useState(part.plan)
-  const [draftSettings, setSettings] = useState<BulkSettings>(part.settings ?? {
-    density: context.defaultDensity,
-    productGroupId: AUTO_PRODUCT,
-    referenceId: AUTO_REFERENCE,
-  })
-  // Once starting, the saved plan is what runs; local edits no longer apply.
-  const plan = part.state === 'starting' ? part.plan : draft
-  const settings = part.state === 'starting' ? part.settings ?? draftSettings : draftSettings
-  const [pending, setPending] = useState<'start' | 'cancel' | null>(null)
-  const [, startTransition] = useTransition()
-  const [error, setError] = useState<string | null>(null)
-  const storageFull = useStorageFull()
-  const { sessionId, messageId } = context
-  const starting = part.state === 'starting'
-  const editable = !starting && pending === null
-  const referenceValue = settings.referenceId === undefined ? AUTO_REFERENCE : settings.referenceId ?? ''
-  // Loaded only while the plan can still change: a chat keeps many old cards.
-  const acuan = useAcuan(referenceValue, (value) => setSettings((current) => ({ ...current, referenceId: value || null })), part.state === 'proposed')
-
-  const totalShare = quotaShare(
-    plan.reduce((sum, item) => sum + bulkItemCost(item, data?.rates), 0),
-    data?.planCredits, locale, t,
-  )
-  const missingTitle = plan.some((item) => !item.ideaId && !item.title.trim())
-
-  const update = (key: string, change: Partial<Pick<BulkPlanItem, 'title' | 'angle'>>) =>
-    setPlan((current) => current.map((item) => (item.key === key ? { ...item, ...change } : item)))
-  const remove = (key: string) => setPlan((current) => (current.length > 1 ? current.filter((item) => item.key !== key) : current))
-
-  const run = (kind: 'start' | 'cancel') => {
-    if (!sessionId || pending) return
-    setPending(kind)
-    setError(null)
-    startTransition(async () => {
-      const edits: BulkEdit[] = starting ? [] : plan.map(({ key, title, angle }) => ({ key, title, angle }))
-      const result =
-        kind === 'start'
-          ? startBulkAction(sessionId, messageId, part.id, edits, settings)
-          : cancelBulkAction(sessionId, messageId, part.id)
-      const failure = await result.catch(() => t('failed'))
-      setError(storageFull(failure) ? null : failure)
-      setPending(null)
-    })
-  }
-
-  return (
-    <section className="rounded-2xl border border-accent/30 bg-paper">
-      <h3 className="flex items-center gap-2 border-b border-hairline px-4 py-2.5 text-xs font-medium text-ink-muted">
-        <Layers size={14} strokeWidth={1.75} aria-hidden="true" />
-        <span className="min-w-0 truncate">{t('bulkPlan', { count: plan.length })}</span>
-      </h3>
-      <div className="px-4 py-3">
-        <div aria-live="polite">
-          {starting ? (
-            <p className="flex items-center gap-2 text-sm font-medium text-ink">
-              <LoaderCircle size={14} className="animate-spin text-accent" aria-hidden="true" />
-              {t('starting')}
-            </p>
-          ) : (
-            <p className="text-xs text-ink-muted">
-              {t('quotaHint')}
-            </p>
-          )}
-        </div>
-
-        <fieldset disabled={!editable} className="mt-4 min-w-0">
-          <legend className="text-xs font-medium text-ink">{t('allSettings')}</legend>
-          <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <label className="min-w-0 text-xs text-ink-muted">
-              {t('text')}
-              <select
-                value={settings.density}
-                onChange={(event) => {
-                  const density = event.target.value
-                  if (isTextDensity(density)) setSettings((current) => ({ ...current, density }))
-                }}
-                className={`${FIELD} mt-1 min-h-9 disabled:opacity-60`}
-              >
-                {DENSITY_ORDER.map((key) => <option key={key} value={key}>{t(`density.${key}.label`)}</option>)}
-              </select>
-            </label>
-            <div className="min-w-0 text-xs text-ink-muted">
-              {t('design')}
-              {/* Buat's Acuan panel in a dialog: the owner's references and Carousely's template packs. */}
-              <div className="mt-1 flex min-h-9 items-center">
-                <ReferencePicker acuan={acuan} value={referenceValue} onChange={(value) => setSettings((current) => ({ ...current, referenceId: value || null }))}
-                  instagramUsername={null} labelCredits={TASK_CREDITS.reference_labels} />
-              </div>
-            </div>
-          </div>
-          <p className="mt-2 text-xs text-ink-muted">{t(`density.${settings.density}.description`)}</p>
-          {plan.some((item) => item.scripted) && (
-            <p className="mt-1 text-xs text-ink-muted">{t('savedScriptHint')}</p>
-          )}
-          {context.products.length === 0 && (
-            <p className="mt-1 text-xs text-ink-muted">{t('noProducts')}</p>
-          )}
-        </fieldset>
-
-        <ol className="mt-4 divide-y divide-hairline rounded-xl border border-hairline">
-          {plan.map((item, index) => (
-            <BulkPlanRow
-              key={item.key}
-              item={item}
-              number={index + 1}
-              editable={editable}
-              removable={editable && plan.length > 1}
-              onChange={(change) => update(item.key, change)}
-              onRemove={() => remove(item.key)}
-            />
-          ))}
-        </ol>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2 border-t border-hairline px-4 py-3">
-        <button
-          type="button"
-          disabled={pending !== null || !sessionId || (!starting && (missingTitle || plan.length === 0))}
-          onClick={() => run('start')}
-          className={PRIMARY}
-        >
-          {pending === 'start' ? <LoaderCircle size={14} className="animate-spin" aria-hidden="true" /> : <Check size={14} aria-hidden="true" />}
-          {starting ? t('continue') : t('approveBulk', { count: plan.length })}
-        </button>
-        {!starting && (
-          <button type="button" disabled={pending !== null || !sessionId} onClick={() => run('cancel')} className={GHOST}>
-            {pending === 'cancel' && <LoaderCircle size={14} className="animate-spin" aria-hidden="true" />}
-            {t('cancel')}
-          </button>
-        )}
-        {totalShare && <span className="ml-auto text-xs text-ink-muted">{t('estimatedTotal', { share: totalShare })}</span>}
-      </div>
-
-      {(error || missingTitle || part.errors.length > 0) && (
-        <div className="space-y-1 px-4 pb-3">
-          {error && <ErrorText>{error}</ErrorText>}
-          {missingTitle && !starting && <ErrorText>{t('emptyTitle')}</ErrorText>}
-          {part.errors.map((line) => (
-            <ErrorText key={line}>{line}</ErrorText>
-          ))}
-        </div>
-      )}
-    </section>
-  )
-}
-
-function BulkPlanRow({
-  item,
-  number,
-  editable,
-  removable,
-  onChange,
-  onRemove,
-}: {
-  item: BulkPlanItem
-  number: number
-  editable: boolean
-  removable: boolean
-  onChange: (change: Partial<Pick<BulkPlanItem, 'title' | 'angle'>>) => void
-  onRemove: () => void
-}) {
-  const t = useTranslations('mimo.cards')
-  const [open, setOpen] = useState(false)
-  const titleEditable = editable && !item.ideaId
-  const angleEditable = editable && !item.scripted
-
-  return (
-    <li className="flex gap-3 px-3 py-3">
-      <span className="mt-1.5 inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-accent-soft text-[11px] font-semibold text-accent">
-        {number}
-      </span>
-      <div className="min-w-0 flex-1 space-y-1.5">
-        {titleEditable ? (
-          <input
-            type="text"
-            value={item.title}
-            maxLength={BULK_TITLE_MAX_LENGTH}
-            onChange={(event) => onChange({ title: event.target.value })}
-            aria-label={t('titleNumber', { number })}
-            placeholder={t('title')}
-            className={`${FIELD} font-semibold`}
-          />
-        ) : (
-          <p className="pt-1 text-sm font-semibold text-ink">
-            {item.title}
-            {item.ideaId && <span className="ml-2 text-[11px] font-medium text-ink-muted">{t('savedIdea')}</span>}
-          </p>
-        )}
-
-        {item.scripted ? (
-          <p className="flex items-center gap-1.5 text-xs text-ink-muted">
-            <FileText size={12} aria-hidden="true" />
-            {t('useSavedScript')}
-          </p>
-        ) : angleEditable ? (
-          <input
-            type="text"
-            value={item.angle}
-            maxLength={BULK_ANGLE_MAX_LENGTH}
-            onChange={(event) => onChange({ angle: event.target.value })}
-            aria-label={t('angleNumber', { number })}
-            placeholder={t('anglePlaceholder')}
-            className={`${FIELD} text-xs`}
-          />
-        ) : (
-          item.angle && <p className="text-xs text-ink-muted">{item.angle}</p>
-        )}
-
-        <div className="flex flex-wrap items-center gap-x-2 text-xs text-ink-muted">
-          <span>{t('slides', { count: item.slides })}</span>
-          {item.points.length > 0 && (
-            <button
-              type="button"
-              aria-expanded={open}
-              onClick={() => setOpen((value) => !value)}
-              className="inline-flex items-center gap-1 font-medium text-ink-muted hover:text-ink"
-            >
-              <ChevronDown size={12} className={`transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
-              {open ? t('hideOutline') : t('showOutline')}
-            </button>
-          )}
-        </div>
-        {open && item.points.length > 0 && (
-          <ol className="space-y-0.5 border-l-2 border-accent-soft pl-3 text-xs text-ink">
-            {item.points.map((point, index) => (
-              <li key={index} className="flex gap-2">
-                <span className="shrink-0 text-ink-soft tabular-nums">{index + 1}.</span>
-                <span>{point}</span>
-              </li>
-            ))}
-          </ol>
-        )}
-      </div>
-      {editable && (
-        <button
-          type="button"
-          disabled={!removable}
-          onClick={onRemove}
-          aria-label={t('removeTitle', { title: item.title || t('contentNumber', { number }) })}
-          title={removable ? t('removePlan') : t('minimumOne')}
-          className={`${GHOST} -mr-2 shrink-0 px-2`}
-        >
-          <X size={14} aria-hidden="true" />
-        </button>
-      )}
-    </li>
-  )
-}
-
-/** Posts a started plan made. The worker writes and draws each one; the stages come from polling. */
-function BulkContentCard({ items, errors, cardId, context }: { items: BulkItem[]; errors: string[]; cardId: string; context: CardContext }) {
-  const t = useTranslations('mimo.cards')
-  const [scheduling, setScheduling] = useState(false)
-  const { data, error: pollError, refresh } = useBulkStatus(items.map((item) => item.postId))
-
-  const statusOf = (postId: string): BulkStatus | null =>
-    data ? (data.items.find((status) => status.postId === postId) ?? { postId, stage: 'gone', error: null, failedSlides: 0 }) : null
-  const rows = items.map((item) => ({ item, status: statusOf(item.postId) }))
-  const finished = rows.filter((row) => row.status && !BULK_STAGES[row.status.stage].spin).length
-
-  return (
-    <div className="space-y-3">
-    <ToolResult icon={Layers} label={t('bulkContent', { count: items.length })}>
-      <div aria-live="polite" className="mb-3 space-y-0.5">
-        <p className="text-sm font-medium text-ink">
-          {!data
-            ? t('loadingStatus')
-            : finished === items.length
-              ? t('allDone')
-              : t('processed', { finished, count: items.length })}
-        </p>
-        <p className="text-xs text-ink-muted">{t('autoHint')}</p>
-      </div>
-
-      <ul className="divide-y divide-hairline rounded-xl border border-hairline">
-        {rows.map(({ item, status }) => (
-          <BulkRow key={item.postId} item={item} status={status} onRetried={refresh} />
-        ))}
-      </ul>
-
-      <button type="button" onClick={() => setScheduling((value) => !value)} aria-expanded={scheduling} className={`${SECONDARY} mt-3`}>
-        {scheduling ? t('closeSchedule') : t('schedule')}
-      </button>
-
-      {pollError && (
-        <div className="mt-2 flex items-center gap-2">
-          <ErrorText>{t('statusError')}</ErrorText>
-          <button type="button" onClick={refresh} className={GHOST}>
-            <RotateCw size={12} aria-hidden="true" />
-            {t('retry')}
-          </button>
-        </div>
-      )}
-
-      {errors.length > 0 && (
-        <div className="mt-2 space-y-1">
-          {errors.map((line) => (
-            <ErrorText key={line}>{line}</ErrorText>
-          ))}
-        </div>
-      )}
-    </ToolResult>
-    {scheduling && <ScheduleCard sessionId={context.sessionId} messageId={context.messageId} cardId={cardId} />}
-    </div>
-  )
-}
-
-function BulkRow({
-  item,
-  status,
-  onRetried,
-}: {
-  item: BulkItem
-  status: BulkStatus | null
-  /** Polls again, so the retried job's new stage shows up and keeps moving. */
-  onRetried: () => void
-}) {
-  const t = useTranslations('mimo.cards')
-  const [retrying, startRetry] = useTransition()
-  const [retryError, setRetryError] = useState<string | null>(null)
-  const storageFull = useStorageFull()
-  const stage = status ? BULK_STAGES[status.stage] : null
-  const retryable = status?.stage === 'failed' || status?.stage === 'cancelled'
-
-  const retry = () => {
-    setRetryError(null)
-    startRetry(async () => {
-      const failure = await retryContentJobAction(item.postId).catch(() => t('failed'))
-      setRetryError(storageFull(failure) ? null : failure)
-      onRetried()
-    })
-  }
-
-  return (
-    <li className="px-3 py-2.5">
-      <div className="flex items-start gap-3">
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-medium text-ink">{item.title}</span>
-          <span className={`mt-0.5 flex items-center gap-1.5 text-xs ${stage?.tone ?? 'text-ink-muted'}`}>
-            {(!stage || stage.spin) && <LoaderCircle size={12} className="shrink-0 animate-spin" aria-hidden="true" />}
-            {status?.stage === 'done' && <Check size={12} className="shrink-0" aria-hidden="true" />}
-            {status?.stage === 'failed' && <CircleAlert size={12} className="shrink-0" aria-hidden="true" />}
-            <span className="min-w-0">
-              {!status ? t('loadingStatus') : status.stage === 'failed' && status.error ? t('failure', { error: status.error }) : t(`stages.${status.stage}`)}
-            </span>
-          </span>
-          {status?.stage === 'failed' && isStorageFull(status.error) && (
-            <Link href={STORAGE_CLEANUP_HREF} className="mt-0.5 inline-block text-xs font-medium text-accent underline underline-offset-2 hover:text-accent-deep">
-              {t('cleanup')}
-            </Link>
-          )}
-          {status?.stage === 'done' && status.failedSlides > 0 && (
-            <span className="mt-0.5 block text-xs text-amber-700">{t('failedSlides', { count: status.failedSlides })}</span>
-          )}
-        </span>
-        {status?.stage === 'done' && (
-          <Link href={`/buat?id=${item.postId}`} className={LINK}>
-            {t('viewContent')}
-            <ExternalLink size={12} aria-hidden="true" />
-          </Link>
-        )}
-        {status?.stage === 'review' && (
-          <Link href={`/buat?id=${item.postId}`} className={LINK}>
-            {t('openCreate')}
-            <ExternalLink size={12} aria-hidden="true" />
-          </Link>
-        )}
-        {retryable && (
-          <button type="button" disabled={retrying} onClick={retry} className={`${GHOST} -my-1 shrink-0`}>
-            {retrying ? <LoaderCircle size={12} className="animate-spin" aria-hidden="true" /> : <RotateCw size={12} aria-hidden="true" />}
-            {t('retry')}
-          </button>
-        )}
-      </div>
-      {retryError && (
-        <div className="mt-1">
-          <ErrorText>{retryError}</ErrorText>
-        </div>
-      )}
-    </li>
-  )
-}
-
-const CONFIRM_STATES = {
-  saved: { className: 'bg-emerald-50 text-emerald-700' },
-  cancelled: { className: 'bg-zinc-100 text-ink-muted' },
-} as const
-
-/** Mimo's proposal that writes to the account: nothing is saved until the owner picks Simpan. */
-function ToolConfirmCard({ part, context }: { part: Extract<ChatPart, { type: 'confirm' }>; context: CardContext }) {
-  const t = useTranslations('mimo.cards')
-  const [pending, setPending] = useState<'accept' | 'cancel' | null>(null)
-  const [, startTransition] = useTransition()
-  const [error, setError] = useState<string | null>(null)
-  const { sessionId, messageId } = context
-  const where = part.kind !== 'auto_dm_rule' ? { href: '/brand', label: t('viewBrand') } : { href: '/balasan', label: t('viewReplies') }
-
-  const resolve = (accept: boolean) => {
-    if (!sessionId) return
-    setPending(accept ? 'accept' : 'cancel')
-    startTransition(async () => {
-      setError(await resolveConfirmAction(sessionId, messageId, part.id, accept).catch(() => t('failed')))
-      setPending(null)
-    })
-  }
-
-  return (
-    <section className="rounded-2xl border border-accent/30 bg-paper">
-      <div className="flex items-center gap-2 border-b border-hairline px-4 py-2.5">
-        <h3 className="text-sm font-semibold text-ink">{part.title}</h3>
-        {part.state !== 'pending' && (
-          <span className={`ml-auto rounded-md px-1.5 py-0.5 text-[11px] font-medium ${CONFIRM_STATES[part.state].className}`}>
-            {t(`confirmStates.${part.state}`)}
-          </span>
-        )}
-      </div>
-      <ul className="space-y-1 px-4 py-3 text-sm text-ink">
-        {part.lines.map((line) => (
-          <li key={line} className="break-words">
-            {line}
-          </li>
-        ))}
-      </ul>
-      <div className="flex flex-wrap items-center gap-2 border-t border-hairline px-4 py-3">
-        {part.state === 'pending' ? (
-          <>
-            <button type="button" disabled={pending !== null || !sessionId} onClick={() => resolve(true)} className={PRIMARY}>
-              {pending === 'accept' && <LoaderCircle size={14} className="animate-spin" aria-hidden="true" />}
-              {t('save')}
-            </button>
-            <button type="button" disabled={pending !== null || !sessionId} onClick={() => resolve(false)} className={GHOST}>
-              {t('cancel')}
-            </button>
-            <span className="text-xs text-ink-muted">{t('saveHint')}</span>
-          </>
-        ) : part.state === 'saved' ? (
-          <Link href={where.href} className="text-xs font-medium text-accent hover:underline">
-            {where.label}
-          </Link>
-        ) : (
-          <span className="text-xs text-ink-muted">{t('unchanged')}</span>
-        )}
-      </div>
-      {error && (
-        <div className="px-4 pb-3">
-          <ErrorText>{error}</ErrorText>
-        </div>
-      )}
-    </section>
   )
 }

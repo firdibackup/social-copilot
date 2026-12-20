@@ -4,23 +4,17 @@ import type { Locale } from '@/i18n/locale-config'
 import idMessages from '../../messages/id/editor.json'
 import enMessages from '../../messages/en/editor.json'
 /** Choices and limits of Buat Konten, shared by the editor and the server. */
-import { lengthOf } from './brand-options'
+import { AUTO_PRODUCT, AUTO_REFERENCE, isPackReference, lengthOf } from './content-basics'
 import { isTextDensity, type TextDensity } from './density-options'
 import { isImageFormat, MAX_SLIDES, type ImageFormat } from './image-options'
 import { isUuid } from './params'
-import { isPackReference } from './template-options'
 
 export const TOPIC_MAX_LENGTH = 5000
 export const INSTRUCTION_MAX_LENGTH = 500
 export const DEFAULT_SLIDES = 3
 export { MAX_SLIDES }
 
-/**
- * The reference choice that lets the server pick the post's Acuan (see startingReference): Mimo's bulk posts and a
- * composer whose Acuan panel did not load. The composer itself shows and sends a concrete one.
- */
-export const AUTO_REFERENCE = 'auto'
-export const AUTO_PRODUCT = 'auto'
+export { AUTO_PRODUCT, AUTO_REFERENCE }
 const PILLAR_ID = /^[a-z0-9-]{1,40}$/
 
 /** What the composer sends to make a new post. */

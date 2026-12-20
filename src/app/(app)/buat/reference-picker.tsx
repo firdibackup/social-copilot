@@ -6,9 +6,9 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { MediaImage } from '@/components/media-image'
 import { AddReferences, REFERENCES_CHANGED } from '@/app/(app)/(halaman)/brand/references-panel'
 import { MAX_REFERENCES, type BrandReference, type ReferenceLabel } from '@/lib/brand-options'
-import { AUTO_REFERENCE } from '@/lib/content-options'
+import { AUTO_REFERENCE, packReference } from '@/lib/content-basics'
 import { DESIGN_STYLE_IDS, isDesignStyle, type DesignStyleId } from '@/lib/design-styles'
-import { packReference, type TemplatePack } from '@/lib/template-options'
+import type { TemplatePack } from '@/lib/template-options'
 import { matchesPack } from '@/lib/template-search'
 
 /** A pack as /api/content/references sends it (ShownPack): its slides' signed links. */

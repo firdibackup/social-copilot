@@ -109,6 +109,11 @@ export function ScheduleCard({ sessionId, messageId, cardId }: { sessionId: stri
     return next
   })
   const success = results.filter((result) => !result.error).length
+  const ready = data?.items.some((item) => item.stage === 'ready') ?? false
+  const hint = !data?.items.length || success > 0 ? null
+    : !ready ? (waiting > 0 ? null : 'noneReady')
+    : selected.length === 0 ? 'pickOne'
+    : selected.some((item) => !times[item.postId!]) ? 'pickTime' : null
 
   return (
     <section className="min-w-0 rounded-2xl border border-hairline bg-paper" aria-label={t('label')}>
@@ -157,13 +162,14 @@ export function ScheduleCard({ sessionId, messageId, cardId }: { sessionId: stri
           })}
         </ul>
         <div aria-live="polite" className="space-y-1 text-xs">
+          {hint && <p className="text-ink">{t(hint)}</p>}
           {waiting > 0 && <p className="text-ink-muted">{t('waiting', { count: waiting })}</p>}
           {success > 0 && <p className="text-emerald-700">{t('success', { count: success })} <Link href="/kalender" className="underline">{t('calendar')}</Link></p>}
         </div>
         {loadError && <p role="alert" className="text-xs text-red-700">{loadError}</p>}
         {actionError && <p role="alert" className="text-xs text-red-700">{actionError}</p>}
         <div className="flex flex-wrap items-center gap-2">
-          {Boolean(data?.items.length) && <button type="button" onClick={submit} disabled={pending || !sessionId || Boolean(loadError) || selected.length === 0 || selected.some((item) => !times[item.postId!])} className={PRIMARY}>
+          {ready && <button type="button" onClick={submit} disabled={pending || !sessionId || Boolean(loadError) || selected.length === 0 || selected.some((item) => !times[item.postId!])} className={PRIMARY}>
             {pending && !making && <LoaderCircle size={12} className="animate-spin" aria-hidden="true" />}
             {pending && !making ? t('scheduling') : t('scheduleReady', { count: selected.length ? ` (${selected.length})` : '' })}
           </button>}

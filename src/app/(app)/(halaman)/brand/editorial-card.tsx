@@ -7,7 +7,7 @@ import { Notice } from '@/components/notice'
 import { canRequest, type EditorialReference } from '@/lib/editorial-options'
 import { DEFAULT_TIMEZONE } from '@/lib/format'
 import { requestEditorialAction } from './actions'
-import { BUTTON, CARD, FIELD, PRIMARY_BUTTON } from './brand-form'
+import { BUTTON, CARD, FIELD, PRIMARY_BUTTON } from './form-style'
 import { SyncRefresher } from './sync-refresher'
 
 /**
