@@ -30,8 +30,8 @@ export interface ScriptText {
   /** How the idea's script stands, e.g. "Tersimpan"; null without an idea or a script. */
   saveState: string | null
   saveError: string | null
-  /** Writes the idea's script again, replacing the text. */
-  write: () => Promise<void>
+  /** Writes the idea's script again, replacing the text; with a number, fits the text into that many slides. */
+  write: (slides?: number) => Promise<void>
 }
 
 /**
@@ -64,13 +64,15 @@ export function useScriptText(
   const queued = job?.status === 'pending' || job?.status === 'running'
   const scriptKey = JSON.stringify(idea?.script ?? null)
   const [seenScript, setSeenScript] = useState(scriptKey)
-  if (seenScript !== scriptKey) {
-    setSeenScript(scriptKey)
-    if (idea?.script && version === savedVersion) setText(scriptToText(idea.script))
-  }
   const started = useRef(false)
   const read = readScriptText(text, locale)
   const script = read && 'script' in read ? read.script : null
+  if (seenScript !== scriptKey) {
+    setSeenScript(scriptKey)
+    // Our own save coming back: the box already says this, and replacing it would move the cursor and eat blank lines.
+    const same = idea?.script && script && scriptToText(idea.script) === scriptToText(script)
+    if (idea?.script && version === savedVersion && !same) setText(scriptToText(idea.script))
+  }
   const unsaved = idea !== null && read !== null && version !== savedVersion
 
   const [enqueueSave] = useState(createSaveQueue)
@@ -114,11 +116,11 @@ export function useScriptText(
     return () => window.removeEventListener('beforeunload', warn)
   }, [unsaved])
 
-  async function write(rewrite = true) {
+  async function write(rewrite = true, slides?: number) {
     if (!idea || writeLock.current || queued) return
     writeLock.current = true
     setWriting(true)
-    const result = await generateScriptAction(idea.id, density, rewrite).catch(() => ({ error: FAILED }))
+    const result = await generateScriptAction(idea.id, density, rewrite, slides ? { slides, text } : null).catch(() => ({ error: FAILED }))
     writeLock.current = false
     setWriting(false)
     if ('error' in result) {
@@ -152,7 +154,7 @@ export function useScriptText(
     saveState:
       !idea || !read ? null : saving ? t('message3') : saveError ? null : unsaved ? t('message4') : t('message5'),
     saveError: idea && read ? saveError : null,
-    write,
+    write: (slides) => write(true, slides),
   }
 }
 

@@ -85,7 +85,8 @@
     "message31": "Post terjadwal butuh minimal 1 foto. Batalkan jadwalnya dulu untuk mengosongkan foto.",
     "message32": "Perubahan gagal disimpan. Coba lagi.",
     "editRunning": "Slide ini masih direvisi. Tunggu sebentar.",
-    "editNotQueued": "Revisi belum bisa dimulai karena ada gangguan di server kami. Kuotamu tidak berkurang. Coba lagi."
+    "editNotQueued": "Revisi belum bisa dimulai karena ada gangguan di server kami. Kuotamu tidak berkurang. Coba lagi.",
+    "scriptSize": "Jumlah slide atau teks skrip tidak valid. Muat ulang halaman, lalu coba lagi."
   },
   "contentEditor": {
     "message1": "Kuota AI tidak cukup. Perpanjang di halaman Langganan.",
@@ -158,7 +159,11 @@
     "message67": "Tersimpan",
     "square": "Persegi 1:1",
     "portrait": "Portrait 4:5",
-    "trialCost": "Gratis: sisa {left} konten"
+    "trialCost": "Gratis: sisa {left} konten",
+    "resizeHint": "Pilih jumlah slide; AI menyesuaikan skripnya",
+    "resizeTitle": "Jadikan skrip ini {count} slide?",
+    "resizeText": "AI menyusun ulang teks di kotak jadi {count} slide dan menjaga poin utamanya (≈ {share} kuota). Setelah itu teksnya tetap bisa kamu edit.",
+    "resizeConfirm": "Ubah jumlah slide"
   },
   "contentList": {
     "message1": "Carousel {v0} slide",
