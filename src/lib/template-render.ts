@@ -17,9 +17,14 @@ const scratch = globalThis as { OffscreenCanvas?: unknown }
 scratch.OffscreenCanvas ??= class { constructor(width: number, height: number) { return createCanvas(width, height) } }
 
 const registered = new Map<string, Promise<void>>()
-const family = (name: string) => name
+// The browser borrows emoji from the device. The server has no fonts of its own, and Skia draws a box for a letter
+// missing from the text's font, so emoji get a font here. 25 MB, hence only for a page that has one.
+const EMOJI_FONT = 'Noto Color Emoji'
+const EMOJI = /[\p{Extended_Pictographic}\p{Regional_Indicator}\u20e3]/u
+// Only once the font is there: Skia remembers which fonts a list of names gave, so asking too early loses the emoji for good.
+const family = (name: string) => (GlobalFonts.has(EMOJI_FONT) ? `${name}, ${EMOJI_FONT}` : name)
 
-/** Registers the families, weights and italics `page` uses. */
+/** Registers the families, weights and italics `page` uses, and the emoji font when its text has any. */
 async function loadFonts(page: DesignPage): Promise<void> {
   const wanted = new Map<string, Set<string>>()
   for (const node of walkNodes(page.children)) {
@@ -27,6 +32,8 @@ async function loadFonts(page: DesignPage): Promise<void> {
     for (const run of node.content.flatMap(paragraph => paragraph.runs)) {
       const key = `${run.style.fontStyle === 'Italic' ? 1 : 0},${run.style.axes.wght}`
       wanted.set(run.style.fontFamily, (wanted.get(run.style.fontFamily) ?? new Set()).add(key))
+      // One style only: '' asks for the family as it is.
+      if (EMOJI.test(run.text)) wanted.set(EMOJI_FONT, new Set(['']))
     }
   }
   await Promise.all([...wanted].flatMap(([name, styles]) => [...styles].map(style => {
@@ -44,7 +51,7 @@ async function loadFonts(page: DesignPage): Promise<void> {
 }
 
 async function registerFont(name: string, style: string): Promise<void> {
-  const url = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(name).replace(/%20/g, '+')}:ital,wght@${style}`
+  const url = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(name).replace(/%20/g, '+')}${style && `:ital,wght@${style}`}`
   const response = await fetch(url, { signal: AbortSignal.timeout(15_000) })
   if (!response.ok) throw new Error(`font_unavailable: ${name} ${style}`)
   const files = [...(await response.text()).matchAll(/src: url\((https:\/\/fonts\.gstatic\.com\/[^)]+)\)/g)].map(match => match[1])
