@@ -2,9 +2,9 @@ import { getTranslations } from 'next-intl/server'
 import { getUserLocale, type Locale } from '@/i18n/locale'
 import { aiErrorMessage, AiLimitError } from '@/lib/ai'
 import { currentUser } from '@/lib/auth'
-import { addMessage, createSession, getSession, reserveDailyUsage, type ChatSession } from '@/lib/chat'
+import { addMessage, createSession, deleteMessage, getSession, releaseDailyUsage, reserveDailyUsage, type ChatSession } from '@/lib/chat'
 import type { UserTurn } from '@/lib/chat-ai'
-import { enqueueChatJob, followChatJob, getActiveChatJob } from '@/lib/chat-jobs'
+import { enqueueChatJob, followChatJob, getActiveChatJob, StillAnsweringError } from '@/lib/chat-jobs'
 import {
   attachmentsProblem,
   checkAttachment,
@@ -80,6 +80,10 @@ export async function POST(request: Request): Promise<Response> {
   let session: ChatSession | null = null
   let upload: Upload
   let deepSearch: boolean
+  let usageDay = ''
+  // Nothing was answered: a message refused after it was counted gives its use back.
+  const refund = () => usageDay && releaseDailyUsage(userId, 'chat', usageDay)
+    .catch((error: unknown) => console.error('[mimo] jatah pesan gagal dikembalikan:', describeError(error)))
   try {
     const form = await request.formData().catch(() => {
       throw new InputError(t('unreadable'))
@@ -99,9 +103,10 @@ export async function POST(request: Request): Promise<Response> {
       if (await getActiveChatJob(userId, session.id)) return refuse(409, t('stillAnswering'))
     }
     // Reserve after cheap form validation but before expensive PDF/image processing or any persistence.
-    await reserveDailyUsage(userId, 'chat')
+    usageDay = await reserveDailyUsage(userId, 'chat')
     upload = await readUploads(files, text, locale)
   } catch (error) {
+    await refund()
     if (error instanceof InputError || error instanceof PdfError) return refuse(400, error.message)
     if (error instanceof SlideImageError) return refuse(400, t('imageError'))
     if (error instanceof AiLimitError) return refuse(429, error.message === LIMIT_MESSAGES.chat ? limitMessage('chat', locale) : error.message)
@@ -121,6 +126,7 @@ export async function POST(request: Request): Promise<Response> {
     }
     userMessage = await addMessage(userId, session.id, { role: 'user', content, parts: upload.parts })
   } catch (error) {
+    await refund()
     console.error('[mimo] pesan gagal disimpan:', describeError(error))
     return refuse(500, t('saveError'))
   }
@@ -135,8 +141,13 @@ export async function POST(request: Request): Promise<Response> {
       language: locale,
       contentLanguage: await getContentLanguage(userId, accountId, locale),
       created,
-    })
+    }, usageDay)
   } catch (error) {
+    await Promise.all([
+      refund(),
+      deleteMessage(userId, userMessage.id).catch((failure: unknown) => console.error('[mimo] pesan gagal ditarik:', describeError(failure))),
+    ])
+    if (error instanceof StillAnsweringError) return refuse(409, t('stillAnswering'))
     console.error('[mimo] pesan gagal diantrekan:', describeError(error))
     return refuse(500, t('saveError'))
   }
