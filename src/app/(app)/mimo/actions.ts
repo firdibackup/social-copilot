@@ -111,6 +111,23 @@ export async function discardScriptAction(sessionId: string, messageId: string, 
   return null
 }
 
+/** Saves the picked ideas of a card in Buat, each once however often it is asked: the card's key is the idea's id. */
+export async function saveIdeasAction(sessionId: string, messageId: string, keys: string[]): Promise<ActionError> {
+  const t = await getTranslations('mimo.actions')
+  const { userId, accountId } = await requireAccount()
+  try {
+    const message = await loadMessage(userId, accountId, sessionId, messageId)
+    const picked = message?.parts.flatMap((part) => (part.type === 'ideas' ? part.items : [])).filter((item) => Array.isArray(keys) && keys.includes(item.key)) ?? []
+    if (picked.length === 0) return t('notFound')
+    await Promise.all(picked.map((item) =>
+      ensureIdea(userId, accountId, item.key, { title: item.title, pillarId: item.pillarId }, item.angle && `Sudut konten: ${item.angle}`)))
+  } catch (error) {
+    console.error('[mimo] ide gagal disimpan:', describeError(error))
+    return t('failed')
+  }
+  return null
+}
+
 type BulkCard = Extract<ChatPart, { type: 'bulk' }>
 
 /** The bulk card on the owner's message, or null. */

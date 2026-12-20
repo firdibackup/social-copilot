@@ -3,9 +3,9 @@ import type { SuggestedIdea } from './content-ai'
 import { parseScript, type ScriptSlide } from './script-options'
 import { db, unwrap } from './supabase'
 
-// ponytail: the newest 30 ideas and 20 post titles; paginate if the list outgrows them.
+// ponytail: the newest 30 ideas and 60 post titles; paginate if the list outgrows them.
 const LIST_LIMIT = 30
-const RECENT_POSTS = 20
+const RECENT_POSTS = 60
 
 export interface Idea {
   id: string
@@ -96,11 +96,11 @@ export async function addIdea(userId: string, accountId: string, idea: Suggested
  * same idea instead of adding another. Callers look for the plan item's job first, so an idea already used up by its
  * post is not made again.
  */
-export async function ensureIdea(userId: string, accountId: string, id: string, idea: SuggestedIdea): Promise<void> {
+export async function ensureIdea(userId: string, accountId: string, id: string, idea: SuggestedIdea, brief = ''): Promise<void> {
   unwrap(
     await db()
       .from('content_ideas')
-      .upsert({ id, user_id: userId, account_id: accountId, title: idea.title, pillar_id: idea.pillarId },
+      .upsert({ id, user_id: userId, account_id: accountId, title: idea.title, pillar_id: idea.pillarId, ...(brief ? { brief } : {}) },
         { onConflict: 'id', ignoreDuplicates: true }),
   )
 }

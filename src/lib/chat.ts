@@ -212,28 +212,21 @@ export async function getMessage(userId: string, sessionId: string, id: string):
 }
 
 const FOUND_LIMIT = 5
+/** Posts and ideas each, when the owner asks for everything they have. */
+const LISTED_LIMIT = 10
 
-/** Posts and ideas of the account whose title (or a post's caption) has the words, newest first. */
+/** Posts and ideas of the account whose title (or a post's caption) has the words, newest first; all of them for no words. */
 export async function findContent(userId: string, accountId: string, query: string, locale: Locale = 'id'): Promise<StatusItem[]> {
   const pattern = searchPattern(query)
-  if (!pattern) return []
+  if (!pattern && query.trim()) return []
+  const limit = pattern ? FOUND_LIMIT : LISTED_LIMIT
+  const postQuery = db().from('posts').select('id, title, caption, status').eq('user_id', userId).eq('account_id', accountId)
+  const ideaQuery = db().from('content_ideas').select('id, title, script').eq('user_id', userId).eq('account_id', accountId)
   const [posts, ideas] = await Promise.all([
-    db()
-      .from('posts')
-      .select('id, title, caption, status')
-      .eq('user_id', userId)
-      .eq('account_id', accountId)
-      .or(`title.ilike.${pattern},caption.ilike.${pattern}`)
+    (pattern ? postQuery.or(`title.ilike.${pattern},caption.ilike.${pattern}`) : postQuery)
       .order('updated_at', { ascending: false })
-      .limit(FOUND_LIMIT),
-    db()
-      .from('content_ideas')
-      .select('id, title, script')
-      .eq('user_id', userId)
-      .eq('account_id', accountId)
-      .ilike('title', pattern)
-      .order('created_at', { ascending: false })
-      .limit(FOUND_LIMIT),
+      .limit(limit),
+    (pattern ? ideaQuery.ilike('title', pattern) : ideaQuery).order('created_at', { ascending: false }).limit(limit),
   ])
   const postRows = unwrap(posts) as { id: string; title: string; caption: string; status: PostStatus }[]
   const ideaRows = unwrap(ideas) as { id: string; title: string; script: unknown }[]
@@ -248,6 +241,26 @@ export async function findContent(userId: string, accountId: string, query: stri
       }),
     ),
   ]
+}
+
+/** The newest idea cards of the account's other conversations that Mimo must not propose again. */
+const PROPOSED_CARDS = 5
+
+/** Titles Mimo already proposed in other conversations, newest first. This conversation's are in its history. */
+export async function proposedTitles(userId: string, accountId: string, sessionId: string): Promise<string[]> {
+  const rows = unwrap(
+    await db()
+      .from('chat_messages')
+      .select('parts, chat_sessions!inner(account_id)')
+      .eq('user_id', userId)
+      .eq('chat_sessions.user_id', userId)
+      .eq('chat_sessions.account_id', accountId)
+      .neq('session_id', sessionId)
+      .contains('parts', JSON.stringify([{ type: 'ideas' }]))
+      .order('created_at', { ascending: false })
+      .limit(PROPOSED_CARDS),
+  ) as { parts: ChatPart[] }[]
+  return rows.flatMap((row) => row.parts).flatMap((part) => (part.type === 'ideas' ? part.items.map((item) => item.title) : []))
 }
 
 export type CardResolution = 'saved' | 'cancelled' | 'discarded' | 'already' | 'not_found'

@@ -26,6 +26,7 @@ import { ChatComposer, type Draft } from './composer'
 import { ConversationLink as Link } from './conversation-link'
 import { useMimoScope } from './mimo-provider'
 import { receiveAnswer, mimoKeys } from './mimo-query'
+import { RichText } from './rich-text'
 import { MimoShortcuts } from './shortcuts'
 
 
@@ -423,7 +424,7 @@ function AssistantMessage({ message, context }: { message: ChatMessageView; cont
         {message.parts.map((part, index) => (
           <PartView key={index} part={part} context={context} />
         ))}
-        {message.content && <p className="text-sm leading-relaxed break-words whitespace-pre-wrap text-ink">{message.content}</p>}
+        {message.content && <RichText text={message.content} />}
       </div>
     </div>
   )
@@ -452,7 +453,7 @@ function AnswerInProgress({ tool, steps, text }: Progress) {
           {current.length === 0 && !text && <Doing label={labels('thinking')} />}
         </ul>
         {/* Outside the status: a screen reader would read every piece again. The stored answer takes its place. */}
-        {text && <p className="text-sm leading-relaxed break-words whitespace-pre-wrap text-ink">{text.trimStart()}</p>}
+        {text && <RichText text={text} />}
       </div>
     </div>
   )

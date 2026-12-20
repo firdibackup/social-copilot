@@ -227,7 +227,22 @@
     "openPost": "Buka post di Instagram",
     "bestTimes": "Waktu posting terbaik (WIB)",
     "slotAverage": "rata-rata {count} interaksi, {posts} post",
-    "formatLine": "{format}: {posts} post, rata-rata {count} interaksi"
+    "formatLine": "{format}: {posts} post, rata-rata {count} interaksi",
+    "ideaNumber": "Pilih ide {number}: {title}",
+    "makeIdea": "Buat di Buat",
+    "ideasPicked": "{count} ide dipilih",
+    "pickAll": "Pilih semua",
+    "pickNone": "Batal pilih",
+    "saveIdeas": "Simpan ke Buat",
+    "ideasSaved": "Tersimpan di Buat",
+    "makeIdeas": "Buatkan {count} konten",
+    "makeIdeasRequest": "Buatkan konten dari ide ini:\n{titles}",
+    "copy": "Salin",
+    "copied": "Tersalin",
+    "copyFailed": "Gagal menyalin. Pilih teksnya lalu salin manual.",
+    "copyLabel": "Salin teks {number}",
+    "contentList": "Konten yang sudah ada",
+    "noContent": "Belum ada konten atau ide di akun ini."
   },
   "options": {
     "invalidDesignRules": "Batasan desain tidak valid.",
@@ -258,7 +273,10 @@
       "schedule_content": "Mimo sedang menyiapkan jadwal dari draft di Buat…",
       "update_content_strategy": "Mimo sedang menyusun strategi…",
       "create_auto_dm_rule": "Mimo sedang menyusun aturan Auto DM…",
-      "read_analytics": "Mimo sedang membaca analitik akun…"
+      "read_analytics": "Mimo sedang membaca analitik akun…",
+      "suggest_ideas": "Mimo sedang mencari ide baru…",
+      "write_copy": "Mimo sedang menulis teksnya…",
+      "update_design_rules": "Mimo sedang menyusun batasan desain…"
     },
     "toolsDone": {
       "web_search": "Mencari di web",
@@ -269,7 +287,10 @@
       "schedule_content": "Menyiapkan jadwal dari draft di Buat",
       "update_content_strategy": "Menyusun strategi",
       "create_auto_dm_rule": "Menyusun aturan Auto DM",
-      "read_analytics": "Membaca analitik akun"
+      "read_analytics": "Membaca analitik akun",
+      "suggest_ideas": "Mencari ide baru",
+      "write_copy": "Menulis teks",
+      "update_design_rules": "Menyusun batasan desain"
     },
     "stepDone": "selesai",
     "thinking": "Mimo sedang berpikir…",

@@ -227,7 +227,22 @@
     "openPost": "Open post on Instagram",
     "bestTimes": "Best posting times (WIB)",
     "slotAverage": "avg {count} interactions, {posts} posts",
-    "formatLine": "{format}: {posts} posts, avg {count} interactions"
+    "formatLine": "{format}: {posts} posts, avg {count} interactions",
+    "ideaNumber": "Select idea {number}: {title}",
+    "makeIdea": "Make in Create",
+    "ideasPicked": "{count} ideas selected",
+    "pickAll": "Select all",
+    "pickNone": "Clear",
+    "saveIdeas": "Save to Create",
+    "ideasSaved": "Saved in Create",
+    "makeIdeas": "Make {count} posts",
+    "makeIdeasRequest": "Make posts from these ideas:\n{titles}",
+    "copy": "Copy",
+    "copied": "Copied",
+    "copyFailed": "Couldn't copy. Select the text and copy it yourself.",
+    "copyLabel": "Copy text {number}",
+    "contentList": "Content you already have",
+    "noContent": "No content or ideas in this account yet."
   },
   "options": {
     "invalidDesignRules": "Invalid design rules.",
@@ -258,7 +273,10 @@
       "schedule_content": "Mimo is preparing a schedule from drafts in Create…",
       "update_content_strategy": "Mimo is building a strategy…",
       "create_auto_dm_rule": "Mimo is preparing an Auto DM rule…",
-      "read_analytics": "Mimo is reading your account analytics…"
+      "read_analytics": "Mimo is reading your account analytics…",
+      "suggest_ideas": "Mimo is looking for new ideas…",
+      "write_copy": "Mimo is writing the text…",
+      "update_design_rules": "Mimo is drafting design rules…"
     },
     "toolsDone": {
       "web_search": "Searched the web",
@@ -269,7 +287,10 @@
       "schedule_content": "Prepared a schedule from drafts in Create",
       "update_content_strategy": "Worked on a strategy",
       "create_auto_dm_rule": "Prepared an Auto DM rule",
-      "read_analytics": "Read your account analytics"
+      "read_analytics": "Read your account analytics",
+      "suggest_ideas": "Found new ideas",
+      "write_copy": "Wrote the text",
+      "update_design_rules": "Drafted design rules"
     },
     "stepDone": "done",
     "thinking": "Mimo is thinking…",

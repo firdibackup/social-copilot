@@ -11,11 +11,13 @@ import {
   ChevronDown,
   CircleAlert,
   CircleDashed,
+  Copy,
   ExternalLink,
   FileText,
   Globe,
   Image as ImageIcon,
   Layers,
+  Lightbulb,
   LoaderCircle,
   RotateCw,
   Search,
@@ -25,12 +27,14 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { useState, useTransition, type ReactNode } from 'react'
 import { LinkIcon } from '@/components/link-icon'
 import { ExternalImage } from '@/components/media-image'
 import { isStorageFull, STORAGE_CLEANUP_HREF, useStorageFull } from '@/components/storage-full'
 import { formatCount, formatRate } from '@/lib/analytics-metrics'
 import { BUCKET_HOURS } from '@/lib/analytics-insights'
+import { dateFormat, parseWibInput } from '@/lib/format'
 import { weekdayShort } from '@/lib/schedule-slots'
 import {
   analyzeRequest,
@@ -54,7 +58,7 @@ import { TASK_CREDITS } from '@/lib/billing-options'
 import { DENSITY_ORDER, isTextDensity, type TextDensity } from '@/lib/density-options'
 import { BULLET, slideProblem, type ScriptSlide } from '@/lib/script-options'
 import { retryContentJobAction } from '../buat/content-actions'
-import { cancelBulkAction, discardScriptAction, resolveConfirmAction, startBulkAction } from './actions'
+import { cancelBulkAction, discardScriptAction, resolveConfirmAction, saveIdeasAction, startBulkAction } from './actions'
 import { useBulkStatus } from './use-bulk-status'
 import { ScheduleCard } from './schedule-card'
 
@@ -126,6 +130,10 @@ export function PartView({ part, context }: { part: ChatPart; context: CardConte
       return <AnalysisCard part={part} />
     case 'scripts':
       return <ScriptBatch items={part.items} errors={part.errors} context={context} />
+    case 'ideas':
+      return <IdeasCard part={part} context={context} />
+    case 'copy':
+      return <CopyCard part={part} />
     case 'content_status':
       return <ContentStatusCard query={part.query} items={part.items} context={context} />
     case 'bulk':
@@ -529,6 +537,138 @@ function ScriptPreviewCard({ item, context }: { item: ScriptItem; context: CardC
   )
 }
 
+const NUMBER = 'inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-accent-soft text-[11px] font-semibold text-accent'
+
+const IDEA_TIME: Intl.DateTimeFormatOptions = { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }
+
+/** suggest_ideas: pick some to keep in Buat or to have made, or open one there right away. */
+function IdeasCard({ part, context }: { part: Extract<ChatPart, { type: 'ideas' }>; context: CardContext }) {
+  const t = useTranslations('mimo.cards')
+  const locale = useLocale()
+  const router = useRouter()
+  const [picked, setPicked] = useState<string[]>([])
+  const [saved, setSaved] = useState<string[]>([])
+  const [opening, setOpening] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [pending, startTransition] = useTransition()
+  const { ask, sessionId, messageId } = context
+  const allSaved = picked.length > 0 && picked.every((key) => saved.includes(key))
+
+  const save = (keys: string[], then?: () => void) =>
+    startTransition(async () => {
+      setError(null)
+      const failed = sessionId ? await saveIdeasAction(sessionId, messageId, keys).catch(() => t('failed')) : t('failed')
+      if (failed) {
+        setOpening(null)
+        return setError(failed)
+      }
+      setSaved((current) => [...new Set([...current, ...keys])])
+      then?.()
+    })
+
+  return (
+    <ToolResult icon={Lightbulb} label={`${part.title} · ${part.items.length}`}>
+      <ol className="divide-y divide-hairline">
+        {part.items.map((item, index) => {
+          const at = item.when ? parseWibInput(item.when) : null
+          return (
+            <li key={item.key} className="flex gap-3 py-3 first:pt-0">
+              <input
+                type="checkbox"
+                checked={picked.includes(item.key)}
+                onChange={() => setPicked((current) => (current.includes(item.key) ? current.filter((key) => key !== item.key) : [...current, item.key]))}
+                aria-label={t('ideaNumber', { number: index + 1, title: item.title })}
+                className="mt-0.5 size-4 shrink-0 accent-[var(--color-accent)]"
+              />
+              <span className={NUMBER} aria-hidden="true">{index + 1}</span>
+              <div className="min-w-0 flex-1">
+                {at && <p className="text-xs font-medium text-accent">{dateFormat(locale, IDEA_TIME).format(at)} WIB</p>}
+                <p className="text-sm font-semibold text-ink">{item.title}</p>
+                {item.angle && <p className="mt-0.5 text-sm text-ink-muted">{item.angle}</p>}
+                <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+                  {item.pillar && <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-[11px] font-medium text-ink-muted">{item.pillar}</span>}
+                  <button
+                    type="button"
+                    disabled={pending}
+                    onClick={() => {
+                      setOpening(item.key)
+                      save([item.key], () => router.push(`/buat?ide=${item.key}`))
+                    }}
+                    className="inline-flex min-h-8 items-center gap-1 text-xs font-medium text-accent hover:underline disabled:opacity-60"
+                  >
+                    {t('makeIdea')}
+                    {opening === item.key
+                      ? <LoaderCircle size={12} className="animate-spin" aria-hidden="true" />
+                      : <ExternalLink size={12} aria-hidden="true" />}
+                  </button>
+                </div>
+              </div>
+            </li>
+          )
+        })}
+      </ol>
+      <div className="flex flex-wrap items-center gap-2 border-t border-hairline pt-3">
+        <button type="button" onClick={() => setPicked(picked.length === part.items.length ? [] : part.items.map((item) => item.key))} className={GHOST}>
+          {t(picked.length === part.items.length ? 'pickNone' : 'pickAll')}
+        </button>
+        <span className="mr-auto text-xs text-ink-muted" role="status">{picked.length > 0 && t('ideasPicked', { count: picked.length })}</span>
+        <button type="button" disabled={pending || picked.length === 0 || allSaved} onClick={() => save(picked)} className={SECONDARY}>
+          {allSaved && <Check size={14} aria-hidden="true" />}
+          {t(allSaved ? 'ideasSaved' : 'saveIdeas')}
+        </button>
+        <button
+          type="button"
+          disabled={!ask || picked.length === 0}
+          onClick={() => ask?.(t('makeIdeasRequest', { titles: part.items.filter((item) => picked.includes(item.key)).map((item) => item.title).join('\n') }))}
+          className={PRIMARY}
+        >
+          {t('makeIdeas', { count: picked.length })}
+        </button>
+      </div>
+      {error && <ErrorText>{error}</ErrorText>}
+    </ToolResult>
+  )
+}
+
+/** write_copy: texts to paste elsewhere, one copy button each. */
+function CopyCard({ part }: { part: Extract<ChatPart, { type: 'copy' }> }) {
+  return (
+    <ToolResult icon={FileText} label={part.title}>
+      <ol className="divide-y divide-hairline">
+        {part.items.map((item, index) => <CopyRow key={index} item={item} number={index + 1} />)}
+      </ol>
+    </ToolResult>
+  )
+}
+
+function CopyRow({ item, number }: { item: Extract<ChatPart, { type: 'copy' }>['items'][number]; number: number }) {
+  const t = useTranslations('mimo.cards')
+  const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle')
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(item.text)
+      setState('copied')
+      setTimeout(() => setState('idle'), 2000)
+    } catch {
+      setState('failed')
+    }
+  }
+  return (
+    <li className="flex gap-3 py-3 first:pt-0 last:pb-0">
+      <span className={NUMBER} aria-hidden="true">{number}</span>
+      <div className="min-w-0 flex-1">
+        {item.label && <p className="mb-0.5 text-xs font-medium text-ink-muted">{item.label}</p>}
+        <p className="text-sm leading-relaxed break-words whitespace-pre-wrap text-ink">{item.text}</p>
+        {state === 'failed' && <ErrorText>{t('copyFailed')}</ErrorText>}
+      </div>
+      <button type="button" onClick={copy} aria-label={t('copyLabel', { number })} className={`${SECONDARY} shrink-0`}>
+        {state === 'copied' ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+        <span role="status">{t(state === 'copied' ? 'copied' : 'copy')}</span>
+      </button>
+    </li>
+  )
+}
+
 function ContentStatusCard({
   query,
   items,
@@ -541,14 +681,14 @@ function ContentStatusCard({
   const t = useTranslations('mimo.cards')
   const ask = context.ask
   return (
-    <ToolResult icon={Search} label={t('contentCheck', { query })}>
+    <ToolResult icon={Search} label={query ? t('contentCheck', { query }) : t('contentList')}>
       {items.length === 0 ? (
         <div className="flex flex-wrap items-center gap-3">
           <p className="flex items-center gap-2 text-sm text-ink">
             <CircleDashed size={16} className="text-ink-soft" aria-hidden="true" />
-            {t('notCreated')}
+            {t(query ? 'notCreated' : 'noContent')}
           </p>
-          {ask && (
+          {ask && query && (
             <button type="button" onClick={() => ask(t('writeRequest', { query }))} className={SECONDARY}>
               {t('createNow')}
             </button>
