@@ -18,7 +18,7 @@ import type { BulkPlanItem, ChatPart } from '@/lib/chat-options'
 import { enqueueContentJob, getContentJobByKey, type ContentJob } from '@/lib/content-jobs'
 import { deleteAccountIdea, ensureIdea, getAccountIdea } from '@/lib/ideas'
 import { instagramLoginMessage } from '@/lib/instagram-login'
-import { cancelBulkAction, startBulkAction } from './actions'
+import { cancelBulkAction, saveIdeasAction, startBulkAction } from './actions'
 
 vi.mock('@/lib/auth', () => ({ requireAccount: vi.fn(async () => ({ userId: USER, accountId: ACCOUNT })) }))
 vi.mock('@/lib/ai', () => ({ remainingCredits: vi.fn(), aiErrorMessage: () => 'AI gagal.' }))
@@ -64,6 +64,25 @@ function card(overrides: Partial<Extract<ChatPart, { type: 'bulk' }>> = {}) {
     parts: [{ type: 'bulk', id: BULK, state: 'proposed', plan: PLAN, items: [], errors: [], ...overrides }],
   } as never)
 }
+
+describe('saveIdeasAction', () => {
+  const idea = (key: string, title: string) => ({ key, title, angle: 'Asal biji', pillarId: null, pillar: null, when: null })
+  beforeEach(() => {
+    vi.mocked(getSession).mockReset().mockResolvedValue({ id: SESSION } as never)
+    vi.mocked(getMessage).mockResolvedValue({ id: MESSAGE, parts: [{ type: 'ideas', title: 'Ide', items: [idea(KEY_A, 'Biji lokal'), idea(KEY_B, 'Seduh V60')] }] } as never)
+    vi.mocked(ensureIdea).mockReset().mockResolvedValue()
+  })
+
+  it('saves only the picked ideas of the card, with their angle for the script writer', async () => {
+    expect(await saveIdeasAction(SESSION, MESSAGE, [KEY_A, KEY_C])).toBeNull()
+    expect(vi.mocked(ensureIdea).mock.calls).toEqual([[USER, ACCOUNT, KEY_A, { title: 'Biji lokal', pillarId: null }, 'Sudut konten: Asal biji']])
+  })
+
+  it('saves nothing for ideas the card does not have', async () => {
+    expect(await saveIdeasAction(SESSION, MESSAGE, [KEY_C])).toEqual(expect.any(String))
+    expect(ensureIdea).not.toHaveBeenCalled()
+  })
+})
 
 describe('startBulkAction', () => {
   beforeEach(() => {

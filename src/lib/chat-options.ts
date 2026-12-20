@@ -320,6 +320,27 @@ export function parseDesignRules(value: unknown, locale: Locale = 'id'): { rules
   return { rules: { designRules } }
 }
 
+/** The most ideas one card lists: a month of content. */
+export const MAX_IDEAS = 30
+
+/** One idea Mimo proposes. Nothing is stored in Buat until the owner saves it from the card. */
+export interface IdeaItem {
+  /** Server-made: becomes the idea's id, so saving it twice makes one idea. */
+  key: string
+  title: string
+  angle: string
+  pillarId: string | null
+  pillar: string | null
+  /** WIB input (YYYY-MM-DDTHH:mm) when the ideas are a calendar. */
+  when: string | null
+}
+
+/** A text to copy: a caption, a hook, a bio, hashtags, a reply. */
+export interface CopyItem {
+  label: string
+  text: string
+}
+
 export type ConfirmKind = 'strategy' | 'auto_dm_rule' | 'design_rules'
 
 export type ChatPart =
@@ -328,6 +349,9 @@ export type ChatPart =
   | { type: 'competitors'; query: string; competitors: CompetitorView[] }
   | { type: 'analysis'; competitors: string[]; hooks: string[]; frequency: string; pillars: string[] }
   | { type: 'scripts'; items: ScriptItem[]; errors: string[] }
+  | { type: 'ideas'; title: string; items: IdeaItem[] }
+  | { type: 'copy'; title: string; items: CopyItem[] }
+  /** An empty query lists the account's newest content. */
   | { type: 'content_status'; query: string; items: StatusItem[] }
   | { type: 'schedule'; id: string; items: ScheduleRef[]; from?: string; times?: string[] }
   | ({ type: 'analytics'; syncedAt: string | null } & AnalyticsDigest)
@@ -384,11 +408,14 @@ export const TOOL_LABELS = {
   web_search: idMessages.options.tools.web_search,
   check_content_status: idMessages.options.tools.check_content_status,
   intel_kompetitor: idMessages.options.tools.intel_kompetitor,
+  suggest_ideas: idMessages.options.tools.suggest_ideas,
+  write_copy: idMessages.options.tools.write_copy,
   analyze_and_draft: idMessages.options.tools.analyze_and_draft,
   bulk_content: idMessages.options.tools.bulk_content,
   schedule_content: idMessages.options.tools.schedule_content,
   read_analytics: idMessages.options.tools.read_analytics,
   update_content_strategy: idMessages.options.tools.update_content_strategy,
+  update_design_rules: idMessages.options.tools.update_design_rules,
   create_auto_dm_rule: idMessages.options.tools.create_auto_dm_rule,
 }
 

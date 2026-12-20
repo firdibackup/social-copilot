@@ -4,7 +4,7 @@ import { parseRuleInput } from './auto-dm-rules'
 import { creditsUsed, getCurrentPeriod } from './billing'
 import { getAccountBrandContext } from './brand'
 import type { BrandContext } from './brand-options'
-import { releaseDailyUsage, researchLimit, reserveDailyUsage } from './chat'
+import { proposedTitles, releaseDailyUsage, researchLimit, reserveDailyUsage } from './chat'
 import {
   answerChat,
   buildSystemPrompt,
@@ -16,6 +16,7 @@ import {
   persistableParts,
   proposedRule,
   proposedStrategy,
+  resultsFirst,
   ruleLines,
   scriptRequests,
   type ChatRequest,
@@ -25,7 +26,7 @@ import { discoverScheduleRefs, loadScheduleData } from './chat-schedule'
 import { getSyncState, listAnalyticsPosts } from './analytics'
 import { syncAnalytics } from './analytics-sync'
 import { enqueueContentJob } from './content-jobs'
-import { addIdea, getAccountIdea, saveAccountIdeaScript } from './ideas'
+import { addIdea, getAccountIdea, recentTitles, saveAccountIdeaScript } from './ideas'
 import { chatCompletion, chatWithTools, webSearch, type ChatAnswer } from './nine-router'
 import { DEFAULT_POSTS_PER_WEEK, parseStrategy, type ContentStrategy } from './strategy-options'
 
@@ -63,6 +64,7 @@ vi.mock('./chat', () => ({
   reserveDailyUsage: vi.fn(),
   releaseDailyUsage: vi.fn(),
   findContent: vi.fn(),
+  proposedTitles: vi.fn(async () => []),
   loadSummaryBatch: vi.fn(),
   saveSummary: vi.fn(),
 }))
@@ -71,6 +73,8 @@ vi.mock('./ideas', () => ({
   addIdea: vi.fn(),
   deleteAccountIdea: vi.fn(),
   getAccountIdea: vi.fn(),
+  listIdeas: vi.fn(async () => []),
+  recentTitles: vi.fn(async () => []),
   reviseAccountIdea: vi.fn(),
   saveAccountIdeaScript: vi.fn(),
 }))
@@ -123,6 +127,8 @@ describe('chatTools', () => {
     expect(names(false)).toEqual([
       'web_search',
       'check_content_status',
+      'suggest_ideas',
+      'write_copy',
       'analyze_and_draft',
       'bulk_content',
       'schedule_content',
@@ -153,6 +159,11 @@ describe('buildSystemPrompt', () => {
     expect(prompt).toContain('Topikmu: Instagram dan media sosial')
     expect(prompt).toContain('Di luar topik itu')
     expect(prompt).toContain('Tolak dengan sopan')
+  })
+
+  it('names what already exists, so nothing is proposed twice', () => {
+    expect(buildSystemPrompt(BRAND, false, '', now, 'id', [], 'id', ['Cold brew 12 jam'])).toContain('Cold brew 12 jam')
+    expect(buildSystemPrompt(BRAND, false, '', now)).not.toContain('Konten dan ide yang sudah ada')
   })
 
   it('tells the model when Intel Kompetitor is on, and carries the summary', () => {
@@ -191,6 +202,8 @@ describe('historyText', () => {
         errors: [],
       },
       { type: 'confirm', id: 'c', kind: 'strategy', title: 'Perbarui strategi', lines: [], payload: STRATEGY, state: 'saved' },
+      { type: 'ideas', title: 'Ide minggu ini', items: [{ key: 'i', title: 'Biji lokal', angle: 'Asal biji', pillarId: null, pillar: null, when: null }] },
+      { type: 'copy', title: 'Hook', items: [{ label: 'Hook 1', text: 'Kopimu pahit?' }] },
       { type: 'failed', message: 'x' },
     ]
     expect(historyText({ content: 'Ini dia', parts }).split('\n')).toEqual([
@@ -203,6 +216,8 @@ describe('historyText', () => {
       '[Konten massal gagal: Ide x: hilang]',
       '[Rencana konten massal: menunggu persetujuan owner, belum ada yang dibuat: "Seduh V60" (4 slide)]',
       '[Kartu konfirmasi "Perbarui strategi": disetujui dan tersimpan]',
+      '[Kartu ide "Ide minggu ini", belum dibuat: 1. "Biji lokal" (Asal biji)]',
+      '[Kartu teks "Hook": 1. Kopimu pahit?]',
       '[Jawaban gagal]',
     ])
   })
@@ -234,6 +249,20 @@ describe('persistableParts', () => {
     ])
     expect(JSON.stringify(live)).toContain('secret')
     expect(JSON.stringify(persistableParts(live))).not.toContain('secret')
+  })
+})
+
+describe('resultsFirst', () => {
+  const ideas: ChatPart = { type: 'ideas', title: 'Ide', items: [] }
+  const analytics = { type: 'analytics' } as unknown as ChatPart
+  const status = (query: string): ChatPart => ({ type: 'content_status', query, items: [] })
+
+  it('puts what was made before the numbers and drops the topic checks on the way', () => {
+    expect(resultsFirst([analytics, status('kopi'), status(''), ideas])).toEqual([status(''), ideas, analytics])
+  })
+
+  it('keeps an answer that made nothing as it is', () => {
+    expect(resultsFirst([analytics, status('kopi')])).toEqual([analytics, status('kopi')])
   })
 })
 
@@ -451,6 +480,35 @@ describe('answerChat', () => {
     expect(rows()).toEqual([
       expect.objectContaining({ task: 'chat', credits: 0, status: 'ok', output: { tools: ['web_search'], chars: 21 } }),
     ])
+  })
+
+  it('replaces ideas that already exist, adding the new ones to the same card', async () => {
+    vi.mocked(recentTitles).mockResolvedValueOnce(['Cold brew 12 jam, kenapa rasanya lebih halus'])
+    vi.mocked(proposedTitles).mockResolvedValueOnce(['Delapan stop kontak untuk kerja seharian'])
+    const ideas = (...titles: string[]) => call('suggest_ideas', { title: 'Ide', items: titles.map((title) => ({ title, angle: 'Sudut', pillar: 'edukasi kopi' })) })
+    vi.mocked(chatWithTools)
+      .mockResolvedValueOnce(ideas('Kenapa cold brew 12 jam lebih halus', 'Biji kopi lokal Temanggung'))
+      .mockResolvedValueOnce(ideas('Delapan stop kontak untuk kerja', 'Biji kopi lokal Temanggung'))
+      .mockResolvedValueOnce(ideas('Cangkir dingin bikin kopi cepat hambar'))
+      .mockResolvedValueOnce({ content: 'Pilih yang cocok.', toolCalls: [] })
+
+    const reply = await answerChat(request({ turn: { text: 'Kasih 2 ide', images: [], pdf: null } }))
+
+    const prompts = vi.mocked(chatWithTools).mock.calls
+    expect(prompts[0][0][0].content).toContain('Delapan stop kontak untuk kerja seharian')
+    expect(JSON.stringify(prompts[1][0])).toContain('Kenapa cold brew 12 jam lebih halus')
+    expect(reply.parts).toEqual([{
+      type: 'ideas', title: 'Ide',
+      items: ['Biji kopi lokal Temanggung', 'Cangkir dingin bikin kopi cepat hambar'].map((title) => (
+        { key: expect.any(String), title, angle: 'Sudut', pillarId: 'p-edukasi', pillar: 'Edukasi kopi', when: null })),
+    }])
+  })
+
+  it('puts written texts on a card', async () => {
+    vi.mocked(chatWithTools)
+      .mockResolvedValueOnce(call('write_copy', { title: 'Caption', items: [{ label: 'Santai', text: 'Ngopi dulu.\n#kopi' }, { text: ' ' }] }))
+      .mockResolvedValueOnce({ content: 'Siap dipakai.', toolCalls: [] })
+    expect((await answerChat(request())).parts).toEqual([{ type: 'copy', title: 'Caption', items: [{ label: 'Santai', text: 'Ngopi dulu.\n#kopi' }] }])
   })
 
   it('drops an introduction to a tool, and says when the tool is through', async () => {
