@@ -19,7 +19,7 @@ import { FIELD_PROMPT_LIMIT, fieldMaxChars, fieldReady } from '@/lib/design-fiel
 import { flattenDoc, loadFonts, loadImage, prepareLayerUpload, renderLayerPng } from '@/lib/layer-canvas'
 import type { GradientPreset } from '@/lib/gradients'
 import {
-  createHistory, docColors, duplicateLayer, emptyDoc, emptyFrame, fillFrame, isFontName, LAYER_LIMITS, layerDraftKey, layerImageUrl, newImageLayer, newOverlayLayer, newPathLayer, newTextLayer, newShapeLayer, normalizePath, pathPointsAbsolute, redo, reorder, TEXT_WEIGHTS, undo,
+  createHistory, docColors, duplicateLayer, emptyDoc, isFontName, LAYER_LIMITS, layerDraftKey, layerImageUrl, newImageLayer, newOverlayLayer, newPathLayer, newTextLayer, newShapeLayer, normalizePath, pathPointsAbsolute, redo, reorder, setFramePicture, TEXT_WEIGHTS, undo,
   type FrameLayer, type History, type ImageLayer, type Layer, type LayerDoc, type Reorder, type StrokeDash, type TextAlign, type TextLayer, type TextWeight, type ShapeLayer, type PathLayer,
 } from '@/lib/layer-doc'
 import { isLineKind } from '@/lib/shape-paths'
@@ -82,7 +82,7 @@ interface Loaded {
 }
 
 /** A slide's stored layers (or none yet: an empty doc over the slide itself) as the editor opens them. */
-function openSlide(result: Exclude<LoadLayersResult, { error: string }>, media: PostMedia): { loaded: Loaded } {
+function openSlide(result: Exclude<LoadLayersResult, { error: string }>, media: Pick<PostMedia, 'assetId' | 'width' | 'height'>): { loaded: Loaded } {
   const stored = result.layers
   return {
     loaded: {
@@ -260,11 +260,13 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onSli
     }
   }, [])
 
-  // Open: the stored layers, or an empty doc over the slide itself.
+  // Open: the stored layers, or an empty doc over the slide itself. Not again for a new `media` of the same slide: every
+  // page refresh signs its link anew, and loading then would throw the edits away.
+  const { assetId: slideId, width: slideWidth, height: slideHeight } = media
   useEffect(() => {
     if (opened && attempt === 0) return
     let live = true
-    loadLayers(postId, media.assetId)
+    loadLayers(postId, slideId)
       .catch(() => ({ error: loadFailed }))
       .then((result) => {
         if (!live) return
@@ -272,7 +274,7 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onSli
           setLoadError(result.error)
           return
         }
-        const next = openSlide(result, media)
+        const next = openSlide(result, { assetId: slideId, width: slideWidth, height: slideHeight })
         setLoaded(next.loaded)
         setHistory(createHistory(next.loaded.initial))
         if (!next.loaded.readOnly) setDraft(storedDraft(draftKey, next.loaded.initial))
@@ -280,7 +282,7 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onSli
     return () => {
       live = false
     }
-  }, [attempt, opened, postId, media, draftKey, loadFailed])
+  }, [attempt, opened, postId, slideId, slideWidth, slideHeight, draftKey, loadFailed])
 
   // The post's other pages are fetched ahead, so picking one never waits.
   useEffect(() => {
@@ -504,7 +506,7 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onSli
   /** The picture into the bingkai, shown from its centre. */
   function fillFrameWith(id: string, assetId: string) {
     if (!doc) return
-    edit(updateLayer(doc, id, (layer) => (layer.kind === 'frame' ? fillFrame(layer, assetId) : layer)))
+    edit(setFramePicture(doc, id, assetId))
     setFrameTarget(null)
     setSelectedId(id)
   }
@@ -1640,7 +1642,7 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onSli
                       onSplit={billing ? () => setSplitOpen(true) : undefined}
                       splitDisabled={full}
                       onFrameImage={() => chooseImage(selected.id)}
-                      onFrameEmpty={() => editSelected((layer) => (layer.kind === 'frame' ? emptyFrame(layer) : layer))}
+                      onFrameEmpty={() => edit(setFramePicture(doc, selected.id, null))}
                     />
                   ) : multi ? (
                     <section aria-labelledby="layer-multi" className="min-w-0 space-y-3">
