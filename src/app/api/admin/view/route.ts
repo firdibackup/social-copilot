@@ -1,19 +1,22 @@
 import { cookies } from 'next/headers'
-import { NextResponse } from 'next/server'
 import { authClient, isAdmin, requireAdmin } from '@/lib/auth'
 import { ADMIN_VIEW_COOKIE, ADMIN_VIEW_SECONDS, signAdminView } from '@/lib/admin-view-token'
 import { db, unwrap } from '@/lib/supabase'
 import { env } from '@/lib/env'
 import { isUuid } from '@/lib/params'
+import { isSameOrigin } from '@/lib/same-origin'
+
+/** Relative, so the browser stays on the host it asked for. */
+const seeOther = (path: string) => new Response(null, { status: 303, headers: { Location: path } })
 
 export async function POST(request: Request) {
-  if (request.headers.get('origin') !== new URL(request.url).origin) return new Response('Forbidden', { status: 403 })
+  if (!isSameOrigin(request)) return new Response('Forbidden', { status: 403 })
   const admin = await requireAdmin()
   const form = await request.formData()
   const store = await cookies()
   if (form.get('intent') === 'stop') {
     store.delete(ADMIN_VIEW_COOKIE)
-    return NextResponse.redirect(new URL('/admin/pengguna', request.url), 303)
+    return seeOther('/admin/pengguna')
   }
   const userId = form.get('userId')
   if (!isUuid(userId) || userId === admin.id) return new Response('Invalid user', { status: 400 })
@@ -29,5 +32,5 @@ export async function POST(request: Request) {
     target_email: target.user.email ?? null, action: 'view_user', detail: { expiresAt, readOnly: true } }))
   store.set(ADMIN_VIEW_COOKIE, signAdminView({ adminId: admin.id, sessionId, userId, expiresAt }, env('SUPABASE_SERVICE_ROLE_KEY')),
     { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'strict', path: '/' })
-  return NextResponse.redirect(new URL('/kalender', request.url), 303)
+  return seeOther('/kalender')
 }

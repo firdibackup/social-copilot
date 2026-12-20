@@ -126,7 +126,7 @@ function attribute(request: NextRequest, response: NextResponse): NextResponse {
   const landing = pathname === '/' || isGuidePath(pathname) || isBlogPath(pathname) || (PUBLIC_PATHS.has(pathname) && pathname !== '/auth/callback')
   if (!landing || request.method !== 'GET' || request.headers.has('rsc') || request.headers.has('next-router-prefetch')) return response
   const current = parseAttribution(request.cookies.get(ATTRIBUTION_COOKIE)?.value)
-  const next = nextAttribution(current, { ref: searchParams.get('ref'), pathname, referer: request.headers.get('referer'), host: hostname })
+  const next = nextAttribution(current, { ref: searchParams.get('ref'), pathname, referer: request.headers.get('referer'), host: request.headers.get('host')?.split(':')[0] ?? hostname })
   if (next) {
     response.cookies.set(ATTRIBUTION_COOKIE, serializeAttribution(next), { maxAge: ATTRIBUTION_MAX_AGE, httpOnly: true, sameSite: 'lax', secure: protocol === 'https:', path: '/' })
   }

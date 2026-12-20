@@ -3,6 +3,7 @@ import { getTranslations } from 'next-intl/server'
 import { requireAccount } from '@/lib/auth'
 import { describeError } from '@/lib/errors'
 import { isUuid } from '@/lib/params'
+import { isSameOrigin } from '@/lib/same-origin'
 import { forgetCancelledEdit } from '@/lib/slide-edit-jobs'
 import { db, unwrap } from '@/lib/supabase'
 
@@ -10,7 +11,7 @@ import { db, unwrap } from '@/lib/supabase'
 export async function POST(request: Request) {
   const t = await getTranslations('editor.routecancel')
 
-  if (request.headers.get('origin') !== new URL(request.url).origin) {
+  if (!isSameOrigin(request)) {
     return Response.json({ error: t('message1') }, { status: 403 })
   }
   const { userId, accountId } = await requireAccount()
