@@ -43,7 +43,8 @@ begin
   perform 1 from public.posts where id = p_post_id and user_id = p_user_id and account_id = p_account_id
     and status in ('draft', 'scheduled', 'failed', 'cancelled') and ig_container_id is null for update;
   if not found then raise exception 'post_locked'; end if;
-  select status into v_status from public.slide_edit_jobs where id = p_id;
+  select status into v_status from public.slide_edit_jobs
+    where id = p_id and user_id = p_user_id and post_id = p_post_id;
   if found then return case when v_status = 'cancelled' then 'cancelled' else 'repeat' end; end if;
   if not exists (select 1 from public.post_media where post_id = p_post_id and asset_id = p_asset_id) then
     raise exception 'slide_not_found';

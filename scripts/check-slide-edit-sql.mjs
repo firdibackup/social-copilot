@@ -72,6 +72,8 @@ assert.equal(await enqueue(id(101), a1), 'busy')
 assert.equal(await enqueue(id(102), a2), 'queued', 'Another slide of the post is free')
 await fails(enqueue(id(103), b1), 'slide_not_found')
 await fails(enqueue(id(103), a1, other), 'post_locked')
+await fails(enqueue(id(100), b1, other, post2), 'duplicate key')
+assert.equal((await row(id(100))).user_id, owner, 'An id of someone else is neither answered for nor taken over')
 assert.equal(await one('select count(*)::int from slide_edit_jobs'), 2)
 
 // 2. The photos cannot be replaced, nor the post scheduled, while a revision waits or runs.
@@ -142,5 +144,11 @@ await claim(); assert.equal((await row(id(108))).status, 'failed')
 
 await save([fresh, a2, a3])
 assert.equal(await one('select count(*)::int from post_media where post_id=$1', [post]), 3, 'The photos can be saved again')
+
+// 10. The rollback of PR #75: what still waits is cancelled, so the old site can save the photos again.
+assert.equal(await enqueue(id(109), a2), 'queued')
+await fails(save([fresh, a2, a3]), 'edit_in_progress')
+await db.exec(`update slide_edit_jobs set status = 'cancelled' where asset_id is not null and status in ('pending', 'running')`)
+await save([fresh, a2, a3])
 
 console.log('slide edit queue: ok')
