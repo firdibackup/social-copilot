@@ -59,8 +59,11 @@ export interface ImageInput extends Slide {
    * example image of its own. Never the cover.
    */
   siblingImage: string | null
-  /** The slide's own image when the owner edits it: everything the edit doesn't ask for stays. */
-  currentImage: string | null
+  /**
+   * The owner's change to a slide that exists: its image as a data URL, their words, and what they mean for this image
+   * in concrete terms ('' when unknown). Everything the request doesn't touch stays.
+   */
+  edit: { image: string; instruction: string; change: string } | null
   attachment: ImageAttachment | null
   /** Position in a carousel and the role the plan gave it, when there is one. */
   slide: { index: number; count: number; role: SlideRole | null } | null

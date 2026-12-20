@@ -35,6 +35,8 @@ const RETRY_DELAYS_MS = [15_000, 45_000]
 const MAX_AGE_MS = 3 * 60_000
 /** How long the editor still hears about a finished revision, to say so after the owner was away. */
 const READY_MS = 10 * 60_000
+/** How wide the slide goes to the image model: wider than a reference, so edit after edit stays sharp. */
+const EDIT_WIDTH = 1080
 
 interface Payload {
   instruction: string
@@ -256,8 +258,10 @@ async function makeRevision(job: SlideEditJobRow, watch: Awaited<ReturnType<type
         loadAssetBytes(userId, assetId),
       ])
       if (!bytes) throw new SlideEditError('changed')
-      const revised = await reviseSlide({ headline: source?.headline ?? '', scene: source?.scene ?? '' }, instruction, attachment,
-        watch.signal, post.media.length === 1, language)
+      const [seen, image] = await Promise.all([toReferenceDataUrl(bytes), toReferenceDataUrl(bytes, EDIT_WIDTH)])
+      // A slide we didn't write (a template's, an upload) may hold more text than one of ours.
+      const { change, ...revised } = await reviseSlide({ headline: source?.headline ?? '', scene: source?.scene ?? '' }, instruction,
+        { current: seen, attachment, single: post.media.length === 1 || !source, language }, watch.signal)
       await watch.check()
       const drawn = await drawImage(userId, accountId, {
         ...revised,
@@ -267,7 +271,7 @@ async function makeRevision(job: SlideEditJobRow, watch: Awaited<ReturnType<type
         productGroupId: kept.productGroupId,
         includeLogo: kept.includeLogo,
         siblingImage: null,
-        currentImage: await toReferenceDataUrl(bytes),
+        edit: { image, instruction, change },
         attachment: attachment ? { dataUrl: attachment, note: instruction } : null,
         slide: post.media.length > 1 ? { index: index + 1, count: post.media.length, role: kept.role } : null,
       }, watch.signal)

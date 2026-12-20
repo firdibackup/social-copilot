@@ -117,7 +117,7 @@ function describeInputImage(image: PromptImage, index: number, context: ImageCon
   const name = `image${index + 1}`
   switch (image.kind) {
     case 'current':
-      return `${name} is the current version of this slide: keep its people, layout, colours, typography and overall style, and change only what the scene and text below ask for.`
+      return `${name} is the slide as it is now.`
     case 'attachment':
       return `${name} is an image the owner attached, with this instruction for this slide: "${image.note ?? ''}". Follow it; where it conflicts with the other images or the layout described below, the instruction wins. If the instruction doesn’t say how, decide from the image: a finished design or post means follow its layout and style; a photo of a product, place or person means show it in this slide.`
     case 'example': {
@@ -289,12 +289,11 @@ export function buildImagePrompt(
   // An owner reference is the complete design authority. Admin styles and generic brand visual settings are fallbacks,
   // not ingredients to mix into a design the owner already supplied.
   const style = reference ? null : styleForBrand(brand)
-  // A slide being edited keeps its own layout, an example shows one, and a later inner slide follows its sibling's;
-  // the recipe would only compete.
+  // An example shows its layout, and a later inner slide follows its sibling's; the recipe would only compete.
   // A text-led single post brings its own layout in the scene.
   const textDesign = !carousel && input.headline.length > HEADLINE_MAX_LENGTH
   const ownLayout = textDesign ||
-    reference || images.some((image) => image.kind === 'current' || image.kind === 'example' || image.kind === 'sibling')
+    reference || images.some((image) => image.kind === 'example' || image.kind === 'sibling')
   const layoutRole: LayoutRole = role ?? 'single'
   if (style) {
     lines.push(`Design style: ${style.label}. ${style.look}`)
@@ -348,6 +347,44 @@ export function buildImagePrompt(
   return lines.join('\n')
 }
 
+/**
+ * The prompt for a slide the owner changes. Their own words lead, and none of buildImagePrompt's design rules are here:
+ * "keep the template's composition exactly" and "the sizes the design uses" used to win over "perbesar teksnya", so
+ * the slide came back the same however often they asked. image1 already carries the design.
+ */
+export function buildEditPrompt(
+  input: Pick<ImageInput, 'scene' | 'headline' | 'format' | 'slide'> & Partial<Pick<ImageInput, 'includeLogo'>>,
+  { instruction, change }: Pick<NonNullable<ImageInput['edit']>, 'instruction' | 'change'>,
+  brand: BrandVisual | null,
+  images: PromptImage[],
+  marks: TemplateMark[] = [],
+): string {
+  const context: ImageContext = { role: input.slide?.role ?? null, colors: (brand?.colors.length ?? 0) > 0 }
+  const lines = [
+    `Edit image1, an Instagram post image, ${IMAGE_FORMATS[input.format].aspect}. Return the whole edited image.`,
+    ...images.map((image, index) => describeInputImage(image, index, context)),
+    `The owner asked for this change: "${instruction}". It wins over everything else here.`,
+  ]
+  if (change) lines.push(`In concrete terms: ${change}`)
+  lines.push(
+    'Carry out every part of it fully, so the difference is obvious next to image1, never a subtle tweak. Larger text is at least a third larger than in image1, and a smaller picture at least a third smaller: move and resize the other elements to make the room.',
+    'Everything the request does not touch stays as in image1: people, products, background, colours, typefaces and graphic elements.',
+    `The slide after the edit (the owner's request wins where this differs): ${input.scene}`,
+    input.headline
+      ? `Text: render exactly this text and no other words: "${input.headline}".${input.headline.includes('\n') ? ' Keep its line breaks; the first line is the headline.' : ''} Every word appears once, in full and spelled exactly as given.`
+      : 'Text: keep every word of image1 exactly as it is unless the request changes it, and add no other words.',
+    'Letters keep their normal proportions and strong contrast with what is behind them.',
+    SAFE_MARGIN,
+  )
+  if (input.includeLogo && brand?.logoPlacement) lines.push(logoClearanceRule(brand.logoPlacement))
+  if (marks.length > 0) lines.push(marksClearanceRule(marks))
+  if (brand && context.colors) {
+    lines.push(`Brand colours, for anything new or recoloured: ${brand.colors.map((color) => `${ROLE_NAMES[color.role]} ${color.hex}`).join(', ')}.`)
+  }
+  if (brand?.designRules) lines.push(`Owner's design rules (follow them except where the request says otherwise): ${brand.designRules}`)
+  return lines.join('\n')
+}
+
 const SKIPPED_LABELS: Record<InputImageKind, string> = {
   current: 'gambar slide ini',
   attachment: 'lampiran',
@@ -366,17 +403,18 @@ interface PackedImages {
 
 /**
  * Input images in priority order: current slide, the owner's attachment, product identity, design reference or style
- * example, sibling inner slide. They are packed only while they fit the 1 MB request limit in front of 9Router. The
+ * example, sibling inner slide. An edit leaves the last three out: the slide itself already has the design. They are packed only while they fit the 1 MB request limit in front of 9Router. The
  * logo is not among them: it is stamped in code after the image is made (logo-stamp.ts).
  */
 async function packImages(userId: string, accountId: string | null, input: ImageInput): Promise<PackedImages> {
   const packed: PackedImages = { images: [], described: [], skipped: [] }
-  const { currentImage, attachment, siblingImage, referenceImageId, example, productGroupId } = input
+  const { edit, attachment, productGroupId } = input
+  const { siblingImage, referenceImageId, example } = edit ? { siblingImage: null, referenceImageId: null, example: null } : input
   const candidates: {
     kind: InputImageKind
     load: () => Promise<{ dataUrl: string; note?: string; label?: ReferenceLabel; photo?: boolean | null; marks?: TemplateMark[] } | null>
   }[] = []
-  if (currentImage) candidates.push({ kind: 'current', load: async () => ({ dataUrl: currentImage }) })
+  if (edit) candidates.push({ kind: 'current', load: async () => ({ dataUrl: edit.image }) })
   if (attachment) {
     candidates.push({
       kind: 'attachment',
@@ -461,11 +499,15 @@ async function accountHandle(userId: string, accountId: string | null): Promise<
 export async function drawImage(userId: string, accountId: string | null, input: ImageInput, signal?: AbortSignal): Promise<DrawnImage> {
   signal?.throwIfAborted()
   const [brand, packed] = await Promise.all([orNull(async () => (accountId ? getBrandVisual(userId, accountId) : null), 'brand kit'), packImages(userId, accountId, input)])
-  const templateMarks = packed.described.find((image) => image.kind === 'example')?.marks ?? []
+  const { edit, example } = input
+  // An edit doesn't send the template, but its small details are stamped again.
+  const templateMarks = (edit && example
+    ? (await orNull(() => loadTemplateImage(example), 'detail template'))?.marks
+    : packed.described.find((image) => image.kind === 'example')?.marks) ?? []
   const handle = templateMarks.some((mark) => mark.kind === 'handle') ? await orNull(() => accountHandle(userId, accountId), 'handle akun') : null
   const logoZone = input.includeLogo && brand?.logoPlacement ? brand.logoPlacement.position : null
   const marks = marksForSlide(templateMarks, input.slide, logoZone, handle)
-  const prompt = buildImagePrompt(input, brand, packed.described, marks)
+  const prompt = edit ? buildEditPrompt(input, edit, brand, packed.described, marks) : buildImagePrompt(input, brand, packed.described, marks)
   signal?.throwIfAborted()
   const b64 = await generateImage({ prompt, size: IMAGE_FORMATS[input.format].size, images: packed.images }, undefined, signal)
   return {

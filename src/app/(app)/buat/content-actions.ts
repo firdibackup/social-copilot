@@ -15,7 +15,7 @@ import { CAPTION_MAX_LENGTH } from '@/lib/caption'
 import { isProvisionalAccount } from '@/lib/connection'
 import { editCaption } from '@/lib/content-ai'
 import { enqueueContentJob, getContentJob } from '@/lib/content-jobs'
-import { parseContentRequest, parseInstruction } from '@/lib/content-options'
+import { MAX_SLIDES, parseContentRequest, parseInstruction } from '@/lib/content-options'
 import { isTextDensity } from '@/lib/density-options'
 import { getDensityDefault } from '@/lib/density'
 import { describeError } from '@/lib/errors'
@@ -61,6 +61,9 @@ export type ScriptResult = { postId: string } | { error: string }
 
 
 type Json = Record<string, unknown>
+
+/** Ten full slides and an intro, with room for one that is still too long: that is when the owner asks for fewer. */
+const SCRIPT_TEXT_MAX_LENGTH = 10_000
 
 const isObject = (value: unknown): value is Json => typeof value === 'object' && value !== null
 const MAX_MEDIA = 10
@@ -277,19 +280,27 @@ export async function ideaJobAction(jobId?: unknown): Promise<IdeaJobState | nul
 }
 
 /** Open an idea's durable draft; explicit rewrites requeue only a finished/failed script job. */
-export async function generateScriptAction(ideaId: unknown, density: unknown = null, rewrite = false): Promise<ScriptResult> {
+export async function generateScriptAction(ideaId: unknown, density: unknown = null, rewrite = false, resize: unknown = null): Promise<ScriptResult> {
   const t = await getTranslations('editor.contentActions')
   const locale = await getLocale()
 
   const { userId, accountId } = await requireAccount()
   if (isProvisionalAccount(accountId)) return { error: instagramLoginMessage(locale) }
   if (!isUuid(ideaId)) return { error: t('message14') }
+  // Only the fields the job needs, checked: it is stored as it is.
+  let fit: { slides: number; text: string } | null = null
+  if (resize !== null) {
+    const { slides, text } = isObject(resize) ? resize : {}
+    if (typeof slides !== 'number' || !Number.isInteger(slides) || slides < 1 || slides > MAX_SLIDES
+      || typeof text !== 'string' || !text.trim() || text.length > SCRIPT_TEXT_MAX_LENGTH) return { error: t('scriptSize') }
+    fit = { slides, text }
+  }
   try {
     density ??= await getDensityDefault(userId, accountId)
     if (!isTextDensity(density)) return { error: t('message15') }
     const postId = await enqueueContentJob(userId, accountId, ideaId, ideaId, 'script', { density }, locale)
     if (rewrite) {
-      unwrap(await db().from('content_jobs').update({ status: 'pending', payload: { density, language: await getContentLanguage(userId, accountId, locale) }, attempts: 0, error: null })
+      unwrap(await db().from('content_jobs').update({ status: 'pending', payload: { density, language: await getContentLanguage(userId, accountId, locale), ...(fit && { resize: fit }) }, attempts: 0, error: null })
         .eq('post_id', postId).eq('user_id', userId).eq('account_id', accountId).eq('kind', 'script').in('status', ['ready', 'failed', 'cancelled']))
     }
     return { postId }

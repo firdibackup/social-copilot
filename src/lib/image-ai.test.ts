@@ -52,7 +52,7 @@ const INPUT: ImageInput = {
   productGroupId: null,
   includeLogo: false,
   siblingImage: null,
-  currentImage: null,
+  edit: null,
   attachment: null,
   slide: null,
 }
@@ -162,7 +162,7 @@ describe('buildImagePrompt', () => {
     ])
 
     expect(prompt).toContain('slide 2 of 5 of one carousel')
-    expect(prompt).toContain('image1 is the current version of this slide')
+    expect(prompt).toContain('image1 is the slide as it is now.')
     expect(prompt).toContain('image2 is another inner content slide of this carousel')
     expect(prompt).toContain('image3 is a general style reference')
     expect(prompt).toContain('"ambil layout-nya saja"')
@@ -398,16 +398,27 @@ describe('drawImage', () => {
     expect(drawn.prompt).toContain('preserve its shape, colour, materials, packaging, label and visible branding exactly')
   })
 
-  it('sends the current slide and the reference, and never the logo: it is stamped afterwards', async () => {
-    const currentImage = dataUrl('C', 100_000)
+  it('sends a slide edit with the owner\'s words, without the design it was made from or the logo', async () => {
+    const image = dataUrl('C', 100_000)
+    const edit = { image, instruction: 'teksnya diperbesar', change: 'Set the headline half again as large.' }
 
-    const drawn = await drawImage(USER, ACCOUNT, { ...INPUT, currentImage, referenceImageId: REFERENCE_IMAGE_ID, includeLogo: true })
+    const drawn = await drawImage(USER, ACCOUNT, { ...INPUT, edit, referenceImageId: REFERENCE_IMAGE_ID, includeLogo: true })
 
-    expect(vi.mocked(generateImage).mock.calls[0][0].images).toEqual([currentImage, dataUrl('R', 400_000)])
-    expect(drawn.sent).toEqual(['current', 'reference'])
+    expect(vi.mocked(generateImage).mock.calls[0][0].images).toEqual([image])
+    expect(drawn.sent).toEqual(['current'])
     expect(drawn.skipped).toEqual([])
-    expect(drawn.prompt).toContain('image2 is a design reference')
+    expect(drawn.prompt).toContain('The owner asked for this change: "teksnya diperbesar". It wins over everything else here.')
+    expect(drawn.prompt).toContain('Set the headline half again as large.')
+    expect(drawn.prompt).not.toContain('at the sizes the design uses')
+    expect(drawn.prompt).not.toContain('at the same places and proportions')
     expect(drawn.prompt).not.toContain('brand logo:')
+  })
+
+  it('keeps the words of an edited slide whose text is not stored', async () => {
+    const drawn = await drawImage(USER, ACCOUNT, { ...INPUT, headline: '', edit: { image: dataUrl('C', 100), instruction: 'fotonya dikecilkan', change: '' } })
+
+    expect(drawn.prompt).toContain('Text: keep every word of image1 exactly as it is')
+    expect(drawn.prompt).not.toContain('Text: none')
   })
 
   it('lets an inner slide follow its reference, not the first inner slide made', async () => {
@@ -499,22 +510,22 @@ describe('drawImage', () => {
     expect(drawn.sent).toEqual(['sibling'])
   })
 
-  it('sends an attached image right after the current slide, before products and the style example', async () => {
-    const currentImage = dataUrl('C', 100)
+  it('sends an attached image right after the current slide, before products', async () => {
+    const image = dataUrl('C', 100)
     const attached = dataUrl('A', 100)
     const product = dataUrl('P', 100)
     vi.mocked(loadProductImages).mockResolvedValue([{ dataUrl: product, title: 'Kopi Botol' }])
 
     const drawn = await drawImage(USER, ACCOUNT, {
       ...INPUT,
-      currentImage,
+      edit: { image, instruction: 'pakai foto ini', change: '' },
       attachment: { dataUrl: attached, note: 'pakai foto ini' },
       productGroupId: '00000000-0000-4000-8000-000000000099',
       example: 'bento-produk',
     })
 
-    expect(vi.mocked(generateImage).mock.calls[0][0].images).toEqual([currentImage, attached, product, exampleFile('bento-produk')])
-    expect(drawn.sent).toEqual(['current', 'attachment', 'product', 'example'])
+    expect(vi.mocked(generateImage).mock.calls[0][0].images).toEqual([image, attached, product])
+    expect(drawn.sent).toEqual(['current', 'attachment', 'product'])
     expect(drawn.prompt).toContain('image2 is an image the owner attached, with this instruction for this slide: "pakai foto ini".')
   })
 
@@ -543,10 +554,10 @@ describe('drawImage', () => {
     const tooBig = 'x'.repeat(VISUAL_BODY_BUDGET + 1)
     const sibling = 'y'.repeat(VISUAL_BODY_BUDGET)
 
-    const drawn = await drawImage(USER, ACCOUNT, { ...INPUT, currentImage: tooBig, siblingImage: sibling })
+    const drawn = await drawImage(USER, ACCOUNT, { ...INPUT, attachment: { dataUrl: tooBig, note: '' }, siblingImage: sibling })
 
     expect(vi.mocked(generateImage).mock.calls[0][0].images).toEqual([sibling])
-    expect(drawn.skipped).toEqual(['gambar slide ini (terlalu besar untuk batas 1 MB 9Router)'])
+    expect(drawn.skipped).toEqual(['lampiran (terlalu besar untuk batas 1 MB 9Router)'])
     expect(drawn.prompt).toContain('image1 is another inner content slide')
   })
 

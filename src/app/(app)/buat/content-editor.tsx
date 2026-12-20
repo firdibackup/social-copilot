@@ -36,7 +36,7 @@ import type { ContentJob } from '@/lib/content-jobs'
 import { IMAGE_FORMATS, isImageFormat, type ImageFormat } from '@/lib/image-options'
 import { isEditable } from '@/lib/post-status'
 import type { Post, PostMedia } from '@/lib/posts'
-import { scriptHeadline } from '@/lib/script-options'
+import { scriptHeadline, splitScriptText } from '@/lib/script-options'
 import type { SlideEdit } from '@/lib/slide-edit-options'
 import { brandTint } from '@/lib/template-brand'
 import { AUTO_SLIDES, BOOST_TEMPLATE, type IdeaShape } from '@/lib/template-pick'
@@ -836,6 +836,20 @@ export function ContentEditor({
     }
   }
 
+  // A script's slides are counted from its lines, also while one of them is too long to be made.
+  const scriptSlides = read ? (splitScriptText(draft.text)?.slides.length ?? null) : null
+
+  /** Another slide count for a script: the AI fits the text into it, since cutting slides off would lose the points. */
+  async function resizeScript(count: number) {
+    if (count === scriptSlides) return
+    if (short(TASK_CREDITS.content_script)) return setNotice({ tone: 'error', text: SHORT })
+    if (await confirmDialog({
+      title: t('resizeTitle', { count }),
+      description: t('resizeText', { count, share: formatCreditShare(TASK_CREDITS.content_script, planCredits, locale) }),
+      confirmLabel: t('resizeConfirm'),
+    })) await draft.write(count)
+  }
+
   const designPanel = (
     <DesignPanel
       choice={design}
@@ -850,16 +864,25 @@ export function ContentEditor({
 
   const options = !post ? (
     <>
-      {read ? (
+      {read && !idea ? (
         <span className={CHIP} title={t('message22')}>
            {t('message23')} <span className="font-medium text-ink">{script ? (script.script.length === 1 ? 'Single post' : t('message24', { v0: script.script.length })) : t('message25')}</span>
         </span>
-      ) : templateMode ? null : (
-        <label className={CHIP}>
+      ) : !read && templateMode ? null : (
+        <label className={CHIP} title={read ? t('resizeHint') : undefined}>
           Slide
-          <select value={slideCount} onChange={(event) => setSlideCount(Number(event.target.value))} className={CHIP_SELECT}>
-            {Array.from({ length: MAX_SLIDES }, (_, index) => index + 1).map((count) => (
-              <option key={count} value={count}>
+          <select
+            value={scriptSlides ?? slideCount}
+            onChange={(event) => {
+              const count = Number(event.target.value)
+              if (scriptSlides === null) setSlideCount(count)
+              else void resizeScript(count)
+            }}
+            disabled={read !== null && (draft.writing || busy !== null)}
+            className={CHIP_SELECT}
+          >
+            {Array.from({ length: Math.max(MAX_SLIDES, scriptSlides ?? 0) }, (_, index) => index + 1).map((count) => (
+              <option key={count} value={count} disabled={count > MAX_SLIDES}>
                 {count === 1 ? '1 · Single post' : `${count} · Carousel`}
               </option>
             ))}

@@ -13,7 +13,7 @@ import { listTemplateBank } from './templates'
 
 vi.mock('./ai', () => ({ loadAccountBrandContext: vi.fn(), aiErrorMessage: () => 'AI gagal' }))
 vi.mock('./connection', () => ({ getConnectedAccountId: vi.fn() }))
-vi.mock('./content-ai', () => ({ planContent: vi.fn(), writeScript: vi.fn(), loadScriptSources: vi.fn(async () => ({ assets: [] })) }))
+vi.mock('./content-ai', async (original) => ({ ...(await original<typeof import('./content-ai')>()), planContent: vi.fn(), writeScript: vi.fn(), loadScriptSources: vi.fn(async () => ({ assets: [] })) }))
 vi.mock('./content-jobs', () => ({ failContentJob: vi.fn() }))
 vi.mock('./generation-cancellation', async (original) => ({ ...(await original<typeof import('./generation-cancellation')>()), contentAttemptActive: vi.fn() }))
 vi.mock('./ideas', () => ({ getAccountIdea: vi.fn(), getIdeaBrief: vi.fn(async () => '') }))
@@ -70,6 +70,17 @@ describe('durable content worker', () => {
     expect(writeScript).toHaveBeenCalledWith('owner', expect.anything(), expect.any(Function), '', null, expect.any(AbortSignal), 'lengkap', 'id', { assets: [] })
     expect(rpc).toHaveBeenCalledWith('finish_script_job', { p_post_id: 'draft', p_lease: 'worker-lease', p_script: [] })
     expect(failContentJob).not.toHaveBeenCalled()
+  })
+
+  it('fits the owner\'s script into the slide count they picked', async () => {
+    vi.mocked(getAccountIdea).mockResolvedValue({ id: 'idea', title: 'Kopi', script: null, pillarId: null })
+
+    await processContentJob({ ...job, payload: { density: 'lengkap', resize: { slides: 3, text: 'Slide 1 — Hook\nKopi pagi' } } })
+
+    const [request, length] = vi.mocked(writeScript).mock.calls[0].slice(-2)
+    expect(request).toContain('tepat 3 slide')
+    expect(request).toContain('Slide 1 — Hook\nKopi pagi')
+    expect(length).toEqual({ min: 3, max: 3 })
   })
 
   it('writes a bulk plan\'s script from its approved brief', async () => {

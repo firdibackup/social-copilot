@@ -85,7 +85,8 @@
     "message31": "Scheduled posts need at least 1 photo. Cancel the schedule before removing all photos.",
     "message32": "Couldn't save your changes. Try again.",
     "editRunning": "This slide is still being revised. Wait a moment.",
-    "editNotQueued": "The revision couldn't start because of a problem on our server. Your quota wasn't used. Try again."
+    "editNotQueued": "The revision couldn't start because of a problem on our server. Your quota wasn't used. Try again.",
+    "scriptSize": "The slide count or script text isn't valid. Reload the page and try again."
   },
   "contentEditor": {
     "message1": "Not enough AI quota. Renew on the Subscription page.",
@@ -158,7 +159,11 @@
     "message67": "Saved",
     "square": "Square 1:1",
     "portrait": "Portrait 4:5",
-    "trialCost": "Free: {left} posts left"
+    "trialCost": "Free: {left} posts left",
+    "resizeHint": "Pick a slide count; AI fits the script to it",
+    "resizeTitle": "Fit this script into {count, plural, one {# slide} other {# slides}}?",
+    "resizeText": "AI rewrites the text in the box to {count, plural, one {# slide} other {# slides}} and keeps its main points (≈ {share} quota). You can still edit it afterwards.",
+    "resizeConfirm": "Change slide count"
   },
   "contentList": {
     "message1": "{v0}-slide carousel",

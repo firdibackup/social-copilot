@@ -26,6 +26,8 @@ export interface ContentJob {
     attachmentPath?: string | null
     /** A script's direction from Mimo's approved bulk plan. */
     brief?: string
+    /** An existing script to fit into this many slides, as the owner's text: the slide count picked in the composer. */
+    resize?: { slides: number; text: string }
     /** A script that goes straight on to its caption and images once written (finish_script_job), with this request. */
     auto?: { request: ContentRequest & { language?: ContentLanguage } }
     /** Template Carousely: the worker's template loop makes the post (claim_template_job), not the Desain AI loop. */

@@ -5,7 +5,7 @@ import { loadAttachment } from './attachments'
 import { getBrandVisual, listReferenceOptions, listReferencePool } from './brand'
 import { pickFirst, pickRandom, planReferenceImages, slideRoles, type SlideRole } from './brand-options'
 import { getConnectedAccountId } from './connection'
-import { loadScriptSources, planContent, writeScript } from './content-ai'
+import { loadScriptSources, planContent, resizeRequest, writeScript } from './content-ai'
 import { failContentJob, type ContentJob } from './content-jobs'
 import { AUTO_PRODUCT, AUTO_REFERENCE, type ContentRequest } from './content-options'
 import { templateStyleForBrand } from './design-styles'
@@ -32,10 +32,12 @@ export async function processContentJob(job: ContentJob): Promise<void> {
     if (job.kind === 'script') {
       const idea = job.idea_id ? await getAccountIdea(job.user_id, job.account_id, job.idea_id) : null
       if (!idea) throw new ContentError('Ide sudah dihapus.')
+      const { resize } = job.payload
+      const fit: [string?, { min: number; max: number }?] = resize ? [resizeRequest(resize), { min: resize.slides, max: resize.slides }] : []
       await writeScript(job.user_id, idea, async (script) => {
         await watch!.check()
         unwrap(await db().rpc('finish_script_job', { p_post_id: job.post_id, p_lease: job.lease, p_script: script }))
-      }, job.payload.brief || await getIdeaBrief(job.user_id, idea.id), brand, watch.signal, job.payload.density, language, await loadScriptSources(job.user_id, job.account_id))
+      }, job.payload.brief || await getIdeaBrief(job.user_id, idea.id), brand, watch.signal, job.payload.density, language, await loadScriptSources(job.user_id, job.account_id), ...fit)
       return
     }
     const request = job.payload.request

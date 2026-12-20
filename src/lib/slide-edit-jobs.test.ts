@@ -78,7 +78,7 @@ beforeEach(() => {
   vi.mocked(getPost).mockResolvedValue(post() as never)
   vi.mocked(loadAssetBytes).mockResolvedValue(Buffer.from('image') as never)
   vi.mocked(loadAttachment).mockResolvedValue('data:attachment' as never)
-  vi.mocked(reviseSlide).mockResolvedValue({ headline: 'Baru', scene: 'Kafe' } as never)
+  vi.mocked(reviseSlide).mockResolvedValue({ headline: 'Baru', scene: 'Kafe', change: 'Make it red.' })
   vi.mocked(drawImage).mockResolvedValue({} as never)
   vi.mocked(storeSlideImage).mockResolvedValue('asset-2')
   vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -96,6 +96,8 @@ describe('processSlideEditJob', () => {
     expect(store.rpc).toHaveBeenCalledWith('finish_slide_edit', { p_user_id: 'user-1', p_id: 'edit-1', p_replacement: expect.objectContaining({
       lease: 'lease-1', oldAssetId: 'asset-1', newAssetId: 'asset-2', headline: 'Baru', role: 'cover', includeLogo: true,
     }) })
+    // The image model gets the owner's own words, not only the new scene.
+    expect(vi.mocked(drawImage).mock.calls[0][2].edit).toMatchObject({ instruction: 'Ganti warna', change: 'Make it red.' })
     expect(removeAttachment).toHaveBeenCalledExactlyOnceWith('brand/user-1/lampiran/a.jpg')
     expect(deleteAsset).not.toHaveBeenCalled()
   })
