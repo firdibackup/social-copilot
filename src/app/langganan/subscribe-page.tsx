@@ -191,6 +191,7 @@ export function SubscribePage(props: Props) {
                   {plans.map((plan) => <PlanCard key={plan.id} plan={plan} catalog={catalog} checked={selected?.id === plan.id} onSelect={() => { setPlanId(plan.id); setError(null); coupon.reprice(plan.id, months) }} />)}
                   {waitlist.map((plan) => <WaitlistCard key={plan.id} plan={plan} catalog={catalog} />)}
                 </div>
+                <p className="mt-3 text-xs text-ink-muted text-pretty">{t('postsNote')}</p>
               </fieldset>
             ) : <Notice tone="warning">{t('noPlans')}</Notice>}
 

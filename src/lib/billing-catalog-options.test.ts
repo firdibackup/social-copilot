@@ -109,6 +109,7 @@ describe('plan cards', () => {
       for (const feature of features) expect(billing.subscribe.features[feature], feature).toBe(landing.pricing.features[feature])
       expect(billing.subscribe.descriptions).toEqual(landing.pricing.descriptions)
       expect(billing.subscribe.multiplier).toBe(landing.pricing.multiplier)
+      expect(billing.subscribe.postsNote).toBe(landing.pricing.postsNote)
       expect(JSON.stringify([billing.subscribe, landing.pricing])).not.toMatch(/Meta/)
     }
   })

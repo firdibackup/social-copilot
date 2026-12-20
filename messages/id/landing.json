@@ -188,7 +188,7 @@
     "save": "Hemat {percent}%",
     "empty": "Paket sedang diperbarui. Silakan kembali sebentar lagi.",
     "features": {
-      "posts": "±{formattedCount} post setiap bulan",
+      "posts": "{formattedCount}+ post setiap bulan",
       "chatbot": "Mimo AI Chatbot",
       "creation": "Ide, skrip, carousel, gambar, dan caption dengan AI",
       "calendar": "Kalender dan penjadwalan konten",
@@ -208,6 +208,7 @@
     "monthly": "Ditagih per bulan, tidak diperpanjang otomatis",
     "upfront": "Sekali bayar di muka · {amount}/{count} bulan",
     "choose": "Pilih {name}",
+    "postsNote": "Jumlah post dihitung untuk carousel 5 slide tanpa revisi. Revisi gambar memakai kuota tambahan.",
     "provisional": "Harga dapat berubah. Harga terbaru dikonfirmasi sebelum pembayaran.",
     "joinWaitlist": "Gabung daftar tunggu",
     "research": "Riset langsung Instagram",

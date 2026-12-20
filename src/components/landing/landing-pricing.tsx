@@ -51,7 +51,11 @@ export function LandingPricing({ catalog }: { catalog: BillingCatalog }) {
           // Custom catalog copy is admin-authored data; only localize known default descriptions.
           const standard = defaultDescription(plan)
           const description = standard ? t(`descriptions.${standard}`, { count: postCount }) : plan.description
-          const features = planFeatures(plan).map((feature) => t(`features.${feature}`))
+          // Pro and Max state their posts in the description; any other plan (Lite) has them as its first line, like /langganan.
+          const features = [
+            ...(standard ? [] : [t('features.posts', { formattedCount: postCount })]),
+            ...planFeatures(plan).map((feature) => t(`features.${feature}`)),
+          ]
           const research = plan.researchDaily > 0
           const fast = plan.id === 'pro' || plan.id === 'max'
           return <article key={plan.id} className={`${styles.plan} ${plan.id === leadId ? styles.lead : ''}`}>
@@ -76,6 +80,7 @@ export function LandingPricing({ catalog }: { catalog: BillingCatalog }) {
           </article>
         })}
       </div>
+      <p className={styles.note}>{t('postsNote')}</p>
       <p className={styles.note}>{t('provisional')}</p>
     </div>
   </section>

@@ -5,7 +5,9 @@ import idCommon from '../../../messages/id/common.json'
 import enCommon from '../../../messages/en/common.json'
 import idLanding from '../../../messages/id/landing.json'
 import enLanding from '../../../messages/en/landing.json'
+import { DEFAULT_CATALOG, estimatedPosts } from '@/lib/billing-catalog-options'
 import { LandingPage } from './landing-page'
+import { LandingPricing } from './landing-pricing'
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: () => undefined }), usePathname: () => '/' }))
 vi.mock('@/i18n/actions', () => ({ setLocale: async () => undefined }))
@@ -152,4 +154,18 @@ describe.each(['id', 'en'] as const)('homepage story (%s)', locale => {
     expect(prompt).toMatch(/<button\b[^>]*type="submit"/)
     expect(prompt).not.toMatch(/3 konten gratis|3 free posts/i)
   })
+})
+
+it('states the monthly posts of every plan with a plus, Lite included', () => {
+  const [pro] = DEFAULT_CATALOG.plans
+  const lite = { ...pro, id: 'lite', name: 'Lite', credits: 6_500, description: 'Untuk mulai' }
+  const html = renderToStaticMarkup(
+    <NextIntlClientProvider locale="id" messages={catalogs.id} timeZone="Asia/Jakarta" onError={error => { throw error }}>
+      <LandingPricing catalog={{ ...DEFAULT_CATALOG, plans: [lite, pro] }} />
+    </NextIntlClientProvider>,
+  )
+  expect(html).toContain(`${estimatedPosts(6_500)}+ post setiap bulan`)
+  expect(html).toContain(`${estimatedPosts(pro.credits)}+ post per bulan`)
+  expect(html).toContain(idLanding.pricing.postsNote)
+  expect(html).not.toContain('±')
 })
