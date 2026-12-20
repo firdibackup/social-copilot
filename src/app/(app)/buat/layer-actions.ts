@@ -20,7 +20,8 @@ import { docAssetIds, isFontName, parseLayerDoc, type LayerDoc } from '@/lib/lay
 import { GRAPHIC_KINDS, NoSubjectError, NoTextError, splitSubject, type GraphicKind } from '@/lib/magic-layers'
 import { makeMagicLayers } from '@/lib/magic-layers-run'
 import { isUuid } from '@/lib/params'
-import { getPost, type Post } from '@/lib/posts'
+import { isEditable } from '@/lib/post-status'
+import { getPost } from '@/lib/posts'
 import {
   assetSizes,
   deleteUnused,
@@ -46,8 +47,6 @@ type ActionError = string | null
 
 type Translate = Awaited<ReturnType<typeof getTranslations<'editor.layerActions'>>>
 
-const EDITABLE_STATUSES = new Set(['draft', 'scheduled', 'failed', 'cancelled'])
-const isEditable = (post: Post) => EDITABLE_STATUSES.has(post.status) && !post.isLocked
 /** The logo layer's longest side; a logo never needs more on a 1080 px slide. */
 const LOGO_MAX_SIDE = 1080
 /** A picture pasted from the web: its longest side, like prepareLayerUpload's cap. */

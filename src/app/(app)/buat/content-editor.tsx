@@ -34,8 +34,10 @@ import type { Slot } from '@/lib/format'
 import type { Idea } from '@/lib/ideas'
 import type { ContentJob } from '@/lib/content-jobs'
 import { IMAGE_FORMATS, isImageFormat, type ImageFormat } from '@/lib/image-options'
+import { isEditable } from '@/lib/post-status'
 import type { Post, PostMedia } from '@/lib/posts'
 import { scriptHeadline } from '@/lib/script-options'
+import type { SlideEdit } from '@/lib/slide-edit-options'
 import { brandTint } from '@/lib/template-brand'
 import { AUTO_SLIDES, BOOST_TEMPLATE, type IdeaShape } from '@/lib/template-pick'
 import { BoostSourceLink, BoostStory } from './boost-story'
@@ -46,8 +48,10 @@ import {
   createContentAction,
   deleteSlideAction,
   editCaptionAction,
+  dismissSlideEditAction,
   editSlideAction,
   retrySlideAction,
+  retrySlideEditAction,
   retryContentJobAction,
   saveContentAction,
 } from './content-actions'
@@ -82,7 +86,6 @@ const EMPTY_PHOTOS_KEY = 'carousely:foto-kosong:'
 /** Pisah ajaib made ahead takes about a minute; a click while the worker has the slide waits this long for it. */
 const AUTO_LAYERS_POLL_MS = 1500
 const AUTO_LAYERS_WAIT_MS = 120_000
-const EDITABLE_STATUSES = new Set(['draft', 'scheduled', 'failed', 'cancelled'])
 
 
 
@@ -103,6 +106,8 @@ interface ContentEditorProps {
   post: Post | null
   /** The post's AI slides whose images aren't in it yet. */
   slides: SlideView[]
+  /** The post's revisions: running, failed and not yet dealt with, or just finished. */
+  edits: SlideEdit[]
   /** The idea a new post starts from (`?ide=`). */
   idea: Idea | null
   job: ContentJob | null
@@ -164,6 +169,7 @@ const toMedia = (asset: Asset, position: number): PostMedia => ({
 export function ContentEditor({
   post,
   slides,
+  edits,
   idea,
   job,
   account,
@@ -195,6 +201,7 @@ export function ContentEditor({
   const kindText = useTranslations('editor.templates.kinds')
   const densityText = useTranslations('editor.density')
   const layerText = useTranslations('editor.layerEditor')
+  const editText = useTranslations('editor.slideEdits')
   const locale = useLocale()
 
   const SHORT = t('message1')
@@ -229,7 +236,7 @@ export function ContentEditor({
     window.history.replaceState(null, '', `/buat?${params}`)
   }
   const platformRef = useRef<HTMLDialogElement>(null)
-  const editable = post === null || (EDITABLE_STATUSES.has(post.status) && !post.isLocked)
+  const editable = post === null || isEditable(post)
   const serverMedia = post?.media ?? []
 
   const [caption, setCaption] = useState(post?.caption ?? '')
@@ -272,6 +279,10 @@ export function ContentEditor({
   const [retrying, setRetrying] = useState<string | null>(null)
   const [version, setVersion] = useState(0)
   const [savedVersion, setSavedVersion] = useState(0)
+  // Photo changes apart from the caption: the photo list is sent only when the owner changed it, since an older one
+  // would drop the image a revision puts in meanwhile.
+  const [mediaVersion, setMediaVersion] = useState(0)
+  const [savedMediaVersion, setSavedMediaVersion] = useState(0)
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
   // Offered back while the caption is still exactly what the AI put there.
@@ -318,16 +329,36 @@ export function ContentEditor({
   const templateBrand = useMemo(() => ({ tint: templateTint, owner }), [templateTint, owner])
 
   const unsaved = version !== savedVersion
+  const mediaUnsaved = mediaVersion !== savedMediaVersion
 
   // A refresh brings what the server has now (a finished slide, an edited one). Typing not saved yet wins.
   const serverKey = `${serverMedia.map((item) => `${item.assetId}:${item.url}`).join(',')}|${post?.caption ?? ''}`
   const [seenKey, setSeenKey] = useState(serverKey)
   if (serverKey !== seenKey) {
     setSeenKey(serverKey)
-    if (!unsaved) {
-      setMedia(serverMedia)
-      setCaption(post?.caption ?? '')
-    }
+    if (!mediaUnsaved) setMedia(serverMedia)
+    if (!unsaved) setCaption(post?.caption ?? '')
+  }
+
+  // The revision this tab just sent shows at once, until the server lists it. The worker makes it either way.
+  const [sent, setSent] = useState<SlideEdit | null>(null)
+  if (sent && edits.some((edit) => edit.id === sent.id)) setSent(null)
+  const [retryingEdit, setRetryingEdit] = useState<string | null>(null)
+  const slideEdits = new Map<string, SlideEdit>()
+  for (const edit of sent ? [...edits, sent] : edits) {
+    if (edit.status === 'ready') continue
+    const shown: SlideEdit = edit.id === retryingEdit ? { ...edit, status: 'active' } : edit
+    if (shown.status === 'active' || slideEdits.get(edit.assetId)?.status !== 'active') slideEdits.set(edit.assetId, shown)
+  }
+  const editing = [...slideEdits.values()].some((edit) => edit.status === 'active')
+  // Says so once when a revision seen running has landed.
+  const runningIds = edits.filter((edit) => edit.status === 'active').map((edit) => edit.id).join(',')
+  const [seenRunning, setSeenRunning] = useState(runningIds)
+  if (runningIds !== seenRunning) {
+    setSeenRunning(runningIds)
+    const landed = edits.find((edit) => edit.status === 'ready' && seenRunning.split(',').includes(edit.id))
+    const number = serverMedia.findIndex((item) => item.assetId === landed?.resultAssetId) + 1
+    if (landed && number > 0) setNotice({ tone: 'success', text: editText('done', { n: number }) })
   }
 
   const items: SlideItem[] = [
@@ -339,7 +370,7 @@ export function ContentEditor({
   const locked = !editable || inProgress || (job?.kind === 'content' && job.status !== 'ready')
   // While photos can be added, the add card follows the last slide. A new post gets it once it has photos, so a
   // picker closed without Selesai can be opened again.
-  const canAdd = (post !== null || media.length > 0) && !locked && busy === null && items.length < MAX_MEDIA
+  const canAdd = (post !== null || media.length > 0) && !locked && !editing && busy === null && items.length < MAX_MEDIA
   const activeIndex = Math.min(active, Math.max(canAdd ? items.length : items.length - 1, 0))
   const current = items[activeIndex]
   const first = media[0]
@@ -379,9 +410,12 @@ export function ContentEditor({
     setCancelling(false)
     if (result.error) setNotice({ tone: 'error', text: result.error })
     else {
-      if (target === 'edit' && result.cancelled) cancelledEdit.current = id ?? null
+      if (target === 'edit' && result.cancelled) {
+        cancelledEdit.current = id ?? null
+        setSent((current) => (current?.id === id ? null : current))
+      }
       setNotice({ tone: 'success', text: result.cancelled
-        ? t('message7')
+        ? target === 'edit' && id !== editOperation ? editText('cancelled') : t('message7')
         : t('message8') })
       router.refresh()
     }
@@ -402,6 +436,47 @@ export function ContentEditor({
     if (error && !storageFull(error)) setNotice({ tone: 'error', text: error })
   }
 
+  // A send the connection dropped may have arrived: the same request again carries the same id, so it is made once.
+  const unanswered = useRef<{ key: string; id: string } | null>(null)
+
+  /** Queues a slide's revision; true once the worker has it, so the composer is free for the next slide. */
+  async function reviseSlide(postId: string, assetId: string, instruction: string, attachment: string | null): Promise<boolean> {
+    setNotice(null)
+    if (!(await flush())) return false
+    const key = JSON.stringify([assetId, instruction, attachment])
+    const id = unanswered.current?.key === key ? unanswered.current.id : crypto.randomUUID()
+    unanswered.current = { key, id }
+    setSent({ id, assetId, resultAssetId: null, status: 'active', errorCode: null, instruction, createdAt: new Date().toISOString() })
+    let error: string | null
+    try {
+      error = await editSlideAction({ postId, assetId, instruction, attachment, operationId: id })
+      unanswered.current = null
+    } catch {
+      error = FAILED
+    }
+    if (error === null) return true
+    setSent(null)
+    router.refresh()
+    if (cancelledEdit.current !== id && !storageFull(error)) setNotice({ tone: 'error', text: error })
+    return false
+  }
+
+  async function retryEdit(id: string) {
+    if (retryingEdit !== null) return
+    setNotice(null)
+    setRetryingEdit(id)
+    const error = await retrySlideEditAction(id).catch(() => FAILED)
+    setRetryingEdit(null)
+    if (error === null) return
+    router.refresh()
+    if (!storageFull(error)) setNotice({ tone: 'error', text: error })
+  }
+
+  async function dismissEdit(id: string) {
+    const error = await dismissSlideEditAction(id).catch(() => FAILED)
+    if (error) setNotice({ tone: 'error', text: error })
+  }
+
   const [enqueueSave] = useState(createSaveQueue)
   const persist = (upTo: number) => enqueueSave(upTo, () => saveSnapshot(upTo))
   async function saveSnapshot(upTo: number): Promise<boolean> {
@@ -410,7 +485,7 @@ export function ContentEditor({
     const result = await saveContentAction({
       postId: post.id,
       caption,
-      assetIds: media.map((item) => item.assetId),
+      ...(mediaUnsaved && { assetIds: media.map((item) => item.assetId) }),
     }).catch(() => ({ error: FAILED }))
     setSaving(false)
     if ('error' in result) {
@@ -419,10 +494,11 @@ export function ContentEditor({
     }
     setSaveError(null)
     setSavedVersion((saved) => Math.max(saved, upTo))
+    if (mediaUnsaved) setSavedMediaVersion((saved) => Math.max(saved, mediaVersion))
     // Cancel old reads before publishing the saved value, so an in-flight response cannot undo it.
     await queryClient.cancelQueries({ queryKey: editorKeys.detail(scope, post.id) })
     queryClient.setQueryData<EditorDetail>(editorKeys.detail(scope, post.id), (current) => current?.post ? {
-      ...current, post: { ...current.post, caption, media, mediaCount: media.length },
+      ...current, post: { ...current.post, caption, ...(mediaUnsaved && { media, mediaCount: media.length }) },
     } : current)
     return true
   }
@@ -449,7 +525,10 @@ export function ContentEditor({
 
   function change(next: { caption?: string; media?: PostMedia[] }) {
     if (next.caption !== undefined) setCaption(next.caption)
-    if (next.media) setMedia(next.media)
+    if (next.media) {
+      setMedia(next.media)
+      setMediaVersion((value) => value + 1)
+    }
     if (post) setVersion((value) => value + 1)
   }
 
@@ -731,6 +810,7 @@ export function ContentEditor({
   } else {
     const cost = TASK_CREDITS.slide_edit
     const image = current?.kind === 'image' ? current.media : null
+    const revising = image !== null && slideEdits.get(image.assetId)?.status === 'active'
     const number = activeIndex + 1
     composer = {
       placeholder: image ? t('message16', { v0: number }) : t('message17'),
@@ -745,30 +825,13 @@ export function ContentEditor({
               : current
                 ? t('message19')
                 : t('message20')
-            : short(cost)
-              ? SHORT
-              : null,
+            : revising
+              ? editText('wait')
+              : short(cost)
+                ? SHORT
+                : null,
       send: async (instruction, attachment) => {
-        if (!image) return false
-        setNotice(null)
-        if (!(await flush())) return false
-        setBusy(t('message21', { v0: number }))
-        setRemaking(true)
-        const operationId = crypto.randomUUID()
-        setEditOperation(operationId)
-        const error = await editSlideAction({ postId: post.id, assetId: image.assetId, instruction, attachment, operationId }).catch(
-          () => FAILED,
-        )
-        setBusy(null)
-        setRemaking(false)
-        setEditOperation(null)
-        if (cancelledEdit.current === operationId) { router.refresh(); return false }
-        if (error) {
-          if (!storageFull(error)) setNotice({ tone: 'error', text: error })
-          return false
-        }
-        router.refresh()
-        return true
+        return image ? reviseSlide(post.id, image.assetId, instruction, attachment) : false
       },
     }
   }
@@ -899,8 +962,8 @@ export function ContentEditor({
     ? t('priceRange', { min: share(aiTemplateCost(AUTO_SLIDES.min, TASK_CREDITS)).replace('%', ''), max: share(composerCost) })
     : share(composerCost)
   const username = account.username ?? t('message38')
-  // Not while an AI request runs: actions run one at a time, so an autosave typed during a slide edit would run
-  // after it with the old photo list and drop the new image.
+  // Not while an AI request of this tab runs, since actions run one at a time. A slide being revised is no reason: the
+  // worker makes it, and a caption saves without the photo list.
   const captionLocked = locked || busy !== null
   const captionArea = post ? (
     <div data-tour="caption" className="space-y-1">
@@ -1000,7 +1063,7 @@ export function ContentEditor({
                 assetIds={media.map((item) => item.assetId)}
                 slot={slot}
                 queue={queue}
-                disabled={locked || busy !== null || (post.instagramEnabled && items.length === 0)}
+                disabled={locked || editing || busy !== null || (post.instagramEnabled && items.length === 0)}
               />
             )}
           </div>
@@ -1046,7 +1109,11 @@ export function ContentEditor({
             ratio={ratio}
             remaking={remaking}
             running={retrying}
-            editable={!locked && busy === null}
+            editable={!locked && !editing && busy === null}
+            edits={slideEdits}
+            onCancelEdit={(id) => void cancel('edit', id)}
+            onRetryEdit={(id) => void retryEdit(id)}
+            onDismissEdit={(id) => void dismissEdit(id)}
             onRemove={(assetId) => {
               const next = media.filter((item) => item.assetId !== assetId)
               change({ media: next })
@@ -1061,8 +1128,8 @@ export function ContentEditor({
             caption={captionArea}
             onAdd={canAdd ? openPicker : undefined}
             maxSlides={MAX_MEDIA}
-            onEditDesign={post ? (assetId) => void openLayerEditor(assetId) : undefined}
-            onMagicLayers={post ? (assetId) => void startMagic(assetId) : undefined}
+            onEditDesign={post && !locked && busy === null ? (assetId) => void openLayerEditor(assetId) : undefined}
+            onMagicLayers={post && !locked && busy === null ? (assetId) => void startMagic(assetId) : undefined}
             cover={!post && templateMode && design.slug !== AUTO_TEMPLATE && !draft.writing && job?.kind !== 'content' ? (
               <TemplateCover key={template.slug} doc={brandedPreview(template, templateBrand)} name={template.name[locale === 'en' ? 'en' : 'id']}
                 onRemove={() => setDesign({ slug: AUTO_TEMPLATE })} />
@@ -1209,7 +1276,7 @@ export function ContentEditor({
             router.refresh()
             setPendingSlide(assetIds[0])
           }}
-          onSlideMove={editable ? movePhoto : undefined}
+          onSlideMove={editable && !editing ? movePhoto : undefined}
           onFlush={flush}
           onClose={() => setLayerSlide(null)}
           billing={{ rate: TASK_CREDITS.magic_layers, planCredits, credits, trial }}
@@ -1229,7 +1296,7 @@ export function ContentEditor({
           instagram={{
             enabled: post.instagramEnabled,
             username: account.username,
-            locked: post.isLocked || !EDITABLE_STATUSES.has(post.status),
+            locked: !isEditable(post),
           }}
           threads={{
             enabled: Boolean(post.threads?.enabled),

@@ -298,7 +298,7 @@ export function BillingPanel(props: Props) {
           <fieldset disabled={pending} className="space-y-3"><legend className="mb-2 text-sm font-medium">{intent === 'upgrade' ? t('billing_panel.fromTo', { v0: period?.plan?.name ?? t('billing_panel.activePlan') }) : t('billing_panel.chooseAPlan2')}</legend>
             <div className={`grid gap-3 ${plans.length > 1 ? 'sm:grid-cols-2' : ''}`}>{plans.map((plan) => <label key={plan.id} className={`cursor-pointer rounded-xl border p-4 ${selected?.id === plan.id ? 'border-primary bg-primary/5' : 'border-hairline hover:bg-bg'}`}>
               <span className="flex items-center justify-between gap-3"><strong>{plan.name}</strong><input type="radio" name="billing-plan" value={plan.id} checked={selected?.id === plan.id} onChange={() => { setPlanId(plan.id); setUpgrade(null); setError(null); if (intent !== 'upgrade') coupon.reprice(plan.id, months) }} /></span>
-              <span className="mt-2 block text-sm text-ink-muted">{plan.description}</span><span className="mt-3 block text-sm font-medium">±{number(estimatedPosts(plan.credits))} {t('billing_panel.postsMonth')}</span>
+              <span className="mt-2 block text-sm text-ink-muted">{plan.description}</span><span className="mt-3 block text-sm font-medium">{number(estimatedPosts(plan.credits))}+ {t('billing_panel.postsMonth')}</span>
               <span className="mt-1 block text-sm text-ink-muted">{formatRupiah(plan.priceIdr, locale)} {t('billing_panel.month')}</span>
             </label>)}</div>
           </fieldset>

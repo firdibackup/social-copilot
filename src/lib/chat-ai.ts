@@ -1082,6 +1082,10 @@ export interface ChatRequest {
   deepSearch: boolean
   /** Called as each tool starts, for the page's "Mimo sedang …" line. */
   onTool: (name: string) => void
+  /** Called as each tool ends, whether it worked or not. */
+  onToolDone?: (name: string) => void
+  /** The answer as written so far; empty again when that text was only an introduction to a tool. */
+  onText?: (text: string) => void
 }
 
 /**
@@ -1091,7 +1095,7 @@ export interface ChatRequest {
  * already showed (a saved script stays saved).
  */
 export async function answerChat(request: ChatRequest): Promise<ChatReply> {
-  const { userId, accountId, session, history, turn, deepSearch, onTool, language = 'id' } = request
+  const { userId, accountId, session, history, turn, deepSearch, onTool, onToolDone, onText, language = 'id' } = request
   const contentLanguage = request.contentLanguage ?? language
   const parts: ChatPart[] = []
   const toolNames: string[] = []
@@ -1123,16 +1127,17 @@ export async function answerChat(request: ChatRequest): Promise<ChatReply> {
         ]
         for (let round = 0; ; round++) {
           // 'low': the admin's model as it is, without a long think before every turn.
-          const answer = await chatWithTools(messages, tools, undefined, signal, 'low')
+          const answer = await chatWithTools(messages, tools, undefined, signal, 'low', onText)
           if (answer.toolCalls.length === 0) return answer.content.trim()
           // The last round's calls are not run: the model has had its turns.
           if (round === MAX_TOOL_TURNS) return answer.content.trim() || (language === 'en' ? "There are too many steps for one reply. Please continue with a smaller request." : TOO_MANY_STEPS)
+          if (answer.content) onText?.('')
           messages.push({ role: 'assistant', content: answer.content || null, tool_calls: answer.toolCalls })
           // Calls of one turn don't see each other's results, so they run together; their order is kept.
           const results = await Promise.all(answer.toolCalls.map((call) => {
             onTool(call.function.name)
             toolNames.push(call.function.name)
-            return runTool(context, call)
+            return runTool(context, call).finally(() => onToolDone?.(call.function.name))
           }))
           results.forEach((outcomes, index) => {
             for (const outcome of outcomes) if (outcome.part) parts.push(outcome.part)

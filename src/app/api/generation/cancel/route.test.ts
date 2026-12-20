@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { requireAccount } from '@/lib/auth'
 import { db } from '@/lib/supabase'
+import { forgetCancelledEdit } from '@/lib/slide-edit-jobs'
 import { POST } from './route'
 
 vi.mock('next-intl/server', () => ({
@@ -12,6 +13,7 @@ vi.mock('next-intl/server', () => ({
 }))
 vi.mock('@/lib/auth', () => ({ requireAccount: vi.fn() }))
 vi.mock('@/lib/supabase', async original => ({ ...(await original<typeof import('@/lib/supabase')>()), db: vi.fn() }))
+vi.mock('@/lib/slide-edit-jobs', () => ({ forgetCancelledEdit: vi.fn(async () => {}) }))
 const rpc = vi.fn()
 const postId = '00000000-0000-4000-8000-000000000001'
 const id = '00000000-0000-4000-8000-000000000002'
@@ -39,6 +41,15 @@ describe('cancel generation endpoint', () => {
     expect(rpc).toHaveBeenCalledWith('cancel_generation', {
       p_user_id: 'owner', p_account_id: 'instagram', p_post_id: postId, p_target: 'slide', p_id: id,
     })
+  })
+
+  it('clears up after a revision cancelled while it waited, and only then', async () => {
+    vi.mocked(forgetCancelledEdit).mockRejectedValue(new Error('storage'))
+    expect(await (await POST(request({ postId, target: 'edit', id }))).json()).toEqual({ cancelled: true })
+    expect(forgetCancelledEdit).toHaveBeenCalledExactlyOnceWith('owner', id)
+    rpc.mockResolvedValue({ data: false, error: null })
+    await POST(request({ postId, target: 'edit', id }))
+    expect(forgetCancelledEdit).toHaveBeenCalledOnce()
   })
 
   it('rejects malformed ids and unsupported targets', async () => {

@@ -96,7 +96,7 @@ export function EditorWorkspace({ initial }: { initial: EditorInitial }) {
   }
   if (!detail.data || !support.data) return <LoadingState variant="editor" className="h-full" label={t('message17')} />
   const data = detail.data
-  const { post, slides, idea, threadItems } = data
+  const { post, slides, edits, idea, threadItems } = data
   const { instagram, kit, products, credits, trial, plan, threads, defaultDensity } = support.data
   const density = data.job?.kind === 'script' ? data.job.payload.density ?? DEFAULT_DENSITY : defaultDensity
   const now = new Date()
@@ -153,6 +153,7 @@ export function EditorWorkspace({ initial }: { initial: EditorInitial }) {
           post={data.job?.kind === 'script' ? null : post}
           job={data.job}
           slides={slides}
+          edits={edits}
           idea={idea}
           account={{ username: instagram?.username ?? null, avatarUrl: kit.logoUrl }}
           defaultDensity={density}

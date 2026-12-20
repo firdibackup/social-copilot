@@ -5,7 +5,7 @@ import { TRIAL_COUNTED, TRIAL_LIMITS, TRIAL_TASKS, trialLimitMessage, type Trial
 import { getBillingCatalog } from './billing-catalog'
 import { getAccountBrandContext, getBrandContext } from './brand'
 import { lengthOf, truncate, type BrandContext } from './brand-options'
-import { ConfigError, describeError } from './errors'
+import { describeError } from './errors'
 import { formatShortDate } from './format'
 import { RouterApiError } from './nine-router'
 import { describeStrategy } from './strategy-options'
@@ -187,6 +187,8 @@ interface LogOptions<T> {
   units?: number
   /** An admin's own request: no subscription or credits needed, and it costs nothing. */
   unmetered?: boolean
+  /** What the request holds, before it starts, so a job whose worker dies can give it back (claim_slide_edit). */
+  onReserved?: (held: { reservation: string | null; trialUse: string | null }) => Promise<void>
 }
 
 /**
@@ -243,6 +245,7 @@ export async function runLogged<T>(
 
   let result: T
   try {
+    if (options.onReserved && (reservation || trialUse)) await options.onReserved({ reservation, trialUse })
     result = await ask()
   } catch (error) {
     if (reservation) unwrap(await db().rpc('settle_ai_credits', { p_id: reservation, p_user: userId, p_success: false }))
@@ -278,23 +281,17 @@ export async function loadAccountBrandContext(userId: string, accountId: string)
 
 function routerErrorMessage(status: number): string {
   if (status === 0) return 'Layanan AI tidak bisa dihubungi atau terlalu lama menjawab. Coba lagi.'
-  if (status === 200) return 'Jawaban AI kosong. Coba lagi, atau ganti model AI di Admin › Pengaturan kalau terus terjadi.'
-  if (status === 401 || status === 403) return 'API key 9Router ditolak. Periksa ROUTER_API_KEY di .env.local.'
-  if (status === 404) return 'Model AI tidak ditemukan. Periksa model AI di Admin › Pengaturan.'
+  if (status === 200) return 'AI tidak memberi jawaban. Coba lagi.'
   // nginx in front of 9Router answers this above client_max_body_size (1 MB by default).
-  if (status === 413) return 'Permintaan ke 9Router terlalu besar. Kurangi atau perkecil gambar referensi.'
-  if (status === 429) return 'Kuota AI sedang habis. Coba lagi beberapa menit lagi.'
-  if (status >= 500) return 'Layanan AI sedang bermasalah. Coba lagi nanti.'
-  return `Permintaan ditolak layanan AI (HTTP ${status}). Periksa model AI di Admin › Pengaturan.`
+  if (status === 413) return 'Gambar yang dikirim terlalu besar. Kurangi atau perkecil gambarnya.'
+  if (status === 429) return 'AI sedang padat. Coba lagi beberapa menit lagi. Kuota Anda tidak berkurang.'
+  return 'Layanan AI sedang bermasalah. Coba lagi nanti.'
 }
 
-/** Owner-facing text for anything a text AI request throws. Provider details stay in the server log. */
+/** Owner-facing text for anything a text AI request throws. What exactly went wrong stays in the server log. */
 export function aiErrorMessage(error: unknown): string {
-  if (error instanceof ConfigError) return `Konfigurasi AI belum lengkap: ${error.message}.`
   if (error instanceof AiLimitError) return error.message
-  if (error instanceof AiOutputError) {
-    return `Jawaban AI tidak bisa dibaca ("${error.snippet}"). Coba lagi, atau ganti model AI di Admin › Pengaturan kalau terus terjadi.`
-  }
+  if (error instanceof AiOutputError) return 'Jawaban AI tidak bisa dibaca. Coba lagi.'
   if (error instanceof RouterApiError) return routerErrorMessage(error.status)
-  return 'AI gagal dijalankan: database tidak bisa diakses. Periksa Supabase dan migrasi terbaru.'
+  return 'Ada gangguan di server kami. Coba lagi beberapa menit lagi.'
 }

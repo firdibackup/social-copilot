@@ -241,6 +241,56 @@ describe('chatWithTools', () => {
     await expect(failure(chatWithTools(MESSAGES, []))).resolves.toMatchObject({ status: 400, message: 'bad' })
     expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).not.toHaveProperty('tools')
   })
+
+  describe('while it is being written', () => {
+    const event = (delta: unknown, finish: string | null = null) => `data: ${JSON.stringify({ choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`
+    /** The text in network chunks of `size` bytes, so events and letters are cut anywhere. */
+    const streamOf = (text: string, size = 7) => {
+      const bytes = new TextEncoder().encode(text)
+      return new Response(new ReadableStream({
+        start(controller) {
+          for (let at = 0; at < bytes.length; at += size) controller.enqueue(bytes.slice(at, at + size))
+          controller.close()
+        },
+      }), { headers: { 'content-type': 'text/event-stream' } })
+    }
+    const ask = async (text: string) => {
+      fetchMock.mockResolvedValue(streamOf(text))
+      const shown: string[] = []
+      const answer = await chatWithTools(MESSAGES, [TOOL], undefined, undefined, 'low', (written) => shown.push(written))
+      return { shown, answer }
+    }
+
+    it('hands over the text so far and returns the whole answer', async () => {
+      const { shown, answer } = await ask(event({ content: 'Kopi ☕' }) + event({ content: ' susu' }) + event({}, 'stop') + 'data: [DONE]\n\n')
+      expect(shown).toEqual(['Kopi ☕', 'Kopi ☕ susu'])
+      expect(answer).toEqual({ content: 'Kopi ☕ susu', toolCalls: [] })
+      expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toMatchObject({ stream: true, tools: [TOOL] })
+    })
+
+    it('puts split tool calls together, two at once too', async () => {
+      const piece = (index: number, args: string, start?: { id: string; name: string }) =>
+        event({ tool_calls: [{ index, ...(start ? { id: start.id, type: 'function' } : {}), function: { ...(start ? { name: start.name } : {}), arguments: args } }] })
+      const { shown, answer } = await ask(
+        piece(0, '', { id: 'a', name: 'web_search' }) + piece(0, '{"query":') + piece(1, '', { id: 'b', name: 'read_analytics' }) + piece(0, '"kopi"}') + event({}, 'tool_calls'),
+      )
+      expect(shown).toEqual([])
+      expect(answer.toolCalls).toEqual([
+        { id: 'a', type: 'function', function: { name: 'web_search', arguments: '{"query":"kopi"}' } },
+        { id: 'b', type: 'function', function: { name: 'read_analytics', arguments: '{}' } },
+      ])
+    })
+
+    it('never takes half an answer for a whole one, and keeps a busy provider recognisable', async () => {
+      await expect(failure(ask(event({ content: 'Kopi su' })))).resolves.toMatchObject({ status: 0 })
+      await expect(failure(ask('data: {"error":{"message":"[codex/gpt-6-sol] [429]: rate limit"}}\n\n'))).resolves.toMatchObject({ status: 429 })
+    })
+
+    it('reads a plain JSON answer, should 9Router not stream', async () => {
+      fetchMock.mockResolvedValue(jsonResponse({ choices: [{ message: { content: 'Halo' } }] }))
+      await expect(chatWithTools(MESSAGES, [], undefined, undefined, undefined, () => {})).resolves.toEqual({ content: 'Halo', toolCalls: [] })
+    })
+  })
 })
 
 describe('readSearchResults', () => {

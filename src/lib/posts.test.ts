@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { filtered, queryMock } from '@/test/query-mock'
-import { countScheduledPosts, getContentRevisions, getPost, listContentPosts, listPosts, postLabel, schedulePost, PostLockedError, retryPost, savePost } from './posts'
+import { countScheduledPosts, getContentRevisions, getPost, listContentPosts, listPosts, postLabel, schedulePost, PostLockedError, retryPost, saveCaption, savePost } from './posts'
 import { signMediaUrls } from './assets'
 import { db } from './supabase'
 
@@ -111,5 +111,42 @@ describe('savePost', () => {
     const saving = savePost('user-1', { id: 'post-1', caption: '', status: 'scheduled', scheduledAt: new Date(), assetIds: ['a'] })
     await expect(saving).rejects.toBeInstanceOf(PostLockedError)
     await expect(saving).rejects.toThrow('Post ini milik akun Instagram lain.')
+  })
+})
+
+describe('while a slide is being revised', () => {
+  it('counts the revision as work in progress, without Pisah ajaib', async () => {
+    const { query } = queryMock({ data: [{
+      id: 'post-1', title: 'Kopi', caption: '', status: 'draft', updated_at: '2026-01-01',
+      scheduled_at: null, post_media: [], post_slides: [], post_threads: null, instagram_enabled: true, content_jobs: null,
+      slide_edit_jobs: [
+        { id: 'a', asset_id: 'asset-1', status: 'running' },
+        { id: 'b', asset_id: 'asset-2', status: 'failed' },
+        { id: 'c', asset_id: null, status: 'running' },
+      ],
+    }], error: null })
+    vi.mocked(db).mockReturnValue(query as never)
+    expect(await listContentPosts('user-1', 'ig-1')).toEqual([expect.objectContaining({ inProgress: 1 })])
+  })
+
+  it('refuses a new photo list with what to wait for', async () => {
+    const { query } = queryMock({ data: null, error: { message: 'edit_in_progress' } })
+    vi.mocked(db).mockReturnValue(query as never)
+    const saving = savePost('user-1', { id: 'post-1', caption: '', status: 'draft', scheduledAt: null, assetIds: ['a'] })
+    await expect(saving).rejects.toBeInstanceOf(PostLockedError)
+    await expect(saving).rejects.toThrow('Tunggu revisi slide selesai')
+  })
+
+  it('still saves the caption, only while the post is as it was read', async () => {
+    const { query, calls } = queryMock({ data: [{ id: 'post-1' }], error: null })
+    vi.mocked(db).mockReturnValue(query as never)
+    await expect(saveCaption('user-1', { id: 'post-1', status: 'scheduled' }, 'Baru')).resolves.toBe(true)
+    expect(filtered(calls, 'user_id', 'user-1')).toBe(true)
+    expect(filtered(calls, 'status', 'scheduled')).toBe(true)
+    expect(calls).toContainEqual(['update', { caption: 'Baru', updated_at: expect.any(String) }])
+
+    const gone = queryMock({ data: [], error: null })
+    vi.mocked(db).mockReturnValue(gone.query as never)
+    await expect(saveCaption('user-1', { id: 'post-1', status: 'draft' }, 'Baru')).resolves.toBe(false)
   })
 })

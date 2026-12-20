@@ -219,7 +219,7 @@ describe('findCompetitors', () => {
 
     await expect(findCompetitors({ kind: 'username', usernames: ['kopikenangan'] }, 5)).resolves.toHaveLength(1)
     const [url, init] = fetchMock.mock.calls[0]
-    expect(String(url)).toBe('https://api.apify.com/v2/acts/apify~instagram-scraper/run-sync-get-dataset-items')
+    expect(String(url)).toBe('https://api.apify.com/v2/acts/apify~instagram-scraper/run-sync-get-dataset-items?timeout=90')
     expect(String(url)).not.toContain('apify-secret')
     expect(new Headers(init?.headers).get('authorization')).toBe('Bearer apify-secret')
   })

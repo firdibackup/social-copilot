@@ -369,7 +369,7 @@
     "limit": "Your free allowance is used up. Subscribe to continue.",
     "title": "A month of content, ready to post",
     "plain": "Your free allowance is used up: the free posts, Mimo chat and AI revisions come once. Your results and history stay available. See the plans to continue.",
-    "lead": "You have tried Carousely. Keep going with about {posts} posts a month: just review and schedule.",
+    "lead": "You have tried Carousely. Keep going with {posts}+ posts a month: just review and schedule.",
     "usedLabel": "What you used of the free allowance",
     "usedContent": "Free posts {used}/{limit}",
     "usedChat": "Mimo chat {used}/{limit}",
@@ -379,7 +379,7 @@
     "months": "{count} mo",
     "perMonth": "/month",
     "total": "{total} paid once for {count} months",
-    "perkPosts": "About {posts} AI posts a month, captions included",
+    "perkPosts": "{posts}+ AI posts a month, captions included",
     "perkChat": "Chat with Mimo every day",
     "perkSchedule": "Calendar, scheduling and automatic posting to Instagram",
     "after": {

@@ -327,7 +327,7 @@ describe('with a period', () => {
 
       expect(ask).not.toHaveBeenCalled()
       expect(aiErrorMessage(error)).toBe(
-        'AI gagal dijalankan: database tidak bisa diakses. Periksa Supabase dan migrasi terbaru.',
+        'Ada gangguan di server kami. Coba lagi beberapa menit lagi.',
       )
     })
 
@@ -369,25 +369,25 @@ describe('aiErrorMessage', () => {
   it.each([
     [
       new ConfigError('ROUTER_API_KEY belum diisi di .env.local'),
-      'Konfigurasi AI belum lengkap: ROUTER_API_KEY belum diisi di .env.local.',
+      'Ada gangguan di server kami. Coba lagi beberapa menit lagi.',
     ],
     [new AiLimitError('Langganan tidak aktif.'), 'Langganan tidak aktif.'],
     [
       new AiOutputError('Gemini 3.5 Flash is no longer available.'),
-      'Jawaban AI tidak bisa dibaca ("Gemini 3.5 Flash is no longer available."). Coba lagi, atau ganti model AI di Admin › Pengaturan kalau terus terjadi.',
+      'Jawaban AI tidak bisa dibaca. Coba lagi.',
     ],
     [new RouterApiError('x', 0), 'Layanan AI tidak bisa dihubungi atau terlalu lama menjawab. Coba lagi.'],
-    [new RouterApiError('x', 200), 'Jawaban AI kosong. Coba lagi, atau ganti model AI di Admin › Pengaturan kalau terus terjadi.'],
-    [new RouterApiError('x', 401), 'API key 9Router ditolak. Periksa ROUTER_API_KEY di .env.local.'],
-    [new RouterApiError('x', 403), 'API key 9Router ditolak. Periksa ROUTER_API_KEY di .env.local.'],
-    [new RouterApiError('x', 404), 'Model AI tidak ditemukan. Periksa model AI di Admin › Pengaturan.'],
-    [new RouterApiError('x', 413), 'Permintaan ke 9Router terlalu besar. Kurangi atau perkecil gambar referensi.'],
-    [new RouterApiError('x', 429), 'Kuota AI sedang habis. Coba lagi beberapa menit lagi.'],
+    [new RouterApiError('x', 200), 'AI tidak memberi jawaban. Coba lagi.'],
+    [new RouterApiError('x', 401), 'Layanan AI sedang bermasalah. Coba lagi nanti.'],
+    [new RouterApiError('x', 403), 'Layanan AI sedang bermasalah. Coba lagi nanti.'],
+    [new RouterApiError('x', 404), 'Layanan AI sedang bermasalah. Coba lagi nanti.'],
+    [new RouterApiError('x', 413), 'Gambar yang dikirim terlalu besar. Kurangi atau perkecil gambarnya.'],
+    [new RouterApiError('x', 429), 'AI sedang padat. Coba lagi beberapa menit lagi. Kuota Anda tidak berkurang.'],
     [new RouterApiError('x', 503), 'Layanan AI sedang bermasalah. Coba lagi nanti.'],
-    [new RouterApiError('x', 400), 'Permintaan ditolak layanan AI (HTTP 400). Periksa model AI di Admin › Pengaturan.'],
+    [new RouterApiError('x', 400), 'Layanan AI sedang bermasalah. Coba lagi nanti.'],
     [
       new Error('Supabase: fetch failed'),
-      'AI gagal dijalankan: database tidak bisa diakses. Periksa Supabase dan migrasi terbaru.',
+      'Ada gangguan di server kami. Coba lagi beberapa menit lagi.',
     ],
   ])('maps %s', (error, message) => {
     expect(aiErrorMessage(error)).toBe(message)

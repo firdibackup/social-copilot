@@ -188,7 +188,7 @@
     "save": "Save {percent}%",
     "empty": "Plans are being updated. Please check back soon.",
     "features": {
-      "posts": "±{formattedCount} {count, plural, one {post} other {posts}} each month",
+      "posts": "{formattedCount}+ posts each month",
       "chatbot": "Mimo AI Chatbot",
       "creation": "AI ideas, scripts, carousels, images, and captions",
       "calendar": "Content calendar and scheduling",
@@ -208,6 +208,7 @@
     "monthly": "Billed monthly · No automatic renewal",
     "upfront": "Paid once upfront · {amount}/{count} mo",
     "choose": "Choose {name}",
+    "postsNote": "Post counts are for 5-slide carousels without revisions. Image revisions use extra quota.",
     "provisional": "Prices may change. Current pricing is confirmed before payment.",
     "joinWaitlist": "Join the waitlist",
     "research": "Direct Instagram research",

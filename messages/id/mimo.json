@@ -260,6 +260,18 @@
       "create_auto_dm_rule": "Mimo sedang menyusun aturan Auto DM…",
       "read_analytics": "Mimo sedang membaca analitik akun…"
     },
+    "toolsDone": {
+      "web_search": "Mencari di web",
+      "check_content_status": "Mengecek konten yang sudah ada",
+      "intel_kompetitor": "Mencari kompetitor",
+      "analyze_and_draft": "Menyusun skrip",
+      "bulk_content": "Menyusun rencana konten massal",
+      "schedule_content": "Menyiapkan jadwal dari draft di Buat",
+      "update_content_strategy": "Menyusun strategi",
+      "create_auto_dm_rule": "Menyusun aturan Auto DM",
+      "read_analytics": "Membaca analitik akun"
+    },
+    "stepDone": "selesai",
     "thinking": "Mimo sedang berpikir…",
     "suggestions": {
       "after_deep_search": {

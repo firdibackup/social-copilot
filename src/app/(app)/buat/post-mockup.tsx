@@ -25,8 +25,10 @@ import { CancelGenerationButton } from '@/components/cancel-generation-button'
 import { MediaImage } from '@/components/media-image'
 import { isStorageFull, STORAGE_CLEANUP_HREF } from '@/components/storage-full'
 import { GenerationProgress } from './generation-progress'
+import { SlideEditNote } from './slide-edit-note'
 import type { ImageFormat } from '@/lib/image-options'
 import type { PostMedia } from '@/lib/posts'
+import type { SlideEdit } from '@/lib/slide-edit-options'
 
 /** An AI slide whose image isn't in the post yet. */
 export interface SlideView {
@@ -48,7 +50,12 @@ interface PostMockupProps {
   onSelect: (index: number) => void
   /** CSS aspect-ratio; Instagram crops every carousel image to the first one's. */
   ratio: string
-  /** The active image is being remade. */
+  /** Revisions that run or failed, by the image they change. */
+  edits: ReadonlyMap<string, SlideEdit>
+  onCancelEdit: (id: string) => void
+  onRetryEdit: (id: string) => void
+  onDismissEdit: (id: string) => void
+  /** The active image is being split into layers. */
   remaking: boolean
   /** The failed slide this tab is putting back in the queue right now. */
   running: string | null
@@ -92,7 +99,8 @@ export function PostMockup(props: PostMockupProps) {
   const { username, avatarUrl, items, active, onSelect, ratio, caption, empty, cover, onAdd, maxSlides } = props
   const current = items[active]
   const slots = items.length + (onAdd ? 1 : 0)
-  const tools = current?.kind === 'image' && props.editable && !props.remaking && (props.onEditDesign || props.onMagicLayers)
+  const edit = current?.kind === 'image' ? props.edits.get(current.media.assetId) : undefined
+  const tools = current?.kind === 'image' && edit?.status !== 'active' && (props.onEditDesign || props.onMagicLayers)
     ? <DesignTools assetId={current.media.assetId} onEditDesign={props.onEditDesign} onMagicLayers={props.onMagicLayers} />
     : null
 
@@ -148,6 +156,17 @@ export function PostMockup(props: PostMockupProps) {
               </button>
             )}
           </div>
+          {edit && (
+            <SlideEditNote
+              key={`${edit.id}:${edit.status}:${edit.createdAt}`}
+              edit={edit}
+              slide={active + 1}
+              cancelling={props.cancelling}
+              onCancel={() => props.onCancelEdit(edit.id)}
+              onRetry={() => props.onRetryEdit(edit.id)}
+              onDismiss={() => props.onDismissEdit(edit.id)}
+            />
+          )}
           <div className="space-y-2 px-3 pt-2.5 pb-3">
             <div className="flex gap-3 text-ink" aria-hidden="true">
               <Heart size={20} strokeWidth={1.75} />
@@ -165,8 +184,9 @@ export function PostMockup(props: PostMockupProps) {
   )
 }
 
-function Stage({ item, items, remaking, running, onRetry, onDropSlide, onCancelSlide, cancelling }: PostMockupProps & { item: SlideItem }) {
+function Stage({ item, items, edits, remaking, running, onRetry, onDropSlide, onCancelSlide, cancelling }: PostMockupProps & { item: SlideItem }) {
   const t = useTranslations('editor.postMockup')
+  const editText = useTranslations('editor.slideEdits')
 
   if (item.kind === 'image') {
     return (
@@ -175,6 +195,12 @@ function Stage({ item, items, remaking, running, onRetry, onDropSlide, onCancelS
         {remaking && (
           <div className="shimmer absolute inset-0 flex items-center justify-center opacity-90">
             <Working label={t('message4')} />
+          </div>
+        )}
+        {/* The old image stays in view: it is what the post keeps if the revision fails. */}
+        {edits.get(item.media.assetId)?.status === 'active' && (
+          <div aria-hidden="true" className="absolute inset-0 flex items-center justify-center bg-white/50">
+            <Working label={editText('badge')} />
           </div>
         )}
       </>
@@ -282,10 +308,12 @@ function Working({ label, spinning = true }: { label: string; spinning?: boolean
   )
 }
 
-function SlideStrip({ items, active, onSelect, running, editable, onMove, onAdd, className }: PostMockupProps & { className: string }) {
+function SlideStrip({ items, edits, active, onSelect, running, editable, onMove, onAdd, className }: PostMockupProps & { className: string }) {
   const t = useTranslations('editor.postMockup')
+  const editText = useTranslations('editor.slideEdits')
 
   const current = items[active]
+  const editOf = (item: SlideItem) => (item.kind === 'image' ? edits.get(item.media.assetId) : undefined)
   const images = items.filter((item) => item.kind === 'image').length
   return (
     <div className={className}>
@@ -294,10 +322,10 @@ function SlideStrip({ items, active, onSelect, running, editable, onMove, onAdd,
           <li key={item.key} className="shrink-0">
             <button
               type="button"
-              aria-label={`Slide ${index + 1}`}
+              aria-label={[`Slide ${index + 1}`, editOf(item) && editText(editOf(item)?.status === 'active' ? 'badge' : 'failedBadge')].filter(Boolean).join(', ')}
               aria-current={index === active ? 'true' : undefined}
               onClick={() => onSelect(index)}
-              className={`block size-14 overflow-hidden rounded-lg border-2 transition-colors ${index === active ? 'border-accent' : 'border-transparent hover:border-hairline'}`}
+              className={`relative block size-14 overflow-hidden rounded-lg border-2 transition-colors ${index === active ? 'border-accent' : 'border-transparent hover:border-hairline'}`}
             >
               {item.kind === 'image' ? (
                 <MediaImage src={item.media.url} className="size-full object-cover" />
@@ -309,6 +337,16 @@ function SlideStrip({ items, active, onSelect, running, editable, onMove, onAdd,
                 </span>
               ) : (
                 <span className="shimmer block size-full" />
+              )}
+              {editOf(item)?.status === 'active' && (
+                <span className="absolute inset-0 flex items-center justify-center bg-white/60 text-accent">
+                  <LoaderCircle size={18} className="animate-spin-slow" aria-hidden="true" />
+                </span>
+              )}
+              {editOf(item)?.status === 'failed' && (
+                <span className="absolute top-0.5 right-0.5 flex size-5 items-center justify-center rounded-full bg-red-50 text-red-600">
+                  <AlertTriangle size={12} aria-hidden="true" />
+                </span>
               )}
             </button>
           </li>

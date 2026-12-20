@@ -369,7 +369,7 @@
     "limit": "Jatah gratis kamu sudah habis. Berlangganan untuk lanjut.",
     "title": "Sebulan konten, siap tayang",
     "plain": "Jatah gratis kamu sudah habis: konten, chat Mimo, dan revisi AI gratis hanya sekali. Hasil dan riwayatmu tetap bisa dibuka. Lihat paket untuk lanjut.",
-    "lead": "Kamu sudah mencoba Carousely. Lanjutkan dengan sekitar {posts} konten sebulan: tinggal tinjau dan jadwalkan.",
+    "lead": "Kamu sudah mencoba Carousely. Lanjutkan dengan {posts}+ konten sebulan: tinggal tinjau dan jadwalkan.",
     "usedLabel": "Jatah gratis yang sudah terpakai",
     "usedContent": "Konten gratis {used}/{limit}",
     "usedChat": "Chat Mimo {used}/{limit}",
@@ -379,7 +379,7 @@
     "months": "{count} bln",
     "perMonth": "/bulan",
     "total": "{total} sekali bayar untuk {count} bulan",
-    "perkPosts": "Sekitar {posts} konten AI per bulan, lengkap dengan caption",
+    "perkPosts": "{posts}+ konten AI per bulan, lengkap dengan caption",
     "perkChat": "Chat dengan Mimo setiap hari",
     "perkSchedule": "Kalender, jadwal, dan terbit otomatis ke Instagram",
     "after": {

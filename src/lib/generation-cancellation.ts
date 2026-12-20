@@ -49,6 +49,12 @@ export async function slideAttemptActive(slideId: string, lease: string): Promis
     .eq('id', slideId).eq('lease', lease).eq('status', 'generating').maybeSingle()))
 }
 
+/** A queued revision: only the attempt that holds its lease (claim_slide_edit). */
+export async function queuedEditActive(id: string, lease: string): Promise<boolean> {
+  return Boolean(unwrap(await db().from('slide_edit_jobs').select('id')
+    .eq('id', id).eq('lease', lease).eq('status', 'running').maybeSingle()))
+}
+
 export async function editAttemptActive(userId: string, id: string): Promise<boolean> {
   return Boolean(unwrap(await db().from('slide_edit_jobs').select('id')
     .eq('id', id).eq('user_id', userId).eq('status', 'running').maybeSingle()))

@@ -453,6 +453,16 @@ describe('answerChat', () => {
     ])
   })
 
+  it('drops an introduction to a tool, and says when the tool is through', async () => {
+    vi.mocked(chatWithTools)
+      .mockResolvedValueOnce({ ...call('web_search', { query: 'kopi' }), content: 'Aku cari dulu ya.' })
+      .mockResolvedValueOnce({ content: 'Ini hasilnya.', toolCalls: [] })
+    vi.mocked(webSearch).mockRejectedValue(new Error('mati'))
+    const seen: string[] = []
+    await answerChat(request({ onTool: (name) => seen.push(`mulai ${name}`), onToolDone: (name) => seen.push(`selesai ${name}`), onText: (text) => seen.push(`teks "${text}"`) }))
+    expect(seen).toEqual(['teks ""', 'mulai web_search', 'selesai web_search'])
+  })
+
   it('passes the UI language to Mimo rather than reading request cookies', async () => {
     vi.mocked(chatWithTools).mockResolvedValue({ content: 'Let’s plan your posts.', toolCalls: [] })
     const reply = await answerChat(request({ language: 'en' }))

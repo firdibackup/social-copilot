@@ -65,6 +65,6 @@ describe('processIdeaJob', () => {
     vi.mocked(suggestIdeas).mockRejectedValue(new RouterApiError('busy', 429))
     await expect(processIdeaJob(job)).resolves.toBeUndefined()
 
-    expect(store.updates.at(-1)).toMatchObject({ status: 'failed', error: 'Kuota AI sedang habis. Coba lagi beberapa menit lagi.' })
+    expect(store.updates.at(-1)).toMatchObject({ status: 'failed', error: expect.stringContaining('AI sedang padat') })
   })
 })

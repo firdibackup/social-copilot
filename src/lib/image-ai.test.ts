@@ -616,18 +616,10 @@ describe('imageErrorMessage', () => {
     )
   })
 
-  it('shows the provider message for stream errors and rejected models', () => {
-    expect(imageErrorMessage(new RouterApiError('Codex did not return an image.', 200))).toBe(
-      'Gambar gagal dibuat: Codex did not return an image.',
-    )
-    expect(imageErrorMessage(new RouterApiError('model is not supported', 400))).toBe(
-      '9Router menolak permintaan gambar: model is not supported Periksa model gambar di Admin › Pengaturan.',
-    )
-    expect(imageErrorMessage(new RouterApiError('model not found', 404))).toContain('Admin › Pengaturan')
-  })
-
-  it('shortens a long provider message', () => {
-    expect(imageErrorMessage(new RouterApiError('e'.repeat(300), 200))).toBe(`Gambar gagal dibuat: ${'e'.repeat(120)}…`)
+  it('tells the owner what to do when no image came, without the provider’s own words', () => {
+    const refused = 'AI tidak bisa membuat gambar ini. Ubah instruksinya, lalu coba lagi.'
+    expect(imageErrorMessage(new RouterApiError('Codex did not return an image.', 200))).toBe(refused)
+    expect(imageErrorMessage(new RouterApiError('model is not supported', 400))).toBe(refused)
   })
 
   it('falls back to the AI messages', () => {

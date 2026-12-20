@@ -361,11 +361,21 @@ export interface ChatSessionView {
   updatedAt: string
 }
 
+/** A tool Mimo used for the answer it is making. */
+export interface ChatStep {
+  name: string
+  done: boolean
+}
+
 /** What the route streams back, one JSON object per line. */
 export type ChatEvent =
   /** First: the job that answers the message, so the chat can follow it again after a cut connection. */
   | { type: 'job'; id: string; sessionId: string }
-  | { type: 'tool'; name: string }
+  /**
+   * What Mimo is doing: the tool it last started, every tool so far, and the answer as written so far (all of it, so
+   * a follower that joins late misses nothing).
+   */
+  | { type: 'tool'; name: string | null; steps: ChatStep[]; text: string }
   | { type: 'done'; sessionId: string; created: boolean; user: ChatMessageView; assistant: ChatMessageView }
   /** The answer could not be stored; the owner's message was. */
   | { type: 'error'; sessionId: string; message: string }

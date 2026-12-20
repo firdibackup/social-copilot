@@ -1,6 +1,6 @@
 import 'server-only'
 import { readJson, runLogged } from './ai'
-import { fetchProfileCaptions, findCompetitors, getCachedCompetitors, saveCachedCompetitors, type Competitor, type CompetitorSearch } from './apify'
+import { ApifyError, fetchProfileCaptions, findCompetitors, getCachedCompetitors, saveCachedCompetitors, type Competitor, type CompetitorSearch } from './apify'
 import { getBrandFields } from './brand'
 import { getConnectedAccountId, getConnection } from './connection'
 import {
@@ -44,8 +44,13 @@ interface Row {
   fetched_at: string | null
 }
 
-/** Apify's synchronous runs stop at 300 s; nobody waits on the worker. */
-const WORKER_SEARCH_TIMEOUT_MS = 280_000
+/**
+ * One Apify search. Looking accounts up by name took at most 59 s (p90 under 25 s). A keyword search either answers
+ * within 90 s (62 of 131 runs, Dec 2026) or drags on for up to 17 minutes; waiting 280 s found only 14 more and failed the rest.
+ */
+const SEARCH_TIMEOUT_MS = 90_000
+/** Accounts worth choosing from. With fewer, the slow keyword search adds some. */
+const ENOUGH_ACCOUNTS = 3
 
 const COLUMNS = 'user_id, account_id, status, requested_username, username, followers, reason, candidates, examples, error, attempts, requested_at, fetched_at'
 const table = () => db().from('editorial_references')
@@ -155,7 +160,7 @@ async function searchPlan(brand: string): Promise<{ accounts: string[]; keywords
 async function searchAccounts(search: CompetitorSearch, max: number): Promise<Competitor[]> {
   const cached = await getCachedCompetitors(search, max).catch(() => null)
   if (cached) return cached
-  const found = await findCompetitors(search, max, undefined, WORKER_SEARCH_TIMEOUT_MS)
+  const found = await findCompetitors(search, max, undefined, SEARCH_TIMEOUT_MS)
   await saveCachedCompetitors(search, max, found).catch(() => undefined)
   return found
 }
@@ -237,12 +242,23 @@ export async function processEditorialReference(row: Row): Promise<void> {
         const keep = (accounts: Competitor[]) => {
           for (const account of accounts) if (account.username !== ownUsername) found.set(account.username, account)
         }
-        if (plan.accounts.length > 0) keep(await searchAccounts({ kind: 'username', usernames: plan.accounts }, 5))
-        for (const keyword of plan.keywords) {
-          // Each search takes a minute or two: stop once there are enough to choose from.
-          if (found.size >= 5) break
-          keep(await searchAccounts({ kind: 'keyword', keyword }, 5))
+        const searches: CompetitorSearch[] = [
+          ...(plan.accounts.length > 0 ? [{ kind: 'username' as const, usernames: plan.accounts }] : []),
+          ...plan.keywords.map((keyword) => ({ kind: 'keyword' as const, keyword })),
+        ]
+        let failure: ApifyError | null = null
+        for (const search of searches) {
+          if (found.size >= ENOUGH_ACCOUNTS) break
+          try {
+            keep(await searchAccounts(search, 5))
+          } catch (error) {
+            // One slow or refused search doesn't cost the brand the accounts the others find.
+            if (!(error instanceof ApifyError)) throw error
+            failure = error
+            console.warn(`[acuan tulisan] pencarian ${search.kind} dilewati:`, describeError(error))
+          }
         }
+        if (found.size === 0 && failure) throw failure
         if (found.size === 0) return { status: 'none' as const, reason: 'Tidak menemukan akun sejenis di Instagram.', candidates: [] }
         const choice = await chooseAccount(brand, [...found.values()])
         candidates = choice.candidates
