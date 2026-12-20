@@ -545,9 +545,12 @@ export interface ScriptLength { min: number; max: number }
 export const fitScript = (script: ScriptSlide[], max: number): ScriptSlide[] =>
   script.length <= max ? script : max < 2 ? script.slice(0, 1) : [...script.slice(0, max - 1), script[script.length - 1]]
 
-/** The owner's request behind another slide count: the same script, fitted into that many slides. */
+/**
+ * The owner's request behind another slide count: the same script, fitted into that many slides. The limits are in
+ * words because the writer miscounts characters: told 300, it overran them in half of the tries and lost a point.
+ */
 export const resizeRequest = ({ slides, text }: { slides: number; text: string }): string =>
-  `Ubah skrip di bawah menjadi tepat ${slides} slide. Pertahankan hook, poin terpenting, gaya bahasa, dan ajakannya; gabungkan atau ringkas poin kalau slidenya berkurang, pecah poin yang padat kalau bertambah. title dan body satu slide bersama maksimal ${HEADLINE_MAX_LENGTH} karakter dan sisanya terpotong: kalau semua poin tidak muat, pilih yang terpenting. Angka di hook atau isi (misalnya "4 cara") harus sama dengan jumlah poin yang benar-benar tertulis di slide.\n\n${text}`
+  `Ubah skrip di bawah menjadi tepat ${slides} slide. Pertahankan hook, poin terpenting, gaya bahasa, dan ajakannya; gabungkan atau ringkas poin kalau slidenya berkurang, pecah poin yang padat kalau bertambah. Slide yang memuat beberapa poin itu sempit dan kelebihannya terpotong: title paling banyak 8 kata, kalimat pengantar paling banyak 8 kata, dan paling banyak 4 poin yang masing-masing paling banyak 7 kata. Kalau semua poin tidak muat, pilih yang terpenting. Angka di hook atau isi (misalnya "4 cara") harus sama dengan jumlah poin yang benar-benar tertulis di slide.\n\n${text}`
 
 /** What an inner script slide's body holds at each density; never applied to the cover. */
 const SCRIPT_BODY: Record<TextDensity, string> = {
