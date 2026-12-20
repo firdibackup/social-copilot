@@ -67,6 +67,8 @@ let stopping = false
 const wakers = new Set<() => void>()
 
 function sleep(ms: number): Promise<void> {
+  // A loop that finishes its job after the stop signal must not start waiting (the token loop: a whole day).
+  if (stopping) return Promise.resolve()
   return new Promise((resolve) => {
     const wake = () => {
       clearTimeout(timer)
