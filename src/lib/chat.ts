@@ -192,6 +192,11 @@ export async function addMessage(
   return toMessage(row)
 }
 
+/** Takes back a message that could not be queued, so it doesn't stay in the conversation without an answer. */
+export async function deleteMessage(userId: string, id: string): Promise<void> {
+  unwrap(await db().from('chat_messages').delete().eq('id', id).eq('user_id', userId))
+}
+
 /** One of the owner's messages in a conversation, for a card's button. Null when it is gone or not theirs. */
 export async function getMessage(userId: string, sessionId: string, id: string): Promise<ChatMessageView | null> {
   const row = unwrap(

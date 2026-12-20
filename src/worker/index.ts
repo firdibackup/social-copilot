@@ -5,6 +5,7 @@ import { pollComments } from '@/lib/comment-sync'
 import { claimCommentPoll, claimDmPoll } from '@/lib/connection'
 import { describeError } from '@/lib/errors'
 import { pollDms } from '@/lib/inbox-sync'
+import { releaseStaleCredits } from '@/lib/ai'
 import { reconcilePayments } from '@/lib/billing'
 import { claimChatJob, processChatJob } from '@/lib/chat-jobs'
 import { claimContentJob, claimTemplateJob } from '@/lib/content-jobs'
@@ -38,13 +39,19 @@ const TOKEN_REFRESH_MS = 24 * 60 * 60 * 1000
  * at once without a 429 or a slowdown (13 Dec 2026); 6 leaves room for Pisah ajaib and the editor's own requests.
  */
 const SLIDE_SLOTS = 6
-/** Mimo's answers are looked for every second, so a message starts almost at once; 3 are answered at a time. */
+/**
+ * Draft posts written at once. One takes about 20 seconds, nearly all of it waiting on the AI; one at a time left the
+ * last of 50 owners waiting a quarter of an hour.
+ */
+const CONTENT_SLOTS = 3
+/** Mimo's answers are looked for every second, so a message starts almost at once. */
 const CHAT_IDLE_MS = 1_000
 /** A brand's writing reference is found once; the queue is rarely busy. */
 const EDITORIAL_IDLE_MS = 15_000
-const CHAT_SLOTS = 3
-/** Cari ide: a search takes 30 to 90 seconds and mostly waits on the AI, so 2 owners are served at once. */
-const IDEA_SLOTS = 2
+/** 9Router answered 8 chat requests at once as fast as one (20 Dec 2026). */
+const CHAT_SLOTS = 8
+/** Cari ide: a search takes 30 to 90 seconds and mostly waits on the AI, so 4 owners are served at once. */
+const IDEA_SLOTS = 4
 /** Slide revisions: the owner is watching, so they are looked for every second and have slots of their own. */
 const EDIT_SLOTS = 4
 /**
@@ -90,6 +97,7 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
 }
 
 const nextSlide = inTurn(claimNextSlide, () => sleep(SLIDE_IDLE_MS), () => stopping)
+const nextContentJob = inTurn(claimContentJob, () => sleep(SLIDE_IDLE_MS), () => stopping)
 const nextTemplateJob = inTurn(claimTemplateJob, () => sleep(SLIDE_IDLE_MS), () => stopping)
 const nextSlideLayerJob = inTurn(claimSlideLayerJob, () => sleep(SLIDE_IDLE_MS), () => stopping)
 const nextSlideEdit = inTurn(claimSlideEdit, () => sleep(CHAT_IDLE_MS), () => stopping)
@@ -175,7 +183,7 @@ async function slideLoop(): Promise<void> {
 async function contentLoop(): Promise<void> {
   while (!stopping) {
     try {
-      const job = await claimContentJob()
+      const job = await nextContentJob()
       if (job) {
         await processContentJob(job)
         continue
@@ -339,9 +347,10 @@ async function main(): Promise<void> {
     await Promise.all(Array.from({ length: TEMPLATE_SLOTS }, templateLoop))
     return
   }
-  console.log(`[worker] berjalan: draft/skrip dicek setiap 3 detik, publish Instagram, Story, dan Threads setiap 5 detik, slide AI ${SLIDE_SLOTS} sekaligus, revisi slide ${EDIT_SLOTS} sekaligus, pisah ajaib otomatis ${LAYER_SLOTS} sekaligus, chat Mimo ${CHAT_SLOTS} sekaligus, cari ide ${IDEA_SLOTS} sekaligus, DM baru tiap 3 detik saat dibuka atau ada Auto DM aktif (selain itu tiap menit), komentar untuk Auto DM tiap 5 detik, ide tren tiap jam`)
+  console.log(`[worker] berjalan: draft/skrip ${CONTENT_SLOTS} sekaligus, publish Instagram, Story, dan Threads setiap 5 detik, slide AI ${SLIDE_SLOTS} sekaligus, revisi slide ${EDIT_SLOTS} sekaligus, pisah ajaib otomatis ${LAYER_SLOTS} sekaligus, chat Mimo ${CHAT_SLOTS} sekaligus, cari ide ${IDEA_SLOTS} sekaligus, DM baru tiap 3 detik saat dibuka atau ada Auto DM aktif (selain itu tiap menit), komentar untuk Auto DM tiap 5 detik, ide tren tiap jam`)
   await Promise.all([
-    billingLoop(), contentLoop(), publishLoop(), storyLoop(), threadsLoop(), tokenLoop(), editorialLoop(), trendLoop(),
+    billingLoop(), publishLoop(), storyLoop(), threadsLoop(), tokenLoop(), editorialLoop(), trendLoop(),
+    ...Array.from({ length: CONTENT_SLOTS }, contentLoop),
     ...Array.from({ length: SLIDE_SLOTS }, slideLoop),
     ...Array.from({ length: EDIT_SLOTS }, editLoop),
     ...Array.from({ length: CHAT_SLOTS }, chatLoop),
@@ -360,6 +369,10 @@ async function billingLoop(): Promise<void> {
   while (!stopping) {
     try { await reconcilePayments() }
     catch (error) { console.error('[worker] pemeriksaan pembayaran gagal:', describeError(error)) }
+    try {
+      const released = await releaseStaleCredits()
+      if (released > 0) console.log(`[worker] ${released} kredit tertahan dikembalikan`)
+    } catch (error) { console.error('[worker] pengembalian kredit gagal:', describeError(error)) }
     await sleep(60_000)
   }
 }

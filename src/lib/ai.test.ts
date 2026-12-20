@@ -10,6 +10,7 @@ import {
   remainingCredits,
   runLogged,
   snippetOf,
+  TRIAL_FULL_MESSAGE,
   TrialLimitError,
 } from './ai'
 import { creditsUsed, getCurrentPeriod } from './billing'
@@ -278,11 +279,13 @@ describe('with a period', () => {
         expect(rows()).toEqual([expect.objectContaining({ credits: 3, status: 'ok' })])
       })
 
-      it('stops when the trial credits are already spent', async () => {
+      it.each([[2, trialLimitMessage()], [1, TRIAL_FULL_MESSAGE]])('a refused draft with %i of 2 free ones made says: %s', async (made, message) => {
+        const status = { content_limit: 2, content_used: made, chat_used: 0, revision_used: 0, connected: false }
         database.rpc.mockResolvedValueOnce({ data: null as unknown as string, error: null })
+          .mockResolvedValueOnce({ data: status as unknown as string, error: null })
         const ask = vi.fn(async () => 'ok')
 
-        await expect(runLogged(USER, 'content', {}, ask, { units: 5 })).rejects.toBeInstanceOf(TrialLimitError)
+        await expect(runLogged(USER, 'content', {}, ask, { units: 5 })).rejects.toThrow(message)
         expect(ask).not.toHaveBeenCalled()
       })
 

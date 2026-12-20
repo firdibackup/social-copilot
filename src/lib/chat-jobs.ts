@@ -52,22 +52,30 @@ interface FollowedJob extends Pick<ChatJobRow, 'session_id' | 'user_message_id' 
 
 const FOLLOW_COLUMNS = 'session_id, user_message_id, assistant_message_id, status, tool, partial, steps, created:payload->created'
 
-/** Queues the answer to `userMessageId`. */
+/** The conversation's previous message is still being answered; chat_jobs_one_active lets one through at a time. */
+export class StillAnsweringError extends Error {
+  override name = 'StillAnsweringError'
+}
+
+/**
+ * Queues the answer to `userMessageId`. `usageDay` is the day the message was counted on: the database gives the use
+ * back when the job fails.
+ */
 export async function enqueueChatJob(
   userId: string,
   accountId: string,
   sessionId: string,
   userMessageId: string,
   payload: ChatJobPayload,
+  usageDay: string,
 ): Promise<string> {
-  const row = unwrap(
-    await db()
-      .from('chat_jobs')
-      .insert({ user_id: userId, account_id: accountId, session_id: sessionId, user_message_id: userMessageId, payload })
-      .select('id')
-      .single(),
-  ) as { id: string }
-  return row.id
+  const result = await db()
+    .from('chat_jobs')
+    .insert({ user_id: userId, account_id: accountId, session_id: sessionId, user_message_id: userMessageId, payload, usage_day: usageDay })
+    .select('id')
+    .single()
+  if (result.error?.code === '23505') throw new StillAnsweringError()
+  return (unwrap(result) as { id: string }).id
 }
 
 /** The conversation's job that is still waiting or being answered: one at a time, so answers keep their order. */
