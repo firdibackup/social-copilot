@@ -668,6 +668,27 @@ export function fillFrame(frame: FrameLayer, assetId: string): FrameLayer {
   return next
 }
 
+const PHOTO_CREDIT = /^(Foto|Photo)(:| via )/
+
+/**
+ * A frame's picture replaced, or taken out with null. The credit Boost printed on the old picture (`addBadge`: the
+ * words, named after themselves, on a pill named `Latar <words>`) goes with it, or it would name the wrong source.
+ * A credit the user rewrote stays.
+ */
+export function setFramePicture(doc: LayerDoc, id: string, assetId: string | null): LayerDoc {
+  const frame = doc.layers.find((layer) => layer.id === id)
+  if (frame?.kind !== 'frame') return doc
+  const credits = !frame.assetId || frame.assetId === assetId ? [] : doc.layers.filter((layer) => layer.kind === 'text' && PHOTO_CREDIT.test(layer.text)
+    && layer.name === layer.text.slice(0, 120)
+    && layer.x >= frame.x && layer.x < frame.x + frame.w && layer.y >= frame.y && layer.y < frame.y + frame.h)
+    .flatMap((words) => {
+      const pill = doc.layers.find((layer) => layer.kind === 'shape' && layer.name === `Latar ${words.name}`.slice(0, 120))
+      return pill ? [words, pill] : []
+    })
+  return { ...doc, layers: doc.layers.filter((layer) => !credits.includes(layer))
+    .map((layer) => (layer === frame ? assetId ? fillFrame(frame, assetId) : emptyFrame(frame) : layer)) }
+}
+
 /**
  * A see-through gradient over the whole slide (an OVERLAY_PRESETS entry, or any gradient preset): a full-canvas rect
  * with no stroke, named after the preset unless `name` is given. The preset itself is copied, never shared.

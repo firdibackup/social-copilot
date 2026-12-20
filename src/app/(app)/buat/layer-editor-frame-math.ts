@@ -1,5 +1,5 @@
 import {
-  fillFrame, frameAt, frameCrop, newFrameLayer,
+  frameAt, frameCrop, newFrameLayer, setFramePicture,
   type ClosedShapeKind, type FrameLayer, type ImageLayer, type Layer, type LayerDoc,
 } from '@/lib/layer-doc'
 
@@ -83,7 +83,7 @@ export function dropLayerIntoFrame(doc: LayerDoc, image: Layer, point?: { x: num
   const at = point ?? { x: image.x + image.w / 2, y: image.y + image.h / 2 }
   const frame = frameAt(doc.layers.filter((layer) => layer.id !== image.id), at.x, at.y)
   if (!frame) return null
-  return { ...doc, layers: doc.layers.filter((layer) => layer.id !== image.id).map((layer) => (layer.id === frame.id ? fillFrame(frame, image.assetId) : layer)) }
+  return setFramePicture({ ...doc, layers: doc.layers.filter((layer) => layer.id !== image.id) }, frame.id, image.assetId)
 }
 
 /** Whether an image file (or a picture of any kind the browser can decode) is in a drag or a paste. */
