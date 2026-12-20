@@ -709,6 +709,16 @@ function runSuggestIdeas(context: ToolContext, args: Json): ToolOutcome {
   }
 }
 
+/**
+ * What the owner asked for comes before the numbers it was based on, and the topic checks made on the way to it are
+ * left out. Pure, for tests.
+ */
+export function resultsFirst(parts: ChatPart[]): ChatPart[] {
+  if (!parts.some((part) => ['ideas', 'bulk', 'scripts'].includes(part.type))) return parts
+  const shown = parts.filter((part) => part.type !== 'content_status' || !part.query)
+  return [...shown.filter((part) => part.type !== 'analytics'), ...shown.filter((part) => part.type === 'analytics')]
+}
+
 function runWriteCopy(args: Json): ToolOutcome {
   const items = (Array.isArray(args.items) ? args.items : []).flatMap((item): CopyItem[] => {
     const copy = isObject(item) ? text(item.text, CAPTION_MAX_LENGTH) : ''
@@ -1318,7 +1328,7 @@ export async function answerChat(request: ChatRequest): Promise<ChatReply> {
       },
       { logOutput: (answer) => ({ tools: toolNames, chars: lengthOf(answer) }) },
     )
-    return { content: truncate(content, ANSWER_MAX_LENGTH), parts }
+    return { content: truncate(content, ANSWER_MAX_LENGTH), parts: resultsFirst(parts) }
   } catch (error) {
     console.error('[mimo] jawaban gagal:', describeError(error))
     return { content: '', parts: [...parts, { type: 'failed', message: aiErrorMessage(error) }] }

@@ -654,17 +654,17 @@ function CopyRow({ item, number }: { item: Extract<ChatPart, { type: 'copy' }>['
     }
   }
   return (
-    <li className="flex gap-3 py-3 first:pt-0 last:pb-0">
-      <span className={NUMBER} aria-hidden="true">{number}</span>
-      <div className="min-w-0 flex-1">
-        {item.label && <p className="mb-0.5 text-xs font-medium text-ink-muted">{item.label}</p>}
-        <p className="text-sm leading-relaxed break-words whitespace-pre-wrap text-ink">{item.text}</p>
-        {state === 'failed' && <ErrorText>{t('copyFailed')}</ErrorText>}
+    <li className="py-3 first:pt-0 last:pb-0">
+      <div className="mb-1.5 flex items-center gap-2">
+        <span className={NUMBER} aria-hidden="true">{number}</span>
+        <p className="min-w-0 flex-1 text-xs font-medium text-ink-muted">{item.label}</p>
+        <button type="button" onClick={copy} aria-label={t('copyLabel', { number })} className={`${SECONDARY} shrink-0`}>
+          {state === 'copied' ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+          <span role="status">{t(state === 'copied' ? 'copied' : 'copy')}</span>
+        </button>
       </div>
-      <button type="button" onClick={copy} aria-label={t('copyLabel', { number })} className={`${SECONDARY} shrink-0`}>
-        {state === 'copied' ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
-        <span role="status">{t(state === 'copied' ? 'copied' : 'copy')}</span>
-      </button>
+      <p className="text-sm leading-relaxed break-words whitespace-pre-wrap text-ink">{item.text}</p>
+      {state === 'failed' && <ErrorText>{t('copyFailed')}</ErrorText>}
     </li>
   )
 }
@@ -700,7 +700,7 @@ function ContentStatusCard({
             <li key={`${item.kind}-${item.id}`} className="flex items-center gap-3">
               <Check size={16} className="shrink-0 text-emerald-600" aria-hidden="true" />
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-medium text-ink">{item.title}</span>
+                <span className="line-clamp-2 text-sm font-medium text-ink">{item.title}</span>
                 <span className="block text-xs text-ink-muted">{item.status}</span>
               </span>
               <Link

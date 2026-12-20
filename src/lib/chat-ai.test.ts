@@ -16,6 +16,7 @@ import {
   persistableParts,
   proposedRule,
   proposedStrategy,
+  resultsFirst,
   ruleLines,
   scriptRequests,
   type ChatRequest,
@@ -248,6 +249,20 @@ describe('persistableParts', () => {
     ])
     expect(JSON.stringify(live)).toContain('secret')
     expect(JSON.stringify(persistableParts(live))).not.toContain('secret')
+  })
+})
+
+describe('resultsFirst', () => {
+  const ideas: ChatPart = { type: 'ideas', title: 'Ide', items: [] }
+  const analytics = { type: 'analytics' } as unknown as ChatPart
+  const status = (query: string): ChatPart => ({ type: 'content_status', query, items: [] })
+
+  it('puts what was made before the numbers and drops the topic checks on the way', () => {
+    expect(resultsFirst([analytics, status('kopi'), status(''), ideas])).toEqual([status(''), ideas, analytics])
+  })
+
+  it('keeps an answer that made nothing as it is', () => {
+    expect(resultsFirst([analytics, status('kopi')])).toEqual([analytics, status('kopi')])
   })
 })
 
