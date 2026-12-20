@@ -547,7 +547,7 @@ export const fitScript = (script: ScriptSlide[], max: number): ScriptSlide[] =>
 
 /** The owner's request behind another slide count: the same script, fitted into that many slides. */
 export const resizeRequest = ({ slides, text }: { slides: number; text: string }): string =>
-  `Ubah skrip di bawah menjadi tepat ${slides} slide. Pertahankan hook, poin terpenting, gaya bahasa, dan ajakannya; gabungkan atau ringkas poin kalau slidenya berkurang, pecah poin yang padat kalau bertambah.\n\n${text}`
+  `Ubah skrip di bawah menjadi tepat ${slides} slide. Pertahankan hook, poin terpenting, gaya bahasa, dan ajakannya; gabungkan atau ringkas poin kalau slidenya berkurang, pecah poin yang padat kalau bertambah. title dan body satu slide bersama maksimal ${HEADLINE_MAX_LENGTH} karakter dan sisanya terpotong: kalau semua poin tidak muat, pilih yang terpenting. Angka di hook atau isi (misalnya "4 cara") harus sama dengan jumlah poin yang benar-benar tertulis di slide.\n\n${text}`
 
 /** What an inner script slide's body holds at each density; never applied to the cover. */
 const SCRIPT_BODY: Record<TextDensity, string> = {
