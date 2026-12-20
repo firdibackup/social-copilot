@@ -130,9 +130,12 @@ export function competitorInput(search: CompetitorSearch, max: number): Json {
   }
 }
 
-/** Runs the actor and waits for its items. The token travels only in the header; errors never carry the URL. */
+/**
+ * Runs the actor and waits for its items. Apify stops the run at the same limit: one nobody waits for any more went on
+ * for up to 17 minutes, and was paid for. The token travels only in the header; errors never carry the URL.
+ */
 async function runActor(input: Json, timeoutMs: number, outerSignal?: AbortSignal): Promise<unknown> {
-  const response = await fetch(`https://api.apify.com/v2/acts/${ACTOR}/run-sync-get-dataset-items`, {
+  const response = await fetch(`https://api.apify.com/v2/acts/${ACTOR}/run-sync-get-dataset-items?timeout=${Math.ceil(timeoutMs / 1000)}`, {
     method: 'POST',
     headers: { authorization: `Bearer ${env('APIFY_TOKEN')}`, 'content-type': 'application/json' },
     body: JSON.stringify(input),
@@ -149,7 +152,7 @@ async function runActor(input: Json, timeoutMs: number, outerSignal?: AbortSigna
   return body
 }
 
-/** `timeoutMs`: a person waits on Mimo's search; the worker's can take longer (a keyword search often takes 60–120 s). */
+/** `timeoutMs`: a person waits on Mimo's search; half of the keyword searches take longer than this limit. */
 export async function findCompetitors(search: CompetitorSearch, max: number, outerSignal?: AbortSignal, timeoutMs = RUN_TIMEOUT_MS): Promise<Competitor[]> {
   return readCompetitors(await runActor(competitorInput(search, max), timeoutMs, outerSignal), max)
 }
