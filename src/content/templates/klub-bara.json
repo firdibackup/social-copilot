@@ -2332,7 +2332,7 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Nilai untuk hal ke-1 persis dari slide yang sama (harga singkat seperti Rp120 rb/jam, jadwal, atau jumlah). Salin angka apa adanya; jangan menghitung harga per orang, per jam, atau total sendiri. Bila slide tidak menyebutnya, tulis Tanya via DM dalam bahasa skrip (Inggris: Ask via DM). Maksimal 28 karakter (sekitar 4 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Nilai untuk hal ke-1 persis dari slide yang sama (harga singkat seperti Rp120 rb/jam, jadwal, atau jumlah). Salin angka apa adanya; jangan menghitung harga per orang, per jam, atau total sendiri. Bila slide tidak menyebutnya, tulis keterangan lain dari slide yang sama tanpa angka baru (misalnya hari, tempat, atau Gratis bila skrip menyebutnya); Tanya via DM (Inggris: Ask via DM) paling banyak di satu kotak nilai per slide. Maksimal 28 karakter (sekitar 4 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
         "length": "auto"
        },
        "role": "lainnya"
@@ -2543,7 +2543,7 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Nilai untuk hal ke-2 persis dari slide yang sama (harga singkat seperti Rp120 rb/jam, jadwal, atau jumlah). Salin angka apa adanya; jangan menghitung harga per orang, per jam, atau total sendiri. Bila slide tidak menyebutnya, tulis Tanya via DM dalam bahasa skrip (Inggris: Ask via DM). Maksimal 28 karakter (sekitar 4 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Nilai untuk hal ke-2 persis dari slide yang sama (harga singkat seperti Rp120 rb/jam, jadwal, atau jumlah). Salin angka apa adanya; jangan menghitung harga per orang, per jam, atau total sendiri. Bila slide tidak menyebutnya, tulis keterangan lain dari slide yang sama tanpa angka baru (misalnya hari, tempat, atau Gratis bila skrip menyebutnya); Tanya via DM (Inggris: Ask via DM) paling banyak di satu kotak nilai per slide. Maksimal 28 karakter (sekitar 4 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
         "length": "auto"
        },
        "role": "lainnya"
@@ -2754,7 +2754,7 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Nilai untuk hal ke-3 persis dari slide yang sama (harga singkat seperti Rp120 rb/jam, jadwal, atau jumlah). Salin angka apa adanya; jangan menghitung harga per orang, per jam, atau total sendiri. Bila slide tidak menyebutnya, tulis Tanya via DM dalam bahasa skrip (Inggris: Ask via DM). Maksimal 28 karakter (sekitar 4 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Nilai untuk hal ke-3 persis dari slide yang sama (harga singkat seperti Rp120 rb/jam, jadwal, atau jumlah). Salin angka apa adanya; jangan menghitung harga per orang, per jam, atau total sendiri. Bila slide tidak menyebutnya, tulis keterangan lain dari slide yang sama tanpa angka baru (misalnya hari, tempat, atau Gratis bila skrip menyebutnya); Tanya via DM (Inggris: Ask via DM) paling banyak di satu kotak nilai per slide. Maksimal 28 karakter (sekitar 4 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
         "length": "auto"
        },
        "role": "lainnya"

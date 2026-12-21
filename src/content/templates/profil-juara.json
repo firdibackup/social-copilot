@@ -1183,7 +1183,7 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Jawaban asli narasumber dari skrip. Kutipan langsung hanya bila ada persis di skrip, tanpa diubah. Bila skrip tidak punya kutipan, tulis pernyataan inti slide ini sebagai kalimat biasa tanpa tanda kutip. Maksimal 192 karakter (sekitar 27 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Jawaban asli narasumber dari skrip. Kutipan langsung hanya bila ada persis di skrip, tanpa diubah; tulis hanya kata-kata yang diucapkan, tanpa nama pembicara, titik dua, atau keterangan siapa yang bicara di depannya, karena nama sudah ada di kotak nama. Bila skrip tidak punya kutipan, tulis pernyataan inti slide ini sebagai kalimat biasa tanpa tanda kutip. Maksimal 192 karakter (sekitar 27 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
         "length": "auto"
        },
        "role": "isi"
