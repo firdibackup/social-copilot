@@ -231,7 +231,7 @@ export function DesignPanel({ choice, onChange, tint, owner, suggested, acuan, d
                 </span>
                 {choice.slug === set.slug && <Picked label={t('picked')} />}
                 <span className="mt-1 block truncate text-xs font-medium text-ink">{set.name[locale]}</span>
-                <span className="block truncate text-[11px] text-ink-muted">{kindNames(set, tk)}</span>
+                <span className="block truncate text-[11px] text-ink-muted">{kindNames(set, tk, locale)}</span>
               </button>
             ))}
           </div>

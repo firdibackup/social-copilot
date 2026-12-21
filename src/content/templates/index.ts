@@ -30,6 +30,8 @@ export interface TemplateSet {
   description: { id: string; en: string }
   /** What the set is for, its best use first; the pickers filter by it. */
   kinds: readonly TemplateKind[]
+  /** The line of business it is drawn for (Olahraga, Berita…), shown before its kinds; absent for sets any business can use. */
+  field?: { id: string; en: string }
   doc: DesignDoc
   photos: Readonly<Record<string, DemoPhoto>>
 }
