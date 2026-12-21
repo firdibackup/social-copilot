@@ -16,6 +16,7 @@ Aturan:
 - Hanya fakta dari skrip. Jangan mengarang angka, harga, nama, tanggal, sumber, atau klaim.
 - Angka ditulis persis seperti di skrip. Jangan menghitung angka baru dari angka skrip: total, selisih, hasil bagi atau kali, harga setelah diskon, atau biaya per orang atau per hari.
 - Kutipan (ucapan seseorang di skrip) disalin persis kata demi kata dengan nama orangnya; jangan diringkas atau diparafrasekan. Kalau kotaknya tidak muat, ambil kalimat utuh dari kutipan itu apa adanya.
+- Nama orang ditulis sekali per slide. Kalau kotak nama, judul, atau label di slide itu sudah menyebut namanya, kotak kutipan atau isi tidak mengulangnya (tanpa "Nama:" atau "Nama berkata" di depan kutipan; pakai kata ganti bila perlu).
 - Patuhi batas karakter tiap kotak. Tanpa markdown, tanpa tanda kutip pembungkus.
 - Pakai bahasa skrip.
 - Kotak yang tidak punya bahan di skrip: tulis teks pendek yang umum dan aman (mis. ajakan geser atau simpan), jangan mengarang fakta.
