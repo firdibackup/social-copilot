@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 
 import {
   audienceCounts,
+  broadcastName,
+  MAX_BROADCAST_NAME,
   emailImageHtml,
   insertBlock,
   parseCampaign,
@@ -122,5 +124,17 @@ describe('insertBlock', () => {
     expect(after.indexOf('X')).toBeGreaterThan(after.indexOf('Halo'))
     expect(after.indexOf('X')).toBeLessThan(after.indexOf('Konten Instagram'))
     expect(insertBlock('<body></body>', 'X', null).html).toBe('<body>\nX\n</body>')
+  })
+})
+
+describe('broadcastName', () => {
+  it('keeps a short subject whole', () => {
+    expect(broadcastName('Diskon', 'Pelanggan aktif')).toBe('Diskon · Pelanggan aktif')
+  })
+
+  it('shortens a long subject so the name fits Resend and still names the audience', () => {
+    const name = broadcastName('🎉 Promo akhir tahun: diskon 50% untuk semua paket Carousely, hanya minggu ini saja!', 'Belum pernah berlangganan')
+    expect(name.length).toBeLessThanOrEqual(MAX_BROADCAST_NAME)
+    expect(name).toMatch(/^🎉 Promo akhir tahun.*… · Belum pernah berlangganan$/)
   })
 })

@@ -135,4 +135,20 @@ export function parseResendDate(value: unknown): Date | null {
 }
 
 /** A Broadcast Resend still delivers. The campaign segment is rebuilt per campaign, so none may be running then. */
+/** Resend refuses a Broadcast whose `name` is longer than this (2026-12-22). */
+export const MAX_BROADCAST_NAME = 70
+
+/** "<subject> · <audience>", the subject shortened with … so the audience always fits within Resend's limit. */
+export function broadcastName(subject: string, audience: string): string {
+  const tail = ` · ${audience}`
+  const full = `${subject}${tail}`
+  if (full.length <= MAX_BROADCAST_NAME) return full
+  let head = ''
+  for (const char of subject.trim()) {
+    if ((head + char).length + 1 + tail.length > MAX_BROADCAST_NAME) break
+    head += char
+  }
+  return `${head.trimEnd()}…${tail}`
+}
+
 export const isBroadcastBusy = (status: string) => ['queued', 'scheduled', 'sending'].includes(status)
