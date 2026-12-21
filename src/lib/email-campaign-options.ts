@@ -88,7 +88,39 @@ export function previewHtml(html: string, firstName = ''): string {
     .replace(CONTACT_TAG, (_tag, key: string, fallback: string | undefined) => (key === 'first_name' && firstName) || (fallback ?? ''))
 }
 
-const csvCell = (value: string) => (/[",\r\n]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value)
+/** Text width of the templates' card (560 px less 32 px padding each side). */
+export const IMAGE_WIDTH = 496
+
+const attr = (value: string) => value.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;')
+
+/**
+ * An uploaded image as email HTML: a fixed `width` for Outlook, fluid below it for phones, and a link only when it is
+ * http(s), so a pasted `javascript:` never ends up in the email.
+ */
+export function emailImageHtml({ url, alt, href }: { url: string; alt: string; href?: string }): string {
+  const image = `<img src="${attr(url)}" alt="${attr(alt.trim())}" width="${IMAGE_WIDTH}" style="display:block;width:100%;max-width:${IMAGE_WIDTH}px;height:auto;border:0;border-radius:12px">`
+  const link = href?.trim() ?? ''
+  const body = /^https?:\/\/\S+$/i.test(link) ? `<a href="${attr(link)}" target="_blank">${image}</a>` : image
+  return `<p style="margin:0 0 16px">${body}</p>`
+}
+
+/**
+ * Puts `block` on its own line at `cursor`, or, when the admin hasn't placed the cursor, after the greeting (the first
+ * paragraph), else before </body>, else at the end. Returns the new HTML and where the cursor goes after it.
+ */
+export function insertBlock(html: string, block: string, cursor: number | null): { html: string; cursor: number } {
+  let at = cursor
+  if (at === null) {
+    const greeting = html.search(/<\/p>/i)
+    const body = html.search(/<\/body>/i)
+    at = greeting !== -1 ? greeting + 4 : body !== -1 ? body : html.length
+  }
+  at = Math.max(0, Math.min(at, html.length))
+  const text = `\n${block}\n`
+  return { html: html.slice(0, at) + text + html.slice(at), cursor: at + text.length }
+}
+
+const csvCell =(value: string) => (/[",\r\n]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value)
 
 /** The contact import file Resend reads: one row per recipient. */
 export function recipientsCsv(recipients: Recipient[]): string {

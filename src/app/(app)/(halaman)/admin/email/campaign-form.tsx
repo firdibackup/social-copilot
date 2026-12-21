@@ -2,10 +2,10 @@
 
 import { useTranslations } from 'next-intl'
 
-import { useActionState, useState, useSyncExternalStore, type MouseEvent } from 'react'
+import { useActionState, useRef, useState, useSyncExternalStore, type ChangeEvent, type MouseEvent } from 'react'
 import { confirmDialog } from '@/components/confirm-dialog'
 import { Notice } from '@/components/notice'
-import { AUDIENCES, FREE_CONTACTS, MAX_SUBJECT, previewHtml, withUnsubscribe, type Audience } from '@/lib/email-campaign-options'
+import { AUDIENCES, emailImageHtml, FREE_CONTACTS, insertBlock, MAX_SUBJECT, previewHtml, withUnsubscribe, type Audience } from '@/lib/email-campaign-options'
 import type { EmailTemplate, EmailTemplateId } from '@/lib/email-templates'
 import type { FormState } from '../actions'
 import { BUTTON, CARD, CARD_TITLE, FIELD, HINT, LABEL, PRIMARY_BUTTON } from '../ui'
@@ -59,6 +59,13 @@ export function CampaignForm({ templates, counts }: { templates: EmailTemplate[]
   const [width, setWidth] = useState<'desktop' | 'mobile'>('desktop')
   const savedDraft = parseDraft(useSyncExternalStore(watchStorage, readDraftText, () => null))
   const [draftDismissed, setDraftDismissed] = useState(false)
+  const htmlField = useRef<HTMLTextAreaElement>(null)
+  /** Whether the admin has put the cursor in the HTML; until then an image goes after the greeting. */
+  const cursorPlaced = useRef(false)
+  const [imageAlt, setImageAlt] = useState('')
+  const [imageLink, setImageLink] = useState('')
+  const [uploading, setUploading] = useState(false)
+  const [imageError, setImageError] = useState<string | null>(null)
 
   const template = templates.find((entry) => entry.id === templateId) ?? templates[0]
   const edited = subject !== template.subject || html !== template.html
@@ -78,6 +85,38 @@ export function CampaignForm({ templates, counts }: { templates: EmailTemplate[]
     setTemplateId(id)
     setSubject(next.subject)
     setHtml(next.html)
+  }
+
+  async function addImage(event: ChangeEvent<HTMLInputElement>) {
+    const input = event.currentTarget
+    const file = input.files?.[0]
+    input.value = ''
+    if (!file) return
+    setUploading(true)
+    setImageError(null)
+    try {
+      const body = new FormData()
+      body.set('file', file)
+      const response = await fetch('/api/admin/email/image', { method: 'POST', body })
+      const result = (await response.json().catch(() => null)) as { ok: true; value: { url: string } } | { ok: false; error: string } | null
+      if (!result?.ok) {
+        setImageError(result?.error ?? t('email.imageFailed'))
+        return
+      }
+      const field = htmlField.current
+      const placed = insertBlock(html, emailImageHtml({ url: result.value.url, alt: imageAlt, href: imageLink }), cursorPlaced.current && field ? field.selectionStart : null)
+      change({ subject, html: placed.html })
+      setImageAlt('')
+      setImageLink('')
+      requestAnimationFrame(() => {
+        field?.focus()
+        field?.setSelectionRange(placed.cursor, placed.cursor)
+      })
+    } catch {
+      setImageError(t('email.imageFailed'))
+    } finally {
+      setUploading(false)
+    }
   }
 
   async function confirmSend(event: MouseEvent<HTMLButtonElement>) {
@@ -129,8 +168,10 @@ export function CampaignForm({ templates, counts }: { templates: EmailTemplate[]
         <label className={LABEL}>
           <span>{t('email.html')}</span>
           <textarea
+            ref={htmlField}
             name="html"
             value={html}
+            onFocus={() => { cursorPlaced.current = true }}
             onChange={(event) => change({ subject, html: event.target.value })}
             rows={18}
             spellCheck={false}
@@ -139,6 +180,26 @@ export function CampaignForm({ templates, counts }: { templates: EmailTemplate[]
           />
           <span className={HINT}>{t('email.htmlHint', { name: '{{{contact.first_name|Kak}}}', unsubscribe: '{{{RESEND_UNSUBSCRIBE_URL}}}' })}</span>
         </label>
+
+        <fieldset className="space-y-3 rounded-lg border border-zinc-200 p-3">
+          <legend className="px-1 text-sm font-medium text-zinc-900">{t('email.imageTitle')}</legend>
+          <p className={HINT}>{t('email.imageHint')}</p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className={LABEL}>
+              <span>{t('email.imageAlt')}</span>
+              <input value={imageAlt} onChange={(event) => setImageAlt(event.target.value)} maxLength={200} placeholder={t('email.imageAltPlaceholder')} className={FIELD} />
+            </label>
+            <label className={LABEL}>
+              <span>{t('email.imageLink')}</span>
+              <input type="url" value={imageLink} onChange={(event) => setImageLink(event.target.value)} placeholder="https://carousely.ai.id/harga" className={FIELD} />
+            </label>
+          </div>
+          <label className={`${BUTTON} cursor-pointer has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary`}>
+            <input type="file" accept="image/jpeg,image/png,image/webp,image/avif" disabled={uploading} onChange={(event) => void addImage(event)} className="sr-only" />
+            {uploading ? t('email.imageUploading') : t('email.imageAdd')}
+          </label>
+          {imageError && <Notice tone="error">{imageError}</Notice>}
+        </fieldset>
 
         <fieldset className="space-y-2">
           <legend className="text-sm font-medium text-zinc-900">{t('email.audience')}</legend>
