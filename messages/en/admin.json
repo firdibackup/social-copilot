@@ -57,7 +57,8 @@
     "blog": "Blog",
     "settings": "Settings",
     "adminSections": "Admin sections",
-    "onboarding": "Onboarding"
+    "onboarding": "Onboarding",
+    "email": "Promo email"
   },
   "kupon_actions": {
     "couponNotFound": "Coupon not found.",
@@ -523,7 +524,9 @@
     "delete_hook": "Delete hook",
     "create_case": "Add study case",
     "update_case": "Edit study case",
-    "delete_case": "Delete study case"
+    "delete_case": "Delete study case",
+    "send_email_campaign": "Send promo email",
+    "test_email": "Send test email"
   },
   "designStyles": {
     "minimalis": "Modern Minimalist",
@@ -716,5 +719,81 @@
     "saveFailed": "Couldn't save the number. Have you run migration 20261221000000_tombol_whatsapp.sql?",
     "saved": "WhatsApp number saved.",
     "hidden": "WhatsApp button hidden."
+  },
+  "email": {
+    "metaTitle": "Promo email · Admin",
+    "loading": "Loading promo email…",
+    "from": "Sent from {from} through Resend. People who unsubscribe are not emailed again.",
+    "composeTitle": "Write an email",
+    "composeHint": "Pick a template, edit its subject and HTML, check the preview, send a test to yourself, then send it to users.",
+    "draftFound": "There is an unfinished email draft in this browser.",
+    "draftRestore": "Continue draft",
+    "draftIgnore": "Ignore",
+    "template": "Template",
+    "templates": {
+      "promo": "Discount promo (coupon code)",
+      "feature": "New feature",
+      "comeback": "Win back",
+      "blank": "Blank"
+    },
+    "replaceTitle": "Replace with this template?",
+    "replaceBody": "The subject and content you changed will be replaced.",
+    "replaceConfirm": "Replace",
+    "subject": "Subject",
+    "html": "Email content (HTML)",
+    "htmlHint": "Paste or edit HTML here. {name} becomes the recipient's first name (Kak when empty). An unsubscribe link {unsubscribe} is added automatically when missing. Replace KODEPROMO with a code from the Coupons tab.",
+    "audience": "Recipients",
+    "audiences": {
+      "all": "All users",
+      "active": "Active subscribers",
+      "never": "Never subscribed",
+      "expired": "Subscription ended"
+    },
+    "people": "{count} people",
+    "overFree": "More than {limit} people. Resend's free plan stores only {limit} contacts, so sending may be refused.",
+    "sendTest": "Send me a test",
+    "send": "Send to {count} people",
+    "sending": "Sending…",
+    "confirmTitle": "Send the email to {count} people?",
+    "confirmBody": "\"{subject}\" goes to {audience}. Sent emails cannot be recalled.",
+    "confirmSend": "Send now",
+    "testTag": "Test",
+    "testSent": "Test email sent to {email}. Check the inbox or spam folder.",
+    "sent": "The email is being sent to {count} contacts. Those who unsubscribed are skipped.",
+    "unsubscribeLink": "Stop receiving these emails",
+    "preview": "Preview",
+    "previewWidth": "Preview width",
+    "widths": {
+      "desktop": "Desktop",
+      "mobile": "Phone"
+    },
+    "history": "Sent campaigns",
+    "historyEmpty": "No promo email has been sent yet.",
+    "historyName": "Campaign",
+    "historyStatus": "Status",
+    "historyDate": "Time",
+    "historyHint": "Opens, clicks and unsubscribes are on the Resend dashboard, under Broadcasts.",
+    "historyFailed": "The history from Resend could not be loaded.",
+    "statuses": {
+      "draft": "Draft",
+      "scheduled": "Scheduled",
+      "queued": "Queued",
+      "sending": "Sending",
+      "sent": "Sent",
+      "canceled": "Canceled",
+      "failed": "Failed"
+    },
+    "errors": {
+      "audience": "Pick the recipients.",
+      "subject": "The subject is required.",
+      "subjectLong": "The subject can be at most 150 characters.",
+      "html": "The content is required.",
+      "htmlLong": "The content is too long (at most 200,000 characters).",
+      "noRecipients": "No recipients in this group.",
+      "busy": "The previous email is still being sent. Try again in a few minutes.",
+      "noKey": "RESEND_API_KEY is not set on the server, so email can't be sent yet.",
+      "resend": "Resend refused: {message}",
+      "failed": "The email could not be sent. Try again."
+    }
   }
 }

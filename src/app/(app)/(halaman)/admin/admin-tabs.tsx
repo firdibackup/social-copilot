@@ -16,6 +16,7 @@ export function AdminTabs() {
   { href: '/admin/onboarding', label: t('admin_tabs.onboarding') },
   { href: '/admin/pembayaran', label: t('admin_tabs.payments') },
   { href: '/admin/kupon', label: t('admin_tabs.coupon') },
+  { href: '/admin/email', label: t('admin_tabs.email') },
   { href: '/admin/template', label: t('admin_tabs.templates') },
   { href: '/admin/pengetahuan', label: t('admin_tabs.knowledge') },
   { href: '/admin/blog', label: t('admin_tabs.blog') },
