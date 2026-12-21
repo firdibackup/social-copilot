@@ -423,5 +423,12 @@
   "tutorialVideo": {
     "title": "Carousely video tutorial",
     "play": "Play the video tutorial"
+  },
+  "welcomeVideo": {
+    "title": "Welcome to Carousely",
+    "body": "Watch this 6-minute video to get going fast. Every step is also in the guide.",
+    "guide": "Open the guide",
+    "later": "Maybe later",
+    "close": "Close"
   }
 }
