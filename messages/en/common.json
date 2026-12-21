@@ -415,5 +415,13 @@
     "deletion": "Delete Data",
     "address": "Address and contact",
     "copyright": "© {year} Carousely"
+  },
+  "whatsapp": {
+    "label": "Chat with Carousely on WhatsApp",
+    "message": "Hi Carousely, I have a question about Carousely."
+  },
+  "tutorialVideo": {
+    "title": "Carousely video tutorial",
+    "play": "Play the video tutorial"
   }
 }

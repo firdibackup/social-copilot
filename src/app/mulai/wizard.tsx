@@ -9,6 +9,7 @@ import { PackShowcase } from '@/components/pack-showcase'
 import { InstagramIcon } from '@/components/instagram-icon'
 import { LocaleToggle } from '@/components/locale-toggle'
 import { Notice } from '@/components/notice'
+import { TutorialVideo } from '@/components/tutorial-video'
 import { TRIAL_CHAT_MESSAGES, TRIAL_CONTENTS_CONNECTED } from '@/lib/billing-options'
 import {
   CAPTION_LANGUAGES,
@@ -371,13 +372,17 @@ interface FinishingProps {
   onDone: (href: string) => void
 }
 
-/** The last screen: saves, lets Mimo read the brand, and moves on to the first free carousel. */
+/**
+ * The last screen: saves, lets Mimo read the brand, and moves on to the first free carousel, unless the tutorial video
+ * was started: then the user moves on with the button when they are done watching.
+ */
 function Finishing({ answers, avatarUrl, onBack, onDone }: FinishingProps) {
   const t = useTranslations('onboarding')
   const [next, setNext] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [attempt, setAttempt] = useState(0)
   const [shown, setShown] = useState(1)
+  const watching = useRef(false)
   const lines = ['profile', 'strategy', 'ready'] as const
 
   useEffect(() => {
@@ -395,7 +400,7 @@ function Finishing({ answers, avatarUrl, onBack, onDone }: FinishingProps) {
         await new Promise((resolve) => window.setTimeout(resolve, READY_POLL_MS))
         if (await brandReadyAction().catch(() => true)) break
       }
-      if (live) onDone(result.next)
+      if (live && !watching.current) onDone(result.next)
     })()
     return () => {
       live = false
@@ -434,10 +439,11 @@ function Finishing({ answers, avatarUrl, onBack, onDone }: FinishingProps) {
               </li>
             ))}
           </ul>
-          {/* While the brand is being learnt: where to learn the app (a new tab, so this screen keeps working). */}
-          <div className="mt-8 w-full max-w-sm rounded-2xl border border-accent/25 bg-lavender/50 p-4 text-left">
+          {/* While the brand is being learnt: the tutorial video and the guide (a new tab, so this screen keeps working). */}
+          <div className="mt-8 w-full rounded-2xl border border-accent/25 bg-lavender/50 p-4 text-left">
             <p className="flex items-center gap-2 text-sm font-semibold text-ink"><Compass size={16} aria-hidden="true" className="text-accent" />{t('flow.done.learn.title')}</p>
             <p className="mt-1 text-sm leading-relaxed text-ink-muted">{t('flow.done.learn.body')}</p>
+            <TutorialVideo onPlay={() => { watching.current = true }} className="mt-3 rounded-xl" />
             <a href="/panduan" target="_blank" rel="noopener" className="mt-3 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-accent-deep underline-offset-4 hover:underline">
               {t('flow.done.learn.guide')}
               <ArrowUpRight size={15} aria-hidden="true" />

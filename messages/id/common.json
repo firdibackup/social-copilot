@@ -415,5 +415,13 @@
     "deletion": "Hapus Data",
     "address": "Alamat dan kontak",
     "copyright": "© {year} Carousely"
+  },
+  "whatsapp": {
+    "label": "Chat WhatsApp Carousely",
+    "message": "Halo Carousely, saya mau tanya soal Carousely."
+  },
+  "tutorialVideo": {
+    "title": "Video tutorial Carousely",
+    "play": "Putar video tutorial"
   }
 }
