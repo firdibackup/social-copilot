@@ -2,7 +2,7 @@ import 'server-only'
 import { remainingCredits, AiLimitError, quotaSpentMessage, runLogged, TrialLimitError, trialStatus } from './ai'
 import type { ContentLanguage } from './ai-language'
 import { imageModel } from './app-settings'
-import { deleteAsset, loadAssetBytes } from './assets'
+import { deleteAsset, listProductGroups, loadAssetBytes } from './assets'
 import { loadAttachment, removeAttachment, saveAttachment, type Attachment } from './attachments'
 import { getBillingCatalog } from './billing-catalog'
 import { TRIAL_LIMITS } from './billing-options'
@@ -14,7 +14,7 @@ import type { ImageFormat } from './image-options'
 import { RouterApiError } from './nine-router'
 import { isEditable } from './post-status'
 import { getPost } from './posts'
-import { isEditError, type EditErrorCode, type SlideEdit } from './slide-edit-options'
+import { editTrail, isEditError, type EditErrorCode, type EditStep, type SlideEdit } from './slide-edit-options'
 import { isTransientSlideError, storeSlideImage } from './slide-generation'
 import { toReferenceDataUrl } from './slide-image'
 import { findSlideByAsset } from './slides'
@@ -37,6 +37,8 @@ const MAX_AGE_MS = 3 * 60_000
 const READY_MS = 10 * 60_000
 /** How wide the slide goes to the image model: wider than a reference, so edit after edit stays sharp. */
 const EDIT_WIDTH = 1080
+/** How many of the slide's earlier instructions an edit is told to keep. */
+const TRAIL_LIMIT = 5
 
 interface Payload {
   instruction: string
@@ -65,7 +67,9 @@ export class SlideEditError extends Error {
   constructor(readonly code: EditErrorCode) { super(`Revisi slide: ${code}`) }
 }
 
-const REFUSALS: Record<string, EditErrorCode> = { post_locked: 'locked', slide_not_found: 'changed', invalid_media: 'changed' }
+const REFUSALS: Record<string, EditErrorCode> = {
+  post_locked: 'locked', slide_not_found: 'changed', invalid_media: 'changed', version_not_found: 'changed',
+}
 
 /** The SQL functions' `raise exception` codes as errors of this queue; anything else stays a database error. */
 function answered<T>({ data, error }: { data: T; error: { message: string } | null }): T {
@@ -165,6 +169,35 @@ export async function listSlideEdits(userId: string, postId: string, now: Date):
   }))
 }
 
+/**
+ * The post's finished AI edits whose two images still exist, oldest first: what Urungkan and Ulangi step through and
+ * what a new edit keeps. A layer save may have deleted an image an edit started from; that step is gone with it.
+ */
+export async function listEditSteps(userId: string, postId: string): Promise<EditStep[]> {
+  const rows = unwrap(await db().from('slide_edit_jobs')
+    .select('asset_id, result_asset_id, payload')
+    .eq('user_id', userId).eq('post_id', postId).eq('status', 'ready')
+    .not('asset_id', 'is', null).not('result_asset_id', 'is', null)
+    .order('finished_at')) as { asset_id: string; result_asset_id: string; payload: Partial<Payload> }[]
+  if (!rows?.length) return []
+  const ids = [...new Set(rows.flatMap((row) => [row.asset_id, row.result_asset_id]))]
+  const kept = unwrap(await db().from('assets').select('id').eq('user_id', userId).in('id', ids)) as { id: string }[]
+  const existing = new Set(kept.map((asset) => asset.id))
+  return rows
+    .filter((row) => existing.has(row.asset_id) && existing.has(row.result_asset_id))
+    .map((row) => ({ from: row.asset_id, to: row.result_asset_id, instruction: row.payload.instruction ?? '' }))
+}
+
+/** Puts an earlier or later AI version of a slide back in its place; the images and their prompts are all kept. */
+export async function restoreSlideVersion(userId: string, postId: string, assetId: string, targetAssetId: string): Promise<'done' | 'busy'> {
+  const { error } = await db().rpc('restore_slide_version', {
+    p_user_id: userId, p_post_id: postId, p_asset_id: assetId, p_target_asset_id: targetAssetId,
+  })
+  if (error?.message === 'edit_in_progress') return 'busy'
+  answered({ data: null, error })
+  return 'done'
+}
+
 /** The worker's next revision, or null when none waits. */
 export async function claimSlideEdit(): Promise<SlideEditJobRow | null> {
   const rows = unwrap(await db().rpc('claim_slide_edit')) as SlideEditJobRow[] | null
@@ -246,10 +279,12 @@ async function makeRevision(job: SlideEditJobRow, watch: Awaited<ReturnType<type
     format,
     role: source?.role ?? null,
     referenceImageId: source?.referenceImageId ?? null,
-    productGroupId: source?.productGroupId ?? null,
     includeLogo: source?.includeLogo ?? false,
     example: source?.example ?? null,
   }
+  // The owner's products and what they asked of this slide before: an edit keeps both unless told otherwise.
+  const [groups, steps] = await Promise.all([listProductGroups(userId, accountId), listEditSteps(userId, postId)])
+  const products = groups.map(({ id, title, description }) => ({ id, title, description }))
   let newAssetId: string | null = null
   try {
     await runLogged(userId, 'slide_edit', { postId, assetId, instruction, attachment: attachmentPath !== null }, async () => {
@@ -260,15 +295,17 @@ async function makeRevision(job: SlideEditJobRow, watch: Awaited<ReturnType<type
       if (!bytes) throw new SlideEditError('changed')
       const [seen, image] = await Promise.all([toReferenceDataUrl(bytes), toReferenceDataUrl(bytes, EDIT_WIDTH)])
       // A slide we didn't write (a template's, an upload) may hold more text than one of ours.
-      const { change, ...revised } = await reviseSlide({ headline: source?.headline ?? '', scene: source?.scene ?? '' }, instruction,
-        { current: seen, attachment, single: post.media.length === 1 || !source, language }, watch.signal)
+      const { change, productGroupIds, ...revised } = await reviseSlide({ headline: source?.headline ?? '', scene: source?.scene ?? '' }, instruction, {
+        current: seen, attachment, single: post.media.length === 1 || !source, language,
+        products, productGroupIds: source?.productGroupIds ?? [], history: editTrail(steps, assetId, TRAIL_LIMIT),
+      }, watch.signal)
       await watch.check()
       const drawn = await drawImage(userId, accountId, {
         ...revised,
         format,
         referenceImageId: kept.referenceImageId,
         example: kept.example,
-        productGroupId: kept.productGroupId,
+        productGroupIds,
         includeLogo: kept.includeLogo,
         siblingImage: null,
         edit: { image, instruction, change },
@@ -279,6 +316,7 @@ async function makeRevision(job: SlideEditJobRow, watch: Awaited<ReturnType<type
       newAssetId = await storeSlideImage(userId, accountId, drawn, format, kept.includeLogo)
       answered(await db().rpc('finish_slide_edit', { p_user_id: userId, p_id: job.id, p_replacement: {
         lease: job.lease, postId, oldAssetId: assetId, newAssetId, ...revised, ...kept,
+        productGroupId: productGroupIds[0] ?? null, productGroupIds,
       } }))
       newAssetId = null
       return drawn

@@ -33,7 +33,7 @@ describe('createContentPost', () => {
           {
             headline: 'Kopi pagi',
             scene: 'Botol di meja',
-            productGroupId: '00000000-0000-4000-8000-000000000099',
+            productGroupIds: ['00000000-0000-4000-8000-000000000099'],
             attachment: '',
           },
         ],
@@ -49,6 +49,7 @@ describe('createContentPost', () => {
         expect.objectContaining({
           reference_image_id: '00000000-0000-4000-8000-000000000001',
           product_group_id: '00000000-0000-4000-8000-000000000099',
+          product_group_ids: ['00000000-0000-4000-8000-000000000099'],
         }),
       ],
     })
@@ -59,7 +60,7 @@ describe('createContentPost', () => {
     const { query, calls } = queryMock({ data: 'post-1', error: null })
     vi.mocked(db).mockReturnValue(query as never)
     const path = 'user-1/lampiran/x.jpg'
-    const slide = (attachment: string) => ({ headline: 'Kopi', scene: 'Meja', productGroupId: null, attachment })
+    const slide = (attachment: string) => ({ headline: 'Kopi', scene: 'Meja', productGroupIds: [], attachment })
 
     await createContentPost(
       'user-1',

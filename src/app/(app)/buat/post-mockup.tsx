@@ -14,9 +14,11 @@ import {
   MessageCircle,
   PenLine,
   Plus,
+  Redo2,
   Send,
   Sparkles,
   Trash2,
+  Undo2,
 } from 'lucide-react'
 import Link from 'next/link'
 import type { ReactNode } from 'react'
@@ -28,7 +30,7 @@ import { GenerationProgress } from './generation-progress'
 import { SlideEditNote } from './slide-edit-note'
 import type { ImageFormat } from '@/lib/image-options'
 import type { PostMedia } from '@/lib/posts'
-import type { SlideEdit } from '@/lib/slide-edit-options'
+import type { SlideEdit, SlideVersions } from '@/lib/slide-edit-options'
 
 /** An AI slide whose image isn't in the post yet. */
 export interface SlideView {
@@ -81,6 +83,12 @@ interface PostMockupProps {
   onEditDesign?: (assetId: string) => void
   /** Opens ✨ Lapisan ajaib for an image slide; unset hides the button. */
   onMagicLayers?: (assetId: string) => void
+  /** The version before and after each AI-edited image, for Urungkan and Ulangi. */
+  versions?: Readonly<Record<string, SlideVersions>>
+  /** Puts another version in the image's place; unset hides Urungkan and Ulangi. */
+  onRestore?: (assetId: string, targetAssetId: string) => void
+  /** A version is being put back. */
+  restoring?: boolean
 }
 
 const ROUND_BUTTON =
@@ -100,8 +108,10 @@ export function PostMockup(props: PostMockupProps) {
   const current = items[active]
   const slots = items.length + (onAdd ? 1 : 0)
   const edit = current?.kind === 'image' ? props.edits.get(current.media.assetId) : undefined
-  const tools = current?.kind === 'image' && edit?.status !== 'active' && (props.onEditDesign || props.onMagicLayers)
-    ? <DesignTools assetId={current.media.assetId} onEditDesign={props.onEditDesign} onMagicLayers={props.onMagicLayers} />
+  const versions = current?.kind === 'image' && props.onRestore ? props.versions?.[current.media.assetId] : undefined
+  const tools = current?.kind === 'image' && edit?.status !== 'active' && (props.onEditDesign || props.onMagicLayers || versions)
+    ? <DesignTools assetId={current.media.assetId} onEditDesign={props.onEditDesign} onMagicLayers={props.onMagicLayers}
+        versions={versions} onRestore={props.onRestore} restoring={props.restoring ?? false} />
     : null
 
   return (
@@ -257,14 +267,28 @@ function Stage({ item, items, edits, remaking, running, onRetry, onDropSlide, on
 }
 
 /** Edit desain and Lapisan ajaib for the slide on show: a column beside the card, a row under it on phones. */
-function DesignTools({ assetId, onEditDesign, onMagicLayers }: {
+function DesignTools({ assetId, onEditDesign, onMagicLayers, versions, onRestore, restoring }: {
   assetId: string
   onEditDesign?: (assetId: string) => void
   onMagicLayers?: (assetId: string) => void
+  versions?: SlideVersions
+  onRestore?: (assetId: string, targetAssetId: string) => void
+  restoring: boolean
 }) {
   const t = useTranslations('editor.layerEditor')
+  const editText = useTranslations('editor.slideEdits')
+  const steps = [
+    { target: versions?.undo, label: editText('undo'), Icon: Undo2 },
+    { target: versions?.redo, label: editText('redo'), Icon: Redo2 },
+  ]
   return (
     <>
+      {onRestore && steps.map(({ target, label, Icon }) => target && (
+        <button key={label} type="button" disabled={restoring} onClick={() => onRestore(assetId, target)} aria-label={label} title={label}
+          className={`${SIDE_BUTTON} disabled:pointer-events-none disabled:opacity-50`}>
+          {restoring ? <LoaderCircle size={18} className="animate-spin" aria-hidden="true" /> : <Icon size={18} aria-hidden="true" />}
+        </button>
+      ))}
       {onEditDesign && (
         <button data-tour="edit-desain" type="button" onClick={() => onEditDesign(assetId)} aria-label={t('editDesign')} title={t('editDesign')} className={SIDE_BUTTON}>
           <PenLine size={18} aria-hidden="true" />

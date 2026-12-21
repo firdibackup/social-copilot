@@ -7,7 +7,7 @@ import { getConnectedAccountId, getConnection } from './connection'
 import type { ColorRole, ReferenceLabel, SlideRole } from './brand-options'
 import { DEFAULT_BODY_FONT, DEFAULT_HEADING_FONT, styleForBrand, type LayoutRole } from './design-styles'
 import { describeError } from './errors'
-import { HEADLINE_MAX_LENGTH, IMAGE_FORMATS, type ImageInput } from './image-options'
+import { HEADLINE_MAX_LENGTH, IMAGE_FORMATS, MAX_SLIDE_PRODUCTS, type ImageInput } from './image-options'
 import { generateImage, RouterApiError } from './nine-router'
 import { SlideImageError } from './slide-image'
 import { logoClearanceRule } from './logo-options'
@@ -111,6 +111,17 @@ const ROLE_NAMES: Record<ColorRole, string> = {
   aksen: 'accent',
   latar: 'background',
   teks: 'text',
+}
+
+/**
+ * Photos of more than one of the owner's products (three house types side by side): each keeps its own look. Without
+ * this the model blended them into one, or drew the others after the first.
+ */
+export function distinctProductsLine(images: PromptImage[]): string | null {
+  const named = images.flatMap((image, index) => (image.kind === 'product' ? [{ name: `image${index + 1}`, note: image.note ?? '' }] : []))
+  if (new Set(named.map((image) => image.note)).size < 2) return null
+  const list = named.map((image) => `${image.name}${image.note ? ` ("${image.note}")` : ''}`).join(', ')
+  return `${list} show different real subjects. Show each one exactly as its own photo shows it, where the scene places it; never merge them, swap their features, or draw a made-up one in place of any of them.`
 }
 
 function describeInputImage(image: PromptImage, index: number, context: ImageContext): string {
@@ -276,6 +287,8 @@ export function buildImagePrompt(
   lines.push(`Scene: ${input.scene}`)
   const context: ImageContext = { role, colors: (brand?.colors.length ?? 0) > 0 }
   lines.push(...images.map((image, index) => describeInputImage(image, index, context)))
+  const distinct = distinctProductsLine(images)
+  if (distinct) lines.push(distinct)
   // A design the owner chose for this post: it decides the look of the slide, whichever part it lends the layout to.
   const ruled = images.some(isChosenDesign)
   if (ruled) {
@@ -363,6 +376,7 @@ export function buildEditPrompt(
   const lines = [
     `Edit image1, an Instagram post image, ${IMAGE_FORMATS[input.format].aspect}. Return the whole edited image.`,
     ...images.map((image, index) => describeInputImage(image, index, context)),
+    ...[distinctProductsLine(images)].filter((line) => line !== null),
     `The owner asked for this change: "${instruction}". It wins over everything else here.`,
   ]
   if (change) lines.push(`In concrete terms: ${change}`)
@@ -408,7 +422,7 @@ interface PackedImages {
  */
 async function packImages(userId: string, accountId: string | null, input: ImageInput): Promise<PackedImages> {
   const packed: PackedImages = { images: [], described: [], skipped: [] }
-  const { edit, attachment, productGroupId } = input
+  const { edit, attachment, productGroupIds } = input
   const { siblingImage, referenceImageId, example } = edit ? { siblingImage: null, referenceImageId: null, example: null } : input
   const candidates: {
     kind: InputImageKind
@@ -424,8 +438,10 @@ async function packImages(userId: string, accountId: string | null, input: Image
       },
     })
   }
-  if (productGroupId) {
-    const products = accountId ? await loadProductImages(userId, accountId, productGroupId) : []
+  // One product gets two photos; several get one each, so all of them fit and none is left to be made up.
+  const perProduct = productGroupIds.length > 1 ? 1 : 2
+  for (const groupId of productGroupIds.slice(0, MAX_SLIDE_PRODUCTS)) {
+    const products = accountId ? await loadProductImages(userId, accountId, groupId, perProduct) : []
     for (const product of products) {
       candidates.push({ kind: 'product', load: async () => ({ dataUrl: product.dataUrl, note: product.title }) })
     }

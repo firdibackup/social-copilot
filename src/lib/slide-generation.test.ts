@@ -49,7 +49,7 @@ const claimed = (attemptCount: number): ClaimedSlide => ({
     role: 'cover',
     referenceImageId: null,
     example: null,
-    productGroupId: null,
+    productGroupIds: [],
     includeLogo: false,
     attachmentPath: null,
     attachmentNote: '',

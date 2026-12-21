@@ -49,7 +49,7 @@ const INPUT: ImageInput = {
   format: '4:5',
   referenceImageId: null,
   example: null,
-  productGroupId: null,
+  productGroupIds: [],
   includeLogo: false,
   siblingImage: null,
   edit: null,
@@ -389,7 +389,7 @@ describe('drawImage', () => {
 
     const drawn = await drawImage(USER, ACCOUNT, {
       ...INPUT,
-      productGroupId: '00000000-0000-4000-8000-000000000099',
+      productGroupIds: ['00000000-0000-4000-8000-000000000099'],
       referenceImageId: REFERENCE_IMAGE_ID,
     })
 
@@ -520,7 +520,7 @@ describe('drawImage', () => {
       ...INPUT,
       edit: { image, instruction: 'pakai foto ini', change: '' },
       attachment: { dataUrl: attached, note: 'pakai foto ini' },
-      productGroupId: '00000000-0000-4000-8000-000000000099',
+      productGroupIds: ['00000000-0000-4000-8000-000000000099'],
       example: 'bento-produk',
     })
 
@@ -574,14 +574,30 @@ describe('drawImage', () => {
   it("uses the given account's brand and products, not the connected one", async () => {
     const productGroupId = '00000000-0000-4000-8000-000000000099'
 
-    await drawImage(USER, 'ig-queued', { ...INPUT, productGroupId, includeLogo: true })
+    await drawImage(USER, 'ig-queued', { ...INPUT, productGroupIds: [productGroupId], includeLogo: true })
 
     expect(getBrandVisual).toHaveBeenCalledWith(USER, 'ig-queued')
-    expect(loadProductImages).toHaveBeenCalledWith(USER, 'ig-queued', productGroupId)
+    expect(loadProductImages).toHaveBeenCalledWith(USER, 'ig-queued', productGroupId, 2)
+  })
+
+  it('sends one photo of each product a slide shows and tells the model not to merge them', async () => {
+    const grand = dataUrl('G', 100)
+    const hiro = dataUrl('H', 100)
+    vi.mocked(loadProductImages)
+      .mockResolvedValueOnce([{ dataUrl: grand, title: 'Rumah Grand' }])
+      .mockResolvedValueOnce([{ dataUrl: hiro, title: 'Rumah Hiro' }])
+    const ids = ['00000000-0000-4000-8000-000000000091', '00000000-0000-4000-8000-000000000092']
+
+    const drawn = await drawImage(USER, ACCOUNT, { ...INPUT, productGroupIds: ids })
+
+    expect(loadProductImages).toHaveBeenNthCalledWith(1, USER, ACCOUNT, ids[0], 1)
+    expect(loadProductImages).toHaveBeenNthCalledWith(2, USER, ACCOUNT, ids[1], 1)
+    expect(vi.mocked(generateImage).mock.calls[0][0].images).toEqual([grand, hiro])
+    expect(drawn.prompt).toContain('image1 ("Rumah Grand"), image2 ("Rumah Hiro") show different real subjects')
   })
 
   it('draws an old post without an account without any brand', async () => {
-    const drawn = await drawImage(USER, null, { ...INPUT, productGroupId: '00000000-0000-4000-8000-000000000099', includeLogo: true })
+    const drawn = await drawImage(USER, null, { ...INPUT, productGroupIds: ['00000000-0000-4000-8000-000000000099'], includeLogo: true })
 
     expect(getBrandVisual).not.toHaveBeenCalled()
     expect(loadProductImages).not.toHaveBeenCalled()

@@ -18,6 +18,8 @@ export const isImageFormat = (value: unknown): value is ImageFormat =>
   typeof value === 'string' && Object.hasOwn(IMAGE_FORMATS, value)
 
 export const MAX_SLIDES = 10
+/** How many of the owner's products one slide shows from their photos, e.g. three house types side by side. */
+export const MAX_SLIDE_PRODUCTS = 3
 export const SCENE_MAX_LENGTH = 1000
 /** Room for an inner slide's subheading and two or three complete sentences. */
 export const HEADLINE_MAX_LENGTH = 300
@@ -51,8 +53,8 @@ export interface ImageInput extends Slide {
    * a file imported from assets/contoh-desain for a slide planned before the import.
    */
   example: string | null
-  /** Product identity to preserve, separate from the design reference. */
-  productGroupId: string | null
+  /** The owner's real products, places or people the slide shows (at most MAX_SLIDE_PRODUCTS), main one first. */
+  productGroupIds: string[]
   includeLogo: boolean
   /**
    * Another inner slide as a data URL, so inner slides keep one look; sent only when the slide has no reference or

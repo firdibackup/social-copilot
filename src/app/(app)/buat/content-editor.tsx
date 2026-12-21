@@ -37,7 +37,7 @@ import { IMAGE_FORMATS, isImageFormat, type ImageFormat } from '@/lib/image-opti
 import { isEditable } from '@/lib/post-status'
 import type { Post, PostMedia } from '@/lib/posts'
 import { scriptHeadline, splitScriptText } from '@/lib/script-options'
-import type { SlideEdit } from '@/lib/slide-edit-options'
+import type { SlideEdit, SlideVersions } from '@/lib/slide-edit-options'
 import { brandTint } from '@/lib/template-brand'
 import { AUTO_SLIDES, BOOST_TEMPLATE, type IdeaShape } from '@/lib/template-pick'
 import { BoostSourceLink, BoostStory } from './boost-story'
@@ -50,6 +50,7 @@ import {
   editCaptionAction,
   dismissSlideEditAction,
   editSlideAction,
+  restoreSlideVersionAction,
   retrySlideAction,
   retrySlideEditAction,
   retryContentJobAction,
@@ -108,6 +109,8 @@ interface ContentEditorProps {
   slides: SlideView[]
   /** The post's revisions: running, failed and not yet dealt with, or just finished. */
   edits: SlideEdit[]
+  /** Urungkan and Ulangi of each AI-edited image, by its asset id. */
+  versions: Readonly<Record<string, SlideVersions>>
   /** The idea a new post starts from (`?ide=`). */
   idea: Idea | null
   job: ContentJob | null
@@ -170,6 +173,7 @@ export function ContentEditor({
   post,
   slides,
   edits,
+  versions,
   idea,
   job,
   account,
@@ -470,6 +474,22 @@ export function ContentEditor({
     if (error === null) return
     router.refresh()
     if (!storageFull(error)) setNotice({ tone: 'error', text: error })
+  }
+
+  const [restoring, setRestoring] = useState(false)
+  /** Urungkan or Ulangi: puts the slide's other AI version back in its place, free and at once. */
+  async function restoreVersion(postId: string, assetId: string, targetAssetId: string) {
+    if (restoring) return
+    setNotice(null)
+    setRestoring(true)
+    try {
+      if (!(await flush())) return
+      const error = await restoreSlideVersionAction({ postId, assetId, targetAssetId }).catch(() => FAILED)
+      if (error) setNotice({ tone: 'error', text: error })
+      router.refresh()
+    } finally {
+      setRestoring(false)
+    }
   }
 
   async function dismissEdit(id: string) {
@@ -1153,6 +1173,10 @@ export function ContentEditor({
             maxSlides={MAX_MEDIA}
             onEditDesign={post && !locked && busy === null ? (assetId) => void openLayerEditor(assetId) : undefined}
             onMagicLayers={post && !locked && busy === null ? (assetId) => void startMagic(assetId) : undefined}
+            versions={versions}
+            onRestore={post && !locked && !editing && busy === null && !mediaUnsaved
+              ? (assetId, targetAssetId) => void restoreVersion(post.id, assetId, targetAssetId) : undefined}
+            restoring={restoring}
             cover={!post && templateMode && design.slug !== AUTO_TEMPLATE && !draft.writing && job?.kind !== 'content' ? (
               <TemplateCover key={template.slug} doc={brandedPreview(template, templateBrand)} name={template.name[locale === 'en' ? 'en' : 'id']}
                 onRemove={() => setDesign({ slug: AUTO_TEMPLATE })} />

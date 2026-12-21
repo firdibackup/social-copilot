@@ -223,8 +223,8 @@ describe('parseContentPlan', () => {
       title: 'Seduh kopi di rumah',
       caption: 'Pagi lebih enak dengan kopi buatan sendiri.\n\n#kopi',
       slides: [
-        { headline: '3 langkah seduh', scene: 'Meja kayu dengan V60', productGroupId: null, attachment: '' },
-        { headline: 'Selamat mencoba', scene: 'Cangkir kopi di jendela', productGroupId: null, attachment: '' },
+        { headline: '3 langkah seduh', scene: 'Meja kayu dengan V60', productGroupIds: [], attachment: '' },
+        { headline: 'Selamat mencoba', scene: 'Cangkir kopi di jendela', productGroupIds: [], attachment: '' },
       ],
     })
   })
@@ -235,13 +235,28 @@ describe('parseContentPlan', () => {
       caption: 'Halo',
       slides: [{ headline: 'Kopi', scene: 'Botol di meja', productGroupId: product.id }],
     })
-    expect(parseContentPlan(answer, 1, [product]).slides[0].productGroupId).toBe(product.id)
+    expect(parseContentPlan(answer, 1, [product]).slides[0].productGroupIds).toEqual([product.id])
     expect(() => parseContentPlan(answer, 1)).toThrow(AiOutputError)
+  })
+
+  it('keeps every product a slide shows, main first, without repeats and at most three', () => {
+    const products = ['91', '92', '93', '94'].map((n) => ({ id: `00000000-0000-4000-8000-0000000000${n}`, title: `Rumah ${n}`, description: '' }))
+    const [a, b, c, d] = products.map((product) => product.id)
+    const answer = JSON.stringify({
+      caption: 'Halo',
+      slides: [
+        { headline: 'Tiga tipe', scene: 'Rumah 92 di kiri, Rumah 91 di tengah', productGroupIds: [b, a, b, c, d] },
+        { headline: 'Tanpa produk', scene: 'Kafe', productGroupIds: [] },
+      ],
+    })
+    expect(parseContentPlan(answer, 2, products).slides.map((slide) => slide.productGroupIds)).toEqual([[b, a, c], []])
+    const invented = JSON.stringify({ caption: 'Halo', slides: [{ headline: 'X', scene: 'Y', productGroupIds: [a, '00000000-0000-4000-8000-000000000000'] }] })
+    expect(() => parseContentPlan(invented, 1, products)).toThrow(AiOutputError)
   })
 
   it('keeps only as many slides as were paid for', () => {
     expect(parseContentPlan(PLAN_ANSWER, 1).slides).toEqual([
-      { headline: '3 langkah seduh', scene: 'Meja kayu dengan V60', productGroupId: null, attachment: '' },
+      { headline: '3 langkah seduh', scene: 'Meja kayu dengan V60', productGroupIds: [], attachment: '' },
     ])
   })
 
@@ -251,7 +266,7 @@ describe('parseContentPlan', () => {
       slides: [{ headline: 'Tanpa adegan', scene: ' ' }, 'teks', { headline: '', scene: 'Kafe' }],
     })
 
-    expect(parseContentPlan(answer, 1).slides).toEqual([{ headline: '', scene: 'Kafe', productGroupId: null, attachment: '' }])
+    expect(parseContentPlan(answer, 1).slides).toEqual([{ headline: '', scene: 'Kafe', productGroupIds: [], attachment: '' }])
   })
 
   const CTA_SLIDE = { headline: 'Ayo', scene: 'Kafe' }
@@ -937,8 +952,27 @@ describe('requests', () => {
         headline: 'Malam',
         scene: 'Kafe malam',
         change: 'Make it night.',
+        productGroupIds: [],
       })
       expect(database.inserted).toEqual([])
+    })
+
+    it("keeps the slide's products and earlier asks, and takes only products from the owner's list", async () => {
+      const products = [
+        { id: '00000000-0000-4000-8000-000000000091', title: 'Rumah Grand', description: '' },
+        { id: '00000000-0000-4000-8000-000000000092', title: 'Rumah Hiro', description: '' },
+      ]
+      const [grand, hiro] = products.map((product) => product.id)
+      const options = { products, productGroupIds: [grand], history: ['tambah rumah Hiro di kanan'] }
+      const user = String(buildSlideRevisionMessages({ headline: '', scene: 'Grand di kiri' }, 'buat sejajar', options)[1].content)
+      expect(user).toContain('tambah rumah Hiro di kanan')
+      expect(user).toContain(`productGroupIds sekarang: ["${grand}"] (Rumah Grand)`)
+      expect(user).toContain('Pertahankan setiap subjek, nama produk, letak, dan detail yang tidak disentuh')
+
+      vi.mocked(chatCompletion).mockResolvedValueOnce(JSON.stringify({ headline: '', scene: 'Grand dan Hiro sejajar', change: 'Line them up.', productGroupIds: [grand, hiro] }))
+      expect((await reviseSlide({ headline: '', scene: 'Grand di kiri' }, 'buat sejajar', options)).productGroupIds).toEqual([grand, hiro])
+      vi.mocked(chatCompletion).mockResolvedValueOnce(JSON.stringify({ headline: '', scene: 'Sejajar', change: 'Line up.', productGroupIds: ['00000000-0000-4000-8000-000000000000'] }))
+      expect((await reviseSlide({ headline: '', scene: 'Grand di kiri' }, 'buat sejajar', options)).productGroupIds).toEqual([grand])
     })
   })
 })
