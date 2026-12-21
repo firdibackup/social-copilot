@@ -3,14 +3,14 @@
 import { getTranslations } from 'next-intl/server'
 import { getUserLocale, type Locale } from '@/i18n/locale'
 import { refresh } from 'next/cache'
-import { aiErrorMessage, remainingCredits } from '@/lib/ai'
+import { aiErrorMessage, remainingCredits, trialCredits } from '@/lib/ai'
 import { getPlan } from '@/lib/app-settings'
 import { getBillingCatalog } from '@/lib/billing-catalog'
 import { listProductGroups } from '@/lib/assets'
 import { listReferenceOptions } from '@/lib/brand'
 import { parseRuleInput } from '@/lib/auto-dm-rules'
 import { requireAccount } from '@/lib/auth'
-import { formatCreditShare } from '@/lib/billing-options'
+import { formatCreditShare, TRIAL_MAX_SLIDES, trialLimitMessage } from '@/lib/billing-options'
 import { bulkContentRequest } from '@/lib/bulk-content'
 import { deleteSession, discardScript, getMessage, getSession, resolveConfirmation, updateBulkCard } from '@/lib/chat'
 import {
@@ -19,6 +19,7 @@ import {
   bulkItemCost,
   parseBulkSettings,
   parseDesignRules,
+  templateSlides,
   type BulkSettings,
   type BulkItem,
   type BulkPlanItem,
@@ -28,6 +29,7 @@ import { isProvisionalAccount } from '@/lib/connection'
 import { enqueueContentJob, getContentJobByKey } from '@/lib/content-jobs'
 import { AUTO_PRODUCT, AUTO_REFERENCE } from '@/lib/content-options'
 import { isPackReference } from '@/lib/template-options'
+import { parseTemplateRequest } from '@/lib/template-job-options'
 import { getDensityDefault } from '@/lib/density'
 import { describeError } from '@/lib/errors'
 import { deleteAccountIdea, ensureIdea, getAccountIdea } from '@/lib/ideas'
@@ -146,9 +148,31 @@ async function loadBulkCard(userId: string, accountId: string, sessionId: unknow
 async function queueBulkItem(userId: string, accountId: string, item: BulkPlanItem, settings: BulkSettings, locale: Locale): Promise<BulkItem> {
   const t = await getTranslations('mimo.actions')
   const { density, productGroupId } = settings
-  const referenceId = settings.referenceId === undefined ? AUTO_REFERENCE : settings.referenceId
+  const referenceId = item.design?.mode === 'ai' ? item.design.referenceId : settings.referenceId === undefined ? AUTO_REFERENCE : settings.referenceId
   const existing = await getContentJobByKey(userId, accountId, item.key)
   if (existing) return { postId: existing.post_id, ideaId: existing.idea_id ?? item.key, title: item.title }
+
+  // Template Carousely, as in Buat: the worker writes a new topic's script from the plan, then fills the set.
+  if (item.design?.mode === 'template') {
+    const { slug, original, pickedBy } = item.design
+    const template = parseTemplateRequest({ slug, original, aiPhotos: true, pickedBy })
+    if (!template) throw new ContentError(t('templateMissing'))
+    const idea = item.ideaId ? await getAccountIdea(userId, accountId, item.ideaId) : null
+    if (item.ideaId && !idea) throw new ContentError(t('ideaMissing'))
+    const ideaId = idea?.id ?? item.key
+    if (!idea) await ensureIdea(userId, accountId, ideaId, { title: item.title, pillarId: item.pillarId })
+    try {
+      const postId = await enqueueContentJob(userId, accountId, item.key, ideaId, 'content', {
+        template,
+        density,
+        ...(item.scripted && idea?.script ? { script: idea.script } : { brief: bulkBrief({ ...item, slides: templateSlides(item) }) }),
+      }, locale)
+      return { postId, ideaId, title: idea?.title ?? item.title }
+    } catch (error) {
+      if (!idea) await deleteAccountIdea(userId, accountId, ideaId).catch(() => undefined)
+      throw error
+    }
+  }
 
   if (item.scripted && item.ideaId) {
     const idea = await getAccountIdea(userId, accountId, item.ideaId)
@@ -220,16 +244,32 @@ export async function startBulkAction(sessionId: string, messageId: string, bulk
           return t('productMissing')
         }
       }
-      if (settings.referenceId && settings.referenceId !== AUTO_REFERENCE && !isPackReference(settings.referenceId)) {
-        const references = await listReferenceOptions(userId, accountId)
-        if (!references.some((reference) => reference.id === settings!.referenceId)) return t('referenceMissing')
+      // The Acuan of the settings (older cards) and of each post: a group must still be the account's.
+      const groups = [settings.referenceId, ...plan.map((item) => item.design?.mode === 'ai' ? item.design.referenceId : null)]
+        .filter((id): id is string => Boolean(id) && id !== AUTO_REFERENCE && !isPackReference(id))
+      if (groups.length > 0) {
+        const references = new Set((await listReferenceOptions(userId, accountId)).map((reference) => reference.id))
+        if (!groups.every((id) => references.has(id))) return t('referenceMissing')
       }
+      if (plan.some((item) => item.design?.mode === 'template' && !parseTemplateRequest({ ...item.design, aiPhotos: true }))) return t('templateMissing')
 
-      const [{ remaining, period }, billing] = await Promise.all([remainingCredits(userId), getBillingCatalog()])
-      const { credits } = period?.plan ?? await getPlan()
-      const total = plan.reduce((sum, item) => sum + bulkItemCost(item, billing.catalog.rates), 0)
-      if (total > remaining) {
-        return t('quota', { needed: formatCreditShare(total, credits, locale), remaining: formatCreditShare(remaining, credits, locale) })
+      // The trial pays in free carousels, which the worker reserves as each post is made; the plan only has to fit them.
+      const trial = await trialCredits(userId)
+      if (trial !== null) {
+        if (trial < 1) return trialLimitMessage(locale)
+        if (plan.length > trial) return t('trialCount', { count: trial })
+        if (plan.some((item) => item.scripted && item.design?.mode !== 'template' && item.slides > TRIAL_MAX_SLIDES)) {
+          return t('trialSlides', { count: TRIAL_MAX_SLIDES })
+        }
+        // As in Buat: a free carousel has at most TRIAL_MAX_SLIDES slides, so a new topic's script is asked for no more.
+        plan = plan.map((item) => item.scripted || item.design?.mode === 'template' ? item : { ...item, slides: Math.min(item.slides, TRIAL_MAX_SLIDES) })
+      } else {
+        const [{ remaining, period }, billing] = await Promise.all([remainingCredits(userId), getBillingCatalog()])
+        const { credits } = period?.plan ?? await getPlan()
+        const total = plan.reduce((sum, item) => sum + bulkItemCost(item, billing.catalog.rates), 0)
+        if (total > remaining) {
+          return t('quota', { needed: formatCreditShare(total, credits, locale), remaining: formatCreditShare(remaining, credits, locale) })
+        }
       }
       const moved = await updateBulkCard(userId, accountId, message.id, card.id, 'proposed', { state: 'starting', plan, settings })
       if (moved === 'not_found') return t('notFound')

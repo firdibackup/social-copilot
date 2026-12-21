@@ -188,6 +188,7 @@
     "failedSlides": "{count, plural, one {# slide failed} other {# slides failed}}. Retry in Create.",
     "contentNumber": "post {number}",
     "quotaShare": "≈ {share} of quota",
+    "trialTotal": "Uses {count} of {left} free posts",
     "stages": {
       "writing": "Writing script…",
       "review": "Script ready, continue in Create",
@@ -345,7 +346,10 @@
     "productMissing": "Product not found or has no active photos. Choose a product again.",
     "conversationMissing": "Conversation not found.",
     "deleteFailed": "Couldn't delete the conversation. Try again.",
-    "quota": "Not enough AI quota: this plan needs ≈ {needed} of your quota, with ≈ {remaining} left. Reduce the number of posts or renew on the Subscription page."
+    "quota": "Not enough AI quota: this plan needs ≈ {needed} of your quota, with ≈ {remaining} left. Reduce the number of posts or renew on the Subscription page.",
+    "trialCount": "You have {count} free posts left. Remove some posts from the plan, or subscribe to make more.",
+    "trialSlides": "Free posts have at most {count} slides. Shorten the saved script in Create, or subscribe for more.",
+    "templateMissing": "Template not found. Choose the design again."
   },
   "scheduleActions": {
     "select": "Select 1–20 posts to schedule.",

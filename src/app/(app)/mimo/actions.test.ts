@@ -7,12 +7,12 @@ vi.mock('next-intl/server', async () => {
 })
 vi.mock('@/i18n/locale', () => ({ getUserLocale: async () => 'id' }))
 
-import { remainingCredits } from '@/lib/ai'
+import { remainingCredits, trialCredits } from '@/lib/ai'
 import { DEFAULT_CATALOG } from '@/lib/billing-catalog-options'
 vi.mock('@/lib/billing-catalog', () => ({ getBillingCatalog: vi.fn(async () => ({ version: 1, catalog: DEFAULT_CATALOG })) }))
 import { listProductGroups } from '@/lib/assets'
 import { requireAccount } from '@/lib/auth'
-import { contentCost, TASK_CREDITS } from '@/lib/billing-options'
+import { contentCost, TASK_CREDITS, trialLimitMessage } from '@/lib/billing-options'
 import { getMessage, getSession, updateBulkCard } from '@/lib/chat'
 import type { BulkPlanItem, ChatPart } from '@/lib/chat-options'
 import { enqueueContentJob, getContentJobByKey, type ContentJob } from '@/lib/content-jobs'
@@ -21,7 +21,7 @@ import { instagramLoginMessage } from '@/lib/instagram-login'
 import { cancelBulkAction, saveIdeasAction, startBulkAction } from './actions'
 
 vi.mock('@/lib/auth', () => ({ requireAccount: vi.fn(async () => ({ userId: USER, accountId: ACCOUNT })) }))
-vi.mock('@/lib/ai', () => ({ remainingCredits: vi.fn(), aiErrorMessage: () => 'AI gagal.' }))
+vi.mock('@/lib/ai', () => ({ remainingCredits: vi.fn(), trialCredits: vi.fn(), aiErrorMessage: () => 'AI gagal.' }))
 vi.mock('@/lib/app-settings', () => ({ getPlan: vi.fn(async () => ({ credits: 10_000 })) }))
 vi.mock('@/lib/density', () => ({ getDensityDefault: vi.fn(async () => 'ringkas') }))
 vi.mock('@/lib/assets', () => ({ listProductGroups: vi.fn() }))
@@ -89,6 +89,7 @@ describe('startBulkAction', () => {
     vi.mocked(getSession).mockReset().mockResolvedValue({ id: SESSION } as never)
     card()
     vi.mocked(remainingCredits).mockReset().mockResolvedValue({ remaining: 10_000 } as never)
+    vi.mocked(trialCredits).mockReset().mockResolvedValue(null)
     vi.mocked(updateBulkCard).mockReset().mockResolvedValue('ok')
     vi.mocked(getContentJobByKey).mockReset().mockResolvedValue(null)
     vi.mocked(getAccountIdea).mockReset().mockResolvedValue({ id: SAVED, title: 'Tersimpan', pillarId: null, script: SCRIPT })
@@ -111,7 +112,7 @@ describe('startBulkAction', () => {
     expect(await startBulkAction(SESSION, MESSAGE, BULK, edits(plan))).toBeNull()
 
     expect(updateBulkCard).toHaveBeenNthCalledWith(1, USER, ACCOUNT, MESSAGE, BULK, 'proposed', {
-      state: 'starting', plan, settings: { density: 'ringkas', productGroupId: 'auto' },
+      state: 'starting', plan, settings: { density: 'ringkas', productGroupId: 'auto', referenceId: 'auto' },
     })
     expect(ensureIdea).toHaveBeenCalledWith(USER, ACCOUNT, KEY_A, { title: 'Judul baru', pillarId: 'p-promo' })
     expect(enqueueContentJob).toHaveBeenNthCalledWith(1, USER, ACCOUNT, KEY_A, KEY_A, 'script', {
@@ -144,12 +145,54 @@ describe('startBulkAction', () => {
     expect(enqueueContentJob).not.toHaveBeenCalled()
   })
 
+  it('lets the free trial start a plan that fits its free carousels, each new script at most 5 slides', async () => {
+    // remainingCredits throws for an owner without a paid period: the trial is counted in free carousels instead.
+    vi.mocked(remainingCredits).mockRejectedValue(new Error('no period'))
+    vi.mocked(trialCredits).mockResolvedValue(3)
+    const plan = [item(KEY_A, { slides: 8 }), PLAN[2]]
+    card({ plan })
+
+    expect(await startBulkAction(SESSION, MESSAGE, BULK, edits(plan))).toBeNull()
+    expect(remainingCredits).not.toHaveBeenCalled()
+    expect(enqueueContentJob).toHaveBeenNthCalledWith(1, USER, ACCOUNT, KEY_A, KEY_A, 'script', expect.objectContaining({
+      brief: expect.stringContaining('Tulis tepat 5 slide.'),
+      auto: { request: expect.objectContaining({ slides: 5 }) },
+    }), 'id')
+    expect(enqueueContentJob).toHaveBeenCalledTimes(2)
+  })
+
+  it.each([
+    [0, trialLimitMessage('id')],
+    [1, 'Konten gratismu tinggal 1. Hapus beberapa konten dari rencana, atau berlangganan untuk membuat lebih banyak.'],
+  ])('with %i free carousels left, refuses a plan of two before anything is queued', async (left, message) => {
+    vi.mocked(trialCredits).mockResolvedValue(left)
+    expect(await startBulkAction(SESSION, MESSAGE, BULK, edits([PLAN[0], PLAN[1]]))).toBe(message)
+    expect(updateBulkCard).not.toHaveBeenCalled()
+    expect(enqueueContentJob).not.toHaveBeenCalled()
+  })
+
+  it('makes each post in the design picked for it: a Template Carousely set, or Desain AI with its Acuan', async () => {
+    const template = { mode: 'template' as const, slug: 'kabar-terkini', original: false, pickedBy: 'ai' as const }
+    const plan = [{ ...PLAN[0], design: template }, { ...PLAN[1], design: { mode: 'ai' as const, referenceId: null } }]
+
+    expect(await startBulkAction(SESSION, MESSAGE, BULK, plan.map(({ key, title, angle, design }) => ({ key, title, angle, design })))).toBeNull()
+    expect(ensureIdea).toHaveBeenCalledWith(USER, ACCOUNT, KEY_A, { title: PLAN[0].title, pillarId: 'p-promo' })
+    expect(enqueueContentJob).toHaveBeenNthCalledWith(1, USER, ACCOUNT, KEY_A, KEY_A, 'content', {
+      template: { slug: 'kabar-terkini', original: false, aiPhotos: true, pickedBy: 'ai' },
+      density: 'ringkas',
+      brief: expect.stringContaining('Tulis tepat 3 slide.'),
+    }, 'id')
+    expect(enqueueContentJob).toHaveBeenNthCalledWith(2, USER, ACCOUNT, KEY_B, KEY_B, 'script', expect.objectContaining({
+      auto: { request: expect.objectContaining({ referenceId: null }) },
+    }), 'id')
+  })
+
   it.each(['auto', null, SAVED])('saves shared choices and forwards product %s to both new and saved scripts', async (productGroupId) => {
     vi.mocked(listProductGroups).mockResolvedValue([{ id: SAVED, title: 'Kopi', description: '', imageCount: 1 }])
     const settings = { density: 'padat', productGroupId }
     expect(await startBulkAction(SESSION, MESSAGE, BULK, edits(PLAN), settings)).toBeNull()
     expect(updateBulkCard).toHaveBeenNthCalledWith(1, USER, ACCOUNT, MESSAGE, BULK, 'proposed', {
-      state: 'starting', plan: PLAN, settings,
+      state: 'starting', plan: PLAN, settings: { ...settings, referenceId: 'auto' },
     })
     expect(enqueueContentJob).toHaveBeenNthCalledWith(1, USER, ACCOUNT, KEY_A, KEY_A, 'script', expect.objectContaining({
       density: 'padat', auto: { request: expect.objectContaining(settings) },
