@@ -9,6 +9,7 @@ import { LocaleToggle } from '@/components/locale-toggle'
 import { InstagramStatus } from '@/components/instagram-status'
 import { ThreadsStatus } from '@/components/threads-status'
 import { MobileNav } from '@/components/mobile-nav'
+import { WelcomeVideo } from '@/components/welcome-video'
 import { ProductTour } from '@/components/product-tour'
 import { TourMenu } from '@/components/tour-menu'
 import { resolveLocale } from '@/i18n/locale-config'
@@ -119,14 +120,14 @@ async function AdminNav() {
 
 /**
  * The tours, remembered per account: a new sign-up on a shared browser still gets the app tour, which ends at
- * connecting Instagram while it isn't (a placeholder account counts as not connected).
+ * connecting Instagram while it isn't (a placeholder account counts as not connected). The welcome video comes first.
  */
 async function Tour() {
   const user = await currentUser()
   if (!user) return null
   const connection = await getConnection(user.id).catch(() => null)
   const instagramConnected = Boolean(connection && !connection.provisional)
-  return <IntlMessages namespaces={['common', 'guide']}><ProductTour userId={user.id} instagramConnected={instagramConnected} /></IntlMessages>
+  return <IntlMessages namespaces={['common', 'guide']}><WelcomeVideo userId={user.id} /><ProductTour userId={user.id} instagramConnected={instagramConnected} /></IntlMessages>
 }
 
 /** The header's tour menu (top right), one tour per tutorial in the guide. */

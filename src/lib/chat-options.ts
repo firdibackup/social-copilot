@@ -11,7 +11,7 @@ import type { ContentStrategy } from './strategy-options'
 import type { ScheduleRef } from './chat-schedule-options'
 import type { AutoDmRuleInput } from './auto-dm-rules'
 import type { ScriptSlide } from './script-check'
-import { contentCost, TASK_CREDITS } from './billing-options'
+import { aiTemplateCost, contentCost, TASK_CREDITS } from './billing-options'
 import type { BillingCatalog } from './billing-catalog-options'
 import { AUTO_PRODUCT, AUTO_REFERENCE, BRAND_TEXT_LIMITS, isPackReference, truncate } from './content-basics'
 
@@ -19,6 +19,7 @@ const DESIGN_RULES_MAX_LENGTH = BRAND_TEXT_LIMITS.designRules
 import { wibDateKey } from './format'
 import { isTextDensity, type TextDensity } from './density-options'
 import { isUuid } from './params'
+import { AUTO_SLIDES } from './template-pick'
 
 /**
  * Mimo costs no credits; these cap it per WIB day through the atomic `sigap_daily_usage` counter. A script it
@@ -181,7 +182,36 @@ export interface BulkPlanItem {
   scripted: boolean
   slides: number
   points: string[]
+  /** How this post is designed, as the card's Desain panel chose it when approved; absent on older cards (BulkSettings.referenceId). */
+  design?: BulkDesign
 }
+
+/**
+ * One post's design, as Buat's Desain panel picks it: Desain AI following one Acuan of the pool (a group, a pack,
+ * AUTO_REFERENCE, or null for none), or a Template Carousely set filled by the worker.
+ */
+export type BulkDesign =
+  | { mode: 'ai'; referenceId: string | null }
+  | { mode: 'template'; slug: string; original: boolean; pickedBy: 'ai' | 'user' }
+
+/** The design sent with one edit; null when it isn't one. Whether the group or set exists is checked by the action. Pure. */
+export function parseBulkDesign(value: unknown): BulkDesign | null {
+  if (typeof value !== 'object' || value === null) return null
+  const { mode, referenceId, slug, original, pickedBy } = value as Record<string, unknown>
+  if (mode === 'ai') {
+    return referenceId === null || referenceId === AUTO_REFERENCE || isUuid(referenceId) || isPackReference(referenceId)
+      ? { mode, referenceId }
+      : null
+  }
+  if (mode === 'template' && typeof slug === 'string' && slug.length > 0 && slug.length <= 80 && typeof original === 'boolean' && (pickedBy === 'ai' || pickedBy === 'user')) {
+    return { mode, slug, original, pickedBy }
+  }
+  return null
+}
+
+/** The slides a template post's new script is asked for: the worker's writer keeps it within AUTO_SLIDES. Pure. */
+export const templateSlides = (item: Pick<BulkPlanItem, 'scripted' | 'slides'>) =>
+  item.scripted ? item.slides : Math.min(Math.max(item.slides, AUTO_SLIDES.min), AUTO_SLIDES.max)
 
 /** proposed → (Setuju) starting → started, or proposed → cancelled. Nothing is charged before `starting`. */
 export type BulkState = 'proposed' | 'starting' | 'started' | 'cancelled'
@@ -207,14 +237,18 @@ export function parseBulkSettings(value: unknown, locale: Locale = 'id'): { sett
 }
 
 /** What one planned post costs at most: its script (unless it has one) and its images. Pure. */
-export const bulkItemCost = (item: Pick<BulkPlanItem, 'scripted' | 'slides'>, rates?: BillingCatalog['rates']) =>
-  (item.scripted ? 0 : (rates ?? TASK_CREDITS).content_script) + contentCost(item.slides, rates)
+export const bulkItemCost = (item: Pick<BulkPlanItem, 'scripted' | 'slides' | 'design'>, rates?: BillingCatalog['rates']) =>
+  item.design?.mode === 'template'
+    // A template post costs half a Desain AI post, its script included (aiTemplateCost).
+    ? aiTemplateCost(templateSlides(item), rates)
+    : (item.scripted ? 0 : (rates ?? TASK_CREDITS).content_script) + contentCost(item.slides, rates)
 
 /** The owner's changes on the plan card: which posts stay, in order, with their title and angle. */
 export interface BulkEdit {
   key: string
   title: string
   angle: string
+  design?: BulkDesign
 }
 
 /**
@@ -229,7 +263,7 @@ export function applyBulkEdits(plan: BulkPlanItem[], edits: unknown, locale: Loc
   const result: BulkPlanItem[] = []
   for (const edit of edits) {
     if (typeof edit !== 'object' || edit === null) return { error: t('invalidPlan') }
-    const { key, title, angle } = edit as Record<string, unknown>
+    const { key, title, angle, design } = edit as Record<string, unknown>
     const item = typeof key === 'string' ? byKey.get(key) : undefined
     if (!item || seen.has(item.key)) return { error: t('invalidPlan') }
     seen.add(item.key)
@@ -238,7 +272,9 @@ export function applyBulkEdits(plan: BulkPlanItem[], edits: unknown, locale: Loc
     if (nextTitle.length > BULK_TITLE_MAX_LENGTH) return { error: t('titleLength', { count: BULK_TITLE_MAX_LENGTH }) }
     const nextAngle = item.scripted ? item.angle : typeof angle === 'string' ? angle.replace(/\r\n/g, '\n').trim() : ''
     if (nextAngle.length > BULK_ANGLE_MAX_LENGTH) return { error: t('angleLength', { count: BULK_ANGLE_MAX_LENGTH }) }
-    result.push({ ...item, title: nextTitle, angle: nextAngle })
+    const nextDesign = design === undefined ? undefined : parseBulkDesign(design)
+    if (nextDesign === null) return { error: t('referenceMissing') }
+    result.push({ ...item, title: nextTitle, angle: nextAngle, ...(nextDesign ? { design: nextDesign } : {}) })
   }
   if (result.length === 0) return { error: t('pickContent') }
   return { plan: result }
@@ -286,6 +322,8 @@ export interface BulkStatusResponse {
   items: BulkStatus[]
   /** The plan's credits per period, to show a cost as a share of it. */
   planCredits: number
+  /** Free carousels left on the trial (no paid period), shown instead of a share of the quota; null for a paying owner. */
+  trial?: number | null
 }
 
 /** Stages the worker is still moving on its own; the card polls while any item is in one. */

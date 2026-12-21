@@ -40,6 +40,7 @@ interface MimoChatProps {
   products: CardContext['products']
   defaultDensity: CardContext['defaultDensity']
   references: CardContext['references']
+  brand: CardContext['brand']
   /** Intel Kompetitor runs per day on the plan; 0 locks the switch. */
   researchDaily: number
 }
@@ -86,7 +87,7 @@ async function* readEvents(body: ReadableStream<Uint8Array>): AsyncGenerator<Cha
  * The open conversation with Mimo. Sent messages show from the stream's `done` event until the page's own data has
  * them; opening another conversation starts over, but keeps the Deep Search toggle.
  */
-export function MimoChat({ sessionId, messages, activeJob, products, defaultDensity, references, researchDaily }: MimoChatProps) {
+export function MimoChat({ sessionId, messages, activeJob, products, defaultDensity, references, brand, researchDaily }: MimoChatProps) {
   const t = useTranslations('mimo.chat')
   const locale = useLocale()
   const router = useRouter()
@@ -305,8 +306,8 @@ export function MimoChat({ sessionId, messages, activeJob, products, defaultDens
   useLayoutEffect(() => { latestSend.current = send })
   const ask = useCallback((text: string) => void latestSend.current(text, []), [])
   const shared = useMemo(
-    () => ({ sessionId, ask: waiting ? null : ask, products, defaultDensity, references }),
-    [sessionId, waiting, ask, products, defaultDensity, references],
+    () => ({ sessionId, ask: waiting ? null : ask, products, defaultDensity, references, brand }),
+    [sessionId, waiting, ask, products, defaultDensity, references, brand],
   )
 
   return (

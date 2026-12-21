@@ -3,7 +3,7 @@
 import { Check, ChevronDown, CircleAlert, ExternalLink, FileText, Layers, LoaderCircle, RotateCw, X } from 'lucide-react'
 import { useLocale, useTranslations } from 'next-intl'
 import Link from 'next/link'
-import { useState, useTransition } from 'react'
+import { useMemo, useState, useTransition } from 'react'
 import type { Locale } from '@/i18n/locale-config'
 import { isStorageFull, STORAGE_CLEANUP_HREF, useStorageFull } from '@/components/storage-full'
 import { formatCreditShare, TASK_CREDITS } from '@/lib/billing-options'
@@ -11,6 +11,7 @@ import {
   BULK_ANGLE_MAX_LENGTH,
   BULK_TITLE_MAX_LENGTH,
   bulkItemCost,
+  type BulkDesign,
   type BulkEdit,
   type BulkItem,
   type BulkPlanItem,
@@ -21,10 +22,14 @@ import {
 } from '@/lib/chat-options'
 import { AUTO_PRODUCT, AUTO_REFERENCE } from '@/lib/content-basics'
 import { DENSITY_ORDER, isTextDensity } from '@/lib/density-options'
+import { brandTint } from '@/lib/template-brand'
+import { AcuanPoolPanel, useAcuanPool, usePoolSummary } from '../buat/acuan-pool-panel'
 import { retryContentJobAction } from '../buat/content-actions'
-import { ReferencePicker, useAcuan } from '../buat/reference-picker'
+import { AUTO_TEMPLATE, chosenTemplate, DesignPanel, rememberTemplate, useEditorDesign, useLastTemplate } from '../buat/design-panel'
+import { AcuanChip } from '../buat/reference-picker'
 import { cancelBulkAction, startBulkAction } from './actions'
 import { ErrorText, GHOST, NUMBER, PRIMARY, SECONDARY, ToolResult, type CardContext } from './card-frame'
+import { useMimoScope } from './mimo-provider'
 import { ScheduleCard } from './schedule-card'
 import { useBulkStatus } from './use-bulk-status'
 
@@ -90,26 +95,59 @@ function BulkPlanCard({ part, context }: { part: Extract<ChatPart, { type: 'bulk
   const { sessionId, messageId } = context
   const starting = part.state === 'starting'
   const editable = !starting && pending === null
-  const referenceValue = settings.referenceId === undefined ? AUTO_REFERENCE : settings.referenceId ?? ''
-  // Loaded only while the plan can still change: a chat keeps many old cards.
-  const acuan = useAcuan(referenceValue, (value) => setSettings((current) => ({ ...current, referenceId: value || null })), part.state === 'proposed')
+  // Buat's Desain panel, with the same remembered choice and Acuan pool. Loaded only while the plan can still
+  // change: a chat keeps many old cards.
+  const designText = useTranslations('editor.design')
+  const kindText = useTranslations('editor.templates.kinds')
+  const { scope } = useMimoScope()
+  const pool = useAcuanPool(scope, part.state === 'proposed')
+  const poolSummary = usePoolSummary(pool)
+  const [design, setDesign] = useEditorDesign(undefined)
+  const lastTemplate = useLastTemplate(scope)
+  const { brand } = context
+  const tint = useMemo(() => brandTint(brand.colors), [brand.colors])
+  const owner = useMemo(() => ({ handle: brand.handle, brand: brand.name, website: brand.website }), [brand.handle, brand.name, brand.website])
+  const suggested = chosenTemplate({ ...design, slug: AUTO_TEMPLATE }, null, plan[0]?.title ?? '', lastTemplate)
+  const designSummary = design.mode === 'ai'
+    ? `${designText('ai.label')} · ${poolSummary}`
+    : designText('chipTemplate', { name: design.slug === AUTO_TEMPLATE ? (design.kind ? `${designText('auto')} · ${kindText(design.kind)}` : designText('auto')) : chosenTemplate(design, null, '', lastTemplate).name[locale === 'en' ? 'en' : 'id'] })
 
+  // Only the mode changes the price; the set is picked per post at Setuju.
+  const costDesign: BulkDesign | undefined = design.mode === 'template' ? { mode: 'template', slug: suggested.slug, original: design.original, pickedBy: 'ai' } : undefined
   const totalShare = quotaShare(
-    plan.reduce((sum, item) => sum + bulkItemCost(item, data?.rates), 0),
+    plan.reduce((sum, item) => sum + bulkItemCost(starting ? item : { ...item, design: costDesign }, data?.rates), 0),
     data?.planCredits, locale, t,
   )
+  // On the free trial the plan counts free posts, not a share of a quota.
+  const trialTotal = data?.trial != null ? t('trialTotal', { count: plan.length, left: data.trial }) : null
   const missingTitle = plan.some((item) => !item.ideaId && !item.title.trim())
 
   const update = (key: string, change: Partial<Pick<BulkPlanItem, 'title' | 'angle'>>) =>
     setPlan((current) => current.map((item) => (item.key === key ? { ...item, ...change } : item)))
   const remove = (key: string) => setPlan((current) => (current.length > 1 ? current.filter((item) => item.key !== key) : current))
 
+  /** Each post's design, as Buat would pick it for one post after another: the pool's next Acuan, or a template set. */
+  const designsOf = (items: BulkPlanItem[]): BulkDesign[] => {
+    if (design.mode === 'ai') {
+      return pool.nextMany(items.length).map((reference) => ({ mode: 'ai', referenceId: (reference ?? AUTO_REFERENCE) || null }))
+    }
+    let last = lastTemplate
+    const designs = items.map((item): BulkDesign => {
+      const set = chosenTemplate(design, null, item.title, last)
+      last = set.slug
+      return { mode: 'template', slug: set.slug, original: design.original, pickedBy: design.slug === AUTO_TEMPLATE ? 'ai' : 'user' }
+    })
+    if (last) rememberTemplate(scope, last)
+    return designs
+  }
+
   const run = (kind: 'start' | 'cancel') => {
     if (!sessionId || pending) return
+    const designs = kind === 'start' && !starting ? designsOf(plan) : []
     setPending(kind)
     setError(null)
     startTransition(async () => {
-      const edits: BulkEdit[] = starting ? [] : plan.map(({ key, title, angle }) => ({ key, title, angle }))
+      const edits: BulkEdit[] = starting ? [] : plan.map(({ key, title, angle }, index) => ({ key, title, angle, design: designs[index] }))
       const result =
         kind === 'start'
           ? startBulkAction(sessionId, messageId, part.id, edits, settings)
@@ -158,10 +196,20 @@ function BulkPlanCard({ part, context }: { part: Extract<ChatPart, { type: 'bulk
             </label>
             <div className="min-w-0 text-xs text-ink-muted">
               {t('design')}
-              {/* Buat's Acuan panel in a dialog: the owner's references and Carousely's template packs. */}
+              {/* Buat's Desain panel in a dialog: Template Carousely, or Desain AI with its Acuan pool. */}
               <div className="mt-1 flex min-h-9 items-center">
-                <ReferencePicker acuan={acuan} value={referenceValue} onChange={(value) => setSettings((current) => ({ ...current, referenceId: value || null }))}
-                  instagramUsername={null} labelCredits={TASK_CREDITS.reference_labels} />
+                {/* The field's own label already says Desain. */}
+                <AcuanChip label="" summary={designSummary}>
+                  <DesignPanel
+                    choice={design}
+                    onChange={setDesign}
+                    tint={tint}
+                    owner={owner}
+                    suggested={suggested}
+                    acuan={<AcuanPoolPanel pool={pool} instagramUsername={brand.instagram} labelCredits={TASK_CREDITS.reference_labels} />}
+                    disabled={!editable}
+                  />
+                </AcuanChip>
               </div>
             </div>
           </div>
@@ -205,7 +253,8 @@ function BulkPlanCard({ part, context }: { part: Extract<ChatPart, { type: 'bulk
             {t('cancel')}
           </button>
         )}
-        {totalShare && <span className="ml-auto text-xs text-ink-muted">{t('estimatedTotal', { share: totalShare })}</span>}
+        {trialTotal ? <span className="ml-auto text-xs text-ink-muted">{trialTotal}</span>
+          : totalShare && <span className="ml-auto text-xs text-ink-muted">{t('estimatedTotal', { share: totalShare })}</span>}
       </div>
 
       {(error || missingTitle || part.errors.length > 0) && (

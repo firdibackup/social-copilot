@@ -423,5 +423,12 @@
   "tutorialVideo": {
     "title": "Video tutorial Carousely",
     "play": "Putar video tutorial"
+  },
+  "welcomeVideo": {
+    "title": "Selamat datang di Carousely",
+    "body": "Tonton video 6 menit ini supaya langsung paham cara pakainya. Langkah lengkapnya ada di Panduan.",
+    "guide": "Buka Panduan",
+    "later": "Nanti saja",
+    "close": "Tutup"
   }
 }
