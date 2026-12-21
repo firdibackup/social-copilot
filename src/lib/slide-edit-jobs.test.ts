@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AiLimitError, runLogged, TrialLimitError } from './ai'
-import { deleteAsset, loadAssetBytes } from './assets'
+import { deleteAsset, listProductGroups, loadAssetBytes } from './assets'
 import { loadAttachment, removeAttachment, saveAttachment } from './attachments'
 import { reviseSlide } from './content-ai'
 import { GenerationCancelled, watchGeneration } from './generation-cancellation'
@@ -37,7 +37,7 @@ vi.mock('./supabase', () => {
 })
 vi.mock('./ai', async (original) => ({ ...(await original<typeof import('./ai')>()), runLogged: vi.fn() }))
 vi.mock('./app-settings', async (original) => ({ ...(await original<typeof import('./app-settings')>()), imageModel: vi.fn(async () => 'image-model') }))
-vi.mock('./assets', () => ({ deleteAsset: vi.fn(async () => {}), loadAssetBytes: vi.fn() }))
+vi.mock('./assets', () => ({ deleteAsset: vi.fn(async () => {}), listProductGroups: vi.fn(async () => []), loadAssetBytes: vi.fn() }))
 vi.mock('./attachments', () => ({ loadAttachment: vi.fn(), removeAttachment: vi.fn(async () => {}), saveAttachment: vi.fn() }))
 vi.mock('./content-ai', () => ({ reviseSlide: vi.fn() }))
 vi.mock('./generation-cancellation', async (original) => ({
@@ -54,7 +54,7 @@ vi.mock('./slide-generation', async () => ({
 }))
 vi.mock('./slide-image', () => ({ toReferenceDataUrl: vi.fn(async () => 'data:current') }))
 vi.mock('./slides', () => ({
-  findSlideByAsset: vi.fn(async () => ({ headline: 'Lama', scene: 'Kafe', format: '4:5', role: 'cover', referenceImageId: null, productGroupId: null, includeLogo: true, example: null })),
+  findSlideByAsset: vi.fn(async () => ({ headline: 'Lama', scene: 'Kafe', format: '4:5', role: 'cover', referenceImageId: null, productGroupIds: [], includeLogo: true, example: null })),
 }))
 
 const job = (over: Partial<SlideEditJobRow> = {}): SlideEditJobRow => ({
@@ -78,7 +78,7 @@ beforeEach(() => {
   vi.mocked(getPost).mockResolvedValue(post() as never)
   vi.mocked(loadAssetBytes).mockResolvedValue(Buffer.from('image') as never)
   vi.mocked(loadAttachment).mockResolvedValue('data:attachment' as never)
-  vi.mocked(reviseSlide).mockResolvedValue({ headline: 'Baru', scene: 'Kafe', change: 'Make it red.' })
+  vi.mocked(reviseSlide).mockResolvedValue({ headline: 'Baru', scene: 'Kafe', change: 'Make it red.', productGroupIds: [] })
   vi.mocked(drawImage).mockResolvedValue({} as never)
   vi.mocked(storeSlideImage).mockResolvedValue('asset-2')
   vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -100,6 +100,27 @@ describe('processSlideEditJob', () => {
     expect(vi.mocked(drawImage).mock.calls[0][2].edit).toMatchObject({ instruction: 'Ganti warna', change: 'Make it red.' })
     expect(removeAttachment).toHaveBeenCalledExactlyOnceWith('brand/user-1/lampiran/a.jpg')
     expect(deleteAsset).not.toHaveBeenCalled()
+  })
+
+  it("lets the reviser keep or change the slide's products, and draws and stores the ones it chose", async () => {
+    const [grand, hiro] = ['00000000-0000-4000-8000-000000000091', '00000000-0000-4000-8000-000000000092']
+    vi.mocked(listProductGroups).mockResolvedValueOnce([
+      { id: grand, title: 'Rumah Grand', description: '', imageCount: 2 },
+      { id: hiro, title: 'Rumah Hiro', description: 'Tipe 45', imageCount: 3 },
+    ])
+    vi.mocked(reviseSlide).mockResolvedValueOnce({ headline: 'Baru', scene: 'Grand di kiri, Hiro di kanan', change: 'Add Hiro.', productGroupIds: [grand, hiro] })
+
+    await processSlideEditJob(job())
+
+    expect(vi.mocked(reviseSlide).mock.calls[0][2]).toMatchObject({
+      products: [{ id: grand, title: 'Rumah Grand', description: '' }, { id: hiro, title: 'Rumah Hiro', description: 'Tipe 45' }],
+      productGroupIds: [],
+      history: [],
+    })
+    expect(vi.mocked(drawImage).mock.calls[0][2].productGroupIds).toEqual([grand, hiro])
+    expect(store.rpc).toHaveBeenCalledWith('finish_slide_edit', expect.objectContaining({
+      p_replacement: expect.objectContaining({ productGroupId: grand, productGroupIds: [grand, hiro] }),
+    }))
   })
 
   it('waits and tries a busy AI again, then fails as busy with the attachment kept for Coba lagi', async () => {

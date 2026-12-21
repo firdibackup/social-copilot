@@ -19,8 +19,8 @@ export interface SlideRecord {
   referenceImageId: string | null
   /** The design template it follows when the account had no references (see planTemplates; ImageInput.example). */
   example: string | null
-  /** The product group the planner chose; retries and edits preserve it. */
-  productGroupId: string | null
+  /** The product groups the slide shows, main one first; retries keep them and an edit may change them. */
+  productGroupIds: string[]
   includeLogo: boolean
   /** The owner's image this slide uses and what it does with it; null when it uses none. */
   attachmentPath: string | null
@@ -41,6 +41,8 @@ interface SlideRow {
   reference_image_id: string | null
   example: string | null
   product_group_id: string | null
+  /** Empty on rows from before a slide could show several products: product_group_id alone then. */
+  product_group_ids: string[] | null
   include_logo: boolean
   attachment_path: string | null
   attachment_note: string
@@ -50,7 +52,7 @@ interface SlideRow {
 }
 
 const COLUMNS =
-  'id, post_id, position, headline, scene, format, role, reference_image_id, example, product_group_id, include_logo, attachment_path, attachment_note, status, error, claimed_at'
+  'id, post_id, position, headline, scene, format, role, reference_image_id, example, product_group_id, product_group_ids, include_logo, attachment_path, attachment_note, status, error, claimed_at'
 
 /** A refusal from the slide functions. The message is safe to show to the owner. */
 export class SlideError extends Error {
@@ -83,7 +85,7 @@ function toSlide(row: SlideRow): SlideRecord {
     role: row.role,
     referenceImageId: row.reference_image_id,
     example: row.example,
-    productGroupId: row.product_group_id,
+    productGroupIds: row.product_group_ids?.length ? row.product_group_ids : row.product_group_id ? [row.product_group_id] : [],
     includeLogo: row.include_logo,
     attachmentPath: row.attachment_path,
     attachmentNote: row.attachment_note,

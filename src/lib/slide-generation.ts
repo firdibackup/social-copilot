@@ -114,7 +114,7 @@ export async function processSlide({ userId, accountId, attemptCount, slide, lea
           format: slide.format,
           referenceImageId: slide.referenceImageId,
           example: slide.example,
-          productGroupId: slide.productGroupId,
+          productGroupIds: slide.productGroupIds,
           includeLogo: slide.includeLogo,
           // A slide with a reference or example follows that, never another AI slide (drawImage drops it too).
           siblingImage: slide.referenceImageId || slide.example ? null : await innerSiblingImage(userId, post, slide.role, null),
