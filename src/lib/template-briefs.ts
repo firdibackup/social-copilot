@@ -1,3 +1,5 @@
+import { SET_3_BRIEFS } from './template-set-3'
+
 /**
  * How the AI writes each template's boxes (Writing Partner, 14 Dec 2026): a rule for every set, then the set's own.
  * Appended to the fill request after the list of boxes (buildTemplateFillMessages).
@@ -15,4 +17,5 @@ export const TEMPLATE_FILL_BRIEFS: Readonly<Record<string, string>> = {
   'foto-belah': "Angka di cover sama dengan jumlah slide cara. Penanda poin: \"Cara 1\", \"Cara 2\". Tanpa klaim kesehatan. Penutup: pertanyaan, karena tombolnya \"Simpan post ini\".",
   'kartu-kaca': "Label 1 kata. Isi 1–2 kalimat pendek karena kotaknya kecil. Jangan menyebut lokasi atau alamat kalau bahannya bukan soal tempat.",
   'sorot-malam': "Label huruf besar. Judul 2 baris, baris kedua penekanan. Penutup: pertanyaan, karena tombolnya \"Ceritakan di komentar\".",
+  ...SET_3_BRIEFS,
 }

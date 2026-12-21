@@ -11,9 +11,10 @@ import angkaBicara from './angka-bicara.json'
 import fotoBelah from './foto-belah.json'
 import daftarRapi from './daftar-rapi.json'
 import etalaseProduk from './etalase-produk.json'
+import { SET_3, SET_3_PHOTOS } from './set-3'
 
 /** AI-made demo photos (no real people or logos) in public/templates/demo, JPEG of at most 1080×1350. */
-export const DEMO_PHOTOS = ['foto-aren', 'foto-biji', 'foto-botol', 'foto-cheers', 'foto-eskopi', 'foto-interior', 'foto-jendela', 'foto-kerja', 'foto-loyang', 'foto-oat', 'foto-pagi', 'foto-pemilik', 'foto-sangrai', 'foto-sarapan', 'foto-v60'] as const
+export const DEMO_PHOTOS = ['foto-aren', 'foto-biji', 'foto-botol', 'foto-cheers', 'foto-eskopi', 'foto-interior', 'foto-jendela', 'foto-kerja', 'foto-loyang', 'foto-oat', 'foto-pagi', 'foto-pemilik', 'foto-sangrai', 'foto-sarapan', 'foto-v60', ...SET_3_PHOTOS] as const
 export type DemoPhoto = (typeof DEMO_PHOTOS)[number]
 export const demoPhotoUrl = (photo: DemoPhoto) => `/templates/demo/${photo}.jpg`
 export const isDemoPhoto = (value: unknown): value is DemoPhoto => (DEMO_PHOTOS as readonly unknown[]).includes(value)
@@ -77,6 +78,7 @@ export const TEMPLATE_SETS: readonly TemplateSet[] = [
     photos: { '745f1b34-e84c-43f3-a7e4-3b7daf99c3ac': 'foto-botol', '017fe698-6045-417c-91b9-0a61aa45c285': 'foto-aren' },
     name: { id: 'Etalase produk', en: 'Product showcase' },
     description: { id: 'Foto produk memudar ke kuning hangat, lencana harga oranye, penutup ajakan pesan.', en: 'Product photo fading into warm yellow, an orange price badge and an order close.' } },
+  ...SET_3,
 ]
 
 export const templateSet = (slug: string) => TEMPLATE_SETS.find(set => set.slug === slug) ?? null
