@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { getCurrentPeriod } from './billing'
 import { listNotificationComments, markAllCommentsSeen, setCommentReadState } from './comments'
 import { getConnectedAccountId } from './connection'
 import {
@@ -10,7 +9,6 @@ import {
 } from './dm'
 import { getNotificationFeed, markAllNotificationsSeen, setNotificationReadState } from './notifications'
 
-vi.mock('./billing', () => ({ getCurrentPeriod: vi.fn() }))
 vi.mock('./comments', () => ({
   listNotificationComments: vi.fn(),
   markAllCommentsSeen: vi.fn(),
@@ -43,7 +41,6 @@ const conversation: Conversation = {
 beforeEach(() => {
   vi.resetAllMocks()
   vi.mocked(getConnectedAccountId).mockResolvedValue(ACCOUNT)
-  vi.mocked(getCurrentPeriod).mockResolvedValue({ start: AT, end: AT, activeUntil: AT } as never)
   vi.mocked(listNotificationConversations).mockResolvedValue([conversation])
   vi.mocked(listNotificationComments).mockResolvedValue([])
 })
@@ -66,11 +63,6 @@ describe('getNotificationFeed', () => {
     expect(listNotificationConversations).not.toHaveBeenCalled()
   })
 
-  it('explains when the subscription is not active', async () => {
-    vi.mocked(getCurrentPeriod).mockResolvedValue(null)
-    expect(await getNotificationFeed(USER)).toEqual({ status: 'subscription_required', count: 0, items: [] })
-    expect(listNotificationConversations).not.toHaveBeenCalled()
-  })
 })
 
 describe('setNotificationReadState', () => {

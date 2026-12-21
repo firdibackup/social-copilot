@@ -367,6 +367,7 @@
   },
   "trial": {
     "limit": "Jatah gratis kamu sudah habis. Berlangganan untuk lanjut.",
+    "publishUsed": "{limit} posting otomatis gratis sudah terpakai. Berlangganan, lalu pilih Coba lagi.",
     "title": "Sebulan konten, siap tayang",
     "plain": "Jatah gratis kamu sudah habis: konten, chat Mimo, dan revisi AI gratis hanya sekali. Hasil dan riwayatmu tetap bisa dibuka. Lihat paket untuk lanjut.",
     "lead": "Kamu sudah mencoba Carousely. Lanjutkan dengan {posts}+ konten sebulan: tinggal tinjau dan jadwalkan.",
@@ -374,6 +375,7 @@
     "usedContent": "Konten gratis {used}/{limit}",
     "usedChat": "Chat Mimo {used}/{limit}",
     "usedRevision": "Revisi AI {used}/{limit}",
+    "usedPublish": "Posting otomatis {used}/{limit}",
     "connectBonus": "Masih ada 1 konten gratis: <a>hubungkan Instagram</a> untuk membukanya.",
     "duration": "Lama langganan",
     "months": "{count} bln",
@@ -386,7 +388,8 @@
       "chat": "Setelah bayar, chat Mimo kamu langsung lanjut.",
       "content": "Setelah bayar, konten berikutnya langsung bisa dibuat.",
       "revision": "Setelah bayar, revisi AI langsung jalan lagi.",
-      "feature": "Setelah bayar, fitur ini langsung terbuka."
+      "feature": "Setelah bayar, fitur ini langsung terbuka.",
+      "publish": "Setelah bayar, post terjadwal kamu langsung terbit otomatis lagi."
     },
     "waitlist": "{plans} belum dibuka: gabung daftar tunggunya di halaman paket.",
     "secure": "Pembayaran aman lewat Mayar.",

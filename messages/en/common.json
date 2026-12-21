@@ -367,6 +367,7 @@
   },
   "trial": {
     "limit": "Your free allowance is used up. Subscribe to continue.",
+    "publishUsed": "Your {limit} free automatic posts are used up. Subscribe, then choose Try again.",
     "title": "A month of content, ready to post",
     "plain": "Your free allowance is used up: the free posts, Mimo chat and AI revisions come once. Your results and history stay available. See the plans to continue.",
     "lead": "You have tried Carousely. Keep going with {posts}+ posts a month: just review and schedule.",
@@ -374,6 +375,7 @@
     "usedContent": "Free posts {used}/{limit}",
     "usedChat": "Mimo chat {used}/{limit}",
     "usedRevision": "AI revisions {used}/{limit}",
+    "usedPublish": "Automatic posts {used}/{limit}",
     "connectBonus": "One free post is left: <a>connect Instagram</a> to open it.",
     "duration": "Subscription length",
     "months": "{count} mo",
@@ -386,7 +388,8 @@
       "chat": "After you pay, your Mimo chat continues at once.",
       "content": "After you pay, you can make the next post at once.",
       "revision": "After you pay, AI revisions run again at once.",
-      "feature": "After you pay, this feature opens at once."
+      "feature": "After you pay, this feature opens at once.",
+      "publish": "Once you pay, your scheduled posts publish on their own again."
     },
     "waitlist": "{plans} are not open yet: join their waitlist on the plans page.",
     "secure": "Secure payment through Mayar.",

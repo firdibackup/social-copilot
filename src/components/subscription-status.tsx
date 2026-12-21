@@ -99,6 +99,7 @@ export async function TrialBanner() {
       <span>
         {t('trial.left', {
           contents: left(status.contentLimit, status.contentUsed),
+          posts: left(TRIAL_LIMITS.publish, status.publishUsed),
           chats: left(TRIAL_CHAT_MESSAGES, status.chatUsed),
           revisions: left(TRIAL_LIMITS.revision, status.revisionUsed),
         })}

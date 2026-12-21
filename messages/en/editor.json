@@ -436,6 +436,7 @@
     "message5": "Saved"
   },
   "statusNote": {
+    "seePlans": "See plans",
     "message1": "The last publishing attempt is unconfirmed, so this post is locked to avoid publishing twice. Choose Try again (we'll check Instagram first) or Duplicate to edit a copy.",
     "message2": "Attempt ",
     "message3": "Retrying at",

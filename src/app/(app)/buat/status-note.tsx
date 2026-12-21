@@ -1,8 +1,12 @@
 'use client'
 
 import { useTranslations, useLocale } from 'next-intl'
+import { useRouter } from 'next/navigation'
+import { useEffect } from 'react'
 import { Notice } from '@/components/notice'
 import { PendingSubmit } from '@/components/pending-submit'
+import { showUpgradeDialog } from '@/components/upgrade-dialog'
+import { freePublishUsedMessage } from '@/lib/billing-options'
 import { formatDateTime, formatTime } from '@/lib/format'
 import type { PostStory } from '@/lib/post-stories'
 import type { PostThreads } from '@/lib/post-threads'
@@ -65,6 +69,7 @@ function PostNote({ post }: { post: Post }) {
       return (
         <div className="space-y-2">
           <Notice tone="error">{post.lastError ?? t('message6')}</Notice>
+          {post.lastError === freePublishUsedMessage() && <FreePostsUsed postId={post.id} />}
           {post.isLocked && lockedNote}
         </div>
       )
@@ -73,6 +78,26 @@ function PostNote({ post }: { post: Post }) {
     default:
       return null
   }
+}
+
+/** The worker failed the post because the free plan's automatic posts are used up: the paywall, once per tab. */
+function FreePostsUsed({ postId }: { postId: string }) {
+  const t = useTranslations('editor.statusNote')
+  const router = useRouter()
+  const open = () => void showUpgradeDialog((href) => router.push(href), 'publish')
+
+  useEffect(() => {
+    const key = `paywall-post-${postId}`
+    if (sessionStorage.getItem(key)) return
+    sessionStorage.setItem(key, '1')
+    void showUpgradeDialog((href) => router.push(href), 'publish')
+  }, [postId, router])
+
+  return (
+    <button type="button" onClick={open} className="rounded-lg bg-accent px-3 py-1.5 text-sm font-semibold text-white hover:bg-accent-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
+      {t('seePlans')}
+    </button>
+  )
 }
 
 /** The Threads version of a post that also goes to Instagram: it publishes on its own. */

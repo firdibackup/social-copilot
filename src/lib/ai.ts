@@ -156,7 +156,8 @@ export const trialStatus = cache(async (userId: string): Promise<TrialStatus | n
   if (contentLimit === null || contentUsed === null || chatUsed === null || revisionUsed === null) {
     throw new Error('Supabase: jatah gratis tidak terbaca; sudah menjalankan migrasi free access?')
   }
-  return { contentLimit, contentUsed, chatUsed, revisionUsed, connected: status?.connected === true }
+  // Missing until 20261222000000 runs: nothing published for free yet.
+  return { contentLimit, contentUsed, chatUsed, revisionUsed, publishUsed: count('publish_used') ?? 0, connected: status?.connected === true }
 })
 
 /** Free carousels left for a user without a paid period, or null for a paying user. */

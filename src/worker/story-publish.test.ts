@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { downloadMedia, removeMediaFile, signMediaUrls, uploadMediaFile } from '@/lib/assets'
-import { getCurrentPeriod } from '@/lib/billing'
 import { getPublishingAccount, markNeedsReconnect, NeedsReconnectError } from '@/lib/connection'
 import { createContainer, getContainerStatus, InstagramApiError, publishContainer } from '@/lib/instagram'
 import { setStoryContainer, settleStory, type ClaimedStory } from '@/lib/post-stories'
@@ -14,7 +13,6 @@ vi.mock('@/lib/assets', () => ({
   signMediaUrls: vi.fn(),
   uploadMediaFile: vi.fn(),
 }))
-vi.mock('@/lib/billing', () => ({ getCurrentPeriod: vi.fn() }))
 vi.mock('@/lib/connection', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/connection')>()),
   getPublishingAccount: vi.fn(),
@@ -50,7 +48,6 @@ describe('processStory', () => {
   beforeEach(() => {
     vi.resetAllMocks()
     vi.spyOn(console, 'error').mockImplementation(() => {})
-    vi.mocked(getCurrentPeriod).mockResolvedValue({ start: NOW, end: minutesFromNow(60), activeUntil: minutesFromNow(60) })
     vi.mocked(getPublishingAccount).mockResolvedValue({ accessToken: 'token', instagramUserId: 'ig1', username: 'toko' })
     vi.mocked(getMediaPaths).mockResolvedValue(['a.jpg', 'b.jpg'])
     vi.mocked(downloadMedia).mockResolvedValue(new Uint8Array([1]))

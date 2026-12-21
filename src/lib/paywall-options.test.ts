@@ -34,7 +34,7 @@ describe('paywallOffer', () => {
 })
 
 describe('paywallReason', () => {
-  const fresh = { contentLimit: 2, contentUsed: 0, chatUsed: 0, revisionUsed: 0, connected: false }
+  const fresh = { contentLimit: 2, contentUsed: 0, chatUsed: 0, revisionUsed: 0, publishUsed: 0, connected: false }
 
   it('keeps what the caller knows', () => {
     expect(paywallReason('chat', { ...fresh, contentUsed: 2 })).toBe('chat')
@@ -44,6 +44,7 @@ describe('paywallReason', () => {
     expect(paywallReason('limit', { ...fresh, contentUsed: 2, chatUsed: 10 })).toBe('content')
     expect(paywallReason('limit', { ...fresh, chatUsed: 10 })).toBe('chat')
     expect(paywallReason('limit', { ...fresh, revisionUsed: 2 })).toBe('revision')
+    expect(paywallReason('limit', { ...fresh, publishUsed: 3 })).toBe('publish')
     expect(paywallReason('limit', fresh)).toBe('feature')
     expect(paywallReason('limit', null)).toBe('feature')
   })

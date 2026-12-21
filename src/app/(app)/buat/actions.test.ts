@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { freePublishProblem } from '@/lib/free-publish'
 import { getPostTargets } from '@/lib/post-threads'
 import { deletePost, getPost, PostLockedError, savePost } from '@/lib/posts'
 import { scheduleProblem } from '@/lib/publish-checks'
@@ -18,6 +19,7 @@ vi.mock('@/lib/post-threads', async (importOriginal) => ({
   getPostTargets: vi.fn(),
 }))
 vi.mock('@/lib/publish-checks', () => ({ scheduleProblem: vi.fn() }))
+vi.mock('@/lib/free-publish', () => ({ freePublishProblem: vi.fn() }))
 vi.mock('@/lib/slides', () => ({ hasSlidesInProgress: vi.fn() }))
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 vi.mock('next/navigation', () => ({
@@ -71,6 +73,7 @@ describe('savePostAction', () => {
     vi.mocked(hasSlidesInProgress).mockReset().mockResolvedValue(false)
     vi.mocked(getPostTargets).mockReset().mockResolvedValue({ instagram: true, threads: false, story: false })
     vi.mocked(scheduleProblem).mockReset().mockResolvedValue(null)
+    vi.mocked(freePublishProblem).mockReset().mockResolvedValue(null)
     vi.useFakeTimers({ now: new Date('2026-10-14T05:00:00Z'), toFake: ['Date'] })
   })
 
@@ -96,6 +99,15 @@ describe('savePostAction', () => {
 
     const state = await submit({ intent: 'schedule', id: POST_ID, assetId: PHOTO, scheduledAt: '2026-10-14T19:00' })
     expect(state.error).toBe('Hubungkan Threads dulu.')
+    expect(savePost).not.toHaveBeenCalled()
+  })
+
+  it('refuses to schedule a post on the free plan once its automatic posts are used up', async () => {
+    vi.mocked(freePublishProblem).mockResolvedValue('Jatah gratis kamu sudah habis. Berlangganan untuk lanjut.')
+
+    const state = await submit({ intent: 'schedule', id: POST_ID, assetId: PHOTO, scheduledAt: '2026-10-14T19:00' })
+    expect(state.error).toBe('Jatah gratis kamu sudah habis. Berlangganan untuk lanjut.')
+    expect(freePublishProblem).toHaveBeenCalledWith(USER, POST_ID, 'id')
     expect(savePost).not.toHaveBeenCalled()
   })
 

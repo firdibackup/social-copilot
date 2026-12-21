@@ -9,6 +9,7 @@ import { redirect } from 'next/navigation'
 import { requireAccount, type AccountScope } from '@/lib/auth'
 import { inspectCaption } from '@/lib/caption'
 import { describeError } from '@/lib/errors'
+import { freePublishProblem } from '@/lib/free-publish'
 import { parseWibInput } from '@/lib/format'
 import { isUuid } from '@/lib/params'
 import { retryStory } from '@/lib/post-stories'
@@ -70,6 +71,11 @@ export async function savePostAction(_previous: SaveState, formData: FormData): 
   try {
     // save_post replaces the photo list, which would drop an AI slide that lands meanwhile.
     if (postId && (await hasSlidesInProgress(userId, postId))) return { error: t('message8') }
+    // The free plan's automatic posts: the client opens the paywall on this answer.
+    if (intent !== 'draft' && instagram) {
+      const problem = await freePublishProblem(userId, postId, locale)
+      if (problem) return { error: problem }
+    }
     if (postId && intent !== 'draft' && targets?.threads) {
       const problem = await scheduleProblem(userId, accountId, { postId, instagram, threads: true, caption, assetIds }, locale)
       if (problem) return { error: problem }

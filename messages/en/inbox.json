@@ -153,7 +153,6 @@
     "instagramExpired": "Your Instagram token expired or was revoked, so DMs and comments cannot be fetched. <reconnect>Reconnect Instagram</reconnect> as @{username}.",
     "instagramPermission": "Comments need new permissions to read and reply. <reconnect>Reconnect Instagram</reconnect> once and sign in as @{username}.",
     "dmPermission": "DMs and Auto DM need a new Instagram permission. <reconnect>Reconnect Instagram</reconnect> once as @{username}.",
-    "dmNeedsPlan": "Incoming DMs and Auto DM start working once your plan is active. <plans>See plans</plans>.",
     "dmLocked": "DMs and Auto DM are coming soon. They await Meta approval; Instagram and Threads comments can still be answered from the Comments tab."
   },
   "pendingLink": {

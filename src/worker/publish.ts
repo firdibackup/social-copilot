@@ -1,7 +1,9 @@
 import { signMediaUrls } from '@/lib/assets'
 import { getCurrentPeriod } from '@/lib/billing'
+import { freePublishUsedMessage } from '@/lib/billing-options'
 import { getPublishingAccount, markNeedsReconnect, NeedsReconnectError } from '@/lib/connection'
 import { describeError } from '@/lib/errors'
+import { returnFreePublish, takeFreePublish } from '@/lib/free-publish'
 import {
   createContainer,
   getContainerStatus,
@@ -37,7 +39,6 @@ const sleep: Sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const RECONNECT_MESSAGE = 'Sambungkan ulang Instagram di Pengaturan, lalu pilih Coba lagi.'
 const LATE_MESSAGE = 'Terlewat lebih dari 60 menit dari jadwal. Pilih Coba lagi untuk menerbitkan sekarang.'
 const PROCESSING_MESSAGE = 'Instagram masih memproses foto.'
-const EXPIRED_MESSAGE = 'Langganan berakhir. Perpanjang di halaman Langganan, lalu pilih Coba lagi.'
 const OTHER_ACCOUNT_MESSAGE = 'Akun Instagram berbeda'
 
 /** The post certainly did not go out and should not be retried. */
@@ -90,8 +91,7 @@ async function publish(post: ClaimedPost, now: Date, wait: Sleep): Promise<void>
   if (post.attemptCount === 1 && now.getTime() - post.scheduledAt.getTime() > LATE_LIMIT_MS) {
     throw new PublishFailed(LATE_MESSAGE, false)
   }
-  // Any container stays: after renewing, Coba lagi asks Instagram about it before publishing again.
-  if (!(await getCurrentPeriod(post.userId, now))) throw new PublishFailed(EXPIRED_MESSAGE, false)
+  const free = !(await getCurrentPeriod(post.userId, now))
   const { accessToken, instagramUserId } = await getPublishingAccount(post.userId)
   // The owner switched accounts since: this post must never go out on the account connected now. Any container
   // stays, since it belongs to the old account and only that account can say whether it went out.
@@ -101,7 +101,11 @@ async function publish(post: ClaimedPost, now: Date, wait: Sleep): Promise<void>
   let containerId = post.igContainerId
   if (containerId) {
     const status = await waitUntilReady(accessToken, containerId, wait)
-    if (status === 'PUBLISHED') return markPublished(post.id, null)
+    if (status === 'PUBLISHED') {
+      // An earlier attempt published it and gave its free post back: it counts after all, even past the limit.
+      if (free) await takeFreePublish(post.userId)
+      return markPublished(post.id, null)
+    }
     if (status === 'IN_PROGRESS') throw new RetryLater(PROCESSING_MESSAGE)
     if (status === 'ERROR' || status === 'EXPIRED') {
       await setContainerId(post.id, null)
@@ -109,6 +113,22 @@ async function publish(post: ClaimedPost, now: Date, wait: Sleep): Promise<void>
     }
   }
 
+  // Without a paid period the post takes one of the free automatic posts, given back when this attempt fails. Any
+  // container stays: after subscribing, Coba lagi asks Instagram about it before publishing again.
+  if (!free) return publishNow(post, accessToken, instagramUserId, containerId, wait)
+  if (!(await takeFreePublish(post.userId))) throw new PublishFailed(freePublishUsedMessage(), false)
+  try {
+    await publishNow(post, accessToken, instagramUserId, containerId, wait)
+  } catch (error) {
+    await returnFreePublish(post.userId).catch((failure: unknown) => {
+      console.error(`[worker] jatah posting gratis post ${post.id} gagal dikembalikan:`, describeError(failure))
+    })
+    throw error
+  }
+}
+
+/** Creates the container when there is none yet, publishes it and saves the result. */
+async function publishNow(post: ClaimedPost, accessToken: string, instagramUserId: string, containerId: string | null, wait: Sleep): Promise<void> {
   if (!containerId) {
     containerId = await createPostContainer(accessToken, instagramUserId, post)
     // Saved before publishing, so a crash or timeout from here on is caught by the check above.

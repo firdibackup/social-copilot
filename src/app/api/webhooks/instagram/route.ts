@@ -1,6 +1,5 @@
 import { after } from 'next/server'
 import { runAutoDm, type AutoDmTrigger } from '@/lib/auto-dm-runner'
-import { getCurrentPeriod } from '@/lib/billing'
 import { markReplies, saveComments, type CommentInput } from '@/lib/comments'
 import { findUserByInstagramId, getConnection, getValidAccessToken } from '@/lib/connection'
 import { needsProfile, recordMessage, saveProfile } from '@/lib/dm'
@@ -46,7 +45,7 @@ export async function POST(request: Request): Promise<Response> {
   try {
     for (const accountId of entryAccountIds(payload)) {
       const userId = await findUserByInstagramId(accountId)
-      if (!userId || !(await getCurrentPeriod(userId))) continue
+      if (!userId) continue
       const triggers: AutoDmTrigger[] = []
       // Before storing, so what is stored gets its answer even when a later write fails: Meta's retry skips it.
       after(() => runAutoDm(userId, accountId, triggers))

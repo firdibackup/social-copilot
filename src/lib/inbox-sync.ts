@@ -1,7 +1,6 @@
 import 'server-only'
 import { listAutoDmMids } from './auto-dm'
 import { AUTO_DM_FRESH_MS, runAutoDm, type AutoDmTrigger } from './auto-dm-runner'
-import { getCurrentPeriod } from './billing'
 import {
   claimDmSync,
   claimWebhookSubscription,
@@ -141,7 +140,7 @@ async function pullDms(userId: string, conversations: number, perConversation?: 
   const missing = newMessages(remote, storedMids)
   // Everything Auto DM needs is read before storing: a stored message is never offered again.
   const people = new Set(freshMessages(missing, new Date()).map((message) => message.igsid))
-  const answers = people.size > 0 && (await getCurrentPeriod(userId)) !== null
+  const answers = people.size > 0
   const autoMids = answers ? await listAutoDmMids(userId, [...people]) : new Set<string>()
   const failures: unknown[] = []
   const isNew = await mapLimit(missing, IMPORT_CONCURRENCY, (message) =>

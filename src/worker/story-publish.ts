@@ -1,5 +1,4 @@
 import { downloadMedia, removeMediaFile, signMediaUrls, uploadMediaFile } from '@/lib/assets'
-import { getCurrentPeriod } from '@/lib/billing'
 import { getPublishingAccount, markNeedsReconnect, NeedsReconnectError } from '@/lib/connection'
 import { describeError } from '@/lib/errors'
 import { createContainer, getContainerStatus, InstagramApiError, publishContainer } from '@/lib/instagram'
@@ -15,7 +14,6 @@ export const STORY_LATE_LIMIT_MS = 2 * 60 * 60 * 1000
 const RECONNECT_MESSAGE = 'Sambungkan ulang Instagram di Pengaturan, lalu pilih Coba lagi.'
 const LATE_MESSAGE = 'Terlewat lebih dari 2 jam setelah post terbit. Pilih Coba lagi untuk membagikannya sekarang.'
 const PROCESSING_MESSAGE = 'Instagram masih memproses Story.'
-const EXPIRED_MESSAGE = 'Langganan berakhir. Perpanjang di halaman Langganan, lalu pilih Coba lagi.'
 const OTHER_ACCOUNT_MESSAGE = 'Akun Instagram berbeda'
 
 /** The Story certainly did not go out and should not be retried. */
@@ -49,7 +47,7 @@ async function publish(story: ClaimedStory, now: Date): Promise<string | null> {
   if (story.attemptCount === 1 && now.getTime() - story.dueAt.getTime() > STORY_LATE_LIMIT_MS) {
     throw new StoryFailed(LATE_MESSAGE, false)
   }
-  if (!(await getCurrentPeriod(story.userId, now))) throw new StoryFailed(EXPIRED_MESSAGE, false)
+  // No plan check: a Story only follows a published post, and the free posts are counted there.
   const { accessToken, instagramUserId, username } = await getPublishingAccount(story.userId)
   if (story.accountId !== instagramUserId) throw new StoryFailed(OTHER_ACCOUNT_MESSAGE, false)
 

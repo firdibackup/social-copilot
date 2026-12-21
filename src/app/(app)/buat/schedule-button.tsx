@@ -7,6 +7,7 @@ import idMessages from '@/../messages/id/editor.json'
 import enMessages from '@/../messages/en/editor.json'
 
 import { ArrowRight, CalendarClock, CalendarPlus, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react'
+import { useRouter } from 'next/navigation'
 import {
   useActionState,
   useEffect,
@@ -17,6 +18,7 @@ import {
   type ReactNode,
 } from 'react'
 import { Notice } from '@/components/notice'
+import { isTrialLimit, showUpgradeDialog } from '@/components/upgrade-dialog'
 import { confirmSubmit } from '@/lib/confirm-submit'
 import {
   calendarDays,
@@ -73,6 +75,14 @@ export function ScheduleButton({ post, caption, assetIds, slot, queue, disabled 
   const [openedAt, setOpenedAt] = useState<Date | null>(null)
   const off = disabled || pending
   const [next, ...later] = queue
+  const router = useRouter()
+
+  // The free plan's automatic posts are used up: the paywall, in place of the dialog.
+  useEffect(() => {
+    if (!isTrialLimit(state.error)) return
+    dialogRef.current?.close()
+    void showUpgradeDialog((href) => router.push(href), 'publish')
+  }, [state, router])
 
   const content = (
     <>
