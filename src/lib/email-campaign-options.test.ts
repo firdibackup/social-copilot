@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 
 import {
   audienceCounts,
+  emailImageHtml,
+  insertBlock,
   parseCampaign,
   parseResendDate,
   pickRecipients,
@@ -100,5 +102,25 @@ describe('parseResendDate', () => {
     expect(parseResendDate('2026-11-01 15:13:31.723+00')?.toISOString()).toBe('2026-11-01T15:13:31.723Z')
     expect(parseResendDate(null)).toBeNull()
     expect(parseResendDate('nanti')).toBeNull()
+  })
+})
+
+describe('emailImageHtml', () => {
+  it('escapes attributes and links only http(s)', () => {
+    const html = emailImageHtml({ url: 'https://x.id/a.jpg?a=1&b=2', alt: ' Promo "20%" ', href: 'https://carousely.ai.id/harga' })
+    expect(html).toContain('src="https://x.id/a.jpg?a=1&amp;b=2" alt="Promo &quot;20%&quot;" width="496"')
+    expect(html).toContain('<a href="https://carousely.ai.id/harga" target="_blank"><img')
+    expect(emailImageHtml({ url: 'https://x.id/a.jpg', alt: '', href: 'javascript:alert(1)' })).not.toContain('<a ')
+  })
+})
+
+describe('insertBlock', () => {
+  const html = emailTemplates('https://carousely.ai.id')[0].html
+  it('goes at the cursor, else after the greeting', () => {
+    expect(insertBlock('ab', 'X', 1)).toEqual({ html: 'a\nX\nb', cursor: 4 })
+    const after = insertBlock(html, 'X', null).html
+    expect(after.indexOf('X')).toBeGreaterThan(after.indexOf('Halo'))
+    expect(after.indexOf('X')).toBeLessThan(after.indexOf('Konten Instagram'))
+    expect(insertBlock('<body></body>', 'X', null).html).toBe('<body>\nX\n</body>')
   })
 })
