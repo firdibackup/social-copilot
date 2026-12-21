@@ -1356,7 +1356,7 @@
     "sets": "Template sets",
     "kindsLabel": "Template type",
     "kindsAll": "All",
-    "kinds": { "berita": "News", "tips": "Tips", "promo": "Promo & product", "data": "Numbers & data", "kutipan": "Quotes", "cerita": "Stories" },
+    "kinds": { "berita": "News", "tips": "Tips", "promo": "Promo & product", "data": "Numbers & data", "kutipan": "Quotes", "cerita": "Stories", "olahraga": "Sports", "media": "News & media" },
     "useAll": "Use all ({count} slides)",
     "noRoom": "This post has room for {count} more slides.",
     "page": "{number}. {name}",

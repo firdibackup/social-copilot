@@ -6,7 +6,7 @@ import Link from 'next/link'
 import { useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { TEMPLATE_SETS, templateSet, type TemplateSet } from '@/content/templates'
 import { TEMPLATE_COLOR_ROLES, type BrandTint } from '@/lib/template-brand'
-import { ideaShape, isTemplateKind, SHAPE_SETS, shapeInKind, type IdeaShape, type TemplateKind } from '@/lib/template-pick'
+import { ideaShape, isTemplateKind, shapePair, topicField, type IdeaShape, type TemplateKind } from '@/lib/template-pick'
 import { coverTakesPhoto } from '@/lib/template-photos'
 import { brandedPreview, KindFilter, kindNames, TemplateThumb } from './template-picker'
 import type { FillOwner } from '@/lib/template-fill'
@@ -108,7 +108,7 @@ export const rememberTemplate = (scope: string, slug: string) => writeStored(las
 export function chosenTemplate(choice: DesignChoice, shape: IdeaShape | null, topic: string, last: string | null, photo = false): TemplateSet {
   const picked = choice.slug === AUTO_TEMPLATE ? null : templateSet(choice.slug)
   if (picked) return picked
-  const [first, second] = SHAPE_SETS[shapeInKind(shape ?? ideaShape({ title: topic }), choice.kind)]
+  const [first, second] = shapePair(shape ?? ideaShape({ title: topic }), choice.kind ?? topicField(topic))
   const set = templateSet(last === first ? second : first) ?? TEMPLATE_SETS[0]
   if (!photo || coverTakesPhoto(set.doc)) return set
   return [first, second].map(templateSet).find((other) => other && coverTakesPhoto(other.doc)) ?? set

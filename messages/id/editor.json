@@ -1356,7 +1356,7 @@
     "sets": "Set template",
     "kindsLabel": "Jenis template",
     "kindsAll": "Semua",
-    "kinds": { "berita": "Berita", "tips": "Tips", "promo": "Promo & produk", "data": "Angka & data", "kutipan": "Kutipan", "cerita": "Cerita" },
+    "kinds": { "berita": "Berita", "tips": "Tips", "promo": "Promo & produk", "data": "Angka & data", "kutipan": "Kutipan", "cerita": "Cerita", "olahraga": "Olahraga", "media": "Berita & media" },
     "useAll": "Pakai semua ({count} slide)",
     "noRoom": "Post ini hanya muat {count} slide lagi.",
     "page": "{number}. {name}",

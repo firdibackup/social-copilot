@@ -8,7 +8,7 @@ import { renderDesignCanvas } from '@/lib/design-browser'
 import type { DesignDoc } from '@/lib/design-doc'
 import { applyBrandColors, type BrandTint } from '@/lib/template-brand'
 import { ownerText, type FillOwner } from '@/lib/template-fill'
-import { TEMPLATE_KINDS, type TemplateKind } from '@/lib/template-pick'
+import { isTemplateField, TEMPLATE_KINDS, type TemplateKind } from '@/lib/template-pick'
 import { familyOf } from './layer-editor-canvas'
 import { templateSlidesAction } from './template-actions'
 import { previewImageUrl, setPreview, templateSlides } from './template-slides'
@@ -95,9 +95,9 @@ export function TemplateCover({ doc, name, onRemove }: { doc: DesignDoc; name: s
 const ROUND_BUTTON =
   'flex size-8 items-center justify-center rounded-full bg-white/95 text-ink shadow-[0_1px_3px_-1px_rgba(0,0,0,0.3)] transition-transform hover:scale-105'
 
-/** "Olahraga · Promo": the business a set is drawn for, when it has one, and what it is for. */
+/** "Sepak bola · Berita": the business a set is drawn for, when it names one in place of its field kind, and what it is for. */
 export const kindNames = (set: TemplateSet, t: (kind: TemplateKind) => string, locale: 'id' | 'en') =>
-  [...(set.field ? [set.field[locale]] : []), ...set.kinds.map(kind => t(kind))].join(' · ')
+  [...(set.field ? [set.field[locale]] : []), ...set.kinds.filter(kind => !set.field || !isTemplateField(kind)).map(kind => t(kind))].join(' · ')
 
 /** The kinds of template as chips, Semua first. */
 export function KindFilter({ value, onChange, disabled }: { value: TemplateKind | null; onChange: (kind: TemplateKind | null) => void; disabled: boolean }) {
