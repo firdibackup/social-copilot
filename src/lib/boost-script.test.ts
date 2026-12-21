@@ -108,6 +108,16 @@ describe('news rules', () => {
     expect(system.content).toContain('"Geger"')
     expect(system.content).toContain('TIDAK ada slide pendapat')
   })
+
+  it('forbids worked-out numbers and asks for quotes word for word, as the main writer does', () => {
+    for (const language of ['id', 'en'] as const) {
+      const [system] = buildBoostScriptMessages(story, null, language)
+      expect(system.content).toContain('Jangan menghitung angka baru dari angka itu')
+      expect(system.content).toContain('selisih')
+      expect(system.content).toContain('disalin persis kata demi kata')
+      expect(system.content).toContain('memparafrasekan isi tanda kutip')
+    }
+  })
 })
 
 describe('hook', () => {

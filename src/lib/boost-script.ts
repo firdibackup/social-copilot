@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import { AiOutputError, describeBrand, quote, readJson, runLogged, snippetOf } from './ai'
 import { languagePrompt, type ContentLanguage } from './ai-language'
 import { writerModel } from './app-settings'
+import { DERIVED_NUMBER_RULE, VERBATIM_QUOTE_RULE } from './carousel-guide'
 import type { BrandContext } from './brand-options'
 import { fitScript, parseScriptAnswer, writerCompletion } from './content-ai'
 import type { ChatMessage } from './nine-router'
@@ -83,8 +84,8 @@ const HOOK_PATTERNS = [
 const SYSTEM = `Kamu redaktur konten Instagram yang mengubah satu berita menjadi skrip carousel yang jujur dan enak dibaca.
 Aturan:
 - Singkat dan langsung ke inti: carousel ini rangkuman berita dengan sedikit penjelasan, bukan berita yang disalin utuh.
-- Tulis ulang dengan kata-kata sendiri. Kutipan langsung paling banyak 1–2 kalimat, selalu dengan nama yang mengatakannya.
-- Fakta, nama, angka, tanggal, dan tempat HANYA dari berita di bawah. Jangan menambah, menebak, atau membulatkan.
+- Tulis ulang dengan kata-kata sendiri. Kutipan langsung paling banyak 1–2 kalimat, disalin persis kata demi kata dari berita di dalam tanda kutip, selalu dengan nama yang mengatakannya. ${VERBATIM_QUOTE_RULE} Ucapan yang ditulis ulang tidak memakai tanda kutip.
+- Fakta, nama, angka, tanggal, dan tempat HANYA dari berita di bawah. Jangan menambah, menebak, atau membulatkan. ${DERIVED_NUMBER_RULE}
 - Hook adalah penentu orang berhenti menggulir: konkret, tajam, terasa menyangkut hidup pembaca, dan menyisakan satu pertanyaan di kepala. Bukan judul berita yang ditulis ulang.
 - Hook tetap jujur: yang dijanjikannya harus terjawab di slide 2. Jangan menjanjikan FYP, viral, atau jangkauan.
 - Hook dilarang memakai kata "Gila", "Geger", "Heboh", "Wajib tahu", "Viral", atau huruf kapital semua.

@@ -34,12 +34,19 @@ export const GOAL_RULE =
 /**
  * The channel's rule "AI never makes up a number or a quote" (owner, 2026-12-21): set 3 tests showed the writer adding
  * up a trip's costs (Rp1,4 juta over a Rp1,1 juta breakdown), inventing a price per person and trimming a quote.
+ * DERIVED_NUMBER_RULE and VERBATIM_QUOTE_RULE are the parts the news Boost writer shares.
  */
+export const DERIVED_NUMBER_RULE =
+  'Jangan menghitung angka baru dari angka itu: total atau jumlah (juga jumlah orang, misalnya 5 pemain + 1 cadangan tetap ditulis begitu, bukan "6 orang"), selisih (juga lama waktu atau jumlah hari di antara dua jam atau tanggal), hasil bagi atau kali, harga setelah diskon, atau biaya per orang, per hari, atau per bulan. Kalau pembaca perlu menghitung, sebut angka aslinya dan cara menghitungnya tanpa menulis hasilnya.'
+
 export const NUMBER_RULE =
-  'Angka: harga, biaya, tarif, jadwal, jarak, skor, jumlah, dan persentase tentang topik ini hanya yang tertulis di ide, arahan, atau fakta brand, ditulis persis. Jangan menghitung angka baru dari angka itu: total atau jumlah (juga jumlah orang, misalnya 5 pemain + 1 cadangan tetap ditulis begitu, bukan "6 orang"), selisih (juga lama waktu atau jumlah hari di antara dua jam atau tanggal), hasil bagi atau kali, harga setelah diskon, atau biaya per orang, per hari, atau per bulan. Kalau pembaca perlu menghitung, sebut angka aslinya dan cara menghitungnya tanpa menulis hasilnya. Jangan mengarang harga, biaya, atau angka contoh tentang topik ini. Pengetahuan umum yang pasti benar boleh, ditulis sebagai perkiraan ("sekitar", "umumnya") dan tidak terdengar seperti jaminan hasil.'
+  `Angka: harga, biaya, tarif, jadwal, jarak, skor, jumlah, dan persentase tentang topik ini hanya yang tertulis di ide, arahan, atau fakta brand, ditulis persis. ${DERIVED_NUMBER_RULE} Jangan mengarang harga, biaya, atau angka contoh tentang topik ini. Pengetahuan umum yang pasti benar boleh, ditulis sebagai perkiraan ("sekitar", "umumnya") dan tidak terdengar seperti jaminan hasil.`
+
+export const VERBATIM_QUOTE_RULE =
+  'Jangan memotong di tengah kalimat, meringkas, atau memparafrasekan isi tanda kutip; kalau terlalu panjang, ambil satu atau beberapa kalimat utuhnya apa adanya.'
 
 export const QUOTE_RULE =
-  'Kutipan: ucapan seseorang hanya bila ada di ide, arahan, atau fakta brand, disalin persis kata demi kata di dalam tanda kutip, dengan nama orangnya bila disebut. Jangan memotong di tengah kalimat, meringkas, atau memparafrasekan isi tanda kutip; kalau terlalu panjang, ambil satu atau beberapa kalimat utuhnya apa adanya. Jangan mengarang kutipan atau testimoni.'
+  `Kutipan: ucapan seseorang hanya bila ada di ide, arahan, atau fakta brand, disalin persis kata demi kata di dalam tanda kutip, dengan nama orangnya bila disebut. ${VERBATIM_QUOTE_RULE} Jangan mengarang kutipan atau testimoni.`
 
 /** Hooks came out as generic yes/no questions ("Mencari hunian di X?"); this asks for a concrete promise. */
 export const HOOK_QUALITY_RULE =
