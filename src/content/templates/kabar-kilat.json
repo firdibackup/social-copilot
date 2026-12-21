@@ -507,7 +507,7 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Waktu dan pihak sumber dari skrip, format: tanggal, jam WIB  ·  Sumber: nama pihak. Tulis hanya bagian yang ada di skrip. Maksimal 118 karakter (sekitar 17 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Waktu dan pihak sumber dari skrip, format: tanggal, jam WIB  ·  Sumber: nama pihak (skrip Inggris: date, time  ·  Source: nama pihak). Tulis hanya bagian yang ada di skrip. Maksimal 118 karakter (sekitar 17 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
         "length": "auto"
        },
        "role": "isi"
@@ -2373,7 +2373,7 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Sumber angka bila disebut di skrip, format Sumber: nama pihak. Bila skrip tidak menyebut sumber angka, kembalikan teks kosong. Maksimal 61 karakter (sekitar 9 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Sumber angka bila disebut di skrip, format Sumber: nama pihak (skrip Inggris: Source: nama pihak). Bila skrip tidak menyebut sumber angka, kembalikan teks kosong. Maksimal 61 karakter (sekitar 9 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
         "length": "auto"
        },
        "role": "lainnya"
