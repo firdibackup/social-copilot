@@ -1,0 +1,3731 @@
+{
+ "format": "carousely.design",
+ "schemaVersion": 1,
+ "id": "f9a86374-16e7-482f-a905-357fba8e4471",
+ "title": "Tekno rilis",
+ "unit": "px",
+ "dpi": 96,
+ "pages": [
+  {
+   "id": "9f826a10-58a2-41fc-8d1e-c47421df9afc",
+   "name": "Sampul",
+   "width": 1080,
+   "height": 1350,
+   "background": {
+    "type": "solid",
+    "color": {
+     "srgb": {
+      "r": 0.0392,
+      "g": 0.0392,
+      "b": 0.0392,
+      "a": 1.0
+     }
+    }
+   },
+   "children": [
+    {
+     "id": "b9f37c42-51e4-42bf-a805-750bbf8ad169",
+     "name": "Foto: hp",
+     "type": "shape",
+     "transform": {
+      "x": 0,
+      "y": 0,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 1080,
+      "height": 1350
+     },
+     "opacity": 1,
+     "data": {
+      "carousely": {
+       "role": "photo"
+      }
+     },
+     "kind": "rect",
+     "cornerRadius": 0,
+     "fill": {
+      "type": "gradient",
+      "kind": "linear",
+      "angle": 70,
+      "stops": [
+       {
+        "offset": 0,
+        "color": {
+         "srgb": {
+          "r": 0.7882,
+          "g": 0.8078,
+          "b": 0.8392,
+          "a": 1
+         }
+        }
+       },
+       {
+        "offset": 1,
+        "color": {
+         "srgb": {
+          "r": 0.6039,
+          "g": 0.6353,
+          "b": 0.6824,
+          "a": 1
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "id": "13c8d295-faf4-4016-a2dd-562845945231",
+     "name": "Lapisan gelap",
+     "type": "shape",
+     "transform": {
+      "x": 0,
+      "y": 0,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 1080,
+      "height": 1350
+     },
+     "opacity": 1,
+     "kind": "rect",
+     "cornerRadius": 0,
+     "fill": {
+      "type": "gradient",
+      "kind": "linear",
+      "angle": 90,
+      "stops": [
+       {
+        "offset": 0,
+        "color": {
+         "srgb": {
+          "r": 0.0392,
+          "g": 0.0392,
+          "b": 0.0392,
+          "a": 0.55
+         }
+        }
+       },
+       {
+        "offset": 0.3,
+        "color": {
+         "srgb": {
+          "r": 0.0392,
+          "g": 0.0392,
+          "b": 0.0392,
+          "a": 0
+         }
+        }
+       },
+       {
+        "offset": 0.62,
+        "color": {
+         "srgb": {
+          "r": 0.0392,
+          "g": 0.0392,
+          "b": 0.0392,
+          "a": 0.2
+         }
+        }
+       },
+       {
+        "offset": 1,
+        "color": {
+         "srgb": {
+          "r": 0.0392,
+          "g": 0.0392,
+          "b": 0.0392,
+          "a": 0.96
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "id": "97a2d1d8-47fd-475d-ad28-1b1691b9e616",
+     "name": "Nama brand",
+     "type": "text",
+     "transform": {
+      "x": 64,
+      "y": 64,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 600,
+      "height": 50
+     },
+     "opacity": 1,
+     "data": {
+      "carousely": {
+       "field": {
+        "kind": "text",
+        "mode": "static"
+       },
+       "role": "lainnya"
+      }
+     },
+     "box": {
+      "mode": "fixed",
+      "width": 600,
+      "height": 50,
+      "autoFit": {
+       "enabled": true,
+       "min": 24,
+       "max": 30
+      },
+      "verticalAlign": "middle"
+     },
+     "content": [
+      {
+       "runs": [
+        {
+         "text": "// Nama Brand",
+         "style": {
+          "fontFamily": "JetBrains Mono",
+          "fontStyle": "Regular",
+          "fontSize": 30,
+          "axes": {
+           "wght": 500
+          },
+          "fill": {
+           "type": "solid",
+           "color": {
+            "srgb": {
+             "r": 0.7765,
+             "g": 1.0,
+             "b": 0.0,
+             "a": 1.0
+            }
+           }
+          },
+          "letterSpacing": 2,
+          "case": "upper"
+         }
+        }
+       ],
+       "style": {
+        "align": "left",
+        "direction": "auto",
+        "lineHeight": 1.2
+       }
+      }
+     ]
+    },
+    {
+     "id": "4cfb27df-f31b-4f98-aad7-e60833068276",
+     "name": "Jenis kabar",
+     "type": "text",
+     "transform": {
+      "x": 716,
+      "y": 64,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 300,
+      "height": 50
+     },
+     "opacity": 1,
+     "data": {
+      "carousely": {
+       "field": {
+        "kind": "text",
+        "mode": "ai",
+        "prompt": "Jenis kabar, 1 sampai 2 kata (mis. Rilis baru). Maksimal 16 karakter (sekitar 2 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek tanpa angka yang tetap pas di posisi ini yang cocok dengan isi slide (mis. 'Segera diumumkan', 'Tanya lewat DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
+        "length": "short"
+       },
+       "role": "lainnya"
+      }
+     },
+     "box": {
+      "mode": "fixed",
+      "width": 300,
+      "height": 50,
+      "autoFit": {
+       "enabled": true,
+       "min": 24,
+       "max": 30
+      },
+      "verticalAlign": "middle"
+     },
+     "content": [
+      {
+       "runs": [
+        {
+         "text": "Rilis baru",
+         "style": {
+          "fontFamily": "JetBrains Mono",
+          "fontStyle": "Regular",
+          "fontSize": 30,
+          "axes": {
+           "wght": 500
+          },
+          "fill": {
+           "type": "solid",
+           "color": {
+            "srgb": {
+             "r": 0.7765,
+             "g": 1.0,
+             "b": 0.0,
+             "a": 1.0
+            }
+           }
+          },
+          "letterSpacing": 2,
+          "case": "upper"
+         }
+        }
+       ],
+       "style": {
+        "align": "right",
+        "direction": "auto",
+        "lineHeight": 1.2
+       }
+      }
+     ]
+    },
+    {
+     "id": "272da7d3-16cb-4640-a97c-283fd7cbe099",
+     "name": "Sudut bingkai",
+     "type": "shape",
+     "transform": {
+      "x": 64,
+      "y": 150,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 40,
+      "height": 40
+     },
+     "opacity": 1,
+     "kind": "path",
+     "cornerRadius": 0,
+     "fill": {
+      "type": "none"
+     },
+     "stroke": {
+      "color": {
+       "srgb": {
+        "r": 0.7765,
+        "g": 1.0,
+        "b": 0.0,
+        "a": 1.0
+       }
+      },
+      "width": 4
+     },
+     "path": {
+      "points": [
+       {
+        "x": 0.0,
+        "y": 1.0
+       },
+       {
+        "x": 0.0,
+        "y": 0.0
+       },
+       {
+        "x": 1.0,
+        "y": 0.0
+       }
+      ],
+      "closed": false
+     }
+    },
+    {
+     "id": "c2939552-a590-494d-9108-4dd40b275988",
+     "name": "Sudut bingkai",
+     "type": "shape",
+     "transform": {
+      "x": 976,
+      "y": 150,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 40,
+      "height": 40
+     },
+     "opacity": 1,
+     "kind": "path",
+     "cornerRadius": 0,
+     "fill": {
+      "type": "none"
+     },
+     "stroke": {
+      "color": {
+       "srgb": {
+        "r": 0.7765,
+        "g": 1.0,
+        "b": 0.0,
+        "a": 1.0
+       }
+      },
+      "width": 4
+     },
+     "path": {
+      "points": [
+       {
+        "x": 1.0,
+        "y": 1.0
+       },
+       {
+        "x": 1.0,
+        "y": 0.0
+       },
+       {
+        "x": 0.0,
+        "y": 0.0
+       }
+      ],
+      "closed": false
+     }
+    },
+    {
+     "id": "42c86c29-9918-4c48-aeeb-a64af74881c1",
+     "name": "Sudut bingkai",
+     "type": "shape",
+     "transform": {
+      "x": 64,
+      "y": 810,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 40,
+      "height": 40
+     },
+     "opacity": 1,
+     "kind": "path",
+     "cornerRadius": 0,
+     "fill": {
+      "type": "none"
+     },
+     "stroke": {
+      "color": {
+       "srgb": {
+        "r": 0.7765,
+        "g": 1.0,
+        "b": 0.0,
+        "a": 1.0
+       }
+      },
+      "width": 4
+     },
+     "path": {
+      "points": [
+       {
+        "x": 0.0,
+        "y": 0.0
+       },
+       {
+        "x": 0.0,
+        "y": 1.0
+       },
+       {
+        "x": 1.0,
+        "y": 1.0
+       }
+      ],
+      "closed": false
+     }
+    },
+    {
+     "id": "174c5c83-dc71-4445-9fee-dd66d8f9ced5",
+     "name": "Sudut bingkai",
+     "type": "shape",
+     "transform": {
+      "x": 976,
+      "y": 810,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 40,
+      "height": 40
+     },
+     "opacity": 1,
+     "kind": "path",
+     "cornerRadius": 0,
+     "fill": {
+      "type": "none"
+     },
+     "stroke": {
+      "color": {
+       "srgb": {
+        "r": 0.7765,
+        "g": 1.0,
+        "b": 0.0,
+        "a": 1.0
+       }
+      },
+      "width": 4
+     },
+     "path": {
+      "points": [
+       {
+        "x": 1.0,
+        "y": 0.0
+       },
+       {
+        "x": 1.0,
+        "y": 1.0
+       },
+       {
+        "x": 0.0,
+        "y": 1.0
+       }
+      ],
+      "closed": false
+     }
+    },
+    {
+     "id": "241958ed-4d17-4be4-91fd-40558cec14b4",
+     "name": "Judul",
+     "type": "text",
+     "transform": {
+      "x": 64,
+      "y": 880,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 952,
+      "height": 290
+     },
+     "opacity": 1,
+     "data": {
+      "carousely": {
+       "field": {
+        "kind": "text",
+        "mode": "ai",
+        "prompt": "Judul kabar rilis, 4 sampai 8 kata, sebut nama produk dari skrip. Maksimal 60 karakter (sekitar 9 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
+        "length": "auto"
+       },
+       "role": "judul"
+      }
+     },
+     "box": {
+      "mode": "fixed",
+      "width": 952,
+      "height": 290,
+      "autoFit": {
+       "enabled": true,
+       "min": 44,
+       "max": 88
+      },
+      "verticalAlign": "top"
+     },
+     "content": [
+      {
+       "runs": [
+        {
+         "text": "Ponsel lipat baru ",
+         "style": {
+          "fontFamily": "Space Grotesk",
+          "fontStyle": "Regular",
+          "fontSize": 88,
+          "axes": {
+           "wght": 700
+          },
+          "fill": {
+           "type": "solid",
+           "color": {
+            "srgb": {
+             "r": 1.0,
+             "g": 1.0,
+             "b": 1.0,
+             "a": 1.0
+            }
+           }
+          },
+          "letterSpacing": -3,
+          "case": "none"
+         }
+        },
+        {
+         "text": "akhirnya",
+         "style": {
+          "fontFamily": "Space Grotesk",
+          "fontStyle": "Regular",
+          "fontSize": 88,
+          "axes": {
+           "wght": 700
+          },
+          "fill": {
+           "type": "solid",
+           "color": {
+            "srgb": {
+             "r": 0.7765,
+             "g": 1.0,
+             "b": 0.0,
+             "a": 1.0
+            }
+           }
+          },
+          "letterSpacing": -3,
+          "case": "none"
+         }
+        },
+        {
+         "text": " resmi",
+         "style": {
+          "fontFamily": "Space Grotesk",
+          "fontStyle": "Regular",
+          "fontSize": 88,
+          "axes": {
+           "wght": 700
+          },
+          "fill": {
+           "type": "solid",
+           "color": {
+            "srgb": {
+             "r": 1.0,
+             "g": 1.0,
+             "b": 1.0,
+             "a": 1.0
+            }
+           }
+          },
+          "letterSpacing": -3,
+          "case": "none"
+         }
+        }
+       ],
+       "style": {
+        "align": "left",
+        "direction": "auto",
+        "lineHeight": 1.02
+       }
+      }
+     ]
+    },
+    {
+     "id": "cb174cdb-8808-4e0f-a79b-13e69057a19b",
+     "name": "Titik",
+     "type": "shape",
+     "transform": {
+      "x": 64,
+      "y": 1206,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 18,
+      "height": 18
+     },
+     "opacity": 1,
+     "kind": "ellipse",
+     "cornerRadius": 0,
+     "fill": {
+      "type": "solid",
+      "color": {
+       "srgb": {
+        "r": 0.7765,
+        "g": 1.0,
+        "b": 0.0,
+        "a": 1.0
+       }
+      }
+     }
+    },
+    {
+     "id": "4de7ac4b-402f-4a77-9cf0-d21c9f018dae",
+     "name": "Tanggal",
+     "type": "text",
+     "transform": {
+      "x": 100,
+      "y": 1190,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 700,
+      "height": 50
+     },
+     "opacity": 1,
+     "data": {
+      "carousely": {
+       "field": {
+        "kind": "text",
+        "mode": "ai",
+        "prompt": "Tanggal pengumuman dari skrip (mis. Diumumkan 18 Desember). Bila skrip tanpa tanggal, tulis Kabar rilis terbaru. Maksimal 44 karakter (sekitar 6 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
+        "length": "auto"
+       },
+       "role": "lainnya"
+      }
+     },
+     "box": {
+      "mode": "fixed",
+      "width": 700,
+      "height": 50,
+      "autoFit": {
+       "enabled": true,
+       "min": 24,
+       "max": 30
+      },
+      "verticalAlign": "middle"
+     },
+     "content": [
+      {
+       "runs": [
+        {
+         "text": "Diumumkan 18 Desember",
+         "style": {
+          "fontFamily": "JetBrains Mono",
+          "fontStyle": "Regular",
+          "fontSize": 30,
+          "axes": {
+           "wght": 500
+          },
+          "fill": {
+           "type": "solid",
+           "color": {
+            "srgb": {
+             "r": 1.0,
+             "g": 1.0,
+             "b": 1.0,
+             "a": 1.0
+            }
+           }
+          },
+          "letterSpacing": 2,
+          "case": "upper"
+         }
+        }
+       ],
+       "style": {
+        "align": "left",
+        "direction": "auto",
+        "lineHeight": 1.2
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "3921badb-9659-410e-ac0c-c359f2bd0f14",
+   "name": "Sorotan",
+   "width": 1080,
+   "height": 1350,
+   "background": {
+    "type": "solid",
+    "color": {
+     "srgb": {
+      "r": 0.0392,
+      "g": 0.0392,
+      "b": 0.0392,
+      "a": 1.0
+     }
+    }
+   },
+   "children": [
+    {
+     "id": "230b0bcf-4b9d-44b7-96f0-a37dcebd1f23",
+     "name": "Foto: tangan",
+     "type": "shape",
+     "transform": {
+      "x": 0,
+      "y": 0,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 1080,
+      "height": 620
+     },
+     "opacity": 1,
+     "data": {
+      "carousely": {
+       "role": "photo"
+      }
+     },
+     "kind": "rect",
+     "cornerRadius": 0,
+     "fill": {
+      "type": "gradient",
+      "kind": "linear",
+      "angle": 70,
+      "stops": [
+       {
+        "offset": 0,
+        "color": {
+         "srgb": {
+          "r": 0.7882,
+          "g": 0.8078,
+          "b": 0.8392,
+          "a": 1
+         }
+        }
+       },
+       {
+        "offset": 1,
+        "color": {
+         "srgb": {
+          "r": 0.6039,
+          "g": 0.6353,
+          "b": 0.6824,
+          "a": 1
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "id": "d86bc19b-236b-42e7-b834-9a973d28fa93",
+     "name": "Lapisan gelap",
+     "type": "shape",
+     "transform": {
+      "x": 0,
+      "y": 0,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 1080,
+      "height": 620
+     },
+     "opacity": 1,
+     "kind": "rect",
+     "cornerRadius": 0,
+     "fill": {
+      "type": "gradient",
+      "kind": "linear",
+      "angle": 90,
+      "stops": [
+       {
+        "offset": 0,
+        "color": {
+         "srgb": {
+          "r": 0.0392,
+          "g": 0.0392,
+          "b": 0.0392,
+          "a": 0
+         }
+        }
+       },
+       {
+        "offset": 0.7,
+        "color": {
+         "srgb": {
+          "r": 0.0392,
+          "g": 0.0392,
+          "b": 0.0392,
+          "a": 0.3
+         }
+        }
+       },
+       {
+        "offset": 1,
+        "color": {
+         "srgb": {
+          "r": 0.0392,
+          "g": 0.0392,
+          "b": 0.0392,
+          "a": 1
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "id": "4975ee64-b323-4d7c-aaa4-6a8b27f52b17",
+     "name": "Teks",
+     "type": "text",
+     "transform": {
+      "x": 64,
+      "y": 64,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 952,
+      "height": 50
+     },
+     "opacity": 1,
+     "data": {
+      "carousely": {
+       "field": {
+        "kind": "text",
+        "mode": "ai",
+        "prompt": "Label topik slide ini, 1 sampai 3 kata. Maksimal 51 karakter (sekitar 7 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek tanpa angka yang tetap pas di posisi ini yang cocok dengan isi slide (mis. 'Segera diumumkan', 'Tanya lewat DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
+        "length": "short"
+       },
+       "role": "lainnya"
+      }
+     },
+     "box": {
+      "mode": "fixed",
+      "width": 952,
+      "height": 50,
+      "autoFit": {
+       "enabled": true,
+       "min": 24,
+       "max": 30
+      },
+      "verticalAlign": "middle"
+     },
+     "content": [
+      {
+       "runs": [
+        {
+         "text": "01 / Sorotan",
+         "style": {
+          "fontFamily": "JetBrains Mono",
+          "fontStyle": "Regular",
+          "fontSize": 30,
+          "axes": {
+           "wght": 500
+          },
+          "fill": {
+           "type": "solid",
+           "color": {
+            "srgb": {
+             "r": 1.0,
+             "g": 1.0,
+             "b": 1.0,
+             "a": 1.0
+            }
+           }
+          },
+          "letterSpacing": 2,
+          "case": "upper"
+         }
+        }
+       ],
+       "style": {
+        "align": "left",
+        "direction": "auto",
+        "lineHeight": 1.2
+       }
+      }
+     ]
+    },
+    {
+     "id": "57a678ea-f696-41da-b3bd-1071c0d29b1c",
+     "name": "Judul",
+     "type": "text",
+     "transform": {
+      "x": 64,
+      "y": 650,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 952,
+      "height": 260
+     },
+     "opacity": 1,
+     "data": {
+      "carousely": {
+       "field": {
+        "kind": "text",
+        "mode": "ai",
+        "prompt": "Judul slide ini, 3 sampai 8 kata, kalimat utuh. Maksimal 72 karakter (sekitar 10 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
+        "length": "auto"
+       },
+       "role": "judul"
+      }
+     },
+     "box": {
+      "mode": "fixed",
+      "width": 952,
+      "height": 260,
+      "autoFit": {
+       "enabled": true,
+       "min": 44,
+       "max": 76
+      },
+      "verticalAlign": "top"
+     },
+     "content": [
+      {
+       "runs": [
+        {
+         "text": "Layar lipat ",
+         "style": {
+          "fontFamily": "Space Grotesk",
+          "fontStyle": "Regular",
+          "fontSize": 76,
+          "axes": {
+           "wght": 700
+          },
+          "fill": {
+           "type": "solid",
+           "color": {
+            "srgb": {
+             "r": 1.0,
+             "g": 1.0,
+             "b": 1.0,
+             "a": 1.0
+            }
+           }
+          },
+          "letterSpacing": -3,
+          "case": "none"
+         }
+        },
+        {
+         "text": "tanpa garis",
+         "style": {
+          "fontFamily": "Space Grotesk",
+          "fontStyle": "Regular",
+          "fontSize": 76,
+          "axes": {
+           "wght": 700
+          },
+          "fill": {
+           "type": "solid",
+           "color": {
+            "srgb": {
+             "r": 0.7765,
+             "g": 1.0,
+             "b": 0.0,
+             "a": 1.0
+            }
+           }
+          },
+          "letterSpacing": -3,
+          "case": "none"
+         }
+        },
+        {
+         "text": " di tengah",
+         "style": {
+          "fontFamily": "Space Grotesk",
+          "fontStyle": "Regular",
+          "fontSize": 76,
+          "axes": {
+           "wght": 700
+          },
+          "fill": {
+           "type": "solid",
+           "color": {
+            "srgb": {
+             "r": 1.0,
+             "g": 1.0,
+             "b": 1.0,
+             "a": 1.0
+            }
+           }
+          },
+          "letterSpacing": -3,
+          "case": "none"
+         }
+        }
+       ],
+       "style": {
+        "align": "left",
+        "direction": "auto",
+        "lineHeight": 1.02
+       }
+      }
+     ]
+    },
+    {
+     "id": "fddf1e8f-842a-4658-922c-a24b3eee4bf7",
+     "name": "Garis aksen",
+     "type": "shape",
+     "transform": {
+      "x": 64,
+      "y": 940,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 120,
+      "height": 6
+     },
+     "opacity": 1,
+     "kind": "rect",
+     "cornerRadius": 0,
+     "fill": {
+      "type": "solid",
+      "color": {
+       "srgb": {
+        "r": 0.7765,
+        "g": 1.0,
+        "b": 0.0,
+        "a": 1.0
+       }
+      }
+     }
+    },
+    {
+     "id": "dbbb6e76-72ad-4f82-af83-6a352087a9c4",
+     "name": "Isi",
+     "type": "text",
+     "transform": {
+      "x": 64,
+      "y": 980,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 952,
+      "height": 300
+     },
+     "opacity": 1,
+     "data": {
+      "carousely": {
+       "field": {
+        "kind": "text",
+        "mode": "ai",
+        "prompt": "Isi slide ini dari skrip dalam 1 sampai 3 kalimat utuh. Angka hanya dari skrip. Maksimal 225 karakter (sekitar 32 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
+        "length": "auto"
+       },
+       "role": "isi"
+      }
+     },
+     "box": {
+      "mode": "fixed",
+      "width": 952,
+      "height": 300,
+      "autoFit": {
+       "enabled": true,
+       "min": 24,
+       "max": 40
+      },
+      "verticalAlign": "top"
+     },
+     "content": [
+      {
+       "runs": [
+        {
+         "text": "Engsel baru membuat lipatan layar hampir tidak terlihat. Bodinya juga lebih tipis dari generasi sebelumnya saat dilipat.",
+         "style": {
+          "fontFamily": "Space Grotesk",
+          "fontStyle": "Regular",
+          "fontSize": 40,
+          "axes": {
+           "wght": 400
+          },
+          "fill": {
+           "type": "solid",
+           "color": {
+            "srgb": {
+             "r": 0.8392,
+             "g": 0.8392,
+             "b": 0.8392,
+             "a": 1.0
+            }
+           }
+          },
+          "letterSpacing": 0,
+          "case": "none"
+         }
+        }
+       ],
+       "style": {
+        "align": "left",
+        "direction": "auto",
+        "lineHeight": 1.35
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "1d20af6c-7d53-4643-8e9a-fab5e7b7fa23",
+   "name": "Dua panel",
+   "width": 1080,
+   "height": 1350,
+   "background": {
+    "type": "solid",
+    "color": {
+     "srgb": {
+      "r": 0.0392,
+      "g": 0.0392,
+      "b": 0.0392,
+      "a": 1.0
+     }
+    }
+   },
+   "children": [
+    {
+     "id": "7d70cef2-2087-4de3-9939-1b1a2f8217ff",
+     "name": "Teks",
+     "type": "text",
+     "transform": {
+      "x": 64,
+      "y": 80,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 600,
+      "height": 50
+     },
+     "opacity": 1,
+     "data": {
+      "carousely": {
+       "field": {
+        "kind": "text",
+        "mode": "ai",
+        "prompt": "Label topik slide ini, 1 sampai 3 kata. Maksimal 32 karakter (sekitar 5 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek tanpa angka yang tetap pas di posisi ini yang cocok dengan isi slide (mis. 'Segera diumumkan', 'Tanya lewat DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
+        "length": "short"
+       },
+       "role": "lainnya"
+      }
+     },
+     "box": {
+      "mode": "fixed",
+      "width": 600,
+      "height": 50,
+      "autoFit": {
+       "enabled": true,
+       "min": 24,
+       "max": 30
+      },
+      "verticalAlign": "middle"
+     },
+     "content": [
+      {
+       "runs": [
+        {
+         "text": "02 / Kesan",
+         "style": {
+          "fontFamily": "JetBrains Mono",
+          "fontStyle": "Regular",
+          "fontSize": 30,
+          "axes": {
+           "wght": 500
+          },
+          "fill": {
+           "type": "solid",
+           "color": {
+            "srgb": {
+             "r": 0.7765,
+             "g": 1.0,
+             "b": 0.0,
+             "a": 1.0
+            }
+           }
+          },
+          "letterSpacing": 2,
+          "case": "upper"
+         }
+        }
+       ],
+       "style": {
+        "align": "left",
+        "direction": "auto",
+        "lineHeight": 1.2
+       }
+      }
+     ]
+    },
+    {
+     "id": "999e68bc-f8e9-48b6-a62e-021004d54bb9",
+     "name": "Judul",
+     "type": "text",
+     "transform": {
+      "x": 64,
+      "y": 150,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 952,
+      "height": 150
+     },
+     "opacity": 1,
+     "data": {
+      "carousely": {
+       "field": {
+        "kind": "text",
+        "mode": "ai",
+        "prompt": "Judul slide ini, 3 sampai 8 kata, kalimat utuh. Maksimal 22 karakter (sekitar 3 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
+        "length": "auto"
+       },
+       "role": "judul"
+      }
+     },
+     "box": {
+      "mode": "fixed",
+      "width": 952,
+      "height": 150,
+      "autoFit": {
+       "enabled": true,
+       "min": 44,
+       "max": 80
+      },
+      "verticalAlign": "top"
+     },
+     "content": [
+      {
+       "runs": [
+        {
+         "text": "Plus dan ",
+         "style": {
+          "fontFamily": "Space Grotesk",
+          "fontStyle": "Regular",
+          "fontSize": 80,
+          "axes": {
+           "wght": 700
+          },
+          "fill": {
+           "type": "solid",
+           "color": {
+            "srgb": {
+             "r": 1.0,
+             "g": 1.0,
+             "b": 1.0,
+             "a": 1.0
+            }
+           }
+          },
+          "letterSpacing": -3,
+          "case": "none"
+         }
+        },
+        {
+         "text": "minusnya",
+         "style": {
+          "fontFamily": "Space Grotesk",
+          "fontStyle": "Regular",
+          "fontSize": 80,
+          "axes": {
+           "wght": 700
+          },
+          "fill": {
+           "type": "solid",
+           "color": {
+            "srgb": {
+             "r": 0.7765,
+             "g": 1.0,
+             "b": 0.0,
+             "a": 1.0
+            }
+           }
+          },
+          "letterSpacing": -3,
+          "case": "none"
+         }
+        }
+       ],
+       "style": {
+        "align": "left",
+        "direction": "auto",
+        "lineHeight": 1.02
+       }
+      }
+     ]
+    },
+    {
+     "id": "ebfd83d2-78b5-4dd6-a0f0-317d3700add4",
+     "name": "Panel plus",
+     "type": "shape",
+     "transform": {
+      "x": 64,
+      "y": 340,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 952,
+      "height": 400
+     },
+     "opacity": 1,
+     "kind": "rect",
+     "cornerRadius": 8,
+     "fill": {
+      "type": "solid",
+      "color": {
+       "srgb": {
+        "r": 0.0863,
+        "g": 0.0863,
+        "b": 0.0863,
+        "a": 1.0
+       }
+      }
+     }
+    },
+    {
+     "id": "2adc0850-9807-4d37-89db-2aa04f2fb1c9",
+     "name": "Garis warna",
+     "type": "shape",
+     "transform": {
+      "x": 64,
+      "y": 340,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 10,
+      "height": 400
+     },
+     "opacity": 1,
+     "kind": "rect",
+     "cornerRadius": 0,
+     "fill": {
+      "type": "solid",
+      "color": {
+       "srgb": {
+        "r": 0.7765,
+        "g": 1.0,
+        "b": 0.0,
+        "a": 1.0
+       }
+      }
+     }
+    },
+    {
+     "id": "a44f45a2-b2f2-43ee-b6ac-cb88df86d7f2",
+     "name": "Tanda",
+     "type": "text",
+     "transform": {
+      "x": 110,
+      "y": 370,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 120,
+      "height": 90
+     },
+     "opacity": 1,
+     "data": {
+      "carousely": {
+       "field": {
+        "kind": "text",
+        "mode": "ai",
+        "prompt": "Tanda panel ke-1, satu karakter: \"+\" bila panel ini plus; bila slide bukan soal plus dan minus, tulis 1. Maksimal 2 karakter (sekitar 1 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek tanpa angka yang tetap pas di posisi ini yang cocok dengan isi slide (mis. 'Segera diumumkan', 'Tanya lewat DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
+        "length": "short"
+       },
+       "role": "lainnya"
+      }
+     },
+     "box": {
+      "mode": "fixed",
+      "width": 120,
+      "height": 90,
+      "autoFit": {
+       "enabled": true,
+       "min": 24,
+       "max": 80
+      },
+      "verticalAlign": "middle"
+     },
+     "content": [
+      {
+       "runs": [
+        {
+         "text": "+",
+         "style": {
+          "fontFamily": "Space Grotesk",
+          "fontStyle": "Regular",
+          "fontSize": 80,
+          "axes": {
+           "wght": 700
+          },
+          "fill": {
+           "type": "solid",
+           "color": {
+            "srgb": {
+             "r": 0.7765,
+             "g": 1.0,
+             "b": 0.0,
+             "a": 1.0
+            }
+           }
+          },
+          "letterSpacing": 0,
+          "case": "none"
+         }
+        }
+       ],
+       "style": {
+        "align": "left",
+        "direction": "auto",
+        "lineHeight": 1.2
+       }
+      }
+     ]
+    },
+    {
+     "id": "12122ba4-0ae3-4cbf-81cc-d91b4a4ff8ba",
+     "name": "Judul panel",
+     "type": "text",
+     "transform": {
+      "x": 220,
+      "y": 370,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 760,
+      "height": 90
+     },
+     "opacity": 1,
+     "data": {
+      "carousely": {
+       "field": {
+        "kind": "text",
+        "mode": "ai",
+        "prompt": "Judul panel ke-1, 1 sampai 2 kata (mis. Plus). Maksimal 25 karakter (sekitar 4 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek tanpa angka yang tetap pas di posisi ini yang cocok dengan isi slide (mis. 'Segera diumumkan', 'Tanya lewat DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
+        "length": "short"
+       },
+       "role": "lainnya"
+      }
+     },
+     "box": {
+      "mode": "fixed",
+      "width": 760,
+      "height": 90,
+      "autoFit": {
+       "enabled": true,
+       "min": 24,
+       "max": 48
+      },
+      "verticalAlign": "middle"
+     },
+     "content": [
+      {
+       "runs": [
+        {
+         "text": "Plus",
+         "style": {
+          "fontFamily": "Space Grotesk",
+          "fontStyle": "Regular",
+          "fontSize": 48,
+          "axes": {
+           "wght": 700
+          },
+          "fill": {
+           "type": "solid",
+           "color": {
+            "srgb": {
+             "r": 1.0,
+             "g": 1.0,
+             "b": 1.0,
+             "a": 1.0
+            }
+           }
+          },
+          "letterSpacing": 0,
+          "case": "none"
+         }
+        }
+       ],
+       "style": {
+        "align": "left",
+        "direction": "auto",
+        "lineHeight": 1.2
+       }
+      }
+     ]
+    },
+    {
+     "id": "15ec66b1-8ca3-442e-8451-22eb5a7bb62f",
+     "name": "Butir",
+     "type": "text",
+     "transform": {
+      "x": 110,
+      "y": 490,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 870,
+      "height": 100
+     },
+     "opacity": 1,
+     "data": {
+      "carousely": {
+       "field": {
+        "kind": "text",
+        "mode": "ai",
+        "prompt": "Panel ke-1, butir ke-1 dari skrip, 3 sampai 9 kata. Maksimal 92 karakter (sekitar 13 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
+        "length": "auto"
+       },
+       "role": "lainnya"
+      }
+     },
+     "box": {
+      "mode": "fixed",
+      "width": 870,
+      "height": 100,
+      "autoFit": {
+       "enabled": true,
+       "min": 24,
+       "max": 36
+      },
+      "verticalAlign": "middle"
+     },
+     "content": [
+      {
+       "runs": [
+        {
+         "text": "Layar terang, nyaman dipakai di luar ruangan",
+         "style": {
+          "fontFamily": "Space Grotesk",
+          "fontStyle": "Regular",
+          "fontSize": 36,
+          "axes": {
+           "wght": 400
+          },
+          "fill": {
+           "type": "solid",
+           "color": {
+            "srgb": {
+             "r": 0.8392,
+             "g": 0.8392,
+             "b": 0.8392,
+             "a": 1.0
+            }
+           }
+          },
+          "letterSpacing": 0,
+          "case": "none"
+         }
+        }
+       ],
+       "style": {
+        "align": "left",
+        "direction": "auto",
+        "lineHeight": 1.25
+       }
+      }
+     ]
+    },
+    {
+     "id": "7be1acd5-da9c-4734-8cb7-2c11c538e873",
+     "name": "Butir",
+     "type": "text",
+     "transform": {
+      "x": 110,
+      "y": 600,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 870,
+      "height": 100
+     },
+     "opacity": 1,
+     "data": {
+      "carousely": {
+       "field": {
+        "kind": "text",
+        "mode": "ai",
+        "prompt": "Panel ke-1, butir ke-2 dari skrip, 3 sampai 9 kata. Maksimal 92 karakter (sekitar 13 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
+        "length": "auto"
+       },
+       "role": "lainnya"
+      }
+     },
+     "box": {
+      "mode": "fixed",
+      "width": 870,
+      "height": 100,
+      "autoFit": {
+       "enabled": true,
+       "min": 24,
+       "max": 36
+      },
+      "verticalAlign": "middle"
+     },
+     "content": [
+      {
+       "runs": [
+        {
+         "text": "Baterai awet untuk pemakaian seharian",
+         "style": {
+          "fontFamily": "Space Grotesk",
+          "fontStyle": "Regular",
+          "fontSize": 36,
+          "axes": {
+           "wght": 400
+          },
+          "fill": {
+           "type": "solid",
+           "color": {
+            "srgb": {
+             "r": 0.8392,
+             "g": 0.8392,
+             "b": 0.8392,
+             "a": 1.0
+            }
+           }
+          },
+          "letterSpacing": 0,
+          "case": "none"
+         }
+        }
+       ],
+       "style": {
+        "align": "left",
+        "direction": "auto",
+        "lineHeight": 1.25
+       }
+      }
+     ]
+    },
+    {
+     "id": "903b8afc-7fb8-4a75-85fc-2304f76e721b",
+     "name": "Panel minus",
+     "type": "shape",
+     "transform": {
+      "x": 64,
+      "y": 780,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 952,
+      "height": 400
+     },
+     "opacity": 1,
+     "kind": "rect",
+     "cornerRadius": 8,
+     "fill": {
+      "type": "solid",
+      "color": {
+       "srgb": {
+        "r": 0.0863,
+        "g": 0.0863,
+        "b": 0.0863,
+        "a": 1.0
+       }
+      }
+     }
+    },
+    {
+     "id": "6ee7bb3a-afa0-4887-ae59-c500aec99751",
+     "name": "Garis warna",
+     "type": "shape",
+     "transform": {
+      "x": 64,
+      "y": 780,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 10,
+      "height": 400
+     },
+     "opacity": 1,
+     "kind": "rect",
+     "cornerRadius": 0,
+     "fill": {
+      "type": "solid",
+      "color": {
+       "srgb": {
+        "r": 1.0,
+        "g": 0.3529,
+        "b": 0.3529,
+        "a": 1.0
+       }
+      }
+     }
+    },
+    {
+     "id": "be1c1983-450a-4135-a880-b6044d745a0a",
+     "name": "Tanda",
+     "type": "text",
+     "transform": {
+      "x": 110,
+      "y": 810,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 120,
+      "height": 90
+     },
+     "opacity": 1,
+     "data": {
+      "carousely": {
+       "field": {
+        "kind": "text",
+        "mode": "ai",
+        "prompt": "Tanda panel ke-2, satu karakter: \"–\" bila panel ini minus; bila slide bukan soal plus dan minus, tulis 2. Maksimal 2 karakter (sekitar 1 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek tanpa angka yang tetap pas di posisi ini yang cocok dengan isi slide (mis. 'Segera diumumkan', 'Tanya lewat DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
+        "length": "short"
+       },
+       "role": "lainnya"
+      }
+     },
+     "box": {
+      "mode": "fixed",
+      "width": 120,
+      "height": 90,
+      "autoFit": {
+       "enabled": true,
+       "min": 24,
+       "max": 80
+      },
+      "verticalAlign": "middle"
+     },
+     "content": [
+      {
+       "runs": [
+        {
+         "text": "–",
+         "style": {
+          "fontFamily": "Space Grotesk",
+          "fontStyle": "Regular",
+          "fontSize": 80,
+          "axes": {
+           "wght": 700
+          },
+          "fill": {
+           "type": "solid",
+           "color": {
+            "srgb": {
+             "r": 1.0,
+             "g": 0.3529,
+             "b": 0.3529,
+             "a": 1.0
+            }
+           }
+          },
+          "letterSpacing": 0,
+          "case": "none"
+         }
+        }
+       ],
+       "style": {
+        "align": "left",
+        "direction": "auto",
+        "lineHeight": 1.2
+       }
+      }
+     ]
+    },
+    {
+     "id": "acc5c5ce-93f4-4528-a6c4-73ee664ecbca",
+     "name": "Judul panel",
+     "type": "text",
+     "transform": {
+      "x": 220,
+      "y": 810,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 760,
+      "height": 90
+     },
+     "opacity": 1,
+     "data": {
+      "carousely": {
+       "field": {
+        "kind": "text",
+        "mode": "ai",
+        "prompt": "Judul panel ke-2, 1 sampai 2 kata (mis. Minus). Maksimal 25 karakter (sekitar 4 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek tanpa angka yang tetap pas di posisi ini yang cocok dengan isi slide (mis. 'Segera diumumkan', 'Tanya lewat DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
+        "length": "short"
+       },
+       "role": "lainnya"
+      }
+     },
+     "box": {
+      "mode": "fixed",
+      "width": 760,
+      "height": 90,
+      "autoFit": {
+       "enabled": true,
+       "min": 24,
+       "max": 48
+      },
+      "verticalAlign": "middle"
+     },
+     "content": [
+      {
+       "runs": [
+        {
+         "text": "Minus",
+         "style": {
+          "fontFamily": "Space Grotesk",
+          "fontStyle": "Regular",
+          "fontSize": 48,
+          "axes": {
+           "wght": 700
+          },
+          "fill": {
+           "type": "solid",
+           "color": {
+            "srgb": {
+             "r": 1.0,
+             "g": 1.0,
+             "b": 1.0,
+             "a": 1.0
+            }
+           }
+          },
+          "letterSpacing": 0,
+          "case": "none"
+         }
+        }
+       ],
+       "style": {
+        "align": "left",
+        "direction": "auto",
+        "lineHeight": 1.2
+       }
+      }
+     ]
+    },
+    {
+     "id": "6dd4ef42-f70e-4859-a23a-e00ea17b5f7c",
+     "name": "Butir",
+     "type": "text",
+     "transform": {
+      "x": 110,
+      "y": 930,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 870,
+      "height": 100
+     },
+     "opacity": 1,
+     "data": {
+      "carousely": {
+       "field": {
+        "kind": "text",
+        "mode": "ai",
+        "prompt": "Panel ke-2, butir ke-1 dari skrip, 3 sampai 9 kata. Maksimal 92 karakter (sekitar 13 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
+        "length": "auto"
+       },
+       "role": "lainnya"
+      }
+     },
+     "box": {
+      "mode": "fixed",
+      "width": 870,
+      "height": 100,
+      "autoFit": {
+       "enabled": true,
+       "min": 24,
+       "max": 36
+      },
+      "verticalAlign": "middle"
+     },
+     "content": [
+      {
+       "runs": [
+        {
+         "text": "Pengisian daya masih tergolong lambat",
+         "style": {
+          "fontFamily": "Space Grotesk",
+          "fontStyle": "Regular",
+          "fontSize": 36,
+          "axes": {
+           "wght": 400
+          },
+          "fill": {
+           "type": "solid",
+           "color": {
+            "srgb": {
+             "r": 0.8392,
+             "g": 0.8392,
+             "b": 0.8392,
+             "a": 1.0
+            }
+           }
+          },
+          "letterSpacing": 0,
+          "case": "none"
+         }
+        }
+       ],
+       "style": {
+        "align": "left",
+        "direction": "auto",
+        "lineHeight": 1.25
+       }
+      }
+     ]
+    },
+    {
+     "id": "b2233644-ea50-49b1-8fd5-eabb136ff5a8",
+     "name": "Butir",
+     "type": "text",
+     "transform": {
+      "x": 110,
+      "y": 1040,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 870,
+      "height": 100
+     },
+     "opacity": 1,
+     "data": {
+      "carousely": {
+       "field": {
+        "kind": "text",
+        "mode": "ai",
+        "prompt": "Panel ke-2, butir ke-2 dari skrip, 3 sampai 9 kata. Maksimal 92 karakter (sekitar 13 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
+        "length": "auto"
+       },
+       "role": "lainnya"
+      }
+     },
+     "box": {
+      "mode": "fixed",
+      "width": 870,
+      "height": 100,
+      "autoFit": {
+       "enabled": true,
+       "min": 24,
+       "max": 36
+      },
+      "verticalAlign": "middle"
+     },
+     "content": [
+      {
+       "runs": [
+        {
+         "text": "Belum ada slot kartu memori",
+         "style": {
+          "fontFamily": "Space Grotesk",
+          "fontStyle": "Regular",
+          "fontSize": 36,
+          "axes": {
+           "wght": 400
+          },
+          "fill": {
+           "type": "solid",
+           "color": {
+            "srgb": {
+             "r": 0.8392,
+             "g": 0.8392,
+             "b": 0.8392,
+             "a": 1.0
+            }
+           }
+          },
+          "letterSpacing": 0,
+          "case": "none"
+         }
+        }
+       ],
+       "style": {
+        "align": "left",
+        "direction": "auto",
+        "lineHeight": 1.25
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "7b7c7a82-a0ef-4e0b-9abf-316debe1e825",
+   "name": "Spesifikasi",
+   "width": 1080,
+   "height": 1350,
+   "background": {
+    "type": "solid",
+    "color": {
+     "srgb": {
+      "r": 0.0392,
+      "g": 0.0392,
+      "b": 0.0392,
+      "a": 1.0
+     }
+    }
+   },
+   "children": [
+    {
+     "id": "e60f0aca-d2ae-423e-9700-2de31be4f1a6",
+     "name": "Teks",
+     "type": "text",
+     "transform": {
+      "x": 64,
+      "y": 80,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 600,
+      "height": 50
+     },
+     "opacity": 1,
+     "data": {
+      "carousely": {
+       "field": {
+        "kind": "text",
+        "mode": "ai",
+        "prompt": "Label topik slide ini, 1 sampai 3 kata. Maksimal 32 karakter (sekitar 5 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek tanpa angka yang tetap pas di posisi ini yang cocok dengan isi slide (mis. 'Segera diumumkan', 'Tanya lewat DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
+        "length": "short"
+       },
+       "role": "lainnya"
+      }
+     },
+     "box": {
+      "mode": "fixed",
+      "width": 600,
+      "height": 50,
+      "autoFit": {
+       "enabled": true,
+       "min": 24,
+       "max": 30
+      },
+      "verticalAlign": "middle"
+     },
+     "content": [
+      {
+       "runs": [
+        {
+         "text": "03 / Spesifikasi",
+         "style": {
+          "fontFamily": "JetBrains Mono",
+          "fontStyle": "Regular",
+          "fontSize": 30,
+          "axes": {
+           "wght": 500
+          },
+          "fill": {
+           "type": "solid",
+           "color": {
+            "srgb": {
+             "r": 0.7765,
+             "g": 1.0,
+             "b": 0.0,
+             "a": 1.0
+            }
+           }
+          },
+          "letterSpacing": 2,
+          "case": "upper"
+         }
+        }
+       ],
+       "style": {
+        "align": "left",
+        "direction": "auto",
+        "lineHeight": 1.2
+       }
+      }
+     ]
+    },
+    {
+     "id": "6bd140df-eec8-4cc7-ad69-e66ef43c4e76",
+     "name": "Judul",
+     "type": "text",
+     "transform": {
+      "x": 64,
+      "y": 150,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 952,
+      "height": 220
+     },
+     "opacity": 1,
+     "data": {
+      "carousely": {
+       "field": {
+        "kind": "text",
+        "mode": "ai",
+        "prompt": "Judul slide ini, 3 sampai 8 kata, kalimat utuh. Maksimal 44 karakter (sekitar 6 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
+        "length": "auto"
+       },
+       "role": "judul"
+      }
+     },
+     "box": {
+      "mode": "fixed",
+      "width": 952,
+      "height": 220,
+      "autoFit": {
+       "enabled": true,
+       "min": 44,
+       "max": 80
+      },
+      "verticalAlign": "top"
+     },
+     "content": [
+      {
+       "runs": [
+        {
+         "text": "Yang ",
+         "style": {
+          "fontFamily": "Space Grotesk",
+          "fontStyle": "Regular",
+          "fontSize": 80,
+          "axes": {
+           "wght": 700
+          },
+          "fill": {
+           "type": "solid",
+           "color": {
+            "srgb": {
+             "r": 1.0,
+             "g": 1.0,
+             "b": 1.0,
+             "a": 1.0
+            }
+           }
+          },
+          "letterSpacing": -3,
+          "case": "none"
+         }
+        },
+        {
+         "text": "penting",
+         "style": {
+          "fontFamily": "Space Grotesk",
+          "fontStyle": "Regular",
+          "fontSize": 80,
+          "axes": {
+           "wght": 700
+          },
+          "fill": {
+           "type": "solid",
+           "color": {
+            "srgb": {
+             "r": 0.7765,
+             "g": 1.0,
+             "b": 0.0,
+             "a": 1.0
+            }
+           }
+          },
+          "letterSpacing": -3,
+          "case": "none"
+         }
+        },
+        {
+         "text": " dari dalamnya",
+         "style": {
+          "fontFamily": "Space Grotesk",
+          "fontStyle": "Regular",
+          "fontSize": 80,
+          "axes": {
+           "wght": 700
+          },
+          "fill": {
+           "type": "solid",
+           "color": {
+            "srgb": {
+             "r": 1.0,
+             "g": 1.0,
+             "b": 1.0,
+             "a": 1.0
+            }
+           }
+          },
+          "letterSpacing": -3,
+          "case": "none"
+         }
+        }
+       ],
+       "style": {
+        "align": "left",
+        "direction": "auto",
+        "lineHeight": 1.02
+       }
+      }
+     ]
+    },
+    {
+     "id": "664bff5d-0d2c-4734-bff9-3a91012bd76f",
+     "name": "Kartu spesifikasi",
+     "type": "shape",
+     "transform": {
+      "x": 64,
+      "y": 440,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 466,
+      "height": 340
+     },
+     "opacity": 1,
+     "kind": "rect",
+     "cornerRadius": 8,
+     "fill": {
+      "type": "solid",
+      "color": {
+       "srgb": {
+        "r": 0.0863,
+        "g": 0.0863,
+        "b": 0.0863,
+        "a": 1.0
+       }
+      }
+     },
+     "stroke": {
+      "color": {
+       "srgb": {
+        "r": 0.1647,
+        "g": 0.1647,
+        "b": 0.1647,
+        "a": 1.0
+       }
+      },
+      "width": 2
+     }
+    },
+    {
+     "id": "e5d47dc6-6e78-46ee-b8c0-0b8eafdb832a",
+     "name": "Nama data",
+     "type": "text",
+     "transform": {
+      "x": 96,
+      "y": 472,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 400,
+      "height": 50
+     },
+     "opacity": 1,
+     "data": {
+      "carousely": {
+       "field": {
+        "kind": "text",
+        "mode": "ai",
+        "prompt": "Kartu ke-1 (kiri ke kanan, atas ke bawah): nama data, 1 sampai 2 kata (mis. Layar). Maksimal 21 karakter (sekitar 3 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek tanpa angka yang tetap pas di posisi ini yang cocok dengan isi slide (mis. 'Segera diumumkan', 'Tanya lewat DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
+        "length": "short"
+       },
+       "role": "lainnya"
+      }
+     },
+     "box": {
+      "mode": "fixed",
+      "width": 400,
+      "height": 50,
+      "autoFit": {
+       "enabled": true,
+       "min": 24,
+       "max": 30
+      },
+      "verticalAlign": "middle"
+     },
+     "content": [
+      {
+       "runs": [
+        {
+         "text": "Layar",
+         "style": {
+          "fontFamily": "JetBrains Mono",
+          "fontStyle": "Regular",
+          "fontSize": 30,
+          "axes": {
+           "wght": 500
+          },
+          "fill": {
+           "type": "solid",
+           "color": {
+            "srgb": {
+             "r": 0.5412,
+             "g": 0.5412,
+             "b": 0.5412,
+             "a": 1.0
+            }
+           }
+          },
+          "letterSpacing": 2,
+          "case": "upper"
+         }
+        }
+       ],
+       "style": {
+        "align": "left",
+        "direction": "auto",
+        "lineHeight": 1.2
+       }
+      }
+     ]
+    },
+    {
+     "id": "61afc716-4433-4c3f-8449-933e821bfb5d",
+     "name": "Nilai data",
+     "type": "text",
+     "transform": {
+      "x": 96,
+      "y": 540,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 402,
+      "height": 210
+     },
+     "opacity": 1,
+     "data": {
+      "carousely": {
+       "field": {
+        "kind": "text",
+        "mode": "ai",
+        "prompt": "Kartu ke-1: nilai data dari skrip, singkat (mis. 6,7 inci). Bila skrip tidak menyebut nilainya, tulis Belum diumumkan. Maksimal 36 karakter (sekitar 5 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
+        "length": "auto"
+       },
+       "role": "lainnya"
+      }
+     },
+     "box": {
+      "mode": "fixed",
+      "width": 402,
+      "height": 210,
+      "autoFit": {
+       "enabled": true,
+       "min": 36,
+       "max": 64
+      },
+      "verticalAlign": "bottom"
+     },
+     "content": [
+      {
+       "runs": [
+        {
+         "text": "6,7 inci",
+         "style": {
+          "fontFamily": "Space Grotesk",
+          "fontStyle": "Regular",
+          "fontSize": 64,
+          "axes": {
+           "wght": 700
+          },
+          "fill": {
+           "type": "solid",
+           "color": {
+            "srgb": {
+             "r": 1.0,
+             "g": 1.0,
+             "b": 1.0,
+             "a": 1.0
+            }
+           }
+          },
+          "letterSpacing": -2,
+          "case": "none"
+         }
+        }
+       ],
+       "style": {
+        "align": "left",
+        "direction": "auto",
+        "lineHeight": 1.05
+       }
+      }
+     ]
+    },
+    {
+     "id": "dc5cd126-7edb-45fb-a6f4-fcd9b8cc326b",
+     "name": "Kartu spesifikasi",
+     "type": "shape",
+     "transform": {
+      "x": 550,
+      "y": 440,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 466,
+      "height": 340
+     },
+     "opacity": 1,
+     "kind": "rect",
+     "cornerRadius": 8,
+     "fill": {
+      "type": "solid",
+      "color": {
+       "srgb": {
+        "r": 0.0863,
+        "g": 0.0863,
+        "b": 0.0863,
+        "a": 1.0
+       }
+      }
+     },
+     "stroke": {
+      "color": {
+       "srgb": {
+        "r": 0.1647,
+        "g": 0.1647,
+        "b": 0.1647,
+        "a": 1.0
+       }
+      },
+      "width": 2
+     }
+    },
+    {
+     "id": "64b33b52-83fd-4fba-b4e6-1c2f7b8179d0",
+     "name": "Nama data",
+     "type": "text",
+     "transform": {
+      "x": 582,
+      "y": 472,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 400,
+      "height": 50
+     },
+     "opacity": 1,
+     "data": {
+      "carousely": {
+       "field": {
+        "kind": "text",
+        "mode": "ai",
+        "prompt": "Kartu ke-2 (kiri ke kanan, atas ke bawah): nama data, 1 sampai 2 kata (mis. Kamera). Maksimal 21 karakter (sekitar 3 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek tanpa angka yang tetap pas di posisi ini yang cocok dengan isi slide (mis. 'Segera diumumkan', 'Tanya lewat DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
+        "length": "short"
+       },
+       "role": "lainnya"
+      }
+     },
+     "box": {
+      "mode": "fixed",
+      "width": 400,
+      "height": 50,
+      "autoFit": {
+       "enabled": true,
+       "min": 24,
+       "max": 30
+      },
+      "verticalAlign": "middle"
+     },
+     "content": [
+      {
+       "runs": [
+        {
+         "text": "Kamera",
+         "style": {
+          "fontFamily": "JetBrains Mono",
+          "fontStyle": "Regular",
+          "fontSize": 30,
+          "axes": {
+           "wght": 500
+          },
+          "fill": {
+           "type": "solid",
+           "color": {
+            "srgb": {
+             "r": 0.5412,
+             "g": 0.5412,
+             "b": 0.5412,
+             "a": 1.0
+            }
+           }
+          },
+          "letterSpacing": 2,
+          "case": "upper"
+         }
+        }
+       ],
+       "style": {
+        "align": "left",
+        "direction": "auto",
+        "lineHeight": 1.2
+       }
+      }
+     ]
+    },
+    {
+     "id": "0f98a05e-7a22-4d3c-b175-ea9aa9b8906f",
+     "name": "Nilai data",
+     "type": "text",
+     "transform": {
+      "x": 582,
+      "y": 540,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 402,
+      "height": 210
+     },
+     "opacity": 1,
+     "data": {
+      "carousely": {
+       "field": {
+        "kind": "text",
+        "mode": "ai",
+        "prompt": "Kartu ke-2: nilai data dari skrip, singkat (mis. 50 MP). Bila skrip tidak menyebut nilainya, tulis Belum diumumkan. Maksimal 36 karakter (sekitar 5 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
+        "length": "auto"
+       },
+       "role": "lainnya"
+      }
+     },
+     "box": {
+      "mode": "fixed",
+      "width": 402,
+      "height": 210,
+      "autoFit": {
+       "enabled": true,
+       "min": 36,
+       "max": 64
+      },
+      "verticalAlign": "bottom"
+     },
+     "content": [
+      {
+       "runs": [
+        {
+         "text": "50 MP",
+         "style": {
+          "fontFamily": "Space Grotesk",
+          "fontStyle": "Regular",
+          "fontSize": 64,
+          "axes": {
+           "wght": 700
+          },
+          "fill": {
+           "type": "solid",
+           "color": {
+            "srgb": {
+             "r": 1.0,
+             "g": 1.0,
+             "b": 1.0,
+             "a": 1.0
+            }
+           }
+          },
+          "letterSpacing": -2,
+          "case": "none"
+         }
+        }
+       ],
+       "style": {
+        "align": "left",
+        "direction": "auto",
+        "lineHeight": 1.05
+       }
+      }
+     ]
+    },
+    {
+     "id": "2aa998b8-e557-4962-94f3-b4d6a5274633",
+     "name": "Kartu spesifikasi",
+     "type": "shape",
+     "transform": {
+      "x": 64,
+      "y": 800,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 466,
+      "height": 340
+     },
+     "opacity": 1,
+     "kind": "rect",
+     "cornerRadius": 8,
+     "fill": {
+      "type": "solid",
+      "color": {
+       "srgb": {
+        "r": 0.0863,
+        "g": 0.0863,
+        "b": 0.0863,
+        "a": 1.0
+       }
+      }
+     },
+     "stroke": {
+      "color": {
+       "srgb": {
+        "r": 0.1647,
+        "g": 0.1647,
+        "b": 0.1647,
+        "a": 1.0
+       }
+      },
+      "width": 2
+     }
+    },
+    {
+     "id": "435dc10c-67a4-4530-830a-d5b0b7e0dbcc",
+     "name": "Nama data",
+     "type": "text",
+     "transform": {
+      "x": 96,
+      "y": 832,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 400,
+      "height": 50
+     },
+     "opacity": 1,
+     "data": {
+      "carousely": {
+       "field": {
+        "kind": "text",
+        "mode": "ai",
+        "prompt": "Kartu ke-3 (kiri ke kanan, atas ke bawah): nama data, 1 sampai 2 kata (mis. Baterai). Maksimal 21 karakter (sekitar 3 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek tanpa angka yang tetap pas di posisi ini yang cocok dengan isi slide (mis. 'Segera diumumkan', 'Tanya lewat DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
+        "length": "short"
+       },
+       "role": "lainnya"
+      }
+     },
+     "box": {
+      "mode": "fixed",
+      "width": 400,
+      "height": 50,
+      "autoFit": {
+       "enabled": true,
+       "min": 24,
+       "max": 30
+      },
+      "verticalAlign": "middle"
+     },
+     "content": [
+      {
+       "runs": [
+        {
+         "text": "Baterai",
+         "style": {
+          "fontFamily": "JetBrains Mono",
+          "fontStyle": "Regular",
+          "fontSize": 30,
+          "axes": {
+           "wght": 500
+          },
+          "fill": {
+           "type": "solid",
+           "color": {
+            "srgb": {
+             "r": 0.5412,
+             "g": 0.5412,
+             "b": 0.5412,
+             "a": 1.0
+            }
+           }
+          },
+          "letterSpacing": 2,
+          "case": "upper"
+         }
+        }
+       ],
+       "style": {
+        "align": "left",
+        "direction": "auto",
+        "lineHeight": 1.2
+       }
+      }
+     ]
+    },
+    {
+     "id": "e88bfa15-4c2d-4337-be24-550b5d90e101",
+     "name": "Nilai data",
+     "type": "text",
+     "transform": {
+      "x": 96,
+      "y": 900,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 402,
+      "height": 210
+     },
+     "opacity": 1,
+     "data": {
+      "carousely": {
+       "field": {
+        "kind": "text",
+        "mode": "ai",
+        "prompt": "Kartu ke-3: nilai data dari skrip, singkat (mis. 5.000 mAh). Bila skrip tidak menyebut nilainya, tulis Belum diumumkan. Maksimal 36 karakter (sekitar 5 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
+        "length": "auto"
+       },
+       "role": "lainnya"
+      }
+     },
+     "box": {
+      "mode": "fixed",
+      "width": 402,
+      "height": 210,
+      "autoFit": {
+       "enabled": true,
+       "min": 36,
+       "max": 64
+      },
+      "verticalAlign": "bottom"
+     },
+     "content": [
+      {
+       "runs": [
+        {
+         "text": "5.000 mAh",
+         "style": {
+          "fontFamily": "Space Grotesk",
+          "fontStyle": "Regular",
+          "fontSize": 64,
+          "axes": {
+           "wght": 700
+          },
+          "fill": {
+           "type": "solid",
+           "color": {
+            "srgb": {
+             "r": 1.0,
+             "g": 1.0,
+             "b": 1.0,
+             "a": 1.0
+            }
+           }
+          },
+          "letterSpacing": -2,
+          "case": "none"
+         }
+        }
+       ],
+       "style": {
+        "align": "left",
+        "direction": "auto",
+        "lineHeight": 1.05
+       }
+      }
+     ]
+    },
+    {
+     "id": "7b2a1378-dae3-425b-9340-c0343caa23b9",
+     "name": "Kartu spesifikasi",
+     "type": "shape",
+     "transform": {
+      "x": 550,
+      "y": 800,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 466,
+      "height": 340
+     },
+     "opacity": 1,
+     "kind": "rect",
+     "cornerRadius": 8,
+     "fill": {
+      "type": "solid",
+      "color": {
+       "srgb": {
+        "r": 0.0863,
+        "g": 0.0863,
+        "b": 0.0863,
+        "a": 1.0
+       }
+      }
+     },
+     "stroke": {
+      "color": {
+       "srgb": {
+        "r": 0.1647,
+        "g": 0.1647,
+        "b": 0.1647,
+        "a": 1.0
+       }
+      },
+      "width": 2
+     }
+    },
+    {
+     "id": "dae410ba-bccf-43cd-94c7-3c2196555200",
+     "name": "Nama data",
+     "type": "text",
+     "transform": {
+      "x": 582,
+      "y": 832,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 400,
+      "height": 50
+     },
+     "opacity": 1,
+     "data": {
+      "carousely": {
+       "field": {
+        "kind": "text",
+        "mode": "ai",
+        "prompt": "Kartu ke-4 (kiri ke kanan, atas ke bawah): nama data, 1 sampai 2 kata (mis. Memori). Maksimal 21 karakter (sekitar 3 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek tanpa angka yang tetap pas di posisi ini yang cocok dengan isi slide (mis. 'Segera diumumkan', 'Tanya lewat DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
+        "length": "short"
+       },
+       "role": "lainnya"
+      }
+     },
+     "box": {
+      "mode": "fixed",
+      "width": 400,
+      "height": 50,
+      "autoFit": {
+       "enabled": true,
+       "min": 24,
+       "max": 30
+      },
+      "verticalAlign": "middle"
+     },
+     "content": [
+      {
+       "runs": [
+        {
+         "text": "Memori",
+         "style": {
+          "fontFamily": "JetBrains Mono",
+          "fontStyle": "Regular",
+          "fontSize": 30,
+          "axes": {
+           "wght": 500
+          },
+          "fill": {
+           "type": "solid",
+           "color": {
+            "srgb": {
+             "r": 0.5412,
+             "g": 0.5412,
+             "b": 0.5412,
+             "a": 1.0
+            }
+           }
+          },
+          "letterSpacing": 2,
+          "case": "upper"
+         }
+        }
+       ],
+       "style": {
+        "align": "left",
+        "direction": "auto",
+        "lineHeight": 1.2
+       }
+      }
+     ]
+    },
+    {
+     "id": "2b22f77e-f661-4693-a167-98d2bec200ce",
+     "name": "Nilai data",
+     "type": "text",
+     "transform": {
+      "x": 582,
+      "y": 900,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 402,
+      "height": 210
+     },
+     "opacity": 1,
+     "data": {
+      "carousely": {
+       "field": {
+        "kind": "text",
+        "mode": "ai",
+        "prompt": "Kartu ke-4: nilai data dari skrip, singkat (mis. 256 GB). Bila skrip tidak menyebut nilainya, tulis Belum diumumkan. Maksimal 36 karakter (sekitar 5 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
+        "length": "auto"
+       },
+       "role": "lainnya"
+      }
+     },
+     "box": {
+      "mode": "fixed",
+      "width": 402,
+      "height": 210,
+      "autoFit": {
+       "enabled": true,
+       "min": 36,
+       "max": 64
+      },
+      "verticalAlign": "bottom"
+     },
+     "content": [
+      {
+       "runs": [
+        {
+         "text": "256 GB",
+         "style": {
+          "fontFamily": "Space Grotesk",
+          "fontStyle": "Regular",
+          "fontSize": 64,
+          "axes": {
+           "wght": 700
+          },
+          "fill": {
+           "type": "solid",
+           "color": {
+            "srgb": {
+             "r": 1.0,
+             "g": 1.0,
+             "b": 1.0,
+             "a": 1.0
+            }
+           }
+          },
+          "letterSpacing": -2,
+          "case": "none"
+         }
+        }
+       ],
+       "style": {
+        "align": "left",
+        "direction": "auto",
+        "lineHeight": 1.05
+       }
+      }
+     ]
+    },
+    {
+     "id": "c0d7f95c-f494-4a20-857c-69583651d3c8",
+     "name": "Catatan",
+     "type": "text",
+     "transform": {
+      "x": 64,
+      "y": 1200,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 952,
+      "height": 50
+     },
+     "opacity": 1,
+     "data": {
+      "carousely": {
+       "field": {
+        "kind": "text",
+        "mode": "static"
+       },
+       "role": "lainnya"
+      }
+     },
+     "box": {
+      "mode": "fixed",
+      "width": 952,
+      "height": 50,
+      "autoFit": {
+       "enabled": true,
+       "min": 24,
+       "max": 30
+      },
+      "verticalAlign": "middle"
+     },
+     "content": [
+      {
+       "runs": [
+        {
+         "text": "Cek spesifikasi lengkap di situs resmi",
+         "style": {
+          "fontFamily": "JetBrains Mono",
+          "fontStyle": "Regular",
+          "fontSize": 30,
+          "axes": {
+           "wght": 500
+          },
+          "fill": {
+           "type": "solid",
+           "color": {
+            "srgb": {
+             "r": 0.5412,
+             "g": 0.5412,
+             "b": 0.5412,
+             "a": 1.0
+            }
+           }
+          },
+          "letterSpacing": 2,
+          "case": "upper"
+         }
+        }
+       ],
+       "style": {
+        "align": "left",
+        "direction": "auto",
+        "lineHeight": 1.2
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "db8653ac-00f7-46a7-bc58-efdc972751ff",
+   "name": "Ajakan",
+   "width": 1080,
+   "height": 1350,
+   "background": {
+    "type": "solid",
+    "color": {
+     "srgb": {
+      "r": 0.7765,
+      "g": 1.0,
+      "b": 0.0,
+      "a": 1.0
+     }
+    }
+   },
+   "children": [
+    {
+     "id": "1cb1bf7b-3628-4515-9a38-873cb564a2b9",
+     "name": "Nama brand",
+     "type": "text",
+     "transform": {
+      "x": 64,
+      "y": 64,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 600,
+      "height": 50
+     },
+     "opacity": 1,
+     "data": {
+      "carousely": {
+       "field": {
+        "kind": "text",
+        "mode": "static"
+       },
+       "role": "lainnya"
+      }
+     },
+     "box": {
+      "mode": "fixed",
+      "width": 600,
+      "height": 50,
+      "autoFit": {
+       "enabled": true,
+       "min": 24,
+       "max": 30
+      },
+      "verticalAlign": "middle"
+     },
+     "content": [
+      {
+       "runs": [
+        {
+         "text": "// Nama Brand",
+         "style": {
+          "fontFamily": "JetBrains Mono",
+          "fontStyle": "Regular",
+          "fontSize": 30,
+          "axes": {
+           "wght": 500
+          },
+          "fill": {
+           "type": "solid",
+           "color": {
+            "srgb": {
+             "r": 0.0392,
+             "g": 0.0392,
+             "b": 0.0392,
+             "a": 1.0
+            }
+           }
+          },
+          "letterSpacing": 2,
+          "case": "upper"
+         }
+        }
+       ],
+       "style": {
+        "align": "left",
+        "direction": "auto",
+        "lineHeight": 1.2
+       }
+      }
+     ]
+    },
+    {
+     "id": "14106450-a9ce-4b05-9c2a-e16219f8681f",
+     "name": "Sudut bingkai",
+     "type": "shape",
+     "transform": {
+      "x": 64,
+      "y": 260,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 60,
+      "height": 60
+     },
+     "opacity": 1,
+     "kind": "path",
+     "cornerRadius": 0,
+     "fill": {
+      "type": "none"
+     },
+     "stroke": {
+      "color": {
+       "srgb": {
+        "r": 0.0392,
+        "g": 0.0392,
+        "b": 0.0392,
+        "a": 1.0
+       }
+      },
+      "width": 6
+     },
+     "path": {
+      "points": [
+       {
+        "x": 0.0,
+        "y": 1.0
+       },
+       {
+        "x": 0.0,
+        "y": 0.0
+       },
+       {
+        "x": 1.0,
+        "y": 0.0
+       }
+      ],
+      "closed": false
+     }
+    },
+    {
+     "id": "40ff7c9b-0266-43cd-90d6-4fddc788f354",
+     "name": "Sudut bingkai",
+     "type": "shape",
+     "transform": {
+      "x": 956,
+      "y": 260,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 60,
+      "height": 60
+     },
+     "opacity": 1,
+     "kind": "path",
+     "cornerRadius": 0,
+     "fill": {
+      "type": "none"
+     },
+     "stroke": {
+      "color": {
+       "srgb": {
+        "r": 0.0392,
+        "g": 0.0392,
+        "b": 0.0392,
+        "a": 1.0
+       }
+      },
+      "width": 6
+     },
+     "path": {
+      "points": [
+       {
+        "x": 1.0,
+        "y": 1.0
+       },
+       {
+        "x": 1.0,
+        "y": 0.0
+       },
+       {
+        "x": 0.0,
+        "y": 0.0
+       }
+      ],
+      "closed": false
+     }
+    },
+    {
+     "id": "5cb8ba96-14a8-4c14-8e2a-5314d9eb0151",
+     "name": "Sudut bingkai",
+     "type": "shape",
+     "transform": {
+      "x": 64,
+      "y": 840,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 60,
+      "height": 60
+     },
+     "opacity": 1,
+     "kind": "path",
+     "cornerRadius": 0,
+     "fill": {
+      "type": "none"
+     },
+     "stroke": {
+      "color": {
+       "srgb": {
+        "r": 0.0392,
+        "g": 0.0392,
+        "b": 0.0392,
+        "a": 1.0
+       }
+      },
+      "width": 6
+     },
+     "path": {
+      "points": [
+       {
+        "x": 0.0,
+        "y": 0.0
+       },
+       {
+        "x": 0.0,
+        "y": 1.0
+       },
+       {
+        "x": 1.0,
+        "y": 1.0
+       }
+      ],
+      "closed": false
+     }
+    },
+    {
+     "id": "518833be-7207-4fef-9537-2f683983a925",
+     "name": "Sudut bingkai",
+     "type": "shape",
+     "transform": {
+      "x": 956,
+      "y": 840,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 60,
+      "height": 60
+     },
+     "opacity": 1,
+     "kind": "path",
+     "cornerRadius": 0,
+     "fill": {
+      "type": "none"
+     },
+     "stroke": {
+      "color": {
+       "srgb": {
+        "r": 0.0392,
+        "g": 0.0392,
+        "b": 0.0392,
+        "a": 1.0
+       }
+      },
+      "width": 6
+     },
+     "path": {
+      "points": [
+       {
+        "x": 1.0,
+        "y": 0.0
+       },
+       {
+        "x": 1.0,
+        "y": 1.0
+       },
+       {
+        "x": 0.0,
+        "y": 1.0
+       }
+      ],
+      "closed": false
+     }
+    },
+    {
+     "id": "2d3d2146-9c91-48e9-888f-1b534f9265a2",
+     "name": "Judul",
+     "type": "text",
+     "transform": {
+      "x": 120,
+      "y": 320,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 840,
+      "height": 360
+     },
+     "opacity": 1,
+     "data": {
+      "carousely": {
+       "field": {
+        "kind": "text",
+        "mode": "ai",
+        "prompt": "Pertanyaan pancingan dari skrip, 3 sampai 6 kata. Maksimal 48 karakter (sekitar 7 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
+        "length": "auto"
+       },
+       "role": "judul"
+      }
+     },
+     "box": {
+      "mode": "fixed",
+      "width": 840,
+      "height": 360,
+      "autoFit": {
+       "enabled": true,
+       "min": 44,
+       "max": 96
+      },
+      "verticalAlign": "top"
+     },
+     "content": [
+      {
+       "runs": [
+        {
+         "text": "Layak beli atau tunggu dulu?",
+         "style": {
+          "fontFamily": "Space Grotesk",
+          "fontStyle": "Regular",
+          "fontSize": 96,
+          "axes": {
+           "wght": 700
+          },
+          "fill": {
+           "type": "solid",
+           "color": {
+            "srgb": {
+             "r": 0.0392,
+             "g": 0.0392,
+             "b": 0.0392,
+             "a": 1.0
+            }
+           }
+          },
+          "letterSpacing": -3,
+          "case": "none"
+         }
+        }
+       ],
+       "style": {
+        "align": "left",
+        "direction": "auto",
+        "lineHeight": 1.02
+       }
+      }
+     ]
+    },
+    {
+     "id": "d0d78b6b-34ef-48d8-9c46-62fd875c3d97",
+     "name": "Isi",
+     "type": "text",
+     "transform": {
+      "x": 120,
+      "y": 720,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 840,
+      "height": 140
+     },
+     "opacity": 1,
+     "data": {
+      "carousely": {
+       "field": {
+        "kind": "text",
+        "mode": "ai",
+        "prompt": "Kalimat pendukung, 4 sampai 8 kata. Maksimal 72 karakter (sekitar 10 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
+        "length": "auto"
+       },
+       "role": "isi"
+      }
+     },
+     "box": {
+      "mode": "fixed",
+      "width": 840,
+      "height": 140,
+      "autoFit": {
+       "enabled": true,
+       "min": 24,
+       "max": 44
+      },
+      "verticalAlign": "top"
+     },
+     "content": [
+      {
+       "runs": [
+        {
+         "text": "Pilih satu, lalu kasih alasanmu.",
+         "style": {
+          "fontFamily": "Space Grotesk",
+          "fontStyle": "Regular",
+          "fontSize": 44,
+          "axes": {
+           "wght": 500
+          },
+          "fill": {
+           "type": "solid",
+           "color": {
+            "srgb": {
+             "r": 0.0392,
+             "g": 0.0392,
+             "b": 0.0392,
+             "a": 1.0
+            }
+           }
+          },
+          "letterSpacing": 0,
+          "case": "none"
+         }
+        }
+       ],
+       "style": {
+        "align": "left",
+        "direction": "auto",
+        "lineHeight": 1.2
+       }
+      }
+     ]
+    },
+    {
+     "id": "9fcae08b-c99b-486e-8b42-688ef0b1c2fd",
+     "name": "Tombol",
+     "type": "shape",
+     "transform": {
+      "x": 64,
+      "y": 1150,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 520,
+      "height": 100
+     },
+     "opacity": 1,
+     "kind": "rect",
+     "cornerRadius": 8,
+     "fill": {
+      "type": "solid",
+      "color": {
+       "srgb": {
+        "r": 0.0392,
+        "g": 0.0392,
+        "b": 0.0392,
+        "a": 1.0
+       }
+      }
+     }
+    },
+    {
+     "id": "2038a5bf-dfdb-4f2b-a543-8ec22477ee9c",
+     "name": "Ajakan",
+     "type": "text",
+     "transform": {
+      "x": 88,
+      "y": 1150,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 472,
+      "height": 100
+     },
+     "opacity": 1,
+     "data": {
+      "carousely": {
+       "field": {
+        "kind": "text",
+        "mode": "ai",
+        "prompt": "Ajakan berkomentar, 2 sampai 3 kata. Maksimal 20 karakter (sekitar 3 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek tanpa angka yang tetap pas di posisi ini yang cocok dengan isi slide (mis. 'Segera diumumkan', 'Tanya lewat DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
+        "length": "short"
+       },
+       "role": "cta"
+      }
+     },
+     "box": {
+      "mode": "fixed",
+      "width": 472,
+      "height": 100,
+      "autoFit": {
+       "enabled": true,
+       "min": 24,
+       "max": 38
+      },
+      "verticalAlign": "middle"
+     },
+     "content": [
+      {
+       "runs": [
+        {
+         "text": "Tulis pendapatmu",
+         "style": {
+          "fontFamily": "Space Grotesk",
+          "fontStyle": "Regular",
+          "fontSize": 38,
+          "axes": {
+           "wght": 700
+          },
+          "fill": {
+           "type": "solid",
+           "color": {
+            "srgb": {
+             "r": 0.7765,
+             "g": 1.0,
+             "b": 0.0,
+             "a": 1.0
+            }
+           }
+          },
+          "letterSpacing": 0,
+          "case": "none"
+         }
+        }
+       ],
+       "style": {
+        "align": "center",
+        "direction": "auto",
+        "lineHeight": 1.1
+       }
+      }
+     ]
+    },
+    {
+     "id": "686a930d-d653-4ce1-8c14-1b1541b9051a",
+     "name": "Nama akun",
+     "type": "text",
+     "transform": {
+      "x": 616,
+      "y": 1150,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 400,
+      "height": 100
+     },
+     "opacity": 1,
+     "data": {
+      "carousely": {
+       "field": {
+        "kind": "text",
+        "mode": "static"
+       },
+       "role": "isi"
+      }
+     },
+     "box": {
+      "mode": "fixed",
+      "width": 400,
+      "height": 100,
+      "autoFit": {
+       "enabled": true,
+       "min": 24,
+       "max": 32
+      },
+      "verticalAlign": "middle"
+     },
+     "content": [
+      {
+       "runs": [
+        {
+         "text": "@brandkamu",
+         "style": {
+          "fontFamily": "JetBrains Mono",
+          "fontStyle": "Regular",
+          "fontSize": 32,
+          "axes": {
+           "wght": 500
+          },
+          "fill": {
+           "type": "solid",
+           "color": {
+            "srgb": {
+             "r": 0.0392,
+             "g": 0.0392,
+             "b": 0.0392,
+             "a": 1.0
+            }
+           }
+          },
+          "letterSpacing": 0,
+          "case": "none"
+         }
+        }
+       ],
+       "style": {
+        "align": "right",
+        "direction": "auto",
+        "lineHeight": 1.2
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "assets": [],
+ "fonts": [
+  {
+   "family": "JetBrains Mono"
+  },
+  {
+   "family": "Space Grotesk"
+  }
+ ],
+ "meta": {
+  "caption": {
+   "mode": "ai",
+   "prompt": "Tulis caption Instagram untuk kabar rilis produk teknologi: apa yang baru, spesifikasi penting, harga bila ada, dan ajakan berkomentar. Hanya pakai spesifikasi dan harga dari pengguna; jangan mengarang angka."
+  }
+ }
+}

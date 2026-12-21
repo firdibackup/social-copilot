@@ -53,16 +53,53 @@ const DEMO_WORDS = /kopi\s*senja|kopisenja|ngopi|kopi|nama\s+brand|\bcontoh\b/i
 const textOf = (node: TextNode) => node.content.map(paragraph => paragraph.runs.map(run => run.text).join('')).join('\n')
 
 /**
- * Which page each slide uses: cover, the middle pages in turn, closing. A set of one page repeats it; of two, the
- * second carries every slide after the cover.
+ * Pages that suit one kind of slide only (a table, a bracket, a route map), by page index: the words, as a
+ * case-insensitive pattern, that a slide's label, heading or body must contain to be drawn on it.
  */
-export function planPages(pageCount: number, slideCount: number): number[] {
+export type PageFit = Readonly<Record<number, string>>
+
+/** Boxes and marks of one row of a list share the role "baris-<n>": the row is hidden when the AI left all its boxes empty. */
+const ROW_ROLE = /^baris-\d+$/
+
+/**
+ * Which page each slide uses: cover, the middle pages in turn, closing. A set of one page repeats it; of two, the
+ * second carries every slide after the cover. With `fit`, a page that suits one kind of slide takes one middle slide
+ * that matches it and no other (as many such pages filled as the script allows); the other middle slides take each remaining page once, then the remaining pages
+ * that are `bare` (no photo slot) in turn, or all of them when none is.
+ */
+export function planPages(pageCount: number, slideCount: number, script?: readonly ScriptSlide[], fit?: PageFit, bare?: readonly boolean[]): number[] {
   if (pageCount < 1 || slideCount < 1) return []
   if (pageCount === 1) return Array.from({ length: slideCount }, () => 0)
   if (slideCount === 1) return [0]
   if (pageCount === 2) return [0, ...Array.from({ length: slideCount - 1 }, () => 1)]
   const inner = Array.from({ length: pageCount - 2 }, (_, index) => index + 1)
-  return [0, ...Array.from({ length: slideCount - 2 }, (_, index) => inner[index % inner.length]), pageCount - 1]
+  const open = inner.filter(page => !fit?.[page])
+  if (!fit || !script || open.length === 0) {
+    return [0, ...Array.from({ length: slideCount - 2 }, (_, index) => inner[index % inner.length]), pageCount - 1]
+  }
+  const middle = Array.from({ length: slideCount - 2 }, (_, index) => index + 1)
+  // Label, title and body joined by '. ': a pattern's '\n' only meets a line break the owner wrote.
+  const fits = (page: number, index: number) => Boolean(script[index]) && new RegExp(fit[page], 'i')
+    .test([script[index].label, script[index].title, script[index].body].filter(Boolean).join('. '))
+  // Each special page gets a slide that fits it, as many pages as possible: a slide that fits two pages goes to the
+  // one no other slide fits (a matching, earliest slides first).
+  const owner = new Map<number, number>()
+  const claim = (page: number, tried: Set<number>): boolean => middle.some(index => {
+    if (tried.has(index) || !fits(page, index)) return false
+    tried.add(index)
+    const held = owner.get(index)
+    if (held !== undefined && !claim(held, tried)) return false
+    owner.set(index, page)
+    return true
+  })
+  for (const page of inner) if (fit[page]) claim(page, new Set())
+  const claimed = owner
+  // Each free page once, in order; after that the free pages without a photo, so no photo shows twice.
+  const again = open.filter(page => bare?.[page])
+  const pool = again.length > 0 ? again : open
+  const unused = [...open]
+  let turn = 0
+  return [0, ...middle.map(index => claimed.get(index) ?? unused.shift() ?? pool[turn++ % pool.length]), pageCount - 1]
 }
 
 /** Characters a swapped box may grow by before it is cut down to the handle: a pill sized for the demo would overflow. */
@@ -101,9 +138,10 @@ function textNodes(page: DesignPage): TextNode[] {
 /** Characters of bold-ish UI text that fit one line `width` wide, counted wide (≈0.62 em each) so a label never wraps. */
 const labelChars = (width: number, fontSize: number) => (width > 0 && fontSize > 0 ? Math.floor(width / (fontSize * 0.62)) : 0)
 
-/** What the AI writes and what is swapped, for `slideCount` slides of `doc`. */
-export function planTemplateFill(doc: DesignDoc, slideCount: number, owner: FillOwner): TemplateFillPlan {
-  const pages = planPages(doc.pages.length, slideCount)
+/** What the AI writes and what is swapped, for `slideCount` slides of `doc` (the `script`, when known, picks fitting pages). */
+export function planTemplateFill(doc: DesignDoc, slideCount: number, owner: FillOwner, script?: readonly ScriptSlide[], fit?: PageFit): TemplateFillPlan {
+  const bare = doc.pages.map(page => !walkNodes(page.children).some(node => node.data?.carousely?.role === 'photo'))
+  const pages = planPages(doc.pages.length, slideCount, script, fit, bare)
   const slots: FillSlot[] = []
   const fixed: Record<string, string> = {}
   pages.forEach((pageIndex, index) => {
@@ -111,7 +149,7 @@ export function planTemplateFill(doc: DesignDoc, slideCount: number, owner: Fill
     for (const node of textNodes(doc.pages[pageIndex])) {
       const key = `${slide}:${node.id}`
       const meta = node.data?.carousely
-      const role = typeof meta?.role === 'string' ? meta.role : 'lainnya'
+      const role = typeof meta?.role === 'string' && !ROW_ROLE.test(meta.role) ? meta.role : 'lainnya'
       const field = meta?.field
       const style = node.content[0]?.runs[0]?.style
       const lineHeight = node.content[0]?.style.lineHeight ?? 1.2
@@ -195,9 +233,35 @@ export function applyTemplateFill(doc: DesignDoc, plan: TemplateFillPlan, texts:
       if (key in plan.fixed) return shrinkToFit(setText(node, plan.fixed[key]))
       return slotKeys.has(key) && DEMO_WORDS.test(textOf(node)) ? setText(node, '') : node
     })
-    return { ...page, id: crypto.randomUUID(), repeat: null, children: fill(page.children) }
+    return { ...page, id: crypto.randomUUID(), repeat: null, children: hideEmptyRows(fill(page.children), slide, slotKeys, texts) }
   })
   return { ...structuredClone(doc), id: crypto.randomUUID(), pages }
+}
+
+/**
+ * The page's nodes with every list row (role "baris-<n>") whose AI boxes all came back empty hidden: a row of "–" or
+ * an empty card reads as a fault, fewer rows do not.
+ */
+function hideEmptyRows(nodes: DesignPage['children'], slide: number, slotKeys: ReadonlySet<string>, texts: Readonly<Record<string, string>>): DesignPage['children'] {
+  const rowOf = (node: DesignPage['children'][number]) => {
+    const role = node.data?.carousely?.role
+    return typeof role === 'string' && ROW_ROLE.test(role) ? role : null
+  }
+  const asked = new Map<string, boolean>()
+  for (const node of walkNodes(nodes)) {
+    const row = rowOf(node)
+    const key = `${slide}:${node.id}`
+    if (!row || node.type !== 'text' || !slotKeys.has(key)) continue
+    asked.set(row, (asked.get(row) ?? false) || Boolean(texts[key]?.trim()))
+  }
+  const empty = new Set([...asked].filter(([, written]) => !written).map(([row]) => row))
+  if (empty.size === 0) return nodes
+  const hide = (list: DesignPage['children']): DesignPage['children'] => list.map(node => {
+    const row = rowOf(node)
+    if (row && empty.has(row)) return { ...node, hidden: true }
+    return node.type === 'group' ? { ...node, children: hide(node.children) } : node
+  })
+  return hide(nodes)
 }
 
 /**

@@ -157,7 +157,7 @@ export async function processTemplateJob(job: ContentJob): Promise<void> {
     await watch.check()
 
     const owner: FillOwner = { handle: connection?.username ?? '', brand: brand?.name ?? '', website: kit.websiteUrl }
-    const plan = planTemplateFill(set.doc, script.length, owner)
+    const plan = planTemplateFill(set.doc, script.length, owner, script, set.fit)
     const scriptText = `${idea.title}\n${script.map(slide => `${slide.title}\n${slide.body}`).join('\n')}`
     // Boost's pictures show the story: an Aset photo that merely shares a word with it would change what it is about.
     const own: ReturnType<typeof pickSlotPhotos> = boostSource ? plan.pages.map(() => ({}))

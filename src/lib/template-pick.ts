@@ -29,15 +29,58 @@ export const KIND_SHAPES = {
   kutipan: ['kutipan'],
   cerita: ['cerita', 'ucapan', 'kilas'],
 } as const satisfies Record<string, readonly IdeaShape[]>
-export type TemplateKind = keyof typeof KIND_SHAPES
-export const TEMPLATE_KINDS = Object.keys(KIND_SHAPES) as TemplateKind[]
+/**
+ * Kinds that are a line of business rather than a use (set 3, 21 Dec 2026: Olahraga, Berita & media), shown after the
+ * others. Picked, Biar AI pilih stays among that field's sets, choosing by the idea's shape there.
+ */
+export const FIELD_SETS = {
+  olahraga: {
+    berita: ['berita-bola', 'laga-esport'],
+    data: ['laga-esport', 'berita-bola'],
+    langkah: ['gym-baja', 'lari-pagi'],
+    promo: ['arena-lime', 'klub-bara'],
+    produk: ['arena-lime', 'lari-pagi'],
+    kutipan: ['profil-juara', 'klub-bara'],
+    cerita: ['profil-juara', 'klub-bara'],
+    sorotan: ['laga-esport', 'berita-bola'],
+    ucapan: ['profil-juara', 'arena-lime'],
+    kilas: ['profil-juara', 'berita-bola'],
+  },
+  media: {
+    berita: ['kabar-kilat', 'koran-pagi'],
+    data: ['data-bicara', 'pasar-hari-ini'],
+    langkah: ['kabar-kota', 'sorot-navy'],
+    promo: ['tekno-rilis', 'kabar-kota'],
+    produk: ['tekno-rilis', 'pasar-hari-ini'],
+    kutipan: ['sorot-navy', 'koran-pagi'],
+    cerita: ['lensa-jelajah', 'koran-pagi'],
+    sorotan: ['kabar-kilat', 'tekno-rilis'],
+    ucapan: ['lensa-jelajah', 'sorot-navy'],
+    kilas: ['koran-pagi', 'lensa-jelajah'],
+  },
+} as const satisfies Record<string, Record<IdeaShape, readonly [string, string]>>
+export type TemplateField = keyof typeof FIELD_SETS
+export type TemplateKind = keyof typeof KIND_SHAPES | TemplateField
+export const TEMPLATE_KINDS = [...Object.keys(KIND_SHAPES), ...Object.keys(FIELD_SETS)] as TemplateKind[]
 export const isTemplateKind = (value: unknown): value is TemplateKind => (TEMPLATE_KINDS as readonly unknown[]).includes(value)
+export const isTemplateField = (kind: TemplateKind): kind is TemplateField => kind in FIELD_SETS
 
 /** The shape Biar AI pilih designs for: the idea's own, unless the owner picked a kind that doesn't cover it. */
 export function shapeInKind(shape: IdeaShape, kind: TemplateKind | null): IdeaShape {
-  if (!kind) return shape
+  if (!kind || isTemplateField(kind)) return shape
   const shapes: readonly IdeaShape[] = KIND_SHAPES[kind]
   return shapes.includes(shape) ? shape : shapes[0]
+}
+
+// Sports wording, Indonesian and English. Words that are as often about something else (klub, pemain, main) stay out.
+const SPORT = /\b(sepak ?bola|futsal|liga|gol|atlet|olahraga|turnamen|pertandingan|basket|voli|bulu ?tangkis|badminton|tenis|padel|maraton|marathon|lari pagi|gym|fitnes|fitness|angkat beban|e-?sports?|football|soccer|league|tournament|athletes?|sports?|workout)\b/i
+
+/** The field a topic is about when the owner picked no kind: sports wording takes the Olahraga sets. */
+export const topicField = (text: string): TemplateField | null => (SPORT.test(text) ? 'olahraga' : null)
+
+/** The two sets Biar AI pilih takes in turn for this shape: within a picked field its own, else within the kind's shapes. */
+export function shapePair(shape: IdeaShape, kind: TemplateKind | null): readonly [string, string] {
+  return kind && isTemplateField(kind) ? FIELD_SETS[kind][shape] : SHAPE_SETS[shapeInKind(shape, kind)]
 }
 
 // Design's DETEKSI rules, the title first (its "angle"), then the brief and script (its "ringkasan").
@@ -86,7 +129,7 @@ export function ideaShape({ title, brief = '', script = '' }: PickInput): IdeaSh
 
 /** The set "Biar AI pilih" uses for this idea. */
 export function pickTemplate(input: PickInput): string {
-  const [first, second] = SHAPE_SETS[ideaShape(input)]
+  const [first, second] = shapePair(ideaShape(input), topicField(input.title))
   return input.lastSlug === first ? second : first
 }
 
