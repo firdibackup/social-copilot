@@ -96,6 +96,8 @@ const CAPTION_SYSTEM = [
 const SLIDE_SYSTEM = ['Kamu perancang konten visual Instagram.', 'Aturan:', ...SLIDE_RULES, JSON_ONLY].join('\n')
 const SINGLE_SLIDE_SYSTEM = ['Kamu perancang konten visual Instagram.', 'Aturan:', ...SINGLE_SLIDE_RULES, JSON_ONLY].join('\n')
 
+const SCRIPT_IN_ENGLISH = 'Output language: English. Write every title and body in English, even though the directions above are in Indonesian. Keep quoted words and names exactly as the idea gives them.'
+
 const SCRIPT_SYSTEM = [
   'Kamu penulis skrip carousel Instagram untuk satu akun bisnis atau kreator di Indonesia: kamu mengembangkan satu ide singkat menjadi isi slide yang jelas, lengkap, dan siap ditulis di gambar.',
   'Aturan:',
@@ -621,6 +623,8 @@ export function buildScriptMessages(
         '',
         ...(length && min === max ? [`Panjang akhir tepat ${max} slide, tidak kurang dan tidak lebih.`] : length ? [`Panjang akhir ${min}–${max} slide, tidak boleh lebih: ringkas dan langsung ke inti, seperti rangkuman dengan sedikit penjelasan. Mulai dari ${min} slide; tambah satu hanya kalau ada poin baru yang benar-benar perlu.`] : []),
         `Hanya pakai fakta dari ${brand?.facts ? 'ide dan fakta brand di atas' : 'ide di atas'}${assets.length > 0 ? ', deskripsi foto asli brand' : ''}, ditambah pengetahuan umum yang pasti benar untuk konten edukasi. ${NO_INVENTED_CLAIMS}`,
+        // The long Indonesian task above can outweigh the system's language rule: a set 3 market recap came back Indonesian.
+        ...(language === 'en' ? ['', SCRIPT_IN_ENGLISH] : []),
       ].join('\n')
   return [{ role: 'system', content: languagePrompt(SCRIPT_SYSTEM, language) }, { role: 'user', content: prompt }]
 }

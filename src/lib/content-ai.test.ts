@@ -471,6 +471,14 @@ describe('buildScriptMessages', () => {
     expect(user).not.toContain('hitungan ilustrasi')
   })
 
+  it('ends an English request with the output language, and leaves Indonesian unchanged', () => {
+    const english = String(buildScriptMessages('Market close', null, 'auto', '', undefined, 'en')[1].content)
+    const indonesian = String(buildScriptMessages('Market close', null)[1].content)
+
+    expect(english.trimEnd().endsWith('Keep quoted words and names exactly as the idea gives them.')).toBe(true)
+    expect(indonesian).not.toContain('Output language: English')
+  })
+
   it('follows the text density in each slide body', () => {
     const dense = String(buildScriptMessages('Bedanya IN, ON, AT', null, 'curiosity', '', 'padat')[1].content)
     const brief = String(buildScriptMessages('Bedanya IN, ON, AT', null, 'curiosity', '', 'ringkas')[1].content)
