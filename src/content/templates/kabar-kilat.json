@@ -148,18 +148,18 @@
     },
     {
      "id": "70cfa63d-0149-4132-b060-fd92e03a2e83",
-     "name": "Kotak brand",
+     "name": "Penanda brand",
      "type": "shape",
      "transform": {
       "x": 64,
-      "y": 64,
+      "y": 90,
       "scaleX": 1,
       "scaleY": 1,
       "rotation": 0
      },
      "size": {
-      "width": 230,
-      "height": 64
+      "width": 20,
+      "height": 20
      },
      "opacity": 1,
      "kind": "rect",
@@ -181,15 +181,15 @@
      "name": "Nama brand",
      "type": "text",
      "transform": {
-      "x": 64,
+      "x": 100,
       "y": 64,
       "scaleX": 1,
       "scaleY": 1,
       "rotation": 0
      },
      "size": {
-      "width": 230,
-      "height": 64
+      "width": 600,
+      "height": 72
      },
      "opacity": 1,
      "data": {
@@ -203,8 +203,8 @@
      },
      "box": {
       "mode": "fixed",
-      "width": 230,
-      "height": 64,
+      "width": 600,
+      "height": 72,
       "autoFit": {
        "enabled": true,
        "min": 24,
@@ -241,9 +241,9 @@
         }
        ],
        "style": {
-        "align": "center",
+        "align": "left",
         "direction": "auto",
-        "lineHeight": 1.2
+        "lineHeight": 1.05
        }
       }
      ]
@@ -989,18 +989,18 @@
     },
     {
      "id": "7bcd54d1-62ff-4341-8c37-d69427ce07b4",
-     "name": "Kotak brand",
+     "name": "Penanda brand",
      "type": "shape",
      "transform": {
       "x": 64,
-      "y": 1246,
+      "y": 1260,
       "scaleX": 1,
       "scaleY": 1,
       "rotation": 0
      },
      "size": {
-      "width": 230,
-      "height": 56
+      "width": 20,
+      "height": 20
      },
      "opacity": 1,
      "kind": "rect",
@@ -1009,9 +1009,9 @@
       "type": "solid",
       "color": {
        "srgb": {
-        "r": 0.0588,
-        "g": 0.0588,
-        "b": 0.0588,
+        "r": 0.8902,
+        "g": 0.0706,
+        "b": 0.0431,
         "a": 1.0
        }
       }
@@ -1022,15 +1022,15 @@
      "name": "Nama brand",
      "type": "text",
      "transform": {
-      "x": 64,
-      "y": 1246,
+      "x": 100,
+      "y": 1234,
       "scaleX": 1,
       "scaleY": 1,
       "rotation": 0
      },
      "size": {
-      "width": 230,
-      "height": 56
+      "width": 600,
+      "height": 72
      },
      "opacity": 1,
      "data": {
@@ -1044,8 +1044,8 @@
      },
      "box": {
       "mode": "fixed",
-      "width": 230,
-      "height": 56,
+      "width": 600,
+      "height": 72,
       "autoFit": {
        "enabled": true,
        "min": 24,
@@ -1069,9 +1069,9 @@
            "type": "solid",
            "color": {
             "srgb": {
-             "r": 1.0,
-             "g": 1.0,
-             "b": 1.0,
+             "r": 0.0588,
+             "g": 0.0588,
+             "b": 0.0588,
              "a": 1.0
             }
            }
@@ -1082,9 +1082,9 @@
         }
        ],
        "style": {
-        "align": "center",
+        "align": "left",
         "direction": "auto",
-        "lineHeight": 1.2
+        "lineHeight": 1.05
        }
       }
      ]
@@ -1406,6 +1406,11 @@
       "height": 6
      },
      "opacity": 1,
+     "data": {
+      "carousely": {
+       "role": "baris-1"
+      }
+     },
      "kind": "rect",
      "cornerRadius": 0,
      "fill": {
@@ -1441,10 +1446,10 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Nama orang yang dikutip, persis dari skrip. Bila teks besar bukan kutipan, kembalikan teks kosong. Maksimal 45 karakter (sekitar 6 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Nama orang yang dikutip, persis dari skrip. Bila teks besar bukan kutipan, kembalikan teks kosong. Maksimal 45 karakter (sekitar 6 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Baris ini disembunyikan bila kosong: bila skrip tidak menyebut datanya, kembalikan teks kosong; jangan menulis tanda pisah, 'Segera diumumkan', atau frasa pengganti. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
         "length": "auto"
        },
-       "role": "lainnya"
+       "role": "baris-1"
       }
      },
      "box": {
@@ -1515,10 +1520,10 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Jabatan orang yang dikutip, dari skrip. Bila teks besar bukan kutipan, kembalikan teks kosong. Maksimal 53 karakter (sekitar 8 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Jabatan orang yang dikutip, dari skrip. Bila teks besar bukan kutipan, kembalikan teks kosong. Maksimal 53 karakter (sekitar 8 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Baris ini disembunyikan bila kosong: bila skrip tidak menyebut datanya, kembalikan teks kosong; jangan menulis tanda pisah, 'Segera diumumkan', atau frasa pengganti. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
         "length": "auto"
        },
-       "role": "lainnya"
+       "role": "baris-1"
       }
      },
      "box": {
@@ -1997,6 +2002,11 @@
       "height": 4
      },
      "opacity": 1,
+     "data": {
+      "carousely": {
+       "role": "baris-1"
+      }
+     },
      "kind": "rect",
      "cornerRadius": 0,
      "fill": {
@@ -2013,7 +2023,7 @@
     },
     {
      "id": "5e3490de-77bd-4efa-8aa3-1fbed5192e4a",
-     "name": "Isi",
+     "name": "Angka pendukung",
      "type": "text",
      "transform": {
       "x": 64,
@@ -2032,10 +2042,10 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Angka pendukung ke-1 dari skrip, hanya angkanya. Maksimal 7 karakter (sekitar 1 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek tanpa angka yang tetap pas di posisi ini yang cocok dengan isi slide (mis. 'Segera diumumkan', 'Tanya lewat DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Angka pendukung ke-1 dari slide ini, hanya angkanya, berbeda dari angka utama. Maksimal 7 karakter (sekitar 1 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Baris ini disembunyikan bila kosong: bila skrip tidak menyebut datanya, kembalikan teks kosong; jangan menulis tanda pisah, 'Segera diumumkan', atau frasa pengganti. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
         "length": "short"
        },
-       "role": "isi"
+       "role": "baris-1"
       }
      },
      "box": {
@@ -2087,7 +2097,7 @@
     },
     {
      "id": "34fc0314-0078-4a30-832a-2091cac69a91",
-     "name": "Isi",
+     "name": "Arti angka",
      "type": "text",
      "transform": {
       "x": 64,
@@ -2106,10 +2116,10 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Arti angka pendukung ke-1, 2 sampai 4 kata. Maksimal 48 karakter (sekitar 7 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Arti angka pendukung ke-1, 2 sampai 4 kata. Maksimal 48 karakter (sekitar 7 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Baris ini disembunyikan bila kosong: bila skrip tidak menyebut datanya, kembalikan teks kosong; jangan menulis tanda pisah, 'Segera diumumkan', atau frasa pengganti. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
         "length": "auto"
        },
-       "role": "isi"
+       "role": "baris-1"
       }
      },
      "box": {
@@ -2175,6 +2185,11 @@
       "height": 4
      },
      "opacity": 1,
+     "data": {
+      "carousely": {
+       "role": "baris-2"
+      }
+     },
      "kind": "rect",
      "cornerRadius": 0,
      "fill": {
@@ -2191,7 +2206,7 @@
     },
     {
      "id": "65b98aff-3156-49c3-a145-49846d830770",
-     "name": "Isi",
+     "name": "Angka pendukung",
      "type": "text",
      "transform": {
       "x": 552,
@@ -2210,10 +2225,10 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Angka pendukung ke-2 dari skrip, hanya angkanya. Maksimal 7 karakter (sekitar 1 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek tanpa angka yang tetap pas di posisi ini yang cocok dengan isi slide (mis. 'Segera diumumkan', 'Tanya lewat DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Angka pendukung ke-2 dari slide ini, hanya angkanya, berbeda dari angka utama. Maksimal 7 karakter (sekitar 1 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Baris ini disembunyikan bila kosong: bila skrip tidak menyebut datanya, kembalikan teks kosong; jangan menulis tanda pisah, 'Segera diumumkan', atau frasa pengganti. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
         "length": "short"
        },
-       "role": "isi"
+       "role": "baris-2"
       }
      },
      "box": {
@@ -2265,7 +2280,7 @@
     },
     {
      "id": "2b51e887-8c4b-4a07-b406-e82306245675",
-     "name": "Isi",
+     "name": "Arti angka",
      "type": "text",
      "transform": {
       "x": 552,
@@ -2284,10 +2299,10 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Arti angka pendukung ke-2, 2 sampai 4 kata. Maksimal 48 karakter (sekitar 7 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Arti angka pendukung ke-2, 2 sampai 4 kata. Maksimal 48 karakter (sekitar 7 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Baris ini disembunyikan bila kosong: bila skrip tidak menyebut datanya, kembalikan teks kosong; jangan menulis tanda pisah, 'Segera diumumkan', atau frasa pengganti. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
         "length": "auto"
        },
-       "role": "isi"
+       "role": "baris-2"
       }
      },
      "box": {
@@ -2432,18 +2447,18 @@
    "children": [
     {
      "id": "4fb10d06-49da-41f1-ab83-db4493e55c71",
-     "name": "Kotak brand",
+     "name": "Penanda brand",
      "type": "shape",
      "transform": {
       "x": 64,
-      "y": 64,
+      "y": 90,
       "scaleX": 1,
       "scaleY": 1,
       "rotation": 0
      },
      "size": {
-      "width": 230,
-      "height": 64
+      "width": 20,
+      "height": 20
      },
      "opacity": 1,
      "kind": "rect",
@@ -2465,15 +2480,15 @@
      "name": "Nama brand",
      "type": "text",
      "transform": {
-      "x": 64,
+      "x": 100,
       "y": 64,
       "scaleX": 1,
       "scaleY": 1,
       "rotation": 0
      },
      "size": {
-      "width": 230,
-      "height": 64
+      "width": 600,
+      "height": 72
      },
      "opacity": 1,
      "data": {
@@ -2487,8 +2502,8 @@
      },
      "box": {
       "mode": "fixed",
-      "width": 230,
-      "height": 64,
+      "width": 600,
+      "height": 72,
       "autoFit": {
        "enabled": true,
        "min": 24,
@@ -2525,9 +2540,9 @@
         }
        ],
        "style": {
-        "align": "center",
+        "align": "left",
         "direction": "auto",
-        "lineHeight": 1.2
+        "lineHeight": 1.05
        }
       }
      ]

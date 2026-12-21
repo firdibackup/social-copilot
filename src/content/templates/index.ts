@@ -1,4 +1,5 @@
 import { designAssetIds, walkNodes, type DesignDoc } from '@/lib/design-doc'
+import type { PageFit } from '@/lib/template-fill'
 import type { TemplateKind } from '@/lib/template-pick'
 import { slotFill } from '@/lib/template-photos'
 import kabarTerkini from './kabar-terkini.json'
@@ -35,6 +36,10 @@ export interface TemplateSet {
   field?: { id: string; en: string }
   doc: DesignDoc
   photos: Readonly<Record<string, DemoPhoto>>
+  /** Pages drawn for one kind of slide only (a table, a bracket, a map) and the words a slide needs to use them. */
+  fit?: PageFit
+  /** Demo photos in no slot: a page drawn twice in one carousel shows one of these the second time. */
+  spare?: readonly DemoPhoto[]
 }
 
 export const TEMPLATE_SETS: readonly TemplateSet[] = [
@@ -89,6 +94,26 @@ export function templateTextRole(id: string): string | null {
   textRoles ??= new Map(TEMPLATE_SETS.flatMap(set => set.doc.pages.flatMap(page => walkNodes(page.children)))
     .flatMap(node => node.type === 'text' && typeof node.data?.carousely?.role === 'string' ? [[node.id, node.data.carousely.role] as const] : []))
   return textRoles.get(id) ?? null
+}
+
+/**
+ * The demo photo of each slot, slide by slide, for the set's `pages` in a carousel: a page drawn again takes a photo
+ * this carousel has not shown yet (a spare, or one of the set's photos on no other slide) rather than repeat one.
+ */
+export function slidePhotos(set: TemplateSet, pages: readonly number[]): Record<string, DemoPhoto>[] {
+  const slots = (page: number) => walkNodes(set.doc.pages[page]?.children ?? []).flatMap(node => set.photos[node.id] ? [node.id] : [])
+  const shown = new Set(pages.flatMap(page => slots(page).map(id => set.photos[id])))
+  const fresh = [...(set.spare ?? []), ...setPhotos(set)].filter(photo => !shown.has(photo))
+  const seen = new Set<number>()
+  return pages.map(page => {
+    const again = seen.has(page)
+    seen.add(page)
+    return Object.fromEntries(slots(page).map(id => {
+      const photo = again ? fresh.shift() : undefined
+      if (photo) shown.add(photo)
+      return [id, photo ?? set.photos[id]]
+    }))
+  })
 }
 
 /** The demo photos a set uses, each once. */

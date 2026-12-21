@@ -305,14 +305,14 @@
      "name": "Jarak",
      "type": "text",
      "transform": {
-      "x": 340,
+      "x": 64,
       "y": 500,
       "scaleX": 1,
       "scaleY": 1,
       "rotation": 0
      },
      "size": {
-      "width": 700,
+      "width": 976,
       "height": 330
      },
      "opacity": 1,
@@ -321,7 +321,7 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Jarak lari dari skrip, mis. 5K atau 10K. Bila skrip tidak menyebut jarak, tulis LARI. Maksimal 4 karakter (sekitar 1 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek tanpa angka yang tetap pas di posisi ini yang cocok dengan isi slide (mis. 'Segera diumumkan', 'Tanya lewat DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Jarak lari dari skrip, mis. 5K, 10K, atau 5K/10K bila ada dua jarak. Bila skrip tidak menyebut jarak, tulis LARI. Maksimal 6 karakter (sekitar 1 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek tanpa angka yang tetap pas di posisi ini yang cocok dengan isi slide (mis. 'Segera diumumkan', 'Tanya lewat DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
         "length": "short"
        },
        "role": "isi"
@@ -329,7 +329,7 @@
      },
      "box": {
       "mode": "fixed",
-      "width": 700,
+      "width": 976,
       "height": 330,
       "autoFit": {
        "enabled": true,
@@ -574,7 +574,7 @@
    "children": [
     {
      "id": "042ce1e9-a689-4563-b2db-c411b7d5e5a7",
-     "name": "Foto: sepatu",
+     "name": "Pita atas",
      "type": "shape",
      "transform": {
       "x": 0,
@@ -585,60 +585,7 @@
      },
      "size": {
       "width": 1080,
-      "height": 560
-     },
-     "opacity": 1,
-     "data": {
-      "carousely": {
-       "role": "photo"
-      }
-     },
-     "kind": "rect",
-     "cornerRadius": 0,
-     "fill": {
-      "type": "gradient",
-      "kind": "linear",
-      "angle": 70,
-      "stops": [
-       {
-        "offset": 0,
-        "color": {
-         "srgb": {
-          "r": 0.7882,
-          "g": 0.8078,
-          "b": 0.8392,
-          "a": 1
-         }
-        }
-       },
-       {
-        "offset": 1,
-        "color": {
-         "srgb": {
-          "r": 0.6039,
-          "g": 0.6353,
-          "b": 0.6824,
-          "a": 1
-         }
-        }
-       }
-      ]
-     }
-    },
-    {
-     "id": "84681570-9a64-4207-8976-fcf018aa0fc3",
-     "name": "Garis lintasan",
-     "type": "shape",
-     "transform": {
-      "x": 0,
-      "y": 560,
-      "scaleX": 1,
-      "scaleY": 1,
-      "rotation": 0
-     },
-     "size": {
-      "width": 1080,
-      "height": 4
+      "height": 330
      },
      "opacity": 1,
      "kind": "rect",
@@ -650,6 +597,36 @@
         "r": 1.0,
         "g": 0.2941,
         "b": 0.1686,
+        "a": 1.0
+       }
+      }
+     }
+    },
+    {
+     "id": "84681570-9a64-4207-8976-fcf018aa0fc3",
+     "name": "Garis lintasan",
+     "type": "shape",
+     "transform": {
+      "x": 0,
+      "y": 200,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 1080,
+      "height": 4
+     },
+     "opacity": 0.45,
+     "kind": "rect",
+     "cornerRadius": 0,
+     "fill": {
+      "type": "solid",
+      "color": {
+       "srgb": {
+        "r": 1.0,
+        "g": 1.0,
+        "b": 1.0,
         "a": 1.0
        }
       }
@@ -661,7 +638,7 @@
      "type": "shape",
      "transform": {
       "x": 0,
-      "y": 582,
+      "y": 222,
       "scaleX": 1,
       "scaleY": 1,
       "rotation": 0
@@ -670,7 +647,7 @@
       "width": 1080,
       "height": 4
      },
-     "opacity": 1,
+     "opacity": 0.45,
      "kind": "rect",
      "cornerRadius": 0,
      "fill": {
@@ -678,8 +655,8 @@
       "color": {
        "srgb": {
         "r": 1.0,
-        "g": 0.2941,
-        "b": 0.1686,
+        "g": 1.0,
+        "b": 1.0,
         "a": 1.0
        }
       }
@@ -691,7 +668,7 @@
      "type": "shape",
      "transform": {
       "x": 0,
-      "y": 604,
+      "y": 244,
       "scaleX": 1,
       "scaleY": 1,
       "rotation": 0
@@ -700,7 +677,7 @@
       "width": 1080,
       "height": 4
      },
-     "opacity": 1,
+     "opacity": 0.45,
      "kind": "rect",
      "cornerRadius": 0,
      "fill": {
@@ -708,8 +685,8 @@
       "color": {
        "srgb": {
         "r": 1.0,
-        "g": 0.2941,
-        "b": 0.1686,
+        "g": 1.0,
+        "b": 1.0,
         "a": 1.0
        }
       }
@@ -717,18 +694,48 @@
     },
     {
      "id": "cb40ead3-bb97-436d-8578-97105fd073da",
-     "name": "Judul",
-     "type": "text",
+     "name": "Garis lintasan",
+     "type": "shape",
      "transform": {
-      "x": 64,
-      "y": 680,
+      "x": 0,
+      "y": 266,
       "scaleX": 1,
       "scaleY": 1,
       "rotation": 0
      },
      "size": {
-      "width": 952,
-      "height": 190
+      "width": 1080,
+      "height": 4
+     },
+     "opacity": 0.45,
+     "kind": "rect",
+     "cornerRadius": 0,
+     "fill": {
+      "type": "solid",
+      "color": {
+       "srgb": {
+        "r": 1.0,
+        "g": 1.0,
+        "b": 1.0,
+        "a": 1.0
+       }
+      }
+     }
+    },
+    {
+     "id": "1a54dcab-542a-4f25-9790-e4c0bb0fbdfa",
+     "name": "Label",
+     "type": "text",
+     "transform": {
+      "x": 64,
+      "y": 72,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 700,
+      "height": 80
      },
      "opacity": 1,
      "data": {
@@ -736,7 +743,81 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Judul slide ini, huruf besar, 2 sampai 5 kata. Maksimal 40 karakter (sekitar 6 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Label rubrik slide ini, 1 sampai 2 kata (mis. Info, Rute, Bawa ini, Catatan). Maksimal 28 karakter (sekitar 4 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek tanpa angka yang tetap pas di posisi ini yang cocok dengan isi slide (mis. 'Segera diumumkan', 'Tanya lewat DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
+        "length": "short"
+       },
+       "role": "lainnya"
+      }
+     },
+     "box": {
+      "mode": "fixed",
+      "width": 700,
+      "height": 80,
+      "autoFit": {
+       "enabled": true,
+       "min": 24,
+       "max": 40
+      },
+      "verticalAlign": "middle"
+     },
+     "content": [
+      {
+       "runs": [
+        {
+         "text": "Info lari",
+         "style": {
+          "fontFamily": "Archivo",
+          "fontStyle": "Italic",
+          "fontSize": 40,
+          "axes": {
+           "wght": 900
+          },
+          "fill": {
+           "type": "solid",
+           "color": {
+            "srgb": {
+             "r": 1.0,
+             "g": 1.0,
+             "b": 1.0,
+             "a": 1.0
+            }
+           }
+          },
+          "letterSpacing": 2,
+          "case": "upper"
+         }
+        }
+       ],
+       "style": {
+        "align": "left",
+        "direction": "auto",
+        "lineHeight": 1.2
+       }
+      }
+     ]
+    },
+    {
+     "id": "3990a943-b39c-4c4a-8422-cfaaf4df8642",
+     "name": "Judul",
+     "type": "text",
+     "transform": {
+      "x": 64,
+      "y": 390,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 952,
+      "height": 280
+     },
+     "opacity": 1,
+     "data": {
+      "carousely": {
+       "field": {
+        "kind": "text",
+        "mode": "ai",
+        "prompt": "Judul slide ini, huruf besar, 2 sampai 5 kata. Maksimal 57 karakter (sekitar 8 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
         "length": "auto"
        },
        "role": "judul"
@@ -745,11 +826,11 @@
      "box": {
       "mode": "fixed",
       "width": 952,
-      "height": 190,
+      "height": 280,
       "autoFit": {
        "enabled": true,
        "min": 44,
-       "max": 88
+       "max": 96
       },
       "verticalAlign": "top"
      },
@@ -761,7 +842,7 @@
          "style": {
           "fontFamily": "Archivo",
           "fontStyle": "Italic",
-          "fontSize": 88,
+          "fontSize": 96,
           "axes": {
            "wght": 900
           },
@@ -785,7 +866,7 @@
          "style": {
           "fontFamily": "Archivo",
           "fontStyle": "Italic",
-          "fontSize": 88,
+          "fontSize": 96,
           "axes": {
            "wght": 900
           },
@@ -814,19 +895,19 @@
      ]
     },
     {
-     "id": "1a54dcab-542a-4f25-9790-e4c0bb0fbdfa",
+     "id": "37ac3cc2-eca2-4d73-9cb5-2b04a7fecb9c",
      "name": "Garis isi",
      "type": "shape",
      "transform": {
       "x": 64,
-      "y": 900,
+      "y": 700,
       "scaleX": 1,
       "scaleY": 1,
       "rotation": 0
      },
      "size": {
       "width": 8,
-      "height": 280
+      "height": 480
      },
      "opacity": 1,
      "kind": "rect",
@@ -844,19 +925,19 @@
      }
     },
     {
-     "id": "3990a943-b39c-4c4a-8422-cfaaf4df8642",
+     "id": "e46dfba7-66af-4639-ad73-88b39959309c",
      "name": "Isi",
      "type": "text",
      "transform": {
       "x": 100,
-      "y": 900,
+      "y": 700,
       "scaleX": 1,
       "scaleY": 1,
       "rotation": 0
      },
      "size": {
       "width": 916,
-      "height": 290
+      "height": 490
      },
      "opacity": 1,
      "data": {
@@ -864,7 +945,7 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Isi slide ini, hanya dari skrip tanpa menambah kalimat sendiri: 1 sampai 3 kalimat pendek, atau poin per baris bila isinya daftar. Maksimal 220 karakter (sekitar 31 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Isi slide ini, hanya dari skrip tanpa menambah kalimat sendiri: 1 sampai 3 kalimat pendek, atau poin per baris bila isinya daftar. Maksimal 252 karakter (sekitar 36 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
         "length": "auto"
        },
        "role": "isi"
@@ -873,11 +954,11 @@
      "box": {
       "mode": "fixed",
       "width": 916,
-      "height": 290,
+      "height": 490,
       "autoFit": {
        "enabled": true,
        "min": 30,
-       "max": 40
+       "max": 48
       },
       "verticalAlign": "top"
      },
@@ -889,7 +970,7 @@
          "style": {
           "fontFamily": "Archivo",
           "fontStyle": "Regular",
-          "fontSize": 40,
+          "fontSize": 48,
           "axes": {
            "wght": 500
           },
@@ -918,7 +999,7 @@
      ]
     },
     {
-     "id": "37ac3cc2-eca2-4d73-9cb5-2b04a7fecb9c",
+     "id": "9be41d82-61ba-48fc-8ad9-6244244c60ec",
      "name": "Nama brand",
      "type": "text",
      "transform": {
@@ -992,7 +1073,7 @@
    ]
   },
   {
-   "id": "e46dfba7-66af-4639-ad73-88b39959309c",
+   "id": "fc7c84c9-e74a-419e-825a-c69c7ab8da38",
    "name": "Persiapan",
    "width": 1080,
    "height": 1350,
@@ -1009,7 +1090,7 @@
    },
    "children": [
     {
-     "id": "9be41d82-61ba-48fc-8ad9-6244244c60ec",
+     "id": "3cf7dbc3-cf6f-434d-aca5-41f51ecc4071",
      "name": "Judul",
      "type": "text",
      "transform": {
@@ -1116,7 +1197,7 @@
      ]
     },
     {
-     "id": "fc7c84c9-e74a-419e-825a-c69c7ab8da38",
+     "id": "a1b55b04-99d2-49ee-b000-11e2f2abe835",
      "name": "Nomor",
      "type": "text",
      "transform": {
@@ -1137,7 +1218,7 @@
         "kind": "text",
         "mode": "static"
        },
-       "role": "isi"
+       "role": "baris-1"
       }
      },
      "box": {
@@ -1188,7 +1269,7 @@
      ]
     },
     {
-     "id": "3cf7dbc3-cf6f-434d-aca5-41f51ecc4071",
+     "id": "43a64cbc-bf2d-4d28-9c23-36a48694ebd9",
      "name": "Poin 1",
      "type": "text",
      "transform": {
@@ -1208,10 +1289,10 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Poin ke-1 dari isi slide ini, urut sesuai skrip, paling banyak 7 kata. Bila isi slide kurang dari 4 poin, pecah jadi rincian pendek yang tetap benar; jangan ulang poin lain dan jangan menambah fakta. Maksimal 66 karakter (sekitar 9 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Poin ke-1 dari isi slide ini, urut sesuai skrip, paling banyak 7 kata. Jangan ulang poin lain dan jangan menambah fakta. Maksimal 66 karakter (sekitar 9 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Baris ini disembunyikan bila kosong: bila skrip tidak menyebut datanya, kembalikan teks kosong; jangan menulis tanda pisah, 'Segera diumumkan', atau frasa pengganti. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
         "length": "auto"
        },
-       "role": "lainnya"
+       "role": "baris-1"
       }
      },
      "box": {
@@ -1262,7 +1343,7 @@
      ]
     },
     {
-     "id": "a1b55b04-99d2-49ee-b000-11e2f2abe835",
+     "id": "d7617e6c-6b8c-4349-aead-6c28375c6848",
      "name": "Garis",
      "type": "shape",
      "transform": {
@@ -1277,6 +1358,11 @@
       "height": 2
      },
      "opacity": 1,
+     "data": {
+      "carousely": {
+       "role": "baris-2"
+      }
+     },
      "kind": "rect",
      "cornerRadius": 0,
      "fill": {
@@ -1292,7 +1378,7 @@
      }
     },
     {
-     "id": "43a64cbc-bf2d-4d28-9c23-36a48694ebd9",
+     "id": "82a06a9f-f70c-4382-9a5a-2ee715ea192f",
      "name": "Nomor",
      "type": "text",
      "transform": {
@@ -1313,7 +1399,7 @@
         "kind": "text",
         "mode": "static"
        },
-       "role": "isi"
+       "role": "baris-2"
       }
      },
      "box": {
@@ -1364,7 +1450,7 @@
      ]
     },
     {
-     "id": "d7617e6c-6b8c-4349-aead-6c28375c6848",
+     "id": "0a2f4946-7747-45c1-a7c0-1ce65bca27c3",
      "name": "Poin 2",
      "type": "text",
      "transform": {
@@ -1384,10 +1470,10 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Poin ke-2 dari isi slide ini, urut sesuai skrip, paling banyak 7 kata. Bila isi slide kurang dari 4 poin, pecah jadi rincian pendek yang tetap benar; jangan ulang poin lain dan jangan menambah fakta. Maksimal 66 karakter (sekitar 9 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Poin ke-2 dari isi slide ini, urut sesuai skrip, paling banyak 7 kata. Jangan ulang poin lain dan jangan menambah fakta. Maksimal 66 karakter (sekitar 9 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Baris ini disembunyikan bila kosong: bila skrip tidak menyebut datanya, kembalikan teks kosong; jangan menulis tanda pisah, 'Segera diumumkan', atau frasa pengganti. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
         "length": "auto"
        },
-       "role": "lainnya"
+       "role": "baris-2"
       }
      },
      "box": {
@@ -1438,7 +1524,7 @@
      ]
     },
     {
-     "id": "82a06a9f-f70c-4382-9a5a-2ee715ea192f",
+     "id": "0d1d9973-97f6-473d-80c3-75e2596a8bc5",
      "name": "Garis",
      "type": "shape",
      "transform": {
@@ -1453,6 +1539,11 @@
       "height": 2
      },
      "opacity": 1,
+     "data": {
+      "carousely": {
+       "role": "baris-3"
+      }
+     },
      "kind": "rect",
      "cornerRadius": 0,
      "fill": {
@@ -1468,7 +1559,7 @@
      }
     },
     {
-     "id": "0a2f4946-7747-45c1-a7c0-1ce65bca27c3",
+     "id": "5bb0551c-54bd-44e5-b559-e2c0a5e4417b",
      "name": "Nomor",
      "type": "text",
      "transform": {
@@ -1489,7 +1580,7 @@
         "kind": "text",
         "mode": "static"
        },
-       "role": "isi"
+       "role": "baris-3"
       }
      },
      "box": {
@@ -1540,7 +1631,7 @@
      ]
     },
     {
-     "id": "0d1d9973-97f6-473d-80c3-75e2596a8bc5",
+     "id": "f037fbc7-3687-4b32-baa1-260327741cad",
      "name": "Poin 3",
      "type": "text",
      "transform": {
@@ -1560,10 +1651,10 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Poin ke-3 dari isi slide ini, urut sesuai skrip, paling banyak 7 kata. Bila isi slide kurang dari 4 poin, pecah jadi rincian pendek yang tetap benar; jangan ulang poin lain dan jangan menambah fakta. Maksimal 66 karakter (sekitar 9 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Poin ke-3 dari isi slide ini, urut sesuai skrip, paling banyak 7 kata. Jangan ulang poin lain dan jangan menambah fakta. Maksimal 66 karakter (sekitar 9 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Baris ini disembunyikan bila kosong: bila skrip tidak menyebut datanya, kembalikan teks kosong; jangan menulis tanda pisah, 'Segera diumumkan', atau frasa pengganti. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
         "length": "auto"
        },
-       "role": "lainnya"
+       "role": "baris-3"
       }
      },
      "box": {
@@ -1614,7 +1705,7 @@
      ]
     },
     {
-     "id": "5bb0551c-54bd-44e5-b559-e2c0a5e4417b",
+     "id": "d8816c5e-85d0-47e8-b1b5-de8aa4d4b34d",
      "name": "Garis",
      "type": "shape",
      "transform": {
@@ -1629,6 +1720,11 @@
       "height": 2
      },
      "opacity": 1,
+     "data": {
+      "carousely": {
+       "role": "baris-4"
+      }
+     },
      "kind": "rect",
      "cornerRadius": 0,
      "fill": {
@@ -1644,7 +1740,7 @@
      }
     },
     {
-     "id": "f037fbc7-3687-4b32-baa1-260327741cad",
+     "id": "6d2e9809-ce78-4047-aa33-98ecb8261e69",
      "name": "Nomor",
      "type": "text",
      "transform": {
@@ -1665,7 +1761,7 @@
         "kind": "text",
         "mode": "static"
        },
-       "role": "isi"
+       "role": "baris-4"
       }
      },
      "box": {
@@ -1716,7 +1812,7 @@
      ]
     },
     {
-     "id": "d8816c5e-85d0-47e8-b1b5-de8aa4d4b34d",
+     "id": "74f8380c-3cb7-4157-99fc-42f5e4297942",
      "name": "Poin 4",
      "type": "text",
      "transform": {
@@ -1736,10 +1832,10 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Poin ke-4 dari isi slide ini, urut sesuai skrip, paling banyak 7 kata. Bila isi slide kurang dari 4 poin, pecah jadi rincian pendek yang tetap benar; jangan ulang poin lain dan jangan menambah fakta. Maksimal 66 karakter (sekitar 9 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Poin ke-4 dari isi slide ini, urut sesuai skrip, paling banyak 7 kata. Jangan ulang poin lain dan jangan menambah fakta. Maksimal 66 karakter (sekitar 9 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Baris ini disembunyikan bila kosong: bila skrip tidak menyebut datanya, kembalikan teks kosong; jangan menulis tanda pisah, 'Segera diumumkan', atau frasa pengganti. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
         "length": "auto"
        },
-       "role": "lainnya"
+       "role": "baris-4"
       }
      },
      "box": {
@@ -1792,7 +1888,7 @@
    ]
   },
   {
-   "id": "6d2e9809-ce78-4047-aa33-98ecb8261e69",
+   "id": "47b39be2-d4e8-4cde-a811-61852fe71cc0",
    "name": "Rute",
    "width": 1080,
    "height": 1350,
@@ -1809,7 +1905,7 @@
    },
    "children": [
     {
-     "id": "74f8380c-3cb7-4157-99fc-42f5e4297942",
+     "id": "c7c85fe9-01d3-419b-869c-40b7567e9e8b",
      "name": "Judul",
      "type": "text",
      "transform": {
@@ -1907,7 +2003,7 @@
      ]
     },
     {
-     "id": "47b39be2-d4e8-4cde-a811-61852fe71cc0",
+     "id": "06d42962-5f72-4d26-9107-f05340c0e865",
      "name": "Catatan",
      "type": "text",
      "transform": {
@@ -1979,7 +2075,7 @@
      ]
     },
     {
-     "id": "c7c85fe9-01d3-419b-869c-40b7567e9e8b",
+     "id": "42522bd1-a824-4be0-b34e-fba32f336e26",
      "name": "Garis rute",
      "type": "shape",
      "transform": {
@@ -2097,7 +2193,7 @@
      }
     },
     {
-     "id": "06d42962-5f72-4d26-9107-f05340c0e865",
+     "id": "feeba794-efbb-41d7-81fa-a1d47284ae55",
      "name": "Titik",
      "type": "shape",
      "transform": {
@@ -2127,7 +2223,7 @@
      }
     },
     {
-     "id": "42522bd1-a824-4be0-b34e-fba32f336e26",
+     "id": "e16a152f-eecb-4487-8f59-a734a5e90a1c",
      "name": "Nama titik",
      "type": "text",
      "transform": {
@@ -2199,7 +2295,7 @@
      ]
     },
     {
-     "id": "feeba794-efbb-41d7-81fa-a1d47284ae55",
+     "id": "a15b119d-286e-4b1b-a653-5e047478f536",
      "name": "Titik",
      "type": "shape",
      "transform": {
@@ -2229,7 +2325,7 @@
      }
     },
     {
-     "id": "e16a152f-eecb-4487-8f59-a734a5e90a1c",
+     "id": "106471c4-87b1-42a8-b80f-01728c1be1e9",
      "name": "Nama titik",
      "type": "text",
      "transform": {
@@ -2301,7 +2397,7 @@
      ]
     },
     {
-     "id": "a15b119d-286e-4b1b-a653-5e047478f536",
+     "id": "8a9969d0-2043-4599-87d0-324781cbaa93",
      "name": "Label",
      "type": "text",
      "transform": {
@@ -2321,10 +2417,10 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Label data ke-1 dari slide ini, 1 kata yang menamai isi di bawahnya tanpa mengulang katanya (mis. Jarak, Kumpul, Titik, Wajib). Isi string kosong bila isi di bawahnya kosong. Maksimal 15 karakter (sekitar 2 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek tanpa angka yang tetap pas di posisi ini yang cocok dengan isi slide (mis. 'Segera diumumkan', 'Tanya lewat DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Label data ke-1 dari slide ini, 1 kata yang menamai isi di bawahnya tanpa mengulang katanya (mis. Jarak, Kumpul, Titik, Wajib). Isi string kosong bila isi di bawahnya kosong. Maksimal 15 karakter (sekitar 2 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Baris ini disembunyikan bila kosong: bila skrip tidak menyebut datanya, kembalikan teks kosong; jangan menulis tanda pisah, 'Segera diumumkan', atau frasa pengganti. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
         "length": "short"
        },
-       "role": "lainnya"
+       "role": "baris-1"
       }
      },
      "box": {
@@ -2375,7 +2471,7 @@
      ]
     },
     {
-     "id": "106471c4-87b1-42a8-b80f-01728c1be1e9",
+     "id": "e1140499-7f44-44d2-a4bf-40b39f08d2d6",
      "name": "Nilai",
      "type": "text",
      "transform": {
@@ -2395,10 +2491,10 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Isi data ke-1 untuk label di atasnya, dari skrip, paling banyak 5 kata. Bila data slide kurang dari 3, bagi data yang ada ke baris-baris ini. Bila slide tidak punya data untuk baris ini, isi string kosong; jangan menambah benda, fakta, atau kalimat yang tidak ada di skrip. Maksimal 45 karakter (sekitar 6 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Isi data ke-1 untuk label di atasnya, dari skrip, paling banyak 5 kata. Bila data slide kurang dari 3, bagi data yang ada ke baris-baris ini. Maksimal 45 karakter (sekitar 6 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Baris ini disembunyikan bila kosong: bila skrip tidak menyebut datanya, kembalikan teks kosong; jangan menulis tanda pisah, 'Segera diumumkan', atau frasa pengganti. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
         "length": "auto"
        },
-       "role": "lainnya"
+       "role": "baris-1"
       }
      },
      "box": {
@@ -2449,7 +2545,7 @@
      ]
     },
     {
-     "id": "8a9969d0-2043-4599-87d0-324781cbaa93",
+     "id": "0db90c43-e126-4299-82eb-d588a657338a",
      "name": "Label",
      "type": "text",
      "transform": {
@@ -2469,10 +2565,10 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Label data ke-2 dari slide ini, 1 kata yang menamai isi di bawahnya tanpa mengulang katanya (mis. Jarak, Kumpul, Titik, Wajib). Isi string kosong bila isi di bawahnya kosong. Maksimal 15 karakter (sekitar 2 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek tanpa angka yang tetap pas di posisi ini yang cocok dengan isi slide (mis. 'Segera diumumkan', 'Tanya lewat DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Label data ke-2 dari slide ini, 1 kata yang menamai isi di bawahnya tanpa mengulang katanya (mis. Jarak, Kumpul, Titik, Wajib). Isi string kosong bila isi di bawahnya kosong. Maksimal 15 karakter (sekitar 2 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Baris ini disembunyikan bila kosong: bila skrip tidak menyebut datanya, kembalikan teks kosong; jangan menulis tanda pisah, 'Segera diumumkan', atau frasa pengganti. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
         "length": "short"
        },
-       "role": "lainnya"
+       "role": "baris-2"
       }
      },
      "box": {
@@ -2523,7 +2619,7 @@
      ]
     },
     {
-     "id": "e1140499-7f44-44d2-a4bf-40b39f08d2d6",
+     "id": "6bed5c5b-0077-4c5c-97bb-d8f78f3cb5b4",
      "name": "Nilai",
      "type": "text",
      "transform": {
@@ -2543,10 +2639,10 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Isi data ke-2 untuk label di atasnya, dari skrip, paling banyak 5 kata. Bila data slide kurang dari 3, bagi data yang ada ke baris-baris ini. Bila slide tidak punya data untuk baris ini, isi string kosong; jangan menambah benda, fakta, atau kalimat yang tidak ada di skrip. Maksimal 45 karakter (sekitar 6 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Isi data ke-2 untuk label di atasnya, dari skrip, paling banyak 5 kata. Bila data slide kurang dari 3, bagi data yang ada ke baris-baris ini. Maksimal 45 karakter (sekitar 6 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Baris ini disembunyikan bila kosong: bila skrip tidak menyebut datanya, kembalikan teks kosong; jangan menulis tanda pisah, 'Segera diumumkan', atau frasa pengganti. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
         "length": "auto"
        },
-       "role": "lainnya"
+       "role": "baris-2"
       }
      },
      "box": {
@@ -2597,7 +2693,7 @@
      ]
     },
     {
-     "id": "0db90c43-e126-4299-82eb-d588a657338a",
+     "id": "10c739f7-cb47-44e9-9f23-2e3687e3200c",
      "name": "Label",
      "type": "text",
      "transform": {
@@ -2617,10 +2713,10 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Label data ke-3 dari slide ini, 1 kata yang menamai isi di bawahnya tanpa mengulang katanya (mis. Jarak, Kumpul, Titik, Wajib). Isi string kosong bila isi di bawahnya kosong. Maksimal 15 karakter (sekitar 2 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek tanpa angka yang tetap pas di posisi ini yang cocok dengan isi slide (mis. 'Segera diumumkan', 'Tanya lewat DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Label data ke-3 dari slide ini, 1 kata yang menamai isi di bawahnya tanpa mengulang katanya (mis. Jarak, Kumpul, Titik, Wajib). Isi string kosong bila isi di bawahnya kosong. Maksimal 15 karakter (sekitar 2 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Baris ini disembunyikan bila kosong: bila skrip tidak menyebut datanya, kembalikan teks kosong; jangan menulis tanda pisah, 'Segera diumumkan', atau frasa pengganti. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
         "length": "short"
        },
-       "role": "lainnya"
+       "role": "baris-3"
       }
      },
      "box": {
@@ -2671,7 +2767,7 @@
      ]
     },
     {
-     "id": "6bed5c5b-0077-4c5c-97bb-d8f78f3cb5b4",
+     "id": "cb9a2c4c-503a-4e46-85fd-932caf24a6dd",
      "name": "Nilai",
      "type": "text",
      "transform": {
@@ -2691,10 +2787,10 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Isi data ke-3 untuk label di atasnya, dari skrip, paling banyak 5 kata. Bila data slide kurang dari 3, bagi data yang ada ke baris-baris ini. Bila slide tidak punya data untuk baris ini, isi string kosong; jangan menambah benda, fakta, atau kalimat yang tidak ada di skrip. Maksimal 45 karakter (sekitar 6 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Isi data ke-3 untuk label di atasnya, dari skrip, paling banyak 5 kata. Bila data slide kurang dari 3, bagi data yang ada ke baris-baris ini. Maksimal 45 karakter (sekitar 6 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Baris ini disembunyikan bila kosong: bila skrip tidak menyebut datanya, kembalikan teks kosong; jangan menulis tanda pisah, 'Segera diumumkan', atau frasa pengganti. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
         "length": "auto"
        },
-       "role": "lainnya"
+       "role": "baris-3"
       }
      },
      "box": {
@@ -2745,7 +2841,7 @@
      ]
     },
     {
-     "id": "10c739f7-cb47-44e9-9f23-2e3687e3200c",
+     "id": "31a5b831-7034-44d8-9d97-a9260edccf87",
      "name": "Nama brand",
      "type": "text",
      "transform": {
@@ -2819,7 +2915,7 @@
    ]
   },
   {
-   "id": "cb9a2c4c-503a-4e46-85fd-932caf24a6dd",
+   "id": "13155028-4da5-41f9-94ed-317a68dd9c9e",
    "name": "Daftar",
    "width": 1080,
    "height": 1350,
@@ -2836,93 +2932,56 @@
    },
    "children": [
     {
-     "id": "31a5b831-7034-44d8-9d97-a9260edccf87",
-     "name": "Garis lintasan",
-     "type": "shape",
-     "transform": {
-      "x": 0,
-      "y": 96,
-      "scaleX": 1,
-      "scaleY": 1,
-      "rotation": 0
-     },
-     "size": {
-      "width": 1080,
-      "height": 4
-     },
-     "opacity": 0.5,
-     "kind": "rect",
-     "cornerRadius": 0,
-     "fill": {
-      "type": "solid",
-      "color": {
-       "srgb": {
-        "r": 1.0,
-        "g": 1.0,
-        "b": 1.0,
-        "a": 1.0
-       }
-      }
-     }
-    },
-    {
-     "id": "13155028-4da5-41f9-94ed-317a68dd9c9e",
-     "name": "Garis lintasan",
-     "type": "shape",
-     "transform": {
-      "x": 0,
-      "y": 118,
-      "scaleX": 1,
-      "scaleY": 1,
-      "rotation": 0
-     },
-     "size": {
-      "width": 1080,
-      "height": 4
-     },
-     "opacity": 0.5,
-     "kind": "rect",
-     "cornerRadius": 0,
-     "fill": {
-      "type": "solid",
-      "color": {
-       "srgb": {
-        "r": 1.0,
-        "g": 1.0,
-        "b": 1.0,
-        "a": 1.0
-       }
-      }
-     }
-    },
-    {
      "id": "7d186e19-ce8f-4a41-835e-8f3bc4b9821a",
-     "name": "Garis lintasan",
+     "name": "Foto: sepatu",
      "type": "shape",
      "transform": {
       "x": 0,
-      "y": 140,
+      "y": 0,
       "scaleX": 1,
       "scaleY": 1,
       "rotation": 0
      },
      "size": {
       "width": 1080,
-      "height": 4
+      "height": 540
      },
-     "opacity": 0.5,
+     "opacity": 1,
+     "data": {
+      "carousely": {
+       "role": "photo"
+      }
+     },
      "kind": "rect",
      "cornerRadius": 0,
      "fill": {
-      "type": "solid",
-      "color": {
-       "srgb": {
-        "r": 1.0,
-        "g": 1.0,
-        "b": 1.0,
-        "a": 1.0
+      "type": "gradient",
+      "kind": "linear",
+      "angle": 70,
+      "stops": [
+       {
+        "offset": 0,
+        "color": {
+         "srgb": {
+          "r": 0.7882,
+          "g": 0.8078,
+          "b": 0.8392,
+          "a": 1
+         }
+        }
+       },
+       {
+        "offset": 1,
+        "color": {
+         "srgb": {
+          "r": 0.6039,
+          "g": 0.6353,
+          "b": 0.6824,
+          "a": 1
+         }
+        }
        }
-      }
+      ]
      }
     },
     {
@@ -2931,7 +2990,7 @@
      "type": "shape",
      "transform": {
       "x": 0,
-      "y": 162,
+      "y": 540,
       "scaleX": 1,
       "scaleY": 1,
       "rotation": 0
@@ -2940,7 +2999,7 @@
       "width": 1080,
       "height": 4
      },
-     "opacity": 0.5,
+     "opacity": 0.6,
      "kind": "rect",
      "cornerRadius": 0,
      "fill": {
@@ -2957,18 +3016,78 @@
     },
     {
      "id": "1d1fc2f0-579c-4610-bf12-3889b7eb278a",
+     "name": "Garis lintasan",
+     "type": "shape",
+     "transform": {
+      "x": 0,
+      "y": 562,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 1080,
+      "height": 4
+     },
+     "opacity": 0.6,
+     "kind": "rect",
+     "cornerRadius": 0,
+     "fill": {
+      "type": "solid",
+      "color": {
+       "srgb": {
+        "r": 1.0,
+        "g": 1.0,
+        "b": 1.0,
+        "a": 1.0
+       }
+      }
+     }
+    },
+    {
+     "id": "c3be8698-431d-451b-89ee-c2630d9f40b0",
+     "name": "Garis lintasan",
+     "type": "shape",
+     "transform": {
+      "x": 0,
+      "y": 584,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 1080,
+      "height": 4
+     },
+     "opacity": 0.6,
+     "kind": "rect",
+     "cornerRadius": 0,
+     "fill": {
+      "type": "solid",
+      "color": {
+       "srgb": {
+        "r": 1.0,
+        "g": 1.0,
+        "b": 1.0,
+        "a": 1.0
+       }
+      }
+     }
+    },
+    {
+     "id": "f373b787-a135-4704-a2f3-bfdf9fcae626",
      "name": "Judul",
      "type": "text",
      "transform": {
       "x": 64,
-      "y": 300,
+      "y": 620,
       "scaleX": 1,
       "scaleY": 1,
       "rotation": 0
      },
      "size": {
       "width": 952,
-      "height": 330
+      "height": 240
      },
      "opacity": 1,
      "data": {
@@ -2976,7 +3095,7 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Ajakan besar 2 sampai 4 kata. Maksimal 26 karakter (sekitar 4 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Ajakan besar 2 sampai 4 kata. Maksimal 30 karakter (sekitar 4 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
         "length": "auto"
        },
        "role": "judul"
@@ -2985,11 +3104,11 @@
      "box": {
       "mode": "fixed",
       "width": 952,
-      "height": 330,
+      "height": 240,
       "autoFit": {
        "enabled": true,
        "min": 44,
-       "max": 140
+       "max": 120
       },
       "verticalAlign": "top"
      },
@@ -3001,7 +3120,7 @@
          "style": {
           "fontFamily": "Archivo",
           "fontStyle": "Italic",
-          "fontSize": 140,
+          "fontSize": 120,
           "axes": {
            "wght": 900
           },
@@ -3034,7 +3153,7 @@
          "style": {
           "fontFamily": "Archivo",
           "fontStyle": "Italic",
-          "fontSize": 140,
+          "fontSize": 120,
           "axes": {
            "wght": 900
           },
@@ -3063,19 +3182,19 @@
      ]
     },
     {
-     "id": "c3be8698-431d-451b-89ee-c2630d9f40b0",
+     "id": "d09df11c-74cb-4c21-bbe6-a31edb87c91a",
      "name": "Isi",
      "type": "text",
      "transform": {
       "x": 64,
-      "y": 680,
+      "y": 880,
       "scaleX": 1,
       "scaleY": 1,
       "rotation": 0
      },
      "size": {
       "width": 900,
-      "height": 170
+      "height": 150
      },
      "opacity": 1,
      "data": {
@@ -3083,7 +3202,7 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Satu atau dua kalimat ramah dari slide ini, paling banyak 16 kata. Kalimat ini bukan ajakan: jangan pakai kata daftar, klik, bio, atau link; ceritakan suasana atau siapa yang cocok ikut. Maksimal 123 karakter (sekitar 18 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Satu atau dua kalimat ramah dari slide ini, paling banyak 16 kata. Kalimat ini bukan ajakan: jangan pakai kata daftar, klik, bio, atau link; ceritakan suasana atau siapa yang cocok ikut. Maksimal 82 karakter (sekitar 12 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
         "length": "auto"
        },
        "role": "isi"
@@ -3092,7 +3211,7 @@
      "box": {
       "mode": "fixed",
       "width": 900,
-      "height": 170,
+      "height": 150,
       "autoFit": {
        "enabled": true,
        "min": 24,
@@ -3137,12 +3256,12 @@
      ]
     },
     {
-     "id": "f373b787-a135-4704-a2f3-bfdf9fcae626",
+     "id": "2c07d29f-b5b1-4cb5-8f8c-9b9322ef7174",
      "name": "Tombol",
      "type": "shape",
      "transform": {
       "x": 64,
-      "y": 920,
+      "y": 1060,
       "scaleX": 1,
       "scaleY": 1,
       "rotation": 0
@@ -3167,12 +3286,12 @@
      }
     },
     {
-     "id": "d09df11c-74cb-4c21-bbe6-a31edb87c91a",
+     "id": "58c59dab-7f52-4fc7-92cb-d89bb19038c2",
      "name": "Ajakan",
      "type": "text",
      "transform": {
       "x": 84,
-      "y": 920,
+      "y": 1060,
       "scaleX": 1,
       "scaleY": 1,
       "rotation": 0
@@ -3241,7 +3360,7 @@
      ]
     },
     {
-     "id": "2c07d29f-b5b1-4cb5-8f8c-9b9322ef7174",
+     "id": "0be9c178-77dc-4717-aa64-01aecde6db5b",
      "name": "Nama brand",
      "type": "text",
      "transform": {

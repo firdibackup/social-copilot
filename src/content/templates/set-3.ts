@@ -17,12 +17,13 @@ import pasarHariIni from './pasar-hari-ini.json'
 import lensaJelajah from './lensa-jelajah.json'
 
 /** AI-made demo photos of set 3 (fictional people, no logos or text), JPEG in public/templates/demo. */
-export const SET_3_PHOTOS = ["berita-bola-stadion", "berita-bola-latihan", "berita-bola-konferensi", "berita-bola-bola", "arena-lime-sampul", "arena-lime-raket", "arena-lime-pelatih", "arena-lime-bola", "klub-bara-pelatih", "klub-bara-latihan", "klub-bara-turnamen", "klub-bara-gedung", "lari-pagi-pelari", "lari-pagi-sepatu", "gym-baja-angkat", "gym-baja-dumbel", "gym-baja-makan", "laga-esport-panggung", "laga-esport-setup", "profil-juara-potret", "profil-juara-aksi", "kabar-kilat-mikrofon", "kabar-kilat-kota", "koran-pagi-pasar", "koran-pagi-gedung", "sorot-navy-sorot", "sorot-navy-panggung", "sorot-navy-podcast", "kabar-kota-jalan", "kabar-kota-warga", "tekno-rilis-hp", "tekno-rilis-tangan", "pasar-hari-ini-meja", "lensa-jelajah-sawah", "lensa-jelajah-pantai", "lensa-jelajah-kuliner", "lensa-jelajah-pejalan"] as const
+export const SET_3_PHOTOS = ["berita-bola-stadion", "berita-bola-latihan", "berita-bola-bola", "arena-lime-sampul", "arena-lime-raket", "arena-lime-pelatih", "arena-lime-bola", "klub-bara-pelatih", "klub-bara-latihan", "klub-bara-turnamen", "klub-bara-gedung", "lari-pagi-pelari", "lari-pagi-sepatu", "gym-baja-angkat", "gym-baja-dumbel", "gym-baja-makan", "laga-esport-panggung", "laga-esport-setup", "profil-juara-potret", "profil-juara-aksi", "kabar-kilat-mikrofon", "kabar-kilat-kota", "koran-pagi-pasar", "koran-pagi-gedung", "sorot-navy-sorot", "sorot-navy-panggung", "sorot-navy-podcast", "kabar-kota-jalan", "kabar-kota-warga", "tekno-rilis-hp", "tekno-rilis-tangan", "pasar-hari-ini-meja", "lensa-jelajah-sawah", "lensa-jelajah-pantai", "lensa-jelajah-kuliner", "lensa-jelajah-pejalan"] as const
 
 /** Set 3: sports, news and other lines of business. */
 export const SET_3 = [
   { slug: 'berita-bola', kinds: ["olahraga", "berita"], field: {"id": "Sepak bola", "en": "Football"}, doc: beritaBola as DesignDoc,
-    photos: {"3ca857c6-1450-4f33-8a7a-1fa7b579883b": "berita-bola-stadion", "8a8028f0-e654-45e3-a771-35363696fd98": "berita-bola-latihan", "b2f28102-677e-4518-8e80-536d3854dad0": "berita-bola-konferensi", "e51f8975-028d-4f24-8984-63a058d61ce6": "berita-bola-bola"},
+    photos: {"3ca857c6-1450-4f33-8a7a-1fa7b579883b": "berita-bola-stadion", "8a8028f0-e654-45e3-a771-35363696fd98": "berita-bola-latihan", "3514e2ff-2cec-4de5-baf9-4de656fcc384": "berita-bola-bola"},
+    fit: {"3": "\\n|\\b(poin|fakta|catatan|hal penting|tiga hal|daftar)\\b"},
     name: {"id": "Berita bola", "en": "Football news"},
     description: {"id": "Hijau stadion dan kuning dengan foto penuh. Untuk kabar laga, tim, jadwal, dan transfer.", "en": "Stadium green and yellow with full photos. For match reports, team news, fixtures and transfers."} },
   { slug: 'arena-lime', kinds: ["olahraga", "promo"], field: {"id": "Olahraga", "en": "Sports"}, doc: arenaLime as DesignDoc,
@@ -34,7 +35,8 @@ export const SET_3 = [
     name: {"id": "Klub bara", "en": "Ember club"},
     description: {"id": "Oranye dan arang dengan label kotak. Untuk klub olahraga: pelatih, turnamen, kelas, dan harga.", "en": "Orange and charcoal with boxed labels. For sports clubs: coaches, tournaments, classes and prices."} },
   { slug: 'lari-pagi', kinds: ["olahraga", "promo", "tips"], field: {"id": "Olahraga", "en": "Sports"}, doc: lariPagi as DesignDoc,
-    photos: {"3cc43cd1-9545-4313-9a86-e7b2a4371de1": "lari-pagi-pelari", "042ce1e9-a689-4563-b2db-c411b7d5e5a7": "lari-pagi-sepatu"},
+    photos: {"3cc43cd1-9545-4313-9a86-e7b2a4371de1": "lari-pagi-pelari", "7d186e19-ce8f-4a41-835e-8f3bc4b9821a": "lari-pagi-sepatu"},
+    fit: {"2": "\\n|([^,.\\n]+,){2,}|\\b(tips|langkah|persiapan|cara|bawa|siapkan|checklist)\\b", "3": "\\b(rute|jalur lari|lintasan|titik kumpul|titik start|peta|putaran)\\b"},
     name: {"id": "Lari pagi", "en": "Morning run"},
     description: {"id": "Krem dan koral dengan angka jarak besar dan peta rute. Untuk acara lari dan komunitas.", "en": "Cream and coral with a big distance number and route map. For running events and clubs."} },
   { slug: 'gym-baja', kinds: ["olahraga", "tips", "promo"], field: {"id": "Olahraga", "en": "Sports"}, doc: gymBaja as DesignDoc,
@@ -42,15 +44,18 @@ export const SET_3 = [
     name: {"id": "Gym baja", "en": "Steel gym"},
     description: {"id": "Hitam dan merah, tegas. Untuk program latihan, jadwal kelas, dan pelatih pribadi.", "en": "Bold black and red. For training programs, class schedules and personal trainers."} },
   { slug: 'laga-esport', kinds: ["olahraga", "promo", "berita"], field: {"id": "Esport", "en": "Esports"}, doc: lagaEsport as DesignDoc,
-    photos: {"9dc8d85a-9d2f-4c53-aad2-11399a174a38": "laga-esport-panggung", "89a43eed-d643-4e30-a4a6-3815f606a133": "laga-esport-setup"},
+    photos: {"9dc8d85a-9d2f-4c53-aad2-11399a174a38": "laga-esport-panggung", "e5f2c521-78e0-43d3-9e46-3df8f49df5ac": "laga-esport-setup"},
+    fit: {"2": "\\b(jadwal|tanggal|pukul|wib)\\b|\\d{1,2}\\s*(jan|feb|mar|apr|mei|jun|jul|agu|sep|okt|nov|des)", "3": "\\b(format|bagan|bracket|sistem gugur|gugur|knockout|perempat final|babak gugur)\\b"},
     name: {"id": "Laga esport", "en": "Esports match"},
     description: {"id": "Gelap dengan neon sian dan magenta, bagan pertandingan. Untuk turnamen gim.", "en": "Dark with cyan and magenta neon and a bracket. For gaming tournaments."} },
   { slug: 'profil-juara', kinds: ["olahraga", "cerita", "kutipan"], field: {"id": "Olahraga", "en": "Sports"}, doc: profilJuara as DesignDoc,
-    photos: {"f521af81-e3ae-4d64-94fc-6a1c8648bba6": "profil-juara-potret", "84ad2faa-247c-4732-8745-9765473488ec": "profil-juara-aksi"},
+    photos: {"f521af81-e3ae-4d64-94fc-6a1c8648bba6": "profil-juara-potret", "59a839e6-2f2f-468a-b77c-bd8e481f7894": "profil-juara-aksi"},
+    fit: {"2": "[\"“”]|\\b(ujar|tutur|katanya|wawancara)\\b", "3": "\\b(19|20)\\d{2}\\b[^\\n]*\\b(19|20)\\d{2}\\b|\\b(lahir|klub|asal|tinggi badan|posisi|nomor andalan|data diri|prestasi|medali)\\b"},
     name: {"id": "Profil juara", "en": "Champion profile"},
     description: {"id": "Putih hangat dan emas, foto besar. Untuk profil atlet, pelatih, atau sosok.", "en": "Warm white and gold with a large photo. For athlete, coach or people profiles."} },
   { slug: 'kabar-kilat', kinds: ["media", "berita"], field: {"id": "Berita", "en": "News"}, doc: kabarKilat as DesignDoc,
     photos: {"72d6d55c-fe9c-4b29-b99d-13726d642b43": "kabar-kilat-mikrofon", "02e9c289-1945-4f18-8081-0119edacc662": "kabar-kilat-kota"},
+    fit: {"2": "[\"“”]|\\b(ujar|tutur|katanya)\\b", "3": "\\d[\\d.,]*\\s*(%|persen|ribu|juta|miliar|triliun|orang|warga|jiwa|unit|kendaraan|rumah|keluarga|kk|titik|posko|kelurahan|kecamatan|desa|km|kilometer|ton|liter|hektare|hari|jalur|kasus|korban|sekolah|lokasi)\\b|\\b(dalam angka|statistik)\\b"},
     name: {"id": "Kabar kilat", "en": "News flash"},
     description: {"id": "Putih dan merah dengan label terkini, kronologi, dan kutipan. Untuk berita terbaru.", "en": "White and red with a breaking tag, timeline and quote. For the latest news."} },
   { slug: 'koran-pagi', kinds: ["media", "berita"], field: {"id": "Berita", "en": "News"}, doc: koranPagi as DesignDoc,
