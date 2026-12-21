@@ -5,7 +5,7 @@ import { getTranslations } from 'next-intl/server'
 import { refresh } from 'next/cache'
 import { listAdminUsers, logAdminAction } from '@/lib/admin'
 import { requireAdmin } from '@/lib/auth'
-import { isBroadcastBusy, parseCampaign, pickRecipients, previewHtml, recipientsCsv, withUnsubscribe } from '@/lib/email-campaign-options'
+import { broadcastName, isBroadcastBusy, parseCampaign, pickRecipients, previewHtml, recipientsCsv, withUnsubscribe } from '@/lib/email-campaign-options'
 import { ConfigError, describeError } from '@/lib/errors'
 import { freshCampaignSegment, importContacts, listBroadcasts, ResendApiError, sendBroadcast, sendEmail } from '@/lib/resend'
 import type { FormState } from '../actions'
@@ -38,7 +38,7 @@ export async function emailCampaignAction(_previous: FormState, formData: FormDa
     const segmentId = await freshCampaignSegment()
     const { imported } = await importContacts(recipientsCsv(recipients), segmentId)
     if (imported === 0) return failed(t('email.errors.noRecipients'))
-    const broadcastId = await sendBroadcast({ segmentId, name: `${subject} · ${t(`email.audiences.${audience}`)}`, subject, html })
+    const broadcastId = await sendBroadcast({ segmentId, name: broadcastName(subject, t(`email.audiences.${audience}`)), subject, html })
     await logAdminAction(admin, 'send_email_campaign', null, { audience, recipients: imported, subject, broadcastId })
     refresh()
     return { error: null, success: t('email.sent', { count: imported }) }

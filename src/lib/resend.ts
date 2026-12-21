@@ -106,7 +106,7 @@ export async function sendBroadcast(input: { segmentId: string; name: string; su
         reply_to: replyTo(),
         subject: input.subject,
         html: input.html,
-        name: input.name.slice(0, 100),
+        name: input.name,
         send: true,
       },
     }),
