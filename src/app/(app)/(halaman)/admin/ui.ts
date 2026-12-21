@@ -68,4 +68,6 @@ export const ACTION_LABELS: Record<string, string> = {
   create_case: 'Tambah studi kasus',
   update_case: 'Ubah studi kasus',
   delete_case: 'Hapus studi kasus',
+  send_email_campaign: 'Kirim email promo',
+  test_email: 'Kirim email tes',
 }

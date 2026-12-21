@@ -1,0 +1,104 @@
+import { describe, expect, it } from 'vitest'
+
+import {
+  audienceCounts,
+  parseCampaign,
+  parseResendDate,
+  pickRecipients,
+  previewHtml,
+  recipientsCsv,
+  UNSUBSCRIBE_TAG,
+  withUnsubscribe,
+  type RecipientSource,
+} from './email-campaign-options'
+import { emailTemplates } from './email-templates'
+
+const now = new Date('2026-12-21T00:00:00Z')
+const day = 86_400_000
+const user = (email: string, extra: Partial<RecipientSource> = {}): RecipientSource => ({
+  email, name: null, bannedUntil: null, activeUntil: null, ...extra,
+})
+
+const users = [
+  user('Aktif@Contoh.id', { name: '  Sari  Dewi ', activeUntil: new Date(now.getTime() + day) }),
+  user('lewat@contoh.id', { activeUntil: new Date(now.getTime() - day) }),
+  user('baru@contoh.id'),
+  user('aktif@contoh.id', { activeUntil: new Date(now.getTime() + day) }),
+  user('blokir@contoh.id', { bannedUntil: new Date(now.getTime() + day) }),
+  user(''),
+  user('bukan-email'),
+]
+
+describe('pickRecipients', () => {
+  it('keeps each valid, unblocked address once, lowercased, with a first name', () => {
+    expect(pickRecipients(users, 'all', now)).toEqual([
+      { email: 'aktif@contoh.id', firstName: 'Sari' },
+      { email: 'lewat@contoh.id', firstName: '' },
+      { email: 'baru@contoh.id', firstName: '' },
+    ])
+  })
+
+  it('splits users by their paid period', () => {
+    expect(pickRecipients(users, 'active', now).map((r) => r.email)).toEqual(['aktif@contoh.id'])
+    expect(pickRecipients(users, 'expired', now).map((r) => r.email)).toEqual(['lewat@contoh.id'])
+    expect(pickRecipients(users, 'never', now).map((r) => r.email)).toEqual(['baru@contoh.id'])
+    expect(audienceCounts(users, now)).toEqual({ all: 3, active: 1, never: 1, expired: 1 })
+  })
+})
+
+describe('parseCampaign', () => {
+  it('accepts a campaign and tidies the subject', () => {
+    expect(parseCampaign({ audience: 'never', subject: '  Diskon\n20% ', html: ' <p>Hai</p> ' })).toEqual({
+      value: { audience: 'never', subject: 'Diskon 20%', html: '<p>Hai</p>' },
+    })
+  })
+
+  it('names the first field that is wrong', () => {
+    expect(parseCampaign({ audience: 'semua', subject: 'a', html: 'b' })).toEqual({ error: 'audience' })
+    expect(parseCampaign({ audience: 'all', subject: ' ', html: 'b' })).toEqual({ error: 'subject' })
+    expect(parseCampaign({ audience: 'all', subject: 'x'.repeat(151), html: 'b' })).toEqual({ error: 'subjectLong' })
+    expect(parseCampaign({ audience: 'all', subject: 'a', html: '' })).toEqual({ error: 'html' })
+    expect(parseCampaign({ audience: 'all', subject: 'a', html: 'x'.repeat(200_001) })).toEqual({ error: 'htmlLong' })
+  })
+})
+
+describe('withUnsubscribe', () => {
+  it('adds an unsubscribe link before </body> only when the HTML has none', () => {
+    const html = withUnsubscribe('<html><body><p>Hai</p></BODY></html>', 'Berhenti')
+    expect(html).toMatch(new RegExp(`<p>Hai</p><p [^>]*><a href="${UNSUBSCRIBE_TAG.replace(/[{}]/g, '\\$&')}"[^>]*>Berhenti</a></p></BODY>`))
+    expect(withUnsubscribe(html, 'Berhenti')).toBe(html)
+    expect(withUnsubscribe('<p>Hai</p>', 'x')).toContain(`<p>Hai</p><p `)
+  })
+
+  it('every template sends with the link and previews without tags', () => {
+    for (const template of emailTemplates('https://carousely.ai.id')) {
+      const sent = withUnsubscribe(template.html, 'Berhenti')
+      expect(sent).toContain(UNSUBSCRIBE_TAG)
+      expect(previewHtml(sent)).not.toContain('{{{')
+    }
+  })
+})
+
+describe('previewHtml', () => {
+  it('fills the first name, else the fallback, and blanks the unsubscribe link', () => {
+    const html = `Halo {{{contact.first_name|Kak}}} {{{ contact.last_name }}}<a href="${UNSUBSCRIBE_TAG}">x</a>`
+    expect(previewHtml(html)).toBe('Halo Kak <a href="#">x</a>')
+    expect(previewHtml(html, 'Sari')).toBe('Halo Sari <a href="#">x</a>')
+  })
+})
+
+describe('recipientsCsv', () => {
+  it('quotes names with commas and quotes', () => {
+    expect(recipientsCsv([{ email: 'a@b.id', firstName: 'Ani, "AA"' }, { email: 'c@d.id', firstName: '' }])).toBe(
+      'email,first_name\na@b.id,"Ani, ""AA"""\nc@d.id,',
+    )
+  })
+})
+
+describe('parseResendDate', () => {
+  it('reads Postgres timestamps', () => {
+    expect(parseResendDate('2026-11-01 15:13:31.723+00')?.toISOString()).toBe('2026-11-01T15:13:31.723Z')
+    expect(parseResendDate(null)).toBeNull()
+    expect(parseResendDate('nanti')).toBeNull()
+  })
+})

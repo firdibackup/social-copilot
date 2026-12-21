@@ -57,7 +57,8 @@
     "blog": "Blog",
     "settings": "Pengaturan",
     "adminSections": "Bagian admin",
-    "onboarding": "Onboarding"
+    "onboarding": "Onboarding",
+    "email": "Email promo"
   },
   "kupon_actions": {
     "couponNotFound": "Kupon tidak ditemukan.",
@@ -523,7 +524,9 @@
     "delete_hook": "Hapus hook",
     "create_case": "Tambah studi kasus",
     "update_case": "Ubah studi kasus",
-    "delete_case": "Hapus studi kasus"
+    "delete_case": "Hapus studi kasus",
+    "send_email_campaign": "Kirim email promo",
+    "test_email": "Kirim email tes"
   },
   "designStyles": {
     "minimalis": "Minimalis Modern",
@@ -716,5 +719,81 @@
     "saveFailed": "Nomor gagal disimpan. Sudah jalankan migrasi 20261221000000_tombol_whatsapp.sql?",
     "saved": "Nomor WhatsApp disimpan.",
     "hidden": "Tombol WhatsApp disembunyikan."
+  },
+  "email": {
+    "metaTitle": "Email promo · Admin",
+    "loading": "Memuat email promo…",
+    "from": "Dikirim dari {from} lewat Resend. Orang yang klik berhenti berlangganan tidak dikirimi lagi.",
+    "composeTitle": "Tulis email",
+    "composeHint": "Pilih template, ubah judul dan isi HTML-nya, cek pratinjau, kirim tes ke email kamu, baru kirim ke pengguna.",
+    "draftFound": "Ada draf email yang belum selesai di browser ini.",
+    "draftRestore": "Lanjutkan draf",
+    "draftIgnore": "Abaikan",
+    "template": "Template",
+    "templates": {
+      "promo": "Promo diskon (kode kupon)",
+      "feature": "Fitur baru",
+      "comeback": "Ajak kembali",
+      "blank": "Kosong"
+    },
+    "replaceTitle": "Ganti dengan template ini?",
+    "replaceBody": "Judul dan isi yang sudah kamu ubah akan diganti.",
+    "replaceConfirm": "Ganti",
+    "subject": "Judul email",
+    "html": "Isi email (HTML)",
+    "htmlHint": "Tempel atau ubah HTML di sini. {name} diganti nama depan penerima (Kak bila kosong). Tautan berhenti berlangganan {unsubscribe} ditambahkan otomatis bila belum ada. Ganti KODEPROMO dengan kode dari tab Kupon.",
+    "audience": "Penerima",
+    "audiences": {
+      "all": "Semua pengguna",
+      "active": "Pelanggan aktif",
+      "never": "Belum pernah berlangganan",
+      "expired": "Langganan sudah habis"
+    },
+    "people": "{count} orang",
+    "overFree": "Lebih dari {limit} orang. Paket gratis Resend hanya menyimpan {limit} kontak, jadi pengiriman bisa ditolak.",
+    "sendTest": "Kirim tes ke saya",
+    "send": "Kirim ke {count} orang",
+    "sending": "Mengirim…",
+    "confirmTitle": "Kirim email ke {count} orang?",
+    "confirmBody": "\"{subject}\" dikirim ke {audience}. Email yang sudah terkirim tidak bisa ditarik.",
+    "confirmSend": "Kirim sekarang",
+    "testTag": "Tes",
+    "testSent": "Email tes dikirim ke {email}. Cek kotak masuk atau folder spam.",
+    "sent": "Email sedang dikirim ke {count} kontak. Yang sudah berhenti berlangganan dilewati.",
+    "unsubscribeLink": "Berhenti menerima email ini",
+    "preview": "Pratinjau",
+    "previewWidth": "Lebar pratinjau",
+    "widths": {
+      "desktop": "Desktop",
+      "mobile": "HP"
+    },
+    "history": "Riwayat kiriman",
+    "historyEmpty": "Belum ada email promo yang dikirim.",
+    "historyName": "Kampanye",
+    "historyStatus": "Status",
+    "historyDate": "Waktu",
+    "historyHint": "Angka dibuka, diklik, dan berhenti berlangganan ada di dashboard Resend, menu Broadcasts.",
+    "historyFailed": "Riwayat dari Resend tidak bisa dimuat.",
+    "statuses": {
+      "draft": "Draf",
+      "scheduled": "Terjadwal",
+      "queued": "Dalam antrean",
+      "sending": "Sedang dikirim",
+      "sent": "Terkirim",
+      "canceled": "Dibatalkan",
+      "failed": "Gagal"
+    },
+    "errors": {
+      "audience": "Pilih penerima.",
+      "subject": "Judul email wajib diisi.",
+      "subjectLong": "Judul email maksimal 150 karakter.",
+      "html": "Isi email wajib diisi.",
+      "htmlLong": "Isi email terlalu panjang (maksimal 200 ribu karakter).",
+      "noRecipients": "Tidak ada penerima di kelompok ini.",
+      "busy": "Email sebelumnya masih dikirim. Coba lagi beberapa menit lagi.",
+      "noKey": "RESEND_API_KEY belum diisi di server, jadi email belum bisa dikirim.",
+      "resend": "Resend menolak: {message}",
+      "failed": "Email gagal dikirim. Coba lagi."
+    }
   }
 }
