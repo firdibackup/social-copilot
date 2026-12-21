@@ -58,9 +58,6 @@
     "connect": "Connect Instagram",
     "connectBody": "DM and comment notifications will appear once you connect Instagram.",
     "settings": "Open Settings",
-    "subscribe": "Activate subscription",
-    "subscribeBody": "Notifications are available with an active subscription.",
-    "plans": "View subscription",
     "saveError": "Changes could not be saved. Try again.",
     "openInbox": "View all in Inbox",
     "dm": "Direct message",
@@ -79,7 +76,7 @@
     "unread": "Unread{suffix}"
   },
   "trial": {
-    "left": "Free plan: {contents} posts · {chats} Mimo messages · {revisions} AI revisions left.",
+    "left": "Free plan: {contents} posts · {posts} automatic posts · {chats} Mimo messages · {revisions} AI revisions left.",
     "connect": "Connect Instagram: +1 free post",
     "plans": "See plans",
     "meter": "Free: {left} posts left"

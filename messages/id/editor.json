@@ -436,6 +436,7 @@
     "message5": "Tersimpan"
   },
   "statusNote": {
+    "seePlans": "Lihat paket",
     "message1": "Status percobaan terakhir belum pasti, jadi isi post dikunci agar tidak terbit dua kali. Pilih Coba lagi (worker memeriksa Instagram dulu) atau Duplikat untuk mengedit salinannya.",
     "message2": "Percobaan ke-",
     "message3": "Dicoba lagi pukul",

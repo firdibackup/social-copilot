@@ -102,6 +102,8 @@ export const TRIAL_LIMITS = {
   revision: 2,
   /** Idea lists and scripts: text only, so the trial can go from an idea to a carousel. */
   writing: 6,
+  /** Scheduled Instagram posts the worker publishes; taken when it publishes, given back when that fails. */
+  publish: 3,
 } as const
 export type TrialCounter = keyof typeof TRIAL_LIMITS
 
@@ -119,12 +121,18 @@ export interface TrialStatus {
   contentUsed: number
   chatUsed: number
   revisionUsed: number
+  /** Scheduled posts the worker published, out of TRIAL_LIMITS.publish. */
+  publishUsed: number
   /** Whether the Instagram login is done, which opens the last free carousel. */
   connected: boolean
 }
 
 /** The answer to anything the trial doesn't cover or has used up; the client opens the upgrade dialog on it. */
 export const trialLimitMessage = (locale: Locale = 'id') => (locale === 'en' ? enCommon : idCommon).trial.limit
+
+/** Why the worker failed a free user's post: the free automatic posts are used up. The editor offers the paywall on it. */
+export const freePublishUsedMessage = (locale: Locale = 'id') =>
+  (locale === 'en' ? enCommon : idCommon).trial.publishUsed.replace('{limit}', String(TRIAL_LIMITS.publish))
 
 /**
  * A new post with `slides` images: its caption and plan, every image, and every slide's Pisah ajaib, which the worker

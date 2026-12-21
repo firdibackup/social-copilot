@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { signMediaUrls } from '@/lib/assets'
 import { getCurrentPeriod } from '@/lib/billing'
 import { getPublishingAccount, markNeedsReconnect, NeedsReconnectError } from '@/lib/connection'
+import { returnFreePublish, takeFreePublish } from '@/lib/free-publish'
 import { createContainer, getContainerStatus, getPermalink, InstagramApiError, publishContainer } from '@/lib/instagram'
 import {
   finishAttempt,
@@ -18,6 +19,7 @@ import { processPost } from './publish'
 
 vi.mock('@/lib/assets', () => ({ signMediaUrls: vi.fn() }))
 vi.mock('@/lib/billing', () => ({ getCurrentPeriod: vi.fn() }))
+vi.mock('@/lib/free-publish', () => ({ takeFreePublish: vi.fn(), returnFreePublish: vi.fn() }))
 vi.mock('@/lib/connection', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/connection')>()),
   getPublishingAccount: vi.fn(),
@@ -249,14 +251,52 @@ describe('processPost', () => {
     expect(markFailed).toHaveBeenCalledWith('p1', 'Akun Instagram berbeda', false)
   })
 
-  it('fails the post of a user whose subscription ended, keeping its container for a later retry', async () => {
+  it('publishes the post of a user without a plan on one of the free posts', async () => {
     vi.mocked(getCurrentPeriod).mockResolvedValue(null)
+    vi.mocked(takeFreePublish).mockResolvedValue(true)
+
+    await processPost(post(), NOW, noWait)
+
+    expect(getCurrentPeriod).toHaveBeenCalledWith('user-1', NOW)
+    expect(takeFreePublish).toHaveBeenCalledWith('user-1')
+    expect(markPublished).toHaveBeenCalledWith('p1', 'm1')
+    expect(returnFreePublish).not.toHaveBeenCalled()
+  })
+
+  it('fails the post once the free posts are used up, keeping its container for a retry after subscribing', async () => {
+    vi.mocked(getCurrentPeriod).mockResolvedValue(null)
+    vi.mocked(takeFreePublish).mockResolvedValue(false)
 
     await processPost(post({ igContainerId: 'c0' }), NOW, noWait)
 
-    expect(getCurrentPeriod).toHaveBeenCalledWith('user-1', NOW)
-    expect(getPublishingAccount).not.toHaveBeenCalled()
-    expect(markFailed).toHaveBeenCalledWith('p1', expect.stringContaining('Langganan berakhir'), false)
+    expect(publishContainer).not.toHaveBeenCalled()
+    expect(markFailed).toHaveBeenCalledWith('p1', expect.stringContaining('3 posting otomatis gratis sudah terpakai'), false)
+  })
+
+  it('gives the free post back when the attempt fails, and counts it once a retry finds it published', async () => {
+    vi.mocked(getCurrentPeriod).mockResolvedValue(null)
+    vi.mocked(takeFreePublish).mockResolvedValue(true)
+    vi.mocked(publishContainer).mockRejectedValueOnce(network())
+
+    await processPost(post(), NOW, noWait)
+
+    expect(returnFreePublish).toHaveBeenCalledWith('user-1')
+    expect(scheduleRetry).toHaveBeenCalled()
+    expect(takeFreePublish).toHaveBeenCalledTimes(1)
+
+    vi.mocked(getContainerStatus).mockResolvedValue('PUBLISHED')
+    await processPost(post({ igContainerId: 'c1', attemptCount: 2 }), NOW, noWait)
+
+    expect(takeFreePublish).toHaveBeenCalledTimes(2)
+    expect(markPublished).toHaveBeenCalledWith('p1', null)
+    expect(publishContainer).toHaveBeenCalledTimes(1)
+  })
+
+  it('never touches the free posts of a paying user', async () => {
+    await processPost(post(), NOW, noWait)
+
+    expect(takeFreePublish).not.toHaveBeenCalled()
+    expect(markPublished).toHaveBeenCalledWith('p1', 'm1')
   })
 
   it('skips a post more than an hour late on its first attempt', async () => {

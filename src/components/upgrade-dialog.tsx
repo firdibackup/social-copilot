@@ -74,6 +74,7 @@ function Paywall({ data, trigger, onMonths }: PaywallProps) {
     t('trial.usedContent', { used: Math.min(status.contentUsed, status.contentLimit), limit: status.contentLimit }),
     t('trial.usedChat', { used: Math.min(status.chatUsed, TRIAL_CHAT_MESSAGES), limit: TRIAL_CHAT_MESSAGES }),
     t('trial.usedRevision', { used: Math.min(status.revisionUsed, TRIAL_LIMITS.revision), limit: TRIAL_LIMITS.revision }),
+    t('trial.usedPublish', { used: Math.min(status.publishUsed, TRIAL_LIMITS.publish), limit: TRIAL_LIMITS.publish }),
   ]
 
   return (
