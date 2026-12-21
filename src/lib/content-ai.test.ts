@@ -476,6 +476,7 @@ describe('buildScriptMessages', () => {
     const indonesian = String(buildScriptMessages('Market close', null)[1].content)
 
     expect(english.trimEnd().endsWith('Keep quoted words and names exactly as the idea gives them.')).toBe(true)
+    expect(english).toContain('"misalnya", "karena" or "artinya", are written in English too')
     expect(indonesian).not.toContain('Output language: English')
   })
 

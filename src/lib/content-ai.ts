@@ -96,7 +96,7 @@ const CAPTION_SYSTEM = [
 const SLIDE_SYSTEM = ['Kamu perancang konten visual Instagram.', 'Aturan:', ...SLIDE_RULES, JSON_ONLY].join('\n')
 const SINGLE_SLIDE_SYSTEM = ['Kamu perancang konten visual Instagram.', 'Aturan:', ...SINGLE_SLIDE_RULES, JSON_ONLY].join('\n')
 
-const SCRIPT_IN_ENGLISH = 'Output language: English. Write every title and body in English, even though the directions above are in Indonesian. Keep quoted words and names exactly as the idea gives them.'
+const SCRIPT_IN_ENGLISH = 'Output language: English. Write every title and body in English, even though the directions above are in Indonesian. Words the directions ask for, such as "misalnya", "karena" or "artinya", are written in English too ("for example", "because", "this means"). Keep quoted words and names exactly as the idea gives them.'
 
 const SCRIPT_SYSTEM = [
   'Kamu penulis skrip carousel Instagram untuk satu akun bisnis atau kreator di Indonesia: kamu mengembangkan satu ide singkat menjadi isi slide yang jelas, lengkap, dan siap ditulis di gambar.',
