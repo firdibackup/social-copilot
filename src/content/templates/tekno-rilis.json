@@ -25,7 +25,7 @@
    "children": [
     {
      "id": "b9f37c42-51e4-42bf-a805-750bbf8ad169",
-     "name": "Foto: hp",
+     "name": "Foto: perangkat",
      "type": "shape",
      "transform": {
       "x": 0,
@@ -152,14 +152,14 @@
      "type": "text",
      "transform": {
       "x": 64,
-      "y": 64,
+      "y": 71,
       "scaleX": 1,
       "scaleY": 1,
       "rotation": 0
      },
      "size": {
-      "width": 600,
-      "height": 50
+      "width": 640,
+      "height": 84
      },
      "opacity": 1,
      "data": {
@@ -173,14 +173,14 @@
      },
      "box": {
       "mode": "fixed",
-      "width": 600,
-      "height": 50,
+      "width": 640,
+      "height": 84,
       "autoFit": {
        "enabled": true,
        "min": 24,
        "max": 30
       },
-      "verticalAlign": "middle"
+      "verticalAlign": "top"
      },
      "content": [
       {
@@ -239,7 +239,7 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Jenis kabar, 1 sampai 2 kata (mis. Rilis baru). Maksimal 16 karakter (sekitar 2 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek tanpa angka yang tetap pas di posisi ini yang cocok dengan isi slide (mis. 'Segera diumumkan', 'Tanya lewat DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Jenis kabar, 1 sampai 2 kata (mis. Rilis baru). Maksimal 16 karakter (sekitar 2 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek dalam bahasa skrip, tanpa angka, yang tetap pas di posisi ini dan cocok dengan isi slide (mis. 'Segera diumumkan' atau 'Tanya lewat DM'; skrip Inggris: 'Coming soon' atau 'Ask via DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
         "length": "short"
        },
        "role": "lainnya"
@@ -665,7 +665,7 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Tanggal pengumuman dari skrip (mis. Diumumkan 18 Desember). Bila skrip tanpa tanggal, tulis Kabar rilis terbaru. Maksimal 44 karakter (sekitar 6 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Tanggal pengumuman dari skrip dalam bahasa skrip (mis. Diumumkan 18 Desember; Inggris: Announced 18 December). Bila skrip tanpa tanggal, tulis frasa pendek dalam bahasa skrip (mis. Kabar rilis terbaru; Inggris: Latest launch news). Maksimal 44 karakter (sekitar 6 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
         "length": "auto"
        },
        "role": "lainnya"
@@ -739,7 +739,7 @@
    "children": [
     {
      "id": "230b0bcf-4b9d-44b7-96f0-a37dcebd1f23",
-     "name": "Foto: tangan",
+     "name": "Foto: tangan ponsel",
      "type": "shape",
      "transform": {
       "x": 0,
@@ -870,7 +870,7 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Label topik slide ini, 1 sampai 3 kata. Maksimal 51 karakter (sekitar 7 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek tanpa angka yang tetap pas di posisi ini yang cocok dengan isi slide (mis. 'Segera diumumkan', 'Tanya lewat DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Label topik slide ini, 1 sampai 3 kata. Maksimal 51 karakter (sekitar 7 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek dalam bahasa skrip, tanpa angka, yang tetap pas di posisi ini dan cocok dengan isi slide (mis. 'Segera diumumkan' atau 'Tanya lewat DM'; skrip Inggris: 'Coming soon' atau 'Ask via DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
         "length": "short"
        },
        "role": "lainnya"
@@ -1189,7 +1189,7 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Label topik slide ini, 1 sampai 3 kata. Maksimal 32 karakter (sekitar 5 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek tanpa angka yang tetap pas di posisi ini yang cocok dengan isi slide (mis. 'Segera diumumkan', 'Tanya lewat DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Label topik slide ini, 1 sampai 3 kata. Maksimal 32 karakter (sekitar 5 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek dalam bahasa skrip, tanpa angka, yang tetap pas di posisi ini dan cocok dengan isi slide (mis. 'Segera diumumkan' atau 'Tanya lewat DM'; skrip Inggris: 'Coming soon' atau 'Ask via DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
         "length": "short"
        },
        "role": "lainnya"
@@ -1255,7 +1255,7 @@
      },
      "size": {
       "width": 952,
-      "height": 150
+      "height": 180
      },
      "opacity": 1,
      "data": {
@@ -1263,7 +1263,7 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Judul slide ini, 3 sampai 8 kata, kalimat utuh. Maksimal 22 karakter (sekitar 3 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Judul slide ini, 3 sampai 8 kata, kalimat utuh. Maksimal 44 karakter (sekitar 6 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
         "length": "auto"
        },
        "role": "judul"
@@ -1272,7 +1272,7 @@
      "box": {
       "mode": "fixed",
       "width": 952,
-      "height": 150,
+      "height": 180,
       "autoFit": {
        "enabled": true,
        "min": 44,
@@ -1421,7 +1421,7 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Tanda panel ke-1, satu karakter: \"+\" bila panel ini plus; bila slide bukan soal plus dan minus, tulis 1. Maksimal 2 karakter (sekitar 1 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek tanpa angka yang tetap pas di posisi ini yang cocok dengan isi slide (mis. 'Segera diumumkan', 'Tanya lewat DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Tanda panel ke-1, satu karakter: \"+\" bila panel ini plus; bila slide bukan soal plus dan minus, tulis 1. Maksimal 2 karakter (sekitar 1 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek dalam bahasa skrip, tanpa angka, yang tetap pas di posisi ini dan cocok dengan isi slide (mis. 'Segera diumumkan' atau 'Tanya lewat DM'; skrip Inggris: 'Coming soon' atau 'Ask via DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
         "length": "short"
        },
        "role": "lainnya"
@@ -1495,7 +1495,7 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Judul panel ke-1, 1 sampai 2 kata (mis. Plus). Maksimal 25 karakter (sekitar 4 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek tanpa angka yang tetap pas di posisi ini yang cocok dengan isi slide (mis. 'Segera diumumkan', 'Tanya lewat DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Judul panel ke-1, 1 sampai 2 kata (mis. Plus). Maksimal 25 karakter (sekitar 4 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek dalam bahasa skrip, tanpa angka, yang tetap pas di posisi ini dan cocok dengan isi slide (mis. 'Segera diumumkan' atau 'Tanya lewat DM'; skrip Inggris: 'Coming soon' atau 'Ask via DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
         "length": "short"
        },
        "role": "lainnya"
@@ -1777,7 +1777,7 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Tanda panel ke-2, satu karakter: \"–\" bila panel ini minus; bila slide bukan soal plus dan minus, tulis 2. Maksimal 2 karakter (sekitar 1 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek tanpa angka yang tetap pas di posisi ini yang cocok dengan isi slide (mis. 'Segera diumumkan', 'Tanya lewat DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Tanda panel ke-2, satu karakter: \"–\" bila panel ini minus; bila slide bukan soal plus dan minus, tulis 2. Maksimal 2 karakter (sekitar 1 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek dalam bahasa skrip, tanpa angka, yang tetap pas di posisi ini dan cocok dengan isi slide (mis. 'Segera diumumkan' atau 'Tanya lewat DM'; skrip Inggris: 'Coming soon' atau 'Ask via DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
         "length": "short"
        },
        "role": "lainnya"
@@ -1851,7 +1851,7 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Judul panel ke-2, 1 sampai 2 kata (mis. Minus). Maksimal 25 karakter (sekitar 4 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek tanpa angka yang tetap pas di posisi ini yang cocok dengan isi slide (mis. 'Segera diumumkan', 'Tanya lewat DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Judul panel ke-2, 1 sampai 2 kata (mis. Minus). Maksimal 25 karakter (sekitar 4 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek dalam bahasa skrip, tanpa angka, yang tetap pas di posisi ini dan cocok dengan isi slide (mis. 'Segera diumumkan' atau 'Tanya lewat DM'; skrip Inggris: 'Coming soon' atau 'Ask via DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
         "length": "short"
        },
        "role": "lainnya"
@@ -2092,7 +2092,7 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Label topik slide ini, 1 sampai 3 kata. Maksimal 32 karakter (sekitar 5 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek tanpa angka yang tetap pas di posisi ini yang cocok dengan isi slide (mis. 'Segera diumumkan', 'Tanya lewat DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Label topik slide ini, 1 sampai 3 kata. Maksimal 32 karakter (sekitar 5 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek dalam bahasa skrip, tanpa angka, yang tetap pas di posisi ini dan cocok dengan isi slide (mis. 'Segera diumumkan' atau 'Tanya lewat DM'; skrip Inggris: 'Coming soon' atau 'Ask via DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
         "length": "short"
        },
        "role": "lainnya"
@@ -2283,6 +2283,11 @@
       "height": 340
      },
      "opacity": 1,
+     "data": {
+      "carousely": {
+       "role": "baris-1"
+      }
+     },
      "kind": "rect",
      "cornerRadius": 8,
      "fill": {
@@ -2329,10 +2334,10 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Kartu ke-1 (kiri ke kanan, atas ke bawah): nama data, 1 sampai 2 kata (mis. Layar). Maksimal 21 karakter (sekitar 3 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek tanpa angka yang tetap pas di posisi ini yang cocok dengan isi slide (mis. 'Segera diumumkan', 'Tanya lewat DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Kartu ke-1 (kiri ke kanan, atas ke bawah): nama data spesifikasi ke-1 dari skrip dalam bahasa skrip, 1 sampai 2 kata (mis. Layar). Maksimal 21 karakter (sekitar 3 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Baris ini disembunyikan bila kosong: bila skrip tidak menyebut datanya, kembalikan teks kosong; jangan menulis tanda pisah, 'Segera diumumkan', atau frasa pengganti. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
         "length": "short"
        },
-       "role": "lainnya"
+       "role": "baris-1"
       }
      },
      "box": {
@@ -2403,10 +2408,10 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Kartu ke-1: nilai data dari skrip, singkat (mis. 6,7 inci). Bila skrip tidak menyebut nilainya, tulis Belum diumumkan. Maksimal 36 karakter (sekitar 5 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Kartu ke-1: nilai data itu persis dari skrip, singkat (mis. 6,7 inci). Maksimal 36 karakter (sekitar 5 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Baris ini disembunyikan bila kosong: bila skrip tidak menyebut datanya, kembalikan teks kosong; jangan menulis tanda pisah, 'Segera diumumkan', atau frasa pengganti. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
         "length": "auto"
        },
-       "role": "lainnya"
+       "role": "baris-1"
       }
      },
      "box": {
@@ -2472,6 +2477,11 @@
       "height": 340
      },
      "opacity": 1,
+     "data": {
+      "carousely": {
+       "role": "baris-2"
+      }
+     },
      "kind": "rect",
      "cornerRadius": 8,
      "fill": {
@@ -2518,10 +2528,10 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Kartu ke-2 (kiri ke kanan, atas ke bawah): nama data, 1 sampai 2 kata (mis. Kamera). Maksimal 21 karakter (sekitar 3 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek tanpa angka yang tetap pas di posisi ini yang cocok dengan isi slide (mis. 'Segera diumumkan', 'Tanya lewat DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Kartu ke-2 (kiri ke kanan, atas ke bawah): nama data spesifikasi ke-2 dari skrip dalam bahasa skrip, 1 sampai 2 kata (mis. Kamera). Maksimal 21 karakter (sekitar 3 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Baris ini disembunyikan bila kosong: bila skrip tidak menyebut datanya, kembalikan teks kosong; jangan menulis tanda pisah, 'Segera diumumkan', atau frasa pengganti. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
         "length": "short"
        },
-       "role": "lainnya"
+       "role": "baris-2"
       }
      },
      "box": {
@@ -2592,10 +2602,10 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Kartu ke-2: nilai data dari skrip, singkat (mis. 50 MP). Bila skrip tidak menyebut nilainya, tulis Belum diumumkan. Maksimal 36 karakter (sekitar 5 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Kartu ke-2: nilai data itu persis dari skrip, singkat (mis. 50 MP). Maksimal 36 karakter (sekitar 5 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Baris ini disembunyikan bila kosong: bila skrip tidak menyebut datanya, kembalikan teks kosong; jangan menulis tanda pisah, 'Segera diumumkan', atau frasa pengganti. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
         "length": "auto"
        },
-       "role": "lainnya"
+       "role": "baris-2"
       }
      },
      "box": {
@@ -2661,6 +2671,11 @@
       "height": 340
      },
      "opacity": 1,
+     "data": {
+      "carousely": {
+       "role": "baris-3"
+      }
+     },
      "kind": "rect",
      "cornerRadius": 8,
      "fill": {
@@ -2707,10 +2722,10 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Kartu ke-3 (kiri ke kanan, atas ke bawah): nama data, 1 sampai 2 kata (mis. Baterai). Maksimal 21 karakter (sekitar 3 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek tanpa angka yang tetap pas di posisi ini yang cocok dengan isi slide (mis. 'Segera diumumkan', 'Tanya lewat DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Kartu ke-3 (kiri ke kanan, atas ke bawah): nama data spesifikasi ke-3 dari skrip dalam bahasa skrip, 1 sampai 2 kata (mis. Baterai). Maksimal 21 karakter (sekitar 3 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Baris ini disembunyikan bila kosong: bila skrip tidak menyebut datanya, kembalikan teks kosong; jangan menulis tanda pisah, 'Segera diumumkan', atau frasa pengganti. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
         "length": "short"
        },
-       "role": "lainnya"
+       "role": "baris-3"
       }
      },
      "box": {
@@ -2781,10 +2796,10 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Kartu ke-3: nilai data dari skrip, singkat (mis. 5.000 mAh). Bila skrip tidak menyebut nilainya, tulis Belum diumumkan. Maksimal 36 karakter (sekitar 5 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Kartu ke-3: nilai data itu persis dari skrip, singkat (mis. 5.000 mAh). Maksimal 36 karakter (sekitar 5 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Baris ini disembunyikan bila kosong: bila skrip tidak menyebut datanya, kembalikan teks kosong; jangan menulis tanda pisah, 'Segera diumumkan', atau frasa pengganti. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
         "length": "auto"
        },
-       "role": "lainnya"
+       "role": "baris-3"
       }
      },
      "box": {
@@ -2850,6 +2865,11 @@
       "height": 340
      },
      "opacity": 1,
+     "data": {
+      "carousely": {
+       "role": "baris-4"
+      }
+     },
      "kind": "rect",
      "cornerRadius": 8,
      "fill": {
@@ -2896,10 +2916,10 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Kartu ke-4 (kiri ke kanan, atas ke bawah): nama data, 1 sampai 2 kata (mis. Memori). Maksimal 21 karakter (sekitar 3 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek tanpa angka yang tetap pas di posisi ini yang cocok dengan isi slide (mis. 'Segera diumumkan', 'Tanya lewat DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Kartu ke-4 (kiri ke kanan, atas ke bawah): nama data spesifikasi ke-4 dari skrip dalam bahasa skrip, 1 sampai 2 kata (mis. Memori). Maksimal 21 karakter (sekitar 3 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Baris ini disembunyikan bila kosong: bila skrip tidak menyebut datanya, kembalikan teks kosong; jangan menulis tanda pisah, 'Segera diumumkan', atau frasa pengganti. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
         "length": "short"
        },
-       "role": "lainnya"
+       "role": "baris-4"
       }
      },
      "box": {
@@ -2970,10 +2990,10 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Kartu ke-4: nilai data dari skrip, singkat (mis. 256 GB). Bila skrip tidak menyebut nilainya, tulis Belum diumumkan. Maksimal 36 karakter (sekitar 5 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Kartu ke-4: nilai data itu persis dari skrip, singkat (mis. 256 GB). Maksimal 36 karakter (sekitar 5 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Baris ini disembunyikan bila kosong: bila skrip tidak menyebut datanya, kembalikan teks kosong; jangan menulis tanda pisah, 'Segera diumumkan', atau frasa pengganti. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
         "length": "auto"
        },
-       "role": "lainnya"
+       "role": "baris-4"
       }
      },
      "box": {
@@ -3043,7 +3063,9 @@
       "carousely": {
        "field": {
         "kind": "text",
-        "mode": "static"
+        "mode": "ai",
+        "prompt": "Catatan tetap: tulis persis \"Cek spesifikasi lengkap di situs resmi\" bila skrip berbahasa Indonesia; bila skrip berbahasa lain, tulis terjemahannya dalam bahasa skrip dengan arti yang sama (mis. bahasa Inggris: \"Check full specs on the official site\"). Jangan ganti dengan isi slide, nama brand, atau ajakan lain. Maksimal 61 karakter (sekitar 9 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong.",
+        "length": "auto"
        },
        "role": "lainnya"
       }
@@ -3120,14 +3142,14 @@
      "type": "text",
      "transform": {
       "x": 64,
-      "y": 64,
+      "y": 71,
       "scaleX": 1,
       "scaleY": 1,
       "rotation": 0
      },
      "size": {
-      "width": 600,
-      "height": 50
+      "width": 952,
+      "height": 84
      },
      "opacity": 1,
      "data": {
@@ -3141,14 +3163,14 @@
      },
      "box": {
       "mode": "fixed",
-      "width": 600,
-      "height": 50,
+      "width": 952,
+      "height": 84,
       "autoFit": {
        "enabled": true,
        "min": 24,
        "max": 30
       },
-      "verticalAlign": "middle"
+      "verticalAlign": "top"
      },
      "content": [
       {
@@ -3585,7 +3607,7 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Ajakan berkomentar, 2 sampai 3 kata. Maksimal 20 karakter (sekitar 3 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek tanpa angka yang tetap pas di posisi ini yang cocok dengan isi slide (mis. 'Segera diumumkan', 'Tanya lewat DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Ajakan berkomentar, 2 sampai 3 kata. Maksimal 20 karakter (sekitar 3 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek dalam bahasa skrip, tanpa angka, yang tetap pas di posisi ini dan cocok dengan isi slide (mis. 'Segera diumumkan' atau 'Tanya lewat DM'; skrip Inggris: 'Coming soon' atau 'Ask via DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
         "length": "short"
        },
        "role": "cta"

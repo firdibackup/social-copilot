@@ -192,7 +192,7 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Nama dan peran narasumber dari skrip, paling banyak 4 kata. Bila tidak ada, tulis topik slide 1 dalam 2 sampai 3 kata. Maksimal 43 karakter (sekitar 6 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek tanpa angka yang tetap pas di posisi ini yang cocok dengan isi slide (mis. 'Segera diumumkan', 'Tanya lewat DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Nama dan peran narasumber dari skrip, paling banyak 4 kata. Bila tidak ada, tulis topik slide 1 dalam 2 sampai 3 kata. Maksimal 43 karakter (sekitar 6 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek dalam bahasa skrip, tanpa angka, yang tetap pas di posisi ini dan cocok dengan isi slide (mis. 'Segera diumumkan' atau 'Tanya lewat DM'; skrip Inggris: 'Coming soon' atau 'Ask via DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
         "length": "short"
        },
        "role": "isi"
@@ -685,7 +685,7 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Label tips: kata Tips dan nomor urut tips (nomor slide dikurangi 1), lalu tanda — dan topik 1 sampai 2 kata. Mis. Tips 1 — Beri jeda. Maksimal 37 karakter (sekitar 5 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek tanpa angka yang tetap pas di posisi ini yang cocok dengan isi slide (mis. 'Segera diumumkan', 'Tanya lewat DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Label tips: kata Tips dan nomor urut tips (nomor slide dikurangi 1), lalu tanda — dan topik 1 sampai 2 kata. Mis. Tips 1 — Beri jeda. Maksimal 37 karakter (sekitar 5 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek dalam bahasa skrip, tanpa angka, yang tetap pas di posisi ini dan cocok dengan isi slide (mis. 'Segera diumumkan' atau 'Tanya lewat DM'; skrip Inggris: 'Coming soon' atau 'Ask via DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
         "length": "short"
        },
        "role": "isi"
@@ -1233,7 +1233,7 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Label tips: kata Tips dan nomor urut tips (nomor slide dikurangi 1), lalu tanda — dan topik 1 sampai 2 kata. Mis. Tips 1 — Beri jeda. Maksimal 37 karakter (sekitar 5 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek tanpa angka yang tetap pas di posisi ini yang cocok dengan isi slide (mis. 'Segera diumumkan', 'Tanya lewat DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Label tips: kata Tips dan nomor urut tips (nomor slide dikurangi 1), lalu tanda — dan topik 1 sampai 2 kata. Mis. Tips 1 — Beri jeda. Maksimal 37 karakter (sekitar 5 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek dalam bahasa skrip, tanpa angka, yang tetap pas di posisi ini dan cocok dengan isi slide (mis. 'Segera diumumkan' atau 'Tanya lewat DM'; skrip Inggris: 'Coming soon' atau 'Ask via DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
         "length": "short"
        },
        "role": "isi"
@@ -1785,7 +1785,7 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Label 1 kata sesuai isi slide; bila slide ini berisi tips, tulis Tips dan nomornya (nomor slide dikurangi 1), mis. Tips 3. Maksimal 12 karakter (sekitar 2 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek tanpa angka yang tetap pas di posisi ini yang cocok dengan isi slide (mis. 'Segera diumumkan', 'Tanya lewat DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Label 1 kata sesuai isi slide; bila slide ini berisi tips, tulis Tips dan nomornya (nomor slide dikurangi 1), mis. Tips 3. Maksimal 12 karakter (sekitar 2 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek dalam bahasa skrip, tanpa angka, yang tetap pas di posisi ini dan cocok dengan isi slide (mis. 'Segera diumumkan' atau 'Tanya lewat DM'; skrip Inggris: 'Coming soon' atau 'Ask via DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
         "length": "short"
        },
        "role": "isi"

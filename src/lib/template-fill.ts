@@ -65,9 +65,11 @@ const ROW_ROLE = /^baris-\d+$/
  * Which page each slide uses: cover, the middle pages in turn, closing. A set of one page repeats it; of two, the
  * second carries every slide after the cover. With `fit`, a page that suits one kind of slide takes one middle slide
  * that matches it and no other (as many such pages filled as the script allows); the other middle slides take each remaining page once, then the remaining pages
- * that are `bare` (no photo slot) in turn, or all of them when none is.
+ * in turn: one without a photo slot (`photos[page]` is 0) any time, one with slots only while the set's `spare` photos
+ * can fill them, so a repeat neither shows a photo twice nor strings text-only pages together. With no page left that
+ * qualifies, the pages without photos repeat in turn, or all of them when every page has one.
  */
-export function planPages(pageCount: number, slideCount: number, script?: readonly ScriptSlide[], fit?: PageFit, bare?: readonly boolean[]): number[] {
+export function planPages(pageCount: number, slideCount: number, script?: readonly ScriptSlide[], fit?: PageFit, photos?: readonly number[], spare = 0): number[] {
   if (pageCount < 1 || slideCount < 1) return []
   if (pageCount === 1) return Array.from({ length: slideCount }, () => 0)
   if (slideCount === 1) return [0]
@@ -94,12 +96,26 @@ export function planPages(pageCount: number, slideCount: number, script?: readon
   })
   for (const page of inner) if (fit[page]) claim(page, new Set())
   const claimed = owner
-  // Each free page once, in order; after that the free pages without a photo, so no photo shows twice.
-  const again = open.filter(page => bare?.[page])
-  const pool = again.length > 0 ? again : open
+  // Each free page once, in order; after that the free pages in turn, a photo page only while spare photos last.
+  const slotsOf = (page: number) => photos?.[page] ?? 1
+  const bare = open.filter(page => slotsOf(page) === 0)
   const unused = [...open]
+  // Without photo counts every page may come back.
+  let left = photos ? spare : Infinity
   let turn = 0
-  return [0, ...middle.map(index => claimed.get(index) ?? unused.shift() ?? pool[turn++ % pool.length]), pageCount - 1]
+  let fallback = 0
+  const repeat = () => {
+    for (let step = 0; step < open.length; step++) {
+      const page = open[(turn + step) % open.length]
+      if (slotsOf(page) > left) continue
+      turn += step + 1
+      left -= slotsOf(page)
+      return page
+    }
+    // Spares used up and every page has a photo: they take turns anyway, the slides then repeat a photo.
+    return bare.length > 0 ? bare[fallback++ % bare.length] : open[turn++ % open.length]
+  }
+  return [0, ...middle.map(index => claimed.get(index) ?? unused.shift() ?? repeat()), pageCount - 1]
 }
 
 /** Characters a swapped box may grow by before it is cut down to the handle: a pill sized for the demo would overflow. */
@@ -139,9 +155,9 @@ function textNodes(page: DesignPage): TextNode[] {
 const labelChars = (width: number, fontSize: number) => (width > 0 && fontSize > 0 ? Math.floor(width / (fontSize * 0.62)) : 0)
 
 /** What the AI writes and what is swapped, for `slideCount` slides of `doc` (the `script`, when known, picks fitting pages). */
-export function planTemplateFill(doc: DesignDoc, slideCount: number, owner: FillOwner, script?: readonly ScriptSlide[], fit?: PageFit): TemplateFillPlan {
-  const bare = doc.pages.map(page => !walkNodes(page.children).some(node => node.data?.carousely?.role === 'photo'))
-  const pages = planPages(doc.pages.length, slideCount, script, fit, bare)
+export function planTemplateFill(doc: DesignDoc, slideCount: number, owner: FillOwner, script?: readonly ScriptSlide[], fit?: PageFit, spare = 0): TemplateFillPlan {
+  const photos = doc.pages.map(page => walkNodes(page.children).filter(node => node.data?.carousely?.role === 'photo').length)
+  const pages = planPages(doc.pages.length, slideCount, script, fit, photos, spare)
   const slots: FillSlot[] = []
   const fixed: Record<string, string> = {}
   pages.forEach((pageIndex, index) => {

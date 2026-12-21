@@ -197,7 +197,7 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Label topik slide, 1 sampai 2 kata. Maksimal 16 karakter (sekitar 2 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek tanpa angka yang tetap pas di posisi ini yang cocok dengan isi slide (mis. 'Segera diumumkan', 'Tanya lewat DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Label topik slide, 1 sampai 2 kata. Maksimal 16 karakter (sekitar 2 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek dalam bahasa skrip, tanpa angka, yang tetap pas di posisi ini dan cocok dengan isi slide (mis. 'Segera diumumkan' atau 'Tanya lewat DM'; skrip Inggris: 'Coming soon' atau 'Ask via DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
         "length": "short"
        },
        "role": "isi"
@@ -1216,7 +1216,7 @@
    "children": [
     {
      "id": "324d0187-9251-4b9f-a0be-ca5bd40ba0ae",
-     "name": "Foto: makan",
+     "name": "Foto: beban dekat",
      "type": "shape",
      "transform": {
       "x": 0,
@@ -1318,7 +1318,7 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Label topik slide, 1 sampai 2 kata. Maksimal 16 karakter (sekitar 2 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek tanpa angka yang tetap pas di posisi ini yang cocok dengan isi slide (mis. 'Segera diumumkan', 'Tanya lewat DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Label topik slide, 1 sampai 2 kata. Maksimal 16 karakter (sekitar 2 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek dalam bahasa skrip, tanpa angka, yang tetap pas di posisi ini dan cocok dengan isi slide (mis. 'Segera diumumkan' atau 'Tanya lewat DM'; skrip Inggris: 'Coming soon' atau 'Ask via DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
         "length": "short"
        },
        "role": "isi"
@@ -1539,9 +1539,11 @@
       "carousely": {
        "field": {
         "kind": "text",
-        "mode": "static"
+        "mode": "ai",
+        "prompt": "Penafian tetap: tulis persis \"Panduan umum, bukan saran medis\" bila skrip berbahasa Indonesia; bila skrip berbahasa lain, tulis terjemahannya dalam bahasa skrip dengan arti yang sama (mis. bahasa Inggris: \"General guidance, not medical advice\"). Jangan ganti dengan isi slide, nama brand, atau ajakan lain. Maksimal 61 karakter (sekitar 9 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong.",
+        "length": "auto"
        },
-       "role": "isi"
+       "role": "lainnya"
       }
      },
      "box": {
@@ -1661,7 +1663,7 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Label topik slide, 1 sampai 2 kata. Maksimal 16 karakter (sekitar 2 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek tanpa angka yang tetap pas di posisi ini yang cocok dengan isi slide (mis. 'Segera diumumkan', 'Tanya lewat DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Label topik slide, 1 sampai 2 kata. Maksimal 16 karakter (sekitar 2 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek dalam bahasa skrip, tanpa angka, yang tetap pas di posisi ini dan cocok dengan isi slide (mis. 'Segera diumumkan' atau 'Tanya lewat DM'; skrip Inggris: 'Coming soon' atau 'Ask via DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
         "length": "short"
        },
        "role": "isi"
@@ -2342,9 +2344,11 @@
       "carousely": {
        "field": {
         "kind": "text",
-        "mode": "static"
+        "mode": "ai",
+        "prompt": "Penafian tetap: tulis persis \"Sesuaikan beban dengan kondisimu dan arahan pelatih.\" bila skrip berbahasa Indonesia; bila skrip berbahasa lain, tulis terjemahannya dalam bahasa skrip dengan arti yang sama (mis. bahasa Inggris: \"Match the weight to your condition and your coach's advice.\"). Jangan ganti dengan isi slide, nama brand, atau ajakan lain. Maksimal 106 karakter (sekitar 15 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong.",
+        "length": "auto"
        },
-       "role": "isi"
+       "role": "lainnya"
       }
      },
      "box": {
@@ -2645,7 +2649,7 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Satu ajakan, 2 sampai 3 kata. Maksimal 23 karakter (sekitar 3 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek tanpa angka yang tetap pas di posisi ini yang cocok dengan isi slide (mis. 'Segera diumumkan', 'Tanya lewat DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Satu ajakan, 2 sampai 3 kata. Maksimal 23 karakter (sekitar 3 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek dalam bahasa skrip, tanpa angka, yang tetap pas di posisi ini dan cocok dengan isi slide (mis. 'Segera diumumkan' atau 'Tanya lewat DM'; skrip Inggris: 'Coming soon' atau 'Ask via DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
         "length": "short"
        },
        "role": "cta"
@@ -2738,7 +2742,7 @@
       {
        "runs": [
         {
-         "text": "@brandkamu  ·  Kirim DM",
+         "text": "@brandkamu  ·  DM",
          "style": {
           "fontFamily": "Barlow",
           "fontStyle": "Regular",

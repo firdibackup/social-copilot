@@ -25,7 +25,7 @@
    "children": [
     {
      "id": "f521af81-e3ae-4d64-94fc-6a1c8648bba6",
-     "name": "Foto: potret",
+     "name": "Foto: atlet",
      "type": "shape",
      "transform": {
       "x": 0,
@@ -197,7 +197,7 @@
       {
        "runs": [
         {
-         "text": "Nama Brand  ·  Profil",
+         "text": "Nama Brand",
          "style": {
           "fontFamily": "DM Sans",
           "fontStyle": "Regular",
@@ -250,7 +250,7 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Nomor edisi singkat dari skrip, mis. No. 12. Bila tidak ada, tulis Sosok. Maksimal 10 karakter (sekitar 1 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek tanpa angka yang tetap pas di posisi ini yang cocok dengan isi slide (mis. 'Segera diumumkan', 'Tanya lewat DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Nomor edisi singkat dari skrip, mis. No. 12. Bila tidak ada, tulis Sosok. Maksimal 10 karakter (sekitar 1 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek dalam bahasa skrip, tanpa angka, yang tetap pas di posisi ini dan cocok dengan isi slide (mis. 'Segera diumumkan' atau 'Tanya lewat DM'; skrip Inggris: 'Coming soon' atau 'Ask via DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
         "length": "short"
        },
        "role": "isi"
@@ -324,7 +324,7 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Bidang atau peran sosok dari skrip, 1 sampai 4 kata. Maksimal 51 karakter (sekitar 7 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek tanpa angka yang tetap pas di posisi ini yang cocok dengan isi slide (mis. 'Segera diumumkan', 'Tanya lewat DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Bidang atau peran sosok dari skrip, 1 sampai 4 kata. Maksimal 51 karakter (sekitar 7 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek dalam bahasa skrip, tanpa angka, yang tetap pas di posisi ini dan cocok dengan isi slide (mis. 'Segera diumumkan' atau 'Tanya lewat DM'; skrip Inggris: 'Coming soon' atau 'Ask via DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
         "length": "short"
        },
        "role": "subjudul"
@@ -345,7 +345,7 @@
       {
        "runs": [
         {
-         "text": "Atlet bulu tangkis",
+         "text": "Atlet lari jarak jauh",
          "style": {
           "fontFamily": "DM Sans",
           "fontStyle": "Regular",
@@ -419,7 +419,7 @@
       {
        "runs": [
         {
-         "text": "Sekar",
+         "text": "Raka",
          "style": {
           "fontFamily": "DM Serif Display",
           "fontStyle": "Regular",
@@ -452,7 +452,7 @@
       {
        "runs": [
         {
-         "text": "Pramesti",
+         "text": "Pratama",
          "style": {
           "fontFamily": "DM Serif Display",
           "fontStyle": "Italic",
@@ -614,7 +614,7 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Satu kata kategori slide ini, mis. Latar, Prestasi, Target, atau Keseharian. Jangan memakai kata yang sudah ada di judul slide. Maksimal 51 karakter (sekitar 7 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek tanpa angka yang tetap pas di posisi ini yang cocok dengan isi slide (mis. 'Segera diumumkan', 'Tanya lewat DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Satu kata kategori slide ini, mis. Latar, Prestasi, Target, atau Keseharian. Jangan memakai kata yang sudah ada di judul slide. Maksimal 51 karakter (sekitar 7 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek dalam bahasa skrip, tanpa angka, yang tetap pas di posisi ini dan cocok dengan isi slide (mis. 'Segera diumumkan' atau 'Tanya lewat DM'; skrip Inggris: 'Coming soon' atau 'Ask via DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
         "length": "short"
        },
        "role": "lainnya"
@@ -837,7 +837,7 @@
       {
        "runs": [
         {
-         "text": "2019  ·  Juara kejuaraan daerah junior",
+         "text": "2019  ·  Juara lomba lari daerah junior",
          "style": {
           "fontFamily": "DM Sans",
           "fontStyle": "Regular",
@@ -870,7 +870,7 @@
       {
        "runs": [
         {
-         "text": "2022  ·  Perunggu kejuaraan nasional",
+         "text": "2022  ·  Perunggu kejuaraan nasional 10K",
          "style": {
           "fontFamily": "DM Sans",
           "fontStyle": "Regular",
@@ -903,7 +903,7 @@
       {
        "runs": [
         {
-         "text": "2025  ·  Juara turnamen internasional pertama",
+         "text": "2025  ·  Finis lima besar maraton internasional",
          "style": {
           "fontFamily": "DM Sans",
           "fontStyle": "Regular",
@@ -1005,7 +1005,7 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Satu kata kategori slide ini, mis. Latar, Prestasi, Target, atau Keseharian. Jangan memakai kata yang sudah ada di judul slide. Maksimal 32 karakter (sekitar 5 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek tanpa angka yang tetap pas di posisi ini yang cocok dengan isi slide (mis. 'Segera diumumkan', 'Tanya lewat DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Satu kata kategori slide ini, mis. Latar, Prestasi, Target, atau Keseharian. Jangan memakai kata yang sudah ada di judul slide. Maksimal 32 karakter (sekitar 5 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek dalam bahasa skrip, tanpa angka, yang tetap pas di posisi ini dan cocok dengan isi slide (mis. 'Segera diumumkan' atau 'Tanya lewat DM'; skrip Inggris: 'Coming soon' atau 'Ask via DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
         "length": "short"
        },
        "role": "lainnya"
@@ -1204,7 +1204,7 @@
       {
        "runs": [
         {
-         "text": "Saya selalu ingat alasan pertama pegang raket: karena senang. Itu yang bikin saya tetap latihan, termasuk setelah kalah.",
+         "text": "Saya selalu ingat alasan pertama ikut lomba lari: karena senang. Itu yang bikin saya tetap latihan, termasuk setelah kalah.",
          "style": {
           "fontFamily": "DM Serif Display",
           "fontStyle": "Italic",
@@ -1278,7 +1278,7 @@
       {
        "runs": [
         {
-         "text": "— Sekar Pramesti",
+         "text": "— Raka Pratama",
          "style": {
           "fontFamily": "DM Sans",
           "fontStyle": "Regular",
@@ -1440,7 +1440,7 @@
    "children": [
     {
      "id": "59a839e6-2f2f-468a-b77c-bd8e481f7894",
-     "name": "Foto: aksi",
+     "name": "Foto: pelari potret",
      "type": "shape",
      "transform": {
       "x": 600,
@@ -1512,7 +1512,7 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Satu kata kategori slide ini, mis. Latar, Prestasi, Target, atau Keseharian. Jangan memakai kata yang sudah ada di judul slide. Maksimal 26 karakter (sekitar 4 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek tanpa angka yang tetap pas di posisi ini yang cocok dengan isi slide (mis. 'Segera diumumkan', 'Tanya lewat DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Satu kata kategori slide ini, mis. Latar, Prestasi, Target, atau Keseharian. Jangan memakai kata yang sudah ada di judul slide. Maksimal 26 karakter (sekitar 4 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek dalam bahasa skrip, tanpa angka, yang tetap pas di posisi ini dan cocok dengan isi slide (mis. 'Segera diumumkan' atau 'Tanya lewat DM'; skrip Inggris: 'Coming soon' atau 'Ask via DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
         "length": "short"
        },
        "role": "lainnya"
@@ -2204,7 +2204,7 @@
       {
        "runs": [
         {
-         "text": "PB Garuda Muda",
+         "text": "Klub Lari Garuda",
          "style": {
           "fontFamily": "DM Serif Display",
           "fontStyle": "Regular",
@@ -2387,7 +2387,7 @@
       {
        "runs": [
         {
-         "text": "Tunggal putri",
+         "text": "10K dan maraton",
          "style": {
           "fontFamily": "DM Serif Display",
           "fontStyle": "Regular",
@@ -2880,7 +2880,7 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Satu ajakan mengikuti akun ini, 2 sampai 3 kata, mis. Ikuti kabarnya. Bukan ajakan geser, karena ini slide terakhir. Maksimal 23 karakter (sekitar 3 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek tanpa angka yang tetap pas di posisi ini yang cocok dengan isi slide (mis. 'Segera diumumkan', 'Tanya lewat DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Satu ajakan mengikuti akun ini, 2 sampai 3 kata, mis. Ikuti kabarnya. Bukan ajakan geser, karena ini slide terakhir. Maksimal 23 karakter (sekitar 3 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek dalam bahasa skrip, tanpa angka, yang tetap pas di posisi ini dan cocok dengan isi slide (mis. 'Segera diumumkan' atau 'Tanya lewat DM'; skrip Inggris: 'Coming soon' atau 'Ask via DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
         "length": "short"
        },
        "role": "cta"

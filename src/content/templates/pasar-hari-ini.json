@@ -186,7 +186,7 @@
       {
        "runs": [
         {
-         "text": "Nama Brand  ·  Pasar",
+         "text": "Nama Brand",
          "style": {
           "fontFamily": "IBM Plex Mono",
           "fontStyle": "Regular",
@@ -269,7 +269,7 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Sesi pasar, 1 kata (mis. Penutupan, Pembukaan, Mingguan). Maksimal 9 karakter (sekitar 1 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek tanpa angka yang tetap pas di posisi ini yang cocok dengan isi slide (mis. 'Segera diumumkan', 'Tanya lewat DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Sesi pasar, 1 kata, dalam bahasa skrip (mis. Penutupan, Pembukaan, Mingguan; skrip Inggris: Close, Open, Weekly). Maksimal 9 karakter (sekitar 1 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek dalam bahasa skrip, tanpa angka, yang tetap pas di posisi ini dan cocok dengan isi slide (mis. 'Segera diumumkan' atau 'Tanya lewat DM'; skrip Inggris: 'Coming soon' atau 'Ask via DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
         "length": "short"
        },
        "role": "lainnya"
@@ -510,6 +510,11 @@
       "height": 130
      },
      "opacity": 1,
+     "data": {
+      "carousely": {
+       "role": "baris-1"
+      }
+     },
      "kind": "rect",
      "cornerRadius": 12,
      "fill": {
@@ -556,10 +561,10 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Indeks utama: nama singkat lalu perubahan dari skrip (mis. \"Indeks +0,8%\"). Bila skrip tanpa angka, nama lalu arah singkat (mis. \"Indeks naik\"). Maksimal 69 karakter (sekitar 10 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Indeks utama: nama singkat lalu perubahan persis dari skrip (mis. \"Indeks +0,8%\"), atau nama lalu arah bila skrip hanya menyebut arahnya (mis. \"Indeks naik\"). Maksimal 69 karakter (sekitar 10 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Baris ini disembunyikan bila kosong: bila skrip tidak menyebut datanya, kembalikan teks kosong; jangan menulis tanda pisah, 'Segera diumumkan', atau frasa pengganti. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
         "length": "auto"
        },
-       "role": "lainnya"
+       "role": "baris-1"
       }
      },
      "box": {
@@ -625,6 +630,11 @@
       "height": 130
      },
      "opacity": 1,
+     "data": {
+      "carousely": {
+       "role": "baris-2"
+      }
+     },
      "kind": "rect",
      "cornerRadius": 12,
      "fill": {
@@ -671,10 +681,10 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Rupiah: nama singkat lalu perubahan dari skrip (mis. \"Rupiah −0,2%\"). Bila skrip tanpa angka, nama lalu arah singkat (mis. \"Rupiah naik\"). Maksimal 69 karakter (sekitar 10 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Rupiah: nama singkat lalu perubahan persis dari skrip (mis. \"Rupiah −0,2%\"), atau nama lalu arah bila skrip hanya menyebut arahnya (mis. \"Rupiah naik\"). Maksimal 69 karakter (sekitar 10 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Baris ini disembunyikan bila kosong: bila skrip tidak menyebut datanya, kembalikan teks kosong; jangan menulis tanda pisah, 'Segera diumumkan', atau frasa pengganti. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
         "length": "auto"
        },
-       "role": "lainnya"
+       "role": "baris-2"
       }
      },
      "box": {
@@ -842,7 +852,7 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Label topik slide ini, 1 sampai 3 kata. Maksimal 37 karakter (sekitar 5 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek tanpa angka yang tetap pas di posisi ini yang cocok dengan isi slide (mis. 'Segera diumumkan', 'Tanya lewat DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Label topik slide ini, 1 sampai 3 kata. Maksimal 37 karakter (sekitar 5 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek dalam bahasa skrip, tanpa angka, yang tetap pas di posisi ini dan cocok dengan isi slide (mis. 'Segera diumumkan' atau 'Tanya lewat DM'; skrip Inggris: 'Coming soon' atau 'Ask via DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
         "length": "short"
        },
        "role": "lainnya"
@@ -1141,7 +1151,9 @@
       "carousely": {
        "field": {
         "kind": "text",
-        "mode": "static"
+        "mode": "ai",
+        "prompt": "Label tetap: tulis persis \"Ringkasan pasar harian\" bila skrip berbahasa Indonesia; bila skrip berbahasa lain, tulis terjemahannya dalam bahasa skrip dengan arti yang sama (mis. bahasa Inggris: \"Daily market summary\"). Jangan ganti dengan isi slide, nama brand, atau ajakan lain. Maksimal 61 karakter (sekitar 9 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong.",
+        "length": "auto"
        },
        "role": "lainnya"
       }
@@ -1233,7 +1245,7 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Label topik slide ini, 1 sampai 3 kata. Maksimal 37 karakter (sekitar 5 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek tanpa angka yang tetap pas di posisi ini yang cocok dengan isi slide (mis. 'Segera diumumkan', 'Tanya lewat DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Label topik slide ini, 1 sampai 3 kata. Maksimal 37 karakter (sekitar 5 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek dalam bahasa skrip, tanpa angka, yang tetap pas di posisi ini dan cocok dengan isi slide (mis. 'Segera diumumkan' atau 'Tanya lewat DM'; skrip Inggris: 'Coming soon' atau 'Ask via DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
         "length": "short"
        },
        "role": "lainnya"
@@ -1465,7 +1477,7 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Penanda butir ke-1: jam atau waktu dari skrip (mis. 09.00, Pagi); bila tidak ada, tulis 01; bila butir ke-1 kosong, isi string kosong. Maksimal 28 karakter (sekitar 4 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek tanpa angka yang tetap pas di posisi ini yang cocok dengan isi slide (mis. 'Segera diumumkan', 'Tanya lewat DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Penanda butir ke-1: jam atau waktu dari skrip (mis. 09.00, Pagi); bila tidak ada, tulis 01; bila butir ke-1 kosong, isi string kosong. Maksimal 28 karakter (sekitar 4 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek dalam bahasa skrip, tanpa angka, yang tetap pas di posisi ini dan cocok dengan isi slide (mis. 'Segera diumumkan' atau 'Tanya lewat DM'; skrip Inggris: 'Coming soon' atau 'Ask via DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
         "length": "short"
        },
        "role": "lainnya"
@@ -1643,7 +1655,7 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Penanda butir ke-2: jam atau waktu dari skrip (mis. 09.00, Pagi); bila tidak ada, tulis 02; bila butir ke-2 kosong, isi string kosong. Maksimal 28 karakter (sekitar 4 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek tanpa angka yang tetap pas di posisi ini yang cocok dengan isi slide (mis. 'Segera diumumkan', 'Tanya lewat DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Penanda butir ke-2: jam atau waktu dari skrip (mis. 09.00, Pagi); bila tidak ada, tulis 02; bila butir ke-2 kosong, isi string kosong. Maksimal 28 karakter (sekitar 4 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek dalam bahasa skrip, tanpa angka, yang tetap pas di posisi ini dan cocok dengan isi slide (mis. 'Segera diumumkan' atau 'Tanya lewat DM'; skrip Inggris: 'Coming soon' atau 'Ask via DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
         "length": "short"
        },
        "role": "lainnya"
@@ -1821,7 +1833,7 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Penanda butir ke-3: jam atau waktu dari skrip (mis. 09.00, Pagi); bila tidak ada, tulis 03; bila butir ke-3 kosong, isi string kosong. Maksimal 28 karakter (sekitar 4 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek tanpa angka yang tetap pas di posisi ini yang cocok dengan isi slide (mis. 'Segera diumumkan', 'Tanya lewat DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Penanda butir ke-3: jam atau waktu dari skrip (mis. 09.00, Pagi); bila tidak ada, tulis 03; bila butir ke-3 kosong, isi string kosong. Maksimal 28 karakter (sekitar 4 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek dalam bahasa skrip, tanpa angka, yang tetap pas di posisi ini dan cocok dengan isi slide (mis. 'Segera diumumkan' atau 'Tanya lewat DM'; skrip Inggris: 'Coming soon' atau 'Ask via DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
         "length": "short"
        },
        "role": "lainnya"
@@ -1968,7 +1980,9 @@
       "carousely": {
        "field": {
         "kind": "text",
-        "mode": "static"
+        "mode": "ai",
+        "prompt": "Label tetap: tulis persis \"Ringkasan pasar harian\" bila skrip berbahasa Indonesia; bila skrip berbahasa lain, tulis terjemahannya dalam bahasa skrip dengan arti yang sama (mis. bahasa Inggris: \"Daily market summary\"). Jangan ganti dengan isi slide, nama brand, atau ajakan lain. Maksimal 61 karakter (sekitar 9 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong.",
+        "length": "auto"
        },
        "role": "lainnya"
       }
@@ -2060,7 +2074,7 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Label topik slide ini, 1 sampai 3 kata. Maksimal 37 karakter (sekitar 5 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek tanpa angka yang tetap pas di posisi ini yang cocok dengan isi slide (mis. 'Segera diumumkan', 'Tanya lewat DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Label topik slide ini, 1 sampai 3 kata. Maksimal 37 karakter (sekitar 5 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek dalam bahasa skrip, tanpa angka, yang tetap pas di posisi ini dan cocok dengan isi slide (mis. 'Segera diumumkan' atau 'Tanya lewat DM'; skrip Inggris: 'Coming soon' atau 'Ask via DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
         "length": "short"
        },
        "role": "lainnya"
@@ -2325,6 +2339,11 @@
       "height": 2
      },
      "opacity": 1,
+     "data": {
+      "carousely": {
+       "role": "baris-1"
+      }
+     },
      "kind": "rect",
      "cornerRadius": 0,
      "fill": {
@@ -2360,10 +2379,10 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Kelompok ke-1, baris ke-1: kode saham atau nama sektor dari slide ini saja (bukan slide lain), 1 sampai 3 kata. Bila slide ini bukan soal saham/sektor, tulis butir ke-1 dari slide ini secara utuh dalam satu baris, 2 sampai 6 kata (waktu dan kegiatannya digabung, mis. Pagi: rilis data). Bila tidak ada butir untuk baris ini, isi string kosong. Maksimal 58 karakter (sekitar 8 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Kelompok ke-1, baris ke-1: kode saham atau nama sektor dari slide ini saja (bukan slide lain), 1 sampai 3 kata. Bila slide ini bukan soal saham/sektor, tulis butir ke-1 dari slide ini secara utuh dalam satu baris, 2 sampai 6 kata (waktu dan kegiatannya digabung, mis. Pagi: rilis data). Bila tidak ada butir untuk baris ini, isi string kosong. Maksimal 58 karakter (sekitar 8 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Baris ini disembunyikan bila kosong: bila skrip tidak menyebut datanya, kembalikan teks kosong; jangan menulis tanda pisah, 'Segera diumumkan', atau frasa pengganti. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
         "length": "auto"
        },
-       "role": "lainnya"
+       "role": "baris-1"
       }
      },
      "box": {
@@ -2434,10 +2453,10 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Kelompok naik, baris ke-1: persentase perubahan dari skrip (mis. +2,1%). Bila slide ini tidak menyebut angkanya, tulis \"Naik\"; bila slide ini bukan soal saham/sektor atau nama baris ini kosong, isi string kosong. Maksimal 30 karakter (sekitar 4 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Kelompok naik, baris ke-1: persentase perubahan dari skrip (mis. +2,1%). Maksimal 30 karakter (sekitar 4 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Baris ini disembunyikan bila kosong: bila skrip tidak menyebut datanya, kembalikan teks kosong; jangan menulis tanda pisah, 'Segera diumumkan', atau frasa pengganti. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
         "length": "auto"
        },
-       "role": "lainnya"
+       "role": "baris-1"
       }
      },
      "box": {
@@ -2503,6 +2522,11 @@
       "height": 2
      },
      "opacity": 1,
+     "data": {
+      "carousely": {
+       "role": "baris-2"
+      }
+     },
      "kind": "rect",
      "cornerRadius": 0,
      "fill": {
@@ -2538,10 +2562,10 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Kelompok ke-1, baris ke-2: kode saham atau nama sektor dari slide ini saja (bukan slide lain), 1 sampai 3 kata. Bila slide ini bukan soal saham/sektor, tulis butir ke-2 dari slide ini secara utuh dalam satu baris, 2 sampai 6 kata (waktu dan kegiatannya digabung, mis. Pagi: rilis data). Bila tidak ada butir untuk baris ini, isi string kosong. Maksimal 58 karakter (sekitar 8 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Kelompok ke-1, baris ke-2: kode saham atau nama sektor dari slide ini saja (bukan slide lain), 1 sampai 3 kata. Bila slide ini bukan soal saham/sektor, tulis butir ke-2 dari slide ini secara utuh dalam satu baris, 2 sampai 6 kata (waktu dan kegiatannya digabung, mis. Pagi: rilis data). Bila tidak ada butir untuk baris ini, isi string kosong. Maksimal 58 karakter (sekitar 8 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Baris ini disembunyikan bila kosong: bila skrip tidak menyebut datanya, kembalikan teks kosong; jangan menulis tanda pisah, 'Segera diumumkan', atau frasa pengganti. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
         "length": "auto"
        },
-       "role": "lainnya"
+       "role": "baris-2"
       }
      },
      "box": {
@@ -2612,10 +2636,10 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Kelompok naik, baris ke-2: persentase perubahan dari skrip (mis. +2,1%). Bila slide ini tidak menyebut angkanya, tulis \"Naik\"; bila slide ini bukan soal saham/sektor atau nama baris ini kosong, isi string kosong. Maksimal 30 karakter (sekitar 4 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Kelompok naik, baris ke-2: persentase perubahan dari skrip (mis. +2,1%). Maksimal 30 karakter (sekitar 4 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Baris ini disembunyikan bila kosong: bila skrip tidak menyebut datanya, kembalikan teks kosong; jangan menulis tanda pisah, 'Segera diumumkan', atau frasa pengganti. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
         "length": "auto"
        },
-       "role": "lainnya"
+       "role": "baris-2"
       }
      },
      "box": {
@@ -2681,6 +2705,11 @@
       "height": 2
      },
      "opacity": 1,
+     "data": {
+      "carousely": {
+       "role": "baris-3"
+      }
+     },
      "kind": "rect",
      "cornerRadius": 0,
      "fill": {
@@ -2716,10 +2745,10 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Kelompok ke-1, baris ke-3: kode saham atau nama sektor dari slide ini saja (bukan slide lain), 1 sampai 3 kata. Bila slide ini bukan soal saham/sektor, tulis butir ke-3 dari slide ini secara utuh dalam satu baris, 2 sampai 6 kata (waktu dan kegiatannya digabung, mis. Pagi: rilis data). Bila tidak ada butir untuk baris ini, isi string kosong. Maksimal 58 karakter (sekitar 8 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Kelompok ke-1, baris ke-3: kode saham atau nama sektor dari slide ini saja (bukan slide lain), 1 sampai 3 kata. Bila slide ini bukan soal saham/sektor, tulis butir ke-3 dari slide ini secara utuh dalam satu baris, 2 sampai 6 kata (waktu dan kegiatannya digabung, mis. Pagi: rilis data). Bila tidak ada butir untuk baris ini, isi string kosong. Maksimal 58 karakter (sekitar 8 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Baris ini disembunyikan bila kosong: bila skrip tidak menyebut datanya, kembalikan teks kosong; jangan menulis tanda pisah, 'Segera diumumkan', atau frasa pengganti. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
         "length": "auto"
        },
-       "role": "lainnya"
+       "role": "baris-3"
       }
      },
      "box": {
@@ -2790,10 +2819,10 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Kelompok naik, baris ke-3: persentase perubahan dari skrip (mis. +2,1%). Bila slide ini tidak menyebut angkanya, tulis \"Naik\"; bila slide ini bukan soal saham/sektor atau nama baris ini kosong, isi string kosong. Maksimal 30 karakter (sekitar 4 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Kelompok naik, baris ke-3: persentase perubahan dari skrip (mis. +2,1%). Maksimal 30 karakter (sekitar 4 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Baris ini disembunyikan bila kosong: bila skrip tidak menyebut datanya, kembalikan teks kosong; jangan menulis tanda pisah, 'Segera diumumkan', atau frasa pengganti. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
         "length": "auto"
        },
-       "role": "lainnya"
+       "role": "baris-3"
       }
      },
      "box": {
@@ -2933,6 +2962,11 @@
       "height": 2
      },
      "opacity": 1,
+     "data": {
+      "carousely": {
+       "role": "baris-4"
+      }
+     },
      "kind": "rect",
      "cornerRadius": 0,
      "fill": {
@@ -2968,10 +3002,10 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Kelompok ke-2, baris ke-1: kode saham atau nama sektor dari slide ini saja (bukan slide lain), 1 sampai 3 kata. Bila slide ini bukan soal saham/sektor, tulis butir ke-4 dari slide ini secara utuh dalam satu baris, 2 sampai 6 kata (waktu dan kegiatannya digabung, mis. Pagi: rilis data). Bila tidak ada butir untuk baris ini, isi string kosong. Maksimal 58 karakter (sekitar 8 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Kelompok ke-2, baris ke-1: kode saham atau nama sektor dari slide ini saja (bukan slide lain), 1 sampai 3 kata. Bila slide ini bukan soal saham/sektor, tulis butir ke-4 dari slide ini secara utuh dalam satu baris, 2 sampai 6 kata (waktu dan kegiatannya digabung, mis. Pagi: rilis data). Bila tidak ada butir untuk baris ini, isi string kosong. Maksimal 58 karakter (sekitar 8 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Baris ini disembunyikan bila kosong: bila skrip tidak menyebut datanya, kembalikan teks kosong; jangan menulis tanda pisah, 'Segera diumumkan', atau frasa pengganti. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
         "length": "auto"
        },
-       "role": "lainnya"
+       "role": "baris-4"
       }
      },
      "box": {
@@ -3042,10 +3076,10 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Kelompok turun, baris ke-1: persentase perubahan dari skrip (mis. −1,9%). Bila slide ini tidak menyebut angkanya, tulis \"Turun\"; bila slide ini bukan soal saham/sektor atau nama baris ini kosong, isi string kosong. Maksimal 30 karakter (sekitar 4 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Kelompok turun, baris ke-1: persentase perubahan dari skrip (mis. −1,9%). Maksimal 30 karakter (sekitar 4 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Baris ini disembunyikan bila kosong: bila skrip tidak menyebut datanya, kembalikan teks kosong; jangan menulis tanda pisah, 'Segera diumumkan', atau frasa pengganti. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
         "length": "auto"
        },
-       "role": "lainnya"
+       "role": "baris-4"
       }
      },
      "box": {
@@ -3111,6 +3145,11 @@
       "height": 2
      },
      "opacity": 1,
+     "data": {
+      "carousely": {
+       "role": "baris-5"
+      }
+     },
      "kind": "rect",
      "cornerRadius": 0,
      "fill": {
@@ -3146,10 +3185,10 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Kelompok ke-2, baris ke-2: kode saham atau nama sektor dari slide ini saja (bukan slide lain), 1 sampai 3 kata. Bila slide ini bukan soal saham/sektor, tulis butir ke-5 dari slide ini secara utuh dalam satu baris, 2 sampai 6 kata (waktu dan kegiatannya digabung, mis. Pagi: rilis data). Bila tidak ada butir untuk baris ini, isi string kosong. Maksimal 58 karakter (sekitar 8 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Kelompok ke-2, baris ke-2: kode saham atau nama sektor dari slide ini saja (bukan slide lain), 1 sampai 3 kata. Bila slide ini bukan soal saham/sektor, tulis butir ke-5 dari slide ini secara utuh dalam satu baris, 2 sampai 6 kata (waktu dan kegiatannya digabung, mis. Pagi: rilis data). Bila tidak ada butir untuk baris ini, isi string kosong. Maksimal 58 karakter (sekitar 8 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Baris ini disembunyikan bila kosong: bila skrip tidak menyebut datanya, kembalikan teks kosong; jangan menulis tanda pisah, 'Segera diumumkan', atau frasa pengganti. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
         "length": "auto"
        },
-       "role": "lainnya"
+       "role": "baris-5"
       }
      },
      "box": {
@@ -3220,10 +3259,10 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Kelompok turun, baris ke-2: persentase perubahan dari skrip (mis. −1,9%). Bila slide ini tidak menyebut angkanya, tulis \"Turun\"; bila slide ini bukan soal saham/sektor atau nama baris ini kosong, isi string kosong. Maksimal 30 karakter (sekitar 4 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Kelompok turun, baris ke-2: persentase perubahan dari skrip (mis. −1,9%). Maksimal 30 karakter (sekitar 4 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Baris ini disembunyikan bila kosong: bila skrip tidak menyebut datanya, kembalikan teks kosong; jangan menulis tanda pisah, 'Segera diumumkan', atau frasa pengganti. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
         "length": "auto"
        },
-       "role": "lainnya"
+       "role": "baris-5"
       }
      },
      "box": {
@@ -3289,6 +3328,11 @@
       "height": 2
      },
      "opacity": 1,
+     "data": {
+      "carousely": {
+       "role": "baris-6"
+      }
+     },
      "kind": "rect",
      "cornerRadius": 0,
      "fill": {
@@ -3324,10 +3368,10 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Kelompok ke-2, baris ke-3: kode saham atau nama sektor dari slide ini saja (bukan slide lain), 1 sampai 3 kata. Bila slide ini bukan soal saham/sektor, tulis butir ke-6 dari slide ini secara utuh dalam satu baris, 2 sampai 6 kata (waktu dan kegiatannya digabung, mis. Pagi: rilis data). Bila tidak ada butir untuk baris ini, isi string kosong. Maksimal 58 karakter (sekitar 8 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Kelompok ke-2, baris ke-3: kode saham atau nama sektor dari slide ini saja (bukan slide lain), 1 sampai 3 kata. Bila slide ini bukan soal saham/sektor, tulis butir ke-6 dari slide ini secara utuh dalam satu baris, 2 sampai 6 kata (waktu dan kegiatannya digabung, mis. Pagi: rilis data). Bila tidak ada butir untuk baris ini, isi string kosong. Maksimal 58 karakter (sekitar 8 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Baris ini disembunyikan bila kosong: bila skrip tidak menyebut datanya, kembalikan teks kosong; jangan menulis tanda pisah, 'Segera diumumkan', atau frasa pengganti. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
         "length": "auto"
        },
-       "role": "lainnya"
+       "role": "baris-6"
       }
      },
      "box": {
@@ -3398,10 +3442,10 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Kelompok turun, baris ke-3: persentase perubahan dari skrip (mis. −1,9%). Bila slide ini tidak menyebut angkanya, tulis \"Turun\"; bila slide ini bukan soal saham/sektor atau nama baris ini kosong, isi string kosong. Maksimal 30 karakter (sekitar 4 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Kelompok turun, baris ke-3: persentase perubahan dari skrip (mis. −1,9%). Maksimal 30 karakter (sekitar 4 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Baris ini disembunyikan bila kosong: bila skrip tidak menyebut datanya, kembalikan teks kosong; jangan menulis tanda pisah, 'Segera diumumkan', atau frasa pengganti. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
         "length": "auto"
        },
-       "role": "lainnya"
+       "role": "baris-6"
       }
      },
      "box": {
@@ -3472,7 +3516,7 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Tulis \"Sumber: nama\" dari skrip; bila skrip tidak menyebut sumber, kembalikan string kosong. Maksimal 51 karakter (sekitar 7 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek tanpa angka yang tetap pas di posisi ini yang cocok dengan isi slide (mis. 'Segera diumumkan', 'Tanya lewat DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Sumber data dari bagian mana pun di skrip, dalam bahasa skrip: \"Sumber: nama\" (skrip Inggris: \"Source: name\"). Bila skrip tidak menyebut sumber, kembalikan string kosong. Maksimal 51 karakter (sekitar 7 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek dalam bahasa skrip, tanpa angka, yang tetap pas di posisi ini dan cocok dengan isi slide (mis. 'Segera diumumkan' atau 'Tanya lewat DM'; skrip Inggris: 'Coming soon' atau 'Ask via DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
         "length": "short"
        },
        "role": "lainnya"
@@ -3715,7 +3759,7 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Kalimat penutup, 3 sampai 7 kata. Maksimal 38 karakter (sekitar 5 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Kalimat penutup, 3 sampai 7 kata, satu kalimat. Jangan tulis sumber, tanggal, atau ajakan di sini. Maksimal 38 karakter (sekitar 5 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
         "length": "auto"
        },
        "role": "judul"
@@ -3843,7 +3887,7 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Ajakan menyimpan, 2 sampai 4 kata. Maksimal 23 karakter (sekitar 3 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek tanpa angka yang tetap pas di posisi ini yang cocok dengan isi slide (mis. 'Segera diumumkan', 'Tanya lewat DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Ajakan menyimpan, 2 sampai 4 kata. Maksimal 23 karakter (sekitar 3 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Bila skrip tidak menyebut datanya, tulis frasa pendek dalam bahasa skrip, tanpa angka, yang tetap pas di posisi ini dan cocok dengan isi slide (mis. 'Segera diumumkan' atau 'Tanya lewat DM'; skrip Inggris: 'Coming soon' atau 'Ask via DM'); jangan ulang frasa yang sama di kotak lain. Jangan mengarang angka, nama, tanggal, atau kutipan. Tanpa tanda kurung.",
         "length": "short"
        },
        "role": "cta"
@@ -3946,7 +3990,9 @@
       "carousely": {
        "field": {
         "kind": "text",
-        "mode": "static"
+        "mode": "ai",
+        "prompt": "Penafian tetap: tulis persis \"Bukan ajakan membeli atau menjual. Keputusan investasi tetap di tanganmu.\" bila skrip berbahasa Indonesia; bila skrip berbahasa lain, tulis terjemahannya dalam bahasa skrip dengan arti yang sama (mis. bahasa Inggris: \"Not a recommendation to buy or sell. Investment decisions are yours.\"). Jangan ganti dengan isi slide, nama brand, atau ajakan lain. Maksimal 183 karakter (sekitar 26 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong.",
+        "length": "auto"
        },
        "role": "isi"
       }

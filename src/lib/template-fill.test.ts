@@ -46,12 +46,18 @@ describe('planPages', () => {
     expect(planPages(4, 4, script, { 1: '\\n' })).toEqual([0, 2, 1, 3])
   })
 
-  it('draws a page with a photo once and repeats the pages without one', () => {
-    const script = Array.from({ length: 7 }, (_, index) => ({ label: '', title: `Slide ${index + 1}`, body: '' }))
-    // Pages 1 and 2 carry photos, page 3 does not: after one turn each, only page 3 comes back.
-    expect(planPages(5, 7, script, {}, [false, false, false, true, false])).toEqual([0, 1, 2, 3, 3, 3, 4])
-    // Every free page has a photo: they take turns as before, and the slides take spare photos.
-    expect(planPages(4, 6, script, {}, [false, false, false, false])).toEqual([0, 1, 2, 1, 2, 3])
+  it('draws a page with a photo again only while spare photos last, between pages without one', () => {
+    const script = Array.from({ length: 9 }, (_, index) => ({ label: '', title: `Slide ${index + 1}`, body: '' }))
+    // Pages 1 and 2 carry a photo, page 3 does not. Without spares only page 3 comes back.
+    expect(planPages(5, 7, script, {}, [1, 1, 1, 0, 1])).toEqual([0, 1, 2, 3, 3, 3, 4])
+    // Two spare photos: pages 1 and 2 come back once each, between the text pages, then page 3 alone.
+    expect(planPages(5, 9, script, {}, [1, 1, 1, 0, 1], 2)).toEqual([0, 1, 2, 3, 1, 2, 3, 3, 4])
+    // A page with two slots needs two spares; one spare goes to the page with one slot.
+    expect(planPages(5, 8, script, {}, [1, 2, 1, 0, 1], 1)).toEqual([0, 1, 2, 3, 2, 3, 3, 4])
+    // Every free page has a photo and no spare is left: they take turns as before.
+    expect(planPages(4, 6, script, {}, [1, 1, 1, 1])).toEqual([0, 1, 2, 1, 2, 3])
+    // One spare and photos on every page: the turns go on past the page that took it.
+    expect(planPages(5, 9, script, {}, [1, 1, 1, 1, 1], 1)).toEqual([0, 1, 2, 3, 1, 2, 3, 1, 4])
   })
 })
 
@@ -215,6 +221,6 @@ describe('slidePhotos', () => {
     expect(slidePhotos({ ...templateSet('berita-bola')!, spare: [] }, [0, 1, 1, 2]).map(slots => Object.values(slots)))
       .toEqual([['berita-bola-stadion'], ['berita-bola-latihan-band'], ['berita-bola-bola-band'], []])
     // The set's own spares come first.
-    expect(slidePhotos(templateSet('berita-bola')!, [0, 1, 1, 2])[2]).toEqual({ '8a8028f0-e654-45e3-a771-35363696fd98': 'berita-bola-tribun' })
+    expect(Object.values(slidePhotos(templateSet('berita-bola')!, [0, 1, 1, 2])[2])).toEqual(['berita-bola-tribun'])
   })
 })
