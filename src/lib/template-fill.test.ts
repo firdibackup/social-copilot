@@ -3,7 +3,7 @@ import { slidePhotos, TEMPLATE_SETS, templateSet } from '@/content/templates'
 import { textPieces } from './design-canvas'
 import type { DesignDoc, TextNode } from './design-doc'
 import { walkNodes } from './design-doc'
-import { applyTemplateFill, ownerText, planPages, planTemplateFill, scriptFallback } from './template-fill'
+import { applyTemplateFill, ownerText, ownHandles, planPages, planTemplateFill, scriptFallback } from './template-fill'
 
 const texts = (doc: DesignDoc) => doc.pages.flatMap(page => walkNodes(page.children))
   .filter((node): node is TextNode => node.type === 'text')
@@ -161,6 +161,23 @@ describe('planTemplateFill + applyTemplateFill', () => {
     expect(lines('Tim maraton\natau dicicil?')).toEqual([['Tim maraton', 'Plus Jakarta Sans'], ['atau dicicil?', 'Playfair Display']])
     expect(lines('Satu\ndua\ntiga?').map(line => line[1])).toEqual(['Plus Jakarta Sans', 'Plus Jakarta Sans', 'Playfair Display'])
     expect(lines('Setuju?')).toEqual([['Setuju?', 'Plus Jakarta Sans']])
+  })
+})
+
+describe('ownHandles', () => {
+  it("puts the owner's handle in place of one the AI made up, and keeps the script's and the owner's", () => {
+    // Set 3: klub-bara's closing said "DM @klubbara untuk pesan" for a brand called Arena Kita.
+    expect(ownHandles('DM @klubbara untuk pesan', 'Promo padel', 'arenakita.uji')).toBe('DM @arenakita.uji untuk pesan')
+    expect(ownHandles('Ikuti @klubbara.', '', 'arenakita.uji')).toBe('Ikuti @arenakita.uji.')
+    expect(ownHandles('Kata @PSSI hari ini', 'Rilis dari @pssi', 'arenakita.uji')).toBe('Kata @PSSI hari ini')
+    expect(ownHandles('Ikuti @arenakita.uji', '', 'arenakita.uji')).toBe('Ikuti @arenakita.uji')
+  })
+
+  it('leaves out a made-up handle without an account, and never touches e-mail addresses', () => {
+    expect(ownHandles('DM @klubbara untuk pesan', '', '')).toBe('DM untuk pesan')
+    expect(ownHandles('@klubbara', '', '')).toBe('')
+    expect(ownHandles('Tulis ke halo@klub.id', '', 'arenakita.uji')).toBe('Tulis ke halo@klub.id')
+    expect(ownHandles('21 Desember  ·  Sumber: BPBD', '', '')).toBe('21 Desember  ·  Sumber: BPBD')
   })
 })
 

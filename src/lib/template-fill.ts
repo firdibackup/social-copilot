@@ -333,6 +333,28 @@ export function swapTemplatePage(doc: DesignDoc, pageIndex: number, blocks: read
 
 const CREDIT_ROLES = ['isi', 'subjudul', 'judul'] as const
 
+/** "@name" as Instagram writes it, with the space before it: not the middle of an e-mail address or a word. */
+const HANDLE = /( ?)(?<![\w.@])@([A-Za-z0-9._]{1,30})/g
+
+/**
+ * `text` with every @handle that is neither the owner's nor in `known` (the script and the brand's own text) replaced
+ * by the owner's, or left out when the owner has none: the fill AI sent readers to "DM @klubbara", an account named
+ * after the set.
+ */
+export function ownHandles(text: string, known: string, handle: string): string {
+  const seen = known.toLowerCase()
+  let dropped = false
+  const next = text.replace(HANDLE, (match, space: string, raw: string) => {
+    const name = raw.replace(/\.+$/, '')
+    const dots = raw.slice(name.length)
+    if (!name || name.toLowerCase() === handle.toLowerCase() || seen.includes(`@${name.toLowerCase()}`)) return match
+    if (handle) return `${space}@${handle}${dots}`
+    dropped = true
+    return dots
+  })
+  return dropped ? next.trim() : next
+}
+
 /**
  * A news carousel credits its outlet at its end: "Sumber: <outlet>" is added under the body box (else the subtitle,
  * else the heading) of the last slide that has one, unless the AI already named the outlet there or on the last slide. Returns the texts with the credit in.
