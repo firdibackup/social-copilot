@@ -147,7 +147,7 @@ export interface Notification {
   unread: boolean
 }
 
-export type NotificationFeedStatus = 'active' | 'instagram_required' | 'subscription_required'
+export type NotificationFeedStatus = 'active' | 'instagram_required'
 
 export interface NotificationFeed {
   status: NotificationFeedStatus

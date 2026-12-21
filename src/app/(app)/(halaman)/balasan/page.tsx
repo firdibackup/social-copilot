@@ -22,7 +22,7 @@ import type { CommentPlatform } from './comment-item'
 import { Comments, commentsHref, loadComments, type CommentsData } from './comments'
 import { FilterSelect, LiveDms, RefreshButton, type Pull } from './controls'
 import { AutoDmRules, type RuleCard } from './auto-dm-rules'
-import { DmNotices, InstagramNotice, RECONNECT_LINK } from './instagram-notice'
+import { InstagramNotice, RECONNECT_LINK } from './instagram-notice'
 import { dmHref, Inbox, loadBrand, loadInbox, type Brand, type DmFilter, type Filter } from './inbox'
 import { loadThreadsComments, ThreadsComments, type ThreadsCommentsData } from './threads-comments'
 import { PendingLink } from './pending-link'
@@ -147,7 +147,7 @@ async function BalasanView({ searchParams }: { searchParams: Promise<SearchParam
         <Notice tone="warning">{t('dmLocked')}</Notice>
       ) : tab === 'dm' ? (
         <div className="space-y-8">
-          <DmNotices userId={userId} instagram={instagram} />
+          <InstagramNotice instagram={instagram} scope={MESSAGES_SCOPE} />
           <DmTab userId={userId} accountId={accountId} filter={dmFilter} params={params} brand={brand} now={now} />
           <RulesSection userId={userId} accountId={accountId} username={instagram?.username ?? t('yourAccount')} />
         </div>
