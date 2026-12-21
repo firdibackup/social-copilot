@@ -9,7 +9,7 @@ import { listProductGroups } from './assets'
 import { describeError } from './errors'
 import { truncate, type BrandContext } from './brand-options'
 import { CAPTION_MAX_LENGTH } from './caption'
-import { carouselGuide, carouselStructure, COVER_RULE, densityRule, HOOK_QUALITY_RULE, FACT_USE_RULE, ILLUSTRATION_RULE, IDEA_EDITOR_PASS, IDEA_QUALITY_RULE, IDEA_VALUE_RULE, SCRIPT_EXAMPLES, singleDensityRule, VOICE_RULE, type HookArchetype } from './carousel-guide'
+import { carouselGuide, carouselStructure, COVER_RULE, densityRule, HOOK_QUALITY_RULE, FACT_USE_RULE, IDEA_EDITOR_PASS, IDEA_QUALITY_RULE, IDEA_VALUE_RULE, NUMBER_RULE, QUOTE_RULE, SCRIPT_EXAMPLES, singleDensityRule, VOICE_RULE, type HookArchetype } from './carousel-guide'
 import type { ContentRequest } from './content-options'
 import { DEFAULT_DENSITY, type TextDensity } from './density-options'
 import { formatLongDay, wibDateKey } from './format'
@@ -604,7 +604,8 @@ export function buildScriptMessages(
         '',
         SCRIPT_EXAMPLES,
         '',
-        `- ${ILLUSTRATION_RULE}`,
+        `- ${NUMBER_RULE}`,
+        `- ${QUOTE_RULE}`,
         '- Periksa sebelum menjawab: (1) hapus slide isi yang bisa dibuang tanpa kehilangan info baru; (2) kalau frasa atau poin yang sama muncul di dua slide, tulis ulang salah satunya; (3) kalau arahan menyebut audiens, hook dan minimal satu slide isi menggambarkan momen nyata mereka (siapa, kapan, sedang apa), bukan kata umum seperti "rutinitas aktif" atau "pilihan aktivitas".',
         'Format JSON: {"slides": [{"label": "…", "title": "…", "body": "…"}]}',
         ...(assets.length > 0 ? ['', `Foto asli milik brand (deskripsinya fakta yang boleh dipakai di teks, mis. bentuk atau suasana tempatnya; pakai juga fasilitas lain di sini yang relevan dengan audiens):\n${assets.map((asset) => `- ${asset.title}${asset.description ? ` — ${asset.description}` : ''}`).join('\n')}`] : []),

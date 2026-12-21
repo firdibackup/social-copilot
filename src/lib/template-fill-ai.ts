@@ -14,6 +14,8 @@ Setiap kotak punya nomor slide, peran (judul, subjudul, isi, cta, lainnya), petu
 Aturan:
 - Tulis isi kotak dari slide skrip dengan nomor yang sama, sesuai petunjuk dan perannya. Judul dan isi boleh dipadatkan, maknanya tetap.
 - Hanya fakta dari skrip. Jangan mengarang angka, harga, nama, tanggal, sumber, atau klaim.
+- Angka ditulis persis seperti di skrip. Jangan menghitung angka baru dari angka skrip: total, selisih, hasil bagi atau kali, harga setelah diskon, atau biaya per orang atau per hari.
+- Kutipan (ucapan seseorang di skrip) disalin persis kata demi kata dengan nama orangnya; jangan diringkas atau diparafrasekan. Kalau kotaknya tidak muat, ambil kalimat utuh dari kutipan itu apa adanya.
 - Patuhi batas karakter tiap kotak. Tanpa markdown, tanpa tanda kutip pembungkus.
 - Pakai bahasa skrip.
 - Kotak yang tidak punya bahan di skrip: tulis teks pendek yang umum dan aman (mis. ajakan geser atau simpan), jangan mengarang fakta.

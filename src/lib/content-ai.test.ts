@@ -463,6 +463,14 @@ describe('buildContentMessages text density', () => {
 })
 
 describe('buildScriptMessages', () => {
+  it('forbids numbers worked out from the facts and quotes that are not word for word', () => {
+    const user = String(buildScriptMessages('Liburan 3 hari ke Bukit Teh', null)[1].content)
+
+    expect(user).toContain('Jangan menghitung angka baru dari angka itu')
+    expect(user).toContain('disalin persis kata demi kata')
+    expect(user).not.toContain('hitungan ilustrasi')
+  })
+
   it('follows the text density in each slide body', () => {
     const dense = String(buildScriptMessages('Bedanya IN, ON, AT', null, 'curiosity', '', 'padat')[1].content)
     const brief = String(buildScriptMessages('Bedanya IN, ON, AT', null, 'curiosity', '', 'ringkas')[1].content)
