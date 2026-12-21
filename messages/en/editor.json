@@ -1416,6 +1416,8 @@
     "photoEmpty": "{count, plural, one {# photo slot is} other {# photo slots are}} still empty. In Edit design, select it and choose Add image, or drag a photo into it."
   },
   "slideEdits": {
+    "undo": "Undo AI edit",
+    "redo": "Redo AI edit",
     "running": "Revising slide {n}. Usually about 1 minute.",
     "slow": "Slide {n} is taking longer than usual, still working.",
     "leave": "You can leave this page. The revision keeps running.",

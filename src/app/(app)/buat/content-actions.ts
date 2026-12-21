@@ -38,6 +38,7 @@ import {
   assertSlideEditAffordable,
   dismissSlideEdit,
   enqueueSlideEdit,
+  restoreSlideVersion,
   retrySlideEdit,
   SlideEditError,
 } from '@/lib/slide-edit-jobs'
@@ -215,6 +216,28 @@ export async function retrySlideEditAction(id: unknown): Promise<ActionError> {
     if (await retrySlideEdit(userId, accountId, id) === 'busy') return t('editRunning')
   } catch (error) {
     return editRefusal(error)
+  }
+  refresh()
+  return null
+}
+
+/**
+ * Urungkan or Ulangi on an AI-edited slide: `targetAssetId` is the version the edit started from, or the one it drew.
+ * Nothing is drawn or charged; the other version stays, so the owner can step back again.
+ */
+export async function restoreSlideVersionAction(input: unknown): Promise<ActionError> {
+  const t = await getTranslations('editor.contentActions')
+  const { userId } = await requireAccount()
+  const postId = isObject(input) ? input.postId : null
+  const assetId = isObject(input) ? input.assetId : null
+  const targetAssetId = isObject(input) ? input.targetAssetId : null
+  if (!isUuid(postId) || !isUuid(assetId) || !isUuid(targetAssetId) || assetId === targetAssetId) return t('message2')
+  try {
+    if (await restoreSlideVersion(userId, postId, assetId, targetAssetId) === 'busy') return t('editRunning')
+  } catch (error) {
+    if (error instanceof SlideEditError) return t(error.code === 'locked' ? 'message7' : 'message9')
+    console.error('[buat] versi slide gagal dipulihkan:', describeError(error))
+    return t('message4')
   }
   refresh()
   return null

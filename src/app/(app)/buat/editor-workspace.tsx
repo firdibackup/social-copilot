@@ -154,6 +154,7 @@ export function EditorWorkspace({ initial }: { initial: EditorInitial }) {
           job={data.job}
           slides={slides}
           edits={edits}
+          versions={data.versions ?? {}}
           idea={idea}
           account={{ username: instagram?.username ?? null, avatarUrl: kit.logoUrl }}
           defaultDensity={density}

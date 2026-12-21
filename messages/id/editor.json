@@ -1416,6 +1416,8 @@
     "photoEmpty": "{count} slot foto masih kosong. Di Edit desain, pilih slotnya lalu Isi gambar, atau seret foto ke dalamnya."
   },
   "slideEdits": {
+    "undo": "Urungkan edit AI",
+    "redo": "Ulangi edit AI",
     "running": "Merevisi slide {n}. Biasanya sekitar 1 menit.",
     "slow": "Revisi slide {n} lebih lama dari biasanya, masih dikerjakan.",
     "leave": "Kamu bisa pindah halaman. Revisi tetap berjalan.",
