@@ -206,13 +206,15 @@ describe('slidePhotos', () => {
     const set = { ...templateSet('berita-bola')!, spare: ['lari-pagi-sepatu'] as const }
     // Cover (stadium), "Yang terjadi" (training photo) three times, the text page without a photo, closing (ball).
     const photos = slidePhotos(set, [0, 1, 2, 1, 1, 4]).map(slots => Object.values(slots))
-    expect(photos[1]).toEqual(['berita-bola-latihan'])
+    expect(photos[1]).toEqual(['berita-bola-latihan-band'])
     expect(photos[2]).toEqual([])
     expect(photos[3]).toEqual(['lari-pagi-sepatu'])
     // No spare left and every set photo already shown: the page keeps its own photo rather than lose it.
-    expect(photos[4]).toEqual(['berita-bola-latihan'])
+    expect(photos[4]).toEqual(['berita-bola-latihan-band'])
     // A page drawn twice takes a set photo no slide of this carousel shows.
-    expect(slidePhotos(templateSet('berita-bola')!, [0, 1, 1, 2]).map(slots => Object.values(slots)))
-      .toEqual([['berita-bola-stadion'], ['berita-bola-latihan'], ['berita-bola-bola'], []])
+    expect(slidePhotos({ ...templateSet('berita-bola')!, spare: [] }, [0, 1, 1, 2]).map(slots => Object.values(slots)))
+      .toEqual([['berita-bola-stadion'], ['berita-bola-latihan-band'], ['berita-bola-bola-band'], []])
+    // The set's own spares come first.
+    expect(slidePhotos(templateSet('berita-bola')!, [0, 1, 1, 2])[2]).toEqual({ '8a8028f0-e654-45e3-a771-35363696fd98': 'berita-bola-tribun' })
   })
 })
