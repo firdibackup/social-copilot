@@ -66,6 +66,15 @@ describe('app settings', () => {
     expect(store.reads).toBe(2)
   })
 
+  it("shows Carousely's WhatsApp until an admin sets another number or hides the button", async () => {
+    expect((await getAppSettings()).whatsappNumber).toBe('6287731803158')
+    for (const [stored, shown] of [[undefined, '6287731803158'], [null, '6287731803158'], ['628111222333', '628111222333'], ['', '']]) {
+      clearSettingsCache()
+      store.result = { data: { ...ROW, whatsapp_number: stored }, error: null }
+      expect((await getAppSettings()).whatsappNumber).toBe(shown)
+    }
+  })
+
   it('falls back to the defaults when the table cannot be read', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     store.result = { data: null, error: { message: 'relation "app_settings" does not exist' } }

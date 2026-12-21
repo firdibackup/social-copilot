@@ -18,6 +18,8 @@ export interface AppSettings {
   plan: Plan
   /** "Foto berita" on Boost FYP covers; off, every Boost cover is an AI picture (owner, 15 Dec 2026). */
   boostNewsPhotos: boolean
+  /** The floating chat button's number ("62…", digits only); empty hides the button. */
+  whatsappNumber: string
   updatedAt: Date | null
 }
 
@@ -29,10 +31,15 @@ interface SettingsRow {
   plan_days: number | null
   plan_credits: number | null
   boost_news_photos?: boolean | null
+  /** Missing until 20261221000000_tombol_whatsapp.sql runs. */
+  whatsapp_number?: string | null
   updated_at: string
 }
 
-const DEFAULTS: AppSettings = { textModel: null, imageModel: null, plan: DEFAULT_PLAN, boostNewsPhotos: true, updatedAt: null }
+/** Carousely's admin chat (owner, 21 Dec 2026), used until an admin sets another one. */
+export const DEFAULT_WHATSAPP = '6287731803158'
+
+const DEFAULTS: AppSettings = { textModel: null, imageModel: null, plan: DEFAULT_PLAN, boostNewsPhotos: true, whatsappNumber: DEFAULT_WHATSAPP, updatedAt: null }
 
 let cached: { settings: AppSettings; at: number } | null = null
 
@@ -48,6 +55,7 @@ function fromRow(row: SettingsRow | null): AppSettings {
       credits: row.plan_credits ?? DEFAULT_PLAN.credits,
     },
     boostNewsPhotos: row.boost_news_photos ?? true,
+    whatsappNumber: row.whatsapp_number ?? DEFAULT_WHATSAPP,
     updatedAt: new Date(row.updated_at),
   }
 }
@@ -115,5 +123,11 @@ export async function saveAppSettings(adminId: string, input: SettingsInput): Pr
         updated_by: adminId,
       }),
   )
+  clearSettingsCache()
+}
+
+/** `number` is normalized (normalizeWhatsapp) or empty to hide the button. Leaves the other settings as they are. */
+export async function saveWhatsappNumber(number: string): Promise<void> {
+  unwrap(await db().from('app_settings').upsert({ id: true, whatsapp_number: number }))
   clearSettingsCache()
 }

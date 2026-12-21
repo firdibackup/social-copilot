@@ -11,6 +11,7 @@ import { describeError } from '@/lib/errors'
 import { listModels } from '@/lib/nine-router'
 import { SettingsForm } from './settings-form'
 import { BillingForm } from './billing-form'
+import { WhatsappForm } from './whatsapp-form'
 import { getBillingCatalog } from '@/lib/billing-catalog'
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -56,6 +57,7 @@ async function Settings() {
   return (
     <div className="max-w-3xl space-y-4">
       {billing ? <BillingForm key={billing.version} {...billing} /> : <Notice tone="warning">{t('settingsPage.runTheBillingCatalogMigrationToConfigure')}</Notice>}
+      <WhatsappForm key={settings.whatsappNumber} number={settings.whatsappNumber} />
       {modelsError && <Notice tone="warning">{modelsError}</Notice>}
       <SettingsForm
         values={{

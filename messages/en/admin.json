@@ -702,5 +702,17 @@
     "paid": "Subscribed",
     "free": "Free",
     "empty": "No users yet."
+  },
+  "whatsappForm": {
+    "title": "WhatsApp button",
+    "hint": "A floating chat button at the bottom right of the home page, the public pages and the dashboard. Leave the number empty to hide the button.",
+    "number": "WhatsApp number",
+    "test": "Try opening the chat",
+    "off": "The button is hidden.",
+    "save": "Save WhatsApp number",
+    "invalid": "Invalid WhatsApp number. Example: 0812 3456 7890.",
+    "saveFailed": "Couldn't save the number. Have you run migration 20261221000000_tombol_whatsapp.sql?",
+    "saved": "WhatsApp number saved.",
+    "hidden": "WhatsApp button hidden."
   }
 }
