@@ -702,5 +702,17 @@
     "paid": "Berlangganan",
     "free": "Gratis",
     "empty": "Belum ada pengguna."
+  },
+  "whatsappForm": {
+    "title": "Tombol WhatsApp",
+    "hint": "Tombol chat melayang di kanan bawah beranda, halaman publik, dan dasbor. Kosongkan nomor untuk menyembunyikan tombol.",
+    "number": "Nomor WhatsApp",
+    "test": "Coba buka chat",
+    "off": "Tombol sedang disembunyikan.",
+    "save": "Simpan nomor WhatsApp",
+    "invalid": "Nomor WhatsApp tidak valid. Contoh: 0812 3456 7890.",
+    "saveFailed": "Nomor gagal disimpan. Sudah jalankan migrasi 20261221000000_tombol_whatsapp.sql?",
+    "saved": "Nomor WhatsApp disimpan.",
+    "hidden": "Tombol WhatsApp disembunyikan."
   }
 }

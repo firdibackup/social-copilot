@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { getLocale, getTranslations } from 'next-intl/server'
 import { ArrowRight, Play } from 'lucide-react'
 import { MimoMascot } from '@/components/mimo-mascot'
+import { TutorialVideo } from '@/components/tutorial-video'
 import { resolveLocale } from '@/i18n/locale-config'
 import { findGuideArticleBySlug, guideCollections, guideHref, guideSearchIndex } from '@/lib/guide'
 import { socialMetadata } from '@/lib/seo'
@@ -33,7 +34,16 @@ export default async function GuideHome() {
       <p className="mt-4 max-w-2xl text-[17px] leading-relaxed text-ink-muted sm:text-lg">{t('lead')}</p>
       <div className="mt-8"><GuideSearch index={guideSearchIndex(locale)} variant="hero" /></div>
 
-      <div className="mt-10 grid gap-5 lg:grid-cols-[1.25fr_1fr]">
+      <section aria-labelledby="tutorial-video" className="mt-10 grid items-center gap-5 rounded-3xl border border-hairline bg-white p-4 sm:p-5 lg:grid-cols-[1.5fr_1fr] lg:gap-8">
+        <TutorialVideo />
+        <div className="px-2 pb-2 lg:px-0 lg:pb-0">
+          <p className="text-xs font-semibold tracking-[0.16em] text-accent uppercase">{t('videoEyebrow')}</p>
+          <h2 id="tutorial-video" className="mt-2 font-display text-xl font-extrabold tracking-[-0.02em] sm:text-2xl">{t('videoTitle')}</h2>
+          <p className="mt-2 text-[15px] leading-relaxed text-ink-muted">{t('videoBody')}</p>
+        </div>
+      </section>
+
+      <div className="mt-5 grid gap-5 lg:grid-cols-[1.25fr_1fr]">
         <section aria-labelledby="first-steps" className="rounded-3xl border border-hairline bg-white p-6 sm:p-7">
           <h2 id="first-steps" className="font-display text-xl font-extrabold tracking-[-0.02em] sm:text-2xl">{t('firstTitle')}</h2>
           <ol className="mt-5 space-y-2">

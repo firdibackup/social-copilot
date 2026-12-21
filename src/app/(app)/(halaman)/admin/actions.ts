@@ -17,7 +17,7 @@ import {
   setPassword,
 } from '@/lib/admin'
 import { parseAdjustment, parseGrantDays, parsePassword, parseSettings } from '@/lib/admin-options'
-import { saveAppSettings } from '@/lib/app-settings'
+import { saveAppSettings, saveWhatsappNumber } from '@/lib/app-settings'
 import { requireAdmin } from '@/lib/auth'
 import { describeError } from '@/lib/errors'
 import { isJpeg, MAX_IMAGE_BYTES } from '@/lib/image'
@@ -27,6 +27,7 @@ import { toReferenceDataUrl } from '@/lib/slide-image'
 import { analyzeTemplates } from '@/lib/template-ai'
 import { parseTemplateEdit } from '@/lib/template-options'
 import { addTemplate, deleteTemplate, importLegacyTemplates, setTemplateActive, TemplateError, updateTemplate } from '@/lib/templates'
+import { normalizeWhatsapp } from '@/lib/whatsapp'
 
 export interface FormState {
   error: string | null
@@ -52,6 +53,25 @@ export async function saveSettingsAction(_previous: FormState, formData: FormDat
   await logAdminAction(admin, 'save_settings', null, { ...parsed.settings })
   refresh()
   return done(t('actions.settingsSavedTheyLlApplyToThe'))
+}
+
+/** The floating chat button's number; an empty field hides the button. */
+export async function saveWhatsappAction(_previous: FormState, formData: FormData): Promise<FormState> {
+  const t = await getTranslations('admin')
+
+  const admin = await requireAdmin()
+  const raw = String(formData.get('whatsapp') ?? '').trim()
+  const number = raw ? normalizeWhatsapp(raw) : ''
+  if (number === null) return failed(t('whatsappForm.invalid'))
+  try {
+    await saveWhatsappNumber(number)
+  } catch (error) {
+    console.error('[admin] nomor WhatsApp gagal disimpan:', describeError(error))
+    return failed(t('whatsappForm.saveFailed'))
+  }
+  await logAdminAction(admin, 'save_settings', null, { whatsappNumber: number })
+  refresh()
+  return done(number ? t('whatsappForm.saved') : t('whatsappForm.hidden'))
 }
 
 export type ModelTestResult =

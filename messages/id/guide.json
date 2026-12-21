@@ -53,7 +53,10 @@
     "tourCta": "Mulai tur aplikasi",
     "allTitle": "Semua koleksi",
     "allHint": "Pilih topik sesuai yang mau kamu kerjakan",
-    "articles": "{count, plural, other {# artikel}}"
+    "articles": "{count, plural, other {# artikel}}",
+    "videoEyebrow": "Video tutorial",
+    "videoTitle": "Kenalan dengan Carousely dalam 6 menit",
+    "videoBody": "Dari mengisi brand, membuat dan mengedit carousel, sampai jadwal, Mimo, dan Auto DM."
   },
   "article": {
     "steps": "{count, plural, other {# langkah}}",

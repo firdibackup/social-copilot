@@ -9,6 +9,7 @@ import { LandingPricing } from '@/components/landing/landing-pricing'
 import { organizationNode } from '@/lib/seo'
 import { siteUrl } from '@/lib/site'
 import { LatestPosts } from '@/app/(publik)/blog/blog-ui'
+import { WhatsappButton } from '@/components/whatsapp-button'
 
 export async function generateMetadata(): Promise<Metadata> {
   const [t, locale] = await Promise.all([getTranslations('landing.metadata'), getLocale()])
@@ -52,7 +53,7 @@ async function StructuredData() {
 }
 
 export default function Page() {
-  return <><Suspense fallback={null}><StructuredData /></Suspense><IntlMessages namespaces={['common', 'landing']}><LandingPage pricing={<Suspense fallback={<LandingPricing catalog={DEFAULT_CATALOG} />}><Pricing /></Suspense>} blog={<Suspense fallback={null}><HomeBlog /></Suspense>} /></IntlMessages></>
+  return <><Suspense fallback={null}><StructuredData /></Suspense><IntlMessages namespaces={['common', 'landing']}><LandingPage pricing={<Suspense fallback={<LandingPricing catalog={DEFAULT_CATALOG} />}><Pricing /></Suspense>} blog={<Suspense fallback={null}><HomeBlog /></Suspense>} /></IntlMessages><Suspense fallback={null}><WhatsappButton /></Suspense></>
 }
 
 /** The three newest blog articles; the blog is Indonesian only, so the English home page leaves them out. */

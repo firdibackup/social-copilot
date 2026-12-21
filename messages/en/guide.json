@@ -53,7 +53,10 @@
     "tourCta": "Start the app tour",
     "allTitle": "All collections",
     "allHint": "Pick the topic you want to work on",
-    "articles": "{count, plural, one {# article} other {# articles}}"
+    "articles": "{count, plural, one {# article} other {# articles}}",
+    "videoEyebrow": "Video tutorial",
+    "videoTitle": "Get to know Carousely in 6 minutes",
+    "videoBody": "From filling in your brand, creating and editing carousels, to scheduling, Mimo and Auto DM."
   },
   "article": {
     "steps": "{count, plural, one {# step} other {# steps}}",
