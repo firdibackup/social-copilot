@@ -48,6 +48,8 @@ vi.mock('./supabase', async (importOriginal) => ({
   }),
 }))
 vi.mock('./billing', () => ({ grantFreePeriod: vi.fn(), listPayments: vi.fn() }))
+const MAX = { id: 'max', name: 'Max', credits: 12500, days: 30 }
+vi.mock('./billing-catalog', () => ({ getBillingCatalog: async () => ({ version: 1, catalog: { plans: [{ id: 'lite', name: 'Lite' }, MAX] } }) }))
 
 const ADMIN = { id: 'admin-1', email: 'owner@example.com' }
 const USER = 'user-1'
@@ -72,19 +74,24 @@ beforeEach(() => {
 })
 
 describe('grantDays', () => {
-  it('grants the days and logs them against the user', async () => {
-    await grantDays(ADMIN, USER, 14)
+  it('grants the days of the chosen plan and logs them against the user', async () => {
+    await expect(grantDays(ADMIN, USER, 14, 'max')).resolves.toBe('Max')
 
-    expect(grantFreePeriod).toHaveBeenCalledWith(USER, 14)
+    expect(grantFreePeriod).toHaveBeenCalledWith(USER, 14, MAX)
     expect(inserts('admin_log')).toEqual([
-      { admin_id: 'admin-1', target_user_id: USER, target_email: 'budi@example.com', action: 'grant_days', detail: { days: 14 } },
+      { admin_id: 'admin-1', target_user_id: USER, target_email: 'budi@example.com', action: 'grant_days', detail: { days: 14, plan: 'max' } },
     ])
+  })
+
+  it('refuses a plan the catalog does not have', async () => {
+    await expect(grantDays(ADMIN, USER, 14, 'gold')).rejects.toThrow(AdminError)
+    expect(grantFreePeriod).not.toHaveBeenCalled()
   })
 
   it('refuses a user that does not exist, before granting anything', async () => {
     fake.auth.getUserById.mockResolvedValue({ data: { user: null }, error: { message: 'User not found' } })
 
-    await expect(grantDays(ADMIN, USER, 14)).rejects.toThrow(AdminError)
+    await expect(grantDays(ADMIN, USER, 14, 'max')).rejects.toThrow(AdminError)
     expect(grantFreePeriod).not.toHaveBeenCalled()
   })
 })
@@ -253,7 +260,7 @@ describe('logAdminAction', () => {
   it('does not undo the action when the log cannot be written', async () => {
     fake.results.push({ data: null, error: { message: 'relation "admin_log" does not exist' } })
 
-    await expect(grantDays(ADMIN, USER, 7)).resolves.toBeUndefined()
+    await expect(grantDays(ADMIN, USER, 7, 'lite')).resolves.toBe('Lite')
     expect(grantFreePeriod).toHaveBeenCalled()
   })
 })

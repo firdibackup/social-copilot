@@ -86,9 +86,10 @@ describe('every admin action', () => {
 })
 
 describe('userAction', () => {
-  it('grants the days typed', async () => {
-    await expect(act({ intent: 'grant', days: '14' })).resolves.toEqual({ error: null, success: '14 hari langganan ditambahkan.' })
-    expect(grantDays).toHaveBeenCalledWith(ADMIN, USER, 14)
+  it('grants the days typed in the plan picked', async () => {
+    vi.mocked(grantDays).mockResolvedValue('Pro')
+    await expect(act({ intent: 'grant', days: '14', plan: 'pro' })).resolves.toEqual({ error: null, success: '14 hari paket Pro ditambahkan.' })
+    expect(grantDays).toHaveBeenCalledWith(ADMIN, USER, 14, 'pro')
   })
 
   it('refuses a user id that is not a uuid, and an unknown intent', async () => {

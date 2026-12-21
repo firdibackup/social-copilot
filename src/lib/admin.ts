@@ -4,6 +4,7 @@ import 'server-only'
 import type { User } from '@supabase/supabase-js'
 import type { SessionUser } from './auth'
 import { grantFreePeriod, listPayments, type Payment } from './billing'
+import { getBillingCatalog } from './billing-catalog'
 import { describeError } from './errors'
 import type { UnfinishedPayment } from './payment-followup-options'
 import { db, unwrap } from './supabase'
@@ -435,11 +436,16 @@ function refuseSelf(admin: SessionUser, userId: string, message: string): void {
   if (admin.id === userId) throw new AdminError(message)
 }
 
-/** Free subscription days, stacked after any period the user already has. */
-export async function grantDays(admin: SessionUser, userId: string, days: number): Promise<void> {
+/** Free days of one catalog plan, stacked after any period the user already has. Returns the plan's name. */
+export async function grantDays(admin: SessionUser, userId: string, days: number, planId: string): Promise<string> {
+  const t = await getTranslations('admin')
+
   const user = await authUser(userId)
-  await grantFreePeriod(userId, days)
-  await logAdminAction(admin, 'grant_days', targetOf(user), { days })
+  const plan = (await getBillingCatalog()).catalog.plans.find((plan) => plan.id === planId)
+  if (!plan) throw new AdminError(t('admin.planNotFound'))
+  await grantFreePeriod(userId, days, plan)
+  await logAdminAction(admin, 'grant_days', targetOf(user), { days, plan: plan.id })
+  return plan.name
 }
 
 /** Ends the current period now and cancels periods paid ahead. */

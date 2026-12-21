@@ -9,6 +9,7 @@ import { Notice } from '@/components/notice'
 import { AdminError, getAdminUser, type AdminUserDetail } from '@/lib/admin'
 import { formatCredits } from '@/lib/admin-options'
 import { getPlan } from '@/lib/app-settings'
+import { getBillingCatalog } from '@/lib/billing-catalog'
 import { requireAdmin } from '@/lib/auth'
 import { formatRupiah, usedPercent, type Plan } from '@/lib/billing-options'
 import { ConfigError, describeError } from '@/lib/errors'
@@ -29,10 +30,10 @@ export async function UserDetail({ id }: { id: string }) {
   const admin = await requireAdmin()
   if (!isUuid(id)) notFound()
 
-  let data: { user: AdminUserDetail; plan: Plan }
+  let data: { user: AdminUserDetail; plan: Plan; plans: { id: string; name: string }[] }
   try {
-    const [user, plan] = await Promise.all([getAdminUser(id), getPlan()])
-    data = { user, plan }
+    const [user, plan, { catalog }] = await Promise.all([getAdminUser(id), getPlan(), getBillingCatalog()])
+    data = { user, plan, plans: catalog.plans.map(({ id, name }) => ({ id, name })) }
   } catch (error) {
     if (error instanceof AdminError) notFound()
     console.error('[admin] pengguna gagal dimuat:', describeError(error))
@@ -93,6 +94,7 @@ export async function UserDetail({ id }: { id: string }) {
         banned={user.bannedUntil !== null}
         hasPeriod={user.period !== null}
         planDays={plan.days}
+        plans={data.plans}
       />
 
       <section className="space-y-3">
