@@ -125,8 +125,8 @@ export async function userAction(_previous: FormState, formData: FormData): Prom
       case 'grant': {
         const days = parseGrantDays(fields.days, await getLocale())
         if (typeof days === 'object') return failed(days.error)
-        await grantDays(admin, userId, days)
-        message = t('actions.addedSubscriptionDays', { v0: days })
+        const plan = await grantDays(admin, userId, days, String(fields.plan ?? ''))
+        message = t('actions.addedSubscriptionDays', { v0: days, plan })
         break
       }
       case 'end':

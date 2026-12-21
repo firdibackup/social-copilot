@@ -266,6 +266,17 @@ describe('grantFreePeriod', () => {
     expect(fake.rpc).toHaveBeenCalledWith('activate_payment', { p_id: 'pay-free', p_days: 30 })
     expect(createPaymentRequest).not.toHaveBeenCalled()
   })
+
+  it('gives a catalog plan an admin chose with its own entitlements and monthly credits', async () => {
+    const max = DEFAULT_CATALOG.plans.find((plan) => plan.id === 'max')!
+    fake.results.push(ok({ id: 'pay-max' }))
+    fake.rpc.mockResolvedValue({ data: true, error: null })
+
+    await grantFreePeriod(USER, 90, max)
+
+    expect(step('payments', 'insert')[0][0]).toMatchObject({ amount: 0, snapshot: { legacy: true, monthly: true, plan: { ...max, days: 90 } } })
+    expect(fake.rpc).toHaveBeenCalledWith('activate_payment', { p_id: 'pay-max', p_days: 90 })
+  })
 })
 
 describe('the plan an admin set', () => {

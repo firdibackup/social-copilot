@@ -17,9 +17,11 @@ interface UserActionsProps {
   banned: boolean
   hasPeriod: boolean
   planDays: number
+  /** The catalog's plans a free period can be given in. */
+  plans: { id: string; name: string }[]
 }
 
-export function UserActions({ userId, email, isSelf, banned, hasPeriod, planDays }: UserActionsProps) {
+export function UserActions({ userId, email, isSelf, banned, hasPeriod, planDays, plans }: UserActionsProps) {
   const t = useTranslations('admin')
 
   return (
@@ -29,6 +31,12 @@ export function UserActions({ userId, email, isSelf, banned, hasPeriod, planDays
         <ActionForm userId={userId} intent="grant">
           {(pending) => (
             <div className="flex flex-wrap items-end gap-2">
+              <label className={`${LABEL} w-32`}>
+                <span>{t('pengguna_user_actions.plan')}</span>
+                <select name="plan" defaultValue={plans[0]?.id} required className={FIELD}>
+                  {plans.map((plan) => <option key={plan.id} value={plan.id}>{plan.name}</option>)}
+                </select>
+              </label>
               <label className={`${LABEL} w-32`}>
                 <span>{t('pengguna_user_actions.addDays')}</span>
                 <input name="days" type="number" min={1} max={MAX_GRANT_DAYS} defaultValue={planDays} required className={FIELD} />

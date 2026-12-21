@@ -129,14 +129,18 @@ export async function listPayments(userId: string): Promise<Payment[]> {
 /** Checkout is enabled explicitly; disabling payments does not grant free access. */
 export const paymentsEnabled = () => process.env.MAYAR_ENABLED?.trim() === 'true'
 
-/** A free period of the plan's length, or `days` (from an admin), stacked after any the user already has. */
-export async function grantFreePeriod(userId: string, days?: number): Promise<void> {
-  const plan = await getPlan()
+/**
+ * A free period of the plan's length, or `days` (from an admin), stacked after any the user already has.
+ * An admin may give a catalog plan (Lite, Pro, Max): its entitlements apply and its credits renew every month.
+ */
+export async function grantFreePeriod(userId: string, days?: number, catalogPlan?: CatalogPlan): Promise<void> {
+  const plan = catalogPlan ?? await getPlan()
   const length = days ?? plan.days
+  const snapshot = catalogPlan
+    ? { legacy: true, monthly: true, plan: { ...catalogPlan, days: length } }
+    : { legacy: true, plan: { ...plan, days: length, chatDaily: 100, researchDaily: 10, prioritySupport: false, earlyAccess: false } }
   const { id } = unwrap(
-    await db().from('payments').insert({ user_id: userId, amount: 0, status: 'pending', snapshot: {
-      legacy: true, plan: { ...plan, days: length, chatDaily: 100, researchDaily: 10, prioritySupport: false, earlyAccess: false },
-    } }).select('id').single(),
+    await db().from('payments').insert({ user_id: userId, amount: 0, status: 'pending', snapshot }).select('id').single(),
   ) as { id: string }
   unwrap(await db().rpc('activate_payment', { p_id: id, p_days: length }))
 }
