@@ -1,9 +1,10 @@
 import 'server-only'
 import type { AccountScope } from './auth'
 import { listProductGroups } from './assets'
-import { listReferenceOptions } from './brand'
+import { getBrandKit, listReferenceOptions } from './brand'
 import { getSession, listMessages, researchLimit } from './chat'
 import { getActiveChatJob } from './chat-jobs'
+import { getConnection } from './connection'
 import { getDensityDefault } from './density'
 
 export async function loadMimoConversation({ userId, accountId }: AccountScope, id: string) {
@@ -16,11 +17,13 @@ export async function loadMimoConversation({ userId, accountId }: AccountScope, 
 }
 
 export async function loadMimoSupport({ userId, accountId }: AccountScope) {
-  const [products, defaultDensity, references, researchDaily] = await Promise.all([
+  const [products, defaultDensity, references, researchDaily, kit, instagram] = await Promise.all([
     listProductGroups(userId, accountId),
     getDensityDefault(userId, accountId),
     listReferenceOptions(userId, accountId),
     researchLimit(userId),
+    getBrandKit(userId, accountId),
+    getConnection(userId),
   ])
   return {
     products: products.map(({ id, title, imageCount }) => ({ id, label: title, imageCount })),
@@ -28,5 +31,14 @@ export async function loadMimoSupport({ userId, accountId }: AccountScope) {
     references,
     /** Intel Kompetitor runs per day; 0 locks the switch. */
     researchDaily,
+    /** What the bulk card's Desain panel shows, as in Buat: the brand's colours and names in the template previews. */
+    brand: {
+      colors: kit.colors ?? [],
+      name: kit.name ?? '',
+      website: kit.websiteUrl ?? null,
+      handle: instagram?.username ?? '',
+      /** The connected account's username, for the Acuan panel's Instagram entry; null until it is logged in. */
+      instagram: instagram?.status === 'active' ? instagram.username : null,
+    },
   }
 }

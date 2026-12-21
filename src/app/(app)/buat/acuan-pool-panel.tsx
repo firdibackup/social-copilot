@@ -107,6 +107,13 @@ export function useAcuanPool(scope: string, enabled: boolean) {
       if (mode === 'giliran') update({ ...saved, turn: saved.turn + 1 })
       return reference
     },
+    /** `next()` for `count` posts sent at once (Mimo's bulk plan): Bergiliran moves one turn per post. */
+    nextMany(count: number): (string | undefined)[] {
+      if (!saved || !source) return Array.from({ length: count }, () => undefined)
+      const references = Array.from({ length: count }, (_, index) => nextReference(saved.pool, mode, source, saved.turn + index, Math.random))
+      if (mode === 'giliran') update({ ...saved, turn: saved.turn + count })
+      return references
+    },
   }
 }
 
