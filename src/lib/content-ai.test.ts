@@ -645,6 +645,14 @@ describe('buildSlideRevisionMessages', () => {
     expect(user).toContain('scene sekarang:\n"""\nKafe\n"""')
   })
 
+  it('asks to keep the part markers of a pola slide, and only there', () => {
+    const pola = String(buildSlideRevisionMessages({ headline: '# Judul\n## Sub', scene: 'Cangkir' }, 'ganti judul')[1].content)
+    const plain = String(buildSlideRevisionMessages({ headline: 'Judul', scene: 'Kafe' }, 'ganti judul')[1].content)
+
+    expect(pola).toContain('Pertahankan penanda itu persis')
+    expect(plain).not.toContain('penanda')
+  })
+
   it('explains an empty headline and a missing scene, as an uploaded photo has', () => {
     const user = String(buildSlideRevisionMessages({ headline: '', scene: '' }, 'tambahkan judul')[1].content)
 
@@ -665,6 +673,11 @@ describe('buildSlideRevisionMessages', () => {
 describe('parseSlide', () => {
   it('reads one slide', () => {
     expect(parseSlide('{"headline": " Malam ", "scene": " Kafe malam "}')).toEqual({ headline: 'Malam', scene: 'Kafe malam' })
+  })
+
+  it('keeps a pola headline whole past the 300 characters of other slides', () => {
+    const headline = ['# Judul', '## Subjudul', `Isi ${'kata '.repeat(70).trim()}`].join('\n')
+    expect(parseSlide(JSON.stringify({ headline, scene: 'Cangkir 3D' })).headline).toBe(headline)
   })
 
   it.each([['no scene', '{"headline": "Malam", "scene": ""}'], ['no JSON', 'Maaf.']])('throws an AiOutputError for %s', (_label, answer) => {
@@ -733,6 +746,7 @@ describe('requests', () => {
               attachment: false,
               scripted: false,
               density: 'lengkap',
+              pola: false,
             },
             output: plan,
             status: 'ok',
@@ -773,6 +787,40 @@ describe('requests', () => {
       await planContent(USER, REQUEST, async () => 'post-1')
 
       expect(String(vi.mocked(chatCompletion).mock.calls[0][0][1].content)).not.toContain('Tentang brand')
+    })
+  })
+
+  describe('planContent in pola mode', () => {
+    const cover = { judul: ['Kopi rumahmu', 'masih pahit?', 'Ini sebabnya'], sorotan: 'Coba 3 cara ini', isi: 'Seduh lebih enak tanpa alat mahal.', ilustrasi: 'A 3D coffee cup' }
+    const inner = { judul: ['Suhu air'], subjudul: 'Air mendidih membuat kopi pahit', isi: '', langkah: ['Rebus air', 'Diamkan satu menit'], ilustrasi: 'A 3D kettle' }
+    const cta = { judul: ['Mampir yuk'], subjudul: 'Kopi susu gula aren kami', isi: 'Buka setiap hari.', langkah: [], tombol: 'Pesan sekarang', ilustrasi: 'A 3D iced coffee' }
+    const answer = (slides: unknown[]) => JSON.stringify({ title: 'Kopi pahit', caption: 'Kopi pahit? Geser ya. #kopi', slides })
+
+    it('composes each slide from its parts and keeps the illustration as the scene', async () => {
+      vi.mocked(chatCompletion).mockResolvedValue(answer([cover, inner, cta]))
+
+      const { plan } = await planContent(USER, { ...REQUEST, slides: 3 }, async () => 'post-1', [], null, null, undefined, undefined, 'id', true)
+
+      expect(chatCompletion).toHaveBeenCalledTimes(1)
+      expect(String(vi.mocked(chatCompletion).mock.calls[0][0][1].content)).toContain('"judul": ["baris 1", "baris 2"]')
+      expect(plan.slides).toEqual([
+        { headline: '# Kopi rumahmu\n# masih pahit?\n# Ini sebabnya\n* Coba 3 cara ini\nSeduh lebih enak tanpa alat mahal.', scene: 'A 3D coffee cup', productGroupIds: [], attachment: '' },
+        { headline: '# Suhu air\n## Air mendidih membuat kopi pahit\n1. Rebus air\n2. Diamkan satu menit', scene: 'A 3D kettle', productGroupIds: [], attachment: '' },
+        { headline: '# Mampir yuk\n## Kopi susu gula aren kami\nBuka setiap hari.\n-> Pesan sekarang', scene: 'A 3D iced coffee', productGroupIds: [], attachment: '' },
+      ])
+      expect(rows()[0]).toMatchObject({ input: expect.objectContaining({ pola: true }) })
+    })
+
+    it('sends a draft over the limits back once with its issues, then cuts what still does not fit', async () => {
+      const long = { ...cta, tombol: 'Pesan sekarang juga lewat WhatsApp kami' }
+      vi.mocked(chatCompletion).mockResolvedValueOnce(answer([cover, inner, long])).mockResolvedValueOnce(answer([cover, inner, long]))
+
+      const { plan } = await planContent(USER, { ...REQUEST, slides: 3 }, async () => 'post-1', [], null, null, undefined, undefined, 'id', true)
+
+      expect(chatCompletion).toHaveBeenCalledTimes(2)
+      const followUp = String(vi.mocked(chatCompletion).mock.calls[1][0].at(-1)?.content)
+      expect(followUp).toContain('Slide 3: tombol "Pesan sekarang juga lewat WhatsApp kami" terlalu panjang')
+      expect(plan.slides[2].headline).toMatch(/\n-> Pesan sekarang juga$/)
     })
   })
 
