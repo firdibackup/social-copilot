@@ -47,8 +47,14 @@ export async function getContentJob(userId: string, postId: string): Promise<Con
 export const jobPalette = (job: ContentJob | null): string | undefined =>
   job?.payload.request?.palette ?? (job?.payload.template?.original ? undefined : job?.payload.template?.palette)
 
-/** The post's palette, read from the job that made it (a post made by hand has none). */
-export const postPalette = async (userId: string, postId: string) => jobPalette(await getContentJob(userId, postId))
+/**
+ * The post's palette and content language, read from the job that made it (a post made by hand has neither): its
+ * slides and later edits keep the palette, and a pola slide's swipe button the language.
+ */
+export async function postLook(userId: string, postId: string): Promise<{ palette?: string; language?: ContentLanguage }> {
+  const job = await getContentJob(userId, postId)
+  return { palette: jobPalette(job), language: job?.payload.language ?? job?.payload.request?.language }
+}
 
 /** The job a request made, found by its request key; for a request that may run twice. */
 export async function getContentJobByKey(userId: string, accountId: string, requestKey: string): Promise<ContentJob | null> {
