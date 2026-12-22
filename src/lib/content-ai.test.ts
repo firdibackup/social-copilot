@@ -748,6 +748,7 @@ describe('requests', () => {
               scripted: false,
               density: 'lengkap',
               pola: false,
+              template: false,
             },
             output: plan,
             status: 'ok',
