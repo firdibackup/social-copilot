@@ -1,16 +1,16 @@
 import { describe, expect, it, vi } from 'vitest'
-import { AUTO_TEMPLATE, chosenTemplate, editorChoice, kindPatch, type DesignChoice } from './design-panel'
+import { AUTO_TEMPLATE, chosenTemplate, designTint, editorChoice, kindPatch, type DesignChoice } from './design-panel'
 import { TEMPLATE_SETS } from '@/content/templates'
 import { KIND_SHAPES, SHAPE_SETS, TEMPLATE_KINDS } from '@/lib/template-pick'
 
 vi.mock('./template-picker', () => ({ brandedPreview: vi.fn(), TemplateThumb: vi.fn() }))
 
-const AI: DesignChoice = { mode: 'ai', slug: 'label-tegas', kind: 'promo', original: true }
-const AUTO: DesignChoice = { mode: 'template', slug: AUTO_TEMPLATE, kind: null, original: false }
+const AI: DesignChoice = { mode: 'ai', slug: 'label-tegas', kind: 'promo', original: true, palette: null }
+const AUTO: DesignChoice = { mode: 'template', slug: AUTO_TEMPLATE, kind: null, original: false, palette: null }
 
 describe('editorChoice', () => {
   it("opens a story as a template picked by AI and keeps the owner's stored choice as it was", () => {
-    expect(editorChoice(AI, true)).toEqual({ mode: 'template', slug: AUTO_TEMPLATE, kind: null, original: true })
+    expect(editorChoice(AI, true)).toEqual({ mode: 'template', slug: AUTO_TEMPLATE, kind: null, original: true, palette: null })
     expect(AI.mode).toBe('ai')
   })
 
@@ -21,6 +21,16 @@ describe('editorChoice', () => {
   it('follows what the owner changes on that content', () => {
     expect(editorChoice(AUTO, true, { mode: 'ai' })).toEqual({ ...AUTO, mode: 'ai' })
     expect(editorChoice(AUTO, false, { mode: 'template' })).toEqual(AUTO)
+  })
+})
+
+describe('designTint', () => {
+  const brand = { utama: '#123456', aksen: '#654321' }
+  it("fills a template in the picked palette, the brand's colours, or its own", () => {
+    expect(designTint({ ...AUTO, palette: 'biruKlasik' }, brand)).toEqual({ utama: '#3F72AF', aksen: '#DBE2EF' })
+    expect(designTint({ ...AUTO, palette: 'biruKlasik' }, null)).toEqual({ utama: '#3F72AF', aksen: '#DBE2EF' })
+    expect(designTint(AUTO, brand)).toBe(brand)
+    expect(designTint({ ...AUTO, original: true }, brand)).toBeNull()
   })
 })
 

@@ -61,7 +61,7 @@ import { PhotoPicker } from './photo-picker'
 import { brandedPreview, TemplateCover, TemplateStart } from './template-picker'
 import { startTemplateAction } from './template-actions'
 import { photoSlotIds } from '@/lib/template-photos'
-import { AUTO_TEMPLATE, chosenTemplate, DesignPanel, rememberTemplate, useEditorDesign, useLastTemplate } from './design-panel'
+import { AUTO_TEMPLATE, chosenTemplate, DesignPanel, designTint, rememberTemplate, useEditorDesign, useLastTemplate } from './design-panel'
 import { templateSet, type TemplateSet } from '@/content/templates'
 import { PlatformDialog, type ThreadsLink } from './platform-dialog'
 import { PostMockup, type SlideItem, type SlideView } from './post-mockup'
@@ -328,7 +328,7 @@ export function ContentEditor({
     ? templateSet(BOOST_TEMPLATE)!
     : chosenTemplate(choice, shape, idea?.title ?? draft.text, lastTemplate, hasAttachment)
   const template = pickTemplate(design)
-  const templateTint = design.original ? null : tint
+  const templateTint = designTint(design, tint)
   const owner = useMemo(() => ({ handle: account.username ?? '', brand: brandName, website: brandWebsite }), [account.username, brandName, brandWebsite])
   const templateBrand = useMemo(() => ({ tint: templateTint, owner }), [templateTint, owner])
 
@@ -705,6 +705,7 @@ export function ContentEditor({
       topic: text,
       slug: set.slug,
       original: design.original,
+      palette: design.palette,
       density,
       script: script?.script ?? null,
       pickedBy: design.slug === AUTO_TEMPLATE ? 'ai' : 'user',
@@ -783,6 +784,7 @@ export function ContentEditor({
           includeLogo,
           density,
           ideaId: idea?.id ?? null,
+          palette: design.palette,
           script: script?.script ?? null,
           attachment,
         }).catch(() => ({ error: FAILED }))

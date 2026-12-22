@@ -1393,7 +1393,8 @@
     "colors": {
       "title": "Colours",
       "brand": "Brand",
-      "template": "Template"
+      "template": "Template",
+      "presets": "Ready palettes"
     },
     "noColors": "Your brand has no colours yet, so templates keep their own.",
     "brandLink": "Open Brand",

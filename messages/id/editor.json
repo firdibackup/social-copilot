@@ -1393,7 +1393,8 @@
     "colors": {
       "title": "Warna",
       "brand": "Brand",
-      "template": "Template"
+      "template": "Template",
+      "presets": "Palet siap pakai"
     },
     "noColors": "Warna brand belum diisi, jadi template memakai warna aslinya.",
     "brandLink": "Buka Brand",
