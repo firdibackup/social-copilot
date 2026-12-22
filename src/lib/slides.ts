@@ -162,6 +162,22 @@ export async function findSlideAsset(
   return ids.find((id) => found.has(id)) ?? null
 }
 
+/** The finished image of the post's slide at `position` (0 is the cover), when it is still among the post's photos. */
+export async function findSlideAssetAt(userId: string, postId: string, position: number, assetIds: string[]): Promise<string | null> {
+  if (assetIds.length === 0) return null
+  const rows: { asset_id: string }[] = unwrap(
+    await db()
+      .from('post_slides')
+      .select('asset_id')
+      .eq('user_id', userId)
+      .eq('post_id', postId)
+      .eq('position', position)
+      .eq('status', 'ready')
+      .in('asset_id', assetIds),
+  )
+  return rows[0]?.asset_id ?? null
+}
+
 /** A slide the worker took: whose it is, its post's Instagram account, and how many times the worker has taken it. */
 export interface ClaimedSlide {
   lease: string
