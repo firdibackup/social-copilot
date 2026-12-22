@@ -25,6 +25,7 @@ import {
 } from '@/lib/onboarding-options'
 import { firstOpenStep, isAnswered, stepsFor, type WizardStep } from '@/lib/onboarding-steps'
 import { brandReadyAction, saveOnboardingAction } from './actions'
+import { LookStep } from './look-step'
 
 const FIELD =
   'block w-full rounded-xl border border-hairline bg-white px-4 py-3 text-base text-ink placeholder:text-ink-soft focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent'
@@ -145,6 +146,7 @@ export function Wizard({ initial, extras }: { initial: OnboardingAnswers; extras
               // A style alone answers it; a design may follow, so the step waits for Lanjut.
               <PackShowcase designStyle={answers.designStyle} templatePack={answers.templatePack} onChange={(choice) => setAnswers({ ...answers, ...choice })} />
             )}
+            {step === 'look' && <LookStep answers={answers} onChange={(patch) => setAnswers({ ...answers, ...patch })} />}
             {step === 'posts' && (
               <Choices label={title} options={POSTS_PER_WEEK_CHOICES} value={answers.postsPerWeek}
                 text={(count) => t('wizard.posts', { count })} onPick={(count) => choose('postsPerWeek', count)} />
@@ -183,6 +185,12 @@ export function Wizard({ initial, extras }: { initial: OnboardingAnswers; extras
               <div className="flex items-center gap-3">
                 {step === 'website' && (
                   <button type="button" onClick={() => advance({ ...answers, website: '' })} className={GHOST}>
+                    {t('wizard.skip')}
+                  </button>
+                )}
+                {/* Skipping keeps what the system chose: the colours from Instagram and the design style's fonts. */}
+                {step === 'look' && (
+                  <button type="button" onClick={() => advance({ ...answers, colors: [], headingFont: '', bodyFont: '' })} className={GHOST}>
                     {t('wizard.skip')}
                   </button>
                 )}
