@@ -7,6 +7,7 @@ import { loadAttachment, removeAttachment } from './attachments'
 import { aiTemplateCost } from './billing-options'
 import { getBillingCatalog } from './billing-catalog'
 import { getBrandKit } from './brand'
+import { postColors } from './brand-presets'
 import { getAppSettings, writerModel } from './app-settings'
 import { loadBoostSource, makeBoostCover, storeCover, type BoostCover } from './boost-job'
 import { addBadge, addSourceLine, badgeSpot, boostScriptText, markOpinion, pageFont, textCardPage } from './boost-layout'
@@ -257,7 +258,7 @@ export async function processTemplateJob(job: ContentJob): Promise<void> {
         cover = made
       })
     }
-    const tint = request.original ? null : brandTint(kit.colors ?? [])
+    const tint = request.original ? null : brandTint(postColors(request.palette, kit.colors ?? []))
     for (let start = 0; start < pictures.length; start += PHOTO_SLOTS) {
       await Promise.all(pictures.slice(start, start + PHOTO_SLOTS).map(draw => draw()))
       await watch.check()

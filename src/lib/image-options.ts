@@ -69,4 +69,6 @@ export interface ImageInput extends Slide {
   attachment: ImageAttachment | null
   /** Position in a carousel and the role the plan gave it, when there is one. */
   slide: { index: number; count: number; role: SlideRole | null } | null
+  /** A ready palette picked for the post in Buat (PALETTE_PRESETS id): it replaces the brand kit's colours. */
+  palette?: string | null
 }

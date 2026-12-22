@@ -12,6 +12,13 @@ describe('parseTemplateRequest', () => {
     expect(parseTemplateRequest({ slug: 'kabar-terkini', original: false })).toBeNull()
     expect(parseTemplateRequest(null)).toBeNull()
   })
+
+  it('keeps a known palette only for brand colours, and drops an unknown one', () => {
+    const base = { slug: 'kabar-terkini', aiPhotos: true }
+    expect(parseTemplateRequest({ ...base, original: false, palette: 'lavender' })).toEqual({ ...base, original: false, palette: 'lavender' })
+    expect(parseTemplateRequest({ ...base, original: true, palette: 'lavender' })).toEqual({ ...base, original: true })
+    expect(parseTemplateRequest({ ...base, original: false, palette: 'ungu' })).toEqual({ ...base, original: false })
+  })
 })
 
 describe('slotPhotoPrompt', () => {

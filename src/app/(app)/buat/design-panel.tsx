@@ -3,9 +3,10 @@
 import { useLocale, useTranslations } from 'next-intl'
 import { Check, Sparkles } from 'lucide-react'
 import Link from 'next/link'
-import { useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { useId, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { TEMPLATE_SETS, templateSet, type TemplateSet } from '@/content/templates'
-import { TEMPLATE_COLOR_ROLES, type BrandTint } from '@/lib/template-brand'
+import { PALETTE_PRESETS, palettePreset, presetColors } from '@/lib/brand-presets'
+import { brandTint, TEMPLATE_COLOR_ROLES, type BrandTint } from '@/lib/template-brand'
 import { ideaShape, isTemplateKind, SHAPE_SETS, shapeInKind, type IdeaShape, type TemplateKind } from '@/lib/template-pick'
 import { coverTakesPhoto } from '@/lib/template-photos'
 import { brandedPreview, KindFilter, kindNames, TemplateThumb } from './template-picker'
@@ -22,8 +23,10 @@ export interface DesignChoice {
   slug: string
   /** Only templates of this kind, also for AUTO_TEMPLATE; null for every kind. */
   kind: TemplateKind | null
-  /** Keep the set's own colours instead of the brand's. */
+  /** Keep the set's own colours instead of the brand's (Template mode only). */
   original: boolean
+  /** A ready palette (PALETTE_PRESETS id) for this content instead of the brand's colours; null for the brand's. */
+  palette: string | null
 }
 
 const CHOICE_KEY = 'carousely:desain'
@@ -59,9 +62,12 @@ function parseChoice(raw: string | null): DesignChoice {
   try {
     const value = JSON.parse(raw ?? 'null')
     const slug = typeof value?.slug === 'string' && (value.slug === AUTO_TEMPLATE || templateSet(value.slug)) ? value.slug : AUTO_TEMPLATE
-    return { mode: value?.mode === 'ai' ? 'ai' : 'template', slug, kind: isTemplateKind(value?.kind) ? value.kind : null, original: value?.original === true }
+    return {
+      mode: value?.mode === 'ai' ? 'ai' : 'template', slug, kind: isTemplateKind(value?.kind) ? value.kind : null,
+      original: value?.original === true, palette: palettePreset(value?.palette)?.id ?? null,
+    }
   } catch {
-    return { mode: 'template', slug: AUTO_TEMPLATE, kind: null, original: false }
+    return { mode: 'template', slug: AUTO_TEMPLATE, kind: null, original: false, palette: null }
   }
 }
 
@@ -93,6 +99,13 @@ export function useEditorDesign(boostId: string | undefined): [DesignChoice, (pa
 }
 export const editorChoice = (stored: DesignChoice, boost: boolean, changed: Partial<DesignChoice> = {}): DesignChoice =>
   boost ? { ...stored, mode: 'template', slug: AUTO_TEMPLATE, kind: null, ...changed } : { ...stored, mode: 'ai', ...changed }
+
+/** The colours a template is filled in: its own, the picked palette's, or the brand's (null without brand colours). */
+export function designTint(choice: DesignChoice, tint: BrandTint | null): BrandTint | null {
+  if (choice.original) return null
+  const preset = palettePreset(choice.palette)
+  return preset ? brandTint(presetColors(preset)) : tint
+}
 
 /** Picking a kind keeps a chosen set of that kind; any other gives way to Biar AI pilih within the kind. */
 export const kindPatch = (choice: DesignChoice, kind: TemplateKind | null): Partial<DesignChoice> =>
@@ -136,15 +149,21 @@ export function DesignPanel({ choice, onChange, tint, owner, suggested, acuan, d
 }) {
   const t = useTranslations('editor.design')
   const tk = useTranslations('editor.templates.kinds')
+  const tp = useTranslations('brand.palettes')
   const locale = useLocale() === 'en' ? 'en' : 'id'
-  const shown = choice.original ? null : tint
-  // Without brand colours every template already keeps its own.
-  const colors = shown ? 'brand' : 'template'
+  const colorsId = useId()
+  const template = choice.mode === 'template'
+  const shown = designTint(choice, tint)
+  // A template keeps its own colours when asked to and, in Template mode, when the brand has none.
+  const own = template && (choice.original || (!choice.palette && !tint))
+  const palette = own ? null : choice.palette
   const roles = TEMPLATE_COLOR_ROLES[choice.slug === AUTO_TEMPLATE ? suggested.slug : choice.slug]
-  const swatches = {
-    brand: tint ? [tint.utama, tint.aksen] : [],
-    template: [roles?.utama[0], roles?.aksen[0]].filter((hex) => hex !== undefined),
-  }
+  const sources: { key: 'brand' | 'template'; checked: boolean; swatches: string[]; patch: Partial<DesignChoice>; off: boolean }[] = [
+    { key: 'brand' as const, checked: !own && !palette, swatches: tint ? [tint.utama, tint.aksen] : [], patch: { original: false, palette: null }, off: template && !tint },
+    ...(template
+      ? [{ key: 'template' as const, checked: own, swatches: [roles?.utama[0], roles?.aksen[0]].filter((hex) => hex !== undefined), patch: { original: true, palette: null }, off: false }]
+      : []),
+  ]
   return (
     <div className="min-w-0 space-y-4">
       <h2 className="text-sm font-semibold text-ink">{t('title')}</h2>
@@ -167,45 +186,69 @@ export function DesignPanel({ choice, onChange, tint, owner, suggested, acuan, d
         ))}
       </div>
 
+      <div className="space-y-2">
+        <p id={colorsId} className="text-xs font-semibold text-ink">{t('colors.title')}</p>
+        <div role="radiogroup" aria-labelledby={colorsId} className="space-y-2">
+          <div className={`grid gap-1 rounded-xl bg-zinc-100 p-1 ${template ? 'grid-cols-2' : 'grid-cols-1'}`}>
+            {sources.map((source) => (
+              <button
+                key={source.key}
+                type="button"
+                role="radio"
+                aria-checked={source.checked}
+                disabled={disabled || source.off}
+                onClick={() => onChange(source.patch)}
+                className={`flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-2 text-[13px] font-semibold transition-colors disabled:cursor-not-allowed ${
+                  source.checked ? 'bg-white text-ink shadow-[0_1px_3px_-1px_rgba(0,0,0,0.15)]' : 'text-ink-muted enabled:hover:bg-white/60'
+                }`}
+              >
+                {source.swatches.length > 0 && (
+                  <span className="flex shrink-0 -space-x-1" aria-hidden="true">
+                    {source.swatches.map((hex, index) => (
+                      <span key={index} className="size-3.5 rounded-full ring-1 ring-black/10" style={{ background: hex }} />
+                    ))}
+                  </span>
+                )}
+                {t(`colors.${source.key}`)}
+              </button>
+            ))}
+          </div>
+          <p className="pt-1 text-[11px] font-medium text-ink-muted">{t('colors.presets')}</p>
+          <div className="grid grid-cols-4 gap-x-2 gap-y-2.5">
+            {PALETTE_PRESETS.map((preset) => (
+              <button
+                key={preset.id}
+                type="button"
+                role="radio"
+                aria-checked={palette === preset.id}
+                disabled={disabled}
+                onClick={() => onChange({ original: false, palette: preset.id })}
+                className="group min-w-0 text-left disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                <span className={`${RING(palette === preset.id)} flex h-7 overflow-hidden`} aria-hidden="true">
+                  {presetColors(preset).map((color) => (
+                    <span key={color.role} className="flex-1" style={{ background: color.hex }} />
+                  ))}
+                </span>
+                <span className={`mt-1 block truncate text-[10px] leading-tight ${palette === preset.id ? 'font-semibold text-ink' : 'text-ink-muted'}`}>{tp(preset.id)}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+        {template && !tint && (
+          <p className="text-xs leading-relaxed text-ink-muted">
+            {t('noColors')}{' '}
+            <Link href="/brand" className="font-medium text-accent underline underline-offset-2">
+              {t('brandLink')}
+            </Link>
+          </p>
+        )}
+      </div>
+
       {choice.mode === 'ai' ? (
         acuan
       ) : (
         <>
-          <div className="space-y-2">
-            <p className="text-xs font-semibold text-ink">{t('colors.title')}</p>
-            <div role="radiogroup" aria-label={t('colors.title')} className="grid grid-cols-2 gap-1 rounded-xl bg-zinc-100 p-1">
-              {(['brand', 'template'] as const).map((source) => (
-                <button
-                  key={source}
-                  type="button"
-                  role="radio"
-                  aria-checked={colors === source}
-                  disabled={disabled || (source === 'brand' && !tint)}
-                  onClick={() => onChange({ original: source === 'template' })}
-                  className={`flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-2 text-[13px] font-semibold transition-colors disabled:cursor-not-allowed ${
-                    colors === source ? 'bg-white text-ink shadow-[0_1px_3px_-1px_rgba(0,0,0,0.15)]' : 'text-ink-muted enabled:hover:bg-white/60'
-                  }`}
-                >
-                  {swatches[source].length > 0 && (
-                    <span className="flex shrink-0 -space-x-1" aria-hidden="true">
-                      {swatches[source].map((hex, index) => (
-                        <span key={index} className="size-3.5 rounded-full ring-1 ring-black/10" style={{ background: hex }} />
-                      ))}
-                    </span>
-                  )}
-                  {t(`colors.${source}`)}
-                </button>
-              ))}
-            </div>
-            {!tint && (
-              <p className="text-xs leading-relaxed text-ink-muted">
-                {t('noColors')}{' '}
-                <Link href="/brand" className="font-medium text-accent underline underline-offset-2">
-                  {t('brandLink')}
-                </Link>
-              </p>
-            )}
-          </div>
           <div className="space-y-2">
             <p className="text-xs font-semibold text-ink">{t('pick')}</p>
             <KindFilter value={choice.kind} onChange={(kind) => onChange(kindPatch(choice, kind))} disabled={disabled} />

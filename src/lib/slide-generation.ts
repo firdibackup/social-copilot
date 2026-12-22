@@ -4,6 +4,7 @@ import { imageModel } from './app-settings'
 import { createAsset, deleteAsset, loadAssetBytes } from './assets'
 import { loadLogoStamp } from './brand'
 import type { SlideRole } from './brand-options'
+import { postPalette } from './content-jobs'
 import { describeError } from './errors'
 import { GenerationCancelled, slideAttemptActive, watchGeneration } from './generation-cancellation'
 import { drawImage, imageErrorMessage, imageLog, type DrawnImage } from './image-ai'
@@ -104,7 +105,9 @@ export async function processSlide({ userId, accountId, attemptCount, slide, lea
       'content_slide',
       { postId: slide.postId, position: slide.position, headline: slide.headline, scene: slide.scene },
       async () => {
-        const [post, unfinished] = await Promise.all([getPost(userId, slide.postId), listUnfinishedSlides(userId, slide.postId)])
+        const [post, unfinished, palette] = await Promise.all([
+          getPost(userId, slide.postId), listUnfinishedSlides(userId, slide.postId), postPalette(userId, slide.postId),
+        ])
         if (!post) throw new SlideError('Post tidak ditemukan.')
         await watch!.check()
         const count = post.media.length + unfinished.length
@@ -121,6 +124,7 @@ export async function processSlide({ userId, accountId, attemptCount, slide, lea
           edit: null,
           attachment: slide.attachmentPath ? { path: slide.attachmentPath, note: slide.attachmentNote } : null,
           slide: count > 1 ? { index: Math.min(slide.position + 1, count), count, role: slide.role } : null,
+          palette,
         }, watch!.signal)
         await watch!.check()
         assetId = await storeSlideImage(userId, accountId, drawn, slide.format, slide.includeLogo)

@@ -123,6 +123,8 @@ const clip = (text: string, max: number) => (text.length <= max ? text : `${text
  */
 export async function startTemplateAction(input: {
   requestKey: unknown; ideaId: unknown; topic: unknown; slug: unknown; original: unknown; density: unknown; script: unknown
+  /** A ready palette for this post instead of the brand's colours; null for the brand's. */
+  palette?: unknown
   /** For the analytics: "Biar AI pilih" or the owner's own pick, and the credits the button showed. */
   pickedBy?: unknown; creditsShown?: unknown
   /** The composer's image (a data URL): the photo of the template's cover. */
@@ -131,7 +133,7 @@ export async function startTemplateAction(input: {
   const t = await getTranslations('editor.templates')
   const locale = await getLocale()
   const { userId, accountId } = await requireAccount()
-  const template = parseTemplateRequest({ slug: input.slug, original: input.original, aiPhotos: true,
+  const template = parseTemplateRequest({ slug: input.slug, original: input.original, aiPhotos: true, palette: input.palette,
     pickedBy: input.pickedBy, creditsShown: input.creditsShown })
   if (!isUuid(input.requestKey) || !template || (input.ideaId !== null && !isUuid(input.ideaId))) return { error: t('fillMissing') }
   const requestKey = input.requestKey

@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import en from '../../messages/en/onboarding.json'
 import id from '../../messages/id/onboarding.json'
+import enBrand from '../../messages/en/brand.json'
+import idBrand from '../../messages/id/brand.json'
 import { readColors } from './brand-options'
-import { FONT_PAIRS, PALETTE_PRESETS, presetColors, presetOf } from './brand-presets'
+import { FONT_PAIRS, PALETTE_PRESETS, postColors, presetColors, presetOf } from './brand-presets'
 import { isCuratedFont } from './design-styles'
 import { contrastRatio } from './template-brand'
 
@@ -14,8 +16,8 @@ describe('PALETTE_PRESETS', () => {
     expect(contrastRatio(teks, latar)).toBeGreaterThanOrEqual(7)
     expect(contrastRatio(utama, latar)).toBeGreaterThanOrEqual(2.5)
     expect(new Set(colors.map((color) => color.hex)).size).toBe(colors.length)
-    expect(id.flow.look.palettes).toHaveProperty(preset.id)
-    expect(en.flow.look.palettes).toHaveProperty(preset.id)
+    expect(idBrand.palettes).toHaveProperty(preset.id)
+    expect(enBrand.palettes).toHaveProperty(preset.id)
   })
 
   it('recognises a preset from kit colours in any order, and nothing else', () => {
@@ -23,6 +25,13 @@ describe('PALETTE_PRESETS', () => {
     expect(presetOf([...presetColors(first)].reverse())?.id).toBe(first.id)
     expect(presetOf([{ hex: '#3f72af', role: 'utama' }])).toBeUndefined()
     expect(presetOf([])).toBeUndefined()
+  })
+
+  it('gives a post its picked palette, else the kit colours', () => {
+    const kit = [{ hex: '#123456', role: 'utama' as const }]
+    expect(postColors('biruKlasik', kit)).toEqual(presetColors(PALETTE_PRESETS[0]))
+    expect(postColors(undefined, kit)).toBe(kit)
+    expect(postColors('bukanPalet', kit)).toBe(kit)
   })
 })
 

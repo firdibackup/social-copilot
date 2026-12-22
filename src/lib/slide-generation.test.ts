@@ -10,6 +10,7 @@ import { loadLogoStamp } from './brand'
 import { stampLogo } from './logo-stamp'
 import { toSlideJpeg } from './slide-image'
 import { getPost } from './posts'
+import { postPalette } from './content-jobs'
 import { attachSlide, listUnfinishedSlides } from './slides'
 
 vi.mock('./ai', () => ({ runLogged: vi.fn(), aiErrorMessage: () => 'AI gagal.' }))
@@ -21,6 +22,7 @@ vi.mock('./image-ai', () => ({
   imageErrorMessage: (error: unknown) => (error instanceof Error ? error.message : 'gagal'),
 }))
 vi.mock('./posts', () => ({ getPost: vi.fn() }))
+vi.mock('./content-jobs', () => ({ postPalette: vi.fn(async () => undefined) }))
 vi.mock('./brand', () => ({ loadLogoStamp: vi.fn() }))
 vi.mock('./logo-stamp', () => ({ stampLogo: vi.fn() }))
 vi.mock('./generation-cancellation', async (original) => ({ ...(await original<typeof import('./generation-cancellation')>()), slideAttemptActive: vi.fn() }))
@@ -151,6 +153,20 @@ describe('processSlide', () => {
     })
     await processSlide({ ...claimed(1), accountId: 'ig-queued' })
     expect(vi.mocked(drawImage).mock.calls[0].slice(0, 2)).toEqual(['user-1', 'ig-queued'])
+  })
+
+  it('draws in the palette the owner picked for the post', async () => {
+    vi.mocked(runLogged).mockImplementation(async (_user, _task, _input, ask) => ask())
+    vi.mocked(getPost).mockResolvedValue({ media: [] } as never)
+    vi.mocked(listUnfinishedSlides).mockResolvedValue([claimed(1).slide])
+    vi.mocked(postPalette).mockResolvedValueOnce('hijauSage')
+    vi.mocked(drawImage).mockReset().mockImplementation(async () => {
+      vi.mocked(slideAttemptActive).mockResolvedValue(false)
+      return { bytes: new Uint8Array(), prompt: '', sent: [], skipped: [] } as never
+    })
+    await processSlide(claimed(1))
+    expect(vi.mocked(postPalette)).toHaveBeenCalledWith('user-1', claimed(1).slide.postId)
+    expect(vi.mocked(drawImage).mock.calls[0][2].palette).toBe('hijauSage')
   })
 
   it('does not classify explicit cancellation as a transient provider failure', () => {

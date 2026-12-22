@@ -71,5 +71,5 @@ async function WizardLoader({ searchParams }: { searchParams: Promise<SearchPara
       </main>
     )
   }
-  return <IntlMessages namespaces={['common', 'onboarding']}><Wizard initial={answers} extras={extras} /></IntlMessages>
+  return <IntlMessages namespaces={['common', 'onboarding', 'brand.palettes']}><Wizard initial={answers} extras={extras} /></IntlMessages>
 }

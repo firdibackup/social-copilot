@@ -1,4 +1,4 @@
-/** Ready palettes and font pairs the onboarding offers beside the colours read from Instagram. Pure. */
+/** Ready palettes and font pairs the onboarding offers beside the colours read from Instagram (Buat offers the palettes too). Pure. */
 import type { BrandColor, ColorRole } from './brand-options'
 import type { CuratedFontName } from './design-styles'
 
@@ -10,7 +10,7 @@ export interface PalettePreset {
 /**
  * Popular palettes of Color Hunt (colorhunt.co, sorted by likes, read 2026-12-22), the four colours of each given a
  * role by hand: the light one is Latar (the darkest for the two dark ones), a dark one Teks (#111111 or white when
- * the palette has none that reads), the colour it is known for Utama. Names are in onboarding.json (flow.look.palettes).
+ * the palette has none that reads), the colour it is known for Utama. Names are in brand.json (palettes), shared by the onboarding and Buat.
  */
 export const PALETTE_PRESETS = [
   { id: 'biruKlasik', colors: { utama: '#3f72af', sekunder: '#dbe2ef', latar: '#f9f7f7', teks: '#112d4e' } },
@@ -36,6 +36,15 @@ const ROLE_ORDER: readonly ColorRole[] = ['utama', 'sekunder', 'aksen', 'latar',
 /** A preset as brand kit colours, in role order. */
 export const presetColors = (preset: PalettePreset): BrandColor[] =>
   ROLE_ORDER.flatMap((role) => (preset.colors[role] ? [{ hex: preset.colors[role], role }] : []))
+
+/** The preset with this id; anything else (an old or forged id) is none. */
+export const palettePreset = (id: unknown): PalettePreset | undefined => PALETTE_PRESETS.find((preset) => preset.id === id)
+
+/** A post's colours: the palette picked for it in Buat, else the brand kit's. */
+export function postColors(palette: string | null | undefined, kit: readonly BrandColor[]): readonly BrandColor[] {
+  const preset = palettePreset(palette)
+  return preset ? presetColors(preset) : kit
+}
 
 /** The preset these colours are, if any. */
 export function presetOf(colors: readonly BrandColor[]): (typeof PALETTE_PRESETS)[number] | undefined {
