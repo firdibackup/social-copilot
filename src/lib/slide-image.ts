@@ -7,6 +7,8 @@ const JPEG_QUALITY = 90
 /** Slides sent back to 9Router as references: small enough that another slide, a brand reference and the logo fit 1 MB. */
 const REFERENCE_WIDTH = 640
 const REFERENCE_QUALITY = 80
+const SYSTEM_EDGE = 768
+const SYSTEM_QUALITY = 72
 const WEBSITE_QUALITY = 85
 const PHOTO_MAX_EDGE = 1600
 /** Above any photo the app takes; a small file declaring huge dimensions would otherwise be decoded in full. */
@@ -124,6 +126,20 @@ export async function toPhotoJpeg(bytes: Uint8Array): Promise<SlideImage> {
 }
 
 /** A small JPEG data URL of a stored slide, for 9Router to keep its look in another image. */
+/**
+ * A design image for template mode (SPEK-TEMPLATE-SISTEM §7): 768 px on its long side at quality 72, so three
+ * template slides, the cover and the slide before fit one request with room to spare.
+ */
+export async function toSystemDataUrl(bytes: Uint8Array): Promise<string> {
+  try {
+    const data = await sharp(bytes, { limitInputPixels: MAX_INPUT_PIXELS }).autoOrient()
+      .resize(SYSTEM_EDGE, SYSTEM_EDGE, { fit: 'inside', withoutEnlargement: true }).jpeg({ quality: SYSTEM_QUALITY }).toBuffer()
+    return `data:image/jpeg;base64,${data.toString('base64')}`
+  } catch (error) {
+    throw new SlideImageError(error instanceof Error ? error.message : 'Gambar tidak bisa dibaca')
+  }
+}
+
 export async function toReferenceDataUrl(bytes: Uint8Array, maxWidth = REFERENCE_WIDTH): Promise<string> {
   try {
     const metadata = await sharp(bytes, { limitInputPixels: MAX_INPUT_PIXELS }).metadata()
