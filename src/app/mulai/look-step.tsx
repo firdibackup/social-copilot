@@ -23,6 +23,7 @@ type LookAnswers = Pick<OnboardingAnswers, 'colors' | 'headingFont' | 'bodyFont'
  */
 export function LookStep({ answers, onChange }: { answers: OnboardingAnswers; onChange: (patch: Partial<LookAnswers>) => void }) {
   const t = useTranslations('onboarding.flow.look')
+  const tp = useTranslations('brand.palettes')
   const auto = useInstagramColors()
   const style = designStyleOf(answers.designStyle)
   const styleFonts = { heading: style?.headingFont ?? DEFAULT_HEADING_FONT, body: style?.bodyFont ?? DEFAULT_BODY_FONT }
@@ -48,7 +49,7 @@ export function LookStep({ answers, onChange }: { answers: OnboardingAnswers; on
           {PALETTE_PRESETS.map((preset) => (
             <Option key={preset.id} selected={picked?.id === preset.id} onSelect={() => onChange({ colors: presetColors(preset) })}>
               <Swatches colors={presetColors(preset)} />
-              <span className="text-sm font-medium text-ink">{t(`palettes.${preset.id}`)}</span>
+              <span className="text-sm font-medium text-ink">{tp(preset.id)}</span>
             </Option>
           ))}
         </div>
