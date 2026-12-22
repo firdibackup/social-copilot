@@ -200,6 +200,12 @@ describe('colorsFromPalettes', () => {
     expect(roles([['#ffffff', '#1f6feb', '#111111'], ['#ffffff', '#e11d48', '#111111'], ['#ffffff', '#e11d48']]).utama).toBe('#e11d48')
   })
 
+  // A logo on a coloured square used to give that colour to Latar and leave Utama empty.
+  it('keeps a logo that is mostly one colour as the main colour, not the background', () => {
+    expect(roles([['#f36b1d', '#fdfdfd', '#040404', '#a7a8a8', '#d8d9d9']])).toMatchObject({ utama: '#f36b1d', latar: '#fdfdfd', teks: '#040404' })
+    expect(roles([['#c7252d']])).toEqual({ utama: '#c7252d', latar: '#ffffff', teks: '#111111' })
+  })
+
   it('returns nothing without palettes', () => {
     expect(colorsFromPalettes([])).toEqual([])
   })

@@ -203,7 +203,7 @@ const sameColour = (a: string, b: string) => {
 
 /**
  * Brand colours from the palettes of the covers and the logo (each most common first). Roles go by what a colour
- * is, not by its rank: the colour the images share most is the background (Latar), the clearest readable one on it
+ * is, not by its rank: the neutral the images share most is the background (Latar; white without one), the clearest readable one on it
  * the text (Teks), and the brand colours proper (Utama, Sekunder, Aksen) are the coloured ones, never white or grey,
  * because ranking alone made Utama white in about a third of the kits (owner, 2026-12-22) and templates then
  * recoloured their signature colour to white. A brand with no coloured swatch gets one neutral Utama that shows on
@@ -223,12 +223,13 @@ export function colorsFromPalettes(palettes: string[][]): BrandColor[] {
   }
   if (swatches.length === 0) return []
   const byScore = [...swatches].sort((a, b) => b.score - a.score)
-  const latar = byScore[0].hex
-  const rest = byScore.slice(1)
-  const readable = rest
-    .filter((swatch) => contrastRatio(swatch.hex, latar) >= TEXT_CONTRAST)
-    .sort((a, b) => Number(chroma(a.hex) >= NEUTRAL_CHROMA) - Number(chroma(b.hex) >= NEUTRAL_CHROMA) || b.score - a.score)
-  const teks = readable[0]?.hex ?? (contrastRatio('#111111', latar) >= contrastRatio('#ffffff', latar) ? '#111111' : '#ffffff')
+  // A logo on a red square is mostly red: that red is the brand colour, so Latar is the most shared neutral.
+  const background = byScore.find((swatch) => chroma(swatch.hex) < NEUTRAL_CHROMA)
+  const latar = background?.hex ?? '#ffffff'
+  const rest = byScore.filter((swatch) => swatch !== background)
+  // Only a neutral is Teks: a brand colour there is lost to Utama and reads as a mistake in long text.
+  const readable = rest.find((swatch) => chroma(swatch.hex) < NEUTRAL_CHROMA && contrastRatio(swatch.hex, latar) >= TEXT_CONTRAST)
+  const teks = readable?.hex ?? (contrastRatio('#111111', latar) >= contrastRatio('#ffffff', latar) ? '#111111' : '#ffffff')
   const shows = (hex: string) => contrastRatio(hex, latar) >= TINT_CONTRAST
   // Stable sort: colours that stand out on the background lead, so a pale blue on white isn't Utama.
   const coloured = rest
