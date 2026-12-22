@@ -2,7 +2,7 @@ import sharp from 'sharp'
 import { randomFillSync } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import { TARGET_STORED_BYTES } from './image'
-import { SlideImageError, toReferenceDataUrl, toSlideJpeg, toWebsiteJpeg } from './slide-image'
+import { padToFormat, SlideImageError, toReferenceDataUrl, toSlideJpeg, toWebsiteJpeg } from './slide-image'
 
 const RED = { r: 255, g: 0, b: 0 }
 const BLUE = { r: 0, g: 0, b: 255 }
@@ -90,6 +90,29 @@ describe('toSlideJpeg', () => {
     ['no bytes, as base64 that decodes to nothing gives', new Uint8Array(Buffer.from('!!!!', 'base64'))],
   ])('throws a SlideImageError for %s', async (_label, bytes) => {
     await expect(toSlideJpeg(bytes, '4:5')).rejects.toBeInstanceOf(SlideImageError)
+  })
+})
+
+describe('padToFormat', () => {
+  it('fits a 3:4 image whole and fills the sides with its left edge colour', async () => {
+    // A 3:4 image: a beige background with a dark bar at its very top and bottom, which a centre crop would cut.
+    const beige = { r: 240, g: 230, b: 210 }
+    const bar = await sharp({ create: { width: 1092, height: 40, channels: 3, background: { r: 0, g: 0, b: 0 } } }).png().toBuffer()
+    const source = await sharp({ create: { width: 1092, height: 1440, channels: 3, background: beige } })
+      .composite([{ input: bar, left: 0, top: 0 }, { input: bar, left: 0, top: 1400 }])
+      .png().toBuffer()
+
+    const padded = await padToFormat(new Uint8Array(source), '4:5')
+
+    expect(await sharp(padded).metadata()).toMatchObject({ width: 1080, height: 1350 })
+    expect(await pixel(padded, 540, 5)).toEqual({ r: 0, g: 0, b: 0 })
+    expect(await pixel(padded, 540, 1345)).toEqual({ r: 0, g: 0, b: 0 })
+    // The side strips (the image is 1024 px wide at 1350 px high) take the edge colour, not black or white.
+    expect(await pixel(padded, 5, 5)).toEqual(beige)
+  })
+
+  it('throws a SlideImageError for bytes that are no image', async () => {
+    await expect(padToFormat(new Uint8Array(0), '4:5')).rejects.toBeInstanceOf(SlideImageError)
   })
 })
 

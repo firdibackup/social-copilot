@@ -58,6 +58,29 @@ export async function toSlideJpeg(bytes: Uint8Array, format: ImageFormat): Promi
   return { bytes: new Uint8Array(data), width: attempt.width, height: attempt.height }
 }
 
+/**
+ * The provider's image fitted whole into the format (pola slides): scaled down, never cropped, the sides filled with
+ * the colour of its left edge, so a 3:4 image keeps its top logo row and its bottom button and dots. The edge colour is
+ * the per-channel median of the pixels 2–7 px in from the left, between 35% and 62% of the height (SPEK-POLA-GPT.md).
+ * Returns a PNG, so the slide is compressed only once, afterwards.
+ */
+export async function padToFormat(bytes: Uint8Array, format: ImageFormat): Promise<Uint8Array> {
+  const { width, height } = IMAGE_FORMATS[format]
+  const upright = await encode(() => sharp(bytes).rotate().flatten({ background: '#ffffff' }).png({ compressionLevel: 1 }))
+  const { data, info } = await sharp(upright).raw().toBuffer({ resolveWithObject: true })
+  const channels: number[][] = [[], [], []]
+  for (let x = 2; x < Math.min(8, info.width); x += 1) {
+    for (let y = Math.floor((info.height * 35) / 100); y < Math.floor((info.height * 62) / 100); y += 10) {
+      const offset = (y * info.width + x) * info.channels
+      for (let channel = 0; channel < 3; channel += 1) channels[channel].push(data[offset + channel])
+    }
+  }
+  const [r, g, b] = channels.map((values) => values.sort((first, second) => first - second)[Math.floor(values.length / 2)] ?? 255)
+  return new Uint8Array(
+    await encode(() => sharp(upright).resize(width, height, { fit: 'contain', background: { r, g, b } }).png({ compressionLevel: 1 })),
+  )
+}
+
 export async function toWebsiteJpeg(bytes: Uint8Array): Promise<SlideImage> {
   try {
     const source = sharp(bytes, { limitInputPixels: MAX_INPUT_PIXELS })
