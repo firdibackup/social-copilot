@@ -461,5 +461,24 @@
     "biruSegar": "Biru Segar",
     "unguMalam": "Ungu Malam",
     "hijauBotol": "Hijau Botol"
+  },
+  "paletteLibrary": {
+    "more": "Lihat semua palet ({count})",
+    "title": "Pilih palet warna",
+    "hint": "{count} palet populer. Ketuk satu untuk memakainya.",
+    "close": "Tutup",
+    "filter": "Kelompok palet",
+    "name": "{group} {number}",
+    "groups": {
+      "semua": "Semua",
+      "pilihan": "Pilihan",
+      "lembut": "Lembut",
+      "berani": "Berani",
+      "alami": "Alami",
+      "profesional": "Profesional",
+      "ceria": "Ceria",
+      "elegan": "Elegan",
+      "gelap": "Gelap"
+    }
   }
 }
