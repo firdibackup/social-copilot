@@ -82,7 +82,7 @@ beforeEach(() => {
 })
 
 describe('syncNewAccount', () => {
-  it('fills the brand for free from the profile, the photo and the 3 newest posts', async () => {
+  it('fills the brand for free from the profile, the photo and the 5 newest posts', async () => {
     await syncNewAccount(USER, ACCOUNT)
 
     expect(analyzeProfile).toHaveBeenCalledWith(USER, expect.objectContaining({ website: null }), { cost: 0 })
@@ -91,7 +91,7 @@ describe('syncNewAccount', () => {
     expect(analyzeVisual).toHaveBeenCalledWith(USER, expect.any(Array), { cost: 0 })
     expect(updateBrandKit).toHaveBeenCalledWith(USER, ACCOUNT, expect.objectContaining({ name: 'Kopi', voice: 'santai' }))
     expect(setLogo).toHaveBeenCalledWith(USER, ACCOUNT, JPEG.bytes, 'image/jpeg')
-    expect(addReference).toHaveBeenCalledTimes(3)
+    expect(addReference).toHaveBeenCalledTimes(5)
     expect(vi.mocked(addReference).mock.calls[0][2]).toMatchObject({ source: 'instagram', sourceLabel: '@kopi' })
     expect(vi.mocked(addReference).mock.calls[0][2].images).toHaveLength(3)
   })
@@ -116,6 +116,16 @@ describe('syncNewAccount', () => {
     )
   })
 
+  it('keeps a palette picked in the onboarding while the posts were imported', async () => {
+    vi.mocked(getBrandFields)
+      .mockResolvedValueOnce({ ...EMPTY_BRAND })
+      .mockResolvedValue({ ...EMPTY_BRAND, colors: [{ hex: '#3f72af', role: 'utama' }] })
+
+    await syncNewAccount(USER, ACCOUNT)
+
+    expect(vi.mocked(updateBrandKit).mock.calls.some((call) => 'colors' in call[2])).toBe(false)
+  })
+
   it('saves the visual style and the descriptions, then clears the status', async () => {
     await syncNewAccount(USER, ACCOUNT)
 
@@ -130,7 +140,7 @@ describe('syncNewAccount', () => {
     await expect(syncNewAccount(USER, ACCOUNT)).resolves.toBeUndefined()
 
     expect(updateBrandKit).toHaveBeenCalledWith(USER, ACCOUNT, expect.objectContaining({ name: 'Kopi' }))
-    expect(addReference).toHaveBeenCalledTimes(3)
+    expect(addReference).toHaveBeenCalledTimes(5)
     expect(lastKitUpdate()).toEqual({ syncStatus: 'failed' })
   })
 
@@ -148,7 +158,7 @@ describe('syncNewAccount', () => {
     const patches = vi.mocked(updateBrandKit).mock.calls.map((call) => call[2])
     expect(patches).toContainEqual({ category: 'Kafe', description: 'Kopi enak', voice: 'santai' })
     expect(patches.some((patch) => 'name' in patch || 'colors' in patch || 'visualStyle' in patch)).toBe(false)
-    expect(addReference).toHaveBeenCalledTimes(3)
+    expect(addReference).toHaveBeenCalledTimes(5)
     expect(updateReference).toHaveBeenCalledWith(USER, 'ref-x', { description: 'Cover gelap' })
   })
 

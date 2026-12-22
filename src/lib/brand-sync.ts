@@ -22,7 +22,7 @@ import { ensureEditorialReference } from './editorial-reference'
 
 /** Posts read for the profile's captions; the newest IMPORTED of them become references. */
 const POSTS_READ = 12
-const IMPORTED = 3
+const IMPORTED = 5
 
 /** What a brand kit is filled from: the Instagram API after the login, or the username lookup before it. */
 interface FillSource {
@@ -41,7 +41,7 @@ interface SyncOptions {
 }
 
 /**
- * Fills a newly connected account's brand kit from Instagram: profile text, content strategy, logo, up to 3
+ * Fills a newly connected account's brand kit from Instagram: profile text, content strategy, logo, up to 5
  * reference groups, brand colours from their covers and the visual style. What the owner answered in the onboarding
  * is already in the kit and stays: only empty fields are filled. Free: the AI requests are logged at 0 credits. Each step that
  * fails is logged and the rest still run; the kit ends with sync_status null, or 'failed' when a step failed, so
@@ -139,7 +139,13 @@ async function fillBrandKit(
       if (palette && palette.length > 0) palettes.push(palette)
     }
     const colors = colorsFromPalettes(palettes)
-    if (colors.length > 0 && isEmpty('colors')) await step('warna', () => updateBrandKit(userId, accountId, { colors }))
+    if (colors.length > 0 && isEmpty('colors')) {
+      await step('warna', async () => {
+        // Read again: the importing takes a while, and a palette picked in the onboarding meanwhile wins.
+        if ((await getBrandFields(userId, accountId))?.colors.length) return
+        await updateBrandKit(userId, accountId, { colors })
+      })
+    }
 
     await step('gaya visual', async () => {
       const { references } = await loadVisualReferences(userId, accountId)
