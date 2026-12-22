@@ -524,8 +524,8 @@ export function variantFor(system: StoredSystem, innerIndex: number, templateIsi
       : 'headline and body across the top at full width, with the template\'s cards or shapes filling the lower part'
   }
   return picture
-    ? `split: headline and body on the left, about half the width, the headline at the template's full size wrapping to more lines, never condensed; two smaller ${picture}s stacked and slightly offset on the right`
-    : 'split: headline and body on the left, about half the width, the headline at the template\'s full size wrapping to more lines, never condensed; the template\'s shapes or cards on the right'
+    ? `headline across the full width at the top, as big as on the other slides; below it a split: body on the left, about half the width, and two smaller ${picture}s stacked and slightly offset on the right`
+    : 'headline across the full width at the top, as big as on the other slides; below it a split: body on the left, about half the width, and the template\'s shapes or cards on the right'
 }
 
 // ── Image prompts (§8) ──────────────────────────────────────────────────────────────────────────────────────────────
