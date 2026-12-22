@@ -178,6 +178,50 @@
       "title": "What design style do you want?",
       "hint": "It sets the fonts and layout of your content. The colours still follow your brand colours. You can change it any time on the Brand page."
     },
+    "look": {
+      "title": "Brand colours and fonts",
+      "hint": "Already filled in from your logo and your 5 newest Instagram posts. Want something else? Pick below. You can skip this and change it any time on the Brand page.",
+      "colors": "Colours",
+      "auto": "Automatic from Instagram",
+      "autoReading": "Reading your posts…",
+      "autoEmpty": "No colours from Instagram yet. If you skip, we use neutral colours.",
+      "presetsNote": "Popular palettes from Color Hunt",
+      "fonts": "Fonts",
+      "fontAuto": "Follow the design style",
+      "fontNote": "Fonts are used when AI designs a slide. Editable templates (Auto-fill design) keep their own fonts.",
+      "preview": "Sample slide",
+      "previewTitle": "Your content title",
+      "previewBody": "This is how your brand colours and fonts look on a slide.",
+      "previewButton": "Learn more",
+      "palettes": {
+        "biruKlasik": "Classic Blue",
+        "lavender": "Lavender",
+        "lautMalam": "Night Sea",
+        "toscaPink": "Teal Pink",
+        "merahMuda": "Rose",
+        "popCeria": "Bright Pop",
+        "abuModern": "Modern Grey",
+        "navyKrem": "Navy Cream",
+        "terakota": "Terracotta",
+        "merahBerani": "Bold Red",
+        "peachHangat": "Warm Peach",
+        "hijauSage": "Sage Green",
+        "oranyeCeria": "Bright Orange",
+        "biruSegar": "Fresh Blue",
+        "unguMalam": "Night Purple",
+        "hijauBotol": "Bottle Green"
+      },
+      "fontPairs": {
+        "modern": "Modern",
+        "korporat": "Corporate",
+        "elegan": "Elegant",
+        "tepercaya": "Trustworthy",
+        "lokal": "Local & current",
+        "ceria": "Playful",
+        "editorial": "Editorial",
+        "tech": "Tech"
+      }
+    },
     "posts": {
       "title": "How many posts a week?",
       "hint": "This becomes your schedule and content calendar. You can change it any time."

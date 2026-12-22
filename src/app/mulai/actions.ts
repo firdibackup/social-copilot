@@ -3,6 +3,7 @@
 import { getTranslations, getLocale } from 'next-intl/server'
 import { requireUser } from '@/lib/auth'
 import { getBrandKit } from '@/lib/brand'
+import type { BrandColor } from '@/lib/brand-options'
 import { getConnectedAccountId } from '@/lib/connection'
 import { describeError } from '@/lib/errors'
 import { logFunnel } from '@/lib/funnel'
@@ -39,6 +40,22 @@ export async function saveOnboardingAction(input: unknown, complete: unknown, st
   } catch (error) {
     console.error('[mulai] jawaban gagal disimpan:', describeError(error))
     return { error: t('saveFailed') }
+  }
+}
+
+/**
+ * The colours the Instagram login's brand fill gave the kit, for the colours and fonts step, and whether that fill is
+ * still running (the step asks again until it is not).
+ */
+export async function brandColorsAction(): Promise<{ colors: BrandColor[]; reading: boolean }> {
+  const userId = await requireUser()
+  try {
+    const accountId = await getConnectedAccountId(userId)
+    if (!accountId) return { colors: [], reading: false }
+    const kit = await getBrandKit(userId, accountId)
+    return { colors: kit.colors, reading: kit.syncStatus === 'running' }
+  } catch {
+    return { colors: [], reading: false }
   }
 }
 

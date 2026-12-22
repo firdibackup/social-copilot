@@ -675,6 +675,7 @@
       "website": "Website",
       "language": "Caption language",
       "style": "Design style",
+      "look": "Colours & fonts",
       "posts": "Posts a week",
       "frequency": "Posts last month",
       "handler": "Who runs it",
