@@ -137,6 +137,15 @@ describe('buildContentMessages', () => {
     expect(system.content).toContain('jangan pakai singkatan seperti "yg", "dgn"')
   })
 
+  it('asks for concrete screen content and no forced big photo on text-heavy slides', () => {
+    for (const count of [1, 3]) {
+      const [system] = buildContentMessages('Tips toko online', count, null)
+
+      expect(system.content).toContain('bukan layar kosong atau garis abu-abu')
+      expect(system.content).toContain('jangan memaksakan foto besar')
+    }
+  })
+
   it('shows the planner an attached image and asks what each slide does with it', () => {
     const user = buildContentMessages('Layout ikuti gambar ini', 3, null, 'story', [], 'data:image/jpeg;base64,AQI=')[1].content
 

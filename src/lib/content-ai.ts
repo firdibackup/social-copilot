@@ -65,11 +65,19 @@ const SINGLE_SLIDE_RULES = [
   '- scene: visual dan tata letaknya, bukan teks yang tampil. Kalau topik memuat arahan gaya visual atau susunan desain (warna latar, warna judul dan kotak, font, kolom, ukuran huruf, jarak baris, ikon, kata yang ditebalkan atau diberi warna), tulis ulang SEMUA arahan itu di scene dengan lengkap dan spesifik. Kalau tidak ada, cukup 1–2 kalimat tentang subjek, komposisi, dan suasana.',
 ]
 
+/**
+ * Owner, 2026-12-22: phones and websites came out as grey bars, and long inner slides got a big photo forced in
+ * beside the text.
+ */
+const SCENE_DETAIL_RULE =
+  '- Kalau scene menampilkan layar HP, laptop, website, aplikasi, dokumen, papan, atau grafik, tulis isinya secara konkret sesuai topik (mis. halaman toko online dengan foto produk, harga, dan tombol Beli), bukan layar kosong atau garis abu-abu. Untuk slide yang teksnya panjang, cukup visual kecil atau elemen grafis; jangan memaksakan foto besar.'
+
 const SINGLE_SYSTEM = [
   'Kamu perancang konten Instagram untuk satu akun bisnis atau kreator di Indonesia: kamu menulis caption dan merancang gambar post-nya sekaligus.',
   'Aturan:',
   ...CAPTION_RULES,
   ...SINGLE_SLIDE_RULES,
+  SCENE_DETAIL_RULE,
   JSON_ONLY,
 ].join('\n')
 
@@ -83,6 +91,7 @@ const CONTENT_SYSTEM = [
   ...CAPTION_RULES,
   ...SLIDE_RULES,
   SAME_SUBJECT_RULE,
+  SCENE_DETAIL_RULE,
   JSON_ONLY,
 ].join('\n')
 
