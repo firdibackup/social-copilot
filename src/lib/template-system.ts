@@ -1,0 +1,548 @@
+import type { BrandColor, SlideRole } from './brand-options'
+import { contrast, mix } from './pola-gpt'
+
+/**
+ * Template mode as one design system (Shared/carousely/tuning-final/spek/SPEK-TEMPLATE-SISTEM.md and SPEK-KERANGKA.md):
+ * the cover, inner slide and CTA of a template are read together once, the text is written per slot with limits the
+ * code checks, and every slide is drawn from all three template images plus the slides already made. Pure: the model
+ * calls are in template-sets.ts and template-writer.ts.
+ */
+
+export type BackgroundKind = 'duotone_photo' | 'photo' | 'flat' | 'paper' | 'gradient'
+export type LetterCase = 'upper' | 'title' | 'sentence'
+export type ImageryKind = 'photo' | 'illustration' | 'none'
+export type CtaAction = 'pill_button' | 'text_line' | 'none'
+/** A text block's role as the template reader names it. */
+export type TemplateSlotRole = 'kicker' | 'accent' | 'headline' | 'title' | 'sub' | 'card_title' | 'card_body' | 'body' | 'button' | 'label'
+/** A slot as the writer fills it (SPEK-KERANGKA §11). */
+export type SlotKey = 'kicker' | 'aksen' | 'judul' | 'subjudul' | 'isi' | 'tombol'
+
+export interface TypeLook {
+  look: string
+  case: LetterCase
+}
+
+/** What the image prompts need of a template, stored with every slide (see composeSlots). */
+export interface StoredSystem {
+  /** The {SYSTEM} sentence: how to rebuild the design on a new slide. */
+  summary: string
+  background: { kind: BackgroundKind; tint: string | null }
+  palette: { background: string | null; ink: string | null; accent: string | null }
+  type: { headline: TypeLook; body: TypeLook; accent: TypeLook | null }
+  imagery: ImageryKind
+  /** The closing slide's own components, in a few words ({CTA_PARTS}). */
+  ctaParts: string
+  ctaAction: CtaAction
+  /** The template shows a small logo or brand-name box. */
+  label: boolean
+}
+
+export interface TemplateSystem extends StoredSystem {
+  slots: Record<SlideRole, { role: TemplateSlotRole; words: number }[]>
+}
+
+const ROLES: SlideRole[] = ['cover', 'isi', 'cta']
+const SLOT_ROLES: TemplateSlotRole[] = ['kicker', 'accent', 'headline', 'title', 'sub', 'card_title', 'card_body', 'body', 'button', 'label']
+const KINDS: BackgroundKind[] = ['duotone_photo', 'photo', 'flat', 'paper', 'gradient']
+
+/** The JSON shape the reader answers in ({SCHEMA} of tpl:baca, with the fields the prompts need). */
+export const SYSTEM_SCHEMA = JSON.stringify({
+  background: { kind: 'duotone_photo|photo|flat|paper|gradient', tint: '#hex', note: '' },
+  motifs: [''],
+  components: [{ name: '', look: '', on: ['cover|isi|cta'] }],
+  type: {
+    headline: { look: '', case: 'upper|title|sentence', lines: 2, align: 'left' },
+    body: { look: '', case: 'upper|title|sentence', align: 'left' },
+    accent: { look: '', case: 'upper|title|sentence' },
+  },
+  imagery: { kind: 'photo|illustration|none', people: false, note: '' },
+  palette: { background: '#hex', ink: '#hex', accent: '#hex' },
+  slots: { cover: [{ role: 'headline', words: 3 }], isi: [{ role: 'title', words: 3 }], cta: [{ role: 'headline', words: 3 }] },
+  cta_action: 'pill_button|text_line|none',
+  cta_parts: '',
+  label: false,
+  summary: '',
+})
+
+const READ_LINES = [
+  'background: what fills the canvas behind everything (duotone_photo, photo, flat, paper, gradient) and its tint colour as hex.',
+  'motifs: decorative elements that repeat (dot patterns, dashed lines, shapes, textures), with where they sit.',
+  'components: every reusable part (photo frames with their shape, stroke and radius; cards; circles; bars; arrows; pill buttons; icons; illustrations) and which slides use it.',
+  'type: for each text role, the look of the typeface (serif or sans, weight, width), letter case, number of lines and alignment. Do not name fonts.',
+  'imagery: photo, illustration or none; what is shown and how it is cropped.',
+  'slots: for each slide, each text block in reading order with its role (kicker, accent, headline, title, sub, card_title, card_body, body, button, label) and how many words it holds now.',
+  'cta_action: pill_button, text_line or none.',
+  'cta_parts: the closing slide\'s own components in a few words (for example "a huge diagonal arrow and a white pill button").',
+  'label: true when the slides carry a small logo or brand-name box.',
+  'summary: one paragraph of 60 to 120 words that tells an image model how to rebuild this design system on new slides: the background layer, the motifs and where they sit, every component with its stroke, radius and fill, the type of each text role, how illustrations are drawn (outline weight, fill, texture, exactly as they are: for example "bold black outlines with flat fills" or "soft watercolour") and how photos are treated and cropped.',
+  'Do not describe the template\'s words, brand or logo.',
+]
+
+/** tpl:baca for the template images in order, with the reader's extra fields (summary, cta_parts, label). */
+export function readPrompt(roles: (SlideRole | 'single')[]): string {
+  const names = roles.map((_, index) => `image${index + 1}`)
+  const opening = roles.length === 1
+    ? `${names[0]} is one slide of an Instagram design. Read it as the design system of a whole carousel and answer only with JSON in this shape: ${SYSTEM_SCHEMA}.\nFor slots, the slide shown is the cover; give the inner and closing slides the text blocks a carousel in this design would need.`
+    : `${listNames(names)} are ${listNames(roles.map((role) => ROLE_PHRASE[role]))} of ONE Instagram carousel template. Read them together as one design system and answer only with JSON in this shape: ${SYSTEM_SCHEMA}.`
+  return [opening, ...READ_LINES].join('\n')
+}
+
+/**
+ * The template images of a post, from its slides' designs: one per role (cover, isi, cta) in that order, or the one
+ * image every slide shares. Null for a post that follows no design.
+ */
+export function designSources(slides: { role: SlideRole | null; example: string | null; referenceImageId: string | null }[]):
+  { pack: boolean; items: { role: SlideRole | 'single'; id: string }[] } | null {
+  const chosen = slides.flatMap((slide) => {
+    const id = slide.example ?? slide.referenceImageId
+    return id ? [{ role: slide.role ?? 'isi' as SlideRole, id, pack: slide.example !== null }] : []
+  })
+  if (chosen.length === 0) return null
+  const pack = chosen.every((item) => item.pack)
+  if (new Set(chosen.map((item) => item.id)).size === 1) return { pack, items: [{ role: 'single', id: chosen[0].id }] }
+  const items: { role: SlideRole; id: string }[] = []
+  for (const role of ROLES) {
+    const first = chosen.find((item) => item.role === role)
+    if (first && !items.some((item) => item.id === first.id)) items.push({ role, id: first.id })
+  }
+  return { pack, items }
+}
+
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null
+const str = (value: unknown, max = 600) => (typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, max) : '')
+const hex = (value: unknown): string | null => {
+  const text = str(value)
+  return /^#[0-9a-f]{6}$/i.test(text) ? text.toLowerCase() : /^#[0-9a-f]{3}$/i.test(text) ? `#${[...text.slice(1)].map((c) => c + c).join('')}`.toLowerCase() : null
+}
+const oneOf = <T extends string>(value: unknown, options: readonly T[], fallback: T): T => {
+  const text = str(value).toLowerCase()
+  return options.find((option) => text === option || text.startsWith(option)) ?? fallback
+}
+
+function readCase(value: unknown): LetterCase {
+  const text = str(value).toLowerCase()
+  if (/upper|caps|kapital/.test(text)) return 'upper'
+  if (/title/.test(text)) return 'title'
+  return 'sentence'
+}
+
+function readType(value: unknown, fallback: string): TypeLook {
+  if (!isObject(value)) return { look: fallback, case: 'sentence' }
+  return { look: str(value.look, 160) || fallback, case: readCase(value.case) }
+}
+
+/** What a template is without a reading: a cover title with a subtitle, inner slides with a title and body, a CTA. */
+export const DEFAULT_SYSTEM: TemplateSystem = {
+  summary: 'the same background, decorative motifs, components, colours and type as the reference, repeated on every slide',
+  background: { kind: 'flat', tint: null },
+  palette: { background: null, ink: null, accent: null },
+  type: { headline: { look: 'the reference\'s headline type', case: 'sentence' }, body: { look: 'the reference\'s body type', case: 'sentence' }, accent: null },
+  imagery: 'photo',
+  ctaParts: 'its call to action',
+  ctaAction: 'text_line',
+  label: false,
+  slots: {
+    cover: [{ role: 'headline', words: 4 }, { role: 'sub', words: 10 }],
+    isi: [{ role: 'title', words: 4 }, { role: 'body', words: 18 }],
+    cta: [{ role: 'headline', words: 4 }, { role: 'body', words: 14 }],
+  },
+}
+
+/** The reader's JSON, leniently: anything missing takes DEFAULT_SYSTEM's value. Null when it is no JSON object. */
+export function parseTemplateSystem(json: unknown): TemplateSystem | null {
+  if (!isObject(json)) return null
+  const background = isObject(json.background) ? json.background : {}
+  const type = isObject(json.type) ? json.type : {}
+  const imagery = isObject(json.imagery) ? json.imagery : {}
+  const palette = isObject(json.palette) ? json.palette : {}
+  const slotsIn = isObject(json.slots) ? json.slots : {}
+  const slots = Object.fromEntries(ROLES.map((role) => {
+    const listed = (Array.isArray(slotsIn[role]) ? slotsIn[role] : []).filter(isObject).flatMap((slot) => {
+      const name = str(slot.role).toLowerCase() as TemplateSlotRole
+      return SLOT_ROLES.includes(name) ? [{ role: name, words: Math.max(0, Math.round(Number(slot.words) || 0)) }] : []
+    })
+    return [role, listed.length > 0 ? listed : DEFAULT_SYSTEM.slots[role]]
+  })) as TemplateSystem['slots']
+  const summary = str(json.summary, 1200)
+  const components = (Array.isArray(json.components) ? json.components : []).filter(isObject)
+  const ctaComponents = components.filter((item) => Array.isArray(item.on) && item.on.includes('cta')).map((item) => str(item.name, 60)).filter(Boolean)
+  return {
+    summary: summary || DEFAULT_SYSTEM.summary,
+    background: { kind: oneOf(background.kind, KINDS, 'flat'), tint: hex(background.tint) },
+    palette: { background: hex(palette.background), ink: hex(palette.ink), accent: hex(palette.accent) },
+    type: {
+      headline: readType(type.headline, DEFAULT_SYSTEM.type.headline.look),
+      body: readType(type.body, DEFAULT_SYSTEM.type.body.look),
+      accent: isObject(type.accent) ? readType(type.accent, 'the accent type') : null,
+    },
+    imagery: oneOf(imagery.kind, ['photo', 'illustration', 'none'] as const, 'none'),
+    ctaParts: str(json.cta_parts, 200) || ctaComponents.join(', ') || DEFAULT_SYSTEM.ctaParts,
+    ctaAction: oneOf(json.cta_action, ['pill_button', 'text_line', 'none'] as const, 'text_line'),
+    label: json.label === true || Object.values(slots).some((list) => list.some((slot) => slot.role === 'label')),
+    slots,
+  }
+}
+
+function stored(system: TemplateSystem): StoredSystem {
+  const { summary, background, palette, type, imagery, ctaParts, ctaAction, label } = system
+  return { summary, background, palette, type, imagery, ctaParts, ctaAction, label }
+}
+
+/** The `[sistem]` line back: it holds the stored shape, whose names differ from the reader's JSON. */
+function readStored(json: unknown): StoredSystem | null {
+  if (!isObject(json)) return null
+  const parsed = parseTemplateSystem({ ...json, imagery: { kind: json.imagery }, cta_parts: json.ctaParts, cta_action: json.ctaAction })
+  return parsed && stored(parsed)
+}
+
+// ── Slots and limits ────────────────────────────────────────────────────────────────────────────────────────────────
+
+export interface SlotSpec {
+  key: SlotKey
+  min: number
+  max: number
+  chars: number
+  /** The text block's type in the template. */
+  type: 'headline' | 'body' | 'accent'
+}
+
+/** [min words, max words, max characters] per role and slot (SPEK-TEMPLATE-SISTEM §5 within SPEK-KERANGKA §2.1). */
+const LIMITS: Record<SlideRole, Record<SlotKey, [number, number, number]>> = {
+  cover: { kicker: [1, 3, 24], aksen: [1, 3, 24], judul: [2, 6, 40], subjudul: [4, 12, 72], isi: [6, 20, 130], tombol: [2, 3, 22] },
+  isi: { kicker: [1, 3, 24], aksen: [1, 3, 24], judul: [2, 5, 32], subjudul: [2, 8, 48], isi: [12, 20, 130], tombol: [2, 3, 22] },
+  cta: { kicker: [1, 3, 24], aksen: [1, 3, 24], judul: [2, 5, 36], subjudul: [2, 8, 48], isi: [4, 16, 110], tombol: [2, 3, 22] },
+}
+/** A CTA without body or button puts its action in the accent line. */
+const ACTION_LINE: [number, number, number] = [2, 6, 44]
+/** Capitals are wider (SPEK-KERANGKA §2.1). */
+const CAPS_FACTOR = 0.85
+
+const SLOT_OF: Partial<Record<TemplateSlotRole, SlotKey>> = {
+  kicker: 'kicker', accent: 'aksen', headline: 'judul', title: 'judul', sub: 'subjudul', card_title: 'subjudul', card_body: 'isi', body: 'isi', button: 'tombol',
+}
+const ORDER: SlotKey[] = ['kicker', 'aksen', 'judul', 'subjudul', 'isi', 'tombol']
+const TYPE_OF: Record<SlotKey, SlotSpec['type']> = { kicker: 'body', aksen: 'accent', judul: 'headline', subjudul: 'body', isi: 'body', tombol: 'body' }
+
+/** The slots a slide of this role fills, in reading order, with the limits the code checks. */
+export function slotSpecs(system: TemplateSystem, role: SlideRole): SlotSpec[] {
+  const words = new Map<SlotKey, number>()
+  for (const slot of system.slots[role]) {
+    const key = SLOT_OF[slot.role]
+    if (key) words.set(key, Math.max(words.get(key) ?? 0, slot.words))
+  }
+  words.set('judul', words.get('judul') ?? 0)
+  if (role === 'isi' && !words.has('isi')) words.set('isi', 0)
+  if (role !== 'cta') words.delete('tombol')
+  else if (system.ctaAction === 'pill_button') words.set('tombol', words.get('tombol') ?? 0)
+  if (role === 'cta' && !words.has('isi') && !words.has('tombol') && !words.has('aksen')) words.set('isi', 0)
+  const actionInAccent = role === 'cta' && !words.has('isi') && !words.has('tombol')
+  const caps = system.type.body.case === 'upper'
+  return ORDER.filter((key) => words.has(key)).map((key) => {
+    const [min, top, width] = actionInAccent && key === 'aksen' ? ACTION_LINE : LIMITS[role][key]
+    let max = top
+    let chars = width
+    const held = words.get(key) ?? 0
+    // The template's own word count lowers a body's limit, never below what a full sentence needs.
+    if ((key === 'isi' || key === 'subjudul') && held > 0) max = Math.max(min, Math.min(max, Math.max(Math.ceil(held * 1.5), min + 4)))
+    if (caps && (key === 'isi' || key === 'subjudul')) chars = Math.floor(chars * CAPS_FACTOR)
+    return { key, min, max, chars, type: TYPE_OF[key] }
+  })
+}
+
+// ── Checks (SPEK-KERANGKA §8, V2–V10) ───────────────────────────────────────────────────────────────────────────────
+
+export const FILLERS = ['sebenarnya', 'pada dasarnya', 'tentunya', 'sangat penting', 'perlu diketahui', 'di era digital', 'di zaman sekarang',
+  'tahukah kamu', 'ternyata', 'game changer', 'solusi terbaik', 'inovatif', 'terdepan', 'berkualitas tinggi', 'unik']
+export const CLAIMS = ['dijamin', 'pasti berhasil', '100%', 'viral', 'fyp', 'rahasia', 'terbaik', 'nomor 1', 'termurah', 'terlaris', 'gratis']
+const NUMBER_WORDS = ['persen', 'ribu', 'juta', 'miliar', 'ribuan', 'ratusan', 'puluhan', 'dua kali lipat']
+const COUNT_PROMISE = /(\d+)\s+(hal|cara|langkah|tips|tip|alasan|kesalahan|poin|ide)\b/i
+const EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u
+
+export const countWords = (text: string) => text.split(/\s+/).filter((word) => /[\p{L}\p{N}]/u.test(word)).length
+export const countSentences = (text: string) => text.trim().split(/(?<=[.?!])\s+/).filter(Boolean).length
+export const numbersIn = (text: string) => new Set(text.match(/\d+(?:[.,:]\d+)*/g) ?? [])
+
+/** A whole word or phrase, so "unik" does not match inside "komunikasi". */
+export function hasTerm(text: string, term: string): boolean {
+  const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  return new RegExp(`(^|[^\\p{L}\\p{N}])${escaped}($|[^\\p{L}\\p{N}])`, 'iu').test(text)
+}
+
+/** What a text may use: the input's own text and numbers, the slide counts, and the figures the outline flagged. */
+export interface CheckContext {
+  input: string
+  allowedNumbers: Set<string>
+  promo: boolean
+}
+
+export function checkContext(input: string, contentSlides: number, total: number, flagged: string[]): CheckContext {
+  return {
+    input: input.toLowerCase(),
+    allowedNumbers: new Set([...numbersIn(input), String(contentSlides), String(total), ...numbersIn(flagged.join(' '))]),
+    promo: /rp\s?\d|\d+\s?%|diskon|potongan|promo/i.test(input),
+  }
+}
+
+/** Rules a text breaks regardless of its slot: invented numbers, claims, filler, emoji, a price without a promo. */
+export function textIssues(text: string, context: CheckContext): string[] {
+  const issues: string[] = []
+  const lower = text.toLowerCase()
+  if (EMOJI.test(text)) issues.push('V5: contains an emoji')
+  for (const filler of FILLERS) if (hasTerm(lower, filler)) issues.push(`V6: uses the filler word "${filler}"`)
+  for (const claim of CLAIMS) if (hasTerm(lower, claim) && !hasTerm(context.input, claim)) issues.push(`V7: uses the claim "${claim}", which is not in the input`)
+  for (const number of numbersIn(text)) if (!context.allowedNumbers.has(number)) issues.push(`V8: contains the number ${number}, which is not in the input`)
+  for (const word of NUMBER_WORDS) if (hasTerm(lower, word) && !hasTerm(context.input, word)) issues.push(`V8: uses "${word}", which is not in the input`)
+  if (!context.promo && /rp\s?\d|\d+\s?%|diskon|potongan/i.test(text)) issues.push('V10: names a price or discount, and the input has no promo')
+  return issues
+}
+
+/** Everything a slot's text breaks: its limits (V2–V4) and the text rules. */
+export function slotIssues(spec: SlotSpec, text: string, context: CheckContext, backup = false): string[] {
+  const issues: string[] = []
+  const words = countWords(text)
+  const chars = backup ? Math.floor(spec.chars * 0.7) : spec.chars
+  if (!backup && (words < spec.min || words > spec.max)) issues.push(`V2: ${words} words, limit ${spec.min}-${spec.max}`)
+  if (text.length > chars) issues.push(`V3: ${text.length} characters, limit ${chars}`)
+  if (spec.key === 'isi' && !backup && countSentences(text) > 2) issues.push(`V4: ${countSentences(text)} sentences, at most 2`)
+  if (spec.key === 'judul' && /\.\s*$/.test(text)) issues.push('V4: a title does not end with a full stop')
+  return [...issues, ...textIssues(text, context)]
+}
+
+/** V9: a counting promise on the cover ("3 cara") equals the number of content slides. */
+export function countIssue(coverTexts: string[], contentSlides: number): string | null {
+  for (const text of coverTexts) {
+    const promise = COUNT_PROMISE.exec(text)
+    if (promise && Number(promise[1]) !== contentSlides) return `V9: the cover promises ${promise[1]} but there are ${contentSlides} content slides`
+  }
+  return null
+}
+
+/**
+ * A text cut to a slot without breaking a word, by whole sentences first: the last resort after the rewrites, since
+ * the post is paid and must come out.
+ */
+export function fitSlot(spec: SlotSpec, text: string): string {
+  const fits = (value: string) => value.length <= spec.chars && countWords(value) <= spec.max
+  if (fits(text)) return text
+  const sentences = text.trim().split(/(?<=[.?!])\s+/)
+  for (let count = sentences.length - 1; count >= 1; count -= 1) {
+    const kept = sentences.slice(0, count).join(' ')
+    if (fits(kept) && countWords(kept) >= spec.min) return kept
+  }
+  const words = text.trim().split(/\s+/)
+  let kept = ''
+  for (const word of words) {
+    const next = kept ? `${kept} ${word}` : word
+    if (!fits(next)) break
+    kept = next
+  }
+  return kept.replace(/[,;:\s]+$/, '')
+}
+
+// ── Letter case ─────────────────────────────────────────────────────────────────────────────────────────────────────
+
+const SMALL_WORDS = new Set(['di', 'ke', 'dari', 'dan', 'atau', 'yang', 'untuk', 'dengan', 'pada', '&'])
+
+export function applyCase(text: string, letterCase: LetterCase): string {
+  if (letterCase === 'upper') return text.toLocaleUpperCase('id')
+  if (letterCase === 'title') {
+    return text.split(' ').map((word, index) => (index > 0 && SMALL_WORDS.has(word.toLowerCase()) ? word.toLowerCase() : word.charAt(0).toLocaleUpperCase('id') + word.slice(1))).join(' ')
+  }
+  return text
+}
+
+/** The template's case for a slot, the same on every slide. */
+export function slotCase(system: StoredSystem, key: SlotKey): LetterCase {
+  if (key === 'judul') return system.type.headline.case
+  if (key === 'aksen') return system.type.accent?.case ?? 'sentence'
+  return system.type.body.case
+}
+
+// ── Stored text ─────────────────────────────────────────────────────────────────────────────────────────────────────
+
+export interface FilledSlot {
+  key: SlotKey | 'label'
+  text: string
+}
+
+export interface SlotHeadline {
+  system: StoredSystem | null
+  slots: FilledSlot[]
+}
+
+const MARKER = /^\[(sistem|label|kicker|aksen|judul|subjudul|isi|tombol)\] ?(.*)$/
+
+/**
+ * A template slide's headline: the system on its first line, then one "[slot] text" line per slot, already in the
+ * template's letter case. The worker reads it back (parseSlots); claim_next_slide makes such slides one at a time.
+ */
+export function composeSlots(system: TemplateSystem | StoredSystem, slots: FilledSlot[]): string {
+  const keep = 'slots' in system ? stored(system) : system
+  return [`[sistem] ${JSON.stringify(keep)}`, ...slots.filter((slot) => slot.text).map((slot) => `[${slot.key}] ${slot.text.replace(/\s*\n\s*/g, ' ')}`)].join('\n')
+}
+
+/** Null for any other headline, so pola and plain slides keep their paths. */
+export function parseSlots(headline: string): SlotHeadline | null {
+  const lines = headline.split('\n').map((line) => MARKER.exec(line.trim())).filter((match) => match !== null)
+  if (lines.length === 0) return null
+  let system: StoredSystem | null = null
+  const slots: FilledSlot[] = []
+  for (const [, key, text] of lines) {
+    if (key === 'sistem') {
+      try {
+        system = readStored(JSON.parse(text))
+      } catch {
+        system = null
+      }
+    } else if (text.trim()) slots.push({ key: key as FilledSlot['key'], text: text.trim() })
+  }
+  return slots.length > 0 ? { system, slots } : null
+}
+
+/** A template slide's text without its markers and system. */
+export const slotPlainText = (headline: string) => parseSlots(headline)?.slots.map((slot) => slot.text).join('\n') ?? headline
+
+/** For a slide revision: the reviser keeps the markers and the system line. */
+export const SLOT_REVISION_RULE =
+  '- headline ini memakai penanda di awal baris: "[sistem]" data desain (salin persis, jangan diubah), lalu "[label]", "[kicker]", "[aksen]", "[judul]", "[subjudul]", "[isi]", "[tombol]" untuk tiap teks. Pertahankan semua penanda itu persis dan ubah hanya teks di belakangnya; teks baru tetap sependek teks lama.'
+
+/** Room for the system line and every slot. */
+export const SLOT_HEADLINE_MAX = 4000
+
+// ── Colours (SPEK-TEMPLATE-SISTEM §6) ───────────────────────────────────────────────────────────────────────────────
+
+const WHITE = '#ffffff'
+
+/** The primary darkened until white text on it passes 4.5:1. */
+export function darkTint(primary: string): string {
+  let tint = primary.toLowerCase()
+  for (let step = 0; step < 30 && contrast(tint, WHITE) < 4.5; step += 1) tint = mix(tint, '#000000', 0.9)
+  return tint
+}
+
+const roleHex = (colors: readonly BrandColor[], role: BrandColor['role']) => colors.find((color) => color.role === role)?.hex.toLowerCase() ?? null
+
+/** {COLORS}: the brand's colours placed on the template's layers, or the template's own palette. */
+export function templateColors(system: StoredSystem, colors: readonly BrandColor[]): string {
+  const primary = roleHex(colors, 'utama') ?? colors[0]?.hex.toLowerCase() ?? null
+  const own = [system.palette.background && `background ${system.palette.background}`, system.palette.ink && `text ${system.palette.ink}`, system.palette.accent && `accent ${system.palette.accent}`].filter(Boolean)
+  if (!primary) return `Keep the template's own colours exactly${own.length > 0 ? ` (${own.join(', ')})` : ''}.`
+  const accent = roleHex(colors, 'aksen') ?? roleHex(colors, 'sekunder') ?? primary
+  const ink = roleHex(colors, 'teks')
+  const paper = roleHex(colors, 'latar')
+  if (system.background.kind === 'duotone_photo') {
+    const tint = darkTint(primary)
+    return `The duotone tint is ${tint}${system.background.tint ? ` instead of the template's ${system.background.tint}` : ''}: the background photo and every framed photo are ${tint} duotone, not full colour. Dot patterns, dashed lines, frame strokes and pill buttons stay white; all text is white; arrows and light accents are ${mix(primary, WHITE, 0.35)}.`
+  }
+  if (system.background.kind === 'photo') {
+    return `Photos keep their natural colours. Cards, bars, buttons and accent shapes are ${primary}; accent words ${accent}; text on a photo is white${ink ? ` or ${ink}` : ''} with a soft shadow or a panel behind it.`
+  }
+  const background = paper ?? system.palette.background
+  return [
+    background ? `Background ${background}` : 'Background as in the template',
+    `headlines ${ink ?? primary}`,
+    `accent words and card subheads ${accent}`,
+    `outlines and body text ${ink ?? primary}`,
+  ].join('; ') + '. Illustrations keep their natural colours, tuned to this palette.'
+}
+
+// ── Layout variants for inner slides (§4) ───────────────────────────────────────────────────────────────────────────
+
+/** V1, V2, V3 in turn by the slide's place among the inner slides, so two in a row never match. */
+export function variantFor(system: StoredSystem, innerIndex: number, templateIsi: string): string {
+  const step = ((innerIndex % 3) + 3) % 3
+  if (step === 0) return `the template's own inner-slide layout (${templateIsi}), as it is`
+  const picture = system.imagery === 'photo' ? 'framed photo' : system.imagery === 'illustration' ? 'illustration' : null
+  if (step === 1) {
+    return picture
+      ? `headline and body across the top at full width, then one big ${picture} filling the lower part, with one small component of the template (a small circle or small frame) overlapping its corner`
+      : 'headline and body across the top at full width, with the template\'s cards or shapes filling the lower part'
+  }
+  return picture
+    ? `split: headline and body on one side, about 45% of the width; two smaller ${picture}s stacked and slightly offset on the other side`
+    : 'split: headline and body on one side, about 45% of the width; the template\'s shapes or cards on the other side'
+}
+
+// ── Image prompts (§8) ──────────────────────────────────────────────────────────────────────────────────────────────
+
+export const TEMPLATE_RULES =
+  'Rules: Letters keep the width and weight of the template\'s type; never condense, stretch or shrink them below the template\'s size. If text seems long, use the space better, never narrower letters. Photos keep natural proportions: crop them to fill a frame, never squash or stretch people or objects. Fill the canvas like the template does: no empty band taller than one fifth of the slide. Phone and laptop screens show content that fits the scene, not blank or gibberish screens. Each text above is one block in one place, never split across two places; justified text keeps normal word spacing. Use correct Indonesian spelling; no extra words, numbers, page numbers, logos or watermarks.'
+
+const NO_PHOTOS = 'The template uses no photographs, so neither does this slide: show the scene only with the template\'s own means (type, shapes, illustrations).'
+
+/** The names the input images got once packed; null for one that was not sent. */
+export interface TemplateImageNames {
+  /** Template images by role, in order; a reference of one image has only `single`. */
+  templates: { role: SlideRole | 'single'; name: string }[]
+  cover: string | null
+  previous: string | null
+}
+
+export interface TemplatePromptInput {
+  role: SlideRole
+  index: number
+  total: number
+  system: StoredSystem
+  slots: FilledSlot[]
+  scene: string
+  colors: string
+  /** Lines about the owner's own photos, the logo place and design rules. */
+  extra: string[]
+  ownPhoto: boolean
+  /** Whether the input images are a template pack (another brand's) or the owner's reference. */
+  pack: boolean
+  /** The format as the prompt names it, "4:5 portrait". */
+  aspect: string
+}
+
+const listNames = (names: string[]) => (names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`)
+const ROLE_PHRASE: Record<SlideRole | 'single', string> = { cover: 'the cover', isi: 'an inner slide', cta: 'the closing slide', single: 'one slide' }
+
+function systemLine(input: TemplatePromptInput, names: TemplateImageNames): string {
+  const own = input.pack ? 'from another brand' : 'the owner chose as the design reference'
+  const nameList = listNames(names.templates.map((item) => item.name))
+  const opening = names.templates.length === 1
+    ? `${nameList} is the only design reference: ${ROLE_PHRASE[names.templates[0].role]} of a carousel ${own}. Treat it as ONE design system for every slide`
+    : `${nameList} are ${listNames(names.templates.map((item) => ROLE_PHRASE[item.role]))} of one carousel template ${own}. Treat ${names.templates.length === 3 ? 'the three' : 'them'} together as ONE design system`
+  return `${opening}: ${input.system.summary.replace(/\.\s*$/, '')}. Never copy their words, logo, brand name, people or products.`
+}
+
+const SLOT_LABELS: Record<FilledSlot['key'], string> = {
+  label: 'logo box', kicker: 'kicker', aksen: 'accent line', judul: 'headline', subjudul: 'subtitle', isi: 'body', tombol: 'button',
+}
+
+function textLines(system: StoredSystem, slots: FilledSlot[]): string {
+  return slots.map((slot) => {
+    const type = slot.key === 'label' ? null : slot.key === 'judul' ? system.type.headline : slot.key === 'aksen' ? system.type.accent ?? system.type.headline : system.type.body
+    return `- ${SLOT_LABELS[slot.key]}${type ? ` (${type.look})` : ''}: "${slot.text}"`
+  }).join('\n')
+}
+
+const nameFor = (names: TemplateImageNames, role: SlideRole) =>
+  names.templates.find((item) => item.role === role)?.name ?? names.templates[0]?.name ?? 'the reference'
+
+function afterCover(names: TemplateImageNames): string {
+  if (!names.cover) return 'This slide must look like the next page of the same post as the reference'
+  const previous = names.previous ? `, and ${names.previous} is the slide just before this one` : ''
+  return `${names.cover} is slide 1 of THIS carousel, already finished${previous}. This slide must look like the next page of the same post`
+}
+
+/** The whole prompt of one template slide, from the spec's tpl:cover, tpl:isi and tpl:cta. */
+export function buildTemplatePrompt(input: TemplatePromptInput, names: TemplateImageNames, variant: string): string {
+  const sistem = systemLine(input, names)
+  const text = textLines(input.system, input.slots)
+  const noLabel = input.system.label && !input.slots.some((slot) => slot.key === 'label') ? ['Leave out the template\'s logo or brand-name box.'] : []
+  const dots = `Page dots only if the template images show them: then exactly ${input.total}, with dot ${input.index} marked; a template without page dots gets none.`
+  const rules = [TEMPLATE_RULES, dots, ...(input.system.imagery !== 'photo' && !input.ownPhoto ? [NO_PHOTOS] : []), ...noLabel, ...input.extra].join('\n')
+  const templateNames = names.templates.map((item) => item.name)
+  const range = templateNames.length > 1 ? `${templateNames[0]} to ${templateNames.at(-1)}` : templateNames[0] ?? 'the reference'
+  if (input.role === 'cover') {
+    return `Design slide 1 of ${input.total} (the cover) of an Instagram carousel, ${input.aspect}.\n${sistem}\nFollow the layout of ${nameFor(names, 'cover')} closely: same background layer, same motifs in the same places, same components and the same type style for each text block. Replace only the content: ${input.scene}.\nColours: ${input.colors}\nText, written exactly, nothing else:\n${text}\n${rules}`
+  }
+  if (input.role === 'isi') {
+    return `Design slide ${input.index} of ${input.total} (an inner slide) of the same Instagram carousel, ${input.aspect}.\n${sistem}\n${afterCover(names)}: same background layer, same photo or illustration treatment, same motifs, same colours, same type sizes and letter case.\nLayout: ${variant}. Build it only from components that exist in ${range}; add no new kinds of shapes, buttons or icons.\nShow: ${input.scene}.\nColours: ${input.colors}\nText, written exactly, nothing else:\n${text}\n${rules}`
+  }
+  const cta = nameFor(names, 'cta')
+  const keep = names.cover ? `${afterCover(names).replace(/\. This slide must look like the next page of the same post$/, '')}. Keep the same background layer, motifs, colours and type.` : 'Keep the background layer, motifs, colours and type of the reference.'
+  return `Design slide ${input.total} of ${input.total} (the closing slide) of the same Instagram carousel, ${input.aspect}.\n${sistem}\n${keep}\nFollow the layout of ${cta}: keep its closing components (${input.system.ctaParts}) and place the call to action where ${cta} places its own. Components that ${cta} does not have stay off this slide.\nShow: ${input.scene}.\nColours: ${input.colors}\nText, written exactly, nothing else:\n${text}\n${rules}`
+}
