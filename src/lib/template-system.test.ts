@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { contrast } from './pola-gpt'
 import {
   alignNumbering, applyCase, buildTemplatePrompt, checkContext, composeSlots, countIssue, coverRepeats, darkTint, DEFAULT_SYSTEM, designSources, fitSlot, parseSlots, readPrompt,
-  majorityImagery, parseImageryVote, parseTemplateSystem, slotIssues, slotPlainText, slotSpecs, subjectFaults, templateColors, textFaults, textIssues,
+  majorityImagery, parseImageryVote, parseTemplateSystem, slotIssues, slotPlainText, scrubSubjects, slotSpecs, subjectFaults, templateColors, textFaults, textIssues,
   unifyCountTerm, variantFor, type TemplateSystem,
 } from './template-system'
 
@@ -237,6 +237,7 @@ describe('template content stays out (QA-FINAL-2 W2)', () => {
   it('takes the template\'s subjects out of the descriptions and forbids them on the slide', () => {
     expect(borcelle.summary).toBe('Cream paper with topic object and a topic object cropped at the edges.')
     expect(borcelle.ctaParts).toBe('a centred topic object pile illustration and an arrow')
+    expect(scrubSubjects('a 3D browser-window icon', ['browser window'])).toBe('a 3D topic object icon')
     const prompt = buildTemplatePrompt({
       role: 'cta', index: 5, total: 5, system: borcelle, slots: [], scene: 'a coffee cup and a bag of beans', colors: 'c', extra: [], ownPhoto: false, pack: true, aspect: '4:5 portrait',
     }, { templates: [{ role: 'cta', name: 'image1' }], cover: null, previous: null }, '')

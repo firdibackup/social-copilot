@@ -91,7 +91,7 @@ const READ_LINES = [
   'components: every reusable part (photo frames with their shape, stroke and radius; cards; circles; bars; arrows; pill buttons; icons; illustrations) and which slides use it.',
   'type: for each text role, the look of the typeface (serif or sans, weight, width), letter case, number of lines and alignment. Do not name fonts. headline.color is accent when the headlines are set in the accent colour, else ink.',
   `imagery: for each slide, ${IMAGERY_RULE} note: how the pictures are cropped and framed.`,
-  'subjects: the specific things the template\'s pictures show (for example "cabbage", "tomato", "laptop", "coffee cup"), at most 12, lowercase English nouns; not people, hands, backgrounds or shapes.',
+  'subjects: the things in the template\'s pictures that belong to its own topic (for example "cabbage", "tomato", "hot pot" in a recipe template), at most 12, lowercase English nouns; not people, hands, furniture, rooms, everyday props (papers, cups, plants), devices, icons, badges, arrows, backgrounds or shapes, which any topic may show.',
   'slots: for each slide, each text block in reading order with its role (kicker, accent, headline, title, sub, card_title, card_body, body, button, label) and how many words it holds now.',
   'cta_action: pill_button, text_line or none.',
   'cta_parts: the closing slide\'s own components in a few words (for example "a huge diagonal arrow and a white pill button").',
@@ -188,7 +188,8 @@ function readImagery(value: unknown): Imagery {
 }
 
 /** A word of the template's subjects, plural or not, as a whole word. */
-const subjectPattern = (subject: string) => new RegExp(`\\b${subject.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(e?s)?\\b`, 'gi')
+const subjectPattern = (subject: string) =>
+  new RegExp(`\\b${subject.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/[ -]+/g, '[ -]+')}(e?s)?\\b`, 'gi')
 
 /** The template's subjects taken out of a description, so a prompt never asks for them by name. */
 export function scrubSubjects(text: string, subjects: string[]): string {
