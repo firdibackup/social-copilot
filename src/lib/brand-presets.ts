@@ -1,10 +1,14 @@
 /** Ready palettes and font pairs the onboarding offers beside the colours read from Instagram (Buat offers the palettes too). Pure. */
 import type { BrandColor, ColorRole } from './brand-options'
 import type { CuratedFontName } from './design-styles'
+import { PALETTE_LIBRARY, type PaletteGroup } from './palette-library'
 
 export interface PalettePreset {
   id: string
   colors: Partial<Record<ColorRole, string>>
+  /** Library palettes only: their group in the dialog and their number in it, which names them ("Alami 3"). */
+  group?: PaletteGroup
+  number?: number
 }
 
 /**
@@ -33,12 +37,31 @@ export const PALETTE_PRESETS = [
 
 const ROLE_ORDER: readonly ColorRole[] = ['utama', 'sekunder', 'aksen', 'latar', 'teks']
 
+/** Every palette the owner can pick: the 16 named ones first, then the library of the "Lihat semua" dialog. */
+export const ALL_PALETTES: readonly PalettePreset[] = (() => {
+  const counts = new Map<PaletteGroup, number>()
+  const library = PALETTE_LIBRARY.map(([id, group, ...hexes]): PalettePreset => {
+    const number = (counts.get(group) ?? 0) + 1
+    counts.set(group, number)
+    const colors = Object.fromEntries(ROLE_ORDER.flatMap((role, index) => (hexes[index] ? [[role, hexes[index]]] : [])))
+    return { id, colors, group, number }
+  })
+  return [...PALETTE_PRESETS, ...library]
+})()
+
+/** What Buat and the onboarding show before the dialog: the first named palettes, the picked one always among them. */
+export function paletteShortlist(picked: string | null | undefined, count: number): readonly PalettePreset[] {
+  const first = PALETTE_PRESETS.slice(0, count)
+  const preset = palettePreset(picked)
+  return !preset || first.some((item) => item.id === preset.id) ? first : [preset, ...first.slice(0, count - 1)]
+}
+
 /** A preset as brand kit colours, in role order. */
 export const presetColors = (preset: PalettePreset): BrandColor[] =>
   ROLE_ORDER.flatMap((role) => (preset.colors[role] ? [{ hex: preset.colors[role], role }] : []))
 
 /** The preset with this id; anything else (an old or forged id) is none. */
-export const palettePreset = (id: unknown): PalettePreset | undefined => PALETTE_PRESETS.find((preset) => preset.id === id)
+export const palettePreset = (id: unknown): PalettePreset | undefined => ALL_PALETTES.find((preset) => preset.id === id)
 
 /** A post's colours: the palette picked for it in Buat, else the brand kit's. */
 export function postColors(palette: string | null | undefined, kit: readonly BrandColor[]): readonly BrandColor[] {
@@ -47,10 +70,10 @@ export function postColors(palette: string | null | undefined, kit: readonly Bra
 }
 
 /** The preset these colours are, if any. */
-export function presetOf(colors: readonly BrandColor[]): (typeof PALETTE_PRESETS)[number] | undefined {
+export function presetOf(colors: readonly BrandColor[]): PalettePreset | undefined {
   const key = (list: readonly BrandColor[]) => list.map((color) => `${color.role}${color.hex.toLowerCase()}`).sort().join()
   const wanted = key(colors)
-  return PALETTE_PRESETS.find((preset) => key(presetColors(preset)) === wanted)
+  return ALL_PALETTES.find((preset) => key(presetColors(preset)) === wanted)
 }
 
 export interface FontPair {
