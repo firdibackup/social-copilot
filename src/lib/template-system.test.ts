@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { contrast } from './pola-gpt'
 import {
-  applyCase, buildTemplatePrompt, checkContext, composeSlots, countIssue, darkTint, DEFAULT_SYSTEM, designSources, fitSlot, parseSlots, readPrompt,
+  alignNumbering, applyCase, buildTemplatePrompt, checkContext, composeSlots, countIssue, coverRepeats, darkTint, DEFAULT_SYSTEM, designSources, fitSlot, parseSlots, readPrompt,
   parseTemplateSystem, slotIssues, slotPlainText, slotSpecs, templateColors, textIssues, variantFor, type TemplateSystem,
 } from './template-system'
 
@@ -72,6 +72,20 @@ describe('checks', () => {
   })
 })
 
+describe('numbering and the cover hook', () => {
+  it('numbers the content slides one way once two of them read as numbered', () => {
+    expect(alignNumbering(['Cara Pertama', 'Cara Kedua', 'Cara 3'])).toEqual(['Cara 1', 'Cara 2', 'Cara 3'])
+    expect(alignNumbering(['Langkah pertama', 'Cara berikutnya', 'Cara 3'])).toEqual(['Cara 1', 'Cara 2', 'Cara 3'])
+    expect(alignNumbering(['Tips hemat', 'Cara 2', ''])).toEqual(['Tips hemat', 'Cara 2', ''])
+    expect(alignNumbering(['Wadah rapat', 'Jauh dari cahaya', 'Giling secukupnya'])).toEqual(['Wadah rapat', 'Jauh dari cahaya', 'Giling secukupnya'])
+  })
+
+  it('leaves out a cover kicker or aksen that repeats the title', () => {
+    expect(coverRepeats([{ key: 'kicker', text: 'Seduh di rumah' }, { key: 'aksen', text: '3 Cara Seduh' }, { key: 'judul', text: 'Mau Kopi Enak di Rumah?' }])).toEqual(['kicker'])
+    expect(coverRepeats([{ key: 'kicker', text: 'Tips jualan' }, { key: 'judul', text: 'Kenapa toko saya lemot?' }])).toEqual([])
+  })
+})
+
 describe('letter case', () => {
   it('upper and title case in Indonesian', () => {
     expect(applyCase('cara simpan biji kopi', 'upper')).toBe('CARA SIMPAN BIJI KOPI')
@@ -86,7 +100,10 @@ describe('stored slots', () => {
     expect(parsed?.system).toEqual({
       summary: blue.summary, background: blue.background, palette: blue.palette, type: blue.type,
       imagery: 'photo', ctaParts: 'a big arrow and a white pill button', ctaAction: 'pill_button', label: false,
+      furniture: { counter: false, swipe: false, steps: false },
     })
+    const fitted = parseTemplateSystem({ ...JSON.parse(JSON.stringify(blue)), page_counter: true, swipe_hint: true, numbered_steps: true })!
+    expect(parseSlots(composeSlots(fitted, [{ key: 'judul', text: 'X' }]))?.system?.furniture).toEqual({ counter: true, swipe: true, steps: true })
     expect(parsed?.slots).toEqual([{ key: 'judul', text: 'TOKO LEMOT?' }, { key: 'isi', text: 'Cek foto produk dulu.' }])
     expect(slotPlainText(headline)).toBe('TOKO LEMOT?\nCek foto produk dulu.')
     expect(parseSlots('# Judul\n1. langkah')).toBeNull()
@@ -98,7 +115,10 @@ describe('colours', () => {
   it('darkens a brand primary until white passes and keeps the template palette without brand colours', () => {
     const tint = darkTint('#c8a27a')
     expect(contrast(tint, '#ffffff')).toBeGreaterThanOrEqual(4.5)
+    expect(contrast(darkTint('#c8a27a', 7), '#ffffff')).toBeGreaterThanOrEqual(7)
     expect(templateColors(blue, [{ hex: '#6f4e37', role: 'utama' }])).toContain('duotone')
+    const paper = { ...blue, background: { kind: 'paper' as const, tint: null }, type: { ...blue.type, headline: { look: 'serif', case: 'sentence' as const, color: 'accent' as const } } }
+    expect(templateColors(paper, [{ hex: '#2b1d14', role: 'teks' }, { hex: '#e07a3f', role: 'aksen' }, { hex: '#6f4e37', role: 'utama' }])).toContain('headlines #e07a3f')
     expect(templateColors(blue, [])).toMatch(/^Keep the template's own colours/)
   })
 })
@@ -118,6 +138,16 @@ describe('variants and prompts', () => {
     expect(prompt).toContain('image1, image2 and image3 are the cover, an inner slide and the closing slide of one carousel template from another brand')
     expect(prompt).toContain('image4 is slide 1 of THIS carousel, already finished, and image5 is the slide just before this one')
     expect(prompt).toContain('- headline (heavy condensed sans): "FOTO TERLALU BESAR"')
+    expect(prompt).toContain('at least 40 px of clear background between every text block and every picture')
+    expect(prompt).toContain('show no readable words or numbers')
+    expect(prompt).not.toContain('page counter')
+    const fitted = { ...blue, furniture: { counter: true, swipe: true, steps: true } }
+    const steps = buildTemplatePrompt({
+      role: 'isi', index: 3, total: 5, system: fitted, slots: [{ key: 'isi', text: 'Pakai wadah kedap udara. Simpan di tempat gelap.' }], scene: 'x', colors: 'c', extra: [], ownPhoto: false, pack: false, aspect: '4:5 portrait', language: 'id',
+    }, names, 'V1')
+    expect(steps).toContain('- page counter, in the template\'s counter pill: "3/5"')
+    expect(steps).toContain('the number 2 in its circle): "Simpan di tempat gelap."')
+    expect(steps).toContain('- swipe pill, as in the template: "Geser ke kanan"')
     const single = buildTemplatePrompt({
       role: 'cta', index: 5, total: 5, system: blue, slots: [], scene: 'x', colors: 'c', extra: [], ownPhoto: false, pack: false, aspect: '4:5 portrait',
     }, { templates: [{ role: 'single', name: 'image1' }], cover: 'image2', previous: null }, '')

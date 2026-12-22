@@ -703,6 +703,7 @@ async function drawTemplateSlide(
     ownPhoto: sent.includes('product'),
     pack: design.pack,
     aspect: IMAGE_FORMATS[input.format].aspect,
+    language: input.language,
   }, names, variantFor(system, index - 2, `as in ${isiName}`))
   signal?.throwIfAborted()
   const b64 = await generateImage({ prompt, size: TEMPLATE_SIZES[input.format], images }, undefined, signal)
