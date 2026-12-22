@@ -5,7 +5,8 @@ import { Check, Sparkles } from 'lucide-react'
 import Link from 'next/link'
 import { useId, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { TEMPLATE_SETS, templateSet, type TemplateSet } from '@/content/templates'
-import { PALETTE_PRESETS, palettePreset, presetColors } from '@/lib/brand-presets'
+import { palettePreset, paletteShortlist, presetColors } from '@/lib/brand-presets'
+import { PaletteDialog, PaletteOption } from '@/components/palette-dialog'
 import { brandTint, TEMPLATE_COLOR_ROLES, type BrandTint } from '@/lib/template-brand'
 import { ideaShape, isTemplateKind, SHAPE_SETS, shapeInKind, type IdeaShape, type TemplateKind } from '@/lib/template-pick'
 import { coverTakesPhoto } from '@/lib/template-photos'
@@ -149,7 +150,6 @@ export function DesignPanel({ choice, onChange, tint, owner, suggested, acuan, d
 }) {
   const t = useTranslations('editor.design')
   const tk = useTranslations('editor.templates.kinds')
-  const tp = useTranslations('brand.palettes')
   const locale = useLocale() === 'en' ? 'en' : 'id'
   const colorsId = useId()
   const template = choice.mode === 'template'
@@ -215,26 +215,12 @@ export function DesignPanel({ choice, onChange, tint, owner, suggested, acuan, d
           </div>
           <p className="pt-1 text-[11px] font-medium text-ink-muted">{t('colors.presets')}</p>
           <div className="grid grid-cols-4 gap-x-2 gap-y-2.5">
-            {PALETTE_PRESETS.map((preset) => (
-              <button
-                key={preset.id}
-                type="button"
-                role="radio"
-                aria-checked={palette === preset.id}
-                disabled={disabled}
-                onClick={() => onChange({ original: false, palette: preset.id })}
-                className="group min-w-0 text-left disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                <span className={`${RING(palette === preset.id)} flex h-7 overflow-hidden`} aria-hidden="true">
-                  {presetColors(preset).map((color) => (
-                    <span key={color.role} className="flex-1" style={{ background: color.hex }} />
-                  ))}
-                </span>
-                <span className={`mt-1 block truncate text-[10px] leading-tight ${palette === preset.id ? 'font-semibold text-ink' : 'text-ink-muted'}`}>{tp(preset.id)}</span>
-              </button>
+            {paletteShortlist(palette, 8).map((preset) => (
+              <PaletteOption key={preset.id} preset={preset} picked={palette === preset.id} disabled={disabled} onPick={() => onChange({ original: false, palette: preset.id })} />
             ))}
           </div>
         </div>
+        <PaletteDialog picked={palette} disabled={disabled} onPick={(preset) => onChange({ original: false, palette: preset.id })} />
         {template && !tint && (
           <p className="text-xs leading-relaxed text-ink-muted">
             {t('noColors')}{' '}

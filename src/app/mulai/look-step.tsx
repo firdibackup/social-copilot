@@ -5,7 +5,8 @@ import { Check } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { fontFamilyOf } from '@/components/font-previews'
 import type { BrandColor, ColorRole } from '@/lib/brand-options'
-import { FONT_PAIRS, PALETTE_PRESETS, presetColors, presetOf } from '@/lib/brand-presets'
+import { PaletteDialog, usePaletteName } from '@/components/palette-dialog'
+import { FONT_PAIRS, paletteShortlist, presetColors, presetOf } from '@/lib/brand-presets'
 import { DEFAULT_BODY_FONT, DEFAULT_HEADING_FONT, designStyleOf } from '@/lib/design-styles'
 import type { OnboardingAnswers } from '@/lib/onboarding-options'
 import { contrastRatio } from '@/lib/template-brand'
@@ -23,7 +24,7 @@ type LookAnswers = Pick<OnboardingAnswers, 'colors' | 'headingFont' | 'bodyFont'
  */
 export function LookStep({ answers, onChange }: { answers: OnboardingAnswers; onChange: (patch: Partial<LookAnswers>) => void }) {
   const t = useTranslations('onboarding.flow.look')
-  const tp = useTranslations('brand.palettes')
+  const paletteName = usePaletteName()
   const auto = useInstagramColors()
   const style = designStyleOf(answers.designStyle)
   const styleFonts = { heading: style?.headingFont ?? DEFAULT_HEADING_FONT, body: style?.bodyFont ?? DEFAULT_BODY_FONT }
@@ -46,13 +47,14 @@ export function LookStep({ answers, onChange }: { answers: OnboardingAnswers; on
             {auto.colors.length > 0 ? <Swatches colors={auto.colors} /> : <p className="text-xs text-ink-muted">{auto.reading ? t('autoReading') : t('autoEmpty')}</p>}
             <span className="text-sm font-medium text-ink">{t('auto')}</span>
           </Option>
-          {PALETTE_PRESETS.map((preset) => (
+          {paletteShortlist(picked?.id, 6).map((preset) => (
             <Option key={preset.id} selected={picked?.id === preset.id} onSelect={() => onChange({ colors: presetColors(preset) })}>
               <Swatches colors={presetColors(preset)} />
-              <span className="text-sm font-medium text-ink">{tp(preset.id)}</span>
+              <span className="text-sm font-medium text-ink">{paletteName(preset)}</span>
             </Option>
           ))}
         </div>
+        <PaletteDialog picked={picked?.id ?? null} onPick={(preset) => onChange({ colors: presetColors(preset) })} />
         <p className="text-xs text-ink-soft">{t('presetsNote')}</p>
       </section>
 

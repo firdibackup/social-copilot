@@ -461,5 +461,24 @@
     "biruSegar": "Fresh Blue",
     "unguMalam": "Night Purple",
     "hijauBotol": "Bottle Green"
+  },
+  "paletteLibrary": {
+    "more": "See all palettes ({count})",
+    "title": "Pick a colour palette",
+    "hint": "{count} popular palettes. Tap one to use it.",
+    "close": "Close",
+    "filter": "Palette groups",
+    "name": "{group} {number}",
+    "groups": {
+      "semua": "All",
+      "pilihan": "Featured",
+      "lembut": "Soft",
+      "berani": "Bold",
+      "alami": "Natural",
+      "profesional": "Professional",
+      "ceria": "Playful",
+      "elegan": "Elegant",
+      "gelap": "Dark"
+    }
   }
 }
