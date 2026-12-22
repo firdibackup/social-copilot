@@ -4,7 +4,7 @@ import { CAPTION_MAX_LENGTH } from './caption'
 import { MAX_SLIDE_PRODUCTS } from './image-options'
 import type { ChatMessage } from './nine-router'
 import {
-  applyCase, checkContext, composeSlots, countIssue, fitSlot, slotCase, slotIssues, slotSpecs, textIssues,
+  alignNumbering, applyCase, checkContext, composeSlots, countIssue, coverRepeats, fitSlot, slotCase, slotIssues, slotSpecs, textIssues,
   type CheckContext, type FilledSlot, type SlotKey, type SlotSpec, type TemplateSystem,
 } from './template-system'
 
@@ -136,7 +136,7 @@ Write pesan_inti, hook, interpretasi and details in Indonesian.`
 
 const SLOT_NOTES: Record<SlotKey, string> = {
   kicker: 'kicker = a small label above the title, 1 to 3 words (for example "Tips jualan")',
-  aksen: 'aksen = a short accent phrase set in the template\'s accent type, 1 to 3 words (for example "Cara 1" or "Langkah awal")',
+  aksen: 'aksen = a short accent phrase set in the template\'s accent type, 1 to 3 words (for example "Tips hemat")',
   judul: 'judul = the title',
   subjudul: 'subjudul = a subtitle or card title',
   isi: 'isi = the body text',
@@ -170,13 +170,16 @@ HOW TO WRITE FOR A SLOT
 - Title = the point in a few words, concrete, no filler. Body = 1 to 2 short sentences, 8 to 18 words is the sweet spot.
 - The body must add to the title, not repeat it.
 - Cover: title is the hook (the user's own topic wording is fine if it fits and already hooks). Subtitle, if the slot
-  exists, adds the tension or promises the count ("Cek 3 hal ini dulu.").
+  exists, adds the tension or promises the count ("Cek 3 hal ini dulu."). Kicker, aksen, title and subtitle of the cover
+  read as ONE hook: each says something new and none repeats a word of another; a line that would repeat is left empty.
 - CTA slide: title is a short imperative or a reversal of a common mistake; body is one sentence; button is a verb phrase
   of 2 to 3 words that matches outline.cta.aksi (for "simpan": "Simpan dulu", "Simpan & cek tokomu").${actionInAccent ? '\n- This template\'s CTA slide has no body and no button: its aksen line carries the call to action as a short imperative (for "simpan": "Simpan postingan ini").' : ''}
 - Every slot also gets "teks_cadangan": a shorter version with the same message, at most 70% of the character limit.
-${used.has('accent') ? '- An aksen on inner slides can number the point ("Cara 1", "Langkah 2") only when the content slides really are steps or ways.\n' : ''}
+${used.has('accent') || used.has('kicker') ? '- A kicker or aksen on inner slides that numbers the point uses one word and a digit on every slide: "Cara 1", "Cara 2", "Cara 3" (never "Cara Pertama" or "Cara berikutnya"), and only when the content slides really are steps or ways.\n' : ''}${system.furniture.steps ? '- This template lists numbered steps on its inner slides: write each inner isi as exactly 2 short sentences, one step each.\n' : ''}
 SCENE
-- For every slide also write "scene": one or two English sentences for the designer: ${IMAGERY_SCENE[system.imagery]}. No words to render, no colours, no layout.${products ? '\n- "produk": the ids from input.brand.produk_layanan of the owner\'s products this slide shows, or [] (show a product only where the slide is about it).' : ''}
+- For every slide also write "scene": one or two English sentences for the designer: ${IMAGERY_SCENE[system.imagery]}. No words to render, no colours, no layout.
+- The cover scene shows exactly the things the content slides are about (the tools, products or place they name), not a
+  loosely related image of the topic.${products ? '\n- "produk": the ids from input.brand.produk_layanan of the owner\'s products this slide shows, or [] (show a product only where the slide is about it).' : ''}
 
 Return JSON only:
 { "versi":1, "slide":[ { "no":1, "judul":{"teks":"","teks_cadangan":""}, "subjudul":{...}, "isi":{...}, "tombol":{...}, "scene":""${products ? ', "produk":[]' : ''} } ] }
@@ -369,6 +372,9 @@ export async function writeTemplateCarousel(input: WriterInput, ask: Ask): Promi
   const roles = outline.slides.map((_, index) => roleAt(index, total))
   const contentSlides = total - 2
   const context = checkContext(masukanText, contentSlides, total, outline.flagged)
+  // A kicker or aksen on a content slide may number its point: "Cara 1" to "Cara N".
+  const numbered: CheckContext = { ...context, allowedNumbers: new Set([...context.allowedNumbers, ...Array.from({ length: contentSlides }, (_, n) => String(n + 1))]) }
+  const contextFor = (role: SlideRole, key: SlotKey) => (role === 'isi' && (key === 'kicker' || key === 'aksen') ? numbered : context)
 
   // 2. Slot texts.
   const specs = roles.map((role) => slotSpecs(input.system, role))
@@ -396,21 +402,37 @@ export async function writeTemplateCarousel(input: WriterInput, ask: Ask): Promi
 
   // 3. Rewrites of the slots that break a rule, each on its own, at most twice.
   const settled = await Promise.all(drafts.map((list, index) => Promise.all(list.map(async (draft) => {
+    const slotContext = contextFor(roles[index], draft.spec.key)
     const extra = index === 0 && coverIssue && /\d/.test(draft.text) && countIssue([draft.text], contentSlides) ? [coverIssue] : []
     let current = { text: draft.text, backup: draft.backup }
     const candidates = [current]
-    let found = [...slotIssues(draft.spec, current.text, context), ...extra]
+    let found = [...slotIssues(draft.spec, current.text, slotContext), ...extra]
     for (let round = 0; round < 2 && found.length > 0; round += 1) {
       const answer = readJson(await ask([{ role: 'user', content: `${REPAIR(index + 1, roles[index], draft.spec, current.text, found)}\nINPUT: ${masukanText}` }]))
       if (!answer) continue
       current = { text: str(answer.teks), backup: str(answer.teks_cadangan) }
       candidates.unshift(current)
-      found = [...slotIssues(draft.spec, current.text, context), ...(extra.length > 0 && countIssue([current.text], contentSlides) ? extra : [])]
+      found = [...slotIssues(draft.spec, current.text, slotContext), ...(extra.length > 0 && countIssue([current.text], contentSlides) ? extra : [])]
     }
-    const result = found.length === 0 ? { text: current.text, issue: null } : settle(draft, candidates, context, roles[index])
+    const result = found.length === 0 ? { text: current.text, issue: null } : settle(draft, candidates, slotContext, roles[index])
     if (result.issue) issues.push(`Slide ${index + 1}: ${result.issue}`)
     return { key: draft.spec.key, text: result.text }
   }))))
+
+  // One numbering across the content slides, and a cover that reads as one hook (V13).
+  for (const key of ['kicker', 'aksen'] as const) {
+    const inner = settled.slice(1, -1)
+    const aligned = alignNumbering(inner.map((slots) => slots.find((slot) => slot.key === key)?.text ?? ''))
+    inner.forEach((slots, index) => {
+      const slot = slots.find((item) => item.key === key)
+      if (slot) slot.text = aligned[index]
+    })
+  }
+  for (const key of coverRepeats(settled[0])) {
+    const slot = settled[0].find((item) => item.key === key)!
+    issues.push(`Slide 1: ${key} left out, it repeats the cover ("${slot.text}")`)
+    slot.text = ''
+  }
 
   const brandName = input.brand?.name?.trim() ?? ''
   const labelRoles = new Set((['cover', 'isi', 'cta'] as const).filter((role) => input.system.slots[role].some((slot) => slot.role === 'label')))
