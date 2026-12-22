@@ -6,7 +6,7 @@ import { MediaImage } from '@/components/media-image'
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { InstagramIcon } from '@/components/instagram-icon'
 import { AddReferences } from '@/app/(app)/(halaman)/brand/references-panel'
-import { livePool, nextReference, OWN_INSTAGRAM, POOL_MODES, isPoolMode, poolMode, startingPool, type PoolMode, type PoolSource } from '@/lib/acuan-pool'
+import { isOldStartingPool, livePool, nextReference, OWN_INSTAGRAM, POOL_MODES, POOL_VERSION, isPoolMode, poolMode, startingPool, type PoolMode, type PoolSource } from '@/lib/acuan-pool'
 import { MAX_REFERENCES } from '@/lib/brand-options'
 import { DESIGN_STYLE_IDS, type DesignStyleId } from '@/lib/design-styles'
 import { packReference } from '@/lib/template-options'
@@ -27,9 +27,12 @@ function readSaved(scope: string): Saved | null {
   try {
     const value = JSON.parse(window.localStorage.getItem(storageKey(scope)) ?? 'null')
     if (!value || !Array.isArray(value.pool)) return null
+    const version = Number(value.version) || 1
     // Before version 2 every pool stored 'acak' whether or not the owner picked it: those follow the pool's size now.
-    const mode = value.version === 2 && isPoolMode(value.mode) ? value.mode : null
-    return { pool: value.pool.filter((entry: unknown): entry is string => typeof entry === 'string'), mode, turn: Number(value.turn) || 0 }
+    const mode = version >= 2 && isPoolMode(value.mode) ? value.mode : null
+    const pool = value.pool.filter((entry: unknown): entry is string => typeof entry === 'string')
+    if (isOldStartingPool(pool, version, mode !== null)) return null
+    return { pool, mode, turn: Number(value.turn) || 0 }
   } catch {
     return null
   }
@@ -37,7 +40,7 @@ function readSaved(scope: string): Saved | null {
 
 function writeSaved(scope: string, saved: Saved) {
   try {
-    window.localStorage.setItem(storageKey(scope), JSON.stringify({ ...saved, version: 2 }))
+    window.localStorage.setItem(storageKey(scope), JSON.stringify({ ...saved, version: POOL_VERSION }))
   } catch {
     // Storage blocked: the pool lasts until the page closes.
   }
@@ -54,7 +57,7 @@ const sourceOf = (data: AcuanData): PoolSource => ({
 
 /**
  * Buat's Acuan pool, kept per account in the browser: what new posts may follow and how each picks one. A new
- * account starts from its own carousels and the showcase pack; a reference added from the panel joins the pool.
+ * account starts from its own carousels (else none: the Carousely pola); a reference added from the panel joins it.
  */
 export function useAcuanPool(scope: string, enabled: boolean) {
   const [saved, setSaved] = useState<Saved | null>(null)
@@ -66,7 +69,7 @@ export function useAcuanPool(scope: string, enabled: boolean) {
   }, [scope])
 
   const acuan = useAcuanData(enabled, (data, added) => {
-    const current = latest.current ?? readSaved(scope) ?? { pool: startingPool(sourceOf(data), data.chosen, data.starting), mode: null, turn: 0 }
+    const current = latest.current ?? readSaved(scope) ?? { pool: startingPool(sourceOf(data)), mode: null, turn: 0 }
     const pool = added ? (current.mode === 'satu' ? [added] : [...current.pool, added]) : current.pool
     update({ ...current, pool })
   })
