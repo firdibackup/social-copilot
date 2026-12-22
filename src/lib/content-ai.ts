@@ -462,7 +462,8 @@ export function readParts(slide: Json): PolaParts {
     sorotan: text(slide.sorotan),
     subjudul: text(slide.subjudul),
     isi: text(slide.isi),
-    langkah: lines(slide.langkah),
+    // The writer sometimes numbers its steps itself; composeParts numbers them again.
+    langkah: lines(slide.langkah).map((step) => step.replace(/^\d+[.)](\s+|$)/, '')).filter(Boolean),
     tombol: text(slide.tombol),
   }
 }

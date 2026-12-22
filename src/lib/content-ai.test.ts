@@ -18,6 +18,7 @@ import {
   parseScriptAnswer,
   parseSlide,
   planContent,
+  readParts,
   reviseSlide,
   suggestIdeas,
   writeScript,
@@ -1054,5 +1055,12 @@ describe('writerCompletion', () => {
     vi.mocked(chatCompletion).mockRejectedValueOnce(new Error('parse'))
     await expect(writerCompletion(MESSAGES)).rejects.toThrow('parse')
     expect(chatCompletion).toHaveBeenCalledTimes(3)
+  })
+})
+
+describe('readParts', () => {
+  it('drops the numbers the writer put in front of its steps', () => {
+    const parts = readParts({ judul: ['Air jangan', 'mendidih'], langkah: ['1. Didihkan air.', '2) Tunggu.', 'Tuang.', '3. '] })
+    expect(parts.langkah).toEqual(['Didihkan air.', 'Tunggu.', 'Tuang.'])
   })
 })
