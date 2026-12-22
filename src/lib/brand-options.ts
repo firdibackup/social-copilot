@@ -7,6 +7,7 @@ import en from '../../messages/en/brand.json'
 /** Fields, limits and validation of the brand kit, shared by the /brand page and the server. */
 import { isAccountKind, isDesignStyle } from './design-styles'
 import type { ContentStrategy } from './strategy-options'
+import { contrastRatio } from './template-brand'
 import { BRAND_TEXT_LIMITS, PALETTE_SIZE, isObject, isPackId, lengthOf, type Json } from './content-basics'
 
 export { BRAND_TEXT_LIMITS, PALETTE_SIZE, isObject, isPackId, lengthOf, truncate, type Json } from './content-basics'
@@ -182,17 +183,64 @@ export function planReferenceImages(pool: PoolImage[], roles: (SlideRole | null)
 
 const ROLE_ORDER = Object.keys(COLOR_ROLES) as ColorRole[]
 
-/** Brand colours from the covers' palettes: their leading colours first, one per role, without repeats. */
+/** RGB distance under which two colours of different covers count as one (as in extractPalette). */
+const SAME_COLOUR = 48
+/** Max minus min channel under which a colour reads as white, grey or black rather than a brand colour. */
+const NEUTRAL_CHROMA = 40
+/** WCAG AA contrast for body text. */
+const TEXT_CONTRAST = 4.5
+/** WCAG AA contrast for large text and graphics. */
+const LARGE_CONTRAST = 3
+/** Contrast under which a colour on the background reads as a pastel tint rather than a colour of its own. */
+const TINT_CONTRAST = 2
+
+const channels = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
+const chroma = (hex: string) => Math.max(...channels(hex)) - Math.min(...channels(hex))
+const sameColour = (a: string, b: string) => {
+  const [x, y] = [channels(a), channels(b)]
+  return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]) < SAME_COLOUR
+}
+
+/**
+ * Brand colours from the palettes of the covers and the logo (each most common first). Roles go by what a colour
+ * is, not by its rank: the colour the images share most is the background (Latar), the clearest readable one on it
+ * the text (Teks), and the brand colours proper (Utama, Sekunder, Aksen) are the coloured ones, never white or grey,
+ * because ranking alone made Utama white in about a third of the kits (owner, 2026-12-22) and templates then
+ * recoloured their signature colour to white. A brand with no coloured swatch gets one neutral Utama that shows on
+ * its background, or none.
+ */
 export function colorsFromPalettes(palettes: string[][]): BrandColor[] {
-  const picked: string[] = []
-  const longest = Math.max(0, ...palettes.map((palette) => palette.length))
-  for (let rank = 0; rank < longest && picked.length < ROLE_ORDER.length; rank += 1) {
-    for (const palette of palettes) {
-      const hex = palette[rank]?.toLowerCase()
-      if (hex && isHex(hex) && !picked.includes(hex) && picked.length < ROLE_ORDER.length) picked.push(hex)
-    }
+  const swatches: { hex: string; score: number }[] = []
+  for (const palette of palettes) {
+    palette.forEach((raw, rank) => {
+      const hex = raw.toLowerCase()
+      if (!isHex(hex) || hex.length !== 7) return
+      const weight = PALETTE_SIZE - Math.min(rank, PALETTE_SIZE - 1)
+      const same = swatches.find((swatch) => sameColour(swatch.hex, hex))
+      if (same) same.score += weight
+      else swatches.push({ hex, score: weight })
+    })
   }
-  return picked.map((hex, index) => ({ hex, role: ROLE_ORDER[index] }))
+  if (swatches.length === 0) return []
+  const byScore = [...swatches].sort((a, b) => b.score - a.score)
+  const latar = byScore[0].hex
+  const rest = byScore.slice(1)
+  const readable = rest
+    .filter((swatch) => contrastRatio(swatch.hex, latar) >= TEXT_CONTRAST)
+    .sort((a, b) => Number(chroma(a.hex) >= NEUTRAL_CHROMA) - Number(chroma(b.hex) >= NEUTRAL_CHROMA) || b.score - a.score)
+  const teks = readable[0]?.hex ?? (contrastRatio('#111111', latar) >= contrastRatio('#ffffff', latar) ? '#111111' : '#ffffff')
+  const shows = (hex: string) => contrastRatio(hex, latar) >= TINT_CONTRAST
+  // Stable sort: colours that stand out on the background lead, so a pale blue on white isn't Utama.
+  const coloured = rest
+    .filter((swatch) => swatch.hex !== teks && chroma(swatch.hex) >= NEUTRAL_CHROMA)
+    .sort((a, b) => Number(shows(b.hex)) - Number(shows(a.hex)))
+    .map((swatch) => swatch.hex)
+  const neutral = rest.find(
+    (swatch) => swatch.hex !== teks && chroma(swatch.hex) < NEUTRAL_CHROMA && contrastRatio(swatch.hex, latar) >= LARGE_CONTRAST,
+  )
+  const brand = coloured.length > 0 ? coloured.slice(0, 3) : neutral ? [neutral.hex] : []
+  const roles: Partial<Record<ColorRole, string>> = { utama: brand[0], sekunder: brand[1], aksen: brand[2], latar, teks }
+  return ROLE_ORDER.flatMap((role) => (roles[role] ? [{ hex: roles[role], role }] : []))
 }
 
 /** A design reference: one photo, or every slide of a carousel with its label. */

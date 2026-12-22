@@ -129,8 +129,8 @@ async function fillBrandKit(
         const type = imageType(bytes)
         if (!type) throw new Error('Foto profil bukan PNG, JPEG, atau WebP')
         await setLogo(userId, accountId, bytes, type)
-        // Without posts to read, the logo's colours are the only ones known.
-        if (posts.length === 0) palettes.push(await paletteFromBytes(bytes))
+        // The logo counts beside the covers: a colour they share is the brand's.
+        palettes.push(await paletteFromBytes(bytes))
       })
     }
 
