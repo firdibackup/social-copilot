@@ -19,10 +19,6 @@ export interface AcuanData {
   packs: Pack[]
   /** The brand's design style, which the template lists start filtered to. */
   style: DesignStyleId
-  /** The Acuan a post starts with: an own Instagram carousel, else a pack of the style ('' for none). */
-  starting: string
-  /** The pack picked in the showcase (`pack:<id>`), '' for none. */
-  chosen: string
 }
 
 /** Signed URLs last an hour; what was loaded a minute ago is reused. */

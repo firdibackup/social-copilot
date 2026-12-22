@@ -4,34 +4,36 @@ import { RouterApiError } from './nine-router'
 import { isTransientSlideError, MAX_SLIDE_ATTEMPTS, processSlide, storeSlideImage } from './slide-generation'
 import { failSlide, requeueSlide, SlideError, type ClaimedSlide } from './slides'
 import { GenerationCancelled, slideAttemptActive } from './generation-cancellation'
-import { drawImage } from './image-ai'
-import { createAsset } from './assets'
+import { drawImage, polaSlide } from './image-ai'
+import { createAsset, loadAssetBytes } from './assets'
 import { loadLogoStamp } from './brand'
 import { stampLogo } from './logo-stamp'
-import { toSlideJpeg } from './slide-image'
+import { padToFormat, toSlideJpeg } from './slide-image'
 import { getPost } from './posts'
-import { postPalette } from './content-jobs'
-import { attachSlide, listUnfinishedSlides } from './slides'
+import { postLook } from './content-jobs'
+import { attachSlide, findSlideAsset, listUnfinishedSlides } from './slides'
+import { POLA_LOGO_AREA } from './pola-gpt'
 
 vi.mock('./ai', () => ({ runLogged: vi.fn(), aiErrorMessage: () => 'AI gagal.' }))
 vi.mock('./app-settings', () => ({ imageModel: vi.fn(async () => 'image-model') }))
 vi.mock('./assets', () => ({ createAsset: vi.fn(), loadAssetBytes: vi.fn() }))
 vi.mock('./image-ai', () => ({
   drawImage: vi.fn(),
+  polaSlide: vi.fn(() => null),
   imageLog: vi.fn(),
   imageErrorMessage: (error: unknown) => (error instanceof Error ? error.message : 'gagal'),
 }))
 vi.mock('./posts', () => ({ getPost: vi.fn() }))
-vi.mock('./content-jobs', () => ({ postPalette: vi.fn(async () => undefined) }))
+vi.mock('./content-jobs', () => ({ postLook: vi.fn(async () => ({})) }))
 vi.mock('./brand', () => ({ loadLogoStamp: vi.fn() }))
 vi.mock('./logo-stamp', () => ({ stampLogo: vi.fn() }))
 vi.mock('./generation-cancellation', async (original) => ({ ...(await original<typeof import('./generation-cancellation')>()), slideAttemptActive: vi.fn() }))
-vi.mock('./slide-image', () => ({ toReferenceDataUrl: vi.fn(), toSlideJpeg: vi.fn() }))
+vi.mock('./slide-image', () => ({ padToFormat: vi.fn(), toReferenceDataUrl: vi.fn(async () => 'data:ref'), toSlideJpeg: vi.fn() }))
 vi.mock('./slides', async (importOriginal) => ({
   SlideError: (await importOriginal<typeof import('./slides')>()).SlideError,
   attachSlide: vi.fn(),
   failSlide: vi.fn(),
-  findInnerSlideAsset: vi.fn(),
+  findSlideAsset: vi.fn(),
   listUnfinishedSlides: vi.fn(),
   requeueSlide: vi.fn(),
 }))
@@ -85,7 +87,7 @@ describe('storeSlideImage', () => {
     await expect(storeSlideImage('user-1', 'ig-1', drawn, '4:5', true)).resolves.toBe('asset-1')
 
     expect(loadLogoStamp).toHaveBeenCalledWith('user-1', 'ig-1')
-    expect(stampLogo).toHaveBeenCalledWith(new Uint8Array([1]), '4:5', logo.bytes, logo.placement)
+    expect(stampLogo).toHaveBeenCalledWith(new Uint8Array([1]), '4:5', logo.bytes, logo.placement, undefined)
     expect(toSlideJpeg).toHaveBeenCalledWith(stamped, '4:5')
   })
 
@@ -106,6 +108,16 @@ describe('storeSlideImage', () => {
 
     await expect(storeSlideImage('user-1', 'ig-1', drawn, '4:5', true)).resolves.toBe('asset-1')
     expect(toSlideJpeg).toHaveBeenCalledWith(new Uint8Array([1]), '4:5')
+  })
+
+  it('fits a pola slide whole and puts the logo in its top-left area', async () => {
+    const padded = new Uint8Array([7])
+    vi.mocked(padToFormat).mockReset().mockResolvedValue(padded)
+
+    await storeSlideImage('user-1', 'ig-1', { ...(drawn as object), pola: true } as never, '4:5', true)
+
+    expect(padToFormat).toHaveBeenCalledWith(new Uint8Array([1]), '4:5')
+    expect(stampLogo).toHaveBeenCalledWith(padded, '4:5', logo.bytes, logo.placement, POLA_LOGO_AREA)
   })
 })
 
@@ -159,14 +171,32 @@ describe('processSlide', () => {
     vi.mocked(runLogged).mockImplementation(async (_user, _task, _input, ask) => ask())
     vi.mocked(getPost).mockResolvedValue({ media: [] } as never)
     vi.mocked(listUnfinishedSlides).mockResolvedValue([claimed(1).slide])
-    vi.mocked(postPalette).mockResolvedValueOnce('hijauSage')
+    vi.mocked(postLook).mockResolvedValueOnce({ palette: 'hijauSage', language: 'en' })
     vi.mocked(drawImage).mockReset().mockImplementation(async () => {
       vi.mocked(slideAttemptActive).mockResolvedValue(false)
       return { bytes: new Uint8Array(), prompt: '', sent: [], skipped: [] } as never
     })
     await processSlide(claimed(1))
-    expect(vi.mocked(postPalette)).toHaveBeenCalledWith('user-1', claimed(1).slide.postId)
+    expect(vi.mocked(postLook)).toHaveBeenCalledWith('user-1', claimed(1).slide.postId)
     expect(vi.mocked(drawImage).mock.calls[0][2].palette).toBe('hijauSage')
+    expect(vi.mocked(drawImage).mock.calls[0][2].language).toBe('en')
+  })
+
+  it('gives a later pola slide the finished cover to match', async () => {
+    vi.mocked(runLogged).mockImplementation(async (_user, _task, _input, ask) => ask())
+    vi.mocked(getPost).mockResolvedValue({ id: 'post-1', media: [{ assetId: 'cover-asset' }] } as never)
+    const cta = { ...claimed(1).slide, position: 3, role: 'cta' as const }
+    vi.mocked(listUnfinishedSlides).mockResolvedValue([cta, cta, cta])
+    vi.mocked(polaSlide).mockReturnValueOnce({ role: 'cta' } as never)
+    vi.mocked(findSlideAsset).mockReset().mockResolvedValue({ id: 'cover-asset' } as never)
+    vi.mocked(loadAssetBytes).mockResolvedValue(new Uint8Array([3]) as never)
+    vi.mocked(drawImage).mockReset().mockImplementation(async () => {
+      vi.mocked(slideAttemptActive).mockResolvedValue(false)
+      return { bytes: new Uint8Array(), prompt: '', sent: [], skipped: [] } as never
+    })
+    await processSlide({ ...claimed(1), slide: cta })
+    expect(findSlideAsset).toHaveBeenCalledWith('user-1', 'post-1', 'cover', ['cover-asset'], null)
+    expect(vi.mocked(drawImage).mock.calls[0][2].siblingImage).toBe('data:ref')
   })
 
   it('does not classify explicit cancellation as a transient provider failure', () => {

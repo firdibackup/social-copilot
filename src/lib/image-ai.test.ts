@@ -83,12 +83,12 @@ describe('buildImagePrompt', () => {
 
     expect(single).toContain('text-led single post')
     expect(single).toContain('Follow the layout, sections, columns, boxes, colours, fonts and emphasis described in the scene')
-    expect(single).not.toContain('full-width horizontal bands')
+    expect(single).not.toContain('never overlap')
     expect(single).not.toContain('At most two font weights')
 
     const carousel = buildImagePrompt({ ...INPUT, headline: headline.slice(0, 300), slide: { index: 2, count: 3, role: 'isi' } }, BRAND, [])
     expect(carousel).not.toContain('text-led single post')
-    expect(carousel).toContain('full-width horizontal bands')
+    expect(carousel).toContain('each get their own area and never overlap')
   })
 
   it('names every colour role and both fonts', () => {
@@ -168,12 +168,13 @@ describe('buildImagePrompt', () => {
     expect(prompt).toContain('"ambil layout-nya saja"')
   })
 
-  it('stacks text and imagery in bands and keeps everything inside the frame, with or without text', () => {
+  it('keeps text and imagery apart and everything inside the frame, with or without text', () => {
     for (const headline of ['Judul', '']) {
       const prompt = buildImagePrompt({ ...INPUT, headline }, BRAND, [])
 
-      expect(prompt).toContain('stack the text and the imagery in full-width horizontal bands')
-      expect(prompt).toContain('never set the text in a column beside a photo')
+      expect(prompt).toContain('the text and the imagery each get their own area and never overlap')
+      // The band mandate forbade a big headline beside an illustration (SPEK-POLA-GPT.md).
+      expect(prompt).not.toContain('horizontal bands')
       expect(prompt).toContain('fully inside the frame with clear margins')
     }
   })
@@ -256,7 +257,7 @@ describe('design styles in the prompt', () => {
     expect(prompt).toContain("The owner's reference decides the design of this slide.")
     expect(prompt).toContain('use the brand colours below instead of the reference palette')
     // The generic layout and typography rules undid templates that set text over a photo.
-    for (const generic of ['Cover layout', 'stack the text and the imagery in full-width horizontal bands', 'set text on a plain area or a solid panel']) {
+    for (const generic of ['Cover layout', 'each get their own area', 'set text on a plain area or a solid panel']) {
       expect(prompt).not.toContain(generic)
     }
     const colourless = buildImagePrompt({ ...INPUT, slide: inner }, null, [{ kind: 'example' }])
@@ -304,6 +305,8 @@ describe('design styles in the prompt', () => {
     expect(prompt).toContain('never grey placeholder bars, blank boxes or empty windows')
     expect(prompt).toContain('never stretch or squash them')
     expect(buildImagePrompt({ ...INPUT, headline: '' }, null, [])).not.toContain('placeholder bars')
+    // Only a scene that shows a device gets the screen rule: it pushed phones into every topic.
+    expect(buildImagePrompt({ ...INPUT, scene: 'Secangkir kopi di meja kayu' }, null, [])).not.toContain('placeholder bars')
   })
 
   it('follows the composition of an Umum reference on the cover', () => {
@@ -493,7 +496,7 @@ describe('drawImage', () => {
     expect(cover).toContain('Keep the template\'s composition for this slide exactly')
     expect(cover).toContain('never change the composition to make room')
     expect(prompt).not.toContain('Keep the template\'s composition')
-    expect(prompt).toContain('Do not make it look like a cover')
+    expect(prompt).toContain('Do not repeat the cover’s hook layout')
     expect(prompt).toContain('make the photo or graphic smaller, never the text')
     expect(prompt).toContain('No photographs: the chosen template uses no photo')
     expect(prompt).toContain('at least 7% of the slide\'s width away from each edge')
@@ -533,6 +536,59 @@ describe('drawImage', () => {
 
     expect(vi.mocked(generateImage).mock.calls[0][0].images).toEqual([siblingImage])
     expect(drawn.sent).toEqual(['sibling'])
+  })
+
+  describe('pola slides', () => {
+    const POLA = '# Air mendidih\n# bikin pahit\n## Suhu ideal 90-96 derajat\n1. Didihkan air\n2. Diamkan 1 menit'
+
+    it('draws a carousel slide with parts in the fixed layout, matching the finished cover', async () => {
+      const cover = dataUrl('S', 100)
+
+      const drawn = await drawImage(USER, ACCOUNT, { ...INPUT, headline: POLA, scene: 'a gooseneck kettle', siblingImage: cover, slide: inner, palette: 'biruKlasik' })
+
+      expect(drawn.pola).toBe(true)
+      expect(vi.mocked(generateImage).mock.calls[0][0].images).toEqual([cover])
+      expect(drawn.prompt).toContain('image1 is the reference slide: slide 1 of this carousel, already finished. Match the reference slide')
+      expect(drawn.prompt).toContain('"Air mendidih\nbikin pahit"')
+      expect(drawn.prompt).toContain('  2. Diamkan 1 menit')
+      expect(drawn.prompt).toContain('Geser ke kanan')
+      expect(drawn.prompt).toContain('#3F72AF')
+      expect(drawn.prompt).toContain('a gooseneck kettle')
+      // None of the old prompt's layout rules.
+      expect(drawn.prompt).not.toContain('Design style:')
+      expect(drawn.prompt).not.toContain('Scene:')
+      expect(drawn.prompt).not.toContain('# Air')
+    })
+
+    it('puts the owner\'s product photo in the illustration\'s place', async () => {
+      const product = dataUrl('P', 100)
+      vi.mocked(loadProductImages).mockResolvedValue([{ dataUrl: product, title: 'Es Kopi Gula Aren' }])
+
+      const drawn = await drawImage(USER, ACCOUNT, { ...INPUT, headline: POLA, slide: inner, productGroupIds: ['00000000-0000-4000-8000-000000000099'], language: 'en' })
+
+      expect(drawn.prompt).toContain('image1 is the owner\'s real product photo of "Es Kopi Gula Aren"')
+      expect(drawn.prompt).toContain('replaces the 3D object as the main object in the illustration area, as a clean studio cut-out')
+      expect(drawn.prompt).toContain('Swipe right')
+    })
+
+    it('keeps the old prompt for a slide with a chosen design or a headline without parts', async () => {
+      expect((await drawImage(USER, ACCOUNT, { ...INPUT, headline: POLA, example: 'bold', slide: inner })).pola).toBe(false)
+      expect((await drawImage(USER, ACCOUNT, { ...INPUT, slide: inner })).pola).toBe(false)
+      expect((await drawImage(USER, ACCOUNT, { ...INPUT, headline: POLA, slide: null })).pola).toBe(false)
+    })
+
+    it('edits a pola slide with its text and no markers, keeping the logo in the top-left corner', async () => {
+      vi.mocked(getBrandVisual).mockResolvedValue({ ...BRAND, logoPlacement: { position: 'bottom-right', size: 'medium' } })
+
+      const drawn = await drawImage(USER, ACCOUNT, {
+        ...INPUT, headline: POLA, slide: inner, includeLogo: true, edit: { image: dataUrl('C', 100), instruction: 'perbesar judul', change: '' },
+      })
+
+      expect(drawn.pola).toBe(true)
+      expect(drawn.prompt).toContain('"Air mendidih\nbikin pahit\nSuhu ideal 90-96 derajat\n1. Didihkan air\n2. Diamkan 1 menit"')
+      expect(drawn.prompt).toContain('Top-left corner: leave it as empty plain background')
+      expect(drawn.prompt).not.toContain('bottom right corner')
+    })
   })
 
   it('sends an attached image right after the current slide, before products', async () => {
@@ -655,7 +711,7 @@ describe('drawImage', () => {
 
 describe('imageLog', () => {
   it('keeps the byte count, the prompt and what was sent, never image data', () => {
-    const drawn = { bytes: new Uint8Array(1234), prompt: 'Kafe', sent: ['sibling' as const], skipped: ['logo (tidak ditemukan)'], marks: { marks: [], slide: null, handle: null } }
+    const drawn = { bytes: new Uint8Array(1234), prompt: 'Kafe', sent: ['sibling' as const], skipped: ['logo (tidak ditemukan)'], marks: { marks: [], slide: null, handle: null }, pola: false }
 
     expect(imageLog(drawn)).toEqual({ bytes: 1234, prompt: 'Kafe', sent: ['sibling'], skipped: ['logo (tidak ditemukan)'], marks: [] })
   })
@@ -701,9 +757,10 @@ describe('slide roles in the prompt', () => {
     const prompt = (role: 'cover' | 'isi' | 'cta') => buildImagePrompt({ ...INPUT, slide: { index: 2, count: 5, role } }, null, [])
 
     expect(prompt('cover')).toContain('This is the cover slide')
-    expect(prompt('cover')).not.toContain('Do not make it look like a cover')
-    expect(prompt('isi')).toContain('Do not make it look like a cover')
-    expect(prompt('cta')).toContain('Do not make it look like a cover')
+    expect(prompt('cover')).not.toContain('Do not repeat the cover’s hook layout')
+    expect(prompt('isi')).toContain('Do not repeat the cover’s hook layout')
+    expect(prompt('cta')).toContain('Do not repeat the cover’s hook layout')
+    expect(prompt('isi')).not.toContain('hero title')
     expect(prompt('isi')).toContain('All slides share one design system')
     expect(prompt('isi')).toContain('each have their own layout for their role')
   })

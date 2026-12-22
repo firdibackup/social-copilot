@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { pickFirst, type Picker } from './brand-options'
-import { chooseRoleTemplates, cleanStyles, groupPacks, isPackReference, packIdOf, packReference, packTemplates, parseTemplateEdit, planTemplates, startingReference, templateCoverage, type BankTemplate } from './template-options'
+import { chooseRoleTemplates, cleanStyles, groupPacks, isPackReference, packIdOf, packReference, packTemplates, parseTemplateEdit, startingReference, templateCoverage, type BankTemplate } from './template-options'
 
 const BANK: BankTemplate[] = [
   { id: 'pro-cover-1', label: 'cover', styles: ['profesional'] },
@@ -12,11 +12,13 @@ const BANK: BankTemplate[] = [
   { id: 'min-umum', label: 'single', styles: ['minimalis'] },
 ]
 
-describe('planTemplates', () => {
-  it('gives each role a template of the brand style, the same for every inner slide', () => {
+const ids = (chosen: ReturnType<typeof chooseRoleTemplates>) => [chosen.cover?.id ?? null, chosen.isi?.id ?? null, chosen.cta?.id ?? null]
+
+describe('chooseRoleTemplates', () => {
+  it('gives each role a template of the brand style', () => {
     const second: Picker = (items) => items[1] ?? items[0]
 
-    expect(planTemplates(BANK, 'profesional', ['cover', 'isi', 'isi', 'cta'], second)).toEqual(['pro-cover-2', 'pro-isi', 'pro-isi', 'pro-cta'])
+    expect(ids(chooseRoleTemplates(BANK, 'profesional', second))).toEqual(['pro-cover-2', 'pro-isi', 'pro-cta'])
   })
 
   it('borrows a missing role from the nearest style before an Umum template', () => {
@@ -31,13 +33,9 @@ describe('planTemplates', () => {
 
   it('falls back to Umum of the chain, then the role from any style, and leaves a role empty only for an empty bank', () => {
     const bank: BankTemplate[] = [{ id: 'umum', label: 'single', styles: ['minimalis'] }, { id: 'tech-cta', label: 'cta', styles: ['tech'] }]
-    expect(planTemplates(bank, 'ceria', ['cover', 'isi', 'cta'], pickFirst)).toEqual(['umum', 'umum', 'umum'])
-    expect(planTemplates([{ id: 'tech-cta', label: 'cta', styles: ['tech'] }], 'natural', ['cover', 'cta'], pickFirst)).toEqual([null, 'tech-cta'])
-    expect(planTemplates([], 'minimalis', ['cover', 'isi'], pickFirst)).toEqual([null, null])
-  })
-
-  it('gives a one-image post the cover template', () => {
-    expect(planTemplates(BANK, 'profesional', [null], pickFirst)).toEqual(['pro-cover-1'])
+    expect(ids(chooseRoleTemplates(bank, 'ceria', pickFirst))).toEqual(['umum', 'umum', 'umum'])
+    expect(ids(chooseRoleTemplates([{ id: 'tech-cta', label: 'cta', styles: ['tech'] }], 'natural', pickFirst))).toEqual([null, null, 'tech-cta'])
+    expect(ids(chooseRoleTemplates([], 'minimalis', pickFirst))).toEqual([null, null, null])
   })
 })
 
@@ -122,27 +120,17 @@ describe('template packs', () => {
 })
 
 describe('startingReference', () => {
-  const packs = [{ id: 'MIN1234567', style: 'minimalis' as const }, { id: 'PRO1234567', style: 'profesional' as const }]
-
   it('starts from an own Instagram carousel, never a single photo or another source', () => {
     const groups = [
       { id: 'photo', source: 'instagram', slideCount: 1 },
       { id: 'upload', source: 'upload', slideCount: 3 },
       { id: 'carousel', source: 'instagram', slideCount: 4 },
     ]
-    expect(startingReference(groups, packs, 'minimalis', pickFirst)).toBe('carousel')
+    expect(startingReference(groups, pickFirst)).toBe('carousel')
   })
 
-  it('falls back to the pack picked in the showcase while it still exists', () => {
-    expect(startingReference([], packs, 'minimalis', pickFirst, 'PRO1234567')).toBe('pack:PRO1234567')
-    expect(startingReference([], packs, 'minimalis', pickFirst, 'GONE123456')).toBe('pack:MIN1234567')
-    expect(startingReference([{ id: 'carousel', source: 'instagram', slideCount: 3 }], packs, 'minimalis', pickFirst, 'PRO1234567')).toBe('carousel')
-  })
-
-  it('falls back to a pack of the brand style, then of its nearest style, then none', () => {
-    const photo = [{ id: 'photo', source: 'instagram', slideCount: 1 }]
-    expect(startingReference(photo, packs, 'minimalis', pickFirst)).toBe('pack:MIN1234567')
-    expect(startingReference([], packs.slice(1), 'minimalis', pickFirst)).toBe('pack:PRO1234567')
-    expect(startingReference([], [], 'minimalis', pickFirst)).toBe('')
+  it('starts from none without an own carousel, so the slides take the Carousely pola, not a template pack', () => {
+    expect(startingReference([{ id: 'photo', source: 'instagram', slideCount: 1 }], pickFirst)).toBe('')
+    expect(startingReference([], pickFirst)).toBe('')
   })
 })

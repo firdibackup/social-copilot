@@ -1,7 +1,7 @@
 import 'server-only'
 import sharp from 'sharp'
 import { IMAGE_FORMATS, type ImageFormat } from './image-options'
-import { logoBox, type LogoPlacement } from './logo-options'
+import { logoBox, type Box, type LogoPlacement } from './logo-options'
 
 /** Below this brightness (0–1) the place under the logo counts as dark. */
 const DARK_AREA = 0.42
@@ -11,14 +11,29 @@ const LIGHT_LOGO = 0.6
 const CUT_OUT_SHARE = 0.05
 const OPAQUE = 128
 
+/** The logo scaled to fit the area whole, at its left edge, centred in its height. */
+function fitInArea(area: Box, logo: { width: number; height: number }): Box {
+  const scale = Math.min(area.width / logo.width, area.height / logo.height)
+  const width = Math.max(1, Math.round(logo.width * scale))
+  const height = Math.max(1, Math.round(logo.height * scale))
+  return { left: area.left, top: area.top + Math.round((area.height - height) / 2), width, height }
+}
+
 const brightness = (red: number, green: number, blue: number) => (0.2126 * red + 0.7152 * green + 0.0722 * blue) / 255
 
 /**
  * The image at the format's exact size with the brand logo stamped at its place: the same pixels on every slide,
  * never redrawn by the image model. A cut-out logo that would disappear on a dark area is stamped in white.
- * Returns a PNG, so the slide is compressed only once, afterwards.
+ * Returns a PNG, so the slide is compressed only once, afterwards. `area` (a pola slide's logo place) replaces the
+ * owner's placement: the logo fits inside it, left-aligned and centred in its height.
  */
-export async function stampLogo(image: Uint8Array, format: ImageFormat, logo: Uint8Array, placement: LogoPlacement): Promise<Uint8Array> {
+export async function stampLogo(
+  image: Uint8Array,
+  format: ImageFormat,
+  logo: Uint8Array,
+  placement: LogoPlacement,
+  area?: Box,
+): Promise<Uint8Array> {
   const { width, height } = IMAGE_FORMATS[format]
   const base = sharp(image).rotate().resize(width, height, { fit: 'cover' }).flatten({ background: '#ffffff' })
 
@@ -31,7 +46,7 @@ export async function stampLogo(image: Uint8Array, format: ImageFormat, logo: Ui
   const trimmed = cutOut ? await mark.clone().trim().toBuffer().catch(() => null) : null
   if (trimmed) mark = sharp(trimmed).ensureAlpha()
   const size = await mark.metadata()
-  const box = logoBox({ width, height }, { width: size.width, height: size.height }, placement)
+  const box = area ? fitInArea(area, size) : logoBox({ width, height }, { width: size.width, height: size.height }, placement)
   const { data, info } = await mark.resize(box.width, box.height, { fit: 'fill' }).raw().toBuffer({ resolveWithObject: true })
 
   let solid = 0

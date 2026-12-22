@@ -6,13 +6,14 @@ import { postColors } from './brand-presets'
 import { getBrandVisual, loadReferenceImage, VISUAL_BODY_BUDGET, type BrandVisual } from './brand'
 import { getConnectedAccountId, getConnection } from './connection'
 import type { ColorRole, ReferenceLabel, SlideRole } from './brand-options'
-import { DEFAULT_BODY_FONT, DEFAULT_HEADING_FONT, styleForBrand, type LayoutRole } from './design-styles'
+import { DEFAULT_BODY_FONT, DEFAULT_HEADING_FONT, styleForBrand, templateStyleForBrand, type LayoutRole } from './design-styles'
 import { describeError } from './errors'
 import { HEADLINE_MAX_LENGTH, IMAGE_FORMATS, MAX_SLIDE_PRODUCTS, type ImageInput } from './image-options'
 import { generateImage, RouterApiError } from './nine-router'
 import { SlideImageError } from './slide-image'
 import { logoClearanceRule } from './logo-options'
 import { marksClearanceRule, marksForSlide, type TemplateMark } from './mark-options'
+import { buildPolaPrompt, MATCH_COVER, parseParts, plainText, POLA_LOGO_LINE, type PolaParts } from './pola-gpt'
 import { loadTemplateImage } from './templates'
 
 export type InputImageKind = 'current' | 'attachment' | 'product' | 'reference' | 'example' | 'sibling'
@@ -35,7 +36,7 @@ const ROLE_LINES: Record<SlideRole, string> = {
   cta: 'This is the closing call-to-action slide.',
 }
 
-const NOT_COVER = 'Do not make it look like a cover: no big hook title layout; follow this slide’s own role.'
+const NOT_COVER = 'Do not repeat the cover’s hook layout; follow this slide’s own role.'
 
 const REFERENCE_SLIDES: Record<SlideRole, string> = {
   cover: 'the cover slide',
@@ -210,11 +211,12 @@ const CHOSEN_TYPOGRAPHY_RULES = [
 ].join(' ')
 
 /**
- * Every layout without a chosen design keeps to these: text in a column beside a photo got cut off in the
- * feed, and photos ran off the edges.
+ * Every layout without a chosen design keeps to these: photos ran off the edges and text got cut off in the feed.
+ * The rule of 2026-12-22 that stacked everything in full-width bands is gone: it forbade the big headline beside an
+ * illustration that the pola design (SPEK-POLA-GPT.md) is built on.
  */
 export const LAYOUT_RULES = [
-  'Layout: stack the text and the imagery in full-width horizontal bands, one above the other; never set the text in a column beside a photo, card or object, even when an input image does.',
+  'Layout: the text and the imagery each get their own area and never overlap.',
   'Keep every photo, card, panel and text block fully inside the frame with clear margins: nothing cut off at the edges, except a background photo that fills the whole frame.',
 ].join(' ')
 
@@ -258,15 +260,18 @@ const MODERN_LOOK =
 
 /**
  * Screens came out as grey bars in blank windows (owner, 2026-12-22), because the text rule forbids other words and
- * MODERN_LOOK forbade boxes without the given text: what a pictured device shows must look real.
+ * MODERN_LOOK forbade boxes without the given text: what a pictured device shows must look real. Only for a scene
+ * that shows one (SCREEN_WORDS): on every slide it pushed phones and websites into topics without them.
  */
+const SCREEN_WORDS = /\b(phones?|smartphones?|laptops?|computers?|tablets?|monitors?|screens?|websites?|apps?|dashboards?|interfaces?|documents?|charts?|graphs?|signs?)\b/i
+
 const DETAILED_SCREENS =
   'A phone, laptop, website, app, document, sign or chart in the picture shows believable, detailed content that fits the topic: a real-looking interface with photos, icons, buttons, numbers and short labels, never grey placeholder bars, blank boxes or empty windows. Words inside it are small, part of the picture, and the only words allowed besides the given text.'
 
 /** Role layouts when the owner's own visual style leads and no reference was sent for the role. */
 const PLAIN_LAYOUTS: Record<LayoutRole, string> = {
   cover: 'Cover layout: the hook as a large headline in the upper part, one clear focal image or graphic below it, plenty of breathing room.',
-  isi: 'Inner slide layout: a small slide number, a short subheading and the remaining lines as calm body text in a clear column; smaller type than a cover, no big hero title.',
+  isi: 'Inner slide layout: a small slide number, a bold heading and the remaining lines as calm body text in a clear column.',
   cta: 'CTA layout: one short line and the action as a simple button or pill shape, the brand handle small at the bottom.',
   single: 'Layout: one clear focal point with the text in a calm area and generous margins.',
 }
@@ -358,7 +363,7 @@ export function buildImagePrompt(
       // A chosen design may set text over a photo: the generic "text on a plain panel" rule would undo its layout.
       lines.push(ruled ? CHOSEN_TYPOGRAPHY_RULES : TYPOGRAPHY_RULES)
     }
-    lines.push(DETAILED_SCREENS)
+    if (SCREEN_WORDS.test(input.scene)) lines.push(DETAILED_SCREENS)
   } else {
     lines.push('Text: none. No words, letters, numbers, captions or watermarks, and no logos.')
   }
@@ -412,13 +417,67 @@ export function buildEditPrompt(
   return lines.join('\n')
 }
 
+/** A pola slide's parts and role (SPEK-POLA-GPT.md): a carousel slide without a chosen design whose headline has parts. */
+export function polaSlide(input: Pick<ImageInput, 'headline' | 'slide' | 'referenceImageId' | 'example'>): { parts: PolaParts; role: SlideRole } | null {
+  const role = input.slide && input.slide.count > 1 ? input.slide.role : null
+  if (!role || input.referenceImageId || input.example) return null
+  const parts = parseParts(input.headline)
+  return parts ? { parts, role } : null
+}
+
+/**
+ * The prompt of a pola slide: the spec's fixed layout in the post's colours, with lines for its input images. Slides
+ * 2..N get the finished cover (the sibling) to match; the owner's product photo takes the 3D object's place.
+ */
+export function buildPolaImagePrompt(
+  input: Pick<ImageInput, 'scene' | 'slide' | 'includeLogo' | 'palette' | 'language'>,
+  pola: { parts: PolaParts; role: SlideRole },
+  brand: BrandVisual | null,
+  images: PromptImage[],
+): string {
+  const extra = images.flatMap((image, index) => {
+    const name = `image${index + 1}`
+    if (image.kind === 'sibling') return [`${name} is the reference slide: slide 1 of this carousel, already finished. ${MATCH_COVER}`]
+    if (image.kind !== 'product') return []
+    return [`${name} is the owner's real product photo${image.note ? ` of "${image.note}"` : ''}: keep its shape, colours, materials, packaging, label and visible branding exactly; never redesign it or replace it with a generic one.`]
+  })
+  const products = images.some((image) => image.kind === 'product')
+  if (products) {
+    extra.push('The owner\'s product is the one exception to the 3D style and to "no photographs": it replaces the 3D object as the main object in the illustration area, as a clean studio cut-out with a soft contact shadow on the plain background. Its own label is the only text allowed besides the quoted text.')
+    const distinct = distinctProductsLine(images)
+    if (distinct) extra.push(distinct)
+  }
+  if (brand?.designRules) extra.push(`Owner's design rules (always follow, they override everything above): ${brand.designRules}`)
+  const slide = input.slide
+  return buildPolaPrompt(
+    {
+      role: pola.role,
+      index: slide?.index ?? 1,
+      total: slide?.count ?? 1,
+      parts: pola.parts,
+      illustration: products ? `the owner's product from its photo${input.scene ? `, as the scene describes: ${input.scene}` : ''}` : input.scene,
+    },
+    {
+      // A post without a brand kit still has its palette.
+      colors: brand?.colors ?? [...postColors(input.palette, [])],
+      style: templateStyleForBrand(brand),
+      headingFont: brand?.headingFont,
+      bodyFont: brand?.bodyFont,
+      brandName: brand?.name ?? '',
+      logo: Boolean(input.includeLogo && brand?.logoPlacement),
+      language: input.language ?? 'id',
+    },
+    extra,
+  )
+}
+
 const SKIPPED_LABELS: Record<InputImageKind, string> = {
   current: 'gambar slide ini',
   attachment: 'lampiran',
   product: 'gambar produk',
   reference: 'referensi',
   example: 'template desain',
-  sibling: 'slide isi lain',
+  sibling: 'slide lain',
 }
 
 interface PackedImages {
@@ -511,6 +570,8 @@ export interface DrawnImage {
   skipped: string[]
   /** The template's small details to stamp on it (storeSlideImage), with what they show. */
   marks: { marks: TemplateMark[]; slide: { index: number; count: number } | null; handle: string | null }
+  /** A pola slide: fitted whole into the format, not cropped, with the logo in the top-left corner (storeSlideImage). */
+  pola: boolean
 }
 
 /** The connected account's username, for a handle mark; null for another account or when it cannot be read. */
@@ -529,6 +590,7 @@ export async function drawImage(userId: string, accountId: string | null, input:
   signal?.throwIfAborted()
   const [kit, packed] = await Promise.all([orNull(async () => (accountId ? getBrandVisual(userId, accountId) : null), 'brand kit'), packImages(userId, accountId, input)])
   const brand = kit && { ...kit, colors: [...postColors(input.palette, kit.colors)] }
+  const pola = polaSlide(input)
   const { edit, example } = input
   // An edit doesn't send the template, but its small details are stamped again.
   const templateMarks = (edit && example
@@ -537,7 +599,13 @@ export async function drawImage(userId: string, accountId: string | null, input:
   const handle = templateMarks.some((mark) => mark.kind === 'handle') ? await orNull(() => accountHandle(userId, accountId), 'handle akun') : null
   const logoZone = input.includeLogo && brand?.logoPlacement ? brand.logoPlacement.position : null
   const marks = marksForSlide(templateMarks, input.slide, logoZone, handle)
-  const prompt = edit ? buildEditPrompt(input, edit, brand, packed.described, marks) : buildImagePrompt(input, brand, packed.described, marks)
+  const prompt = pola
+    ? edit
+      // The edit prompt's text without the markers, and the logo kept to the pola slide's top-left corner.
+      ? [buildEditPrompt({ ...input, headline: plainText(input.headline), includeLogo: false }, edit, brand, packed.described, marks),
+        ...(input.includeLogo && brand?.logoPlacement ? [`Top-left corner: ${POLA_LOGO_LINE}`] : [])].join('\n')
+      : buildPolaImagePrompt(input, pola, brand, packed.described)
+    : edit ? buildEditPrompt(input, edit, brand, packed.described, marks) : buildImagePrompt(input, brand, packed.described, marks)
   signal?.throwIfAborted()
   const b64 = await generateImage({ prompt, size: IMAGE_FORMATS[input.format].size, images: packed.images }, undefined, signal)
   return {
@@ -546,6 +614,7 @@ export async function drawImage(userId: string, accountId: string | null, input:
     sent: packed.described.map((image) => image.kind),
     skipped: packed.skipped,
     marks: { marks, slide: input.slide ? { index: input.slide.index, count: input.slide.count } : null, handle },
+    pola: pola !== null,
   }
 }
 

@@ -1,4 +1,5 @@
 /** Choices and limits of AI slides, shared by the editor and the server. */
+import type { ContentLanguage } from './ai-language'
 import type { SlideRole } from './brand-options'
 
 /**
@@ -57,8 +58,8 @@ export interface ImageInput extends Slide {
   productGroupIds: string[]
   includeLogo: boolean
   /**
-   * Another inner slide as a data URL, so inner slides keep one look; sent only when the slide has no reference or
-   * example image of its own. Never the cover.
+   * Another slide as a data URL, so the carousel keeps one look; sent only when the slide has no reference or example
+   * image of its own: the first inner slide for an inner slide, or the finished cover for a pola slide.
    */
   siblingImage: string | null
   /**
@@ -71,4 +72,6 @@ export interface ImageInput extends Slide {
   slide: { index: number; count: number; role: SlideRole | null } | null
   /** A ready palette picked for the post in Buat (PALETTE_PRESETS id): it replaces the brand kit's colours. */
   palette?: string | null
+  /** The post's content language: the swipe button's words on a pola slide. Indonesian when absent. */
+  language?: ContentLanguage
 }

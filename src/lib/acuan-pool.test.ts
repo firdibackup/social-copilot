@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { livePool, nextReference, OWN_INSTAGRAM, poolMode, startingPool, type PoolSource } from './acuan-pool'
+import { isOldStartingPool, livePool, nextReference, OWN_INSTAGRAM, poolMode, startingPool, type PoolSource } from './acuan-pool'
 
 const source: PoolSource = { ownCarousels: ['c1', 'c2'], groups: ['c1', 'c2', 'upload'], packs: ['pack:A', 'pack:B'] }
 const first = () => 0
@@ -23,10 +23,17 @@ describe('acuan pool', () => {
     expect(nextReference(['gone'], 'acak', source, 0, first)).toBe('')
   })
 
-  it('starts from the own carousels and the showcase pack, else the suggested pack', () => {
-    expect(startingPool(source, 'pack:B', 'pack:A')).toEqual([OWN_INSTAGRAM, 'pack:B'])
-    expect(startingPool({ ...source, ownCarousels: [] }, '', 'pack:A')).toEqual(['pack:A'])
-    expect(startingPool({ ...source, ownCarousels: [] }, 'pack:gone', '')).toEqual([])
+  it('starts from the own carousels, else empty for the Carousely pola, never a template pack', () => {
+    expect(startingPool(source)).toEqual([OWN_INSTAGRAM])
+    expect(startingPool({ ...source, ownCarousels: [] })).toEqual([])
+  })
+
+  it('starts over a pool that an older version filled with one pack, but keeps one the owner shaped', () => {
+    expect(isOldStartingPool(['pack:A'], 2, false)).toBe(true)
+    expect(isOldStartingPool(['pack:A'], 2, true)).toBe(false)
+    expect(isOldStartingPool(['pack:A', 'pack:B'], 2, false)).toBe(false)
+    expect(isOldStartingPool([OWN_INSTAGRAM], 1, false)).toBe(false)
+    expect(isOldStartingPool(['pack:A'], 3, false)).toBe(false)
   })
 })
 

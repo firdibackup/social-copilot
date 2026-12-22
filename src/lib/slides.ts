@@ -135,13 +135,14 @@ export async function findSlideByAsset(userId: string, assetId: string): Promise
 }
 
 /**
- * The first of the post's photos (`assetIds`, in carousel order) that is an inner AI slide, leaving out
- * `exceptAssetId`: what the other inner slides keep their look from. Null when none is made yet. Never a cover
- * or CTA, so those never lend their layout to an inner slide.
+ * The first of the post's photos (`assetIds`, in carousel order) that is a finished AI slide of `role`, leaving out
+ * `exceptAssetId`: what other slides keep their look from. Null when none is made yet. Inner slides follow the first
+ * inner slide (never the cover or CTA, which would lend their layout); pola slides follow the cover.
  */
-export async function findInnerSlideAsset(
+export async function findSlideAsset(
   userId: string,
   postId: string,
+  role: SlideRole,
   assetIds: string[],
   exceptAssetId: string | null = null,
 ): Promise<string | null> {
@@ -153,12 +154,12 @@ export async function findInnerSlideAsset(
       .select('asset_id')
       .eq('user_id', userId)
       .eq('post_id', postId)
-      .eq('role', 'isi')
+      .eq('role', role)
       .eq('status', 'ready')
       .in('asset_id', ids),
   )
-  const inner = new Set(rows.map((row) => row.asset_id))
-  return ids.find((id) => inner.has(id)) ?? null
+  const found = new Set(rows.map((row) => row.asset_id))
+  return ids.find((id) => found.has(id)) ?? null
 }
 
 /** A slide the worker took: whose it is, its post's Instagram account, and how many times the worker has taken it. */

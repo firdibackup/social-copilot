@@ -4,21 +4,22 @@ import { imageModel } from './app-settings'
 import { createAsset, deleteAsset, loadAssetBytes } from './assets'
 import { loadLogoStamp } from './brand'
 import type { SlideRole } from './brand-options'
-import { postPalette } from './content-jobs'
+import { postLook } from './content-jobs'
 import { describeError } from './errors'
 import { GenerationCancelled, slideAttemptActive, watchGeneration } from './generation-cancellation'
-import { drawImage, imageErrorMessage, imageLog, type DrawnImage } from './image-ai'
+import { drawImage, imageErrorMessage, imageLog, polaSlide, type DrawnImage } from './image-ai'
 import type { ImageFormat } from './image-options'
 import { stampLogo } from './logo-stamp'
 import { stampMarks } from './mark-stamp'
 import { RouterApiError } from './nine-router'
+import { POLA_LOGO_AREA } from './pola-gpt'
 import { getPost, type Post } from './posts'
-import { toReferenceDataUrl, toSlideJpeg } from './slide-image'
+import { padToFormat, toReferenceDataUrl, toSlideJpeg } from './slide-image'
 import { queueSlideLayers, type SlideLayerJob } from './slide-layer-jobs'
 import {
   attachSlide,
   failSlide,
-  findInnerSlideAsset,
+  findSlideAsset,
   listUnfinishedSlides,
   requeueSlide,
   SlideError,
@@ -33,7 +34,9 @@ const RETRY_DELAYS_MS = [30_000, 120_000]
 /**
  * The provider's image as an Instagram-ready JPEG in Aset. With `withLogo`, the brand logo is stamped on it first,
  * at the place and size of Brand › Logo: the same on every slide, where the image model would draw it differently
- * each time. A logo that cannot be stamped leaves the slide without one instead of failing it.
+ * each time. A logo that cannot be stamped leaves the slide without one instead of failing it. A pola slide is fitted
+ * whole instead of cropped (the model returns 3:4, and a crop cut its top logo row and bottom button), with the logo in
+ * the top-left place its prompt keeps empty.
  */
 export async function storeSlideImage(
   userId: string,
@@ -42,11 +45,11 @@ export async function storeSlideImage(
   format: ImageFormat,
   withLogo = false,
 ): Promise<string> {
-  let bytes = drawn.bytes
+  let bytes = drawn.pola ? await padToFormat(drawn.bytes, format) : drawn.bytes
   if (withLogo && accountId) {
     try {
       const logo = await loadLogoStamp(userId, accountId)
-      if (logo) bytes = await stampLogo(bytes, format, logo.bytes, logo.placement)
+      if (logo) bytes = await stampLogo(bytes, format, logo.bytes, logo.placement, drawn.pola ? POLA_LOGO_AREA : undefined)
     } catch (error) {
       console.error('[slide] logo gagal ditempel:', describeError(error))
     }
@@ -68,18 +71,21 @@ export async function storeSlideImage(
 }
 
 /**
- * For an inner slide, the post's first inner slide already made (other than `exceptAssetId`), small, so all inner
- * slides keep one look. Cover and CTA get none: they follow only their own reference, never another slide.
+ * The slide another one keeps its look from, small: for a pola slide after the cover, the finished cover (the spec's
+ * "slide 1 as reference"); for any other inner slide, the post's first inner slide already made (other than
+ * `exceptAssetId`). Other covers and CTAs get none: they follow only their own reference, never another slide.
  */
-export async function innerSiblingImage(
+export async function siblingImage(
   userId: string,
   post: Post,
   role: SlideRole | null,
   exceptAssetId: string | null,
+  pola = false,
 ): Promise<string | null> {
-  if (role !== 'isi') return null
+  const follows: SlideRole | null = pola ? (role === 'cover' ? null : 'cover') : role === 'isi' ? 'isi' : null
+  if (!follows) return null
   const assetIds = post.media.map((item) => item.assetId)
-  const sibling = await findInnerSlideAsset(userId, post.id, assetIds, exceptAssetId)
+  const sibling = await findSlideAsset(userId, post.id, follows, assetIds, exceptAssetId)
   const bytes = sibling ? await loadAssetBytes(userId, sibling) : null
   return bytes ? toReferenceDataUrl(bytes) : null
 }
@@ -105,12 +111,14 @@ export async function processSlide({ userId, accountId, attemptCount, slide, lea
       'content_slide',
       { postId: slide.postId, position: slide.position, headline: slide.headline, scene: slide.scene },
       async () => {
-        const [post, unfinished, palette] = await Promise.all([
-          getPost(userId, slide.postId), listUnfinishedSlides(userId, slide.postId), postPalette(userId, slide.postId),
+        const [post, unfinished, { palette, language }] = await Promise.all([
+          getPost(userId, slide.postId), listUnfinishedSlides(userId, slide.postId), postLook(userId, slide.postId),
         ])
         if (!post) throw new SlideError('Post tidak ditemukan.')
         await watch!.check()
         const count = post.media.length + unfinished.length
+        const position = count > 1 ? { index: Math.min(slide.position + 1, count), count, role: slide.role } : null
+        const pola = polaSlide({ ...slide, slide: position }) !== null
         const drawn = await drawImage(userId, accountId, {
           headline: slide.headline,
           scene: slide.scene,
@@ -120,11 +128,12 @@ export async function processSlide({ userId, accountId, attemptCount, slide, lea
           productGroupIds: slide.productGroupIds,
           includeLogo: slide.includeLogo,
           // A slide with a reference or example follows that, never another AI slide (drawImage drops it too).
-          siblingImage: slide.referenceImageId || slide.example ? null : await innerSiblingImage(userId, post, slide.role, null),
+          siblingImage: slide.referenceImageId || slide.example ? null : await siblingImage(userId, post, slide.role, null, pola),
           edit: null,
           attachment: slide.attachmentPath ? { path: slide.attachmentPath, note: slide.attachmentNote } : null,
-          slide: count > 1 ? { index: Math.min(slide.position + 1, count), count, role: slide.role } : null,
+          slide: position,
           palette,
+          language,
         }, watch!.signal)
         await watch!.check()
         assetId = await storeSlideImage(userId, accountId, drawn, slide.format, slide.includeLogo)

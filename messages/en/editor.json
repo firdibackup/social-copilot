@@ -360,18 +360,18 @@
   },
   "referencePicker": {
     "message1": "Couldn't load references. Try again.",
-    "message2": "Automatic (Carousely templates)",
+    "message2": "Automatic (Carousely design)",
     "message3": "None",
     "message4": "Browse and choose design references",
     "message5": "Reference",
     "message6": "Choose a design reference",
     "message7": "Close",
-    "message8": "Automatic (Carousely templates)",
-    "message9": "Carousely design templates for the brand's style: one set of cover, inner and CTA. Colours and fonts still come from the brand kit.",
+    "message8": "Automatic (Carousely design)",
+    "message9": "Follows your Instagram carousels when you have one. Otherwise the Carousely design: cover, inner slides and CTA in a clean layout. Colours from the chosen palette or the brand kit.",
     "message10": "No reference",
-    "message11": "AI designs from your brand kit without following a reference.",
+    "message11": "The Carousely design in your brand kit's colours, without following a reference.",
     "message12": "Try again",
-    "description": "Automatic uses Carousely templates. Pick one of the brand's reference groups when the slides must follow your own design exactly: cover, inner slides and CTA.",
+    "description": "Automatic follows your Instagram carousels, or the Carousely design when you have none. Pick one of the brand's reference groups when the slides must follow your own design exactly: cover, inner slides and CTA.",
     "images": "{count, plural, one {# image} other {# images}}"
   },
   "scheduleButton": {
