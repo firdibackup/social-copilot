@@ -2,6 +2,7 @@ import 'server-only'
 import { aiErrorMessage } from './ai'
 import { loadProductImages } from './assets'
 import { loadAttachment } from './attachments'
+import { postColors } from './brand-presets'
 import { getBrandVisual, loadReferenceImage, VISUAL_BODY_BUDGET, type BrandVisual } from './brand'
 import { getConnectedAccountId, getConnection } from './connection'
 import type { ColorRole, ReferenceLabel, SlideRole } from './brand-options'
@@ -514,7 +515,8 @@ async function accountHandle(userId: string, accountId: string | null): Promise<
  */
 export async function drawImage(userId: string, accountId: string | null, input: ImageInput, signal?: AbortSignal): Promise<DrawnImage> {
   signal?.throwIfAborted()
-  const [brand, packed] = await Promise.all([orNull(async () => (accountId ? getBrandVisual(userId, accountId) : null), 'brand kit'), packImages(userId, accountId, input)])
+  const [kit, packed] = await Promise.all([orNull(async () => (accountId ? getBrandVisual(userId, accountId) : null), 'brand kit'), packImages(userId, accountId, input)])
+  const brand = kit && { ...kit, colors: [...postColors(input.palette, kit.colors)] }
   const { edit, example } = input
   // An edit doesn't send the template, but its small details are stamped again.
   const templateMarks = (edit && example

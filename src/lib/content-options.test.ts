@@ -29,6 +29,11 @@ describe('parseContentRequest', () => {
     expect(parseContentRequest(INPUT)).toEqual({ request: INPUT })
   })
 
+  it('keeps a known palette and drops an unknown one', () => {
+    expect(parseContentRequest({ ...INPUT, palette: 'terakota' })).toEqual({ request: { ...INPUT, palette: 'terakota' } })
+    expect(parseContentRequest({ ...INPUT, palette: '#ff0000' })).toEqual({ request: INPUT })
+  })
+
   it('trims the topic and turns CRLF into LF', () => {
     const parsed = parseContentRequest({ ...INPUT, topic: '  Baris satu\r\nBaris dua \r\n' })
 

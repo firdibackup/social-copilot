@@ -4,6 +4,7 @@ import type { Locale } from '@/i18n/locale-config'
 import idMessages from '../../messages/id/editor.json'
 import enMessages from '../../messages/en/editor.json'
 /** Choices and limits of Buat Konten, shared by the editor and the server. */
+import { palettePreset } from './brand-presets'
 import { AUTO_PRODUCT, AUTO_REFERENCE, isPackReference, lengthOf } from './content-basics'
 import { isTextDensity, type TextDensity } from './density-options'
 import { isImageFormat, MAX_SLIDES, type ImageFormat } from './image-options'
@@ -33,6 +34,8 @@ export interface ContentRequest {
   density: TextDensity
   /** The idea the topic came from, used up when the post is made. */
   ideaId: string | null
+  /** A ready palette (PALETTE_PRESETS id) picked in Buat for this post instead of the brand's colours. */
+  palette?: string
 }
 
 /** A brand reference the composer offers. */
@@ -98,6 +101,8 @@ export function parseContentRequest(value: unknown, locale: Locale = 'id'): { re
       includeLogo: value.includeLogo === true,
       density: value.density,
       ideaId,
+      // An unknown id (an old browser's choice) keeps the brand's colours.
+      ...(palettePreset(value.palette) ? { palette: value.palette as string } : {}),
     },
   }
 }

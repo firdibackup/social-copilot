@@ -45,6 +45,7 @@ vi.mock('./generation-cancellation', async (original) => ({
 }))
 vi.mock('./image-ai', () => ({ drawImage: vi.fn(), imageLog: vi.fn() }))
 vi.mock('./posts', () => ({ getPost: vi.fn() }))
+vi.mock('./content-jobs', () => ({ postPalette: vi.fn(async () => undefined) }))
 vi.mock('./slide-generation', async () => ({
   storeSlideImage: vi.fn(),
   isTransientSlideError: (error: unknown) => {
