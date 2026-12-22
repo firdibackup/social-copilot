@@ -7,7 +7,9 @@ import type { TemplateMark } from './mark-options'
 import type { ChatMessage } from './nine-router'
 import { toSystemDataUrl } from './slide-image'
 import { db, unwrap } from './supabase'
-import { DEFAULT_SYSTEM, designSources, parseTemplateSystem, readPrompt, type TemplateSystem } from './template-system'
+import {
+  DEFAULT_SYSTEM, designSources, imageryPrompt, majorityImagery, parseImageryVote, parseTemplateSystem, readPrompt, type Imagery, type TemplateSystem,
+} from './template-system'
 import { loadTemplateImage } from './templates'
 
 /** A post's template images, small enough to send all of them with every slide (SPEK-TEMPLATE-SISTEM §7). */
@@ -52,20 +54,36 @@ export async function postDesignSlides(userId: string, postId: string): Promise<
 
 /**
  * The template read once as one design system (tpl:baca): one vision request, asked again once when its answer is
- * not JSON; a template that cannot be read is drawn from its images alone (DEFAULT_SYSTEM).
+ * not JSON; a template that cannot be read is drawn from its images alone (DEFAULT_SYSTEM). Whether each role
+ * pictures photos or illustrations is not left to that one guess (QA-FINAL-2 W4): two short readings of just that run
+ * beside it and the majority of the three is kept, then stored with every slide of the post.
  */
 export async function readTemplateSystem(set: DesignSet, ask: (messages: ChatMessage[]) => Promise<string>): Promise<TemplateSystem> {
-  const messages: ChatMessage[] = [{
-    role: 'user',
-    content: [{ type: 'text', text: readPrompt(set.templates.map((item) => item.role)) }, ...set.templates.map((item) => ({ type: 'image_url' as const, image_url: { url: item.dataUrl } }))],
-  }]
-  for (let attempt = 0; attempt < 2; attempt += 1) {
+  const roles = set.templates.map((item) => item.role)
+  const images = set.templates.map((item) => ({ type: 'image_url' as const, image_url: { url: item.dataUrl } }))
+  const messages: ChatMessage[] = [{ role: 'user', content: [{ type: 'text', text: readPrompt(roles) }, ...images] }]
+  const voteMessages: ChatMessage[] = [{ role: 'user', content: [{ type: 'text', text: imageryPrompt(roles) }, ...images] }]
+  const vote = async (): Promise<Partial<Imagery>> => {
     try {
-      const system = parseTemplateSystem(readJson(await ask(messages)))
-      if (system) return system
+      return parseImageryVote(readJson(await ask(voteMessages)))
     } catch (error) {
-      console.error('[template] sistem desain gagal dibaca:', describeError(error))
+      console.error('[template] jenis gambar gagal dibaca:', describeError(error))
+      return {}
     }
   }
-  return DEFAULT_SYSTEM
+  const read = async (): Promise<TemplateSystem> => {
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      try {
+        const system = parseTemplateSystem(readJson(await ask(messages)))
+        if (system) return system
+      } catch (error) {
+        console.error('[template] sistem desain gagal dibaca:', describeError(error))
+      }
+    }
+    return DEFAULT_SYSTEM
+  }
+  const [system, ...votes] = await Promise.all([read(), vote(), vote()])
+  // A one-image template has only its cover's kind; the reading's guesses for the other roles are no vote.
+  const own: Partial<Imagery> = system === DEFAULT_SYSTEM ? {} : roles.includes('single') ? { cover: system.imagery.cover } : system.imagery
+  return { ...system, imagery: majorityImagery([own, ...votes], system.imagery) }
 }

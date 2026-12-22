@@ -1,5 +1,5 @@
 import 'server-only'
-import { aiErrorMessage } from './ai'
+import { aiErrorMessage, readJson } from './ai'
 import { loadProductImages } from './assets'
 import { loadAttachment } from './attachments'
 import { postColors } from './brand-presets'
@@ -9,13 +9,16 @@ import type { ColorRole, ReferenceLabel, SlideRole } from './brand-options'
 import { DEFAULT_BODY_FONT, DEFAULT_HEADING_FONT, styleForBrand, templateStyleForBrand, type LayoutRole } from './design-styles'
 import { describeError } from './errors'
 import { HEADLINE_MAX_LENGTH, IMAGE_FORMATS, MAX_SLIDE_PRODUCTS, type ImageFormat, type ImageInput, type SlideDesign } from './image-options'
-import { generateImage, RouterApiError } from './nine-router'
-import { SlideImageError } from './slide-image'
+import { chatCompletion, generateImage, RouterApiError } from './nine-router'
+import { SlideImageError, toReferenceDataUrl } from './slide-image'
 import { logoClearanceRule } from './logo-options'
 import { marksClearanceRule, marksForSlide, type TemplateMark } from './mark-options'
 import { buildPolaPrompt, MATCH_COVER, parseParts, plainText, POLA_LOGO_LINE, type PolaParts } from './pola-gpt'
 import { loadTemplateImage } from './templates'
-import { buildTemplatePrompt, DEFAULT_SYSTEM, parseSlots, slotPlainText, templateColors, variantFor, type SlotHeadline, type TemplateImageNames } from './template-system'
+import {
+  buildTemplatePrompt, checkPrompt, DEFAULT_SYSTEM, parseSlots, slotPlainText, subjectFaults, templateColors, textFaults, variantFor, type SlotHeadline,
+  type TemplateImageNames,
+} from './template-system'
 
 export type InputImageKind = 'current' | 'attachment' | 'product' | 'reference' | 'example' | 'sibling'
 
@@ -575,6 +578,8 @@ export interface DrawnImage {
   pola: boolean
   /** The logo goes in the pola slide's top-left corner; false (a template slide) keeps Brand › Logo's place. */
   logoArea?: boolean
+  /** A template slide read back after drawing: the faults of the image kept, and whether it is the redraw. */
+  check?: { faults: string[]; redrawn: boolean; first?: string[] }
 }
 
 /** The connected account's username, for a handle mark; null for another account or when it cannot be read. */
@@ -706,15 +711,52 @@ async function drawTemplateSlide(
     language: input.language,
   }, names, variantFor(system, index - 2, `as in ${isiName}`))
   signal?.throwIfAborted()
-  const b64 = await generateImage({ prompt, size: TEMPLATE_SIZES[input.format], images }, undefined, signal)
+  const draw = async (text: string) => new Uint8Array(Buffer.from(await generateImage({ prompt: text, size: TEMPLATE_SIZES[input.format], images }, undefined, signal), 'base64'))
+  // Read the slide back (QA-FINAL-2 H1, H2): its text against the slots, and none of the template's own subjects. A
+  // slide with faults is drawn once more with them named, and the one with fewer faults is kept.
+  const expected = slots.slots.map((slot) => slot.text)
+  const check = (bytes: Uint8Array) => checkSlide(bytes, expected, system.subjects, input.scene, signal)
+  let bytes = await draw(prompt)
+  let kept = prompt
+  let result: DrawnImage['check']
+  const faults = await check(bytes)
+  if (faults && faults.length > 0) {
+    const retry = `${prompt}\nThe last attempt at this slide had these faults; fix them: ${faults.join('; ')}.`
+    const second = await draw(retry)
+    const again = await check(second)
+    if (again && again.length < faults.length) {
+      bytes = second
+      kept = retry
+      result = { faults: again, redrawn: true, first: faults }
+    } else result = { faults, redrawn: false, first: again ?? undefined }
+  } else if (faults) result = { faults, redrawn: false }
   return {
-    bytes: new Uint8Array(Buffer.from(b64, 'base64')),
-    prompt,
+    bytes,
+    prompt: kept,
     sent,
     skipped,
     marks: { marks, slide: input.slide ? { index: input.slide.index, count: input.slide.count } : null, handle },
     pola: true,
     logoArea: false,
+    check: result,
+  }
+}
+
+/** The width a drawn slide is read back at: small text must stay legible. */
+const CHECK_WIDTH = 1080
+
+/** The faults of a drawn template slide; null when it could not be read back, which never stops the slide. */
+async function checkSlide(bytes: Uint8Array, expected: string[], subjects: string[], scene: string, signal?: AbortSignal): Promise<string[] | null> {
+  try {
+    const url = await toReferenceDataUrl(bytes, CHECK_WIDTH)
+    const answer = readJson(await chatCompletion([{ role: 'user', content: [{ type: 'text', text: checkPrompt(subjects) }, { type: 'image_url', image_url: { url } }] }], undefined, signal))
+    if (!answer || !Array.isArray(answer.lines)) return null
+    const lines = answer.lines.filter((line): line is string => typeof line === 'string')
+    return [...textFaults(expected, lines), ...subjectFaults(subjects, answer.shows, scene)]
+  } catch (error) {
+    if (signal?.aborted) throw error
+    console.error('[template] slide tidak bisa dicek:', describeError(error))
+    return null
   }
 }
 
@@ -725,6 +767,7 @@ export const imageLog = (image: DrawnImage) => ({
   sent: image.sent,
   skipped: image.skipped,
   marks: image.marks.marks,
+  ...(image.check ? { check: image.check } : {}),
 })
 
 /** Owner-facing text for anything an image request throws. */

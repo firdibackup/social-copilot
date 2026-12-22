@@ -5,8 +5,8 @@ import { loadAttachment } from './attachments'
 import { getBrandVisual, loadReferenceImage, VISUAL_BODY_BUDGET, type BrandVisual } from './brand'
 import { buildImagePrompt, drawImage, imageErrorMessage, imageLog } from './image-ai'
 import type { ImageInput } from './image-options'
-import { generateImage, RouterApiError } from './nine-router'
-import { SlideImageError } from './slide-image'
+import { chatCompletion, generateImage, RouterApiError } from './nine-router'
+import { SlideImageError, toReferenceDataUrl } from './slide-image'
 import { loadTemplateImage } from './templates'
 import { composeSlots, DEFAULT_SYSTEM } from './template-system'
 
@@ -24,6 +24,12 @@ vi.mock('./brand', async (importOriginal) => ({
 vi.mock('./nine-router', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./nine-router')>()),
   generateImage: vi.fn(),
+  chatCompletion: vi.fn(),
+}))
+
+vi.mock('./slide-image', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./slide-image')>()),
+  toReferenceDataUrl: vi.fn(),
 }))
 
 const USER = 'user-1'
@@ -735,6 +741,32 @@ describe('drawImage for a template slide', () => {
   beforeEach(() => {
     vi.mocked(getBrandVisual).mockReset().mockResolvedValue({ ...BRAND, colors: [] })
     vi.mocked(generateImage).mockReset().mockResolvedValue(JPEG.toString('base64'))
+    vi.mocked(toReferenceDataUrl).mockReset().mockResolvedValue('data:image/jpeg;base64,AAAA')
+    vi.mocked(chatCompletion).mockReset().mockResolvedValue('{"lines":["Cek ongkir dulu","Ongkir mahal bikin pembeli mundur."],"shows":[]}')
+  })
+
+  it('reads the slide back and draws it once more when its text came out wrong, keeping the better one', async () => {
+    const plain = await drawImage(USER, ACCOUNT, { ...INPUT, headline, example: 'tpl-isi', slide: { index: 2, count: 5, role: 'isi' }, design })
+    expect(vi.mocked(generateImage)).toHaveBeenCalledTimes(1)
+    expect(plain.check).toEqual({ faults: [], redrawn: false })
+
+    vi.mocked(generateImage).mockClear()
+    vi.mocked(chatCompletion).mockReset()
+      .mockResolvedValueOnce('{"lines":["Cek ongkir dulu","Ongkir bikin mundur."],"shows":[]}')
+      .mockResolvedValueOnce('{"lines":["Cek ongkir dulu","Ongkir mahal bikin pembeli mundur."],"shows":[]}')
+    const fixed = await drawImage(USER, ACCOUNT, { ...INPUT, headline, example: 'tpl-isi', slide: { index: 2, count: 5, role: 'isi' }, design })
+    expect(vi.mocked(generateImage)).toHaveBeenCalledTimes(2)
+    expect(vi.mocked(generateImage).mock.calls[1][0].prompt).toContain('had these faults; fix them: words missing or misspelt: mahal, pembeli')
+    expect(fixed.check).toEqual({ faults: [], redrawn: true, first: ['words missing or misspelt: mahal, pembeli'] })
+    expect(fixed.prompt).toContain('fix them')
+    expect(imageLog(fixed)).toMatchObject({ check: { redrawn: true } })
+  })
+
+  it('keeps the slide when it cannot be read back', async () => {
+    vi.mocked(chatCompletion).mockRejectedValue(new Error('down'))
+    const drawn = await drawImage(USER, ACCOUNT, { ...INPUT, headline, example: 'tpl-isi', slide: { index: 2, count: 5, role: 'isi' }, design })
+    expect(vi.mocked(generateImage)).toHaveBeenCalledTimes(1)
+    expect(drawn.check).toBeUndefined()
   })
 
   it('sends every template slide, then the cover and the slide before, and asks for 4:5 straight away', async () => {

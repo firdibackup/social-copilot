@@ -4,8 +4,8 @@ import { CAPTION_MAX_LENGTH } from './caption'
 import { MAX_SLIDE_PRODUCTS } from './image-options'
 import type { ChatMessage } from './nine-router'
 import {
-  alignNumbering, applyCase, checkContext, composeSlots, countIssue, coverRepeats, fitSlot, slotCase, slotIssues, slotSpecs, textIssues,
-  type CheckContext, type FilledSlot, type SlotKey, type SlotSpec, type TemplateSystem,
+  alignNumbering, applyCase, checkContext, composeSlots, countIssue, coverRepeats, fitSlot, slotCase, slotIssues, slotSpecs, textIssues, unifyCountTerm,
+  type CheckContext, type FilledSlot, type Imagery, type ImageryKind, type SlotKey, type SlotSpec, type TemplateSystem,
 } from './template-system'
 
 /**
@@ -143,10 +143,17 @@ const SLOT_NOTES: Record<SlotKey, string> = {
   tombol: 'tombol = the text on the button',
 }
 
-const IMAGERY_SCENE: Record<TemplateSystem['imagery'], string> = {
+const IMAGERY_SCENE: Record<ImageryKind, string> = {
   photo: 'what the slide\'s photo shows (subject, place, crop), a real scene that fits its message',
   illustration: 'what the slide\'s illustration shows (one clear subject that fits its message)',
   none: 'the template has no photos or illustrations: in a few words, which of its shapes or icons could hint at the message, or "type only"',
+}
+
+/** What a scene describes, per slide role when the template pictures them differently (W4). */
+function sceneRule(imagery: Imagery): string {
+  const kinds = new Set(Object.values(imagery))
+  if (kinds.size === 1) return IMAGERY_SCENE[imagery.cover]
+  return (['cover', 'isi', 'cta'] as const).map((role) => `on ${role} slides, ${IMAGERY_SCENE[imagery[role]]}`).join('; ')
 }
 
 function slotSystem(system: TemplateSystem, table: string, language: ContentLanguage, products: boolean, actionInAccent: boolean): string {
@@ -172,12 +179,14 @@ HOW TO WRITE FOR A SLOT
 - Cover: title is the hook (the user's own topic wording is fine if it fits and already hooks). Subtitle, if the slot
   exists, adds the tension or promises the count ("Cek 3 hal ini dulu."). Kicker, aksen, title and subtitle of the cover
   read as ONE hook: each says something new and none repeats a word of another; a line that would repeat is left empty.
+  Name the points with one word everywhere: a cover that promises "3 kebiasaan" never calls them "langkah" or "cara".
 - CTA slide: title is a short imperative or a reversal of a common mistake; body is one sentence; button is a verb phrase
   of 2 to 3 words that matches outline.cta.aksi (for "simpan": "Simpan dulu", "Simpan & cek tokomu").${actionInAccent ? '\n- This template\'s CTA slide has no body and no button: its aksen line carries the call to action as a short imperative (for "simpan": "Simpan postingan ini").' : ''}
 - Every slot also gets "teks_cadangan": a shorter version with the same message, at most 70% of the character limit.
 ${used.has('accent') || used.has('kicker') ? '- A kicker or aksen on inner slides that numbers the point uses one word and a digit on every slide: "Cara 1", "Cara 2", "Cara 3" (never "Cara Pertama" or "Cara berikutnya"), and only when the content slides really are steps or ways.\n' : ''}${system.furniture.steps ? '- This template lists numbered steps on its inner slides: write each inner isi as exactly 2 short sentences, one step each.\n' : ''}
 SCENE
-- For every slide also write "scene": one or two English sentences for the designer: ${IMAGERY_SCENE[system.imagery]}. No words to render, no colours, no layout.
+- For every slide also write "scene": one or two English sentences for the designer: ${sceneRule(system.imagery)}. No words to render, no colours, no layout.
+- The scene shows only things of this post's topic. The template's pictures are another brand's content: never name or reuse what they show.
 - The cover scene shows exactly the things the content slides are about (the tools, products or place they name), not a
   loosely related image of the topic.${products ? '\n- "produk": the ids from input.brand.produk_layanan of the owner\'s products this slide shows, or [] (show a product only where the slide is about it).' : ''}
 
@@ -433,6 +442,11 @@ export async function writeTemplateCarousel(input: WriterInput, ask: Ask): Promi
     issues.push(`Slide 1: ${key} left out, it repeats the cover ("${slot.text}")`)
     slot.text = ''
   }
+  // One word for the points on the cover: "3 kebiasaan" then "tiga langkah" reads as two promises (QA-FINAL-2 H3).
+  const unified = unifyCountTerm(settled[0].map((slot) => slot.text))
+  settled[0].forEach((slot, index) => {
+    slot.text = unified[index]
+  })
 
   const brandName = input.brand?.name?.trim() ?? ''
   const labelRoles = new Set((['cover', 'isi', 'cta'] as const).filter((role) => input.system.slots[role].some((slot) => slot.role === 'label')))

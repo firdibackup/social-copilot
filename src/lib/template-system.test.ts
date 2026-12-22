@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { contrast } from './pola-gpt'
 import {
   alignNumbering, applyCase, buildTemplatePrompt, checkContext, composeSlots, countIssue, coverRepeats, darkTint, DEFAULT_SYSTEM, designSources, fitSlot, parseSlots, readPrompt,
-  parseTemplateSystem, slotIssues, slotPlainText, slotSpecs, templateColors, textIssues, variantFor, type TemplateSystem,
+  majorityImagery, parseImageryVote, parseTemplateSystem, slotIssues, slotPlainText, slotSpecs, subjectFaults, templateColors, textFaults, textIssues,
+  unifyCountTerm, variantFor, type TemplateSystem,
 } from './template-system'
 
 const blue: TemplateSystem = parseTemplateSystem({
@@ -99,7 +100,7 @@ describe('stored slots', () => {
     const parsed = parseSlots(headline)
     expect(parsed?.system).toEqual({
       summary: blue.summary, background: blue.background, palette: blue.palette, type: blue.type,
-      imagery: 'photo', ctaParts: 'a big arrow and a white pill button', ctaAction: 'pill_button', label: false,
+      imagery: { cover: 'photo', isi: 'photo', cta: 'photo' }, subjects: [], ctaParts: 'a big arrow and a white pill button', ctaAction: 'pill_button', label: false,
       furniture: { counter: false, swipe: false, steps: false },
     })
     const fitted = parseTemplateSystem({ ...JSON.parse(JSON.stringify(blue)), page_counter: true, swipe_hint: true, numbered_steps: true })!
@@ -176,5 +177,94 @@ describe('designSources', () => {
   it('names the images it asks the reader about', () => {
     expect(readPrompt(['cover', 'isi', 'cta'])).toMatch(/^image1, image2 and image3 are the cover, an inner slide and the closing slide of ONE/)
     expect(readPrompt(['single'])).toMatch(/^image1 is one slide of an Instagram design/)
+  })
+})
+
+describe('cover of one hook (QA-FINAL-2 W3)', () => {
+  it('keeps one small line above the title when the template has a kicker and an accent line', () => {
+    const stacked = parseTemplateSystem({
+      slots: { cover: [{ role: 'kicker', words: 2 }, { role: 'accent', words: 3 }, { role: 'headline', words: 4 }, { role: 'card_title', words: 3 }, { role: 'card_body', words: 12 }] },
+    })!
+    expect(slotSpecs(stacked, 'cover').map((spec) => spec.key)).toEqual(['aksen', 'judul', 'subjudul', 'isi'])
+    expect(slotSpecs(stacked, 'isi').map((spec) => spec.key)).toEqual(['judul', 'isi'])
+  })
+})
+
+describe('picture kind per role (QA-FINAL-2 W4)', () => {
+  const borcelle = parseTemplateSystem({
+    imagery: { cover: 'illustration', isi: 'photo', cta: 'illustration' },
+    subjects: ['Cabbage', 'tomato', 'carrot', '<b>'],
+    summary: 'Cream paper with cabbages and a tomato cropped at the edges; a framed photo on inner slides.',
+    cta_parts: 'a centred carrot pile illustration and an arrow',
+  })!
+
+  it('reads one kind per role, and an older single kind for every role', () => {
+    expect(borcelle.imagery).toEqual({ cover: 'illustration', isi: 'photo', cta: 'illustration' })
+    expect(parseTemplateSystem({ imagery: { kind: 'photo' } })!.imagery).toEqual({ cover: 'photo', isi: 'photo', cta: 'photo' })
+    expect(parseTemplateSystem({ imagery: { cover: 'illustration' } })!.imagery).toEqual({ cover: 'illustration', isi: 'illustration', cta: 'illustration' })
+    const stored = parseSlots(composeSlots(borcelle, [{ key: 'judul', text: 'X' }]))!.system!
+    expect(stored.imagery).toEqual(borcelle.imagery)
+    expect(stored.subjects).toEqual(['cabbage', 'tomato', 'carrot'])
+  })
+
+  it('keeps the majority of three readings per role, a tie going to photo', () => {
+    const votes = [{ cover: 'illustration', isi: 'illustration', cta: 'illustration' }, parseImageryVote({ cover: 'illustration', isi: 'photo', cta: 'illustration' }), parseImageryVote({ cover: 'none', isi: 'photo' })] as const
+    expect(majorityImagery([...votes], DEFAULT_SYSTEM.imagery)).toEqual({ cover: 'illustration', isi: 'photo', cta: 'illustration' })
+    expect(majorityImagery([{ isi: 'illustration' }, { isi: 'photo' }, {}], DEFAULT_SYSTEM.imagery).isi).toBe('photo')
+    expect(majorityImagery([{ cover: 'illustration' }, {}, { cover: 'illustration' }], DEFAULT_SYSTEM.imagery)).toEqual({ cover: 'illustration', isi: 'illustration', cta: 'illustration' })
+    expect(parseImageryVote({ imagery: { cover: 'photograph' } })).toEqual({ cover: 'photo' })
+  })
+
+  it('asks for photos only on the roles whose template pictures are photos', () => {
+    const names = { templates: [{ role: 'cover' as const, name: 'image1' }, { role: 'isi' as const, name: 'image2' }, { role: 'cta' as const, name: 'image3' }], cover: 'image4', previous: null }
+    const base = { index: 2, total: 5, system: borcelle, slots: [{ key: 'judul' as const, text: 'Giling secukupnya' }], colors: 'c', extra: [], ownPhoto: false, pack: true, aspect: '4:5 portrait' }
+    const isi = buildTemplatePrompt({ ...base, role: 'isi', scene: 'a hand grinder with coffee beans' }, names, 'V1')
+    expect(isi).toContain('real photographs framed and cropped like the template\'s, never drawn illustrations')
+    expect(isi).not.toContain('uses no photographs')
+    const cta = buildTemplatePrompt({ ...base, role: 'cta', index: 5, scene: 'a coffee cup' }, names, '')
+    expect(cta).toContain('uses no photographs on this kind of slide')
+    expect(variantFor(borcelle, 1, 'x')).toContain('framed photo')
+  })
+})
+
+describe('template content stays out (QA-FINAL-2 W2)', () => {
+  const borcelle = parseTemplateSystem({
+    subjects: ['cabbage', 'tomato', 'carrot'],
+    summary: 'Cream paper with cabbages and a tomato cropped at the edges.',
+    cta_parts: 'a centred carrot pile illustration and an arrow',
+  })!
+
+  it('takes the template\'s subjects out of the descriptions and forbids them on the slide', () => {
+    expect(borcelle.summary).toBe('Cream paper with topic object and a topic object cropped at the edges.')
+    expect(borcelle.ctaParts).toBe('a centred topic object pile illustration and an arrow')
+    const prompt = buildTemplatePrompt({
+      role: 'cta', index: 5, total: 5, system: borcelle, slots: [], scene: 'a coffee cup and a bag of beans', colors: 'c', extra: [], ownPhoto: false, pack: true, aspect: '4:5 portrait',
+    }, { templates: [{ role: 'cta', name: 'image1' }], cover: null, previous: null }, '')
+    expect(prompt).toContain('The template images give only the style, never the content')
+    expect(prompt).toContain('do not draw cabbage, tomato and carrot')
+  })
+
+  it('names a template subject the drawn slide shows, unless its scene asks for it', () => {
+    expect(subjectFaults(['cabbage', 'tomato'], ['cabbage', 'coffee cup'], 'a coffee cup')).toEqual(['shows cabbage from the template, which is not this slide\'s topic'])
+    expect(subjectFaults(['tomato'], ['tomato'], 'a tomato salad')).toEqual([])
+    expect(subjectFaults(['tomato'], 'no', 'x')).toEqual([])
+  })
+})
+
+describe('text read back (QA-FINAL-2 t3)', () => {
+  it('finds a full stop drawn as a comma and tolerates one misread word', () => {
+    const expected = ['Aromanya gampang pudar bila salah simpan. Coba tiga langkah sederhana ini di rumah.']
+    expect(textFaults(expected, ['Aromanya gampang pudar bila', 'salah simpan, Coba tiga langkah', 'sederhana ini di rumah.'])).toEqual(['"simpan. coba" was written "simpan, coba"'])
+    expect(textFaults(expected, ['Aromanya gampang pudar bila salah simpan.', 'Coba tiga langkah sederhana ini di rumah.'])).toEqual([])
+    expect(textFaults(expected, ['Aromanya gampang pudar bila salah simpan. Coba tiga langkh sederhana ini di rumah.'])).toEqual([])
+    expect(textFaults(expected, ['Aromanya pudar bila salah simpan. Coba tiga langkh sederhana ini di rumah.'])).toEqual(['words missing or misspelt: gampang, langkah'])
+  })
+
+  it('gives the points one word across the cover', () => {
+    expect(unifyCountTerm(['3 kebiasaan', 'Biji kopi cepat hambar?', 'Aromanya pudar bila salah simpan. Coba tiga langkah sederhana ini.']))
+      .toEqual(['3 kebiasaan', 'Biji kopi cepat hambar?', 'Aromanya pudar bila salah simpan. Coba tiga kebiasaan sederhana ini.'])
+    expect(unifyCountTerm(['3 Cara Seduh', 'TIGA LANGKAH MUDAH'])).toEqual(['3 Cara Seduh', 'TIGA CARA MUDAH'])
+    expect(unifyCountTerm(['Kopi enak', 'tanpa mesin'])).toEqual(['Kopi enak', 'tanpa mesin'])
+    expect(countIssue(['5 kebiasaan'], 3)).toMatch(/^V9/)
   })
 })

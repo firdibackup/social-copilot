@@ -11,6 +11,8 @@ import { contrast, mix } from './pola-gpt'
 export type BackgroundKind = 'duotone_photo' | 'photo' | 'flat' | 'paper' | 'gradient'
 export type LetterCase = 'upper' | 'title' | 'sentence'
 export type ImageryKind = 'photo' | 'illustration' | 'none'
+/** What each slide role pictures, locked when the template is read and stored with every slide. */
+export type Imagery = Record<SlideRole, ImageryKind>
 export type CtaAction = 'pill_button' | 'text_line' | 'none'
 /** A text block's role as the template reader names it. */
 export type TemplateSlotRole = 'kicker' | 'accent' | 'headline' | 'title' | 'sub' | 'card_title' | 'card_body' | 'body' | 'button' | 'label'
@@ -38,7 +40,9 @@ export interface StoredSystem {
   background: { kind: BackgroundKind; tint: string | null }
   palette: { background: string | null; ink: string | null; accent: string | null }
   type: { headline: TypeLook; body: TypeLook; accent: TypeLook | null }
-  imagery: ImageryKind
+  imagery: Imagery
+  /** The things the template's pictures show (vegetables, a laptop): its content, never drawn on a new slide. */
+  subjects: string[]
   /** The closing slide's own components, in a few words ({CTA_PARTS}). */
   ctaParts: string
   ctaAction: CtaAction
@@ -65,7 +69,8 @@ export const SYSTEM_SCHEMA = JSON.stringify({
     body: { look: '', case: 'upper|title|sentence', align: 'left' },
     accent: { look: '', case: 'upper|title|sentence' },
   },
-  imagery: { kind: 'photo|illustration|none', people: false, note: '' },
+  imagery: { cover: 'photo|illustration|none', isi: 'photo|illustration|none', cta: 'photo|illustration|none', note: '' },
+  subjects: [''],
   palette: { background: '#hex', ink: '#hex', accent: '#hex' },
   slots: { cover: [{ role: 'headline', words: 3 }], isi: [{ role: 'title', words: 3 }], cta: [{ role: 'headline', words: 3 }] },
   cta_action: 'pill_button|text_line|none',
@@ -77,17 +82,22 @@ export const SYSTEM_SCHEMA = JSON.stringify({
   summary: '',
 })
 
+/** One definition of the picture kind, for the full reading and the vote (see readTemplateSystem). */
+const IMAGERY_RULE = '"photo" when it holds any real photograph (even a small one in a frame, or as the background), else "illustration" when it has drawn pictures, else "none".'
+
 const READ_LINES = [
   'background: what fills the canvas behind everything (duotone_photo, photo, flat, paper, gradient) and its tint colour as hex.',
   'motifs: decorative elements that repeat (dot patterns, dashed lines, shapes, textures), with where they sit.',
   'components: every reusable part (photo frames with their shape, stroke and radius; cards; circles; bars; arrows; pill buttons; icons; illustrations) and which slides use it.',
   'type: for each text role, the look of the typeface (serif or sans, weight, width), letter case, number of lines and alignment. Do not name fonts. headline.color is accent when the headlines are set in the accent colour, else ink.',
-  'imagery: photo, illustration or none; what is shown and how it is cropped.',
+  `imagery: for each slide, ${IMAGERY_RULE} note: how the pictures are cropped and framed.`,
+  'subjects: the specific things the template\'s pictures show (for example "cabbage", "tomato", "laptop", "coffee cup"), at most 12, lowercase English nouns; not people, hands, backgrounds or shapes.',
   'slots: for each slide, each text block in reading order with its role (kicker, accent, headline, title, sub, card_title, card_body, body, button, label) and how many words it holds now.',
   'cta_action: pill_button, text_line or none.',
   'cta_parts: the closing slide\'s own components in a few words (for example "a huge diagonal arrow and a white pill button").',
   'label: true when the slides carry a small logo or brand-name box.',
   'page_counter: true when the slides show a page counter such as "2/5". swipe_hint: true when the slides before the last show a "swipe" pill or hint. numbered_steps: true when inner slides list steps with numbers in circles. These three are fixed parts, not slots: never list a counter, a swipe hint or a step number as a slot.',
+  'summary and cta_parts describe pictures only by how they are made, framed and placed ("a cluster of flat illustrations bottom right"), never by what they show.',
   'summary: one paragraph of 60 to 120 words that tells an image model how to rebuild this design system on new slides: the background layer, the motifs and where they sit, every component with its stroke, radius and fill, the type of each text role, how illustrations are drawn (outline weight, fill, texture, exactly as they are: for example "bold black outlines with flat fills" or "soft watercolour") and how photos are treated and cropped.',
   'Do not describe the template\'s words, brand or logo.',
 ]
@@ -152,7 +162,8 @@ export const DEFAULT_SYSTEM: TemplateSystem = {
   background: { kind: 'flat', tint: null },
   palette: { background: null, ink: null, accent: null },
   type: { headline: { look: 'the reference\'s headline type', case: 'sentence' }, body: { look: 'the reference\'s body type', case: 'sentence' }, accent: null },
-  imagery: 'photo',
+  imagery: { cover: 'photo', isi: 'photo', cta: 'photo' },
+  subjects: [],
   ctaParts: 'its call to action',
   ctaAction: 'text_line',
   label: false,
@@ -164,12 +175,31 @@ export const DEFAULT_SYSTEM: TemplateSystem = {
   },
 }
 
+const IMAGERY_KINDS = ['photo', 'illustration', 'none'] as const
+
+/** One kind for every role (an older stored shape), or one per role; a role left out takes the cover's. */
+function readImagery(value: unknown): Imagery {
+  if (!isObject(value)) {
+    const kind = oneOf(value, IMAGERY_KINDS, 'none')
+    return { cover: kind, isi: kind, cta: kind }
+  }
+  const pick = (role: SlideRole) => str(value[role]) || str(value.kind) || str(value.cover)
+  return { cover: oneOf(pick('cover'), IMAGERY_KINDS, 'none'), isi: oneOf(pick('isi'), IMAGERY_KINDS, 'none'), cta: oneOf(pick('cta'), IMAGERY_KINDS, 'none') }
+}
+
+/** A word of the template's subjects, plural or not, as a whole word. */
+const subjectPattern = (subject: string) => new RegExp(`\\b${subject.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(e?s)?\\b`, 'gi')
+
+/** The template's subjects taken out of a description, so a prompt never asks for them by name. */
+export function scrubSubjects(text: string, subjects: string[]): string {
+  return subjects.reduce((out, subject) => out.replace(subjectPattern(subject), 'topic object'), text)
+}
+
 /** The reader's JSON, leniently: anything missing takes DEFAULT_SYSTEM's value. Null when it is no JSON object. */
 export function parseTemplateSystem(json: unknown): TemplateSystem | null {
   if (!isObject(json)) return null
   const background = isObject(json.background) ? json.background : {}
   const type = isObject(json.type) ? json.type : {}
-  const imagery = isObject(json.imagery) ? json.imagery : {}
   const palette = isObject(json.palette) ? json.palette : {}
   const slotsIn = isObject(json.slots) ? json.slots : {}
   const slots = Object.fromEntries(ROLES.map((role) => {
@@ -179,7 +209,8 @@ export function parseTemplateSystem(json: unknown): TemplateSystem | null {
     })
     return [role, listed.length > 0 ? listed : DEFAULT_SYSTEM.slots[role]]
   })) as TemplateSystem['slots']
-  const summary = str(json.summary, 1200)
+  const subjects = [...new Set((Array.isArray(json.subjects) ? json.subjects : []).map((item) => str(item, 40).toLowerCase()).filter((item) => /^[\p{L} -]{3,40}$/u.test(item)))].slice(0, 12)
+  const summary = scrubSubjects(str(json.summary, 1200), subjects)
   const components = (Array.isArray(json.components) ? json.components : []).filter(isObject)
   const ctaComponents = components.filter((item) => Array.isArray(item.on) && item.on.includes('cta')).map((item) => str(item.name, 60)).filter(Boolean)
   return {
@@ -191,8 +222,9 @@ export function parseTemplateSystem(json: unknown): TemplateSystem | null {
       body: readType(type.body, DEFAULT_SYSTEM.type.body.look),
       accent: isObject(type.accent) ? readType(type.accent, 'the accent type') : null,
     },
-    imagery: oneOf(imagery.kind, ['photo', 'illustration', 'none'] as const, 'none'),
-    ctaParts: str(json.cta_parts, 200) || ctaComponents.join(', ') || DEFAULT_SYSTEM.ctaParts,
+    imagery: readImagery(json.imagery),
+    subjects,
+    ctaParts: scrubSubjects(str(json.cta_parts, 200) || ctaComponents.join(', ') || DEFAULT_SYSTEM.ctaParts, subjects),
     ctaAction: oneOf(json.cta_action, ['pill_button', 'text_line', 'none'] as const, 'text_line'),
     label: json.label === true || Object.values(slots).some((list) => list.some((slot) => slot.role === 'label')),
     furniture: { counter: json.page_counter === true, swipe: json.swipe_hint === true, steps: json.numbered_steps === true },
@@ -201,8 +233,8 @@ export function parseTemplateSystem(json: unknown): TemplateSystem | null {
 }
 
 function stored(system: TemplateSystem): StoredSystem {
-  const { summary, background, palette, type, imagery, ctaParts, ctaAction, label, furniture } = system
-  return { summary, background, palette, type, imagery, ctaParts, ctaAction, label, furniture }
+  const { summary, background, palette, type, imagery, subjects, ctaParts, ctaAction, label, furniture } = system
+  return { summary, background, palette, type, imagery, subjects, ctaParts, ctaAction, label, furniture }
 }
 
 /** The `[sistem]` line back: it holds the stored shape, whose names differ from the reader's JSON. */
@@ -210,10 +242,41 @@ function readStored(json: unknown): StoredSystem | null {
   if (!isObject(json)) return null
   const furniture = isObject(json.furniture) ? json.furniture : {}
   const parsed = parseTemplateSystem({
-    ...json, imagery: { kind: json.imagery }, cta_parts: json.ctaParts, cta_action: json.ctaAction,
+    ...json, cta_parts: json.ctaParts, cta_action: json.ctaAction,
     page_counter: furniture.counter, swipe_hint: furniture.swipe, numbered_steps: furniture.steps,
   })
   return parsed && stored(parsed)
+}
+
+// ── Picture kind, voted (W4) ────────────────────────────────────────────────────────────────────────────────────────
+
+/** A short reading of the picture kind alone; readTemplateSystem asks it twice beside the full reading. */
+export function imageryPrompt(roles: (SlideRole | 'single')[]): string {
+  const names = roles.map((role, index) => `image${index + 1} (${role === 'single' ? 'the only slide' : role})`)
+  return `Look at ${listNames(names)}. For each, answer ${IMAGERY_RULE} Look closely: a photo inside a small frame still counts as photo. Answer only with JSON: {${roles.map((role) => `"${role === 'single' ? 'cover' : role}":"photo|illustration|none"`).join(',')}}`
+}
+
+/** One vote per role, from either reading; a role it does not name is left out. */
+export function parseImageryVote(json: unknown): Partial<Imagery> {
+  const source = isObject(json) && isObject(json.imagery) ? json.imagery : json
+  if (!isObject(source)) return {}
+  return Object.fromEntries(ROLES.flatMap((role) => {
+    const kind = IMAGERY_KINDS.find((option) => str(source[role]).toLowerCase().startsWith(option))
+    return kind ? [[role, kind]] : []
+  }))
+}
+
+/** The kind most votes give each role; a tie goes to photo, then illustration. Roles without a vote keep `fallback`. */
+export function majorityImagery(votes: Partial<Imagery>[], fallback: Imagery): Imagery {
+  const pick = (role: SlideRole): ImageryKind => {
+    const counts = IMAGERY_KINDS.map((kind) => votes.filter((vote) => vote[role] === kind).length)
+    const top = Math.max(...counts)
+    return top === 0 ? fallback[role] : IMAGERY_KINDS[counts.indexOf(top)]
+  }
+  // A one-image template is read as its cover; the other roles follow it.
+  const cover = pick('cover')
+  const has = (role: SlideRole) => votes.some((vote) => vote[role])
+  return { cover, isi: has('isi') ? pick('isi') : cover, cta: has('cta') ? pick('cta') : cover }
 }
 
 // ── Slots and limits ────────────────────────────────────────────────────────────────────────────────────────────────
@@ -252,6 +315,9 @@ export function slotSpecs(system: TemplateSystem, role: SlideRole): SlotSpec[] {
     if (key) words.set(key, Math.max(words.get(key) ?? 0, slot.words))
   }
   words.set('judul', words.get('judul') ?? 0)
+  // W3: the cover is one hook, at most one small line above the title (plus the template's text box): a kicker and an
+  // accent line together stacked three lines of hook on top of each other.
+  if (role === 'cover' && words.has('kicker') && words.has('aksen')) words.delete('kicker')
   if (role === 'isi' && !words.has('isi')) words.set('isi', 0)
   if (role !== 'cta') words.delete('tombol')
   else if (system.ctaAction === 'pill_button') words.set('tombol', words.get('tombol') ?? 0)
@@ -276,7 +342,9 @@ export const FILLERS = ['sebenarnya', 'pada dasarnya', 'tentunya', 'sangat penti
   'tahukah kamu', 'ternyata', 'game changer', 'solusi terbaik', 'inovatif', 'terdepan', 'berkualitas tinggi', 'unik']
 export const CLAIMS = ['dijamin', 'pasti berhasil', '100%', 'viral', 'fyp', 'rahasia', 'terbaik', 'nomor 1', 'termurah', 'terlaris', 'gratis']
 const NUMBER_WORDS = ['persen', 'ribu', 'juta', 'miliar', 'ribuan', 'ratusan', 'puluhan', 'dua kali lipat']
-const COUNT_PROMISE = /(\d+)\s+(hal|cara|langkah|tips|tip|alasan|kesalahan|poin|ide)\b/i
+const COUNT_NOUNS = 'hal|cara|langkah|tips|tip|alasan|kesalahan|poin|ide|kebiasaan|trik|tanda|jenis|manfaat|kunci'
+const COUNT_PROMISE = new RegExp(`(\\d+)\\s+(${COUNT_NOUNS})\\b`, 'i')
+const COUNT_TERM = new RegExp(`(^|[^\\p{L}\\p{N}])(\\d+|dua|tiga|empat|lima|enam|tujuh|delapan|sembilan|sepuluh)(\\s+)(${COUNT_NOUNS})(?![\\p{L}\\p{N}])`, 'giu')
 const EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u
 
 export const countWords = (text: string) => text.split(/\s+/).filter((word) => /[\p{L}\p{N}]/u.test(word)).length
@@ -336,6 +404,20 @@ export function countIssue(coverTexts: string[], contentSlides: number): string 
     if (promise && Number(promise[1]) !== contentSlides) return `V9: the cover promises ${promise[1]} but there are ${contentSlides} content slides`
   }
   return null
+}
+
+/**
+ * One word for the points across texts read in order ("3 kebiasaan" on the cover, then "tiga langkah" in its body,
+ * QA-FINAL-2 H3): the first counted noun wins and every later one takes it, in that word's own capitalisation.
+ */
+export function unifyCountTerm(texts: string[]): string[] {
+  let term: string | null = null
+  return texts.map((text) => text.replace(COUNT_TERM, (whole, before: string, number: string, space: string, noun: string) => {
+    if (term === null) term = noun.toLowerCase()
+    if (noun.toLowerCase() === term) return whole
+    const word = noun[0] === noun[0].toUpperCase() ? term.charAt(0).toUpperCase() + term.slice(1) : term
+    return `${before}${number}${space}${noun === noun.toUpperCase() && noun.length > 1 ? term.toUpperCase() : word}`
+  }))
 }
 
 const COMMON_WORDS = new Set(['yang', 'untuk', 'dengan', 'dari', 'atau', 'agar', 'supaya', 'biar', 'bisa', 'kamu', 'kita', 'saya',
@@ -517,7 +599,7 @@ export function templateColors(system: StoredSystem, colors: readonly BrandColor
 export function variantFor(system: StoredSystem, innerIndex: number, templateIsi: string): string {
   const step = ((innerIndex % 3) + 3) % 3
   if (step === 0) return `the template's own inner-slide layout (${templateIsi}), as it is`
-  const picture = system.imagery === 'photo' ? 'framed photo' : system.imagery === 'illustration' ? 'illustration' : null
+  const picture = system.imagery.isi === 'photo' ? 'framed photo' : system.imagery.isi === 'illustration' ? 'illustration' : null
   if (step === 1) {
     return picture
       ? `headline and body across the top at full width, then one big ${picture} filling the lower part`
@@ -531,9 +613,10 @@ export function variantFor(system: StoredSystem, innerIndex: number, templateIsi
 // ── Image prompts (§8) ──────────────────────────────────────────────────────────────────────────────────────────────
 
 export const TEMPLATE_RULES =
-  'Rules: Letters keep the width and weight of the template\'s type; never condense, stretch or shrink them below the template\'s size. If text seems long, use the space better, never narrower letters. Photos keep natural proportions: crop them to fill a frame, never squash or stretch people or objects. Fill the canvas like the template does: no empty band taller than one fifth of the slide. Text never sits on, touches or overlaps a photo, frame or illustration: keep at least 40 px of clear background between every text block and every picture. Text blocks start at the same left margin on every slide, the cover\'s. Screens, signs, packaging and papers inside a picture show no readable words or numbers: draw grey lines, blocks and icons instead; the text listed above is the only readable text. Each text above is one block in one place, never split across two places; justified text keeps normal word spacing. Use correct Indonesian spelling; no words, numbers, page numbers, logos or watermarks beyond the text listed above.'
+  'Rules: Letters keep the width and weight of the template\'s type; never condense, stretch or shrink them below the template\'s size. If text seems long, use the space better, never narrower letters. Photos keep natural proportions: crop them to fill a frame, never squash or stretch people or objects. Fill the canvas like the template does: no empty band taller than one fifth of the slide. Text never sits on, touches or overlaps a photo, frame or illustration: keep at least 40 px of clear background between every text block and every picture. Text blocks start at the same left margin on every slide, the cover\'s. Screens, signs, packaging and papers inside a picture show no readable words or numbers: draw grey lines, blocks and icons instead; the text listed above is the only readable text. Each text above is one block in one place, never split across two places; justified text keeps normal word spacing. Copy the punctuation of every text exactly: a full stop stays a full stop, never a comma. Use correct Indonesian spelling; no words, numbers, page numbers, logos or watermarks beyond the text listed above.'
 
-const NO_PHOTOS = 'The template uses no photographs, so neither does this slide: show the scene only with the template\'s own means (type, shapes, illustrations).'
+const NO_PHOTOS = 'The template uses no photographs on this kind of slide, so neither does this one: show the scene only with the template\'s own means (type, shapes, illustrations).'
+const PHOTOS = 'The template\'s pictures on this kind of slide are real photographs, so this slide\'s are too: real photographs framed and cropped like the template\'s, never drawn illustrations.'
 
 /** The names the input images got once packed; null for one that was not sent. */
 export interface TemplateImageNames {
@@ -571,7 +654,9 @@ function systemLine(input: TemplatePromptInput, names: TemplateImageNames): stri
   const opening = names.templates.length === 1
     ? `${nameList} is the only design reference: ${ROLE_PHRASE[names.templates[0].role]} of a carousel ${own}. Treat it as ONE design system for every slide`
     : `${nameList} are ${listNames(names.templates.map((item) => ROLE_PHRASE[item.role]))} of one carousel template ${own}. Treat ${names.templates.length === 3 ? 'the three' : 'them'} together as ONE design system`
-  return `${opening}: ${input.system.summary.replace(/\.\s*$/, '')}. Never copy their words, logo, brand name, people or products.`
+  const scene = input.scene.toLowerCase()
+  const never = input.system.subjects.filter((subject) => !scene.includes(subject))
+  return `${opening}: ${input.system.summary.replace(/\.\s*$/, '')}. Never copy their words, logo, brand name, people or products. The template images give only the style, never the content: every object and subject in their pictures is replaced with things from this slide's topic${never.length > 0 ? `; do not draw ${listNames(never)}` : ''}.`
 }
 
 const SLOT_LABELS: Record<FilledSlot['key'], string> = {
@@ -610,7 +695,9 @@ export function buildTemplatePrompt(input: TemplatePromptInput, names: TemplateI
   const text = textLines(input)
   const noLabel = input.system.label && !input.slots.some((slot) => slot.key === 'label') ? ['Leave out the template\'s logo or brand-name box.'] : []
   const dots = `Page dots only if the template images show them: then exactly ${input.total}, with dot ${input.index} marked; a template without page dots gets none.`
-  const rules = [TEMPLATE_RULES, dots, ...(input.system.imagery !== 'photo' && !input.ownPhoto ? [NO_PHOTOS] : []), ...noLabel, ...input.extra].join('\n')
+  const kind = input.system.imagery[input.role]
+  const pictures = input.ownPhoto ? [] : kind === 'photo' ? [PHOTOS] : [NO_PHOTOS]
+  const rules = [TEMPLATE_RULES, dots, ...pictures, ...noLabel, ...input.extra].join('\n')
   const templateNames = names.templates.map((item) => item.name)
   const range = templateNames.length > 1 ? `${templateNames[0]} to ${templateNames.at(-1)}` : templateNames[0] ?? 'the reference'
   if (input.role === 'cover') {
@@ -622,4 +709,59 @@ export function buildTemplatePrompt(input: TemplatePromptInput, names: TemplateI
   const cta = nameFor(names, 'cta')
   const keep = names.cover ? `${afterCover(names).replace(/\. This slide must look like the next page of the same post$/, '')}. Keep the same background layer, motifs, colours and type.` : 'Keep the background layer, motifs, colours and type of the reference.'
   return `Design slide ${input.total} of ${input.total} (the closing slide) of the same Instagram carousel, ${input.aspect}.\n${sistem}\n${keep}\nFollow the layout of ${cta}: keep its closing components (${input.system.ctaParts}) and place the call to action where ${cta} places its own. Components that ${cta} does not have stay off this slide.\nShow: ${input.scene}.\nColours: ${input.colors}\nText, written exactly, nothing else:\n${text}\n${rules}`
+}
+
+// ── After drawing (QA-FINAL-2 H1, H2) ──────────────────────────────────────────────────────────────────────────────
+
+/** What a drawn slide is read back for: its text, line by line, and which of the template's subjects it shows. */
+export function checkPrompt(subjects: string[]): string {
+  const shows = subjects.length > 0
+    ? `"shows": which of these things appear anywhere in the image, drawn or photographed: ${subjects.map((item) => `"${item}"`).join(', ')}; [] when none.`
+    : '"shows": [].'
+  return `Read this slide image. Answer only with JSON: {"lines":[],"shows":[]}. "lines": every line of text in the image, top to bottom, copied exactly with its punctuation. ${shows}`
+}
+
+const plain = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+const tokens = (text: string) => plain(text).match(/[\p{L}\p{N}]+|[.,!?;:]/gu) ?? []
+const isWord = (token: string) => /[\p{L}\p{N}]/u.test(token)
+
+/**
+ * Where the text read back from a slide differs from the texts it should carry: a punctuation mark that changed
+ * between two words ("simpan." drawn as "simpan,"), or more than one word missing (one misread word is allowed).
+ */
+export function textFaults(expected: string[], lines: string[]): string[] {
+  const read = tokens(lines.join(' '))
+  const readWords = new Set(read.filter(isWord))
+  const faults: string[] = []
+  for (const text of expected) {
+    const own = tokens(text)
+    for (let index = 0; index < own.length; index += 1) {
+      if (!isWord(own[index])) continue
+      let next = index + 1
+      while (next < own.length && !isWord(own[next])) next += 1
+      if (next >= own.length) break
+      const mark = own.slice(index + 1, next).join('')
+      const seen = new Set<string>()
+      for (let at = 0; at < read.length; at += 1) {
+        if (read[at] !== own[index]) continue
+        let after = at + 1
+        while (after < read.length && !isWord(read[after])) after += 1
+        if (read[after] === own[next]) seen.add(read.slice(at + 1, after).join(''))
+      }
+      const other = [...seen].find((value) => value !== mark && value !== '' && mark !== '')
+      if (other !== undefined && !seen.has(mark)) faults.push(`"${own[index]}${mark} ${own[next]}" was written "${own[index]}${other} ${own[next]}"`)
+    }
+  }
+  const missing = [...new Set(expected.flatMap((text) => tokens(text).filter((token) => isWord(token) && token.length >= 3 && !readWords.has(token))))]
+  if (missing.length > 1) faults.push(`words missing or misspelt: ${missing.join(', ')}`)
+  return faults
+}
+
+/** The template's subjects a drawn slide shows, as faults; one the slide's own scene asks for is allowed. */
+export function subjectFaults(subjects: string[], shows: unknown, scene: string): string[] {
+  const listed = new Set(subjects)
+  const lower = scene.toLowerCase()
+  return (Array.isArray(shows) ? shows : []).map((item) => str(item, 40).toLowerCase())
+    .filter((item) => listed.has(item) && !lower.includes(item))
+    .map((item) => `shows ${item} from the template, which is not this slide's topic`)
 }
