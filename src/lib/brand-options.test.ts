@@ -171,16 +171,42 @@ describe('planReferenceImages', () => {
 })
 
 describe('colorsFromPalettes', () => {
-  it('takes colours round-robin across the covers without duplicates', () => {
-    expect(colorsFromPalettes([['#111111', '#222222'], ['#111111', '#333333']])).toEqual([
-      { hex: '#111111', role: 'utama' },
-      { hex: '#222222', role: 'sekunder' },
-      { hex: '#333333', role: 'aksen' },
-    ])
+  const roles = (palettes: string[][]) => Object.fromEntries(colorsFromPalettes(palettes).map((color) => [color.role, color.hex]))
+
+  // Real kits of 2026-12-18 to 12-22: ranking alone made white Utama, grey Teks and a brand red Teks.
+  it('never makes white or grey the main colour when the covers have a brand colour', () => {
+    expect(roles([['#ffffff', '#020202', '#282828', '#c8c8c8', '#c91413']])).toEqual({ utama: '#c91413', latar: '#ffffff', teks: '#020202' })
+    expect(roles([['#fafbfb', '#fc1616', '#f5d9d7', '#eb4849', '#f49797']])).toMatchObject({ utama: '#fc1616', latar: '#fafbfb' })
   })
 
-  it('stops at one colour per role', () => {
-    const palette = ['#000001', '#000002', '#000003', '#000004', '#000005', '#000006']
-    expect(colorsFromPalettes([palette]).map((color) => color.role)).toEqual(['utama', 'sekunder', 'aksen', 'latar', 'teks'])
+  it('takes the colour the covers share most as the background and a readable one as the text', () => {
+    const kit = roles([['#fcfbfa', '#060404'], ['#fefefd', '#262627'], ['#fefefe', '#414a6d']])
+
+    expect(kit.latar).toBe('#fcfbfa')
+    expect(kit.teks).toBe('#060404')
+    expect(kit.utama).toBe('#414a6d')
+  })
+
+  it('falls back to ink or white text when no swatch reads on the background', () => {
+    expect(roles([['#fefffe', '#d8d8d8']])).toEqual({ latar: '#fefffe', teks: '#111111' })
+    expect(roles([['#0a0a0a', '#151515']])).toEqual({ latar: '#0a0a0a', teks: '#ffffff' })
+  })
+
+  it('gives a black and white brand one visible neutral as its main colour', () => {
+    expect(roles([['#000000', '#fdfdfd', '#484848', '#c9c9c9', '#848484']])).toEqual({ utama: '#c9c9c9', latar: '#000000', teks: '#fdfdfd' })
+  })
+
+  it('ranks a colour the logo shares with the covers first', () => {
+    expect(roles([['#ffffff', '#1f6feb', '#111111'], ['#ffffff', '#e11d48', '#111111'], ['#ffffff', '#e11d48']]).utama).toBe('#e11d48')
+  })
+
+  // A logo on a coloured square used to give that colour to Latar and leave Utama empty.
+  it('keeps a logo that is mostly one colour as the main colour, not the background', () => {
+    expect(roles([['#f36b1d', '#fdfdfd', '#040404', '#a7a8a8', '#d8d9d9']])).toMatchObject({ utama: '#f36b1d', latar: '#fdfdfd', teks: '#040404' })
+    expect(roles([['#c7252d']])).toEqual({ utama: '#c7252d', latar: '#ffffff', teks: '#111111' })
+  })
+
+  it('returns nothing without palettes', () => {
+    expect(colorsFromPalettes([])).toEqual([])
   })
 })

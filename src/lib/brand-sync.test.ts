@@ -96,14 +96,23 @@ describe('syncNewAccount', () => {
     expect(vi.mocked(addReference).mock.calls[0][2].images).toHaveLength(3)
   })
 
-  it('saves the covers’ palettes and brand colours from them', async () => {
+  it('saves the covers’ palettes and brand colours from them and the logo', async () => {
+    vi.mocked(paletteFromBytes).mockResolvedValueOnce(['#fafafa', '#0f766e']).mockResolvedValue(['#fafafa', '#c7252d', '#1a1a1a'])
+
     await syncNewAccount(USER, ACCOUNT)
 
-    expect(updateReference).toHaveBeenCalledWith(USER, 'ref-https://ig/p/1', { palette: ['#111111', '#222222'] })
+    expect(updateReference).toHaveBeenCalledWith(USER, 'ref-https://ig/p/1', { palette: ['#fafafa', '#c7252d', '#1a1a1a'] })
     expect(updateBrandKit).toHaveBeenCalledWith(
       USER,
       ACCOUNT,
-      expect.objectContaining({ colors: [{ hex: '#111111', role: 'utama' }, { hex: '#222222', role: 'sekunder' }] }),
+      expect.objectContaining({
+        colors: [
+          { hex: '#c7252d', role: 'utama' },
+          { hex: '#0f766e', role: 'sekunder' },
+          { hex: '#fafafa', role: 'latar' },
+          { hex: '#1a1a1a', role: 'teks' },
+        ],
+      }),
     )
   })
 
