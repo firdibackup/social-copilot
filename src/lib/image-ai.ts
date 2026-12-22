@@ -1,5 +1,5 @@
 import 'server-only'
-import { aiErrorMessage } from './ai'
+import { aiErrorMessage, readJson } from './ai'
 import { loadProductImages } from './assets'
 import { loadAttachment } from './attachments'
 import { postColors } from './brand-presets'
@@ -8,13 +8,17 @@ import { getConnectedAccountId, getConnection } from './connection'
 import type { ColorRole, ReferenceLabel, SlideRole } from './brand-options'
 import { DEFAULT_BODY_FONT, DEFAULT_HEADING_FONT, styleForBrand, templateStyleForBrand, type LayoutRole } from './design-styles'
 import { describeError } from './errors'
-import { HEADLINE_MAX_LENGTH, IMAGE_FORMATS, MAX_SLIDE_PRODUCTS, type ImageInput } from './image-options'
-import { generateImage, RouterApiError } from './nine-router'
-import { SlideImageError } from './slide-image'
+import { HEADLINE_MAX_LENGTH, IMAGE_FORMATS, MAX_SLIDE_PRODUCTS, type ImageFormat, type ImageInput, type SlideDesign } from './image-options'
+import { chatCompletion, generateImage, RouterApiError } from './nine-router'
+import { SlideImageError, toReferenceDataUrl } from './slide-image'
 import { logoClearanceRule } from './logo-options'
 import { marksClearanceRule, marksForSlide, type TemplateMark } from './mark-options'
 import { buildPolaPrompt, MATCH_COVER, parseParts, plainText, POLA_LOGO_LINE, type PolaParts } from './pola-gpt'
 import { loadTemplateImage } from './templates'
+import {
+  buildTemplatePrompt, checkPrompt, DEFAULT_SYSTEM, parseSlots, slotPlainText, subjectFaults, templateColors, textFaults, variantFor, type SlotHeadline,
+  type TemplateImageNames,
+} from './template-system'
 
 export type InputImageKind = 'current' | 'attachment' | 'product' | 'reference' | 'example' | 'sibling'
 
@@ -570,8 +574,12 @@ export interface DrawnImage {
   skipped: string[]
   /** The template's small details to stamp on it (storeSlideImage), with what they show. */
   marks: { marks: TemplateMark[]; slide: { index: number; count: number } | null; handle: string | null }
-  /** A pola slide: fitted whole into the format, not cropped, with the logo in the top-left corner (storeSlideImage). */
+  /** Fitted whole into the format, not cropped (storeSlideImage): a pola slide and a template slide. */
   pola: boolean
+  /** The logo goes in the pola slide's top-left corner; false (a template slide) keeps Brand › Logo's place. */
+  logoArea?: boolean
+  /** A template slide read back after drawing: the faults of the image kept, and whether it is the redraw. */
+  check?: { faults: string[]; redrawn: boolean; first?: string[] }
 }
 
 /** The connected account's username, for a handle mark; null for another account or when it cannot be read. */
@@ -586,8 +594,12 @@ async function accountHandle(userId: string, accountId: string | null): Promise<
  * and log the prompt and byte count, never image data. The brand, logo and products are the given account's, never
  * whichever is connected now; without an account (an old post) the image comes out without them.
  */
-export async function drawImage(userId: string, accountId: string | null, input: ImageInput, signal?: AbortSignal): Promise<DrawnImage> {
+export async function drawImage(userId: string, accountId: string | null, given: ImageInput, signal?: AbortSignal): Promise<DrawnImage> {
   signal?.throwIfAborted()
+  const template = templateSlide(given)
+  if (template) return drawTemplateSlide(userId, accountId, given, template, signal)
+  // A template slide drawn any other way (an edit, or its design gone) gets its text without the markers.
+  const input = parseSlots(given.headline) ? { ...given, headline: slotPlainText(given.headline) } : given
   const [kit, packed] = await Promise.all([orNull(async () => (accountId ? getBrandVisual(userId, accountId) : null), 'brand kit'), packImages(userId, accountId, input)])
   const brand = kit && { ...kit, colors: [...postColors(input.palette, kit.colors)] }
   const pola = polaSlide(input)
@@ -618,6 +630,136 @@ export async function drawImage(userId: string, accountId: string | null, input:
   }
 }
 
+/** Asked of the image model for a template slide: 4:5 straight away, padded to the format afterwards (SPEK §5). */
+const TEMPLATE_SIZES: Record<ImageFormat, string> = { '4:5': '1122x1402', '1:1': '1024x1024' }
+
+/** A template-mode slide (template-system.ts): a carousel slide, not an edit, whose headline carries slots. */
+export function templateSlide(input: Pick<ImageInput, 'headline' | 'slide' | 'edit' | 'design'>):
+  { slots: SlotHeadline; role: SlideRole; design: SlideDesign } | null {
+  const role = input.slide && input.slide.count > 1 ? input.slide.role : null
+  const slots = parseSlots(input.headline)
+  return role && slots && input.design && !input.edit ? { slots, role, design: input.design } : null
+}
+
+/**
+ * A template slide: every template image with its role, then this post's finished cover and the slide before this one,
+ * then the owner's product photos, packed in that order into the request limit; the prompt names each by what was
+ * actually sent. The image is fitted whole into the format (`pola`), never cropped.
+ */
+async function drawTemplateSlide(
+  userId: string,
+  accountId: string | null,
+  input: ImageInput,
+  { slots, role, design }: { slots: SlotHeadline; role: SlideRole; design: SlideDesign },
+  signal?: AbortSignal,
+): Promise<DrawnImage> {
+  const kit = await orNull(async () => (accountId ? getBrandVisual(userId, accountId) : null), 'brand kit')
+  const images: string[] = []
+  const sent: InputImageKind[] = []
+  const skipped: string[] = []
+  let used = 0
+  const add = (dataUrl: string, kind: InputImageKind, label: string): string | null => {
+    if (used + dataUrl.length > VISUAL_BODY_BUDGET) {
+      skipped.push(`${label} (terlalu besar untuk batas 1 MB 9Router)`)
+      return null
+    }
+    used += dataUrl.length
+    images.push(dataUrl)
+    sent.push(kind)
+    return `image${images.length}`
+  }
+  const names: TemplateImageNames = { templates: [], cover: null, previous: null }
+  for (const item of design.templates) {
+    const name = add(item.dataUrl, input.referenceImageId ? 'reference' : 'example', SKIPPED_LABELS.example)
+    if (name) names.templates.push({ role: item.role, name })
+  }
+  const index = input.slide?.index ?? 1
+  if (role !== 'cover' && design.cover) names.cover = add(design.cover, 'sibling', SKIPPED_LABELS.sibling)
+  if (index > 2 && design.previous) names.previous = add(design.previous, 'sibling', SKIPPED_LABELS.sibling)
+  const extra: string[] = []
+  const perProduct = input.productGroupIds.length > 1 ? 1 : 2
+  for (const groupId of input.productGroupIds.slice(0, MAX_SLIDE_PRODUCTS)) {
+    const products = accountId ? await loadProductImages(userId, accountId, groupId, perProduct) : []
+    if (products.length === 0) skipped.push('gambar produk (tidak ditemukan)')
+    for (const product of products) {
+      const name = add(product.dataUrl, 'product', SKIPPED_LABELS.product)
+      if (name) extra.push(`${name} is the owner's real product photo${product.title ? ` of "${product.title}"` : ''}: show this exact product in the slide's picture; keep its shape, colours, packaging, label and visible branding exactly.`)
+    }
+  }
+  const logoZone = input.includeLogo && kit?.logoPlacement ? kit.logoPlacement.position : null
+  const handle = design.marks.some((mark) => mark.kind === 'handle') ? await orNull(() => accountHandle(userId, accountId), 'handle akun') : null
+  const marks = marksForSlide(design.marks, input.slide, logoZone, handle)
+  if (input.includeLogo && kit?.logoPlacement) extra.push(logoClearanceRule(kit.logoPlacement))
+  if (marks.length > 0) extra.push(marksClearanceRule(marks))
+  if (kit?.designRules) extra.push(`Owner's design rules (always follow, they override everything above): ${kit.designRules}`)
+  const system = slots.system ?? DEFAULT_SYSTEM
+  const total = input.slide?.count ?? 1
+  const isiName = names.templates.find((item) => item.role === 'isi')?.name ?? names.templates[0]?.name ?? 'the reference'
+  const prompt = buildTemplatePrompt({
+    role,
+    index,
+    total,
+    system,
+    slots: slots.slots,
+    scene: input.scene,
+    // The post's palette or the brand's colours; none keeps the template's own.
+    colors: templateColors(system, kit ? postColors(input.palette, kit.colors) : postColors(input.palette, [])),
+    extra,
+    ownPhoto: sent.includes('product'),
+    pack: design.pack,
+    aspect: IMAGE_FORMATS[input.format].aspect,
+    language: input.language,
+  }, names, variantFor(system, index - 2, `as in ${isiName}`))
+  signal?.throwIfAborted()
+  const draw = async (text: string) => new Uint8Array(Buffer.from(await generateImage({ prompt: text, size: TEMPLATE_SIZES[input.format], images }, undefined, signal), 'base64'))
+  // Read the slide back (QA-FINAL-2 H1, H2): its text against the slots, and none of the template's own subjects. A
+  // slide with faults is drawn once more with them named, and the one with fewer faults is kept.
+  const expected = slots.slots.map((slot) => slot.text)
+  const check = (bytes: Uint8Array) => checkSlide(bytes, expected, system.subjects, input.scene, signal)
+  let bytes = await draw(prompt)
+  let kept = prompt
+  let result: DrawnImage['check']
+  const faults = await check(bytes)
+  if (faults && faults.length > 0) {
+    const retry = `${prompt}\nThe last attempt at this slide had these faults; fix them: ${faults.join('; ')}.`
+    const second = await draw(retry)
+    const again = await check(second)
+    if (again && again.length < faults.length) {
+      bytes = second
+      kept = retry
+      result = { faults: again, redrawn: true, first: faults }
+    } else result = { faults, redrawn: false, first: again ?? undefined }
+  } else if (faults) result = { faults, redrawn: false }
+  return {
+    bytes,
+    prompt: kept,
+    sent,
+    skipped,
+    marks: { marks, slide: input.slide ? { index: input.slide.index, count: input.slide.count } : null, handle },
+    pola: true,
+    logoArea: false,
+    check: result,
+  }
+}
+
+/** The width a drawn slide is read back at: small text must stay legible. */
+const CHECK_WIDTH = 1080
+
+/** The faults of a drawn template slide; null when it could not be read back, which never stops the slide. */
+async function checkSlide(bytes: Uint8Array, expected: string[], subjects: string[], scene: string, signal?: AbortSignal): Promise<string[] | null> {
+  try {
+    const url = await toReferenceDataUrl(bytes, CHECK_WIDTH)
+    const answer = readJson(await chatCompletion([{ role: 'user', content: [{ type: 'text', text: checkPrompt(subjects) }, { type: 'image_url', image_url: { url } }] }], undefined, signal))
+    if (!answer || !Array.isArray(answer.lines)) return null
+    const lines = answer.lines.filter((line): line is string => typeof line === 'string')
+    return [...textFaults(expected, lines), ...subjectFaults(subjects, answer.shows, scene)]
+  } catch (error) {
+    if (signal?.aborted) throw error
+    console.error('[template] slide tidak bisa dicek:', describeError(error))
+    return null
+  }
+}
+
 /** What the log keeps of an image: its prompt and size, and which input images went along or were left out. */
 export const imageLog = (image: DrawnImage) => ({
   bytes: image.bytes.length,
@@ -625,6 +767,7 @@ export const imageLog = (image: DrawnImage) => ({
   sent: image.sent,
   skipped: image.skipped,
   marks: image.marks.marks,
+  ...(image.check ? { check: image.check } : {}),
 })
 
 /** Owner-facing text for anything an image request throws. */

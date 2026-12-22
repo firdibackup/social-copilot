@@ -113,7 +113,7 @@ describe('durable content worker', () => {
     const request = { topic: 'Coffee', slides: 2, format: '4:5' as const, referenceId: null, productGroupId: null,
       pillarId: null, includeLogo: false, density: 'seimbang' as const, ideaId: 'idea', language: 'en' as const }
     await processContentJob({ ...job, kind: 'content', payload: { request, script: [] } })
-    expect(vi.mocked(planContent).mock.calls[0].at(-2)).toBe('en')
+    expect(vi.mocked(planContent).mock.calls[0].at(-3)).toBe('en')
     expect(failContentJob).not.toHaveBeenCalled()
   })
 
@@ -184,7 +184,8 @@ describe('durable content worker', () => {
       { role: 'isi', referenceImageId: null, example: null },
       { role: 'cta', referenceImageId: null, example: null },
     ]
-    const polaOf = () => vi.mocked(planContent).mock.calls[0].at(-1)
+    const polaOf = () => vi.mocked(planContent).mock.calls[0].at(-2)
+    const templateOf = () => vi.mocked(planContent).mock.calls[0].at(-1)
 
     it('gives Otomatis without an own carousel the Carousely pola, not the template bank', async () => {
       vi.mocked(listReferenceOptions).mockResolvedValue([{ id: 'photo', label: 'Foto', source: 'instagram', slideCount: 1 }])
@@ -193,6 +194,7 @@ describe('durable content worker', () => {
 
       expect(referencesOf()).toEqual(none)
       expect(polaOf()).toBe(true)
+      expect(templateOf()).toBeNull()
       expect(listTemplateBank).not.toHaveBeenCalled()
       expect(listReferencePool).not.toHaveBeenCalled()
     })
@@ -217,6 +219,8 @@ describe('durable content worker', () => {
       await processContentJob({ ...job, kind: 'content', payload: { request: { ...request, referenceId: 'pack:EAHPtg5PCL8' } } })
       expect(referencesOf().map((slide: { example: string | null }) => slide.example)).toEqual(['pack-cover', 'pack-isi', 'pack-cta'])
       expect(polaOf()).toBe(false)
+      // A carousel that follows a pack is written and drawn in template mode, from the same slides' designs.
+      expect(templateOf()).toEqual(referencesOf())
 
       await processContentJob({ ...job, kind: 'content', payload: { request: { ...request, referenceId: 'pack:EAHGiarytTc' } } })
       expect(failContentJob).toHaveBeenLastCalledWith(expect.anything(), 'Template desain tidak ditemukan. Pilih acuan lain.')

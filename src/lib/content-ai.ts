@@ -21,6 +21,9 @@ import { clip, cleanScriptSlide, scriptHeadline, type ScriptSlide } from './scri
 import { pillarOf, pillarQuota } from './strategy-options'
 import { checkParts, composeParts, fitParts, parseParts, PART_LIMITS, partRules, plainText, POLA_HEADLINE_MAX, type PolaParts } from './pola-gpt'
 import { editorialForPrompt } from './editorial-reference'
+import { loadDesignSet, readTemplateSystem } from './template-sets'
+import { parseSlots, SLOT_HEADLINE_MAX, SLOT_REVISION_RULE } from './template-system'
+import { writeTemplateCarousel } from './template-writer'
 
 export const TITLE_MAX_LENGTH = 120
 export const IDEA_MAX_LENGTH = 200
@@ -341,6 +344,7 @@ export function planContent<T>(
   signal?: AbortSignal,
   language: ContentLanguage = 'id',
   pola = false,
+  template: TemplateSlides | null = null,
 ): Promise<{ plan: ContentPlan; saved: T }> {
   if (script && script.length !== request.slides) return Promise.reject(new Error('Jumlah slide tidak sama dengan skrip'))
   const input = {
@@ -353,6 +357,7 @@ export function planContent<T>(
     scripted: script !== null,
     density: request.density,
     pola,
+    template: template !== null,
   }
   return runLogged(
     userId,
@@ -365,6 +370,10 @@ export function planContent<T>(
       if (pola) {
         const plan = await writePolaPlan(request, brand, products, script, language, hooks.templates, signal)
         return { plan, saved: await save(plan) }
+      }
+      if (template) {
+        const plan = await writeTemplatePlan(userId, request, template, brand, products, script, language, input, signal)
+        if (plan) return { plan, saved: await save(plan) }
       }
       const plan = parseContentPlan(
         await chatCompletion(
@@ -525,6 +534,48 @@ async function writePolaPlan(
   if (!caption) throw new AiOutputError(snippetOf(first))
   const title = text(draft.json.title) || firstLine(plainText(slides[0].headline)) || firstLine(caption)
   return { title: truncate(title, TITLE_MAX_LENGTH), caption, slides }
+}
+
+/** The designs a template-mode carousel follows, one per slide (post_slides' role, example, reference_image_id). */
+export type TemplateSlides = { role: SlideRole | null; example: string | null; referenceImageId: string | null }[]
+
+/**
+ * Template mode (template-system.ts, template-writer.ts): the template's slides are read once as one design system,
+ * then the outline, the text of each slot and the caption are written for it. Each headline carries the system and its
+ * slots, so every slide, retry and edit draws from the same reading. Null when the template's images cannot be loaded:
+ * the post then takes the ordinary planner.
+ */
+async function writeTemplatePlan(
+  userId: string,
+  request: ContentRequest,
+  slides: TemplateSlides,
+  brand: BrandContext | null,
+  products: ProductCandidate[],
+  script: ScriptSlide[] | null,
+  language: ContentLanguage,
+  log: Record<string, unknown>,
+  signal?: AbortSignal,
+): Promise<ContentPlan | null> {
+  const set = await loadDesignSet(userId, slides)
+  if (!set) return null
+  const ask = (messages: ChatMessage[]) => writerCompletion(messages, signal)
+  const system = await readTemplateSystem(set, ask)
+  const written = await writeTemplateCarousel({
+    topic: request.topic,
+    slides: request.slides,
+    brand,
+    note: script ? describeScript(script) : null,
+    language,
+    system,
+    products,
+  }, ask)
+  Object.assign(log, { system, outline: written.outline, texts: written.texts, issues: written.issues })
+  if (written.issues.length > 0) console.warn('[template] teks masih melanggar batas:', written.issues)
+  return {
+    title: truncate(written.title, TITLE_MAX_LENGTH),
+    caption: truncate(written.caption, CAPTION_MAX_LENGTH),
+    slides: written.slides.map((slide) => ({ ...slide, attachment: '' })),
+  }
 }
 
 /** Strategy angles can contain unverified claims; writers use brand facts, not pillar drafts. */
@@ -923,6 +974,7 @@ export function buildSlideRevisionMessages(
           ...(current ? [`Gambar ${attachment ? 'pertama ' : ''}di pesan ini adalah slide itu sekarang${attachment ? '; gambar kedua lampiran owner' : ''}.`] : []),
           '- headline: ubah hanya kalau owner meminta isi teksnya berubah. Permintaan tentang ukuran, posisi, warna, gaya huruf, gambar, atau layout tidak mengubah isi teks: salin persis.',
           ...(parseParts(slide.headline) ? [POLA_REVISION_RULE] : []),
+          ...(parseSlots(slide.headline) ? [SLOT_REVISION_RULE] : []),
           ...(current && !slide.headline ? ['- Kalau gambar slide memuat teks, salin dulu seluruh teksnya persis ke headline (baris dipisah \\n), lalu terapkan permintaan owner; kosongkan hanya kalau gambarnya memang tanpa teks.'] : []),
           '- scene: gambaran slide setelah perubahan. Pertahankan setiap subjek, nama produk, letak, dan detail yang tidak disentuh permintaan owner, dengan nama yang sama; hapus hanya kalimat lama yang bertentangan dengan permintaan itu.',
           ...(products.length > 0
@@ -950,7 +1002,7 @@ export function buildSlideRevisionMessages(
 export function parseSlide(content: string, single = false): Slide {
   const json = readJson(content)
   const slide = json && {
-    headline: clip(text(json.headline), parseParts(text(json.headline)) ? POLA_HEADLINE_MAX : headlineLimit(single)),
+    headline: clip(text(json.headline), parseSlots(text(json.headline)) ? SLOT_HEADLINE_MAX : parseParts(text(json.headline)) ? POLA_HEADLINE_MAX : headlineLimit(single)),
     scene: truncate(text(json.scene), sceneLimit(single)),
   }
   if (!slide?.scene) throw new AiOutputError(snippetOf(content))

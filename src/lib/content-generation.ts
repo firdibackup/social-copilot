@@ -55,13 +55,15 @@ export async function processContentJob(job: ContentJob): Promise<void> {
     await watch.check()
     // A carousel that follows no design and no image of the owner's takes the Carousely pola (pola-gpt.ts).
     const pola = request.slides > 1 && !attachment && references.every((slide) => !slide.referenceImageId && !slide.example)
+    // One that follows a template pack or the owner's own reference takes template mode (template-system.ts).
+    const template = request.slides > 1 && !attachment && !pola ? references : null
     let slides = 0
     await planContent(job.user_id, request, async (plan) => {
       await watch!.check()
       slides = plan.slides.length
       return createContentPost(job.user_id, request, plan, references, job.payload.attachmentPath ?? null,
         { postId: job.post_id, lease: job.lease! })
-    }, products, attachment, job.payload.script ?? null, brand, watch.signal, language, pola)
+    }, products, attachment, job.payload.script ?? null, brand, watch.signal, language, pola, template)
     // The draft exists: where it came from is only analytics, so a failure here is logged, never the job's.
     await recordAiOrigin(job, slides).catch((error) => console.error('[analitik] asal draft gagal dicatat:', describeError(error)))
   } catch (error) {

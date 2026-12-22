@@ -8,18 +8,21 @@ import { postLook } from './content-jobs'
 import { describeError } from './errors'
 import { GenerationCancelled, slideAttemptActive, watchGeneration } from './generation-cancellation'
 import { drawImage, imageErrorMessage, imageLog, polaSlide, type DrawnImage } from './image-ai'
-import type { ImageFormat } from './image-options'
+import type { ImageFormat, SlideDesign } from './image-options'
 import { stampLogo } from './logo-stamp'
 import { stampMarks } from './mark-stamp'
 import { RouterApiError } from './nine-router'
 import { POLA_LOGO_AREA } from './pola-gpt'
 import { getPost, type Post } from './posts'
-import { padToFormat, toReferenceDataUrl, toSlideJpeg } from './slide-image'
+import { padToFormat, toReferenceDataUrl, toSlideJpeg, toSystemDataUrl } from './slide-image'
 import { queueSlideLayers, type SlideLayerJob } from './slide-layer-jobs'
+import { loadDesignSet, postDesignSlides } from './template-sets'
+import { parseSlots } from './template-system'
 import {
   attachSlide,
   failSlide,
   findSlideAsset,
+  findSlideAssetAt,
   listUnfinishedSlides,
   requeueSlide,
   SlideError,
@@ -49,7 +52,7 @@ export async function storeSlideImage(
   if (withLogo && accountId) {
     try {
       const logo = await loadLogoStamp(userId, accountId)
-      if (logo) bytes = await stampLogo(bytes, format, logo.bytes, logo.placement, drawn.pola ? POLA_LOGO_AREA : undefined)
+      if (logo) bytes = await stampLogo(bytes, format, logo.bytes, logo.placement, drawn.pola && drawn.logoArea !== false ? POLA_LOGO_AREA : undefined)
     } catch (error) {
       console.error('[slide] logo gagal ditempel:', describeError(error))
     }
@@ -90,6 +93,26 @@ export async function siblingImage(
   return bytes ? toReferenceDataUrl(bytes) : null
 }
 
+/**
+ * A template slide's design images (template-system.ts): every template slide of the post's design, its finished
+ * cover and the slide just before this one. Null for any other slide, and when the template cannot be loaded: the
+ * slide is then drawn from its own reference alone.
+ */
+export async function slideDesign(userId: string, post: Post, slide: { headline: string; role: SlideRole | null; position: number }): Promise<SlideDesign | null> {
+  if (!parseSlots(slide.headline)) return null
+  const set = await loadDesignSet(userId, await postDesignSlides(userId, post.id))
+  if (!set) return null
+  const assetIds = post.media.map((item) => item.assetId)
+  const finished = async (position: number) => {
+    if (position < 0 || position >= slide.position) return null
+    const id = await findSlideAssetAt(userId, post.id, position, assetIds)
+    const bytes = id ? await loadAssetBytes(userId, id) : null
+    return bytes ? toSystemDataUrl(bytes) : null
+  }
+  const [cover, previous] = await Promise.all([finished(0), slide.position > 1 ? finished(slide.position - 1) : null])
+  return { templates: set.templates, pack: set.pack, marks: set.marks[slide.role ?? 'isi'] ?? set.marks.single ?? [], cover, previous }
+}
+
 /** 9Router unreachable or too slow, throttled, or failing on its side: worth another try. */
 export function isTransientSlideError(error: unknown): boolean {
   return error instanceof RouterApiError && (error.status === 0 || error.status === 429 || error.status >= 500)
@@ -119,6 +142,7 @@ export async function processSlide({ userId, accountId, attemptCount, slide, lea
         const count = post.media.length + unfinished.length
         const position = count > 1 ? { index: Math.min(slide.position + 1, count), count, role: slide.role } : null
         const pola = polaSlide({ ...slide, slide: position }) !== null
+        const design = await slideDesign(userId, post, slide)
         const drawn = await drawImage(userId, accountId, {
           headline: slide.headline,
           scene: slide.scene,
@@ -128,12 +152,13 @@ export async function processSlide({ userId, accountId, attemptCount, slide, lea
           productGroupIds: slide.productGroupIds,
           includeLogo: slide.includeLogo,
           // A slide with a reference or example follows that, never another AI slide (drawImage drops it too).
-          siblingImage: slide.referenceImageId || slide.example ? null : await siblingImage(userId, post, slide.role, null, pola),
+          siblingImage: slide.referenceImageId || slide.example || design ? null : await siblingImage(userId, post, slide.role, null, pola),
           edit: null,
           attachment: slide.attachmentPath ? { path: slide.attachmentPath, note: slide.attachmentNote } : null,
           slide: position,
           palette,
           language,
+          design,
         }, watch!.signal)
         await watch!.check()
         assetId = await storeSlideImage(userId, accountId, drawn, slide.format, slide.includeLogo)

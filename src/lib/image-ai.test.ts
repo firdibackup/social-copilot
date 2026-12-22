@@ -5,9 +5,10 @@ import { loadAttachment } from './attachments'
 import { getBrandVisual, loadReferenceImage, VISUAL_BODY_BUDGET, type BrandVisual } from './brand'
 import { buildImagePrompt, drawImage, imageErrorMessage, imageLog } from './image-ai'
 import type { ImageInput } from './image-options'
-import { generateImage, RouterApiError } from './nine-router'
-import { SlideImageError } from './slide-image'
+import { chatCompletion, generateImage, RouterApiError } from './nine-router'
+import { SlideImageError, toReferenceDataUrl } from './slide-image'
 import { loadTemplateImage } from './templates'
+import { composeSlots, DEFAULT_SYSTEM } from './template-system'
 
 vi.mock('./assets', () => ({ loadProductImages: vi.fn() }))
 vi.mock('./attachments', () => ({ loadAttachment: vi.fn() }))
@@ -23,6 +24,12 @@ vi.mock('./brand', async (importOriginal) => ({
 vi.mock('./nine-router', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./nine-router')>()),
   generateImage: vi.fn(),
+  chatCompletion: vi.fn(),
+}))
+
+vi.mock('./slide-image', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./slide-image')>()),
+  toReferenceDataUrl: vi.fn(),
 }))
 
 const USER = 'user-1'
@@ -714,6 +721,76 @@ describe('imageLog', () => {
     const drawn = { bytes: new Uint8Array(1234), prompt: 'Kafe', sent: ['sibling' as const], skipped: ['logo (tidak ditemukan)'], marks: { marks: [], slide: null, handle: null }, pola: false }
 
     expect(imageLog(drawn)).toEqual({ bytes: 1234, prompt: 'Kafe', sent: ['sibling'], skipped: ['logo (tidak ditemukan)'], marks: [] })
+  })
+})
+
+describe('drawImage for a template slide', () => {
+  const headline = composeSlots(DEFAULT_SYSTEM, [{ key: 'judul', text: 'Cek ongkir dulu' }, { key: 'isi', text: 'Ongkir mahal bikin pembeli mundur.' }])
+  const design = {
+    templates: [
+      { role: 'cover' as const, dataUrl: dataUrl('C', 100) },
+      { role: 'isi' as const, dataUrl: dataUrl('I', 100) },
+      { role: 'cta' as const, dataUrl: dataUrl('A', 100) },
+    ],
+    pack: true,
+    marks: [],
+    cover: dataUrl('S', 100),
+    previous: dataUrl('V', 100),
+  }
+
+  beforeEach(() => {
+    vi.mocked(getBrandVisual).mockReset().mockResolvedValue({ ...BRAND, colors: [] })
+    vi.mocked(generateImage).mockReset().mockResolvedValue(JPEG.toString('base64'))
+    vi.mocked(toReferenceDataUrl).mockReset().mockResolvedValue('data:image/jpeg;base64,AAAA')
+    vi.mocked(chatCompletion).mockReset().mockResolvedValue('{"lines":["Cek ongkir dulu","Ongkir mahal bikin pembeli mundur."],"shows":[]}')
+  })
+
+  it('reads the slide back and draws it once more when its text came out wrong, keeping the better one', async () => {
+    const plain = await drawImage(USER, ACCOUNT, { ...INPUT, headline, example: 'tpl-isi', slide: { index: 2, count: 5, role: 'isi' }, design })
+    expect(vi.mocked(generateImage)).toHaveBeenCalledTimes(1)
+    expect(plain.check).toEqual({ faults: [], redrawn: false })
+
+    vi.mocked(generateImage).mockClear()
+    vi.mocked(chatCompletion).mockReset()
+      .mockResolvedValueOnce('{"lines":["Cek ongkir dulu","Ongkir bikin mundur."],"shows":[]}')
+      .mockResolvedValueOnce('{"lines":["Cek ongkir dulu","Ongkir mahal bikin pembeli mundur."],"shows":[]}')
+    const fixed = await drawImage(USER, ACCOUNT, { ...INPUT, headline, example: 'tpl-isi', slide: { index: 2, count: 5, role: 'isi' }, design })
+    expect(vi.mocked(generateImage)).toHaveBeenCalledTimes(2)
+    expect(vi.mocked(generateImage).mock.calls[1][0].prompt).toContain('had these faults; fix them: words missing or misspelt: mahal, pembeli')
+    expect(fixed.check).toEqual({ faults: [], redrawn: true, first: ['words missing or misspelt: mahal, pembeli'] })
+    expect(fixed.prompt).toContain('fix them')
+    expect(imageLog(fixed)).toMatchObject({ check: { redrawn: true } })
+  })
+
+  it('keeps the slide when it cannot be read back', async () => {
+    vi.mocked(chatCompletion).mockRejectedValue(new Error('down'))
+    const drawn = await drawImage(USER, ACCOUNT, { ...INPUT, headline, example: 'tpl-isi', slide: { index: 2, count: 5, role: 'isi' }, design })
+    expect(vi.mocked(generateImage)).toHaveBeenCalledTimes(1)
+    expect(drawn.check).toBeUndefined()
+  })
+
+  it('sends every template slide, then the cover and the slide before, and asks for 4:5 straight away', async () => {
+    const drawn = await drawImage(USER, ACCOUNT, { ...INPUT, headline, example: 'tpl-isi', slide: { index: 3, count: 5, role: 'isi' }, design })
+
+    const request = vi.mocked(generateImage).mock.calls[0][0]
+    expect(request.size).toBe('1122x1402')
+    expect(request.images).toEqual([dataUrl('C', 100), dataUrl('I', 100), dataUrl('A', 100), dataUrl('S', 100), dataUrl('V', 100)])
+    expect(drawn).toMatchObject({ sent: ['example', 'example', 'example', 'sibling', 'sibling'], pola: true, logoArea: false })
+    expect(drawn.prompt).toContain('image1, image2 and image3 are the cover, an inner slide and the closing slide of one carousel template')
+    expect(drawn.prompt).toContain('image4 is slide 1 of THIS carousel, already finished, and image5 is the slide just before this one')
+    expect(drawn.prompt).toContain('- headline (')
+    expect(drawn.prompt).toContain('"Cek ongkir dulu"')
+    expect(drawn.prompt).not.toContain('[judul]')
+    expect(drawn.prompt).toContain("Keep the template's own colours exactly")
+  })
+
+  it('draws the second slide from the cover alone and an edit from the plain text', async () => {
+    await drawImage(USER, ACCOUNT, { ...INPUT, headline, example: 'tpl-isi', slide: { index: 2, count: 5, role: 'isi' }, design })
+    expect(vi.mocked(generateImage).mock.calls[0][0].images).toHaveLength(4)
+
+    const edited = await drawImage(USER, ACCOUNT, { ...INPUT, headline, design, slide: { index: 2, count: 5, role: 'isi' }, edit: { image: dataUrl('E', 10), instruction: 'perbesar', change: '' } })
+    expect(edited.prompt).toContain('"Cek ongkir dulu\nOngkir mahal bikin pembeli mundur."')
+    expect(edited.prompt).not.toContain('[sistem]')
   })
 })
 
