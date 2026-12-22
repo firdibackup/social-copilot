@@ -123,7 +123,8 @@ const BODY_BY_DENSITY: Record<TextDensity, Limit | null> = {
   lengkap: { words: 14, chars: 80 },
 }
 
-export const maxSteps = (density: TextDensity) => (density === 'lengkap' ? 5 : 4)
+/** An inner slide always has 2 steps or more (QA round 2: the step box is part of the fixed layout); CTA steps stay optional. */
+export const maxSteps = (density: TextDensity) => (density === 'lengkap' ? 4 : 3)
 
 const words = (value: string) => value.split(/\s+/).filter(Boolean).length
 const chars = (value: string) => Array.from(value).length
@@ -162,7 +163,8 @@ export function checkParts(role: SlideRole, parts: PolaParts, density: TextDensi
   else if (parts.isi) issues.push('isi harus kosong untuk kepadatan ini')
   if (limits.langkah) {
     if (parts.langkah.length > maxSteps(density)) issues.push(`langkah paling banyak ${maxSteps(density)} (sekarang ${parts.langkah.length})`)
-    if (parts.langkah.length === 1) issues.push('langkah harus 0 atau minimal 2')
+    if (role === 'isi' && parts.langkah.length < 2) issues.push(`slide isi wajib 2–${maxSteps(density)} langkah bernomor (sekarang ${parts.langkah.length})`)
+    else if (parts.langkah.length === 1) issues.push('langkah harus 0 atau minimal 2')
     parts.langkah.forEach((step, index) => over(`langkah ${index + 1}`, step, limits.langkah!))
   }
   if (role === 'cta' && !parts.tombol) issues.push('tombol kosong')
@@ -217,10 +219,10 @@ export function partRules(density: TextDensity): string {
   const body = BODY_BY_DENSITY[density]
   return [
     `- Slide 1 (cover): judul hook ${cover.judul.lines[0]}–${cover.judul.lines[1]} baris pendek dipisah \\n (maks ${cover.judul.line} karakter per baris, ${cover.judul.words} kata, ${cover.judul.chars} karakter total); sorotan berisi janji singkat (maks ${cover.sorotan!.words} kata, ${cover.sorotan!.chars} karakter), misalnya "Coba 3 cara ini"; isi berisi satu kalimat pendukung (maks ${cover.isi.words} kata, ${cover.isi.chars} karakter); subjudul, langkah, dan tombol kosong. Total maks ${cover.total} kata.`,
-    `- Slide isi: judul 1–${inner.judul.lines[1]} baris (maks ${inner.judul.words} kata, ${inner.judul.line} karakter per baris, ${inner.judul.chars} total), subjudul satu kalimat inti (maks ${inner.subjudul!.words} kata, ${inner.subjudul!.chars} karakter), ${body ? `isi satu kalimat (maks ${body.words} kata, ${body.chars} karakter) atau kosong` : 'isi kosong'}, lalu 2–${maxSteps(density)} langkah atau poin pendek (masing-masing maks ${STEP_LIMIT.words} kata, ${STEP_LIMIT.chars} karakter; boleh [] kalau poinnya tidak berupa daftar). Sorotan dan tombol kosong. Total maks ${inner.total} kata.`,
+    `- Slide isi: judul 1–${inner.judul.lines[1]} baris (maks ${inner.judul.words} kata, ${inner.judul.line} karakter per baris, ${inner.judul.chars} total), subjudul satu kalimat inti (maks ${inner.subjudul!.words} kata, ${inner.subjudul!.chars} karakter), ${body ? `isi satu kalimat (maks ${body.words} kata, ${body.chars} karakter) atau kosong` : 'isi kosong'}, lalu WAJIB 2–${maxSteps(density)} langkah bernomor: urutan cara, tips, atau poin pendek dari poin slide itu (masing-masing maks ${STEP_LIMIT.words} kata, ${STEP_LIMIT.chars} karakter; tidak boleh []). Sorotan dan tombol kosong. Total maks ${inner.total} kata.`,
     `- Slide terakhir (CTA): judul ajakan 1–${cta.judul.lines[1]} baris (maks ${cta.judul.words} kata, ${cta.judul.line} karakter per baris), subjudul (maks ${cta.subjudul!.words} kata), isi maks ${cta.isi.words} kata (${cta.isi.chars} karakter), langkah boleh 2 kalau slide ini sekaligus poin terakhir (selain itu []), tombol berisi label ajakan 2–${cta.tombol!.words} kata (maks ${cta.tombol!.chars} karakter), misalnya "Pesan sekarang". Sorotan kosong. Total maks ${cta.total} kata.`,
     '- Sentence case (bukan huruf kapital semua), tanpa emoji, tanpa tanda kutip, tanpa singkatan seperti "yg", "dgn", "utk", "&".',
-    '- ilustrasi: dalam bahasa Inggris, satu benda utama yang konkret dan maksimal 2 benda kecil, tanpa teks, tanpa orang, wajah, atau tangan. Cover: benda yang menunjukkan masalah atau janji hook. Slide isi: alat atau benda kunci poin itu. CTA: keadaan berhasil (benda hasil). Promo: produknya sendiri dengan label diskon 3D kalau ada diskon.',
+    '- ilustrasi: dalam bahasa Inggris, satu benda utama yang konkret dan maksimal 2 benda kecil, tanpa teks, tanpa orang, wajah, atau tangan. Cover: benda yang menunjukkan masalah atau janji hook. Slide isi: alat atau benda kunci poin slide itu, berbeda di tiap slide isi dan berbeda dari benda cover (jangan ulang benda yang sama). CTA: keadaan berhasil, boleh benda utama cover lagi. Promo: cover dan CTA produknya sendiri (dengan label diskon 3D kalau ada diskon); slide isi benda lain yang sesuai isinya, misalnya kalender untuk tanggal atau kupon untuk cara mendapatkannya.',
   ].join('\n')
 }
 
@@ -313,7 +315,8 @@ export const POLA_MOTIFS: Record<DesignStyleId, { motif: string; finish: string 
   ceria: { motif: 'cluster of six round dots of mixed sizes', finish: 'extra-rounded playful clay' },
   elegan: { motif: 'three thin concentric arc lines', finish: 'matte ceramic with fine details' },
   editorial: { motif: 'five thin stacked horizontal lines', finish: 'smooth matte plastic' },
-  natural: { motif: 'three simple flat leaf shapes', finish: 'clay with ceramic and light wood details' },
+  // Geometric like the owner's reference: leaves showed up on finance and promo posts too (QA round 2).
+  natural: { motif: TRIANGLES, finish: 'clay with ceramic and light wood details' },
   tech: { motif: 'fine dot grid', finish: 'crisp matte plastic with slightly sharper edges' },
 }
 
@@ -333,7 +336,7 @@ export const POLA_FONT = 'Plus Jakarta Sans'
 
 /** The one line slides 2..N get with the finished cover (spec section 8). */
 export const MATCH_COVER =
-  'Match the reference slide\'s design system exactly (colours, type, pill, buttons, dots, motif, 3D style); only the content changes.'
+  'Match the reference slide\'s design system exactly (colours, type, letter and word spacing, pill, buttons, dots, motif, 3D style) and keep the brand name, slide-number pill, headline start, left margin, swipe button and page dots at exactly the same positions and sizes as there. Only the content changes: draw this slide\'s own illustration as described below, not the reference slide\'s object.'
 
 export interface PolaSlide {
   role: SlideRole

@@ -403,7 +403,8 @@ const POLA_SYSTEM = [
   'Kamu penulis carousel Instagram untuk satu akun bisnis atau kreator di Indonesia: kamu menulis caption dan teks tiap slide per bagian, dengan batas kata yang ketat.',
   'Aturan:',
   ...CAPTION_RULES,
-  '- Kalau topik adalah promo yang menyebut harga, diskon, atau tanggal, tulis angka itu persis di slide yang membahasnya (cover boleh di sorotan) dan tutup dengan tombol ajakan. Jangan mengarang angka yang tidak ada di topik atau fakta brand.',
+  '- Kalau topik adalah promo yang menyebut harga, diskon, atau tanggal, tulis angka itu persis dan tutup dengan tombol ajakan. Harga dan diskon cukup di cover dan slide CTA, jangan diulang di slide isi: slide isi menjelaskan hal lain dari topik, misalnya kapan dan di mana promo berlaku, cara mendapatkannya, atau alasan mencobanya. Jangan mengarang angka atau syarat yang tidak ada di topik atau fakta brand.',
+  '- Kalau topik tidak menyebut produk, menu, atau usaha brand (misalnya tips umum), tulis topik itu apa adanya untuk pembaca umum: jangan dibelokkan ke industri atau produk brand dan jangan sebut nama brand di slide, karena nama brand sudah tampil di logo.',
   JSON_ONLY,
 ].join('\n')
 

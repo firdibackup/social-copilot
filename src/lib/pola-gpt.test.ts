@@ -47,8 +47,15 @@ describe('checkParts and fitParts', () => {
     const inner = parts({ judul: ['Suhu air yang tepat'], subjudul: 'Air mendidih membuat kopi gosong', isi: 'Isi', langkah: ['Satu'] })
     const issues = checkParts('isi', inner, 'padat')
     expect(issues).toContain('isi harus kosong untuk kepadatan ini')
-    expect(issues).toContain('langkah harus 0 atau minimal 2')
+    expect(issues).toContain('slide isi wajib 2–3 langkah bernomor (sekarang 1)')
     expect(issues.some((issue) => issue.startsWith('baris judul'))).toBe(true)
+  })
+
+  it('wants steps on every inner slide but not on the CTA', () => {
+    const inner = parts({ judul: ['Suhu air'], subjudul: 'Air mendidih membuat kopi pahit' })
+    expect(checkParts('isi', inner, 'seimbang')).toEqual(['slide isi wajib 2–3 langkah bernomor (sekarang 0)'])
+    expect(checkParts('isi', { ...inner, langkah: ['Didihkan air', 'Diamkan satu menit'] }, 'seimbang')).toEqual([])
+    expect(checkParts('cta', parts({ judul: ['Mampir yuk'], subjudul: 'Kopi susu gula aren', tombol: 'Pesan sekarang' }), 'seimbang')).toEqual([])
   })
 
   it('cuts a slide to its limits and drops parts its role lacks', () => {
@@ -62,7 +69,7 @@ describe('checkParts and fitParts', () => {
     const fitted = fitParts('isi', long, 'seimbang')
     expect(fitted.sorotan).toBe('')
     expect(fitted.judul).toHaveLength(2)
-    expect(fitted.langkah).toHaveLength(4)
+    expect(fitted.langkah).toHaveLength(3)
     expect(fitted.subjudul.split(' ').length).toBeLessThanOrEqual(12)
     expect(fitted.isi.split(' ').length).toBeLessThanOrEqual(8)
   })
