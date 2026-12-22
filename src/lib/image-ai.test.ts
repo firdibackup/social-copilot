@@ -231,8 +231,8 @@ describe('design styles in the prompt', () => {
   it('lets the owner reference fully replace the admin design style', () => {
     const prompt = carousel('isi', [{ kind: 'reference', label: 'isi' }])
 
-    expect(prompt).toContain('the design the owner chose for this post: match it')
-    expect(prompt).toContain('Copy its layout for this slide')
+    expect(prompt).toContain('the design the owner chose for this post. Take its look')
+    expect(prompt).not.toContain('Copy its layout for this slide')
     expect(prompt).not.toContain('Design style: Minimalis Modern.')
     expect(prompt).not.toContain('Inner slide layout: a small slide number top-left')
     expect(prompt).toContain('Brand colours:')
@@ -248,15 +248,15 @@ describe('design styles in the prompt', () => {
   })
 
   it('follows a chosen template\'s layout and look like an owner reference, never its brand, with the brand colours', () => {
-    const prompt = carousel('isi', [{ kind: 'example' }])
+    const prompt = carousel('cover', [{ kind: 'example' }])
 
-    expect(prompt).toContain('image1 is the inner content slide of the design template chosen for this post: match it.')
+    expect(prompt).toContain('image1 is the cover slide of the design template chosen for this post: match it.')
     expect(prompt).toContain('whether the text is set over the photo or on a panel')
     expect(prompt).toContain('do not copy its words, logo, brand name, people or products')
     expect(prompt).toContain("The owner's reference decides the design of this slide.")
     expect(prompt).toContain('use the brand colours below instead of the reference palette')
     // The generic layout and typography rules undid templates that set text over a photo.
-    for (const generic of ['Inner slide layout', 'stack the text and the imagery in full-width horizontal bands', 'set text on a plain area or a solid panel']) {
+    for (const generic of ['Cover layout', 'stack the text and the imagery in full-width horizontal bands', 'set text on a plain area or a solid panel']) {
       expect(prompt).not.toContain(generic)
     }
     const colourless = buildImagePrompt({ ...INPUT, slide: inner }, null, [{ kind: 'example' }])
@@ -272,8 +272,38 @@ describe('design styles in the prompt', () => {
     const prompt = carousel('isi', [{ kind: 'reference', label: 'single' }])
 
     expect(prompt).toContain('image1 is a general style reference: take its look (background treatment, typography style')
-    expect(prompt).toContain('Inner slide layout: a small slide number top-left')
-    expect(prompt).not.toContain('The reference decides the layout')
+    expect(prompt).toContain('Inner slide layout, made for this text rather than copied from the design')
+    expect(prompt).not.toContain('Design style: Minimalis Modern.')
+  })
+
+  // Owner, 2026-12-22: inner slides and the CTA held to the template's composition left empty areas, forced photos
+  // into its frames and squeezed the letters. Only the cover copies the layout.
+  it.each(['isi', 'cta'] as const)('lays out a %s slide for its own text, with the chosen design\'s look only', (role) => {
+    for (const images of [[{ kind: 'example' as const }], [{ kind: 'reference' as const, label: role }]]) {
+      const prompt = carousel(role, images)
+
+      expect(prompt).toContain('Take its look (background treatment, typography style')
+      expect(prompt).toContain('and its typeface, but not its layout: arrange this slide around its own text and content.')
+      expect(prompt).toContain(role === 'isi' ? 'Inner slide layout, made for this text' : 'Closing slide layout, made for this text')
+      expect(prompt).toContain('no large empty areas')
+      expect(prompt).toContain('Show a picture only where the scene asks for one')
+      expect(prompt).toContain('make the photo or graphic smaller, never the text')
+      expect(prompt).toContain('wide letters stay wide')
+      for (const forced of ['Copy its layout', 'Keep the template\'s composition', 'never change the composition', 'big step or point number', 'Design style:']) {
+        expect(prompt).not.toContain(forced)
+      }
+    }
+    const cover = carousel('cover', [{ kind: 'example' }])
+    expect(cover).toContain('Keep the template\'s composition for this slide exactly')
+    expect(cover).toContain('wide letters stay wide')
+  })
+
+  it('asks for detailed screens and unsquashed pictures, never placeholder bars', () => {
+    const prompt = carousel('isi')
+
+    expect(prompt).toContain('never grey placeholder bars, blank boxes or empty windows')
+    expect(prompt).toContain('never stretch or squash them')
+    expect(buildImagePrompt({ ...INPUT, headline: '' }, null, [])).not.toContain('placeholder bars')
   })
 
   it('follows the composition of an Umum reference on the cover', () => {
@@ -320,7 +350,7 @@ describe('design styles in the prompt', () => {
     expect(prompt).toContain('use the brand colours below instead of the reference palette')
     expect(prompt).not.toContain('background treatment, colour palette')
     expect(prompt).toContain('preserve its shape, colour, materials, packaging, label and visible branding exactly')
-    expect(prompt).toContain('Copy its layout for this slide')
+    expect(prompt).toContain(role === 'cover' ? 'Copy its layout for this slide' : 'but not its layout')
   })
 
   it('falls back to reference colours when the brand has no palette', () => {
@@ -454,24 +484,19 @@ describe('drawImage', () => {
     expect(withProduct.prompt).not.toContain('No photographs')
   })
 
-  it('holds an inner slide to its template\'s composition, big step number included, as tightly as the cover', async () => {
+  it('holds the cover to its template\'s composition, and lets an inner slide lay out its own text', async () => {
     vi.mocked(loadTemplateImage).mockResolvedValue({ dataUrl: exampleFile('bold'), photo: false, marks: [] })
 
+    const cover = (await drawImage(USER, ACCOUNT, { ...INPUT, example: 'bold', slide: { index: 1, count: 5, role: 'cover' } })).prompt
     const prompt = (await drawImage(USER, ACCOUNT, { ...INPUT, example: 'bold', slide: { index: 3, count: 5, role: 'isi' } })).prompt
-    const recipe = buildImagePrompt({ ...INPUT, slide: { index: 3, count: 5, role: 'isi' } }, BRAND, [])
 
-    // "No big hook title" took a template's big "01" away; "make the photo smaller" turned a photo grid into a column.
-    expect(prompt).not.toContain('Do not make it look like a cover')
-    expect(prompt).toContain('Keep the template\'s composition for this slide exactly')
-    expect(prompt).toContain('never change the composition to make room')
-    expect(prompt).not.toContain('make the photo or graphic smaller')
-    expect(prompt).toContain('draw "02" in its place and style')
+    expect(cover).toContain('Keep the template\'s composition for this slide exactly')
+    expect(cover).toContain('never change the composition to make room')
+    expect(prompt).not.toContain('Keep the template\'s composition')
+    expect(prompt).toContain('Do not make it look like a cover')
+    expect(prompt).toContain('make the photo or graphic smaller, never the text')
+    expect(prompt).toContain('No photographs: the chosen template uses no photo')
     expect(prompt).toContain('at least 7% of the slide\'s width away from each edge')
-    expect(recipe).toContain('Do not make it look like a cover')
-    expect(recipe).not.toContain('Keep the template\'s composition')
-
-    vi.mocked(loadTemplateImage).mockResolvedValue({ dataUrl: exampleFile('bold'), photo: false, marks: [{ kind: 'number', at: 'top-right', format: 'padded' }] })
-    expect((await drawImage(USER, ACCOUNT, { ...INPUT, example: 'bold', slide: inner })).prompt).not.toContain('big step or point number')
   })
 
   it('lets the model judge photos from an owner reference it cannot read, never over the owner\'s own photo', async () => {
@@ -662,7 +687,7 @@ describe('slide roles in the prompt', () => {
     ])
 
     expect(prompt).toContain('This is the closing call-to-action slide.')
-    expect(prompt).toContain("image1 is the CTA slide of the owner's reference carousel, the design the owner chose for this post: match it. Copy its layout for this slide")
+    expect(prompt).toContain("image1 is the CTA slide of the owner's reference carousel, the design the owner chose for this post. Take its look")
   })
 
   it('takes the role the plan gave the slide, not its place', () => {

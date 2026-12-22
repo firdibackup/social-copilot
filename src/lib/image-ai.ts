@@ -57,20 +57,21 @@ interface ImageContext {
 }
 
 /**
- * A reference gives its layout to the role it is labelled for. An Umum one (`single`, or unlabelled) gives it only
- * to a cover or a one-image post; other slides take just its style, so they don't come out looking like covers.
- * A template is always the one for the slide's role.
- */
-const givesLayout = (image: PromptImage, role: SlideRole | null) =>
-  image.kind === 'example' ||
-  (image.kind === 'reference' &&
-    ((image.label !== undefined && image.label !== 'single') || role === null || role === 'cover'))
-
-/**
  * A design the owner chose: their own reference, or a Carousely template (a pack from the Acuan panel). It decides
- * the slide's layout, type and look; only the brand's colours and the owner's design rules come before it.
+ * the slide's type and look; only the brand's colours and the owner's design rules come before it.
  */
 const isChosenDesign = (image: PromptImage) => image.kind === 'reference' || image.kind === 'example'
+
+/**
+ * Only the cover and a one-image post copy a chosen design's layout. Inner slides and the CTA take its look and lay
+ * out their own text (owner, 2026-12-22): held to the template's composition, longer text left empty areas, forced
+ * photos into its frames and squeezed its letters.
+ */
+const givesLayout = (image: PromptImage, role: SlideRole | null) => isChosenDesign(image) && (role === null || role === 'cover')
+
+/** What an inner slide or CTA takes from the design chosen for its role. */
+const lookOnly = (hasBrandColors: boolean) =>
+  `Take its look (${referenceLook(hasBrandColors)}) and its typeface, but not its layout: arrange this slide around its own text and content.`
 
 /** What a reference the owner chose gives a slide besides its layout. */
 const referenceLook = (hasBrandColors: boolean) =>
@@ -98,7 +99,7 @@ export const typographicOnly = (images: PromptImage[]) =>
  * image: without this the scene's photo won over a typographic reference.
  */
 const REFERENCE_PHOTO_RULES =
-  'Photos follow the chosen design: if it uses no photograph (only type, flat colour, shapes, patterns or illustration), this slide has none either, even where the scene describes one; this overrides the scene. Then show the idea with the design\'s own means. If it does use photos, place one the way it does.'
+  'Photos follow the chosen design: if it uses no photograph (only type, flat colour, shapes, patterns or illustration), this slide has none either, even where the scene describes one; this overrides the scene. Then show the idea with the design\'s own means. If it does use photos, one may appear, placed in its manner.'
 
 /** A chosen design whose use of photos is not known: the owner's reference, or a template not read yet. */
 const judgesPhotos = (images: PromptImage[]) =>
@@ -133,6 +134,9 @@ function describeInputImage(image: PromptImage, index: number, context: ImageCon
       return `${name} is an image the owner attached, with this instruction for this slide: "${image.note ?? ''}". Follow it; where it conflicts with the other images or the layout described below, the instruction wins. If the instruction doesn’t say how, decide from the image: a finished design or post means follow its layout and style; a photo of a product, place or person means show it in this slide.`
     case 'example': {
       const slide = context.role ? EXAMPLE_SLIDES[context.role] : 'post'
+      if (!givesLayout(image, context.role)) {
+        return `${name} is the ${slide} of the design template chosen for this post. ${lookOnly(context.colors)} It belongs to another brand: do not copy its words, logo, brand name, people or products.`
+      }
       return `${name} is the ${slide} of the design template chosen for this post: match it. Copy its layout for this slide (where the text and photo sit, whether the text is set over the photo or on a panel, text size and hierarchy, panels, cards, lines and graphic elements, framing and composition) and its look (${referenceLook(context.colors)}). It belongs to another brand: do not copy its words, logo, brand name, people or products.`
     }
     case 'product':
@@ -143,6 +147,9 @@ function describeInputImage(image: PromptImage, index: number, context: ImageCon
       const note = image.note ? ` The owner's note about it: "${image.note}".` : ''
       // The owner chose this design for the post: it decides the look, not only the layout.
       if (image.label && image.label !== 'single') {
+        if (!givesLayout(image, context.role)) {
+          return `${name} is ${REFERENCE_SLIDES[image.label]} of the owner's reference carousel, the design the owner chose for this post. ${lookOnly(context.colors)} Do not copy its words, people, products or logo.${note}`
+        }
         return `${name} is ${REFERENCE_SLIDES[image.label]} of the owner's reference carousel, the design the owner chose for this post: match it. Copy its layout for this slide (where the text and photo sit, text size and hierarchy, graphic elements, framing and composition) and its look (${referenceLook(context.colors)}). Do not copy its words, people, products or logo.${note}`
       }
       if (givesLayout(image, context.role)) {
@@ -194,6 +201,8 @@ const SAFE_MARGIN =
 /** TYPOGRAPHY_RULES for a slide that follows a chosen design: where and how text sits is the design's. */
 const CHOSEN_TYPOGRAPHY_RULES = [
   'Typography: crisp and professional; draw the fonts at their normal proportions, never condensed, squashed or distorted.',
+  // A long headline in a design made for three short words came out in narrow, squeezed letters (2026-12-22).
+  'Match the design\'s typeface in its width and letter spacing too: wide letters stay wide. Where the text is longer than the design\'s, use more lines or a smaller size, never narrower or tighter letters.',
   'Keep every word legible at phone size: where the design sets text over a photo, keep that placement and give the text enough contrast with the photo behind it.',
   'No effects on letters that the design does not have.',
   SAFE_MARGIN,
@@ -230,24 +239,28 @@ const TEXT_IN_FULL =
 const TEXT_IN_DESIGN =
   'Every word of the text must appear in full and spelled exactly as given: never abbreviate, shorten, paraphrase or leave out words. Fit it into the design\'s own text areas: where it is longer than the design\'s text, set it smaller or spread it over the design\'s text places; never change the composition to make room.'
 
-/**
- * The inner slides and the CTA came out as a generic text slide although their template has a photo grid or a big
- * step number: the cover held to its template, the other slides need the same words.
- */
+/** The cover held to its template: the same photos, panels and graphic elements at the same places. */
 const KEEP_COMPOSITION =
   'Keep the template\'s composition for this slide exactly: the same arrangement and number of photos, grid cells, panels, big numerals and graphic elements, at the same places and proportions. Change only the words and what the photos or graphics show.'
-
-/** A template's big step number ("01") is part of its design, not of the given text, which forbids other words. */
-const stepNumberRule = (point: number) => {
-  const number = String(point).padStart(2, '0')
-  return `If the template shows a big step or point number as a design element (like "01"), draw "${number}" in its place and style; it is the only text allowed besides the given text.`
-}
 
 const TEXT_LEADS =
   'On this inner slide the text is the main element and takes the larger share of the slide; any photo or product is smaller and supports it.'
 
+/** Inner slides and the CTA under a chosen design: its look, with a layout made for their own text (givesLayout). */
+const FLEXIBLE_LAYOUTS: Record<Exclude<LayoutRole, 'cover' | 'single'>, string> = {
+  isi: 'Inner slide layout, made for this text rather than copied from the design: the heading and body sized to fill the slide comfortably with even spacing and no large empty areas. Show a picture only where the scene asks for one and it helps the point, sized to the room the text leaves; otherwise balance the slide with the design\'s own graphic motifs.',
+  cta: 'Closing slide layout, made for this text rather than copied from the design: the call to action as the main element, large and clear, the rest set around it with even spacing and no large empty areas. Show a picture only where the scene asks for one and it helps.',
+}
+
 const MODERN_LOOK =
-  'Overall: contemporary and uncluttered; no clip-art, stock-template look, lens flares, glossy effects, heavy vignettes or busy borders. Every card, box, table cell or button holds words from the given text; never draw empty ones as decoration.'
+  'Overall: contemporary and uncluttered; no clip-art, stock-template look, lens flares, glossy effects, heavy vignettes or busy borders. Every card, box, table cell or button of the slide\'s own layout holds words from the given text; never draw empty ones or empty photo frames as decoration. Photos, people and objects keep their natural proportions: crop them to fit a frame, never stretch or squash them.'
+
+/**
+ * Screens came out as grey bars in blank windows (owner, 2026-12-22), because the text rule forbids other words and
+ * MODERN_LOOK forbade boxes without the given text: what a pictured device shows must look real.
+ */
+const DETAILED_SCREENS =
+  'A phone, laptop, website, app, document, sign or chart in the picture shows believable, detailed content that fits the topic: a real-looking interface with photos, icons, buttons, numbers and short labels, never grey placeholder bars, blank boxes or empty windows. Words inside it are small, part of the picture, and the only words allowed besides the given text.'
 
 /** Role layouts when the owner's own visual style leads and no reference was sent for the role. */
 const PLAIN_LAYOUTS: Record<LayoutRole, string> = {
@@ -261,9 +274,10 @@ const PLAIN_LAYOUTS: Record<LayoutRole, string> = {
  * The image prompt, in English because image models follow it best. The headline goes in quotes so the model writes
  * exactly that; without one the model is told to write nothing, since otherwise it adds words of its own.
  *
- * A carousel's slides share one design system (style, fonts, colours, motifs) but each role has its own layout:
- * from the owner's reference for that role or the style's example when one was sent, else from the design style's
- * recipe for the role. The cover is never sent to the other slides, so they don't copy it.
+ * A carousel's slides share one design system (style, fonts, colours, motifs) but each role has its own layout: the
+ * cover copies the chosen design's (owner reference or template), inner slides and the CTA take only its look and get
+ * a layout made for their text (FLEXIBLE_LAYOUTS); without a chosen design, the design style's recipe for the role.
+ * The cover is never sent to the other slides, so they don't copy it.
  */
 export function buildImagePrompt(
   input: Pick<ImageInput, 'scene' | 'headline' | 'format' | 'slide'> & Partial<Pick<ImageInput, 'includeLogo'>>,
@@ -299,20 +313,19 @@ export function buildImagePrompt(
   else if (judgesPhotos(images)) lines.push(REFERENCE_PHOTO_RULES)
   if (reference && role) lines.push(KEEP_COMPOSITION)
 
-  // An owner reference is the complete design authority. Admin styles and generic brand visual settings are fallbacks,
+  // A chosen design is the complete design authority. Admin styles and generic brand visual settings are fallbacks,
   // not ingredients to mix into a design the owner already supplied.
-  const style = reference ? null : styleForBrand(brand)
-  // An example shows its layout, and a later inner slide follows its sibling's; the recipe would only compete.
-  // A text-led single post brings its own layout in the scene.
+  const style = ruled ? null : styleForBrand(brand)
+  // A chosen design shows the cover's layout, and a later inner slide follows its sibling's; the recipe would only
+  // compete. A text-led single post brings its own layout in the scene.
   const textDesign = !carousel && input.headline.length > HEADLINE_MAX_LENGTH
-  const ownLayout = textDesign ||
-    reference || images.some((image) => image.kind === 'example' || image.kind === 'sibling')
+  const ownLayout = textDesign || reference || images.some((image) => image.kind === 'sibling')
   const layoutRole: LayoutRole = role ?? 'single'
   if (style) {
     lines.push(`Design style: ${style.label}. ${style.look}`)
     if (!ownLayout) lines.push(style.layouts[layoutRole])
   } else if (!ownLayout) {
-    lines.push(PLAIN_LAYOUTS[layoutRole])
+    lines.push(ruled && (layoutRole === 'isi' || layoutRole === 'cta') ? FLEXIBLE_LAYOUTS[layoutRole] : PLAIN_LAYOUTS[layoutRole])
   }
   if (!textDesign && !reference) lines.push(LAYOUT_RULES)
 
@@ -340,12 +353,11 @@ export function buildImagePrompt(
         `Text: render exactly this text and no other words: "${input.headline}".${breaks} ${size}, legible and fully inside the frame.${fonts}`,
       )
       lines.push(reference ? TEXT_IN_DESIGN : TEXT_IN_FULL)
-      // A stamped number takes the template's number place already.
-      if (reference && role === 'isi' && input.slide && !marks.some((mark) => mark.kind === 'number')) lines.push(stepNumberRule(input.slide.index - 1))
       if (role === 'isi' && !ownLayout) lines.push(TEXT_LEADS)
       // A chosen design may set text over a photo: the generic "text on a plain panel" rule would undo its layout.
       lines.push(ruled ? CHOSEN_TYPOGRAPHY_RULES : TYPOGRAPHY_RULES)
     }
+    lines.push(DETAILED_SCREENS)
   } else {
     lines.push('Text: none. No words, letters, numbers, captions or watermarks, and no logos.')
   }
