@@ -1,8 +1,8 @@
 /**
- * The browser side of the Meta Pixel (rules in meta-pixel.ts). fbevents.js is injected only after "Izinkan", with
+ * The browser side of the Meta Pixel (rules in meta-pixel.ts). fbevents.js is injected unless the visitor turned it off, with
  * automatic collection off (autoConfig false, no history-change PageViews): every event is sent here on purpose.
  */
-import { CONSENT_COOKIE, CONSENT_MAX_AGE, PIXEL_EVENT_COOKIE, parseConsent, pixelId, type Consent } from './meta-pixel'
+import { CONSENT_COOKIE, CONSENT_MAX_AGE, PIXEL_EVENT_COOKIE, parseConsent, pixelId, trackingAllowed, type Consent } from './meta-pixel'
 
 type Fbq = ((...args: unknown[]) => void) & { queue?: unknown[]; loaded?: boolean; version?: string; push?: unknown; callMethod?: (...args: unknown[]) => void; disablePushState?: boolean; allowDuplicatePageViews?: boolean }
 declare global {
@@ -42,10 +42,10 @@ export function takePixelEventCookie(): string | null {
   return value ? decodeURIComponent(value) : null
 }
 
-/** Injects fbevents.js once. False, and nothing loaded, without a pixel id or without consent. */
+/** Injects fbevents.js once. False, and nothing loaded, without a pixel id or when the visitor turned it off. */
 function ensurePixel(): boolean {
   const id = pixelId()
-  if (!id || readConsent() !== 'y') return false
+  if (!id || !trackingAllowed(readConsent())) return false
   if (window.fbq) return true
   const fbq: Fbq = function (...args: unknown[]) {
     if (fbq.callMethod) fbq.callMethod(...args)
@@ -70,7 +70,7 @@ function ensurePixel(): boolean {
   return true
 }
 
-/** Sends one standard event, with an event_id when the server sends the same one. Nothing without consent. */
+/** Sends one standard event, with an event_id when the server sends the same one. Nothing once turned off. */
 export function trackPixel(name: string, params?: Record<string, unknown>, eventId?: string): boolean {
   if (!ensurePixel()) return false
   window.fbq!('track', name, params ?? {}, eventId ? { eventID: eventId } : undefined)

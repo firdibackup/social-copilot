@@ -435,13 +435,13 @@
     "close": "Tutup"
   },
   "consent": {
-    "label": "Persetujuan cookie",
-    "text": "Boleh kami pakai Meta Pixel? Ini mencatat kunjungan dan pendaftaran untuk mengukur iklan kami di Facebook dan Instagram. Hanya aktif kalau kamu izinkan.",
+    "label": "Pengaturan cookie",
+    "text": "Kami memakai Meta Pixel untuk mencatat kunjungan dan pendaftaran, supaya bisa mengukur iklan kami di Facebook dan Instagram. Kamu bisa mematikannya di sini.",
     "policy": "Kebijakan Privasi",
-    "allow": "Izinkan",
-    "decline": "Tolak",
+    "allow": "Aktifkan",
+    "decline": "Matikan",
     "settings": "Pengaturan cookie",
-    "nowAllowed": "Saat ini: diizinkan.",
-    "nowDeclined": "Saat ini: ditolak."
+    "nowAllowed": "Saat ini: aktif.",
+    "nowDeclined": "Saat ini: mati."
   }
 }

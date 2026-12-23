@@ -2,17 +2,17 @@ import 'server-only'
 import { cookies, headers } from 'next/headers'
 import { describeError } from './errors'
 import { hashEmail, type MetaVisitor } from './meta-capi'
-import { CONSENT_COOKIE, parseConsent } from './meta-pixel'
+import { CONSENT_COOKIE, parseConsent, trackingAllowed } from './meta-pixel'
 
 const FBP = /^fb\.\d\.\d+\.\d+$/
 const FBC = /^fb\.\d\.\d+\.[\w-]{1,500}$/
 const text = (value: string | null | undefined, max: number) => (value ? value.slice(0, max) : undefined)
 
-/** The visitor of this request when they allowed tracking, else null. Reads cookies and headers; never throws. */
+/** The visitor of this request unless they turned tracking off, else null. Reads cookies and headers; never throws. */
 export async function consentedVisitor(email?: string): Promise<MetaVisitor | null> {
   try {
     const jar = await cookies()
-    if (parseConsent(jar.get(CONSENT_COOKIE)?.value) !== 'y') return null
+    if (!trackingAllowed(parseConsent(jar.get(CONSENT_COOKIE)?.value))) return null
     const head = await headers()
     const fbp = jar.get('_fbp')?.value
     const fbc = jar.get('_fbc')?.value

@@ -4,8 +4,8 @@ import { describeError } from './errors'
 import { isNonProductionDeployment } from './site'
 
 /**
- * Meta Conversions API: the server's copy of CompleteRegistration and Purchase, sent only for a visitor who pressed
- * "Izinkan" and with the browser event's event_id, so Meta counts each once. Off without META_CAPI_ACCESS_TOKEN or
+ * Meta Conversions API: the server's copy of CompleteRegistration and Purchase, sent unless the visitor turned the
+ * Pixel off in "Pengaturan cookie", and with the browser event's event_id, so Meta counts each once. Off without META_CAPI_ACCESS_TOKEN or
  * the pixel id, and off on staging/previews unless META_TEST_EVENT_CODE marks the events as tests. Never throws.
  */
 const GRAPH_VERSION = 'v24.0'

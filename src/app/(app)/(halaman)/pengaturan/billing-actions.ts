@@ -93,7 +93,7 @@ export async function checkoutAction(input: {
         : contact.error.startsWith('Nama maksimal') ? t('contact.nameLength', { max: CUSTOMER_NAME_MAX_LENGTH }) : t('contact.whatsappInvalid'),
       field: 'contact' as const,
     }
-    // Kept with the payment for the Purchase sent to Meta once it is paid; null without the visitor's consent.
+    // Kept with the payment for the Purchase sent to Meta once it is paid; null once the visitor turned tracking off.
     const visitor = await consentedVisitor(user.email)
     const link = input.upgradeToken
       ? await startUpgradeCheckout(user.id, user.email, contact, input.upgradeToken, new Date(), await getLocale(), visitor)
