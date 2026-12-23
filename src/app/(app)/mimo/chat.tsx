@@ -27,7 +27,7 @@ import { AttachmentBubble, PartView } from './cards'
 import { ChatComposer, type Draft } from './composer'
 import { ConversationLink as Link } from './conversation-link'
 import { useMimoScope } from './mimo-provider'
-import { receiveAnswer, mimoKeys } from './mimo-query'
+import { NEW_CHAT_HREF, receiveAnswer, mimoKeys } from './mimo-query'
 import { RichText } from './rich-text'
 import { MimoShortcuts } from './shortcuts'
 
@@ -318,7 +318,7 @@ export function MimoChat({ sessionId, messages, activeJob, products, defaultDens
           {t('history')}
         </Link>
         {sessionId && (
-          <Link href="/mimo" className="ml-auto inline-flex h-8 items-center rounded-lg px-2 text-sm font-medium text-accent hover:bg-accent-soft">
+          <Link href={NEW_CHAT_HREF} className="ml-auto inline-flex h-8 items-center rounded-lg px-2 text-sm font-medium text-accent hover:bg-accent-soft">
             {t('newChat')}
           </Link>
         )}
