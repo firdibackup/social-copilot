@@ -156,6 +156,10 @@ function sceneRule(imagery: Imagery): string {
   return (['cover', 'isi', 'cta'] as const).map((role) => `on ${role} slides, ${IMAGERY_SCENE[imagery[role]]}`).join('; ')
 }
 
+// Owner, 2026-12-23: a housing brand's carousel about daily life drew made-up houses, because "produk" was only for
+// slides about a product. Whatever a scene shows of the brand comes from its own photos, so it looks like what is sold.
+const PRODUCT_RULE = `- "produk": the ids from input.brand.produk_layanan whose subject this slide's scene shows, or []. These are the owner's real photos (products, places, people). Whenever a scene shows one of them, even in passing or under another word (for a housing brand: a house, its facade, carport, front door or terrace; for any brand: its rooms, gate, park or product), list its id and name it in the scene exactly as listed; never describe an invented version. Where a scene shows the brand's own kind of product without naming one, take the listed one that fits best and keep that same one on every slide that shows it. At most ${MAX_SLIDE_PRODUCTS}, the main one first; [] only when the scene shows none of them.`
+
 function slotSystem(system: TemplateSystem, table: string, language: ContentLanguage, products: boolean, actionInAccent: boolean): string {
   const used = new Set(Object.values(system.slots).flat().map((slot) => slot.role))
   const notes = (Object.keys(SLOT_NOTES) as SlotKey[]).filter((key) => key === 'judul' || key === 'isi' || table.includes(` ${key} `)).map((key) => `- ${SLOT_NOTES[key]}`)
@@ -188,7 +192,7 @@ SCENE
 - For every slide also write "scene": one or two English sentences for the designer: ${sceneRule(system.imagery)}. No words to render, no colours, no layout.
 - The scene shows only things of this post's topic. The template's pictures are another brand's content: never name or reuse what they show.
 - The cover scene shows exactly the things the content slides are about (the tools, products or place they name), not a
-  loosely related image of the topic.${products ? '\n- "produk": the ids from input.brand.produk_layanan of the owner\'s products this slide shows, or [] (show a product only where the slide is about it).' : ''}
+  loosely related image of the topic.${products ? `\n${PRODUCT_RULE}` : ''}
 
 Return JSON only:
 { "versi":1, "slide":[ { "no":1, "judul":{"teks":"","teks_cadangan":""}, "subjudul":{...}, "isi":{...}, "tombol":{...}, "scene":""${products ? ', "produk":[]' : ''} } ] }

@@ -73,6 +73,22 @@ describe('writeTemplateCarousel', () => {
     expect(result.caption).toBe('Orderan turun mendadak? Tenang dulu.\n\n1. Cek kunjungan tokomu.\n\nSimpan postingan ini, lalu cek tokomu.\n\n#jualanonline #umkm #tokoonline')
   })
 
+  it('asks for the owner\'s photo wherever a scene shows its subject and keeps only listed ids', async () => {
+    const { ask, calls } = fakeAsk()
+    const house = { id: 'c5733827-b1ba-4999-be97-db29f64602eb', title: 'Rumah Hiro', description: 'Hunian dua lantai dengan fasad putih.' }
+    const withProducts: Ask = async (messages) => {
+      const system = typeof messages[0].content === 'string' ? messages[0].content : ''
+      if (!system.startsWith('You write the copy')) return ask(messages)
+      calls.push(messages)
+      return JSON.stringify({ ...slots, slide: slots.slide.map((slide, index) => ({ ...slide, produk: index === 1 ? [house.id, 'karangan'] : [] })) })
+    }
+    const result = await writeTemplateCarousel({ topic: 'Pulang membawa belanjaan', slides: 4, brand: null, note: null, language: 'id', system, products: [house] }, withProducts)
+    const writer = calls.find((messages) => String(messages[0].content).startsWith('You write the copy'))!
+    expect(writer[0].content).toContain('Whenever a scene shows one of them, even in passing or under another word (for a housing brand: a house, its facade')
+    expect(writer[0].content).not.toContain('show a product only where the slide is about it')
+    expect(result.slides.map((slide) => slide.productGroupIds)).toEqual([[], [house.id], [], []])
+  })
+
   it('asks for the outline again when the slide count is wrong', async () => {
     const { ask, calls } = fakeAsk()
     let first = true
