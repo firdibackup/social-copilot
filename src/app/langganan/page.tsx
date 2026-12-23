@@ -68,8 +68,10 @@ async function SubscribeLoader({ searchParams }: { searchParams: Promise<SearchP
 
   const [period, onboarded] = await Promise.all([currentPeriod(userId), currentOnboarded(userId)])
   if (period) {
-    if (!onboarded) redirect('/mulai')
-    if (returned) redirect(`/pengaturan?bayar=selesai${orderId ? `&pesanan=${encodeURIComponent(orderId)}` : ''}`)
+    // The return query goes along, so the browser can report the purchase to the Meta Pixel on the next page.
+    const back = returned ? `?bayar=selesai${orderId ? `&pesanan=${encodeURIComponent(orderId)}` : ''}` : ''
+    if (!onboarded) redirect(`/mulai${back}`)
+    if (returned) redirect(`/pengaturan${back}`)
     redirect('/pengaturan#paket')
   }
 

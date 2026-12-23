@@ -168,6 +168,10 @@ describe('proxy', () => {
     const signup = await proxy(new NextRequest(`${ORIGIN}/daftar?ref=blog-cara-membuat-carousel`, { headers: { cookie: `cr_src=${encodeURIComponent(first!.value)}` } }))
     expect(JSON.parse(signup.cookies.get('cr_src')!.value)).toEqual({ s: 'blog-cara-membuat-carousel', p: '/blog/cara-membuat-carousel', r: 'www.google.com' })
 
+    // An ad link's UTM tags are kept for the sign-up.
+    const ad = await proxy(new NextRequest(`${ORIGIN}/harga?utm_source=facebook&utm_medium=paid_social&utm_campaign=promo-des&utm_content=video-1&fbclid=abc`))
+    expect(JSON.parse(ad.cookies.get('cr_src')!.value)).toEqual({ s: '', p: '/harga', r: '', us: 'facebook', um: 'paid_social', uc: 'promo-des', ux: 'video-1' })
+
     // Prefetches, app pages and the counter itself leave it alone; the counter needs no session.
     expect((await proxy(new NextRequest(`${ORIGIN}/fitur`, { headers: { 'next-router-prefetch': '1' } }))).cookies.get('cr_src')).toBeUndefined()
     expect((await visit('/kalender')).cookies.get('cr_src')).toBeUndefined()

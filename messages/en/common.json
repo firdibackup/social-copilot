@@ -433,5 +433,15 @@
     "guide": "Open the guide",
     "later": "Maybe later",
     "close": "Close"
+  },
+  "consent": {
+    "label": "Cookie consent",
+    "text": "May we use the Meta Pixel? It records visits and sign-ups to measure our ads on Facebook and Instagram. It only runs if you allow it.",
+    "policy": "Privacy Policy",
+    "allow": "Allow",
+    "decline": "Decline",
+    "settings": "Cookie settings",
+    "nowAllowed": "Currently: allowed.",
+    "nowDeclined": "Currently: declined."
   }
 }

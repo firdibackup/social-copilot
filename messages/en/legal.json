@@ -9,6 +9,7 @@
   },
   "privacy": {
     "title": "Privacy Policy",
+    "updated": "23 December 2026",
     "intro": [
       "{app} is a service for owners of Instagram Business or Creator accounts: creating content with AI assistance, scheduling and publishing posts to Instagram and Threads, and replying to DMs and comments, through Meta’s official API. Users sign up with an email and password or with a Google account, then connect one Instagram account they own.",
       "This policy explains what data we process, what for, who we share it with, and how you control it. It is part of the <terms>Terms & Conditions</terms>. Questions can be sent to <mail>{email}</mail>."
@@ -30,15 +31,17 @@
             "<b>Conversations with Mimo:</b> your messages and the answers of the AI assistant Mimo, and images you attach. The content of PDF files is only read at that moment and not stored; the history shows only the file name.",
             "<b>AI request history:</b> what was sent to the AI and the result, the model, status, duration and credits used. Kept to count quotas and trace problems.",
             "<b>Payments:</b> the buyer’s name and WhatsApp number, amount, status, Mayar payment link, coupon used, and subscription period.",
-            "<b>Cookies:</b> a sign-in session cookie so you stay signed in and a `locale` preference cookie to remember your chosen language (ID/EN). {app} does not use third-party advertising, tracking or analytics cookies."
+            "<b>Cookies:</b> a sign-in session cookie so you stay signed in, a `locale` preference cookie for your chosen language (ID/EN), a `cr_src` cookie (30 days) that records where your visit came from: the link’s `ref` code, the first page you opened, the referring site, and the campaign’s UTM tags (utm_source, utm_medium, utm_campaign, utm_content), saved with your account when you sign up, and a `cr_consent` cookie (180 days) that stores your answer to the cookie banner. Meta Pixel cookies (`_fbp`, `_fbc`) are set only after you press Allow.",
+            "<b>Meta Pixel (only if you press Allow):</b> the public pages you open (home, Features, Pricing, Guide, Blog, FAQ, Contact, the legal pages, Sign in, Sign up) and three events: a new account sign-up, starting checkout (with the invoice amount), and a successful payment (with the amount in rupiah). Pages inside the app, such as Create, Mimo, DMs, Settings and Admin, are not recorded. Your content, DMs, comments and Instagram data are never sent to Meta."
           ]
         ]
       },
       {
         "title": "What the data is used for",
         "blocks": [
-          "Data is only used to run features for the user who owns it: drafting content, publishing scheduled posts, showing and replying to DMs and comments, notifying the owner of new messages or comments, showing post performance, processing payments, and customer support.",
-          "One user’s data cannot be seen by other users. Every DM and comment reply is sent by the account owner. {app} does not send bulk or unsolicited messages."
+          "Data is used to run features for the user who owns it: drafting content, publishing scheduled posts, showing and replying to DMs and comments, notifying the owner of new messages or comments, showing post performance, processing payments, and customer support.",
+          "One user’s data cannot be seen by other users. Every DM and comment reply is sent by the account owner. {app} does not send bulk or unsolicited messages.",
+          "Where a visit came from (the `cr_src` cookie) is used to learn which channels and campaigns bring in users. If you allow the Meta Pixel, visits and sign-up, checkout and payment events are also used to measure and improve {app}’s ads on Facebook and Instagram."
         ]
       },
       {
@@ -46,12 +49,13 @@
         "blocks": [
           [
             "<b>Meta (Instagram and Threads):</b> to publish posts, fetch profiles and post statistics, read comments, send DM and comment replies, and hide or delete comments on the account owner’s instruction.",
+            "<b>Meta Platforms (Meta Pixel and Conversions API), only if you press Allow:</b> your browser sends Meta the public pages you open and the events listed above, with the `_fbp` and `_fbc` cookies, your IP address and browser type. For sign-ups and payments, our server also sends the same event to Meta with your email as a SHA-256 hash (not the email itself), your IP address, browser type and `_fbp`/`_fbc`, so it still counts when a browser blocks the Pixel. The purpose is to measure the results of {app}’s ads on Facebook and Instagram and to show them to people more likely to be interested, including visitors of this site. Meta processes this data under its own data policy. If you press Decline, nothing is sent to Meta. You can change your choice at any time through Cookie settings at the bottom of the site’s pages; after you decline, the `_fbp` and `_fbc` cookies are removed from your browser.",
             "<b>Mayar:</b> name, email, WhatsApp number and invoice amount, to process subscription payments. Your card or bank details are processed by Mayar and never reach {app}.",
             "<b>AI providers through 9Router:</b> topics, captions, brand information, brand website content, the user’s Instagram username, name, bio and captions, reference images, Mimo messages and their attachments, and product or website images chosen for the catalog or content are sent to create drafts. The text of DMs and comments (up to the last 10 messages, plus the post caption for comments) is sent only when the account owner presses an AI button to draft a reply, without the sender’s ID or profile picture.",
             "<b>Apify:</b> the usernames or keywords you search for in Mimo’s competitor research, to read matching public Instagram profiles.",
             "<b>Supabase:</b> the database, sign-in and file storage provider where all {app} data is stored."
           ],
-          "Data is not sold and is not used for advertising."
+          "Data is not sold. The only data used for advertising is the Meta Pixel data above, and only if you allow it. Your content, DMs, comments and Instagram account data are never used for advertising."
         ]
       },
       {
@@ -67,6 +71,7 @@
           [
             "Access tokens are deleted when you disconnect in Settings, and also when the subscription is inactive.",
             "Other data is kept while your account is active.",
+            "Your answer to the cookie banner is kept in your browser for 180 days and the `cr_src` cookie for 30 days. Data already sent to Meta is kept by Meta under its policy.",
             "When you delete your account, the account is closed and its data archived: it can no longer be opened from the app and is not used for any feature. The archive is deleted permanently at your request. Details are in <deletion>Data Deletion</deletion>.",
             "Transaction records are kept for 10 years as required by tax law. Records of admin actions, including the email of the affected account, are kept as an audit trail."
           ]

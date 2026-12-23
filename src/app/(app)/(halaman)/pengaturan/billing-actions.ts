@@ -5,9 +5,10 @@ import { getLocale, getMessages, getTranslations } from 'next-intl/server'
 import { revalidatePath } from 'next/cache'
 import { currentUser, requireUser } from '@/lib/auth'
 import { getBillingCatalog } from '@/lib/billing-catalog'
-import { getCurrentPeriod, getUpgradeQuote, paymentsEnabled, quoteCheckout, startCheckout, startUpgradeCheckout, syncPendingPayments } from '@/lib/billing'
+import { getCurrentPeriod, getReportablePurchase, getUpgradeQuote, paymentsEnabled, quoteCheckout, startCheckout, startUpgradeCheckout, syncPendingPayments } from '@/lib/billing'
 import { CouponError } from '@/lib/coupon-options'
 import { describeError } from '@/lib/errors'
+import { consentedVisitor } from '@/lib/meta-visitor'
 import { db, unwrap } from '@/lib/supabase'
 import { CUSTOMER_NAME_MAX_LENGTH, parseCustomerContact } from '@/lib/whatsapp'
 
@@ -92,9 +93,11 @@ export async function checkoutAction(input: {
         : contact.error.startsWith('Nama maksimal') ? t('contact.nameLength', { max: CUSTOMER_NAME_MAX_LENGTH }) : t('contact.whatsappInvalid'),
       field: 'contact' as const,
     }
+    // Kept with the payment for the Purchase sent to Meta once it is paid; null without the visitor's consent.
+    const visitor = await consentedVisitor(user.email)
     const link = input.upgradeToken
-      ? await startUpgradeCheckout(user.id, user.email, contact, input.upgradeToken, new Date(), await getLocale())
-      : await startCheckout(user.id, user.email, contact, new Date(), { planId: input.planId, months: input.months, version: input.version, couponCode: input.couponCode }, await getLocale())
+      ? await startUpgradeCheckout(user.id, user.email, contact, input.upgradeToken, new Date(), await getLocale(), visitor)
+      : await startCheckout(user.id, user.email, contact, new Date(), { planId: input.planId, months: input.months, version: input.version, couponCode: input.couponCode }, await getLocale(), visitor)
     revalidatePath('/', 'layout')
     return { link }
   } catch (error) { return { error: await billingError(error) } }
@@ -122,6 +125,14 @@ export async function subscriptionActiveAction() {
   if (!user) return { active: false }
   try { return { active: !!(await getCurrentPeriod(user.id)) } }
   catch { return { active: false } }
+}
+
+/** The browser pixel's copy of a paid order's Purchase (same event_id as the server's), or null when not reportable. */
+export async function reportablePurchaseAction(orderId: unknown): Promise<{ eventId: string; value: number } | null> {
+  const user = await currentUser()
+  if (!user || typeof orderId !== 'string' || !/^[0-9a-f-]{36}$/i.test(orderId)) return null
+  try { return await getReportablePurchase(user.id, orderId) }
+  catch (error) { console.error('[meta] pembelian tidak terbaca:', describeError(error)); return null }
 }
 
 export async function checkPaymentAction() {

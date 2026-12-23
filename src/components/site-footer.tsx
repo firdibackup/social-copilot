@@ -2,6 +2,7 @@ import { useTranslations } from 'next-intl'
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 import { CarouselyLogo } from '@/components/brand-mark'
+import { ConsentSettingsButton } from '@/components/meta-pixel'
 import { COMPANY, supportMailto } from '@/lib/company'
 
 interface SiteFooterProps {
@@ -79,6 +80,7 @@ export function SiteFooter({ extra, width = 'wide', className = '' }: SiteFooter
                       )}
                     </li>
                   ))}
+                  {column.title === t('legal') && <li><ConsentSettingsButton className={`${linkClass} cursor-pointer text-left`} /></li>}
                 </ul>
               </div>
             ))}
