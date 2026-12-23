@@ -11,6 +11,7 @@ import { canUpgrade, type UpgradeSnapshot } from '@/lib/billing-upgrade-options'
 import { formatRupiah, magicLayerUnits } from '@/lib/billing-options'
 import type { Payment, Usage } from '@/lib/billing'
 import { Notice } from '@/components/notice'
+import { trackPixelBeforeLeaving } from '@/lib/meta-pixel-client'
 import { CheckoutContactFields, useCheckoutContact } from '@/components/checkout-contact-fields'
 import { InstagramAiIcon } from '@/components/instagram-ai-icon'
 import { checkPaymentAction, checkoutAction, couponPreviewAction, upgradeQuoteAction } from './billing-actions'
@@ -227,7 +228,10 @@ export function BillingPanel(props: Props) {
         if ('field' in result && result.field === 'contact') contact.showServerError(result.error)
         else if (result.error && couponCode && isCouponError(result.error)) coupon.reject(result.error)
         else if (result.error) setError(result.error)
-        else if (result.link) window.location.assign(result.link)
+        else if (result.link) {
+          if (total) await trackPixelBeforeLeaving('InitiateCheckout', { value: total, currency: 'IDR' })
+          window.location.assign(result.link)
+        }
       } catch { setError(t('billing_panel.couldnTPrepareYourPaymentTryAgain')) }
     })
   }

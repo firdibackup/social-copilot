@@ -433,5 +433,15 @@
     "guide": "Buka Panduan",
     "later": "Nanti saja",
     "close": "Tutup"
+  },
+  "consent": {
+    "label": "Persetujuan cookie",
+    "text": "Boleh kami pakai Meta Pixel? Ini mencatat kunjungan dan pendaftaran untuk mengukur iklan kami di Facebook dan Instagram. Hanya aktif kalau kamu izinkan.",
+    "policy": "Kebijakan Privasi",
+    "allow": "Izinkan",
+    "decline": "Tolak",
+    "settings": "Pengaturan cookie",
+    "nowAllowed": "Saat ini: diizinkan.",
+    "nowDeclined": "Saat ini: ditolak."
   }
 }
