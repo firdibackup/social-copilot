@@ -164,15 +164,35 @@ export function readImageStream(text: string): string {
   throw new RouterApiError('Stream gambar selesai tanpa gambar', 200)
 }
 
+/** The ratios Gemini image models draw. */
+const GEMINI_RATIOS = ['1:1', '2:3', '3:2', '3:4', '4:3', '4:5', '5:4', '9:16', '16:9', '21:9']
+
+/**
+ * The Gemini ratio closest to a `WIDTHxHEIGHT` size. 9Router turns only a few OpenAI sizes into a Gemini ratio and draws
+ * every other size square (1088x1360 came back 1024x1024 on 2026-12-23), while `aspect_ratio` is passed on.
+ */
+export function geminiAspectRatio(size: string): string | null {
+  const match = /^(\d+)x(\d+)$/.exec(size)
+  if (!match || Number(match[1]) === 0 || Number(match[2]) === 0) return null
+  const wanted = Math.log(Number(match[1]) / Number(match[2]))
+  const distance = (ratio: string) => {
+    const [w, h] = ratio.split(':').map(Number)
+    return Math.abs(Math.log(w / h) - wanted)
+  }
+  return GEMINI_RATIOS.reduce((best, ratio) => (distance(ratio) < distance(best) ? ratio : best))
+}
+
 /**
  * One image as base64 JPEG. SSE is asked for because its progress events keep the connection open through nginx while
  * the image renders. Request bodies above 1 MB get a 413 from that nginx, so input images must stay small.
  */
 export async function generateImage({ prompt, size, images }: ImageRequest, model?: string, signal?: AbortSignal): Promise<string> {
+  const id = model ?? (await imageModel())
+  const ratio = /gemini/i.test(id) ? geminiAspectRatio(size) : null
   const response = await post(
     '/images/generations',
     {
-      model: model ?? (await imageModel()),
+      model: id,
       prompt,
       n: 1,
       size,
@@ -180,6 +200,7 @@ export async function generateImage({ prompt, size, images }: ImageRequest, mode
       background: 'auto',
       image_detail: 'high',
       output_format: 'jpeg',
+      ...(ratio ? { aspect_ratio: ratio } : {}),
       ...(images.length > 0 ? { images } : {}),
     },
     IMAGE_TIMEOUT_MS,

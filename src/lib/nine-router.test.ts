@@ -4,6 +4,7 @@ import {
   chatCompletion,
   chatWithTools,
   generateImage,
+  geminiAspectRatio,
   readChatAnswer,
   readImageStream,
   readSearchResults,
@@ -181,6 +182,14 @@ describe('generateImage', () => {
     })
   })
 
+  it('asks a Gemini model for the closest aspect ratio, which 9Router passes on', async () => {
+    fetchMock.mockResolvedValue(jsonResponse({ data: [{ b64_json: 'GGGG' }] }))
+
+    await expect(generateImage({ prompt: 'Kucing', size: '1088x1360', images: [] }, 'ag/gemini-3.1-flash-image')).resolves.toBe('GGGG')
+
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toMatchObject({ model: 'ag/gemini-3.1-flash-image', size: '1088x1360', aspect_ratio: '4:5' })
+  })
+
   it('reports a rejected model with its HTTP status and 9Router message', async () => {
     fetchMock.mockResolvedValue(
       jsonResponse({ error: { message: "[codex/gpt-5.5-image] [400]: The 'gpt-5.5' model is not supported" } }, 400),
@@ -190,6 +199,21 @@ describe('generateImage', () => {
 
     expect(error).toBeInstanceOf(RouterApiError)
     expect(error).toMatchObject({ status: 400, message: expect.stringContaining('not supported') })
+  })
+})
+
+describe('geminiAspectRatio', () => {
+  it('picks the closest ratio Gemini draws', () => {
+    expect(geminiAspectRatio('1088x1360')).toBe('4:5')
+    expect(geminiAspectRatio('1122x1402')).toBe('4:5')
+    expect(geminiAspectRatio('1024x1024')).toBe('1:1')
+    expect(geminiAspectRatio('1024x1536')).toBe('2:3')
+    expect(geminiAspectRatio('1536x1024')).toBe('3:2')
+  })
+
+  it('gives null for a size it cannot read', () => {
+    expect(geminiAspectRatio('auto')).toBeNull()
+    expect(geminiAspectRatio('0x100')).toBeNull()
   })
 })
 
