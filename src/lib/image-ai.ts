@@ -382,6 +382,10 @@ export function buildImagePrompt(
   return lines.join('\n')
 }
 
+/** Squashed letters and people in edited slides (owner, 2026-12-23), worded like the template rule that avoids them. */
+export const EDIT_PROPORTIONS =
+  "Letters keep the width and weight of image1's typeface and strong contrast with what is behind them: never condense, compress or stretch them. When text needs more room, wrap it onto another line or move other elements, never narrow the letters. People, buildings and objects keep their natural proportions: never squash or stretch them."
+
 /**
  * The prompt for a slide the owner changes. Their own words lead, and none of buildImagePrompt's design rules are here:
  * "keep the template's composition exactly" and "the sizes the design uses" used to win over "perbesar teksnya", so
@@ -403,13 +407,16 @@ export function buildEditPrompt(
   ]
   if (change) lines.push(`In concrete terms: ${change}`)
   lines.push(
-    'Carry out every part of it fully, so the difference is obvious next to image1, never a subtle tweak. Larger text is at least a third larger than in image1, and a smaller picture at least a third smaller: move and resize the other elements to make the room.',
+    'Carry out every part of it fully, so the difference is obvious next to image1, never a subtle tweak.',
+    // Said unconditionally, this made every edit enlarge the text, which the model then fit into the same width with
+    // condensed letters (owner's PARKSPRING slide, 2026-12-23: "fontnya gepeng").
+    'Only when the request asks for larger text or a smaller picture: larger text is at least a third larger than in image1, and a smaller picture at least a third smaller, with the other elements moved and resized to make the room. Otherwise text and pictures keep their size in image1.',
     'Everything the request does not touch stays as in image1: people, products, background, colours, typefaces and graphic elements.',
     `The slide after the edit (the owner's request wins where this differs): ${input.scene}`,
     input.headline
       ? `Text: render exactly this text and no other words: "${input.headline}".${input.headline.includes('\n') ? ' Keep its line breaks; the first line is the headline.' : ''} Every word appears once, in full and spelled exactly as given.`
       : 'Text: keep every word of image1 exactly as it is unless the request changes it, and add no other words.',
-    'Letters keep their normal proportions and strong contrast with what is behind them.',
+    EDIT_PROPORTIONS,
     SAFE_MARGIN,
   )
   if (input.includeLogo && brand?.logoPlacement) lines.push(logoClearanceRule(brand.logoPlacement))
