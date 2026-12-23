@@ -804,5 +804,32 @@
       "resend": "Resend refused: {message}",
       "failed": "The email could not be sent. Try again."
     }
+  },
+  "quota": {
+    "title": "Remaining AI quota",
+    "checkedAt": "Updated {time}",
+    "empty": "No quota data yet. The worker reads it from 9Router every 5 minutes once the 9Router dashboard password is set on the worker.",
+    "stale": "This data is more than 20 minutes old. The worker may have stopped or the 9Router dashboard password changed.",
+    "loadError": "Could not load the remaining AI quota.",
+    "imageTitle": "{name} images",
+    "accounts": "{count, plural, one {# account} other {# accounts}}",
+    "noData": "This account's quota has not been read yet.",
+    "percentLeft": "{percent}% left",
+    "imagesLeft": "{count, plural, one {about # image left} other {about # images left}}",
+    "imagesLeftRough": "{count, plural, one {about # image left (first guess)} other {about # images left (first guess)}}",
+    "learning": "The image estimate appears after a few images are made",
+    "learningShort": "estimate pending",
+    "estimateHint": "Image estimates come from each account's real use: how much quota one image takes. The percent in the cards above is the average of each account's lowest remaining window. Text use on the same account is counted too, so the numbers lean low.",
+    "imageAccounts": "{name} accounts (images)",
+    "textAccounts": "{name} accounts (AI text)",
+    "account": "{name} {number}",
+    "unavailable": "9Router gives no quota data for this account.",
+    "resetsAt": "resets {time}",
+    "windows": {
+      "session": "5 hours",
+      "weekly": "Weekly",
+      "image": "Image model (weekly)",
+      "fable": "Weekly Fable"
+    }
   }
 }

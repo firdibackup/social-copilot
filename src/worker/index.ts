@@ -21,6 +21,7 @@ import { claimSlideLayerJob, processSlideLayerJob } from '@/lib/slide-layer-jobs
 import { claimNextSlide } from '@/lib/slides'
 import { refreshExpiringThreadsTokens } from '@/lib/threads-connection'
 import { refreshTrendIdeas, trendRunDue } from '@/lib/trend-ideas'
+import { quotaConfigured, refreshRouterQuota } from '@/lib/router-quota'
 import { inTurn } from './in-turn'
 import { processPost } from './publish'
 import { processStory } from './story-publish'
@@ -69,6 +70,8 @@ const COMMENT_SLOTS = 2
 const DM_IDLE_MS = 1_000
 /** Ide Konten refreshes every hour; looking every 5 minutes catches the hour soon after a restart. */
 const TREND_CHECK_MS = 5 * 60_000
+/** Admin's 9Router quota bars: often enough that a few images between readings measure their cost. */
+const QUOTA_CHECK_MS = 5 * 60_000
 
 let stopping = false
 const wakers = new Set<() => void>()
@@ -289,6 +292,19 @@ async function trendLoop(): Promise<void> {
   }
 }
 
+/** Admin's 9Router quota: read only with the dashboard password set. */
+async function quotaLoop(): Promise<void> {
+  if (!quotaConfigured()) return
+  while (!stopping) {
+    try {
+      await refreshRouterQuota()
+    } catch (error) {
+      console.error('[worker] kuota 9Router gagal dibaca:', describeError(error))
+    }
+    await sleep(QUOTA_CHECK_MS)
+  }
+}
+
 /** Mimo's answers: several at once, since an answer mostly waits on the AI. */
 async function chatLoop(): Promise<void> {
   while (!stopping) {
@@ -349,7 +365,7 @@ async function main(): Promise<void> {
   }
   console.log(`[worker] berjalan: draft/skrip ${CONTENT_SLOTS} sekaligus, publish Instagram, Story, dan Threads setiap 5 detik, slide AI ${SLIDE_SLOTS} sekaligus, revisi slide ${EDIT_SLOTS} sekaligus, pisah ajaib otomatis ${LAYER_SLOTS} sekaligus, chat Mimo ${CHAT_SLOTS} sekaligus, cari ide ${IDEA_SLOTS} sekaligus, DM baru tiap 3 detik saat dibuka atau ada Auto DM aktif (selain itu tiap menit), komentar untuk Auto DM tiap 5 detik, ide tren tiap jam`)
   await Promise.all([
-    billingLoop(), publishLoop(), storyLoop(), threadsLoop(), tokenLoop(), editorialLoop(), trendLoop(),
+    billingLoop(), publishLoop(), storyLoop(), threadsLoop(), tokenLoop(), editorialLoop(), trendLoop(), quotaLoop(),
     ...Array.from({ length: CONTENT_SLOTS }, contentLoop),
     ...Array.from({ length: SLIDE_SLOTS }, slideLoop),
     ...Array.from({ length: EDIT_SLOTS }, editLoop),

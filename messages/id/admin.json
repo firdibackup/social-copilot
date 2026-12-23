@@ -804,5 +804,32 @@
       "resend": "Resend menolak: {message}",
       "failed": "Email gagal dikirim. Coba lagi."
     }
+  },
+  "quota": {
+    "title": "Sisa kuota AI",
+    "checkedAt": "Diperbarui {time}",
+    "empty": "Belum ada data kuota. Worker membacanya dari 9Router tiap 5 menit setelah sandi dasbor 9Router dipasang di worker.",
+    "stale": "Data ini sudah lebih dari 20 menit. Worker mungkin berhenti atau sandi dasbor 9Router berubah.",
+    "loadError": "Sisa kuota AI gagal dimuat.",
+    "imageTitle": "Gambar {name}",
+    "accounts": "{count} akun",
+    "noData": "Kuota akun ini belum terbaca.",
+    "percentLeft": "Sisa {percent}%",
+    "imagesLeft": "± {count} gambar lagi",
+    "imagesLeftRough": "± {count} gambar lagi (perkiraan awal)",
+    "learning": "Estimasi gambar muncul setelah beberapa gambar dibuat",
+    "learningShort": "estimasi menyusul",
+    "estimateHint": "Estimasi gambar dihitung dari pemakaian nyata tiap akun: berapa persen kuota turun untuk setiap gambar. Persen di kartu atas adalah rata-rata sisa terendah tiap akun. Pemakaian teks di akun yang sama ikut terhitung, jadi angkanya cenderung hemat.",
+    "imageAccounts": "Akun {name} (gambar)",
+    "textAccounts": "Akun {name} (teks AI)",
+    "account": "{name} {number}",
+    "unavailable": "9Router tidak memberi data kuota untuk akun ini.",
+    "resetsAt": "pulih {time}",
+    "windows": {
+      "session": "5 jam",
+      "weekly": "Mingguan",
+      "image": "Model gambar (mingguan)",
+      "fable": "Mingguan Fable"
+    }
   }
 }
