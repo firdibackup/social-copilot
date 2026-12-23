@@ -106,6 +106,7 @@
   },
   "cards": {
     "design": "Desain",
+    "designHint": "Pilih tampilan semua konten di sini: Template Carousely atau Desain AI dari acuanmu.",
     "failed": "Gagal menghubungi server. Coba lagi.",
     "noResults": "Tidak ada hasil.",
     "noAccounts": "Tidak ada akun publik yang ditemukan. Coba username atau kata kunci lain.",

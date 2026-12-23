@@ -365,6 +365,7 @@ export function ProductTour({ userId, instagramConnected }: { userId: string; in
   // A phone's sheet stays compact: what it leaves beside it is the room for the highlighted element.
   const pictureClass = `block w-full rounded-xl border border-hairline bg-zinc-50 object-contain ${sheet ? 'mt-2 max-h-[22dvh]' : 'mt-3 max-h-[min(240px,32dvh)]'}`
   const last = index === steps.length - 1
+  const single = steps.length === 1
   const next = () => (last ? complete() : setIndex(index + 1))
   const back = () => setIndex(Math.max(0, index - 1))
   const hole = rect && tourHole(rect, GAP, viewport.width)
@@ -420,7 +421,8 @@ export function ProductTour({ userId, instagramConnected }: { userId: string; in
         {sheet && !top && beside === null && <span aria-hidden="true" className="mx-auto mb-3 block h-1 w-10 rounded-full bg-zinc-200" />}
         <div className="flex items-center gap-3">
           <MimoMascot size={sheet ? 32 : 40} mood="smile" still />
-          <p className="flex-1 text-xs font-semibold tracking-[0.12em] text-accent uppercase">{t('stepOf', { current: index + 1, total: steps.length })}</p>
+          {/* A one-card tour (a single control explained) has no count and no progress to show. */}
+          <p className="flex-1 text-xs font-semibold tracking-[0.12em] text-accent uppercase">{single ? '' : t('stepOf', { current: index + 1, total: steps.length })}</p>
           <button type="button" onClick={skip} aria-label={t('close')}
             className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg border border-hairline text-ink-muted hover:bg-zinc-50 hover:text-ink focus-visible:outline-2 focus-visible:outline-accent">
             <X size={16} aria-hidden="true" />
@@ -441,9 +443,9 @@ export function ProductTour({ userId, instagramConnected }: { userId: string; in
         <p id={bodyId} className={`mt-1.5 text-ink-muted ${sheet ? 'text-[14.5px] leading-normal' : 'text-[15.5px] leading-relaxed'}`}>
           {inlineParts(body).map((part, i) => (part.bold ? <strong key={i} className="font-semibold text-ink">{part.text}</strong> : <span key={i}>{part.text}</span>))}
         </p>
-        <div aria-hidden="true" className={`flex gap-1 ${sheet ? 'mt-3' : 'mt-4'}`}>
+        {!single && <div aria-hidden="true" className={`flex gap-1 ${sheet ? 'mt-3' : 'mt-4'}`}>
           {steps.map((_, i) => <span key={i} className={`h-[5px] flex-1 rounded-full ${i <= index ? 'bg-accent' : 'bg-zinc-200'}`} />)}
-        </div>
+        </div>}
         <div className={`flex items-center gap-2 ${sheet ? 'mt-3' : 'mt-4'}`}>
           {!sheet && !last && (
             <button type="button" onClick={skip} className="mr-auto text-sm text-ink-muted underline underline-offset-4 hover:text-ink">{t('skip')}</button>
@@ -454,7 +456,7 @@ export function ProductTour({ userId, instagramConnected }: { userId: string; in
           </button>}
           <button ref={primary} type="button" onClick={next}
             className={`${sheet ? 'flex-[1.4]' : ''} inline-flex h-11 items-center justify-center gap-1.5 rounded-xl bg-accent px-5 text-sm font-semibold text-white hover:bg-accent-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent`}>
-            {last ? <>{t('done')} <Check size={16} aria-hidden="true" /></> : <>{t('next')} <ArrowRight size={16} aria-hidden="true" /></>}
+            {last ? <>{t(single ? 'gotIt' : 'done')} <Check size={16} aria-hidden="true" /></> : <>{t('next')} <ArrowRight size={16} aria-hidden="true" /></>}
           </button>
         </div>
       </div>

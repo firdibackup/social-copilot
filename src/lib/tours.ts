@@ -73,7 +73,8 @@ const TOURS: Record<string, TourContent> = { [APP_TOUR]: { page: '/kalender', ..
 const AUTO_TOURS: Record<string, string[]> = {
   '/buat': ['hasil-carousel', 'boost-di-buat', 'buat-carousel'],
   '/boost': ['kenali-boost'],
-  '/mimo': ['kenali-mimo'],
+  // The Desain choice of a bulk plan, the first time one is on screen (owner, 2026-12-23).
+  '/mimo': ['kenali-mimo', 'konten-massal-desain'],
   '/kalender': ['kenali-kalender'],
   '/analitik': ['kenali-analitik'],
   '/aset': ['kenali-aset'],
@@ -86,7 +87,7 @@ export const pendingTours = (pathname: string, seen: (slug: string) => boolean):
   (Object.hasOwn(AUTO_TOURS, pathname) ? AUTO_TOURS[pathname] : []).filter((slug) => !seen(slug))
 
 /** The tours of the newest screens: skipping another tour leaves them, and skipping one leaves the others. */
-const KEPT_ON_SKIP = ['buat-carousel', 'boost-di-buat', 'hasil-carousel', 'kenali-boost']
+const KEPT_ON_SKIP = ['buat-carousel', 'boost-di-buat', 'hasil-carousel', 'kenali-boost', 'konten-massal-desain']
 
 /** What skipping a tour marks as seen. */
 export const skippedWith = (slug: string | null): string[] =>
