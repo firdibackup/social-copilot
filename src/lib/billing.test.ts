@@ -8,6 +8,8 @@ import { createPaymentRequest, getPaymentRequest, MayarApiError } from './mayar'
 import { findCoupon } from './coupons'
 import { CouponError } from './coupon-options'
 vi.mock('./coupons', () => ({ findCoupon: vi.fn() }))
+import { sendMetaEvent } from './meta-capi'
+vi.mock('./meta-capi', async (importOriginal) => ({ ...(await importOriginal<typeof import('./meta-capi')>()), sendMetaEvent: vi.fn(async () => {}) }))
 
 /** A query builder that records each call and resolves to the next queued result for any table. */
 const fake = vi.hoisted(() => ({
@@ -66,6 +68,7 @@ beforeEach(() => {
   vi.mocked(getPaymentRequest).mockReset()
   vi.mocked(getPlan).mockResolvedValue(DEFAULT_PLAN)
   vi.mocked(findCoupon).mockReset()
+  vi.mocked(sendMetaEvent).mockClear()
   vi.stubEnv('MAYAR_ENABLED', 'true')
 })
 
@@ -91,7 +94,7 @@ describe('startCheckout', () => {
 
   it('writes the payment row before asking Mayar, then stores the link', async () => {
     fake.rpc.mockResolvedValue(ok({ id: 'pay-2', link: null }))
-    fake.results.push(ok(null), ok([{ id: 'pay-2' }]), ok(null))
+    fake.results.push(ok(null), ok(null), ok([{ id: 'pay-2' }]), ok(null))
     vi.mocked(createPaymentRequest).mockResolvedValue({ id: 'pr-2', link: 'https://pay.test/pl/new' })
 
     await expect(startCheckout(USER, 'budi@example.com', CONTACT, NOW)).resolves.toBe('https://pay.test/pl/new')
@@ -111,7 +114,7 @@ describe('startCheckout', () => {
 
   it('closes the row when Mayar refuses, so nothing can be paid against it', async () => {
     fake.rpc.mockResolvedValue(ok({ id: 'pay-3', link: null }))
-    fake.results.push(ok(null), ok([{ id: 'pay-3' }]), ok(null))
+    fake.results.push(ok(null), ok(null), ok([{ id: 'pay-3' }]), ok(null))
     vi.mocked(createPaymentRequest).mockRejectedValue(new MayarApiError('down', 503))
 
     await expect(startCheckout(USER, 'budi@example.com', CONTACT, NOW)).rejects.toThrow('down')
@@ -120,7 +123,7 @@ describe('startCheckout', () => {
 
   it('only the caller that claims a checkout may create its Mayar link', async () => {
     fake.rpc.mockResolvedValue(ok({ id: 'pay-2', link: null }))
-    fake.results.push(ok(null), ok([]))
+    fake.results.push(ok(null), ok(null), ok([]))
     await expect(startCheckout(USER, 'budi@example.com', CONTACT, NOW)).rejects.toThrow('sedang disiapkan')
     expect(createPaymentRequest).not.toHaveBeenCalled()
   })
@@ -144,7 +147,7 @@ describe('startCheckout', () => {
     await expect(startUpgradeCheckout(USER, 'budi@example.com', CONTACT, signed.token, new Date(NOW.getTime() + 11 * 60000))).rejects.toThrow('kedaluwarsa')
     expect(fake.rpc).not.toHaveBeenCalled()
     fake.rpc.mockResolvedValue(ok({ id: 'upgrade-1', link: null }))
-    fake.results.push(ok(null), ok([{ id: 'upgrade-1' }]), ok(null))
+    fake.results.push(ok(null), ok(null), ok([{ id: 'upgrade-1' }]), ok(null))
     vi.mocked(createPaymentRequest).mockResolvedValue({ id: 'mayar-upgrade', link: 'https://pay.test/upgrade' })
     await expect(startUpgradeCheckout(USER, 'budi@example.com', CONTACT, signed.token, NOW)).resolves.toBe('https://pay.test/upgrade')
     expect(fake.rpc).toHaveBeenCalledWith('prepare_billing_checkout', expect.objectContaining({ p_snapshot: signed.quote }))
@@ -158,7 +161,7 @@ describe('startCheckout with a coupon', () => {
   it('stacks the coupon after the duration discount and sends the snapshot with it', async () => {
     vi.mocked(findCoupon).mockResolvedValue({ coupon: COUPON, usage: { used: 0, usedByUser: false } })
     fake.rpc.mockResolvedValue(ok({ id: 'pay-4', link: null, status: 'pending' }))
-    fake.results.push(ok(null), ok([{ id: 'pay-4' }]), ok(null))
+    fake.results.push(ok(null), ok(null), ok([{ id: 'pay-4' }]), ok(null))
     vi.mocked(createPaymentRequest).mockResolvedValue({ id: 'pr-4', link: 'https://pay.test/pl/kupon' })
 
     await expect(startCheckout(USER, 'budi@example.com', CONTACT, NOW, { planId: 'pro', months: 3, version: 1, couponCode: ' hemat20 ' }))
@@ -204,6 +207,48 @@ describe('startCheckout with a coupon', () => {
     fake.rpc.mockResolvedValue(ok({ id: 'pay-1', link: 'https://pay.test/pl/old' }))
     await startCheckout(USER, 'budi@example.com', CONTACT, NOW, { planId: 'pro', months: 1, version: 1, couponCode: '  ' })
     expect(findCoupon).not.toHaveBeenCalled()
+  })
+})
+
+describe('Meta Purchase', () => {
+  const VISITOR = { em: 'a'.repeat(64), fbp: 'fb.1.1.2', ip: '1.2.3.4', ua: 'UA' }
+
+  it('stores the consenting visitor with the checkout, and clears it without consent', async () => {
+    fake.rpc.mockResolvedValue(ok({ id: 'pay-1', link: 'https://pay.test/pl/old' }))
+    await startCheckout(USER, 'budi@example.com', CONTACT, NOW, undefined, 'id', VISITOR)
+    await startCheckout(USER, 'budi@example.com', CONTACT, NOW)
+    expect(step('payments', 'update').map(([value]) => value).filter((value) => 'meta_tracking' in (value as object)))
+      .toEqual([{ meta_tracking: VISITOR }, { meta_tracking: null }])
+  })
+
+  it('sends one Purchase worth the amount paid when a payment turns paid', async () => {
+    vi.mocked(getPaymentRequest).mockResolvedValue({ status: 'paid', amount: 99_000 })
+    fake.rpc.mockResolvedValue({ data: true, error: null })
+    fake.results.push(ok([{ meta_tracking: VISITOR }]))
+    await expect(confirmPayment(PENDING, NOW)).resolves.toBe(true)
+    expect(sendMetaEvent).toHaveBeenCalledExactlyOnceWith({ name: 'Purchase', eventId: 'purchase_pay-1', visitor: VISITOR, value: 99_000, time: NOW })
+  })
+
+  it('sends nothing for a payment already active, a free period, or a visitor who declined', async () => {
+    vi.mocked(getPaymentRequest).mockResolvedValue({ status: 'paid', amount: 99_000 })
+    fake.rpc.mockResolvedValue({ data: false, error: null })
+    await confirmPayment(PENDING, NOW)
+    vi.mocked(getPaymentRequest).mockResolvedValue({ status: 'paid', amount: 0 })
+    fake.rpc.mockResolvedValue({ data: true, error: null })
+    await confirmPayment({ ...PENDING, amount: 0 }, NOW)
+    vi.mocked(getPaymentRequest).mockResolvedValue({ status: 'paid', amount: 99_000 })
+    fake.results.push(ok([{ meta_tracking: null }]))
+    await expect(confirmPayment(PENDING, NOW)).resolves.toBe(true)
+    expect(sendMetaEvent).not.toHaveBeenCalled()
+  })
+
+  it('never lets a failed lookup undo the activation', async () => {
+    vi.mocked(getPaymentRequest).mockResolvedValue({ status: 'paid', amount: 99_000 })
+    fake.rpc.mockResolvedValue({ data: true, error: null })
+    fake.results.push({ data: null, error: { message: 'column meta_tracking does not exist' } })
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    await expect(confirmPayment(PENDING, NOW)).resolves.toBe(true)
+    expect(sendMetaEvent).not.toHaveBeenCalled()
   })
 })
 

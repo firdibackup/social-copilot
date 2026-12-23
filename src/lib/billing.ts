@@ -14,6 +14,8 @@ import { describeError } from './errors'
 import { appUrl, env } from './env'
 import { quoteUpgrade, type PaidTerm, type UpgradeSnapshot } from './billing-upgrade-options'
 import { createPaymentRequest, getPaymentRequest } from './mayar'
+import { parseVisitor, sendMetaEvent, type MetaVisitor } from './meta-capi'
+import { purchaseEventId } from './meta-pixel'
 import { db, unwrap } from './supabase'
 import { mayarMobile, type CustomerContact } from './whatsapp'
 
@@ -174,12 +176,12 @@ export async function quoteCheckout(userId: string, choice: CheckoutChoice, now 
  * A 100% coupon leaves nothing to pay: the database starts the period at once and no Mayar link is made, so it works
  * even while payments are off. Returns where to send the user.
  */
-export async function startCheckout(userId: string, email: string, contact: CustomerContact, now = new Date(), choice: CheckoutChoice = { planId: 'pro', months: 1, version: 0 }, locale: Locale = 'id'): Promise<string> {
+export async function startCheckout(userId: string, email: string, contact: CustomerContact, now = new Date(), choice: CheckoutChoice = { planId: 'pro', months: 1, version: 0 }, locale: Locale = 'id', visitor: MetaVisitor | null = null): Promise<string> {
   const t = createTranslator({ locale, messages: locale === 'en' ? enMessages : idMessages, namespace: 'checkoutErrors' })
   const snapshot = await quoteCheckout(userId, choice, now, locale)
   if (snapshot.total > 0 && !paymentsEnabled()) throw new Error(t('message2'))
   const key = `${userId}:${snapshot.version}:${snapshot.plan.id}:${snapshot.months}:${snapshot.coupon?.code ?? ''}`
-  return createCheckout(userId, email, contact, snapshot, key, now, locale)
+  return createCheckout(userId, email, contact, snapshot, key, now, locale, visitor)
 }
 
 export async function getUpgradeQuote(userId: string, planId: string, now = new Date(), locale: Locale = 'id') {
@@ -198,7 +200,7 @@ function signQuote(payload: string) {
   return createHmac('sha256', env('SUPABASE_SERVICE_ROLE_KEY')).update(payload).digest('base64url')
 }
 
-export async function startUpgradeCheckout(userId: string, email: string, contact: CustomerContact, token: string, now = new Date(), locale: Locale = 'id') {
+export async function startUpgradeCheckout(userId: string, email: string, contact: CustomerContact, token: string, now = new Date(), locale: Locale = 'id', visitor: MetaVisitor | null = null) {
   const t = createTranslator({ locale, messages: locale === 'en' ? enMessages : idMessages, namespace: 'checkoutErrors' })
   if (token.length > 100_000) throw new Error(t('message4'))
   const [payload, signature = ''] = token.split('.')
@@ -210,10 +212,10 @@ export async function startUpgradeCheckout(userId: string, email: string, contac
   if (signed.userId !== userId || now.getTime() - new Date(signed.quote.quotedAt).getTime() > REUSE_MARGIN_MS) {
     throw new Error(t('message6'))
   }
-  return createCheckout(userId, email, contact, signed.quote, `${userId}:upgrade:${createHash('sha256').update(payload).digest('hex')}`, now, locale)
+  return createCheckout(userId, email, contact, signed.quote, `${userId}:upgrade:${createHash('sha256').update(payload).digest('hex')}`, now, locale, visitor)
 }
 
-async function createCheckout(userId: string, email: string, contact: CustomerContact, snapshot: PurchaseSnapshot | UpgradeSnapshot, key: string, now: Date, locale: Locale = 'id') {
+async function createCheckout(userId: string, email: string, contact: CustomerContact, snapshot: PurchaseSnapshot | UpgradeSnapshot, key: string, now: Date, locale: Locale = 'id', visitor: MetaVisitor | null = null) {
   const t = createTranslator({ locale, messages: locale === 'en' ? enMessages : idMessages, namespace: 'checkoutErrors' })
   const plan = snapshot.plan
   const upgrade = 'kind' in snapshot
@@ -225,6 +227,7 @@ async function createCheckout(userId: string, email: string, contact: CustomerCo
   })) as { id: string; link: string | null; status: PaymentStatus }
   // Kept on the row even when its link is reused: the team follows up with the latest contact.
   unwrap(await db().from('payments').update({ customer_name: contact.name, customer_whatsapp: contact.whatsapp }).eq('id', row.id))
+  await saveCheckoutVisitor(row.id, visitor)
   // Free through a 100% coupon: already active, nothing to pay at Mayar.
   if (row.status === 'paid') return appUrl('/langganan', { bayar: 'selesai', pesanan: row.id })
   if (row.link) return row.link
@@ -265,12 +268,47 @@ export async function confirmPayment(row: PaymentRow, now = new Date()): Promise
   if (state.status === 'paid' && state.amount === row.amount) {
     const { days } = row.snapshot?.plan ?? await getPlan()
     const activated: unknown = unwrap(await db().rpc('activate_payment', { p_id: row.id, p_days: days }))
+    if (activated === true && row.amount > 0) await reportPurchase(row.id, row.amount, now)
     return activated === true
   }
   if (row.expires_at && new Date(row.expires_at) <= now) {
     unwrap(await db().from('payments').update({ status: 'expired' }).eq('id', row.id).eq('status', 'pending'))
   }
   return false
+}
+
+/**
+ * Who made this checkout, for the Purchase sent to Meta after payment (the webhook has no cookies): the visitor when
+ * they allowed tracking, else null, which also clears a reused link's earlier consent. Never blocks the checkout.
+ */
+async function saveCheckoutVisitor(paymentId: string, visitor: MetaVisitor | null) {
+  try {
+    unwrap(await db().from('payments').update({ meta_tracking: visitor }).eq('id', paymentId))
+  } catch (error) {
+    console.error('[meta] data checkout tidak tersimpan:', describeError(error))
+  }
+}
+
+/**
+ * Sends the Purchase of a payment that just became paid, once (activate_payment answers true only for that change),
+ * with the browser pixel's event_id. Only for a checkout whose visitor allowed tracking. Never throws.
+ */
+async function reportPurchase(paymentId: string, amount: number, now: Date) {
+  try {
+    const rows = unwrap(await db().from('payments').select('meta_tracking').eq('id', paymentId)) as { meta_tracking: unknown }[]
+    const visitor = parseVisitor(rows[0]?.meta_tracking)
+    if (visitor) await sendMetaEvent({ name: 'Purchase', eventId: purchaseEventId(paymentId), visitor, value: amount, time: now })
+  } catch (error) {
+    console.error('[meta] Purchase tidak terkirim:', describeError(error))
+  }
+}
+
+/** A paid payment of this user worth reporting to the browser pixel: its value, or null. */
+export async function getReportablePurchase(userId: string, paymentId: string): Promise<{ eventId: string; value: number } | null> {
+  const rows = unwrap(await db().from('payments').select('amount, status, meta_tracking').eq('id', paymentId).eq('user_id', userId)) as
+    { amount: number; status: PaymentStatus; meta_tracking: unknown }[]
+  const row = rows[0]
+  return row && row.status === 'paid' && row.amount > 0 && parseVisitor(row.meta_tracking) ? { eventId: purchaseEventId(paymentId), value: row.amount } : null
 }
 
 const PENDING_COLUMNS = 'id, mayar_id, link, amount, status, expires_at, snapshot'
