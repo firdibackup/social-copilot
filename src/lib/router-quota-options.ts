@@ -6,7 +6,8 @@
  * and week; Claude: 5 hours and week), not in images. The cost of one image is learned per account and
  * window from consecutive readings: percent used since the last reading divided by the images 9Router
  * counted on that account since then (its usage stats, so images that fell back to the other model count
- * where they were really made).
+ * where they were really made). Gemini accounts are counted instead (`readGeminiAccount`): 9Router reads
+ * their quota as untouched even while Google refuses every image.
  */
 
 export type QuotaProvider = 'codex' | 'antigravity' | 'claude'
@@ -64,11 +65,9 @@ export interface RouterConnection {
   priority?: number
 }
 
-/**
- * Starting cost of one image before an account has measured its own: Gemini's free weekly quota ran out
- * after about 12 images on 2026-12-23. Codex has no guess; its estimate appears after its first images.
- */
-const SEED_PER_IMAGE: Partial<Record<QuotaProvider, number>> = { antigravity: 100 / 12 }
+/** Gemini's free weekly image allowance per account: each of three accounts stopped after 8 or 9 images on 2026-12-23. */
+export const GEMINI_WEEKLY_IMAGES = 8
+const GEMINI_WINDOW = 'gemini-3.1-flash-image'
 
 /** A measurement needs enough images and percent to beat the 1-point rounding of Codex and Claude. */
 const MIN_IMAGES = 3
@@ -84,11 +83,9 @@ export function isQuotaProvider(value: string): value is QuotaProvider {
   return (QUOTA_PROVIDERS as readonly string[]).includes(value)
 }
 
-/** The windows worth showing: Codex's session and week, Gemini's image model and week, all of Claude's. */
+/** The windows worth showing: Codex's session and week, all of Claude's. */
 export function showsWindow(provider: QuotaProvider, key: string): boolean {
-  if (provider === 'codex') return key === 'session' || key === 'weekly'
-  if (provider === 'antigravity') return key === 'gemini_weekly' || /image/i.test(key)
-  return true
+  return provider !== 'codex' || key === 'session' || key === 'weekly'
 }
 
 /** Percent left of one 9Router quota entry, or null when it says nothing usable. */
@@ -147,12 +144,9 @@ export function quotaConnections(connections: RouterConnection[]): (RouterConnec
 }
 
 /** Folds one new reading of a window into what the account knew about its image cost. */
-export function nextRate(provider: QuotaProvider, previous: QuotaRate | undefined, remaining: number, images: number): QuotaRate {
+export function nextRate(previous: QuotaRate | undefined, remaining: number, images: number): QuotaRate {
   const used = 100 - remaining
-  if (!previous) {
-    const seed = SEED_PER_IMAGE[provider] ?? null
-    return { perImage: seed, seeded: seed !== null, lastUsed: used, lastImages: images, pendingUsed: 0, pendingImages: 0 }
-  }
+  if (!previous) return { perImage: null, seeded: false, lastUsed: used, lastImages: images, pendingUsed: 0, pendingImages: 0 }
   const addedUsed = used - previous.lastUsed
   const addedImages = images - previous.lastImages
   let { pendingUsed, pendingImages } = previous
@@ -187,7 +181,7 @@ export function readAccount(
   // A failed reading keeps what the account learned; it only has nothing to show this time.
   const rates: Record<string, QuotaRate> = usage ? {} : { ...previous?.rates }
   if (IMAGE_PROVIDERS.includes(connection.provider)) {
-    for (const window of windows) rates[window.key] = nextRate(connection.provider, previous?.rates[window.key], window.remaining, images)
+    for (const window of windows) rates[window.key] = nextRate(previous?.rates[window.key], window.remaining, images)
   }
   return {
     id: connection.id,
@@ -198,6 +192,32 @@ export function readAccount(
     windows,
     images,
     rates,
+  }
+}
+
+/**
+ * A Gemini account, counted rather than read: 9Router reports Antigravity's quota as untouched (used 0, reset a week from
+ * the reading) even while Google refuses every image with QUOTA_EXHAUSTED (2026-12-23). What is left is the weekly
+ * allowance minus the images 9Router made on the account in the last 7 days, marked as an estimate; nothing, with
+ * Google's reset time, while the image model last answered that its quota is spent (`spentUntil`).
+ */
+export function readGeminiAccount(
+  connection: { id: string; provider: QuotaProvider; number: number },
+  images: number,
+  weekImages: number,
+  spentUntil: string | null,
+): QuotaAccount {
+  const left = spentUntil ? 0 : Math.max(0, GEMINI_WEEKLY_IMAGES - weekImages)
+  const perImage = 100 / GEMINI_WEEKLY_IMAGES
+  return {
+    id: connection.id,
+    provider: connection.provider,
+    number: connection.number,
+    plan: null,
+    available: true,
+    windows: [{ key: GEMINI_WINDOW, remaining: left * perImage, resetAt: spentUntil }],
+    images,
+    rates: { [GEMINI_WINDOW]: { perImage, seeded: true, lastUsed: 100 - left * perImage, lastImages: images, pendingUsed: 0, pendingImages: 0 } },
   }
 }
 

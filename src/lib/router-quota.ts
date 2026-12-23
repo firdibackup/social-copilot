@@ -1,7 +1,9 @@
 import 'server-only'
 import { describeError } from './errors'
+import { GEMINI_IMAGE_MODEL } from './app-settings'
 import { env } from './env'
-import { imageCounts, parseUsage, quotaConnections, readAccount, readSnapshot, type QuotaSnapshot, type RouterConnection } from './router-quota-options'
+import { imageQuotaSpentUntil } from './nine-router'
+import { imageCounts, parseUsage, quotaConnections, readAccount, readGeminiAccount, readSnapshot, type QuotaSnapshot, type RouterConnection } from './router-quota-options'
 import { db } from './supabase'
 
 /**
@@ -57,13 +59,25 @@ export async function getRouterQuota(): Promise<QuotaSnapshot | null> {
 
 /** Reads every account's quota once and stores the new snapshot. Returns the number of accounts read. */
 export async function refreshRouterQuota(): Promise<number> {
-  const [providers, stats, previous] = await Promise.all([dashboardGet('/api/providers'), dashboardGet('/api/usage/stats?period=all'), getRouterQuota()])
+  const [providers, stats, weekStats, previous] = await Promise.all([
+    dashboardGet('/api/providers'),
+    dashboardGet('/api/usage/stats?period=all'),
+    dashboardGet('/api/usage/stats?period=7d'),
+    getRouterQuota(),
+  ])
   const list = typeof providers === 'object' && providers !== null && Array.isArray((providers as { connections?: unknown }).connections)
     ? ((providers as { connections: RouterConnection[] }).connections)
     : []
   const counts = imageCounts(stats)
+  const weekCounts = imageCounts(weekStats)
+  // Counted by the worker that makes the images: this loop runs in the same process.
+  const geminiSpentUntil = imageQuotaSpentUntil(GEMINI_IMAGE_MODEL)
   const accounts = []
   for (const connection of quotaConnections(list)) {
+    if (connection.provider === 'antigravity') {
+      accounts.push(readGeminiAccount(connection, counts.get(connection.id) ?? 0, weekCounts.get(connection.id) ?? 0, geminiSpentUntil))
+      continue
+    }
     let usage = null
     try {
       usage = parseUsage(connection.provider, await dashboardGet(`/api/usage/${encodeURIComponent(connection.id)}`))

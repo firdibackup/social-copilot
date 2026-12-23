@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest'
 import {
   estimateImages,
   estimateProvider,
+  GEMINI_WEEKLY_IMAGES,
   imageCounts,
   parseUsage,
   quotaConnections,
   readAccount,
+  readGeminiAccount,
   readSnapshot,
   type QuotaAccount,
   type QuotaProvider,
@@ -19,14 +21,6 @@ const CODEX_USAGE = {
     session: { used: 10, total: 100, remaining: 90, resetAt: '2026-12-23T16:22:53.000Z', unlimited: false },
     weekly: { used: 95, total: 100, remaining: 5, resetAt: '2026-12-27T02:00:19.000Z', unlimited: false },
     review_weekly: { used: 0, total: 100, remaining: 100, resetAt: null, unlimited: false },
-  },
-}
-const GEMINI_USAGE = {
-  plan: 'Antigravity',
-  quotas: {
-    'gemini-helium-high': { used: 0, total: 1000, remainingPercentage: 100, resetAt: '2026-12-30T11:37:01.000Z' },
-    'gemini-3.1-flash-image': { used: 250, total: 1000, remainingPercentage: 75, resetAt: '2026-12-30T11:37:01.000Z' },
-    gemini_weekly: { used: 0, total: 1000, remainingPercentage: 100, resetAt: '2026-12-30T11:37:02.000Z' },
   },
 }
 const CLAUDE_USAGE = {
@@ -59,10 +53,6 @@ describe('parseUsage', () => {
         { key: 'weekly', remaining: 5, resetAt: '2026-12-27T02:00:19.000Z' },
       ],
     })
-    expect(parseUsage('antigravity', GEMINI_USAGE).windows.map((window) => [window.key, window.remaining])).toEqual([
-      ['gemini-3.1-flash-image', 75],
-      ['gemini_weekly', 100],
-    ])
     expect(parseUsage('claude', CLAUDE_USAGE).windows.map((window) => window.remaining)).toEqual([94, 6])
   })
 
@@ -101,12 +91,26 @@ describe('imageCounts and quotaConnections', () => {
   })
 })
 
-describe('image estimate', () => {
-  it('starts Gemini at about 12 images a full week, marked as a first guess', () => {
-    const account = play(gemini, [[{ 'gemini-3.1-flash-image': 50, gemini_weekly: 100 }, 9]])
-    expect(estimateImages(account)).toEqual({ images: 6, rough: true })
+describe('a Gemini account', () => {
+  // 9Router reads every Antigravity account as untouched, so these are counted from its images.
+  it('has the weekly allowance minus the images of the last 7 days, as an estimate', () => {
+    const account = readGeminiAccount(gemini, 20, 3, null)
+    expect(estimateImages(account)).toEqual({ images: GEMINI_WEEKLY_IMAGES - 3, rough: true })
+    expect(account.windows).toEqual([{ key: 'gemini-3.1-flash-image', remaining: 62.5, resetAt: null }])
   })
 
+  it('has nothing left once the week is used, never less', () => {
+    expect(estimateImages(readGeminiAccount(gemini, 9, 9, null))).toEqual({ images: 0, rough: false })
+  })
+
+  it('has nothing left until Google resets it while Google says the quota is spent', () => {
+    const account = readGeminiAccount(gemini, 8, 2, '2026-12-30T11:09:11.000Z')
+    expect(estimateImages(account)).toEqual({ images: 0, rough: false })
+    expect(account.windows).toEqual([{ key: 'gemini-3.1-flash-image', remaining: 0, resetAt: '2026-12-30T11:09:11.000Z' }])
+  })
+})
+
+describe('image estimate', () => {
   it('has no Codex estimate until images were measured', () => {
     expect(estimateImages(play(codex, [[{ session: 90, weekly: 60 }, 100]]))).toEqual({ images: null, rough: false })
   })
@@ -151,15 +155,6 @@ describe('image estimate', () => {
 
   it('says 0 images when any window is used up', () => {
     expect(estimateImages(play(codex, [[{ session: 92, weekly: 0 }, 100]]))).toEqual({ images: 0, rough: false })
-  })
-
-  it('does not count refused requests of an exhausted window', () => {
-    const account = play(gemini, [
-      [{ gemini_weekly: 0 }, 9],
-      [{ gemini_weekly: 0 }, 20],
-      [{ gemini_weekly: 100 }, 20],
-    ])
-    expect(account.rates.gemini_weekly).toMatchObject({ seeded: true, pendingImages: 0 })
   })
 
   it('keeps what an account learned when one reading fails', () => {
