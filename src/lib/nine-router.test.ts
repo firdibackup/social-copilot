@@ -12,6 +12,8 @@ import {
   readSearchResults,
   sourceTitle,
   RouterApiError,
+  imageQuotaSpentUntil,
+  shortLimitWait,
   webSearch,
   type ChatMessage,
   type ToolSchema,
@@ -263,6 +265,94 @@ describe('image model fallback', () => {
     fetchMock.mockResolvedValue(exhausted('codex/gpt-image-2.5-flare'))
     await expect(failure(generateImage(request))).resolves.toMatchObject({ status: 429 })
     expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  describe('a short rate limit', () => {
+    // As 9Router passed Gemini's refusal of a burst on 2026-12-23, weekly quota still full.
+    const limited = (retryDelay: string, reset: string) =>
+      jsonResponse({
+        error: {
+          message: `[antigravity/gemini-3.1-flash-image] [429]: {\n  "error": {\n    "code": 429,\n    "message": "You have exhausted your capacity on this model. Your quota will reset after 0s.",\n    "status": "RESOURCE_EXHAUSTED",\n    "details": [{ "reason": "RATE_LIMIT_EXCEEDED" }, { "retryDelay": "${retryDelay}" }]\n  }\n}\n (reset after ${reset})`,
+        },
+      }, 429)
+
+    beforeEach(() => {
+      vi.useFakeTimers()
+      vi.stubEnv('ROUTER_IMAGE_MODEL', 'ag/gemini-3.1-flash-image')
+    })
+    afterEach(() => vi.useRealTimers())
+
+    it('is waited out on Gemini instead of spending GPT Image', async () => {
+      fetchMock.mockResolvedValueOnce(limited('0.295166591s', '2s'))
+      fetchMock.mockResolvedValueOnce(jsonResponse({ data: [{ b64_json: 'GGGG' }] }))
+
+      const image = generateImage(request)
+      await vi.advanceTimersByTimeAsync(2_000)
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+      await vi.advanceTimersByTimeAsync(2_000)
+
+      await expect(image).resolves.toBe('GGGG')
+      expect(sentModels().map((body) => body.model)).toEqual(['ag/gemini-3.1-flash-image', 'ag/gemini-3.1-flash-image'])
+    })
+
+    it('moves to GPT Image after two more refusals, and at once when the weekly quota is spent', async () => {
+      fetchMock.mockResolvedValueOnce(limited('0.3s', '2s'))
+      fetchMock.mockResolvedValueOnce(limited('0.3s', '2s'))
+      fetchMock.mockResolvedValueOnce(limited('0.3s', '4s'))
+      fetchMock.mockResolvedValueOnce(jsonResponse({ data: [{ b64_json: 'SSSS' }] }))
+      const image = generateImage(request)
+      await vi.advanceTimersByTimeAsync(20_000)
+      await expect(image).resolves.toBe('SSSS')
+      expect(sentModels().map((body) => body.model)).toEqual([
+        'ag/gemini-3.1-flash-image',
+        'ag/gemini-3.1-flash-image',
+        'ag/gemini-3.1-flash-image',
+        'cx/gpt-image-2.5-sunburst',
+      ])
+
+      fetchMock.mockReset()
+      fetchMock.mockResolvedValueOnce(limited('604602.296178557s', '30m'))
+      fetchMock.mockResolvedValueOnce(jsonResponse({ data: [{ b64_json: 'SSSS' }] }))
+      await expect(generateImage(request)).resolves.toBe('SSSS')
+      expect(sentModels().map((body) => body.model)).toEqual(['ag/gemini-3.1-flash-image', 'cx/gpt-image-2.5-sunburst'])
+    })
+
+    it('stops waiting when the slide is cancelled', async () => {
+      fetchMock.mockResolvedValueOnce(limited('0.3s', '2s'))
+      const controller = new AbortController()
+      const image = failure(generateImage(request, undefined, controller.signal))
+      await vi.advanceTimersByTimeAsync(0)
+      controller.abort(new Error('dibatalkan'))
+      await expect(image).resolves.toMatchObject({ message: 'dibatalkan' })
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+    })
+
+    it('remembers until when the weekly quota is spent, for the Admin card, until Gemini draws again', async () => {
+      // Google's answer once a free account's week is used (2026-12-23), 9Router's own retry hint after it.
+      const spent = jsonResponse({
+        error: {
+          message: '[antigravity/gemini-3.1-flash-image] [429]: {"error": {"code": 429, "message": "You have exhausted your capacity on this model. Your quota will reset after 166h55m18s.", "details": [{"reason": "QUOTA_EXHAUSTED", "metadata": {"quotaResetTimeStamp": "2099-12-30T11:09:11Z"}}, {"retryDelay": "600918.95s"}]}}\n (reset after 5s)',
+        },
+      }, 429)
+      fetchMock.mockResolvedValueOnce(spent)
+      fetchMock.mockResolvedValueOnce(jsonResponse({ data: [{ b64_json: 'SSSS' }] }))
+      await expect(generateImage(request)).resolves.toBe('SSSS')
+      expect(sentModels().map((body) => body.model)).toEqual(['ag/gemini-3.1-flash-image', 'cx/gpt-image-2.5-sunburst'])
+      expect(imageQuotaSpentUntil('ag/gemini-3.1-flash-image')).toBe('2099-12-30T11:09:11.000Z')
+
+      fetchMock.mockResolvedValueOnce(jsonResponse({ data: [{ b64_json: 'GGGG' }] }))
+      await expect(generateImage(request)).resolves.toBe('GGGG')
+      expect(imageQuotaSpentUntil('ag/gemini-3.1-flash-image')).toBeNull()
+    })
+
+    it('is told apart from a spent quota and other errors', () => {
+      expect(shortLimitWait(new RouterApiError('[x] [429]: limit (reset after 2s)', 429))).toBe(2_000)
+      expect(shortLimitWait(new RouterApiError('[x] [429]: "retryDelay": "0.3s" (reset after 4s)', 429))).toBe(4_000)
+      expect(shortLimitWait(new RouterApiError('[x] [429]: "retryDelay": "60s" (reset after 2s)', 429))).toBeNull()
+      expect(shortLimitWait(new RouterApiError('[codex/gpt-6-sol] [429]: The usage limit has been reached (reset after 10m 18s)', 429))).toBeNull()
+      expect(shortLimitWait(new RouterApiError('[x] [429]: You have exhausted your capacity on this model.', 429))).toBeNull()
+      expect(shortLimitWait(new RouterApiError('reset after 2s', 500))).toBeNull()
+    })
   })
 
   it('pairs Gemini and GPT Image and knows a quota error from a timeout', () => {
