@@ -18,6 +18,8 @@ type Block =
   | { contact: true }
 interface LegalDoc {
   title: string
+  /** This document's own "last updated" date, when it changed after the shared one in layout.date. */
+  updated?: string
   intro: Block[]
   sections: { id?: string; title: string; blocks: Block[] }[]
 }
@@ -67,7 +69,7 @@ export async function LegalDocument({ doc }: { doc: LegalDocName }) {
           {data.title}
         </h1>
         <p className="mt-4 text-[13px] tracking-wide text-ink-soft">
-          {t('layout.updated', { date: t('layout.date') })}
+          {t('layout.updated', { date: data.updated ?? t('layout.date') })}
         </p>
         {data.intro.length > 0 && (
           <div className="mt-6 space-y-4 text-[1.0625rem] text-zinc-600">
