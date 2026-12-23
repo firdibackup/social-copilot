@@ -147,6 +147,12 @@ describe('variants and prompts', () => {
     expect(prompt).not.toContain('page counter')
     // Owner, 2026-12-23: a duotone template still gets photos in colour.
     expect(prompt).toContain('Every photo is in full natural colour')
+    // Owner, 2026-12-23: the template's logo box is left out, never drawn with the brand name.
+    const boxed = buildTemplatePrompt({
+      role: 'cover', index: 1, total: 5, system: { ...blue, label: true }, slots: [{ key: 'judul', text: 'FOTO' }], scene: 'a phone', colors: 'blue', extra: [], ownPhoto: false, pack: true, aspect: '4:5 portrait',
+    }, names, 'V1')
+    expect(boxed).toContain('Leave out the template\'s logo or brand-name box.')
+    expect(boxed).not.toContain('logo box:')
     const fitted = { ...blue, furniture: { counter: true, swipe: true, steps: true } }
     const steps = buildTemplatePrompt({
       role: 'isi', index: 3, total: 5, system: fitted, slots: [{ key: 'isi', text: 'Pakai wadah kedap udara. Simpan di tempat gelap.' }], scene: 'x', colors: 'c', extra: [], ownPhoto: false, pack: false, aspect: '4:5 portrait', language: 'id',

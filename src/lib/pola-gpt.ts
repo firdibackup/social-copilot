@@ -336,7 +336,7 @@ export const POLA_FONT = 'Plus Jakarta Sans'
 
 /** The one line slides 2..N get with the finished cover (spec section 8). */
 export const MATCH_COVER =
-  'Match the reference slide\'s design system exactly (colours, type, letter and word spacing, pill, buttons, dots, motif, 3D style) and keep the brand name, slide-number pill, headline start, left margin, swipe button and page dots at exactly the same positions and sizes as there. Only the content changes: draw this slide\'s own illustration as described below, not the reference slide\'s object.'
+  'Match the reference slide\'s design system exactly (colours, type, letter and word spacing, pill, buttons, dots, motif, 3D style) and keep the slide-number pill, headline start, left margin, swipe button and page dots at exactly the same positions and sizes as there. Only the content changes: draw this slide\'s own illustration as described below, not the reference slide\'s object.'
 
 export interface PolaSlide {
   role: SlideRole
@@ -352,7 +352,6 @@ export interface PolaLook {
   style: DesignStyleId
   headingFont?: string
   bodyFont?: string
-  brandName: string
   /** The logo is stamped top left afterwards: the model leaves that place empty. */
   logo: boolean
   language: ContentLanguage
@@ -381,11 +380,8 @@ export function buildPolaPrompt(slide: PolaSlide, look: PolaLook, extra: string[
     INDEX: slide.index,
     TOTAL: slide.total,
     SWIPE: look.language === 'en' ? 'Swipe right' : 'Geser ke kanan',
-    LOGO_LINE: look.logo
-      ? POLA_LOGO_LINE
-      : look.brandName
-        ? `Write the brand name "${look.brandName}" there instead, in ${tokens.TEXT}, uppercase, about 34 px, weight 800.`
-        : 'leave it as empty plain background.',
+    // Never a drawn logo or brand name: Brand › Logo stamps the real one, or the corner stays empty.
+    LOGO_LINE: look.logo ? POLA_LOGO_LINE : 'leave it as empty plain background: do not draw any logo, brand name or mark there.',
     N_STEPS: steps.length > 0 ? steps.length : '',
     STEPS: steps.map((step, index) => `  ${index + 1}. ${step}`).join('\n'),
     STEP_STYLE: steps.length === 0
