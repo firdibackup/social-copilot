@@ -117,7 +117,10 @@ describe('colours', () => {
     const tint = darkTint('#c8a27a')
     expect(contrast(tint, '#ffffff')).toBeGreaterThanOrEqual(4.5)
     expect(contrast(darkTint('#c8a27a', 7), '#ffffff')).toBeGreaterThanOrEqual(7)
-    expect(templateColors(blue, [{ hex: '#6f4e37', role: 'utama' }])).toContain('duotone')
+    const washed = templateColors(blue, [{ hex: '#6f4e37', role: 'utama' }])
+    expect(washed).toContain('soft gradient over the background photo')
+    expect(washed).toContain('every photo keeps its natural full colours')
+    expect(washed).not.toMatch(/ duotone/)
     const paper = { ...blue, background: { kind: 'paper' as const, tint: null }, type: { ...blue.type, headline: { look: 'serif', case: 'sentence' as const, color: 'accent' as const } } }
     expect(templateColors(paper, [{ hex: '#2b1d14', role: 'teks' }, { hex: '#e07a3f', role: 'aksen' }, { hex: '#6f4e37', role: 'utama' }])).toContain('headlines #e07a3f')
     expect(templateColors(blue, [])).toMatch(/^Keep the template's own colours/)
@@ -142,6 +145,8 @@ describe('variants and prompts', () => {
     expect(prompt).toContain('at least 40 px of clear background between every text block and every picture')
     expect(prompt).toContain('show no readable words or numbers')
     expect(prompt).not.toContain('page counter')
+    // Owner, 2026-12-23: a duotone template still gets photos in colour.
+    expect(prompt).toContain('Every photo is in full natural colour')
     const fitted = { ...blue, furniture: { counter: true, swipe: true, steps: true } }
     const steps = buildTemplatePrompt({
       role: 'isi', index: 3, total: 5, system: fitted, slots: [{ key: 'isi', text: 'Pakai wadah kedap udara. Simpan di tempat gelap.' }], scene: 'x', colors: 'c', extra: [], ownPhoto: false, pack: false, aspect: '4:5 portrait', language: 'id',
@@ -223,6 +228,7 @@ describe('picture kind per role (QA-FINAL-2 W4)', () => {
     expect(isi).not.toContain('uses no photographs')
     const cta = buildTemplatePrompt({ ...base, role: 'cta', index: 5, scene: 'a coffee cup' }, names, '')
     expect(cta).toContain('uses no photographs on this kind of slide')
+    expect(isi).not.toContain('full natural colour')
     expect(variantFor(borcelle, 1, 'x')).toContain('framed photo')
   })
 })
