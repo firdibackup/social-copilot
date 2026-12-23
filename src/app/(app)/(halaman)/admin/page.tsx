@@ -14,6 +14,7 @@ import { requireAdmin } from '@/lib/auth'
 import type { Plan } from '@/lib/billing-options'
 import { ConfigError, describeError } from '@/lib/errors'
 import { formatDateTime } from '@/lib/format'
+import { QuotaCard } from './quota-card'
 import { ACTION_LABELS, CARD, CARD_TITLE, TABLE, TASK_LABELS, TD, TH } from './ui'
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -63,6 +64,8 @@ async function Overview() {
           tone={requests > 0 && failed * 10 >= requests ? 'warning' : 'normal'}
         />
       </dl>
+
+      <QuotaCard />
 
       <section className={CARD}>
         <div className="flex flex-wrap items-center justify-between gap-2">
