@@ -6,6 +6,17 @@ import type { loadMimoConversation, loadMimoSupport } from '@/lib/mimo-data'
 
 export type Conversation = Awaited<ReturnType<typeof loadMimoConversation>>
 type Support = Awaited<ReturnType<typeof loadMimoSupport>>
+/** Chat baru's address: a bare /mimo opens the newest conversation instead. */
+export const NEW_CHAT_HREF = '/mimo?baru=1'
+
+/**
+ * A bare /mimo (the menu, a guide's link, coming back from another page) continues the newest conversation. A chosen
+ * conversation, Chat baru, the phone's history list and a tour link keep their page.
+ */
+export function resumesLatest(params: Pick<URLSearchParams, 'has'>): boolean {
+  return !['sesi', 'baru', 'riwayat', 'tur'].some((key) => params.has(key))
+}
+
 export const mimoKeys = {
   all: (scope: string) => ['mimo', scope] as const,
   sessions: (scope: string) => ['mimo', scope, 'sessions'] as const,

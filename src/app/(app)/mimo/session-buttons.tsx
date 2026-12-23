@@ -8,7 +8,7 @@ import { useTransition } from 'react'
 import { alertDialog, confirmDialog } from '@/components/confirm-dialog'
 import { deleteSessionAction } from './actions'
 import { useMimoScope } from './mimo-provider'
-import { forgetConversation, restoreConversation } from './mimo-query'
+import { forgetConversation, NEW_CHAT_HREF, restoreConversation } from './mimo-query'
 
 
 /** Deletes a conversation; the open one leaves the page for an empty chat. */
@@ -34,11 +34,11 @@ export function DeleteSessionButton({ id, title, active }: { id: string; title: 
           const previousUrl = `${window.location.pathname}${window.location.search}`
           const wasOpen = active && new URLSearchParams(window.location.search).get('sesi') === id
           const snapshot = await forgetConversation(client, scope, id)
-          if (wasOpen) window.history.replaceState(null, '', '/mimo')
+          if (wasOpen) window.history.replaceState(null, '', NEW_CHAT_HREF)
           const error = await deleteSessionAction(id).catch(() => t('failed'))
           if (error) {
             if (isCurrent()) restoreConversation(client, scope, id, snapshot)
-            if (wasOpen && window.location.pathname === '/mimo' && !window.location.search) window.history.replaceState(null, '', previousUrl)
+            if (wasOpen && `${window.location.pathname}${window.location.search}` === NEW_CHAT_HREF) window.history.replaceState(null, '', previousUrl)
             await alertDialog({ title: t('errorTitle'), description: error, tone: 'danger' })
           }
         })
