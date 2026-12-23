@@ -3,7 +3,7 @@ import { AiLimitError } from './ai'
 import { loadProductImages } from './assets'
 import { loadAttachment } from './attachments'
 import { getBrandVisual, loadReferenceImage, VISUAL_BODY_BUDGET, type BrandVisual } from './brand'
-import { buildImagePrompt, drawImage, imageErrorMessage, imageLog } from './image-ai'
+import { buildImagePrompt, drawImage, EDIT_PROPORTIONS, imageErrorMessage, imageLog } from './image-ai'
 import type { ImageInput } from './image-options'
 import { chatCompletion, generateImage, RouterApiError } from './nine-router'
 import { SlideImageError, toReferenceDataUrl } from './slide-image'
@@ -452,6 +452,15 @@ describe('drawImage', () => {
     expect(drawn.prompt).not.toContain('at the sizes the design uses')
     expect(drawn.prompt).not.toContain('at the same places and proportions')
     expect(drawn.prompt).not.toContain('brand logo:')
+  })
+
+  it('enlarges text in an edit only when asked and never narrows the letters', async () => {
+    const drawn = await drawImage(USER, ACCOUNT, { ...INPUT, edit: { image: dataUrl('C', 100), instruction: 'gerbangnya tampilkan penuh', change: '' } })
+
+    expect(drawn.prompt).toContain('Only when the request asks for larger text or a smaller picture:')
+    expect(drawn.prompt).toContain('Otherwise text and pictures keep their size in image1.')
+    expect(drawn.prompt).not.toMatch(/never a subtle tweak\. Larger text/)
+    expect(drawn.prompt).toContain(EDIT_PROPORTIONS)
   })
 
   it('keeps the words of an edited slide whose text is not stored', async () => {
