@@ -940,5 +940,28 @@
         "alt": "A 90-day Analytics card in Mimo chat: views, interactions, top posts and best posting times"
       }
     ]
+  },
+  "konten-massal-desain": {
+    "page": "/mimo",
+    "needs": "massal-desain",
+    "unlisted": true,
+    "title": {
+      "id": "Pilih desain konten massal",
+      "en": "Choose the design of bulk posts"
+    },
+    "id": [
+      {
+        "target": "massal-desain",
+        "title": "Pilih gaya desain di sini",
+        "body": "Semua konten di rencana ini ikut desain ini: **Template Carousely**, atau **Desain AI** dari acuanmu."
+      }
+    ],
+    "en": [
+      {
+        "target": "massal-desain",
+        "title": "Choose the design here",
+        "body": "Every post in this plan follows this design: a **Carousely template**, or **AI design** from your references."
+      }
+    ]
   }
 }

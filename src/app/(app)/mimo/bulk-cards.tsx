@@ -194,8 +194,8 @@ function BulkPlanCard({ part, context }: { part: Extract<ChatPart, { type: 'bulk
                 {DENSITY_ORDER.map((key) => <option key={key} value={key}>{t(`density.${key}.label`)}</option>)}
               </select>
             </label>
-            {/* Spotlit: owners missed that this chip chooses the look of every post (owner, 2026-12-23). */}
-            <div className="min-w-0 rounded-xl border border-accent/40 bg-accent-soft/30 p-2.5 text-xs text-ink-muted">
+            {/* Spotlit, and pointed at once by a tour: owners missed that this chip chooses the look of every post (owner, 2026-12-23). */}
+            <div data-tour="massal-desain" className="min-w-0 rounded-xl border border-accent/40 bg-accent-soft/30 p-2.5 text-xs text-ink-muted">
               <span className="flex items-center gap-1.5 font-semibold text-ink">
                 <Palette size={14} className="text-accent" aria-hidden="true" />
                 {t('design')}
