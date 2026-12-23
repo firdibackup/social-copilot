@@ -106,6 +106,7 @@
   },
   "cards": {
     "design": "Design",
+    "designHint": "Choose the look of every post here: a Carousely template or AI design from your references.",
     "failed": "Couldn't reach the server. Try again.",
     "noResults": "No results.",
     "noAccounts": "No public accounts found. Try another username or keyword.",

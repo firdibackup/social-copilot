@@ -19,6 +19,7 @@ import {
   resultsFirst,
   ruleLines,
   scriptRequests,
+  singleBrief,
   type ChatRequest,
 } from './chat-ai'
 import type { ChatPart } from './chat-options'
@@ -347,6 +348,14 @@ describe('bulkRequests', () => {
     expect(bulkRequests(many, null)).toMatchObject({ cap: DEFAULT_POSTS_PER_WEEK })
     expect(bulkRequests(many, null).requests).toHaveLength(DEFAULT_POSTS_PER_WEEK)
     expect(bulkRequests('x', null).requests).toEqual([])
+  })
+})
+
+describe('singleBrief', () => {
+  it('hands the planned angle, slide count and outline to the script writer', () => {
+    expect(singleBrief({ topic: 'A', pillarId: null, angle: 'Susu yang pas', slides: 2, points: ['Kenapa', 'Coba'] }))
+      .toBe('Sudut: Susu yang pas\nRencana 2 slide.\nSlide 1: Kenapa\nSlide 2: Coba')
+    expect(singleBrief({ topic: 'A', pillarId: null, angle: '', slides: 3, points: [] })).toBe('Rencana 3 slide.')
   })
 })
 
@@ -878,6 +887,45 @@ describe('answerChat', () => {
     const plan = (reply.parts[0] as Extract<ChatPart, { type: 'bulk' }>).plan
     expect(new Set(plan.map((item) => item.key)).size).toBe(3)
     expect(JSON.stringify(vi.mocked(chatWithTools).mock.calls[1][0].at(-1))).toContain('belum ada skrip, gambar, atau kuota')
+  })
+
+  it('sends a single post to Buat as a script instead of a bulk plan', async () => {
+    vi.mocked(chatWithTools)
+      .mockResolvedValueOnce(call('bulk_content', {
+        items: [{ topic: 'Latte art', angle: 'Susu yang pas', slides: 2, points: ['Kenapa susu penting', 'Coba di rumah'] }],
+      }))
+      .mockResolvedValueOnce({ content: 'Skripnya siap, buka di Buat.', toolCalls: [] })
+    vi.mocked(addIdea).mockResolvedValueOnce('idea-1')
+    vi.mocked(chatCompletion).mockResolvedValue(JSON.stringify({
+      slides: [
+        { label: 'Hook', title: 'Mulai', body: '' },
+        { label: 'CTA', title: 'Selesai', body: '' },
+      ],
+    }))
+    vi.mocked(enqueueContentJob).mockReset()
+
+    const reply = await answerChat(request())
+
+    expect(addIdea).toHaveBeenCalledWith(USER, 'account-1', expect.objectContaining({ title: 'Latte art' }))
+    expect(enqueueContentJob).not.toHaveBeenCalled()
+    expect(reply.parts).toEqual([
+      { type: 'scripts', items: [expect.objectContaining({ ideaId: 'idea-1', title: 'Latte art' })], errors: [] },
+    ])
+    expect(JSON.stringify(vi.mocked(chatWithTools).mock.calls[1][0].at(-1))).toContain('lewat menu Buat')
+  })
+
+  it('opens a saved script of a single post in Buat without writing it again', async () => {
+    const scripted = '4f2b6c1e-8a4d-4f7e-9b2a-1c5d6e7f8a9b'
+    const script = [{ label: 'Hook', title: 'Mulai', body: '' }, { label: 'CTA', title: 'Selesai', body: '' }]
+    vi.mocked(chatWithTools)
+      .mockResolvedValueOnce(call('bulk_content', { items: [{ ideaId: scripted }] }))
+      .mockResolvedValueOnce({ content: 'Buka di Buat.', toolCalls: [] })
+    vi.mocked(getAccountIdea).mockReset().mockResolvedValueOnce({ id: scripted, title: 'Kopi susu', pillarId: null, script })
+
+    const reply = await answerChat(request())
+
+    expect(chatCompletion).not.toHaveBeenCalled()
+    expect(reply.parts).toEqual([{ type: 'scripts', items: [{ ideaId: scripted, title: 'Kopi susu', script, state: 'saved' }], errors: [] }])
   })
 
   it('leaves out a saved idea that is gone, and reports the cap', async () => {

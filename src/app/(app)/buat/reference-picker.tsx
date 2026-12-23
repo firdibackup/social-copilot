@@ -154,19 +154,22 @@ export function SelectMark({ selected }: { selected: boolean }) {
   )
 }
 
-const CHIP = 'inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-lg border border-hairline bg-zinc-50 px-2 py-1 text-xs text-ink-muted'
+const CHIP = 'inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-lg border border-hairline bg-zinc-50 px-2 py-1 text-xs text-ink-muted hover:bg-zinc-100'
+/** The chip as the one choice a card wants noticed: Mimo's bulk plan, where the design was easy to miss. */
+const SPOTLIGHT_CHIP =
+  'inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-lg border border-accent bg-paper px-3 py-2 text-sm text-ink shadow-sm ring-4 ring-accent/15 transition-colors hover:bg-accent-soft/40 disabled:opacity-60'
 
 /** A composer chip that opens a panel in a dialog: Mimo's bulk plan, and Buat on a narrow screen. */
 /** `tour`, `summaryTour`: the data-tour of the chip and of its summary (Buat's "desain" and "desain-template" steps point at them on a phone, where the panel is behind the chip). */
-export function AcuanChip({ label, summary, className = '', tour, summaryTour, children }: { label?: string; summary: string; className?: string; tour?: string; summaryTour?: string; children: ReactNode }) {
+export function AcuanChip({ label, summary, className = '', tour, summaryTour, spotlight = false, children }: { label?: string; summary: string; className?: string; tour?: string; summaryTour?: string; spotlight?: boolean; children: ReactNode }) {
   const t = useTranslations('editor.acuan')
   const dialogRef = useRef<HTMLDialogElement>(null)
   const [open, setOpen] = useState(false)
   return (
     <>
-      <button data-tour={tour} type="button" onClick={() => { setOpen(true); dialogRef.current?.showModal() }} className={`${CHIP} hover:bg-zinc-100 ${className}`}>
-        {label ?? t('chip')} <span data-tour={summaryTour} className="max-w-48 truncate font-medium text-ink">{summary}</span>
-        <ChevronDown size={12} aria-hidden="true" className="shrink-0" />
+      <button data-tour={tour} type="button" onClick={() => { setOpen(true); dialogRef.current?.showModal() }} className={`${spotlight ? SPOTLIGHT_CHIP : CHIP} ${className}`}>
+        {label ?? t('chip')} <span data-tour={summaryTour} className={`${spotlight ? 'max-w-64' : 'max-w-48'} truncate font-medium text-ink`}>{summary}</span>
+        <ChevronDown size={spotlight ? 14 : 12} aria-hidden="true" className={`shrink-0 ${spotlight ? 'text-accent' : ''}`} />
       </button>
       <dialog ref={dialogRef} onClose={() => setOpen(false)} aria-label={t('title')}
         className="m-auto w-[min(26rem,calc(100%-2rem))] rounded-2xl p-0 backdrop:bg-[rgba(20,21,31,0.3)] backdrop:backdrop-blur-[2px]">

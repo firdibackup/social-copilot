@@ -47,7 +47,7 @@ import { isSyncStale, RANGES, SYNC_DAYS } from './analytics-metrics'
 import { syncAnalytics } from './analytics-sync'
 import { parseInstagramUsername } from './instagram'
 import { formatLongDay, wibDateKey } from './format'
-import { addIdea, deleteAccountIdea, getAccountIdea, listIdeas, recentTitles, reviseAccountIdea, saveAccountIdeaScript } from './ideas'
+import { addIdea, deleteAccountIdea, getAccountIdea, listIdeas, recentTitles, reviseAccountIdea, saveAccountIdeaScript, type Idea } from './ideas'
 import { isRepeat } from './idea-repeat'
 import { chatCompletion, chatWithTools, webSearch, type ContentPart, type ConversationMessage, type ToolCall, type ToolSchema } from './nine-router'
 import { clip, scriptHeadline } from './script-options'
@@ -244,7 +244,8 @@ const BULK_CONTENT: ToolSchema = {
   function: {
     name: 'bulk_content',
     description: [
-      'Rencanakan beberapa konten carousel utuh sekaligus (1 slide = single post), mis. untuk jadwal minggu ini. Ide berformat Reels/video diubah menjadi carousel.',
+      'Rencanakan 2 konten carousel utuh atau lebih sekaligus (1 slide = single post), mis. untuk jadwal minggu ini. Ide berformat Reels/video diubah menjadi carousel.',
+      'Untuk 1 konten saja jangan pakai tool ini: pakai analyze_and_draft dengan satu skrip, yang dibuka owner di menu Buat. Kalau tetap terpanggil dengan 1 item, skripnya langsung ditulis dan tampil sebagai kartu skrip ke Buat.',
       'Tool ini HANYA menampilkan rencana (judul, sudut, pilar, jumlah slide, poin per slide) di kartu untuk disetujui owner; belum ada kuota yang terpakai.',
       'Setelah owner menekan Setuju di kartu, skrip dan gambar tiap konten dibuat otomatis di latar belakang.',
       'Tiap item: topic (topik baru) ATAU ideaId (ide yang sudah tersimpan di menu Buat), bukan keduanya. Untuk ideaId, tetap isi angle, slides, dan points.',
@@ -445,7 +446,8 @@ const SYSTEM_RULES = [
   '- Ide perbandingan (A atau B, A vs B) wajib punya satu slide perbandingan berdampingan dengan kriteria yang sama di garis besarnya, bukan A dan B di slide terpisah.',
   '- Jangan buat slide yang hanya menyebut daftar kriteria, pertanyaan, atau poin yang baru dijawab di slide berikutnya: gabungkan pertanyaan dan jawabannya di satu slide.',
   '- Angka di hook (mis. "3 hal") wajib sama dengan jumlah poin yang benar-benar terisi dari fakta yang tersedia. Kalau fakta untuk salah satu poin tidak ada, kurangi angkanya atau hapus angka dari hook, jangan mengarang.',
-  '- Untuk beberapa konten utuh sekaligus (skrip dan gambar), pakai bulk_content: tool itu hanya menampilkan rencana. Skrip dan gambar baru dibuat setelah owner menekan Setuju di kartu; jangan bilang kontennya sudah dibuat.',
+  '- Untuk 2 konten utuh atau lebih sekaligus (skrip dan gambar), pakai bulk_content: tool itu hanya menampilkan rencana. Skrip dan gambar baru dibuat setelah owner menekan Setuju di kartu; jangan bilang kontennya sudah dibuat.',
+  '- Kalau owner minta dibuatkan 1 konten saja, jangan pakai kartu konten massal: tulis skripnya lewat analyze_and_draft (satu skrip), lalu arahkan owner membukanya di menu Buat lewat tombol di kartu skrip untuk memilih desain dan membuat gambarnya.',
   '- Data performa akun owner sendiri ada di read_analytics. Pakai untuk menyusun pillar (porsi mengikuti topik yang paling direspons), ide baru (ulangi pola konten terlaris dengan sudut baru), dan jadwal (jam terbaik). Sebut angka hanya dari hasil tool, dan katakan kalau datanya masih sedikit.',
   '- Saat menjadwalkan dengan data analitik, isi times di schedule_content dengan jam terbaik read_analytics pada hari-hari yang diminta.',
   '- Untuk menjadwalkan konten, pakai schedule_content. Gunakan postIds/ideaIds dari riwayat bila owner merujuk konten tertentu, atau topic kosong untuk draft terbaru. Kartu membaca data Buat dan slot Kalender. Belum terjadwal sampai owner menekan Jadwalkan yang siap. Gambar yang masih diproses harus ditunggu; owner bisa menjadwalkan sisanya yang sudah siap. Skrip saja bisa dibuat gambarnya lewat kartu dahulu.',
@@ -1029,6 +1031,7 @@ async function runBulkContent(context: ToolContext, args: Json): Promise<ToolOut
   const asked = Array.isArray(args.items) ? args.items.length : 0
   // An idea already saved from the idea card is continued, not made a second time.
   const saved = topics.some((topic) => context.made.includes(topic)) ? await listIdeas(userId, accountId) : []
+  if (requests.length === 1) return await runSingleContent(context, requests[0], saved)
   const plan: BulkPlanItem[] = []
   const errors: string[] = []
   for (const request of requests) {
@@ -1062,6 +1065,62 @@ async function runBulkContent(context: ToolContext, args: Json): Promise<ToolOut
   }
 }
 
+/** The writer's brief for one planned post: its angle, slide count and outline. Pure, for tests. */
+export function singleBrief(request: BulkRequest): string {
+  return truncate(
+    [
+      request.angle && `Sudut: ${request.angle}`,
+      `Rencana ${request.slides} slide.`,
+      ...request.points.map((point, index) => `Slide ${index + 1}: ${point}`),
+    ].filter(Boolean).join('\n'),
+    BRIEF_MAX_LENGTH,
+  )
+}
+
+const SINGLE_NOTE = 'Satu konten dibuat lewat menu Buat, bukan kartu konten massal: skripnya sudah tersimpan sebagai ide. Minta owner menekan tombol di kartu skrip untuk membukanya di Buat, lalu memilih desain dan membuat gambarnya di sana.'
+
+/**
+ * One post is made in Buat, not on the bulk card (owner, 2026-12-23): its script is written, or a saved one is kept,
+ * and the scripts card opens it in Buat, where the owner picks the design. A saved script costs nothing.
+ */
+async function runSingleContent(context: ToolContext, request: BulkRequest, saved: Idea[]): Promise<ToolOutcome> {
+  const idea = request.ideaId === undefined
+    ? saved.find((entry) => entry.title === request.topic) ?? null
+    : await getAccountIdea(context.userId, context.accountId, request.ideaId)
+  if (request.ideaId !== undefined && !idea) {
+    return failure('bulk_content', `Ide ${request.ideaId} tidak ada di akun Instagram ini (mungkin dibuang atau sudah jadi post).`)
+  }
+  if (idea?.script) return scriptsOutcome([{ ideaId: idea.id, title: idea.title, script: idea.script, state: 'saved' }], [], SINGLE_NOTE)
+  const title = idea?.title ?? request.topic ?? ''
+  try {
+    const item = await draftScript(context, {
+      title,
+      brief: singleBrief(request),
+      pillarId: idea ? idea.pillarId : request.ideaId === undefined ? request.pillarId : null,
+      ideaId: idea?.id ?? null,
+    })
+    return scriptsOutcome([item], [], SINGLE_NOTE)
+  } catch (error) {
+    console.error('[mimo] skrip gagal:', describeError(error))
+    return scriptsOutcome([], [`${title}: ${ownerMessage(error)}`])
+  }
+}
+
+function scriptsOutcome(items: ScriptItem[], errors: string[], note?: string): ToolOutcome {
+  return {
+    part: { type: 'scripts', items, errors },
+    result: JSON.stringify({
+      saved: items.map((item) => ({
+        ideaId: item.ideaId,
+        title: item.title,
+        slides: item.script.map((slide) => `${slide.label}: ${scriptHeadline(slide).replace(/\n/g, ' ')}`),
+      })),
+      errors,
+      ...(note && items.length > 0 ? { note } : {}),
+    }),
+  }
+}
+
 async function runAnalyzeAndDraft(context: ToolContext, args: Json): Promise<ToolOutcome[]> {
   const outcomes: ToolOutcome[] = []
   if (isObject(args.analysis)) {
@@ -1091,17 +1150,7 @@ async function runAnalyzeAndDraft(context: ToolContext, args: Json): Promise<Too
         return null
       }
     }))).filter((item) => item !== null)
-    outcomes.push({
-      part: { type: 'scripts', items, errors },
-      result: JSON.stringify({
-        saved: items.map((item) => ({
-          ideaId: item.ideaId,
-          title: item.title,
-          slides: item.script.map((slide) => `${slide.label}: ${scriptHeadline(slide).replace(/\n/g, ' ')}`),
-        })),
-        errors,
-      }),
-    })
+    outcomes.push(scriptsOutcome(items, errors))
   }
   return outcomes.length > 0 ? outcomes : [{ part: null, result: 'Gagal: isi analysis atau scripts.' }]
 }

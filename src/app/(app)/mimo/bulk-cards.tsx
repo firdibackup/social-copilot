@@ -1,6 +1,6 @@
 'use client'
 
-import { Check, ChevronDown, CircleAlert, ExternalLink, FileText, Layers, LoaderCircle, RotateCw, X } from 'lucide-react'
+import { Check, ChevronDown, CircleAlert, ExternalLink, FileText, Layers, LoaderCircle, Palette, RotateCw, X } from 'lucide-react'
 import { useLocale, useTranslations } from 'next-intl'
 import Link from 'next/link'
 import { useMemo, useState, useTransition } from 'react'
@@ -194,12 +194,17 @@ function BulkPlanCard({ part, context }: { part: Extract<ChatPart, { type: 'bulk
                 {DENSITY_ORDER.map((key) => <option key={key} value={key}>{t(`density.${key}.label`)}</option>)}
               </select>
             </label>
-            <div className="min-w-0 text-xs text-ink-muted">
-              {t('design')}
+            {/* Spotlit: owners missed that this chip chooses the look of every post (owner, 2026-12-23). */}
+            <div className="min-w-0 rounded-xl border border-accent/40 bg-accent-soft/30 p-2.5 text-xs text-ink-muted">
+              <span className="flex items-center gap-1.5 font-semibold text-ink">
+                <Palette size={14} className="text-accent" aria-hidden="true" />
+                {t('design')}
+              </span>
+              <span className="mt-0.5 block">{t('designHint')}</span>
               {/* Buat's Desain panel in a dialog: Template Carousely, or Desain AI with its Acuan pool. */}
-              <div className="mt-1 flex min-h-9 items-center">
+              <div className="mt-2 flex min-h-9 items-center">
                 {/* The field's own label already says Desain. */}
-                <AcuanChip label="" summary={designSummary}>
+                <AcuanChip label="" summary={designSummary} spotlight>
                   <DesignPanel
                     choice={design}
                     onChange={setDesign}
