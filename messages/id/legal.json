@@ -31,8 +31,8 @@
             "<b>Percakapan dengan Mimo:</b> pesan Anda dan jawaban asisten AI Mimo, serta gambar yang Anda lampirkan. Isi file PDF hanya dibaca saat itu dan tidak disimpan; di riwayat hanya tertulis nama filenya.",
             "<b>Riwayat permintaan AI:</b> isi yang dikirim ke AI dan hasilnya, model, status, durasi, dan kredit yang terpakai. Disimpan untuk menghitung kuota dan menelusuri masalah.",
             "<b>Pembayaran:</b> nama dan nomor WhatsApp pemesan, nominal, status, tautan pembayaran Mayar, kupon yang dipakai, dan periode langganan.",
-            "<b>Cookie:</b> cookie sesi login agar Anda tetap masuk, cookie preferensi `locale` untuk bahasa pilihan Anda (ID/EN), cookie `cr_src` (30 hari) yang mencatat asal kunjungan Anda: kode `ref` tautan, halaman pertama yang dibuka, situs yang merujuk, dan tag kampanye UTM (utm_source, utm_medium, utm_campaign, utm_content), yang disimpan bersama akun saat Anda mendaftar, serta cookie `cr_consent` (180 hari) yang menyimpan jawaban Anda di banner cookie. Cookie Meta Pixel (`_fbp`, `_fbc`) hanya dipasang setelah Anda menekan Izinkan.",
-            "<b>Meta Pixel (hanya jika Anda menekan Izinkan):</b> halaman publik yang Anda buka (beranda, Fitur, Harga, Panduan, Blog, FAQ, Kontak, halaman legal, Masuk, Daftar) dan tiga kejadian: pendaftaran akun baru, mulai checkout (beserta nilai tagihan), dan pembayaran berhasil (beserta nominal dalam rupiah). Halaman di dalam aplikasi, seperti Buat, Mimo, DM, Pengaturan, dan Admin, tidak dicatat. Isi konten, DM, komentar, dan data Instagram Anda tidak pernah dikirim ke Meta."
+            "<b>Cookie:</b> cookie sesi login agar Anda tetap masuk, cookie preferensi `locale` untuk bahasa pilihan Anda (ID/EN), cookie `cr_src` (30 hari) yang mencatat asal kunjungan Anda: kode `ref` tautan, halaman pertama yang dibuka, situs yang merujuk, dan tag kampanye UTM (utm_source, utm_medium, utm_campaign, utm_content), yang disimpan bersama akun saat Anda mendaftar, serta cookie `cr_consent` (180 hari) yang menyimpan pilihan Anda di Pengaturan cookie. Cookie Meta Pixel (`_fbp`, `_fbc`) dipasang saat Anda membuka halaman publik situs, kecuali Anda mematikan Meta Pixel.",
+            "<b>Meta Pixel (aktif kecuali Anda mematikannya):</b> halaman publik yang Anda buka (beranda, Fitur, Harga, Panduan, Blog, FAQ, Kontak, halaman legal, Masuk, Daftar) dan tiga kejadian: pendaftaran akun baru, mulai checkout (beserta nilai tagihan), dan pembayaran berhasil (beserta nominal dalam rupiah). Halaman di dalam aplikasi, seperti Buat, Mimo, DM, Pengaturan, dan Admin, tidak dicatat. Isi konten, DM, komentar, dan data Instagram Anda tidak pernah dikirim ke Meta."
           ]
         ]
       },
@@ -41,7 +41,7 @@
         "blocks": [
           "Data dipakai untuk menjalankan fitur bagi pengguna pemiliknya: membuat draf konten, menerbitkan post terjadwal, menampilkan dan membalas DM dan komentar, memberi tahu pemilik ada pesan atau komentar baru, menampilkan performa post, memproses pembayaran, dan memberi dukungan pelanggan.",
           "Data satu pengguna tidak bisa dilihat pengguna lain. Setiap DM dan balasan komentar dikirim oleh pemilik akun sendiri. {app} tidak mengirim pesan massal atau pesan yang tidak diminta.",
-          "Asal kunjungan dari cookie `cr_src` dipakai untuk mengetahui kanal dan kampanye mana yang mendatangkan pengguna. Jika Anda mengizinkan Meta Pixel, data kunjungan dan kejadian pendaftaran, checkout, dan pembayaran juga dipakai untuk mengukur dan meningkatkan iklan {app} di Facebook dan Instagram."
+          "Asal kunjungan dari cookie `cr_src` dipakai untuk mengetahui kanal dan kampanye mana yang mendatangkan pengguna. Selama Meta Pixel tidak Anda matikan, data kunjungan dan kejadian pendaftaran, checkout, dan pembayaran juga dipakai untuk mengukur dan meningkatkan iklan {app} di Facebook dan Instagram."
         ]
       },
       {
@@ -49,13 +49,13 @@
         "blocks": [
           [
             "<b>Meta (Instagram dan Threads):</b> untuk menerbitkan post, mengambil profil dan statistik post, membaca komentar, mengirim balasan DM dan komentar, serta menyembunyikan atau menghapus komentar atas perintah pemilik akun.",
-            "<b>Meta Platforms (Meta Pixel dan Conversions API), hanya jika Anda menekan Izinkan:</b> browser Anda mengirim ke Meta halaman publik yang dibuka dan kejadian yang disebut di atas, beserta cookie `_fbp` dan `_fbc`, alamat IP, dan jenis browser. Untuk pendaftaran dan pembayaran, server kami juga mengirim kejadian yang sama ke Meta beserta email Anda dalam bentuk hash SHA-256 (bukan email aslinya), alamat IP, jenis browser, dan `_fbp`/`_fbc`, agar tetap terhitung saat browser memblokirnya. Tujuannya mengukur hasil iklan {app} di Facebook dan Instagram dan menampilkannya kepada orang yang lebih mungkin tertarik, termasuk pengunjung situs ini. Meta memproses data itu menurut kebijakan datanya sendiri. Jika Anda menekan Tolak, tidak ada yang dikirim ke Meta. Pilihan bisa diubah kapan saja lewat Pengaturan cookie di bagian bawah halaman situs; setelah menolak, cookie `_fbp` dan `_fbc` dihapus dari browser Anda.",
+            "<b>Meta Platforms (Meta Pixel dan Conversions API), kecuali Anda mematikannya:</b> browser Anda mengirim ke Meta halaman publik yang dibuka dan kejadian yang disebut di atas, beserta cookie `_fbp` dan `_fbc`, alamat IP, dan jenis browser. Untuk pendaftaran dan pembayaran, server kami juga mengirim kejadian yang sama ke Meta beserta email Anda dalam bentuk hash SHA-256 (bukan email aslinya), alamat IP, jenis browser, dan `_fbp`/`_fbc`, agar tetap terhitung saat browser memblokirnya. Tujuannya mengukur hasil iklan {app} di Facebook dan Instagram dan menampilkannya kepada orang yang lebih mungkin tertarik, termasuk pengunjung situs ini. Meta memproses data itu menurut kebijakan datanya sendiri. Anda bisa mematikannya kapan saja lewat Pengaturan cookie di bagian bawah halaman situs (tombol Matikan); setelah itu tidak ada lagi yang dikirim ke Meta dan cookie `_fbp` dan `_fbc` dihapus dari browser Anda.",
             "<b>Mayar:</b> nama, email, nomor WhatsApp, dan nominal tagihan, untuk memproses pembayaran langganan. Data kartu atau rekening Anda diproses Mayar dan tidak pernah sampai ke {app}.",
             "<b>Penyedia AI melalui 9Router:</b> topik, caption, informasi brand, isi website brand, username, nama, bio, dan caption Instagram pengguna, gambar referensi, pesan Mimo beserta lampirannya, serta gambar produk atau website yang dipilih untuk katalog atau konten dikirim untuk membuat draf. Isi DM dan komentar (hingga 10 pesan terakhir, beserta caption post untuk komentar) dikirim hanya saat pemilik akun menekan tombol AI untuk membuat draf balasan, tanpa ID atau foto profil pengirim.",
             "<b>Apify:</b> username atau kata kunci yang Anda cari di fitur riset kompetitor Mimo, untuk membaca profil Instagram publik yang cocok.",
             "<b>Supabase:</b> penyedia database, login, dan penyimpanan file tempat seluruh data {app} disimpan."
           ],
-          "Data tidak dijual. Yang dipakai untuk iklan hanya data Meta Pixel di atas, dan hanya jika Anda mengizinkan. Konten, DM, komentar, dan data akun Instagram Anda tidak pernah dipakai untuk iklan."
+          "Data tidak dijual. Yang dipakai untuk iklan hanya data Meta Pixel di atas, dan tidak lagi setelah Anda mematikannya. Konten, DM, komentar, dan data akun Instagram Anda tidak pernah dipakai untuk iklan."
         ]
       },
       {
@@ -71,7 +71,7 @@
           [
             "Token akses dihapus saat Anda memutus koneksi di Pengaturan, juga saat langganan tidak aktif.",
             "Data lain disimpan selama akun Anda aktif.",
-            "Jawaban di banner cookie disimpan di browser Anda selama 180 hari dan cookie `cr_src` selama 30 hari. Data yang sudah dikirim ke Meta disimpan Meta menurut kebijakannya.",
+            "Pilihan di Pengaturan cookie disimpan di browser Anda selama 180 hari dan cookie `cr_src` selama 30 hari. Data yang sudah dikirim ke Meta disimpan Meta menurut kebijakannya.",
             "Saat Anda menghapus akun, akun ditutup dan datanya diarsipkan: tidak lagi bisa dibuka dari aplikasi dan tidak dipakai untuk fitur apa pun. Arsip dihapus permanen atas permintaan Anda. Rinciannya ada di <deletion>Penghapusan Data</deletion>.",
             "Catatan transaksi disimpan selama 10 tahun sesuai kewajiban perpajakan. Catatan tindakan admin, termasuk email akun yang terkena tindakan itu, disimpan sebagai jejak audit."
           ]

@@ -1,6 +1,7 @@
 /**
- * Meta Pixel rules shared by the browser and the server. Nothing is sent to Meta until the visitor presses
- * "Izinkan" in the consent banner, which writes CONSENT_COOKIE = 'y' ('n' for "Tolak"). The browser sends PageView
+ * Meta Pixel rules shared by the browser and the server. The Pixel runs by default (owner, 2026-12-23: no banner);
+ * "Pengaturan cookie" in the footer lets a visitor turn it off, which writes CONSENT_COOKIE = 'n' ('y' turns it back
+ * on). Off means nothing is sent to Meta, from the browser or the server. The browser sends PageView
  * only on public pages; conversions (CompleteRegistration, InitiateCheckout, Purchase) may fire on app pages, with
  * the same event_id as their Conversions API copy so Meta counts each once.
  */
@@ -15,6 +16,9 @@ export const PIXEL_EVENT_MAX_AGE = 60 * 60
 export type Consent = 'y' | 'n'
 
 export const parseConsent = (value: string | undefined | null): Consent | null => (value === 'y' || value === 'n' ? value : null)
+
+/** On unless the visitor turned it off; no answer counts as on. */
+export const trackingAllowed = (consent: Consent | null): boolean => consent !== 'n'
 
 /** The pixel id, or '' when tracking is off for this deployment (left empty on staging and previews by default). */
 export const pixelId = () => (process.env.NEXT_PUBLIC_META_PIXEL_ID ?? '').trim()

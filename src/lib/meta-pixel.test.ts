@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isPublicPage, parseConsent, parsePixelEvent, purchaseEventId, serializePixelEvent } from './meta-pixel'
+import { isPublicPage, parseConsent, parsePixelEvent, purchaseEventId, serializePixelEvent, trackingAllowed } from './meta-pixel'
 
 describe('Meta Pixel rules', () => {
   it('tracks page views on public pages only, never the app or admin', () => {
@@ -15,6 +15,9 @@ describe('Meta Pixel rules', () => {
     expect(parseConsent('y')).toBe('y')
     expect(parseConsent('n')).toBe('n')
     expect(parseConsent('yes')).toBeNull()
+    expect(trackingAllowed(null)).toBe(true)
+    expect(trackingAllowed(parseConsent('y'))).toBe(true)
+    expect(trackingAllowed(parseConsent('n'))).toBe(false)
     expect(parsePixelEvent(serializePixelEvent('CompleteRegistration', 'reg_0123456789abcdef'))).toEqual({ name: 'CompleteRegistration', eventId: 'reg_0123456789abcdef' })
     expect(parsePixelEvent('Purchase.reg_0123456789abcdef')).toBeNull()
     expect(parsePixelEvent('CompleteRegistration.<script>')).toBeNull()

@@ -435,13 +435,13 @@
     "close": "Close"
   },
   "consent": {
-    "label": "Cookie consent",
-    "text": "May we use the Meta Pixel? It records visits and sign-ups to measure our ads on Facebook and Instagram. It only runs if you allow it.",
+    "label": "Cookie settings",
+    "text": "We use the Meta Pixel to record visits and sign-ups, so we can measure our ads on Facebook and Instagram. You can turn it off here.",
     "policy": "Privacy Policy",
-    "allow": "Allow",
-    "decline": "Decline",
+    "allow": "Turn on",
+    "decline": "Turn off",
     "settings": "Cookie settings",
-    "nowAllowed": "Currently: allowed.",
-    "nowDeclined": "Currently: declined."
+    "nowAllowed": "Currently: on.",
+    "nowDeclined": "Currently: off."
   }
 }

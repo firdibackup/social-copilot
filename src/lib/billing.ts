@@ -279,7 +279,7 @@ export async function confirmPayment(row: PaymentRow, now = new Date()): Promise
 
 /**
  * Who made this checkout, for the Purchase sent to Meta after payment (the webhook has no cookies): the visitor when
- * they allowed tracking, else null, which also clears a reused link's earlier consent. Never blocks the checkout.
+ * they did not turn tracking off, else null, which also clears a reused link's earlier consent. Never blocks the checkout.
  */
 async function saveCheckoutVisitor(paymentId: string, visitor: MetaVisitor | null) {
   try {
