@@ -19,6 +19,7 @@ const DESIGN_RULES_MAX_LENGTH = BRAND_TEXT_LIMITS.designRules
 import { wibDateKey } from './format'
 import { isTextDensity, type TextDensity } from './density-options'
 import { isUuid } from './params'
+import { palettePreset } from './brand-presets'
 import { AUTO_SLIDES } from './template-pick'
 
 /**
@@ -222,18 +223,23 @@ export interface BulkSettings {
   productGroupId: string | null
   /** Design the slides follow: AUTO_REFERENCE (see startingReference), one group's id, a template pack, or null for none. */
   referenceId?: string | null
+  /** Colours of every post: a ready palette (PALETTE_PRESETS id), else the template's own when `original`, else the brand's. */
+  palette?: string | null
+  original?: boolean
 }
 
 export function parseBulkSettings(value: unknown, locale: Locale = 'id'): { settings: BulkSettings } | { error: string } {
   const t = optionsTranslator(locale)
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return { error: t('invalidSettings') }
-  const { density, productGroupId, referenceId = AUTO_REFERENCE } = value as Record<string, unknown>
+  const { density, productGroupId, referenceId = AUTO_REFERENCE, palette, original } = value as Record<string, unknown>
   if (!isTextDensity(density)) return { error: t('unknownDensity') }
   if (productGroupId !== null && productGroupId !== AUTO_PRODUCT && !isUuid(productGroupId)) {
     return { error: t('productMissing') }
   }
   if (referenceId !== null && referenceId !== AUTO_REFERENCE && !isUuid(referenceId) && !isPackReference(referenceId)) return { error: t('referenceMissing') }
-  return { settings: { density, productGroupId, referenceId } }
+  // An unknown palette id (an old browser's choice) keeps the brand's colours, as in Buat.
+  const colors = palettePreset(palette) ? { palette: palette as string } : original === true ? { original: true } : {}
+  return { settings: { density, productGroupId, referenceId, ...colors } }
 }
 
 /** What one planned post costs at most: its script (unless it has one) and its images. Pure. */

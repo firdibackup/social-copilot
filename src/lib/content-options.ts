@@ -36,6 +36,8 @@ export interface ContentRequest {
   ideaId: string | null
   /** A ready palette (PALETTE_PRESETS id) picked in Buat for this post instead of the brand's colours. */
   palette?: string
+  /** Keep the colours of the template the slides follow (a pack or the owner's reference) instead of the brand's; ignored with a palette. */
+  original?: boolean
 }
 
 /** A brand reference the composer offers. */
@@ -102,7 +104,7 @@ export function parseContentRequest(value: unknown, locale: Locale = 'id'): { re
       density: value.density,
       ideaId,
       // An unknown id (an old browser's choice) keeps the brand's colours.
-      ...(palettePreset(value.palette) ? { palette: value.palette as string } : {}),
+      ...(palettePreset(value.palette) ? { palette: value.palette as string } : value.original === true ? { original: true } : {}),
     },
   }
 }

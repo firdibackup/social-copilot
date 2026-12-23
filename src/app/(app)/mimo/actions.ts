@@ -148,6 +148,7 @@ async function loadBulkCard(userId: string, accountId: string, sessionId: unknow
 async function queueBulkItem(userId: string, accountId: string, item: BulkPlanItem, settings: BulkSettings, locale: Locale): Promise<BulkItem> {
   const t = await getTranslations('mimo.actions')
   const { density, productGroupId } = settings
+  const colors = settings.palette ? { palette: settings.palette } : settings.original ? { original: true } : {}
   const referenceId = item.design?.mode === 'ai' ? item.design.referenceId : settings.referenceId === undefined ? AUTO_REFERENCE : settings.referenceId
   const existing = await getContentJobByKey(userId, accountId, item.key)
   if (existing) return { postId: existing.post_id, ideaId: existing.idea_id ?? item.key, title: item.title }
@@ -155,7 +156,8 @@ async function queueBulkItem(userId: string, accountId: string, item: BulkPlanIt
   // Template Carousely, as in Buat: the worker writes a new topic's script from the plan, then fills the set.
   if (item.design?.mode === 'template') {
     const { slug, original, pickedBy } = item.design
-    const template = parseTemplateRequest({ slug, original, aiPhotos: true, pickedBy })
+    // The card's palette, when one is picked, tints the set; its own colours otherwise follow the post's choice.
+    const template = parseTemplateRequest({ slug, original: settings.palette ? false : original, aiPhotos: true, pickedBy, palette: settings.palette })
     if (!template) throw new ContentError(t('templateMissing'))
     const idea = item.ideaId ? await getAccountIdea(userId, accountId, item.ideaId) : null
     if (item.ideaId && !idea) throw new ContentError(t('ideaMissing'))
@@ -178,7 +180,7 @@ async function queueBulkItem(userId: string, accountId: string, item: BulkPlanIt
     const idea = await getAccountIdea(userId, accountId, item.ideaId)
     if (!idea) throw new ContentError(t('ideaMissing'))
     if (!idea.script) throw new ContentError(t('invalidScript'))
-    const request = { ...bulkContentRequest(item, idea.id, density, productGroupId, referenceId), slides: idea.script.length }
+    const request = { ...bulkContentRequest(item, idea.id, density, productGroupId, referenceId, colors), slides: idea.script.length }
     const postId = await enqueueContentJob(userId, accountId, item.key, idea.id, 'content', { request, script: idea.script, attachmentPath: null }, locale)
     return { postId, ideaId: idea.id, title: idea.title }
   }
@@ -189,7 +191,7 @@ async function queueBulkItem(userId: string, accountId: string, item: BulkPlanIt
     const postId = await enqueueContentJob(userId, accountId, item.key, ideaId, 'script', {
       density,
       brief: bulkBrief(item),
-      auto: { request: bulkContentRequest(item, ideaId, density, productGroupId, referenceId) },
+      auto: { request: bulkContentRequest(item, ideaId, density, productGroupId, referenceId, colors) },
     }, locale)
     return { postId, ideaId, title: item.title }
   } catch (error) {

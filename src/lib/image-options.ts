@@ -73,6 +73,8 @@ export interface ImageInput extends Slide {
   slide: { index: number; count: number; role: SlideRole | null } | null
   /** A ready palette picked for the post in Buat (PALETTE_PRESETS id): it replaces the brand kit's colours. */
   palette?: string | null
+  /** A template-mode slide keeps its template's own colours, not the brand's (ignored with a palette). */
+  original?: boolean
   /** The post's content language: the swipe button's words on a pola slide. Indonesian when absent. */
   language?: ContentLanguage
   /**

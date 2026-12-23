@@ -34,6 +34,12 @@ describe('parseContentRequest', () => {
     expect(parseContentRequest({ ...INPUT, palette: '#ff0000' })).toEqual({ request: INPUT })
   })
 
+  it('keeps the template\'s own colours only when no palette is picked', () => {
+    expect(parseContentRequest({ ...INPUT, original: true })).toEqual({ request: { ...INPUT, original: true } })
+    expect(parseContentRequest({ ...INPUT, original: true, palette: 'terakota' })).toEqual({ request: { ...INPUT, palette: 'terakota' } })
+    expect(parseContentRequest({ ...INPUT, original: 'ya' })).toEqual({ request: INPUT })
+  })
+
   it('trims the topic and turns CRLF into LF', () => {
     const parsed = parseContentRequest({ ...INPUT, topic: '  Baris satu\r\nBaris dua \r\n' })
 
