@@ -793,6 +793,16 @@ describe('drawImage for a template slide', () => {
     expect(drawn.prompt).toContain("Keep the template's own colours exactly")
   })
 
+  it('keeps the template\'s own colours over the brand\'s when the post asks for them, unless a palette is picked', async () => {
+    vi.mocked(getBrandVisual).mockResolvedValue({ ...BRAND, colors: [{ hex: '#151515', role: 'latar' }, { hex: '#ffd60a', role: 'utama' }] })
+    const slide = { ...INPUT, headline, example: 'tpl-isi', slide: { index: 2, count: 5, role: 'isi' as const }, design }
+    expect((await drawImage(USER, ACCOUNT, slide)).prompt).toContain('Background #151515')
+    const own = await drawImage(USER, ACCOUNT, { ...slide, original: true })
+    expect(own.prompt).toContain("Keep the template's own colours exactly")
+    expect(own.prompt).not.toContain('#ffd60a')
+    expect((await drawImage(USER, ACCOUNT, { ...slide, original: true, palette: 'terakota' })).prompt).not.toContain("Keep the template's own colours")
+  })
+
   it('draws the second slide from the cover alone and an edit from the plain text', async () => {
     await drawImage(USER, ACCOUNT, { ...INPUT, headline, example: 'tpl-isi', slide: { index: 2, count: 5, role: 'isi' }, design })
     expect(vi.mocked(generateImage).mock.calls[0][0].images).toHaveLength(4)

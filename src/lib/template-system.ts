@@ -666,11 +666,85 @@ const SLOT_LABELS: Record<FilledSlot['key'], string> = {
   label: 'logo box', kicker: 'kicker', aksen: 'accent line', judul: 'headline', subjudul: 'subtitle', isi: 'body', tombol: 'button',
 }
 
+/** A body written as a list: the words before it, its items with their marks, and the sentence after it. */
+export interface BodyList {
+  lead: string
+  items: { mark: string; text: string }[]
+  tail: string
+}
+
+const LIST_ITEM_MAX = 60
+const LIST_JOIN = /(?:[,;:]|\b(?:dan|atau|and|or))$/i
+const listItem = (text: string) => text.trim().replace(/\s*(?:[,;]|\b(?:dan|atau|and|or)\b)+\s*$/i, '').replace(/[,;]+$/, '').trim()
+const isItem = (text: string) => /\p{L}/u.test(text) && text.length <= LIST_ITEM_MAX
+
+/**
+ * Owner, 2026-12-23 (a quiz key "Kunci: 1 tired, 2 boring, 3 excited" was set as one paragraph): a body that numbers
+ * two or more items in a run, or marks them with bullets, is a list. Numbers count only from 1 in order, and each after
+ * the first follows a comma, semicolon, "dan"/"atau", a new line or its own "2." mark, so "rumah 1 lantai dengan 2
+ * kamar" stays a sentence. The item after the last mark ends at its full stop; what follows is the tail.
+ */
+export function bodyList(text: string): BodyList | null {
+  const value = text.trim().replace(/\n\s*[-–•]\s+/g, ' • ')
+  if ((value.match(/•/g) ?? []).length >= 2) {
+    const [lead, ...rest] = value.split('•')
+    const items = rest.map(listItem)
+    return items.every(isItem) ? { lead: lead.trim(), items: items.map((item) => ({ mark: '•', text: item })), tail: '' } : null
+  }
+  const marks = [...value.matchAll(/(?<![\p{L}\p{N}.,])(\d{1,2})([.)]?)\s+(?=[\p{L}"'(])/gu)]
+  const run: RegExpMatchArray[] = []
+  for (const mark of marks) {
+    const number = Number(mark[1])
+    if (number !== run.length + 1) continue
+    if (run.length > 0) {
+      const before = value.slice(0, mark.index).trimEnd()
+      const onNewLine = /\n\s*$/.test(value.slice(0, mark.index))
+      if (!LIST_JOIN.test(before) && !mark[2] && !onNewLine) continue
+    }
+    run.push(mark)
+  }
+  if (run.length < 2) return null
+  const items: { mark: string; text: string }[] = []
+  let tail = ''
+  run.forEach((mark, index) => {
+    const start = mark.index! + mark[0].length
+    const next = run[index + 1]
+    if (next) return void items.push({ mark: mark[1], text: listItem(value.slice(start, next.index)) })
+    const rest = value.slice(start)
+    const end = /[.?!](?=\s|$)/.exec(rest)
+    const cut = end ? end.index + (end[0] === '.' ? 0 : 1) : rest.length
+    items.push({ mark: mark[1], text: listItem(rest.slice(0, cut)) })
+    tail = end ? rest.slice(end.index + 1).trim() : ''
+  })
+  return items.every((item) => isItem(item.text)) ? { lead: value.slice(0, run[0].index).trim(), items, tail } : null
+}
+
+/** How the list of a body is set, as a rule: rows in the template's own look, never one paragraph. */
+function listRule(input: TemplatePromptInput): string[] {
+  const body = input.slots.find((slot) => slot.key === 'isi')
+  const list = body ? bodyList(body.text) : null
+  if (!list) return []
+  const look = input.system.type.body.look
+  const numbered = list.items[0].mark !== '•'
+  const row = input.system.furniture.steps
+    ? `each item in the template's own step card, with its ${numbered ? 'number in the card\'s circle' : 'bullet in the card\'s circle'}`
+    : `each row starts with its ${numbered ? 'number' : 'bullet'} in the template's accent colour, inside a small circle, badge or chip drawn like the template's own shapes (same corner style, outline or fill, in the headline typeface), with the item's text beside it in the body type (${look})`
+  return [`List: the ${list.items.length} list items stand as ${list.items.length} separate rows stacked under each other, left aligned, with even spacing, never run together as one paragraph; ${row}. A ${numbered ? 'number' : 'bullet'} never sits apart from its item, and no circle, badge or card is drawn without an item.`]
+}
+
 function textLines(input: TemplatePromptInput): string {
   const { system, slots, role } = input
   const { furniture } = system
   const lines = slots.flatMap((slot) => {
     const type = slot.key === 'label' ? null : slot.key === 'judul' ? system.type.headline : slot.key === 'aksen' ? system.type.accent ?? system.type.headline : system.type.body
+    const list = slot.key === 'isi' ? bodyList(slot.text) : null
+    if (list) {
+      return [
+        ...(list.lead ? [`- body, before the list (${type?.look}): "${list.lead}"`] : []),
+        ...list.items.map((item, index) => `- list item ${index + 1} (${type?.look}), marked ${item.mark === '•' ? 'with a bullet' : `"${item.mark}"`}: "${item.text}"`),
+        ...(list.tail ? [`- body, after the list (${type?.look}): "${list.tail}"`] : []),
+      ]
+    }
     const sentences = slot.text.trim().split(/(?<=[.?!])\s+/)
     // A template with numbered steps sets a body of two sentences as two steps.
     if (furniture.steps && role === 'isi' && slot.key === 'isi' && sentences.length > 1) {
@@ -692,6 +766,20 @@ function afterCover(names: TemplateImageNames): string {
   return `${names.cover} is slide 1 of THIS carousel, already finished${previous}. This slide must look like the next page of the same post`
 }
 
+/**
+ * Owner, 2026-12-23 (a bulk carousel came out dark on one slide and cream on the next): once slide 1 is drawn, its
+ * colours decide the rest, over the colours named in the prompt and the template images.
+ */
+const coverColours = (names: TemplateImageNames) =>
+  names.cover ? [`Colour match: ${names.cover} decides the colours. Use exactly its background colour, text colours and accent colours on this slide, even where the colours listed above or the template images differ; every slide of this carousel has the same background colour.`] : []
+
+/**
+ * Owner, 2026-12-23: a pack's sample handle ("@reallygreatsite"), a "REMINDER" sticker and an empty purple box were
+ * drawn into a carousel. The template's own words and the shapes that only carry them stay off the slide.
+ */
+export const TEMPLATE_LEFTOVERS =
+  'The template images\' own text is sample text: their handles, web addresses, names, dates, prices and words on stickers, badges, ribbons or labels (such as "@reallygreatsite", "www.reallygreatsite.com", "REMINDER", "NEW") never appear on this slide. A sticker, badge, label, speech bubble or text box of the template that none of the texts above fills is left out, never drawn empty or with words of its own.'
+
 /** The whole prompt of one template slide, from the spec's tpl:cover, tpl:isi and tpl:cta. */
 export function buildTemplatePrompt(input: TemplatePromptInput, names: TemplateImageNames, variant: string): string {
   const sistem = systemLine(input, names)
@@ -701,18 +789,19 @@ export function buildTemplatePrompt(input: TemplatePromptInput, names: TemplateI
   const kind = input.system.imagery[input.role]
   const pictures = input.ownPhoto ? [] : kind === 'photo' ? [PHOTOS] : [NO_PHOTOS]
   const colour = input.system.background.kind === 'duotone_photo' ? [NATURAL_COLOUR] : []
-  const rules = [TEMPLATE_RULES, dots, ...pictures, ...colour, ...noLabel, ...input.extra].join('\n')
+  const rules = [TEMPLATE_RULES, TEMPLATE_LEFTOVERS, ...listRule(input), dots, ...pictures, ...colour, ...noLabel, ...input.extra].join('\n')
+  const follow = coverColours(names).map((line) => `${line}\n`).join('')
   const templateNames = names.templates.map((item) => item.name)
   const range = templateNames.length > 1 ? `${templateNames[0]} to ${templateNames.at(-1)}` : templateNames[0] ?? 'the reference'
   if (input.role === 'cover') {
     return `Design slide 1 of ${input.total} (the cover) of an Instagram carousel, ${input.aspect}.\n${sistem}\nFollow the layout of ${nameFor(names, 'cover')} closely: same background layer, same motifs in the same places, same components and the same type style for each text block. Replace only the content: ${input.scene}.\nColours: ${input.colors}\nText, written exactly, nothing else:\n${text}\n${rules}`
   }
   if (input.role === 'isi') {
-    return `Design slide ${input.index} of ${input.total} (an inner slide) of the same Instagram carousel, ${input.aspect}.\n${sistem}\n${afterCover(names)}: same background layer, same photo or illustration treatment, same motifs, same colours, same type sizes and letter case.\nLayout: ${variant}. Build it only from components that exist in ${range}; add no new kinds of shapes, buttons or icons.\nShow: ${input.scene}.\nColours: ${input.colors}\nText, written exactly, nothing else:\n${text}\n${rules}`
+    return `Design slide ${input.index} of ${input.total} (an inner slide) of the same Instagram carousel, ${input.aspect}.\n${sistem}\n${afterCover(names)}: same background layer, same photo or illustration treatment, same motifs, same colours, same type sizes and letter case.\nLayout: ${variant}. Build it only from components that exist in ${range}; add no new kinds of shapes, buttons or icons.\nShow: ${input.scene}.\nColours: ${input.colors}\n${follow}Text, written exactly, nothing else:\n${text}\n${rules}`
   }
   const cta = nameFor(names, 'cta')
   const keep = names.cover ? `${afterCover(names).replace(/\. This slide must look like the next page of the same post$/, '')}. Keep the same background layer, motifs, colours and type.` : 'Keep the background layer, motifs, colours and type of the reference.'
-  return `Design slide ${input.total} of ${input.total} (the closing slide) of the same Instagram carousel, ${input.aspect}.\n${sistem}\n${keep}\nFollow the layout of ${cta}: keep its closing components (${input.system.ctaParts}) and place the call to action where ${cta} places its own. Components that ${cta} does not have stay off this slide.\nShow: ${input.scene}.\nColours: ${input.colors}\nText, written exactly, nothing else:\n${text}\n${rules}`
+  return `Design slide ${input.total} of ${input.total} (the closing slide) of the same Instagram carousel, ${input.aspect}.\n${sistem}\n${keep}\nFollow the layout of ${cta}: keep its closing components (${input.system.ctaParts}) and place the call to action where ${cta} places its own. Components that ${cta} does not have stay off this slide.\nShow: ${input.scene}.\nColours: ${input.colors}\n${follow}Text, written exactly, nothing else:\n${text}\n${rules}`
 }
 
 // ── After drawing (QA-FINAL-2 H1, H2) ──────────────────────────────────────────────────────────────────────────────

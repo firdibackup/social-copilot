@@ -25,7 +25,7 @@ import { DENSITY_ORDER, isTextDensity } from '@/lib/density-options'
 import { brandTint } from '@/lib/template-brand'
 import { AcuanPoolPanel, useAcuanPool, usePoolSummary } from '../buat/acuan-pool-panel'
 import { retryContentJobAction } from '../buat/content-actions'
-import { AUTO_TEMPLATE, chosenTemplate, DesignPanel, rememberTemplate, useEditorDesign, useLastTemplate } from '../buat/design-panel'
+import { AUTO_TEMPLATE, chosenTemplate, DesignPanel, rememberTemplate, useEditorDesign, useLastTemplate, type DesignChoice } from '../buat/design-panel'
 import { AcuanChip } from '../buat/reference-picker'
 import { cancelBulkAction, startBulkAction } from './actions'
 import { ErrorText, GHOST, NUMBER, PRIMARY, SECONDARY, ToolResult, type CardContext } from './card-frame'
@@ -102,7 +102,15 @@ function BulkPlanCard({ part, context }: { part: Extract<ChatPart, { type: 'bulk
   const { scope } = useMimoScope()
   const pool = useAcuanPool(scope, part.state === 'proposed')
   const poolSummary = usePoolSummary(pool)
-  const [design, setDesign] = useEditorDesign(undefined)
+  const [stored, setDesign] = useEditorDesign(undefined)
+  // Colours belong to this card and start at the template's own: a pack forced into the brand's colours came out
+  // dark on some slides and cream on others (owner, 2026-12-23). The rest of the choice is Buat's, remembered.
+  const [colors, setColors] = useState<Pick<DesignChoice, 'original' | 'palette'>>({ original: true, palette: null })
+  const design = useMemo(() => ({ ...stored, ...colors }), [stored, colors])
+  const changeDesign = ({ original, palette, ...rest }: Partial<DesignChoice>) => {
+    if (original !== undefined || palette !== undefined) setColors((current) => ({ original: original ?? current.original, palette: palette === undefined ? current.palette : palette }))
+    if (Object.keys(rest).length > 0) setDesign(rest)
+  }
   const lastTemplate = useLastTemplate(scope)
   const { brand } = context
   const tint = useMemo(() => brandTint(brand.colors), [brand.colors])
@@ -150,7 +158,7 @@ function BulkPlanCard({ part, context }: { part: Extract<ChatPart, { type: 'bulk
       const edits: BulkEdit[] = starting ? [] : plan.map(({ key, title, angle }, index) => ({ key, title, angle, design: designs[index] }))
       const result =
         kind === 'start'
-          ? startBulkAction(sessionId, messageId, part.id, edits, settings)
+          ? startBulkAction(sessionId, messageId, part.id, edits, starting ? settings : { ...settings, palette: colors.palette, original: colors.original })
           : cancelBulkAction(sessionId, messageId, part.id)
       const failure = await result.catch(() => t('failed'))
       setError(storageFull(failure) ? null : failure)
@@ -207,7 +215,8 @@ function BulkPlanCard({ part, context }: { part: Extract<ChatPart, { type: 'bulk
                 <AcuanChip label="" summary={designSummary} spotlight>
                   <DesignPanel
                     choice={design}
-                    onChange={setDesign}
+                    onChange={changeDesign}
+                    aiOriginal
                     tint={tint}
                     owner={owner}
                     suggested={suggested}

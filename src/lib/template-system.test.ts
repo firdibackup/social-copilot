@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { contrast } from './pola-gpt'
 import {
-  alignNumbering, applyCase, buildTemplatePrompt, checkContext, composeSlots, countIssue, coverRepeats, darkTint, DEFAULT_SYSTEM, designSources, fitSlot, parseSlots, readPrompt,
+  alignNumbering, applyCase, bodyList, buildTemplatePrompt, checkContext, composeSlots, countIssue, coverRepeats, darkTint, DEFAULT_SYSTEM, designSources, fitSlot, parseSlots, readPrompt,
   majorityImagery, parseImageryVote, parseTemplateSystem, slotIssues, slotPlainText, scrubSubjects, slotSpecs, subjectFaults, templateColors, textFaults, textIssues,
   unifyCountTerm, variantFor, type TemplateSystem,
 } from './template-system'
@@ -255,6 +255,53 @@ describe('template content stays out (QA-FINAL-2 W2)', () => {
     }, { templates: [{ role: 'cta', name: 'image1' }], cover: null, previous: null }, '')
     expect(prompt).toContain('The template images give only the style, never the content')
     expect(prompt).toContain('do not draw cabbage, tomato and carrot')
+  })
+
+  it('lets the finished cover decide the colours of every later slide, and keeps the pack\'s sample text off', () => {
+    const base = { total: 3, system: borcelle, slots: [{ key: 'judul' as const, text: 'Giling secukupnya' }], scene: 'a coffee cup', colors: 'Background #151515', extra: [], ownPhoto: false, pack: true, aspect: '4:5 portrait' }
+    const templates = [{ role: 'cover' as const, name: 'image1' }, { role: 'isi' as const, name: 'image2' }, { role: 'cta' as const, name: 'image3' }]
+    const isi = buildTemplatePrompt({ ...base, role: 'isi', index: 2 }, { templates, cover: 'image4', previous: null }, 'V1')
+    const cta = buildTemplatePrompt({ ...base, role: 'cta', index: 3 }, { templates, cover: 'image4', previous: 'image5' }, '')
+    for (const prompt of [isi, cta]) {
+      expect(prompt).toContain('Colour match: image4 decides the colours')
+      expect(prompt.indexOf('Colour match')).toBeGreaterThan(prompt.indexOf('Colours: Background #151515'))
+    }
+    const cover = buildTemplatePrompt({ ...base, role: 'cover', index: 1 }, { templates, cover: null, previous: null }, '')
+    expect(cover).not.toContain('Colour match')
+    expect(cover).toContain('"@reallygreatsite"')
+    expect(cover).toContain('never drawn empty')
+  })
+
+  it('reads a numbered or bulleted body as a list, and a sentence with numbers as a sentence', () => {
+    expect(bodyList('KUNCI: 1 TIRED, 2 BORING, 3 EXCITED, 4 CONFUSING, 5 BORED. TANYA DULU, SIAPA YANG MERASAKAN?')).toEqual({
+      lead: 'KUNCI:',
+      items: [{ mark: '1', text: 'TIRED' }, { mark: '2', text: 'BORING' }, { mark: '3', text: 'EXCITED' }, { mark: '4', text: 'CONFUSING' }, { mark: '5', text: 'BORED' }],
+      tail: 'TANYA DULU, SIAPA YANG MERASAKAN?',
+    })
+    expect(bodyList('Tulis 1 untuk jerawat, 2 badan kurus, dan 3 baju longgar. Tambah satu kalimat alasan kamu memilihnya.')).toEqual({
+      lead: 'Tulis',
+      items: [{ mark: '1', text: 'untuk jerawat' }, { mark: '2', text: 'badan kurus' }, { mark: '3', text: 'baju longgar' }],
+      tail: 'Tambah satu kalimat alasan kamu memilihnya.',
+    })
+    expect(bodyList('Siapkan:\n- gelas\n- kopi bubuk')?.items).toEqual([{ mark: '•', text: 'gelas' }, { mark: '•', text: 'kopi bubuk' }])
+    expect(bodyList('Rumah 1 lantai dengan 2 kamar tidur dan carport.')).toBeNull()
+    expect(bodyList('Harga mulai Rp1.500 untuk 2 gelas.')).toBeNull()
+    expect(bodyList('Pilih 1, 2 atau 3 di kolom komentar.')).toBeNull()
+  })
+
+  it('sets a list body as styled rows in the template\'s look, not as one paragraph', () => {
+    const base = { total: 3, system: borcelle, scene: 'a quiz', colors: 'Background #151515', extra: [], ownPhoto: false, pack: true, aspect: '4:5 portrait' }
+    const names = { templates: [{ role: 'isi' as const, name: 'image1' }], cover: 'image2', previous: null }
+    const slots = [{ key: 'judul' as const, text: 'Kunci Jawaban' }, { key: 'isi' as const, text: 'Kunci: 1 tired, 2 boring, 3 excited. Siapa yang merasakan?' }]
+    const prompt = buildTemplatePrompt({ ...base, role: 'isi', index: 2, slots }, names, 'V1')
+    expect(prompt).toContain('- body, before the list')
+    expect(prompt).toContain('marked "2": "boring"')
+    expect(prompt).toContain('- body, after the list')
+    expect(prompt).toContain('3 separate rows stacked under each other')
+    expect(prompt).toContain('like the template\'s own shapes')
+    expect(prompt).not.toContain('"Kunci: 1 tired')
+    const plain = buildTemplatePrompt({ ...base, role: 'isi', index: 2, slots: [{ key: 'isi' as const, text: 'Giling secukupnya sebelum seduh.' }] }, names, 'V1')
+    expect(plain).not.toContain('List:')
   })
 
   it('names a template subject the drawn slide shows, unless its scene asks for it', () => {

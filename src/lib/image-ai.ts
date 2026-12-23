@@ -719,8 +719,8 @@ async function drawTemplateSlide(
     system,
     slots: slots.slots,
     scene: input.scene,
-    // The post's palette or the brand's colours; none keeps the template's own.
-    colors: templateColors(system, kit ? postColors(input.palette, kit.colors) : postColors(input.palette, [])),
+    // The post's palette or the brand's colours; none, or the owner's "Warna template", keeps the template's own.
+    colors: templateColors(system, input.original && !input.palette ? [] : postColors(input.palette, kit?.colors ?? [])),
     extra,
     ownPhoto: sent.includes('product'),
     pack: design.pack,

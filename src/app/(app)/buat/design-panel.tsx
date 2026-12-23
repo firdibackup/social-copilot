@@ -24,7 +24,7 @@ export interface DesignChoice {
   slug: string
   /** Only templates of this kind, also for AUTO_TEMPLATE; null for every kind. */
   kind: TemplateKind | null
-  /** Keep the set's own colours instead of the brand's (Template mode only). */
+  /** Keep the set's own colours instead of the brand's (Template mode; Desain AI too in konten massal). */
   original: boolean
   /** A ready palette (PALETTE_PRESETS id) for this content instead of the brand's colours; null for the brand's. */
   palette: string | null
@@ -136,7 +136,7 @@ const RING = (on: boolean) =>
  * Buat's Desain panel for a new carousel: Template Carousely (filled from the script, in the brand's colours) or
  * Desain AI (the Acuan panel, `acuan`). Picking a template only changes the preview; credits are spent on Buat.
  */
-export function DesignPanel({ choice, onChange, tint, owner, suggested, acuan, disabled }: {
+export function DesignPanel({ choice, onChange, tint, owner, suggested, acuan, disabled, aiOriginal = false }: {
   choice: DesignChoice
   onChange: (patch: Partial<DesignChoice>) => void
   /** The brand's colours for the templates; null when the brand has none. */
@@ -147,21 +147,24 @@ export function DesignPanel({ choice, onChange, tint, owner, suggested, acuan, d
   suggested: TemplateSet
   acuan: ReactNode
   disabled: boolean
+  /** Desain AI offers the template's own colours too (konten massal: a pack's slides keep the pack's colours). */
+  aiOriginal?: boolean
 }) {
   const t = useTranslations('editor.design')
   const tk = useTranslations('editor.templates.kinds')
   const locale = useLocale() === 'en' ? 'en' : 'id'
   const colorsId = useId()
   const template = choice.mode === 'template'
+  const offersOwn = template || aiOriginal
   const shown = designTint(choice, tint)
   // A template keeps its own colours when asked to and, in Template mode, when the brand has none.
-  const own = template && (choice.original || (!choice.palette && !tint))
+  const own = (offersOwn && choice.original) || (template && !choice.palette && !tint)
   const palette = own ? null : choice.palette
   const roles = TEMPLATE_COLOR_ROLES[choice.slug === AUTO_TEMPLATE ? suggested.slug : choice.slug]
   const sources: { key: 'brand' | 'template'; checked: boolean; swatches: string[]; patch: Partial<DesignChoice>; off: boolean }[] = [
     { key: 'brand' as const, checked: !own && !palette, swatches: tint ? [tint.utama, tint.aksen] : [], patch: { original: false, palette: null }, off: template && !tint },
-    ...(template
-      ? [{ key: 'template' as const, checked: own, swatches: [roles?.utama[0], roles?.aksen[0]].filter((hex) => hex !== undefined), patch: { original: true, palette: null }, off: false }]
+    ...(offersOwn
+      ? [{ key: 'template' as const, checked: own, swatches: template ? [roles?.utama[0], roles?.aksen[0]].filter((hex) => hex !== undefined) : [], patch: { original: true, palette: null }, off: false }]
       : []),
   ]
   return (
@@ -225,7 +228,7 @@ export function DesignPanel({ choice, onChange, tint, owner, suggested, acuan, d
       <div className="space-y-2">
         <p id={colorsId} className="text-xs font-semibold text-ink">{t('colors.title')}</p>
         <div role="radiogroup" aria-labelledby={colorsId} className="space-y-2">
-          <div className={`grid gap-1 rounded-xl bg-zinc-100 p-1 ${template ? 'grid-cols-2' : 'grid-cols-1'}`}>
+          <div className={`grid gap-1 rounded-xl bg-zinc-100 p-1 ${offersOwn ? 'grid-cols-2' : 'grid-cols-1'}`}>
             {sources.map((source) => (
               <button
                 key={source.key}
