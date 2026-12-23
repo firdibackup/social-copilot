@@ -2,7 +2,7 @@ import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 import { LOCALE_COOKIE } from './i18n/locale-config'
 import { parseAdminEmails } from './lib/admin-options'
-import { ATTRIBUTION_COOKIE, ATTRIBUTION_MAX_AGE, nextAttribution, parseAttribution, serializeAttribution } from './lib/attribution'
+import { ATTRIBUTION_COOKIE, ATTRIBUTION_MAX_AGE, nextAttribution, parseAttribution, readUtm, serializeAttribution } from './lib/attribution'
 import { blogRoute } from './lib/blog-redirects'
 import { sessionClaims } from './lib/session-claims'
 import { PRIVATE_PATHS } from './lib/site'
@@ -126,7 +126,7 @@ function attribute(request: NextRequest, response: NextResponse): NextResponse {
   const landing = pathname === '/' || isGuidePath(pathname) || isBlogPath(pathname) || (PUBLIC_PATHS.has(pathname) && pathname !== '/auth/callback')
   if (!landing || request.method !== 'GET' || request.headers.has('rsc') || request.headers.has('next-router-prefetch')) return response
   const current = parseAttribution(request.cookies.get(ATTRIBUTION_COOKIE)?.value)
-  const next = nextAttribution(current, { ref: searchParams.get('ref'), pathname, referer: request.headers.get('referer'), host: request.headers.get('host')?.split(':')[0] ?? hostname })
+  const next = nextAttribution(current, { ref: searchParams.get('ref'), utm: readUtm(searchParams), pathname, referer: request.headers.get('referer'), host: request.headers.get('host')?.split(':')[0] ?? hostname })
   if (next) {
     response.cookies.set(ATTRIBUTION_COOKIE, serializeAttribution(next), { maxAge: ATTRIBUTION_MAX_AGE, httpOnly: true, sameSite: 'lax', secure: protocol === 'https:', path: '/' })
   }
