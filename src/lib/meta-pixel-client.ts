@@ -4,7 +4,7 @@
  */
 import { CONSENT_COOKIE, CONSENT_MAX_AGE, PIXEL_EVENT_COOKIE, parseConsent, pixelId, type Consent } from './meta-pixel'
 
-type Fbq = ((...args: unknown[]) => void) & { queue?: unknown[]; loaded?: boolean; version?: string; push?: unknown; callMethod?: (...args: unknown[]) => void; disablePushState?: boolean }
+type Fbq = ((...args: unknown[]) => void) & { queue?: unknown[]; loaded?: boolean; version?: string; push?: unknown; callMethod?: (...args: unknown[]) => void; disablePushState?: boolean; allowDuplicatePageViews?: boolean }
 declare global {
   interface Window { fbq?: Fbq; _fbq?: Fbq }
 }
@@ -56,6 +56,9 @@ function ensurePixel(): boolean {
   fbq.version = '2.0'
   fbq.queue = []
   fbq.disablePushState = true
+  // fbevents.js drops every PageView after the first of a page load unless this is set; the component already
+  // sends one per public route change.
+  fbq.allowDuplicatePageViews = true
   window.fbq = fbq
   window._fbq = fbq
   const script = document.createElement('script')
