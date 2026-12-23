@@ -201,20 +201,89 @@ export function isQuotaError(error: unknown): boolean {
   return error.status === 200 && /^HTTP 200$|tanpa gambar/.test(error.message)
 }
 
+/** A rate limit that clears within this long is waited out on the same model instead of moving to the other one. */
+const SHORT_LIMIT_MS = 10_000
+const SHORT_LIMIT_TRIES = 2
+
+const durationMs = (text: string) =>
+  [...text.matchAll(/(\d+(?:\.\d+)?)\s*([dhms])\b/g)].reduce(
+    (sum, [, amount, unit]) => sum + Number(amount) * { d: 86_400_000, h: 3_600_000, m: 60_000, s: 1_000 }[unit as 'd' | 'h' | 'm' | 's'],
+    0,
+  )
+
 /**
- * One image as base64 JPEG from the admin's image model. When that model has no quota left, the other one of Gemini and
- * GPT Image draws it instead. With `model` given (the admin's live test) only that model is asked.
+ * How long to wait when a 429 is only a per-minute limit, or null when it isn't one. Gemini's free tier refuses a burst
+ * of images with RATE_LIMIT_EXCEEDED, `retryDelay` 0.3 s and 9Router's "(reset after 2s)" while its weekly quota is
+ * full (2026-12-23); a spent weekly quota says `retryDelay` 604602 s and 9Router "reset after 30m". The longest of the
+ * two counts, since 9Router keeps refusing until its own lock ends.
+ */
+export function shortLimitWait(error: unknown): number | null {
+  if (!(error instanceof RouterApiError) || error.status !== 429 || /QUOTA_EXHAUSTED/.test(error.message)) return null
+  const waits = [...error.message.matchAll(/reset after ([\d.dhms ]+)|"retryDelay":\s*"([\d.]+s)"/g)].map(([, reset, retry]) =>
+    durationMs(reset ?? retry),
+  )
+  if (waits.length === 0) return null
+  const longest = Math.max(...waits)
+  return longest <= SHORT_LIMIT_MS ? longest : null
+}
+
+const sleep = (ms: number, signal?: AbortSignal) =>
+  new Promise<void>((resolve, reject) => {
+    const timer = setTimeout(resolve, ms)
+    signal?.addEventListener('abort', () => (clearTimeout(timer), reject(signal.reason)), { once: true })
+  })
+
+/** Google's reset time when a 429 says the model's quota is spent (QUOTA_EXHAUSTED), not only busy. */
+export function spentQuotaReset(error: unknown): string | null {
+  if (!(error instanceof RouterApiError) || error.status !== 429 || !/QUOTA_EXHAUSTED/.test(error.message)) return null
+  const reset = Date.parse(/"quotaResetTimeStamp":\s*"([^"]+)"/.exec(error.message)?.[1] ?? '')
+  return Number.isNaN(reset) ? null : new Date(reset).toISOString()
+}
+
+const spentUntil = new Map<string, string>()
+
+/**
+ * Until when this process last heard that the image model's quota is spent, or null; an image it makes later clears
+ * it. 9Router's own quota reading for Gemini says 100 % even then, so Admin's card takes this (`router-quota.ts`).
+ */
+export function imageQuotaSpentUntil(model: string): string | null {
+  const until = spentUntil.get(model)
+  return until !== undefined && Date.parse(until) > Date.now() ? until : null
+}
+
+/** Asks one model, waiting out a short rate limit up to twice; the random extra spreads slides refused together. */
+async function requestPatiently(request: ImageRequest, id: string, signal?: AbortSignal): Promise<string> {
+  for (let tries = 0; ; tries++) {
+    try {
+      const image = await requestImage(request, id, signal)
+      spentUntil.delete(id)
+      return image
+    } catch (error) {
+      const reset = spentQuotaReset(error)
+      if (reset) spentUntil.set(id, reset)
+      const wait = shortLimitWait(error)
+      if (wait === null || tries >= SHORT_LIMIT_TRIES || signal?.aborted) throw error
+      console.warn(`[9router] ${id} dibatasi sebentar (429), dicoba lagi`)
+      await sleep(wait + 500 + Math.random() * 1_500, signal)
+    }
+  }
+}
+
+/**
+ * One image as base64 JPEG from the admin's image model. A short rate limit is waited out on that model; when it has no
+ * quota left, the other one of Gemini and GPT Image draws it instead. With `model` given (the admin's live test) only
+ * that model is asked, once.
  */
 export async function generateImage(request: ImageRequest, model?: string, signal?: AbortSignal): Promise<string> {
   if (model) return requestImage(request, model, signal)
   const chosen = await imageModel()
   try {
-    return await requestImage(request, chosen, signal)
+    return await requestPatiently(request, chosen, signal)
   } catch (error) {
     const fallback = fallbackImageModel(chosen)
     if (!fallback || !isQuotaError(error) || signal?.aborted) throw error
     console.warn(`[9router] ${chosen} gagal (${(error as RouterApiError).status}), gambar dibuat dengan ${fallback}`)
-    return requestImage(request, fallback, signal)
+    return requestPatiently(request, fallback, signal)
   }
 }
 
