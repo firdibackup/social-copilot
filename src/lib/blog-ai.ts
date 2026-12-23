@@ -41,7 +41,7 @@ export async function generateBlogImage(adminId: string, input: { prompt: string
   const model = await imageModel()
   try {
     // Logged like one AI slide image, marked as the blog's; an admin's request is unmetered.
-    const b64 = await runLogged(adminId, 'content_slide', { purpose: 'blog', prompt }, () => generateImage({ prompt, size: '1536x1024', images: [] }, model), {
+    const b64 = await runLogged(adminId, 'content_slide', { purpose: 'blog', prompt }, () => generateImage({ prompt, size: '1536x1024', images: [] }), {
       model,
       unmetered: true,
       logOutput: (value) => ({ bytes: value.length }),

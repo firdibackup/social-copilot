@@ -1,5 +1,5 @@
 import 'server-only'
-import { imageModel, textModel } from './app-settings'
+import { DEFAULT_IMAGE_MODEL, GEMINI_IMAGE_MODEL, imageModel, textModel } from './app-settings'
 import { env } from './env'
 
 /** Combos may try several providers in turn before one answers; a thinking model's 5-slide plan took 40–50 s. */
@@ -182,12 +182,47 @@ export function geminiAspectRatio(size: string): string | null {
   return GEMINI_RATIOS.reduce((best, ratio) => (distance(ratio) < distance(best) ? ratio : best))
 }
 
+/** The image model that takes over when the chosen one has no quota left: Gemini and GPT Image stand in for each other. */
+export function fallbackImageModel(model: string): string | null {
+  if (model === GEMINI_IMAGE_MODEL) return DEFAULT_IMAGE_MODEL
+  if (model === DEFAULT_IMAGE_MODEL) return GEMINI_IMAGE_MODEL
+  return null
+}
+
 /**
- * One image as base64 JPEG. SSE is asked for because its progress events keep the connection open through nginx while
- * the image renders. Request bodies above 1 MB get a 413 from that nginx, so input images must stay small.
+ * A failure the other image model may not share: the provider's quota, credit or rate limit (Gemini's free tier answered
+ * 429 RESOURCE_EXHAUSTED on 2026-12-23), or an answer without an image. These come back within seconds, so trying the
+ * other model still fits the worker's 5 minutes per slide; a timeout or a 5xx is left to the slide queue's retries.
  */
-export async function generateImage({ prompt, size, images }: ImageRequest, model?: string, signal?: AbortSignal): Promise<string> {
-  const id = model ?? (await imageModel())
+export function isQuotaError(error: unknown): boolean {
+  if (!(error instanceof RouterApiError) || error.status === 0) return false
+  if (error.status === 429 || error.status === 402) return true
+  if (/quota|exhaust|usage.?limit|rate.?limit|credit|insufficient|billing/i.test(error.message)) return true
+  return error.status === 200 && /^HTTP 200$|tanpa gambar/.test(error.message)
+}
+
+/**
+ * One image as base64 JPEG from the admin's image model. When that model has no quota left, the other one of Gemini and
+ * GPT Image draws it instead. With `model` given (the admin's live test) only that model is asked.
+ */
+export async function generateImage(request: ImageRequest, model?: string, signal?: AbortSignal): Promise<string> {
+  if (model) return requestImage(request, model, signal)
+  const chosen = await imageModel()
+  try {
+    return await requestImage(request, chosen, signal)
+  } catch (error) {
+    const fallback = fallbackImageModel(chosen)
+    if (!fallback || !isQuotaError(error) || signal?.aborted) throw error
+    console.warn(`[9router] ${chosen} gagal (${(error as RouterApiError).status}), gambar dibuat dengan ${fallback}`)
+    return requestImage(request, fallback, signal)
+  }
+}
+
+/**
+ * SSE is asked for because its progress events keep the connection open through nginx while the image renders. Request
+ * bodies above 1 MB get a 413 from that nginx, so input images must stay small.
+ */
+async function requestImage({ prompt, size, images }: ImageRequest, id: string, signal?: AbortSignal): Promise<string> {
   const ratio = /gemini/i.test(id) ? geminiAspectRatio(size) : null
   const response = await post(
     '/images/generations',

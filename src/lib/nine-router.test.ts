@@ -3,8 +3,10 @@ import { ConfigError } from './errors'
 import {
   chatCompletion,
   chatWithTools,
+  fallbackImageModel,
   generateImage,
   geminiAspectRatio,
+  isQuotaError,
   readChatAnswer,
   readImageStream,
   readSearchResults,
@@ -199,6 +201,80 @@ describe('generateImage', () => {
 
     expect(error).toBeInstanceOf(RouterApiError)
     expect(error).toMatchObject({ status: 400, message: expect.stringContaining('not supported') })
+  })
+})
+
+describe('image model fallback', () => {
+  const request = { prompt: 'Kucing', size: '1088x1360', images: [] }
+  const exhausted = (model: string) =>
+    jsonResponse({ error: { message: `[${model}] [429]: You have exhausted your capacity on this model.` } }, 429)
+  const sentModels = () => fetchMock.mock.calls.map(([, init]) => JSON.parse(String(init?.body)))
+
+  beforeEach(() => vi.spyOn(console, 'warn').mockImplementation(() => {}))
+
+  it('draws with GPT Image when the chosen Gemini has no quota left', async () => {
+    vi.stubEnv('ROUTER_IMAGE_MODEL', 'ag/gemini-3.1-flash-image')
+    fetchMock.mockResolvedValueOnce(exhausted('antigravity/gemini-3.1-flash-image'))
+    fetchMock.mockResolvedValueOnce(jsonResponse({ data: [{ b64_json: 'SSSS' }] }))
+
+    await expect(generateImage(request)).resolves.toBe('SSSS')
+
+    const [first, second] = sentModels()
+    expect(first).toMatchObject({ model: 'ag/gemini-3.1-flash-image', aspect_ratio: '4:5' })
+    expect(second.model).toBe('cx/gpt-image-2.5-sunburst')
+    expect(second).not.toHaveProperty('aspect_ratio')
+  })
+
+  it('draws with Gemini when GPT Image runs out of credit, and also after an answer without an image', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse({ error: { message: '[codex/gpt-image-2.5-sunburst] usage limit reached' } }, 400))
+    fetchMock.mockResolvedValueOnce(jsonResponse({ data: [{ b64_json: 'GGGG' }] }))
+    await expect(generateImage(request)).resolves.toBe('GGGG')
+    expect(sentModels()[1]).toMatchObject({ model: 'ag/gemini-3.1-flash-image', aspect_ratio: '4:5' })
+
+    fetchMock.mockReset()
+    fetchMock.mockResolvedValueOnce(jsonResponse({ data: [{ b64_json: '' }] }))
+    fetchMock.mockResolvedValueOnce(jsonResponse({ data: [{ b64_json: 'GGGG' }] }))
+    await expect(generateImage(request)).resolves.toBe('GGGG')
+    expect(sentModels().map((body) => body.model)).toEqual(['cx/gpt-image-2.5-sunburst', 'ag/gemini-3.1-flash-image'])
+  })
+
+  it('gives the second model\'s error when both are out of quota', async () => {
+    fetchMock.mockResolvedValueOnce(exhausted('codex/gpt-image-2.5-sunburst'))
+    fetchMock.mockResolvedValueOnce(exhausted('antigravity/gemini-3.1-flash-image'))
+
+    const error = await failure(generateImage(request))
+
+    expect(error).toMatchObject({ status: 429, message: expect.stringContaining('gemini') })
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('asks only the given model, and leaves timeouts, server errors and other models to the queue', async () => {
+    fetchMock.mockResolvedValue(exhausted('antigravity/gemini-3.1-flash-image'))
+    await expect(failure(generateImage(request, 'ag/gemini-3.1-flash-image'))).resolves.toMatchObject({ status: 429 })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+
+    fetchMock.mockReset()
+    fetchMock.mockResolvedValue(new Response('Bad gateway', { status: 502 }))
+    await expect(failure(generateImage(request))).resolves.toMatchObject({ status: 502 })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+
+    fetchMock.mockReset()
+    vi.stubEnv('ROUTER_IMAGE_MODEL', 'cx/gpt-image-2.5-flare')
+    fetchMock.mockResolvedValue(exhausted('codex/gpt-image-2.5-flare'))
+    await expect(failure(generateImage(request))).resolves.toMatchObject({ status: 429 })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('pairs Gemini and GPT Image and knows a quota error from a timeout', () => {
+    expect(fallbackImageModel('ag/gemini-3.1-flash-image')).toBe('cx/gpt-image-2.5-sunburst')
+    expect(fallbackImageModel('cx/gpt-image-2.5-sunburst')).toBe('ag/gemini-3.1-flash-image')
+    expect(fallbackImageModel('cx/gpt-image-2.5-flare')).toBeNull()
+    expect(isQuotaError(new RouterApiError('Payment required', 402))).toBe(true)
+    expect(isQuotaError(new RouterApiError('insufficient credits', 400))).toBe(true)
+    expect(isQuotaError(new RouterApiError('HTTP 200', 200))).toBe(true)
+    expect(isQuotaError(new RouterApiError('Permintaan ke 9Router melewati batas waktu', 0))).toBe(false)
+    expect(isQuotaError(new RouterApiError('HTTP 500', 500))).toBe(false)
+    expect(isQuotaError(new Error('quota'))).toBe(false)
   })
 })
 
