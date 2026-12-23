@@ -182,6 +182,9 @@ HOW TO WRITE FOR A SLOT
   in detail_ke_caption; never squeeze it in.
 - Title = the point in a few words, concrete, no filler. Body = 1 to 2 short sentences, 8 to 18 words is the sweet spot.
 - The body must add to the title, not repeat it.
+- A body that lists answers, choices or short items (a quiz key, options to pick, things to bring) writes them as one
+  numbered run: an optional short lead, then digit, space, item, separated by commas, each item 1 to 4 words
+  ("Kunci: 1 tired, 2 boring, 3 excited."). The slide sets it as a list; never write such items as running prose.
 - Cover: title is the hook (the user's own topic wording is fine if it fits and already hooks). Subtitle, if the slot
   exists, adds the tension or promises the count ("Cek 3 hal ini dulu."). Kicker, aksen, title and subtitle of the cover
   read as ONE hook: each says something new and none repeats a word of another; a line that would repeat is left empty.
