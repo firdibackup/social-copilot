@@ -580,7 +580,7 @@ export function templateColors(system: StoredSystem, colors: readonly BrandColor
   if (system.background.kind === 'duotone_photo') {
     // White body text sits on a photo under the tint, so it gets more than the minimum.
     const tint = darkTint(primary, 7)
-    return `The duotone tint is ${tint}${system.background.tint ? ` instead of the template's ${system.background.tint}` : ''}: the background photo and every framed photo are ${tint} duotone, not full colour. Dot patterns, dashed lines, frame strokes and pill buttons stay white; all text is white; arrows and light accents are ${mix(primary, WHITE, 0.35)}.`
+    return `The template's colour wash is ${tint}${system.background.tint ? ` instead of its ${system.background.tint}` : ''}, used only as a soft gradient over the background photo, deepest behind the text; every photo keeps its natural full colours. Dot patterns, dashed lines, frame strokes and pill buttons stay white; all text is white; arrows and light accents are ${mix(primary, WHITE, 0.35)}.`
   }
   if (system.background.kind === 'photo') {
     return `Photos keep their natural colours. Cards, bars, buttons and accent shapes are ${primary}; accent words ${accent}; text on a photo is white${ink ? ` or ${ink}` : ''} with a soft shadow or a panel behind it.`
@@ -618,6 +618,8 @@ export const TEMPLATE_RULES =
 
 const NO_PHOTOS = 'The template uses no photographs on this kind of slide, so neither does this one: show the scene only with the template\'s own means (type, shapes, illustrations).'
 const PHOTOS = 'The template\'s pictures on this kind of slide are real photographs, so this slide\'s are too: real photographs framed and cropped like the template\'s, never drawn illustrations.'
+// Owner, 2026-12-23: a template that washes its photos in one colour still gets photos in colour; only the wash stays.
+const NATURAL_COLOUR = 'Every photo is in full natural colour (real skin tones, materials and light), never duotone, monochrome or tinted in one colour, even where the template washes its photos in one colour: keep that colour only as a soft gradient over the background photo, deepest behind the text so white text stays readable, and keep framed and round photos fully natural.'
 
 /** The names the input images got once packed; null for one that was not sent. */
 export interface TemplateImageNames {
@@ -698,7 +700,8 @@ export function buildTemplatePrompt(input: TemplatePromptInput, names: TemplateI
   const dots = `Page dots only if the template images show them: then exactly ${input.total}, with dot ${input.index} marked; a template without page dots gets none.`
   const kind = input.system.imagery[input.role]
   const pictures = input.ownPhoto ? [] : kind === 'photo' ? [PHOTOS] : [NO_PHOTOS]
-  const rules = [TEMPLATE_RULES, dots, ...pictures, ...noLabel, ...input.extra].join('\n')
+  const colour = input.system.background.kind === 'duotone_photo' ? [NATURAL_COLOUR] : []
+  const rules = [TEMPLATE_RULES, dots, ...pictures, ...colour, ...noLabel, ...input.extra].join('\n')
   const templateNames = names.templates.map((item) => item.name)
   const range = templateNames.length > 1 ? `${templateNames[0]} to ${templateNames.at(-1)}` : templateNames[0] ?? 'the reference'
   if (input.role === 'cover') {
