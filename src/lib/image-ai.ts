@@ -641,6 +641,10 @@ export function templateSlide(input: Pick<ImageInput, 'headline' | 'slide' | 'ed
   return role && slots && input.design && !input.edit ? { slots, role, design: input.design } : null
 }
 
+// Owner, 2026-12-23: the house on a housing brand's slides must be the one in its photos on every slide; only the
+// camera may move ("a person at the Villa carport holding the shopping, the Villa facade kept").
+const TEMPLATE_PRODUCT_DESIGN = 'For a building, keep its facade design exactly: roof shape, walls, cladding and materials, window and door shapes, colours and proportions. The camera angle, distance and crop may differ from the photo, and people, a car or things may stand in front of it, but its design never changes, and it is the same one the cover and the slide before show of it.'
+
 /**
  * A template slide: every template image with its role, then this post's finished cover and the slide before this one,
  * then the owner's product photos, packed in that order into the request limit; the prompt names each by what was
@@ -683,7 +687,7 @@ async function drawTemplateSlide(
     if (products.length === 0) skipped.push('gambar produk (tidak ditemukan)')
     for (const product of products) {
       const name = add(product.dataUrl, 'product', SKIPPED_LABELS.product)
-      if (name) extra.push(`${name} is the owner's real product photo${product.title ? ` of "${product.title}"` : ''}: show this exact product in the slide's picture; keep its shape, colours, packaging, label and visible branding exactly.`)
+      if (name) extra.push(`${name} is the owner's real product photo${product.title ? ` of "${product.title}"` : ''}: show this exact product in the slide's picture; keep its shape, colours, packaging, label and visible branding exactly. ${TEMPLATE_PRODUCT_DESIGN}`)
     }
   }
   const logoZone = input.includeLogo && kit?.logoPlacement ? kit.logoPlacement.position : null
