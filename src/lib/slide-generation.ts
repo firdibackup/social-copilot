@@ -48,7 +48,7 @@ export async function storeSlideImage(
   format: ImageFormat,
   withLogo = false,
 ): Promise<string> {
-  let bytes = drawn.pola ? await padToFormat(drawn.bytes, format) : drawn.bytes
+  let bytes = drawn.pola ? await padToFormat(drawn.bytes, format, drawn.edgeTrim ?? 0) : drawn.bytes
   if (withLogo && accountId) {
     try {
       const logo = await loadLogoStamp(userId, accountId)

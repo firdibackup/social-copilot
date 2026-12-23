@@ -577,6 +577,8 @@ export interface DrawnImage {
   pola: boolean
   /** The logo goes in the pola slide's top-left corner; false (a template slide) keeps Brand › Logo's place. */
   logoArea?: boolean
+  /** Fraction of each edge that may be cropped towards the format before padding (padToFormat); a template slide's. */
+  edgeTrim?: number
   /** A template slide read back after drawing: the faults of the image kept, and whether it is the redraw. */
   check?: { faults: string[]; redrawn: boolean; first?: string[] }
 }
@@ -631,6 +633,11 @@ export async function drawImage(userId: string, accountId: string | null, given:
 
 /** Asked of the image model for a template slide: 4:5 straight away, padded to the format afterwards (SPEK §5). */
 const TEMPLATE_SIZES: Record<ImageFormat, string> = { '4:5': '1122x1402', '1:1': '1024x1024' }
+/**
+ * The model sometimes returns a template slide a little off 4:5 (owner's PARKSPRING cover, 2026-12-23: 28 px brown bars
+ * each side). Each edge may lose up to 3% (42 px of 1402) to fill the frame, about the template's 40 px text margin.
+ */
+const TEMPLATE_EDGE_TRIM = 0.03
 
 /** A template-mode slide (template-system.ts): a carousel slide, not an edit, whose headline carries slots. */
 export function templateSlide(input: Pick<ImageInput, 'headline' | 'slide' | 'edit' | 'design'>):
@@ -741,6 +748,7 @@ async function drawTemplateSlide(
     marks: { marks, slide: input.slide ? { index: input.slide.index, count: input.slide.count } : null, handle },
     pola: true,
     logoArea: false,
+    edgeTrim: TEMPLATE_EDGE_TRIM,
     check: result,
   }
 }

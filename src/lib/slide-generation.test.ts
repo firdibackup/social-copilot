@@ -116,7 +116,7 @@ describe('storeSlideImage', () => {
 
     await storeSlideImage('user-1', 'ig-1', { ...(drawn as object), pola: true } as never, '4:5', true)
 
-    expect(padToFormat).toHaveBeenCalledWith(new Uint8Array([1]), '4:5')
+    expect(padToFormat).toHaveBeenCalledWith(new Uint8Array([1]), '4:5', 0)
     expect(stampLogo).toHaveBeenCalledWith(padded, '4:5', logo.bytes, logo.placement, POLA_LOGO_AREA)
   })
 })
