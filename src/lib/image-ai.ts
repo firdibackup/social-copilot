@@ -467,7 +467,6 @@ export function buildPolaImagePrompt(
       style: templateStyleForBrand(brand),
       headingFont: brand?.headingFont,
       bodyFont: brand?.bodyFont,
-      brandName: brand?.name ?? '',
       logo: Boolean(input.includeLogo && brand?.logoPlacement),
       language: input.language ?? 'id',
     },

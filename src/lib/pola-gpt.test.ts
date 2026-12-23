@@ -103,7 +103,7 @@ describe('buildPolaPrompt', () => {
   it('carries the colours, the text and the swipe button', () => {
     const prompt = buildPolaPrompt(
       { role: 'isi', index: 2, total: 4, parts: parts({ judul: ['Suhu air'], subjudul: 'Jangan pakai air mendidih', langkah: ['Didihkan', 'Diamkan 1 menit'] }), illustration: 'a gooseneck kettle' },
-      { colors: KOPI, style: 'natural', brandName: 'Kopi Senja', logo: false, language: 'id' },
+      { colors: KOPI, style: 'natural', logo: false, language: 'id' },
     )
     expect(prompt).toContain('#6F4E37')
     expect(prompt).toContain('Geser ke kanan')

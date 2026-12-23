@@ -454,14 +454,12 @@ export async function writeTemplateCarousel(input: WriterInput, ask: Ask): Promi
     slot.text = unified[index]
   })
 
-  const brandName = input.brand?.name?.trim() ?? ''
-  const labelRoles = new Set((['cover', 'isi', 'cta'] as const).filter((role) => input.system.slots[role].some((slot) => slot.role === 'label')))
   const productIds = new Set(input.products.map((product) => product.id))
   const texts = settled.map((slots, index) => {
     const role = roles[index]
     const cased: FilledSlot[] = slots.filter((slot) => slot.text).map((slot) => ({ key: slot.key, text: applyCase(slot.text, slotCase(input.system, slot.key)) }))
-    const label = brandName && input.system.label && (labelRoles.size === 0 || labelRoles.has(role)) ? [{ key: 'label' as const, text: brandName }] : []
-    return { no: index + 1, role, slots: [...label, ...cased] }
+    // No brand-name box: the image model would draw the logo itself; Brand › Logo stamps the real one (owner, 23 Des 2026).
+    return { no: index + 1, role, slots: cased }
   })
   const slides: WrittenSlide[] = texts.map((item, index) => {
     const listed = written![index].produk

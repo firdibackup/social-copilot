@@ -107,4 +107,14 @@ describe('writeTemplateCarousel', () => {
     expect(result.slides).toHaveLength(4)
     expect(JSON.stringify(calls[1].at(-1)!.content)).toContain('V1: the outline has 3 slides')
   })
+
+  // Owner, 2026-12-23: Brand › Logo stamps the real logo, so no slide asks the image model for a brand-name box.
+  it('never writes the brand name into the template\'s logo box', async () => {
+    const { ask } = fakeAsk()
+    const labelled = { ...system, label: true, slots: { ...system.slots, cover: [{ role: 'label' as const, words: 2 }, ...system.slots.cover] } }
+    const brand = { name: 'Kopi Senja' } as Parameters<typeof writeTemplateCarousel>[0]['brand']
+    const result = await writeTemplateCarousel({ topic: 'Kenapa toko saya tiba-tiba lemot?', slides: 4, brand, note: null, language: 'id', system: labelled, products: [] }, ask)
+    for (const slide of result.slides) expect(parseSlots(slide.headline)?.slots.map((slot) => slot.key)).not.toContain('label')
+    expect(result.slides.map((slide) => slide.headline).join('\n')).not.toContain('Kopi Senja')
+  })
 })
