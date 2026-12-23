@@ -35,6 +35,18 @@ async function encode(build: () => Sharp): Promise<Buffer> {
   }
 }
 
+/** A centre crop towards `aspect` (width / height) that takes at most `edgeTrim` of the cut side off each edge. */
+async function trimTowards(png: Buffer, aspect: number, edgeTrim: number): Promise<Buffer> {
+  const { width = 0, height = 0 } = await sharp(png).metadata()
+  const tall = width / height < aspect
+  const side = tall ? height : width
+  const cut = Math.min(Math.round(side - (tall ? width / aspect : height * aspect)), Math.floor(side * edgeTrim) * 2)
+  if (cut < 2) return png
+  const start = Math.floor(cut / 2)
+  const region = tall ? { left: 0, top: start, width, height: height - cut } : { left: start, top: 0, width: width - cut, height }
+  return encode(() => sharp(png).extract(region).png({ compressionLevel: 1 }))
+}
+
 const PROCESSING_ERROR = 'Foto tidak bisa diproses. Coba foto lain.'
 
 async function encodeStoredJpeg(
@@ -65,10 +77,15 @@ export async function toSlideJpeg(bytes: Uint8Array, format: ImageFormat): Promi
  * the colour of its left edge, so a 3:4 image keeps its top logo row and its bottom button and dots. The edge colour is
  * the per-channel median of the pixels 2–7 px in from the left, between 35% and 62% of the height (SPEK-POLA-GPT.md).
  * Returns a PNG, so the slide is compressed only once, afterwards.
+ *
+ * `edgeTrim` lets each edge lose up to that fraction first, towards the format: a template slide that comes back a
+ * little off 4:5 (1056×1392 instead of 1122×1402) then fills the frame instead of getting coloured side bars
+ * (owner, 2026-12-23). Only what the trim cannot reach is padded. A pola slide keeps 0, so its logo row and button stay.
  */
-export async function padToFormat(bytes: Uint8Array, format: ImageFormat): Promise<Uint8Array> {
+export async function padToFormat(bytes: Uint8Array, format: ImageFormat, edgeTrim = 0): Promise<Uint8Array> {
   const { width, height } = IMAGE_FORMATS[format]
-  const upright = await encode(() => sharp(bytes).rotate().flatten({ background: '#ffffff' }).png({ compressionLevel: 1 }))
+  const whole = await encode(() => sharp(bytes).rotate().flatten({ background: '#ffffff' }).png({ compressionLevel: 1 }))
+  const upright = edgeTrim > 0 ? await trimTowards(whole, width / height, edgeTrim) : whole
   const { data, info } = await sharp(upright).raw().toBuffer({ resolveWithObject: true })
   const channels: number[][] = [[], [], []]
   for (let x = 2; x < Math.min(8, info.width); x += 1) {

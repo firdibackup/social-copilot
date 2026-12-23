@@ -111,6 +111,34 @@ describe('padToFormat', () => {
     expect(await pixel(padded, 5, 5)).toEqual(beige)
   })
 
+  it('fills the frame with a template slide that came back a little narrower than 4:5', async () => {
+    // 1056×1392 (the owner's PARKSPRING cover): blue with a red stripe on its left edge, so a pad would show red bars.
+    const blue = { r: 30, g: 60, b: 200 }
+    const stripe = await sharp({ create: { width: 10, height: 1392, channels: 3, background: { r: 220, g: 0, b: 0 } } }).png().toBuffer()
+    const source = await sharp({ create: { width: 1056, height: 1392, channels: 3, background: blue } })
+      .composite([{ input: stripe, left: 0, top: 0 }])
+      .png().toBuffer()
+
+    const filled = await padToFormat(new Uint8Array(source), '4:5', 0.03)
+
+    expect(await sharp(filled).metadata()).toMatchObject({ width: 1080, height: 1350 })
+    expect(await pixel(filled, 1077, 675)).toEqual(blue)
+  })
+
+  it('crops a far-off image only by the allowed trim and pads the rest', async () => {
+    const blue = { r: 30, g: 60, b: 200 }
+    const source = await sharp({ create: { width: 1024, height: 1536, channels: 3, background: blue } })
+      .composite([{ input: { create: { width: 1024, height: 40, channels: 3, background: { r: 0, g: 0, b: 0 } } }, left: 0, top: 0 }])
+      .png().toBuffer()
+
+    const filled = await padToFormat(new Uint8Array(source), '4:5', 0.03)
+
+    expect(await sharp(filled).metadata()).toMatchObject({ width: 1080, height: 1350 })
+    // 3% of 1536 is 46 px, more than the 40 px bar: the bar is gone and the sides are still padded.
+    expect(await pixel(filled, 540, 2)).toEqual(blue)
+    expect(await pixel(filled, 2, 675)).toEqual(blue)
+  })
+
   it('throws a SlideImageError for bytes that are no image', async () => {
     await expect(padToFormat(new Uint8Array(0), '4:5')).rejects.toBeInstanceOf(SlideImageError)
   })
