@@ -8,6 +8,9 @@ import { db, unwrap } from './supabase'
 /** Verified on 2026-10-16. Overridable, since 9Router's image models change with its Codex version. */
 export const DEFAULT_IMAGE_MODEL = 'cx/gpt-image-2.5-sunburst'
 
+/** Gemini 3.1 Flash Image through 9Router's Antigravity account, checked on 2026-12-23. Offered in Admin › Pengaturan. */
+export const GEMINI_IMAGE_MODEL = 'ag/gemini-3.1-flash-image'
+
 /** Every AI request and credit check reads these, so they are kept this long per server process. */
 const CACHE_MS = 30_000
 
