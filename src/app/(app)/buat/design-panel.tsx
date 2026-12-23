@@ -186,6 +186,42 @@ export function DesignPanel({ choice, onChange, tint, owner, suggested, acuan, d
         ))}
       </div>
 
+      {choice.mode === 'ai' ? (
+        acuan
+      ) : (
+        <>
+          <div className="space-y-2">
+            <p className="text-xs font-semibold text-ink">{t('pick')}</p>
+            <KindFilter value={choice.kind} onChange={(kind) => onChange(kindPatch(choice, kind))} disabled={disabled} />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <button data-tour="desain-template" type="button" disabled={disabled} aria-pressed={choice.slug === AUTO_TEMPLATE} onClick={() => onChange({ slug: AUTO_TEMPLATE })} className={CARD}>
+              <span className={`${RING(choice.slug === AUTO_TEMPLATE)} flex aspect-[4/5] flex-col justify-end gap-1 bg-gradient-to-br from-accent to-accent-deep p-3 text-white`}>
+                <span className="flex items-center gap-1 text-sm font-semibold">
+                  <Sparkles size={14} aria-hidden="true" />
+                  {t('auto')}
+                </span>
+                <span className="text-[11px] leading-snug text-white/85">{t('autoNow', { name: suggested.name[locale] })}</span>
+              </span>
+              {choice.slug === AUTO_TEMPLATE && <Picked label={t('picked')} />}
+              <span className="mt-1 block truncate text-xs font-medium text-ink">{t('autoLabel')}</span>
+              <span className="block truncate text-[11px] text-ink-muted">{choice.kind ? tk(choice.kind) : t('autoAny')}</span>
+            </button>
+            {/* A single page would repeat on every slide; the editor's own gallery offers it. */}
+            {TEMPLATE_SETS.filter((set) => set.doc.pages.length > 1 && (!choice.kind || set.kinds.includes(choice.kind))).map((set) => (
+              <button key={set.slug} type="button" disabled={disabled} aria-pressed={choice.slug === set.slug} onClick={() => onChange({ slug: set.slug })} className={CARD}>
+                <span className={RING(choice.slug === set.slug)}>
+                  <TemplateThumb doc={brandedPreview(set, { tint: shown, owner })} index={0} width={160} />
+                </span>
+                {choice.slug === set.slug && <Picked label={t('picked')} />}
+                <span className="mt-1 block truncate text-xs font-medium text-ink">{set.name[locale]}</span>
+                <span className="block truncate text-[11px] text-ink-muted">{kindNames(set, tk)}</span>
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+
       <div className="space-y-2">
         <p id={colorsId} className="text-xs font-semibold text-ink">{t('colors.title')}</p>
         <div role="radiogroup" aria-labelledby={colorsId} className="space-y-2">
@@ -230,42 +266,6 @@ export function DesignPanel({ choice, onChange, tint, owner, suggested, acuan, d
           </p>
         )}
       </div>
-
-      {choice.mode === 'ai' ? (
-        acuan
-      ) : (
-        <>
-          <div className="space-y-2">
-            <p className="text-xs font-semibold text-ink">{t('pick')}</p>
-            <KindFilter value={choice.kind} onChange={(kind) => onChange(kindPatch(choice, kind))} disabled={disabled} />
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <button data-tour="desain-template" type="button" disabled={disabled} aria-pressed={choice.slug === AUTO_TEMPLATE} onClick={() => onChange({ slug: AUTO_TEMPLATE })} className={CARD}>
-              <span className={`${RING(choice.slug === AUTO_TEMPLATE)} flex aspect-[4/5] flex-col justify-end gap-1 bg-gradient-to-br from-accent to-accent-deep p-3 text-white`}>
-                <span className="flex items-center gap-1 text-sm font-semibold">
-                  <Sparkles size={14} aria-hidden="true" />
-                  {t('auto')}
-                </span>
-                <span className="text-[11px] leading-snug text-white/85">{t('autoNow', { name: suggested.name[locale] })}</span>
-              </span>
-              {choice.slug === AUTO_TEMPLATE && <Picked label={t('picked')} />}
-              <span className="mt-1 block truncate text-xs font-medium text-ink">{t('autoLabel')}</span>
-              <span className="block truncate text-[11px] text-ink-muted">{choice.kind ? tk(choice.kind) : t('autoAny')}</span>
-            </button>
-            {/* A single page would repeat on every slide; the editor's own gallery offers it. */}
-            {TEMPLATE_SETS.filter((set) => set.doc.pages.length > 1 && (!choice.kind || set.kinds.includes(choice.kind))).map((set) => (
-              <button key={set.slug} type="button" disabled={disabled} aria-pressed={choice.slug === set.slug} onClick={() => onChange({ slug: set.slug })} className={CARD}>
-                <span className={RING(choice.slug === set.slug)}>
-                  <TemplateThumb doc={brandedPreview(set, { tint: shown, owner })} index={0} width={160} />
-                </span>
-                {choice.slug === set.slug && <Picked label={t('picked')} />}
-                <span className="mt-1 block truncate text-xs font-medium text-ink">{set.name[locale]}</span>
-                <span className="block truncate text-[11px] text-ink-muted">{kindNames(set, tk)}</span>
-              </button>
-            ))}
-          </div>
-        </>
-      )}
     </div>
   )
 }
