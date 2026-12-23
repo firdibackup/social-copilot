@@ -86,6 +86,9 @@ describe('writeTemplateCarousel', () => {
     const writer = calls.find((messages) => String(messages[0].content).startsWith('You write the copy'))!
     expect(writer[0].content).toContain('Whenever a scene shows one of them, even in passing or under another word (for a housing brand: a house, its facade')
     expect(writer[0].content).not.toContain('show a product only where the slide is about it')
+    // One house on every slide, the last one too, from any angle (owner, 2026-12-23).
+    expect(writer[0].content).toContain('Every scene that shows the brand\'s own kind of product shows that same one, cover and last slide included, from any angle or distance')
+    expect(writer[0].content).toContain('A photo of people or a place that shows another building or product (people in front of some house) is never listed on a slide that shows the main one')
     expect(result.slides.map((slide) => slide.productGroupIds)).toEqual([[], [house.id], [], []])
   })
 
