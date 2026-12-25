@@ -22,6 +22,8 @@ import { claimNextSlide } from '@/lib/slides'
 import { refreshExpiringThreadsTokens } from '@/lib/threads-connection'
 import { refreshTrendIdeas, trendRunDue } from '@/lib/trend-ideas'
 import { quotaConfigured, refreshRouterQuota } from '@/lib/router-quota'
+import { geminiVpsConfigured, syncGeminiVps } from '@/lib/gemini-vps'
+import { pruneChannelUses } from '@/lib/image-channel-status'
 import { inTurn } from './in-turn'
 import { processPost } from './publish'
 import { processStory } from './story-publish'
@@ -72,6 +74,8 @@ const DM_IDLE_MS = 1_000
 const TREND_CHECK_MS = 5 * 60_000
 /** Admin's 9Router quota bars: often enough that a few images between readings measure their cost. */
 const QUOTA_CHECK_MS = 5 * 60_000
+const GEMINI_VPS_CHECK_MS = 60_000
+const CHANNEL_PRUNE_MS = 60 * 60_000
 
 let stopping = false
 const wakers = new Set<() => void>()
@@ -305,6 +309,29 @@ async function quotaLoop(): Promise<void> {
   }
 }
 
+/** Google Gemini VPS: puts a newly saved cookie in place and records whether it is signed in, every minute. */
+async function geminiVpsLoop(): Promise<void> {
+  let prunedAt = 0
+  while (!stopping) {
+    if (geminiVpsConfigured()) {
+      try {
+        await syncGeminiVps()
+      } catch (error) {
+        console.error('[worker] Google Gemini VPS gagal dicek:', describeError(error))
+      }
+    }
+    if (Date.now() - prunedAt >= CHANNEL_PRUNE_MS) {
+      prunedAt = Date.now()
+      try {
+        await pruneChannelUses()
+      } catch (error) {
+        console.error('[worker] catatan saluran gambar gagal dibersihkan:', describeError(error))
+      }
+    }
+    await sleep(GEMINI_VPS_CHECK_MS)
+  }
+}
+
 /** Mimo's answers: several at once, since an answer mostly waits on the AI. */
 async function chatLoop(): Promise<void> {
   while (!stopping) {
@@ -365,7 +392,7 @@ async function main(): Promise<void> {
   }
   console.log(`[worker] berjalan: draft/skrip ${CONTENT_SLOTS} sekaligus, publish Instagram, Story, dan Threads setiap 5 detik, slide AI ${SLIDE_SLOTS} sekaligus, revisi slide ${EDIT_SLOTS} sekaligus, pisah ajaib otomatis ${LAYER_SLOTS} sekaligus, chat Mimo ${CHAT_SLOTS} sekaligus, cari ide ${IDEA_SLOTS} sekaligus, DM baru tiap 3 detik saat dibuka atau ada Auto DM aktif (selain itu tiap menit), komentar untuk Auto DM tiap 5 detik, ide tren tiap jam`)
   await Promise.all([
-    billingLoop(), publishLoop(), storyLoop(), threadsLoop(), tokenLoop(), editorialLoop(), trendLoop(), quotaLoop(),
+    billingLoop(), publishLoop(), storyLoop(), threadsLoop(), tokenLoop(), editorialLoop(), trendLoop(), quotaLoop(), geminiVpsLoop(),
     ...Array.from({ length: CONTENT_SLOTS }, contentLoop),
     ...Array.from({ length: SLIDE_SLOTS }, slideLoop),
     ...Array.from({ length: EDIT_SLOTS }, editLoop),
