@@ -216,6 +216,12 @@ export async function requeueSlide(slideId: string, message: string, delayMs: nu
     .eq('id', slideId).eq('lease', lease).eq('status', 'generating'))
 }
 
+/** The attempt holding the slide is still at work: claim_next_slide retakes a slide only after 5 silent minutes. */
+export async function claimSlideAgain(slideId: string, lease: string): Promise<void> {
+  unwrap(await db().from('post_slides').update({ claimed_at: new Date().toISOString() })
+    .eq('id', slideId).eq('lease', lease).eq('status', 'generating'))
+}
+
 /** The owner's Coba lagi: a failed slide waits for the worker again. False when it isn't failed (anymore). */
 export async function retrySlide(userId: string, slideId: string): Promise<boolean> {
   const { data, error } = await db().rpc('retry_slide', { p_user_id: userId, p_id: slideId })

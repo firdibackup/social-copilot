@@ -19,11 +19,14 @@ const setting = (key: 'GEMINI_VPS_URL' | 'GEMINI_VPS_KEY' | 'GEMINI_VPS_COOKIE_F
 
 export const geminiVpsConfigured = () => setting('GEMINI_VPS_URL') !== null && setting('GEMINI_VPS_KEY') !== null
 
-/** Images took 46–122 s on 2026-12-25; past this the caller moves on, while the request itself runs until the server answers. */
-const IMAGE_TIMEOUT_MS = 170_000
+/**
+ * Images took 46–122 s on 2026-12-25, but a stalled one that Gemini-FastAPI recovers can take 3–5.5 min and was thrown
+ * away at the old 170 s. Past this the caller moves on, while the request itself runs until the server answers.
+ */
+const IMAGE_TIMEOUT_MS = 300_000
 /** Gemini-FastAPI's own `timeout` (450 s) plus a margin: the longest the server can work on one request. */
 const SERVER_TIMEOUT_MS = 480_000
-/** Waiting for the turn plus IMAGE_TIMEOUT_MS stays inside the worker's 5 minutes per slide. */
+/** A slide keeps its claim alive meanwhile (processSlide's heartbeat), so this wait need not fit its 5 minutes. */
 const TURN_WAIT_MS = 100_000
 const HEALTH_TIMEOUT_MS = 10_000
 

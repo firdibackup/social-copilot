@@ -17,7 +17,6 @@ import { claimDuePost } from '@/lib/posts'
 import { processSlide } from '@/lib/slide-generation'
 import { processTemplateJob } from '@/lib/template-job'
 import { claimSlideEdit, processSlideEditJob } from '@/lib/slide-edit-jobs'
-import { claimSlideLayerJob, processSlideLayerJob } from '@/lib/slide-layer-jobs'
 import { claimNextSlide } from '@/lib/slides'
 import { refreshExpiringThreadsTokens } from '@/lib/threads-connection'
 import { refreshTrendIdeas, trendRunDue } from '@/lib/trend-ideas'
@@ -57,11 +56,6 @@ const CHAT_SLOTS = 8
 const IDEA_SLOTS = 4
 /** Slide revisions: the owner is watching, so they are looked for every second and have slots of their own. */
 const EDIT_SLOTS = 4
-/**
- * Pisah ajaib made ahead for new slides, beside the slide slots so it never slows a post down; a split takes 25–60 s.
- * Slides now come in two waves of up to 5 at once, so 4 slots keep the last slide from waiting behind the others.
- */
-const LAYER_SLOTS = 4
 /**
  * DMs: each look waits about 3 seconds on Instagram, so 4 at once serve 4 owners with the DM tab open or an
  * active Auto DM rule every 3 to 4 seconds, or about 80 accounts a minute in the background.
@@ -106,7 +100,6 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
 const nextSlide = inTurn(claimNextSlide, () => sleep(SLIDE_IDLE_MS), () => stopping)
 const nextContentJob = inTurn(claimContentJob, () => sleep(SLIDE_IDLE_MS), () => stopping)
 const nextTemplateJob = inTurn(claimTemplateJob, () => sleep(SLIDE_IDLE_MS), () => stopping)
-const nextSlideLayerJob = inTurn(claimSlideLayerJob, () => sleep(SLIDE_IDLE_MS), () => stopping)
 const nextSlideEdit = inTurn(claimSlideEdit, () => sleep(CHAT_IDLE_MS), () => stopping)
 const nextIdeaJob = inTurn(claimIdeaJob, () => sleep(CHAT_IDLE_MS), () => stopping)
 const nextChatJob = inTurn(claimChatJob, () => sleep(CHAT_IDLE_MS), () => stopping)
@@ -231,21 +224,6 @@ async function editorialLoop(): Promise<void> {
       console.error('[worker] siklus akun acuan tulisan gagal:', describeError(error))
     }
     await sleep(EDITORIAL_IDLE_MS)
-  }
-}
-
-async function layerLoop(): Promise<void> {
-  while (!stopping) {
-    try {
-      const job = await nextSlideLayerJob()
-      if (job) {
-        await processSlideLayerJob(job)
-        continue
-      }
-    } catch (error) {
-      console.error('[worker] siklus pisah ajaib otomatis gagal:', describeError(error))
-    }
-    await sleep(SLIDE_IDLE_MS)
   }
 }
 
@@ -390,7 +368,7 @@ async function main(): Promise<void> {
     await Promise.all(Array.from({ length: TEMPLATE_SLOTS }, templateLoop))
     return
   }
-  console.log(`[worker] berjalan: draft/skrip ${CONTENT_SLOTS} sekaligus, publish Instagram, Story, dan Threads setiap 5 detik, slide AI ${SLIDE_SLOTS} sekaligus, revisi slide ${EDIT_SLOTS} sekaligus, pisah ajaib otomatis ${LAYER_SLOTS} sekaligus, chat Mimo ${CHAT_SLOTS} sekaligus, cari ide ${IDEA_SLOTS} sekaligus, DM baru tiap 3 detik saat dibuka atau ada Auto DM aktif (selain itu tiap menit), komentar untuk Auto DM tiap 5 detik, ide tren tiap jam`)
+  console.log(`[worker] berjalan: draft/skrip ${CONTENT_SLOTS} sekaligus, publish Instagram, Story, dan Threads setiap 5 detik, slide AI ${SLIDE_SLOTS} sekaligus, revisi slide ${EDIT_SLOTS} sekaligus, chat Mimo ${CHAT_SLOTS} sekaligus, cari ide ${IDEA_SLOTS} sekaligus, DM baru tiap 3 detik saat dibuka atau ada Auto DM aktif (selain itu tiap menit), komentar untuk Auto DM tiap 5 detik, ide tren tiap jam`)
   await Promise.all([
     billingLoop(), publishLoop(), storyLoop(), threadsLoop(), tokenLoop(), editorialLoop(), trendLoop(), quotaLoop(), geminiVpsLoop(),
     ...Array.from({ length: CONTENT_SLOTS }, contentLoop),
@@ -400,7 +378,6 @@ async function main(): Promise<void> {
     ...Array.from({ length: IDEA_SLOTS }, ideaLoop),
     ...Array.from({ length: DM_SLOTS }, dmLoop),
     ...Array.from({ length: COMMENT_SLOTS }, commentLoop),
-    ...Array.from({ length: LAYER_SLOTS }, layerLoop),
     ...Array.from({ length: TEMPLATE_SLOTS }, templateLoop),
   ])
   console.log('[worker] berhenti')

@@ -771,6 +771,16 @@ describe('drawImage for a template slide', () => {
     expect(imageLog(fixed)).toMatchObject({ check: { redrawn: true } })
   })
 
+  it('keeps the slide without a redraw when only its subject came out wrong', async () => {
+    vi.mocked(chatCompletion).mockResolvedValue('{"lines":["Cek ongkir dulu","Ongkir mahal bikin pembeli mundur."],"shows":["townhouse"]}')
+    const drawn = await drawImage(USER, ACCOUNT, {
+      ...INPUT, headline: composeSlots({ ...DEFAULT_SYSTEM, subjects: ['townhouse'] }, [{ key: 'judul', text: 'Cek ongkir dulu' }, { key: 'isi', text: 'Ongkir mahal bikin pembeli mundur.' }]),
+      example: 'tpl-isi', scene: 'a parcel on a desk', slide: { index: 2, count: 5, role: 'isi' }, design,
+    })
+    expect(vi.mocked(generateImage)).toHaveBeenCalledTimes(1)
+    expect(drawn.check).toEqual({ faults: ['shows townhouse from the template, which is not this slide\'s topic'], redrawn: false })
+  })
+
   it('keeps the slide when it cannot be read back', async () => {
     vi.mocked(chatCompletion).mockRejectedValue(new Error('down'))
     const drawn = await drawImage(USER, ACCOUNT, { ...INPUT, headline, example: 'tpl-isi', slide: { index: 2, count: 5, role: 'isi' }, design })

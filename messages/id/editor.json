@@ -602,7 +602,6 @@
     "resetFailed": "Gagal kembali ke gambar asli. Coba lagi.",
     "noOriginal": "Gambar asli sudah tidak ada.",
     "noText": "Tidak ada teks atau elemen yang bisa dipisahkan di slide ini. Kredit tidak dipotong.",
-    "autoPreparing": "Pisah ajaib slide ini sedang disiapkan otomatis. Tunggu sebentar.",
     "alreadyLayered": "Slide ini sudah berlapis. Buka Edit desain, lalu pakai Pisah ajaib untuk memisahkan objek.",
     "busy": "Slide ini sedang diproses. Tunggu sebentar.",
     "tooManySlides": "Satu post maksimal {count} slide.",
@@ -972,9 +971,6 @@
       "stepFinish": "Menyiapkan lapisan…",
       "wait": "Biasanya kurang dari semenit. Jangan tutup halaman ini."
     },
-    "autoBusy": "Menyiapkan Pisah ajaib slide {slide}…",
-    "autoSlow": "Pisah ajaib slide ini masih disiapkan. Coba lagi sebentar lagi.",
-    "autoCancel": "Batal",
     "magicBusy": "Pisah ajaib slide {slide}…",
     "weight": "Ketebalan",
     "weights": {
