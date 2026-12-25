@@ -117,6 +117,8 @@ describe('classifyGeminiVps', () => {
     expect(classifyGeminiVps(0, '', NOW).kind).toBe('mati')
     expect(classifyGeminiVps(502, 'Bad gateway', NOW).kind).toBe('mati')
     expect(classifyGeminiVps(200, 'Jawaban tanpa gambar', NOW).kind).toBe('tanpa_gambar')
+    // Seen 2026-12-25: "Design in" holds "sign in", which left the channel out for 15 minutes as signed out.
+    expect(classifyGeminiVps(200, 'Gemini menjawab tanpa gambar: **Design inner carousel slide** Establishing the visual flow', NOW).kind).toBe('tanpa_gambar')
     expect(classifyGeminiVps(400, 'Prompt ditolak', NOW).kind).toBe('lainnya')
   })
 })

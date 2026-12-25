@@ -140,7 +140,8 @@ export function classifyGeminiVps(status: number, message: string, now: Date = n
   if (/no longer accepts the cookies|cookie values are up to date|signed.?out|failed to initialize client|authenticat/i.test(message) || status === 401 || status === 403) {
     return { kind: 'cookie_ditolak', until: null }
   }
-  if (/sudah masuk|signed in|sign in|log in|guest/i.test(message)) return { kind: 'cookie_kosong', until: null }
+  // Whole words only: Gemini's own thinking text ("Design inner carousel slide") is no guest refusal.
+  if (/\b(?:sudah masuk|signed in|sign in|log in|guest)\b/i.test(message)) return { kind: 'cookie_kosong', until: null }
   if (/tanpa gambar|no image/i.test(message)) return { kind: 'tanpa_gambar', until: null }
   if (status === 503 || status === 502 || status === 504) return { kind: 'mati', until: null }
   return { kind: 'lainnya', until: null }
