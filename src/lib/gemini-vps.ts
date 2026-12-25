@@ -174,21 +174,23 @@ export async function getGeminiCookieInfo(): Promise<GeminiCookieInfo | null> {
   return row && { version: row.version, updatedAt: row.updated_at, appliedVersion: row.applied_version, appliedAt: row.applied_at }
 }
 
-/** Saves a new cookie (`readCookieHeader`'s output) encrypted; the worker applies it within a minute. */
-export async function saveGeminiCookie(adminId: string, header: string): Promise<void> {
+/** Saves a new cookie (`readCookieHeader`'s output) encrypted and answers its version; the worker applies it within a minute. */
+export async function saveGeminiCookie(adminId: string, header: string): Promise<number> {
   const current = await readCookieRow()
+  const version = (current?.version ?? 0) + 1
   unwrap(
     await db()
       .from('gemini_vps_cookie')
       .upsert({
         id: true,
         cookie_encrypted: encryptToken(header),
-        version: (current?.version ?? 0) + 1,
+        version,
         updated_at: new Date().toISOString(),
         updated_by: adminId,
         applied_version: current?.applied_version ?? 0,
       }),
   )
+  return version
 }
 
 const run = (command: string) =>

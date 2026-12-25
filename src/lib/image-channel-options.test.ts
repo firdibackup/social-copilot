@@ -3,6 +3,7 @@ import {
   ANTIGRAVITY_MODEL,
   CHATGPT_MODEL,
   channelOrder,
+  cookieProgress,
   classifyGeminiVps,
   parseChannelForm,
   readChannelConfig,
@@ -127,5 +128,24 @@ describe('skipUntil', () => {
     expect(skipUntil({ kind: 'cookie_ditolak', until: null }, NOW)).toBe('2026-12-25T10:15:00.000Z')
     expect(skipUntil({ kind: 'mati', until: null }, NOW)).toBe('2026-12-25T10:02:00.000Z')
     expect(skipUntil({ kind: 'lainnya', until: null }, NOW)).toBeNull()
+  })
+})
+
+describe('cookieProgress', () => {
+  const saved = { version: 4, updatedAt: '2026-12-25T10:00:00.000Z', appliedVersion: 3, appliedAt: '2026-12-25T09:00:00.000Z' }
+  const applied = { ...saved, appliedVersion: 4, appliedAt: '2026-12-25T10:01:00.000Z' }
+  const status = (state: 'sehat' | 'gagal', updatedAt: string, errorKind: 'cookie_ditolak' | 'mati' | 'belum_dipasang' | null = null) => ({ state, errorKind, updatedAt })
+  const at = (time: string) => Date.parse(`2026-12-25T${time}.000Z`)
+
+  it('follows the saved cookie from the worker to the sign-in check', () => {
+    expect(cookieProgress(4, saved, status('sehat', '2026-12-25T09:30:00.000Z'), at('10:00:30'))).toEqual({ step: 'menunggu' })
+    expect(cookieProgress(4, saved, status('gagal', '2026-12-25T10:00:40.000Z', 'belum_dipasang'), at('10:00:40'))).toEqual({ step: 'gagal', kind: 'belum_dipasang' })
+    // The status from before the cookie was applied says nothing about it.
+    expect(cookieProgress(4, applied, status('sehat', '2026-12-25T09:30:00.000Z'), at('10:01:10'))).toEqual({ step: 'mengecek' })
+    expect(cookieProgress(4, applied, status('sehat', '2026-12-25T10:01:20.000Z'), at('10:01:20'))).toEqual({ step: 'masuk' })
+    expect(cookieProgress(4, applied, status('gagal', '2026-12-25T10:01:30.000Z', 'cookie_ditolak'), at('10:01:30'))).toEqual({ step: 'gagal', kind: 'cookie_ditolak' })
+    // An image that failed while Gemini-FastAPI restarted doesn't end the wait, until the failure stands.
+    expect(cookieProgress(4, applied, status('gagal', '2026-12-25T10:01:05.000Z', 'mati'), at('10:01:30'))).toEqual({ step: 'mengecek' })
+    expect(cookieProgress(4, applied, status('gagal', '2026-12-25T10:03:00.000Z', 'mati'), at('10:03:30'))).toEqual({ step: 'gagal', kind: 'mati' })
   })
 })

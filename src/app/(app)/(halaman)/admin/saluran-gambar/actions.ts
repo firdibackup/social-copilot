@@ -29,19 +29,23 @@ export async function saveImageChannelsAction(_previous: FormState, formData: Fo
   return { error: null, success: t('imageChannels.form.saved') }
 }
 
+/** `version` is the saved cookie's, which the form follows until the worker has applied and checked it. */
+export type CookieFormState = FormState & { version?: number }
+
 /** A new gemini.google.com cookie for Google Gemini VPS. Stored encrypted; never echoed, logged or put in admin_log. */
-export async function saveGeminiCookieAction(_previous: FormState, formData: FormData): Promise<FormState> {
+export async function saveGeminiCookieAction(_previous: CookieFormState, formData: FormData): Promise<CookieFormState> {
   const t = await getTranslations('admin')
   const admin = await requireAdmin()
   const header = readCookieHeader(String(formData.get('cookie') ?? ''))
   if (!header) return failed(t('imageChannels.cookie.invalid'))
+  let version: number
   try {
-    await saveGeminiCookie(admin.id, header)
+    version = await saveGeminiCookie(admin.id, header)
   } catch (error) {
     console.error('[admin] cookie Gemini gagal disimpan:', describeError(error))
     return failed(t('imageChannels.cookie.saveFailed'))
   }
   await logAdminAction(admin, 'save_settings', null, { geminiCookie: 'diganti' })
   refresh()
-  return { error: null, success: t('imageChannels.cookie.saved') }
+  return { error: null, success: null, version }
 }
