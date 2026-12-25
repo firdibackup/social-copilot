@@ -140,7 +140,7 @@ function WindowBar({ window, t, locale }: { window: QuotaWindow; t: Translate; l
   )
 }
 
-function Bar({ remaining, thin = false }: { remaining: number; thin?: boolean }) {
+export function Bar({ remaining, thin = false }: { remaining: number; thin?: boolean }) {
   const tone = remaining <= 0 ? 'bg-red-500' : remaining < 20 ? 'bg-amber-500' : 'bg-emerald-500'
   return (
     <div

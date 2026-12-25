@@ -933,6 +933,22 @@
       "saveFailed": "Couldn't save the cookie. Has the image channels migration run?",
       "invalid": "The cookie couldn't be read or has no __Secure-1PSID. Copy it again from gemini.google.com while signed in."
     },
+    "credits": {
+      "title": "Google Gemini credits left",
+      "intro": "The worker reads them from the installed Google account every 5 minutes, the same numbers as Usage limits on gemini.google.com. Google counts credits, not images, so the image count is an estimate.",
+      "plan": "Google account plan: {plan}",
+      "credits": "{remaining} of {total} credits",
+      "creditsNoTotal": "{remaining} credits",
+      "windows": {
+        "5h": "5 hours",
+        "weekly": "Weekly"
+      },
+      "imagesLeft": "± {count} more images",
+      "perImage": "One image uses ± {credits} credits, measured from images this account made.",
+      "perImageRough": "One image uses ± {credits} credits (first guess; measured again after 3 images).",
+      "empty": "Not read yet. The worker reads it every 5 minutes while the Google account is signed in.",
+      "stale": "This data is over 20 minutes old. The worker may have stopped or the Google account signed out."
+    },
     "limits": {
       "title": "Usage limits",
       "gemini": "Google publishes no exact image limits for Gemini. Free accounts get standard limits; paid Google AI subscriptions get roughly 2 to 20 times more.",

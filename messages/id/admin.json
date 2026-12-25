@@ -933,6 +933,22 @@
       "saveFailed": "Cookie gagal disimpan. Sudahkah migrasi saluran gambar dijalankan?",
       "invalid": "Cookie tidak terbaca atau tidak berisi __Secure-1PSID. Salin lagi dari gemini.google.com saat sudah masuk."
     },
+    "credits": {
+      "title": "Sisa kredit Google Gemini",
+      "intro": "Worker membacanya dari akun Google yang terpasang tiap 5 menit, angka yang sama dengan Batas pemakaian di gemini.google.com. Google menghitung kredit, bukan gambar, jadi jumlah gambar adalah perkiraan.",
+      "plan": "Paket akun Google: {plan}",
+      "credits": "{remaining} dari {total} kredit",
+      "creditsNoTotal": "{remaining} kredit",
+      "windows": {
+        "5h": "5 jam",
+        "weekly": "Mingguan"
+      },
+      "imagesLeft": "± {count} gambar lagi",
+      "perImage": "Satu gambar memakai ± {credits} kredit, diukur dari gambar yang sudah dibuat akun ini.",
+      "perImageRough": "Satu gambar memakai ± {credits} kredit (perkiraan awal; diukur ulang setelah 3 gambar).",
+      "empty": "Belum terbaca. Worker membacanya tiap 5 menit selama akun Google masuk.",
+      "stale": "Data ini sudah lebih dari 20 menit. Worker mungkin berhenti atau akun Google keluar."
+    },
     "limits": {
       "title": "Batas pemakaian",
       "gemini": "Google tidak menerbitkan angka pasti batas gambar Gemini. Akun gratis mendapat batas standar; langganan Google AI berbayar mendapat sekitar 2 sampai 20 kali lipat.",

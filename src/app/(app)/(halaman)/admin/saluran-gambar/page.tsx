@@ -16,6 +16,7 @@ import { QuotaCard } from '../quota-card'
 import { CARD, CARD_TITLE, HINT } from '../ui'
 import { ChannelForm } from './channel-form'
 import { CookieForm } from './cookie-form'
+import { GeminiCredits } from './gemini-credits'
 
 type Translate = Awaited<ReturnType<typeof getTranslations<'admin'>>>
 type Locale = Parameters<typeof formatShortDateTime>[1]
@@ -68,6 +69,8 @@ async function Channels() {
           ))}
         </ol>
       </section>
+
+      {config.enabled.gemini_vps && <GeminiCredits usage={cookie?.usage ?? null} t={t} locale={locale} />}
 
       <section className={CARD}>
         <h2 className={CARD_TITLE}>{t('imageChannels.form.title')}</h2>

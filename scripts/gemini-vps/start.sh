@@ -20,4 +20,6 @@ if [ -s "$GEMINI_VPS_COOKIE_FILE" ]; then
 fi
 
 cd "$GEMINI_VPS_HOME"
-exec .venv/bin/python run.py
+# serve.py runs run.py with the /carousely/usage route added; it imports Gemini-FastAPI's `app` from here.
+export PYTHONPATH="$GEMINI_VPS_HOME"
+exec .venv/bin/python "$(dirname "$(readlink -f "$0")")/serve.py"
