@@ -645,6 +645,12 @@ const TEMPLATE_SIZES: Record<ImageFormat, string> = { '4:5': '1122x1402', '1:1':
  * each side). Each edge may lose up to 3% (42 px of 1402) to fill the frame, about the template's 40 px text margin.
  */
 const TEMPLATE_EDGE_TRIM = 0.03
+/**
+ * A slide is drawn a second time only for wrong text, and only when the first image came within this time. Subject
+ * faults alone never redraw it: on 2026-12-25 they flagged the owner's own houses as the template's on almost every
+ * PARKSPRING slide, and each redraw added one to two minutes on the single Google Gemini VPS queue.
+ */
+const REDRAW_WITHIN_MS = 120_000
 
 /** A template-mode slide (template-system.ts): a carousel slide, not an edit, whose headline carries slots. */
 export function templateSlide(input: Pick<ImageInput, 'headline' | 'slide' | 'edit' | 'design'>):
@@ -730,17 +736,20 @@ async function drawTemplateSlide(
   signal?.throwIfAborted()
   const draw = async (text: string) => new Uint8Array(Buffer.from(await generateImage({ prompt: text, size: TEMPLATE_SIZES[input.format], images }, undefined, signal), 'base64'))
   // Read the slide back (QA-FINAL-2 H1, H2): its text against the slots, and none of the template's own subjects. A
-  // slide with faults is drawn once more with them named, and the one with fewer faults is kept.
+  // slide with wrong text is drawn once more with its faults named (REDRAW_WITHIN_MS), and the one with fewer is kept.
   const expected = slots.slots.map((slot) => slot.text)
   const check = (bytes: Uint8Array) => checkSlide(bytes, expected, system.subjects, input.scene, signal)
+  const started = Date.now()
   let bytes = await draw(prompt)
   let kept = prompt
   let result: DrawnImage['check']
-  const faults = await check(bytes)
-  if (faults && faults.length > 0) {
+  const read = await check(bytes)
+  const faults = read && [...read.text, ...read.subject]
+  if (read && faults && read.text.length > 0 && Date.now() - started < REDRAW_WITHIN_MS) {
     const retry = `${prompt}\nThe last attempt at this slide had these faults; fix them: ${faults.join('; ')}.`
     const second = await draw(retry)
-    const again = await check(second)
+    const reread = await check(second)
+    const again = reread && [...reread.text, ...reread.subject]
     if (again && again.length < faults.length) {
       bytes = second
       kept = retry
@@ -764,13 +773,13 @@ async function drawTemplateSlide(
 const CHECK_WIDTH = 1080
 
 /** The faults of a drawn template slide; null when it could not be read back, which never stops the slide. */
-async function checkSlide(bytes: Uint8Array, expected: string[], subjects: string[], scene: string, signal?: AbortSignal): Promise<string[] | null> {
+async function checkSlide(bytes: Uint8Array, expected: string[], subjects: string[], scene: string, signal?: AbortSignal): Promise<{ text: string[]; subject: string[] } | null> {
   try {
     const url = await toReferenceDataUrl(bytes, CHECK_WIDTH)
     const answer = readJson(await chatCompletion([{ role: 'user', content: [{ type: 'text', text: checkPrompt(subjects) }, { type: 'image_url', image_url: { url } }] }], undefined, signal))
     if (!answer || !Array.isArray(answer.lines)) return null
     const lines = answer.lines.filter((line): line is string => typeof line === 'string')
-    return [...textFaults(expected, lines), ...subjectFaults(subjects, answer.shows, scene)]
+    return { text: textFaults(expected, lines), subject: subjectFaults(subjects, answer.shows, scene) }
   } catch (error) {
     if (signal?.aborted) throw error
     console.error('[template] slide tidak bisa dicek:', describeError(error))
