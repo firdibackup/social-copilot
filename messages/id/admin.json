@@ -921,7 +921,15 @@
       "label": "Cookie baru",
       "hint": "Tempel isi header Cookie dari gemini.google.com, atau baris tabel cookie dari Chrome DevTools. Wajib ada __Secure-1PSID. Setelah disimpan, worker memasangnya dan memulai ulang Gemini-FastAPI.",
       "save": "Simpan cookie",
-      "saved": "Cookie disimpan. Worker akan memasangnya di VPS dalam sekitar 1 menit.",
+      "progress": {
+        "disimpan": "Cookie tersimpan",
+        "menunggu": "Menunggu worker memasangnya di VPS (sekitar 1 menit)",
+        "mengecek": "Memulai ulang Google Gemini VPS dan mengecek login Google (sampai 1 menit)",
+        "elapsed": "Sudah berjalan {seconds} detik. Halaman ini diperbarui sendiri, tidak perlu dimuat ulang.",
+        "masuk": "Cookie terpasang dan akun Google sudah masuk. Google Gemini VPS siap membuat gambar.",
+        "gagal": "Cookie terpasang, tapi Google Gemini VPS belum bisa dipakai: {kind}.",
+        "lama": "Sudah 5 menit belum ada kabar dari worker. Cek apakah worker menyala, lalu muat ulang halaman ini."
+      },
       "saveFailed": "Cookie gagal disimpan. Sudahkah migrasi saluran gambar dijalankan?",
       "invalid": "Cookie tidak terbaca atau tidak berisi __Secure-1PSID. Salin lagi dari gemini.google.com saat sudah masuk."
     },

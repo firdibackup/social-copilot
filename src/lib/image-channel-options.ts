@@ -157,3 +157,33 @@ export function skipUntil(failure: ChannelFailure, now: Date = new Date()): stri
   const wait = minutes[failure.kind]
   return wait === undefined ? null : new Date(now.getTime() + wait * 60_000).toISOString()
 }
+
+/**
+ * Where a cookie saved on Admin › Saluran gambar is: waiting for the worker (it looks every minute), applied and being
+ * checked (Gemini-FastAPI restarts and signs in, up to a minute), signed in, or failed with a kind. Only a check made
+ * after the cookie was applied counts. An image that failed while Gemini-FastAPI restarted can land first, so only the
+ * health check's own verdicts end the wait at once, and any other failure only once it still stands `SETTLE_MS` after.
+ */
+export type CookieProgress =
+  | { step: 'menunggu' | 'mengecek' | 'masuk' }
+  | { step: 'gagal'; kind: ChannelErrorKind }
+
+const SETTLE_MS = 150_000
+const HEALTH_VERDICTS: ChannelErrorKind[] = ['cookie_kosong', 'cookie_ditolak', 'belum_dipasang']
+
+export function cookieProgress(
+  saved: number,
+  cookie: { version: number; updatedAt: string; appliedVersion: number; appliedAt: string | null } | null,
+  status: { state: 'sehat' | 'gagal'; errorKind: ChannelErrorKind | null; updatedAt: string } | null,
+  now = Date.now(),
+): CookieProgress {
+  const kind = status?.state === 'gagal' ? (status.errorKind ?? 'lainnya') : null
+  if (!cookie || cookie.appliedVersion < saved || !cookie.appliedAt) {
+    // The worker records a missing setup instead of applying.
+    return kind === 'belum_dipasang' && cookie && Date.parse(status!.updatedAt) >= Date.parse(cookie.updatedAt) ? { step: 'gagal', kind } : { step: 'menunggu' }
+  }
+  const appliedAt = Date.parse(cookie.appliedAt)
+  if (!status || Date.parse(status.updatedAt) < appliedAt) return { step: 'mengecek' }
+  if (!kind) return { step: 'masuk' }
+  return HEALTH_VERDICTS.includes(kind) || now - appliedAt >= SETTLE_MS ? { step: 'gagal', kind } : { step: 'mengecek' }
+}

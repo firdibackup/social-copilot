@@ -921,7 +921,15 @@
       "label": "New cookie",
       "hint": "Paste the Cookie header from gemini.google.com, or cookie table rows from Chrome DevTools. __Secure-1PSID is required. Once saved, the worker installs it and restarts Gemini-FastAPI.",
       "save": "Save cookie",
-      "saved": "Cookie saved. The worker will install it on the VPS within about 1 minute.",
+      "progress": {
+        "disimpan": "Cookie saved",
+        "menunggu": "Waiting for the worker to install it on the VPS (about 1 minute)",
+        "mengecek": "Restarting Google Gemini VPS and checking the Google sign-in (up to 1 minute)",
+        "elapsed": "Running for {seconds} seconds. This page updates by itself; no need to reload.",
+        "masuk": "Cookie installed and the Google account is signed in. Google Gemini VPS is ready to draw.",
+        "gagal": "Cookie installed, but Google Gemini VPS can't be used yet: {kind}.",
+        "lama": "No word from the worker after 5 minutes. Check that the worker is running, then reload this page."
+      },
       "saveFailed": "Couldn't save the cookie. Has the image channels migration run?",
       "invalid": "The cookie couldn't be read or has no __Secure-1PSID. Copy it again from gemini.google.com while signed in."
     },

@@ -111,6 +111,14 @@ export async function readChannelOverview(now = Date.now()): Promise<Record<Imag
   return Object.fromEntries(entries) as Record<ImageChannel, ChannelOverview>
 }
 
+/** One channel's last status, without the usage counts; null before its first. */
+export async function readChannelStatus(channel: ImageChannel): Promise<ChannelStatus | null> {
+  const row = unwrap(
+    await db().from('image_channel_status').select('state, error_kind, error_detail, until, updated_at').eq('channel', channel).maybeSingle(),
+  ) as { state: 'sehat' | 'gagal'; error_kind: ChannelErrorKind | null; error_detail: string | null; until: string | null; updated_at: string } | null
+  return row && { state: row.state, errorKind: row.error_kind, errorDetail: row.error_detail, until: row.until, updatedAt: row.updated_at }
+}
+
 /** Usage rows older than 30 days. */
 export async function pruneChannelUses(now = Date.now()): Promise<void> {
   unwrap(await db().from('image_channel_uses').delete().lt('created_at', new Date(now - 30 * 24 * HOUR).toISOString()))
