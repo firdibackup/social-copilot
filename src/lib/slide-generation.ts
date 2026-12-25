@@ -11,7 +11,7 @@ import { drawImage, imageErrorMessage, imageLog, polaSlide, type DrawnImage } fr
 import type { ImageFormat, SlideDesign } from './image-options'
 import { stampLogo } from './logo-stamp'
 import { stampMarks } from './mark-stamp'
-import { RouterApiError } from './nine-router'
+import { ImageChannelsBusy, RouterApiError } from './nine-router'
 import { POLA_LOGO_AREA } from './pola-gpt'
 import { getPost, type Post } from './posts'
 import { padToFormat, toReferenceDataUrl, toSlideJpeg, toSystemDataUrl } from './slide-image'
@@ -33,6 +33,8 @@ import {
 export const MAX_SLIDE_ATTEMPTS = 3
 /** Waits before the 2nd and 3rd try. */
 const RETRY_DELAYS_MS = [30_000, 120_000]
+/** A slide that only waited for Google Gemini VPS's turn goes back this soon, its try not counted. */
+const BUSY_DELAY_MS = 10_000
 
 /**
  * The provider's image as an Instagram-ready JPEG in Aset. With `withLogo`, the brand logo is stamped on it first,
@@ -175,9 +177,12 @@ export async function processSlide({ userId, accountId, attemptCount, slide, lea
     if (assetId) await deleteAsset(userId, assetId).catch((failure) => console.error('[slide] gambar sementara gagal dibersihkan:', describeError(failure)))
     if (error instanceof GenerationCancelled) return
     const message = error instanceof SlideError ? error.message : imageErrorMessage(error)
-    if (!(error instanceof SlideError)) console.error('[slide] gagal dibuat:', describeError(error))
+    if (error instanceof ImageChannelsBusy) console.warn('[slide] menunggu giliran Google Gemini VPS')
+    else if (!(error instanceof SlideError)) console.error('[slide] gagal dibuat:', describeError(error))
     try {
-      if (isTransientSlideError(error) && attemptCount < MAX_SLIDE_ATTEMPTS) {
+      if (error instanceof ImageChannelsBusy) {
+        await requeueSlide(slide.id, message, BUSY_DELAY_MS, lease, attemptCount)
+      } else if (isTransientSlideError(error) && attemptCount < MAX_SLIDE_ATTEMPTS) {
         await requeueSlide(slide.id, message, RETRY_DELAYS_MS[Math.min(attemptCount, RETRY_DELAYS_MS.length) - 1], lease)
       } else {
         await failSlide(slide.id, message, lease)
