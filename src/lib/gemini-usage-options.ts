@@ -32,7 +32,7 @@ export interface GeminiUsage {
   pendingImages: number
 }
 
-/** 2026-12-25 on the owner's free account: 1,200 credits per 5 hours, 26–38 credits an image (about 30). */
+/** 2026-12-25 on the owner's Google account (plan PLUS): 1,200 credits per 5 hours, 26–38 credits an image (about 30). */
 export const GEMINI_CREDITS_PER_IMAGE = 30
 /** Fewer images than this between readings is too few to divide by: they are added up first. */
 const MIN_IMAGES = 3
