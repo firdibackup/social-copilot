@@ -21,6 +21,7 @@ import { claimNextSlide } from '@/lib/slides'
 import { refreshExpiringThreadsTokens } from '@/lib/threads-connection'
 import { refreshTrendIdeas, trendRunDue } from '@/lib/trend-ideas'
 import { quotaConfigured, refreshRouterQuota } from '@/lib/router-quota'
+import { maybeStartGeminiLogin } from '@/lib/gemini-login'
 import { geminiVpsConfigured, syncGeminiVps } from '@/lib/gemini-vps'
 import { pruneChannelUses } from '@/lib/image-channel-status'
 import { inTurn } from './in-turn'
@@ -287,15 +288,24 @@ async function quotaLoop(): Promise<void> {
   }
 }
 
-/** Google Gemini VPS: puts a newly saved cookie in place and records whether it is signed in, every minute. */
+/**
+ * Google Gemini VPS: puts a newly saved cookie in place and records whether it is signed in, every minute, and signs
+ * the Google account in again by itself when it was signed out (or when the admin asks).
+ */
 async function geminiVpsLoop(): Promise<void> {
   let prunedAt = 0
   while (!stopping) {
     if (geminiVpsConfigured()) {
+      let signedOut = false
       try {
-        await syncGeminiVps()
+        signedOut = await syncGeminiVps()
       } catch (error) {
         console.error('[worker] Google Gemini VPS gagal dicek:', describeError(error))
+      }
+      try {
+        await maybeStartGeminiLogin(signedOut)
+      } catch (error) {
+        console.error('[worker] login Google Gemini VPS gagal dicek:', describeError(error))
       }
     }
     if (Date.now() - prunedAt >= CHANNEL_PRUNE_MS) {
