@@ -111,6 +111,19 @@ export async function readChannelOverview(now = Date.now()): Promise<Record<Imag
   return Object.fromEntries(entries) as Record<ImageChannel, ChannelOverview>
 }
 
+/** Images the channel drew from `since` up to `until`. */
+export async function countChannelImages(channel: ImageChannel, since: string, until: string): Promise<number> {
+  const { count, error } = await db()
+    .from('image_channel_uses')
+    .select('id', { count: 'exact', head: true })
+    .eq('channel', channel)
+    .eq('ok', true)
+    .gte('created_at', since)
+    .lt('created_at', until)
+  if (error) throw error
+  return count ?? 0
+}
+
 /** One channel's last status, without the usage counts; null before its first. */
 export async function readChannelStatus(channel: ImageChannel): Promise<ChannelStatus | null> {
   const row = unwrap(

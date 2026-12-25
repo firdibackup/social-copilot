@@ -6,7 +6,8 @@ import { request as httpsRequest } from 'node:https'
 import { decryptToken, encryptToken } from './crypto'
 import { describeError } from './errors'
 import { classifyGeminiVps } from './image-channel-options'
-import { channelSkip, clearChannelSkip, recordChannelFailure, recordChannelSuccess } from './image-channel-status'
+import { channelSkip, clearChannelSkip, countChannelImages, recordChannelFailure, recordChannelSuccess } from './image-channel-status'
+import { nextGeminiUsage, parseGeminiUsage, readGeminiUsage, type GeminiUsage } from './gemini-usage-options'
 import type { ImageRequest } from './nine-router'
 import { db, unwrap } from './supabase'
 
@@ -198,6 +199,8 @@ export interface GeminiCookieInfo {
   /** The version the worker last put on the VPS; below `version` while it still has to. */
   appliedVersion: number
   appliedAt: string | null
+  /** The account's remaining credits as the worker last read them; null before the first reading of this cookie. */
+  usage: GeminiUsage | null
 }
 
 interface CookieRow {
@@ -206,18 +209,19 @@ interface CookieRow {
   updated_at: string
   applied_version: number
   applied_at: string | null
+  usage: unknown
 }
 
 async function readCookieRow(): Promise<CookieRow | null> {
   return unwrap(
-    await db().from('gemini_vps_cookie').select('cookie_encrypted, version, updated_at, applied_version, applied_at').maybeSingle(),
+    await db().from('gemini_vps_cookie').select('cookie_encrypted, version, updated_at, applied_version, applied_at, usage').maybeSingle(),
   ) as CookieRow | null
 }
 
 /** When the cookie was saved and applied; never the cookie itself. */
 export async function getGeminiCookieInfo(): Promise<GeminiCookieInfo | null> {
   const row = await readCookieRow()
-  return row && { version: row.version, updatedAt: row.updated_at, appliedVersion: row.applied_version, appliedAt: row.applied_at }
+  return row && { version: row.version, updatedAt: row.updated_at, appliedVersion: row.applied_version, appliedAt: row.applied_at, usage: readGeminiUsage(row.usage) }
 }
 
 /** Saves a new cookie (`readCookieHeader`'s output) encrypted and answers its version; the worker applies it within a minute. */
@@ -234,9 +238,38 @@ export async function saveGeminiCookie(adminId: string, header: string): Promise
         updated_at: new Date().toISOString(),
         updated_by: adminId,
         applied_version: current?.applied_version ?? 0,
+        usage: null,
       }),
   )
   return version
+}
+
+/** Credits move only while images are drawn; one reading asks Google twice. */
+const USAGE_EVERY_MS = 5 * 60_000
+const USAGE_TIMEOUT_MS = 30_000
+
+/**
+ * Reads the account's remaining credits from `GET /carousely/usage` (`scripts/gemini-vps/serve.py`) and stores them with
+ * what one image costs, learned from the images drawn since the last reading. Best effort: the page keeps the last one.
+ */
+async function refreshGeminiUsage(row: CookieRow): Promise<void> {
+  const previous = readGeminiUsage(row.usage)
+  if (previous && Date.now() - Date.parse(previous.checkedAt) < USAGE_EVERY_MS) return
+  try {
+    const response = await fetch(`${baseUrl()}/carousely/usage`, {
+      headers: { 'x-goog-api-key': setting('GEMINI_VPS_KEY') ?? '' },
+      signal: AbortSignal.timeout(USAGE_TIMEOUT_MS),
+    })
+    if (!response.ok) throw new Error(`HTTP ${response.status}`)
+    const reading = parseGeminiUsage(await response.json())
+    if (!reading) return
+    const checkedAt = new Date().toISOString()
+    const images = previous ? await countChannelImages('gemini_vps', previous.checkedAt, checkedAt) : 0
+    const usage = nextGeminiUsage(previous, reading, images, checkedAt)
+    unwrap(await db().from('gemini_vps_cookie').update({ usage }).eq('id', true).eq('version', row.version))
+  } catch (error) {
+    console.warn('[gemini-vps] sisa kredit gagal dibaca:', describeError(error))
+  }
 }
 
 const run = (command: string) =>
@@ -298,4 +331,5 @@ export async function syncGeminiVps(): Promise<void> {
     // A spent limit stays until its reset: health doesn't know about it.
     await recordChannelSuccess('gemini_vps', false)
   }
+  if (health.reached && health.signedIn && row && row.version === row.applied_version) await refreshGeminiUsage(row)
 }
