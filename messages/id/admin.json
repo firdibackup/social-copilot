@@ -911,6 +911,45 @@
         "none": "Nyalakan minimal satu saluran."
       }
     },
+    "login": {
+      "title": "Login Google otomatis",
+      "intro": "Worker masuk sendiri ke akun Google di VPS dan masuk lagi bila Google mengeluarkannya, jadi cookie tidak perlu ditempel manual. Sesi lahir dan dipakai di VPS saja. Pakai akun Google khusus untuk gambar, bukan akun pribadi.",
+      "email": "Email Google",
+      "password": "Password",
+      "passwordSaved": "Tersimpan. Kosongkan bila tidak diganti.",
+      "totp": "Kunci 2FA authenticator (opsional)",
+      "totpHint": "Isi bila akun memakai Verifikasi 2 Langkah dengan aplikasi authenticator: teks kunci yang Google tampilkan saat memasang authenticator (\"Tidak bisa memindai?\"). Dengan kunci ini worker bisa mengisi kodenya sendiri.",
+      "clearTotp": "Hapus kunci 2FA yang tersimpan",
+      "save": "Simpan data login",
+      "saved": "Data login tersimpan. Worker memakainya saat akun Google keluar, atau tekan Login sekarang.",
+      "deleted": "Data login dihapus.",
+      "saveFailed": "Gagal. Sudahkah migrasi login Google dijalankan?",
+      "loginNow": "Login sekarang",
+      "remote": "Buka browser VPS",
+      "remoteHint": "Buka browser VPS untuk login pertama atau verifikasi yang hanya bisa kamu lakukan (pilih angka di HP, captcha). Layar Chrome di VPS terbuka 20 menit; masuk ke Google di sana, cookie diambil dan dipasang sendiri.",
+      "delete": "Hapus data login",
+      "confirmDelete": "Hapus email, password dan kunci 2FA yang tersimpan?",
+      "account": "Akun: {email}",
+      "noAccount": "Belum ada data login. Isi email dan password di bawah, atau login lewat Buka browser VPS.",
+      "lastSuccess": "Terakhir berhasil login {time}.",
+      "openRemote": "Buka layar browser VPS",
+      "remotePassword": "Kata sandi layar (sudah terisi di tautan): {password}",
+      "remoteUntil": "Terbuka sampai {time}. Setelah kamu masuk, layar ditutup dan cookie dipasang otomatis.",
+      "status": {
+        "diam": "Siap. Worker login sendiri bila akun Google keluar.",
+        "menunggu": "Menunggu worker memulai login (sekitar 1 menit).",
+        "berjalan": "Worker sedang login ke Google (sampai 3 menit)…",
+        "berjalanBantuan": "Browser VPS terbuka. Masuk ke akun Google di sana.",
+        "berhasil": "Login berhasil {time}. Cookie baru dipasang otomatis dalam 1 menit.",
+        "perlu_bantuan": "Google meminta bantuan: {message}. Tekan Buka browser VPS dan selesaikan di sana. Worker mencoba sendiri lagi paling cepat 6 jam lagi.",
+        "gagal": "Login belum berhasil: {message}. Worker mencoba lagi nanti."
+      },
+      "errors": {
+        "email": "Email tidak valid.",
+        "password": "Isi password akun Google.",
+        "totp": "Kunci 2FA harus teks base32 (huruf A sampai Z dan angka 2 sampai 7), minimal 16 karakter."
+      }
+    },
     "cookie": {
       "title": "Cookie Google Gemini VPS",
       "intro": "Google Gemini VPS masuk ke gemini.google.com memakai cookie akun Google. Cookie disimpan terenkripsi dan tidak pernah ditampilkan lagi.",

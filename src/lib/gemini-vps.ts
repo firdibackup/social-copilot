@@ -224,8 +224,11 @@ export async function getGeminiCookieInfo(): Promise<GeminiCookieInfo | null> {
   return row && { version: row.version, updatedAt: row.updated_at, appliedVersion: row.applied_version, appliedAt: row.applied_at, usage: readGeminiUsage(row.usage) }
 }
 
-/** Saves a new cookie (`readCookieHeader`'s output) encrypted and answers its version; the worker applies it within a minute. */
-export async function saveGeminiCookie(adminId: string, header: string): Promise<number> {
+/**
+ * Saves a new cookie (`readCookieHeader`'s output) encrypted and answers its version; the worker applies it within a
+ * minute. `adminId` is null for a cookie the worker's own sign-in made (`gemini-login.ts`).
+ */
+export async function saveGeminiCookie(adminId: string | null, header: string): Promise<number> {
   const current = await readCookieRow()
   const version = (current?.version ?? 0) + 1
   unwrap(
@@ -292,10 +295,12 @@ async function waitForStart(): Promise<GeminiVpsHealth> {
 
 /**
  * The worker's turn, every minute: puts a newly saved cookie on the VPS and restarts Gemini-FastAPI with it, then
- * records whether the server answers and is signed in, so the admin page can tell why it can't draw.
+ * records whether the server answers and is signed in, so the admin page can tell why it can't draw. Answers whether
+ * the server answered with its Google account signed out (or without any cookie) and no newer cookie waits, which is
+ * when the worker signs in again by itself (`maybeStartGeminiLogin`).
  */
-export async function syncGeminiVps(): Promise<void> {
-  if (!geminiVpsConfigured()) return
+export async function syncGeminiVps(): Promise<boolean> {
+  if (!geminiVpsConfigured()) return false
   const row = await readCookieRow()
   let health: GeminiVpsHealth | null = null
   if (row && row.version > row.applied_version) {
@@ -303,7 +308,7 @@ export async function syncGeminiVps(): Promise<void> {
     const restart = setting('GEMINI_VPS_RESTART')
     if (!file || !restart) {
       await recordChannelFailure('gemini_vps', { kind: 'belum_dipasang', until: null }, 'GEMINI_VPS_COOKIE_FILE atau GEMINI_VPS_RESTART belum diisi di worker', false)
-      return
+      return false
     }
     try {
       await writeFile(`${file}.baru`, `${decryptToken(row.cookie_encrypted)}\n`, { mode: 0o600 })
@@ -312,7 +317,7 @@ export async function syncGeminiVps(): Promise<void> {
     } catch (error) {
       console.error('[gemini-vps] cookie gagal dipasang:', describeError(error))
       await recordChannelFailure('gemini_vps', { kind: 'lainnya', until: null }, 'Cookie gagal dipasang di VPS atau Gemini-FastAPI gagal dimulai ulang', false)
-      return
+      return false
     }
     unwrap(await db().from('gemini_vps_cookie').update({ applied_version: row.version, applied_at: new Date().toISOString() }).eq('id', true))
     clearChannelSkip('gemini_vps')
@@ -332,4 +337,10 @@ export async function syncGeminiVps(): Promise<void> {
     await recordChannelSuccess('gemini_vps', false)
   }
   if (health.reached && health.signedIn && row && row.version === row.applied_version) await refreshGeminiUsage(row)
+  if (!health.reached) return false
+  if (!row) return true
+  if (health.signedIn) return false
+  // A cookie the admin saved meanwhile goes first.
+  const latest = await readCookieRow()
+  return !latest || latest.version <= latest.applied_version
 }

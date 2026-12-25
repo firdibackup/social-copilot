@@ -6,6 +6,8 @@ import { logAdminAction } from '@/lib/admin'
 import { saveImageChannels } from '@/lib/app-settings'
 import { requireAdmin } from '@/lib/auth'
 import { describeError } from '@/lib/errors'
+import { deleteGeminiLogin, getGeminiLoginInfo, requestGeminiLogin, saveGeminiLogin } from '@/lib/gemini-login'
+import { LOGIN_MODES, parseLoginForm, type LoginMode } from '@/lib/gemini-login-options'
 import { saveGeminiCookie } from '@/lib/gemini-vps'
 import { parseChannelForm, readCookieHeader } from '@/lib/image-channel-options'
 import type { FormState } from '../actions'
@@ -48,4 +50,53 @@ export async function saveGeminiCookieAction(_previous: CookieFormState, formDat
   await logAdminAction(admin, 'save_settings', null, { geminiCookie: 'diganti' })
   refresh()
   return { error: null, success: null, version }
+}
+
+/** The Google account Google Gemini VPS signs in with by itself. Encrypted; the password and key are never echoed or logged. */
+export async function saveGeminiLoginAction(_previous: FormState, formData: FormData): Promise<FormState> {
+  const t = await getTranslations('admin')
+  const admin = await requireAdmin()
+  try {
+    const current = await getGeminiLoginInfo()
+    const parsed = parseLoginForm(Object.fromEntries(formData.entries()), current?.hasPassword ?? false)
+    if ('error' in parsed) return failed(t(`imageChannels.login.errors.${parsed.error}`))
+    await saveGeminiLogin(admin.id, parsed.form)
+  } catch (error) {
+    console.error('[admin] data login Google gagal disimpan:', describeError(error))
+    return failed(t('imageChannels.login.saveFailed'))
+  }
+  await logAdminAction(admin, 'save_settings', null, { geminiLogin: 'disimpan' })
+  refresh()
+  return { error: null, success: t('imageChannels.login.saved') }
+}
+
+/** Login sekarang (`otomatis`) or Buka browser VPS (`bantuan`): the worker starts it within a minute. */
+export async function requestGeminiLoginAction(_previous: FormState, formData: FormData): Promise<FormState> {
+  const t = await getTranslations('admin')
+  const admin = await requireAdmin()
+  const mode = String(formData.get('mode') ?? '') as LoginMode
+  if (!LOGIN_MODES.includes(mode)) return failed(t('imageChannels.login.saveFailed'))
+  try {
+    await requestGeminiLogin(admin.id, mode)
+  } catch (error) {
+    console.error('[admin] login Google gagal diminta:', describeError(error))
+    return failed(t('imageChannels.login.saveFailed'))
+  }
+  await logAdminAction(admin, 'save_settings', null, { geminiLogin: mode })
+  refresh()
+  return { error: null, success: null }
+}
+
+export async function deleteGeminiLoginAction(): Promise<FormState> {
+  const t = await getTranslations('admin')
+  const admin = await requireAdmin()
+  try {
+    await deleteGeminiLogin()
+  } catch (error) {
+    console.error('[admin] data login Google gagal dihapus:', describeError(error))
+    return failed(t('imageChannels.login.saveFailed'))
+  }
+  await logAdminAction(admin, 'save_settings', null, { geminiLogin: 'dihapus' })
+  refresh()
+  return { error: null, success: t('imageChannels.login.deleted') }
 }
