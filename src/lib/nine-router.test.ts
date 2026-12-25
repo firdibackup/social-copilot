@@ -1,4 +1,6 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ConfigError } from './errors'
 import { IMAGE_CHANNELS, readChannelConfig, type ChannelConfig } from './image-channel-options'
 import { channelSkip, clearChannelSkip } from './image-channel-status'
@@ -240,28 +242,50 @@ describe('image channels', () => {
   })
 
   describe('with Google Gemini VPS set up', () => {
+    // Google Gemini VPS is asked through node:http, not fetch, so it gets a real local server.
+    type Reply = { status?: number; body: unknown }
+    let replies: Reply[] = []
+    let asked: { url: string; key: string | undefined; body: { contents: { parts: Record<string, unknown>[] }[] } }[] = []
+    const server = createServer((incoming, response) => {
+      const chunks: Buffer[] = []
+      incoming.on('data', (chunk: Buffer) => chunks.push(chunk))
+      incoming.on('end', () => {
+        asked.push({ url: incoming.url ?? '', key: incoming.headers['x-goog-api-key'] as string | undefined, body: JSON.parse(Buffer.concat(chunks).toString('utf8')) })
+        const reply = replies.length > 1 ? replies.shift()! : replies[0]
+        response.writeHead(reply?.status ?? 200, { 'content-type': 'application/json' })
+        response.end(JSON.stringify(reply?.body ?? {}))
+      })
+    })
+    const image = (data: string): Reply => ({ body: { candidates: [{ content: { parts: [{ inlineData: { data } }] } }] } })
+
+    beforeAll(() => new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve)))
+    afterAll(() => new Promise<void>((resolve) => server.close(() => resolve())))
     beforeEach(() => {
-      vi.stubEnv('GEMINI_VPS_URL', 'http://127.0.0.1:8010/')
+      replies = []
+      asked = []
+      vi.stubEnv('GEMINI_VPS_URL', `http://127.0.0.1:${(server.address() as AddressInfo).port}/`)
       vi.stubEnv('GEMINI_VPS_KEY', 'vps-key')
     })
 
     it('asks it first in Gemini\'s format with the key in the header, input images inline', async () => {
-      fetchMock.mockResolvedValueOnce(jsonResponse({ candidates: [{ content: { parts: [{ text: 'Ini gambarnya' }, { inlineData: { mimeType: 'image/png', data: 'VVVV' } }] } }] }))
+      replies = [{ body: { candidates: [{ content: { parts: [{ text: 'Ini gambarnya' }, { inlineData: { mimeType: 'image/png', data: 'VVVV' } }] } }] } }]
 
       await expect(generateImage({ ...request, images: ['data:image/jpeg;base64,AAAA'] })).resolves.toBe('VVVV')
 
-      const [url, init] = fetchMock.mock.calls[0]
-      expect(url).toBe('http://127.0.0.1:8010/v1beta/models/gemini-auto:generateContent')
-      expect(new Headers(init?.headers).get('x-goog-api-key')).toBe('vps-key')
-      const parts = JSON.parse(String(init?.body)).contents[0].parts
+      expect(asked).toHaveLength(1)
+      expect(asked[0].url).toBe('/v1beta/models/gemini-auto:generateContent')
+      expect(asked[0].key).toBe('vps-key')
+      const parts = asked[0].body.contents[0].parts
       expect(parts[0].text).toContain('4:5 aspect ratio')
       expect(parts[1]).toEqual({ inlineData: { mimeType: 'image/jpeg', data: 'AAAA' } })
+      expect(fetchMock).not.toHaveBeenCalled()
     })
 
     it('moves on when Google turns the cookie down or the limit is used, and leaves it out until it may draw', async () => {
-      fetchMock.mockResolvedValueOnce(
-        jsonResponse({ error: { code: 503, message: "Usage limit exceeded for model 'gemini-3-pro'. Quota for this model resets at 2026-12-25 23:00:00 WIB (in 3h 44m).", status: 'UNAVAILABLE' } }, 503),
-      )
+      replies = [
+        { status: 503, body: { error: { code: 503, message: "Usage limit exceeded for model 'gemini-3-pro'. Quota for this model resets at 2026-12-25 23:00:00 WIB (in 3h 44m).", status: 'UNAVAILABLE' } } },
+        image('VVVV'),
+      ]
       fetchMock.mockResolvedValueOnce(jsonResponse({ data: [{ b64_json: 'GGGG' }] }))
       await expect(generateImage(request)).resolves.toBe('GGGG')
       expect(channelSkip('gemini_vps')?.kind).toBe('limit_habis')
@@ -270,11 +294,12 @@ describe('image channels', () => {
       fetchMock.mockResolvedValueOnce(jsonResponse({ data: [{ b64_json: 'GGGG' }] }))
       await expect(generateImage(request)).resolves.toBe('GGGG')
       expect(urls()).toEqual(['https://router.example/v1/images/generations'])
+      expect(asked).toHaveLength(1)
     })
 
     it('reports its own failure as a 503 the slide queue retries, when no other channel is on', async () => {
       useChannels({ enabled: { antigravity: false, chatgpt: false } })
-      fetchMock.mockResolvedValueOnce(jsonResponse({ candidates: [{ content: { parts: [{ text: 'Apakah Anda sudah masuk?' }] } }] }))
+      replies = [{ body: { candidates: [{ content: { parts: [{ text: 'Apakah Anda sudah masuk?' }] } }] } }]
 
       const error = await failure(generateImage(request))
 
@@ -285,14 +310,13 @@ describe('image channels', () => {
 
     it('takes turns in round robin', async () => {
       useChannels({ mode: 'round_robin' })
-      fetchMock.mockImplementation(async (url) =>
-        String(url).includes('generateContent') ? jsonResponse({ candidates: [{ content: { parts: [{ inlineData: { data: 'VVVV' } }] } }] }) : jsonResponse({ data: [{ b64_json: 'RRRR' }] }),
-      )
+      replies = [image('VVVV')]
+      fetchMock.mockImplementation(async () => jsonResponse({ data: [{ b64_json: 'RRRR' }] }))
 
       for (let image = 0; image < 3; image++) await generateImage(request)
 
-      const asked = fetchMock.mock.calls.map(([url, init]) => (String(url).includes('generateContent') ? 'gemini_vps' : JSON.parse(String(init?.body)).model))
-      expect(new Set(asked)).toEqual(new Set(['gemini_vps', 'ag/gemini-3.1-flash-image', 'cx/gpt-image-2.5-sunburst']))
+      expect(asked).toHaveLength(1)
+      expect(new Set(sentModels().map((body) => body.model))).toEqual(new Set(['ag/gemini-3.1-flash-image', 'cx/gpt-image-2.5-sunburst']))
     })
   })
 

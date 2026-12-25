@@ -301,9 +301,9 @@ function skipReason(channel: ImageChannel, model: string): string | null {
 type Attempt = { image: string } | { next: unknown }
 
 /** Google Gemini VPS gives way to the next channel on any failure, and the error explains why on the admin page. */
-async function askGeminiVps(request: ImageRequest, signal?: AbortSignal): Promise<Attempt> {
+async function askGeminiVps(request: ImageRequest, lastChannel: boolean, signal?: AbortSignal): Promise<Attempt> {
   try {
-    const image = await requestGeminiVps(request, geminiAspectRatio(request.size), signal)
+    const image = await requestGeminiVps(request, geminiAspectRatio(request.size), { signal, lastChannel })
     await recordChannelSuccess('gemini_vps')
     return { image }
   } catch (error) {
@@ -358,8 +358,12 @@ export async function generateImage(request: ImageRequest, model?: string, signa
   })
   let lastError: unknown = null
   let busy = false
-  for (const channel of open.length > 0 ? open : channels) {
-    const attempt = channel === 'gemini_vps' ? await askGeminiVps(request, signal) : await askRouter(channel, modelOf(channel), request, signal)
+  const asked = open.length > 0 ? open : channels
+  for (const [index, channel] of asked.entries()) {
+    const attempt =
+      channel === 'gemini_vps'
+        ? await askGeminiVps(request, index === asked.length - 1, signal)
+        : await askRouter(channel, modelOf(channel), request, signal)
     if ('image' in attempt) return attempt.image
     lastError = attempt.next
     busy ||= attempt.next instanceof GeminiVpsBusy

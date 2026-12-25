@@ -1,6 +1,8 @@
 import 'server-only'
 import { execFile } from 'node:child_process'
 import { rename, writeFile } from 'node:fs/promises'
+import { request as httpRequest } from 'node:http'
+import { request as httpsRequest } from 'node:https'
 import { decryptToken, encryptToken } from './crypto'
 import { describeError } from './errors'
 import { classifyGeminiVps } from './image-channel-options'
@@ -28,6 +30,11 @@ const IMAGE_TIMEOUT_MS = 300_000
 const SERVER_TIMEOUT_MS = 480_000
 /** A slide keeps its claim alive meanwhile (processSlide's heartbeat), so this wait need not fit its 5 minutes. */
 const TURN_WAIT_MS = 100_000
+/**
+ * With no other channel to move on to, the wait lasts out the request ahead: moving on only sent the slide back to the
+ * queue, where it lost its place to the other post's next slide (2026-12-25, one slide waited 3 rounds of 100 s).
+ */
+const LAST_TURN_WAIT_MS = SERVER_TIMEOUT_MS + 30_000
 const HEALTH_TIMEOUT_MS = 10_000
 
 export class GeminiVpsError extends Error {
@@ -96,32 +103,68 @@ export async function takeGeminiTurn(waitMs: number): Promise<() => void> {
   return end
 }
 
+/**
+ * POSTs JSON through node:http rather than fetch: fetch (undici) gives up waiting for headers after 300 s, which ended
+ * the turn while Gemini-FastAPI still worked on the image, and the next request then ran beside it (2026-12-25).
+ */
+function postJson(url: string, headers: Record<string, string>, body: string, timeoutMs: number): Promise<{ status: number; body: unknown }> {
+  return new Promise((resolve, reject) => {
+    const send = url.startsWith('https:') ? httpsRequest : httpRequest
+    const request = send(url, { method: 'POST', headers: { ...headers, 'content-length': String(Buffer.byteLength(body)) } }, (response) => {
+      const chunks: Buffer[] = []
+      response.on('data', (chunk: Buffer) => chunks.push(chunk))
+      response.on('error', fail)
+      response.on('end', () => {
+        clearTimeout(timer)
+        let parsed: unknown = null
+        try {
+          parsed = JSON.parse(Buffer.concat(chunks).toString('utf8'))
+        } catch {
+          // Not JSON: errorText falls back to the status.
+        }
+        resolve({ status: response.statusCode ?? 0, body: parsed })
+      })
+    })
+    const timer = setTimeout(() => request.destroy(Object.assign(new Error('timeout'), { name: 'TimeoutError' })), timeoutMs)
+    function fail(error: Error) {
+      clearTimeout(timer)
+      reject(error)
+    }
+    request.on('error', fail)
+    request.end(body)
+  })
+}
+
 async function sendGeminiVps(parts: Json[]): Promise<string> {
-  const response = await fetch(`${baseUrl()}/v1beta/models/gemini-auto:generateContent`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-goog-api-key': setting('GEMINI_VPS_KEY') ?? '' },
-    body: JSON.stringify({ contents: [{ role: 'user', parts }] }),
-    signal: AbortSignal.timeout(SERVER_TIMEOUT_MS),
-  }).catch((error: unknown) => {
+  const response = await postJson(
+    `${baseUrl()}/v1beta/models/gemini-auto:generateContent`,
+    { 'content-type': 'application/json', 'x-goog-api-key': setting('GEMINI_VPS_KEY') ?? '' },
+    JSON.stringify({ contents: [{ role: 'user', parts }] }),
+    SERVER_TIMEOUT_MS,
+  ).catch((error: unknown) => {
     throw new GeminiVpsError(`Google Gemini VPS tidak bisa dihubungi (${isObject(error) && typeof error.name === 'string' ? error.name : 'unknown'})`, 0)
   })
-  const body: unknown = await response.json().catch(() => null)
-  if (!response.ok) throw new GeminiVpsError(errorText(body, response.status), response.status)
-  return readGeminiImage(body)
+  if (response.status < 200 || response.status > 299) throw new GeminiVpsError(errorText(response.body, response.status), response.status)
+  return readGeminiImage(response.body)
 }
 
 /**
  * One image from Google Gemini VPS. Input images go as inline data; `ratio` is Gemini's closest aspect ratio. The
  * caller stops waiting after IMAGE_TIMEOUT_MS (or its signal), but the turn lasts until the server has answered:
- * the server keeps working on an abandoned request and can still close the session under the next one.
+ * the server keeps working on an abandoned request and can still close the session under the next one. `lastChannel`
+ * (no channel left to move on to) waits for the turn as long as the request ahead can take.
  */
-export async function requestGeminiVps({ prompt, images }: ImageRequest, ratio: string | null, signal?: AbortSignal): Promise<string> {
+export async function requestGeminiVps(
+  { prompt, images }: ImageRequest,
+  ratio: string | null,
+  { signal, lastChannel = false }: { signal?: AbortSignal; lastChannel?: boolean } = {},
+): Promise<string> {
   const parts: Json[] = [{ text: `${prompt}\n\nGenerate the image now. Output one image${ratio ? ` in ${ratio} aspect ratio` : ''}.` }]
   for (const url of images) {
     const match = /^data:([^;,]+);base64,([\s\S]+)$/.exec(url)
     if (match) parts.push({ inlineData: { mimeType: match[1], data: match[2] } })
   }
-  const endTurn = await takeGeminiTurn(TURN_WAIT_MS)
+  const endTurn = await takeGeminiTurn(lastChannel ? LAST_TURN_WAIT_MS : TURN_WAIT_MS)
   if (signal?.aborted) {
     endTurn()
     signal.throwIfAborted()
