@@ -1,6 +1,9 @@
 import 'server-only'
-import { DEFAULT_IMAGE_MODEL, GEMINI_IMAGE_MODEL, imageModel, textModel } from './app-settings'
+import { imageChannels, textModel } from './app-settings'
 import { env } from './env'
+import { GeminiVpsError, geminiVpsConfigured, requestGeminiVps } from './gemini-vps'
+import { channelOrder, classifyGeminiVps, type ImageChannel, type RouterChannel } from './image-channel-options'
+import { channelSkip, recordChannelFailure, recordChannelSuccess } from './image-channel-status'
 
 /** Combos may try several providers in turn before one answers; a thinking model's 5-slide plan took 40–50 s. */
 const REQUEST_TIMEOUT_MS = 120_000
@@ -164,6 +167,9 @@ export function readImageStream(text: string): string {
   throw new RouterApiError('Stream gambar selesai tanpa gambar', 200)
 }
 
+/** Whether a 9Router model id names an image model; `/models` lists few of them (they are in its dashboard). */
+export const isImageModel = (model: string) => /image|dall-?e|imagen/i.test(model)
+
 /** The ratios Gemini image models draw. */
 const GEMINI_RATIOS = ['1:1', '2:3', '3:2', '3:4', '4:3', '4:5', '5:4', '9:16', '16:9', '21:9']
 
@@ -180,13 +186,6 @@ export function geminiAspectRatio(size: string): string | null {
     return Math.abs(Math.log(w / h) - wanted)
   }
   return GEMINI_RATIOS.reduce((best, ratio) => (distance(ratio) < distance(best) ? ratio : best))
-}
-
-/** The image model that takes over when the chosen one has no quota left: Gemini and GPT Image stand in for each other. */
-export function fallbackImageModel(model: string): string | null {
-  if (model === GEMINI_IMAGE_MODEL) return DEFAULT_IMAGE_MODEL
-  if (model === DEFAULT_IMAGE_MODEL) return GEMINI_IMAGE_MODEL
-  return null
 }
 
 /**
@@ -269,22 +268,94 @@ async function requestPatiently(request: ImageRequest, id: string, signal?: Abor
   }
 }
 
+/** Round robin's turn, per process: each image starts one channel further along. */
+let turn = 0
+
+/** A 9Router channel out of quota without Google's reset time waits this long, or 9Router's own "reset after …". */
+const ROUTER_SKIP_MS = 5 * 60_000
+
+/** Until when a 9Router channel whose quota ran out is left out of the next images. */
+export function routerQuotaUntil(error: unknown, now = Date.now()): string {
+  const spent = spentQuotaReset(error)
+  if (spent) return spent
+  const reset = error instanceof RouterApiError ? /reset after ([\d.dhms ]+)/.exec(error.message) : null
+  const wait = reset ? durationMs(reset[1]) : 0
+  return new Date(now + (wait > 0 ? wait : ROUTER_SKIP_MS)).toISOString()
+}
+
+const shortText = (error: unknown) => (error instanceof Error ? error.message : String(error)).slice(0, 500)
+
+/** Why this process leaves a channel out of the next image (a recent failure or spent quota), or null. */
+function skipReason(channel: ImageChannel, model: string): string | null {
+  const skip = channelSkip(channel)
+  if (skip) return `${skip.kind} sampai ${skip.until}`
+  const spent = channel === 'gemini_vps' ? null : imageQuotaSpentUntil(model)
+  return spent ? `kuota habis sampai ${spent}` : null
+}
+
+type Attempt = { image: string } | { next: unknown }
+
+/** Google Gemini VPS gives way to the next channel on any failure, and the error explains why on the admin page. */
+async function askGeminiVps(request: ImageRequest, signal?: AbortSignal): Promise<Attempt> {
+  try {
+    const image = await requestGeminiVps(request, geminiAspectRatio(request.size), signal)
+    await recordChannelSuccess('gemini_vps')
+    return { image }
+  } catch (error) {
+    signal?.throwIfAborted()
+    const status = error instanceof GeminiVpsError ? error.status : 0
+    await recordChannelFailure('gemini_vps', classifyGeminiVps(status, shortText(error)), shortText(error))
+    console.warn(`[gambar] Google Gemini VPS gagal (${status}), lanjut ke saluran berikutnya`)
+    return { next: error }
+  }
+}
+
+/** A 9Router channel gives way only when its quota is spent; any other error is the slide queue's to retry. */
+async function askRouter(channel: RouterChannel, model: string, request: ImageRequest, signal?: AbortSignal): Promise<Attempt> {
+  try {
+    const image = await requestPatiently(request, model, signal)
+    await recordChannelSuccess(channel)
+    return { image }
+  } catch (error) {
+    if (signal?.aborted) throw error
+    const quota = isQuotaError(error)
+    const status = error instanceof RouterApiError ? error.status : -1
+    await recordChannelFailure(
+      channel,
+      quota ? { kind: 'limit_habis', until: routerQuotaUntil(error) } : { kind: status === 0 ? 'mati' : 'lainnya', until: null },
+      shortText(error),
+    )
+    if (!quota) throw error
+    console.warn(`[gambar] ${model} kuota habis, lanjut ke saluran berikutnya`)
+    return { next: error }
+  }
+}
+
 /**
- * One image as base64 JPEG from the admin's image model. A short rate limit is waited out on that model; when it has no
- * quota left, the other one of Gemini and GPT Image draws it instead. With `model` given (the admin's live test) only
- * that model is asked, once.
+ * One image as base64 JPEG through the image channels of Admin › Saluran gambar: in their order (prioritas), or each
+ * image starting one channel further (round robin). A channel that just failed or ran out is left out until it may
+ * draw again; when that leaves none, they are all asked anyway. A short rate limit is waited out on the same model.
+ * With `model` given (the admin's live test) only that 9Router model is asked, once.
  */
 export async function generateImage(request: ImageRequest, model?: string, signal?: AbortSignal): Promise<string> {
   if (model) return requestImage(request, model, signal)
-  const chosen = await imageModel()
-  try {
-    return await requestPatiently(request, chosen, signal)
-  } catch (error) {
-    const fallback = fallbackImageModel(chosen)
-    if (!fallback || !isQuotaError(error) || signal?.aborted) throw error
-    console.warn(`[9router] ${chosen} gagal (${(error as RouterApiError).status}), gambar dibuat dengan ${fallback}`)
-    return requestPatiently(request, fallback, signal)
+  const config = await imageChannels()
+  const channels = channelOrder(config, turn++).filter((channel) => channel !== 'gemini_vps' || geminiVpsConfigured())
+  const modelOf = (channel: ImageChannel) => (channel === 'gemini_vps' ? channel : config.models[channel])
+  const open = channels.filter((channel) => {
+    const reason = skipReason(channel, modelOf(channel))
+    if (reason) console.warn(`[gambar] ${channel} dilewati (${reason})`)
+    return reason === null
+  })
+  let lastError: unknown = null
+  for (const channel of open.length > 0 ? open : channels) {
+    const attempt = channel === 'gemini_vps' ? await askGeminiVps(request, signal) : await askRouter(channel, modelOf(channel), request, signal)
+    if ('image' in attempt) return attempt.image
+    lastError = attempt.next
   }
+  // A Gemini VPS failure goes back as a 503, so the slide queue tries the image again later.
+  if (lastError instanceof RouterApiError) throw lastError
+  throw new RouterApiError(lastError ? `Google Gemini VPS: ${shortText(lastError)}` : 'Tidak ada saluran gambar yang aktif', 503)
 }
 
 /**

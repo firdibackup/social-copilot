@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ConfigError } from './errors'
+import { IMAGE_CHANNELS, readChannelConfig, type ChannelConfig } from './image-channel-options'
+import { channelSkip, clearChannelSkip } from './image-channel-status'
 import {
   chatCompletion,
   chatWithTools,
-  fallbackImageModel,
   generateImage,
   geminiAspectRatio,
   isQuotaError,
@@ -13,11 +14,23 @@ import {
   sourceTitle,
   RouterApiError,
   imageQuotaSpentUntil,
+  routerQuotaUntil,
   shortLimitWait,
   webSearch,
   type ChatMessage,
   type ToolSchema,
 } from './nine-router'
+
+const channels = vi.hoisted(() => ({ current: null as ChannelConfig | null }))
+vi.mock('./app-settings', async (original) => ({
+  ...(await original<typeof import('./app-settings')>()),
+  imageChannels: vi.fn(async () => channels.current),
+}))
+/** Admin › Saluran gambar as stored; null is the owner's funnel, Gemini VPS → Antigravity → ChatGPT. */
+const useChannels = (stored: unknown) => {
+  channels.current = readChannelConfig(stored)
+}
+const CHATGPT_FIRST = { order: ['chatgpt', 'antigravity', 'gemini_vps'] }
 
 const MESSAGES: ChatMessage[] = [{ role: 'user', content: 'Halo' }]
 const fetchMock = vi.fn<typeof fetch>()
@@ -32,6 +45,8 @@ beforeEach(() => {
   vi.stubEnv('ROUTER_API_KEY', 'secret-key')
   vi.stubEnv('ROUTER_MODEL', 'cc/claude-haiku-4-5-20251001')
   vi.stubGlobal('fetch', fetchMock)
+  useChannels(null)
+  for (const channel of IMAGE_CHANNELS) clearChannelSkip(channel)
 })
 
 afterEach(() => {
@@ -154,7 +169,8 @@ describe('readImageStream', () => {
 describe('generateImage', () => {
   const stream = 'event: done\ndata: {"data":[{"b64_json":"CCCC"}]}\n\n'
 
-  it('asks for SSE and JPEG with the default model, sending input images only when there are some', async () => {
+  it('asks for SSE and JPEG with the first channel\'s model, sending input images only when there are some', async () => {
+    useChannels(CHATGPT_FIRST)
     fetchMock.mockResolvedValue(new Response(stream, { headers: { 'content-type': 'text/event-stream' } }))
 
     await expect(generateImage({ prompt: 'Kucing', size: '1088x1360', images: [] })).resolves.toBe('CCCC')
@@ -174,8 +190,8 @@ describe('generateImage', () => {
     })
   })
 
-  it('uses ROUTER_IMAGE_MODEL and passes the input images', async () => {
-    vi.stubEnv('ROUTER_IMAGE_MODEL', 'cx/gpt-image-2.5-flare')
+  it('uses the model set for the channel and passes the input images', async () => {
+    useChannels({ ...CHATGPT_FIRST, models: { chatgpt: 'cx/gpt-image-2.5-flare' } })
     fetchMock.mockResolvedValue(new Response(stream))
 
     await generateImage({ prompt: 'Kucing', size: '1024x1024', images: ['data:image/jpeg;base64,AAAA'] })
@@ -206,33 +222,98 @@ describe('generateImage', () => {
   })
 })
 
-describe('image model fallback', () => {
+describe('image channels', () => {
   const request = { prompt: 'Kucing', size: '1088x1360', images: [] }
   const exhausted = (model: string) =>
     jsonResponse({ error: { message: `[${model}] [429]: You have exhausted your capacity on this model.` } }, 429)
   const sentModels = () => fetchMock.mock.calls.map(([, init]) => JSON.parse(String(init?.body)))
+  const urls = () => fetchMock.mock.calls.map(([url]) => String(url))
 
   beforeEach(() => vi.spyOn(console, 'warn').mockImplementation(() => {}))
 
-  it('draws with GPT Image when the chosen Gemini has no quota left', async () => {
-    vi.stubEnv('ROUTER_IMAGE_MODEL', 'ag/gemini-3.1-flash-image')
+  it('skips Google Gemini VPS while it is not set up and draws with Antigravity first', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse({ data: [{ b64_json: 'GGGG' }] }))
+
+    await expect(generateImage(request)).resolves.toBe('GGGG')
+
+    expect(sentModels()).toEqual([expect.objectContaining({ model: 'ag/gemini-3.1-flash-image', aspect_ratio: '4:5' })])
+  })
+
+  describe('with Google Gemini VPS set up', () => {
+    beforeEach(() => {
+      vi.stubEnv('GEMINI_VPS_URL', 'http://127.0.0.1:8010/')
+      vi.stubEnv('GEMINI_VPS_KEY', 'vps-key')
+    })
+
+    it('asks it first in Gemini\'s format with the key in the header, input images inline', async () => {
+      fetchMock.mockResolvedValueOnce(jsonResponse({ candidates: [{ content: { parts: [{ text: 'Ini gambarnya' }, { inlineData: { mimeType: 'image/png', data: 'VVVV' } }] } }] }))
+
+      await expect(generateImage({ ...request, images: ['data:image/jpeg;base64,AAAA'] })).resolves.toBe('VVVV')
+
+      const [url, init] = fetchMock.mock.calls[0]
+      expect(url).toBe('http://127.0.0.1:8010/v1beta/models/gemini-auto:generateContent')
+      expect(new Headers(init?.headers).get('x-goog-api-key')).toBe('vps-key')
+      const parts = JSON.parse(String(init?.body)).contents[0].parts
+      expect(parts[0].text).toContain('4:5 aspect ratio')
+      expect(parts[1]).toEqual({ inlineData: { mimeType: 'image/jpeg', data: 'AAAA' } })
+    })
+
+    it('moves on when Google turns the cookie down or the limit is used, and leaves it out until it may draw', async () => {
+      fetchMock.mockResolvedValueOnce(
+        jsonResponse({ error: { code: 503, message: "Usage limit exceeded for model 'gemini-3-pro'. Quota for this model resets at 2026-12-25 23:00:00 WIB (in 3h 44m).", status: 'UNAVAILABLE' } }, 503),
+      )
+      fetchMock.mockResolvedValueOnce(jsonResponse({ data: [{ b64_json: 'GGGG' }] }))
+      await expect(generateImage(request)).resolves.toBe('GGGG')
+      expect(channelSkip('gemini_vps')?.kind).toBe('limit_habis')
+
+      fetchMock.mockReset()
+      fetchMock.mockResolvedValueOnce(jsonResponse({ data: [{ b64_json: 'GGGG' }] }))
+      await expect(generateImage(request)).resolves.toBe('GGGG')
+      expect(urls()).toEqual(['https://router.example/v1/images/generations'])
+    })
+
+    it('reports its own failure as a 503 the slide queue retries, when no other channel is on', async () => {
+      useChannels({ enabled: { antigravity: false, chatgpt: false } })
+      fetchMock.mockResolvedValueOnce(jsonResponse({ candidates: [{ content: { parts: [{ text: 'Apakah Anda sudah masuk?' }] } }] }))
+
+      const error = await failure(generateImage(request))
+
+      expect(error).toBeInstanceOf(RouterApiError)
+      expect(error).toMatchObject({ status: 503, message: expect.stringContaining('sudah masuk') })
+      expect(channelSkip('gemini_vps')?.kind).toBe('cookie_kosong')
+    })
+
+    it('takes turns in round robin', async () => {
+      useChannels({ mode: 'round_robin' })
+      fetchMock.mockImplementation(async (url) =>
+        String(url).includes('generateContent') ? jsonResponse({ candidates: [{ content: { parts: [{ inlineData: { data: 'VVVV' } }] } }] }) : jsonResponse({ data: [{ b64_json: 'RRRR' }] }),
+      )
+
+      for (let image = 0; image < 3; image++) await generateImage(request)
+
+      const asked = fetchMock.mock.calls.map(([url, init]) => (String(url).includes('generateContent') ? 'gemini_vps' : JSON.parse(String(init?.body)).model))
+      expect(new Set(asked)).toEqual(new Set(['gemini_vps', 'ag/gemini-3.1-flash-image', 'cx/gpt-image-2.5-sunburst']))
+    })
+  })
+
+  it('draws with ChatGPT when Antigravity has no quota left, and with Antigravity after ChatGPT\'s credit or an empty answer', async () => {
     fetchMock.mockResolvedValueOnce(exhausted('antigravity/gemini-3.1-flash-image'))
     fetchMock.mockResolvedValueOnce(jsonResponse({ data: [{ b64_json: 'SSSS' }] }))
-
     await expect(generateImage(request)).resolves.toBe('SSSS')
-
     const [first, second] = sentModels()
     expect(first).toMatchObject({ model: 'ag/gemini-3.1-flash-image', aspect_ratio: '4:5' })
     expect(second.model).toBe('cx/gpt-image-2.5-sunburst')
     expect(second).not.toHaveProperty('aspect_ratio')
-  })
 
-  it('draws with Gemini when GPT Image runs out of credit, and also after an answer without an image', async () => {
+    useChannels(CHATGPT_FIRST)
+    clearChannelSkip('antigravity')
+    fetchMock.mockReset()
     fetchMock.mockResolvedValueOnce(jsonResponse({ error: { message: '[codex/gpt-image-2.5-sunburst] usage limit reached' } }, 400))
     fetchMock.mockResolvedValueOnce(jsonResponse({ data: [{ b64_json: 'GGGG' }] }))
     await expect(generateImage(request)).resolves.toBe('GGGG')
     expect(sentModels()[1]).toMatchObject({ model: 'ag/gemini-3.1-flash-image', aspect_ratio: '4:5' })
 
+    for (const channel of IMAGE_CHANNELS) clearChannelSkip(channel)
     fetchMock.mockReset()
     fetchMock.mockResolvedValueOnce(jsonResponse({ data: [{ b64_json: '' }] }))
     fetchMock.mockResolvedValueOnce(jsonResponse({ data: [{ b64_json: 'GGGG' }] }))
@@ -240,17 +321,23 @@ describe('image model fallback', () => {
     expect(sentModels().map((body) => body.model)).toEqual(['cx/gpt-image-2.5-sunburst', 'ag/gemini-3.1-flash-image'])
   })
 
-  it('gives the second model\'s error when both are out of quota', async () => {
-    fetchMock.mockResolvedValueOnce(exhausted('codex/gpt-image-2.5-sunburst'))
+  it('gives the last channel\'s error when every one is out of quota, then asks them all again rather than none', async () => {
     fetchMock.mockResolvedValueOnce(exhausted('antigravity/gemini-3.1-flash-image'))
+    fetchMock.mockResolvedValueOnce(exhausted('codex/gpt-image-2.5-sunburst (reset after 10m 18s)'))
 
     const error = await failure(generateImage(request))
 
-    expect(error).toMatchObject({ status: 429, message: expect.stringContaining('gemini') })
+    expect(error).toMatchObject({ status: 429, message: expect.stringContaining('codex') })
     expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(channelSkip('chatgpt')?.kind).toBe('limit_habis')
+
+    fetchMock.mockReset()
+    fetchMock.mockResolvedValueOnce(jsonResponse({ data: [{ b64_json: 'GGGG' }] }))
+    await expect(generateImage(request)).resolves.toBe('GGGG')
+    expect(channelSkip('antigravity')).toBeNull()
   })
 
-  it('asks only the given model, and leaves timeouts, server errors and other models to the queue', async () => {
+  it('asks only the given model, and leaves timeouts and server errors to the queue', async () => {
     fetchMock.mockResolvedValue(exhausted('antigravity/gemini-3.1-flash-image'))
     await expect(failure(generateImage(request, 'ag/gemini-3.1-flash-image'))).resolves.toMatchObject({ status: 429 })
     expect(fetchMock).toHaveBeenCalledTimes(1)
@@ -258,12 +345,6 @@ describe('image model fallback', () => {
     fetchMock.mockReset()
     fetchMock.mockResolvedValue(new Response('Bad gateway', { status: 502 }))
     await expect(failure(generateImage(request))).resolves.toMatchObject({ status: 502 })
-    expect(fetchMock).toHaveBeenCalledTimes(1)
-
-    fetchMock.mockReset()
-    vi.stubEnv('ROUTER_IMAGE_MODEL', 'cx/gpt-image-2.5-flare')
-    fetchMock.mockResolvedValue(exhausted('codex/gpt-image-2.5-flare'))
-    await expect(failure(generateImage(request))).resolves.toMatchObject({ status: 429 })
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
@@ -276,13 +357,10 @@ describe('image model fallback', () => {
         },
       }, 429)
 
-    beforeEach(() => {
-      vi.useFakeTimers()
-      vi.stubEnv('ROUTER_IMAGE_MODEL', 'ag/gemini-3.1-flash-image')
-    })
+    beforeEach(() => vi.useFakeTimers())
     afterEach(() => vi.useRealTimers())
 
-    it('is waited out on Gemini instead of spending GPT Image', async () => {
+    it('is waited out on Antigravity instead of spending ChatGPT', async () => {
       fetchMock.mockResolvedValueOnce(limited('0.295166591s', '2s'))
       fetchMock.mockResolvedValueOnce(jsonResponse({ data: [{ b64_json: 'GGGG' }] }))
 
@@ -295,7 +373,7 @@ describe('image model fallback', () => {
       expect(sentModels().map((body) => body.model)).toEqual(['ag/gemini-3.1-flash-image', 'ag/gemini-3.1-flash-image'])
     })
 
-    it('moves to GPT Image after two more refusals, and at once when the weekly quota is spent', async () => {
+    it('moves to ChatGPT after two more refusals', async () => {
       fetchMock.mockResolvedValueOnce(limited('0.3s', '2s'))
       fetchMock.mockResolvedValueOnce(limited('0.3s', '2s'))
       fetchMock.mockResolvedValueOnce(limited('0.3s', '4s'))
@@ -309,12 +387,6 @@ describe('image model fallback', () => {
         'ag/gemini-3.1-flash-image',
         'cx/gpt-image-2.5-sunburst',
       ])
-
-      fetchMock.mockReset()
-      fetchMock.mockResolvedValueOnce(limited('604602.296178557s', '30m'))
-      fetchMock.mockResolvedValueOnce(jsonResponse({ data: [{ b64_json: 'SSSS' }] }))
-      await expect(generateImage(request)).resolves.toBe('SSSS')
-      expect(sentModels().map((body) => body.model)).toEqual(['ag/gemini-3.1-flash-image', 'cx/gpt-image-2.5-sunburst'])
     })
 
     it('stops waiting when the slide is cancelled', async () => {
@@ -327,7 +399,7 @@ describe('image model fallback', () => {
       expect(fetchMock).toHaveBeenCalledTimes(1)
     })
 
-    it('remembers until when the weekly quota is spent, for the Admin card, until Gemini draws again', async () => {
+    it('remembers until when the weekly quota is spent and leaves Antigravity out until it draws again', async () => {
       // Google's answer once a free account's week is used (2026-12-23), 9Router's own retry hint after it.
       const spent = jsonResponse({
         error: {
@@ -337,9 +409,15 @@ describe('image model fallback', () => {
       fetchMock.mockResolvedValueOnce(spent)
       fetchMock.mockResolvedValueOnce(jsonResponse({ data: [{ b64_json: 'SSSS' }] }))
       await expect(generateImage(request)).resolves.toBe('SSSS')
-      expect(sentModels().map((body) => body.model)).toEqual(['ag/gemini-3.1-flash-image', 'cx/gpt-image-2.5-sunburst'])
       expect(imageQuotaSpentUntil('ag/gemini-3.1-flash-image')).toBe('2099-12-30T11:09:11.000Z')
+      expect(channelSkip('antigravity')?.until).toBe('2099-12-30T11:09:11.000Z')
 
+      fetchMock.mockResolvedValueOnce(jsonResponse({ data: [{ b64_json: 'SSSS' }] }))
+      await expect(generateImage(request)).resolves.toBe('SSSS')
+      expect(sentModels().map((body) => body.model)).toEqual(['ag/gemini-3.1-flash-image', 'cx/gpt-image-2.5-sunburst', 'cx/gpt-image-2.5-sunburst'])
+
+      // With ChatGPT off nothing else is left, so Antigravity is asked anyway; an image clears the mark.
+      useChannels({ enabled: { chatgpt: false } })
       fetchMock.mockResolvedValueOnce(jsonResponse({ data: [{ b64_json: 'GGGG' }] }))
       await expect(generateImage(request)).resolves.toBe('GGGG')
       expect(imageQuotaSpentUntil('ag/gemini-3.1-flash-image')).toBeNull()
@@ -355,16 +433,17 @@ describe('image model fallback', () => {
     })
   })
 
-  it('pairs Gemini and GPT Image and knows a quota error from a timeout', () => {
-    expect(fallbackImageModel('ag/gemini-3.1-flash-image')).toBe('cx/gpt-image-2.5-sunburst')
-    expect(fallbackImageModel('cx/gpt-image-2.5-sunburst')).toBe('ag/gemini-3.1-flash-image')
-    expect(fallbackImageModel('cx/gpt-image-2.5-flare')).toBeNull()
+  it('knows a quota error from a timeout, and how long a spent 9Router channel waits', () => {
     expect(isQuotaError(new RouterApiError('Payment required', 402))).toBe(true)
     expect(isQuotaError(new RouterApiError('insufficient credits', 400))).toBe(true)
     expect(isQuotaError(new RouterApiError('HTTP 200', 200))).toBe(true)
     expect(isQuotaError(new RouterApiError('Permintaan ke 9Router melewati batas waktu', 0))).toBe(false)
     expect(isQuotaError(new RouterApiError('HTTP 500', 500))).toBe(false)
     expect(isQuotaError(new Error('quota'))).toBe(false)
+
+    const now = Date.parse('2026-12-25T00:00:00Z')
+    expect(routerQuotaUntil(new RouterApiError('[codex/x] [429]: usage limit (reset after 10m 18s)', 429), now)).toBe('2026-12-25T00:10:18.000Z')
+    expect(routerQuotaUntil(new RouterApiError('insufficient credits', 400), now)).toBe('2026-12-25T00:05:00.000Z')
   })
 })
 

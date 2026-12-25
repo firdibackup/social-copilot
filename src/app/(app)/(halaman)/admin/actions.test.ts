@@ -125,11 +125,11 @@ describe('saveSettingsAction', () => {
   it('saves valid settings and logs them', async () => {
     const state = await saveSettingsAction(
       INITIAL,
-      form({ textModel: 'cc/claude-haiku-4-5-20251001', imageModel: '', planName: 'Pro', planPrice: '149.000', planDays: '30', planCredits: '5000', boostNewsPhotos: 'on' }),
+      form({ textModel: 'cc/claude-haiku-4-5-20251001', planName: 'Pro', planPrice: '149.000', planDays: '30', planCredits: '5000', boostNewsPhotos: 'on' }),
     )
 
     expect(state.success).toBeTruthy()
-    const settings = { textModel: 'cc/claude-haiku-4-5-20251001', imageModel: null, plan: { name: 'Pro', priceIdr: 149_000, days: 30, credits: 5_000 }, boostNewsPhotos: true }
+    const settings = { textModel: 'cc/claude-haiku-4-5-20251001', plan: { name: 'Pro', priceIdr: 149_000, days: 30, credits: 5_000 }, boostNewsPhotos: true }
     expect(saveAppSettings).toHaveBeenCalledWith('admin-1', settings)
     expect(logAdminAction).toHaveBeenCalledWith(ADMIN, 'save_settings', null, settings)
   })

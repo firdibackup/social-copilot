@@ -20,6 +20,7 @@ export function AdminTabs() {
   { href: '/admin/template', label: t('admin_tabs.templates') },
   { href: '/admin/pengetahuan', label: t('admin_tabs.knowledge') },
   { href: '/admin/blog', label: t('admin_tabs.blog') },
+  { href: '/admin/saluran-gambar', label: t('admin_tabs.imageChannels') },
   { href: '/admin/pengaturan', label: t('admin_tabs.settings') },
 ]
 

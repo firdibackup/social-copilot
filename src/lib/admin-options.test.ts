@@ -3,7 +3,6 @@ import { parseAdjustment, parseAdminEmails, parseGrantDays, parsePassword, parse
 
 const SETTINGS = {
   textModel: ' cc/claude-haiku-4-5-20251001 ',
-  imageModel: '',
   planName: 'Carousely 30 hari',
   planPrice: '99.000',
   planDays: '30',
@@ -33,7 +32,6 @@ describe('parseSettings', () => {
     expect(parseSettings(SETTINGS)).toEqual({
       settings: {
         textModel: 'cc/claude-haiku-4-5-20251001',
-        imageModel: null,
         plan: { name: 'Carousely 30 hari', priceIdr: 99_000, days: 30, credits: 10_000 },
         boostNewsPhotos: false,
       },
@@ -41,7 +39,7 @@ describe('parseSettings', () => {
   })
 
   it('refuses a model id with spaces', () => {
-    expect(parseSettings({ ...SETTINGS, imageModel: 'gpt image' })).toEqual({ error: expect.stringContaining('Model gambar') })
+    expect(parseSettings({ ...SETTINGS, textModel: 'claude haiku' })).toEqual({ error: expect.stringContaining('Model teks') })
   })
 
   it.each([
