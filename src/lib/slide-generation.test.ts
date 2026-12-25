@@ -32,6 +32,7 @@ vi.mock('./slide-image', () => ({ padToFormat: vi.fn(), toReferenceDataUrl: vi.f
 vi.mock('./slides', async (importOriginal) => ({
   SlideError: (await importOriginal<typeof import('./slides')>()).SlideError,
   attachSlide: vi.fn(),
+  claimSlideAgain: vi.fn(),
   failSlide: vi.fn(),
   findSlideAsset: vi.fn(),
   listUnfinishedSlides: vi.fn(),
@@ -213,9 +214,9 @@ describe('processSlide', () => {
   it('puts a slide back in the queue after a passing failure', async () => {
     vi.mocked(runLogged).mockRejectedValue(new RouterApiError('Layanan sibuk', 503))
     await processSlide(claimed(1))
-    expect(requeueSlide).toHaveBeenCalledWith('slide-1', 'Layanan sibuk', 30_000, 'attempt-lease')
+    expect(requeueSlide).toHaveBeenCalledWith('slide-1', 'Layanan sibuk', 10_000, 'attempt-lease')
     await processSlide(claimed(2))
-    expect(requeueSlide).toHaveBeenLastCalledWith('slide-1', 'Layanan sibuk', 120_000, 'attempt-lease')
+    expect(requeueSlide).toHaveBeenLastCalledWith('slide-1', 'Layanan sibuk', 30_000, 'attempt-lease')
     expect(failSlide).not.toHaveBeenCalled()
   })
 
