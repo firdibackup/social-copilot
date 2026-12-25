@@ -8,6 +8,7 @@ import { getAppSettings } from '@/lib/app-settings'
 import { requireAdmin } from '@/lib/auth'
 import { describeError } from '@/lib/errors'
 import { formatShortDateTime } from '@/lib/format'
+import { getGeminiLoginInfo } from '@/lib/gemini-login'
 import { getGeminiCookieInfo, type GeminiCookieInfo } from '@/lib/gemini-vps'
 import { ANTIGRAVITY_MODEL, CHATGPT_MODEL, type ChannelConfig, type ImageChannel } from '@/lib/image-channel-options'
 import { readChannelOverview, type ChannelOverview } from '@/lib/image-channel-status'
@@ -17,6 +18,7 @@ import { CARD, CARD_TITLE, HINT } from '../ui'
 import { ChannelForm } from './channel-form'
 import { CookieForm } from './cookie-form'
 import { GeminiCredits } from './gemini-credits'
+import { LoginCard } from './login-card'
 
 type Translate = Awaited<ReturnType<typeof getTranslations<'admin'>>>
 type Locale = Parameters<typeof formatShortDateTime>[1]
@@ -46,10 +48,11 @@ async function Channels() {
   const locale = (await getLocale()) as Locale
   await connection()
   await requireAdmin()
-  const [settings, overview, cookie, models] = await Promise.all([
+  const [settings, overview, cookie, login, models] = await Promise.all([
     getAppSettings(),
     quietly(readChannelOverview(), 'status saluran gambar'),
     quietly(getGeminiCookieInfo(), 'info cookie Gemini'),
+    quietly(getGeminiLoginInfo(), 'info login Google'),
     quietly(listModels(), 'daftar model 9Router'),
   ])
   const config = settings.imageChannels
@@ -75,6 +78,14 @@ async function Channels() {
       <section className={CARD}>
         <h2 className={CARD_TITLE}>{t('imageChannels.form.title')}</h2>
         <ChannelForm config={config} imageModels={imageModels} />
+      </section>
+
+      <section className={CARD}>
+        <div className="space-y-1">
+          <h2 className={CARD_TITLE}>{t('imageChannels.login.title')}</h2>
+          <p className={HINT}>{t('imageChannels.login.intro')}</p>
+        </div>
+        <LoginCard key={[login?.status, login?.requested, login?.startedAt, login?.finishedAt, login?.email, login?.hasPassword, login?.hasTotp].join('|')} initial={login} />
       </section>
 
       <section className={CARD}>

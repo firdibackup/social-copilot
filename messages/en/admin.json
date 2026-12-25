@@ -911,6 +911,45 @@
         "none": "Turn on at least one channel."
       }
     },
+    "login": {
+      "title": "Automatic Google sign-in",
+      "intro": "The worker signs in to the Google account on the VPS by itself and signs in again when Google signs it out, so no cookie has to be pasted by hand. The session is created and used on the VPS only. Use a Google account made for images, not a personal one.",
+      "email": "Google email",
+      "password": "Password",
+      "passwordSaved": "Saved. Leave empty to keep it.",
+      "totp": "Authenticator 2FA key (optional)",
+      "totpHint": "Fill in when the account uses 2-Step Verification with an authenticator app: the key text Google shows while setting up the authenticator (\"Can't scan it?\"). With it the worker enters the code itself.",
+      "clearTotp": "Remove the saved 2FA key",
+      "save": "Save sign-in",
+      "saved": "Sign-in saved. The worker uses it when the Google account is signed out, or press Sign in now.",
+      "deleted": "Sign-in deleted.",
+      "saveFailed": "Failed. Has the Google sign-in migration been run?",
+      "loginNow": "Sign in now",
+      "remote": "Open VPS browser",
+      "remoteHint": "Open the VPS browser for the first sign-in or a verification only you can do (tap a number on your phone, a captcha). Chrome's screen on the VPS stays open for 20 minutes; sign in to Google there and the cookie is taken and applied by itself.",
+      "delete": "Delete sign-in",
+      "confirmDelete": "Delete the saved email, password and 2FA key?",
+      "account": "Account: {email}",
+      "noAccount": "No sign-in saved yet. Fill in the email and password below, or sign in through Open VPS browser.",
+      "lastSuccess": "Last signed in {time}.",
+      "openRemote": "Open the VPS browser screen",
+      "remotePassword": "Screen password (already in the link): {password}",
+      "remoteUntil": "Open until {time}. Once you are signed in, the screen closes and the cookie is applied automatically.",
+      "status": {
+        "diam": "Ready. The worker signs in by itself when the Google account is signed out.",
+        "menunggu": "Waiting for the worker to start signing in (about 1 minute).",
+        "berjalan": "The worker is signing in to Google (up to 3 minutes)…",
+        "berjalanBantuan": "The VPS browser is open. Sign in to the Google account there.",
+        "berhasil": "Signed in {time}. The new cookie is applied automatically within 1 minute.",
+        "perlu_bantuan": "Google needs help: {message}. Press Open VPS browser and finish there. The worker tries by itself again in 6 hours at the earliest.",
+        "gagal": "Sign-in did not finish: {message}. The worker tries again later."
+      },
+      "errors": {
+        "email": "Invalid email.",
+        "password": "Enter the Google account's password.",
+        "totp": "The 2FA key must be base32 text (letters A to Z and digits 2 to 7), at least 16 characters."
+      }
+    },
     "cookie": {
       "title": "Google Gemini VPS cookie",
       "intro": "Google Gemini VPS signs in to gemini.google.com with a Google account's cookie. It is stored encrypted and never shown again.",
