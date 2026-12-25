@@ -58,7 +58,8 @@
     "settings": "Pengaturan",
     "adminSections": "Bagian admin",
     "onboarding": "Onboarding",
-    "email": "Email promo"
+    "email": "Email promo",
+    "imageChannels": "Saluran gambar"
   },
   "kupon_actions": {
     "couponNotFound": "Kupon tidak ditemukan.",
@@ -139,7 +140,6 @@
     "currentlyInUse": "Yang dipakai sekarang",
     "edit": "Ubah",
     "textModel": "Model teks",
-    "imageModel": "Model gambar",
     "plan": "Paket",
     "credits": "kredit /",
     "days": "hari",
@@ -158,7 +158,8 @@
     "days3": "{v0} hari",
     "credits4": "{v0}{v1} kredit",
     "admin": "Admin",
-    "usageHeading": "Pemakaian AI per model, {days} hari terakhir ({credits} kredit)"
+    "usageHeading": "Pemakaian AI per model, {days} hari terakhir ({credits} kredit)",
+    "imageChannels": "Saluran gambar"
   },
   "pembayaran_page": {
     "all": "Semua",
@@ -263,7 +264,6 @@
     "aiModels": "Model AI",
     "chooseFromTheListOrEnterA": "Pilih dari daftar atau ketik id model dari 9Router. Kosongkan untuk memakai default dari .env. Tes dulu sebelum menyimpan: model yang salah membuat semua fitur AI gagal.",
     "textModelCaptionsIdeasBrand": "Model teks (caption, ide, brand)",
-    "imageModelAiSlides": "Model gambar (slide AI)",
     "imageTestsTake3060SecondsAnd": "Tes gambar memakan waktu 30–60 detik dan memakai kuota 9Router.",
     "manualAccessDefaults": "Default pemberian akses manual",
     "usedWhenAnAdminGrantsAccessManually": "Dipakai saat admin memberikan akses manual. Paket Pro/Max diatur di bagian Paket & kredit di atas.",
@@ -288,7 +288,8 @@
     "success": "Berhasil",
     "failed": "Gagal",
     "sec": "dtk,",
-    "imageModelTestResult": "Hasil tes model gambar"
+    "imageModelTestResult": "Hasil tes model gambar",
+    "imageModelsMoved": "Model gambar sekarang diatur per saluran di"
   },
   "pengguna_page": {
     "loginMethod": "Metode login",
@@ -435,7 +436,6 @@
   "admin_options": {
     "isInvalidUseA9routerModelId": "{v0} tidak valid: pakai id model dari 9Router, tanpa spasi.",
     "textModel": "Model teks",
-    "imageModel": "Model gambar",
     "planNameMustBe1Characters": "Nama paket 1–{v0} karakter.",
     "planPriceMustBeARupiahAmount": "Harga paket harus angka rupiah, 0 atau lebih.",
     "planDurationMustBe1Days": "Durasi paket 1–{v0} hari.",
@@ -830,6 +830,107 @@
       "weekly": "Mingguan",
       "image": "Model gambar (mingguan)",
       "fable": "Mingguan Fable"
+    }
+  },
+  "imageChannels": {
+    "metaTitle": "Saluran gambar · Admin",
+    "loading": "Memuat saluran gambar…",
+    "title": "Saluran gambar",
+    "migration": "Status dan pemakaian saluran belum bisa dibaca. Jalankan migrasi 20261225000000_saluran_gambar.sql.",
+    "step": "Saluran {step}",
+    "names": {
+      "gemini_vps": "Google Gemini VPS",
+      "antigravity": "Antigravity 9Router",
+      "chatgpt": "ChatGPT 9Router"
+    },
+    "state": {
+      "off": "Nonaktif",
+      "unknown": "Belum ada data",
+      "ok": "Sehat",
+      "failed": "Gagal"
+    },
+    "kinds": {
+      "cookie_kosong": "Belum masuk ke akun Google",
+      "cookie_ditolak": "Google menolak cookie",
+      "limit_habis": "Batas pemakaian habis",
+      "ip_diblokir": "IP server diblokir Google",
+      "tanpa_gambar": "Gemini menjawab tanpa gambar",
+      "mati": "Server tidak menjawab",
+      "belum_dipasang": "Belum dipasang",
+      "lainnya": "Kesalahan lain"
+    },
+    "errors": {
+      "cookie_kosong": "Belum ada cookie, atau Google memperlakukan permintaan sebagai tamu yang belum masuk. Tempel cookie gemini.google.com di bagian Cookie di bawah.",
+      "cookie_ditolak": "Sesi Google di cookie ini sudah tidak berlaku: kedaluwarsa (__Secure-1PSIDTS sering berganti), akun keluar dari browser tempat cookie diambil, atau password akun diganti. Ambil cookie baru dari Chrome lalu simpan di bawah.",
+      "limit_habis": "Batas pembuatan gambar akun Google ini habis. Google memulihkannya bertahap tiap 5 jam sampai batas mingguan. Selama itu gambar dibuat saluran berikutnya.",
+      "ip_diblokir": "Google sementara menandai atau memblokir IP server VPS karena permintaan dianggap tidak wajar. Biasanya pulih sendiri dalam beberapa jam.",
+      "tanpa_gambar": "Gemini membalas dengan teks, bukan gambar (prompt ditolak atau tidak dipahami). Gambar dibuat saluran berikutnya.",
+      "mati": "Gemini-FastAPI di VPS tidak menjawab: mati, sedang mulai ulang, atau terlalu lama membuat gambar.",
+      "belum_dipasang": "Gemini-FastAPI belum dipasang di VPS, atau setelan GEMINI_VPS_* di worker belum lengkap.",
+      "lainnya": "Kesalahan yang belum dikenali. Pesan aslinya ada di bawah."
+    },
+    "routerErrors": {
+      "limit_habis": "Kuota akun 9Router untuk model ini habis. Gambar dibuat saluran berikutnya sampai kuotanya pulih.",
+      "mati": "9Router tidak bisa dihubungi atau tidak menjawab tepat waktu."
+    },
+    "until": "Dicoba lagi setelah {time}",
+    "checkedAt": "Status terakhir {time}",
+    "noStatus": "Belum ada gambar dari saluran ini sejak saluran gambar dipasang.",
+    "noStatusVps": "Belum ada data. Worker mencatat status tiap menit setelah Google Gemini VPS dipasang di VPS.",
+    "usage": {
+      "last5h": "5 jam",
+      "last24h": "24 jam",
+      "last7d": "7 hari",
+      "failed24h": "gagal 24 jam"
+    },
+    "modes": {
+      "prioritas": {
+        "label": "Prioritas",
+        "hint": "Selalu mulai dari saluran pertama. Saluran berikutnya dipakai hanya saat yang di atasnya gagal atau batasnya habis."
+      },
+      "round_robin": {
+        "label": "Round robin",
+        "hint": "Bergantian: tiap gambar mulai dari saluran berikutnya, jadi pemakaian terbagi rata. Saluran yang gagal tetap dilewati."
+      }
+    },
+    "form": {
+      "title": "Urutan dan mode",
+      "mode": "Mode",
+      "order": "Urutan saluran",
+      "orderHint": "Centang saluran yang boleh dipakai. Saluran yang baru gagal dilewati sementara; kalau semuanya sedang dilewati, semua dicoba lagi.",
+      "up": "Naikkan",
+      "down": "Turunkan",
+      "model": "Model {name}",
+      "save": "Simpan saluran",
+      "saved": "Saluran gambar disimpan. Berlaku untuk gambar berikutnya dalam 30 detik.",
+      "saveFailed": "Saluran gambar gagal disimpan. Sudahkah migrasi saluran gambar dijalankan?",
+      "errors": {
+        "mode": "Pilih mode Prioritas atau Round robin.",
+        "order": "Urutan saluran tidak terbaca. Muat ulang halaman lalu coba lagi.",
+        "model": "Id model tidak valid. Pakai id model 9Router tanpa spasi.",
+        "none": "Nyalakan minimal satu saluran."
+      }
+    },
+    "cookie": {
+      "title": "Cookie Google Gemini VPS",
+      "intro": "Google Gemini VPS masuk ke gemini.google.com memakai cookie akun Google. Cookie disimpan terenkripsi dan tidak pernah ditampilkan lagi.",
+      "none": "Belum ada cookie tersimpan.",
+      "saved_at": "Cookie versi {version} disimpan {time}.",
+      "applied": "Sudah dipasang di VPS {time}.",
+      "pending": "Menunggu worker memasangnya di VPS (paling lama sekitar 1 menit).",
+      "label": "Cookie baru",
+      "hint": "Tempel isi header Cookie dari gemini.google.com, atau baris tabel cookie dari Chrome DevTools. Wajib ada __Secure-1PSID. Setelah disimpan, worker memasangnya dan memulai ulang Gemini-FastAPI.",
+      "save": "Simpan cookie",
+      "saved": "Cookie disimpan. Worker akan memasangnya di VPS dalam sekitar 1 menit.",
+      "saveFailed": "Cookie gagal disimpan. Sudahkah migrasi saluran gambar dijalankan?",
+      "invalid": "Cookie tidak terbaca atau tidak berisi __Secure-1PSID. Salin lagi dari gemini.google.com saat sudah masuk."
+    },
+    "limits": {
+      "title": "Batas pemakaian",
+      "gemini": "Google tidak menerbitkan angka pasti batas gambar Gemini. Akun gratis mendapat batas standar; langganan Google AI berbayar mendapat sekitar 2 sampai 20 kali lipat.",
+      "window": "Batas pulih bertahap tiap 5 jam sampai batas mingguan. Saat habis, pesan error di kartu Google Gemini VPS memuat jam pulihnya bila Google memberi tahu.",
+      "check": "Sisa batas juga terlihat saat membuat gambar di",
+      "router": "Kuota akun Antigravity dan ChatGPT di 9Router tampil di kartu Sisa kuota AI di bawah."
     }
   }
 }

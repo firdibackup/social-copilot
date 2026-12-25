@@ -9,12 +9,12 @@ import { LoadingState } from '@/components/loading-state'
 import { Notice } from '@/components/notice'
 import { getAdminOverview, type AdminOverview } from '@/lib/admin'
 import { formatCredits } from '@/lib/admin-options'
-import { getPlan, imageModel, textModel } from '@/lib/app-settings'
+import { getPlan, imageChannels, textModel } from '@/lib/app-settings'
 import { requireAdmin } from '@/lib/auth'
 import type { Plan } from '@/lib/billing-options'
 import { ConfigError, describeError } from '@/lib/errors'
 import { formatDateTime } from '@/lib/format'
-import { QuotaCard } from './quota-card'
+import { channelOrder } from '@/lib/image-channel-options'
 import { ACTION_LABELS, CARD, CARD_TITLE, TABLE, TASK_LABELS, TD, TH } from './ui'
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -41,8 +41,8 @@ async function Overview() {
   await requireAdmin()
   let data: { overview: AdminOverview; text: string; image: string; plan: Plan }
   try {
-    const [overview, text, image, plan] = await Promise.all([getAdminOverview(), textModel(), imageModel(), getPlan()])
-    data = { overview, text, image, plan }
+    const [overview, text, channels, plan] = await Promise.all([getAdminOverview(), textModel(), imageChannels(), getPlan()])
+    data = { overview, text, image: channelOrder(channels, 0).map((channel) => t(`imageChannels.names.${channel}`)).join(' → '), plan }
   } catch (error) {
     console.error('[admin] ringkasan gagal dimuat:', describeError(error))
     return <Notice tone="warning">{error instanceof ConfigError ? t('loadErrors.configuration', { message: error.message }) : t('loadErrors.database')}</Notice>
@@ -65,8 +65,6 @@ async function Overview() {
         />
       </dl>
 
-      <QuotaCard />
-
       <section className={CARD}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className={CARD_TITLE}>{t('page.currentlyInUse')}</h2>
@@ -79,8 +77,12 @@ async function Overview() {
             <dd className="font-mono text-zinc-900">{text}</dd>
           </div>
           <div>
-            <dt className="text-zinc-500">{t('page.imageModel')}</dt>
-            <dd className="font-mono text-zinc-900">{image}</dd>
+            <dt className="text-zinc-500">{t('page.imageChannels')}</dt>
+            <dd className="text-zinc-900">
+              <Link href="/admin/saluran-gambar" className="underline">
+                {image || '–'}
+              </Link>
+            </dd>
           </div>
           <div>
             <dt className="text-zinc-500">{t('page.plan')}</dt>

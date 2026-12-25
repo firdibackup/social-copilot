@@ -58,7 +58,8 @@
     "settings": "Settings",
     "adminSections": "Admin sections",
     "onboarding": "Onboarding",
-    "email": "Promo email"
+    "email": "Promo email",
+    "imageChannels": "Image channels"
   },
   "kupon_actions": {
     "couponNotFound": "Coupon not found.",
@@ -139,7 +140,6 @@
     "currentlyInUse": "Currently in use",
     "edit": "Edit",
     "textModel": "Text model",
-    "imageModel": "Image model",
     "plan": "Plan",
     "credits": "credits /",
     "days": "days",
@@ -158,7 +158,8 @@
     "days3": "{v0} days",
     "credits4": "{v0}{v1} credits",
     "admin": "Admin",
-    "usageHeading": "AI usage by model, last {days} days ({credits} credits)"
+    "usageHeading": "AI usage by model, last {days} days ({credits} credits)",
+    "imageChannels": "Image channels"
   },
   "pembayaran_page": {
     "all": "All",
@@ -263,7 +264,6 @@
     "aiModels": "AI Models",
     "chooseFromTheListOrEnterA": "Choose from the list or enter a 9Router model ID. Leave blank to use the .env default. Test before saving: an incorrect model will break all AI features.",
     "textModelCaptionsIdeasBrand": "Text model (captions, ideas, brand)",
-    "imageModelAiSlides": "Image model (AI slides)",
     "imageTestsTake3060SecondsAnd": "Image tests take 30–60 seconds and use your 9Router quota.",
     "manualAccessDefaults": "Manual access defaults",
     "usedWhenAnAdminGrantsAccessManually": "Used when an admin grants access manually. Configure Pro/Max plans in Plans & credits above.",
@@ -288,7 +288,8 @@
     "success": "Success",
     "failed": "Failed",
     "sec": "sec,",
-    "imageModelTestResult": "Image model test result"
+    "imageModelTestResult": "Image model test result",
+    "imageModelsMoved": "Image models are now set per channel on"
   },
   "pengguna_page": {
     "loginMethod": "Login method",
@@ -435,7 +436,6 @@
   "admin_options": {
     "isInvalidUseA9routerModelId": "{v0} is invalid: use a 9Router model ID with no spaces.",
     "textModel": "Text model",
-    "imageModel": "Image model",
     "planNameMustBe1Characters": "Plan name must be 1–{v0} characters.",
     "planPriceMustBeARupiahAmount": "Plan price must be a rupiah amount of 0 or more.",
     "planDurationMustBe1Days": "Plan duration must be 1–{v0} days.",
@@ -830,6 +830,107 @@
       "weekly": "Weekly",
       "image": "Image model (weekly)",
       "fable": "Weekly Fable"
+    }
+  },
+  "imageChannels": {
+    "metaTitle": "Image channels · Admin",
+    "loading": "Loading image channels…",
+    "title": "Image channels",
+    "migration": "Channel status and usage can't be read yet. Run the 20261225000000_saluran_gambar.sql migration.",
+    "step": "Channel {step}",
+    "names": {
+      "gemini_vps": "Google Gemini VPS",
+      "antigravity": "Antigravity 9Router",
+      "chatgpt": "ChatGPT 9Router"
+    },
+    "state": {
+      "off": "Off",
+      "unknown": "No data yet",
+      "ok": "Healthy",
+      "failed": "Failing"
+    },
+    "kinds": {
+      "cookie_kosong": "Not signed in to Google",
+      "cookie_ditolak": "Google rejected the cookie",
+      "limit_habis": "Usage limit reached",
+      "ip_diblokir": "Server IP blocked by Google",
+      "tanpa_gambar": "Gemini answered without an image",
+      "mati": "Server not answering",
+      "belum_dipasang": "Not set up",
+      "lainnya": "Other error"
+    },
+    "errors": {
+      "cookie_kosong": "There is no cookie yet, or Google treats the request as a signed-out guest. Paste a gemini.google.com cookie in the Cookie section below.",
+      "cookie_ditolak": "The Google session in this cookie is no longer valid: it expired (__Secure-1PSIDTS rotates often), the account signed out of the browser it came from, or the password changed. Copy a fresh cookie from Chrome and save it below.",
+      "limit_habis": "This Google account's image limit is used up. Google restores it gradually every 5 hours up to a weekly cap. Meanwhile the next channel draws the images.",
+      "ip_diblokir": "Google has temporarily flagged or blocked the VPS IP for unusual traffic. It usually clears on its own within a few hours.",
+      "tanpa_gambar": "Gemini replied with text instead of an image (the prompt was refused or misread). The next channel draws the image.",
+      "mati": "Gemini-FastAPI on the VPS isn't answering: it's down, restarting, or took too long.",
+      "belum_dipasang": "Gemini-FastAPI isn't installed on the VPS yet, or the worker's GEMINI_VPS_* settings are incomplete.",
+      "lainnya": "An unrecognised error. The original message is below."
+    },
+    "routerErrors": {
+      "limit_habis": "The 9Router account's quota for this model is used up. The next channel draws images until it recovers.",
+      "mati": "9Router couldn't be reached or didn't answer in time."
+    },
+    "until": "Tried again after {time}",
+    "checkedAt": "Last status {time}",
+    "noStatus": "No image from this channel since image channels were set up.",
+    "noStatusVps": "No data yet. The worker records a status every minute once Google Gemini VPS is installed on the VPS.",
+    "usage": {
+      "last5h": "5 hours",
+      "last24h": "24 hours",
+      "last7d": "7 days",
+      "failed24h": "failed 24 h"
+    },
+    "modes": {
+      "prioritas": {
+        "label": "Priority",
+        "hint": "Always start at the first channel. The next one is used only when the one above fails or runs out."
+      },
+      "round_robin": {
+        "label": "Round robin",
+        "hint": "Take turns: each image starts at the next channel, so usage is spread evenly. A failing channel is still skipped."
+      }
+    },
+    "form": {
+      "title": "Order and mode",
+      "mode": "Mode",
+      "order": "Channel order",
+      "orderHint": "Tick the channels that may be used. A channel that just failed is skipped for a while; when all are skipped, all are tried again.",
+      "up": "Move up",
+      "down": "Move down",
+      "model": "{name} model",
+      "save": "Save channels",
+      "saved": "Image channels saved. They apply to the next images within 30 seconds.",
+      "saveFailed": "Couldn't save the image channels. Has the image channels migration run?",
+      "errors": {
+        "mode": "Choose Priority or Round robin.",
+        "order": "The channel order couldn't be read. Reload the page and try again.",
+        "model": "Invalid model id. Use a 9Router model id without spaces.",
+        "none": "Turn on at least one channel."
+      }
+    },
+    "cookie": {
+      "title": "Google Gemini VPS cookie",
+      "intro": "Google Gemini VPS signs in to gemini.google.com with a Google account's cookie. It is stored encrypted and never shown again.",
+      "none": "No cookie saved yet.",
+      "saved_at": "Cookie version {version} saved {time}.",
+      "applied": "Installed on the VPS {time}.",
+      "pending": "Waiting for the worker to install it on the VPS (about 1 minute at most).",
+      "label": "New cookie",
+      "hint": "Paste the Cookie header from gemini.google.com, or cookie table rows from Chrome DevTools. __Secure-1PSID is required. Once saved, the worker installs it and restarts Gemini-FastAPI.",
+      "save": "Save cookie",
+      "saved": "Cookie saved. The worker will install it on the VPS within about 1 minute.",
+      "saveFailed": "Couldn't save the cookie. Has the image channels migration run?",
+      "invalid": "The cookie couldn't be read or has no __Secure-1PSID. Copy it again from gemini.google.com while signed in."
+    },
+    "limits": {
+      "title": "Usage limits",
+      "gemini": "Google publishes no exact image limits for Gemini. Free accounts get standard limits; paid Google AI subscriptions get roughly 2 to 20 times more.",
+      "window": "Limits refresh gradually every 5 hours up to a weekly cap. When used up, the Google Gemini VPS card's error shows when it resets, if Google says.",
+      "check": "The remaining limit also shows while making images at",
+      "router": "The Antigravity and ChatGPT account quotas in 9Router are in the AI quota card below."
     }
   }
 }

@@ -5,10 +5,10 @@ import { connection } from 'next/server'
 import { Suspense } from 'react'
 import { LoadingState } from '@/components/loading-state'
 import { Notice } from '@/components/notice'
-import { DEFAULT_IMAGE_MODEL, GEMINI_IMAGE_MODEL, defaultImageModel, getAppSettings } from '@/lib/app-settings'
+import { getAppSettings } from '@/lib/app-settings'
 import { requireAdmin } from '@/lib/auth'
 import { describeError } from '@/lib/errors'
-import { listModels } from '@/lib/nine-router'
+import { isImageModel, listModels } from '@/lib/nine-router'
 import { SettingsForm } from './settings-form'
 import { BillingForm } from './billing-form'
 import { WhatsappForm } from './whatsapp-form'
@@ -49,9 +49,8 @@ async function Settings() {
     console.error('[admin] daftar model 9Router gagal:', describeError(error))
     modelsError = t('settingsPage.couldnTFetchTheModelListFrom')
   }
-  // /models doesn't list image models (they are in the 9Router dashboard), so the checked ones are listed by hand.
-  const imageModels = [...new Set([DEFAULT_IMAGE_MODEL, GEMINI_IMAGE_MODEL, ...models.filter((model) => /image|dall-?e|imagen/i.test(model))])]
-  const textModels = models.filter((model) => !imageModels.includes(model))
+  // Image models are set on Admin › Saluran gambar.
+  const textModels = models.filter((model) => !isImageModel(model))
   const presets = [...new Set([VERIFIED_TEXT_MODEL, ...textModels.filter((model) => /claude/i.test(model))])].slice(0, MAX_PRESETS)
 
   return (
@@ -62,17 +61,15 @@ async function Settings() {
       <SettingsForm
         values={{
           textModel: settings.textModel ?? '',
-          imageModel: settings.imageModel ?? '',
           planName: settings.plan.name,
           planPrice: settings.plan.priceIdr,
           planDays: settings.plan.days,
           planCredits: settings.plan.credits,
           boostNewsPhotos: settings.boostNewsPhotos,
         }}
-        defaults={{ textModel: envTextModel, imageModel: defaultImageModel() }}
+        defaults={{ textModel: envTextModel }}
         textModels={textModels}
         textPresets={presets}
-        imageModels={imageModels}
         updatedAt={settings.updatedAt?.toISOString() ?? null}
       />
     </div>
