@@ -193,8 +193,11 @@ export async function syncGeminiVps(): Promise<void> {
   health ??= await geminiVpsHealth()
   if (!health.reached) {
     await recordChannelFailure('gemini_vps', classifyGeminiVps(0, ''), 'Gemini-FastAPI tidak menjawab /health', false)
+  } else if (!row) {
+    // Without a cookie the server runs as a guest, which /health reports as up but which can't draw.
+    await recordChannelFailure('gemini_vps', { kind: 'cookie_kosong', until: null }, 'Belum ada cookie: Gemini-FastAPI berjalan sebagai tamu', false)
   } else if (!health.signedIn) {
-    await recordChannelFailure('gemini_vps', { kind: row ? 'cookie_ditolak' : 'cookie_kosong', until: null }, 'Akun Google tidak masuk (health: client tidak aktif)', false)
+    await recordChannelFailure('gemini_vps', { kind: 'cookie_ditolak', until: null }, 'Akun Google tidak masuk (health: client tidak aktif)', false)
   } else if (channelSkip('gemini_vps')?.kind !== 'limit_habis') {
     // A spent limit stays until its reset: health doesn't know about it.
     await recordChannelSuccess('gemini_vps', false)
