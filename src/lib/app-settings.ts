@@ -3,12 +3,13 @@ import type { SettingsInput } from './admin-options'
 import { DEFAULT_PLAN, type Plan } from './billing-options'
 import { env } from './env'
 import { ConfigError, describeError } from './errors'
+import { readChannelConfig, type ChannelConfig } from './image-channel-options'
 import { db, unwrap } from './supabase'
 
 /** Verified on 2026-10-16. Overridable, since 9Router's image models change with its Codex version. */
 export const DEFAULT_IMAGE_MODEL = 'cx/gpt-image-2.5-sunburst'
 
-/** Gemini 3.1 Flash Image through 9Router's Antigravity account, checked on 2026-12-23. Offered in Admin › Pengaturan. */
+/** Gemini 3.1 Flash Image through 9Router's Antigravity account, checked on 2026-12-23. The Antigravity channel's default. */
 export const GEMINI_IMAGE_MODEL = 'ag/gemini-3.1-flash-image'
 
 /** Every AI request and credit check reads these, so they are kept this long per server process. */
@@ -17,7 +18,10 @@ const CACHE_MS = 30_000
 export interface AppSettings {
   /** What an admin chose; null uses the default. */
   textModel: string | null
+  /** The image model chosen before Saluran gambar existed; the ChatGPT channel starts from it. */
   imageModel: string | null
+  /** Admin › Saluran gambar: which channels draw images, in what order. */
+  imageChannels: ChannelConfig
   plan: Plan
   /** "Foto berita" on Boost FYP covers; off, every Boost cover is an AI picture (owner, 15 Dec 2026). */
   boostNewsPhotos: boolean
@@ -36,21 +40,32 @@ interface SettingsRow {
   boost_news_photos?: boolean | null
   /** Missing until 20261221000000_tombol_whatsapp.sql runs. */
   whatsapp_number?: string | null
+  /** Missing until 20261225000000_saluran_gambar.sql runs. */
+  image_channels?: unknown
   updated_at: string
 }
 
 /** Carousely's admin chat (owner, 21 Dec 2026), used until an admin sets another one. */
 export const DEFAULT_WHATSAPP = '6287731803158'
 
-const DEFAULTS: AppSettings = { textModel: null, imageModel: null, plan: DEFAULT_PLAN, boostNewsPhotos: true, whatsappNumber: DEFAULT_WHATSAPP, updatedAt: null }
+const defaults = (): AppSettings => ({
+  textModel: null,
+  imageModel: null,
+  imageChannels: readChannelConfig(null, defaultImageModel()),
+  plan: DEFAULT_PLAN,
+  boostNewsPhotos: true,
+  whatsappNumber: DEFAULT_WHATSAPP,
+  updatedAt: null,
+})
 
 let cached: { settings: AppSettings; at: number } | null = null
 
 function fromRow(row: SettingsRow | null): AppSettings {
-  if (!row) return DEFAULTS
+  if (!row) return defaults()
   return {
     textModel: row.text_model,
     imageModel: row.image_model,
+    imageChannels: readChannelConfig(row.image_channels, row.image_model ?? defaultImageModel()),
     plan: {
       name: row.plan_name ?? DEFAULT_PLAN.name,
       priceIdr: row.plan_price_idr ?? DEFAULT_PLAN.priceIdr,
@@ -69,7 +84,7 @@ function fromRow(row: SettingsRow | null): AppSettings {
  */
 export async function getAppSettings(now = Date.now()): Promise<AppSettings> {
   if (cached && now - cached.at < CACHE_MS) return cached.settings
-  let settings = DEFAULTS
+  let settings = defaults()
   try {
     const row = unwrap(await db().from('app_settings').select('*').maybeSingle()) as SettingsRow | null
     settings = fromRow(row)
@@ -100,9 +115,22 @@ export async function textModel(): Promise<string> {
   return (await getAppSettings()).textModel ?? defaultTextModel()
 }
 
-/** The model AI slides are drawn with. */
+/**
+ * The image model named in the AI request log. Which channel really drew an image is counted apart, in
+ * `image_channel_uses` (Admin › Saluran gambar).
+ */
 export async function imageModel(): Promise<string> {
   return (await getAppSettings()).imageModel ?? defaultImageModel()
+}
+
+/** The channel setting of Admin › Saluran gambar. */
+export async function imageChannels(): Promise<ChannelConfig> {
+  return (await getAppSettings()).imageChannels
+}
+
+export async function saveImageChannels(adminId: string, config: ChannelConfig): Promise<void> {
+  unwrap(await db().from('app_settings').upsert({ id: true, image_channels: config, updated_at: new Date().toISOString(), updated_by: adminId }))
+  clearSettingsCache()
 }
 
 export async function getPlan(): Promise<Plan> {
@@ -116,7 +144,6 @@ export async function saveAppSettings(adminId: string, input: SettingsInput): Pr
       .upsert({
         id: true,
         text_model: input.textModel,
-        image_model: input.imageModel,
         plan_name: input.plan.name,
         plan_price_idr: input.plan.priceIdr,
         plan_days: input.plan.days,

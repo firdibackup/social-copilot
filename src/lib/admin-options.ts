@@ -29,7 +29,6 @@ export function parseAdminEmails(value: string | undefined): Set<string> {
 /** What admins can override; null keeps the default from code or .env. */
 export interface SettingsInput {
   textModel: string | null
-  imageModel: string | null
   plan: Plan
   boostNewsPhotos: boolean
 }
@@ -62,8 +61,6 @@ export function parseSettings(fields: Fields, locale: Locale = 'id'): { settings
 
   const textModel = parseModel(fields.textModel, t('admin_options.textModel'), locale)
   if (textModel !== null && typeof textModel === 'object') return textModel
-  const imageModel = parseModel(fields.imageModel, t('admin_options.imageModel'), locale)
-  if (imageModel !== null && typeof imageModel === 'object') return imageModel
 
   const name = text(fields.planName)
   if (!name || name.length > PLAN_NAME_MAX_LENGTH) return { error: t('admin_options.planNameMustBe1Characters', { v0: PLAN_NAME_MAX_LENGTH }) }
@@ -75,7 +72,7 @@ export function parseSettings(fields: Fields, locale: Locale = 'id'): { settings
   if (credits === null) return { error: t('admin_options.creditsPerPeriodMustBeANumber') }
 
   // A checkbox: sent as "on" when ticked, absent when not.
-  return { settings: { textModel, imageModel, plan: { name, priceIdr, days, credits }, boostNewsPhotos: fields.boostNewsPhotos === 'on' } }
+  return { settings: { textModel, plan: { name, priceIdr, days, credits }, boostNewsPhotos: fields.boostNewsPhotos === 'on' } }
 }
 
 /** Days of free subscription to grant. */

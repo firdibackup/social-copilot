@@ -1,0 +1,202 @@
+import 'server-only'
+import { execFile } from 'node:child_process'
+import { rename, writeFile } from 'node:fs/promises'
+import { decryptToken, encryptToken } from './crypto'
+import { describeError } from './errors'
+import { classifyGeminiVps } from './image-channel-options'
+import { channelSkip, clearChannelSkip, recordChannelFailure, recordChannelSuccess } from './image-channel-status'
+import type { ImageRequest } from './nine-router'
+import { db, unwrap } from './supabase'
+
+/**
+ * Google Gemini VPS: Gemini-FastAPI (github.com/Nativu5/Gemini-FastAPI) on the worker VPS, signed in to gemini.google.com
+ * with a Google account's cookie, bound to 127.0.0.1 and asked in Gemini's API format. Set up through:
+ * - GEMINI_VPS_URL, e.g. http://127.0.0.1:8010, and GEMINI_VPS_KEY, its API key;
+ * - GEMINI_VPS_COOKIE_FILE, where the worker writes the cookie the admin saved, read by `scripts/gemini-vps/start.sh`;
+ * - GEMINI_VPS_RESTART, the command that restarts it so it signs in with that cookie (`pm2 restart gemini-vps`).
+ */
+const setting = (key: 'GEMINI_VPS_URL' | 'GEMINI_VPS_KEY' | 'GEMINI_VPS_COOKIE_FILE' | 'GEMINI_VPS_RESTART') => process.env[key]?.trim() || null
+
+export const geminiVpsConfigured = () => setting('GEMINI_VPS_URL') !== null && setting('GEMINI_VPS_KEY') !== null
+
+/** Images took 46–122 s on 2026-12-25; past this the next channel still fits the worker's 5 minutes per slide. */
+const IMAGE_TIMEOUT_MS = 170_000
+const HEALTH_TIMEOUT_MS = 10_000
+
+export class GeminiVpsError extends Error {
+  override name = 'GeminiVpsError'
+
+  /** `status` is Gemini-FastAPI's HTTP status, 0 when it couldn't be reached, 200 for an answer without an image. */
+  constructor(message: string, readonly status: number) {
+    super(message)
+  }
+}
+
+type Json = Record<string, unknown>
+const isObject = (value: unknown): value is Json => typeof value === 'object' && value !== null
+
+const baseUrl = () => (setting('GEMINI_VPS_URL') ?? '').replace(/\/+$/, '')
+
+/** Gemini's envelope `{ error: { message } }`, or FastAPI's `{ detail }`. */
+function errorText(body: unknown, status: number): string {
+  if (isObject(body) && isObject(body.error) && typeof body.error.message === 'string') return body.error.message
+  if (isObject(body) && typeof body.detail === 'string') return body.detail
+  return `HTTP ${status}`
+}
+
+function answerParts(body: unknown): Json[] {
+  const candidate = isObject(body) && Array.isArray(body.candidates) ? body.candidates[0] : undefined
+  const parts = isObject(candidate) && isObject(candidate.content) ? candidate.content.parts : undefined
+  return Array.isArray(parts) ? parts.filter(isObject) : []
+}
+
+/** Reads a generateContent answer: the first inline image as base64, or an error with the text Gemini gave instead. */
+export function readGeminiImage(body: unknown): string {
+  const parts = answerParts(body)
+  for (const part of parts) {
+    const inline = isObject(part.inlineData) ? part.inlineData : isObject(part.inline_data) ? part.inline_data : null
+    if (inline && typeof inline.data === 'string' && inline.data !== '') return inline.data
+  }
+  const text = parts.map((part) => (typeof part.text === 'string' ? part.text : '')).join(' ').trim()
+  throw new GeminiVpsError(`Gemini menjawab tanpa gambar${text ? `: ${text.slice(0, 300)}` : ''}`, 200)
+}
+
+/** One image from Google Gemini VPS. Input images go as inline data; `ratio` is Gemini's closest aspect ratio. */
+export async function requestGeminiVps({ prompt, images }: ImageRequest, ratio: string | null, signal?: AbortSignal): Promise<string> {
+  const parts: Json[] = [{ text: `${prompt}\n\nGenerate the image now. Output one image${ratio ? ` in ${ratio} aspect ratio` : ''}.` }]
+  for (const url of images) {
+    const match = /^data:([^;,]+);base64,([\s\S]+)$/.exec(url)
+    if (match) parts.push({ inlineData: { mimeType: match[1], data: match[2] } })
+  }
+  const timeout = AbortSignal.timeout(IMAGE_TIMEOUT_MS)
+  const response = await fetch(`${baseUrl()}/v1beta/models/gemini-auto:generateContent`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-goog-api-key': setting('GEMINI_VPS_KEY') ?? '' },
+    body: JSON.stringify({ contents: [{ role: 'user', parts }] }),
+    signal: signal ? AbortSignal.any([timeout, signal]) : timeout,
+  }).catch((error: unknown) => {
+    signal?.throwIfAborted()
+    throw new GeminiVpsError(`Google Gemini VPS tidak bisa dihubungi (${isObject(error) && typeof error.name === 'string' ? error.name : 'unknown'})`, 0)
+  })
+  const body: unknown = await response.json().catch(() => null)
+  signal?.throwIfAborted()
+  if (!response.ok) throw new GeminiVpsError(errorText(body, response.status), response.status)
+  return readGeminiImage(body)
+}
+
+export type GeminiVpsHealth = { reached: false } | { reached: true; signedIn: boolean }
+
+/** `GET /health`: whether the server answers, and whether its Google account is signed in (503 when it isn't). */
+export async function geminiVpsHealth(): Promise<GeminiVpsHealth> {
+  try {
+    const response = await fetch(`${baseUrl()}/health`, { signal: AbortSignal.timeout(HEALTH_TIMEOUT_MS) })
+    const body: unknown = await response.json().catch(() => null)
+    const clients = isObject(body) && isObject(body.clients) ? Object.values(body.clients) : []
+    return { reached: true, signedIn: clients.some((up) => up === true) }
+  } catch {
+    return { reached: false }
+  }
+}
+
+export interface GeminiCookieInfo {
+  version: number
+  updatedAt: string
+  /** The version the worker last put on the VPS; below `version` while it still has to. */
+  appliedVersion: number
+  appliedAt: string | null
+}
+
+interface CookieRow {
+  cookie_encrypted: string
+  version: number
+  updated_at: string
+  applied_version: number
+  applied_at: string | null
+}
+
+async function readCookieRow(): Promise<CookieRow | null> {
+  return unwrap(
+    await db().from('gemini_vps_cookie').select('cookie_encrypted, version, updated_at, applied_version, applied_at').maybeSingle(),
+  ) as CookieRow | null
+}
+
+/** When the cookie was saved and applied; never the cookie itself. */
+export async function getGeminiCookieInfo(): Promise<GeminiCookieInfo | null> {
+  const row = await readCookieRow()
+  return row && { version: row.version, updatedAt: row.updated_at, appliedVersion: row.applied_version, appliedAt: row.applied_at }
+}
+
+/** Saves a new cookie (`readCookieHeader`'s output) encrypted; the worker applies it within a minute. */
+export async function saveGeminiCookie(adminId: string, header: string): Promise<void> {
+  const current = await readCookieRow()
+  unwrap(
+    await db()
+      .from('gemini_vps_cookie')
+      .upsert({
+        id: true,
+        cookie_encrypted: encryptToken(header),
+        version: (current?.version ?? 0) + 1,
+        updated_at: new Date().toISOString(),
+        updated_by: adminId,
+        applied_version: current?.applied_version ?? 0,
+      }),
+  )
+}
+
+const run = (command: string) =>
+  new Promise<void>((resolve, reject) => {
+    execFile('/bin/sh', ['-c', command], { timeout: 60_000 }, (error) => (error ? reject(error) : resolve()))
+  })
+
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+
+/** Gemini-FastAPI signs in on start; it took about 10 s on the Mac. */
+async function waitForStart(): Promise<GeminiVpsHealth> {
+  let health: GeminiVpsHealth = { reached: false }
+  for (let tries = 0; tries < 12; tries++) {
+    await pause(5_000)
+    health = await geminiVpsHealth()
+    if (health.reached && health.signedIn) return health
+  }
+  return health
+}
+
+/**
+ * The worker's turn, every minute: puts a newly saved cookie on the VPS and restarts Gemini-FastAPI with it, then
+ * records whether the server answers and is signed in, so the admin page can tell why it can't draw.
+ */
+export async function syncGeminiVps(): Promise<void> {
+  if (!geminiVpsConfigured()) return
+  const row = await readCookieRow()
+  let health: GeminiVpsHealth | null = null
+  if (row && row.version > row.applied_version) {
+    const file = setting('GEMINI_VPS_COOKIE_FILE')
+    const restart = setting('GEMINI_VPS_RESTART')
+    if (!file || !restart) {
+      await recordChannelFailure('gemini_vps', { kind: 'belum_dipasang', until: null }, 'GEMINI_VPS_COOKIE_FILE atau GEMINI_VPS_RESTART belum diisi di worker', false)
+      return
+    }
+    try {
+      await writeFile(`${file}.baru`, `${decryptToken(row.cookie_encrypted)}\n`, { mode: 0o600 })
+      await rename(`${file}.baru`, file)
+      await run(restart)
+    } catch (error) {
+      console.error('[gemini-vps] cookie gagal dipasang:', describeError(error))
+      await recordChannelFailure('gemini_vps', { kind: 'lainnya', until: null }, 'Cookie gagal dipasang di VPS atau Gemini-FastAPI gagal dimulai ulang', false)
+      return
+    }
+    unwrap(await db().from('gemini_vps_cookie').update({ applied_version: row.version, applied_at: new Date().toISOString() }).eq('id', true))
+    clearChannelSkip('gemini_vps')
+    health = await waitForStart()
+    console.log(`[gemini-vps] cookie versi ${row.version} dipasang, ${health.reached && health.signedIn ? 'masuk' : 'belum masuk'}`)
+  }
+  health ??= await geminiVpsHealth()
+  if (!health.reached) {
+    await recordChannelFailure('gemini_vps', classifyGeminiVps(0, ''), 'Gemini-FastAPI tidak menjawab /health', false)
+  } else if (!health.signedIn) {
+    await recordChannelFailure('gemini_vps', { kind: row ? 'cookie_ditolak' : 'cookie_kosong', until: null }, 'Akun Google tidak masuk (health: client tidak aktif)', false)
+  } else if (channelSkip('gemini_vps')?.kind !== 'limit_habis') {
+    // A spent limit stays until its reset: health doesn't know about it.
+    await recordChannelSuccess('gemini_vps', false)
+  }
+}
