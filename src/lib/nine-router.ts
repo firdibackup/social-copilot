@@ -1,7 +1,7 @@
 import 'server-only'
 import { imageChannels, textModel } from './app-settings'
 import { env } from './env'
-import { GeminiVpsError, geminiVpsConfigured, requestGeminiVps } from './gemini-vps'
+import { GeminiVpsBusy, GeminiVpsError, geminiVpsConfigured, requestGeminiVps } from './gemini-vps'
 import { channelOrder, classifyGeminiVps, type ImageChannel, type RouterChannel } from './image-channel-options'
 import { channelSkip, recordChannelFailure, recordChannelSuccess } from './image-channel-status'
 
@@ -31,6 +31,11 @@ export class RouterApiError extends Error {
   ) {
     super(message)
   }
+}
+
+/** No image only because Google Gemini VPS was still drawing another one and no other channel could: just wait. */
+export class ImageChannelsBusy extends RouterApiError {
+  override name = 'ImageChannelsBusy'
 }
 
 type Json = Record<string, unknown>
@@ -303,6 +308,10 @@ async function askGeminiVps(request: ImageRequest, signal?: AbortSignal): Promis
     return { image }
   } catch (error) {
     signal?.throwIfAborted()
+    if (error instanceof GeminiVpsBusy) {
+      console.warn(`[gambar] ${error.message}, lanjut ke saluran berikutnya`)
+      return { next: error }
+    }
     const status = error instanceof GeminiVpsError ? error.status : 0
     await recordChannelFailure('gemini_vps', classifyGeminiVps(status, shortText(error)), shortText(error))
     console.warn(`[gambar] Google Gemini VPS gagal (${status}), lanjut ke saluran berikutnya`)
@@ -348,11 +357,14 @@ export async function generateImage(request: ImageRequest, model?: string, signa
     return reason === null
   })
   let lastError: unknown = null
+  let busy = false
   for (const channel of open.length > 0 ? open : channels) {
     const attempt = channel === 'gemini_vps' ? await askGeminiVps(request, signal) : await askRouter(channel, modelOf(channel), request, signal)
     if ('image' in attempt) return attempt.image
     lastError = attempt.next
+    busy ||= attempt.next instanceof GeminiVpsBusy
   }
+  if (busy) throw new ImageChannelsBusy('Google Gemini VPS masih membuat gambar lain', 503)
   // A Gemini VPS failure goes back as a 503, so the slide queue tries the image again later.
   if (lastError instanceof RouterApiError) throw lastError
   throw new RouterApiError(lastError ? `Google Gemini VPS: ${shortText(lastError)}` : 'Tidak ada saluran gambar yang aktif', 503)

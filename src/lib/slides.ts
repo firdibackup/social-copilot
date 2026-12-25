@@ -208,9 +208,11 @@ export async function claimNextSlide(): Promise<ClaimedSlide | null> {
 }
 
 /** Back in the queue after `delayMs`, for a failure that may pass. Only a slide still being made. */
-export async function requeueSlide(slideId: string, message: string, delayMs: number, lease: string): Promise<void> {
+export async function requeueSlide(slideId: string, message: string, delayMs: number, lease: string, attemptCount?: number): Promise<void> {
   unwrap(await db().from('post_slides').update({ status: 'pending', lease: null, error: message,
-    next_attempt_at: new Date(Date.now() + delayMs).toISOString(), updated_at: new Date().toISOString() })
+    next_attempt_at: new Date(Date.now() + delayMs).toISOString(), updated_at: new Date().toISOString(),
+    // Given: the try that just ended doesn't count.
+    ...(attemptCount === undefined ? {} : { attempt_count: Math.max(attemptCount - 1, 0) }) })
     .eq('id', slideId).eq('lease', lease).eq('status', 'generating'))
 }
 

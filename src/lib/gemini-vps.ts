@@ -19,8 +19,12 @@ const setting = (key: 'GEMINI_VPS_URL' | 'GEMINI_VPS_KEY' | 'GEMINI_VPS_COOKIE_F
 
 export const geminiVpsConfigured = () => setting('GEMINI_VPS_URL') !== null && setting('GEMINI_VPS_KEY') !== null
 
-/** Images took 46–122 s on 2026-12-25; past this the next channel still fits the worker's 5 minutes per slide. */
+/** Images took 46–122 s on 2026-12-25; past this the caller moves on, while the request itself runs until the server answers. */
 const IMAGE_TIMEOUT_MS = 170_000
+/** Gemini-FastAPI's own `timeout` (450 s) plus a margin: the longest the server can work on one request. */
+const SERVER_TIMEOUT_MS = 480_000
+/** Waiting for the turn plus IMAGE_TIMEOUT_MS stays inside the worker's 5 minutes per slide. */
+const TURN_WAIT_MS = 100_000
 const HEALTH_TIMEOUT_MS = 10_000
 
 export class GeminiVpsError extends Error {
@@ -61,27 +65,71 @@ export function readGeminiImage(body: unknown): string {
   throw new GeminiVpsError(`Gemini menjawab tanpa gambar${text ? `: ${text.slice(0, 300)}` : ''}`, 200)
 }
 
-/** One image from Google Gemini VPS. Input images go as inline data; `ratio` is Gemini's closest aspect ratio. */
+/** Another image still holds Google Gemini VPS after TURN_WAIT_MS. Not a failure of the channel. */
+export class GeminiVpsBusy extends Error {
+  override name = 'GeminiVpsBusy'
+}
+
+let lastTurn: Promise<void> = Promise.resolve()
+
+/**
+ * Waits until every earlier request has finished, first come first served, and returns the function that ends this
+ * turn; throws GeminiVpsBusy after `waitMs`. One Google session serves every request, and when one stream stalls
+ * Gemini-FastAPI closes that session, failing every request beside it (2026-12-25), so a process asks one at a time.
+ */
+export async function takeGeminiTurn(waitMs: number): Promise<() => void> {
+  const before = lastTurn
+  let end!: () => void
+  const mine = new Promise<void>((resolve) => { end = resolve })
+  lastTurn = before.then(() => mine)
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const late = new Promise<false>((resolve) => { timer = setTimeout(() => resolve(false), waitMs) })
+  const turn = await Promise.race([before.then(() => true as const), late])
+  clearTimeout(timer)
+  if (!turn) {
+    end()
+    throw new GeminiVpsBusy(`Google Gemini VPS masih membuat gambar lain setelah ${Math.round(waitMs / 1000)} detik`)
+  }
+  return end
+}
+
+async function sendGeminiVps(parts: Json[]): Promise<string> {
+  const response = await fetch(`${baseUrl()}/v1beta/models/gemini-auto:generateContent`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-goog-api-key': setting('GEMINI_VPS_KEY') ?? '' },
+    body: JSON.stringify({ contents: [{ role: 'user', parts }] }),
+    signal: AbortSignal.timeout(SERVER_TIMEOUT_MS),
+  }).catch((error: unknown) => {
+    throw new GeminiVpsError(`Google Gemini VPS tidak bisa dihubungi (${isObject(error) && typeof error.name === 'string' ? error.name : 'unknown'})`, 0)
+  })
+  const body: unknown = await response.json().catch(() => null)
+  if (!response.ok) throw new GeminiVpsError(errorText(body, response.status), response.status)
+  return readGeminiImage(body)
+}
+
+/**
+ * One image from Google Gemini VPS. Input images go as inline data; `ratio` is Gemini's closest aspect ratio. The
+ * caller stops waiting after IMAGE_TIMEOUT_MS (or its signal), but the turn lasts until the server has answered:
+ * the server keeps working on an abandoned request and can still close the session under the next one.
+ */
 export async function requestGeminiVps({ prompt, images }: ImageRequest, ratio: string | null, signal?: AbortSignal): Promise<string> {
   const parts: Json[] = [{ text: `${prompt}\n\nGenerate the image now. Output one image${ratio ? ` in ${ratio} aspect ratio` : ''}.` }]
   for (const url of images) {
     const match = /^data:([^;,]+);base64,([\s\S]+)$/.exec(url)
     if (match) parts.push({ inlineData: { mimeType: match[1], data: match[2] } })
   }
-  const timeout = AbortSignal.timeout(IMAGE_TIMEOUT_MS)
-  const response = await fetch(`${baseUrl()}/v1beta/models/gemini-auto:generateContent`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-goog-api-key': setting('GEMINI_VPS_KEY') ?? '' },
-    body: JSON.stringify({ contents: [{ role: 'user', parts }] }),
-    signal: signal ? AbortSignal.any([timeout, signal]) : timeout,
-  }).catch((error: unknown) => {
-    signal?.throwIfAborted()
-    throw new GeminiVpsError(`Google Gemini VPS tidak bisa dihubungi (${isObject(error) && typeof error.name === 'string' ? error.name : 'unknown'})`, 0)
+  const endTurn = await takeGeminiTurn(TURN_WAIT_MS)
+  if (signal?.aborted) {
+    endTurn()
+    signal.throwIfAborted()
+  }
+  const answer = sendGeminiVps(parts)
+  answer.then(endTurn, endTurn)
+  const stop = signal ? AbortSignal.any([AbortSignal.timeout(IMAGE_TIMEOUT_MS), signal]) : AbortSignal.timeout(IMAGE_TIMEOUT_MS)
+  const stopped = new Promise<never>((_, reject) => {
+    stop.addEventListener('abort', () => reject(signal?.aborted ? signal.reason : new GeminiVpsError('Google Gemini VPS tidak bisa dihubungi (TimeoutError)', 0)), { once: true })
   })
-  const body: unknown = await response.json().catch(() => null)
-  signal?.throwIfAborted()
-  if (!response.ok) throw new GeminiVpsError(errorText(body, response.status), response.status)
-  return readGeminiImage(body)
+  return Promise.race([answer, stopped])
 }
 
 export type GeminiVpsHealth = { reached: false } | { reached: true; signedIn: boolean }
