@@ -29,7 +29,7 @@ describe('purchased entitlements', () => {
   })
   it('rejects malformed prices, duplicate IDs, unsafe support URLs and double charging slides', () => {
     expect(parseBillingCatalog(DEFAULT_CATALOG)).toEqual(DEFAULT_CATALOG)
-    expect([6_400, 7_100, 12_500].map(estimatedPosts)).toEqual([18, 20, 35])
+    expect([6_400, 7_100, 12_500].map(estimatedPosts)).toEqual([62, 68, 121])
     const lite = { ...DEFAULT_CATALOG.plans[0], id: 'lite' }
     const waiting = { ...DEFAULT_CATALOG, plans: [lite, { ...DEFAULT_CATALOG.plans[1], active: false, waitlist: true }] }
     expect(shownPlans(parseBillingCatalog(waiting)).map((plan) => plan.id)).toEqual(['lite', 'max'])

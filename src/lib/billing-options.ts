@@ -3,7 +3,7 @@ import type { LoggedTask } from './ai'
 import idCommon from '../../messages/id/common.json'
 import enCommon from '../../messages/en/common.json'
 
-/** The one plan. Credits are the period's AI allowance: of 10,000, a 5-slide post (353 credits, Pisah ajaib included) is about 3.5%. */
+/** The one plan. Credits are the period's AI allowance: of 10,000, a 5-slide post (103 credits) is about 1%. */
 export interface Plan {
   name: string
   priceIdr: number
@@ -135,11 +135,11 @@ export const freePublishUsedMessage = (locale: Locale = 'id') =>
   (locale === 'en' ? enCommon : idCommon).trial.publishUsed.replace('{limit}', String(TRIAL_LIMITS.publish))
 
 /**
- * A new post with `slides` images: its caption and plan, every image, and every slide's Pisah ajaib, which the worker
- * makes ahead (slide-layer-jobs.ts) and charges per slide as it runs, refunding a slide it can't split.
+ * A new post with `slides` images: its caption and plan plus every image. Pisah ajaib is no longer made ahead for
+ * new slides (owner, 2026-12-25: it took Google Gemini VPS's one queue from the slides); it is charged when the owner runs it.
  */
 export const contentCost = (slides: number, rates = { ...TASK_CREDITS, image: IMAGE_CREDITS }) =>
-  rates.content + slides * (rates.image + magicLayerUnits(true) * rates.magic_layers)
+  rates.content + slides * rates.image
 
 /** A Template Carousely post whose empty photo slots get AI photos: half a Desain AI post of the same length, script included. */
 export const aiTemplateCost = (slides: number, rates = { ...TASK_CREDITS, image: IMAGE_CREDITS }) =>

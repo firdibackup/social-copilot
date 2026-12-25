@@ -212,7 +212,7 @@ describe('with a period', () => {
 
       await runLogged(USER, 'content', {}, async () => 'ok', { cost: contentCost(3) })
 
-      expect(rows()).toEqual([expect.objectContaining({ task: 'content', credits: 213 })])
+      expect(rows()).toEqual([expect.objectContaining({ task: 'content', credits: 63 })])
     })
 
     it('logs the given model and only what logOutput keeps', async () => {

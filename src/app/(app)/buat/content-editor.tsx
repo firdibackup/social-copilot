@@ -84,9 +84,6 @@ const MAX_MEDIA = 10
 const AUTOSAVE_MS = 1000
 /** sessionStorage, by post id: how many photo slots of a carousel just made from a template are still empty. */
 const EMPTY_PHOTOS_KEY = 'carousely:foto-kosong:'
-/** Pisah ajaib made ahead takes about a minute; a click while the worker has the slide waits this long for it. */
-const AUTO_LAYERS_POLL_MS = 1500
-const AUTO_LAYERS_WAIT_MS = 120_000
 
 
 
@@ -597,9 +594,6 @@ export function ContentEditor({
   // Edit desain and ✨ Lapisan ajaib work on one image slide, by asset id (the slide's number is for the title).
   const [layerSlide, setLayerSlide] = useState<string | null>(null)
   const [magicSlide, setMagicSlide] = useState<string | null>(null)
-  // The slide number Pisah ajaib waits on while the worker still splits it; bumping the ref cancels the wait.
-  const [magicWait, setMagicWait] = useState<number | null>(null)
-  const magicWaitRef = useRef(0)
   const slideOf = (assetId: string | null) => {
     const index = media.findIndex((item) => item.assetId === assetId)
     return index < 0 ? null : { media: media[index], number: index + 1 }
@@ -627,32 +621,14 @@ export function ContentEditor({
     if (await flush()) setLayerSlide(assetId)
   }
 
-  /**
-   * ✨ Pisah ajaib: a new AI slide is split ahead by the worker, so this mostly opens the editor at once; while the
-   * worker still has the slide it waits for it (about a minute at most), and a flat slide gets the dialog.
-   */
+  /** ✨ Pisah ajaib: a slide split before opens the editor at once, a flat one gets the dialog. */
   async function startMagic(assetId: string) {
     if (!post) return
     setNotice(null)
-    const state = () => slideLayerStateAction({ postId: post.id, assetId }).catch(() => 'none' as const)
-    let current = await state()
-    if (current === 'preparing') {
-      // A visible, cancellable wait of its own: the post's busy lock would disable every button with no sign why.
-      const wait = ++magicWaitRef.current
-      setMagicWait(slideOf(assetId)?.number ?? 1)
-      for (let waited = 0; current === 'preparing' && waited < AUTO_LAYERS_WAIT_MS; waited += AUTO_LAYERS_POLL_MS) {
-        await new Promise((done) => window.setTimeout(done, AUTO_LAYERS_POLL_MS))
-        if (magicWaitRef.current !== wait) return
-        current = await state()
-      }
-      if (magicWaitRef.current !== wait) return
-      setMagicWait(null)
-    }
+    const current = await slideLayerStateAction({ postId: post.id, assetId }).catch(() => 'none' as const)
     if (current === 'layered') {
       router.refresh()
       await openLayerEditor(assetId)
-    } else if (current === 'preparing') {
-      setNotice({ tone: 'error', text: layerText('autoSlow') })
     } else {
       setMagicSlide(assetId)
     }
@@ -1061,19 +1037,6 @@ export function ContentEditor({
              {t('message44')} </Link>
           {notices}
           {notice && <Notice tone={notice.tone}>{notice.text}</Notice>}
-          {magicWait !== null && (
-            <div role="status" className="flex items-center gap-3 rounded-lg border border-hairline bg-white px-4 py-3 text-sm text-ink">
-              <LoaderCircle size={18} className="shrink-0 animate-spin text-accent" aria-hidden="true" />
-              <span className="flex-1">{layerText('autoBusy', { slide: magicWait })}</span>
-              <button
-                type="button"
-                onClick={() => { magicWaitRef.current++; setMagicWait(null) }}
-                className="min-h-11 rounded-lg px-3 font-medium text-ink-muted transition-colors hover:bg-zinc-100 hover:text-ink"
-              >
-                {layerText('autoCancel')}
-              </button>
-            </div>
-          )}
 
           <div className="flex flex-wrap items-center gap-2">
             {post && <MoreMenu post={post} onPlatforms={() => platformRef.current?.showModal()} />}
