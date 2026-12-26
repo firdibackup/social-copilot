@@ -73,7 +73,8 @@ describe('reel script', () => {
 
 describe('reel pictures', () => {
   it('gives a number to one scene only and drops what is not on the sheet', () => {
-    expect(parseReelPicks('{"adegan": [[3, 7, 99], [3, 0, 2.5], "x", [1]]}', 5, 8)).toEqual([[2, 6], [], [], [0], []])
+    expect(parseReelPicks('{"adegan": [[3, 7, 99], [3, 0, 2.5], "x", [1]], "umum": [7, 5, 40]}', 5, 8)).toEqual({ scenes: [[2, 6], [], [], [0], []], general: [4] })
+    expect(parseReelPicks('{"adegan": []}', 1, 8)).toEqual({ scenes: [[]], general: [] })
     expect(() => parseReelPicks('tidak tahu', 2, 8)).toThrow()
   })
 })
