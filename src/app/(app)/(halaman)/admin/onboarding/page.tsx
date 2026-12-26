@@ -4,8 +4,9 @@ import { connection } from 'next/server'
 import { Suspense } from 'react'
 import { LoadingState } from '@/components/loading-state'
 import { Notice } from '@/components/notice'
+import { trialLimits } from '@/lib/app-settings'
 import { requireAdmin } from '@/lib/auth'
-import { TRIAL_CHAT_MESSAGES, TRIAL_CONTENTS_CONNECTED, TRIAL_LIMITS } from '@/lib/billing-options'
+import type { TrialLimits } from '@/lib/billing-options'
 import { ConfigError, describeError } from '@/lib/errors'
 import { formatDateTime } from '@/lib/format'
 import { listOnboardingRecords } from '@/lib/onboarding-admin'
@@ -43,14 +44,15 @@ async function Onboarding() {
   await connection()
   await requireAdmin()
 
-  let records: OnboardingRecord[]
+  let loaded: [OnboardingRecord[], TrialLimits]
   try {
-    records = await listOnboardingRecords()
+    loaded = await Promise.all([listOnboardingRecords(), trialLimits()])
   } catch (error) {
     console.error('[admin] onboarding gagal dimuat:', describeError(error))
     return <Notice tone="warning">{error instanceof ConfigError ? t('loadErrors.configuration', { message: error.message }) : t('loadErrors.database')}</Notice>
   }
 
+  const [records, limits] = loaded
   const funnel = onboardingFunnel(records)
   const started = funnel[0]?.reached ?? 0
   const finished = records.filter((record) => record.completedAt).length
@@ -175,9 +177,9 @@ async function Onboarding() {
                 </td>
                 <td className={`${TD} whitespace-nowrap text-zinc-700 tabular-nums`}>
                   {t('onboarding_page.usage', {
-                    contents: record.contentUsed, contentLimit: TRIAL_CONTENTS_CONNECTED,
-                    chats: record.chatUsed, chatLimit: TRIAL_CHAT_MESSAGES,
-                    revisions: record.revisionUsed, revisionLimit: TRIAL_LIMITS.revision,
+                    contents: record.contentUsed, contentLimit: limits.contents + limits.contentsBonus,
+                    chats: record.chatUsed, chatLimit: limits.chatMessages,
+                    revisions: record.revisionUsed, revisionLimit: limits.revision,
                   })}
                 </td>
                 <td className={`${TD} whitespace-nowrap text-zinc-700 tabular-nums`}>

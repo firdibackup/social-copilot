@@ -721,6 +721,49 @@
     "saved": "Nomor WhatsApp disimpan.",
     "hidden": "Tombol WhatsApp disembunyikan."
   },
+  "trialForm": {
+    "title": "Paket gratis",
+    "hint": "Jatah pengguna yang belum berlangganan. Dihitung total per akun dan tidak pernah di-reset.",
+    "fields": {
+      "contents": {
+        "label": "Carousel gratis awal",
+        "hint": "Sebelum login Instagram."
+      },
+      "contentsBonus": {
+        "label": "Bonus carousel setelah login IG",
+        "hint": "Ditambahkan setelah akun Instagram asli terhubung. Isi 0 untuk tanpa bonus."
+      },
+      "maxSlides": {
+        "label": "Maks slide per carousel",
+        "hint": "1 sampai 10 slide."
+      },
+      "chatMessages": {
+        "label": "Pesan Mimo",
+        "hint": "Pesan chat ke Mimo."
+      },
+      "revision": {
+        "label": "Revisi AI",
+        "hint": "Revisi slide atau caption dengan AI."
+      },
+      "writing": {
+        "label": "Ide dan skrip",
+        "hint": "Cari ide atau tulis skrip."
+      },
+      "publish": {
+        "label": "Posting otomatis",
+        "hint": "Posting terjadwal yang terbit sendiri ke Instagram."
+      },
+      "dailyContents": {
+        "label": "Batas carousel gratis per hari",
+        "hint": "Untuk semua pengguna gratis digabung, dalam 24 jam terakhir."
+      }
+    },
+    "applies": "Perubahan berlaku untuk semua pengguna gratis dalam 30 detik. Menurunkan batas tidak mengambil yang sudah terpakai, hanya menghentikan pemakaian berikutnya.",
+    "save": "Simpan paket gratis",
+    "invalid": "{field} harus angka bulat dari {min} sampai {max}.",
+    "saveFailed": "Paket gratis gagal disimpan. Sudah jalankan migrasi 20261226000000_paket_gratis.sql?",
+    "saved": "Paket gratis disimpan."
+  },
   "email": {
     "metaTitle": "Email promo · Admin",
     "loading": "Memuat email promo…",

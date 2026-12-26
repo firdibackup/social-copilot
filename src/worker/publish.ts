@@ -1,4 +1,5 @@
 import { signMediaUrls } from '@/lib/assets'
+import { trialLimits } from '@/lib/app-settings'
 import { getCurrentPeriod } from '@/lib/billing'
 import { freePublishUsedMessage } from '@/lib/billing-options'
 import { getPublishingAccount, markNeedsReconnect, NeedsReconnectError } from '@/lib/connection'
@@ -116,7 +117,7 @@ async function publish(post: ClaimedPost, now: Date, wait: Sleep): Promise<void>
   // Without a paid period the post takes one of the free automatic posts, given back when this attempt fails. Any
   // container stays: after subscribing, Coba lagi asks Instagram about it before publishing again.
   if (!free) return publishNow(post, accessToken, instagramUserId, containerId, wait)
-  if (!(await takeFreePublish(post.userId))) throw new PublishFailed(freePublishUsedMessage(), false)
+  if (!(await takeFreePublish(post.userId))) throw new PublishFailed(freePublishUsedMessage((await trialLimits()).publish), false)
   try {
     await publishNow(post, accessToken, instagramUserId, containerId, wait)
   } catch (error) {

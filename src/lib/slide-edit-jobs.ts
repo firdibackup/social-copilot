@@ -5,7 +5,6 @@ import { imageModel } from './app-settings'
 import { deleteAsset, listProductGroups, loadAssetBytes } from './assets'
 import { loadAttachment, removeAttachment, saveAttachment, type Attachment } from './attachments'
 import { getBillingCatalog } from './billing-catalog'
-import { TRIAL_LIMITS } from './billing-options'
 import { reviseSlide } from './content-ai'
 import { postLook } from './content-jobs'
 import { describeError } from './errors'
@@ -84,7 +83,7 @@ function answered<T>({ data, error }: { data: T; error: { message: string } | nu
 export async function assertSlideEditAffordable(userId: string): Promise<void> {
   const trial = await trialStatus(userId)
   if (trial) {
-    if (trial.revisionUsed >= TRIAL_LIMITS.revision) throw new TrialLimitError()
+    if (trial.revisionUsed >= trial.limits.revision) throw new TrialLimitError()
     return
   }
   const [{ remaining, period }, { catalog }] = await Promise.all([remainingCredits(userId), getBillingCatalog()])

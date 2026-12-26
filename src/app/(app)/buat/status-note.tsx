@@ -6,7 +6,7 @@ import { useEffect } from 'react'
 import { Notice } from '@/components/notice'
 import { PendingSubmit } from '@/components/pending-submit'
 import { showUpgradeDialog } from '@/components/upgrade-dialog'
-import { freePublishUsedMessage } from '@/lib/billing-options'
+import { isFreePublishUsedMessage } from '@/lib/billing-options'
 import { formatDateTime, formatTime } from '@/lib/format'
 import type { PostStory } from '@/lib/post-stories'
 import type { PostThreads } from '@/lib/post-threads'
@@ -69,7 +69,7 @@ function PostNote({ post }: { post: Post }) {
       return (
         <div className="space-y-2">
           <Notice tone="error">{post.lastError ?? t('message6')}</Notice>
-          {post.lastError === freePublishUsedMessage() && <FreePostsUsed postId={post.id} />}
+          {isFreePublishUsedMessage(post.lastError) && <FreePostsUsed postId={post.id} />}
           {post.isLocked && lockedNote}
         </div>
       )

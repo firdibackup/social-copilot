@@ -3,7 +3,7 @@
 import { Check, Sparkles } from 'lucide-react'
 import { useState } from 'react'
 import { paywallAction, paywallClickAction, type PaywallData } from '@/app/paywall/actions'
-import { TRIAL_CHAT_MESSAGES, TRIAL_LIMITS, formatRupiah, trialLimitMessage } from '@/lib/billing-options'
+import { formatRupiah, trialLimitMessage } from '@/lib/billing-options'
 import { paywallReason, type PaywallTrigger } from '@/lib/paywall-options'
 import { resolveLocale } from '@/i18n/locale-config'
 import { commonTranslations } from './client-translations'
@@ -70,11 +70,12 @@ function Paywall({ data, trigger, onMonths }: PaywallProps) {
   const offer = data.offer!
   const [months, setMonths] = useState(offer.durations[0].months)
   const duration = offer.durations.find((item) => item.months === months) ?? offer.durations[0]
-  const used = status && [
+  const limits = status?.limits
+  const used = status && limits && [
     t('trial.usedContent', { used: Math.min(status.contentUsed, status.contentLimit), limit: status.contentLimit }),
-    t('trial.usedChat', { used: Math.min(status.chatUsed, TRIAL_CHAT_MESSAGES), limit: TRIAL_CHAT_MESSAGES }),
-    t('trial.usedRevision', { used: Math.min(status.revisionUsed, TRIAL_LIMITS.revision), limit: TRIAL_LIMITS.revision }),
-    t('trial.usedPublish', { used: Math.min(status.publishUsed, TRIAL_LIMITS.publish), limit: TRIAL_LIMITS.publish }),
+    t('trial.usedChat', { used: Math.min(status.chatUsed, limits.chatMessages), limit: limits.chatMessages }),
+    t('trial.usedRevision', { used: Math.min(status.revisionUsed, limits.revision), limit: limits.revision }),
+    t('trial.usedPublish', { used: Math.min(status.publishUsed, limits.publish), limit: limits.publish }),
   ]
 
   return (
@@ -87,9 +88,9 @@ function Paywall({ data, trigger, onMonths }: PaywallProps) {
           ))}
         </ul>
       )}
-      {status && !status.connected && status.contentUsed >= status.contentLimit && (
+      {status && !status.connected && status.limits.contentsBonus > 0 && status.contentUsed >= status.contentLimit && (
         <p className="rounded-xl bg-accent/10 px-3 py-2 text-xs text-ink">
-          {t.rich('trial.connectBonus', { a: (chunks) => <a href="/pengaturan#instagram" className="font-semibold text-accent underline underline-offset-2">{chunks}</a> })}
+          {t.rich('trial.connectBonus', { count: status.limits.contentsBonus, a: (chunks) => <a href="/pengaturan#instagram" className="font-semibold text-accent underline underline-offset-2">{chunks}</a> })}
         </p>
       )}
 

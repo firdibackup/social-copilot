@@ -6,7 +6,6 @@ import { connection } from 'next/server'
 import { trialStatus } from '@/lib/ai'
 import { currentPeriod, requireUser } from '@/lib/auth'
 import { getUsage } from '@/lib/billing'
-import { TRIAL_CHAT_MESSAGES, TRIAL_LIMITS } from '@/lib/billing-options'
 import { describeError } from '@/lib/errors'
 import { formatDateTime } from '@/lib/format'
 
@@ -99,15 +98,15 @@ export async function TrialBanner() {
       <span>
         {t('trial.left', {
           contents: left(status.contentLimit, status.contentUsed),
-          posts: left(TRIAL_LIMITS.publish, status.publishUsed),
-          chats: left(TRIAL_CHAT_MESSAGES, status.chatUsed),
-          revisions: left(TRIAL_LIMITS.revision, status.revisionUsed),
+          posts: left(status.limits.publish, status.publishUsed),
+          chats: left(status.limits.chatMessages, status.chatUsed),
+          revisions: left(status.limits.revision, status.revisionUsed),
         })}
       </span>
       {/* The app tour's Instagram step on a phone, whose sidebar (with the status) is hidden. */}
       {!status.connected && (
         <Link href="/pengaturan#instagram" data-tour="instagram" className="font-medium text-accent underline underline-offset-2">
-          {t('trial.connect')}
+          {t('trial.connect', { count: status.limits.contentsBonus })}
         </Link>
       )}
       <Link href="/langganan" className="font-medium underline underline-offset-2">

@@ -5,6 +5,7 @@ import { Suspense } from 'react'
 import { CarouselyLoader } from '@/components/brand-mark'
 import { LoadingState } from '@/components/loading-state'
 import { Notice } from '@/components/notice'
+import { trialLimits } from '@/lib/app-settings'
 import { requireUser } from '@/lib/auth'
 import { ConfigError, describeError } from '@/lib/errors'
 import { getBrandKit } from '@/lib/brand'
@@ -50,8 +51,8 @@ async function WizardLoader({ searchParams }: { searchParams: Promise<SearchPara
   let answers: OnboardingAnswers
   let extras: WizardExtras
   try {
-    const [saved, connection, accountId, params] = await Promise.all([
-      getOnboarding(userId), getConnection(userId), getConnectedAccountId(userId), searchParams,
+    const [saved, connection, accountId, params, limits] = await Promise.all([
+      getOnboarding(userId), getConnection(userId), getConnectedAccountId(userId), searchParams, trialLimits(),
     ])
     // A placeholder account from the earlier onboarding is no login: the first step still asks for it.
     const connected = connection && !connection.provisional && accountId ? connection.username : null
@@ -62,6 +63,7 @@ async function WizardLoader({ searchParams }: { searchParams: Promise<SearchPara
       // The Instagram login starts on the first step; the callback then returns here.
       connected,
       loginFailed: typeof params.ig_error === 'string',
+      trial: { contents: limits.contents + limits.contentsBonus, chats: limits.chatMessages },
     }
   } catch (error) {
     console.error('[mulai] gagal memuat:', describeError(error))

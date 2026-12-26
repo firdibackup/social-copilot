@@ -376,7 +376,7 @@
     "usedChat": "Mimo chat {used}/{limit}",
     "usedRevision": "AI revisions {used}/{limit}",
     "usedPublish": "Automatic posts {used}/{limit}",
-    "connectBonus": "One free post is left: <a>connect Instagram</a> to open it.",
+    "connectBonus": "{count, plural, one {One free post is} other {# free posts are}} left: <a>connect Instagram</a> to open {count, plural, one {it} other {them}}.",
     "duration": "Subscription length",
     "months": "{count} mo",
     "perMonth": "/month",

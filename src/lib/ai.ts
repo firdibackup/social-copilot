@@ -1,8 +1,8 @@
 import 'server-only'
 import { cache } from 'react'
-import { getPlan, textModel } from './app-settings'
+import { getPlan, textModel, trialLimits } from './app-settings'
 import { creditsUsed, getCurrentPeriod, type Period } from './billing'
-import { TRIAL_COUNTED, TRIAL_LIMITS, TRIAL_TASKS, trialLimitMessage, type TrialStatus } from './billing-options'
+import { TRIAL_COUNTED, TRIAL_TASKS, trialLimitMessage, type TrialStatus } from './billing-options'
 import { getBillingCatalog } from './billing-catalog'
 import { getAccountBrandContext, getBrandContext } from './brand'
 import { lengthOf, truncate, type BrandContext } from './brand-options'
@@ -150,14 +150,15 @@ export async function remainingCredits(userId: string): Promise<Credits> {
 /** What a user without a paid period has used of the trial, or null for a paying user. Cached per request: the app's header and sidebar both show it. */
 export const trialStatus = cache(async (userId: string): Promise<TrialStatus | null> => {
   if (await getCurrentPeriod(userId)) return null
-  const status = unwrap(await db().rpc('trial_status', { p_user: userId })) as Record<string, unknown> | null
+  const [row, limits] = await Promise.all([db().rpc('trial_status', { p_user: userId }), trialLimits()])
+  const status = unwrap(row) as Record<string, unknown> | null
   const count = (key: string) => (typeof status?.[key] === 'number' ? (status[key] as number) : null)
   const [contentLimit, contentUsed, chatUsed, revisionUsed] = ['content_limit', 'content_used', 'chat_used', 'revision_used'].map(count)
   if (contentLimit === null || contentUsed === null || chatUsed === null || revisionUsed === null) {
     throw new Error('Supabase: jatah gratis tidak terbaca; sudah menjalankan migrasi free access?')
   }
   // Missing until 20261222000000 runs: nothing published for free yet.
-  return { contentLimit, contentUsed, chatUsed, revisionUsed, publishUsed: count('publish_used') ?? 0, connected: status?.connected === true }
+  return { contentLimit, contentUsed, chatUsed, revisionUsed, publishUsed: count('publish_used') ?? 0, connected: status?.connected === true, limits }
 })
 
 /** Free carousels left for a user without a paid period, or null for a paying user. */
@@ -237,7 +238,7 @@ export async function runLogged<T>(
     if (price === undefined) throw new TrialLimitError()
     cost = price
     if (counter) {
-      const reserved = unwrap(await db().rpc('reserve_trial_use', { p_user_id: userId, p_task: counter, p_limit: TRIAL_LIMITS[counter] }))
+      const reserved = unwrap(await db().rpc('reserve_trial_use', { p_user_id: userId, p_task: counter, p_limit: (await trialLimits())[counter] }))
       if (reserved !== true) throw new TrialLimitError()
       trialUse = counter
     }

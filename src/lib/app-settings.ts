@@ -1,10 +1,11 @@
 import 'server-only'
 import type { SettingsInput } from './admin-options'
-import { DEFAULT_PLAN, type Plan } from './billing-options'
+import { DEFAULT_PLAN, DEFAULT_TRIAL_LIMITS, type Plan, type TrialLimits } from './billing-options'
 import { env } from './env'
 import { ConfigError, describeError } from './errors'
 import { readChannelConfig, type ChannelConfig } from './image-channel-options'
 import { db, unwrap } from './supabase'
+import { readTrialLimits, trialLimitColumns } from './trial-limits-options'
 
 /** Verified on 2026-10-16. Overridable, since 9Router's image models change with its Codex version. */
 export const DEFAULT_IMAGE_MODEL = 'cx/gpt-image-2.5-sunburst'
@@ -27,6 +28,8 @@ export interface AppSettings {
   boostNewsPhotos: boolean
   /** The floating chat button's number ("62…", digits only); empty hides the button. */
   whatsappNumber: string
+  /** Admin › Pengaturan › Paket gratis. */
+  trialLimits: TrialLimits
   updatedAt: Date | null
 }
 
@@ -55,6 +58,7 @@ const defaults = (): AppSettings => ({
   plan: DEFAULT_PLAN,
   boostNewsPhotos: true,
   whatsappNumber: DEFAULT_WHATSAPP,
+  trialLimits: DEFAULT_TRIAL_LIMITS,
   updatedAt: null,
 })
 
@@ -74,6 +78,7 @@ function fromRow(row: SettingsRow | null): AppSettings {
     },
     boostNewsPhotos: row.boost_news_photos ?? true,
     whatsappNumber: row.whatsapp_number ?? DEFAULT_WHATSAPP,
+    trialLimits: readTrialLimits(row),
     updatedAt: new Date(row.updated_at),
   }
 }
@@ -153,6 +158,17 @@ export async function saveAppSettings(adminId: string, input: SettingsInput): Pr
         updated_by: adminId,
       }),
   )
+  clearSettingsCache()
+}
+
+/** The free plan's limits that apply now. */
+export async function trialLimits(): Promise<TrialLimits> {
+  return (await getAppSettings()).trialLimits
+}
+
+/** Lowering a limit takes nothing back: only the next use is refused. Leaves the other settings as they are. */
+export async function saveTrialLimits(adminId: string, limits: TrialLimits): Promise<void> {
+  unwrap(await db().from('app_settings').upsert({ id: true, ...trialLimitColumns(limits), updated_at: new Date().toISOString(), updated_by: adminId }))
   clearSettingsCache()
 }
 

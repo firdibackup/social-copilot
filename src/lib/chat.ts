@@ -1,7 +1,7 @@
 import 'server-only'
 import type { Locale } from '@/i18n/locale-config'
 import { AiLimitError, TrialLimitError } from './ai'
-import { TRIAL_CHAT_MESSAGES } from './billing-options'
+import { trialLimits } from './app-settings'
 import { getCurrentPeriod } from './billing'
 import {
   DAILY_LIMITS,
@@ -60,9 +60,9 @@ export async function researchLimit(userId: string): Promise<number> {
 export async function reserveDailyUsage(userId: string, task: LimitedTask): Promise<string> {
   const period = await getCurrentPeriod(userId)
   if (!period) {
-    // The trial: TRIAL_CHAT_MESSAGES messages in total, never reset; no research.
+    // The trial: Admin's chatMessages in total, never reset; no research.
     if (task !== 'chat') throw new TrialLimitError()
-    const reserved = unwrap(await db().rpc('reserve_trial_chat', { p_user_id: userId, p_limit: TRIAL_CHAT_MESSAGES }))
+    const reserved = unwrap(await db().rpc('reserve_trial_chat', { p_user_id: userId, p_limit: (await trialLimits()).chatMessages }))
     if (typeof reserved !== 'string') throw new TrialLimitError()
     return reserved
   }

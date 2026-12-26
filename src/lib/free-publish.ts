@@ -1,11 +1,12 @@
 import 'server-only'
 import type { Locale } from '@/i18n/locale-config'
 import { trialStatus } from './ai'
-import { TRIAL_LIMITS, trialLimitMessage } from './billing-options'
+import { trialLimits } from './app-settings'
+import { trialLimitMessage } from './billing-options'
 import { db, unwrap } from './supabase'
 
 /**
- * A user without a paid period may have TRIAL_LIMITS.publish scheduled Instagram posts published by the worker, in
+ * A user without a paid period may have Admin's `publish` limit of scheduled Instagram posts published by the worker, in
  * total. The worker takes one when it is about to publish and gives it back when the attempt fails; scheduling only
  * refuses a post that could never go out, so a user doesn't line up posts that will fail.
  */
@@ -13,7 +14,7 @@ const COUNTER = 'publish'
 
 /** Takes one free automatic post; false when they are used up. */
 export async function takeFreePublish(userId: string): Promise<boolean> {
-  return unwrap(await db().rpc('reserve_trial_use', { p_user_id: userId, p_task: COUNTER, p_limit: TRIAL_LIMITS.publish })) === true
+  return unwrap(await db().rpc('reserve_trial_use', { p_user_id: userId, p_task: COUNTER, p_limit: (await trialLimits()).publish })) === true
 }
 
 /** Gives back the free post an attempt took and didn't publish. */
@@ -22,7 +23,7 @@ export async function returnFreePublish(userId: string): Promise<void> {
 }
 
 /** Free automatic posts still open: what was published, and what already waits for the worker, count against them. */
-export const freePublishesLeft = (used: number, waiting: number) => Math.max(0, TRIAL_LIMITS.publish - used - waiting)
+export const freePublishesLeft = (limit: number, used: number, waiting: number) => Math.max(0, limit - used - waiting)
 
 /**
  * Why `postId` can't be scheduled on the free plan, or null: the paywall's answer once the free posts are used up or
@@ -40,5 +41,5 @@ export async function freePublishProblem(userId: string, postId: string | null, 
   if (postId) waiting = waiting.neq('id', postId)
   const { count, error } = await waiting
   if (error || count === null) throw new Error(`Supabase: ${error?.message || 'jumlah posting terjadwal tidak terbaca'}`)
-  return freePublishesLeft(status.publishUsed, count) > 0 ? null : trialLimitMessage(locale)
+  return freePublishesLeft(status.limits.publish, status.publishUsed, count) > 0 ? null : trialLimitMessage(locale)
 }

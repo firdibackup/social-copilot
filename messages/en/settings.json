@@ -208,7 +208,7 @@
     "guideCheck": "Open your Instagram profile. If it has a <b>Professional dashboard</b> button, your account is already Business or Creator.",
     "guideClick": "Click Connect Instagram below, then log in on Instagram's own page. We never see your password.",
     "guideAllow": "Allow every permission it asks for, so scheduling and automatic posting can work.",
-    "guideBonus": "Once connected: free post number {count} opens, and your posts can be scheduled and published automatically.",
+    "guideBonus": "Once connected: {count, plural, =0 {your posts} one {# more free post opens, and your posts} other {# more free posts open, and your posts}} can be scheduled and published automatically.",
     "guidePersonal": "Still a personal account? In the Instagram app open Settings › Account type and tools › Switch to professional account. It is free and can be switched back any time."
   },
   "page": {

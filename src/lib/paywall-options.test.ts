@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_CATALOG, type BillingCatalog } from './billing-catalog-options'
+import { DEFAULT_TRIAL_LIMITS } from './billing-options'
 import { paywallOffer, paywallReason } from './paywall-options'
 
 const lite = { ...DEFAULT_CATALOG.plans[0], id: 'lite', name: 'Lite', priceIdr: 59_000, credits: 2_100 }
@@ -34,7 +35,7 @@ describe('paywallOffer', () => {
 })
 
 describe('paywallReason', () => {
-  const fresh = { contentLimit: 2, contentUsed: 0, chatUsed: 0, revisionUsed: 0, publishUsed: 0, connected: false }
+  const fresh = { contentLimit: 2, contentUsed: 0, chatUsed: 0, revisionUsed: 0, publishUsed: 0, connected: false, limits: DEFAULT_TRIAL_LIMITS }
 
   it('keeps what the caller knows', () => {
     expect(paywallReason('chat', { ...fresh, contentUsed: 2 })).toBe('chat')

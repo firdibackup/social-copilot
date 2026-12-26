@@ -6,11 +6,12 @@ import { getTranslations } from 'next-intl/server'
 
 import { refresh } from 'next/cache'
 import { aiErrorMessage, AiLimitError, loadBrandContext, trialCredits, TrialLimitError } from '@/lib/ai'
+import { trialLimits } from '@/lib/app-settings'
 import { getContentLanguage } from '@/lib/brand'
 import { readAttachment, removeAttachment, saveAttachment } from '@/lib/attachments'
 import { requireAccount } from '@/lib/auth'
 import { lengthOf } from '@/lib/brand-options'
-import { TRIAL_MAX_SLIDES, trialLimitMessage } from '@/lib/billing-options'
+import { trialLimitMessage } from '@/lib/billing-options'
 import { CAPTION_MAX_LENGTH } from '@/lib/caption'
 import { isProvisionalAccount } from '@/lib/connection'
 import { editCaption } from '@/lib/content-ai'
@@ -105,7 +106,8 @@ export async function createContentAction(input: unknown): Promise<CreateResult>
     // The worker charges the trial atomically; this only spares a draft that could never be made.
     const trial = await trialCredits(userId)
     if (trial !== null && trial < 1) return { error: trialLimitMessage(locale) }
-    if (trial !== null && request.slides > TRIAL_MAX_SLIDES) return { error: t('trialSlides', { count: TRIAL_MAX_SLIDES }) }
+    const maxSlides = trial === null ? null : (await trialLimits()).maxSlides
+    if (maxSlides !== null && request.slides > maxSlides) return { error: t('trialSlides', { count: maxSlides }) }
     const attachment = await readAttachment(isObject(input) ? input.attachment : null)
     if (attachment && 'error' in attachment) return attachment
     const attachmentPath = attachment ? await saveAttachment(userId, attachment) : null
