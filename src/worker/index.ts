@@ -25,6 +25,7 @@ import { maybeStartGeminiLogin } from '@/lib/gemini-login'
 import { geminiVpsConfigured, syncGeminiVps } from '@/lib/gemini-vps'
 import { applyRouterQuota, pruneChannelUses } from '@/lib/image-channel-status'
 import { sendCreditReport } from '@/lib/credit-report'
+import { syncApifyKeys } from '@/lib/apify-keys'
 import { REPORT_HOURS_WIB, dueReportSlot } from '@/lib/credit-report-options'
 import { inTurn } from './in-turn'
 import { processPost } from './publish'
@@ -347,6 +348,25 @@ async function creditReportLoop(): Promise<void> {
   }
 }
 
+/**
+ * Admin › Apify's keys: each active key's usage every 10 minutes (checked each minute for keys just saved or due back),
+ * and a Telegram message to the owner when a key's status changes. The same error is logged once, not every minute.
+ */
+async function apifyKeyLoop(): Promise<void> {
+  let lastError = ''
+  while (!stopping) {
+    try {
+      await syncApifyKeys()
+      lastError = ''
+    } catch (error) {
+      const message = describeError(error)
+      if (message !== lastError) console.error('[worker] kunci Apify gagal dicek:', message)
+      lastError = message
+    }
+    await sleep(60_000)
+  }
+}
+
 /** Mimo's answers: several at once, since an answer mostly waits on the AI. */
 async function chatLoop(): Promise<void> {
   while (!stopping) {
@@ -407,7 +427,7 @@ async function main(): Promise<void> {
   }
   console.log(`[worker] berjalan: draft/skrip ${CONTENT_SLOTS} sekaligus, publish Instagram, Story, dan Threads setiap 5 detik, slide AI ${SLIDE_SLOTS} sekaligus, revisi slide ${EDIT_SLOTS} sekaligus, chat Mimo ${CHAT_SLOTS} sekaligus, cari ide ${IDEA_SLOTS} sekaligus, DM baru tiap 3 detik saat dibuka atau ada Auto DM aktif (selain itu tiap menit), komentar untuk Auto DM tiap 5 detik, ide tren tiap jam`)
   await Promise.all([
-    billingLoop(), publishLoop(), storyLoop(), threadsLoop(), tokenLoop(), editorialLoop(), trendLoop(), quotaLoop(), geminiVpsLoop(), creditReportLoop(),
+    billingLoop(), publishLoop(), storyLoop(), threadsLoop(), tokenLoop(), editorialLoop(), trendLoop(), quotaLoop(), geminiVpsLoop(), creditReportLoop(), apifyKeyLoop(),
     ...Array.from({ length: CONTENT_SLOTS }, contentLoop),
     ...Array.from({ length: SLIDE_SLOTS }, slideLoop),
     ...Array.from({ length: EDIT_SLOTS }, editLoop),

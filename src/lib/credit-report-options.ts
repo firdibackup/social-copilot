@@ -2,6 +2,7 @@
  * The owner's credit report on Telegram, five times a day: every image channel's state and credits left, and the text
  * AI accounts, from what the worker already reads each minute for Admin › Saluran gambar. Pure; `credit-report.ts` sends it.
  */
+import { allKeysDown, keyLine, type ApifyKeyInfo } from './apify-key-options'
 import { formatShortDateTime, formatTime } from './format'
 import { geminiImagesLeft, type GeminiUsage } from './gemini-usage-options'
 import type { ChannelConfig, ChannelErrorKind, ImageChannel } from './image-channel-options'
@@ -36,6 +37,8 @@ export interface CreditReportInput {
   overview: Record<ImageChannel, ChannelOverview> | null
   quota: QuotaSnapshot | null
   gemini: GeminiUsage | null
+  /** Admin › Apify's keys; null when unread, an empty list when none is saved. */
+  apify?: ApifyKeyInfo[] | null
 }
 
 const NAMES: Record<ImageChannel, string> = { gemini_vps: 'Google Gemini VPS', antigravity: 'Antigravity 9Router', chatgpt: 'ChatGPT 9Router' }
@@ -132,6 +135,12 @@ export function creditReportMessage(input: CreditReportInput): string {
   }
   const claude = input.quota?.accounts.filter((account) => account.provider === 'claude') ?? []
   if (claude.length > 0) blocks.push(['Teks AI (Claude 9Router)', ...claude.map((account) => accountLine(account, input.now))])
+
+  if (input.apify === null) blocks.push(['Apify (scraper Instagram)', '   Kunci belum terbaca'])
+  else if (input.apify?.length) {
+    blocks.push(['Apify (scraper Instagram)', ...input.apify.map((key) => `   ${keyLine(key, (iso) => when(iso, input.now))}`)])
+    if (allKeysDown(input.apify, now)) warnings.push('Semua kunci Apify tidak bisa dipakai: ganti atau tambah kunci di Admin › Apify')
+  }
 
   if (!input.quota) warnings.push('Kuota 9Router belum pernah terbaca')
   else if (now - Date.parse(input.quota.checkedAt) > STALE_MS) warnings.push(`Kuota 9Router terakhir terbaca ${when(input.quota.checkedAt, input.now)}: worker mungkin berhenti membaca`)

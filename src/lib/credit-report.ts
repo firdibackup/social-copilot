@@ -1,4 +1,5 @@
 import 'server-only'
+import { listApifyKeys } from './apify-keys'
 import { getAppSettings } from './app-settings'
 import { creditReportMessage } from './credit-report-options'
 import { describeError } from './errors'
@@ -16,11 +17,12 @@ const quietly = <T>(promise: Promise<T>, what: string): Promise<T | null> =>
 
 /** Sends the owner the credit report on Telegram; false when Telegram isn't set up or refused it. */
 export async function sendCreditReport(label: string, now = new Date()): Promise<boolean> {
-  const [settings, overview, quota, cookie] = await Promise.all([
+  const [settings, overview, quota, cookie, apify] = await Promise.all([
     getAppSettings(),
     quietly(readChannelOverview(now.getTime()), 'status saluran'),
     quietly(getRouterQuota(), 'kuota 9Router'),
     quietly(getGeminiCookieInfo(), 'kredit Google Gemini VPS'),
+    quietly(listApifyKeys(), 'kunci Apify'),
   ])
-  return notifyOwner(creditReportMessage({ now, label, config: settings.imageChannels, overview, quota, gemini: cookie?.usage ?? null }))
+  return notifyOwner(creditReportMessage({ now, label, config: settings.imageChannels, overview, quota, gemini: cookie?.usage ?? null, apify }))
 }
