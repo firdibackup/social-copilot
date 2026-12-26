@@ -8,8 +8,10 @@ import type { VideoMedia, VideoProjectDetail } from '@/lib/video/options'
 import type { MediaActions } from './media-panel'
 import type { ItemActions } from './use-actions'
 import type { Playhead } from './use-player'
+import type { Library } from './use-library'
 import type { Edit, SaveState } from './use-project'
 import type { RenderState } from './use-render'
+import type { Voices } from './use-voices'
 
 export const PANELS = ['script', 'media', 'text', 'captions', 'transitions', 'filters', 'voice', 'music'] as const
 export type PanelId = (typeof PANELS)[number]
@@ -58,6 +60,10 @@ export interface Editor {
   addFiles: (files: VideoMedia[]) => void
   actions: ItemActions
   media: MediaActions
+  /** The account's files and uploads. */
+  library: Library
+  /** Every sentence of the video and the voice that reads it. */
+  voices: Voices
 
   /** The open tool, or null when the left panel is closed. */
   panel: PanelId | null

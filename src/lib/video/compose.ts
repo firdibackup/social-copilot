@@ -50,6 +50,22 @@ export function insertAudio(doc: VideoDoc, role: AudioItem['role'], file: { asse
   return { doc: { ...doc, audio: [...doc.audio, item] }, id: item.id }
 }
 
+/** 'full': there is music up to the end, so another song takes its place instead of playing over it. */
+export function musicRoom(doc: VideoDoc): { state: 'none' | 'part' | 'full'; endMs: number } {
+  const endMs = Math.max(0, ...doc.audio.filter((item) => item.role === 'music').map((item) => item.startMs + item.durationMs))
+  return { endMs, state: !endMs ? 'none' : endMs < docDurationMs({ ...doc, audio: [] }) - 1000 ? 'part' : 'full' }
+}
+
+/** Background music: from the start, after the song before it, or instead of it. */
+export function insertMusic(doc: VideoDoc, file: { assetId: string; durationMs: number }, atMs?: number): Added {
+  const { state, endMs } = musicRoom(doc)
+  const swap = atMs === undefined && state === 'full'
+  return insertAudio(swap ? { ...doc, audio: doc.audio.filter((item) => item.role !== 'music') } : doc, 'music', file, atMs ?? (swap ? 0 : endMs), { fadeInMs: 800, fadeOutMs: 1500 })
+}
+
+/** A sentence nobody timed, such as one the owner recorded: its words share the length. */
+export const evenWords = (text: string, durationMs: number): CaptionWord[] => retimeWords([{ text: '-', startMs: 0, endMs: durationMs }], text)
+
 const withWords = (doc: VideoDoc, words: CaptionWord[]): VideoDoc => ({ ...doc, captions: { ...doc.captions, words: words.toSorted((a, b) => a.startMs - b.startMs) } })
 const during = (word: CaptionWord, startMs: number, endMs: number) => (word.startMs + word.endMs) / 2 >= startMs && (word.startMs + word.endMs) / 2 < endMs
 const placed = (words: readonly CaptionWord[], atMs: number) => words.map((word) => ({ ...word, startMs: word.startMs + atMs, endMs: word.endMs + atMs }))

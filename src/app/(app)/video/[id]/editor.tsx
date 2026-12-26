@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { Locale } from '@/i18n/locale-config'
 import { errorCode, videoApi } from '@/lib/video/client'
-import { insertAudio, insertClip, insertOverlay } from '@/lib/video/compose'
+import { insertAudio, insertClip, insertMusic, insertOverlay } from '@/lib/video/compose'
 import { newClip } from '@/lib/video/defaults'
 import { VIDEO_MAX_MS, type VideoDoc } from '@/lib/video/doc'
 import type { VideoMedia, VideoProjectDetail } from '@/lib/video/options'
@@ -16,6 +16,7 @@ import { EditorContext, useEditor, type Editor, type PanelId, type Tone } from '
 import { Header } from './header'
 import { Inspector } from './inspector'
 import { LeftPanel } from './left-panel'
+import { DropZone } from './drop-zone'
 import type { MediaActions } from './media-panel'
 import { Preview } from './preview'
 import { PublishDialog } from './publish-dialog'
@@ -25,9 +26,11 @@ import { TimelineView } from './timeline-view'
 import { ToolRail } from './tool-rail'
 import { itemActions } from './use-actions'
 import { useFiles } from './use-files'
+import { useLibrary } from './use-library'
 import { usePlayer } from './use-player'
 import { useProject } from './use-project'
 import { useRender } from './use-render'
+import { useVoices } from './use-voices'
 
 const WIDE = '(min-width: 1024px)'
 const watchWidth = (changed: () => void) => {
@@ -49,6 +52,8 @@ export function VideoEditor({ project, locale, reload }: { project: VideoProject
   const assets = useMemo(() => Object.fromEntries(Object.values(files).flatMap((file) => file.url ? [[file.id, { url: file.url, kind: file.kind }]] : [])), [files])
   const { state, playhead, seek, pause, toggle } = usePlayer(canvas, doc, assets, (assetId) => { if (assetId) renew() })
   const render = useRender(project, flush)
+  const library = useLibrary()
+  const voices = useVoices({ doc, latest, edit, files, addFiles, playhead })
   const wide = useSyncExternalStore(watchWidth, () => window.matchMedia(WIDE).matches, () => true)
 
   const total = docDurationMs(doc)
@@ -61,17 +66,25 @@ export function VideoEditor({ project, locale, reload }: { project: VideoProject
   const say = useCallback((text: string, tone: Tone = 'info') => setMessage({ text, tone }), [])
   const full = () => say(t('editor.full'), 'bad')
 
-  const put = (made: { doc: VideoDoc; id: string } | null, file?: VideoMedia) => {
+  const put = (made: { doc: VideoDoc; id: string } | null, file?: VideoMedia, done?: string) => {
     if (!made) return full()
     if (file) addFiles([file])
     edit(() => made.doc)
     select(made.id)
+    if (done) say(done)
   }
   const chosen = doc.clips.find((clip) => clip.id === selectedId) ?? doc.overlays.find((item) => item.id === selectedId)
   const media: MediaActions = {
-    addClip: (file) => put(insertClip(latest(), file, playhead.get()), file),
-    addOverlay: (file) => put(insertOverlay(latest(), file, playhead.get()), file),
-    addAudio: (file, role) => put(insertAudio(latest(), role, { assetId: file.id, durationMs: file.durationMs }, role === 'music' ? 0 : playhead.get()), file),
+    addClip: (file, atMs) => {
+      const now = latest()
+      put(insertClip(now, file, atMs ?? playhead.get()), file, t(now.clips.length ? 'media.addedClip' : 'media.addedFirst'))
+    },
+    addOverlay: (file, atMs) => put(insertOverlay(latest(), file, atMs ?? playhead.get()), file, t('media.addedOverlay')),
+    addAudio: (file, role, atMs) => {
+      const sound = { assetId: file.id, durationMs: file.durationMs }
+      if (role === 'music') put(insertMusic(latest(), sound, atMs), file, t('media.addedMusic'))
+      else put(insertAudio(latest(), role, sound, atMs ?? playhead.get()), file, t('media.addedSfx'))
+    },
     addColor: () => {
       const now = latest()
       const clip = newClip({ kind: 'color', color: '#6558f5' })
@@ -91,7 +104,7 @@ export function VideoEditor({ project, locale, reload }: { project: VideoProject
     project, locale, doc, latest, edit, undo, redo, canUndo, canRedo, save, revision, flush, locked,
     selection, selectedId, select, toggleSelected: (id) => select(selection.includes(id) ? selection.filter((one) => one !== id) : [...selection, id]),
     canvasRef: setCanvas, state, playing: state === 'playing', playhead, seek, pause, toggle, total,
-    files, addFiles, actions: itemActions({ selection, latest, playhead, edit, select, full }), media,
+    files, addFiles, actions: itemActions({ selection, latest, playhead, edit, select, full }), media, library, voices,
     panel, openPanel: setPanel, say, render,
     finishAt, openFinish: () => { pause(); setFinishAt(playhead.get()) }, closeFinish: () => setFinishAt(null),
   }
@@ -115,6 +128,7 @@ export function VideoEditor({ project, locale, reload }: { project: VideoProject
             </div>
           </div>
         ) : <Compact />}
+        <DropZone />
         {message && <Toast key={message.text} {...message} close={() => setMessage(null)} />}
         {finishAt !== null && <PublishDialog />}
       </div>

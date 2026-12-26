@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { creditLines, insertClip, insertOverlay, insertVoice, placeTranscript, playedPart, replaceVoice, rewriteLine, captionLines } from './compose'
+import { creditLines, evenWords, insertClip, insertMusic, insertOverlay, insertVoice, placeTranscript, playedPart, replaceVoice, rewriteLine, captionLines } from './compose'
 import { emptyDoc, newAudio, newClip, newText } from './defaults'
 import { redo, startHistory, step, undo } from './history'
 import type { VideoMedia } from './options'
@@ -83,6 +83,23 @@ describe('voice lines', () => {
     expect(edited.captions.words.map((word) => word.text)).toEqual(['halo', 'kawan', 'semua'])
     expect(rewriteLine(next, captionLines(next)[0].words, '  ').captions.words).toEqual([])
   })
+})
+
+it('puts a song after the one before it, and swaps it once the video is full of music', () => {
+  const song = (n: number, durationMs: number) => ({ assetId: id(n), durationMs })
+  const played = (doc: ReturnType<typeof emptyDoc>) => doc.audio.map((item) => [item.assetId, item.startMs, item.durationMs])
+  let doc = { ...emptyDoc(), clips: [newClip({ kind: 'color', color: '#111111' }, 10_000)] }
+  doc = insertMusic(doc, song(1, 4000)).doc
+  doc = insertMusic(doc, song(2, 60_000)).doc
+  expect(played(doc)).toEqual([[id(1), 0, 4000], [id(2), 4000, 6000]])
+  expect(played(insertMusic(doc, song(3, 60_000)).doc)).toEqual([[id(3), 0, 10_000]])
+  expect(played(insertMusic(doc, song(3, 3000), 2000).doc)).toHaveLength(3)
+})
+
+it('shares the length of a recording among its words', () => {
+  const made = evenWords('satu dua tiga', 3000)
+  expect(made.map((word) => word.text)).toEqual(['satu', 'dua', 'tiga'])
+  expect([made[0].startMs, made[2].endMs]).toEqual([0, 3000])
 })
 
 it('undoes one drag as one step and forgets the redo after a new change', () => {

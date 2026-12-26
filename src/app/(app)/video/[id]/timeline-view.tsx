@@ -2,7 +2,7 @@
 
 import { Captions, Copy, Film as FilmIcon, Keyboard, Layers, Magnet, Mic, Music, Pause, Play, Plus, Scissors, SkipBack, StepBack, StepForward, Trash2, Type, ZoomIn, ZoomOut } from 'lucide-react'
 import { useTranslations } from 'next-intl'
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type DragEvent, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type Ref } from 'react'
 import { VIDEO_MAX_MS, type AudioItem } from '@/lib/video/doc'
 import { clampZoom, fitZoom, FRAME_MS, itemSpan, joints, nearestJoint, rulerStep, stackRows, ZOOM, zoomAt, type Joint } from '@/lib/video/engine/arrange'
 import { CAPTIONS_ID } from '@/lib/video/engine/boxes'
@@ -10,6 +10,7 @@ import { captionPages } from '@/lib/video/engine/captions'
 import { MIN_ITEM_MS } from '@/lib/video/engine/edit'
 import { clipSpans, docDurationMs } from '@/lib/video/timeline'
 import { clock, cx, FOCUS, IconButton, type IconType } from './controls'
+import { DRAGGED_FILE } from './drop-zone'
 import { useEditor } from './editor-context'
 import { useShortcuts } from './shortcuts'
 import { useCommands } from './timeline-commands'
@@ -37,7 +38,7 @@ function stacked<T extends { startMs: number; durationMs: number }>(items: reado
 }
 
 export function TimelineView() {
-  const { doc, files, playhead, seek, pause, total, selection, select, openPanel, panel, undo, finishAt, locked } = useEditor()
+  const { doc, files, playhead, seek, pause, total, selection, select, openPanel, panel, undo, finishAt, locked, library, media } = useEditor()
   const t = useTranslations('video.kanvas')
   const tl = useTranslations('video.timeline')
   const commands = useCommands()
@@ -49,6 +50,7 @@ export function TimelineView() {
   const [help, setHelp] = useState(false)
   const scroller = useRef<HTMLDivElement>(null)
   const origin = useRef<HTMLDivElement>(null)
+  const clipsRow = useRef<HTMLDivElement>(null)
   const scrollTo = useRef<number | null>(null)
   const emptyPress = useRef(false)
 
@@ -123,6 +125,17 @@ export function TimelineView() {
   }, finishAt === null && !menu && !help)
 
   const gestures = useGestures({ px, snapOn, label, setDrag, openMenu: setMenu, origin, scroller })
+  /** A file of the Media panel lands where it is dropped: above the clips it lies on top of the video, sound becomes music. */
+  const dragOver = (event: DragEvent) => { if (!locked && event.dataTransfer.types.includes(DRAGGED_FILE)) { event.preventDefault(); event.dataTransfer.dropEffect = 'copy' } }
+  const drop = (event: DragEvent) => {
+    const file = library.find(event.dataTransfer.getData(DRAGGED_FILE))
+    if (!file || locked) return
+    event.preventDefault()
+    const atMs = timeAt(event.clientX)
+    if (file.kind === 'audio') return media.addAudio(file, 'music', atMs)
+    if (event.clientY < clipsRow.current!.getBoundingClientRect().top) media.addOverlay(file, atMs)
+    else media.addClip(file, atMs)
+  }
   const timeAt = (clientX: number) => Math.max(0, Math.min(length, (clientX - origin.current!.getBoundingClientRect().left) / px))
 
   /** Drags the playhead along the ruler. */
@@ -183,7 +196,7 @@ export function TimelineView() {
         </div>
       </div>
 
-      <div ref={scroller} className="relative min-h-0 flex-1 overflow-auto overscroll-contain">
+      <div ref={scroller} onDragOver={dragOver} onDrop={drop} className="relative min-h-0 flex-1 overflow-auto overscroll-contain">
         <div className="relative min-h-full pb-3" style={{ width: label + width }}
           onPointerDownCapture={() => { emptyPress.current = false }}
           onPointerDown={() => { emptyPress.current = true }}
@@ -229,7 +242,7 @@ export function TimelineView() {
               })}
               {!pages.length && <Ghost onClick={() => openPanel('captions')}>{t(doc.captions.words.length ? 'captionsOff' : 'addCaption')}</Ghost>}
             </Row>
-            <Row icon={FilmIcon} name={tl('clips')} label={label} height={HEIGHT.clips}>
+            <Row ref={clipsRow} icon={FilmIcon} name={tl('clips')} label={label} height={HEIGHT.clips}>
               <Clips px={px} gestures={gestures} drag={drag} panelOpen={panel === 'transitions'} />
             </Row>
             <Row icon={Mic} name={tl('voice')} label={label} height={voices.height}>
@@ -295,9 +308,9 @@ function Transport() {
   )
 }
 
-function Row({ icon: Icon, name, label, height, children }: { icon: IconType; name: string; label: number; height: number; children: ReactNode }) {
+function Row({ ref, icon: Icon, name, label, height, children }: { ref?: Ref<HTMLDivElement>; icon: IconType; name: string; label: number; height: number; children: ReactNode }) {
   return (
-    <div role="group" aria-label={name} className="flex">
+    <div ref={ref} role="group" aria-label={name} className="flex">
       <div title={name} style={{ width: label }} className={cx('sticky left-0 z-20 flex shrink-0 items-center gap-1.5 border-r border-hairline bg-white text-xs font-medium text-ink-muted', label > 40 ? 'pl-3' : 'justify-center')}>
         <Icon size={14} aria-hidden="true" />{label > 40 && <span className="truncate">{name}</span>}
       </div>
