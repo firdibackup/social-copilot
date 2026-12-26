@@ -343,5 +343,23 @@
     "scheduled": "Reels dijadwalkan. Lihat di Kalender.",
     "calendar": "Buka Kalender",
     "rights": "Pastikan kamu berhak memakai semua gambar, video, dan suara di dalamnya."
+  },
+  "kanvas": {
+    "area": "Pratinjau video. Benda terpilih digeser dengan tombol panah",
+    "ratio": "Pengaturan video ({ratio})",
+    "safe": "Zona aman Reels",
+    "safeTop": "Tertutup tampilan Reels",
+    "safeBottom": "Tertutup caption dan tombol Reels",
+    "fullscreen": "Layar penuh",
+    "exit": "Keluar layar penuh",
+    "position": "Posisi putar",
+    "preparing": "Menyiapkan berkas",
+    "broken": "Berkas tidak bisa dibuka",
+    "editText": "Isi teks",
+    "resize": "Ubah ukuran",
+    "wider": "Ubah lebar teks",
+    "rotate": "Putar",
+    "maxPoints": "Paling banyak 40 titik",
+    "noFilter": "Filter terlihat di hasil video, tidak di pratinjau peramban ini."
   }
 }

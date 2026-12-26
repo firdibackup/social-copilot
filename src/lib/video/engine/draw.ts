@@ -122,7 +122,7 @@ function drawClip(ctx: CanvasRenderingContext2D, doc: VideoDoc, span: ClipSpan, 
   }
   const picture = pictureOf(sources, clip.media, localMs)
   if (!picture) return
-  if (clip.blur) drawSoft(ctx, doc, clip, picture, localMs, sources, W, H)
+  if (clip.look.blur) drawSoft(ctx, doc, clip, picture, localMs, sources, W, H)
   else drawPicture(ctx, clip, picture, localMs, sources, W, H)
 }
 
@@ -131,7 +131,7 @@ function drawClip(ctx: CanvasRenderingContext2D, doc: VideoDoc, span: ClipSpan, 
  * copy lies underneath, so the blur does not fade out towards the edges.
  */
 function drawSoft(ctx: CanvasRenderingContext2D, doc: VideoDoc, clip: Clip, picture: Picture, localMs: number, sources: Sources, W: number, H: number) {
-  const blur = clamp(clip.blur ?? 0, 0, 100)
+  const blur = clamp(clip.look.blur ?? 0, 0, 100)
   const canFilter = supportsFilter(ctx)
   const wide = clamp(1 / (blur * BLUR_MOST / 100) * 4, BLUR_NARROW, BLUR_WIDE) / (canFilter ? 1 : 4)
   const small = sources.scratch('soft:sharp', wide, wide * H / W)

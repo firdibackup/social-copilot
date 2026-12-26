@@ -343,5 +343,23 @@
     "scheduled": "The reel is scheduled. See it in the Calendar.",
     "calendar": "Open the Calendar",
     "rights": "Make sure you may use every picture, video and sound in it."
+  },
+  "kanvas": {
+    "area": "Video preview. Move the selected item with the arrow keys",
+    "ratio": "Video settings ({ratio})",
+    "safe": "Reels safe zone",
+    "safeTop": "Covered by the Reels screen",
+    "safeBottom": "Covered by the Reels caption and buttons",
+    "fullscreen": "Full screen",
+    "exit": "Leave full screen",
+    "position": "Playback position",
+    "preparing": "Preparing the file",
+    "broken": "The file can't be opened",
+    "editText": "Text",
+    "resize": "Resize",
+    "wider": "Change text width",
+    "rotate": "Rotate",
+    "maxPoints": "40 points at most",
+    "noFilter": "Filters show in the finished video, not in this browser's preview."
   }
 }

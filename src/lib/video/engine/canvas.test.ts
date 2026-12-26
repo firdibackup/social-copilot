@@ -192,7 +192,7 @@ describe('the background of a text card', () => {
     const sources = { ...nothing, picture: () => ({ source: photo as unknown as CanvasImageSource, width: 1080, height: 1920 }) }
     const at = (width: number, blur: number) => {
       const ctx = createCanvas(width, width / 9 * 16).getContext('2d') as unknown as CanvasRenderingContext2D
-      drawFrame(ctx, card({ media: { kind: 'image', assetId: 'p' }, blur }), 0, sources)
+      drawFrame(ctx, card({ media: { kind: 'image', assetId: 'p' }, look: { filter: 'none', brightness: 0, contrast: 0, saturation: 0, blur } }), 0, sources)
       return (share: number) => red(ctx, Math.round(share * width), Math.round(width / 9 * 8))
     }
     expect(at(1080, 0)(0.48)).toBeLessThan(10)
