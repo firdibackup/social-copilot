@@ -36,6 +36,7 @@ await db.exec(part(await sql('20261023072311_billing_catalog.sql'), 'create func
 await db.exec(part(await sql('20261123000000_free_access_onboarding.sql'), 'create function public.release_trial_use('))
 await db.exec(part(await sql('20261220010000_revisi_antrean.sql'), 'create or replace function public.save_post(', '\n$$;'))
 await db.exec(await sql('20261228000000_video_editor.sql'))
+await db.exec(await sql('20261229000000_video_editor_2.sql'))
 
 const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
 const [owner, other] = [id(1), id(2)]
@@ -162,15 +163,20 @@ await enqueue(131, 'render'); await render(131, (await claim('render')).lease, '
 // 11. Storage: the editor's files count, and only what nothing uses any more is swept, a day later.
 const store = (name, age = '2 days') => db.query(`insert into storage.objects(bucket_id,name,metadata,created_at) values('video',$1,'{"size":100}',now()-$2::interval)`, [name, age])
 for (const name of [`${owner}/files/30.mp4`, `${owner}/render/lost.mp4`, 'r/three.mp4', 'r/two.mp4']) await store(name)
-await store(`${owner}/render/new.mp4`, '1 hour')
+await store(`${owner}/render/new.mp4`, '1 hour'); await store('library/mus-01.m4a')
 assert.equal(Number(await one('select storage_used($1)', [owner])), 300)
 assert.deepEqual((await db.query('select * from video_lost_objects(50)')).rows.map((row) => row.video_lost_objects), [`${owner}/render/lost.mp4`])
 const voice = await file(40, owner, 'ready', 'voice'); await file(41, owner, 'ready', 'voice'); await file(42, owner, 'ready', 'upload'); const used = await file(43, owner, 'ready', 'voice')
 await db.query(`update video_assets set created_at = now() - interval '2 days' where id <> $1`, [id(41)])
-await save(project, 4, [used])
+await save(project, 4, [used]); await file(44, owner, 'ready', 'ai'); await db.query(`update video_assets set created_at = now() - interval '2 days' where id = $1`, [id(44)])
 assert.deepEqual((await db.query('select id from video_unused_assets(50)')).rows.map((row) => row.id), [pending, voice])
 
-// 12. Deleting the project or the whole account takes everything along; a scheduled post keeps its video.
+// 12. A picture by AI has one job for its file; a file may be listened to in two places at once.
+const drawing = await file(45, owner, 'processing', 'ai'); await file(46, owner, 'ready', 'music')
+assert.equal(await enqueue(70, 'image', { on: null, asset: drawing }), 'queued'); assert.equal(await enqueue(71, 'image', { on: null, asset: drawing }), 'busy')
+assert.equal(await enqueue(72, 'subtitle', { on: null, asset: used }), 'queued'); assert.equal(await enqueue(73, 'subtitle', { on: null, asset: used }), 'queued')
+
+// 13. Deleting the project or the whole account takes everything along; a scheduled post keeps its video.
 await db.query('delete from video_projects where id=$1', [project])
 assert.equal(await one('select count(*)::int from post_videos where project_id is null'), 2)
 await db.query('delete from auth.users where id=$1', [owner])

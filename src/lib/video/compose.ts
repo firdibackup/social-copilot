@@ -111,6 +111,29 @@ export function replaceVoice(doc: VideoDoc, id: string, spoken: SpokenPart, voic
   }, [...next.captions.words, ...placed(spoken.words, line.startMs)])
 }
 
+/**
+ * What was heard in a file (`words` timed from the file's start) as subtitles under the clip, overlay or sound `itemId`
+ * that plays it, where it plays and at its speed. The words that stood there before make room.
+ */
+export function placeTranscript(doc: VideoDoc, itemId: string, words: readonly CaptionWord[]): VideoDoc {
+  const place = playedPart(doc, itemId)
+  if (!place) return doc
+  const { startMs, durationMs, fromMs, speed } = place
+  const at = (ms: number) => Math.round(startMs + Math.min(durationMs, Math.max(0, (ms - fromMs) / speed)))
+  const heard = words.filter((word) => during(word, fromMs, fromMs + durationMs * speed)).map((word) => ({ ...word, startMs: at(word.startMs), endMs: at(word.endMs) }))
+  return withWords({ ...doc, captions: { ...doc.captions, on: true } }, [...doc.captions.words.filter((word) => !during(word, startMs, startMs + durationMs)), ...heard])
+}
+
+/** Which part of which file an item plays, and when; null for a picture or colour. */
+export function playedPart(doc: VideoDoc, itemId: string): { assetId: string; startMs: number; durationMs: number; fromMs: number; speed: number } | null {
+  const sound = doc.audio.find((item) => item.id === itemId)
+  if (sound) return { assetId: sound.assetId, startMs: sound.startMs, durationMs: sound.durationMs, fromMs: sound.trimStartMs, speed: 1 }
+  const span = clipSpans(doc).find(({ clip }) => clip.id === itemId)
+  const item = span ? { media: span.clip.media, startMs: span.startMs, durationMs: span.clip.durationMs } : doc.overlays.find((one) => one.id === itemId)
+  if (item?.media.kind !== 'video') return null
+  return { assetId: item.media.assetId, startMs: item.startMs, durationMs: item.durationMs, fromMs: item.media.trimStartMs, speed: item.media.speed }
+}
+
 /** The subtitle lines as they are shown, for the word editor. */
 export const captionLines = (doc: VideoDoc) => captionPages(doc.captions.words, doc.captions.wordsPerView)
 

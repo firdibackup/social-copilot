@@ -8,6 +8,8 @@ import { db } from '../supabase'
 /** The private bucket of the video editor. Its signed links carry a token: never log them. */
 const bucket = () => db().storage.from('video')
 export const VIEW_TTL_SECONDS = 60 * 60
+/** The music everyone shares: never deleted with the row of someone who used it. */
+export const MUSIC_FOLDER = 'library/'
 
 /** Links to view `paths` by path; one that can't be signed is missing. */
 export async function signVideoPaths(paths: readonly (string | null | undefined)[], ttlSeconds = VIEW_TTL_SECONDS): Promise<Map<string, string>> {
@@ -48,7 +50,7 @@ export async function saveSigned(url: string, file: string, signal: AbortSignal)
 }
 
 export async function removeVideoFiles(paths: readonly (string | null | undefined)[]): Promise<void> {
-  const wanted = paths.filter((path): path is string => Boolean(path))
+  const wanted = paths.filter((path): path is string => Boolean(path) && !path!.startsWith(MUSIC_FOLDER))
   if (!wanted.length) return
   const { error } = await bucket().remove(wanted)
   if (error) throw new Error(`Supabase Storage: ${error.message}`)

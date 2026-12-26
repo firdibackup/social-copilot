@@ -1,6 +1,6 @@
 // Video worker: `npm run worker:video`. Apart from the other worker, so a render that dies or eats memory never holds up
-// slides, chat or publishing. One render at a time; beside it one reel being
-// put together (it mostly waits on the AI) and one file or voice that someone in the editor is waiting for.
+// slides, chat or publishing. One job of each group at a time, and only
+// one of them at the heavy work (heavy.ts): a render, a conversion or a transcription. The rest mostly waits on others.
 import { describeError } from '@/lib/errors'
 import { processVideoJob, sweepVideoFiles } from '@/lib/video/job-runner'
 import { claimVideoJob } from '@/lib/video/jobs'
@@ -47,5 +47,5 @@ async function sweepLoop(): Promise<void> {
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => stopping.abort(new Error('worker berhenti')))
 
-console.log('[video] berjalan: satu render, satu penyusunan reel, dan satu berkas atau suara sekaligus')
-void Promise.all([jobLoop(['render']), jobLoop(['reel']), jobLoop(['voice', 'media', 'import']), sweepLoop()]).then(() => console.log('[video] berhenti'))
+console.log('[video] berjalan: render/subtitle, reel, suara, gambar AI, dan berkas; satu kerja berat pada satu waktu')
+void Promise.all([jobLoop(['render', 'subtitle']), jobLoop(['reel']), jobLoop(['voice']), jobLoop(['image']), jobLoop(['media', 'import']), sweepLoop()]).then(() => console.log('[video] berhenti'))

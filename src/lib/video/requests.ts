@@ -8,15 +8,16 @@ import { freePublishProblem } from '../free-publish'
 import { schedulePost } from '../posts'
 import { hasStorageRoom } from '../storage-quota'
 import { db } from '../supabase'
-import { text } from './api'
+import { text, uuid } from './api'
 import { parseLink } from './download'
 import { VideoError } from './error'
 import { hitCredit } from './fetch-hit'
-import type { ImportPayload, VoicePayload } from './job-runner'
+import { isRatio } from './image-prompt'
+import type { ImagePayload, ImportPayload, SubtitlePayload, VoicePayload } from './job-runner'
 import { enqueueVideoJob } from './jobs'
-import { createVideoAsset, type NewVideoAsset } from './media'
+import { createVideoAsset, loadVideoAssets, type NewVideoAsset } from './media'
 import { providerFile, providerReady } from './media-search'
-import { isVoice, MIN_RENDER_MS, REEL_UNITS, VOICE_TEXT_MAX, type MediaHit } from './options'
+import { IMAGE_PROMPT_MAX, isVoice, MIN_RENDER_MS, REEL_UNITS, VOICE_TEXT_MAX, type MediaHit } from './options'
 import { loadVideoProject } from './projects'
 import { saveReelPost } from './reel-post'
 import { repairSpoken } from './spoken'
@@ -65,14 +66,48 @@ export async function requestImport(scope: AccountScope, body: Record<string, un
     asset = { kind: 'video', origin: 'link', title: url.hostname, sourceUrl: url.href, rightsConfirmed: true }
     payload = { link: { url: url.href, startMs: whole(body.startMs, 0, 6 * 3_600_000) } }
   }
+  return enqueueForAsset(scope, 'import', asset, payload)
+}
+
+/** A file that is still to come, and the job that makes it. */
+async function enqueueForAsset(scope: AccountScope, kind: 'import' | 'image', asset: NewVideoAsset, payload: object): Promise<{ id: string; jobId: string }> {
   if (!(await hasStorageRoom(scope.userId))) throw new VideoError('storage')
   const id = await createVideoAsset(scope, asset)
   try {
-    return { id, jobId: await enqueueVideoJob(scope, { kind: 'import', assetId: id, payload }) }
+    return { id, jobId: await enqueueVideoJob(scope, { kind, assetId: id, payload }) }
   } catch (error) {
     await db().from('video_assets').delete().eq('id', id).eq('user_id', scope.userId)
     throw error
   }
+}
+
+/** What a picture by AI costs, for the question before it is made: credits, or one of a free account's revisions. */
+export async function imagePrice(userId: string): Promise<{ cost: number; left: number; trial: boolean }> {
+  const trial = await trialStatus(userId)
+  if (trial) return { cost: 1, left: Math.max(0, trial.limits.revision - trial.revisionUsed), trial: true }
+  const [{ remaining }, { catalog }] = await Promise.all([remainingCredits(userId), getBillingCatalog()])
+  return { cost: catalog.rates.image, left: remaining, trial: false }
+}
+
+export async function requestImage(scope: AccountScope, body: Record<string, unknown>): Promise<{ id: string; jobId: string }> {
+  const prompt = text(body.prompt, IMAGE_PROMPT_MAX)
+  if (prompt.length < 3 || !isRatio(body.ratio)) throw new VideoError('image', 'permintaan')
+  const price = await imagePrice(scope.userId)
+  if (price.left < price.cost) throw new VideoError(price.trial ? 'trial' : 'quota')
+  const payload: ImagePayload = { prompt, ratio: body.ratio, cost: price.trial ? 1 : price.cost }
+  return enqueueForAsset(scope, 'image', { kind: 'image', origin: 'ai', title: prompt.slice(0, 80), credit: 'Ilustrasi AI' }, payload)
+}
+
+/** Subtitles for what is said in `startMs`..`endMs` of one of the owner's files. */
+export async function requestSubtitle(scope: AccountScope, body: Record<string, unknown>): Promise<string> {
+  const [file] = (await loadVideoAssets(scope.userId, [uuid(body.assetId, 'asset_missing')])).files
+  if (!file || file.status !== 'ready' || !file.has_audio) throw new VideoError('asset_missing')
+  const length = file.duration_ms ?? 0
+  const startMs = whole(body.startMs, 0, length)
+  const endMs = body.endMs === undefined ? length : whole(body.endMs, 0, length)
+  if (endMs - startMs < 500) throw new VideoError('no_speech')
+  const payload: SubtitlePayload = { startMs, endMs, language: body.language === 'en' ? 'en' : 'id' }
+  return enqueueVideoJob(scope, { kind: 'subtitle', assetId: file.id, payload })
 }
 
 export async function requestVoice(scope: AccountScope, body: Record<string, unknown>): Promise<string> {

@@ -1,8 +1,9 @@
+import type { PostStatus } from '../post-status'
 import type { Motion, Transition, VideoDoc } from './doc'
 
 /** What the browser and the server share about projects, files and jobs. No server code here. */
 
-export type JobKind = 'reel' | 'render' | 'media' | 'import' | 'voice'
+export type JobKind = 'reel' | 'render' | 'media' | 'import' | 'voice' | 'image' | 'subtitle'
 export type JobStatus = 'pending' | 'running' | 'ready' | 'failed' | 'cancelled'
 export type AssetKind = 'video' | 'audio' | 'image'
 
@@ -11,14 +12,14 @@ export const VIDEO_ERRORS = [
   'server', 'busy', 'connection', 'refused', 'quota', 'trial', 'storage', 'stopped', 'cancelled',
   'project_missing', 'asset_missing', 'daily_limit', 'too_many_projects', 'reel_running', 'invalid_media', 'invalid_doc', 'empty_doc', 'too_short', 'conflict',
   'too_big', 'too_long', 'bad_file', 'rights_missing', 'bad_link', 'link_unsupported', 'source_blocked', 'source_failed', 'no_license',
-  'trend_missing', 'trend_locked', 'script', 'voice', 'in_use',
+  'trend_missing', 'trend_locked', 'script', 'voice', 'image', 'subtitle', 'no_speech', 'in_use',
   'not_rendered', 'already_published', 'post_locked', 'caption_long', 'time_invalid',
 ] as const
 export type VideoErrorCode = (typeof VIDEO_ERRORS)[number]
 export const isVideoError = (value: unknown): value is VideoErrorCode => VIDEO_ERRORS.some((code) => code === value)
 
 /** What a running job is doing, as a key of video.json `steps`. */
-export const JOB_STEPS = ['', 'reading', 'writing', 'voice', 'visuals', 'assembling', 'fetching', 'converting', 'preparing', 'drawing', 'saving'] as const
+export const JOB_STEPS = ['', 'reading', 'writing', 'voice', 'visuals', 'assembling', 'fetching', 'converting', 'painting', 'listening', 'preparing', 'drawing', 'saving'] as const
 export type JobStep = (typeof JOB_STEPS)[number]
 
 const MB = 1024 * 1024
@@ -32,7 +33,7 @@ export const REEL_UNITS = 5
 /** Instagram takes a reel from 3 seconds. */
 export const MIN_RENDER_MS = 3000
 /** Per user in 24 hours. A render costs no credits, so this is what keeps the small server free for everyone. */
-export const DAILY_LIMITS: Record<JobKind, number> = { reel: 20, render: 30, media: 80, import: 80, voice: 300 }
+export const DAILY_LIMITS: Record<JobKind, number> = { reel: 20, render: 30, media: 80, import: 80, voice: 300, image: 30, subtitle: 20 }
 
 /** Told from the name's ending and the browser's type; the worker looks at the file itself afterwards. */
 export function uploadKind(name: string, type: string): AssetKind | null {
@@ -50,6 +51,8 @@ export const VOICES = [
 export type VoiceName = (typeof VOICES)[number]['name']
 export const isVoice = (value: unknown): value is VoiceName => VOICES.some((voice) => voice.name === value)
 export const VOICE_TEXT_MAX = 600
+/** What a picture by AI is asked for. */
+export const IMAGE_PROMPT_MAX = 600
 
 export interface VideoJob {
   id: string
@@ -60,7 +63,7 @@ export interface VideoJob {
   error: VideoErrorCode | null
   projectId: string | null
   assetId: string | null
-  /** voice: assetId, durationMs, words. import: assetId. */
+  /** voice: assetId, durationMs, words. subtitle: assetId, language, words timed from the file's start. The rest: assetId. */
   result: unknown
   createdAt: string
 }
@@ -86,6 +89,9 @@ export interface VideoMedia {
 
 export interface VideoRender { url: string; coverUrl: string; durationMs: number; width: number; height: number; bytes: number; revision: number; renderedAt: string }
 
+/** A track of the CC0 library. `previewUrl` plays it for an hour. */
+export interface MusicTrack { id: string; title: string; creator: string; label: string; durationMs: number; previewUrl: string | null }
+
 export interface VideoProjectSummary {
   id: string
   title: string
@@ -95,6 +101,10 @@ export interface VideoProjectSummary {
   updatedAt: string
   /** The reel or render that waits, runs or failed last. */
   job: VideoJob | null
+  /** The MP4: not made yet, up to date, or older than the last change. */
+  file: 'none' | 'ready' | 'stale'
+  /** The newest post made from it. */
+  post: { id: string; status: PostStatus; scheduledAt: string | null } | null
 }
 
 export interface VideoProjectDetail {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { creditLines, insertClip, insertOverlay, insertVoice, replaceVoice, rewriteLine, captionLines } from './compose'
+import { creditLines, insertClip, insertOverlay, insertVoice, placeTranscript, playedPart, replaceVoice, rewriteLine, captionLines } from './compose'
 import { emptyDoc, newAudio, newClip, newText } from './defaults'
 import { redo, startHistory, step, undo } from './history'
 import type { VideoMedia } from './options'
@@ -13,6 +13,21 @@ const file = (values: Partial<VideoMedia> = {}): VideoMedia => ({
   hasAudio: false, waveform: [], credit: '', sourceUrl: '', error: null, ...values,
 })
 const words = (text: string, from = 0) => text.split(' ').map((word, i) => ({ text: word, startMs: from + i * 400, endMs: from + i * 400 + 350 }))
+
+describe('subtitles from a file', () => {
+  it('stand where the clip plays, at its speed, in place of what stood there', () => {
+    const film = newClip({ kind: 'video', assetId: id(1), trimStartMs: 1000, speed: 2, volume: 1 }, 2000)
+    const start = { ...emptyDoc(), clips: [newClip({ kind: 'color', color: '#111111' }, 3000), film] }
+    const doc = { ...start, captions: { ...start.captions, on: false, words: [...words('awal'), ...words('lama', 3500)] } }
+    expect(playedPart(doc, film.id)).toEqual({ assetId: id(1), startMs: 3000, durationMs: 2000, fromMs: 1000, speed: 2 })
+    // Heard in the file: one word before the part, two in it, one after.
+    const heard = [{ text: 'sebelum', startMs: 0, endMs: 500 }, { text: 'satu', startMs: 900, endMs: 1500 }, { text: 'dua', startMs: 3000, endMs: 3400 }, { text: 'sesudah', startMs: 6000, endMs: 6500 }]
+    const placed = placeTranscript(doc, film.id, heard).captions
+    expect(placed.on).toBe(true)
+    expect(placed.words).toEqual([...words('awal'), { text: 'satu', startMs: 3000, endMs: 3250 }, { text: 'dua', startMs: 4000, endMs: 4200 }])
+    expect(placeTranscript(doc, doc.clips[0].id, heard)).toBe(doc)
+  })
+})
 
 describe('adding files', () => {
   it('puts a clip behind the one under the playhead and moves what follows', () => {
