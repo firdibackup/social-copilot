@@ -49,7 +49,7 @@ export async function startTrendCarouselAction(trendId: unknown): Promise<StartR
 }
 
 /** Jadikan Reels on a trend idea: a new video project the worker fills with script, voice and pictures. Charged when it is done. */
-export async function startTrendReelAction(trendId: unknown, voice: unknown = VOICES[0].name): Promise<StartResult> {
+export async function startTrendReelAction(trendId: unknown, voice: unknown = VOICES[0].name, music: unknown = true): Promise<StartResult> {
   const t = await getTranslations('ideas')
   const scope = await requireVideo()
   if (!isUuid(trendId) || !isVoice(voice)) return { error: t('errors.missing') }
@@ -62,7 +62,7 @@ export async function startTrendReelAction(trendId: unknown, voice: unknown = VO
     const projectId = await createVideoProject(scope, {
       title: trend.title, doc: emptyDoc(), source: { trendId, title: trend.title, url: trend.url, source: trend.source },
     })
-    const payload: ReelPayload = { trendId, language, voice }
+    const payload: ReelPayload = { trendId, language, voice, music: music !== false }
     await enqueueVideoJob(scope, { kind: 'reel', projectId, payload }).catch(async (error: unknown) => {
       await deleteVideoProject(scope, projectId)
       throw error

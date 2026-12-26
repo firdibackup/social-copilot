@@ -60,8 +60,8 @@ Tiap adegan: "jenis" salah satu dari foto_artikel, commons_foto, commons_video, 
 - foto_artikel: foto dari artikel; dipakai kalau berita soal produk, orang, atau tempat tertentu yang tak bisa digantikan foto umum. Tetap isi kata_kunci sebagai cadangan.
 - commons_foto / commons_video: foto atau video Wikimedia Commons. kata_kunci 2 sampai 4 butir, tiap butir 1 sampai 3 kata, campur Indonesia dan Inggris, benda atau tempat nyata yang dikenal orang Indonesia, tanpa nama orang.
 - stok: hanya bila ada kuncinya; boleh tak tersedia.
-- gambar_ai: paling banyak 2 per Reels, hanya untuk ide abstrak. Isi "adegan_ai" dalam bahasa Inggris, 20 sampai 40 kata, tanpa wajah, orang, kerumunan, tulisan, angka, atau logo (tangan boleh); jangan menggambar ulang kejadian beritanya.
-- kartu_teks: kartu warna dengan "teks_layar" besar; cocok untuk angka.
+- gambar_ai: paling banyak 4 per Reels, hanya untuk ide abstrak. Isi "adegan_ai" dalam bahasa Inggris, 20 sampai 40 kata, tanpa wajah, orang, kerumunan, tulisan, angka, atau logo (tangan boleh); jangan menggambar ulang kejadian beritanya.
+- kartu_teks: "teks_layar" besar di atas foto yang digelapkan; hanya untuk satu angka terpenting. Paling banyak 1 per Reels (2 bila sensitif), tidak berurutan, tidak di adegan 1.
 Tes: orang yang hanya melihat gambarnya harus bisa menebak beritanya. Dilarang benda dekorasi (cangkir kopi, laptop di meja) kecuali beritanya soal itu. Mood gambar seragam.
 "teks_layar" opsional: paling banyak 6 kata dan 32 huruf, hanya angka atau frasa kunci, bukan mengulang seluruh kalimat. Angka harus ada di berita.
 "gerak": none, zoomIn, zoomOut, panLeft, panRight, panUp, panDown. Foto bergantian gerak; kartu_teks pakai none.
