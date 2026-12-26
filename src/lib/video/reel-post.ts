@@ -14,6 +14,12 @@ export async function getPostVideoPath(postId: string): Promise<string | null> {
   return row?.storage_path ?? null
 }
 
+/** The editor's note on a Reel: its video project, null once that is deleted. Null for a post of photos. */
+export async function getPostReel(userId: string, postId: string): Promise<{ projectId: string | null } | null> {
+  const row = unwrap(await db().from('post_videos').select('project_id').eq('user_id', userId).eq('post_id', postId).maybeSingle()) as { project_id: string | null } | null
+  return row && { projectId: row.project_id }
+}
+
 /** Puts the project's last render in a draft post, the one it already has when there is one. Nothing is scheduled here. */
 export async function saveReelPost(scope: AccountScope, projectId: string, caption: string): Promise<string> {
   const { userId, accountId } = scope
