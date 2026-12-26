@@ -1,104 +1,116 @@
 'use client'
 
-import { Maximize, Pause, Play, ShieldCheck } from 'lucide-react'
+import { Maximize, Minimize, Pause, Play, ShieldCheck } from 'lucide-react'
 import { useTranslations } from 'next-intl'
-import { useRef, useState, useSyncExternalStore, type PointerEvent } from 'react'
-import { VIDEO_SIZES, type Overlay, type TextItem, type VideoDoc } from '@/lib/video/doc'
-import { SAFE } from '@/lib/video/presets'
-import { clock, cx, IconButton } from './controls'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { VIDEO_SIZES, type Media } from '@/lib/video/doc'
+import { supportsFilter } from '@/lib/video/engine/look'
+import { activeClips, clipSpans, isVisible } from '@/lib/video/engine/time'
+import { CanvasLayer } from './canvas-layer'
+import { clock, cx, FOCUS, IconButton } from './controls'
 import { useEditor } from './editor-context'
-import { usePlayhead, type Playhead } from './use-player'
-
-const MIDDLE = 0.02
-interface Area { x: number; y: number; width: number; height: number }
-
-/** Where an item is, in fractions of the canvas. A text's height is an estimate: only the engine wraps its lines. */
-function areaOf(item: Overlay | TextItem, doc: VideoDoc): Area {
-  const { x, y, scale } = item.transform
-  const canvas = VIDEO_SIZES[doc.ratio]
-  if (!('text' in item)) return { x, y, width: item.width * scale, height: item.height * scale }
-  const perLine = Math.max(1, item.width / (item.style.size * 0.55))
-  const lines = item.text.split('\n').reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / perLine)), 0)
-  return { x, y, width: item.width * scale, height: Math.max(0.05, (lines * item.style.size * item.style.lineHeight + 0.03) * (canvas.width / canvas.height)) * scale }
-}
-const shown = (item: Overlay | TextItem, ms: number) => ms >= item.startMs && ms < item.startMs + item.durationMs
+import { useShortcuts } from './shortcuts'
+import { usePlayhead } from './use-player'
 
 const noChange = () => () => undefined
+const CORNER = 'bg-white/90 text-ink shadow-sm hover:bg-white'
+
 export function Preview() {
-  const { canvasRef, doc, playhead, state, toggle, selectedId, select, edit, total } = useEditor()
+  const { canvasRef, doc, playhead, state, toggle, seek, select, total, finishAt, say } = useEditor()
   const t = useTranslations('video.preview')
-  const stage = useRef<HTMLDivElement>(null)
+  const k = useTranslations('video.kanvas')
+  const frame = useRef<HTMLElement>(null)
   const [safe, setSafe] = useState(false)
+  const [full, setFull] = useState(false)
   // An iPhone can only show a video element on the full screen, not this canvas.
   const canFill = useSyncExternalStore(noChange, () => document.fullscreenEnabled, () => false)
-  const drag = useRef<{ id: string; x: number; y: number; from: { x: number; y: number }; tag: string } | null>(null)
-  const strokes = useRef(0)
   const { width, height } = VIDEO_SIZES[doc.ratio]
-  const point = (event: PointerEvent) => {
-    const box = event.currentTarget.getBoundingClientRect()
-    return { x: (event.clientX - box.left) / box.width, y: (event.clientY - box.top) / box.height }
+
+  useEffect(() => {
+    const changed = () => setFull(document.fullscreenElement === frame.current)
+    document.addEventListener('fullscreenchange', changed)
+    return () => document.removeEventListener('fullscreenchange', changed)
+  }, [])
+  const toggleFull = () => {
+    if (!canFill) return
+    if (document.fullscreenElement) void document.exitFullscreen()
+    else void frame.current?.requestFullscreen()
   }
-  const down = (event: PointerEvent) => {
-    if (event.button !== 0 || state === 'playing') return
-    const at = point(event)
-    const inside = (item: Overlay | TextItem) => {
-      const area = areaOf(item, doc)
-      return shown(item, playhead.get()) && Math.abs(at.x - area.x) <= area.width / 2 && Math.abs(at.y - area.y) <= area.height / 2
-    }
-    // The selected one wins, then what is drawn on top.
-    const items = [...doc.overlays, ...doc.texts].toReversed()
-    const hit = items.find((item) => item.id === selectedId && inside(item)) ?? items.find(inside)
-    select(hit?.id ?? null)
-    if (!hit) return
-    event.currentTarget.setPointerCapture(event.pointerId)
-    drag.current = { id: hit.id, ...at, from: hit.transform, tag: `place:${++strokes.current}` }
-  }
-  const move = (event: PointerEvent) => {
-    const now = drag.current
-    if (!now) return
-    const at = point(event)
-    const settle = (value: number) => Math.abs(value - 0.5) < MIDDLE ? 0.5 : Math.min(1.2, Math.max(-0.2, value))
-    const place = { x: settle(now.from.x + at.x - now.x), y: settle(now.from.y + at.y - now.y) }
-    const put = <T extends Overlay | TextItem>(item: T): T => item.id === now.id ? { ...item, transform: { ...item.transform, ...place } } : item
-    edit((before) => ({ ...before, overlays: before.overlays.map(put), texts: before.texts.map(put) }), now.tag)
-  }
-  const stop = () => { drag.current = null }
+  useShortcuts({ f: toggleFull }, finishAt === null)
+
+  // An older Safari draws without filters: say it once, the finished video has them.
+  const told = useRef(false)
+  const filtered = [...doc.clips, ...doc.overlays].some((item) => item.look.filter !== 'none' || item.look.brightness !== 0 || item.look.contrast !== 0 || item.look.saturation !== 0)
+  useEffect(() => {
+    if (told.current || !filtered) return
+    const ctx = document.createElement('canvas').getContext('2d')
+    if (ctx && !supportsFilter(ctx)) { told.current = true; say(k('noFilter')) }
+  }, [filtered, say, k])
+
+  const toggleKey = state === 'paused' ? 'play' : 'pause'
   return (
-    <section aria-label={t('label')} className="flex min-h-0 min-w-0 flex-col bg-zinc-100">
-      <div ref={stage} className="flex min-h-0 flex-1 items-center justify-center p-3 [container-type:size]">
-        <div className="relative touch-none overflow-hidden rounded-lg bg-black shadow-sm" title={selectedId ? t('drag') : undefined} style={{ aspectRatio: `${width} / ${height}`, height: `min(100cqh, 100cqw * ${height / width})` }}
-          onPointerDown={down} onPointerMove={move} onPointerUp={stop} onPointerCancel={stop}>
-          <canvas ref={canvasRef} role="img" aria-label={t('label')} className="block size-full" />
-          {!total && <p className="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-white">{t('empty')}</p>}
-          {safe && (
-            <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-              <div className="absolute inset-x-0 top-0 border-b border-dashed border-white bg-red-500/25" style={{ height: percentOf(SAFE.top) }} />
-              <div className="absolute inset-x-0 bottom-0 border-t border-dashed border-white bg-red-500/25" style={{ height: percentOf(SAFE.bottom) }} />
-              <div className="absolute border-x border-dashed border-white" style={{ top: percentOf(SAFE.top), bottom: percentOf(SAFE.bottom), left: percentOf(SAFE.side), right: percentOf(SAFE.side) }} />
-            </div>
-          )}
-          {state !== 'playing' && <Outline item={[...doc.overlays, ...doc.texts].find((item) => item.id === selectedId)} doc={doc} playhead={playhead} />}
+    <section ref={frame} aria-label={t('label')} className={cx('relative flex min-h-0 min-w-0 flex-col', full ? 'bg-black' : 'bg-zinc-100')}>
+      <div className="flex min-h-0 flex-1 items-center justify-center p-3 [container-type:size]" onPointerDown={(event) => { if (event.target === event.currentTarget) select(null) }}>
+        <div className="relative" style={{ aspectRatio: `${width} / ${height}`, height: `min(100cqh, 100cqw * ${height / width})` }}>
+          <canvas ref={canvasRef} role="img" aria-label={t('label')} className="block size-full rounded-lg bg-black shadow-sm" />
+          {total ? <Missing /> : <p className="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-white">{t('empty')}</p>}
+          {!full && <CanvasLayer safe={safe} />}
         </div>
       </div>
-      <div className="flex shrink-0 items-center justify-center gap-1 pb-2">
-        <IconButton icon={ShieldCheck} label={t('safe')} active={safe} onClick={() => setSafe(!safe)} />
-        <IconButton icon={state === 'paused' ? Play : Pause} label={t(state === 'paused' ? 'play' : 'pause')} keys="Space" disabled={!total} onClick={toggle} className="bg-ink text-white hover:bg-zinc-700" />
-        {canFill && <IconButton icon={Maximize} label={t('fullscreen')} onClick={() => void stage.current?.requestFullscreen()} />}
-        <Time playhead={playhead} total={total} />
-      </div>
+      {full ? (
+        <div className="flex shrink-0 items-center gap-3 px-4 pb-3 text-white">
+          <IconButton icon={state === 'paused' ? Play : Pause} label={t(toggleKey)} keys="Space" disabled={!total} onClick={toggle} className="bg-white text-ink hover:bg-zinc-200" />
+          <Scrub playhead={playhead} total={total} seek={seek} label={k('position')} />
+          <IconButton icon={Minimize} label={k('exit')} keys="F" onClick={toggleFull} className="text-white hover:bg-white/15" />
+        </div>
+      ) : (
+        <>
+          {!!total && (
+            <div className="absolute right-3 bottom-3 flex flex-col gap-1.5 max-lg:bottom-14">
+              <button type="button" title={k('ratio', { ratio: doc.ratio })} aria-label={k('ratio', { ratio: doc.ratio })} onClick={() => select(null)}
+                className={cx('flex size-9 items-center justify-center rounded-lg text-[11px] font-semibold', CORNER, FOCUS)}>{doc.ratio}</button>
+              {doc.ratio === '9:16' && <IconButton icon={ShieldCheck} label={k('safe')} active={safe} onClick={() => setSafe(!safe)} className={safe ? 'shadow-sm' : CORNER} />}
+              {canFill && <IconButton icon={Maximize} label={k('fullscreen')} keys="F" onClick={toggleFull} className={CORNER} />}
+            </div>
+          )}
+          <div className="flex shrink-0 items-center justify-center gap-2 pb-2 lg:hidden">
+            <IconButton icon={state === 'paused' ? Play : Pause} label={t(toggleKey)} keys="Space" disabled={!total} onClick={toggle} className="bg-ink text-white hover:bg-zinc-700" />
+            <Time playhead={playhead} total={total} />
+          </div>
+        </>
+      )}
     </section>
   )
 }
 
-const percentOf = (share: number) => `${share * 100}%`
-
-function Outline({ item, doc, playhead }: { item: Overlay | TextItem | undefined; doc: VideoDoc; playhead: Playhead }) {
+/** Says why a part of the picture is not there yet. */
+function Missing() {
+  const { doc, playhead, files } = useEditor()
+  const t = useTranslations('video.kanvas')
   const ms = usePlayhead(playhead)
-  if (!item || !shown(item, ms)) return null
-  const area = areaOf(item, doc)
-  return <div aria-hidden="true" className={cx('pointer-events-none absolute border-2 border-accent')} style={{ left: percentOf(area.x), top: percentOf(area.y), width: percentOf(area.width), height: percentOf(area.height), transform: `translate(-50%, -50%) rotate(${item.transform.rotation}deg)` }} />
+  const media: Media[] = [
+    ...[activeClips(clipSpans(doc), ms)?.current.clip].flatMap((clip) => (clip ? [clip.media] : [])),
+    ...doc.overlays.filter((item) => isVisible(item, ms)).map((item) => item.media),
+  ]
+  const missing = media.flatMap((one) => (one.kind === 'color' || (files[one.assetId]?.url && files[one.assetId].status !== 'failed') ? [] : [files[one.assetId]?.status]))
+  if (!missing.length) return null
+  return (
+    <p role="status" className="pointer-events-none absolute inset-x-3 top-1/2 -translate-y-1/2 rounded-lg bg-zinc-800/90 px-3 py-2 text-center text-sm text-white">
+      {t(missing.includes('failed') ? 'broken' : 'preparing')}
+    </p>
+  )
 }
 
-function Time({ playhead, total }: { playhead: Playhead; total: number }) {
-  return <span className="w-24 text-center text-xs text-ink-muted tabular-nums lg:hidden">{clock(usePlayhead(playhead), true)} / {clock(total)}</span>
+function Scrub({ playhead, total, seek, label }: { playhead: Parameters<typeof usePlayhead>[0]; total: number; seek: (ms: number) => void; label: string }) {
+  const ms = usePlayhead(playhead)
+  return (
+    <>
+      <input type="range" aria-label={label} min={0} max={total} step={1} value={Math.round(ms)} onChange={(event) => seek(Number(event.target.value))} className={cx('h-5 flex-1 accent-accent', FOCUS)} />
+      <span className="text-xs tabular-nums">{clock(ms, true)} / {clock(total)}</span>
+    </>
+  )
+}
+
+function Time({ playhead, total }: { playhead: Parameters<typeof usePlayhead>[0]; total: number }) {
+  return <span className="w-24 text-center text-xs text-ink-muted tabular-nums">{clock(usePlayhead(playhead), true)} / {clock(total)}</span>
 }

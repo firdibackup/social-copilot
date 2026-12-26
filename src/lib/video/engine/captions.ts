@@ -66,16 +66,28 @@ function drawWord(ctx: CanvasRenderingContext2D, sources: Sources, word: Sprite,
   ctx.restore()
 }
 
-export function drawCaptions(ctx: CanvasRenderingContext2D, captions: Captions, atMs: number, sources: Sources, W: number, H: number): void {
-  if (!captions.on) return
+export interface CaptionLayout {
+  page: CaptionPage
+  face: Face
+  size: number
+  lineHeightPx: number
+  space: number
+  lines: { words: { word: CaptionWord; text: string; width: number }[]; width: number }[]
+  top: number
+  height: number
+  widest: number
+}
+
+/** Where the words on screen at `atMs` go; `null` when no subtitle shows. `ctx` is only used to measure. */
+export function captionLayout(ctx: CanvasRenderingContext2D, captions: Captions, atMs: number, sources: Pick<Sources, 'fontFamily'>, W: number, H: number): CaptionLayout | null {
+  if (!captions.on) return null
   const page = captionPages(captions.words, captions.wordsPerView).find((entry) => atMs >= entry.startMs && atMs < entry.endMs)
-  if (!page) return
+  if (!page) return null
 
   const { preset, style } = captions
   const size = style.size * W
   const face = faceOf(style, size, sources)
   const lineHeightPx = size * style.lineHeight
-  const stroke = style.stroke ? { color: style.stroke.color, width: style.stroke.width * W } : preset === 'bold' ? { color: '#000000', width: size * 0.11 } : null
   const casing = { uppercase: style.uppercase || preset === 'bold' }
 
   ctx.save()
@@ -88,7 +100,7 @@ export function drawCaptions(ctx: CanvasRenderingContext2D, captions: Captions, 
   ctx.restore()
 
   const maxWidth = W * 0.86
-  const lines: { words: typeof words; width: number }[] = []
+  const lines: CaptionLayout['lines'] = []
   for (const item of words) {
     const line = lines.at(-1)
     if (line && line.width + space + item.width <= maxWidth) {
@@ -101,10 +113,18 @@ export function drawCaptions(ctx: CanvasRenderingContext2D, captions: Captions, 
 
   const height = lines.length * lineHeightPx
   const top = clamp(captions.y * H - height / 2, 0, Math.max(0, H - height))
+  return { page, face, size, lineHeightPx, space, lines, top, height, widest: Math.max(...lines.map((line) => line.width)) }
+}
+
+export function drawCaptions(ctx: CanvasRenderingContext2D, captions: Captions, atMs: number, sources: Sources, W: number, H: number): void {
+  const layout = captionLayout(ctx, captions, atMs, sources, W, H)
+  if (!layout) return
+  const { page, face, size, lineHeightPx, space, lines, top, height, widest } = layout
+  const { preset, style } = captions
+  const stroke = style.stroke ? { color: style.stroke.color, width: style.stroke.width * W } : preset === 'bold' ? { color: '#000000', width: size * 0.11 } : null
   const active = page.words.reduce((found, word, i) => (word.startMs <= atMs ? i : found), 0)
 
   if (style.box) {
-    const widest = Math.max(...lines.map((line) => line.width))
     ctx.save()
     ctx.globalAlpha *= style.box.opacity
     ctx.fillStyle = style.box.color

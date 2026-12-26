@@ -142,7 +142,8 @@ export function trim(doc: VideoDoc, id: string, edge: 'start' | 'end', deltaMs: 
     const clip = doc.clips[index]
     let next: Clip
     if (edge === 'start') {
-      const earliest = clip.media.kind === 'video' ? -Math.floor(clip.media.trimStartMs / clip.media.speed) : -Math.max(0, VIDEO_MAX_MS - projectDurationMs(doc))
+      const room = Math.max(0, VIDEO_MAX_MS - projectDurationMs(doc))
+      const earliest = -Math.min(room, clip.media.kind === 'video' ? Math.floor(clip.media.trimStartMs / clip.media.speed) : room) + 0
       const by = Math.round(clamp(deltaMs, earliest, clip.durationMs - MIN_ITEM_MS))
       next = { ...clip, durationMs: clip.durationMs - by, media: shiftSource(clip.media, by) }
     } else {
@@ -220,7 +221,8 @@ export function duplicate(doc: VideoDoc, id: string, newId: string): VideoDoc {
   if (index >= 0) {
     const copy = { ...structuredClone(doc.clips[index]), id: newId }
     const clips = [...doc.clips.slice(0, index + 1), copy, ...doc.clips.slice(index + 1)]
-    return projectDurationMs({ ...doc, clips }) > VIDEO_MAX_MS ? doc : withClips(doc, clips)
+    // The main track's own end: `projectDurationMs` stops at the limit, so it can never say this is too long.
+    return (clipSpans({ clips }).at(-1)?.endMs ?? 0) > VIDEO_MAX_MS ? doc : withClips(doc, clips)
   }
   const found = trackOf(doc, id)
   if (!found) return doc
@@ -236,13 +238,14 @@ export function remove(doc: VideoDoc, id: string): VideoDoc {
   return found ? replaceItem(doc, found.track, id, []) : doc
 }
 
-/** Every edge something can snap to, without the item being dragged. */
-export function snapPoints(doc: VideoDoc, excludeId?: string, playheadMs?: number): number[] {
+/** Every edge something can snap to, without the item or items being dragged. */
+export function snapPoints(doc: VideoDoc, exclude?: string | ReadonlySet<string>, playheadMs?: number): number[] {
+  const skipped = (id: string) => (typeof exclude === 'string' ? id === exclude : !!exclude?.has(id))
   const points = new Set<number>([0, projectDurationMs(doc)])
   if (playheadMs !== undefined) points.add(Math.round(playheadMs))
-  for (const span of clipSpans(doc)) if (span.clip.id !== excludeId) { points.add(span.startMs); points.add(span.endMs) }
+  for (const span of clipSpans(doc)) if (!skipped(span.clip.id)) { points.add(span.startMs); points.add(span.endMs) }
   for (const track of TRACKS) {
-    for (const item of doc[track] as TimedItem[]) if (item.id !== excludeId) { points.add(item.startMs); points.add(item.startMs + item.durationMs) }
+    for (const item of doc[track] as TimedItem[]) if (!skipped(item.id)) { points.add(item.startMs); points.add(item.startMs + item.durationMs) }
   }
   return [...points].sort((a, b) => a - b)
 }

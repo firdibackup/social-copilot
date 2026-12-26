@@ -1,258 +1,419 @@
 'use client'
 
-import { ArrowLeft, ArrowRight, Captions, Copy, Film, Layers, Music, Scissors, Trash2, Type, ZoomIn, ZoomOut } from 'lucide-react'
+import { Captions, Copy, Film as FilmIcon, Keyboard, Layers, Magnet, Mic, Music, Pause, Play, Plus, Scissors, SkipBack, StepBack, StepForward, Trash2, Type, ZoomIn, ZoomOut } from 'lucide-react'
 import { useTranslations } from 'next-intl'
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
-import { plainUrl } from '@/lib/video/client'
-import { captionLines } from '@/lib/video/compose'
-import type { AudioItem, Media, VideoDoc } from '@/lib/video/doc'
-import { moveItem, reorderClip, snap, snapMove, snapPoints, trim } from '@/lib/video/engine'
-import type { VideoMedia } from '@/lib/video/options'
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { VIDEO_MAX_MS, type AudioItem } from '@/lib/video/doc'
+import { clampZoom, fitZoom, FRAME_MS, itemSpan, joints, nearestJoint, rulerStep, stackRows, ZOOM, zoomAt, type Joint } from '@/lib/video/engine/arrange'
+import { CAPTIONS_ID } from '@/lib/video/engine/boxes'
+import { captionPages } from '@/lib/video/engine/captions'
+import { MIN_ITEM_MS } from '@/lib/video/engine/edit'
 import { clipSpans, docDurationMs } from '@/lib/video/timeline'
 import { clock, cx, FOCUS, IconButton, type IconType } from './controls'
 import { useEditor } from './editor-context'
+import { useShortcuts } from './shortcuts'
+import { useCommands } from './timeline-commands'
+import { Film, Item, Points, useGestures, Wave, type DragState, type Gestures, type MenuAt } from './timeline-items'
+import { ContextMenu, ShortcutsDialog } from './timeline-menu'
 import { usePlayhead, type Playhead } from './use-player'
 
-/** Width of the row names, in px; the ruler's zero sits right behind it. */
-const NAMES = 40
-const SNAP_PX = 8
-const TOUCH_SLOP = 4
-const ZOOMS = [12, 20, 32, 48, 72, 110, 160]
+const GAP = 3
+const HEIGHT = { overlays: 28, texts: 26, captions: 26, clips: 56, voice: 34, music: 30 }
+const TONE = {
+  text: 'border border-[#eccb73] bg-[#fff0c7] text-[#6b4700]',
+  overlay: 'border border-[#f2aac6] bg-[#ffe1ec] text-[#8a2452]',
+  caption: 'border border-[#c9c0ff] bg-accent-soft text-[#4336b8]',
+  voice: 'border border-[#7fd9ae] bg-[#d9f7e8] text-[#0f5c39]',
+  music: 'border border-[#9acbf5] bg-[#d6ebff] text-[#124a7a]',
+}
 
-interface Lane<T> { item: T; lane: number }
-/** Items that overlap in time go below each other. */
-function lanes<T extends { startMs: number; durationMs: number }>(items: readonly T[]): { placed: Lane<T>[]; count: number } {
-  const ends: number[] = []
-  const placed = items.toSorted((a, b) => a.startMs - b.startMs).map((item) => {
-    const free = ends.findIndex((end) => end <= item.startMs)
-    const lane = free < 0 ? ends.length : free
-    ends[lane] = item.startMs + item.durationMs
-    return { item, lane }
-  })
-  return { placed, count: Math.max(1, ends.length) }
+/** Items that overlap in time go on rows below each other. */
+function stacked<T extends { startMs: number; durationMs: number }>(items: readonly T[], height: number) {
+  const rows = stackRows(items)
+  return {
+    placed: items.map((item, i) => ({ item, top: rows[i] * (height + GAP) })),
+    height: (Math.max(0, ...rows) + 1) * (height + GAP) - GAP,
+  }
 }
 
 export function TimelineView() {
-  const { doc, files, playhead, playing, selectedId, select, seek, edit, actions, openPanel } = useEditor()
-  const t = useTranslations('video.timeline')
-  const [zoom, setZoom] = useState(3)
+  const { doc, files, playhead, seek, pause, total, selection, select, openPanel, panel, undo, finishAt, locked } = useEditor()
+  const t = useTranslations('video.kanvas')
+  const tl = useTranslations('video.timeline')
+  const commands = useCommands()
+  const [zoom, setZoom] = useState<number | null>(null)
+  const [room, setRoom] = useState(0)
+  const [snapOn, setSnap] = useState(true)
+  const [drag, setDrag] = useState<DragState | null>(null)
+  const [menu, setMenu] = useState<MenuAt | null>(null)
+  const [help, setHelp] = useState(false)
   const scroller = useRef<HTMLDivElement>(null)
-  const strokes = useRef(0)
-  const px = ZOOMS[zoom] / 1000
-  const total = docDurationMs(doc)
-  const width = Math.max(600, (total + 6000) * px)
-  const isClip = doc.clips.some((clip) => clip.id === selectedId)
+  const origin = useRef<HTMLDivElement>(null)
+  const scrollTo = useRef<number | null>(null)
+  const emptyPress = useRef(false)
 
-  // While it plays, the view follows the playhead a page at a time.
+  const label = room && room < 560 ? 40 : 96
+  const pps = zoom ?? 60
+  const px = pps / 1000
+  const length = docDurationMs(doc)
+  const width = Math.max(room - label, (Math.min(VIDEO_MAX_MS, length) + 4000) * px + 64)
+
+  // The first time the track has a width, the whole video is made to fit in it.
+  const firstFit = useRef({ length, hasClips: doc.clips.length > 0 })
+  useLayoutEffect(() => { firstFit.current = { length, hasClips: doc.clips.length > 0 } })
+  useEffect(() => {
+    const view = scroller.current
+    if (!view) return
+    const watch = new ResizeObserver(() => {
+      const wide = view.clientWidth
+      setRoom(wide)
+      if (wide > 100 && firstFit.current.hasClips) setZoom((now) => now ?? fitZoom(firstFit.current.length, wide - (wide < 560 ? 40 : 96)))
+    })
+    watch.observe(view)
+    return () => watch.disconnect()
+  }, [])
+
+  // When the playhead leaves the view, by playing or by a key, the view turns a page.
   useEffect(() => playhead.subscribe(() => {
     const view = scroller.current
-    if (!view || !playing) return
-    const x = NAMES + playhead.get() * px
-    if (x < view.scrollLeft + NAMES || x > view.scrollLeft + view.clientWidth - 24) view.scrollLeft = x - NAMES - 24
-  }), [playhead, playing, px])
+    if (!view) return
+    const x = playhead.get() * px
+    const seen = view.clientWidth - label
+    if (x < view.scrollLeft || x > view.scrollLeft + seen - 40) view.scrollLeft = Math.max(0, x - 60)
+  }), [playhead, px, label])
 
-  /** Follows the pointer until it is let go. Listeners sit on the window: a clip that changes place would lose a capture. */
-  const follow = (event: ReactPointerEvent, move: (deltaMs: number, tag: string) => void) => {
-    if (event.button !== 0) return
-    const { clientX, pointerId } = event
-    const tag = `drag:${++strokes.current}`
-    let started = false
-    const onMove = (next: PointerEvent) => {
-      if (next.pointerId !== pointerId) return
-      started ||= Math.abs(next.clientX - clientX) > TOUCH_SLOP
-      if (started) move((next.clientX - clientX) / px, tag)
+  /** Zooms so that the moment under `anchor` (px from the start of the visible track) stays put. */
+  const zoomTo = (next: number, anchor?: number) => {
+    const view = scroller.current
+    if (!view) return
+    const value = clampZoom(next)
+    const head = playhead.get() * px - view.scrollLeft
+    const at = anchor ?? (head >= 0 && head <= view.clientWidth - label ? head : (view.clientWidth - label) / 2)
+    scrollTo.current = zoomAt(pps, value, view.scrollLeft, at)
+    setZoom(value)
+  }
+  useLayoutEffect(() => {
+    if (scrollTo.current !== null && scroller.current) scroller.current.scrollLeft = scrollTo.current
+    scrollTo.current = null
+  }, [zoom])
+  const fit = () => { scrollTo.current = 0; if (scroller.current) scroller.current.scrollLeft = 0; setZoom(fitZoom(length, room - label)) }
+
+  const wheel = useRef<(event: WheelEvent) => void>(() => undefined)
+  useEffect(() => {
+    wheel.current = (event) => {
+      // Ctrl or ⌘ with the wheel, and a pinch on a trackpad, zoom at the pointer.
+      if (!event.ctrlKey && !event.metaKey) return
+      event.preventDefault()
+      zoomTo(pps * Math.exp(-event.deltaY * 0.004), event.clientX - scroller.current!.getBoundingClientRect().left - label)
     }
+  })
+  useEffect(() => {
+    const view = scroller.current
+    if (!view) return
+    const turn = (event: WheelEvent) => wheel.current(event)
+    view.addEventListener('wheel', turn, { passive: false })
+    return () => view.removeEventListener('wheel', turn)
+  }, [])
+
+  useShortcuts({
+    s: commands.split, q: () => commands.trim('before'), w: () => commands.trim('after'), 'mod+d': commands.duplicate,
+    Delete: commands.remove, Backspace: commands.remove, 'alt+ArrowLeft': () => commands.nudge(-1), 'alt+ArrowRight': () => commands.nudge(1),
+    'mod+a': commands.selectAll, Escape: () => select(null), t: commands.newText, n: () => setSnap((on) => !on),
+    'mod+=': () => zoomTo(pps * 1.4), 'mod+-': () => zoomTo(pps / 1.4), 'shift+1': fit, '?': () => setHelp(true),
+  }, finishAt === null && !menu && !help)
+
+  const gestures = useGestures({ px, snapOn, label, setDrag, openMenu: setMenu, origin, scroller })
+  const timeAt = (clientX: number) => Math.max(0, Math.min(length, (clientX - origin.current!.getBoundingClientRect().left) / px))
+
+  /** Drags the playhead along the ruler. */
+  const scrub = (event: ReactPointerEvent) => {
+    if (event.button !== 0) return
+    event.stopPropagation()
+    pause()
+    seek(timeAt(event.clientX))
+    const move = (next: PointerEvent) => seek(timeAt(next.clientX))
     const stop = () => {
-      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', stop)
       window.removeEventListener('pointercancel', stop)
     }
-    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointermove', move)
     window.addEventListener('pointerup', stop)
     window.addEventListener('pointercancel', stop)
   }
-  const near = SNAP_PX / px
-  const startMove = (event: ReactPointerEvent, id: string) => {
-    select(id)
-    // A finger scrolls the timeline; it moves an item only once that item is selected.
-    if (event.pointerType === 'touch' && id !== selectedId) return
-    const from = doc
-    const span = clipSpans(from).find(({ clip }) => clip.id === id)
-    if (span) {
-      follow(event, (delta, tag) => {
-        const middle = span.startMs + span.clip.durationMs / 2 + delta
-        const index = clipSpans(from).filter((other) => other.index !== span.index && (other.startMs + other.endMs) / 2 < middle).length
-        edit(() => reorderClip(from, id, index), tag)
-      })
-      return
-    }
-    const item = [...from.overlays, ...from.texts, ...from.audio].find((one) => one.id === id)
-    if (!item) return
-    const points = snapPoints(from, id, playhead.get())
-    follow(event, (delta, tag) => edit(() => moveItem(from, id, snapMove(item.startMs + delta, item.durationMs, points, near).startMs), tag))
-  }
-  const startTrim = (event: ReactPointerEvent, id: string, edge: 'start' | 'end') => {
-    event.stopPropagation()
-    const from = doc
-    const span = clipSpans(from).find(({ clip }) => clip.id === id)
-    const item = [...from.overlays, ...from.texts, ...from.audio].find((one) => one.id === id)
-    const [startMs, endMs] = span ? [span.startMs, span.endMs] : item ? [item.startMs, item.startMs + item.durationMs] : [0, 0]
-    const points = snapPoints(from, id, playhead.get())
-    const at = edge === 'start' ? startMs : endMs
-    follow(event, (delta, tag) => edit(() => trim(from, id, edge, snap(at + delta, points, near).ms - at, sourceLength(from, id, files)), tag))
+
+  const overlays = stacked(doc.overlays, HEIGHT.overlays)
+  const texts = stacked(doc.texts, HEIGHT.texts)
+  const voices = stacked(doc.audio.filter((item) => item.role === 'voice'), HEIGHT.voice)
+  const music = stacked(doc.audio.filter((item) => item.role !== 'voice'), HEIGHT.music)
+  const pages = doc.captions.on ? captionPages(doc.captions.words, doc.captions.wordsPerView) : []
+  const place = (startMs: number, durationMs: number) => ({ left: startMs * px, width: Math.max(6, durationMs * px - 1) })
+
+  const sound = (tone: 'voice' | 'music', { item, top }: { item: AudioItem; top: number }) => {
+    const height = HEIGHT[tone]
+    const name = item.voice?.text || tl(item.role)
+    return (
+      <Item key={item.id} id={item.id} name={`${tl(item.role)} ${item.voice?.text ?? ''}`.trim()} startMs={item.startMs} lengthMs={item.durationMs} {...place(item.startMs, item.durationMs)} top={top} height={height} look={TONE[tone]} gestures={gestures}>
+        <Wave item={item} file={files[item.assetId]} />
+        <span className="relative block truncate px-2.5 pt-1.5">{name}</span>
+      </Item>
+    )
   }
 
-  const shared = { px, selectedId, select, move: startMove, trim: startTrim }
-  const overlays = lanes(doc.overlays)
-  const texts = lanes(doc.texts)
-  const audio = lanes(doc.audio)
-  const pictureOf = (media: Media): CSSProperties => {
-    if (media.kind === 'color') return { backgroundColor: media.color }
-    const file = files[media.assetId]
-    const url = file?.posterUrl ?? (file?.kind === 'image' ? file.url : null)
-    return url ? { backgroundImage: `url("${plainUrl(url)}")`, backgroundSize: 'auto 100%', backgroundRepeat: 'repeat-x' } : {}
-  }
-  const seekAt = (event: PointerEvent | ReactPointerEvent, ruler: Element) => seek(Math.max(0, Math.min(total, (event.clientX - ruler.getBoundingClientRect().left) / px)))
+  const chosen = menu ? itemSpan(doc, menu.id) : null
+  const cuts = (atMs: number) => !!chosen && atMs - chosen.startMs >= MIN_ITEM_MS && chosen.endMs - atMs >= MIN_ITEM_MS
 
   return (
-    <section aria-label={t('label')} className="flex min-h-0 flex-col border-t border-hairline bg-white select-none">
-      <div className="flex shrink-0 items-center gap-0.5 overflow-x-auto border-b border-hairline px-2 py-1">
-        <IconButton icon={Scissors} label={t('split')} keys="S" disabled={!total} onClick={actions.split} />
-        <IconButton icon={Copy} label={t('copy')} keys="Ctrl+D" disabled={!selectedId} onClick={actions.copy} />
-        <IconButton icon={Trash2} label={t('remove')} keys="Delete" disabled={!selectedId} onClick={actions.remove} />
-        <IconButton icon={ArrowLeft} label={t('earlier')} disabled={!isClip} onClick={() => actions.move(-1)} />
-        <IconButton icon={ArrowRight} label={t('later')} disabled={!isClip} onClick={() => actions.move(1)} />
-        <Clock playhead={playhead} total={total} />
-        <IconButton icon={ZoomOut} label={t('zoomOut')} disabled={zoom === 0} onClick={() => setZoom(zoom - 1)} />
-        <IconButton icon={ZoomIn} label={t('zoomIn')} disabled={zoom === ZOOMS.length - 1} onClick={() => setZoom(zoom + 1)} />
-      </div>
-      <div ref={scroller} className="min-h-0 flex-1 overflow-auto overscroll-contain" onPointerDown={(event) => { if (event.target === event.currentTarget) select(null) }}>
-        <div className="relative" style={{ width: width + NAMES }}>
-          <Ruler px={px} total={total} width={width} playhead={playhead} label={t('ruler')} seek={seek}
-            onPointerDown={(event) => {
-              const ruler = event.currentTarget
-              ruler.setPointerCapture(event.pointerId)
-              seekAt(event, ruler)
-            }}
-            onPointerMove={(event) => { if (event.currentTarget.hasPointerCapture(event.pointerId)) seekAt(event, event.currentTarget) }} />
-          <Row icon={Film} name={t('clips')} height={52}>
-            {clipSpans(doc).map(({ clip, index, startMs, endMs }) => (
-              <Item key={clip.id} {...shared} id={clip.id} name={t('clip', { number: index + 1, seconds: (clip.durationMs / 1000).toFixed(1) })} startMs={startMs} durationMs={endMs - startMs} lane={0} height={50}
-                look="items-end border border-white bg-zinc-300 text-white" style={pictureOf(clip.media)}><span className="rounded bg-black/65 px-1 tabular-nums">{index + 1}</span></Item>
-            ))}
-          </Row>
-          <Row icon={Layers} name={t('overlays')} height={overlays.count * 28}>
-            {overlays.placed.map(({ item: one, lane }) => (
-              <Item key={one.id} {...shared} id={one.id} name={t(one.media.kind === 'image' ? 'photo' : one.media.kind === 'video' ? 'video' : 'color')} startMs={one.startMs} durationMs={one.durationMs} lane={lane} height={26}
-                look="bg-sky-200 text-sky-950" style={pictureOf(one.media)} />
-            ))}
-          </Row>
-          <Row icon={Type} name={t('texts')} height={texts.count * 28}>
-            {texts.placed.map(({ item: one, lane }) => (
-              <Item key={one.id} {...shared} id={one.id} name={one.text} startMs={one.startMs} durationMs={one.durationMs} lane={lane} height={26} look="bg-amber-100 text-amber-950"><span className="truncate">{one.text}</span></Item>
-            ))}
-          </Row>
-          <Row icon={Captions} name={t('captions')} height={28}>
-            {doc.captions.on && captionLines(doc).map((page) => (
-              <button key={`${page.startMs}-${page.words[0].text}`} type="button" onClick={() => { seek(page.startMs); openPanel('captions') }}
-                className={cx('absolute top-0 h-[26px] truncate rounded-md border border-white bg-emerald-100 px-1 text-left text-xs text-emerald-950', FOCUS)}
-                style={{ left: page.startMs * px, width: Math.max(4, (page.endMs - page.startMs) * px) }}>{page.words.map((word) => word.text).join(' ')}</button>
-            ))}
-          </Row>
-          <Row icon={Music} name={t('audio')} height={audio.count * 34}>
-            {audio.placed.map(({ item: one, lane }) => (
-              <Item key={one.id} {...shared} id={one.id} name={one.voice?.text || t(one.role)} startMs={one.startMs} durationMs={one.durationMs} lane={lane} height={32}
-                look={one.role === 'voice' ? 'relative bg-violet-100 text-violet-950' : 'relative bg-teal-100 text-teal-950'}><Wave item={one} file={files[one.assetId]} /><span className="relative truncate">{one.voice?.text || t(one.role)}</span></Item>
-            ))}
-          </Row>
-          <Needle playhead={playhead} px={px} />
+    <section aria-label={tl('label')} className="@container flex min-h-0 flex-col border-t border-hairline bg-white select-none">
+      <div className="flex h-11 shrink-0 items-center justify-between gap-2 overflow-x-auto border-b border-hairline px-2">
+        <div className="flex items-center gap-0.5">
+          <Tool icon={Scissors} label={t('cut')} keys="S" disabled={locked || !doc.clips.length} onClick={commands.split} />
+          <Tool icon={Copy} label={t('duplicate')} keys="Ctrl+D" disabled={locked || !selection.some((id) => id !== CAPTIONS_ID)} onClick={commands.duplicate} />
+          <Tool icon={Trash2} label={t('delete')} keys="Delete" disabled={locked || !selection.length} onClick={commands.remove} />
+          {selection.length > 1 && <span role="status" className="ml-1 rounded-full bg-accent-soft px-2 py-0.5 text-xs font-semibold whitespace-nowrap text-accent-deep">{t('selected', { count: selection.length })}</span>}
+        </div>
+        <Transport />
+        <div className="flex items-center gap-0.5">
+          <IconButton icon={Magnet} label={t('snap')} keys="N" active={snapOn} onClick={() => setSnap(!snapOn)} />
+          <IconButton icon={ZoomOut} label={tl('zoomOut')} keys="Ctrl -" disabled={pps <= ZOOM.min} onClick={() => zoomTo(pps / 1.4)} />
+          <input type="range" aria-label={t('zoom')} min={Math.log(ZOOM.min)} max={Math.log(ZOOM.max)} step={0.01} value={Math.log(pps)} onChange={(event) => zoomTo(Math.exp(Number(event.target.value)))} className={cx('w-20 accent-accent @max-[52rem]:hidden', FOCUS)} />
+          <IconButton icon={ZoomIn} label={tl('zoomIn')} keys="Ctrl +" disabled={pps >= ZOOM.max} onClick={() => zoomTo(pps * 1.4)} />
+          <button type="button" title={t('fitAll')} onClick={fit} className={cx('h-9 rounded-lg px-2 text-[13px] font-medium text-ink hover:bg-zinc-100', FOCUS)}>{t('fit')}</button>
+          <IconButton icon={Keyboard} label={t('shortcuts')} keys="?" onClick={() => setHelp(true)} className="@max-[44rem]:hidden" />
         </div>
       </div>
+
+      <div ref={scroller} className="relative min-h-0 flex-1 overflow-auto overscroll-contain">
+        <div className="relative min-h-full pb-3" style={{ width: label + width }}
+          onPointerDownCapture={() => { emptyPress.current = false }}
+          onPointerDown={() => { emptyPress.current = true }}
+          onClick={(event) => {
+            if (!emptyPress.current || event.clientX < scroller.current!.getBoundingClientRect().left + label) return
+            select(null)
+            seek(timeAt(event.clientX))
+          }}>
+          <Ruler pps={pps} width={width} label={label} total={total} playhead={playhead} name={tl('ruler')} seek={seek} scrub={scrub} />
+          <div ref={origin} aria-hidden="true" className="absolute top-0" style={{ left: label }} />
+
+          <div className="space-y-1.5 pt-2">
+            {doc.overlays.length > 0 && (
+              <Row icon={Layers} name={tl('overlays')} label={label} height={overlays.height}>
+                {overlays.placed.map(({ item, top }) => (
+                  <Item key={item.id} id={item.id} name={tl(item.media.kind === 'image' ? 'photo' : item.media.kind === 'video' ? 'video' : 'color')} startMs={item.startMs} lengthMs={item.durationMs} {...place(item.startMs, item.durationMs)} top={top} height={HEIGHT.overlays} look={TONE.overlay} gestures={gestures}>
+                    <span className="block truncate px-2.5 pt-2">{tl(item.media.kind === 'image' ? 'photo' : item.media.kind === 'video' ? 'video' : 'color')}</span>
+                  </Item>
+                ))}
+                {overlays.placed.map(({ item, top }) => selection.includes(item.id) && <Points key={item.id} startMs={item.startMs} frames={item.keyframes} px={px} top={top + HEIGHT.overlays} />)}
+              </Row>
+            )}
+            <Row icon={Type} name={tl('texts')} label={label} height={texts.height}>
+              {texts.placed.map(({ item, top }) => (
+                <Item key={item.id} id={item.id} name={t('textName', { text: item.text })} startMs={item.startMs} lengthMs={item.durationMs} {...place(item.startMs, item.durationMs)} top={top} height={HEIGHT.texts} look={TONE.text} gestures={gestures}>
+                  <span className="block truncate px-2.5 pt-[7px]">{item.text}</span>
+                </Item>
+              ))}
+              {texts.placed.map(({ item, top }) => selection.includes(item.id) && <Points key={item.id} startMs={item.startMs} frames={item.keyframes} px={px} top={top + HEIGHT.texts} />)}
+              {!doc.texts.length && <Ghost onClick={commands.newText}>{t('addText')}</Ghost>}
+            </Row>
+            <Row icon={Captions} name={tl('captions')} label={label} height={HEIGHT.captions}>
+              {pages.map((page) => {
+                const text = page.words.map((word) => word.text).join(' ')
+                const on = selection.includes(CAPTIONS_ID)
+                return (
+                  <button key={`${page.startMs}-${text}`} type="button" data-item="" aria-pressed={on} aria-label={t('subtitleName', { text })}
+                    onPointerDown={(event) => event.stopPropagation()} onContextMenu={(event) => gestures.menu(event, CAPTIONS_ID)}
+                    onClick={(event) => { event.stopPropagation(); select(CAPTIONS_ID); openPanel('captions'); seek(page.startMs + 1) }}
+                    className={cx('absolute top-0 truncate rounded-md px-1.5 text-left text-[11px] font-medium', TONE.caption, on && 'outline-2 outline-accent', FOCUS)}
+                    style={{ ...place(page.startMs, page.endMs - page.startMs), height: HEIGHT.captions }}>{text}</button>
+                )
+              })}
+              {!pages.length && <Ghost onClick={() => openPanel('captions')}>{t(doc.captions.words.length ? 'captionsOff' : 'addCaption')}</Ghost>}
+            </Row>
+            <Row icon={FilmIcon} name={tl('clips')} label={label} height={HEIGHT.clips}>
+              <Clips px={px} gestures={gestures} drag={drag} panelOpen={panel === 'transitions'} />
+            </Row>
+            <Row icon={Mic} name={tl('voice')} label={label} height={voices.height}>
+              {voices.placed.map((placed) => sound('voice', placed))}
+              {!voices.placed.length && <Ghost onClick={() => openPanel('script')}>{t('writeScript')}</Ghost>}
+            </Row>
+            <Row icon={Music} name={tl('music')} label={label} height={music.height}>
+              {music.placed.map((placed) => sound('music', placed))}
+              {!music.placed.length && <Ghost onClick={() => openPanel('music')}>{t('addMusic')}</Ghost>}
+            </Row>
+          </div>
+
+          <Needle playhead={playhead} px={px} label={label} />
+          {drag?.tip
+            ? <Marker x={label + drag.tip.ms * px} text={drag.tip.text} />
+            : drag?.guide != null && <Marker x={label + drag.guide * px} text={clock(drag.guide, true)} />}
+        </div>
+      </div>
+
+      {menu && (
+        <ContextMenu x={menu.x} y={menu.y} label={t('menu')} close={() => setMenu(null)} entries={[
+          ...(menu.id === CAPTIONS_ID ? [] : [
+            { label: t('split'), keys: 'S', disabled: locked || !cuts(playhead.get()), run: commands.split },
+            { label: t('trimBefore'), keys: 'Q', disabled: locked || !cuts(playhead.get()), run: () => commands.trim('before') },
+            { label: t('trimAfter'), keys: 'W', disabled: locked || !cuts(playhead.get()), run: () => commands.trim('after') },
+            { label: t('duplicate'), keys: 'Ctrl D', disabled: locked, run: commands.duplicate },
+          ]),
+          { label: t('delete'), keys: 'Delete', disabled: locked, run: commands.remove },
+          { label: t('undo'), keys: 'Ctrl Z', disabled: locked, run: undo },
+        ]} />
+      )}
+      {help && <ShortcutsDialog close={() => setHelp(false)} />}
     </section>
   )
 }
 
-function Item({ id, name, startMs, durationMs, lane, height, look, style, children, px, selectedId, select, move, trim }: {
-  id: string; name: string; startMs: number; durationMs: number; lane: number; height: number; look: string; style?: CSSProperties; children?: ReactNode
-  px: number; selectedId: string | null; select: (id: string) => void
-  move: (event: ReactPointerEvent, id: string) => void; trim: (event: ReactPointerEvent, id: string, edge: 'start' | 'end') => void
-}) {
-  const t = useTranslations('video.timeline')
-  const selected = id === selectedId
+function Tool({ icon: Icon, label, keys, disabled, onClick }: { icon: IconType; label: string; keys: string; disabled?: boolean; onClick: () => void }) {
   return (
-    <div className={cx('absolute rounded-md', selected && 'z-10 ring-2 ring-accent')} style={{ left: startMs * px, width: Math.max(6, durationMs * px), top: lane * (height + 2), height, touchAction: selected ? 'none' : 'pan-x' }}>
-      {/* The mark lets Space play the video while an item has the focus. */}
-      <button type="button" data-item="" aria-label={t('item', { name, start: clock(startMs, true), seconds: (durationMs / 1000).toFixed(1) })} aria-pressed={selected}
-        onPointerDown={(event) => move(event, id)} onClick={() => select(id)}
-        className={cx('flex size-full items-center overflow-hidden rounded-md px-1.5 text-left text-xs', look, FOCUS)} style={{ touchAction: 'inherit', ...style }}>{children}</button>
-      {selected && (['start', 'end'] as const).map((edge) => (
-        <span key={edge} aria-hidden="true" onPointerDown={(event) => trim(event, id, edge)}
-          className={cx('absolute inset-y-0 flex w-3 cursor-ew-resize touch-none items-center justify-center bg-accent', edge === 'start' ? '-left-1.5 rounded-l-md' : '-right-1.5 rounded-r-md')}><span className="h-3 w-0.5 rounded bg-white" /></span>
-      ))}
+    <button type="button" aria-label={label} title={`${label} (${keys})`} disabled={disabled} onClick={onClick}
+      className={cx('inline-flex h-9 min-w-9 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2 text-[13px] font-medium text-ink hover:bg-zinc-100 disabled:opacity-35', FOCUS)}>
+      <Icon size={16} aria-hidden="true" /><span className="@max-[60rem]:hidden">{label}</span>
+    </button>
+  )
+}
+
+function Transport() {
+  const { playhead, playing, total, seek, toggle } = useEditor()
+  const t = useTranslations('video.kanvas')
+  const preview = useTranslations('video.preview')
+  const ms = usePlayhead(playhead)
+  const step = (by: number) => seek(Math.max(0, Math.min(total - FRAME_MS, playhead.get() + by)))
+  return (
+    <div className="flex shrink-0 items-center gap-0.5">
+      <IconButton icon={SkipBack} label={t('toStart')} keys="Home" disabled={!total} onClick={() => seek(0)} className="@max-[44rem]:hidden" />
+      <IconButton icon={StepBack} label={t('back')} keys="←" disabled={!total} onClick={() => step(-FRAME_MS)} className="@max-[44rem]:hidden" />
+      <button type="button" aria-label={preview(playing ? 'pause' : 'play')} title={preview(playing ? 'pause' : 'play')} disabled={!total} onClick={toggle}
+        className={cx('mx-0.5 flex size-9 items-center justify-center rounded-full bg-ink text-white hover:bg-zinc-800 disabled:bg-zinc-300', FOCUS)}>
+        {playing ? <Pause size={16} fill="currentColor" aria-hidden="true" /> : <Play size={16} fill="currentColor" className="ml-0.5" aria-hidden="true" />}
+      </button>
+      <IconButton icon={StepForward} label={t('forward')} keys="→" disabled={!total} onClick={() => step(FRAME_MS)} className="@max-[44rem]:hidden" />
+      <p className="ml-1 text-xs whitespace-nowrap text-ink-muted tabular-nums"><span className="font-semibold text-ink">{clock(ms, true)}</span> / {clock(total, true)}</p>
     </div>
   )
 }
 
-/** How long the file behind an item is, so its end can't be dragged past it. */
-export function sourceLength(doc: VideoDoc, id: string, files: Readonly<Record<string, VideoMedia>>): number | undefined {
-  const media = [...doc.clips, ...doc.overlays].find((one) => one.id === id)?.media
-  const assetId = media ? (media.kind === 'video' ? media.assetId : null) : doc.audio.find((one) => one.id === id)?.assetId
-  return assetId ? files[assetId]?.durationMs || undefined : undefined
-}
-
-function Row({ icon: Icon, name, height, children }: { icon: IconType; name: string; height: number; children: ReactNode }) {
+function Row({ icon: Icon, name, label, height, children }: { icon: IconType; name: string; label: number; height: number; children: ReactNode }) {
   return (
-    <div role="group" aria-label={name} className="flex border-b border-zinc-100 py-1">
-      <div title={name} style={{ width: NAMES }} className="sticky left-0 z-20 flex shrink-0 items-center justify-center bg-white text-ink-muted"><Icon size={16} aria-hidden="true" /></div>
+    <div role="group" aria-label={name} className="flex">
+      <div title={name} style={{ width: label }} className={cx('sticky left-0 z-20 flex shrink-0 items-center gap-1.5 border-r border-hairline bg-white text-xs font-medium text-ink-muted', label > 40 ? 'pl-3' : 'justify-center')}>
+        <Icon size={14} aria-hidden="true" />{label > 40 && <span className="truncate">{name}</span>}
+      </div>
       <div className="relative flex-1" style={{ height }}>{children}</div>
     </div>
   )
 }
 
-function Ruler({ px, total, width, playhead, label, seek, ...pointer }: {
-  px: number; total: number; width: number; playhead: Playhead; label: string; seek: (ms: number) => void
-  onPointerDown: (event: ReactPointerEvent<HTMLDivElement>) => void; onPointerMove: (event: ReactPointerEvent<HTMLDivElement>) => void
+function Ghost({ onClick, children }: { onClick: () => void; children: ReactNode }) {
+  return (
+    <button type="button" onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); onClick() }}
+      className={cx('absolute inset-y-0 left-1 flex items-center gap-1.5 rounded-md border border-dashed border-zinc-300 px-3 text-xs font-medium whitespace-nowrap text-ink-muted hover:border-accent hover:text-accent-deep', FOCUS)}>
+      <Plus size={13} aria-hidden="true" />{children}
+    </button>
+  )
+}
+
+/** The main track: clips drawn up to the middle of each transition, a dot on every joint. */
+function Clips({ px, gestures, drag, panelOpen }: { px: number; gestures: Gestures; drag: DragState | null; panelOpen: boolean }) {
+  const { doc, files, openPanel } = useEditor()
+  const t = useTranslations('video.kanvas')
+  const tl = useTranslations('video.timeline')
+  const spans = clipSpans(doc)
+  const seam = (i: number) => (i <= 0 ? 0 : i >= spans.length ? spans[spans.length - 1].endMs : spans[i].startMs + spans[i].transitionMs / 2)
+  if (!spans.length) return <Ghost onClick={() => openPanel('media')}>{t('firstClip')}</Ghost>
+  const carried = drag?.reorder
+  const others = spans.filter((span) => span.clip.id !== carried?.id)
+  const dropMs = carried ? (carried.index >= others.length ? spans[spans.length - 1].endMs : seam(others[carried.index].index)) : 0
+  const carriedIndex = spans.findIndex((span) => span.clip.id === carried?.id)
+  const carriedWidth = carried ? (seam(carriedIndex + 1) - seam(carriedIndex)) * px : 0
+  return (
+    <>
+      {spans.map(({ clip, index, startMs }) => {
+        const left = seam(index) * px
+        const width = Math.max(6, (seam(index + 1) - seam(index)) * px - 2)
+        const file = clip.media.kind === 'color' ? undefined : files[clip.media.assetId]
+        const name = t('clipName', { number: index + 1 })
+        return (
+          <Item key={clip.id} id={clip.id} name={name} startMs={startMs} lengthMs={clip.durationMs} left={left + 1} width={width} top={0} height={HEIGHT.clips}
+            look="bg-zinc-700" faded={carried?.id === clip.id} gestures={gestures}>
+            <Film clip={clip} file={file} width={width} height={HEIGHT.clips} msPerPx={1 / px} />
+            <span className="absolute top-1 left-3 max-w-[calc(100%-24px)] truncate rounded bg-ink/75 px-1.5 py-0.5 leading-[14px] text-white">{name}</span>
+          </Item>
+        )
+      })}
+      {!carried && joints(doc).map((joint) => <JointDot key={joint.clipId} joint={joint} left={seam(joint.index) * px} panelOpen={panelOpen} />)}
+      {carried && (
+        <>
+          <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 z-20 rounded-md border-2 border-accent bg-accent/25 shadow-lg" style={{ left: carried.x - carriedWidth / 2, width: carriedWidth }} />
+          <span aria-hidden="true" className="pointer-events-none absolute -inset-y-1 z-20 w-[3px] -translate-x-1/2 rounded-full bg-accent" style={{ left: Math.max(2, dropMs * px) }} />
+        </>
+      )}
+      <button type="button" aria-label={t('addClipEnd')} title={t('addClipEnd')} onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); openPanel('media') }}
+        className={cx('absolute inset-y-0 flex w-10 items-center justify-center rounded-md border border-dashed border-zinc-400 bg-white text-ink-muted hover:border-accent hover:text-accent-deep', FOCUS)}
+        style={{ left: spans[spans.length - 1].endMs * px + 8 }}><Plus size={18} aria-hidden="true" />
+        <span className="sr-only">{tl('clips')}</span>
+      </button>
+    </>
+  )
+}
+
+function JointDot({ joint, left, panelOpen }: { joint: Joint; left: number; panelOpen: boolean }) {
+  const { doc, playhead, seek, pause, openPanel } = useEditor()
+  const t = useTranslations('video.kanvas')
+  // The open transitions panel works on the joint nearest to the playhead.
+  const here = nearestJoint(doc, usePlayhead(playhead))?.clipId === joint.clipId
+  const on = panelOpen && here
+  const set = joint.kind !== 'none'
+  return (
+    <button type="button" aria-pressed={on} aria-label={t(set ? 'jointSet' : 'jointNone', { number: joint.index + 1 })} title={t(set ? 'jointChange' : 'jointAdd')}
+      onPointerDown={(event) => event.stopPropagation()}
+      onClick={(event) => { event.stopPropagation(); pause(); seek(joint.atMs); openPanel('transitions') }}
+      className={cx('absolute top-1/2 z-[15] flex size-[22px] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-md border shadow-[0_1px_3px_rgb(23_24_39/0.35)] before:absolute before:-inset-[5px]', on ? 'border-accent bg-accent text-white' : 'border-white bg-white text-ink hover:text-accent-deep', FOCUS)}
+      style={{ left }}>
+      {set ? <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M1 1.5 6 6 1 10.5ZM11 1.5 6 6l5 4.5Z" fill="currentColor" /></svg> : <Plus size={13} aria-hidden="true" />}
+    </button>
+  )
+}
+
+function Ruler({ pps, width, label, total, playhead, name, seek, scrub }: {
+  pps: number; width: number; label: number; total: number; playhead: Playhead; name: string; seek: (ms: number) => void; scrub: (event: ReactPointerEvent) => void
 }) {
   const ms = usePlayhead(playhead)
-  const every = [1, 2, 5, 10, 30].find((seconds) => seconds * 1000 * px >= 44) ?? 60
+  const step = rulerStep(pps)
   const keys = (event: KeyboardEvent) => {
     const to = { ArrowLeft: ms - 1000, ArrowRight: ms + 1000, Home: 0, End: total }[event.key]
     if (to === undefined) return
     event.preventDefault()
-    event.stopPropagation()
     seek(Math.max(0, Math.min(total, to)))
   }
   return (
-    <div className="sticky top-0 z-30 flex border-b border-hairline bg-white">
-      <div className="sticky left-0 z-10 shrink-0 bg-white" style={{ width: NAMES }} />
-      <div role="slider" tabIndex={0} aria-label={label} aria-valuemin={0} aria-valuemax={Math.round(total / 1000)} aria-valuenow={Math.round(ms / 1000)} aria-valuetext={clock(ms, true)} onKeyDown={keys} {...pointer}
-        className={cx('relative h-7 cursor-pointer touch-none', FOCUS)} style={{ width }}>
-        {Array.from({ length: Math.floor(width / px / 1000 / every) + 1 }, (_, i) => i * every).map((second) => (
-          <span key={second} className="absolute bottom-0 border-l border-zinc-300 pl-1 text-[11px] leading-5 text-ink-muted tabular-nums" style={{ left: second * 1000 * px }}>{clock(second * 1000)}</span>
+    <div className="sticky top-0 z-30 flex h-6 bg-white">
+      <div className="sticky left-0 z-10 shrink-0 border-r border-hairline bg-white" style={{ width: label }} />
+      <div role="slider" tabIndex={0} aria-label={name} aria-valuemin={0} aria-valuemax={Math.round(total / 1000)} aria-valuenow={Math.round(ms / 1000)} aria-valuetext={clock(ms, true)}
+        onKeyDown={keys} onPointerDown={scrub} onClick={(event) => event.stopPropagation()}
+        className={cx('relative flex-1 cursor-pointer touch-none border-b border-hairline text-[10px] text-ink-muted tabular-nums', FOCUS)}>
+        {Array.from({ length: Math.floor(width / (step * pps)) + 1 }, (_, i) => i * step).filter((second) => second * 1000 <= VIDEO_MAX_MS).map((second) => (
+          <span key={second} className="absolute inset-y-0 border-l border-zinc-300 pl-1 leading-6" style={{ left: second * pps }}>{clock(second * 1000, step < 1)}</span>
         ))}
+        <span aria-hidden="true" className="absolute top-0 block h-6 w-4 -translate-x-1/2 cursor-ew-resize" style={{ left: (ms * pps) / 1000 }}>
+          <svg width="16" height="24" viewBox="0 0 16 24"><path d="M2 5a3 3 0 0 1 3-3h6a3 3 0 0 1 3 3v9l-6 7-6-7Z" fill="#171827" /></svg>
+        </span>
       </div>
     </div>
   )
 }
 
-function Needle({ playhead, px }: { playhead: Playhead; px: number }) {
-  return <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 z-30 w-0.5 bg-red-600" style={{ left: NAMES - 1, transform: `translateX(${usePlayhead(playhead) * px}px)` }} />
+function Needle({ playhead, px, label }: { playhead: Playhead; px: number; label: number }) {
+  return <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 z-[18] -ml-px w-0.5 bg-ink" style={{ left: label, transform: `translateX(${usePlayhead(playhead) * px}px)` }} />
 }
 
-function Clock({ playhead, total }: { playhead: Playhead; total: number }) {
-  return <span className="mx-auto shrink-0 px-2 text-xs text-ink tabular-nums">{clock(usePlayhead(playhead), true)} / {clock(total, true)}</span>
-}
-
-function Wave({ item, file }: { item: AudioItem; file: VideoMedia | undefined }) {
-  if (!file?.waveform.length || !file.durationMs) return null
-  const perMs = file.waveform.length / file.durationMs
-  const part = file.waveform.slice(Math.floor(item.trimStartMs * perMs), Math.ceil((item.trimStartMs + item.durationMs) * perMs))
-  // At most 300 bars: wider ones add nothing to see.
-  const step = Math.max(1, Math.ceil(part.length / 300))
-  const bars = Array.from({ length: Math.ceil(part.length / step) }, (_, i) => Math.max(...part.slice(i * step, (i + 1) * step)))
+/** A line at a time, named: what an edge sticks to, or where a trimmed edge is now. */
+function Marker({ x, text }: { x: number; text: string }) {
   return (
-    <svg aria-hidden="true" viewBox={`0 0 ${bars.length} 100`} preserveAspectRatio="none" className="absolute inset-0 size-full text-current opacity-25">
-      <path fill="currentColor" d={bars.map((bar, i) => `M${i} ${50 - bar / 2}h.7v${Math.max(2, bar)}h-.7z`).join('')} />
-    </svg>
+    <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 z-[19] w-0.5 -translate-x-1/2 bg-accent" style={{ left: x }}>
+      <span className="sticky top-7 ml-1.5 inline-block rounded bg-accent px-1.5 py-0.5 text-[10px] font-semibold whitespace-nowrap text-white tabular-nums">{text}</span>
+    </div>
   )
 }

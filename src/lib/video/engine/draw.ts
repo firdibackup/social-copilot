@@ -15,6 +15,28 @@ import { drawTransition } from './transitions'
 const MOTION_ZOOM = 0.15
 const PAN = 0.12
 
+/** Widest canvas a blurred clip is made on. A fixed size, so the preview and the render blur alike. */
+const BLUR_WIDE = 540
+const BLUR_NARROW = 135
+/** Blur radius at `blur: 100`, as a fraction of the canvas width. */
+const BLUR_MOST = 0.04
+
+/** A colour, or a gradient between two that turns and slides slowly with the time of the video. */
+function colorFill(ctx: CanvasRenderingContext2D, media: Extract<Media, { kind: 'color' }>, atMs: number, x: number, y: number, width: number, height: number) {
+  if (!media.to) return media.color
+  const angle = Math.PI * (0.35 + 0.15 * Math.sin(atMs / 3800))
+  const reach = (Math.abs(Math.cos(angle)) * width + Math.abs(Math.sin(angle)) * height) / 2
+  const slide = 0.18 * Math.sin(atMs / 2700) * reach
+  const dx = Math.cos(angle)
+  const dy = Math.sin(angle)
+  const cx = x + width / 2 + dx * slide
+  const cy = y + height / 2 + dy * slide
+  const gradient = ctx.createLinearGradient(cx - dx * reach, cy - dy * reach, cx + dx * reach, cy + dy * reach)
+  gradient.addColorStop(0, media.color)
+  gradient.addColorStop(1, media.to)
+  return gradient
+}
+
 const pictureOf = (sources: Sources, media: Media, localMs: number): Picture | null =>
   media.kind === 'image' ? sources.picture(media.assetId, null)
     : media.kind === 'video' ? sources.picture(media.assetId, sourceTimeMs(media, localMs))
@@ -94,13 +116,42 @@ function drawClip(ctx: CanvasRenderingContext2D, doc: VideoDoc, span: ClipSpan, 
   ctx.fillStyle = doc.background
   ctx.fillRect(0, 0, W, H)
   if (clip.media.kind === 'color') {
-    ctx.fillStyle = clip.media.color
+    ctx.fillStyle = colorFill(ctx, clip.media, atMs, 0, 0, W, H)
     ctx.fillRect(0, 0, W, H)
     return
   }
   const picture = pictureOf(sources, clip.media, localMs)
   if (!picture) return
+  if (clip.look.blur) drawSoft(ctx, doc, clip, picture, localMs, sources, W, H)
+  else drawPicture(ctx, clip, picture, localMs, sources, W, H)
+}
 
+/**
+ * A blurred clip is drawn small, blurred there and drawn back large: cheap enough for the preview. The sharp small
+ * copy lies underneath, so the blur does not fade out towards the edges.
+ */
+function drawSoft(ctx: CanvasRenderingContext2D, doc: VideoDoc, clip: Clip, picture: Picture, localMs: number, sources: Sources, W: number, H: number) {
+  const blur = clamp(clip.look.blur ?? 0, 0, 100)
+  const canFilter = supportsFilter(ctx)
+  const wide = clamp(1 / (blur * BLUR_MOST / 100) * 4, BLUR_NARROW, BLUR_WIDE) / (canFilter ? 1 : 4)
+  const small = sources.scratch('soft:sharp', wide, wide * H / W)
+  small.ctx.save()
+  small.ctx.fillStyle = doc.background
+  small.ctx.fillRect(0, 0, small.width, small.height)
+  drawPicture(small.ctx, clip, picture, localMs, sources, small.width, small.height)
+  small.ctx.restore()
+  ctx.drawImage(small.canvas, 0, 0, W, H)
+  if (!canFilter) return
+  const soft = sources.scratch('soft:blurred', small.width, small.height)
+  soft.ctx.save()
+  soft.ctx.clearRect(0, 0, soft.width, soft.height)
+  soft.ctx.filter = `blur(${(blur / 100 * BLUR_MOST * small.width).toFixed(2)}px)`
+  soft.ctx.drawImage(small.canvas, 0, 0)
+  soft.ctx.restore()
+  ctx.drawImage(soft.canvas, 0, 0, W, H)
+}
+
+function drawPicture(ctx: CanvasRenderingContext2D, clip: Clip, picture: Picture, localMs: number, sources: Sources, W: number, H: number) {
   const { from, to } = motionSpanOf(clip)
   const t = lerp(from, to, localMs / clip.durationMs)
   const motion = clip.motion
@@ -152,7 +203,7 @@ function drawOverlay(ctx: CanvasRenderingContext2D, item: Overlay, atMs: number,
     ctx.clip()
   }
   if (item.media.kind === 'color') {
-    ctx.fillStyle = item.media.color
+    ctx.fillStyle = colorFill(ctx, item.media, atMs, -width / 2, -height / 2, width, height)
     ctx.fillRect(-width / 2, -height / 2, width, height)
   } else {
     const picture = pictureOf(sources, item.media, localMs)

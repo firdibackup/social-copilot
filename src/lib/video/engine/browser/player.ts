@@ -1,12 +1,14 @@
 /**
  * The preview player. It draws with the same `drawFrame` as the server, on the same 30 fps grid. Sound comes from
  * WebAudio (voice, music, effects) and from the video elements (their own sound), with the levels of `../audio`.
- * The WebAudio clock leads; videos are nudged to follow it. `destroy()` lets go of everything.
+ * The WebAudio clock leads; videos are nudged to follow it. All sound goes through one master level set to the
+ * render's loudness. `destroy()` lets go of everything.
  */
 import { VIDEO_FPS, VIDEO_SIZES, type Media, type VideoDoc } from '../../doc'
 import { clamp } from '../anim'
-import { audioSegments, gainAt, gainCurve, speechSpans, type AudioSegment, type Span } from '../audio'
+import { audioSegments, gainAt, gainCurve, MONO_LEVEL, speechSpans, type AudioSegment, type Span } from '../audio'
 import { drawFrame } from '../draw'
+import { integratedLoudness, loudnessGain, mixDecoded, peakCurve } from '../loudness'
 import { scratchPool, type DrawSources } from '../sources'
 import { clipSpans, projectDurationMs, sourceTimeMs, videoNeeds } from '../time'
 import { loadDocFontsInBrowser } from './fonts'
@@ -39,6 +41,8 @@ const PRELOAD_MS = 3000
 const JUMP_SECONDS = 0.8
 const NUDGE_SECONDS = 0.06
 const WAIT_MS = 8000
+/** How long after the last change to the sound its loudness is measured again. */
+const LEVEL_AFTER_MS = 300
 
 interface VideoSlot { element: HTMLVideoElement; assetId: string; url: string }
 interface ImageSlot { element: HTMLImageElement; url: string; ready: Promise<void> }
@@ -88,6 +92,12 @@ export class VideoPlayer {
   private sources: DrawSources
   private audio: AudioContext | null = null
   private nodes: AudioScheduledSourceNode[] = []
+  private master: GainNode | null = null
+  /** A video element's sound, taken into WebAudio so it can be levelled with the rest. */
+  private taps = new WeakMap<HTMLVideoElement, { source: MediaElementAudioSourceNode; gain: GainNode }>()
+  private level = 1
+  private levelKey = ''
+  private levelTimer: ReturnType<typeof setTimeout> | undefined
   private ms = 0
   private startedAt = 0
   private startedMs = 0
@@ -145,7 +155,12 @@ export class VideoPlayer {
   /** Call from a click, or the browser may refuse to make sound. */
   play(): Promise<void> {
     this.wanted = true
-    this.audio ??= new AudioContext()
+    if (!this.audio) {
+      this.audio = new AudioContext()
+      this.master = new GainNode(this.audio, { gain: this.level })
+      const limiter = new WaveShaperNode(this.audio, { curve: peakCurve() })
+      this.master.connect(limiter).connect(this.audio.destination)
+    }
     void this.audio.resume()
     return this.start(this.ms >= this.durationMs - 1000 / VIDEO_FPS ? 0 : this.ms)
   }
@@ -165,6 +180,7 @@ export class VideoPlayer {
 
   destroy(): void {
     this.dead = true
+    clearTimeout(this.levelTimer)
     this.pause()
     for (const id of [...this.videos.keys()]) this.drop(id)
     for (const { element } of this.images.values()) element.src = ''
@@ -175,6 +191,29 @@ export class VideoPlayer {
     this.pool.clear()
     void this.audio?.close()
     this.audio = null
+    this.master = null
+  }
+
+  /** How much the whole soundtrack is turned up or down to reach the render's loudness. */
+  get soundLevel() { return this.level }
+
+  /** Measures the soundtrack as the render would mix it, once the changes settle. */
+  private measure(): void {
+    const key = JSON.stringify([this.segments, this.speech, this.durationMs, this.segments.map((segment) => this.assets[segment.assetId]?.url)])
+    if (key === this.levelKey) return
+    this.levelKey = key
+    clearTimeout(this.levelTimer)
+    this.levelTimer = setTimeout(async () => {
+      const ids = [...new Set(this.segments.map((segment) => segment.assetId))]
+      const buffers = new Map(await Promise.all(ids.map(async (id) => [id, await this.buffer(id)] as const)))
+      if (this.dead || key !== this.levelKey) return
+      const mix = mixDecoded(this.segments, this.speech, (id) => {
+        const buffer = buffers.get(id)
+        return buffer ? Array.from({ length: buffer.numberOfChannels }, (_, i) => buffer.getChannelData(i)) : null
+      }, this.durationMs)
+      this.level = loudnessGain(integratedLoudness(mix))
+      if (this.master) this.master.gain.value = this.level
+    }, LEVEL_AFTER_MS)
   }
 
   private setState(state: PlayerState): void {
@@ -215,7 +254,7 @@ export class VideoPlayer {
     for (const [id, slot] of this.images) if (!used.has(id)) { slot.element.src = ''; this.images.delete(id) }
     const items = new Map(videoItems(this.doc).map((item) => [item.id, item.media.assetId]))
     for (const [id, slot] of this.videos) if (items.get(id) !== slot.assetId || this.assets[slot.assetId]?.url !== slot.url) this.drop(id)
-    for (const segment of this.segments) if (segment.role !== 'clip') void this.buffer(segment.assetId)
+    this.measure()
   }
 
   /** Something arrived (a font, a picture): paint the current frame again. */
@@ -234,7 +273,13 @@ export class VideoPlayer {
         .then((response) => { if (!response.ok) throw new Error(`HTTP ${response.status}`); return response.arrayBuffer() })
         // An offline context decodes without asking for permission to play.
         .then((data) => new OfflineAudioContext(2, 1, 48_000).decodeAudioData(data))
-        .catch(() => { this.buffers.delete(assetId); this.options.onError?.(assetId, 'audio'); return null })
+        .catch(() => {
+          // A video without a sound track can't be decoded and is simply quiet.
+          if (this.assets[assetId]?.kind === 'video') return null
+          this.buffers.delete(assetId)
+          this.options.onError?.(assetId, 'audio')
+          return null
+        })
       this.buffers.set(assetId, pending)
     }
     return pending.then((buffer) => { this.decoded.set(assetId, buffer); return buffer })
@@ -259,6 +304,9 @@ export class VideoPlayer {
     const slot = this.videos.get(id)
     if (!slot) return
     slot.element.pause()
+    const tap = this.taps.get(slot.element)
+    tap?.source.disconnect()
+    tap?.gain.disconnect()
     slot.element.removeAttribute('src')
     slot.element.load()
     this.videos.delete(id)
@@ -345,11 +393,12 @@ export class VideoPlayer {
       const offset = (segment.trimStartMs + skipped) / 1000
       if (offset >= buffer.duration) continue
       const source = new AudioBufferSourceNode(audio, { buffer })
-      const gain = new GainNode(audio, { gain: gainAt(segment, this.speech, Math.max(fromMs, segment.startMs)) })
+      const mono = buffer.numberOfChannels === 1 ? MONO_LEVEL : 1
+      const gain = new GainNode(audio, { gain: gainAt(segment, this.speech, Math.max(fromMs, segment.startMs)) * mono })
       for (const point of gainCurve(segment, this.speech)) {
-        if (point.atMs >= fromMs) gain.gain.linearRampToValueAtTime(point.gain, when(point.atMs))
+        if (point.atMs >= fromMs) gain.gain.linearRampToValueAtTime(point.gain * mono, when(point.atMs))
       }
-      source.connect(gain).connect(audio.destination)
+      source.connect(gain).connect(this.master!)
       source.start(when(segment.startMs), offset, (segment.durationMs - skipped) / 1000)
       this.nodes.push(source)
     }
@@ -379,9 +428,9 @@ export class VideoPlayer {
     if (!ready) return false
     for (const { item, element } of on) {
       const segment = this.segments.find((entry) => entry.id === item.id && entry.role === 'clip')
-      const volume = segment ? clamp(gainAt(segment, this.speech, ms), 0, 1) : 0
+      const volume = segment ? gainAt(segment, this.speech, ms) : 0
       element.muted = volume === 0
-      element.volume = volume
+      if (volume > 0) this.setVolume(element, item.media.assetId, volume)
       const target = sourceTimeMs(item.media, ms - item.startMs) / 1000
       // Past the end of the file its last frame stays.
       if (Number.isFinite(element.duration) && target >= element.duration - 0.05) { element.pause(); continue }
@@ -395,6 +444,19 @@ export class VideoPlayer {
       }
     }
     return true
+  }
+
+  private setVolume(element: HTMLVideoElement, assetId: string, volume: number): void {
+    if (!this.audio || !this.master) return
+    let tap = this.taps.get(element)
+    if (!tap) {
+      const source = new MediaElementAudioSourceNode(this.audio, { mediaElement: element })
+      const gain = new GainNode(this.audio)
+      source.connect(gain).connect(this.master)
+      tap = { source, gain }
+      this.taps.set(element, tap)
+    }
+    tap.gain.gain.value = volume * (this.decoded.get(assetId)?.numberOfChannels === 1 ? MONO_LEVEL : 1)
   }
 
   private tick = (): void => {

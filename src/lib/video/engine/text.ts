@@ -23,7 +23,7 @@ export interface Face {
   spacing: number
 }
 
-export function faceOf(style: TextStyle, sizePx: number, sources: Sources): Face {
+export function faceOf(style: TextStyle, sizePx: number, sources: Pick<Sources, 'fontFamily'>): Face {
   const { name, weight } = resolveFont(style.font, style.weight)
   return { font: `${weight} ${sizePx}px ${sources.fontFamily(name)}`, size: sizePx, spacing: style.letterSpacing * sizePx }
 }
