@@ -20,6 +20,7 @@ import type { MediaHit, ReelScene } from './options'
 import { prepareFile } from './prepare'
 import { fillSpeed, type ReelVisual } from './reel-doc'
 import { buildReelPickMessages, type PickCandidate } from './reel-prompt'
+import type { ReelScript } from './reel-script'
 
 /** Two pictures by AI at most (owner, 27 Dec 2026): a news reel shows real things. */
 const AI_IMAGES_MAX = 2
@@ -82,8 +83,10 @@ async function findCandidates(
         seen.add(hit.key); mine.push(hit); max--
       }
     }
-    for (const query of scene.queries) take(await search(query, 'video'), 2)
-    for (const query of scene.queries) take(await search(query, 'image'), 3)
+    // A card and an AI picture are the script's own choice: nothing to look for.
+    const queries = scene.picture === 'kartu_teks' || scene.picture === 'gambar_ai' ? [] : scene.queries
+    for (const query of queries) take(await search(query, 'video'), 2)
+    for (const query of queries) take(await search(query, 'image'), 3)
     perScene.push(mine)
     onProgress(perScene.length / scenes.length)
   }
@@ -102,7 +105,7 @@ async function findCandidates(
  * pictures, and nothing (a colour card) when none fits. One picture that fails never costs the reel.
  */
 export async function findReelVisuals(
-  context: JobContext, story: BoostStory, scenes: readonly ReelScene[], spansMs: readonly number[], photo: NewsPhoto | null,
+  context: JobContext, story: BoostStory, { scenes, sensitive }: Pick<ReelScript, 'scenes' | 'sensitive'>, spansMs: readonly number[], photo: NewsPhoto | null,
   onProgress: (fraction: number) => void,
 ): Promise<ReelVisual[][]> {
   const { scope, dir, signal, job } = context
@@ -146,10 +149,12 @@ export async function findReelVisuals(
 
   const visuals: ReelVisual[][] = []
   let drawn = 0
+  // The scenes the script wants drawn keep their share of the two.
+  let promised = Math.min(AI_IMAGES_MAX, scenes.filter((scene) => scene.picture === 'gambar_ai').length)
   for (const [scene, span] of spansMs.entries()) {
     const mine: ReelVisual[] = []
     const wanted = span > 5200 ? 2 : 1
-    for (const index of picks[scene]) {
+    for (const index of scenes[scene].picture === 'kartu_teks' ? [] : picks[scene]) {
       if (mine.length >= wanted) break
       const made = await make(shown[index]).catch((error: unknown) => {
         signal.throwIfAborted()
@@ -161,7 +166,11 @@ export async function findReelVisuals(
     }
     // One film that only fills half of a long scene would run out: it needs its own length then.
     if (mine.length === 1 && mine[0].kind === 'video' && fillSpeed(mine[0].durationMs, span + 500) === null) mine.pop()
-    if (!mine.length && drawn < AI_IMAGES_MAX) {
+    const { picture } = scenes[scene]
+    if (picture === 'gambar_ai' && promised) promised--
+    // The end goes back to the picture the reel opened with.
+    if (!mine.length && scene === spansMs.length - 1 && visuals[0]?.[0]?.kind === 'image') mine.push(visuals[0][0])
+    if (!mine.length && !sensitive && picture !== 'kartu_teks' && drawn + promised < AI_IMAGES_MAX) {
       drawn++
       const { onScreen, voice, scene: idea } = scenes[scene]
       const prompt = boostIllustrationPrompt(story.title, { title: onScreen, body: voice }, { scene: idea, shape: 'tall' })

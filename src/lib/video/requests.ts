@@ -19,6 +19,7 @@ import { providerFile, providerReady } from './media-search'
 import { isVoice, MIN_RENDER_MS, REEL_UNITS, VOICE_TEXT_MAX, type MediaHit } from './options'
 import { loadVideoProject } from './projects'
 import { saveReelPost } from './reel-post'
+import { repairSpoken } from './spoken'
 import { docDurationMs } from './timeline'
 
 /** What the browser asks for, checked, then handed to the queue. The routes under /api/video call these. */
@@ -75,7 +76,7 @@ export async function requestImport(scope: AccountScope, body: Record<string, un
 }
 
 export async function requestVoice(scope: AccountScope, body: Record<string, unknown>): Promise<string> {
-  const line = text(body.text, VOICE_TEXT_MAX)
+  const line = repairSpoken(text(body.text, VOICE_TEXT_MAX))
   if (!line || !isVoice(body.voice)) throw new VideoError('voice', 'permintaan')
   if (!(await hasStorageRoom(scope.userId))) throw new VideoError('storage')
   const payload: VoicePayload = { text: line, voice: body.voice, ratePct: whole(body.ratePct ?? 0, -50, 50) }

@@ -119,5 +119,12 @@ export interface AudioItem {
   /** Music steps down while a voice speaks. */
   duck: boolean
   /** Set on a generated voice, so it can be made again from an edited line. */
-  voice: { name: string; text: string; ratePct: number; clipId: string | null } | null
+  voice: {
+    name: string
+    text: string
+    /** `text` with {shown|spoken} markers, when the voice was given another reading ("Rp2 juta" / "dua juta rupiah"). */
+    say?: string
+    ratePct: number
+    clipId: string | null
+  } | null
 }

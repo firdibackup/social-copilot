@@ -12,8 +12,9 @@ import { TEMPLATE_CAPTION_MAX } from '../template-fill-ai'
 import { answered, VideoError } from './error'
 import type { JobContext } from './job-runner'
 import { updateVideoJob } from './jobs'
-import { REEL_UNITS, type VoiceName } from './options'
+import { REEL_UNITS, VOICES, type VoiceName } from './options'
 import { buildReelDoc, sceneSpans } from './reel-doc'
+import { reelSourceLabel } from './reel-prompt'
 import { writeReelScript } from './reel-script'
 import { findReelVisuals } from './reel-visuals'
 import { docAssetIds } from './timeline'
@@ -37,14 +38,14 @@ export async function makeReel(context: JobContext, { trendId, language, voice }
   await runLogged(scope.userId, 'content', input, async () => {
     report('writing', 8)
     const [brand, settings] = await Promise.all([loadAccountBrandContext(scope.userId, scope.accountId), getAppSettings()])
-    const script = await writeReelScript(story, brand, language, signal).catch((error: unknown) => {
+    const script = await writeReelScript(story, brand, language, VOICES.find((one) => one.name === voice)!.label, signal).catch((error: unknown) => {
       throw error instanceof AiOutputError ? new VideoError('script', error.snippet) : error
     })
     await check()
     const spoken: SpokenLine[] = []
     for (const [index, scene] of script.scenes.entries()) {
       report('voice', 25 + 15 * index / script.scenes.length)
-      spoken.push(await speak(scope, { text: scene.voice, voice, ratePct: RATE_PCT }, dir, signal))
+      spoken.push(await speak(scope, { text: scene.say, voice, ratePct: RATE_PCT }, dir, signal))
     }
     await check()
     report('visuals', 40)
@@ -55,12 +56,12 @@ export async function makeReel(context: JobContext, { trendId, language, voice }
         return null
       }) : null
     const spans = sceneSpans(spoken.map((line) => ({ voice: line })))
-    const visuals = await findReelVisuals(context, story, script.scenes, spans, photo && { bytes: photo, label: source.photo!.label, pageUrl: story.url },
+    const visuals = await findReelVisuals(context, story, script, spans, photo && { bytes: photo, label: source.photo!.label, pageUrl: story.url },
       (done) => report('visuals', 40 + done * 53))
     report('assembling', 95)
     const doc = parseVideoDoc(buildReelDoc(
-      script.scenes.map((scene, index) => ({ text: scene.voice, onScreen: scene.onScreen, voice: spoken[index], visuals: visuals[index] })),
-      { voiceName: voice, ratePct: RATE_PCT, calm: script.sensitive, source: `${locale === 'en' ? 'Source' : 'Sumber'}: ${story.source}` },
+      script.scenes.map((scene, index) => ({ scene, voice: spoken[index], visuals: visuals[index] })),
+      { voiceName: voice, ratePct: RATE_PCT, calm: script.sensitive, source: reelSourceLabel(story, language) },
     ))
     const credits = [...new Set(doc.clips.filter((item) => item.credit && item.sourceUrl && item.sourceUrl !== story.url).map((item) => `${item.credit} ${item.sourceUrl}`))].join('\n')
     const caption = credits ? `${clip(script.caption, TEMPLATE_CAPTION_MAX - Math.min(credits.length, 1000) - 2)}\n\n${credits.slice(0, 1000)}` : script.caption

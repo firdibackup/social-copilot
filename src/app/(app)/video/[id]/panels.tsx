@@ -82,10 +82,12 @@ export function CaptionPanel({ doc, edit, seek, locale }: { doc: VideoDoc; edit:
   )
 }
 
-interface Said { text: string; voice: VoiceName; ratePct: number }
+/** `say`: the line's own reading, as long as its words stay the same (see spoken.ts). */
+interface Said { text: string; say?: string; voice: VoiceName; ratePct: number }
+const withSay = ({ say }: Said) => say ? { say } : {}
 /** Has a line spoken; the file is ready to play when this returns. */
 async function speak(said: Said): Promise<{ spoken: SpokenPart; file: VideoMedia }> {
-  const { jobId } = await videoApi<{ jobId: string }>('voice', { method: 'POST', body: said })
+  const { jobId } = await videoApi<{ jobId: string }>('voice', { method: 'POST', body: { ...said, text: said.say ?? said.text } })
   const spoken = (await followJob(jobId)).result as SpokenPart
   return { spoken, file: await followMedia(spoken.assetId) }
 }
@@ -126,11 +128,11 @@ function VoiceLine({ line, number, files, addFiles, edit, select }: { line: Audi
     <div className="space-y-2 rounded-lg border border-hairline p-3">
       <button type="button" onClick={() => select(line.id)} className={cx('text-xs font-semibold text-accent-deep underline', FOCUS)}>{number}. {clock(line.startMs, true)}</button>
       {/* A line spoken again, or undone, starts the form anew. */}
-      <SpeechForm key={line.assetId} label={t('again')} start={{ text: voice?.text ?? '', voice: VOICES.find((one) => one.name === voice?.name)?.name ?? VOICES[0].name, ratePct: voice?.ratePct ?? 0 }} make={async (said) => {
+      <SpeechForm key={line.assetId} label={t('again')} start={{ text: voice?.text ?? '', say: voice?.say, voice: VOICES.find((one) => one.name === voice?.name)?.name ?? VOICES[0].name, ratePct: voice?.ratePct ?? 0 }} make={async (said) => {
         const { spoken, file } = await speak(said)
         addFiles([file])
         const lengths = Object.fromEntries(Object.values(files).map((one) => [one.id, one.durationMs]))
-        edit((now) => replaceVoice(now, line.id, spoken, { text: said.text, name: said.voice, ratePct: said.ratePct }, lengths))
+        edit((now) => replaceVoice(now, line.id, spoken, { text: said.text, ...withSay(said), name: said.voice, ratePct: said.ratePct }, lengths))
       }} />
     </div>
   )
@@ -147,7 +149,8 @@ function SpeechForm({ label, start, make, clear }: { label: string; start: Said;
     setBusy(true)
     setError(null)
     try {
-      await make({ ...said, text: said.text.trim() })
+      const text = said.text.trim()
+      await make({ ...said, text, say: text === start.text ? start.say : undefined })
       if (clear) setSaid((before) => ({ ...before, text: '' }))
     } catch (cause) {
       setError(errorCode(cause))

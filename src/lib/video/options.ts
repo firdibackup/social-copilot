@@ -1,4 +1,4 @@
-import type { VideoDoc } from './doc'
+import type { Motion, Transition, VideoDoc } from './doc'
 
 /** What the browser and the server share about projects, files and jobs. No server code here. */
 
@@ -110,8 +110,24 @@ export interface VideoProjectDetail {
   media: VideoMedia[]
 }
 
+/** What the script asks a scene to show: the story's own photo, free footage, an AI picture, or a card with its words. */
+export const REEL_PICTURES = ['foto_artikel', 'commons_foto', 'commons_video', 'stok', 'gambar_ai', 'kartu_teks'] as const
+export type ReelPicture = (typeof REEL_PICTURES)[number]
+
 /** One scene of a reel's script: what is said, what is shown on screen, and what to look for. */
-export interface ReelScene { id: string; voice: string; onScreen: string; queries: string[]; scene: string }
+export interface ReelScene {
+  id: string
+  /** As the subtitles show it. */
+  voice: string
+  /** The same line with its {shown|spoken} markers, see spoken.ts. */
+  say: string
+  onScreen: string
+  queries: string[]
+  scene: string
+  picture: ReelPicture
+  motion: Motion
+  transition: Transition
+}
 
 export interface MediaHit {
   /** Unique in one answer. */

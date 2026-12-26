@@ -74,7 +74,7 @@ function shiftFrom(doc: VideoDoc, fromMs: number, byMs: number): VideoDoc {
  * The line `id` spoken again. What follows it moves by the difference, and the clip under its end grows or shrinks
  * so the scene still lasts as long as its voice. `lengths` are the source lengths of the video files.
  */
-export function replaceVoice(doc: VideoDoc, id: string, spoken: SpokenPart, voice: { text: string; name: string; ratePct: number }, lengths: Readonly<Record<string, number>> = {}): VideoDoc {
+export function replaceVoice(doc: VideoDoc, id: string, spoken: SpokenPart, voice: Omit<NonNullable<AudioItem['voice']>, 'clipId'>, lengths: Readonly<Record<string, number>> = {}): VideoDoc {
   const line = doc.audio.find((item) => item.id === id)
   if (!line) return doc
   const end = line.startMs + line.durationMs

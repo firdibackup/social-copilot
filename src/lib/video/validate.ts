@@ -237,6 +237,7 @@ function audio(value: unknown, path: string): AudioItem {
     voice: voice && {
       name: text(voice.name, 60, `${path}.voice.name`),
       text: text(voice.text, 1000, `${path}.voice.text`),
+      ...(voice.say == null ? {} : { say: text(voice.say, 2000, `${path}.voice.say`) }),
       ratePct: Math.round(number(voice.ratePct, -50, 100, `${path}.voice.ratePct`)),
       clipId: voice.clipId == null ? null : itemId(voice.clipId, `${path}.voice.clipId`),
     },
