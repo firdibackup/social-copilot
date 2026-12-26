@@ -11,7 +11,7 @@ import type { RenderInput, RenderVideo } from '../../render'
 import { drawFrame } from '../draw'
 import { frameCount, frameTimeMs, projectDurationMs } from '../time'
 import { loadDocFonts } from './fonts'
-import { ffmpegPath, MediaError, output } from './media'
+import { ffmpegPath, MediaError, output, queueArgs } from './media'
 import { mixAudio } from './mix'
 import { serverSources } from './sources'
 
@@ -19,7 +19,7 @@ import { serverSources } from './sources'
 export const MIN_VIDEO_MS = 3000
 const PROGRESS_MS = 300
 
-export function encodeArgs(size: { width: number; height: number }, audio: string, outPath: string, threads: string): string[] {
+export function encodeArgs(size: { width: number; height: number }, audio: string, outPath: string, threads: string, queue: string[] = []): string[] {
   return [
     '-hide_banner', '-v', 'error', '-y',
     '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${size.width}x${size.height}`, '-r', String(VIDEO_FPS), '-i', 'pipe:0',
@@ -27,10 +27,12 @@ export function encodeArgs(size: { width: number; height: number }, audio: strin
     '-map', '0:v:0', '-map', '1:a:0',
     '-vf', 'scale=in_range=full:out_color_matrix=bt709:out_range=tv,format=yuv420p,setparams=colorspace=bt709:color_primaries=bt709:color_trc=bt709:range=tv',
     '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '21', '-maxrate', '8M', '-bufsize', '16M', '-profile:v', 'high', '-g', String(VIDEO_FPS * 2),
-    '-threads', threads,
+    // Half x264's usual look-ahead: about 40 MB less for a picture that measures the same.
+    '-x264-params', 'rc-lookahead=5', '-threads', threads,
     '-c:a', 'aac', '-b:a', '128k', '-ar', '48000', '-ac', '2',
     // Reels wants the index first and no edit lists.
     '-movflags', '+faststart+negative_cts_offsets', '-use_editlist', '0',
+    ...queue,
     '-f', 'mp4', output(outPath),
   ]
 }
@@ -57,7 +59,12 @@ async function render({ doc, files, workDir, outPath, coverPath, coverAtMs, ffmp
   const stage = await serverSources(doc, files, size, options)
   const canvas = createCanvas(size.width, size.height)
   const ctx = canvas.getContext('2d') as unknown as CanvasRenderingContext2D
-  const encoder = spawn(ffmpeg || ffmpegPath(), encodeArgs(size, audio, outPath, process.env.VIDEO_ENCODE_THREADS || '2'), { stdio: ['pipe', 'ignore', 'pipe'] })
+  const command = ffmpeg || ffmpegPath()
+  const encoder = spawn(command, encodeArgs(size, audio, outPath, process.env.VIDEO_ENCODE_THREADS || '2', await queueArgs(command)), {
+    stdio: ['pipe', 'ignore', 'pipe'],
+    // glibc keeps one heap per thread by default; two are enough here and hold about 40 MB less.
+    env: { ...process.env, MALLOC_ARENA_MAX: process.env.MALLOC_ARENA_MAX || '2' },
+  })
   let stderr = ''
   let exit: number | string | null = null
   encoder.stderr.on('data', (chunk: Buffer) => { stderr = (stderr + chunk.toString()).slice(-4000) })
@@ -75,6 +82,8 @@ async function render({ doc, files, workDir, outPath, coverPath, coverAtMs, ffmp
     const total = frameCount(doc)
     const coverFrame = Math.min(total - 1, Math.max(0, Math.round((coverAtMs * VIDEO_FPS) / 1000)))
     const frameBytes = size.width * size.height * 4
+    // Frames the pipe is done with are filled again, so the render does not allocate 8 MB for each one.
+    const spare: Buffer[] = []
     for (let frame = 0; frame < total; frame++) {
       signal.throwIfAborted()
       if (exit !== null) throw failed()
@@ -83,7 +92,9 @@ async function render({ doc, files, workDir, outPath, coverPath, coverAtMs, ffmp
       drawFrame(ctx, doc, atMs, stage.sources)
       if (frame === coverFrame) await writeFile(coverPath, await canvas.encode('jpeg', 90))
       // A copy: the pipe sends it later, while the canvas holds the next frame.
-      encoder.stdin.write(Buffer.from(canvas.data()))
+      const copy = spare.pop() ?? Buffer.allocUnsafe(frameBytes)
+      canvas.data().copy(copy)
+      encoder.stdin.write(copy, () => spare.push(copy))
       if (encoder.stdin.writableLength > frameBytes) await Promise.race([once(encoder.stdin, 'drain'), closed])
       else await new Promise((done) => setImmediate(done))
       report(0.06 + (0.92 * (frame + 1)) / total)

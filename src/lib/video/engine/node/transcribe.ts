@@ -58,7 +58,7 @@ export async function transcribe(file: string, options: TranscribeOptions = {}):
     } catch (error) {
       const message = error instanceof Error ? error.message : ''
       if (/NO_FASTER_WHISPER|ffmpeg_missing/.test(message)) throw new TranscribeError('whisper_missing', 'faster-whisper is not installed for this Python')
-      throw new TranscribeError('whisper_failed', message.slice(0, 300))
+      throw new TranscribeError('whisper_failed', message.slice(-300))
     }
   } finally {
     await rm(dir, { recursive: true, force: true })

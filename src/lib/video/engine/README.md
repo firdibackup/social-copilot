@@ -35,8 +35,10 @@ Fungsi lain di berkas yang sama: `tts`, `transcribe`, `probe`, `normalizeVideo`,
 
 ## Yang harus ada di server
 
-- FFmpeg + ffprobe (build dengan libx264).
-- Python venv berisi `edge-tts` (suara) dan `faster-whisper` (subtitle dari video unggahan).
+- FFmpeg + ffprobe (build dengan libx264). Pakai versi 7 atau lebih baru (diuji 8.1 statis); 6.x memakan RAM lebih banyak
+  dan belum diuji.
+- Python venv berisi `edge-tts` (suara) dan `faster-whisper` (subtitle dari video unggahan):
+  `pip install edge-tts faster-whisper==1.2.1 "av<16"` (PyAV 16 ke atas belum tentu cocok; 19 sudah pasti gagal).
 - Akses internet ke Google Fonts saat render pertama (lalu disimpan di `VIDEO_FONT_DIR`).
 
 | Env | Isi | Bawaan |
@@ -46,6 +48,25 @@ Fungsi lain di berkas yang sama: `tts`, `transcribe`, `probe`, `normalizeVideo`,
 | `WHISPER_PYTHON` | Python yang punya faster-whisper | `python3` |
 | `VIDEO_FONT_DIR` | tempat simpan font unduhan | folder sementara sistem |
 | `VIDEO_ENCODE_THREADS` | jumlah thread encoder | `2` |
+
+## Unggahan video dan warna
+
+Video harus keluar sebagai BT.709 dengan label lengkap, kalau tidak merah bisa bergeser antara pratinjau dan hasil.
+`normalizeVideo` dan `makeProxy` sudah begitu. Kalau konversi dibuat sendiri, tambahkan di ujung filter:
+
+```
+scale=out_range=tv,format=yuv420p,colormatrix=bt601:bt709,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv
+```
+
+`colormatrix` hanya untuk sumber BT.601 (tag `bt470bg`/`smpte170m`, atau tanpa tag dengan tinggi di bawah 720);
+untuk sumber BT.709 buang bagian itu (`matrixOf` di `node/media.ts`).
+
+## Memori di server
+
+- Terukur di worker (reel 30 detik): puncak 602 MB; tiga video sekaligus 764 MB. Batasi proses video sekitar 1 GB.
+- `MALLOC_ARENA_MAX=2` pada proses Node menurunkannya sedikit (764 jadi 745 MB); FFmpeg sudah diberi otomatis.
+- Subtitle: model `base` (bawaan) puncak sekitar 530 MB; `small` sampai 1 GB, jangan dipakai di server 3,7 GB.
+  Jangan jalankan bersamaan dengan render.
 
 ## Tes
 

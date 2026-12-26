@@ -1,6 +1,6 @@
 /** Helpers for uploads and the editor's timeline: normalise, proxy, poster, thumbnails, waveform, scenes, focus. */
 import sharp from 'sharp'
-import { ffmpeg, input, MediaError, output, probe, type RunOptions } from './media'
+import { ffmpeg, input, matrixOf, MediaError, output, probe, type RunOptions } from './media'
 
 export { probe }
 
@@ -14,15 +14,22 @@ export function fitSize(width: number, height: number, long: number, short: numb
 
 const HDR = new Set(['smpte2084', 'arib-std-b67'])
 const TONEMAP = 'zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv'
+/** All three tags: with only some of them, a browser guesses by picture size and reds shift. */
+const TAG_BT709 = 'setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv'
 
 async function h264(source: string, out: string, size: { long: number; short: number }, extra: string[], options: RunOptions) {
   const info = await probe(source, options)
   if (!info.videoCodec) throw new MediaError('bad_media', 'no picture in the video')
   const { width, height } = fitSize(info.width, info.height, size.long, size.short)
+  const matrix = info.colorSpace?.startsWith('bt2020') ? 'bt2020' : matrixOf(info)
   const encode = (tonemap: boolean) =>
     ffmpeg([
       ...input(source), '-map', '0:v:0', '-map', '0:a:0?', '-map_metadata', '-1',
-      '-vf', [tonemap ? TONEMAP : '', `scale=${width}:${height}`, 'fps=30', 'format=yuv420p'].filter(Boolean).join(','),
+      '-vf', [
+        tonemap ? TONEMAP : '', `scale=${width}:${height}:out_range=tv`, 'fps=30', 'format=yuv420p',
+        tonemap || matrix === 'bt709' ? '' : `colormatrix=${matrix}:bt709`, TAG_BT709,
+      ].filter(Boolean).join(','),
+      '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv',
       '-c:v', 'libx264', '-preset', 'veryfast', '-threads', '2', ...extra,
       '-c:a', 'aac', '-ar', '48000', '-ac', '2', '-movflags', '+faststart', '-f', 'mp4', output(out),
     ], { timeoutMs: 900_000, ...options })

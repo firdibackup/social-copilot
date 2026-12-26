@@ -9,7 +9,7 @@ import { VIDEO_FPS, type VideoDoc } from '../../doc'
 import type { RenderFile } from '../../render'
 import { scratchPool, type DrawSources, type Picture } from '../sources'
 import { clipSpans, projectDurationMs, videoNeeds, type VideoNeed } from '../time'
-import { ffmpegPath, input, MediaError, probe, type Probe, type RunOptions } from './media'
+import { ffmpegPath, input, MediaError, probe, type Probe, type RunOptions, matrixOf, queueArgs } from './media'
 
 export const serverScratchPool = () =>
   scratchPool((width, height) => {
@@ -32,7 +32,7 @@ export class FrameReader {
   private canvas
   private ctx
 
-  constructor(file: string, options: { ffmpeg?: string; trimStartMs: number; speed: number; width: number; height: number; matrix: 'bt709' | 'bt601' }) {
+  constructor(file: string, options: { ffmpeg?: string; trimStartMs: number; speed: number; width: number; height: number; matrix: 'bt709' | 'bt601'; queue: string[] }) {
     const { width, height, speed } = options
     const filters = [
       `setpts=(PTS-STARTPTS)/${speed}`,
@@ -42,7 +42,7 @@ export class FrameReader {
     ]
     this.child = spawn(options.ffmpeg ?? ffmpegPath(), [
       '-hide_banner', '-nostdin', '-v', 'error', '-threads', '1', '-ss', (options.trimStartMs / 1000).toFixed(3), ...input(file),
-      '-an', '-sn', '-map', '0:v:0', '-vf', filters.join(','), '-f', 'rawvideo', 'pipe:1',
+      '-an', '-sn', '-map', '0:v:0', '-vf', filters.join(','), ...options.queue, '-f', 'rawvideo', 'pipe:1',
     ], { stdio: ['ignore', 'pipe', 'pipe'] })
     this.child.stderr.on('data', (chunk: Buffer) => { this.stderr = (this.stderr + chunk.toString()).slice(-2000) })
     this.child.on('error', (error) => { this.stderr += error.message })
@@ -136,6 +136,7 @@ export async function serverSources(doc: VideoDoc, files: Readonly<Record<string
     }
   }
   const areas = boxes(doc, size.width, size.height)
+  const queue = probes.size ? await queueArgs(options.ffmpeg ?? ffmpegPath()) : []
   const readers = new Map<string, { reader: FrameReader; endMs: number }>()
   const current = new Map<string, Picture>()
   const lastEnd = projectDurationMs(doc)
@@ -153,12 +154,12 @@ export async function serverSources(doc: VideoDoc, files: Readonly<Record<string
     const scale = Math.min(1, (area.cover ? Math.max : Math.min)(area.width / info.width, area.height / info.height) * area.grow)
     return new FrameReader(files[need.assetId].path, {
       ffmpeg: options.ffmpeg,
+      queue,
       trimStartMs: media.trimStartMs,
       speed: media.speed,
       width: even(info.width * scale),
       height: even(info.height * scale),
-      // Untagged HD is BT.709, as browsers read it.
-      matrix: info.colorSpace === 'bt709' || (!info.colorSpace?.startsWith('smpte170') && info.colorSpace !== 'bt470bg' && info.height >= 720) ? 'bt709' : 'bt601',
+      matrix: matrixOf(info),
     })
   }
 
