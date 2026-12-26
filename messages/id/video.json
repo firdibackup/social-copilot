@@ -74,7 +74,6 @@
     "changed": "Diubah {time}",
     "making": "{step} · {percent}%",
     "failed": "Gagal: {reason}",
-    "retry": "Coba lagi",
     "loadFailed": "Daftar video belum bisa dimuat. Muat ulang sebentar lagi.",
     "save": "Simpan",
     "cancel": "Batal"

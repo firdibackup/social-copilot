@@ -74,7 +74,6 @@
     "changed": "Changed {time}",
     "making": "{step} · {percent}%",
     "failed": "Failed: {reason}",
-    "retry": "Try again",
     "loadFailed": "Your videos couldn't be loaded. Reload in a moment.",
     "save": "Save",
     "cancel": "Cancel"
