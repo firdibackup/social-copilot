@@ -7,7 +7,10 @@
 export const IMAGE_CHANNELS = ['gemini_vps', 'antigravity', 'chatgpt'] as const
 export type ImageChannel = (typeof IMAGE_CHANNELS)[number]
 
-/** Prioritas: always start at the first channel and move on only when it can't draw. Round robin: each image starts one further. */
+/**
+ * Prioritas: always start at the first channel and move on only when it can't draw. Round robin: each image starts one
+ * further, except a post's slides, which all start at the post's channel (groupTurn) so one carousel keeps one look.
+ */
 export const CHANNEL_MODES = ['prioritas', 'round_robin'] as const
 export type ChannelMode = (typeof CHANNEL_MODES)[number]
 
@@ -69,7 +72,17 @@ export function parseChannelForm(fields: Record<string, unknown>): { config: Cha
   return { config: { mode: fields.mode as ChannelMode, order: order as ImageChannel[], enabled, models } }
 }
 
-/** The channels one image tries, in turn. `turn` counts the images this process has asked for (round robin only). */
+/**
+ * Round robin's turn for every image of one group (a post's slides, their retries and edits): the same in every process
+ * and after a restart, so one carousel isn't drawn by two models (owner, 2026-12-26); posts spread evenly over the channels.
+ */
+export function groupTurn(group: string): number {
+  let hash = 0x811c9dc5
+  for (let i = 0; i < group.length; i++) hash = Math.imul(hash ^ group.charCodeAt(i), 0x01000193)
+  return hash >>> 0
+}
+
+/** The channels one image tries, in turn. `turn` counts the images this process has asked for, or is groupTurn (round robin only). */
 export function channelOrder(config: ChannelConfig, turn: number): ImageChannel[] {
   const on = config.order.filter((channel) => config.enabled[channel])
   if (config.mode !== 'round_robin' || on.length === 0) return on

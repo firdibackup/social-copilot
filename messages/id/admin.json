@@ -945,7 +945,7 @@
       },
       "round_robin": {
         "label": "Round robin",
-        "hint": "Bergantian: tiap gambar mulai dari saluran berikutnya, jadi pemakaian terbagi rata. Saluran yang gagal tetap dilewati."
+        "hint": "Bergantian per carousel: semua slide satu carousel dibuat di saluran yang sama supaya desainnya menyatu, dan carousel dibagi rata ke semua saluran. Saluran yang gagal tetap dilewati."
       }
     },
     "form": {

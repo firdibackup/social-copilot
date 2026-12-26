@@ -313,6 +313,7 @@ async function makeRevision(job: SlideEditJobRow, watch: Awaited<ReturnType<type
         slide: post.media.length > 1 ? { index: index + 1, count: post.media.length, role: kept.role } : null,
         palette,
         language: postLanguage,
+        postId,
       }, watch.signal)
       await watch.check()
       newAssetId = await storeSlideImage(userId, accountId, drawn, format, kept.includeLogo)

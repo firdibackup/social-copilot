@@ -627,7 +627,7 @@ export async function drawImage(userId: string, accountId: string | null, given:
       : buildPolaImagePrompt(input, pola, brand, packed.described)
     : edit ? buildEditPrompt(input, edit, brand, packed.described, marks) : buildImagePrompt(input, brand, packed.described, marks)
   signal?.throwIfAborted()
-  const b64 = await generateImage({ prompt, size: IMAGE_FORMATS[input.format].size, images: packed.images }, undefined, signal)
+  const b64 = await generateImage({ prompt, size: IMAGE_FORMATS[input.format].size, images: packed.images, group: input.postId }, undefined, signal)
   return {
     bytes: new Uint8Array(Buffer.from(b64, 'base64')),
     prompt,
@@ -734,7 +734,7 @@ async function drawTemplateSlide(
     language: input.language,
   }, names, variantFor(system, index - 2, `as in ${isiName}`))
   signal?.throwIfAborted()
-  const draw = async (text: string) => new Uint8Array(Buffer.from(await generateImage({ prompt: text, size: TEMPLATE_SIZES[input.format], images }, undefined, signal), 'base64'))
+  const draw = async (text: string) => new Uint8Array(Buffer.from(await generateImage({ prompt: text, size: TEMPLATE_SIZES[input.format], images, group: input.postId }, undefined, signal), 'base64'))
   // Read the slide back (QA-FINAL-2 H1, H2): its text against the slots, and none of the template's own subjects. A
   // slide with wrong text is drawn once more with its faults named (REDRAW_WITHIN_MS), and the one with fewer is kept.
   const expected = slots.slots.map((slot) => slot.text)

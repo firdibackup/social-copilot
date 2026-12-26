@@ -166,6 +166,7 @@ export async function processSlide({ userId, accountId, attemptCount, slide, lea
           original,
           language,
           design,
+          postId: slide.postId,
         }, watch!.signal)
         await watch!.check()
         assetId = await storeSlideImage(userId, accountId, drawn, slide.format, slide.includeLogo)

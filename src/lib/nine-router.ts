@@ -2,7 +2,7 @@ import 'server-only'
 import { imageChannels, textModel } from './app-settings'
 import { env } from './env'
 import { GeminiVpsBusy, GeminiVpsError, geminiVpsConfigured, requestGeminiVps } from './gemini-vps'
-import { channelOrder, classifyGeminiVps, type ImageChannel, type RouterChannel } from './image-channel-options'
+import { channelOrder, classifyGeminiVps, groupTurn, type ImageChannel, type RouterChannel } from './image-channel-options'
 import { channelSkip, recordChannelFailure, recordChannelSuccess } from './image-channel-status'
 
 /** Combos may try several providers in turn before one answers; a thinking model's 5-slide plan took 40–50 s. */
@@ -121,6 +121,8 @@ export interface ImageRequest {
   size: string
   /** Input images as data URLs. 9Router forwards them as `input_image`; with any, the model edits instead of generating. */
   images: string[]
+  /** The post the image belongs to: in round robin every image of one post starts at the same channel (groupTurn). */
+  group?: string
 }
 
 /** The first image of a `{ data: [{ b64_json }] }` payload, or null. */
@@ -273,7 +275,7 @@ async function requestPatiently(request: ImageRequest, id: string, signal?: Abor
   }
 }
 
-/** Round robin's turn, per process: each image starts one channel further along. */
+/** Round robin's turn, per process, for an image without a group: each starts one channel further along. */
 let turn = 0
 
 /** A 9Router channel out of quota without Google's reset time waits this long, or 9Router's own "reset after …". */
@@ -342,14 +344,14 @@ async function askRouter(channel: RouterChannel, model: string, request: ImageRe
 
 /**
  * One image as base64 JPEG through the image channels of Admin › Saluran gambar: in their order (prioritas), or each
- * image starting one channel further (round robin). A channel that just failed or ran out is left out until it may
+ * image starting one channel further, the slides of one post at the same one (round robin). A channel that just failed or ran out is left out until it may
  * draw again; when that leaves none, they are all asked anyway. A short rate limit is waited out on the same model.
  * With `model` given (the admin's live test) only that 9Router model is asked, once.
  */
 export async function generateImage(request: ImageRequest, model?: string, signal?: AbortSignal): Promise<string> {
   if (model) return requestImage(request, model, signal)
   const config = await imageChannels()
-  const channels = channelOrder(config, turn++).filter((channel) => channel !== 'gemini_vps' || geminiVpsConfigured())
+  const channels = channelOrder(config, request.group ? groupTurn(request.group) : turn++).filter((channel) => channel !== 'gemini_vps' || geminiVpsConfigured())
   const modelOf = (channel: ImageChannel) => (channel === 'gemini_vps' ? channel : config.models[channel])
   const open = channels.filter((channel) => {
     const reason = skipReason(channel, modelOf(channel))
