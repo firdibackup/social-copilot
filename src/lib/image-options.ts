@@ -82,6 +82,8 @@ export interface ImageInput extends Slide {
    * role, and this post's finished cover and the slide just before this one, so the carousel is drawn in order.
    */
   design?: SlideDesign | null
+  /** The post's id: in round robin all its slides go to the same image channel first (ImageRequest.group). */
+  postId?: string
 }
 
 export interface SlideDesign {

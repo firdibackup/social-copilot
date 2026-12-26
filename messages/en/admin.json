@@ -945,7 +945,7 @@
       },
       "round_robin": {
         "label": "Round robin",
-        "hint": "Take turns: each image starts at the next channel, so usage is spread evenly. A failing channel is still skipped."
+        "hint": "Take turns per carousel: every slide of one carousel is drawn on the same channel so its design stays consistent, and carousels are spread evenly over the channels. A failing channel is still skipped."
       }
     },
     "form": {

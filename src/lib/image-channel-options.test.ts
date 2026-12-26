@@ -3,6 +3,7 @@ import {
   ANTIGRAVITY_MODEL,
   CHATGPT_MODEL,
   channelOrder,
+  groupTurn,
   cookieProgress,
   classifyGeminiVps,
   parseChannelForm,
@@ -81,6 +82,16 @@ describe('channelOrder', () => {
       ['chatgpt', 'gemini_vps'],
       ['gemini_vps', 'chatgpt'],
     ])
+  })
+
+  it('starts every slide of one post at the same channel, and spreads posts over all channels', () => {
+    const rr = { ...config, mode: 'round_robin' as const }
+    const post = '3f6c1e2a-9b7d-4c51-8e0a-2d4b6f8a1c33'
+    expect(groupTurn(post)).toBe(groupTurn(post))
+    const firsts = Array.from({ length: 300 }, (_, i) => channelOrder(rr, groupTurn(`post-${i}`))[0])
+    for (const channel of ['gemini_vps', 'antigravity', 'chatgpt'] as const) {
+      expect(firsts.filter((first) => first === channel).length).toBeGreaterThan(70)
+    }
   })
 })
 

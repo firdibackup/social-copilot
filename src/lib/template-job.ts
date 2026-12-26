@@ -43,7 +43,7 @@ const SHAPE_SIZES: Record<SlotShape, string> = { wide: '1536x1024', square: '102
 /** One picture by the image model. Paid with the post (fillTemplateText's cost), as a Desain AI post's images are: logged at no charge. */
 async function drawPicture(job: ContentJob, input: { prompt: string; size: string; images: string[] }, purpose: string, signal: AbortSignal): Promise<Buffer> {
   const b64 = await runLogged(job.user_id, 'content_slide', { purpose, postId: job.post_id, prompt: input.prompt },
-    () => generateImage(input, undefined, signal), { logOutput: () => null })
+    () => generateImage({ ...input, group: job.post_id }, undefined, signal), { logOutput: () => null })
   return Buffer.from(b64, 'base64')
 }
 
