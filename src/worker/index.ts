@@ -23,7 +23,7 @@ import { refreshTrendIdeas, trendRunDue } from '@/lib/trend-ideas'
 import { quotaConfigured, refreshRouterQuota } from '@/lib/router-quota'
 import { maybeStartGeminiLogin } from '@/lib/gemini-login'
 import { geminiVpsConfigured, syncGeminiVps } from '@/lib/gemini-vps'
-import { pruneChannelUses } from '@/lib/image-channel-status'
+import { applyRouterQuota, pruneChannelUses } from '@/lib/image-channel-status'
 import { inTurn } from './in-turn'
 import { processPost } from './publish'
 import { processStory } from './story-publish'
@@ -68,7 +68,8 @@ const DM_IDLE_MS = 1_000
 /** Ide Konten refreshes every hour; looking every 5 minutes catches the hour soon after a restart. */
 const TREND_CHECK_MS = 5 * 60_000
 /** Admin's 9Router quota bars: often enough that a few images between readings measure their cost. */
-const QUOTA_CHECK_MS = 5 * 60_000
+/** The 9Router channels' quota and status for Admin › Saluran gambar, close to live; reading draws no image. */
+const QUOTA_CHECK_MS = 60_000
 const GEMINI_VPS_CHECK_MS = 60_000
 const CHANNEL_PRUNE_MS = 60 * 60_000
 
@@ -275,12 +276,15 @@ async function trendLoop(): Promise<void> {
   }
 }
 
-/** Admin's 9Router quota: read only with the dashboard password set. */
+/**
+ * Admin's 9Router quota, every minute, and from it whether the Antigravity and ChatGPT channels can draw: read only with
+ * the dashboard password set.
+ */
 async function quotaLoop(): Promise<void> {
   if (!quotaConfigured()) return
   while (!stopping) {
     try {
-      await refreshRouterQuota()
+      await applyRouterQuota(await refreshRouterQuota())
     } catch (error) {
       console.error('[worker] kuota 9Router gagal dibaca:', describeError(error))
     }

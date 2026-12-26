@@ -54,6 +54,8 @@ export interface QuotaAccount {
 
 export interface QuotaSnapshot {
   checkedAt: string
+  /** The reading the learned rates last took in; the worker reads every minute but learns every 5. */
+  ratesAt?: string
   accounts: QuotaAccount[]
 }
 
@@ -170,17 +172,21 @@ export function nextRate(previous: QuotaRate | undefined, remaining: number, ima
   return { perImage, seeded, lastUsed: used, lastImages: images, pendingUsed, pendingImages }
 }
 
-/** One account's new reading, carrying its learned rates over from the previous snapshot. */
+/**
+ * One account's new reading, carrying its learned rates over from the previous snapshot. With `learn` false the rates
+ * stay as they were, so a reading a minute after the last one doesn't lose a percent that 9Router shows late.
+ */
 export function readAccount(
   connection: { id: string; provider: QuotaProvider; number: number },
   usage: { plan: string | null; windows: QuotaWindow[] } | null,
   images: number,
   previous: QuotaAccount | undefined,
+  learn = true,
 ): QuotaAccount {
   const windows = usage?.windows ?? []
   // A failed reading keeps what the account learned; it only has nothing to show this time.
-  const rates: Record<string, QuotaRate> = usage ? {} : { ...previous?.rates }
-  if (IMAGE_PROVIDERS.includes(connection.provider)) {
+  const rates: Record<string, QuotaRate> = usage && learn ? {} : { ...previous?.rates }
+  if (learn && IMAGE_PROVIDERS.includes(connection.provider)) {
     for (const window of windows) rates[window.key] = nextRate(previous?.rates[window.key], window.remaining, images)
   }
   return {
@@ -267,5 +273,21 @@ export function readSnapshot(value: unknown): QuotaSnapshot | null {
     (account): account is QuotaAccount =>
       isObject(account) && typeof account.id === 'string' && typeof account.provider === 'string' && isQuotaProvider(account.provider) && Array.isArray(account.windows),
   )
-  return { checkedAt: value.checkedAt, accounts }
+  return { checkedAt: value.checkedAt, ...(typeof value.ratesAt === 'string' && { ratesAt: value.ratesAt }), accounts }
+}
+
+/**
+ * Whether 9Router can still draw on a provider's accounts, from one snapshot: open while any account has every window
+ * above 0 %, else spent until the first account recovers (the latest reset among its empty windows; null when no reset
+ * is known). Null when no account of the provider was read.
+ */
+export function providerQuota(accounts: QuotaAccount[], provider: QuotaProvider): { open: boolean; until: string | null } | null {
+  const read = accounts.filter((account) => account.provider === provider && account.available && account.windows.length > 0)
+  if (read.length === 0) return null
+  if (read.some((account) => account.windows.every((window) => window.remaining > 0))) return { open: true, until: null }
+  const recoveries = read.flatMap((account) => {
+    const resets = account.windows.filter((window) => window.remaining <= 0).map((window) => Date.parse(window.resetAt ?? ''))
+    return resets.some(Number.isNaN) ? [] : [Math.max(...resets)]
+  })
+  return { open: false, until: recoveries.length > 0 ? new Date(Math.min(...recoveries)).toISOString() : null }
 }

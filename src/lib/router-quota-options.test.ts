@@ -5,6 +5,7 @@ import {
   GEMINI_WEEKLY_IMAGES,
   imageCounts,
   parseUsage,
+  providerQuota,
   quotaConnections,
   readAccount,
   readGeminiAccount,
@@ -190,5 +191,52 @@ describe('readSnapshot', () => {
     expect(readSnapshot({ accounts: [] })).toBeNull()
     const snapshot = readSnapshot({ checkedAt: '2026-12-23T12:00:00Z', accounts: [{ id: 'a', provider: 'kilocode', windows: [] }, play(codex, [[{ weekly: 5 }, 1]])] })
     expect(snapshot?.accounts.map((account) => account.id)).toEqual(['c1'])
+  })
+})
+
+describe('providerQuota', () => {
+  const account = (id: string, provider: QuotaProvider, windows: [number, string | null][]): QuotaAccount => ({
+    id,
+    provider,
+    number: 1,
+    plan: null,
+    available: true,
+    windows: windows.map(([remaining, resetAt], index) => ({ key: `w${index}`, remaining, resetAt })),
+    images: 0,
+    rates: {},
+  })
+
+  it('is open while one account has every window left, as on 2026-12-26 when ChatGPT stayed "limit habis" for a day', () => {
+    const accounts = [
+      account('c1', 'codex', [[97, '2026-12-26T09:19:47Z'], [99, '2027-01-01T23:01:00Z']]),
+      account('c2', 'codex', [[0, '2027-01-22T16:28:55Z']]),
+      account('g1', 'antigravity', [[0, null]]),
+    ]
+    expect(providerQuota(accounts, 'codex')).toEqual({ open: true, until: null })
+  })
+
+  it('is spent until the first account recovers, when its empty windows all have a reset time', () => {
+    const accounts = [
+      account('c1', 'codex', [[0, '2026-12-26T09:00:00Z'], [0, '2026-12-27T10:00:00Z']]),
+      account('c2', 'codex', [[0, '2026-12-26T12:00:00Z'], [40, '2026-12-28T00:00:00Z']]),
+      account('c3', 'codex', [[0, null]]),
+    ]
+    expect(providerQuota(accounts, 'codex')).toEqual({ open: false, until: '2026-12-26T12:00:00.000Z' })
+    expect(providerQuota([account('g1', 'antigravity', [[0, null]])], 'antigravity')).toEqual({ open: false, until: null })
+  })
+
+  it('says nothing without an account read', () => {
+    expect(providerQuota([{ ...account('c1', 'codex', []), available: false }], 'codex')).toBeNull()
+    expect(providerQuota([], 'antigravity')).toBeNull()
+  })
+})
+
+describe('readAccount without learning', () => {
+  it('shows the new reading but keeps the rates, so readings a minute apart add up as one', () => {
+    const learned = play(codex, [[{ weekly: 90 }, 0], [{ weekly: 80 }, 5]])
+    const quick = readAccount(codex, { plan: null, windows: [{ key: 'weekly', remaining: 78, resetAt: null }] }, 6, learned, false)
+    expect(quick.windows[0].remaining).toBe(78)
+    expect(quick.rates).toEqual(learned.rates)
+    expect(readSnapshot({ checkedAt: '2026-12-26T05:00:00Z', ratesAt: '2026-12-26T04:56:00Z', accounts: [] })?.ratesAt).toBe('2026-12-26T04:56:00Z')
   })
 })

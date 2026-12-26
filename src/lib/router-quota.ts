@@ -13,6 +13,8 @@ import { db } from './supabase'
  */
 
 const REQUEST_TIMEOUT_MS = 30_000
+/** Image costs are learned from readings at least this far apart, though the worker reads every minute. */
+const LEARN_EVERY_MS = 5 * 60_000
 
 let session: string | null = null
 
@@ -57,8 +59,8 @@ export async function getRouterQuota(): Promise<QuotaSnapshot | null> {
   return readSnapshot(data?.snapshot)
 }
 
-/** Reads every account's quota once and stores the new snapshot. Returns the number of accounts read. */
-export async function refreshRouterQuota(): Promise<number> {
+/** Reads every account's quota once and stores the new snapshot, which it returns. */
+export async function refreshRouterQuota(): Promise<QuotaSnapshot> {
   const [providers, stats, weekStats, previous] = await Promise.all([
     dashboardGet('/api/providers'),
     dashboardGet('/api/usage/stats?period=all'),
@@ -72,6 +74,9 @@ export async function refreshRouterQuota(): Promise<number> {
   const weekCounts = imageCounts(weekStats)
   // Counted by the worker that makes the images: this loop runs in the same process.
   const geminiSpentUntil = imageQuotaSpentUntil(GEMINI_IMAGE_MODEL)
+  const checkedAt = new Date().toISOString()
+  const ratesAt = previous?.ratesAt ?? previous?.checkedAt
+  const learn = !ratesAt || Date.parse(checkedAt) - Date.parse(ratesAt) >= LEARN_EVERY_MS
   const accounts = []
   for (const connection of quotaConnections(list)) {
     if (connection.provider === 'antigravity') {
@@ -85,10 +90,10 @@ export async function refreshRouterQuota(): Promise<number> {
       console.warn(`[kuota] ${connection.provider} ${connection.number} tidak terbaca:`, describeError(error))
     }
     const before = previous?.accounts.find((account) => account.id === connection.id)
-    accounts.push(readAccount(connection, usage, counts.get(connection.id) ?? 0, before))
+    accounts.push(readAccount(connection, usage, counts.get(connection.id) ?? 0, before, learn))
   }
-  const snapshot: QuotaSnapshot = { checkedAt: new Date().toISOString(), accounts }
+  const snapshot: QuotaSnapshot = { checkedAt, ratesAt: learn ? checkedAt : ratesAt, accounts }
   const { error } = await db().from('router_quota').upsert({ id: 1, snapshot, updated_at: snapshot.checkedAt })
   if (error) throw error
-  return accounts.length
+  return snapshot
 }

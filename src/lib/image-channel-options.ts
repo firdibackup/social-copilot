@@ -147,6 +147,26 @@ export function classifyGeminiVps(status: number, message: string, now: Date = n
   return { kind: 'lainnya', until: null }
 }
 
+/** A failure the quota reading can't speak to (an account error, say) stays on the page this long. */
+export const QUOTA_KEEPS_FAILURE_MS = 15 * 60_000
+
+/**
+ * Whether the worker's quota reading taken at `readAt` may replace a 9Router channel's stored status: never one written
+ * after the reading; a success, a spent limit or an unreachable 9Router (its dashboard answered) at once; any other
+ * failure once it is 15 minutes old, so the page keeps showing why the last image failed.
+ */
+export function quotaMayReplace(
+  status: { state: 'sehat' | 'gagal'; errorKind: ChannelErrorKind | null; updatedAt: string } | null,
+  readAt: string,
+): boolean {
+  if (!status) return true
+  const written = Date.parse(status.updatedAt)
+  const read = Date.parse(readAt)
+  if (!(written < read)) return false
+  if (status.state === 'sehat' || status.errorKind === 'limit_habis' || status.errorKind === 'mati') return true
+  return read - written >= QUOTA_KEEPS_FAILURE_MS
+}
+
 /**
  * How long a channel is left out after a failure, so the next slides go straight to the next channel instead of
  * waiting on the same refusal. A limit with Google's reset time is left out until then; Gemini's usage refreshes every
