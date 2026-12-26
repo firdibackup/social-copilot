@@ -10,6 +10,7 @@ export const TRIAL_LIMIT_FIELDS: { key: keyof TrialLimits; column: string; min: 
   { key: 'writing', column: 'trial_writing', min: 0, max: 1000 },
   { key: 'publish', column: 'trial_publish', min: 0, max: 1000 },
   { key: 'dailyContents', column: 'trial_daily_contents', min: 0, max: 100_000 },
+  { key: 'storageMb', column: 'trial_storage_mb', min: 1, max: 100_000 },
 ]
 
 /** The limits in an app_settings row; a missing or broken column (before its migration) keeps the default. */

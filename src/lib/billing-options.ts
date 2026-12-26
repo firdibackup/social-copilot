@@ -97,6 +97,8 @@ export interface TrialLimits {
   publish: number
   /** Free carousels a day over all users together. */
   dailyContents: number
+  /** Storage per free user in MB, over the media and brand buckets; a full one only blocks new files. */
+  storageMb: number
 }
 
 /** Admin › Pengaturan › Paket gratis overrides these (app_settings.trial_*); they are the columns' defaults too. */
@@ -109,6 +111,7 @@ export const DEFAULT_TRIAL_LIMITS: TrialLimits = {
   writing: 6,
   publish: 3,
   dailyContents: 60,
+  storageMb: 50,
 }
 
 /**

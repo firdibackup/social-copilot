@@ -59,7 +59,8 @@
     "adminSections": "Admin sections",
     "onboarding": "Onboarding",
     "email": "Promo email",
-    "imageChannels": "Image channels"
+    "imageChannels": "Image channels",
+    "apify": "Apify"
   },
   "kupon_actions": {
     "couponNotFound": "Coupon not found.",
@@ -240,6 +241,7 @@
     "creditsPerMonth": "Credits per month",
     "chatsPerDay": "Chats per day",
     "researchPerDay": "Research per day",
+    "storageMb": "Storage per user (MB)",
     "availableForPurchase": "Available for purchase",
     "priority1On1Support": "Priority 1-on-1 support",
     "earlyAccessToNewFeatures": "Early access to new features",
@@ -756,12 +758,16 @@
       "dailyContents": {
         "label": "Free carousels per day",
         "hint": "For all free users together, over the last 24 hours."
+      },
+      "storageMb": {
+        "label": "Storage (MB)",
+        "hint": "File space per free user. When it is full, only new uploads are refused."
       }
     },
     "applies": "Changes apply to every free user within 30 seconds. Lowering a limit takes nothing back that was used; it only stops further use.",
     "save": "Save free plan",
     "invalid": "{field} must be a whole number from {min} to {max}.",
-    "saveFailed": "The free plan couldn't be saved. Has migration 20261226000000_paket_gratis.sql run?",
+    "saveFailed": "The free plan couldn't be saved. Has migration 20261227000000_storage_apify.sql run?",
     "saved": "Free plan saved."
   },
   "email": {
@@ -1044,5 +1050,46 @@
       "check": "The remaining limit also shows while making images at",
       "router": "The Antigravity and ChatGPT account quotas in 9Router are in the AI quota card below."
     }
+  },
+  "apify": {
+    "metaTitle": "Apify · Admin",
+    "loading": "Loading Apify keys…",
+    "title": "Apify keys",
+    "intro": "Up to 3 keys from free Apify accounts, used in turn. A key that is spent or rejected is skipped automatically until it recovers, then used again. Used for Competitor Intel, references from other accounts and the onboarding username lookup.",
+    "telegram": "Each key's usage is read from Apify every 10 minutes. Telegram tells you when a key is nearly spent (80%), spent, rejected or back, and the credit report 5 times a day includes the keys.",
+    "fallback": "No key is saved yet, so the app still uses the old key from the server. Once one key is saved here, the old key is no longer used.",
+    "migration": "Apify keys cannot be read. Run migration 20261227000000_storage_apify.sql first.",
+    "slot": "Key {slot}",
+    "empty": "Not set.",
+    "off": "Off",
+    "status": {
+      "belum_dicek": "Not checked",
+      "sehat": "Healthy",
+      "hampir_habis": "Nearly spent",
+      "habis": "Quota spent",
+      "ditolak": "Rejected by Apify",
+      "limit": "Rate limited",
+      "error": "Apify not answering"
+    },
+    "usage": "${used} of ${limit} this month ({percent}%)",
+    "cycleEnd": "Quota resets {date}",
+    "backAt": "Skipped until {date}",
+    "checkedAt": "Checked {date}",
+    "notChecked": "Not checked yet",
+    "usedAt": "Last used {date}",
+    "notUsed": "Never used",
+    "add": "Add key",
+    "replace": "Replace key",
+    "save": "Save key",
+    "checking": "Checking with Apify…",
+    "checkNow": "Check now",
+    "checked": "Every active key was checked.",
+    "turnOn": "Turn on",
+    "turnOff": "Turn off",
+    "delete": "Delete",
+    "deleteConfirm": "Delete key {slot}? It is not used again until a key is entered.",
+    "invalid": "Invalid key. Copy the API token from Apify Console › Settings › API & Integrations.",
+    "saved": "Key saved and checked with Apify.",
+    "saveFailed": "Could not save. Make sure migration 20261227000000_storage_apify.sql has run, then try again."
   }
 }

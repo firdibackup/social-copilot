@@ -59,7 +59,8 @@
     "adminSections": "Bagian admin",
     "onboarding": "Onboarding",
     "email": "Email promo",
-    "imageChannels": "Saluran gambar"
+    "imageChannels": "Saluran gambar",
+    "apify": "Apify"
   },
   "kupon_actions": {
     "couponNotFound": "Kupon tidak ditemukan.",
@@ -240,6 +241,7 @@
     "creditsPerMonth": "Kredit per bulan",
     "chatsPerDay": "Chat per hari",
     "researchPerDay": "Riset per hari",
+    "storageMb": "Storage per pengguna (MB)",
     "availableForPurchase": "Tersedia untuk dibeli",
     "priority1On1Support": "Support prioritas 1-on-1",
     "earlyAccessToNewFeatures": "Early access fitur baru",
@@ -756,12 +758,16 @@
       "dailyContents": {
         "label": "Batas carousel gratis per hari",
         "hint": "Untuk semua pengguna gratis digabung, dalam 24 jam terakhir."
+      },
+      "storageMb": {
+        "label": "Storage (MB)",
+        "hint": "Ruang file per pengguna gratis. Bila penuh, hanya unggahan baru yang ditolak."
       }
     },
     "applies": "Perubahan berlaku untuk semua pengguna gratis dalam 30 detik. Menurunkan batas tidak mengambil yang sudah terpakai, hanya menghentikan pemakaian berikutnya.",
     "save": "Simpan paket gratis",
     "invalid": "{field} harus angka bulat dari {min} sampai {max}.",
-    "saveFailed": "Paket gratis gagal disimpan. Sudah jalankan migrasi 20261226000000_paket_gratis.sql?",
+    "saveFailed": "Paket gratis gagal disimpan. Sudah jalankan migrasi 20261227000000_storage_apify.sql?",
     "saved": "Paket gratis disimpan."
   },
   "email": {
@@ -1044,5 +1050,46 @@
       "check": "Sisa batas juga terlihat saat membuat gambar di",
       "router": "Kuota akun Antigravity dan ChatGPT di 9Router tampil di kartu Sisa kuota AI di bawah."
     }
+  },
+  "apify": {
+    "metaTitle": "Apify · Admin",
+    "loading": "Memuat kunci Apify…",
+    "title": "Kunci Apify",
+    "intro": "Maksimal 3 kunci dari akun Apify gratis, dipakai bergantian. Kunci yang kuotanya habis atau ditolak dilewati otomatis sampai pulih, lalu dipakai lagi. Dipakai untuk Intel Kompetitor, referensi dari akun lain, dan cek username saat onboarding.",
+    "telegram": "Pemakaian tiap kunci dicek dari Apify tiap 10 menit. Telegram memberi kabar saat kunci hampir habis (80%), habis, ditolak, atau pulih, dan laporan kredit 5x sehari ikut memuat status kunci.",
+    "fallback": "Belum ada kunci tersimpan, jadi aplikasi masih memakai kunci lama dari server. Begitu satu kunci disimpan di sini, kunci lama tidak dipakai lagi.",
+    "migration": "Kunci Apify belum bisa dibaca. Jalankan migrasi 20261227000000_storage_apify.sql dulu.",
+    "slot": "Kunci {slot}",
+    "empty": "Belum diisi.",
+    "off": "Nonaktif",
+    "status": {
+      "belum_dicek": "Belum dicek",
+      "sehat": "Sehat",
+      "hampir_habis": "Hampir habis",
+      "habis": "Kuota habis",
+      "ditolak": "Ditolak Apify",
+      "limit": "Kena batas permintaan",
+      "error": "Apify tidak menjawab"
+    },
+    "usage": "${used} dari ${limit} bulan ini ({percent}%)",
+    "cycleEnd": "Kuota pulih {date}",
+    "backAt": "Dilewati sampai {date}",
+    "checkedAt": "Dicek {date}",
+    "notChecked": "Belum dicek",
+    "usedAt": "Terakhir dipakai {date}",
+    "notUsed": "Belum pernah dipakai",
+    "add": "Isi kunci",
+    "replace": "Ganti kunci",
+    "save": "Simpan kunci",
+    "checking": "Mengecek ke Apify…",
+    "checkNow": "Cek sekarang",
+    "checked": "Semua kunci aktif sudah dicek.",
+    "turnOn": "Aktifkan",
+    "turnOff": "Nonaktifkan",
+    "delete": "Hapus",
+    "deleteConfirm": "Hapus kunci {slot}? Kunci ini tidak dipakai lagi sampai diisi ulang.",
+    "invalid": "Kunci tidak valid. Salin API token dari Apify Console › Settings › API & Integrations.",
+    "saved": "Kunci tersimpan dan sudah dicek ke Apify.",
+    "saveFailed": "Gagal menyimpan. Pastikan migrasi 20261227000000_storage_apify.sql sudah dijalankan, lalu coba lagi."
   }
 }
