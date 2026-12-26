@@ -8,6 +8,7 @@ import { describeError } from '@/lib/errors'
 import { upcomingMoments } from '@/lib/sales-moments'
 import { listIdeas } from '@/lib/ideas'
 import { listTrendIdeas, type TrendList } from '@/lib/trend-ideas'
+import { canUseVideo } from '@/lib/video/access'
 import { IdeasView } from './ideas-view'
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -51,6 +52,7 @@ async function Ideas() {
         now={now.getTime()}
         locale={locale}
         failed={failed}
+        reels={Boolean(user && canUseVideo(user))}
         saved={ideas.map((idea) => ({ id: idea.id, title: idea.title, scripted: idea.script !== null, boosted: idea.trendId !== null }))}
       />
     </IntlMessages>

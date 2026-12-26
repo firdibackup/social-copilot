@@ -16,11 +16,12 @@ import { resolveLocale } from '@/i18n/locale-config'
 import { tourMenu } from '@/lib/guide'
 import { IntlMessages } from '@/i18n/client-messages'
 import { NotificationBell } from '@/components/notification-bell'
-import { AdminSection, Sidebar } from '@/components/sidebar'
+import { AdminSection, Sidebar, VideoSection } from '@/components/sidebar'
 import { CreditMeter, RenewalBanner, TrialBanner } from '@/components/subscription-status'
 import { WorkspaceBadge } from '@/components/workspace-badge'
 import { currentUser, isAdmin } from '@/lib/auth'
 import { getConnection } from '@/lib/connection'
+import { canUseVideo } from '@/lib/video/access'
 
 interface AppLayoutProps {
   children: ReactNode
@@ -61,6 +62,11 @@ export default async function AppLayout({ children }: AppLayoutProps) {
         account={
           <Suspense fallback={<LoadingState variant="line" label={t('loading.account')} className="px-3 py-2" />}>
             <AccountEmail />
+          </Suspense>
+        }
+        video={
+          <Suspense fallback={null}>
+            <VideoNav />
           </Suspense>
         }
         admin={
@@ -113,6 +119,11 @@ export default async function AppLayout({ children }: AppLayoutProps) {
 }
 
 /** The sidebar's Admin link, for admins only. */
+async function VideoNav() {
+  const user = await currentUser()
+  return user && canUseVideo(user) ? <VideoSection /> : null
+}
+
 async function AdminNav() {
   const user = await currentUser()
   return user && isAdmin(user) ? <AdminSection /> : null

@@ -1,6 +1,7 @@
 'use client'
 
 import { useTranslations, useLocale } from 'next-intl'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect } from 'react'
 import { Notice } from '@/components/notice'
@@ -16,10 +17,12 @@ import { retryStoryAction } from './actions'
 const LINK = 'font-medium text-ink underline'
 
 /** What the owner should know about the post's publishing state, above the editor. */
-export function StatusNote({ post }: { post: Post }) {
+export function StatusNote({ post, reel }: { post: Post; reel: { projectId: string | null } | null }) {
+  const t = useTranslations('editor.statusNote')
   return (
     <>
       <PostNote post={post} />
+      {reel && <p className="text-sm text-ink-muted">{t('reel')} {reel.projectId && <Link href={`/video/${reel.projectId}`} className={LINK}>{t('openVideo')}</Link>}</p>}
       {/* A post for Threads only shows Threads on the post itself. */}
       {post.instagramEnabled && post.threads?.enabled && <ThreadsNote post={post} threads={post.threads} />}
       {post.instagramEnabled && post.story?.enabled && <StoryNote post={post} story={post.story} />}

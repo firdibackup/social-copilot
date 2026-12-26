@@ -12,11 +12,13 @@ describe('parseVideoDoc', () => {
   it('keeps a complete document exactly as it was', () => {
     const full = doc({
       clips: [newClip({ kind: 'image', assetId: ID }), newClip({ kind: 'video', assetId: ID, trimStartMs: 500, speed: 1.5, volume: 0.5 }, 4000, { transition: { kind: 'fade', durationMs: 400 } })],
-      overlays: [newOverlay({ kind: 'color', color: '#ff0000' }, 0)],
+      overlays: [newOverlay({ kind: 'color', color: '#ff0000', to: '#1b4332' }, 0)],
       texts: [newText('Halo', 0)],
       audio: [newAudio('music', ID, 0, 5000)],
     })
     full.clips[1].motionSpan = { from: 0.25, to: 1 }
+    full.clips[0].look = { ...full.clips[0].look, brightness: -45, blur: 60 }
+    full.clips[0].line = 'Kalimat yang belum bersuara.'
     expect(through(full)).toEqual(full)
   })
 

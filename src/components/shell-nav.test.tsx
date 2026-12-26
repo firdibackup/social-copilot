@@ -20,7 +20,7 @@ vi.mock('@/app/masuk/actions', () => ({ signOut: async () => undefined }))
 vi.mock('@/i18n/actions', () => ({ setLocale: async () => undefined }))
 
 const { MobileNav } = await import('./mobile-nav')
-const { Sidebar } = await import('./sidebar')
+const { Sidebar, VideoSection } = await import('./sidebar')
 const { LocaleToggle } = await import('./locale-toggle')
 const { CreditBar } = await import('./subscription-status')
 
@@ -42,9 +42,11 @@ describe('app shell navigation', () => {
       // Exactly one current page, and it carries the three gradient bars.
       expect(html.match(/aria-current="page"/g)).toHaveLength(1)
       expect(html.match(/bg-signature/g)).toHaveLength(3)
-      for (const label of Object.values(catalogs[locale].shell.nav).filter((v) => v !== catalogs[locale].shell.nav.mimoShort && v !== catalogs[locale].shell.nav.admin)) {
+      for (const label of Object.values(catalogs[locale].shell.nav).filter((v) => v !== catalogs[locale].shell.nav.mimoShort && v !== catalogs[locale].shell.nav.admin && v !== catalogs[locale].shell.nav.video)) {
         expect(html).toContain(label)
       }
+      expect(html).not.toContain('href="/video"')
+      expect(render(locale, <Sidebar workspace={null} instagramStatus={null} threadsStatus={null} credits={null} account={null} admin={null} video={<VideoSection />} />)).toContain('href="/video"')
       // Labels truncate rather than wrap the 236px rail, in both languages.
       expect(html).toContain('min-w-0 truncate')
       expect(html).toMatch(/<button[^>]*data-logout[^>]*class="[^"]*min-h-11 min-w-11/)

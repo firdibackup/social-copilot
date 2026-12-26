@@ -32,6 +32,8 @@ describe('readCommonsVideos', () => {
 describe('providerFile', () => {
   it('takes only the https files of that provider', () => {
     expect(providerFile('commons', 'https://upload.wikimedia.org/a.webm')?.hostname).toBe('upload.wikimedia.org')
+    // Resized photos come from their own host.
+    expect(providerFile('commons', 'https://thumb.wikimedia.org/a.jpg/1280px-a.jpg?utm_source=commons.wikimedia.org')).not.toBeNull()
     for (const url of ['http://upload.wikimedia.org/a', 'https://upload.wikimedia.org:8443/a', 'https://a@upload.wikimedia.org/a', 'https://upload.wikimedia.org.evil.id/a', 'https://127.0.0.1/a', 'bukan tautan']) {
       expect(providerFile('commons', url), url).toBeNull()
     }

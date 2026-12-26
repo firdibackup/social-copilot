@@ -1,0 +1,24 @@
+import 'server-only'
+import { join } from 'node:path'
+import { downloadPublic, RemoteFetchError } from '../web-fetch'
+import { VideoError } from './error'
+import { fileUserAgent, providerFile } from './media-search'
+import { UPLOAD_LIMITS, type MediaHit } from './options'
+
+/** The credit line of a free photo or video, as the document stores it. */
+export const hitCredit = (hit: Pick<MediaHit, 'kind' | 'author' | 'license'>) =>
+  `${hit.kind === 'video' ? 'Video' : 'Foto'}: ${hit.author.slice(0, 80)} / ${hit.license.slice(0, 80)}`
+
+/** Saves a search result's file in `dir`. Only the provider's own hosts are asked, at every redirect. */
+export async function fetchHit(hit: Pick<MediaHit, 'provider' | 'kind' | 'fileUrl'>, dir: string, signal: AbortSignal, name = 'hit', maxBytes = UPLOAD_LIMITS[hit.kind].bytes): Promise<string> {
+  const url = providerFile(hit.provider, hit.fileUrl)
+  if (!url) throw new VideoError('bad_link')
+  const path = join(/*turbopackIgnore: true*/ dir, name)
+  try {
+    await downloadPublic(url.href, path, maxBytes, signal, { allowedHostname: url.hostname, userAgent: fileUserAgent(hit.provider) })
+  } catch (error) {
+    signal.throwIfAborted()
+    throw error instanceof RemoteFetchError ? new VideoError('source_failed', error.message) : error
+  }
+  return path
+}

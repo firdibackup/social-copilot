@@ -126,7 +126,7 @@ export function EditorWorkspace({ initial }: { initial: EditorInitial }) {
              {t('message20')} </Link>
         </Notice>
       )}
-      {post && <StatusNote post={post} />}
+      {post && <StatusNote post={post} reel={data?.reel ?? null} />}
       {post?.instagramEnabled && !instagramReady && post.status !== 'published' && (
         <Notice tone="warning">
            {t('message21')}{' '}

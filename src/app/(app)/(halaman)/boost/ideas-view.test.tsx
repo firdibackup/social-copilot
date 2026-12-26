@@ -9,7 +9,7 @@ import { IdeasView } from './ideas-view'
 import { momentText } from './moment-text'
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }))
-vi.mock('./actions', () => ({ startTrendCarouselAction: vi.fn(), startMomentCarouselAction: vi.fn() }))
+vi.mock('./actions', () => ({ startTrendCarouselAction: vi.fn(), startMomentCarouselAction: vi.fn(), startTrendReelAction: vi.fn() }))
 
 const now = Date.parse('2026-12-13T20:00:00Z')
 const idea: TrendIdea = {
@@ -35,6 +35,12 @@ describe('IdeasView', () => {
     expect(html).toContain('rel="noopener noreferrer nofollow"')
     expect(html).toContain('Sudah dibuat')
     expect(html).toContain('Diperbarui 5 mnt lalu')
+  })
+
+  it('offers a Reel only to who may use the video editor, also for a story that has its carousel', () => {
+    expect(render()).not.toContain('Jadikan Reels')
+    expect(render({ reels: true })).toContain('Jadikan Reels')
+    expect(render({ reels: true, ideas: [{ ...idea, work: { href: '/buat?id=p1', done: true } }] })).toContain('Jadikan Reels')
   })
 
   it('goes on with a boosted story instead of starting a second one', () => {

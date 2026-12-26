@@ -1,0 +1,105 @@
+import 'server-only'
+import { AiLimitError, quotaSpentMessage, remainingCredits, TrialLimitError, trialStatus } from '../ai'
+import type { AccountScope } from '../auth'
+import { getBillingCatalog } from '../billing-catalog'
+import { inspectCaption } from '../caption'
+import { MIN_LEAD_MS, parseWibInput } from '../format'
+import { freePublishProblem } from '../free-publish'
+import { schedulePost } from '../posts'
+import { hasStorageRoom } from '../storage-quota'
+import { db } from '../supabase'
+import { text } from './api'
+import { parseLink } from './download'
+import { VideoError } from './error'
+import { hitCredit } from './fetch-hit'
+import type { ImportPayload, VoicePayload } from './job-runner'
+import { enqueueVideoJob } from './jobs'
+import { createVideoAsset, type NewVideoAsset } from './media'
+import { providerFile, providerReady } from './media-search'
+import { isVoice, MIN_RENDER_MS, REEL_UNITS, VOICE_TEXT_MAX, type MediaHit } from './options'
+import { loadVideoProject } from './projects'
+import { saveReelPost } from './reel-post'
+import { repairSpoken } from './spoken'
+import { docDurationMs } from './timeline'
+
+/** What the browser asks for, checked, then handed to the queue. The routes under /api/video call these. */
+
+const whole = (value: unknown, min: number, max: number) => typeof value === 'number' && Number.isFinite(value) ? Math.min(max, Math.max(min, Math.round(value))) : min
+
+/** Refuses before anything is made when a reel can't be paid for; the charge itself happens in the worker. */
+export async function assertReelAffordable(userId: string): Promise<void> {
+  const trial = await trialStatus(userId)
+  if (trial) {
+    if (trial.contentUsed >= trial.contentLimit) throw new TrialLimitError()
+    return
+  }
+  const [{ remaining, period }, { catalog }] = await Promise.all([remainingCredits(userId), getBillingCatalog()])
+  if (remaining < catalog.rates.content + REEL_UNITS * catalog.rates.image) throw new AiLimitError(quotaSpentMessage(period))
+}
+
+/** A search result as the browser sends it back: only the provider's own file address and a stated licence are taken. */
+export function parseHit(value: unknown): MediaHit {
+  const hit = (typeof value === 'object' && value !== null ? value : {}) as Record<string, unknown>
+  const { provider, kind } = hit
+  if ((provider !== 'commons' && provider !== 'pexels' && provider !== 'pixabay') || !providerReady[provider]() || (kind !== 'image' && kind !== 'video')) throw new VideoError('bad_link')
+  const [fileUrl, pageUrl, license] = [text(hit.fileUrl, 2000), text(hit.pageUrl, 2000), text(hit.license, 100)]
+  if (!providerFile(provider, fileUrl) || !URL.canParse(pageUrl) || new URL(pageUrl).protocol !== 'https:') throw new VideoError('bad_link')
+  if (!license) throw new VideoError('no_license')
+  return {
+    key: pageUrl, provider, kind, title: text(hit.title, 200), thumbUrl: '', fileUrl, pageUrl, author: text(hit.author, 100), license,
+    width: 0, height: 0, durationMs: 0,
+  }
+}
+
+/** A pasted link needs the owner's word that they may use the video; a search result carries its licence. */
+export async function requestImport(scope: AccountScope, body: Record<string, unknown>): Promise<{ id: string; jobId: string }> {
+  let asset: NewVideoAsset
+  let payload: ImportPayload
+  if (body.hit !== undefined) {
+    const hit = parseHit(body.hit)
+    asset = { kind: hit.kind, origin: hit.provider, title: hit.title, license: hit.license, credit: hitCredit(hit), sourceUrl: hit.pageUrl }
+    payload = { hit }
+  } else {
+    if (body.rights !== true) throw new VideoError('rights_missing')
+    const url = parseLink(text(body.url, 2001))
+    asset = { kind: 'video', origin: 'link', title: url.hostname, sourceUrl: url.href, rightsConfirmed: true }
+    payload = { link: { url: url.href, startMs: whole(body.startMs, 0, 6 * 3_600_000) } }
+  }
+  if (!(await hasStorageRoom(scope.userId))) throw new VideoError('storage')
+  const id = await createVideoAsset(scope, asset)
+  try {
+    return { id, jobId: await enqueueVideoJob(scope, { kind: 'import', assetId: id, payload }) }
+  } catch (error) {
+    await db().from('video_assets').delete().eq('id', id).eq('user_id', scope.userId)
+    throw error
+  }
+}
+
+export async function requestVoice(scope: AccountScope, body: Record<string, unknown>): Promise<string> {
+  const line = repairSpoken(text(body.text, VOICE_TEXT_MAX))
+  if (!line || !isVoice(body.voice)) throw new VideoError('voice', 'permintaan')
+  if (!(await hasStorageRoom(scope.userId))) throw new VideoError('storage')
+  const payload: VoicePayload = { text: line, voice: body.voice, ratePct: whole(body.ratePct ?? 0, -50, 50) }
+  return enqueueVideoJob(scope, { kind: 'voice', payload })
+}
+
+export async function requestRender(scope: AccountScope, projectId: string, body: Record<string, unknown>): Promise<string> {
+  const durationMs = docDurationMs((await loadVideoProject(scope, projectId)).doc)
+  if (!durationMs) throw new VideoError('empty_doc')
+  if (durationMs < MIN_RENDER_MS) throw new VideoError('too_short')
+  return enqueueVideoJob(scope, { kind: 'render', projectId, payload: { coverAtMs: whole(body.coverAtMs, 0, durationMs) } })
+}
+
+/** The last render as a draft post, and at `at` (WIB, from a datetime-local input) on Instagram when one is given. */
+export async function requestReelPost(scope: AccountScope, projectId: string, body: Record<string, unknown>, now = new Date()): Promise<{ postId: string }> {
+  const caption = typeof body.caption === 'string' ? body.caption.trim() : ''
+  if (inspectCaption(caption).errors.length) throw new VideoError('caption_long')
+  const at = typeof body.at === 'string' && body.at ? parseWibInput(body.at) : null
+  if (body.at && (!at || at.getTime() - now.getTime() < MIN_LEAD_MS)) throw new VideoError('time_invalid')
+  const postId = await saveReelPost(scope, projectId, caption)
+  if (at) {
+    if (await freePublishProblem(scope.userId, postId)) throw new VideoError('trial')
+    await schedulePost(scope.userId, postId, at)
+  }
+  return { postId }
+}

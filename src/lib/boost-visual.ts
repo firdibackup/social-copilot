@@ -104,7 +104,7 @@ const COVER_PHOTOS = 3
 const CELL = { width: 320, height: 260, columns: 4 }
 
 /** The candidates as one numbered contact sheet. */
-async function contactSheet(thumbs: readonly Buffer[]): Promise<string> {
+export async function contactSheet(thumbs: readonly Buffer[]): Promise<string> {
   const cells = await Promise.all(thumbs.map(async (thumb, index) => {
     const number = Buffer.from(`<svg width="56" height="40"><rect width="56" height="40" fill="#000"/><text x="28" y="29" font-family="sans-serif" font-size="26" font-weight="700" fill="#fff" text-anchor="middle">${index + 1}</text></svg>`)
     const input = await sharp(thumb).rotate().resize(CELL.width - 8, CELL.height - 8, { fit: 'contain', background: '#fff' }).flatten({ background: '#fff' })
@@ -150,7 +150,7 @@ export function parsePick(content: string, count: number, max: number): { picked
 }
 
 /** Wikimedia's image server drops a connection now and then, so a failed photo gets a second try. */
-async function download(url: string): Promise<Buffer> {
+export async function downloadThumb(url: string): Promise<Buffer> {
   const read = async () => Buffer.from((await fetchImage(url, 12_000_000, { userAgent: USER_AGENT })).bytes)
   return read().catch(read)
 }
@@ -161,7 +161,7 @@ export async function findCommonsCover(story: BoostStory, hook: string, plan: Vi
   const shown: { photo: CommonsPhoto; thumb: Buffer }[] = []
   for (let start = 0; start < found.length; start += DOWNLOADS) {
     shown.push(...(await Promise.all(found.slice(start, start + DOWNLOADS).map(async (photo) =>
-      download(photo.thumbUrl).then((thumb) => [{ photo, thumb }], () => [])))).flat())
+      downloadThumb(photo.thumbUrl).then((thumb) => [{ photo, thumb }], () => [])))).flat())
   }
   if (shown.length === 0) {
     console.error('[boost] tidak ada foto Wikimedia yang bisa dilihat untuk:', plan.queries.join(', '))
@@ -173,7 +173,7 @@ export async function findCommonsCover(story: BoostStory, hook: string, plan: Vi
   if (picked.length === 0) return null
   const chosen = await Promise.all(picked.map(async (index) => ({
     photo: photos[index],
-    bytes: await download(photos[index].imageUrl).catch((error) => {
+    bytes: await downloadThumb(photos[index].imageUrl).catch((error) => {
       console.error('[boost] foto Wikimedia besar gagal diambil, pakai yang kecil:', describeError(error))
       return shown[index].thumb
     }),

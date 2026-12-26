@@ -436,6 +436,8 @@
     "message5": "Saved"
   },
   "statusNote": {
+    "reel": "This post goes out as a Reel. The picture below is its cover, and photos you add won't be published.",
+    "openVideo": "Edit the video in Video editor",
     "seePlans": "See plans",
     "message1": "The last publishing attempt is unconfirmed, so this post is locked to avoid publishing twice. Choose Try again (we'll check Instagram first) or Duplicate to edit a copy.",
     "message2": "Attempt ",

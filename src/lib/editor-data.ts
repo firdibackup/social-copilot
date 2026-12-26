@@ -23,6 +23,7 @@ import { slideVersions, type SlideVersions } from './slide-edit-options'
 import { listUnfinishedSlides } from './slides'
 import { ideaShape } from './template-pick'
 import { getThreadsConnection } from './threads-connection'
+import { getPostReel } from './video/reel-post'
 
 const DAY_MS = 86_400_000
 
@@ -48,7 +49,7 @@ export async function loadEditorDetail({ userId, accountId }: AccountScope, para
   // Check account ownership before loading dependent records or signing their media.
   const post = postId ? await getPost(userId, postId, accountId) : null
   const jobPromise = post ? getContentJob(userId, post.id) : Promise.resolve(null)
-  const [job, slides, edits, steps, idea, threadItems, schedule, taken] = await Promise.all([
+  const [job, slides, edits, steps, idea, threadItems, schedule, taken, reel] = await Promise.all([
     jobPromise,
     post ? listUnfinishedSlides(userId, post.id) : [],
     post ? listSlideEdits(userId, post.id, now) : [],
@@ -59,6 +60,7 @@ export async function loadEditorDetail({ userId, accountId }: AccountScope, para
     post ? listThreadItems(userId, post.id) : [],
     getScheduleSettings(userId, accountId).catch(logAndNull),
     listTakenTimes(userId, accountId, now, new Date(now.getTime() + SLOT_LOOKAHEAD_DAYS * DAY_MS)).catch(() => []),
+    post ? getPostReel(userId, post.id).catch(logAndNull) : null,
   ])
   // What "Biar AI pilih" reads from the idea: its title, the facts it came with and its script.
   const shape = idea ? ideaShape({
@@ -76,7 +78,7 @@ export async function loadEditorDetail({ userId, accountId }: AccountScope, para
     if (found.undo || found.redo) versions[assetId] = found
   }
   return {
-    post, job, edits, versions, idea, story, threadItems, shape,
+    post, job, edits, versions, idea, story, threadItems, shape, reel,
     slides: slides.map(({ id, position, format, status, error }) => ({
       id, position, format, status: status === 'ready' ? 'generating' as const : status, error,
     })),

@@ -15,8 +15,9 @@ export const TEXT_STYLE: TextStyle = {
   stroke: null, shadow: true, box: null, lineHeight: 1.15, letterSpacing: 0,
 }
 
+/** Above the band Instagram covers with its caption and buttons (the lowest 35%). */
 export const CAPTIONS: Captions = {
-  on: true, words: [], preset: 'karaoke', highlight: '#ffd43b', y: 0.68, wordsPerView: 4,
+  on: true, words: [], preset: 'karaoke', highlight: '#ffd43b', y: 0.6, wordsPerView: 4,
   style: { ...TEXT_STYLE, size: 0.07, stroke: { color: '#000000', width: 0.006 } },
 }
 
@@ -34,6 +35,12 @@ export const newClip = (media: Media, durationMs = PHOTO_MS, extra: Partial<Clip
 export const newText = (text: string, startMs: number, durationMs = PHOTO_MS, extra: Partial<TextItem> = {}): TextItem => ({
   id: newId(), startMs, durationMs, transform: { x: 0.5, y: 0.3, scale: 1, rotation: 0, opacity: 1 }, keyframes: [], enter: 'fade', exit: 'none',
   text, width: 0.84, style: { ...TEXT_STYLE }, ...extra,
+})
+
+/** Who made a photo or film, small in the corner Instagram leaves free. The licence asks for it, so it must stay readable. */
+export const newCredit = (credit: string, startMs: number, durationMs: number): TextItem => newText(credit, startMs, durationMs, {
+  transform: { x: 0.5, y: 0.165, scale: 1, rotation: 0, opacity: 1 }, enter: 'none', width: 0.86,
+  style: { ...TEXT_STYLE, size: 0.032, weight: 600, shadow: false, box: { color: '#171827', opacity: 0.6, radius: 0.01 }, lineHeight: 1.35 },
 })
 
 export const newOverlay = (media: Media, startMs: number, durationMs = PHOTO_MS, extra: Partial<Overlay> = {}): Overlay => ({

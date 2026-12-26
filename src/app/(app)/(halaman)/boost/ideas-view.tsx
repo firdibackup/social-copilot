@@ -6,17 +6,18 @@ import { useRouter } from 'next/navigation'
 import { useLayoutEffect, useMemo, useRef, useState, useTransition } from 'react'
 import type { IconType } from 'react-icons'
 import {
-  PiArrowRight, PiArrowSquareOut, PiArrowsClockwise, PiCheckCircle, PiDeviceMobileDuotone, PiDressDuotone, PiFireDuotone, PiForkKnifeDuotone,
+  PiArrowRight, PiArrowSquareOut, PiArrowsClockwise, PiCheckCircle, PiFilmSlate, PiDeviceMobileDuotone, PiDressDuotone, PiFireDuotone, PiForkKnifeDuotone,
   PiGlobeHemisphereEastDuotone, PiLightbulb, PiLockSimple, PiMagnifyingGlass, PiNewspaperDuotone, PiPencilSimple, PiPlantDuotone,
   PiSoccerBallDuotone, PiSparkle, PiStorefrontDuotone, PiTrendUpDuotone, PiX,
 } from 'react-icons/pi'
 import { LinkIcon } from '@/components/link-icon'
+import { isTrialLimit, showUpgradeDialog } from '@/components/upgrade-dialog'
 import { daysBetween, jakartaDate, MOMENT_ANGLES, type SalesMoment } from '@/lib/sales-moments'
 import {
   matchesTrendQuery, sortTrendIdeas, TREND_CATEGORIES, TREND_SORTS,
   type TrendCategory, type TrendIdea, type TrendSort,
 } from '@/lib/trend-options'
-import { startMomentCarouselAction, startTrendCarouselAction, type StartResult } from './actions'
+import { startMomentCarouselAction, startTrendCarouselAction, startTrendReelAction, type StartResult } from './actions'
 import { momentText } from './moment-text'
 
 interface IdeasViewProps {
@@ -29,6 +30,8 @@ interface IdeasViewProps {
   locale: string
   /** The trend list couldn't be read (the reason is in the server log). */
   failed: boolean
+  /** Whether this account may use the video editor, so a story can become a Reel too. */
+  reels?: boolean
   /** The account's ideas (Disimpan), newest first. */
   saved?: SavedIdea[]
   /** The tab shown first. */
@@ -61,7 +64,7 @@ function relative(iso: string, now: number, locale: string): string {
   return format.format(Math.round(hours / 24), 'day')
 }
 
-export function IdeasView({ ideas, lockedCount, lastRunAt, moments, now, locale, failed, saved = [], initialTab = 'trends' }: IdeasViewProps) {
+export function IdeasView({ ideas, lockedCount, lastRunAt, moments, now, locale, failed, reels = false, saved = [], initialTab = 'trends' }: IdeasViewProps) {
   const t = useTranslations('ideas')
   const router = useRouter()
   const [tab, setTab] = useState<Tab>(initialTab)
@@ -99,7 +102,8 @@ export function IdeasView({ ideas, lockedCount, lastRunAt, moments, now, locale,
         router.push(result.href)
         return
       }
-      setFailure(result.error)
+      if (isTrialLimit(result.error)) void showUpgradeDialog((href) => router.push(href))
+      else setFailure(result.error)
       setOpening(null)
     })
   }
@@ -184,7 +188,8 @@ export function IdeasView({ ideas, lockedCount, lastRunAt, moments, now, locale,
           {shown.map((idea) => (
             <li key={idea.id} className="min-w-0">
               <IdeaCard idea={idea} now={now} locale={locale} opening={opening === idea.id} disabled={opening !== null}
-                onMake={() => open(idea.id, () => startTrendCarouselAction(idea.id))} />
+                onMake={() => open(idea.id, () => startTrendCarouselAction(idea.id))}
+                reel={reels ? { opening: opening === `reel-${idea.id}`, onMake: () => open(`reel-${idea.id}`, () => startTrendReelAction(idea.id)) } : null} />
             </li>
           ))}
         </ul>
@@ -326,8 +331,9 @@ function Moments({ moments, now, opening, onOpen }: {
  * A story as the cover of the carousel it becomes: the photo, the headline on the white panel Boost covers have, and
  * the next slides waiting behind it. Title and photo have a fixed share, so the covers match whatever the story.
  */
-function IdeaCard({ idea, now, locale, opening, disabled, onMake }: {
+function IdeaCard({ idea, now, locale, opening, disabled, onMake, reel }: {
   idea: TrendIdea; now: number; locale: string; opening: boolean; disabled: boolean; onMake: () => void
+  reel: { opening: boolean; onMake: () => void } | null
 }) {
   const t = useTranslations('ideas')
   // An outlet's thumbnail can be gone or refused; the cover then shows the category's icon, as for a story without one.
@@ -397,6 +403,13 @@ function IdeaCard({ idea, now, locale, opening, disabled, onMake }: {
             className="flex h-10 w-full items-center justify-center gap-1.5 rounded-lg bg-accent px-3 text-sm font-semibold text-white hover:bg-accent-deep disabled:opacity-60">
             {opening ? <PiArrowsClockwise size={16} aria-hidden="true" className="animate-spin" /> : <PiSparkle size={16} aria-hidden="true" />}
             {opening ? t('card.making') : t('card.make')}
+          </button>
+        )}
+        {reel && (
+          <button type="button" onClick={reel.onMake} disabled={disabled}
+            className="mt-2 flex h-10 w-full items-center justify-center gap-1.5 rounded-lg border border-hairline bg-white px-3 text-sm font-semibold text-ink hover:border-accent/50 hover:bg-accent-soft/30 disabled:opacity-60">
+            {reel.opening ? <PiArrowsClockwise size={16} aria-hidden="true" className="animate-spin" /> : <PiFilmSlate size={16} aria-hidden="true" className="text-accent" />}
+            {reel.opening ? t('card.reelMaking') : t('card.reel')}
           </button>
         )}
       </div>

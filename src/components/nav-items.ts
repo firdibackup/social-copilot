@@ -6,6 +6,8 @@ import {
   PiChartLineUpDuotone,
   PiChatsCircle,
   PiChatsCircleDuotone,
+  PiFilmSlate,
+  PiFilmSlateDuotone,
   PiGearSix,
   PiGearSixDuotone,
   PiImages,
@@ -33,7 +35,7 @@ export type NavIcon = ComponentType<NavIconProps>
 
 export interface NavItem {
   href: string
-  labelKey: 'calendar' | 'mimo' | 'create' | 'ideas' | 'inbox' | 'analytics' | 'assets' | 'brand' | 'settings' | 'admin'
+  labelKey: 'calendar' | 'mimo' | 'create' | 'ideas' | 'inbox' | 'analytics' | 'assets' | 'brand' | 'settings' | 'video' | 'admin'
   /** Optional compact label for the phone's six-slot bottom bar. */
   shortLabelKey?: 'mimoShort'
   /** Regular weight, for every page but the current one. */
@@ -56,6 +58,9 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { href: '/brand', labelKey: 'brand', icon: PiSwatches, activeIcon: PiSwatchesDuotone },
   { href: '/pengaturan', labelKey: 'settings', icon: PiGearSix, activeIcon: PiGearSixDuotone },
 ]
+
+/** Shown only to who may use the video editor while it is new (canUseVideo), in the sidebar under the menu. */
+export const VIDEO_ITEM: NavItem = { href: '/video', labelKey: 'video', icon: PiFilmSlate, activeIcon: PiFilmSlateDuotone }
 
 /** Shown only to admins (ADMIN_EMAILS), in the sidebar under its own heading. */
 export const ADMIN_ITEM: NavItem = { href: '/admin', labelKey: 'admin', icon: PiShieldCheck, activeIcon: PiShieldCheckDuotone }

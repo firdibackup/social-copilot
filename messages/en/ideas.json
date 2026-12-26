@@ -260,6 +260,8 @@
     "fit": "Fit {score}",
     "continue": "Continue",
     "open": "Open carousel",
+    "reel": "Make a Reel",
+    "reelMaking": "Opening the video editor…",
     "draft": "Not finished"
   },
   "locked": {
@@ -278,7 +280,8 @@
   "errors": {
     "missing": "This idea is no longer on the list. Reload the page.",
     "locked": "This idea needs a Lite subscription.",
-    "failed": "The idea couldn't be opened. Try again in a moment."
+    "failed": "The idea couldn't be opened. Try again in a moment.",
+    "reelFailed": "The Reel couldn't be made. Try again in a moment."
   },
   "tabs": {
     "trends": "Today's Trends",

@@ -1,0 +1,138 @@
+import 'server-only'
+import { randomUUID } from 'node:crypto'
+import { AiOutputError, readJson, snippetOf } from '../ai'
+import type { ContentLanguage } from '../ai-language'
+import { calmHook, type BoostStory } from '../boost-script'
+import type { BrandContext } from '../brand-options'
+import { writerCompletion } from '../content-ai'
+import { clip } from '../script-options'
+import { TEMPLATE_CAPTION_MAX } from '../template-fill-ai'
+import type { Motion, Transition } from './doc'
+import { VideoError } from './error'
+import { REEL_PICTURES, VOICE_TEXT_MAX, type ReelPicture, type ReelScene } from './options'
+import { buildReelMessages, REEL_LIMITS, reelFixMessage, reelSourceLine, SPEED } from './reel-prompt'
+import { misread, repairSpoken, shownOf, spokenOf } from './spoken'
+
+export interface ReelScript { scenes: ReelScene[]; caption: string; sensitive: boolean }
+
+const MOTIONS: readonly Motion[] = ['none', 'zoomIn', 'zoomOut', 'panLeft', 'panRight', 'panUp', 'panDown']
+const LOUD: readonly Transition[] = ['zoom', 'circle', 'blur', 'spin', 'glitch']
+const TRANSITIONS: readonly Transition[] = ['none', 'fade', 'fadeBlack', 'fadeWhite', 'slideLeft', 'slideRight', 'slideUp', 'slideDown', 'pushLeft', 'pushUp', 'wipeLeft', 'wipeUp', ...LOUD]
+const BANNED = [
+  'sebenarnya', 'pada dasarnya', 'perlu diketahui', 'di era digital', 'tahukah kamu', 'ternyata', 'game changer',
+  'gila', 'geger', 'heboh', 'wajib tahu', 'viral', 'fyp', 'rahasia', 'dijamin', 'pasti berhasil', 'terbaik', 'nomor 1', 'termurah', 'terlaris', 'anda',
+]
+/** A story with one of these in its title or summary is sensitive, whatever the model says. */
+const SENSITIVE = /\b(banjir|gempa|longsor|tsunami|bencana|meninggal|tewas|korban|kecelakaan|kebakaran|pembunuhan|korupsi|tersangka|demo|kerusuhan|bunuh diri|pemerkosaan|terorisme|sara|pemilu|pilkada|duka|wafat|jenazah)\b/i
+
+const flat = (value: unknown, max: number) => typeof value === 'string' ? clip(value.replace(/\s+/g, ' ').trim(), max) : ''
+const wordsIn = (text: string) => text.split(/\s+/).filter(Boolean).length
+const pick = <T extends string>(value: unknown, allowed: readonly T[], otherwise: T): T => allowed.find((one) => one === value) ?? otherwise
+
+/** Digits only, without the zeros behind them: "Rp1.500.000", "1,5" and "1,50" all start as "15". */
+const digits = (text: string) => text.replace(/\D/g, '')
+const numbersIn = (text: string) => (text.match(/\d[\d.,:]*/g) ?? []).map(digits).filter(Boolean)
+
+/** Numbers of two digits and up that the story doesn't have. A single digit is usually a count ("3 hal"). */
+export function unknownNumbers(text: string, story: BoostStory): string[] {
+  const known = numbersIn([story.title, story.summary, story.article, story.date].join(' '))
+  const same = (wanted: string) => known.some((number) => number === wanted || number.replace(/0+$/, '') === wanted.replace(/0+$/, ''))
+  return [...new Set(numbersIn(text).filter((number) => number.length > 1 && !same(number)))]
+}
+
+/** The script in the model's answer. What code can put right by itself is put right here, the rest is for reelIssues. */
+export function parseReelAnswer(content: string, story: BoostStory, language: ContentLanguage): ReelScript {
+  const answer = readJson(content)
+  const listed: unknown[] = Array.isArray(answer?.adegan) ? answer.adegan : []
+  const sensitive = answer?.sensitif === true || SENSITIVE.test(`${story.title} ${story.summary}`)
+  let loud = 0
+  const transitionOf = (value: unknown, scene: number): Transition => {
+    if (scene === 0) return 'none'
+    const kind = pick(value, TRANSITIONS, 'fade')
+    if (sensitive) return kind === 'fadeBlack' ? kind : 'fade'
+    return LOUD.includes(kind) && ++loud > 2 ? 'fade' : kind
+  }
+  const scenes = listed.slice(0, REEL_LIMITS.scenes.max).flatMap((value, scene): ReelScene[] => {
+    const row = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>
+    const visual = (row.visual && typeof row.visual === 'object' ? row.visual : {}) as Record<string, unknown>
+    const say = flat(row.suara, VOICE_TEXT_MAX)
+    const queries: unknown[] = Array.isArray(visual.kata_kunci) ? visual.kata_kunci : []
+    const wanted: ReelPicture = pick(visual.jenis, REEL_PICTURES, 'commons_foto')
+    const motion = pick(row.gerak, MOTIONS, 'zoomIn')
+    return say ? [{
+      id: randomUUID(), voice: shownOf(say), say, onScreen: flat(row.teks_layar, 60),
+      queries: [...new Set(queries.map((query) => flat(query, 60)).filter(Boolean))].slice(0, 2), scene: flat(visual.adegan_ai, 400),
+      picture: sensitive && wanted === 'gambar_ai' ? 'commons_foto' : wanted,
+      motion: sensitive && motion !== 'zoomOut' && motion !== 'none' ? 'zoomIn' : motion, transition: transitionOf(row.transisi, scene),
+    }] : []
+  })
+  if (!answer || !scenes.length) throw new AiOutputError(snippetOf(content))
+  scenes[0] = { ...scenes[0], onScreen: calmHook(scenes[0].onScreen) }
+  const source = reelSourceLine(story, language)
+  let caption = typeof answer.caption === 'string' ? answer.caption.replace(/\r\n/g, '\n').trim() : ''
+  if (!caption.includes(story.url)) caption = `${clip(caption, TEMPLATE_CAPTION_MAX - source.length - 2)}\n\n${source}`.trim()
+  return { scenes, caption: clip(caption, TEMPLATE_CAPTION_MAX), sensitive }
+}
+
+const inventedIn = ({ scenes, caption }: ReelScript, story: BoostStory) =>
+  unknownNumbers([...scenes.flatMap((scene) => [scene.voice, scene.onScreen]), caption.replaceAll(story.url, '')].join(' '), story)
+
+/** What is wrong with a script, in words the model can act on. */
+export function reelIssues(script: ReelScript, story: BoostStory, language: ContentLanguage): string[] {
+  const { scenes, caption } = script
+  const { scenes: count, seconds, words } = REEL_LIMITS
+  const invented = inventedIn(script, story)
+  const spoken = scenes.map((scene) => spokenOf(scene.say))
+  const lasts = (perSecond: number) => spoken.reduce((sum, line) => sum + line.length / perSecond + SPEED.gapSeconds, 0)
+  const seen = [...scenes.flatMap((scene) => [scene.voice, scene.onScreen]), caption.replace(/https?:\S+|#\S+/g, ' ')].join(' ').toLowerCase()
+  const banned = BANNED.filter((word) => new RegExp(`(?<!\\p{L})${word}(?!\\p{L})`, 'u').test(seen))
+  return [
+    ...(scenes.length < count.min ? [`Baru ${scenes.length} adegan, harus ${count.min} sampai ${count.max}.`] : []),
+    ...(lasts(SPEED.ardi) < seconds.min ? [`Naskah terlalu pendek, kira-kira ${Math.round(lasts(SPEED.ardi))} detik. Total ucapan harus 350 sampai 540 huruf.`] : []),
+    ...(lasts(SPEED.gadis) > seconds.max ? [`Naskah terlalu panjang, kira-kira ${Math.round(lasts(SPEED.gadis))} detik. Total ucapan harus 350 sampai 540 huruf.`] : []),
+    ...(spoken[0].length > REEL_LIMITS.hookSpoken ? [`Hook ${spoken[0].length} huruf saat dibaca, paling banyak ${REEL_LIMITS.hookSpoken}. Pindahkan rinciannya ke teks_layar.`] : []),
+    ...scenes.flatMap((scene, index) => {
+      const said = wordsIn(scene.voice)
+      const wrong = language === 'en' ? [] : misread(scene.say)
+      return [
+        ...(said < words.min || said > words.max ? [`Adegan ${index + 1}: ${said} kata tampil, harus ${words.min} sampai ${words.max}.`] : []),
+        ...(spoken[index].length > REEL_LIMITS.spoken ? [`Adegan ${index + 1}: ucapan ${spoken[index].length} huruf, paling banyak ${REEL_LIMITS.spoken}.`] : []),
+        ...(wordsIn(scene.onScreen) > REEL_LIMITS.screenWords || scene.onScreen.length > REEL_LIMITS.screen ? [`Adegan ${index + 1}: teks_layar terlalu panjang, paling banyak ${REEL_LIMITS.screenWords} kata dan ${REEL_LIMITS.screen} huruf.`] : []),
+        ...(language !== 'en' && /\d/.test(spoken[index]) ? [`Adegan ${index + 1}: ada angka yang belum ditulis {tampil|ucap}.`] : []),
+        ...(wrong.length ? [`Adegan ${index + 1}: bacaan ini tidak sama dengan angkanya: ${wrong.join(', ')}.`] : []),
+        ...(/["“”]/.test(scene.voice) ? [`Adegan ${index + 1}: tanpa tanda kutip di suara.`] : []),
+      ]
+    }),
+    ...(banned.length ? [`Kata terlarang: ${banned.join(', ')}.`] : []),
+    ...(!scenes[scenes.length - 1].voice.toLowerCase().includes(story.source.toLowerCase()) ? [`Adegan penutup harus menyebut nama media "${story.source}" di suara.`] : []),
+    ...(invented.length ? [`Angka ini tidak ada di berita, hapus atau tulis persis seperti di berita: ${invented.join(', ')}.`] : []),
+  ]
+}
+
+const TRIES = 3
+
+/**
+ * Writes the script, sending it back twice at most. The answer with the fewest slips is used, because a hook that
+ * takes a second longer is no reason to fail; a number that isn't in the story, or a script too short to be one, is.
+ */
+export async function writeReelScript(story: BoostStory, brand: BrandContext | null, language: ContentLanguage, voiceLabel: string, signal: AbortSignal): Promise<ReelScript> {
+  const messages = buildReelMessages(story, brand, language, voiceLabel)
+  let best: { script: ReelScript; issues: string[] } | null = null
+  let last = ''
+  let issues: string[] = []
+  for (let attempt = 0; attempt < TRIES && (attempt === 0 || issues.length); attempt++) {
+    last = await writerCompletion(attempt ? [...messages, { role: 'user', content: reelFixMessage(last, issues) }] : messages, signal, undefined, 'low')
+    try {
+      const script = parseReelAnswer(last, story, language)
+      issues = reelIssues(script, story, language)
+      const usable = script.scenes.length >= 4 && !inventedIn(script, story).length
+      if (usable && (!best || issues.length < best.issues.length)) best = { script, issues }
+    } catch (error) {
+      if (!(error instanceof AiOutputError)) throw error
+      issues = ['Jawabannya bukan JSON dengan daftar "adegan" yang berisi "suara".']
+    }
+  }
+  if (!best) throw new VideoError('script', issues.join(' '))
+  if (best.issues.length) console.warn('[video] naskah dipakai dengan catatan:', best.issues)
+  return { ...best.script, scenes: best.script.scenes.map((scene) => ({ ...scene, say: repairSpoken(scene.say) })) }
+}

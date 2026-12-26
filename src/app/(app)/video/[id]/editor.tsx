@@ -1,0 +1,156 @@
+'use client'
+
+import { useRouter } from 'next/navigation'
+import { useTranslations } from 'next-intl'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import type { Locale } from '@/i18n/locale-config'
+import { errorCode, videoApi } from '@/lib/video/client'
+import { insertAudio, insertClip, insertOverlay } from '@/lib/video/compose'
+import { newClip } from '@/lib/video/defaults'
+import { VIDEO_MAX_MS, type VideoDoc } from '@/lib/video/doc'
+import type { VideoMedia, VideoProjectDetail } from '@/lib/video/options'
+import { docDurationMs } from '@/lib/video/timeline'
+import { Compact } from './compact'
+import { cx, SECONDARY } from './controls'
+import { EditorContext, useEditor, type Editor, type PanelId, type Tone } from './editor-context'
+import { Header } from './header'
+import { Inspector } from './inspector'
+import { LeftPanel } from './left-panel'
+import type { MediaActions } from './media-panel'
+import { Preview } from './preview'
+import { PublishDialog } from './publish-dialog'
+import { shortcuts, useShortcuts } from './shortcuts'
+import { TimelineFrame } from './timeline-frame'
+import { TimelineView } from './timeline-view'
+import { ToolRail } from './tool-rail'
+import { itemActions } from './use-actions'
+import { useFiles } from './use-files'
+import { usePlayer } from './use-player'
+import { useProject } from './use-project'
+import { useRender } from './use-render'
+
+const WIDE = '(min-width: 1024px)'
+const watchWidth = (changed: () => void) => {
+  const media = window.matchMedia(WIDE)
+  media.addEventListener('change', changed)
+  return () => media.removeEventListener('change', changed)
+}
+
+/** The frame of the editor: it holds what the parts share and puts them in their places. */
+export function VideoEditor({ project, locale, reload }: { project: VideoProjectDetail; locale: Locale; reload: () => Promise<void> }) {
+  const t = useTranslations('video')
+  const { doc, latest, revision, save, flush, edit, undo, redo, canUndo, canRedo } = useProject(project)
+  const [picked, setPicked] = useState<readonly string[]>([])
+  const [panel, setPanel] = useState<PanelId | null>(project.doc.clips.length ? 'script' : 'media')
+  const [message, setMessage] = useState<{ text: string; tone: Tone } | null>(null)
+  const [finishAt, setFinishAt] = useState<number | null>(null)
+  const [canvas, setCanvas] = useState<HTMLCanvasElement | null>(null)
+  const { files, addFiles, renew } = useFiles(project.media)
+  const assets = useMemo(() => Object.fromEntries(Object.values(files).flatMap((file) => file.url ? [[file.id, { url: file.url, kind: file.kind }]] : [])), [files])
+  const { state, playhead, seek, pause, toggle } = usePlayer(canvas, doc, assets, (assetId) => { if (assetId) renew() })
+  const render = useRender(project, flush)
+  const wide = useSyncExternalStore(watchWidth, () => window.matchMedia(WIDE).matches, () => true)
+
+  const total = docDurationMs(doc)
+  const locked = save.state === 'conflict'
+  // What was selected may be gone after an undo.
+  const known = new Set([doc.clips, doc.overlays, doc.texts, doc.audio].flatMap((track) => track.map((item) => item.id)))
+  const selection = picked.filter((id) => known.has(id))
+  const selectedId = selection.at(-1) ?? null
+  const select = (ids: string | readonly string[] | null) => setPicked(ids === null ? [] : typeof ids === 'string' ? [ids] : ids)
+  const say = useCallback((text: string, tone: Tone = 'info') => setMessage({ text, tone }), [])
+  const full = () => say(t('editor.full'), 'bad')
+
+  const put = (made: { doc: VideoDoc; id: string } | null, file?: VideoMedia) => {
+    if (!made) return full()
+    if (file) addFiles([file])
+    edit(() => made.doc)
+    select(made.id)
+  }
+  const chosen = doc.clips.find((clip) => clip.id === selectedId) ?? doc.overlays.find((item) => item.id === selectedId)
+  const media: MediaActions = {
+    addClip: (file) => put(insertClip(latest(), file, playhead.get()), file),
+    addOverlay: (file) => put(insertOverlay(latest(), file, playhead.get()), file),
+    addAudio: (file, role) => put(insertAudio(latest(), role, { assetId: file.id, durationMs: file.durationMs }, role === 'music' ? 0 : playhead.get()), file),
+    addColor: () => {
+      const now = latest()
+      const clip = newClip({ kind: 'color', color: '#6558f5' })
+      put(docDurationMs(now) + clip.durationMs > VIDEO_MAX_MS ? null : { doc: { ...now, clips: [...now.clips, clip] }, id: clip.id })
+    },
+    replace: chosen ? (file) => {
+      addFiles([file])
+      const place = <T extends { id: string; durationMs: number }>(item: T): T => item.id !== chosen.id ? item : {
+        ...item, media: file.kind === 'video' ? { kind: 'video', assetId: file.id, trimStartMs: 0, speed: 1, volume: 0 } : { kind: 'image', assetId: file.id },
+        ...('credit' in item && { credit: file.credit, sourceUrl: file.sourceUrl }),
+      }
+      edit((now) => ({ ...now, clips: now.clips.map(place), overlays: now.overlays.map(place) }))
+    } : null,
+  }
+
+  const editor: Editor = {
+    project, locale, doc, latest, edit, undo, redo, canUndo, canRedo, save, revision, flush, locked,
+    selection, selectedId, select, toggleSelected: (id) => select(selection.includes(id) ? selection.filter((one) => one !== id) : [...selection, id]),
+    canvasRef: setCanvas, state, playing: state === 'playing', playhead, seek, pause, toggle, total,
+    files, addFiles, actions: itemActions({ selection, latest, playhead, edit, select, full }), media,
+    panel, openPanel: setPanel, say, render,
+    finishAt, openFinish: () => { pause(); setFinishAt(playhead.get()) }, closeFinish: () => setFinishAt(null),
+  }
+  useShortcuts(shortcuts(editor), finishAt === null)
+
+  return (
+    <EditorContext value={editor}>
+      <div className="fixed inset-0 z-40 flex h-dvh flex-col bg-[#f1f1f5]">
+        <Header />
+        {locked && <ConflictBar reload={reload} />}
+        {wide ? (
+          <div className="flex min-h-0 flex-1">
+            <ToolRail />
+            <div className="flex min-w-0 flex-1 flex-col">
+              <div className="flex min-h-0 flex-1">
+                <LeftPanel />
+                <div className="min-w-0 flex-1 [&>section]:h-full"><Preview /></div>
+                <aside aria-label={t('editor.project')} inert={locked} className={cx('w-[264px] shrink-0 overflow-y-auto border-l border-hairline bg-white min-[1360px]:w-[280px]', locked && 'opacity-50')}><Inspector /></aside>
+              </div>
+              <TimelineFrame><TimelineView /></TimelineFrame>
+            </div>
+          </div>
+        ) : <Compact />}
+        {message && <Toast key={message.text} {...message} close={() => setMessage(null)} />}
+        {finishAt !== null && <PublishDialog />}
+      </div>
+    </EditorContext>
+  )
+}
+
+function ConflictBar({ reload }: { reload: () => Promise<void> }) {
+  const t = useTranslations('video')
+  const router = useRouter()
+  const { project, latest, say } = useEditor()
+  const copyMine = async () => {
+    try {
+      const { id } = await videoApi<{ id: string }>('projects', { method: 'POST', body: { title: t('list.copyTitle', { title: project.title }), ratio: latest().ratio } })
+      const made = await videoApi<{ project: VideoProjectDetail }>(`projects/${id}`)
+      await videoApi(`projects/${id}`, { method: 'PUT', body: { revision: made.project.revision, doc: latest() } })
+      router.push(`/video/${id}`)
+    } catch (cause) {
+      say(t(`errors.${errorCode(cause)}`), 'bad')
+    }
+  }
+  return (
+    <div role="alert" className="flex shrink-0 flex-wrap items-center gap-3 bg-amber-100 px-4 py-2 text-sm text-amber-950">
+      <p className="min-w-60 flex-1">{t('editor.conflict')}</p>
+      <button type="button" className={cx(SECONDARY, 'h-9')} onClick={() => void reload().catch((cause: unknown) => say(t(`errors.${errorCode(cause)}`), 'bad'))}>{t('editor.conflictLoad')}</button>
+      <button type="button" className={cx(SECONDARY, 'h-9')} onClick={() => void copyMine()}>{t('editor.conflictCopy')}</button>
+    </div>
+  )
+}
+
+function Toast({ text, tone, close }: { text: string; tone: Tone; close: () => void }) {
+  const end = useRef(close)
+  useEffect(() => { end.current = close })
+  useEffect(() => {
+    const timer = setTimeout(() => end.current(), tone === 'bad' ? 7000 : 3500)
+    return () => clearTimeout(timer)
+  }, [tone])
+  return <p role={tone === 'bad' ? 'alert' : 'status'} className="fixed bottom-6 left-1/2 z-50 max-w-[min(100vw-2rem,30rem)] -translate-x-1/2 rounded-lg bg-ink px-4 py-2.5 text-sm font-medium text-white shadow-lg">{text}</p>
+}

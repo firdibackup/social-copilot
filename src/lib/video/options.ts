@@ -1,4 +1,4 @@
-import type { VideoDoc } from './doc'
+import type { Motion, Transition, VideoDoc } from './doc'
 
 /** What the browser and the server share about projects, files and jobs. No server code here. */
 
@@ -9,7 +9,7 @@ export type AssetKind = 'video' | 'audio' | 'image'
 /** Why something didn't work, as a key of messages/<bahasa>/video.json `errors`. */
 export const VIDEO_ERRORS = [
   'server', 'busy', 'connection', 'refused', 'quota', 'trial', 'storage', 'stopped', 'cancelled',
-  'project_missing', 'asset_missing', 'daily_limit', 'too_many_projects', 'reel_running', 'invalid_media', 'invalid_doc', 'empty_doc',
+  'project_missing', 'asset_missing', 'daily_limit', 'too_many_projects', 'reel_running', 'invalid_media', 'invalid_doc', 'empty_doc', 'too_short', 'conflict',
   'too_big', 'too_long', 'bad_file', 'rights_missing', 'bad_link', 'link_unsupported', 'source_blocked', 'source_failed', 'no_license',
   'trend_missing', 'trend_locked', 'script', 'voice', 'in_use',
   'not_rendered', 'already_published', 'post_locked', 'caption_long', 'time_invalid',
@@ -27,6 +27,10 @@ export const UPLOAD_LIMITS: Record<AssetKind, { bytes: number; ms: number }> = {
   audio: { bytes: 40 * MB, ms: 10 * 60_000 },
   image: { bytes: 20 * MB, ms: 0 },
 }
+/** A reel costs what a carousel of this many slides costs, and a free account's reel is one of its free carousels. */
+export const REEL_UNITS = 5
+/** Instagram takes a reel from 3 seconds. */
+export const MIN_RENDER_MS = 3000
 /** Per user in 24 hours. A render costs no credits, so this is what keeps the small server free for everyone. */
 export const DAILY_LIMITS: Record<JobKind, number> = { reel: 20, render: 30, media: 80, import: 80, voice: 300 }
 
@@ -106,8 +110,24 @@ export interface VideoProjectDetail {
   media: VideoMedia[]
 }
 
+/** What the script asks a scene to show: the story's own photo, free footage, an AI picture, or a card with its words. */
+export const REEL_PICTURES = ['foto_artikel', 'commons_foto', 'commons_video', 'stok', 'gambar_ai', 'kartu_teks'] as const
+export type ReelPicture = (typeof REEL_PICTURES)[number]
+
 /** One scene of a reel's script: what is said, what is shown on screen, and what to look for. */
-export interface ReelScene { id: string; voice: string; onScreen: string; queries: string[]; scene: string }
+export interface ReelScene {
+  id: string
+  /** As the subtitles show it. */
+  voice: string
+  /** The same line with its {shown|spoken} markers, see spoken.ts. */
+  say: string
+  onScreen: string
+  queries: string[]
+  scene: string
+  picture: ReelPicture
+  motion: Motion
+  transition: Transition
+}
 
 export interface MediaHit {
   /** Unique in one answer. */

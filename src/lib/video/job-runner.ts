@@ -1,0 +1,223 @@
+import 'server-only'
+import { mkdtemp, rm, stat, statfs } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { signMediaUrls } from '../assets'
+import type { AccountScope } from '../auth'
+import { describeError } from '../errors'
+import { GenerationCancelled, watchGeneration } from '../generation-cancellation'
+import { isTransientSlideError } from '../slide-generation'
+import { db, unwrap } from '../supabase'
+import { VIDEO_SIZES } from './doc'
+import { downloadLink, LINK_CLIP_MS } from './download'
+import { renderVideo } from './engine/server'
+import { answered, VideoError } from './error'
+import { videoErrorCode } from './error-code'
+import { fetchHit, hitCredit } from './fetch-hit'
+import { ffmpegPath, ffprobePath } from './ffmpeg'
+import { settleVideoJob, updateVideoJob, videoJobActive, type VideoJobRow } from './jobs'
+import { finishVideoAsset, loadVideoAssets, type VideoAssetRow } from './media'
+import { MIN_RENDER_MS, type AssetKind, type JobStep, type MediaHit, type VoiceName } from './options'
+import { prepareFile } from './prepare'
+import { loadVideoProject, type StoredRender } from './projects'
+import { makeReel, type ReelPayload } from './reel'
+import type { RenderFile } from './render'
+import { removeVideoFiles, saveSigned, signVideoPaths, storeVideoFile } from './storage'
+import { docAssetIds, docDurationMs } from './timeline'
+import { speak } from './voice'
+
+const HEARTBEAT_MS = 20_000
+/** Before the second and third try. */
+const RETRY_DELAYS_MS = [15_000, 45_000]
+/** A render or a long upload needs room to work; below this the server itself would be in trouble. */
+const MIN_FREE_BYTES = 2 * 1024 ** 3
+
+/** What a handler gets: the job, an empty folder that is deleted afterwards, and a way to say how far it is. */
+export interface JobContext {
+  job: VideoJobRow
+  scope: AccountScope
+  dir: string
+  signal: AbortSignal
+  /** Throws when the job was cancelled or taken over: ask before storing anything. */
+  check: () => Promise<void>
+  report: (step: JobStep, progress: number) => void
+}
+
+/** Worth another try by itself. `fetch failed` is how Node says that Storage could not be reached. */
+const isTransient = (error: unknown) => isTransientSlideError(error) || (error instanceof TypeError && error.message === 'fetch failed')
+
+async function assetOf({ job, scope }: JobContext): Promise<VideoAssetRow> {
+  const [row] = (await loadVideoAssets(scope.userId, [job.asset_id ?? ''].filter(Boolean))).files
+  if (!row) throw new VideoError('asset_missing')
+  return row
+}
+
+/** An uploaded file is checked and made usable; the file as it was sent is then deleted. */
+async function runMedia(context: JobContext): Promise<unknown> {
+  const { scope, dir, signal, report } = context
+  const row = await assetOf(context)
+  if (row.status === 'ready') return { assetId: row.id }
+  report('fetching', 5)
+  const source = join(dir, 'raw')
+  const url = row.raw_path && (await signVideoPaths([row.raw_path])).get(row.raw_path)
+  if (!url || !(await saveSigned(url, source, signal))) throw new VideoError('bad_file')
+  report('converting', 15)
+  const file = await prepareFile(scope.userId, row.id, source, dir, { wanted: row.kind, signal, onProgress: (done) => report('converting', 15 + done * 80) })
+  await context.check()
+  if (!(await finishVideoAsset(row.id, file))) await removeVideoFiles([file.storage_path, file.proxy_path, file.poster_path])
+  await removeVideoFiles([row.raw_path]).catch((error: unknown) => console.error('[video] berkas mentah gagal dihapus:', describeError(error)))
+  return { assetId: row.id }
+}
+
+export interface ImportPayload { link?: { url: string; startMs: number }; hit?: MediaHit }
+
+/** A search result or a pasted link becomes a file of the owner's, with its credit. */
+async function runImport(context: JobContext): Promise<unknown> {
+  const { job, scope, dir, signal, report } = context
+  const row = await assetOf(context)
+  if (row.status === 'ready') return { assetId: row.id }
+  const { link, hit } = job.payload as ImportPayload
+  report('fetching', 10)
+  let source: string
+  let facts: Partial<Pick<VideoAssetRow, 'title' | 'license' | 'credit' | 'source_url'>> = {}
+  let wanted: AssetKind = 'video'
+  if (hit) {
+    source = await fetchHit(hit, dir, signal)
+    wanted = hit.kind
+    facts = { credit: hitCredit(hit) }
+  } else if (link) {
+    const found = await downloadLink(link.url, dir, link.startMs, signal)
+    source = found.path
+    facts = { title: found.title || row.title, license: found.license, credit: `Sumber: ${found.author}`, source_url: found.pageUrl }
+  } else throw new VideoError('bad_link')
+  report('converting', 40)
+  const file = await prepareFile(scope.userId, row.id, source, dir, { wanted, cutMs: LINK_CLIP_MS, signal, onProgress: (done) => report('converting', 40 + done * 55) })
+  await context.check()
+  if (!(await finishVideoAsset(row.id, file, facts))) await removeVideoFiles([file.storage_path, file.proxy_path, file.poster_path])
+  return { assetId: row.id }
+}
+
+export interface VoicePayload { text: string; voice: VoiceName; ratePct: number }
+
+async function runVoice({ job, scope, dir, signal, report }: JobContext): Promise<unknown> {
+  report('voice', 20)
+  return speak(scope, job.payload as unknown as VoicePayload, dir, signal)
+}
+
+/** The document's files on this machine, by asset id. One that is gone is left out: the render shows the background there. */
+async function fetchFiles(userId: string, ids: readonly string[], dir: string, signal: AbortSignal): Promise<Record<string, RenderFile>> {
+  const { files, photos } = await loadVideoAssets(userId, ids)
+  const [urls, photoUrls] = await Promise.all([signVideoPaths(files.map((file) => file.storage_path)), signMediaUrls(photos.map((photo) => photo.storage_path))])
+  const wanted = [
+    ...files.flatMap((file) => file.status === 'ready' && file.storage_path ? [{ id: file.id, kind: file.kind, hasAudio: file.has_audio, url: urls.get(file.storage_path) }] : []),
+    ...photos.map((photo, index) => ({ id: photo.id, kind: 'image' as const, hasAudio: false, url: photoUrls[index] })),
+  ]
+  const found: Record<string, RenderFile> = {}
+  for (let next = 0; next < wanted.length; next += 4) {
+    await Promise.all(wanted.slice(next, next + 4).map(async ({ id, kind, hasAudio, url }) => {
+      const path = join(dir, id)
+      if (url && await saveSigned(url, path, signal)) found[id] = { path, kind, hasAudio }
+    }))
+  }
+  return found
+}
+
+/** The project as an MP4 with its cover. It replaces the project's last render. */
+async function runRender(context: JobContext): Promise<void> {
+  const { job, scope, dir, signal, report } = context
+  const { doc, revision } = await loadVideoProject(scope, job.project_id ?? '')
+  const durationMs = docDurationMs(doc)
+  if (!durationMs) throw new VideoError('empty_doc')
+  if (durationMs < MIN_RENDER_MS) throw new VideoError('too_short')
+  report('preparing', 2)
+  const files = await fetchFiles(scope.userId, docAssetIds(doc), dir, signal)
+  const [outPath, coverPath] = [join(dir, 'out.mp4'), join(dir, 'cover.jpg')]
+  const coverAtMs = Math.min(Math.max(0, Number(job.payload.coverAtMs) || 0), Math.max(0, durationMs - 100))
+  await renderVideo({
+    doc, files, workDir: await mkdtemp(join(dir, 'work-')), outPath, coverPath, coverAtMs, ffmpeg: ffmpegPath(), ffprobe: ffprobePath(),
+    onProgress: (done) => report('drawing', 5 + done * 88), signal,
+  })
+  report('saving', 95)
+  await context.check()
+  const { width, height } = VIDEO_SIZES[doc.ratio]
+  const render: StoredRender = {
+    path: `${scope.userId}/render/${job.id}.mp4`, coverPath: `${scope.userId}/render/${job.id}.jpg`, durationMs, width, height,
+    bytes: (await stat(outPath)).size, revision,
+  }
+  await storeVideoFile(render.path, outPath, 'video/mp4')
+  await storeVideoFile(render.coverPath, coverPath, 'image/jpeg')
+  let old: string[]
+  try {
+    old = answered(await db().rpc('finish_video_render', { p_id: job.id, p_lease: job.lease, p_render: render })) as string[]
+  } catch (error) {
+    if (error instanceof GenerationCancelled) await removeVideoFiles([render.path, render.coverPath]).catch(() => undefined)
+    throw error
+  }
+  await removeVideoFiles(old.filter((path) => path !== render.path && path !== render.coverPath))
+    .catch((error: unknown) => console.error('[video] render lama gagal dihapus, dibersihkan nanti:', describeError(error)))
+}
+
+/** Says how far a job is, at most every two seconds; a step's name goes out at once. */
+function reporter(job: VideoJobRow): JobContext['report'] {
+  let last = { step: '' as JobStep, at: 0, progress: -1 }
+  return (step, progress) => {
+    const whole = Math.max(0, Math.min(99, Math.round(progress)))
+    if (step === last.step && (whole === last.progress || Date.now() - last.at < 2000)) return
+    last = { step, at: Date.now(), progress: whole }
+    void updateVideoJob(job, { step, progress: whole }).catch(() => undefined)
+  }
+}
+
+/** Runs one claimed job to its end. Never throws. `stopping` aborts when the process is told to stop: the job then waits for the next one. */
+export async function processVideoJob(job: VideoJobRow, stopping: AbortSignal): Promise<void> {
+  const beat = setInterval(() => {
+    void updateVideoJob(job, { claimed_at: new Date().toISOString() }).catch(() => undefined)
+  }, HEARTBEAT_MS)
+  let watch: Awaited<ReturnType<typeof watchGeneration>> | undefined
+  let dir = ''
+  try {
+    watch = await watchGeneration(() => videoJobActive(job.id, job.lease))
+    dir = await mkdtemp(join(tmpdir(), 'sigap-video-'))
+    const disk = await statfs(dir)
+    if (disk.bavail * disk.bsize < MIN_FREE_BYTES) throw new VideoError('server', 'disk penuh')
+    const context: JobContext = {
+      job, scope: { userId: job.user_id, accountId: job.account_id }, dir, signal: AbortSignal.any([watch.signal, stopping]), check: watch.check, report: reporter(job),
+    }
+    // These two end the job in the same transaction that stores what they made.
+    if (job.kind === 'reel') await makeReel(context, job.payload as unknown as ReelPayload)
+    else if (job.kind === 'render') await runRender(context)
+    else await settleVideoJob(job, 'ready', { result: await ({ media: runMedia, import: runImport, voice: runVoice })[job.kind](context) })
+  } catch (error) {
+    try {
+      if (error instanceof GenerationCancelled) {
+        // Lets go of the job; a cancelled one stays cancelled.
+        await settleVideoJob(job, 'pending')
+        return
+      }
+      if (stopping.aborted) { await settleVideoJob(job, 'pending'); return }
+      console.error(`[video] ${job.kind} gagal:`, describeError(error))
+      const delay = RETRY_DELAYS_MS[job.attempts - 1]
+      if (isTransient(error) && delay !== undefined) await settleVideoJob(job, 'pending', { next: new Date(Date.now() + delay) })
+      else await settleVideoJob(job, 'failed', { error: videoErrorCode(error) })
+    } catch (failure) {
+      // It stays running and silent, so claim_video_job takes it again after 90 seconds.
+      console.error('[video] status gagal disimpan:', describeError(failure))
+    }
+  } finally {
+    watch?.stop()
+    clearInterval(beat)
+    if (dir) await rm(dir, { recursive: true, force: true }).catch(() => undefined)
+  }
+}
+
+/** Deletes what nothing uses any more, a day after it was made. Uploads and recordings stay until the owner deletes them. */
+export async function sweepVideoFiles(): Promise<void> {
+  const assets = unwrap(await db().rpc('video_unused_assets', { p_limit: 200 })) as VideoAssetRow[]
+  for (const asset of assets) {
+    // A project may have taken it meanwhile: the foreign key then refuses, and its files stay.
+    const { error } = await db().from('video_assets').delete().eq('id', asset.id)
+    if (!error) await removeVideoFiles([asset.raw_path, asset.storage_path, asset.proxy_path, asset.poster_path])
+  }
+  const lost = unwrap(await db().rpc('video_lost_objects', { p_limit: 200 })) as string[]
+  await removeVideoFiles(lost)
+}

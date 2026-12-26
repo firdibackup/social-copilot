@@ -1,5 +1,6 @@
 import 'server-only'
 import { spawn } from 'node:child_process'
+import { matrixOf } from './engine/node/media'
 import type { AssetKind } from './options'
 
 /*
@@ -74,17 +75,19 @@ export interface Probe {
   height: number
   hasAudio: boolean
   hdr: boolean
+  /** How its colours are packed; an unlabelled small film is taken for the older BT.601. */
+  matrix: 'bt709' | 'bt601'
 }
 
 interface ProbeStream {
-  codec_type?: string; codec_name?: string; width?: number; height?: number; color_transfer?: string
+  codec_type?: string; codec_name?: string; width?: number; height?: number; color_transfer?: string; color_space?: string
   disposition?: { attached_pic?: number }; side_data_list?: { rotation?: number }[]
 }
 
 /** What FFmpeg finds in the file itself; the name and the browser's word for it count for nothing. */
 export async function probe(path: string, signal?: AbortSignal): Promise<Probe> {
   const answer = await run(ffprobePath(), ['-v', 'error', ...SAFE_INPUT, '-show_entries',
-    'format=duration:stream=codec_type,codec_name,width,height,color_transfer:stream_disposition=attached_pic:stream_side_data=rotation', '-of', 'json', path],
+    'format=duration:stream=codec_type,codec_name,width,height,color_transfer,color_space:stream_disposition=attached_pic:stream_side_data=rotation', '-of', 'json', path],
   { signal, timeoutMs: 60_000 }).catch((error: unknown) => {
     if (signal?.aborted || (error as NodeJS.ErrnoException).code) throw error
     throw new BadMediaFile('ffprobe')
@@ -104,11 +107,14 @@ export async function probe(path: string, signal?: AbortSignal): Promise<Probe> 
     height: (turned ? picture?.width : picture?.height) ?? 0,
     hasAudio: sound,
     hdr: /smpte2084|arib-std-b67/.test(picture?.color_transfer ?? ''),
+    matrix: matrixOf({ colorSpace: picture?.color_space ?? null, height: picture?.height ?? 0 }),
   }
 }
 
 const fitInside = (long: number, short: number) =>
   `scale=w='if(gt(iw,ih),min(${long},iw),min(${short},iw))':h='if(gt(iw,ih),min(${short},ih),min(${long},ih))':force_original_aspect_ratio=decrease:force_divisible_by=2`
+/** Every copy leaves as BT.709 and says so in full, else a browser and FFmpeg show the same film in different colours. */
+const BT709 = 'setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv'
 const SDR = 'zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv'
 
 /**
@@ -126,7 +132,7 @@ export async function convertVideo(
   const limit = ['-t', String(maxMs / 1000)]
   await ffmpeg([
     ...SAFE_INPUT, ...THREADS, '-i', source,
-    '-filter_complex', `[0:v:0]fps=30,${fitInside(1920, 1080)},${info.hdr ? `${SDR},` : ''}setsar=1,format=yuv420p,split[a][b];[b]${fitInside(854, 480)}[p]`,
+    '-filter_complex', `[0:v:0]fps=30,${fitInside(1920, 1080)},${info.hdr ? `${SDR},` : ''}setsar=1,scale=out_range=tv,format=yuv420p,${!info.hdr && info.matrix === 'bt601' ? 'colormatrix=bt601:bt709,' : ''}${BT709},split[a][b];[b]${fitInside(854, 480)}[p]`,
     '-map', '[a]', ...audio('160k'), ...limit, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '21', '-maxrate', `${kbps}k`, '-bufsize', `${kbps * 2}k`,
     '-g', '30', ...THREADS, '-map_metadata', '-1', '-movflags', '+faststart', out.file,
     '-map', '[p]', ...audio('96k'), ...limit, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '28',
