@@ -1,6 +1,7 @@
 import 'server-only'
 import type { AccountScope } from '../auth'
 import { describeError } from '../errors'
+import type { PostStatus } from '../post-status'
 import { db, unwrap } from '../supabase'
 import type { VideoDoc } from './doc'
 import { answered, VideoError } from './error'
@@ -33,15 +34,24 @@ export const cleanTitle = (title: string) => title.replace(/\s+/g, ' ').trim().s
 
 const owned = ({ userId, accountId }: AccountScope) => db().from('video_projects').select(COLUMNS).eq('user_id', userId).eq('account_id', accountId)
 
+/** The newest post of each project. */
+async function projectPosts(userId: string, ids: readonly string[]): Promise<Map<string, NonNullable<VideoProjectSummary['post']>>> {
+  if (!ids.length) return new Map()
+  const rows = unwrap(await db().from('post_videos').select('project_id, posts!inner(id, status, scheduled_at)').eq('user_id', userId).in('project_id', [...ids])
+    .order('created_at', { ascending: true })) as unknown as { project_id: string; posts: { id: string; status: PostStatus; scheduled_at: string | null } }[]
+  return new Map(rows.map(({ project_id, posts }) => [project_id, { id: posts.id, status: posts.status, scheduledAt: posts.scheduled_at }]))
+}
+
 /** The cover of the last render, else the picture of the first clip. */
 export async function listVideoProjects(scope: AccountScope): Promise<VideoProjectSummary[]> {
   const rows = unwrap(await owned(scope).order('updated_at', { ascending: false }).limit(200)) as ProjectRow[]
   const docs = rows.map((row) => parseVideoDoc(row.doc))
   const first = docs.map((doc) => doc.clips.flatMap(({ media }) => media.kind === 'color' ? [] : [media.assetId])[0])
-  const [covers, media, jobs] = await Promise.all([
+  const [covers, media, jobs, posts] = await Promise.all([
     signVideoPaths(rows.map((row) => row.render?.coverPath)),
     videoMediaByIds(scope.userId, [...new Set(first.filter((id, index): id is string => Boolean(id) && !rows[index].render))]),
     projectJobs(scope.userId, rows.map((row) => row.id)),
+    projectPosts(scope.userId, rows.map((row) => row.id)),
   ])
   const posters = new Map(media.map((item) => [item.id, item.posterUrl ?? (item.kind === 'image' ? item.url : null)]))
   return rows.map((row, index) => ({
@@ -50,6 +60,8 @@ export async function listVideoProjects(scope: AccountScope): Promise<VideoProje
     // Newest first; a job that finished has nothing left to say in the list.
     job: jobs.filter((job) => job.projectId === row.id && job.status !== 'ready' && job.status !== 'cancelled')
       .toSorted((a, b) => b.createdAt.localeCompare(a.createdAt))[0] ?? null,
+    file: !row.render ? 'none' as const : row.render.revision === row.revision ? 'ready' as const : 'stale' as const,
+    post: posts.get(row.id) ?? null,
   }))
 }
 

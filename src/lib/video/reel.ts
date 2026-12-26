@@ -12,6 +12,7 @@ import { TEMPLATE_CAPTION_MAX } from '../template-fill-ai'
 import { answered, VideoError } from './error'
 import type { JobContext } from './job-runner'
 import { updateVideoJob } from './jobs'
+import { reelMusic } from './music'
 import { REEL_UNITS, VOICES, type VoiceName } from './options'
 import { buildReelDoc, sceneSpans } from './reel-doc'
 import { reelSourceLabel } from './reel-prompt'
@@ -21,12 +22,12 @@ import { docAssetIds } from './timeline'
 import { parseVideoDoc } from './validate'
 import { speak, type SpokenLine } from './voice'
 
-export interface ReelPayload { trendId: string; language: ContentLanguage; voice: VoiceName }
+export interface ReelPayload { trendId: string; language: ContentLanguage; voice: VoiceName; music: boolean }
 
 const RATE_PCT = 0
 
 /** A Boost story as a finished project: script, voice, subtitles, pictures. Charged once, and only when it is stored. */
-export async function makeReel(context: JobContext, { trendId, language, voice }: ReelPayload): Promise<void> {
+export async function makeReel(context: JobContext, { trendId, language, voice, music }: ReelPayload): Promise<void> {
   const { job, scope, dir, signal, report, check } = context
   const locale = language === 'en' ? 'en' : 'id'
   report('reading', 3)
@@ -59,9 +60,11 @@ export async function makeReel(context: JobContext, { trendId, language, voice }
     const visuals = await findReelVisuals(context, story, script, spans, photo && { bytes: photo, label: source.photo!.label, pageUrl: story.url },
       (done) => report('visuals', 40 + done * 53))
     report('assembling', 95)
+    // A sad story gets no music.
+    const track = music && !script.sensitive && job.project_id ? await reelMusic(scope, job.project_id) : null
     const doc = parseVideoDoc(buildReelDoc(
       script.scenes.map((scene, index) => ({ scene, voice: spoken[index], visuals: visuals[index] })),
-      { voiceName: voice, ratePct: RATE_PCT, calm: script.sensitive, source: reelSourceLabel(story, language) },
+      { voiceName: voice, ratePct: RATE_PCT, calm: script.sensitive, source: reelSourceLabel(story, language), music: track },
     ))
     const credits = [...new Set(doc.clips.filter((item) => item.credit && item.sourceUrl && item.sourceUrl !== story.url).map((item) => `${item.credit} ${item.sourceUrl}`))].join('\n')
     const caption = credits ? `${clip(script.caption, TEMPLATE_CAPTION_MAX - Math.min(credits.length, 1000) - 2)}\n\n${credits.slice(0, 1000)}` : script.caption

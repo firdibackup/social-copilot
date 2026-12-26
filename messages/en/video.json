@@ -37,7 +37,10 @@
     "already_published": "This video is already published. Recreate the file to publish a new version.",
     "post_locked": "This post is being published, so it cannot be changed yet. Try again in a moment.",
     "caption_long": "The caption is too long. 2,200 characters at most, shorten it first.",
-    "time_invalid": "Pick a time at least 30 minutes from now."
+    "time_invalid": "Pick a time at least 30 minutes from now.",
+    "image": "The picture could not be made. Describe what you want in at least 3 letters, then try again.",
+    "subtitle": "Subtitles could not be made from this sound. Try again in a moment, or type them yourself.",
+    "no_speech": "No speech was heard in this part. Pick another part, or type it yourself."
   },
   "steps": {
     "waiting": "Waiting for its turn",
@@ -50,7 +53,9 @@
     "converting": "Converting the file",
     "preparing": "Preparing the material",
     "drawing": "Drawing the video",
-    "saving": "Saving"
+    "saving": "Saving",
+    "painting": "Drawing",
+    "listening": "Listening to the speech"
   },
   "list": {
     "title": "Video editor",
@@ -214,7 +219,16 @@
     "micDenied": "The microphone isn't allowed yet. Allow it in your browser, then try again.",
     "recordName": "Voice recording",
     "recordHint": "Recordings don't get automatic subtitles yet.",
-    "changed": "The text changed, the voice hasn't been made again yet."
+    "changed": "The text changed, the voice hasn't been made again yet.",
+    "labels": {
+      "lofi": "Lo-fi",
+      "bossa": "Bossa nova",
+      "instrumental": "Instrumental",
+      "cheerful": "Cheerful",
+      "piano": "Piano",
+      "chiptune": "Chiptune",
+      "electronic": "Electronic"
+    }
   },
   "inspector": {
     "none": "Select something on the timeline to change it.",

@@ -1,20 +1,25 @@
 import 'server-only'
-import { mkdtemp, rm, stat, statfs } from 'node:fs/promises'
+import { mkdtemp, rm, stat, statfs, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { runLogged } from '../ai'
+import { imageModel } from '../app-settings'
 import { signMediaUrls } from '../assets'
 import type { AccountScope } from '../auth'
 import { describeError } from '../errors'
 import { GenerationCancelled, watchGeneration } from '../generation-cancellation'
+import { generateImage } from '../nine-router'
 import { isTransientSlideError } from '../slide-generation'
 import { db, unwrap } from '../supabase'
-import { VIDEO_SIZES } from './doc'
+import { VIDEO_SIZES, type CaptionWord, type VideoRatio } from './doc'
 import { downloadLink, LINK_CLIP_MS } from './download'
-import { renderVideo } from './engine/server'
+import { renderVideo, transcribe, TranscribeError } from './engine/server'
 import { answered, VideoError } from './error'
 import { videoErrorCode } from './error-code'
 import { fetchHit, hitCredit } from './fetch-hit'
-import { ffmpegPath, ffprobePath } from './ffmpeg'
+import { cutSound, ffmpegPath, ffprobePath } from './ffmpeg'
+import { heavy } from './heavy'
+import { editorImagePrompt, IMAGE_SIZES } from './image-prompt'
 import { settleVideoJob, updateVideoJob, videoJobActive, type VideoJobRow } from './jobs'
 import { finishVideoAsset, loadVideoAssets, type VideoAssetRow } from './media'
 import { MIN_RENDER_MS, type AssetKind, type JobStep, type MediaHit, type VoiceName } from './options'
@@ -104,6 +109,56 @@ async function runVoice({ job, scope, dir, signal, report }: JobContext): Promis
   return speak(scope, job.payload as unknown as VoicePayload, dir, signal)
 }
 
+export interface ImagePayload { prompt: string; ratio: VideoRatio; cost: number }
+
+/** A picture by AI for the editor. Charged only once its file can be used, so another try is never paid twice. */
+async function runImage(context: JobContext): Promise<unknown> {
+  const { job, scope, dir, signal, report } = context
+  const row = await assetOf(context)
+  if (row.status === 'ready') return { assetId: row.id }
+  const { prompt, ratio, cost } = job.payload as unknown as ImagePayload
+  report('painting', 10)
+  await runLogged(scope.userId, 'slide_edit', { purpose: 'video_image', prompt }, async () => {
+    const picture = await generateImage({ prompt: editorImagePrompt(prompt, ratio), size: IMAGE_SIZES[ratio], images: [] }, undefined, signal)
+    const source = join(dir, 'picture')
+    await writeFile(source, Buffer.from(picture, 'base64'))
+    report('converting', 85)
+    const file = await prepareFile(scope.userId, row.id, source, dir, { wanted: 'image', signal })
+    await context.check()
+    if (!(await finishVideoAsset(row.id, file))) {
+      await removeVideoFiles([file.storage_path, file.proxy_path, file.poster_path])
+      throw new VideoError('asset_missing')
+    }
+  }, {
+    cost, model: await imageModel(), logOutput: () => null,
+    onReserved: ({ reservation, trialUse }) => updateVideoJob(job, { reservation_id: reservation, trial_use: trialUse }),
+  })
+  return { assetId: row.id }
+}
+
+export interface SubtitlePayload { startMs: number; endMs: number; language: string }
+
+/** The words spoken in a part of a file, timed from the file's start. */
+async function runSubtitle(context: JobContext): Promise<{ assetId: string; language: string; words: CaptionWord[] }> {
+  const { job, dir, signal, report } = context
+  const row = await assetOf(context)
+  if (row.status !== 'ready' || !row.has_audio) throw new VideoError('asset_missing')
+  const { startMs, endMs, language } = job.payload as unknown as SubtitlePayload
+  report('fetching', 5)
+  const [source, part] = [join(dir, 'source'), join(dir, 'part.wav')]
+  const url = row.storage_path && (await signVideoPaths([row.storage_path])).get(row.storage_path)
+  if (!url || !(await saveSigned(url, source, signal))) throw new VideoError('asset_missing')
+  await cutSound(source, part, startMs, endMs - startMs, signal)
+  report('listening', 25)
+  const heard = await heavy(signal, () => transcribe(part, { language, signal })).catch((error: unknown) => {
+    signal.throwIfAborted()
+    throw error instanceof TranscribeError ? new VideoError('subtitle', error.message) : error
+  })
+  if (!heard.words.length) throw new VideoError('no_speech')
+  const words = heard.words.map((word) => ({ ...word, startMs: word.startMs + startMs, endMs: Math.min(endMs, word.endMs + startMs) }))
+  return { assetId: row.id, language: heard.language, words }
+}
+
 /** The document's files on this machine, by asset id. One that is gone is left out: the render shows the background there. */
 async function fetchFiles(userId: string, ids: readonly string[], dir: string, signal: AbortSignal): Promise<Record<string, RenderFile>> {
   const { files, photos } = await loadVideoAssets(userId, ids)
@@ -133,10 +188,10 @@ async function runRender(context: JobContext): Promise<void> {
   const files = await fetchFiles(scope.userId, docAssetIds(doc), dir, signal)
   const [outPath, coverPath] = [join(dir, 'out.mp4'), join(dir, 'cover.jpg')]
   const coverAtMs = Math.min(Math.max(0, Number(job.payload.coverAtMs) || 0), Math.max(0, durationMs - 100))
-  await renderVideo({
+  await heavy(signal, async () => renderVideo({
     doc, files, workDir: await mkdtemp(join(dir, 'work-')), outPath, coverPath, coverAtMs, ffmpeg: ffmpegPath(), ffprobe: ffprobePath(),
     onProgress: (done) => report('drawing', 5 + done * 88), signal,
-  })
+  }))
   report('saving', 95)
   await context.check()
   const { width, height } = VIDEO_SIZES[doc.ratio]
@@ -186,7 +241,7 @@ export async function processVideoJob(job: VideoJobRow, stopping: AbortSignal): 
     // These two end the job in the same transaction that stores what they made.
     if (job.kind === 'reel') await makeReel(context, job.payload as unknown as ReelPayload)
     else if (job.kind === 'render') await runRender(context)
-    else await settleVideoJob(job, 'ready', { result: await ({ media: runMedia, import: runImport, voice: runVoice })[job.kind](context) })
+    else await settleVideoJob(job, 'ready', { result: await ({ media: runMedia, import: runImport, voice: runVoice, image: runImage, subtitle: runSubtitle })[job.kind](context) })
   } catch (error) {
     try {
       if (error instanceof GenerationCancelled) {
@@ -198,7 +253,10 @@ export async function processVideoJob(job: VideoJobRow, stopping: AbortSignal): 
       console.error(`[video] ${job.kind} gagal:`, describeError(error))
       const delay = RETRY_DELAYS_MS[job.attempts - 1]
       if (isTransient(error) && delay !== undefined) await settleVideoJob(job, 'pending', { next: new Date(Date.now() + delay) })
-      else await settleVideoJob(job, 'failed', { error: videoErrorCode(error) })
+      else {
+        const code = videoErrorCode(error)
+        await settleVideoJob(job, 'failed', { error: job.kind === 'image' && (code === 'server' || code === 'refused') ? 'image' : code })
+      }
     } catch (failure) {
       // It stays running and silent, so claim_video_job takes it again after 90 seconds.
       console.error('[video] status gagal disimpan:', describeError(failure))

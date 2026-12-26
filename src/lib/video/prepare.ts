@@ -5,6 +5,7 @@ import sharp from 'sharp'
 import { hasStorageRoom } from '../storage-quota'
 import { VideoError } from './error'
 import { convertAudio, convertVideo, extensionOf, probe, waveform, type Probe } from './ffmpeg'
+import { heavy } from './heavy'
 import { UPLOAD_LIMITS, type AssetKind } from './options'
 import { removeVideoFiles, storeVideoFile } from './storage'
 
@@ -105,7 +106,7 @@ export async function prepareFile(userId: string, id: string, source: string, di
   }
   const proxy = join(dir, 'ready-proxy.mp4')
   const poster = join(dir, 'ready-poster.jpg')
-  await convertVideo(source, info, { file, proxy, poster }, maxMs, { signal, onProgress })
+  await heavy(signal, () => convertVideo(source, info, { file, proxy, poster }, maxMs, { signal, onProgress }))
   // Measured again: a browser recording has no length until now, and the picture may have been scaled.
   const made = await probe(file, signal)
   const wave = made.hasAudio ? await waveform(file, made.durationMs, signal) : null

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { BoostStory } from '../boost-script'
 import { writerCompletion } from '../content-ai'
-import { buildReelDoc, fillSpeed, type ReelPart } from './reel-doc'
+import { buildReelDoc, cardScenes, fillSpeed, nextFill, type ReelPart, type ReelVisual } from './reel-doc'
 import { parseReelAnswer, reelIssues, unknownNumbers, writeReelScript } from './reel-script'
 import { parseReelPicks } from './reel-visuals'
 import { clipSpans, docAssetIds, docDurationMs } from './timeline'
@@ -81,10 +81,10 @@ describe('reel pictures', () => {
 describe('reel document', () => {
   const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
   const visual = (n: number, kind: 'image' | 'video' = 'image') => ({ assetId: id(n), kind, durationMs: kind === 'video' ? 4000 : 0, whole: false, focus: { x: 0.5, y: 0.4 }, credit: `Foto ${n} / CC BY`, sourceUrl: 'https://commons.test/x' })
-  const part = (n: number, durationMs: number, visuals = [visual(n * 10)]): ReelPart => ({
-    scene: { voice: shown, say: line, onScreen: `Adegan ${n}`, motion: 'panUp', transition: 'slideUp' }, voice: { assetId: id(n), durationMs, words: [{ text: 'Harga', startMs: 0, endMs: 300 }, { text: 'naik', startMs: 300, endMs: durationMs }] }, visuals,
+  const part = (n: number, durationMs: number, shots: ReelVisual[] = [visual(n * 10)], card = false): ReelPart => ({
+    scene: { voice: shown, say: line, onScreen: `Adegan ${n}`, motion: 'panUp', transition: 'slideUp' }, voice: { assetId: id(n), durationMs, words: [{ text: 'Harga', startMs: 0, endMs: 300 }, { text: 'naik', startMs: 300, endMs: durationMs }] }, visuals: { card, shots },
   })
-  const parts = [part(1, 3000), part(2, 6000, [visual(20, 'video'), visual(21)]), part(3, 4000, [])]
+  const parts = [part(1, 3000), part(2, 6000, [visual(20, 'video'), visual(21)]), part(3, 4000, [visual(10)], true)]
   const doc = buildReelDoc(parts, { voiceName: 'Ardi', ratePct: 0, calm: false, source: 'Sumber: Berita Uji' })
 
   it('starts every scene exactly when its voice does, whatever the transitions take', () => {
@@ -96,10 +96,12 @@ describe('reel document', () => {
     expect(doc.captions.words[2]).toEqual({ text: 'Harga', startMs: 3250, endMs: 3550 })
   })
 
-  it('is a document the editor accepts, with every file and a card where nothing was found', () => {
+  it('is a document the editor accepts, with every file and a picture behind the card', () => {
     expect(parseVideoDoc(JSON.parse(JSON.stringify(doc)))).toEqual(doc)
     expect(new Set(docAssetIds(doc))).toEqual(new Set([id(1), id(2), id(3), id(10), id(20), id(21)]))
-    expect(doc.clips.at(-1)?.media.kind).toBe('color')
+    expect(doc.clips.at(-1)).toMatchObject({ media: { kind: 'image', assetId: id(10) }, look: { blur: 60 } })
+    // Without any picture at all: a gradient, never one flat colour.
+    expect(buildReelDoc([part(1, 3000, [], true)], { voiceName: 'Ardi', ratePct: 0, calm: false, source: '' }).clips[0].media).toMatchObject({ kind: 'color', to: expect.any(String) })
     expect(doc.texts.map((item) => item.text)).toContain('Sumber: Berita Uji')
     expect(doc.audio[0].voice).toMatchObject({ text: shown, say: line })
     expect(doc.clips[0]).toMatchObject({ motion: 'panUp', transition: { kind: 'none' } })
@@ -110,5 +112,31 @@ describe('reel document', () => {
     expect([fillSpeed(5000, 4000), fillSpeed(3000, 4000), fillSpeed(1000, 4000)]).toEqual([1, 0.75, null])
     const calm = buildReelDoc(parts, { voiceName: 'Gadis', ratePct: 0, calm: true, source: '' })
     expect(new Set(calm.texts.filter((item) => item.text.startsWith('Adegan')).map((item) => item.enter))).toEqual(new Set(['fade']))
+  })
+  it('puts quiet music under the voice for the whole reel, and none without a track', () => {
+    const music = buildReelDoc(parts, { voiceName: 'Ardi', ratePct: 0, calm: false, source: '', music: { assetId: id(90), durationMs: 8000 } }).audio.filter((item) => item.role === 'music')
+    expect(music.map((item) => [item.startMs, item.durationMs, item.fadeInMs, item.fadeOutMs])).toEqual([[0, 8000, 800, 0], [8000, 6400, 0, 1500]])
+    expect(music.every((item) => item.duck && item.volume <= 0.35)).toBe(true)
+    expect(doc.audio.some((item) => item.role === 'music')).toBe(false)
+  })
+
+  it('allows one card, two on a sad story, never side by side or first', () => {
+    const scenes = Array.from({ length: 6 }, () => ({ picture: 'kartu_teks' as const, onScreen: 'Naik 12,5 persen' }))
+    expect(cardScenes(scenes, false)).toEqual([false, true, false, false, false, false])
+    expect(cardScenes(scenes, true)).toEqual([false, true, false, true, false, false])
+  })
+
+  it('fills an empty scene with the news photo, then a drawing, then the picture shown least', () => {
+    const [photo, a, b] = [visual(1), visual(2), visual(3)]
+    const ask = { photoId: id(1), mayDraw: true, drawFirst: false }
+    expect(nextFill([[photo], [a], [], [b], [b]], 2, 3000, ask)).toMatchObject({ assetId: id(1), again: 1 })
+    expect(nextFill([[photo], [photo], [], [a], [b]], 2, 3000, ask)).toBe('draw')
+    expect(nextFill([[photo], [a], [], [b], [b]], 2, 3000, { ...ask, drawFirst: true })).toBe('draw')
+    expect(nextFill([[photo], [photo], [], [a], [b]], 2, 3000, { ...ask, mayDraw: false })).toMatchObject({ assetId: id(3), again: 1 })
+    expect(nextFill([[a], [photo], [b], []], 3, 3000, ask)).toMatchObject({ assetId: id(2), again: 1 })
+    expect(nextFill([[], []], 0, 3000, { ...ask, mayDraw: false })).toBeNull()
+    // The same picture again is never the same crop.
+    const twice = buildReelDoc([part(1, 3000, [photo]), part(2, 3000, [{ ...photo, again: 1 }])], { voiceName: 'Ardi', ratePct: 0, calm: false, source: '' })
+    expect(twice.clips[1].zoom).toBeGreaterThan(twice.clips[0].zoom)
   })
 })

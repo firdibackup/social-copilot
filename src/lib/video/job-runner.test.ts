@@ -11,10 +11,12 @@ import { settleVideoJob, videoJobActive, type VideoJobRow } from './jobs'
 import { makeReel } from './reel'
 import { speak } from './voice'
 
+// The disk of the machine that runs the tests doesn't matter here.
+vi.mock('node:fs/promises', async (original) => ({ ...await original<typeof import('node:fs/promises')>(), statfs: vi.fn(async () => ({ bavail: 1e9, bsize: 4096 })) }))
 vi.mock('./jobs', () => ({ settleVideoJob: vi.fn(async () => true), updateVideoJob: vi.fn(async () => {}), videoJobActive: vi.fn(async () => true) }))
 vi.mock('./reel', () => ({ makeReel: vi.fn() }))
 vi.mock('./voice', () => ({ speak: vi.fn() }))
-vi.mock('./engine/server', () => ({ renderVideo: vi.fn() }))
+vi.mock('./engine/server', () => ({ renderVideo: vi.fn(), transcribe: vi.fn(), TranscribeError: class extends Error {} }))
 
 const job = (values: Partial<VideoJobRow> = {}): VideoJobRow => ({
   id: 'j1', user_id: 'u1', account_id: 'ig1', kind: 'reel', status: 'running', project_id: 'p1', asset_id: null, payload: {}, result: null,

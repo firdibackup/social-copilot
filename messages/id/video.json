@@ -37,7 +37,10 @@
     "already_published": "Video ini sudah terbit. Buat ulang filenya kalau ingin menerbitkan versi baru.",
     "post_locked": "Postingan ini sedang diterbitkan, jadi belum bisa diubah. Coba lagi sebentar lagi.",
     "caption_long": "Caption terlalu panjang. Maksimal 2.200 karakter, pendekkan dulu.",
-    "time_invalid": "Pilih waktu paling cepat 30 menit dari sekarang."
+    "time_invalid": "Pilih waktu paling cepat 30 menit dari sekarang.",
+    "image": "Gambarnya belum bisa dibuat. Tulis gambar yang kamu mau minimal 3 huruf, lalu coba lagi.",
+    "subtitle": "Subtitle belum bisa dibuat dari suara ini. Coba lagi sebentar lagi, atau ketik sendiri.",
+    "no_speech": "Tidak ada ucapan yang terdengar di bagian ini. Pilih bagian lain, atau ketik sendiri."
   },
   "steps": {
     "waiting": "Menunggu giliran",
@@ -50,7 +53,9 @@
     "converting": "Menyesuaikan file",
     "preparing": "Menyiapkan bahan",
     "drawing": "Menggambar video",
-    "saving": "Menyimpan"
+    "saving": "Menyimpan",
+    "painting": "Menggambar",
+    "listening": "Mendengarkan ucapan"
   },
   "list": {
     "title": "Editor video",
@@ -214,7 +219,16 @@
     "micDenied": "Mikrofon belum diizinkan. Izinkan di browser, lalu coba lagi.",
     "recordName": "Rekaman suara",
     "recordHint": "Rekaman belum punya subtitle otomatis.",
-    "changed": "Teks diubah, suaranya belum dibuat ulang."
+    "changed": "Teks diubah, suaranya belum dibuat ulang.",
+    "labels": {
+      "lofi": "Lofi",
+      "bossa": "Bossa nova",
+      "instrumental": "Instrumental",
+      "cheerful": "Ceria",
+      "piano": "Piano",
+      "chiptune": "Chiptune",
+      "electronic": "Elektronik"
+    }
   },
   "inspector": {
     "none": "Pilih sesuatu di timeline untuk mengubahnya.",

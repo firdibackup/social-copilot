@@ -151,6 +151,10 @@ export async function convertAudio(source: string, out: string, maxMs: number, o
     '-map_metadata', '-1', '-movflags', '+faststart', out], options)
 }
 
+/** A part of a file's sound, small, for speech recognition. */
+export const cutSound = (source: string, out: string, startMs: number, durationMs: number, signal?: AbortSignal): Promise<unknown> =>
+  ffmpeg([...SAFE_INPUT, '-ss', String(startMs / 1000), '-i', source, '-t', String(durationMs / 1000), '-map', '0:a:0', '-vn', '-ac', '1', '-ar', '16000', '-c:a', 'pcm_s16le', out], { signal })
+
 const WAVE_RATE = 8000
 /** Twenty points a second, at most 2000: enough to draw the bars and to snap a cut to a pause. */
 export const wavePoints = (durationMs: number) => Math.max(1, Math.min(2000, Math.ceil(durationMs / 50)))

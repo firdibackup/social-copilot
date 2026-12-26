@@ -18,12 +18,12 @@ import { createVideoAsset, type NewVideoAsset } from './media'
 import { searchMedia } from './media-search'
 import type { MediaHit, ReelScene } from './options'
 import { prepareFile } from './prepare'
-import { fillSpeed, type ReelVisual } from './reel-doc'
+import { cardScenes, fillSpeed, nextFill, type ReelVisual, type SceneVisuals } from './reel-doc'
 import { buildReelPickMessages, type PickCandidate } from './reel-prompt'
 import type { ReelScript } from './reel-script'
 
-/** Two pictures by AI at most (owner, 27 Dec 2026): a news reel shows real things. */
-const AI_IMAGES_MAX = 2
+/** A news reel shows real things: pictures by AI only fill in, and never on a sensitive story. */
+const AI_IMAGES_MAX = 4
 const SHEET_MAX = 24
 const PER_SCENE = 4
 const DOWNLOADS = 6
@@ -101,13 +101,14 @@ async function findCandidates(
 }
 
 /**
- * What every scene shows, in the owner's order of trust: the story's own photo, free video and photos, at most two AI
- * pictures, and nothing (a colour card) when none fits. One picture that fails never costs the reel.
+ * What every scene shows, in the owner's order of trust: the story's own photo, free video and photos, a few AI
+ * pictures, and pictures of the reel once more, cropped another way. Text cards only where the script wants one. One
+ * picture that fails never costs the reel.
  */
 export async function findReelVisuals(
   context: JobContext, story: BoostStory, { scenes, sensitive }: Pick<ReelScript, 'scenes' | 'sensitive'>, spansMs: readonly number[], photo: NewsPhoto | null,
   onProgress: (fraction: number) => void,
-): Promise<ReelVisual[][]> {
+): Promise<SceneVisuals[]> {
   const { scope, dir, signal, job } = context
   const found = await findCandidates(scenes, SHEET_MAX - (photo ? 1 : 0), signal, (fraction) => onProgress(0.3 * fraction))
   const shown: Candidate[] = [
@@ -147,51 +148,78 @@ export async function findReelVisuals(
     return store(path, id, { origin: hit.provider, title: hit.title, license: hit.license, credit: hitCredit(hit), sourceUrl: hit.pageUrl }, hit.kind)
   }
 
-  const visuals: ReelVisual[][] = []
-  let drawn = 0
-  // The scenes the script wants drawn keep their share of the two.
-  let promised = Math.min(AI_IMAGES_MAX, scenes.filter((scene) => scene.picture === 'gambar_ai').length)
-  for (const [scene, span] of spansMs.entries()) {
-    const mine: ReelVisual[] = []
-    const wanted = span > 5200 ? 2 : 1
-    for (const index of scenes[scene].picture === 'kartu_teks' ? [] : picks[scene]) {
-      if (mine.length >= wanted) break
-      const made = await make(shown[index]).catch((error: unknown) => {
-        signal.throwIfAborted()
-        if (error instanceof VideoError && error.code === 'storage') throw error
-        console.error('[video] satu gambar gagal disiapkan, pakai pilihan lain:', describeError(error))
-        return null
+  const attempt = (made: Promise<ReelVisual>, what: string): Promise<ReelVisual | null> => made.catch((error: unknown) => {
+    signal.throwIfAborted()
+    if (error instanceof VideoError && error.code === 'storage') throw error
+    console.error(`[video] ${what} gagal disiapkan, pakai pilihan lain:`, describeError(error))
+    return null
+  })
+  const draw = ({ onScreen, voice, scene: idea }: ReelScene): Promise<ReelVisual> => {
+    const prompt = boostIllustrationPrompt(story.title, { title: onScreen, body: voice }, { scene: idea, shape: 'tall' })
+    return runLogged(scope.userId, 'content_slide', { purpose: 'reel_image', projectId: job.project_id, prompt },
+      () => generateImage({ prompt, size: '1088x1920', images: [], group: job.project_id ?? undefined }, undefined, signal), { logOutput: () => null })
+      .then(async (b64) => {
+        const id = randomUUID()
+        const path = join(dir, id)
+        await writeFile(path, Buffer.from(b64, 'base64'))
+        return store(path, id, { origin: 'ai', title: onScreen || story.title, credit: 'Ilustrasi AI' }, 'image')
       })
+  }
+
+  const cards = cardScenes(scenes, sensitive)
+  const visuals: ReelVisual[][] = scenes.map(() => [])
+  let photoId: string | null = null
+  // First what was found, for every scene, so an empty one knows both its neighbours.
+  for (const [scene, span] of spansMs.entries()) {
+    const mine = visuals[scene]
+    const wanted = span > 5200 ? 2 : 1
+    for (const index of cards[scene] ? [] : picks[scene]) {
+      if (mine.length >= wanted) break
+      const made = await attempt(make(shown[index]), 'satu gambar')
+      if (made && !shown[index].hit) photoId = made.assetId
       if (made && (made.kind === 'image' || fillSpeed(made.durationMs, span / wanted + 500) !== null)) mine.push(made)
     }
     // One film that only fills half of a long scene would run out: it needs its own length then.
     if (mine.length === 1 && mine[0].kind === 'video' && fillSpeed(mine[0].durationMs, span + 500) === null) mine.pop()
-    const { picture } = scenes[scene]
-    if (picture === 'gambar_ai' && promised) promised--
-    // The end goes back to the picture the reel opened with.
-    if (!mine.length && scene === spansMs.length - 1 && visuals[0]?.[0]?.kind === 'image') mine.push(visuals[0][0])
-    if (!mine.length && !sensitive && picture !== 'kartu_teks' && drawn + promised < AI_IMAGES_MAX) {
-      drawn++
-      const { onScreen, voice, scene: idea } = scenes[scene]
-      const prompt = boostIllustrationPrompt(story.title, { title: onScreen, body: voice }, { scene: idea, shape: 'tall' })
-      const made = await runLogged(scope.userId, 'content_slide', { purpose: 'reel_image', projectId: job.project_id, prompt },
-        () => generateImage({ prompt, size: '1088x1920', images: [], group: job.project_id ?? undefined }, undefined, signal), { logOutput: () => null })
-        .then(async (b64) => {
-          const id = randomUUID()
-          const path = join(dir, id)
-          await writeFile(path, Buffer.from(b64, 'base64'))
-          return store(path, id, { origin: 'ai', title: onScreen || story.title, credit: 'Ilustrasi AI' }, 'image')
-        }).catch((error: unknown) => {
-          signal.throwIfAborted()
-          if (error instanceof VideoError && error.code === 'storage') throw error
-          console.error('[video] gambar AI gagal, pakai kartu warna:', describeError(error))
-          return null
-        })
-      if (made) mine.push(made)
-    }
-    visuals.push(mine)
-    onProgress(0.45 + 0.55 * (scene + 1) / scenes.length)
+    onProgress(0.45 + 0.3 * (scene + 1) / scenes.length)
     await context.check()
   }
-  return visuals
+
+  let drawn = 0
+  // The scenes the script wants drawn keep their share.
+  const empty = scenes.flatMap((_, scene) => (cards[scene] || visuals[scene].length ? [] : [scene]))
+  let promised = sensitive ? 0 : Math.min(AI_IMAGES_MAX, empty.filter((scene) => scenes[scene].picture === 'gambar_ai').length)
+  // The story's own photo, when no scene took it: the first empty one shows it.
+  if (photo && photoId === null && empty.length) {
+    const first = empty.find((scene) => scenes[scene].picture !== 'gambar_ai') ?? empty[0]
+    const made = await attempt(make(shown[0]), 'foto berita')
+    if (made) {
+      photoId = made.assetId
+      visuals[first].push(made)
+    }
+  }
+  for (const [done, scene] of empty.entries()) {
+    const wish = scenes[scene].picture === 'gambar_ai'
+    if (wish && promised) promised--
+    let failed = false
+    while (!visuals[scene].length) {
+      const next = nextFill(visuals, scene, spansMs[scene] + 500, { photoId, drawFirst: wish, mayDraw: !sensitive && !failed && drawn + promised < AI_IMAGES_MAX })
+      if (next === null) break
+      if (next !== 'draw') visuals[scene].push(next)
+      else {
+        drawn++
+        const made = await attempt(draw(scenes[scene]), 'gambar AI')
+        if (made) visuals[scene].push(made)
+        else failed = true
+      }
+    }
+    onProgress(0.75 + 0.25 * (done + 1) / empty.length)
+    await context.check()
+  }
+  // A scene still empty means the reel has no picture at all: then its words stand on a moving gradient.
+  return scenes.map((_, scene): SceneVisuals => {
+    if (!cards[scene]) return { card: !visuals[scene].length, shots: visuals[scene] }
+    const behind = nextFill(visuals, scene, spansMs[scene] + 500, { photoId: null, drawFirst: false, mayDraw: false })
+    return { card: true, shots: behind && behind !== 'draw' ? [behind] : [] }
+  })
 }
