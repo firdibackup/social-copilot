@@ -1,0 +1,47 @@
+import {
+  VIDEO_DOC_VERSION,
+  type AudioItem, type Captions, type Clip, type Look, type Media, type Overlay, type TextItem, type TextStyle, type VideoDoc, type VideoRatio,
+} from './doc'
+
+/** What a new item starts as, for the editor and for a reel made by AI. */
+
+export const PLAIN_LOOK: Look = { filter: 'none', brightness: 0, contrast: 0, saturation: 0 }
+/** A clip without a chosen length: long enough to see, short enough for a reel. */
+export const PHOTO_MS = 3000
+export const TRANSITION_MS = 400
+
+export const TEXT_STYLE: TextStyle = {
+  font: 'Inter', size: 0.075, weight: 800, italic: false, uppercase: false, align: 'center', color: '#ffffff',
+  stroke: null, shadow: true, box: null, lineHeight: 1.15, letterSpacing: 0,
+}
+
+export const CAPTIONS: Captions = {
+  on: true, words: [], preset: 'karaoke', highlight: '#ffd43b', y: 0.68, wordsPerView: 4,
+  style: { ...TEXT_STYLE, size: 0.07, stroke: { color: '#000000', width: 0.006 } },
+}
+
+export const newId = () => crypto.randomUUID()
+
+export const emptyDoc = (ratio: VideoRatio = '9:16'): VideoDoc => ({
+  version: VIDEO_DOC_VERSION, ratio, background: '#101014', clips: [], overlays: [], texts: [], captions: { ...CAPTIONS, words: [] }, audio: [],
+})
+
+export const newClip = (media: Media, durationMs = PHOTO_MS, extra: Partial<Clip> = {}): Clip => ({
+  id: newId(), media, durationMs, fit: 'cover', focus: { x: 0.5, y: 0.5 }, zoom: 1, flipX: false, motion: 'none', look: { ...PLAIN_LOOK },
+  transition: { kind: 'none', durationMs: TRANSITION_MS }, credit: '', sourceUrl: '', ...extra,
+})
+
+export const newText = (text: string, startMs: number, durationMs = PHOTO_MS, extra: Partial<TextItem> = {}): TextItem => ({
+  id: newId(), startMs, durationMs, transform: { x: 0.5, y: 0.3, scale: 1, rotation: 0, opacity: 1 }, keyframes: [], enter: 'fade', exit: 'none',
+  text, width: 0.84, style: { ...TEXT_STYLE }, ...extra,
+})
+
+export const newOverlay = (media: Media, startMs: number, durationMs = PHOTO_MS, extra: Partial<Overlay> = {}): Overlay => ({
+  id: newId(), startMs, durationMs, transform: { x: 0.5, y: 0.5, scale: 1, rotation: 0, opacity: 1 }, keyframes: [], enter: 'fade', exit: 'none',
+  media, width: 0.5, height: 0.28, radius: 0.02, look: { ...PLAIN_LOOK }, ...extra,
+})
+
+export const newAudio = (role: AudioItem['role'], assetId: string, startMs: number, durationMs: number, extra: Partial<AudioItem> = {}): AudioItem => ({
+  id: newId(), role, assetId, startMs, durationMs, trimStartMs: 0, volume: role === 'music' ? 0.35 : 1,
+  fadeInMs: 0, fadeOutMs: role === 'music' ? Math.min(800, durationMs) : 0, duck: role === 'music', voice: null, ...extra,
+})

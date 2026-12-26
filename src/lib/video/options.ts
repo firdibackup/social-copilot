@@ -1,0 +1,127 @@
+import type { VideoDoc } from './doc'
+
+/** What the browser and the server share about projects, files and jobs. No server code here. */
+
+export type JobKind = 'reel' | 'render' | 'media' | 'import' | 'voice'
+export type JobStatus = 'pending' | 'running' | 'ready' | 'failed' | 'cancelled'
+export type AssetKind = 'video' | 'audio' | 'image'
+
+/** Why something didn't work, as a key of messages/<bahasa>/video.json `errors`. */
+export const VIDEO_ERRORS = [
+  'server', 'busy', 'connection', 'refused', 'quota', 'trial', 'storage', 'stopped', 'cancelled',
+  'project_missing', 'asset_missing', 'daily_limit', 'too_many_projects', 'reel_running', 'invalid_media', 'invalid_doc', 'empty_doc',
+  'too_big', 'too_long', 'bad_file', 'rights_missing', 'bad_link', 'link_unsupported', 'source_blocked', 'source_failed', 'no_license',
+  'trend_missing', 'trend_locked', 'script', 'voice', 'in_use',
+  'not_rendered', 'already_published', 'post_locked', 'caption_long', 'time_invalid',
+] as const
+export type VideoErrorCode = (typeof VIDEO_ERRORS)[number]
+export const isVideoError = (value: unknown): value is VideoErrorCode => VIDEO_ERRORS.some((code) => code === value)
+
+/** What a running job is doing, as a key of video.json `steps`. */
+export const JOB_STEPS = ['', 'reading', 'writing', 'voice', 'visuals', 'assembling', 'fetching', 'converting', 'preparing', 'drawing', 'saving'] as const
+export type JobStep = (typeof JOB_STEPS)[number]
+
+const MB = 1024 * 1024
+export const UPLOAD_LIMITS: Record<AssetKind, { bytes: number; ms: number }> = {
+  video: { bytes: 200 * MB, ms: 5 * 60_000 },
+  audio: { bytes: 40 * MB, ms: 10 * 60_000 },
+  image: { bytes: 20 * MB, ms: 0 },
+}
+/** Per user in 24 hours. A render costs no credits, so this is what keeps the small server free for everyone. */
+export const DAILY_LIMITS: Record<JobKind, number> = { reel: 20, render: 30, media: 80, import: 80, voice: 300 }
+
+/** Told from the name's ending and the browser's type; the worker looks at the file itself afterwards. */
+export function uploadKind(name: string, type: string): AssetKind | null {
+  const ending = name.toLowerCase().match(/\.([a-z0-9]{2,4})$/)?.[1] ?? ''
+  if (/^(mp4|mov|m4v|webm|mkv)$/.test(ending) || /^video\/(mp4|quicktime|webm|x-m4v|x-matroska)$/.test(type)) return 'video'
+  if (/^(mp3|m4a|aac|wav|ogg|opus|flac)$/.test(ending) || /^audio\//.test(type)) return 'audio'
+  if (/^(jpe?g|png|webp|avif)$/.test(ending) || /^image\/(jpeg|png|webp|avif)$/.test(type)) return 'image'
+  return null
+}
+
+export const VOICES = [
+  { name: 'id-ID-ArdiNeural', label: 'Ardi' },
+  { name: 'id-ID-GadisNeural', label: 'Gadis' },
+] as const
+export type VoiceName = (typeof VOICES)[number]['name']
+export const isVoice = (value: unknown): value is VoiceName => VOICES.some((voice) => voice.name === value)
+export const VOICE_TEXT_MAX = 600
+
+export interface VideoJob {
+  id: string
+  kind: JobKind
+  status: JobStatus
+  step: JobStep
+  progress: number
+  error: VideoErrorCode | null
+  projectId: string | null
+  assetId: string | null
+  /** voice: assetId, durationMs, words. import: assetId. */
+  result: unknown
+  createdAt: string
+}
+
+/** A file the editor may use. `url` is the light copy for the preview, for an hour. */
+export interface VideoMedia {
+  id: string
+  kind: AssetKind
+  status: 'uploading' | 'processing' | 'ready' | 'failed'
+  origin: string
+  title: string
+  url: string | null
+  posterUrl: string | null
+  durationMs: number
+  width: number
+  height: number
+  hasAudio: boolean
+  waveform: number[]
+  credit: string
+  sourceUrl: string
+  error: VideoErrorCode | null
+}
+
+export interface VideoRender { url: string; coverUrl: string; durationMs: number; width: number; height: number; bytes: number; revision: number; renderedAt: string }
+
+export interface VideoProjectSummary {
+  id: string
+  title: string
+  ratio: VideoDoc['ratio']
+  durationMs: number
+  coverUrl: string | null
+  updatedAt: string
+  /** The reel or render that waits, runs or failed last. */
+  job: VideoJob | null
+}
+
+export interface VideoProjectDetail {
+  id: string
+  title: string
+  doc: VideoDoc
+  revision: number
+  caption: string
+  script: ReelScene[]
+  source: { title: string; url: string; source: string } | null
+  render: VideoRender | null
+  jobs: VideoJob[]
+  media: VideoMedia[]
+}
+
+/** One scene of a reel's script: what is said, what is shown on screen, and what to look for. */
+export interface ReelScene { id: string; voice: string; onScreen: string; queries: string[]; scene: string }
+
+export interface MediaHit {
+  /** Unique in one answer. */
+  key: string
+  provider: 'commons' | 'pexels' | 'pixabay'
+  kind: 'image' | 'video'
+  title: string
+  thumbUrl: string
+  /** What the import job fetches; the server only takes it from the provider's own hosts. */
+  fileUrl: string
+  pageUrl: string
+  author: string
+  license: string
+  width: number
+  height: number
+  durationMs: number
+}

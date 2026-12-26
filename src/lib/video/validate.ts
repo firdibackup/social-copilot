@@ -1,0 +1,260 @@
+import { isGoogleFont } from '../google-fonts'
+import { isUuid } from '../params'
+import {
+  VIDEO_DOC_VERSION, VIDEO_MAX_MS, VIDEO_SIZES,
+  type Anim, type AudioItem, type Captions, type Clip, type Ease, type Keyframe, type Look, type Media, type Motion, type Overlay,
+  type TextItem, type TextStyle, type Transform, type Transition, type VideoDoc, type VideoRatio,
+} from './doc'
+
+/*
+ * The document as it comes from a browser or an old row, read field by field: numbers inside their range, known
+ * words only, unknown fields dropped. What passes here is safe to store and to hand to the render.
+ */
+
+export const TRANSITIONS: readonly Transition[] = [
+  'none', 'fade', 'fadeBlack', 'fadeWhite', 'slideLeft', 'slideRight', 'slideUp', 'slideDown',
+  'pushLeft', 'pushUp', 'wipeLeft', 'wipeUp', 'zoom', 'circle', 'blur', 'spin', 'glitch',
+]
+export const MOTIONS: readonly Motion[] = ['none', 'zoomIn', 'zoomOut', 'panLeft', 'panRight', 'panUp', 'panDown']
+export const FILTERS: readonly Look['filter'][] = ['none', 'bw', 'warm', 'cool', 'vivid', 'vintage', 'cinema']
+export const ANIMS: readonly Anim[] = ['none', 'fade', 'pop', 'slideUp', 'slideDown', 'slideLeft', 'slideRight', 'typewriter', 'bounce']
+export const EASES: readonly Ease[] = ['linear', 'in', 'out', 'inOut', 'hold']
+export const CAPTION_PRESETS: readonly Captions['preset'][] = ['karaoke', 'box', 'pop', 'clean', 'bold']
+
+export const DOC_LIMITS = { clips: 60, overlays: 40, texts: 60, audio: 60, words: 1200, keyframes: 40, text: 500 } as const
+/** Three frames: anything shorter can't be seen or grabbed. */
+export const MIN_ITEM_MS = 100
+export const SPEED = { min: 0.25, max: 4 } as const
+
+/** `path` names the field for the log, never its contents. */
+export class InvalidVideoDoc extends Error {
+  override name = 'InvalidVideoDoc'
+  constructor(readonly path: string) { super(`Dokumen video tidak valid: ${path}`) }
+}
+
+type Fields = Record<string, unknown>
+const HEX = /^#[0-9a-f]{6}$/i
+
+function fields(value: unknown, path: string): Fields {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new InvalidVideoDoc(path)
+  return value as Fields
+}
+function number(value: unknown, min: number, max: number, path: string): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) throw new InvalidVideoDoc(path)
+  return Math.min(max, Math.max(min, value))
+}
+const ms = (value: unknown, min: number, max: number, path: string) => Math.round(number(value, min, max, path))
+function oneOf<T extends string>(value: unknown, known: readonly T[], path: string): T {
+  const found = known.find((item) => item === value)
+  if (found === undefined) throw new InvalidVideoDoc(path)
+  return found
+}
+function text(value: unknown, max: number, path: string): string {
+  if (typeof value !== 'string') throw new InvalidVideoDoc(path)
+  return value.slice(0, max)
+}
+function color(value: unknown, path: string): string {
+  if (typeof value !== 'string' || !HEX.test(value)) throw new InvalidVideoDoc(path)
+  return value.toLowerCase()
+}
+function uuid(value: unknown, path: string): string {
+  if (!isUuid(value)) throw new InvalidVideoDoc(path)
+  return value
+}
+/** An item's id: made by the editor, only has to be short and unlike the others. */
+function itemId(value: unknown, path: string): string {
+  if (typeof value !== 'string' || !/^[\w-]{1,64}$/.test(value)) throw new InvalidVideoDoc(path)
+  return value
+}
+function list<T>(value: unknown, max: number, path: string, read: (item: unknown, path: string) => T): T[] {
+  if (!Array.isArray(value) || value.length > max) throw new InvalidVideoDoc(path)
+  return value.map((item, index) => read(item, `${path}[${index}]`))
+}
+function webAddress(value: unknown, path: string): string {
+  const address = text(value, 2000, path)
+  return /^https?:\/\//i.test(address) ? address : ''
+}
+
+function media(value: unknown, path: string): Media {
+  const row = fields(value, path)
+  if (row.kind === 'image') return { kind: 'image', assetId: uuid(row.assetId, `${path}.assetId`) }
+  if (row.kind === 'color') return { kind: 'color', color: color(row.color, `${path}.color`) }
+  if (row.kind !== 'video') throw new InvalidVideoDoc(`${path}.kind`)
+  return {
+    kind: 'video', assetId: uuid(row.assetId, `${path}.assetId`),
+    trimStartMs: ms(row.trimStartMs, 0, 24 * 3600_000, `${path}.trimStartMs`),
+    speed: number(row.speed, SPEED.min, SPEED.max, `${path}.speed`),
+    volume: number(row.volume, 0, 2, `${path}.volume`),
+  }
+}
+
+function look(value: unknown, path: string): Look {
+  const row = fields(value, path)
+  return {
+    filter: oneOf(row.filter, FILTERS, `${path}.filter`),
+    brightness: number(row.brightness, -100, 100, `${path}.brightness`),
+    contrast: number(row.contrast, -100, 100, `${path}.contrast`),
+    saturation: number(row.saturation, -100, 100, `${path}.saturation`),
+  }
+}
+
+const TRANSFORM_RANGE: Record<keyof Transform, readonly [number, number]> = {
+  x: [-2, 3], y: [-2, 3], scale: [0.01, 20], rotation: [-3600, 3600], opacity: [0, 1],
+}
+const TRANSFORM_KEYS = Object.keys(TRANSFORM_RANGE) as (keyof Transform)[]
+
+function transform(value: unknown, path: string): Transform {
+  const row = fields(value, path)
+  const read = (key: keyof Transform) => number(row[key], ...TRANSFORM_RANGE[key], `${path}.${key}`)
+  return { x: read('x'), y: read('y'), scale: read('scale'), rotation: read('rotation'), opacity: read('opacity') }
+}
+
+function keyframe(value: unknown, path: string): Keyframe {
+  const row = fields(value, path)
+  const frame: Keyframe = { atMs: ms(row.atMs, 0, VIDEO_MAX_MS, `${path}.atMs`), ease: oneOf(row.ease, EASES, `${path}.ease`) }
+  for (const key of TRANSFORM_KEYS) if (row[key] !== undefined) frame[key] = number(row[key], ...TRANSFORM_RANGE[key], `${path}.${key}`)
+  return frame
+}
+
+function timed(row: Fields, path: string) {
+  const startMs = ms(row.startMs, 0, VIDEO_MAX_MS - MIN_ITEM_MS, `${path}.startMs`)
+  return {
+    id: itemId(row.id, `${path}.id`),
+    startMs,
+    durationMs: ms(row.durationMs, MIN_ITEM_MS, VIDEO_MAX_MS - startMs, `${path}.durationMs`),
+    transform: transform(row.transform, `${path}.transform`),
+    keyframes: list(row.keyframes, DOC_LIMITS.keyframes, `${path}.keyframes`, keyframe).toSorted((a, b) => a.atMs - b.atMs),
+    enter: oneOf(row.enter, ANIMS, `${path}.enter`),
+    exit: oneOf(row.exit, ANIMS, `${path}.exit`),
+  }
+}
+
+function clip(value: unknown, path: string): Clip {
+  const row = fields(value, path)
+  const focus = fields(row.focus, `${path}.focus`)
+  const transition = fields(row.transition, `${path}.transition`)
+  return {
+    id: itemId(row.id, `${path}.id`),
+    media: media(row.media, `${path}.media`),
+    durationMs: ms(row.durationMs, MIN_ITEM_MS, VIDEO_MAX_MS, `${path}.durationMs`),
+    fit: oneOf(row.fit, ['cover', 'contain', 'blur'], `${path}.fit`),
+    focus: { x: number(focus.x, 0, 1, `${path}.focus.x`), y: number(focus.y, 0, 1, `${path}.focus.y`) },
+    zoom: number(row.zoom, 0.1, 10, `${path}.zoom`),
+    flipX: row.flipX === true,
+    motion: oneOf(row.motion, MOTIONS, `${path}.motion`),
+    look: look(row.look, `${path}.look`),
+    transition: {
+      kind: oneOf(transition.kind, TRANSITIONS, `${path}.transition.kind`),
+      durationMs: ms(transition.durationMs, 0, 3000, `${path}.transition.durationMs`),
+    },
+    credit: text(row.credit, 300, `${path}.credit`),
+    sourceUrl: webAddress(row.sourceUrl, `${path}.sourceUrl`),
+  }
+}
+
+function overlay(value: unknown, path: string): Overlay {
+  const row = fields(value, path)
+  return {
+    ...timed(row, path),
+    media: media(row.media, `${path}.media`),
+    width: number(row.width, 0.01, 4, `${path}.width`),
+    height: number(row.height, 0.01, 4, `${path}.height`),
+    radius: number(row.radius, 0, 0.5, `${path}.radius`),
+    look: look(row.look, `${path}.look`),
+  }
+}
+
+function textStyle(value: unknown, path: string): TextStyle {
+  const row = fields(value, path)
+  if (!isGoogleFont(row.font)) throw new InvalidVideoDoc(`${path}.font`)
+  const stroke = row.stroke == null ? null : fields(row.stroke, `${path}.stroke`)
+  const box = row.box == null ? null : fields(row.box, `${path}.box`)
+  return {
+    font: row.font,
+    size: number(row.size, 0.005, 0.6, `${path}.size`),
+    weight: Math.round(number(row.weight, 100, 900, `${path}.weight`) / 100) * 100,
+    italic: row.italic === true,
+    uppercase: row.uppercase === true,
+    align: oneOf(row.align, ['left', 'center', 'right'], `${path}.align`),
+    color: color(row.color, `${path}.color`),
+    stroke: stroke && { color: color(stroke.color, `${path}.stroke.color`), width: number(stroke.width, 0, 0.05, `${path}.stroke.width`) },
+    shadow: row.shadow === true,
+    box: box && {
+      color: color(box.color, `${path}.box.color`),
+      opacity: number(box.opacity, 0, 1, `${path}.box.opacity`),
+      radius: number(box.radius, 0, 0.5, `${path}.box.radius`),
+    },
+    lineHeight: number(row.lineHeight, 0.7, 3, `${path}.lineHeight`),
+    letterSpacing: number(row.letterSpacing, -0.1, 0.5, `${path}.letterSpacing`),
+  }
+}
+
+function textItem(value: unknown, path: string): TextItem {
+  const row = fields(value, path)
+  return {
+    ...timed(row, path),
+    text: text(row.text, DOC_LIMITS.text, `${path}.text`),
+    width: number(row.width, 0.05, 2, `${path}.width`),
+    style: textStyle(row.style, `${path}.style`),
+  }
+}
+
+function captions(value: unknown): Captions {
+  const row = fields(value, 'captions')
+  return {
+    on: row.on === true,
+    words: list(row.words, DOC_LIMITS.words, 'captions.words', (item, path) => {
+      const word = fields(item, path)
+      const startMs = ms(word.startMs, 0, VIDEO_MAX_MS, `${path}.startMs`)
+      return { text: text(word.text, 60, `${path}.text`), startMs, endMs: ms(word.endMs, startMs, VIDEO_MAX_MS, `${path}.endMs`) }
+    }).toSorted((a, b) => a.startMs - b.startMs),
+    preset: oneOf(row.preset, CAPTION_PRESETS, 'captions.preset'),
+    style: textStyle(row.style, 'captions.style'),
+    highlight: color(row.highlight, 'captions.highlight'),
+    y: number(row.y, 0, 1, 'captions.y'),
+    wordsPerView: Math.round(number(row.wordsPerView, 1, 12, 'captions.wordsPerView')),
+  }
+}
+
+function audio(value: unknown, path: string): AudioItem {
+  const row = fields(value, path)
+  const voice = row.voice == null ? null : fields(row.voice, `${path}.voice`)
+  const startMs = ms(row.startMs, 0, VIDEO_MAX_MS - MIN_ITEM_MS, `${path}.startMs`)
+  const durationMs = ms(row.durationMs, MIN_ITEM_MS, VIDEO_MAX_MS - startMs, `${path}.durationMs`)
+  return {
+    id: itemId(row.id, `${path}.id`),
+    role: oneOf(row.role, ['voice', 'music', 'sfx'], `${path}.role`),
+    assetId: uuid(row.assetId, `${path}.assetId`),
+    startMs, durationMs,
+    trimStartMs: ms(row.trimStartMs, 0, 24 * 3600_000, `${path}.trimStartMs`),
+    volume: number(row.volume, 0, 2, `${path}.volume`),
+    fadeInMs: ms(row.fadeInMs, 0, durationMs, `${path}.fadeInMs`),
+    fadeOutMs: ms(row.fadeOutMs, 0, durationMs, `${path}.fadeOutMs`),
+    duck: row.duck === true,
+    voice: voice && {
+      name: text(voice.name, 60, `${path}.voice.name`),
+      text: text(voice.text, 1000, `${path}.voice.text`),
+      ratePct: Math.round(number(voice.ratePct, -50, 100, `${path}.voice.ratePct`)),
+      clipId: voice.clipId == null ? null : itemId(voice.clipId, `${path}.voice.clipId`),
+    },
+  }
+}
+
+/** Throws InvalidVideoDoc. Out-of-range numbers are pulled in; a wrong type, word or id is refused. */
+export function parseVideoDoc(value: unknown): VideoDoc {
+  const row = fields(value, 'doc')
+  if (row.version !== VIDEO_DOC_VERSION) throw new InvalidVideoDoc('version')
+  const doc: VideoDoc = {
+    version: VIDEO_DOC_VERSION,
+    ratio: oneOf(row.ratio, Object.keys(VIDEO_SIZES) as VideoRatio[], 'ratio'),
+    background: color(row.background, 'background'),
+    clips: list(row.clips, DOC_LIMITS.clips, 'clips', clip),
+    overlays: list(row.overlays, DOC_LIMITS.overlays, 'overlays', overlay),
+    texts: list(row.texts, DOC_LIMITS.texts, 'texts', textItem),
+    captions: captions(row.captions),
+    audio: list(row.audio, DOC_LIMITS.audio, 'audio', audio),
+  }
+  const ids = [...doc.clips, ...doc.overlays, ...doc.texts, ...doc.audio].map((item) => item.id)
+  if (new Set(ids).size !== ids.length) throw new InvalidVideoDoc('id')
+  return doc
+}
