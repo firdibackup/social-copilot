@@ -3,7 +3,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { BadMediaFile, convertAudio, convertVideo, ffmpegPath, probe, run, waveform } from './ffmpeg'
+import { BadMediaFile, convertAudio, convertVideo, ffmpegPath, ffprobePath, probe, run, waveform } from './ffmpeg'
 
 // Real files through the real program: a mock would only prove our idea of FFmpeg's answers.
 const available = spawnSync(ffmpegPath(), ['-version']).status === 0
@@ -24,6 +24,10 @@ describe.skipIf(!available).concurrent('ffmpeg', () => {
     expect(await probe(at('a.mp4'))).toMatchObject({ width: 1920, height: 1080, hasAudio: true })
     expect(await probe(at('p.mp4'))).toMatchObject({ width: 854, height: 480 })
     expect(seen.at(-1)).toBeGreaterThan(0.9)
+    for (const copy of ['a.mp4', 'p.mp4']) {
+      const labels = await run(ffprobePath(), ['-v', 'error', '-select_streams', 'v', '-show_entries', 'stream=color_range,color_space,color_transfer,color_primaries', '-of', 'csv=p=0', at(copy)])
+      expect(labels.toString().trim()).toBe('tv,bt709,bt709,bt709')
+    }
   }, 60_000)
 
   it('cuts at the limit, and reads a phone clip lying on its side as standing', async () => {
