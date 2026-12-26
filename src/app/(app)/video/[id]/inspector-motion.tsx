@@ -1,0 +1,137 @@
+'use client'
+
+import { ChevronLeft, ChevronRight, Diamond } from 'lucide-react'
+import { useTranslations } from 'next-intl'
+import { useEffect, useRef, type ReactNode } from 'react'
+import type { Ease, Overlay, TextItem, Transform, VideoDoc } from '@/lib/video/doc'
+import { keyframed } from '@/lib/video/engine/anim'
+import { clearPoints, easeAt, MAX_KEYFRAMES, pointPosition, pointTimes, propState, setEase, setTransform, togglePoint, type KeyProp } from '@/lib/video/engine/keyframes'
+import { ANIMS } from '@/lib/video/validate'
+import { cx, FOCUS, IconButton, percent, SECONDARY, Select } from './controls'
+import { useEditor } from './editor-context'
+import { Dial, endGesture, gestureTag, Section } from './inspector-parts'
+import { usePlayhead } from './use-player'
+
+type Moving = TextItem | Overlay
+
+/** Changes a text or a layer, whichever carries the id. */
+export function changeMoving(doc: VideoDoc, id: string, change: <T extends Moving>(item: T) => T): VideoDoc {
+  const swap = <T extends Moving>(items: T[]) => items.map((item) => item.id === id ? change(item) : item)
+  return { ...doc, texts: swap(doc.texts), overlays: swap(doc.overlays) }
+}
+
+const PROPS: readonly KeyProp[] = ['position', 'scale', 'rotation', 'opacity']
+
+/** Where the item is now, and how to write a change: into the point at the playhead once it has points. */
+function useMoving(item: Moving) {
+  const { edit, playhead, say } = useEditor()
+  const t = useTranslations('video.kanvas')
+  const at = usePlayhead(playhead)
+  const local = Math.max(0, Math.min(item.durationMs, at - item.startMs))
+  const inside = at >= item.startMs && at <= item.startMs + item.durationMs
+  const write = (patch: Partial<Transform>, tag: string) => edit((now) => changeMoving(now, item.id, (one) => {
+    const next = setTransform(one, patch, Math.max(0, Math.min(one.durationMs, playhead.get() - one.startMs)))
+    if (!next) say(t('maxPoints'), 'bad')
+    return next ?? one
+  }), `${item.id}:${tag}`)
+  return { local, inside, now: keyframed(item.transform, item.keyframes, local), write }
+}
+
+/** Where it sits and how big, turned and clear it is. */
+export function Place({ item, children }: { item: Moving; children?: ReactNode }) {
+  const t = useTranslations('video')
+  const { inside, now, write } = useMoving(item)
+  const frozen = item.keyframes.length > 0 && !inside
+  const dial = (key: keyof Transform, label: string, min: number, max: number, step: number, reset: number, show: string) =>
+    <Dial label={label} min={min} max={max} step={step} value={now[key]} reset={reset} show={show} tag={key} onChange={(value, tag) => write({ [key]: value }, tag)} />
+  return (
+    <Section title={t('kanvas.panel.place')}>
+      <fieldset disabled={frozen} className={cx('space-y-3', frozen && 'opacity-50')}>
+        {dial('scale', t('kanvas.panel.propScale'), 0.1, 4, 0.01, 1, percent(now.scale))}
+        {dial('rotation', t('kanvas.panel.propRotation'), -180, 180, 1, 0, `${Math.round(now.rotation)}°`)}
+        {dial('opacity', t('kanvas.panel.propOpacity'), 0, 1, 0.01, 1, percent(now.opacity))}
+        {dial('x', t('kanvas.panel.x'), 0, 1, 0.005, 0.5, percent(now.x))}
+        {dial('y', t('kanvas.panel.y'), 0, 1, 0.005, 0.5, percent(now.y))}
+      </fieldset>
+      {frozen && <p className="text-xs text-ink-muted">{t('kanvas.panel.outside')}</p>}
+      {children}
+    </Section>
+  )
+}
+
+/** How it comes and goes; choosing one plays it. */
+export function Anims({ item }: { item: Moving }) {
+  const t = useTranslations('video')
+  const { edit, seek, toggle, pause, playing } = useEditor()
+  const stop = useRef<number>(undefined)
+  useEffect(() => () => window.clearTimeout(stop.current), [])
+  const example = (side: 'enter' | 'exit') => {
+    window.clearTimeout(stop.current)
+    seek(side === 'enter' ? item.startMs : Math.max(item.startMs, item.startMs + item.durationMs - 900))
+    if (!playing) toggle()
+    stop.current = window.setTimeout(pause, 900)
+  }
+  const options = ANIMS.map((key) => [key, t(`choices.anim.${key}`)] as const)
+  return (
+    <Section title={t('kanvas.panel.anims')}>
+      <div className="grid grid-cols-2 gap-3">
+        {(['enter', 'exit'] as const).map((side) => (
+          <Select key={side} label={t(`inspector.${side}`)} value={item[side]} options={side === 'exit' ? options.filter(([key]) => key !== 'typewriter') : options}
+            onChange={(anim) => { endGesture(); edit((now) => changeMoving(now, item.id, (one) => ({ ...one, [side]: anim })), gestureTag(`${item.id}:${side}`)); if (anim !== 'none') example(side) }} />
+        ))}
+      </div>
+    </Section>
+  )
+}
+
+/** Keyframes: a diamond for each property, the points one by one, and the movement after a point. */
+export function FreeMotion({ item }: { item: Moving }) {
+  const t = useTranslations('video.kanvas')
+  const { edit, seek, say } = useEditor()
+  const { local, inside, now } = useMoving(item)
+  const times = pointTimes(item.keyframes)
+  const position = pointPosition(item.keyframes, local)
+  const eased = easeAt(item.keyframes, local)
+  const once = (change: <T extends Moving>(one: T) => T) => { endGesture(); edit((doc) => changeMoving(doc, item.id, change), gestureTag(`${item.id}:points`)) }
+  const value = (prop: KeyProp) => prop === 'position' ? `${Math.round(now.x * 100)}, ${Math.round(now.y * 100)}` : prop === 'rotation' ? `${Math.round(now.rotation)}°` : percent(now[prop])
+  const name = (prop: KeyProp) => t(`panel.prop${prop[0].toUpperCase()}${prop.slice(1)}` as 'panel.propPosition')
+  return (
+    <Section title={t('panel.keyframes')} open={item.keyframes.length > 0}>
+      <p className="text-xs leading-relaxed text-ink-muted">{t('panel.keyframesHint')}</p>
+      <ul className="-mx-1">
+        {PROPS.map((prop) => {
+          const state = propState(item.keyframes, prop, local)
+          const full = times.length >= MAX_KEYFRAMES && position.index < 0
+          const label = t(state === 'here' ? 'panel.removePoint' : 'panel.addPoint', { name: name(prop) })
+          return (
+            <li key={prop} className="flex h-9 items-center gap-2 px-1 text-[13px] text-ink">
+              <span className="flex-1">{name(prop)}</span>
+              <span className="text-xs text-ink-muted tabular-nums">{value(prop)}</span>
+              <button type="button" disabled={!inside || full} aria-pressed={state === 'here'} aria-label={label} title={full ? t('maxPoints') : label}
+                onClick={() => once((one) => { const next = togglePoint(one, prop, local); if (!next) say(t('maxPoints'), 'bad'); return next ?? one })}
+                className={cx('flex size-8 items-center justify-center rounded-lg hover:bg-zinc-100 disabled:opacity-35', state === 'none' ? 'text-ink-muted' : 'text-accent', FOCUS)}>
+                <Diamond size={15} fill={state === 'here' ? 'currentColor' : 'none'} aria-hidden="true" />
+              </button>
+            </li>
+          )
+        })}
+      </ul>
+      {!inside && <p className="text-xs text-ink-muted">{t('panel.outside')}</p>}
+      {times.length >= MAX_KEYFRAMES && <p className="text-xs text-amber-800">{t('maxPoints')}</p>}
+      {times.length > 0 && (
+        <>
+          <div className="flex items-center justify-between gap-2">
+            <IconButton icon={ChevronLeft} label={t('panel.prevPoint')} disabled={position.previous === null} onClick={() => position.previous !== null && seek(item.startMs + position.previous)} />
+            <span className="text-xs text-ink-muted tabular-nums">{position.index >= 0 ? t('panel.pointOf', { number: position.index + 1, count: position.count }) : t('panel.pointCount', { count: position.count })}</span>
+            <IconButton icon={ChevronRight} label={t('panel.nextPoint')} disabled={position.next === null} onClick={() => position.next !== null && seek(item.startMs + Math.min(position.next, item.durationMs - 1))} />
+          </div>
+          {eased && eased.atMs < times[times.length - 1] && (
+            <Select label={t('panel.ease')} value={eased.ease} options={(['inOut', 'linear', 'in', 'out', 'hold'] as const).map((ease) => [ease, t(`panel.eases.${ease}`)] as const)}
+              onChange={(ease: Ease) => once((one) => setEase(one, local, ease))} />
+          )}
+          <button type="button" className={cx(SECONDARY, 'h-9 w-full')} onClick={() => once((one) => clearPoints(one, local))}>{t('panel.clearPoints')}</button>
+        </>
+      )}
+    </Section>
+  )
+}
