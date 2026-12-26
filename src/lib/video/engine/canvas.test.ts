@@ -167,3 +167,42 @@ describe('dragging', () => {
     expect(focusBy({ ...base, fit: 'contain' }, landscape, -100, 0, W, H)).toBe(base.focus)
   })
 })
+
+describe('the background of a text card', () => {
+  const card = (media: Parameters<typeof clip>[1]) => doc({ clips: [clip('card', media)] })
+  const red = (ctx: CanvasRenderingContext2D, x: number, y: number) => ctx.getImageData(x, y, 1, 1).data[0]
+
+  it('runs a gradient between its two colours and drifts with time', () => {
+    const made = card({ media: { kind: 'color', color: '#000000', to: '#ff0000' } })
+    const ctx = context()
+    drawFrame(ctx, made, 0, nothing)
+    const first = red(ctx, 540, 500)
+    expect(red(ctx, 540, 1800) - red(ctx, 540, 100)).toBeGreaterThan(120)
+    drawFrame(ctx, made, 3000, nothing)
+    expect(Math.abs(red(ctx, 540, 500) - first)).toBeGreaterThan(5)
+  })
+
+  it('blurs the photo, the same on a small and a large canvas', () => {
+    // Black on the left, white on the right: a hard edge that a blur turns into a ramp.
+    const photo = createCanvas(1080, 1920)
+    const paint = photo.getContext('2d')
+    paint.fillRect(0, 0, 1080, 1920)
+    paint.fillStyle = '#ffffff'
+    paint.fillRect(540, 0, 540, 1920)
+    const sources = { ...nothing, picture: () => ({ source: photo as unknown as CanvasImageSource, width: 1080, height: 1920 }) }
+    const at = (width: number, blur: number) => {
+      const ctx = createCanvas(width, width / 9 * 16).getContext('2d') as unknown as CanvasRenderingContext2D
+      drawFrame(ctx, card({ media: { kind: 'image', assetId: 'p' }, blur }), 0, sources)
+      return (share: number) => red(ctx, Math.round(share * width), Math.round(width / 9 * 8))
+    }
+    expect(at(1080, 0)(0.48)).toBeLessThan(10)
+    const full = at(1080, 60)
+    const half = at(540, 60)
+    expect(full(0.48)).toBeGreaterThan(40)
+    expect(full(0.52)).toBeLessThan(215)
+    expect(full(0.1)).toBeLessThan(10)
+    // No dark rim where the picture meets the edge of the frame.
+    expect(full(0.999)).toBeGreaterThan(245)
+    for (const share of [0.46, 0.5, 0.54]) expect(Math.abs(full(share) - half(share))).toBeLessThan(14)
+  })
+})
