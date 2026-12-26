@@ -9,7 +9,6 @@ import { PackShowcase } from '@/components/pack-showcase'
 import { InstagramIcon } from '@/components/instagram-icon'
 import { LocaleToggle } from '@/components/locale-toggle'
 import { Notice } from '@/components/notice'
-import { TRIAL_CHAT_MESSAGES, TRIAL_CONTENTS_CONNECTED } from '@/lib/billing-options'
 import {
   CAPTION_LANGUAGES,
   GOALS,
@@ -48,6 +47,8 @@ export interface WizardExtras {
   connected: string | null
   /** The Instagram login was tried and failed. */
   loginFailed: boolean
+  /** Admin › Paket gratis: free carousels with the Instagram login, and Mimo messages. */
+  trial: { contents: number; chats: number }
 }
 
 export function Wizard({ initial, extras }: { initial: OnboardingAnswers; extras: WizardExtras }) {
@@ -105,12 +106,12 @@ export function Wizard({ initial, extras }: { initial: OnboardingAnswers; extras
   }
 
   const title = t(`flow.${step}.title`)
-  const hint = t(`flow.${step}.hint`, { contents: TRIAL_CONTENTS_CONNECTED, chats: TRIAL_CHAT_MESSAGES })
+  const hint = t(`flow.${step}.hint`, extras.trial)
 
   if (step === 'done') {
     return (
       <Shell index={index} total={steps.length}>
-        <Finishing answers={answers} avatarUrl={extras.avatarUrl} onBack={() => go(steps[Math.max(0, steps.length - 2)])} onDone={(href) => router.push(href)} />
+        <Finishing answers={answers} avatarUrl={extras.avatarUrl} trial={extras.trial} onBack={() => go(steps[Math.max(0, steps.length - 2)])} onDone={(href) => router.push(href)} />
       </Shell>
     )
   }
@@ -375,12 +376,13 @@ function OptionCard({ selected, onSelect, label }: { selected: boolean; onSelect
 interface FinishingProps {
   answers: OnboardingAnswers
   avatarUrl: string | null
+  trial: WizardExtras['trial']
   onBack: () => void
   onDone: (href: string) => void
 }
 
 /** The last screen: saves, lets Mimo read the brand, and moves on to the first free carousel. */
-function Finishing({ answers, avatarUrl, onBack, onDone }: FinishingProps) {
+function Finishing({ answers, avatarUrl, trial, onBack, onDone }: FinishingProps) {
   const t = useTranslations('onboarding')
   const [next, setNext] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -421,7 +423,7 @@ function Finishing({ answers, avatarUrl, onBack, onDone }: FinishingProps) {
     <div className="mx-auto flex w-full max-w-xl flex-1 animate-fade-in flex-col items-center px-5 py-12 text-center sm:py-20">
       <Avatar url={avatarUrl} name={answers.name || answers.igUsername || 'C'} large />
       <h1 className="mt-6 text-2xl font-semibold tracking-tight text-balance text-ink sm:text-3xl">{t('flow.done.title')}</h1>
-      <p className="mt-2 text-pretty text-ink-muted">{t('flow.done.hint', { contents: TRIAL_CONTENTS_CONNECTED, chats: TRIAL_CHAT_MESSAGES })}</p>
+      <p className="mt-2 text-pretty text-ink-muted">{t('flow.done.hint', trial)}</p>
       {error ? (
         <div className="mt-8 w-full space-y-4 text-left">
           <Notice tone="error">{error}</Notice>

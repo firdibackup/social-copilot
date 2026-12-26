@@ -17,13 +17,14 @@ import {
   setPassword,
 } from '@/lib/admin'
 import { parseAdjustment, parseGrantDays, parsePassword, parseSettings } from '@/lib/admin-options'
-import { saveAppSettings, saveWhatsappNumber } from '@/lib/app-settings'
+import { saveAppSettings, saveTrialLimits, saveWhatsappNumber } from '@/lib/app-settings'
 import { requireAdmin } from '@/lib/auth'
 import { describeError } from '@/lib/errors'
 import { isJpeg, MAX_IMAGE_BYTES } from '@/lib/image'
 import { chatCompletion, generateImage, RouterApiError } from '@/lib/nine-router'
 import { isUuid } from '@/lib/params'
 import { toReferenceDataUrl } from '@/lib/slide-image'
+import { parseTrialLimits, TRIAL_LIMIT_FIELDS } from '@/lib/trial-limits-options'
 import { analyzeTemplates } from '@/lib/template-ai'
 import { parseTemplateEdit } from '@/lib/template-options'
 import { addTemplate, deleteTemplate, importLegacyTemplates, setTemplateActive, TemplateError, updateTemplate } from '@/lib/templates'
@@ -72,6 +73,27 @@ export async function saveWhatsappAction(_previous: FormState, formData: FormDat
   await logAdminAction(admin, 'save_settings', null, { whatsappNumber: number })
   refresh()
   return done(number ? t('whatsappForm.saved') : t('whatsappForm.hidden'))
+}
+
+/** Admin › Pengaturan › Paket gratis: applies to every free user at the next use; nothing used is taken back. */
+export async function saveTrialLimitsAction(_previous: FormState, formData: FormData): Promise<FormState> {
+  const t = await getTranslations('admin')
+
+  const admin = await requireAdmin()
+  const parsed = parseTrialLimits(Object.fromEntries(TRIAL_LIMIT_FIELDS.map(({ key }) => [key, formData.get(key)])))
+  if ('error' in parsed) {
+    const field = TRIAL_LIMIT_FIELDS.find(({ key }) => key === parsed.error)!
+    return failed(t('trialForm.invalid', { field: t(`trialForm.fields.${field.key}.label`), min: field.min, max: field.max }))
+  }
+  try {
+    await saveTrialLimits(admin.id, parsed.limits)
+  } catch (error) {
+    console.error('[admin] paket gratis gagal disimpan:', describeError(error))
+    return failed(t('trialForm.saveFailed'))
+  }
+  await logAdminAction(admin, 'save_settings', null, { trialLimits: parsed.limits })
+  refresh()
+  return done(t('trialForm.saved'))
 }
 
 export type ModelTestResult =

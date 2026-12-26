@@ -1,8 +1,8 @@
 
-import { TRIAL_CONTENTS_CONNECTED } from '@/lib/billing-options'
 import { getLocale, getTranslations } from 'next-intl/server'
 import { InstagramIcon } from '@/components/instagram-icon'
 import { Notice } from '@/components/notice'
+import { trialLimits } from '@/lib/app-settings'
 import { requireUser } from '@/lib/auth'
 import {
   checkConnectionHealth,
@@ -174,7 +174,7 @@ async function ConnectionDetails({ connection, health, scheduledCount }: Connect
             <li>{t('instagram_settings.guideClick')}</li>
             <li>{t('instagram_settings.guideAllow')}</li>
           </ol>
-          <p className="mt-2">{t('instagram_settings.guideBonus', { count: TRIAL_CONTENTS_CONNECTED })}</p>
+          <p className="mt-2">{t('instagram_settings.guideBonus', { count: (await trialLimits()).contentsBonus })}</p>
           <p className="mt-2 text-xs text-zinc-500">{t('instagram_settings.guidePersonal')}</p>
         </div>
         <ConnectLink label={t('instagram_settings.connectInstagram')} />

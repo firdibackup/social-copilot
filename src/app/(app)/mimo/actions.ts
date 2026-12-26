@@ -4,13 +4,13 @@ import { getTranslations } from 'next-intl/server'
 import { getUserLocale, type Locale } from '@/i18n/locale'
 import { refresh } from 'next/cache'
 import { aiErrorMessage, remainingCredits, trialCredits } from '@/lib/ai'
-import { getPlan } from '@/lib/app-settings'
+import { getPlan, trialLimits } from '@/lib/app-settings'
 import { getBillingCatalog } from '@/lib/billing-catalog'
 import { listProductGroups } from '@/lib/assets'
 import { listReferenceOptions } from '@/lib/brand'
 import { parseRuleInput } from '@/lib/auto-dm-rules'
 import { requireAccount } from '@/lib/auth'
-import { formatCreditShare, TRIAL_MAX_SLIDES, trialLimitMessage } from '@/lib/billing-options'
+import { formatCreditShare, trialLimitMessage } from '@/lib/billing-options'
 import { bulkContentRequest } from '@/lib/bulk-content'
 import { deleteSession, discardScript, getMessage, getSession, resolveConfirmation, updateBulkCard } from '@/lib/chat'
 import {
@@ -260,11 +260,12 @@ export async function startBulkAction(sessionId: string, messageId: string, bulk
       if (trial !== null) {
         if (trial < 1) return trialLimitMessage(locale)
         if (plan.length > trial) return t('trialCount', { count: trial })
-        if (plan.some((item) => item.scripted && item.design?.mode !== 'template' && item.slides > TRIAL_MAX_SLIDES)) {
-          return t('trialSlides', { count: TRIAL_MAX_SLIDES })
+        const { maxSlides } = await trialLimits()
+        if (plan.some((item) => item.scripted && item.design?.mode !== 'template' && item.slides > maxSlides)) {
+          return t('trialSlides', { count: maxSlides })
         }
-        // As in Buat: a free carousel has at most TRIAL_MAX_SLIDES slides, so a new topic's script is asked for no more.
-        plan = plan.map((item) => item.scripted || item.design?.mode === 'template' ? item : { ...item, slides: Math.min(item.slides, TRIAL_MAX_SLIDES) })
+        // As in Buat: a free carousel has at most Admin's maxSlides slides, so a new topic's script is asked for no more.
+        plan = plan.map((item) => item.scripted || item.design?.mode === 'template' ? item : { ...item, slides: Math.min(item.slides, maxSlides) })
       } else {
         const [{ remaining, period }, billing] = await Promise.all([remainingCredits(userId), getBillingCatalog()])
         const { credits } = period?.plan ?? await getPlan()

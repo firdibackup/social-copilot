@@ -208,7 +208,7 @@
     "guideCheck": "Buka profil Instagram-mu. Kalau ada tombol <b>Dasbor profesional</b>, akunmu sudah Bisnis atau Kreator.",
     "guideClick": "Klik Hubungkan Instagram di bawah, lalu login di halaman resmi Instagram. Kami tidak pernah melihat password-mu.",
     "guideAllow": "Izinkan semua akses yang diminta, supaya jadwal dan terbit otomatis bisa jalan.",
-    "guideBonus": "Setelah terhubung: konten gratis ke-{count} terbuka, dan kontenmu bisa dijadwalkan serta terbit otomatis.",
+    "guideBonus": "Setelah terhubung: {count, plural, =0 {kontenmu} other {# konten gratis tambahan terbuka, dan kontenmu}} bisa dijadwalkan serta terbit otomatis.",
     "guidePersonal": "Akun masih pribadi? Di aplikasi Instagram buka Pengaturan › Jenis akun dan alat › Beralih ke akun profesional. Gratis, dan bisa dikembalikan kapan saja."
   },
   "page": {

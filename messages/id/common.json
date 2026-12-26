@@ -376,7 +376,7 @@
     "usedChat": "Chat Mimo {used}/{limit}",
     "usedRevision": "Revisi AI {used}/{limit}",
     "usedPublish": "Posting otomatis {used}/{limit}",
-    "connectBonus": "Masih ada 1 konten gratis: <a>hubungkan Instagram</a> untuk membukanya.",
+    "connectBonus": "Masih ada {count} konten gratis: <a>hubungkan Instagram</a> untuk membukanya.",
     "duration": "Lama langganan",
     "months": "{count} bln",
     "perMonth": "/bulan",

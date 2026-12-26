@@ -721,6 +721,49 @@
     "saved": "WhatsApp number saved.",
     "hidden": "WhatsApp button hidden."
   },
+  "trialForm": {
+    "title": "Free plan",
+    "hint": "What users without a subscription may use. Counted in total per account and never reset.",
+    "fields": {
+      "contents": {
+        "label": "Free carousels to start",
+        "hint": "Before the Instagram login."
+      },
+      "contentsBonus": {
+        "label": "Bonus carousels after the IG login",
+        "hint": "Added once a real Instagram account is connected. 0 gives no bonus."
+      },
+      "maxSlides": {
+        "label": "Max slides per carousel",
+        "hint": "1 to 10 slides."
+      },
+      "chatMessages": {
+        "label": "Mimo messages",
+        "hint": "Chat messages to Mimo."
+      },
+      "revision": {
+        "label": "AI revisions",
+        "hint": "AI revisions of a slide or caption."
+      },
+      "writing": {
+        "label": "Ideas and scripts",
+        "hint": "Idea searches or written scripts."
+      },
+      "publish": {
+        "label": "Automatic posts",
+        "hint": "Scheduled posts published to Instagram on their own."
+      },
+      "dailyContents": {
+        "label": "Free carousels per day",
+        "hint": "For all free users together, over the last 24 hours."
+      }
+    },
+    "applies": "Changes apply to every free user within 30 seconds. Lowering a limit takes nothing back that was used; it only stops further use.",
+    "save": "Save free plan",
+    "invalid": "{field} must be a whole number from {min} to {max}.",
+    "saveFailed": "The free plan couldn't be saved. Has migration 20261226000000_paket_gratis.sql run?",
+    "saved": "Free plan saved."
+  },
   "email": {
     "metaTitle": "Promo email · Admin",
     "loading": "Loading promo email…",

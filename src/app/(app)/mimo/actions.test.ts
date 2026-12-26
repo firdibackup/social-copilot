@@ -22,7 +22,7 @@ import { cancelBulkAction, saveIdeasAction, startBulkAction } from './actions'
 
 vi.mock('@/lib/auth', () => ({ requireAccount: vi.fn(async () => ({ userId: USER, accountId: ACCOUNT })) }))
 vi.mock('@/lib/ai', () => ({ remainingCredits: vi.fn(), trialCredits: vi.fn(), aiErrorMessage: () => 'AI gagal.' }))
-vi.mock('@/lib/app-settings', () => ({ getPlan: vi.fn(async () => ({ credits: 10_000 })) }))
+vi.mock('@/lib/app-settings', () => ({ getPlan: vi.fn(async () => ({ credits: 10_000 })), trialLimits: vi.fn(async () => ({ maxSlides: 5 })) }))
 vi.mock('@/lib/density', () => ({ getDensityDefault: vi.fn(async () => 'ringkas') }))
 vi.mock('@/lib/assets', () => ({ listProductGroups: vi.fn() }))
 vi.mock('@/lib/chat', () => ({
