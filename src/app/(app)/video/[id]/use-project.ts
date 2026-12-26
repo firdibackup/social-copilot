@@ -31,7 +31,13 @@ export function useProject(project: Pick<VideoProjectDetail, 'id' | 'doc' | 'rev
   const flush = useCallback((): Promise<boolean> => {
     clearTimeout(timer.current)
     if (stopped.current) return Promise.resolve(false)
-    running.current ??= (async () => {
+    if (running.current) return running.current
+    // Without an await the function below would end before `running` holds it, and nothing would ever be saved again.
+    if (now.current.present === saved.current.doc) {
+      setSave({ state: 'saved', error: null })
+      return Promise.resolve(true)
+    }
+    running.current = (async () => {
       try {
         while (now.current.present !== saved.current.doc) {
           const doc = now.current.present
