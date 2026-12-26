@@ -17,6 +17,7 @@ import { createPaymentRequest, getPaymentRequest } from './mayar'
 import { parseVisitor, sendMetaEvent, type MetaVisitor } from './meta-capi'
 import { purchaseEventId } from './meta-pixel'
 import { db, unwrap } from './supabase'
+import { checkoutMessage, notifyOwner, paidMessage } from './telegram'
 import { mayarMobile, type CustomerContact } from './whatsapp'
 
 const HOUR_MS = 60 * 60 * 1000
@@ -250,6 +251,7 @@ async function createCheckout(userId: string, email: string, contact: CustomerCo
     unwrap(await db().from('payments').update({ mayar_id: created.id, link: created.link,
       ...(created.transactionId ? { mayar_transaction_id: created.transactionId } : {}),
     }).eq('id', id))
+    await notifyOwner(checkoutMessage({ name: contact.name, email, whatsapp: contact.whatsapp, snapshot, amount: snapshot.total }, expiresAt))
     return created.link
   } catch (error) {
     // No link reached the user, so nothing can be paid against this row.
@@ -268,7 +270,7 @@ export async function confirmPayment(row: PaymentRow, now = new Date()): Promise
   if (state.status === 'paid' && state.amount === row.amount) {
     const { days } = row.snapshot?.plan ?? await getPlan()
     const activated: unknown = unwrap(await db().rpc('activate_payment', { p_id: row.id, p_days: days }))
-    if (activated === true && row.amount > 0) await reportPurchase(row.id, row.amount, now)
+    if (activated === true && row.amount > 0) await Promise.all([reportPurchase(row.id, row.amount, now), notifyPaid(row)])
     return activated === true
   }
   if (row.expires_at && new Date(row.expires_at) <= now) {
@@ -300,6 +302,20 @@ async function reportPurchase(paymentId: string, amount: number, now: Date) {
     if (visitor) await sendMetaEvent({ name: 'Purchase', eventId: purchaseEventId(paymentId), visitor, value: amount, time: now })
   } catch (error) {
     console.error('[meta] Purchase tidak terkirim:', describeError(error))
+  }
+}
+
+/** Tells the owner's Telegram who just paid. Never throws. */
+async function notifyPaid(row: PaymentRow) {
+  try {
+    const [buyer] = unwrap(await db().from('payments').select('user_id, customer_name, customer_whatsapp').eq('id', row.id)) as
+      { user_id: string; customer_name: string | null; customer_whatsapp: string | null }[]
+    const { data } = buyer ? await db().auth.admin.getUserById(buyer.user_id) : { data: null }
+    const snapshot = row.snapshot && !('legacy' in row.snapshot) ? row.snapshot : null
+    await notifyOwner(paidMessage({ name: buyer?.customer_name ?? null, email: data?.user?.email ?? null,
+      whatsapp: buyer?.customer_whatsapp ?? null, snapshot, amount: row.amount }))
+  } catch (error) {
+    console.error('[telegram] kabar pembayaran gagal:', describeError(error))
   }
 }
 
