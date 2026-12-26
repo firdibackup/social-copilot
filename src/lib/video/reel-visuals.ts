@@ -150,8 +150,9 @@ export async function findReelVisuals(
       return store(path, id, { origin: 'boost', title: story.title, credit: photo!.label, sourceUrl: photo!.pageUrl }, 'image', true)
     }
     const { hit } = candidate
+    // A found picture is never from the event itself; on a fire or an accident it has to say so.
     const path = await fetchHit(hit, dir, signal, id, hit.kind === 'video' ? FILM_BYTES : undefined)
-    return store(path, id, { origin: hit.provider, title: hit.title, license: hit.license, credit: `${general ? 'Ilustrasi. ' : ''}${hitCredit(hit)}`, sourceUrl: hit.pageUrl }, hit.kind)
+    return store(path, id, { origin: hit.provider, title: hit.title, license: hit.license, credit: `${general || sensitive ? 'Ilustrasi. ' : ''}${hitCredit(hit)}`, sourceUrl: hit.pageUrl }, hit.kind)
   }
 
   const attempt = (made: Promise<ReelVisual>, what: string): Promise<ReelVisual | null> => made.catch((error: unknown) => {

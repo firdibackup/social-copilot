@@ -152,7 +152,8 @@ export function buildReelDoc(parts: readonly ReelPart[], options: {
   if (options.source && spans.length) {
     const last = spans[spans.length - 1]
     texts.push(newText(options.source, at - last, last, {
-      transform: { x: 0.5, y: 0.36, scale: 1, rotation: 0, opacity: 0.95 }, enter: 'fade', style: { ...TEXT_STYLE, size: 0.034, weight: 600 },
+      transform: { x: 0.5, y: 0.36, scale: 1, rotation: 0, opacity: 0.95 }, enter: 'fade',
+      style: { ...TEXT_STYLE, size: 0.034, weight: 600, box: { color: '#171827', opacity: 0.6, radius: 0.01 } },
     }))
   }
   // A track shorter than the reel starts again; it fades only at the reel's own start and end.
