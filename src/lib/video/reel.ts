@@ -12,7 +12,7 @@ import { TEMPLATE_CAPTION_MAX } from '../template-fill-ai'
 import { answered, VideoError } from './error'
 import type { JobContext } from './job-runner'
 import { updateVideoJob } from './jobs'
-import type { VoiceName } from './options'
+import { REEL_UNITS, type VoiceName } from './options'
 import { buildReelDoc, sceneSpans } from './reel-doc'
 import { writeReelScript } from './reel-script'
 import { findReelVisuals } from './reel-visuals'
@@ -22,8 +22,6 @@ import { speak, type SpokenLine } from './voice'
 
 export interface ReelPayload { trendId: string; language: ContentLanguage; voice: VoiceName }
 
-/** A reel costs what a carousel of this many slides costs, and a free account's reel is one of its free carousels. */
-export const REEL_UNITS = 5
 const RATE_PCT = 0
 
 /** A Boost story as a finished project: script, voice, subtitles, pictures. Charged once, and only when it is stored. */

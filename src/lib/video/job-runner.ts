@@ -4,22 +4,20 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { signMediaUrls } from '../assets'
 import type { AccountScope } from '../auth'
-import { AiLimitError, TrialLimitError } from '../ai'
 import { describeError } from '../errors'
 import { GenerationCancelled, watchGeneration } from '../generation-cancellation'
-import { RouterApiError } from '../nine-router'
 import { isTransientSlideError } from '../slide-generation'
-import { StorageFullError } from '../storage-quota'
 import { db, unwrap } from '../supabase'
 import { VIDEO_SIZES } from './doc'
 import { downloadLink, LINK_CLIP_MS } from './download'
 import { renderVideo } from './engine/server'
 import { answered, VideoError } from './error'
+import { videoErrorCode } from './error-code'
 import { fetchHit, hitCredit } from './fetch-hit'
-import { BadMediaFile, ffmpegPath, ffprobePath } from './ffmpeg'
+import { ffmpegPath, ffprobePath } from './ffmpeg'
 import { settleVideoJob, updateVideoJob, videoJobActive, type VideoJobRow } from './jobs'
 import { finishVideoAsset, loadVideoAssets, type VideoAssetRow } from './media'
-import type { AssetKind, JobStep, MediaHit, VideoErrorCode, VoiceName } from './options'
+import { MIN_RENDER_MS, type AssetKind, type JobStep, type MediaHit, type VoiceName } from './options'
 import { prepareFile } from './prepare'
 import { loadVideoProject, type StoredRender } from './projects'
 import { makeReel, type ReelPayload } from './reel'
@@ -45,19 +43,6 @@ export interface JobContext {
   report: (step: JobStep, progress: number) => void
 }
 
-export function videoErrorCode(error: unknown): VideoErrorCode {
-  if (error instanceof VideoError) return error.code
-  if (error instanceof BadMediaFile) return 'bad_file'
-  if (error instanceof TrialLimitError) return 'trial'
-  if (error instanceof AiLimitError) return 'quota'
-  if (error instanceof StorageFullError) return 'storage'
-  if (error instanceof RouterApiError) {
-    if (error.status === 429) return 'busy'
-    if (error.status === 0) return 'connection'
-    if (error.status === 200 || error.status === 400) return 'refused'
-  }
-  return 'server'
-}
 /** Worth another try by itself. `fetch failed` is how Node says that Storage could not be reached. */
 const isTransient = (error: unknown) => isTransientSlideError(error) || (error instanceof TypeError && error.message === 'fetch failed')
 
@@ -143,6 +128,7 @@ async function runRender(context: JobContext): Promise<void> {
   const { doc, revision } = await loadVideoProject(scope, job.project_id ?? '')
   const durationMs = docDurationMs(doc)
   if (!durationMs) throw new VideoError('empty_doc')
+  if (durationMs < MIN_RENDER_MS) throw new VideoError('too_short')
   report('preparing', 2)
   const files = await fetchFiles(scope.userId, docAssetIds(doc), dir, signal)
   const [outPath, coverPath] = [join(dir, 'out.mp4'), join(dir, 'cover.jpg')]
