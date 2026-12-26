@@ -13,7 +13,7 @@ export const hitCredit = (hit: Pick<MediaHit, 'kind' | 'author' | 'license'>) =>
 export async function fetchHit(hit: Pick<MediaHit, 'provider' | 'kind' | 'fileUrl'>, dir: string, signal: AbortSignal, name = 'hit', maxBytes = UPLOAD_LIMITS[hit.kind].bytes): Promise<string> {
   const url = providerFile(hit.provider, hit.fileUrl)
   if (!url) throw new VideoError('bad_link')
-  const path = join(dir, name)
+  const path = join(/*turbopackIgnore: true*/ dir, name)
   try {
     await downloadPublic(url.href, path, maxBytes, signal, { allowedHostname: url.hostname, userAgent: fileUserAgent(hit.provider) })
   } catch (error) {

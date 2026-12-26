@@ -1,5 +1,5 @@
 import type { AudioItem, CaptionWord, Clip, Motion, TextItem, Transition, VideoDoc } from './doc'
-import { emptyDoc, newAudio, newClip, newText, TEXT_STYLE, TRANSITION_MS } from './defaults'
+import { emptyDoc, newAudio, newClip, newCredit, newText, TEXT_STYLE, TRANSITION_MS } from './defaults'
 
 /** A reel put together from its parts. Pure: the times come from the voice, everything else hangs on them. */
 
@@ -73,9 +73,7 @@ export function buildReelDoc(parts: readonly ReelPart[], options: { voiceName: s
       const durationMs = length + (shot === shots.length - 1 ? over : 0)
       const kind: Transition = scene === 0 || shot > 0 ? 'none' : options.calm ? 'fade' : TRANSITIONS[(scene - 1) % TRANSITIONS.length]
       clips.push(newClip({ kind: 'color', color: '#000000' }, durationMs, { ...mediaOf(visual, durationMs, clips.length), transition: { kind, durationMs: TRANSITION_MS } }))
-      if (visual?.credit) texts.push(newText(visual.credit, shotAt, length, {
-        transform: { x: 0.5, y: 0.135, scale: 1, rotation: 0, opacity: 0.85 }, enter: 'none', style: { ...TEXT_STYLE, size: 0.024, weight: 500 },
-      }))
+      if (visual?.credit) texts.push(newCredit(visual.credit, shotAt, length))
       shotAt += length
     })
     audio.push(newAudio('voice', part.voice.assetId, at, part.voice.durationMs, {
@@ -91,7 +89,7 @@ export function buildReelDoc(parts: readonly ReelPart[], options: { voiceName: s
   if (options.source && spans.length) {
     const last = spans[spans.length - 1]
     texts.push(newText(options.source, at - last, last, {
-      transform: { x: 0.5, y: 0.17, scale: 1, rotation: 0, opacity: 0.95 }, enter: 'fade', style: { ...TEXT_STYLE, size: 0.03, weight: 600 },
+      transform: { x: 0.5, y: 0.36, scale: 1, rotation: 0, opacity: 0.95 }, enter: 'fade', style: { ...TEXT_STYLE, size: 0.034, weight: 600 },
     }))
   }
   const doc = emptyDoc('9:16')

@@ -105,7 +105,6 @@ export function VideoList({ projects, now, locale }: { projects: VideoProjectSum
             <div className="flex flex-1 flex-col gap-1 p-3">
               {renaming === project.id ? (
                 <form onSubmit={(event) => rename(event, project)} className="space-y-2">
-                  { }
                   <input name="title" autoFocus defaultValue={project.title} maxLength={120} aria-label={t('list.renameLabel')} onKeyDown={(event) => { if (event.key === 'Escape') setRenaming(null) }} className={`h-9 w-full rounded-lg border border-hairline px-2 text-sm ${FOCUS}`} />
                   <div className="flex gap-3 text-sm font-semibold"><button className={`text-accent-deep ${FOCUS}`}>{t('list.save')}</button><button type="button" onClick={() => setRenaming(null)} className={`text-ink-muted ${FOCUS}`}>{t('list.cancel')}</button></div>
                 </form>

@@ -1,4 +1,4 @@
-import { newAudio, newClip, newOverlay, newText, PHOTO_MS, TEXT_STYLE } from './defaults'
+import { newAudio, newClip, newCredit, newOverlay, PHOTO_MS } from './defaults'
 import { VIDEO_MAX_MS, VIDEO_SIZES, type AudioItem, type CaptionWord, type Media, type TextItem, type VideoDoc } from './doc'
 import { captionPages, clipSpans, retimeWords, trim } from './engine'
 import type { VideoMedia } from './options'
@@ -12,9 +12,7 @@ type Added = { doc: VideoDoc; id: string }
 /** A film longer than this comes in as its first seconds; its end can be dragged out. */
 const FILM_MS = 6000
 
-const creditText = (credit: string, startMs: number, durationMs: number): TextItem[] => credit ? [newText(credit, startMs, durationMs, {
-  transform: { x: 0.5, y: 0.135, scale: 1, rotation: 0, opacity: 0.85 }, enter: 'none', style: { ...TEXT_STYLE, size: 0.024, weight: 500 },
-})] : []
+const creditText = (credit: string, startMs: number, durationMs: number): TextItem[] => credit ? [newCredit(credit, startMs, durationMs)] : []
 
 const mediaOf = (file: VideoMedia, volume: number): Media => file.kind === 'video'
   ? { kind: 'video', assetId: file.id, trimStartMs: 0, speed: 1, volume } : { kind: 'image', assetId: file.id }

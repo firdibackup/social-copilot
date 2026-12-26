@@ -15,7 +15,7 @@ import { requireVideo } from '@/lib/video/access'
 import { emptyDoc } from '@/lib/video/defaults'
 import { VideoError } from '@/lib/video/error'
 import { enqueueVideoJob } from '@/lib/video/jobs'
-import { VOICES } from '@/lib/video/options'
+import { isVoice, VOICES } from '@/lib/video/options'
 import { createVideoProject, deleteVideoProject } from '@/lib/video/projects'
 import type { ReelPayload } from '@/lib/video/reel'
 import { assertReelAffordable } from '@/lib/video/requests'
@@ -49,10 +49,10 @@ export async function startTrendCarouselAction(trendId: unknown): Promise<StartR
 }
 
 /** Jadikan Reels on a trend idea: a new video project the worker fills with script, voice and pictures. Charged when it is done. */
-export async function startTrendReelAction(trendId: unknown): Promise<StartResult> {
+export async function startTrendReelAction(trendId: unknown, voice: unknown = VOICES[0].name): Promise<StartResult> {
   const t = await getTranslations('ideas')
   const scope = await requireVideo()
-  if (!isUuid(trendId)) return { error: t('errors.missing') }
+  if (!isUuid(trendId) || !isVoice(voice)) return { error: t('errors.missing') }
   try {
     const [trend, period, user] = await Promise.all([getTrendIdea(trendId), currentPeriod(scope.userId), currentUser()])
     if (!trend) return { error: t('errors.missing') }
@@ -62,7 +62,7 @@ export async function startTrendReelAction(trendId: unknown): Promise<StartResul
     const projectId = await createVideoProject(scope, {
       title: trend.title, doc: emptyDoc(), source: { trendId, title: trend.title, url: trend.url, source: trend.source },
     })
-    const payload: ReelPayload = { trendId, language, voice: VOICES[0].name }
+    const payload: ReelPayload = { trendId, language, voice }
     await enqueueVideoJob(scope, { kind: 'reel', projectId, payload }).catch(async (error: unknown) => {
       await deleteVideoProject(scope, projectId)
       throw error
