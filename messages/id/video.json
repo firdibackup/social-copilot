@@ -518,6 +518,30 @@
       "fadeIn": "Muncul pelan",
       "fadeOut": "Hilang pelan",
       "none": "Tidak"
-    }
+    },
+    "newText": "Teks baru",
+    "addWith": "Tambah dengan gaya",
+    "restyle": "Ganti gaya teks terpilih",
+    "needTwo": "Perlu dua klip",
+    "needTwoHint": "Transisi ada di sambungan antar klip. Tambah satu foto atau video lagi.",
+    "packsHint": "Dipasang ke semua sambungan sekaligus.",
+    "joint": "Sambungan klip {from} ke {to}",
+    "shortened": "Tampil {seconds} dtk saja karena klipnya pendek.",
+    "playTransition": "Putar transisi",
+    "removeTransition": "Hapus transisi",
+    "noClips": "Belum ada klip",
+    "noClipsHint": "Tambah foto atau video dulu, lalu pilih filternya di sini.",
+    "filterColorClip": "Filter dipakai untuk foto dan video. Klip yang dipilih ini hanya warna.",
+    "filterAll": "Pakai di semua klip",
+    "filterApplied": "Filter dan warna dipakai di semua klip.",
+    "adjustColour": "Atur terang dan warna",
+    "captionSettings": "Atur huruf dan letak",
+    "noCaptions": "Belum ada subtitle. Buat suara dari naskah, subtitlenya muncul sendiri.",
+    "fromSpeech": "Dari suara rekaman",
+    "fromClip": "Tulis ucapan di klip {number} jadi subtitle.",
+    "fromRecording": "Tulis ucapan di rekaman jadi subtitle.",
+    "makeCaptions": "Buat subtitle",
+    "listening": "Mendengarkan ucapan…",
+    "heard": "Subtitle dibuat dari suara rekaman."
   }
 }

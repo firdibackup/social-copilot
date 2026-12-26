@@ -518,6 +518,30 @@
       "fadeIn": "Fade in",
       "fadeOut": "Fade out",
       "none": "None"
-    }
+    },
+    "newText": "New text",
+    "addWith": "Add with a style",
+    "restyle": "Restyle the selected text",
+    "needTwo": "Two clips are needed",
+    "needTwoHint": "A transition sits where two clips meet. Add one more photo or video.",
+    "packsHint": "Put on every joint at once.",
+    "joint": "Joint of clip {from} and {to}",
+    "shortened": "Plays for only {seconds}s because the clip is short.",
+    "playTransition": "Play the transition",
+    "removeTransition": "Remove the transition",
+    "noClips": "No clips yet",
+    "noClipsHint": "Add a photo or video first, then pick its filter here.",
+    "filterColorClip": "Filters are for photos and videos. This clip is only a colour.",
+    "filterAll": "Use on every clip",
+    "filterApplied": "The filter and colour are on every clip.",
+    "adjustColour": "Adjust brightness and colour",
+    "captionSettings": "Set lettering and position",
+    "noCaptions": "No subtitles yet. Make a voice from the script and they appear by themselves.",
+    "fromSpeech": "From recorded speech",
+    "fromClip": "Write what is said in clip {number} as subtitles.",
+    "fromRecording": "Write what is said in the recording as subtitles.",
+    "makeCaptions": "Make subtitles",
+    "listening": "Listening…",
+    "heard": "Subtitles were made from the recording."
   }
 }

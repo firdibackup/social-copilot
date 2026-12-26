@@ -1,32 +1,54 @@
 'use client'
 
+import { Plus } from 'lucide-react'
 import { useTranslations } from 'next-intl'
-import { TEXT_PRESETS } from '@/lib/video/presets'
+import { useMemo } from 'react'
+import { emptyDoc, newText } from '@/lib/video/defaults'
+import { drawFrame } from '@/lib/video/engine/draw'
+import { TEXT_PRESETS, textFromPreset, type TextPreset } from '@/lib/video/presets'
 import { addText } from './add-text'
-import { cx, FOCUS, Group } from './controls'
+import { cx, Group, PRIMARY } from './controls'
 import { useEditor } from './editor-context'
+import { TileButton, useDocFonts, useTileSources } from './tiles'
 
-/** Panel Teks: ready-made looks; a click puts one at the playhead. */
+const SIZE = [264, 168] as const
+const LOOP_MS = 2200
+const REST_MS = 1100
+
+/** A preset alone on a dark tile, large enough to read. */
+function sample(preset: TextPreset) {
+  const { style, enter, exit } = preset
+  const scale = Math.min(2.6, Math.max(1.2, 0.11 / style.size))
+  const item = newText(preset.sample, 0, LOOP_MS, { style, enter, exit, width: 0.92 / scale, transform: { x: 0.5, y: 0.5, scale, rotation: 0, opacity: 1 } })
+  return { ...emptyDoc(), background: '#27272a', texts: [{ ...item, id: preset.id }] }
+}
+
+/** Panel Teks (SPEK-UI 8.3): a new text, or a ready-made look for the selected one. */
 export function TextPanel() {
-  const { playhead, edit, select, locale } = useEditor()
-  const t = useTranslations('video')
+  const { doc, playhead, edit, select, selectedId, locale } = useEditor()
+  const t = useTranslations('video.kanvas')
+  const docs = useMemo(() => TEXT_PRESETS.map(sample), [])
+  const fonts = useDocFonts(docs)
+  const sources = useTileSources({}, [], fonts)
+  const chosen = doc.texts.find((item) => item.id === selectedId)
+  const pick = (preset: TextPreset) => {
+    if (!chosen) return addText({ playhead, edit, select }, preset)
+    const { style, enter, exit } = textFromPreset(preset)
+    edit((now) => ({ ...now, texts: now.texts.map((item) => item.id === chosen.id ? { ...item, style, enter, exit } : item) }))
+  }
   return (
-    <Group title={t('textPanel.presets')}>
-      <div className="grid grid-cols-2 gap-2">
-        {TEXT_PRESETS.map((preset) => {
-          const { style } = preset
-          return (
-            <button key={preset.id} type="button" className={cx('overflow-hidden rounded-lg border border-hairline text-left hover:border-zinc-400', FOCUS)}
-              onClick={() => addText({ playhead, edit, select }, preset)}>
-              <span aria-hidden="true" className="flex h-16 items-center justify-center bg-zinc-800 px-2 text-center text-base leading-tight"
-                style={{ color: style.color, fontWeight: style.weight, textTransform: style.uppercase ? 'uppercase' : undefined }}>
-                <span className="rounded px-1" style={{ backgroundColor: style.box?.color }}>{preset.sample}</span>
-              </span>
-              <span className="block px-2 py-1.5 text-xs font-medium text-ink">{locale === 'en' ? preset.en : preset.name}</span>
-            </button>
-          )
-        })}
+    <>
+      <div className="px-4 pt-1 pb-3">
+        <button type="button" className={cx(PRIMARY, 'w-full')} title={`${t('newText')} (T)`} onClick={() => addText({ playhead, edit, select }, TEXT_PRESETS[0])}><Plus size={16} aria-hidden="true" />{t('newText')}</button>
       </div>
-    </Group>
+      <Group title={t(chosen ? 'restyle' : 'addWith')}>
+        <div className="grid grid-cols-2 gap-2">
+          {TEXT_PRESETS.map((preset, index) => (
+            <TileButton key={preset.id} size={SIZE} rest={REST_MS} loop={LOOP_MS} label={locale === 'en' ? preset.en : preset.name} title={preset.hint}
+              draw={(ctx, ms) => drawFrame(ctx, docs[index], ms, sources)} onClick={() => pick(preset)} />
+          ))}
+        </div>
+      </Group>
+    </>
   )
 }
