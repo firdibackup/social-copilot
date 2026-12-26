@@ -53,6 +53,14 @@ describe('voice lines', () => {
     expect(next.texts.map((item) => [item.startMs, item.durationMs])).toEqual([[0, 2250 + by], [2250 + by, 3000]])
   })
 
+  it('gives a waiting scene its voice: the clip grows with it and the sentence goes', () => {
+    const waiting = { ...base, audio: [base.audio[1]], clips: [{ ...clips[0], line: 'satu dua tiga' }, clips[1]] }
+    const { doc: next } = insertVoice(waiting, { assetId: id(9), durationMs: 3000, words: words('satu dua') }, { name: 'v', text: 'satu dua', ratePct: 0, clipId: clips[0].id }, 5000)
+    expect(next.clips.map((clip) => [clip.durationMs, clip.line])).toEqual([[3000, undefined], [3000, undefined]])
+    expect(next.audio.map((item) => [item.assetId, item.startMs])).toEqual([[id(3), 3000], [id(9), 0]])
+    expect(next.captions.words[0].startMs).toBe(0)
+  })
+
   it('adds a line at the playhead and rewrites a subtitle', () => {
     const { doc: next } = insertVoice(emptyDoc(), { assetId: id(4), durationMs: 900, words: words('halo semua') }, { name: 'v', text: 'halo semua', ratePct: 0, clipId: null }, 1000)
     expect(captionLines(next)[0].words.map((word) => word.startMs)).toEqual([1000, 1400])

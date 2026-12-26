@@ -54,13 +54,6 @@ const withWords = (doc: VideoDoc, words: CaptionWord[]): VideoDoc => ({ ...doc, 
 const during = (word: CaptionWord, startMs: number, endMs: number) => (word.startMs + word.endMs) / 2 >= startMs && (word.startMs + word.endMs) / 2 < endMs
 const placed = (words: readonly CaptionWord[], atMs: number) => words.map((word) => ({ ...word, startMs: word.startMs + atMs, endMs: word.endMs + atMs }))
 
-/** A new voice line at `atMs`, its words in the subtitles. */
-export function insertVoice(doc: VideoDoc, spoken: SpokenPart, voice: NonNullable<AudioItem['voice']>, atMs: number): Added {
-  const { doc: next, id } = insertAudio(doc, 'voice', spoken, atMs, { voice })
-  const { startMs } = next.audio[next.audio.length - 1]
-  return { doc: withWords(next, [...next.captions.words, ...placed(spoken.words, startMs)]), id }
-}
-
 /** Texts, overlays and free sounds from `fromMs` on move along when the main track grows or shrinks there. */
 function shiftFrom(doc: VideoDoc, fromMs: number, byMs: number): VideoDoc {
   const move = <T extends { startMs: number }>(item: T): T => item.startMs < fromMs ? item : { ...item, startMs: Math.max(0, item.startMs + byMs) }
@@ -68,6 +61,24 @@ function shiftFrom(doc: VideoDoc, fromMs: number, byMs: number): VideoDoc {
   return withWords({
     ...doc, texts: doc.texts.map(move), overlays: doc.overlays.map(move), audio: doc.audio.map((item) => item.role === 'music' ? item : move(item)),
   }, doc.captions.words.map((word) => word.startMs < fromMs ? word : { ...word, startMs: word.startMs + byMs, endMs: word.endMs + byMs }))
+}
+
+/**
+ * A new voice line at `atMs`, its words in the subtitles. For a scene that waits with a sentence (`clip.line`)
+ * it starts with that clip, which then lasts at least as long as the voice and loses the sentence.
+ */
+export function insertVoice(doc: VideoDoc, spoken: SpokenPart, voice: NonNullable<AudioItem['voice']>, atMs: number, lengths: Readonly<Record<string, number>> = {}): Added {
+  const span = voice.clipId ? clipSpans(doc).find((one) => one.clip.id === voice.clipId && one.clip.line) : undefined
+  let base = doc
+  if (span) {
+    const { media, durationMs, id: clipId } = span.clip
+    const by = Math.max(0, spoken.durationMs - durationMs)
+    const clips = by ? trim(doc, clipId, 'end', by, media.kind === 'video' ? lengths[media.assetId] : undefined).clips : doc.clips
+    base = { ...shiftFrom(doc, span.endMs, clips[span.index].durationMs - durationMs), clips: clips.map((clip) => clip.id === clipId ? { ...clip, line: undefined } : clip) }
+  }
+  const { doc: next, id } = insertAudio(base, 'voice', spoken, span ? span.startMs : atMs, { voice })
+  const { startMs } = next.audio[next.audio.length - 1]
+  return { doc: withWords(next, [...next.captions.words, ...placed(spoken.words, startMs)]), id }
 }
 
 /**

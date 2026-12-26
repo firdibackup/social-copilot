@@ -78,7 +78,7 @@ function webAddress(value: unknown, path: string): string {
 function media(value: unknown, path: string): Media {
   const row = fields(value, path)
   if (row.kind === 'image') return { kind: 'image', assetId: uuid(row.assetId, `${path}.assetId`) }
-  if (row.kind === 'color') return { kind: 'color', color: color(row.color, `${path}.color`) }
+  if (row.kind === 'color') return { kind: 'color', color: color(row.color, `${path}.color`), ...(row.to == null ? {} : { to: color(row.to, `${path}.to`) }) }
   if (row.kind !== 'video') throw new InvalidVideoDoc(`${path}.kind`)
   return {
     kind: 'video', assetId: uuid(row.assetId, `${path}.assetId`),
@@ -95,6 +95,7 @@ function look(value: unknown, path: string): Look {
     brightness: number(row.brightness, -100, 100, `${path}.brightness`),
     contrast: number(row.contrast, -100, 100, `${path}.contrast`),
     saturation: number(row.saturation, -100, 100, `${path}.saturation`),
+    ...(row.blur ? { blur: number(row.blur, 0, 100, `${path}.blur`) } : {}),
   }
 }
 
@@ -152,6 +153,7 @@ function clip(value: unknown, path: string): Clip {
     },
     credit: text(row.credit, 300, `${path}.credit`),
     sourceUrl: webAddress(row.sourceUrl, `${path}.sourceUrl`),
+    ...(row.line ? { line: text(row.line, 400, `${path}.line`) } : {}),
   }
 }
 

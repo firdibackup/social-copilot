@@ -35,7 +35,8 @@ export type Ease = 'linear' | 'in' | 'out' | 'inOut' | 'hold'
 export type Media =
   | { kind: 'image'; assetId: string }
   | { kind: 'video'; assetId: string; trimStartMs: number; speed: number; volume: number }
-  | { kind: 'color'; color: string }
+  /** With `to`, a gradient between the two colours that drifts slowly. */
+  | { kind: 'color'; color: string; to?: string }
 
 export type Motion = 'none' | 'zoomIn' | 'zoomOut' | 'panLeft' | 'panRight' | 'panUp' | 'panDown'
 export type Transition =
@@ -48,6 +49,8 @@ export interface Look {
   brightness: number
   contrast: number
   saturation: number
+  /** 0..100, none without it. With a negative brightness: a photo as the background of a text card. */
+  blur?: number
 }
 
 export interface Clip {
@@ -69,6 +72,8 @@ export interface Clip {
   /** Who made it, for the credit line: "Foto: Nama / CC BY 4.0". '' when none is needed. */
   credit: string
   sourceUrl: string
+  /** What is said in this scene while it has no voice yet, at most 400 characters. The engine ignores it; it goes once the voice is made. */
+  line?: string
 }
 
 interface Timed { id: string; startMs: number; durationMs: number; transform: Transform; keyframes: Keyframe[]; enter: Anim; exit: Anim }
