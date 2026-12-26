@@ -244,10 +244,17 @@ async def step(page, credentials: dict, done: set[str], fill_once: bool) -> None
         done.add("email")
         await page.keyboard.press("Enter")
         return
-    chooser = page.locator(f'[data-identifier="{credentials["email"]}"]')
+    chooser = page.locator(f'[data-identifier="{credentials["email"].strip().lower()}"]')
     if await chooser.count() and await chooser.first.is_visible() and "chooser" not in done:
         done.add("chooser")
         await chooser.first.click()
+        return
+    # The account chooser lists only accounts this profile signed in before (a person may have used another one
+    # through Buka browser VPS), so without ours, go to the email field (seen 2026-12-26: stuck here for 150 s).
+    other = page.get_by_text("Use another account", exact=True)
+    if await other.count() and await other.first.is_visible() and "lain" not in done:
+        done.add("lain")
+        await other.first.click()
         return
     if await visible(page, 'input[name="Passwd"]') and not (fill_once and "password" in done):
         if not credentials.get("password"):
