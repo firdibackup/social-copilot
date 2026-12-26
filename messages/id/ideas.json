@@ -260,7 +260,9 @@
     "fit": "Cocok {score}",
     "continue": "Lanjutkan",
     "open": "Buka carousel",
-    "draft": "Belum selesai"
+    "draft": "Belum selesai",
+    "reel": "Jadikan Reels",
+    "reelMaking": "Membuka editor video…"
   },
   "locked": {
     "title": "{count, plural, other {# ide lainnya}} terbuka dengan langganan Lite",
@@ -278,7 +280,8 @@
   "errors": {
     "missing": "Ide ini sudah tidak ada di daftar. Muat ulang halaman.",
     "locked": "Ide ini terbuka dengan langganan Lite.",
-    "failed": "Ide belum bisa dibuka. Coba lagi sebentar lagi."
+    "failed": "Ide belum bisa dibuka. Coba lagi sebentar lagi.",
+    "reelFailed": "Reels belum bisa dibuat. Coba lagi sebentar lagi."
   },
   "tabs": {
     "trends": "Tren Hari Ini",

@@ -1,13 +1,24 @@
 'use server'
 
 import { getLocale, getTranslations } from 'next-intl/server'
+import { AiLimitError } from '@/lib/ai'
 import { currentPeriod, currentUser, isAdmin, requireAccount } from '@/lib/auth'
+import { resolveLocale } from '@/i18n/locale-config'
 import { IDEA_MAX_LENGTH } from '@/lib/content-ai'
 import { describeError } from '@/lib/errors'
 import { addBriefedIdea } from '@/lib/ideas'
 import { isUuid } from '@/lib/params'
 import { isMomentAngle, upcomingMoments } from '@/lib/sales-moments'
 import { getTrendIdea, isFreeTrendIdea, markTrendUsed } from '@/lib/trend-ideas'
+import { getContentLanguage } from '@/lib/brand'
+import { requireVideo } from '@/lib/video/access'
+import { emptyDoc } from '@/lib/video/defaults'
+import { VideoError } from '@/lib/video/error'
+import { enqueueVideoJob } from '@/lib/video/jobs'
+import { VOICES } from '@/lib/video/options'
+import { createVideoProject, deleteVideoProject } from '@/lib/video/projects'
+import type { ReelPayload } from '@/lib/video/reel'
+import { assertReelAffordable } from '@/lib/video/requests'
 import { momentText } from './moment-text'
 
 export type StartResult = { href: string } | { error: string }
@@ -34,6 +45,35 @@ export async function startTrendCarouselAction(trendId: unknown): Promise<StartR
   } catch (error) {
     console.error('[boost] boost jadi carousel gagal:', describeError(error))
     return { error: t('errors.failed') }
+  }
+}
+
+/** Jadikan Reels on a trend idea: a new video project the worker fills with script, voice and pictures. Charged when it is done. */
+export async function startTrendReelAction(trendId: unknown): Promise<StartResult> {
+  const t = await getTranslations('ideas')
+  const scope = await requireVideo()
+  if (!isUuid(trendId)) return { error: t('errors.missing') }
+  try {
+    const [trend, period, user] = await Promise.all([getTrendIdea(trendId), currentPeriod(scope.userId), currentUser()])
+    if (!trend) return { error: t('errors.missing') }
+    if (!period && !(user && isAdmin(user)) && !(await isFreeTrendIdea(trendId))) return { error: t('errors.locked') }
+    await assertReelAffordable(scope.userId)
+    const language = await getContentLanguage(scope.userId, scope.accountId, resolveLocale(await getLocale()))
+    const projectId = await createVideoProject(scope, {
+      title: trend.title, doc: emptyDoc(), source: { trendId, title: trend.title, url: trend.url, source: trend.source },
+    })
+    const payload: ReelPayload = { trendId, language, voice: VOICES[0].name }
+    await enqueueVideoJob(scope, { kind: 'reel', projectId, payload }).catch(async (error: unknown) => {
+      await deleteVideoProject(scope, projectId)
+      throw error
+    })
+    await markTrendUsed(scope.userId, scope.accountId, trend.id)
+    return { href: `/video/${projectId}` }
+  } catch (error) {
+    if (error instanceof AiLimitError) return { error: error.message }
+    if (error instanceof VideoError) return { error: (await getTranslations('video'))(`errors.${error.code}`) }
+    console.error('[boost] boost jadi reels gagal:', describeError(error))
+    return { error: t('errors.reelFailed') }
   }
 }
 
