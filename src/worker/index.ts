@@ -24,6 +24,8 @@ import { quotaConfigured, refreshRouterQuota } from '@/lib/router-quota'
 import { maybeStartGeminiLogin } from '@/lib/gemini-login'
 import { geminiVpsConfigured, syncGeminiVps } from '@/lib/gemini-vps'
 import { applyRouterQuota, pruneChannelUses } from '@/lib/image-channel-status'
+import { sendCreditReport } from '@/lib/credit-report'
+import { REPORT_HOURS_WIB, dueReportSlot } from '@/lib/credit-report-options'
 import { inTurn } from './in-turn'
 import { processPost } from './publish'
 import { processStory } from './story-publish'
@@ -72,6 +74,7 @@ const TREND_CHECK_MS = 5 * 60_000
 const QUOTA_CHECK_MS = 60_000
 const GEMINI_VPS_CHECK_MS = 60_000
 const CHANNEL_PRUNE_MS = 60 * 60_000
+const CREDIT_REPORT_CHECK_MS = 60_000
 
 let stopping = false
 const wakers = new Set<() => void>()
@@ -324,6 +327,26 @@ async function geminiVpsLoop(): Promise<void> {
   }
 }
 
+/**
+ * The owner's credit report on Telegram at REPORT_HOURS_WIB. The slot sent is kept in memory: a restart within 10 minutes
+ * after a report sends it again, one later in the slot skips it.
+ */
+async function creditReportLoop(): Promise<void> {
+  let lastSent: string | null = null
+  while (!stopping) {
+    const slot = dueReportSlot(Date.now(), lastSent)
+    if (slot) {
+      lastSent = slot.key
+      try {
+        if (await sendCreditReport(`laporan ${slot.number} dari ${REPORT_HOURS_WIB.length}`)) console.log(`[worker] laporan kredit ${slot.key} terkirim`)
+      } catch (error) {
+        console.error('[worker] laporan kredit gagal:', describeError(error))
+      }
+    }
+    await sleep(CREDIT_REPORT_CHECK_MS)
+  }
+}
+
 /** Mimo's answers: several at once, since an answer mostly waits on the AI. */
 async function chatLoop(): Promise<void> {
   while (!stopping) {
@@ -384,7 +407,7 @@ async function main(): Promise<void> {
   }
   console.log(`[worker] berjalan: draft/skrip ${CONTENT_SLOTS} sekaligus, publish Instagram, Story, dan Threads setiap 5 detik, slide AI ${SLIDE_SLOTS} sekaligus, revisi slide ${EDIT_SLOTS} sekaligus, chat Mimo ${CHAT_SLOTS} sekaligus, cari ide ${IDEA_SLOTS} sekaligus, DM baru tiap 3 detik saat dibuka atau ada Auto DM aktif (selain itu tiap menit), komentar untuk Auto DM tiap 5 detik, ide tren tiap jam`)
   await Promise.all([
-    billingLoop(), publishLoop(), storyLoop(), threadsLoop(), tokenLoop(), editorialLoop(), trendLoop(), quotaLoop(), geminiVpsLoop(),
+    billingLoop(), publishLoop(), storyLoop(), threadsLoop(), tokenLoop(), editorialLoop(), trendLoop(), quotaLoop(), geminiVpsLoop(), creditReportLoop(),
     ...Array.from({ length: CONTENT_SLOTS }, contentLoop),
     ...Array.from({ length: SLIDE_SLOTS }, slideLoop),
     ...Array.from({ length: EDIT_SLOTS }, editLoop),
