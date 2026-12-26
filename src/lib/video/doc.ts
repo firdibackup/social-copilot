@@ -1,0 +1,121 @@
+/**
+ * The one description of a video project. The browser preview and the server render both draw from it, so what the
+ * owner sees is what is rendered. Times are whole milliseconds on the project's timeline. Positions and sizes are
+ * fractions of the canvas (0..1), rotation is in degrees. Pure types and constants: no DOM, no Node.
+ */
+export const VIDEO_DOC_VERSION = 1
+export const VIDEO_FPS = 30
+export const VIDEO_SIZES = {
+  '9:16': { width: 1080, height: 1920 },
+  '4:5': { width: 1080, height: 1350 },
+  '1:1': { width: 1080, height: 1080 },
+  '16:9': { width: 1920, height: 1080 },
+} as const
+export type VideoRatio = keyof typeof VIDEO_SIZES
+export const VIDEO_MAX_MS = 90_000
+
+export interface VideoDoc {
+  version: typeof VIDEO_DOC_VERSION
+  ratio: VideoRatio
+  /** Shown behind everything. */
+  background: string
+  /** The main track, back to back. A transition overlaps a clip with the one before it. */
+  clips: Clip[]
+  /** Pictures, videos and stickers above the main track; later entries are drawn on top. */
+  overlays: Overlay[]
+  texts: TextItem[]
+  captions: Captions
+  audio: AudioItem[]
+}
+
+export interface Transform { x: number; y: number; scale: number; rotation: number; opacity: number }
+export interface Keyframe extends Partial<Transform> { atMs: number; ease: Ease }
+export type Ease = 'linear' | 'in' | 'out' | 'inOut' | 'hold'
+
+export type Media =
+  | { kind: 'image'; assetId: string }
+  | { kind: 'video'; assetId: string; trimStartMs: number; speed: number; volume: number }
+  | { kind: 'color'; color: string }
+
+export type Motion = 'none' | 'zoomIn' | 'zoomOut' | 'panLeft' | 'panRight' | 'panUp' | 'panDown'
+export type Transition =
+  | 'none' | 'fade' | 'fadeBlack' | 'fadeWhite' | 'slideLeft' | 'slideRight' | 'slideUp' | 'slideDown'
+  | 'pushLeft' | 'pushUp' | 'wipeLeft' | 'wipeUp' | 'zoom' | 'circle' | 'blur' | 'spin' | 'glitch'
+
+export interface Look {
+  filter: 'none' | 'bw' | 'warm' | 'cool' | 'vivid' | 'vintage' | 'cinema'
+  /** -100..100, 0 = as shot. */
+  brightness: number
+  contrast: number
+  saturation: number
+}
+
+export interface Clip {
+  id: string
+  media: Media
+  durationMs: number
+  /** cover crops around `focus`; blur shows the whole picture over a blurred copy. */
+  fit: 'cover' | 'contain' | 'blur'
+  focus: { x: number; y: number }
+  /** Extra zoom chosen by the owner, 1 = none. */
+  zoom: number
+  flipX: boolean
+  motion: Motion
+  look: Look
+  /** Into this clip from the one before; ignored on the first clip. */
+  transition: { kind: Transition; durationMs: number }
+  /** Who made it, for the credit line: "Foto: Nama / CC BY 4.0". '' when none is needed. */
+  credit: string
+  sourceUrl: string
+}
+
+interface Timed { id: string; startMs: number; durationMs: number; transform: Transform; keyframes: Keyframe[]; enter: Anim; exit: Anim }
+export type Anim = 'none' | 'fade' | 'pop' | 'slideUp' | 'slideDown' | 'slideLeft' | 'slideRight' | 'typewriter' | 'bounce'
+
+export interface Overlay extends Timed { media: Media; width: number; height: number; radius: number; look: Look }
+
+export interface TextStyle {
+  font: string
+  /** Fraction of the canvas width. */
+  size: number
+  weight: number
+  italic: boolean
+  uppercase: boolean
+  align: 'left' | 'center' | 'right'
+  color: string
+  stroke: { color: string; width: number } | null
+  shadow: boolean
+  box: { color: string; opacity: number; radius: number } | null
+  lineHeight: number
+  letterSpacing: number
+}
+export interface TextItem extends Timed { text: string; width: number; style: TextStyle }
+
+export interface CaptionWord { text: string; startMs: number; endMs: number }
+export interface Captions {
+  on: boolean
+  words: CaptionWord[]
+  preset: 'karaoke' | 'box' | 'pop' | 'clean' | 'bold'
+  style: TextStyle
+  /** The word being spoken. */
+  highlight: string
+  /** Vertical centre, fraction of the height. */
+  y: number
+  wordsPerView: number
+}
+
+export interface AudioItem {
+  id: string
+  role: 'voice' | 'music' | 'sfx'
+  assetId: string
+  startMs: number
+  durationMs: number
+  trimStartMs: number
+  volume: number
+  fadeInMs: number
+  fadeOutMs: number
+  /** Music steps down while a voice speaks. */
+  duck: boolean
+  /** Set on a generated voice, so it can be made again from an edited line. */
+  voice: { name: string; text: string; ratePct: number; clipId: string | null } | null
+}
