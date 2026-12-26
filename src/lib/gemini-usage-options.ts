@@ -59,7 +59,8 @@ function isoTime(value: unknown): string | null {
 
 /**
  * Reads `/carousely/usage`: `{ accounts: [{ signed_in, usage: { tier: { label }, current_5h, weekly }, quotas: [...] }] }`,
- * where a window is `{ remaining_credits, usage_level (0–1 used), reset_at }` and a quota `{ remaining, total, window }`.
+ * where a window is `{ remaining_credits, usage_level (0–1 used), reset_at }` and a quota `{ remaining, total, window }`
+ * (used as the total only when it can hold the credits left).
  * The first signed-in account; null when none is or it gave no window.
  */
 export function parseGeminiUsage(body: unknown): Pick<GeminiUsage, 'plan' | 'windows'> | null {
@@ -75,8 +76,10 @@ export function parseGeminiUsage(body: unknown): Pick<GeminiUsage, 'plan' | 'win
     const remaining = finite(metric.remaining_credits)
     if (remaining === null) continue
     const level = finite(metric.usage_level)
+    // A quota counted in another unit (14 of 15 beside 1,200 credits, 2026-12-26) is not the window's credits.
     const quotaTotal = finite(quotas.find((quota) => quota.window === source)?.total)
-    const total = quotaTotal ?? (level !== null && level >= 0 && level < 1 ? Math.round(remaining / (1 - level)) : null)
+    const creditTotal = quotaTotal !== null && quotaTotal >= remaining ? quotaTotal : null
+    const total = creditTotal ?? (level !== null && level >= 0 && level < 1 ? Math.round(remaining / (1 - level)) : null)
     windows.push({ key, remaining, total, resetAt: isoTime(metric.reset_at) })
   }
   if (windows.length === 0) return null
