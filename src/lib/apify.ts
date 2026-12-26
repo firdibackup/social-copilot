@@ -1,7 +1,8 @@
 import 'server-only'
 import { createHash } from 'node:crypto'
 import { MAX_GROUP_IMAGES } from './brand-options'
-import { env } from './env'
+import { classifyApifyFailure } from './apify-key-options'
+import { apifyKeysInTurn, markApifyKeyFailed, markApifyKeyUsed } from './apify-keys'
 import { describeError } from './errors'
 import type { InstagramPost } from './instagram'
 import { db, unwrap } from './supabase'
@@ -134,10 +135,10 @@ export function competitorInput(search: CompetitorSearch, max: number): Json {
  * Runs the actor and waits for its items. Apify stops the run at the same limit: one nobody waits for any more went on
  * for up to 17 minutes, and was paid for. The token travels only in the header; errors never carry the URL.
  */
-async function runActor(input: Json, timeoutMs: number, outerSignal?: AbortSignal): Promise<unknown> {
+async function runActorWith(token: string, input: Json, timeoutMs: number, outerSignal?: AbortSignal): Promise<unknown> {
   const response = await fetch(`https://api.apify.com/v2/acts/${ACTOR}/run-sync-get-dataset-items?timeout=${Math.ceil(timeoutMs / 1000)}`, {
     method: 'POST',
-    headers: { authorization: `Bearer ${env('APIFY_TOKEN')}`, 'content-type': 'application/json' },
+    headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
     body: JSON.stringify(input),
     signal: outerSignal ? AbortSignal.any([AbortSignal.timeout(timeoutMs), outerSignal]) : AbortSignal.timeout(timeoutMs),
   }).catch((error: unknown) => {
@@ -150,6 +151,30 @@ async function runActor(input: Json, timeoutMs: number, outerSignal?: AbortSigna
     throw new ApifyError(message || `HTTP ${response.status}`, response.status)
   }
   return body
+}
+
+/**
+ * Runs the actor on Admin › Apify's keys in turn (APIFY_TOKEN while none is saved): a key Apify rejects, finds spent
+ * or rate limits is left out and the next one runs the same input. Any other failure is thrown as it is.
+ */
+async function runActor(input: Json, timeoutMs: number, outerSignal?: AbortSignal): Promise<unknown> {
+  const keys = await apifyKeysInTurn()
+  if (!keys.length) throw new ApifyError('Belum ada kunci Apify aktif. Isi di Admin › Apify.', 401)
+  let last: ApifyError | null = null
+  for (const key of keys) {
+    try {
+      const body = await runActorWith(key.token, input, timeoutMs, outerSignal)
+      void markApifyKeyUsed(key)
+      return body
+    } catch (error) {
+      if (!(error instanceof ApifyError)) throw error
+      const failure = classifyApifyFailure(error.status, error.message, Date.now(), key.cycleEnd)
+      if (!failure || outerSignal?.aborted) throw error
+      void markApifyKeyFailed(key, failure, error.message)
+      last = error
+    }
+  }
+  throw last ?? new ApifyError('Belum ada kunci Apify aktif. Isi di Admin › Apify.', 401)
 }
 
 /** `timeoutMs`: a person waits on Mimo's search; half of the keyword searches take longer than this limit. */

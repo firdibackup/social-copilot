@@ -16,6 +16,9 @@ import {
   saveCachedCompetitors,
   USERNAME_CACHE_TTL_MS,
 } from './apify'
+import { apifyKeysInTurn, markApifyKeyFailed, markApifyKeyUsed } from './apify-keys'
+
+vi.mock('./apify-keys', () => ({ apifyKeysInTurn: vi.fn(), markApifyKeyFailed: vi.fn(), markApifyKeyUsed: vi.fn() }))
 
 type Result = { data: unknown; error: unknown }
 const store = vi.hoisted(() => ({
@@ -203,8 +206,12 @@ describe('competitorInput', () => {
 describe('findCompetitors', () => {
   const fetchMock = vi.fn<typeof fetch>()
 
+  const key = (slot: number, token: string) => ({ slot, token, status: null, cycleEnd: null })
+
   beforeEach(() => {
-    vi.stubEnv('APIFY_TOKEN', 'apify-secret')
+    vi.mocked(markApifyKeyFailed).mockClear()
+    vi.mocked(markApifyKeyUsed).mockClear()
+    vi.mocked(apifyKeysInTurn).mockResolvedValue([key(0, 'apify-secret')])
     vi.stubGlobal('fetch', fetchMock)
   })
 
@@ -230,6 +237,31 @@ describe('findCompetitors', () => {
     const error = await findCompetitors({ kind: 'keyword', keyword: 'kopi' }, 1).catch((caught: unknown) => caught)
     expect(error).toBeInstanceOf(ApifyError)
     expect(error).toMatchObject({ status: 402, message: 'Not enough credit' })
+  })
+
+  it('runs the same input on the next key when a key is spent or rejected, but not after a timeout', async () => {
+    vi.mocked(apifyKeysInTurn).mockResolvedValue([key(1, 'kunci-satu'), key(2, 'kunci-dua'), key(3, 'kunci-tiga')])
+    fetchMock
+      .mockResolvedValueOnce(new Response(JSON.stringify({ error: { message: 'Monthly usage limit exceeded' } }), { status: 402 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ error: { message: 'User was not found' } }), { status: 401 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify([PROFILE]), { status: 201 }))
+
+    await expect(findCompetitors({ kind: 'username', usernames: ['kopikenangan'] }, 5)).resolves.toHaveLength(1)
+    expect(fetchMock.mock.calls.map(([, init]) => new Headers(init?.headers).get('authorization')))
+      .toEqual(['Bearer kunci-satu', 'Bearer kunci-dua', 'Bearer kunci-tiga'])
+    expect(vi.mocked(markApifyKeyFailed).mock.calls.map(([failed, failure]) => [failed.slot, failure.status])).toEqual([[1, 'habis'], [2, 'ditolak']])
+    expect(markApifyKeyUsed).toHaveBeenCalledWith(expect.objectContaining({ slot: 3 }))
+
+    fetchMock.mockReset()
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ error: { message: 'Run timed out' } }), { status: 408 }))
+    await expect(findCompetitors({ kind: 'keyword', keyword: 'kopi' }, 1)).rejects.toMatchObject({ status: 408 })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('says no key is set when none is active', async () => {
+    vi.mocked(apifyKeysInTurn).mockResolvedValue([])
+    await expect(findCompetitors({ kind: 'keyword', keyword: 'kopi' }, 1)).rejects.toMatchObject({ status: 401 })
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 
   it('reports an unreachable Apify as status 0', async () => {

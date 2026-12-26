@@ -21,6 +21,7 @@ export function AdminTabs() {
   { href: '/admin/pengetahuan', label: t('admin_tabs.knowledge') },
   { href: '/admin/blog', label: t('admin_tabs.blog') },
   { href: '/admin/saluran-gambar', label: t('admin_tabs.imageChannels') },
+  { href: '/admin/apify', label: t('admin_tabs.apify') },
   { href: '/admin/pengaturan', label: t('admin_tabs.settings') },
 ]
 

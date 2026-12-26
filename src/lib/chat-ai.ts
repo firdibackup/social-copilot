@@ -1249,8 +1249,8 @@ function runAutoDmRule(args: Json): ToolOutcome {
 
 const toolErrorMessage = (error: unknown) => {
   if (error instanceof ApifyError) {
-    if (error.status === 401 || error.status === 403) return 'Token Apify ditolak. Periksa APIFY_TOKEN di .env.local.'
-    if (error.status === 402) return 'Saldo Apify habis. Isi ulang di akun Apify.'
+    if (error.status === 401 || error.status === 403) return 'Kunci Apify ditolak atau belum diisi. Periksa di Admin › Apify.'
+    if (error.status === 402) return 'Kuota semua kunci Apify bulan ini habis. Tambah atau ganti kunci di Admin › Apify.'
     return 'Intel Kompetitor sedang tidak bisa dihubungi. Coba lagi nanti.'
   }
   if (error instanceof ConfigError) return `Konfigurasi belum lengkap: ${error.message}.`

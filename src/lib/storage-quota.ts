@@ -1,13 +1,23 @@
 import 'server-only'
 import type { Locale } from '@/i18n/locale-config'
+import { trialLimits } from './app-settings'
+import { getCurrentPeriod } from './billing'
+import { getBillingCatalog } from './billing-catalog'
+import { periodStorageMb } from './billing-catalog-options'
 import { MAX_STORED_BYTES, STORAGE_FULL_CODE, storageFullMessage, fileTooLargeMessage } from './storage-quota-options'
 import { db } from './supabase'
 
+const MB = 1024 * 1024
+
 /**
- * Per-user storage for every paid plan (Pro and Max), across all of the user's accounts. System-only: never send
- * this number, or how much is used, to the browser.
+ * The user's storage across all of their accounts: their plan's (Admin › Paket & kredit) while a paid period covers
+ * now, else the free plan's (Admin › Paket gratis). System-only: never send this number, or how much is used, to the browser.
  */
-const QUOTA_BYTES = 250 * 1024 * 1024
+export async function storageQuotaBytes(userId: string): Promise<number> {
+  const period = await getCurrentPeriod(userId)
+  if (!period) return (await trialLimits()).storageMb * MB
+  return periodStorageMb((await getBillingCatalog()).catalog, period.plan) * MB
+}
 
 /** The user's storage is full. Its message is safe to show and carries no numbers. */
 export class StorageFullError extends Error {
@@ -32,10 +42,14 @@ export async function storageUsed(userId: string): Promise<number> {
   return Number(data ?? 0)
 }
 
-/** Whether `incoming` more bytes still fit. Unreadable usage fails open: a Storage hiccup shouldn't block work. */
+/**
+ * Whether `incoming` more bytes still fit. Lowering a quota deletes nothing: a user above it only can't add files.
+ * Unreadable usage or quota fails open: a Storage hiccup shouldn't block work.
+ */
 export async function hasStorageRoom(userId: string, incoming = 0): Promise<boolean> {
   try {
-    return (await storageUsed(userId)) + incoming <= QUOTA_BYTES
+    const [used, quota] = await Promise.all([storageUsed(userId), storageQuotaBytes(userId)])
+    return used + incoming <= quota
   } catch (error) {
     console.error('[storage] pemakaian tidak terbaca:', error instanceof Error ? error.message : error)
     return true
@@ -57,6 +71,3 @@ export async function listCleanupCandidates(userId: string, limit = 100): Promis
   if (error) throw new Error(`Supabase: ${error.message}`)
   return ((data ?? []) as { id: string }[]).map((row) => row.id)
 }
-
-/** For the admin panel only. */
-export const storageQuotaBytes = () => QUOTA_BYTES
