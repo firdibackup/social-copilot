@@ -1,0 +1,427 @@
+/**
+ * The preview player. It draws with the same `drawFrame` as the server, on the same 30 fps grid. Sound comes from
+ * WebAudio (voice, music, effects) and from the video elements (their own sound), with the levels of `../audio`.
+ * The WebAudio clock leads; videos are nudged to follow it. `destroy()` lets go of everything.
+ */
+import { VIDEO_FPS, VIDEO_SIZES, type Media, type VideoDoc } from '../../doc'
+import { clamp } from '../anim'
+import { audioSegments, gainAt, gainCurve, speechSpans, type AudioSegment, type Span } from '../audio'
+import { drawFrame } from '../draw'
+import { scratchPool, type DrawSources } from '../sources'
+import { clipSpans, projectDurationMs, sourceTimeMs, videoNeeds } from '../time'
+import { loadDocFontsInBrowser } from './fonts'
+
+export interface PlayerAsset {
+  /** For videos the small proxy. Must allow cross-origin reads, or the canvas can't be exported. */
+  url: string
+  kind: 'image' | 'video' | 'audio'
+}
+
+export type PlayerState = 'loading' | 'paused' | 'playing'
+
+export interface PlayerOptions {
+  canvas: HTMLCanvasElement
+  doc: VideoDoc
+  assets: Record<string, PlayerAsset>
+  /** Canvas pixels per video pixel; 0.5 draws 540 × 960 for a 9:16 video. */
+  scale?: number
+  onTime?(ms: number): void
+  onState?(state: PlayerState): void
+  onError?(assetId: string, message: string): void
+}
+
+/** How far ahead videos are opened and set to their first frame. */
+const PRELOAD_MS = 3000
+/**
+ * A video this far from where it should be is jumped there; closer, its speed is nudged, at most 15%. A jump
+ * means a seek and a short stall, so it is kept for real breaks, not for one late tick.
+ */
+const JUMP_SECONDS = 0.8
+const NUDGE_SECONDS = 0.06
+const WAIT_MS = 8000
+
+interface VideoSlot { element: HTMLVideoElement; assetId: string; url: string }
+interface ImageSlot { element: HTMLImageElement; url: string; ready: Promise<void> }
+
+/** Every clip and overlay that plays a video file, with the time it is on screen. */
+function videoItems(doc: VideoDoc) {
+  const total = projectDurationMs(doc)
+  const spans = clipSpans(doc)
+  return [
+    ...spans.map((span, i) => ({ id: span.clip.id, media: span.clip.media, startMs: span.startMs, endMs: i === spans.length - 1 ? total : span.endMs })),
+    ...doc.overlays.map((item) => ({ id: item.id, media: item.media, startMs: item.startMs, endMs: item.startMs + item.durationMs })),
+  ].flatMap((item) => (item.media.kind === 'video' ? [{ ...item, media: item.media as Extract<Media, { kind: 'video' }> }] : []))
+}
+
+function waitFor(target: EventTarget, events: string[], ready: () => boolean): Promise<void> {
+  if (ready()) return Promise.resolve()
+  return new Promise((done) => {
+    const finish = () => {
+      clearTimeout(timer)
+      for (const event of events) target.removeEventListener(event, check)
+      target.removeEventListener('error', finish)
+      done()
+    }
+    const check = () => { if (ready()) finish() }
+    const timer = setTimeout(finish, WAIT_MS)
+    for (const event of events) target.addEventListener(event, check)
+    target.addEventListener('error', finish)
+  })
+}
+
+export class VideoPlayer {
+  private doc: VideoDoc
+  private assets: Record<string, PlayerAsset>
+  private segments: AudioSegment[] = []
+  private speech: Span[] = []
+  private videos = new Map<string, VideoSlot>()
+  private images = new Map<string, ImageSlot>()
+  private buffers = new Map<string, Promise<AudioBuffer | null>>()
+  private decoded = new Map<string, AudioBuffer | null>()
+  private current = new Map<string, HTMLVideoElement>()
+  private pool = scratchPool((width, height) => {
+    const canvas = Object.assign(document.createElement('canvas'), { width, height })
+    const ctx = canvas.getContext('2d')!
+    ctx.imageSmoothingQuality = 'low'
+    return { canvas, ctx }
+  }, 12_000_000)
+  private sources: DrawSources
+  private audio: AudioContext | null = null
+  private nodes: AudioScheduledSourceNode[] = []
+  private ms = 0
+  private startedAt = 0
+  private startedMs = 0
+  private drawn = -1
+  private raf = 0
+  private state: PlayerState = 'paused'
+  private wanted = false
+  private waiting = false
+  private turn = 0
+  private dead = false
+
+  constructor(private options: PlayerOptions) {
+    this.doc = options.doc
+    this.assets = options.assets
+    this.sources = {
+      epoch: 0,
+      scratch: this.pool.get,
+      picture: (assetId, sourceMs) => {
+        if (sourceMs === null) {
+          const image = this.images.get(assetId)?.element
+          return image?.complete && image.naturalWidth ? { source: image, width: image.naturalWidth, height: image.naturalHeight } : null
+        }
+        const video = this.current.get(`${assetId}@${sourceMs}`)
+        return video && video.readyState >= 2 ? { source: video, width: video.videoWidth, height: video.videoHeight } : null
+      },
+    }
+    this.apply()
+    void this.seek(0)
+  }
+
+  get currentMs() { return this.ms }
+  get durationMs() { return projectDurationMs(this.doc) }
+  get playing() { return this.wanted }
+
+  /** The doc changed in the editor. Playback carries on from the same time. */
+  setDoc(doc: VideoDoc, assets = this.assets): void {
+    this.doc = doc
+    this.assets = assets
+    this.apply()
+    if (this.wanted) void this.start(Math.min(this.ms, this.durationMs))
+    else void this.seek(this.ms)
+  }
+
+  async seek(ms: number): Promise<void> {
+    if (this.dead) return
+    this.ms = clamp(ms, 0, this.durationMs)
+    if (this.wanted) return this.start(this.ms)
+    const turn = ++this.turn
+    this.options.onTime?.(this.ms)
+    await this.prepare(this.ms)
+    if (turn !== this.turn || this.dead) return
+    this.draw(this.ms)
+  }
+
+  /** Call from a click, or the browser may refuse to make sound. */
+  play(): Promise<void> {
+    this.wanted = true
+    this.audio ??= new AudioContext()
+    void this.audio.resume()
+    return this.start(this.ms >= this.durationMs - 1000 / VIDEO_FPS ? 0 : this.ms)
+  }
+
+  pause(): void {
+    this.wanted = false
+    this.turn++
+    this.stop()
+    this.setState('paused')
+  }
+
+  /** Draws exactly the frame the render makes at `ms`, then stays there. */
+  async renderAt(ms: number): Promise<void> {
+    this.pause()
+    await this.seek(ms)
+  }
+
+  destroy(): void {
+    this.dead = true
+    this.pause()
+    for (const id of [...this.videos.keys()]) this.drop(id)
+    for (const { element } of this.images.values()) element.src = ''
+    this.images.clear()
+    this.buffers.clear()
+    this.decoded.clear()
+    this.current.clear()
+    this.pool.clear()
+    void this.audio?.close()
+    this.audio = null
+  }
+
+  private setState(state: PlayerState): void {
+    if (state === this.state) return
+    this.state = state
+    this.options.onState?.(state)
+  }
+
+  private apply(): void {
+    const { canvas, scale = 0.5 } = this.options
+    const size = VIDEO_SIZES[this.doc.ratio]
+    const width = Math.round(size.width * scale)
+    const height = Math.round(size.height * scale)
+    if (canvas.width !== width || canvas.height !== height) {
+      canvas.width = width
+      canvas.height = height
+    }
+    this.segments = audioSegments(this.doc)
+    this.speech = speechSpans(this.doc)
+    this.drawn = -1
+    loadDocFontsInBrowser(this.doc).then((fresh) => { if (fresh) this.redraw() }, () => this.options.onError?.('', 'font'))
+
+    const used = new Set<string>()
+    for (const { media } of [...this.doc.clips, ...this.doc.overlays]) {
+      if (media.kind !== 'image') continue
+      used.add(media.assetId)
+      const asset = this.assets[media.assetId]
+      if (!asset || this.images.get(media.assetId)?.url === asset.url) continue
+      const element = new Image()
+      element.crossOrigin = 'anonymous'
+      element.src = asset.url
+      const ready = element.decode().then(() => this.redraw(), () => {
+        // Also rejects when the picture is let go of, which is no error.
+        if (this.images.get(media.assetId)?.element === element) this.options.onError?.(media.assetId, 'image')
+      })
+      this.images.set(media.assetId, { element, url: asset.url, ready })
+    }
+    for (const [id, slot] of this.images) if (!used.has(id)) { slot.element.src = ''; this.images.delete(id) }
+    const items = new Map(videoItems(this.doc).map((item) => [item.id, item.media.assetId]))
+    for (const [id, slot] of this.videos) if (items.get(id) !== slot.assetId || this.assets[slot.assetId]?.url !== slot.url) this.drop(id)
+    for (const segment of this.segments) if (segment.role !== 'clip') void this.buffer(segment.assetId)
+  }
+
+  /** Something arrived (a font, a picture): paint the current frame again. */
+  private redraw(): void {
+    if (this.dead) return
+    this.sources.epoch = (this.sources.epoch ?? 0) + 1
+    this.drawn = -1
+    if (!this.wanted) this.draw(this.ms)
+  }
+
+  private buffer(assetId: string): Promise<AudioBuffer | null> {
+    let pending = this.buffers.get(assetId)
+    if (!pending) {
+      const url = this.assets[assetId]?.url
+      pending = !url ? Promise.resolve(null) : fetch(url)
+        .then((response) => { if (!response.ok) throw new Error(`HTTP ${response.status}`); return response.arrayBuffer() })
+        // An offline context decodes without asking for permission to play.
+        .then((data) => new OfflineAudioContext(2, 1, 48_000).decodeAudioData(data))
+        .catch(() => { this.buffers.delete(assetId); this.options.onError?.(assetId, 'audio'); return null })
+      this.buffers.set(assetId, pending)
+    }
+    return pending.then((buffer) => { this.decoded.set(assetId, buffer); return buffer })
+  }
+
+  private slot(id: string, assetId: string): VideoSlot | null {
+    const existing = this.videos.get(id)
+    if (existing) return existing
+    const url = this.assets[assetId]?.url
+    if (!url) return null
+    const element = document.createElement('video')
+    Object.assign(element, { crossOrigin: 'anonymous', playsInline: true, preload: 'auto', muted: true })
+    element.addEventListener('error', () => this.options.onError?.(assetId, 'video'), { once: true })
+    element.addEventListener('seeked', () => { if (!this.wanted && !this.dead) { this.drawn = -1; this.draw(this.ms) } })
+    element.src = url
+    const slot = { element, assetId, url }
+    this.videos.set(id, slot)
+    return slot
+  }
+
+  private drop(id: string): void {
+    const slot = this.videos.get(id)
+    if (!slot) return
+    slot.element.pause()
+    slot.element.removeAttribute('src')
+    slot.element.load()
+    this.videos.delete(id)
+  }
+
+  /** Keeps the videos on screen now and soon; lets go of the rest. */
+  private manage(ms: number): void {
+    const keep = new Set<string>()
+    for (const item of videoItems(this.doc)) {
+      if (item.endMs <= ms - 200 || item.startMs > ms + PRELOAD_MS) continue
+      keep.add(item.id)
+      const known = this.videos.has(item.id)
+      const slot = this.slot(item.id, item.media.assetId)
+      if (slot && !known && item.startMs > ms) slot.element.currentTime = item.media.trimStartMs / 1000
+    }
+    for (const id of this.videos.keys()) if (!keep.has(id)) this.drop(id)
+  }
+
+  /** Puts every video on screen at `ms` on its frame and waits for pictures and fonts. */
+  private async prepare(ms: number): Promise<void> {
+    this.manage(ms)
+    const at = this.gridMs(ms)
+    const waits: Promise<unknown>[] = [loadDocFontsInBrowser(this.doc).catch(() => {}), ...[...this.images.values()].map((slot) => slot.ready)]
+    for (const need of videoNeeds(this.doc, at)) {
+      const slot = this.slot(need.itemId, need.assetId)
+      if (!slot) continue
+      const { element } = slot
+      waits.push(waitFor(element, ['loadedmetadata'], () => element.readyState >= 1).then(() => {
+        const end = Number.isFinite(element.duration) ? element.duration - 0.02 : Infinity
+        // Half a frame in, so rounding can't show the frame before.
+        const target = Math.min(end, need.sourceMs / 1000 + 0.001)
+        if (Math.abs(element.currentTime - target) > 0.002) element.currentTime = target
+        return waitFor(element, ['seeked', 'loadeddata', 'canplay'], () => !element.seeking && element.readyState >= 2)
+      }))
+    }
+    await Promise.all(waits)
+  }
+
+  private gridMs(ms: number): number {
+    const last = Math.max(0, Math.round((this.durationMs * VIDEO_FPS) / 1000) - 1)
+    return (clamp(Math.floor((ms * VIDEO_FPS) / 1000 + 1e-6), 0, last) * 1000) / VIDEO_FPS
+  }
+
+  private draw(ms: number): void {
+    const at = this.gridMs(ms)
+    this.current.clear()
+    for (const need of videoNeeds(this.doc, at)) {
+      const element = this.videos.get(need.itemId)?.element
+      if (element) this.current.set(`${need.assetId}@${need.sourceMs}`, element)
+    }
+    const ctx = this.options.canvas.getContext('2d')
+    if (!ctx) return
+    drawFrame(ctx, this.doc, at, this.sources)
+    this.drawn = at
+  }
+
+  private async start(fromMs: number): Promise<void> {
+    const turn = ++this.turn
+    this.stop()
+    this.ms = fromMs
+    this.setState('loading')
+    const sounds = this.segments.filter((segment) => segment.role !== 'clip').map((segment) => this.buffer(segment.assetId))
+    await Promise.all([this.prepare(fromMs), ...sounds])
+    if (turn !== this.turn || !this.wanted || this.dead || !this.audio) return
+    this.startedAt = this.audio.currentTime + 0.05
+    this.startedMs = fromMs
+    // May be suspended from waiting on a video.
+    void this.audio.resume()
+    this.schedule(fromMs)
+    this.setState('playing')
+    this.tick()
+  }
+
+  /** Voice, music and effects, with their fades and ducking, from `fromMs` on. */
+  private schedule(fromMs: number): void {
+    const audio = this.audio!
+    const when = (ms: number) => this.startedAt + Math.max(0, ms - this.startedMs) / 1000
+    for (const segment of this.segments) {
+      if (segment.role === 'clip') continue
+      const buffer = this.decoded.get(segment.assetId)
+      const end = segment.startMs + segment.durationMs
+      if (!buffer || end <= fromMs) continue
+      const skipped = Math.max(0, fromMs - segment.startMs)
+      const offset = (segment.trimStartMs + skipped) / 1000
+      if (offset >= buffer.duration) continue
+      const source = new AudioBufferSourceNode(audio, { buffer })
+      const gain = new GainNode(audio, { gain: gainAt(segment, this.speech, Math.max(fromMs, segment.startMs)) })
+      for (const point of gainCurve(segment, this.speech)) {
+        if (point.atMs >= fromMs) gain.gain.linearRampToValueAtTime(point.gain, when(point.atMs))
+      }
+      source.connect(gain).connect(audio.destination)
+      source.start(when(segment.startMs), offset, (segment.durationMs - skipped) / 1000)
+      this.nodes.push(source)
+    }
+  }
+
+  private stop(): void {
+    cancelAnimationFrame(this.raf)
+    for (const node of this.nodes) { node.stop(); node.disconnect() }
+    this.nodes = []
+    for (const { element } of this.videos.values()) element.pause()
+    this.waiting = false
+  }
+
+  /**
+   * Starts, follows and mutes the video elements so they match the clock. False, with all of them paused, while
+   * one that is on screen has nothing to show yet.
+   */
+  private follow(ms: number): boolean {
+    const on = videoItems(this.doc).flatMap((item) => {
+      const element = ms >= item.startMs && ms < item.endMs ? this.videos.get(item.id)?.element : undefined
+      return element ? [{ item, element }] : []
+    })
+    // A broken file never becomes ready and must not stop playback.
+    const ready = on.every(({ element }) => element.readyState >= 2 || element.error !== null)
+    const playing = new Set(ready ? on.map(({ element }) => element) : [])
+    for (const { element } of this.videos.values()) if (!playing.has(element) && !element.paused) element.pause()
+    if (!ready) return false
+    for (const { item, element } of on) {
+      const segment = this.segments.find((entry) => entry.id === item.id && entry.role === 'clip')
+      const volume = segment ? clamp(gainAt(segment, this.speech, ms), 0, 1) : 0
+      element.muted = volume === 0
+      element.volume = volume
+      const target = sourceTimeMs(item.media, ms - item.startMs) / 1000
+      // Past the end of the file its last frame stays.
+      if (Number.isFinite(element.duration) && target >= element.duration - 0.05) { element.pause(); continue }
+      const drift = element.currentTime - target
+      const rate = clamp(item.media.speed, 0.0625, 16)
+      if (Math.abs(drift) > JUMP_SECONDS && !element.seeking) element.currentTime = target
+      element.playbackRate = Math.abs(drift) > NUDGE_SECONDS ? rate * (1 - clamp(drift / 2, -0.15, 0.15)) : rate
+      if (element.paused && !element.seeking) {
+        // Without a recent click a browser only lets a muted video play.
+        element.play().catch(() => { element.muted = true; void element.play().catch(() => {}) })
+      }
+    }
+    return true
+  }
+
+  private tick = (): void => {
+    if (!this.wanted || this.dead || !this.audio) return
+    const ms = this.startedMs + Math.max(0, this.audio.currentTime - this.startedAt) * 1000
+    if (ms >= this.durationMs) {
+      this.pause()
+      this.ms = this.durationMs
+      this.options.onTime?.(this.ms)
+      this.draw(this.ms)
+      return
+    }
+    this.ms = ms
+    this.manage(ms)
+    const ready = this.follow(ms)
+    // A video that has nothing to show holds the clock, so sound and picture stay together.
+    if (!ready && !this.waiting) {
+      this.waiting = true
+      void this.audio.suspend()
+      this.setState('loading')
+    } else if (ready && this.waiting) {
+      this.waiting = false
+      void this.audio.resume()
+      this.setState('playing')
+    }
+    if (ready && this.gridMs(ms) !== this.drawn) this.draw(ms)
+    this.options.onTime?.(ms)
+    this.raf = requestAnimationFrame(this.tick)
+  }
+}

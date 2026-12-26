@@ -1,0 +1,131 @@
+/**
+ * Running FFmpeg and ffprobe, which stay separate programs. Input files are read as local files only, so a crafted
+ * file cannot make FFmpeg fetch from the network.
+ */
+import { spawn } from 'node:child_process'
+import { resolve } from 'node:path'
+
+export type MediaErrorCode = 'aborted' | 'timeout' | 'ffmpeg_missing' | 'ffmpeg_failed' | 'bad_media'
+
+export class MediaError extends Error {
+  constructor(readonly code: MediaErrorCode, detail = '') {
+    super(detail ? `${code}: ${detail}` : code)
+    this.name = 'MediaError'
+  }
+}
+
+export const ffmpegPath = () => process.env.FFMPEG_PATH || 'ffmpeg'
+export const ffprobePath = () => process.env.FFPROBE_PATH || 'ffprobe'
+
+/** The arguments that open `file` as an input. */
+export const input = (file: string) => ['-protocol_whitelist', 'file,crypto,data', '-i', `file:${resolve(file)}`]
+export const output = (file: string) => `file:${resolve(file)}`
+
+export interface RunOptions {
+  signal?: AbortSignal
+  timeoutMs?: number
+  /** Where the programs are; by default FFMPEG_PATH / FFPROBE_PATH, else the PATH. */
+  ffmpeg?: string
+  ffprobe?: string
+}
+
+/** Runs a program to its end and returns what it printed; stderr is kept to its last 64 KB. */
+export function run(command: string, args: string[], { signal, timeoutMs = 600_000 }: RunOptions = {}): Promise<{ stdout: Buffer; stderr: string }> {
+  return new Promise((done, fail) => {
+    if (signal?.aborted) return fail(new MediaError('aborted'))
+    const child = spawn(command, args, { stdio: ['ignore', 'pipe', 'pipe'] })
+    const out: Buffer[] = []
+    let err = ''
+    let reason: MediaErrorCode | null = null
+    const stop = (code: MediaErrorCode) => {
+      reason = code
+      child.kill('SIGKILL')
+    }
+    const abort = () => stop('aborted')
+    const timer = setTimeout(() => stop('timeout'), timeoutMs)
+    signal?.addEventListener('abort', abort, { once: true })
+    child.stdout.on('data', (chunk: Buffer) => out.push(chunk))
+    child.stderr.on('data', (chunk: Buffer) => { err = (err + chunk.toString()).slice(-65_536) })
+    const finish = () => {
+      clearTimeout(timer)
+      signal?.removeEventListener('abort', abort)
+    }
+    child.on('error', (error: NodeJS.ErrnoException) => {
+      finish()
+      fail(new MediaError(error.code === 'ENOENT' ? 'ffmpeg_missing' : 'ffmpeg_failed', error.message))
+    })
+    child.on('close', (code) => {
+      finish()
+      if (reason) return fail(new MediaError(reason))
+      if (code !== 0) return fail(new MediaError('ffmpeg_failed', err.trim().split('\n').slice(-6).join(' | ')))
+      done({ stdout: Buffer.concat(out), stderr: err })
+    })
+  })
+}
+
+export const ffmpeg = (args: string[], options?: RunOptions) => run(options?.ffmpeg ?? ffmpegPath(), ['-hide_banner', '-nostdin', '-y', ...args], options)
+
+export interface Probe {
+  durationMs: number
+  sizeBytes: number
+  bitrate: number
+  /** As shown: a phone's rotation is already applied. 0 without a picture. */
+  width: number
+  height: number
+  fps: number
+  videoCodec: string | null
+  pixFmt: string | null
+  colorSpace: string | null
+  colorTransfer: string | null
+  audioCodec: string | null
+  sampleRate: number
+  channels: number
+}
+
+interface Stream {
+  codec_type: string
+  codec_name?: string
+  width?: number
+  height?: number
+  pix_fmt?: string
+  color_space?: string
+  color_transfer?: string
+  avg_frame_rate?: string
+  sample_rate?: string
+  channels?: number
+  duration?: string
+  disposition?: { attached_pic?: number }
+  side_data_list?: { rotation?: number }[]
+}
+
+export async function probe(file: string, options?: RunOptions): Promise<Probe> {
+  let data: { streams?: Stream[]; format?: { duration?: string; size?: string; bit_rate?: string } }
+  try {
+    const { stdout } = await run(options?.ffprobe ?? ffprobePath(), ['-v', 'error', '-print_format', 'json', '-show_streams', '-show_format', ...input(file)], { timeoutMs: 60_000, ...options })
+    data = JSON.parse(stdout.toString())
+  } catch (error) {
+    if (error instanceof MediaError && error.code !== 'ffmpeg_failed') throw error
+    throw new MediaError('bad_media', 'not a readable media file')
+  }
+  const video = data.streams?.find((stream) => stream.codec_type === 'video' && !stream.disposition?.attached_pic)
+  const audio = data.streams?.find((stream) => stream.codec_type === 'audio')
+  if (!video && !audio) throw new MediaError('bad_media', 'no picture and no sound')
+  const turned = Math.abs(video?.side_data_list?.find((side) => side.rotation !== undefined)?.rotation ?? 0) % 180 === 90
+  const [num, den] = (video?.avg_frame_rate ?? '0/1').split('/').map(Number)
+  const seconds = Number(data.format?.duration ?? video?.duration ?? audio?.duration ?? 0)
+  return {
+    durationMs: Math.round((Number.isFinite(seconds) ? seconds : 0) * 1000),
+    sizeBytes: Number(data.format?.size ?? 0),
+    bitrate: Number(data.format?.bit_rate ?? 0),
+    width: (turned ? video?.height : video?.width) ?? 0,
+    height: (turned ? video?.width : video?.height) ?? 0,
+    fps: den ? num / den : 0,
+    videoCodec: video?.codec_name ?? null,
+    pixFmt: video?.pix_fmt ?? null,
+    colorSpace: video?.color_space ?? null,
+    colorTransfer: video?.color_transfer ?? null,
+    audioCodec: audio?.codec_name ?? null,
+    sampleRate: Number(audio?.sample_rate ?? 0),
+    channels: audio?.channels ?? 0,
+  }
+}
