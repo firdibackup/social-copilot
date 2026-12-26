@@ -23,6 +23,10 @@ export async function videoApi<T = { ok: true }>(path: string, options: { method
   throw new VideoRequestError(isVideoError(answer?.error) ? answer.error : 'server')
 }
 
+/** A Storage link for a plain picture. The canvas asks for the same files with CORS, and Storage sends no `Vary: Origin`,
+ * so a copy the browser cached for an <img> or a background would then be refused there; its own address keeps them apart. */
+export const plainUrl = (signedUrl: string) => `${signedUrl}&tampil=1`
+
 const wait = (ms: number, signal?: AbortSignal) => new Promise<void>((done, stop) => {
   const timer = setTimeout(done, ms)
   signal?.addEventListener('abort', () => { clearTimeout(timer); stop(signal.reason) }, { once: true })

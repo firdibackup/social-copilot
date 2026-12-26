@@ -3,6 +3,7 @@
 import { ArrowLeft, ArrowRight, Captions, Copy, Film, Layers, Music, Scissors, Trash2, Type, ZoomIn, ZoomOut } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { plainUrl } from '@/lib/video/client'
 import { captionLines } from '@/lib/video/compose'
 import type { AudioItem, Media, VideoDoc } from '@/lib/video/doc'
 import { moveItem, reorderClip, snap, snapMove, snapPoints, trim } from '@/lib/video/engine'
@@ -121,7 +122,7 @@ export function TimelineView({ doc, files, playhead, playing, selectedId, select
     if (media.kind === 'color') return { backgroundColor: media.color }
     const file = files[media.assetId]
     const url = file?.posterUrl ?? (file?.kind === 'image' ? file.url : null)
-    return url ? { backgroundImage: `url("${url}")`, backgroundSize: 'auto 100%', backgroundRepeat: 'repeat-x' } : {}
+    return url ? { backgroundImage: `url("${plainUrl(url)}")`, backgroundSize: 'auto 100%', backgroundRepeat: 'repeat-x' } : {}
   }
   const seekAt = (event: PointerEvent | ReactPointerEvent, ruler: Element) => seek(Math.max(0, Math.min(total, (event.clientX - ruler.getBoundingClientRect().left) / px)))
 
