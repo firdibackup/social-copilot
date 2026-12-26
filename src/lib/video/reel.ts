@@ -1,0 +1,77 @@
+import 'server-only'
+import { createHash } from 'node:crypto'
+import { AiOutputError, loadAccountBrandContext, runLogged } from '../ai'
+import type { ContentLanguage } from '../ai-language'
+import { getAppSettings, writerModel } from '../app-settings'
+import { loadBoostSource } from '../boost-job'
+import { fetchNewsPhoto } from '../boost-photo'
+import { describeError } from '../errors'
+import { clip } from '../script-options'
+import { db } from '../supabase'
+import { TEMPLATE_CAPTION_MAX } from '../template-fill-ai'
+import { answered, VideoError } from './error'
+import type { JobContext } from './job-runner'
+import { updateVideoJob } from './jobs'
+import type { VoiceName } from './options'
+import { buildReelDoc, sceneSpans } from './reel-doc'
+import { writeReelScript } from './reel-script'
+import { findReelVisuals } from './reel-visuals'
+import { docAssetIds } from './timeline'
+import { parseVideoDoc } from './validate'
+import { speak, type SpokenLine } from './voice'
+
+export interface ReelPayload { trendId: string; language: ContentLanguage; voice: VoiceName }
+
+/** A reel costs what a carousel of this many slides costs, and a free account's reel is one of its free carousels. */
+export const REEL_UNITS = 5
+const RATE_PCT = 0
+
+/** A Boost story as a finished project: script, voice, subtitles, pictures. Charged once, and only when it is stored. */
+export async function makeReel(context: JobContext, { trendId, language, voice }: ReelPayload): Promise<void> {
+  const { job, scope, dir, signal, report, check } = context
+  const locale = language === 'en' ? 'en' : 'id'
+  report('reading', 3)
+  const source = await loadBoostSource(trendId, locale, signal)
+  if (!source) throw new VideoError('trend_missing')
+  const { story } = source
+  // The article is read for this job only: the log keeps its length and a hash, never the words.
+  const input = { reel: true, projectId: job.project_id, url: story.url, articleChars: story.article.length, articleHash: createHash('sha256').update(story.article).digest('hex') }
+  await runLogged(scope.userId, 'content', input, async () => {
+    report('writing', 8)
+    const [brand, settings] = await Promise.all([loadAccountBrandContext(scope.userId, scope.accountId), getAppSettings()])
+    const script = await writeReelScript(story, brand, language, signal).catch((error: unknown) => {
+      throw error instanceof AiOutputError ? new VideoError('script', error.snippet) : error
+    })
+    await check()
+    const spoken: SpokenLine[] = []
+    for (const [index, scene] of script.scenes.entries()) {
+      report('voice', 25 + 15 * index / script.scenes.length)
+      spoken.push(await speak(scope, { text: scene.voice, voice, ratePct: RATE_PCT }, dir, signal))
+    }
+    await check()
+    report('visuals', 40)
+    const photo = source.photo && settings.boostNewsPhotos
+      ? await fetchNewsPhoto(source.photo.url).catch((error: unknown) => {
+        signal.throwIfAborted()
+        console.error('[video] foto berita gagal diambil:', describeError(error))
+        return null
+      }) : null
+    const spans = sceneSpans(spoken.map((line) => ({ voice: line })))
+    const visuals = await findReelVisuals(context, story, script.scenes, spans, photo && { bytes: photo, label: source.photo!.label, pageUrl: story.url },
+      (done) => report('visuals', 40 + done * 53))
+    report('assembling', 95)
+    const doc = parseVideoDoc(buildReelDoc(
+      script.scenes.map((scene, index) => ({ text: scene.voice, onScreen: scene.onScreen, voice: spoken[index], visuals: visuals[index] })),
+      { voiceName: voice, ratePct: RATE_PCT, calm: script.sensitive, source: `${locale === 'en' ? 'Source' : 'Sumber'}: ${story.source}` },
+    ))
+    const credits = [...new Set(doc.clips.filter((item) => item.credit && item.sourceUrl && item.sourceUrl !== story.url).map((item) => `${item.credit} ${item.sourceUrl}`))].join('\n')
+    const caption = credits ? `${clip(script.caption, TEMPLATE_CAPTION_MAX - Math.min(credits.length, 1000) - 2)}\n\n${credits.slice(0, 1000)}` : script.caption
+    await check()
+    answered(await db().rpc('finish_video_reel', {
+      p_id: job.id, p_lease: job.lease, p_doc: doc, p_media: docAssetIds(doc), p_script: script.scenes, p_caption: caption,
+    }))
+  }, {
+    units: REEL_UNITS, model: writerModel(), logOutput: () => null,
+    onReserved: ({ reservation, trialUse }) => updateVideoJob(job, { reservation_id: reservation, trial_use: trialUse }),
+  })
+}

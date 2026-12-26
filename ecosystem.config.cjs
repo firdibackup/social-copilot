@@ -12,5 +12,14 @@ module.exports = {
     kill_timeout: 120000,
     // Signal only the worker: its esbuild helper must live until the last job is done.
     treekill: false,
+  }, {
+    // The video editor: renders and files. On its own, so running out of memory never takes the other worker down.
+    name: 'sigap-video',
+    cwd: __dirname,
+    script: '/usr/bin/nice',
+    interpreter: 'none',
+    args: '-n 15 node --max-old-space-size=700 --conditions=react-server --env-file-if-exists=.env.local --import tsx src/worker/video.ts',
+    // The job in hand goes back in the queue, so this one stops within seconds.
+    kill_timeout: 20000,
   }],
 }

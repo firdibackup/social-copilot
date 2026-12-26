@@ -1,0 +1,39 @@
+import 'server-only'
+import { createAsset, deleteAsset } from '../assets'
+import type { AccountScope } from '../auth'
+import { db, unwrap } from '../supabase'
+import { answered, VideoError } from './error'
+import { loadVideoProject } from './projects'
+import { signVideoPaths } from './storage'
+
+/** A post that goes out as a Reel: its video sits in post_videos, its cover is the post's one photo. */
+
+/** Null for a post of photos. */
+export async function getPostVideoPath(postId: string): Promise<string | null> {
+  const row = unwrap(await db().from('post_videos').select('storage_path').eq('post_id', postId).maybeSingle()) as { storage_path: string } | null
+  return row?.storage_path ?? null
+}
+
+/** Puts the project's last render in a draft post, the one it already has when there is one. Nothing is scheduled here. */
+export async function saveReelPost(scope: AccountScope, projectId: string, caption: string): Promise<string> {
+  const { userId, accountId } = scope
+  const { render } = await loadVideoProject(scope, projectId)
+  const url = render && (await signVideoPaths([render.coverPath])).get(render.coverPath)
+  if (!url) throw new VideoError('not_rendered')
+  const response = await fetch(url, { signal: AbortSignal.timeout(20_000) })
+  if (!response.ok) throw new Error(`Supabase Storage: ${response.status}`)
+  const before = unwrap(await db().from('post_videos').select('posts(status, post_media(asset_id))').eq('user_id', userId).eq('project_id', projectId)) as unknown as
+    { posts: { status: string; post_media: { asset_id: string }[] } | null }[]
+  const cover = await createAsset(userId, await response.blob(), render.width, render.height, { accountId, origin: 'ai' })
+  let postId: string
+  try {
+    postId = answered(await db().rpc('save_reel_post', { p_user_id: userId, p_account_id: accountId, p_project_id: projectId, p_cover: cover.id, p_caption: caption })) as string
+  } catch (error) {
+    await deleteAsset(userId, cover.id).catch(() => undefined)
+    throw error
+  }
+  // The draft's last cover has no use any more; one that still has is kept by the database.
+  const old = before.flatMap(({ posts }) => posts && posts.status !== 'published' ? posts.post_media.map((photo) => photo.asset_id) : [])
+  await Promise.all(old.map((id) => deleteAsset(userId, id).catch(() => undefined)))
+  return postId
+}

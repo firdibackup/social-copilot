@@ -7,6 +7,7 @@ import { hasStorageRoom } from '../storage-quota'
 import { db, unwrap } from '../supabase'
 import { VideoError } from './error'
 import { enqueueVideoJob } from './jobs'
+import type { PreparedFile } from './prepare'
 import { isVideoError, UPLOAD_LIMITS, uploadKind, type AssetKind, type VideoMedia } from './options'
 import { removeVideoFiles, signVideoPaths, signVideoUpload, videoObjectBytes } from './storage'
 
@@ -90,6 +91,8 @@ export interface NewVideoAsset {
   sourceUrl?: string
   rightsConfirmed?: boolean
   rawPath?: string
+  /** The stored files, for one that is usable from the start. */
+  file?: PreparedFile
 }
 
 export async function createVideoAsset({ userId, accountId }: AccountScope, asset: NewVideoAsset, id: string = randomUUID()): Promise<string> {
@@ -97,9 +100,16 @@ export async function createVideoAsset({ userId, accountId }: AccountScope, asse
     id, user_id: userId, account_id: accountId, kind: asset.kind, origin: asset.origin, status: asset.status ?? 'processing',
     title: (asset.title ?? '').slice(0, 200), license: (asset.license ?? '').slice(0, 200), credit: (asset.credit ?? '').slice(0, 300),
     source_url: asset.sourceUrl && Buffer.byteLength(asset.sourceUrl) <= 2000 ? asset.sourceUrl : null,
-    rights_confirmed_at: asset.rightsConfirmed ? new Date().toISOString() : null, raw_path: asset.rawPath ?? null,
+    rights_confirmed_at: asset.rightsConfirmed ? new Date().toISOString() : null, raw_path: asset.rawPath ?? null, ...(asset.file && { ...asset.file, status: 'ready' }),
   }).select('id'))
   return id
+}
+
+/** The worker finished a file that was waited for; false when it was deleted or cancelled meanwhile. */
+export async function finishVideoAsset(id: string, file: PreparedFile, facts: Partial<Pick<VideoAssetRow, 'title' | 'license' | 'credit' | 'source_url'>> = {}): Promise<boolean> {
+  const rows = unwrap(await db().from('video_assets').update({ ...facts, ...file, raw_path: null, status: 'ready', error_code: null })
+    .eq('id', id).eq('status', 'processing').select('id')) as unknown[]
+  return rows.length > 0
 }
 
 /** First step of an upload: what the browser says it has is checked, and it gets a link to send the file to Storage itself. */

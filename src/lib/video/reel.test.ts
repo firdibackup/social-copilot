@@ -1,0 +1,86 @@
+import { describe, expect, it, vi } from 'vitest'
+import type { BoostStory } from '../boost-script'
+import { writerCompletion } from '../content-ai'
+import { buildReelDoc, fillSpeed, type ReelPart } from './reel-doc'
+import { parseReelAnswer, reelIssues, unknownNumbers, writeReelScript } from './reel-script'
+import { parseReelPicks } from './reel-visuals'
+import { clipSpans, docAssetIds, docDurationMs } from './timeline'
+import { parseVideoDoc } from './validate'
+
+vi.mock('../content-ai', () => ({ writerCompletion: vi.fn() }))
+
+const story: BoostStory = {
+  title: 'Harga kopi naik 12,5 persen', summary: 'Kedai kecil mulai menaikkan harga.', url: 'https://berita.test/kopi', source: 'Berita Uji', date: '15 Desember 2026',
+  article: 'Harga biji kopi naik menjadi Rp1.500.000 per karung pada 2026.',
+}
+const line = 'Harga biji kopi naik lagi bulan ini dan kedai kecil mulai merasakan dampaknya pada modal harian'
+const answer = (extra = '') => JSON.stringify({
+  sensitif: false, caption: 'Kopi makin mahal.',
+  adegan: Array.from({ length: 5 }, (_, index) => ({ suara: index ? line : `${line} ${extra}`.trim(), layar: index ? 'Modal naik' : 'KOPI MAKIN MAHAL', cari: ['coffee beans', 'coffee beans', 'cafe'], gambar: 'kedai kopi' })),
+})
+const signal = new AbortController().signal
+
+describe('reel script', () => {
+  it('finds numbers the story does not have, however they are written', () => {
+    expect(unknownNumbers('Naik 12.5 persen jadi 1,5 juta di 2026, ada 3 hal', story)).toEqual([])
+    expect(unknownNumbers('Naik 40 persen dan 2030', story)).toEqual(['40', '2030'])
+  })
+
+  it('reads the scenes and always names the source in the caption', () => {
+    const script = parseReelAnswer(answer(), story, 'id')
+    expect(script.scenes).toHaveLength(5)
+    expect(script.scenes[0]).toMatchObject({ voice: line, onScreen: 'Kopi makin mahal', queries: ['coffee beans', 'cafe'] })
+    expect(script.caption).toContain(story.url)
+    expect(reelIssues(script, story)).toEqual([])
+    expect(() => parseReelAnswer('maaf, tidak bisa', story, 'id')).toThrow()
+  })
+
+  it('sends an invented number back once, then refuses', async () => {
+    vi.mocked(writerCompletion).mockReset().mockResolvedValueOnce(answer('sampai 40 persen')).mockResolvedValueOnce(answer())
+    expect((await writeReelScript(story, null, 'id', signal)).scenes).toHaveLength(5)
+    expect(JSON.stringify(vi.mocked(writerCompletion).mock.calls[1][0])).toContain('tidak ada di berita, hapus')
+
+    vi.mocked(writerCompletion).mockReset().mockResolvedValue(answer('sampai 40 persen'))
+    await expect(writeReelScript(story, null, 'id', signal)).rejects.toMatchObject({ code: 'script' })
+    expect(writerCompletion).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('reel pictures', () => {
+  it('gives a number to one scene only and drops what is not on the sheet', () => {
+    expect(parseReelPicks('{"adegan": [[3, 7, 99], [3, 0, 2.5], "x", [1]]}', 5, 8)).toEqual([[2, 6], [], [], [0], []])
+    expect(() => parseReelPicks('tidak tahu', 2, 8)).toThrow()
+  })
+})
+
+describe('reel document', () => {
+  const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
+  const visual = (n: number, kind: 'image' | 'video' = 'image') => ({ assetId: id(n), kind, durationMs: kind === 'video' ? 4000 : 0, whole: false, focus: { x: 0.5, y: 0.4 }, credit: `Foto ${n} / CC BY`, sourceUrl: 'https://commons.test/x' })
+  const part = (n: number, durationMs: number, visuals = [visual(n * 10)]): ReelPart => ({
+    text: line, onScreen: `Adegan ${n}`, voice: { assetId: id(n), durationMs, words: [{ text: 'Harga', startMs: 0, endMs: 300 }, { text: 'naik', startMs: 300, endMs: durationMs }] }, visuals,
+  })
+  const parts = [part(1, 3000), part(2, 6000, [visual(20, 'video'), visual(21)]), part(3, 4000, [])]
+  const doc = buildReelDoc(parts, { voiceName: 'Ardi', ratePct: 0, calm: false, source: 'Sumber: Berita Uji' })
+
+  it('starts every scene exactly when its voice does, whatever the transitions take', () => {
+    const spans = clipSpans(doc)
+    const firstClips = doc.audio.map((item) => spans.find(({ clip }) => clip.id === item.voice?.clipId)!)
+    expect(firstClips.map((span) => span.startMs)).toEqual(doc.audio.map((item) => item.startMs))
+    expect(doc.audio.map((item) => item.startMs)).toEqual([0, 3250, 9500])
+    expect(docDurationMs(doc)).toBe(9500 + 4000 + 900)
+    expect(doc.captions.words[2]).toEqual({ text: 'Harga', startMs: 3250, endMs: 3550 })
+  })
+
+  it('is a document the editor accepts, with every file and a card where nothing was found', () => {
+    expect(parseVideoDoc(JSON.parse(JSON.stringify(doc)))).toEqual(doc)
+    expect(new Set(docAssetIds(doc))).toEqual(new Set([id(1), id(2), id(3), id(10), id(20), id(21)]))
+    expect(doc.clips.at(-1)?.media.kind).toBe('color')
+    expect(doc.texts.map((item) => item.text)).toContain('Sumber: Berita Uji')
+  })
+
+  it('slows a short film down to half speed at most, and keeps a sensitive story calm', () => {
+    expect([fillSpeed(5000, 4000), fillSpeed(3000, 4000), fillSpeed(1000, 4000)]).toEqual([1, 0.75, null])
+    const calm = buildReelDoc(parts, { voiceName: 'Gadis', ratePct: 0, calm: true, source: '' })
+    expect(new Set(calm.clips.map((item) => item.transition.kind))).toEqual(new Set(['none', 'fade']))
+  })
+})
