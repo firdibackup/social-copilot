@@ -77,7 +77,7 @@ export function VideoEditor({ project, locale, reload }: { project: VideoProject
   const media: MediaActions = {
     addClip: (file, atMs) => {
       const now = latest()
-      put(insertClip(now, file, atMs ?? playhead.get()), file, t(now.clips.length ? 'media.addedClip' : 'media.addedFirst'))
+      put(insertClip(now, file, atMs ?? playhead.get(), atMs !== undefined), file, t(now.clips.length ? 'media.addedClip' : 'media.addedFirst'))
     },
     addOverlay: (file, atMs) => put(insertOverlay(latest(), file, atMs ?? playhead.get()), file, t('media.addedOverlay')),
     addAudio: (file, role, atMs) => {

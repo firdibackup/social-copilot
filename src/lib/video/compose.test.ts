@@ -38,6 +38,8 @@ describe('adding files', () => {
     expect(added.doc.texts.map((item) => [item.text, item.startMs])).toEqual([['nanti', 5500], ['Foto: A / CC BY 4.0', 2000]])
     expect(creditLines(added.doc)).toEqual(['Foto: A / CC BY 4.0 https://x.test/a'])
     expect(parseVideoDoc(added.doc)).toEqual(added.doc)
+    // Dropped on the timeline: at the nearest cut, so also in front of the first clip.
+    expect([500, 1500, 9000].map((at) => insertClip(start, file(), at, true)!).map(({ doc, id: added }) => doc.clips.findIndex((clip) => clip.id === added))).toEqual([0, 1, 2])
   })
 
   it('refuses a clip when the video is full, and keeps an overlay in its own shape', () => {

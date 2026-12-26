@@ -18,13 +18,16 @@ const mediaOf = (file: VideoMedia, volume: number): Media => file.kind === 'vide
   ? { kind: 'video', assetId: file.id, trimStartMs: 0, speed: 1, volume } : { kind: 'image', assetId: file.id }
 const lengthOf = (file: VideoMedia, room: number) => Math.min(file.kind === 'video' ? Math.min(FILM_MS, file.durationMs) : PHOTO_MS, room)
 
-/** Puts a file on the main track behind the clip at `atMs`, with its credit on screen. Null when the video is full. */
-export function insertClip(doc: VideoDoc, file: VideoMedia, atMs: number): Added | null {
+/**
+ * Puts a file on the main track behind the clip at `atMs`, or for a `dropped` one at the nearest cut, with its credit
+ * on screen. Null when the video is full.
+ */
+export function insertClip(doc: VideoDoc, file: VideoMedia, atMs: number, dropped = false): Added | null {
   const spans = clipSpans(doc)
   const durationMs = lengthOf(file, VIDEO_MAX_MS - (spans.at(-1)?.endMs ?? 0))
   if (durationMs < 200) return null
-  const at = spans.findIndex((span) => atMs < span.endMs)
-  const index = at < 0 ? spans.length : at + 1
+  const at = spans.findIndex((span) => atMs < (dropped ? (span.startMs + span.endMs) / 2 : span.endMs))
+  const index = at < 0 ? spans.length : dropped ? at : at + 1
   const wide = file.width > 0 && file.width / file.height > 1.2 * (VIDEO_SIZES[doc.ratio].width / VIDEO_SIZES[doc.ratio].height)
   const clip = newClip(mediaOf(file, file.hasAudio ? 1 : 0), durationMs, { fit: wide ? 'blur' : 'cover', credit: file.credit, sourceUrl: file.sourceUrl })
   const clips = doc.clips.toSpliced(index, 0, clip)
