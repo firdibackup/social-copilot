@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useSyncExternalStore } from 'react'
 import { FRAME_MS } from '@/lib/video/engine/arrange'
 import type { Editor } from './editor-context'
 
@@ -47,3 +47,8 @@ export function useShortcuts(keys: Record<string, () => void>, on: boolean) {
     return () => window.removeEventListener('keydown', press)
   }, [on])
 }
+
+const never = () => () => {}
+
+/** How the command key is written on this computer. The server, which cannot know, writes Ctrl. */
+export const useModKey = () => useSyncExternalStore(never, () => (navigator.platform.startsWith('Mac') ? '⌘' : 'Ctrl'), () => 'Ctrl')

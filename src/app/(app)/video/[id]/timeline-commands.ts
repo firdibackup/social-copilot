@@ -3,7 +3,7 @@
 import { useTranslations } from 'next-intl'
 import { newId } from '@/lib/video/defaults'
 import { CAPTIONS_ID } from '@/lib/video/engine/boxes'
-import { duplicateMany, nudge, removeMany, splitAt, trimAt } from '@/lib/video/engine/arrange'
+import { duplicateMany, frameAtOrAfter, nudge, removeMany, splitAt, trimAt } from '@/lib/video/engine/arrange'
 import { TEXT_PRESETS } from '@/lib/video/presets'
 import { addText } from './add-text'
 import { useEditor } from './editor-context'
@@ -32,7 +32,7 @@ export function useCommands() {
       if (cut.tooClose) return say(t('tooClose'))
       if (cut.doc === now) return
       edit(() => cut.doc)
-      if (side === 'before') seek(cut.atMs)
+      if (side === 'before') seek(frameAtOrAfter(cut.atMs))
     },
     duplicate: () => {
       if (locked) return

@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl'
 import { useEffect, useRef, useSyncExternalStore } from 'react'
 import { emptyDoc } from '@/lib/video/defaults'
 import { VIDEO_SIZES, type Clip, type Transition, type VideoDoc } from '@/lib/video/doc'
-import { joints, nearestJoint, transitionsToAll } from '@/lib/video/engine/arrange'
+import { frameAtOrAfter, joints, nearestJoint, transitionsToAll } from '@/lib/video/engine/arrange'
 import { drawFrame } from '@/lib/video/engine/draw'
 import { resolveSources, type DrawSources, type Scratch } from '@/lib/video/engine/sources'
 import { drawTransition } from '@/lib/video/engine/transitions'
@@ -58,7 +58,7 @@ export function TransitionsPanel() {
     seek(Math.max(0, joint.atMs - joint.playsMs / 2 - 500))
     if (!playing) toggle()
     // Back onto the joint, so the panel keeps showing the one that was played.
-    stop.current = window.setTimeout(() => { pause(); seek(joint.atMs) }, joint.playsMs + 1000)
+    stop.current = window.setTimeout(() => { pause(); seek(frameAtOrAfter(joint.atMs)) }, joint.playsMs + 1000)
   }
   return (
     <>

@@ -150,7 +150,7 @@
     "captions": "Subtitles",
     "audio": "Sound",
     "clip": "Clip {number}, {seconds} seconds",
-    "item": "{name}, starts at {start}, {seconds} seconds",
+    "item": "{name}, starts at {start}, {seconds}",
     "photo": "Photo",
     "video": "Video",
     "color": "Colour",

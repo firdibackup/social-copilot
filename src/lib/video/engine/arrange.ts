@@ -12,6 +12,12 @@ type Timed = Overlay | TextItem | AudioItem
 
 export const FRAME_MS = 1000 / VIDEO_FPS
 
+/**
+ * The first frame that shows what starts at `ms`. Preview and render draw the frame at or before a time, so a jump to
+ * a start between two frames would show what was there before it.
+ */
+export const frameAtOrAfter = (ms: number) => Math.max(0, Math.ceil(ms / FRAME_MS - 1e-6)) * FRAME_MS
+
 const timedItems = (doc: VideoDoc): Timed[] => [...doc.overlays, ...doc.texts, ...doc.audio]
 
 /** Where an item sits on the timeline, a clip or anything else. */

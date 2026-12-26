@@ -4,7 +4,7 @@ import { AlignCenter, AlignLeft, AlignRight, ChevronDown } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useId, useState, type ReactNode } from 'react'
 import { FontPicker } from '@/components/font-picker'
-import type { TextStyle } from '@/lib/video/doc'
+import type { Look, TextStyle } from '@/lib/video/doc'
 import { Color, cx, FOCUS, percent, Slider, Switch } from './controls'
 
 /** One drag, one typed line or one colour pick is one undo step: the number moves on when it ends. */
@@ -98,4 +98,11 @@ export function Decor({ style, change, open }: { style: TextStyle; change: Chang
       )}
     </Section>
   )
+}
+
+/** Brightness, contrast and saturation of a clip or layer. */
+export function LookDials({ look, change }: { look: Look; change: (look: Look, tag: string) => void }) {
+  const t = useTranslations('video.inspector')
+  return (['brightness', 'contrast', 'saturation'] as const).map((key) =>
+    <Dial key={key} label={t(key)} min={-100} max={100} value={look[key]} reset={0} tag={key} onChange={(value, tag) => change({ ...look, [key]: value }, tag)} />)
 }

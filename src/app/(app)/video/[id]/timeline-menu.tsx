@@ -4,6 +4,7 @@ import { X } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useEffect, useLayoutEffect, useRef, type KeyboardEvent } from 'react'
 import { cx, FOCUS, IconButton } from './controls'
+import { useModKey } from './shortcuts'
 
 export interface MenuEntry { label: string; keys: string; run: () => void; disabled?: boolean }
 
@@ -69,7 +70,7 @@ export function ShortcutsDialog({ close }: { close: () => void }) {
   const t = useTranslations('video.kanvas')
   const dialog = useRef<HTMLDialogElement>(null)
   useEffect(() => { dialog.current?.showModal() }, [])
-  const mod = navigator.platform.startsWith('Mac') ? '⌘' : 'Ctrl'
+  const mod = useModKey()
   return (
     <dialog ref={dialog} onClose={close} onClick={(event) => { if (event.target === event.currentTarget) close() }} aria-label={t('shortcuts')}
       className="m-auto max-h-[85dvh] w-[min(92vw,26rem)] rounded-2xl border border-hairline bg-white p-0 text-ink backdrop:bg-ink/40">

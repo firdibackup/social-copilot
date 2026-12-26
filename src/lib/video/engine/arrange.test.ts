@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { AudioItem, VideoDoc } from '../doc'
-import { clampMove, cutTargets, dropIndex, duplicateMany, fitZoom, joints, moveMany, nearestJoint, nudge, removeMany, rulerStep, snapMany, splitAt, stackRows, transitionsToAll, trimAt, zoomAt } from './arrange'
+import { clampMove, cutTargets, dropIndex, duplicateMany, fitZoom, FRAME_MS, frameAtOrAfter, joints, moveMany, nearestJoint, nudge, removeMany, rulerStep, snapMany, splitAt, stackRows, transitionsToAll, trimAt, zoomAt } from './arrange'
 import { snapPoints } from './edit'
 import { clip, doc, text } from './test-doc'
 
@@ -104,5 +104,13 @@ describe('the timeline view', () => {
 
   it('stacks what overlaps', () => {
     expect(stackRows([{ startMs: 0, durationMs: 100 }, { startMs: 50, durationMs: 100 }, { startMs: 100, durationMs: 50 }])).toEqual([0, 1, 0])
+  })
+})
+
+describe('jumping to a start', () => {
+  it('lands on the first frame at or after it, never the one before', () => {
+    expect(frameAtOrAfter(6500)).toBeCloseTo(6500, 6)
+    expect(frameAtOrAfter(6510)).toBeCloseTo(196 * FRAME_MS, 6)
+    expect(frameAtOrAfter(0)).toBe(0)
   })
 })

@@ -147,6 +147,51 @@ describe.skipIf(!hasFfmpeg)('server render', () => {
     for (const value of Object.values(scores)) expect(value).toBeGreaterThan(28)
   }, 240_000)
 
+  it('renders the owner\'s edits as the preview draws them: keyframes, turns, layers, filters, backgrounds', async () => {
+    const look = { filter: 'none' as const, brightness: 0, contrast: 0, saturation: 0 }
+    const keyframes = [
+      { atMs: 0, ease: 'inOut' as const, x: 0.3, y: 0.3, scale: 0.8, rotation: -20, opacity: 0.4 },
+      { atMs: 1500, ease: 'linear' as const, x: 0.7, y: 0.55, scale: 1.3, rotation: 25, opacity: 1 },
+    ]
+    const value = doc({
+      clips: [
+        clip('a', { media: { kind: 'image', assetId: 'warm' }, durationMs: 1000, focus: { x: 0.8, y: 0.3 }, zoom: 1.6, flipX: true, look: { filter: 'vintage', brightness: 10, contrast: 20, saturation: -15 } }),
+        clip('b', { media: { kind: 'image', assetId: 'cool' }, durationMs: 1000, look: { ...look, brightness: -45, blur: 40 } }),
+        clip('c', { media: { kind: 'color', color: '#3b1d0f', to: '#c77d3a' }, durationMs: 1000 }),
+        clip('d', { media: { kind: 'video', assetId: 'video', trimStartMs: 1000, speed: 1, volume: 0 }, durationMs: 1000, fit: 'contain', look: { ...look, filter: 'cinema' } }),
+      ],
+      overlays: [{
+        id: 'o', media: { kind: 'image', assetId: 'cool' }, width: 0.45, height: 0.25, radius: 0.08, look: { ...look, filter: 'bw' },
+        startMs: 200, durationMs: 3600, transform, keyframes, enter: 'fade', exit: 'none',
+      }],
+      texts: [text('k', {
+        text: 'Seduh pelan', startMs: 0, durationMs: 4000, transform: { ...transform, y: 0.7, rotation: 12 }, keyframes,
+        style: { ...textStyle, stroke: { color: '#000000', width: 0.12 }, box: { color: '#7a2e0e', opacity: 0.8, radius: 0.3 } },
+      })],
+    })
+    const outPath = join(dir, 'edits.mp4')
+    await renderVideo(input(value, { outPath }))
+
+    await loadDocFonts(value)
+    const stage = await serverSources(value, files, size)
+    const canvas = createCanvas(size.width, size.height)
+    const ctx = canvas.getContext('2d')
+    const wanted = [12, 45, 75, 105]
+    const scores: Record<string, number> = {}
+    try {
+      for (let frame = 0; frame <= wanted.at(-1)!; frame++) {
+        await stage.advance(frameTimeMs(frame))
+        if (!wanted.includes(frame)) continue
+        drawFrame(ctx as unknown as CanvasRenderingContext2D, value, frameTimeMs(frame), stage.sources)
+        scores[`frame ${frame}`] = Math.round(psnr(ctx.getImageData(0, 0, size.width, size.height).data, await decoded(outPath, frame)) * 10) / 10
+      }
+    } finally {
+      stage.close()
+    }
+    console.info('PSNR preview vs render of the edits (dB)', scores)
+    for (const score of Object.values(scores)) expect(score).toBeGreaterThan(28)
+  }, 240_000)
+
   it('stops when cancelled and leaves no files', async () => {
     const controller = new AbortController()
     const outPath = join(dir, 'cancelled.mp4')

@@ -25,21 +25,21 @@ function sample(preset: TextPreset) {
 
 /** Panel Teks (SPEK-UI 8.3): a new text, or a ready-made look for the selected one. */
 export function TextPanel() {
-  const { doc, playhead, edit, select, selectedId, locale } = useEditor()
+  const { doc, playhead, edit, select, seek, selectedId, locale } = useEditor()
   const t = useTranslations('video.kanvas')
   const docs = useMemo(() => TEXT_PRESETS.map(sample), [])
   const fonts = useDocFonts(docs)
   const sources = useTileSources({}, [], fonts)
   const chosen = doc.texts.find((item) => item.id === selectedId)
   const pick = (preset: TextPreset) => {
-    if (!chosen) return addText({ playhead, edit, select }, preset)
+    if (!chosen) return addText({ playhead, edit, select, seek }, preset)
     const { style, enter, exit } = textFromPreset(preset)
     edit((now) => ({ ...now, texts: now.texts.map((item) => item.id === chosen.id ? { ...item, style, enter, exit } : item) }))
   }
   return (
     <>
       <div className="px-4 pt-1 pb-3">
-        <button type="button" className={cx(PRIMARY, 'w-full')} title={`${t('newText')} (T)`} onClick={() => addText({ playhead, edit, select }, TEXT_PRESETS[0])}><Plus size={16} aria-hidden="true" />{t('newText')}</button>
+        <button type="button" className={cx(PRIMARY, 'w-full')} title={`${t('newText')} (T)`} onClick={() => addText({ playhead, edit, select, seek }, TEXT_PRESETS[0])}><Plus size={16} aria-hidden="true" />{t('newText')}</button>
       </div>
       <Group title={t(chosen ? 'restyle' : 'addWith')}>
         <div className="grid grid-cols-2 gap-2">

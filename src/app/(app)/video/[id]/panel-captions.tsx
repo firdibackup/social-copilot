@@ -1,5 +1,6 @@
 'use client'
 
+import { frameAtOrAfter } from '@/lib/video/engine/arrange'
 import { AudioLines, Type } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useMemo, useState } from 'react'
@@ -69,9 +70,16 @@ export function CaptionsPanel() {
           return (
             <div key={`${line.startMs}:${text}`} className="flex items-center gap-2">
               <span aria-hidden="true" className="w-9 shrink-0 text-xs text-ink-muted tabular-nums">{clock(line.startMs)}</span>
-              <input defaultValue={text} maxLength={300} aria-label={t('captionPanel.line', { time: clock(line.startMs, true) })} className={cx(FIELD, 'h-9')} onFocus={() => seek(line.startMs)}
+              <input defaultValue={text} maxLength={300} aria-label={t('captionPanel.line', { time: clock(line.startMs, true) })} className={cx(FIELD, 'h-9')} onFocus={() => seek(frameAtOrAfter(line.startMs))}
                 onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur() }}
-                onBlur={(event) => { const written = event.target.value; if (written.trim() !== text) edit((now) => rewriteLine(now, line.words, written)) }} />
+                onBlur={(event) => {
+                  const written = event.target.value
+                  if (written.trim() === text) return
+                  // A longer line may split in two and keep its first words, and so this input: it must not keep the
+                  // rest too, or leaving it again would write those words twice.
+                  event.target.value = text
+                  edit((now) => rewriteLine(now, line.words, written))
+                }} />
             </div>
           )
         })}

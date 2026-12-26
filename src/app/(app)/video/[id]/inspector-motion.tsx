@@ -1,5 +1,6 @@
 'use client'
 
+import { FRAME_MS, frameAtOrAfter } from '@/lib/video/engine/arrange'
 import { ChevronLeft, ChevronRight, Diamond } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useEffect, useRef, type ReactNode } from 'react'
@@ -67,7 +68,7 @@ export function Anims({ item }: { item: Moving }) {
   useEffect(() => () => window.clearTimeout(stop.current), [])
   const example = (side: 'enter' | 'exit') => {
     window.clearTimeout(stop.current)
-    seek(side === 'enter' ? item.startMs : Math.max(item.startMs, item.startMs + item.durationMs - 900))
+    seek(frameAtOrAfter(side === 'enter' ? item.startMs : Math.max(item.startMs, item.startMs + item.durationMs - 900)))
     if (!playing) toggle()
     stop.current = window.setTimeout(pause, 900)
   }
@@ -121,9 +122,9 @@ export function FreeMotion({ item }: { item: Moving }) {
       {times.length > 0 && (
         <>
           <div className="flex items-center justify-between gap-2">
-            <IconButton icon={ChevronLeft} label={t('panel.prevPoint')} disabled={position.previous === null} onClick={() => position.previous !== null && seek(item.startMs + position.previous)} />
+            <IconButton icon={ChevronLeft} label={t('panel.prevPoint')} disabled={position.previous === null} onClick={() => position.previous !== null && seek(frameAtOrAfter(item.startMs + position.previous))} />
             <span className="text-xs text-ink-muted tabular-nums">{position.index >= 0 ? t('panel.pointOf', { number: position.index + 1, count: position.count }) : t('panel.pointCount', { count: position.count })}</span>
-            <IconButton icon={ChevronRight} label={t('panel.nextPoint')} disabled={position.next === null} onClick={() => position.next !== null && seek(item.startMs + Math.min(position.next, item.durationMs - 1))} />
+            <IconButton icon={ChevronRight} label={t('panel.nextPoint')} disabled={position.next === null} onClick={() => position.next !== null && seek(frameAtOrAfter(item.startMs + Math.min(position.next, item.durationMs - FRAME_MS)))} />
           </div>
           {eased && eased.atMs < times[times.length - 1] && (
             <Select label={t('panel.ease')} value={eased.ease} options={(['inOut', 'linear', 'in', 'out', 'hold'] as const).map((ease) => [ease, t(`panel.eases.${ease}`)] as const)}

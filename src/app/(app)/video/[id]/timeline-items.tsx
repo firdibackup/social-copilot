@@ -4,7 +4,7 @@ import { useTranslations } from 'next-intl'
 import { useRef, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react'
 import { plainUrl } from '@/lib/video/client'
 import type { AudioItem, Clip } from '@/lib/video/doc'
-import { clampMove, dropIndex, itemSpan, moveMany, snapMany } from '@/lib/video/engine/arrange'
+import { clampMove, dropIndex, frameAtOrAfter, itemSpan, moveMany, snapMany } from '@/lib/video/engine/arrange'
 import { CAPTIONS_ID } from '@/lib/video/engine/boxes'
 import { reorderClip, snap, snapPoints, trim } from '@/lib/video/engine/edit'
 import { pointTimes } from '@/lib/video/engine/keyframes'
@@ -197,7 +197,7 @@ export function Points({ startMs, frames, px, top }: { startMs: number; frames: 
   const t = useTranslations('video.kanvas')
   return pointTimes(frames).map((ms) => (
     <button key={ms} type="button" aria-label={t('keyframeAt', { seconds: seconds(ms) })} title={t('keyframeAt', { seconds: seconds(ms) })}
-      onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); seek(startMs + ms) }}
+      onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); seek(frameAtOrAfter(startMs + ms)) }}
       className={cx('absolute z-20 flex size-4 -translate-x-1/2 items-center justify-center', FOCUS)} style={{ left: (startMs + ms) * px, top: top - 10 }}>
       <span aria-hidden="true" className="size-[7px] rotate-45 border border-white bg-accent" />
     </button>

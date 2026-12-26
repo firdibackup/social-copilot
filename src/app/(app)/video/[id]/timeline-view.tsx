@@ -4,14 +4,14 @@ import { Captions, Copy, Film as FilmIcon, Keyboard, Layers, Magnet, Mic, Music,
 import { useTranslations } from 'next-intl'
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { VIDEO_MAX_MS, type AudioItem } from '@/lib/video/doc'
-import { clampZoom, fitZoom, FRAME_MS, itemSpan, joints, nearestJoint, rulerStep, stackRows, ZOOM, zoomAt, type Joint } from '@/lib/video/engine/arrange'
+import { clampZoom, fitZoom, FRAME_MS, frameAtOrAfter, itemSpan, joints, nearestJoint, rulerStep, stackRows, ZOOM, zoomAt, type Joint } from '@/lib/video/engine/arrange'
 import { CAPTIONS_ID } from '@/lib/video/engine/boxes'
 import { captionPages } from '@/lib/video/engine/captions'
 import { MIN_ITEM_MS } from '@/lib/video/engine/edit'
 import { clipSpans, docDurationMs } from '@/lib/video/timeline'
 import { clock, cx, FOCUS, IconButton, type IconType } from './controls'
 import { useEditor } from './editor-context'
-import { useShortcuts } from './shortcuts'
+import { useModKey, useShortcuts } from './shortcuts'
 import { useCommands } from './timeline-commands'
 import { Film, Item, Points, useGestures, Wave, type DragState, type Gestures, type MenuAt } from './timeline-items'
 import { ContextMenu, ShortcutsDialog } from './timeline-menu'
@@ -47,6 +47,7 @@ export function TimelineView() {
   const [drag, setDrag] = useState<DragState | null>(null)
   const [menu, setMenu] = useState<MenuAt | null>(null)
   const [help, setHelp] = useState(false)
+  const mod = useModKey()
   const scroller = useRef<HTMLDivElement>(null)
   const origin = useRef<HTMLDivElement>(null)
   const scrollTo = useRef<number | null>(null)
@@ -168,16 +169,16 @@ export function TimelineView() {
       <div className="flex h-11 shrink-0 items-center justify-between gap-2 overflow-x-auto border-b border-hairline px-2">
         <div className="flex items-center gap-0.5">
           <Tool icon={Scissors} label={t('cut')} keys="S" disabled={locked || !doc.clips.length} onClick={commands.split} />
-          <Tool icon={Copy} label={t('duplicate')} keys="Ctrl+D" disabled={locked || !selection.some((id) => id !== CAPTIONS_ID)} onClick={commands.duplicate} />
+          <Tool icon={Copy} label={t('duplicate')} keys={`${mod}+D`} disabled={locked || !selection.some((id) => id !== CAPTIONS_ID)} onClick={commands.duplicate} />
           <Tool icon={Trash2} label={t('delete')} keys="Delete" disabled={locked || !selection.length} onClick={commands.remove} />
           {selection.length > 1 && <span role="status" className="ml-1 rounded-full bg-accent-soft px-2 py-0.5 text-xs font-semibold whitespace-nowrap text-accent-deep">{t('selected', { count: selection.length })}</span>}
         </div>
         <Transport />
         <div className="flex items-center gap-0.5">
           <IconButton icon={Magnet} label={t('snap')} keys="N" active={snapOn} onClick={() => setSnap(!snapOn)} />
-          <IconButton icon={ZoomOut} label={tl('zoomOut')} keys="Ctrl -" disabled={pps <= ZOOM.min} onClick={() => zoomTo(pps / 1.4)} />
+          <IconButton icon={ZoomOut} label={tl('zoomOut')} keys={`${mod} -`} disabled={pps <= ZOOM.min} onClick={() => zoomTo(pps / 1.4)} />
           <input type="range" aria-label={t('zoom')} min={Math.log(ZOOM.min)} max={Math.log(ZOOM.max)} step={0.01} value={Math.log(pps)} onChange={(event) => zoomTo(Math.exp(Number(event.target.value)))} className={cx('w-20 accent-accent @max-[52rem]:hidden', FOCUS)} />
-          <IconButton icon={ZoomIn} label={tl('zoomIn')} keys="Ctrl +" disabled={pps >= ZOOM.max} onClick={() => zoomTo(pps * 1.4)} />
+          <IconButton icon={ZoomIn} label={tl('zoomIn')} keys={`${mod} +`} disabled={pps >= ZOOM.max} onClick={() => zoomTo(pps * 1.4)} />
           <button type="button" title={t('fitAll')} onClick={fit} className={cx('h-9 rounded-lg px-2 text-[13px] font-medium text-ink hover:bg-zinc-100', FOCUS)}>{t('fit')}</button>
           <IconButton icon={Keyboard} label={t('shortcuts')} keys="?" onClick={() => setHelp(true)} className="@max-[44rem]:hidden" />
         </div>
@@ -222,7 +223,7 @@ export function TimelineView() {
                 return (
                   <button key={`${page.startMs}-${text}`} type="button" data-item="" aria-pressed={on} aria-label={t('subtitleName', { text })}
                     onPointerDown={(event) => event.stopPropagation()} onContextMenu={(event) => gestures.menu(event, CAPTIONS_ID)}
-                    onClick={(event) => { event.stopPropagation(); select(CAPTIONS_ID); openPanel('captions'); seek(page.startMs + 1) }}
+                    onClick={(event) => { event.stopPropagation(); select(CAPTIONS_ID); openPanel('captions'); seek(frameAtOrAfter(page.startMs)) }}
                     className={cx('absolute top-0 truncate rounded-md px-1.5 text-left text-[11px] font-medium', TONE.caption, on && 'outline-2 outline-accent', FOCUS)}
                     style={{ ...place(page.startMs, page.endMs - page.startMs), height: HEIGHT.captions }}>{text}</button>
                 )
@@ -255,10 +256,10 @@ export function TimelineView() {
             { label: t('split'), keys: 'S', disabled: locked || !cuts(playhead.get()), run: commands.split },
             { label: t('trimBefore'), keys: 'Q', disabled: locked || !cuts(playhead.get()), run: () => commands.trim('before') },
             { label: t('trimAfter'), keys: 'W', disabled: locked || !cuts(playhead.get()), run: () => commands.trim('after') },
-            { label: t('duplicate'), keys: 'Ctrl D', disabled: locked, run: commands.duplicate },
+            { label: t('duplicate'), keys: `${mod} D`, disabled: locked, run: commands.duplicate },
           ]),
           { label: t('delete'), keys: 'Delete', disabled: locked, run: commands.remove },
-          { label: t('undo'), keys: 'Ctrl Z', disabled: locked, run: undo },
+          { label: t('undo'), keys: `${mod} Z`, disabled: locked, run: undo },
         ]} />
       )}
       {help && <ShortcutsDialog close={() => setHelp(false)} />}
@@ -298,7 +299,7 @@ function Transport() {
 function Row({ icon: Icon, name, label, height, children }: { icon: IconType; name: string; label: number; height: number; children: ReactNode }) {
   return (
     <div role="group" aria-label={name} className="flex">
-      <div title={name} style={{ width: label }} className={cx('sticky left-0 z-20 flex shrink-0 items-center gap-1.5 border-r border-hairline bg-white text-xs font-medium text-ink-muted', label > 40 ? 'pl-3' : 'justify-center')}>
+      <div title={name} style={{ width: label }} className={cx('sticky left-0 z-20 flex shrink-0 items-center gap-1.5 border-r border-hairline bg-white text-xs font-medium text-ink-muted before:absolute before:inset-x-0 before:-top-2 before:h-2 before:bg-white', label > 40 ? 'pl-3' : 'justify-center')}>
         <Icon size={14} aria-hidden="true" />{label > 40 && <span className="truncate">{name}</span>}
       </div>
       <div className="relative flex-1" style={{ height }}>{children}</div>
@@ -360,7 +361,7 @@ function Clips({ px, gestures, drag, panelOpen }: { px: number; gestures: Gestur
 }
 
 function JointDot({ joint, left, panelOpen }: { joint: Joint; left: number; panelOpen: boolean }) {
-  const { doc, playhead, seek, pause, openPanel } = useEditor()
+  const { doc, playhead, seek, pause, openPanel, select } = useEditor()
   const t = useTranslations('video.kanvas')
   // The open transitions panel works on the joint nearest to the playhead.
   const here = nearestJoint(doc, usePlayhead(playhead))?.clipId === joint.clipId
@@ -369,7 +370,7 @@ function JointDot({ joint, left, panelOpen }: { joint: Joint; left: number; pane
   return (
     <button type="button" aria-pressed={on} aria-label={t(set ? 'jointSet' : 'jointNone', { number: joint.index + 1 })} title={t(set ? 'jointChange' : 'jointAdd')}
       onPointerDown={(event) => event.stopPropagation()}
-      onClick={(event) => { event.stopPropagation(); pause(); seek(joint.atMs); openPanel('transitions') }}
+      onClick={(event) => { event.stopPropagation(); pause(); select(joint.clipId); seek(frameAtOrAfter(joint.atMs)); openPanel('transitions') }}
       className={cx('absolute top-1/2 z-[15] flex size-[22px] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-md border shadow-[0_1px_3px_rgb(23_24_39/0.35)] before:absolute before:-inset-[5px]', on ? 'border-accent bg-accent text-white' : 'border-white bg-white text-ink hover:text-accent-deep', FOCUS)}
       style={{ left }}>
       {set ? <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M1 1.5 6 6 1 10.5ZM11 1.5 6 6l5 4.5Z" fill="currentColor" /></svg> : <Plus size={13} aria-hidden="true" />}

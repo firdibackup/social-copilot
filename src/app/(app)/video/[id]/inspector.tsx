@@ -13,7 +13,7 @@ import { DOC_LIMITS, MOTIONS } from '@/lib/video/validate'
 import { clock, cx, FIELD, percent, Seconds, SECONDARY, Segmented, Select, Switch } from './controls'
 import { useEditor } from './editor-context'
 import { Anims, changeMoving, FreeMotion, Place } from './inspector-motion'
-import { Decor, Dial, endGesture, gestureTag, Ink, Letters, Section } from './inspector-parts'
+import { Decor, Dial, endGesture, gestureTag, Ink, Letters, LookDials, Section } from './inspector-parts'
 import { sourceLength } from './source-length'
 
 const RATIOS = Object.keys(VIDEO_SIZES) as VideoRatio[]
@@ -141,12 +141,6 @@ function ClipFields({ clip }: { clip: Clip }) {
       </Section>
     </>
   )
-}
-
-function LookDials({ look, change }: { look: Clip['look']; change: (look: Clip['look'], tag: string) => void }) {
-  const t = useTranslations('video.inspector')
-  return (['brightness', 'contrast', 'saturation'] as const).map((key) =>
-    <Dial key={key} label={t(key)} min={-100} max={100} value={look[key]} reset={0} tag={key} onChange={(value, tag) => change({ ...look, [key]: value }, tag)} />)
 }
 
 function Timing({ item }: { item: { id: string; startMs: number; durationMs: number } }) {
