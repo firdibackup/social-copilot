@@ -2,7 +2,6 @@ import 'server-only'
 import { ConfigError } from './errors'
 
 type ServerEnvKey =
-  | 'APIFY_TOKEN'
   | 'INSTAGRAM_APP_ID'
   | 'INSTAGRAM_APP_SECRET'
   | 'INSTAGRAM_REDIRECT_URI'
