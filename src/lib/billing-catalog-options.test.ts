@@ -28,7 +28,7 @@ describe('purchased entitlements', () => {
     expect(billingCycle(start, end, new Date('2028-03-31T10:00:00Z')).end.toISOString()).toBe('2028-04-30T10:00:00.000Z')
   })
   it('gives plans saved before storage their default storage and resolves a period\'s storage', () => {
-    const { storageMb: _, ...lite } = { ...DEFAULT_CATALOG.plans[0], id: 'lite' }
+    const lite = { ...DEFAULT_CATALOG.plans[0], id: 'lite', storageMb: undefined }
     const saved = parseBillingCatalog({ ...DEFAULT_CATALOG, plans: [lite, { ...DEFAULT_CATALOG.plans[1], storageMb: 3000 }] })
     expect(saved.plans.map((plan) => plan.storageMb)).toEqual([500, 3000])
     expect(() => parseBillingCatalog({ ...DEFAULT_CATALOG, plans: [{ ...lite, storageMb: 0 }] })).toThrow()
@@ -80,7 +80,7 @@ describe('purchased entitlements', () => {
 describe('plan cards', () => {
   const plan = (overrides: Partial<CatalogPlan>): CatalogPlan => ({
     id: 'lite', name: 'Lite', priceIdr: 59_000, days: 30, credits: 2_100, active: true, description: 'Untuk mulai rutin.',
-    chatDaily: 20, researchDaily: 0, prioritySupport: false, earlyAccess: false, ...overrides,
+    chatDaily: 20, researchDaily: 0, prioritySupport: false, earlyAccess: false, storageMb: 500, ...overrides,
   })
   const pro = plan({ id: 'pro', name: 'Pro', credits: 2_500, active: false, waitlist: true, description: 'Untuk rutin membuat dan menjadwalkan konten.' })
   const max = plan({ id: 'max', name: 'Max', credits: 12_500, active: false, waitlist: true, prioritySupport: true, earlyAccess: true,
