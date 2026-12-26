@@ -23,6 +23,12 @@ describe('Gemini usage', () => {
     expect(parseGeminiUsage({ accounts: [{ signed_in: false, usage: {} }] })).toBeNull()
   })
 
+  it('ignores a quota in another unit and takes the total from the used share', () => {
+    const reading = body(1200)
+    reading.accounts[0].quotas = [{ window: 'current_5h', total: 15, remaining: 14 }]
+    expect(parseGeminiUsage(reading)?.windows[0]).toEqual({ key: '5h', remaining: 1200, total: 1200, resetAt: '2026-12-25T15:22:00.000Z' })
+  })
+
   it('learns credits per image once 3 images are drawn, forgets them over a reset, and estimates from the tightest window', () => {
     const first = nextGeminiUsage(null, parseGeminiUsage(body(800))!, 0, 't0')
     expect(geminiImagesLeft(first)).toEqual({ images: Math.floor(800 / GEMINI_CREDITS_PER_IMAGE), rough: true })
