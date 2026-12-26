@@ -63,6 +63,35 @@ export function run(command: string, args: string[], { signal, timeoutMs = 600_0
   })
 }
 
+/** The YUV matrix a video's numbers were written with. Untagged HD is BT.709, as browsers read it. */
+export const matrixOf = ({ colorSpace, height }: { colorSpace: string | null; height: number }): 'bt709' | 'bt601' =>
+  colorSpace === 'bt709' || (!colorSpace?.startsWith('smpte170') && colorSpace !== 'bt470bg' && height >= 720) ? 'bt709' : 'bt601'
+
+/** A build without a release number (`N-118000-g…`) gets nothing, which is safe everywhere. */
+export const queueFlagsFor = (banner: string): string[] => (Number(/^ffmpeg version n?(\d+)\./.exec(banner)?.[1]) >= 7 ? ['-thread_queue_size', '1'] : [])
+
+const queueOptions = new Map<string, Promise<string[]>>()
+
+/**
+ * Output options that keep FFmpeg from queueing whole decoded frames between its threads: without them each video
+ * being decoded at 1080x1920 held about 70 MB more. FFmpeg 7 and later only; older ones refuse the option.
+ */
+export function queueArgs(command: string): Promise<string[]> {
+  let found = queueOptions.get(command)
+  if (!found) {
+    found = run(command, ['-version'], { timeoutMs: 15_000 }).then(
+      ({ stdout }) => queueFlagsFor(stdout.toString()),
+      () => {
+        // A missing program is reported by the command that needs it.
+        queueOptions.delete(command)
+        return []
+      },
+    )
+    queueOptions.set(command, found)
+  }
+  return found
+}
+
 export const ffmpeg = (args: string[], options?: RunOptions) => run(options?.ffmpeg ?? ffmpegPath(), ['-hide_banner', '-nostdin', '-y', ...args], options)
 
 export interface Probe {

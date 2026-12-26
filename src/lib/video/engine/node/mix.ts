@@ -84,7 +84,7 @@ export async function mixSamples(doc: VideoDoc, files: Readonly<Record<string, R
 export interface Loudness { integrated: number; truePeak: number; range: number; threshold: number; offset: number }
 
 export async function measureLoudness(file: string, options: RunOptions = {}): Promise<Loudness> {
-  const { stderr } = await ffmpeg([...input(file), '-af', `loudnorm=I=${TARGET_LUFS}:TP=${TARGET_PEAK}:LRA=11:print_format=json`, '-f', 'null', '-'], options)
+  const { stderr } = await ffmpeg([...input(file), '-vn', '-af', `loudnorm=I=${TARGET_LUFS}:TP=${TARGET_PEAK}:LRA=11:print_format=json`, '-f', 'null', '-'], options)
   const json = JSON.parse(stderr.slice(stderr.lastIndexOf('{'), stderr.lastIndexOf('}') + 1))
   return {
     integrated: Number(json.input_i),
