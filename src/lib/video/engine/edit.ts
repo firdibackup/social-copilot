@@ -1,0 +1,268 @@
+/**
+ * Timeline edits. Every function returns a new doc (or the same one when nothing changes), never mutates, and keeps
+ * ids stable; new ids come from the caller. Voice lines tied to a clip (`voice.clipId`) and their caption words
+ * move, and are removed, together with that clip.
+ */
+import { VIDEO_MAX_MS, type AudioItem, type CaptionWord, type Clip, type Keyframe, type Media, type Overlay, type TextItem, type VideoDoc } from '../doc'
+import { clamp, keyframed } from './anim'
+import { clipSpans, projectDurationMs, type ClipSpan } from './time'
+
+export const MIN_ITEM_MS = 200
+export const MIN_SPEED = 0.25
+export const MAX_SPEED = 4
+
+type TimedItem = Overlay | TextItem | AudioItem
+type Track = 'overlays' | 'texts' | 'audio'
+const TRACKS: readonly Track[] = ['overlays', 'texts', 'audio']
+
+/** The part of the camera motion a clip shows: a split clip carries on where the first half stopped. */
+export interface MotionSpan { from: number; to: number }
+export const motionSpanOf = (clip: Clip): MotionSpan => clip.motionSpan ?? { from: 0, to: 1 }
+
+function trackOf(doc: VideoDoc, id: string): { track: Track; item: TimedItem } | null {
+  for (const track of TRACKS) {
+    const item = (doc[track] as TimedItem[]).find((entry) => entry.id === id)
+    if (item) return { track, item }
+  }
+  return null
+}
+
+const replaceItem = (doc: VideoDoc, track: Track, id: string, next: TimedItem[]): VideoDoc => ({
+  ...doc,
+  [track]: (doc[track] as TimedItem[]).flatMap((entry) => (entry.id === id ? next : [entry])),
+})
+
+const isClipVoice = (item: AudioItem) => item.role === 'voice' && !!item.voice?.clipId
+const middle = (word: CaptionWord) => (word.startMs + word.endMs) / 2
+
+/** After the main track changed, puts each clip's voice line and its caption words back on their clip. */
+function followClips(before: VideoDoc, after: VideoDoc, added: readonly [string, number][] = []): VideoDoc {
+  const oldStart = new Map([...clipSpans(before).map((span): [string, number] => [span.clip.id, span.startMs]), ...added])
+  const newStart = new Map(clipSpans(after).map((span) => [span.clip.id, span.startMs]))
+  const moves: { from: number; to: number; delta: number | null }[] = []
+  const audio = after.audio.flatMap((item): AudioItem[] => {
+    if (!isClipVoice(item)) return [item]
+    const clipId = item.voice!.clipId!
+    const was = oldStart.get(clipId)
+    const now = newStart.get(clipId)
+    if (was === undefined) return [item]
+    const delta = now === undefined ? null : now - was
+    moves.push({ from: item.startMs, to: item.startMs + item.durationMs, delta })
+    if (delta === null) return []
+    return delta === 0 ? [item] : [{ ...item, startMs: Math.max(0, item.startMs + delta) }]
+  })
+  if (moves.every((move) => move.delta === 0)) return after
+  const words = after.captions.words.flatMap((word): CaptionWord[] => {
+    const move = moves.find((entry) => middle(word) >= entry.from && middle(word) < entry.to)
+    if (!move || move.delta === 0) return [word]
+    if (move.delta === null) return []
+    return [{ ...word, startMs: Math.max(0, word.startMs + move.delta), endMs: Math.max(0, word.endMs + move.delta) }]
+  })
+  words.sort((a, b) => a.startMs - b.startMs)
+  return { ...after, audio, captions: { ...after.captions, words } }
+}
+
+const withClips = (doc: VideoDoc, clips: Clip[]) => followClips(doc, { ...doc, clips })
+
+/** Both halves of the keyframes at `atMs`, with the value at the cut written into each so nothing jumps. */
+function splitKeyframes(item: Overlay | TextItem, atMs: number): [Keyframe[], Keyframe[]] {
+  if (item.keyframes.length === 0) return [[], []]
+  const value = keyframed(item.transform, item.keyframes, atMs)
+  const ease = [...item.keyframes].sort((a, b) => a.atMs - b.atMs).filter((frame) => frame.atMs <= atMs).at(-1)?.ease ?? 'linear'
+  const first = item.keyframes.filter((frame) => frame.atMs < atMs)
+  const second = item.keyframes.filter((frame) => frame.atMs > atMs).map((frame) => ({ ...frame, atMs: frame.atMs - atMs }))
+  return [[...first, { ...value, atMs, ease }], [{ ...value, atMs: 0, ease }, ...second]]
+}
+
+const shiftSource = (media: Media, byMs: number): Media =>
+  media.kind === 'video' ? { ...media, trimStartMs: Math.max(0, Math.round(media.trimStartMs + byMs * media.speed)) } : media
+
+/** Cuts the clip, overlay, text or audio item `id` at `atMs` on the timeline; the second half gets `newId`. */
+export function split(doc: VideoDoc, id: string, atMs: number, newId: string): VideoDoc {
+  const span = clipSpans(doc).find((entry) => entry.clip.id === id)
+  if (span) return splitClip(doc, span, atMs, newId)
+  const found = trackOf(doc, id)
+  if (!found) return doc
+  const { track, item } = found
+  const local = Math.round(atMs - item.startMs)
+  if (local < MIN_ITEM_MS || item.durationMs - local < MIN_ITEM_MS) return doc
+  const rest = item.durationMs - local
+  if (track === 'audio') {
+    const audio = item as AudioItem
+    const first: AudioItem = { ...audio, durationMs: local, fadeOutMs: 0 }
+    const second: AudioItem = { ...audio, id: newId, startMs: audio.startMs + local, durationMs: rest, trimStartMs: audio.trimStartMs + local, fadeInMs: 0 }
+    return replaceItem(doc, track, id, [first, second])
+  }
+  const visual = item as Overlay | TextItem
+  const [before, after] = splitKeyframes(visual, local)
+  const first = { ...visual, durationMs: local, keyframes: before, exit: 'none' as const }
+  const second = {
+    ...visual, id: newId, startMs: visual.startMs + local, durationMs: rest, keyframes: after, enter: 'none' as const,
+    ...('media' in visual ? { media: shiftSource(visual.media, local) } : {}),
+  }
+  return replaceItem(doc, track, id, [first, second])
+}
+
+function splitClip(doc: VideoDoc, span: ClipSpan, atMs: number, newId: string): VideoDoc {
+  const { clip, index, startMs } = span
+  const local = Math.round(atMs - startMs)
+  if (local < MIN_ITEM_MS || clip.durationMs - local < MIN_ITEM_MS) return doc
+  const { from, to } = motionSpanOf(clip)
+  const cut = from + ((to - from) * local) / clip.durationMs
+  const first = { ...clip, durationMs: local, motionSpan: { from, to: cut } }
+  const second = {
+    ...clip, id: newId, durationMs: clip.durationMs - local, media: shiftSource(clip.media, local),
+    transition: { kind: 'none' as const, durationMs: clip.transition.durationMs }, motionSpan: { from: cut, to },
+  }
+  const clips = [...doc.clips.slice(0, index), first, second, ...doc.clips.slice(index + 1)]
+  // A voice line that mostly plays over the second half now belongs to it.
+  const audio = doc.audio.map((item) =>
+    isClipVoice(item) && item.voice!.clipId === clip.id && item.startMs + item.durationMs / 2 >= atMs
+      ? { ...item, voice: { ...item.voice!, clipId: newId } }
+      : item)
+  // A shorter half can take a shorter transition, which moves it and everything after it.
+  const relinked = { ...doc, audio }
+  return followClips(relinked, { ...relinked, clips }, [[newId, startMs + local]])
+}
+
+/** The longest the main clip may get: its source file and the project limit. */
+function maxClipMs(doc: VideoDoc, clip: Clip, sourceMs?: number): number {
+  const room = clip.durationMs + Math.max(0, VIDEO_MAX_MS - projectDurationMs(doc))
+  if (clip.media.kind !== 'video' || sourceMs === undefined) return room
+  return Math.min(room, Math.floor((sourceMs - clip.media.trimStartMs) / clip.media.speed))
+}
+
+/**
+ * Drags one edge by `deltaMs` on the timeline (positive = to the right). `sourceMs` is the length of the item's
+ * video or audio file, when it has one.
+ */
+export function trim(doc: VideoDoc, id: string, edge: 'start' | 'end', deltaMs: number, sourceMs?: number): VideoDoc {
+  const index = doc.clips.findIndex((clip) => clip.id === id)
+  if (index >= 0) {
+    const clip = doc.clips[index]
+    let next: Clip
+    if (edge === 'start') {
+      const earliest = clip.media.kind === 'video' ? -Math.floor(clip.media.trimStartMs / clip.media.speed) : -Math.max(0, VIDEO_MAX_MS - projectDurationMs(doc))
+      const by = Math.round(clamp(deltaMs, earliest, clip.durationMs - MIN_ITEM_MS))
+      next = { ...clip, durationMs: clip.durationMs - by, media: shiftSource(clip.media, by) }
+    } else {
+      next = { ...clip, durationMs: Math.round(clamp(clip.durationMs + deltaMs, MIN_ITEM_MS, Math.max(MIN_ITEM_MS, maxClipMs(doc, clip, sourceMs)))) }
+    }
+    return next.durationMs === clip.durationMs ? doc : withClips(doc, doc.clips.map((entry) => (entry === clip ? next : entry)))
+  }
+  const found = trackOf(doc, id)
+  if (!found) return doc
+  const { track, item } = found
+  const media = 'media' in item ? item.media : null
+  const speed = media?.kind === 'video' ? media.speed : 1
+  const trimStart = 'trimStartMs' in item ? item.trimStartMs : media?.kind === 'video' ? media.trimStartMs : null
+  let next: TimedItem
+  if (edge === 'start') {
+    const earliest = Math.max(-item.startMs, trimStart === null ? -item.startMs : -Math.floor(trimStart / speed))
+    const by = Math.round(clamp(deltaMs, earliest, item.durationMs - MIN_ITEM_MS))
+    next = { ...item, startMs: item.startMs + by, durationMs: item.durationMs - by } as TimedItem
+    if ('trimStartMs' in item) next = { ...(next as AudioItem), trimStartMs: Math.max(0, item.trimStartMs + by) }
+    else if (media) next = { ...(next as Overlay), media: shiftSource(media, by) }
+    if ('keyframes' in item && item.keyframes.length) {
+      next = { ...(next as Overlay | TextItem), keyframes: item.keyframes.map((frame) => ({ ...frame, atMs: frame.atMs - by })) }
+    }
+  } else {
+    const fromSource = sourceMs !== undefined && trimStart !== null ? Math.floor((sourceMs - trimStart) / speed) : VIDEO_MAX_MS
+    const longest = Math.max(MIN_ITEM_MS, Math.min(fromSource, VIDEO_MAX_MS - item.startMs))
+    next = { ...item, durationMs: Math.round(clamp(item.durationMs + deltaMs, MIN_ITEM_MS, longest)) } as TimedItem
+  }
+  return replaceItem(doc, track, id, [next])
+}
+
+/** Speed of a video clip or overlay: the same piece of the source, played faster or slower. */
+export function setSpeed(doc: VideoDoc, id: string, speed: number): VideoDoc {
+  const value = clamp(speed, MIN_SPEED, MAX_SPEED)
+  const retime = <T extends { durationMs: number; media: Media }>(item: T): T => {
+    if (item.media.kind !== 'video') return item
+    const durationMs = Math.max(MIN_ITEM_MS, Math.round((item.durationMs * item.media.speed) / value))
+    return { ...item, durationMs, media: { ...item.media, speed: value } }
+  }
+  if (doc.clips.some((clip) => clip.id === id)) return withClips(doc, doc.clips.map((clip) => (clip.id === id ? retime(clip) : clip)))
+  return { ...doc, overlays: doc.overlays.map((item) => (item.id === id ? retime(item) : item)) }
+}
+
+/** Moves a clip to place `toIndex` on the main track. */
+export function reorderClip(doc: VideoDoc, id: string, toIndex: number): VideoDoc {
+  const from = doc.clips.findIndex((clip) => clip.id === id)
+  const to = clamp(Math.round(toIndex), 0, doc.clips.length - 1)
+  if (from < 0 || from === to) return doc
+  const clips = [...doc.clips]
+  clips.splice(to, 0, ...clips.splice(from, 1))
+  return withClips(doc, clips)
+}
+
+/** Drags an overlay, text or audio item to start at `startMs`. Caption words of a voice line go along. */
+export function moveItem(doc: VideoDoc, id: string, startMs: number): VideoDoc {
+  const found = trackOf(doc, id)
+  if (!found) return doc
+  const { track, item } = found
+  const next = Math.round(clamp(startMs, 0, Math.max(0, VIDEO_MAX_MS - item.durationMs)))
+  if (next === item.startMs) return doc
+  const moved = replaceItem(doc, track, id, [{ ...item, startMs: next }])
+  if (track !== 'audio' || (item as AudioItem).role !== 'voice') return moved
+  const delta = next - item.startMs
+  const words = doc.captions.words.map((word) =>
+    middle(word) >= item.startMs && middle(word) < item.startMs + item.durationMs
+      ? { ...word, startMs: Math.max(0, word.startMs + delta), endMs: Math.max(0, word.endMs + delta) }
+      : word)
+  words.sort((a, b) => a.startMs - b.startMs)
+  return { ...moved, captions: { ...moved.captions, words } }
+}
+
+/** A copy right after the original (a clip) or right after it on its track. */
+export function duplicate(doc: VideoDoc, id: string, newId: string): VideoDoc {
+  const index = doc.clips.findIndex((clip) => clip.id === id)
+  if (index >= 0) {
+    const copy = { ...structuredClone(doc.clips[index]), id: newId }
+    const clips = [...doc.clips.slice(0, index + 1), copy, ...doc.clips.slice(index + 1)]
+    return projectDurationMs({ ...doc, clips }) > VIDEO_MAX_MS ? doc : withClips(doc, clips)
+  }
+  const found = trackOf(doc, id)
+  if (!found) return doc
+  const { track, item } = found
+  const after = item.startMs + item.durationMs
+  const copy = { ...structuredClone(item), id: newId, startMs: after + item.durationMs <= VIDEO_MAX_MS ? after : item.startMs } as TimedItem
+  return { ...doc, [track]: [...(doc[track] as TimedItem[]), copy] }
+}
+
+export function remove(doc: VideoDoc, id: string): VideoDoc {
+  if (doc.clips.some((clip) => clip.id === id)) return withClips(doc, doc.clips.filter((clip) => clip.id !== id))
+  const found = trackOf(doc, id)
+  return found ? replaceItem(doc, found.track, id, []) : doc
+}
+
+/** Every edge something can snap to, without the item being dragged. */
+export function snapPoints(doc: VideoDoc, excludeId?: string, playheadMs?: number): number[] {
+  const points = new Set<number>([0, projectDurationMs(doc)])
+  if (playheadMs !== undefined) points.add(Math.round(playheadMs))
+  for (const span of clipSpans(doc)) if (span.clip.id !== excludeId) { points.add(span.startMs); points.add(span.endMs) }
+  for (const track of TRACKS) {
+    for (const item of doc[track] as TimedItem[]) if (item.id !== excludeId) { points.add(item.startMs); points.add(item.startMs + item.durationMs) }
+  }
+  return [...points].sort((a, b) => a - b)
+}
+
+/** The nearest point within `thresholdMs`, or the value itself. */
+export function snap(valueMs: number, points: readonly number[], thresholdMs: number): { ms: number; snappedTo: number | null } {
+  let best: number | null = null
+  for (const point of points) {
+    const gap = Math.abs(point - valueMs)
+    if (gap <= thresholdMs && (best === null || gap < Math.abs(best - valueMs))) best = point
+  }
+  return { ms: best ?? valueMs, snappedTo: best }
+}
+
+/** For dragging a whole item: whichever of its two edges is closest to a point wins. */
+export function snapMove(startMs: number, durationMs: number, points: readonly number[], thresholdMs: number): { startMs: number; snappedTo: number | null } {
+  const head = snap(startMs, points, thresholdMs)
+  const tail = snap(startMs + durationMs, points, thresholdMs)
+  const headGap = head.snappedTo === null ? Infinity : Math.abs(head.ms - startMs)
+  const tailGap = tail.snappedTo === null ? Infinity : Math.abs(tail.ms - startMs - durationMs)
+  if (headGap === Infinity && tailGap === Infinity) return { startMs, snappedTo: null }
+  return headGap <= tailGap ? { startMs: head.ms, snappedTo: head.snappedTo } : { startMs: tail.ms - durationMs, snappedTo: tail.snappedTo }
+}

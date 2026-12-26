@@ -1,0 +1,151 @@
+/** Word-by-word subtitles in five styles. Words are drawn as cached sprites, so a moving one costs one drawImage. */
+import type { CaptionWord, Captions } from '../doc'
+import { clamp, ease } from './anim'
+import type { Sources } from './sources'
+import { baselineIn, faceOf, paintLine, roundedRect, textCase, textWidth, applyFace, type Face, type Paint } from './text'
+
+const HOLD_MS = 250
+const GAP_MS = 700
+const POP_MS = 160
+
+export interface CaptionPage {
+  words: CaptionWord[]
+  startMs: number
+  /** Until when it stays on screen. */
+  endMs: number
+}
+
+/** Words shown together: at most `perView`, never across a sentence end or a pause. */
+export function captionPages(words: readonly CaptionWord[], perView: number): CaptionPage[] {
+  const sorted = [...words].filter((word) => word.text.trim()).sort((a, b) => a.startMs - b.startMs)
+  const groups: CaptionWord[][] = []
+  let group: CaptionWord[] = []
+  sorted.forEach((word, i) => {
+    group.push(word)
+    const next = sorted[i + 1]
+    if (group.length >= Math.max(1, perView) || /[.!?…]["')\]]?$/.test(word.text) || !next || next.startMs - word.endMs > GAP_MS) {
+      groups.push(group)
+      group = []
+    }
+  })
+  return groups.map((list, i) => ({
+    words: list,
+    startMs: list[0].startMs,
+    endMs: Math.min(groups[i + 1]?.[0].startMs ?? Infinity, Math.max(...list.map((word) => word.endMs)) + HOLD_MS),
+  }))
+}
+
+/** Dark or white, whichever reads on a `#rrggbb` fill. */
+function inkOn(fill: string): string {
+  const [r, g, b] = [1, 3, 5].map((at) => parseInt(fill.slice(at, at + 2), 16))
+  return 0.299 * r + 0.587 * g + 0.114 * b > 140 ? '#141414' : '#FFFFFF'
+}
+
+interface Sprite { face: Face; text: string; width: number; lineHeightPx: number; paint: Paint }
+
+/** Draws the cached word with its left edge at `x` and its line's top at `top`, scaled about its middle. */
+function drawWord(ctx: CanvasRenderingContext2D, sources: Sources, word: Sprite, x: number, top: number, scale: number) {
+  const res = word.paint.scale
+  const pad = Math.ceil(word.face.size * 0.6 + word.paint.stroke)
+  const scratch = sources.scratch(`word:${word.text}|${word.paint.color}`, (word.width + pad * 2) * res, (word.lineHeightPx + pad * 2) * res)
+  const tag = JSON.stringify([word.face, word.paint, sources.epoch])
+  if (scratch.tag !== tag) {
+    const s = scratch.ctx
+    s.save()
+    s.clearRect(0, 0, scratch.width, scratch.height)
+    s.scale(res, res)
+    applyFace(s, word.face)
+    paintLine(s, word.face, word.text, pad, baselineIn(pad, word.lineHeightPx, word.face.size), word.paint)
+    s.restore()
+    scratch.tag = tag
+  }
+  ctx.save()
+  ctx.translate(x + word.width / 2, top + word.lineHeightPx / 2)
+  ctx.scale(scale / res, scale / res)
+  ctx.drawImage(scratch.canvas, -(pad + word.width / 2) * res, -(pad + word.lineHeightPx / 2) * res)
+  ctx.restore()
+}
+
+export function drawCaptions(ctx: CanvasRenderingContext2D, captions: Captions, atMs: number, sources: Sources, W: number, H: number): void {
+  if (!captions.on) return
+  const page = captionPages(captions.words, captions.wordsPerView).find((entry) => atMs >= entry.startMs && atMs < entry.endMs)
+  if (!page) return
+
+  const { preset, style } = captions
+  const size = style.size * W
+  const face = faceOf(style, size, sources)
+  const lineHeightPx = size * style.lineHeight
+  const stroke = style.stroke ? { color: style.stroke.color, width: style.stroke.width * W } : preset === 'bold' ? { color: '#000000', width: size * 0.11 } : null
+  const casing = { uppercase: style.uppercase || preset === 'bold' }
+
+  ctx.save()
+  applyFace(ctx, face)
+  const space = textWidth(ctx, face, ' ')
+  const words = page.words.map((word) => {
+    const text = textCase(casing, word.text)
+    return { word, text, width: textWidth(ctx, face, text) }
+  })
+  ctx.restore()
+
+  const maxWidth = W * 0.86
+  const lines: { words: typeof words; width: number }[] = []
+  for (const item of words) {
+    const line = lines.at(-1)
+    if (line && line.width + space + item.width <= maxWidth) {
+      line.words.push(item)
+      line.width += space + item.width
+    } else {
+      lines.push({ words: [item], width: item.width })
+    }
+  }
+
+  const height = lines.length * lineHeightPx
+  const top = clamp(captions.y * H - height / 2, 0, Math.max(0, H - height))
+  const active = page.words.reduce((found, word, i) => (word.startMs <= atMs ? i : found), 0)
+
+  if (style.box) {
+    const widest = Math.max(...lines.map((line) => line.width))
+    ctx.save()
+    ctx.globalAlpha *= style.box.opacity
+    ctx.fillStyle = style.box.color
+    roundedRect(ctx, (W - widest) / 2 - size * 0.35, top - size * 0.18, widest + size * 0.7, height + size * 0.36, style.box.radius * W)
+    ctx.fill()
+    ctx.restore()
+  }
+
+  let index = 0
+  lines.forEach((line, row) => {
+    let x = (W - line.width) / 2
+    const lineTop = top + row * lineHeightPx
+    for (const item of line.words) {
+      const current = index === active
+      const spoken = item.word.startMs <= atMs
+      if (preset !== 'pop' || spoken) {
+        const boxed = preset === 'box' && current
+        if (boxed) {
+          ctx.save()
+          ctx.fillStyle = captions.highlight
+          roundedRect(ctx, x - size * 0.18, lineTop + (lineHeightPx - size * 1.32) / 2, item.width + size * 0.36, size * 1.32, size * 0.24)
+          ctx.fill()
+          ctx.restore()
+        }
+        let scale = 1
+        if (preset === 'bold' && current) scale = 1.08
+        if (preset === 'pop' && current) scale = 1 + 0.25 * (1 - ease('out', (atMs - item.word.startMs) / POP_MS))
+        const lit = current && (preset === 'karaoke' || preset === 'bold' || preset === 'pop')
+        // On its box a word needs no outline or shadow, only an ink that reads there.
+        const paint: Paint = {
+          color: boxed ? inkOn(captions.highlight) : lit ? captions.highlight : style.color,
+          stroke: boxed ? 0 : (stroke?.width ?? 0),
+          strokeColor: stroke?.color ?? '#000000',
+          shadow: !boxed && (style.shadow || preset === 'clean'),
+          italic: style.italic,
+          scale: 1.25,
+        }
+        drawWord(ctx, sources, { face, text: item.text, width: item.width, lineHeightPx, paint }, x, lineTop, scale)
+      }
+      x += item.width + space
+      index++
+    }
+  })
+}

@@ -1,0 +1,286 @@
+/**
+ * One frame of a project. The preview and the server render call this same function, so they look the same. It
+ * draws to the whole canvas of `ctx`, whatever its size: everything in the doc is a fraction of it.
+ */
+import type { Clip, Look, Media, Overlay, TextItem, VideoDoc } from '../doc'
+import { clamp, itemState, lerp } from './anim'
+import { drawCaptions } from './captions'
+import { motionSpanOf } from './edit'
+import { hasLook, lookFilter, paintLook, supportsFilter } from './look'
+import { resolveSources, type DrawSources, type Picture, type Sources } from './sources'
+import { baselineIn, faceOf, layoutBlock, paintLine, roundedRect, applyFace } from './text'
+import { activeClips, clipSpans, isVisible, sourceTimeMs, type ClipSpan } from './time'
+import { drawTransition } from './transitions'
+
+const MOTION_ZOOM = 0.15
+const PAN = 0.12
+
+const pictureOf = (sources: Sources, media: Media, localMs: number): Picture | null =>
+  media.kind === 'image' ? sources.picture(media.assetId, null)
+    : media.kind === 'video' ? sources.picture(media.assetId, sourceTimeMs(media, localMs))
+      : null
+
+/** A still picture with its filter applied once and kept; video frames are filtered as they are drawn. */
+function filtered(sources: Sources, media: Media, picture: Picture, look: Look, ctx: CanvasRenderingContext2D): { picture: Picture; filter: string } {
+  const filter = supportsFilter(ctx) ? lookFilter(look) : ''
+  if (!filter || media.kind !== 'image') return { picture, filter }
+  const fit = Math.min(1, 2160 / Math.max(picture.width, picture.height))
+  const scratch = sources.scratch(`look:${media.assetId}|${filter}`, picture.width * fit, picture.height * fit)
+  if (scratch.tag !== filter) {
+    scratch.ctx.save()
+    scratch.ctx.clearRect(0, 0, scratch.width, scratch.height)
+    scratch.ctx.filter = filter
+    scratch.ctx.drawImage(picture.image, 0, 0, scratch.width, scratch.height)
+    scratch.ctx.restore()
+    scratch.tag = filter
+  }
+  return { picture: { image: scratch.canvas, width: scratch.width, height: scratch.height }, filter: '' }
+}
+
+function place(ctx: CanvasRenderingContext2D, picture: Picture, x: number, y: number, width: number, height: number, filter: string) {
+  if (!filter) return ctx.drawImage(picture.image, x, y, width, height)
+  ctx.save()
+  ctx.filter = filter
+  ctx.drawImage(picture.image, x, y, width, height)
+  ctx.restore()
+}
+
+/**
+ * Where a cropped picture starts on one axis: the focus point as near the middle as covering allows. A pan moves
+ * it from `+travel/2` to `-travel/2` as `t` goes 0 to 1.
+ */
+function coverStart(frame: number, size: number, focus: number, travel: number, t: number): number {
+  if (size <= frame) return (frame - size) / 2
+  const centred = clamp(frame / 2 - focus * size, frame - size, 0)
+  if (!travel) return centred
+  const half = Math.min(Math.abs(travel), size - frame) / 2
+  return clamp(centred, frame - size + half, -half) + Math.sign(travel) * half * (1 - 2 * t)
+}
+
+/** The blurred copy behind a picture that is shown whole. For a still picture it is made once and then copied. */
+function drawBlurred(ctx: CanvasRenderingContext2D, sources: Sources, clip: Clip, picture: Picture, W: number, H: number) {
+  const still = clip.media.kind === 'image' ? `${clip.media.assetId}|${JSON.stringify(clip.look)}|${W}x${H}|${sources.epoch}` : ''
+  const whole = still ? sources.scratch(`blurred:${clip.id}`, W, H) : null
+  if (whole && whole.tag === still) {
+    ctx.drawImage(whole.canvas, 0, 0, W, H)
+    return
+  }
+  const small = sources.scratch('blur:small', W / 16, H / 16)
+  const scale = Math.max(small.width / picture.width, small.height / picture.height) * 1.1
+  const width = picture.width * scale
+  const height = picture.height * scale
+  small.ctx.save()
+  small.ctx.clearRect(0, 0, small.width, small.height)
+  if (supportsFilter(small.ctx)) small.ctx.filter = `blur(2px) ${lookFilter(clip.look)}`.trim()
+  small.ctx.drawImage(picture.image, (small.width - width) / 2, (small.height - height) / 2, width, height)
+  small.ctx.restore()
+  const mid = sources.scratch('blur:mid', W / 4, H / 4)
+  mid.ctx.drawImage(small.canvas, 0, 0, mid.width, mid.height)
+  const target = whole?.ctx ?? ctx
+  target.drawImage(mid.canvas, 0, 0, W, H)
+  target.save()
+  target.fillStyle = 'rgba(0,0,0,0.28)'
+  target.fillRect(0, 0, W, H)
+  target.restore()
+  if (whole) {
+    whole.tag = still
+    ctx.drawImage(whole.canvas, 0, 0, W, H)
+  }
+}
+
+function drawClip(ctx: CanvasRenderingContext2D, doc: VideoDoc, span: ClipSpan, atMs: number, sources: Sources, W: number, H: number) {
+  const { clip } = span
+  const localMs = clamp(atMs - span.startMs, 0, clip.durationMs)
+  ctx.fillStyle = doc.background
+  ctx.fillRect(0, 0, W, H)
+  if (clip.media.kind === 'color') {
+    ctx.fillStyle = clip.media.color
+    ctx.fillRect(0, 0, W, H)
+    return
+  }
+  const picture = pictureOf(sources, clip.media, localMs)
+  if (!picture) return
+
+  const { from, to } = motionSpanOf(clip)
+  const t = lerp(from, to, localMs / clip.durationMs)
+  const motion = clip.motion
+  const grow = motion === 'none' ? 1 : motion === 'zoomIn' ? 1 + MOTION_ZOOM * t : motion === 'zoomOut' ? 1 + MOTION_ZOOM * (1 - t) : 1 + MOTION_ZOOM
+  // +1 moves the picture left or up.
+  const panX = (motion === 'panLeft' ? 1 : motion === 'panRight' ? -1 : 0) * (clip.flipX ? -1 : 1)
+  const panY = motion === 'panUp' ? 1 : motion === 'panDown' ? -1 : 0
+  const cover = clip.fit === 'cover'
+  const scale = (cover ? Math.max : Math.min)(W / picture.width, H / picture.height) * clamp(clip.zoom, 0.2, 6) * grow
+  const width = picture.width * scale
+  const height = picture.height * scale
+  const x = cover ? coverStart(W, width, clip.focus.x, panX * W * PAN, t) : (W - width) / 2 + panX * W * (PAN / 3) * (1 - 2 * t)
+  const y = cover ? coverStart(H, height, clip.focus.y, panY * H * PAN, t) : (H - height) / 2 + panY * H * (PAN / 3) * (1 - 2 * t)
+
+  if (clip.fit === 'blur') drawBlurred(ctx, sources, clip, picture, W, H)
+  const ready = filtered(sources, clip.media, picture, clip.look, ctx)
+  ctx.save()
+  if (clip.flipX) {
+    ctx.translate(W, 0)
+    ctx.scale(-1, 1)
+  }
+  place(ctx, ready.picture, x, y, width, height, ready.filter)
+  if (hasLook(clip.look)) {
+    const left = Math.max(0, x)
+    const top = Math.max(0, y)
+    paintLook(ctx, clip.look, { x: left, y: top, width: Math.min(W, x + width) - left, height: Math.min(H, y + height) - top })
+  }
+  ctx.restore()
+}
+
+function drawOverlay(ctx: CanvasRenderingContext2D, item: Overlay, atMs: number, sources: Sources, W: number, H: number) {
+  const localMs = atMs - item.startMs
+  const state = itemState(item, localMs)
+  const width = item.width * W
+  const height = item.height * H
+  if (state.opacity <= 0 || state.scale <= 0 || width < 1 || height < 1) return
+  ctx.save()
+  ctx.globalAlpha *= clamp(state.opacity, 0, 1)
+  ctx.translate(state.x * W, state.y * H)
+  ctx.rotate((state.rotation * Math.PI) / 180)
+  ctx.scale(state.scale, state.scale)
+  if (state.reveal < 1) {
+    ctx.beginPath()
+    ctx.rect(-width / 2, -height / 2, width * state.reveal, height)
+    ctx.clip()
+  }
+  if (item.radius > 0) {
+    roundedRect(ctx, -width / 2, -height / 2, width, height, item.radius * W)
+    ctx.clip()
+  }
+  if (item.media.kind === 'color') {
+    ctx.fillStyle = item.media.color
+    ctx.fillRect(-width / 2, -height / 2, width, height)
+  } else {
+    const picture = pictureOf(sources, item.media, localMs)
+    if (picture) {
+      const scale = Math.max(width / picture.width, height / picture.height)
+      const pw = picture.width * scale
+      const ph = picture.height * scale
+      const boxed = pw > width + 0.5 || ph > height + 0.5
+      if (boxed) {
+        ctx.beginPath()
+        ctx.rect(-width / 2, -height / 2, width, height)
+        ctx.clip()
+      }
+      if (!hasLook(item.look)) {
+        ctx.drawImage(picture.image, -pw / 2, -ph / 2, pw, ph)
+      } else {
+        // Looked at on a canvas of its own, so a sticker's see-through parts stay see-through.
+        const own = sources.scratch(`overlay:${item.id}`, width, height)
+        const tag = item.media.kind === 'image' ? `${item.media.assetId}|${JSON.stringify(item.look)}|${sources.epoch}` : ''
+        if (!tag || own.tag !== tag) {
+          const s = own.ctx
+          const draw = () => s.drawImage(picture.image, (own.width - pw) / 2, (own.height - ph) / 2, pw, ph)
+          s.save()
+          s.clearRect(0, 0, own.width, own.height)
+          if (supportsFilter(s)) s.filter = lookFilter(item.look) || 'none'
+          draw()
+          if (supportsFilter(s)) s.filter = 'none'
+          paintLook(s, item.look, { x: 0, y: 0, width: own.width, height: own.height })
+          s.globalCompositeOperation = 'destination-in'
+          draw()
+          s.restore()
+          own.tag = tag
+        }
+        ctx.drawImage(own.canvas, -width / 2, -height / 2, width, height)
+      }
+    }
+  }
+  ctx.restore()
+}
+
+function drawText(ctx: CanvasRenderingContext2D, item: TextItem, atMs: number, sources: Sources, W: number, H: number) {
+  if (!item.text.trim()) return
+  const localMs = atMs - item.startMs
+  const state = itemState(item, localMs, Array.from(item.text).length)
+  if (state.opacity <= 0 || state.scale <= 0) return
+  const { style } = item
+  const size = style.size * W
+  const face = faceOf(style, size, sources)
+  const block = layoutBlock(ctx, face, style, item.text, item.width * W)
+  const stroke = style.stroke ? style.stroke.width * W : 0
+  const pad = Math.ceil(size * 0.7 + stroke)
+  // Drawn large enough for its biggest keyframe, so a zoomed title stays sharp.
+  const res = clamp(Math.max(item.transform.scale, ...item.keyframes.map((frame) => frame.scale ?? 1)), 1, 2)
+  const total = block.lines.reduce((sum, line) => sum + Array.from(line.text).length, 0)
+  const shown = state.reveal >= 1 ? total : Math.floor(state.reveal * total)
+  const scratch = sources.scratch(`text:${item.id}`, (block.width + pad * 2) * res, (block.height + pad * 2) * res)
+  const tag = JSON.stringify([item.text, item.width, style, face.font, W, H, shown, res, sources.epoch])
+  if (scratch.tag !== tag) {
+    const s = scratch.ctx
+    s.save()
+    s.clearRect(0, 0, scratch.width, scratch.height)
+    s.scale(res, res)
+    s.translate(pad, pad)
+    const filled = block.lines.filter((line) => line.width > 0)
+    if (style.box && filled.length) {
+      const left = Math.min(...filled.map((line) => line.x))
+      const right = Math.max(...filled.map((line) => line.x + line.width))
+      s.save()
+      s.globalAlpha = style.box.opacity
+      s.fillStyle = style.box.color
+      roundedRect(s, left - size * 0.35, -size * 0.18, right - left + size * 0.7, block.height + size * 0.36, style.box.radius * W)
+      s.fill()
+      s.restore()
+    }
+    applyFace(s, face)
+    let left = shown
+    block.lines.forEach((line, i) => {
+      const chars = Array.from(line.text)
+      const part = chars.slice(0, Math.max(0, left)).join('')
+      left -= chars.length
+      if (!part) return
+      paintLine(s, face, part, line.x, baselineIn(i * block.lineHeightPx, block.lineHeightPx, size), {
+        color: style.color,
+        stroke,
+        strokeColor: style.stroke?.color ?? '#000000',
+        shadow: style.shadow,
+        italic: style.italic,
+        scale: res,
+      })
+    })
+    s.restore()
+    scratch.tag = tag
+  }
+  ctx.save()
+  ctx.globalAlpha *= clamp(state.opacity, 0, 1)
+  ctx.translate(state.x * W, state.y * H)
+  ctx.rotate((state.rotation * Math.PI) / 180)
+  ctx.scale(state.scale / res, state.scale / res)
+  ctx.drawImage(scratch.canvas, -(pad + block.width / 2) * res, -(pad + block.height / 2) * res)
+  ctx.restore()
+}
+
+export function drawFrame(ctx: CanvasRenderingContext2D, doc: VideoDoc, atMs: number, given: DrawSources): void {
+  const sources = resolveSources(ctx, given)
+  const W = ctx.canvas.width
+  const H = ctx.canvas.height
+  ctx.save()
+  ctx.setTransform(1, 0, 0, 1, 0, 0)
+  ctx.globalAlpha = 1
+  ctx.globalCompositeOperation = 'source-over'
+  ctx.imageSmoothingEnabled = true
+  ctx.imageSmoothingQuality = 'low'
+  ctx.fillStyle = doc.background
+  ctx.fillRect(0, 0, W, H)
+
+  const active = activeClips(clipSpans(doc), atMs)
+  if (active?.previous) {
+    const from = sources.scratch('layer:from', W, H)
+    const to = sources.scratch('layer:to', W, H)
+    drawClip(from.ctx, doc, active.previous, atMs, sources, W, H)
+    drawClip(to.ctx, doc, active.current, atMs, sources, W, H)
+    drawTransition(ctx, active.current.clip.transition.kind, active.progress, from, to, sources, atMs, W, H)
+  } else if (active) {
+    drawClip(ctx, doc, active.current, atMs, sources, W, H)
+  }
+
+  for (const overlay of doc.overlays) if (isVisible(overlay, atMs)) drawOverlay(ctx, overlay, atMs, sources, W, H)
+  for (const item of doc.texts) if (isVisible(item, atMs)) drawText(ctx, item, atMs, sources, W, H)
+  drawCaptions(ctx, doc.captions, atMs, sources, W, H)
+  ctx.restore()
+}
