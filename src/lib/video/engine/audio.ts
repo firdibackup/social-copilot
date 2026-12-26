@@ -1,11 +1,13 @@
 /**
  * What plays when and how loud. Pure, so the preview (WebAudio) and the render mix use the same fades and the same
- * ducking. The render also sets the overall loudness; the preview does not.
+ * ducking. The overall loudness is set afterwards, by each side its own way (see `./loudness`).
  */
 import type { VideoDoc } from '../doc'
 import { clamp, lerp } from './anim'
 import { clipSpans, projectDurationMs } from './time'
 
+/** FFmpeg puts a mono file on both speakers 3 dB down; the preview does the same. */
+export const MONO_LEVEL = Math.SQRT1_2
 export const DUCK_GAIN = 0.22
 export const DUCK_ATTACK_MS = 200
 export const DUCK_RELEASE_MS = 450
@@ -110,4 +112,28 @@ export function gainCurve(segment: AudioSegment, speech: readonly Span[], stepMs
     }
   }
   return [...times].sort((a, b) => a - b).map((atMs) => ({ atMs, gain: gainAt(segment, speech, atMs) }))
+}
+
+/**
+ * Adds one segment to an interleaved stereo mix. `source` is interleaved stereo starting where the segment starts,
+ * already at the segment's speed. Returns false when none of it falls inside the mix.
+ */
+export function addSegment(mix: Float32Array, source: Float32Array, segment: AudioSegment, speech: readonly Span[], sampleRate: number): boolean {
+  const offset = Math.round((segment.startMs * sampleRate) / 1000)
+  const length = Math.min(source.length / 2, mix.length / 2 - offset)
+  // The gain is worked out every millisecond and followed in between.
+  const block = sampleRate / 1000
+  let from = gainAt(segment, speech, segment.startMs)
+  for (let start = 0; start < length; start += block) {
+    const to = gainAt(segment, speech, Math.min(segment.startMs + segment.durationMs, segment.startMs + (start + block) / block))
+    const end = Math.min(start + block, length)
+    for (let i = start; i < end; i++) {
+      const gain = from + ((to - from) * (i - start)) / block
+      const at = (offset + i) * 2
+      mix[at] += source[i * 2] * gain
+      mix[at + 1] += source[i * 2 + 1] * gain
+    }
+    from = to
+  }
+  return length > 0
 }

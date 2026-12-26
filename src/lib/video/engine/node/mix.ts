@@ -3,13 +3,12 @@ import { rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { VideoDoc } from '../../doc'
 import type { RenderFile } from '../../render'
-import { audioSegments, gainAt, speechSpans, type AudioSegment } from '../audio'
+import { addSegment, audioSegments, speechSpans, type AudioSegment } from '../audio'
+import { SAMPLE_RATE, TARGET_LUFS, TARGET_PEAK } from '../loudness'
 import { projectDurationMs } from '../time'
 import { ffmpeg, input, output, type RunOptions } from './media'
 
-export const SAMPLE_RATE = 48_000
-export const TARGET_LUFS = -14
-export const TARGET_PEAK = -1.5
+export { SAMPLE_RATE, TARGET_LUFS, TARGET_PEAK }
 
 /** atempo keeps the pitch; one instance goes no lower than half speed. */
 function tempo(speed: number): string[] {
@@ -60,23 +59,7 @@ export async function mixSamples(doc: VideoDoc, files: Readonly<Record<string, R
     // A file that is gone, or a video without a sound track, is simply quiet.
     if (!file || !file.hasAudio) continue
     const source = await decode(file.path, segment, options)
-    const offset = Math.round((segment.startMs * SAMPLE_RATE) / 1000)
-    const length = Math.min(source.length / 2, total - offset)
-    // The gain is worked out every millisecond and followed in between.
-    const block = SAMPLE_RATE / 1000
-    let from = gainAt(segment, speech, segment.startMs)
-    for (let start = 0; start < length; start += block) {
-      const to = gainAt(segment, speech, Math.min(segment.startMs + segment.durationMs, segment.startMs + (start + block) / block))
-      const end = Math.min(start + block, length)
-      for (let i = start; i < end; i++) {
-        const gain = from + ((to - from) * (i - start)) / block
-        const at = (offset + i) * 2
-        samples[at] += source[i * 2] * gain
-        samples[at + 1] += source[i * 2 + 1] * gain
-      }
-      from = to
-    }
-    if (length > 0) sounding = true
+    if (addSegment(samples, source, segment, speech, SAMPLE_RATE)) sounding = true
   }
   return { samples, sounding }
 }
