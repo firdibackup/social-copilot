@@ -61,6 +61,8 @@ export interface Clip {
   zoom: number
   flipX: boolean
   motion: Motion
+  /** The part of the camera motion this clip plays, 0..1. Set when a clip is split, so its halves move on as one. */
+  motionSpan?: { from: number; to: number }
   look: Look
   /** Into this clip from the one before; ignored on the first clip. */
   transition: { kind: Transition; durationMs: number }

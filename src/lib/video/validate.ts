@@ -133,6 +133,8 @@ function clip(value: unknown, path: string): Clip {
   const row = fields(value, path)
   const focus = fields(row.focus, `${path}.focus`)
   const transition = fields(row.transition, `${path}.transition`)
+  const span = row.motionSpan == null ? null : fields(row.motionSpan, `${path}.motionSpan`)
+  const from = span && number(span.from, 0, 1, `${path}.motionSpan.from`)
   return {
     id: itemId(row.id, `${path}.id`),
     media: media(row.media, `${path}.media`),
@@ -142,6 +144,7 @@ function clip(value: unknown, path: string): Clip {
     zoom: number(row.zoom, 0.1, 10, `${path}.zoom`),
     flipX: row.flipX === true,
     motion: oneOf(row.motion, MOTIONS, `${path}.motion`),
+    ...(span && from !== null ? { motionSpan: { from, to: number(span.to, from, 1, `${path}.motionSpan.to`) } } : {}),
     look: look(row.look, `${path}.look`),
     transition: {
       kind: oneOf(transition.kind, TRANSITIONS, `${path}.transition.kind`),

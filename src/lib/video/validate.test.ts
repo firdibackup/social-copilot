@@ -16,6 +16,7 @@ describe('parseVideoDoc', () => {
       texts: [newText('Halo', 0)],
       audio: [newAudio('music', ID, 0, 5000)],
     })
+    full.clips[1].motionSpan = { from: 0.25, to: 1 }
     expect(through(full)).toEqual(full)
   })
 

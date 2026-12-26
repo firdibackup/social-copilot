@@ -1,0 +1,113 @@
+import 'server-only'
+import type { AccountScope } from '../auth'
+import { describeError } from '../errors'
+import { db, unwrap } from '../supabase'
+import type { VideoDoc } from './doc'
+import { answered, VideoError } from './error'
+import { projectJobs } from './jobs'
+import { videoMediaByIds } from './media'
+import type { ReelScene, VideoProjectDetail, VideoProjectSummary, VideoRender } from './options'
+import { removeVideoFiles, signVideoPaths } from './storage'
+import { docAssetIds, docDurationMs } from './timeline'
+import { parseVideoDoc } from './validate'
+
+/** What a render leaves on its project. */
+export interface StoredRender { path: string; coverPath: string; durationMs: number; width: number; height: number; bytes: number; revision: number }
+export interface ProjectSource { trendId: string; title: string; url: string; source: string }
+
+interface ProjectRow {
+  id: string
+  title: string
+  doc: unknown
+  revision: number
+  source: ProjectSource | null
+  script: ReelScene[] | null
+  caption: string
+  render: StoredRender | null
+  rendered_at: string | null
+  updated_at: string
+}
+const COLUMNS = 'id, title, doc, revision, source, script, caption, render, rendered_at, updated_at'
+const TITLE_MAX = 120
+export const cleanTitle = (title: string) => title.replace(/\s+/g, ' ').trim().slice(0, TITLE_MAX)
+
+const owned = ({ userId, accountId }: AccountScope) => db().from('video_projects').select(COLUMNS).eq('user_id', userId).eq('account_id', accountId)
+
+/** The cover of the last render, else the picture of the first clip. */
+export async function listVideoProjects(scope: AccountScope): Promise<VideoProjectSummary[]> {
+  const rows = unwrap(await owned(scope).order('updated_at', { ascending: false }).limit(200)) as ProjectRow[]
+  const docs = rows.map((row) => parseVideoDoc(row.doc))
+  const first = docs.map((doc) => doc.clips.flatMap(({ media }) => media.kind === 'color' ? [] : [media.assetId])[0])
+  const [covers, media, jobs] = await Promise.all([
+    signVideoPaths(rows.map((row) => row.render?.coverPath)),
+    videoMediaByIds(scope.userId, [...new Set(first.filter((id, index): id is string => Boolean(id) && !rows[index].render))]),
+    projectJobs(scope.userId, rows.map((row) => row.id)),
+  ])
+  const posters = new Map(media.map((item) => [item.id, item.posterUrl ?? (item.kind === 'image' ? item.url : null)]))
+  return rows.map((row, index) => ({
+    id: row.id, title: row.title, ratio: docs[index].ratio, durationMs: docDurationMs(docs[index]),
+    coverUrl: covers.get(row.render?.coverPath ?? '') ?? posters.get(first[index] ?? '') ?? null, updatedAt: row.updated_at,
+    // Newest first; a job that finished has nothing left to say in the list.
+    job: jobs.filter((job) => job.projectId === row.id && job.status !== 'ready' && job.status !== 'cancelled')
+      .toSorted((a, b) => b.createdAt.localeCompare(a.createdAt))[0] ?? null,
+  }))
+}
+
+export async function loadVideoProject(scope: AccountScope, id: string): Promise<ProjectRow & { doc: VideoDoc }> {
+  const row = unwrap(await owned(scope).eq('id', id).maybeSingle()) as ProjectRow | null
+  if (!row) throw new VideoError('project_missing')
+  return { ...row, doc: parseVideoDoc(row.doc) }
+}
+
+async function toRender(row: ProjectRow): Promise<VideoRender | null> {
+  if (!row.render) return null
+  const { path, coverPath, ...facts } = row.render
+  const urls = await signVideoPaths([path, coverPath])
+  const url = urls.get(path)
+  return url ? { ...facts, url, coverUrl: urls.get(coverPath) ?? '', renderedAt: row.rendered_at ?? row.updated_at } : null
+}
+
+export async function getVideoProject(scope: AccountScope, id: string): Promise<VideoProjectDetail> {
+  const row = await loadVideoProject(scope, id)
+  const [media, jobs, render] = await Promise.all([videoMediaByIds(scope.userId, docAssetIds(row.doc)), projectJobs(scope.userId, [id]), toRender(row)])
+  return {
+    id, title: row.title, doc: row.doc, revision: row.revision, caption: row.caption, script: row.script ?? [],
+    source: row.source && { title: row.source.title, url: row.source.url, source: row.source.source }, render, jobs, media,
+  }
+}
+
+export async function createVideoProject({ userId, accountId }: AccountScope, project: { title: string; doc: VideoDoc; source?: ProjectSource | null; script?: ReelScene[] | null; caption?: string }): Promise<string> {
+  return answered(await db().rpc('create_video_project', {
+    p_user_id: userId, p_account_id: accountId, p_title: cleanTitle(project.title) || 'Video', p_doc: project.doc, p_media: docAssetIds(project.doc),
+    p_source: project.source ?? null, p_script: project.script ?? null, p_caption: project.caption ?? '',
+  })) as string
+}
+
+/** The new revision, or null when another tab saved since `revision`: nothing is written then. */
+export async function saveVideoProject({ userId, accountId }: AccountScope, id: string, revision: number, doc: VideoDoc): Promise<number | null> {
+  return answered(await db().rpc('save_video_project', {
+    p_user_id: userId, p_account_id: accountId, p_id: id, p_revision: revision, p_doc: doc, p_media: docAssetIds(doc),
+  })) as number | null
+}
+
+/** Title, caption and script lie beside the document and don't take part in its revision. */
+export async function updateVideoProject({ userId, accountId }: AccountScope, id: string, values: { title?: string; caption?: string; script?: ReelScene[] }): Promise<void> {
+  const rows = unwrap(await db().from('video_projects').update({ ...values, updated_at: new Date().toISOString() })
+    .eq('id', id).eq('user_id', userId).eq('account_id', accountId).select('id')) as unknown[]
+  if (!rows.length) throw new VideoError('project_missing')
+}
+
+export async function copyVideoProject(scope: AccountScope, id: string, title: string): Promise<string> {
+  const { doc, source, script, caption } = await loadVideoProject(scope, id)
+  return createVideoProject(scope, { title, doc, source, script, caption })
+}
+
+/** The project and its render. Its other files stay: the owner's uploads in the library, the rest until the sweep. */
+export async function deleteVideoProject(scope: AccountScope, id: string): Promise<void> {
+  const { render } = await loadVideoProject(scope, id)
+  // The sweep takes a file that a post still has to publish, once that post is gone.
+  const posts = render ? unwrap(await db().from('post_videos').select('post_id').eq('storage_path', render.path).limit(1)) as unknown[] : []
+  unwrap(await db().from('video_projects').delete().eq('id', id).eq('user_id', scope.userId).eq('account_id', scope.accountId).select('id'))
+  await removeVideoFiles([posts.length ? null : render?.path, render?.coverPath])
+    .catch((error: unknown) => console.error('[video] render gagal dihapus, dibersihkan nanti:', describeError(error)))
+}
