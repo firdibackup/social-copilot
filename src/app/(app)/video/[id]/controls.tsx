@@ -84,6 +84,30 @@ export function Color({ label, value, onChange }: { label: string; value: string
   )
 }
 
+/** One of a few, as small pills. */
+export function Chips<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: readonly (readonly [T, string])[]; onChange: (value: T) => void }) {
+  return (
+    <div role="group" aria-label={label} className="flex flex-wrap gap-1.5">
+      {options.map(([key, text]) => (
+        <button key={key} type="button" aria-pressed={value === key} onClick={() => onChange(key)}
+          className={cx('h-8 rounded-full border px-3 text-xs font-medium', FOCUS, value === key ? 'border-ink bg-ink text-white' : 'border-hairline text-ink-muted hover:text-ink')}>{text}</button>
+      ))}
+    </div>
+  )
+}
+
+const NOTE = { bad: 'bg-red-50 text-red-800', warn: 'bg-amber-50 text-amber-900', info: 'bg-zinc-100 text-ink' }
+/** What the owner has to know or do here; `children` are its buttons. */
+export function Note({ tone = 'info', icon: Icon, title, text, children }: { tone?: keyof typeof NOTE; icon?: IconType; title: string; text?: string; children?: ReactNode }) {
+  return (
+    <div role={tone === 'bad' ? 'alert' : 'status'} className={cx('rounded-xl p-3 text-sm', NOTE[tone])}>
+      <p className="flex items-center gap-2 font-semibold">{Icon && <Icon size={16} className="shrink-0" aria-hidden="true" />}{title}</p>
+      {text && <p className="mt-1 text-[13px]">{text}</p>}
+      {children && <div className="mt-2.5 flex flex-wrap gap-2">{children}</div>}
+    </div>
+  )
+}
+
 export const Group = ({ title, children }: { title: string; children: ReactNode }) => (
   <section className="space-y-3 border-b border-hairline px-4 py-4 last:border-0"><h3 className="text-[13px] font-semibold text-ink">{title}</h3>{children}</section>
 )

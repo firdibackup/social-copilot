@@ -125,7 +125,8 @@ export function buildReelPickMessages(story: BoostStory, scenes: readonly { voic
     '- adegan: untuk tiap adegan, urut, paling banyak 3 nomor dari yang paling cocok. [] kalau tidak ada yang cocok.',
     '- Kalau sama cocoknya, dahulukan video. Satu nomor hanya untuk satu adegan.',
     '- Foto berita hanya kalau tajam, tanpa tulisan atau tempelan besar, dan bukan kolase; tempat terbaiknya adegan 1 atau 2.',
-    `Format: {"adegan": [[3, 7], [], [12]]} dengan tepat ${scenes.length} daftar.`,
+    `- umum: sampai ${scenes.length} nomor lain yang menunjukkan jenis tempat atau benda yang sama dengan pokok beritanya walau bukan yang persis (misalnya kebun teh lain untuk berita kebun teh). Dipakai sebagai ilustrasi netral di adegan yang kosong, dengan tulisan "Ilustrasi". Tolakan di atas tetap berlaku; gambar yang tak ada hubungannya jangan.`,
+    `Format: {"adegan": [[3, 7], [], [12]], "umum": [5, 9]} dengan tepat ${scenes.length} daftar.`,
   ].join('\n')
   return [{ role: 'system', content: DIRECTOR }, { role: 'user', content: [{ type: 'text', text: prompt }, { type: 'image_url', image_url: { url: sheet } }] }]
 }

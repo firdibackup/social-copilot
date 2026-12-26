@@ -36,20 +36,25 @@ const FILM_BYTES = 80 * 1024 * 1024
 export interface NewsPhoto { bytes: Buffer; label: string; pageUrl: string }
 interface Candidate extends PickCandidate { hit: MediaHit | null; thumb: Buffer }
 
-/** Per scene, the numbers it named, best first (0-based). A number serves one scene only. */
-export function parseReelPicks(content: string, scenes: number, count: number): number[][] {
+export interface ReelPicks {
+  /** Per scene, best first. */
+  scenes: number[][]
+  /** The same kind of place or thing, though not the very one: an empty scene may show it as an illustration. */
+  general: number[]
+}
+
+/** The numbers it named (0-based). A number serves one place only. */
+export function parseReelPicks(content: string, scenes: number, count: number): ReelPicks {
   const answer = readJson(content)
   const listed: unknown[] = Array.isArray(answer?.adegan) ? answer.adegan : []
   if (!answer) throw new AiOutputError(snippetOf(content))
   const taken = new Set<number>()
-  return Array.from({ length: scenes }, (_, scene) => {
-    const row: unknown[] = Array.isArray(listed[scene]) ? listed[scene] : []
-    return row.map(Number).filter((value) => {
-      if (!Number.isInteger(value) || value < 1 || value > count || taken.has(value)) return false
-      taken.add(value)
-      return true
-    }).slice(0, 3).map((value) => value - 1)
-  })
+  const read = (row: unknown, max: number) => (Array.isArray(row) ? row : []).map(Number).filter((value) => {
+    if (!Number.isInteger(value) || value < 1 || value > count || taken.has(value)) return false
+    taken.add(value)
+    return true
+  }).slice(0, max).map((value) => value - 1)
+  return { scenes: Array.from({ length: scenes }, (_, scene) => read(listed[scene], 3)), general: read(answer.umum, scenes) }
 }
 
 /** Free videos and photos for every scene, a scene's own searches in turn. A source that is down leaves scenes to the next choice. */
@@ -101,8 +106,8 @@ async function findCandidates(
 }
 
 /**
- * What every scene shows, in the owner's order of trust: the story's own photo, free video and photos, a few AI
- * pictures, and pictures of the reel once more, cropped another way. Text cards only where the script wants one. One
+ * What every scene shows, in the owner's order of trust: the story's own photo, free video and photos of it, then of
+ * the same kind of thing (credited as an illustration), a few AI pictures, and pictures of the reel once more, cropped another way. Text cards only where the script wants one. One
  * picture that fails never costs the reel.
  */
 export async function findReelVisuals(
@@ -116,7 +121,8 @@ export async function findReelVisuals(
     ...found.map(({ hit, thumb }) => ({ title: hit.title, kind: hit.kind, news: false, hit, thumb })),
   ]
   onProgress(0.35)
-  let picks: number[][] = scenes.map(() => [])
+  const none = (): ReelPicks => ({ scenes: scenes.map(() => []), general: [] })
+  let picks = none()
   if (shown.length) {
     const sheet = await contactSheet(shown.map((item) => item.thumb))
     picks = await runLogged(scope.userId, 'content_slide', { purpose: 'reel_visual', projectId: job.project_id }, async () =>
@@ -125,7 +131,7 @@ export async function findReelVisuals(
       signal.throwIfAborted()
       // Unchecked pictures could show the wrong thing, so then the AI pictures and cards carry the reel.
       console.error('[video] pemilihan gambar gagal:', describeError(error))
-      return scenes.map(() => [])
+      return none()
     })
   }
   onProgress(0.45)
@@ -136,7 +142,7 @@ export async function findReelVisuals(
     await createVideoAsset(scope, { ...asset, kind: file.kind, file }, id)
     return { assetId: id, kind: file.kind === 'video' ? 'video' : 'image', durationMs: file.duration_ms, whole, focus, credit: asset.credit ?? '', sourceUrl: asset.sourceUrl ?? '' }
   }
-  const make = async (candidate: Candidate): Promise<ReelVisual> => {
+  const make = async (candidate: Candidate, general = false): Promise<ReelVisual> => {
     const id = randomUUID()
     if (!candidate.hit) {
       const path = join(dir, id)
@@ -144,8 +150,9 @@ export async function findReelVisuals(
       return store(path, id, { origin: 'boost', title: story.title, credit: photo!.label, sourceUrl: photo!.pageUrl }, 'image', true)
     }
     const { hit } = candidate
+    // A found picture is never from the event itself; on a fire or an accident it has to say so.
     const path = await fetchHit(hit, dir, signal, id, hit.kind === 'video' ? FILM_BYTES : undefined)
-    return store(path, id, { origin: hit.provider, title: hit.title, license: hit.license, credit: hitCredit(hit), sourceUrl: hit.pageUrl }, hit.kind)
+    return store(path, id, { origin: hit.provider, title: hit.title, license: hit.license, credit: `${general || sensitive ? 'Ilustrasi. ' : ''}${hitCredit(hit)}`, sourceUrl: hit.pageUrl }, hit.kind)
   }
 
   const attempt = (made: Promise<ReelVisual>, what: string): Promise<ReelVisual | null> => made.catch((error: unknown) => {
@@ -173,7 +180,7 @@ export async function findReelVisuals(
   for (const [scene, span] of spansMs.entries()) {
     const mine = visuals[scene]
     const wanted = span > 5200 ? 2 : 1
-    for (const index of cards[scene] ? [] : picks[scene]) {
+    for (const index of cards[scene] ? [] : picks.scenes[scene]) {
       if (mine.length >= wanted) break
       const made = await attempt(make(shown[index]), 'satu gambar')
       if (made && !shown[index].hit) photoId = made.assetId
@@ -198,9 +205,14 @@ export async function findReelVisuals(
       visuals[first].push(made)
     }
   }
+  const general = picks.general.map((index) => shown[index]).filter((candidate) => candidate.hit)
   for (const [done, scene] of empty.entries()) {
     const wish = scenes[scene].picture === 'gambar_ai'
     if (wish && promised) promised--
+    while (!wish && !visuals[scene].length && general.length) {
+      const made = await attempt(make(general.shift()!, true), 'satu gambar umum')
+      if (made && (made.kind === 'image' || fillSpeed(made.durationMs, spansMs[scene] + 500) !== null)) visuals[scene].push(made)
+    }
     let failed = false
     while (!visuals[scene].length) {
       const next = nextFill(visuals, scene, spansMs[scene] + 500, { photoId, drawFirst: wish, mayDraw: !sensitive && !failed && drawn + promised < AI_IMAGES_MAX })
