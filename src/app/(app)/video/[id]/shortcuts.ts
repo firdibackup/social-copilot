@@ -1,16 +1,31 @@
 'use client'
 
 import { useEffect, useRef } from 'react'
-import { VIDEO_FPS } from '@/lib/video/doc'
+import { FRAME_MS } from '@/lib/video/engine/arrange'
 import type { Editor } from './editor-context'
 
-/** The keys of the editor. Named as in KeyboardEvent.key, with "mod+" for Ctrl or ⌘. */
-export function shortcuts({ toggle, actions, undo, redo, seek, playhead, total }: Editor): Record<string, () => void> {
+/**
+ * The keys that play and travel. Named as in KeyboardEvent.key, with "mod+" for Ctrl or ⌘, "alt+" and "shift+".
+ * The keys that change things are the timeline's, which can also say why nothing happened.
+ */
+export function shortcuts({ toggle, undo, redo, seek, playhead, total }: Editor): Record<string, () => void> {
+  const end = Math.max(0, total - FRAME_MS)
+  const step = (ms: number) => () => seek(Math.max(0, Math.min(end, playhead.get() + ms)))
   return {
-    ' ': toggle, Delete: actions.remove, Backspace: actions.remove, s: actions.split, 'mod+d': actions.copy,
-    'mod+z': undo, 'mod+shift+z': redo, 'mod+y': redo,
-    ArrowLeft: () => seek(Math.max(0, playhead.get() - 1000 / VIDEO_FPS)), ArrowRight: () => seek(Math.min(total, playhead.get() + 1000 / VIDEO_FPS)),
+    ' ': toggle, 'mod+z': undo, 'mod+shift+z': redo, 'mod+y': redo,
+    ArrowLeft: step(-FRAME_MS), ArrowRight: step(FRAME_MS), 'shift+ArrowLeft': step(-1000), 'shift+ArrowRight': step(1000),
+    Home: () => seek(0), End: () => seek(end),
   }
+}
+
+function keyName(event: KeyboardEvent): string {
+  const mod = event.metaKey || event.ctrlKey
+  // Shift with a digit types a different sign on every layout; the key itself is what counts.
+  if (!mod && event.shiftKey && event.code === 'Digit1') return 'shift+1'
+  const key = event.key.length === 1 ? event.key.toLowerCase() : event.key
+  if (mod) return event.altKey ? '' : key === '+' || key === '=' ? 'mod+=' : `mod+${event.shiftKey ? 'shift+' : ''}${key}`
+  if (event.altKey) return `alt+${key}`
+  return event.shiftKey && key.length > 1 ? `shift+${key}` : key
 }
 
 /** Keys work unless something is being typed or a control needs the key itself. */
@@ -21,11 +36,9 @@ export function useShortcuts(keys: Record<string, () => void>, on: boolean) {
     if (!on) return
     const press = (event: KeyboardEvent) => {
       const target = event.target instanceof Element ? event.target : null
-      if (event.defaultPrevented || event.altKey || target?.closest('input, textarea, select, [contenteditable="true"], dialog, [role="dialog"], [role="listbox"]')) return
+      if (event.defaultPrevented || target?.closest('input, textarea, select, [contenteditable="true"], dialog, [role="dialog"], [role="menu"], [role="listbox"]')) return
       if (event.key === ' ' && target?.closest('button:not([data-item]), a')) return
-      const mod = event.metaKey || event.ctrlKey
-      const key = event.key.length === 1 ? event.key.toLowerCase() : event.key
-      const action = now.current[`${mod ? 'mod+' : ''}${mod && event.shiftKey ? 'shift+' : ''}${key}`]
+      const action = now.current[keyName(event)]
       if (!action) return
       event.preventDefault()
       action()

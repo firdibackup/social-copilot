@@ -1,8 +1,8 @@
 'use client'
 
 import { useTranslations } from 'next-intl'
-import { newText } from '@/lib/video/defaults'
-import { TEXT_PRESETS, textFromPreset } from '@/lib/video/presets'
+import { TEXT_PRESETS } from '@/lib/video/presets'
+import { addText } from './add-text'
 import { cx, FOCUS, Group } from './controls'
 import { useEditor } from './editor-context'
 
@@ -17,12 +17,7 @@ export function TextPanel() {
           const { style } = preset
           return (
             <button key={preset.id} type="button" className={cx('overflow-hidden rounded-lg border border-hairline text-left hover:border-zinc-400', FOCUS)}
-              onClick={() => {
-                const { y, ...look } = textFromPreset(preset)
-                const item = newText(preset.sample, Math.round(playhead.get()), undefined, { ...look, transform: { x: 0.5, y, scale: 1, rotation: 0, opacity: 1 } })
-                edit((doc) => ({ ...doc, texts: [...doc.texts, item] }))
-                select(item.id)
-              }}>
+              onClick={() => addText({ playhead, edit, select }, preset)}>
               <span aria-hidden="true" className="flex h-16 items-center justify-center bg-zinc-800 px-2 text-center text-base leading-tight"
                 style={{ color: style.color, fontWeight: style.weight, textTransform: style.uppercase ? 'uppercase' : undefined }}>
                 <span className="rounded px-1" style={{ backgroundColor: style.box?.color }}>{preset.sample}</span>

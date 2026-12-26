@@ -10,7 +10,7 @@ import { TRANSITION_PACKS } from '@/lib/video/presets'
 import { ANIMS, DOC_LIMITS, FILTERS, MOTIONS, TRANSITIONS } from '@/lib/video/validate'
 import { Color, cx, FIELD, Group, percent, Seconds, SECONDARY, Segmented, Select, Slider, Switch } from './controls'
 import { useEditor, type Editor } from './editor-context'
-import { sourceLength } from './timeline-view'
+import { sourceLength } from './source-length'
 import type { Edit } from './use-project'
 
 type T = ReturnType<typeof useTranslations<'video'>>
