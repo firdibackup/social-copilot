@@ -19,7 +19,7 @@ export const providerReady: Record<Provider, () => boolean> = {
 
 /** The only hosts a result's file is fetched from, whatever address the browser sends back. */
 const FILE_HOSTS: Record<Provider, readonly string[]> = {
-  commons: ['upload.wikimedia.org'],
+  commons: ['upload.wikimedia.org', 'thumb.wikimedia.org'],
   pexels: ['images.pexels.com', 'videos.pexels.com', 'player.vimeo.com'],
   pixabay: ['pixabay.com', 'cdn.pixabay.com'],
 }

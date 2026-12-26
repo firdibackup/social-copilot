@@ -26,6 +26,8 @@ const AI_IMAGES_MAX = 2
 const SHEET_MAX = 24
 const PER_SCENE = 4
 const DOWNLOADS = 6
+/** A slow Commons leaves the later scenes to the next choice instead of holding up the reel. */
+const SEARCH_MS = 75_000
 /** Film for one scene is cut from the start of the file; a longer or heavier one isn't worth the wait. */
 const FILM_MS = 20_000
 const FILM_BYTES = 80 * 1024 * 1024
@@ -50,13 +52,16 @@ export function parseReelPicks(content: string, scenes: number, count: number): 
 }
 
 /** Free videos and photos for every scene, a scene's own searches in turn. A source that is down leaves scenes to the next choice. */
-async function findCandidates(scenes: readonly ReelScene[], room: number, signal: AbortSignal): Promise<{ hit: MediaHit; thumb: Buffer }[]> {
+async function findCandidates(
+  scenes: readonly ReelScene[], room: number, signal: AbortSignal, onProgress: (fraction: number) => void,
+): Promise<{ hit: MediaHit; thumb: Buffer }[]> {
   const seen = new Set<string>()
   const answers = new Map<string, MediaHit[]>()
   const search = async (query: string, kind: 'image' | 'video') => {
     const key = `${kind}:${query.toLowerCase()}`
     const known = answers.get(key)
     if (known) return known
+    if (Date.now() > until) return []
     const found = await searchMedia(query, kind, 6, signal).catch((error: unknown) => {
       signal.throwIfAborted()
       if (error instanceof VideoError) return []
@@ -65,6 +70,7 @@ async function findCandidates(scenes: readonly ReelScene[], room: number, signal
     answers.set(key, found)
     return found
   }
+  const until = Date.now() + SEARCH_MS
   const perScene: MediaHit[][] = []
   // One after another: Commons throttles parallel searches.
   for (const scene of scenes) {
@@ -79,6 +85,7 @@ async function findCandidates(scenes: readonly ReelScene[], room: number, signal
     for (const query of scene.queries) take(await search(query, 'video'), 2)
     for (const query of scene.queries) take(await search(query, 'image'), 3)
     perScene.push(mine)
+    onProgress(perScene.length / scenes.length)
   }
   const wanted = Array.from({ length: PER_SCENE + 1 }, (_, rank) => perScene.flatMap((list) => list[rank] ?? [])).flat().slice(0, room)
   const shown: { hit: MediaHit; thumb: Buffer }[] = []
@@ -99,7 +106,7 @@ export async function findReelVisuals(
   onProgress: (fraction: number) => void,
 ): Promise<ReelVisual[][]> {
   const { scope, dir, signal, job } = context
-  const found = await findCandidates(scenes, SHEET_MAX - (photo ? 1 : 0), signal)
+  const found = await findCandidates(scenes, SHEET_MAX - (photo ? 1 : 0), signal, (fraction) => onProgress(0.3 * fraction))
   const shown: Candidate[] = [
     ...(photo ? [{ title: story.title, kind: 'image' as const, news: true, hit: null, thumb: photo.bytes }] : []),
     ...found.map(({ hit, thumb }) => ({ title: hit.title, kind: hit.kind, news: false, hit, thumb })),

@@ -81,7 +81,7 @@ function FileCard({ file, actions, remove }: { file: VideoMedia; actions: MediaA
       <button type="button" disabled={!ready} title={name} aria-label={sound ? `${t('media.addMusic')}: ${name}` : t('media.addClip', { name })} onClick={() => sound ? actions.addAudio(file, 'music') : actions.addClip(file)}
         className={cx('relative flex aspect-square w-full items-center justify-center overflow-hidden bg-zinc-100 text-ink-muted', FOCUS)}>
         {/* eslint-disable-next-line @next/next/no-img-element -- a signed Storage link of one hour, already small */}
-        {picture ? <img src={picture} alt="" loading="lazy" className="size-full object-cover" /> : <Icon size={28} aria-hidden="true" />}
+        {picture ? <img src={picture} crossOrigin="anonymous" alt="" loading="lazy" className="size-full object-cover" /> : <Icon size={28} aria-hidden="true" />}
         {file.durationMs > 0 && <span className="absolute right-1 bottom-1 rounded bg-black/70 px-1 text-xs text-white tabular-nums">{clock(file.durationMs)}</span>}
         {!ready && <span className="absolute inset-0 flex items-center justify-center bg-white/85 p-2 text-xs text-ink">{file.status === 'failed' ? t(`errors.${file.error ?? 'server'}`) : t('media.preparing')}</span>}
       </button>

@@ -13,7 +13,7 @@ import { errorCode, followJob, videoApi } from '@/lib/video/client'
 import { creditLines } from '@/lib/video/compose'
 import type { VideoDoc } from '@/lib/video/doc'
 import type { VideoErrorCode, VideoJob, VideoProjectDetail } from '@/lib/video/options'
-import { ALERT, clock, cx, FIELD, FOCUS, IconButton, PRIMARY, SECONDARY } from './controls'
+import { ALERT, clock, cx, FIELD, FOCUS, IconButton, PRIMARY, ProgressBar, SECONDARY } from './controls'
 
 interface Props { project: VideoProjectDetail; doc: VideoDoc; revision: number; coverAtMs: number; locale: Locale; flush: () => Promise<boolean>; close: () => void }
 
@@ -93,7 +93,7 @@ export function PublishDialog({ project, doc, revision, coverAtMs, locale, flush
         {job ? (
           <div className="space-y-3">
             <p role="status" className="text-sm">{t('finish.working', { step: t(`steps.${job.step || 'waiting'}`), percent: job.progress })}</p>
-            <progress max={100} value={job.progress} aria-label={t('finish.title')} className="h-2 w-full accent-accent" />
+            <ProgressBar label={t('finish.title')} percent={job.progress} />
             <button type="button" className={SECONDARY} onClick={() => videoApi(`jobs/${job.id}`, { method: 'DELETE' }).catch((cause: unknown) => setError(errorCode(cause)))}>{t('finish.cancel')}</button>
           </div>
         ) : (

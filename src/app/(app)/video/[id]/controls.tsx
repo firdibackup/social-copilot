@@ -88,6 +88,12 @@ export const Group = ({ title, children }: { title: string; children: ReactNode 
   <section className="space-y-3 border-b border-hairline px-4 py-4 last:border-0"><h3 className="text-[13px] font-semibold text-ink">{title}</h3>{children}</section>
 )
 
+export const ProgressBar = ({ label, percent: done }: { label: string; percent: number }) => (
+  <div role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={done} className="h-2 w-full overflow-hidden rounded-full bg-zinc-200">
+    <div className="h-full rounded-full bg-accent transition-[width] duration-500 motion-reduce:transition-none" style={{ width: `${done}%` }} />
+  </div>
+)
+
 export const clock = (ms: number, tenths = false) => {
   const s = Math.max(0, ms) / 1000
   return `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}${tenths ? `.${Math.floor((s * 10) % 10)}` : ''}`

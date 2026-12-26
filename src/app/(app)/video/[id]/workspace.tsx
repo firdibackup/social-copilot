@@ -7,7 +7,7 @@ import { useCallback, useEffect, useState } from 'react'
 import type { Locale } from '@/i18n/locale-config'
 import { errorCode, followJob, videoApi } from '@/lib/video/client'
 import type { VideoErrorCode, VideoJob, VideoProjectDetail } from '@/lib/video/options'
-import { ALERT, FOCUS, PRIMARY, SECONDARY } from './controls'
+import { ALERT, FOCUS, PRIMARY, ProgressBar, SECONDARY } from './controls'
 import { VideoEditor } from './editor'
 
 /** The editor, or how far the reel is while the worker still makes it: until then nothing here may save. */
@@ -64,7 +64,7 @@ function ReelProgress({ job: first, title, reload, skip }: { job: VideoJob; titl
           <>
             <div>
               <div className="flex justify-between text-sm text-ink"><span role="status">{t(`steps.${job.step || 'waiting'}`)}</span><span className="tabular-nums">{job.progress}%</span></div>
-              <progress max={100} value={job.progress} aria-label={t('reel.title')} className="mt-2 h-2 w-full accent-accent" />
+              <div className="mt-2"><ProgressBar label={t('reel.title')} percent={job.progress} /></div>
             </div>
             <p className="text-sm text-ink-muted">{t('reel.text')}</p>
             <button type="button" className={SECONDARY} onClick={() => videoApi(`jobs/${first.id}`, { method: 'DELETE' }).catch((cause: unknown) => setError(errorCode(cause)))}>{t('reel.cancel')}</button>
