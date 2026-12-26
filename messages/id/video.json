@@ -94,24 +94,31 @@
     "saved": "Tersimpan",
     "saving": "Menyimpan…",
     "unsaved": "Belum tersimpan",
-    "saveFailed": "Gagal menyimpan: {reason}",
-    "saveRetry": "Simpan lagi",
+    "saveRetry": "Belum tersimpan. Coba lagi",
     "undo": "Urungkan",
     "redo": "Ulangi",
     "finish": "Selesai dan unduh",
-    "conflictTitle": "Video ini diubah di tab atau perangkat lain",
-    "conflictText": "Perubahan terakhirmu di sini belum tersimpan.",
     "conflictLoad": "Muat versi terbaru",
     "conflictCopy": "Simpan versi ini sebagai salinan",
-    "source": "Sumber berita: {source}",
-    "dismiss": "Tutup pesan",
     "full": "Video sudah mencapai 90 detik. Pendekkan salah satu klip dulu.",
     "tools": "Alat editor",
+    "project": "Video",
+    "readOnly": "Hanya bisa dilihat",
+    "making": "Dibuat {percent}%",
+    "waiting": "Menunggu",
+    "closePanel": "Tutup panel",
+    "timelineHeight": "Tinggi timeline",
+    "conflict": "Video ini diubah di tab atau perangkat lain. Di sini hanya bisa dilihat."
+  },
+  "panels": {
+    "script": "Naskah",
     "media": "Media",
     "text": "Teks",
     "captions": "Subtitle",
-    "audio": "Suara",
-    "project": "Video"
+    "transitions": "Transisi",
+    "filters": "Filter",
+    "voice": "Suara",
+    "music": "Musik"
   },
   "preview": {
     "label": "Pratinjau video",
@@ -207,7 +214,6 @@
     "micDenied": "Mikrofon belum diizinkan. Izinkan di browser, lalu coba lagi.",
     "recordName": "Rekaman suara",
     "recordHint": "Rekaman belum punya subtitle otomatis.",
-    "music": "Untuk musik, unggah filenya di tab Media. Pastikan kamu punya hak memakainya.",
     "changed": "Teks diubah, suaranya belum dibuat ulang."
   },
   "inspector": {

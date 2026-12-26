@@ -3,24 +3,23 @@
 import { useTranslations } from 'next-intl'
 import { useId } from 'react'
 import { FontPicker } from '@/components/font-picker'
-import type { Locale } from '@/i18n/locale-config'
 import type { AudioItem, Clip, Look, Media, Overlay, TextItem, Transform, VideoDoc, VideoRatio } from '@/lib/video/doc'
 import { VIDEO_SIZES } from '@/lib/video/doc'
 import { MAX_SPEED, MIN_ITEM_MS, MIN_SPEED, moveItem, setSpeed, trim } from '@/lib/video/engine'
-import type { VideoMedia } from '@/lib/video/options'
 import { TRANSITION_PACKS } from '@/lib/video/presets'
 import { ANIMS, DOC_LIMITS, FILTERS, MOTIONS, TRANSITIONS } from '@/lib/video/validate'
 import { Color, cx, FIELD, Group, percent, Seconds, SECONDARY, Segmented, Select, Slider, Switch } from './controls'
+import { useEditor, type Editor } from './editor-context'
 import { sourceLength } from './timeline-view'
 import type { Edit } from './use-project'
 
-interface Props { doc: VideoDoc; selectedId: string | null; files: Readonly<Record<string, VideoMedia>>; edit: Edit; locale: Locale }
 type T = ReturnType<typeof useTranslations<'video'>>
 
 const RATIOS = Object.keys(VIDEO_SIZES) as VideoRatio[]
 const swap = <I extends { id: string }>(items: I[], next: I) => items.map((item) => item.id === next.id ? next : item)
 
-export function Inspector({ doc, selectedId, files, edit, locale }: Props) {
+export function Inspector() {
+  const { doc, selectedId, files, edit, locale } = useEditor()
   const t = useTranslations('video')
   const clip = doc.clips.find((item) => item.id === selectedId)
   const text = doc.texts.find((item) => item.id === selectedId)
@@ -75,7 +74,7 @@ function VideoFields({ id, media, edit, t, tag, onVolume }: { id: string; media:
   )
 }
 
-function ClipFields({ clip, doc, files, edit, t, tag }: { clip: Clip; doc: VideoDoc; files: Props['files']; edit: Edit; t: T; tag: Tag }) {
+function ClipFields({ clip, doc, files, edit, t, tag }: { clip: Clip; doc: VideoDoc; files: Editor['files']; edit: Edit; t: T; tag: Tag }) {
   const set = (change: Partial<Clip>, name: string) => edit((now) => ({ ...now, clips: now.clips.map((item) => item.id === clip.id ? { ...item, ...change } : item) }), tag(name))
   const { media } = clip
   return (
@@ -109,7 +108,7 @@ function ClipFields({ clip, doc, files, edit, t, tag }: { clip: Clip; doc: Video
   )
 }
 
-function Timing({ item, files, doc, edit, t }: { item: { id: string; startMs: number; durationMs: number }; files: Props['files']; doc: VideoDoc; edit: Edit; t: T }) {
+function Timing({ item, files, doc, edit, t }: { item: { id: string; startMs: number; durationMs: number }; files: Editor['files']; doc: VideoDoc; edit: Edit; t: T }) {
   return (
     <div className="grid grid-cols-2 gap-3">
       <Seconds label={t('inspector.start')} ms={item.startMs} onChange={(ms) => edit((now) => moveItem(now, item.id, ms))} />
@@ -177,7 +176,7 @@ function TextFields({ item, doc, edit, t, tag }: { item: TextItem; doc: VideoDoc
   )
 }
 
-function OverlayFields({ item, doc, files, edit, t, tag }: { item: Overlay; doc: VideoDoc; files: Props['files']; edit: Edit; t: T; tag: Tag }) {
+function OverlayFields({ item, doc, files, edit, t, tag }: { item: Overlay; doc: VideoDoc; files: Editor['files']; edit: Edit; t: T; tag: Tag }) {
   const set = (change: Partial<Overlay>, name: string) => edit((now) => { const old = now.overlays.find((one) => one.id === item.id); return old ? { ...now, overlays: swap(now.overlays, { ...old, ...change }) } : now }, tag(name))
   const { media } = item
   return (
@@ -198,7 +197,7 @@ function OverlayFields({ item, doc, files, edit, t, tag }: { item: Overlay; doc:
   )
 }
 
-function AudioFields({ item, doc, files, edit, t, tag }: { item: AudioItem; doc: VideoDoc; files: Props['files']; edit: Edit; t: T; tag: Tag }) {
+function AudioFields({ item, doc, files, edit, t, tag }: { item: AudioItem; doc: VideoDoc; files: Editor['files']; edit: Edit; t: T; tag: Tag }) {
   const set = (change: Partial<AudioItem>, name: string) => edit((now) => { const old = now.audio.find((one) => one.id === item.id); return old ? { ...now, audio: swap(now.audio, { ...old, ...change }) } : now }, tag(name))
   const fade = (key: 'fadeInMs' | 'fadeOutMs', label: string) => <Slider label={label} min={0} max={Math.min(5000, item.durationMs)} step={100} value={item[key]} show={(item[key] / 1000).toFixed(1)} onChange={(value) => set({ [key]: value }, key)} />
   return (

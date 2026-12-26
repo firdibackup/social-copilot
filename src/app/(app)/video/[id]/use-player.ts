@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { VideoDoc } from '@/lib/video/doc'
 import { VideoPlayer, type PlayerAsset, type PlayerState } from '@/lib/video/engine/browser/player'
 
@@ -18,7 +18,7 @@ function createPlayhead(): Playhead {
 }
 export const usePlayhead = (playhead: Playhead) => useSyncExternalStore(playhead.subscribe, playhead.get, () => 0)
 
-export function usePlayer(canvas: RefObject<HTMLCanvasElement | null>, doc: VideoDoc, assets: Record<string, PlayerAsset>, onError: (assetId: string) => void) {
+export function usePlayer(canvas: HTMLCanvasElement | null, doc: VideoDoc, assets: Record<string, PlayerAsset>, onError: (assetId: string) => void) {
   const player = useRef<VideoPlayer | null>(null)
   const [state, setState] = useState<PlayerState>('paused')
   const [playhead] = useState(createPlayhead)
@@ -26,9 +26,9 @@ export function usePlayer(canvas: RefObject<HTMLCanvasElement | null>, doc: Vide
   useEffect(() => { start.current = { doc, assets, onError } })
 
   useEffect(() => {
-    if (!canvas.current) return
+    if (!canvas) return
     const made = new VideoPlayer({
-      canvas: canvas.current, doc: start.current.doc, assets: start.current.assets, scale: 0.5,
+      canvas, doc: start.current.doc, assets: start.current.assets, scale: 0.5,
       onTime: playhead.set, onState: setState, onError: (assetId) => start.current.onError(assetId),
     })
     player.current = made

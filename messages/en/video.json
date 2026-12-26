@@ -94,24 +94,31 @@
     "saved": "Saved",
     "saving": "Saving…",
     "unsaved": "Not saved yet",
-    "saveFailed": "Couldn't save: {reason}",
-    "saveRetry": "Save again",
+    "saveRetry": "Not saved. Try again",
     "undo": "Undo",
     "redo": "Redo",
     "finish": "Finish and download",
-    "conflictTitle": "This video was changed in another tab or device",
-    "conflictText": "Your latest changes here aren't saved yet.",
     "conflictLoad": "Load the latest version",
     "conflictCopy": "Save this version as a copy",
-    "source": "Story source: {source}",
-    "dismiss": "Dismiss",
     "full": "The video has reached 90 seconds. Shorten a clip first.",
     "tools": "Editor tools",
+    "project": "Video",
+    "readOnly": "View only",
+    "making": "Making {percent}%",
+    "waiting": "Waiting",
+    "closePanel": "Close panel",
+    "timelineHeight": "Timeline height",
+    "conflict": "This video was changed in another tab or on another device. You can only view it here."
+  },
+  "panels": {
+    "script": "Script",
     "media": "Media",
     "text": "Text",
-    "captions": "Subtitles",
-    "audio": "Sound",
-    "project": "Video"
+    "captions": "Captions",
+    "transitions": "Transitions",
+    "filters": "Filters",
+    "voice": "Voice",
+    "music": "Music"
   },
   "preview": {
     "label": "Video preview",
@@ -207,7 +214,6 @@
     "micDenied": "The microphone isn't allowed yet. Allow it in your browser, then try again.",
     "recordName": "Voice recording",
     "recordHint": "Recordings don't get automatic subtitles yet.",
-    "music": "For music, upload the file in the Media tab. Make sure you have the right to use it.",
     "changed": "The text changed, the voice hasn't been made again yet."
   },
   "inspector": {

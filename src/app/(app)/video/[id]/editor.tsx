@@ -1,76 +1,71 @@
 'use client'
 
-import { ArrowLeft, Captions, Clapperboard, Redo2, Type, Undo2, Volume2, X } from 'lucide-react'
-import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useTranslations } from 'next-intl'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { Locale } from '@/i18n/locale-config'
 import { errorCode, videoApi } from '@/lib/video/client'
 import { insertAudio, insertClip, insertOverlay } from '@/lib/video/compose'
-import { newClip, newId } from '@/lib/video/defaults'
-import { VIDEO_FPS, VIDEO_MAX_MS, type VideoDoc } from '@/lib/video/doc'
-import { clipSpans, duplicate, MIN_ITEM_MS, remove, reorderClip, split } from '@/lib/video/engine'
-import type { VideoErrorCode, VideoMedia, VideoProjectDetail } from '@/lib/video/options'
+import { newClip } from '@/lib/video/defaults'
+import { VIDEO_MAX_MS, type VideoDoc } from '@/lib/video/doc'
+import type { VideoMedia, VideoProjectDetail } from '@/lib/video/options'
 import { docDurationMs } from '@/lib/video/timeline'
-import { ALERT, cx, FOCUS, IconButton, PRIMARY, SECONDARY } from './controls'
+import { Compact } from './compact'
+import { cx, SECONDARY } from './controls'
+import { EditorContext, useEditor, type Editor, type PanelId, type Tone } from './editor-context'
+import { Header } from './header'
 import { Inspector } from './inspector'
-import { MediaPanel, type MediaActions } from './media-panel'
-import { AudioPanel, CaptionPanel, TextPanel } from './panels'
+import { LeftPanel } from './left-panel'
+import type { MediaActions } from './media-panel'
 import { Preview } from './preview'
 import { PublishDialog } from './publish-dialog'
+import { shortcuts, useShortcuts } from './shortcuts'
+import { TimelineFrame } from './timeline-frame'
 import { TimelineView } from './timeline-view'
+import { ToolRail } from './tool-rail'
+import { itemActions } from './use-actions'
+import { useFiles } from './use-files'
 import { usePlayer } from './use-player'
-import { useProject, type SaveState } from './use-project'
+import { useProject } from './use-project'
+import { useRender } from './use-render'
 
-const PANELS = [['media', Clapperboard], ['text', Type], ['captions', Captions], ['audio', Volume2]] as const
-type PanelId = (typeof PANELS)[number][0]
-/** Links to files hold for an hour. */
-const RENEW_MS = 45 * 60_000
+const WIDE = '(min-width: 1024px)'
+const watchWidth = (changed: () => void) => {
+  const media = window.matchMedia(WIDE)
+  media.addEventListener('change', changed)
+  return () => media.removeEventListener('change', changed)
+}
 
+/** The frame of the editor: it holds what the parts share and puts them in their places. */
 export function VideoEditor({ project, locale, reload }: { project: VideoProjectDetail; locale: Locale; reload: () => Promise<void> }) {
   const t = useTranslations('video')
-  const router = useRouter()
   const { doc, latest, revision, save, flush, edit, undo, redo, canUndo, canRedo } = useProject(project)
-  const [selected, setSelected] = useState<string | null>(null)
-  const [panel, setPanel] = useState<PanelId>('media')
-  const [notice, setNotice] = useState<string | null>(null)
+  const [picked, setPicked] = useState<readonly string[]>([])
+  const [panel, setPanel] = useState<PanelId | null>(project.doc.clips.length ? 'script' : 'media')
+  const [message, setMessage] = useState<{ text: string; tone: Tone } | null>(null)
   const [finishAt, setFinishAt] = useState<number | null>(null)
-  const canvas = useRef<HTMLCanvasElement>(null)
+  const [canvas, setCanvas] = useState<HTMLCanvasElement | null>(null)
   const { files, addFiles, renew } = useFiles(project.media)
   const assets = useMemo(() => Object.fromEntries(Object.values(files).flatMap((file) => file.url ? [[file.id, { url: file.url, kind: file.kind }]] : [])), [files])
   const { state, playhead, seek, pause, toggle } = usePlayer(canvas, doc, assets, (assetId) => { if (assetId) renew() })
-  const total = docDurationMs(doc)
-  // What was selected may be gone after an undo.
-  const selectedId = [doc.clips, doc.overlays, doc.texts, doc.audio].some((track) => track.some((item) => item.id === selected)) ? selected : null
+  const render = useRender(project, flush)
+  const wide = useSyncExternalStore(watchWidth, () => window.matchMedia(WIDE).matches, () => true)
 
-  const actions = {
-    split: () => {
-      const now = latest()
-      const at = Math.round(playhead.get())
-      const item = [...now.overlays, ...now.texts, ...now.audio].find((one) => one.id === selectedId)
-      const clip = clipSpans(now).find((span) => at >= span.startMs && at < span.endMs)
-      const [target, startMs, endMs] = item ? [item.id, item.startMs, item.startMs + item.durationMs] : clip ? [clip.clip.id, clip.startMs, clip.endMs] : [null, 0, 0]
-      // Too close to an edge there is nothing to cut off.
-      if (target && at - startMs >= MIN_ITEM_MS && endMs - at >= MIN_ITEM_MS) edit((before) => split(before, target, at, newId()))
-    },
-    copy: () => {
-      if (!selectedId) return
-      const id = newId()
-      const next = duplicate(latest(), selectedId, id)
-      if (docDurationMs(next) > VIDEO_MAX_MS) return setNotice(t('editor.full'))
-      edit(() => next)
-      setSelected(id)
-    },
-    remove: () => { if (selectedId) edit((now) => remove(now, selectedId)) },
-    move: (by: -1 | 1) => { if (selectedId) edit((now) => reorderClip(now, selectedId, now.clips.findIndex((clip) => clip.id === selectedId) + by)) },
-  }
+  const total = docDurationMs(doc)
+  const locked = save.state === 'conflict'
+  // What was selected may be gone after an undo.
+  const known = new Set([doc.clips, doc.overlays, doc.texts, doc.audio].flatMap((track) => track.map((item) => item.id)))
+  const selection = picked.filter((id) => known.has(id))
+  const selectedId = selection.at(-1) ?? null
+  const select = (ids: string | readonly string[] | null) => setPicked(ids === null ? [] : typeof ids === 'string' ? [ids] : ids)
+  const say = useCallback((text: string, tone: Tone = 'info') => setMessage({ text, tone }), [])
+  const full = () => say(t('editor.full'), 'bad')
+
   const put = (made: { doc: VideoDoc; id: string } | null, file?: VideoMedia) => {
-    if (!made) return setNotice(t('editor.full'))
+    if (!made) return full()
     if (file) addFiles([file])
-    setNotice(null)
     edit(() => made.doc)
-    setSelected(made.id)
+    select(made.id)
   }
   const chosen = doc.clips.find((clip) => clip.id === selectedId) ?? doc.overlays.find((item) => item.id === selectedId)
   const media: MediaActions = {
@@ -92,11 +87,45 @@ export function VideoEditor({ project, locale, reload }: { project: VideoProject
     } : null,
   }
 
-  useShortcuts({
-    ' ': toggle, Delete: actions.remove, Backspace: actions.remove, s: actions.split, 'mod+d': actions.copy, 'mod+z': undo, 'mod+shift+z': redo, 'mod+y': redo,
-    ArrowLeft: () => seek(Math.max(0, playhead.get() - 1000 / VIDEO_FPS)), ArrowRight: () => seek(Math.min(total, playhead.get() + 1000 / VIDEO_FPS)),
-  }, finishAt === null)
+  const editor: Editor = {
+    project, locale, doc, latest, edit, undo, redo, canUndo, canRedo, save, revision, flush, locked,
+    selection, selectedId, select, toggleSelected: (id) => select(selection.includes(id) ? selection.filter((one) => one !== id) : [...selection, id]),
+    canvasRef: setCanvas, state, playing: state === 'playing', playhead, seek, pause, toggle, total,
+    files, addFiles, actions: itemActions({ selection, latest, playhead, edit, select, full }), media,
+    panel, openPanel: setPanel, say, render,
+    finishAt, openFinish: () => { pause(); setFinishAt(playhead.get()) }, closeFinish: () => setFinishAt(null),
+  }
+  useShortcuts(shortcuts(editor), finishAt === null)
 
+  return (
+    <EditorContext value={editor}>
+      <div className="fixed inset-0 z-40 flex h-dvh flex-col bg-[#f1f1f5]">
+        <Header />
+        {locked && <ConflictBar reload={reload} />}
+        {wide ? (
+          <div className="flex min-h-0 flex-1">
+            <ToolRail />
+            <div className="flex min-w-0 flex-1 flex-col">
+              <div className="flex min-h-0 flex-1">
+                <LeftPanel />
+                <div className="min-w-0 flex-1 [&>section]:h-full"><Preview /></div>
+                <aside aria-label={t('editor.project')} inert={locked} className={cx('w-[264px] shrink-0 overflow-y-auto border-l border-hairline bg-white min-[1360px]:w-[280px]', locked && 'opacity-50')}><Inspector /></aside>
+              </div>
+              <TimelineFrame><TimelineView /></TimelineFrame>
+            </div>
+          </div>
+        ) : <Compact />}
+        {message && <Toast key={message.text} {...message} close={() => setMessage(null)} />}
+        {finishAt !== null && <PublishDialog />}
+      </div>
+    </EditorContext>
+  )
+}
+
+function ConflictBar({ reload }: { reload: () => Promise<void> }) {
+  const t = useTranslations('video')
+  const router = useRouter()
+  const { project, latest, say } = useEditor()
   const copyMine = async () => {
     try {
       const { id } = await videoApi<{ id: string }>('projects', { method: 'POST', body: { title: t('list.copyTitle', { title: project.title }), ratio: latest().ratio } })
@@ -104,133 +133,24 @@ export function VideoEditor({ project, locale, reload }: { project: VideoProject
       await videoApi(`projects/${id}`, { method: 'PUT', body: { revision: made.project.revision, doc: latest() } })
       router.push(`/video/${id}`)
     } catch (cause) {
-      setNotice(t(`errors.${errorCode(cause)}`))
+      say(t(`errors.${errorCode(cause)}`), 'bad')
     }
   }
-
   return (
-    <div className="flex h-full min-h-0 flex-col bg-white">
-      <header className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-hairline px-3 py-2">
-        <Link href="/video" aria-label={t('editor.back')} title={t('editor.back')} className={cx('inline-flex size-9 items-center justify-center rounded-lg text-ink hover:bg-zinc-100', FOCUS)}><ArrowLeft size={18} aria-hidden="true" /></Link>
-        <Title id={project.id} title={project.title} onError={(code) => setNotice(t(`errors.${code}`))} />
-        <SaveLabel save={save} retry={() => void flush()} />
-        <div className="ml-auto flex items-center gap-1">
-          <IconButton icon={Undo2} label={t('editor.undo')} keys="Ctrl+Z" disabled={!canUndo} onClick={undo} />
-          <IconButton icon={Redo2} label={t('editor.redo')} keys="Ctrl+Shift+Z" disabled={!canRedo} onClick={redo} />
-          <button type="button" className={PRIMARY} disabled={!total} onClick={() => { pause(); setFinishAt(playhead.get()) }}>{t('editor.finish')}</button>
-        </div>
-      </header>
-      {save.state === 'conflict' && (
-        <div role="alert" className="flex shrink-0 flex-wrap items-center gap-3 border-b border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
-          <p className="min-w-60 flex-1"><strong>{t('editor.conflictTitle')}.</strong> {t('editor.conflictText')}</p>
-          <button type="button" className={SECONDARY} onClick={() => void reload()}>{t('editor.conflictLoad')}</button>
-          <button type="button" className={SECONDARY} onClick={() => void copyMine()}>{t('editor.conflictCopy')}</button>
-        </div>
-      )}
-      {notice && <div role="alert" className={cx(ALERT, 'm-2 flex shrink-0 items-center justify-between gap-2 py-1')}>{notice}<IconButton icon={X} label={t('editor.dismiss')} onClick={() => setNotice(null)} /></div>}
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:grid lg:grid-cols-[320px_minmax(0,1fr)_300px] lg:grid-rows-[minmax(0,1fr)_minmax(220px,38%)] lg:overflow-hidden">
-        <section aria-label={t('editor.tools')} className={cx('flex min-h-0 flex-col border-hairline max-lg:border-t lg:order-none lg:border-r', selectedId ? 'order-4' : 'order-3')}>
-          <div className="sticky top-0 z-10 grid shrink-0 grid-cols-4 border-b border-hairline bg-white">
-            {PANELS.map(([key, Icon]) => (
-              <button key={key} type="button" aria-pressed={panel === key} onClick={() => setPanel(key)} className={cx('flex min-h-12 flex-col items-center justify-center gap-0.5 border-b-2 text-xs font-medium', panel === key ? 'border-accent text-accent-deep' : 'border-transparent text-ink-muted hover:text-ink', FOCUS)}>
-                <Icon size={18} aria-hidden="true" />{t(`editor.${key}`)}
-              </button>
-            ))}
-          </div>
-          <div className="min-h-0 flex-1 lg:overflow-y-auto">
-            {/* These two stay alive behind another tab: an upload or a recording goes on. */}
-            <div hidden={panel !== 'media'}><MediaPanel actions={media} /></div>
-            <div hidden={panel !== 'audio'}><AudioPanel {...{ doc, files, addFiles, edit, playhead }} select={setSelected} /></div>
-            {panel === 'text' && <TextPanel {...{ playhead, edit, locale }} select={setSelected} />}
-            {panel === 'captions' && <CaptionPanel {...{ doc, edit, seek, locale }} />}
-            {project.source && <p className="px-4 py-3 text-xs text-ink-muted">{t('editor.source', { source: project.source.source })}. <a href={project.source.url} target="_blank" rel="noreferrer" className={cx('underline', FOCUS)}>{project.source.title}</a></p>}
-          </div>
-        </section>
-        <div className="order-1 h-[52dvh] shrink-0 lg:order-none lg:h-auto lg:min-h-0 [&>section]:h-full">
-          <Preview {...{ canvas, doc, playhead, state, toggle, selectedId, edit, total }} select={setSelected} />
-        </div>
-        <aside aria-label={t('editor.project')} className={cx('min-h-0 border-hairline max-lg:border-t lg:order-none lg:overflow-y-auto lg:border-l', selectedId ? 'order-3' : 'order-4')}>
-          <Inspector {...{ doc, selectedId, files, edit, locale }} />
-        </aside>
-        <div className="order-2 h-64 shrink-0 lg:order-none lg:col-span-3 lg:h-auto lg:min-h-0 [&>section]:h-full">
-          <TimelineView {...{ doc, files, playhead, selectedId, seek, edit, actions }} playing={state === 'playing'} select={setSelected} openCaptions={() => setPanel('captions')} />
-        </div>
-      </div>
-      {finishAt !== null && <PublishDialog {...{ project, doc, revision, locale, flush }} coverAtMs={finishAt} close={() => setFinishAt(null)} />}
+    <div role="alert" className="flex shrink-0 flex-wrap items-center gap-3 bg-amber-100 px-4 py-2 text-sm text-amber-950">
+      <p className="min-w-60 flex-1">{t('editor.conflict')}</p>
+      <button type="button" className={cx(SECONDARY, 'h-9')} onClick={() => void reload().catch((cause: unknown) => say(t(`errors.${errorCode(cause)}`), 'bad'))}>{t('editor.conflictLoad')}</button>
+      <button type="button" className={cx(SECONDARY, 'h-9')} onClick={() => void copyMine()}>{t('editor.conflictCopy')}</button>
     </div>
   )
 }
 
-/** The files the document may name, with links that are asked again before or when they run out. */
-function useFiles(first: VideoMedia[]) {
-  const [files, setFiles] = useState<Record<string, VideoMedia>>(() => Object.fromEntries(first.map((file) => [file.id, file])))
-  const ids = useRef<string[]>([])
-  const asked = useRef(0)
-  useEffect(() => { ids.current = Object.keys(files) }, [files])
-  const addFiles = useCallback((more: VideoMedia[]) => setFiles((before) => ({ ...before, ...Object.fromEntries(more.map((file) => [file.id, file])) })), [])
-  const renew = useCallback(async () => {
-    // A file that stays broken would otherwise be asked for without end.
-    if (!ids.current.length || Date.now() - asked.current < 60_000) return
-    asked.current = Date.now()
-    for (let i = 0; i < ids.current.length; i += 100) {
-      const answer = await videoApi<{ media: VideoMedia[] }>(`media?ids=${ids.current.slice(i, i + 100).join(',')}`).catch(() => null)
-      if (answer) addFiles(answer.media)
-    }
-  }, [addFiles])
+function Toast({ text, tone, close }: { text: string; tone: Tone; close: () => void }) {
+  const end = useRef(close)
+  useEffect(() => { end.current = close })
   useEffect(() => {
-    const timer = setInterval(() => void renew(), RENEW_MS)
-    return () => clearInterval(timer)
-  }, [renew])
-  return { files, addFiles, renew }
-}
-
-/** Keys work unless something is being typed or a control needs the key itself. */
-function useShortcuts(keys: Record<string, () => void>, on: boolean) {
-  const now = useRef(keys)
-  useEffect(() => { now.current = keys })
-  useEffect(() => {
-    if (!on) return
-    const press = (event: KeyboardEvent) => {
-      const target = event.target instanceof Element ? event.target : null
-      if (event.defaultPrevented || event.altKey || target?.closest('input, textarea, select, [contenteditable="true"], dialog, [role="dialog"], [role="listbox"]')) return
-      if (event.key === ' ' && target?.closest('button:not([data-item]), a')) return
-      const mod = event.metaKey || event.ctrlKey
-      const key = event.key.length === 1 ? event.key.toLowerCase() : event.key
-      const action = now.current[`${mod ? 'mod+' : ''}${mod && event.shiftKey ? 'shift+' : ''}${key}`]
-      if (!action) return
-      event.preventDefault()
-      action()
-    }
-    window.addEventListener('keydown', press)
-    return () => window.removeEventListener('keydown', press)
-  }, [on])
-}
-
-function Title({ id, title, onError }: { id: string; title: string; onError: (code: VideoErrorCode) => void }) {
-  const t = useTranslations('video.editor')
-  const saved = useRef(title)
-  return (
-    <input defaultValue={title} maxLength={120} aria-label={t('name')} className={cx('h-9 w-40 min-w-0 rounded-lg border border-transparent px-2 text-sm font-semibold text-ink hover:border-hairline sm:w-64', FOCUS)}
-      onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur() }}
-      onBlur={(event) => {
-        const next = event.target.value.trim()
-        if (!next || next === saved.current) { event.target.value = saved.current; return }
-        saved.current = next
-        videoApi(`projects/${id}`, { method: 'PATCH', body: { title: next } }).catch((cause: unknown) => onError(errorCode(cause)))
-      }} />
-  )
-}
-
-function SaveLabel({ save, retry }: { save: SaveState; retry: () => void }) {
-  const t = useTranslations('video')
-  if (save.state === 'conflict') return null
-  if (save.state === 'error') {
-    return (
-      <span role="alert" className="flex items-center gap-2 text-xs text-red-700">
-        {t('editor.saveFailed', { reason: t(`errors.${save.error ?? 'server'}`) })}
-        <button type="button" onClick={retry} className={cx('font-semibold underline', FOCUS)}>{t('editor.saveRetry')}</button>
-      </span>
-    )
-  }
-  return <span role="status" className="text-xs text-ink-muted">{t(`editor.${save.state === 'dirty' ? 'unsaved' : save.state}`)}</span>
+    const timer = setTimeout(() => end.current(), tone === 'bad' ? 7000 : 3500)
+    return () => clearTimeout(timer)
+  }, [tone])
+  return <p role={tone === 'bad' ? 'alert' : 'status'} className="fixed bottom-6 left-1/2 z-50 max-w-[min(100vw-2rem,30rem)] -translate-x-1/2 rounded-lg bg-ink px-4 py-2.5 text-sm font-medium text-white shadow-lg">{text}</p>
 }

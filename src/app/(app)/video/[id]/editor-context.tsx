@@ -1,0 +1,82 @@
+'use client'
+
+import { createContext, useContext, type RefCallback } from 'react'
+import type { Locale } from '@/i18n/locale-config'
+import type { VideoDoc } from '@/lib/video/doc'
+import type { PlayerState } from '@/lib/video/engine/browser/player'
+import type { VideoMedia, VideoProjectDetail } from '@/lib/video/options'
+import type { MediaActions } from './media-panel'
+import type { ItemActions } from './use-actions'
+import type { Playhead } from './use-player'
+import type { Edit, SaveState } from './use-project'
+import type { RenderState } from './use-render'
+
+export const PANELS = ['script', 'media', 'text', 'captions', 'transitions', 'filters', 'voice', 'music'] as const
+export type PanelId = (typeof PANELS)[number]
+export type Tone = 'info' | 'bad'
+
+/** What every part of the editor shares. A part reads it with `useEditor()` and takes no props of its own. */
+export interface Editor {
+  project: VideoProjectDetail
+  locale: Locale
+
+  doc: VideoDoc
+  /** The document this instant, for handlers that run after an await. */
+  latest: () => VideoDoc
+  /** Changes with the same `tag` in a row are one undo step. Does nothing while `locked`. */
+  edit: Edit
+  undo: () => void
+  redo: () => void
+  canUndo: boolean
+  canRedo: boolean
+  save: SaveState
+  revision: number
+  flush: () => Promise<boolean>
+  /** Another tab saved a newer version: playing goes on, nothing can be changed. */
+  locked: boolean
+
+  /** Every selected item, in the order they were picked; ids that no longer exist are left out. */
+  selection: readonly string[]
+  /** The item the right panel shows: the last one picked. */
+  selectedId: string | null
+  /** Selects this one, several, or nothing. */
+  select: (ids: string | readonly string[] | null) => void
+  /** Adds it to the selection, or takes it out (Shift or ⌘ click). */
+  toggleSelected: (id: string) => void
+
+  /** The preview's canvas goes here as its `ref`; it may be mounted again in another place. */
+  canvasRef: RefCallback<HTMLCanvasElement>
+  playing: boolean
+  state: PlayerState
+  playhead: Playhead
+  seek: (ms: number) => void
+  pause: () => void
+  toggle: () => void
+  total: number
+
+  files: Readonly<Record<string, VideoMedia>>
+  addFiles: (files: VideoMedia[]) => void
+  actions: ItemActions
+  media: MediaActions
+
+  /** The open tool, or null when the left panel is closed. */
+  panel: PanelId | null
+  openPanel: (panel: PanelId | null) => void
+
+  /** Shows a short message at the bottom of the screen. */
+  say: (text: string, tone?: Tone) => void
+
+  /** The finished file and the job that makes it; also shown on the main button. */
+  render: RenderState
+  /** Where the playhead was when "Selesai" was pressed (the cover), or null while its dialog is closed. */
+  finishAt: number | null
+  openFinish: () => void
+  closeFinish: () => void
+}
+
+export const EditorContext = createContext<Editor | null>(null)
+export function useEditor(): Editor {
+  const editor = useContext(EditorContext)
+  if (!editor) throw new Error('useEditor needs the VideoEditor around it')
+  return editor
+}

@@ -3,84 +3,13 @@
 import { Mic, Square } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useEffect, useId, useRef, useState } from 'react'
-import type { Locale } from '@/i18n/locale-config'
 import { errorCode, followJob, followMedia, uploadVideoFile, videoApi } from '@/lib/video/client'
-import { captionLines, insertAudio, insertVoice, replaceVoice, rewriteLine, type SpokenPart } from '@/lib/video/compose'
-import { newText } from '@/lib/video/defaults'
-import type { AudioItem, VideoDoc } from '@/lib/video/doc'
+import { insertAudio, insertVoice, replaceVoice, type SpokenPart } from '@/lib/video/compose'
+import type { AudioItem } from '@/lib/video/doc'
 import { clipSpans } from '@/lib/video/engine'
 import { VOICE_TEXT_MAX, VOICES, type VideoErrorCode, type VideoMedia, type VoiceName } from '@/lib/video/options'
-import { CAPTION_PRESETS, TEXT_PRESETS, textFromPreset } from '@/lib/video/presets'
-import { ALERT, clock, Color, cx, FIELD, FOCUS, Group, percent, PRIMARY, SECONDARY, Select, Slider, Switch } from './controls'
-import type { Edit } from './use-project'
-import type { Playhead } from './use-player'
-
-export function TextPanel({ playhead, edit, select, locale }: { playhead: Playhead; edit: Edit; select: (id: string) => void; locale: Locale }) {
-  const t = useTranslations('video')
-  return (
-    <Group title={t('textPanel.presets')}>
-      <div className="grid grid-cols-2 gap-2">
-        {TEXT_PRESETS.map((preset) => {
-          const { style } = preset
-          return (
-            <button key={preset.id} type="button" className={cx('overflow-hidden rounded-lg border border-hairline text-left hover:border-zinc-400', FOCUS)}
-              onClick={() => {
-                const { y, ...look } = textFromPreset(preset)
-                const item = newText(preset.sample, Math.round(playhead.get()), undefined, { ...look, transform: { x: 0.5, y, scale: 1, rotation: 0, opacity: 1 } })
-                edit((doc) => ({ ...doc, texts: [...doc.texts, item] }))
-                select(item.id)
-              }}>
-              <span aria-hidden="true" className="flex h-16 items-center justify-center bg-zinc-800 px-2 text-center text-base leading-tight"
-                style={{ color: style.color, fontWeight: style.weight, textTransform: style.uppercase ? 'uppercase' : undefined }}>
-                <span className="rounded px-1" style={{ backgroundColor: style.box?.color }}>{preset.sample}</span>
-              </span>
-              <span className="block px-2 py-1.5 text-xs font-medium text-ink">{locale === 'en' ? preset.en : preset.name}</span>
-            </button>
-          )
-        })}
-      </div>
-    </Group>
-  )
-}
-
-export function CaptionPanel({ doc, edit, seek, locale }: { doc: VideoDoc; edit: Edit; seek: (ms: number) => void; locale: Locale }) {
-  const t = useTranslations('video.captionPanel')
-  const { captions } = doc
-  const set = (change: Partial<typeof captions>, name: string) => edit((now) => ({ ...now, captions: { ...now.captions, ...change } }), `captions:${name}`)
-  const lines = captionLines(doc)
-  return (
-    <>
-      <Group title={t('style')}>
-        <Switch label={t('on')} on={captions.on} onChange={(on) => set({ on }, 'on')} />
-        <div className="grid grid-cols-2 gap-2">
-          {CAPTION_PRESETS.map((preset) => (
-            <button key={preset.id} type="button" aria-pressed={captions.preset === preset.id} onClick={() => edit((now) => ({ ...now, captions: { ...now.captions, ...preset.look } }))}
-              className={cx(SECONDARY, 'px-2', captions.preset === preset.id && 'border-accent bg-accent-soft text-accent-deep')}>{locale === 'en' ? preset.en : preset.name}</button>
-          ))}
-        </div>
-        <Slider label={t('height')} min={0.1} max={0.9} step={0.01} value={captions.y} show={percent(captions.y)} onChange={(y) => set({ y }, 'y')} />
-        <Slider label={t('size')} min={0.03} max={0.15} step={0.005} value={captions.style.size} show={String(Math.round(captions.style.size * 1080))} onChange={(size) => set({ style: { ...captions.style, size } }, 'size')} />
-        <Slider label={t('perView')} min={1} max={8} value={captions.wordsPerView} onChange={(wordsPerView) => set({ wordsPerView }, 'perView')} />
-        <Color label={t('color')} value={captions.style.color} onChange={(color) => set({ style: { ...captions.style, color } }, 'color')} />
-        <Color label={t('highlight')} value={captions.highlight} onChange={(highlight) => set({ highlight }, 'highlight')} />
-      </Group>
-      <Group title={t('words')}>
-        {!lines.length && <p className="text-sm text-ink-muted">{t('empty')}</p>}
-        {lines.map((line) => {
-          const text = line.words.map((word) => word.text).join(' ')
-          return (
-            <div key={`${line.startMs}:${text}`} className="flex items-center gap-2">
-              <span aria-hidden="true" className="w-9 shrink-0 text-xs text-ink-muted tabular-nums">{clock(line.startMs)}</span>
-              <input defaultValue={text} maxLength={300} aria-label={t('line', { time: clock(line.startMs, true) })} className={cx(FIELD, 'h-9')} onFocus={() => seek(line.startMs)}
-                onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur() }}
-                onBlur={(event) => { const written = event.target.value; if (written.trim() !== text) edit((now) => rewriteLine(now, line.words, written)) }} />
-            </div>
-          )
-        })}
-      </Group>
-    </>
-  )
-}
+import { ALERT, clock, cx, FIELD, FOCUS, Group, PRIMARY, SECONDARY, Select, Slider } from './controls'
+import { useEditor, type Editor } from './editor-context'
 
 /** `say`: the line's own reading, as long as its words stay the same (see spoken.ts). */
 interface Said { text: string; say?: string; voice: VoiceName; ratePct: number }
@@ -92,9 +21,11 @@ async function speak(said: Said): Promise<{ spoken: SpokenPart; file: VideoMedia
   return { spoken, file: await followMedia(spoken.assetId) }
 }
 
-interface AudioPanelProps { doc: VideoDoc; files: Readonly<Record<string, VideoMedia>>; addFiles: (files: VideoMedia[]) => void; edit: Edit; select: (id: string) => void; playhead: Playhead }
+type VoicePart = Pick<Editor, 'files' | 'addFiles' | 'edit' | 'select' | 'playhead'>
 
-export function AudioPanel({ doc, files, addFiles, edit, select, playhead }: AudioPanelProps) {
+/** Panel Suara: every spoken line, a new one, or the owner's own recording. */
+export function VoicePanel() {
+  const { doc, files, addFiles, edit, select, playhead } = useEditor()
   const t = useTranslations('video.audioPanel')
   const lines = doc.audio.filter((item) => item.role === 'voice').toSorted((a, b) => a.startMs - b.startMs)
   return (
@@ -116,12 +47,11 @@ export function AudioPanel({ doc, files, addFiles, edit, select, playhead }: Aud
         }} clear />
       </Group>
       <Group title={t('record')}><Recorder {...{ addFiles, edit, playhead }} /></Group>
-      <p className="px-4 py-4 text-sm text-ink-muted">{t('music')}</p>
     </>
   )
 }
 
-function VoiceLine({ line, number, files, addFiles, edit, select }: { line: AudioItem; number: number } & Pick<AudioPanelProps, 'files' | 'addFiles' | 'edit' | 'select'>) {
+function VoiceLine({ line, number, files, addFiles, edit, select }: { line: AudioItem; number: number } & Pick<VoicePart, 'files' | 'addFiles' | 'edit' | 'select'>) {
   const t = useTranslations('video.audioPanel')
   const { voice } = line
   return (
@@ -172,7 +102,7 @@ function SpeechForm({ label, start, make, clear }: { label: string; start: Said;
 }
 
 const RECORD_MAX_MS = 90_000
-function Recorder({ addFiles, edit, playhead }: Pick<AudioPanelProps, 'addFiles' | 'edit' | 'playhead'>) {
+function Recorder({ addFiles, edit, playhead }: Pick<VoicePart, 'addFiles' | 'edit' | 'playhead'>) {
   const t = useTranslations('video')
   const [state, setState] = useState<'idle' | 'recording' | 'saving'>('idle')
   const [ms, setMs] = useState(0)

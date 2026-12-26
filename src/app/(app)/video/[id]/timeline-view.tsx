@@ -10,7 +10,7 @@ import { moveItem, reorderClip, snap, snapMove, snapPoints, trim } from '@/lib/v
 import type { VideoMedia } from '@/lib/video/options'
 import { clipSpans, docDurationMs } from '@/lib/video/timeline'
 import { clock, cx, FOCUS, IconButton, type IconType } from './controls'
-import type { Edit } from './use-project'
+import { useEditor } from './editor-context'
 import { usePlayhead, type Playhead } from './use-player'
 
 /** Width of the row names, in px; the ruler's zero sits right behind it. */
@@ -32,20 +32,8 @@ function lanes<T extends { startMs: number; durationMs: number }>(items: readonl
   return { placed, count: Math.max(1, ends.length) }
 }
 
-export interface TimelineProps {
-  doc: VideoDoc
-  files: Readonly<Record<string, VideoMedia>>
-  playhead: Playhead
-  playing: boolean
-  selectedId: string | null
-  select: (id: string | null) => void
-  seek: (ms: number) => void
-  edit: Edit
-  actions: { split: () => void; copy: () => void; remove: () => void; move: (by: -1 | 1) => void }
-  openCaptions: () => void
-}
-
-export function TimelineView({ doc, files, playhead, playing, selectedId, select, seek, edit, actions, openCaptions }: TimelineProps) {
+export function TimelineView() {
+  const { doc, files, playhead, playing, selectedId, select, seek, edit, actions, openPanel } = useEditor()
   const t = useTranslations('video.timeline')
   const [zoom, setZoom] = useState(3)
   const scroller = useRef<HTMLDivElement>(null)
@@ -166,7 +154,7 @@ export function TimelineView({ doc, files, playhead, playing, selectedId, select
           </Row>
           <Row icon={Captions} name={t('captions')} height={28}>
             {doc.captions.on && captionLines(doc).map((page) => (
-              <button key={`${page.startMs}-${page.words[0].text}`} type="button" onClick={() => { seek(page.startMs); openCaptions() }}
+              <button key={`${page.startMs}-${page.words[0].text}`} type="button" onClick={() => { seek(page.startMs); openPanel('captions') }}
                 className={cx('absolute top-0 h-[26px] truncate rounded-md border border-white bg-emerald-100 px-1 text-left text-xs text-emerald-950', FOCUS)}
                 style={{ left: page.startMs * px, width: Math.max(4, (page.endMs - page.startMs) * px) }}>{page.words.map((word) => word.text).join(' ')}</button>
             ))}

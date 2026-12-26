@@ -67,10 +67,10 @@ export function useProject(project: Pick<VideoProjectDetail, 'id' | 'doc' | 'rev
   }, [id])
 
   const set = useCallback((next: History<VideoDoc>) => {
-    if (next === now.current) return
+    // After a conflict the newer version is the one that counts; here it can only be looked at.
+    if (next === now.current || stopped.current) return
     now.current = next
     setHistory(next)
-    if (stopped.current) return
     setSave((before) => before.state === 'saving' ? before : { state: 'dirty', error: null })
     clearTimeout(timer.current)
     timer.current = setTimeout(() => void flush(), SAVE_AFTER_MS)

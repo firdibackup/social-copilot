@@ -2,11 +2,11 @@
 
 import { Maximize, Pause, Play, ShieldCheck } from 'lucide-react'
 import { useTranslations } from 'next-intl'
-import { useRef, useState, useSyncExternalStore, type PointerEvent, type RefObject } from 'react'
+import { useRef, useState, useSyncExternalStore, type PointerEvent } from 'react'
 import { VIDEO_SIZES, type Overlay, type TextItem, type VideoDoc } from '@/lib/video/doc'
 import { SAFE } from '@/lib/video/presets'
 import { clock, cx, IconButton } from './controls'
-import type { Edit } from './use-project'
+import { useEditor } from './editor-context'
 import { usePlayhead, type Playhead } from './use-player'
 
 const MIDDLE = 0.02
@@ -24,10 +24,8 @@ function areaOf(item: Overlay | TextItem, doc: VideoDoc): Area {
 const shown = (item: Overlay | TextItem, ms: number) => ms >= item.startMs && ms < item.startMs + item.durationMs
 
 const noChange = () => () => undefined
-export function Preview({ canvas, doc, playhead, state, toggle, selectedId, select, edit, total }: {
-  canvas: RefObject<HTMLCanvasElement | null>; doc: VideoDoc; playhead: Playhead; state: string; toggle: () => void
-  selectedId: string | null; select: (id: string | null) => void; edit: Edit; total: number
-}) {
+export function Preview() {
+  const { canvasRef, doc, playhead, state, toggle, selectedId, select, edit, total } = useEditor()
   const t = useTranslations('video.preview')
   const stage = useRef<HTMLDivElement>(null)
   const [safe, setSafe] = useState(false)
@@ -70,7 +68,7 @@ export function Preview({ canvas, doc, playhead, state, toggle, selectedId, sele
       <div ref={stage} className="flex min-h-0 flex-1 items-center justify-center p-3 [container-type:size]">
         <div className="relative touch-none overflow-hidden rounded-lg bg-black shadow-sm" title={selectedId ? t('drag') : undefined} style={{ aspectRatio: `${width} / ${height}`, height: `min(100cqh, 100cqw * ${height / width})` }}
           onPointerDown={down} onPointerMove={move} onPointerUp={stop} onPointerCancel={stop}>
-          <canvas ref={canvas} role="img" aria-label={t('label')} className="block size-full" />
+          <canvas ref={canvasRef} role="img" aria-label={t('label')} className="block size-full" />
           {!total && <p className="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-white">{t('empty')}</p>}
           {safe && (
             <div aria-hidden="true" className="pointer-events-none absolute inset-0">

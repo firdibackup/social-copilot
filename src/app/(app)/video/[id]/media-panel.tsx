@@ -9,6 +9,7 @@ import { showStorageFullDialog } from '@/components/storage-full'
 import { errorCode, followJob, followMedia, plainUrl, uploadVideoFile, videoApi } from '@/lib/video/client'
 import type { MediaHit, VideoErrorCode, VideoJob, VideoMedia } from '@/lib/video/options'
 import { ALERT, cx, FIELD, FOCUS, IconButton, Segmented, SECONDARY, clock } from './controls'
+import { useEditor } from './editor-context'
 
 type Tab = 'mine' | 'aset' | 'search' | 'link'
 export interface MediaActions {
@@ -21,7 +22,8 @@ export interface MediaActions {
 }
 
 /** Files to put in the video: the owner's own, the Aset photos, Wikimedia Commons, or a link. */
-export function MediaPanel({ actions }: { actions: MediaActions }) {
+export function MediaPanel() {
+  const { media: actions } = useEditor()
   const t = useTranslations('video')
   const [tab, setTab] = useState<Tab>('mine')
   const [library, setLibrary] = useState<Record<'mine' | 'aset', VideoMedia[] | null>>({ mine: null, aset: null })
@@ -52,7 +54,7 @@ export function MediaPanel({ actions }: { actions: MediaActions }) {
 
   return (
     <div className="space-y-4 p-4">
-      <Segmented label={t('editor.media')} value={tab} options={(['mine', 'aset', 'search', 'link'] as const).map((key) => [key, t(`media.${key}`)] as const)} onChange={(next) => { setError(null); setTab(next) }} />
+      <Segmented label={t('panels.media')} value={tab} options={(['mine', 'aset', 'search', 'link'] as const).map((key) => [key, t(`media.${key}`)] as const)} onChange={(next) => { setError(null); setTab(next) }} />
       <div hidden={tab !== 'mine'}><Uploads arrived={arrived} /></div>
       {error && <p role="alert" className={ALERT}>{t(`errors.${error}`)}</p>}
       {list && (

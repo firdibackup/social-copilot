@@ -6,70 +6,42 @@ import { useRouter } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { useEffect, useId, useRef, useState } from 'react'
 import { showUpgradeDialog } from '@/components/upgrade-dialog'
-import type { Locale } from '@/i18n/locale-config'
 import { CAPTION_MAX_LENGTH } from '@/lib/caption'
 import { MIN_LEAD_MS, suggestedSlot, toWibInput } from '@/lib/format'
-import { errorCode, followJob, videoApi } from '@/lib/video/client'
+import { errorCode, videoApi } from '@/lib/video/client'
 import { creditLines } from '@/lib/video/compose'
-import type { VideoDoc } from '@/lib/video/doc'
-import type { VideoErrorCode, VideoJob, VideoProjectDetail } from '@/lib/video/options'
+import type { VideoErrorCode } from '@/lib/video/options'
 import { ALERT, clock, cx, FIELD, FOCUS, IconButton, PRIMARY, ProgressBar, SECONDARY } from './controls'
-
-interface Props { project: VideoProjectDetail; doc: VideoDoc; revision: number; coverAtMs: number; locale: Locale; flush: () => Promise<boolean>; close: () => void }
+import { useEditor } from './editor-context'
 
 /** Makes the file, then hands it to the owner: download, a draft, or a planned reel. Nothing is published from here at once. */
-export function PublishDialog({ project, doc, revision, coverAtMs, locale, flush, close }: Props) {
+export function PublishDialog() {
+  const { project, doc, revision, locale, render: { file: render, job, starting, error: failed, make, cancel }, finishAt, closeFinish: close } = useEditor()
+  const coverAtMs = finishAt ?? 0
   const t = useTranslations('video')
   const router = useRouter()
   const id = useId()
   const dialog = useRef<HTMLDialogElement>(null)
-  const [render, setRender] = useState(project.render)
-  const [job, setJob] = useState<VideoJob | null>(project.jobs.find((one) => one.kind === 'render' && (one.status === 'pending' || one.status === 'running')) ?? null)
-  const [starting, setStarting] = useState(false)
-  const [error, setError] = useState<VideoErrorCode | null>(null)
+  const [problem, setProblem] = useState<VideoErrorCode | null>(null)
+  const error = problem ?? failed
   const [caption, setCaption] = useState(project.caption)
   const [now] = useState(() => new Date())
   const [at, setAt] = useState(() => suggestedSlot(now, locale).value)
   const [posting, setPosting] = useState(false)
   const [posted, setPosted] = useState<'drafted' | 'scheduled' | null>(null)
   const credits = creditLines(doc)
-  const jobId = job?.id ?? null
 
   useEffect(() => { dialog.current?.showModal() }, [])
-  useEffect(() => {
-    if (!jobId) return
-    const leave = new AbortController()
-    followJob(jobId, setJob, leave.signal)
-      .then(() => videoApi<{ project: VideoProjectDetail }>(`projects/${project.id}`, { signal: leave.signal }))
-      .then((answer) => { setRender(answer.project.render); setJob(null) })
-      .catch((cause: unknown) => { if (!leave.signal.aborted) { setError(errorCode(cause)); setJob(null) } })
-    return () => leave.abort()
-  }, [jobId, project.id])
-
-  const make = async () => {
-    setStarting(true)
-    setError(null)
-    setPosted(null)
-    try {
-      if (!await flush()) return setError('conflict')
-      const answer = await videoApi<{ jobId: string }>(`projects/${project.id}/render`, { method: 'POST', body: { coverAtMs: Math.round(coverAtMs) } })
-      setJob({ id: answer.jobId, kind: 'render', status: 'pending', step: '', progress: 0, error: null, projectId: project.id, assetId: null, result: null, createdAt: '' })
-    } catch (cause) {
-      setError(errorCode(cause))
-    } finally {
-      setStarting(false)
-    }
-  }
   const post = async (when: string | null) => {
     setPosting(true)
-    setError(null)
+    setProblem(null)
     setPosted(null)
     try {
       await videoApi(`projects/${project.id}/post`, { method: 'POST', body: { caption, ...(when !== null && { at: when }) } })
       setPosted(when === null ? 'drafted' : 'scheduled')
     } catch (cause) {
       const code = errorCode(cause)
-      setError(code)
+      setProblem(code)
       if (code === 'trial') void showUpgradeDialog(router.push)
     } finally {
       setPosting(false)
@@ -94,12 +66,12 @@ export function PublishDialog({ project, doc, revision, coverAtMs, locale, flush
           <div className="space-y-3">
             <p role="status" className="text-sm">{t('finish.working', { step: t(`steps.${job.step || 'waiting'}`), percent: job.progress })}</p>
             <ProgressBar label={t('finish.title')} percent={job.progress} />
-            <button type="button" className={SECONDARY} onClick={() => videoApi(`jobs/${job.id}`, { method: 'DELETE' }).catch((cause: unknown) => setError(errorCode(cause)))}>{t('finish.cancel')}</button>
+            <button type="button" className={SECONDARY} onClick={() => void cancel()}>{t('finish.cancel')}</button>
           </div>
         ) : (
           <div className="space-y-1.5">
             <div className="flex flex-wrap gap-2">
-              <button type="button" disabled={starting} onClick={make} className={cx(render && !old ? SECONDARY : PRIMARY, 'flex-1')}>{t(render ? 'finish.again' : 'finish.make')}</button>
+              <button type="button" disabled={starting} onClick={() => { setProblem(null); setPosted(null); void make(coverAtMs) }} className={cx(render && !old ? SECONDARY : PRIMARY, 'flex-1')}>{t(render ? 'finish.again' : 'finish.make')}</button>
               {render && <a href={`${render.url}${render.url.includes('?') ? '&' : '?'}download=${encodeURIComponent(`${project.title.replace(/[^\p{L}\p{N} _-]+/gu, '').trim() || 'video'}.mp4`)}`} className={cx(old ? SECONDARY : PRIMARY, 'flex-1')}><Download size={16} aria-hidden="true" />{t('finish.download')}</a>}
             </div>
             <p className="text-xs text-ink-muted">{t('finish.cover', { time: clock(coverAtMs, true) })}. {t('finish.free')}</p>
@@ -110,7 +82,7 @@ export function PublishDialog({ project, doc, revision, coverAtMs, locale, flush
           <div className="space-y-3 border-t border-hairline pt-4">
             <label htmlFor={`${id}-caption`} className="block text-sm font-semibold">{t('finish.caption')}</label>
             <textarea id={`${id}-caption`} rows={6} maxLength={CAPTION_MAX_LENGTH} value={caption} onChange={(event) => setCaption(event.target.value)}
-              onBlur={() => { if (caption !== project.caption) void videoApi(`projects/${project.id}`, { method: 'PATCH', body: { caption } }).catch((cause: unknown) => setError(errorCode(cause))) }} className={cx(FIELD, 'py-2')} />
+              onBlur={() => { if (caption !== project.caption) void videoApi(`projects/${project.id}`, { method: 'PATCH', body: { caption } }).catch((cause: unknown) => setProblem(errorCode(cause))) }} className={cx(FIELD, 'py-2')} />
             {credits.some((line) => !caption.includes(line)) && (
               <button type="button" className={cx(SECONDARY, 'w-full')} onClick={() => setCaption([caption.trimEnd(), credits.filter((line) => !caption.includes(line)).join('\n')].filter(Boolean).join('\n\n'))}>{t('finish.credits')}</button>
             )}
