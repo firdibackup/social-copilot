@@ -808,7 +808,7 @@
   "quota": {
     "title": "Remaining AI quota",
     "checkedAt": "Updated {time}",
-    "empty": "No quota data yet. The worker reads it from 9Router every 5 minutes once the 9Router dashboard password is set on the worker.",
+    "empty": "No quota data yet. The worker reads it from 9Router every minute once the 9Router dashboard password is set on the worker.",
     "stale": "This data is more than 20 minutes old. The worker may have stopped or the 9Router dashboard password changed.",
     "loadError": "Could not load the remaining AI quota.",
     "imageTitle": "{name} images",
@@ -874,7 +874,13 @@
       "mati": "9Router couldn't be reached or didn't answer in time."
     },
     "until": "Tried again after {time}",
-    "checkedAt": "Last status {time}",
+    "checkedAt": "Checked {time} ({ago})",
+    "live": "Updates by itself. The worker checks every channel each minute without drawing an image: Google Gemini VPS through its server status, Antigravity and ChatGPT through the quota left in the 9Router dashboard.",
+    "ago": {
+      "seconds": "{count} seconds ago",
+      "minutes": "{count} minutes ago",
+      "hours": "{count} hours ago"
+    },
     "noStatus": "No image from this channel since image channels were set up.",
     "noStatusVps": "No data yet. The worker records a status every minute once Google Gemini VPS is installed on the VPS.",
     "usage": {

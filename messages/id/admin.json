@@ -808,7 +808,7 @@
   "quota": {
     "title": "Sisa kuota AI",
     "checkedAt": "Diperbarui {time}",
-    "empty": "Belum ada data kuota. Worker membacanya dari 9Router tiap 5 menit setelah sandi dasbor 9Router dipasang di worker.",
+    "empty": "Belum ada data kuota. Worker membacanya dari 9Router tiap menit setelah sandi dasbor 9Router dipasang di worker.",
     "stale": "Data ini sudah lebih dari 20 menit. Worker mungkin berhenti atau sandi dasbor 9Router berubah.",
     "loadError": "Sisa kuota AI gagal dimuat.",
     "imageTitle": "Gambar {name}",
@@ -874,7 +874,13 @@
       "mati": "9Router tidak bisa dihubungi atau tidak menjawab tepat waktu."
     },
     "until": "Dicoba lagi setelah {time}",
-    "checkedAt": "Status terakhir {time}",
+    "checkedAt": "Dicek {time} ({ago})",
+    "live": "Diperbarui otomatis. Worker mengecek tiap saluran setiap menit tanpa membuat gambar: Google Gemini VPS lewat status servernya, Antigravity dan ChatGPT lewat sisa kuota di dasbor 9Router.",
+    "ago": {
+      "seconds": "{count} detik lalu",
+      "minutes": "{count} menit lalu",
+      "hours": "{count} jam lalu"
+    },
     "noStatus": "Belum ada gambar dari saluran ini sejak saluran gambar dipasang.",
     "noStatusVps": "Belum ada data. Worker mencatat status tiap menit setelah Google Gemini VPS dipasang di VPS.",
     "usage": {

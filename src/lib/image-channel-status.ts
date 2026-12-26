@@ -1,6 +1,7 @@
 import 'server-only'
 import { ConfigError, describeError } from './errors'
-import { IMAGE_CHANNELS, skipUntil, type ChannelErrorKind, type ChannelFailure, type ImageChannel } from './image-channel-options'
+import { IMAGE_CHANNELS, quotaMayReplace, skipUntil, type ChannelErrorKind, type ChannelFailure, type ImageChannel, type RouterChannel } from './image-channel-options'
+import { providerQuota, type QuotaProvider, type QuotaSnapshot } from './router-quota-options'
 import { db, unwrap } from './supabase'
 
 /** Until when this process leaves a channel out after a failure; an image it draws later, or a new cookie, clears it. */
@@ -135,4 +136,23 @@ export async function readChannelStatus(channel: ImageChannel): Promise<ChannelS
 /** Usage rows older than 30 days. */
 export async function pruneChannelUses(now = Date.now()): Promise<void> {
   unwrap(await db().from('image_channel_uses').delete().lt('created_at', new Date(now - 30 * 24 * HOUR).toISOString()))
+}
+
+const ROUTER_PROVIDERS: [RouterChannel, QuotaProvider][] = [
+  ['antigravity', 'antigravity'],
+  ['chatgpt', 'codex'],
+]
+
+/**
+ * The worker's minute check of the 9Router channels, drawing nothing: from the quota snapshot it just read, a channel
+ * with quota left on any account is marked healthy and asked again at once, and one spent on every account is left out
+ * until the first account recovers. A status newer than the reading, or another failure under 15 minutes old, stays.
+ */
+export async function applyRouterQuota(snapshot: QuotaSnapshot): Promise<void> {
+  for (const [channel, provider] of ROUTER_PROVIDERS) {
+    const quota = providerQuota(snapshot.accounts, provider)
+    if (!quota || !quotaMayReplace(await readChannelStatus(channel), snapshot.checkedAt)) continue
+    if (quota.open) await recordChannelSuccess(channel, false)
+    else await recordChannelFailure(channel, { kind: 'limit_habis', until: quota.until }, 'Dasbor 9Router: kuota semua akun saluran ini habis', false)
+  }
 }

@@ -18,6 +18,7 @@ import { CARD, CARD_TITLE, HINT } from '../ui'
 import { ChannelForm } from './channel-form'
 import { CookieForm } from './cookie-form'
 import { GeminiCredits } from './gemini-credits'
+import { LiveRefresh } from './live-refresh'
 import { LoginCard } from './login-card'
 
 type Translate = Awaited<ReturnType<typeof getTranslations<'admin'>>>
@@ -56,6 +57,7 @@ async function Channels() {
     quietly(listModels(), 'daftar model 9Router'),
   ])
   const config = settings.imageChannels
+  const now = new Date().getTime()
   const imageModels = [...new Set([ANTIGRAVITY_MODEL, CHATGPT_MODEL, ...(models ?? []).filter(isImageModel)])]
 
   return (
@@ -64,11 +66,13 @@ async function Channels() {
         <div className="space-y-1">
           <h2 className={CARD_TITLE}>{t('imageChannels.title')}</h2>
           <p className={HINT}>{t(`imageChannels.modes.${config.mode}.hint`)}</p>
+          <p className={HINT}>{t('imageChannels.live')}</p>
         </div>
+        <LiveRefresh />
         {!overview && <Notice tone="warning">{t('imageChannels.migration')}</Notice>}
         <ol className="grid gap-3 lg:grid-cols-3">
           {config.order.map((channel, index) => (
-            <ChannelCard key={channel} channel={channel} step={index + 1} config={config} overview={overview?.[channel] ?? null} t={t} locale={locale} />
+            <ChannelCard key={channel} channel={channel} step={index + 1} config={config} overview={overview?.[channel] ?? null} now={now} t={t} locale={locale} />
           ))}
         </ol>
       </section>
@@ -122,6 +126,7 @@ function ChannelCard({
   step,
   config,
   overview,
+  now,
   t,
   locale,
 }: {
@@ -129,6 +134,7 @@ function ChannelCard({
   step: number
   config: ChannelConfig
   overview: ChannelOverview | null
+  now: number
   t: Translate
   locale: Locale
 }) {
@@ -163,7 +169,7 @@ function ChannelCard({
         </div>
       )}
       {!status && on && <p className={HINT}>{t(channel === 'gemini_vps' ? 'imageChannels.noStatusVps' : 'imageChannels.noStatus')}</p>}
-      {status && <p className={HINT}>{t('imageChannels.checkedAt', { time: formatShortDateTime(new Date(status.updatedAt), locale) })}</p>}
+      {status && <p className={HINT}>{t('imageChannels.checkedAt', { time: formatShortDateTime(new Date(status.updatedAt), locale), ago: ago(status.updatedAt, now, t) })}</p>}
       {overview && (
         <dl className="grid grid-cols-4 gap-2 border-t border-zinc-100 pt-3 text-center">
           {(['last5h', 'last24h', 'last7d', 'failed24h'] as const).map((key) => (
@@ -176,6 +182,15 @@ function ChannelCard({
       )}
     </li>
   )
+}
+
+/** How long ago, in the largest whole unit: the worker writes each channel's status about once a minute. */
+function ago(time: string, now: number, t: Translate): string {
+  const seconds = Math.max(0, Math.round((now - Date.parse(time)) / 1000))
+  if (seconds < 60) return t('imageChannels.ago.seconds', { count: seconds })
+  const minutes = Math.round(seconds / 60)
+  if (minutes < 60) return t('imageChannels.ago.minutes', { count: minutes })
+  return t('imageChannels.ago.hours', { count: Math.round(minutes / 60) })
 }
 
 function CookieState({ cookie, t, locale }: { cookie: GeminiCookieInfo | null; t: Translate; locale: Locale }) {

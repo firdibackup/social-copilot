@@ -247,8 +247,12 @@ export async function saveGeminiCookie(adminId: string | null, header: string): 
   return version
 }
 
-/** Credits move only while images are drawn; one reading asks Google twice. */
-const USAGE_EVERY_MS = 5 * 60_000
+/**
+ * Credits move only while images are drawn and when a window resets, and one reading asks Google twice: so every
+ * minute after an image or a reset, else every 5 minutes.
+ */
+const USAGE_BUSY_MS = 50_000
+const USAGE_IDLE_MS = 5 * 60_000
 const USAGE_TIMEOUT_MS = 30_000
 
 /**
@@ -257,8 +261,13 @@ const USAGE_TIMEOUT_MS = 30_000
  */
 async function refreshGeminiUsage(row: CookieRow): Promise<void> {
   const previous = readGeminiUsage(row.usage)
-  if (previous && Date.now() - Date.parse(previous.checkedAt) < USAGE_EVERY_MS) return
+  const since = previous ? Date.now() - Date.parse(previous.checkedAt) : Infinity
+  if (previous && since < USAGE_BUSY_MS) return
   try {
+    if (previous && since < USAGE_IDLE_MS) {
+      const reset = previous.windows.some((window) => window.resetAt !== null && Date.parse(window.resetAt) <= Date.now())
+      if (!reset && (await countChannelImages('gemini_vps', previous.checkedAt, new Date().toISOString())) === 0) return
+    }
     const response = await fetch(`${baseUrl()}/carousely/usage`, {
       headers: { 'x-goog-api-key': setting('GEMINI_VPS_KEY') ?? '' },
       signal: AbortSignal.timeout(USAGE_TIMEOUT_MS),

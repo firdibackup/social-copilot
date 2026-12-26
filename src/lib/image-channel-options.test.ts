@@ -6,9 +6,11 @@ import {
   cookieProgress,
   classifyGeminiVps,
   parseChannelForm,
+  quotaMayReplace,
   readChannelConfig,
   readCookieHeader,
   skipUntil,
+  type ChannelErrorKind,
 } from './image-channel-options'
 
 const NOW = new Date('2026-12-25T10:00:00.000Z')
@@ -149,5 +151,26 @@ describe('cookieProgress', () => {
     // An image that failed while Gemini-FastAPI restarted doesn't end the wait, until the failure stands.
     expect(cookieProgress(4, applied, status('gagal', '2026-12-25T10:01:05.000Z', 'mati'), at('10:01:30'))).toEqual({ step: 'mengecek' })
     expect(cookieProgress(4, applied, status('gagal', '2026-12-25T10:03:00.000Z', 'mati'), at('10:03:30'))).toEqual({ step: 'gagal', kind: 'mati' })
+  })
+})
+
+describe('quotaMayReplace', () => {
+  const read = '2026-12-26T05:00:00.000Z'
+  const status = (state: 'sehat' | 'gagal', errorKind: ChannelErrorKind | null, updatedAt: string) => ({ state, errorKind, updatedAt })
+
+  it('replaces a spent limit, an unreachable 9Router or a success written before the reading', () => {
+    expect(quotaMayReplace(null, read)).toBe(true)
+    expect(quotaMayReplace(status('gagal', 'limit_habis', '2026-12-25T08:24:55.347Z'), read)).toBe(true)
+    expect(quotaMayReplace(status('gagal', 'mati', '2026-12-26T04:59:00.000Z'), read)).toBe(true)
+    expect(quotaMayReplace(status('sehat', null, '2026-12-26T04:59:59.000Z'), read)).toBe(true)
+  })
+
+  it('never replaces a status written after the reading', () => {
+    expect(quotaMayReplace(status('gagal', 'limit_habis', '2026-12-26T05:00:30.000Z'), read)).toBe(false)
+  })
+
+  it('keeps another failure for 15 minutes', () => {
+    expect(quotaMayReplace(status('gagal', 'lainnya', '2026-12-26T04:50:00.000Z'), read)).toBe(false)
+    expect(quotaMayReplace(status('gagal', 'lainnya', '2026-12-26T04:45:00.000Z'), read)).toBe(true)
   })
 })
