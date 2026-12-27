@@ -64,7 +64,7 @@ function mediaOf(visual: ReelVisual | undefined, ms: number, order: number, wish
   }
   // A still always moves, however quiet the script wants it; a whole one only nearer or farther, so no side of it goes.
   const moves = visual.whole ? MOTIONS.filter((motion) => motion.startsWith('zoom')) : MOTIONS
-  if (visual.kind === 'image') return { ...shared, motion: shot || !moves.includes(wish) ? moves[order % moves.length] : wish, media: { kind: 'image', assetId: visual.assetId } }
+  if (visual.kind === 'image') return { ...shared, motion: shot || wish === 'none' || (visual.whole && !moves.includes(wish)) ? moves[order % moves.length] : wish, media: { kind: 'image', assetId: visual.assetId } }
   const speed = fillSpeed(visual.durationMs, ms) ?? SLOWEST
   // Past the title card many free videos open with, when there is film to spare. Silent: the narrator speaks.
   const trimStartMs = Math.min(2000, Math.max(0, Math.floor(visual.durationMs - ms * speed)))

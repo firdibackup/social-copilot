@@ -9,8 +9,6 @@ describe('the drawings of a reel', () => {
     expect(sameThing(plan('ship', 'white passenger ship'), plan('ferry', 'Pelni ferry'))).toBe(true)
     expect(sameThing(plan('calendars', 'desk calendar'), plan('planner'))).toBe(true)
     expect(sameThing(plan('object', 'large ferry at the dock'), plan('ship'))).toBe(true)
-    // The ojek fares of 27 December: a wallet, a blank card and a blank receipt in one reel.
-    expect(sameThing(plan('receipt', 'blank paper receipt'), plan('wallet', 'closed wallet in hand'))).toBe(true)
     expect(sameThing(plan('ticket', 'ship ticket on a suitcase'), plan('ship'))).toBe(false)
     expect(sameThing(plan('ticket', 'ship ticket on a suitcase'), plan('suitcase'))).toBe(false)
     expect(sameThing(plan('sack', 'sack of coffee beans'), plan('cup', 'cup of coffee'))).toBe(false)
@@ -20,8 +18,8 @@ describe('the drawings of a reel', () => {
     const made: Drawings = new Map([[0, { subject: 'ship at sea', kind: 'ship', picture: 'x', distance: 'wide', angle: 'eye' }]])
     const { plans, issues } = readDrawings(answer(
       { no: 2, subject: 'white ferry', kind: 'ferry', picture: 'A ferry.' },
-      { no: 3, subject: 'desk calendar', kind: 'calendar', picture: 'A calendar with Mount Fuji.' },
-      { no: 4, subject: 'paper ticket', kind: 'ticket', picture: 'A blank ticket.', distance: 'wide', angle: 'eye' },
+      { no: 3, subject: 'harbour gate', kind: 'gate', picture: 'A gate with Mount Fuji.' },
+      { no: 4, subject: 'old suitcase', kind: 'suitcase', picture: 'A suitcase on a bench.', distance: 'wide', angle: 'eye' },
     ), [1, 2, 3, 4], made, 'Penumpang Pelni naik')
     expect([...plans.keys()]).toEqual([3])
     expect(issues).toEqual([
@@ -42,11 +40,23 @@ describe('the drawings of a reel', () => {
       { no: 7, subject: 'hands on a wheel', kind: 'hands', picture: 'Two hands steering plain white cars.' },
     ]
     const { plans, issues } = readDrawings(JSON.stringify({ produk: [{ nama: 'BYD Seal', jenis: 'car' }], adegan: rows }), [0, 1, 2, 3, 4, 5, 6], new Map(), 'BYD Seal')
-    expect([...plans.keys()]).toEqual([4, 5])
+    expect([...plans.keys()]).toEqual([2, 4, 5, 6])
     expect(issues).toEqual([
       'Adegan 1: rupiah, banknotes tidak boleh digambar. Pilih benda lain.', 'Adegan 2: garuda, coat of arms tidak boleh digambar. Pilih benda lain.',
-      ...[3, 4, 7].map((no) => `Adegan ${no}: BYD Seal barang bermerek, tidak boleh digambar. Pilih benda lain dari kalimatnya, tanpa car di mana pun pada gambarnya.`),
+'Adegan 4: BYD Seal barang bermerek, tidak boleh digambar. Gambar barang jenis itu tanpa merek kalau kalimatnya bicara umum, atau isi "kartu": true.',
     ])
+  })
+
+  it('draws nothing that comes out as an empty box, and takes a card for it as long as there is room', () => {
+    const rows = [
+      { no: 1, subject: 'hand holding a smartphone', kind: 'smartphone', picture: 'A phone on a table.' },
+      { no: 2, subject: 'shop counter', kind: 'counter', picture: 'A counter with a blank white sign.' },
+      { no: 3, kartu: true }, { no: 4, subject: 'clay jar', kind: 'jar', picture: 'A jar on a step.' },
+    ]
+    const read = (full: boolean) => readDrawings(answer(...rows), [0, 1, 2, 3], new Map(), '', full)
+    expect([[...read(false).plans.keys()], read(false).cards, read(false).issues.map((issue) => issue.slice(0, 20))]).toEqual([[3], [2], ['Adegan 1: "smartphon', 'Adegan 2: "blank whi']])
+    expect(read(true).cards).toEqual([])
+    expect(read(true).issues[2]).toContain('jatah kartu di video ini sudah habis')
   })
 
   it('gives no two drawings the same distance and angle, and neighbours another distance', () => {
@@ -58,12 +68,12 @@ describe('the drawings of a reel', () => {
     expect(all.some(({ distance }, scene) => scene > 0 && all[scene - 1].distance === distance)).toBe(false)
   })
 
-  it('takes out what is off its sentence, flawed or a repeat: a drawing before a photo, never the story\'s own photo', () => {
+  it('takes out what is off its sentence, flawed or a repeat: of twins the drawing before the photo', () => {
     const shots = (['news', 'ai', 'ai', 'found', 'found', 'ai'] as const).map((by, scene) => ({ scene, by, assetId: scene === 5 ? 'a2' : `a${scene}` }))
     const reviews = parseReelReview(JSON.stringify({ gambar: [
       { no: 1, cocok: 3, sama: [2] }, { no: 2, cocok: 9, sama: [1, 3] }, { no: 3, cocok: 8, sama: [6] },
       { no: 4, isi: 'roti', cocok: 5 }, { no: 5, cocok: 9, cacat: 'tangan lepas' }, { no: 6, cocok: 8, sama: [3, 99] },
     ] }), 6)
-    expect([...reviewFaults(reviews, shots)]).toEqual([[3, 'cocok 5: roti'], [4, 'cacat: tangan lepas'], [1, 'sama dengan gambar adegan 1']])
+    expect([...reviewFaults(reviews, shots)]).toEqual([[0, 'cocok 3: '], [3, 'cocok 5: roti'], [4, 'cacat: tangan lepas'], [2, 'sama dengan gambar adegan 2']])
   })
 })

@@ -1,0 +1,26 @@
+import sharp from 'sharp'
+import { describe, expect, it } from 'vitest'
+import { pictureFlaw } from './picture-flaw'
+
+const size = { width: 90, height: 160 }
+/** Blocks of `block` pixels between two greys: `block` 1 is all detail, `blur` takes it away. */
+async function picture(from: number, to: number, block = 6, blur = 0) {
+  const pixels = Buffer.alloc(size.width * size.height * 3)
+  for (let y = 0; y < size.height; y++) for (let x = 0; x < size.width; x++) {
+    const step = (Math.floor(x / block) * 7 + Math.floor(y / block) * 5) % 4
+    pixels.fill(Math.round(from + (to - from) * step / 3), (y * size.width + x) * 3, (y * size.width + x) * 3 + 3)
+  }
+  const made = sharp(pixels, { raw: { ...size, channels: 3 } })
+  return (blur ? made.blur(blur) : made).png().toBuffer()
+}
+
+describe('pictureFlaw', () => {
+  it('knows an empty, a dark and a blurred picture from a good one, without asking an AI', async () => {
+    expect(await pictureFlaw(await picture(60, 220))).toBeNull()
+    expect(await pictureFlaw(await picture(200, 204))).toBe('polos')
+    expect(await pictureFlaw(await picture(5, 60))).toBe('gelap')
+    expect(await pictureFlaw(await picture(60, 220, 6, 12))).not.toBeNull()
+    // Dusk may stay in a story of grief.
+    expect(await pictureFlaw(await picture(5, 90), { calm: true })).toBeNull()
+  })
+})
