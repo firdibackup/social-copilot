@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { AudioItem, VideoDoc } from '../doc'
-import { clampMove, cutTargets, dropIndex, duplicateMany, fitZoom, FRAME_MS, frameAtOrAfter, joints, moveMany, nearestJoint, nudge, removeMany, rulerStep, snapMany, splitAt, stackRows, transitionsToAll, trimAt, zoomAt } from './arrange'
+import { clampMove, cutTargets, dropIndex, duplicateMany, fitZoom, FRAME_MS, frameAtOrAfter, joints, keepStarts, moveMany, nearestJoint, nudge, removeMany, rulerStep, snapMany, splitAt, stackRows, transitionsToAll, trimAt, zoomAt } from './arrange'
 import { snapPoints } from './edit'
 import { clip, doc, text } from './test-doc'
 
@@ -92,6 +92,19 @@ describe('the timeline view', () => {
     expect(short.clips[0].transition.kind).toBe('none')
     expect(nearestJoint(short, 2500)!.clipId).toBe('c3')
     expect(nearestJoint(doc({ clips: [clip('c1')] }), 0)).toBeNull()
+  })
+
+  it('keeps every clip where it was when transitions come, change and go', () => {
+    const film = { kind: 'video' as const, assetId: 'f', trimStartMs: 500, speed: 1, volume: 0 }
+    const start = doc({ clips: [clip('c1'), clip('c2', { media: film }), clip('c3')] })
+    const starts = (of: VideoDoc) => joints(of).map((joint) => joint.atMs - joint.playsMs / 2)
+    const faded = keepStarts(start, transitionsToAll(start, [{ kind: 'fade', durationMs: 400 }]), () => 9000)
+    expect(starts(faded)).toEqual(starts(start))
+    expect(faded.clips.map((one) => one.durationMs - 400)).toEqual([start.clips[0].durationMs, start.clips[1].durationMs, start.clips[2].durationMs - 400])
+    expect(keepStarts(faded, transitionsToAll(faded, [{ kind: 'none', durationMs: 400 }]), () => 9000).clips.map((one) => one.durationMs)).toEqual(start.clips.map((one) => one.durationMs))
+    // The film's file ends 100 ms after the clip does.
+    const short = keepStarts(start, transitionsToAll(start, [{ kind: 'fade', durationMs: 400 }]), () => 500 + start.clips[1].durationMs + 100)
+    expect(short.clips[1].durationMs).toBe(start.clips[1].durationMs + 100)
   })
 
   it('zooms around the pointer and fits the whole video', () => {

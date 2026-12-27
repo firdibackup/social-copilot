@@ -202,6 +202,25 @@ export function transitionsToAll(doc: VideoDoc, steps: readonly TransitionStep[]
   return { ...doc, clips: doc.clips.map((clip, i) => (i === 0 ? clip : { ...clip, transition: { ...steps[(i - 1) % steps.length] } })) }
 }
 
+/**
+ * `after` with other transitions, every clip still starting where it did in `before`: a transition overlaps two clips,
+ * so the one in front plays on for as long. A film without that much left (`filmMs`: how long its file is) is the exception.
+ */
+export function keepStarts(before: VideoDoc, after: VideoDoc, filmMs: (assetId: string) => number | undefined): VideoDoc {
+  const spans = clipSpans(before)
+  const clips = [...after.clips]
+  for (let i = clips.length - 1; i > 0; i--) {
+    const { transition, durationMs } = clips[i]
+    const front = clips[i - 1]
+    const step = spans[i].startMs - spans[i - 1].startMs
+    const overlap = transition.kind === 'none' ? 0 : Math.min(transition.durationMs, Math.floor(durationMs / 2), step)
+    const film = front.media.kind === 'video' ? filmMs(front.media.assetId) : undefined
+    const most = front.media.kind === 'video' && film ? Math.max(front.durationMs, Math.floor((film - front.media.trimStartMs) / front.media.speed)) : Infinity
+    clips[i - 1] = { ...front, durationMs: Math.min(most, step + overlap) }
+  }
+  return { ...after, clips }
+}
+
 /** The filter and colour of one look on every clip. */
 export function lookToAll(doc: VideoDoc, look: Look): VideoDoc {
   return { ...doc, clips: doc.clips.map((clip) => ({ ...clip, look: { ...look } })) }

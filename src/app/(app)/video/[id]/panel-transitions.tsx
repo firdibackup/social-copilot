@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl'
 import { useEffect, useRef, useSyncExternalStore } from 'react'
 import { emptyDoc } from '@/lib/video/defaults'
 import { VIDEO_SIZES, type Clip, type Transition, type VideoDoc } from '@/lib/video/doc'
-import { frameAtOrAfter, joints, nearestJoint, transitionsToAll } from '@/lib/video/engine/arrange'
+import { frameAtOrAfter, joints, keepStarts, nearestJoint, transitionsToAll } from '@/lib/video/engine/arrange'
 import { drawFrame } from '@/lib/video/engine/draw'
 import { resolveSources, type DrawSources, type Scratch } from '@/lib/video/engine/sources'
 import { drawTransition } from '@/lib/video/engine/transitions'
@@ -46,7 +46,8 @@ export function TransitionsPanel() {
 
   if (!joint || !after || !sides) return <div className="px-4 py-2"><p className="text-sm font-medium text-ink">{t('kanvas.needTwo')}</p><p className="mt-1 text-sm text-ink-muted">{t('kanvas.needTwoHint')}</p></div>
   const { kind, durationMs } = after.transition
-  const put = (next: Partial<Clip['transition']>, tag: string) => edit((now) => ({ ...now, clips: now.clips.map((clip) => clip.id === after.id ? { ...clip, transition: { ...clip.transition, ...next } } : clip) }), `${after.id}:${tag}`)
+  const change = (to: (now: VideoDoc) => VideoDoc, tag: string) => edit((now) => keepStarts(now, to(now), (assetId) => files[assetId]?.durationMs), tag)
+  const put = (next: Partial<Clip['transition']>, tag: string) => change((now) => ({ ...now, clips: now.clips.map((clip) => clip.id === after.id ? { ...clip, transition: { ...clip.transition, ...next } } : clip) }), `${after.id}:${tag}`)
   const once = (next: Partial<Clip['transition']>) => { endGesture(); put(next, gestureTag('transition')) }
   const drawExample = (ctx: CanvasRenderingContext2D, which: Transition, ms: number) => {
     const progress = Math.min(1, Math.max(0, (ms - 350) / 800))
@@ -66,7 +67,7 @@ export function TransitionsPanel() {
         <p className="text-xs text-ink-muted">{t('kanvas.packsHint')}</p>
         <div className="grid grid-cols-2 gap-2">
           {TRANSITION_PACKS.map((pack) => (
-            <button key={pack.id} type="button" title={pack.hint} className={cx(SECONDARY, 'px-2')} onClick={() => { endGesture(); edit((now) => transitionsToAll(now, pack.steps), gestureTag('pack')) }}>{locale === 'en' ? pack.en : pack.name}</button>
+            <button key={pack.id} type="button" title={pack.hint} className={cx(SECONDARY, 'px-2')} onClick={() => { endGesture(); change((now) => transitionsToAll(now, pack.steps), gestureTag('pack')) }}>{locale === 'en' ? pack.en : pack.name}</button>
           ))}
         </div>
       </Group>
@@ -82,7 +83,7 @@ export function TransitionsPanel() {
             <Dial label={t('inspector.transitionMs')} min={100} max={1500} step={50} value={durationMs} reset={400} tag="duration" show={t('kanvas.seconds', { value: (durationMs / 1000).toLocaleString(locale) })} onChange={(value, tag) => put({ durationMs: value }, tag)} />
             {joint.shortened && <p role="status" className="text-xs text-amber-800">{t('kanvas.shortened', { seconds: (joint.playsMs / 1000).toLocaleString(locale, { maximumFractionDigits: 1 }) })}</p>}
             <button type="button" className={cx(SECONDARY, 'h-9 w-full')} onClick={play}><Play size={15} aria-hidden="true" />{t('kanvas.playTransition')}</button>
-            <button type="button" className={cx(SECONDARY, 'h-9 w-full')} onClick={() => { endGesture(); edit((now) => transitionsToAll(now, [after.transition]), gestureTag('all')) }}>{t('inspector.transitionAll')}</button>
+            <button type="button" className={cx(SECONDARY, 'h-9 w-full')} onClick={() => { endGesture(); change((now) => transitionsToAll(now, [after.transition]), gestureTag('all')) }}>{t('inspector.transitionAll')}</button>
             <button type="button" className={cx(SECONDARY, 'h-9 w-full')} onClick={() => once({ kind: 'none' })}><Trash2 size={15} aria-hidden="true" />{t('kanvas.removeTransition')}</button>
           </>
         )}
