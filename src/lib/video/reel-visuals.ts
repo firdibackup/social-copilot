@@ -26,6 +26,8 @@ import type { ReelScript } from './reel-script'
 
 /** A news reel shows real things: pictures by AI only fill in, and never on a sensitive story. */
 const AI_IMAGES_MAX = 4
+/** After this many scenes whose picture by AI failed twice the channels are down: asking on only keeps the owner waiting. */
+const AI_FAILS_MAX = 2
 /** Numbered sheets the pictures are judged from: upright cells, big enough to see what a picture really shows. */
 const SHEET = { cells: 12, width: 264, height: 440 }
 const SHEET_MAX = 3 * SHEET.cells
@@ -103,14 +105,14 @@ async function asShown(bytes: Buffer): Promise<{ thumb: Buffer; focus: Point }> 
 
 /** Free photos and videos for every scene. A source that is down leaves scenes to the next choice. */
 async function findCandidates(
-  scenes: readonly ReelScene[], room: number, signal: AbortSignal, onProgress: (fraction: number) => void,
+  scenes: readonly ReelScene[], room: number, signal: AbortSignal, onProgress: (fraction: number) => void, known: ReadonlySet<string> = new Set(),
 ): Promise<{ hit: MediaHit; thumb: Buffer; focus: Point }[]> {
   const until = Date.now() + SEARCH_MS
   const answers = new Map<string, MediaHit[]>()
   const search = async (query: string, kind: 'image' | 'video') => {
     const key = `${kind}:${query.toLowerCase()}`
-    const known = answers.get(key)
-    if (known) return known
+    const before = answers.get(key)
+    if (before) return before
     if (Date.now() > until) return []
     const found = await searchMedia(query, kind, HITS, signal).catch((error: unknown) => {
       signal.throwIfAborted()
@@ -137,7 +139,7 @@ async function findCandidates(
   while (wanted.size < room && queues.some((queue) => queue.length)) {
     for (const queue of queues) {
       let hit = queue.shift()
-      while (hit && wanted.has(hit.key)) hit = queue.shift()
+      while (hit && (wanted.has(hit.key) || known.has(hit.key))) hit = queue.shift()
       if (hit && wanted.size < room) wanted.set(hit.key, hit)
     }
   }
@@ -189,9 +191,10 @@ export async function findReelVisuals(
 ): Promise<SceneVisuals[]> {
   const { scope, dir, signal, job } = context
   const found = await findCandidates(scenes, SHEET_MAX - (photo ? 1 : 0), signal, (fraction) => onProgress(0.3 * fraction))
+  const candidate = ({ hit, thumb, focus }: (typeof found)[number]): Candidate => ({ title: hit.title, kind: hit.kind, news: false, hit, thumb, focus })
   const shown: Candidate[] = [
     ...(photo ? [{ title: story.title, kind: 'image' as const, news: true, hit: null, thumb: photo.bytes }] : []),
-    ...found.map(({ hit, thumb, focus }) => ({ title: hit.title, kind: hit.kind, news: false, hit, thumb, focus })),
+    ...found.map(candidate),
   ]
   onProgress(0.35)
   const picks = await judgePictures(context, story, { scenes, sensitive }, shown)
@@ -232,6 +235,15 @@ export async function findReelVisuals(
         await writeFile(path, Buffer.from(b64, 'base64'))
         return store(path, id, { origin: 'ai', title: onScreen || story.title, credit: 'Ilustrasi AI' }, 'image')
       })
+  }
+
+  let failed = 0
+  /** A picture by AI, asked for once more when it fails. null: the scene needs something else. */
+  const drawn = async (scene: ReelScene): Promise<ReelVisual | null> => {
+    if (failed >= AI_FAILS_MAX) return null
+    const made = await attempt(draw(scene), 'gambar AI') ?? await attempt(draw(scene), 'gambar AI (percobaan kedua)')
+    if (!made) failed++
+    return made
   }
 
   const cards = cardScenes(scenes, sensitive)
@@ -284,22 +296,40 @@ export async function findReelVisuals(
 
   const empty = open.filter((scene) => !visuals[scene].length)
   const own = photo && empty.length && !picks.rejected.has(0) ? await file(0) : null
-  let drawn = 0
+  let asked = 0
   // The scenes the script wants drawn keep their share.
   let promised = sensitive ? 0 : Math.min(AI_IMAGES_MAX, empty.filter((scene) => scenes[scene].picture === 'gambar_ai').length)
   for (const [done, scene] of empty.entries()) {
     const wish = scenes[scene].picture === 'gambar_ai'
     if (wish && promised) promised--
-    const ask = { photo: own, drawFirst: wish, mayDraw: !sensitive && drawn + promised < AI_IMAGES_MAX }
+    const ask = { photo: own, drawFirst: wish, mayDraw: !sensitive && asked + promised < AI_IMAGES_MAX }
     let next = nextFill(visuals, scene, ask)
     if (next === 'draw') {
-      drawn++
-      next = await attempt(draw(scenes[scene]), 'gambar AI') ?? nextFill(visuals, scene, { ...ask, mayDraw: false })
+      asked++
+      next = await drawn(scenes[scene]) ?? nextFill(visuals, scene, { ...ask, mayDraw: false })
     }
     if (next && next !== 'draw') visuals[scene].push(next)
-    onProgress(0.75 + 0.25 * (done + 1) / empty.length)
+    onProgress(0.75 + 0.15 * (done + 1) / empty.length)
     await context.check()
   }
+  // No drawing either: one more look for a free picture, now also for the scenes the script wanted drawn.
+  const bare = sensitive ? [] : open.filter((scene) => !visuals[scene].length)
+  if (bare.length) {
+    const anything = [...new Set(scenes.flatMap(({ queries }) => queries.slice(0, 1)))]
+    const wanted = bare.map((scene): ReelScene => ({ ...scenes[scene], picture: 'commons_foto', queries: scenes[scene].queries.length ? scenes[scene].queries : anything }))
+    const seen = new Set(shown.flatMap(({ hit }) => hit?.key ?? []))
+    const more = (await findCandidates(wanted, SHEET.cells, signal, () => {}, seen)).map(candidate)
+    const again = await judgePictures(context, story, { scenes: wanted, sensitive }, more)
+    const from = shown.length
+    shown.push(...more)
+    for (const [at, scene] of bare.entries()) {
+      picks.things[scene] = again.things[at]
+      picks.scenes[scene] = again.scenes[at].map((pick) => ({ ...pick, index: pick.index + from }))
+      await fill(scene, picks.scenes[scene])
+      await context.check()
+    }
+  }
+  onProgress(1)
   // Words over a blurred picture, or a moving gradient. Even a news photo full of text is fine behind them.
   const blurred = [...cards]
   for (const scene of open) {
@@ -312,7 +342,8 @@ export async function findReelVisuals(
   }
   // Without enough pictures it would be a reel of text cards: better none, and the credits back.
   const cardCount = blurred.filter(Boolean).length
-  if (cardCount > cardsMax(sensitive)) throw new VideoError('no_pictures', `${cardCount} kartu dari ${scenes.length} adegan`)
+  const inARow = blurred.some((card, scene) => card && blurred[scene + 1])
+  if (cardCount > cardsMax(sensitive) || (!sensitive && inARow)) throw new VideoError('no_pictures', `${cardCount} kartu dari ${scenes.length} adegan${inARow ? ', berurutan' : ''}`)
   for (const [scene, card] of blurred.entries()) {
     if (!card) continue
     const behind = behindWords(visuals, scene, spansMs[scene] + 500) ?? (photo && await file(0).then((made) => made && showAgain(visuals, scene, made)))

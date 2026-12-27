@@ -61,11 +61,38 @@ describe('findReelVisuals', () => {
 
   it('stops instead of making a reel of cards when the story has too few pictures', async () => {
     await expect(shown(6, Array.from({ length: 6 }, () => empty), true)).rejects.toMatchObject({ code: 'no_pictures' })
-    // An ordinary story has drawings to turn to; when those fail too it is allowed one card.
-    vi.mocked(generateImage).mockRejectedValue(new Error('tidak ada saluran'))
+    // An ordinary story has drawings to turn to; each is tried twice, and after two scenes the channels count as down.
+    vi.mocked(generateImage).mockClear().mockRejectedValue(new Error('tidak ada saluran'))
     await expect(shown(4, Array.from({ length: 4 }, () => empty), false)).rejects.toMatchObject({ code: 'no_pictures' })
+    expect(generateImage).toHaveBeenCalledTimes(4)
     vi.mocked(generateImage).mockImplementation(async () => thumb.bytes.toString('base64'))
     expect(await shown(4, Array.from({ length: 4 }, () => empty), false)).toEqual(Array(4).fill('Ilustrasi AI'))
+  })
+
+  it('allows an ordinary story two cards that are not side by side', async () => {
+    vi.mocked(generateImage).mockRejectedValue(new Error('tidak ada saluran'))
+    expect(await shown(6, [one(1), empty, one(3), one(4), empty, one(6)], false)).toEqual(['g1', 'kartu', 'g3', 'g4', 'kartu', 'g6'])
+    await expect(shown(6, [one(1), empty, empty, one(4), one(5), one(6)], false)).rejects.toMatchObject({ code: 'no_pictures' })
+    await expect(shown(7, [one(1), empty, one(3), empty, one(5), empty, one(7)], false)).rejects.toMatchObject({ code: 'no_pictures' })
+    vi.mocked(generateImage).mockImplementation(async () => thumb.bytes.toString('base64'))
+  })
+
+  it('asks a failed drawing once more, and then looks for a free picture before giving up', async () => {
+    vi.mocked(generateImage).mockClear().mockRejectedValueOnce(new Error('sibuk'))
+    expect(await shown(3, [one(1), empty, one(3)], false)).toEqual(['g1', 'Ilustrasi AI', 'g3'])
+    expect(generateImage).toHaveBeenCalledTimes(2)
+
+    vi.mocked(generateImage).mockRejectedValue(new Error('tidak ada saluran'))
+    vi.mocked(searchMedia).mockImplementation(async (query, kind) => (kind === 'image' ? [1, 2].map((no) => (
+      { key: `${query}-${no}`, provider: 'commons', kind: 'image', title: `${query}-${no}`, thumbUrl: 'https://x.test/t', pageUrl: 'https://x.test/p', license: 'CC0' } as unknown as MediaHit)) : []))
+    const context = { scope: { userId: 'u', accountId: 'a' }, job: { project_id: 'p' }, dir: await mkdtemp(join(tmpdir(), 'reel-')), signal: new AbortController().signal, check: async () => {} } as unknown as JobContext
+    const scenes = [scene('g1'), { ...scene('g2'), picture: 'gambar_ai' as const }, scene('g3')]
+    // The scene to be drawn was never searched, so its pictures are only on the second sheet.
+    vi.mocked(writerCompletion).mockResolvedValueOnce(JSON.stringify({ gambar: [], adegan: [one(1), empty, one(2)] }))
+      .mockResolvedValueOnce(JSON.stringify({ gambar: [], adegan: [one(2)] }))
+    const found = await findReelVisuals(context, story, { scenes, sensitive: false }, [4000, 4000, 4000], null, () => {})
+    expect(found.map(({ card, shots }) => [card, shots[0].credit])).toEqual([[false, 'Foto: g1-1 / CC0'], [false, 'Foto: g2-2 / CC0'], [false, 'Foto: g3-1 / CC0']])
+    vi.mocked(generateImage).mockImplementation(async () => thumb.bytes.toString('base64'))
   })
 
   it('says on every found picture of a sad story that it is not a photo of the event', async () => {

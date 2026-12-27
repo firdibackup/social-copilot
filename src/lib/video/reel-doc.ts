@@ -101,11 +101,11 @@ function mediaOf(visual: ReelVisual | undefined, ms: number, order: number, wish
 }
 
 /** Few free pictures suit a fire or an accident, so there words may take over more often. */
-export const cardsMax = (sensitive: boolean) => (sensitive ? 3 : 1)
+export const cardsMax = (sensitive: boolean) => (sensitive ? 3 : 2)
 
-/** Scenes that may be a card: the script's own wish, never two in a row, and never the opening. */
+/** Scenes that may be a card: the script's own wish, never two in a row, and never the opening. An ordinary story gets one; its second is for a scene without a picture. */
 export function cardScenes(scenes: readonly Pick<ReelScene, 'picture' | 'onScreen'>[], sensitive: boolean): boolean[] {
-  let left = cardsMax(sensitive)
+  let left = sensitive ? cardsMax(true) : 1
   let before = true
   return scenes.map(({ picture, onScreen }, index) => {
     before = !before && left > 0 && index > 0 && picture === 'kartu_teks' && onScreen !== ''

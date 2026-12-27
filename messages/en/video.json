@@ -43,7 +43,7 @@
     "image": "The picture could not be made. Describe what you want in at least 3 letters, then try again.",
     "subtitle": "Subtitles could not be made from this sound. Try again in a moment, or type them yourself.",
     "no_speech": "No speech was heard in this part. Pick another part, or type it yourself.",
-    "license_limits": "The license of this file asks for more than naming its author, so we do not take it. Pick another file.",
+    "license_limits": "This file cannot be used because its license adds conditions. With CC BY-SA, for example, your video would have to be shared under the same license. Pick a file marked CC0, public domain, or CC BY.",
     "start_late": "The start is past the end of the file. Pick a smaller number.",
     "no_pictures": "There are not enough fitting pictures for this story, so the Reel was cancelled. Your credits are back. Pick another story, or try again later."
   },
