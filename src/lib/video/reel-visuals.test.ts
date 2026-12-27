@@ -153,6 +153,13 @@ describe('findReelVisuals', () => {
     expect(await shown(3, [one(1), one(2), one(3)], true, 4000, { review: () => [row(2, { cocok: 4 })] })).toEqual(['g1', 'g2', 'g3'])
   })
 
+  it('draws one new picture for a long scene when both of its pictures are off', async () => {
+    const two = { benda: [], gambar: [{ no: 2, cocok: 9 }, { no: 4, cocok: 8 }] }
+    const review = (round: number) => (round ? [] : [2, 3].map((no) => ({ no, isi: `gambar ${no}`, cocok: 4, sama: [], cacat: '' })))
+    expect(await shown(4, [one(1), two, one(3), one(1)], false, 6000)).toEqual(['g1', 'g2+g4', 'g3', 'g1'])
+    expect(await shown(4, [one(1), two, one(3), one(1)], false, 6000, { review })).toEqual(['g1', 'Ilustrasi AI', 'g3', 'g1'])
+  })
+
   it('takes out a drawing that still shows money or a named product after the last look', async () => {
     const plan = (wanted: number[], round: number) => wanted.map((no) => ({ no, subject: SUBJECTS[no + round * 3], kind: SUBJECTS[no + round * 3], picture: 'On a table.' }))
     const review = () => [1, 2, 3].map((no) => ({ no, isi: `gambar ${no}`, cocok: 9, sama: [], cacat: '', terlarang: 'merek' }))

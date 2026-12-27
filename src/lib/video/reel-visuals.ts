@@ -452,14 +452,14 @@ export async function findReelVisuals(
       if (!wrong.length || round === REVIEWS) return banned
       // One of two pictures in a long scene can simply go, unless the sentence names both.
       const spare = wrong.filter(({ scene, at }) => visuals[scene].length > 1 && !picks.things[scene] && !wrong.some((other) => other.scene === scene && other.at < at))
+      // Read before a spare one goes: that moves the picture next to it.
+      const redo = wrong.filter((shot) => !spare.includes(shot)).map(({ scene, at }) => ({ scene, old: visuals[scene][at] }))
       for (const { scene, at } of spare) visuals[scene] = visuals[scene].filter((_, index) => index !== at)
-      const redo = wrong.filter((shot) => !spare.includes(shot))
       const kept = shots.filter((shot) => !wrong.includes(shot)).map(({ assetId }) => sees.get(assetId) ?? '').filter(Boolean)
       const room = redo.length && failed < AI_FAILS_MAX && drawings.length < DRAWN_MAX
       const why = [...faults].map(([index, fault]) => `Adegan ${shots[index].scene + 1}: ${fault}.`)
       const better = room ? await planDrawings(context, story, scenes, [...new Set(redo.map(({ scene }) => scene))], made, kept, people, why) : new Map<number, Drawing>()
-      for (const { scene, at } of redo) {
-        const old = visuals[scene][at]
+      for (const { scene, old } of redo) {
         const visual = await drawn(scene, better.get(scene))
         better.delete(scene)
         if (visual) {
