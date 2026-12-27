@@ -45,10 +45,18 @@ function readings(raw: string): number[] {
   return found.length ? found : [Number(token.replace(/[.,]/g, ''))]
 }
 
-interface Amount { shown: string; values: number[]; percent: boolean }
-const amountsIn = (source: string): Amount[] => [...source.matchAll(NUMBER)].map(([shown, raw, percent, unit]) => ({
-  shown: shown.trim(), percent: Boolean(percent), values: readings(raw).map((value) => value * (unit ? UNITS[unit.toLowerCase()] : 1)),
-}))
+/** Words that make a number less than exact. */
+const ROUGHLY = String.raw`(?:lebih dari|di atas|kurang dari|di bawah|hampir|sekitar|kira-kira|more than|over|less than|under|nearly|almost|about|around)`
+const ROUGH_BEFORE = new RegExp(String.raw`(?<!\p{L})${ROUGHLY}(?=\s+(?:Rp\s*|US\$\s*|\$\s*)?$)`, 'iu')
+
+interface Amount { shown: string; values: number[]; percent: boolean; /** "lebih dari", or "" for an exact number. */ rough: string }
+const amountsIn = (source: string): Amount[] => [...source.matchAll(NUMBER)].map((match) => {
+  const [shown, raw, percent, unit] = match
+  return {
+    shown: shown.trim(), percent: Boolean(percent), values: readings(raw).map((value) => value * (unit ? UNITS[unit.toLowerCase()] : 1)),
+    rough: source.slice(0, match.index).match(ROUGH_BEFORE)?.[0] ?? source.slice(match.index + shown.trimEnd().length).match(/^\s*(?:\+|lebih(?!\p{L}))/u)?.[0].trim() ?? '',
+  }
+})
 const near = (one: number, other: number) => Math.abs(one - other) <= Math.abs(other) * 1e-9
 const same = (one: Amount, other: Amount) => one.percent === other.percent && one.values.some((value) => other.values.some((known) => near(value, known)))
 
@@ -58,7 +66,7 @@ export function strangeAmounts(source: string, story: Told): string[] {
   const known = [
     ...amountsIn(news),
     // "3,5 sampai 4 juta": the unit counts for both.
-    ...[...news.matchAll(RANGE)].map(([shown, raw, , unit]): Amount => ({ shown, percent: false, values: readings(raw).map((value) => value * UNITS[unit.toLowerCase()]) })),
+    ...[...news.matchAll(RANGE)].map(([shown, raw, , unit]): Amount => ({ shown, percent: false, rough: '', values: readings(raw).map((value) => value * UNITS[unit.toLowerCase()]) })),
   ]
   const words = plain(news)
   const spelled = ({ values: [value], percent }: Amount) => !percent && Boolean(COUNTS[value - 1]?.some((word) => new RegExp(`(?<!\\p{L})${word}(?!\\p{L})`, 'u').test(words)))
@@ -81,9 +89,10 @@ export function strangeNames(source: string, story: Told, all = false): string[]
 const CHANGE = /(?<!\p{L})(?:di)?(?:naik|naikkan|turun|turunkan|berubah|ubah|pangkas|dipangkas|melonjak|anjlok|menyusut|bertambah|berkurang|merosot|melambung|meningkat|menurun|rose|risen|rises|fell|falls|fallen|drop(?:s|ped)?|cut|increase[ds]?|decrease[ds]?|went (?:up|down)|goes (?:up|down)|changed)(?!\p{L})/iu
 const MONEY = String.raw`(?:Rp\s*|US\$\s*|\$\s*)?`
 const VALUE = String.raw`${MONEY}\d[\d.,]*(?:\s*%|\s+(?:persen|percent|ribu|thousand|juta|million|miliar|billion|triliun|trillion))?`
-const FROM_TO = new RegExp(String.raw`(?<!\p{L})(?:dari|semula|sebelumnya|awalnya|from)\s+(?:sekitar\s+|hanya\s+|about\s+)?(${VALUE})([^.!?]{0,50}?)(?:menjadi|jadi|ke|kini|sekarang|to|now)\s+(?:sekitar\s+|hanya\s+|about\s+)?(${VALUE})`, 'giu')
-const ONLY_TO = new RegExp(String.raw`(?<!\p{L})(?:menjadi|jadi|ke|to)\s+(?:sekitar\s+|hanya\s+|about\s+)?(${VALUE})`, 'iu')
-const HAS_FROM = /(?<!\p{L})(?:dari|semula|sebelumnya|awalnya|tadinya|from|was|previously)(?!\p{L})[^.!?]*?\d/iu
+const SOME = String.raw`(?:(?:hanya|cuma|only|just)\s+)?((?:${ROUGHLY}\s+)?${VALUE})`
+const FROM_TO = new RegExp(String.raw`(?<!\p{L})(?:(?<!(?:lebih|kurang)\s)dari|semula|sebelumnya|awalnya|from)\s+${SOME}([^.!?]{0,50}?)(?:menjadi|jadi|ke|kini|sekarang|to|now)\s+${SOME}`, 'giu')
+const ONLY_TO = new RegExp(String.raw`(?<!\p{L})(?:menjadi|jadi|ke|to)\s+${SOME}`, 'iu')
+const HAS_FROM = /(?<!\p{L})(?:(?<!(?:lebih|kurang)\s)dari|semula|sebelumnya|awalnya|tadinya|from|was|previously)(?!\p{L})[^.!?]*?\d/iu
 
 export const sentencesOf = (line: string) => line.split(/(?<=[.!?])\s+/).filter(Boolean)
 
@@ -109,6 +118,9 @@ export function halfChanges(voice: string, story: Told): string[] {
 }
 
 const valueOf = (shown: string) => Math.max(...(amountsIn(shown)[0]?.values ?? [0]))
+const CLOCK = /(?<!\p{L})(?:wib|wita|wit|pukul|jam|am|pm|o'clock)(?!\p{L})|\d:\d\d/iu
+/** Two things that can be compared: a time against a count, or a share against a sum, says nothing. */
+const comparable = (from: string, to: string) => CLOCK.test(from) === CLOCK.test(to) && amountsIn(from)[0]?.percent === amountsIn(to)[0]?.percent
 /** Which way it went is a sum, not an opinion. */
 const directed = (row: Omit<Row, 'direction'>): Row => ({ ...row, direction: valueOf(row.to) < valueOf(row.from) ? 'turun' : 'naik' })
 
@@ -136,7 +148,7 @@ export function parseCard(value: unknown): ReelCard | null {
   }
   if (row.jenis === 'perbandingan') {
     const rows = rowsOf(row.baris).slice(0, 2).map((one) => ({ label: text(one?.label), from: text(one?.dari), to: text(one?.jadi) }))
-    const good = rows.length > 0 && rows.every(({ label, from, to }) => fits(label, LIMIT.label) && fits(from, LIMIT.value) && fits(to, LIMIT.value) && /\d/.test(from) && /\d/.test(to) && from !== to)
+    const good = rows.length > 0 && rows.every(({ label, from, to }) => fits(label, LIMIT.label) && fits(from, LIMIT.value) && fits(to, LIMIT.value) && /\d/.test(from) && /\d/.test(to) && from !== to && comparable(from, to))
     return good ? { kind: 'perbandingan', rows: rows.map(directed) } : null
   }
   if (row.jenis === 'nama') {
@@ -154,12 +166,34 @@ export function parseCard(value: unknown): ReelCard | null {
   return null
 }
 
+const partsOf = (card: ReelCard): string[] => card.kind === 'angka' ? [card.value, card.label]
+  : card.kind === 'perbandingan' ? card.rows.flatMap(({ label, from, to }) => [label, from, to])
+    : card.kind === 'nama' ? [card.name, card.note]
+      : card.kind === 'daftar' ? [card.title, ...card.items] : [card.text]
+
+const BEFORE_AFTER = /(?<!\p{L})(?:aslinya|asli|normalnya|normal|semula|sebelumnya|awalnya|tadinya|menjadi|jadi|dulu|kini|sekarang|diskon|potongan|original(?:ly)?|usual(?:ly)?|before|previously|was|now|discount(?:ed)?)(?!\p{L})/iu
+
+/** Two prices side by side, "Rp35 ribu, bentuk bintang Rp70 ribu", are no change: an arrow between them would claim one. */
+export function noChangeOnCard(card: ReelCard, story: Told): boolean {
+  if (card.kind !== 'perbandingan') return false
+  const lines = sentencesOf(told(story)).filter((line) => CHANGE.test(line) || BEFORE_AFTER.test(line)).flatMap(amountsIn)
+  return card.rows.some(({ from, to }) => ![from, to].some((shown) => lines.some((one) => same(one, amountsIn(shown)[0]))))
+}
+
+/** Numbers the news only gives roughly, "lebih dari 100", that the card gives as exact. */
+export function exactOnCard(card: ReelCard, story: Told): string[] {
+  const news = amountsIn(told(story))
+  const shown = partsOf(card).flatMap(amountsIn)
+  return [...new Set(shown.flatMap((amount) => {
+    const known = news.filter((one) => same(one, amount))
+    const rough = known.length > 0 && known.every((one) => one.rough) && !shown.some((one) => one.rough && same(one, amount))
+    return rough ? [`${known[0].rough} ${amount.shown}`] : []
+  }))]
+}
+
 /** Every number and name on the card that the news doesn't have. */
 export function strangeOnCard(card: ReelCard, story: Told): string[] {
-  const parts = card.kind === 'angka' ? [card.value, card.label]
-    : card.kind === 'perbandingan' ? card.rows.flatMap(({ label, from, to }) => [label, from, to])
-      : card.kind === 'nama' ? [card.name, card.note]
-        : card.kind === 'daftar' ? [card.title, ...card.items] : [card.text]
+  const parts = partsOf(card)
   // "3 langkah" over three steps counts what is on the card itself.
   const counted = card.kind === 'daftar' ? String(card.items.length) : ''
   return [...new Set([

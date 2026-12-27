@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cardFor, halfChanges, parseCard, strangeAmounts, strangeNames, strangeOnCard } from './reel-card-check'
+import { cardFor, exactOnCard, halfChanges, noChangeOnCard, parseCard, strangeAmounts, strangeNames, strangeOnCard } from './reel-card-check'
 
 const story = {
   title: 'Tarif ojek online berubah', summary: 'Aturan baru berlaku 1 Januari.', date: '27 Desember 2026', source: 'Berita Uji',
@@ -14,6 +14,19 @@ describe('the cards of a reel', () => {
     expect(parseCard({ jenis: 'daftar', judul: 'Caranya', butir: ['Buka situsnya', 'Isi NIK'] })).toEqual({ kind: 'daftar', title: 'Caranya', items: ['Buka situsnya', 'Isi NIK'] })
     expect(parseCard({ jenis: 'kalimat', teks: 'Naik 2,5% di Bali', sorot: 'tidak ada' })).toEqual({ kind: 'kalimat', text: 'Naik 2,5% di Bali', accent: '2,5%' })
     for (const bad of [null, {}, { jenis: 'angka', nilai: 'banyak', keterangan: 'x' }, { jenis: 'daftar', judul: 'Satu', butir: ['saja'] }, { jenis: 'nama', nama: 'x'.repeat(40), keterangan: 'y' }]) expect(parseCard(bad)).toBeNull()
+  })
+
+  it('compares like with like, and keeps the news\'s own doubt about a number', () => {
+    expect(parseCard({ jenis: 'perbandingan', baris: [{ label: 'Laporan', dari: '17.39 WIB', jadi: '400 lebih' }] })).toBeNull()
+    const news = { ...story, article: 'Transaksinya dulu 10 sehari, sekarang lebih dari 100 sehari. Ada sekitar 120 meteor, dan 63 robot.' }
+    const row = (to: string) => ({ kind: 'perbandingan' as const, rows: [{ label: 'Transaksi', from: '10', to, direction: 'naik' as const }] })
+    expect(exactOnCard(row('100'), news)).toEqual(['lebih dari 100'])
+    expect(exactOnCard(row('100+'), news)).toEqual([])
+    expect(exactOnCard({ kind: 'angka', value: '120 meteor', label: 'sekitar 120 meteor per jam' }, news)).toEqual([])
+    expect(exactOnCard({ kind: 'angka', value: '63 robot', label: 'buatannya' }, news)).toEqual([])
+    expect(noChangeOnCard(row('100+'), news)).toBe(false)
+    expect(noChangeOnCard({ kind: 'perbandingan', rows: [{ label: 'Riasan', from: 'Rp35 ribu', to: 'Rp70 ribu', direction: 'naik' }] }, { ...story, article: 'Riasan simpel Rp35 ribu, bentuk bintang Rp70 ribu.' })).toBe(true)
+    expect(halfChanges('Laporannya naik jadi lebih dari 400.', story)).toEqual(['"lebih dari 400" tanpa nilai awalnya'])
   })
 
   it('finds every number and name the news does not have, by value and not by its digits', () => {

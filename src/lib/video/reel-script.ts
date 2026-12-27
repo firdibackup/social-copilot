@@ -11,7 +11,7 @@ import type { Motion, Transition } from './doc'
 import { VideoError } from './error'
 import { REEL_PICTURES, VOICE_TEXT_MAX, type ReelPicture, type ReelScene } from './options'
 import { buildReelMessages, REEL_LIMITS, reelFixMessage, reelSourceLine, SPEED } from './reel-prompt'
-import { changeCard, changesIn, halfChanges, parseCard, sentencesOf, strangeOnCard } from './reel-card-check'
+import { changeCard, changesIn, exactOnCard, halfChanges, noChangeOnCard, parseCard, sentencesOf, strangeOnCard } from './reel-card-check'
 import { misread, repairSpoken, shownOf, spokenOf } from './spoken'
 
 export interface ReelScript {
@@ -40,6 +40,8 @@ const SENSITIVE = /\b(banjir|gempa|longsor|tsunami|bencana|meninggal|tewas|korba
 const UNKNOWN = /\b(?:(?:belum|tidak|tak)\s+(?:\p{L}+\s+)?(?:(?:disebut|menyebut|dirinci|merinci)(?:kan)?|dijelaskan|menjelaskan|diumumkan|mengumumkan|diketahui|ada (?:keterangan|kabar|informasi|kepastian))|belum (?:jelas|pasti)|(?:hasn't|has not|haven't|have not|doesn't|does not|didn't|did not|yet to)\s+(?:\p{L}+\s+)?(?:say|said|name|named|mention\p{L}*|disclose\p{L}*|give|given|reveal\p{L}*|confirm\p{L}*|specif\p{L}*)|unclear|unknown|undisclosed|not (?:yet )?(?:been )?(?:known|disclosed|mentioned|specified|announced))(?!\p{L})/iu
 /** The same about the news itself. That is our reading of it, not a fact in it: never said (QA, 28 Dec 2026: the article had not even been read). */
 const ABOUT_NEWS = /(?<!\p{L})(?:berita|beritanya|artikel(?:nya)?|laporan(?:nya)?|sumber(?:nya)?|media(?:nya)?|kabar(?:nya)?|the (?:story|article|report|news|outlet))(?!\p{L})[^.!?]{0,40}$/iu
+/** "Namanya ada di layar": what is on the screen may well be a picture. */
+const ON_SCREEN = /(?<!\p{L})(?:di layar(?:mu| ini)?|on (?:the |your )?screen)\s*(?:[.,!?]|$)/iu
 const SOURCE = /^(?:sumber|source)\s*:/i
 /** A closing sentence that gives the viewer something: a question, something to do, or what it comes down to. */
 const CLOSES = /\?|(?<!\p{L})(?:simpan|cek|coba|pastikan|catat|bandingkan|siapkan|tunggu|pantau|tulis|ceritakan|bagikan|hindari|lihat|jaga|hubungi|waspadai?|kenali|gunakan|cocokkan|periksa|manfaatkan|tanyakan|pilih|ikuti|baca|ingat|kunjungi|jangan|tandai|kirim|ajak|hitung|sisihkan|pelajari|lapor(?:kan)?|konsultasikan|sebaiknya|save|check|try|make sure|compare|wait|watch|tell|share|avoid|look|keep|call|choose|follow|read|remember|visit|don't|plan|learn|report it|ask|talk to)(?!\p{L})|^(?:nah, )?(?:jadi|intinya|artinya|singkatnya|kesimpulannya|so|in short|bottom line|that means)(?!\p{L})/iu
@@ -130,6 +132,7 @@ export function reelFaults(script: ReelScript, story: BoostStory): string[] {
     ...scenes.flatMap((scene, index) => halfChanges(`${scene.voice} ${scene.onScreen}`, story).map((change) =>
       `Adegan ${index + 1}: angka yang berubah harus lengkap di suara, ${change}. Kalau nilai awalnya tidak ada di berita, jangan pakai angka itu.`)),
     ...scenes.flatMap((scene, index) => (silentIn(`${scene.voice}\n${scene.onScreen}`, story).length ? [`Adegan ${index + 1}: jangan membicarakan hal yang tidak ada di berita. Ganti dengan fakta dari berita, atau hapus.`] : [])),
+    ...scenes.flatMap(({ voice }, index) => (ON_SCREEN.test(voice) ? [`Adegan ${index + 1}: jangan menyuruh penonton membaca layar. Ucapkan sendiri isinya.`] : [])),
     ...(silentIn(caption, story).length ? ['Caption: jangan membicarakan hal yang tidak ada di berita.'] : []),
     ...(named.filter(Boolean).length > most || named.some((one, index) => one && named[index + 1] && named[index + 2])
       ? [`${named.filter(Boolean).length} adegan menyebut nama barang bermerek. Paling banyak ${most}, dan tidak lebih dari 2 berurutan. Kumpulkan namanya di satu kartu "daftar", adegan lain bicara tentang jenis barangnya secara umum.`] : []),
@@ -139,7 +142,12 @@ export function reelFaults(script: ReelScript, story: BoostStory): string[] {
 const cardIssues = ({ scenes }: ReelScript, story: BoostStory): string[] => scenes.flatMap(({ card }, index) => {
   if (!card) return [`Adegan ${index + 1}: "kartu" belum ada, atau isinya lebih panjang dari batasnya.`]
   const strange = strangeOnCard(card, story)
-  return strange.length ? [`Adegan ${index + 1}: di "kartu" ada yang tidak ada di berita: ${strange.join(', ')}. Tulis persis seperti di berita; huruf besar hanya di awal dan untuk nama.`] : []
+  const exact = exactOnCard(card, story)
+  return [
+    ...(strange.length ? [`Adegan ${index + 1}: di "kartu" ada yang tidak ada di berita: ${strange.join(', ')}. Tulis persis seperti di berita; huruf besar hanya di awal dan untuk nama.`] : []),
+    ...(exact.length ? [`Adegan ${index + 1}: di berita angkanya tidak pasti. Tulis di "kartu": ${exact.join(', ')} (atau tanda + di belakang angkanya bila tidak muat).`] : []),
+    ...(noChangeOnCard(card, story) ? [`Adegan ${index + 1}: kedua nilai itu bukan angka yang berubah, tetapi dua pilihan. Pakai "daftar", bukan "perbandingan".`] : []),
+  ]
 })
 
 /** What is wrong with a script, in words the model can act on. */
@@ -202,7 +210,7 @@ export function settleReel(script: ReelScript, story: BoostStory, language: Cont
     if (!say) return []
     const next = { ...scene, say, voice: shownOf(say), onScreen: isSilence(scene.onScreen, story) ? '' : scene.onScreen }
     const change = changeCard(next, language)
-    const card = scene.card && !strangeOnCard(scene.card, story).length ? scene.card : undefined
+    const card = scene.card && !strangeOnCard(scene.card, story).length && !exactOnCard(scene.card, story).length && !noChangeOnCard(scene.card, story) ? scene.card : undefined
     return [{ ...next, card: change && card?.kind !== 'perbandingan' ? change : card, picture: changesIn(next.voice).length ? 'kartu_teks' : scene.picture }]
   })
   return { ...script, scenes, caption: withoutSilence(script.caption, story).trim() }
