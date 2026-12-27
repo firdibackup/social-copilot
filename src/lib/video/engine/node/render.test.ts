@@ -4,11 +4,13 @@ import { existsSync } from 'node:fs'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { createCanvas } from '@napi-rs/canvas'
+import { createCanvas, type Canvas } from '@napi-rs/canvas'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { VIDEO_SIZES, type Transition, type VideoDoc } from '../../doc'
 import type { RenderFile, RenderInput } from '../../render'
 import { drawFrame } from '../draw'
+import { stillNeeds } from '../measure'
+import { softBox } from '../soft'
 import { clip, doc, text, textStyle, transform } from '../test-doc'
 import { clipSpans, frameCount, frameTimeMs } from '../time'
 import { loadDocFonts } from './fonts'
@@ -191,6 +193,35 @@ describe.skipIf(!hasFfmpeg)('server render', () => {
     console.info('PSNR preview vs render of the edits (dB)', scores)
     for (const score of Object.values(scores)) expect(score).toBeGreaterThan(28)
   }, 240_000)
+
+  it('reads each video frame the shade is measured on at its own time', async () => {
+    // One colour per second, in turn, so a frame from another time shows another colour.
+    const colors = [['red', 255, 0, 0], ['lime', 0, 255, 0], ['blue', 0, 0, 255], ['white', 255, 255, 255], ['black', 0, 0, 0]] as const
+    const path = join(dir, 'seconds.mp4')
+    const boxes = colors.map(([name], i) => `drawbox=t=fill:color=${name}:enable='eq(mod(floor(t),5),${i})'`)
+    await ffmpeg(['-v', 'error', '-f', 'lavfi', '-i', 'color=c=black:s=320x180:r=30:d=14', '-vf', boxes.join(','), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', path])
+    // Two stretches far apart in the file, so frames are read on within one and sought between them.
+    const value = doc({
+      clips: [500, 9500].map((trimStartMs, i) => clip(`c${i}`, { media: { kind: 'video', assetId: 'seconds', trimStartMs, speed: 1, volume: 0 }, durationMs: 4000 })),
+      texts: [text('t', { startMs: 0, durationMs: 8000, style: { ...textStyle, box: softBox() } })],
+    })
+    const stage = await serverSources(value, { seconds: { path, kind: 'video', hasAudio: false } }, size)
+    const ctx = createCanvas(1, 1).getContext('2d')
+    try {
+      const needs = stillNeeds(value)
+      expect(needs.length).toBeGreaterThanOrEqual(8)
+      for (const { assetId, sourceMs } of needs) {
+        const still = stage.sources.still!(assetId, sourceMs)!
+        ctx.drawImage(still.source as unknown as Canvas, 0, 0, 1, 1)
+        const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data
+        const [name, ...rgb] = colors[Math.floor(sourceMs / 1000) % 5]
+        const off = Math.max(...[r, g, b].map((part, i) => Math.abs(part - rgb[i])))
+        expect({ sourceMs, name, off: off > 40 }).toEqual({ sourceMs, name, off: false })
+      }
+    } finally {
+      stage.close()
+    }
+  }, 60_000)
 
   it('stops when cancelled and leaves no files', async () => {
     const controller = new AbortController()

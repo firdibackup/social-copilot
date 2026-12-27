@@ -20,6 +20,8 @@ const credit = (box: TextStyle['box']): TextItem => {
   const made = newCredit(LONG, 0, 2000)
   return { ...made, id: 'credit', text: LONG, width: 0.9, style: { ...made.style, box } }
 }
+/** The lightest grey white letters keep 4.5:1 on. */
+const READS = 118
 const onWhite = (over: Partial<VideoDoc>) => doc({ clips: [clip('sky', { media: { kind: 'color', color: '#FFFFFF' } })], ...over })
 /** The red channel down the left edge, where there is never a letter or a box. */
 function edge(project: VideoDoc) {
@@ -34,7 +36,7 @@ beforeAll(async () => { await loadDocFonts(onWhite({ texts: [title(softBox()), c
 describe('a soft box', () => {
   it('is a shade across the frame that fades out, not a box', () => {
     const column = edge(onWhite({ texts: [title(softBox())] }))
-    expect(column[Math.round(0.3 * H)]).toBeLessThan(100)
+    expect(column[Math.round(0.3 * H)]).toBeLessThanOrEqual(READS)
     expect(column[Math.round(0.8 * H)]).toBe(255)
     const jumps = column.slice(1).map((value, y) => Math.abs(value - column[y]))
     expect(Math.max(...jumps)).toBeLessThan(6)
@@ -49,7 +51,7 @@ describe('a soft box', () => {
   it('lies behind the subtitles, and goes when they are switched off', () => {
     const words = [{ text: 'halo', startMs: 800, endMs: 1400 }]
     const captions = (on: boolean) => ({ ...doc().captions, on, words, style: { ...textStyle, box: softBox(0.7) } })
-    expect(edge(onWhite({ captions: captions(true) }))[Math.round(0.78 * H)]).toBeLessThan(100)
+    expect(edge(onWhite({ captions: captions(true) }))[Math.round(0.78 * H)]).toBeLessThanOrEqual(READS)
     expect(edge(onWhite({ captions: captions(false) }))[Math.round(0.78 * H)]).toBe(255)
   })
 
@@ -77,7 +79,8 @@ describe('a soft box', () => {
 
   it('leaves no light band on a bright picture between the title and the subtitles', () => {
     const column = edge(onWhite({ texts: [title(softBox())], captions: spoken() }))
-    expect(Math.max(...between(column))).toBeLessThan(125)
+    // Never much lighter than under the letters themselves.
+    expect(Math.max(...between(column))).toBeLessThan(READS + 17)
     expect(column[Math.round(0.9 * H)]).toBe(255)
     const jumps = column.slice(1).map((value, y) => Math.abs(value - column[y]))
     expect(Math.max(...jumps)).toBeLessThan(6)
