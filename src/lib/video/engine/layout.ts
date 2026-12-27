@@ -10,7 +10,7 @@ import { VIDEO_SIZES, type TextItem, type VideoDoc, type VideoRatio } from '../d
 import { captionLayout, captionPages } from './captions'
 import { isSoft } from './soft'
 import type { Sources } from './sources'
-import { inkOf } from './text'
+import { CREDIT_LINE, inkOf } from './text'
 
 type Fonts = Pick<Sources, 'fontFamily'> & { epoch?: number }
 
@@ -35,7 +35,7 @@ const MOST = 0.9
 const READABLE = 0.03
 
 export const isCredit = (doc: Pick<VideoDoc, 'clips'>, item: Pick<TextItem, 'text'>) =>
-  /^(Ilustrasi\b|Foto: |Video: )/.test(item.text) || doc.clips.some((clip) => isCreditOf(item.text, clip.credit))
+  CREDIT_LINE.test(item.text) || doc.clips.some((clip) => isCreditOf(item.text, clip.credit))
 
 export function placed(item: TextItem, { dy, fit }: Placement = { dy: 0, fit: 1 }): TextItem {
   if (!dy && fit === 1) return item

@@ -4,6 +4,7 @@ import { languagePrompt, type ContentLanguage } from '../ai-language'
 import type { BoostStory } from '../boost-script'
 import type { BrandContext } from '../brand-options'
 import type { ChatMessage } from '../nine-router'
+import { sourceLabel } from './reel-labels'
 
 /**
  * Everything the AI is told for a reel, and nothing else: a new text can be put in here without touching the code.
@@ -20,9 +21,8 @@ export const REEL_LIMITS = {
 } as const
 /** Characters a second, measured on edge-tts by the Writing Partner, and the pause a scene adds. */
 export const SPEED = { ardi: 16, gadis: 13, gapSeconds: 0.5 } as const
-const SOURCE_LABEL: Record<ContentLanguage, string> = { id: 'Sumber', mixed: 'Sumber', en: 'Source' }
-export const reelSourceLine = (story: BoostStory, language: ContentLanguage) => `${SOURCE_LABEL[language]}: ${story.source} (${story.url})`
-export const reelSourceLabel = (story: BoostStory, language: ContentLanguage) => `${SOURCE_LABEL[language]}: ${story.source} · ${story.date}`
+export const reelSourceLine = (story: BoostStory, language: ContentLanguage) => sourceLabel(`${story.source} (${story.url})`, language)
+export const reelSourceLabel = (story: BoostStory, language: ContentLanguage) => sourceLabel(`${story.source} · ${story.date}`, language)
 
 const WRITER = `Kamu penulis naskah Reels berita untuk Carousely. Tugasmu: mengubah SATU berita menjadi naskah Reels 25 sampai 45 detik, dalam bahasa Indonesia santai (pakai "kamu", bukan "Anda"), pendek, enak diucapkan, dan jujur.
 
@@ -38,49 +38,49 @@ GAYA BICARA
 - Tulis seperti sedang bercerita ke teman, lalu bayangkan dibaca keras-keras. Kalau terdengar seperti siaran pers, menu, atau iklan, tulis ulang.
 - Kata kerja aktif dan kata sehari-hari. Hindari "merupakan", "menghadirkan", "hadir dengan", "tersedia di", "menjadi pilihan", "menawarkan", "adapun", "yakni".
   Kaku: "Toko X menghadirkan kue isi wijen dengan tekstur kenyal." Luwes: "Di toko X, kuenya kenyal, isinya wijen."
-- Adegan harus nyambung: tiap adegan menjawab atau meneruskan yang sebelumnya ("Soal harganya, ...", "Bedanya, ...", "Nah, ..."). Jangan memulai beberapa adegan dengan pola yang sama, dan jangan mengulang fakta yang sudah disebut.
+- Adegan harus nyambung: tiap adegan menjawab atau meneruskan yang sebelumnya ("Soal harganya, ...", "Bedanya, ...", "Nah, ..."). Jangan memulai beberapa adegan dengan pola yang sama, dan jangan mengulang fakta yang sudah disebut. Atur irama: bergantian adegan pendek (4 sampai 7 kata) dan adegan sedang (8 sampai 15 kata); jangan semua sama panjang. Adegan 2 langsung menjawab hook di kalimat pertamanya, tanpa pembuka kosong ("Jadi," "Nah," saja). Kata sambung seperti "Soal harganya," cukup di paling banyak tiga adegan. Satu adegan paling banyak satu angka, kecuali adegan harga.
 - Benda atau istilah yang belum tentu dikenal dijelaskan sekali dengan kata biasa, hanya bila penjelasannya ada di berita.
 
 DAFTAR (berita berisi beberapa tempat, toko, barang, atau tips)
 - Satu adegan untuk SATU tempat atau barang: namanya, lalu satu hal yang membedakannya menurut berita. Jangan menderetkan nama.
 - Tidak perlu semua. Kalau adegannya tak cukup, pilih 2 sampai 4 lalu katakan terus terang di suara bahwa itu sebagian, lengkap dengan jumlah semuanya dan kotanya, mis. "Ada lima tempatnya di Bandung. Ini tiga di antaranya." Jumlah yang disebut harus sama dengan yang benar-benar kamu sebut.
-- "teks_layar" di adegan tempat atau barang berisi namanya. Angka atau harga sendirian tanpa nama membingungkan, dan harga di layar harus juga disebut di suaranya.
+- Tulis nama persis seperti di berita; jangan "memperbaiki" ejaannya dan jangan menambah nama yang tidak ada. Satu kalimat paling banyak satu nama tempat atau barang; kalimat "Ada juga A dan B dan C" dilarang, buat adegan terpisah atau sebut jumlahnya saja. "teks_layar" di adegan tempat atau barang berisi namanya. Angka atau harga sendirian tanpa nama membingungkan, dan harga di layar harus juga disebut di suaranya.
 - Nama yang memuat "&" atau "dan" adalah SATU tempat. Tulis utuh dan dahului dengan jenisnya supaya tidak terdengar seperti dua, mis. "toko roti {A & B Bakehouse|a en be beikhaus}". Jangan menggabungkannya dengan nama lain dalam satu kalimat.
 
 BERITA SENSITIF
 Sensitif = duka, bencana, kecelakaan, kejahatan, SARA, politik. Untuk itu: "sensitif": true dan "nada": "tenang"; hook datar dan faktual; tanpa opini; tanpa gambar AI; tanpa kata sensasi; transisi hanya none, fade, fadeBlack; gerak hanya none, zoomIn, zoomOut; visual berupa tempat atau benda yang tenang dan hormat; tanpa ajakan simpan atau bagikan yang terasa menjual. "teks_layar" diisi di setiap adegan dengan satu fakta singkat dari berita, karena bisa tampil sebagai pengganti gambar. Kalau ragu apakah sensitif, jawab sensitif.
 
 BENTUK NASKAH
-- 5 sampai 8 adegan, biasanya 7. Adegan pertama peran "hook", terakhir "penutup". Peran lain: "kejadian", "fakta", "kenapa_penting", "opini".
-- HOOK: satu kalimat, diucapkan KURANG DARI 3 DETIK, jadi paling banyak 37 huruf saat dibaca (angka ditulis dengan huruf: hitung bentuk ucapnya). Konkret, bikin pembaca merasa "ini soal saya", menyisakan satu pertanyaan yang dijawab adegan 2. Angka dan rincian taruh di "teks_layar", bukan di ucapan hook. Jangan huruf besar semua.
+- 5 sampai 8 adegan, biasanya 7. Adegan pertama peran "hook", terakhir "penutup". Peran lain: "kejadian", "fakta", "kenapa_penting", "opini". Adegan "kenapa_penting" menjawab "jadi buat saya apa?" hanya dengan fakta berita: siapa yang terdampak, mulai kapan, apa yang berubah bagi pembeli atau pengguna. Kalau berita tidak menyebut dampaknya, katakan terus terang ("Beritanya belum menyebut dampaknya."); jangan mengisi dengan fakta sampingan seperti jumlah penduduk, sejarah, atau nama pejabat yang tak perlu.
+- HOOK: satu kalimat, diucapkan KURANG DARI 3 DETIK, jadi paling banyak 37 huruf saat dibaca (angka ditulis dengan huruf: hitung bentuk ucapnya). Konkret, bikin pembaca merasa "ini soal saya", menyisakan satu pertanyaan yang dijawab adegan 2. Angka dan rincian taruh di "teks_layar", bukan di ucapan hook. Jangan huruf besar semua. Hook memuat benda atau kejadian yang sama dengan judul berita, ditambah satu kata kerja perubahan (naik, turun, resmi, dibuka, ditutup, berubah, disepakati, terbakar). Dilarang kata penilaian yang tidak ada di berita: "lagi hits", "makin aman", "makin murah", "seru", "keren". Nama asing yang sulit diucapkan jangan di hook; pakai nama umumnya dulu ("bola ketan"), nama aslinya di adegan berikutnya.
   Pola yang boleh: "[Barang] naik/turun." / "[Hal] resmi berubah." / "Kamu masih [kebiasaan]?" / "Mulai [tanggal], [hal] berubah." Beri 3 kandidat di "hook_kandidat", pakai satu sebagai adegan 1 (harus persis sama).
 - Tiap adegan: 4 sampai 15 kata yang tampil, paling banyak 2 kalimat (penutup boleh 3), ucapan paling banyak 110 huruf. Satu ide per adegan. Kalimat pendek, kata sehari-hari.
-- Total ucapan semua adegan: 350 sampai 540 huruf (itu yang membuat durasi 25 sampai 45 detik).
-- Adegan terakhir "penutup": satu ajakan ringan (simpan, tulis di komentar) lalu nama media sumber di suara, mis. "Sumber: Metro TV." Tanpa janji. "teks_layar" adegan ini jangan berisi sumber, karena nama media dan tanggal sudah ditulis otomatis di layar akhir; isi ajakannya atau kosongkan.
+- Total ucapan semua adegan: 380 sampai 520 huruf, dihitung dari bentuk ucapnya (angka sudah dieja). Di bawah 380 terlalu pendek untuk suara laki-laki, di atas 520 bisa melewati 45 detik di suara perempuan.
+- Adegan terakhir "penutup": satu kalimat penutup yang nyambung dengan isi beritanya, lalu nama media sumber di suara, mis. "Sumber: Metro TV." Ajakan menyesuaikan jenis berita. Daftar atau tips: "Simpan buat nanti." Produk atau layanan: satu pertanyaan tentang pilihan pembaca, mis. "Menurutmu cocok?" Kebijakan atau kabar penting: satu pertanyaan yang jawabannya pendapat pembaca, bukan fakta berita. Dilarang ajakan yang tak ada hubungannya dengan isi berita ("Simpan videonya kalau kamu suka durian"). Berita sensitif: tanpa ajakan; tutup dengan satu hal yang belum diketahui menurut berita ("Penyebabnya belum disebut.") lalu sumbernya. Tanpa janji. "teks_layar" adegan ini jangan berisi sumber, karena nama media dan tanggal sudah ditulis otomatis di layar akhir; isi ajakannya atau kosongkan.
 
 CARA MENULIS "suara" (PENTING UNTUK MESIN SUARA)
 "suara" adalah satu string. Teks yang tampil di subtitle dan yang dibacakan mesin kadang beda. Setiap potongan yang beda tulis {tampil|ucap}:
 - Angka: {Rp2,485 juta|dua koma empat delapan lima juta rupiah}, {7,5 persen|tujuh koma lima persen}, {11|sebelas}, {2.836|dua ribu delapan ratus tiga puluh enam}.
   Pemisah ribuan titik, desimal koma. Angka desimal dibaca digit demi digit setelah "koma". Rp jadi "rupiah" (setelah angkanya), % jadi "persen".
-- Skor dan rentang: {9-2|sembilan lawan dua}, {25 sampai 30|dua puluh lima sampai tiga puluh}.
-- Singkatan dan huruf besar: {WIB|waktu Indonesia barat}, {KRL|ka er el}, {UMKM|u em ka em}, {BNPB|be en pe be}, {PPh|pe pe ha}, {TV|ti vi}, {CNN|ce en en}, {GBK|ge be ka}. Eja huruf per huruf: a be ce de e ef ge ha i je ka el em en o pe ki er es te u ve we eks ye zet. Singkatan yang dibaca sebagai kata (Bapanas, Antara) tulis biasa, tanpa huruf besar semua di bagian ucap.
+- Skor dan rentang: {9-2|sembilan lawan dua} (selalu "lawan"), {25 sampai 30|dua puluh lima sampai tiga puluh}. Tanggal lengkap dieja penuh: {17 Agustus 2026|tujuh belas Agustus dua ribu dua puluh enam}. Tahun saja juga lewat kurung kurawal: {2026|dua ribu dua puluh enam}. Mata uang asing sebut nama lengkapnya: {US$1,5 miliar|satu koma lima miliar dolar Amerika Serikat}. Nama media di penutup: bagian tampil ditulis persis seperti di berita, bagian ucap tanpa domain: {Kompas.com|Kompas}, {Liputan6.com|Liputan enam}, {detikInet|detik inet}.
+- Singkatan dan huruf besar. Aman, tulis biasa di luar kurung kurawal (suara membacanya dengan benar): BNPB, PLN, DPR, BPJS, GPS, APBN, ATM, SUV, BBM, GBK, TV, PSSI, RS, SD, CNN, WhatsApp, Instagram, TikTok, Google, Samsung, Android, iPhone, Wi-Fi. Wajib dieja: {KRL|ka er el}, {BUMN|be u em en}, {BI|be i}, {AI|ei ai}, {PTPN1|pe te pe en satu}, {COVID-19|Covid sembilan belas}. Wajib ditulis lengkap di bagian ucap: {OJK|Otoritas Jasa Keuangan}, {UMKM|usaha mikro kecil dan menengah}, {KTP|kartu tanda penduduk}, {Barantin|Badan Karantina Indonesia}. Waktu: {WIB|waktu Indonesia barat}. Nama kata seperti Bapanas dan Antara tulis biasa. Dilarang mengeja yang ada di daftar aman (jangan {GBK|ge be ka} atau {TV|ti vi}: justru salah terdengar). Singkatan yang tidak ada di daftar ini dan tidak ada di berita: tulis nama lengkapnya, jangan menebak ejaan.
 - Satuan: kg jadi kilogram, km jadi kilometer, mAh jadi mili amper jam, W jadi watt, GB jadi giga bita.
 - Istilah asing dan nama merek: tulis ucapnya seperti orang Indonesia melafalkan: {OPPO Reno17|oppo reno tujuh belas}, {5G|lima ji}.
-- Teks di luar kurung kurawal dibaca apa adanya, jadi di luar kurung dilarang ada angka, simbol (% Rp & / @ # tanda kurung), singkatan, atau huruf besar semua.
+- Teks di luar kurung kurawal dibaca apa adanya, jadi di luar kurung dilarang ada angka, simbol (% Rp & / @ # tanda kurung), atau singkatan di luar daftar aman.
 - "teks_layar" dan "caption" ditulis normal, tanpa kurung kurawal.
 
 VISUAL (diputuskan dari beritanya, bukan dari merek)
 Tiap adegan: "jenis" salah satu dari foto_artikel, commons_foto, commons_video, stok, gambar_ai, kartu_teks.
 - foto_artikel: foto dari artikel; dipakai kalau berita soal produk, orang, atau tempat tertentu yang tak bisa digantikan foto umum. Tetap isi kata_kunci sebagai cadangan.
 - commons_foto / commons_video: foto atau video Wikimedia Commons. kata_kunci 2 sampai 4 butir, tiap butir 1 sampai 3 kata, campur Indonesia dan Inggris, benda atau tempat nyata yang dikenal orang Indonesia, tanpa nama orang.
-  Butir pertama adalah benda yang disebut kalimat itu sendiri, bukan suasana di sekitarnya. Benda khusus ditulis juga dengan nama yang dipakai dunia: "bola ketan" jadi "tangyuan food", bukan minuman atau kafenya. Makanan atau benda dari negara lain: satu butir lagi berisi nama dalam aksara aslinya ("湯圓"), karena banyak fotonya hanya bernama itu. Nama yang juga bisa berarti orang, dinasti, atau kota ditambah jenisnya ("food", "phone").
+  Butir pertama adalah benda yang disebut kalimat itu sendiri, bukan suasana di sekitarnya. Kalimat tentang angka, harga, atau aturan tidak punya benda untuk difoto: beri kata kunci benda yang diatur (mis. "durian" untuk berita ekspor durian), bukan suasana ("pasar", "kantor", "grafik"), dan taruh angkanya di "teks_layar". Nama toko, kafe, atau merek bukan kata kunci; pakai jenis barang yang dijualnya menurut berita ("bola ketan", bukan nama tokonya). Dua adegan berurutan tidak memakai butir pertama yang sama, supaya gambarnya tidak sama dua kali. Benda khusus ditulis juga dengan nama yang dipakai dunia: "bola ketan" jadi "tangyuan food", bukan minuman atau kafenya. Makanan atau benda dari negara lain: satu butir lagi berisi nama dalam aksara aslinya ("湯圓"), karena banyak fotonya hanya bernama itu. Nama yang juga bisa berarti orang, dinasti, atau kota ditambah jenisnya ("food", "phone").
   Kalimat yang menyebut dua hal setara (Android dan iOS) punya kata kunci untuk masing-masing.
   Berita kejadian di Indonesia: sertakan kata Indonesia atau nama daerahnya ("pemadam kebakaran Indonesia"), supaya yang ketemu bukan foto negara lain.
 - stok: hanya bila ada kuncinya; boleh tak tersedia.
 - gambar_ai: paling banyak 4 per Reels, hanya untuk ide abstrak. Isi "adegan_ai" dalam bahasa Inggris, 20 sampai 40 kata, tanpa wajah, orang, kerumunan, tulisan, angka, atau logo (tangan boleh); jangan menggambar ulang kejadian beritanya.
-- kartu_teks: "teks_layar" besar di atas foto yang digelapkan; hanya untuk satu angka terpenting. Paling banyak 1 per Reels (3 bila sensitif), tidak berurutan, tidak di adegan 1.
+- kartu_teks: "teks_layar" besar di atas foto yang digelapkan; hanya untuk satu angka terpenting. Paling banyak 2 per Reels (3 bila sensitif), tidak berurutan, tidak di adegan 1. Pilih adegan yang isinya satu angka penting atau satu keputusan; jangan untuk adegan yang bisa difoto.
 Tes: orang yang hanya melihat gambarnya harus bisa menebak beritanya. Dilarang benda dekorasi (cangkir kopi, laptop di meja) kecuali beritanya soal itu. Mood gambar seragam.
-"teks_layar" opsional: paling banyak 6 kata dan 32 huruf, hanya angka atau frasa kunci, bukan mengulang seluruh kalimat. Angka harus ada di berita.
+"teks_layar" opsional: paling banyak 6 kata dan 32 huruf, hanya angka atau frasa kunci, bukan mengulang seluruh kalimat. Angka harus ada di berita. Di adegan yang gambarnya umum (bukan foto asli beritanya), isi dengan nama benda, tempat, atau angka yang dibicarakan, supaya penonton tahu gambar itu untuk apa.
 "gerak": none, zoomIn, zoomOut, panLeft, panRight, panUp, panDown. Foto bergantian gerak; kartu_teks pakai none.
 "transisi" (masuk ke adegan itu; adegan 1 selalu none): none, fade, fadeBlack, fadeWhite, slideLeft, slideRight, slideUp, slideDown, pushLeft, pushUp, wipeLeft, wipeUp, zoom, circle, blur, spin, glitch.
   Berita biasa: gilir pushLeft, wipeLeft, slideUp; adegan penutup fade. Paling banyak 2 transisi dari zoom, circle, blur, spin, glitch.
@@ -113,7 +113,7 @@ export function buildReelMessages(story: BoostStory, brand: BrandContext | null,
     'PENGATURAN',
     `suara: ${voiceLabel}`,
     `gaya merek (hanya untuk gaya bahasa):\n${brand ? describeBrand(brand) : 'netral'}`,
-    ...(language === 'en' ? ['The narration is in English: write numbers and abbreviations as they are, without {shown|spoken} markers.'] : []),
+    ...(language === 'en' ? ['The narration is in English: write numbers and abbreviations as they are, without {shown|spoken} markers. The closing scene ends with "Source: <outlet>." and the caption line reads "Source: <outlet> (<url>)". Also avoid: insane, shocking, must-know, viral, secret, best, cheapest, ultimate, "you won\'t believe".'] : []),
     SHAPE,
   ].join('\n')
   return [{ role: 'system', content: languagePrompt(WRITER, language) }, { role: 'user', content: prompt }]
@@ -128,6 +128,7 @@ Orang awam menonton videonya tanpa tahu judul berkasnya. Nilai hanya dari yang T
 Aturan:
 - Bandingkan isi gambar dengan kalimat adegannya. Tempat, jenis benda, merek, dan negaranya harus benar. Lebih baik kosong daripada menyesatkan.
 - Tolak: tangkapan layar, gambar yang dipenuhi tulisan atau tulisan besarnya menonjol, tulisan bahasa asing yang jelas terbaca, logo atau animasi logo, produk versi lama atau versi lain, foto sejarah atau foto tua (hitam putih, luntur, orang berpakaian zaman dulu) untuk berita masa kini, citra satelit, peta, infografis, poster, kolase, gambar buram atau gelap, merek lain yang jelas, dan wajah orang yang jelas.
+- Tolak setiap gambar yang memuat kode QR atau barcode, sekecil apa pun, juga di layar ponsel, stiker, atau papan. Itu berlaku walau beritanya tentang QRIS. Hanya foto berita yang boleh.
 - Tolak juga potongan yang benda utamanya tinggal sebagian sampai tidak dikenali.
 - Makanan harus tampak siap disantap dan menggugah selera: tolak yang mentah, beku, masih dibungkus plastik, atau bisa dikira umbi, jamur, atau batu.
 - Benda khusus harus benda itu sendiri. Kalimat tentang bola ketan butuh bola ketan: minuman, makanan lain, atau ruang kafe tidak cocok, walau dari tempat atau suasana yang mirip. Makanan lain yang bentuknya mirip juga bukan benda itu (bola talas warna-warni yang bentuknya tak beraturan bukan bola ketan yang bulat mulus): nilainya paling tinggi 6.
@@ -143,11 +144,17 @@ const EVENT = `BERITA INI TENTANG KEJADIAN NYATA YANG SENSITIF. Penonton akan me
 - Tolak juga gambar kejadian lain (kebakaran, kecelakaan, atau banjir di tempat lain), korban, dan suasana yang terasa ceria atau menjual.
 - Kalau tidak ada yang layak, kosongkan: adegan tanpa gambar memakai latar buram dengan teks fakta.`
 
+/** For news of a fraud, a theft or a scandal: whoever is in the picture passes for the culprit. */
+const BLAME = `BERITA INI TENTANG PENIPUAN, KEJAHATAN, ATAU AIB. Penonton akan mengira usaha atau orang di gambar itu pelakunya.
+- Selain foto berita, "dikenali": true untuk setiap gambar yang memperlihatkan wajah, orang, lapak, toko, kantor, atau kendaraan yang bisa dikenali, atau nama usaha dan merek yang terbaca. Gambar seperti itu tidak dipakai.
+- Yang layak: benda umum dari dekat tanpa pemilik (ponsel, uang, dompet, kunci, borgol, meja kosong), dengan "umum": true.
+- Kalau tidak ada yang layak, kosongkan: adegan itu digambar sebagai ilustrasi.`
+
 export interface PickCandidate { title: string; kind: 'image' | 'video'; news: boolean }
 /** A picture has to score this for a sentence before the reel shows it there. */
 export const FIT_MIN = 7
 
-export function buildReelPickMessages(story: BoostStory, scenes: readonly { voice: string; onScreen: string; queries: readonly string[] }[], shown: readonly PickCandidate[], sheets: readonly string[], sensitive = false): ChatMessage[] {
+export function buildReelPickMessages(story: BoostStory, scenes: readonly { voice: string; onScreen: string; queries: readonly string[] }[], shown: readonly PickCandidate[], sheets: readonly string[], { sensitive = false, crime = false } = {}): ChatMessage[] {
   const label = ({ kind, news, title }: PickCandidate) => `[${news ? 'foto berita' : kind === 'video' ? 'video' : 'foto'}] ${title.slice(0, 120)}`
   const prompt = [
     `Judul berita:\n${quote(story.title)}`,
@@ -155,15 +162,16 @@ export function buildReelPickMessages(story: BoostStory, scenes: readonly { voic
     `Terlampir ${shown.length} gambar bernomor dalam ${sheets.length} lembar (untuk video, satu bingkainya). Selain foto berita, semuanya sudah dipotong tegak seperti yang akan tampil di layar; nilai hanya yang terlihat di potongan itu, bukan judulnya:\n${quote(shown.map((item, index) => `${index + 1}. ${label(item)}`).join('\n'))}`,
     '',
     'Kerjakan berurutan:',
-    '1. "gambar": untuk SETIAP nomor, "isi" = apa yang benar-benar terlihat, paling banyak 8 kata, tanpa menyontek judulnya; "mirip" = benda lain yang bisa dikira orang awam dari gambar itu, "" kalau langsung dikenali; "tolak" = true kalau "mirip" terisi atau kena daftar tolak. Foto berita hanya ditolak kalau kolase, dipenuhi tulisan, atau buram.',
+    `1. "gambar": untuk SETIAP nomor, "isi" = apa yang benar-benar terlihat, paling banyak 8 kata, tanpa menyontek judulnya; "mirip" = benda lain yang bisa dikira orang awam dari gambar itu, "" kalau langsung dikenali; "tolak" = true kalau "mirip" terisi atau kena daftar tolak. Foto berita hanya ditolak kalau kolase, dipenuhi tulisan, atau buram.${crime ? ' "dikenali" = lihat aturan berita kejahatan.' : ''}`,
     `2. "adegan": tepat ${scenes.length} butir, urut.`,
     '   "benda" = kalau kalimatnya menyebut dua atau tiga hal setara yang sama-sama harus terlihat (Android dan iOS, soto dan rawon), tulis namanya satu per satu. Selain itu [].',
+    '   "tempat" = nama tempat tertentu yang disebut kalimatnya (kota, pasar, jalan, gedung, pantai), "" kalau tidak ada. Gambar tempat lain yang sejenis selalu "umum": true.',
     '   "gambar" = paling banyak 5 gambar yang tidak ditolak, dari yang paling cocok. Kalau "benda" terisi, cari gambar untuk SETIAP benda, dan "benda" pada gambar berisi nama yang benar-benar terlihat di situ, [] kalau tidak satu pun. Tiap gambar diberi nilai "cocok":',
     '   9-10 = menunjukkan persis benda, tempat, atau kegiatan yang disebut kalimat itu, dan langsung dikenali orang awam.',
     '   7-8 = jenis benda atau tempat yang sama, walau bukan yang persis (kebun teh lain untuk berita kebun teh), atau gambar jelas dari benda yang dicari untuk adegan itu (rak server untuk kalimat tentang data yang disimpan). Kalimat tentang satu toko atau tempat boleh memakai gambar jelas dari barang yang dijualnya menurut berita (bola ketan untuk kedai bola ketan), asal tidak ada nama lain yang terbaca. Beri "umum": true.',
     '   6 ke bawah = hanya berhubungan jauh atau sekadar suasana. Jangan ditulis.',
     '   "gambar": [] kalau tidak ada yang bernilai 7. Satu nomor boleh ada di beberapa adegan, tetapi utamakan gambar yang berbeda untuk tiap adegan. Video tidak lebih tinggi nilainya daripada foto.',
-    'Format: {"gambar": [{"no": 1, "isi": "…", "mirip": "", "tolak": false}], "adegan": [{"benda": ["a", "b"], "gambar": [{"no": 3, "cocok": 9, "umum": false, "benda": ["a"]}]}, {"benda": [], "gambar": []}]}',
+    `Format: {"gambar": [{"no": 1, "isi": "…", "mirip": "", "tolak": false${crime ? ', "dikenali": false' : ''}}], "adegan": [{"benda": ["a", "b"], "tempat": "", "gambar": [{"no": 3, "cocok": 9, "umum": false, "benda": ["a"]}]}, {"benda": [], "tempat": "", "gambar": []}]}`,
   ].join('\n')
-  return [{ role: 'system', content: sensitive ? `${DIRECTOR}\n\n${EVENT}` : DIRECTOR }, { role: 'user', content: [{ type: 'text', text: prompt }, ...sheets.map((url) => ({ type: 'image_url' as const, image_url: { url } }))] }]
+  return [{ role: 'system', content: [DIRECTOR, sensitive && EVENT, crime && BLAME].filter(Boolean).join('\n\n') }, { role: 'user', content: [{ type: 'text', text: prompt }, ...sheets.map((url) => ({ type: 'image_url' as const, image_url: { url } }))] }]
 }

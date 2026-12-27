@@ -563,6 +563,7 @@
   },
   "publishChecks": {
     "message1": "Choose at least 1 photo.",
+    "reelHeld": "Automatic publishing of reels is not open for your account yet. Download the video, then upload it to Instagram yourself.",
     "needsThreads": "Threads isn't connected or needs reconnecting. Connect it in Settings, or disable Threads for this post."
   },
   "density": {

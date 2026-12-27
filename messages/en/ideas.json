@@ -261,8 +261,8 @@
     "continue": "Continue",
     "open": "Open carousel",
     "reel": "Make a Reel",
-    "reelMaking": "Opening the video editor…",
-    "draft": "Not finished"
+    "draft": "Not finished",
+    "reelOpen": "Open the Reel"
   },
   "locked": {
     "title": "{count, plural, one {# more idea} other {# more ideas}} with a Lite subscription",
@@ -292,5 +292,27 @@
     "boosted": "From Boost FYP",
     "scripted": "Script ready",
     "noScript": "No script yet"
+  },
+  "reel": {
+    "title": "Make a Reel",
+    "explain": "This story becomes a video with a voice and captions. You can change everything afterwards.",
+    "voice": "Voice",
+    "sound": {
+      "Ardi": "Male",
+      "Gadis": "Female"
+    },
+    "music": "Music",
+    "withMusic": "Background music",
+    "noMusic": "No music",
+    "calm": "Stories about a death or a disaster never get music.",
+    "credit": "It costs the same credits as a 5-slide carousel. If it fails or you cancel, the credits come back.",
+    "check": "The script, photos and videos are put together from the story automatically. Check the numbers, names and pictures before you publish.",
+    "cancel": "Cancel",
+    "make": "Make Reel",
+    "starting": "Preparing…",
+    "mine": "My videos",
+    "spent": "Your allowance is not enough to make a Reel.",
+    "spentText": "You can still edit and download the videos you have.",
+    "options": "See the options"
   }
 }

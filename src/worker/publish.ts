@@ -26,6 +26,7 @@ import {
   type ClaimedPost,
 } from '@/lib/posts'
 import { getPostVideoPath } from '@/lib/video/reel-post'
+import { mayPublishReels } from '@/lib/video/reel-publish'
 import { signVideoPaths } from '@/lib/video/storage'
 
 // The Threads loop (threads-publish.ts) retries on the same schedule.
@@ -46,6 +47,7 @@ const sleep: Sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const RECONNECT_MESSAGE = 'Sambungkan ulang Instagram di Pengaturan, lalu pilih Coba lagi.'
 const LATE_MESSAGE = 'Terlewat lebih dari 60 menit dari jadwal. Pilih Coba lagi untuk menerbitkan sekarang.'
 const processingMessage = (video: boolean) => `Instagram masih memproses ${video ? 'video' : 'foto'}.`
+const REEL_HELD_MESSAGE = 'Terbit otomatis untuk Reels belum dibuka untuk akun ini. Unduh videonya, lalu unggah sendiri di Instagram.'
 const OTHER_ACCOUNT_MESSAGE = 'Akun Instagram berbeda'
 
 /** The post certainly did not go out and should not be retried. */
@@ -126,6 +128,9 @@ async function publish(post: ClaimedPost, now: Date, wait: Sleep): Promise<void>
       containerId = null
     }
   }
+
+  // Asked last, whichever way the post was scheduled, and after a container that may have gone out already.
+  if (videoPath && !(await mayPublishReels(post.userId))) throw new PublishFailed(REEL_HELD_MESSAGE, false)
 
   // Without a paid period the post takes one of the free automatic posts, given back when this attempt fails. Any
   // container stays: after subscribing, Coba lagi asks Instagram about it before publishing again.

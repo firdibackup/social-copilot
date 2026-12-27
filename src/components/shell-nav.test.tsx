@@ -19,7 +19,8 @@ vi.mock('next/link', async () => {
 vi.mock('@/app/masuk/actions', () => ({ signOut: async () => undefined }))
 vi.mock('@/i18n/actions', () => ({ setLocale: async () => undefined }))
 
-const { MobileNav } = await import('./mobile-nav')
+const { MobileNav, VideoMore } = await import('./mobile-nav')
+const { NAV_ITEMS } = await import('./nav-items')
 const { Sidebar, VideoSection } = await import('./sidebar')
 const { LocaleToggle } = await import('./locale-toggle')
 const { CreditBar } = await import('./subscription-status')
@@ -42,7 +43,7 @@ describe('app shell navigation', () => {
       // Exactly one current page, and it carries the three gradient bars.
       expect(html.match(/aria-current="page"/g)).toHaveLength(1)
       expect(html.match(/bg-signature/g)).toHaveLength(3)
-      for (const label of Object.values(catalogs[locale].shell.nav).filter((v) => v !== catalogs[locale].shell.nav.mimoShort && v !== catalogs[locale].shell.nav.admin && v !== catalogs[locale].shell.nav.video)) {
+      for (const label of Object.entries(catalogs[locale].shell.nav).filter(([key]) => !['mimoShort', 'admin', 'video', 'more'].includes(key)).map(([, label]) => label)) {
         expect(html).toContain(label)
       }
       expect(html).not.toContain('href="/video"')
@@ -82,6 +83,14 @@ describe('app shell navigation', () => {
       expect(html.match(/aria-current="page"/g)).toHaveLength(1)
     })
   }
+
+  it('keeps Boost FYP and the video editor within reach on a phone', () => {
+    expect(NAV_ITEMS.filter((item) => item.inMore).map((item) => item.href)).toContain('/boost')
+    const html = render('id', <MobileNav />)
+    expect(html).toContain('Lainnya')
+    expect(html).toContain('aria-expanded="false"')
+    expect(render('id', <VideoMore />)).toContain('Editor video')
+  })
 
   it('fills the credit bar with the signature and turns amber from 90%', () => {
     expect(render('id', <CreditBar percent={40} />)).toContain('bg-signature')

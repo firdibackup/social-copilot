@@ -42,8 +42,8 @@ export interface NavItem {
   icon: NavIcon
   /** Duotone weight, for the current page; MimoIcon colours itself instead. */
   activeIcon?: NavIcon
-  /** Left out of the phone's bottom bar, which has room for six. */
-  desktopOnly?: boolean
+  /** Under Lainnya on a phone, whose bottom bar has room for six. */
+  inMore?: boolean
 }
 
 /** The app's pages, for the sidebar, the phone's bottom bar and the breadcrumb. */
@@ -51,15 +51,15 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { href: '/kalender', labelKey: 'calendar', icon: PiCalendarDots, activeIcon: PiCalendarDotsDuotone },
   { href: '/mimo', labelKey: 'mimo', shortLabelKey: 'mimoShort', icon: MimoIcon },
   { href: '/buat', labelKey: 'create', icon: PiSlideshow, activeIcon: PiSlideshowDuotone },
-  { href: '/boost', labelKey: 'ideas', icon: PiFire, activeIcon: PiFireDuotone, desktopOnly: true },
+  { href: '/boost', labelKey: 'ideas', icon: PiFire, activeIcon: PiFireDuotone, inMore: true },
   { href: '/balasan', labelKey: 'inbox', icon: PiChatsCircle, activeIcon: PiChatsCircleDuotone },
-  { href: '/analitik', labelKey: 'analytics', icon: PiChartLineUp, activeIcon: PiChartLineUpDuotone, desktopOnly: true },
-  { href: '/aset', labelKey: 'assets', icon: PiImages, activeIcon: PiImagesDuotone, desktopOnly: true },
+  { href: '/analitik', labelKey: 'analytics', icon: PiChartLineUp, activeIcon: PiChartLineUpDuotone, inMore: true },
+  { href: '/aset', labelKey: 'assets', icon: PiImages, activeIcon: PiImagesDuotone, inMore: true },
   { href: '/brand', labelKey: 'brand', icon: PiSwatches, activeIcon: PiSwatchesDuotone },
-  { href: '/pengaturan', labelKey: 'settings', icon: PiGearSix, activeIcon: PiGearSixDuotone },
+  { href: '/pengaturan', labelKey: 'settings', icon: PiGearSix, activeIcon: PiGearSixDuotone, inMore: true },
 ]
 
-/** Shown only to who may use the video editor while it is new (canUseVideo), in the sidebar under the menu. */
+/** Shown only to who may use the video editor while it is new (canUseVideo), in the sidebar under the menu and on a phone under Lainnya. */
 export const VIDEO_ITEM: NavItem = { href: '/video', labelKey: 'video', icon: PiFilmSlate, activeIcon: PiFilmSlateDuotone }
 
 /** Shown only to admins (ADMIN_EMAILS), in the sidebar under its own heading. */

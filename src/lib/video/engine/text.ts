@@ -146,8 +146,8 @@ export interface TextBlock {
   lineHeightPx: number
 }
 
-/** A credit on a soft shade: it stays on one line. */
-const CREDIT_LINE = /^(Ilustrasi\b|Foto: |Video: |Photo: )/
+/** How a credit on the picture begins, in either language. One on a soft shade stays on one line. */
+export const CREDIT_LINE = /^(Ilustrasi\b|Illustration\b|AI illustration\b|Foto: |Video: |Photo: )/
 /** The letters of a long credit get this small before the maker's name is cut, and no smaller than the second. */
 const CREDIT_SNUG = 0.92
 const CREDIT_LEAST = 0.7

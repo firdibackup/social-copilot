@@ -13,7 +13,13 @@ import { REEL_PICTURES, VOICE_TEXT_MAX, type ReelPicture, type ReelScene } from 
 import { buildReelMessages, REEL_LIMITS, reelFixMessage, reelSourceLine, SPEED } from './reel-prompt'
 import { misread, repairSpoken, shownOf, spokenOf } from './spoken'
 
-export interface ReelScript { scenes: ReelScene[]; caption: string; sensitive: boolean }
+export interface ReelScript {
+  scenes: ReelScene[]; caption: string; sensitive: boolean
+  /** Fraud, theft, a scandal: no trader, shop or person in the picture who could be taken for the culprit. */
+  crime: boolean
+  /** Grief gets no pictures by AI; a fraud may. */
+  mayDraw: boolean
+}
 
 const MOTIONS: readonly Motion[] = ['none', 'zoomIn', 'zoomOut', 'panLeft', 'panRight', 'panUp', 'panDown']
 const LOUD: readonly Transition[] = ['zoom', 'circle', 'blur', 'spin', 'glitch']
@@ -22,7 +28,11 @@ const BANNED = [
   'sebenarnya', 'pada dasarnya', 'perlu diketahui', 'di era digital', 'tahukah kamu', 'ternyata', 'game changer',
   'gila', 'geger', 'heboh', 'wajib tahu', 'viral', 'fyp', 'rahasia', 'dijamin', 'pasti berhasil', 'terbaik', 'nomor 1', 'termurah', 'terlaris', 'anda',
 ]
-/** A story with one of these in its title or summary is sensitive, whatever the model says. */
+/** Only for an English script: in Indonesian these turn up inside names. */
+const BANNED_ENGLISH = ['insane', 'shocking', 'must-know', 'must know', 'secret', 'best', 'cheapest', 'ultimate', "you won't believe"]
+/** A story with one of these in its title or summary is sensitive, whatever the model says; with one of GRIEF nothing is drawn. */
+const GRIEF = /\b(banjir|gempa|longsor|tsunami|bencana|meninggal|tewas|kecelakaan|kebakaran|pembunuhan|kerusuhan|bunuh diri|pemerkosaan|pelecehan|terorisme|sara|pemilu|pilkada|duka|wafat|jenazah|dies|died|dead|killed|murder|earthquake|flood)\b/i
+const CRIME = /\b([pm]enipu(?:an)?|(?:di|ter)?tipu(?:an)?|(?:pen|men|di)?curi(?:an)?|maling|(?:pe)?rampok(?:an)?|begal|jambret|pemerasan|pemalsuan|palsu|gadungan|penggelapan|judol|judi|narkoba|korupsi|suap|pungli|tersangka|terdakwa|kriminal|kejahatan|skandal|bodong|scam(?:s|mers?)?|fraud|theft|thie(?:f|ves)|fake|scandal|corruption)\b/i
 const SENSITIVE = /\b(banjir|gempa|longsor|tsunami|bencana|meninggal|tewas|korban|kecelakaan|kebakaran|pembunuhan|korupsi|tersangka|demo|kerusuhan|bunuh diri|pemerkosaan|terorisme|sara|pemilu|pilkada|duka|wafat|jenazah)\b/i
 
 const flat = (value: unknown, max: number) => typeof value === 'string' ? clip(value.replace(/\s+/g, ' ').trim(), max) : ''
@@ -44,7 +54,10 @@ export function unknownNumbers(text: string, story: BoostStory): string[] {
 export function parseReelAnswer(content: string, story: BoostStory, language: ContentLanguage): ReelScript {
   const answer = readJson(content)
   const listed: unknown[] = Array.isArray(answer?.adegan) ? answer.adegan : []
-  const sensitive = answer?.sensitif === true || SENSITIVE.test(`${story.title} ${story.summary}`)
+  const about = `${story.title} ${story.summary}`
+  const sensitive = answer?.sensitif === true || SENSITIVE.test(about)
+  const crime = CRIME.test(about)
+  const mayDraw = !sensitive || (crime && !GRIEF.test(about))
   let loud = 0
   const transitionOf = (value: unknown, scene: number): Transition => {
     if (scene === 0) return 'none'
@@ -62,7 +75,7 @@ export function parseReelAnswer(content: string, story: BoostStory, language: Co
     return say ? [{
       id: randomUUID(), voice: shownOf(say), say, onScreen: flat(row.teks_layar, 60),
       queries: [...new Set(queries.map((query) => flat(query, 60)).filter(Boolean))].slice(0, 3), scene: flat(visual.adegan_ai, 400),
-      picture: sensitive && wanted === 'gambar_ai' ? 'commons_foto' : wanted,
+      picture: !mayDraw && wanted === 'gambar_ai' ? 'commons_foto' : wanted,
       motion: sensitive && motion !== 'zoomOut' && motion !== 'none' ? 'zoomIn' : motion, transition: transitionOf(row.transisi, scene),
     }] : []
   })
@@ -71,7 +84,7 @@ export function parseReelAnswer(content: string, story: BoostStory, language: Co
   const source = reelSourceLine(story, language)
   let caption = typeof answer.caption === 'string' ? answer.caption.replace(/\r\n/g, '\n').trim() : ''
   if (!caption.includes(story.url)) caption = `${clip(caption, TEMPLATE_CAPTION_MAX - source.length - 2)}\n\n${source}`.trim()
-  return { scenes, caption: clip(caption, TEMPLATE_CAPTION_MAX), sensitive }
+  return { scenes, caption: clip(caption, TEMPLATE_CAPTION_MAX), sensitive, crime, mayDraw }
 }
 
 const inventedIn = ({ scenes, caption }: ReelScript, story: BoostStory) =>
@@ -84,12 +97,12 @@ export function reelIssues(script: ReelScript, story: BoostStory, language: Cont
   const invented = inventedIn(script, story)
   const spoken = scenes.map((scene) => spokenOf(scene.say))
   const lasts = (perSecond: number) => spoken.reduce((sum, line) => sum + line.length / perSecond + SPEED.gapSeconds, 0)
-  const seen = [...scenes.flatMap((scene) => [scene.voice, scene.onScreen]), caption.replace(/https?:\S+|#\S+/g, ' ')].join(' ').toLowerCase()
-  const banned = BANNED.filter((word) => new RegExp(`(?<!\\p{L})${word}(?!\\p{L})`, 'u').test(seen))
+  const seen = [...scenes.flatMap((scene) => [scene.voice, scene.onScreen]), caption.replace(/https?:\S+|#\S+/g, ' ')].join(' ').toLowerCase().replaceAll('’', "'")
+  const banned = (language === 'en' ? [...BANNED, ...BANNED_ENGLISH] : BANNED).filter((word) => new RegExp(`(?<!\\p{L})${word}(?!\\p{L})`, 'u').test(seen))
   return [
     ...(scenes.length < count.min ? [`Baru ${scenes.length} adegan, harus ${count.min} sampai ${count.max}.`] : []),
-    ...(lasts(SPEED.ardi) < seconds.min ? [`Naskah terlalu pendek, kira-kira ${Math.round(lasts(SPEED.ardi))} detik. Total ucapan harus 350 sampai 540 huruf.`] : []),
-    ...(lasts(SPEED.gadis) > seconds.max ? [`Naskah terlalu panjang, kira-kira ${Math.round(lasts(SPEED.gadis))} detik. Total ucapan harus 350 sampai 540 huruf.`] : []),
+    ...(lasts(SPEED.ardi) < seconds.min ? [`Naskah terlalu pendek, kira-kira ${Math.round(lasts(SPEED.ardi))} detik. Total ucapan harus 380 sampai 520 huruf.`] : []),
+    ...(lasts(SPEED.gadis) > seconds.max ? [`Naskah terlalu panjang, kira-kira ${Math.round(lasts(SPEED.gadis))} detik. Total ucapan harus 380 sampai 520 huruf.`] : []),
     ...(spoken[0].length > REEL_LIMITS.hookSpoken ? [`Hook ${spoken[0].length} huruf saat dibaca, paling banyak ${REEL_LIMITS.hookSpoken}. Pindahkan rinciannya ke teks_layar.`] : []),
     ...scenes.flatMap((scene, index) => {
       const said = wordsIn(scene.voice)

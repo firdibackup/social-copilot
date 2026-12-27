@@ -4,10 +4,11 @@ import { downloadPublic, RemoteFetchError } from '../web-fetch'
 import { VideoError } from './error'
 import { fileUserAgent, providerFile } from './media-search'
 import { UPLOAD_LIMITS, type MediaHit } from './options'
+import { videoLabels } from './reel-labels'
 
 /** The credit line of a free photo or video, as the document stores it. */
-export const hitCredit = (hit: Pick<MediaHit, 'kind' | 'author' | 'license'>) =>
-  `${hit.kind === 'video' ? 'Video' : 'Foto'}: ${hit.author.slice(0, 80)} / ${hit.license.slice(0, 80)}`
+export const hitCredit = (hit: Pick<MediaHit, 'kind' | 'author' | 'license'>, language: string) =>
+  `${videoLabels(language)[hit.kind === 'video' ? 'video' : 'photo']}: ${hit.author.slice(0, 80)} / ${hit.license.slice(0, 80)}`
 
 /** Saves a search result's file in `dir`. Only the provider's own hosts are asked, at every redirect. */
 export async function fetchHit(hit: Pick<MediaHit, 'provider' | 'kind' | 'fileUrl'>, dir: string, signal: AbortSignal, name = 'hit', maxBytes = UPLOAD_LIMITS[hit.kind].bytes): Promise<string> {

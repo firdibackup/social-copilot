@@ -3,13 +3,16 @@ import type { Metadata } from 'next'
 import { Suspense } from 'react'
 import { LoadingState } from '@/components/loading-state'
 import { IntlMessages } from '@/i18n/client-messages'
+import { AiLimitError } from '@/lib/ai'
 import { currentPeriod, currentUser, isAdmin, requireAccount } from '@/lib/auth'
 import { describeError } from '@/lib/errors'
 import { upcomingMoments } from '@/lib/sales-moments'
 import { listIdeas } from '@/lib/ideas'
 import { listTrendIdeas, type TrendList } from '@/lib/trend-ideas'
 import { canUseVideo } from '@/lib/video/access'
+import { assertReelAffordable } from '@/lib/video/requests'
 import { IdeasView } from './ideas-view'
+import { reelsMade } from './reels-made'
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('ideas.page')
@@ -42,6 +45,15 @@ async function Ideas() {
     console.error('[boost] daftar tren gagal dimuat:', describeError(cause))
     failed = true
   }
+  const reels = Boolean(user && await canUseVideo(user))
+  // The page works without either: a story then offers Jadikan Reels, and the action itself checks both again.
+  const [made, spent] = reels ? await Promise.all([
+    reelsMade({ userId, accountId }, list?.ideas.map((idea) => idea.id) ?? []).catch((cause) => {
+      console.error('[boost] daftar reels gagal dimuat:', describeError(cause))
+      return {}
+    }),
+    assertReelAffordable(userId).then(() => false, (cause) => cause instanceof AiLimitError),
+  ]) : [{}, false]
   return (
     <IntlMessages namespaces={['common', 'ideas']}>
       <IdeasView
@@ -52,7 +64,9 @@ async function Ideas() {
         now={now.getTime()}
         locale={locale}
         failed={failed}
-        reels={Boolean(user && await canUseVideo(user))}
+        reels={reels}
+        reelsMade={made}
+        reelsSpent={spent}
         saved={ideas.map((idea) => ({ id: idea.id, title: idea.title, scripted: idea.script !== null, boosted: idea.trendId !== null }))}
       />
     </IntlMessages>

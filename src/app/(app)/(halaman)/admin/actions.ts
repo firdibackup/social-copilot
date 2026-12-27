@@ -82,16 +82,17 @@ export async function saveVideoAccessAction(_previous: FormState, formData: Form
 
   const admin = await requireAdmin()
   const access = VIDEO_ACCESS.find((value) => value === formData.get('access'))
-  if (!access) return failed(t('videoForm.saveFailed'))
+  const publish = VIDEO_ACCESS.find((value) => value === formData.get('publish'))
+  if (!access || !publish) return failed(t('videoForm.saveFailed'))
   try {
-    await saveVideoAccess(admin.id, access)
+    await saveVideoAccess(admin.id, access, publish)
   } catch (error) {
     console.error('[admin] akses editor video gagal disimpan:', describeError(error))
     return failed(t('videoForm.saveFailed'))
   }
-  await logAdminAction(admin, 'save_settings', null, { videoAccess: access })
+  await logAdminAction(admin, 'save_settings', null, { videoAccess: access, reelPublish: publish })
   refresh()
-  return done(t(`videoForm.saved.${access}`))
+  return done(`${t(`videoForm.saved.${access}`)} ${t(`videoForm.savedPublish.${publish}`)}`)
 }
 
 /** Admin › Pengaturan › Paket gratis: applies to every free user at the next use; nothing used is taken back. */

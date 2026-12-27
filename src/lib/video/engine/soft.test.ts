@@ -62,4 +62,11 @@ describe('a soft box', () => {
     expect(old.text).toBe(LONG)
     expect(old.block.lines.length).toBeGreaterThan(1)
   })
+
+  it('keeps the English credits on one line too', () => {
+    const text = 'Illustration, not a photo of the event. Photo: Perkebunan Nusantara Jawa Barat / CC BY-SA 4.0'
+    const set = setText(context(), { ...credit(softBox()), text }, fonts, W, H)
+    expect(set.block.lines).toHaveLength(1)
+    expect(set.text).toMatch(/^Illustration, .*CC BY-SA 4\.0$/)
+  })
 })

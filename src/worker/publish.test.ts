@@ -16,11 +16,13 @@ import {
   type ClaimedPost,
 } from '@/lib/posts'
 import { getPostVideoPath } from '@/lib/video/reel-post'
+import { mayPublishReels } from '@/lib/video/reel-publish'
 import { signVideoPaths } from '@/lib/video/storage'
 import { processPost } from './publish'
 
 vi.mock('@/lib/assets', () => ({ signMediaUrls: vi.fn() }))
 vi.mock('@/lib/video/reel-post', () => ({ getPostVideoPath: vi.fn() }))
+vi.mock('@/lib/video/reel-publish', () => ({ mayPublishReels: vi.fn() }))
 vi.mock('@/lib/video/storage', () => ({ signVideoPaths: vi.fn() }))
 vi.mock('@/lib/billing', () => ({ getCurrentPeriod: vi.fn() }))
 vi.mock('@/lib/free-publish', () => ({ takeFreePublish: vi.fn(), returnFreePublish: vi.fn() }))
@@ -73,6 +75,7 @@ describe('processPost', () => {
     vi.mocked(getCurrentPeriod).mockResolvedValue({ start: NOW, end: minutesFromNow(60), activeUntil: minutesFromNow(60) })
     vi.mocked(getPublishingAccount).mockResolvedValue({ accessToken: 'token', instagramUserId: 'ig1', username: 'toko' })
     vi.mocked(getPostVideoPath).mockResolvedValue(null)
+    vi.mocked(mayPublishReels).mockResolvedValue(true)
     vi.mocked(getMediaPaths).mockResolvedValue(['a.jpg'])
     vi.mocked(signMediaUrls).mockResolvedValue(['https://media.test/a.jpg?token=x'])
     vi.mocked(createContainer).mockResolvedValue('c1')
@@ -337,12 +340,21 @@ describe('a Reel', () => {
     vi.mocked(getCurrentPeriod).mockResolvedValue({ start: NOW, end: minutesFromNow(60), activeUntil: minutesFromNow(60) })
     vi.mocked(getPublishingAccount).mockResolvedValue({ accessToken: 'token', instagramUserId: 'ig1', username: 'toko' })
     vi.mocked(getPostVideoPath).mockResolvedValue('user-1/render/j1.mp4')
+    vi.mocked(mayPublishReels).mockResolvedValue(true)
     vi.mocked(getMediaPaths).mockResolvedValue(['cover.jpg'])
     vi.mocked(signMediaUrls).mockResolvedValue(['https://media.test/cover'])
     vi.mocked(signVideoPaths).mockResolvedValue(new Map([['user-1/render/j1.mp4', 'https://media.test/video']]))
     vi.mocked(createContainer).mockResolvedValue('c1')
     vi.mocked(publishContainer).mockResolvedValue('m1')
     vi.mocked(getPermalink).mockResolvedValue('https://www.instagram.com/reel/abc/')
+  })
+
+  it('asks Instagram for nothing while the owner may not publish a Reels', async () => {
+    vi.mocked(mayPublishReels).mockResolvedValue(false)
+    await processPost(post(), NOW, wait)
+    expect(markFailed).toHaveBeenLastCalledWith('p1', expect.stringContaining('belum dibuka'), false)
+    expect(createContainer).not.toHaveBeenCalled()
+    expect(publishContainer).not.toHaveBeenCalled()
   })
 
   it('sends the video with its cover, waits for Instagram, then publishes once', async () => {

@@ -8,7 +8,7 @@ import { LoadingState } from '@/components/loading-state'
 import { LocaleToggle } from '@/components/locale-toggle'
 import { InstagramStatus } from '@/components/instagram-status'
 import { ThreadsStatus } from '@/components/threads-status'
-import { MobileNav } from '@/components/mobile-nav'
+import { MobileNav, VideoMore } from '@/components/mobile-nav'
 import { WelcomeVideo } from '@/components/welcome-video'
 import { ProductTour } from '@/components/product-tour'
 import { TourMenu } from '@/components/tour-menu'
@@ -109,7 +109,7 @@ export default async function AppLayout({ children }: AppLayoutProps) {
           <main className="min-h-0 flex-1 pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:pb-0">{children}</main>
         </div>
       </div>
-      <MobileNav />
+      <MobileNav video={<Suspense fallback={null}><VideoNav phone /></Suspense>} />
       {/* useSearchParams (?tur=…) needs a boundary of its own. */}
       <Suspense fallback={null}>
         <Tour />
@@ -118,12 +118,13 @@ export default async function AppLayout({ children }: AppLayoutProps) {
   )
 }
 
-/** The sidebar's Admin link, for admins only. */
-async function VideoNav() {
+/** Editor video in the sidebar or the phone's menu, for who may use it. */
+async function VideoNav({ phone = false }: { phone?: boolean }) {
   const user = await currentUser()
-  return user && await canUseVideo(user) ? <VideoSection /> : null
+  return user && await canUseVideo(user) ? phone ? <VideoMore /> : <VideoSection /> : null
 }
 
+/** The sidebar's Admin link, for admins only. */
 async function AdminNav() {
   const user = await currentUser()
   return user && isAdmin(user) ? <AdminSection /> : null
