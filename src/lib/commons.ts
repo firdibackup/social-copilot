@@ -138,11 +138,11 @@ export function readCommonsVideos(body: unknown): CommonsVideo[] {
 }
 
 /** Free videos for one query, best match first. `haslicense:` finds no videos, so their licence is read from the answer. */
-export async function searchCommonsVideos(query: string, max: number, signal: AbortSignal): Promise<CommonsVideo[]> {
+export async function searchCommonsVideos(query: string, max: number, signal: AbortSignal, attempts?: number): Promise<CommonsVideo[]> {
   return readCommonsVideos(await ask({
     ...FILES, gsrlimit: '20', gsrsearch: `${words(query)} filetype:video`,
     prop: 'videoinfo', viprop: 'url|size|mime|extmetadata|derivatives', viurlwidth: String(THUMB), viextmetadatafilter: 'LicenseShortName|Artist|Restrictions',
-  }, signal)).slice(0, max)
+  }, signal, attempts)).slice(0, max)
 }
 
 const decoded = (value: string) => { try { return decodeURIComponent(value) } catch { return '' } }

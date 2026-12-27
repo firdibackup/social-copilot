@@ -113,24 +113,37 @@ async function asShown(bytes: Buffer): Promise<{ thumb: Buffer; focus: Point }> 
   return { focus, thumb: await sharp(data).extract(uprightPart(info.width, info.height, focus)).toBuffer() }
 }
 
+/** How often a busy Commons is asked the same thing, with 1.5 and 3 seconds in between. */
+const ATTEMPTS = 3
+
 /** Free photos and videos for every scene. A source that is down leaves scenes to the next choice. */
 async function findCandidates(
   scenes: readonly ReelScene[], room: number, signal: AbortSignal, onProgress: (fraction: number) => void, known: ReadonlySet<string> = new Set(),
 ): Promise<{ hit: MediaHit; thumb: Buffer; focus: Point }[]> {
   const until = Date.now() + SEARCH_MS
   const answers = new Map<string, MediaHit[]>()
+  // Commons can be too busy for minutes: once it is, the next words are asked only once each, until one gets through.
+  let busy = false
+  let failed = 0
+  let lostMs = 0
   const search = async (query: string, kind: 'image' | 'video') => {
     const key = `${kind}:${query.toLowerCase()}`
     const before = answers.get(key)
     if (before) return before
     if (Date.now() > until) return []
-    const found = await searchMedia(query, kind, HITS, signal).catch((error: unknown) => {
+    const from = Date.now()
+    const found = await searchMedia(query, kind, HITS, signal, busy ? 1 : ATTEMPTS).catch((error: unknown) => {
       signal.throwIfAborted()
-      if (error instanceof VideoError) return []
+      if (error instanceof VideoError) return null
       throw error
     })
-    answers.set(key, found)
-    return found
+    busy = !found
+    if (!found) {
+      failed++
+      lostMs += Date.now() - from
+    }
+    answers.set(key, found ?? [])
+    return found ?? []
   }
   // A card and an AI picture are the script's own choice: nothing to look for.
   const queries = scenes.map((scene) => (scene.picture === 'kartu_teks' || scene.picture === 'gambar_ai' ? [] : scene.queries))
@@ -143,6 +156,7 @@ async function findCandidates(
       onProgress((turn + (scene + 1) / scenes.length) / most)
     }
   }
+  if (failed) console.warn(`[video] pencarian gambar: ${failed} dari ${answers.size} kata kunci gagal, tertahan ${Math.round(lostMs / 1000)} detik`)
   // The scenes take turns, and a keyword two scenes share gives the second one its next results.
   const queues = lists.map((found) => Array.from({ length: HITS }, (_, rank) => found.flatMap((list) => list[rank] ?? [])).flat())
   const wanted = new Map<string, MediaHit>()

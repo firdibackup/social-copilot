@@ -95,20 +95,20 @@ async function searchPixabay(query: string, kind: Kind, max: number, signal: Abo
   }).slice(0, max)
 }
 
-const SEARCH: Record<Provider, (query: string, kind: Kind, max: number, signal: AbortSignal) => Promise<MediaHit[]>> = {
-  commons: async (query, kind, max, signal) => kind === 'video'
-    ? (await searchCommonsVideos(query, max, signal)).map((video) => fromCommons(kind, video))
-    : (await searchCommonsPhotos(query, signal)).slice(0, max).map((photo) => fromCommons(kind, photo)),
+const SEARCH: Record<Provider, (query: string, kind: Kind, max: number, signal: AbortSignal, attempts?: number) => Promise<MediaHit[]>> = {
+  commons: async (query, kind, max, signal, attempts) => kind === 'video'
+    ? (await searchCommonsVideos(query, max, signal, attempts)).map((video) => fromCommons(kind, video))
+    : (await searchCommonsPhotos(query, signal, attempts)).slice(0, max).map((photo) => fromCommons(kind, photo)),
   pexels: searchPexels,
   pixabay: searchPixabay,
 }
 
-/** Free media for one query, the providers mixed so none crowds out the rest. A provider that fails is left out; `source_failed` when all did. */
-export async function searchMedia(query: string, kind: Kind, max: number, signal: AbortSignal): Promise<MediaHit[]> {
+/** Free media for one query, the providers mixed so none crowds out the rest. A provider that fails is left out; `source_failed` when all did. `attempts`: how often a busy Commons is asked. */
+export async function searchMedia(query: string, kind: Kind, max: number, signal: AbortSignal, attempts?: number): Promise<MediaHit[]> {
   const wanted = query.replace(/\s+/g, ' ').trim().slice(0, 100)
   if (!wanted) return []
   const ready = (Object.keys(SEARCH) as Provider[]).filter((provider) => providerReady[provider]())
-  const lists = await Promise.all(ready.map((provider) => SEARCH[provider](wanted, kind, max, signal).catch((error: unknown) => {
+  const lists = await Promise.all(ready.map((provider) => SEARCH[provider](wanted, kind, max, signal, attempts).catch((error: unknown) => {
     signal.throwIfAborted()
     console.error(`[video] pencarian ${provider} gagal:`, describeError(error))
     return null

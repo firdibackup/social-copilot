@@ -11,6 +11,7 @@ import type { MediaHit, ReelScene } from './options'
 import { generateImage } from '../nine-router'
 import { hasQr } from './qr'
 import { emptyDoc, newClip } from './defaults'
+import { VideoError } from './error'
 import { findReelVisuals, showWhole } from './reel-visuals'
 
 const thumb = vi.hoisted(() => ({ bytes: Buffer.alloc(0) }))
@@ -96,6 +97,20 @@ describe('findReelVisuals', () => {
     const found = await findReelVisuals(context, story, { scenes, sensitive: false, crime: false, mayDraw: true }, [4000, 4000, 4000], null, () => {})
     expect(found.map(({ card, shots }) => [card, shots[0].credit])).toEqual([[false, 'Foto: g1-1 / CC0'], [false, 'Foto: g2-2 / CC0'], [false, 'Foto: g3-1 / CC0']])
     vi.mocked(generateImage).mockImplementation(async () => thumb.bytes.toString('base64'))
+  })
+
+  it('asks a busy source only once per keyword after its first failure, until one gets through', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const asked: (number | undefined)[] = []
+    vi.mocked(searchMedia).mockImplementation(async (query, _kind, _max, _signal, attempts) => {
+      asked.push(attempts)
+      if (asked.length <= 2) throw new VideoError('source_failed')
+      return [{ key: query, provider: 'commons', kind: 'image', title: query, thumbUrl: 'https://x.test/t', pageUrl: 'https://x.test/p', license: 'CC0' } as unknown as MediaHit]
+    })
+    await shown(4, [one(1), one(2), one(1), one(2)], false)
+    expect(asked.slice(0, 4)).toEqual([3, 1, 1, 3])
+    expect(warn.mock.calls.flat().join()).toMatch(/2 dari \d+ kata kunci gagal, tertahan 0 detik/)
+    warn.mockRestore()
   })
 
   it('says on every found picture of a sad story that it is not a photo of the event', async () => {
