@@ -1,6 +1,6 @@
 'use client'
 
-import { Ban, Coins, EllipsisVertical, Film, Image as ImageIcon, Link2, LoaderCircle, Music, Paintbrush, Search as SearchIcon, Sparkles, Upload } from 'lucide-react'
+import { Ban, Coins, EllipsisVertical, Film, Image as ImageIcon, Link2, LoaderCircle, Music, Paintbrush, Search as SearchIcon, Sparkles, Upload, X } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useTranslations } from 'next-intl'
@@ -9,7 +9,7 @@ import { confirmDialog } from '@/components/confirm-dialog'
 import { showUpgradeDialog, UPGRADE_HREF } from '@/components/upgrade-dialog'
 import { errorCode, followJob, followMedia, plainUrl, videoApi } from '@/lib/video/client'
 import { IMAGE_PROMPT_MAX, type MediaHit, type VideoErrorCode, type VideoJob, type VideoMedia } from '@/lib/video/options'
-import { ALERT, Chips, clock, cx, FIELD, FOCUS, Note, PRIMARY, SECONDARY, Segmented } from './controls'
+import { ALERT, Chips, clock, cx, FIELD, FOCUS, IconButton, Note, PRIMARY, SECONDARY, Segmented } from './controls'
 import { DRAGGED_FILE } from './drop-zone'
 import { useEditor } from './editor-context'
 import { ContextMenu, type MenuEntry } from './timeline-menu'
@@ -81,23 +81,30 @@ function Mine() {
   )
 }
 
+/** Across the whole panel: why a file failed takes more words than fit on a square. */
+function FailedFile({ name, error, gone, label }: { name: string; error: VideoErrorCode; gone: (() => void) | null; label: string }) {
+  const t = useTranslations('video.errors')
+  return (
+    <li className="col-span-full flex items-start gap-2 rounded-lg bg-red-50 py-2 pl-3 text-xs text-red-800">
+      <Ban size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+      <div role="alert" className="min-w-0 flex-1"><p className="truncate font-semibold">{name}</p><p className="mt-0.5 leading-relaxed break-words">{t(error)}</p></div>
+      {gone && <IconButton icon={X} label={`${label}: ${name}`} onClick={gone} className="size-9 shrink-0 pointer-coarse:size-11" />}
+    </li>
+  )
+}
+
 function UploadTile({ one, dismiss }: { one: Sending; dismiss: () => void }) {
   const t = useTranslations('video')
+  if (one.error) return <FailedFile name={one.name} error={one.error} gone={dismiss} label={t('media.dismiss')} />
   const done = Math.round(one.share * 100)
   return (
     <li>
-      {one.error ? (
-        <button type="button" onClick={dismiss} title={t('media.dismiss')} className={cx('flex aspect-square w-full flex-col items-center justify-center gap-1.5 overflow-hidden rounded-lg bg-red-50 p-2 text-center text-[11px] text-red-800', FOCUS)}>
-          <Ban size={18} className="shrink-0" aria-hidden="true" /><span role="alert" className="line-clamp-6">{t(`errors.${one.error}`)}</span>
-        </button>
-      ) : (
-        <div className="flex aspect-square flex-col items-center justify-center gap-2 rounded-lg bg-zinc-100 text-ink">
-          <span className="text-sm font-semibold tabular-nums">{done}%</span>
-          <span role="progressbar" aria-label={one.name} aria-valuemin={0} aria-valuemax={100} aria-valuenow={done} className="h-1 w-3/5 overflow-hidden rounded-full bg-zinc-300"><span className="block h-full bg-accent" style={{ width: `${done}%` }} /></span>
-        </div>
-      )}
+      <div className="flex aspect-square flex-col items-center justify-center gap-2 rounded-lg bg-zinc-100 text-ink">
+        <span className="text-sm font-semibold tabular-nums">{done}%</span>
+        <span role="progressbar" aria-label={one.name} aria-valuemin={0} aria-valuemax={100} aria-valuenow={done} className="h-1 w-3/5 overflow-hidden rounded-full bg-zinc-300"><span className="block h-full bg-accent" style={{ width: `${done}%` }} /></span>
+      </div>
       <span className="mt-1 block truncate text-xs font-medium text-ink">{one.name}</span>
-      {!one.error && <span className="block text-[11px] text-ink-muted">{t(one.share < 1 ? 'media.sending' : 'media.preparing')}</span>}
+      <span className="block text-[11px] text-ink-muted">{t(one.share < 1 ? 'media.sending' : 'media.preparing')}</span>
     </li>
   )
 }
@@ -124,10 +131,10 @@ function Tile({ picture, icon: Icon = ImageIcon, durationMs, name, label, cover,
 
 function FileTile({ file, remove }: { file: VideoMedia; remove: (() => void) | null }) {
   const t = useTranslations('video.media')
-  const te = useTranslations('video.errors')
   const { media: actions } = useEditor()
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
   const name = file.title || t('unnamed')
+  if (file.status === 'failed') return <FailedFile name={name} error={file.error ?? 'server'} gone={remove} label={t('remove')} />
   const ready = file.status === 'ready'
   const sound = file.kind === 'audio'
   const picture = file.posterUrl ?? (file.kind === 'image' ? file.url : null)
@@ -138,7 +145,7 @@ function FileTile({ file, remove }: { file: VideoMedia; remove: (() => void) | n
   ]
   return (
     <Tile picture={picture && plainUrl(picture)} icon={sound ? Music : file.kind === 'video' ? Film : ImageIcon} durationMs={file.durationMs} name={name}
-      label={sound ? `${t('addMusic')}: ${name}` : t('addClip', { name })} disabled={!ready} cover={!ready && (file.status === 'failed' ? te(file.error ?? 'server') : t('preparing'))}
+      label={sound ? `${t('addMusic')}: ${name}` : t('addClip', { name })} disabled={!ready} cover={!ready && t('preparing')}
       press={() => sound ? actions.addAudio(file, 'music') : actions.addClip(file)}
       draggable={ready} onDragStart={(event) => { event.dataTransfer.setData(DRAGGED_FILE, file.id); event.dataTransfer.effectAllowed = 'copy' }}>
       {ready && !sound && (
