@@ -260,7 +260,7 @@ export const drawingPrompt = ({ subject, picture, distance, angle }: Drawing, ot
   'Look: photorealistic editorial photography for a news magazine. Real materials in their own natural colours, one clear subject, crisp detail, bright natural light, everything in sharp focus, no gloomy or underexposed areas.',
   'Tall 9:16 frame filled edge to edge, the main subject fully visible in the middle; nothing important in the top fifth or the bottom quarter. No borders, no collage, no split screen.',
   others.length ? `Do not show any of these, they are already in the video: ${others.join('; ')}.` : '',
-  people ? 'People only where the description above names them, seen from behind or far away, never a visible face.' : 'No faces, people or crowds.',
+  people ? 'People only where the description above names them, seen from behind or far away, never a visible face, fully dressed in neat everyday clothes, never bare-chested.' : 'No faces, people or crowds.',
   'A hand only while it uses something, with its arm reaching in from the edge of the frame; never a loose hand, else no hands at all.',
   'No text, letters, numbers, flags, national emblems, watermarks, logos, brand or shop names, app icons, QR codes or barcodes anywhere. No phone, laptop, television or tablet screens facing the camera, no sheets of paper, cards, signs, posters or calendars. No banknotes, coins or other money. Never an empty or plain picture: the subject and its surroundings are clearly there. No famous mountain, monument or landmark.',
 ].filter(Boolean).join('\n')
@@ -269,6 +269,7 @@ const REVIEWER = `Kamu pemeriksa terakhir video berita sebelum tayang. Kamu meli
 Aturan:
 - Nilai hanya dari yang TERLIHAT. Jangan menebak maksud pembuatnya.
 - "cocok" 9-10: menunjukkan benda, tempat, atau kegiatan yang dibicarakan. 7-8: jenis benda yang sama atau benda yang jelas dipakai untuk hal itu. 6 ke bawah: hanya satu tema dengan beritanya, menunjukkan hal lain dari teks layarnya, atau membuat orang bertanya "kok gambarnya ini". Kalimat penutup berupa ajakan atau pertanyaan cocok dengan benda apa pun yang jelas dari berita ini.
+- Teks layar menyebut benda atau kegiatan ("Cuci piring, sajikan teh") dan gambarnya tidak menunjukkan satu pun darinya (tumpukan besi tua): paling tinggi 6, walau cocok dengan bagian lain kalimatnya.
 - Judul, subtitle, dan label kecil di atas gambar memang ditambahkan oleh kami dan bukan bagian gambarnya: jangan dihitung sebagai tulisan acak, dan jangan menaikkan "cocok" karena tulisannya. Tutup tulisannya dalam pikiranmu: gambarnya sendiri harus nyambung.
 - Adegan bertanda [produk: ...] hanya cocok dengan barang itu sendiri. Benda jenis lain (kain, ikat pinggang, mesin tik, keranjang untuk kalimat tentang sebuah tas) paling tinggi 4.
 - "foto berita" memang foto dari beritanya: di adegan pembuka ia cocok asal menunjukkan pokok berita. Di adegan lain nilai seperti gambar lain.
