@@ -129,6 +129,7 @@ function timed(row: Fields, path: string) {
     keyframes: list(row.keyframes, DOC_LIMITS.keyframes, `${path}.keyframes`, keyframe).toSorted((a, b) => a.atMs - b.atMs),
     enter: oneOf(row.enter, ANIMS, `${path}.enter`),
     exit: oneOf(row.exit, ANIMS, `${path}.exit`),
+    ...(row.card === true ? { card: true as const } : {}),
   }
 }
 

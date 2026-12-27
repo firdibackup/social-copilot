@@ -3,8 +3,8 @@
  * has (a colour clip, shapes, texts), so the owner edits it like anything else. Pure: no canvas, no network.
  *
  * Everything is laid out for 9:16 in shares of the width (`u`), between the credit and the subtitles. The shapes run
- * on below, where Instagram puts its buttons. In the other shapes of video `engine/layout.ts` keeps the texts apart,
- * which it only does for texts without keyframes: so the shapes move, and the texts only come in.
+ * on below, where Instagram puts its buttons. Every layer is marked `card`: in the other shapes of video
+ * `engine/layout.ts` draws them together, so the design is never taken apart.
  */
 import { googleFontOf } from '../google-fonts'
 import { contrastRatio } from '../template-brand'
@@ -237,7 +237,7 @@ function stage(span: { startMs: number; durationMs: number }, look: CardLook, bo
       const width = 0.96
       layers.texts.push(newText(text, startMs + late, durationMs - late, {
         transform: { x: align === 'left' ? x + width / 2 + (box ? size * 0.35 : 0) : x, y: (top + height / 2) * DOWN, scale: 1, rotation, opacity: 1 },
-        width, enter: look.calm ? 'fade' : enter, exit: 'fade',
+        width, enter: look.calm ? 'fade' : enter, exit: 'fade', card: true,
         style: {
           ...TEXT_STYLE, font: type.font, weight: type.weight, size, align, color, lineHeight, letterSpacing: type.tracking,
           shadow: false, stroke: null, box: box ? { color: box, opacity: 1, radius: 0.018 } : null,
@@ -259,7 +259,7 @@ function stage(span: { startMs: number; durationMs: number }, look: CardLook, bo
         : [{ atMs: 0, ease: 'out', ...at(from) }, { atMs: settled, ease: 'linear', ...at({}) }, { atMs: leaves, ease: 'in', ...end }, { atMs: durationMs, ease: 'linear', ...at(from) }]
       const loud = color === colors.accent
       layers.overlays.push(newOverlay({ kind: 'color', color: loud && look.calm ? colors.tones[2] : color, ...(loud && !flat && !look.calm && { to: colors.glow }) }, startMs, durationMs, {
-        transform: { ...at({}), opacity: 1 }, keyframes,
+        transform: { ...at({}), opacity: 1 }, keyframes, card: true,
         // Moving shapes come from outside the frame and leave it again: half-seen they would be muddy.
         enter: look.calm ? 'fade' : 'none', exit: look.calm ? 'fade' : 'none',
         width: width / grown, height: (height / grown) * DOWN, radius: radius / grown,

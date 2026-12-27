@@ -11,7 +11,7 @@ import { ANIMS } from '@/lib/video/validate'
 import { cx, FOCUS, IconButton, percent, SECONDARY, Select } from './controls'
 import { useEditor } from './editor-context'
 import { Dial, endGesture, gestureTag, Section } from './inspector-parts'
-import { pinnedDoc, seenText } from './use-boxes'
+import { pinnedDoc, seenOverlay, seenText } from './use-boxes'
 import { usePlayhead } from './use-player'
 
 type Moving = TextItem | Overlay
@@ -28,7 +28,7 @@ const PROPS: readonly KeyProp[] = ['position', 'scale', 'rotation', 'opacity']
 function useMoving(item: Moving) {
   const { doc, edit, playhead, say } = useEditor()
   const t = useTranslations('video.kanvas')
-  const seen = 'text' in item ? seenText(doc, item) : item
+  const seen = 'text' in item ? seenText(doc, item) : seenOverlay(doc, item)
   const at = usePlayhead(playhead)
   const local = Math.max(0, Math.min(item.durationMs, at - item.startMs))
   const inside = at >= item.startMs && at <= item.startMs + item.durationMs

@@ -2,9 +2,9 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { cssFamily } from '@/lib/google-fonts'
-import { VIDEO_SIZES, type TextItem, type VideoDoc } from '@/lib/video/doc'
+import { VIDEO_SIZES, type Overlay, type TextItem, type VideoDoc } from '@/lib/video/doc'
 import { itemBoxes, type Box } from '@/lib/video/engine/boxes'
-import { onCaptions, outOfFrame, pinTexts, placed, placeTexts, roomFor } from '@/lib/video/engine/layout'
+import { layered, onCaptions, outOfFrame, pinTexts, placed, placeTexts, roomFor } from '@/lib/video/engine/layout'
 
 const fontFamily = (name: string) => cssFamily(name)
 let measure: CanvasRenderingContext2D | null = null
@@ -15,6 +15,8 @@ function measured<T>(work: (ctx: CanvasRenderingContext2D) => T, otherwise: T): 
 }
 /** A text as it is seen in the project's shape, which is what a control should start from. */
 export const seenText = (doc: VideoDoc, item: TextItem) => measured((ctx) => placed(item, placeTexts(ctx, doc, { fontFamily }).get(item.id)), item)
+/** The same for a shape: one that belongs to a card moves with its card. */
+export const seenOverlay = (doc: VideoDoc, item: Overlay) => measured((ctx) => layered(ctx, doc, { fontFamily }).overlays.find((one) => one.id === item.id) ?? item, item)
 /** The project with these texts put down where they are seen, before the owner moves them. */
 export const pinnedDoc = (doc: VideoDoc, ids: readonly string[]) => measured((ctx) => pinTexts(ctx, doc, { fontFamily }, new Set(ids)), doc)
 export const overSubtitles = (doc: VideoDoc, item: TextItem) => measured((ctx) => onCaptions(ctx, doc, { fontFamily }, seenText(doc, item)), false)
