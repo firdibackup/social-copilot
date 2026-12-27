@@ -31,9 +31,9 @@ export const sameThing = (one: Pick<Drawing, 'kind' | 'subject'>, other: Pick<Dr
   kinds(one).some((noun) => kinds(other).includes(noun) || head(other.subject) === noun) || kinds(other).includes(head(one.subject))
 
 interface Product { name: string; kind: string }
-/** A product the story names is never drawn, also not without its logo: the drawing would show another one (CEO, 27 Dec 2026). */
+/** A product the story names is never drawn, also not without its logo or in somebody's hands: the drawing would show another one (CEO, 27 Dec 2026). */
 const showsProduct = (drawing: Pick<Drawing, 'kind' | 'subject' | 'picture'>, { name, kind }: Product): boolean =>
-  sameThing(drawing, { kind, subject: kind }) || (name.length > 2 && `${drawing.subject} ${drawing.picture}`.includes(name))
+  words(`${drawing.kind} ${drawing.subject} ${drawing.picture}`).some((word) => kinds({ kind }).includes(word)) || (name.length > 2 && `${drawing.subject} ${drawing.picture}`.includes(name))
 
 /** Why this may not be drawn, whatever the AI says. */
 export const forgedIn = ({ subject, picture }: Pick<Drawing, 'subject' | 'picture'>): string[] => [...new Set(`${subject} ${picture}`.toLowerCase().match(FORGED) ?? [])]
@@ -63,7 +63,7 @@ export function readDrawings(content: string, wanted: readonly number[], made: D
     const forged = forgedIn({ subject, picture })
     const product = products.find((one) => showsProduct({ kind, subject, picture }, one))
     if (forged.length) issues.push(`Adegan ${scene + 1}: ${forged.join(', ')} tidak boleh digambar. Pilih benda lain.`)
-    else if (product) issues.push(`Adegan ${scene + 1}: ${product.name || product.kind} barang bermerek, tidak boleh digambar. Pilih benda lain dari kalimatnya, bukan ${product.kind}.`)
+    else if (product) issues.push(`Adegan ${scene + 1}: ${product.name || product.kind} barang bermerek, tidak boleh digambar. Pilih benda lain dari kalimatnya, tanpa ${product.kind} di mana pun pada gambarnya.`)
     else if (abroad.length) issues.push(`Adegan ${scene + 1}: ${abroad.join(', ')} bukan dari tempat berita ini.`)
     else if (twin) issues.push(`Adegan ${scene + 1}: "${subject}" sama bendanya dengan "${twin[1].subject}" di adegan ${twin[0] + 1}. Pilih benda lain.`)
     else plans.set(scene, { subject, kind, picture, ...framing(scene, row, new Map([...made, ...plans])) })

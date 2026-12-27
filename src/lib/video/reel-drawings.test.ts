@@ -39,12 +39,13 @@ describe('the drawings of a reel', () => {
       { no: 4, subject: 'garage', kind: 'garage', picture: 'A BYD Seal parked inside.' },
       { no: 5, subject: 'charging plug', kind: 'plug', picture: 'A plug on a garage wall.' },
       { no: 6, subject: 'cash register', kind: 'register', picture: 'A register on a counter.' },
+      { no: 7, subject: 'hands on a wheel', kind: 'hands', picture: 'Two hands steering plain white cars.' },
     ]
-    const { plans, issues } = readDrawings(JSON.stringify({ produk: [{ nama: 'BYD Seal', jenis: 'car' }], adegan: rows }), [0, 1, 2, 3, 4, 5], new Map(), 'BYD Seal')
+    const { plans, issues } = readDrawings(JSON.stringify({ produk: [{ nama: 'BYD Seal', jenis: 'car' }], adegan: rows }), [0, 1, 2, 3, 4, 5, 6], new Map(), 'BYD Seal')
     expect([...plans.keys()]).toEqual([4, 5])
     expect(issues).toEqual([
       'Adegan 1: rupiah, banknotes tidak boleh digambar. Pilih benda lain.', 'Adegan 2: garuda, coat of arms tidak boleh digambar. Pilih benda lain.',
-      ...[3, 4].map((no) => `Adegan ${no}: BYD Seal barang bermerek, tidak boleh digambar. Pilih benda lain dari kalimatnya, bukan car.`),
+      ...[3, 4, 7].map((no) => `Adegan ${no}: BYD Seal barang bermerek, tidak boleh digambar. Pilih benda lain dari kalimatnya, tanpa car di mana pun pada gambarnya.`),
     ])
   })
 
