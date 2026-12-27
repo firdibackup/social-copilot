@@ -423,7 +423,7 @@
     "old": "The video changed after this file was made. Make it again to include the changes.",
     "download": "Download MP4",
     "caption": "Caption",
-    "credits": "Add the creators' names to the caption",
+    "credits": "Add picture and music credits",
     "draft": "Save as a draft",
     "schedule": "Schedule as a reel",
     "at": "Publish time (WIB)",
@@ -664,7 +664,8 @@
     },
     "list": {
       "description": "Reels from Boost FYP and videos you made yourself.",
-      "emptyHint": "Pick a story in Boost FYP to have a reel made, or start from an empty video.",
+      "emptyHint": "Pick a story in Boost FYP to have a reel made.",
+      "emptyHintBlank": "Or start from an empty video.",
       "shapeHint": "Pick a shape. You can still change it later.",
       "shapes": {
         "9x16": "Reels",

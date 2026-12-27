@@ -26,6 +26,7 @@ import { PublishDialog } from './publish-dialog'
 import { shortcuts, useShortcuts } from './shortcuts'
 import { TimelineFrame } from './timeline-frame'
 import { TimelineView } from './timeline-view'
+import { coverAt } from './scenes'
 import { ToolRail } from './tool-rail'
 import { itemActions } from './use-actions'
 import { useFiles } from './use-files'
@@ -122,7 +123,12 @@ export function VideoEditor({ project, locale, reload }: { project: VideoProject
     canvasRef: setCanvas, state, playing: state === 'playing', playhead, seek, pause, toggle, total,
     files, addFiles, actions: itemActions({ selection, latest, playhead, edit, select, full, gone: (count) => say(t('kanvas.deletedWith', { count })) }), media, library, voices,
     panel, openPanel: setPanel, say, render,
-    finishAt, openFinish: () => { pause(); setFinishAt(playhead.get()) }, closeFinish: () => setFinishAt(null),
+    finishAt, openFinish: () => {
+      const at = playhead.get() || coverAt(doc)
+      pause()
+      seek(at)
+      setFinishAt(at)
+    }, closeFinish: () => setFinishAt(null),
   }
   useShortcuts(shortcuts(editor), finishAt === null)
 

@@ -92,7 +92,7 @@ export function VideoList({ projects, now, locale }: { projects: VideoProjectSum
         <div className="flex flex-col items-center rounded-2xl border border-dashed border-hairline bg-white px-6 py-12 text-center">
           <Film size={32} aria-hidden="true" className="text-accent" />
           <p className="mt-3 text-base font-semibold text-ink">{t('list.empty')}</p>
-          <p className="mt-1 max-w-sm text-sm text-ink-muted">{t('halaman.list.emptyHint')}</p>
+          <p className="mt-1 max-w-sm text-sm text-ink-muted">{t('halaman.list.emptyHint')}<span className="max-lg:hidden"> {t('halaman.list.emptyHintBlank')}</span></p>
           {toBoost('mt-4')}
         </div>
       )}
