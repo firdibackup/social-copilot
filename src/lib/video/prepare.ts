@@ -26,6 +26,8 @@ export interface PreparedFile {
 export interface PrepareOptions {
   /** What it was taken for. A video sent as sound keeps only its sound. */
   wanted: AssetKind
+  /** Where the part to keep begins; a picture has none. */
+  startMs?: number
   /** Cut a long file here; without it a file over the upload limit is refused. */
   cutMs?: number
   signal: AbortSignal
@@ -89,7 +91,11 @@ export async function prepareFile(userId: string, id: string, source: string, di
     return { kind: 'image', ...values, ...paths, proxy_path: null, duration_ms: 0, size_bytes, has_audio: false, waveform: null }
   }
 
-  const found = await probe(source, signal)
+  const whole = await probe(source, signal)
+  const startMs = options.startMs ?? 0
+  // Its length can be unknown (0); there is then nothing to compare with.
+  if (whole.durationMs && startMs > whole.durationMs - 500) throw new VideoError('start_late')
+  const found = { ...whole, durationMs: Math.max(0, whole.durationMs - startMs) }
   const info: Probe = options.wanted === 'audio' && found.hasAudio ? { ...found, kind: 'audio' } : found
   const kind = info.kind
   const limit = UPLOAD_LIMITS[kind].ms
@@ -97,7 +103,7 @@ export async function prepareFile(userId: string, id: string, source: string, di
   const maxMs = Math.min(options.cutMs ?? limit, limit)
   const file = join(dir, `ready.${extensionOf[kind].file}`)
   if (kind === 'audio') {
-    await convertAudio(source, file, maxMs, { signal, totalMs: Math.min(info.durationMs || maxMs, maxMs), onProgress })
+    await convertAudio(source, file, maxMs, { signal, startMs, totalMs: Math.min(info.durationMs || maxMs, maxMs), onProgress })
     const { durationMs } = await probe(file, signal)
     const storage_path = at('.m4a')
     const wave = await waveform(file, durationMs, signal)
@@ -106,7 +112,7 @@ export async function prepareFile(userId: string, id: string, source: string, di
   }
   const proxy = join(dir, 'ready-proxy.mp4')
   const poster = join(dir, 'ready-poster.jpg')
-  await heavy(signal, () => convertVideo(source, info, { file, proxy, poster }, maxMs, { signal, onProgress }))
+  await heavy(signal, () => convertVideo(source, info, { file, proxy, poster }, maxMs, { signal, startMs, onProgress }))
   // Measured again: a browser recording has no length until now, and the picture may have been scaled.
   const made = await probe(file, signal)
   const wave = made.hasAudio ? await waveform(file, made.durationMs, signal) : null

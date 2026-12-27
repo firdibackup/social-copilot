@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import sharp from 'sharp'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { BadMediaFile, convertAudio, convertVideo, ffmpegPath, ffprobePath, probe, run, waveform } from './ffmpeg'
 
@@ -39,6 +40,21 @@ describe.skipIf(!available).concurrent('ffmpeg', () => {
     const done = await probe(at('t.mp4'))
     expect(done).toMatchObject({ width: 360, height: 640, hasAudio: false })
     expect(done.durationMs).toBeLessThanOrEqual(1600)
+  }, 60_000)
+
+  it('leaves out what comes before the chosen start, picture and sound alike', async () => {
+    await make('-f', 'lavfi', '-i', 'color=red:size=320x568:rate=30:duration=1', '-f', 'lavfi', '-i', 'color=blue:size=320x568:rate=30:duration=1', '-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=mono:d=1',
+      '-f', 'lavfi', '-i', 'sine=duration=1', '-filter_complex', '[0][2][1][3]concat=n=2:v=1:a=1', '-c:v', 'libx264', '-preset', 'ultrafast', at('dua.mp4'))
+    const info = await probe(at('dua.mp4'))
+    await convertVideo(at('dua.mp4'), { ...info, durationMs: 1000 }, { file: at('d.mp4'), proxy: at('dp.mp4'), poster: at('d.jpg') }, 60_000, { startMs: 1000 })
+    await convertAudio(at('dua.mp4'), at('d.m4a'), 60_000, { startMs: 1000 })
+    const [red, , blue] = (await sharp(at('d.jpg')).stats()).channels.map((channel) => channel.mean)
+    expect(blue).toBeGreaterThan(red + 150)
+    for (const file of ['d.mp4', 'd.m4a']) {
+      const { durationMs } = await probe(at(file))
+      expect(Math.abs(durationMs - 1000), file).toBeLessThan(100)
+      expect(Math.min(...(await waveform(at(file), durationMs)).slice(2, 15)), file).toBeGreaterThan(80)
+    }
   }, 60_000)
 
   it('hears where a sound is loud and where it is silent', async () => {

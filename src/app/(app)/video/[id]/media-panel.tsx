@@ -1,14 +1,15 @@
 'use client'
 
-import { Ban, EllipsisVertical, Film, Image as ImageIcon, Link2, LoaderCircle, Music, Paintbrush, Search as SearchIcon, Sparkles, Upload } from 'lucide-react'
+import { Ban, Coins, EllipsisVertical, Film, Image as ImageIcon, Link2, LoaderCircle, Music, Paintbrush, Search as SearchIcon, Sparkles, Upload } from 'lucide-react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react'
 import { confirmDialog } from '@/components/confirm-dialog'
-import { showUpgradeDialog } from '@/components/upgrade-dialog'
+import { showUpgradeDialog, UPGRADE_HREF } from '@/components/upgrade-dialog'
 import { errorCode, followJob, followMedia, plainUrl, videoApi } from '@/lib/video/client'
 import { IMAGE_PROMPT_MAX, type MediaHit, type VideoErrorCode, type VideoJob, type VideoMedia } from '@/lib/video/options'
-import { ALERT, Chips, clock, cx, FIELD, FOCUS, Note, PRIMARY, Segmented } from './controls'
+import { ALERT, Chips, clock, cx, FIELD, FOCUS, Note, PRIMARY, SECONDARY, Segmented } from './controls'
 import { DRAGGED_FILE } from './drop-zone'
 import { useEditor } from './editor-context'
 import { ContextMenu, type MenuEntry } from './timeline-menu'
@@ -26,6 +27,8 @@ export interface MediaActions {
   replace: ((file: VideoMedia) => void) | null
 }
 
+interface ImagePrice { cost: number; left: number; trial: boolean }
+
 const TABS = ['mine', 'search', 'link', 'ai'] as const
 const ACCEPT = 'video/mp4,video/quicktime,video/webm,.mkv,audio/*,image/jpeg,image/png,image/webp,image/avif'
 const GRID = 'grid grid-cols-2 gap-x-2.5 gap-y-3'
@@ -37,13 +40,13 @@ export function MediaPanel() {
   return (
     <div className="space-y-4 px-4 pb-6">
       <UploadButton from="media" accept={ACCEPT} className={cx(PRIMARY, 'w-full')}><Upload size={16} aria-hidden="true" />{t('upload')}</UploadButton>
-      <StorageNote />
+      <StorageNote openMine={tab === 'mine' ? null : () => setTab('mine')} />
       <Segmented label={t('source')} value={tab} options={TABS.map((key) => [key, t(key)] as const)} onChange={setTab} />
       {tab === 'mine' && <Mine />}
       {/* These stay: what was typed, and a file still being fetched. */}
       <div hidden={tab !== 'search'}><Search /></div>
       <div hidden={tab !== 'link'}><LinkForm /></div>
-      <div hidden={tab !== 'ai'}><Draw /></div>
+      <div hidden={tab !== 'ai'}><Draw active={tab === 'ai'} /></div>
     </div>
   )
 }
@@ -257,9 +260,10 @@ function LinkForm() {
   }
   return (
     <form onSubmit={fetchLink} className="space-y-3">
+      <p id={`${id}-hint`} className="text-[13px] text-ink-muted">{t('media.linkHint')}</p>
       <div>
         <label htmlFor={id} className="mb-1 block text-xs text-ink-muted">{t('media.linkLabel')}</label>
-        <input id={id} type="url" required disabled={busy} value={url} placeholder={t('media.linkPlaceholder')} onChange={(event) => { setUrl(event.target.value); setRights(false) }} className={cx(FIELD, 'h-10')} />
+        <input id={id} type="url" required aria-describedby={`${id}-hint`} disabled={busy} value={url} placeholder={t('media.linkPlaceholder')} onChange={(event) => { setUrl(event.target.value); setRights(false) }} className={cx(FIELD, 'h-10')} />
       </div>
       <div>
         <label htmlFor={`${id}-start`} className="mb-1 block text-xs text-ink-muted">{t('media.linkStart')}</label>
@@ -271,13 +275,12 @@ function LinkForm() {
       </button>
       {busy && <p role="status" className="text-xs text-ink-muted">{t('media.fetching', { step: t(`steps.${job?.step || 'waiting'}`), percent: job?.progress ?? 0 })}</p>}
       {error === 'source_blocked' ? <Note tone="bad" icon={Ban} title={t('media.refused')} text={t('media.refusedHint')} /> : error && <p role="alert" className={ALERT}>{t(`errors.${error}`)}</p>}
-      <p className="text-xs text-ink-muted">{t('media.linkHint')}</p>
     </form>
   )
 }
 
-/** A picture the image model draws, for the credits of one picture. */
-function Draw() {
+/** A picture the image model draws, for the credits of one picture. The price is read whenever its tab opens, so a short balance shows before the click. */
+function Draw({ active }: { active: boolean }) {
   const t = useTranslations('video')
   const id = useId()
   const router = useRouter()
@@ -285,12 +288,23 @@ function Draw() {
   const [prompt, setPrompt] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<VideoErrorCode | null>(null)
+  const [price, setPrice] = useState<ImagePrice | null>(null)
+  useEffect(() => {
+    if (!active || busy) return
+    let current = true
+    // Without an answer the button stays on; the server checks the balance anyway.
+    videoApi<ImagePrice>('image').then((now) => { if (current) setPrice(now) }, () => {})
+    return () => { current = false }
+  }, [active, busy])
+  const short = price ? price.cost - price.left : 0
   const draw = async () => {
     setError(null)
     setBusy(true)
     try {
-      const { cost, left, trial } = await videoApi<{ cost: number; left: number; trial: boolean }>('image')
-      if (!await confirmDialog({ title: t('media.drawAsk'), description: trial ? t('media.drawTrial') : t('media.drawCost', { cost, left }), confirmLabel: t('media.draw'), icon: Sparkles })) return
+      const now = await videoApi<ImagePrice>('image')
+      setPrice(now)
+      if (now.left < now.cost) return
+      if (!await confirmDialog({ title: t('media.drawAsk'), description: now.trial ? t('media.drawTrial', { left: now.left }) : t('media.drawCost', { cost: now.cost, left: now.left }), confirmLabel: t('media.draw'), icon: Sparkles })) return
       const made = await videoApi<{ id: string; jobId: string }>('image', { method: 'POST', body: { prompt: prompt.trim(), ratio: doc.ratio } })
       await followJob(made.jobId)
       library.arrived(await followMedia(made.id))
@@ -310,10 +324,17 @@ function Draw() {
         <label htmlFor={id} className="mb-1 block text-xs text-ink-muted">{t('media.drawLabel')}</label>
         <textarea id={id} rows={4} maxLength={IMAGE_PROMPT_MAX} disabled={busy} value={prompt} placeholder={t('media.drawPlaceholder')} onChange={(event) => setPrompt(event.target.value)} className={cx(FIELD, 'py-2')} />
       </div>
-      <button type="button" disabled={busy || prompt.trim().length < 3} onClick={() => void draw()} className={cx(PRIMARY, 'w-full')}>
+      <button type="button" disabled={busy || short > 0 || prompt.trim().length < 3} onClick={() => void draw()} className={cx(PRIMARY, 'w-full')}>
         {busy ? <><LoaderCircle size={16} className="animate-spin motion-reduce:animate-none" aria-hidden="true" />{t('media.drawing')}</> : <><Sparkles size={16} aria-hidden="true" />{t('media.draw')}</>}
       </button>
-      {error && <p role="alert" className={ALERT}>{t(`errors.${error}`)}</p>}
+      {short > 0 && price && (
+        <Note tone="warn" icon={Coins} title={price.trial ? t('media.trialUsed') : t('media.short', { short })} text={price.trial ? t('media.trialUsedHint') : t('media.shortHint', { cost: price.cost, left: price.left })}>
+          {price.trial
+            ? <button type="button" className={cx(SECONDARY, 'h-9')} onClick={() => void showUpgradeDialog(router.push)}>{t('media.seePlans')}</button>
+            : <Link href={UPGRADE_HREF} className={cx(SECONDARY, 'h-9')}>{t('media.addCredits')}</Link>}
+        </Note>
+      )}
+      {error && short <= 0 && <p role="alert" className={ALERT}>{t(`errors.${error}`)}</p>}
       <p className="text-xs text-ink-muted">{t('media.drawHint')}</p>
     </div>
   )

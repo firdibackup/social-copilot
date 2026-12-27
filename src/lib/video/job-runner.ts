@@ -2,6 +2,7 @@ import 'server-only'
 import { mkdtemp, rm, stat, statfs, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import type { Locale } from '@/i18n/locale-config'
 import { runLogged } from '../ai'
 import { imageModel } from '../app-settings'
 import { signMediaUrls } from '../assets'
@@ -74,7 +75,7 @@ async function runMedia(context: JobContext): Promise<unknown> {
   return { assetId: row.id }
 }
 
-export interface ImportPayload { link?: { url: string; startMs: number }; hit?: MediaHit }
+export interface ImportPayload { link?: { url: string; startMs: number; locale?: Locale }; hit?: MediaHit }
 
 /** A search result or a pasted link becomes a file of the owner's, with its credit. */
 async function runImport(context: JobContext): Promise<unknown> {
@@ -86,17 +87,20 @@ async function runImport(context: JobContext): Promise<unknown> {
   let source: string
   let facts: Partial<Pick<VideoAssetRow, 'title' | 'license' | 'credit' | 'source_url'>> = {}
   let wanted: AssetKind = 'video'
+  let startMs = 0
   if (hit) {
     source = await fetchHit(hit, dir, signal)
     wanted = hit.kind
     facts = { credit: hitCredit(hit) }
   } else if (link) {
-    const found = await downloadLink(link.url, dir, link.startMs, signal)
+    const found = await downloadLink(link.url, dir, link.startMs, link.locale ?? 'id', signal)
     source = found.path
-    facts = { title: found.title || row.title, license: found.license, credit: `Sumber: ${found.author}`, source_url: found.pageUrl }
+    wanted = found.kind
+    startMs = found.startMs
+    facts = { title: found.title || row.title, license: found.license, credit: found.credit, source_url: found.pageUrl }
   } else throw new VideoError('bad_link')
   report('converting', 40)
-  const file = await prepareFile(scope.userId, row.id, source, dir, { wanted, cutMs: LINK_CLIP_MS, signal, onProgress: (done) => report('converting', 40 + done * 55) })
+  const file = await prepareFile(scope.userId, row.id, source, dir, { wanted, startMs, cutMs: LINK_CLIP_MS, signal, onProgress: (done) => report('converting', 40 + done * 55) })
   await context.check()
   if (!(await finishVideoAsset(row.id, file, facts))) await removeVideoFiles([file.storage_path, file.proxy_path, file.poster_path])
   return { assetId: row.id }

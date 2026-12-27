@@ -88,14 +88,14 @@ describe('requests to the queue', () => {
   })
 
   it('imports a pasted link only with the owner\'s word on the rights and room to store it', async () => {
-    await expect(requestImport(scope, { url: 'https://youtu.be/abc' })).rejects.toEqual(code('rights_missing'))
-    await expect(requestImport(scope, { url: 'https://youtu.be/abc', rights: 'true' })).rejects.toEqual(code('rights_missing'))
+    await expect(requestImport(scope, { url: 'https://youtu.be/abc' }, 'en')).rejects.toEqual(code('rights_missing'))
+    await expect(requestImport(scope, { url: 'https://youtu.be/abc', rights: 'true' }, 'en')).rejects.toEqual(code('rights_missing'))
     vi.mocked(hasStorageRoom).mockResolvedValueOnce(false)
-    await expect(requestImport(scope, { url: 'https://youtu.be/abc', rights: true })).rejects.toEqual(code('storage'))
+    await expect(requestImport(scope, { url: 'https://youtu.be/abc', rights: true }, 'en')).rejects.toEqual(code('storage'))
     expect(createVideoAsset).not.toHaveBeenCalled()
-    await expect(requestImport(scope, { url: 'https://youtu.be/abc', rights: true, startMs: 1500 })).resolves.toEqual({ id: 'aset', jobId: 'job' })
+    await expect(requestImport(scope, { url: 'https://youtu.be/abc', rights: true, startMs: 1500 }, 'en')).resolves.toEqual({ id: 'aset', jobId: 'job' })
     expect(createVideoAsset).toHaveBeenCalledWith(scope, expect.objectContaining({ origin: 'link', rightsConfirmed: true }))
-    expect(enqueueVideoJob).toHaveBeenCalledWith(scope, { kind: 'import', assetId: 'aset', payload: { link: { url: 'https://youtu.be/abc', startMs: 1500 } } })
+    expect(enqueueVideoJob).toHaveBeenCalledWith(scope, { kind: 'import', assetId: 'aset', payload: { link: { url: 'https://youtu.be/abc', startMs: 1500, locale: 'en' } } })
   })
 
   it('speaks with a known voice only', async () => {

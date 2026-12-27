@@ -111,6 +111,7 @@ export async function probe(path: string, signal?: AbortSignal): Promise<Probe> 
   }
 }
 
+const from = (startMs: number) => startMs ? ['-ss', String(startMs / 1000)] : []
 const fitInside = (long: number, short: number) =>
   `scale=w='if(gt(iw,ih),min(${long},iw),min(${short},iw))':h='if(gt(iw,ih),min(${short},ih),min(${long},ih))':force_original_aspect_ratio=decrease:force_divisible_by=2`
 /** Every copy leaves as BT.709 and says so in full, else a browser and FFmpeg show the same film in different colours. */
@@ -119,10 +120,11 @@ const SDR = 'zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=ton
 
 /**
  * The file the render reads (1080p at most, 30 fps, H.264 with a keyframe each second, so seeking is quick), the light
- * one for the preview, and a still. One pass over the source makes both videos.
+ * one for the preview, and a still. One pass over the source makes both videos. `info` is about the part from `startMs`.
  */
 export async function convertVideo(
-  source: string, info: Probe, out: { file: string; proxy: string; poster: string }, maxMs: number, options: { signal?: AbortSignal; onProgress?: (fraction: number) => void } = {},
+  source: string, info: Probe, out: { file: string; proxy: string; poster: string }, maxMs: number,
+  { startMs = 0, ...options }: { signal?: AbortSignal; startMs?: number; onProgress?: (fraction: number) => void } = {},
 ): Promise<void> {
   const seconds = Math.max(1, Math.min(info.durationMs || maxMs, maxMs) / 1000)
   // Never above what the bucket takes, however long and busy the picture is.
@@ -131,7 +133,7 @@ export async function convertVideo(
   const audio = (rate: string) => info.hasAudio ? ['-map', '0:a:0', ...sound, '-b:a', rate] : sound
   const limit = ['-t', String(maxMs / 1000)]
   await ffmpeg([
-    ...SAFE_INPUT, ...THREADS, '-i', source,
+    ...SAFE_INPUT, ...from(startMs), ...THREADS, '-i', source,
     '-filter_complex', `[0:v:0]fps=30,${fitInside(1920, 1080)},${info.hdr ? `${SDR},` : ''}setsar=1,scale=out_range=tv,format=yuv420p,${!info.hdr && info.matrix === 'bt601' ? 'colormatrix=bt601:bt709,' : ''}${BT709},split[a][b];[b]${fitInside(854, 480)}[p]`,
     '-map', '[a]', ...audio('160k'), ...limit, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '21', '-maxrate', `${kbps}k`, '-bufsize', `${kbps * 2}k`,
     '-g', '30', ...THREADS, '-map_metadata', '-1', '-movflags', '+faststart', out.file,
@@ -146,8 +148,9 @@ export async function poster(video: string, out: string, atMs: number, signal?: 
   await ffmpeg(['-ss', String(atMs / 1000), ...SAFE_INPUT, '-i', video, '-frames:v', '1', '-vf', fitInside(640, 640), '-q:v', '4', '-update', '1', out], { signal, timeoutMs: 60_000 })
 }
 
-export async function convertAudio(source: string, out: string, maxMs: number, options: { signal?: AbortSignal; totalMs?: number; onProgress?: (fraction: number) => void } = {}): Promise<void> {
-  await ffmpeg([...SAFE_INPUT, '-i', source, '-map', '0:a:0', '-vn', '-t', String(maxMs / 1000), '-c:a', 'aac', '-b:a', '160k', '-ar', '48000', '-ac', '2',
+export async function convertAudio(source: string, out: string, maxMs: number,
+  { startMs = 0, ...options }: { signal?: AbortSignal; startMs?: number; totalMs?: number; onProgress?: (fraction: number) => void } = {}): Promise<void> {
+  await ffmpeg([...SAFE_INPUT, ...from(startMs), '-i', source, '-map', '0:a:0', '-vn', '-t', String(maxMs / 1000), '-c:a', 'aac', '-b:a', '160k', '-ar', '48000', '-ac', '2',
     '-map_metadata', '-1', '-movflags', '+faststart', out], options)
 }
 
