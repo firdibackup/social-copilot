@@ -59,7 +59,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { href: '/pengaturan', labelKey: 'settings', icon: PiGearSix, activeIcon: PiGearSixDuotone, inMore: true },
 ]
 
-/** Shown only to who may use the video editor while it is new (canUseVideo), in the sidebar under the menu and on a phone under Lainnya. */
+/** Shown only to who may use the video editor while it is new (canUseVideo), under Boost FYP: in the sidebar, and on a phone in Lainnya. */
 export const VIDEO_ITEM: NavItem = { href: '/video', labelKey: 'video', icon: PiFilmSlate, activeIcon: PiFilmSlateDuotone }
 
 /** Shown only to admins (ADMIN_EMAILS), in the sidebar under its own heading. */

@@ -84,6 +84,12 @@ describe('app shell navigation', () => {
     })
   }
 
+  it('puts Editor video right under Boost FYP in the sidebar', () => {
+    const html = render('id', <Sidebar workspace={null} instagramStatus={null} threadsStatus={null} credits={null} account={null} admin={null} video={<VideoSection />} />)
+    const menu = [...html.matchAll(/href="(\/[a-z]+)"/g)].map(([, href]) => href)
+    expect(menu.slice(menu.indexOf('/boost'), menu.indexOf('/boost') + 3)).toEqual(['/boost', '/video', '/balasan'])
+  })
+
   it('keeps Boost FYP and the video editor within reach on a phone', () => {
     expect(NAV_ITEMS.filter((item) => item.inMore).map((item) => item.href)).toContain('/boost')
     const html = render('id', <MobileNav />)

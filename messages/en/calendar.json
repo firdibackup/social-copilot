@@ -13,7 +13,7 @@
     "newPost": "New post",
     "deleted": "Post deleted from the app. Published posts are still on Instagram."
   },
-  "monthView": { "previous": "Previous month", "next": "Next month" },
+  "monthView": { "previous": "Previous month", "next": "Next month", "allDrafts": "See all drafts" },
   "weekView": { "previous": "Previous week", "next": "Next week", "label": "Week {period}", "empty": "Empty" },
   "day": {
     "today": "Today",

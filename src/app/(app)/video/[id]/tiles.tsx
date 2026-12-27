@@ -42,7 +42,7 @@ export function TileButton({ size: [width, height], draw, rest = 0, loop = 0, ca
     <button type="button" {...button} onPointerEnter={() => setLive(true)} onPointerLeave={() => setLive(false)} onFocus={() => setLive(true)} onBlur={() => setLive(false)}
       className={cx('block min-w-0 overflow-hidden rounded-lg border border-hairline text-left hover:border-zinc-400 aria-pressed:border-accent aria-pressed:ring-1 aria-pressed:ring-accent', FOCUS, className)}>
       <canvas ref={canvas} width={width} height={height} aria-hidden="true" className={cx('block w-full', canvasClass)} />
-      <span className="block truncate px-1.5 py-1 text-center text-[11px] font-medium text-ink">{label}</span>
+      <span className="line-clamp-2 px-1 py-1 text-center text-[11px] leading-tight font-medium break-words text-ink">{label}</span>
     </button>
   )
 }
