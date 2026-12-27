@@ -20,7 +20,7 @@ import { createVideoAsset, type NewVideoAsset } from './media'
 import { searchMedia } from './media-search'
 import type { MediaHit, ReelScene } from './options'
 import { prepareFile } from './prepare'
-import { behindWords, cardScenes, fillSpeed, nextFill, showAgain, TWO_SHOTS_MS, type ReelVisual, type SceneVisuals } from './reel-doc'
+import { behindWords, cardScenes, cardsMax, fillSpeed, nextFill, showAgain, TWO_SHOTS_MS, type ReelVisual, type SceneVisuals } from './reel-doc'
 import { buildReelPickMessages, FIT_MIN, type PickCandidate } from './reel-prompt'
 import type { ReelScript } from './reel-script'
 
@@ -42,10 +42,18 @@ interface Point { x: number; y: number }
 /** `thumb` is a found picture cropped the way the reel shows it, around `focus`. */
 interface Candidate extends PickCandidate { hit: MediaHit | null; thumb: Buffer; focus?: Point }
 
-export interface ReelPick { index: number; /** The same kind of thing, not the very one: shown as an illustration. */ general: boolean }
+export interface ReelPick {
+  index: number
+  /** The same kind of thing, not the very one: shown as an illustration. */
+  general: boolean
+  /** Which of the scene's `things` it shows. */
+  shows: number[]
+}
 export interface ReelPicks {
   /** Per scene, best first, only what fits its sentence. */
   scenes: ReelPick[][]
+  /** Per scene, how many things its sentence names side by side ("Android dan iOS"): all are shown, or none on its own. */
+  things: number[]
   rejected: Set<number>
   /** What it saw in each picture, for the log: the way to find out why a reel shows what it shows. */
   seen: string[]
@@ -60,14 +68,21 @@ export function parseReelPicks(content: string, scenes: number, count: number): 
   })
   const pictures = rows(answer.gambar)
   const rejected = new Set(pictures.filter((row) => row.tolak === true).map((row) => row.index))
-  const listed: unknown[] = Array.isArray(answer.adegan) ? answer.adegan : []
+  const names = (value: unknown) => Array.isArray(value) ? [...new Set(value.map((name) => String(name).trim().toLowerCase()).filter(Boolean))].slice(0, 3) : []
+  const adegan: unknown[] = Array.isArray(answer.adegan) ? answer.adegan : []
+  const listed = Array.from({ length: scenes }, (_, scene) => {
+    const row = adegan[scene] as { benda?: unknown; gambar?: unknown } | null | undefined
+    const things = names(row?.benda)
+    return { things: things.length > 1 ? things : [], found: rows(Array.isArray(row) ? row : row?.gambar) }
+  })
   return {
     rejected,
     seen: pictures.map((row) => `${row.index + 1}${row.tolak === true ? 'x' : ''} ${String(row.isi ?? '').slice(0, 80)}${row.mirip ? ` (mirip ${String(row.mirip).slice(0, 40)})` : ''}`),
-    scenes: Array.from({ length: scenes }, (_, scene) => rows(listed[scene])
+    things: listed.map(({ things }) => things.length),
+    scenes: listed.map(({ things, found }) => found
       .filter((row, at, all) => Number(row.cocok) >= FIT_MIN && !rejected.has(row.index) && all.findIndex((other) => other.index === row.index) === at)
       .sort((one, other) => Number(other.cocok) - Number(one.cocok))
-      .map((row) => ({ index: row.index, general: row.umum === true }))),
+      .map((row) => ({ index: row.index, general: row.umum === true, shows: names(row.benda).map((name) => things.indexOf(name)).filter((thing) => thing >= 0) }))),
   }
 }
 
@@ -148,13 +163,13 @@ async function sheetsOf(thumbs: readonly Buffer[]): Promise<string[]> {
 
 /** Which pictures fit which sentence, judged from what they show. */
 async function judgePictures(
-  { scope, signal, job }: Pick<JobContext, 'scope' | 'signal' | 'job'>, story: BoostStory, scenes: readonly ReelScene[], shown: readonly Candidate[],
+  { scope, signal, job }: Pick<JobContext, 'scope' | 'signal' | 'job'>, story: BoostStory, { scenes, sensitive }: Pick<ReelScript, 'scenes' | 'sensitive'>, shown: readonly Candidate[],
 ): Promise<ReelPicks> {
-  const none = (): ReelPicks => ({ scenes: scenes.map(() => []), rejected: new Set(), seen: [] })
+  const none = (): ReelPicks => ({ scenes: scenes.map(() => []), things: scenes.map(() => 0), rejected: new Set(), seen: [] })
   if (!shown.length) return none()
   const sheets = await sheetsOf(shown.map((item) => item.thumb))
   return runLogged(scope.userId, 'content_slide', { purpose: 'reel_visual', projectId: job.project_id }, async () =>
-    parseReelPicks(await writerCompletion(buildReelPickMessages(story, scenes, shown, sheets), signal, undefined, 'low'), scenes.length, shown.length),
+    parseReelPicks(await writerCompletion(buildReelPickMessages(story, scenes, shown, sheets, sensitive), signal, undefined, 'low'), scenes.length, shown.length),
   { model: writerModel(), logOutput: ({ scenes: fits, seen }) => ({ seen, scenes: fits.map((list) => list.map(({ index, general }) => `${index + 1}${general ? 'u' : ''}`).join(' ')) }) }).catch((error: unknown) => {
     signal.throwIfAborted()
     // Unchecked pictures could show the wrong thing, so then the story's photo and the AI pictures carry the reel.
@@ -165,7 +180,7 @@ async function judgePictures(
 
 /**
  * What every scene shows, in the owner's order of trust: a picture that fits its sentence, the story's own photo, a few
- * AI pictures, and else its words over a blurred picture. No picture is in more than two clips, nor in two in a row.
+ * AI pictures, and else its words over a blurred picture. No picture is in more than two scenes, nor in two in a row.
  * One picture that fails never costs the reel.
  */
 export async function findReelVisuals(
@@ -179,7 +194,7 @@ export async function findReelVisuals(
     ...found.map(({ hit, thumb, focus }) => ({ title: hit.title, kind: hit.kind, news: false, hit, thumb, focus })),
   ]
   onProgress(0.35)
-  const picks = await judgePictures(context, story, scenes, shown)
+  const picks = await judgePictures(context, story, { scenes, sensitive }, shown)
   onProgress(0.45)
 
   const store = async (source: string, id: string, asset: Omit<NewVideoAsset, 'kind' | 'file'>, wanted: 'image' | 'video', { whole = false, focus: chosen }: { whole?: boolean; focus?: Point } = {}): Promise<ReelVisual> => {
@@ -198,7 +213,7 @@ export async function findReelVisuals(
     const { hit } = candidate
     // A found picture is never from the event itself; on a fire or an accident it has to say so.
     const path = await fetchHit(hit, dir, signal, id, hit.kind === 'video' ? FILM_BYTES : undefined)
-    return store(path, id, { origin: hit.provider, title: hit.title, license: hit.license, credit: `${sensitive ? 'Ilustrasi. ' : ''}${hitCredit(hit)}`, sourceUrl: hit.pageUrl }, hit.kind, { focus: candidate.focus })
+    return store(path, id, { origin: hit.provider, title: hit.title, license: hit.license, credit: `${sensitive ? 'Ilustrasi, bukan foto kejadian. ' : ''}${hitCredit(hit)}`, sourceUrl: hit.pageUrl }, hit.kind, { focus: candidate.focus })
   }
 
   const attempt = (made: Promise<ReelVisual>, what: string): Promise<ReelVisual | null> => made.catch((error: unknown) => {
@@ -238,19 +253,33 @@ export async function findReelVisuals(
     }
     return false
   }
+  /** Pictures that may stand alone in this scene: never one of two things the sentence names side by side. */
+  const alone = (scene: number, options: readonly ReelPick[]) => options.filter(({ shows }) => !shows.length || shows.length === picks.things[scene])
+  /** The best picture for the scene, or one for each thing its sentence names. */
+  const fill = async (scene: number, options: readonly ReelPick[]): Promise<boolean> => {
+    const count = picks.things[scene]
+    if (!count) return place(scene, options, spansMs[scene])
+    if (await place(scene, options.filter(({ shows }) => shows.length === count), spansMs[scene])) return true
+    for (let thing = 0; thing < count; thing++) {
+      if (await place(scene, options.filter(({ shows }) => shows.length === 1 && shows[0] === thing), spansMs[scene] / count)) continue
+      visuals[scene] = []
+      break
+    }
+    return visuals[scene].length > 0 || place(scene, options.filter(({ shows }) => !shows.length), spansMs[scene])
+  }
   const fresh = (scene: number) => picks.scenes[scene].filter(({ index }) => !files.has(index))
   const open = scenes.flatMap((_, scene) => (cards[scene] ? [] : [scene]))
   // The scene with the least choice first; then a second picture for the long ones; then one that fits here too, once more.
   for (const scene of [...open].sort((a, b) => picks.scenes[a].length - picks.scenes[b].length)) {
-    await place(scene, fresh(scene), spansMs[scene])
+    await fill(scene, fresh(scene))
     await context.check()
   }
   onProgress(0.65)
   for (const scene of open) {
-    if (visuals[scene].length && spansMs[scene] > TWO_SHOTS_MS) await place(scene, fresh(scene), spansMs[scene] / 2)
+    if (visuals[scene].length === 1 && spansMs[scene] > TWO_SHOTS_MS) await place(scene, alone(scene, fresh(scene)), spansMs[scene] / 2)
     await context.check()
   }
-  for (const scene of open) if (!visuals[scene].length) await place(scene, picks.scenes[scene], spansMs[scene])
+  for (const scene of open) if (!visuals[scene].length) await fill(scene, picks.scenes[scene])
   onProgress(0.75)
 
   const empty = open.filter((scene) => !visuals[scene].length)
@@ -272,7 +301,15 @@ export async function findReelVisuals(
     await context.check()
   }
   // Words over a blurred picture, or a moving gradient. Even a news photo full of text is fine behind them.
-  const blurred = scenes.map((_, scene) => cards[scene] || !visuals[scene].length)
+  const blurred = [...cards]
+  for (const scene of open) {
+    if (visuals[scene].length) continue
+    const crowded = scene === 0 || blurred.filter(Boolean).length >= cardsMax(sensitive) || blurred[scene - 1] || blurred[scene + 1]
+    // A sad story has no drawing to turn to: past its cards it borrows a picture of the same story, from the nearest scene.
+    const near = picks.scenes.flatMap((options, from) => (from === scene ? [] : alone(from, options).map((pick) => ({ pick, far: Math.abs(from - scene) })))).sort((a, b) => a.far - b.far)
+    blurred[scene] = !(sensitive && crowded && await place(scene, near.map(({ pick }) => pick), spansMs[scene]))
+    await context.check()
+  }
   for (const [scene, card] of blurred.entries()) {
     if (!card) continue
     const behind = behindWords(visuals, scene, spansMs[scene] + 500) ?? (photo && await file(0).then((made) => made && showAgain(visuals, scene, made)))

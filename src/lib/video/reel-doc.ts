@@ -1,5 +1,5 @@
 import type { AudioItem, CaptionWord, Clip, Motion, TextItem, Transition, VideoDoc } from './doc'
-import { emptyDoc, newAudio, newClip, newCredit, newText, PLAIN_LOOK, TEXT_STYLE, textHeight, TRANSITION_MS } from './defaults'
+import { emptyDoc, newAudio, newClip, newCredit, newText, PLAIN_LOOK, playToEnd, TEXT_STYLE, textHeight, TRANSITION_MS } from './defaults'
 import { bare } from './engine/words'
 import type { ReelScene } from './options'
 import { clipSpans, pictureSpan } from './timeline'
@@ -30,7 +30,7 @@ export interface ReelPart {
 /** A breath between two scenes, and a moment to look at the last one. */
 export const SCENE_GAP_MS = 250
 const TAIL_MS = 900
-/** A scene longer than this shows two pictures when it has them. */
+/** No picture stands longer than about this: a longer scene shows two, or the same one again from closer by. */
 export const TWO_SHOTS_MS = 5200
 const SLOWEST = 0.5
 const MOTIONS: Motion[] = ['zoomIn', 'panRight', 'zoomOut', 'panLeft']
@@ -58,6 +58,15 @@ export function withoutTitle(words: readonly CaptionWord[], title: string): Capt
     }
   }
   return words.filter((_, index) => index < run.from || index >= run.from + run.length)
+}
+
+/** The spoken "Sumber: <media>" left out of the subtitles: the last scene has it on a label already. */
+export function withoutSource(words: readonly CaptionWord[], label: string): CaptionWord[] {
+  const media = bare(label.split(/:\s*/)[1]?.split(' ')[0] ?? '')
+  const from = words.findLastIndex((word, index) => /^(sumber|source)/.test(bare(word.text)) && media !== '' && bare(words[index + 1]?.text ?? '') === media)
+  if (from < 0) return [...words]
+  const end = words.findIndex((word, index) => index > from && /[.!?]$/.test(word.text))
+  return words.filter((_, index) => index < from || (end >= 0 && index > end))
 }
 
 /** How long each scene is on screen. */
@@ -91,9 +100,12 @@ function mediaOf(visual: ReelVisual | undefined, ms: number, order: number, wish
   return { ...shared, motion: 'none', media: { kind: 'video', assetId: visual.assetId, trimStartMs, speed, volume: 0 } }
 }
 
+/** Few free pictures suit a fire or an accident, so there words may take over more often. */
+export const cardsMax = (sensitive: boolean) => (sensitive ? 3 : 1)
+
 /** Scenes that may be a card: the script's own wish, never two in a row, and never the opening. */
 export function cardScenes(scenes: readonly Pick<ReelScene, 'picture' | 'onScreen'>[], sensitive: boolean): boolean[] {
-  let left = sensitive ? 2 : 1
+  let left = cardsMax(sensitive)
   let before = true
   return scenes.map(({ picture, onScreen }, index) => {
     before = !before && left > 0 && index > 0 && picture === 'kartu_teks' && onScreen !== ''
@@ -102,7 +114,7 @@ export function cardScenes(scenes: readonly Pick<ReelScene, 'picture' | 'onScree
   })
 }
 
-/** The same picture is in at most this many clips of a reel, the blurred ones behind a card included. */
+/** The same picture is in at most this many scenes of a reel, the blurred ones behind a card included. */
 const USES_MAX = 2
 
 type Shown = readonly (readonly ReelVisual[])[]
@@ -151,8 +163,15 @@ export function buildReelDoc(parts: readonly ReelPart[], options: {
   parts.forEach((part, index) => {
     const { scene } = part
     const span = spans[index]
-    const { card, shots: visuals } = part.visuals
-    const shots = !card && visuals.length > 1 && span > TWO_SHOTS_MS ? [Math.round(span / 2), span - Math.round(span / 2)] : [span]
+    const { card } = part.visuals
+    const [only, ...others] = part.visuals.shots
+    const visuals = !card && only?.kind === 'image' && !others.length && span > TWO_SHOTS_MS ? [only, { ...only, again: only.again ? 0 : 1 }] : part.visuals.shots
+    const parted = Math.max(1, visuals.length)
+    const shots = Array.from({ length: parted }, (_, shot) => Math.round(span * (shot + 1) / parted) - Math.round(span * shot / parted))
+    const isLast = index === parts.length - 1
+    const title = isLast && options.source && /^(sumber|source)\b/i.test(scene.onScreen) ? '' : scene.onScreen
+    // Behind words the picture always moves, however still the script wants it.
+    const motion = card && scene.motion === 'none' ? (index % 2 ? 'zoomIn' : 'zoomOut') : scene.motion
     // A transition runs into the start of the next scene, so the clip before it lasts that much longer.
     const over = index < parts.length - 1 ? TRANSITION_MS : 0
     const first = clips.length
@@ -160,23 +179,24 @@ export function buildReelDoc(parts: readonly ReelPart[], options: {
       const visual = visuals[shot]
       const durationMs = length + (shot === shots.length - 1 ? over : 0)
       const kind: Transition = index === 0 || shot > 0 ? 'none' : scene.transition
-      clips.push(newClip({ kind: 'color', color: '#000000' }, durationMs, { ...mediaOf(visual, durationMs, clips.length, shot === 0 ? scene.motion : null), transition: { kind, durationMs: TRANSITION_MS }, ...(card && visual ? { look: { ...CARD_LOOK } } : {}) }))
+      clips.push(newClip({ kind: 'color', color: '#000000' }, durationMs, { ...mediaOf(visual, durationMs, clips.length, shot === 0 ? motion : null), transition: { kind, durationMs: TRANSITION_MS }, ...(card && visual ? { look: { ...CARD_LOOK } } : {}) }))
       if (visual?.credit) credits.set(clips.length - 1, visual.credit)
     })
     audio.push(newAudio('voice', part.voice.assetId, at, part.voice.durationMs, {
       voice: { name: options.voiceName, text: scene.voice, ...(scene.say === scene.voice ? {} : { say: scene.say }), ratePct: options.ratePct, clipId: clips[first].id },
     }))
-    words.push(...(card ? withoutTitle(part.voice.words, scene.onScreen) : part.voice.words).map((word) => ({ ...word, startMs: word.startMs + at, endMs: word.endMs + at })))
+    const said = isLast && options.source ? withoutSource(part.voice.words, options.source) : part.voice.words
+    words.push(...(card ? withoutTitle(said, title) : said).map((word) => ({ ...word, startMs: word.startMs + at, endMs: word.endMs + at })))
     // On a card the words are the picture: bigger, and in the middle.
-    if (scene.onScreen) {
-      const title = newText(scene.onScreen, at, span, {
+    if (title) {
+      const item = newText(title, at, span, {
         enter: options.calm ? 'fade' : index === 0 ? 'pop' : 'slideUp',
         style: { ...TEXT_STYLE, size: card ? 0.12 : index === 0 ? 0.088 : 0.07, stroke: { color: '#000000', width: 0.004 } },
       })
-      const half = textHeight(title, '9:16') / 2
+      const half = textHeight(item, '9:16') / 2
       const y = card ? 0.42 : TITLE_TOP + half
-      texts.push({ ...title, transform: { ...title.transform, y } })
-      if (index === parts.length - 1) labelY = card ? y - half - LABEL_GAP : y + half + LABEL_GAP
+      texts.push({ ...item, transform: { ...item.transform, y } })
+      if (isLast) labelY = card ? y - half - LABEL_GAP : y + half + LABEL_GAP
     }
     at += span
   })
@@ -195,12 +215,7 @@ export function buildReelDoc(parts: readonly ReelPart[], options: {
   }
   // A track shorter than the reel starts again; it fades only at the reel's own start and end.
   const music = options.music
-  for (let from = 0; music && music.durationMs > 0 && from < at; from += music.durationMs) {
-    const durationMs = Math.min(music.durationMs, at - from)
-    audio.push(newAudio('music', music.assetId, from, durationMs, {
-      fadeInMs: from === 0 ? Math.min(MUSIC_FADE_IN_MS, durationMs) : 0, fadeOutMs: from + durationMs === at ? Math.min(MUSIC_FADE_OUT_MS, durationMs) : 0,
-    }))
-  }
+  if (music) audio.push(...playToEnd(newAudio('music', music.assetId, 0, Math.min(music.durationMs, at), { fadeInMs: MUSIC_FADE_IN_MS }), music.durationMs, at, MUSIC_FADE_OUT_MS))
   const doc = emptyDoc('9:16')
   return { ...doc, clips, audio, texts, captions: { ...doc.captions, words } }
 }
