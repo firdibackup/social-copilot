@@ -20,8 +20,8 @@ const credit = (box: TextStyle['box']): TextItem => {
   const made = newCredit(LONG, 0, 2000)
   return { ...made, id: 'credit', text: LONG, width: 0.9, style: { ...made.style, box } }
 }
-/** The lightest grey white letters keep 4.5:1 on. */
-const READS = 118
+/** The lightest grey large bold white letters keep 3:1 on. */
+const READS = 148
 const onWhite = (over: Partial<VideoDoc>) => doc({ clips: [clip('sky', { media: { kind: 'color', color: '#FFFFFF' } })], ...over })
 /** The red channel down the left edge, where there is never a letter or a box. */
 function edge(project: VideoDoc) {
@@ -80,7 +80,7 @@ describe('a soft box', () => {
   it('leaves no light band on a bright picture between the title and the subtitles', () => {
     const column = edge(onWhite({ texts: [title(softBox())], captions: spoken() }))
     // Never much lighter than under the letters themselves.
-    expect(Math.max(...between(column))).toBeLessThan(READS + 17)
+    expect(Math.max(...between(column))).toBeLessThan(column[Math.round(0.3 * H)] + 17)
     expect(column[Math.round(0.9 * H)]).toBe(255)
     const jumps = column.slice(1).map((value, y) => Math.abs(value - column[y]))
     expect(Math.max(...jumps)).toBeLessThan(6)
