@@ -4,9 +4,10 @@
  */
 import { spawn, type ChildProcessByStdio } from 'node:child_process'
 import type { Readable } from 'node:stream'
-import { createCanvas, ImageData, loadImage } from '@napi-rs/canvas'
+import { createCanvas, ImageData, loadImage, type Canvas } from '@napi-rs/canvas'
 import { VIDEO_FPS, type VideoDoc } from '../../doc'
 import type { RenderFile } from '../../render'
+import { STILL_SIDE, stillNeeds } from '../measure'
 import { scratchPool, type DrawSources, type Picture } from '../sources'
 import { clipSpans, projectDurationMs, videoNeeds, type VideoNeed } from '../time'
 import { ffmpegPath, input, MediaError, probe, type Probe, type RunOptions, matrixOf, queueArgs } from './media'
@@ -112,6 +113,9 @@ function boxes(doc: VideoDoc, W: number, H: number): Map<string, Box> {
   return map
 }
 
+/** Stills of one file further apart than this are sought one by one. */
+const STILL_GAP_MS = 3000
+
 const even = (value: number) => Math.max(2, Math.round(value / 2) * 2)
 
 /**
@@ -163,9 +167,46 @@ export async function serverSources(doc: VideoDoc, files: Readonly<Record<string
     })
   }
 
+  // The frames of videos the shade behind words is measured on, read once and kept small. Frames close together come
+  // from one FFmpeg: reading on a few seconds costs less than starting it again for each.
+  const stills = new Map<string, Picture>()
+  let run: { assetId: string; fromMs: number; atMs: number; reader: FrameReader } | undefined
+  for (const { assetId, sourceMs } of stillNeeds(doc).sort((a, b) => a.assetId.localeCompare(b.assetId) || a.sourceMs - b.sourceMs)) {
+    const info = probes.get(assetId)
+    if (!info) continue
+    const atMs = Math.max(0, Math.min(sourceMs, info.durationMs - 100))
+    if (run?.assetId !== assetId || atMs - run.atMs > STILL_GAP_MS) {
+      run?.reader.close()
+      const scale = Math.min(1, STILL_SIDE / Math.max(info.width, info.height))
+      const reader = new FrameReader(files[assetId].path, {
+        ffmpeg: options.ffmpeg,
+        queue,
+        trimStartMs: atMs,
+        speed: 1,
+        width: even(info.width * scale),
+        height: even(info.height * scale),
+        matrix: matrixOf(info),
+      })
+      run = { assetId, fromMs: atMs, atMs, reader }
+    }
+    run.atMs = atMs
+    // A frame that can't be read leaves the shade over that clip at the strength its box says.
+    await run.reader.at(Math.round(((atMs - run.fromMs) * VIDEO_FPS) / 1000)).then((picture) => {
+      // The reader draws its next frame on the same canvas, so each still is a copy.
+      const copy = createCanvas(picture.width, picture.height)
+      copy.getContext('2d').drawImage(picture.image as unknown as Canvas, 0, 0)
+      stills.set(`${assetId}@${sourceMs}`, { image: copy as unknown as CanvasImageSource, width: picture.width, height: picture.height })
+    }, () => {})
+  }
+  run?.reader.close()
+
   const sources: DrawSources = {
     picture(assetId, sourceMs) {
       const found = sourceMs === null ? images.get(assetId) : current.get(`${assetId}@${sourceMs}`)
+      return found ? { source: found.image, width: found.width, height: found.height } : null
+    },
+    still(assetId, sourceMs) {
+      const found = stills.get(`${assetId}@${sourceMs}`)
       return found ? { source: found.image, width: found.width, height: found.height } : null
     },
     scratch: pool.get,

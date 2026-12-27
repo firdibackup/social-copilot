@@ -27,11 +27,17 @@ export interface DrawSources extends FrameSources {
   fontFamily?: (name: string) => string
   /** Changes when a font or picture arrives, so cached text and pictures are drawn again. */
   epoch?: number
+  /**
+   * A video's frame at a time `stillNeeds` names, for the shade of a soft box to be measured on; `null` while it has
+   * not been read. Without it the shade over a video keeps the strength its box says.
+   */
+  still?: FrameSources['picture']
 }
 
 /** `DrawSources` with every default filled in. */
 export interface Sources {
   picture(assetId: string, sourceMs: number | null): Picture | null
+  still(assetId: string, sourceMs: number): Picture | null
   scratch(key: string, width: number, height: number): Scratch
   fontFamily(name: string): string
   epoch: number
@@ -105,11 +111,11 @@ export function resolveSources(ctx: CanvasRenderingContext2D, given: DrawSources
     }
     scratch = pool.get
   }
+  const usable = (found: ReturnType<FrameSources['picture']>): Picture | null =>
+    found && found.width > 0 && found.height > 0 ? { image: found.source as CanvasImageSource, width: found.width, height: found.height } : null
   return {
-    picture: (assetId, sourceMs) => {
-      const found = given.picture(assetId, sourceMs)
-      return found && found.width > 0 && found.height > 0 ? { image: found.source as CanvasImageSource, width: found.width, height: found.height } : null
-    },
+    picture: (assetId, sourceMs) => usable(given.picture(assetId, sourceMs)),
+    still: (assetId, sourceMs) => usable(given.still?.(assetId, sourceMs) ?? null),
     scratch,
     fontFamily: given.fontFamily ?? cssFamily,
     epoch: given.epoch ?? 0,
