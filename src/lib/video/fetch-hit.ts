@@ -6,9 +6,11 @@ import { fileUserAgent, providerFile } from './media-search'
 import { UPLOAD_LIMITS, type MediaHit } from './options'
 import { videoLabels } from './reel-labels'
 
+/** Commons authors sometimes carry a label of their own ("Foto: Jonn Leffmann"). */
+const AUTHOR_LABEL = /^(?:foto|photo|video|image|picture)(?:graph)?(?: by| oleh)?\s*:\s*/i
 /** The credit line of a free photo or video, as the document stores it. */
 export const hitCredit = (hit: Pick<MediaHit, 'kind' | 'author' | 'license'>, language: string) =>
-  `${videoLabels(language)[hit.kind === 'video' ? 'video' : 'photo']}: ${hit.author.slice(0, 80)} / ${hit.license.slice(0, 80)}`
+  `${videoLabels(language)[hit.kind === 'video' ? 'video' : 'photo']}: ${hit.author.replace(AUTHOR_LABEL, '').slice(0, 80)} / ${hit.license.slice(0, 80)}`
 
 /** Saves a search result's file in `dir`. Only the provider's own hosts are asked, at every redirect. */
 export async function fetchHit(hit: Pick<MediaHit, 'provider' | 'kind' | 'fileUrl'>, dir: string, signal: AbortSignal, name = 'hit', maxBytes = UPLOAD_LIMITS[hit.kind].bytes): Promise<string> {

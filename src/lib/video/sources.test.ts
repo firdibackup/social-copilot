@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { commonsTitle, readCommonsFile, readCommonsVideos } from '../commons'
 import { isVideoSite, parseLink } from './download'
+import { hitCredit } from './fetch-hit'
 import { providerFile } from './media-search'
 
 const video = (over: Record<string, unknown> = {}, meta: Record<string, string> = {}) => ({
@@ -63,6 +64,13 @@ describe('a pasted Commons link', () => {
     expect(file(video({ mime: 'video/webm' }, { Restrictions: 'personality' }))).toBe('limited')
     expect(file({ title: 'File:Tidak ada.webm', missing: true })).toBeNull()
     expect(file(video({ mime: 'application/pdf' }))).toBeNull()
+  })
+})
+
+describe('hitCredit', () => {
+  it('names the author once, without a label Commons put before the name', () => {
+    expect(hitCredit({ kind: 'video', author: 'Foto: Jonn Leffmann', license: 'CC BY 3.0' }, 'en')).toBe('Video: Jonn Leffmann / CC BY 3.0')
+    expect(hitCredit({ kind: 'image', author: 'Photoshop Budi', license: 'CC0' }, 'en')).toBe('Photo: Photoshop Budi / CC0')
   })
 })
 
