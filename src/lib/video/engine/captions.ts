@@ -1,5 +1,5 @@
 /** Word-by-word subtitles in five styles. Words are drawn as cached sprites, so a moving one costs one drawImage. */
-import type { CaptionWord, Captions } from '../doc'
+import { textUnit, type CaptionWord, type Captions } from '../doc'
 import { clamp, ease } from './anim'
 import type { Sources } from './sources'
 import { baselineIn, faceOf, paintLine, roundedRect, textCase, textWidth, applyFace, type Face, type Paint } from './text'
@@ -85,7 +85,7 @@ export function captionLayout(ctx: CanvasRenderingContext2D, captions: Captions,
   if (!page) return null
 
   const { preset, style } = captions
-  const size = style.size * W
+  const size = style.size * textUnit(W, H)
   const face = faceOf(style, size, sources)
   const lineHeightPx = size * style.lineHeight
   const casing = { uppercase: style.uppercase || preset === 'bold' }
@@ -121,14 +121,14 @@ export function drawCaptions(ctx: CanvasRenderingContext2D, captions: Captions, 
   if (!layout) return
   const { page, face, size, lineHeightPx, space, lines, top, height, widest } = layout
   const { preset, style } = captions
-  const stroke = style.stroke ? { color: style.stroke.color, width: style.stroke.width * W } : preset === 'bold' ? { color: '#000000', width: size * 0.11 } : null
+  const stroke = style.stroke ? { color: style.stroke.color, width: style.stroke.width * textUnit(W, H) } : preset === 'bold' ? { color: '#000000', width: size * 0.11 } : null
   const active = page.words.reduce((found, word, i) => (word.startMs <= atMs ? i : found), 0)
 
   if (style.box) {
     ctx.save()
     ctx.globalAlpha *= style.box.opacity
     ctx.fillStyle = style.box.color
-    roundedRect(ctx, (W - widest) / 2 - size * 0.35, top - size * 0.18, widest + size * 0.7, height + size * 0.36, style.box.radius * W)
+    roundedRect(ctx, (W - widest) / 2 - size * 0.35, top - size * 0.18, widest + size * 0.7, height + size * 0.36, style.box.radius * textUnit(W, H))
     ctx.fill()
     ctx.restore()
   }

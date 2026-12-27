@@ -1,5 +1,5 @@
 import {
-  VIDEO_DOC_VERSION, VIDEO_SIZES,
+  textUnit, VIDEO_DOC_VERSION, VIDEO_SIZES,
   type AudioItem, type Captions, type Clip, type Look, type Media, type Overlay, type TextItem, type TextStyle, type VideoDoc, type VideoRatio,
 } from './doc'
 
@@ -39,8 +39,10 @@ export const newText = (text: string, startMs: number, durationMs = PHOTO_MS, ex
 
 /** About how tall a text stands, as a share of the picture's height: enough to keep two texts apart without a canvas. */
 export function textHeight({ text, width, style }: Pick<TextItem, 'text' | 'width' | 'style'>, ratio: VideoRatio): number {
-  const lines = text.split('\n').reduce((sum, line) => sum + Math.max(1, Math.ceil((line.length * style.size * 0.58) / width)), 0)
-  return (lines * style.size * style.lineHeight * VIDEO_SIZES[ratio].width) / VIDEO_SIZES[ratio].height
+  const frame = VIDEO_SIZES[ratio]
+  const size = style.size * textUnit(frame.width, frame.height)
+  const lines = text.split('\n').reduce((sum, line) => sum + Math.max(1, Math.ceil((line.length * size * 0.58) / (width * frame.width))), 0)
+  return (lines * size * style.lineHeight) / frame.height
 }
 
 const cut = (text: string, max: number) => text.length > max ? `${text.slice(0, max).replace(/(\S)\s+\S*$/, '$1').slice(0, max - 1)}…` : text

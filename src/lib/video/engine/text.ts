@@ -4,7 +4,7 @@
  */
 import { googleFontOf } from '../../google-fonts'
 import { wrapText } from '../../layer-doc'
-import type { TextStyle } from '../doc'
+import { textUnit, type TextStyle } from '../doc'
 import type { Sources } from './sources'
 
 export const FALLBACK_FONT = 'Plus Jakarta Sans'
@@ -34,6 +34,8 @@ export function applyFace(ctx: CanvasRenderingContext2D, face: Face): void {
   ctx.font = face.font
   ctx.textAlign = 'left'
   ctx.textBaseline = 'alphabetic'
+  // Left on 'auto', Chrome skips kerning the server applies (", t" is 3 px wider at 1080), so lines sit apart.
+  ctx.fontKerning = 'normal'
   if (nativeSpacing(ctx)) ctx.letterSpacing = `${face.spacing}px`
 }
 
@@ -105,6 +107,22 @@ export interface TextBlock {
   width: number
   height: number
   lineHeightPx: number
+}
+
+/** How far a text item's letters or box reach, in pixels of a `W` by `H` frame, before its scale. */
+export function inkOf(ctx: CanvasRenderingContext2D, item: { text: string; width: number; style: TextStyle }, fonts: Pick<Sources, 'fontFamily'>, W: number, H: number) {
+  const { style } = item
+  const unit = textUnit(W, H)
+  const size = style.size * unit
+  const block = layoutBlock(ctx, faceOf(style, size, fonts), style, item.text, item.width * W)
+  const filled = block.lines.filter((line) => line.width > 0)
+  const left = filled.length ? Math.min(...filled.map((line) => line.x)) : 0
+  const right = filled.length ? Math.max(...filled.map((line) => line.x + line.width)) : block.width
+  const stroke = style.stroke ? style.stroke.width * unit : 0
+  // A text on a box reaches as far as its box; a bare one gets a little air around the letters.
+  const padX = style.box ? size * 0.35 : size * (style.italic ? 0.2 : 0.08) + stroke
+  const padY = style.box ? size * 0.18 : size * 0.06 + stroke
+  return { block, left, right, width: right - left + padX * 2, height: block.height + padY * 2 }
 }
 
 /** Where the lines of `text` go in a box `maxWidth` wide. `ctx` is only used to measure. */

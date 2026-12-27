@@ -14,7 +14,9 @@ import { clock, cx, FIELD, percent, Seconds, SECONDARY, Segmented, Select, Switc
 import { useEditor } from './editor-context'
 import { Anims, changeMoving, FreeMotion, Place } from './inspector-motion'
 import { Decor, Dial, endGesture, gestureTag, Ink, Letters, LookDials, Section } from './inspector-parts'
+import { ReplacePicture } from './replace-picture'
 import { sourceLength } from './source-length'
+import { overSubtitles, pinnedDoc } from './use-boxes'
 
 const RATIOS = Object.keys(VIDEO_SIZES) as VideoRatio[]
 const SHAPE: Record<VideoRatio, string> = { '9:16': 'h-7 w-4', '4:5': 'h-6 w-5', '1:1': 'size-5.5', '16:9': 'h-4 w-7' }
@@ -90,6 +92,9 @@ function ClipFields({ clip }: { clip: Clip }) {
   const set = (change: Partial<Clip>, tag: string) => edit((now) => ({ ...now, clips: now.clips.map((item) => item.id === clip.id ? { ...item, ...change } : item) }), `${clip.id}:${tag}`)
   const once = (change: Partial<Clip>) => { endGesture(); set(change, gestureTag('set')) }
   const { media, look } = clip
+  // A step faster would make two narration lines talk at once, so the dial stops here.
+  const faster = media.kind === 'video' && media.speed < MAX_SPEED ? setSpeed(doc, clip.id, media.speed + 0.05).clips.find((one) => one.id === clip.id)!.media : null
+  const heldByNarration = faster?.kind === 'video' && media.kind === 'video' && faster.speed < media.speed + 0.04
   const span = clipSpans(doc).find((one) => one.clip.id === clip.id)!
   // The same maker's credit under another clip is not this one's.
   const shownCredit = doc.texts.some((item) => isCreditOf(item.text, clip.credit) && item.startMs < span.endMs - 500 && item.startMs + item.durationMs > span.startMs + 500)
@@ -102,6 +107,7 @@ function ClipFields({ clip }: { clip: Clip }) {
   }
   return (
     <>
+      <ReplacePicture clip={clip} />
       <Section title={t('kanvas.panel.frame')}>
         {media.kind === 'color' ? <Ink label={t('inspector.color')} value={media.color} tag="color" onChange={(color, tag) => set({ media: { ...media, color } }, tag)} /> : (
           <>
@@ -120,6 +126,7 @@ function ClipFields({ clip }: { clip: Clip }) {
       {media.kind === 'video' && (
         <Section title={t('timeline.video')}>
           <Dial label={t('inspector.speed')} min={MIN_SPEED} max={MAX_SPEED} step={0.05} value={media.speed} show={`${media.speed.toFixed(2)}×`} reset={1} tag="speed" onChange={(speed, tag) => edit((now) => setSpeed(now, clip.id, speed), `${clip.id}:${tag}`)} />
+          {heldByNarration && <p className="text-xs leading-relaxed text-amber-800">{t('kanvas.panel.speedHeld')}</p>}
           <Dial label={t('kanvas.panel.originalSound')} min={0} max={2} step={0.05} value={media.volume} show={media.volume ? percent(media.volume) : t('kanvas.panel.muted')} reset={1} tag="volume" onChange={(volume, tag) => set({ media: { ...media, volume } }, tag)} />
         </Section>
       )}
@@ -160,7 +167,7 @@ function Timing({ item }: { item: { id: string; startMs: number; durationMs: num
 }
 
 function TextFields({ item }: { item: TextItem }) {
-  const { edit } = useEditor()
+  const { doc, edit } = useEditor()
   const t = useTranslations('video')
   const id = useId()
   const set = (change: (old: TextItem) => Partial<TextItem>, tag: string) => edit((now) => ({ ...now, texts: now.texts.map((one) => one.id === item.id ? { ...one, ...change(one) } : one) }), `${item.id}:${tag}`)
@@ -171,10 +178,11 @@ function TextFields({ item }: { item: TextItem }) {
         <label htmlFor={id} className="mb-1 block text-xs text-ink-muted">{t('kanvas.panel.content')}</label>
         <textarea id={id} rows={3} maxLength={DOC_LIMITS.text} value={item.text} onChange={(event) => set(() => ({ text: event.target.value }), gestureTag('text'))} onBlur={endGesture} className={cx(FIELD, 'py-2')} />
       </div>
+      {overSubtitles(doc, item) && <p role="status" className="mx-4 mt-3 rounded-lg bg-amber-50 px-2.5 py-2 text-xs leading-relaxed text-amber-900">{t('kanvas.panel.onSubtitles')}</p>}
       <Letters style={item.style} change={style} />
       <Decor style={item.style} change={style} open={!!(item.style.box || item.style.stroke)} />
       <Place item={item}>
-        <Dial label={t('kanvas.panel.boxWidth')} min={0.1} max={1} step={0.01} value={item.width} show={percent(item.width)} tag="width" onChange={(width, tag) => set(() => ({ width }), tag)} />
+        <Dial label={t('kanvas.panel.boxWidth')} min={0.1} max={1} step={0.01} value={item.width} show={percent(item.width)} tag="width" onChange={(width, tag) => edit((now) => changeMoving(pinnedDoc(now, [item.id]), item.id, (one) => ({ ...one, width })), `${item.id}:${tag}`)} />
       </Place>
       <Anims item={item} />
       <FreeMotion item={item} />

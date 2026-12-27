@@ -103,6 +103,23 @@ describe('what goes with a clip', () => {
     expect(after.texts.find((item) => item.text === 'B')).toMatchObject({ startMs: 2000, durationMs: 1000 })
   })
 
+  it('speeds a film up only as far as its narration leaves room for', () => {
+    const base = film()
+    const movie = { kind: 'video' as const, assetId: 'film', trimStartMs: 0, speed: 1, volume: 1 }
+    const before = { ...base, clips: base.clips.with(1, clip('b', { media: movie })), audio: [line('dua', 'b', 2000, 1600), line('tiga', 'c', 4000, 1700)] }
+    const after = setSpeed(before, 'b', 4)
+    expect(after.clips[1].media).toMatchObject({ speed: 1.25 })
+    expect(voices(after)).toEqual([['b', 2000, 1600], ['c', 3600, 1700]])
+    // Not even by a few hundredths of a second.
+    expect(setSpeed(before, 'b', 1.3).clips[1].media).toMatchObject({ speed: 1.25 })
+    // A line that fills its clip leaves no room at all; slower is always fine.
+    const full = { ...before, audio: [line('dua', 'b', 2000, 2000), line('tiga', 'c', 4000, 1700)] }
+    expect(setSpeed(full, 'b', 2)).toBe(full)
+    expect(setSpeed(full, 'b', 0.5).clips[1].durationMs).toBe(4000)
+    // Without narration the speed is the owner's.
+    expect(setSpeed({ ...before, audio: [] }, 'b', 4).clips[1].durationMs).toBe(500)
+  })
+
   it('changes its credit halfway through a transition', () => {
     const before = film()
     const faded = { ...before, clips: before.clips.map((item, i) => i ? { ...item, transition: { kind: 'fade' as const, durationMs: 400 } } : item) }

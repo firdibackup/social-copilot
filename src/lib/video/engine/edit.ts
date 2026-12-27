@@ -154,20 +154,37 @@ export function trim(doc: VideoDoc, id: string, edge: 'start' | 'end', deltaMs: 
   return replaceItem(doc, track, id, [next])
 }
 
-/** Speed of a video clip or overlay: the same piece of the source, played faster or slower. */
+/**
+ * Speed of a video clip or overlay: the same piece of the source, played faster or slower. A clip under narration only
+ * goes as fast as leaves every line room to finish before the next one starts, as with a trimmed edge.
+ */
 export function setSpeed(doc: VideoDoc, id: string, speed: number): VideoDoc {
   const value = clamp(speed, MIN_SPEED, MAX_SPEED)
-  const retime = <T extends { durationMs: number; media: Media }>(item: T): T => {
+  const retime = <T extends { durationMs: number; media: Media }>(item: T, rate = value): T => {
     if (item.media.kind !== 'video') return item
-    const durationMs = Math.max(MIN_ITEM_MS, Math.round((item.durationMs * item.media.speed) / value))
-    return { ...item, durationMs, media: { ...item.media, speed: value } }
+    const durationMs = Math.max(MIN_ITEM_MS, Math.round((item.durationMs * item.media.speed) / rate))
+    return { ...item, durationMs, media: { ...item.media, speed: rate } }
   }
   const clip = doc.clips.find((entry) => entry.id === id)
-  if (clip) {
-    const next = retime(clip)
-    return next === clip ? doc : withClips(doc, doc.clips.map((entry) => (entry === clip ? next : entry)), { stretch: { [id]: next.durationMs / clip.durationMs } })
+  if (!clip) return { ...doc, overlays: doc.overlays.map((item) => (item.id === id ? retime(item) : item)) }
+  if (clip.media.kind !== 'video') return doc
+  const was = clip.media.speed
+  const at = (rate: number) => {
+    const next = retime(clip, rate)
+    return { next, doc: withClips(doc, doc.clips.map((entry) => (entry === clip ? next : entry)), { stretch: { [id]: next.durationMs / clip.durationMs } }) }
   }
-  return { ...doc, overlays: doc.overlays.map((item) => (item.id === id ? retime(item) : item)) }
+  let rate = value
+  let result = at(rate)
+  for (let turn = 0; turn < 3 && rate > was; turn++) {
+    // No overlap at all: a speed is free to stop a hundredth earlier, unlike an edge the owner is dragging.
+    const over = talkingOver(doc, result.doc, 0)
+    if (!over) break
+    // Down to a whole hundredth, so the line keeps all the room it needs.
+    rate = Math.max(was, Math.floor((clip.durationMs * was * 100) / (result.next.durationMs + over.byMs)) / 100)
+    if (rate === was) return doc
+    result = at(rate)
+  }
+  return result.doc
 }
 
 /** Moves a clip to place `toIndex` on the main track. */

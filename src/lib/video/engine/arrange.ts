@@ -7,6 +7,7 @@ import { CAPTIONS_ID } from './boxes'
 import { clamp } from './anim'
 import { clipOf, follow } from './attach'
 import { duplicate, MIN_ITEM_MS, remove, reorderClip, snap, split, trim } from './edit'
+import { pictureSpan } from '../timeline'
 import { clipSpans, projectDurationMs } from './time'
 
 type Timed = Overlay | TextItem | AudioItem
@@ -18,6 +19,17 @@ export const FRAME_MS = 1000 / VIDEO_FPS
  * a start between two frames would show what was there before it.
  */
 export const frameAtOrAfter = (ms: number) => Math.max(0, Math.ceil(ms / FRAME_MS - 1e-6)) * FRAME_MS
+
+/** Where the playhead goes to show a clip that was picked; null when it is the picture already, or for anything else. */
+export function showClipAt(doc: VideoDoc, id: string, atMs: number): number | null {
+  const spans = clipSpans(doc)
+  const index = spans.findIndex((span) => span.clip.id === id)
+  if (index < 0) return null
+  const picture = pictureSpan(spans, index)
+  if (atMs >= picture.startMs && atMs < picture.endMs) return null
+  // Past the transition into it, where it stands on its own.
+  return frameAtOrAfter(spans[index].startMs + spans[index].transitionMs)
+}
 
 const timedItems = (doc: VideoDoc): Timed[] => [...doc.overlays, ...doc.texts, ...doc.audio]
 

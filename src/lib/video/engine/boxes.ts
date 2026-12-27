@@ -6,8 +6,9 @@
 import type { Captions, Overlay, TextItem, VideoDoc } from '../doc'
 import { keyframed } from './anim'
 import { captionLayout } from './captions'
+import { layered } from './layout'
 import type { Sources } from './sources'
-import { faceOf, layoutBlock } from './text'
+import { inkOf } from './text'
 import { activeClips, clipSpans, isVisible } from './time'
 
 export interface Box {
@@ -31,7 +32,7 @@ export interface Box {
 
 export const CAPTIONS_ID = 'captions'
 
-type Fonts = Pick<Sources, 'fontFamily'>
+type Fonts = Pick<Sources, 'fontFamily'> & { epoch?: number }
 
 /** A vector turned by `degrees`. */
 export function turn(x: number, y: number, degrees: number): { x: number; y: number } {
@@ -41,22 +42,13 @@ export function turn(x: number, y: number, degrees: number): { x: number; y: num
 
 export function textBox(ctx: CanvasRenderingContext2D, item: TextItem, atMs: number, fonts: Fonts, W: number, H: number): Box {
   const state = keyframed(item.transform, item.keyframes, atMs - item.startMs)
-  const { style } = item
-  const size = style.size * W
-  const block = layoutBlock(ctx, faceOf(style, size, fonts), style, item.text, item.width * W)
-  const filled = block.lines.filter((line) => line.width > 0)
-  const left = filled.length ? Math.min(...filled.map((line) => line.x)) : 0
-  const right = filled.length ? Math.max(...filled.map((line) => line.x + line.width)) : block.width
-  const stroke = style.stroke ? style.stroke.width * W : 0
-  // A text on a box is selected by its box; a bare one with a little air around the letters.
-  const padX = style.box ? size * 0.35 : size * (style.italic ? 0.2 : 0.08) + stroke
-  const padY = style.box ? size * 0.18 : size * 0.06 + stroke
+  const { block, left, right, width, height } = inkOf(ctx, item, fonts, W, H)
   const x = state.x * W
   const y = state.y * H
   const shift = turn(((left + right) / 2 - block.width / 2) * state.scale, 0, state.rotation)
   return {
     id: item.id, kind: 'text', cx: x + shift.x, cy: y + shift.y, x, y, scale: state.scale, rotation: state.rotation,
-    width: (right - left + padX * 2) * state.scale, height: (block.height + padY * 2) * state.scale, inner: right - left,
+    width: width * state.scale, height: height * state.scale, inner: right - left,
   }
 }
 
@@ -86,9 +78,14 @@ export function itemBoxes(ctx: CanvasRenderingContext2D, doc: VideoDoc, atMs: nu
   const active = activeClips(clipSpans(doc), atMs)
   if (active) boxes.push({ id: active.current.clip.id, kind: 'clip', cx: W / 2, cy: H / 2, x: W / 2, y: H / 2, width: W, height: H, rotation: 0, scale: 1 })
   for (const item of doc.overlays) if (isVisible(item, atMs)) boxes.push(overlayBox(item, atMs, W, H))
-  for (const item of doc.texts) if (isVisible(item, atMs) && item.text.trim()) boxes.push(textBox(ctx, item, atMs, fonts, W, H))
+  const texts = layered(ctx, doc, fonts)
+  const add = (list: readonly TextItem[]) => {
+    for (const item of list) if (isVisible(item, atMs) && item.text.trim()) boxes.push(textBox(ctx, item, atMs, fonts, W, H))
+  }
+  add(texts.under)
   const captions = captionBox(ctx, doc.captions, atMs, fonts, W, H)
   if (captions) boxes.push(captions)
+  add(texts.credits)
   return boxes
 }
 

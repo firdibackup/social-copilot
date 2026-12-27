@@ -4,7 +4,7 @@ import { useTranslations } from 'next-intl'
 import { useRef, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react'
 import { plainUrl } from '@/lib/video/client'
 import type { AudioItem, Clip } from '@/lib/video/doc'
-import { clampMove, dropIndex, frameAtOrAfter, itemSpan, moveMany, snapMany } from '@/lib/video/engine/arrange'
+import { clampMove, dropIndex, frameAtOrAfter, itemSpan, moveMany, showClipAt, snapMany } from '@/lib/video/engine/arrange'
 import { CAPTIONS_ID } from '@/lib/video/engine/boxes'
 import { reorderClip, snap, snapPoints, trim } from '@/lib/video/engine/edit'
 import { pointTimes } from '@/lib/video/engine/keyframes'
@@ -36,7 +36,7 @@ export function useGestures({ px, snapOn, label, setDrag, openMenu, origin, scro
   setDrag: (drag: DragState | null) => void; openMenu: (at: MenuAt) => void
   origin: RefObject<HTMLDivElement | null>; scroller: RefObject<HTMLDivElement | null>
 }) {
-  const { selection, select, toggleSelected, latest, edit, playhead, locked, files, seconds } = useTimelineEditor()
+  const { selection, select, toggleSelected, latest, edit, playhead, playing, seek, locked, files, seconds } = useTimelineEditor()
   const strokes = useRef(0)
   const dragged = useRef(false)
 
@@ -139,12 +139,19 @@ export function useGestures({ px, snapOn, label, setDrag, openMenu, origin, scro
     })
   }
 
+  /** A click on one thing: a picked clip is also put on screen, unless the video is running. */
+  const pick = (id: string) => {
+    select(id)
+    const at = playing ? null : showClipAt(latest(), id, playhead.get())
+    if (at !== null) seek(at)
+  }
+
   const click = (event: ReactMouseEvent, id: string) => {
     event.stopPropagation()
     const several = event.shiftKey || event.metaKey || event.ctrlKey
     // A click with no pointer behind it comes from Enter or Space on the item.
-    if (event.detail === 0) return several ? toggleSelected(id) : select(id)
-    if (!dragged.current && !several) select(id)
+    if (event.detail === 0) return several ? toggleSelected(id) : pick(id)
+    if (!dragged.current && !several) pick(id)
   }
 
   const menu = (event: ReactMouseEvent, id: string) => {

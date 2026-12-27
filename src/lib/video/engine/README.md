@@ -10,7 +10,7 @@ import { VideoPlayer } from '@/lib/video/engine/browser/player'
 const player = new VideoPlayer({
   canvas, doc,
   assets: { [assetId]: { url, kind: 'video' } }, // image | video | audio; untuk video pakai proxy 540p
-  scale: 0.5,                                     // 0.5 = 540 x 960 untuk 9:16
+  scale: 0.5,                                     // ukuran saat diputar (0.5 = 540 x 960 untuk 9:16); saat berhenti selalu penuh
   onTime, onState, onError,
 })
 player.play()          // panggil dari klik, kalau tidak browser menolak bunyi

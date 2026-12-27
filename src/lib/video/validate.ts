@@ -201,6 +201,7 @@ function textItem(value: unknown, path: string): TextItem {
     text: text(row.text, DOC_LIMITS.text, `${path}.text`),
     width: number(row.width, 0.05, 2, `${path}.width`),
     style: textStyle(row.style, `${path}.style`),
+    ...(row.pinned === true ? { pinned: true as const } : {}),
   }
 }
 

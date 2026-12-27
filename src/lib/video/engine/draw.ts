@@ -2,10 +2,11 @@
  * One frame of a project. The preview and the server render call this same function, so they look the same. It
  * draws to the whole canvas of `ctx`, whatever its size: everything in the doc is a fraction of it.
  */
-import type { Clip, Look, Media, Overlay, TextItem, VideoDoc } from '../doc'
+import { textUnit, type Clip, type Look, type Media, type Overlay, type TextItem, type VideoDoc } from '../doc'
 import { clamp, itemState, lerp } from './anim'
 import { drawCaptions } from './captions'
 import { motionSpanOf } from './edit'
+import { layered } from './layout'
 import { hasLook, lookFilter, paintLook, supportsFilter } from './look'
 import { resolveSources, type DrawSources, type Picture, type Sources } from './sources'
 import { baselineIn, faceOf, layoutBlock, paintLine, roundedRect, applyFace } from './text'
@@ -250,10 +251,11 @@ function drawText(ctx: CanvasRenderingContext2D, item: TextItem, atMs: number, s
   const state = itemState(item, localMs, Array.from(item.text).length)
   if (state.opacity <= 0 || state.scale <= 0) return
   const { style } = item
-  const size = style.size * W
+  const unit = textUnit(W, H)
+  const size = style.size * unit
   const face = faceOf(style, size, sources)
   const block = layoutBlock(ctx, face, style, item.text, item.width * W)
-  const stroke = style.stroke ? style.stroke.width * W : 0
+  const stroke = style.stroke ? style.stroke.width * unit : 0
   const pad = Math.ceil(size * 0.7 + stroke)
   // Drawn large enough for its biggest keyframe, so a zoomed title stays sharp.
   const res = clamp(Math.max(item.transform.scale, ...item.keyframes.map((frame) => frame.scale ?? 1)), 1, 2)
@@ -274,7 +276,7 @@ function drawText(ctx: CanvasRenderingContext2D, item: TextItem, atMs: number, s
       s.save()
       s.globalAlpha = style.box.opacity
       s.fillStyle = style.box.color
-      roundedRect(s, left - size * 0.35, -size * 0.18, right - left + size * 0.7, block.height + size * 0.36, style.box.radius * W)
+      roundedRect(s, left - size * 0.35, -size * 0.18, right - left + size * 0.7, block.height + size * 0.36, style.box.radius * unit)
       s.fill()
       s.restore()
     }
@@ -331,7 +333,10 @@ export function drawFrame(ctx: CanvasRenderingContext2D, doc: VideoDoc, atMs: nu
   }
 
   for (const overlay of doc.overlays) if (isVisible(overlay, atMs)) drawOverlay(ctx, overlay, atMs, sources, W, H)
-  for (const item of doc.texts) if (isVisible(item, atMs)) drawText(ctx, item, atMs, sources, W, H)
+  const texts = layered(ctx, doc, sources)
+  for (const item of texts.under) if (isVisible(item, atMs)) drawText(ctx, item, atMs, sources, W, H)
   drawCaptions(ctx, doc.captions, atMs, sources, W, H)
+  // Over everything, so nothing ever hides who made a picture.
+  for (const item of texts.credits) if (isVisible(item, atMs)) drawText(ctx, item, atMs, sources, W, H)
   ctx.restore()
 }

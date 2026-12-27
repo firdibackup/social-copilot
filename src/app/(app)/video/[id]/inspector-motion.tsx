@@ -11,6 +11,7 @@ import { ANIMS } from '@/lib/video/validate'
 import { cx, FOCUS, IconButton, percent, SECONDARY, Select } from './controls'
 import { useEditor } from './editor-context'
 import { Dial, endGesture, gestureTag, Section } from './inspector-parts'
+import { pinnedDoc, seenText } from './use-boxes'
 import { usePlayhead } from './use-player'
 
 type Moving = TextItem | Overlay
@@ -25,17 +26,22 @@ const PROPS: readonly KeyProp[] = ['position', 'scale', 'rotation', 'opacity']
 
 /** Where the item is now, and how to write a change: into the point at the playhead once it has points. */
 function useMoving(item: Moving) {
-  const { edit, playhead, say } = useEditor()
+  const { doc, edit, playhead, say } = useEditor()
   const t = useTranslations('video.kanvas')
+  const seen = 'text' in item ? seenText(doc, item) : item
   const at = usePlayhead(playhead)
   const local = Math.max(0, Math.min(item.durationMs, at - item.startMs))
   const inside = at >= item.startMs && at <= item.startMs + item.durationMs
-  const write = (patch: Partial<Transform>, tag: string) => edit((now) => changeMoving(now, item.id, (one) => {
-    const next = setTransform(one, patch, Math.max(0, Math.min(one.durationMs, playhead.get() - one.startMs)))
-    if (!next) say(t('maxPoints'), 'bad')
-    return next ?? one
-  }), `${item.id}:${tag}`)
-  return { local, inside, now: keyframed(item.transform, item.keyframes, local), write }
+  const write = (patch: Partial<Transform>, tag: string) => edit((now) => {
+    // Where it is and how big is the owner's from here on; turning and fading leave that to the layout.
+    const placed = patch.x !== undefined || patch.y !== undefined || patch.scale !== undefined
+    return changeMoving(placed ? pinnedDoc(now, [item.id]) : now, item.id, (one) => {
+      const next = setTransform(one, patch, Math.max(0, Math.min(one.durationMs, playhead.get() - one.startMs)))
+      if (!next) say(t('maxPoints'), 'bad')
+      return next ?? one
+    })
+  }, `${item.id}:${tag}`)
+  return { local, inside, now: keyframed(seen.transform, seen.keyframes, local), write }
 }
 
 /** Where it sits and how big, turned and clear it is. */
@@ -93,7 +99,7 @@ export function FreeMotion({ item }: { item: Moving }) {
   const times = pointTimes(item.keyframes)
   const position = pointPosition(item.keyframes, local)
   const eased = easeAt(item.keyframes, local)
-  const once = (change: <T extends Moving>(one: T) => T) => { endGesture(); edit((doc) => changeMoving(doc, item.id, change), gestureTag(`${item.id}:points`)) }
+  const once = (change: <T extends Moving>(one: T) => T) => { endGesture(); edit((doc) => changeMoving(pinnedDoc(doc, [item.id]), item.id, change), gestureTag(`${item.id}:points`)) }
   const value = (prop: KeyProp) => prop === 'position' ? `${Math.round(now.x * 100)}, ${Math.round(now.y * 100)}` : prop === 'rotation' ? `${Math.round(now.rotation)}°` : percent(now[prop])
   const name = (prop: KeyProp) => t(`panel.prop${prop[0].toUpperCase()}${prop.slice(1)}` as 'panel.propPosition')
   return (

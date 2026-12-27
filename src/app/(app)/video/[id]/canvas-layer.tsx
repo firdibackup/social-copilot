@@ -4,7 +4,7 @@
 import { useTranslations } from 'next-intl'
 import { useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import { cssFamily } from '@/lib/google-fonts'
-import { VIDEO_SIZES, type Clip, type Overlay, type TextItem, type VideoDoc } from '@/lib/video/doc'
+import { textUnit, VIDEO_SIZES, type Clip, type Overlay, type TextItem, type VideoDoc } from '@/lib/video/doc'
 import { keyframed } from '@/lib/video/engine/anim'
 import { hitBox, insideBox, type Box } from '@/lib/video/engine/boxes'
 import { focusBy, rotateBy, scaleBy, snapBox, widthBy, type Point } from '@/lib/video/engine/drag'
@@ -12,7 +12,7 @@ import { setTransform } from '@/lib/video/engine/keyframes'
 import { SAFE } from '@/lib/video/presets'
 import { cx } from './controls'
 import { useEditor } from './editor-context'
-import { useBoxes } from './use-boxes'
+import { pinnedDoc, seenText, useBoxes } from './use-boxes'
 import { usePlayhead } from './use-player'
 
 /** Screen pixels: how far a press moves before it is a drag, and how close an edge sticks to a line. */
@@ -98,7 +98,7 @@ export function CanvasLayer({ safe }: { safe: boolean }) {
       const from = movingIn(now.start).find((one) => one.id === item.id)
       const next = from && patch(from)
       if (next === null) full = true
-      return next ? { ...item, transform: next.transform, keyframes: next.keyframes, ...('text' in next && { width: next.width }) } : item
+      return next ? { ...item, transform: next.transform, keyframes: next.keyframes, ...('text' in next && { width: next.width, style: next.style, pinned: next.pinned }) } : item
     }
     edit((before) => ({ ...before, overlays: before.overlays.map(put), texts: before.texts.map(put) }), now.tag)
     if (full && !now.told) { now.told = true; say(t('maxPoints'), 'bad') }
@@ -111,6 +111,8 @@ export function CanvasLayer({ safe }: { safe: boolean }) {
     const dx = at.x - now.from.x
     const dy = at.y - now.from.y
     if (!now.moved && Math.hypot(dx, dy) < SLOP * at.perPx) return
+    // A text that is moved or resized stays where the owner puts it, starting from where it is seen.
+    if (!now.moved && now.mode !== 'rotate') now.start = pinnedDoc(now.start, now.ids)
     now.moved = true
     const { box } = now
     const origin = { x: box.x, y: box.y }
@@ -177,7 +179,10 @@ export function CanvasLayer({ safe }: { safe: boolean }) {
       const rest = keyframed(item.transform, item.keyframes, at - item.startMs)
       return setTransform(item, { x: rest.x + sx / W, y: rest.y + sy / H }, at - item.startMs) ?? item
     }
-    edit((before) => ({ ...before, overlays: before.overlays.map(put), texts: before.texts.map(put) }), `nudge:${ids.join()}`)
+    edit((before) => {
+      const from = pinnedDoc(before, ids)
+      return { ...from, overlays: from.overlays.map(put), texts: from.texts.map(put) }
+    }, `nudge:${ids.join()}`)
   }
 
   const picked = boxes.filter((box) => selection.includes(box.id))
@@ -228,7 +233,7 @@ export function CanvasLayer({ safe }: { safe: boolean }) {
           style={{
             ...place(typedBox), minWidth: '40%', color: typed.style.color, fontFamily: cssFamily(typed.style.font), fontWeight: typed.style.weight,
             fontStyle: typed.style.italic ? 'italic' : 'normal', textTransform: typed.style.uppercase ? 'uppercase' : 'none', textAlign: typed.style.align,
-            fontSize: `${typed.style.size * typedBox.scale * 100}cqw`, lineHeight: typed.style.lineHeight,
+            fontSize: `${(seenText(doc, typed).style.size * typedBox.scale * textUnit(W, H) * 100) / W}cqw`, lineHeight: typed.style.lineHeight,
           }} />
       )}
     </div>

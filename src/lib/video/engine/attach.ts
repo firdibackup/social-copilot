@@ -226,9 +226,9 @@ function place(before: VideoDoc, after: VideoDoc, change: ClipChange): VideoDoc 
 
 /**
  * A narration line that now runs into the next one, or past the last clip, though it did not before: by how much.
- * `startMs` is where the next line begins, null for the end of the video.
+ * `startMs` is where the next line begins, null for the end of the video. `slack` is the overlap that is let pass.
  */
-export function talkingOver(before: VideoDoc, result: VideoDoc): { startMs: number | null; byMs: number } | null {
+export function talkingOver(before: VideoDoc, result: VideoDoc, slack = SLACK): { startMs: number | null; byMs: number } | null {
   const lines = result.audio.filter(isVoice).toSorted((a, b) => a.startMs - b.startMs)
   const old = new Map(before.audio.map((item) => [item.id, item]))
   const end = (item: AudioItem) => item.startMs + item.durationMs
@@ -236,14 +236,15 @@ export function talkingOver(before: VideoDoc, result: VideoDoc): { startMs: numb
     const [a, b] = [lines[i - 1], lines[i]]
     const byMs = end(a) - b.startMs
     const [was, then] = [old.get(a.id), old.get(b.id)]
-    if (byMs <= SLACK || !was || !then) continue
+    if (!was || !then || byMs <= Math.max(slack, Math.min(end(was), end(then)) - Math.max(was.startMs, then.startMs))) continue
     if (end(was) <= then.startMs + SLACK || end(then) <= was.startMs + SLACK) return { startMs: b.startMs, byMs }
   }
   const last = lines.at(-1)
   const was = last && old.get(last.id)
   if (!last || !was) return null
   const byMs = end(last) - mainEnd(clipSpans(result))
-  return byMs > SLACK && end(was) <= mainEnd(clipSpans(before)) + SLACK ? { startMs: null, byMs } : null
+  const past = end(was) - mainEnd(clipSpans(before))
+  return byMs > Math.max(slack, past) && past <= SLACK ? { startMs: null, byMs } : null
 }
 
 /**

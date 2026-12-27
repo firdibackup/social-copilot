@@ -416,6 +416,15 @@
     "rights": "Make sure you may use every picture, video and sound in it."
   },
   "kanvas": {
+    "replace": {
+      "button": "Change picture",
+      "hint": "The clip keeps its length, transition and motion. The credit changes with the picture.",
+      "upload": "Upload a new one",
+      "empty": "No other picture yet. Upload one first.",
+      "use": "Use {name}",
+      "done": "The clip's picture was changed.",
+      "loading": "Loading pictures…"
+    },
     "area": "Video preview. Move the selected item with the arrow keys",
     "ratio": "Video settings ({ratio})",
     "safe": "Reels safe zone",
@@ -568,6 +577,8 @@
       "height": "Height on screen",
       "perView": "Words at a time",
       "covered": "On Reels this part is covered by the caption and buttons. Move it to 64% or less.",
+      "speedHeld": "It can't go faster: the narration would talk over itself.",
+      "onSubtitles": "This text covers the subtitles. Move it up or down.",
       "sentence": "Line",
       "readBy": "Read by {name}",
       "changeVoice": "Change the line or voice",

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { AudioItem, VideoDoc } from '../doc'
-import { clampMove, cutTargets, dropIndex, duplicateMany, fitZoom, FRAME_MS, frameAtOrAfter, joints, keepStarts, moveMany, nearestJoint, nudge, removeMany, rulerStep, snapMany, splitAt, stackRows, transitionsToAll, trimAt, zoomAt } from './arrange'
+import { clampMove, cutTargets, dropIndex, duplicateMany, fitZoom, FRAME_MS, frameAtOrAfter, joints, keepStarts, moveMany, nearestJoint, nudge, removeMany, rulerStep, showClipAt, snapMany, splitAt, stackRows, transitionsToAll, trimAt, zoomAt } from './arrange'
 import { snapPoints } from './edit'
 import { clip, doc, text } from './test-doc'
 
@@ -125,5 +125,21 @@ describe('jumping to a start', () => {
     expect(frameAtOrAfter(6500)).toBeCloseTo(6500, 6)
     expect(frameAtOrAfter(6510)).toBeCloseTo(196 * FRAME_MS, 6)
     expect(frameAtOrAfter(0)).toBe(0)
+  })
+})
+
+describe('picking a clip', () => {
+  const reel = doc({ clips: [clip('c1', { durationMs: 3000 }), clip('c2', { durationMs: 3000, transition: { kind: 'fade', durationMs: 500 } }), clip('c3', { durationMs: 3000 })] })
+
+  it('moves the playhead into it, past the transition that brings it in', () => {
+    expect(showClipAt(reel, 'c2', 0)).toBeCloseTo(3000, 0)
+    expect(showClipAt(reel, 'c3', 0)).toBeCloseTo(5500, 0)
+    expect(showClipAt(reel, 'c1', 7000)).toBe(0)
+  })
+
+  it('leaves the playhead where the clip is already the picture, and for what is not a clip', () => {
+    expect(showClipAt(reel, 'c2', 2800)).toBeNull()
+    expect(showClipAt(reel, 'c2', 5499)).toBeNull()
+    expect(showClipAt(reel, 'missing', 0)).toBeNull()
   })
 })

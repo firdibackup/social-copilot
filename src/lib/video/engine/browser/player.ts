@@ -25,7 +25,10 @@ export interface PlayerOptions {
   canvas: HTMLCanvasElement
   doc: VideoDoc
   assets: Record<string, PlayerAsset>
-  /** Canvas pixels per video pixel; 0.5 draws 540 × 960 for a 9:16 video. */
+  /**
+   * Canvas pixels per video pixel while playing; 0.5 draws 540 × 960 for a 9:16 video. A paused frame is always
+   * drawn at full size, so it looks like the download, which is scaled down afterwards and not drawn small.
+   */
   scale?: number
   onTime?(ms: number): void
   onState?(state: PlayerState): void
@@ -166,10 +169,13 @@ export class VideoPlayer {
   }
 
   pause(): void {
+    const stopped = this.wanted
     this.wanted = false
     this.turn++
     this.stop()
     this.setState('paused')
+    // The frame on screen was drawn at playback size.
+    if (stopped) void this.seek(this.ms)
   }
 
   /** Draws exactly the frame the render makes at `ms`, then stays there. */
@@ -222,15 +228,21 @@ export class VideoPlayer {
     this.options.onState?.(state)
   }
 
-  private apply(): void {
+  /** Sizes the canvas for playing or for standing still. That clears it, so a frame must be drawn next. */
+  private fit(): void {
     const { canvas, scale = 0.5 } = this.options
     const size = VIDEO_SIZES[this.doc.ratio]
-    const width = Math.round(size.width * scale)
-    const height = Math.round(size.height * scale)
+    const factor = this.wanted ? scale : 1
+    const width = Math.round(size.width * factor)
+    const height = Math.round(size.height * factor)
     if (canvas.width !== width || canvas.height !== height) {
       canvas.width = width
       canvas.height = height
     }
+  }
+
+  private apply(): void {
+    this.fit()
     this.segments = audioSegments(this.doc)
     this.speech = speechSpans(this.doc)
     this.drawn = -1
@@ -357,6 +369,7 @@ export class VideoPlayer {
       const element = this.videos.get(need.itemId)?.element
       if (element) this.current.set(`${need.assetId}@${need.sourceMs}`, element)
     }
+    this.fit()
     const ctx = this.options.canvas.getContext('2d')
     if (!ctx) return
     drawFrame(ctx, this.doc, at, this.sources)

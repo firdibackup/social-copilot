@@ -12,6 +12,9 @@ export const VIDEO_SIZES = {
   '16:9': { width: 1920, height: 1080 },
 } as const
 export type VideoRatio = keyof typeof VIDEO_SIZES
+/** What letter sizes, outlines and corner radii are fractions of: the shorter side, so a text is as big on a wide
+ * frame as on a tall one. */
+export const textUnit = (width: number, height: number) => Math.min(width, height)
 export const VIDEO_MAX_MS = 90_000
 
 export interface VideoDoc {
@@ -83,7 +86,7 @@ export interface Overlay extends Timed { media: Media; width: number; height: nu
 
 export interface TextStyle {
   font: string
-  /** Fraction of the canvas width. */
+  /** Fraction of `textUnit`, as are the outline's width and the box's radius. */
   size: number
   weight: number
   italic: boolean
@@ -96,7 +99,8 @@ export interface TextStyle {
   lineHeight: number
   letterSpacing: number
 }
-export interface TextItem extends Timed { text: string; width: number; style: TextStyle }
+/** `pinned`: the owner put it where it is, so `engine/layout.ts` leaves it there in every shape. */
+export interface TextItem extends Timed { text: string; width: number; style: TextStyle; pinned?: true }
 
 export interface CaptionWord { text: string; startMs: number; endMs: number }
 export interface Captions {

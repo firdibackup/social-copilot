@@ -416,6 +416,15 @@
     "rights": "Pastikan kamu berhak memakai semua gambar, video, dan suara di dalamnya."
   },
   "kanvas": {
+    "replace": {
+      "button": "Ganti gambar",
+      "hint": "Durasi, transisi, dan gerak klip tetap. Kredit ikut berganti.",
+      "upload": "Unggah gambar baru",
+      "empty": "Belum ada gambar lain. Unggah dulu.",
+      "use": "Pakai {name}",
+      "done": "Gambar klip diganti.",
+      "loading": "Memuat gambar…"
+    },
     "area": "Pratinjau video. Benda terpilih digeser dengan tombol panah",
     "ratio": "Pengaturan video ({ratio})",
     "safe": "Zona aman Reels",
@@ -568,6 +577,8 @@
       "height": "Tinggi di layar",
       "perView": "Kata sekali tampil",
       "covered": "Di Reels bagian ini tertutup caption dan tombol. Geser ke 64% atau kurang.",
+      "speedHeld": "Tidak bisa lebih cepat: narasi akan saling menimpa.",
+      "onSubtitles": "Teks ini menimpa subtitle. Geser ke atas atau ke bawah.",
       "sentence": "Kalimat",
       "readBy": "Dibacakan {name}",
       "changeVoice": "Ubah kalimat atau suara",
