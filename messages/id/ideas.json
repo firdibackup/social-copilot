@@ -262,7 +262,7 @@
     "open": "Buka carousel",
     "draft": "Belum selesai",
     "reel": "Jadikan Reels",
-    "reelMaking": "Membuka editor video…"
+    "reelOpen": "Buka Reels"
   },
   "locked": {
     "title": "{count, plural, other {# ide lainnya}} terbuka dengan langganan Lite",
@@ -292,5 +292,27 @@
     "boosted": "Dari Boost FYP",
     "scripted": "Skrip siap",
     "noScript": "Belum ada skrip"
+  },
+  "reel": {
+    "title": "Jadikan Reels",
+    "explain": "Berita ini jadi video dengan suara dan subtitle. Setelah jadi, semuanya bisa kamu ubah.",
+    "voice": "Suara",
+    "sound": {
+      "Ardi": "Laki-laki",
+      "Gadis": "Perempuan"
+    },
+    "music": "Musik",
+    "withMusic": "Musik latar",
+    "noMusic": "Tanpa musik",
+    "calm": "Berita duka atau bencana selalu tanpa musik.",
+    "credit": "Kreditnya sama dengan carousel 5 slide. Kalau gagal atau dibatalkan, kreditnya kembali.",
+    "check": "Naskah, foto, dan video disusun otomatis dari berita. Periksa angka, nama, dan gambarnya sebelum diterbitkan.",
+    "cancel": "Batal",
+    "make": "Buat Reels",
+    "starting": "Menyiapkan…",
+    "mine": "Video saya",
+    "spent": "Jatah kontenmu tidak cukup untuk membuat Reels.",
+    "spentText": "Video yang sudah ada tetap bisa disunting dan diunduh.",
+    "options": "Lihat pilihan"
   }
 }

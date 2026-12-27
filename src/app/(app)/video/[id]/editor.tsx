@@ -144,7 +144,7 @@ export function VideoEditor({ project, locale, reload }: { project: VideoProject
         ) : <Compact />}
         <DropZone />
         {message && <Toast key={message.text} {...message} close={() => setMessage(null)} />}
-        {finishAt !== null && <PublishDialog />}
+        <PublishDialog />
       </div>
     </EditorContext>
   )
