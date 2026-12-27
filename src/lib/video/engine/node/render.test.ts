@@ -12,7 +12,7 @@ import { drawFrame } from '../draw'
 import { stillNeeds } from '../measure'
 import { softBox } from '../soft'
 import { clip, doc, text, textStyle, transform } from '../test-doc'
-import { clipSpans, frameCount, frameTimeMs } from '../time'
+import { clipSpans, frameCount, frameTimeMs, projectDurationMs } from '../time'
 import { loadDocFonts } from './fonts'
 import { ffmpeg, probe } from './media'
 import { measureLoudness } from './mix'
@@ -218,6 +218,27 @@ describe.skipIf(!hasFfmpeg)('server render', () => {
         const off = Math.max(...[r, g, b].map((part, i) => Math.abs(part - rgb[i])))
         expect({ sourceMs, name, off: off > 40 }).toEqual({ sourceMs, name, off: false })
       }
+    } finally {
+      stage.close()
+    }
+  }, 60_000)
+
+  it('holds only the pictures on screen, both of them during a transition', async () => {
+    const value = doc({
+      clips: ['warm', 'cool', 'warm'].map((assetId, i) => clip(`c${i}`, {
+        media: { kind: 'image', assetId }, durationMs: 2000, transition: i ? { kind: 'fade', durationMs: 500 } : undefined,
+      })),
+    })
+    const stage = await serverSources(value, files, size)
+    const held = () => ['warm', 'cool'].filter((id) => stage.sources.picture(id, null)?.source)
+    try {
+      const [, second] = clipSpans(value)
+      const seen = []
+      for (const atMs of [0, second.startMs + 100, second.startMs + 1000, projectDurationMs(value) + 500]) {
+        await stage.advance(atMs)
+        seen.push(held())
+      }
+      expect(seen).toEqual([['warm'], ['warm', 'cool'], ['cool'], ['warm']])
     } finally {
       stage.close()
     }
