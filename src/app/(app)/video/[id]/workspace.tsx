@@ -143,7 +143,7 @@ function ReelProgress({ job: first, title, reload, skip }: { job: VideoJob; titl
           </>
         ) : (
           <>
-            <div role="alert" className={cx(ALERT, 'space-y-1', error === 'cancelled' && 'border-hairline bg-zinc-100 text-ink')}>
+            <div role="alert" className={cx('space-y-1', error === 'cancelled' ? 'rounded-lg border border-hairline bg-zinc-100 px-3 py-2 text-sm text-ink' : ALERT)}>
               {error !== 'cancelled' && <p>{t(`errors.${error}`)}</p>}
               {!paying && !SAYS_REFUNDED.includes(error) && <p>{t('reel.refunded')}</p>}
             </div>
@@ -151,7 +151,7 @@ function ReelProgress({ job: first, title, reload, skip }: { job: VideoJob; titl
               {paying ? <Link href="/langganan" className={cx(PRIMARY, 'h-11')}>{h('options')}</Link>
                 : <button type="button" disabled={asked} className={cx(PRIMARY, 'h-11')} onClick={() => void retry()}>{t('reel.retry')}</button>}
               {boost}
-              <button type="button" className={cx('h-11 rounded-lg px-2 text-sm font-semibold text-accent-deep hover:underline', FOCUS)} onClick={skip}>{t('reel.empty')}</button>
+              <button type="button" className={cx('-ml-2 h-11 rounded-lg px-2 text-sm font-semibold text-accent-deep hover:underline', FOCUS)} onClick={skip}>{t('reel.empty')}</button>
             </div>
           </>
         )}
