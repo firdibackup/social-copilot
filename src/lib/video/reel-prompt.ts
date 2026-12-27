@@ -4,6 +4,7 @@ import { languagePrompt, type ContentLanguage } from '../ai-language'
 import type { BoostStory } from '../boost-script'
 import type { BrandContext } from '../brand-options'
 import type { ChatMessage } from '../nine-router'
+import { isNight } from './picture-flaw'
 import { sourceLabel } from './reel-labels'
 
 /**
@@ -259,6 +260,7 @@ export const drawingPrompt = ({ subject, picture, distance, angle }: Drawing, ot
   `${DISTANCES[distance]} ${ANGLES[angle]}`,
   'Look: photorealistic editorial photography for a news magazine. Real materials in their own natural colours, one clear subject, crisp detail, bright natural light, everything in sharp focus, no gloomy or underexposed areas.',
   'Tall 9:16 frame filled edge to edge, the main subject fully visible in the middle; nothing important in the top fifth or the bottom quarter. No borders, no collage, no split screen.',
+  isNight(`${subject} ${picture}`) ? 'It is night, yet well exposed like a long exposure: a luminous deep blue sky full of bright stars or lights, and what stands in front clearly visible, never a black frame.' : '',
   others.length ? `Do not show any of these, they are already in the video: ${others.join('; ')}.` : '',
   people ? 'People only where the description above names them, seen from behind or far away, never a visible face, fully dressed in neat everyday clothes, never bare-chested.' : 'No faces, people or crowds.',
   'A hand only while it uses something, with its arm reaching in from the edge of the frame; never a loose hand, else no hands at all.',

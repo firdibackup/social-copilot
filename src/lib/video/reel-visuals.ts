@@ -19,7 +19,7 @@ import { createVideoAsset, type NewVideoAsset } from './media'
 import { searchMedia } from './media-search'
 import type { MediaHit, ReelScene } from './options'
 import { prepareFile } from './prepare'
-import { pictureFlaw } from './picture-flaw'
+import { isNight, pictureFlaw } from './picture-flaw'
 import { cardFor, changesIn } from './reel-card-check'
 import type { ReelCard } from './reel-cards'
 import { cardsMax, fillSpeed, type ReelVisual, type SceneVisuals } from './reel-doc'
@@ -222,7 +222,7 @@ async function findCandidates(
   for (let next = 0; next < hits.length; next += DOWNLOADS) {
     signal.throwIfAborted()
     shown.push(...(await Promise.all(hits.slice(next, next + DOWNLOADS).map((hit) =>
-      downloadThumb(hit.thumbUrl).then(asShown).then(async (seen) => (await pictureFlaw(seen.thumb, { calm }) ? [] : [{ hit, ...seen }])).catch(() => [])))).flat())
+      downloadThumb(hit.thumbUrl).then(asShown).then(async (seen) => (await pictureFlaw(seen.thumb, { calm, night: isNight(hit.title) }) ? [] : [{ hit, ...seen }])).catch(() => [])))).flat())
   }
   return shown
 }
@@ -460,7 +460,7 @@ export async function findReelVisuals(
       const visual = await attempt((async () => {
         const bytes = Buffer.from(b64, 'base64')
         await writeFile(path, bytes)
-        const flaw = await pictureFlaw(bytes)
+        const flaw = await pictureFlaw(bytes, { night: isNight(`${plan.subject} ${plan.picture}`) })
         if (flaw) throw new Error(`gambar ${flaw}`)
         await refuseQr(path, 'image')
         return store(path, id, 'ai', plan.subject, { origin: 'ai', title: plan.subject, credit: labels.illustrationAi }, 'image')

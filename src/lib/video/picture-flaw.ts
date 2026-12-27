@@ -7,6 +7,11 @@ export type Flaw = 'gelap' | 'polos' | 'buram'
 const DARK = 60
 /** A fire at night or a mourning crowd is dark by nature; only black is too dark there. */
 const DARK_CALM = 25
+/** Star skies that read well on a phone measure 60 to 75, just as good ones a little under that. */
+const DARK_NIGHT = 40
+/** What is dark by its subject: a title or a description that names the night sky or lights in it. */
+const NIGHT = /\b(night(?! (cream|serum|table|stand))|midnight|starry|starlit|stargazing|meteors?|milky way|moon|moonlit|aurora|nebula|fireworks?|malam|bima sakti|bulan purnama|kembang api)\b/i
+export const isNight = (words: string) => NIGHT.test(words)
 /** Of the 24 × 40 fields of a picture, the share that must show anything at all. */
 const FILLED_MIN = 0.28
 /** A soft picture has to show more: a blank card on a table is all smooth faces (measured on 350 pictures of earlier reels). */
@@ -51,9 +56,9 @@ export async function measurePicture(bytes: Buffer): Promise<{ light: number; fi
   return { light: sum / grey.length, filled: filled / (width / field * height / field), edge }
 }
 
-export async function pictureFlaw(bytes: Buffer, { calm = false } = {}): Promise<Flaw | null> {
+export async function pictureFlaw(bytes: Buffer, { calm = false, night = false } = {}): Promise<Flaw | null> {
   const { light, filled, edge } = await measurePicture(bytes)
-  if (light < (calm ? DARK_CALM : DARK)) return 'gelap'
+  if (light < (calm ? DARK_CALM : night ? DARK_NIGHT : DARK)) return 'gelap'
   if (filled < FILLED_MIN || (edge < SOFT.edge && filled < SOFT.filled)) return 'polos'
   return edge < EDGE_MIN ? 'buram' : null
 }

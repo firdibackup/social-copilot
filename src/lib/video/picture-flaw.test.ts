@@ -1,6 +1,6 @@
 import sharp from 'sharp'
 import { describe, expect, it } from 'vitest'
-import { pictureFlaw } from './picture-flaw'
+import { isNight, pictureFlaw } from './picture-flaw'
 
 const size = { width: 90, height: 160 }
 /** Blocks of `block` pixels between two greys: `block` 1 is all detail, `blur` takes it away. */
@@ -22,5 +22,13 @@ describe('pictureFlaw', () => {
     expect(await pictureFlaw(await picture(60, 220, 6, 12))).not.toBeNull()
     // Dusk may stay in a story of grief.
     expect(await pictureFlaw(await picture(5, 90), { calm: true })).toBeNull()
+  })
+
+  it('lets a night sky be darker than a picture of the day, but never black', async () => {
+    const sky = await picture(5, 100)
+    expect(await pictureFlaw(sky)).toBe('gelap')
+    expect(await pictureFlaw(sky, { night: isNight('Meteor streak over a rice field at night') })).toBeNull()
+    expect(await pictureFlaw(await picture(5, 60), { night: true })).toBe('gelap')
+    expect(['Jar of night cream', 'Samsung Galaxy phone', 'Five star hotel lobby'].some(isNight)).toBe(false)
   })
 })
