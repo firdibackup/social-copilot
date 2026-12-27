@@ -153,6 +153,20 @@ describe('findReelVisuals', () => {
     expect(await shown(3, [one(1), one(2), one(3)], true, 4000, { review: () => [row(2, { cocok: 4 })] })).toEqual(['g1', 'g2', 'g3'])
   })
 
+  it('gives the place back to the old picture when the new one shows the sentence no better', async () => {
+    const plan = (wanted: number[], round: number) => wanted.map((no) => ({ no, subject: SUBJECTS[no + round * 3], kind: SUBJECTS[no + round * 3], picture: 'On a table.' }))
+    const fits = (...rounds: number[]) => ({ plan, review: (round: number) => [{ no: 2, isi: 'roti', cocok: rounds[round], sama: [], cacat: '' }] })
+    expect((await shown(3, [one(1), one(2), one(3)], false, 4000, fits(6, 4, 5)))[1]).toBe('g2')
+    expect(generateImage).toHaveBeenCalledTimes(2)
+    expect((await shown(3, [one(1), one(2), one(3)], false, 4000, fits(5, 4, 6)))[1]).toBe('Ilustrasi AI')
+  })
+
+  it('leaves out free pictures too dark to see on a phone, except in a sad story', async () => {
+    thumb.bytes = await sharp({ create: { width: 90, height: 160, channels: 3, background: '#222' } }).jpeg().toBuffer()
+    expect(await shown(3, [one(1), one(2), one(3)], false)).toEqual(['Ilustrasi AI', 'Ilustrasi AI', 'Ilustrasi AI'])
+    expect(await shown(3, [one(1), one(2), one(3)], true)).toEqual(['g1', 'g2', 'g3'])
+  })
+
   it('asks a busy source only once per keyword after its first failure, until one gets through', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const asked: (number | undefined)[] = []

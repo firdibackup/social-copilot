@@ -8,6 +8,7 @@ import { ANGLES, DISTANCES, FIT_MIN, type Drawing, type ReviewShot } from './ree
 const ALIKE = [
   ['ship', 'ferry', 'boat', 'vessel', 'liner', 'harbor', 'harbour', 'port'], ['calendar', 'planner', 'agenda', 'diary'], ['phone', 'smartphone', 'cellphone', 'mobile'],
   ['cup', 'mug', 'latte', 'coffee'], ['car', 'vehicle', 'sedan', 'suv'], ['building', 'office', 'tower', 'skyscraper'], ['house', 'homestay', 'guesthouse', 'home'], ['money', 'cash', 'banknote', 'rupiah'],
+  ['passenger', 'traveler', 'traveller', 'tourist', 'visitor', 'crowd', 'people', 'queue', 'family'],
 ]
 /** Views an image model likes to add that place an Indonesian story abroad. */
 const ABROAD = /\b(?:(?:mount |mt\.? )?fuji|eiffel|big ben|statue of liberty|taj mahal|colosseum|golden gate|great wall|matterhorn|times square|cherry blossoms?|sakura|snowy?|snow-capped)\b/gi
@@ -101,3 +102,6 @@ export function reviewFaults(reviews: readonly (Review | null)[], shots: readonl
   }
   return faults
 }
+
+/** How good a picture is in its place, to tell a new one from the one it replaced: a flaw is worst, then one that repeats another. */
+export const reviewScore = ({ fit, flaw }: Review, fault: string | undefined): number => (flaw ? 0 : fault && fit >= FIT_MIN ? 3 : fit)
