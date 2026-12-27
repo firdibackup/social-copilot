@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { Locale } from '@/i18n/locale-config'
 import { errorCode, videoApi } from '@/lib/video/client'
-import { insertAudio, insertClip, insertMusic, insertOverlay, replaceFile } from '@/lib/video/compose'
+import { insertAudio, insertClip, insertMusic, insertOverlay, replaceFile, stockCredit } from '@/lib/video/compose'
 import { newClip } from '@/lib/video/defaults'
 import { VIDEO_MAX_MS, type VideoDoc } from '@/lib/video/doc'
 import { animMs } from '@/lib/video/engine/anim'
@@ -82,16 +82,17 @@ export function VideoEditor({ project, locale, reload }: { project: VideoProject
   }
   /** On to a new clip: it is what the owner sees, and the next file comes behind it instead of in front of it. */
   const showAdded = ({ doc: next, id }: { doc: VideoDoc; id: string }) => seek(showClipAt(next, id, -1) ?? 0)
+  const labelled = <T extends VideoMedia | undefined>(file: T, now: VideoDoc): T => (file && project.source ? stockCredit(now, file, t('reelLabel.illustration')) : file)
   const chosen = doc.clips.find((clip) => clip.id === selectedId) ?? doc.overlays.find((item) => item.id === selectedId)
   const media: MediaActions = {
     addClip: (file, atMs) => {
       const now = latest()
-      const made = insertClip(now, file, atMs ?? playhead.get(), atMs !== undefined)
+      const made = insertClip(now, labelled(file, now), atMs ?? playhead.get(), atMs !== undefined)
       put(made, file, t(now.clips.length ? 'media.addedClip' : 'media.addedFirst'))
       if (made) showAdded(made)
     },
     addOverlay: (file, atMs) => {
-      const made = insertOverlay(latest(), file, atMs ?? playhead.get())
+      const made = insertOverlay(latest(), labelled(file, latest()), atMs ?? playhead.get())
       put(made, file, t('media.addedOverlay'))
       // Past the way it comes in, where it can be seen and moved.
       const item = made.doc.overlays.find(({ id }) => id === made.id)!
@@ -112,8 +113,8 @@ export function VideoEditor({ project, locale, reload }: { project: VideoProject
     },
     replace: chosen ? (file) => {
       addFiles([file])
-      const shown = 'credit' in chosen ? chosen.credit : 'assetId' in chosen.media ? files[chosen.media.assetId]?.credit ?? '' : ''
-      edit((now) => replaceFile(now, chosen.id, file, shown))
+      const shown = 'credit' in chosen ? chosen.credit : 'assetId' in chosen.media ? labelled(files[chosen.media.assetId], doc)?.credit ?? '' : ''
+      edit((now) => replaceFile(now, chosen.id, labelled(file, now), shown))
     } : null,
   }
 
