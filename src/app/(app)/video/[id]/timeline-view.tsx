@@ -168,7 +168,7 @@ export function TimelineView() {
     const name = item.voice?.text || tl(item.role)
     return (
       <Item key={item.id} id={item.id} name={`${tl(item.role)} ${item.voice?.text ?? ''}`.trim()} startMs={item.startMs} lengthMs={item.durationMs} {...place(item.startMs, item.durationMs)} top={top} height={height} look={TONE[tone]} gestures={gestures}>
-        <span className="block truncate px-2.5 pt-1.5">{name}</span>
+        <span className="block truncate px-2.5 pb-3 leading-4">{name}</span>
         <Wave item={item} file={files[item.assetId]} className="h-2.5" />
       </Item>
     )
@@ -214,7 +214,7 @@ export function TimelineView() {
               <Row icon={Layers} name={tl('overlays')} label={label} height={overlays.height}>
                 {overlays.placed.map(({ item, top }) => (
                   <Item key={item.id} id={item.id} name={tl(item.media.kind === 'image' ? 'photo' : item.media.kind === 'video' ? 'video' : 'color')} startMs={item.startMs} lengthMs={item.durationMs} {...place(item.startMs, item.durationMs)} top={top} height={HEIGHT.overlays} look={TONE.overlay} gestures={gestures}>
-                    <span className="block truncate px-2.5 pt-2">{tl(item.media.kind === 'image' ? 'photo' : item.media.kind === 'video' ? 'video' : 'color')}</span>
+                    <span className="block truncate px-2.5 leading-4">{tl(item.media.kind === 'image' ? 'photo' : item.media.kind === 'video' ? 'video' : 'color')}</span>
                   </Item>
                 ))}
                 {overlays.placed.map(({ item, top }) => selection.includes(item.id) && <Points key={item.id} startMs={item.startMs} frames={item.keyframes} px={px} top={top + HEIGHT.overlays} />)}
@@ -223,7 +223,7 @@ export function TimelineView() {
             <Row icon={Type} name={tl('texts')} label={label} height={texts.height}>
               {texts.placed.map(({ item, top }) => (
                 <Item key={item.id} id={item.id} name={t('textName', { text: item.text })} startMs={item.startMs} lengthMs={item.durationMs} {...place(item.startMs, item.durationMs)} top={top} height={HEIGHT.texts} look={TONE.text} gestures={gestures}>
-                  <span className="block truncate px-2.5 pt-[7px]">{item.text}</span>
+                  <span className="block truncate px-2.5 leading-4">{item.text}</span>
                 </Item>
               ))}
               {texts.placed.map(({ item, top }) => selection.includes(item.id) && <Points key={item.id} startMs={item.startMs} frames={item.keyframes} px={px} top={top + HEIGHT.texts} />)}
