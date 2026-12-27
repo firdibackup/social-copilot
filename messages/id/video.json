@@ -572,6 +572,8 @@
       "strokeWidth": "Tebal garis",
       "boxColor": "Warna kotak",
       "boxOpacity": "Keterlihatan kotak",
+      "boxAuto": "Kepekatan otomatis",
+      "boxAutoHint": "Kotak hanya segelap yang perlu supaya tulisan terbaca.",
       "boxWidth": "Lebar kotak teks",
       "place": "Letak",
       "x": "Posisi mendatar",

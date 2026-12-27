@@ -95,7 +95,8 @@ export interface TextStyle {
   color: string
   stroke: { color: string; width: number } | null
   shadow: boolean
-  box: { color: string; opacity: number; radius: number } | null
+  /** `auto`: a soft shade as strong as the picture behind it needs; false: always `opacity`. Older projects don't say, see `isAutoShade`. */
+  box: { color: string; opacity: number; radius: number; auto?: boolean } | null
   lineHeight: number
   letterSpacing: number
 }

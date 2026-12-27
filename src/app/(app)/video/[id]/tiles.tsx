@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ButtonHTMLAttributes } from 'react'
+import { newClip } from '@/lib/video/defaults'
 import type { VideoDoc } from '@/lib/video/doc'
 import { loadDocFontsInBrowser } from '@/lib/video/engine/browser/fonts'
 import type { DrawSources } from '@/lib/video/engine/sources'
@@ -73,18 +74,30 @@ export function useTileSources(files: Record<string, VideoMedia>, assetIds: read
     let live = true
     for (const [id, url] of JSON.parse(key) as [string, string][]) {
       const image = new Image()
+      // The shade behind words is measured on it, which a picture from elsewhere only allows when asked for like this.
+      image.crossOrigin = 'anonymous'
       image.onload = () => { if (live) setLoaded((before) => before.has(id) ? before : new Map(before).set(id, image)) }
       image.src = url
     }
     return () => { live = false }
   }, [key])
-  return useMemo(() => ({
-    epoch: fonts + loaded.size,
-    picture: (assetId: string) => {
+  return useMemo(() => {
+    const picture = (assetId: string) => {
       const image = loaded.get(assetId)
       return image ? { source: image, width: image.naturalWidth, height: image.naturalHeight } : null
-    },
-  }), [loaded, fonts])
+    }
+    return { epoch: fonts + loaded.size, picture, still: picture }
+  }, [loaded, fonts])
+}
+
+/** What the text and subtitle tiles draw their words on: the picture at the playhead, a dark plain when there is none. */
+export function useTileBackdrop(fonts: number, durationMs: number): { sources: DrawSources; clips: VideoDoc['clips'] } {
+  const { doc, files } = useEditor()
+  const under = useClipAtPlayhead()
+  const clip = doc.clips.find((one) => one.id === under)
+  const sources = useTileSources(files, clip && clip.media.kind !== 'color' ? [clip.media.assetId] : [], fonts)
+  const clips = useMemo(() => clip && clip.media.kind !== 'color' ? [newClip(clip.media, durationMs, { look: clip.look })] : [], [clip, durationMs])
+  return { sources, clips }
 }
 
 /** The clip under the playhead. The panel is drawn again only when that changes, not on every frame. */

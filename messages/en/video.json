@@ -572,6 +572,8 @@
       "strokeWidth": "Outline width",
       "boxColor": "Box colour",
       "boxOpacity": "Box opacity",
+      "boxAuto": "Automatic strength",
+      "boxAutoHint": "Only as dark as the words need to be read.",
       "boxWidth": "Text box width",
       "place": "Position",
       "x": "Horizontal position",

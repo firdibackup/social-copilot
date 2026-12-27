@@ -4,7 +4,7 @@ import { newCredit } from '../defaults'
 import type { TextItem, TextStyle, VideoDoc } from '../doc'
 import { drawFrame } from './draw'
 import { loadDocFonts } from './node/fonts'
-import { boxShown, softBox, switchBox } from './soft'
+import { boxShown, isAutoShade, setAutoShade, softBox, switchBox } from './soft'
 import { clip, doc, text, textStyle, transform } from './test-doc'
 import { setText } from './text'
 
@@ -98,6 +98,18 @@ describe('a soft box', () => {
     expect(edge(onWhite({ texts: [title(off)] })).every((value) => value === 255)).toBe(true)
     expect(switchBox(off, true)).toEqual(softBox(0.7))
     expect(switchBox(null, true)).toEqual(softBox(0.7))
+  })
+
+  it('follows the picture only when it is automatic, also at a strength the app itself uses', () => {
+    // Projects from before the mark: the two strengths of the app are automatic, any other one was chosen.
+    expect([0.68, 0.7, 0.5].map((opacity) => isAutoShade(softBox(opacity)))).toEqual([true, true, false])
+    const chosen = setAutoShade(softBox(0.7), false)
+    expect(chosen).toEqual({ ...softBox(0.7), auto: false })
+    expect(isAutoShade(chosen)).toBe(false)
+    expect(isAutoShade(setAutoShade({ ...softBox(0.3), auto: false }, true))).toBe(true)
+    // Off is off, and on again starts automatic.
+    expect(isAutoShade(switchBox({ ...softBox(), auto: true }, false))).toBe(false)
+    expect(isAutoShade(switchBox(switchBox(chosen, false), true))).toBe(true)
   })
 
   it('keeps a hard box the owner chose hard', () => {

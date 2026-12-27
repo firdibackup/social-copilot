@@ -190,6 +190,7 @@ function textStyle(value: unknown, path: string): TextStyle {
       color: color(box.color, `${path}.box.color`),
       opacity: number(box.opacity, 0, 1, `${path}.box.opacity`),
       radius: number(box.radius, 0, 0.5, `${path}.box.radius`),
+      ...(typeof box.auto === 'boolean' && { auto: box.auto }),
     },
     lineHeight: number(row.lineHeight, 0.7, 3, `${path}.lineHeight`),
     letterSpacing: number(row.letterSpacing, -0.1, 0.5, `${path}.letterSpacing`),
