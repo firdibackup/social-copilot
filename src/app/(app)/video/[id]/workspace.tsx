@@ -10,6 +10,16 @@ import type { VideoErrorCode, VideoJob, VideoProjectDetail } from '@/lib/video/o
 import { ALERT, FOCUS, PRIMARY, ProgressBar, SECONDARY } from './controls'
 import { VideoEditor } from './editor'
 
+export function BrokenProject() {
+  const t = useTranslations('video')
+  return (
+    <div className="mx-auto max-w-md space-y-4 p-6">
+      <p role="alert" className={ALERT}>{t('errors.project_broken')}</p>
+      <Link href="/video" className={SECONDARY}><ArrowLeft size={16} aria-hidden="true" />{t('editor.back')}</Link>
+    </div>
+  )
+}
+
 /** The editor, or how far the reel is while the worker still makes it: until then nothing here may save. */
 export function VideoWorkspace({ project: first, locale }: { project: VideoProjectDetail; locale: Locale }) {
   const [project, setProject] = useState(first)
@@ -57,7 +67,7 @@ function ReelProgress({ job: first, title, reload, skip }: { job: VideoJob; titl
       <div className="w-full max-w-md space-y-4">
         <Link href="/video" className={`inline-flex items-center gap-1.5 text-sm text-ink-muted hover:text-ink ${FOCUS}`}><ArrowLeft size={16} aria-hidden="true" />{t('editor.back')}</Link>
         <div>
-          <h1 className="text-xl font-semibold text-ink">{t(following ? 'reel.title' : 'reel.failed')}</h1>
+          <h1 className="text-xl font-semibold text-ink">{t(following ? 'reel.title' : error === 'cancelled' ? 'reel.cancelled' : 'reel.failed')}</h1>
           <p className="mt-1 text-sm break-words text-ink-muted">{title}</p>
         </div>
         {following ? (
@@ -71,7 +81,7 @@ function ReelProgress({ job: first, title, reload, skip }: { job: VideoJob; titl
           </>
         ) : (
           <>
-            <p role="alert" className={ALERT}>{t(`errors.${error}`)} {t('reel.refunded')}</p>
+            <p role="alert" className={ALERT}>{error !== 'cancelled' && `${t(`errors.${error}`)} `}{t('reel.refunded')}</p>
             <div className="flex flex-wrap gap-2">
               <button type="button" className={PRIMARY} onClick={retry}>{t('reel.retry')}</button>
               <button type="button" className={SECONDARY} onClick={skip}>{t('reel.empty')}</button>

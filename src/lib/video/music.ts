@@ -5,7 +5,7 @@ import { db, unwrap } from '../supabase'
 import { VideoError } from './error'
 import { createVideoAsset, videoMediaByIds } from './media'
 import library from './music-library.json'
-import type { MusicTrack, VideoMedia } from './options'
+import { musicTitle, type MusicTrack, type VideoMedia } from './options'
 import { MUSIC_FOLDER, signVideoPaths } from './storage'
 
 /**
@@ -28,7 +28,7 @@ async function musicAsset(scope: AccountScope, track: LibraryTrack): Promise<str
   const [known] = unwrap(await db().from('video_assets').select('id').eq('user_id', scope.userId).eq('account_id', scope.accountId)
     .eq('origin', 'music').eq('storage_path', storage_path).limit(1)) as { id: string }[]
   return known?.id ?? createVideoAsset(scope, {
-    kind: 'audio', origin: 'music', title: `${track.title} · ${track.creator}`, license: 'CC0 1.0', sourceUrl: track.source,
+    kind: 'audio', origin: 'music', title: musicTitle(track), license: 'CC0 1.0', sourceUrl: track.source,
     file: {
       kind: 'audio', storage_path, proxy_path: null, poster_path: null, duration_ms: track.durationMs, width: null, height: null,
       size_bytes: track.bytes, has_audio: true, waveform: track.waveform,

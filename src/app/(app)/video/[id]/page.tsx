@@ -9,7 +9,7 @@ import { isUuid } from '@/lib/params'
 import { requireVideo } from '@/lib/video/access'
 import { VideoError } from '@/lib/video/error'
 import { getVideoProject } from '@/lib/video/projects'
-import { VideoWorkspace } from './workspace'
+import { BrokenProject, VideoWorkspace } from './workspace'
 
 type Props = PageProps<'/video/[id]'>
 
@@ -30,8 +30,9 @@ async function Project({ params }: Pick<Props, 'params'>) {
   if (!isUuid(id)) notFound()
   const [locale, project] = await Promise.all([getLocale(), getVideoProject(scope, id).catch((error: unknown) => {
     if (error instanceof VideoError && error.code === 'project_missing') return null
+    if (error instanceof VideoError && error.code === 'project_broken') return 'broken' as const
     throw error
   })])
   if (!project) notFound()
-  return <IntlMessages namespaces={['common', 'video']}><VideoWorkspace project={project} locale={locale} /></IntlMessages>
+  return <IntlMessages namespaces={['common', 'video']}>{project === 'broken' ? <BrokenProject /> : <VideoWorkspace project={project} locale={locale} />}</IntlMessages>
 }

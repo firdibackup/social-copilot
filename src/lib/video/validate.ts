@@ -22,6 +22,8 @@ export const EASES: readonly Ease[] = ['linear', 'in', 'out', 'inOut', 'hold']
 export const CAPTION_PRESETS: readonly Captions['preset'][] = ['karaoke', 'box', 'pop', 'clean', 'bold']
 
 export const DOC_LIMITS = { clips: 60, overlays: 40, texts: 60, audio: 60, words: 1200, keyframes: 40, text: 500 } as const
+/** Far past what a video may last, so a document that runs over is seen (`docEndMs`) and refused, not cut to fit in silence. */
+const LENGTH_MAX_MS = 10 * VIDEO_MAX_MS
 /** Three frames: anything shorter can't be seen or grabbed. */
 export const MIN_ITEM_MS = 100
 export const SPEED = { min: 0.25, max: 4 } as const
@@ -118,11 +120,11 @@ function keyframe(value: unknown, path: string): Keyframe {
 }
 
 function timed(row: Fields, path: string) {
-  const startMs = ms(row.startMs, 0, VIDEO_MAX_MS - MIN_ITEM_MS, `${path}.startMs`)
+  const startMs = ms(row.startMs, 0, LENGTH_MAX_MS, `${path}.startMs`)
   return {
     id: itemId(row.id, `${path}.id`),
     startMs,
-    durationMs: ms(row.durationMs, MIN_ITEM_MS, VIDEO_MAX_MS - startMs, `${path}.durationMs`),
+    durationMs: ms(row.durationMs, MIN_ITEM_MS, LENGTH_MAX_MS, `${path}.durationMs`),
     transform: transform(row.transform, `${path}.transform`),
     keyframes: list(row.keyframes, DOC_LIMITS.keyframes, `${path}.keyframes`, keyframe).toSorted((a, b) => a.atMs - b.atMs),
     enter: oneOf(row.enter, ANIMS, `${path}.enter`),
@@ -139,7 +141,7 @@ function clip(value: unknown, path: string): Clip {
   return {
     id: itemId(row.id, `${path}.id`),
     media: media(row.media, `${path}.media`),
-    durationMs: ms(row.durationMs, MIN_ITEM_MS, VIDEO_MAX_MS, `${path}.durationMs`),
+    durationMs: ms(row.durationMs, MIN_ITEM_MS, LENGTH_MAX_MS, `${path}.durationMs`),
     fit: oneOf(row.fit, ['cover', 'contain', 'blur'], `${path}.fit`),
     focus: { x: number(focus.x, 0, 1, `${path}.focus.x`), y: number(focus.y, 0, 1, `${path}.focus.y`) },
     zoom: number(row.zoom, 0.1, 10, `${path}.zoom`),
@@ -225,8 +227,8 @@ function captions(value: unknown): Captions {
 function audio(value: unknown, path: string): AudioItem {
   const row = fields(value, path)
   const voice = row.voice == null ? null : fields(row.voice, `${path}.voice`)
-  const startMs = ms(row.startMs, 0, VIDEO_MAX_MS - MIN_ITEM_MS, `${path}.startMs`)
-  const durationMs = ms(row.durationMs, MIN_ITEM_MS, VIDEO_MAX_MS - startMs, `${path}.durationMs`)
+  const startMs = ms(row.startMs, 0, LENGTH_MAX_MS, `${path}.startMs`)
+  const durationMs = ms(row.durationMs, MIN_ITEM_MS, LENGTH_MAX_MS, `${path}.durationMs`)
   return {
     id: itemId(row.id, `${path}.id`),
     role: oneOf(row.role, ['voice', 'music', 'sfx'], `${path}.role`),

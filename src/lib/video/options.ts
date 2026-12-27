@@ -10,7 +10,7 @@ export type AssetKind = 'video' | 'audio' | 'image'
 /** Why something didn't work, as a key of messages/<bahasa>/video.json `errors`. */
 export const VIDEO_ERRORS = [
   'server', 'busy', 'connection', 'refused', 'quota', 'trial', 'storage', 'stopped', 'cancelled',
-  'project_missing', 'asset_missing', 'daily_limit', 'too_many_projects', 'reel_running', 'invalid_media', 'invalid_doc', 'empty_doc', 'too_short', 'conflict',
+  'project_missing', 'project_broken', 'asset_missing', 'daily_limit', 'too_many_projects', 'reel_running', 'invalid_media', 'invalid_doc', 'empty_doc', 'too_short', 'over_limit', 'conflict',
   'too_big', 'too_long', 'bad_file', 'rights_missing', 'bad_link', 'link_unsupported', 'source_blocked', 'source_failed', 'no_license',
   'trend_missing', 'trend_locked', 'script', 'voice', 'image', 'subtitle', 'no_speech', 'in_use',
   'not_rendered', 'already_published', 'post_locked', 'caption_long', 'time_invalid',
@@ -91,6 +91,8 @@ export interface VideoRender { url: string; coverUrl: string; durationMs: number
 
 /** A track of the CC0 library. `previewUrl` plays it for an hour. */
 export interface MusicTrack { id: string; title: string; creator: string; label: string; durationMs: number; previewUrl: string | null }
+/** The name its file goes by among the account's files. */
+export const musicTitle = (track: Pick<MusicTrack, 'title' | 'creator'>) => `${track.title} · ${track.creator}`
 
 export interface VideoProjectSummary {
   id: string

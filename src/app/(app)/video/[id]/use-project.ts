@@ -57,7 +57,7 @@ export function useProject(project: Pick<VideoProjectDetail, 'id' | 'doc' | 'rev
         } else {
           setSave({ state: 'error', error })
           // A document the server refuses stays refused until it is changed.
-          if (error !== 'invalid_doc' && error !== 'invalid_media') timer.current = setTimeout(() => window.dispatchEvent(new Event(RETRY)), RETRY_AFTER_MS)
+          if (error !== 'invalid_doc' && error !== 'invalid_media' && error !== 'over_limit') timer.current = setTimeout(() => window.dispatchEvent(new Event(RETRY)), RETRY_AFTER_MS)
         }
         return false
       } finally {

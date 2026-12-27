@@ -71,3 +71,17 @@ export const newAudio = (role: AudioItem['role'], assetId: string, startMs: numb
   id: newId(), role, assetId, startMs, durationMs, trimStartMs: 0, volume: role === 'music' ? 0.35 : 1,
   fadeInMs: 0, fadeOutMs: role === 'music' ? Math.min(800, durationMs) : 0, duck: role === 'music', voice: null, ...extra,
 })
+
+/** Where a song starts again: too short to hear as a pause, long enough that a hard cut doesn't click. */
+export const SONG_JOIN_MS = 150
+/** Below this a sound is no song: over and over it would only be noise. */
+const SONG_MIN_MS = 2000
+
+/** `first` played to `endMs`: it runs on in its file of `wholeMs`, starts again as often as it takes, and fades out at the end. */
+export function playToEnd(first: AudioItem, wholeMs: number, endMs: number, fadeOutMs: number): AudioItem[] {
+  const items = [{ ...first, durationMs: Math.min(endMs - first.startMs, Math.max(first.durationMs, wholeMs - first.trimStartMs)) }]
+  for (let at = first.startMs + items[0].durationMs; wholeMs >= SONG_MIN_MS && at <= endMs - 200; at += wholeMs) {
+    items.push({ ...first, id: newId(), startMs: at, trimStartMs: 0, durationMs: Math.min(wholeMs, endMs - at), fadeInMs: SONG_JOIN_MS })
+  }
+  return items.map((item, index) => ({ ...item, fadeOutMs: index < items.length - 1 ? SONG_JOIN_MS : Math.min(fadeOutMs, item.durationMs) }))
+}

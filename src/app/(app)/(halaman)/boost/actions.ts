@@ -14,7 +14,7 @@ import { getContentLanguage } from '@/lib/brand'
 import { requireVideo } from '@/lib/video/access'
 import { emptyDoc } from '@/lib/video/defaults'
 import { VideoError } from '@/lib/video/error'
-import { enqueueVideoJob } from '@/lib/video/jobs'
+import { enqueueVideoJob, openReelProject } from '@/lib/video/jobs'
 import { isVoice, VOICES } from '@/lib/video/options'
 import { createVideoProject, deleteVideoProject } from '@/lib/video/projects'
 import type { ReelPayload } from '@/lib/video/reel'
@@ -57,16 +57,23 @@ export async function startTrendReelAction(trendId: unknown, voice: unknown = VO
     const [trend, period, user] = await Promise.all([getTrendIdea(trendId), currentPeriod(scope.userId), currentUser()])
     if (!trend) return { error: t('errors.missing') }
     if (!period && !(user && isAdmin(user)) && !(await isFreeTrendIdea(trendId))) return { error: t('errors.locked') }
+    const open = await openReelProject(scope, trendId)
+    if (open) return { href: `/video/${open}` }
     await assertReelAffordable(scope.userId)
     const language = await getContentLanguage(scope.userId, scope.accountId, resolveLocale(await getLocale()))
     const projectId = await createVideoProject(scope, {
       title: trend.title, doc: emptyDoc(), source: { trendId, title: trend.title, url: trend.url, source: trend.source },
     })
     const payload: ReelPayload = { trendId, language, voice, music: music !== false }
-    await enqueueVideoJob(scope, { kind: 'reel', projectId, payload }).catch(async (error: unknown) => {
+    try {
+      await enqueueVideoJob(scope, { kind: 'reel', projectId, payload })
+    } catch (error) {
       await deleteVideoProject(scope, projectId)
+      // Another tab was first by a blink; the database lets only one through.
+      const theirs = await openReelProject(scope, trendId)
+      if (theirs) return { href: `/video/${theirs}` }
       throw error
-    })
+    }
     await markTrendUsed(scope.userId, scope.accountId, trend.id)
     return { href: `/video/${projectId}` }
   } catch (error) {

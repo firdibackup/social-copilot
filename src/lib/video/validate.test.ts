@@ -28,7 +28,7 @@ describe('parseVideoDoc', () => {
     expect(read).not.toHaveProperty('secret')
     expect(read.clips[0]).not.toHaveProperty('script')
     expect(read.clips[0].zoom).toBeLessThanOrEqual(10)
-    expect(read.clips[0].durationMs).toBeLessThanOrEqual(90_000)
+    expect(read.clips[0].durationMs).toBeLessThanOrEqual(900_000)
   })
 
   it.each([

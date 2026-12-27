@@ -9,6 +9,7 @@ import { schedulePost } from '../posts'
 import { hasStorageRoom } from '../storage-quota'
 import { db } from '../supabase'
 import { text, uuid } from './api'
+import { VIDEO_MAX_MS } from './doc'
 import { parseLink } from './download'
 import { VideoError } from './error'
 import { hitCredit } from './fetch-hit'
@@ -21,7 +22,7 @@ import { IMAGE_PROMPT_MAX, isVoice, MIN_RENDER_MS, REEL_UNITS, VOICE_TEXT_MAX, t
 import { loadVideoProject } from './projects'
 import { saveReelPost } from './reel-post'
 import { repairSpoken } from './spoken'
-import { docDurationMs } from './timeline'
+import { docEndMs } from './timeline'
 
 /** What the browser asks for, checked, then handed to the queue. The routes under /api/video call these. */
 
@@ -119,9 +120,10 @@ export async function requestVoice(scope: AccountScope, body: Record<string, unk
 }
 
 export async function requestRender(scope: AccountScope, projectId: string, body: Record<string, unknown>): Promise<string> {
-  const durationMs = docDurationMs((await loadVideoProject(scope, projectId)).doc)
+  const durationMs = docEndMs((await loadVideoProject(scope, projectId)).doc)
   if (!durationMs) throw new VideoError('empty_doc')
   if (durationMs < MIN_RENDER_MS) throw new VideoError('too_short')
+  if (durationMs > VIDEO_MAX_MS) throw new VideoError('over_limit')
   return enqueueVideoJob(scope, { kind: 'render', projectId, payload: { coverAtMs: whole(body.coverAtMs, 0, durationMs) } })
 }
 

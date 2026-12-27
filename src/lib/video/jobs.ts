@@ -61,8 +61,16 @@ export async function projectJobs(userId: string, projectIds: readonly string[])
   return [...newest.values()].map(toVideoJob)
 }
 
+/** Starts a failed or cancelled job again; its credits are held anew when it runs. */
 export async function retryVideoJob(userId: string, id: string): Promise<void> {
-  answered(await db().rpc('retry_video_job', { p_user_id: userId, p_id: id }))
+  if (answered(await db().rpc('retry_video_job', { p_user_id: userId, p_id: id })) === 'busy') throw new VideoError('reel_running')
+}
+
+/** The project whose Reels of this story waits or runs: a second press, in this tab or another, opens it instead of paying twice. */
+export async function openReelProject({ userId, accountId }: AccountScope, trendId: string): Promise<string | null> {
+  const rows = unwrap(await db().from('video_jobs').select('project_id').eq('user_id', userId).eq('account_id', accountId).eq('kind', 'reel')
+    .in('status', ['pending', 'running']).eq('payload->>trendId', trendId).limit(1)) as { project_id: string | null }[]
+  return rows[0]?.project_id ?? null
 }
 
 export async function cancelVideoJob(userId: string, id: string): Promise<boolean> {
