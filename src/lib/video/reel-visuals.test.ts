@@ -153,6 +153,15 @@ describe('findReelVisuals', () => {
     expect(await shown(3, [one(1), one(2), one(3)], true, 4000, { review: () => [row(2, { cocok: 4 })] })).toEqual(['g1', 'g2', 'g3'])
   })
 
+  it('takes out a drawing that still shows money or a named product after the last look', async () => {
+    const plan = (wanted: number[], round: number) => wanted.map((no) => ({ no, subject: SUBJECTS[no + round * 3], kind: SUBJECTS[no + round * 3], picture: 'On a table.' }))
+    const review = () => [1, 2, 3].map((no) => ({ no, isi: `gambar ${no}`, cocok: 9, sama: [], cacat: '', terlarang: 'merek' }))
+    // Only what was drawn: a real photo may show the product.
+    expect(await shown(3, [one(1), empty, one(3)], false, 4000, { plan, review })).toEqual(['g1', 'kartu', 'g3'])
+    expect(await shown(4, [one(2), one(3), empty, one(5)], false, 4000, { plan, review, photo: thumb.bytes })).toEqual(['g1', 'g2', 'Berita Uji', 'g4'])
+    await expect(shown(4, [one(1), empty, empty, one(4)], false, 4000, { plan, review: () => [...review(), { ...review()[0], no: 4 }] })).rejects.toMatchObject({ code: 'no_pictures' })
+  })
+
   it('gives the place back to the old picture when the new one shows the sentence no better', async () => {
     const plan = (wanted: number[], round: number) => wanted.map((no) => ({ no, subject: SUBJECTS[no + round * 3], kind: SUBJECTS[no + round * 3], picture: 'On a table.' }))
     const fits = (...rounds: number[]) => ({ plan, review: (round: number) => [{ no: 2, isi: 'roti', cocok: rounds[round], sama: [], cacat: '' }] })

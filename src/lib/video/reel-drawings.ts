@@ -8,10 +8,14 @@ import { ANGLES, DISTANCES, FIT_MIN, type Drawing, type ReviewShot } from './ree
 const ALIKE = [
   ['ship', 'ferry', 'boat', 'vessel', 'liner', 'harbor', 'harbour', 'port'], ['calendar', 'planner', 'agenda', 'diary'], ['phone', 'smartphone', 'cellphone', 'mobile'],
   ['cup', 'mug', 'latte', 'coffee'], ['car', 'vehicle', 'sedan', 'suv'], ['building', 'office', 'tower', 'skyscraper'], ['house', 'homestay', 'guesthouse', 'home'], ['money', 'cash', 'banknote', 'rupiah'],
+  ['bag', 'handbag', 'purse', 'tote', 'backpack'], ['motorcycle', 'motorbike', 'scooter'], ['charger', 'powerbank', 'battery'], ['shoe', 'sneaker', 'trainer'], ['laptop', 'computer'],
   ['passenger', 'traveler', 'traveller', 'tourist', 'visitor', 'crowd', 'people', 'queue', 'family'],
 ]
 /** Views an image model likes to add that place an Indonesian story abroad. */
 const ABROAD = /\b(?:(?:mount |mt\.? )?fuji|eiffel|big ben|statue of liberty|taj mahal|colosseum|golden gate|great wall|matterhorn|times square|cherry blossoms?|sakura|snowy?|snow-capped)\b/gi
+
+/** What a drawing would make look real and isn't: money, and the emblem of a state. */
+const FORGED = /\b(?:bank ?notes?|rupiah|cash(?! register)|currency|money|coins?(?! purse)|dollar bills?|garuda|coat of arms|emblems?|insignia|flags?)\b/gi
 
 const words = (text: string) => text.toLowerCase().split(/[^\p{L}]+/u).filter(Boolean).map((word) => (word.length > 3 ? word.replace(/s$/, '') : word))
 /** The noun a phrase is about: "paper trumpet on a wooden table" is about a trumpet. */
@@ -24,6 +28,14 @@ const kinds = ({ kind }: Pick<Drawing, 'kind'>) => {
 export const sameThing = (one: Pick<Drawing, 'kind' | 'subject'>, other: Pick<Drawing, 'kind' | 'subject'>): boolean =>
   kinds(one).some((noun) => kinds(other).includes(noun) || head(other.subject) === noun) || kinds(other).includes(head(one.subject))
 
+interface Product { name: string; kind: string }
+/** A product the story names is never drawn, also not without its logo: the drawing would show another one (CEO, 27 Dec 2026). */
+const showsProduct = (drawing: Pick<Drawing, 'kind' | 'subject' | 'picture'>, { name, kind }: Product): boolean =>
+  sameThing(drawing, { kind, subject: kind }) || (name.length > 2 && `${drawing.subject} ${drawing.picture}`.includes(name))
+
+/** Why this may not be drawn, whatever the AI says. */
+export const forgedIn = ({ subject, picture }: Pick<Drawing, 'subject' | 'picture'>): string[] => [...new Set(`${subject} ${picture}`.toLowerCase().match(FORGED) ?? [])]
+
 export type Drawings = Map<number, Drawing>
 
 /** The drawings in the answer that may be made, and why the others may not. `made` holds what the reel already has. */
@@ -32,6 +44,7 @@ export function readDrawings(content: string, wanted: readonly number[], made: D
   if (!answer) throw new AiOutputError(snippetOf(content))
   const rows: unknown[] = Array.isArray(answer.adegan) ? answer.adegan : []
   const text = (value: unknown, max: number) => String(value ?? '').replace(/\s+/g, ' ').trim().slice(0, max)
+  const products = (Array.isArray(answer.produk) ? answer.produk : []).map((one: { nama?: unknown; jenis?: unknown } | null): Product => ({ name: text(one?.nama, 60), kind: text(one?.jenis, 40) })).filter(({ kind }) => kind)
   const plans: Drawings = new Map()
   const issues: string[] = []
   for (const scene of wanted) {
@@ -45,7 +58,11 @@ export function readDrawings(content: string, wanted: readonly number[], made: D
     }
     const abroad = (`${subject} ${picture}`.match(ABROAD) ?? []).filter((name) => !about.toLowerCase().includes(name.toLowerCase()))
     const twin = [...made, ...plans].find(([, other]) => sameThing({ kind, subject }, other))
-    if (abroad.length) issues.push(`Adegan ${scene + 1}: ${abroad.join(', ')} bukan dari tempat berita ini.`)
+    const forged = forgedIn({ subject, picture })
+    const product = products.find((one) => showsProduct({ kind, subject, picture }, one))
+    if (forged.length) issues.push(`Adegan ${scene + 1}: ${forged.join(', ')} tidak boleh digambar. Pilih benda lain.`)
+    else if (product) issues.push(`Adegan ${scene + 1}: ${product.name || product.kind} barang bermerek, tidak boleh digambar. Pilih benda lain dari kalimatnya, bukan ${product.kind}.`)
+    else if (abroad.length) issues.push(`Adegan ${scene + 1}: ${abroad.join(', ')} bukan dari tempat berita ini.`)
     else if (twin) issues.push(`Adegan ${scene + 1}: "${subject}" sama bendanya dengan "${twin[1].subject}" di adegan ${twin[0] + 1}. Pilih benda lain.`)
     else plans.set(scene, { subject, kind, picture, ...framing(scene, row, new Map([...made, ...plans])) })
   }
@@ -64,7 +81,8 @@ export function framing(scene: number, wish: { distance?: unknown; angle?: unkno
   return free.find(({ distance }) => !near.includes(distance)) ?? free[0] ?? all[0]
 }
 
-export interface Review { sees: string; fit: number; same: number[]; flaw: string }
+/** `banned`: money, a state emblem or a named product, which no drawing may show. */
+export interface Review { sees: string; fit: number; same: number[]; flaw: string; banned: string }
 
 export function parseReelReview(content: string, count: number): (Review | null)[] {
   const answer = readJson(content)
@@ -76,6 +94,7 @@ export function parseReelReview(content: string, count: number): (Review | null)
     const fit = Number(row.cocok)
     return {
       sees: String(row.isi ?? '').slice(0, 80), fit: Number.isFinite(fit) ? fit : 10, flaw: String(row.cacat ?? '').trim().slice(0, 80),
+      banned: String(row.terlarang ?? '').trim().slice(0, 20),
       same: (Array.isArray(row.sama) ? row.sama : []).map((no) => Number(no) - 1).filter((other) => Number.isInteger(other) && other >= 0 && other < count && other !== index),
     }
   })
@@ -89,7 +108,8 @@ export function reviewFaults(reviews: readonly (Review | null)[], shots: readonl
   const faults = new Map<number, string>()
   for (const [index, review] of reviews.entries()) {
     if (!review || shots[index].by === 'news') continue
-    if (review.flaw) faults.set(index, `cacat: ${review.flaw}`)
+    if (review.banned && shots[index].by === 'ai') faults.set(index, `terlarang: menampilkan ${review.banned}`)
+    else if (review.flaw) faults.set(index, `cacat: ${review.flaw}`)
     else if (review.fit < FIT_MIN) faults.set(index, `cocok ${review.fit}: ${review.sees}`)
   }
   const rank = (index: number) => ({ news: 200, found: 100, ai: 0 })[shots[index].by] + (reviews[index]?.fit ?? 0)
@@ -104,4 +124,4 @@ export function reviewFaults(reviews: readonly (Review | null)[], shots: readonl
 }
 
 /** How good a picture is in its place, to tell a new one from the one it replaced: a flaw is worst, then one that repeats another. */
-export const reviewScore = ({ fit, flaw }: Review, fault: string | undefined): number => (flaw ? 0 : fault && fit >= FIT_MIN ? 3 : fit)
+export const reviewScore = ({ fit, flaw, banned }: Review, fault: string | undefined): number => (flaw || (fault && banned) ? 0 : fault && fit >= FIT_MIN ? 3 : fit)

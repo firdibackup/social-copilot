@@ -20,7 +20,7 @@ import { searchMedia } from './media-search'
 import type { MediaHit, ReelScene } from './options'
 import { prepareFile } from './prepare'
 import { behindWords, cardScenes, cardsMax, fillSpeed, nextFill, showAgain, TWO_SHOTS_MS, type ReelVisual, type SceneVisuals } from './reel-doc'
-import { framing, parseReelReview, readDrawings, reviewFaults, reviewScore, type Drawings } from './reel-drawings'
+import { forgedIn, framing, parseReelReview, readDrawings, reviewFaults, reviewScore, type Drawings } from './reel-drawings'
 import { buildReelDrawMessages, buildReelPickMessages, buildReelReviewMessages, drawingPrompt, FIT_MIN, type Drawing, type PickCandidate, type ReviewShot } from './reel-prompt'
 import type { VideoDoc } from './doc'
 import { hasQr } from './qr'
@@ -265,7 +265,8 @@ async function planDrawings({ scope, signal, job }: Pick<JobContext, 'scope' | '
   if (!answered) {
     for (const scene of wanted) {
       const { onScreen, voice, scene: idea } = scenes[scene]
-      plans.set(scene, { subject: onScreen || voice, kind: `scene ${scene}`, picture: idea || voice, ...framing(scene, {}, new Map([...made, ...plans])) })
+      const plan = { subject: onScreen || voice, kind: `scene ${scene}`, picture: idea || voice }
+      if (!forgedIn(plan).length) plans.set(scene, { ...plan, ...framing(scene, {}, new Map([...made, ...plans])) })
     }
   }
   return plans
@@ -424,7 +425,8 @@ export async function findReelVisuals(
    * Looks at the row as a viewer would and draws anew what is off. The next look compares: a new picture that shows its
    * sentence no better than the one it replaced gives the place back. A drawing that fails leaves the picture that was there.
    */
-  const lastLook = async () => {
+  const lastLook = async (): Promise<Set<string>> => {
+    const banned = new Set<string>()
     const scores = new Map<string, number>()
     const before = new Map<string, ReelVisual>()
     for (let round = 1; round <= REVIEWS; round++) {
@@ -435,6 +437,7 @@ export async function findReelVisuals(
         if (!review) return
         sees.set(shots[index].assetId, review.sees)
         scores.set(shots[index].assetId, reviewScore(review, faults.get(index)))
+        if (review.banned && shots[index].by === 'ai') banned.add(shots[index].assetId)
       })
       const wrong = [...faults.keys()].map((index) => shots[index])
       let changed = false
@@ -446,7 +449,7 @@ export async function findReelVisuals(
         const old = before.get(assetId)
         if (old && (scores.get(old.assetId) ?? 0) >= (scores.get(assetId) ?? 0)) swap(scene, assetId, old)
       }
-      if (!wrong.length || round === REVIEWS) return
+      if (!wrong.length || round === REVIEWS) return banned
       // One of two pictures in a long scene can simply go, unless the sentence names both.
       const spare = wrong.filter(({ scene, at }) => visuals[scene].length > 1 && !picks.things[scene] && !wrong.some((other) => other.scene === scene && other.at < at))
       for (const { scene, at } of spare) visuals[scene] = visuals[scene].filter((_, index) => index !== at)
@@ -466,8 +469,9 @@ export async function findReelVisuals(
         await context.check()
       }
       changed ||= spare.length > 0
-      if (!changed) return
+      if (!changed) return banned
     }
+    return banned
   }
 
   const empty = open.filter((scene) => !visuals[scene].length)
@@ -529,10 +533,25 @@ export async function findReelVisuals(
     await context.check()
   }
   // Without enough pictures it would be a reel of text cards: better none, and the credits back.
-  const cardCount = blurred.filter(Boolean).length
-  const inARow = blurred.some((card, scene) => card && blurred[scene + 1])
-  if (cardCount > cardsMax(sensitive) || (!sensitive && inARow)) throw new VideoError('no_pictures', `${cardCount} kartu dari ${scenes.length} adegan${inARow ? ', berurutan' : ''}`)
-  if (mayDraw) await lastLook()
+  const refuseCards = () => {
+    const cardCount = blurred.filter(Boolean).length
+    const inARow = blurred.some((card, scene) => card && blurred[scene + 1])
+    if (cardCount > cardsMax(sensitive) || (!sensitive && inARow)) throw new VideoError('no_pictures', `${cardCount} kartu dari ${scenes.length} adegan${inARow ? ', berurutan' : ''}`)
+  }
+  refuseCards()
+  if (mayDraw) {
+    // Still money, an emblem or a named product after the last try: the story's own photo, else words on a card.
+    const banned = await lastLook()
+    for (const scene of open) {
+      if (!visuals[scene].some(({ assetId }) => banned.has(assetId))) continue
+      visuals[scene] = visuals[scene].filter(({ assetId }) => !banned.has(assetId))
+      if (visuals[scene].length) continue
+      const instead = own && showAgain(visuals, scene, own)
+      if (instead) visuals[scene].push(instead)
+      else blurred[scene] = true
+    }
+    refuseCards()
+  }
   for (const [scene, card] of blurred.entries()) {
     if (!card) continue
     const behind = behindWords(visuals, scene, spansMs[scene] + 500) ?? (photo && await file(0).then((made) => made && showAgain(visuals, scene, made)))

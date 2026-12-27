@@ -29,6 +29,23 @@ describe('the drawings of a reel', () => {
     expect(readDrawings(answer({ no: 1, subject: 'mountain', kind: 'mountain', picture: 'Mount Fuji.' }), [0], new Map(), 'Wisata Mount Fuji ditutup').issues).toEqual([])
   })
 
+  it('never draws money, a state emblem or a product the story names, also not as another word for it', () => {
+    const rows = [
+      { no: 1, subject: 'wallet', kind: 'wallet', picture: 'An open wallet full of rupiah banknotes.' },
+      { no: 2, subject: 'office wall', kind: 'wall', picture: 'A wall with a golden Garuda coat of arms.' },
+      { no: 3, subject: 'white electric suv', kind: 'suv', picture: 'A car on a wet road.' },
+      { no: 4, subject: 'garage', kind: 'garage', picture: 'A BYD Seal parked inside.' },
+      { no: 5, subject: 'charging plug', kind: 'plug', picture: 'A plug on a garage wall.' },
+      { no: 6, subject: 'cash register', kind: 'register', picture: 'A register on a counter.' },
+    ]
+    const { plans, issues } = readDrawings(JSON.stringify({ produk: [{ nama: 'BYD Seal', jenis: 'car' }], adegan: rows }), [0, 1, 2, 3, 4, 5], new Map(), 'BYD Seal')
+    expect([...plans.keys()]).toEqual([4, 5])
+    expect(issues).toEqual([
+      'Adegan 1: rupiah, banknotes tidak boleh digambar. Pilih benda lain.', 'Adegan 2: garuda, coat of arms tidak boleh digambar. Pilih benda lain.',
+      ...[3, 4].map((no) => `Adegan ${no}: BYD Seal barang bermerek, tidak boleh digambar. Pilih benda lain dari kalimatnya, bukan car.`),
+    ])
+  })
+
   it('gives no two drawings the same distance and angle, and neighbours another distance', () => {
     const made: Drawings = new Map()
     for (let scene = 0; scene < 9; scene++) made.set(scene, { subject: '', kind: '', picture: '', ...framing(scene, { distance: 'close', angle: 'top' }, made) })
