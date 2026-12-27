@@ -21,6 +21,7 @@ import { createVideoAsset, loadVideoAssets, type NewVideoAsset } from './media'
 import { providerFile, providerReady } from './media-search'
 import { IMAGE_PROMPT_MAX, isVoice, MIN_RENDER_MS, REEL_UNITS, VOICE_TEXT_MAX, type MediaHit } from './options'
 import { loadVideoProject } from './projects'
+import { videoLabels } from './reel-labels'
 import { saveReelPost } from './reel-post'
 import { mayPublishReels } from './reel-publish'
 import { repairSpoken } from './spoken'
@@ -61,7 +62,7 @@ export async function requestImport(scope: AccountScope, body: Record<string, un
   let payload: ImportPayload
   if (body.hit !== undefined) {
     const hit = parseHit(body.hit)
-    asset = { kind: hit.kind, origin: hit.provider, title: hit.title, license: hit.license, credit: hitCredit(hit), sourceUrl: hit.pageUrl }
+    asset = { kind: hit.kind, origin: hit.provider, title: hit.title, license: hit.license, credit: hitCredit(hit, locale), sourceUrl: hit.pageUrl }
     payload = { hit }
   } else {
     if (body.rights !== true) throw new VideoError('rights_missing')
@@ -92,13 +93,13 @@ export async function imagePrice(userId: string): Promise<{ cost: number; left: 
   return { cost: catalog.rates.image, left: remaining, trial: false }
 }
 
-export async function requestImage(scope: AccountScope, body: Record<string, unknown>): Promise<{ id: string; jobId: string }> {
+export async function requestImage(scope: AccountScope, body: Record<string, unknown>, locale: Locale): Promise<{ id: string; jobId: string }> {
   const prompt = text(body.prompt, IMAGE_PROMPT_MAX)
   if (prompt.length < 3 || !isRatio(body.ratio)) throw new VideoError('image', 'permintaan')
   const price = await imagePrice(scope.userId)
   if (price.left < price.cost) throw new VideoError(price.trial ? 'trial' : 'quota')
   const payload: ImagePayload = { prompt, ratio: body.ratio, cost: price.trial ? 1 : price.cost }
-  return enqueueForAsset(scope, 'image', { kind: 'image', origin: 'ai', title: prompt.slice(0, 80), credit: 'Ilustrasi AI' }, payload)
+  return enqueueForAsset(scope, 'image', { kind: 'image', origin: 'ai', title: prompt.slice(0, 80), credit: videoLabels(locale).illustrationAi }, payload)
 }
 
 /** Subtitles for what is said in `startMs`..`endMs` of one of the owner's files. */

@@ -25,7 +25,7 @@ vi.mock('../boost-job', () => ({ loadBoostSource: async () => ({ story: { url: '
 vi.mock('./jobs', () => ({ updateVideoJob: vi.fn() }))
 vi.mock('./reel-script', () => ({ writeReelScript: vi.fn() }))
 vi.mock('./voice', () => ({ speak: vi.fn() }))
-vi.mock('./reel-visuals', () => ({ findReelVisuals: vi.fn() }))
+vi.mock('./reel-visuals', () => ({ showWhole: (doc: unknown) => doc, findReelVisuals: vi.fn() }))
 vi.mock('./reel-doc', () => ({ buildReelDoc: () => emptyDoc(), sceneSpans: () => [] }))
 vi.mock('./music', () => ({ reelMusic: async () => null }))
 

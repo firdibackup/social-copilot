@@ -8,6 +8,7 @@ import { VideoError } from './error'
 import { fetchHit, hitCredit } from './fetch-hit'
 import { ffmpegPath, run } from './ffmpeg'
 import { UPLOAD_LIMITS, type AssetKind } from './options'
+import { sourceLabel } from './reel-labels'
 
 /**
  * The one door for a link the owner pasted. A page of a known video site goes through yt-dlp, a separate program that
@@ -43,7 +44,6 @@ const UNSUPPORTED = /unsupported url|no suitable extractor|no video|not a video|
 
 const text = (value: unknown, max: number) => typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, max) : ''
 
-const sourceCredit = (author: string, locale: Locale) => `${locale === 'en' ? 'Source' : 'Sumber'}: ${author}`
 
 async function fromSite(url: URL, dir: string, startMs: number, locale: Locale, signal: AbortSignal): Promise<LinkFile> {
   const start = Math.max(0, Math.round(startMs / 1000))
@@ -71,7 +71,7 @@ async function fromSite(url: URL, dir: string, startMs: number, locale: Locale, 
   try { facts = JSON.parse(answer.toString().trim().split('\n').at(-1) ?? '{}') as Record<string, unknown> } catch { /* the file is what counts */ }
   return {
     path, kind: 'video', title: text(facts.title, 200), license: text(facts.license, 200), pageUrl: text(facts.webpage_url, 2000) || url.toString(), startMs: 0,
-    credit: sourceCredit(text(facts.uploader, 80) || url.hostname.replace(/^www\./, ''), locale),
+    credit: sourceLabel(text(facts.uploader, 80) || url.hostname.replace(/^www\./, ''), locale),
   }
 }
 
@@ -86,23 +86,23 @@ export function parseLink(value: string): URL {
 }
 
 /** Wikimedia turns down a plain download, but its API says where the file is, who made it and what may be done with it. */
-async function fromCommons(url: URL, dir: string, startMs: number, signal: AbortSignal): Promise<LinkFile> {
+async function fromCommons(url: URL, dir: string, startMs: number, locale: Locale, signal: AbortSignal): Promise<LinkFile> {
   const title = commonsTitle(url)
   if (!title) throw new VideoError('link_unsupported')
   const file = await findCommonsFile(title, UPLOAD_LIMITS.video.bytes, signal).catch((error: unknown) => {
     throw error instanceof CommonsBusy ? new VideoError('source_failed', 'Commons sibuk') : error
   })
   if (!file) throw new VideoError('link_unsupported')
-  if (file === 'limited') throw new VideoError('license_limits')
+  if (file === 'limited' || file === 'sharealike') throw new VideoError(file === 'limited' ? 'license_limits' : 'license_sharealike')
   const path = await fetchHit({ provider: 'commons', kind: file.kind, fileUrl: file.fileUrl }, dir, signal, 'link')
-  return { path, kind: file.kind, title: file.title.slice(0, 200), license: file.license, credit: hitCredit(file), pageUrl: file.pageUrl, startMs }
+  return { path, kind: file.kind, title: file.title.slice(0, 200), license: file.license, credit: hitCredit(file, locale), pageUrl: file.pageUrl, startMs }
 }
 
 /** `locale`: the language the credit is written in. */
 export async function downloadLink(value: string, dir: string, startMs: number, locale: Locale, signal: AbortSignal): Promise<LinkFile> {
   const url = parseLink(value)
   if (isVideoSite(url.hostname)) return fromSite(url, dir, startMs, locale, signal)
-  if (isCommonsHost(url.hostname)) return fromCommons(url, dir, startMs, signal)
+  if (isCommonsHost(url.hostname)) return fromCommons(url, dir, startMs, locale, signal)
   const path = join(dir, 'link')
   const { contentType } = await downloadPublic(url.toString(), path, UPLOAD_LIMITS.video.bytes, signal).catch((error: unknown) => {
     signal.throwIfAborted()
@@ -112,5 +112,5 @@ export async function downloadLink(value: string, dir: string, startMs: number, 
   // A page, not a file.
   if (/^text\/|html|json|xml/i.test(contentType)) throw new VideoError('link_unsupported')
   const name = decodeURIComponent(url.pathname.split('/').at(-1) ?? '').replace(/\.[a-z0-9]{2,4}$/i, '')
-  return { path, kind: 'video', title: name.slice(0, 200), license: '', credit: sourceCredit(url.hostname.replace(/^www\./, ''), locale), pageUrl: url.toString(), startMs }
+  return { path, kind: 'video', title: name.slice(0, 200), license: '', credit: sourceLabel(url.hostname.replace(/^www\./, ''), locale), pageUrl: url.toString(), startMs }
 }

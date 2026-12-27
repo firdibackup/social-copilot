@@ -17,7 +17,7 @@ import { REEL_UNITS, VOICES, type VoiceName } from './options'
 import { buildReelDoc, sceneSpans } from './reel-doc'
 import { reelSourceLabel } from './reel-prompt'
 import { writeReelScript } from './reel-script'
-import { findReelVisuals } from './reel-visuals'
+import { findReelVisuals, showWhole } from './reel-visuals'
 import { docAssetIds } from './timeline'
 import { parseVideoDoc } from './validate'
 import { speak, type SpokenLine } from './voice'
@@ -58,14 +58,14 @@ export async function makeReel(context: JobContext, { trendId, language, voice, 
       }) : null
     const spans = sceneSpans(spoken.map((line) => ({ voice: line })))
     const visuals = await findReelVisuals(context, story, script, spans, photo && { bytes: photo, label: source.photo!.label, pageUrl: story.url },
-      (done) => report('visuals', 40 + done * 53))
+      (done) => report('visuals', 40 + done * 53), language)
     report('assembling', 95)
     // A sad story gets no music.
     const track = music && !script.sensitive && job.project_id ? await reelMusic(scope, job.project_id) : null
-    const doc = parseVideoDoc(buildReelDoc(
+    const doc = parseVideoDoc(showWhole(buildReelDoc(
       script.scenes.map((scene, index) => ({ scene, voice: spoken[index], visuals: visuals[index] })),
       { voiceName: voice, ratePct: RATE_PCT, calm: script.sensitive, source: reelSourceLabel(story, language), music: track },
-    ))
+    ), visuals))
     const credits = [...new Set(doc.clips.filter((item) => item.credit && item.sourceUrl && item.sourceUrl !== story.url).map((item) => `${item.credit} ${item.sourceUrl}`))].join('\n')
     const caption = credits ? `${clip(script.caption, TEMPLATE_CAPTION_MAX - Math.min(credits.length, 1000) - 2)}\n\n${credits.slice(0, 1000)}` : script.caption
     await check()

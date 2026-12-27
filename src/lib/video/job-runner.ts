@@ -17,7 +17,7 @@ import { downloadLink, LINK_CLIP_MS } from './download'
 import { renderVideo, transcribe, TranscribeError } from './engine/server'
 import { answered, VideoError } from './error'
 import { videoErrorCode } from './error-code'
-import { fetchHit, hitCredit } from './fetch-hit'
+import { fetchHit } from './fetch-hit'
 import { cutSound, ffmpegPath, ffprobePath } from './ffmpeg'
 import { heavy } from './heavy'
 import { editorImagePrompt, IMAGE_SIZES } from './image-prompt'
@@ -91,7 +91,6 @@ async function runImport(context: JobContext): Promise<unknown> {
   if (hit) {
     source = await fetchHit(hit, dir, signal)
     wanted = hit.kind
-    facts = { credit: hitCredit(hit) }
   } else if (link) {
     const found = await downloadLink(link.url, dir, link.startMs, link.locale ?? 'id', signal)
     source = found.path

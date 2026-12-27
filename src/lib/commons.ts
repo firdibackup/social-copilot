@@ -167,8 +167,8 @@ export function commonsTitle(url: URL): string | null {
 /** One file of Commons, whatever its size or length: the owner chose it. */
 export interface CommonsFile { kind: 'image' | 'video'; title: string; author: string; license: string; pageUrl: string; fileUrl: string }
 
-/** The file in an answer about one title. `limited`: its licence asks for more than a credit. Null: there is none, or it is neither a picture nor a video. */
-export function readCommonsFile(body: unknown, maxBytes: number): CommonsFile | 'limited' | null {
+/** The file in an answer about one title. `limited`: its licence asks for more than a credit, `sharealike`: that the result is shared the same way. Null: there is none, or it is neither a picture nor a video. */
+export function readCommonsFile(body: unknown, maxBytes: number): CommonsFile | 'limited' | 'sharealike' | null {
   const pages = (body as { query?: { pages?: unknown } } | null)?.query?.pages
   const page = Array.isArray(pages) ? pages[0] as VideoPage | undefined : undefined
   const info = page?.videoinfo?.[0]
@@ -179,7 +179,7 @@ export function readCommonsFile(body: unknown, maxBytes: number): CommonsFile | 
     return typeof value === 'string' ? plain(value) : ''
   }
   const license = field('LicenseShortName')
-  if (!FREE.test(license) || RESTRICTED.test(field('Restrictions'))) return 'limited'
+  if (!FREE.test(license) || RESTRICTED.test(field('Restrictions'))) return /\bsa\b/i.test(license) ? 'sharealike' : 'limited'
   const side = (file: { width?: number; height?: number }) => Math.min(file.width ?? 0, file.height ?? 0)
   // The sharpest copy up to 1080p that isn't too big to take; Commons says how many bits a second each one has.
   const copies = (info.derivatives ?? []).filter((file) => file.src && /^video\/webm/.test(file.type ?? '') && side(file) <= 1080

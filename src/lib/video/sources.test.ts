@@ -58,7 +58,8 @@ describe('a pasted Commons link', () => {
     expect(file(video({ mime: 'image/jpeg', derivatives: undefined, duration: undefined }))).toMatchObject({ kind: 'image', fileUrl: 'https://upload.wikimedia.org/a.jpg' })
   })
   it('keeps the licence rule of the search, and tells it apart from a file that is not there', () => {
-    expect(file(video({ mime: 'video/webm' }, { LicenseShortName: 'CC BY-SA 4.0' }))).toBe('limited')
+    expect(file(video({ mime: 'video/webm' }, { LicenseShortName: 'CC BY-SA 4.0' }))).toBe('sharealike')
+    expect(file(video({ mime: 'video/webm' }, { LicenseShortName: 'GFDL' }))).toBe('limited')
     expect(file(video({ mime: 'video/webm' }, { Restrictions: 'personality' }))).toBe('limited')
     expect(file({ title: 'File:Tidak ada.webm', missing: true })).toBeNull()
     expect(file(video({ mime: 'application/pdf' }))).toBeNull()

@@ -3,6 +3,7 @@ import type { BoostStory } from '../boost-script'
 import { writerCompletion } from '../content-ai'
 import { textHeight } from './defaults'
 import { behindWords, buildReelDoc, cardScenes, fillSpeed, nextFill, withoutSource, withoutTitle, type ReelPart, type ReelVisual } from './reel-doc'
+import { reelSourceLabel } from './reel-prompt'
 import { parseReelAnswer, reelIssues, unknownNumbers, writeReelScript } from './reel-script'
 import { parseReelPicks, uprightPart } from './reel-visuals'
 import { clipSpans, docAssetIds, docDurationMs } from './timeline'
@@ -51,6 +52,26 @@ describe('reel script', () => {
     expect(new Set(script.scenes.map((scene) => scene.transition))).toEqual(new Set(['none', 'fade']))
     expect(script.scenes.map((scene) => scene.picture)).not.toContain('gambar_ai')
     expect(new Set(script.scenes.map((scene) => scene.motion))).toEqual(new Set(['zoomIn']))
+  })
+
+  it('draws for a fraud, never for a death, whatever words the story is told in', () => {
+    const told = (title: string, sensitif = false) => {
+      const { crime, mayDraw, scenes } = parseReelAnswer(JSON.stringify({ ...JSON.parse(answer()), sensitif }), { ...story, title }, 'id')
+      return [crime, mayDraw, scenes[4].picture]
+    }
+    expect(told('Penipuan QRIS palsu di pasar', true)).toEqual([true, true, 'gambar_ai'])
+    expect(told('Pedagang ditipu pembeli')).toEqual([true, true, 'gambar_ai'])
+    expect(told('Pencuri tewas dikeroyok')).toEqual([true, false, 'commons_foto'])
+    expect(told('Harga kopi naik')).toEqual([false, true, 'gambar_ai'])
+  })
+
+  it('writes the labels and turns down hype in the language of the reel', () => {
+    expect([reelSourceLabel(story, 'mixed'), reelSourceLabel({ ...story, date: '15 December 2026' }, 'en')]).toEqual(['Sumber: Berita Uji · 15 Desember 2026', 'Source: Berita Uji · 15 December 2026'])
+    const script = parseReelAnswer(answer(), story, 'en')
+    const hyped = { ...script, scenes: script.scenes.map((scene, index) => (index === 1 ? { ...scene, voice: 'You won’t believe the best price', say: 'You won’t believe the best price' } : scene)) }
+    const about = (language: 'id' | 'en') => reelIssues(hyped, story, language).join(' ')
+    expect(about('en')).toContain("you won't believe")
+    expect(about('id')).not.toContain("you won't believe")
   })
 
   it('uses the best answer when only the style is off, and never reads out another number', async () => {
