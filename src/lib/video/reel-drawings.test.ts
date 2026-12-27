@@ -9,6 +9,8 @@ describe('the drawings of a reel', () => {
     expect(sameThing(plan('ship', 'white passenger ship'), plan('ferry', 'Pelni ferry'))).toBe(true)
     expect(sameThing(plan('calendars', 'desk calendar'), plan('planner'))).toBe(true)
     expect(sameThing(plan('object', 'large ferry at the dock'), plan('ship'))).toBe(true)
+    // The ojek fares of 27 December: a wallet, a blank card and a blank receipt in one reel.
+    expect(sameThing(plan('receipt', 'blank paper receipt'), plan('wallet', 'closed wallet in hand'))).toBe(true)
     expect(sameThing(plan('ticket', 'ship ticket on a suitcase'), plan('ship'))).toBe(false)
     expect(sameThing(plan('ticket', 'ship ticket on a suitcase'), plan('suitcase'))).toBe(false)
     expect(sameThing(plan('sack', 'sack of coffee beans'), plan('cup', 'cup of coffee'))).toBe(false)

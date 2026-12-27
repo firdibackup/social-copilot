@@ -9,6 +9,8 @@ const ALIKE = [
   ['ship', 'ferry', 'boat', 'vessel', 'liner', 'harbor', 'harbour', 'port'], ['calendar', 'planner', 'agenda', 'diary'], ['phone', 'smartphone', 'cellphone', 'mobile'],
   ['cup', 'mug', 'latte', 'coffee'], ['car', 'vehicle', 'sedan', 'suv'], ['building', 'office', 'tower', 'skyscraper'], ['house', 'homestay', 'guesthouse', 'home'], ['money', 'cash', 'banknote', 'rupiah'],
   ['bag', 'handbag', 'purse', 'tote', 'backpack'], ['motorcycle', 'motorbike', 'scooter'], ['charger', 'powerbank', 'battery'], ['shoe', 'sneaker', 'trainer'], ['laptop', 'computer'],
+  // What stands in for money: one of them says it, a second one is an empty paper again.
+  ['wallet', 'receipt', 'card', 'bill', 'invoice', 'slip', 'paper'],
   ['passenger', 'traveler', 'traveller', 'tourist', 'visitor', 'crowd', 'people', 'queue', 'family'],
 ]
 /** Views an image model likes to add that place an Indonesian story abroad. */
