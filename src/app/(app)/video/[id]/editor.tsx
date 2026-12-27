@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { Locale } from '@/i18n/locale-config'
 import { errorCode, videoApi } from '@/lib/video/client'
-import { insertAudio, insertClip, insertMusic, insertOverlay } from '@/lib/video/compose'
+import { insertAudio, insertClip, insertMusic, insertOverlay, replaceFile } from '@/lib/video/compose'
 import { newClip } from '@/lib/video/defaults'
 import { VIDEO_MAX_MS, type VideoDoc } from '@/lib/video/doc'
 import type { VideoMedia, VideoProjectDetail } from '@/lib/video/options'
@@ -92,11 +92,8 @@ export function VideoEditor({ project, locale, reload }: { project: VideoProject
     },
     replace: chosen ? (file) => {
       addFiles([file])
-      const place = <T extends { id: string; durationMs: number }>(item: T): T => item.id !== chosen.id ? item : {
-        ...item, media: file.kind === 'video' ? { kind: 'video', assetId: file.id, trimStartMs: 0, speed: 1, volume: 0 } : { kind: 'image', assetId: file.id },
-        ...('credit' in item && { credit: file.credit, sourceUrl: file.sourceUrl }),
-      }
-      edit((now) => ({ ...now, clips: now.clips.map(place), overlays: now.overlays.map(place) }))
+      const shown = 'credit' in chosen ? chosen.credit : 'assetId' in chosen.media ? files[chosen.media.assetId]?.credit ?? '' : ''
+      edit((now) => replaceFile(now, chosen.id, file, shown))
     } : null,
   }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { creditLines, evenWords, insertClip, insertMusic, insertOverlay, insertVoice, placeTranscript, playedPart, replaceVoice, rewriteLine, captionLines } from './compose'
+import { creditLines, evenWords, insertClip, insertMusic, insertOverlay, insertVoice, placeTranscript, playedPart, replaceFile, replaceVoice, rewriteLine, captionLines } from './compose'
 import { emptyDoc, newAudio, newClip, newText } from './defaults'
 import { redo, startHistory, step, undo } from './history'
 import type { VideoMedia } from './options'
@@ -46,6 +46,15 @@ describe('adding files', () => {
     expect(insertClip({ ...emptyDoc(), clips: [newClip({ kind: 'color', color: '#111111' }, 90_000)] }, file(), 0)).toBeNull()
     const { doc } = insertOverlay(emptyDoc(), file({ width: 1000, height: 1000 }), 200)
     expect(doc.overlays[0].height).toBeCloseTo((0.5 * 1080) / 1920)
+  })
+
+  it('swaps the credit on screen with the picture, also on one half of a cut clip', () => {
+    const half = (name: string) => ({ ...newClip({ kind: 'image', assetId: id(1) }, 3000, { credit: 'Ilustrasi AI' }), id: name })
+    const doc = { ...emptyDoc(), clips: [half('a'), half('b')], texts: [newText('Ilustrasi AI', 0, 6000), newText('Judul', 0, 6000)] }
+    const next = replaceFile(doc, 'b', file({ credit: 'Foto: Ani / CC BY 4.0' }), 'Ilustrasi AI')
+    expect(next.clips.map((clip) => clip.credit)).toEqual(['Ilustrasi AI', 'Foto: Ani / CC BY 4.0'])
+    expect(next.texts.map(({ text, startMs, durationMs }) => [text, startMs, durationMs])).toEqual([['Ilustrasi AI', 0, 3000], ['Judul', 0, 6000], ['Foto: Ani / CC BY 4.0', 3000, 3000]])
+    expect(replaceFile(doc, 'a', file(), 'Ilustrasi AI').texts.map(({ text, startMs }) => [text, startMs])).toEqual([['Ilustrasi AI', 3000], ['Judul', 0]])
   })
 })
 

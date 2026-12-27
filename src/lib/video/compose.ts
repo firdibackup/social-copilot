@@ -1,4 +1,4 @@
-import { newAudio, newClip, newCredit, newOverlay, PHOTO_MS } from './defaults'
+import { newAudio, newClip, newCredit, newId, newOverlay, PHOTO_MS } from './defaults'
 import { VIDEO_MAX_MS, VIDEO_SIZES, type AudioItem, type CaptionWord, type Media, type TextItem, type VideoDoc } from './doc'
 import { captionPages, clipSpans, retimeWords, trim } from './engine'
 import type { VideoMedia } from './options'
@@ -44,6 +44,29 @@ export function insertOverlay(doc: VideoDoc, file: VideoMedia, atMs: number): Ad
   const height = file.width > 0 ? Math.min(0.9, (width * canvas.width * file.height) / file.width / canvas.height) : 0.28
   const item = newOverlay(mediaOf(file, 0), startMs, durationMs, { width, height })
   return { doc: { ...doc, overlays: [...doc.overlays, item], texts: [...doc.texts, ...creditText(file.credit, startMs, durationMs)] }, id: item.id }
+}
+
+/**
+ * Gives a clip or overlay another file and keeps its place, length and look. The credit on screen goes with the picture:
+ * the old one (`shown`) leaves this stretch, also when it ran on over the other half of a cut clip, and the new one takes it.
+ */
+export function replaceFile(doc: VideoDoc, id: string, file: VideoMedia, shown: string): VideoDoc {
+  const put = <T extends { id: string }>(item: T): T => item.id !== id ? item : {
+    ...item, media: mediaOf(file, 0), ...('credit' in item && { credit: file.credit, sourceUrl: file.sourceUrl }),
+  }
+  const next = { ...doc, clips: doc.clips.map(put), overlays: doc.overlays.map(put) }
+  const spans = clipSpans(doc)
+  const index = doc.clips.findIndex((clip) => clip.id === id)
+  const overlay = doc.overlays.find((item) => item.id === id)
+  if (shown === file.credit || (index < 0 && !overlay)) return next
+  const from = overlay ? overlay.startMs : spans[index].startMs
+  const to = overlay ? overlay.startMs + overlay.durationMs : spans[index + 1]?.startMs ?? spans[index].endMs
+  const texts = doc.texts.flatMap((item) => {
+    const end = item.startMs + item.durationMs
+    if (!shown || item.text !== shown || end <= from || item.startMs >= to) return [item]
+    return [{ ...item, durationMs: from - item.startMs }, { ...item, id: newId(), startMs: to, durationMs: end - to }].filter((part) => part.durationMs >= 200)
+  })
+  return { ...next, texts: [...texts, ...creditText(file.credit, from, to - from)] }
 }
 
 export function insertAudio(doc: VideoDoc, role: AudioItem['role'], file: { assetId: string; durationMs: number }, atMs: number, extra: Partial<AudioItem> = {}): Added {
