@@ -1,6 +1,8 @@
 import { answer, readBody, uuid } from '@/lib/video/api'
+import { VIDEO_MAX_MS } from '@/lib/video/doc'
 import { VideoError } from '@/lib/video/error'
 import { cleanTitle, deleteVideoProject, getVideoProject, saveVideoProject, updateVideoProject } from '@/lib/video/projects'
+import { docEndMs } from '@/lib/video/timeline'
 import { parseVideoDoc } from '@/lib/video/validate'
 
 type Context = RouteContext<'/api/video/projects/[id]'>
@@ -14,7 +16,9 @@ export const PUT = (request: Request, { params }: Context) => answer(request, as
   const id = uuid((await params).id, 'project_missing')
   const { revision, doc } = await readBody(request)
   if (!Number.isInteger(revision)) throw new VideoError('invalid_doc', 'revisi')
-  const next = await saveVideoProject(scope, id, revision as number, parseVideoDoc(doc))
+  const parsed = parseVideoDoc(doc)
+  if (docEndMs(parsed) > VIDEO_MAX_MS) throw new VideoError('over_limit')
+  const next = await saveVideoProject(scope, id, revision as number, parsed)
   if (next === null) throw new VideoError('conflict')
   return { revision: next }
 })

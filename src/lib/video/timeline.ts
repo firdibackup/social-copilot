@@ -28,14 +28,17 @@ export function pictureSpan(spans: readonly ClipSpan[], index: number): { startM
 }
 
 /** The main track decides the length; a voice or text that runs past its last clip still finishes, up to the limit. */
-export function docDurationMs(doc: Pick<VideoDoc, 'clips' | 'overlays' | 'texts' | 'audio'>): number {
+export const docDurationMs = (doc: Parameters<typeof docEndMs>[0]): number => Math.min(VIDEO_MAX_MS, docEndMs(doc))
+
+/** Where the last thing ends, also past the limit: a document that runs over it is refused, never cut in silence. */
+export function docEndMs(doc: Pick<VideoDoc, 'clips' | 'overlays' | 'texts' | 'audio'>): number {
   const ends = [
     clipSpans(doc).at(-1)?.endMs ?? 0,
     ...[...doc.overlays, ...doc.texts].map((item) => item.startMs + item.durationMs),
     // Music never makes a video longer: it is cut where the pictures end.
     ...doc.audio.filter((item) => item.role !== 'music').map((item) => item.startMs + item.durationMs),
   ]
-  return Math.min(VIDEO_MAX_MS, Math.max(...ends))
+  return Math.max(...ends)
 }
 
 /** Every stored file the document uses, once. */

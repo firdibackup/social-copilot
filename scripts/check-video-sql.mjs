@@ -37,6 +37,7 @@ await db.exec(part(await sql('20261123000000_free_access_onboarding.sql'), 'crea
 await db.exec(part(await sql('20261220010000_revisi_antrean.sql'), 'create or replace function public.save_post(', '\n$$;'))
 await db.exec(await sql('20261228000000_video_editor.sql'))
 await db.exec(await sql('20261229000000_video_editor_2.sql'))
+await db.exec(await sql('20261230000000_video_editor_3.sql'))
 
 const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
 const [owner, other] = [id(1), id(2)]
@@ -82,8 +83,8 @@ assert.equal(await save(project, 2, []), 3)
 assert.equal((await candidates()).length, 2)
 
 // 4. One render at a time, a daily limit, and no job on someone else's project.
-const enqueue = (n, kind, { user = owner, on = project, asset = null, limit = 5 } = {}) =>
-  one(`select enqueue_video_job($1,$2,'ig',$3,$4,$5,'{}',$6)`, [id(n), user, kind, on, asset, limit])
+const enqueue = (n, kind, { user = owner, on = project, asset = null, limit = 5, payload = {} } = {}) =>
+  one(`select enqueue_video_job($1,$2,'ig',$3,$4,$5,$6,$7)`, [id(n), user, kind, on, asset, payload, limit])
 const claim = async (...kinds) => (await db.query('select * from claim_video_job($1)', [kinds])).rows[0] ?? null
 const job = async (n) => (await db.query('select * from video_jobs where id=$1', [id(n)])).rows[0]
 const silent = (n) => db.query(`update video_jobs set claimed_at = now() - interval '2 minutes' where id=$1`, [id(n)])
@@ -176,7 +177,46 @@ const drawing = await file(45, owner, 'processing', 'ai'); await file(46, owner,
 assert.equal(await enqueue(70, 'image', { on: null, asset: drawing }), 'queued'); assert.equal(await enqueue(71, 'image', { on: null, asset: drawing }), 'busy')
 assert.equal(await enqueue(72, 'subtitle', { on: null, asset: used }), 'queued'); assert.equal(await enqueue(73, 'subtitle', { on: null, asset: used }), 'queued')
 
-// 13. Deleting the project or the whole account takes everything along; a scheduled post keeps its video.
+// 13. Two tabs ask for a Reels of the same story: one job. Another story, or another owner's, is its own.
+const story = { trendId: 'kopi' }
+const [tab1, tab2, tab3] = [await create([]), await create([]), await create([], other)]
+const presses = await Promise.all([enqueue(200, 'reel', { on: tab1, payload: story, limit: 50 }), enqueue(201, 'reel', { on: tab2, payload: story, limit: 50 })])
+assert.deepEqual(presses, ['queued', 'busy'])
+assert.equal(await enqueue(202, 'reel', { user: other, on: tab3, payload: story, limit: 50 }), 'queued')
+assert.equal(await enqueue(203, 'reel', { on: tab2, payload: { trendId: 'teh' }, limit: 50 }), 'queued')
+
+// 14. Coba lagi after a cancel: the job waits for the cancelled attempt, whose credits go back once; the new one holds its own.
+const retry = (n, user = owner) => one('select retry_video_job($1,$2)', [user, id(n)])
+const hold = async (n, lease) => {
+  const reservation = await one('insert into credit_reservations(user_id,cost) values($1,10) returning id', [owner])
+  await db.query('update video_jobs set reservation_id=$3 where id=$1 and lease=$2', [id(n), lease, reservation])
+  return reservation
+}
+const credit = (reservation) => one('select status from credit_reservations where id=$1', [reservation])
+await cancel(202, other); await cancel(203)
+const try1 = await claim('reel'); assert.equal(try1.id, id(200))
+const hold1 = await hold(200, try1.lease)
+assert.equal(await cancel(200), true); await fails(retry(200, other), 'job_not_found')
+assert.equal(await retry(200), 'queued'); assert.equal(await retry(200), 'repeat', 'Pressed twice')
+assert.equal(await claim('reel'), null, 'The cancelled attempt still holds it')
+await db.query('select settle_ai_credits($1,$2,false)', [hold1, owner]) // What the cancelled attempt does when it notices.
+assert.equal(await settle(200, try1.lease, 'pending'), false)
+const try2 = await claim('reel')
+assert.equal(try2.id, id(200)); assert.notEqual(try2.lease, try1.lease); assert.equal(try2.reservation_id, null)
+const hold2 = await hold(200, try2.lease)
+assert.deepEqual([await credit(hold1), await credit(hold2)], ['released', 'reserved'])
+// The worker died with the cancelled attempt: after 90 seconds the sweep lets go for it, once.
+await cancel(200); assert.equal(await retry(200), 'queued'); await silent(200)
+const try3 = await claim('reel')
+assert.equal(try3.id, id(200)); assert.equal(try3.reservation_id, null); assert.equal(await credit(hold2), 'released')
+// The story is taken by another project meanwhile; and cancelling and retrying has an end.
+await cancel(200); await settle(200, try3.lease, 'pending')
+assert.equal(await enqueue(204, 'reel', { on: tab2, payload: story, limit: 50 }), 'queued'); assert.equal(await retry(200), 'busy'); await cancel(204)
+for (let n = 3; n <= 5; n++) { assert.equal(await retry(200), 'queued'); await cancel(200) }
+await fails(retry(200), 'daily_limit')
+await db.query(`update video_jobs set created_at = now() - interval '25 hours' where id=$1`, [id(200)]); assert.equal(await retry(200), 'queued')
+
+// 15. Deleting the project or the whole account takes everything along; a scheduled post keeps its video.
 await db.query('delete from video_projects where id=$1', [project])
 assert.equal(await one('select count(*)::int from post_videos where project_id is null'), 2)
 await db.query('delete from auth.users where id=$1', [owner])
