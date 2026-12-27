@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { BoostStory } from '../boost-script'
 import { writerCompletion } from '../content-ai'
-import { buildReelDoc, cardScenes, fillSpeed, nextFill, type ReelPart, type ReelVisual } from './reel-doc'
+import { textHeight } from './defaults'
+import { behindWords, buildReelDoc, cardScenes, fillSpeed, nextFill, withoutTitle, type ReelPart, type ReelVisual } from './reel-doc'
 import { parseReelAnswer, reelIssues, unknownNumbers, writeReelScript } from './reel-script'
 import { parseReelPicks } from './reel-visuals'
 import { clipSpans, docAssetIds, docDurationMs } from './timeline'
@@ -72,9 +73,15 @@ describe('reel script', () => {
 })
 
 describe('reel pictures', () => {
-  it('gives a number to one scene only and drops what is not on the sheet', () => {
-    expect(parseReelPicks('{"adegan": [[3, 7, 99], [3, 0, 2.5], "x", [1]], "umum": [7, 5, 40]}', 5, 8)).toEqual({ scenes: [[2, 6], [], [], [0], []], general: [4] })
-    expect(parseReelPicks('{"adegan": []}', 1, 8)).toEqual({ scenes: [[]], general: [] })
+  it('keeps only what fits the sentence, best first, and never a picture it turned down', () => {
+    const answer = {
+      gambar: [{ no: 1, isi: 'uap di atas mangkuk', tolak: false }, { no: 2, isi: 'layar berbahasa Spanyol', tolak: true }],
+      adegan: [[{ no: 1, cocok: 7, umum: true }, { no: 3, cocok: 9 }, { no: 3, cocok: 8 }], [{ no: 2, cocok: 10 }, { no: 4, cocok: 6 }, { no: 99, cocok: 9 }], 'x', [{ no: 1, cocok: 8 }, null, 5]],
+    }
+    const picks = parseReelPicks(JSON.stringify(answer), 5, 8)
+    expect(picks.scenes).toEqual([[{ index: 2, general: false }, { index: 0, general: true }], [], [], [{ index: 0, general: false }], []])
+    expect(picks.rejected).toEqual(new Set([1]))
+    expect(parseReelPicks('{"adegan": []}', 1, 8).scenes).toEqual([[]])
     expect(() => parseReelPicks('tidak tahu', 2, 8)).toThrow()
   })
 })
@@ -121,21 +128,36 @@ describe('reel document', () => {
     expect(doc.audio.some((item) => item.role === 'music')).toBe(false)
   })
 
+  it('does not repeat a card\'s number in the subtitles, and hangs titles clear of the credit', () => {
+    const words = ['Harga', 'naik', 'jadi', 'Rp25.000', 'per', 'kilo,', 'pekan', 'ini.'].map((text, i) => ({ text, startMs: i * 300, endMs: i * 300 + 300 }))
+    expect(withoutTitle(words, 'Rp25.000 per kilo').map((word) => word.text)).toEqual(['Harga', 'naik', 'jadi', 'pekan', 'ini.'])
+    expect(withoutTitle(words, 'Harga naik')).toEqual(words)
+    const long = buildReelDoc([part(1, 3000), { ...part(2, 3000), scene: { ...parts[0].scene, onScreen: 'Judul panjang yang butuh beberapa baris di layar' } }], { voiceName: 'Ardi', ratePct: 0, calm: false, source: 'Sumber: Berita Uji' })
+    const box = (text: string) => { const item = long.texts.find((one) => one.text.startsWith(text))!; const half = textHeight(item, '9:16') / 2; return [item.transform.y - half, item.transform.y + half] }
+    expect(box('Foto 10')[1]).toBeLessThan(box('Adegan 1')[0])
+    expect(box('Foto 20')[1]).toBeLessThan(box('Judul')[0])
+    expect(box('Judul')[1]).toBeLessThan(box('Sumber')[0])
+  })
+
   it('allows one card, two on a sad story, never side by side or first', () => {
     const scenes = Array.from({ length: 6 }, () => ({ picture: 'kartu_teks' as const, onScreen: 'Naik 12,5 persen' }))
     expect(cardScenes(scenes, false)).toEqual([false, true, false, false, false, false])
     expect(cardScenes(scenes, true)).toEqual([false, true, false, true, false, false])
   })
 
-  it('fills an empty scene with the news photo, then a drawing, then the picture shown least', () => {
+  it('fills an empty scene with the news photo or a drawing, never a third time and never side by side', () => {
     const [photo, a, b] = [visual(1), visual(2), visual(3)]
-    const ask = { photoId: id(1), mayDraw: true, drawFirst: false }
-    expect(nextFill([[photo], [a], [], [b], [b]], 2, 3000, ask)).toMatchObject({ assetId: id(1), again: 1 })
-    expect(nextFill([[photo], [photo], [], [a], [b]], 2, 3000, ask)).toBe('draw')
-    expect(nextFill([[photo], [a], [], [b], [b]], 2, 3000, { ...ask, drawFirst: true })).toBe('draw')
-    expect(nextFill([[photo], [photo], [], [a], [b]], 2, 3000, { ...ask, mayDraw: false })).toMatchObject({ assetId: id(3), again: 1 })
-    expect(nextFill([[a], [photo], [b], []], 3, 3000, ask)).toMatchObject({ assetId: id(2), again: 1 })
-    expect(nextFill([[], []], 0, 3000, { ...ask, mayDraw: false })).toBeNull()
+    const ask = { photo, mayDraw: true, drawFirst: false }
+    expect(nextFill([[a], [b], [], [b]], 2, ask)).toMatchObject({ assetId: id(1), again: 0 })
+    expect(nextFill([[photo], [a], [], [b]], 2, ask)).toMatchObject({ assetId: id(1), again: 1 })
+    expect(nextFill([[photo], [photo], [], [a]], 2, ask)).toBe('draw')
+    expect(nextFill([[photo], [a], [photo], [b], [], [a]], 4, { ...ask, mayDraw: false })).toBeNull()
+    expect(nextFill([[photo], [a], [], [b]], 2, { ...ask, drawFirst: true })).toBe('draw')
+    // The end goes back to the opening.
+    expect(nextFill([[a], [photo], [b], []], 3, ask)).toMatchObject({ assetId: id(2), again: 1 })
+    expect(behindWords([[a], [b], [photo], [a], [b], []], 5, 3000)).toMatchObject({ assetId: id(1), again: 1 })
+    expect(behindWords([[a], [], [a], [b], [b], [photo]], 1, 3000)).toMatchObject({ assetId: id(1), again: 1 })
+    expect(behindWords([[a], [], [b]], 1, 3000)).toBeNull()
     // The same picture again is never the same crop.
     const twice = buildReelDoc([part(1, 3000, [photo]), part(2, 3000, [{ ...photo, again: 1 }])], { voiceName: 'Ardi', ratePct: 0, calm: false, source: '' })
     expect(twice.clips[1].zoom).toBeGreaterThan(twice.clips[0].zoom)

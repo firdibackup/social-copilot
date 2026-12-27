@@ -1,5 +1,6 @@
 import type { AudioItem, CaptionWord, Clip, Motion, TextItem, Transition, VideoDoc } from './doc'
-import { emptyDoc, newAudio, newClip, newCredit, newText, PLAIN_LOOK, TEXT_STYLE, TRANSITION_MS } from './defaults'
+import { emptyDoc, newAudio, newClip, newCredit, newText, PLAIN_LOOK, TEXT_STYLE, textHeight, TRANSITION_MS } from './defaults'
+import { bare } from './engine/words'
 import type { ReelScene } from './options'
 
 /** A reel put together from its parts. Pure: the times come from the voice, everything else hangs on them. */
@@ -29,7 +30,7 @@ export interface ReelPart {
 export const SCENE_GAP_MS = 250
 const TAIL_MS = 900
 /** A scene longer than this shows two pictures when it has them. */
-const TWO_SHOTS_MS = 5200
+export const TWO_SHOTS_MS = 5200
 const SLOWEST = 0.5
 const MOTIONS: Motion[] = ['zoomIn', 'panRight', 'zoomOut', 'panLeft']
 const CARDS = [['#14213d', '#3a5a98'], ['#1b4332', '#40916c'], ['#3c1642', '#8a3d8f'], ['#5f0f40', '#a4243b'], ['#0b3954', '#1f7a8c']]
@@ -38,6 +39,25 @@ const CARD_LOOK = { ...PLAIN_LOOK, brightness: -80, blur: 60 }
 const CROPS = [{ zoom: 1, shift: 0 }, { zoom: 1.4, shift: -0.22 }, { zoom: 1.4, shift: 0.22 }, { zoom: 1.75, shift: 0 }]
 const MUSIC_FADE_IN_MS = 800
 const MUSIC_FADE_OUT_MS = 1500
+
+/** Titles hang from this height, clear of the credit above them however many lines they take. */
+const TITLE_TOP = 0.19
+const LABEL_GAP = 0.035
+
+/** The words of a card's voice without the part with the number that already stands there in big letters. */
+export function withoutTitle(words: readonly CaptionWord[], title: string): CaptionWord[] {
+  const shown = title.split(/\s+/).map(bare).filter(Boolean)
+  const said = words.map((word) => bare(word.text))
+  let run = { from: 0, length: 0 }
+  for (let from = 0; from < said.length; from++) {
+    for (let start = 0; start < shown.length; start++) {
+      let length = 0
+      while (said[from + length] && said[from + length] === shown[start + length]) length++
+      if (length > run.length && /\d/.test(said.slice(from, from + length).join(''))) run = { from, length }
+    }
+  }
+  return words.filter((_, index) => index < run.from || index >= run.from + run.length)
+}
 
 /** How long each scene is on screen. */
 export const sceneSpans = (parts: readonly { voice: { durationMs: number } }[]) =>
@@ -82,33 +102,37 @@ export function cardScenes(scenes: readonly Pick<ReelScene, 'picture' | 'onScree
   })
 }
 
-/** The story's own photo comes back at most this often before a picture is drawn. */
-const PHOTO_USES = 2
+/** The same picture is in at most this many clips of a reel, the blurred ones behind a card included. */
+const USES_MAX = 2
+
+type Shown = readonly (readonly ReelVisual[])[]
+const uses = (scenes: Shown, assetId: string) => scenes.flat().filter((visual) => visual.assetId === assetId).length
+
+/** This picture for a scene, cropped another way when the reel had it before. null: seen often enough, or next to this scene. */
+export function showAgain(scenes: Shown, scene: number, visual: ReelVisual): ReelVisual | null {
+  const again = uses(scenes, visual.assetId)
+  const near = [scene - 1, scene, scene + 1].some((index) => scenes[index]?.some(({ assetId }) => assetId === visual.assetId))
+  return near || again >= USES_MAX ? null : { ...visual, again }
+}
 
 /**
- * What goes into a scene nothing was found for: the story's photo once more, a picture by AI, or any picture the reel
- * already has. A picture of the scene next to it only when there is no other. null: this reel has no picture at all.
+ * What goes into a scene no found picture fits: the story's own photo, a picture by AI, and for the end the picture the
+ * reel opened with. null: only a blurred background is left, never a picture of something else.
  */
 export function nextFill(
-  scenes: readonly (readonly ReelVisual[])[], scene: number, spanMs: number,
-  { photoId, mayDraw, drawFirst }: { photoId: string | null; mayDraw: boolean; drawFirst: boolean },
+  scenes: Shown, scene: number, { photo, mayDraw, drawFirst }: { photo: ReelVisual | null; mayDraw: boolean; drawFirst: boolean },
 ): 'draw' | ReelVisual | null {
   if (mayDraw && drawFirst) return 'draw'
-  const uses = new Map<string, { visual: ReelVisual; times: number; near: boolean }>()
-  scenes.forEach((shots, index) => shots.forEach((visual) => {
-    const known = uses.get(visual.assetId) ?? { visual, times: 0, near: false }
-    uses.set(visual.assetId, { visual: known.visual, times: known.times + 1, near: known.near || Math.abs(index - scene) === 1 })
-  }))
-  const again = ({ visual, times }: { visual: ReelVisual; times: number }): ReelVisual => ({ ...visual, again: times })
-  // The end goes back to the picture the reel opened with.
-  const opening = scene === scenes.length - 1 && scene > 1 ? uses.get(scenes[0][0]?.assetId ?? '') : undefined
-  if (opening && !opening.near && opening.visual.kind === 'image') return again(opening)
-  const photo = photoId === null ? undefined : uses.get(photoId)
-  if (photo && !photo.near && photo.times < PHOTO_USES) return again(photo)
-  if (mayDraw) return 'draw'
-  const [best] = [...uses.values()].filter(({ visual }) => visual.kind === 'image' || fillSpeed(visual.durationMs, spanMs) !== null)
-    .sort((a, b) => Number(a.near) - Number(b.near) || a.times - b.times)
-  return best ? again(best) : null
+  const opening = scene === scenes.length - 1 && scene > 1 ? scenes[0][0] : undefined
+  const back = (opening?.kind === 'image' && showAgain(scenes, scene, opening)) || (photo && showAgain(scenes, scene, photo))
+  return back || (mayDraw ? 'draw' : null)
+}
+
+/** The picture shown least, for the dark, blurred background of a scene that has none of its own. */
+export function behindWords(scenes: Shown, scene: number, spanMs: number): ReelVisual | null {
+  return scenes.flat().filter((visual) => visual.kind === 'image' || fillSpeed(visual.durationMs, spanMs) !== null)
+    .sort((a, b) => uses(scenes, a.assetId) - uses(scenes, b.assetId))
+    .reduce<ReelVisual | null>((found, visual) => found ?? showAgain(scenes, scene, visual), null)
 }
 
 /** Motion and transitions are the script's own; `calm` brings a sensitive story's words in quietly. */
@@ -121,6 +145,7 @@ export function buildReelDoc(parts: readonly ReelPart[], options: {
   const texts: TextItem[] = []
   const words: CaptionWord[] = []
   let at = 0
+  let labelY = TITLE_TOP + LABEL_GAP
   parts.forEach((part, index) => {
     const { scene } = part
     const span = spans[index]
@@ -141,18 +166,24 @@ export function buildReelDoc(parts: readonly ReelPart[], options: {
     audio.push(newAudio('voice', part.voice.assetId, at, part.voice.durationMs, {
       voice: { name: options.voiceName, text: scene.voice, ...(scene.say === scene.voice ? {} : { say: scene.say }), ratePct: options.ratePct, clipId: clips[first].id },
     }))
-    words.push(...part.voice.words.map((word) => ({ ...word, startMs: word.startMs + at, endMs: word.endMs + at })))
+    words.push(...(card ? withoutTitle(part.voice.words, scene.onScreen) : part.voice.words).map((word) => ({ ...word, startMs: word.startMs + at, endMs: word.endMs + at })))
     // On a card the words are the picture: bigger, and in the middle.
-    if (scene.onScreen) texts.push(newText(scene.onScreen, at, span, {
-      transform: { x: 0.5, y: card ? 0.42 : 0.25, scale: 1, rotation: 0, opacity: 1 }, enter: options.calm ? 'fade' : index === 0 ? 'pop' : 'slideUp',
-      style: { ...TEXT_STYLE, size: card ? 0.12 : index === 0 ? 0.088 : 0.07, stroke: { color: '#000000', width: 0.004 } },
-    }))
+    if (scene.onScreen) {
+      const title = newText(scene.onScreen, at, span, {
+        enter: options.calm ? 'fade' : index === 0 ? 'pop' : 'slideUp',
+        style: { ...TEXT_STYLE, size: card ? 0.12 : index === 0 ? 0.088 : 0.07, stroke: { color: '#000000', width: 0.004 } },
+      })
+      const half = textHeight(title, '9:16') / 2
+      const y = card ? 0.42 : TITLE_TOP + half
+      texts.push({ ...title, transform: { ...title.transform, y } })
+      if (index === parts.length - 1) labelY = card ? y - half - LABEL_GAP : y + half + LABEL_GAP
+    }
     at += span
   })
   if (options.source && spans.length) {
     const last = spans[spans.length - 1]
     texts.push(newText(options.source, at - last, last, {
-      transform: { x: 0.5, y: 0.36, scale: 1, rotation: 0, opacity: 0.95 }, enter: 'fade',
+      transform: { x: 0.5, y: labelY, scale: 1, rotation: 0, opacity: 0.95 }, enter: 'fade',
       style: { ...TEXT_STYLE, size: 0.034, weight: 600, box: { color: '#171827', opacity: 0.6, radius: 0.01 } },
     }))
   }

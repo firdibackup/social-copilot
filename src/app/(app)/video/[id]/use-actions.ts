@@ -1,5 +1,6 @@
 import { newId } from '@/lib/video/defaults'
 import { VIDEO_MAX_MS, type VideoDoc } from '@/lib/video/doc'
+import { CAPTIONS_ID } from '@/lib/video/engine/boxes'
 import { clipSpans, duplicate, MIN_ITEM_MS, remove, reorderClip, split } from '@/lib/video/engine'
 import { docDurationMs } from '@/lib/video/timeline'
 import type { Edit } from './use-project'
@@ -29,9 +30,10 @@ export function itemActions({ selection, latest, playhead, edit, select, full }:
       if (target && at - startMs >= MIN_ITEM_MS && endMs - at >= MIN_ITEM_MS) edit((before) => split(before, target, at, newId()))
     },
     copy: () => {
-      if (!selection.length) return
+      const items = selection.filter((id) => id !== CAPTIONS_ID)
+      if (!items.length) return
       const made: string[] = []
-      const next = selection.reduce((doc, id) => { made.push(newId()); return duplicate(doc, id, made.at(-1)!) }, latest())
+      const next = items.reduce((doc, id) => { made.push(newId()); return duplicate(doc, id, made.at(-1)!) }, latest())
       if (docDurationMs(next) > VIDEO_MAX_MS) return full()
       edit(() => next)
       select(made)

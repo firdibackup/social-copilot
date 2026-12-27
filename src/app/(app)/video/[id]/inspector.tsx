@@ -3,7 +3,7 @@
 import { FlipHorizontal2, Type } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useId, type ReactNode } from 'react'
-import { newCredit } from '@/lib/video/defaults'
+import { isCreditOf, newCredit } from '@/lib/video/defaults'
 import { VIDEO_MAX_MS, VIDEO_SIZES, type AudioItem, type Clip, type Overlay, type TextItem, type TextStyle, type VideoRatio } from '@/lib/video/doc'
 import { CAPTIONS_ID } from '@/lib/video/engine/boxes'
 import { MAX_SPEED, MIN_ITEM_MS, MIN_SPEED, moveItem, setSpeed, trim } from '@/lib/video/engine/edit'
@@ -92,7 +92,7 @@ function ClipFields({ clip }: { clip: Clip }) {
   const { media, look } = clip
   const span = clipSpans(doc).find((one) => one.clip.id === clip.id)!
   // The same maker's credit under another clip is not this one's.
-  const shownCredit = !!clip.credit && doc.texts.some((item) => item.text === clip.credit && item.startMs < span.endMs - 500 && item.startMs + item.durationMs > span.startMs + 500)
+  const shownCredit = doc.texts.some((item) => isCreditOf(item.text, clip.credit) && item.startMs < span.endMs - 500 && item.startMs + item.durationMs > span.startMs + 500)
   const showCredit = () => {
     const item = newCredit(clip.credit.slice(0, DOC_LIMITS.text), span.startMs, clip.durationMs)
     edit((now) => ({ ...now, texts: [...now.texts, item] }))

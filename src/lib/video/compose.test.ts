@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { creditLines, evenWords, insertClip, insertMusic, insertOverlay, insertVoice, placeTranscript, playedPart, replaceFile, replaceVoice, rewriteLine, captionLines } from './compose'
-import { emptyDoc, newAudio, newClip, newText } from './defaults'
+import { creditLines, evenWords, followMusic, insertClip, insertMusic, insertOverlay, insertVoice, placeTranscript, playedPart, replaceFile, replaceVoice, rewriteLine, captionLines } from './compose'
+import { emptyDoc, newAudio, newClip, newText, shortCredit, textHeight } from './defaults'
 import { redo, startHistory, step, undo } from './history'
+import type { VideoDoc } from './doc'
 import type { VideoMedia } from './options'
 import { CAPTION_PRESETS, TEXT_PRESETS, TRANSITION_PACKS } from './presets'
 import { clipSpans } from './timeline'
@@ -129,4 +130,45 @@ it('ready-made looks pass the check of the server', () => {
     clips: TRANSITION_PACKS.flatMap((pack) => pack.steps.map((transition) => newClip({ kind: 'color', color: '#111111' }, 2000, { transition }))) }
   expect(parseVideoDoc(doc)).toEqual(doc)
   for (const { look } of CAPTION_PRESETS) expect(parseVideoDoc({ ...doc, captions: { ...doc.captions, ...look } }).captions).toEqual({ ...doc.captions, ...look })
+})
+
+describe('music and the length of the video', () => {
+  const photo = (ms: number) => newClip({ kind: 'image', assetId: id(1) }, ms)
+  const song = (startMs: number, durationMs: number, fadeOutMs = 0) => newAudio('music', id(9), startMs, durationMs, { fadeInMs: startMs ? 0 : 800, fadeOutMs })
+  const music = (doc: VideoDoc) => doc.audio.map((item) => [item.startMs, item.durationMs, item.fadeInMs, item.fadeOutMs])
+  const start = { ...emptyDoc(), clips: [photo(8000)], audio: [song(0, 8000, 1500)] }
+  const grown = (ms: number, doc: VideoDoc = start) => ({ ...doc, clips: [...doc.clips, photo(ms)] })
+  const length = () => 10_000
+
+  it('runs on, starts again after its end, and fades out at the new one', () => {
+    expect(music(followMusic([start], grown(1000), length))).toEqual([[0, 9000, 800, 1500]])
+    expect(music(followMusic([start], grown(7000), length))).toEqual([[0, 10_000, 800, 0], [10_000, 5000, 0, 1500]])
+    expect(music(followMusic([start], { ...start, clips: [photo(3000)] }, length))).toEqual([[0, 3000, 800, 1500]])
+  })
+  it('drops a song that starts after the end, and follows a drag that always starts from the first document', () => {
+    const long = followMusic([start], grown(7000), length)
+    expect(music(followMusic([long, start], { ...long, clips: [photo(6000)] }, length))).toEqual([[0, 6000, 800, 1500]])
+    expect(music(followMusic([long, start], grown(9000), length))).toEqual([[0, 10_000, 800, 0], [10_000, 7000, 0, 1500]])
+  })
+  it('leaves music alone that ended earlier, that was just changed, or when the length stays', () => {
+    const short = { ...start, audio: [song(0, 5000)] }
+    expect(music(followMusic([short], grown(4000, short), length))).toEqual(music(short))
+    const other = { ...grown(4000), audio: [song(0, 4000)] }
+    expect(followMusic([start], other, length)).toBe(other)
+    const same = { ...start, clips: [photo(8000)] }
+    expect(followMusic([start], same, length)).toBe(same)
+  })
+})
+
+it('writes a long maker\'s name short on the picture and gives two pictures at once their own line', () => {
+  expect(shortCredit('Ilustrasi. Foto: GT#4 - thank you for your support from Singapore / CC BY 2.0')).toBe('Ilustrasi. Foto: GT#4 / CC BY 2.0')
+  expect(shortCredit('Video: Yayasan Dokumentasi Kota Bandung / CC0')).toBe('Video: Yayasan Dokumentasi… / CC0')
+  expect([shortCredit('Ilustrasi AI'), shortCredit('Foto: detikFood')]).toEqual(['Ilustrasi AI', 'Foto: detikFood'])
+  const long = 'Foto: GT#4 - thank you / CC BY 2.0'
+  const clip = insertClip(emptyDoc(), file({ credit: long }), 0)!.doc
+  expect([clip.clips[0].credit, clip.texts[0].text]).toEqual([long, 'Foto: GT#4 / CC BY 2.0'])
+  const [first, second] = insertOverlay(clip, file({ credit: 'Foto: Ani / CC0' }), 500).doc.texts
+  expect(Math.abs(first.transform.y - second.transform.y)).toBeGreaterThanOrEqual(textHeight(first, '9:16'))
+  // Another file in its place takes the short line off again.
+  expect(replaceFile(clip, clip.clips[0].id, file(), long).texts).toEqual([])
 })

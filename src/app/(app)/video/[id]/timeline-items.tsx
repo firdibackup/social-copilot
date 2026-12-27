@@ -236,7 +236,7 @@ export function Wave({ item, file, className }: { item: AudioItem; file: VideoMe
   const count = Math.max(8, Math.min(300, Math.round(item.durationMs / 60)))
   const bars = Array.from({ length: count }, (_, i) => file.waveform[Math.floor((item.trimStartMs + (i / count) * item.durationMs) * perMs) % file.waveform.length])
   return (
-    <svg aria-hidden="true" viewBox={`0 0 ${count} 100`} preserveAspectRatio="none" className={cx('pointer-events-none absolute inset-x-0 bottom-0.5 h-[38%] w-full opacity-50', className)}>
+    <svg aria-hidden="true" viewBox={`0 0 ${count} 100`} preserveAspectRatio="none" className={cx('pointer-events-none absolute inset-x-0 bottom-0.5 w-full opacity-50', className)}>
       <path fill="currentColor" d={bars.map((bar, i) => `M${i + 0.15} 100v-${Math.max(8, bar)}h.7v${Math.max(8, bar)}z`).join('')} />
     </svg>
   )

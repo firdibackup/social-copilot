@@ -7,18 +7,20 @@ import { useRef } from 'react'
 import { errorCode, videoApi } from '@/lib/video/client'
 import { cx, FOCUS, IconButton } from './controls'
 import { useEditor } from './editor-context'
+import { useModKey } from './shortcuts'
 
 /** Back and undo on the left, the name in the middle, what is saved and the one main button on the right. */
 export function Header() {
   const t = useTranslations('video.editor')
   const { undo, redo, canUndo, canRedo, locked } = useEditor()
+  const mod = useModKey()
   return (
     <header className="grid h-14 shrink-0 grid-cols-[1fr_minmax(0,420px)_1fr] items-center gap-2 border-b border-hairline bg-white px-3">
       <div className="flex items-center gap-1">
         <Link href="/video" aria-label={t('back')} title={t('back')} className={cx('inline-flex size-9 items-center justify-center rounded-lg text-ink hover:bg-zinc-100', FOCUS)}><ArrowLeft size={18} aria-hidden="true" /></Link>
         <span aria-hidden="true" className="mx-1 h-6 w-px bg-hairline" />
-        <IconButton icon={Undo2} label={t('undo')} keys="Ctrl+Z" disabled={!canUndo || locked} onClick={undo} />
-        <IconButton icon={Redo2} label={t('redo')} keys="Ctrl+Shift+Z" disabled={!canRedo || locked} onClick={redo} />
+        <IconButton icon={Undo2} label={t('undo')} keys={`${mod}+Z`} disabled={!canUndo || locked} onClick={undo} />
+        <IconButton icon={Redo2} label={t('redo')} keys={`${mod}+Shift+Z`} disabled={!canRedo || locked} onClick={redo} />
       </div>
       <Title />
       <div className="flex min-w-0 items-center justify-end gap-3"><SaveLabel /><FinishButton /></div>

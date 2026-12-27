@@ -19,7 +19,7 @@ import { ContextMenu, ShortcutsDialog } from './timeline-menu'
 import { usePlayhead, type Playhead } from './use-player'
 
 const GAP = 3
-const HEIGHT = { overlays: 28, texts: 26, captions: 26, clips: 56, voice: 34, music: 30 }
+const HEIGHT = { overlays: 28, texts: 26, captions: 26, clips: 56, voice: 42, music: 38 }
 const TONE = {
   text: 'border border-[#eccb73] bg-[#fff0c7] text-[#6b4700]',
   overlay: 'border border-[#f2aac6] bg-[#ffe1ec] text-[#8a2452]',
@@ -168,8 +168,8 @@ export function TimelineView() {
     const name = item.voice?.text || tl(item.role)
     return (
       <Item key={item.id} id={item.id} name={`${tl(item.role)} ${item.voice?.text ?? ''}`.trim()} startMs={item.startMs} lengthMs={item.durationMs} {...place(item.startMs, item.durationMs)} top={top} height={height} look={TONE[tone]} gestures={gestures}>
-        <Wave item={item} file={files[item.assetId]} />
-        <span className="relative block truncate px-2.5 pt-1.5">{name}</span>
+        <span className="block truncate px-2.5 pt-1.5">{name}</span>
+        <Wave item={item} file={files[item.assetId]} className="h-2.5" />
       </Item>
     )
   }

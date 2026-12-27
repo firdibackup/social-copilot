@@ -1,4 +1,4 @@
-import { newAudio, newClip, newCredit, newId, newOverlay, PHOTO_MS } from './defaults'
+import { CREDIT_Y, isCreditOf, newAudio, newClip, newCredit, newId, newOverlay, PHOTO_MS, textHeight } from './defaults'
 import { VIDEO_MAX_MS, VIDEO_SIZES, type AudioItem, type CaptionWord, type Media, type TextItem, type VideoDoc } from './doc'
 import { captionPages, clipSpans, retimeWords, trim } from './engine'
 import type { VideoMedia } from './options'
@@ -12,7 +12,17 @@ type Added = { doc: VideoDoc; id: string }
 /** A film longer than this comes in as its first seconds; its end can be dragged out. */
 const FILM_MS = 6000
 
-const creditText = (credit: string, startMs: number, durationMs: number): TextItem[] => credit ? [newCredit(credit, startMs, durationMs)] : []
+/** Two pictures at once each keep their own credit readable: the second goes on the next free line. */
+const CREDIT_LINES = [CREDIT_Y, CREDIT_Y - 0.035, CREDIT_Y - 0.07, CREDIT_Y + 0.035, CREDIT_Y + 0.07]
+
+function withCredit(doc: VideoDoc, texts: TextItem[], credit: string, startMs: number, durationMs: number): TextItem[] {
+  if (!credit) return texts
+  const item = newCredit(credit, startMs, durationMs)
+  const others = texts.filter((other) => other.startMs < startMs + durationMs && other.startMs + other.durationMs > startMs)
+  const half = textHeight(item, doc.ratio) / 2
+  const y = CREDIT_LINES.find((line) => others.every((other) => Math.abs(other.transform.y - line) >= half + textHeight(other, doc.ratio) / 2)) ?? CREDIT_Y
+  return [...texts, { ...item, transform: { ...item.transform, y } }]
+}
 
 const mediaOf = (file: VideoMedia, volume: number): Media => file.kind === 'video'
   ? { kind: 'video', assetId: file.id, trimStartMs: 0, speed: 1, volume } : { kind: 'image', assetId: file.id }
@@ -32,7 +42,7 @@ export function insertClip(doc: VideoDoc, file: VideoMedia, atMs: number, droppe
   const clip = newClip(mediaOf(file, file.hasAudio ? 1 : 0), durationMs, { fit: wide ? 'blur' : 'cover', credit: file.credit, sourceUrl: file.sourceUrl })
   const clips = doc.clips.toSpliced(index, 0, clip)
   const next = shiftFrom(doc, spans[index]?.startMs ?? Infinity, durationMs)
-  return { doc: { ...next, clips, texts: [...next.texts, ...creditText(file.credit, clipSpans({ clips })[index].startMs, durationMs)] }, id: clip.id }
+  return { doc: { ...next, clips, texts: withCredit(doc, next.texts, file.credit, clipSpans({ clips })[index].startMs, durationMs) }, id: clip.id }
 }
 
 /** Puts a picture or film above the main track, in its own shape. */
@@ -43,7 +53,7 @@ export function insertOverlay(doc: VideoDoc, file: VideoMedia, atMs: number): Ad
   const width = 0.5
   const height = file.width > 0 ? Math.min(0.9, (width * canvas.width * file.height) / file.width / canvas.height) : 0.28
   const item = newOverlay(mediaOf(file, 0), startMs, durationMs, { width, height })
-  return { doc: { ...doc, overlays: [...doc.overlays, item], texts: [...doc.texts, ...creditText(file.credit, startMs, durationMs)] }, id: item.id }
+  return { doc: { ...doc, overlays: [...doc.overlays, item], texts: withCredit(doc, doc.texts, file.credit, startMs, durationMs) }, id: item.id }
 }
 
 /**
@@ -63,10 +73,10 @@ export function replaceFile(doc: VideoDoc, id: string, file: VideoMedia, shown: 
   const to = overlay ? overlay.startMs + overlay.durationMs : spans[index + 1]?.startMs ?? spans[index].endMs
   const texts = doc.texts.flatMap((item) => {
     const end = item.startMs + item.durationMs
-    if (!shown || item.text !== shown || end <= from || item.startMs >= to) return [item]
+    if (!isCreditOf(item.text, shown) || end <= from || item.startMs >= to) return [item]
     return [{ ...item, durationMs: from - item.startMs }, { ...item, id: newId(), startMs: to, durationMs: end - to }].filter((part) => part.durationMs >= 200)
   })
-  return { ...next, texts: [...texts, ...creditText(file.credit, from, to - from)] }
+  return { ...next, texts: withCredit(doc, texts, file.credit, from, to - from) }
 }
 
 export function insertAudio(doc: VideoDoc, role: AudioItem['role'], file: { assetId: string; durationMs: number }, atMs: number, extra: Partial<AudioItem> = {}): Added {
@@ -87,6 +97,36 @@ export function insertMusic(doc: VideoDoc, file: { assetId: string; durationMs: 
   const { state, endMs } = musicRoom(doc)
   const swap = atMs === undefined && state === 'full'
   return insertAudio(swap ? { ...doc, audio: doc.audio.filter((item) => item.role !== 'music') } : doc, 'music', file, atMs ?? (swap ? 0 : endMs), { fadeInMs: 800, fadeOutMs: 1500 })
+}
+
+const songsOf = (doc: VideoDoc) => doc.audio.filter((item) => item.role === 'music').toSorted((a, b) => a.startMs + a.durationMs - b.startMs - b.durationMs)
+const placeOf = (doc: VideoDoc) => songsOf(doc).map((item) => [item.id, item.startMs, item.durationMs, item.trimStartMs].join()).join('|')
+
+/**
+ * Music that played to the end of the video still does after a change to something else: it runs on in its file, starts
+ * again when that is over, or stops earlier, and fades out at the new end. `before` are the documents the change may
+ * have started from, because a drag always starts from the one it was picked up in.
+ */
+export function followMusic(before: readonly VideoDoc[], after: VideoDoc, lengthOf: (assetId: string) => number | undefined): VideoDoc {
+  const place = placeOf(after)
+  const from = before.find((doc) => placeOf(doc) === place)
+  const songs = songsOf(after)
+  const last = songs.at(-1)
+  const endMs = docDurationMs(after)
+  if (!last || !from?.clips.length || !after.clips.length || docDurationMs(from) === endMs || musicRoom(from).state !== 'full') return after
+  const kept = songs.filter((item) => item.startMs <= endMs - 200)
+  const tail = kept.at(-1)
+  if (!tail) return after
+  const whole = lengthOf(tail.assetId) ?? 0
+  const run = Math.min(endMs - tail.startMs, Math.max(tail.durationMs, whole - tail.trimStartMs))
+  const next = [...kept.slice(0, -1).map((item) => ({ ...item, durationMs: Math.min(item.durationMs, endMs - item.startMs) })), { ...tail, durationMs: run, fadeOutMs: 0 }]
+  // Over and over a jingle of a few seconds is worse than silence.
+  for (let at = tail.startMs + run; whole >= 5000 && at <= endMs - 200; at += whole) {
+    next.push({ ...tail, id: newId(), startMs: at, trimStartMs: 0, durationMs: Math.min(whole, endMs - at), fadeInMs: 0, fadeOutMs: 0 })
+  }
+  const end = next[next.length - 1]
+  next[next.length - 1] = { ...end, fadeOutMs: Math.min(last.fadeOutMs, end.durationMs) }
+  return { ...after, audio: [...after.audio.filter((item) => item.role !== 'music'), ...next] }
 }
 
 /** A sentence nobody timed, such as one the owner recorded: its words share the length. */

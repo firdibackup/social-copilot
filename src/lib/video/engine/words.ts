@@ -4,7 +4,8 @@
  */
 import type { CaptionWord } from '../doc'
 
-const bare = (word: string) => word.toLocaleLowerCase('id-ID').replace(/[^\p{L}\p{N}]+/gu, '')
+/** A word as it is compared: no capitals, no punctuation. */
+export const bare = (word: string) => word.toLocaleLowerCase('id-ID').replace(/[^\p{L}\p{N}]+/gu, '')
 
 /** Puts the spoken words' times on the words of `text` as written, punctuation included. */
 export function alignBoundaries(text: string, spoken: readonly CaptionWord[]): CaptionWord[] {

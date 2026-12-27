@@ -103,16 +103,16 @@ const DOWNLOADS = 6
 const COVER_PHOTOS = 3
 const CELL = { width: 320, height: 260, columns: 4 }
 
-/** The candidates as one numbered contact sheet. */
-export async function contactSheet(thumbs: readonly Buffer[]): Promise<string> {
+/** The candidates as one numbered contact sheet; `from` numbers a next sheet on. */
+export async function contactSheet(thumbs: readonly Buffer[], { from = 0, width = CELL.width, height = CELL.height, quality = 82 } = {}): Promise<string> {
   const cells = await Promise.all(thumbs.map(async (thumb, index) => {
-    const number = Buffer.from(`<svg width="56" height="40"><rect width="56" height="40" fill="#000"/><text x="28" y="29" font-family="sans-serif" font-size="26" font-weight="700" fill="#fff" text-anchor="middle">${index + 1}</text></svg>`)
-    const input = await sharp(thumb).rotate().resize(CELL.width - 8, CELL.height - 8, { fit: 'contain', background: '#fff' }).flatten({ background: '#fff' })
+    const number = Buffer.from(`<svg width="56" height="40"><rect width="56" height="40" fill="#000"/><text x="28" y="29" font-family="sans-serif" font-size="26" font-weight="700" fill="#fff" text-anchor="middle">${from + index + 1}</text></svg>`)
+    const input = await sharp(thumb).rotate().resize(width - 8, height - 8, { fit: 'contain', background: '#fff' }).flatten({ background: '#fff' })
       .composite([{ input: number, left: 0, top: 0 }]).toBuffer()
-    return { input, left: (index % CELL.columns) * CELL.width + 4, top: Math.floor(index / CELL.columns) * CELL.height + 4 }
+    return { input, left: (index % CELL.columns) * width + 4, top: Math.floor(index / CELL.columns) * height + 4 }
   }))
-  const sheet = await sharp({ create: { width: CELL.columns * CELL.width, height: Math.ceil(thumbs.length / CELL.columns) * CELL.height, channels: 3, background: '#888' } })
-    .composite(cells).jpeg({ quality: 82 }).toBuffer()
+  const sheet = await sharp({ create: { width: CELL.columns * width, height: Math.ceil(thumbs.length / CELL.columns) * height, channels: 3, background: '#888' } })
+    .composite(cells).jpeg({ quality }).toBuffer()
   return `data:image/jpeg;base64,${sheet.toString('base64')}`
 }
 

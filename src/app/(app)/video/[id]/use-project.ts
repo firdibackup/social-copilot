@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { errorCode, videoApi } from '@/lib/video/client'
+import { followMusic } from '@/lib/video/compose'
 import type { VideoDoc } from '@/lib/video/doc'
 import { redo, startHistory, step, undo, type History } from '@/lib/video/history'
 import type { VideoErrorCode, VideoProjectDetail } from '@/lib/video/options'
@@ -16,7 +17,7 @@ export type Edit = (change: (doc: VideoDoc) => VideoDoc, tag?: string | null) =>
  * The document being edited: undo, redo and autosave. One save runs at a time and carries the revision it was made
  * from; when another tab saved meanwhile the server answers `conflict` and saving stops until the owner chooses.
  */
-export function useProject(project: Pick<VideoProjectDetail, 'id' | 'doc' | 'revision'>) {
+export function useProject(project: Pick<VideoProjectDetail, 'id' | 'doc' | 'revision'>, lengthOf: (assetId: string) => number | undefined) {
   const { id } = project
   const [history, setHistory] = useState(() => startHistory(project.doc))
   const [revision, setRevision] = useState(project.revision)
@@ -97,12 +98,15 @@ export function useProject(project: Pick<VideoProjectDetail, 'id' | 'doc' | 'rev
     /** The document this instant, for handlers that run after an await. */
     latest: () => now.current.present,
     revision, save, flush,
-    edit: ((change, tag = null) => set(step(now.current, change(now.current.present), tag))) as Edit,
+    edit: ((change, tag = null) => {
+      const { present, past } = now.current
+      set(step(now.current, followMusic([present, ...past.slice(-1)], change(present), lengthOf), tag))
+    }) as Edit,
     undo: () => set(undo(now.current)),
     redo: () => set(redo(now.current)),
     canUndo: history.past.length > 0,
     canRedo: history.future.length > 0,
-  }), [history, revision, save, flush, set])
+  }), [history, revision, save, flush, set, lengthOf])
 }
 
 const RETRY = 'video-save-again'

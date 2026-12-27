@@ -8,6 +8,9 @@ import { errorCode, videoApi } from '@/lib/video/client'
 import { insertAudio, insertClip, insertMusic, insertOverlay, replaceFile } from '@/lib/video/compose'
 import { newClip } from '@/lib/video/defaults'
 import { VIDEO_MAX_MS, type VideoDoc } from '@/lib/video/doc'
+import { animMs } from '@/lib/video/engine/anim'
+import { frameAtOrAfter } from '@/lib/video/engine/arrange'
+import { CAPTIONS_ID } from '@/lib/video/engine/boxes'
 import type { VideoMedia, VideoProjectDetail } from '@/lib/video/options'
 import { docDurationMs } from '@/lib/video/timeline'
 import { Compact } from './compact'
@@ -42,13 +45,13 @@ const watchWidth = (changed: () => void) => {
 /** The frame of the editor: it holds what the parts share and puts them in their places. */
 export function VideoEditor({ project, locale, reload }: { project: VideoProjectDetail; locale: Locale; reload: () => Promise<void> }) {
   const t = useTranslations('video')
-  const { doc, latest, revision, save, flush, edit, undo, redo, canUndo, canRedo } = useProject(project)
+  const { files, addFiles, renew } = useFiles(project.media)
+  const { doc, latest, revision, save, flush, edit, undo, redo, canUndo, canRedo } = useProject(project, useCallback((assetId: string) => files[assetId]?.durationMs, [files]))
   const [picked, setPicked] = useState<readonly string[]>([])
   const [panel, setPanel] = useState<PanelId | null>(project.doc.clips.length ? 'script' : 'media')
   const [message, setMessage] = useState<{ text: string; tone: Tone } | null>(null)
   const [finishAt, setFinishAt] = useState<number | null>(null)
   const [canvas, setCanvas] = useState<HTMLCanvasElement | null>(null)
-  const { files, addFiles, renew } = useFiles(project.media)
   const assets = useMemo(() => Object.fromEntries(Object.values(files).flatMap((file) => file.url ? [[file.id, { url: file.url, kind: file.kind }]] : [])), [files])
   const { state, playhead, seek, pause, toggle } = usePlayer(canvas, doc, assets, (assetId) => { if (assetId) renew() })
   const render = useRender(project, flush)
@@ -60,6 +63,7 @@ export function VideoEditor({ project, locale, reload }: { project: VideoProject
   const locked = save.state === 'conflict'
   // What was selected may be gone after an undo.
   const known = new Set([doc.clips, doc.overlays, doc.texts, doc.audio].flatMap((track) => track.map((item) => item.id)))
+  if (doc.captions.words.length) known.add(CAPTIONS_ID)
   const selection = picked.filter((id) => known.has(id))
   const selectedId = selection.at(-1) ?? null
   const select = (ids: string | readonly string[] | null) => setPicked(ids === null ? [] : typeof ids === 'string' ? [ids] : ids)
@@ -79,7 +83,13 @@ export function VideoEditor({ project, locale, reload }: { project: VideoProject
       const now = latest()
       put(insertClip(now, file, atMs ?? playhead.get(), atMs !== undefined), file, t(now.clips.length ? 'media.addedClip' : 'media.addedFirst'))
     },
-    addOverlay: (file, atMs) => put(insertOverlay(latest(), file, atMs ?? playhead.get()), file, t('media.addedOverlay')),
+    addOverlay: (file, atMs) => {
+      const made = insertOverlay(latest(), file, atMs ?? playhead.get())
+      put(made, file, t('media.addedOverlay'))
+      // Past the way it comes in, where it can be seen and moved.
+      const item = made.doc.overlays.find(({ id }) => id === made.id)!
+      seek(frameAtOrAfter(item.startMs + animMs(item.durationMs)))
+    },
     addAudio: (file, role, atMs) => {
       const sound = { assetId: file.id, durationMs: file.durationMs }
       if (role === 'music') put(insertMusic(latest(), sound, atMs), file, t('media.addedMusic'))

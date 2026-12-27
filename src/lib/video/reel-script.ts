@@ -61,7 +61,7 @@ export function parseReelAnswer(content: string, story: BoostStory, language: Co
     const motion = pick(row.gerak, MOTIONS, 'zoomIn')
     return say ? [{
       id: randomUUID(), voice: shownOf(say), say, onScreen: flat(row.teks_layar, 60),
-      queries: [...new Set(queries.map((query) => flat(query, 60)).filter(Boolean))].slice(0, 2), scene: flat(visual.adegan_ai, 400),
+      queries: [...new Set(queries.map((query) => flat(query, 60)).filter(Boolean))].slice(0, 3), scene: flat(visual.adegan_ai, 400),
       picture: sensitive && wanted === 'gambar_ai' ? 'commons_foto' : wanted,
       motion: sensitive && motion !== 'zoomOut' && motion !== 'none' ? 'zoomIn' : motion, transition: transitionOf(row.transisi, scene),
     }] : []

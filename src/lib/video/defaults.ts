@@ -1,5 +1,5 @@
 import {
-  VIDEO_DOC_VERSION,
+  VIDEO_DOC_VERSION, VIDEO_SIZES,
   type AudioItem, type Captions, type Clip, type Look, type Media, type Overlay, type TextItem, type TextStyle, type VideoDoc, type VideoRatio,
 } from './doc'
 
@@ -37,9 +37,24 @@ export const newText = (text: string, startMs: number, durationMs = PHOTO_MS, ex
   text, width: 0.84, style: { ...TEXT_STYLE }, ...extra,
 })
 
+/** About how tall a text stands, as a share of the picture's height: enough to keep two texts apart without a canvas. */
+export function textHeight({ text, width, style }: Pick<TextItem, 'text' | 'width' | 'style'>, ratio: VideoRatio): number {
+  const lines = text.split('\n').reduce((sum, line) => sum + Math.max(1, Math.ceil((line.length * style.size * 0.58) / width)), 0)
+  return (lines * style.size * style.lineHeight * VIDEO_SIZES[ratio].width) / VIDEO_SIZES[ratio].height
+}
+
+const cut = (text: string, max: number) => text.length > max ? `${text.slice(0, max).replace(/(\S)\s+\S*$/, '$1').slice(0, max - 1)}…` : text
+/** "Foto: name / licence" as it stands on the picture: a long name in short. The clip and its file keep the whole one. */
+export function shortCredit(credit: string): string {
+  const [, kind, maker, license] = /^(.*?:\s)(.+)\s\/\s(.+)$/.exec(credit) ?? []
+  return kind ? `${kind}${cut(maker.split(/\s[-–|]\s|\s?\(|,\s/)[0] || maker, 22)} / ${cut(license, 24)}` : credit
+}
+export const isCreditOf = (text: string, credit: string) => credit !== '' && (text === credit || text === shortCredit(credit))
+
+export const CREDIT_Y = 0.15
 /** Who made a photo or film, small in the corner Instagram leaves free. The licence asks for it, so it must stay readable. */
-export const newCredit = (credit: string, startMs: number, durationMs: number): TextItem => newText(credit, startMs, durationMs, {
-  transform: { x: 0.5, y: 0.165, scale: 1, rotation: 0, opacity: 1 }, enter: 'none', width: 0.86,
+export const newCredit = (credit: string, startMs: number, durationMs: number): TextItem => newText(shortCredit(credit), startMs, durationMs, {
+  transform: { x: 0.5, y: CREDIT_Y, scale: 1, rotation: 0, opacity: 1 }, enter: 'none', width: 0.86,
   style: { ...TEXT_STYLE, size: 0.032, weight: 600, shadow: false, box: { color: '#171827', opacity: 0.6, radius: 0.01 }, lineHeight: 1.35 },
 })
 
