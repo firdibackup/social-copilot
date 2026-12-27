@@ -1,6 +1,7 @@
 import { createCanvas } from '@napi-rs/canvas'
 import { beforeAll, describe, expect, it } from 'vitest'
-import type { Clip, TextStyle, VideoDoc } from '../doc'
+import { newCredit } from '../defaults'
+import type { Clip, TextItem, TextStyle, VideoDoc } from '../doc'
 import { drawFrame } from './draw'
 import { stillNeeds } from './measure'
 import { loadDocFonts } from './node/fonts'
@@ -62,11 +63,48 @@ beforeAll(async () => { await loadDocFonts(doc({ texts: [title(softBox())] })) }
 
 describe('the shade follows the picture', () => {
   it('dims a white picture until white letters read, and barely touches a dark or a middle one', () => {
+    // A large bold title needs 3:1, and no more than a little over it is taken from the picture.
     const on = (assetId: string) => doc({ clips: [photo(assetId)], texts: [title(softBox())] })
-    expect(contrastWithWhite(pixel(on('white'), 1000, 0.3))).toBeGreaterThanOrEqual(4.5)
+    const contrast = contrastWithWhite(pixel(on('white'), 1000, 0.3))
+    expect(contrast).toBeGreaterThanOrEqual(3.1)
+    expect(contrast).toBeLessThan(3.5)
     expect(shade(on('dark'), 1000, 0.3)).toBeLessThan(0.13)
     expect(shade(on('middle'), 1000, 0.3)).toBeLessThan(0.13)
-    expect(shade(on('white'), 1000, 0.3)).toBeGreaterThan(0.5)
+    expect(shade(on('white'), 1000, 0.3)).toBeGreaterThan(0.4)
+  })
+
+  it('keeps 4.5:1 for letters that are small or thin, and 3:1 for a heavy face of one weight', () => {
+    const reads = (style: Partial<TextStyle>, scale = 1) => {
+      const words = text('title', { text: 'Pabrik teh tua', transform: { ...transform, y: 0.3, scale }, style: { ...textStyle, box: softBox(), ...style } })
+      return contrastWithWhite(pixel(doc({ clips: [photo('white')], texts: [words] }), 1000, 0.3))
+    }
+    expect(reads({ size: 0.034 })).toBeGreaterThanOrEqual(4.5)
+    expect(reads({ weight: 400 })).toBeGreaterThanOrEqual(4.5)
+    // Shrunk on the frame, the letters are small whatever their style says.
+    expect(reads({ size: 0.08 }, 0.5)).toBeGreaterThanOrEqual(4.5)
+    expect(reads({ size: 0.11, font: 'Anton', weight: 400 })).toBeLessThan(3.5)
+  })
+
+  it('dims a picture enough for the word being said in yellow', () => {
+    const words = [{ text: 'halo', startMs: 0, endMs: 3000 }]
+    const captions = { ...doc().captions, on: true, preset: 'karaoke' as const, highlight: '#ffd43b', words, style: { ...textStyle, box: softBox(0.7) } }
+    const grey = pixel(doc({ clips: [photo('white')], captions }), 1000, 0.78)
+    // Yellow is darker than white, so it asks for more: 3.2:1 against its own luminance.
+    const yellow = 0.2126 * luminance(255) + 0.7152 * luminance(212) + 0.0722 * luminance(59)
+    expect((yellow + 0.05) / (luminance(grey) + 0.05)).toBeGreaterThanOrEqual(3.1)
+  })
+
+  it('dims a small credit only around itself, without darkening the title below it', () => {
+    const credit = newCredit('Foto: Midori / CC BY 3.0', 0, 3000)
+    const on = (texts: TextItem[]) => doc({ clips: [photo('white')], texts })
+    const low = title(softBox(), { transform: { ...transform, y: 0.32 } })
+    expect(pixel(on([credit]), 1000, 0)).toBe(255)
+    expect(pixel(on([credit]), 1000, 0.4)).toBe(255)
+    expect(contrastWithWhite(pixel(on([credit]), 1000, 0.15))).toBeGreaterThanOrEqual(4.5)
+    expect(Math.abs(pixel(on([credit, low]), 1000, 0.32) - pixel(on([low]), 1000, 0.32))).toBeLessThanOrEqual(2)
+    // No light band where the two fades meet: never much lighter than under the title.
+    const under = pixel(on([credit, low]), 1000, 0.32)
+    for (let y = 0.15; y <= 0.32; y += 0.005) expect(pixel(on([credit, low]), 1000, y)).toBeLessThanOrEqual(under + 6)
   })
 
   it('leaves a strength the owner chose as it is', () => {
@@ -108,7 +146,7 @@ describe('the shade follows the picture', () => {
         ctx.createLinearGradient = gradient
         return Math.max(0, ...stops)
       })
-      expect(Math.max(...alphas)).toBeGreaterThan(0.5)
+      expect(Math.max(...alphas)).toBeGreaterThan(0.4)
       expect(Math.min(...alphas)).toBeLessThan(0.13)
       expect(Math.max(...steps(alphas))).toBeLessThan(0.07)
     }
@@ -117,7 +155,7 @@ describe('the shade follows the picture', () => {
   it('stays to the end after the last subtitle', () => {
     const captions = { ...doc().captions, on: true, words: [{ text: 'halo', startMs: 800, endMs: 1400 }], style: { ...textStyle, box: softBox(0.7) } }
     const project = doc({ clips: [photo('white', { durationMs: 4000 })], captions })
-    for (const atMs of [0, 1000, 2500, 3960]) expect(shade(project, atMs, 0.78)).toBeGreaterThan(0.5)
+    for (const atMs of [0, 1000, 2500, 3960]) expect(shade(project, atMs, 0.78)).toBeGreaterThan(0.4)
   })
 
   it('is measured on a video’s stills, and keeps the box’s strength without them', () => {

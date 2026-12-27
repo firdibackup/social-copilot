@@ -1,10 +1,12 @@
 /**
  * The soft shade behind words with a soft box (`soft.ts`): one gradient down the frame, over the picture and
  * under every letter. It is only as strong as the picture behind the words asks for (`measure.ts`): a dark
- * photo is left nearly as it is, a white sky is dimmed until the letters read. Shades that meet merge, never
- * darker than the strongest, so the photo keeps its life outside the words. Between two of them a bright picture
- * is dimmed too: nearly as much in a narrow strip or on a washed-out sky, where a light stretch would look like a
- * band, and only lightly across a wide stretch of a photo, where the picture is what there is to see.
+ * photo is left nearly as it is, a white sky is dimmed until the letters read, less so for large bold letters
+ * than for small ones. A small line, such as a credit, is dimmed only around itself. Shades that meet merge,
+ * never darker than the strongest, so the photo keeps its life outside the words. Between two of them a bright
+ * picture is dimmed too: nearly as much in a narrow strip or on a
+ * washed-out sky, where a light stretch would look like a band, and only lightly across a wide stretch of a
+ * photo, where the picture is what there is to see.
  */
 import { textUnit, type Captions, type TextItem, type TextStyle, type VideoDoc } from '../doc'
 import { clamp, keyframed } from './anim'
@@ -13,7 +15,7 @@ import type { Layered } from './layout'
 import { clipGrids, toneOf, type Area, type Grid, type PaintPicture, type Rgb, type Tone } from './measure'
 import { isAutoShade, isSoft } from './soft'
 import type { Sources } from './sources'
-import { inkOf } from './text'
+import { inkOf, resolveFont } from './text'
 import { clipSpans, projectDurationMs, type ClipSpan } from './time'
 
 /** A shade comes over this long before its words, and goes over this long after them. */
@@ -29,13 +31,26 @@ const HOLD_END_MS = 3000
 const HOLD_START_MS = 1000
 /** Shares of the height: full strength a little past the words, then a long fade. */
 const PAD = 0.015
+/** A text resting this opaque or more has its whole shade: the source line rests just under 1. */
+const FULL_OPACITY = 0.95
 const FADE = 0.13
+/** A small line's shade stays by it: a shorter fade, and it never runs to an edge. */
+const SMALL_FADE = 0.09
 /** A shade this near the top or bottom edge runs into it: no strip of bright picture is left beyond the words. */
 const TO_EDGE = 0.2
 /** Steps of the gradient; `PAD` is wider than one step, so the letters always get the full strength. */
 const STEPS = 100
-/** The contrast the letters get, a little over the 4.5 they need, and the least and most a shade is for it. */
+/**
+ * The contrast the letters get, a little over what they need: 3:1 for large bold ones, 4.5:1 for the rest. Large
+ * is from `LARGE` of `textUnit` (about 19 points on a phone) at its smallest, bold from weight `BOLD` or a face
+ * that has a single, heavy weight.
+ */
+const LARGE_CONTRAST = 3.2
 const CONTRAST = 4.8
+const LARGE = 0.05
+const BOLD = 700
+const HEAVY_FACES = ['Anton', 'Archivo Black']
+/** The least and most a shade is for its contrast. */
 const LEAST = 0.1
 const MOST = 0.82
 /**
@@ -65,12 +80,24 @@ interface Words {
   judged: Area
   inks: string[]
   box: NonNullable<TextStyle['box']>
+  /** What the letters are to reach on their shaded picture. */
+  contrast: number
+  /** Letters too small to count as large: their shade stays around them. */
+  small: boolean
   /** 0..1 of the shade: its coming and going, and the words' own fading. */
   weight: number
 }
 
 /** A stretch of the height to darken, in px. */
-interface Band { top: number; bottom: number; alpha: number; color: string; shown: When[] }
+interface Band { top: number; bottom: number; alpha: number; color: string; shown: When[]; fade: number }
+
+/** What letters of `style`, drawn at `scale` of their size, ask of their shade. */
+function needs(style: TextStyle, scale = 1): Pick<Words, 'contrast' | 'small'> {
+  const face = resolveFont(style.font, style.weight)
+  const small = style.size * scale < LARGE
+  const bold = face.weight >= BOLD || HEAVY_FACES.includes(face.name)
+  return { contrast: !small && bold ? LARGE_CONTRAST : CONTRAST, small }
+}
 
 const smooth = (t: number) => t * t * (3 - 2 * t)
 
@@ -89,13 +116,13 @@ const luminance = (rgb: readonly number[]) => {
 }
 
 /** The least strength of `shade` at which letters of `ink` read on the picture; `null` when none does it. */
-function leastFor(tone: Tone, ink: Rgb, shade: Rgb): number | null {
+function leastFor(tone: Tone, ink: Rgb, shade: Rgb, contrast: number): number | null {
   const letters = luminance(ink)
   const darkens = luminance(shade) < letters
   const under = darkens ? tone.light : tone.dark
   const reads = (alpha: number) => {
     const behind = luminance(under.map((value, i) => value + (shade[i] - value) * alpha))
-    return (darkens ? (letters + 0.05) / (behind + 0.05) : (behind + 0.05) / (letters + 0.05)) >= CONTRAST
+    return (darkens ? (letters + 0.05) / (behind + 0.05) : (behind + 0.05) / (letters + 0.05)) >= contrast
   }
   if (reads(0)) return 0
   if (!reads(1)) return null
@@ -110,9 +137,9 @@ function leastFor(tone: Tone, ink: Rgb, shade: Rgb): number | null {
 }
 
 /** The strength the letters ask for. Letters no shade can make readable get what the box says, and no more. */
-const strengthFor = (tone: Tone, words: Pick<Words, 'inks' | 'box'>) =>
+const strengthFor = (tone: Tone, words: Pick<Words, 'inks' | 'box' | 'contrast'>) =>
   Math.max(...words.inks.map((ink) => {
-    const least = leastFor(tone, rgbOf(ink), rgbOf(words.box.color))
+    const least = leastFor(tone, rgbOf(ink), rgbOf(words.box.color), words.contrast)
     return least === null ? words.box.opacity : clamp(least, LEAST, MOST)
   }))
 
@@ -155,7 +182,7 @@ function textWords(ctx: CanvasRenderingContext2D, items: TextItem[], atMs: numbe
     // Where the text rests: the shade does not slide or pop with it.
     const local = (ms: number) => keyframed(item.transform, item.keyframes, clamp(ms, 0, item.durationMs))
     const now = local(atMs - item.startMs)
-    const weight = presentWeight * clamp(now.opacity, 0, 1)
+    const weight = presentWeight * clamp(now.opacity / FULL_OPACITY, 0, 1)
     if (weight <= 0 || now.scale <= 0) return []
 
     const ink = inkOf(ctx, item, sources, W, H)
@@ -171,12 +198,14 @@ function textWords(ctx: CanvasRenderingContext2D, items: TextItem[], atMs: numbe
     }
     const here = reach(now)
     // Measured over everywhere the text rests, so a moving one keeps one strength.
-    const all = [here, ...item.keyframes.map((frame) => reach(local(frame.atMs)))]
+    const rests = item.keyframes.map((frame) => local(frame.atMs))
+    const all = [here, ...rests.map(reach)]
     const judged = {
       left: Math.min(...all.map((area) => area.left)), right: Math.max(...all.map((area) => area.right)),
       top: Math.min(...all.map((area) => area.top)), bottom: Math.max(...all.map((area) => area.bottom)),
     }
-    return [{ shown, top: here.top, bottom: here.bottom, judged, inks: [item.style.color], box, weight }]
+    const smallest = Math.min(...(rests.length ? rests : [now]).map((state) => state.scale))
+    return [{ shown, top: here.top, bottom: here.bottom, judged, inks: [item.style.color], box, weight, ...needs(item.style, smallest) }]
   })
 }
 
@@ -228,7 +257,7 @@ function captionWords(ctx: CanvasRenderingContext2D, doc: VideoDoc, atMs: number
   // Only the picture the letters can stand on is judged, with a little room for the word that pops.
   const half = width / 2 / W + 0.02
   const judged = { left: 0.5 - half, right: 0.5 + half, top: top / H, bottom: (top + height) / H }
-  return { shown, top: judged.top, bottom: judged.bottom, judged, inks, box, weight }
+  return { shown, top: judged.top, bottom: judged.bottom, judged, inks, box, weight, ...needs(captions.style) }
 }
 
 const rgba = (color: string, alpha: number) => `rgba(${rgbOf(color).join(',')},${alpha.toFixed(4)})`
@@ -241,7 +270,7 @@ const within = (y: number, from: number, to: number, above: number, below: numbe
 /** The stretches between one shade and the next, each with the least strength it gets. */
 function gapsBetween(scene: Scene, atMs: number, bands: Band[], H: number) {
   const [first, ...rest] = [...bands].sort((a, b) => a.top - b.top)
-  const gaps: { top: number; bottom: number; alpha: number; above: number; below: number }[] = []
+  const gaps: { top: number; bottom: number; alpha: number; cap: number; above: number; below: number }[] = []
   let upper = first
   for (const lower of rest) {
     if (lower.top - upper.bottom >= 1) {
@@ -252,9 +281,9 @@ function gapsBetween(scene: Scene, atMs: number, bands: Band[], H: number) {
         const washed = smooth(clamp((white - WASHED[0]) / (WASHED[1] - WASHED[0]), 0, 1))
         return smooth(clamp((mean - DIM) / (BRIGHT - DIM), 0, 1)) * (LIGHT_FLOOR + (FULL_FLOOR - LIGHT_FLOOR) * Math.max(narrow, washed))
       }, FULL_FLOOR)
-      const alpha = share * Math.min(upper.alpha, lower.alpha)
+      const cap = Math.min(upper.alpha, lower.alpha)
       // The floor fades out inside the two shades, never past them: the picture below the subtitles is left alone.
-      if (alpha > 0) gaps.push({ top: upper.bottom, bottom: lower.top, alpha, above: upper.bottom - upper.top, below: lower.bottom - lower.top })
+      if (share * cap > 0) gaps.push({ top: upper.bottom, bottom: lower.top, alpha: share * cap, cap, above: upper.bottom - upper.top, below: lower.bottom - lower.top })
     }
     if (lower.bottom > upper.bottom) upper = lower
   }
@@ -279,30 +308,35 @@ export function drawScrim(ctx: CanvasRenderingContext2D, doc: VideoDoc, texts: L
     },
   }
   const bands: Band[] = words.map((own) => {
-    const { box, judged, shown, weight } = own
+    const { box, judged, shown, weight, small } = own
     // A strength the owner set is theirs; the two the app sets follow the picture.
     const strength = isAutoShade(box)
       ? overClips(scene, atMs, shown, (grids) => strengthFor(toneOf(grids, judged), own), box.opacity)
       : box.opacity
     const top = own.top * H
     const bottom = own.bottom * H
-    return { top: top < TO_EDGE * H ? 0 : top, bottom: bottom > (1 - TO_EDGE) * H ? H : bottom, alpha: strength * weight, color: box.color, shown }
+    const band = { alpha: strength * weight, color: box.color, shown }
+    if (small) return { ...band, top, bottom, fade: SMALL_FADE * H }
+    return { ...band, top: top < TO_EDGE * H ? 0 : top, bottom: bottom > (1 - TO_EDGE) * H ? H : bottom, fade: FADE * H }
   }).filter((band) => band.alpha > 0)
 
   const pad = PAD * H
   const fade = FADE * H
   for (const color of new Set(bands.map((band) => band.color))) {
-    const own = bands.filter((band) => band.color === color)
-    const strongest = Math.max(...own.map((band) => band.alpha))
+    const own = bands.filter((band) => band.color === color).sort((a, b) => a.alpha - b.alpha)
     const gaps = gapsBetween(scene, atMs, own, H)
     const gradient = ctx.createLinearGradient(0, 0, 0, H)
     for (let step = 0; step <= STEPS; step++) {
       const y = (step / STEPS) * H
-      // Two fades that meet fill each other in, up to the stronger shade, so no bright stripe stays between them.
-      const shade = Math.min(strongest, own.reduce((sum, band) => sum + band.alpha * within(y, band.top - pad, band.bottom + pad, fade, fade), 0))
-      const floor = gaps.reduce((most, gap) => Math.max(most, gap.alpha * within(y, gap.top, gap.bottom, Math.min(fade, gap.above), Math.min(fade, gap.below))), 0)
+      // Weakest first, each shade adds only what it has over those under it, as far as it reaches here: fades
+      // that meet fill each other in, none goes past the strongest, and no edge shows where one takes over.
+      const shade = own.reduce((under, band) => under + Math.max(0, band.alpha - under) * within(y, band.top - pad, band.bottom + pad, band.fade, band.fade), 0)
       // The floor lifts what is light and leaves what is full as it is, without an edge between the two.
-      gradient.addColorStop(step / STEPS, rgba(color, shade + floor * (1 - shade / strongest)))
+      const lifted = gaps.reduce((most, gap) => {
+        const floor = gap.alpha * within(y, gap.top, gap.bottom, Math.min(fade, gap.above), Math.min(fade, gap.below))
+        return Math.max(most, shade + floor * Math.max(0, 1 - shade / gap.cap))
+      }, shade)
+      gradient.addColorStop(step / STEPS, rgba(color, lifted))
     }
     ctx.save()
     ctx.fillStyle = gradient
