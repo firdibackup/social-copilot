@@ -35,8 +35,8 @@ const SLOWEST = 0.5
 const MOTIONS: Motion[] = ['zoomIn', 'panRight', 'zoomOut', 'panLeft']
 const CARDS = [['#14213d', '#3a5a98'], ['#1b4332', '#40916c'], ['#3c1642', '#8a3d8f'], ['#5f0f40', '#a4243b'], ['#0b3954', '#1f7a8c']]
 const CARD_LOOK = { ...PLAIN_LOOK, brightness: -80, blur: 60 }
-/** How a picture that comes back differs from the time before: closer, and to one side. */
-const CROPS = [{ zoom: 1, shift: 0 }, { zoom: 1.4, shift: -0.22 }, { zoom: 1.4, shift: 0.22 }, { zoom: 1.75, shift: 0 }]
+/** A picture that comes back is shown closer. Its focus stays: to one side of it the subject falls off the picture. */
+const AGAIN_ZOOM = 1.35
 const MUSIC_FADE_IN_MS = 800
 const MUSIC_FADE_OUT_MS = 1500
 
@@ -78,10 +78,9 @@ function mediaOf(visual: ReelVisual | undefined, ms: number, order: number, wish
     return { motion: 'none', fit: 'cover', focus: { x: 0.5, y: 0.5 }, zoom: 1, credit: '', sourceUrl: '', media: { kind: 'color', color, to } }
   }
   const again = visual.again ?? 0
-  const { zoom, shift } = CROPS[again % CROPS.length]
   const shared = {
-    fit: visual.whole && !again ? 'blur' as const : 'cover' as const, zoom, credit: visual.credit, sourceUrl: visual.sourceUrl,
-    focus: { x: Math.min(1, Math.max(0, visual.focus.x + shift)), y: visual.focus.y },
+    fit: visual.whole && !again ? 'blur' as const : 'cover' as const, zoom: again ? AGAIN_ZOOM : 1, credit: visual.credit, sourceUrl: visual.sourceUrl,
+    focus: visual.focus,
   }
   if (visual.kind === 'image') return { ...shared, motion: wish ?? MOTIONS[order % MOTIONS.length], media: { kind: 'image', assetId: visual.assetId } }
   const speed = fillSpeed(visual.durationMs, ms) ?? SLOWEST

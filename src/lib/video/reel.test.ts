@@ -169,5 +169,6 @@ describe('reel document', () => {
     // The same picture again is never the same crop.
     const twice = buildReelDoc([part(1, 3000, [photo]), part(2, 3000, [{ ...photo, again: 1 }])], { voiceName: 'Ardi', ratePct: 0, calm: false, source: '' })
     expect(twice.clips[1].zoom).toBeGreaterThan(twice.clips[0].zoom)
+    expect(twice.clips[1].focus).toEqual(twice.clips[0].focus)
   })
 })

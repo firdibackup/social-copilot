@@ -44,9 +44,11 @@ export function textHeight({ text, width, style }: Pick<TextItem, 'text' | 'widt
 }
 
 const cut = (text: string, max: number) => text.length > max ? `${text.slice(0, max).replace(/(\S)\s+\S*$/, '$1').slice(0, max - 1)}…` : text
-/** "Foto: name / licence" as it stands on the picture: a long name in short. The clip and its file keep the whole one. */
+/** "Foto: name / licence" as it stands on the picture: a long name in short, and one in letters the
+ * video's fonts don't have (they would come out as boxes) in the caption. The clip and its file keep the whole one. */
 export function shortCredit(credit: string): string {
   const [, kind, maker, license] = /^(.*?:\s)(.+)\s\/\s(.+)$/.exec(credit) ?? []
+  if (maker && /[^\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}]/u.test(maker)) return `${kind}nama di caption / ${cut(license, 24)}`
   return kind ? `${kind}${cut(maker.split(/\s[-–|]\s|\s?\(|,\s/)[0] || maker, 22)} / ${cut(license, 24)}` : credit
 }
 export const isCreditOf = (text: string, credit: string) => credit !== '' && (text === credit || text === shortCredit(credit))

@@ -163,6 +163,8 @@ describe('music and the length of the video', () => {
 it('writes a long maker\'s name short on the picture and gives two pictures at once their own line', () => {
   expect(shortCredit('Ilustrasi. Foto: GT#4 - thank you for your support from Singapore / CC BY 2.0')).toBe('Ilustrasi. Foto: GT#4 / CC BY 2.0')
   expect(shortCredit('Video: Yayasan Dokumentasi Kota Bandung / CC0')).toBe('Video: Yayasan Dokumentasi… / CC0')
+  expect(shortCredit('Foto: 彭嘉傑 & Google / CC BY 2.5')).toBe('Foto: nama di caption / CC BY 2.5')
+  expect(shortCredit('Foto: Jakub Hałun / CC BY 4.0')).toBe('Foto: Jakub Hałun / CC BY 4.0')
   expect([shortCredit('Ilustrasi AI'), shortCredit('Foto: detikFood')]).toEqual(['Ilustrasi AI', 'Foto: detikFood'])
   const long = 'Foto: GT#4 - thank you / CC BY 2.0'
   const clip = insertClip(emptyDoc(), file({ credit: long }), 0)!.doc
