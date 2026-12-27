@@ -79,7 +79,12 @@ function ReelProgress({ job: first, title, reload, skip }: { job: VideoJob; titl
   useEffect(() => {
     if (!following) return
     const leave = new AbortController()
-    followJob(first.id, setJob, leave.signal).then(reload).catch((cause: unknown) => { if (!leave.signal.aborted) setError(errorCode(cause)) })
+    followJob(first.id, setJob, leave.signal).then(reload).catch((cause: unknown) => {
+      if (leave.signal.aborted) return
+      // The cancelling this waited for is over: Coba lagi has to work again.
+      setAsked(false)
+      setError(errorCode(cause))
+    })
     return () => leave.abort()
   }, [following, attempt, first.id, reload])
 
