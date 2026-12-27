@@ -4,14 +4,13 @@ import { AudioLines, ExternalLink, FileText, Plus } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useId, useState, useSyncExternalStore } from 'react'
 import { plainUrl } from '@/lib/video/client'
-import { isCreditOf } from '@/lib/video/defaults'
 import type { VideoDoc } from '@/lib/video/doc'
 import { frameAtOrAfter, showClipAt } from '@/lib/video/engine/arrange'
 import { VOICE_TEXT_MAX } from '@/lib/video/options'
 import { clock, cx, FIELD, FOCUS, PRIMARY, SECONDARY } from './controls'
 import { useEditor } from './editor-context'
 import { RemakeButton, VoiceFailed } from './panel-voice'
-import { scenes, type Scene } from './scenes'
+import { headlines, scenes, type Scene } from './scenes'
 
 /** What `Clip.line` holds; a sentence that has a voice may be longer. */
 const LINE_MAX = 400
@@ -61,8 +60,7 @@ function useSceneAtPlayhead(rows: readonly Scene[]): string | null {
 
 /** The largest text that starts in the scene: its headline, not the credit in the corner. */
 function headline(doc: VideoDoc, { startMs, endMs }: Scene) {
-  const credits = doc.clips.map((clip) => clip.credit)
-  return doc.texts.filter((item) => item.startMs >= startMs && item.startMs < endMs && item.text.trim() && !credits.some((credit) => isCreditOf(item.text, credit)))
+  return headlines(doc).filter((item) => item.startMs >= startMs && item.startMs < endMs)
     .reduce<VideoDoc['texts'][number] | null>((best, item) => best && best.style.size * best.transform.scale >= item.style.size * item.transform.scale ? best : item, null)
 }
 
@@ -91,7 +89,7 @@ function SceneRow({ scene, number, active }: { scene: Scene; number: number; act
           <p className="text-xs text-ink-muted tabular-nums">{h('span', { from: clock(startMs), to: clock(endMs) })}</p>
           {silent && text.trim() && <p className="mt-0.5 text-xs font-medium text-amber-800">{h('silent')}</p>}
         </div>
-        {clipId && <button type="button" aria-label={h('changePictureOf', { number })} onClick={() => { go(); replacePicture(clipId) }} className={cx('ml-auto min-h-9 max-w-20 shrink-0 rounded-md px-1.5 text-right text-xs font-semibold text-accent-deep hover:underline', FOCUS)}>{t('kanvas.replace.button')}</button>}
+        {clipId && <button type="button" aria-label={h('changePictureOf', { number })} onClick={() => { go(); replacePicture(clipId) }} className={cx('ml-auto min-h-9 shrink-0 lg:max-w-20 rounded-md px-1.5 text-right text-xs font-semibold text-accent-deep hover:underline', FOCUS)}>{t('kanvas.replace.button')}</button>}
       </div>
       <textarea id={id} rows={text.length > 90 ? 4 : 3} maxLength={silent ? LINE_MAX : VOICE_TEXT_MAX} placeholder={h('placeholder')} disabled={voices.busy.includes(target)} value={text}
         onFocus={show} onChange={(event) => voices.write(target, event.target.value)} className={cx(FIELD, 'py-2 leading-relaxed')} />

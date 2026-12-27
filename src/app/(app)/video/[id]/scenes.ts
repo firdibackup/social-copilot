@@ -1,5 +1,7 @@
+import { isCreditOf } from '@/lib/video/defaults'
 import type { VideoDoc } from '@/lib/video/doc'
 import { clipSpans } from '@/lib/video/engine'
+import { frameAtOrAfter } from '@/lib/video/engine/arrange'
 
 export interface Scene {
   key: string
@@ -32,4 +34,16 @@ export function scenes(doc: VideoDoc): Scene[] {
   }
   const loose = voices.filter((item) => !placed.has(item.id)).map((item) => ({ key: item.id, clipId: null, line: item.id, startMs: item.startMs, endMs: item.startMs + item.durationMs }))
   return [...out, ...loose].sort((a, b) => a.startMs - b.startMs)
+}
+
+/** The texts on screen, without the credits in the corner. */
+export function headlines(doc: VideoDoc) {
+  const credits = doc.clips.map((clip) => clip.credit)
+  return doc.texts.filter((item) => item.text.trim() && !credits.some((credit) => isCreditOf(item.text, credit)))
+}
+
+/** Where the cover starts out: the first headline once it stands. The very first frame has none yet. */
+export function coverAt(doc: VideoDoc): number {
+  const first = headlines(doc).sort((a, b) => a.startMs - b.startMs)[0]
+  return first ? frameAtOrAfter(first.startMs + Math.min(1000, first.durationMs / 2)) : 0
 }

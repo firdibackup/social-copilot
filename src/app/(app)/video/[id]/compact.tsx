@@ -150,7 +150,11 @@ function JointButton({ joint }: { joint: Joint }) {
   const Icon = set ? PANEL_ICONS.transitions : Plus
   return (
     <button type="button" disabled={locked} aria-pressed={on} aria-label={t(set ? 'jointSet' : 'jointNone', { number: joint.index + 1 })}
-      onClick={() => { pause(); select(null); seek(frameAtOrAfter(joint.atMs)) }}
+      onClick={() => {
+        pause(); select(null); seek(frameAtOrAfter(joint.atMs))
+        // Its choices are under the packs, below the edge of a phone.
+        document.getElementById('video-joint')?.scrollIntoView({ block: 'start' })
+      }}
       className={cx('flex h-14 w-9 items-center justify-center rounded-lg border disabled:opacity-40', on ? 'border-accent bg-accent text-white' : 'border-hairline bg-white', !on && (set ? 'text-accent-deep' : 'text-ink-muted'), FOCUS)}>
       <Icon size={16} aria-hidden="true" />
     </button>

@@ -298,7 +298,8 @@ function Posted({ at, leave }: { at: string; leave: () => void }) {
     <div className="space-y-4 p-5">
       <p role="status" className="flex items-start gap-2 text-sm"><CircleCheck size={18} className="shrink-0 text-mint-ink" aria-hidden="true" />{when ? h('schedule.scheduledText', { when: slotLabel(when, new Date(), locale), account: instagram ? `@${instagram.username}` : 'Instagram' }) : h('schedule.draftedText')}</p>
       <div className="flex flex-wrap gap-2">
-        <Link href="/kalender" className={cx(PRIMARY, TALL)}>{t('calendar')}</Link>
+        {/* A draft has no day, so only the list shows it. */}
+        <Link href={when ? `/kalender?bulan=${at.slice(0, 7)}` : '/kalender?tampilan=daftar'} className={cx(PRIMARY, TALL)}>{t('calendar')}</Link>
         <button type="button" className={cx(SECONDARY, TALL)} onClick={leave}>{h('finish.keepEditing')}</button>
       </div>
     </div>

@@ -71,7 +71,7 @@ export function TransitionsPanel() {
           ))}
         </div>
       </Group>
-      <Group title={t('kanvas.joint', { from: joint.index, to: joint.index + 1 })}>
+      <div id="video-joint"><Group title={t('kanvas.joint', { from: joint.index, to: joint.index + 1 })}>
         <div className="grid grid-cols-3 gap-1.5">
           {TRANSITIONS.map((which) => (
             <TileButton key={which} size={size} rest={750} loop={LOOP_MS} label={t(`choices.transition.${which}`)} aria-pressed={kind === which}
@@ -87,7 +87,7 @@ export function TransitionsPanel() {
             <button type="button" className={cx(SECONDARY, 'h-9 w-full')} onClick={() => once({ kind: 'none' })}><Trash2 size={15} aria-hidden="true" />{t('kanvas.removeTransition')}</button>
           </>
         )}
-      </Group>
+      </Group></div>
     </>
   )
 }
