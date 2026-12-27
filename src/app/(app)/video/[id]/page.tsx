@@ -12,7 +12,7 @@ import { requireVideo } from '@/lib/video/access'
 import { VideoError } from '@/lib/video/error'
 import { getVideoProject } from '@/lib/video/projects'
 import { mayPublishReels } from '@/lib/video/reel-publish'
-import { BrokenProject, VideoWorkspace } from './workspace'
+import { UnusableProject, VideoWorkspace } from './workspace'
 
 type Props = PageProps<'/video/[id]'>
 
@@ -38,11 +38,9 @@ async function Project({ params }: Pick<Props, 'params'>) {
     console.error('[video] sakelar terbit gagal dibaca:', describeError(cause))
     return false
   }), getVideoProject(scope, id).catch((error: unknown) => {
-    if (error instanceof VideoError && error.code === 'project_missing') return null
-    if (error instanceof VideoError && error.code === 'project_broken') return 'broken' as const
+    if (error instanceof VideoError && (error.code === 'project_missing' || error.code === 'project_broken')) return error.code
     throw error
   })])
-  if (!project) notFound()
   const instagram = connected === undefined ? undefined : connected?.status === 'active' ? { username: connected.username } : null
-  return <IntlMessages namespaces={['common', 'video']}>{project === 'broken' ? <BrokenProject /> : <VideoWorkspace project={project} locale={locale} instagram={instagram} mayPublish={mayPublish} />}</IntlMessages>
+  return <IntlMessages namespaces={['common', 'video']}>{typeof project === 'string' ? <UnusableProject code={project} /> : <VideoWorkspace project={project} locale={locale} instagram={instagram} mayPublish={mayPublish} />}</IntlMessages>
 }

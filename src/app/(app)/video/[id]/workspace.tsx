@@ -15,12 +15,13 @@ const ended = (job: VideoJob) => job.status === 'failed' || job.status === 'canc
 /** These reasons already say that the credits came back. */
 const SAYS_REFUNDED: readonly VideoErrorCode[] = ['script', 'no_pictures']
 
-export function BrokenProject() {
+/** The video is damaged, or its link outlived it. */
+export function UnusableProject({ code }: { code: 'project_broken' | 'project_missing' }) {
   const t = useTranslations('video')
   return (
     <div className="mx-auto max-w-md space-y-4 p-6">
-      <p role="alert" className={ALERT}>{t('errors.project_broken')}</p>
-      <Link href="/video" className={SECONDARY}><ArrowLeft size={16} aria-hidden="true" />{t('editor.back')}</Link>
+      <p role="alert" className={ALERT}>{t(`errors.${code}`)}</p>
+      <Link href="/video" className={cx(SECONDARY, 'h-11')}><ArrowLeft size={16} aria-hidden="true" />{t('editor.back')}</Link>
     </div>
   )
 }
