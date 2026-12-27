@@ -46,6 +46,10 @@ const PRELOAD_MS = 3000
 const JUMP_SECONDS = 0.8
 const NUDGE_SECONDS = 0.06
 const WAIT_MS = 8000
+/** Playing starts once what the next stretch is drawn with has come; the rest comes while it plays. */
+const START_AHEAD_MS = 3000
+/** It holds this far before something that has not come. */
+const HOLD_AHEAD_MS = 100
 /** Pictures asked for at once after those on screen. */
 const AT_ONCE = 3
 /** How long after the last change the pictures behind the words are measured ahead. */
@@ -53,6 +57,8 @@ const MEASURE_AFTER_MS = 500
 /** How long after the last change to the sound its loudness is measured again. */
 const LEVEL_AFTER_MS = 300
 
+/** A picture or video frame that the frames from `from` to `to` are drawn or shaded with. */
+interface Need { from: number; to: number; clip: number; key: string; load: () => Promise<void> }
 interface VideoSlot { element: HTMLVideoElement; assetId: string; url: string }
 interface ImageSlot { element: HTMLImageElement; url: string; ready: Promise<void> }
 /** A video frame the shade behind words is measured on. */
@@ -96,6 +102,9 @@ export class VideoPlayer {
   private stills = new Map<string, StillSlot>()
   private readers = new Map<string, StillReader>()
   private fills = 0
+  private needs: Need[] = []
+  /** The keys of `needs` that have arrived or failed for good. */
+  private settled = new Set<string>()
   private buffers = new Map<string, Promise<AudioBuffer | null>>()
   private decoded = new Map<string, AudioBuffer | null>()
   private current = new Map<string, HTMLVideoElement>()
@@ -274,6 +283,8 @@ export class VideoPlayer {
     const used = new Set([...this.doc.clips, ...this.doc.overlays].flatMap(({ media }) => (media.kind === 'image' ? [media.assetId] : [])))
     for (const [id, slot] of this.images) if (!used.has(id) || this.assets[id]?.url !== slot.url) { slot.element.src = ''; this.images.delete(id) }
     this.prune(new Set(stillNeeds(this.doc).map((need) => `${need.assetId}@${need.sourceMs}`)))
+    this.needs = this.listNeeds()
+    this.settled.clear()
     const items = new Map(videoItems(this.doc).map((item) => [item.id, item.media.assetId]))
     for (const [id, slot] of this.videos) if (items.get(id) !== slot.assetId || this.assets[slot.assetId]?.url !== slot.url) this.drop(id)
     this.measure()
@@ -290,13 +301,36 @@ export class VideoPlayer {
     return { clips: new Set(near.map((span) => span.index)), images: [...new Set(images.flatMap((media) => (media.kind === 'image' ? [media.assetId] : [])))] }
   }
 
-  /** Every picture, those from the playhead on first. */
-  private inOrder(): string[] {
-    const items = [
-      ...clipSpans(this.doc).map((span) => ({ media: span.clip.media, startMs: span.startMs, endMs: span.endMs })),
-      ...this.doc.overlays.map((item) => ({ media: item.media, startMs: item.startMs, endMs: item.startMs + item.durationMs })),
-    ].sort((a, b) => Number(a.endMs < this.ms) - Number(b.endMs < this.ms) || a.startMs - b.startMs)
-    return [...new Set(items.flatMap(({ media }) => (media.kind === 'image' ? [media.assetId] : [])))]
+  /**
+   * Per clip, what its frames take: its pictures and those lying on it, and the video frames its shade is measured
+   * on. All of a clip's are needed as soon as its shade starts to ease in, a little before the clip itself.
+   */
+  private listNeeds(): Need[] {
+    const spans = clipSpans(this.doc)
+    const total = this.durationMs
+    return spans.flatMap((span, i) => {
+      const end = i === spans.length - 1 ? Math.max(total, span.endMs) : span.endMs
+      const when = { from: span.startMs - CLIP_MS, to: end + CLIP_MS, clip: span.index }
+      const over = this.doc.overlays.filter((item) => item.startMs < end && item.startMs + item.durationMs > span.startMs)
+      const pictures = [span.clip, ...over].flatMap(({ media }) => {
+        if (media.kind !== 'image') return []
+        const url = this.assets[media.assetId]?.url
+        return url ? [{ ...when, key: url, load: () => this.image(media.assetId) }] : []
+      })
+      const stills = stillNeeds(this.doc, new Set([span.index])).map(({ assetId, sourceMs }) => ({
+        ...when, key: `${this.assets[assetId]?.url}@${sourceMs}`, load: () => this.still(assetId, sourceMs),
+      }))
+      return [...pictures, ...stills]
+    })
+  }
+
+  private load(need: Need): Promise<void> {
+    return need.load().then(() => { this.settled.add(need.key) })
+  }
+
+  /** Whether everything the frames from `from` to `to` take has come. */
+  private loaded(from: number, to: number): boolean {
+    return this.needs.every((need) => need.to < from || need.from > to || this.settled.has(need.key))
   }
 
   /** Settles once the pictures and video frames of the frame at the playhead have arrived or failed. */
@@ -389,19 +423,24 @@ export class VideoPlayer {
 
   /**
    * Fetches what the frame on screen does not need: first it has the connection to itself, then the other pictures
-   * come in the order they play, then the video stills, and the pictures are measured ahead of playing.
+   * and video stills come in the order they play, and the pictures are measured ahead of playing.
    */
   private async fill(): Promise<void> {
     const turn = ++this.fills
     const stale = () => this.dead || turn !== this.fills
     await this.onScreen()
     if (stale()) return
-    const queue = this.inOrder()
+    // Soonest from the playhead first; what lies behind it last.
+    const queue = [...this.needs].sort((a, b) => Number(a.to < this.ms) - Number(b.to < this.ms) || a.from - b.from)
     await Promise.all(Array.from({ length: AT_ONCE }, async () => {
-      while (!stale() && queue.length) await this.image(queue.shift()!)
+      while (!stale() && queue.length) {
+        const need = queue.shift()!
+        await this.load(need)
+        // While playing, a clip is measured as soon as it can be, not when it comes on screen.
+        if (this.wanted && !stale()) this.measureShades(need.clip)
+      }
     }))
     if (stale()) return
-    await Promise.all(stillNeeds(this.doc).map((need) => this.still(need.assetId, need.sourceMs)))
     await new Promise((done) => setTimeout(done, MEASURE_AFTER_MS))
     // One clip at a time, so the page stays responsive; playing measures what is left itself.
     for (const span of clipSpans(this.doc)) {
@@ -531,10 +570,11 @@ export class VideoPlayer {
     await this.prepare(fromMs)
     if (stale()) return
     this.draw(fromMs)
+    void this.fill()
+    // All the sound, so none of it is left out, and the pictures of the first stretch. `tick` holds for the rest.
     const sounds = this.segments.filter((segment) => segment.role !== 'clip').map((segment) => this.buffer(segment.assetId))
-    // Playing needs everything: a picture that came late would show as a gap, a shade as a jump.
-    const pictures = [...this.inOrder().map((id) => this.image(id)), ...stillNeeds(this.doc).map((need) => this.still(need.assetId, need.sourceMs))]
-    await Promise.all([...pictures, ...sounds])
+    const first = this.needs.filter((need) => need.to >= fromMs && need.from <= fromMs + START_AHEAD_MS).map((need) => this.load(need))
+    await Promise.all([...first, ...sounds])
     if (turn !== this.turn || !this.wanted || this.dead || !this.audio) return
     this.measureShades()
     this.startedAt = this.audio.currentTime + 0.05
@@ -580,15 +620,15 @@ export class VideoPlayer {
 
   /**
    * Starts, follows and mutes the video elements so they match the clock. False, with all of them paused, while
-   * one that is on screen has nothing to show yet.
+   * one that is on screen has nothing to show yet, or `loaded` is not.
    */
-  private follow(ms: number): boolean {
+  private follow(ms: number, loaded: boolean): boolean {
     const on = videoItems(this.doc).flatMap((item) => {
       const element = ms >= item.startMs && ms < item.endMs ? this.videos.get(item.id)?.element : undefined
       return element ? [{ item, element }] : []
     })
     // A broken file never becomes ready and must not stop playback.
-    const ready = on.every(({ element }) => element.readyState >= 2 || element.error !== null)
+    const ready = loaded && on.every(({ element }) => element.readyState >= 2 || element.error !== null)
     const playing = new Set(ready ? on.map(({ element }) => element) : [])
     for (const { element } of this.videos.values()) if (!playing.has(element) && !element.paused) element.pause()
     if (!ready) return false
@@ -637,8 +677,9 @@ export class VideoPlayer {
     }
     this.ms = ms
     this.manage(ms)
-    const ready = this.follow(ms)
-    // A video that has nothing to show holds the clock, so sound and picture stay together.
+    // After running out it waits for a whole stretch again, so it does not stop again straight away.
+    const ready = this.follow(ms, this.loaded(ms, ms + (this.waiting ? START_AHEAD_MS : HOLD_AHEAD_MS)))
+    // A video or picture that has not come holds the clock, so sound and picture stay together.
     if (!ready && !this.waiting) {
       this.waiting = true
       void this.audio.suspend()
