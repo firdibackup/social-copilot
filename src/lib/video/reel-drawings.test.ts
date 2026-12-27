@@ -47,6 +47,13 @@ describe('the drawings of a reel', () => {
     ])
   })
 
+  it('draws somebody on a phone when its screen is out of sight', () => {
+    const read = (picture: string) => [...readDrawings(JSON.stringify({ adegan: [{ no: 1, subject: 'person holding smartphone', kind: 'smartphone', picture }] }), [0], new Map(), '').plans.keys()]
+    expect(read('A person on a terrace seen from behind, screen not visible.')).toEqual([0])
+    expect(read('A smartphone in a hand above a wooden table.')).toEqual([])
+    expect(read('A man seen from behind with a blank screen.')).toEqual([])
+  })
+
   it('draws nothing that comes out as an empty box, and takes a card for it as long as there is room', () => {
     const rows = [
       { no: 1, subject: 'hand holding a smartphone', kind: 'smartphone', picture: 'A phone on a table.' },

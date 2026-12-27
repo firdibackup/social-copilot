@@ -23,9 +23,13 @@ const BLANK = ['screen', 'phone', 'smartphone', 'cellphone', 'mobile', 'laptop',
   'sign', 'signboard', 'billboard', 'board', 'whiteboard', 'blackboard', 'poster', 'banner', 'calendar', 'planner']
 const EMPTY = /\b(?:blank|empty|plain|unmarked)\s+(?:white\s+|black\s+)?(?:screens?|displays?|pages?|papers?|sheets?|signs?|signboards?|cards?|tickets?|receipts?|posters?|labels?|calendars?)\b/i
 
+/** Somebody busy with a phone or laptop whose screen can't be seen: the person is the picture. */
+const USER = /\b(?:person|people|man|woman|commuter|passenger|worker|student|user|hands?|thumbs?)\b/i
+const UNSEEN = /\bfrom behind\b|\bscreens? (?:is |are )?(?:not visible|hidden|out of view|turned away|unseen|facing away)|\bback of the (?:phone|laptop)/i
+
 const words = (text: string) => text.toLowerCase().split(/[^\p{L}]+/u).filter(Boolean).map((word) => (word.length > 3 ? word.replace(/s$/, '') : word))
 /** The noun a phrase is about: "paper trumpet on a wooden table" is about a trumpet. */
-const head = (phrase: string) => words(phrase.split(/\b(?:of|on|in|at|with|next|beside|near|under|inside|from|for|and)\b/i)[0]).at(-1) ?? ''
+const head = (phrase: string) => words(phrase.split(/\b(?:of|on|in|at|with|next|beside|near|under|inside|from|for|and|holding|using|typing|carrying|looking|watching)\b/i)[0]).at(-1) ?? ''
 const kinds = ({ kind }: Pick<Drawing, 'kind'>) => {
   const noun = head(kind)
   return ALIKE.find((group) => group.includes(noun)) ?? [noun]
@@ -67,7 +71,8 @@ export function readDrawings(content: string, wanted: readonly number[], made: D
     const twin = [...made, ...plans].find(([, other]) => sameThing({ kind, subject }, other))
     const forged = forgedIn({ subject, picture })
     const product = products.find((name) => `${subject} ${picture}`.toLowerCase().includes(name.toLowerCase()))
-    const blank = BLANK.includes(head(kind)) ? kind : BLANK.includes(head(subject)) ? subject : picture.match(EMPTY)?.[0]
+    const used = USER.test(`${subject} ${picture}`) && UNSEEN.test(`${subject} ${picture}`)
+    const blank = used ? picture.match(EMPTY)?.[0] : BLANK.includes(head(kind)) ? kind : BLANK.includes(head(subject)) ? subject : picture.match(EMPTY)?.[0]
     if (forged.length) issues.push(`Adegan ${scene + 1}: ${forged.join(', ')} tidak boleh digambar. Pilih benda lain.`)
     else if (product) issues.push(`Adegan ${scene + 1}: ${product} barang bermerek, tidak boleh digambar. Gambar barang jenis itu tanpa merek kalau kalimatnya bicara umum, atau isi "kartu": true.`)
     else if (blank) issues.push(`Adegan ${scene + 1}: "${blank}" akan tampak kosong karena tidak boleh ada tulisannya. Pilih orang, tempat, atau benda nyata, atau isi "kartu": true.`)

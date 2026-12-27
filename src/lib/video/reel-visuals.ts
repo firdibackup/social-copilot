@@ -474,12 +474,12 @@ export async function findReelVisuals(
     return false
   }
   const seen = () => visuals.flat().flatMap(({ assetId }) => looks.get(assetId)?.sees || [])
-  /** Draws these scenes; those the director or the image channels leave empty stay so. */
+  /** Draws these scenes; those the director or the image channels leave empty stay so. `cardsFull`: only until the cards fit. */
   const drawAll = async (wanted: readonly number[], why: string[] = [], cardsFull = false, onEach: (fraction: number) => void = () => {}) => {
     if (!mayDraw || !wanted.length || failed >= AI_FAILS_MAX || drawings >= DRAWN_MAX) return
     const plans = await planDrawings(context, story, scenes, wanted, made, seen(), people, why, cardsFull)
     for (const [at, scene] of wanted.entries()) {
-      const plan = plans.get(scene)
+      const plan = !cardsFull || crowd().includes(scene) ? plans.get(scene) : undefined
       if (plan) await drawn(scene, plan)
       onEach((at + 1) / wanted.length)
       await context.check()
@@ -556,10 +556,9 @@ export async function findReelVisuals(
     const left = [...gone].filter((scene) => !visuals[scene].length).sort((a, b) => a - b)
     for (const scene of left) await fill(scene)
     await drawAll(left.filter((scene) => !visuals[scene].length && !scenes[scene].product), why)
-    // Too many cards: those that could have been a picture are drawn after all, as many as it takes.
+    // Too many cards: those that could have been a picture are planned after all, and drawn until it is enough.
     const soft = crowd().filter((scene) => !numbers[scene] && !scenes[scene].product)
-    const over = Math.max(1, visuals.filter((list) => !list.length).length - cardsMax(scenes.length))
-    if (soft.length) await drawAll(soft.slice(0, over).sort((a, b) => a - b), why, true)
+    if (soft.length) await drawAll(soft, why, true)
     await context.check()
     if (visuals.flat().length === before && !skipped) break
   }
