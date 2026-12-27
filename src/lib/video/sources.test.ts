@@ -71,6 +71,7 @@ describe('hitCredit', () => {
   it('names the author once, without a label Commons put before the name', () => {
     expect(hitCredit({ kind: 'video', author: 'Foto: Jonn Leffmann', license: 'CC BY 3.0' }, 'en')).toBe('Video: Jonn Leffmann / CC BY 3.0')
     expect(hitCredit({ kind: 'image', author: 'Photoshop Budi', license: 'CC0' }, 'en')).toBe('Photo: Photoshop Budi / CC0')
+    expect(hitCredit({ kind: 'image', author: 'Unknown author Unknown author', license: 'CC BY 4.0' }, 'id')).toBe('Foto: Unknown author / CC BY 4.0')
   })
 })
 
