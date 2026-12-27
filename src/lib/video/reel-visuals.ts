@@ -41,6 +41,8 @@ const DRAWN_MAX = 12
 const PLAN_TRIES = 3
 /** How often the finished frames are looked at. What the last look turns down becomes a card. */
 const REVIEWS = 4
+/** How often at most, when that card would be one too many and cancel the reel: its scene gets another picture instead. */
+const REVIEWS_MAX = 6
 /** After this many scenes whose picture by AI failed twice the channels are down: asking on only keeps the owner waiting. */
 const AI_FAILS_MAX = 2
 /** A scene longer than this shows two pictures, when a second one fits. */
@@ -516,8 +518,8 @@ export async function findReelVisuals(
     return cards.map((card, scene) => ({ card, shots: visuals[scene] }))
   }
   const starts = spansMs.map((_, scene) => spansMs.slice(0, scene).reduce((sum, ms) => sum + ms, 0))
-  for (let round = 1; round <= REVIEWS; round++) {
-    const last = round === REVIEWS
+  for (let round = 1; round <= REVIEWS_MAX; round++) {
+    const last = round >= REVIEWS
     const shots = scenes.flatMap((_, scene) => visuals[scene].map(({ assetId }) => ({ scene, assetId, by: looks.get(assetId)!.by })))
     const doc = assemble(standing())
     const clips = clipSpans(doc).map(({ startMs, endMs }, index) => ({ startMs, endMs, media: doc.clips[index].media }))
@@ -550,8 +552,9 @@ export async function findReelVisuals(
       // One of two pictures in a long scene can simply go, unless the sentence names both.
       visuals[scene] = picks.things[scene] ? [] : visuals[scene].filter((visual) => visual.assetId !== assetId)
     }
-    onProgress(0.8 + 0.2 * round / REVIEWS)
-    if (last || nobody) break
+    onProgress(0.8 + 0.2 * round / REVIEWS_MAX)
+    // Past the usual rounds only for a reel that would be cancelled over what this one took away.
+    if (nobody || round === REVIEWS_MAX || (last && !crowd().length)) break
     const before = visuals.flat().length
     const left = [...gone].filter((scene) => !visuals[scene].length).sort((a, b) => a - b)
     for (const scene of left) await fill(scene)

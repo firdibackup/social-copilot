@@ -187,6 +187,12 @@ describe('findReelVisuals', () => {
     expect(await shown(4, [one(1), one(2), one(3), one(4)], false, 4000, { review: (round) => (round ? [] : [row(2, { cacat: 'layar kosong' })]) })).toEqual(['g1', 'kartu', 'g3', 'g4'])
   })
 
+  it('looks for another picture after the last look too when its cards would cancel the reel, and does so only then', async () => {
+    const late = (rows: number[]) => (round: number) => (round < 3 ? [row(1 + round, { cocok: 4 })] : round === 3 ? rows.map((no) => row(no, { cocok: 4 })) : [])
+    expect(await shown(4, [one(1), one(2), one(3), one(4)], false, 4000, { review: late([2, 3, 4]) })).toEqual([AI, AI, AI, AI])
+    expect(await shown(4, [one(1), one(2), one(3), one(4)], false, 4000, { review: late([4]) })).toEqual([AI, AI, AI, 'kartu'])
+  })
+
   it('makes a card of a drawing nobody could look at', async () => {
     const context = await job()
     const scenes = ['g1', 'g2', 'g3'].map((query) => scene(query))
