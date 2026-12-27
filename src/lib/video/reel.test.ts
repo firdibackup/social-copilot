@@ -241,7 +241,7 @@ describe('reel document', () => {
   it('puts quiet music under the voice for the whole reel, and none without a track', () => {
     const music = buildReelDoc(parts, { ...plain, music: { assetId: id(90), durationMs: 8000 } }).audio.filter((item) => item.role === 'music')
     expect(music.map((item) => [item.startMs, item.durationMs, item.fadeInMs, item.fadeOutMs])).toEqual([[0, 8000, 800, 150], [8000, 6400, 150, 1500]])
-    expect(music.every((item) => item.duck && item.volume <= 0.35)).toBe(true)
+    expect(music.every((item) => item.duck && item.volume <= 0.42)).toBe(true)
     expect(doc.audio.some((item) => item.role === 'music')).toBe(false)
   })
 

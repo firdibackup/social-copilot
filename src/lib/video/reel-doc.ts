@@ -38,6 +38,11 @@ const SHOT_ZOOMS = [1, 1.35, 1.15]
 const WHOLE_ZOOMS = [1, 1.18, 1.08]
 const MUSIC_FADE_IN_MS = 800
 const MUSIC_FADE_OUT_MS = 1500
+/**
+ * Music about 20 dB under the voice while someone speaks. Measured in loudness (LUFS): the library's tracks are -16 to -17,
+ * Ardi speaks at -17 and the other voices at -20 to -21; ducking takes 13 dB more off.
+ */
+const musicVolume = (voice: string) => voice === 'id-ID-ArdiNeural' ? 0.42 : 0.3
 
 /** Titles hang from this height, clear of the credit above them however many lines they take. */
 const TITLE_TOP = 0.2
@@ -160,7 +165,7 @@ export function buildReelDoc(parts: readonly ReelPart[], options: {
   }
   // A track shorter than the reel starts again; it fades only at the reel's own start and end.
   const music = options.music
-  if (music) audio.push(...playToEnd(newAudio('music', music.assetId, 0, Math.min(music.durationMs, at), { fadeInMs: MUSIC_FADE_IN_MS }), music.durationMs, at, MUSIC_FADE_OUT_MS))
+  if (music) audio.push(...playToEnd(newAudio('music', music.assetId, 0, Math.min(music.durationMs, at), { fadeInMs: MUSIC_FADE_IN_MS, volume: musicVolume(options.voiceName) }), music.durationMs, at, MUSIC_FADE_OUT_MS))
   const doc = emptyDoc('9:16')
   return { ...doc, clips, audio, texts, overlays, captions: { ...doc.captions, words } }
 }

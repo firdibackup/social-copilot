@@ -283,9 +283,8 @@ function Schedule({ file, caption, setCaption, back, done }: { file: VideoRender
       )}
       <div className="space-y-3">
         <p id={`${id}-when`} className="text-sm font-semibold">{h('when')}</p>
-        {instagram === null
-          ? <Note title={h('noInstagram')} text={h('noInstagramText')}><Link href="/pengaturan#instagram" className={cx(SECONDARY, TALL)}>{h('connect')}</Link></Note>
-          : <div className="[&_button]:min-h-10 [&_button]:text-sm"><Segmented label={h('when')} value={mode} options={[['auto', h('auto')], ['draft', h('draft')]]} onChange={setMode} /></div>}
+        <div className="[&_button]:min-h-10 [&_button]:text-sm"><Segmented label={h('when')} value={mode} options={[['auto', h('auto')], ['draft', h('draft')]]} onChange={setMode} /></div>
+        {instagram === null && <Note title={h('noInstagram')} text={h('noInstagramText')}><Link href="/pengaturan#instagram" className={cx(SECONDARY, TALL)}>{h('connect')}</Link></Note>}
         {mode === 'auto' ? (
           <>
             <div className="grid grid-cols-2 gap-2">

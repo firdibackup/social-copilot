@@ -1,7 +1,6 @@
-import { isCreditOf } from '@/lib/video/defaults'
-import type { VideoDoc } from '@/lib/video/doc'
+import { headlines } from '@/lib/video/cover'
+import type { TextItem, VideoDoc } from '@/lib/video/doc'
 import { clipSpans } from '@/lib/video/engine'
-import { frameAtOrAfter } from '@/lib/video/engine/arrange'
 
 export interface Scene {
   key: string
@@ -15,6 +14,8 @@ export interface Scene {
 
 /** A voice that runs less than this into the next clip doesn't make that clip part of its scene. */
 const OVERHANG_MS = 500
+/** A text may start a frame before its clip: both are rounded to frames on their own. */
+const FRAME_SLACK_MS = 40
 
 /** A scene is a clip with a sentence, and the silent clips behind it for as long as that sentence is still heard. */
 export function scenes(doc: VideoDoc): Scene[] {
@@ -36,14 +37,9 @@ export function scenes(doc: VideoDoc): Scene[] {
   return [...out, ...loose].sort((a, b) => a.startMs - b.startMs)
 }
 
-/** The texts on screen, without the credits in the corner. */
-export function headlines(doc: VideoDoc) {
-  const credits = doc.clips.map((clip) => clip.credit)
-  return doc.texts.filter((item) => item.text.trim() && !credits.some((credit) => isCreditOf(item.text, credit)))
-}
-
-/** Where the cover starts out: the first headline once it stands. The very first frame has none yet. */
-export function coverAt(doc: VideoDoc): number {
-  const first = headlines(doc).sort((a, b) => a.startMs - b.startMs)[0]
-  return first ? frameAtOrAfter(first.startMs + Math.min(1000, first.durationMs / 2)) : 0
+/** What a scene says on screen: its largest text. A scene still lasts while the next one comes in, so a text belongs to the last scene that began before it. */
+export function headlineOf(doc: VideoDoc, rows: readonly Scene[], scene: Scene): TextItem | null {
+  const own = headlines(doc).filter((item) => rows.findLast((row) => row.clipId && row.startMs <= item.startMs + FRAME_SLACK_MS) === scene)
+  const size = (item: TextItem) => item.style.size * item.transform.scale
+  return own.reduce<TextItem | null>((best, item) => best && size(best) >= size(item) ? best : item, null)
 }

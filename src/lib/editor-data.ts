@@ -3,7 +3,7 @@ import { getPlan } from './app-settings'
 import { getBillingCatalog } from './billing-catalog'
 import { remainingCredits, trialCredits } from './ai'
 import { listProductGroups } from './assets'
-import type { AccountScope } from './auth'
+import { currentUser, type AccountScope } from './auth'
 import { getBrandKit, listReferenceOptions } from './brand'
 import { getConnection } from './connection'
 import { getContentJob } from './content-jobs'
@@ -23,6 +23,7 @@ import { slideVersions, type SlideVersions } from './slide-edit-options'
 import { listUnfinishedSlides } from './slides'
 import { ideaShape } from './template-pick'
 import { getThreadsConnection } from './threads-connection'
+import { canUseVideo } from './video/access'
 import { getPostReel } from './video/reel-post'
 
 const DAY_MS = 86_400_000
@@ -38,6 +39,14 @@ export async function loadEditorSupport({ userId, accountId }: AccountScope) {
   ])
   return { instagram, kit: { logoUrl: kit.logoUrl, colors: kit.colors, name: kit.name, websiteUrl: kit.websiteUrl }, products, references, credits: balance?.remaining ?? null, trial,
     plan: balance?.period.plan ?? legacyPlan, rates: billing.catalog.rates, threads, defaultDensity }
+}
+
+/** The post's Reel. Its video is only named to who can open it: the editor can be switched off after the post was made. */
+async function reelOf(userId: string, postId: string) {
+  const reel = await getPostReel(userId, postId)
+  if (!reel?.projectId) return reel
+  const user = await currentUser()
+  return user && await canUseVideo(user) ? reel : { projectId: null }
 }
 
 /** Authorization is checked by the caller; ownership is also scoped to the connected account. */
@@ -60,7 +69,7 @@ export async function loadEditorDetail({ userId, accountId }: AccountScope, para
     post ? listThreadItems(userId, post.id) : [],
     getScheduleSettings(userId, accountId).catch(logAndNull),
     listTakenTimes(userId, accountId, now, new Date(now.getTime() + SLOT_LOOKAHEAD_DAYS * DAY_MS)).catch(() => []),
-    post ? getPostReel(userId, post.id).catch(logAndNull) : null,
+    post ? reelOf(userId, post.id).catch(logAndNull) : null,
   ])
   // What "Biar AI pilih" reads from the idea: its title, the facts it came with and its script.
   const shape = idea ? ideaShape({

@@ -79,7 +79,7 @@ describe('adding files', () => {
     const stock = file({ origin: 'pexels', credit: 'Foto: Ani / Pexels License' })
     const credit = (of: VideoDoc, from = stock) => stockCredit(of, from, 'Ilustrasi.').credit
     expect(credit(doc('Ilustrasi AI', 'Foto: Budi / CC BY 4.0'))).toBe('Ilustrasi. Foto: Ani / Pexels License')
-    expect(credit(doc('Illustration. Photo: Budi / CC BY 4.0'))).toBe('Illustration. Foto: Ani / Pexels License')
+    expect(credit(doc('Illustration. Photo: Budi / CC BY 4.0'))).toBe('Illustration. Photo: Ani / Pexels License')
     expect(credit(doc('Ilustrasi. Foto: A / B', 'Ilustrasi, bukan foto kejadian. Foto: A / B'))).toBe('Ilustrasi, bukan foto kejadian. Foto: Ani / Pexels License')
     expect(credit(doc(), { ...stock, credit: 'Ilustrasi. Foto: Ani / Pexels License' })).toBe('Ilustrasi. Foto: Ani / Pexels License')
     expect(credit(doc(), file({ origin: 'upload', credit: 'Foto: Ani' }))).toBe('Foto: Ani')

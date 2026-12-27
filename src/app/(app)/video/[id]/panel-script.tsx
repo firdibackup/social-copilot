@@ -4,13 +4,13 @@ import { AudioLines, ExternalLink, FileText, Plus } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useId, useState, useSyncExternalStore } from 'react'
 import { plainUrl } from '@/lib/video/client'
-import type { VideoDoc } from '@/lib/video/doc'
+import type { TextItem } from '@/lib/video/doc'
 import { frameAtOrAfter, showClipAt } from '@/lib/video/engine/arrange'
 import { VOICE_TEXT_MAX } from '@/lib/video/options'
 import { clock, cx, FIELD, FOCUS, PRIMARY, SECONDARY } from './controls'
 import { useEditor } from './editor-context'
 import { RemakeButton, VoiceFailed } from './panel-voice'
-import { headlines, scenes, type Scene } from './scenes'
+import { headlineOf, scenes, type Scene } from './scenes'
 
 /** What `Clip.line` holds; a sentence that has a voice may be longer. */
 const LINE_MAX = 400
@@ -44,7 +44,7 @@ export function ScriptPanel() {
       )}
       <VoiceFailed />
       <ol className="space-y-2">
-        {rows.map((scene, index) => <SceneRow key={scene.key} scene={scene} number={index + 1} active={active === scene.key} />)}
+        {rows.map((scene, index) => <SceneRow key={scene.key} scene={scene} title={headlineOf(doc, rows, scene)} number={index + 1} active={active === scene.key} />)}
       </ol>
       <NewSentence />
       {stale.length > 1 && <div className="sticky bottom-0 -mx-3 border-t border-hairline bg-white px-3 py-3"><RemakeButton ids={stale} label={t('audioPanel.remakeSome', { count: stale.length })} strong /></div>}
@@ -58,13 +58,7 @@ function useSceneAtPlayhead(rows: readonly Scene[]): string | null {
   return useSyncExternalStore(playhead.subscribe, () => rows.findLast((row) => row.startMs <= playhead.get())?.key ?? null, () => null)
 }
 
-/** The largest text that starts in the scene: its headline, not the credit in the corner. */
-function headline(doc: VideoDoc, { startMs, endMs }: Scene) {
-  return headlines(doc).filter((item) => item.startMs >= startMs && item.startMs < endMs)
-    .reduce<VideoDoc['texts'][number] | null>((best, item) => best && best.style.size * best.transform.scale >= item.style.size * item.transform.scale ? best : item, null)
-}
-
-function SceneRow({ scene, number, active }: { scene: Scene; number: number; active: boolean }) {
+function SceneRow({ scene, title, number, active }: { scene: Scene; title: TextItem | null; number: number; active: boolean }) {
   const t = useTranslations('video')
   const h = useTranslations('video.halaman.script')
   const { doc, voices, playhead, seek, pause, select, replacePicture } = useEditor()
@@ -74,7 +68,6 @@ function SceneRow({ scene, number, active }: { scene: Scene; number: number; act
   const text = voices.textOf(target)
   // Without an audio item the sentence is still only written down.
   const silent = line === null || line === clipId
-  const title = headline(doc, scene)
   const go = () => { pause(); seek((clipId ? showClipAt(doc, clipId, -1) : null) ?? frameAtOrAfter(startMs)) }
   const show = () => {
     const now = playhead.get()

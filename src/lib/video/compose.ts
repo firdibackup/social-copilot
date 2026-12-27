@@ -92,14 +92,15 @@ const STOCK = new Set(['commons', 'pexels', 'pixabay'])
 
 /**
  * A stock photo in a news reel isn't the event itself, and the credit keeps saying so when the owner picks another one: in
- * the words the reel already uses, else with `label`.
+ * the words and the language the reel already uses, else with `label`.
  */
 export function stockCredit<T extends Pick<VideoMedia, 'origin' | 'credit'>>(doc: VideoDoc, file: T, label: string): T {
   if (!STOCK.has(file.origin) || !file.credit || LABELLED.test(file.credit)) return file
   const used = doc.clips.flatMap((clip) => LABELLED.exec(clip.credit) ?? [])
   // The longest one denies that it is the event.
   const most = used.toSorted((a, b) => b.length - a.length)[0] ?? label
-  return { ...file, credit: `${most} ${file.credit}`.slice(0, 300) }
+  const photo = most.startsWith('Illustration') ? 'Photo:' : 'Foto:'
+  return { ...file, credit: `${most} ${file.credit.replace(/^(?:Foto|Photo):/, photo)}`.slice(0, 300) }
 }
 
 export function insertAudio(doc: VideoDoc, role: AudioItem['role'], file: { assetId: string; durationMs: number }, atMs: number, extra: Partial<AudioItem> = {}): Added {

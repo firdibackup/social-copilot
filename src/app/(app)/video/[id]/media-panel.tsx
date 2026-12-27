@@ -62,7 +62,7 @@ function Mine() {
   const sending = place === 'mine' ? library.sending.filter((one) => one.from === 'media') : []
   return (
     <div className="space-y-4">
-      <Chips label={t('media.place')} value={place} options={[['mine', t('media.forVideo')], ['aset', t('media.fromAset')]]} onChange={setPlace} />
+      <Chips label={t('media.place')} value={place} options={[['mine', t('media.allVideos')], ['aset', t('media.fromAset')]]} onChange={setPlace} />
       {library.error && <p role="alert" className={ALERT}>{t(`errors.${library.error}`)}</p>}
       {files === null && !library.error && <p role="status" className="text-sm text-ink-muted">{t('editor.loading')}</p>}
       {files?.length === 0 && !sending.length && <p className="text-sm text-ink-muted">{t(place === 'aset' ? 'media.asetEmpty' : 'media.empty')}</p>}
