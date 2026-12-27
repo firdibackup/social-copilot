@@ -114,6 +114,8 @@ export interface Captions {
   /** Vertical centre, fraction of the height. */
   y: number
   wordsPerView: number
+  /** At most two lines, evened out so no short word stands alone. Older projects don't have it and keep their lines. */
+  tidy?: true
 }
 
 export interface AudioItem {

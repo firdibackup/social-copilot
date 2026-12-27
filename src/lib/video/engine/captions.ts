@@ -1,7 +1,7 @@
 /** Word-by-word subtitles in five styles. Words are drawn as cached sprites, so a moving one costs one drawImage. */
 import { textUnit, type CaptionWord, type Captions } from '../doc'
 import { clamp, ease } from './anim'
-import { directed, isRightToLeft, visualOrder } from './scripts'
+import { directed, graphemes, isRightToLeft, visualOrder } from './scripts'
 import { isSoft } from './soft'
 import type { Sources } from './sources'
 import { baselineIn, breakWord, faceOf, paintLine, roundedRect, textCase, textWidth, applyFace, type Face, type Paint } from './text'
@@ -11,6 +11,10 @@ const GAP_MS = 700
 const POP_MS = 160
 /** A word too wide for a line shrinks its page down to this to stay whole; a longer one is broken. */
 const SHRINK = 0.7
+/** For `tidy` subtitles: smaller letters only this far, as they stop reading on a phone, then fewer words at once. */
+const TIDY_SHRINK = 0.85
+const MOST_LINES = 2
+const SHORT_WORD = 4
 
 /** Which way the track reads as a whole, so one Arabic phrase doesn't turn its page around. */
 function mostlyRightToLeft(words: readonly CaptionWord[]): boolean {
@@ -99,6 +103,37 @@ export interface CaptionLayout {
   widest: number
 }
 
+/** Greedy: each line takes all it can. */
+function wrapPieces(pieces: CaptionPiece[], space: number, maxWidth: number): CaptionLayout['lines'] {
+  const lines: CaptionLayout['lines'] = []
+  for (const item of pieces) {
+    const line = lines.at(-1)
+    if (line && line.width + space + item.width <= maxWidth) {
+      line.words.push(item)
+      line.width += space + item.width
+    } else {
+      lines.push({ words: [item], width: item.width })
+    }
+  }
+  return lines
+}
+
+/** The same words on two lines of nearly equal length, and no short word alone on either when it can be helped. */
+function evened(lines: CaptionLayout['lines'], space: number, maxWidth: number): CaptionLayout['lines'] {
+  const words = lines.flatMap((line) => line.words)
+  const lineOf = (list: CaptionPiece[]) => ({ words: list, width: list.reduce((sum, piece) => sum + piece.width, 0) + space * (list.length - 1) })
+  const alone = (line: CaptionLayout['lines'][number]) => line.words.length === 1 && graphemes(line.words[0].text).length <= SHORT_WORD
+  let best = lines
+  let least = Infinity
+  for (let at = 1; at < words.length; at++) {
+    const split = [lineOf(words.slice(0, at)), lineOf(words.slice(at))]
+    if (split.some((line) => line.width > maxWidth)) continue
+    const score = Math.max(split[0].width, split[1].width) + (split.some(alone) ? maxWidth : 0)
+    if (score < least) { best = split; least = score }
+  }
+  return best
+}
+
 /** Where the words on screen at `atMs` go; `null` when no subtitle shows. `ctx` is only used to measure. */
 export function captionLayout(ctx: CanvasRenderingContext2D, captions: Captions, atMs: number, sources: Pick<Sources, 'fontFamily'>, W: number, H: number): CaptionLayout | null {
   if (!captions.on) return null
@@ -116,33 +151,41 @@ export function captionLayout(ctx: CanvasRenderingContext2D, captions: Captions,
   const set = (size: number) => {
     const face = faceOf(style, size, sources, track)
     applyFace(ctx, face)
-    return { size, face, widths: texts.map((text) => textWidth(ctx, face, text)) }
+    const widths = texts.map((text) => textWidth(ctx, face, text))
+    const space = textWidth(ctx, face, ' ')
+    const measure = (text: string) => textWidth(ctx, face, text)
+    const pieces: CaptionPiece[] = page.words.flatMap((word, index) => {
+      const whole = { word, index, text: texts[index], width: widths[index] }
+      // Half a pixel of give for the page that was just shrunk to fit.
+      if (whole.width <= maxWidth + 0.5) return [whole]
+      return breakWord(measure, whole.text, maxWidth).map((text) => ({ word, index, text, width: measure(text) }))
+    })
+    return { size, face, space, lines: wrapPieces(pieces, space, maxWidth) }
   }
-  let fitted = set(style.size * textUnit(W, H))
-  const longest = Math.max(...fitted.widths)
-  if (longest > maxWidth && longest * SHRINK <= maxWidth) fitted = set((fitted.size * maxWidth) / longest)
-  const { size, face, widths } = fitted
-  const space = textWidth(ctx, face, ' ')
-  const measure = (text: string) => textWidth(ctx, face, text)
-  const words: CaptionPiece[] = page.words.flatMap((word, index) => {
-    const whole = { word, index, text: texts[index], width: widths[index] }
-    // Half a pixel of give for the page that was just shrunk to fit.
-    if (whole.width <= maxWidth + 0.5) return [whole]
-    return breakWord(measure, whole.text, maxWidth).map((text) => ({ word, index, text, width: measure(text) }))
-  })
+  const full = style.size * textUnit(W, H)
+  const wide = faceOf(style, full, sources, track)
+  applyFace(ctx, wide)
+  const longest = Math.max(...texts.map((text) => textWidth(ctx, wide, text)))
+  const start = longest > maxWidth && longest * SHRINK <= maxWidth ? (full * maxWidth) / longest : full
+  let fitted = set(start)
+  if (captions.tidy) {
+    // A little smaller before a third line.
+    for (let scale = 0.95; fitted.lines.length > MOST_LINES && scale >= TIDY_SHRINK - 0.001; scale -= 0.05) fitted = set(Math.min(start, full * scale))
+  }
+  const { size, face, space } = fitted
+  let { lines } = fitted
   ctx.restore()
-  const lineHeightPx = size * style.lineHeight
-
-  const lines: CaptionLayout['lines'] = []
-  for (const item of words) {
-    const line = lines.at(-1)
-    if (line && line.width + space + item.width <= maxWidth) {
-      line.words.push(item)
-      line.width += space + item.width
-    } else {
-      lines.push({ words: [item], width: item.width })
+  if (captions.tidy) {
+    // Still too long: the two lines with the word being said.
+    if (lines.length > MOST_LINES) {
+      const said = page.words.reduce((found, word, i) => (word.startMs <= atMs ? i : found), 0)
+      const at = lines.findIndex((line) => line.words.some((piece) => piece.index === said))
+      const from = Math.min(at - (at % MOST_LINES), lines.length - MOST_LINES)
+      lines = lines.slice(from, from + MOST_LINES)
     }
+    if (lines.length === 2) lines = evened(lines, space, maxWidth)
   }
+  const lineHeightPx = size * style.lineHeight
 
   const height = lines.length * lineHeightPx
   const top = clamp(captions.y * H - height / 2, 0, Math.max(0, H - height))

@@ -95,7 +95,9 @@ describe('the shade follows the picture', () => {
   })
 
   it('dims a small credit only around itself, without darkening the title below it', () => {
-    const credit = newCredit('Foto: Midori / CC BY 3.0', 0, 3000)
+    // A credit on a shade, as projects made before the outlined letters have it.
+    const made = newCredit('Foto: Midori / CC BY 3.0', 0, 3000)
+    const credit = { ...made, style: { ...made.style, stroke: null, shadow: false, box: softBox() } }
     const on = (texts: TextItem[]) => doc({ clips: [photo('white')], texts })
     const low = title(softBox(), { transform: { ...transform, y: 0.32 } })
     expect(pixel(on([credit]), 1000, 0)).toBe(255)

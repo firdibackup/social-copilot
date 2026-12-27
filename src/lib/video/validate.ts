@@ -222,6 +222,7 @@ function captions(value: unknown): Captions {
     highlight: color(row.highlight, 'captions.highlight'),
     y: number(row.y, 0, 1, 'captions.y'),
     wordsPerView: Math.round(number(row.wordsPerView, 1, 12, 'captions.wordsPerView')),
+    ...(row.tidy === true && { tidy: true as const }),
   }
 }
 

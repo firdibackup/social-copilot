@@ -15,6 +15,9 @@ export const isSoft = (box: TextStyle['box']): boolean => !!box && box.radius >=
  */
 const AUTO = [0.68, 0.7]
 
+/** Whether a credit of this style is kept to one line: on a shade, or bare with an outline. */
+export const keepsOneLine = (style: Pick<TextStyle, 'box' | 'stroke'>): boolean => isSoft(style.box) || (!style.box && !!style.stroke)
+
 /** Whether a box is on. One switched off is kept at no strength, so it comes back as the kind it was. */
 export const boxShown = (box: TextStyle['box']): boolean => !!box && box.opacity > 0
 

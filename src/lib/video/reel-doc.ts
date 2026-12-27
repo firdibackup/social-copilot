@@ -1,6 +1,5 @@
 import type { AudioItem, CaptionWord, Clip, Motion, TextItem, Transition, VideoDoc } from './doc'
-import { emptyDoc, newAudio, newClip, newCredit, newText, PLAIN_LOOK, playToEnd, TEXT_STYLE, textHeight, TRANSITION_MS } from './defaults'
-import { softBox } from './engine/soft'
+import { emptyDoc, newAudio, newClip, newCredit, newText, PLAIN_LOOK, playToEnd, SMALL_STYLE, TEXT_STYLE, textHeight, TRANSITION_MS } from './defaults'
 import { bare } from './engine/words'
 import type { ReelScene } from './options'
 import { clipSpans, pictureSpan } from './timeline'
@@ -188,7 +187,7 @@ export function buildReelDoc(parts: readonly ReelPart[], options: {
     if (title) {
       const item = newText(title, at, span, {
         enter: options.calm ? 'fade' : index === 0 ? 'pop' : 'slideUp',
-        style: { ...TEXT_STYLE, size: card ? 0.12 : index === 0 ? 0.088 : 0.07, stroke: { color: '#000000', width: 0.004 }, box: softBox() },
+        style: { ...TEXT_STYLE, size: card ? 0.12 : index === 0 ? 0.088 : 0.07 },
       })
       const half = textHeight(item, '9:16') / 2
       const y = card ? 0.42 : TITLE_TOP + half
@@ -201,7 +200,7 @@ export function buildReelDoc(parts: readonly ReelPart[], options: {
     const last = spans[spans.length - 1]
     texts.push(newText(options.source, at - last, last, {
       transform: { x: 0.5, y: labelY, scale: 1, rotation: 0, opacity: 0.95 }, enter: 'fade',
-      style: { ...TEXT_STYLE, size: 0.034, weight: 600, box: softBox() },
+      style: { ...SMALL_STYLE, size: 0.034 },
     }))
   }
   // A credit changes where the picture does, halfway through a transition, not where the next clip starts to come in.
@@ -214,5 +213,5 @@ export function buildReelDoc(parts: readonly ReelPart[], options: {
   const music = options.music
   if (music) audio.push(...playToEnd(newAudio('music', music.assetId, 0, Math.min(music.durationMs, at), { fadeInMs: MUSIC_FADE_IN_MS }), music.durationMs, at, MUSIC_FADE_OUT_MS))
   const doc = emptyDoc('9:16')
-  return { ...doc, clips, audio, texts, captions: { ...doc.captions, style: { ...doc.captions.style, box: softBox(0.7) }, words } }
+  return { ...doc, clips, audio, texts, captions: { ...doc.captions, words } }
 }
