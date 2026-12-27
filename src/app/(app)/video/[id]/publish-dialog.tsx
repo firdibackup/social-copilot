@@ -56,15 +56,18 @@ function FinishDialog({ caption, setCaption }: { caption: string; setCaption: (c
   const h = useTranslations('video.halaman')
   const id = useId()
   const dialog = useRef<HTMLDialogElement>(null)
+  const heading = useRef<HTMLHeadingElement>(null)
   const [view, setView] = useState<View>('finish')
   const [at, setAt] = useState('')
   useEffect(() => { dialog.current?.showModal() }, [])
   const title = view === 'schedule' ? h('schedule.title') : view === 'drafted' ? h('schedule.drafted') : view === 'scheduled' ? h('schedule.scheduled') : job ? h('finish.making') : t('finish.title')
+  // The button that led to the next step is gone, and the keyboard with it.
+  useEffect(() => { if (!dialog.current?.contains(document.activeElement)) heading.current?.focus() }, [title])
   return (
     <dialog ref={dialog} aria-labelledby={id} onClose={close} onClick={(event) => { if (event.target === event.currentTarget) event.currentTarget.close() }}
       className={cx('m-auto max-h-[calc(100dvh-1.5rem)] w-[calc(100vw-1.5rem)] overflow-y-auto rounded-2xl border border-hairline bg-white p-0 text-ink shadow-xl backdrop:bg-[rgb(20_21_31/0.36)] backdrop:backdrop-blur-[3px]', view === 'schedule' ? 'max-w-[704px]' : 'max-w-[624px]')}>
       <div className="sticky top-0 z-10 flex items-center justify-between border-b border-hairline bg-white py-2 pr-2 pl-5">
-        <h2 id={id} className="text-base font-semibold">{title}</h2>
+        <h2 ref={heading} id={id} tabIndex={-1} className="text-base font-semibold outline-none">{title}</h2>
         <IconButton icon={X} label={t('finish.close')} onClick={() => dialog.current?.close()} className="size-11" />
       </div>
       {view === 'finish' ? <Finish toSchedule={() => setView('schedule')} leave={() => dialog.current?.close()} />
