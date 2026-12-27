@@ -8,6 +8,7 @@
 import { isCreditOf } from '../defaults'
 import { VIDEO_SIZES, type TextItem, type VideoDoc, type VideoRatio } from '../doc'
 import { captionLayout, captionPages } from './captions'
+import { isSoft } from './soft'
 import type { Sources } from './sources'
 import { inkOf } from './text'
 
@@ -22,6 +23,8 @@ interface Area { left: number; right: number; top: number; bottom: number; from:
 /** Texts that only meet while one scene hands over to the next are not in each other's way. */
 const TOGETHER_MS = 300
 const GAP = 0.012
+/** More room above and below a credit on a soft shade, so no title sits against it. */
+const CREDIT_AIR = 0.02
 const EDGE = 0.01
 /** A text the shape makes taller than this, and than it is in 9:16, is shrunk. */
 const TALLEST = 0.34
@@ -45,7 +48,8 @@ export function placed(item: TextItem, { dy, fit }: Placement = { dy: 0, fit: 1 
       ...style,
       size: style.size * fit,
       stroke: style.stroke && { ...style.stroke, width: style.stroke.width * fit },
-      box: style.box && { ...style.box, radius: style.box.radius * fit },
+      // A soft shade is told by its radius, which therefore never scales.
+      box: style.box && { ...style.box, radius: isSoft(style.box) ? style.box.radius : style.box.radius * fit },
     },
   }
 }
@@ -119,7 +123,9 @@ export function placeTexts(ctx: CanvasRenderingContext2D, doc: VideoDoc, fonts: 
         area = { ...area, top: area.top + dy, bottom: area.bottom + dy }
         result.set(item.id, { dy, fit })
       }
-      return { area, credit: isCredit(doc, item) }
+      const credit = isCredit(doc, item)
+      const air = credit && isSoft(item.style.box) ? CREDIT_AIR : 0
+      return { area: { ...area, top: area.top - air, bottom: area.bottom + air }, credit }
     }),
   ]
   // Credits first, then from the top down.
@@ -152,7 +158,8 @@ export function placeTexts(ctx: CanvasRenderingContext2D, doc: VideoDoc, fonts: 
     const out = now.top < 0 || now.bottom > 1
     const dy = out || blockers.some((other) => covers(now, other)) ? top - now.top : 0
     if (dy || fit !== 1) result.set(item.id, { dy, fit })
-    obstacles.push({ area: { ...now, top: now.top + dy, bottom: now.bottom + dy }, credit })
+    const air = credit && isSoft(item.style.box) ? CREDIT_AIR : 0
+    obstacles.push({ area: { ...now, top: now.top + dy - air, bottom: now.bottom + dy + air }, credit })
   }
   return result
 }

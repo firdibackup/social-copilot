@@ -2,6 +2,7 @@
 import { textUnit, type CaptionWord, type Captions } from '../doc'
 import { clamp, ease } from './anim'
 import { directed, isRightToLeft, visualOrder } from './scripts'
+import { isSoft } from './soft'
 import type { Sources } from './sources'
 import { baselineIn, breakWord, faceOf, paintLine, roundedRect, textCase, textWidth, applyFace, type Face, type Paint } from './text'
 
@@ -156,7 +157,7 @@ export function drawCaptions(ctx: CanvasRenderingContext2D, captions: Captions, 
   const stroke = style.stroke ? { color: style.stroke.color, width: style.stroke.width * textUnit(W, H) } : preset === 'bold' ? { color: '#000000', width: size * 0.11 } : null
   const active = page.words.reduce((found, word, i) => (word.startMs <= atMs ? i : found), 0)
 
-  if (style.box) {
+  if (style.box && !isSoft(style.box)) {
     ctx.save()
     ctx.globalAlpha *= style.box.opacity
     ctx.fillStyle = style.box.color

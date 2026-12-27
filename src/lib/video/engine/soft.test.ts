@@ -1,0 +1,65 @@
+import { createCanvas } from '@napi-rs/canvas'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { newCredit } from '../defaults'
+import type { TextItem, TextStyle, VideoDoc } from '../doc'
+import { drawFrame } from './draw'
+import { loadDocFonts } from './node/fonts'
+import { softBox } from './soft'
+import { clip, doc, text, textStyle, transform } from './test-doc'
+import { setText } from './text'
+
+const W = 540
+const H = 960
+const fonts = { fontFamily: (name: string) => name }
+const nothing = { picture: () => null, fontFamily: (name: string) => name }
+const context = () => createCanvas(W, H).getContext('2d') as unknown as CanvasRenderingContext2D
+
+const LONG = 'Ilustrasi, bukan foto kejadian. Foto: Perkebunan Nusantara Jawa Barat / CC BY-SA 4.0'
+const title = (box: TextStyle['box']) => text('title', { text: 'Pabrik teh tua', transform: { ...transform, y: 0.3 }, style: { ...textStyle, box } })
+const credit = (box: TextStyle['box']): TextItem => {
+  const made = newCredit(LONG, 0, 2000)
+  return { ...made, id: 'credit', text: LONG, width: 0.9, style: { ...made.style, box } }
+}
+const onWhite = (over: Partial<VideoDoc>) => doc({ clips: [clip('sky', { media: { kind: 'color', color: '#FFFFFF' } })], ...over })
+/** The red channel down the left edge, where there is never a letter or a box. */
+function edge(project: VideoDoc) {
+  const ctx = context()
+  drawFrame(ctx, project, 1000, nothing)
+  const { data } = ctx.getImageData(2, 0, 1, H)
+  return Array.from({ length: H }, (_, y) => data[y * 4])
+}
+
+beforeAll(async () => { await loadDocFonts(onWhite({ texts: [title(softBox()), credit(softBox())] })) }, 60_000)
+
+describe('a soft box', () => {
+  it('is a shade across the frame that fades out, not a box', () => {
+    const column = edge(onWhite({ texts: [title(softBox())] }))
+    expect(column[Math.round(0.3 * H)]).toBeLessThan(100)
+    expect(column[Math.round(0.8 * H)]).toBe(255)
+    const jumps = column.slice(1).map((value, y) => Math.abs(value - column[y]))
+    expect(Math.max(...jumps)).toBeLessThan(6)
+  })
+
+  it('leaves the picture alone without the box, or with a box of an old project', () => {
+    for (const box of [null, { color: '#171827', opacity: 0.6, radius: 0.01 }]) {
+      expect(edge(onWhite({ texts: [title(box)] })).every((value) => value === 255)).toBe(true)
+    }
+  })
+
+  it('lies behind the subtitles, and goes when they are switched off', () => {
+    const words = [{ text: 'halo', startMs: 800, endMs: 1400 }]
+    const captions = (on: boolean) => ({ ...doc().captions, on, words, style: { ...textStyle, box: softBox(0.7) } })
+    expect(edge(onWhite({ captions: captions(true) }))[Math.round(0.78 * H)]).toBeLessThan(100)
+    expect(edge(onWhite({ captions: captions(false) }))[Math.round(0.78 * H)]).toBe(255)
+  })
+
+  it('keeps a long credit on one line with its licence, and only then', () => {
+    const soft = setText(context(), credit(softBox()), fonts, W, H)
+    expect(soft.block.lines).toHaveLength(1)
+    expect(soft.text).toContain('…')
+    expect(soft.text).toMatch(/CC BY-SA 4\.0$/)
+    const old = setText(context(), credit({ color: '#171827', opacity: 0.6, radius: 0.01 }), fonts, W, H)
+    expect(old.text).toBe(LONG)
+    expect(old.block.lines.length).toBeGreaterThan(1)
+  })
+})

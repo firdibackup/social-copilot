@@ -119,6 +119,14 @@ describe('reel document', () => {
     expect(doc.captions.words[2]).toEqual({ text: 'Harga', startMs: 3250, endMs: 3550 })
   })
 
+  it('keeps picture and voice together when a scene comes in without a transition', () => {
+    const cut = part(2, 3000)
+    const made = buildReelDoc([part(1, 3000), { ...cut, scene: { ...cut.scene, transition: 'none' } }, part(3, 3000)], { voiceName: 'Ardi', ratePct: 0, calm: false, source: '' })
+    const spans = clipSpans(made)
+    expect(made.audio.map((item) => spans.find(({ clip }) => clip.id === item.voice?.clipId)!.startMs)).toEqual(made.audio.map((item) => item.startMs))
+    expect(docDurationMs(made)).toBe(6500 + 3000 + 900)
+  })
+
   it('is a document the editor accepts, with every file and a picture behind the card', () => {
     expect(parseVideoDoc(JSON.parse(JSON.stringify(doc)))).toEqual(doc)
     expect(new Set(docAssetIds(doc))).toEqual(new Set([id(1), id(2), id(3), id(10), id(20), id(21)]))

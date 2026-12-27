@@ -8,9 +8,11 @@ import { drawCaptions } from './captions'
 import { motionSpanOf } from './edit'
 import { layered } from './layout'
 import { hasLook, lookFilter, paintLook, supportsFilter } from './look'
+import { drawScrim } from './scrim'
+import { isSoft } from './soft'
 import { resolveSources, type DrawSources, type Picture, type Sources } from './sources'
 import { directed, graphemes } from './scripts'
-import { baselineIn, faceOf, layoutBlock, paintLine, roundedRect, applyFace, textWidth } from './text'
+import { baselineIn, paintLine, roundedRect, applyFace, setText, textWidth } from './text'
 import { activeClips, clipSpans, isVisible, sourceTimeMs, type ClipSpan } from './time'
 import { drawTransition } from './transitions'
 
@@ -253,9 +255,7 @@ function drawText(ctx: CanvasRenderingContext2D, item: TextItem, atMs: number, s
   if (state.opacity <= 0 || state.scale <= 0) return
   const { style } = item
   const unit = textUnit(W, H)
-  const size = style.size * unit
-  const face = faceOf(style, size, sources, item.text)
-  const block = layoutBlock(ctx, face, style, item.text, item.width * W)
+  const { size, face, block } = setText(ctx, item, sources, W, H)
   const stroke = style.stroke ? style.stroke.width * unit : 0
   const pad = Math.ceil(size * 0.7 + stroke)
   // Drawn large enough for its biggest keyframe, so a zoomed title stays sharp.
@@ -271,7 +271,7 @@ function drawText(ctx: CanvasRenderingContext2D, item: TextItem, atMs: number, s
     s.scale(res, res)
     s.translate(pad, pad)
     const filled = block.lines.filter((line) => line.width > 0)
-    if (style.box && filled.length) {
+    if (style.box && !isSoft(style.box) && filled.length) {
       const left = Math.min(...filled.map((line) => line.x))
       const right = Math.max(...filled.map((line) => line.x + line.width))
       s.save()
@@ -338,6 +338,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, doc: VideoDoc, atMs: nu
 
   for (const overlay of doc.overlays) if (isVisible(overlay, atMs)) drawOverlay(ctx, overlay, atMs, sources, W, H)
   const texts = layered(ctx, doc, sources)
+  drawScrim(ctx, doc, texts, atMs, sources, W, H)
   for (const item of texts.under) if (isVisible(item, atMs)) drawText(ctx, item, atMs, sources, W, H)
   drawCaptions(ctx, doc.captions, atMs, sources, W, H)
   // Over everything, so nothing ever hides who made a picture.

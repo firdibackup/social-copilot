@@ -5,6 +5,7 @@
 import { googleFontOf } from '../../google-fonts'
 import { textUnit, type TextStyle } from '../doc'
 import { EMOJI_FAMILY, graphemes, isRightToLeft, joinsLetters, pictureRuns, scriptNeeds, withFallbacks, type Run } from './scripts'
+import { isSoft } from './soft'
 import type { Sources } from './sources'
 
 export const FALLBACK_FONT = 'Plus Jakarta Sans'
@@ -145,19 +146,67 @@ export interface TextBlock {
   lineHeightPx: number
 }
 
+/** A credit on a soft shade: it stays on one line. */
+const CREDIT_LINE = /^(Ilustrasi\b|Foto: |Video: |Photo: )/
+/** The letters of a long credit get this small before the maker's name is cut, and no smaller than the second. */
+const CREDIT_SNUG = 0.92
+const CREDIT_LEAST = 0.7
+const NAME_KEPT = 6
+
+/**
+ * A credit too long for its line, on one all the same: a little smaller, then the maker's name cut with "…". The
+ * licence stays. The project keeps the whole text, and the clip and the caption the whole name.
+ */
+function oneLine(fits: (text: string, scale: number) => boolean, text: string): { text: string; scale: number } {
+  for (const scale of [1, 0.96, CREDIT_SNUG]) if (fits(text, scale)) return { text, scale }
+  const [, head, maker, licence = ''] = /^(.*?: )(.+?)( \/ [^/]+)?$/.exec(text) ?? []
+  if (maker) {
+    const chars = graphemes(maker)
+    const cut = (kept: number) => (kept < chars.length ? `${head}${chars.slice(0, kept).join('').trimEnd()}…${licence}` : text)
+    for (let kept = chars.length - 1; kept >= NAME_KEPT; kept--) if (fits(cut(kept), CREDIT_SNUG)) return { text: cut(kept), scale: CREDIT_SNUG }
+    for (let scale = CREDIT_SNUG - 0.02; scale >= CREDIT_LEAST; scale -= 0.02) if (fits(cut(NAME_KEPT), scale)) return { text: cut(NAME_KEPT), scale }
+  }
+  const chars = graphemes(text)
+  let kept = chars.length - 1
+  while (kept > 1 && !fits(`${chars.slice(0, kept).join('')}…`, CREDIT_LEAST)) kept--
+  return { text: `${chars.slice(0, kept).join('').trimEnd()}…`, scale: CREDIT_LEAST }
+}
+
+/** A text item as it is set in a `W` by `H` frame: the same for drawing it and for finding where it reaches. */
+export function setText(ctx: CanvasRenderingContext2D, item: { text: string; width: number; style: TextStyle }, fonts: Pick<Sources, 'fontFamily'>, W: number, H: number) {
+  const { style } = item
+  const full = style.size * textUnit(W, H)
+  const maxWidth = item.width * W
+  let { text } = item
+  let size = full
+  if (isSoft(style.box) && CREDIT_LINE.test(text) && !text.includes('\n')) {
+    ctx.save()
+    const line = oneLine((candidate, scale) => {
+      const face = faceOf(style, full * scale, fonts, candidate)
+      applyFace(ctx, face)
+      return textWidth(ctx, face, textCase(style, candidate)) <= maxWidth
+    }, text)
+    ctx.restore()
+    text = line.text
+    size = full * line.scale
+  }
+  const face = faceOf(style, size, fonts, text)
+  return { text, size, face, block: layoutBlock(ctx, face, style, text, maxWidth) }
+}
+
 /** How far a text item's letters or box reach, in pixels of a `W` by `H` frame, before its scale. */
 export function inkOf(ctx: CanvasRenderingContext2D, item: { text: string; width: number; style: TextStyle }, fonts: Pick<Sources, 'fontFamily'>, W: number, H: number) {
   const { style } = item
   const unit = textUnit(W, H)
-  const size = style.size * unit
-  const block = layoutBlock(ctx, faceOf(style, size, fonts, item.text), style, item.text, item.width * W)
+  const { size, block } = setText(ctx, item, fonts, W, H)
   const filled = block.lines.filter((line) => line.width > 0)
   const left = filled.length ? Math.min(...filled.map((line) => line.x)) : 0
   const right = filled.length ? Math.max(...filled.map((line) => line.x + line.width)) : block.width
   const stroke = style.stroke ? style.stroke.width * unit : 0
-  // A text on a box reaches as far as its box; a bare one gets a little air around the letters.
-  const padX = style.box ? size * 0.35 : size * (style.italic ? 0.2 : 0.08) + stroke
-  const padY = style.box ? size * 0.18 : size * 0.06 + stroke
+  // A text on a box reaches as far as its box; a bare one, or one on a soft shade, gets a little air around the letters.
+  const boxed = style.box && !isSoft(style.box)
+  const padX = boxed ? size * 0.35 : size * (style.italic ? 0.2 : 0.08) + stroke
+  const padY = boxed ? size * 0.18 : size * 0.06 + stroke
   return { block, left, right, width: right - left + padX * 2, height: block.height + padY * 2 }
 }
 

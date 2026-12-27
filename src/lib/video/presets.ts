@@ -3,6 +3,7 @@
  */
 import type { Locale } from '@/i18n/locale-config'
 import type { Anim, Captions, TextItem, TextStyle, Transition } from './doc'
+import { softBox } from './engine/soft'
 
 /** Pita yang tertutup antarmuka Reels, pecahan tinggi/lebar kanvas 9:16. Dipakai garis bantu dan posisi bawaan. */
 export const SAFE = { top: 0.14, bottom: 0.35, side: 0.06 } as const
@@ -46,7 +47,7 @@ export const TEXT_PRESETS: readonly TextPreset[] = [
   { id: 'tulisan', name: { id: 'Tulisan tangan', en: 'Handwriting' }, hint: { id: 'Sapaan santai' }, sample: { id: 'mampir, ya!' }, y: 0.3, width: 0.84, enter: 'typewriter', exit: 'fade',
     style: { ...plain, font: 'Caveat Brush', size: 0.115, weight: 400, color: '#fff3d6', shadow: true, lineHeight: 1.05 } },
   { id: 'sumber', name: { id: 'Sumber', en: 'Source' }, hint: { id: 'Sumber berita atau kredit foto' }, sample: { id: 'Sumber: …' }, y: 0.165, width: 0.86, enter: 'fade', exit: 'fade',
-    style: { ...plain, font: 'Inter', size: 0.032, weight: 600, box: { color: '#171827', opacity: 0.6, radius: 0.01 }, lineHeight: 1.35 } },
+    style: { ...plain, font: 'Inter', size: 0.032, weight: 600, box: softBox(), lineHeight: 1.35 } },
 ]
 
 export type CaptionLook = Pick<Captions, 'preset' | 'style' | 'highlight' | 'y' | 'wordsPerView'>
@@ -58,15 +59,15 @@ export const CAPTION_SAMPLE: Words = { id: 'Kopi susu gula aren' }
 /** Memilih gaya mengganti semua nilai di `look`; `on` dan `words` milik pengguna tetap. */
 export const CAPTION_PRESETS: readonly CaptionPreset[] = [
   { id: 'karaoke', name: { id: 'Karaoke', en: 'Karaoke' }, hint: { id: 'Kata yang diucapkan berganti warna' },
-    look: { preset: 'karaoke', highlight: '#ffd43b', y: 0.6, wordsPerView: 4, style: { ...plain, size: 0.07, stroke: { color: '#171827', width: 0.006 } } } },
+    look: { preset: 'karaoke', highlight: '#ffd43b', y: 0.6, wordsPerView: 4, style: { ...plain, size: 0.07, stroke: { color: '#171827', width: 0.006 }, box: softBox(0.7) } } },
   { id: 'box', name: { id: 'Kotak', en: 'Box' }, hint: { id: 'Kotak warna mengikuti kata' },
-    look: { preset: 'box', highlight: '#6558f5', y: 0.6, wordsPerView: 3, style: { ...plain, font: 'Poppins', size: 0.066, weight: 700, stroke: { color: '#171827', width: 0.005 } } } },
+    look: { preset: 'box', highlight: '#6558f5', y: 0.6, wordsPerView: 3, style: { ...plain, font: 'Poppins', size: 0.066, weight: 700, stroke: { color: '#171827', width: 0.005 }, box: softBox(0.7) } } },
   { id: 'pop', name: { id: 'Muncul', en: 'Pop' }, hint: { id: 'Kata muncul satu per satu' },
-    look: { preset: 'pop', highlight: '#b8f3d6', y: 0.6, wordsPerView: 4, style: { ...plain, font: 'Montserrat', size: 0.068, shadow: true } } },
+    look: { preset: 'pop', highlight: '#b8f3d6', y: 0.6, wordsPerView: 4, style: { ...plain, font: 'Montserrat', size: 0.068, shadow: true, box: softBox(0.7) } } },
   { id: 'clean', name: { id: 'Bersih', en: 'Clean' }, hint: { id: 'Tenang, cocok untuk berita' },
     look: { preset: 'clean', highlight: '#ffffff', y: 0.61, wordsPerView: 6, style: { ...plain, font: 'Inter', size: 0.05, weight: 600, box: { color: '#171827', opacity: 0.72, radius: 0.014 }, lineHeight: 1.3 } } },
   { id: 'bold', name: { id: 'Tebal', en: 'Bold' }, hint: { id: 'Huruf besar, cocok untuk promo' },
-    look: { preset: 'bold', highlight: '#ffd43b', y: 0.58, wordsPerView: 2, style: { ...plain, font: 'Anton', size: 0.11, weight: 400, uppercase: true, stroke: { color: '#171827', width: 0.01 }, lineHeight: 1.05 } } },
+    look: { preset: 'bold', highlight: '#ffd43b', y: 0.58, wordsPerView: 2, style: { ...plain, font: 'Anton', size: 0.11, weight: 400, uppercase: true, stroke: { color: '#171827', width: 0.01 }, lineHeight: 1.05, box: softBox(0.7) } } },
 ]
 
 export interface TransitionPack {

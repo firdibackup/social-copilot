@@ -1,5 +1,6 @@
 import type { AudioItem, CaptionWord, Clip, Motion, TextItem, Transition, VideoDoc } from './doc'
 import { emptyDoc, newAudio, newClip, newCredit, newText, PLAIN_LOOK, playToEnd, TEXT_STYLE, textHeight, TRANSITION_MS } from './defaults'
+import { softBox } from './engine/soft'
 import { bare } from './engine/words'
 import type { ReelScene } from './options'
 import { clipSpans, pictureSpan } from './timeline'
@@ -42,8 +43,10 @@ const MUSIC_FADE_IN_MS = 800
 const MUSIC_FADE_OUT_MS = 1500
 
 /** Titles hang from this height, clear of the credit above them however many lines they take. */
-const TITLE_TOP = 0.19
+const TITLE_TOP = 0.2
 const LABEL_GAP = 0.035
+/** A credit gets nearly the whole width, to stay on one line. */
+const CREDIT_WIDTH = 0.9
 
 /** The words of a card's voice without the part with the number that already stands there in big letters. */
 export function withoutTitle(words: readonly CaptionWord[], title: string): CaptionWord[] {
@@ -172,8 +175,9 @@ export function buildReelDoc(parts: readonly ReelPart[], options: {
     const title = isLast && options.source && /^(sumber|source)\b/i.test(scene.onScreen) ? '' : scene.onScreen
     // Behind words the picture always moves, however still the script wants it.
     const motion = card && scene.motion === 'none' ? (index % 2 ? 'zoomIn' : 'zoomOut') : scene.motion
-    // A transition runs into the start of the next scene, so the clip before it lasts that much longer.
-    const over = index < parts.length - 1 ? TRANSITION_MS : 0
+    // A transition runs into the start of the next scene, so the clip before it lasts that much longer. A scene that
+    // comes in with a plain cut takes nothing, or every picture after it would fall behind its voice.
+    const over = index < parts.length - 1 && parts[index + 1].scene.transition !== 'none' ? TRANSITION_MS : 0
     const first = clips.length
     shots.forEach((length, shot) => {
       const visual = visuals[shot]
@@ -191,7 +195,7 @@ export function buildReelDoc(parts: readonly ReelPart[], options: {
     if (title) {
       const item = newText(title, at, span, {
         enter: options.calm ? 'fade' : index === 0 ? 'pop' : 'slideUp',
-        style: { ...TEXT_STYLE, size: card ? 0.12 : index === 0 ? 0.088 : 0.07, stroke: { color: '#000000', width: 0.004 } },
+        style: { ...TEXT_STYLE, size: card ? 0.12 : index === 0 ? 0.088 : 0.07, stroke: { color: '#000000', width: 0.004 }, box: softBox() },
       })
       const half = textHeight(item, '9:16') / 2
       const y = card ? 0.42 : TITLE_TOP + half
@@ -204,18 +208,19 @@ export function buildReelDoc(parts: readonly ReelPart[], options: {
     const last = spans[spans.length - 1]
     texts.push(newText(options.source, at - last, last, {
       transform: { x: 0.5, y: labelY, scale: 1, rotation: 0, opacity: 0.95 }, enter: 'fade',
-      style: { ...TEXT_STYLE, size: 0.034, weight: 600, box: { color: '#171827', opacity: 0.6, radius: 0.01 } },
+      style: { ...TEXT_STYLE, size: 0.034, weight: 600, box: softBox() },
     }))
   }
   // A credit changes where the picture does, halfway through a transition, not where the next clip starts to come in.
   const shown = clipSpans({ clips })
   for (const [index, credit] of credits) {
     const picture = pictureSpan(shown, index)
-    texts.push(newCredit(credit, picture.startMs, picture.endMs - picture.startMs))
+    const item = newCredit(credit, picture.startMs, picture.endMs - picture.startMs)
+    texts.push({ ...item, width: CREDIT_WIDTH, style: { ...item.style, box: softBox() } })
   }
   // A track shorter than the reel starts again; it fades only at the reel's own start and end.
   const music = options.music
   if (music) audio.push(...playToEnd(newAudio('music', music.assetId, 0, Math.min(music.durationMs, at), { fadeInMs: MUSIC_FADE_IN_MS }), music.durationMs, at, MUSIC_FADE_OUT_MS))
   const doc = emptyDoc('9:16')
-  return { ...doc, clips, audio, texts, captions: { ...doc.captions, words } }
+  return { ...doc, clips, audio, texts, captions: { ...doc.captions, style: { ...doc.captions.style, box: softBox(0.7) }, words } }
 }
