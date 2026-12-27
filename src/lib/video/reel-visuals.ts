@@ -269,7 +269,7 @@ export async function findReelVisuals(
   const drawnFor: string[] = []
   const draw = ({ onScreen, voice, scene: idea }: ReelScene): Promise<ReelVisual> => {
     const other = drawnFor.length ? `\nThis video already has a wide view of the news subject, drawn for: ${drawnFor.join('; ')}. Never repeat that view: show one telling object of this sentence up close, a detail, or a clearly different place or angle.` : ''
-    const prompt = `${boostIllustrationPrompt(story.title, { title: onScreen, body: voice }, { scene: idea, shape: 'tall' })}\nNo QR codes or barcodes anywhere, not even on a screen or a sticker.${other}`
+    const prompt = `${boostIllustrationPrompt(story.title, { title: onScreen, body: voice }, { scene: idea, shape: 'tall' })}\nNo QR codes or barcodes anywhere, not even on a screen or a sticker. A hand only while it uses something, with its arm reaching in from the edge of the frame; never a loose hand, else no hands at all.${other}`
     return runLogged(scope.userId, 'content_slide', { purpose: 'reel_image', projectId: job.project_id, prompt },
       () => generateImage({ prompt, size: '1088x1920', images: [], group: job.project_id ?? undefined }, undefined, signal), { logOutput: () => null })
       .then(async (b64) => {
