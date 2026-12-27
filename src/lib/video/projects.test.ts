@@ -1,19 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { emptyDoc, newClip } from './defaults'
 import { docKey } from './doc-key'
-import { deleteVideoProject, listVideoProjects, loadVideoProject } from './projects'
+import { removeVideoFiles } from './storage'
+import { deleteVideoProject, getProjectPost, listVideoProjects, loadVideoProject } from './projects'
 
-const tables = vi.hoisted(() => ({ rows: {} as Record<string, unknown[]>, deleted: [] as string[] }))
+const tables = vi.hoisted(() => ({ rows: {} as Record<string, unknown[]>, rpc: vi.fn() }))
 /** A Supabase query that answers with the table's rows, whatever it filters on; `eq('id')` picks one. */
 vi.mock('../supabase', () => ({
   unwrap: ({ data }: { data: unknown }) => data,
-  db: () => ({ from: (table: string) => {
+  db: () => ({ rpc: tables.rpc, from: (table: string) => {
     let rows = (tables.rows[table] ?? []) as { id?: string }[]
-    let deleting = false
     const query: Record<string, unknown> = {}
     for (const step of ['select', 'in', 'order', 'limit']) query[step] = () => query
-    query.delete = () => { deleting = true; return query }
-    query.eq = (column: string, value: string) => { if (column === 'id') { rows = rows.filter((row) => row.id === value); if (deleting) tables.deleted.push(value) } return query }
+    query.eq = (column: string, value: string) => { if (column === 'id') { rows = rows.filter((row) => row.id === value) } return query }
     query.maybeSingle = async () => ({ data: rows[0] ?? null })
     query.then = (done: (answer: unknown) => unknown) => Promise.resolve({ data: rows }).then(done)
     return query
@@ -27,7 +26,7 @@ const row = (id: string, doc: unknown) => ({ id, title: id, doc, revision: 1, so
 
 beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => undefined)
-  tables.deleted = []
+  tables.rpc.mockReset().mockResolvedValue({ data: ['a.mp4'], error: null })
   tables.rows = { video_projects: [
     row('baik', { ...emptyDoc('1:1'), clips: [newClip({ kind: 'color', color: '#000000' }, 4000)] }),
     row('rusak', { version: 9, clips: 'bukan daftar' }),
@@ -56,6 +55,22 @@ describe('a project whose document is damaged', () => {
   it('says so when it is opened, and can be deleted', async () => {
     await expect(loadVideoProject(scope, 'rusak')).rejects.toMatchObject({ code: 'project_broken' })
     await deleteVideoProject(scope, 'rusak')
-    expect(tables.deleted).toEqual(['rusak'])
+    expect(tables.rpc).toHaveBeenCalledWith('delete_video_project', { p_user_id: 'u1', p_account_id: 'ig1', p_id: 'rusak' })
+    expect(removeVideoFiles).toHaveBeenCalledWith(['a.mp4'])
+  })
+})
+
+describe('a project with a post', () => {
+  it('keeps its files when the database refuses, as while its Reels is being sent', async () => {
+    vi.mocked(removeVideoFiles).mockClear()
+    tables.rpc.mockResolvedValue({ data: null, error: { message: 'post_publishing', code: 'P0001' } })
+    await expect(deleteVideoProject(scope, 'baik')).rejects.toMatchObject({ code: 'post_publishing' })
+    expect(removeVideoFiles).not.toHaveBeenCalled()
+  })
+
+  it('answers with the scheduled one, also when a draft is newer', async () => {
+    const post = (id: string, status: string) => ({ project_id: 'baik', posts: { id, status, scheduled_at: status === 'scheduled' ? '2026-12-30T01:00:00Z' : null } })
+    tables.rows.post_videos = [post('p1', 'scheduled'), post('p2', 'draft')]
+    expect(await getProjectPost(scope, 'baik')).toMatchObject({ id: 'p1', status: 'scheduled' })
   })
 })

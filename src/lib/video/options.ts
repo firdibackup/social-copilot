@@ -13,7 +13,7 @@ export const VIDEO_ERRORS = [
   'project_missing', 'project_broken', 'asset_missing', 'daily_limit', 'too_many_projects', 'reel_running', 'invalid_media', 'invalid_doc', 'empty_doc', 'too_short', 'over_limit', 'conflict',
   'too_big', 'too_long', 'bad_file', 'rights_missing', 'bad_link', 'link_unsupported', 'source_blocked', 'source_failed', 'no_license', 'license_limits', 'license_sharealike', 'start_late',
   'trend_missing', 'trend_locked', 'script', 'no_pictures', 'voice', 'image', 'subtitle', 'no_speech', 'in_use',
-  'not_rendered', 'already_published', 'post_locked', 'caption_long', 'time_invalid', 'publish_closed',
+  'not_rendered', 'already_published', 'post_locked', 'post_publishing', 'caption_long', 'time_invalid', 'publish_closed',
 ] as const
 export type VideoErrorCode = (typeof VIDEO_ERRORS)[number]
 export const isVideoError = (value: unknown): value is VideoErrorCode => VIDEO_ERRORS.some((code) => code === value)
@@ -94,6 +94,9 @@ export interface MusicTrack { id: string; title: string; creator: string; label:
 /** The name its file goes by among the account's files. */
 export const musicTitle = (track: Pick<MusicTrack, 'title' | 'creator'>) => `${track.title} · ${track.creator}`
 
+/** The Instagram post that holds the video of a project. */
+export interface ProjectPost { id: string; status: PostStatus; scheduledAt: string | null }
+
 export interface VideoProjectSummary {
   id: string
   title: string
@@ -106,7 +109,7 @@ export interface VideoProjectSummary {
   /** The MP4: not made yet, up to date, or older than the last change. */
   file: 'none' | 'ready' | 'stale'
   /** The newest post made from it. */
-  post: { id: string; status: PostStatus; scheduledAt: string | null } | null
+  post: ProjectPost | null
 }
 
 export interface VideoProjectDetail {

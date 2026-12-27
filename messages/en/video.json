@@ -38,6 +38,7 @@
     "not_rendered": "Create the video file first.",
     "already_published": "This video is already published. Recreate the file to publish a new version.",
     "post_locked": "This post is being published, so it cannot be changed yet. Try again in a moment.",
+    "post_publishing": "This reel is being sent to Instagram, so its video can't be deleted yet. Try again in a few minutes.",
     "caption_long": "The caption is too long. 2,200 characters at most, shorten it first.",
     "time_invalid": "Pick a time at least 30 minutes from now.",
     "image": "We could not make the picture. Describe what you want, at least 3 letters, then try again.",
@@ -83,6 +84,10 @@
     "remove": "Delete",
     "removeTitle": "Delete \"{title}\"?",
     "removeText": "The video and its finished file are deleted. The photos and videos you uploaded stay.",
+    "removeScheduled": "This reel is scheduled for {when} WIB. Deleting the video also cancels the schedule, so the reel won't be posted. The photos and videos you uploaded stay.",
+    "removeKept": "The video and its finished file are deleted from the editor. The reel post stays in the Calendar. The photos and videos you uploaded stay too.",
+    "removePublished": "The video and its finished file are deleted from the editor. The published reel stays on Instagram. The photos and videos you uploaded stay too.",
+    "removeBoth": "Delete and cancel the schedule",
     "changed": "Changed {time}",
     "making": "{step} · {percent}%",
     "failed": "Failed: {reason}",
@@ -745,7 +750,12 @@
       "scheduled": "Your reel is scheduled",
       "drafted": "Draft saved",
       "scheduledText": "Goes live {when} WIB on {account}. Change or cancel it in the Calendar.",
-      "draftedText": "The draft is in the Calendar and hasn't been posted."
+      "draftedText": "The draft is in the Calendar and hasn't been posted.",
+      "planned": "Already scheduled for {when} WIB",
+      "plannedMove": "If you continue, that schedule is replaced by the time and caption here.",
+      "plannedLoosen": "Saving it as a draft drops that schedule, so the reel won't be posted by itself.",
+      "confirmMove": "Move the schedule",
+      "saveLoosen": "Save draft and drop the schedule"
     },
     "compact": {
       "back": "Back to the tools",

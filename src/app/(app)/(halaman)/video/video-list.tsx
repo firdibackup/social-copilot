@@ -7,10 +7,10 @@ import { useTranslations } from 'next-intl'
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { confirmDialog } from '@/components/confirm-dialog'
 import type { Locale } from '@/i18n/locale-config'
-import { formatListTime, formatShortDate, formatShortDateTime } from '@/lib/format'
+import { formatListTime, formatShortDate, formatShortDateTime, slotLabel } from '@/lib/format'
 import { errorCode, videoApi } from '@/lib/video/client'
 import type { VideoRatio } from '@/lib/video/doc'
-import type { VideoErrorCode, VideoProjectSummary } from '@/lib/video/options'
+import type { ProjectPost, VideoErrorCode, VideoProjectSummary } from '@/lib/video/options'
 import { videoBadge, type VideoBadge } from './badge'
 import { NewVideo } from './new-video'
 
@@ -65,7 +65,15 @@ export function VideoList({ projects, now, locale }: { projects: VideoProjectSum
     if (await run(project.id, () => videoApi(`projects/${project.id}/copy`, { method: 'POST', body: { title: t('list.copyTitle', { title: project.title }) } }))) router.refresh()
   }
   const remove = async (project: VideoProjectSummary) => {
-    if (!(await confirmDialog({ title: t('list.removeTitle', { title: project.title }), description: t('list.removeText'), confirmLabel: t('list.remove'), cancelLabel: t('list.cancel'), tone: 'danger' }))) return
+    // Asked anew: this list may be older than a schedule made in another tab.
+    const found: { post?: ProjectPost | null } = {}
+    if (!(await run(project.id, async () => { Object.assign(found, await videoApi(`projects/${project.id}/post`)) }))) return
+    const { post } = found
+    if (post?.status === 'publishing') return setError('post_publishing')
+    const planned = post?.status === 'scheduled' && post.scheduledAt
+    const description = planned ? t('list.removeScheduled', { when: slotLabel(new Date(planned), new Date(), locale) })
+      : t(post?.status === 'published' ? 'list.removePublished' : post ? 'list.removeKept' : 'list.removeText')
+    if (!(await confirmDialog({ title: t('list.removeTitle', { title: project.title }), description, confirmLabel: t(planned ? 'list.removeBoth' : 'list.remove'), cancelLabel: t('list.cancel'), tone: 'danger' }))) return
     if (await run(project.id, () => videoApi(`projects/${project.id}`, { method: 'DELETE' }))) router.refresh()
   }
 

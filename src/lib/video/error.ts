@@ -10,7 +10,7 @@ export class VideoError extends Error {
 const REFUSALS: Record<string, VideoErrorCode> = {
   project_not_found: 'project_missing', asset_not_found: 'asset_missing', job_not_found: 'project_missing', invalid_media: 'invalid_media',
   reel_in_progress: 'reel_running', daily_limit: 'daily_limit', too_many_projects: 'too_many_projects',
-  not_rendered: 'not_rendered', already_published: 'already_published', post_locked: 'post_locked',
+  not_rendered: 'not_rendered', already_published: 'already_published', post_locked: 'post_locked', post_publishing: 'post_publishing',
 }
 
 /** The answer of a video SQL function, its `raise exception` codes turned into errors of the editor. */

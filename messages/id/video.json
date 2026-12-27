@@ -38,6 +38,7 @@
     "not_rendered": "Buat file videonya dulu.",
     "already_published": "Video ini sudah terbit. Buat ulang filenya kalau ingin menerbitkan versi baru.",
     "post_locked": "Postingan ini sedang diterbitkan, jadi belum bisa diubah. Coba lagi sebentar lagi.",
+    "post_publishing": "Reels ini sedang dikirim ke Instagram, jadi videonya belum bisa dihapus. Coba lagi beberapa menit lagi.",
     "caption_long": "Caption terlalu panjang. Maksimal 2.200 karakter, pendekkan dulu.",
     "time_invalid": "Pilih waktu paling cepat 30 menit dari sekarang.",
     "image": "Gambarnya belum bisa dibuat. Tulis gambar seperti apa yang kamu mau (minimal 3 huruf), lalu coba lagi.",
@@ -83,6 +84,10 @@
     "remove": "Hapus",
     "removeTitle": "Hapus \"{title}\"?",
     "removeText": "Video dan file hasilnya ikut dihapus. Foto dan video yang kamu unggah tetap ada.",
+    "removeScheduled": "Reels ini terjadwal tayang {when} WIB. Kalau videonya dihapus, jadwalnya ikut dibatalkan dan Reels tidak jadi tayang. Foto dan video yang kamu unggah tetap ada.",
+    "removeKept": "Video dan file hasilnya dihapus dari editor. Postingan Reels-nya tetap ada di Kalender. Foto dan video yang kamu unggah juga tetap ada.",
+    "removePublished": "Video dan file hasilnya dihapus dari editor. Reels yang sudah terbit tetap ada di Instagram. Foto dan video yang kamu unggah juga tetap ada.",
+    "removeBoth": "Hapus dan batalkan jadwal",
     "changed": "Diubah {time}",
     "making": "{step} · {percent}%",
     "failed": "Gagal: {reason}",
@@ -745,7 +750,12 @@
       "scheduled": "Reels sudah dijadwalkan",
       "drafted": "Draf sudah disimpan",
       "scheduledText": "Tayang {when} WIB di {account}. Bisa diubah atau dibatalkan di Kalender.",
-      "draftedText": "Draf ada di Kalender dan belum tayang."
+      "draftedText": "Draf ada di Kalender dan belum tayang.",
+      "planned": "Sudah terjadwal {when} WIB",
+      "plannedMove": "Kalau kamu lanjutkan, jadwal itu diganti dengan waktu dan caption di sini.",
+      "plannedLoosen": "Kalau disimpan sebagai draf, jadwal itu dilepas dan Reels tidak tayang sendiri.",
+      "confirmMove": "Pindahkan jadwal",
+      "saveLoosen": "Simpan draf dan lepas jadwal"
     },
     "compact": {
       "back": "Kembali ke alat",
