@@ -5,7 +5,7 @@
 import { googleFontOf } from '../../google-fonts'
 import { textUnit, type TextStyle } from '../doc'
 import { EMOJI_FAMILY, graphemes, isRightToLeft, joinsLetters, pictureRuns, scriptNeeds, withFallbacks, type Run } from './scripts'
-import { isSoft } from './soft'
+import { boxShown, isSoft } from './soft'
 import type { Sources } from './sources'
 
 export const FALLBACK_FONT = 'Plus Jakarta Sans'
@@ -204,7 +204,7 @@ export function inkOf(ctx: CanvasRenderingContext2D, item: { text: string; width
   const right = filled.length ? Math.max(...filled.map((line) => line.x + line.width)) : block.width
   const stroke = style.stroke ? style.stroke.width * unit : 0
   // A text on a box reaches as far as its box; a bare one, or one on a soft shade, gets a little air around the letters.
-  const boxed = style.box && !isSoft(style.box)
+  const boxed = boxShown(style.box) && !isSoft(style.box)
   const padX = boxed ? size * 0.35 : size * (style.italic ? 0.2 : 0.08) + stroke
   const padY = boxed ? size * 0.18 : size * 0.06 + stroke
   return { block, left, right, width: right - left + padX * 2, height: block.height + padY * 2 }

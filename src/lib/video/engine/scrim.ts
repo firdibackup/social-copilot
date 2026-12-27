@@ -1,7 +1,7 @@
 /**
  * The soft shade behind words with a soft box (`soft.ts`): one gradient down the frame, over the picture and
  * under every letter. Shades that meet merge, never darker than the strongest, so the photo keeps its life outside
- * the words.
+ * the words. Between two of them a bright picture is dimmed a little, so no light band is left in the middle.
  */
 import { textUnit, type TextItem, type VideoDoc } from '../doc'
 import { clamp, keyframed } from './anim'
@@ -22,6 +22,11 @@ const FADE = 0.13
 const TO_EDGE = 0.2
 /** Steps of the gradient; `PAD` is wider than one step, so the letters always get the full strength. */
 const STEPS = 100
+/** Between two shades a bright picture is dimmed to at least this share of the weaker one. */
+const GAP_FLOOR = 0.85
+/** Mean brightness (0 to 255) of the picture in a gap: below `DIM` nothing is added, above `BRIGHT` the whole floor. */
+const DIM = 60
+const BRIGHT = 130
 
 /** A stretch of the height to darken, in px. */
 interface Band { top: number; bottom: number; alpha: number; color: string }
@@ -68,26 +73,57 @@ const rgba = (color: string, alpha: number) => {
   return `rgba(${r},${g},${b},${alpha.toFixed(4)})`
 }
 const smooth = (t: number) => t * t * (3 - 2 * t)
+/** 1 from `from` to `to`, fading to 0 over `above` and `below`. */
+const within = (y: number, from: number, to: number, above: number, below: number) => {
+  const t = y < from ? 1 - (from - y) / above : y > to ? 1 - (y - to) / below : 1
+  return smooth(clamp(t, 0, 1))
+}
 
-export function drawScrim(ctx: CanvasRenderingContext2D, doc: VideoDoc, texts: Layered, atMs: number, sources: Pick<Sources, 'fontFamily'>, W: number, H: number): void {
+/** How much a stretch of the picture needs the floor, from 0 (dark already) to 1, read from a small copy of it. */
+function brightness(ctx: CanvasRenderingContext2D, sources: Pick<Sources, 'scratch'>, top: number, bottom: number, W: number): number {
+  const small = sources.scratch('scrim:gap', 32, 32)
+  small.ctx.drawImage(ctx.canvas, 0, top, W, bottom - top, 0, 0, small.width, small.height)
+  const { data } = small.ctx.getImageData(0, 0, small.width, small.height)
+  let sum = 0
+  for (let at = 0; at < data.length; at += 4) sum += 0.2126 * data[at] + 0.7152 * data[at + 1] + 0.0722 * data[at + 2]
+  return smooth(clamp((sum / (data.length / 4) - DIM) / (BRIGHT - DIM), 0, 1))
+}
+
+/** The stretches between one shade and the next, each with the least strength it gets. */
+function gapsBetween(ctx: CanvasRenderingContext2D, sources: Pick<Sources, 'scratch'>, bands: Band[], W: number) {
+  const [first, ...rest] = [...bands].sort((a, b) => a.top - b.top)
+  const gaps: { top: number; bottom: number; alpha: number; above: number; below: number }[] = []
+  let upper = first
+  for (const lower of rest) {
+    if (lower.top - upper.bottom >= 1) {
+      const alpha = GAP_FLOOR * Math.min(upper.alpha, lower.alpha) * brightness(ctx, sources, upper.bottom, lower.top, W)
+      // The floor fades out inside the two shades, never past them: the picture below the subtitles is left alone.
+      if (alpha > 0) gaps.push({ top: upper.bottom, bottom: lower.top, alpha, above: upper.bottom - upper.top, below: lower.bottom - lower.top })
+    }
+    if (lower.bottom > upper.bottom) upper = lower
+  }
+  return gaps
+}
+
+export function drawScrim(ctx: CanvasRenderingContext2D, doc: VideoDoc, texts: Layered, atMs: number, sources: Pick<Sources, 'fontFamily' | 'scratch'>, W: number, H: number): void {
   const bands = [...texts.under, ...texts.credits].map((item) => textBand(ctx, item, atMs, sources, W, H))
     .concat(captionBand(ctx, doc, atMs, sources, W, H))
-    .filter((band): band is Band => band !== null)
+    .filter((band): band is Band => band !== null && band.alpha > 0)
     .map((band) => ({ ...band, top: band.top < TO_EDGE * H ? 0 : band.top, bottom: band.bottom > (1 - TO_EDGE) * H ? H : band.bottom }))
   const pad = PAD * H
   const fade = FADE * H
   for (const color of new Set(bands.map((band) => band.color))) {
     const own = bands.filter((band) => band.color === color)
     const strongest = Math.max(...own.map((band) => band.alpha))
+    const gaps = gapsBetween(ctx, sources, own, W)
     const gradient = ctx.createLinearGradient(0, 0, 0, H)
     for (let step = 0; step <= STEPS; step++) {
       const y = (step / STEPS) * H
       // Two fades that meet fill each other in, up to the stronger shade, so no bright stripe stays between them.
-      const alpha = Math.min(strongest, own.reduce((sum, band) => {
-        const away = Math.max(band.top - pad - y, y - band.bottom - pad, 0)
-        return away >= fade ? sum : sum + band.alpha * smooth(1 - away / fade)
-      }, 0))
-      gradient.addColorStop(step / STEPS, rgba(color, alpha))
+      const shade = Math.min(strongest, own.reduce((sum, band) => sum + band.alpha * within(y, band.top - pad, band.bottom + pad, fade, fade), 0))
+      const floor = gaps.reduce((most, gap) => Math.max(most, gap.alpha * within(y, gap.top, gap.bottom, Math.min(fade, gap.above), Math.min(fade, gap.below))), 0)
+      // The floor lifts what is light and leaves what is full as it is, without an edge between the two.
+      gradient.addColorStop(step / STEPS, rgba(color, shade + floor * (1 - shade / strongest)))
     }
     ctx.save()
     ctx.fillStyle = gradient

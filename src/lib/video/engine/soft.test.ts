@@ -4,7 +4,7 @@ import { newCredit } from '../defaults'
 import type { TextItem, TextStyle, VideoDoc } from '../doc'
 import { drawFrame } from './draw'
 import { loadDocFonts } from './node/fonts'
-import { softBox } from './soft'
+import { boxShown, softBox, switchBox } from './soft'
 import { clip, doc, text, textStyle, transform } from './test-doc'
 import { setText } from './text'
 
@@ -68,5 +68,38 @@ describe('a soft box', () => {
     const set = setText(context(), { ...credit(softBox()), text }, fonts, W, H)
     expect(set.block.lines).toHaveLength(1)
     expect(set.text).toMatch(/^Illustration, .*CC BY-SA 4\.0$/)
+  })
+
+  const words = [{ text: 'halo', startMs: 800, endMs: 1400 }]
+  const spoken = () => ({ ...doc().captions, on: true, words, y: 0.6, style: { ...textStyle, box: softBox(0.7) } })
+  /** The stretch of the left edge between the title at 0.3 and the subtitles at 0.6. */
+  const between = (column: number[]) => column.slice(Math.round(0.3 * H), Math.round(0.6 * H))
+
+  it('leaves no light band on a bright picture between the title and the subtitles', () => {
+    const column = edge(onWhite({ texts: [title(softBox())], captions: spoken() }))
+    expect(Math.max(...between(column))).toBeLessThan(125)
+    expect(column[Math.round(0.9 * H)]).toBe(255)
+    const jumps = column.slice(1).map((value, y) => Math.abs(value - column[y]))
+    expect(Math.max(...jumps)).toBeLessThan(6)
+  })
+
+  it('does not add to a dark picture between them', () => {
+    const night = doc({ clips: [clip('night', { media: { kind: 'color', color: '#303030' } })], texts: [title(softBox())], captions: spoken() })
+    // #303030 is 48. Halfway, the two fades alone leave 36 of it; the floor for bright pictures would leave about 20.
+    expect(edge(night)[Math.round(0.47 * H)]).toBeGreaterThanOrEqual(35)
+  })
+
+  it('comes back as the shade when the box is switched off and on', () => {
+    const off = switchBox(softBox(), false)
+    expect(boxShown(off)).toBe(false)
+    expect(edge(onWhite({ texts: [title(off)] })).every((value) => value === 255)).toBe(true)
+    expect(switchBox(off, true)).toEqual(softBox(0.7))
+    expect(switchBox(null, true)).toEqual(softBox(0.7))
+  })
+
+  it('keeps a hard box the owner chose hard', () => {
+    const card = { color: '#c8242f', opacity: 1, radius: 0.012 }
+    expect(switchBox(card, true)).toBe(card)
+    expect(switchBox(switchBox(card, false), true)).toEqual({ ...card, opacity: 0.8 })
   })
 })
