@@ -119,7 +119,8 @@
     "waiting": "Menunggu",
     "closePanel": "Tutup panel",
     "timelineHeight": "Tinggi timeline",
-    "conflict": "Video ini diubah di tab atau perangkat lain. Di sini hanya bisa dilihat."
+    "conflict": "Video ini diubah di tab atau perangkat lain. Di sini hanya bisa dilihat.",
+    "done": "Selesai"
   },
   "panels": {
     "script": "Naskah",
@@ -644,5 +645,122 @@
     "stop": "Hentikan {name}",
     "rights": "Pakai musik yang boleh kamu pakai",
     "rightsHint": "Instagram bisa membisukan Reels yang musiknya tidak berizin."
+  },
+  "halaman": {
+    "process": {
+      "lost": "Kabar terputus",
+      "lostText": "Pembuatan Reels tetap berjalan di server kami.",
+      "look": "Lihat lagi",
+      "stepDone": " (selesai)",
+      "queued": "Menunggu giliran.",
+      "leave": "Biasanya beberapa menit. Halaman ini boleh ditutup, prosesnya tetap jalan.",
+      "cancelling": "Membatalkan…",
+      "toBoost": "Buka Boost FYP",
+      "options": "Lihat pilihan paket",
+      "arrived": "Reels sudah jadi. Silakan ubah sesukamu."
+    },
+    "list": {
+      "description": "Reels dari Boost FYP dan video yang kamu buat sendiri.",
+      "emptyHint": "Pilih berita di Boost FYP untuk dibuatkan Reels, atau mulai dari video kosong.",
+      "shapeHint": "Pilih bentuknya. Nanti masih bisa diganti.",
+      "shapes": {
+        "9x16": "Reels",
+        "4x5": "Potret",
+        "1x1": "Kotak",
+        "16x9": "Mendatar"
+      },
+      "start": "Mulai",
+      "more": "Pilihan lain untuk {title}",
+      "notInPost": "Perubahan terakhir belum ikut di postingan ini.",
+      "badge": {
+        "failed": "Gagal",
+        "scheduled": "Terjadwal",
+        "published": "Sudah tayang",
+        "postFailed": "Gagal tayang",
+        "stale": "Ada perubahan baru",
+        "ready": "Siap diunduh"
+      }
+    },
+    "script": {
+      "empty": "Belum ada adegan",
+      "emptyHint": "Tambah foto atau video dulu. Setiap klip menjadi satu adegan yang bisa diberi kalimat.",
+      "addMedia": "Tambah media",
+      "fromNews": "Naskah ini dibuat otomatis dari berita. Periksa angka dan namanya sebelum diterbitkan.",
+      "source": "Sumber: {name}",
+      "show": "Lihat adegan {number}",
+      "scene": "Adegan {number}",
+      "span": "{from} sampai {to}",
+      "silent": "Belum ada suara",
+      "placeholder": "Tulis kalimat untuk dibacakan",
+      "onScreen": "Teks di layar:",
+      "make": "Buat suara"
+    },
+    "finish": {
+      "making": "Video sedang dibuat",
+      "doneTitle": "Video sudah jadi",
+      "doneText": "Siap diunduh atau dijadwalkan.",
+      "failedTitle": "Video belum jadi",
+      "see": "Lihat",
+      "mayClose": "Jendela ini boleh ditutup, bahkan halamannya.",
+      "keepEditing": "Lanjut menyunting",
+      "cancelling": "Membatalkan…",
+      "cover": "Gambar sampul",
+      "coverHint": "Geser untuk memilih gambar yang tampil di profil dan Kalender.",
+      "changeCover": "Ganti sampul",
+      "keepFile": "Pakai file yang sudah ada",
+      "size": "{length} · {width} × {height} · {size} MB",
+      "tooShort": "Video paling pendek 3 detik.",
+      "limitTitle": "Batas hari ini sudah tercapai",
+      "limitText": "Kamu sudah membuat 30 file video hari ini. Suntinganmu aman, buat lagi besok.",
+      "safe": "Suntinganmu aman.",
+      "cancelled": "Pembuatan file dibatalkan",
+      "staleTitle": "Ada perubahan baru",
+      "free": "Membuat video tidak memotong kredit.",
+      "downloadOld": "Unduh file lama"
+    },
+    "schedule": {
+      "title": "Jadwalkan Reels",
+      "count": "{count} dari {max}",
+      "when": "Waktu tayang",
+      "auto": "Tayang otomatis",
+      "draft": "Simpan draf",
+      "day": "Hari",
+      "time": "Jam (WIB)",
+      "soonest": "Paling cepat 30 menit dari sekarang.",
+      "pastDay": "Hari itu sudah lewat. Pilih hari lain.",
+      "draftHint": "Draf tidak tayang sendiri. Buka dari Kalender untuk menerbitkannya.",
+      "noInstagram": "Instagram belum tersambung",
+      "noInstagramText": "Reels bisa disimpan sebagai draf dulu. Untuk tayang otomatis, sambungkan Instagram.",
+      "connect": "Sambungkan Instagram",
+      "confirm": "Jadwalkan",
+      "saveDraft": "Simpan draf",
+      "saving": "Menyimpan…",
+      "back": "Kembali",
+      "scheduled": "Reels sudah dijadwalkan",
+      "drafted": "Draf sudah disimpan",
+      "scheduledText": "Tayang {when} WIB di {account}. Bisa diubah atau dibatalkan di Kalender.",
+      "draftedText": "Draf ada di Kalender dan belum tayang."
+    },
+    "compact": {
+      "back": "Kembali ke alat",
+      "clips": "Klip",
+      "clip": "Klip {number}, {from} sampai {to}",
+      "tools": "Aksi untuk benda terpilih",
+      "split": "Belah",
+      "cutBefore": "Buang awal",
+      "cutAfter": "Buang akhir",
+      "earlier": "Majukan",
+      "later": "Mundurkan",
+      "remove": "Hapus",
+      "cutHint": "Belah dan buang mengikuti garis putar di bawah video.",
+      "texts": "Teks di video",
+      "textAt": "Teks di {time}",
+      "adjust": "Atur",
+      "adjustText": "Atur teks {text}",
+      "inVideo": "Di video ini",
+      "empty": "Video ini masih kosong",
+      "emptyText": "Tambah foto atau video, atau mulai dari berita di Boost FYP.",
+      "laptop": "Memotong dan menata klip lebih nyaman di laptop."
+    }
   }
 }

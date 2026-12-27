@@ -43,6 +43,16 @@ describe('IdeasView', () => {
     expect(render({ reels: true, ideas: [{ ...idea, work: { href: '/buat?id=p1', done: true } }] })).toContain('Jadikan Reels')
   })
 
+  it('opens the Reel a story already has, and starts none once the daily share is used up', () => {
+    const made = render({ reels: true, reelsMade: { [idea.id]: 'v1' } })
+    expect(made).toContain('href="/video/v1"')
+    expect(made).toContain('Buka Reels')
+    expect(made).not.toContain('Jadikan Reels')
+    const spent = render({ reels: true, reelsSpent: true })
+    expect(spent).toMatch(/<button[^>]*disabled=""[^>]*>(?:(?!<\/button>).)*Jadikan Reels/)
+    expect(spent).toContain(ideas.reel.spent)
+  })
+
   it('goes on with a boosted story instead of starting a second one', () => {
     const done = render({ ideas: [{ ...idea, work: { href: '/buat?id=p1', done: true } }] })
     expect(done).toContain('href="/buat?id=p1"')

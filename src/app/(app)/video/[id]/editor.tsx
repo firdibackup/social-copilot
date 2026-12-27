@@ -126,7 +126,7 @@ export function VideoEditor({ project, locale, reload }: { project: VideoProject
 
   return (
     <EditorContext value={editor}>
-      <div className="fixed inset-0 z-40 flex h-dvh flex-col bg-[#f1f1f5]">
+      <div className="fixed inset-0 z-[45] flex h-dvh flex-col bg-[#f1f1f5]">
         <Header />
         {locked && <ConflictBar reload={reload} />}
         {wide ? (
@@ -144,7 +144,7 @@ export function VideoEditor({ project, locale, reload }: { project: VideoProject
         ) : <Compact />}
         <DropZone />
         {message && <Toast key={message.text} {...message} close={() => setMessage(null)} />}
-        {finishAt !== null && <PublishDialog />}
+        <PublishDialog />
       </div>
     </EditorContext>
   )

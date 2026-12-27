@@ -119,7 +119,8 @@
     "waiting": "Waiting",
     "closePanel": "Close panel",
     "timelineHeight": "Timeline height",
-    "conflict": "This video was changed in another tab or on another device. You can only view it here."
+    "conflict": "This video was changed in another tab or on another device. You can only view it here.",
+    "done": "Finish"
   },
   "panels": {
     "script": "Script",
@@ -644,5 +645,122 @@
     "stop": "Stop {name}",
     "rights": "Use music you are allowed to use",
     "rightsHint": "Instagram can mute Reels with unlicensed music."
+  },
+  "halaman": {
+    "process": {
+      "lost": "Lost sight of it",
+      "lostText": "Your reel is still being made on our server.",
+      "look": "Look again",
+      "stepDone": " (done)",
+      "queued": "Waiting for its turn.",
+      "leave": "This usually takes a few minutes. You can close this page, the work goes on.",
+      "cancelling": "Cancelling…",
+      "toBoost": "Open Boost FYP",
+      "options": "See the plans",
+      "arrived": "Your reel is ready. Change whatever you like."
+    },
+    "list": {
+      "description": "Reels from Boost FYP and videos you made yourself.",
+      "emptyHint": "Pick a story in Boost FYP to have a reel made, or start from an empty video.",
+      "shapeHint": "Pick a shape. You can still change it later.",
+      "shapes": {
+        "9x16": "Reels",
+        "4x5": "Portrait",
+        "1x1": "Square",
+        "16x9": "Landscape"
+      },
+      "start": "Start",
+      "more": "More for {title}",
+      "notInPost": "The latest changes aren't in this post.",
+      "badge": {
+        "failed": "Failed",
+        "scheduled": "Scheduled",
+        "published": "Published",
+        "postFailed": "Not published",
+        "stale": "New changes",
+        "ready": "Ready to download"
+      }
+    },
+    "script": {
+      "empty": "No scenes yet",
+      "emptyHint": "Add a photo or a video first. Every clip becomes a scene that can have a sentence.",
+      "addMedia": "Add media",
+      "fromNews": "This script was written automatically from the story. Check its numbers and names before you publish.",
+      "source": "Source: {name}",
+      "show": "Show scene {number}",
+      "scene": "Scene {number}",
+      "span": "{from} to {to}",
+      "silent": "No voice yet",
+      "placeholder": "Write a sentence to be read aloud",
+      "onScreen": "On-screen text:",
+      "make": "Make voice"
+    },
+    "finish": {
+      "making": "Your video is being made",
+      "doneTitle": "Your video is ready",
+      "doneText": "Ready to download or schedule.",
+      "failedTitle": "The video couldn't be made",
+      "see": "Show",
+      "mayClose": "You can close this window, and the page too.",
+      "keepEditing": "Keep editing",
+      "cancelling": "Cancelling…",
+      "cover": "Cover image",
+      "coverHint": "Drag to pick the picture shown on your profile and in the Calendar.",
+      "changeCover": "Change cover",
+      "keepFile": "Keep the file I have",
+      "size": "{length} · {width} × {height} · {size} MB",
+      "tooShort": "A video is at least 3 seconds long.",
+      "limitTitle": "You've reached today's limit",
+      "limitText": "You made 30 video files today. Your edits are safe, make the next one tomorrow.",
+      "safe": "Your edits are safe.",
+      "cancelled": "Making the file was cancelled",
+      "staleTitle": "New changes",
+      "free": "Making a video uses no credits.",
+      "downloadOld": "Download old file"
+    },
+    "schedule": {
+      "title": "Schedule Reels",
+      "count": "{count} of {max}",
+      "when": "Publish time",
+      "auto": "Post automatically",
+      "draft": "Save as draft",
+      "day": "Day",
+      "time": "Time (WIB)",
+      "soonest": "At least 30 minutes from now.",
+      "pastDay": "That day has passed. Pick another one.",
+      "draftHint": "A draft isn't posted by itself. Open it from the Calendar to publish it.",
+      "noInstagram": "Instagram isn't connected",
+      "noInstagramText": "You can save the reel as a draft for now. Connect Instagram to have it posted automatically.",
+      "connect": "Connect Instagram",
+      "confirm": "Schedule",
+      "saveDraft": "Save draft",
+      "saving": "Saving…",
+      "back": "Back",
+      "scheduled": "Your reel is scheduled",
+      "drafted": "Draft saved",
+      "scheduledText": "Goes live {when} WIB on {account}. Change or cancel it in the Calendar.",
+      "draftedText": "The draft is in the Calendar and hasn't been posted."
+    },
+    "compact": {
+      "back": "Back to the tools",
+      "clips": "Clips",
+      "clip": "Clip {number}, {from} to {to}",
+      "tools": "Actions for the selected item",
+      "split": "Split",
+      "cutBefore": "Cut start",
+      "cutAfter": "Cut end",
+      "earlier": "Move earlier",
+      "later": "Move later",
+      "remove": "Delete",
+      "cutHint": "Split and cut happen at the playhead under the video.",
+      "texts": "Texts in the video",
+      "textAt": "Text at {time}",
+      "adjust": "Adjust",
+      "adjustText": "Adjust text {text}",
+      "inVideo": "In this video",
+      "empty": "This video is still empty",
+      "emptyText": "Add a photo or a video, or start from a story in Boost FYP.",
+      "laptop": "Cutting and arranging clips is easier on a laptop."
+    }
   }
 }
