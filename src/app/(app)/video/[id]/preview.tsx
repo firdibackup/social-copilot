@@ -101,9 +101,32 @@ function Warnings() {
   )
 }
 
+/** Whether the browser has the picture. The player asks for the same link, so it is fetched once. */
+function useArrived(url: string | undefined) {
+  const [arrived, setArrived] = useState<string>()
+  useEffect(() => {
+    if (!url) return
+    const image = Object.assign(new Image(), { crossOrigin: 'anonymous', src: url })
+    image.onload = image.onerror = () => setArrived(url)
+    return () => { image.onload = image.onerror = null }
+  }, [url])
+  return !url || arrived === url
+}
+
+/** `busy`, once it lasts long enough to wonder about. */
+function useSlow(busy: boolean) {
+  const [slow, setSlow] = useState(false)
+  useEffect(() => {
+    if (!busy) return
+    const timer = setTimeout(() => setSlow(true), 400)
+    return () => { clearTimeout(timer); setSlow(false) }
+  }, [busy])
+  return busy && slow
+}
+
 /** Says why a part of the picture is not there yet. */
 function Missing() {
-  const { doc, playhead, files } = useEditor()
+  const { doc, playhead, files, state } = useEditor()
   const t = useTranslations('video.kanvas')
   const ms = usePlayhead(playhead)
   const media: Media[] = [
@@ -111,10 +134,13 @@ function Missing() {
     ...doc.overlays.filter((item) => isVisible(item, ms)).map((item) => item.media),
   ]
   const missing = media.flatMap((one) => (one.kind === 'color' || (files[one.assetId]?.url && files[one.assetId].status !== 'failed') ? [] : [files[one.assetId]?.status]))
-  if (!missing.length) return null
+  const picture = media.find((one) => one.kind === 'image')
+  const arrived = useArrived(picture && files[picture.assetId]?.url || undefined)
+  const slow = useSlow(!arrived || state === 'loading')
+  if (!missing.length && !slow) return null
   return (
     <p role="status" className="pointer-events-none absolute inset-x-3 top-1/2 -translate-y-1/2 rounded-lg bg-zinc-800/90 px-3 py-2 text-center text-sm text-white">
-      {t(missing.includes('failed') ? 'broken' : 'preparing')}
+      {t(missing.includes('failed') ? 'broken' : missing.length ? 'preparing' : 'loading')}
     </p>
   )
 }

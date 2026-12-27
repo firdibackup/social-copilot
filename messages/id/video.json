@@ -451,6 +451,7 @@
     "exit": "Keluar layar penuh",
     "position": "Posisi putar",
     "preparing": "Menyiapkan file",
+    "loading": "Memuat gambar dan suara…",
     "broken": "File tidak bisa dibuka",
     "unsupported": "Huruf ini belum didukung dan bisa tampil sebagai kotak di video: {characters}. Ganti dengan huruf lain, atau hapus.",
     "outOfFrame": "Ada teks yang tidak muat di layar. Pendekkan, perkecil, atau geser.",
@@ -694,6 +695,7 @@
       "span": "{from} sampai {to}",
       "silent": "Belum ada suara",
       "placeholder": "Tulis kalimat untuk dibacakan",
+      "changePictureOf": "Ganti gambar adegan {number}",
       "onScreen": "Teks di layar:",
       "make": "Buat suara"
     },
@@ -760,6 +762,7 @@
       "textAt": "Teks di {time}",
       "adjust": "Atur",
       "adjustText": "Atur teks {text}",
+      "joints": "Ketuk kotak di antara dua klip di atas, lalu pilih transisinya.",
       "inVideo": "Di video ini",
       "empty": "Video ini masih kosong",
       "emptyText": "Tambah foto atau video, atau mulai dari berita di Boost FYP.",

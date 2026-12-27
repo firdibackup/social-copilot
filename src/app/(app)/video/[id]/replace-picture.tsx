@@ -13,9 +13,9 @@ import type { Place } from './use-library'
 
 /** Gives the picked clip another picture: its length, transition and motion stay, and the credit follows the picture. */
 export function ReplacePicture({ clip }: { clip: Clip }) {
-  const { media: actions, library, say } = useEditor()
+  const { media: actions, library, say, replacing, replacePicture } = useEditor()
   const t = useTranslations('video')
-  const [open, setOpen] = useState(false)
+  const open = replacing === clip.id
   const [place, setPlace] = useState<Place>('mine')
   const { load } = library
   useEffect(() => { if (open) load(place) }, [open, place, load])
@@ -23,12 +23,12 @@ export function ReplacePicture({ clip }: { clip: Clip }) {
   const files = library[place]?.filter((file) => file.kind !== 'audio' && file.status === 'ready' && file.id !== now)
   const put = (file: VideoMedia) => {
     actions.replace?.(file)
-    setOpen(false)
+    replacePicture(null)
     say(t('kanvas.replace.done'))
   }
   return (
     <div className="space-y-3 border-b border-hairline px-4 py-3">
-      <button type="button" aria-expanded={open} className={cx(SECONDARY, 'h-9 w-full')} onClick={() => setOpen(!open)}><Replace size={16} aria-hidden="true" />{t('kanvas.replace.button')}</button>
+      <button type="button" aria-expanded={open} className={cx(SECONDARY, 'h-9 w-full')} onClick={() => replacePicture(open ? null : clip.id)}><Replace size={16} aria-hidden="true" />{t('kanvas.replace.button')}</button>
       <UploadRows from="media" />
       {open && (
         <>

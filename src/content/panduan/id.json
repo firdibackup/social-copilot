@@ -77,7 +77,7 @@
     "steps": [
       {
         "title": "Lihat menu di sebelah kiri",
-        "body": "Menu utama ada di sisi kiri layar. Di HP, menu ini ada di bar bawah. Setiap menu membuka satu halaman.",
+        "body": "Menu utama ada di sisi kiri layar. Di HP, menu ini ada di bar bawah, dan sisanya ada di tombol **Lainnya**. Setiap menu membuka satu halaman.",
         "image": "kenali-layar-utama/1.png",
         "alt": "Sidebar kiri dengan semua menu ditandai"
       },
@@ -153,7 +153,7 @@
       },
       {
         "title": "Buka Pengaturan di Carousely",
-        "body": "Klik **Pengaturan** di menu kiri. Kamu melihat bagian Instagram dengan tulisan **Cara menghubungkan Instagram**.",
+        "body": "Klik **Pengaturan** di menu kiri. Di HP, ketuk **Lainnya** dulu. Kamu melihat bagian Instagram dengan tulisan **Cara menghubungkan Instagram**.",
         "image": "hubungkan-instagram/3.png",
         "alt": "Menu Pengaturan dan bagian Instagram ditandai"
       },
@@ -200,7 +200,7 @@
     "steps": [
       {
         "title": "Buka Pengaturan",
-        "body": "Klik **Pengaturan** di menu kiri dan cari bagian Instagram.",
+        "body": "Klik **Pengaturan** di menu kiri (di HP, ketuk **Lainnya** dulu) dan cari bagian Instagram.",
         "image": "putuskan-instagram/1.png",
         "alt": "Bagian Instagram di Pengaturan ditandai"
       },
@@ -553,7 +553,7 @@
     "steps": [
       {
         "title": "Buka Boost FYP",
-        "body": "Klik **Boost FYP** di menu kiri. Di HP, buka **Buat**, lalu ketuk **Boost FYP: tren & momen jualan** di daftar konten. Boost FYP mencarikan berita yang bisa kamu bahas. Ini bukan iklan berbayar dan tidak menjamin kontenmu masuk FYP."
+        "body": "Klik **Boost FYP** di menu kiri. Di HP, ketuk **Lainnya** dulu. Boost FYP mencarikan berita yang bisa kamu bahas. Ini bukan iklan berbayar dan tidak menjamin kontenmu masuk FYP."
       },
       {
         "title": "Pilih bagian yang kamu butuhkan",
@@ -927,7 +927,7 @@
     "steps": [
       {
         "title": "Buka halaman Aset",
-        "body": "Klik **Aset** di menu. Ada dua tab: **Milik saya** untuk foto yang kamu unggah, dan **Hasil AI** untuk gambar slide dari halaman Buat.",
+        "body": "Klik **Aset** di menu. Di HP, ketuk **Lainnya** dulu. Ada dua tab: **Milik saya** untuk foto yang kamu unggah, dan **Hasil AI** untuk gambar slide dari halaman Buat.",
         "image": "tur-aset/hasil-ai.png",
         "alt": "Tab Hasil AI berisi enam gambar slide Kopi Senja yang dibuat di halaman Buat"
       },
@@ -991,7 +991,7 @@
     "steps": [
       {
         "title": "Buka Analitik dan pilih rentang",
-        "body": "Klik **Analitik** di menu, lalu pilih **7 hari**, **30 hari**, atau **90 hari**. Semua angka di bawahnya ikut berubah.",
+        "body": "Klik **Analitik** di menu (di HP, ketuk **Lainnya** dulu), lalu pilih **7 hari**, **30 hari**, atau **90 hari**. Semua angka di bawahnya ikut berubah.",
         "image": "tur-analitik/ringkasan.png",
         "alt": "Pilihan rentang 7, 30, dan 90 hari di atas kartu ringkasan analitik"
       },
