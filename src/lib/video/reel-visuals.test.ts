@@ -79,6 +79,13 @@ describe('findReelVisuals', () => {
     expect(vi.mocked(generateImage).mock.calls.map(([{ prompt }]) => prompt.includes('already has a wide view'))).toEqual([false, true, true])
   })
 
+  it('shows a drawing of an ordinary story once more instead of two cards side by side, but not for a named place', async () => {
+    const titles = ['Ilustrasi AI', 'Ilustrasi AI', 'Ilustrasi AI', 'Ilustrasi AI', 'kartu', 'Ilustrasi AI', 'Ilustrasi AI']
+    expect(await shown(7, Array.from({ length: 7 }, () => empty), false)).toEqual(titles)
+    const place = { ...empty, tempat: 'Candi Borobudur' }
+    await expect(shown(8, [empty, empty, empty, empty, place, place, one(7), one(8)], false)).rejects.toMatchObject({ code: 'no_pictures' })
+  })
+
   it('allows an ordinary story two cards that are not side by side', async () => {
     vi.mocked(generateImage).mockRejectedValue(new Error('tidak ada saluran'))
     expect(await shown(6, [one(1), empty, one(3), one(4), empty, one(6)], false)).toEqual(['g1', 'kartu', 'g3', 'g4', 'kartu', 'g6'])

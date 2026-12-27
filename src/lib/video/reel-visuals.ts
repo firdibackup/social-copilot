@@ -267,6 +267,7 @@ export async function findReelVisuals(
   })
   /** What the pictures by AI so far stand for: a story about a ship would otherwise draw the same ship four times. */
   const drawnFor: string[] = []
+  const drawings: ReelVisual[] = []
   const draw = ({ onScreen, voice, scene: idea }: ReelScene): Promise<ReelVisual> => {
     const other = drawnFor.length ? `\nThis video already has a wide view of the news subject, drawn for: ${drawnFor.join('; ')}. Never repeat that view: show one telling object of this sentence up close, a detail, or a clearly different place or angle.` : ''
     const prompt = `${boostIllustrationPrompt(story.title, { title: onScreen, body: voice }, { scene: idea, shape: 'tall' })}\nNo QR codes or barcodes anywhere, not even on a screen or a sticker. A hand only while it uses something, with its arm reaching in from the edge of the frame; never a loose hand, else no hands at all.${other}`
@@ -286,8 +287,10 @@ export async function findReelVisuals(
   const drawn = async (scene: ReelScene): Promise<ReelVisual | null> => {
     if (failed >= AI_FAILS_MAX) return null
     const made = await attempt(draw(scene), 'gambar AI') ?? await attempt(draw(scene), 'gambar AI (percobaan kedua)')
-    if (made) drawnFor.push(scene.voice)
-    else failed++
+    if (made) {
+      drawnFor.push(scene.voice)
+      drawings.push(made)
+    } else failed++
     return made
   }
 
@@ -377,7 +380,7 @@ export async function findReelVisuals(
     shown.push(...more)
     for (const [at, scene] of bare.entries()) {
       picks.things[scene] = again.things[at]
-      picks.places[scene] = again.places[at]
+      picks.places[scene] = again.places[at] || picks.places[scene]
       picks.scenes[scene] = again.scenes[at].map((pick) => ({ ...pick, index: pick.index + from }))
       await fill(scene, picks.scenes[scene])
       await context.check()
@@ -392,6 +395,14 @@ export async function findReelVisuals(
     // A sad story has no drawing to turn to: past its cards it borrows a picture of the same story, from the nearest scene.
     const near = picks.scenes.flatMap((options, from) => (from === scene ? [] : alone(from, options).map((pick) => ({ pick, far: Math.abs(from - scene) })))).sort((a, b) => a.far - b.far)
     blurred[scene] = !(sensitive && crowded && await place(scene, near.map(({ pick }) => pick), spansMs[scene]))
+    // An ordinary story shows one of its own drawings once more, but never in a sentence about a named place.
+    if (blurred[scene] && crowded && !picks.places[scene]) {
+      const back = drawings.reduce<ReelVisual | null>((found, drawing) => found ?? showAgain(visuals, scene, drawing), null)
+      if (back) {
+        visuals[scene].push(back)
+        blurred[scene] = false
+      }
+    }
     await context.check()
   }
   // Without enough pictures it would be a reel of text cards: better none, and the credits back.
