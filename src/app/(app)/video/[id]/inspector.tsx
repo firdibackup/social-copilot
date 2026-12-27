@@ -31,7 +31,7 @@ export function Inspector() {
     const file = clip.media.kind === 'color' ? undefined : files[clip.media.assetId]
     const number = doc.clips.indexOf(clip) + 1
     const kind = clip.media.kind === 'video' ? 'clipVideo' : clip.media.kind === 'image' ? 'clipPhoto' : 'clipColor'
-    return <Panel key={clip.id} title={file?.title || t('kanvas.clipName', { number })} note={t(`kanvas.panel.${kind}`, { number, seconds: seconds(clip.durationMs) })}><ClipFields clip={clip} /></Panel>
+    return <Panel key={clip.id} title={(file?.origin === 'upload' && file.title) || t('kanvas.clipName', { number })} note={t(`kanvas.panel.${kind}`, { number, seconds: seconds(clip.durationMs) })}><ClipFields clip={clip} /></Panel>
   }
   const text = doc.texts.find((item) => item.id === selectedId)
   if (text) return <Panel key={text.id} title={t('inspector.text')} note={t('kanvas.panel.shownFor', { seconds: seconds(text.durationMs) })}><TextFields item={text} /></Panel>

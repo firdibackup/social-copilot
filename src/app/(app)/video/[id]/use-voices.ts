@@ -30,6 +30,8 @@ export interface Voices {
   stale: readonly string[]
   /** Being spoken now, or waiting for it. */
   busy: readonly string[]
+  /** How many sentences the run that is busy started with. */
+  total: number
   /** The sentences that were left when one could not be spoken. */
   failed: { ids: readonly string[]; error: VideoErrorCode } | null
   /** Has them spoken one after another; all of them are one undo step. */
@@ -54,6 +56,7 @@ export function useVoices({ doc, latest, edit, files, addFiles, playhead }: {
   const [chosen, setReader] = useState<Reader | null>(null)
   const [drafts, setDrafts] = useState<Readonly<Record<string, string>>>({})
   const [busy, setBusy] = useState<readonly string[]>([])
+  const [total, setTotal] = useState(0)
   const [failed, setFailed] = useState<Voices['failed']>(null)
   const now = useRef({ drafts, files })
   const runs = useRef(0)
@@ -82,6 +85,7 @@ export function useVoices({ doc, latest, edit, files, addFiles, playhead }: {
     const tag = `voices:${++runs.current}`
     setFailed(null)
     setBusy(ids)
+    setTotal(ids.length)
     for (const [index, id] of ids.entries()) {
       const { audio, clips } = latest()
       const old = audio.find((item) => item.id === id)?.voice
@@ -105,7 +109,7 @@ export function useVoices({ doc, latest, edit, files, addFiles, playhead }: {
   }
 
   return {
-    reader, setReader, textOf, ids: lines.map((line) => line.id), stale, busy, failed, remake,
+    reader, setReader, textOf, ids: lines.map((line) => line.id), stale, busy, total, failed, remake,
     write: (id, text) => {
       if (doc.clips.some((clip) => clip.id === id)) edit((before) => ({ ...before, clips: before.clips.map((clip) => clip.id === id ? { ...clip, line: text || undefined } : clip) }), `line:${id}`)
       else setDrafts((before) => ({ ...before, [id]: text }))

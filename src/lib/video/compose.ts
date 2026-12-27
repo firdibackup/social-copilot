@@ -1,4 +1,4 @@
-import { CREDIT_Y, isCreditOf, newAudio, newClip, newCredit, newId, newOverlay, PHOTO_MS, textHeight } from './defaults'
+import { CREDIT_Y, isCreditOf, newAudio, newClip, newCredit, newId, newOverlay, PHOTO_MS, playToEnd, textHeight } from './defaults'
 import { VIDEO_MAX_MS, VIDEO_SIZES, type AudioItem, type CaptionWord, type Media, type TextItem, type VideoDoc } from './doc'
 import { captionPages, clipSpans, retimeWords, trim } from './engine'
 import { follow } from './engine/attach'
@@ -100,11 +100,16 @@ export function musicRoom(doc: VideoDoc): { state: 'none' | 'part' | 'full'; end
   return { endMs, state: !endMs ? 'none' : endMs < docDurationMs({ ...doc, audio: [] }) - 1000 ? 'part' : 'full' }
 }
 
-/** Background music: from the start, after the song before it, or instead of it. */
+/** Background music: from the start, after the song before it, or instead of it. It plays on, again and again, until the video or another song. */
 export function insertMusic(doc: VideoDoc, file: { assetId: string; durationMs: number }, atMs?: number): Added {
   const { state, endMs } = musicRoom(doc)
   const swap = atMs === undefined && state === 'full'
-  return insertAudio(swap ? { ...doc, audio: doc.audio.filter((item) => item.role !== 'music') } : doc, 'music', file, atMs ?? (swap ? 0 : endMs), { fadeInMs: 800, fadeOutMs: 1500 })
+  const added = insertAudio(swap ? { ...doc, audio: doc.audio.filter((item) => item.role !== 'music') } : doc, 'music', file, atMs ?? (swap ? 0 : endMs), { fadeInMs: 800, fadeOutMs: 1500 })
+  const song = added.doc.audio[added.doc.audio.length - 1]
+  const others = added.doc.audio.slice(0, -1)
+  const end = docDurationMs(doc)
+  if (!doc.clips.length || song.startMs + song.durationMs >= end || others.some((item) => item.role === 'music' && item.startMs + item.durationMs > song.startMs)) return added
+  return { doc: { ...doc, audio: [...others, ...playToEnd(song, file.durationMs, end, song.fadeOutMs)] }, id: song.id }
 }
 
 const songsOf = (doc: VideoDoc) => doc.audio.filter((item) => item.role === 'music').toSorted((a, b) => a.startMs + a.durationMs - b.startMs - b.durationMs)
@@ -121,19 +126,16 @@ export function followMusic(before: readonly VideoDoc[], after: VideoDoc, length
   const songs = songsOf(after)
   const last = songs.at(-1)
   const endMs = docDurationMs(after)
-  if (!last || !from?.clips.length || !after.clips.length || docDurationMs(from) === endMs || musicRoom(from).state !== 'full') return after
+  if (!last || !from || !after.clips.length || docDurationMs(from) === endMs || musicRoom(from).state !== 'full') return after
+  // Songs chosen before the first clip wait for the rest of the video instead of being cut to that clip.
+  if (!from.clips.length && last.startMs + last.durationMs >= endMs) return after
   const kept = songs.filter((item) => item.startMs <= endMs - 200)
   const tail = kept.at(-1)
   if (!tail) return after
-  const whole = lengthOf(tail.assetId) ?? 0
-  const run = Math.min(endMs - tail.startMs, Math.max(tail.durationMs, whole - tail.trimStartMs))
-  const next = [...kept.slice(0, -1).map((item) => ({ ...item, durationMs: Math.min(item.durationMs, endMs - item.startMs) })), { ...tail, durationMs: run, fadeOutMs: 0 }]
-  // Over and over a jingle of a few seconds is worse than silence.
-  for (let at = tail.startMs + run; whole >= 5000 && at <= endMs - 200; at += whole) {
-    next.push({ ...tail, id: newId(), startMs: at, trimStartMs: 0, durationMs: Math.min(whole, endMs - at), fadeInMs: 0, fadeOutMs: 0 })
-  }
-  const end = next[next.length - 1]
-  next[next.length - 1] = { ...end, fadeOutMs: Math.min(last.fadeOutMs, end.durationMs) }
+  const next = [
+    ...kept.slice(0, -1).map((item) => ({ ...item, durationMs: Math.min(item.durationMs, endMs - item.startMs) })),
+    ...playToEnd(tail, lengthOf(tail.assetId) ?? 0, endMs, last.fadeOutMs),
+  ]
   return { ...after, audio: [...after.audio.filter((item) => item.role !== 'music'), ...next] }
 }
 

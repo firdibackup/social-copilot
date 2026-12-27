@@ -58,10 +58,11 @@ export function VoicePanel() {
 export function RemakeButton({ ids, label, strong }: { ids: readonly string[]; label: string; strong?: boolean }) {
   const t = useTranslations('video.audioPanel')
   const { voices } = useEditor()
-  const mine = voices.busy.some((id) => ids.includes(id))
+  const { busy, total } = voices
+  const mine = busy.some((id) => ids.includes(id))
   return (
-    <button type="button" disabled={voices.busy.length > 0 || !ids.length} onClick={() => void voices.remake(ids)} className={cx(strong ? PRIMARY : SECONDARY, 'w-full')}>
-      {mine ? <><LoaderCircle size={16} className="animate-spin motion-reduce:animate-none" aria-hidden="true" />{t('making')}</> : <><AudioLines size={16} aria-hidden="true" />{label}</>}
+    <button type="button" disabled={busy.length > 0 || !ids.length} onClick={() => void voices.remake(ids)} className={cx(strong ? PRIMARY : SECONDARY, 'w-full')}>
+      {mine ? <><LoaderCircle size={16} className="animate-spin motion-reduce:animate-none" aria-hidden="true" /><span aria-live="polite">{total > 1 ? t('makingOf', { at: total - busy.length + 1, total }) : t('making')}</span></> : <><AudioLines size={16} aria-hidden="true" />{label}</>}
     </button>
   )
 }

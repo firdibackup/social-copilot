@@ -97,15 +97,29 @@ describe('voice lines', () => {
   })
 })
 
-it('puts a song after the one before it, and swaps it once the video is full of music', () => {
+describe('a song from the panel', () => {
   const song = (n: number, durationMs: number) => ({ assetId: id(n), durationMs })
-  const played = (doc: ReturnType<typeof emptyDoc>) => doc.audio.map((item) => [item.assetId, item.startMs, item.durationMs])
-  let doc = { ...emptyDoc(), clips: [newClip({ kind: 'color', color: '#111111' }, 10_000)] }
-  doc = insertMusic(doc, song(1, 4000)).doc
-  doc = insertMusic(doc, song(2, 60_000)).doc
-  expect(played(doc)).toEqual([[id(1), 0, 4000], [id(2), 4000, 6000]])
-  expect(played(insertMusic(doc, song(3, 60_000)).doc)).toEqual([[id(3), 0, 10_000]])
-  expect(played(insertMusic(doc, song(3, 3000), 2000).doc)).toHaveLength(3)
+  const played = (doc: ReturnType<typeof emptyDoc>) => doc.audio.map((item) => [item.assetId, item.startMs, item.durationMs, item.fadeInMs, item.fadeOutMs])
+  const film = { ...emptyDoc(), clips: [newClip({ kind: 'color', color: '#111111' }, 10_000)] }
+
+  it('starts again until the video ends, fades out there, and makes room for another', () => {
+    const doc = insertMusic(film, song(1, 4000)).doc
+    expect(played(doc)).toEqual([[id(1), 0, 4000, 800, 150], [id(1), 4000, 4000, 150, 150], [id(1), 8000, 2000, 150, 1500]])
+    expect(parseVideoDoc(doc)).toEqual(doc)
+    expect(played(insertMusic(doc, song(3, 60_000)).doc)).toEqual([[id(3), 0, 10_000, 800, 1500]])
+  })
+  it('follows a song that was made to stop earlier, and never plays on over one that is still heard', () => {
+    const short = { ...film, audio: [newAudio('music', id(1), 0, 4000)] }
+    expect(played(insertMusic(short, song(2, 60_000)).doc).map((item) => item.slice(0, 3))).toEqual([[id(1), 0, 4000], [id(2), 4000, 6000]])
+    expect(insertMusic(insertMusic(film, song(1, 4000)).doc, song(3, 3000), 2000).doc.audio).toHaveLength(4)
+  })
+  it('chosen before the first clip, still reaches the end of a longer video', () => {
+    const waiting = insertMusic(emptyDoc(), song(1, 4000)).doc
+    const first = { ...waiting, clips: film.clips }
+    expect(played(followMusic([waiting], first, () => 4000)).map((item) => item.slice(1, 3))).toEqual([[0, 4000], [4000, 4000], [8000, 2000]])
+    const long = insertMusic(emptyDoc(), song(1, 60_000)).doc
+    expect(followMusic([long], { ...long, clips: film.clips }, () => 60_000).audio).toEqual(long.audio)
+  })
 })
 
 it('shares the length of a recording among its words', () => {
@@ -142,13 +156,13 @@ describe('music and the length of the video', () => {
 
   it('runs on, starts again after its end, and fades out at the new one', () => {
     expect(music(followMusic([start], grown(1000), length))).toEqual([[0, 9000, 800, 1500]])
-    expect(music(followMusic([start], grown(7000), length))).toEqual([[0, 10_000, 800, 0], [10_000, 5000, 0, 1500]])
+    expect(music(followMusic([start], grown(7000), length))).toEqual([[0, 10_000, 800, 150], [10_000, 5000, 150, 1500]])
     expect(music(followMusic([start], { ...start, clips: [photo(3000)] }, length))).toEqual([[0, 3000, 800, 1500]])
   })
   it('drops a song that starts after the end, and follows a drag that always starts from the first document', () => {
     const long = followMusic([start], grown(7000), length)
     expect(music(followMusic([long, start], { ...long, clips: [photo(6000)] }, length))).toEqual([[0, 6000, 800, 1500]])
-    expect(music(followMusic([long, start], grown(9000), length))).toEqual([[0, 10_000, 800, 0], [10_000, 7000, 0, 1500]])
+    expect(music(followMusic([long, start], grown(9000), length))).toEqual([[0, 10_000, 800, 150], [10_000, 7000, 150, 1500]])
   })
   it('leaves music alone that ended earlier, that was just changed, or when the length stays', () => {
     const short = { ...start, audio: [song(0, 5000)] }

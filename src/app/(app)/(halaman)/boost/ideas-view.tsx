@@ -72,7 +72,8 @@ export function IdeasView({ ideas, lockedCount, lastRunAt, moments, now, locale,
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<TrendSort>('smart')
   const [opening, setOpening] = useState<string | null>(null)
-  const [failure, setFailure] = useState<string | null>(null)
+  /** Told where it was pressed: at the top of the page it is out of sight for every card but the first. */
+  const [failure, setFailure] = useState<{ key: string; text: string } | null>(null)
   const [, startTransition] = useTransition()
 
   // Next keeps this page alive while Buat is open, its state included. Leaving it ends the "Menyiapkan…" of the story
@@ -103,7 +104,7 @@ export function IdeasView({ ideas, lockedCount, lastRunAt, moments, now, locale,
         return
       }
       if (isTrialLimit(result.error)) void showUpgradeDialog((href) => router.push(href))
-      else setFailure(result.error)
+      else setFailure({ key, text: result.error })
       setOpening(null)
     })
   }
@@ -138,11 +139,9 @@ export function IdeasView({ ideas, lockedCount, lastRunAt, moments, now, locale,
         </div>
       </div>
 
-      {failure && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">{failure}</p>}
-
       <div id="boost-panel" role="tabpanel" aria-labelledby={`boost-tab-${tab}`} className="space-y-6">
       {tab === 'moments' && (moments.length > 0
-        ? <Moments moments={moments} now={now} opening={opening} onOpen={open} />
+        ? <Moments moments={moments} now={now} opening={opening} failure={failure} onOpen={open} />
         : <p className="rounded-xl border border-dashed border-hairline bg-white px-4 py-8 text-center text-sm text-ink-muted">{t('empty.moments')}</p>)}
 
       {tab === 'saved' && <Saved saved={saved} />}
@@ -188,6 +187,7 @@ export function IdeasView({ ideas, lockedCount, lastRunAt, moments, now, locale,
           {shown.map((idea) => (
             <li key={idea.id} className="min-w-0">
               <IdeaCard idea={idea} now={now} locale={locale} opening={opening === idea.id} disabled={opening !== null}
+                failure={failure && [idea.id, `reel-${idea.id}`].includes(failure.key) ? failure.text : null}
                 onMake={() => open(idea.id, () => startTrendCarouselAction(idea.id))}
                 reel={reels ? { opening: opening === `reel-${idea.id}`, onMake: () => open(`reel-${idea.id}`, () => startTrendReelAction(idea.id)) } : null} />
             </li>
@@ -254,8 +254,10 @@ function Chip({ active, onClick, children }: { active: boolean; onClick: () => v
   )
 }
 
-function Moments({ moments, now, opening, onOpen }: {
-  moments: SalesMoment[]; now: number; opening: string | null; onOpen: (key: string, start: () => Promise<StartResult>) => void
+const Failure = ({ text }: { text: string }) => <p role="alert" className="mt-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">{text}</p>
+
+function Moments({ moments, now, opening, failure, onOpen }: {
+  moments: SalesMoment[]; now: number; opening: string | null; failure: { key: string; text: string } | null; onOpen: (key: string, start: () => Promise<StartResult>) => void
 }) {
   const t = useTranslations('ideas')
   const locale = useLocale()
@@ -321,6 +323,7 @@ function Moments({ moments, now, opening, onOpen }: {
               )
             })}
           </ul>
+          {failure && MOMENT_ANGLES.some((angle) => failure.key === `${picked}-${angle}`) && <Failure text={failure.text} />}
         </div>
       )}
     </section>
@@ -331,8 +334,8 @@ function Moments({ moments, now, opening, onOpen }: {
  * A story as the cover of the carousel it becomes: the photo, the headline on the white panel Boost covers have, and
  * the next slides waiting behind it. Title and photo have a fixed share, so the covers match whatever the story.
  */
-function IdeaCard({ idea, now, locale, opening, disabled, onMake, reel }: {
-  idea: TrendIdea; now: number; locale: string; opening: boolean; disabled: boolean; onMake: () => void
+function IdeaCard({ idea, now, locale, opening, disabled, failure, onMake, reel }: {
+  idea: TrendIdea; now: number; locale: string; opening: boolean; disabled: boolean; failure: string | null; onMake: () => void
   reel: { opening: boolean; onMake: () => void } | null
 }) {
   const t = useTranslations('ideas')
@@ -412,6 +415,7 @@ function IdeaCard({ idea, now, locale, opening, disabled, onMake, reel }: {
             {reel.opening ? t('card.reelMaking') : t('card.reel')}
           </button>
         )}
+        {failure && <Failure text={failure} />}
       </div>
     </article>
   )
