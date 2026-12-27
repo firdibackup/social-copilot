@@ -2,11 +2,10 @@
  * The soft shade behind words with a soft box (`soft.ts`): one gradient down the frame, over the picture and
  * under every letter. It is only as strong as the picture behind the words asks for (`measure.ts`): a dark
  * photo is left nearly as it is, a white sky is dimmed until the letters read, less so for large bold letters
- * than for small ones. A small line, such as a credit, is dimmed only around itself. Shades that meet merge,
+ * than for small ones. A small line, such as a credit, is dimmed only around itself and what is close by. Shades that meet merge,
  * never darker than the strongest, so the photo keeps its life outside the words. Between two of them a bright
- * picture is dimmed too: nearly as much in a narrow strip or on a
- * washed-out sky, where a light stretch would look like a band, and only lightly across a wide stretch of a
- * photo, where the picture is what there is to see.
+ * picture is dimmed too: nearly as much in a narrow strip or on a washed-out sky, where a light stretch would look
+ * like a band, and only lightly across a wide stretch of a photo, where the picture is what there is to see.
  */
 import { textUnit, type Captions, type TextItem, type TextStyle, type VideoDoc } from '../doc'
 import { clamp, keyframed } from './anim'
@@ -89,7 +88,7 @@ interface Words {
 }
 
 /** A stretch of the height to darken, in px. */
-interface Band { top: number; bottom: number; alpha: number; color: string; shown: When[]; fade: number }
+interface Band { top: number; bottom: number; alpha: number; color: string; shown: When[]; fade: number; small: boolean }
 
 /** What letters of `style`, drawn at `scale` of their size, ask of their shade. */
 function needs(style: TextStyle, scale = 1): Pick<Words, 'contrast' | 'small'> {
@@ -267,27 +266,27 @@ const within = (y: number, from: number, to: number, above: number, below: numbe
   return smooth(clamp(t, 0, 1))
 }
 
-/** The stretches between one shade and the next, each with the least strength it gets. */
+/**
+ * The stretches between a shade and each one below it, with the least strength they get. Every pair, not only
+ * neighbours: a shade that is only just coming or going, such as a title handing over to the next, then only adds its
+ * own stretches and never takes the floor from the two around it. A small line holds a floor only over a short stretch.
+ */
 function gapsBetween(scene: Scene, atMs: number, bands: Band[], H: number) {
-  const [first, ...rest] = [...bands].sort((a, b) => a.top - b.top)
-  const gaps: { top: number; bottom: number; alpha: number; cap: number; above: number; below: number }[] = []
-  let upper = first
-  for (const lower of rest) {
-    if (lower.top - upper.bottom >= 1) {
-      const area = { left: 0, right: 1, top: upper.bottom / H, bottom: lower.top / H }
-      const narrow = smooth(clamp((WIDE - (lower.top - upper.bottom) / H) / (WIDE - NARROW), 0, 1))
-      const share = overClips(scene, atMs, [...upper.shown, ...lower.shown], (grids) => {
-        const { mean, white } = toneOf(grids, area)
-        const washed = smooth(clamp((white - WASHED[0]) / (WASHED[1] - WASHED[0]), 0, 1))
-        return smooth(clamp((mean - DIM) / (BRIGHT - DIM), 0, 1)) * (LIGHT_FLOOR + (FULL_FLOOR - LIGHT_FLOOR) * Math.max(narrow, washed))
-      }, FULL_FLOOR)
-      const cap = Math.min(upper.alpha, lower.alpha)
-      // The floor fades out inside the two shades, never past them: the picture below the subtitles is left alone.
-      if (share * cap > 0) gaps.push({ top: upper.bottom, bottom: lower.top, alpha: share * cap, cap, above: upper.bottom - upper.top, below: lower.bottom - lower.top })
-    }
-    if (lower.bottom > upper.bottom) upper = lower
-  }
-  return gaps
+  return bands.flatMap((upper) => bands.flatMap((lower) => {
+    if (lower.top - upper.bottom < 1) return []
+    const area = { left: 0, right: 1, top: upper.bottom / H, bottom: lower.top / H }
+    const narrow = smooth(clamp((WIDE - (lower.top - upper.bottom) / H) / (WIDE - NARROW), 0, 1))
+    const share = overClips(scene, atMs, [...upper.shown, ...lower.shown], (grids) => {
+      const { mean, white } = toneOf(grids, area)
+      const washed = smooth(clamp((white - WASHED[0]) / (WASHED[1] - WASHED[0]), 0, 1))
+      return smooth(clamp((mean - DIM) / (BRIGHT - DIM), 0, 1)) * (LIGHT_FLOOR + (FULL_FLOOR - LIGHT_FLOOR) * Math.max(narrow, washed))
+    }, FULL_FLOOR)
+    // A credit far from the other words darkens nothing between them and itself.
+    const reach = upper.small || lower.small ? Math.min(1, 2 * narrow) : 1
+    const cap = Math.min(upper.alpha, lower.alpha) * reach
+    // The floor fades out inside the two shades, never past them: the picture below the subtitles is left alone.
+    return share * cap > 0 ? [{ top: upper.bottom, bottom: lower.top, alpha: share * cap, cap, above: upper.bottom - upper.top, below: lower.bottom - lower.top }] : []
+  }))
 }
 
 export function drawScrim(ctx: CanvasRenderingContext2D, doc: VideoDoc, texts: Layered, atMs: number, sources: Sources, W: number, H: number, paint: PaintPicture): void {
@@ -315,7 +314,7 @@ export function drawScrim(ctx: CanvasRenderingContext2D, doc: VideoDoc, texts: L
       : box.opacity
     const top = own.top * H
     const bottom = own.bottom * H
-    const band = { alpha: strength * weight, color: box.color, shown }
+    const band = { alpha: strength * weight, color: box.color, shown, small }
     if (small) return { ...band, top, bottom, fade: SMALL_FADE * H }
     return { ...band, top: top < TO_EDGE * H ? 0 : top, bottom: bottom > (1 - TO_EDGE) * H ? H : bottom, fade: FADE * H }
   }).filter((band) => band.alpha > 0)
