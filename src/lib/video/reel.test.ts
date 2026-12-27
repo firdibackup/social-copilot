@@ -84,7 +84,7 @@ describe('reel script', () => {
     expect(closing('Beritanya belum menyebut jumlah korban. Sumber: Berita Uji.', 'Jumlah korban belum disebut', true)).toMatchObject({ voice: 'Tunggu keterangan resmi sebelum membagikan kabar ini.', onScreen: '' })
     expect(closing('Harganya naik. Sumber: Berita Uji.').voice).toBe('Harganya naik. Menurutmu bagaimana?')
     expect(closing('Cek nama {QRIS|kris} sebelum bayar. Penyebabnya belum diketahui.', 'Cek dulu')).toMatchObject({ say: 'Cek nama {QRIS|kris} sebelum bayar.', voice: 'Cek nama QRIS sebelum bayar.', onScreen: 'Cek dulu' })
-    for (const good of ['Kedaimu ikut naik?', 'Jadi, modal kedai kecil ikut membesar.', 'Catat tanggalnya sebelum pesan.', 'Kalau namanya tidak cocok, jangan bayar.']) {
+    for (const good of ['Kedaimu ikut naik?', 'Jadi, modal kedai kecil ikut membesar.', 'Catat tanggalnya sebelum pesan.', 'Kalau namanya tidak cocok, jangan bayar.', 'Kalau perangkatmu panas atau berasap, lapor awak kabin.']) {
       expect([about(good), closing(good).voice]).toEqual([0, good])
     }
     expect(closeReel(ending("The report hasn't said when prices drop."), 'en').scenes[5].voice).toBe('What do you think?')
