@@ -182,6 +182,19 @@ export async function waveform(path: string, durationMs: number, signal?: AbortS
   return peaks.map((peak) => Math.round((peak / loudest) * 100))
 }
 
+/** How loud a recording is, one value per `stepMs`. */
+export async function soundLevels(path: string, stepMs: number, signal?: AbortSignal): Promise<Float32Array> {
+  const pcm = await run(ffmpegPath(), ['-hide_banner', '-nostdin', '-loglevel', 'error', ...SAFE_INPUT, '-i', path, '-map', '0:a:0', '-ac', '1', '-ar', '16000', '-f', 's16le', 'pipe:1'], { signal })
+  const size = stepMs * 16
+  const levels = new Float32Array(Math.floor(pcm.length / 2 / size))
+  for (let at = 0; at < levels.length; at++) {
+    let sum = 0
+    for (let n = 0; n < size; n++) sum += (pcm.readInt16LE((at * size + n) * 2) / 32768) ** 2
+    levels[at] = Math.sqrt(sum / size)
+  }
+  return levels
+}
+
 export const extensionOf: Record<AssetKind, { file: string; type: string }> = {
   video: { file: 'mp4', type: 'video/mp4' },
   audio: { file: 'm4a', type: 'audio/mp4' },
