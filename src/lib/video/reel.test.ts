@@ -4,7 +4,7 @@ import { writerCompletion } from '../content-ai'
 import { textHeight } from './defaults'
 import { behindWords, buildReelDoc, cardScenes, fillSpeed, nextFill, withoutTitle, type ReelPart, type ReelVisual } from './reel-doc'
 import { parseReelAnswer, reelIssues, unknownNumbers, writeReelScript } from './reel-script'
-import { parseReelPicks } from './reel-visuals'
+import { parseReelPicks, uprightPart } from './reel-visuals'
 import { clipSpans, docAssetIds, docDurationMs } from './timeline'
 import { parseVideoDoc } from './validate'
 
@@ -83,6 +83,14 @@ describe('reel pictures', () => {
     expect(picks.rejected).toEqual(new Set([1]))
     expect(parseReelPicks('{"adegan": []}', 1, 8).scenes).toEqual([[]])
     expect(() => parseReelPicks('tidak tahu', 2, 8)).toThrow()
+  })
+})
+
+describe('uprightPart', () => {
+  it('follows the focus and stays inside the picture', () => {
+    expect(uprightPart(1600, 900, { x: 0.5, y: 0.5 })).toEqual({ left: 547, top: 0, width: 506, height: 900 })
+    expect(uprightPart(1600, 900, { x: 1, y: 0 })).toEqual({ left: 1094, top: 0, width: 506, height: 900 })
+    expect(uprightPart(900, 2000, { x: 0.5, y: 0 })).toEqual({ left: 0, top: 0, width: 900, height: 1600 })
   })
 })
 

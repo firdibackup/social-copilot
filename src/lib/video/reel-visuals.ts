@@ -2,6 +2,7 @@ import 'server-only'
 import { randomUUID } from 'node:crypto'
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import sharp from 'sharp'
 import { AiOutputError, readJson, runLogged, snippetOf } from '../ai'
 import { writerModel } from '../app-settings'
 import type { BoostStory } from '../boost-script'
@@ -25,8 +26,8 @@ import type { ReelScript } from './reel-script'
 
 /** A news reel shows real things: pictures by AI only fill in, and never on a sensitive story. */
 const AI_IMAGES_MAX = 4
-/** Numbered sheets the pictures are judged from: big enough to see what a picture really shows. */
-const SHEET = { cells: 12, width: 380, height: 300 }
+/** Numbered sheets the pictures are judged from: upright cells, big enough to see what a picture really shows. */
+const SHEET = { cells: 12, width: 264, height: 440 }
 const SHEET_MAX = 3 * SHEET.cells
 const HITS = 8
 const DOWNLOADS = 6
@@ -37,7 +38,9 @@ const FILM_MS = 20_000
 const FILM_BYTES = 80 * 1024 * 1024
 
 export interface NewsPhoto { bytes: Buffer; label: string; pageUrl: string }
-interface Candidate extends PickCandidate { hit: MediaHit | null; thumb: Buffer }
+interface Point { x: number; y: number }
+/** `thumb` is a found picture cropped the way the reel shows it, around `focus`. */
+interface Candidate extends PickCandidate { hit: MediaHit | null; thumb: Buffer; focus?: Point }
 
 export interface ReelPick { index: number; /** The same kind of thing, not the very one: shown as an illustration. */ general: boolean }
 export interface ReelPicks {
@@ -68,10 +71,25 @@ export function parseReelPicks(content: string, scenes: number, count: number): 
   }
 }
 
+/** The upright part of a picture that a clip shows around its focus. */
+export function uprightPart(width: number, height: number, focus: Point): { left: number; top: number; width: number; height: number } {
+  const wide = Math.min(width, Math.round(height * 9 / 16))
+  const tall = Math.min(height, Math.round(width * 16 / 9))
+  const start = (size: number, part: number, at: number) => Math.round(Math.min(size - part, Math.max(0, at * size - part / 2)))
+  return { left: start(width, wide, focus.x), top: start(height, tall, focus.y), width: wide, height: tall }
+}
+
+/** A found picture as the reel will crop it, so it isn't chosen for something the crop leaves out. */
+async function asShown(bytes: Buffer): Promise<{ thumb: Buffer; focus: Point }> {
+  const { data, info } = await sharp(bytes).rotate().toBuffer({ resolveWithObject: true })
+  const focus = await focusPoint(data)
+  return { focus, thumb: await sharp(data).extract(uprightPart(info.width, info.height, focus)).toBuffer() }
+}
+
 /** Free photos and videos for every scene. A source that is down leaves scenes to the next choice. */
 async function findCandidates(
   scenes: readonly ReelScene[], room: number, signal: AbortSignal, onProgress: (fraction: number) => void,
-): Promise<{ hit: MediaHit; thumb: Buffer }[]> {
+): Promise<{ hit: MediaHit; thumb: Buffer; focus: Point }[]> {
   const until = Date.now() + SEARCH_MS
   const answers = new Map<string, MediaHit[]>()
   const search = async (query: string, kind: 'image' | 'video') => {
@@ -109,11 +127,11 @@ async function findCandidates(
     }
   }
   const hits = [...wanted.values()]
-  const shown: { hit: MediaHit; thumb: Buffer }[] = []
+  const shown: { hit: MediaHit; thumb: Buffer; focus: Point }[] = []
   for (let next = 0; next < hits.length; next += DOWNLOADS) {
     signal.throwIfAborted()
     shown.push(...(await Promise.all(hits.slice(next, next + DOWNLOADS).map((hit) =>
-      downloadThumb(hit.thumbUrl).then((thumb) => [{ hit, thumb }], () => [])))).flat())
+      downloadThumb(hit.thumbUrl).then(asShown).then((seen) => [{ hit, ...seen }], () => [])))).flat())
   }
   return shown
 }
@@ -158,15 +176,15 @@ export async function findReelVisuals(
   const found = await findCandidates(scenes, SHEET_MAX - (photo ? 1 : 0), signal, (fraction) => onProgress(0.3 * fraction))
   const shown: Candidate[] = [
     ...(photo ? [{ title: story.title, kind: 'image' as const, news: true, hit: null, thumb: photo.bytes }] : []),
-    ...found.map(({ hit, thumb }) => ({ title: hit.title, kind: hit.kind, news: false, hit, thumb })),
+    ...found.map(({ hit, thumb, focus }) => ({ title: hit.title, kind: hit.kind, news: false, hit, thumb, focus })),
   ]
   onProgress(0.35)
   const picks = await judgePictures(context, story, scenes, shown)
   onProgress(0.45)
 
-  const store = async (source: string, id: string, asset: Omit<NewVideoAsset, 'kind' | 'file'>, wanted: 'image' | 'video', whole = false): Promise<ReelVisual> => {
+  const store = async (source: string, id: string, asset: Omit<NewVideoAsset, 'kind' | 'file'>, wanted: 'image' | 'video', { whole = false, focus: chosen }: { whole?: boolean; focus?: Point } = {}): Promise<ReelVisual> => {
     const file = await prepareFile(scope.userId, id, source, dir, { wanted, cutMs: FILM_MS, signal })
-    const focus = await focusPoint(file.kind === 'image' ? source : join(dir, 'ready-poster.jpg')).catch(() => ({ x: 0.5, y: 0.5 }))
+    const focus = chosen ?? await focusPoint(file.kind === 'image' ? source : join(dir, 'ready-poster.jpg')).catch(() => ({ x: 0.5, y: 0.5 }))
     await createVideoAsset(scope, { ...asset, kind: file.kind, file }, id)
     return { assetId: id, kind: file.kind === 'video' ? 'video' : 'image', durationMs: file.duration_ms, whole, focus, credit: asset.credit ?? '', sourceUrl: asset.sourceUrl ?? '' }
   }
@@ -175,12 +193,12 @@ export async function findReelVisuals(
     if (!candidate.hit) {
       const path = join(dir, id)
       await writeFile(path, photo!.bytes)
-      return store(path, id, { origin: 'boost', title: story.title, credit: photo!.label, sourceUrl: photo!.pageUrl }, 'image', true)
+      return store(path, id, { origin: 'boost', title: story.title, credit: photo!.label, sourceUrl: photo!.pageUrl }, 'image', { whole: true })
     }
     const { hit } = candidate
     // A found picture is never from the event itself; on a fire or an accident it has to say so.
     const path = await fetchHit(hit, dir, signal, id, hit.kind === 'video' ? FILM_BYTES : undefined)
-    return store(path, id, { origin: hit.provider, title: hit.title, license: hit.license, credit: `${sensitive ? 'Ilustrasi. ' : ''}${hitCredit(hit)}`, sourceUrl: hit.pageUrl }, hit.kind)
+    return store(path, id, { origin: hit.provider, title: hit.title, license: hit.license, credit: `${sensitive ? 'Ilustrasi. ' : ''}${hitCredit(hit)}`, sourceUrl: hit.pageUrl }, hit.kind, { focus: candidate.focus })
   }
 
   const attempt = (made: Promise<ReelVisual>, what: string): Promise<ReelVisual | null> => made.catch((error: unknown) => {
