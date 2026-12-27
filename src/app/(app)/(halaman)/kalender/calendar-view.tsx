@@ -327,10 +327,10 @@ export async function UndatedDrafts({ posts }: { posts: Post[] }) {
       </div>
       <ul className="mt-1 flex gap-2 overflow-x-auto pb-1">
         {posts.slice(0, UNDATED_SHOWN).map((post) => (
-          <li key={post.id} className="w-52 shrink-0">
+          <li key={post.id} className="w-64 shrink-0">
             <Link href={`/buat?id=${post.id}`} className="flex min-h-14 items-center gap-2 rounded-lg border border-hairline p-2 hover:border-zinc-300 hover:bg-zinc-50">
               {post.media[0] ? <MediaImage src={post.media[0].url} className="size-10 shrink-0 rounded-md object-cover" /> : <span className="size-10 shrink-0 rounded-md bg-zinc-100" />}
-              <span className="min-w-0 flex-1 truncate text-sm text-ink">{postLabel(post, locale)}</span>
+              <span className="min-w-0 flex-1 line-clamp-2 text-sm leading-snug text-ink">{postLabel(post, locale)}</span>
               <PlatformMarks post={post} compact />
             </Link>
           </li>
