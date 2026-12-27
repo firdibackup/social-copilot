@@ -83,8 +83,11 @@ export function parseReelPicks(content: string, scenes: number, count: number, b
   const adegan: unknown[] = Array.isArray(answer.adegan) ? answer.adegan : []
   const listed = Array.from({ length: scenes }, (_, scene) => {
     const row = adegan[scene] as { benda?: unknown; tempat?: unknown; gambar?: unknown } | null | undefined
-    const things = names(row?.benda)
-    return { place: String(row?.tempat ?? '').trim().toLowerCase(), things: things.length > 1 ? things : [], found: rows(Array.isArray(row) ? row : row?.gambar) }
+    const place = String(row?.tempat ?? '').trim().toLowerCase()
+    const equal = names(row?.benda)
+    // Two places side by side need no equal share: a real photo of one beats a drawing of neither.
+    const things = equal.length > 1 && !equal.some((name) => place && (place.includes(name) || name.includes(place))) ? equal : []
+    return { place, things, found: rows(Array.isArray(row) ? row : row?.gambar) }
   })
   return {
     rejected,

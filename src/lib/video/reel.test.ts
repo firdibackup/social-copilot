@@ -203,6 +203,8 @@ describe('reel document', () => {
     expect([fillSpeed(5000, 4000), fillSpeed(3000, 4000), fillSpeed(1000, 4000)]).toEqual([1, 0.75, null])
     const calm = buildReelDoc(parts, { voiceName: 'Gadis', ratePct: 0, calm: true, source: '' })
     expect(new Set(calm.texts.filter((item) => item.text.startsWith('Adegan')).map((item) => item.enter))).toEqual(new Set(['fade']))
+    // Without a picture left, a dark ground rather than a bright one.
+    expect(buildReelDoc([part(1, 3000, [])], { voiceName: 'Gadis', ratePct: 0, calm: true, source: '' }).clips[0].media).toMatchObject({ kind: 'color', color: '#1c1f2a' })
   })
   it('puts quiet music under the voice for the whole reel, and none without a track', () => {
     const music = buildReelDoc(parts, { voiceName: 'Ardi', ratePct: 0, calm: false, source: '', music: { assetId: id(90), durationMs: 8000 } }).audio.filter((item) => item.role === 'music')

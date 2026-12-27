@@ -36,6 +36,8 @@ export const TWO_SHOTS_MS = 5200
 const SLOWEST = 0.5
 const MOTIONS: Motion[] = ['zoomIn', 'panRight', 'zoomOut', 'panLeft']
 const CARDS = [['#14213d', '#3a5a98'], ['#1b4332', '#40916c'], ['#3c1642', '#8a3d8f'], ['#5f0f40', '#a4243b'], ['#0b3954', '#1f7a8c']]
+/** Behind the words of a sensitive story, when no picture is left for it. */
+const CALM_CARD = ['#1c1f2a', '#0b0b12']
 const CARD_LOOK = { ...PLAIN_LOOK, brightness: -80, blur: 60 }
 /** A picture that comes back is shown closer. Its focus stays: to one side of it the subject falls off the picture. */
 const AGAIN_ZOOM = 1.35
@@ -74,9 +76,9 @@ export function fillSpeed(durationMs: number, ms: number): number | null {
 
 type Drawn = Pick<Clip, 'media' | 'motion' | 'fit' | 'focus' | 'zoom' | 'credit' | 'sourceUrl'>
 
-function mediaOf(visual: ReelVisual | undefined, ms: number, order: number, wish: Motion | null): Drawn {
+function mediaOf(visual: ReelVisual | undefined, ms: number, order: number, wish: Motion | null, calm: boolean): Drawn {
   if (!visual) {
-    const [color, to] = CARDS[order % CARDS.length]
+    const [color, to] = calm ? CALM_CARD : CARDS[order % CARDS.length]
     return { motion: 'none', fit: 'cover', focus: { x: 0.5, y: 0.5 }, zoom: 1, credit: '', sourceUrl: '', media: { kind: 'color', color, to } }
   }
   const again = visual.again ?? 0
@@ -172,7 +174,7 @@ export function buildReelDoc(parts: readonly ReelPart[], options: {
       const visual = visuals[shot]
       const durationMs = length + (shot === shots.length - 1 ? over : 0)
       const kind: Transition = index === 0 || shot > 0 ? 'none' : scene.transition
-      clips.push(newClip({ kind: 'color', color: '#000000' }, durationMs, { ...mediaOf(visual, durationMs, clips.length, shot === 0 ? motion : null), transition: { kind, durationMs: TRANSITION_MS }, ...(card && visual ? { look: { ...CARD_LOOK } } : {}) }))
+      clips.push(newClip({ kind: 'color', color: '#000000' }, durationMs, { ...mediaOf(visual, durationMs, clips.length, shot === 0 ? motion : null, options.calm), transition: { kind, durationMs: TRANSITION_MS }, ...(card && visual ? { look: { ...CARD_LOOK } } : {}) }))
       if (visual?.credit) credits.set(clips.length - 1, visual.credit)
     })
     audio.push(newAudio('voice', part.voice.assetId, at, part.voice.durationMs, {

@@ -56,6 +56,9 @@ describe('findReelVisuals', () => {
     expect(await shown(4, [one(1), both, one(3), empty], false)).toEqual(['g1', 'g2+g4', 'g3', 'g1'])
     const half = { ...both, gambar: [both.gambar[0]] }
     expect((await shown(3, [one(1), half, one(3)], false))[1]).toBe('Ilustrasi AI')
+    // Two places are no rivals: the station's own photo beats a drawing of neither.
+    const near = { benda: ['Malioboro', 'Stasiun Tugu'], tempat: 'Stasiun Tugu', gambar: [{ no: 2, cocok: 9, benda: ['Stasiun Tugu'] }] }
+    expect((await shown(3, [one(1), near, one(3)], false))[1]).toBe('g2')
   })
 
   it('gives a sad story at most three cards, never side by side, and else a picture of the same story', async () => {
