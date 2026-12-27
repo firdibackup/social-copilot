@@ -49,6 +49,7 @@ export function VideoEditor({ project, locale, reload }: { project: VideoProject
   const { doc, latest, revision, save, flush, edit, undo, redo, canUndo, canRedo } = useProject(project, useCallback((assetId: string) => files[assetId]?.durationMs, [files]))
   const [picked, setPicked] = useState<readonly string[]>([])
   const [panel, setPanel] = useState<PanelId | null>(project.doc.clips.length ? 'script' : 'media')
+  const [replacing, setReplacing] = useState<string | null>(null)
   const [message, setMessage] = useState<{ text: string; tone: Tone } | null>(null)
   const [finishAt, setFinishAt] = useState<number | null>(null)
   const [canvas, setCanvas] = useState<HTMLCanvasElement | null>(null)
@@ -67,6 +68,7 @@ export function VideoEditor({ project, locale, reload }: { project: VideoProject
   const selection = picked.filter((id) => known.has(id))
   const selectedId = selection.at(-1) ?? null
   const select = (ids: string | readonly string[] | null) => setPicked(ids === null ? [] : typeof ids === 'string' ? [ids] : ids)
+  const replacePicture = (clipId: string | null) => { setReplacing(clipId); if (clipId) select(clipId) }
   const say = useCallback((text: string, tone: Tone = 'info') => setMessage({ text, tone }), [])
   const full = () => say(t('editor.full'), 'bad')
 
@@ -116,7 +118,7 @@ export function VideoEditor({ project, locale, reload }: { project: VideoProject
 
   const editor: Editor = {
     project, locale, doc, latest, edit, undo, redo, canUndo, canRedo, save, revision, flush, locked,
-    selection, selectedId, select, toggleSelected: (id) => select(selection.includes(id) ? selection.filter((one) => one !== id) : [...selection, id]),
+    selection, selectedId, select, toggleSelected: (id) => select(selection.includes(id) ? selection.filter((one) => one !== id) : [...selection, id]), replacing, replacePicture,
     canvasRef: setCanvas, state, playing: state === 'playing', playhead, seek, pause, toggle, total,
     files, addFiles, actions: itemActions({ selection, latest, playhead, edit, select, full, gone: (count) => say(t('kanvas.deletedWith', { count })) }), media, library, voices,
     panel, openPanel: setPanel, say, render,

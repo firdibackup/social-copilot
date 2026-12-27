@@ -451,6 +451,7 @@
     "exit": "Leave full screen",
     "position": "Playback position",
     "preparing": "Preparing the file",
+    "loading": "Loading pictures and sound…",
     "broken": "The file cannot be opened",
     "unsupported": "These characters are not supported and may show as boxes in the video: {characters}. Replace them or delete them.",
     "outOfFrame": "A text does not fit the screen. Shorten it, make it smaller, or move it.",
@@ -694,6 +695,7 @@
       "span": "{from} to {to}",
       "silent": "No voice yet",
       "placeholder": "Write a sentence to be read aloud",
+      "changePictureOf": "Change the picture of scene {number}",
       "onScreen": "On-screen text:",
       "make": "Make voice"
     },
@@ -760,6 +762,7 @@
       "textAt": "Text at {time}",
       "adjust": "Adjust",
       "adjustText": "Adjust text {text}",
+      "joints": "Tap the box between two clips above, then pick the transition.",
       "inVideo": "In this video",
       "empty": "This video is still empty",
       "emptyText": "Add a photo or a video, or start from a story in Boost FYP.",

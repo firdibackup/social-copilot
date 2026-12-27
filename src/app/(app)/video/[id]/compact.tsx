@@ -3,8 +3,8 @@
 import { ArrowLeft, ArrowLeftToLine, ArrowRightToLine, ChevronLeft, ChevronRight, Plus, Scissors, Trash2 } from 'lucide-react'
 import Link from 'next/link'
 import { useTranslations } from 'next-intl'
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { frameAtOrAfter } from '@/lib/video/engine/arrange'
+import { Fragment, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { frameAtOrAfter, joints, nearestJoint, showClipAt, type Joint } from '@/lib/video/engine/arrange'
 import { CAPTIONS_ID } from '@/lib/video/engine/boxes'
 import { clipSpans } from '@/lib/video/engine'
 import { DOC_LIMITS } from '@/lib/video/validate'
@@ -19,8 +19,8 @@ import { useCommands } from './timeline-commands'
 import { PANEL_ICONS } from './tool-rail'
 import { usePlayhead } from './use-player'
 
-/** Transitions and the filters' own panel stay on the laptop; the rest does the whole job on a phone. */
-const TABS: readonly PanelId[] = ['script', 'media', 'text', 'captions', 'voice', 'music']
+/** The filters' own panel stays on the laptop; the rest does the whole job on a phone. */
+const TABS: readonly PanelId[] = ['script', 'media', 'text', 'captions', 'transitions', 'voice', 'music']
 
 const watchKeyboard = (changed: () => void) => {
   window.visualViewport?.addEventListener('resize', changed)
@@ -40,7 +40,7 @@ const keyboardHeight = () => {
 export function Compact() {
   const t = useTranslations('video')
   const h = useTranslations('video.halaman.compact')
-  const { panel, openPanel, selectedId, select, locked, doc, total } = useEditor()
+  const { panel, openPanel, selectedId, select, locked, doc, total, replacing } = useEditor()
   const keyboard = useSyncExternalStore(watchKeyboard, keyboardHeight, () => 0)
   const body = useRef<HTMLDivElement>(null)
 
@@ -69,7 +69,7 @@ export function Compact() {
             const on = panel === id && !item
             return (
               <button key={id} type="button" aria-pressed={on} disabled={locked} onClick={() => { select(null); setItem(false); openPanel(id) }}
-                className={cx('flex h-13 min-w-15 flex-1 flex-col items-center justify-center gap-0.5 border-b-2 text-[11px] font-medium disabled:opacity-40', on ? 'border-accent text-accent-deep' : 'border-transparent text-ink-muted', FOCUS, 'focus-visible:-outline-offset-2')}>
+                className={cx('flex h-13 min-w-12 flex-auto flex-col items-center justify-center gap-0.5 border-b-2 px-1 text-[11px] font-medium disabled:opacity-40', on ? 'border-accent text-accent-deep' : 'border-transparent text-ink-muted', FOCUS, 'focus-visible:-outline-offset-2')}>
                 <Icon size={20} aria-hidden="true" />{t(`panels.${id}`)}
               </button>
             )
@@ -79,7 +79,8 @@ export function Compact() {
           {item && (
             <div inert={locked} className={cx('-mt-3', locked && 'opacity-50')}>
               <button type="button" onClick={() => { select(null); setItem(false) }} className={cx('flex items-center gap-1.5 px-4 text-sm font-semibold text-accent-deep', FOCUS)}><ArrowLeft size={16} aria-hidden="true" />{h('back')}</button>
-              <ItemTools />
+              {/* The pictures to choose from would start below the edge of a phone. */}
+              {replacing !== selectedId && <ItemTools />}
               <Inspector />
             </div>
           )}
@@ -106,7 +107,8 @@ function Scrubber() {
 function ClipStrip() {
   const t = useTranslations('video')
   const h = useTranslations('video.halaman.compact')
-  const { doc, selectedId, select, seek, pause, playhead, openPanel, locked } = useEditor()
+  const { doc, panel, selectedId, select, seek, pause, playhead, openPanel, locked } = useEditor()
+  const seams = panel === 'transitions' ? joints(doc) : []
   const under = useClipAtPlayhead()
   const row = useRef<HTMLUListElement>(null)
   useEffect(() => {
@@ -117,21 +119,41 @@ function ClipStrip() {
   return (
     <ul ref={row} aria-label={h('clips')} className="relative flex shrink-0 gap-1.5 overflow-x-auto px-4 pb-3">
       {clipSpans(doc).map(({ clip, startMs, endMs }, index) => (
-        <li key={clip.id} data-under={clip.id === under || undefined}>
-          <button type="button" aria-pressed={clip.id === selectedId} aria-label={h('clip', { number: index + 1, from: clock(startMs), to: clock(endMs) })}
-            onClick={() => {
-              const now = playhead.get()
-              if (now < startMs || now >= endMs) { pause(); seek(frameAtOrAfter(startMs)) }
-              select(clip.id)
-            }}
-            className={cx('relative block h-14 w-11 overflow-hidden rounded-lg border-2 bg-zinc-200', clip.id === selectedId ? 'border-accent' : clip.id === under ? 'border-ink' : 'border-transparent', FOCUS)}>
-            <ClipPicture clipId={clip.id} />
-            <span aria-hidden="true" className="absolute right-0.5 bottom-0.5 rounded bg-ink/80 px-1 text-[10px] font-medium text-white tabular-nums">{index + 1}</span>
-          </button>
-        </li>
+        <Fragment key={clip.id}>
+          {index > 0 && seams[index - 1] && <li><JointButton joint={seams[index - 1]} /></li>}
+          <li data-under={clip.id === under || undefined}>
+            <button type="button" aria-pressed={clip.id === selectedId} aria-label={h('clip', { number: index + 1, from: clock(startMs), to: clock(endMs) })}
+              onClick={() => {
+                const at = showClipAt(doc, clip.id, playhead.get())
+                if (at !== null) { pause(); seek(at) }
+                select(clip.id)
+              }}
+              className={cx('relative block h-14 w-11 overflow-hidden rounded-lg border-2 bg-zinc-200', clip.id === selectedId ? 'border-accent' : clip.id === under ? 'border-ink' : 'border-transparent', FOCUS)}>
+              <ClipPicture clipId={clip.id} />
+              <span aria-hidden="true" className="absolute right-0.5 bottom-0.5 rounded bg-ink/80 px-1 text-[10px] font-medium text-white tabular-nums">{index + 1}</span>
+            </button>
+          </li>
+        </Fragment>
       ))}
       <li><button type="button" disabled={locked} aria-label={t('kanvas.addClipEnd')} title={t('kanvas.addClipEnd')} onClick={() => { select(null); seek(Number.MAX_SAFE_INTEGER); openPanel('media') }} className={cx('flex h-14 w-11 items-center justify-center rounded-lg border border-dashed border-zinc-400 text-ink-muted disabled:opacity-40', FOCUS)}><Plus size={18} aria-hidden="true" /></button></li>
     </ul>
+  )
+}
+
+/** Between two clips while Transisi is open: tap one to choose how those two change over. */
+function JointButton({ joint }: { joint: Joint }) {
+  const t = useTranslations('video.kanvas')
+  const { doc, playhead, seek, pause, select, locked } = useEditor()
+  // The panel works on the joint nearest to the playhead.
+  const on = useSyncExternalStore(playhead.subscribe, () => nearestJoint(doc, playhead.get())?.clipId === joint.clipId, () => false)
+  const set = joint.kind !== 'none'
+  const Icon = set ? PANEL_ICONS.transitions : Plus
+  return (
+    <button type="button" disabled={locked} aria-pressed={on} aria-label={t(set ? 'jointSet' : 'jointNone', { number: joint.index + 1 })}
+      onClick={() => { pause(); select(null); seek(frameAtOrAfter(joint.atMs)) }}
+      className={cx('flex h-14 w-9 items-center justify-center rounded-lg border disabled:opacity-40', on ? 'border-accent bg-accent text-white' : 'border-hairline bg-white', !on && (set ? 'text-accent-deep' : 'text-ink-muted'), FOCUS)}>
+      <Icon size={16} aria-hidden="true" />
+    </button>
   )
 }
 
@@ -182,6 +204,7 @@ function Placed() {
       </ul>
     )
   }
+  if (panel === 'transitions' && doc.clips.length > 1) return <p className="px-4 pb-3 text-[13px] text-ink-muted">{h('joints')}</p>
   const rows = panel === 'media' ? doc.overlays.map((item) => ({ ...item, name: t('kanvas.panel.overlay') }))
     : panel === 'music' ? doc.audio.filter((item) => item.role !== 'voice').map((item) => ({ ...item, name: files[item.assetId]?.title || t(`timeline.${item.role}`) }))
       : panel === 'voice' ? doc.audio.filter((item) => item.role === 'voice' && !item.voice).map((item) => ({ ...item, name: files[item.assetId]?.title || t('timeline.voice') }))

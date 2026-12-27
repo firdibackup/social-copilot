@@ -6,7 +6,7 @@ import { useId, useState, useSyncExternalStore } from 'react'
 import { plainUrl } from '@/lib/video/client'
 import { isCreditOf } from '@/lib/video/defaults'
 import type { VideoDoc } from '@/lib/video/doc'
-import { frameAtOrAfter } from '@/lib/video/engine/arrange'
+import { frameAtOrAfter, showClipAt } from '@/lib/video/engine/arrange'
 import { VOICE_TEXT_MAX } from '@/lib/video/options'
 import { clock, cx, FIELD, FOCUS, PRIMARY, SECONDARY } from './controls'
 import { useEditor } from './editor-context'
@@ -69,7 +69,7 @@ function headline(doc: VideoDoc, { startMs, endMs }: Scene) {
 function SceneRow({ scene, number, active }: { scene: Scene; number: number; active: boolean }) {
   const t = useTranslations('video')
   const h = useTranslations('video.halaman.script')
-  const { doc, voices, playhead, seek, pause, select } = useEditor()
+  const { doc, voices, playhead, seek, pause, select, replacePicture } = useEditor()
   const id = useId()
   const { clipId, line, startMs, endMs } = scene
   const target = line ?? clipId!
@@ -77,21 +77,21 @@ function SceneRow({ scene, number, active }: { scene: Scene; number: number; act
   // Without an audio item the sentence is still only written down.
   const silent = line === null || line === clipId
   const title = headline(doc, scene)
+  const go = () => { pause(); seek((clipId ? showClipAt(doc, clipId, -1) : null) ?? frameAtOrAfter(startMs)) }
   const show = () => {
     const now = playhead.get()
-    if (now >= startMs && now < endMs) return
-    pause()
-    seek(frameAtOrAfter(startMs))
+    if (now < startMs || now >= endMs) go()
   }
   return (
     <li aria-current={active || undefined} className={cx('space-y-2 rounded-xl border p-2.5', active ? 'border-accent/30 bg-accent-soft/45' : 'border-hairline')}>
       <div className="flex items-center gap-2.5">
-        <button type="button" aria-label={h('show', { number })} title={h('show', { number })} onClick={() => { pause(); seek(frameAtOrAfter(startMs)) }} className={cx('h-14 w-11 shrink-0 overflow-hidden rounded-md bg-zinc-200', FOCUS)}><ClipPicture clipId={clipId} /></button>
+        <button type="button" aria-label={h('show', { number })} title={h('show', { number })} onClick={go} className={cx('h-14 w-11 shrink-0 overflow-hidden rounded-md bg-zinc-200', FOCUS)}><ClipPicture clipId={clipId} /></button>
         <div className="min-w-0">
           <label htmlFor={id} className="block text-[13px] font-semibold text-ink">{h('scene', { number })}</label>
           <p className="text-xs text-ink-muted tabular-nums">{h('span', { from: clock(startMs), to: clock(endMs) })}</p>
           {silent && text.trim() && <p className="mt-0.5 text-xs font-medium text-amber-800">{h('silent')}</p>}
         </div>
+        {clipId && <button type="button" aria-label={h('changePictureOf', { number })} onClick={() => { go(); replacePicture(clipId) }} className={cx('ml-auto min-h-9 max-w-20 shrink-0 rounded-md px-1.5 text-right text-xs font-semibold text-accent-deep hover:underline', FOCUS)}>{t('kanvas.replace.button')}</button>}
       </div>
       <textarea id={id} rows={text.length > 90 ? 4 : 3} maxLength={silent ? LINE_MAX : VOICE_TEXT_MAX} placeholder={h('placeholder')} disabled={voices.busy.includes(target)} value={text}
         onFocus={show} onChange={(event) => voices.write(target, event.target.value)} className={cx(FIELD, 'py-2 leading-relaxed')} />

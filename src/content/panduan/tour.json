@@ -8,8 +8,8 @@
     {
       "target": "nav-boost",
       "title": "Boost FYP: topik yang lagi ramai",
-      "body": "Pilih berita atau momen jualan, lalu jadikan carousel. Di HP, bukanya dari daftar konten di **Buat**.",
-      "fallback": "nav-buat"
+      "body": "Pilih berita atau momen jualan, lalu jadikan carousel. Di HP, ketuk **Lainnya** dulu.",
+      "fallback": "nav-pengaturan"
     },
     {
       "target": "nav-kalender",
@@ -24,7 +24,7 @@
     {
       "target": "instagram",
       "title": "Cek Instagram-mu",
-      "body": "Post hanya bisa terbit kalau Instagram terhubung. Hubungkan lewat **Pengaturan**.",
+      "body": "Post hanya bisa terbit kalau Instagram terhubung. Hubungkan lewat **Pengaturan**. Di HP, ketuk **Lainnya** dulu.",
       "fallback": "nav-pengaturan"
     },
     {
@@ -47,8 +47,8 @@
     {
       "target": "nav-boost",
       "title": "Boost FYP: what people talk about",
-      "body": "Pick a news story or a sales moment and turn it into a carousel. On a phone, open it from the content list in **Create**.",
-      "fallback": "nav-buat"
+      "body": "Pick a news story or a sales moment and turn it into a carousel. On a phone, tap **More** first.",
+      "fallback": "nav-pengaturan"
     },
     {
       "target": "nav-kalender",
@@ -63,7 +63,7 @@
     {
       "target": "instagram",
       "title": "Check your Instagram",
-      "body": "Posts can only go out when Instagram is connected. Connect it in **Settings**.",
+      "body": "Posts can only go out when Instagram is connected. Connect it in **Settings**. On a phone, tap **More** first.",
       "fallback": "nav-pengaturan"
     },
     {

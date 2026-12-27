@@ -63,7 +63,7 @@ export function MobileNav({ video }: {
             </li>
           )
         })}
-        <li ref={more} className="min-w-0 flex-1">
+        <li ref={more} onBlur={(event) => { if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpen(false) }} className="min-w-0 flex-1">
           {/* A tour that points at Pengaturan points here on a phone: that is where it is. */}
           <button type="button" data-tour="nav-pengaturan" aria-expanded={open} aria-controls="menu-lainnya" onClick={() => setOpen(!open)} className={`${slot(elsewhere || open)} cursor-pointer`}>
             {elsewhere && <Marker />}

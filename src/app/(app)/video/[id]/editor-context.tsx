@@ -45,6 +45,10 @@ export interface Editor {
   select: (ids: string | readonly string[] | null) => void
   /** Adds it to the selection, or takes it out (Shift or ⌘ click). */
   toggleSelected: (id: string) => void
+  /** The clip whose choice of another picture is open, or null. */
+  replacing: string | null
+  /** Selects the clip and opens that choice; null closes it. */
+  replacePicture: (clipId: string | null) => void
 
   /** The preview's canvas goes here as its `ref`; it may be mounted again in another place. */
   canvasRef: RefCallback<HTMLCanvasElement>
