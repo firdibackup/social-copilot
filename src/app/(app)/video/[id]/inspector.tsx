@@ -2,7 +2,7 @@
 
 import { FlipHorizontal2, Type } from 'lucide-react'
 import { useTranslations } from 'next-intl'
-import { useId, type ReactNode } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import { isCreditOf, newCredit } from '@/lib/video/defaults'
 import { VIDEO_MAX_MS, VIDEO_SIZES, type AudioItem, type Clip, type Overlay, type TextItem, type TextStyle, type VideoRatio } from '@/lib/video/doc'
 import { CAPTIONS_ID } from '@/lib/video/engine/boxes'
@@ -86,9 +86,17 @@ function ProjectFields() {
 }
 
 function ClipFields({ clip }: { clip: Clip }) {
-  const { doc, files, edit, openPanel, say } = useEditor()
+  const { doc, files, edit, openPanel, say, locale } = useEditor()
   const t = useTranslations('video')
   const creditId = useId()
+  // `turn` puts the field back when the answer is the length it already had.
+  const [typed, setTyped] = useState<{ turn: number; heldAt: number | null }>({ turn: 0, heldAt: null })
+  const lengthen = (now: typeof doc, ms: number) => trim(now, clip.id, 'end', ms - clip.durationMs, sourceLength(now, clip.id, files))
+  const setDuration = (ms: number) => {
+    const got = lengthen(doc, ms).clips.find((one) => one.id === clip.id)!.durationMs
+    setTyped(({ turn }) => ({ turn: turn + 1, heldAt: got > ms ? got : null }))
+    edit((now) => lengthen(now, ms))
+  }
   const set = (change: Partial<Clip>, tag: string) => edit((now) => ({ ...now, clips: now.clips.map((item) => item.id === clip.id ? { ...item, ...change } : item) }), `${clip.id}:${tag}`)
   const once = (change: Partial<Clip>) => { endGesture(); set(change, gestureTag('set')) }
   const { media, look } = clip
@@ -142,7 +150,10 @@ function ClipFields({ clip }: { clip: Clip }) {
         </>
       )}
       <Section title={t('kanvas.panel.time')} open={false}>
-        <Seconds label={t('inspector.duration')} ms={clip.durationMs} min={MIN_ITEM_MS} onChange={(ms) => edit((now) => trim(now, clip.id, 'end', ms - clip.durationMs, sourceLength(now, clip.id, files)))} />
+        <Seconds key={typed.turn} label={t('inspector.duration')} ms={clip.durationMs} min={MIN_ITEM_MS} onChange={setDuration} />
+        {typed.heldAt === clip.durationMs && (
+          <p role="status" className="text-xs leading-relaxed text-amber-800">{t('kanvas.panel.durationHeld', { seconds: t('kanvas.seconds', { value: (clip.durationMs / 1000).toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) }) })}</p>
+        )}
       </Section>
       <Section title={t('kanvas.panel.source')} open={!!clip.credit}>
         <label htmlFor={creditId} className="block text-xs text-ink-muted">{t('kanvas.panel.credit')}</label>

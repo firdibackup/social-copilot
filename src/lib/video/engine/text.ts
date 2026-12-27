@@ -3,8 +3,8 @@
  * metrics, so the browser and the server set them at the same height. Italic is a skew for the same reason.
  */
 import { googleFontOf } from '../../google-fonts'
-import { wrapText } from '../../layer-doc'
 import { textUnit, type TextStyle } from '../doc'
+import { EMOJI_FAMILY, graphemes, isRightToLeft, joinsLetters, pictureRuns, scriptNeeds, withFallbacks, type Run } from './scripts'
 import type { Sources } from './sources'
 
 export const FALLBACK_FONT = 'Plus Jakarta Sans'
@@ -19,13 +19,22 @@ export function resolveFont(name: string, weight: number): { name: string; weigh
 
 export interface Face {
   font: string
+  /** For the signs asked for as pictures (`pictureRuns`). */
+  pictureFont: string
   size: number
   spacing: number
 }
 
-export function faceOf(style: TextStyle, sizePx: number, sources: Pick<Sources, 'fontFamily'>): Face {
+/** The style's font for `text`, with the fallbacks its emoji and other writing systems need. */
+export function faceOf(style: TextStyle, sizePx: number, sources: Pick<Sources, 'fontFamily'>, text: string): Face {
   const { name, weight } = resolveFont(style.font, style.weight)
-  return { font: `${weight} ${sizePx}px ${sources.fontFamily(name)}`, size: sizePx, spacing: style.letterSpacing * sizePx }
+  const family = withFallbacks(sources.fontFamily(name), scriptNeeds(text).families)
+  return {
+    font: `${weight} ${sizePx}px ${family}`,
+    pictureFont: `${weight} ${sizePx}px '${EMOJI_FAMILY}', ${family}`,
+    size: sizePx,
+    spacing: joinsLetters(text) ? 0 : style.letterSpacing * sizePx,
+  }
 }
 
 const nativeSpacing = (ctx: CanvasRenderingContext2D) => 'letterSpacing' in ctx
@@ -41,8 +50,16 @@ export function applyFace(ctx: CanvasRenderingContext2D, face: Face): void {
 
 /** After `applyFace`. */
 export function textWidth(ctx: CanvasRenderingContext2D, face: Face, text: string): number {
-  const measured = ctx.measureText(text).width
-  return nativeSpacing(ctx) || !face.spacing ? measured : measured + face.spacing * Array.from(text).length
+  const runs = pictureRuns(text)
+  const measured = runs ? runs.reduce((sum, run) => sum + runWidth(ctx, face, run), 0) : ctx.measureText(text).width
+  return nativeSpacing(ctx) || !face.spacing ? measured : measured + face.spacing * graphemes(text).length
+}
+
+function runWidth(ctx: CanvasRenderingContext2D, face: Face, run: Run): number {
+  if (run.picture) ctx.font = face.pictureFont
+  const { width } = ctx.measureText(run.text)
+  if (run.picture) ctx.font = face.font
+  return width
 }
 
 export const textCase = (style: Pick<TextStyle, 'uppercase'>, text: string) => (style.uppercase ? text.toLocaleUpperCase('id-ID') : text)
@@ -63,12 +80,30 @@ export function paintLine(ctx: CanvasRenderingContext2D, face: Face, text: strin
   ctx.save()
   ctx.translate(x, baseline)
   if (paint.italic) ctx.transform(1, 0, SHEAR, 1, 0, 0)
-  const glyphs = (draw: (char: string, at: number) => void) => {
-    if (nativeSpacing(ctx) || !face.spacing) return draw(text, 0)
-    let at = 0
-    for (const char of Array.from(text)) {
-      draw(char, at)
-      at += ctx.measureText(char).width + face.spacing
+  const runs = pictureRuns(text)
+  const glyphs = (draw: (part: string, at: number) => void) => {
+    if (!nativeSpacing(ctx) && face.spacing) {
+      let at = 0
+      for (const char of graphemes(text)) {
+        const run = pictureRuns(char)?.[0] ?? { text: char, picture: false }
+        if (run.picture) ctx.font = face.pictureFont
+        draw(char, at)
+        ctx.font = face.font
+        at += runWidth(ctx, face, run) + face.spacing
+      }
+      return
+    }
+    if (!runs) return draw(text, 0)
+    // A line marked as right to left is put down from its right end.
+    const leftwards = text.startsWith('\u200F')
+    let at = leftwards ? runs.reduce((sum, run) => sum + runWidth(ctx, face, run), 0) : 0
+    for (const run of runs) {
+      const width = runWidth(ctx, face, run)
+      if (leftwards) at -= width
+      if (run.picture) ctx.font = face.pictureFont
+      draw(leftwards ? `\u200F${run.text.replaceAll('\u200F', '')}\u200F` : run.text, at)
+      ctx.font = face.font
+      if (!leftwards) at += width
     }
   }
   if (paint.shadow) {
@@ -103,7 +138,8 @@ export function roundedRect(ctx: CanvasRenderingContext2D, x: number, y: number,
 }
 
 export interface TextBlock {
-  lines: { text: string; x: number; width: number }[]
+  /** `rtl`: the paragraph reads from right to left, so paint the line `directed`. */
+  lines: { text: string; rtl: boolean; x: number; width: number }[]
   width: number
   height: number
   lineHeightPx: number
@@ -114,7 +150,7 @@ export function inkOf(ctx: CanvasRenderingContext2D, item: { text: string; width
   const { style } = item
   const unit = textUnit(W, H)
   const size = style.size * unit
-  const block = layoutBlock(ctx, faceOf(style, size, fonts), style, item.text, item.width * W)
+  const block = layoutBlock(ctx, faceOf(style, size, fonts, item.text), style, item.text, item.width * W)
   const filled = block.lines.filter((line) => line.width > 0)
   const left = filled.length ? Math.min(...filled.map((line) => line.x)) : 0
   const right = filled.length ? Math.max(...filled.map((line) => line.x + line.width)) : block.width
@@ -125,14 +161,52 @@ export function inkOf(ctx: CanvasRenderingContext2D, item: { text: string; width
   return { block, left, right, width: right - left + padX * 2, height: block.height + padY * 2 }
 }
 
+/**
+ * Greedy word wrap of one paragraph, as `wrapText` of the photo editor does it, except that a word wider than the box
+ * is split between characters as a reader sees them, never inside an emoji or a letter and its marks.
+ */
+export function wrapParagraph(measure: (text: string) => number, paragraph: string, maxWidth: number): string[] {
+  const lines: string[] = []
+  let line = ''
+  for (const word of paragraph.split(/[ \t]+/).filter(Boolean)) {
+    const candidate = line ? `${line} ${word}` : word
+    if (measure(candidate) <= maxWidth) { line = candidate; continue }
+    if (line) lines.push(line)
+    if (measure(word) <= maxWidth) { line = word; continue }
+    const pieces = breakWord(measure, word, maxWidth)
+    lines.push(...pieces.slice(0, -1))
+    line = pieces[pieces.length - 1]
+  }
+  lines.push(line)
+  return lines
+}
+
+/** Punctuation that never starts a line in Japanese, Chinese and Korean; it hangs past the edge instead. */
+const NOT_FIRST = /^[、。，．！？：；）」』】〉》]/
+
+/** A word in pieces that each fit `maxWidth`, or hold one character. */
+export function breakWord(measure: (text: string) => number, word: string, maxWidth: number): string[] {
+  const pieces: string[] = []
+  let piece = ''
+  for (const char of graphemes(word)) {
+    if (piece && !NOT_FIRST.test(char) && measure(piece + char) > maxWidth) { pieces.push(piece); piece = '' }
+    piece += char
+  }
+  pieces.push(piece)
+  return pieces
+}
+
 /** Where the lines of `text` go in a box `maxWidth` wide. `ctx` is only used to measure. */
 export function layoutBlock(ctx: CanvasRenderingContext2D, face: Face, style: TextStyle, text: string, maxWidth: number): TextBlock {
   ctx.save()
   applyFace(ctx, face)
-  const lines = wrapText((value) => textWidth(ctx, face, value), textCase(style, text), maxWidth).map((line) => {
-    const width = textWidth(ctx, face, line)
-    const x = style.align === 'left' ? 0 : style.align === 'right' ? maxWidth - width : (maxWidth - width) / 2
-    return { text: line, x, width }
+  const lines = textCase(style, text).split('\n').flatMap((paragraph) => {
+    const rtl = isRightToLeft(paragraph)
+    return wrapParagraph((value) => textWidth(ctx, face, value), paragraph, maxWidth).map((line) => {
+      const width = textWidth(ctx, face, line)
+      const x = style.align === 'left' ? 0 : style.align === 'right' ? maxWidth - width : (maxWidth - width) / 2
+      return { text: line, rtl, x, width }
+    })
   })
   ctx.restore()
   const lineHeightPx = face.size * style.lineHeight

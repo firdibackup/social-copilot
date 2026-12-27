@@ -6,7 +6,7 @@ import type { AudioItem } from '../doc'
 import { audioSegments, speechSpans } from './audio'
 import { integratedLoudness, loudnessGain, mixDecoded, peakCurve, type Decoded } from './loudness'
 import { ffmpeg, output } from './node/media'
-import { measureLoudness, mixAudio, mixSamples } from './node/mix'
+import { earlyMs, measureLoudness, mixAudio, mixSamples, TARGET_PEAK } from './node/mix'
 import { clip, doc } from './test-doc'
 
 let dir = ''
@@ -71,4 +71,21 @@ describe('preview loudness', () => {
     expect(Math.max(...curve)).toBeLessThanOrEqual(10 ** (-1.5 / 20))
     expect(curve[2048 + 1024]).toBeCloseTo(0.5, 3)
   })
+})
+
+describe('the rendered sound', () => {
+  it('puts back what a speed change plays early', () => {
+    expect([earlyMs(1), earlyMs(0.25), earlyMs(0.5), earlyMs(4)]).toEqual([0, 94, 38, 7])
+    expect(earlyMs(1.5)).toBeGreaterThan(earlyMs(2))
+    expect(earlyMs(1.5)).toBeLessThan(earlyMs(1.25))
+  })
+
+  it('renders a mix far over full scale, at the usual loudness and with its peaks held', async () => {
+    const loud = join(dir, 'loud.wav')
+    await ffmpeg(['-f', 'lavfi', '-i', "aevalsrc='0.95*sin(2*PI*220*t)':s=48000:d=6", '-ac', '2', output(loud)])
+    const stacked = doc({ clips: [clip('c', { durationMs: 6000 })], audio: ['a', 'b', 'c'].map((id) => item({ id, role: 'music', assetId: 'loud', startMs: 0, durationMs: 6000, volume: 2 })) })
+    const out = await measureLoudness(await mixAudio(stacked, { loud: { kind: 'audio', path: loud, hasAudio: true } }, dir))
+    expect(out.integrated).toBeCloseTo(-14, 0)
+    expect(out.truePeak).toBeLessThanOrEqual(TARGET_PEAK + 0.5)
+  }, 60_000)
 })

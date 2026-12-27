@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { keyframed } from './anim'
+import { itemState, keyframed } from './anim'
 import { clearPoints, easeAt, MAX_KEYFRAMES, pointPosition, propState, setEase, setTransform, togglePoint } from './keyframes'
 import { text, transform } from './test-doc'
 
@@ -66,5 +66,16 @@ describe('keyframes', () => {
     expect(full.keyframes).toHaveLength(40)
     expect(setTransform(full, { x: 0.1 }, 3999)).toBeNull()
     expect(setTransform(full, { x: 0.1 }, 100)).not.toBeNull()
+  })
+})
+
+describe('the way out', () => {
+  it.each([['slideUp', 0, -1], ['slideDown', 0, 1], ['slideLeft', -1, 0], ['slideRight', 1, 0]] as const)('%s keeps going its own way', (exit, x, y) => {
+    const item = { durationMs: 2000, transform, keyframes: [], enter: exit, exit }
+    const entering = itemState(item, 50)
+    const leaving = itemState(item, 1950)
+    // Coming in it is behind its place, going out ahead of it.
+    expect([Math.sign(leaving.x - transform.x), Math.sign(leaving.y - transform.y)]).toEqual([x, y])
+    expect([Math.sign(transform.x - entering.x), Math.sign(transform.y - entering.y)]).toEqual([x, y])
   })
 })

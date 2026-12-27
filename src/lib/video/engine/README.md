@@ -39,7 +39,9 @@ Fungsi lain di berkas yang sama: `tts`, `transcribe`, `probe`, `normalizeVideo`,
   dan belum diuji.
 - Python venv berisi `edge-tts` (suara) dan `faster-whisper` (subtitle dari video unggahan):
   `pip install edge-tts faster-whisper==1.2.1 "av<16"` (PyAV 16 ke atas belum tentu cocok; 19 sudah pasti gagal).
-- Akses internet ke Google Fonts saat render pertama (lalu disimpan di `VIDEO_FONT_DIR`).
+- Akses internet ke Google Fonts (`fonts.googleapis.com`, `fonts.gstatic.com`) saat sebuah huruf pertama kali dipakai,
+  lalu disimpan di `VIDEO_FONT_DIR`. Isi env ini dengan folder tetap, supaya huruf besar tidak diunduh ulang sesudah
+  server dinyalakan lagi.
 
 | Env | Isi | Bawaan |
 | --- | --- | --- |
@@ -48,6 +50,23 @@ Fungsi lain di berkas yang sama: `tts`, `transcribe`, `probe`, `normalizeVideo`,
 | `WHISPER_PYTHON` | Python yang punya faster-whisper | `python3` |
 | `VIDEO_FONT_DIR` | tempat simpan font unduhan | folder sementara sistem |
 | `VIDEO_ENCODE_THREADS` | jumlah thread encoder | `2` |
+
+## Emoji dan aksara lain
+
+`scripts.ts` memilih huruf cadangan hanya bila teks atau subtitle memakainya; pratinjau dan render memakai keluarga
+yang sama. Semuanya dari Google Fonts, keluarga Noto, lisensi SIL Open Font License 1.1 (bebas dipakai, juga untuk
+jualan). Tidak ada berkas huruf di repo dan tidak ada yang perlu dipasang di server.
+
+| Untuk | Keluarga | Unduhan pertama di server, kira-kira |
+| --- | --- | --- |
+| Emoji | Noto Color Emoji | 25 MB |
+| Jepang, Mandarin, Korea | Noto Sans JP, SC, KR | 5 sampai 11 MB per bobot |
+| Arab | Noto Sans Arabic | kecil |
+| Lambang dan aksara Latin, Yunani, Kiril, Devanagari | Noto Sans, Noto Sans Symbols, Symbols 2 | kecil |
+
+Di luar itu (misalnya Thai) editor memperingatkan sebelum render (`unsupportedCharacters`). `coverage.json` mencatat
+huruf apa saja yang ada di tiap keluarga; buat ulang dengan `node src/lib/video/engine/node/make-coverage.mjs` bila
+daftar keluarganya berubah.
 
 ## Unggahan video dan warna
 
@@ -64,6 +83,8 @@ untuk sumber BT.709 buang bagian itu (`matrixOf` di `node/media.ts`).
 ## Memori di server
 
 - Terukur di worker (reel 30 detik): puncak 602 MB; tiga video sekaligus 764 MB. Batasi proses video sekitar 1 GB.
+- Proyek dengan emoji, Arab, Jepang, Mandarin, dan Korea sekaligus: puncak 631 MB, lawan 511 MB untuk proyek yang sama
+  tanpa huruf cadangan (diukur di Mac).
 - `MALLOC_ARENA_MAX=2` pada proses Node menurunkannya sedikit (764 jadi 745 MB); FFmpeg sudah diberi otomatis.
 - Subtitle: model `base` (bawaan) puncak sekitar 530 MB; `small` sampai 1 GB, jangan dipakai di server 3,7 GB.
   Jangan jalankan bersamaan dengan render.

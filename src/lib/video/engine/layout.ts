@@ -26,6 +26,10 @@ const EDGE = 0.01
 /** A text the shape makes taller than this, and than it is in 9:16, is shrunk. */
 const TALLEST = 0.34
 const SMALLEST = 0.45
+/** No text is taller than this share of the frame: it shrinks until it is not, or is as small as can be read. */
+const MOST = 0.9
+/** The smallest letters that can still be read on a phone, as a share of `textUnit`: 32 px at 1080. */
+const READABLE = 0.03
 
 export const isCredit = (doc: Pick<VideoDoc, 'clips'>, item: Pick<TextItem, 'text'>) =>
   /^(Ilustrasi\b|Foto: |Video: )/.test(item.text) || doc.clips.some((clip) => isCreditOf(item.text, clip.credit))
@@ -69,6 +73,12 @@ function captionAreas(ctx: CanvasRenderingContext2D, doc: VideoDoc, fonts: Fonts
   })
 }
 
+/** The top that keeps the area in the frame; one too tall for that is centred, and warned about. */
+function intoFrame({ top, bottom }: Area): number {
+  const height = bottom - top
+  return height > 1 - 2 * EDGE ? (1 - height) / 2 : Math.min(Math.max(top, EDGE), 1 - EDGE - height)
+}
+
 const sameTime = (a: Area, b: Area) => Math.min(a.to, b.to) - Math.max(a.from, b.from) >= TOGETHER_MS
 const covers = (a: Area, b: Area) => sameTime(a, b) && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
 
@@ -81,6 +91,18 @@ function freeTop(area: Area, blockers: readonly Area[]): number | null {
   return tries.filter(fits).sort((a, b) => Math.abs(a - area.top) - Math.abs(b - area.top))[0] ?? null
 }
 
+/** How much a text has to shrink to fit the frame. Its words are never cut. */
+function fitToFrame(ctx: CanvasRenderingContext2D, item: TextItem, fonts: Fonts, ratio: VideoRatio): number {
+  const floor = Math.min(1, READABLE / item.style.size)
+  let fit = 1
+  let area = areaOf(ctx, item, fonts, ratio)
+  while (area.bottom - area.top > MOST && fit > floor) {
+    fit = Math.max(floor, fit * 0.92)
+    area = areaOf(ctx, placed(item, { dy: 0, fit }), fonts, ratio)
+  }
+  return fit
+}
+
 /** How each text of the project is placed in its shape; a text that is missing stays as it was made. */
 export function placeTexts(ctx: CanvasRenderingContext2D, doc: VideoDoc, fonts: Fonts): ReadonlyMap<string, Placement> {
   const result = new Map<string, Placement>()
@@ -88,7 +110,17 @@ export function placeTexts(ctx: CanvasRenderingContext2D, doc: VideoDoc, fonts: 
   const stays = (item: TextItem) => item.pinned || item.keyframes.length > 0
   const obstacles = [
     ...captionAreas(ctx, doc, fonts, doc.ratio).map((area) => ({ area, credit: false })),
-    ...shown.filter(stays).map((item) => ({ area: areaOf(ctx, item, fonts, doc.ratio), credit: isCredit(doc, item) })),
+    ...shown.filter(stays).map((item) => {
+      // A text the owner placed keeps its place, unless it is so long that it had to shrink: then it is brought in.
+      const fit = fitToFrame(ctx, item, fonts, doc.ratio)
+      let area = areaOf(ctx, placed(item, { dy: 0, fit }), fonts, doc.ratio)
+      if (fit !== 1) {
+        const dy = intoFrame(area) - area.top
+        area = { ...area, top: area.top + dy, bottom: area.bottom + dy }
+        result.set(item.id, { dy, fit })
+      }
+      return { area, credit: isCredit(doc, item) }
+    }),
   ]
   // Credits first, then from the top down.
   const moving = shown.filter((item) => !stays(item))
@@ -96,15 +128,15 @@ export function placeTexts(ctx: CanvasRenderingContext2D, doc: VideoDoc, fonts: 
     .sort((a, b) => Number(b.credit) - Number(a.credit) || a.item.transform.y - b.item.transform.y)
 
   for (const { item, credit } of moving) {
-    let now = areaOf(ctx, item, fonts, doc.ratio)
-    let fit = 1
+    let fit = fitToFrame(ctx, item, fonts, doc.ratio)
+    let now = areaOf(ctx, placed(item, { dy: 0, fit }), fonts, doc.ratio)
     const shrink = () => {
       fit *= 0.92
       now = areaOf(ctx, placed(item, { dy: 0, fit }), fonts, doc.ratio)
     }
     if (!credit) {
       const tall = areaOf(ctx, item, fonts, '9:16')
-      const most = Math.max(TALLEST, tall.bottom - tall.top)
+      const most = Math.min(MOST, Math.max(TALLEST, tall.bottom - tall.top))
       while (now.bottom - now.top > most && fit > SMALLEST) shrink()
     }
     // A credit gives way only to another credit.
@@ -115,7 +147,7 @@ export function placeTexts(ctx: CanvasRenderingContext2D, doc: VideoDoc, fonts: 
       top = freeTop(now, blockers)
     }
     // With no room anywhere it stays in the frame; a credit is drawn over it all the same.
-    top ??= Math.max(EDGE, Math.min(now.top, 1 - EDGE - (now.bottom - now.top)))
+    top ??= intoFrame(now)
     // Only what really has to move does: a text that was fine keeps its exact place.
     const out = now.top < 0 || now.bottom > 1
     const dy = out || blockers.some((other) => covers(now, other)) ? top - now.top : 0
@@ -156,6 +188,18 @@ export function roomFor(ctx: CanvasRenderingContext2D, doc: VideoDoc, fonts: Fon
   // Where there is no room clear of everything, clear of the subtitles is what matters most.
   const top = freeTop(area, [...captions, ...others]) ?? freeTop(area, captions)
   return top === null ? item.transform.y : item.transform.y + (top - area.top)
+}
+
+/** The texts that still reach out of the frame as they are placed: the editor says so instead of cutting them. */
+export function outOfFrame(ctx: CanvasRenderingContext2D, doc: VideoDoc, fonts: Fonts): TextItem[] {
+  const places = placeTexts(ctx, doc, fonts)
+  // A hair over the edge is the box's padding, not words lost.
+  const over = 0.005
+  return doc.texts.filter((item) => {
+    if (!item.text.trim()) return false
+    const area = areaOf(ctx, placed(item, places.get(item.id)), fonts, doc.ratio)
+    return area.left < -over || area.right > 1 + over || area.top < -over || area.bottom > 1 + over
+  })
 }
 
 /** The named texts put down where they are seen now, to stay there: what the owner's first move of one does. */

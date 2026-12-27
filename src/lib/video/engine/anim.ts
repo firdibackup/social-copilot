@@ -62,12 +62,13 @@ function bounceOut(t: number): number {
   return n * (t -= 2.625 / d) * t + 0.984375
 }
 
-/** `presence` goes 0 (gone) to 1 (fully there); an exit runs the same motion backwards. */
-function apply(state: Animated, anim: Anim, presence: number): void {
+/** `presence` goes 0 (gone) to 1 (fully there). A slide keeps going its own way on the way out. */
+function apply(state: Animated, anim: Anim, presence: number, leaving: boolean): void {
   if (anim === 'none' || presence >= 1) return
   const p = clamp(presence, 0, 1)
   const out = ease('out', p)
-  const travel = 0.08 * (1 - out)
+  // Coming in it starts behind its place; going out it ends ahead of it.
+  const travel = 0.08 * (1 - out) * (leaving ? -1 : 1)
   switch (anim) {
     case 'fade': state.opacity *= p; break
     case 'pop': state.scale *= Math.max(0, lerp(0.4, 1, overshoot(p))); state.opacity *= clamp(p * 2, 0, 1); break
@@ -90,7 +91,7 @@ export function itemState(
   const state: Animated = { ...keyframed(item.transform, item.keyframes, localMs), reveal: 1 }
   const enterMs = item.enter === 'typewriter' ? typewriterMs(item.durationMs, chars) : animMs(item.durationMs)
   const exitMs = item.exit === 'typewriter' ? typewriterMs(item.durationMs, chars) : animMs(item.durationMs)
-  if (enterMs > 0) apply(state, item.enter, localMs / enterMs)
-  if (exitMs > 0) apply(state, item.exit, (item.durationMs - localMs) / exitMs)
+  if (enterMs > 0) apply(state, item.enter, localMs / enterMs, false)
+  if (exitMs > 0) apply(state, item.exit, (item.durationMs - localMs) / exitMs, true)
   return state
 }

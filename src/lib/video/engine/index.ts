@@ -6,6 +6,6 @@ export { duplicate, motionSpanOf, moveItem, remove, reorderClip, setSpeed, snap,
 export { animMs, itemState, keyframed } from './anim'
 export { audioSegments, duckGain, gainAt, gainCurve, speechSpans, type AudioSegment } from './audio'
 export { captionPages, type CaptionPage } from './captions'
-export { docFonts, fontCssUrl, type FontNeed } from './fonts'
+export { docFonts, fontCssUrl, unsupportedCharacters, type FontNeed } from './fonts'
 export { resolveFont, FALLBACK_FONT } from './text'
 export { alignBoundaries, retimeWords } from './words'

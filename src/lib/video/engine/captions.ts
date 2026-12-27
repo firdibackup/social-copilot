@@ -1,12 +1,21 @@
 /** Word-by-word subtitles in five styles. Words are drawn as cached sprites, so a moving one costs one drawImage. */
 import { textUnit, type CaptionWord, type Captions } from '../doc'
 import { clamp, ease } from './anim'
+import { directed, isRightToLeft, visualOrder } from './scripts'
 import type { Sources } from './sources'
-import { baselineIn, faceOf, paintLine, roundedRect, textCase, textWidth, applyFace, type Face, type Paint } from './text'
+import { baselineIn, breakWord, faceOf, paintLine, roundedRect, textCase, textWidth, applyFace, type Face, type Paint } from './text'
 
 const HOLD_MS = 250
 const GAP_MS = 700
 const POP_MS = 160
+/** A word too wide for a line shrinks its page down to this to stay whole; a longer one is broken. */
+const SHRINK = 0.7
+
+/** Which way the track reads as a whole, so one Arabic phrase doesn't turn its page around. */
+function mostlyRightToLeft(words: readonly CaptionWord[]): boolean {
+  const lettered = words.filter((word) => /\p{L}/u.test(word.text))
+  return lettered.filter((word) => isRightToLeft(word.text)).length * 2 > lettered.length
+}
 
 export interface CaptionPage {
   words: CaptionWord[]
@@ -66,13 +75,24 @@ function drawWord(ctx: CanvasRenderingContext2D, sources: Sources, word: Sprite,
   ctx.restore()
 }
 
+/** A word as it is set, or one part of a word too long for a line. */
+export interface CaptionPiece {
+  word: CaptionWord
+  /** Which word of the page it belongs to. */
+  index: number
+  text: string
+  width: number
+}
+
 export interface CaptionLayout {
   page: CaptionPage
   face: Face
   size: number
   lineHeightPx: number
   space: number
-  lines: { words: { word: CaptionWord; text: string; width: number }[]; width: number }[]
+  /** The page reads from right to left. */
+  rtl: boolean
+  lines: { words: CaptionPiece[]; width: number }[]
   top: number
   height: number
   widest: number
@@ -85,21 +105,33 @@ export function captionLayout(ctx: CanvasRenderingContext2D, captions: Captions,
   if (!page) return null
 
   const { preset, style } = captions
-  const size = style.size * textUnit(W, H)
-  const face = faceOf(style, size, sources)
-  const lineHeightPx = size * style.lineHeight
   const casing = { uppercase: style.uppercase || preset === 'bold' }
+  const texts = page.words.map((word) => textCase(casing, word.text))
+  // The fonts of the whole track, so a language is drawn the same way on every page.
+  const track = captions.words.map((word) => word.text).join(' ')
+  const maxWidth = W * 0.86
 
   ctx.save()
-  applyFace(ctx, face)
+  const set = (size: number) => {
+    const face = faceOf(style, size, sources, track)
+    applyFace(ctx, face)
+    return { size, face, widths: texts.map((text) => textWidth(ctx, face, text)) }
+  }
+  let fitted = set(style.size * textUnit(W, H))
+  const longest = Math.max(...fitted.widths)
+  if (longest > maxWidth && longest * SHRINK <= maxWidth) fitted = set((fitted.size * maxWidth) / longest)
+  const { size, face, widths } = fitted
   const space = textWidth(ctx, face, ' ')
-  const words = page.words.map((word) => {
-    const text = textCase(casing, word.text)
-    return { word, text, width: textWidth(ctx, face, text) }
+  const measure = (text: string) => textWidth(ctx, face, text)
+  const words: CaptionPiece[] = page.words.flatMap((word, index) => {
+    const whole = { word, index, text: texts[index], width: widths[index] }
+    // Half a pixel of give for the page that was just shrunk to fit.
+    if (whole.width <= maxWidth + 0.5) return [whole]
+    return breakWord(measure, whole.text, maxWidth).map((text) => ({ word, index, text, width: measure(text) }))
   })
   ctx.restore()
+  const lineHeightPx = size * style.lineHeight
 
-  const maxWidth = W * 0.86
   const lines: CaptionLayout['lines'] = []
   for (const item of words) {
     const line = lines.at(-1)
@@ -113,13 +145,13 @@ export function captionLayout(ctx: CanvasRenderingContext2D, captions: Captions,
 
   const height = lines.length * lineHeightPx
   const top = clamp(captions.y * H - height / 2, 0, Math.max(0, H - height))
-  return { page, face, size, lineHeightPx, space, lines, top, height, widest: Math.max(...lines.map((line) => line.width)) }
+  return { page, face, size, lineHeightPx, space, rtl: mostlyRightToLeft(captions.words), lines, top, height, widest: Math.max(...lines.map((line) => line.width)) }
 }
 
 export function drawCaptions(ctx: CanvasRenderingContext2D, captions: Captions, atMs: number, sources: Sources, W: number, H: number): void {
   const layout = captionLayout(ctx, captions, atMs, sources, W, H)
   if (!layout) return
-  const { page, face, size, lineHeightPx, space, lines, top, height, widest } = layout
+  const { page, face, size, lineHeightPx, space, rtl, lines, top, height, widest } = layout
   const { preset, style } = captions
   const stroke = style.stroke ? { color: style.stroke.color, width: style.stroke.width * textUnit(W, H) } : preset === 'bold' ? { color: '#000000', width: size * 0.11 } : null
   const active = page.words.reduce((found, word, i) => (word.startMs <= atMs ? i : found), 0)
@@ -133,12 +165,11 @@ export function drawCaptions(ctx: CanvasRenderingContext2D, captions: Captions, 
     ctx.restore()
   }
 
-  let index = 0
   lines.forEach((line, row) => {
     let x = (W - line.width) / 2
     const lineTop = top + row * lineHeightPx
-    for (const item of line.words) {
-      const current = index === active
+    for (const item of visualOrder(line.words, rtl)) {
+      const current = item.index === active
       const spoken = item.word.startMs <= atMs
       if (preset !== 'pop' || spoken) {
         const boxed = preset === 'box' && current
@@ -162,10 +193,10 @@ export function drawCaptions(ctx: CanvasRenderingContext2D, captions: Captions, 
           italic: style.italic,
           scale: 1.25,
         }
-        drawWord(ctx, sources, { face, text: item.text, width: item.width, lineHeightPx, paint }, x, lineTop, scale)
+        const text = directed(item.text, isRightToLeft(item.text))
+        drawWord(ctx, sources, { face, text, width: item.width, lineHeightPx, paint }, x, lineTop, scale)
       }
       x += item.width + space
-      index++
     }
   })
 }

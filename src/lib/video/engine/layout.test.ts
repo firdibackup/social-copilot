@@ -4,7 +4,7 @@ import { newCredit, newText, TEXT_STYLE } from '../defaults'
 import { VIDEO_SIZES, type CaptionWord, type TextItem, type VideoDoc, type VideoRatio } from '../doc'
 import { captionBox, itemBoxes, textBox, type Box } from './boxes'
 import { drawFrame } from './draw'
-import { layered, onCaptions, pinTexts, placeTexts, roomFor } from './layout'
+import { layered, onCaptions, outOfFrame, pinTexts, placeTexts, roomFor } from './layout'
 import { loadDocFonts } from './node/fonts'
 import { clip, doc } from './test-doc'
 
@@ -88,6 +88,26 @@ describe('the layout rule', () => {
   it('sizes letters by the shorter side, so a wide frame has them as big as a tall one', () => {
     const one = (ratio: VideoRatio) => boxesOf(doc({ ratio, texts: [title('Kopi')] }))[0].height
     expect(one('16:9')).toBeCloseTo(one('9:16'), 0)
+  })
+
+  it.each(RATIOS)('shrinks a 500-letter text and breaks a 44-letter word to stay inside the frame, in %s', (ratio) => {
+    const long = newText('Kopi Senja buka setiap hari. '.repeat(17), 0, 5000, { id: 'long', transform: at(0.5) })
+    const word = title('Pneumonoultramicroscopicsilicovolcanoconiosis', { id: 'word', pinned: true })
+    const { width, height } = VIDEO_SIZES[ratio]
+    for (const item of [long, word]) {
+      const project = doc({ ratio, texts: [item] })
+      const [box] = boxesOf(project)
+      expect(shape(box).left).toBeGreaterThanOrEqual(0)
+      expect(shape(box).right).toBeLessThanOrEqual(width)
+      expect(shape(box).top).toBeGreaterThanOrEqual(0)
+      expect(shape(box).bottom).toBeLessThanOrEqual(height)
+      expect(outOfFrame(context(ratio), project, fonts)).toEqual([])
+    }
+  })
+
+  it('says which text cannot fit even at its smallest, without cutting it', () => {
+    const wall = newText('kopi\n'.repeat(100), 0, 5000, { id: 'wall' })
+    expect(outOfFrame(context(), doc({ texts: [wall, credit()] }), fonts).map((item) => item.id)).toEqual(['wall'])
   })
 
   it('does not move a text the owner put down, and draws the credit over it', () => {

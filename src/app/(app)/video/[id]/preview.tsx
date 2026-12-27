@@ -2,14 +2,16 @@
 
 import { Maximize, Minimize, Pause, Play, ShieldCheck } from 'lucide-react'
 import { useTranslations } from 'next-intl'
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { VIDEO_SIZES, type Media } from '@/lib/video/doc'
+import { unsupportedCharacters } from '@/lib/video/engine/fonts'
 import { supportsFilter } from '@/lib/video/engine/look'
 import { activeClips, clipSpans, isVisible } from '@/lib/video/engine/time'
 import { CanvasLayer } from './canvas-layer'
 import { clock, cx, FOCUS, IconButton } from './controls'
 import { useEditor } from './editor-context'
 import { useShortcuts } from './shortcuts'
+import { useOutOfFrame } from './use-boxes'
 import { usePlayhead } from './use-player'
 
 const noChange = () => () => undefined
@@ -50,6 +52,7 @@ export function Preview() {
   const toggleKey = state === 'paused' ? 'play' : 'pause'
   return (
     <section ref={frame} aria-label={t('label')} className={cx('relative flex min-h-0 min-w-0 flex-col', full ? 'bg-black' : 'bg-zinc-100')}>
+      {!full && <Warnings />}
       <div className="flex min-h-0 flex-1 items-center justify-center p-3 [container-type:size]" onPointerDown={(event) => { if (event.target === event.currentTarget) select(null) }}>
         <div className="relative" style={{ aspectRatio: `${width} / ${height}`, height: `min(100cqh, 100cqw * ${height / width})` }}>
           <canvas ref={canvasRef} role="img" aria-label={t('label')} className="block size-full rounded-lg bg-black shadow-sm" />
@@ -80,6 +83,21 @@ export function Preview() {
         </>
       )}
     </section>
+  )
+}
+
+/** What would come out wrong in the finished video, said before it is made. */
+function Warnings() {
+  const { doc, select } = useEditor()
+  const t = useTranslations('video.kanvas')
+  const missing = useMemo(() => unsupportedCharacters(doc), [doc])
+  const [out] = useOutOfFrame(doc)
+  if (!missing.length && !out) return null
+  return (
+    <div role="status" className="mx-3 mt-2 shrink-0 space-y-1 rounded-lg bg-amber-50 px-2.5 py-2 text-xs leading-relaxed text-amber-900">
+      {!!missing.length && <p>{t('unsupported', { characters: missing.slice(0, 8).join(' ') })}</p>}
+      {out && <p>{t('outOfFrame')} <button type="button" onClick={() => select(out.id)} className={cx('rounded font-semibold underline', FOCUS)}>{t('showText')}</button></p>}
+    </div>
   )
 }
 

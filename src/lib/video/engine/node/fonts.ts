@@ -17,22 +17,23 @@ export class FontError extends Error {
 }
 
 const registered = new Set<string>()
-const key = (need: FontNeed) => `${need.name}-${need.weight}`
+const key = (need: Pick<FontNeed, 'name' | 'weight'>) => `${need.name}-${need.weight}`
 
 export const defaultFontDir = () => process.env.VIDEO_FONT_DIR || join(tmpdir(), 'carousely-video-fonts')
 
-export function registerFontData(need: FontNeed, data: Buffer): void {
+export function registerFontData(need: Pick<FontNeed, 'name' | 'weight'>, data: Buffer): void {
   if (!GlobalFonts.register(data, need.name)) throw new FontError(need.name, 'the file is not a font')
   registered.add(key(need))
 }
 
 async function fetched(url: string): Promise<Response> {
-  const response = await fetch(url, { signal: AbortSignal.timeout(15_000) })
+  // The emoji font is 25 MB and the Chinese one 11 MB.
+  const response = await fetch(url, { signal: AbortSignal.timeout(90_000) })
   if (!response.ok) throw new Error(`HTTP ${response.status}`)
   return response
 }
 
-async function loadOne(need: FontNeed, dir: string): Promise<void> {
+async function loadOne(need: Pick<FontNeed, 'name' | 'weight'>, dir: string): Promise<void> {
   if (registered.has(key(need))) return
   const file = join(dir, `${key(need).replace(/[^\w-]+/g, '_')}.ttf`)
   let data = await readFile(file).catch(() => null)

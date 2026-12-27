@@ -1,6 +1,6 @@
 /** Every transition of the contract, drawn from two full frames: the clip going out and the clip coming in. */
 import type { Transition } from '../doc'
-import { ease, lerp } from './anim'
+import { clamp, ease, lerp } from './anim'
 import type { Scratch, Sources } from './sources'
 import { supportsFilter } from './look'
 
@@ -10,26 +10,36 @@ const noise = (a: number, b: number) => {
   return value - Math.floor(value)
 }
 
-/** A soft version of a frame, by drawing it very small and back up again. */
-function soft(ctx: CanvasRenderingContext2D, sources: Sources, frame: Scratch, amount: number, W: number, H: number) {
-  if (amount <= 0.01) {
-    ctx.drawImage(frame.canvas, 0, 0, W, H)
-    return
+/** The frame out of focus, `amount` from 0 (sharp) to 1, drawn over `ctx` with `alpha`. */
+function soft(ctx: CanvasRenderingContext2D, sources: Sources, frame: Scratch, amount: number, alpha: number, W: number, H: number) {
+  ctx.globalAlpha = alpha
+  ctx.drawImage(frame.canvas, 0, 0, W, H)
+  if (amount <= 0.01) return
+  // Blurred at a quarter of the size, where it costs little, and then only enlarged: no blocks.
+  const small = sources.scratch('transition:small', Math.ceil(W / 4), Math.ceil(H / 4))
+  const blurred = sources.scratch('transition:soft', small.width, small.height)
+  small.ctx.drawImage(frame.canvas, 0, 0, small.width, small.height)
+  const radius = amount * small.width * 0.03
+  // Drawn past its edges, so the blur brings no see-through border in.
+  const past = radius * 2
+  const out = blurred.ctx
+  out.save()
+  out.clearRect(0, 0, blurred.width, blurred.height)
+  if (supportsFilter(out)) {
+    out.filter = `blur(${radius.toFixed(2)}px)`
+    out.drawImage(small.canvas, -past, -past, blurred.width + past * 2, blurred.height + past * 2)
+  } else {
+    // A browser without filters: the average of copies set around the picture.
+    const rings = [[0, 0], ...[0.6, 1.4].flatMap((far) => Array.from({ length: 8 }, (_, i) => [far * Math.cos((i * Math.PI) / 4), far * Math.sin((i * Math.PI) / 4)]))]
+    rings.forEach(([x, y], i) => {
+      out.globalAlpha = 1 / (i + 1)
+      out.drawImage(small.canvas, x * radius - past, y * radius - past, blurred.width + past * 2, blurred.height + past * 2)
+    })
   }
-  const shrink = 1 + amount * 15
-  const mid = sources.scratch('transition:mid', W / 4, H / 4)
-  mid.ctx.drawImage(frame.canvas, 0, 0, mid.width, mid.height)
-  const w = Math.max(8, Math.round(W / 4 / Math.max(1, shrink / 2)))
-  const h = Math.max(8, Math.round(H / 4 / Math.max(1, shrink / 2)))
-  const small = sources.scratch('transition:small', Math.ceil(W / 8), Math.ceil(H / 8))
-  const sw = Math.min(small.width, w)
-  const sh = Math.min(small.height, h)
-  small.ctx.save()
-  if (supportsFilter(small.ctx)) small.ctx.filter = `blur(${(amount * 1.6).toFixed(2)}px)`
-  small.ctx.clearRect(0, 0, small.width, small.height)
-  small.ctx.drawImage(mid.canvas, 0, 0, sw, sh)
-  small.ctx.restore()
-  ctx.drawImage(small.canvas, 0, 0, sw, sh, 0, 0, W, H)
+  out.restore()
+  // Fades in over the sharp frame at first, so the step down in size never shows as a jump.
+  ctx.globalAlpha = alpha * Math.min(1, amount * 5)
+  ctx.drawImage(blurred.canvas, 0, 0, W, H)
 }
 
 export function drawTransition(
@@ -105,7 +115,10 @@ export function drawTransition(
       break
     case 'blur': {
       const amount = 1 - Math.abs(progress * 2 - 1)
-      soft(ctx, sources, progress < 0.5 ? from : to, amount, W, H)
+      // One picture hands over to the other while both are furthest out of focus.
+      const over = clamp((progress - 0.35) / 0.3, 0, 1)
+      if (over < 1) soft(ctx, sources, from, amount, 1, W, H)
+      if (over > 0) soft(ctx, sources, to, amount, over, W, H)
       break
     }
     case 'glitch': {

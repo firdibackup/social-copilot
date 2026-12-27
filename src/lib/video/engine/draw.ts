@@ -9,7 +9,8 @@ import { motionSpanOf } from './edit'
 import { layered } from './layout'
 import { hasLook, lookFilter, paintLook, supportsFilter } from './look'
 import { resolveSources, type DrawSources, type Picture, type Sources } from './sources'
-import { baselineIn, faceOf, layoutBlock, paintLine, roundedRect, applyFace } from './text'
+import { directed, graphemes } from './scripts'
+import { baselineIn, faceOf, layoutBlock, paintLine, roundedRect, applyFace, textWidth } from './text'
 import { activeClips, clipSpans, isVisible, sourceTimeMs, type ClipSpan } from './time'
 import { drawTransition } from './transitions'
 
@@ -248,18 +249,18 @@ function drawOverlay(ctx: CanvasRenderingContext2D, item: Overlay, atMs: number,
 function drawText(ctx: CanvasRenderingContext2D, item: TextItem, atMs: number, sources: Sources, W: number, H: number) {
   if (!item.text.trim()) return
   const localMs = atMs - item.startMs
-  const state = itemState(item, localMs, Array.from(item.text).length)
+  const state = itemState(item, localMs, graphemes(item.text).length)
   if (state.opacity <= 0 || state.scale <= 0) return
   const { style } = item
   const unit = textUnit(W, H)
   const size = style.size * unit
-  const face = faceOf(style, size, sources)
+  const face = faceOf(style, size, sources, item.text)
   const block = layoutBlock(ctx, face, style, item.text, item.width * W)
   const stroke = style.stroke ? style.stroke.width * unit : 0
   const pad = Math.ceil(size * 0.7 + stroke)
   // Drawn large enough for its biggest keyframe, so a zoomed title stays sharp.
   const res = clamp(Math.max(item.transform.scale, ...item.keyframes.map((frame) => frame.scale ?? 1)), 1, 2)
-  const total = block.lines.reduce((sum, line) => sum + Array.from(line.text).length, 0)
+  const total = block.lines.reduce((sum, line) => sum + graphemes(line.text).length, 0)
   const shown = state.reveal >= 1 ? total : Math.floor(state.reveal * total)
   const scratch = sources.scratch(`text:${item.id}`, (block.width + pad * 2) * res, (block.height + pad * 2) * res)
   const tag = JSON.stringify([item.text, item.width, style, face.font, W, H, shown, res, sources.epoch])
@@ -283,11 +284,14 @@ function drawText(ctx: CanvasRenderingContext2D, item: TextItem, atMs: number, s
     applyFace(s, face)
     let left = shown
     block.lines.forEach((line, i) => {
-      const chars = Array.from(line.text)
+      const chars = graphemes(line.text)
       const part = chars.slice(0, Math.max(0, left)).join('')
       left -= chars.length
       if (!part) return
-      paintLine(s, face, part, line.x, baselineIn(i * block.lineHeightPx, block.lineHeightPx, size), {
+      const shownPart = directed(part, line.rtl)
+      // A line typed from right to left grows leftwards from its right edge.
+      const x = line.rtl && part !== line.text ? line.x + line.width - textWidth(s, face, shownPart) : line.x
+      paintLine(s, face, shownPart, x, baselineIn(i * block.lineHeightPx, block.lineHeightPx, size), {
         color: style.color,
         stroke,
         strokeColor: style.stroke?.color ?? '#000000',
