@@ -152,6 +152,16 @@ describe('the shade follows the picture', () => {
     }
   }, 60_000)
 
+  it('keeps the shade between two shades while one title hands over to the next', () => {
+    const captions = { ...doc().captions, on: true, y: 0.75, words: [{ text: 'halo', startMs: 0, endMs: 6000 }], style: { ...textStyle, box: softBox() } }
+    const place = (id: string, y: number, startMs: number) => title(softBox(), { id, startMs, durationMs: 3000, transform: { ...transform, y } })
+    // The old title stands a little lower than the new one, so it is the nearer to the subtitles while it goes.
+    const project = doc({ clips: [photo('white', { durationMs: 6000 })], texts: [place('one', 0.3, 0), place('two', 0.27, 3000)], captions })
+    const between = strengths(project, 0.52, 2000, 4500)
+    expect(Math.min(...between)).toBeGreaterThan(0.2)
+    expect(Math.max(...steps(between))).toBeLessThan(0.05)
+  }, 60_000)
+
   it('stays to the end after the last subtitle', () => {
     const captions = { ...doc().captions, on: true, words: [{ text: 'halo', startMs: 800, endMs: 1400 }], style: { ...textStyle, box: softBox(0.7) } }
     const project = doc({ clips: [photo('white', { durationMs: 4000 })], captions })
