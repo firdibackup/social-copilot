@@ -90,9 +90,10 @@ function ClipFields({ clip }: { clip: Clip }) {
   const set = (change: Partial<Clip>, tag: string) => edit((now) => ({ ...now, clips: now.clips.map((item) => item.id === clip.id ? { ...item, ...change } : item) }), `${clip.id}:${tag}`)
   const once = (change: Partial<Clip>) => { endGesture(); set(change, gestureTag('set')) }
   const { media, look } = clip
-  const shownCredit = !!clip.credit && doc.texts.some((item) => item.text === clip.credit)
+  const span = clipSpans(doc).find((one) => one.clip.id === clip.id)!
+  // The same maker's credit under another clip is not this one's.
+  const shownCredit = !!clip.credit && doc.texts.some((item) => item.text === clip.credit && item.startMs < span.endMs - 500 && item.startMs + item.durationMs > span.startMs + 500)
   const showCredit = () => {
-    const span = clipSpans(doc).find((one) => one.clip.id === clip.id)!
     const item = newCredit(clip.credit.slice(0, DOC_LIMITS.text), span.startMs, clip.durationMs)
     edit((now) => ({ ...now, texts: [...now.texts, item] }))
     say(t('kanvas.panel.creditShown'))
