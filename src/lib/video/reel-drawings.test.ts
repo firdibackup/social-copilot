@@ -1,0 +1,49 @@
+import { describe, expect, it } from 'vitest'
+import { framing, parseReelReview, readDrawings, reviewFaults, sameThing, type Drawings } from './reel-drawings'
+
+const plan = (kind: string, subject = kind) => ({ kind, subject })
+const answer = (...adegan: object[]) => JSON.stringify({ adegan })
+
+describe('the drawings of a reel', () => {
+  it('knows the same thing under another name, and not every shared word is the same thing', () => {
+    expect(sameThing(plan('ship', 'white passenger ship'), plan('ferry', 'Pelni ferry'))).toBe(true)
+    expect(sameThing(plan('calendars', 'desk calendar'), plan('planner'))).toBe(true)
+    expect(sameThing(plan('object', 'large ferry at the dock'), plan('ship'))).toBe(true)
+    expect(sameThing(plan('ticket', 'ship ticket on a suitcase'), plan('ship'))).toBe(false)
+    expect(sameThing(plan('ticket', 'ship ticket on a suitcase'), plan('suitcase'))).toBe(false)
+    expect(sameThing(plan('sack', 'sack of coffee beans'), plan('cup', 'cup of coffee'))).toBe(false)
+  })
+
+  it('refuses a second ship, a view from abroad and an empty idea, each with a reason to act on', () => {
+    const made: Drawings = new Map([[0, { subject: 'ship at sea', kind: 'ship', picture: 'x', distance: 'wide', angle: 'eye' }]])
+    const { plans, issues } = readDrawings(answer(
+      { no: 2, subject: 'white ferry', kind: 'ferry', picture: 'A ferry.' },
+      { no: 3, subject: 'desk calendar', kind: 'calendar', picture: 'A calendar with Mount Fuji.' },
+      { no: 4, subject: 'paper ticket', kind: 'ticket', picture: 'A blank ticket.', distance: 'wide', angle: 'eye' },
+    ), [1, 2, 3, 4], made, 'Penumpang Pelni naik')
+    expect([...plans.keys()]).toEqual([3])
+    expect(issues).toEqual([
+      'Adegan 2: "white ferry" sama bendanya dengan "ship at sea" di adegan 1. Pilih benda lain.',
+      'Adegan 3: Mount Fuji bukan dari tempat berita ini.', 'Adegan 5: belum ada.',
+    ])
+    expect(readDrawings(answer({ no: 1, subject: 'mountain', kind: 'mountain', picture: 'Mount Fuji.' }), [0], new Map(), 'Wisata Mount Fuji ditutup').issues).toEqual([])
+  })
+
+  it('gives no two drawings the same distance and angle, and neighbours another distance', () => {
+    const made: Drawings = new Map()
+    for (let scene = 0; scene < 9; scene++) made.set(scene, { subject: '', kind: '', picture: '', ...framing(scene, { distance: 'close', angle: 'top' }, made) })
+    const all = [...made.values()]
+    expect(all[0]).toMatchObject({ distance: 'close', angle: 'top' })
+    expect(new Set(all.map(({ distance, angle }) => `${distance} ${angle}`)).size).toBe(9)
+    expect(all.some(({ distance }, scene) => scene > 0 && all[scene - 1].distance === distance)).toBe(false)
+  })
+
+  it('takes out what is off its sentence, flawed or a repeat: a drawing before a photo, never the story\'s own photo', () => {
+    const shots = (['news', 'ai', 'ai', 'found', 'found', 'ai'] as const).map((by, scene) => ({ scene, by, assetId: scene === 5 ? 'a2' : `a${scene}` }))
+    const reviews = parseReelReview(JSON.stringify({ gambar: [
+      { no: 1, cocok: 3, sama: [2] }, { no: 2, cocok: 9, sama: [1, 3] }, { no: 3, cocok: 8, sama: [6] },
+      { no: 4, isi: 'roti', cocok: 5 }, { no: 5, cocok: 9, cacat: 'tangan lepas' }, { no: 6, cocok: 8, sama: [3, 99] },
+    ] }), 6)
+    expect([...reviewFaults(reviews, shots)]).toEqual([[3, 'cocok 5: roti'], [4, 'cacat: tangan lepas'], [1, 'sama dengan gambar adegan 1']])
+  })
+})

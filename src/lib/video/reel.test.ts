@@ -119,7 +119,7 @@ describe('reel pictures', () => {
       adegan: [[{ no: 1, cocok: 7, umum: true }, { no: 3, cocok: 9 }, { no: 3, cocok: 8 }], [{ no: 2, cocok: 10 }, { no: 4, cocok: 6 }, { no: 99, cocok: 9 }], 'x', [{ no: 1, cocok: 8 }, null, 5]],
     }
     const picks = parseReelPicks(JSON.stringify(answer), 5, 8)
-    expect(picks.scenes).toEqual([[{ index: 2, general: false, shows: [] }, { index: 0, general: true, shows: [] }], [], [], [{ index: 0, general: false, shows: [] }], []])
+    expect(picks.scenes).toEqual([[{ index: 2, fit: 9, general: false, shows: [] }, { index: 0, fit: 7, general: true, shows: [] }], [], [], [{ index: 0, fit: 8, general: false, shows: [] }], []])
     expect(picks.rejected).toEqual(new Set([1]))
     expect(parseReelPicks('{"adegan": []}', 1, 8).scenes).toEqual([[]])
     expect(() => parseReelPicks('tidak tahu', 2, 8)).toThrow()
