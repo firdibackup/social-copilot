@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl'
 import { useId, useState, type ReactNode } from 'react'
 import { FontPicker } from '@/components/font-picker'
 import type { Look, TextStyle } from '@/lib/video/doc'
+import { boxShown, switchBox } from '@/lib/video/engine/soft'
 import { Color, cx, FOCUS, percent, Slider, Switch } from './controls'
 
 /** One drag, one typed line or one colour pick is one undo step: the number moves on when it ends. */
@@ -89,8 +90,8 @@ export function Decor({ style, change, open }: { style: TextStyle; change: Chang
         </>
       )}
       <Switch label={t('inspector.shadow')} on={style.shadow} onChange={(shadow) => once({ shadow })} />
-      <Switch label={t('inspector.box')} on={box !== null} onChange={(on) => once({ box: on ? { color: '#171827', opacity: 0.8, radius: 0.014 } : null })} />
-      {box && (
+      <Switch label={t('inspector.box')} on={boxShown(box)} onChange={(on) => once({ box: switchBox(box, on) })} />
+      {box && boxShown(box) && (
         <>
           <Ink label={t('kanvas.panel.boxColor')} value={box.color} tag="boxColor" onChange={(color, tag) => change({ box: { ...box, color } }, tag)} />
           <Dial label={t('kanvas.panel.boxOpacity')} min={0.1} max={1} step={0.05} value={box.opacity} show={percent(box.opacity)} tag="boxOpacity" onChange={(opacity, tag) => change({ box: { ...box, opacity } }, tag)} />

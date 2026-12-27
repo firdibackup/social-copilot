@@ -7,6 +7,7 @@ import { isCreditOf, newCredit } from '@/lib/video/defaults'
 import { VIDEO_MAX_MS, VIDEO_SIZES, type AudioItem, type Clip, type Overlay, type TextItem, type TextStyle, type VideoRatio } from '@/lib/video/doc'
 import { CAPTIONS_ID } from '@/lib/video/engine/boxes'
 import { MAX_SPEED, MIN_ITEM_MS, MIN_SPEED, moveItem, setSpeed, trim } from '@/lib/video/engine/edit'
+import { boxShown } from '@/lib/video/engine/soft'
 import { VOICES } from '@/lib/video/options'
 import { clipSpans, docDurationMs, pictureSpan } from '@/lib/video/timeline'
 import { DOC_LIMITS, MOTIONS } from '@/lib/video/validate'
@@ -191,7 +192,7 @@ function TextFields({ item }: { item: TextItem }) {
       </div>
       {overSubtitles(doc, item) && <p role="status" className="mx-4 mt-3 rounded-lg bg-amber-50 px-2.5 py-2 text-xs leading-relaxed text-amber-900">{t('kanvas.panel.onSubtitles')}</p>}
       <Letters style={item.style} change={style} />
-      <Decor style={item.style} change={style} open={!!(item.style.box || item.style.stroke)} />
+      <Decor style={item.style} change={style} open={boxShown(item.style.box) || !!item.style.stroke} />
       <Place item={item}>
         <Dial label={t('kanvas.panel.boxWidth')} min={0.1} max={1} step={0.01} value={item.width} show={percent(item.width)} tag="width" onChange={(width, tag) => edit((now) => changeMoving(pinnedDoc(now, [item.id]), item.id, (one) => ({ ...one, width })), `${item.id}:${tag}`)} />
       </Place>
