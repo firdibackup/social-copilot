@@ -2,6 +2,7 @@ import {
   textUnit, VIDEO_DOC_VERSION, VIDEO_SIZES,
   type AudioItem, type Captions, type Clip, type Look, type Media, type Overlay, type TextItem, type TextStyle, type VideoDoc, type VideoRatio,
 } from './doc'
+import { softBox } from './engine/soft'
 
 /** What a new item starts as, for the editor and for a reel made by AI. */
 
@@ -54,10 +55,12 @@ export function shortCredit(credit: string): string {
 export const isCreditOf = (text: string, credit: string) => credit !== '' && (text === credit || text === shortCredit(credit))
 
 export const CREDIT_Y = 0.15
+/** Nearly the whole width, to stay on one line. */
+const CREDIT_WIDTH = 0.9
 /** Who made a photo or film, small in the corner Instagram leaves free. The licence asks for it, so it must stay readable. */
 export const newCredit = (credit: string, startMs: number, durationMs: number): TextItem => newText(shortCredit(credit), startMs, durationMs, {
-  transform: { x: 0.5, y: CREDIT_Y, scale: 1, rotation: 0, opacity: 1 }, enter: 'none', width: 0.86,
-  style: { ...TEXT_STYLE, size: 0.032, weight: 600, shadow: false, box: { color: '#171827', opacity: 0.6, radius: 0.01 }, lineHeight: 1.35 },
+  transform: { x: 0.5, y: CREDIT_Y, scale: 1, rotation: 0, opacity: 1 }, enter: 'none', width: CREDIT_WIDTH,
+  style: { ...TEXT_STYLE, size: 0.032, weight: 600, shadow: false, box: softBox(), lineHeight: 1.35 },
 })
 
 export const newOverlay = (media: Media, startMs: number, durationMs = PHOTO_MS, extra: Partial<Overlay> = {}): Overlay => ({

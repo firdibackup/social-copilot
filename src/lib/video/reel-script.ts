@@ -35,6 +35,17 @@ const GRIEF = /\b(banjir|gempa|longsor|tsunami|bencana|meninggal|tewas|kecelakaa
 const CRIME = /\b([pm]enipu(?:an)?|(?:di|ter)?tipu(?:an)?|(?:pen|men|di)?curi(?:an)?|maling|(?:pe)?rampok(?:an)?|begal|jambret|pemerasan|pemalsuan|palsu|gadungan|penggelapan|judol|judi|narkoba|korupsi|suap|pungli|tersangka|terdakwa|kriminal|kejahatan|skandal|bodong|scam(?:s|mers?)?|fraud|theft|thie(?:f|ves)|fake|scandal|corruption)\b/i
 const SENSITIVE = /\b(banjir|gempa|longsor|tsunami|bencana|meninggal|tewas|korban|kecelakaan|kebakaran|pembunuhan|korupsi|tersangka|demo|kerusuhan|bunuh diri|pemerkosaan|terorisme|sara|pemilu|pilkada|duka|wafat|jenazah)\b/i
 
+/** What the news doesn't tell. Worth a sentence, but in the middle: as its last words it leaves the viewer with nothing. */
+const UNKNOWN = /\b(?:(?:belum|tidak|tak)\s+(?:\p{L}+\s+)?(?:(?:disebut|menyebut|dirinci|merinci)(?:kan)?|dijelaskan|menjelaskan|diumumkan|mengumumkan|diketahui|ada (?:keterangan|kabar|informasi|kepastian))|belum (?:jelas|pasti)|(?:hasn't|has not|haven't|have not|doesn't|does not|didn't|did not|yet to)\s+(?:\p{L}+\s+)?(?:say|said|name|named|mention\p{L}*|disclose\p{L}*|give|given|reveal\p{L}*|confirm\p{L}*|specif\p{L}*)|unclear|unknown|undisclosed|not (?:yet )?(?:been )?(?:known|disclosed|mentioned|specified|announced))(?!\p{L})/iu
+const SOURCE = /^(?:sumber|source)\s*:/i
+/** A closing sentence that gives the viewer something: a question, something to do, or what it comes down to. */
+const CLOSES = /\?|(?<!\p{L})(?:simpan|cek|coba|pastikan|catat|bandingkan|siapkan|tunggu|pantau|tulis|ceritakan|bagikan|hindari|lihat|jaga|hubungi|waspadai?|kenali|gunakan|cocokkan|periksa|manfaatkan|tanyakan|pilih|ikuti|baca|ingat|kunjungi|jangan|tandai|kirim|ajak|hitung|sisihkan|pelajari|save|check|try|make sure|compare|wait|watch|tell|share|avoid|look|keep|call|choose|follow|read|remember|visit|don't|plan|learn)(?!\p{L})|^(?:nah, )?(?:jadi|intinya|artinya|singkatnya|kesimpulannya|so|in short|bottom line|that means)(?!\p{L})/iu
+/** For a script that still doesn't close after its last try. Neither says anything about the news. */
+const CLOSING = {
+  id: { ask: 'Menurutmu bagaimana?', calm: 'Tunggu keterangan resmi sebelum membagikan kabar ini.' },
+  en: { ask: 'What do you think?', calm: 'Wait for official word before you share this.' },
+}
+
 const flat = (value: unknown, max: number) => typeof value === 'string' ? clip(value.replace(/\s+/g, ' ').trim(), max) : ''
 const wordsIn = (text: string) => text.split(/\s+/).filter(Boolean).length
 const pick = <T extends string>(value: unknown, allowed: readonly T[], otherwise: T): T => allowed.find((one) => one === value) ?? otherwise
@@ -94,6 +105,7 @@ const inventedIn = ({ scenes, caption }: ReelScript, story: BoostStory) =>
 export function reelIssues(script: ReelScript, story: BoostStory, language: ContentLanguage): string[] {
   const { scenes, caption } = script
   const { scenes: count, seconds, words } = REEL_LIMITS
+  const last = scenes[scenes.length - 1]
   const invented = inventedIn(script, story)
   const spoken = scenes.map((scene) => spokenOf(scene.say))
   const lasts = (perSecond: number) => spoken.reduce((sum, line) => sum + line.length / perSecond + SPEED.gapSeconds, 0)
@@ -117,9 +129,26 @@ export function reelIssues(script: ReelScript, story: BoostStory, language: Cont
       ]
     }),
     ...(banned.length ? [`Kata terlarang: ${banned.join(', ')}.`] : []),
-    ...(!scenes[scenes.length - 1].voice.toLowerCase().includes(story.source.toLowerCase()) ? [`Adegan penutup harus menyebut nama media "${story.source}" di suara.`] : []),
+    ...(!scenes.some((scene) => scene.voice.toLowerCase().includes(story.source.toLowerCase())) ? [`Nama media "${story.source}" harus disebut sekali di suara, di adegan tengah, mis. "Menurut ${story.source}, ...".`] : []),
+    ...(isOpenEnd(last.voice) || isOpenEnd(last.onScreen) ? ['Adegan penutup berisi hal yang belum disebut di berita. Pindahkan ke adegan tengah.'] : []),
+    ...(sentencesOf(last.voice).some((sentence) => SOURCE.test(sentence)) ? ['Adegan penutup tidak membacakan "Sumber: ...", karena sudah tertulis di layar.'] : []),
+    ...(!closes(last.say) ? ['Adegan penutup harus berakhir dengan ajakan, pertanyaan, atau kesimpulan yang berguna bagi penonton.'] : []),
     ...(invented.length ? [`Angka ini tidak ada di berita, hapus atau tulis persis seperti di berita: ${invented.join(', ')}.`] : []),
   ]
+}
+
+const sentencesOf = (line: string) => line.split(/(?<=[.!?])\s+/).filter(Boolean)
+const closes = (say: string) => sentencesOf(shownOf(say).replaceAll('’', "'")).some((sentence) => CLOSES.test(sentence))
+const isOpenEnd = (text: string) => UNKNOWN.test(shownOf(text).replaceAll('’', "'"))
+
+/** The last scene without what the news doesn't tell and without the source, which the screen already names, and always with a close. */
+export function closeReel(script: ReelScript, language: ContentLanguage): ReelScript {
+  const last = script.scenes[script.scenes.length - 1]
+  const kept = sentencesOf(last.say).filter((sentence) => !isOpenEnd(sentence) && !SOURCE.test(sentence))
+  const line = CLOSING[language === 'en' ? 'en' : 'id'][script.sensitive ? 'calm' : 'ask']
+  const say = (closes(kept.join(' ')) ? kept : [...kept, line]).join(' ')
+  const onScreen = isOpenEnd(last.onScreen) ? '' : last.onScreen
+  return { ...script, scenes: [...script.scenes.slice(0, -1), { ...last, say, voice: shownOf(say), onScreen }] }
 }
 
 const TRIES = 3
@@ -147,5 +176,6 @@ export async function writeReelScript(story: BoostStory, brand: BrandContext | n
   }
   if (!best) throw new VideoError('script', issues.join(' '))
   if (best.issues.length) console.warn('[video] naskah dipakai dengan catatan:', best.issues)
-  return { ...best.script, scenes: best.script.scenes.map((scene) => ({ ...scene, say: repairSpoken(scene.say) })) }
+  const closed = closeReel(best.script, language)
+  return { ...closed, scenes: closed.scenes.map((scene) => ({ ...scene, say: repairSpoken(scene.say) })) }
 }

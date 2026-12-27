@@ -2,9 +2,9 @@ import { describe, expect, it, vi } from 'vitest'
 import type { BoostStory } from '../boost-script'
 import { writerCompletion } from '../content-ai'
 import { textHeight } from './defaults'
-import { behindWords, buildReelDoc, cardScenes, fillSpeed, nextFill, withoutSource, withoutTitle, type ReelPart, type ReelVisual } from './reel-doc'
+import { behindWords, buildReelDoc, cardScenes, fillSpeed, nextFill, withoutTitle, type ReelPart, type ReelVisual } from './reel-doc'
 import { reelSourceLabel } from './reel-prompt'
-import { parseReelAnswer, reelIssues, unknownNumbers, writeReelScript } from './reel-script'
+import { closeReel, parseReelAnswer, reelIssues, unknownNumbers, writeReelScript } from './reel-script'
 import { parseReelPicks, uprightPart } from './reel-visuals'
 import { clipSpans, docAssetIds, docDurationMs } from './timeline'
 import { parseVideoDoc } from './validate'
@@ -72,6 +72,25 @@ describe('reel script', () => {
     const about = (language: 'id' | 'en') => reelIssues(hyped, story, language).join(' ')
     expect(about('en')).toContain("you won't believe")
     expect(about('id')).not.toContain("you won't believe")
+  })
+
+  it('ends on something the viewer can use, never on what the news leaves out or on the source', async () => {
+    const script = parseReelAnswer(answer(), story, 'id')
+    const ending = (say: string, onScreen = '', sensitive = false) => ({ ...script, sensitive, scenes: [...script.scenes.slice(0, -1), { ...script.scenes[5], say, voice: say, onScreen }] })
+    const closing = (...given: Parameters<typeof ending>) => closeReel(ending(...given), 'id').scenes[5]
+    const about = (say: string) => reelIssues(ending(say), story, 'id').filter((issue) => issue.startsWith('Adegan penutup')).length
+    // The end of the QRIS reel of 27 December: nothing to take home, then the source read out without a subtitle.
+    expect(about('Beritanya belum menyebut jumlah korban. Sumber: Berita Uji.')).toBe(3)
+    expect(closing('Beritanya belum menyebut jumlah korban. Sumber: Berita Uji.', 'Jumlah korban belum disebut', true)).toMatchObject({ voice: 'Tunggu keterangan resmi sebelum membagikan kabar ini.', onScreen: '' })
+    expect(closing('Harganya naik. Sumber: Berita Uji.').voice).toBe('Harganya naik. Menurutmu bagaimana?')
+    expect(closing('Cek nama {QRIS|kris} sebelum bayar. Penyebabnya belum diketahui.', 'Cek dulu')).toMatchObject({ say: 'Cek nama {QRIS|kris} sebelum bayar.', voice: 'Cek nama QRIS sebelum bayar.', onScreen: 'Cek dulu' })
+    for (const good of ['Kedaimu ikut naik?', 'Jadi, modal kedai kecil ikut membesar.', 'Catat tanggalnya sebelum pesan.', 'Kalau namanya tidak cocok, jangan bayar.']) {
+      expect([about(good), closing(good).voice]).toEqual([0, good])
+    }
+    expect(closeReel(ending("The report hasn't said when prices drop."), 'en').scenes[5].voice).toBe('What do you think?')
+    // Kept to the end, whatever the model answers three times.
+    vi.mocked(writerCompletion).mockReset().mockResolvedValue(answer().replace('Kedaimu ikut naik?', 'Penyebabnya belum disebut.'))
+    expect((await writeReelScript(story, null, 'id', 'Ardi', signal)).scenes[5].voice).toBe('Menurut Berita Uji, kedai kecil mulai menaikkan harga. Menurutmu bagaimana?')
   })
 
   it('uses the best answer when only the style is off, and never reads out another number', async () => {
@@ -174,14 +193,10 @@ describe('reel document', () => {
   })
 
   it('names the source once on the last screen', () => {
-    const say = (text: string) => text.split(' ').map((word, i) => ({ text: word, startMs: i * 300, endMs: i * 300 + 300 }))
     const label = 'Sumber: detikInet · 26 Desember 2026'
-    expect(withoutSource(say('Simpan dulu. Sumber: detikInet.'), label).map((word) => word.text)).toEqual(['Simpan', 'dulu.'])
-    expect(withoutSource(say('Sumber: detikInet. Kamu setuju?'), label).map((word) => word.text)).toEqual(['Kamu', 'setuju?'])
-    expect(withoutSource(say('Airnya dari sumber alami.'), label)).toHaveLength(4)
     const last = part(1, 4000)
-    const end = buildReelDoc([part(2, 3000), { ...last, voice: { ...last.voice, words: say('Simpan dulu. Sumber: detikInet.') }, scene: { ...last.scene, onScreen: 'Sumber: detikInet' } }], { voiceName: 'Ardi', ratePct: 0, calm: false, source: label })
-    expect([...end.texts.map((item) => item.text), end.captions.words.map((word) => word.text).join(' ')].filter((text) => text.includes('Sumber'))).toEqual([label])
+    const end = buildReelDoc([part(2, 3000), { ...last, scene: { ...last.scene, onScreen: 'Sumber: detikInet' } }], { voiceName: 'Ardi', ratePct: 0, calm: false, source: label })
+    expect(end.texts.map((item) => item.text).filter((text) => text.includes('Sumber'))).toEqual([label])
   })
 
   it('slows a short film down to half speed at most, and brings a sensitive story\'s words in quietly', () => {

@@ -45,8 +45,6 @@ const MUSIC_FADE_OUT_MS = 1500
 /** Titles hang from this height, clear of the credit above them however many lines they take. */
 const TITLE_TOP = 0.2
 const LABEL_GAP = 0.035
-/** A credit gets nearly the whole width, to stay on one line. */
-const CREDIT_WIDTH = 0.9
 
 /** The words of a card's voice without the part with the number that already stands there in big letters. */
 export function withoutTitle(words: readonly CaptionWord[], title: string): CaptionWord[] {
@@ -61,15 +59,6 @@ export function withoutTitle(words: readonly CaptionWord[], title: string): Capt
     }
   }
   return words.filter((_, index) => index < run.from || index >= run.from + run.length)
-}
-
-/** The spoken "Sumber: <media>" left out of the subtitles: the last scene has it on a label already. */
-export function withoutSource(words: readonly CaptionWord[], label: string): CaptionWord[] {
-  const media = bare(label.split(/:\s*/)[1]?.split(' ')[0] ?? '')
-  const from = words.findLastIndex((word, index) => /^(sumber|source)/.test(bare(word.text)) && media !== '' && bare(words[index + 1]?.text ?? '') === media)
-  if (from < 0) return [...words]
-  const end = words.findIndex((word, index) => index > from && /[.!?]$/.test(word.text))
-  return words.filter((_, index) => index < from || (end >= 0 && index > end))
 }
 
 /** How long each scene is on screen. */
@@ -189,8 +178,7 @@ export function buildReelDoc(parts: readonly ReelPart[], options: {
     audio.push(newAudio('voice', part.voice.assetId, at, part.voice.durationMs, {
       voice: { name: options.voiceName, text: scene.voice, ...(scene.say === scene.voice ? {} : { say: scene.say }), ratePct: options.ratePct, clipId: clips[first].id },
     }))
-    const said = isLast && options.source ? withoutSource(part.voice.words, options.source) : part.voice.words
-    words.push(...(card ? withoutTitle(said, title) : said).map((word) => ({ ...word, startMs: word.startMs + at, endMs: word.endMs + at })))
+    words.push(...(card ? withoutTitle(part.voice.words, title) : part.voice.words).map((word) => ({ ...word, startMs: word.startMs + at, endMs: word.endMs + at })))
     // On a card the words are the picture: bigger, and in the middle.
     if (title) {
       const item = newText(title, at, span, {
@@ -215,8 +203,7 @@ export function buildReelDoc(parts: readonly ReelPart[], options: {
   const shown = clipSpans({ clips })
   for (const [index, credit] of credits) {
     const picture = pictureSpan(shown, index)
-    const item = newCredit(credit, picture.startMs, picture.endMs - picture.startMs)
-    texts.push({ ...item, width: CREDIT_WIDTH, style: { ...item.style, box: softBox() } })
+    texts.push(newCredit(credit, picture.startMs, picture.endMs - picture.startMs))
   }
   // A track shorter than the reel starts again; it fades only at the reel's own start and end.
   const music = options.music
