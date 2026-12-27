@@ -39,6 +39,7 @@ GAYA BICARA
 - Kata kerja aktif dan kata sehari-hari. Hindari "merupakan", "menghadirkan", "hadir dengan", "tersedia di", "menjadi pilihan", "menawarkan", "adapun", "yakni".
   Kaku: "Toko X menghadirkan kue isi wijen dengan tekstur kenyal." Luwes: "Di toko X, kuenya kenyal, isinya wijen."
 - Adegan harus nyambung: tiap adegan menjawab atau meneruskan yang sebelumnya ("Soal harganya, ...", "Bedanya, ...", "Nah, ..."). Jangan memulai beberapa adegan dengan pola yang sama, dan jangan mengulang fakta yang sudah disebut. Atur irama: bergantian adegan pendek (4 sampai 7 kata) dan adegan sedang (8 sampai 15 kata); jangan semua sama panjang. Adegan 2 langsung menjawab hook di kalimat pertamanya, tanpa pembuka kosong ("Jadi," "Nah," saja). Kata sambung seperti "Soal harganya," cukup di paling banyak tiga adegan. Satu adegan paling banyak satu angka, kecuali adegan harga.
+- Dua adegan tidak boleh terdengar bertentangan. Sebut siapa atau apa yang dimaksud: sesudah "hampir tidak ada yang memakainya", tulis "Garam pengganti memakai kalium klorida", bukan "Banyak yang mengganti natrium klorida".
 - Benda atau istilah yang belum tentu dikenal dijelaskan sekali dengan kata biasa, hanya bila penjelasannya ada di berita.
 
 DAFTAR (berita berisi beberapa tempat, toko, barang, atau tips)
