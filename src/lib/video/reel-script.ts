@@ -101,6 +101,13 @@ export function parseReelAnswer(content: string, story: BoostStory, language: Co
 const inventedIn = ({ scenes, caption }: ReelScript, story: BoostStory) =>
   unknownNumbers([...scenes.flatMap((scene) => [scene.voice, scene.onScreen]), caption.replaceAll(story.url, '')].join(' '), story)
 
+const titleOf = (onScreen: string) => onScreen.toLowerCase().replace(/[^\p{L}\p{N}%]+/gu, ' ').trim()
+/** Which scenes repeat the title of one before them. */
+const twinTitles = (scenes: readonly ReelScene[]) => {
+  const titles = scenes.map((scene) => titleOf(scene.onScreen))
+  return titles.map((title, index) => title !== '' && titles.indexOf(title) < index)
+}
+
 /** What is wrong with a script, in words the model can act on. */
 export function reelIssues(script: ReelScript, story: BoostStory, language: ContentLanguage): string[] {
   const { scenes, caption } = script
@@ -108,6 +115,7 @@ export function reelIssues(script: ReelScript, story: BoostStory, language: Cont
   const last = scenes[scenes.length - 1]
   const invented = inventedIn(script, story)
   const spoken = scenes.map((scene) => spokenOf(scene.say))
+  const twins = twinTitles(scenes)
   const lasts = (perSecond: number) => spoken.reduce((sum, line) => sum + line.length / perSecond + SPEED.gapSeconds, 0)
   const seen = [...scenes.flatMap((scene) => [scene.voice, scene.onScreen]), caption.replace(/https?:\S+|#\S+/g, ' ')].join(' ').toLowerCase().replaceAll('’', "'")
   const banned = (language === 'en' ? [...BANNED, ...BANNED_ENGLISH] : BANNED).filter((word) => new RegExp(`(?<!\\p{L})${word}(?!\\p{L})`, 'u').test(seen))
@@ -123,6 +131,7 @@ export function reelIssues(script: ReelScript, story: BoostStory, language: Cont
         ...(said < words.min || said > words.max ? [`Adegan ${index + 1}: ${said} kata tampil, harus ${words.min} sampai ${words.max}.`] : []),
         ...(spoken[index].length > REEL_LIMITS.spoken ? [`Adegan ${index + 1}: ucapan ${spoken[index].length} huruf, paling banyak ${REEL_LIMITS.spoken}.`] : []),
         ...(wordsIn(scene.onScreen) > REEL_LIMITS.screenWords || scene.onScreen.length > REEL_LIMITS.screen ? [`Adegan ${index + 1}: teks_layar terlalu panjang, paling banyak ${REEL_LIMITS.screenWords} kata dan ${REEL_LIMITS.screen} huruf.`] : []),
+        ...(twins[index] ? [`Adegan ${index + 1}: teks_layar "${scene.onScreen}" sudah dipakai adegan sebelumnya. Tulis hal lain dari kalimat adegan itu, atau kosongkan.`] : []),
         ...(language !== 'en' && /\d/.test(spoken[index]) ? [`Adegan ${index + 1}: ada angka yang belum ditulis {tampil|ucap}.`] : []),
         ...(wrong.length ? [`Adegan ${index + 1}: bacaan ini tidak sama dengan angkanya: ${wrong.join(', ')}.`] : []),
         ...(/["“”]/.test(scene.voice) ? [`Adegan ${index + 1}: tanpa tanda kutip di suara.`] : []),
@@ -177,5 +186,6 @@ export async function writeReelScript(story: BoostStory, brand: BrandContext | n
   if (!best) throw new VideoError('script', issues.join(' '))
   if (best.issues.length) console.warn('[video] naskah dipakai dengan catatan:', best.issues)
   const closed = closeReel(best.script, language)
-  return { ...closed, scenes: closed.scenes.map((scene) => ({ ...scene, say: repairSpoken(scene.say) })) }
+  const twins = twinTitles(closed.scenes)
+  return { ...closed, scenes: closed.scenes.map((scene, index) => ({ ...scene, say: repairSpoken(scene.say), onScreen: twins[index] ? '' : scene.onScreen })) }
 }

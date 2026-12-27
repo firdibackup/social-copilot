@@ -21,7 +21,7 @@ const answer = (extra = '') => JSON.stringify({
   sensitif: false, caption: 'Kopi makin mahal.',
   adegan: Array.from({ length: 6 }, (_, index) => ({
     suara: [`Harga kopi naik ${extra}, modal ikut membesar`.replace(' ,', ','), line, line, line, line, 'Menurut Berita Uji, kedai kecil mulai menaikkan harga. Kedaimu ikut naik?'][index],
-    teks_layar: index ? 'Modal naik' : 'KOPI MAKIN MAHAL', gerak: 'panLeft', transisi: ['fade', 'zoom', 'glitch', 'spin', 'melayang', 'slideUp'][index],
+    teks_layar: ['KOPI MAKIN MAHAL', 'Modal naik', 'Biji kopi', 'Kedai kecil', 'Harga baru', 'Naik di kedai'][index], gerak: 'panLeft', transisi: ['fade', 'zoom', 'glitch', 'spin', 'melayang', 'slideUp'][index],
     visual: { jenis: index === 4 ? 'gambar_ai' : 'commons_foto', kata_kunci: ['coffee beans', 'coffee beans', 'cafe'], adegan_ai: 'kedai kopi' },
   })),
 })
@@ -91,6 +91,15 @@ describe('reel script', () => {
     // Kept to the end, whatever the model answers three times.
     vi.mocked(writerCompletion).mockReset().mockResolvedValue(answer().replace('Kedaimu ikut naik?', 'Penyebabnya belum disebut.'))
     expect((await writeReelScript(story, null, 'id', 'Ardi', signal)).scenes[5].voice).toBe('Menurut Berita Uji, kedai kecil mulai menaikkan harga. Menurutmu bagaimana?')
+  })
+
+  it('never puts the same title on two scenes, whatever the model answers', async () => {
+    const twins = answer().replace('Harga baru', '12,5%').replace('Kedai kecil', '12,5%!')
+    expect(reelIssues(parseReelAnswer(twins, story, 'id'), story, 'id')).toEqual([expect.stringContaining('Adegan 5: teks_layar "12,5%" sudah dipakai')])
+    vi.mocked(writerCompletion).mockReset().mockResolvedValue(twins)
+    const { scenes } = await writeReelScript(story, null, 'id', 'Ardi', signal)
+    expect(writerCompletion).toHaveBeenCalledTimes(3)
+    expect(scenes.map((scene) => scene.onScreen)).toEqual(['Kopi makin mahal', 'Modal naik', 'Biji kopi', '12,5%!', '', 'Naik di kedai'])
   })
 
   it('uses the best answer when only the style is off, and never reads out another number', async () => {
