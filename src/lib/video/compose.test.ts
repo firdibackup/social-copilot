@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { creditLines, evenWords, followMusic, insertClip, insertMusic, insertOverlay, insertVoice, placeTranscript, playedPart, replaceFile, replaceVoice, rewriteLine, captionLines } from './compose'
 import { emptyDoc, newAudio, newClip, newText, shortCredit, textHeight } from './defaults'
+import { showClipAt } from './engine/arrange'
 import { redo, startHistory, step, undo } from './history'
 import type { VideoDoc } from './doc'
 import type { VideoMedia } from './options'
@@ -41,6 +42,21 @@ describe('adding files', () => {
     expect(parseVideoDoc(added.doc)).toEqual(added.doc)
     // Dropped on the timeline: at the nearest cut, so also in front of the first clip.
     expect([500, 1500, 9000].map((at) => insertClip(start, file(), at, true)!).map(({ doc, id: added }) => doc.clips.findIndex((clip) => clip.id === added))).toEqual([0, 1, 2])
+  })
+
+  it('keeps the order files were added in, also with a transition between them', () => {
+    let doc = { ...emptyDoc(), clips: [newClip({ kind: 'color', color: '#111111' }, 2000), newClip({ kind: 'color', color: '#222222' }, 2000)] }
+    const last = doc.clips[1].id
+    const ids: string[] = []
+    let at = 0
+    for (let round = 0; round < 3; round += 1) {
+      const added = insertClip(doc, file(), at)!
+      ids.push(added.id)
+      doc = { ...added.doc, clips: added.doc.clips.map((clip) => ({ ...clip, transition: { kind: 'fade' as const, durationMs: 500 } })) }
+      // What the editor does after adding: the playhead goes to the new clip.
+      at = showClipAt(doc, added.id, -1)!
+    }
+    expect(doc.clips.map((clip) => clip.id)).toEqual([doc.clips[0].id, ...ids, last])
   })
 
   it('refuses a clip when the video is full, and keeps an overlay in its own shape', () => {
@@ -140,7 +156,7 @@ it('undoes one drag as one step and forgets the redo after a new change', () => 
 })
 
 it('ready-made looks pass the check of the server', () => {
-  const doc = { ...emptyDoc(), texts: TEXT_PRESETS.map((preset) => newText(preset.sample, 0, 2000, { width: preset.width, style: preset.style, enter: preset.enter, exit: preset.exit })),
+  const doc = { ...emptyDoc(), texts: TEXT_PRESETS.map((preset) => newText(preset.sample.id, 0, 2000, { width: preset.width, style: preset.style, enter: preset.enter, exit: preset.exit })),
     clips: TRANSITION_PACKS.flatMap((pack) => pack.steps.map((transition) => newClip({ kind: 'color', color: '#111111' }, 2000, { transition }))) }
   expect(parseVideoDoc(doc)).toEqual(doc)
   for (const { look } of CAPTION_PRESETS) expect(parseVideoDoc({ ...doc, captions: { ...doc.captions, ...look } }).captions).toEqual({ ...doc.captions, ...look })

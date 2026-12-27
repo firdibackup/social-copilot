@@ -1,5 +1,6 @@
 'use client'
 
+import type { Locale } from '@/i18n/locale-config'
 import { frameAtOrAfter } from '@/lib/video/engine/arrange'
 import { AudioLines, Type } from 'lucide-react'
 import { useTranslations } from 'next-intl'
@@ -11,18 +12,17 @@ import type { CaptionWord, VideoDoc } from '@/lib/video/doc'
 import { CAPTIONS_ID } from '@/lib/video/engine/boxes'
 import { drawFrame } from '@/lib/video/engine/draw'
 import type { VideoErrorCode, VideoMedia } from '@/lib/video/options'
-import { CAPTION_PRESETS, type CaptionPreset } from '@/lib/video/presets'
+import { CAPTION_PRESETS, CAPTION_SAMPLE, inLanguage, type CaptionPreset } from '@/lib/video/presets'
 import { ALERT, clock, cx, FIELD, Group, SECONDARY, Switch } from './controls'
 import { useEditor } from './editor-context'
 import { TileButton, useClipAtPlayhead, useDocFonts, useTileSources } from './tiles'
 
 const SIZE = [264, 120] as const
 const LOOP_MS = 1800
-const WORDS = ['Kopi', 'susu', 'gula', 'aren']
 
-function sample(preset: CaptionPreset): VideoDoc {
+function sample(preset: CaptionPreset, locale: Locale): VideoDoc {
   const doc = emptyDoc('1:1')
-  const words = WORDS.map((text, i) => ({ text, startMs: i * 450, endMs: (i + 1) * 450 }))
+  const words = inLanguage(CAPTION_SAMPLE, locale).split(' ').map((text, i, all) => ({ text, startMs: Math.round(i * LOOP_MS / all.length), endMs: Math.round((i + 1) * LOOP_MS / all.length) }))
   const { look } = preset
   return { ...doc, background: '#27272a', captions: { ...doc.captions, ...look, on: true, words, y: 0.5, style: { ...look.style, size: Math.min(0.14, look.style.size * 1.55) } } }
 }
@@ -41,7 +41,7 @@ export function CaptionsPanel() {
   const { doc, edit, seek, select, openPanel, locale } = useEditor()
   const t = useTranslations('video')
   const { captions } = doc
-  const docs = useMemo(() => CAPTION_PRESETS.map(sample), [])
+  const docs = useMemo(() => CAPTION_PRESETS.map((preset) => sample(preset, locale)), [locale])
   const fonts = useDocFonts(docs)
   const sources = useTileSources({}, [], fonts)
   const lines = captionLines(doc)
@@ -51,7 +51,7 @@ export function CaptionsPanel() {
         <Switch label={t('captionPanel.on')} on={captions.on} onChange={(on) => edit((now) => ({ ...now, captions: { ...now.captions, on } }))} />
         <div className="grid grid-cols-2 gap-2">
           {CAPTION_PRESETS.map((preset, index) => (
-            <TileButton key={preset.id} size={SIZE} rest={700} loop={LOOP_MS} label={locale === 'en' ? preset.en : preset.name} title={preset.hint} aria-pressed={captions.preset === preset.id}
+            <TileButton key={preset.id} size={SIZE} rest={700} loop={LOOP_MS} label={inLanguage(preset.name, locale)} title={inLanguage(preset.hint, locale)} aria-pressed={captions.preset === preset.id}
               draw={(ctx, ms) => drawFrame(ctx, docs[index], ms, sources)} onClick={() => edit((now) => ({ ...now, captions: { ...now.captions, ...preset.look } }))} />
           ))}
         </div>
