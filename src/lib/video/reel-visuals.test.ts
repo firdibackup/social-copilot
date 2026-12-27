@@ -162,11 +162,21 @@ describe('findReelVisuals', () => {
 
   it('takes out a drawing that still shows money or a named product after the last look', async () => {
     const plan = (wanted: number[], round: number) => wanted.map((no) => ({ no, subject: SUBJECTS[no + round * 3], kind: SUBJECTS[no + round * 3], picture: 'On a table.' }))
-    const review = () => [1, 2, 3].map((no) => ({ no, isi: `gambar ${no}`, cocok: 9, sama: [], cacat: '', terlarang: 'merek' }))
-    // Only what was drawn: a real photo may show the product.
-    expect(await shown(3, [one(1), empty, one(3)], false, 4000, { plan, review })).toEqual(['g1', 'kartu', 'g3'])
-    expect(await shown(4, [one(2), one(3), empty, one(5)], false, 4000, { plan, review, photo: thumb.bytes })).toEqual(['g1', 'g2', 'Berita Uji', 'g4'])
-    await expect(shown(4, [one(1), empty, empty, one(4)], false, 4000, { plan, review: () => [...review(), { ...review()[0], no: 4 }] })).rejects.toMatchObject({ code: 'no_pictures' })
+    const review = (terlarang: string, ...scenes: number[]) => () => scenes.map((no) => ({ no, isi: `gambar ${no}`, cocok: 9, sama: [], cacat: '', terlarang }))
+    // Real money may be in a photo, not in a drawing.
+    expect(await shown(3, [one(1), empty, one(3)], false, 4000, { plan, review: review('uang', 1, 2, 3) })).toEqual(['g1', 'kartu', 'g3'])
+    expect(await shown(4, [one(2), one(3), empty, one(5)], false, 4000, { plan, review: review('merek', 3), photo: thumb.bytes })).toEqual(['g1', 'g2', 'Berita Uji', 'g4'])
+    await expect(shown(4, [one(1), empty, empty, one(4)], false, 4000, { plan, review: review('merek', 2, 3) })).rejects.toMatchObject({ code: 'no_pictures' })
+  })
+
+  it('takes out a photo of another brand under the named product, but keeps it past the cards', async () => {
+    const plan = (wanted: number[], round: number) => wanted.map((no) => ({ no, subject: SUBJECTS[no + round * 3], kind: SUBJECTS[no + round * 3], picture: 'On a table.' }))
+    const review = (...scenes: number[]) => () => scenes.map((no) => ({ no, isi: 'papan ketik merek lain', cocok: 9, sama: [], cacat: '', terlarang: 'merek' }))
+    const four = [one(1), one(2), one(3), one(4)]
+    expect(await shown(4, [one(2), one(3), one(4), one(5)], false, 4000, { plan, review: review(1), photo: thumb.bytes })).toEqual(['Berita Uji', 'g2', 'g3', 'g4'])
+    expect(await shown(4, four, false, 4000, { plan, review: review(3) })).toEqual(['g1', 'g2', 'kartu', 'g4'])
+    // The drawing in scene 2 may never stay, so the only place for a card is its own.
+    expect(await shown(4, [one(1), empty, one(3), one(4)], false, 4000, { plan, review: review(1, 2, 3) })).toEqual(['g1', 'kartu', 'g3', 'g4'])
   })
 
   it('gives the place back to the old picture when the new one shows the sentence no better', async () => {

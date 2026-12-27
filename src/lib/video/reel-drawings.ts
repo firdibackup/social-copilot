@@ -83,7 +83,7 @@ export function framing(scene: number, wish: { distance?: unknown; angle?: unkno
   return free.find(({ distance }) => !near.includes(distance)) ?? free[0] ?? all[0]
 }
 
-/** `banned`: money, a state emblem or a named product, which no drawing may show. */
+/** `banned`: money, a state emblem or something that passes for the product the story names. */
 export interface Review { sees: string; fit: number; same: number[]; flaw: string; banned: string }
 
 export function parseReelReview(content: string, count: number): (Review | null)[] {
@@ -102,6 +102,9 @@ export function parseReelReview(content: string, count: number): (Review | null)
   })
 }
 
+/** Real money may be in a photo; another product under the name of this one may not, drawn or photographed. */
+export const isBanned = ({ banned }: Review, by: ReviewShot['by']): boolean => (by === 'ai' ? banned !== '' : by === 'found' && banned === 'merek')
+
 /**
  * The pictures that have to go, with the reason: they don't show their sentence, are flawed, or repeat another one. Of
  * two that look alike only one goes: a drawing before a photo, else the one that fits less. The story's own photo stays.
@@ -110,7 +113,7 @@ export function reviewFaults(reviews: readonly (Review | null)[], shots: readonl
   const faults = new Map<number, string>()
   for (const [index, review] of reviews.entries()) {
     if (!review || shots[index].by === 'news') continue
-    if (review.banned && shots[index].by === 'ai') faults.set(index, `terlarang: menampilkan ${review.banned}`)
+    if (isBanned(review, shots[index].by)) faults.set(index, `terlarang: menampilkan ${review.banned}`)
     else if (review.flaw) faults.set(index, `cacat: ${review.flaw}`)
     else if (review.fit < FIT_MIN) faults.set(index, `cocok ${review.fit}: ${review.sees}`)
   }

@@ -20,7 +20,7 @@ import { searchMedia } from './media-search'
 import type { MediaHit, ReelScene } from './options'
 import { prepareFile } from './prepare'
 import { behindWords, cardScenes, cardsMax, fillSpeed, nextFill, showAgain, TWO_SHOTS_MS, type ReelVisual, type SceneVisuals } from './reel-doc'
-import { forgedIn, framing, parseReelReview, readDrawings, reviewFaults, reviewScore, type Drawings } from './reel-drawings'
+import { forgedIn, framing, isBanned, parseReelReview, readDrawings, reviewFaults, reviewScore, type Drawings } from './reel-drawings'
 import { buildReelDrawMessages, buildReelPickMessages, buildReelReviewMessages, drawingPrompt, FIT_MIN, type Drawing, type PickCandidate, type ReviewShot } from './reel-prompt'
 import type { VideoDoc } from './doc'
 import { hasQr } from './qr'
@@ -437,7 +437,7 @@ export async function findReelVisuals(
         if (!review) return
         sees.set(shots[index].assetId, review.sees)
         scores.set(shots[index].assetId, reviewScore(review, faults.get(index)))
-        if (review.banned && shots[index].by === 'ai') banned.add(shots[index].assetId)
+        if (isBanned(review, shots[index].by)) banned.add(shots[index].assetId)
       })
       const wrong = [...faults.keys()].map((index) => shots[index])
       let changed = false
@@ -540,14 +540,22 @@ export async function findReelVisuals(
   }
   refuseCards()
   if (mayDraw) {
-    // Still money, an emblem or a named product after the last try: the story's own photo, else words on a card.
+    // Still money, an emblem or another product after the last try: the story's own photo, a drawing of this reel, else words on a card.
     const banned = await lastLook()
-    for (const scene of open) {
-      if (!visuals[scene].some(({ assetId }) => banned.has(assetId))) continue
+    // The cards go to the drawings first, which may not stay; a photo of a similar thing says "Ilustrasi" and may.
+    const onlyFound = (scene: number) => visuals[scene].every(({ assetId }) => looks.get(assetId)?.by === 'found')
+    for (const scene of [...open].sort((a, b) => Number(onlyFound(a)) - Number(onlyFound(b)))) {
+      const had = visuals[scene]
+      if (!had.some(({ assetId }) => banned.has(assetId))) continue
       visuals[scene] = visuals[scene].filter(({ assetId }) => !banned.has(assetId))
       if (visuals[scene].length) continue
-      const instead = own && showAgain(visuals, scene, own)
+      const photograph = photo && !picks.rejected.has(0) ? await file(0) : null
+      const others = picks.places[scene] ? [] : drawings.filter(({ assetId }) => !banned.has(assetId))
+      const instead = [photograph, ...others].reduce<ReelVisual | null>((found, one) => found ?? (one && showAgain(visuals, scene, one)), null)
+      const full = blurred.filter(Boolean).length >= cardsMax(sensitive) || blurred[scene - 1] || blurred[scene + 1]
       if (instead) visuals[scene].push(instead)
+      // Past the cards it stays rather than costing the owner the reel.
+      else if (full && had.every(({ assetId }) => looks.get(assetId)?.by === 'found')) visuals[scene] = had
       else blurred[scene] = true
     }
     refuseCards()
