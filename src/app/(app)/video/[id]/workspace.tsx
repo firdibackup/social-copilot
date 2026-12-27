@@ -9,7 +9,7 @@ import { errorCode, followJob, videoApi } from '@/lib/video/client'
 import type { VideoErrorCode, VideoJob, VideoProjectDetail } from '@/lib/video/options'
 import { ALERT, cx, FOCUS, PRIMARY, ProgressBar, SECONDARY } from './controls'
 import { VideoEditor } from './editor'
-import { InstagramContext, type InstagramState } from './instagram'
+import { InstagramContext, MayPublishContext, type InstagramState } from './instagram'
 
 const ended = (job: VideoJob) => job.status === 'failed' || job.status === 'cancelled'
 /** These reasons already say that the credits came back. */
@@ -26,7 +26,7 @@ export function BrokenProject() {
 }
 
 /** The editor, or how far the reel is while the worker still makes it: until then nothing here may save. */
-export function VideoWorkspace({ project: first, locale, instagram }: { project: VideoProjectDetail; locale: Locale; instagram: InstagramState }) {
+export function VideoWorkspace({ project: first, locale, instagram, mayPublish }: { project: VideoProjectDetail; locale: Locale; instagram: InstagramState; mayPublish: boolean }) {
   const [project, setProject] = useState(first)
   const [turn, setTurn] = useState(0)
   const [openEmpty, setOpenEmpty] = useState(false)
@@ -45,7 +45,7 @@ export function VideoWorkspace({ project: first, locale, instagram }: { project:
     ? <ReelProgress key={turn} job={reel} title={project.title} reload={finish} skip={() => setOpenEmpty(true)} />
     : (
       <InstagramContext value={instagram}>
-        <VideoEditor key={turn} project={project} locale={locale} reload={load} />
+        <MayPublishContext value={mayPublish}><VideoEditor key={turn} project={project} locale={locale} reload={load} /></MayPublishContext>
         {arrived && <Arrived gone={() => setArrived(false)} />}
       </InstagramContext>
     )

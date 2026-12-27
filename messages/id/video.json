@@ -45,7 +45,8 @@
     "no_speech": "Tidak ada ucapan yang terdengar di bagian ini. Pilih bagian lain, atau ketik sendiri.",
     "license_limits": "File ini tidak bisa dipakai karena izinnya punya syarat tambahan, misalnya CC BY-SA: hasil videomu ikut harus dibagikan dengan izin yang sama. Pilih file berizin CC0, domain publik, atau CC BY.",
     "start_late": "Detik mulainya melewati akhir file. Pilih angka yang lebih kecil.",
-    "no_pictures": "Gambar yang cocok untuk berita ini tidak cukup, jadi Reels-nya dibatalkan. Kreditmu sudah kembali. Pilih berita lain, atau coba lagi nanti."
+    "no_pictures": "Gambar yang cocok untuk berita ini tidak cukup, jadi Reels-nya dibatalkan. Kreditmu sudah kembali. Pilih berita lain, atau coba lagi nanti.",
+    "publish_closed": "Terbit otomatis untuk Reels belum dibuka untuk akunmu. Unduh videonya, lalu unggah sendiri di Instagram."
   },
   "steps": {
     "waiting": "Menunggu giliran",
@@ -716,7 +717,8 @@
       "cancelled": "Pembuatan file dibatalkan",
       "staleTitle": "Ada perubahan baru",
       "free": "Membuat video tidak memotong kredit.",
-      "downloadOld": "Unduh file lama"
+      "downloadOld": "Unduh file lama",
+      "doneDownload": "Unduh videonya, lalu unggah sendiri di Instagram. Jadwal otomatis untuk Reels belum dibuka."
     },
     "schedule": {
       "title": "Jadwalkan Reels",

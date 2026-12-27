@@ -33,6 +33,8 @@ export interface AppSettings {
   trialLimits: TrialLimits
   /** Admin › Pengaturan › Editor video: who may use it. */
   videoAccess: VideoAccess
+  /** Admin › Pengaturan › Editor video: who may put a Reels on the Instagram schedule. */
+  reelPublish: VideoAccess
   updatedAt: Date | null
 }
 
@@ -50,6 +52,8 @@ interface SettingsRow {
   image_channels?: unknown
   /** Missing until 20261231000000_video_editor_4.sql runs. */
   video_access?: string | null
+  /** Missing until 20270101000000_video_editor_5.sql runs. */
+  reel_publish?: string | null
   updated_at: string
 }
 
@@ -65,6 +69,7 @@ const defaults = (): AppSettings => ({
   whatsappNumber: DEFAULT_WHATSAPP,
   trialLimits: DEFAULT_TRIAL_LIMITS,
   videoAccess: readVideoAccess(null),
+  reelPublish: readVideoAccess(null),
   updatedAt: null,
 })
 
@@ -86,6 +91,7 @@ function fromRow(row: SettingsRow | null): AppSettings {
     whatsappNumber: row.whatsapp_number ?? DEFAULT_WHATSAPP,
     trialLimits: readTrialLimits(row),
     videoAccess: readVideoAccess(row.video_access),
+    reelPublish: readVideoAccess(row.reel_publish),
     updatedAt: new Date(row.updated_at),
   }
 }
@@ -180,8 +186,8 @@ export async function saveTrialLimits(adminId: string, limits: TrialLimits): Pro
 }
 
 /** Other processes follow within CACHE_MS. Leaves the other settings as they are. */
-export async function saveVideoAccess(adminId: string, access: VideoAccess): Promise<void> {
-  unwrap(await db().from('app_settings').upsert({ id: true, video_access: access, updated_at: new Date().toISOString(), updated_by: adminId }))
+export async function saveVideoAccess(adminId: string, access: VideoAccess, publish: VideoAccess): Promise<void> {
+  unwrap(await db().from('app_settings').upsert({ id: true, video_access: access, reel_publish: publish, updated_at: new Date().toISOString(), updated_by: adminId }))
   clearSettingsCache()
 }
 

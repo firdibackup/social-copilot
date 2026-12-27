@@ -11,6 +11,7 @@ import { isUuid } from '@/lib/params'
 import { requireVideo } from '@/lib/video/access'
 import { VideoError } from '@/lib/video/error'
 import { getVideoProject } from '@/lib/video/projects'
+import { mayPublishReels } from '@/lib/video/reel-publish'
 import { BrokenProject, VideoWorkspace } from './workspace'
 
 type Props = PageProps<'/video/[id]'>
@@ -30,9 +31,12 @@ async function Project({ params }: Pick<Props, 'params'>) {
   const scope = await requireVideo()
   const { id } = await params
   if (!isUuid(id)) notFound()
-  const [locale, connected, project] = await Promise.all([getLocale(), getConnection(scope.userId).catch((cause: unknown) => {
+  const [locale, connected, mayPublish, project] = await Promise.all([getLocale(), getConnection(scope.userId).catch((cause: unknown) => {
     console.error('[video] sambungan Instagram gagal dibaca:', describeError(cause))
     return undefined
+  }), mayPublishReels(scope.userId).catch((cause: unknown) => {
+    console.error('[video] sakelar terbit gagal dibaca:', describeError(cause))
+    return false
   }), getVideoProject(scope, id).catch((error: unknown) => {
     if (error instanceof VideoError && error.code === 'project_missing') return null
     if (error instanceof VideoError && error.code === 'project_broken') return 'broken' as const
@@ -40,5 +44,5 @@ async function Project({ params }: Pick<Props, 'params'>) {
   })])
   if (!project) notFound()
   const instagram = connected === undefined ? undefined : connected?.status === 'active' ? { username: connected.username } : null
-  return <IntlMessages namespaces={['common', 'video']}>{project === 'broken' ? <BrokenProject /> : <VideoWorkspace project={project} locale={locale} instagram={instagram} />}</IntlMessages>
+  return <IntlMessages namespaces={['common', 'video']}>{project === 'broken' ? <BrokenProject /> : <VideoWorkspace project={project} locale={locale} instagram={instagram} mayPublish={mayPublish} />}</IntlMessages>
 }

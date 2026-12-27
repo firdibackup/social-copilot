@@ -22,6 +22,7 @@ import { providerFile, providerReady } from './media-search'
 import { IMAGE_PROMPT_MAX, isVoice, MIN_RENDER_MS, REEL_UNITS, VOICE_TEXT_MAX, type MediaHit } from './options'
 import { loadVideoProject } from './projects'
 import { saveReelPost } from './reel-post'
+import { mayPublishReels } from './reel-publish'
 import { repairSpoken } from './spoken'
 import { docEndMs } from './timeline'
 
@@ -134,6 +135,7 @@ export async function requestReelPost(scope: AccountScope, projectId: string, bo
   if (inspectCaption(caption).errors.length) throw new VideoError('caption_long')
   const at = typeof body.at === 'string' && body.at ? parseWibInput(body.at) : null
   if (body.at && (!at || at.getTime() - now.getTime() < MIN_LEAD_MS)) throw new VideoError('time_invalid')
+  if (!(await mayPublishReels(scope.userId))) throw new VideoError('publish_closed')
   const postId = await saveReelPost(scope, projectId, caption)
   if (at) {
     if (await freePublishProblem(scope.userId, postId)) throw new VideoError('trial')

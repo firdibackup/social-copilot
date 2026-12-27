@@ -45,7 +45,8 @@
     "no_speech": "No speech was heard in this part. Pick another part, or type it yourself.",
     "license_limits": "This file cannot be used because its license adds conditions. With CC BY-SA, for example, your video would have to be shared under the same license. Pick a file marked CC0, public domain, or CC BY.",
     "start_late": "The start is past the end of the file. Pick a smaller number.",
-    "no_pictures": "There are not enough fitting pictures for this story, so the Reel was cancelled. Your credits are back. Pick another story, or try again later."
+    "no_pictures": "There are not enough fitting pictures for this story, so the Reel was cancelled. Your credits are back. Pick another story, or try again later.",
+    "publish_closed": "Automatic publishing of reels is not open for your account yet. Download the video, then upload it to Instagram yourself."
   },
   "steps": {
     "waiting": "Waiting for its turn",
@@ -716,7 +717,8 @@
       "cancelled": "Making the file was cancelled",
       "staleTitle": "New changes",
       "free": "Making a video uses no credits.",
-      "downloadOld": "Download old file"
+      "downloadOld": "Download old file",
+      "doneDownload": "Download the video, then upload it to Instagram yourself. Automatic scheduling for reels is not open yet."
     },
     "schedule": {
       "title": "Schedule Reels",

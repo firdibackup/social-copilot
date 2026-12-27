@@ -563,6 +563,7 @@
   },
   "publishChecks": {
     "message1": "Pilih minimal 1 foto.",
+    "reelHeld": "Terbit otomatis untuk Reels belum dibuka untuk akunmu. Unduh videonya, lalu unggah sendiri di Instagram.",
     "needsThreads": "Threads belum terhubung atau perlu disambungkan ulang. Hubungkan di Pengaturan, atau matikan Threads untuk post ini."
   },
   "density": {

@@ -40,6 +40,7 @@ await db.exec(await sql('20261229000000_video_editor_2.sql'))
 await db.exec(await sql('20261230000000_video_editor_3.sql'))
 await db.exec('create table public.app_settings (id boolean primary key)')
 await db.exec(await sql('20261231000000_video_editor_4.sql'))
+await db.exec(await sql('20270101000000_video_editor_5.sql'))
 
 const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
 const [owner, other] = [id(1), id(2)]
@@ -218,10 +219,12 @@ for (let n = 3; n <= 5; n++) { assert.equal(await retry(200), 'queued'); await c
 await fails(retry(200), 'daily_limit')
 await db.query(`update video_jobs set created_at = now() - interval '25 hours' where id=$1`, [id(200)]); assert.equal(await retry(200), 'queued')
 
-// 15. The editor starts closed to everyone but testers, and the switch takes no other word.
+// 15. The editor starts closed to everyone but testers, so does publishing, and neither switch takes another word.
 await db.query('insert into app_settings (id) values (true)')
 assert.equal(await one('select video_access from app_settings'), 'test')
 await fails(db.query(`update app_settings set video_access='semua'`), 'video_access')
+assert.equal(await one('select reel_publish from app_settings'), 'test')
+await fails(db.query(`update app_settings set reel_publish='semua'`), 'reel_publish')
 
 // 16. Deleting the project or the whole account takes everything along; a scheduled post keeps its video.
 await db.query('delete from video_projects where id=$1', [project])
