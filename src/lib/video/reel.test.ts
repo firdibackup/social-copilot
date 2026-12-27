@@ -1,3 +1,4 @@
+import sharp from 'sharp'
 import { describe, expect, it, vi } from 'vitest'
 import type { BoostStory } from '../boost-script'
 import { writerCompletion } from '../content-ai'
@@ -7,7 +8,7 @@ import type { MediaHit } from './options'
 import { buildReelDoc, cardsMax, fillSpeed, STILL_MS, type ReelPart, type ReelVisual } from './reel-doc'
 import { reelSourceLabel } from './reel-prompt'
 import { closeReel, parseReelAnswer, reelFaults, reelIssues, settleReel, unknownNumbers, writeReelScript } from './reel-script'
-import { crowdedCards, parseReelPicks, pointAt, sharpHit, uprightPart } from './reel-visuals'
+import { closerPoint, crowdedCards, parseReelPicks, pointAt, sharpHit, uprightPart } from './reel-visuals'
 import { clipSpans, docAssetIds, docDurationMs } from './timeline'
 import { parseVideoDoc } from './validate'
 
@@ -178,6 +179,19 @@ describe('pointAt', () => {
     expect(pointAt(1080, 1920, { x: 0.2, y: 0.3 }, { x: 0.7, y: 0.35 })).toEqual({ x: 0.7, y: 0.35 })
     // The right edge of the frame is the right edge of the crop, not of the wide picture.
     expect(pointAt(1600, 900, { x: 0.5, y: 0.5 }, { x: 1, y: 0.5 }).x).toBeCloseTo(1053 / 1600)
+  })
+})
+
+describe('closerPoint', () => {
+  /** Grain with a black lower right corner, as a car interior at night. */
+  const picture = (bright: number) => {
+    const raw = Buffer.from(Array.from({ length: 360 * 640 }, (_, at) => (at % 360 > 90 && at > 360 * 230 ? 8 : at % 7 > 3 ? bright : bright / 4)))
+    return sharp(raw, { raw: { width: 360, height: 640, channels: 1 } }).png().toBuffer()
+  }
+  it('moves in on the subject, and not on its shadow side', async () => {
+    const middle = { x: 0.5, y: 0.5 }
+    expect(await closerPoint(await picture(250), middle, { x: 0.3, y: 0.2 })).toEqual({ x: 0.3, y: 0.2 })
+    expect(await closerPoint(await picture(250), middle, { x: 0.9, y: 0.9 })).toBeUndefined()
   })
 })
 

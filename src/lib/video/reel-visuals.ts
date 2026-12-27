@@ -22,7 +22,7 @@ import { prepareFile } from './prepare'
 import { isNight, pictureFlaw } from './picture-flaw'
 import { cardFor, changesIn } from './reel-card-check'
 import type { ReelCard } from './reel-cards'
-import { cardsMax, fillSpeed, type ReelVisual, type SceneVisuals } from './reel-doc'
+import { cardsMax, CLOSER_ZOOM, fillSpeed, type ReelVisual, type SceneVisuals } from './reel-doc'
 import { forgedIn, framing, lastJson, parseReelReview, readDrawings, reviewFaults, type Drawings } from './reel-drawings'
 import { reelFrames } from './reel-frames'
 import { buildReelDrawMessages, buildReelPickMessages, buildReelReviewMessages, drawingPrompt, FIT_MIN, type Drawing, type PickCandidate, type ReviewShot } from './reel-prompt'
@@ -155,6 +155,19 @@ async function squared(path: string, focus: Point): Promise<Point> {
 export function pointAt(width: number, height: number, focus: Point, aim: Point): Point {
   const part = uprightPart(width, height, focus)
   return { x: (part.left + aim.x * part.width) / width, y: (part.top + aim.y * part.height) / height }
+}
+
+/** Where the closer shot of a picture aims, or nothing when so near it shows only shadow or a smooth face while the whole picture is fine. */
+export async function closerPoint(picture: string | Buffer, focus: Point, aim: Point, calm = false): Promise<Point | undefined> {
+  const { data, info: { width, height } } = await sharp(picture).rotate().toBuffer({ resolveWithObject: true })
+  const whole = uprightPart(width, height, focus)
+  const point = pointAt(width, height, focus, aim)
+  const near = { width: Math.round(whole.width / CLOSER_ZOOM), height: Math.round(whole.height / CLOSER_ZOOM) }
+  const start = (size: number, part: number, at: number) => Math.round(Math.min(size - part, Math.max(0, at * size - part / 2)))
+  // A night picture is dark from afar too.
+  const night = await pictureFlaw(await sharp(data).extract(whole).toBuffer(), { calm }) === 'gelap'
+  const flaw = await pictureFlaw(await sharp(data).extract({ ...near, left: start(width, near.width, point.x), top: start(height, near.height, point.y) }).toBuffer(), { calm, night })
+  return flaw ? undefined : point
 }
 
 /** A found picture as the reel will crop it, so it isn't chosen for something the crop leaves out. */
@@ -355,7 +368,7 @@ export async function findReelVisuals(
   onProgress(0.45)
 
   /** Per asset: where it came from, what it shows, and the still that stands for it in a frame. */
-  const looks = new Map<string, { by: ReviewShot['by']; sees: string; path: string; width: number; height: number }>()
+  const looks = new Map<string, { by: ReviewShot['by']; sees: string; path: string }>()
   const store = async (source: string, id: string, by: ReviewShot['by'], sees: string, asset: Omit<NewVideoAsset, 'kind' | 'file'>, wanted: 'image' | 'video', { whole = false, focus: chosen }: { whole?: boolean; focus?: Point } = {}): Promise<ReelVisual> => {
     const file = await prepareFile(scope.userId, id, source, dir, { wanted, cutMs: FILM_MS, signal })
     const poster = join(dir, 'ready-poster.jpg')
@@ -364,7 +377,7 @@ export async function findReelVisuals(
     const still = file.kind === 'image' ? source : `${source}-still.jpg`
     // The next film writes its poster over this one.
     if (still !== source) await copyFile(poster, still)
-    looks.set(id, { by, sees, path: still, width: file.width ?? 9, height: file.height ?? 16 })
+    looks.set(id, { by, sees, path: still })
     return { assetId: id, kind: file.kind === 'video' ? 'video' : 'image', durationMs: file.duration_ms, whole, focus, credit: asset.credit ?? '', sourceUrl: asset.sourceUrl ?? '' }
   }
   const refuseQr = async (path: string, kind: 'image' | 'video') => {
@@ -540,7 +553,8 @@ export async function findReelVisuals(
       const look = looks.get(assetId)!
       look.sees = review.sees
       const { aim } = review
-      if (aim) visuals[scene] = visuals[scene].map((visual) => (visual.assetId === assetId ? { ...visual, close: pointAt(look.width, look.height, visual.focus, aim) } : visual))
+      const shot = visuals[scene].find((visual) => visual.assetId === assetId)
+      if (aim && shot) shot.close = await closerPoint(look.path, shot.focus, aim, sensitive)
     }
     const why: string[] = []
     const gone = new Set<number>()

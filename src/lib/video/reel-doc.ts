@@ -35,7 +35,8 @@ export const STILL_MS = 4000
 const SLOWEST = 0.5
 const MOTIONS: Motion[] = ['zoomIn', 'panRight', 'zoomOut', 'panLeft']
 /** How close the shots of one picture are. */
-const SHOT_ZOOMS = [1, 1.35, 1.15]
+export const CLOSER_ZOOM = 1.35
+const SHOT_ZOOMS = [1, CLOSER_ZOOM, 1.15]
 /** The story's own photo stays whole: a crop would cut its watermark or pick out a phone number. */
 const WHOLE_ZOOMS = [1, 1.18, 1.08]
 const MUSIC_FADE_IN_MS = 800
