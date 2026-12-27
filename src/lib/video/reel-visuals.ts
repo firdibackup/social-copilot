@@ -60,7 +60,7 @@ export function parseReelPicks(content: string, scenes: number, count: number): 
   const listed: unknown[] = Array.isArray(answer.adegan) ? answer.adegan : []
   return {
     rejected,
-    seen: pictures.map((row) => `${row.index + 1}${row.tolak === true ? 'x' : ''} ${String(row.isi ?? '').slice(0, 80)}`),
+    seen: pictures.map((row) => `${row.index + 1}${row.tolak === true ? 'x' : ''} ${String(row.isi ?? '').slice(0, 80)}${row.mirip ? ` (mirip ${String(row.mirip).slice(0, 40)})` : ''}`),
     scenes: Array.from({ length: scenes }, (_, scene) => rows(listed[scene])
       .filter((row, at, all) => Number(row.cocok) >= FIT_MIN && !rejected.has(row.index) && all.findIndex((other) => other.index === row.index) === at)
       .sort((one, other) => Number(other.cocok) - Number(one.cocok))
