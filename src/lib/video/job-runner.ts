@@ -13,6 +13,7 @@ import { generateImage } from '../nine-router'
 import { isTransientSlideError } from '../slide-generation'
 import { db, unwrap } from '../supabase'
 import { VIDEO_SIZES, type CaptionWord, type VideoRatio } from './doc'
+import { docKey } from './doc-key'
 import { downloadLink, LINK_CLIP_MS } from './download'
 import { renderVideo, transcribe, TranscribeError } from './engine/server'
 import { answered, VideoError } from './error'
@@ -200,7 +201,7 @@ async function runRender(context: JobContext): Promise<void> {
   const { width, height } = VIDEO_SIZES[doc.ratio]
   const render: StoredRender = {
     path: `${scope.userId}/render/${job.id}.mp4`, coverPath: `${scope.userId}/render/${job.id}.jpg`, durationMs, width, height,
-    bytes: (await stat(outPath)).size, revision,
+    bytes: (await stat(outPath)).size, revision, docKey: docKey(doc),
   }
   await storeVideoFile(render.path, outPath, 'video/mp4')
   await storeVideoFile(render.coverPath, coverPath, 'image/jpeg')

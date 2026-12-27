@@ -87,7 +87,7 @@ export interface VideoMedia {
   error: VideoErrorCode | null
 }
 
-export interface VideoRender { url: string; coverUrl: string; durationMs: number; width: number; height: number; bytes: number; revision: number; renderedAt: string }
+export interface VideoRender { url: string; coverUrl: string; durationMs: number; width: number; height: number; bytes: number; revision: number; docKey?: string; renderedAt: string }
 
 /** A track of the CC0 library. `previewUrl` plays it for an hour. */
 export interface MusicTrack { id: string; title: string; creator: string; label: string; durationMs: number; previewUrl: string | null }

@@ -4,13 +4,14 @@ import { CalendarClock, CircleAlert, CircleCheck, Download, ImageIcon, X } from 
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useTranslations } from 'next-intl'
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { showUpgradeDialog } from '@/components/upgrade-dialog'
 import { CAPTION_MAX_LENGTH, inspectCaption } from '@/lib/caption'
 import { firstOpenDay, formatTime, parseWibInput, slotLabel, suggestedSlot, timesOn } from '@/lib/format'
 import { errorCode, videoApi } from '@/lib/video/client'
 import { creditLines } from '@/lib/video/compose'
 import { VIDEO_SIZES } from '@/lib/video/doc'
+import { isCurrent } from '@/lib/video/doc-key'
 import type { VideoErrorCode, VideoRender } from '@/lib/video/options'
 import { ALERT, clock, cx, FIELD, FOCUS, IconButton, Note, PRIMARY, ProgressBar, SECONDARY, Segmented, Slider, Switch } from './controls'
 import { useEditor } from './editor-context'
@@ -85,7 +86,7 @@ const Columns = ({ picture, children }: { picture: ReactNode; children: ReactNod
 )
 
 function Finish({ toSchedule, leave }: { toSchedule: () => void; leave: () => void }) {
-  const { project, revision, save, total, finishAt, seek, render: { file, job, starting, error, make, cancel } } = useEditor()
+  const { project, doc, revision, save, total, finishAt, seek, render: { file, job, starting, error, make, cancel } } = useEditor()
   const t = useTranslations('video')
   const h = useTranslations('video.halaman.finish')
   const mayPublish = useMayPublish()
@@ -93,7 +94,8 @@ function Finish({ toSchedule, leave }: { toSchedule: () => void; leave: () => vo
   const [coverAtMs, setCoverAtMs] = useState(Math.min(finishAt ?? 0, last))
   const [recover, setRecover] = useState(false)
   const [stopping, setStopping] = useState(false)
-  const changed = file !== null && (file.revision !== revision || save.state !== 'saved')
+  // Undoing the last change brings the finished file back: what counts is what is in the video, not how often it was saved.
+  const changed = useMemo(() => file !== null && !isCurrent(file, { revision: save.state === 'saved' ? revision : -1, doc }), [file, revision, save.state, doc])
   const start = () => {
     setRecover(false)
     setStopping(false)

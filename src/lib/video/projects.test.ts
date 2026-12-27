@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { emptyDoc, newClip } from './defaults'
+import { docKey } from './doc-key'
 import { deleteVideoProject, listVideoProjects, loadVideoProject } from './projects'
 
 const tables = vi.hoisted(() => ({ rows: {} as Record<string, unknown[]>, deleted: [] as string[] }))
@@ -31,6 +32,19 @@ beforeEach(() => {
     row('baik', { ...emptyDoc('1:1'), clips: [newClip({ kind: 'color', color: '#000000' }, 4000)] }),
     row('rusak', { version: 9, clips: 'bukan daftar' }),
   ] }
+})
+
+describe('a finished file', () => {
+  it('is current again once the change after it is undone, whatever the order of the fields', async () => {
+    const doc = { ...emptyDoc('9:16'), clips: [newClip({ kind: 'color', color: '#112233' }, 4000)] }
+    const shuffled = Object.fromEntries(Object.entries(structuredClone(doc)).toReversed())
+    const render = { path: 'p', coverPath: 'c', durationMs: 4000, width: 1080, height: 1920, bytes: 1, revision: 1, docKey: docKey(doc) }
+    const changed = { ...doc, background: '#445566' }
+    tables.rows = { video_projects: [
+      { ...row('diurungkan', shuffled), revision: 3, render }, { ...row('diubah', changed), revision: 2, render }, { ...row('lama', doc), revision: 2, render: { ...render, docKey: undefined } },
+    ] }
+    expect((await listVideoProjects(scope)).map(({ id, file }) => [id, file])).toEqual([['diurungkan', 'ready'], ['diubah', 'stale'], ['lama', 'stale']])
+  })
 })
 
 describe('a project whose document is damaged', () => {
