@@ -299,7 +299,9 @@
     "voice": "Suara",
     "sound": {
       "Ardi": "Laki-laki",
-      "Gadis": "Perempuan"
+      "Gadis": "Perempuan",
+      "Andrew": "Laki-laki, Inggris",
+      "Ava": "Perempuan, Inggris"
     },
     "music": "Musik",
     "withMusic": "Musik latar",

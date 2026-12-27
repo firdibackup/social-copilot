@@ -45,9 +45,13 @@ export function uploadKind(name: string, type: string): AssetKind | null {
 }
 
 export const VOICES = [
-  { name: 'id-ID-ArdiNeural', label: 'Ardi' },
-  { name: 'id-ID-GadisNeural', label: 'Gadis' },
+  { name: 'id-ID-ArdiNeural', label: 'Ardi', language: 'id' },
+  { name: 'id-ID-GadisNeural', label: 'Gadis', language: 'id' },
+  { name: 'en-US-AndrewNeural', label: 'Andrew', language: 'en' },
+  { name: 'en-US-AvaNeural', label: 'Ava', language: 'en' },
 ] as const
+/** Who can read a reel in this language: an Indonesian voice makes English hard to follow. Mixed text is Indonesian with English words. */
+export const voicesFor = (language: string) => VOICES.filter((voice) => voice.language === (language === 'en' ? 'en' : 'id'))
 export type VoiceName = (typeof VOICES)[number]['name']
 export const isVoice = (value: unknown): value is VoiceName => VOICES.some((voice) => voice.name === value)
 export const VOICE_TEXT_MAX = 600

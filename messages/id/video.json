@@ -306,7 +306,9 @@
     "instead": "Gantikan suara kalimat ini",
     "sound": {
       "id-ID-GadisNeural": "Perempuan",
-      "id-ID-ArdiNeural": "Laki-laki"
+      "id-ID-ArdiNeural": "Laki-laki",
+      "en-US-AvaNeural": "Perempuan, Inggris",
+      "en-US-AndrewNeural": "Laki-laki, Inggris"
     }
   },
   "inspector": {

@@ -3,10 +3,12 @@ import type { Metadata } from 'next'
 import { Suspense } from 'react'
 import { LoadingState } from '@/components/loading-state'
 import { IntlMessages } from '@/i18n/client-messages'
+import { resolveLocale } from '@/i18n/locale-config'
 import { AiLimitError } from '@/lib/ai'
 import { currentPeriod, currentUser, isAdmin, requireAccount } from '@/lib/auth'
 import { describeError } from '@/lib/errors'
 import { upcomingMoments } from '@/lib/sales-moments'
+import { getContentLanguage } from '@/lib/brand'
 import { listIdeas } from '@/lib/ideas'
 import { listTrendIdeas, type TrendList } from '@/lib/trend-ideas'
 import { canUseVideo } from '@/lib/video/access'
@@ -47,13 +49,14 @@ async function Ideas() {
   }
   const reels = Boolean(user && await canUseVideo(user))
   // The page works without either: a story then offers Jadikan Reels, and the action itself checks both again.
-  const [made, spent] = reels ? await Promise.all([
+  const [made, spent, reelLanguage] = reels ? await Promise.all([
     reelsMade({ userId, accountId }, list?.ideas.map((idea) => idea.id) ?? []).catch((cause) => {
       console.error('[boost] daftar reels gagal dimuat:', describeError(cause))
       return {}
     }),
     assertReelAffordable(userId).then(() => false, (cause) => cause instanceof AiLimitError),
-  ]) : [{}, false]
+    getContentLanguage(userId, accountId, resolveLocale(locale)),
+  ]) : [{}, false, locale]
   return (
     <IntlMessages namespaces={['common', 'ideas']}>
       <IdeasView
@@ -63,6 +66,7 @@ async function Ideas() {
         moments={upcomingMoments(now)}
         now={now.getTime()}
         locale={locale}
+        reelLanguage={reelLanguage}
         failed={failed}
         reels={reels}
         reelsMade={made}

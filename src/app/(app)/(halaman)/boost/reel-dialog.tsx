@@ -4,18 +4,19 @@ import { useTranslations } from 'next-intl'
 import { useEffect, useRef, useState } from 'react'
 import { PiArrowsClockwise, PiFilmSlate } from 'react-icons/pi'
 import type { TrendIdea } from '@/lib/trend-options'
-import { VOICES, type VoiceName } from '@/lib/video/options'
+import { voicesFor, type VoiceName } from '@/lib/video/options'
 
 const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent'
 const CHOICE = 'flex min-h-11 cursor-pointer items-center gap-2.5 rounded-lg border border-hairline px-3 text-sm text-ink hover:border-accent/50 has-checked:border-accent has-checked:bg-accent-soft/45 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent'
 
 /** What a story's Reels sounds like, and what it costs, before anything starts. */
-export function ReelDialog({ idea, busy, failure, onMake, onClose }: {
-  idea: TrendIdea; busy: boolean; failure: string | null; onMake: (voice: VoiceName, music: boolean) => void; onClose: () => void
+export function ReelDialog({ idea, language, busy, failure, onMake, onClose }: {
+  idea: TrendIdea; language: string; busy: boolean; failure: string | null; onMake: (voice: VoiceName, music: boolean) => void; onClose: () => void
 }) {
   const t = useTranslations('ideas.reel')
   const ref = useRef<HTMLDialogElement>(null)
-  const [voice, setVoice] = useState<VoiceName>(VOICES[0].name)
+  const voices = voicesFor(language)
+  const [voice, setVoice] = useState<VoiceName>(voices[0].name)
   const [music, setMusic] = useState(true)
   useEffect(() => { ref.current?.showModal() }, [])
 
@@ -32,7 +33,7 @@ export function ReelDialog({ idea, busy, failure, onMake, onClose }: {
         <fieldset disabled={busy}>
           <legend className="mb-1.5 text-sm font-semibold">{t('voice')}</legend>
           <div className="grid gap-2 sm:grid-cols-2">
-            {VOICES.map(({ name, label }) => (
+            {voices.map(({ name, label }) => (
               <label key={name} className={CHOICE}>
                 <input type="radio" name="voice" checked={voice === name} onChange={() => setVoice(name)} className="size-4 shrink-0 accent-accent outline-none" />
                 <span className="min-w-0"><span className="block font-medium">{label}</span><span className="block text-xs text-ink-muted">{t(`sound.${label}`)}</span></span>

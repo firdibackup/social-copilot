@@ -29,6 +29,8 @@ interface IdeasViewProps {
   /** The server's clock, so relative times match between the page and the browser. */
   now: number
   locale: string
+  /** What a Reels is written and read in. */
+  reelLanguage?: string
   /** The trend list couldn't be read (the reason is in the server log). */
   failed: boolean
   /** Whether this account may use the video editor, so a story can become a Reel too. */
@@ -69,7 +71,7 @@ function relative(iso: string, now: number, locale: string): string {
   return format.format(Math.round(hours / 24), 'day')
 }
 
-export function IdeasView({ ideas, lockedCount, lastRunAt, moments, now, locale, failed, reels = false, reelsMade = {}, reelsSpent = false, saved = [], initialTab = 'trends' }: IdeasViewProps) {
+export function IdeasView({ ideas, lockedCount, lastRunAt, moments, now, locale, reelLanguage = locale, failed, reels = false, reelsMade = {}, reelsSpent = false, saved = [], initialTab = 'trends' }: IdeasViewProps) {
   const t = useTranslations('ideas')
   const router = useRouter()
   const [tab, setTab] = useState<Tab>(initialTab)
@@ -240,7 +242,7 @@ export function IdeasView({ ideas, lockedCount, lastRunAt, moments, now, locale,
 
       <p className="text-xs text-ink-muted">{t('note')}</p>
       {asking && (
-        <ReelDialog key={asking.id} idea={asking} busy={opening === `reel-${asking.id}`} failure={failure?.key === `reel-${asking.id}` ? failure.text : null} onClose={() => setAsking(null)}
+        <ReelDialog key={asking.id} idea={asking} language={reelLanguage} busy={opening === `reel-${asking.id}`} failure={failure?.key === `reel-${asking.id}` ? failure.text : null} onClose={() => setAsking(null)}
           onMake={(voice, music) => open(`reel-${asking.id}`, () => startTrendReelAction(asking.id, voice, music))} />
       )}
     </div>

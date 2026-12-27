@@ -299,7 +299,9 @@
     "voice": "Voice",
     "sound": {
       "Ardi": "Male",
-      "Gadis": "Female"
+      "Gadis": "Female",
+      "Andrew": "Male, English",
+      "Ava": "Female, English"
     },
     "music": "Music",
     "withMusic": "Background music",

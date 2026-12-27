@@ -306,7 +306,9 @@
     "instead": "Replace this sentence's voice",
     "sound": {
       "id-ID-GadisNeural": "Female",
-      "id-ID-ArdiNeural": "Male"
+      "id-ID-ArdiNeural": "Male",
+      "en-US-AvaNeural": "Female, English",
+      "en-US-AndrewNeural": "Male, English"
     }
   },
   "inspector": {

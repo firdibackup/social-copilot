@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { getContentLanguage } from '@/lib/brand'
 import { VideoError } from '@/lib/video/error'
 import { enqueueVideoJob, openReelProject } from '@/lib/video/jobs'
 import { createVideoProject, deleteVideoProject } from '@/lib/video/projects'
@@ -9,7 +10,7 @@ vi.mock('@/lib/auth', () => ({ currentPeriod: async () => ({}), currentUser: asy
 vi.mock('@/lib/ai', () => ({ AiLimitError: class extends Error {} }))
 vi.mock('@/lib/content-ai', () => ({ IDEA_MAX_LENGTH: 200 }))
 vi.mock('@/lib/ideas', () => ({ addBriefedIdea: vi.fn() }))
-vi.mock('@/lib/brand', () => ({ getContentLanguage: async () => 'id' }))
+vi.mock('@/lib/brand', () => ({ getContentLanguage: vi.fn(async () => 'id') }))
 vi.mock('@/lib/trend-ideas', () => ({ getTrendIdea: async () => ({ id: TREND, title: 'Berita', url: 'https://uji.test', source: 'Uji' }), isFreeTrendIdea: async () => true, markTrendUsed: vi.fn() }))
 vi.mock('@/lib/video/access', () => ({ requireVideo: async () => ({ userId: 'u1', accountId: 'ig1' }) }))
 vi.mock('@/lib/video/requests', () => ({ assertReelAffordable: vi.fn() }))
@@ -31,5 +32,11 @@ describe('Jadikan Reels', () => {
     vi.mocked(enqueueVideoJob).mockRejectedValueOnce(new VideoError('busy'))
     expect(await startTrendReelAction(TREND)).toEqual({ href: '/video/pertama' })
     expect(deleteVideoProject).toHaveBeenCalledWith(expect.anything(), 'baru')
+  })
+
+  it.each([['id', 'id-ID-ArdiNeural'], ['mixed', 'id-ID-ArdiNeural'], ['en', 'en-US-AndrewNeural']] as const)('has a %s reel read by %s when no voice is chosen', async (language, voice) => {
+    vi.mocked(getContentLanguage).mockResolvedValueOnce(language)
+    await startTrendReelAction(TREND)
+    expect(enqueueVideoJob).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ payload: { trendId: TREND, language, voice, music: true } }))
   })
 })
