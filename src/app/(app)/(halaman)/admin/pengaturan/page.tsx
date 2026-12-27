@@ -12,6 +12,7 @@ import { isImageModel, listModels } from '@/lib/nine-router'
 import { SettingsForm } from './settings-form'
 import { BillingForm } from './billing-form'
 import { TrialForm } from './trial-form'
+import { VideoForm } from './video-form'
 import { WhatsappForm } from './whatsapp-form'
 import { getBillingCatalog } from '@/lib/billing-catalog'
 
@@ -59,6 +60,7 @@ async function Settings() {
       {billing ? <BillingForm key={billing.version} {...billing} /> : <Notice tone="warning">{t('settingsPage.runTheBillingCatalogMigrationToConfigure')}</Notice>}
       <TrialForm key={Object.values(settings.trialLimits).join('-')} limits={settings.trialLimits} />
       <WhatsappForm key={settings.whatsappNumber} number={settings.whatsappNumber} />
+      <VideoForm key={settings.videoAccess} access={settings.videoAccess} />
       {modelsError && <Notice tone="warning">{modelsError}</Notice>}
       <SettingsForm
         values={{

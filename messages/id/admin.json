@@ -723,6 +723,23 @@
     "saved": "Nomor WhatsApp disimpan.",
     "hidden": "Tombol WhatsApp disembunyikan."
   },
+  "videoForm": {
+    "title": "Editor video dan Reels",
+    "hint": "Mengatur siapa yang melihat menu Video editor dan tombol Jadikan Reels. Perubahan berlaku paling lama setengah menit, tanpa pasang ulang.",
+    "access": "Siapa yang bisa memakai",
+    "options": {
+      "off": "Mati untuk semua, termasuk admin",
+      "test": "Admin dan akun uji",
+      "all": "Semua pengguna"
+    },
+    "save": "Simpan akses video",
+    "saveFailed": "Akses video gagal disimpan. Sudah jalankan migrasi 20261231000000_video_editor_4.sql?",
+    "saved": {
+      "off": "Editor video dimatikan. Pekerjaan yang sedang jalan diselesaikan, yang menunggu tetap di antrean.",
+      "test": "Editor video terbuka untuk admin dan akun uji.",
+      "all": "Editor video terbuka untuk semua pengguna."
+    }
+  },
   "trialForm": {
     "title": "Paket gratis",
     "hint": "Jatah pengguna yang belum berlangganan. Dihitung total per akun dan tidak pernah di-reset.",

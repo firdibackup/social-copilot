@@ -6,6 +6,7 @@ import { ConfigError, describeError } from './errors'
 import { readChannelConfig, type ChannelConfig } from './image-channel-options'
 import { db, unwrap } from './supabase'
 import { readTrialLimits, trialLimitColumns } from './trial-limits-options'
+import { readVideoAccess, type VideoAccess } from './video-access-options'
 
 /** Verified on 2026-10-16. Overridable, since 9Router's image models change with its Codex version. */
 export const DEFAULT_IMAGE_MODEL = 'cx/gpt-image-2.5-sunburst'
@@ -30,6 +31,8 @@ export interface AppSettings {
   whatsappNumber: string
   /** Admin › Pengaturan › Paket gratis. */
   trialLimits: TrialLimits
+  /** Admin › Pengaturan › Editor video: who may use it. */
+  videoAccess: VideoAccess
   updatedAt: Date | null
 }
 
@@ -45,6 +48,8 @@ interface SettingsRow {
   whatsapp_number?: string | null
   /** Missing until 20261225000000_saluran_gambar.sql runs. */
   image_channels?: unknown
+  /** Missing until 20261231000000_video_editor_4.sql runs. */
+  video_access?: string | null
   updated_at: string
 }
 
@@ -59,6 +64,7 @@ const defaults = (): AppSettings => ({
   boostNewsPhotos: true,
   whatsappNumber: DEFAULT_WHATSAPP,
   trialLimits: DEFAULT_TRIAL_LIMITS,
+  videoAccess: readVideoAccess(null),
   updatedAt: null,
 })
 
@@ -79,6 +85,7 @@ function fromRow(row: SettingsRow | null): AppSettings {
     boostNewsPhotos: row.boost_news_photos ?? true,
     whatsappNumber: row.whatsapp_number ?? DEFAULT_WHATSAPP,
     trialLimits: readTrialLimits(row),
+    videoAccess: readVideoAccess(row.video_access),
     updatedAt: new Date(row.updated_at),
   }
 }
@@ -169,6 +176,12 @@ export async function trialLimits(): Promise<TrialLimits> {
 /** Lowering a limit takes nothing back: only the next use is refused. Leaves the other settings as they are. */
 export async function saveTrialLimits(adminId: string, limits: TrialLimits): Promise<void> {
   unwrap(await db().from('app_settings').upsert({ id: true, ...trialLimitColumns(limits), updated_at: new Date().toISOString(), updated_by: adminId }))
+  clearSettingsCache()
+}
+
+/** Other processes follow within CACHE_MS. Leaves the other settings as they are. */
+export async function saveVideoAccess(adminId: string, access: VideoAccess): Promise<void> {
+  unwrap(await db().from('app_settings').upsert({ id: true, video_access: access, updated_at: new Date().toISOString(), updated_by: adminId }))
   clearSettingsCache()
 }
 

@@ -723,6 +723,23 @@
     "saved": "WhatsApp number saved.",
     "hidden": "WhatsApp button hidden."
   },
+  "videoForm": {
+    "title": "Video editor and Reels",
+    "hint": "Sets who sees the Video editor menu and the Turn into a reel button. A change takes effect within half a minute, without a deploy.",
+    "access": "Who can use it",
+    "options": {
+      "off": "Off for everyone, admins included",
+      "test": "Admins and test accounts",
+      "all": "All users"
+    },
+    "save": "Save video access",
+    "saveFailed": "Could not save video access. Has the migration 20261231000000_video_editor_4.sql been run?",
+    "saved": {
+      "off": "The video editor is off. Running jobs finish, waiting ones stay in the queue.",
+      "test": "The video editor is open to admins and test accounts.",
+      "all": "The video editor is open to all users."
+    }
+  },
   "trialForm": {
     "title": "Free plan",
     "hint": "What users without a subscription may use. Counted in total per account and never reset.",

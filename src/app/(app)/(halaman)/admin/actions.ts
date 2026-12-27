@@ -17,7 +17,7 @@ import {
   setPassword,
 } from '@/lib/admin'
 import { parseAdjustment, parseGrantDays, parsePassword, parseSettings } from '@/lib/admin-options'
-import { saveAppSettings, saveTrialLimits, saveWhatsappNumber } from '@/lib/app-settings'
+import { saveAppSettings, saveTrialLimits, saveVideoAccess, saveWhatsappNumber } from '@/lib/app-settings'
 import { requireAdmin } from '@/lib/auth'
 import { describeError } from '@/lib/errors'
 import { isJpeg, MAX_IMAGE_BYTES } from '@/lib/image'
@@ -28,6 +28,7 @@ import { parseTrialLimits, TRIAL_LIMIT_FIELDS } from '@/lib/trial-limits-options
 import { analyzeTemplates } from '@/lib/template-ai'
 import { parseTemplateEdit } from '@/lib/template-options'
 import { addTemplate, deleteTemplate, importLegacyTemplates, setTemplateActive, TemplateError, updateTemplate } from '@/lib/templates'
+import { VIDEO_ACCESS } from '@/lib/video-access-options'
 import { normalizeWhatsapp } from '@/lib/whatsapp'
 
 export interface FormState {
@@ -73,6 +74,24 @@ export async function saveWhatsappAction(_previous: FormState, formData: FormDat
   await logAdminAction(admin, 'save_settings', null, { whatsappNumber: number })
   refresh()
   return done(number ? t('whatsappForm.saved') : t('whatsappForm.hidden'))
+}
+
+/** Admin › Pengaturan › Editor video. Every server process follows within half a minute. */
+export async function saveVideoAccessAction(_previous: FormState, formData: FormData): Promise<FormState> {
+  const t = await getTranslations('admin')
+
+  const admin = await requireAdmin()
+  const access = VIDEO_ACCESS.find((value) => value === formData.get('access'))
+  if (!access) return failed(t('videoForm.saveFailed'))
+  try {
+    await saveVideoAccess(admin.id, access)
+  } catch (error) {
+    console.error('[admin] akses editor video gagal disimpan:', describeError(error))
+    return failed(t('videoForm.saveFailed'))
+  }
+  await logAdminAction(admin, 'save_settings', null, { videoAccess: access })
+  refresh()
+  return done(t(`videoForm.saved.${access}`))
 }
 
 /** Admin › Pengaturan › Paket gratis: applies to every free user at the next use; nothing used is taken back. */

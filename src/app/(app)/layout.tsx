@@ -121,7 +121,7 @@ export default async function AppLayout({ children }: AppLayoutProps) {
 /** The sidebar's Admin link, for admins only. */
 async function VideoNav() {
   const user = await currentUser()
-  return user && canUseVideo(user) ? <VideoSection /> : null
+  return user && await canUseVideo(user) ? <VideoSection /> : null
 }
 
 async function AdminNav() {

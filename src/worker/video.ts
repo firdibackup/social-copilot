@@ -1,6 +1,7 @@
 // Video worker: `npm run worker:video`. Apart from the other worker, so a render that dies or eats memory never holds up
 // slides, chat or publishing. One job of each group at a time, and only
 // one of them at the heavy work (heavy.ts): a render, a conversion or a transcription. The rest mostly waits on others.
+import { getAppSettings } from '@/lib/app-settings'
 import { describeError } from '@/lib/errors'
 import { processVideoJob, sweepVideoFiles } from '@/lib/video/job-runner'
 import { claimVideoJob } from '@/lib/video/jobs'
@@ -24,7 +25,8 @@ function sleep(ms: number): Promise<void> {
 async function jobLoop(kinds: readonly JobKind[]): Promise<void> {
   while (!stopping.signal.aborted) {
     try {
-      const job = await claimVideoJob(kinds)
+      // Switched off in Admin › Pengaturan: what runs is finished, what waits stays in the queue and holds no credits.
+      const job = (await getAppSettings()).videoAccess === 'off' ? null : await claimVideoJob(kinds)
       if (job) {
         const started = Date.now()
         await processVideoJob(job, stopping.signal)
