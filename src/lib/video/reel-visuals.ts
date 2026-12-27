@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { copyFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import sharp from 'sharp'
-import { AiOutputError, readJson, runLogged, snippetOf } from '../ai'
+import { AiOutputError, runLogged, snippetOf } from '../ai'
 import { writerModel } from '../app-settings'
 import type { BoostStory } from '../boost-script'
 import { contactSheet, downloadThumb } from '../boost-visual'
@@ -23,7 +23,7 @@ import { isNight, pictureFlaw } from './picture-flaw'
 import { cardFor, changesIn } from './reel-card-check'
 import type { ReelCard } from './reel-cards'
 import { cardsMax, fillSpeed, type ReelVisual, type SceneVisuals } from './reel-doc'
-import { forgedIn, framing, parseReelReview, readDrawings, reviewFaults, type Drawings } from './reel-drawings'
+import { forgedIn, framing, lastJson, parseReelReview, readDrawings, reviewFaults, type Drawings } from './reel-drawings'
 import { reelFrames } from './reel-frames'
 import { buildReelDrawMessages, buildReelPickMessages, buildReelReviewMessages, drawingPrompt, FIT_MIN, type Drawing, type PickCandidate, type ReviewShot } from './reel-prompt'
 import type { VideoDoc } from './doc'
@@ -85,7 +85,7 @@ export interface ReelPicks {
 
 /** `blames`: whether being recognised in this picture is enough to keep it out, whatever score it got. */
 export function parseReelPicks(content: string, scenes: number, count: number, blames: (index: number) => boolean = () => false): ReelPicks {
-  const answer = readJson(content)
+  const answer = lastJson(content)
   if (!answer) throw new AiOutputError(snippetOf(content))
   const rows = (value: unknown) => (Array.isArray(value) ? value : []).flatMap((item): (Record<string, unknown> & { index: number })[] => {
     const no = Number(item?.no)

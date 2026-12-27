@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { framing, parseReelReview, readDrawings, reviewFaults, sameThing, type Drawings } from './reel-drawings'
+import { framing, lastJson, parseReelReview, readDrawings, reviewFaults, sameThing, type Drawings } from './reel-drawings'
 
 const plan = (kind: string, subject = kind) => ({ kind, subject })
 const answer = (...adegan: object[]) => JSON.stringify({ adegan })
@@ -27,6 +27,20 @@ describe('the drawings of a reel', () => {
       'Adegan 3: Mount Fuji bukan dari tempat berita ini.', 'Adegan 5: belum ada.',
     ])
     expect(readDrawings(answer({ no: 1, subject: 'mountain', kind: 'mountain', picture: 'Mount Fuji.' }), [0], new Map(), 'Wisata Mount Fuji ditutup').issues).toEqual([])
+  })
+
+  it('takes another example of what a list is about, but not the same one twice, and only in a list', () => {
+    const made: Drawings = new Map([[0, { subject: 'small red box bag', kind: 'bag', picture: 'x', distance: 'wide', angle: 'eye' }]])
+    const rows = [{ no: 2, subject: 'large tan tote', kind: 'tote', picture: 'A tote.' }, { no: 3, subject: 'Small red box bags', kind: 'bag', picture: 'A bag.' }]
+    const read = (pokok: string) => [...readDrawings(JSON.stringify({ pokok, adegan: rows }), [1, 2], made, '9 tas').plans.keys()]
+    expect(read('handbag')).toEqual([1])
+    expect(read('')).toEqual([])
+    expect(read('ship')).toEqual([])
+  })
+
+  it('reads the corrected object of an answer that starts over', () => {
+    expect(lastJson('{"adegan": [{"no": 4, "}": ""}]}\n\nWait, correcting the JSON formatting:\n\n{"adegan": [\n  {"no": 5}\n]}')).toEqual({ adegan: [{ no: 5 }] })
+    expect(lastJson('{"a": 1')).toBeNull()
   })
 
   it('never draws money, a state emblem or a product the story names, also not as another word for it', () => {

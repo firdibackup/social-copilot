@@ -43,13 +43,28 @@ export const forgedIn = ({ subject, picture }: Pick<Drawing, 'subject' | 'pictur
 
 export type Drawings = Map<number, Drawing>
 
+/** The object in the answer; of an answer that starts over ("Wait, correcting the JSON"), the last whole one. */
+export function lastJson(content: string): ReturnType<typeof readJson> {
+  const whole = readJson(content)
+  if (whole) return whole
+  for (const { index } of [...content.matchAll(/^\{/gm)].reverse()) {
+    const later = readJson(content.slice(index))
+    if (later) return later
+  }
+  return null
+}
+
 /** The drawings in the answer that may be made, why the others may not, and the scenes better off with a card. `made` holds what the reel already has. */
 export function readDrawings(content: string, wanted: readonly number[], made: Drawings, about: string, cardsFull = false): { plans: Drawings; cards: number[]; issues: string[] } {
-  const answer = readJson(content)
+  const answer = lastJson(content)
   if (!answer) throw new AiOutputError(snippetOf(content))
   const rows: unknown[] = Array.isArray(answer.adegan) ? answer.adegan : []
   const text = (value: unknown, max: number) => String(value ?? '').replace(/\s+/g, ' ').trim().slice(0, max)
   const products = (Array.isArray(answer.produk) ? answer.produk : []).map((one: { nama?: unknown; jenis?: unknown } | null) => text(one?.nama, 60)).filter((name) => name.length > 2)
+  // "9 tas desainer": every scene is about a bag, so another bag is another example, not the same picture again.
+  const listed = text(answer.pokok, 40)
+  const again = (one: Pick<Drawing, 'kind' | 'subject'>, other: Drawing) => sameThing(one, other)
+    && !(listed && sameThing({ kind: listed, subject: listed }, one) && words(one.subject).join(' ') !== words(other.subject).join(' '))
   const cards: number[] = []
   const plans: Drawings = new Map()
   const issues: string[] = []
@@ -68,7 +83,7 @@ export function readDrawings(content: string, wanted: readonly number[], made: D
       continue
     }
     const abroad = (`${subject} ${picture}`.match(ABROAD) ?? []).filter((name) => !about.toLowerCase().includes(name.toLowerCase()))
-    const twin = [...made, ...plans].find(([, other]) => sameThing({ kind, subject }, other))
+    const twin = [...made, ...plans].find(([, other]) => again({ kind, subject }, other))
     const forged = forgedIn({ subject, picture })
     const product = products.find((name) => `${subject} ${picture}`.toLowerCase().includes(name.toLowerCase()))
     const used = USER.test(`${subject} ${picture}`) && UNSEEN.test(`${subject} ${picture}`)
@@ -104,7 +119,7 @@ const aimOf = (value: unknown): Review['aim'] => {
 }
 
 export function parseReelReview(content: string, count: number): (Review | null)[] {
-  const answer = readJson(content)
+  const answer = lastJson(content)
   if (!answer) throw new AiOutputError(snippetOf(content))
   const rows: unknown[] = Array.isArray(answer.gambar) ? answer.gambar : []
   return Array.from({ length: count }, (_, index) => {

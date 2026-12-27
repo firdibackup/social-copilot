@@ -1,6 +1,6 @@
 import 'server-only'
 import { randomUUID } from 'node:crypto'
-import { AiOutputError, readJson, snippetOf } from '../ai'
+import { AiOutputError, snippetOf } from '../ai'
 import type { ContentLanguage } from '../ai-language'
 import { calmHook, type BoostStory } from '../boost-script'
 import type { BrandContext } from '../brand-options'
@@ -12,6 +12,7 @@ import { VideoError } from './error'
 import { REEL_PICTURES, VOICE_TEXT_MAX, type ReelPicture, type ReelScene } from './options'
 import { buildReelMessages, REEL_LIMITS, reelFixMessage, reelSourceLine, SPEED } from './reel-prompt'
 import { changeCard, changesIn, exactOnCard, halfChanges, noChangeOnCard, parseCard, sentencesOf, strangeOnCard } from './reel-card-check'
+import { lastJson } from './reel-drawings'
 import { misread, repairSpoken, shownOf, spokenOf } from './spoken'
 
 export interface ReelScript {
@@ -68,7 +69,7 @@ export function unknownNumbers(text: string, story: BoostStory): string[] {
 
 /** The script in the model's answer. What code can put right by itself is put right here, the rest is for reelIssues. */
 export function parseReelAnswer(content: string, story: BoostStory, language: ContentLanguage): ReelScript {
-  const answer = readJson(content)
+  const answer = lastJson(content)
   const listed: unknown[] = Array.isArray(answer?.adegan) ? answer.adegan : []
   const about = `${story.title} ${story.summary}`
   const sensitive = answer?.sensitif === true || SENSITIVE.test(about)
