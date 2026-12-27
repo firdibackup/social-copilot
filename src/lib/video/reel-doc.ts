@@ -48,7 +48,10 @@ const MUSIC_FADE_OUT_MS = 1500
 const TITLE_TOP = 0.2
 const LABEL_GAP = 0.035
 
-/** The words of a card's voice without the part with the number that already stands there in big letters. */
+/**
+ * The words of a card's voice without the number at its end that already stands there in big letters. A number with
+ * more words after it stays: "Itu 11 persen di atas proyeksi" would read "Itu persen di atas proyeksi".
+ */
 export function withoutTitle(words: readonly CaptionWord[], title: string): CaptionWord[] {
   const shown = title.split(/\s+/).map(bare).filter(Boolean)
   const said = words.map((word) => bare(word.text))
@@ -60,7 +63,7 @@ export function withoutTitle(words: readonly CaptionWord[], title: string): Capt
       if (length > run.length && /\d/.test(said.slice(from, from + length).join(''))) run = { from, length }
     }
   }
-  return words.filter((_, index) => index < run.from || index >= run.from + run.length)
+  return run.from + run.length === words.length ? words.slice(0, run.from) : [...words]
 }
 
 /** How long each scene is on screen. */

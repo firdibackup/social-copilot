@@ -73,7 +73,10 @@ describe('findReelVisuals', () => {
     await expect(shown(4, Array.from({ length: 4 }, () => empty), false)).rejects.toMatchObject({ code: 'no_pictures' })
     expect(generateImage).toHaveBeenCalledTimes(4)
     vi.mocked(generateImage).mockImplementation(async () => thumb.bytes.toString('base64'))
+    vi.mocked(generateImage).mockClear()
     expect(await shown(4, Array.from({ length: 4 }, () => empty), false)).toEqual(Array(4).fill('Ilustrasi AI'))
+    // The second drawing knows of the first, so one story is not the same picture four times.
+    expect(vi.mocked(generateImage).mock.calls.map(([{ prompt }]) => prompt.includes('already has a wide view'))).toEqual([false, true, true])
   })
 
   it('allows an ordinary story two cards that are not side by side', async () => {
@@ -114,6 +117,11 @@ describe('findReelVisuals', () => {
     expect(asked.slice(0, 4)).toEqual([3, 1, 1, 3])
     expect(warn.mock.calls.flat().join()).toMatch(/2 dari \d+ kata kunci gagal, tertahan 0 detik/)
     warn.mockRestore()
+  })
+
+  it('asks once more when the answer about the pictures cannot be read', async () => {
+    vi.mocked(writerCompletion).mockResolvedValueOnce('{"gambar":[{"no":1,"isi":"sebuah "warung""}')
+    expect(await shown(4, [one(1), one(2), one(3), one(4)], false)).toEqual(['g1', 'g2', 'g3', 'g4'])
   })
 
   it('says on every found picture of a sad story that it is not a photo of the event', async () => {

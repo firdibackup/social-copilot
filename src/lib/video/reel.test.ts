@@ -215,7 +215,9 @@ describe('reel document', () => {
 
   it('does not repeat a card\'s number in the subtitles, and hangs titles clear of the credit', () => {
     const words = ['Harga', 'naik', 'jadi', 'Rp25.000', 'per', 'kilo,', 'pekan', 'ini.'].map((text, i) => ({ text, startMs: i * 300, endMs: i * 300 + 300 }))
-    expect(withoutTitle(words, 'Rp25.000 per kilo').map((word) => word.text)).toEqual(['Harga', 'naik', 'jadi', 'pekan', 'ini.'])
+    expect(withoutTitle(words.slice(0, 6), 'Rp25.000 per kilo').map((word) => word.text)).toEqual(['Harga', 'naik', 'jadi'])
+    // Never a hole in the middle of the sentence.
+    expect(withoutTitle(words, 'Rp25.000 per kilo')).toEqual(words)
     expect(withoutTitle(words, 'Harga naik')).toEqual(words)
     const long = buildReelDoc([part(1, 3000), { ...part(2, 3000), scene: { ...parts[0].scene, onScreen: 'Judul panjang yang butuh beberapa baris di layar' } }], { voiceName: 'Ardi', ratePct: 0, calm: false, source: 'Sumber: Berita Uji' })
     const box = (text: string) => { const item = long.texts.find((one) => one.text.startsWith(text))!; const half = textHeight(item, '9:16') / 2; return [item.transform.y - half, item.transform.y + half] }

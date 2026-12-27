@@ -197,9 +197,15 @@ async function judgePictures(
   const none = (): ReelPicks => ({ scenes: scenes.map(() => []), things: scenes.map(() => 0), places: scenes.map(() => ''), rejected: new Set(), seen: [] })
   if (!shown.length) return none()
   const sheets = await sheetsOf(shown.map((item) => item.thumb))
-  return runLogged(scope.userId, 'content_slide', { purpose: 'reel_visual', projectId: job.project_id }, async () =>
-    parseReelPicks(await writerCompletion(buildReelPickMessages(story, scenes, shown, sheets, { sensitive, crime }), signal, undefined, 'low'), scenes.length, shown.length, (index) => crime && !shown[index].news),
-  { model: writerModel(), logOutput: ({ scenes: fits, seen }) => ({ seen, scenes: fits.map((list) => list.map(({ index, general }) => `${index + 1}${general ? 'u' : ''}`).join(' ')) }) }).catch((error: unknown) => {
+  const ask = async () =>
+    parseReelPicks(await writerCompletion(buildReelPickMessages(story, scenes, shown, sheets, { sensitive, crime }), signal, undefined, 'low'), scenes.length, shown.length, (index) => crime && !shown[index].news)
+  // One broken quote in so long an answer would cost the reel every picture it found: ask once more.
+  const picked = () => ask().catch((error: unknown) => {
+    if (error instanceof AiOutputError) return ask()
+    throw error
+  })
+  return runLogged(scope.userId, 'content_slide', { purpose: 'reel_visual', projectId: job.project_id }, picked,
+    { model: writerModel(), logOutput: ({ scenes: fits, seen }) => ({ seen, scenes: fits.map((list) => list.map(({ index, general }) => `${index + 1}${general ? 'u' : ''}`).join(' ')) }) }).catch((error: unknown) => {
     signal.throwIfAborted()
     // Unchecked pictures could show the wrong thing, so then the story's photo and the AI pictures carry the reel.
     console.error('[video] pemilihan gambar gagal:', describeError(error))
@@ -259,8 +265,11 @@ export async function findReelVisuals(
     console.error(`[video] ${what} gagal disiapkan, pakai pilihan lain:`, describeError(error))
     return null
   })
+  /** What the pictures by AI so far stand for: a story about a ship would otherwise draw the same ship four times. */
+  const drawnFor: string[] = []
   const draw = ({ onScreen, voice, scene: idea }: ReelScene): Promise<ReelVisual> => {
-    const prompt = `${boostIllustrationPrompt(story.title, { title: onScreen, body: voice }, { scene: idea, shape: 'tall' })}\nNo QR codes or barcodes anywhere, not even on a screen or a sticker.`
+    const other = drawnFor.length ? `\nThis video already has a wide view of the news subject, drawn for: ${drawnFor.join('; ')}. Never repeat that view: show one telling object of this sentence up close, a detail, or a clearly different place or angle.` : ''
+    const prompt = `${boostIllustrationPrompt(story.title, { title: onScreen, body: voice }, { scene: idea, shape: 'tall' })}\nNo QR codes or barcodes anywhere, not even on a screen or a sticker.${other}`
     return runLogged(scope.userId, 'content_slide', { purpose: 'reel_image', projectId: job.project_id, prompt },
       () => generateImage({ prompt, size: '1088x1920', images: [], group: job.project_id ?? undefined }, undefined, signal), { logOutput: () => null })
       .then(async (b64) => {
@@ -277,7 +286,8 @@ export async function findReelVisuals(
   const drawn = async (scene: ReelScene): Promise<ReelVisual | null> => {
     if (failed >= AI_FAILS_MAX) return null
     const made = await attempt(draw(scene), 'gambar AI') ?? await attempt(draw(scene), 'gambar AI (percobaan kedua)')
-    if (!made) failed++
+    if (made) drawnFor.push(scene.voice)
+    else failed++
     return made
   }
 
