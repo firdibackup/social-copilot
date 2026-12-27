@@ -11,6 +11,7 @@ import type { Motion, Transition } from './doc'
 import { VideoError } from './error'
 import { REEL_PICTURES, VOICE_TEXT_MAX, type ReelPicture, type ReelScene } from './options'
 import { buildReelMessages, REEL_LIMITS, reelFixMessage, reelSourceLine, SPEED } from './reel-prompt'
+import { changeCard, changesIn, halfChanges, parseCard, sentencesOf, strangeOnCard } from './reel-card-check'
 import { misread, repairSpoken, shownOf, spokenOf } from './spoken'
 
 export interface ReelScript {
@@ -37,6 +38,8 @@ const SENSITIVE = /\b(banjir|gempa|longsor|tsunami|bencana|meninggal|tewas|korba
 
 /** What the news doesn't tell. Worth a sentence, but in the middle: as its last words it leaves the viewer with nothing. */
 const UNKNOWN = /\b(?:(?:belum|tidak|tak)\s+(?:\p{L}+\s+)?(?:(?:disebut|menyebut|dirinci|merinci)(?:kan)?|dijelaskan|menjelaskan|diumumkan|mengumumkan|diketahui|ada (?:keterangan|kabar|informasi|kepastian))|belum (?:jelas|pasti)|(?:hasn't|has not|haven't|have not|doesn't|does not|didn't|did not|yet to)\s+(?:\p{L}+\s+)?(?:say|said|name|named|mention\p{L}*|disclose\p{L}*|give|given|reveal\p{L}*|confirm\p{L}*|specif\p{L}*)|unclear|unknown|undisclosed|not (?:yet )?(?:been )?(?:known|disclosed|mentioned|specified|announced))(?!\p{L})/iu
+/** The same about the news itself. That is our reading of it, not a fact in it: never said (QA, 28 Dec 2026: the article had not even been read). */
+const ABOUT_NEWS = /(?<!\p{L})(?:berita|beritanya|artikel(?:nya)?|laporan(?:nya)?|sumber(?:nya)?|media(?:nya)?|kabar(?:nya)?|the (?:story|article|report|news|outlet))(?!\p{L})[^.!?]{0,40}$/iu
 const SOURCE = /^(?:sumber|source)\s*:/i
 /** A closing sentence that gives the viewer something: a question, something to do, or what it comes down to. */
 const CLOSES = /\?|(?<!\p{L})(?:simpan|cek|coba|pastikan|catat|bandingkan|siapkan|tunggu|pantau|tulis|ceritakan|bagikan|hindari|lihat|jaga|hubungi|waspadai?|kenali|gunakan|cocokkan|periksa|manfaatkan|tanyakan|pilih|ikuti|baca|ingat|kunjungi|jangan|tandai|kirim|ajak|hitung|sisihkan|pelajari|lapor(?:kan)?|konsultasikan|sebaiknya|save|check|try|make sure|compare|wait|watch|tell|share|avoid|look|keep|call|choose|follow|read|remember|visit|don't|plan|learn|report it|ask|talk to)(?!\p{L})|^(?:nah, )?(?:jadi|intinya|artinya|singkatnya|kesimpulannya|so|in short|bottom line|that means)(?!\p{L})/iu
@@ -86,6 +89,7 @@ export function parseReelAnswer(content: string, story: BoostStory, language: Co
     return say ? [{
       id: randomUUID(), voice: shownOf(say), say, onScreen: flat(row.teks_layar, 60),
       queries: [...new Set(queries.map((query) => flat(query, 60)).filter(Boolean))].slice(0, 3), scene: flat(visual.adegan_ai, 400),
+      product: flat(visual.produk, 60) || undefined, card: parseCard(row.kartu) ?? undefined,
       picture: !mayDraw && wanted === 'gambar_ai' ? 'commons_foto' : wanted,
       motion: sensitive && motion !== 'zoomOut' && motion !== 'none' ? 'zoomIn' : motion, transition: transitionOf(row.transisi, scene),
     }] : []
@@ -98,6 +102,15 @@ export function parseReelAnswer(content: string, story: BoostStory, language: Co
   return { scenes, caption: clip(caption, TEMPLATE_CAPTION_MAX), sensitive, crime, mayDraw }
 }
 
+/** Sentences on what the news leaves out. Only the news itself may say that something isn't known yet. */
+const isSilence = (sentence: string, story: BoostStory) => {
+  const line = shownOf(sentence).replaceAll('’', "'")
+  const found = line.match(UNKNOWN)
+  return Boolean(found) && (ABOUT_NEWS.test(line.slice(0, found!.index)) || !UNKNOWN.test(`${story.summary} ${story.article}`.replaceAll('’', "'")))
+}
+const silentIn = (text: string, story: BoostStory) => text.split('\n').flatMap(sentencesOf).filter((sentence) => isSilence(sentence, story))
+const withoutSilence = (text: string, story: BoostStory) => text.split('\n').map((line) => sentencesOf(line).filter((sentence) => !isSilence(sentence, story)).join(' ')).join('\n')
+
 const inventedIn = ({ scenes, caption }: ReelScript, story: BoostStory) =>
   unknownNumbers([...scenes.flatMap((scene) => [scene.voice, scene.onScreen]), caption.replaceAll(story.url, '')].join(' '), story)
 
@@ -107,6 +120,27 @@ const twinTitles = (scenes: readonly ReelScene[]) => {
   const titles = scenes.map((scene) => titleOf(scene.onScreen))
   return titles.map((title, index) => title !== '' && titles.indexOf(title) < index)
 }
+
+/** Slips a viewer is misled by. A script with fewer of these always beats one with fewer of the others. */
+export function reelFaults(script: ReelScript, story: BoostStory): string[] {
+  const { scenes, caption } = script
+  const named = scenes.map(({ product }) => Boolean(product))
+  const most = Math.floor(scenes.length / 2)
+  return [
+    ...scenes.flatMap((scene, index) => halfChanges(`${scene.voice} ${scene.onScreen}`, story).map((change) =>
+      `Adegan ${index + 1}: angka yang berubah harus lengkap di suara, ${change}. Kalau nilai awalnya tidak ada di berita, jangan pakai angka itu.`)),
+    ...scenes.flatMap((scene, index) => (silentIn(`${scene.voice}\n${scene.onScreen}`, story).length ? [`Adegan ${index + 1}: jangan membicarakan hal yang tidak ada di berita. Ganti dengan fakta dari berita, atau hapus.`] : [])),
+    ...(silentIn(caption, story).length ? ['Caption: jangan membicarakan hal yang tidak ada di berita.'] : []),
+    ...(named.filter(Boolean).length > most || named.some((one, index) => one && named[index + 1] && named[index + 2])
+      ? [`${named.filter(Boolean).length} adegan menyebut nama barang bermerek. Paling banyak ${most}, dan tidak lebih dari 2 berurutan. Kumpulkan namanya di satu kartu "daftar", adegan lain bicara tentang jenis barangnya secara umum.`] : []),
+  ]
+}
+
+const cardIssues = ({ scenes }: ReelScript, story: BoostStory): string[] => scenes.flatMap(({ card }, index) => {
+  if (!card) return [`Adegan ${index + 1}: "kartu" belum ada, atau isinya lebih panjang dari batasnya.`]
+  const strange = strangeOnCard(card, story)
+  return strange.length ? [`Adegan ${index + 1}: di "kartu" ada yang tidak ada di berita: ${strange.join(', ')}. Tulis persis seperti di berita; huruf besar hanya di awal dan untuk nama.`] : []
+})
 
 /** What is wrong with a script, in words the model can act on. */
 export function reelIssues(script: ReelScript, story: BoostStory, language: ContentLanguage): string[] {
@@ -120,6 +154,8 @@ export function reelIssues(script: ReelScript, story: BoostStory, language: Cont
   const seen = [...scenes.flatMap((scene) => [scene.voice, scene.onScreen]), caption.replace(/https?:\S+|#\S+/g, ' ')].join(' ').toLowerCase().replaceAll('’', "'")
   const banned = (language === 'en' ? [...BANNED, ...BANNED_ENGLISH] : BANNED).filter((word) => new RegExp(`(?<!\\p{L})${word}(?!\\p{L})`, 'u').test(seen))
   return [
+    ...reelFaults(script, story),
+    ...cardIssues(script, story),
     ...(scenes.length < count.min ? [`Baru ${scenes.length} adegan, harus ${count.min} sampai ${count.max}.`] : []),
     ...(lasts(SPEED.ardi) < seconds.min ? [`Naskah terlalu pendek, kira-kira ${Math.round(lasts(SPEED.ardi))} detik. Total ucapan harus 380 sampai 520 huruf.`] : []),
     ...(lasts(SPEED.gadis) > seconds.max ? [`Naskah terlalu panjang, kira-kira ${Math.round(lasts(SPEED.gadis))} detik. Total ucapan harus 380 sampai 520 huruf.`] : []),
@@ -146,7 +182,6 @@ export function reelIssues(script: ReelScript, story: BoostStory, language: Cont
   ]
 }
 
-const sentencesOf = (line: string) => line.split(/(?<=[.!?])\s+/).filter(Boolean)
 const closes = (say: string) => sentencesOf(shownOf(say).replaceAll('’', "'")).some((sentence) => CLOSES.test(sentence))
 const isOpenEnd = (text: string) => UNKNOWN.test(shownOf(text).replaceAll('’', "'"))
 
@@ -160,24 +195,39 @@ export function closeReel(script: ReelScript, language: ContentLanguage): ReelSc
   return { ...script, scenes: [...script.scenes.slice(0, -1), { ...last, say, voice: shownOf(say), onScreen }] }
 }
 
+/** What code can still put right after the last try: no word on what the news leaves out, and only cards that hold. */
+export function settleReel(script: ReelScript, story: BoostStory, language: ContentLanguage): ReelScript {
+  const scenes = script.scenes.flatMap((scene): ReelScene[] => {
+    const say = sentencesOf(scene.say).filter((sentence) => !isSilence(sentence, story)).join(' ')
+    if (!say) return []
+    const next = { ...scene, say, voice: shownOf(say), onScreen: isSilence(scene.onScreen, story) ? '' : scene.onScreen }
+    const change = changeCard(next, language)
+    const card = scene.card && !strangeOnCard(scene.card, story).length ? scene.card : undefined
+    return [{ ...next, card: change && card?.kind !== 'perbandingan' ? change : card, picture: changesIn(next.voice).length ? 'kartu_teks' : scene.picture }]
+  })
+  return { ...script, scenes, caption: withoutSilence(script.caption, story).trim() }
+}
+
 const TRIES = 3
 
 /**
- * Writes the script, sending it back twice at most. The answer with the fewest slips is used, because a hook that
- * takes a second longer is no reason to fail; a number that isn't in the story, or a script too short to be one, is.
+ * Writes the script, sending it back twice at most, and once more for a slip that misleads. The answer with the fewest
+ * slips is used, because a hook that takes a second longer is no reason to fail; a number that isn't in the story, or a
+ * script too short to be one, is.
  */
 export async function writeReelScript(story: BoostStory, brand: BrandContext | null, language: ContentLanguage, voiceLabel: string, signal: AbortSignal): Promise<ReelScript> {
   const messages = buildReelMessages(story, brand, language, voiceLabel)
-  let best: { script: ReelScript; issues: string[] } | null = null
+  let best: { script: ReelScript; issues: string[]; faults: number } | null = null
   let last = ''
   let issues: string[] = []
-  for (let attempt = 0; attempt < TRIES && (attempt === 0 || issues.length); attempt++) {
+  for (let attempt = 0; (attempt < TRIES || (attempt === TRIES && best?.faults !== 0)) && (attempt === 0 || issues.length); attempt++) {
     last = await writerCompletion(attempt ? [...messages, { role: 'user', content: reelFixMessage(last, issues) }] : messages, signal, undefined, 'low')
     try {
       const script = parseReelAnswer(last, story, language)
       issues = reelIssues(script, story, language)
       const usable = script.scenes.length >= 4 && !inventedIn(script, story).length
-      if (usable && (!best || issues.length < best.issues.length)) best = { script, issues }
+      const faults = reelFaults(script, story).length
+      if (usable && (!best || faults < best.faults || (faults === best.faults && issues.length < best.issues.length))) best = { script, issues, faults }
     } catch (error) {
       if (!(error instanceof AiOutputError)) throw error
       issues = ['Jawabannya bukan JSON dengan daftar "adegan" yang berisi "suara".']
@@ -185,7 +235,9 @@ export async function writeReelScript(story: BoostStory, brand: BrandContext | n
   }
   if (!best) throw new VideoError('script', issues.join(' '))
   if (best.issues.length) console.warn('[video] naskah dipakai dengan catatan:', best.issues)
-  const closed = closeReel(best.script, language)
+  const settled = settleReel(best.script, story, language)
+  if (settled.scenes.length < 4) throw new VideoError('script', best.issues.join(' '))
+  const closed = closeReel(settled, language)
   const twins = twinTitles(closed.scenes)
   return { ...closed, scenes: closed.scenes.map((scene, index) => ({ ...scene, say: repairSpoken(scene.say), onScreen: twins[index] ? '' : scene.onScreen })) }
 }

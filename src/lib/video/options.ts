@@ -1,5 +1,6 @@
 import type { PostStatus } from '../post-status'
 import type { Motion, Transition, VideoDoc } from './doc'
+import type { ReelCard } from './reel-cards'
 
 /** What the browser and the server share about projects, files and jobs. No server code here. */
 
@@ -12,7 +13,7 @@ export const VIDEO_ERRORS = [
   'server', 'busy', 'connection', 'refused', 'quota', 'trial', 'storage', 'stopped', 'cancelled',
   'project_missing', 'project_broken', 'asset_missing', 'daily_limit', 'too_many_projects', 'reel_running', 'invalid_media', 'invalid_doc', 'empty_doc', 'too_short', 'over_limit', 'conflict',
   'too_big', 'too_long', 'bad_file', 'rights_missing', 'bad_link', 'link_unsupported', 'source_blocked', 'source_failed', 'no_license', 'license_limits', 'license_sharealike', 'start_late',
-  'trend_missing', 'trend_locked', 'script', 'no_pictures', 'voice', 'image', 'subtitle', 'no_speech', 'in_use',
+  'trend_missing', 'trend_locked', 'article_unreadable', 'script', 'no_pictures', 'voice', 'image', 'subtitle', 'no_speech', 'in_use',
   'not_rendered', 'already_published', 'post_locked', 'post_publishing', 'caption_long', 'time_invalid', 'publish_closed',
 ] as const
 export type VideoErrorCode = (typeof VIDEO_ERRORS)[number]
@@ -143,6 +144,10 @@ export interface ReelScene {
   onScreen: string
   queries: string[]
   scene: string
+  /** The branded product this scene names. Only a picture of exactly that one may stand here. */
+  product?: string
+  /** What the scene shows when no picture fits. */
+  card?: ReelCard
   picture: ReelPicture
   motion: Motion
   transition: Transition
