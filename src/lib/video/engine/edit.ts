@@ -1,10 +1,11 @@
 /**
  * Timeline edits. Every function returns a new doc (or the same one when nothing changes), never mutates, and keeps
- * ids stable; new ids come from the caller. Voice lines tied to a clip (`voice.clipId`) and their caption words
- * move, and are removed, together with that clip.
+ * ids stable; new ids come from the caller (`more` makes the ids of what is split or copied along with a clip).
+ * What goes with a clip when the main track changes is decided in `attach.ts`.
  */
 import { VIDEO_MAX_MS, type AudioItem, type CaptionWord, type Clip, type Keyframe, type Media, type Overlay, type TextItem, type VideoDoc } from '../doc'
 import { clamp, keyframed } from './anim'
+import { follow, talkingOver, type ClipChange } from './attach'
 import { clipSpans, projectDurationMs, type ClipSpan } from './time'
 
 export const MIN_ITEM_MS = 200
@@ -32,37 +33,8 @@ const replaceItem = (doc: VideoDoc, track: Track, id: string, next: TimedItem[])
   [track]: (doc[track] as TimedItem[]).flatMap((entry) => (entry.id === id ? next : [entry])),
 })
 
-const isClipVoice = (item: AudioItem) => item.role === 'voice' && !!item.voice?.clipId
 const middle = (word: CaptionWord) => (word.startMs + word.endMs) / 2
-
-/** After the main track changed, puts each clip's voice line and its caption words back on their clip. */
-function followClips(before: VideoDoc, after: VideoDoc, added: readonly [string, number][] = []): VideoDoc {
-  const oldStart = new Map([...clipSpans(before).map((span): [string, number] => [span.clip.id, span.startMs]), ...added])
-  const newStart = new Map(clipSpans(after).map((span) => [span.clip.id, span.startMs]))
-  const moves: { from: number; to: number; delta: number | null }[] = []
-  const audio = after.audio.flatMap((item): AudioItem[] => {
-    if (!isClipVoice(item)) return [item]
-    const clipId = item.voice!.clipId!
-    const was = oldStart.get(clipId)
-    const now = newStart.get(clipId)
-    if (was === undefined) return [item]
-    const delta = now === undefined ? null : now - was
-    moves.push({ from: item.startMs, to: item.startMs + item.durationMs, delta })
-    if (delta === null) return []
-    return delta === 0 ? [item] : [{ ...item, startMs: Math.max(0, item.startMs + delta) }]
-  })
-  if (moves.every((move) => move.delta === 0)) return after
-  const words = after.captions.words.flatMap((word): CaptionWord[] => {
-    const move = moves.find((entry) => middle(word) >= entry.from && middle(word) < entry.to)
-    if (!move || move.delta === 0) return [word]
-    if (move.delta === null) return []
-    return [{ ...word, startMs: Math.max(0, word.startMs + move.delta), endMs: Math.max(0, word.endMs + move.delta) }]
-  })
-  words.sort((a, b) => a.startMs - b.startMs)
-  return { ...after, audio, captions: { ...after.captions, words } }
-}
-
-const withClips = (doc: VideoDoc, clips: Clip[]) => followClips(doc, { ...doc, clips })
+const withClips = (doc: VideoDoc, clips: Clip[], change?: ClipChange) => follow(doc, { ...doc, clips }, change)
 
 /** Both halves of the keyframes at `atMs`, with the value at the cut written into each so nothing jumps. */
 function splitKeyframes(item: Overlay | TextItem, atMs: number): [Keyframe[], Keyframe[]] {
@@ -78,9 +50,9 @@ const shiftSource = (media: Media, byMs: number): Media =>
   media.kind === 'video' ? { ...media, trimStartMs: Math.max(0, Math.round(media.trimStartMs + byMs * media.speed)) } : media
 
 /** Cuts the clip, overlay, text or audio item `id` at `atMs` on the timeline; the second half gets `newId`. */
-export function split(doc: VideoDoc, id: string, atMs: number, newId: string): VideoDoc {
+export function split(doc: VideoDoc, id: string, atMs: number, newId: string, more?: () => string): VideoDoc {
   const span = clipSpans(doc).find((entry) => entry.clip.id === id)
-  if (span) return splitClip(doc, span, atMs, newId)
+  if (span) return splitClip(doc, span, atMs, newId, more)
   const found = trackOf(doc, id)
   if (!found) return doc
   const { track, item } = found
@@ -103,7 +75,7 @@ export function split(doc: VideoDoc, id: string, atMs: number, newId: string): V
   return replaceItem(doc, track, id, [first, second])
 }
 
-function splitClip(doc: VideoDoc, span: ClipSpan, atMs: number, newId: string): VideoDoc {
+function splitClip(doc: VideoDoc, span: ClipSpan, atMs: number, newId: string, more?: () => string): VideoDoc {
   const { clip, index, startMs } = span
   const local = Math.round(atMs - startMs)
   if (local < MIN_ITEM_MS || clip.durationMs - local < MIN_ITEM_MS) return doc
@@ -115,14 +87,7 @@ function splitClip(doc: VideoDoc, span: ClipSpan, atMs: number, newId: string): 
     transition: { kind: 'none' as const, durationMs: clip.transition.durationMs }, motionSpan: { from: cut, to },
   }
   const clips = [...doc.clips.slice(0, index), first, second, ...doc.clips.slice(index + 1)]
-  // A voice line that mostly plays over the second half now belongs to it.
-  const audio = doc.audio.map((item) =>
-    isClipVoice(item) && item.voice!.clipId === clip.id && item.startMs + item.durationMs / 2 >= atMs
-      ? { ...item, voice: { ...item.voice!, clipId: newId } }
-      : item)
-  // A shorter half can take a shorter transition, which moves it and everything after it.
-  const relinked = { ...doc, audio }
-  return followClips(relinked, { ...relinked, clips }, [[newId, startMs + local]])
+  return withClips(doc, clips, { split: { of: clip.id, id: newId, atMs: local }, newId: more })
 }
 
 /** The longest the main clip may get: its source file and the project limit. */
@@ -140,16 +105,30 @@ export function trim(doc: VideoDoc, id: string, edge: 'start' | 'end', deltaMs: 
   const index = doc.clips.findIndex((clip) => clip.id === id)
   if (index >= 0) {
     const clip = doc.clips[index]
-    let next: Clip
-    if (edge === 'start') {
-      const room = Math.max(0, VIDEO_MAX_MS - projectDurationMs(doc))
-      const earliest = -Math.min(room, clip.media.kind === 'video' ? Math.floor(clip.media.trimStartMs / clip.media.speed) : room) + 0
-      const by = Math.round(clamp(deltaMs, earliest, clip.durationMs - MIN_ITEM_MS))
-      next = { ...clip, durationMs: clip.durationMs - by, media: shiftSource(clip.media, by) }
-    } else {
-      next = { ...clip, durationMs: Math.round(clamp(clip.durationMs + deltaMs, MIN_ITEM_MS, Math.max(MIN_ITEM_MS, maxClipMs(doc, clip, sourceMs)))) }
+    const cut = (dragged: number): VideoDoc => {
+      let next: Clip
+      let headCut = 0
+      if (edge === 'start') {
+        const room = Math.max(0, VIDEO_MAX_MS - projectDurationMs(doc))
+        const earliest = -Math.min(room, clip.media.kind === 'video' ? Math.floor(clip.media.trimStartMs / clip.media.speed) : room) + 0
+        const by = Math.round(clamp(dragged, earliest, clip.durationMs - MIN_ITEM_MS))
+        next = { ...clip, durationMs: clip.durationMs - by, media: shiftSource(clip.media, by) }
+        if (clip.media.kind === 'video') headCut = by
+      } else {
+        next = { ...clip, durationMs: Math.round(clamp(clip.durationMs + dragged, MIN_ITEM_MS, Math.max(MIN_ITEM_MS, maxClipMs(doc, clip, sourceMs)))) }
+      }
+      return next.durationMs === clip.durationMs ? doc : withClips(doc, doc.clips.map((entry) => (entry === clip ? next : entry)), { headCut: { [id]: headCut } })
     }
-    return next.durationMs === clip.durationMs ? doc : withClips(doc, doc.clips.map((entry) => (entry === clip ? next : entry)))
+    let dragged = deltaMs
+    let result = cut(dragged)
+    // Shorter than what is said over it, two lines would talk at once: the cut stops where the line ends.
+    for (let turn = 0; turn < 3 && result !== doc; turn++) {
+      const over = talkingOver(doc, result)
+      if (!over || (edge === 'start' ? dragged <= 0 : dragged >= 0)) break
+      dragged = edge === 'start' ? Math.max(0, dragged - over.byMs) : Math.min(0, dragged + over.byMs)
+      result = cut(dragged)
+    }
+    return result
   }
   const found = trackOf(doc, id)
   if (!found) return doc
@@ -183,7 +162,11 @@ export function setSpeed(doc: VideoDoc, id: string, speed: number): VideoDoc {
     const durationMs = Math.max(MIN_ITEM_MS, Math.round((item.durationMs * item.media.speed) / value))
     return { ...item, durationMs, media: { ...item.media, speed: value } }
   }
-  if (doc.clips.some((clip) => clip.id === id)) return withClips(doc, doc.clips.map((clip) => (clip.id === id ? retime(clip) : clip)))
+  const clip = doc.clips.find((entry) => entry.id === id)
+  if (clip) {
+    const next = retime(clip)
+    return next === clip ? doc : withClips(doc, doc.clips.map((entry) => (entry === clip ? next : entry)), { stretch: { [id]: next.durationMs / clip.durationMs } })
+  }
   return { ...doc, overlays: doc.overlays.map((item) => (item.id === id ? retime(item) : item)) }
 }
 
@@ -194,7 +177,7 @@ export function reorderClip(doc: VideoDoc, id: string, toIndex: number): VideoDo
   if (from < 0 || from === to) return doc
   const clips = [...doc.clips]
   clips.splice(to, 0, ...clips.splice(from, 1))
-  return withClips(doc, clips)
+  return withClips(doc, clips, { hold: true })
 }
 
 /** Drags an overlay, text or audio item to start at `startMs`. Caption words of a voice line go along. */
@@ -215,14 +198,14 @@ export function moveItem(doc: VideoDoc, id: string, startMs: number): VideoDoc {
   return { ...moved, captions: { ...moved.captions, words } }
 }
 
-/** A copy right after the original (a clip) or right after it on its track. */
-export function duplicate(doc: VideoDoc, id: string, newId: string): VideoDoc {
+/** A copy right after the original (a clip, with what belongs to it) or right after it on its track. */
+export function duplicate(doc: VideoDoc, id: string, newId: string, more?: () => string): VideoDoc {
   const index = doc.clips.findIndex((clip) => clip.id === id)
   if (index >= 0) {
     const copy = { ...structuredClone(doc.clips[index]), id: newId }
     const clips = [...doc.clips.slice(0, index + 1), copy, ...doc.clips.slice(index + 1)]
     // The main track's own end: `projectDurationMs` stops at the limit, so it can never say this is too long.
-    return (clipSpans({ clips }).at(-1)?.endMs ?? 0) > VIDEO_MAX_MS ? doc : withClips(doc, clips)
+    return (clipSpans({ clips }).at(-1)?.endMs ?? 0) > VIDEO_MAX_MS ? doc : withClips(doc, clips, { copy: { of: id, id: newId }, newId: more })
   }
   const found = trackOf(doc, id)
   if (!found) return doc
@@ -233,7 +216,7 @@ export function duplicate(doc: VideoDoc, id: string, newId: string): VideoDoc {
 }
 
 export function remove(doc: VideoDoc, id: string): VideoDoc {
-  if (doc.clips.some((clip) => clip.id === id)) return withClips(doc, doc.clips.filter((clip) => clip.id !== id))
+  if (doc.clips.some((clip) => clip.id === id)) return withClips(doc, doc.clips.filter((clip) => clip.id !== id), { hold: true })
   const found = trackOf(doc, id)
   return found ? replaceItem(doc, found.track, id, []) : doc
 }

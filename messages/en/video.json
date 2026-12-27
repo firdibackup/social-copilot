@@ -469,6 +469,7 @@
     "tooClose": "Move the playhead into the clip first, then split",
     "full": "The video has reached 90 seconds. Shorten a clip first.",
     "deleted": "Deleted. Press Undo if that was a mistake",
+    "deletedWith": "Deleted, with {count} items attached to it. Press Undo if that was a mistake",
     "captionsKept": "Subtitles are off. The words are kept",
     "spaceKey": "Space",
     "keys": {

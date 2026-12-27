@@ -8,7 +8,7 @@ import { VIDEO_MAX_MS, VIDEO_SIZES, type AudioItem, type Clip, type Overlay, typ
 import { CAPTIONS_ID } from '@/lib/video/engine/boxes'
 import { MAX_SPEED, MIN_ITEM_MS, MIN_SPEED, moveItem, setSpeed, trim } from '@/lib/video/engine/edit'
 import { VOICES } from '@/lib/video/options'
-import { clipSpans, docDurationMs } from '@/lib/video/timeline'
+import { clipSpans, docDurationMs, pictureSpan } from '@/lib/video/timeline'
 import { DOC_LIMITS, MOTIONS } from '@/lib/video/validate'
 import { clock, cx, FIELD, percent, Seconds, SECONDARY, Segmented, Select, Switch } from './controls'
 import { useEditor } from './editor-context'
@@ -94,7 +94,9 @@ function ClipFields({ clip }: { clip: Clip }) {
   // The same maker's credit under another clip is not this one's.
   const shownCredit = doc.texts.some((item) => isCreditOf(item.text, clip.credit) && item.startMs < span.endMs - 500 && item.startMs + item.durationMs > span.startMs + 500)
   const showCredit = () => {
-    const item = newCredit(clip.credit.slice(0, DOC_LIMITS.text), span.startMs, clip.durationMs)
+    const spans = clipSpans(doc)
+    const picture = pictureSpan(spans, spans.findIndex((one) => one.clip.id === clip.id))
+    const item = newCredit(clip.credit.slice(0, DOC_LIMITS.text), picture.startMs, picture.endMs - picture.startMs)
     edit((now) => ({ ...now, texts: [...now.texts, item] }))
     say(t('kanvas.panel.creditShown'))
   }

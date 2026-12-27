@@ -49,7 +49,7 @@ export function useCommands() {
       if (result.doc === now) return
       edit(() => result.doc)
       select(null)
-      say(t(result.removed ? 'deleted' : 'captionsKept'))
+      say(result.attached ? t('deletedWith', { count: result.attached }) : t(result.removed ? 'deleted' : 'captionsKept'))
     },
     nudge: (direction: -1 | 1) => {
       if (locked) return

@@ -1,13 +1,17 @@
 import { CREDIT_Y, isCreditOf, newAudio, newClip, newCredit, newId, newOverlay, PHOTO_MS, textHeight } from './defaults'
 import { VIDEO_MAX_MS, VIDEO_SIZES, type AudioItem, type CaptionWord, type Media, type TextItem, type VideoDoc } from './doc'
 import { captionPages, clipSpans, retimeWords, trim } from './engine'
+import { follow } from './engine/attach'
 import type { VideoMedia } from './options'
-import { docDurationMs } from './timeline'
+import { docDurationMs, pictureSpan } from './timeline'
 
 /** What the editor's panels do to a document: a file put in it, a voice line made again, a subtitle rewritten. Pure. */
 
 export interface SpokenPart { assetId: string; durationMs: number; words: CaptionWord[] }
 type Added = { doc: VideoDoc; id: string }
+
+/** Half of the longest transition: what a credit can stick out by at an edge. */
+const VIDEO_SLIVER_MS = 500
 
 /** A film longer than this comes in as its first seconds; its end can be dragged out. */
 const FILM_MS = 6000
@@ -41,8 +45,9 @@ export function insertClip(doc: VideoDoc, file: VideoMedia, atMs: number, droppe
   const wide = file.width > 0 && file.width / file.height > 1.2 * (VIDEO_SIZES[doc.ratio].width / VIDEO_SIZES[doc.ratio].height)
   const clip = newClip(mediaOf(file, file.hasAudio ? 1 : 0), durationMs, { fit: wide ? 'blur' : 'cover', credit: file.credit, sourceUrl: file.sourceUrl })
   const clips = doc.clips.toSpliced(index, 0, clip)
-  const next = shiftFrom(doc, spans[index]?.startMs ?? Infinity, durationMs)
-  return { doc: { ...next, clips, texts: withCredit(doc, next.texts, file.credit, clipSpans({ clips })[index].startMs, durationMs) }, id: clip.id }
+  const next = follow(doc, { ...doc, clips })
+  const picture = pictureSpan(clipSpans({ clips }), index)
+  return { doc: { ...next, texts: withCredit(doc, next.texts, file.credit, picture.startMs, picture.endMs - picture.startMs) }, id: clip.id }
 }
 
 /** Puts a picture or film above the main track, in its own shape. */
@@ -69,14 +74,17 @@ export function replaceFile(doc: VideoDoc, id: string, file: VideoMedia, shown: 
   const index = doc.clips.findIndex((clip) => clip.id === id)
   const overlay = doc.overlays.find((item) => item.id === id)
   if (shown === file.credit || (index < 0 && !overlay)) return next
-  const from = overlay ? overlay.startMs : spans[index].startMs
-  const to = overlay ? overlay.startMs + overlay.durationMs : spans[index + 1]?.startMs ?? spans[index].endMs
+  const picture = overlay ? { startMs: overlay.startMs, endMs: overlay.startMs + overlay.durationMs } : pictureSpan(spans, index)
+  // Also a credit that began with the clip, halfway through the transition into it.
+  const from = overlay ? picture.startMs : spans[index].startMs
+  const to = picture.endMs
   const texts = doc.texts.flatMap((item) => {
     const end = item.startMs + item.durationMs
     if (!isCreditOf(item.text, shown) || end <= from || item.startMs >= to) return [item]
-    return [{ ...item, durationMs: from - item.startMs }, { ...item, id: newId(), startMs: to, durationMs: end - to }].filter((part) => part.durationMs >= 200)
+    // A sliver left over from the edge of a transition isn't a credit for anything.
+    return [{ ...item, durationMs: from - item.startMs }, { ...item, id: newId(), startMs: to, durationMs: end - to }].filter((part) => part.durationMs > VIDEO_SLIVER_MS)
   })
-  return { ...next, texts: withCredit(doc, texts, file.credit, from, to - from) }
+  return { ...next, texts: withCredit(doc, texts, file.credit, picture.startMs, to - picture.startMs) }
 }
 
 export function insertAudio(doc: VideoDoc, role: AudioItem['role'], file: { assetId: string; durationMs: number }, atMs: number, extra: Partial<AudioItem> = {}): Added {
@@ -136,15 +144,6 @@ const withWords = (doc: VideoDoc, words: CaptionWord[]): VideoDoc => ({ ...doc, 
 const during = (word: CaptionWord, startMs: number, endMs: number) => (word.startMs + word.endMs) / 2 >= startMs && (word.startMs + word.endMs) / 2 < endMs
 const placed = (words: readonly CaptionWord[], atMs: number) => words.map((word) => ({ ...word, startMs: word.startMs + atMs, endMs: word.endMs + atMs }))
 
-/** Texts, overlays and free sounds from `fromMs` on move along when the main track grows or shrinks there. */
-function shiftFrom(doc: VideoDoc, fromMs: number, byMs: number): VideoDoc {
-  const move = <T extends { startMs: number }>(item: T): T => item.startMs < fromMs ? item : { ...item, startMs: Math.max(0, item.startMs + byMs) }
-  if (!byMs || !Number.isFinite(fromMs)) return doc
-  return withWords({
-    ...doc, texts: doc.texts.map(move), overlays: doc.overlays.map(move), audio: doc.audio.map((item) => item.role === 'music' ? item : move(item)),
-  }, doc.captions.words.map((word) => word.startMs < fromMs ? word : { ...word, startMs: word.startMs + byMs, endMs: word.endMs + byMs }))
-}
-
 /**
  * A new voice line at `atMs`, its words in the subtitles. For a scene that waits with a sentence (`clip.line`)
  * it starts with that clip, which then lasts at least as long as the voice and loses the sentence.
@@ -155,8 +154,8 @@ export function insertVoice(doc: VideoDoc, spoken: SpokenPart, voice: NonNullabl
   if (span) {
     const { media, durationMs, id: clipId } = span.clip
     const by = Math.max(0, spoken.durationMs - durationMs)
-    const clips = by ? trim(doc, clipId, 'end', by, media.kind === 'video' ? lengths[media.assetId] : undefined).clips : doc.clips
-    base = { ...shiftFrom(doc, span.endMs, clips[span.index].durationMs - durationMs), clips: clips.map((clip) => clip.id === clipId ? { ...clip, line: undefined } : clip) }
+    const longer = by ? trim(doc, clipId, 'end', by, media.kind === 'video' ? lengths[media.assetId] : undefined) : doc
+    base = { ...longer, clips: longer.clips.map((clip) => clip.id === clipId ? { ...clip, line: undefined } : clip) }
   }
   const { doc: next, id } = insertAudio(base, 'voice', spoken, span ? span.startMs : atMs, { voice })
   const { startMs } = next.audio[next.audio.length - 1]
@@ -176,20 +175,14 @@ export function replaceVoice(doc: VideoDoc, id: string, spoken: SpokenPart, voic
   const tied = Boolean(line.voice?.clipId)
   // The last clip that starts under the line; a gap of a breath between two scenes still belongs to this one.
   const under = tied ? clipSpans(doc).filter((span) => span.startMs < end - 200).at(-1) : undefined
-  // Titles that stay up for the whole line keep doing so.
-  const stretched = new Set(doc.texts.filter((item) => under && item.startMs >= line.startMs - 50 && item.startMs < end && item.startMs + item.durationMs >= end).map((item) => item.id))
-  let next = kept
-  if (under && by) {
-    const { media } = under.clip
-    const clips = trim(kept, under.clip.id, 'end', by, media.kind === 'video' ? lengths[media.assetId] : undefined).clips
-    const grown = clips[under.index].durationMs - under.clip.durationMs
-    next = { ...shiftFrom(kept, end, grown), clips }
-  }
+  const media = under?.clip.media
+  // A shorter line is put in first: the clip cannot be cut below what is still said over it.
+  const spokenNow = by < 0 ? { ...kept, audio: kept.audio.map((item) => item.id === id ? { ...item, durationMs: spoken.durationMs } : item) } : kept
+  const next = under && by ? trim(spokenNow, under.clip.id, 'end', by, media?.kind === 'video' ? lengths[media.assetId] : undefined) : kept
   return withWords({
     ...next, audio: next.audio.map((item) => item.id !== id ? item : {
       ...item, assetId: spoken.assetId, durationMs: Math.min(spoken.durationMs, VIDEO_MAX_MS - line.startMs), trimStartMs: 0, voice: { ...voice, clipId: line.voice?.clipId ?? null },
     }),
-    texts: next.texts.map((item) => stretched.has(item.id) ? { ...item, durationMs: Math.max(200, item.durationMs + by) } : item),
   }, [...next.captions.words, ...placed(spoken.words, line.startMs)])
 }
 

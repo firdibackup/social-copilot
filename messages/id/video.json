@@ -469,6 +469,7 @@
     "tooClose": "Geser penunjuk ke tengah klip dulu, lalu potong",
     "full": "Video sudah mencapai 90 detik. Pendekkan salah satu klip dulu.",
     "deleted": "Dihapus. Tekan Urungkan bila salah",
+    "deletedWith": "Dihapus, beserta {count} benda yang menempel. Tekan Urungkan bila salah",
     "captionsKept": "Subtitle dimatikan. Kata-katanya tetap tersimpan",
     "spaceKey": "Spasi",
     "keys": {

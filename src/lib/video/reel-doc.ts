@@ -2,6 +2,7 @@ import type { AudioItem, CaptionWord, Clip, Motion, TextItem, Transition, VideoD
 import { emptyDoc, newAudio, newClip, newCredit, newText, PLAIN_LOOK, TEXT_STYLE, textHeight, TRANSITION_MS } from './defaults'
 import { bare } from './engine/words'
 import type { ReelScene } from './options'
+import { clipSpans, pictureSpan } from './timeline'
 
 /** A reel put together from its parts. Pure: the times come from the voice, everything else hangs on them. */
 
@@ -142,6 +143,8 @@ export function buildReelDoc(parts: readonly ReelPart[], options: {
   const clips: Clip[] = []
   const audio: AudioItem[] = []
   const texts: TextItem[] = []
+  /** Each clip's credit, by the clip's place in `clips`. */
+  const credits = new Map<number, string>()
   const words: CaptionWord[] = []
   let at = 0
   let labelY = TITLE_TOP + LABEL_GAP
@@ -153,14 +156,12 @@ export function buildReelDoc(parts: readonly ReelPart[], options: {
     // A transition runs into the start of the next scene, so the clip before it lasts that much longer.
     const over = index < parts.length - 1 ? TRANSITION_MS : 0
     const first = clips.length
-    let shotAt = at
     shots.forEach((length, shot) => {
       const visual = visuals[shot]
       const durationMs = length + (shot === shots.length - 1 ? over : 0)
       const kind: Transition = index === 0 || shot > 0 ? 'none' : scene.transition
       clips.push(newClip({ kind: 'color', color: '#000000' }, durationMs, { ...mediaOf(visual, durationMs, clips.length, shot === 0 ? scene.motion : null), transition: { kind, durationMs: TRANSITION_MS }, ...(card && visual ? { look: { ...CARD_LOOK } } : {}) }))
-      if (visual?.credit) texts.push(newCredit(visual.credit, shotAt, length))
-      shotAt += length
+      if (visual?.credit) credits.set(clips.length - 1, visual.credit)
     })
     audio.push(newAudio('voice', part.voice.assetId, at, part.voice.durationMs, {
       voice: { name: options.voiceName, text: scene.voice, ...(scene.say === scene.voice ? {} : { say: scene.say }), ratePct: options.ratePct, clipId: clips[first].id },
@@ -185,6 +186,12 @@ export function buildReelDoc(parts: readonly ReelPart[], options: {
       transform: { x: 0.5, y: labelY, scale: 1, rotation: 0, opacity: 0.95 }, enter: 'fade',
       style: { ...TEXT_STYLE, size: 0.034, weight: 600, box: { color: '#171827', opacity: 0.6, radius: 0.01 } },
     }))
+  }
+  // A credit changes where the picture does, halfway through a transition, not where the next clip starts to come in.
+  const shown = clipSpans({ clips })
+  for (const [index, credit] of credits) {
+    const picture = pictureSpan(shown, index)
+    texts.push(newCredit(credit, picture.startMs, picture.endMs - picture.startMs))
   }
   // A track shorter than the reel starts again; it fades only at the reel's own start and end.
   const music = options.music

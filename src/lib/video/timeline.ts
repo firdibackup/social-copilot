@@ -17,6 +17,16 @@ export function clipSpans(doc: Pick<VideoDoc, 'clips'>): ClipSpan[] {
   return spans
 }
 
+/**
+ * When a clip is the picture on screen: from halfway through the transition into it to halfway through the one out of
+ * it. Its credit stands exactly then.
+ */
+export function pictureSpan(spans: readonly ClipSpan[], index: number): { startMs: number; endMs: number } {
+  const span = spans[index]
+  const next = spans[index + 1]
+  return { startMs: span.startMs + Math.floor(span.transitionMs / 2), endMs: next ? next.startMs + Math.floor(next.transitionMs / 2) : span.endMs }
+}
+
 /** The main track decides the length; a voice or text that runs past its last clip still finishes, up to the limit. */
 export function docDurationMs(doc: Pick<VideoDoc, 'clips' | 'overlays' | 'texts' | 'audio'>): number {
   const ends = [

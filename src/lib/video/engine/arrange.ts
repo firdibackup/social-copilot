@@ -5,6 +5,7 @@
 import { VIDEO_FPS, VIDEO_MAX_MS, type AudioItem, type CaptionWord, type Look, type Overlay, type TextItem, type Transition, type VideoDoc } from '../doc'
 import { CAPTIONS_ID } from './boxes'
 import { clamp } from './anim'
+import { clipOf, follow } from './attach'
 import { duplicate, MIN_ITEM_MS, remove, reorderClip, snap, split, trim } from './edit'
 import { clipSpans, projectDurationMs } from './time'
 
@@ -91,7 +92,7 @@ export function splitAt(doc: VideoDoc, selected: readonly string[], atMs: number
   const targets = cutTargets(doc, selected, atMs)
   for (const id of targets) {
     const fresh = newId()
-    const cut = split(next, id, atMs, fresh)
+    const cut = split(next, id, atMs, fresh, newId)
     if (cut !== next) { next = cut; ids.push(fresh) }
   }
   return { doc: next, ids, tooClose: targets.length > 0 && ids.length === 0 }
@@ -125,27 +126,40 @@ export function trimAt(
 export function duplicateMany(doc: VideoDoc, ids: readonly string[], newId: () => string): { doc: VideoDoc; ids: string[]; full: boolean } {
   let next = doc
   const made: string[] = []
+  const copied: string[] = []
   let full = false
-  for (const id of ids) {
+  const clips = ids.filter((id) => doc.clips.some((clip) => clip.id === id))
+  // Clips first: what belongs to a selected one is copied with it, not a second time by itself.
+  for (const id of [...clips, ...ids.filter((id) => !clips.includes(id))]) {
+    const home = clipOf(doc, id)
+    if (home && copied.includes(home)) continue
     const fresh = newId()
-    const copied = duplicate(next, id, fresh)
-    if (copied !== next) { next = copied; made.push(fresh) }
-    else if (doc.clips.some((clip) => clip.id === id)) full = true
+    const after = duplicate(next, id, fresh, newId)
+    if (after !== next) {
+      next = after
+      made.push(fresh)
+      if (clips.includes(id)) copied.push(id)
+    } else if (clips.includes(id)) full = true
   }
   return { doc: next, ids: made, full }
 }
 
-/** Deletes the selection. Subtitles are only switched off: their words stay. */
-export function removeMany(doc: VideoDoc, ids: readonly string[]): { doc: VideoDoc; removed: number; captionsOff: boolean } {
-  let next = doc
-  let removed = 0
+/** Deletes the selection. Subtitles are only switched off: their words stay. `attached`: what went along unselected. */
+export function removeMany(doc: VideoDoc, ids: readonly string[]): { doc: VideoDoc; removed: number; attached: number; captionsOff: boolean } {
+  // All clips at once, so that something over several of them isn't left to the last one and deleted with it.
+  const clips = doc.clips.filter((clip) => !ids.includes(clip.id))
+  let removed = doc.clips.length - clips.length
+  let next = removed ? follow(doc, { ...doc, clips }, { hold: true }) : doc
   for (const id of ids) {
+    if (doc.clips.some((clip) => clip.id === id)) continue
     const without = remove(next, id)
     if (without !== next) { next = without; removed++ }
   }
   const captionsOff = ids.includes(CAPTIONS_ID) && next.captions.on
   if (captionsOff) next = { ...next, captions: { ...next.captions, on: false } }
-  return { doc: next, removed, captionsOff }
+  const left = new Set(timedItems(next).map((item) => item.id))
+  const attached = timedItems(doc).filter((item) => !ids.includes(item.id) && !left.has(item.id)).length
+  return { doc: next, removed, attached, captionsOff }
 }
 
 /** Alt + arrow: one frame to the side; a clip swaps places with its neighbour. */
@@ -218,7 +232,7 @@ export function keepStarts(before: VideoDoc, after: VideoDoc, filmMs: (assetId: 
     const most = front.media.kind === 'video' && film ? Math.max(front.durationMs, Math.floor((film - front.media.trimStartMs) / front.media.speed)) : Infinity
     clips[i - 1] = { ...front, durationMs: Math.min(most, step + overlap) }
   }
-  return { ...after, clips }
+  return follow(before, { ...after, clips })
 }
 
 /** The filter and colour of one look on every clip. */
