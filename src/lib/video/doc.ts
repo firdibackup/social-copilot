@@ -79,7 +79,8 @@ export interface Clip {
   line?: string
 }
 
-interface Timed { id: string; startMs: number; durationMs: number; transform: Transform; keyframes: Keyframe[]; enter: Anim; exit: Anim }
+/** `card`: a layer of a designed card, laid out for 9:16; `engine/layout.ts` moves a card as one in another shape. */
+interface Timed { id: string; startMs: number; durationMs: number; transform: Transform; keyframes: Keyframe[]; enter: Anim; exit: Anim; card?: true }
 export type Anim = 'none' | 'fade' | 'pop' | 'slideUp' | 'slideDown' | 'slideLeft' | 'slideRight' | 'typewriter' | 'bounce'
 
 export interface Overlay extends Timed { media: Media; width: number; height: number; radius: number; look: Look }

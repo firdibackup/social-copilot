@@ -1,6 +1,8 @@
 import { createCanvas } from '@napi-rs/canvas'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { newCredit, newText, TEXT_STYLE } from '../defaults'
+import { newClip, newCredit, newText, TEXT_STYLE } from '../defaults'
+import { reelCard, type ReelCard } from '../reel-cards'
+import { parseVideoDoc } from '../validate'
 import { VIDEO_SIZES, type CaptionWord, type TextItem, type VideoDoc, type VideoRatio } from '../doc'
 import { captionBox, itemBoxes, textBox, type Box } from './boxes'
 import { drawFrame } from './draw'
@@ -147,6 +149,51 @@ describe('the layout rule', () => {
         const half = textBox(context(ratio, 0.5), item, 1000, fonts, width / 2, height / 2)
         expect(Math.abs(half.height * 2 - full.height)).toBeLessThan(4)
       }
+    }
+  })
+})
+
+const CARDS: ReelCard[] = [
+  { kind: 'angka', value: '8%', label: 'potongan maksimal untuk aplikasi ojol' },
+  { kind: 'perbandingan', rows: [{ label: 'Tarif jarak dekat', from: 'Rp12.100', to: 'Rp11.400', direction: 'turun' }, { label: 'Tarif jarak jauh', from: 'Rp23.000', to: 'Rp26.000', direction: 'naik' }] },
+  { kind: 'daftar', title: 'Cara cek PKH', items: ['Buka situs Cek Bansos', 'Pilih wilayah tempat tinggal', 'Tulis nama sesuai KTP'] },
+]
+const cardDoc = (card: ReelCard, variant: number, ratio: VideoRatio): VideoDoc => {
+  const { media, texts, overlays } = reelCard(card, { startMs: 0, durationMs: 5000 }, { colors: [], locale: 'id', calm: false, variant })
+  return doc({ ratio, clips: [newClip(media, 5000)], texts, overlays, captions: captions() })
+}
+
+describe('a card made for 9:16', () => {
+  beforeAll(async () => { for (const card of CARDS) await loadDocFonts(cardDoc(card, 0, '9:16')) }, 60_000)
+
+  it.each(RATIOS)('keeps its shapes in proportion and its words over the subtitles, in %s', (ratio) => {
+    const { width, height } = VIDEO_SIZES[ratio]
+    for (const card of CARDS) for (const variant of [0, 1]) {
+      const project = cardDoc(card, variant, ratio)
+      const drawn = layered(context(ratio), project, fonts)
+      for (const [n, made] of project.overlays.entries()) {
+        if (made.radius > 0) expect((drawn.overlays[n].width * width) / (drawn.overlays[n].height * height)).toBeCloseTo((made.width * 1080) / (made.height * 1920), 6)
+      }
+      const subtitles = shape(captionBox(context(ratio), project.captions, 1000, fonts, width, height)!)
+      for (const item of drawn.under) {
+        const box = shape(textBox(context(ratio), item, 4000, fonts, width, height))
+        expect(box.left, item.text).toBeGreaterThanOrEqual(0)
+        expect(box.right, item.text).toBeLessThanOrEqual(width)
+        expect(box.top, item.text).toBeGreaterThanOrEqual(0)
+        expect(box.bottom, item.text).toBeLessThanOrEqual(subtitles.top + 2)
+      }
+    }
+  })
+
+  it.each(RATIOS)('changes nothing on screen when one of its texts is taken out to be moved, in %s', (ratio) => {
+    for (const card of CARDS) {
+      const project = cardDoc(card, 0, ratio)
+      // The marker is saved with the project.
+      expect(parseVideoDoc(JSON.parse(JSON.stringify(project)))).toMatchObject({ overlays: project.overlays.map(() => ({ card: true })) })
+      const pinned = pinTexts(context(ratio), project, fonts, new Set([project.texts[0].id]))
+      expect(pixels(pinned, 4000).equals(pixels(project, 4000))).toBe(true)
+      // In its own shape nothing has to move, so the card stays a card.
+      expect([...pinned.texts, ...pinned.overlays].some((item) => item.card)).toBe(ratio === '9:16')
     }
   })
 })

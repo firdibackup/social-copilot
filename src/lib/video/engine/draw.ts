@@ -318,7 +318,7 @@ const paintPicture: PaintPicture = (ctx, doc, span, atMs, sources) => {
   const W = ctx.canvas.width
   const H = ctx.canvas.height
   drawClip(ctx, doc, span, atMs, sources, W, H)
-  for (const overlay of doc.overlays) if (isVisible(overlay, atMs)) drawOverlay(ctx, overlay, atMs, sources, W, H)
+  for (const overlay of layered(ctx, doc, sources).overlays) if (isVisible(overlay, atMs)) drawOverlay(ctx, overlay, atMs, sources, W, H)
 }
 
 /**
@@ -353,8 +353,8 @@ export function drawFrame(ctx: CanvasRenderingContext2D, doc: VideoDoc, atMs: nu
     drawClip(ctx, doc, active.current, atMs, sources, W, H)
   }
 
-  for (const overlay of doc.overlays) if (isVisible(overlay, atMs)) drawOverlay(ctx, overlay, atMs, sources, W, H)
   const texts = layered(ctx, doc, sources)
+  for (const overlay of texts.overlays) if (isVisible(overlay, atMs)) drawOverlay(ctx, overlay, atMs, sources, W, H)
   drawScrim(ctx, doc, texts, atMs, sources, W, H, paintPicture)
   for (const item of texts.under) if (isVisible(item, atMs)) drawText(ctx, item, atMs, sources, W, H)
   drawCaptions(ctx, doc.captions, atMs, sources, W, H)

@@ -4,9 +4,14 @@
  *
  * The project is never changed by this, so going from shape to shape and back gives the same video: the rule only
  * answers how far down each text is drawn, and how much smaller. A text the owner moved (`pinned`) stays put.
+ *
+ * A card (layers marked `card`) is one design made for 9:16. In another shape it is not taken apart. Its words
+ * and panels go together over the subtitles, and the round ornaments at its foot go together under them, each
+ * smaller where that is needed, so circles stay round and arrows stay whole.
  */
 import { isCreditOf } from '../defaults'
-import { VIDEO_SIZES, type TextItem, type VideoDoc, type VideoRatio } from '../doc'
+import { VIDEO_SIZES, type Keyframe, type Overlay, type TextItem, type VideoDoc, type VideoRatio } from '../doc'
+import { clipSpans } from '../timeline'
 import { captionLayout, captionPages } from './captions'
 import { isSoft } from './soft'
 import type { Sources } from './sources'
@@ -14,8 +19,11 @@ import { CREDIT_LINE, inkOf } from './text'
 
 type Fonts = Pick<Sources, 'fontFamily'> & { epoch?: number }
 
-/** `dy` is a fraction of the height; `fit` scales the letters, outline and corners. */
-export interface Placement { dy: number; fit: number }
+/** Where a card's 9:16 design lands in another shape: `scale` of its size, its top left corner at `x`, `y` pixels. */
+export interface View { scale: number; x: number; y: number; W: number; H: number }
+
+/** `dy` is a fraction of the height; `fit` scales the letters, outline and corners. A card's text has a `view`. */
+export interface Placement { dy: number; fit: number; view?: View }
 
 /** A stretch of the picture, in fractions of the frame, and when something is there. */
 interface Area { left: number; right: number; top: number; bottom: number; from: number; to: number }
@@ -33,24 +41,84 @@ const SMALLEST = 0.45
 const MOST = 0.9
 /** The smallest letters that can still be read on a phone, as a share of `textUnit`: 32 px at 1080. */
 const READABLE = 0.03
+/** The shape cards are designed for. */
+const DESIGN = VIDEO_SIZES['9:16']
+/** Kept free above and below a card, and at its sides, in another shape. */
+const CARD_EDGE = 0.035
+const CARD_SIDE = 0.05
+/** How far down a card may reach where there are no subtitles. */
+const CARD_FLOOR = 0.78
+/** Where the ornaments of a card begin in its design, under its subtitles; a round shape centred below FOOT is one. */
+const FOOT_TOP = 0.645
+const FOOT = 0.6
+const FOOT_SMALLEST = 0.3
 
 export const isCredit = (doc: Pick<VideoDoc, 'clips'>, item: Pick<TextItem, 'text'>) =>
   CREDIT_LINE.test(item.text) || doc.clips.some((clip) => isCreditOf(item.text, clip.credit))
 
-export function placed(item: TextItem, { dy, fit }: Placement = { dy: 0, fit: 1 }): TextItem {
+const across = ({ x, scale, W }: View, at: number) => (x + at * DESIGN.width * scale) / W
+const down = ({ y, scale, H }: View, at: number) => (y + at * DESIGN.height * scale) / H
+
+const moved = (frames: Keyframe[], x: (at: number) => number, y: (at: number) => number) =>
+  frames.map((frame) => ({ ...frame, ...(frame.x !== undefined && { x: x(frame.x) }), ...(frame.y !== undefined && { y: y(frame.y) }) }))
+
+function scaled(style: TextItem['style'], fit: number): TextItem['style'] {
+  if (fit === 1) return style
+  return {
+    ...style,
+    size: style.size * fit,
+    stroke: style.stroke && { ...style.stroke, width: style.stroke.width * fit },
+    // A soft shade is told by its radius, which therefore never scales.
+    box: style.box && { ...style.box, radius: isSoft(style.box) ? style.box.radius : style.box.radius * fit },
+  }
+}
+
+export function placed(item: TextItem, { dy, fit, view }: Placement = { dy: 0, fit: 1 }): TextItem {
+  if (view) {
+    const x = (at: number) => across(view, at)
+    const y = (at: number) => down(view, at)
+    return {
+      ...item,
+      transform: { ...item.transform, x: x(item.transform.x), y: y(item.transform.y) },
+      keyframes: moved(item.keyframes, x, y),
+      width: (item.width * DESIGN.width * view.scale) / view.W,
+      style: scaled(item.style, view.scale),
+    }
+  }
   if (!dy && fit === 1) return item
-  const { style } = item
   return {
     ...item,
     transform: { ...item.transform, y: item.transform.y + dy },
-    keyframes: item.keyframes.map((frame) => (frame.y === undefined ? frame : { ...frame, y: frame.y + dy })),
-    style: fit === 1 ? style : {
-      ...style,
-      size: style.size * fit,
-      stroke: style.stroke && { ...style.stroke, width: style.stroke.width * fit },
-      // A soft shade is told by its radius, which therefore never scales.
-      box: style.box && { ...style.box, radius: isSoft(style.box) ? style.box.radius : style.box.radius * fit },
-    },
+    keyframes: moved(item.keyframes, (at) => at, (at) => at + dy),
+    style: scaled(item.style, fit),
+  }
+}
+
+/**
+ * A shape of a card. A round one is scaled evenly. A plain rectangle keeps its share of the width, and one that ran
+ * out of the design at the top or bottom runs out of this frame too: panels still reach the edges.
+ */
+function shapeIn(item: Overlay, view: View): Overlay {
+  const round = item.radius > 0
+  const x = (at: number) => (round ? across(view, at) : at)
+  const grow = (DESIGN.width * view.scale) / view.W
+  const tall = (item.height * DESIGN.height * view.scale) / view.H
+  const middle = down(view, item.transform.y)
+  let top = middle - tall / 2
+  let bottom = middle + tall / 2
+  if (!round && item.transform.rotation === 0) {
+    if (item.transform.y - item.height / 2 <= 0) top = Math.min(top, 0)
+    if (item.transform.y + item.height / 2 >= 1) bottom = Math.max(bottom, 1)
+  }
+  const shift = (top + bottom) / 2 - middle
+  const y = (at: number) => down(view, at) + shift
+  return {
+    ...item,
+    transform: { ...item.transform, x: x(item.transform.x), y: y(item.transform.y) },
+    keyframes: moved(item.keyframes, x, y),
+    width: round ? item.width * grow : item.width,
+    height: bottom - top,
+    radius: item.radius * grow,
   }
 }
 
@@ -107,14 +175,113 @@ function fitToFrame(ctx: CanvasRenderingContext2D, item: TextItem, fonts: Fonts,
   return fit
 }
 
-/** How each text of the project is placed in its shape; a text that is missing stays as it was made. */
-export function placeTexts(ctx: CanvasRenderingContext2D, doc: VideoDoc, fonts: Fonts): ReadonlyMap<string, Placement> {
+/** One card as it lands in this shape: where each of its layers goes, and the texts above it, which go to the top. */
+interface Card { views: Map<string, View>; above: Map<string, number> }
+
+const stays = (item: TextItem) => item.pinned || item.keyframes.length > 0
+
+/**
+ * The round ornaments at the foot of a card, kept on the foot of the frame. Those that overlap stay one piece, so
+ * the two arms of an arrow never part, and each piece stays under the words it stood under.
+ */
+function footViews(shapes: readonly Overlay[], words: View, room: number): [string, View][] {
+  const { W, H } = words
+  const scale = Math.min(1, Math.max(FOOT_SMALLEST, room / ((1 - FOOT_TOP) * DESIGN.height)))
+  const pieces: { ids: string[]; left: number; right: number }[] = []
+  const spread = shapes.map((item) => {
+    const turn = (item.transform.rotation * Math.PI) / 180
+    const half = ((Math.abs(Math.cos(turn)) * item.width * DESIGN.width + Math.abs(Math.sin(turn)) * item.height * DESIGN.height) * item.transform.scale) / 2
+    const middle = item.transform.x * DESIGN.width
+    return { id: item.id, left: middle - half, right: middle + half }
+  })
+  for (const { id, left, right } of spread.sort((a, b) => a.left - b.left)) {
+    const last = pieces.at(-1)
+    if (last && left < last.right) {
+      last.ids.push(id)
+      last.right = Math.max(last.right, right)
+    } else pieces.push({ ids: [id], left, right })
+  }
+  return pieces.flatMap(({ ids, left, right }) => {
+    const middle = (left + right) / 2
+    const view = { scale, W, H, x: words.x + middle * words.scale - middle * scale, y: H - DESIGN.height * scale }
+    return ids.map((id): [string, View] => [id, view])
+  })
+}
+
+/** The cards of the project that have to be moved for its shape, each as large as the room over the subtitles lets it. */
+function cardsOf(ctx: CanvasRenderingContext2D, doc: VideoDoc, fonts: Fonts, captions: readonly Area[]): Card[] {
+  if (doc.ratio === '9:16') return []
+  const layers = [...doc.overlays, ...doc.texts].filter((item) => item.card)
+  if (!layers.length) return []
+  const { width: W, height: H } = VIDEO_SIZES[doc.ratio]
+  const spans = clipSpans(doc)
+  // The layers of one scene are one card: each belongs to the clip it shares the most time with.
+  const scenes = new Map<number, (Overlay | TextItem)[]>()
+  for (const item of layers) {
+    const shared = spans.map((span) => Math.min(item.startMs + item.durationMs, span.endMs) - Math.max(item.startMs, span.startMs))
+    const scene = shared.indexOf(Math.max(...shared))
+    scenes.set(scene, [...(scenes.get(scene) ?? []), item])
+  }
+  return [...scenes.values()].map((items) => {
+    const from = Math.min(...items.map((item) => item.startMs))
+    const to = Math.max(...items.map((item) => item.startMs + item.durationMs))
+    const meanwhile = (area: Pick<Area, 'from' | 'to'>) => sameTime({ left: 0, right: 0, top: 0, bottom: 0, from, to }, { left: 0, right: 0, top: 0, bottom: 0, ...area })
+    const words = items.filter((item): item is TextItem => 'text' in item && item.text.trim() !== '').map((item) => areaOf(ctx, item, fonts, '9:16'))
+    const design = words.length
+      ? { left: Math.min(...words.map((a) => a.left)), right: Math.max(...words.map((a) => a.right)), top: Math.min(...words.map((a) => a.top)), bottom: Math.max(...words.map((a) => a.bottom)) }
+      : { left: 0.08, right: 0.92, top: 0.18, bottom: 0.53 }
+    // A source line or a credit that stood over the card goes to the top of the frame, and the card starts under it.
+    const above = new Map<string, number>()
+    let head = CARD_EDGE
+    const over = doc.texts.filter((item) => !item.card && item.text.trim() && !stays(item) && item.transform.y < design.top
+      && meanwhile({ from: item.startMs, to: item.startMs + item.durationMs }))
+    for (const item of over.sort((a, b) => a.transform.y - b.transform.y)) {
+      const area = areaOf(ctx, item, fonts, doc.ratio)
+      above.set(item.id, head - area.top)
+      head += area.bottom - area.top + GAP
+    }
+    const subtitles = captions.filter(meanwhile)
+    const rooms = subtitles.length
+      ? [[head, Math.min(...subtitles.map((a) => a.top)) - GAP], [Math.max(...subtitles.map((a) => a.bottom)) + GAP, 1 - CARD_EDGE]]
+      : [[head, CARD_FLOOR]]
+    const [top, bottom] = rooms.reduce((best, room) => (room[1] - room[0] > best[1] - best[0] ? room : best))
+    const scale = Math.max(SMALLEST, Math.min(
+      1,
+      ((bottom - top) * H) / ((design.bottom - design.top) * DESIGN.height),
+      ((1 - 2 * CARD_SIDE) * W) / ((design.right - design.left) * DESIGN.width),
+    ))
+    const view = {
+      scale, W, H,
+      x: (W - DESIGN.width * scale) / 2,
+      y: ((top + bottom) / 2) * H - ((design.top + design.bottom) / 2) * DESIGN.height * scale,
+    }
+    const foot = items.filter((item): item is Overlay => !('text' in item) && item.radius > 0 && item.transform.y >= FOOT)
+    const under = subtitles.length ? Math.max(...subtitles.map((a) => a.bottom)) : (view.y + design.bottom * DESIGN.height * scale) / H
+    const views = new Map([...items.map((item): [string, View] => [item.id, view]), ...footViews(foot, view, (1 - under) * H)])
+    return { views, above }
+  })
+}
+
+/** Where every text goes, and which cards had to be moved. */
+function arrange(ctx: CanvasRenderingContext2D, doc: VideoDoc, fonts: Fonts): { places: Map<string, Placement>; cards: Card[] } {
   const result = new Map<string, Placement>()
   const shown = doc.texts.filter((item) => item.text.trim())
-  const stays = (item: TextItem) => item.pinned || item.keyframes.length > 0
+  const captions = captionAreas(ctx, doc, fonts, doc.ratio)
+  const cards = cardsOf(ctx, doc, fonts, captions)
+  for (const { views, above } of cards) {
+    for (const item of shown) {
+      const view = views.get(item.id)
+      if (view) result.set(item.id, { dy: 0, fit: view.scale, view })
+    }
+    for (const [id, dy] of above) result.set(id, { dy, fit: 1 })
+  }
+  // What a card has placed stays there; the other texts go round it.
+  const set = shown.filter((item) => result.has(item.id))
+  const rest = shown.filter((item) => !result.has(item.id))
   const obstacles = [
-    ...captionAreas(ctx, doc, fonts, doc.ratio).map((area) => ({ area, credit: false })),
-    ...shown.filter(stays).map((item) => {
+    ...captions.map((area) => ({ area, credit: false })),
+    ...set.map((item) => ({ area: areaOf(ctx, placed(item, result.get(item.id)), fonts, doc.ratio), credit: isCredit(doc, item) })),
+    ...rest.filter(stays).map((item) => {
       // A text the owner placed keeps its place, unless it is so long that it had to shrink: then it is brought in.
       const fit = fitToFrame(ctx, item, fonts, doc.ratio)
       let area = areaOf(ctx, placed(item, { dy: 0, fit }), fonts, doc.ratio)
@@ -129,7 +296,7 @@ export function placeTexts(ctx: CanvasRenderingContext2D, doc: VideoDoc, fonts: 
     }),
   ]
   // Credits first, then from the top down.
-  const moving = shown.filter((item) => !stays(item))
+  const moving = rest.filter((item) => !stays(item))
     .map((item) => ({ item, credit: isCredit(doc, item) }))
     .sort((a, b) => Number(b.credit) - Number(a.credit) || a.item.transform.y - b.item.transform.y)
 
@@ -161,11 +328,16 @@ export function placeTexts(ctx: CanvasRenderingContext2D, doc: VideoDoc, fonts: 
     const air = credit && isSoft(item.style.box) ? CREDIT_AIR : 0
     obstacles.push({ area: { ...now, top: now.top + dy - air, bottom: now.bottom + dy + air }, credit })
   }
-  return result
+  return { places: result, cards }
 }
 
-/** The texts as they are drawn: under the subtitles, and the credits over everything. */
-export interface Layered { under: TextItem[]; credits: TextItem[] }
+/** How each text of the project is placed in its shape; a text that is missing stays as it was made. */
+export function placeTexts(ctx: CanvasRenderingContext2D, doc: VideoDoc, fonts: Fonts): ReadonlyMap<string, Placement> {
+  return arrange(ctx, doc, fonts).places
+}
+
+/** The layers as they are drawn: the shapes, the texts under the subtitles, and the credits over everything. */
+export interface Layered { overlays: Overlay[]; under: TextItem[]; credits: TextItem[] }
 
 const made = new WeakMap<VideoDoc, { epoch: number; fontFamily: Fonts['fontFamily']; texts: Layered }>()
 
@@ -173,8 +345,15 @@ const made = new WeakMap<VideoDoc, { epoch: number; fontFamily: Fonts['fontFamil
 export function layered(ctx: CanvasRenderingContext2D, doc: VideoDoc, fonts: Fonts): Layered {
   const kept = made.get(doc)
   if (kept && kept.epoch === fonts.epoch && kept.fontFamily === fonts.fontFamily) return kept.texts
-  const places = placeTexts(ctx, doc, fonts)
-  const texts: Layered = { under: [], credits: [] }
+  const { places, cards } = arrange(ctx, doc, fonts)
+  const views = new Map(cards.flatMap((card) => [...card.views]))
+  const texts: Layered = {
+    overlays: doc.overlays.map((item) => {
+      const view = views.get(item.id)
+      return view ? shapeIn(item, view) : item
+    }),
+    under: [], credits: [],
+  }
   for (const item of doc.texts) (isCredit(doc, item) ? texts.credits : texts.under).push(placed(item, places.get(item.id)))
   if (fonts.epoch !== undefined) made.set(doc, { epoch: fonts.epoch, fontFamily: fonts.fontFamily, texts })
   return texts
@@ -211,7 +390,27 @@ export function outOfFrame(ctx: CanvasRenderingContext2D, doc: VideoDoc, fonts: 
 
 /** The named texts put down where they are seen now, to stay there: what the owner's first move of one does. */
 export function pinTexts(ctx: CanvasRenderingContext2D, doc: VideoDoc, fonts: Fonts, ids: ReadonlySet<string>): VideoDoc {
-  if (!doc.texts.some((item) => ids.has(item.id) && !item.pinned)) return doc
-  const places = placeTexts(ctx, doc, fonts)
-  return { ...doc, texts: doc.texts.map((item) => (ids.has(item.id) && !item.pinned ? { ...placed(item, places.get(item.id)), pinned: true } : item)) }
+  // This runs while the owner drags, so nothing is measured where nothing can change.
+  const loose = doc.texts.some((item) => ids.has(item.id) && !item.pinned)
+  if (!loose && !(doc.ratio !== '9:16' && [...doc.texts, ...doc.overlays].some((item) => item.card && ids.has(item.id)))) return doc
+  const { places, cards } = arrange(ctx, doc, fonts)
+  // A card moved for this shape leaves its design whole, or what stays of it would jump.
+  const left = cards.filter((card) => [...card.views.keys()].some((id) => ids.has(id)))
+  const whole = new Map(left.flatMap((card) => [...card.views]))
+  const all = new Set([...ids, ...whole.keys(), ...left.flatMap((card) => [...card.above.keys()])])
+  /** Taken out of its card: it is where it is seen now. */
+  const freed = <T extends TextItem | Overlay>(item: T): T => {
+    if (!whole.has(item.id)) return item
+    const free = { ...item }
+    delete free.card
+    return free
+  }
+  return {
+    ...doc,
+    texts: doc.texts.map((item) => (all.has(item.id) && (!item.pinned || whole.has(item.id)) ? { ...freed(placed(item, places.get(item.id))), pinned: true } : item)),
+    overlays: whole.size ? doc.overlays.map((item) => {
+      const view = whole.get(item.id)
+      return view ? freed(shapeIn(item, view)) : item
+    }) : doc.overlays,
+  }
 }
