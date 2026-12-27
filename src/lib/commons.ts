@@ -71,7 +71,7 @@ export class CommonsBusy extends Error { override name = 'CommonsBusy' }
 /** One question to Commons, asked again when it is too busy. */
 async function ask(params: Record<string, string>, signal: AbortSignal, attempts = 5): Promise<unknown> {
   const url = new URL(API)
-  url.search = new URLSearchParams({ action: 'query', format: 'json', formatversion: '2', generator: 'search', gsrnamespace: '6', ...params }).toString()
+  url.search = new URLSearchParams({ action: 'query', format: 'json', formatversion: '2', ...params }).toString()
   // Commons answers "too busy" now and then, with status 200; a moment later it works.
   for (let attempt = 0; attempt < attempts; attempt++) {
     if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, 1500 * attempt))
@@ -83,10 +83,11 @@ async function ask(params: Record<string, string>, signal: AbortSignal, attempts
   signal.throwIfAborted()
   throw new CommonsBusy()
 }
+const FILES = { generator: 'search', gsrnamespace: '6' }
 const words = (query: string) => query.replace(/[^\p{L}\p{N} -]/gu, ' ')
 
 export const searchCommonsPhotos = async (query: string, signal: AbortSignal, attempts?: number): Promise<CommonsPhoto[]> => readCommonsAnswer(await ask({
-  gsrlimit: '20', gsrsearch: `${words(query)} filetype:bitmap haslicense:attribution|unrestricted`,
+  ...FILES, gsrlimit: '20', gsrsearch: `${words(query)} filetype:bitmap haslicense:attribution|unrestricted`,
   prop: 'imageinfo', iiprop: 'url|size|mime|extmetadata', iiurlwidth: String(THUMB), iiextmetadatafilter: 'LicenseShortName|Artist|Restrictions',
 }, signal, attempts))
 
@@ -102,7 +103,7 @@ interface VideoPage {
   index?: number
   videoinfo?: {
     width?: number; height?: number; duration?: number; size?: number; mime?: string; url?: string; thumburl?: string; descriptionurl?: string
-    derivatives?: { src?: string; type?: string; width?: number; height?: number }[]
+    derivatives?: { src?: string; type?: string; width?: number; height?: number; bandwidth?: number }[]
     extmetadata?: Record<string, { value?: unknown } | undefined>
   }[]
 }
@@ -139,10 +140,62 @@ export function readCommonsVideos(body: unknown): CommonsVideo[] {
 /** Free videos for one query, best match first. `haslicense:` finds no videos, so their licence is read from the answer. */
 export async function searchCommonsVideos(query: string, max: number, signal: AbortSignal): Promise<CommonsVideo[]> {
   return readCommonsVideos(await ask({
-    gsrlimit: '20', gsrsearch: `${words(query)} filetype:video`,
+    ...FILES, gsrlimit: '20', gsrsearch: `${words(query)} filetype:video`,
     prop: 'videoinfo', viprop: 'url|size|mime|extmetadata|derivatives', viurlwidth: String(THUMB), viextmetadatafilter: 'LicenseShortName|Artist|Restrictions',
   }, signal)).slice(0, max)
 }
+
+const decoded = (value: string) => { try { return decodeURIComponent(value) } catch { return '' } }
+const COMMONS_PAGES = /^commons\.(?:m\.)?wikimedia\.org$/i
+const COMMONS_FILES = /^(?:upload|thumb)\.wikimedia\.org$/i
+export const isCommonsHost = (hostname: string) => COMMONS_PAGES.test(hostname) || COMMONS_FILES.test(hostname)
+
+/** The file (`File:…`) a Commons address is about: its page, or the file itself in any size. Null for any other address. */
+export function commonsTitle(url: URL): string | null {
+  const path = decoded(url.pathname)
+  const name = COMMONS_FILES.test(url.hostname)
+    ? /^\/wikipedia\/commons\/(?:(?:thumb|transcoded)\/)?[0-9a-f]\/[0-9a-f]{2}\/([^/]+)/.exec(path)?.[1]
+    : COMMONS_PAGES.test(url.hostname)
+      // A gallery opens its files at `#/media/File:…`, over the page they are on.
+      ? [/^#\/media\/File:(.+)$/i.exec(decoded(url.hash)), /^File:(.+)$/i.exec(url.searchParams.get('title') ?? ''),
+          /^\/wiki\/(?:File:|Special:FilePath\/|Special:Redirect\/file\/)(.+)$/i.exec(path)].find(Boolean)?.[1]
+      : undefined
+  // `|` would ask for a second title, and none of these can be in one.
+  return name && !/[|<>[\]{}#]/.test(name) ? `File:${name.replaceAll('_', ' ').trim()}` : null
+}
+
+/** One file of Commons, whatever its size or length: the owner chose it. */
+export interface CommonsFile { kind: 'image' | 'video'; title: string; author: string; license: string; pageUrl: string; fileUrl: string }
+
+/** The file in an answer about one title. `limited`: its licence asks for more than a credit. Null: there is none, or it is neither a picture nor a video. */
+export function readCommonsFile(body: unknown, maxBytes: number): CommonsFile | 'limited' | null {
+  const pages = (body as { query?: { pages?: unknown } } | null)?.query?.pages
+  const page = Array.isArray(pages) ? pages[0] as VideoPage | undefined : undefined
+  const info = page?.videoinfo?.[0]
+  const kind = /^(image|video)\//.exec(info?.mime ?? '')?.[1] as CommonsFile['kind'] | undefined ?? (info?.mime === 'application/ogg' && info.height ? 'video' : undefined)
+  if (!info?.url || !info.descriptionurl || !info.thumburl || !kind) return null
+  const field = (name: string) => {
+    const value = info.extmetadata?.[name]?.value
+    return typeof value === 'string' ? plain(value) : ''
+  }
+  const license = field('LicenseShortName')
+  if (!FREE.test(license) || RESTRICTED.test(field('Restrictions'))) return 'limited'
+  const side = (file: { width?: number; height?: number }) => Math.min(file.width ?? 0, file.height ?? 0)
+  // The sharpest copy up to 1080p that isn't too big to take; Commons says how many bits a second each one has.
+  const copies = (info.derivatives ?? []).filter((file) => file.src && /^video\/webm/.test(file.type ?? '') && side(file) <= 1080
+    && ((file.bandwidth ?? 0) * (info.duration ?? 0)) / 8 <= maxBytes).toSorted((a, b) => side(b) - side(a))
+  const whole = side(info) <= 1080 && (info.size ?? 0) <= maxBytes
+  return {
+    kind, title: (page?.title ?? '').replace(/^File:/, '').replace(/\.[a-z0-9]+$/i, ''), author: field('Artist').slice(0, 80) || 'Wikimedia Commons', license,
+    pageUrl: info.descriptionurl,
+    // Whole originals are only handed out a few at a time; a resized picture always is.
+    fileUrl: kind === 'image' ? info.thumburl : whole && side(info) >= side(copies[0] ?? {}) ? info.url : copies[0]?.src ?? info.url,
+  }
+}
+
+export const findCommonsFile = async (title: string, maxBytes: number, signal: AbortSignal) => readCommonsFile(await ask({
+  titles: title, redirects: '1', prop: 'videoinfo', viprop: 'url|size|mime|extmetadata|derivatives', viurlwidth: '1280', viextmetadatafilter: 'LicenseShortName|Artist|Restrictions',
+}, signal), maxBytes)
 
 /** Free photos for `queries`, a few of each in turn so one broad query can't crowd out the rest; at most `max`. */
 export async function searchCommons(queries: readonly string[], max: number, signal: AbortSignal): Promise<CommonsPhoto[]> {

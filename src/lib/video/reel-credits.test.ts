@@ -52,6 +52,7 @@ describe('the credits of a Reels', () => {
     ['script', () => vi.mocked(writeReelScript).mockRejectedValue(new VideoError('script'))],
     ['voice', () => vi.mocked(speak).mockRejectedValue(new VideoError('voice'))],
     ['pictures', () => vi.mocked(findReelVisuals).mockRejectedValue(new Error('gambar gagal'))],
+    ['lack of pictures', () => vi.mocked(findReelVisuals).mockRejectedValue(new VideoError('no_pictures'))],
     ['cancel halfway', () => check.mockResolvedValueOnce(undefined).mockRejectedValue(new GenerationCancelled())],
   ])('come back once when it stops at the %s', async (_, breakIt) => {
     breakIt()

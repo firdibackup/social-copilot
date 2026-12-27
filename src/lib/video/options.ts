@@ -11,8 +11,8 @@ export type AssetKind = 'video' | 'audio' | 'image'
 export const VIDEO_ERRORS = [
   'server', 'busy', 'connection', 'refused', 'quota', 'trial', 'storage', 'stopped', 'cancelled',
   'project_missing', 'project_broken', 'asset_missing', 'daily_limit', 'too_many_projects', 'reel_running', 'invalid_media', 'invalid_doc', 'empty_doc', 'too_short', 'over_limit', 'conflict',
-  'too_big', 'too_long', 'bad_file', 'rights_missing', 'bad_link', 'link_unsupported', 'source_blocked', 'source_failed', 'no_license',
-  'trend_missing', 'trend_locked', 'script', 'voice', 'image', 'subtitle', 'no_speech', 'in_use',
+  'too_big', 'too_long', 'bad_file', 'rights_missing', 'bad_link', 'link_unsupported', 'source_blocked', 'source_failed', 'no_license', 'license_limits', 'start_late',
+  'trend_missing', 'trend_locked', 'script', 'no_pictures', 'voice', 'image', 'subtitle', 'no_speech', 'in_use',
   'not_rendered', 'already_published', 'post_locked', 'caption_long', 'time_invalid',
 ] as const
 export type VideoErrorCode = (typeof VIDEO_ERRORS)[number]

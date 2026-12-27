@@ -1,17 +1,30 @@
 import 'server-only'
 import { readdir, stat } from 'node:fs/promises'
 import { isAbsolute, join } from 'node:path'
+import type { Locale } from '@/i18n/locale-config'
+import { CommonsBusy, commonsTitle, findCommonsFile, isCommonsHost } from '../commons'
 import { downloadPublic, RemoteFetchError } from '../web-fetch'
 import { VideoError } from './error'
+import { fetchHit, hitCredit } from './fetch-hit'
 import { ffmpegPath, run } from './ffmpeg'
-import { UPLOAD_LIMITS } from './options'
+import { UPLOAD_LIMITS, type AssetKind } from './options'
 
 /**
  * The one door for a link the owner pasted. A page of a known video site goes through yt-dlp, a separate program that
- * is run only for those sites; anything else has to be a file itself. A site that asks who we are, or refuses, is left
+ * is run only for those sites; a Wikimedia Commons address goes through its API, as in Cari; anything else has to be a
+ * file itself. A site that asks who we are, or refuses, is left
  * alone: no cookies, no proxy and no tokens to get around it. The owner is told to upload the file instead.
  */
-export interface LinkFile { path: string; title: string; author: string; license: string; pageUrl: string }
+export interface LinkFile {
+  path: string
+  kind: AssetKind
+  title: string
+  license: string
+  credit: string
+  pageUrl: string
+  /** What still has to be left out at the start; 0 when only the piece was fetched. */
+  startMs: number
+}
 
 const SITES = [
   'youtube.com', 'youtu.be', 'tiktok.com', 'instagram.com', 'facebook.com', 'fb.watch', 'twitter.com', 'x.com', 'vimeo.com', 'dailymotion.com', 'dai.ly',
@@ -30,7 +43,9 @@ const UNSUPPORTED = /unsupported url|no suitable extractor|no video|not a video|
 
 const text = (value: unknown, max: number) => typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, max) : ''
 
-async function fromSite(url: URL, dir: string, startMs: number, signal: AbortSignal): Promise<LinkFile> {
+const sourceCredit = (author: string, locale: Locale) => `${locale === 'en' ? 'Source' : 'Sumber'}: ${author}`
+
+async function fromSite(url: URL, dir: string, startMs: number, locale: Locale, signal: AbortSignal): Promise<LinkFile> {
   const start = Math.max(0, Math.round(startMs / 1000))
   const answer = await run(process.env.YTDLP_PATH?.trim() || 'yt-dlp', [
     '--ignore-config', '--no-plugin-dirs', '--no-playlist', '--no-cache-dir', '--no-cookies', '--use-extractors', 'all,-generic', '--no-warnings', '--no-progress',
@@ -54,7 +69,10 @@ async function fromSite(url: URL, dir: string, startMs: number, signal: AbortSig
   if ((await stat(path)).size > UPLOAD_LIMITS.video.bytes) throw new VideoError('too_big')
   let facts: Record<string, unknown> = {}
   try { facts = JSON.parse(answer.toString().trim().split('\n').at(-1) ?? '{}') as Record<string, unknown> } catch { /* the file is what counts */ }
-  return { path, title: text(facts.title, 200), author: text(facts.uploader, 80) || url.hostname.replace(/^www\./, ''), license: text(facts.license, 200), pageUrl: text(facts.webpage_url, 2000) || url.toString() }
+  return {
+    path, kind: 'video', title: text(facts.title, 200), license: text(facts.license, 200), pageUrl: text(facts.webpage_url, 2000) || url.toString(), startMs: 0,
+    credit: sourceCredit(text(facts.uploader, 80) || url.hostname.replace(/^www\./, ''), locale),
+  }
 }
 
 /** The link's address when it can be asked for at all. */
@@ -67,9 +85,24 @@ export function parseLink(value: string): URL {
   return url
 }
 
-export async function downloadLink(value: string, dir: string, startMs: number, signal: AbortSignal): Promise<LinkFile> {
+/** Wikimedia turns down a plain download, but its API says where the file is, who made it and what may be done with it. */
+async function fromCommons(url: URL, dir: string, startMs: number, signal: AbortSignal): Promise<LinkFile> {
+  const title = commonsTitle(url)
+  if (!title) throw new VideoError('link_unsupported')
+  const file = await findCommonsFile(title, UPLOAD_LIMITS.video.bytes, signal).catch((error: unknown) => {
+    throw error instanceof CommonsBusy ? new VideoError('source_failed', 'Commons sibuk') : error
+  })
+  if (!file) throw new VideoError('link_unsupported')
+  if (file === 'limited') throw new VideoError('license_limits')
+  const path = await fetchHit({ provider: 'commons', kind: file.kind, fileUrl: file.fileUrl }, dir, signal, 'link')
+  return { path, kind: file.kind, title: file.title.slice(0, 200), license: file.license, credit: hitCredit(file), pageUrl: file.pageUrl, startMs }
+}
+
+/** `locale`: the language the credit is written in. */
+export async function downloadLink(value: string, dir: string, startMs: number, locale: Locale, signal: AbortSignal): Promise<LinkFile> {
   const url = parseLink(value)
-  if (isVideoSite(url.hostname)) return fromSite(url, dir, startMs, signal)
+  if (isVideoSite(url.hostname)) return fromSite(url, dir, startMs, locale, signal)
+  if (isCommonsHost(url.hostname)) return fromCommons(url, dir, startMs, signal)
   const path = join(dir, 'link')
   const { contentType } = await downloadPublic(url.toString(), path, UPLOAD_LIMITS.video.bytes, signal).catch((error: unknown) => {
     signal.throwIfAborted()
@@ -79,5 +112,5 @@ export async function downloadLink(value: string, dir: string, startMs: number, 
   // A page, not a file.
   if (/^text\/|html|json|xml/i.test(contentType)) throw new VideoError('link_unsupported')
   const name = decodeURIComponent(url.pathname.split('/').at(-1) ?? '').replace(/\.[a-z0-9]{2,4}$/i, '')
-  return { path, title: name.slice(0, 200), author: url.hostname.replace(/^www\./, ''), license: '', pageUrl: url.toString() }
+  return { path, kind: 'video', title: name.slice(0, 200), license: '', credit: sourceCredit(url.hostname.replace(/^www\./, ''), locale), pageUrl: url.toString(), startMs }
 }

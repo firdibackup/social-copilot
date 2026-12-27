@@ -1,4 +1,5 @@
 import 'server-only'
+import type { Locale } from '@/i18n/locale-config'
 import { AiLimitError, quotaSpentMessage, remainingCredits, TrialLimitError, trialStatus } from '../ai'
 import type { AccountScope } from '../auth'
 import { getBillingCatalog } from '../billing-catalog'
@@ -53,8 +54,8 @@ export function parseHit(value: unknown): MediaHit {
   }
 }
 
-/** A pasted link needs the owner's word that they may use the video; a search result carries its licence. */
-export async function requestImport(scope: AccountScope, body: Record<string, unknown>): Promise<{ id: string; jobId: string }> {
+/** A pasted link needs the owner's word that they may use the video; a search result carries its licence. `locale`: what the link's credit is written in. */
+export async function requestImport(scope: AccountScope, body: Record<string, unknown>, locale: Locale): Promise<{ id: string; jobId: string }> {
   let asset: NewVideoAsset
   let payload: ImportPayload
   if (body.hit !== undefined) {
@@ -65,7 +66,7 @@ export async function requestImport(scope: AccountScope, body: Record<string, un
     if (body.rights !== true) throw new VideoError('rights_missing')
     const url = parseLink(text(body.url, 2001))
     asset = { kind: 'video', origin: 'link', title: url.hostname, sourceUrl: url.href, rightsConfirmed: true }
-    payload = { link: { url: url.href, startMs: whole(body.startMs, 0, 6 * 3_600_000) } }
+    payload = { link: { url: url.href, startMs: whole(body.startMs, 0, 6 * 3_600_000), locale } }
   }
   return enqueueForAsset(scope, 'import', asset, payload)
 }

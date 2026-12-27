@@ -9,7 +9,7 @@ import { insertAudio, insertClip, insertMusic, insertOverlay, replaceFile } from
 import { newClip } from '@/lib/video/defaults'
 import { VIDEO_MAX_MS, type VideoDoc } from '@/lib/video/doc'
 import { animMs } from '@/lib/video/engine/anim'
-import { frameAtOrAfter } from '@/lib/video/engine/arrange'
+import { frameAtOrAfter, showClipAt } from '@/lib/video/engine/arrange'
 import { CAPTIONS_ID } from '@/lib/video/engine/boxes'
 import type { VideoMedia, VideoProjectDetail } from '@/lib/video/options'
 import { docDurationMs } from '@/lib/video/timeline'
@@ -77,11 +77,15 @@ export function VideoEditor({ project, locale, reload }: { project: VideoProject
     select(made.id)
     if (done) say(done)
   }
+  /** On to a new clip: it is what the owner sees, and the next file comes behind it instead of in front of it. */
+  const showAdded = ({ doc: next, id }: { doc: VideoDoc; id: string }) => seek(showClipAt(next, id, -1) ?? 0)
   const chosen = doc.clips.find((clip) => clip.id === selectedId) ?? doc.overlays.find((item) => item.id === selectedId)
   const media: MediaActions = {
     addClip: (file, atMs) => {
       const now = latest()
-      put(insertClip(now, file, atMs ?? playhead.get(), atMs !== undefined), file, t(now.clips.length ? 'media.addedClip' : 'media.addedFirst'))
+      const made = insertClip(now, file, atMs ?? playhead.get(), atMs !== undefined)
+      put(made, file, t(now.clips.length ? 'media.addedClip' : 'media.addedFirst'))
+      if (made) showAdded(made)
     },
     addOverlay: (file, atMs) => {
       const made = insertOverlay(latest(), file, atMs ?? playhead.get())
@@ -98,7 +102,10 @@ export function VideoEditor({ project, locale, reload }: { project: VideoProject
     addColor: () => {
       const now = latest()
       const clip = newClip({ kind: 'color', color: '#6558f5' })
-      put(docDurationMs(now) + clip.durationMs > VIDEO_MAX_MS ? null : { doc: { ...now, clips: [...now.clips, clip] }, id: clip.id })
+      if (docDurationMs(now) + clip.durationMs > VIDEO_MAX_MS) return full()
+      const made = { doc: { ...now, clips: [...now.clips, clip] }, id: clip.id }
+      put(made)
+      showAdded(made)
     },
     replace: chosen ? (file) => {
       addFiles([file])

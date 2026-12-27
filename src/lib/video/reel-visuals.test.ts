@@ -8,6 +8,7 @@ import { writerCompletion } from '../content-ai'
 import type { JobContext } from './job-runner'
 import { searchMedia } from './media-search'
 import type { MediaHit, ReelScene } from './options'
+import { generateImage } from '../nine-router'
 import { findReelVisuals } from './reel-visuals'
 
 const thumb = vi.hoisted(() => ({ bytes: Buffer.alloc(0) }))
@@ -56,6 +57,15 @@ describe('findReelVisuals', () => {
   it('gives a sad story at most three cards, never side by side, and else a picture of the same story', async () => {
     const result = await shown(8, [one(1), empty, empty, empty, empty, empty, one(7), one(8)], true)
     expect(result).toEqual(['g1', 'kartu', 'g1', 'kartu', 'g7', 'kartu', 'g7', 'g8'])
+  })
+
+  it('stops instead of making a reel of cards when the story has too few pictures', async () => {
+    await expect(shown(6, Array.from({ length: 6 }, () => empty), true)).rejects.toMatchObject({ code: 'no_pictures' })
+    // An ordinary story has drawings to turn to; when those fail too it is allowed one card.
+    vi.mocked(generateImage).mockRejectedValue(new Error('tidak ada saluran'))
+    await expect(shown(4, Array.from({ length: 4 }, () => empty), false)).rejects.toMatchObject({ code: 'no_pictures' })
+    vi.mocked(generateImage).mockImplementation(async () => thumb.bytes.toString('base64'))
+    expect(await shown(4, Array.from({ length: 4 }, () => empty), false)).toEqual(Array(4).fill('Ilustrasi AI'))
   })
 
   it('says on every found picture of a sad story that it is not a photo of the event', async () => {

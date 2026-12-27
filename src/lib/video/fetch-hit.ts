@@ -18,7 +18,7 @@ export async function fetchHit(hit: Pick<MediaHit, 'provider' | 'kind' | 'fileUr
     await downloadPublic(url.href, path, maxBytes, signal, { allowedHostname: url.hostname, userAgent: fileUserAgent(hit.provider) })
   } catch (error) {
     signal.throwIfAborted()
-    throw error instanceof RemoteFetchError ? new VideoError('source_failed', error.message) : error
+    throw error instanceof RemoteFetchError ? new VideoError(/batas/.test(error.message) ? 'too_big' : 'source_failed', error.message) : error
   }
   return path
 }

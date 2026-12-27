@@ -310,6 +310,9 @@ export async function findReelVisuals(
     blurred[scene] = !(sensitive && crowded && await place(scene, near.map(({ pick }) => pick), spansMs[scene]))
     await context.check()
   }
+  // Without enough pictures it would be a reel of text cards: better none, and the credits back.
+  const cardCount = blurred.filter(Boolean).length
+  if (cardCount > cardsMax(sensitive)) throw new VideoError('no_pictures', `${cardCount} kartu dari ${scenes.length} adegan`)
   for (const [scene, card] of blurred.entries()) {
     if (!card) continue
     const behind = behindWords(visuals, scene, spansMs[scene] + 500) ?? (photo && await file(0).then((made) => made && showAgain(visuals, scene, made)))

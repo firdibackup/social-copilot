@@ -9,7 +9,7 @@ import { frameAtOrAfter, joints, keepStarts, nearestJoint, transitionsToAll } fr
 import { drawFrame } from '@/lib/video/engine/draw'
 import { resolveSources, type DrawSources, type Scratch } from '@/lib/video/engine/sources'
 import { drawTransition } from '@/lib/video/engine/transitions'
-import { TRANSITION_PACKS } from '@/lib/video/presets'
+import { inLanguage, TRANSITION_PACKS } from '@/lib/video/presets'
 import { TRANSITIONS } from '@/lib/video/validate'
 import { cx, Group, SECONDARY } from './controls'
 import { useEditor } from './editor-context'
@@ -67,7 +67,7 @@ export function TransitionsPanel() {
         <p className="text-xs text-ink-muted">{t('kanvas.packsHint')}</p>
         <div className="grid grid-cols-2 gap-2">
           {TRANSITION_PACKS.map((pack) => (
-            <button key={pack.id} type="button" title={pack.hint} className={cx(SECONDARY, 'px-2')} onClick={() => { endGesture(); change((now) => transitionsToAll(now, pack.steps), gestureTag('pack')) }}>{locale === 'en' ? pack.en : pack.name}</button>
+            <button key={pack.id} type="button" title={inLanguage(pack.hint, locale)} className={cx(SECONDARY, 'px-2')} onClick={() => { endGesture(); change((now) => transitionsToAll(now, pack.steps), gestureTag('pack')) }}>{inLanguage(pack.name, locale)}</button>
           ))}
         </div>
       </Group>
