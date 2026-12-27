@@ -123,6 +123,38 @@ export function uprightPart(width: number, height: number, focus: Point): { left
   return { left: start(width, wide, focus.x), top: start(height, tall, focus.y), width: wide, height: tall }
 }
 
+/** Commons hands out resized copies freely, but only in these widths; whole originals it stops answering after a few. */
+const COPIES = [1280, 1920, 3840]
+/** Pixels across the upright part, of the 1080 a phone shows. A wide photo of 1280 leaves 400, and that looks out of focus. */
+const ACROSS_MIN = 480
+const FILM_ACROSS_MIN = 400
+
+/** The copy of a found picture that still fills the screen after the crop; null when even the largest comes out blurred. */
+export function sharpHit(hit: MediaHit): MediaHit | null {
+  if (!hit.width || !hit.height) return hit
+  const across = (width: number) => Math.min(width, width * hit.height / hit.width * 9 / 16)
+  if (hit.kind === 'video') return across(hit.width) < FILM_ACROSS_MIN ? null : hit
+  const copies = hit.provider === 'commons' && /\/1280px-/.test(hit.fileUrl) ? COPIES.filter((width) => width < hit.width) : []
+  const copy = copies.find((width) => across(width) >= 1080) ?? copies.at(-1)
+  if (across(copy ?? hit.width) < ACROSS_MIN) return null
+  return copy ? { ...hit, fileUrl: hit.fileUrl.replace('/1280px-', `/${copy}px-`) } : hit
+}
+
+/** A wide picture cut to a square around its focus, so that the size kept of it is spent on what the reel shows. */
+async function squared(path: string, focus: Point): Promise<Point> {
+  const { data, info: { width, height } } = await sharp(path).rotate().toBuffer({ resolveWithObject: true })
+  if (width <= height) return focus
+  const left = Math.round(Math.min(width - height, Math.max(0, focus.x * width - height / 2)))
+  await writeFile(path, await sharp(data).extract({ left, top: 0, width: height, height }).jpeg({ quality: 92 }).toBuffer())
+  return { x: (focus.x * width - left) / height, y: focus.y }
+}
+
+/** The point of a picture that is seen at `aim` (shares of the frame) when a clip shows the picture around `focus`. */
+export function pointAt(width: number, height: number, focus: Point, aim: Point): Point {
+  const part = uprightPart(width, height, focus)
+  return { x: (part.left + aim.x * part.width) / width, y: (part.top + aim.y * part.height) / height }
+}
+
 /** A found picture as the reel will crop it, so it isn't chosen for something the crop leaves out. */
 async function asShown(bytes: Buffer): Promise<{ thumb: Buffer; focus: Point }> {
   const { data, info } = await sharp(bytes).rotate().toBuffer({ resolveWithObject: true })
@@ -159,8 +191,9 @@ async function findCandidates(
       failed++
       lostMs += Date.now() - from
     }
-    answers.set(key, found ?? [])
-    return found ?? []
+    const good = (found ?? []).flatMap((hit) => sharpHit(hit) ?? [])
+    answers.set(key, good)
+    return good
   }
   // A card and an AI picture are the script's own choice: nothing to look for.
   const queries = scenes.map((scene) => (scene.picture === 'kartu_teks' || scene.picture === 'gambar_ai' ? [] : scene.queries))
@@ -320,7 +353,7 @@ export async function findReelVisuals(
   onProgress(0.45)
 
   /** Per asset: where it came from, what it shows, and the still that stands for it in a frame. */
-  const looks = new Map<string, { by: ReviewShot['by']; sees: string; path: string }>()
+  const looks = new Map<string, { by: ReviewShot['by']; sees: string; path: string; width: number; height: number }>()
   const store = async (source: string, id: string, by: ReviewShot['by'], sees: string, asset: Omit<NewVideoAsset, 'kind' | 'file'>, wanted: 'image' | 'video', { whole = false, focus: chosen }: { whole?: boolean; focus?: Point } = {}): Promise<ReelVisual> => {
     const file = await prepareFile(scope.userId, id, source, dir, { wanted, cutMs: FILM_MS, signal })
     const poster = join(dir, 'ready-poster.jpg')
@@ -329,7 +362,7 @@ export async function findReelVisuals(
     const still = file.kind === 'image' ? source : `${source}-still.jpg`
     // The next film writes its poster over this one.
     if (still !== source) await copyFile(poster, still)
-    looks.set(id, { by, sees, path: still })
+    looks.set(id, { by, sees, path: still, width: file.width ?? 9, height: file.height ?? 16 })
     return { assetId: id, kind: file.kind === 'video' ? 'video' : 'image', durationMs: file.duration_ms, whole, focus, credit: asset.credit ?? '', sourceUrl: asset.sourceUrl ?? '' }
   }
   const refuseQr = async (path: string, kind: 'image' | 'video') => {
@@ -348,7 +381,7 @@ export async function findReelVisuals(
     // A found picture is never from the event itself; on a fire or an accident it has to say so.
     const path = await fetchHit(hit, dir, signal, id, hit.kind === 'video' ? FILM_BYTES : undefined)
     await refuseQr(path, hit.kind)
-    return store(path, id, 'found', sees, { origin: hit.provider, title: hit.title, license: hit.license, credit: `${sensitive ? `${labels.illustrationEvent} ` : ''}${hitCredit(hit, language)}`, sourceUrl: hit.pageUrl }, hit.kind, { focus })
+    return store(path, id, 'found', sees, { origin: hit.provider, title: hit.title, license: hit.license, credit: `${sensitive ? `${labels.illustrationEvent} ` : ''}${hitCredit(hit, language)}`, sourceUrl: hit.pageUrl }, hit.kind, { focus: hit.kind === 'image' ? await squared(path, focus ?? { x: 0.5, y: 0.5 }) : focus })
   }
   const attempt = <T>(made: Promise<T>, what: string): Promise<T | null> => made.catch((error: unknown) => {
     signal.throwIfAborted()
@@ -499,7 +532,14 @@ export async function findReelVisuals(
     // One the answer skipped is looked at again before it goes.
     if (!last && !nobody) for (const index of faults.keys()) if (!reviews[index]) faults.delete(index)
     const skipped = reviews.some((review) => !review)
-    reviews.forEach((review, index) => { if (review) looks.get(shots[index].assetId)!.sees = review.sees })
+    for (const [index, review] of reviews.entries()) {
+      if (!review) continue
+      const { scene, assetId } = shots[index]
+      const look = looks.get(assetId)!
+      look.sees = review.sees
+      const { aim } = review
+      if (aim) visuals[scene] = visuals[scene].map((visual) => (visual.assetId === assetId ? { ...visual, close: pointAt(look.width, look.height, visual.focus, aim) } : visual))
+    }
     const why: string[] = []
     const gone = new Set<number>()
     for (const [index, fault] of faults) {

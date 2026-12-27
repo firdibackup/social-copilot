@@ -71,9 +71,10 @@ describe('the drawings of a reel', () => {
   it('takes out what is off its sentence, flawed or a repeat: of twins the drawing before the photo', () => {
     const shots = (['news', 'ai', 'ai', 'found', 'found', 'ai'] as const).map((by, scene) => ({ scene, by, assetId: scene === 5 ? 'a2' : `a${scene}` }))
     const reviews = parseReelReview(JSON.stringify({ gambar: [
-      { no: 1, cocok: 3, sama: [2] }, { no: 2, cocok: 9, sama: [1, 3] }, { no: 3, cocok: 8, sama: [6] },
-      { no: 4, isi: 'roti', cocok: 5 }, { no: 5, cocok: 9, cacat: 'tangan lepas' }, { no: 6, cocok: 8, sama: [3, 99] },
+      { no: 1, cocok: 3, sama: [2] }, { no: 2, cocok: 9, sama: [1, 3], pusat: [70, 25] }, { no: 3, cocok: 8, sama: [6] },
+      { no: 4, isi: 'roti', cocok: 5 }, { no: 5, cocok: 9, cacat: 'tangan lepas', pusat: [170, 25] }, { no: 6, cocok: 8, sama: [3, 99] },
     ] }), 6)
+    expect([reviews[1]?.aim, reviews[4]?.aim, reviews[0]?.aim]).toEqual([{ x: 0.7, y: 0.25 }, null, null])
     expect([...reviewFaults(reviews, shots)]).toEqual([[0, 'cocok 3: '], [3, 'cocok 5: roti'], [4, 'cacat: tangan lepas'], [2, 'sama dengan gambar adegan 2']])
   })
 })

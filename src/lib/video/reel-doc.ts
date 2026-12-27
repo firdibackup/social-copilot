@@ -14,6 +14,8 @@ export interface ReelVisual {
   /** Shows the whole picture over a blurred copy, for a wide news photo. */
   whole: boolean
   focus: { x: number; y: number }
+  /** What a closer shot aims at: a head, a working hand, the part that tells what the thing is. */
+  close?: { x: number; y: number }
   credit: string
   sourceUrl: string
 }
@@ -32,7 +34,7 @@ const TAIL_MS = 900
 export const STILL_MS = 4000
 const SLOWEST = 0.5
 const MOTIONS: Motion[] = ['zoomIn', 'panRight', 'zoomOut', 'panLeft']
-/** How close the shots of one picture are. The focus stays: to one side of it the subject falls off the picture. */
+/** How close the shots of one picture are. */
 const SHOT_ZOOMS = [1, 1.35, 1.15]
 /** The story's own photo stays whole: a crop would cut its watermark or pick out a phone number. */
 const WHOLE_ZOOMS = [1, 1.18, 1.08]
@@ -65,7 +67,7 @@ function mediaOf(visual: ReelVisual | undefined, ms: number, order: number, wish
   if (!visual) return { motion: 'none', fit: 'cover', focus: { x: 0.5, y: 0.5 }, zoom: 1, credit: '', sourceUrl: '', media: { kind: 'color', color: '#1c1f2a', to: '#0b0b12' } }
   const shared = {
     fit: visual.whole ? 'blur' as const : 'cover' as const, zoom: (visual.whole ? WHOLE_ZOOMS : SHOT_ZOOMS)[shot % SHOT_ZOOMS.length],
-    credit: visual.credit, sourceUrl: visual.sourceUrl, focus: visual.focus,
+    credit: visual.credit, sourceUrl: visual.sourceUrl, focus: (shot && visual.close) || visual.focus,
   }
   // A still always moves, however quiet the script wants it; a whole one only nearer or farther, so no side of it goes.
   const moves = visual.whole ? MOTIONS.filter((motion) => motion.startsWith('zoom')) : MOTIONS

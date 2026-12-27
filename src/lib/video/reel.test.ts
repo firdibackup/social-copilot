@@ -3,10 +3,11 @@ import type { BoostStory } from '../boost-script'
 import { writerCompletion } from '../content-ai'
 import { textHeight } from './defaults'
 import type { ReelCard } from './reel-cards'
+import type { MediaHit } from './options'
 import { buildReelDoc, cardsMax, fillSpeed, STILL_MS, type ReelPart, type ReelVisual } from './reel-doc'
 import { reelSourceLabel } from './reel-prompt'
 import { closeReel, parseReelAnswer, reelFaults, reelIssues, settleReel, unknownNumbers, writeReelScript } from './reel-script'
-import { crowdedCards, parseReelPicks, uprightPart } from './reel-visuals'
+import { crowdedCards, parseReelPicks, pointAt, sharpHit, uprightPart } from './reel-visuals'
 import { clipSpans, docAssetIds, docDurationMs } from './timeline'
 import { parseVideoDoc } from './validate'
 
@@ -162,6 +163,24 @@ describe('reel pictures', () => {
   })
 })
 
+describe('sharpHit', () => {
+  const hit = (width: number, height: number, kind: MediaHit['kind'] = 'image') => ({ provider: 'commons', kind, width, height, fileUrl: 'https://upload.wikimedia.org/thumb/a.jpg/1280px-a.jpg' }) as MediaHit
+
+  it('asks for a copy that fills an upright screen, and drops what would come out blurred', () => {
+    const copy = (width: number, height: number) => /(\d+)px/.exec(sharpHit(hit(width, height))?.fileUrl ?? '')?.[1]
+    expect([copy(6000, 2700), copy(5000, 3400), copy(3000, 2000), copy(3000, 5300), copy(1800, 800)]).toEqual(['3840', '3840', '1920', '1280', undefined])
+    expect([sharpHit(hit(854, 480, 'video')), sharpHit(hit(1280, 720, 'video'))?.width]).toEqual([null, 1280])
+  })
+})
+
+describe('pointAt', () => {
+  it('finds back in the picture what is pointed at in the frame', () => {
+    expect(pointAt(1080, 1920, { x: 0.2, y: 0.3 }, { x: 0.7, y: 0.35 })).toEqual({ x: 0.7, y: 0.35 })
+    // The right edge of the frame is the right edge of the crop, not of the wide picture.
+    expect(pointAt(1600, 900, { x: 0.5, y: 0.5 }, { x: 1, y: 0.5 }).x).toBeCloseTo(1053 / 1600)
+  })
+})
+
 describe('uprightPart', () => {
   it('follows the focus and stays inside the picture', () => {
     expect(uprightPart(1600, 900, { x: 0.5, y: 0.5 })).toEqual({ left: 547, top: 0, width: 506, height: 900 })
@@ -220,6 +239,8 @@ describe('reel document', () => {
     expect(new Set(clips.slice(0, 3).map((clip) => clip.zoom)).size).toBe(3)
     expect(clips.slice(1, 3).every((clip) => clip.motion.startsWith('zoom'))).toBe(true)
     expect(buildReelDoc([{ ...part(1, 3000), scene: { ...parts[0].scene, motion: 'none' } }], plain).clips[0].motion).not.toBe('none')
+    // The closer shot goes to the point the reviewer named, the first one keeps the frame that was approved.
+    expect(buildReelDoc([part(1, 7000, [{ ...visual(1), close: { x: 0.7, y: 0.3 } }])], plain).clips.map((clip) => clip.focus.x)).toEqual([visual(1).focus.x, 0.7])
     // Two pictures for two things take turns, however short the sentence.
     expect(buildReelDoc([part(1, 2750, [visual(1), visual(2)])], plain).clips.map((clip) => clip.durationMs)).toEqual([1825, 1825])
   })

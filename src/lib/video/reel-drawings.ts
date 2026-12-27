@@ -91,7 +91,12 @@ export function framing(scene: number, wish: { distance?: unknown; angle?: unkno
 }
 
 /** `banned`: money, a state emblem or something that passes for the product the story names. */
-export interface Review { sees: string; fit: number; same: number[]; flaw: string; banned: string }
+export interface Review { sees: string; fit: number; same: number[]; flaw: string; banned: string; /** Where the eye goes, as shares of the frame. */ aim: { x: number; y: number } | null }
+
+const aimOf = (value: unknown): Review['aim'] => {
+  const [x, y] = Array.isArray(value) && value.length === 2 ? value.map((share) => Number(share) / 100) : []
+  return x >= 0 && x <= 1 && y >= 0 && y <= 1 ? { x, y } : null
+}
 
 export function parseReelReview(content: string, count: number): (Review | null)[] {
   const answer = readJson(content)
@@ -104,7 +109,7 @@ export function parseReelReview(content: string, count: number): (Review | null)
     if (!row || !Number.isFinite(fit)) return null
     return {
       sees: String(row.isi ?? '').slice(0, 80), fit, flaw: String(row.cacat ?? '').trim().slice(0, 80),
-      banned: String(row.terlarang ?? '').trim().slice(0, 20),
+      banned: String(row.terlarang ?? '').trim().slice(0, 20), aim: aimOf(row.pusat),
       same: (Array.isArray(row.sama) ? row.sama : []).map((no) => Number(no) - 1).filter((other) => Number.isInteger(other) && other >= 0 && other < count && other !== index),
     }
   })
