@@ -48,7 +48,7 @@ const EVENT = /\b(banjir(?! (?:promo|diskon|order|pesanan|produk|impor|barang|pu
 const TIPS = /\b(tips|cara|cegah|mencegah|pencegahan|hindari|menghindari|kiat|langkah|aturan|risiko|bahaya|berbahaya|bisa (?:memicu|picu|menyebabkan)|agar|supaya|how to|avoid|prevent|risk)\b/i
 const DIVISIVE = /\b(sara|pemilu|pilkada)\b/i
 const TENSE = /\b(korban|korupsi|tersangka|demo)\b/i
-const CRIME = /\b([pm]enipu(?:an)?|penyelundupan|pembobolan|dibobol|pencabulan|(?:di|ter)?tipu(?:an)?|(?:pen|men|di)?curi(?:an)?|maling|(?:pe)?rampok(?:an)?|begal|jambret|pemerasan|pemalsuan|palsu|gadungan|penggelapan|judol|judi|narkoba|korupsi|suap|pungli|tersangka|terdakwa|kriminal|kejahatan|skandal|bodong|scam(?:s|mers?)?|fraud|theft|thie(?:f|ves)|fake|scandal|corruption)\b/i
+const CRIME = /\b([pm]enipu(?:an)?|penyelundupan|pembobolan|dibobol|pencabulan|(?:di|ter)?tipu(?:an)?|(?:pen|men|di)?curi(?:an)?(?! (?:perhatian|hati|start|waktu|pandang))|maling|(?:pe)?rampok(?:an)?|begal|jambret|pemerasan|pemalsuan|(?<!\b(?:mata|gigi|kuku|rambut|bunga|tanaman|daun) )palsu|gadungan|penggelapan|judol|judi|narkoba|korupsi|suap|pungli|tersangka|terdakwa|kriminal|kejahatan|skandal|bodong|scam(?:s|mers?)?|fraud|theft|thie(?:f|ves)|fake|scandal|corruption)\b/i
 
 /** The first paragraph or two: what the story is about. Further down any story may name a death. */
 const LEAD = 500

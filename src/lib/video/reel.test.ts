@@ -122,8 +122,8 @@ describe('reel script', () => {
 
   it('knows by itself which stories are not for a Reels, and leaves advice to the writer', () => {
     const refused = (title: string, article = '') => isGriefOrCrime({ title, summary: '', article })
-    for (const title of ['Gempa guncang Cianjur', 'Kecelakaan beruntun di Tol Cipularang', 'Polisi tangkap pelaku penipuan QRIS', 'Kabar duka dari dunia musik', 'Gunung Semeru erupsi lagi', 'Two killed in a factory fire']) expect([title, refused(title)]).toEqual([title, true])
-    for (const title of ['Harga kopi naik 12,5 persen', 'Banjir promo akhir tahun di Jakarta', 'Suka duka jualan daring', 'Cara mencegah kebakaran dari power bank', 'Tips hindari penipuan belanja daring']) expect([title, refused(title)]).toEqual([title, false])
+    for (const title of ['Gempa guncang Cianjur', 'Kecelakaan beruntun di Tol Cipularang', 'Polisi tangkap pelaku penipuan QRIS', 'Kabar duka dari dunia musik', 'Gunung Semeru erupsi lagi', 'Two killed in a factory fire', 'Dua pria mencuri motor di Depok', 'Polisi sita uang palsu']) expect([title, refused(title)]).toEqual([title, true])
+    for (const title of ['Harga kopi naik 12,5 persen', 'Banjir promo akhir tahun di Jakarta', 'Suka duka jualan daring', 'Cara mencegah kebakaran dari power bank', 'Tips hindari penipuan belanja daring', '9 tas yang kembali mencuri perhatian', 'Tanda berlebihan memakai bulu mata palsu']) expect([title, refused(title)]).toEqual([title, false])
     expect(refused('Pabrik di Karawang berhenti', 'Satu orang meninggal setelah mesin roboh.')).toBe(true)
     expect(refused('Pabrik di Karawang berhenti', `${'Produksinya pindah ke Subang. '.repeat(20)}Pendirinya meninggal pada 1990.`)).toBe(false)
   })
