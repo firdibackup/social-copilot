@@ -207,6 +207,7 @@ Aturan:
 const EVENT = `BERITA INI TENTANG KEJADIAN NYATA YANG SENSITIF. Penonton akan mengira gambarnya foto kejadian itu.
 - Tolak kalau GAMBARNYA jelas dari tempat lain: papan nama pabrik, kantor, atau kota lain, tulisan asing, bendera, seragam, plat, atau kendaraan dinas daerah lain yang terbaca. Khusus di sini judul berkas ikut dipakai untuk MENOLAK: kalau judulnya menyebut negara lain, tolak.
 - Benda atau pemandangan sejenis dari Indonesia yang tidak menunjukkan tempat lain (kebun teh, daun teh, mobil pemadam) boleh, dengan "umum": true. Di layar gambar itu diberi label bahwa itu ilustrasi, bukan foto kejadian.
+- Bukan foto dari tempat kejadiannya BUKAN alasan menolak atau mengosongkan, juga kalau kalimatnya menyebut nama tempat. Contoh untuk sopir yang meninggal di sebuah pelabuhan: pelabuhan, dermaga, kapal feri, antrean truk, atau ambulans masa kini tanpa nama yang terbaca cocok untuk kalimat tentang pelabuhan, kapal, truk, atau evakuasi, bernilai 7 dengan "umum": true.
 - Tolak juga gambar kejadian lain (kebakaran, kecelakaan, atau banjir di tempat lain), korban, dan suasana yang terasa ceria atau menjual.
 - Kalau tidak ada yang layak, kosongkan: adegan itu memakai kartu berisi fakta.`
 
