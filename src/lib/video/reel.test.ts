@@ -345,6 +345,11 @@ describe('reel document', () => {
     expect(docDurationMs(made)).toBe(6500 + 3000 + 900)
   })
 
+  it('fades from a card to the next picture, so no emptied card is left on the screen', () => {
+    const made = buildReelDoc([part(1, 3000), part(2, 3000, [], { kind: 'angka', value: '12,5%', label: 'Harga biji kopi' }), part(3, 3000)], plain)
+    expect(made.clips.map((clip) => clip.transition.kind)).toEqual(['none', 'slideUp', 'fade'])
+  })
+
   it('is a document the editor accepts, with every file, and a card built from layers that can be edited', () => {
     expect(parseVideoDoc(JSON.parse(JSON.stringify(doc)))).toEqual(doc)
     expect(new Set(docAssetIds(doc))).toEqual(new Set([id(1), id(2), id(3), id(10), id(20), id(21)]))

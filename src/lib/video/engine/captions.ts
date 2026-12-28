@@ -72,15 +72,19 @@ export function saidByTitle(page: CaptionPage, title: string): boolean {
   return all > 0 && (shared === all || (shared >= 2 && shared / all >= 0.6))
 }
 
-/** Words shown together: at most `perView`, never across a sentence end or a pause, a glued pair never parted. */
+/**
+ * Words shown together: at most `perView`, never across a sentence end or a pause, a glued pair never parted. A name
+ * longer than that has a page of its own ("Stadion Utama Gelora Bung Karno").
+ */
 export function captionPages(words: readonly CaptionWord[], perView: number): CaptionPage[] {
   const sorted = [...words].filter((word) => word.text.trim()).sort((a, b) => a.startMs - b.startMs)
   const most = Math.max(1, perView)
+  const longest = most < 3 ? most : Math.max(most, 6)
   const chains: CaptionWord[][] = []
   sorted.forEach((word, i) => {
     const before = sorted[i - 1]
     const chain = chains.at(-1)
-    if (chain && before.glue && chain.length < most && !SENTENCE_END.test(before.text) && word.startMs - before.endMs <= GAP_MS) chain.push(word)
+    if (chain && before.glue && chain.length < longest && !SENTENCE_END.test(before.text) && word.startMs - before.endMs <= GAP_MS) chain.push(word)
     else chains.push([word])
   })
   const groups: CaptionWord[][] = []

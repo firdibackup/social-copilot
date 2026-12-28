@@ -63,6 +63,10 @@ describe('what subtitles keep together', () => {
     expect(pages('batas dayanya hanya 100 watt saja ya', 4)).toContainEqual(expect.stringContaining('100 watt'))
   })
 
+  it('gives a name longer than a page one of its own', () => {
+    expect(pages('konsernya digelar di Stadion Utama Gelora Bung Karno pada malam hari', 4)).toContain('Stadion Utama Gelora Bung Karno')
+  })
+
   it('stays hidden under a title that says the same', () => {
     const [page] = captionPages(track('Harga kopi naik').words, 4)
     expect(saidByTitle(page, 'Harga kopi naik!')).toBe(true)

@@ -165,8 +165,10 @@ export function buildReelDoc(parts: readonly ReelPart[], options: {
     // comes in with a plain cut takes nothing, or every picture after it would fall behind its voice.
     const over = index < parts.length - 1 && parts[index + 1].scene.transition !== 'none' ? TRANSITION_MS : 0
     const first = clips.length
-    // Through black or white the screen is empty for a moment.
-    const kind = index === 0 ? 'none' : scene.transition === 'fadeBlack' || scene.transition === 'fadeWhite' ? 'fade' : scene.transition
+    // Through black or white the screen is empty for a moment, and so is a card that has lost its words while the next
+    // scene still slides in.
+    const fades = scene.transition === 'fadeBlack' || scene.transition === 'fadeWhite' || (scene.transition !== 'none' && !!parts[index - 1]?.visuals.card)
+    const kind = index === 0 ? 'none' : fades ? 'fade' : scene.transition
     const transition = { kind, durationMs: TRANSITION_MS } satisfies { kind: Transition; durationMs: number }
     const look = { ...options.look, calm: options.calm }
     // The title, set before the pictures: a frame for a wide photo starts under it.
