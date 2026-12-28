@@ -272,6 +272,18 @@ describe('findReelVisuals', () => {
     expect(await titled(['Teh Ciwidey'], [{ no: 1, cocok: 8 }])).toEqual(['Teh Ciwidey', false])
   })
 
+  it('never shows a football match for the news of a concert in the same stadium, only for football', async () => {
+    const credit = async (article: string) => {
+      vi.mocked(searchMedia).mockImplementation(async (query, kind) => (kind === 'image' ? [{ key: 'gbk', provider: 'commons', kind: 'image', title: 'Stadion GBK', about: 'Stadion GBK saat final FIFA ASEAN Cup 2026', thumbUrl: 'https://x.test/t', pageUrl: 'https://x.test/p', license: 'CC0' } as unknown as MediaHit] : []))
+      const scenes = [scene('stadion GBK')]
+      answers(() => JSON.stringify({ gambar: [], adegan: [{ benda: [], gambar: [{ no: 1, cocok: 9 }], khusus: { jenis: 'tempat', nama: ['GBK'] } }] }))
+      const [first] = await findReelVisuals(await job(), { ...story, article }, { scenes, sensitive: false, crime: false, mayDraw: true }, [4000], [], assemble(scenes, 4000), () => {})
+      return first.shots[0].credit
+    }
+    expect(await credit('BTS menggelar konser di Stadion GBK.')).not.toContain('Stadion GBK')
+    expect(await credit('Final sepak bola digelar di Stadion GBK.')).toContain('Stadion GBK')
+  })
+
   it('shows no recognisable shop or person with a crime, save in the story\'s own photo, and may draw instead', async () => {
     const gambar = [{ no: 1, dikenali: true }, { no: 2, dikenali: true }, { no: 3, dikenali: false }]
     const adegan = [one(1), one(2), one(3), empty]

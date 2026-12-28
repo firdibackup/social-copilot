@@ -7,7 +7,7 @@ import { searchMedia, SearchBusy } from './media-search'
 import type { MediaHit, ReelScene } from './options'
 import { Patience } from './patience'
 import { isNight, pictureFlaw } from './picture-flaw'
-import { saysName } from './reel-named'
+import { otherOccasion, placesIn, saysName } from './reel-named'
 
 export interface Point { x: number; y: number }
 /** A picture found for the reel, `thumb` cropped the way the reel shows it, around `focus`. */
@@ -63,7 +63,11 @@ export class PictureSearch {
   private readonly lost = new Map<string, MediaHit>()
   /** Before this no question goes out: the source asked for it, or refused too often. */
   private quietUntil = 0
-  constructor(private readonly signal: AbortSignal, private readonly patience: Patience, private readonly calm: boolean, private readonly places: readonly string[] = []) {}
+  /** Where the news happens. */
+  readonly places: readonly string[]
+  constructor(private readonly signal: AbortSignal, private readonly patience: Patience, private readonly calm: boolean, private readonly news: string) {
+    this.places = placesIn(news)
+  }
 
   /** A photo from the very place of the news. What a search for the bare name of the place brings can be anything there. */
   private isNear(hit: MediaHit, query: string): boolean {
@@ -95,7 +99,7 @@ export class PictureSearch {
       if (Array.isArray(found)) {
         this.patience.answered()
         this.waiting.delete(key)
-        const good = found.flatMap((hit) => sharpHit(hit) ?? [])
+        const good = found.filter((hit) => !otherOccasion(`${hit.title} ${hit.about ?? ''}`, this.news)).flatMap((hit) => sharpHit(hit) ?? [])
         this.answers.set(key, good)
         return good
       }

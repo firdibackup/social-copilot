@@ -26,7 +26,7 @@ import { reviewFaults, type Drawings } from './reel-drawings'
 import { reelFrames } from './reel-frames'
 import { judgePictures, noPicks, planDrawings, reviewFrames, SHEET, type Asking, type ReelPick, type Shown, type Told } from './reel-judge'
 import { videoLabels } from './reel-labels'
-import { namesElsewhere, placesIn, saysName } from './reel-named'
+import { namesElsewhere, saysName } from './reel-named'
 import { drawingPrompt, FIT_MIN, type Drawing, type ReviewShot } from './reel-prompt'
 import { PictureSearch, uprightPart, type Found, type Point } from './reel-search'
 import { clipSpans } from './timeline'
@@ -156,8 +156,8 @@ export async function findReelVisuals(
   }
   const open = () => scenes.flatMap((_, scene) => (wish[scene] ? [] : [scene]))
 
-  const places = placesIn(`${story.summary} ${story.article}`)
-  const search = new PictureSearch(signal, sources, !mayDraw, places)
+  const search = new PictureSearch(signal, sources, !mayDraw, `${story.summary} ${story.article}`)
+  const { places } = search
   const candidate = ({ hit, thumb, focus }: Found): Candidate => ({ title: hit.title, about: hit.about, kind: hit.kind, news: false, hit, thumb, focus })
   const shown: Candidate[] = [
     ...photos.map((photo): Candidate => ({ title: photo.main ? story.title : photo.caption || 'foto di dalam artikel', about: photo.caption, kind: 'image', news: true, hit: null, thumb: photo.bytes, photo })),
@@ -248,7 +248,7 @@ export async function findReelVisuals(
   const evidence = (index: number) => `${shown[index].title} ${shown[index].about ?? ''}`
   /** What fits the scene, the best first; of two that fit as well, the one from the place of the news. */
   const options = (scene: number) => picks.scenes[scene].filter(({ general }) => !(scenes[scene].product && general))
-    .map((pick) => ({ pick, near: shown[pick.index].hit && saysName(evidence(pick.index), { names: places }) ? 1 : 0 }))
+    .map((pick) => ({ pick, near: shown[pick.index].hit && saysName(evidence(pick.index), { names: [...places] }) ? 1 : 0 }))
     .sort((a, b) => b.pick.fit - a.pick.fit || b.near - a.near).map(({ pick }) => pick)
   /** Shows the best of these in the scene; false when none can be fetched or is long enough. */
   const place = async (scene: number, from: readonly ReelPick[], ms: number): Promise<boolean> => {

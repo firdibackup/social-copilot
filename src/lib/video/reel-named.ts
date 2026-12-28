@@ -43,6 +43,15 @@ export function namesElsewhere(onScreen: string, evidence: string, places: reado
   return first !== undefined && !saysName(evidence, { names: [first] })
 }
 
+/** What tells a photo of one occasion from another: a cup final is no concert, though both fill the same stadium. */
+const OCCASIONS = [
+  /(?<!\p{L})(?:sepak ?bola|football|soccer|futsal|badminton|bulu ?tangkis|bola basket|basketball|bola voli|volleyball|fifa|uefa|afc|piala|(?:world|asean|asian|aff) cup|liga|league|kualifikasi|qualifiers?|turnamen|tournament|timnas|national team|pertandingan|match|olimpiade|olympics?|sea games|asian games|marathon|maraton)(?!\p{L})/iu,
+  /(?<!\p{L})(?:konser|concerts?|tur dunia|world tour)(?!\p{L})/iu,
+  /(?<!\p{L})(?:demonstrasi|unjuk rasa|demonstrations?|protests?|kampanye)(?!\p{L})/iu,
+]
+/** Whether the source says this is a photo of a kind of occasion the news is not about. */
+export const otherOccasion = (evidence: string, news: string): boolean => OCCASIONS.some((kind) => kind.test(evidence.replace(/_/g, ' ')) && !kind.test(news))
+
 export function readNamed(value: unknown): Named | null {
   const row = (value && typeof value === 'object' ? value : {}) as { nama?: unknown; jenis?: unknown }
   const names = (Array.isArray(row.nama) ? row.nama : [row.nama]).map((name) => String(name ?? '').trim()).filter((name) => name.length > 2).slice(0, 6)

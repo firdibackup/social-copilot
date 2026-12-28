@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { forgedIn } from './reel-drawings'
-import { namesElsewhere, placesIn, readNamed, saysName, standsFor } from './reel-named'
+import { namesElsewhere, otherOccasion, placesIn, readNamed, saysName, standsFor } from './reel-named'
 
 describe('named things', () => {
   it('finds a name as whole words, whatever its accents and capitals', () => {
@@ -25,6 +25,18 @@ describe('named things', () => {
     expect(forgedIn({ subject: 'colourful mural', picture: 'On a village wall.' })).toEqual(['mural'])
     expect(forgedIn({ subject: 'stadium', picture: 'Gelora Bung Karno at dusk.' }, { names: ['Gelora Bung Karno'], kind: 'tempat' })).toEqual(['Gelora Bung Karno'])
     expect(forgedIn({ subject: 'tenggiri fillet', picture: 'On ice.' }, { names: ['tenggiri'], kind: 'jenis' })).toEqual([])
+  })
+})
+
+describe('otherOccasion', () => {
+  const match = 'Stadion_Utama_Gelora_Bung_Karno,_5_Oktober_2026.jpg Stadion saat final FIFA ASEAN Cup 2026'
+  it('keeps a match out of the news of a concert, in the same stadium (QA, 28 Dec 2026)', () => {
+    expect(otherOccasion(match, 'BTS menggelar konser di Stadion Utama GBK.')).toBe(true)
+    expect(otherOccasion(match, 'Timnas bertanding di Stadion Utama GBK.')).toBe(false)
+    expect(otherOccasion('Konser BTS di Seoul', 'Timnas bertanding di GBK.')).toBe(true)
+  })
+  it('leaves ordinary photos alone', () => {
+    expect(['Gelora Bung Karno Stadium at night', 'A cup of coffee', 'Basket of fruit', 'Pasar malam'].filter((title) => otherOccasion(title, 'Harga kopi naik.'))).toEqual([])
   })
 })
 
