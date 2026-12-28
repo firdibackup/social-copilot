@@ -10,7 +10,7 @@ import type { JobContext } from './job-runner'
 import type { ReelScene } from './options'
 import type { Patience } from './patience'
 import { forgedIn, framing, lastJson, parseReelReview, readDrawings, type Drawings, type Review } from './reel-drawings'
-import { readNamed, standsFor, type Named } from './reel-named'
+import { otherDish, readNamed, standsFor, type Named } from './reel-named'
 import { buildReelDrawMessages, buildReelPickMessages, buildReelReviewMessages, FIT_MIN, type PickCandidate, type ReviewShot } from './reel-prompt'
 import type { ReelScript } from './reel-script'
 
@@ -85,8 +85,9 @@ export function parseReelPicks(content: string, lines: readonly { onScreen: stri
       .filter((row, at, all) => Number(row.cocok) >= FIT_MIN && !rejected.has(row.index) && all.findIndex((other) => other.index === row.index) === at)
       .sort((one, other) => Number(other.cocok) - Number(one.cocok))
       .flatMap((row) => {
-        const stands = standsFor(named, `${tells(row.index)} ${legible.get(row.index) ?? ''}`, lines[scene].onScreen)
-        return stands === 'no' ? [] : [{ index: row.index, fit: Number(row.cocok), general: row.umum === true || stands === 'general', shows: names(row.benda).map((name) => things.indexOf(name)).filter((thing) => thing >= 0) }]
+        const evidence = `${tells(row.index)} ${legible.get(row.index) ?? ''}`
+        const stands = standsFor(named, evidence, lines[scene].onScreen)
+        return stands === 'no' || otherDish(lines[scene].onScreen, evidence) ? [] : [{ index: row.index, fit: Number(row.cocok), general: row.umum === true || stands === 'general', shows: names(row.benda).map((name) => things.indexOf(name)).filter((thing) => thing >= 0) }]
       })),
   }
 }

@@ -20,6 +20,17 @@ export function standsFor(named: Named | null, evidence: string, onScreen: strin
   return named.kind === 'jenis' || saysName(onScreen, named) ? 'no' : 'general'
 }
 
+/** What a dish is called by; the word after it says which one: "dimsum mentai", "nasi tempong", "es teler". */
+const DISHES = /^(?:nasi|mi|mie|bakmi|bihun|kwetiau|soto|sop|sup|sate|bakso|dimsum|siomay|pempek|ayam|bebek|ikan|gulai|rendang|gudeg|rawon|pecel|bubur|lontong|ketupat|martabak|seblak|sambal|roti|kue|bolu|donat|cake|pizza|burger|kopi|teh|es|jus)$/
+/** Words after it that say something about the dish instead of naming another one. */
+const TELLS = /^(?:naik|turun|laris|murah|mahal|enak|favorit|baru|ini|itu|dan|atau|di|dari|untuk|dengan|jadi|paling|lebih|makin|tetap|bisa|siap|segar|hangat|panas|manis|legendaris|terlaris|terbaik|terenak|bikin|cocok|buatan|khas|serba|satu|dua|tiga)$/
+/** Whether a title names one dish and the source of the picture only something else of that sort: plain dimsum under "Dimsum mentai". */
+export function otherDish(onScreen: string, evidence: string): boolean {
+  const [dish, which] = plain(onScreen).trim().split(' ')
+  if (!which || !DISHES.test(dish) || TELLS.test(which) || /\d/.test(which)) return false
+  return saysName(evidence, { names: [dish] }) && !saysName(evidence, { names: [which] })
+}
+
 const KEYS = 'di|ke|in|at|near|kabupaten|kota|kecamatan|desa|kelurahan|provinsi|pabrik|pelabuhan|pantai|pasar|stasiun|bandara|kawasan|wilayah'
 const RUN = String.raw`\p{Lu}\p{Ll}[\p{L}'-]*(?:[ ]\p{Lu}\p{Ll}[\p{L}'-]*){0,4}`
 const PLACES = new RegExp(String.raw`(?<!\p{L})(?:${KEYS.replace(/(?<=^|\|)(\w)/g, (first) => `[${first}${first.toUpperCase()}]`)}) (${RUN}(?:, ${RUN})*)`, 'gu')

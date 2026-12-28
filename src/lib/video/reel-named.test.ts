@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { forgedIn } from './reel-drawings'
-import { namesElsewhere, otherOccasion, placesIn, readNamed, saysName, standsFor } from './reel-named'
+import { namesElsewhere, otherDish, otherOccasion, placesIn, readNamed, saysName, standsFor } from './reel-named'
 
 describe('named things', () => {
   it('finds a name as whole words, whatever its accents and capitals', () => {
@@ -25,6 +25,17 @@ describe('named things', () => {
     expect(forgedIn({ subject: 'colourful mural', picture: 'On a village wall.' })).toEqual(['mural'])
     expect(forgedIn({ subject: 'stadium', picture: 'Gelora Bung Karno at dusk.' }, { names: ['Gelora Bung Karno'], kind: 'tempat' })).toEqual(['Gelora Bung Karno'])
     expect(forgedIn({ subject: 'tenggiri fillet', picture: 'On ice.' }, { names: ['tenggiri'], kind: 'jenis' })).toEqual([])
+  })
+})
+
+describe('otherDish', () => {
+  it('keeps plain dimsum from under "Dimsum mentai" (staging, 28 Dec 2026)', () => {
+    expect(otherDish('Dimsum mentai', 'Dimsum_Ayam.jpg Dimsum ayam di keranjang bambu')).toBe(true)
+    expect(otherDish('Dimsum mentai', 'Dimsum saus mentai')).toBe(false)
+    expect(otherDish('Nasi tempong', 'Nasi tempong khas Banyuwangi')).toBe(false)
+  })
+  it('leaves a title that says something about the dish, or about something else', () => {
+    expect(['Kopi', 'Kopi naik 20 persen', 'Ayam di pasar', 'Kamar penuh', 'Tarif integrasi', 'Nasi 10 ribu'].filter((title) => otherDish(title, 'Kopi, ayam, nasi, kamar hotel, tarif'))).toEqual([])
   })
 })
 

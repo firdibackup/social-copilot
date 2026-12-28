@@ -269,6 +269,9 @@ describe('reel pictures', () => {
     const concert = { nama: ['konser BTS', 'BTS'], jenis: 'acara' }
     expect(picks(concert, 'Hotel ikut penuh')).toEqual([[0, true], [1, true], [2, true]])
     expect(picks(concert, 'Konser BTS di GBK')).toEqual([])
+    // Whether the model says so or not: a kembung never stands under the name of another fish.
+    expect(picks({}, 'Ikan tenggiri')).toEqual([[1, false]])
+    expect(picks({}, 'Ikan kembung')).toEqual([[0, false], [1, false]])
   })
 
   it('knows which of two things in one sentence each picture shows', () => {
