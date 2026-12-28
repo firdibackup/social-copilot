@@ -13,7 +13,7 @@ type Added = { doc: VideoDoc; id: string }
 /** Half of the longest transition: what a credit can stick out by at an edge. */
 const VIDEO_SLIVER_MS = 500
 
-/** A film longer than this comes in as its first seconds; its end can be dragged out. */
+/** A stock film longer than this comes in as its first seconds; its end can be dragged out. */
 const FILM_MS = 6000
 
 /** Two pictures at once each keep their own credit readable: the second goes on the next free line. */
@@ -30,7 +30,12 @@ function withCredit(doc: VideoDoc, texts: TextItem[], credit: string, startMs: n
 
 const mediaOf = (file: VideoMedia, volume: number): Media => file.kind === 'video'
   ? { kind: 'video', assetId: file.id, trimStartMs: 0, speed: 1, volume } : { kind: 'image', assetId: file.id }
-const lengthOf = (file: VideoMedia, room: number) => Math.min(file.kind === 'video' ? Math.min(FILM_MS, file.durationMs) : PHOTO_MS, room)
+const STOCK = new Set(['commons', 'pexels', 'pixabay'])
+/** The owner's own film goes in whole, as far as the video has room. */
+const lengthOf = (file: VideoMedia, room: number) => Math.min(file.kind !== 'video' ? PHOTO_MS : STOCK.has(file.origin) ? Math.min(FILM_MS, file.durationMs) : file.durationMs, room)
+
+/** The owner's own film that lost its end to the limit of the video, `durationMs` of it being left. */
+export const cutByLimit = (file: VideoMedia, durationMs: number): boolean => file.kind === 'video' && !STOCK.has(file.origin) && durationMs < file.durationMs
 
 /**
  * Puts a file on the main track behind the clip at `atMs`, or for a `dropped` one at the nearest cut, with its credit
@@ -38,14 +43,22 @@ const lengthOf = (file: VideoMedia, room: number) => Math.min(file.kind === 'vid
  */
 export function insertClip(doc: VideoDoc, file: VideoMedia, atMs: number, dropped = false): Added | null {
   const spans = clipSpans(doc)
-  const durationMs = lengthOf(file, VIDEO_MAX_MS - (spans.at(-1)?.endMs ?? 0))
-  if (durationMs < 200) return null
   const at = spans.findIndex((span) => atMs < (dropped ? (span.startMs + span.endMs) / 2 : span.endMs))
   const index = at < 0 ? spans.length : dropped ? at : at + 1
   const wide = file.width > 0 && file.width / file.height > 1.2 * (VIDEO_SIZES[doc.ratio].width / VIDEO_SIZES[doc.ratio].height)
-  const clip = newClip(mediaOf(file, file.hasAudio ? 1 : 0), durationMs, { fit: wide ? 'blur' : 'cover', credit: file.credit, sourceUrl: file.sourceUrl })
-  const clips = doc.clips.toSpliced(index, 0, clip)
-  const next = follow(doc, { ...doc, clips })
+  const put = (durationMs: number) => {
+    const clip = newClip(mediaOf(file, file.hasAudio ? 1 : 0), durationMs, { fit: wide ? 'blur' : 'cover', credit: file.credit, sourceUrl: file.sourceUrl })
+    const clips = doc.clips.toSpliced(index, 0, clip)
+    // The first film goes under a voice or text that was there already; it doesn't push them behind it.
+    return { clip, clips, next: spans.length ? follow(doc, { ...doc, clips }) : { ...doc, clips } }
+  }
+  // What stands behind the clip moves along and has to fit as well, such as a voice that runs past the pictures.
+  const timed = (of: VideoDoc) => [...of.overlays, ...of.texts, ...of.audio.filter((item) => item.role !== 'music')]
+  const after = new Map(timed(put(200).next).map((item) => [item.id, item.startMs]))
+  const behind = timed(doc).filter((item) => after.get(item.id) !== item.startMs).map((item) => item.startMs + item.durationMs)
+  const durationMs = lengthOf(file, VIDEO_MAX_MS - Math.max(spans.at(-1)?.endMs ?? 0, ...behind))
+  if (durationMs < 200) return null
+  const { clip, clips, next } = put(durationMs)
   const picture = pictureSpan(clipSpans({ clips }), index)
   return { doc: { ...next, texts: withCredit(doc, next.texts, file.credit, picture.startMs, picture.endMs - picture.startMs) }, id: clip.id }
 }
@@ -88,7 +101,6 @@ export function replaceFile(doc: VideoDoc, id: string, file: VideoMedia, shown: 
 }
 
 const LABELLED = /^(?:Ilustrasi|Illustration)(?:, [^.]*)?\.(?= )/
-const STOCK = new Set(['commons', 'pexels', 'pixabay'])
 
 /**
  * A stock photo in a news reel isn't the event itself, and the credit keeps saying so when the owner picks another one: in

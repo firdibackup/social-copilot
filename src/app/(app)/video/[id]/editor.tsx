@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { Locale } from '@/i18n/locale-config'
 import { errorCode, videoApi } from '@/lib/video/client'
-import { insertAudio, insertClip, insertMusic, insertOverlay, replaceFile, stockCredit } from '@/lib/video/compose'
+import { cutByLimit, insertAudio, insertClip, insertMusic, insertOverlay, replaceFile, stockCredit } from '@/lib/video/compose'
 import { newClip } from '@/lib/video/defaults'
 import { VIDEO_MAX_MS, type VideoDoc } from '@/lib/video/doc'
 import { animMs } from '@/lib/video/engine/anim'
@@ -84,20 +84,23 @@ export function VideoEditor({ project, locale, reload }: { project: VideoProject
   }
   /** On to a new clip: it is what the owner sees, and the next file comes behind it instead of in front of it. */
   const showAdded = ({ doc: next, id }: { doc: VideoDoc; id: string }) => seek(showClipAt(next, id, -1) ?? 0)
+  /** What to say after a film went in: that its end is missing, when the video had no room for all of it. */
+  const saidOf = (file: VideoMedia, item: { durationMs: number } | undefined, done: string) =>
+    item && cutByLimit(file, item.durationMs) ? t('media.addedCut', { seconds: Math.floor(item.durationMs / 1000) }) : done
   const labelled = <T extends VideoMedia | undefined>(file: T, now: VideoDoc): T => (file && project.source ? stockCredit(now, file, t('reelLabel.illustration')) : file)
   const chosen = doc.clips.find((clip) => clip.id === selectedId) ?? doc.overlays.find((item) => item.id === selectedId)
   const media: MediaActions = {
     addClip: (file, atMs) => {
       const now = latest()
       const made = insertClip(now, labelled(file, now), atMs ?? playhead.get(), atMs !== undefined)
-      put(made, file, t(now.clips.length ? 'media.addedClip' : 'media.addedFirst'))
+      put(made, file, saidOf(file, made?.doc.clips.find(({ id }) => id === made.id), t(now.clips.length ? 'media.addedClip' : 'media.addedFirst')))
       if (made) showAdded(made)
     },
     addOverlay: (file, atMs) => {
       const made = insertOverlay(latest(), labelled(file, latest()), atMs ?? playhead.get())
-      put(made, file, t('media.addedOverlay'))
-      // Past the way it comes in, where it can be seen and moved.
       const item = made.doc.overlays.find(({ id }) => id === made.id)!
+      put(made, file, saidOf(file, item, t('media.addedOverlay')))
+      // Past the way it comes in, where it can be seen and moved.
       seek(frameAtOrAfter(item.startMs + animMs(item.durationMs)))
     },
     addAudio: (file, role, atMs) => {
