@@ -295,6 +295,13 @@ export function settleReel(script: ReelScript, story: BoostStory, language: Cont
   return { ...script, scenes, caption: withoutRelativeDay(withoutSilence(script.caption, story)).trim() }
 }
 
+/** A story about one product says which in its first two scenes: else as the opening title, under a hook that only says "tablet ini". */
+export function nameProduct(script: ReelScript): ReelScript {
+  const { product, scenes: [first, ...rest] } = script
+  if (!product || product.length > REEL_LIMITS.screen || [first, ...rest.slice(0, 1)].some(({ voice, onScreen }) => showsProduct(`${voice} ${onScreen}`, product))) return script
+  return { ...script, scenes: [{ ...first, onScreen: product }, ...rest] }
+}
+
 const TRIES = 3
 
 /**
@@ -324,7 +331,7 @@ export async function writeReelScript(story: BoostStory, brand: BrandContext | n
   if (best.issues.length) console.warn('[video] naskah dipakai dengan catatan:', best.issues)
   const settled = settleReel(best.script, story, language)
   if (settled.scenes.length < 4) throw new VideoError('script', best.issues.join(' '))
-  const closed = closeReel(settled, language)
+  const closed = nameProduct(closeReel(settled, language))
   const twins = twinTitles(closed.scenes)
   return { ...closed, scenes: closed.scenes.map((scene, index) => ({ ...scene, say: repairSpoken(scene.say), onScreen: twins[index] ? '' : scene.onScreen })) }
 }

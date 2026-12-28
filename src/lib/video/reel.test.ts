@@ -9,7 +9,7 @@ import { captionPages, saidByTitle } from './engine/captions'
 import { buildReelDoc, cardsMax, fillSpeed, STILL_MS, type ReelPart, type ReelVisual, wholeNames } from './reel-doc'
 import { parseReelPicks } from './reel-judge'
 import { buildReelMessages, reelSourceLabel } from './reel-prompt'
-import { closeReel, parseReelAnswer, reelFaults, reelIssues, reviseReelScript, settleReel, shortenReel, unknownNumbers, writeReelScript } from './reel-script'
+import { closeReel, nameProduct, parseReelAnswer, reelFaults, reelIssues, reviseReelScript, settleReel, shortenReel, unknownNumbers, writeReelScript } from './reel-script'
 import { sharpHit, uprightPart } from './reel-search'
 import { closerPoint, crowdedCards, pointAt } from './reel-visuals'
 import { clipSpans, docAssetIds, docDurationMs } from './timeline'
@@ -212,6 +212,15 @@ describe('reel script', () => {
     const { scenes } = await writeReelScript(story, null, 'id', 'Ardi', signal)
     expect(writerCompletion).toHaveBeenCalledTimes(3)
     expect(scenes.map((scene) => scene.onScreen)).toEqual(['Kopi makin mahal', 'Modal naik', 'Biji kopi', '12,5%!', '', 'Naik di kedai'])
+  })
+
+  it('names the product a story is about in its opening title, unless the first two scenes do', () => {
+    const script = { ...parseReelAnswer(answer(), story, 'id'), product: 'Huawei MatePad Air Z' }
+    const titles = (from: typeof script) => nameProduct(from).scenes.slice(0, 2).map(({ onScreen }) => onScreen)
+    const [first, second, ...rest] = script.scenes
+    expect(titles(script)).toEqual(['Huawei MatePad Air Z', second.onScreen])
+    expect(titles({ ...script, scenes: [first, { ...second, voice: 'MatePad Air Z dari Huawei tiba.' }, ...rest] })).toEqual([first.onScreen, second.onScreen])
+    expect(titles({ ...script, product: undefined as unknown as string })).toEqual([first.onScreen, second.onScreen])
   })
 
   it('uses the best answer when only the style is off, and never reads out another number', async () => {
