@@ -251,6 +251,9 @@ describe('findReelVisuals', () => {
     const [first] = await findReelVisuals(await job(), story, { scenes, sensitive: true, crime: false, mayDraw: false }, [4000], [], assemble(scenes, 4000), () => {})
     expect(first.shots[0].credit).toBe('Ilustrasi, bukan foto kejadian. Foto: g1 / CC0')
     expect(vi.mocked(writerCompletion).mock.calls.some(([[system]]) => String(system.content).includes('BERITA INI TENTANG KEJADIAN NYATA'))).toBe(true)
+    // The last look goes by the same rule as the choosing.
+    const looks = vi.mocked(writerCompletion).mock.calls.filter(([[system]]) => String(system.content).startsWith('Kamu pemeriksa terakhir'))
+    expect(looks.at(-1)![0][0].content).toContain('Berita ini kejadian sensitif')
   })
 
   it('shows no recognisable shop or person with a crime, save in the story\'s own photo, and may draw instead', async () => {

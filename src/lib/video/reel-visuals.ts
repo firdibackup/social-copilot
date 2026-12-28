@@ -473,7 +473,7 @@ export async function findReelVisuals(
       return Math.round(clip.startMs + 0.6 * (clip.endMs - clip.startMs))
     })
     const frames = shots.length ? await reelFrames(doc, new Map([...looks].map(([id, { path }]) => [id, path])), moments) : []
-    const reviews = (shots.length ? await reviewFrames(asking, story, scenes, shots, frames) : [])
+    const reviews = (shots.length ? await reviewFrames(asking, story, scenes, shots, frames, sensitive) : [])
       .map((review, index) => review && (review.fit === FIT_MIN - 1 && passed.has(shots[index].assetId) ? { ...review, fit: FIT_MIN } : review))
     await context.check()
     const nobody = reviews.every((review) => !review)

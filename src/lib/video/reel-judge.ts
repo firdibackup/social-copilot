@@ -140,11 +140,11 @@ export async function judgePictures(asking: Asking, story: BoostStory, { scenes,
 }
 
 /** What a viewer would say of the finished frames; null for one that got no mark. */
-export async function reviewFrames(asking: Asking, story: BoostStory, scenes: readonly ReelScene[], shots: readonly ReviewShot[], frames: readonly Buffer[]): Promise<(Review | null)[]> {
+export async function reviewFrames(asking: Asking, story: BoostStory, scenes: readonly ReelScene[], shots: readonly ReviewShot[], frames: readonly Buffer[], sensitive: boolean): Promise<(Review | null)[]> {
   const { job: { scope, job }, signal } = asking
   const sheets = await sheetsOf(frames, FRAMES)
   return await insist(asking, 'pemeriksaan akhir gambar', () => runLogged(scope.userId, 'content_slide', { purpose: 'reel_review', projectId: job.project_id },
-    async () => parseReelReview(await writerCompletion(buildReelReviewMessages(story, scenes, shots, sheets), signal, undefined, 'low'), shots.length),
+    async () => parseReelReview(await writerCompletion(buildReelReviewMessages(story, scenes, shots, sheets, sensitive), signal, undefined, 'low'), shots.length),
     { model: writerModel(), logOutput: (rows) => ({ shots: rows.map((row, index) => ({ scene: shots[index].scene + 1, by: shots[index].by, ...row })) }) })) ?? shots.map(() => null)
 }
 
