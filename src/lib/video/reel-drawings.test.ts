@@ -97,5 +97,8 @@ describe('the drawings of a reel', () => {
     ] }), 6)
     expect([reviews[1]?.aim, reviews[4]?.aim, reviews[0]?.aim]).toEqual([{ x: 0.7, y: 0.25 }, null, null])
     expect([...reviewFaults(reviews, shots)]).toEqual([[0, 'cocok 3: '], [3, 'cocok 5: roti'], [4, 'cacat: tangan lepas'], [2, 'sama dengan gambar adegan 2']])
+    const pair = [{ scene: 0, by: 'found', assetId: 'b0' }, { scene: 0, by: 'found', assetId: 'b1' }] as const
+    const twins = parseReelReview(JSON.stringify({ gambar: [{ no: 1, cocok: 7, sama: [2] }, { no: 2, cocok: 8, sama: [1] }] }), 2)
+    expect([...reviewFaults(twins, pair)]).toEqual([[0, 'sama dengan gambar adegan 1']])
   })
 })

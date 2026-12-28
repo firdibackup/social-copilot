@@ -161,7 +161,7 @@ export function reviewFaults(reviews: readonly (Review | null)[], shots: readonl
   const rank = (index: number) => ({ news: 200, found: 100, ai: 0 })[shots[index].by] + (reviews[index]?.fit ?? 0)
   for (const [index, review] of reviews.entries()) {
     for (const other of review?.same ?? []) {
-      if (shots[index].assetId === shots[other].assetId || shots[index].scene === shots[other].scene || faults.has(index) || faults.has(other)) continue
+      if (shots[index].assetId === shots[other].assetId || faults.has(index) || faults.has(other)) continue
       const goes = rank(index) < rank(other) || (rank(index) === rank(other) && index > other) ? index : other
       faults.set(goes, `sama dengan gambar adegan ${shots[goes === index ? other : index].scene + 1}`)
     }
