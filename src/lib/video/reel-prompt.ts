@@ -104,7 +104,7 @@ Setiap adegan, juga yang memakai foto, punya "kartu": yang tampil kalau tidak ad
 - {"jenis": "nama", "nama": "Loewe Amazona", "keterangan": "tas kotak bertekstur lembut"}: satu barang, toko, tempat, atau orang yang disebut namanya.
 - {"jenis": "daftar", "judul": "Cara ceknya", "butir": ["Buka situsnya", "Masukkan NIK"]}: 2 sampai 4 langkah atau nama, tiap butir paling banyak 32 huruf.
 - {"jenis": "kalimat", "teks": "Cukup pakai NIK", "sorot": "NIK"}: satu kalimat pendek, paling banyak 60 huruf; "sorot" adalah kata terpentingnya, disalin dari "teks".
-Isinya fakta dari kalimat adegan itu sendiri. Angka dan nama persis seperti di berita, juga "lebih dari", "hampir", atau "sekitar" di depannya ("100+" untuk "lebih dari 100"). Kedua nilai di "perbandingan" berjenis sama: harga dengan harga, jumlah dengan jumlah, bukan jam dengan jumlah. Huruf besar hanya di awal dan untuk nama. Dua adegan berurutan memakai bentuk yang berbeda. Tanpa kurung kurawal.
+Isinya fakta dari kalimat adegan itu sendiri: angka besar di "angka" dan "perbandingan" adalah angka yang diucapkan di "suara" adegan itu. Angka dan nama persis seperti di berita, juga "lebih dari", "hampir", atau "sekitar" di depannya ("100+" untuk "lebih dari 100"). Kedua nilai di "perbandingan" berjenis sama: harga dengan harga, jumlah dengan jumlah, bukan jam dengan jumlah. Huruf besar hanya di awal dan untuk nama. Dua adegan berurutan memakai bentuk yang berbeda. Tanpa kurung kurawal.
 
 CAPTION
 Baris 1: hook yang dipakai (persis). Lalu ringkasan 2 kalimat. Lalu satu pertanyaan untuk pembaca. Lalu satu baris persis: Sumber: <media> (<url>). Baris terakhir: 3 sampai 5 hashtag topik, tanpa #fyp, #viral. Maksimal 2.200 huruf. Tanpa emoji.

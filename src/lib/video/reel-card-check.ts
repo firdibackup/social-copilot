@@ -203,6 +203,12 @@ export function strangeOnCard(card: ReelCard, story: Told): string[] {
   ])]
 }
 
+/** The big numbers on a card that its own scene doesn't say: "naik Rp2.000" over a card of Rp40.000 contradicts itself. */
+export function unsaidOnCard(card: ReelCard, { voice, onScreen }: Line): string[] {
+  const big = card.kind === 'angka' ? [card.value] : card.kind === 'perbandingan' ? card.rows.flatMap(({ from, to }) => [from, to]) : []
+  return big.flatMap((value) => strangeAmounts(value, { title: voice, summary: onScreen, article: '', date: '', source: '' }))
+}
+
 // ---------------------------------------------------------------- a card from the scene's own words
 
 /** The number in a line, else its last word: what the eye should land on. */

@@ -11,7 +11,7 @@ import type { Motion, Transition } from './doc'
 import { VideoError } from './error'
 import { REEL_PICTURES, VOICE_TEXT_MAX, type ReelPicture, type ReelScene } from './options'
 import { buildReelMessages, REEL_LIMITS, reelFixMessage, reelSourceLine, SPEED } from './reel-prompt'
-import { changeCard, changesIn, exactOnCard, halfChanges, noChangeOnCard, parseCard, sentencesOf, strangeOnCard } from './reel-card-check'
+import { changeCard, changesIn, exactOnCard, halfChanges, noChangeOnCard, parseCard, sentencesOf, strangeOnCard, unsaidOnCard } from './reel-card-check'
 import { lastJson } from './reel-drawings'
 import { misread, repairSpoken, shownOf, spokenOf } from './spoken'
 
@@ -140,13 +140,16 @@ export function reelFaults(script: ReelScript, story: BoostStory): string[] {
   ]
 }
 
-const cardIssues = ({ scenes }: ReelScript, story: BoostStory): string[] => scenes.flatMap(({ card }, index) => {
+const cardIssues = ({ scenes }: ReelScript, story: BoostStory): string[] => scenes.flatMap((scene, index) => {
+  const { card } = scene
   if (!card) return [`Adegan ${index + 1}: "kartu" belum ada, atau isinya lebih panjang dari batasnya.`]
   const strange = strangeOnCard(card, story)
   const exact = exactOnCard(card, story)
+  const unsaid = unsaidOnCard(card, scene)
   return [
     ...(strange.length ? [`Adegan ${index + 1}: di "kartu" ada yang tidak ada di berita: ${strange.join(', ')}. Tulis persis seperti di berita; huruf besar hanya di awal dan untuk nama.`] : []),
     ...(exact.length ? [`Adegan ${index + 1}: di berita angkanya tidak pasti. Tulis di "kartu": ${exact.join(', ')} (atau tanda + di belakang angkanya bila tidak muat).`] : []),
+    ...(unsaid.length ? [`Adegan ${index + 1}: angka di "kartu" tidak diucapkan di adegan itu: ${unsaid.join(', ')}. Pakai angka yang ada di "suara", atau kartu "kalimat".`] : []),
     ...(noChangeOnCard(card, story) ? [`Adegan ${index + 1}: kedua nilai itu bukan angka yang berubah, tetapi dua pilihan. Pakai "daftar", bukan "perbandingan".`] : []),
   ]
 })
@@ -211,7 +214,7 @@ export function settleReel(script: ReelScript, story: BoostStory, language: Cont
     if (!say) return []
     const next = { ...scene, say, voice: shownOf(say), onScreen: isSilence(scene.onScreen, story) ? '' : scene.onScreen }
     const change = changeCard(next, language)
-    const card = scene.card && !strangeOnCard(scene.card, story).length && !exactOnCard(scene.card, story).length && !noChangeOnCard(scene.card, story) ? scene.card : undefined
+    const card = scene.card && !strangeOnCard(scene.card, story).length && !exactOnCard(scene.card, story).length && !noChangeOnCard(scene.card, story) && !unsaidOnCard(scene.card, next).length ? scene.card : undefined
     return [{ ...next, card: change && card?.kind !== 'perbandingan' ? change : card, picture: changesIn(next.voice).length ? 'kartu_teks' : scene.picture }]
   })
   return { ...script, scenes, caption: withoutSilence(script.caption, story).trim() }

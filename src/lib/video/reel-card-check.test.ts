@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cardFor, exactOnCard, halfChanges, noChangeOnCard, parseCard, strangeAmounts, strangeNames, strangeOnCard } from './reel-card-check'
+import { cardFor, exactOnCard, halfChanges, noChangeOnCard, parseCard, strangeAmounts, strangeNames, strangeOnCard, unsaidOnCard } from './reel-card-check'
 
 const story = {
   title: 'Tarif ojek online berubah', summary: 'Aturan baru berlaku 1 Januari.', date: '27 Desember 2026', source: 'Berita Uji',
@@ -42,6 +42,14 @@ describe('the cards of a reel', () => {
     expect(halfChanges('Di Jakarta tarifnya jadi Rp11.400.', story)).toEqual(['tulis "dari Rp12.100 jadi Rp11.400"'])
     expect(halfChanges('Di Jakarta turun dari Rp12.100 jadi Rp11.400.', story)).toEqual([])
     expect(halfChanges('Berlaku di dua belas kota.', story)).toEqual([])
+  })
+
+  it('finds a big number the scene itself does not say', () => {
+    const line = { voice: 'Harganya naik Rp2.000 dalam beberapa pekan.', onScreen: 'Naik Rp2.000' }
+    expect(unsaidOnCard({ kind: 'angka', value: 'Rp40.000', label: 'nasi rames kepala kakap' }, line)).toEqual(['40.000'])
+    expect(unsaidOnCard({ kind: 'angka', value: '2 ribu', label: 'kenaikannya' }, line)).toEqual([])
+    expect(unsaidOnCard({ kind: 'daftar', title: 'Harga', items: ['Rames Rp40.000', 'Limpa Rp22.000'] }, line)).toEqual([])
+    expect(unsaidOnCard({ kind: 'perbandingan', rows: [{ label: 'Tarif', from: 'Rp12.100', to: 'Rp11.400', direction: 'turun' }] }, { voice: 'Tarifnya turun dari Rp12.100 jadi Rp11.400.', onScreen: '' })).toEqual([])
   })
 
   it('always has a card for a scene, of another kind than the one next to it', () => {
