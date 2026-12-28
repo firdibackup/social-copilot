@@ -32,12 +32,15 @@ export const toVideoJob = (row: Pick<VideoJobRow, 'id' | 'kind' | 'status' | 'pr
   projectId: row.project_id, assetId: row.asset_id, result: row.result, createdAt: row.created_at,
 })
 
+/** The day's limit of this kind of work. The test site may have more (`VIDEO_DAILY_LIMIT`), so that testing isn't held up; it is never less. */
+export const dailyLimit = (kind: JobKind): number => Math.max(DAILY_LIMITS[kind], Number(process.env.VIDEO_DAILY_LIMIT) || 0)
+
 /** The new job's id; the project's or file's own job when that work already waits or runs. */
 export async function enqueueVideoJob({ userId, accountId }: AccountScope, job: { kind: JobKind; projectId?: string; assetId?: string; payload?: object }): Promise<string> {
   const id = randomUUID()
   const answer = answered(await db().rpc('enqueue_video_job', {
     p_id: id, p_user_id: userId, p_account_id: accountId, p_kind: job.kind, p_project_id: job.projectId ?? null, p_asset_id: job.assetId ?? null,
-    p_payload: job.payload ?? {}, p_daily_limit: DAILY_LIMITS[job.kind],
+    p_payload: job.payload ?? {}, p_daily_limit: dailyLimit(job.kind),
   })) as 'queued' | 'busy'
   if (answer === 'queued') return id
   const open = db().from('video_jobs').select('id').eq('user_id', userId).eq('kind', job.kind).in('status', ['pending', 'running'])
