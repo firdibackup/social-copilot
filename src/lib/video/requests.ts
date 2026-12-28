@@ -9,6 +9,7 @@ import { freePublishProblem } from '../free-publish'
 import { schedulePost } from '../posts'
 import { hasStorageRoom } from '../storage-quota'
 import { db } from '../supabase'
+import { canMakeReels } from './access'
 import { text, uuid } from './api'
 import { coverAt } from './cover'
 import { VIDEO_MAX_MS } from './doc'
@@ -17,7 +18,7 @@ import { VideoError } from './error'
 import { hitCredit } from './fetch-hit'
 import { isRatio } from './image-prompt'
 import type { ImagePayload, ImportPayload, SubtitlePayload, VoicePayload } from './job-runner'
-import { enqueueVideoJob } from './jobs'
+import { enqueueVideoJob, getVideoJob, retryVideoJob } from './jobs'
 import { createVideoAsset, loadVideoAssets, type NewVideoAsset } from './media'
 import { providerFile, providerReady } from './media-search'
 import { IMAGE_PROMPT_MAX, isVoice, MIN_RENDER_MS, REEL_UNITS, VOICE_TEXT_MAX, type MediaHit } from './options'
@@ -41,6 +42,15 @@ export async function assertReelAffordable(userId: string): Promise<void> {
   }
   const [{ remaining, period }, { catalog }] = await Promise.all([remainingCredits(userId), getBillingCatalog()])
   if (remaining < catalog.rates.content + REEL_UNITS * catalog.rates.image) throw new AiLimitError(quotaSpentMessage(period))
+}
+
+/** Coba lagi. A Reels from a story asks its own switch again; a render, a voice or a file is the editor's and doesn't. */
+export async function requestRetry(userId: string, id: string): Promise<void> {
+  const job = await getVideoJob(userId, id)
+  if (!job) throw new VideoError('project_missing')
+  if (job.kind === 'reel' && !(await canMakeReels(userId))) throw new VideoError('reels_closed')
+  if (job.error === 'story_sensitive') throw new VideoError(job.error)
+  await retryVideoJob(userId, id)
 }
 
 /** A search result as the browser sends it back: only the provider's own file address and a stated licence are taken. */

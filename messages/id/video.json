@@ -49,6 +49,8 @@
     "article_unreadable": "Isi berita ini tidak bisa dibaca dari situsnya. Pilih berita lain.",
     "no_pictures": "Berita ini terlalu sedikit gambarnya, jadi Reels-nya dibatalkan. Kreditmu sudah kembali. Pilih berita lain.",
     "pictures_busy": "Layanan gambar sedang sibuk, jadi Reels-nya dibatalkan. Kreditmu sudah kembali. Beritanya tidak bermasalah, coba lagi nanti.",
+    "reels_closed": "Reels otomatis belum dibuka untuk akunmu. Kreditmu tidak terpotong. Kamu tetap bisa menyusun video sendiri di editor.",
+    "story_sensitive": "Berita duka, bencana, kecelakaan, atau kejahatan tidak dijadikan Reels otomatis. Kreditmu utuh. Buat carousel dari berita ini, atau susun videonya sendiri di editor.",
     "publish_closed": "Terbit otomatis untuk Reels belum dibuka untuk akunmu. Unduh videonya, lalu unggah sendiri di Instagram.",
     "license_sharealike": "File ini berlisensi “bagi serupa” (share alike): siapa pun yang memakainya wajib membagikan hasilnya dengan izin yang sama. Itu tidak cocok untuk videomu, jadi tidak kami ambil. Pilih file lain."
   },
@@ -672,13 +674,16 @@
       "leave": "Biasanya beberapa menit. Halaman ini boleh ditutup, prosesnya tetap jalan.",
       "cancelling": "Membatalkan…",
       "toBoost": "Buka Boost FYP",
+      "toCarousel": "Buat carousel di Boost FYP",
       "options": "Lihat pilihan paket",
       "arrived": "Reels sudah jadi. Silakan ubah sesukamu."
     },
     "list": {
       "description": "Reels dari Boost FYP dan video yang kamu buat sendiri.",
+      "descriptionOwn": "Susun video dari foto, video, teks, dan suaramu, lalu unduh hasilnya.",
       "emptyHint": "Pilih berita di Boost FYP untuk dibuatkan Reels.",
       "emptyHintBlank": "Atau mulai dari video kosong.",
+      "emptyHintOwn": "Mulai dari video kosong, lalu tambah foto atau video.",
       "shapeHint": "Pilih bentuknya. Nanti masih bisa diganti.",
       "shapes": {
         "9x16": "Reels",
@@ -723,7 +728,7 @@
       "keepEditing": "Lanjut menyunting",
       "cancelling": "Membatalkan…",
       "cover": "Gambar sampul",
-      "coverHint": "Geser untuk memilih gambar yang tampil di profil dan Kalender.",
+      "coverHint": "Geser untuk memilih gambar sampulnya.",
       "changeCover": "Ganti sampul",
       "keepFile": "Pakai file yang sudah ada",
       "size": "{length} · {width} × {height} · {size} MB",
@@ -735,7 +740,7 @@
       "staleTitle": "Ada perubahan baru",
       "free": "Membuat video tidak memotong kredit.",
       "downloadOld": "Unduh file lama",
-      "doneDownload": "Unduh videonya, lalu unggah sendiri di Instagram. Jadwal otomatis untuk Reels belum dibuka."
+      "doneDownload": "Unduh videonya, lalu unggah sendiri di Instagram."
     },
     "schedule": {
       "title": "Jadwalkan Reels",
@@ -784,7 +789,7 @@
       "joints": "Ketuk kotak di antara dua klip di atas, lalu pilih transisinya.",
       "inVideo": "Di video ini",
       "empty": "Video ini masih kosong",
-      "emptyText": "Tambah foto atau video, atau mulai dari berita di Boost FYP.",
+      "emptyText": "Tambah foto atau video untuk mulai.",
       "laptop": "Memotong dan menata klip lebih nyaman di laptop."
     }
   },

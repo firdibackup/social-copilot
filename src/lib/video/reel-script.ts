@@ -20,10 +20,12 @@ import { brokenMark, misread, repairSpoken, shownOf, spokenOf } from './spoken'
 
 export interface ReelScript {
   scenes: ReelScene[]; caption: string; sensitive: boolean
-  /** People died or were hurt, or a disaster struck: no music under it. */
+  /** People died or were hurt, or a disaster struck. */
   grief: boolean
   /** Fraud, theft, a scandal: no trader, shop or person in the picture who could be taken for the culprit. */
   crime: boolean
+  /** Grief, a disaster, an accident or a crime: no Reels is made of it, for nobody. */
+  offLimits: boolean
   /** Grief gets no pictures by AI; a fraud may. */
   mayDraw: boolean
   /** The one branded product the whole story is about: no other picture than the news's own or one of exactly it. */
@@ -39,14 +41,26 @@ const BANNED = [
 ]
 /** Only for an English script: in Indonesian these turn up inside names. */
 const BANNED_ENGLISH = ['insane', 'shocking', 'must-know', 'must know', 'secret', 'best', 'cheapest', 'ultimate', "you won't believe"]
-/** Death and violence, in the title or summary: sensitive, without music and without drawings, whatever the model says. */
-const HARD = /\b(meninggal|tewas|wafat|jenazah|duka|pembunuhan|bunuh diri|pemerkosaan|pelecehan|terorisme|kerusuhan|korban (?:jiwa|luka|tewas)|dies|died|dead|killed|murder)\b/i
+/** Death and violence, in the title or summary, whatever the model says. */
+const HARD = /\b(meninggal|(?:me)?tewas(?:kan)?|wafat|jenazah|mayat|(?<!suka (?:dan )?)duka|pembunuhan|dibunuh|mutilasi|penembakan|penikaman|penganiayaan|dianiaya|penculikan|diculik|bunuh diri|pemerkosaan|pelecehan|terorisme|kerusuhan|korban (?:jiwa|luka|tewas)|dies|died|dead|killed|murder)\b/i
 /** The same, unless the story only tells how to keep it from happening ("Cegah kebakaran dari power bank"). */
-const EVENT = /\b(banjir|gempa|longsor|tsunami|bencana|kecelakaan|kebakaran|terbakar|luka-luka|earthquake|flood)\b/i
+const EVENT = /\b(banjir(?! (?:promo|diskon|order|pesanan|produk|impor|barang|pujian|hadiah|pengunjung))|kebanjiran(?! (?:order|pesanan))|gempa|(?:tanah )?longsor|tsunami|bencana|erupsi|gunung meletus|puting beliung|karhutla|kecelakaan|tabrakan|tertabrak|terguling|tenggelam|kebakaran|terbakar|luka-luka|korban (?:hilang|selamat)|earthquakes?|floods?|landslides?|eruptions?|wildfires?|crash(?:es|ed)?)\b/i
 const TIPS = /\b(tips|cara|cegah|mencegah|pencegahan|hindari|menghindari|kiat|langkah|aturan|risiko|bahaya|berbahaya|bisa (?:memicu|picu|menyebabkan)|agar|supaya|how to|avoid|prevent|risk)\b/i
 const DIVISIVE = /\b(sara|pemilu|pilkada)\b/i
 const TENSE = /\b(korban|korupsi|tersangka|demo)\b/i
-const CRIME = /\b([pm]enipu(?:an)?|(?:di|ter)?tipu(?:an)?|(?:pen|men|di)?curi(?:an)?|maling|(?:pe)?rampok(?:an)?|begal|jambret|pemerasan|pemalsuan|palsu|gadungan|penggelapan|judol|judi|narkoba|korupsi|suap|pungli|tersangka|terdakwa|kriminal|kejahatan|skandal|bodong|scam(?:s|mers?)?|fraud|theft|thie(?:f|ves)|fake|scandal|corruption)\b/i
+const CRIME = /\b([pm]enipu(?:an)?|penyelundupan|pembobolan|dibobol|pencabulan|(?:di|ter)?tipu(?:an)?|(?:pen|men|di)?curi(?:an)?|maling|(?:pe)?rampok(?:an)?|begal|jambret|pemerasan|pemalsuan|palsu|gadungan|penggelapan|judol|judi|narkoba|korupsi|suap|pungli|tersangka|terdakwa|kriminal|kejahatan|skandal|bodong|scam(?:s|mers?)?|fraud|theft|thie(?:f|ves)|fake|scandal|corruption)\b/i
+
+/** The first paragraph or two: what the story is about. Further down any story may name a death. */
+const LEAD = 500
+/**
+ * Whether the story tells by itself, before anything is written or paid, that no Reels is made of it: its title or summary
+ * speaks of a death, a disaster, an accident or a crime, or its article opens with a death. A story that may only be
+ * advice against one ("Cegah kebakaran dari power bank") is left to the writer, who reads it whole.
+ */
+export function isGriefOrCrime({ title, summary, article = '' }: Pick<BoostStory, 'title' | 'summary'> & Partial<Pick<BoostStory, 'article'>>): boolean {
+  const about = `${title} ${summary}`
+  return HARD.test(`${about} ${article.slice(0, LEAD)}`) || ((EVENT.test(about) || CRIME.test(about)) && !TIPS.test(about))
+}
 
 /** What the news doesn't tell. Worth a sentence, but in the middle: as its last words it leaves the viewer with nothing. */
 const UNKNOWN = /\b(?:(?:belum|tidak|tak)\s+(?:\p{L}+\s+)?(?:(?:disebut|menyebut|dirinci|merinci)(?:kan)?|dijelaskan|menjelaskan|diumumkan|mengumumkan|diketahui|ada (?:keterangan|kabar|informasi|kepastian))|belum (?:jelas|pasti)|(?:hasn't|has not|haven't|have not|doesn't|does not|didn't|did not|yet to)\s+(?:\p{L}+\s+)?(?:say|said|name|named|mention\p{L}*|disclose\p{L}*|give|given|reveal\p{L}*|confirm\p{L}*|specif\p{L}*)|unclear|unknown|undisclosed|not (?:yet )?(?:been )?(?:known|disclosed|mentioned|specified|announced))(?!\p{L})/iu
@@ -95,6 +109,7 @@ export function parseReelAnswer(content: string, story: BoostStory, language: Co
   const grief = answer?.duka === true || HARD.test(about) || (EVENT.test(about) && !(answer?.duka === false && TIPS.test(about)))
   const sensitive = answer?.sensitif === true || grief || DIVISIVE.test(about) || TENSE.test(about)
   const crime = CRIME.test(about)
+  const offLimits = grief || answer?.kejahatan === true || (crime && !(answer?.kejahatan === false && TIPS.test(about)))
   const mayDraw = !sensitive || (crime && !grief && !DIVISIVE.test(about))
   let loud = 0
   const transitionOf = (value: unknown, scene: number): Transition => {
@@ -125,7 +140,7 @@ export function parseReelAnswer(content: string, story: BoostStory, language: Co
   let caption = typeof answer.caption === 'string' ? shownOf(answer.caption).replace(/\r\n/g, '\n').trim() : ''
   if (!caption.includes(story.url)) caption = `${clip(caption, TEMPLATE_CAPTION_MAX - source.length - 2)}\n\n${source}`.trim()
   const product = leadProduct(shownText(answer?.produk_utama, 60), scenes, story)
-  return { scenes, caption: clip(caption, TEMPLATE_CAPTION_MAX), sensitive, grief, crime, mayDraw, ...(product && { product }) }
+  return { scenes, caption: clip(caption, TEMPLATE_CAPTION_MAX), sensitive, grief, crime, offLimits, mayDraw, ...(product && { product }) }
 }
 
 /** Sentences on what the news leaves out. Only the news itself may say that something isn't known yet. */
@@ -318,6 +333,7 @@ export async function writeReelScript(story: BoostStory, brand: BrandContext | n
     last = await writerCompletion(attempt ? [...messages, { role: 'user', content: reelFixMessage(last, issues) }] : messages, signal, undefined, 'low')
     try {
       const script = parseReelAnswer(last, story, language)
+      if (script.offLimits) throw new VideoError('story_sensitive')
       issues = reelIssues(script, story, language)
       const usable = script.scenes.length >= 4 && !inventedIn(script, story).length
       const faults = reelFaults(script, story).length

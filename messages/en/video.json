@@ -49,6 +49,8 @@
     "article_unreadable": "This story cannot be read from its site. Pick another story.",
     "no_pictures": "There are too few pictures for this story, so the reel was cancelled. Your credits are back. Pick another story.",
     "pictures_busy": "The image services are busy, so the reel was cancelled. Your credits are back. Nothing is wrong with the story, try again later.",
+    "reels_closed": "Automatic reels are not open for your account yet. No credits were taken. You can still build a video yourself in the editor.",
+    "story_sensitive": "Stories about a death, a disaster, an accident or a crime are not turned into automatic reels. Your credits are untouched. Make a carousel from this story, or build the video yourself in the editor.",
     "publish_closed": "Automatic publishing of reels is not open for your account yet. Download the video, then upload it to Instagram yourself.",
     "license_sharealike": "This file has a “share alike” licence: anyone who uses it must share the result under the same licence. That does not suit your video, so we do not use it. Pick another file."
   },
@@ -672,13 +674,16 @@
       "leave": "This usually takes a few minutes. You can close this page, the work goes on.",
       "cancelling": "Cancelling…",
       "toBoost": "Open Boost FYP",
+      "toCarousel": "Make a carousel in Boost FYP",
       "options": "See the plans",
       "arrived": "Your reel is ready. Change whatever you like."
     },
     "list": {
       "description": "Reels from Boost FYP and videos you made yourself.",
+      "descriptionOwn": "Build a video from your photos, clips, text and voice, then download it.",
       "emptyHint": "Pick a story in Boost FYP to have a reel made.",
       "emptyHintBlank": "Or start from an empty video.",
+      "emptyHintOwn": "Start from an empty video, then add a photo or a video.",
       "shapeHint": "Pick a shape. You can still change it later.",
       "shapes": {
         "9x16": "Reels",
@@ -723,7 +728,7 @@
       "keepEditing": "Keep editing",
       "cancelling": "Cancelling…",
       "cover": "Cover image",
-      "coverHint": "Drag to pick the picture shown on your profile and in the Calendar.",
+      "coverHint": "Drag to pick the cover picture.",
       "changeCover": "Change cover",
       "keepFile": "Keep the file I have",
       "size": "{length} · {width} × {height} · {size} MB",
@@ -735,7 +740,7 @@
       "staleTitle": "New changes",
       "free": "Making a video uses no credits.",
       "downloadOld": "Download old file",
-      "doneDownload": "Download the video, then upload it to Instagram yourself. Automatic scheduling for reels is not open yet."
+      "doneDownload": "Download the video, then upload it to Instagram yourself."
     },
     "schedule": {
       "title": "Schedule Reels",
@@ -784,7 +789,7 @@
       "joints": "Tap the box between two clips above, then pick the transition.",
       "inVideo": "In this video",
       "empty": "This video is still empty",
-      "emptyText": "Add a photo or a video, or start from a story in Boost FYP.",
+      "emptyText": "Add a photo or a video to start.",
       "laptop": "Cutting and arranging clips is easier on a laptop."
     }
   },

@@ -10,7 +10,7 @@ import type { Locale } from '@/i18n/locale-config'
 import { formatListTime, formatShortDate, formatShortDateTime, slotLabel } from '@/lib/format'
 import { errorCode, videoApi } from '@/lib/video/client'
 import type { VideoRatio } from '@/lib/video/doc'
-import type { ProjectPost, VideoErrorCode, VideoProjectSummary } from '@/lib/video/options'
+import { FINAL_ERRORS, type ProjectPost, type VideoErrorCode, type VideoProjectSummary } from '@/lib/video/options'
 import { videoBadge, type VideoBadge } from './badge'
 import { NewVideo } from './new-video'
 
@@ -22,7 +22,8 @@ const BADGE: Record<Exclude<VideoBadge, 'making'>, string> = {
   failed: 'bg-red-50 text-red-800', scheduled: 'bg-mint text-mint-ink', published: 'bg-mint text-mint-ink', postFailed: 'bg-red-50 text-red-800', stale: 'bg-amber-100 text-amber-900', ready: 'bg-mint text-mint-ink',
 }
 
-export function VideoList({ projects, now, locale }: { projects: VideoProjectSummary[] | null; now: number; locale: Locale }) {
+/** `reels`: may have a Reels made from a story. Without it nothing here speaks of that, and an empty video is the way to start. */
+export function VideoList({ projects, reels, now, locale }: { projects: VideoProjectSummary[] | null; reels: boolean; now: number; locale: Locale }) {
   const t = useTranslations('video')
   const router = useRouter()
   const [creating, setCreating] = useState(false)
@@ -82,16 +83,17 @@ export function VideoList({ projects, now, locale }: { projects: VideoProjectSum
   }
 
   const toBoost = (shape: string) => <Link href="/boost" className={cx(PRIMARY, shape)}><Flame size={16} aria-hidden="true" />{t('list.toBoost')}</Link>
+  const start = (shape = '') => <button type="button" onClick={() => { setError(null); setCreating(true) }} aria-haspopup="dialog" className={cx(PRIMARY, shape)}><Plus size={16} aria-hidden="true" />{t('list.new')}</button>
   return (
     <div className="space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="max-w-xl">
           <h1 className="text-2xl font-semibold text-ink">{t('list.title')}</h1>
-          <p className="mt-1 text-sm text-ink-muted">{t('halaman.list.description')}</p>
+          <p className="mt-1 text-sm text-ink-muted">{t(reels ? 'halaman.list.description' : 'halaman.list.descriptionOwn')}</p>
         </div>
-        {/* An empty video is built up on the timeline, which needs the wide screen; a story's Reels doesn't. */}
-        <button type="button" onClick={() => { setError(null); setCreating(true) }} aria-haspopup="dialog" className={cx(PRIMARY, 'max-lg:hidden')}><Plus size={16} aria-hidden="true" />{t('list.new')}</button>
-        {!!projects?.length && toBoost('w-full sm:w-auto lg:hidden')}
+        {/* An empty video is easier to build up on a wide screen; on a phone a story's Reels comes first, for who may have one. */}
+        {(reels || !!projects?.length) && start(reels ? 'max-lg:hidden' : 'w-full sm:w-auto')}
+        {reels && !!projects?.length && toBoost('w-full sm:w-auto lg:hidden')}
       </header>
 
       {error && !creating && <p role="alert" className={ALERT}>{t(`errors.${error}`)}</p>}
@@ -100,8 +102,8 @@ export function VideoList({ projects, now, locale }: { projects: VideoProjectSum
         <div className="flex flex-col items-center rounded-2xl border border-dashed border-hairline bg-white px-6 py-12 text-center">
           <Film size={32} aria-hidden="true" className="text-accent" />
           <p className="mt-3 text-base font-semibold text-ink">{t('list.empty')}</p>
-          <p className="mt-1 max-w-sm text-sm text-ink-muted">{t('halaman.list.emptyHint')}<span className="max-lg:hidden"> {t('halaman.list.emptyHintBlank')}</span></p>
-          {toBoost('mt-4')}
+          <p className="mt-1 max-w-sm text-sm text-ink-muted">{reels ? <>{t('halaman.list.emptyHint')}<span className="max-lg:hidden"> {t('halaman.list.emptyHintBlank')}</span></> : t('halaman.list.emptyHintOwn')}</p>
+          {reels ? toBoost('mt-4') : start('mt-4')}
         </div>
       )}
 
@@ -141,7 +143,7 @@ export function VideoList({ projects, now, locale }: { projects: VideoProjectSum
                   {broken && (
                     <>
                       <p className="mt-1 text-xs text-red-800">{t(`errors.${project.job!.error ?? 'server'}`)}</p>
-                      <button type="button" disabled={busy !== null} onClick={() => void retry(project)} aria-label={`${t('reel.retry')}: ${project.title}`} className={cx('mt-1 min-h-11 text-sm font-semibold text-accent-deep hover:underline disabled:opacity-50 lg:min-h-8', FOCUS)}>{t('reel.retry')}</button>
+                      {reels && !FINAL_ERRORS.includes(project.job!.error ?? 'server') && <button type="button" disabled={busy !== null} onClick={() => void retry(project)} aria-label={`${t('reel.retry')}: ${project.title}`} className={cx('mt-1 min-h-11 text-sm font-semibold text-accent-deep hover:underline disabled:opacity-50 lg:min-h-8', FOCUS)}>{t('reel.retry')}</button>}
                     </>
                   )}
                 </div>

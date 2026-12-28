@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { GenerationCancelled } from '../generation-cancellation'
+import { canMakeReels } from './access'
 import { emptyDoc } from './defaults'
 import { VideoError } from './error'
 import type { JobContext } from './job-runner'
@@ -21,10 +22,11 @@ vi.mock('../billing-catalog', async () => ({ getBillingCatalog: async () => ({ v
 vi.mock('../billing', () => ({ creditsUsed: async () => 0, getCurrentPeriod: async () => ({ start: new Date(0), end: new Date(9e12), activeUntil: new Date(9e12) }) }))
 vi.mock('../brand', () => ({ getBrandContext: vi.fn(), getAccountBrandContext: async () => null, getBrandVisual: async () => null }))
 vi.mock('../app-settings', () => ({ getAppSettings: async () => ({}), getPlan: async () => ({ credits: 1000 }), writerModel: () => 'uji', textModel: async () => 'uji' }))
-const article = vi.hoisted(() => ({ text: 'isi' }))
-vi.mock('../boost-job', () => ({ loadBoostSource: async () => ({ story: { url: 'https://uji.test', article: article.text }, photo: null }) }))
+const article = vi.hoisted(() => ({ title: 'Harga kopi naik', text: 'isi' }))
+vi.mock('../boost-job', () => ({ loadBoostSource: async () => ({ story: { title: article.title, summary: '', url: 'https://uji.test', article: article.text }, photo: null }) }))
 vi.mock('./jobs', () => ({ updateVideoJob: vi.fn() }))
-vi.mock('./reel-script', () => ({ writeReelScript: vi.fn() }))
+vi.mock('./reel-script', async (original) => ({ ...await original<typeof import('./reel-script')>(), writeReelScript: vi.fn() }))
+vi.mock('./access', () => ({ canMakeReels: vi.fn(async () => true) }))
 vi.mock('./voice', () => ({ speak: vi.fn() }))
 vi.mock('./reel-visuals', () => ({ findReelVisuals: vi.fn() }))
 vi.mock('./reel-doc', () => ({ buildReelDoc: () => emptyDoc(), sceneSpans: () => [] }))
@@ -57,6 +59,18 @@ describe('the credits of a Reels', () => {
   })
 
   it.each([
+    ['of a disaster', 'story_sensitive', () => { article.title = 'Banjir merendam Demak' }],
+    ['that opens with a death', 'story_sensitive', () => { article.text = 'Seorang pekerja tewas di lokasi proyek.' }],
+    ['of an account the switch closed to while it waited', 'reels_closed', () => { vi.mocked(canMakeReels).mockResolvedValueOnce(false) }],
+  ])('are not held either for a story %s', async (_, code, prepare) => {
+    prepare()
+    await expect(make().finally(() => Object.assign(article, { title: 'Harga kopi naik', text: 'isi' }))).rejects.toMatchObject({ code })
+    expect(names()).toEqual([])
+    for (const step of [writeReelScript, speak, findReelVisuals]) expect(step).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['writer, who finds a crime in it', () => vi.mocked(writeReelScript).mockRejectedValue(new VideoError('story_sensitive'))],
     ['script', () => vi.mocked(writeReelScript).mockRejectedValue(new VideoError('script'))],
     ['voice', () => vi.mocked(speak).mockRejectedValue(new VideoError('voice'))],
     ['pictures', () => vi.mocked(findReelVisuals).mockRejectedValue(new Error('gambar gagal'))],

@@ -149,7 +149,7 @@ export async function CalendarView({ searchParams }: { searchParams: Promise<Sea
           <h1 className="text-[28px] leading-tight font-semibold text-ink [text-wrap:balance] md:text-[32px]">{t('page.title')}</h1>
           <p data-tour="kalender-target" className="mt-1 text-sm text-ink-muted">
             {strategy ? t('page.target', { count: strategy.postsPerWeek }) : null}
-            <Link href="/brand" className="rounded-sm text-accent-deep underline decoration-accent/30 underline-offset-[3px] transition-colors duration-150 hover:decoration-accent-deep">
+            <Link href="/brand" className="inline-flex min-h-10 items-center rounded-sm text-accent-deep md:min-h-0 underline decoration-accent/30 underline-offset-[3px] transition-colors duration-150 hover:decoration-accent-deep">
               {strategy ? t('page.brand') : t('page.setTarget')}
             </Link>
           </p>

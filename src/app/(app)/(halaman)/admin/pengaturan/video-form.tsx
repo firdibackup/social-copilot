@@ -9,8 +9,8 @@ import { CARD, CARD_TITLE, FIELD, HINT, LABEL, PRIMARY_BUTTON } from '../ui'
 
 const INITIAL: FormState = { error: null, success: null }
 
-/** Who may use the video editor and Jadikan Reels; also the way to switch both off at once. Publishing has its own switch. */
-export function VideoForm({ access, publish }: { access: VideoAccess; publish: VideoAccess }) {
+/** Who may use the video editor, Jadikan Reels, and the Instagram schedule, each with its own switch. The first one off closes all three. */
+export function VideoForm({ access, reels, publish }: { access: VideoAccess; reels: VideoAccess; publish: VideoAccess }) {
   const t = useTranslations('admin')
   const [state, action, saving] = useActionState(saveVideoAccessAction, INITIAL)
 
@@ -26,6 +26,13 @@ export function VideoForm({ access, publish }: { access: VideoAccess; publish: V
           {VIDEO_ACCESS.map((value) => <option key={value} value={value}>{t(`videoForm.options.${value}`)}</option>)}
         </select>
       </label>
+      <label className={LABEL}>
+        <span>{t('videoForm.reels')}</span>
+        <select name="reels" defaultValue={reels} aria-describedby="video-reels-hint" className={FIELD}>
+          {VIDEO_ACCESS.map((value) => <option key={value} value={value}>{t(`videoForm.options.${value}`)}</option>)}
+        </select>
+      </label>
+      <p id="video-reels-hint" className={HINT}>{t('videoForm.reelsHint')}</p>
       <label className={LABEL}>
         <span>{t('videoForm.publish')}</span>
         <select name="publish" defaultValue={publish} aria-describedby="video-publish-hint" className={FIELD}>

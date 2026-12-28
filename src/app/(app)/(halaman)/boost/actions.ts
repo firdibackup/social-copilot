@@ -11,13 +11,14 @@ import { isUuid } from '@/lib/params'
 import { isMomentAngle, upcomingMoments } from '@/lib/sales-moments'
 import { getTrendIdea, isFreeTrendIdea, markTrendUsed } from '@/lib/trend-ideas'
 import { getContentLanguage } from '@/lib/brand'
-import { requireVideo } from '@/lib/video/access'
+import { canMakeReels, requireVideo } from '@/lib/video/access'
 import { emptyDoc } from '@/lib/video/defaults'
 import { VideoError } from '@/lib/video/error'
 import { enqueueVideoJob, openReelProject } from '@/lib/video/jobs'
 import { isVoice, voicesFor } from '@/lib/video/options'
 import { createVideoProject, deleteVideoProject } from '@/lib/video/projects'
 import type { ReelPayload } from '@/lib/video/reel'
+import { isGriefOrCrime } from '@/lib/video/reel-script'
 import { assertReelAffordable } from '@/lib/video/requests'
 import { momentText } from './moment-text'
 
@@ -52,9 +53,11 @@ export async function startTrendReelAction(trendId: unknown, voice?: unknown, mu
   const scope = await requireVideo()
   if (!isUuid(trendId) || (voice !== undefined && !isVoice(voice))) return { error: t('errors.missing') }
   try {
+    if (!(await canMakeReels(scope.userId))) throw new VideoError('reels_closed')
     const [trend, period, user] = await Promise.all([getTrendIdea(trendId), currentPeriod(scope.userId), currentUser()])
     if (!trend) return { error: t('errors.missing') }
     if (!period && !(user && isAdmin(user)) && !(await isFreeTrendIdea(trendId))) return { error: t('errors.locked') }
+    if (isGriefOrCrime(trend)) throw new VideoError('story_sensitive')
     const open = await openReelProject(scope, trendId)
     if (open) return { href: `/video/${open}` }
     await assertReelAffordable(scope.userId)

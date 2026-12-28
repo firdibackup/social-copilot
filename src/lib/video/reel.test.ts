@@ -9,7 +9,7 @@ import { captionPages, saidByTitle } from './engine/captions'
 import { buildReelDoc, cardsMax, fillSpeed, STILL_MS, type ReelPart, type ReelVisual, wholeNames } from './reel-doc'
 import { parseReelPicks } from './reel-judge'
 import { buildReelMessages, reelSourceLabel } from './reel-prompt'
-import { closeReel, nameProduct, parseReelAnswer, reelFaults, reelIssues, reviseReelScript, settleReel, shortenReel, unknownNumbers, writeReelScript } from './reel-script'
+import { closeReel, isGriefOrCrime, nameProduct, parseReelAnswer, reelFaults, reelIssues, reviseReelScript, settleReel, shortenReel, unknownNumbers, writeReelScript } from './reel-script'
 import { sharpHit, uprightPart } from './reel-search'
 import { closerPoint, crowdedCards, pointAt } from './reel-visuals'
 import { clipSpans, docAssetIds, docDurationMs } from './timeline'
@@ -118,6 +118,28 @@ describe('reel script', () => {
     expect(grief('Kebakaran di Kaligua', { duka: false })).toBe(true)
     expect(grief('Cara polisi menemukan korban tewas', { duka: false })).toBe(true)
     expect(grief('Bus terguling di Ciawi', { sensitif: true, duka: true })).toBe(true)
+  })
+
+  it('knows by itself which stories are not for a Reels, and leaves advice to the writer', () => {
+    const refused = (title: string, article = '') => isGriefOrCrime({ title, summary: '', article })
+    for (const title of ['Gempa guncang Cianjur', 'Kecelakaan beruntun di Tol Cipularang', 'Polisi tangkap pelaku penipuan QRIS', 'Kabar duka dari dunia musik', 'Gunung Semeru erupsi lagi', 'Two killed in a factory fire']) expect([title, refused(title)]).toEqual([title, true])
+    for (const title of ['Harga kopi naik 12,5 persen', 'Banjir promo akhir tahun di Jakarta', 'Suka duka jualan daring', 'Cara mencegah kebakaran dari power bank', 'Tips hindari penipuan belanja daring']) expect([title, refused(title)]).toEqual([title, false])
+    expect(refused('Pabrik di Karawang berhenti', 'Satu orang meninggal setelah mesin roboh.')).toBe(true)
+    expect(refused('Pabrik di Karawang berhenti', `${'Produksinya pindah ke Subang. '.repeat(20)}Pendirinya meninggal pada 1990.`)).toBe(false)
+  })
+
+  it.each([
+    ['Pria di Depok diamankan', { sensitif: true, kejahatan: true }, true],
+    ['Warga Demak mengungsi', { sensitif: true, duka: true }, true],
+    ['Tips hindari penipuan', { sensitif: false, duka: false, kejahatan: false }, false],
+    ['Harga kopi naik', {}, false],
+  ])('stops at the first answer that says so: %s', async (title, more, refused) => {
+    vi.mocked(writerCompletion).mockReset().mockResolvedValue(JSON.stringify({ ...JSON.parse(answer()), ...more }))
+    const made = writeReelScript({ ...story, title: `${title}. ${story.title}` }, null, 'id', 'Ardi', signal)
+    if (refused) {
+      await expect(made).rejects.toMatchObject({ code: 'story_sensitive' })
+      expect(writerCompletion).toHaveBeenCalledTimes(1)
+    } else await expect(made).resolves.toMatchObject({ offLimits: false })
   })
 
   it('says whose number it is, and never "hari ini"', async () => {

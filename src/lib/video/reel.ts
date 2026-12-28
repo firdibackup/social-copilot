@@ -11,6 +11,7 @@ import { isGoogleFont } from '../google-fonts'
 import { clip } from '../script-options'
 import { db } from '../supabase'
 import { TEMPLATE_CAPTION_MAX } from '../template-fill-ai'
+import { canMakeReels } from './access'
 import { answered, VideoError } from './error'
 import type { JobContext } from './job-runner'
 import { updateVideoJob } from './jobs'
@@ -18,7 +19,7 @@ import { reelMusic } from './music'
 import { REEL_UNITS, VOICES, type VoiceName } from './options'
 import { buildReelDoc, sceneSpans, type SceneVisuals } from './reel-doc'
 import { reelSourceLabel } from './reel-prompt'
-import { reviseReelScript, shortenReel, writeReelScript } from './reel-script'
+import { isGriefOrCrime, reviseReelScript, shortenReel, writeReelScript } from './reel-script'
 import { findReelVisuals, type NewsPhoto, type Revise } from './reel-visuals'
 import { docAssetIds } from './timeline'
 import { parseVideoDoc } from './validate'
@@ -37,12 +38,15 @@ const brandColors = (kit: BrandVisual | null) => CARD_ROLES.flatMap((role) => ki
 export async function makeReel(context: JobContext, { trendId, language, voice, music }: ReelPayload): Promise<void> {
   const { job, scope, dir, signal, report, check } = context
   const locale = language === 'en' ? 'en' : 'id'
+  // The switch may have closed since it was queued; it holds no credits yet.
+  if (!(await canMakeReels(scope.userId))) throw new VideoError('reels_closed')
   report('reading', 3)
   const source = await loadBoostSource(trendId, locale, signal)
   if (!source) throw new VideoError('trend_missing')
   const { story } = source
   // Without the article the reel would be made of a title. Before the credits are held and anything is drawn or read out.
   if (!story.article.trim()) throw new VideoError('article_unreadable')
+  if (isGriefOrCrime(story)) throw new VideoError('story_sensitive')
   // The article is read for this job only: the log keeps its length and a hash, never the words.
   const input = { reel: true, projectId: job.project_id, url: story.url, articleChars: story.article.length, articleHash: createHash('sha256').update(story.article).digest('hex') }
   await runLogged(scope.userId, 'content', input, async () => {
@@ -75,8 +79,7 @@ export async function makeReel(context: JobContext, { trendId, language, voice, 
       if (bytes) photos.push({ bytes, label: photo.label, caption: photo.caption, main: photo === source.photo, pageUrl: story.url })
     }
     const spansOf = (lines: SpokenLine[]) => sceneSpans(lines.map((line) => ({ voice: line })))
-    // The library's tracks are all calm ones; a death or a disaster gets none at all.
-    const track = music && !script.grief && job.project_id ? await reelMusic(scope, job.project_id) : null
+    const track = music && job.project_id ? await reelMusic(scope, job.project_id) : null
     const look = { colors: brandColors(kit), font: isGoogleFont(kit?.headingFont) ? kit.headingFont : undefined, locale } as const
     const assemble = (visuals: SceneVisuals[]) => buildReelDoc(
       script.scenes.map((scene, index) => ({ scene, voice: spoken[index], visuals: visuals[index] })),

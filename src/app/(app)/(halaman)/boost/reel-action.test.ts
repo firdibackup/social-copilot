@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { getContentLanguage } from '@/lib/brand'
+import { getTrendIdea } from '@/lib/trend-ideas'
+import { canMakeReels } from '@/lib/video/access'
 import { VideoError } from '@/lib/video/error'
 import { enqueueVideoJob, openReelProject } from '@/lib/video/jobs'
 import { createVideoProject, deleteVideoProject } from '@/lib/video/projects'
@@ -8,11 +10,11 @@ import { startTrendReelAction } from './actions'
 vi.mock('next-intl/server', () => ({ getLocale: async () => 'id', getTranslations: async (space: string) => (key: string) => `${space}.${key}` }))
 vi.mock('@/lib/auth', () => ({ currentPeriod: async () => ({}), currentUser: async () => ({}), isAdmin: () => true, requireAccount: vi.fn() }))
 vi.mock('@/lib/ai', () => ({ AiLimitError: class extends Error {} }))
-vi.mock('@/lib/content-ai', () => ({ IDEA_MAX_LENGTH: 200 }))
+vi.mock('@/lib/content-ai', () => ({ IDEA_MAX_LENGTH: 200, writerCompletion: vi.fn() }))
 vi.mock('@/lib/ideas', () => ({ addBriefedIdea: vi.fn() }))
 vi.mock('@/lib/brand', () => ({ getContentLanguage: vi.fn(async () => 'id') }))
-vi.mock('@/lib/trend-ideas', () => ({ getTrendIdea: async () => ({ id: TREND, title: 'Berita', url: 'https://uji.test', source: 'Uji' }), isFreeTrendIdea: async () => true, markTrendUsed: vi.fn() }))
-vi.mock('@/lib/video/access', () => ({ requireVideo: async () => ({ userId: 'u1', accountId: 'ig1' }) }))
+vi.mock('@/lib/trend-ideas', () => ({ getTrendIdea: vi.fn(async () => ({ id: TREND, title: 'Berita', summary: '', url: 'https://uji.test', source: 'Uji' })), isFreeTrendIdea: async () => true, markTrendUsed: vi.fn() }))
+vi.mock('@/lib/video/access', () => ({ requireVideo: async () => ({ userId: 'u1', accountId: 'ig1' }), canMakeReels: vi.fn(async () => true) }))
 vi.mock('@/lib/video/requests', () => ({ assertReelAffordable: vi.fn() }))
 vi.mock('@/lib/video/jobs', () => ({ enqueueVideoJob: vi.fn(), openReelProject: vi.fn() }))
 vi.mock('@/lib/video/projects', () => ({ createVideoProject: vi.fn(async () => 'baru'), deleteVideoProject: vi.fn() }))
@@ -25,6 +27,18 @@ describe('Jadikan Reels', () => {
     vi.mocked(openReelProject).mockResolvedValueOnce('pertama')
     expect(await startTrendReelAction(TREND)).toEqual({ href: '/video/pertama' })
     expect(createVideoProject).not.toHaveBeenCalled()
+  })
+
+  it('is refused here, not only hidden, to whom the switch does not name', async () => {
+    vi.mocked(canMakeReels).mockResolvedValueOnce(false)
+    expect(await startTrendReelAction(TREND)).toEqual({ error: 'video.errors.reels_closed' })
+    expect(createVideoProject).not.toHaveBeenCalled()
+  })
+
+  it('is refused for a story of grief or crime before anything is made', async () => {
+    vi.mocked(getTrendIdea).mockResolvedValueOnce({ id: TREND, title: 'Gudang di Bekasi terbakar', summary: '', url: 'https://uji.test', source: 'Uji' } as Awaited<ReturnType<typeof getTrendIdea>>)
+    expect(await startTrendReelAction(TREND)).toEqual({ error: 'video.errors.story_sensitive' })
+    expect([vi.mocked(createVideoProject).mock.calls, vi.mocked(enqueueVideoJob).mock.calls]).toEqual([[], []])
   })
 
   it('leaves nothing behind when another tab was first in the same moment', async () => {

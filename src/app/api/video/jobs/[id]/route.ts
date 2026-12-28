@@ -1,6 +1,7 @@
 import { answer, uuid } from '@/lib/video/api'
 import { VideoError } from '@/lib/video/error'
-import { cancelVideoJob, getVideoJob, retryVideoJob } from '@/lib/video/jobs'
+import { cancelVideoJob, getVideoJob } from '@/lib/video/jobs'
+import { requestRetry } from '@/lib/video/requests'
 
 type Context = RouteContext<'/api/video/jobs/[id]'>
 
@@ -12,7 +13,7 @@ export const GET = (request: Request, { params }: Context) => answer(request, as
 
 /** Coba lagi. */
 export const POST = (request: Request, { params }: Context) => answer(request, async ({ userId }) => {
-  await retryVideoJob(userId, uuid((await params).id, 'project_missing'))
+  await requestRetry(userId, uuid((await params).id, 'project_missing'))
   return { ok: true }
 })
 

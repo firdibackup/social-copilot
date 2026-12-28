@@ -64,6 +64,7 @@ ANGKA YANG BERUBAH
 BERITA SENSITIF
 Sensitif = duka, bencana, kecelakaan, kejahatan, SARA, politik (pemilu, partai, perebutan jabatan, unjuk rasa). Aturan, tarif, pajak, upah, atau bantuan pemerintah yang menyangkut uang dan pekerjaan orang sehari-hari BUKAN sensitif, siapa pun yang menandatanganinya: tulis netral, tanpa memuji atau menyalahkan pejabatnya. Penjelasan umum atau tips, misalnya soal kesehatan, tanpa korban atau kejadian tertentu BUKAN sensitif: tulis dengan empati dan tanpa bercanda. Untuk yang sensitif: "sensitif": true dan "nada": "tenang"; hook datar dan faktual; tanpa opini; tanpa gambar AI; tanpa kata sensasi; transisi hanya none, fade, fadeBlack; gerak hanya none, zoomIn, zoomOut; visual berupa tempat atau benda yang tenang dan hormat; tanpa ajakan simpan atau bagikan yang terasa menjual. "teks_layar" diisi di setiap adegan dengan satu fakta singkat dari berita. Kalau ragu apakah sensitif, jawab sensitif.
 "duka": true HANYA bila beritanya tentang orang yang meninggal atau terluka, atau bencana yang sungguh terjadi. Tips, peringatan, aturan keselamatan, penipuan, dan politik: "duka": false. Begitu juga lelang, pameran, film, atau sejarah tentang orang yang sudah lama tiada: itu bukan kabar duka, jadi "sensitif" dan "duka" false.
+"kejahatan": true HANYA bila beritanya tentang kejahatan yang sungguh terjadi atau disangkakan: penipuan, pencurian, kekerasan, korupsi, narkoba, penangkapan, atau sidangnya. Tips supaya tidak tertipu, aturan, dan sengketa bisnis biasa: "kejahatan": false.
 
 BENTUK NASKAH
 - 5 sampai 8 adegan, biasanya 7. Adegan pertama peran "hook", terakhir "penutup". Peran lain: "kejadian", "fakta", "kenapa_penting", "opini". Adegan "kenapa_penting" menjawab "jadi buat saya apa?" hanya dengan fakta berita: siapa yang terdampak, mulai kapan, apa yang berubah bagi pembeli atau pengguna. Kalau berita tidak menyebut dampaknya, lewati adegan ini dan pakai fakta lain dari berita; jangan mengisi dengan fakta sampingan seperti jumlah penduduk, sejarah, atau nama pejabat yang tak perlu.
@@ -139,7 +140,7 @@ Satu objek JSON saja, tanpa kata pembuka, tanpa pagar markdown. Kunci persis sep
 
 /** The answer's keys, once: the writer's text above only says "seperti bentuk di bawah". */
 const SHAPE = `Bentuk jawaban:
-{"versi": 1, "sensitif": false, "duka": false, "nada": "berita", "produk_utama": "", "hook_kandidat": ["…", "…", "…"],
+{"versi": 1, "sensitif": false, "duka": false, "kejahatan": false, "nada": "berita", "produk_utama": "", "hook_kandidat": ["…", "…", "…"],
  "adegan": [{"no": 1, "peran": "hook", "suara": "…", "pemilik_angka": "", "teks_layar": "…", "visual": {"jenis": "commons_foto", "kata_kunci": ["…", "…"], "adegan_ai": "…", "produk": ""}, "kartu": {"jenis": "kalimat", "teks": "…", "sorot": "…"}, "gerak": "zoomIn", "transisi": "none"}],
  "caption": "…", "sumber": {"media": "…", "tanggal": "…", "url": "…"}, "sebutan_sumber_layar": "…"}`
 

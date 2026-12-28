@@ -451,9 +451,12 @@ export async function findReelVisuals(
 
   /** Per scene, how often a look took its picture away. */
   let misses = scenes.map(() => 0)
+  /** A sentence went whose keywords the search never answered: it can't be asked for any more, but it may be why pictures are missing. */
+  let unanswered = false
   /** Puts another script in place, with the pictures of the scenes that stayed. */
   const rearrange = (next: Revised) => {
     const moved = <T>(list: readonly T[], otherwise: () => T) => next.from.map((old) => (old === null ? otherwise() : list[old]))
+    unanswered ||= search.isStuck(sought())
     scenes = ofProduct(next.scenes)
     spansMs = next.spansMs
     wish = moved(wish, () => false).map((one, scene) => one || showsChange(scenes[scene]))
@@ -581,6 +584,6 @@ export async function findReelVisuals(
   const reel = standing()
   if (fits(reel)) return reel
   // Without enough pictures it would be a reel of cards: better none, and the credits back. Never the story's fault when nobody answered.
-  const down = [search.isStuck(sought()) && 'pencarian', stalled.size && 'berkas gambar', mayDraw && painter.failing && 'gambar AI', (judge.failing || looking.patience.failing) && 'pemeriksaan'].filter(Boolean)
+  const down = [(unanswered || search.isStuck(sought())) && 'pencarian', stalled.size && 'berkas gambar', mayDraw && painter.failing && 'gambar AI', (judge.failing || looking.patience.failing) && 'pemeriksaan'].filter(Boolean)
   throw new VideoError(down.length ? 'pictures_busy' : 'no_pictures', `${reel.filter(({ card }) => card).length} kartu dari ${scenes.length} adegan${down.length ? `, tidak menjawab: ${down.join(', ')}` : ''}`)
 }

@@ -11,7 +11,7 @@ import { upcomingMoments } from '@/lib/sales-moments'
 import { getContentLanguage } from '@/lib/brand'
 import { listIdeas } from '@/lib/ideas'
 import { listTrendIdeas, type TrendList } from '@/lib/trend-ideas'
-import { canUseVideo } from '@/lib/video/access'
+import { canMakeReels } from '@/lib/video/access'
 import { assertReelAffordable } from '@/lib/video/requests'
 import { IdeasView } from './ideas-view'
 import { reelsMade } from './reels-made'
@@ -47,7 +47,7 @@ async function Ideas() {
     console.error('[boost] daftar tren gagal dimuat:', describeError(cause))
     failed = true
   }
-  const reels = Boolean(user && await canUseVideo(user))
+  const reels = Boolean(user && await canMakeReels(user))
   // The page works without either: a story then offers Jadikan Reels, and the action itself checks both again.
   const [made, spent, reelLanguage] = reels ? await Promise.all([
     reelsMade({ userId, accountId }, list?.ideas.map((idea) => idea.id) ?? []).catch((cause) => {

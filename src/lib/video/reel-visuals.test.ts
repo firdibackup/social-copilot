@@ -506,6 +506,19 @@ describe('findReelVisuals with services that are busy', () => {
     expect(Date.now() - start).toBeLessThanOrEqual(12 * MINUTE)
   })
 
+  it('blames the services when the sentences nobody searched for were written again', async () => {
+    vi.mocked(searchMedia).mockImplementation(async (query) => { if (query.startsWith('g')) throw new SearchBusy(0); return [] })
+    const scenes = ['g1', 'g2', 'g3', 'g4'].map((query) => scene(query))
+    let current = scenes
+    const revise = vi.fn<Revise>(async () => {
+      current = ['baru1', 'baru2', 'baru3', 'baru4'].map((query) => scene(query))
+      return { scenes: current, spansMs: current.map(() => 4000), from: [null, null, null, null] }
+    })
+    await expect(findReelVisuals(await job(), story, { scenes, sensitive: true, crime: false, mayDraw: false }, scenes.map(() => 4000), [], (visuals) => assemble(current, 4000)(visuals), () => {}, 'id', revise))
+      .rejects.toMatchObject({ code: 'pictures_busy' })
+    expect(revise).toHaveBeenCalled()
+  })
+
   it('blames the story only when everybody answered', async () => {
     await expect(shown(4, none, true)).rejects.toMatchObject({ code: 'no_pictures' })
   })

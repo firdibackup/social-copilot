@@ -112,8 +112,9 @@ export function slotOn(day: string, now: Date, locale: Locale = 'id'): Slot | nu
 }
 
 const SLOT_DAY: Intl.DateTimeFormatOptions = { weekday: 'short', day: 'numeric', month: 'short', timeZone: DEFAULT_TIMEZONE }
+const SLOT_DAY_YEAR: Intl.DateTimeFormatOptions = { ...SLOT_DAY, year: 'numeric' }
 
-/** e.g. "Kam, 22 Okt 19.00"; today and tomorrow read "Hari ini 19.00" and "Besok 19.00", like suggestedSlot. */
+/** e.g. "Kam, 22 Okt 19.00", with its year when that is another one; today and tomorrow read "Hari ini 19.00" and "Besok 19.00", like suggestedSlot. */
 export function slotLabel(date: Date, now: Date, locale: Locale = 'id'): string {
   const day = wibDateKey(date)
   const words = RELATIVE_DAY[locale]
@@ -122,7 +123,7 @@ export function slotLabel(date: Date, now: Date, locale: Locale = 'id'): string 
       ? words.today
       : day === wibDateKey(new Date(now.getTime() + DAY_MS))
         ? words.tomorrow
-        : dateFormat(locale, SLOT_DAY).format(date)
+        : dateFormat(locale, day.slice(0, 4) === wibDateKey(now).slice(0, 4) ? SLOT_DAY : SLOT_DAY_YEAR).format(date)
   return `${prefix} ${formatTime(date, locale)}`
 }
 

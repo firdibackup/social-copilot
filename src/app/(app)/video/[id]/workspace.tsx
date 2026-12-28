@@ -6,14 +6,14 @@ import { useTranslations } from 'next-intl'
 import { useCallback, useEffect, useEffectEvent, useState } from 'react'
 import type { Locale } from '@/i18n/locale-config'
 import { errorCode, followJob, videoApi } from '@/lib/video/client'
-import type { JobStep, VideoErrorCode, VideoJob, VideoProjectDetail } from '@/lib/video/options'
+import { FINAL_ERRORS, type JobStep, type VideoErrorCode, type VideoJob, type VideoProjectDetail } from '@/lib/video/options'
 import { ALERT, cx, FOCUS, PRIMARY, ProgressBar, SECONDARY } from './controls'
 import { VideoEditor } from './editor'
 import { InstagramContext, MayPublishContext, type InstagramState } from './instagram'
 
 const ended = (job: VideoJob) => job.status === 'failed' || job.status === 'cancelled'
 /** These reasons already say that the credits came back. */
-const SAYS_REFUNDED: readonly VideoErrorCode[] = ['script', 'no_pictures', 'pictures_busy']
+const SAYS_REFUNDED: readonly VideoErrorCode[] = ['script', 'no_pictures', 'pictures_busy', ...FINAL_ERRORS]
 
 /** The video is damaged, or its link outlived it. */
 export function UnusableProject({ code }: { code: 'project_broken' | 'project_missing' }) {
@@ -114,7 +114,7 @@ function ReelProgress({ job: first, title, reload, skip }: { job: VideoJob; titl
   const inVisuals = IN_VISUALS.includes(job.step)
   const at = STEPS.findIndex((step) => step === (inVisuals ? 'visuals' : job.step))
   const paying = error === 'quota' || error === 'trial'
-  const boost = <Link href="/boost" className={cx(SECONDARY, 'h-11')}>{h('toBoost')}</Link>
+  const final = error !== null && FINAL_ERRORS.includes(error)
   return (
     <div className="flex min-h-full items-center justify-center overflow-y-auto p-4 sm:p-6">
       <div className="w-full max-w-md space-y-5 rounded-2xl border border-hairline bg-white p-5 sm:p-6">
@@ -157,9 +157,9 @@ function ReelProgress({ job: first, title, reload, skip }: { job: VideoJob; titl
               {!paying && !SAYS_REFUNDED.includes(error) && <p>{t('reel.refunded')}</p>}
             </div>
             <div className="flex flex-wrap gap-2">
-              {paying ? <Link href="/langganan" className={cx(PRIMARY, 'h-11')}>{h('options')}</Link>
+              {final ? null : paying ? <Link href="/langganan" className={cx(PRIMARY, 'h-11')}>{h('options')}</Link>
                 : <button type="button" disabled={asked} className={cx(PRIMARY, 'h-11')} onClick={() => void retry()}>{t('reel.retry')}</button>}
-              {boost}
+              <Link href="/boost" className={cx(final ? PRIMARY : SECONDARY, 'h-11')}>{h(final ? 'toCarousel' : 'toBoost')}</Link>
               <button type="button" className={cx('-ml-2 h-11 rounded-lg px-2 text-sm font-semibold text-accent-deep hover:underline', FOCUS)} onClick={skip}>{t('reel.empty')}</button>
             </div>
           </>

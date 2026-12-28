@@ -1,7 +1,6 @@
 'use client'
 
 import { ArrowLeft, ArrowLeftToLine, ArrowRightToLine, ChevronLeft, ChevronRight, Plus, Scissors, Trash2 } from 'lucide-react'
-import Link from 'next/link'
 import { useTranslations } from 'next-intl'
 import { Fragment, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { frameAtOrAfter, joints, nearestJoint, showClipAt, type Joint } from '@/lib/video/engine/arrange'
@@ -232,13 +231,11 @@ function Placed() {
 }
 
 function Empty() {
-  const t = useTranslations('video')
   const h = useTranslations('video.halaman.compact')
   return (
     <div className="mx-4 mb-4 space-y-2 rounded-xl bg-zinc-100 p-3 text-sm text-ink">
       <p className="font-semibold">{h('empty')}</p>
       <p className="text-[13px] text-ink-muted">{h('emptyText')}</p>
-      <Link href="/boost" className={cx(SECONDARY, 'h-11 w-full')}>{t('list.toBoost')}</Link>
     </div>
   )
 }

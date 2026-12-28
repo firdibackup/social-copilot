@@ -1035,7 +1035,7 @@ export function ContentEditor({
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-3 md:px-8">
         <div className="mx-auto flex max-w-[680px] flex-col gap-4 pb-6">
-          <Link href="/buat" className="inline-flex items-center gap-1 text-sm text-ink-muted md:hidden">
+          <Link href="/buat" className="inline-flex min-h-10 items-center gap-1 self-start text-sm text-ink-muted md:hidden">
             <ArrowLeft size={16} aria-hidden="true" />
              {t('message44')} </Link>
           {notices}
@@ -1386,7 +1386,7 @@ function TargetButton({ active, onClick, children }: { active: boolean; onClick:
       type="button"
       aria-pressed={active}
       onClick={onClick}
-      className={`rounded-md px-2 py-0.5 font-medium transition-colors ${active ? 'bg-accent-soft text-accent' : 'text-ink-muted hover:bg-zinc-100'}`}
+      className={`min-h-10 rounded-md px-2 py-0.5 font-medium transition-colors md:min-h-0 ${active ? 'bg-accent-soft text-accent' : 'text-ink-muted hover:bg-zinc-100'}`}
     >
       {children}
     </button>

@@ -1,17 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { PUT } from '@/app/api/video/projects/[id]/route'
+import { POST as retry } from '@/app/api/video/jobs/[id]/route'
 import { POST as upload } from '@/app/api/video/media/route'
 import { hasStorageRoom } from '../storage-quota'
-import { requireVideo } from './access'
+import { canMakeReels, requireVideo } from './access'
 import { emptyDoc, newClip } from './defaults'
-import { enqueueVideoJob } from './jobs'
+import { enqueueVideoJob, getVideoJob, retryVideoJob } from './jobs'
 import { createVideoAsset, startVideoUpload } from './media'
 import { loadVideoProject, saveVideoProject } from './projects'
 import { parseHit, requestImport, requestReelPost, requestRender, requestVoice } from './requests'
 import { saveReelPost } from './reel-post'
 
-vi.mock('./access', () => ({ requireVideo: vi.fn(async () => scope) }))
-vi.mock('./jobs', () => ({ enqueueVideoJob: vi.fn(async () => 'job') }))
+vi.mock('./access', () => ({ requireVideo: vi.fn(async () => scope), canMakeReels: vi.fn(async () => true) }))
+vi.mock('./jobs', () => ({ enqueueVideoJob: vi.fn(async () => 'job'), getVideoJob: vi.fn(), retryVideoJob: vi.fn(), cancelVideoJob: vi.fn() }))
 vi.mock('./media', () => ({ createVideoAsset: vi.fn(async () => 'aset'), startVideoUpload: vi.fn(async () => ({ id: 'aset', uploadUrl: 'https://uji.test' })), listVideoMedia: vi.fn(), videoMediaByIds: vi.fn() }))
 vi.mock('./projects', () => ({ loadVideoProject: vi.fn(), saveVideoProject: vi.fn(), updateVideoProject: vi.fn(), deleteVideoProject: vi.fn(), getVideoProject: vi.fn(), cleanTitle: String }))
 vi.mock('./reel-publish', () => ({ mayPublishReels: vi.fn(async () => true) }))
@@ -38,6 +39,21 @@ describe('/api/video', () => {
     const response = await PUT(request('PUT', { revision: 1, doc: emptyDoc() }, 'https://jahat.test'), context)
     expect([response.status, await response.json()]).toEqual([403, { error: 'refused' }])
     expect(requireVideo).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['reel', null, false, 403, 'reels_closed'],
+    ['reel', 'story_sensitive', true, 400, 'story_sensitive'],
+    ['reel', 'pictures_busy', true, 200, null],
+    ['render', 'stopped', false, 200, null],
+    ['voice', 'voice', false, 200, null],
+  ] as const)('tries a failed %s (%s) again only when it may, Reels open: %s', async (kind, error, open, status, refusal) => {
+    vi.mocked(getVideoJob).mockResolvedValueOnce({ kind, error } as Awaited<ReturnType<typeof getVideoJob>>)
+    vi.mocked(canMakeReels).mockResolvedValueOnce(open)
+    const response = await retry(request('POST', undefined), context)
+    expect([response.status, await response.json()]).toEqual([status, refusal ? { error: refusal } : { ok: true }])
+    expect(retryVideoJob).toHaveBeenCalledTimes(refusal ? 0 : 1)
+    vi.mocked(canMakeReels).mockReset().mockResolvedValue(true)
   })
 
   it('saves on top of the revision the tab has read, and says so when another tab was first', async () => {
