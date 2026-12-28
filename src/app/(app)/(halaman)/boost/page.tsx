@@ -50,7 +50,7 @@ async function Ideas() {
   const reels = Boolean(user && await canMakeReels(user))
   // The page works without either: a story then offers Jadikan Reels, and the action itself checks both again.
   const [made, spent, reelLanguage] = reels ? await Promise.all([
-    reelsMade({ userId, accountId }, list?.ideas.map((idea) => idea.id) ?? []).catch((cause) => {
+    reelsMade({ userId, accountId }).catch((cause) => {
       console.error('[boost] daftar reels gagal dimuat:', describeError(cause))
       return {}
     }),
