@@ -70,6 +70,14 @@ export class PictureSearch {
     return !this.places.some((place) => place.toLowerCase() === query.toLowerCase()) && saysName(`${hit.title} ${hit.about ?? ''}`, { names: [...this.places] })
   }
 
+  /** The keywords of a scene; one that names the place of the news asks for its thing in that place first: "kebun teh Brebes". */
+  private withPlace({ queries, voice, onScreen, product }: ReelScene): string[] {
+    const [place] = this.places.filter((name) => saysName(`${onScreen} ${voice}`, { names: [name] }))
+    if (!place || product || !queries.length || queries.some((query) => saysName(query, { names: [place] }) && query.toLowerCase() !== place.toLowerCase())) return queries
+    const thing = queries.find((query) => query.toLowerCase() !== place.toLowerCase())
+    return thing ? [`${thing} ${place}`, ...queries] : queries
+  }
+
   /** Whether something was never answered: "no picture" may then only mean "nobody answered". */
   get stuck(): boolean { return this.waiting.size > 0 || this.lost.size > 0 }
 
@@ -118,7 +126,7 @@ export class PictureSearch {
   /** Free photos and videos for these scenes, at most `room`, none of `known`, asked for until `until`. */
   async candidates(scenes: readonly ReelScene[], room: number, until: number, onProgress: (fraction: number) => void = () => {}, known: ReadonlySet<string> = new Set()): Promise<Found[]> {
     // A card and an AI picture are the script's own choice: nothing to look for.
-    const queries = scenes.map((scene) => (scene.picture === 'kartu_teks' || scene.picture === 'gambar_ai' ? [] : scene.queries))
+    const queries = scenes.map((scene) => (scene.picture === 'kartu_teks' || scene.picture === 'gambar_ai' ? [] : this.withPlace(scene)))
     const lists: MediaHit[][][] = scenes.map(() => [])
     // One after another, because Commons throttles parallel searches. What brings most comes first, for when the time runs
     // out: every scene's first two keywords for photos, then films, and a third keyword last.

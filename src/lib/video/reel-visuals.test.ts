@@ -268,6 +268,7 @@ describe('findReelVisuals', () => {
     }
     // The one from Kaligua comes to the front of the sheet, and wins from one that fits as well.
     expect(await titled(['Teh Ciwidey', 'Teh Malang', 'Kebun Teh Kaligua Brebes'], [{ no: 2, cocok: 8 }, { no: 1, cocok: 8 }])).toEqual(['Kebun Teh Kaligua Brebes', true])
+    expect(vi.mocked(searchMedia).mock.calls[0][0]).toBe('kebun teh Kaligua')
     expect(await titled(['Teh Ciwidey'], [{ no: 1, cocok: 8 }])).toEqual(['Teh Ciwidey', false])
   })
 
