@@ -75,6 +75,7 @@ export function boostIllustrationPrompt(topic: string, slide: Pick<ScriptSlide, 
     COMPOSITION[shape],
     'The scene fills the frame edge to edge: no white or empty background, no borders, no collage, no split screen.',
     'No faces, crowds or public figures; hands are fine. Do not depict or recreate the news event, an accident, a disaster or a crime.',
+    'Never draw a building, shop, room or branded product that the news names: an invented one passes for a photo of the real thing. Show the ordinary object it is about instead, up close.',
     'No text, letters, numbers, flags, watermarks, real logos or real app icons: use plain generic shapes instead.',
   ].filter(Boolean).join('\n')
 }

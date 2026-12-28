@@ -41,7 +41,7 @@ describe('boostIllustrationPrompt', () => {
     const prompt = boostIllustrationPrompt('Tarif KRL naik', slide, { scene: 'A train ticket gate at Manggarai station', mood: 'early morning light', shape: 'tall' })
     expect(prompt).toContain('Scene: A train ticket gate at Manggarai station.')
     expect(prompt).toContain('Light and mood shared by every slide: early morning light.')
-    for (const rule of ['Show only things that belong to this news', 'No faces, crowds or public figures', 'No text, letters']) expect(prompt).toContain(rule)
+    for (const rule of ['Show only things that belong to this news', 'No faces, crowds or public figures', 'No text, letters', 'Never draw a building, shop, room or branded product that the news names']) expect(prompt).toContain(rule)
   })
 
   it('still has a scene when none was chosen', () => {
