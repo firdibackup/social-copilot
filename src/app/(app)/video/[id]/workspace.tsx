@@ -6,14 +6,14 @@ import { useTranslations } from 'next-intl'
 import { useCallback, useEffect, useEffectEvent, useState } from 'react'
 import type { Locale } from '@/i18n/locale-config'
 import { errorCode, followJob, videoApi } from '@/lib/video/client'
-import type { VideoErrorCode, VideoJob, VideoProjectDetail } from '@/lib/video/options'
+import type { JobStep, VideoErrorCode, VideoJob, VideoProjectDetail } from '@/lib/video/options'
 import { ALERT, cx, FOCUS, PRIMARY, ProgressBar, SECONDARY } from './controls'
 import { VideoEditor } from './editor'
 import { InstagramContext, MayPublishContext, type InstagramState } from './instagram'
 
 const ended = (job: VideoJob) => job.status === 'failed' || job.status === 'cancelled'
 /** These reasons already say that the credits came back. */
-const SAYS_REFUNDED: readonly VideoErrorCode[] = ['script', 'no_pictures']
+const SAYS_REFUNDED: readonly VideoErrorCode[] = ['script', 'no_pictures', 'pictures_busy']
 
 /** The video is damaged, or its link outlived it. */
 export function UnusableProject({ code }: { code: 'project_broken' | 'project_missing' }) {
@@ -64,6 +64,8 @@ function Arrived({ gone }: { gone: () => void }) {
 }
 
 const STEPS = ['reading', 'writing', 'voice', 'visuals', 'assembling'] as const
+/** What the picture step may be doing instead of just searching. */
+const IN_VISUALS: readonly JobStep[] = ['visuals_waiting', 'rewriting']
 
 /** The five steps of a reel, and what became of it when it stops: the reason, the credits, and the way on. */
 function ReelProgress({ job: first, title, reload, skip }: { job: VideoJob; title: string; reload: () => Promise<void>; skip: () => void }) {
@@ -79,7 +81,12 @@ function ReelProgress({ job: first, title, reload, skip }: { job: VideoJob; titl
   useEffect(() => {
     if (!following) return
     const leave = new AbortController()
-    followJob(first.id, setJob, leave.signal).then(reload).catch((cause: unknown) => { if (!leave.signal.aborted) setError(errorCode(cause)) })
+    followJob(first.id, setJob, leave.signal).then(reload).catch((cause: unknown) => {
+      if (leave.signal.aborted) return
+      // The cancelling this waited for is over: Coba lagi has to work again.
+      setAsked(false)
+      setError(errorCode(cause))
+    })
     return () => leave.abort()
   }, [following, attempt, first.id, reload])
 
@@ -104,7 +111,8 @@ function ReelProgress({ job: first, title, reload, skip }: { job: VideoJob; titl
     videoApi(`jobs/${first.id}`, { method: 'DELETE' }).catch((cause: unknown) => { setAsked(false); setError(errorCode(cause)) })
   }
 
-  const at = STEPS.findIndex((step) => step === job.step)
+  const inVisuals = IN_VISUALS.includes(job.step)
+  const at = STEPS.findIndex((step) => step === (inVisuals ? 'visuals' : job.step))
   const paying = error === 'quota' || error === 'trial'
   const boost = <Link href="/boost" className={cx(SECONDARY, 'h-11')}>{h('toBoost')}</Link>
   return (
@@ -129,7 +137,7 @@ function ReelProgress({ job: first, title, reload, skip }: { job: VideoJob; titl
                 return (
                   <li key={step} aria-current={now ? 'step' : undefined} className={cx('flex min-h-9 items-center gap-3 rounded-lg px-2 text-sm', now ? 'bg-accent-soft/45 font-semibold text-ink' : done ? 'text-ink' : 'text-ink-muted')}>
                     {done ? <CircleCheck size={18} className="text-mint-ink" aria-hidden="true" /> : now ? <LoaderCircle size={18} className="animate-spin text-accent motion-reduce:animate-none" aria-hidden="true" /> : <Circle size={18} className="text-zinc-300" aria-hidden="true" />}
-                    {t(`steps.${step}`)}{done && <span className="sr-only">{h('stepDone')}</span>}
+                    {t(`steps.${now && job.step ? job.step : step}`)}{done && <span className="sr-only">{h('stepDone')}</span>}
                   </li>
                 )
               })}

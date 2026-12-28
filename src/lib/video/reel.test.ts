@@ -1,11 +1,16 @@
+import sharp from 'sharp'
 import { describe, expect, it, vi } from 'vitest'
 import type { BoostStory } from '../boost-script'
 import { writerCompletion } from '../content-ai'
 import { textHeight } from './defaults'
-import { behindWords, buildReelDoc, cardScenes, fillSpeed, nextFill, withoutTitle, type ReelPart, type ReelVisual } from './reel-doc'
-import { reelSourceLabel } from './reel-prompt'
-import { closeReel, parseReelAnswer, reelIssues, unknownNumbers, writeReelScript } from './reel-script'
-import { parseReelPicks, uprightPart } from './reel-visuals'
+import type { ReelCard } from './reel-cards'
+import type { MediaHit } from './options'
+import { buildReelDoc, cardsMax, fillSpeed, STILL_MS, type ReelPart, type ReelVisual } from './reel-doc'
+import { parseReelPicks } from './reel-judge'
+import { buildReelMessages, reelSourceLabel } from './reel-prompt'
+import { closeReel, parseReelAnswer, reelFaults, reelIssues, reviseReelScript, settleReel, shortenReel, unknownNumbers, writeReelScript } from './reel-script'
+import { sharpHit, uprightPart } from './reel-search'
+import { closerPoint, crowdedCards, pointAt } from './reel-visuals'
 import { clipSpans, docAssetIds, docDurationMs } from './timeline'
 import { parseVideoDoc } from './validate'
 
@@ -21,8 +26,9 @@ const answer = (extra = '') => JSON.stringify({
   sensitif: false, caption: 'Kopi makin mahal.',
   adegan: Array.from({ length: 6 }, (_, index) => ({
     suara: [`Harga kopi naik ${extra}, modal ikut membesar`.replace(' ,', ','), line, line, line, line, 'Menurut Berita Uji, kedai kecil mulai menaikkan harga. Kedaimu ikut naik?'][index],
-    teks_layar: index ? 'Modal naik' : 'KOPI MAKIN MAHAL', gerak: 'panLeft', transisi: ['fade', 'zoom', 'glitch', 'spin', 'melayang', 'slideUp'][index],
+    teks_layar: ['KOPI MAKIN MAHAL', 'Modal naik', 'Biji kopi', 'Kedai kecil', 'Harga baru', 'Naik di kedai'][index], gerak: 'panLeft', transisi: ['fade', 'zoom', 'glitch', 'spin', 'melayang', 'slideUp'][index],
     visual: { jenis: index === 4 ? 'gambar_ai' : 'commons_foto', kata_kunci: ['coffee beans', 'coffee beans', 'cafe'], adegan_ai: 'kedai kopi' },
+    kartu: { jenis: 'kalimat', teks: 'Modal kedai ikut membesar', sorot: 'ikut membesar' },
   })),
 })
 const signal = new AbortController().signal
@@ -65,6 +71,42 @@ describe('reel script', () => {
     expect(told('Harga kopi naik')).toEqual([false, true, 'gambar_ai'])
   })
 
+  it('keeps music from the dead, the hurt and disasters only', () => {
+    const grief = (title: string, more: object = {}) => parseReelAnswer(JSON.stringify({ ...JSON.parse(answer()), ...more }), { ...story, title }, 'id').grief
+    expect(grief('Cara cegah kebakaran dari power bank', { sensitif: true, duka: false })).toBe(false)
+    expect(grief('Penipuan QRIS palsu di pasar', { sensitif: true, duka: false })).toBe(false)
+    expect(grief('Kebakaran di Kaligua', { duka: false })).toBe(true)
+    expect(grief('Cara polisi menemukan korban tewas', { duka: false })).toBe(true)
+    expect(grief('Bus terguling di Ciawi', { sensitif: true, duka: true })).toBe(true)
+  })
+
+  it('says whose number it is, and never "hari ini"', async () => {
+    const hotel = { ...story, title: 'Penggemar serbu Jakarta', article: 'Konser digelar di GBK. "Udah naik sih. Kayaknya 30 persen," ujar Nur, penggemar dari Makassar. Tarif rata-rata turun 8 persen.' }
+    const script = parseReelAnswer(answer(), story, 'id')
+    const told = (say: string, more: object = {}) => ({ ...script, scenes: [script.scenes[0], { ...script.scenes[1], say, voice: say.replace(/\{(.*?)\|.*?\}/g, '$1'), onScreen: 'Naik 30 persen', card: { kind: 'angka' as const, value: '30 persen', label: 'kenaikan harga kamar' }, ...more }, ...script.scenes.slice(2)] })
+    const claim = 'Harga kamar naik {30 persen|tiga puluh persen}.'
+    expect(reelFaults(told(claim), hotel).join(' ')).toContain('30 persen adalah ucapan')
+    expect(reelFaults(told('Tarif rata-rata turun {8 persen|delapan persen}.'), hotel)).toEqual([])
+    // With its owner known, code puts the name where it is missing.
+    const [, scene] = settleReel(told(claim, { owner: 'Nur' }), hotel, 'id').scenes
+    expect(scene).toMatchObject({ voice: 'Menurut Nur, harga kamar naik 30 persen.', onScreen: '', card: { kind: 'angka', label: 'kenaikan harga kamar, menurut Nur' } })
+    // Without one the sentence would still pass for a fact: the scene goes.
+    expect(settleReel(told(claim), hotel, 'id').scenes).toHaveLength(script.scenes.length - 1)
+    expect(parseReelAnswer(JSON.stringify({ ...JSON.parse(answer()), adegan: JSON.parse(answer()).adegan.map((one: object) => ({ ...one, pemilik_angka: 'Berita Uji' })) }), story, 'id').scenes[0].owner).toBeUndefined()
+
+    const dated = told('Konsernya digelar hari ini di GBK.', { card: { kind: 'kalimat' as const, text: 'Konser digelar besok', accent: 'besok' } })
+    expect(reelFaults(dated, hotel).join(' ')).toContain('tanpa "hari ini"')
+    const settled = settleReel({ ...dated, caption: 'Besok konsernya digelar.' }, hotel, 'id')
+    expect(settled.scenes[1]).toMatchObject({ voice: 'Konsernya digelar di GBK.', card: undefined })
+    expect(settled.caption).toBe('Konsernya digelar.')
+  })
+
+  it('writes the source without a day when the page gives none', () => {
+    expect(reelSourceLabel({ ...story, date: '' }, 'id')).toBe('Sumber: Berita Uji')
+    const [, { content }] = buildReelMessages({ ...story, date: '' }, null, 'id', 'Ardi')
+    expect(content).toContain('tanggal terbit: tidak diketahui')
+  })
+
   it('writes the labels and turns down hype in the language of the reel', () => {
     expect([reelSourceLabel(story, 'mixed'), reelSourceLabel({ ...story, date: '15 December 2026' }, 'en')]).toEqual(['Sumber: Berita Uji · 15 Desember 2026', 'Source: Berita Uji · 15 December 2026'])
     const script = parseReelAnswer(answer(), story, 'en')
@@ -93,6 +135,33 @@ describe('reel script', () => {
     expect((await writeReelScript(story, null, 'id', 'Ardi', signal)).scenes[5].voice).toBe('Menurut Berita Uji, kedai kecil mulai menaikkan harga. Menurutmu bagaimana?')
   })
 
+  it('sends back what misleads, and takes it out by itself when the model will not', () => {
+    const script = parseReelAnswer(answer(), story, 'id')
+    const fares = { ...story, article: 'Tarif ojek turun dari Rp12.100 menjadi Rp11.400 di Jakarta. Penyebabnya belum diketahui.' }
+    const told = (say: string) => ({ ...script, scenes: [script.scenes[0], { ...script.scenes[1], say, voice: say }, ...script.scenes.slice(2)] })
+    const faults = (say: string, about = fares) => reelFaults(told(say), about)
+    expect(faults('Tarifnya turun jadi Rp11.400 di Jakarta.')).toEqual([expect.stringContaining('dari Rp12.100 jadi Rp11.400')])
+    expect(faults('Tarifnya turun dari Rp12.100 jadi Rp11.400 di Jakarta.')).toEqual([])
+    // What the news leaves out is ours to keep quiet about; what the news itself calls unknown may be said.
+    expect(faults('Harganya naik. Beritanya belum menyebut syaratnya.')).toEqual([expect.stringContaining('tidak ada di berita')])
+    expect([faults('Penyebabnya belum diketahui.'), faults('Penyebabnya belum diketahui.', story).length]).toEqual([[], 1])
+    expect(settleReel(told('Harganya naik. Beritanya belum menyebut syaratnya.'), fares, 'id').scenes[1].voice).toBe('Harganya naik.')
+    expect(settleReel(told('Tarifnya turun dari Rp12.100 jadi Rp11.400 di Jakarta.'), fares, 'id').scenes[1]).toMatchObject({
+      picture: 'kartu_teks', card: { kind: 'perbandingan', rows: [{ from: 'Rp12.100', to: 'Rp11.400', direction: 'turun' }] },
+    })
+    const bags = { ...script, scenes: script.scenes.map((scene, index) => ({ ...scene, product: index < 3 ? `Tas ${index}` : undefined })) }
+    expect(reelFaults(bags, story)).toEqual([expect.stringContaining('barang bermerek')])
+  })
+
+  it('never puts the same title on two scenes, whatever the model answers', async () => {
+    const twins = answer().replace('Harga baru', '12,5%').replace('Kedai kecil', '12,5%!')
+    expect(reelIssues(parseReelAnswer(twins, story, 'id'), story, 'id')).toEqual([expect.stringContaining('Adegan 5: teks_layar "12,5%" sudah dipakai')])
+    vi.mocked(writerCompletion).mockReset().mockResolvedValue(twins)
+    const { scenes } = await writeReelScript(story, null, 'id', 'Ardi', signal)
+    expect(writerCompletion).toHaveBeenCalledTimes(3)
+    expect(scenes.map((scene) => scene.onScreen)).toEqual(['Kopi makin mahal', 'Modal naik', 'Biji kopi', '12,5%!', '', 'Naik di kedai'])
+  })
+
   it('uses the best answer when only the style is off, and never reads out another number', async () => {
     const wrong = answer().replaceAll('dua belas koma lima persen', 'dua puluh persen')
     vi.mocked(writerCompletion).mockReset().mockResolvedValue(wrong)
@@ -101,35 +170,131 @@ describe('reel script', () => {
     expect(script.scenes[1]).toMatchObject({ voice: shown, say: shown })
   })
 
-  it('sends an invented number back twice, then refuses', async () => {
+  it('sends an invented number back three times, then refuses', async () => {
     vi.mocked(writerCompletion).mockReset().mockResolvedValueOnce(answer('sampai 40 persen')).mockResolvedValueOnce(answer())
     expect((await writeReelScript(story, null, 'id', 'Ardi', signal)).scenes).toHaveLength(6)
     expect(JSON.stringify(vi.mocked(writerCompletion).mock.calls[1][0])).toContain('tidak ada di berita, hapus')
 
     vi.mocked(writerCompletion).mockReset().mockResolvedValue(answer('sampai 40 persen'))
     await expect(writeReelScript(story, null, 'id', 'Ardi', signal)).rejects.toMatchObject({ code: 'script' })
-    expect(writerCompletion).toHaveBeenCalledTimes(3)
+    expect(writerCompletion).toHaveBeenCalledTimes(4)
+  })
+})
+
+describe('a script written again around its pictures', () => {
+  const about = { story, brand: null, language: 'id' as const, voiceLabel: 'Ardi', signal }
+  const long = 'Pemilik kedai kecil sekarang menghitung lagi modal satu cangkir kopi yang dijualnya setiap pagi'
+  const script = () => { const read = parseReelAnswer(answer(), story, 'id'); return { ...read, scenes: read.scenes.map((scene, index) => (index % 5 ? { ...scene, voice: long, say: long, onScreen: `Judul ${index}` } : scene)) } }
+  const change = (no: number, suara: string) => ({ no, tindakan: 'ganti', suara, teks_layar: 'Karung biji kopi', visual: { jenis: 'commons_foto', kata_kunci: ['coffee sack'] } })
+  const says = (...adegan: object[]) => JSON.stringify({ adegan })
+
+  it('changes and leaves out only the empty scenes', async () => {
+    vi.mocked(writerCompletion).mockReset().mockResolvedValue(says(change(3, 'Karung biji kopi dari petani kini dibeli kedai kecil dengan harga lebih tinggi.'), { no: 4, tindakan: 'hapus' }, change(2, 'Ini adegan yang gambarnya sudah ada.')))
+    const before = script()
+    const next = (await reviseReelScript(before, [2, 3], ['karung kopi / Coffee sack'], about))!
+    expect(next.from).toEqual([0, 1, null, 4, 5])
+    expect(next.script.scenes[2]).toMatchObject({ voice: 'Karung biji kopi dari petani kini dibeli kedai kecil dengan harga lebih tinggi.', queries: ['coffee sack'] })
+    expect(next.script.scenes.map(({ voice }) => voice).toSpliced(2, 1)).toEqual([0, 1, 4, 5].map((index) => before.scenes[index].voice))
+    expect(writerCompletion).toHaveBeenCalledTimes(1)
+    expect(JSON.stringify(vi.mocked(writerCompletion).mock.calls[0][0])).toContain('karung kopi / Coffee sack')
+  })
+
+  it('keeps the old scene when the new one brings a number the news does not have, and the ones a reel needs', async () => {
+    vi.mocked(writerCompletion).mockReset().mockResolvedValue(says(change(3, 'Harga karungnya naik 45 persen dalam sebulan.'), { no: 1, tindakan: 'hapus' }, { no: 6, tindakan: 'hapus' }))
+    expect(await reviseReelScript(script(), [0, 2, 5], [], about)).toBeNull()
+    // Sent back once with the reason.
+    expect(writerCompletion).toHaveBeenCalledTimes(2)
+    expect(JSON.stringify(vi.mocked(writerCompletion).mock.calls[1][0])).toContain('angka ini tidak ada di berita: 45')
+  })
+
+  it('sends the same words back once, then keeps the scene as it was', async () => {
+    const before = script()
+    const same = { ...change(3, before.scenes[2].voice), teks_layar: before.scenes[2].onScreen }
+    const other = change(4, 'Karung biji kopi dari petani kini dibeli kedai kecil dengan harga lebih tinggi.')
+    vi.mocked(writerCompletion).mockReset().mockResolvedValue(says(same, other))
+    expect((await reviseReelScript(before, [2, 3], [], about))!.from).toEqual([0, 1, 2, null, 4, 5])
+    expect(JSON.stringify(vi.mocked(writerCompletion).mock.calls[1][0])).toContain('Adegan 3: kalimat dan teks layarnya sama dengan yang lama')
+  })
+
+  it('leaves a scene out as it is, but never the opening, the end, the source or more than a reel can miss', () => {
+    const before = script()
+    const plain = before.scenes.findIndex(({ voice }, index) => index > 0 && index < 5 && !voice.includes(story.source))
+    const next = shortenReel(before, [plain], story, 'id')!
+    expect(next.from).toEqual([0, 1, 2, 3, 4, 5].filter((index) => index !== plain))
+    expect(next.script.scenes.map(({ say }) => say).slice(0, -1)).toEqual(before.scenes.filter((_, index) => index !== plain).map(({ say }) => say).slice(0, -1))
+    expect(shortenReel(before, [0], story, 'id')).toBeNull()
+    expect(shortenReel(before, [5], story, 'id')).toBeNull()
+    expect(shortenReel(before, [2, 3], story, 'id')).toBeNull()
+    const named = { ...before, scenes: before.scenes.map((scene, index) => (index === 2 ? { ...scene, voice: `Menurut ${story.source}, ${long}` } : scene)) }
+    expect(shortenReel(named, [2], story, 'id')).toBeNull()
   })
 })
 
 describe('reel pictures', () => {
+  const lines = (count: number, onScreen = '') => Array.from({ length: count }, () => ({ onScreen }))
+
   it('keeps only what fits the sentence, best first, and never a picture it turned down', () => {
     const answer = {
       gambar: [{ no: 1, isi: 'uap di atas mangkuk', tolak: false }, { no: 2, isi: 'layar berbahasa Spanyol', tolak: true }],
       adegan: [[{ no: 1, cocok: 7, umum: true }, { no: 3, cocok: 9 }, { no: 3, cocok: 8 }], [{ no: 2, cocok: 10 }, { no: 4, cocok: 6 }, { no: 99, cocok: 9 }], 'x', [{ no: 1, cocok: 8 }, null, 5]],
     }
-    const picks = parseReelPicks(JSON.stringify(answer), 5, 8)
-    expect(picks.scenes).toEqual([[{ index: 2, general: false, shows: [] }, { index: 0, general: true, shows: [] }], [], [], [{ index: 0, general: false, shows: [] }], []])
+    const picks = parseReelPicks(JSON.stringify(answer), lines(5), 8)
+    expect(picks.scenes).toEqual([[{ index: 2, fit: 9, general: false, shows: [] }, { index: 0, fit: 7, general: true, shows: [] }], [], [], [{ index: 0, fit: 8, general: false, shows: [] }], []])
     expect(picks.rejected).toEqual(new Set([1]))
-    expect(parseReelPicks('{"adegan": []}', 1, 8).scenes).toEqual([[]])
-    expect(() => parseReelPicks('tidak tahu', 2, 8)).toThrow()
+    expect(parseReelPicks('{"adegan": []}', lines(1), 8).scenes).toEqual([[]])
+    expect(() => parseReelPicks('tidak tahu', lines(2), 8)).toThrow()
+  })
+
+  it('takes a picture of something named only when its caption or its own words say so', () => {
+    const titles = ['Rastrelliger kanagurta, ikan kembung', 'Scomberomorus commerson di pasar', 'Ikan segar']
+    const picks = (khusus: object, onScreen: string, terbaca = '') => parseReelPicks(JSON.stringify({
+      gambar: [{ no: 3, isi: 'ikan', terbaca }], adegan: [{ khusus, gambar: [1, 2, 3].map((no) => ({ no, cocok: 9 })) }],
+    }), lines(1, onScreen), 3, undefined, (index) => titles[index]).scenes[0].map(({ index, general }) => [index, general])
+    const fish = { nama: ['tenggiri', 'Scomberomorus commerson'], jenis: 'jenis' }
+    expect(picks(fish, 'Belah punggungnya')).toEqual([[1, false]])
+    expect(picks(fish, 'Belah punggungnya', 'TENGGIRI 90.000/kg')).toEqual([[1, false], [2, false]])
+    // Any concert may stand for this one, as an illustration, unless the words on it say it is this one.
+    const concert = { nama: ['konser BTS', 'BTS'], jenis: 'acara' }
+    expect(picks(concert, 'Hotel ikut penuh')).toEqual([[0, true], [1, true], [2, true]])
+    expect(picks(concert, 'Konser BTS di GBK')).toEqual([])
   })
 
   it('knows which of two things in one sentence each picture shows', () => {
     const answer = { gambar: [], adegan: [{ benda: ['Android', 'iOS'], gambar: [{ no: 1, cocok: 9, benda: ['android'] }, { no: 2, cocok: 8, benda: ['iOS ', 'Android'] }, { no: 3, cocok: 7, umum: true }] }, { benda: ['ponsel'], gambar: [{ no: 1, cocok: 9, benda: ['ponsel'] }] }] }
-    const picks = parseReelPicks(JSON.stringify(answer), 3, 3)
+    const picks = parseReelPicks(JSON.stringify(answer), lines(3), 3)
     expect(picks.things).toEqual([2, 0, 0])
     expect(picks.scenes.map((list) => list.map(({ index, shows }) => [index, shows]))).toEqual([[[0, [0]], [1, [1, 0]], [2, []]], [[0, []]], []])
+  })
+})
+
+describe('sharpHit', () => {
+  const hit = (width: number, height: number, kind: MediaHit['kind'] = 'image') => ({ provider: 'commons', kind, width, height, fileUrl: 'https://upload.wikimedia.org/thumb/a.jpg/1280px-a.jpg' }) as MediaHit
+
+  it('asks for a copy that fills an upright screen, and drops what would come out blurred', () => {
+    const copy = (width: number, height: number) => /(\d+)px/.exec(sharpHit(hit(width, height))?.fileUrl ?? '')?.[1]
+    expect([copy(6000, 2700), copy(5000, 3400), copy(3000, 2000), copy(3000, 5300), copy(1800, 800)]).toEqual(['3840', '3840', '1920', '1280', undefined])
+    expect([sharpHit(hit(854, 480, 'video')), sharpHit(hit(1280, 720, 'video'))?.width]).toEqual([null, 1280])
+  })
+})
+
+describe('pointAt', () => {
+  it('finds back in the picture what is pointed at in the frame', () => {
+    expect(pointAt(1080, 1920, { x: 0.2, y: 0.3 }, { x: 0.7, y: 0.35 })).toEqual({ x: 0.7, y: 0.35 })
+    // The right edge of the frame is the right edge of the crop, not of the wide picture.
+    expect(pointAt(1600, 900, { x: 0.5, y: 0.5 }, { x: 1, y: 0.5 }).x).toBeCloseTo(1053 / 1600)
+  })
+})
+
+describe('closerPoint', () => {
+  /** Grain with a black lower right corner, as a car interior at night. */
+  const picture = (bright: number) => {
+    const raw = Buffer.from(Array.from({ length: 360 * 640 }, (_, at) => (at % 360 > 90 && at > 360 * 230 ? 8 : at % 7 > 3 ? bright : bright / 4)))
+    return sharp(raw, { raw: { width: 360, height: 640, channels: 1 } }).png().toBuffer()
+  }
+  it('moves in on the subject, and not on its shadow side', async () => {
+    const middle = { x: 0.5, y: 0.5 }
+    expect(await closerPoint(await picture(250), middle, { x: 0.3, y: 0.2 })).toEqual({ x: 0.3, y: 0.2 })
+    expect(await closerPoint(await picture(250), middle, { x: 0.9, y: 0.9 })).toBeUndefined()
   })
 })
 
@@ -144,11 +309,12 @@ describe('uprightPart', () => {
 describe('reel document', () => {
   const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
   const visual = (n: number, kind: 'image' | 'video' = 'image') => ({ assetId: id(n), kind, durationMs: kind === 'video' ? 4000 : 0, whole: false, focus: { x: 0.5, y: 0.4 }, credit: `Foto ${n} / CC BY`, sourceUrl: 'https://commons.test/x' })
-  const part = (n: number, durationMs: number, shots: ReelVisual[] = [visual(n * 10)], card = false): ReelPart => ({
+  const part = (n: number, durationMs: number, shots: ReelVisual[] = [visual(n * 10)], card: ReelCard | null = null): ReelPart => ({
     scene: { voice: shown, say: line, onScreen: `Adegan ${n}`, motion: 'panUp', transition: 'slideUp' }, voice: { assetId: id(n), durationMs, words: [{ text: 'Harga', startMs: 0, endMs: 300 }, { text: 'naik', startMs: 300, endMs: durationMs }] }, visuals: { card, shots },
   })
-  const parts = [part(1, 3000), part(2, 6000, [visual(20, 'video'), visual(21)]), part(3, 4000, [visual(10)], true)]
-  const doc = buildReelDoc(parts, { voiceName: 'Ardi', ratePct: 0, calm: false, source: 'Sumber: Berita Uji' })
+  const plain = { voiceName: 'Ardi', ratePct: 0, calm: false, source: '', look: { colors: [], locale: 'id' as const } }
+  const parts = [part(1, 3000), part(2, 6000, [visual(20, 'video'), visual(21)]), part(3, 4000, [], { kind: 'angka', value: '12,5%', label: 'Harga biji kopi' })]
+  const doc = buildReelDoc(parts, { ...plain, source: 'Sumber: Berita Uji' })
 
   it('starts every scene exactly when its voice does, whatever the transitions take', () => {
     const spans = clipSpans(doc)
@@ -161,93 +327,75 @@ describe('reel document', () => {
 
   it('keeps picture and voice together when a scene comes in without a transition', () => {
     const cut = part(2, 3000)
-    const made = buildReelDoc([part(1, 3000), { ...cut, scene: { ...cut.scene, transition: 'none' } }, part(3, 3000)], { voiceName: 'Ardi', ratePct: 0, calm: false, source: '' })
+    const made = buildReelDoc([part(1, 3000), { ...cut, scene: { ...cut.scene, transition: 'none' } }, part(3, 3000)], plain)
     const spans = clipSpans(made)
     expect(made.audio.map((item) => spans.find(({ clip }) => clip.id === item.voice?.clipId)!.startMs)).toEqual(made.audio.map((item) => item.startMs))
     expect(docDurationMs(made)).toBe(6500 + 3000 + 900)
   })
 
-  it('is a document the editor accepts, with every file and a picture behind the card', () => {
+  it('is a document the editor accepts, with every file, and a card built from layers that can be edited', () => {
     expect(parseVideoDoc(JSON.parse(JSON.stringify(doc)))).toEqual(doc)
     expect(new Set(docAssetIds(doc))).toEqual(new Set([id(1), id(2), id(3), id(10), id(20), id(21)]))
-    expect(doc.clips.at(-1)).toMatchObject({ media: { kind: 'image', assetId: id(10) }, look: { blur: 60 } })
-    // Without any picture at all: a gradient, never one flat colour.
-    expect(buildReelDoc([part(1, 3000, [], true)], { voiceName: 'Ardi', ratePct: 0, calm: false, source: '' }).clips[0].media).toMatchObject({ kind: 'color', to: expect.any(String) })
-    expect(doc.texts.map((item) => item.text)).toContain('Sumber: Berita Uji')
+    expect(doc.clips.at(-1)!.media.kind).toBe('color')
+    const texts = doc.texts.map((item) => item.text)
+    expect(texts).toEqual(expect.arrayContaining(['12,5%', 'Harga biji kopi', 'Sumber: Berita Uji']))
+    // The card says it; the scene's title would say it twice.
+    expect(texts).not.toContain('Adegan 3')
     expect(doc.audio[0].voice).toMatchObject({ text: shown, say: line })
     expect(doc.clips[0]).toMatchObject({ motion: 'panUp', transition: { kind: 'none' } })
     expect(doc.clips[1].transition.kind).toBe('slideUp')
   })
 
-  it('never holds one picture for a whole long scene: it comes back from closer by', () => {
-    const { clips } = buildReelDoc([part(1, 8000, [{ ...visual(1), whole: true }]), part(2, 8000, [visual(2, 'video')]), part(3, 3000)], { voiceName: 'Ardi', ratePct: 0, calm: false, source: '' })
-    expect(clips.map((clip) => [clip.media.kind, clip.durationMs, clip.fit])).toEqual([['image', 4125, 'blur'], ['image', 4525, 'cover'], ['video', 8650, 'cover'], ['image', 3900, 'cover']])
-    expect(clips[1].zoom).toBeGreaterThan(clips[0].zoom)
+  it('holds no still picture longer than four seconds, and keeps the news photo whole', () => {
+    const { clips } = buildReelDoc([part(1, 8000, [{ ...visual(1), whole: true }]), part(2, 8000, [visual(2, 'video')]), part(3, 3000)], plain)
+    expect(clips.map((clip) => [clip.media.kind, clip.fit])).toEqual([['image', 'blur'], ['image', 'blur'], ['image', 'blur'], ['video', 'cover'], ['image', 'cover']])
+    const stills = clips.filter((clip) => clip.media.kind === 'image')
+    expect(Math.max(...stills.map((clip) => clip.durationMs))).toBeLessThanOrEqual(STILL_MS)
+    // Always moving, each shot at another distance, and nothing slides off the side of a whole photo.
+    expect(stills.every((clip) => clip.motion !== 'none')).toBe(true)
+    expect(new Set(clips.slice(0, 3).map((clip) => clip.zoom)).size).toBe(3)
+    expect(clips.slice(1, 3).every((clip) => clip.motion.startsWith('zoom'))).toBe(true)
+    expect(buildReelDoc([{ ...part(1, 3000), scene: { ...parts[0].scene, motion: 'none' } }], plain).clips[0].motion).not.toBe('none')
+    // The closer shot goes to the point the reviewer named, the first one keeps the frame that was approved.
+    expect(buildReelDoc([part(1, 7000, [{ ...visual(1), close: { x: 0.7, y: 0.3 } }])], plain).clips.map((clip) => clip.focus.x)).toEqual([visual(1).focus.x, 0.7])
     // Two pictures for two things take turns, however short the sentence.
-    expect(buildReelDoc([part(1, 2750, [visual(1), visual(2)])], { voiceName: 'Ardi', ratePct: 0, calm: false, source: '' }).clips.map((clip) => clip.durationMs)).toEqual([1825, 1825])
-  })
-
-  it('moves the picture behind a card, however still the script wants it', () => {
-    const still = { ...part(1, 4000, [visual(1)], true), scene: { ...parts[0].scene, motion: 'none' as const } }
-    expect(buildReelDoc([still], { voiceName: 'Ardi', ratePct: 0, calm: true, source: '' }).clips[0].motion).not.toBe('none')
+    expect(buildReelDoc([part(1, 2750, [visual(1), visual(2)])], plain).clips.map((clip) => clip.durationMs)).toEqual([1825, 1825])
   })
 
   it('names the source once on the last screen', () => {
     const label = 'Sumber: detikInet · 26 Desember 2026'
     const last = part(1, 4000)
-    const end = buildReelDoc([part(2, 3000), { ...last, scene: { ...last.scene, onScreen: 'Sumber: detikInet' } }], { voiceName: 'Ardi', ratePct: 0, calm: false, source: label })
+    const end = buildReelDoc([part(2, 3000), { ...last, scene: { ...last.scene, onScreen: 'Sumber: detikInet' } }], { ...plain, source: label })
     expect(end.texts.map((item) => item.text).filter((text) => text.includes('Sumber'))).toEqual([label])
   })
 
   it('slows a short film down to half speed at most, and brings a sensitive story\'s words in quietly', () => {
     expect([fillSpeed(5000, 4000), fillSpeed(3000, 4000), fillSpeed(1000, 4000)]).toEqual([1, 0.75, null])
-    const calm = buildReelDoc(parts, { voiceName: 'Gadis', ratePct: 0, calm: true, source: '' })
+    const calm = buildReelDoc(parts, { ...plain, calm: true })
     expect(new Set(calm.texts.filter((item) => item.text.startsWith('Adegan')).map((item) => item.enter))).toEqual(new Set(['fade']))
     // Without a picture left, a dark ground rather than a bright one.
-    expect(buildReelDoc([part(1, 3000, [])], { voiceName: 'Gadis', ratePct: 0, calm: true, source: '' }).clips[0].media).toMatchObject({ kind: 'color', color: '#1c1f2a' })
+    expect(buildReelDoc([part(1, 3000, [])], { ...plain, calm: true }).clips[0].media).toMatchObject({ kind: 'color', color: '#1c1f2a' })
   })
   it('puts quiet music under the voice for the whole reel, and none without a track', () => {
-    const music = buildReelDoc(parts, { voiceName: 'Ardi', ratePct: 0, calm: false, source: '', music: { assetId: id(90), durationMs: 8000 } }).audio.filter((item) => item.role === 'music')
+    const music = buildReelDoc(parts, { ...plain, music: { assetId: id(90), durationMs: 8000 } }).audio.filter((item) => item.role === 'music')
     expect(music.map((item) => [item.startMs, item.durationMs, item.fadeInMs, item.fadeOutMs])).toEqual([[0, 8000, 800, 150], [8000, 6400, 150, 1500]])
-    expect(music.every((item) => item.duck && item.volume <= 0.35)).toBe(true)
+    expect(music.every((item) => item.duck && item.volume <= 0.42)).toBe(true)
     expect(doc.audio.some((item) => item.role === 'music')).toBe(false)
   })
 
-  it('does not repeat a card\'s number in the subtitles, and hangs titles clear of the credit', () => {
-    const words = ['Harga', 'naik', 'jadi', 'Rp25.000', 'per', 'kilo,', 'pekan', 'ini.'].map((text, i) => ({ text, startMs: i * 300, endMs: i * 300 + 300 }))
-    expect(withoutTitle(words.slice(0, 6), 'Rp25.000 per kilo').map((word) => word.text)).toEqual(['Harga', 'naik', 'jadi'])
-    // Never a hole in the middle of the sentence.
-    expect(withoutTitle(words, 'Rp25.000 per kilo')).toEqual(words)
-    expect(withoutTitle(words, 'Harga naik')).toEqual(words)
-    const long = buildReelDoc([part(1, 3000), { ...part(2, 3000), scene: { ...parts[0].scene, onScreen: 'Judul panjang yang butuh beberapa baris di layar' } }], { voiceName: 'Ardi', ratePct: 0, calm: false, source: 'Sumber: Berita Uji' })
+  it('hangs titles clear of the credit above them', () => {
+    const long = buildReelDoc([part(1, 3000), { ...part(2, 3000), scene: { ...parts[0].scene, onScreen: 'Judul panjang yang butuh beberapa baris di layar' } }], { ...plain, source: 'Sumber: Berita Uji' })
     const box = (text: string) => { const item = long.texts.find((one) => one.text.startsWith(text))!; const half = textHeight(item, '9:16') / 2; return [item.transform.y - half, item.transform.y + half] }
     expect(box('Foto 10')[1]).toBeLessThan(box('Adegan 1')[0])
     expect(box('Foto 20')[1]).toBeLessThan(box('Judul')[0])
     expect(box('Judul')[1]).toBeLessThan(box('Sumber')[0])
   })
 
-  it('allows one card, three on a sad story, never side by side or first', () => {
-    const scenes = Array.from({ length: 8 }, () => ({ picture: 'kartu_teks' as const, onScreen: 'Naik 12,5 persen' }))
-    expect(cardScenes(scenes, false)).toEqual([false, true, false, false, false, false, false, false])
-    expect(cardScenes(scenes, true)).toEqual([false, true, false, true, false, true, false, false])
-  })
-
-  it('fills an empty scene with the news photo or a drawing, never a third time and never side by side', () => {
-    const [photo, a, b] = [visual(1), visual(2), visual(3)]
-    const ask = { photo, mayDraw: true, drawFirst: false }
-    expect(nextFill([[a], [b], [], [b]], 2, ask)).toMatchObject({ assetId: id(1), again: 0 })
-    expect(nextFill([[photo], [a], [], [b]], 2, ask)).toMatchObject({ assetId: id(1), again: 1 })
-    expect(nextFill([[photo], [photo], [], [a]], 2, ask)).toBe('draw')
-    expect(nextFill([[photo], [a], [photo], [b], [], [a]], 4, { ...ask, mayDraw: false })).toBeNull()
-    expect(nextFill([[photo], [a], [], [b]], 2, { ...ask, drawFirst: true })).toBe('draw')
-    // The end goes back to the opening.
-    expect(nextFill([[a], [photo], [b], []], 3, ask)).toMatchObject({ assetId: id(2), again: 1 })
-    expect(behindWords([[a], [b], [photo], [a], [b], []], 5, 3000)).toMatchObject({ assetId: id(1), again: 1 })
-    expect(behindWords([[a], [], [a], [b], [b], [photo]], 1, 3000)).toMatchObject({ assetId: id(1), again: 1 })
-    expect(behindWords([[a], [], [b]], 1, 3000)).toBeNull()
-    // The same picture again is never the same crop.
-    const twice = buildReelDoc([part(1, 3000, [photo]), part(2, 3000, [{ ...photo, again: 1 }])], { voiceName: 'Ardi', ratePct: 0, calm: false, source: '' })
-    expect(twice.clips[1].zoom).toBeGreaterThan(twice.clips[0].zoom)
-    expect(twice.clips[1].focus).toEqual(twice.clips[0].focus)
+  it('allows cards in half of the scenes, never three in a row', () => {
+    const crowded = (row: string) => crowdedCards([...row].map((one) => one === 'k'))
+    expect([4, 7, 8].map(cardsMax)).toEqual([2, 3, 4])
+    expect(crowded('gkkgkg')).toEqual([])
+    expect(crowded('gkkkgggg').length).toBeGreaterThan(0)
+    expect(crowded('kgkkgk').length).toBeGreaterThan(0)
   })
 })

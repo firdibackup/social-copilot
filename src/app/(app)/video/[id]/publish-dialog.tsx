@@ -4,14 +4,15 @@ import { CalendarClock, CircleAlert, CircleCheck, Download, ImageIcon, X } from 
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useTranslations } from 'next-intl'
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { showUpgradeDialog } from '@/components/upgrade-dialog'
 import { CAPTION_MAX_LENGTH, inspectCaption } from '@/lib/caption'
-import { firstOpenDay, formatTime, parseWibInput, slotLabel, suggestedSlot, timesOn } from '@/lib/format'
+import { firstOpenDay, formatTime, parseWibInput, slotLabel, suggestedSlot, timesOn, toWibInput } from '@/lib/format'
 import { errorCode, videoApi } from '@/lib/video/client'
 import { creditLines } from '@/lib/video/compose'
 import { VIDEO_SIZES } from '@/lib/video/doc'
-import type { VideoErrorCode, VideoRender } from '@/lib/video/options'
+import { isCurrent } from '@/lib/video/doc-key'
+import type { ProjectPost, VideoErrorCode, VideoRender } from '@/lib/video/options'
 import { ALERT, clock, cx, FIELD, FOCUS, IconButton, Note, PRIMARY, ProgressBar, SECONDARY, Segmented, Slider, Switch } from './controls'
 import { useEditor } from './editor-context'
 import { useInstagram, useMayPublish } from './instagram'
@@ -85,7 +86,7 @@ const Columns = ({ picture, children }: { picture: ReactNode; children: ReactNod
 )
 
 function Finish({ toSchedule, leave }: { toSchedule: () => void; leave: () => void }) {
-  const { project, revision, save, total, finishAt, seek, render: { file, job, starting, error, make, cancel } } = useEditor()
+  const { project, doc, revision, save, total, finishAt, seek, render: { file, job, starting, error, make, cancel } } = useEditor()
   const t = useTranslations('video')
   const h = useTranslations('video.halaman.finish')
   const mayPublish = useMayPublish()
@@ -93,7 +94,8 @@ function Finish({ toSchedule, leave }: { toSchedule: () => void; leave: () => vo
   const [coverAtMs, setCoverAtMs] = useState(Math.min(finishAt ?? 0, last))
   const [recover, setRecover] = useState(false)
   const [stopping, setStopping] = useState(false)
-  const changed = file !== null && (file.revision !== revision || save.state !== 'saved')
+  // Undoing the last change brings the finished file back: what counts is what is in the video, not how often it was saved.
+  const changed = useMemo(() => file !== null && !isCurrent(file, { revision: save.state === 'saved' ? revision : -1, doc }), [file, revision, save.state, doc])
   const start = () => {
     setRecover(false)
     setStopping(false)
@@ -200,6 +202,8 @@ function Schedule({ file, caption, setCaption, back, done }: { file: VideoRender
   const router = useRouter()
   const instagram = useInstagram()
   const id = useId()
+  /** Undefined until it is known. */
+  const [planned, setPlanned] = useState<Date | null | undefined>(undefined)
   const saved = useRef(caption)
   const [now] = useState(() => new Date())
   const [mode, setMode] = useState<'auto' | 'draft'>(instagram === null ? 'draft' : 'auto')
@@ -208,6 +212,25 @@ function Schedule({ file, caption, setCaption, back, done }: { file: VideoRender
   const [credited, setCredited] = useState(true)
   const [posting, setPosting] = useState(false)
   const [error, setError] = useState<VideoErrorCode | null>(null)
+  // A video that is on the schedule already is moved, not added: say so, and start from the time it has.
+  useEffect(() => {
+    const leave = new AbortController()
+    videoApi<{ post: ProjectPost | null }>(`projects/${project.id}/post`, { signal: leave.signal }).then(({ post }) => {
+      if (leave.signal.aborted) return
+      const when = post?.status === 'scheduled' && post.scheduledAt ? new Date(post.scheduledAt) : null
+      setPlanned(when)
+      if (!when) return
+      const [date, clockTime] = toWibInput(when).split('T')
+      if (!timesOn(date, new Date()).includes(clockTime)) return
+      setDay(date)
+      setTime(clockTime)
+    }).catch((cause: unknown) => {
+      if (leave.signal.aborted) return
+      setPlanned(null)
+      setError(errorCode(cause))
+    })
+    return () => leave.abort()
+  }, [project.id])
 
   const missing = creditLines(doc).filter((line) => !caption.includes(line))
   const whole = credited && missing.length ? [caption.trimEnd(), missing.join('\n')].filter(Boolean).join('\n\n') : caption
@@ -260,9 +283,8 @@ function Schedule({ file, caption, setCaption, back, done }: { file: VideoRender
       )}
       <div className="space-y-3">
         <p id={`${id}-when`} className="text-sm font-semibold">{h('when')}</p>
-        {instagram === null
-          ? <Note title={h('noInstagram')} text={h('noInstagramText')}><Link href="/pengaturan#instagram" className={cx(SECONDARY, TALL)}>{h('connect')}</Link></Note>
-          : <div className="[&_button]:min-h-10 [&_button]:text-sm"><Segmented label={h('when')} value={mode} options={[['auto', h('auto')], ['draft', h('draft')]]} onChange={setMode} /></div>}
+        <div className="[&_button]:min-h-10 [&_button]:text-sm"><Segmented label={h('when')} value={mode} options={[['auto', h('auto')], ['draft', h('draft')]]} onChange={setMode} /></div>
+        {instagram === null && <Note title={h('noInstagram')} text={h('noInstagramText')}><Link href="/pengaturan#instagram" className={cx(SECONDARY, TALL)}>{h('connect')}</Link></Note>}
         {mode === 'auto' ? (
           <>
             <div className="grid grid-cols-2 gap-2">
@@ -281,10 +303,11 @@ function Schedule({ file, caption, setCaption, back, done }: { file: VideoRender
           </>
         ) : <p className="text-xs text-ink-muted">{h('draftHint')}</p>}
       </div>
+      {planned && <Note tone="warn" icon={CalendarClock} title={h('planned', { when: slotLabel(planned, now, locale) })} text={h(mode === 'auto' ? 'plannedMove' : 'plannedLoosen')} />}
       <p className="text-xs text-ink-muted">{t('finish.rights')}</p>
       {error && <p role="alert" className={ALERT}>{t(`errors.${error}`)}</p>}
       <div className="flex flex-wrap gap-2">
-        <button type="button" disabled={posting || errors.length > 0 || (mode === 'auto' && !at)} className={cx(PRIMARY, TALL, 'flex-1')} onClick={() => void post()}>{posting ? h('saving') : mode === 'auto' ? h('confirm') : h('saveDraft')}</button>
+        <button type="button" disabled={posting || planned === undefined || errors.length > 0 || (mode === 'auto' && !at)} className={cx(PRIMARY, TALL, 'flex-1')} onClick={() => void post()}>{posting ? h('saving') : h(mode === 'auto' ? planned ? 'confirmMove' : 'confirm' : planned ? 'saveLoosen' : 'saveDraft')}</button>
         <button type="button" disabled={posting} className={cx(SECONDARY, TALL)} onClick={back}>{h('back')}</button>
       </div>
     </Columns>

@@ -1,5 +1,5 @@
 import 'server-only'
-import { searchCommonsPhotos, searchCommonsVideos, USER_AGENT, type CommonsPhoto, type CommonsVideo } from '../commons'
+import { CommonsBusy, searchCommonsPhotos, searchCommonsVideos, USER_AGENT, type CommonsPhoto, type CommonsVideo } from '../commons'
 import { describeError } from '../errors'
 import { VideoError } from './error'
 import type { MediaHit } from './options'
@@ -32,7 +32,7 @@ export function providerFile(provider: Provider, url: string): URL | null {
 export const fileUserAgent = (provider: Provider) => provider === 'commons' ? USER_AGENT : undefined
 
 const fromCommons = (kind: Kind, found: CommonsPhoto & Partial<CommonsVideo>): MediaHit => ({
-  key: found.pageUrl, provider: 'commons', kind, title: found.title, thumbUrl: found.thumbUrl, fileUrl: found.imageUrl, pageUrl: found.pageUrl,
+  key: found.pageUrl, provider: 'commons', kind, title: found.title, about: found.about, thumbUrl: found.thumbUrl, fileUrl: found.imageUrl, pageUrl: found.pageUrl,
   author: found.author, license: found.license, width: found.width, height: found.height, durationMs: found.durationMs ?? 0,
 })
 
@@ -103,17 +103,24 @@ const SEARCH: Record<Provider, (query: string, kind: Kind, max: number, signal: 
   pixabay: searchPixabay,
 }
 
-/** Free media for one query, the providers mixed so none crowds out the rest. A provider that fails is left out; `source_failed` when all did. `attempts`: how often a busy Commons is asked. */
+/** Every source was too busy or down: the question may be asked again after `waitMs` (0 when none said how long). */
+export class SearchBusy extends VideoError {
+  constructor(readonly waitMs: number) { super('source_failed') }
+}
+
+/** Free media for one query, the providers mixed so none crowds out the rest. A provider that fails is left out; `SearchBusy` when all did. `attempts`: how often a busy Commons is asked. */
 export async function searchMedia(query: string, kind: Kind, max: number, signal: AbortSignal, attempts?: number): Promise<MediaHit[]> {
   const wanted = query.replace(/\s+/g, ' ').trim().slice(0, 100)
   if (!wanted) return []
   const ready = (Object.keys(SEARCH) as Provider[]).filter((provider) => providerReady[provider]())
+  let waitMs = 0
   const lists = await Promise.all(ready.map((provider) => SEARCH[provider](wanted, kind, max, signal, attempts).catch((error: unknown) => {
     signal.throwIfAborted()
+    if (error instanceof CommonsBusy) waitMs = Math.max(waitMs, error.waitMs)
     console.error(`[video] pencarian ${provider} gagal:`, describeError(error))
     return null
   })))
   const answers = lists.filter((list) => list !== null)
-  if (!answers.length) throw new VideoError('source_failed')
+  if (!answers.length) throw new SearchBusy(waitMs)
   return Array.from({ length: max }, (_, rank) => answers.flatMap((list) => list[rank] ?? [])).flat().slice(0, max)
 }

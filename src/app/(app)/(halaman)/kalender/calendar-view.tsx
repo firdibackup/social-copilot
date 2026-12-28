@@ -190,6 +190,7 @@ async function loadDrafts(userId: string, accountId: string): Promise<DraftCard[
       subtitle: post.subtitle,
       coverUrl: post.coverUrl,
       slideCount: post.slideCount,
+      reel: post.reel,
       instagram: post.instagramEnabled,
       threads: post.threadsEnabled,
     }))
@@ -253,7 +254,8 @@ async function MonthView({
   const locale = await getLocale()
   const weeks = buildMonthGrid(month)
   const range = wibDayRange(weeks[0][0], weeks.at(-1)!.at(-1)!)!
-  const posts = await listPosts(userId, accountId, range)
+  const [posts, drafts] = await Promise.all([listPosts(userId, accountId, range), listPosts(userId, accountId, { status: 'draft' })])
+  const undated = drafts.filter((post) => !post.scheduledAt)
 
   const byDay = postsByDay(posts)
   const openByDay = openSlotsByDay(slots, weeks.flat(), posts, now, locale)
@@ -279,6 +281,8 @@ async function MonthView({
           {t('day.today')}
         </Link>
       </div>
+
+      {undated.length > 0 && <UndatedDrafts posts={undated} />}
 
       <div className="overflow-hidden rounded-xl border border-zinc-200 bg-white">
         <div className="grid grid-cols-7 border-b border-zinc-200 bg-zinc-50 text-center text-xs font-medium text-ink-muted">
@@ -306,6 +310,33 @@ async function MonthView({
           )}
         </div>
       </div>
+    </section>
+  )
+}
+
+const UNDATED_SHOWN = 8
+
+/** Drafts have no day to stand on, so the month shows them in a row of their own above it. */
+export async function UndatedDrafts({ posts }: { posts: Post[] }) {
+  const t = await getTranslations('calendar')
+  const locale = await getLocale()
+  return (
+    <section aria-label={t('list.unscheduled')} className="rounded-xl border border-zinc-200 bg-white p-3">
+      <div className="flex items-center justify-between gap-3">
+        <h3 className="text-sm font-semibold text-ink">{t('list.unscheduled')} <span className="font-normal text-ink-muted tabular-nums">{posts.length}</span></h3>
+        <Link href={listHref('draft')} className="inline-flex min-h-9 items-center text-sm font-medium text-accent-deep underline decoration-accent/30 underline-offset-[3px] hover:decoration-accent-deep">{t('monthView.allDrafts')}</Link>
+      </div>
+      <ul className="mt-1 flex gap-2 overflow-x-auto pb-1">
+        {posts.slice(0, UNDATED_SHOWN).map((post) => (
+          <li key={post.id} className="w-64 shrink-0">
+            <Link href={`/buat?id=${post.id}`} className="flex min-h-14 items-center gap-2 rounded-lg border border-hairline p-2 hover:border-zinc-300 hover:bg-zinc-50">
+              {post.media[0] ? <MediaImage src={post.media[0].url} className="size-10 shrink-0 rounded-md object-cover" /> : <span className="size-10 shrink-0 rounded-md bg-zinc-100" />}
+              <span className="min-w-0 flex-1 line-clamp-2 text-sm leading-snug text-ink">{postLabel(post, locale)}</span>
+              <PlatformMarks post={post} compact />
+            </Link>
+          </li>
+        ))}
+      </ul>
     </section>
   )
 }

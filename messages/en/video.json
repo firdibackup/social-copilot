@@ -38,6 +38,7 @@
     "not_rendered": "Create the video file first.",
     "already_published": "This video is already published. Recreate the file to publish a new version.",
     "post_locked": "This post is being published, so it cannot be changed yet. Try again in a moment.",
+    "post_publishing": "This reel is being sent to Instagram, so its video can't be deleted yet. Try again in a few minutes.",
     "caption_long": "The caption is too long. 2,200 characters at most, shorten it first.",
     "time_invalid": "Pick a time at least 30 minutes from now.",
     "image": "We could not make the picture. Describe what you want, at least 3 letters, then try again.",
@@ -45,7 +46,9 @@
     "no_speech": "No speech was heard in this part. Pick another part, or type it yourself.",
     "license_limits": "The licence of this file asks for more than naming the author (for example, that your video must be shared under the same licence), or limits how it can be used. So we do not use it. Pick another file.",
     "start_late": "The start is past the end of the file. Pick a smaller number.",
-    "no_pictures": "There are not enough fitting photos or videos for this story, so the reel was cancelled. Your credits are back. Pick another story, or try again later.",
+    "article_unreadable": "This story cannot be read from its site. Pick another story.",
+    "no_pictures": "There are too few pictures for this story, so the reel was cancelled. Your credits are back. Pick another story.",
+    "pictures_busy": "The image services are busy, so the reel was cancelled. Your credits are back. Nothing is wrong with the story, try again later.",
     "publish_closed": "Automatic publishing of reels is not open for your account yet. Download the video, then upload it to Instagram yourself.",
     "license_sharealike": "This file has a “share alike” licence: anyone who uses it must share the result under the same licence. That does not suit your video, so we do not use it. Pick another file."
   },
@@ -55,6 +58,8 @@
     "writing": "Writing the script",
     "voice": "Making the voice",
     "visuals": "Finding photos and videos",
+    "visuals_waiting": "The image services are busy, still trying (12 minutes at most)",
+    "rewriting": "Fitting the script to the pictures",
     "assembling": "Putting the video together",
     "fetching": "Fetching the file",
     "converting": "Converting the file",
@@ -83,6 +88,10 @@
     "remove": "Delete",
     "removeTitle": "Delete \"{title}\"?",
     "removeText": "The video and its finished file are deleted. The photos and videos you uploaded stay.",
+    "removeScheduled": "This reel is scheduled for {when} WIB. Deleting the video also cancels the schedule, so the reel won't be posted. The photos and videos you uploaded stay.",
+    "removeKept": "The video and its finished file are deleted from the editor. The reel post stays in the Calendar. The photos and videos you uploaded stay too.",
+    "removePublished": "The video and its finished file are deleted from the editor. The published reel stays on Instagram. The photos and videos you uploaded stay too.",
+    "removeBoth": "Delete and cancel the schedule",
     "changed": "Changed {time}",
     "making": "{step} · {percent}%",
     "failed": "Failed: {reason}",
@@ -200,7 +209,7 @@
     "ai": "AI",
     "source": "Media source",
     "place": "Where the files are",
-    "forVideo": "For video",
+    "allVideos": "From all videos",
     "fromAset": "From Assets",
     "kind": "Kind of media",
     "sending": "Uploading",
@@ -301,7 +310,9 @@
     "instead": "Replace this sentence's voice",
     "sound": {
       "id-ID-GadisNeural": "Female",
-      "id-ID-ArdiNeural": "Male"
+      "id-ID-ArdiNeural": "Male",
+      "en-US-AvaNeural": "Female, English",
+      "en-US-AndrewNeural": "Male, English"
     }
   },
   "inspector": {
@@ -567,6 +578,8 @@
       "strokeWidth": "Outline width",
       "boxColor": "Box colour",
       "boxOpacity": "Box opacity",
+      "boxAuto": "Automatic strength",
+      "boxAutoHint": "Only as dark as the words need to be read.",
       "boxWidth": "Text box width",
       "place": "Position",
       "x": "Horizontal position",
@@ -736,7 +749,7 @@
       "pastDay": "That day has passed. Pick another one.",
       "draftHint": "A draft isn't posted by itself. Open it from the Calendar to publish it.",
       "noInstagram": "Instagram isn't connected",
-      "noInstagramText": "You can save the reel as a draft for now. Connect Instagram to have it posted automatically.",
+      "noInstagramText": "You can still schedule the reel or save it as a draft. Connect Instagram before that time, or it won't be posted.",
       "connect": "Connect Instagram",
       "confirm": "Schedule",
       "saveDraft": "Save draft",
@@ -745,7 +758,12 @@
       "scheduled": "Your reel is scheduled",
       "drafted": "Draft saved",
       "scheduledText": "Goes live {when} WIB on {account}. Change or cancel it in the Calendar.",
-      "draftedText": "The draft is in the Calendar and hasn't been posted."
+      "draftedText": "The draft is in the Calendar and hasn't been posted.",
+      "planned": "Already scheduled for {when} WIB",
+      "plannedMove": "If you continue, that schedule is replaced by the time and caption here.",
+      "plannedLoosen": "Saving it as a draft drops that schedule, so the reel won't be posted by itself.",
+      "confirmMove": "Move the schedule",
+      "saveLoosen": "Save draft and drop the schedule"
     },
     "compact": {
       "back": "Back to the tools",

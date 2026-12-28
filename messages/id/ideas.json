@@ -226,7 +226,7 @@
     }
   },
   "momentBrief": "Momen jualan: {name}, {date}{approximate, select, true { (tanggal perkiraan, bisa bergeser)} other {}}. Kaitkan dengan produk dan pelanggan brand ini. Jangan mengarang diskon, harga, atau syarat promo: tulis [diskon kamu] atau [syarat promo] bila belum ada datanya.",
-  "trendBrief": "Ide ini dari berita {source} ({date}): \"{title}\". Ringkasan: {summary} Pakai hanya fakta dari berita ini, jangan menambah angka atau klaim. Kaitkan dengan usaha dan pelanggan brand ini, tulis ulang dengan kata-kata sendiri, dan sebutkan sumbernya di slide terakhir: \"Sumber: {source}\".",
+  "trendBrief": "Ide ini dari berita {source}: \"{title}\". Ringkasan: {summary} Pakai hanya fakta dari berita ini, jangan menambah angka atau klaim. Kaitkan dengan usaha dan pelanggan brand ini, tulis ulang dengan kata-kata sendiri, dan sebutkan sumbernya di slide terakhir: \"Sumber: {source}\".",
   "filters": {
     "all": "Semua",
     "category": {
@@ -299,7 +299,9 @@
     "voice": "Suara",
     "sound": {
       "Ardi": "Laki-laki",
-      "Gadis": "Perempuan"
+      "Gadis": "Perempuan",
+      "Andrew": "Laki-laki, Inggris",
+      "Ava": "Perempuan, Inggris"
     },
     "music": "Musik",
     "withMusic": "Musik latar",

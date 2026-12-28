@@ -3,7 +3,7 @@
 import { useTranslations } from 'next-intl'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import type { ReactNode } from 'react'
+import { Fragment, type ReactNode } from 'react'
 import { PiQuestion, PiSignOut } from 'react-icons/pi'
 import { signOut } from '@/app/masuk/actions'
 import { InstagramIcon } from './instagram-icon'
@@ -43,11 +43,13 @@ export function Sidebar({ workspace, instagramStatus, threadsStatus, credits, ac
         <p className={SECTION_LABEL}>{t('menu')}</p>
         <ul className="space-y-0.5">
           {NAV_ITEMS.map((item) => (
-            <li key={item.href}>
-              <NavLink item={item} active={isActive(item, pathname)} />
-            </li>
+            <Fragment key={item.href}>
+              <li>
+                <NavLink item={item} active={isActive(item, pathname)} />
+              </li>
+              {item.href === '/boost' && video}
+            </Fragment>
           ))}
-          {video}
         </ul>
       </nav>
 
@@ -97,7 +99,7 @@ export function Sidebar({ workspace, instagramStatus, threadsStatus, credits, ac
   )
 }
 
-/** The Video editor link, last in the menu; the layout renders it only for who may use it. */
+/** The Video editor link, right under Boost FYP, where a Reel starts; the layout renders it only for who may use it. */
 export function VideoSection() {
   return <li><NavLink item={VIDEO_ITEM} active={isActive(VIDEO_ITEM, usePathname())} /></li>
 }

@@ -4,7 +4,7 @@ import { newCredit } from '../defaults'
 import type { TextItem, TextStyle, VideoDoc } from '../doc'
 import { drawFrame } from './draw'
 import { loadDocFonts } from './node/fonts'
-import { boxShown, softBox, switchBox } from './soft'
+import { boxShown, isAutoShade, setAutoShade, softBox, switchBox } from './soft'
 import { clip, doc, text, textStyle, transform } from './test-doc'
 import { setText } from './text'
 
@@ -20,6 +20,8 @@ const credit = (box: TextStyle['box']): TextItem => {
   const made = newCredit(LONG, 0, 2000)
   return { ...made, id: 'credit', text: LONG, width: 0.9, style: { ...made.style, box } }
 }
+/** The lightest grey large bold white letters keep 3:1 on. */
+const READS = 148
 const onWhite = (over: Partial<VideoDoc>) => doc({ clips: [clip('sky', { media: { kind: 'color', color: '#FFFFFF' } })], ...over })
 /** The red channel down the left edge, where there is never a letter or a box. */
 function edge(project: VideoDoc) {
@@ -34,7 +36,7 @@ beforeAll(async () => { await loadDocFonts(onWhite({ texts: [title(softBox()), c
 describe('a soft box', () => {
   it('is a shade across the frame that fades out, not a box', () => {
     const column = edge(onWhite({ texts: [title(softBox())] }))
-    expect(column[Math.round(0.3 * H)]).toBeLessThan(100)
+    expect(column[Math.round(0.3 * H)]).toBeLessThanOrEqual(READS)
     expect(column[Math.round(0.8 * H)]).toBe(255)
     const jumps = column.slice(1).map((value, y) => Math.abs(value - column[y]))
     expect(Math.max(...jumps)).toBeLessThan(6)
@@ -49,7 +51,7 @@ describe('a soft box', () => {
   it('lies behind the subtitles, and goes when they are switched off', () => {
     const words = [{ text: 'halo', startMs: 800, endMs: 1400 }]
     const captions = (on: boolean) => ({ ...doc().captions, on, words, style: { ...textStyle, box: softBox(0.7) } })
-    expect(edge(onWhite({ captions: captions(true) }))[Math.round(0.78 * H)]).toBeLessThan(100)
+    expect(edge(onWhite({ captions: captions(true) }))[Math.round(0.78 * H)]).toBeLessThanOrEqual(READS)
     expect(edge(onWhite({ captions: captions(false) }))[Math.round(0.78 * H)]).toBe(255)
   })
 
@@ -77,7 +79,8 @@ describe('a soft box', () => {
 
   it('leaves no light band on a bright picture between the title and the subtitles', () => {
     const column = edge(onWhite({ texts: [title(softBox())], captions: spoken() }))
-    expect(Math.max(...between(column))).toBeLessThan(125)
+    // Never much lighter than under the letters themselves.
+    expect(Math.max(...between(column))).toBeLessThan(column[Math.round(0.3 * H)] + 17)
     expect(column[Math.round(0.9 * H)]).toBe(255)
     const jumps = column.slice(1).map((value, y) => Math.abs(value - column[y]))
     expect(Math.max(...jumps)).toBeLessThan(6)
@@ -95,6 +98,18 @@ describe('a soft box', () => {
     expect(edge(onWhite({ texts: [title(off)] })).every((value) => value === 255)).toBe(true)
     expect(switchBox(off, true)).toEqual(softBox(0.7))
     expect(switchBox(null, true)).toEqual(softBox(0.7))
+  })
+
+  it('follows the picture only when it is automatic, also at a strength the app itself uses', () => {
+    // Projects from before the mark: the two strengths of the app are automatic, any other one was chosen.
+    expect([0.68, 0.7, 0.5].map((opacity) => isAutoShade(softBox(opacity)))).toEqual([true, true, false])
+    const chosen = setAutoShade(softBox(0.7), false)
+    expect(chosen).toEqual({ ...softBox(0.7), auto: false })
+    expect(isAutoShade(chosen)).toBe(false)
+    expect(isAutoShade(setAutoShade({ ...softBox(0.3), auto: false }, true))).toBe(true)
+    // Off is off, and on again starts automatic.
+    expect(isAutoShade(switchBox({ ...softBox(), auto: true }, false))).toBe(false)
+    expect(isAutoShade(switchBox(switchBox(chosen, false), true))).toBe(true)
   })
 
   it('keeps a hard box the owner chose hard', () => {

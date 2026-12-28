@@ -9,7 +9,7 @@ const slides = [{ label: 'Hook', title: 'WhatsApp mati?', body: '' }, { label: '
 
 const cover = (author: string, license = 'CC BY 4.0'): CommonsCover['photos'][number] => ({
   bytes: Buffer.from(''),
-  photo: { title: 'Foto', author, license, pageUrl: `https://commons.wikimedia.org/wiki/${author}`, thumbUrl: '', imageUrl: '', width: 1000, height: 1000 },
+  photo: { title: 'Foto', about: '', author, license, pageUrl: `https://commons.wikimedia.org/wiki/${author}`, thumbUrl: '', imageUrl: '', width: 1000, height: 1000 },
 })
 
 describe('buildVisualMessages', () => {

@@ -1,6 +1,7 @@
 import 'server-only'
 import sharp from 'sharp'
 import { AiOutputError, quote, readJson, snippetOf } from './ai'
+import { sourceAndDay } from './boost-article'
 import { articleExcerpt, type BoostStory } from './boost-script'
 import { searchCommons, USER_AGENT, type CommonsPhoto } from './commons'
 import { writerCompletion } from './content-ai'
@@ -44,7 +45,7 @@ Aturan:
 
 export function buildVisualMessages(story: BoostStory, slides: readonly ScriptSlide[], newsPhoto: string | null): ChatMessage[] {
   const prompt = [
-    `Judul berita (${story.source}, ${story.date}):\n${quote(story.title)}`,
+    `Judul berita (${sourceAndDay(story)}):\n${quote(story.title)}`,
     `Isi berita:\n${quote(articleExcerpt(story))}`,
     `Skrip carousel:\n${quote(slides.map((slide, index) => `${index + 1}. [${slide.label}] ${slide.title} — ${slide.body}`).join('\n'))}`,
     '',

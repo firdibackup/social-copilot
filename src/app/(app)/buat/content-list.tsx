@@ -37,7 +37,7 @@ interface ContentListProps {
 function meta(post: ContentListItem, statusLabel: string, locale: Locale = 'id'): string {
   const t = createTranslator({ locale, messages: locale === 'en' ? enMessages : idMessages, namespace: 'contentList' })
 
-  const kind = post.slideCount === 1 ? 'Single post' : post.slideCount > 1 ? t('message1', { v0: post.slideCount }) : '0 slide'
+  const kind = post.reel ? 'Reels' : post.slideCount === 1 ? 'Single post' : post.slideCount > 1 ? t('message1', { v0: post.slideCount }) : '0 slide'
   const parts = [post.instagramEnabled ? kind : 'Threads']
   if (post.generation) return post.generation
   if (post.inProgress > 0) parts.push(t('generating'))

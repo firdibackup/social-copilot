@@ -100,7 +100,11 @@ export function CanvasLayer({ safe }: { safe: boolean }) {
       if (next === null) full = true
       return next ? { ...item, transform: next.transform, keyframes: next.keyframes, ...('text' in next && { width: next.width, style: next.style, pinned: next.pinned }) } : item
     }
-    edit((before) => ({ ...before, overlays: before.overlays.map(put), texts: before.texts.map(put) }), now.tag)
+    edit((before) => {
+      // A moved item of a card takes its whole card out of the 9:16 design, as `now.start` already has it.
+      const from = now.mode === 'rotate' ? before : pinnedDoc(before, now.ids)
+      return { ...from, overlays: from.overlays.map(put), texts: from.texts.map(put) }
+    }, now.tag)
     if (full && !now.told) { now.told = true; say(t('maxPoints'), 'bad') }
   }
 

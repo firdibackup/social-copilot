@@ -3,6 +3,7 @@ import type { VideoDoc } from '@/lib/video/doc'
 import { CAPTIONS_ID } from '@/lib/video/engine/boxes'
 import { duplicateMany, removeMany } from '@/lib/video/engine/arrange'
 import { clipSpans, MIN_ITEM_MS, reorderClip, split } from '@/lib/video/engine'
+import { keepFocus } from './next-focus'
 import type { Edit } from './use-project'
 import type { Playhead } from './use-player'
 
@@ -42,6 +43,7 @@ export function itemActions({ selection, latest, playhead, edit, select, full, g
     remove: () => {
       if (!selection.length) return
       const result = removeMany(latest(), selection)
+      keepFocus()
       edit(() => result.doc)
       if (result.attached) gone(result.attached)
     },

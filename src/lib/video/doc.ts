@@ -79,7 +79,8 @@ export interface Clip {
   line?: string
 }
 
-interface Timed { id: string; startMs: number; durationMs: number; transform: Transform; keyframes: Keyframe[]; enter: Anim; exit: Anim }
+/** `card`: a layer of a designed card, laid out for 9:16; `engine/layout.ts` moves a card as one in another shape. */
+interface Timed { id: string; startMs: number; durationMs: number; transform: Transform; keyframes: Keyframe[]; enter: Anim; exit: Anim; card?: true }
 export type Anim = 'none' | 'fade' | 'pop' | 'slideUp' | 'slideDown' | 'slideLeft' | 'slideRight' | 'typewriter' | 'bounce'
 
 export interface Overlay extends Timed { media: Media; width: number; height: number; radius: number; look: Look }
@@ -95,7 +96,8 @@ export interface TextStyle {
   color: string
   stroke: { color: string; width: number } | null
   shadow: boolean
-  box: { color: string; opacity: number; radius: number } | null
+  /** `auto`: a soft shade as strong as the picture behind it needs; false: always `opacity`. Older projects don't say, see `isAutoShade`. */
+  box: { color: string; opacity: number; radius: number; auto?: boolean } | null
   lineHeight: number
   letterSpacing: number
 }
@@ -113,6 +115,8 @@ export interface Captions {
   /** Vertical centre, fraction of the height. */
   y: number
   wordsPerView: number
+  /** At most two lines, evened out so no short word stands alone. Older projects don't have it and keep their lines. */
+  tidy?: true
 }
 
 export interface AudioItem {

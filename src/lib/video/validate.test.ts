@@ -18,6 +18,7 @@ describe('parseVideoDoc', () => {
     })
     full.clips[1].motionSpan = { from: 0.25, to: 1 }
     full.clips[0].look = { ...full.clips[0].look, brightness: -45, blur: 60 }
+    full.texts.push(newText('Dipilih sendiri', 0, 3000, { style: { ...full.texts[0].style, box: { color: '#0b0b12', opacity: 0.7, radius: 0.5, auto: false } } }))
     full.clips[0].line = 'Kalimat yang belum bersuara.'
     expect(through(full)).toEqual(full)
   })

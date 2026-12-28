@@ -15,7 +15,7 @@ import type { VideoErrorCode, VideoMedia } from '@/lib/video/options'
 import { CAPTION_PRESETS, CAPTION_SAMPLE, inLanguage, type CaptionPreset } from '@/lib/video/presets'
 import { ALERT, clock, cx, FIELD, Group, SECONDARY, Switch } from './controls'
 import { useEditor } from './editor-context'
-import { TileButton, useClipAtPlayhead, useDocFonts, useTileSources } from './tiles'
+import { TileButton, useClipAtPlayhead, useDocFonts, useTileBackdrop } from './tiles'
 
 const SIZE = [264, 120] as const
 const LOOP_MS = 1800
@@ -43,7 +43,7 @@ export function CaptionsPanel() {
   const { captions } = doc
   const docs = useMemo(() => CAPTION_PRESETS.map((preset) => sample(preset, locale)), [locale])
   const fonts = useDocFonts(docs)
-  const sources = useTileSources({}, [], fonts)
+  const { sources, clips } = useTileBackdrop(fonts, LOOP_MS)
   const lines = captionLines(doc)
   return (
     <>
@@ -52,7 +52,7 @@ export function CaptionsPanel() {
         <div className="grid grid-cols-2 gap-2">
           {CAPTION_PRESETS.map((preset, index) => (
             <TileButton key={preset.id} size={SIZE} rest={700} loop={LOOP_MS} label={inLanguage(preset.name, locale)} title={inLanguage(preset.hint, locale)} aria-pressed={captions.preset === preset.id}
-              draw={(ctx, ms) => drawFrame(ctx, docs[index], ms, sources)} onClick={() => edit((now) => ({ ...now, captions: { ...now.captions, ...preset.look } }))} />
+              draw={(ctx, ms) => drawFrame(ctx, { ...docs[index], clips }, ms, sources)} onClick={() => edit((now) => ({ ...now, captions: { ...now.captions, ...preset.look } }))} />
           ))}
         </div>
         <button type="button" className={cx(SECONDARY, 'w-full')} onClick={() => select(CAPTIONS_ID)}><Type size={15} aria-hidden="true" />{t('kanvas.captionSettings')}</button>

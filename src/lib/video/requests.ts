@@ -10,6 +10,7 @@ import { schedulePost } from '../posts'
 import { hasStorageRoom } from '../storage-quota'
 import { db } from '../supabase'
 import { text, uuid } from './api'
+import { coverAt } from './cover'
 import { VIDEO_MAX_MS } from './doc'
 import { parseLink } from './download'
 import { VideoError } from './error'
@@ -123,11 +124,12 @@ export async function requestVoice(scope: AccountScope, body: Record<string, unk
 }
 
 export async function requestRender(scope: AccountScope, projectId: string, body: Record<string, unknown>): Promise<string> {
-  const durationMs = docEndMs((await loadVideoProject(scope, projectId)).doc)
+  const { doc } = await loadVideoProject(scope, projectId)
+  const durationMs = docEndMs(doc)
   if (!durationMs) throw new VideoError('empty_doc')
   if (durationMs < MIN_RENDER_MS) throw new VideoError('too_short')
   if (durationMs > VIDEO_MAX_MS) throw new VideoError('over_limit')
-  return enqueueVideoJob(scope, { kind: 'render', projectId, payload: { coverAtMs: whole(body.coverAtMs, 0, durationMs) } })
+  return enqueueVideoJob(scope, { kind: 'render', projectId, payload: { coverAtMs: body.coverAtMs === undefined ? coverAt(doc) : whole(body.coverAtMs, 0, durationMs) } })
 }
 
 /** The last render as a draft post, and at `at` (WIB, from a datetime-local input) on Instagram when one is given. */

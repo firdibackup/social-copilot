@@ -10,7 +10,7 @@ import { inLanguage, TEXT_PRESETS, textFromPreset, type TextPreset } from '@/lib
 import { addText } from './add-text'
 import { cx, Group, PRIMARY } from './controls'
 import { useEditor } from './editor-context'
-import { TileButton, useDocFonts, useTileSources } from './tiles'
+import { TileButton, useDocFonts, useTileBackdrop } from './tiles'
 
 const SIZE = [264, 168] as const
 const LOOP_MS = 2200
@@ -30,7 +30,7 @@ export function TextPanel() {
   const t = useTranslations('video.kanvas')
   const docs = useMemo(() => TEXT_PRESETS.map((preset) => sample(preset, locale)), [locale])
   const fonts = useDocFonts(docs)
-  const sources = useTileSources({}, [], fonts)
+  const { sources, clips } = useTileBackdrop(fonts, LOOP_MS)
   const chosen = doc.texts.find((item) => item.id === selectedId)
   const pick = (preset: TextPreset) => {
     if (!chosen) return addText({ playhead, edit, select, seek, locale }, preset)
@@ -46,7 +46,7 @@ export function TextPanel() {
         <div className="grid grid-cols-2 gap-2">
           {TEXT_PRESETS.map((preset, index) => (
             <TileButton key={preset.id} size={SIZE} rest={REST_MS} loop={LOOP_MS} label={inLanguage(preset.name, locale)} title={inLanguage(preset.hint, locale)}
-              draw={(ctx, ms) => drawFrame(ctx, docs[index], ms, sources)} onClick={() => pick(preset)} />
+              draw={(ctx, ms) => drawFrame(ctx, { ...docs[index], clips }, ms, sources)} onClick={() => pick(preset)} />
           ))}
         </div>
       </Group>

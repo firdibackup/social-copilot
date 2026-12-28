@@ -155,6 +155,7 @@ export function EditorWorkspace({ initial }: { initial: EditorInitial }) {
           slides={slides}
           edits={edits}
           versions={data.versions ?? {}}
+          reel={Boolean(data.reel)}
           idea={idea}
           account={{ username: instagram?.username ?? null, avatarUrl: kit.logoUrl }}
           defaultDensity={density}

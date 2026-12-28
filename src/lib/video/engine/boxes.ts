@@ -77,8 +77,8 @@ export function itemBoxes(ctx: CanvasRenderingContext2D, doc: VideoDoc, atMs: nu
   const boxes: Box[] = []
   const active = activeClips(clipSpans(doc), atMs)
   if (active) boxes.push({ id: active.current.clip.id, kind: 'clip', cx: W / 2, cy: H / 2, x: W / 2, y: H / 2, width: W, height: H, rotation: 0, scale: 1 })
-  for (const item of doc.overlays) if (isVisible(item, atMs)) boxes.push(overlayBox(item, atMs, W, H))
   const texts = layered(ctx, doc, fonts)
+  for (const item of texts.overlays) if (isVisible(item, atMs)) boxes.push(overlayBox(item, atMs, W, H))
   const add = (list: readonly TextItem[]) => {
     for (const item of list) if (isVisible(item, atMs) && item.text.trim()) boxes.push(textBox(ctx, item, atMs, fonts, W, H))
   }

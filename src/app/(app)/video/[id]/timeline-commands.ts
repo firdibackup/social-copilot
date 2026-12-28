@@ -3,6 +3,7 @@
 import { useTranslations } from 'next-intl'
 import { newId } from '@/lib/video/defaults'
 import { CAPTIONS_ID } from '@/lib/video/engine/boxes'
+import { keepFocus } from './next-focus'
 import { duplicateMany, frameAtOrAfter, nudge, removeMany, splitAt, trimAt } from '@/lib/video/engine/arrange'
 import { TEXT_PRESETS } from '@/lib/video/presets'
 import { addText } from './add-text'
@@ -47,6 +48,7 @@ export function useCommands() {
       const now = latest()
       const result = removeMany(now, selection)
       if (result.doc === now) return
+      keepFocus()
       edit(() => result.doc)
       select(null)
       say(result.attached ? t('deletedWith', { count: result.attached }) : t(result.removed ? 'deleted' : 'captionsKept'))

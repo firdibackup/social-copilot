@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { newAudio, newClip, newCredit, newText, emptyDoc } from '@/lib/video/defaults'
+import { newAudio, newClip, newText, emptyDoc } from '@/lib/video/defaults'
 import type { Clip, VideoDoc } from '@/lib/video/doc'
-import { coverAt, scenes } from './scenes'
+import { scenes, textsOf } from './scenes'
 
 const clip = (id: string, extra: Partial<Clip> = {}): Clip => ({ ...newClip({ kind: 'color', color: '#000000' }), id, durationMs: 3000, transition: { kind: 'none', durationMs: 0 }, ...extra })
 const voice = (id: string, clipId: string | null, startMs: number, durationMs: number): VideoDoc['audio'][number] => ({
@@ -26,12 +26,21 @@ describe('scenes', () => {
   })
 })
 
-describe('coverAt', () => {
-  const doc: VideoDoc = { ...emptyDoc(), clips: [clip('a', { credit: 'Foto: Sari' })] }
-  it('shows the first headline, not the credit', () => {
-    expect(coverAt({ ...doc, texts: [newText('Kedua', 4000, 2000), newCredit('Foto: Sari', 0, 3000), newText('Pertama', 200, 3000)] })).toBeCloseTo(1200, -2)
+describe('textsOf', () => {
+  it('gives a title to the scene that comes in with it, not to the one still going out', () => {
+    // The first clip runs 300 ms into the second, which is when the second scene's title appears.
+    const doc: VideoDoc = {
+      ...emptyDoc(), clips: [clip('a'), clip('b', { transition: { kind: 'fade', durationMs: 300 } })],
+      texts: [newText('kecil', 0, 2700, { style: { ...newText('', 0).style, size: 0.05 } }), newText('Judul satu', 0, 2700), newText('Judul dua', 2700, 3000)],
+    }
+    const rows = scenes(doc)
+    expect(rows[0].endMs).toBeGreaterThan(rows[1].startMs)
+    expect(rows.map((row) => textsOf(doc, rows, row).map((item) => item.text))).toEqual([['Judul satu'], ['Judul dua']])
   })
-  it('stays at the start without a headline', () => {
-    expect(coverAt({ ...doc, texts: [newCredit('Foto: Sari', 0, 3000)] })).toBe(0)
+  it('gives all the lines of a card, without an arrow that says nothing on its own', () => {
+    const line = (text: string, startMs: number) => newText(text, startMs, 6000 - startMs, { card: true })
+    const doc: VideoDoc = { ...emptyDoc(), clips: [clip('a'), clip('b')], texts: [newText('Judul', 0, 2700), line('Harga solar', 3000), line('Rp16.750', 3400), line('↑', 3500), line('dari Rp6.800', 4200)] }
+    const rows = scenes(doc)
+    expect(rows.map((row) => textsOf(doc, rows, row).map((item) => item.text))).toEqual([['Judul'], ['Harga solar', 'Rp16.750', 'dari Rp6.800']])
   })
 })

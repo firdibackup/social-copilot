@@ -8,6 +8,7 @@ import { drawCaptions } from './captions'
 import { motionSpanOf } from './edit'
 import { layered } from './layout'
 import { hasLook, lookFilter, paintLook, supportsFilter } from './look'
+import { measureClips, type PaintPicture } from './measure'
 import { drawScrim } from './scrim'
 import { isSoft } from './soft'
 import { resolveSources, type DrawSources, type Picture, type Sources } from './sources'
@@ -312,6 +313,22 @@ function drawText(ctx: CanvasRenderingContext2D, item: TextItem, atMs: number, s
   ctx.restore()
 }
 
+/** One clip and what lies on it, without words: the picture the shade behind them is measured on. */
+const paintPicture: PaintPicture = (ctx, doc, span, atMs, sources) => {
+  const W = ctx.canvas.width
+  const H = ctx.canvas.height
+  drawClip(ctx, doc, span, atMs, sources, W, H)
+  for (const overlay of layered(ctx, doc, sources).overlays) if (isVisible(overlay, atMs)) drawOverlay(ctx, overlay, atMs, sources, W, H)
+}
+
+/**
+ * Measures, ahead of the frames that need it, the picture behind words with a soft shade: every clip whose pictures
+ * have arrived, or only the one at `index`. A frame drawn without this measures what it needs itself.
+ */
+export function prepareShades(ctx: CanvasRenderingContext2D, doc: VideoDoc, given: DrawSources, index?: number): void {
+  measureClips(doc, resolveSources(ctx, given), paintPicture, index)
+}
+
 export function drawFrame(ctx: CanvasRenderingContext2D, doc: VideoDoc, atMs: number, given: DrawSources): void {
   const sources = resolveSources(ctx, given)
   const W = ctx.canvas.width
@@ -336,9 +353,9 @@ export function drawFrame(ctx: CanvasRenderingContext2D, doc: VideoDoc, atMs: nu
     drawClip(ctx, doc, active.current, atMs, sources, W, H)
   }
 
-  for (const overlay of doc.overlays) if (isVisible(overlay, atMs)) drawOverlay(ctx, overlay, atMs, sources, W, H)
   const texts = layered(ctx, doc, sources)
-  drawScrim(ctx, doc, texts, atMs, sources, W, H)
+  for (const overlay of texts.overlays) if (isVisible(overlay, atMs)) drawOverlay(ctx, overlay, atMs, sources, W, H)
+  drawScrim(ctx, doc, texts, atMs, sources, W, H, paintPicture)
   for (const item of texts.under) if (isVisible(item, atMs)) drawText(ctx, item, atMs, sources, W, H)
   drawCaptions(ctx, doc.captions, atMs, sources, W, H)
   // Over everything, so nothing ever hides who made a picture.

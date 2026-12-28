@@ -22,7 +22,12 @@ export function StatusNote({ post, reel }: { post: Post; reel: { projectId: stri
   return (
     <>
       <PostNote post={post} />
-      {reel && <p className="text-sm text-ink-muted">{t('reel')} {reel.projectId && <Link href={`/video/${reel.projectId}`} className={LINK}>{t('openVideo')}</Link>}</p>}
+      {reel && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <p className="min-w-52 flex-1 text-sm text-ink-muted">{t('reel')}</p>
+          {reel.projectId && <Link href={`/video/${reel.projectId}`} className="inline-flex min-h-10 items-center rounded-lg bg-accent px-3 text-sm font-semibold text-white hover:bg-accent-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">{t('openVideo')}</Link>}
+        </div>
+      )}
       {/* A post for Threads only shows Threads on the post itself. */}
       {post.instagramEnabled && post.threads?.enabled && <ThreadsNote post={post} threads={post.threads} />}
       {post.instagramEnabled && post.story?.enabled && <StoryNote post={post} story={post.story} />}

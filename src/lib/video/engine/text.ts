@@ -5,7 +5,7 @@
 import { googleFontOf } from '../../google-fonts'
 import { textUnit, type TextStyle } from '../doc'
 import { EMOJI_FAMILY, graphemes, isRightToLeft, joinsLetters, pictureRuns, scriptNeeds, withFallbacks, type Run } from './scripts'
-import { boxShown, isSoft } from './soft'
+import { boxShown, isSoft, keepsOneLine } from './soft'
 import type { Sources } from './sources'
 
 export const FALLBACK_FONT = 'Plus Jakarta Sans'
@@ -146,7 +146,7 @@ export interface TextBlock {
   lineHeightPx: number
 }
 
-/** How a credit on the picture begins, in either language. One on a soft shade stays on one line. */
+/** How a credit on the picture begins, in either language. See `keepsOneLine`. */
 export const CREDIT_LINE = /^(Ilustrasi\b|Illustration\b|AI illustration\b|Foto: |Video: |Photo: )/
 /** The letters of a long credit get this small before the maker's name is cut, and no smaller than the second. */
 const CREDIT_SNUG = 0.92
@@ -179,7 +179,7 @@ export function setText(ctx: CanvasRenderingContext2D, item: { text: string; wid
   const maxWidth = item.width * W
   let { text } = item
   let size = full
-  if (isSoft(style.box) && CREDIT_LINE.test(text) && !text.includes('\n')) {
+  if (keepsOneLine(style) && CREDIT_LINE.test(text) && !text.includes('\n')) {
     ctx.save()
     const line = oneLine((candidate, scale) => {
       const face = faceOf(style, full * scale, fonts, candidate)

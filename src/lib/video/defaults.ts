@@ -2,7 +2,6 @@ import {
   textUnit, VIDEO_DOC_VERSION, VIDEO_SIZES,
   type AudioItem, type Captions, type Clip, type Look, type Media, type Overlay, type TextItem, type TextStyle, type VideoDoc, type VideoRatio,
 } from './doc'
-import { softBox } from './engine/soft'
 
 /** What a new item starts as, for the editor and for a reel made by AI. */
 
@@ -11,15 +10,22 @@ export const PLAIN_LOOK: Look = { filter: 'none', brightness: 0, contrast: 0, sa
 export const PHOTO_MS = 3000
 export const TRANSITION_MS = 400
 
+/**
+ * Bold white letters with a firm black outline and a soft shadow that follows them: they read on any picture, so the
+ * picture keeps its full light. A shade or a box behind words is the owner's choice in the editor.
+ */
 export const TEXT_STYLE: TextStyle = {
   font: 'Inter', size: 0.075, weight: 800, italic: false, uppercase: false, align: 'center', color: '#ffffff',
-  stroke: null, shadow: true, box: null, lineHeight: 1.15, letterSpacing: 0,
+  stroke: { color: '#000000', width: 0.007 }, shadow: true, box: null, lineHeight: 1.15, letterSpacing: 0,
 }
+
+/** For a credit or a source line: a thinner outline, so small letters stay open. */
+export const SMALL_STYLE: TextStyle = { ...TEXT_STYLE, weight: 600, stroke: { color: '#000000', width: 0.003 } }
 
 /** Above the band Instagram covers with its caption and buttons (the lowest 35%). */
 export const CAPTIONS: Captions = {
-  on: true, words: [], preset: 'karaoke', highlight: '#ffd43b', y: 0.6, wordsPerView: 4,
-  style: { ...TEXT_STYLE, size: 0.07, stroke: { color: '#000000', width: 0.006 } },
+  on: true, words: [], preset: 'karaoke', highlight: '#ffd43b', y: 0.6, wordsPerView: 4, tidy: true,
+  style: { ...TEXT_STYLE, size: 0.07 },
 }
 
 export const newId = () => crypto.randomUUID()
@@ -60,7 +66,7 @@ const CREDIT_WIDTH = 0.9
 /** Who made a photo or film, small in the corner Instagram leaves free. The licence asks for it, so it must stay readable. */
 export const newCredit = (credit: string, startMs: number, durationMs: number): TextItem => newText(shortCredit(credit), startMs, durationMs, {
   transform: { x: 0.5, y: CREDIT_Y, scale: 1, rotation: 0, opacity: 1 }, enter: 'none', width: CREDIT_WIDTH,
-  style: { ...TEXT_STYLE, size: 0.032, weight: 600, shadow: false, box: softBox(), lineHeight: 1.35 },
+  style: { ...SMALL_STYLE, size: 0.032, lineHeight: 1.35 },
 })
 
 export const newOverlay = (media: Media, startMs: number, durationMs = PHOTO_MS, extra: Partial<Overlay> = {}): Overlay => ({

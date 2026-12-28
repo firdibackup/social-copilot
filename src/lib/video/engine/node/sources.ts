@@ -4,11 +4,13 @@
  */
 import { spawn, type ChildProcessByStdio } from 'node:child_process'
 import type { Readable } from 'node:stream'
-import { createCanvas, ImageData, loadImage } from '@napi-rs/canvas'
-import { VIDEO_FPS, type VideoDoc } from '../../doc'
+import { createCanvas, ImageData, loadImage, type Canvas } from '@napi-rs/canvas'
+import { VIDEO_FPS, type Media, type VideoDoc } from '../../doc'
 import type { RenderFile } from '../../render'
+import { prepareShades } from '../draw'
+import { STILL_SIDE, stillNeeds } from '../measure'
 import { scratchPool, type DrawSources, type Picture } from '../sources'
-import { clipSpans, projectDurationMs, videoNeeds, type VideoNeed } from '../time'
+import { activeClips, clipSpans, isVisible, projectDurationMs, videoNeeds, type VideoNeed } from '../time'
 import { ffmpegPath, input, MediaError, probe, type Probe, type RunOptions, matrixOf, queueArgs } from './media'
 
 export const serverScratchPool = () =>
@@ -112,6 +114,12 @@ function boxes(doc: VideoDoc, W: number, H: number): Map<string, Box> {
   return map
 }
 
+const openImage = (assetId: string, path: string) =>
+  loadImage(path).catch(() => { throw new MediaError('bad_media', `picture ${assetId}`) })
+
+/** Stills of one file further apart than this are sought one by one. */
+const STILL_GAP_MS = 3000
+
 const even = (value: number) => Math.max(2, Math.round(value / 2) * 2)
 
 /**
@@ -120,14 +128,15 @@ const even = (value: number) => Math.max(2, Math.round(value / 2) * 2)
  */
 export async function serverSources(doc: VideoDoc, files: Readonly<Record<string, RenderFile>>, size: { width: number; height: number }, options: RunOptions = {}) {
   const pool = serverScratchPool()
-  const images = new Map<string, Picture>()
+  // Only the pictures on screen are held: one takes 4 bytes a pixel, so a video of sixty photos would need 500 MB.
+  const images = new Map<string, { image: CanvasImageSource | null; width: number; height: number }>()
   const probes = new Map<string, Probe>()
   for (const { media } of [...doc.clips, ...doc.overlays]) {
     if (media.kind === 'color' || !files[media.assetId]) continue
     const { path } = files[media.assetId]
     if (media.kind === 'image' && !images.has(media.assetId)) {
-      const image = await loadImage(path).catch(() => { throw new MediaError('bad_media', `picture ${media.assetId}`) })
-      images.set(media.assetId, { image: image as unknown as CanvasImageSource, width: image.width, height: image.height })
+      const { width, height } = await openImage(media.assetId, path)
+      images.set(media.assetId, { image: null, width, height })
     }
     if (media.kind === 'video' && !probes.has(media.assetId)) {
       const info = await probe(path, options)
@@ -135,14 +144,23 @@ export async function serverSources(doc: VideoDoc, files: Readonly<Record<string
       probes.set(media.assetId, info)
     }
   }
+  /** Loads the pictures among `shown` and lets go of the others. */
+  const hold = async (shown: readonly Media[]) => {
+    const wanted = new Set(shown.flatMap((media) => (media.kind === 'image' ? [media.assetId] : [])))
+    for (const [id, found] of images) {
+      if (!wanted.has(id)) found.image = null
+      else found.image ??= (await openImage(id, files[id].path)) as unknown as CanvasImageSource
+    }
+  }
   const areas = boxes(doc, size.width, size.height)
   const queue = probes.size ? await queueArgs(options.ffmpeg ?? ffmpegPath()) : []
   const readers = new Map<string, { reader: FrameReader; endMs: number }>()
   const current = new Map<string, Picture>()
+  const spans = clipSpans(doc)
   const lastEnd = projectDurationMs(doc)
   const itemEnd = new Map<string, number>([
     // The last clip stays up while a text or voice runs past it.
-    ...clipSpans(doc).map((span, i, all): [string, number] => [span.clip.id, i === all.length - 1 ? lastEnd : span.endMs]),
+    ...spans.map((span, i, all): [string, number] => [span.clip.id, i === all.length - 1 ? lastEnd : span.endMs]),
     ...doc.overlays.map((item): [string, number] => [item.id, item.startMs + item.durationMs]),
   ])
 
@@ -163,19 +181,66 @@ export async function serverSources(doc: VideoDoc, files: Readonly<Record<string
     })
   }
 
+  // The frames of videos the shade behind words is measured on, read once and kept small. Frames close together come
+  // from one FFmpeg: reading on a few seconds costs less than starting it again for each.
+  const stills = new Map<string, Picture>()
+  let run: { assetId: string; fromMs: number; atMs: number; reader: FrameReader } | undefined
+  for (const { assetId, sourceMs } of stillNeeds(doc).sort((a, b) => a.assetId.localeCompare(b.assetId) || a.sourceMs - b.sourceMs)) {
+    const info = probes.get(assetId)
+    if (!info) continue
+    const atMs = Math.max(0, Math.min(sourceMs, info.durationMs - 100))
+    if (run?.assetId !== assetId || atMs - run.atMs > STILL_GAP_MS) {
+      run?.reader.close()
+      const scale = Math.min(1, STILL_SIDE / Math.max(info.width, info.height))
+      const reader = new FrameReader(files[assetId].path, {
+        ffmpeg: options.ffmpeg,
+        queue,
+        trimStartMs: atMs,
+        speed: 1,
+        width: even(info.width * scale),
+        height: even(info.height * scale),
+        matrix: matrixOf(info),
+      })
+      run = { assetId, fromMs: atMs, atMs, reader }
+    }
+    run.atMs = atMs
+    // A frame that can't be read leaves the shade over that clip at the strength its box says.
+    await run.reader.at(Math.round(((atMs - run.fromMs) * VIDEO_FPS) / 1000)).then((picture) => {
+      // The reader draws its next frame on the same canvas, so each still is a copy.
+      const copy = createCanvas(picture.width, picture.height)
+      copy.getContext('2d').drawImage(picture.image as unknown as Canvas, 0, 0)
+      stills.set(`${assetId}@${sourceMs}`, { image: copy as unknown as CanvasImageSource, width: picture.width, height: picture.height })
+    }, () => {})
+  }
+  run?.reader.close()
+
   const sources: DrawSources = {
     picture(assetId, sourceMs) {
       const found = sourceMs === null ? images.get(assetId) : current.get(`${assetId}@${sourceMs}`)
       return found ? { source: found.image, width: found.width, height: found.height } : null
     },
+    still(assetId, sourceMs) {
+      const found = stills.get(`${assetId}@${sourceMs}`)
+      return found ? { source: found.image, width: found.width, height: found.height } : null
+    },
     scratch: pool.get,
+  }
+
+  // The shade behind words asks about clips before and after the one on screen, so each is measured now, while its pictures are held.
+  const ctx = createCanvas(1, 1).getContext('2d') as unknown as CanvasRenderingContext2D
+  for (const span of spans) {
+    options.signal?.throwIfAborted()
+    await hold([span.clip.media, ...doc.overlays.filter((item) => item.startMs < span.endMs && item.startMs + item.durationMs > span.startMs).map((item) => item.media)])
+    prepareShades(ctx, doc, sources, span.index)
   }
 
   return {
     sources,
-    /** Reads the video frames `drawFrame` needs at `atMs`. Times must not go back. */
+    /** Reads the pictures and video frames `drawFrame` needs at `atMs`. Times must not go back. */
     async advance(atMs: number): Promise<void> {
       current.clear()
+      const clips = activeClips(spans, atMs)
+      await hold([clips?.previous, clips?.current].flatMap((span) => span?.clip.media ?? []).concat(doc.overlays.filter((item) => isVisible(item, atMs)).map((item) => item.media)))
       for (const [id, entry] of readers) {
         if (atMs >= entry.endMs) {
           entry.reader.close()
@@ -195,6 +260,7 @@ export async function serverSources(doc: VideoDoc, files: Readonly<Record<string
     close(): void {
       for (const entry of readers.values()) entry.reader.close()
       readers.clear()
+      images.clear()
       pool.clear()
     },
   }

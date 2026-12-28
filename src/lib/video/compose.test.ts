@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { creditLines, evenWords, followMusic, insertClip, insertMusic, insertOverlay, insertVoice, placeTranscript, playedPart, replaceFile, replaceVoice, rewriteLine, captionLines } from './compose'
+import { creditLines, evenWords, followMusic, insertClip, insertMusic, insertOverlay, insertVoice, placeTranscript, playedPart, replaceFile, replaceVoice, rewriteLine, stockCredit, captionLines } from './compose'
 import { emptyDoc, newAudio, newClip, newText, shortCredit, textHeight } from './defaults'
 import { showClipAt } from './engine/arrange'
 import { redo, startHistory, step, undo } from './history'
@@ -72,6 +72,17 @@ describe('adding files', () => {
     expect(next.clips.map((clip) => clip.credit)).toEqual(['Ilustrasi AI', 'Foto: Ani / CC BY 4.0'])
     expect(next.texts.map(({ text, startMs, durationMs }) => [text, startMs, durationMs])).toEqual([['Ilustrasi AI', 0, 3000], ['Judul', 0, 6000], ['Foto: Ani / CC BY 4.0', 3000, 3000]])
     expect(replaceFile(doc, 'a', file(), 'Ilustrasi AI').texts.map(({ text, startMs }) => [text, startMs])).toEqual([['Ilustrasi AI', 3000], ['Judul', 0]])
+  })
+
+  it('keeps saying that a stock photo is an illustration', () => {
+    const doc = (...credits: string[]): VideoDoc => ({ ...emptyDoc(), clips: credits.map((credit) => newClip({ kind: 'color', color: '#111111' }, 3000, { credit })) })
+    const stock = file({ origin: 'pexels', credit: 'Foto: Ani / Pexels License' })
+    const credit = (of: VideoDoc, from = stock) => stockCredit(of, from, 'Ilustrasi.').credit
+    expect(credit(doc('Ilustrasi AI', 'Foto: Budi / CC BY 4.0'))).toBe('Ilustrasi. Foto: Ani / Pexels License')
+    expect(credit(doc('Illustration. Photo: Budi / CC BY 4.0'))).toBe('Illustration. Photo: Ani / Pexels License')
+    expect(credit(doc('Ilustrasi. Foto: A / B', 'Ilustrasi, bukan foto kejadian. Foto: A / B'))).toBe('Ilustrasi, bukan foto kejadian. Foto: Ani / Pexels License')
+    expect(credit(doc(), { ...stock, credit: 'Ilustrasi. Foto: Ani / Pexels License' })).toBe('Ilustrasi. Foto: Ani / Pexels License')
+    expect(credit(doc(), file({ origin: 'upload', credit: 'Foto: Ani' }))).toBe('Foto: Ani')
   })
 })
 

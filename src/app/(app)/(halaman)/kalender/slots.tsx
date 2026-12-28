@@ -36,6 +36,7 @@ export interface DraftCard {
   subtitle: string
   coverUrl: string | null
   slideCount: number
+  reel: boolean
   instagram: boolean
   threads: boolean
 }
@@ -178,7 +179,7 @@ export function SlotPicker({ drafts }: { drafts: DraftCard[] }) {
                     )}
                     <span className="mt-2 flex items-center gap-1.5 text-xs text-ink-muted">
                       <PiStack size={12} aria-hidden="true" />
-                      {picking === draft.id ? t('scheduling') : t('slides', { count: draft.slideCount, time: slot?.time ?? '' })}
+                      {picking === draft.id ? t('scheduling') : draft.reel ? `Reels · ${slot?.time ?? ''}` : t('slides', { count: draft.slideCount, time: slot?.time ?? '' })}
                       <PlatformBadge instagram={draft.instagram} threads={draft.threads} />
                     </span>
                   </span>

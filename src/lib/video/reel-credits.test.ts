@@ -19,13 +19,14 @@ vi.mock('../supabase', () => ({
 }))
 vi.mock('../billing-catalog', async () => ({ getBillingCatalog: async () => ({ version: 1, catalog: (await import('../billing-catalog-options')).DEFAULT_CATALOG }) }))
 vi.mock('../billing', () => ({ creditsUsed: async () => 0, getCurrentPeriod: async () => ({ start: new Date(0), end: new Date(9e12), activeUntil: new Date(9e12) }) }))
-vi.mock('../brand', () => ({ getBrandContext: vi.fn(), getAccountBrandContext: async () => null }))
+vi.mock('../brand', () => ({ getBrandContext: vi.fn(), getAccountBrandContext: async () => null, getBrandVisual: async () => null }))
 vi.mock('../app-settings', () => ({ getAppSettings: async () => ({}), getPlan: async () => ({ credits: 1000 }), writerModel: () => 'uji', textModel: async () => 'uji' }))
-vi.mock('../boost-job', () => ({ loadBoostSource: async () => ({ story: { url: 'https://uji.test', article: 'isi' }, photo: null }) }))
+const article = vi.hoisted(() => ({ text: 'isi' }))
+vi.mock('../boost-job', () => ({ loadBoostSource: async () => ({ story: { url: 'https://uji.test', article: article.text }, photo: null }) }))
 vi.mock('./jobs', () => ({ updateVideoJob: vi.fn() }))
 vi.mock('./reel-script', () => ({ writeReelScript: vi.fn() }))
 vi.mock('./voice', () => ({ speak: vi.fn() }))
-vi.mock('./reel-visuals', () => ({ showWhole: (doc: unknown) => doc, findReelVisuals: vi.fn() }))
+vi.mock('./reel-visuals', () => ({ findReelVisuals: vi.fn() }))
 vi.mock('./reel-doc', () => ({ buildReelDoc: () => emptyDoc(), sceneSpans: () => [] }))
 vi.mock('./music', () => ({ reelMusic: async () => null }))
 
@@ -46,6 +47,13 @@ describe('the credits of a Reels', () => {
   it('are spent once, after it is stored', async () => {
     await make()
     expect(names()).toEqual(['reserve_ai_credits', 'finish_video_reel', 'settle_ai_credits:tahan-1:true'])
+  })
+
+  it('are not even held when the article cannot be read, and nothing is written, spoken or drawn', async () => {
+    article.text = ' '
+    await expect(make().finally(() => { article.text = 'isi' })).rejects.toMatchObject({ code: 'article_unreadable' })
+    expect(names()).toEqual([])
+    for (const step of [writeReelScript, speak, findReelVisuals]) expect(step).not.toHaveBeenCalled()
   })
 
   it.each([

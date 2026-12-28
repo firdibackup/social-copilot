@@ -33,7 +33,7 @@ export function ReplacePicture({ clip }: { clip: Clip }) {
       {open && (
         <>
           <p className="text-xs leading-relaxed text-ink-muted">{t('kanvas.replace.hint')}</p>
-          <Chips label={t('media.place')} value={place} options={[['mine', t('media.forVideo')], ['aset', t('media.fromAset')]]} onChange={setPlace} />
+          <Chips label={t('media.place')} value={place} options={[['mine', t('media.allVideos')], ['aset', t('media.fromAset')]]} onChange={setPlace} />
           {library.error && <p role="alert" className="text-xs text-red-800">{t(`errors.${library.error}`)}</p>}
           {!files && !library.error && <p role="status" className="text-xs text-ink-muted">{t('kanvas.replace.loading')}</p>}
           {files?.length === 0 && <p className="text-xs text-ink-muted">{t('kanvas.replace.empty')}</p>}

@@ -4,16 +4,17 @@ import { describeError } from '../errors'
 import type { PostStatus } from '../post-status'
 import { db, unwrap } from '../supabase'
 import type { VideoDoc } from './doc'
+import { isCurrent } from './doc-key'
 import { answered, VideoError } from './error'
 import { projectJobs } from './jobs'
 import { videoMediaByIds } from './media'
-import type { ReelScene, VideoProjectDetail, VideoProjectSummary, VideoRender } from './options'
+import type { ProjectPost, ReelScene, VideoProjectDetail, VideoProjectSummary, VideoRender } from './options'
 import { removeVideoFiles, signVideoPaths } from './storage'
 import { docAssetIds, docDurationMs } from './timeline'
 import { parseVideoDoc } from './validate'
 
 /** What a render leaves on its project. */
-export interface StoredRender { path: string; coverPath: string; durationMs: number; width: number; height: number; bytes: number; revision: number }
+export interface StoredRender { path: string; coverPath: string; durationMs: number; width: number; height: number; bytes: number; revision: number; docKey?: string }
 export interface ProjectSource { trendId: string; title: string; url: string; source: string }
 
 interface ProjectRow {
@@ -34,12 +35,20 @@ export const cleanTitle = (title: string) => title.replace(/\s+/g, ' ').trim().s
 
 const owned = ({ userId, accountId }: AccountScope) => db().from('video_projects').select(COLUMNS).eq('user_id', userId).eq('account_id', accountId)
 
-/** The newest post of each project. */
-async function projectPosts(userId: string, ids: readonly string[]): Promise<Map<string, NonNullable<VideoProjectSummary['post']>>> {
+/** The post of each project: one that still goes out, else the newest. */
+async function projectPosts(userId: string, ids: readonly string[]): Promise<Map<string, ProjectPost>> {
   if (!ids.length) return new Map()
   const rows = unwrap(await db().from('post_videos').select('project_id, posts!inner(id, status, scheduled_at)').eq('user_id', userId).in('project_id', [...ids])
     .order('created_at', { ascending: true })) as unknown as { project_id: string; posts: { id: string; status: PostStatus; scheduled_at: string | null } }[]
-  return new Map(rows.map(({ project_id, posts }) => [project_id, { id: posts.id, status: posts.status, scheduledAt: posts.scheduled_at }]))
+  const waits = ({ posts }: (typeof rows)[number]) => posts.status === 'scheduled' || posts.status === 'publishing'
+  return new Map(rows.toSorted((a, b) => Number(waits(a)) - Number(waits(b)))
+    .map(({ project_id, posts }) => [project_id, { id: posts.id, status: posts.status, scheduledAt: posts.scheduled_at }]))
+}
+
+/** Also of a project whose document can't be read: that one can still be on the schedule. */
+export async function getProjectPost(scope: AccountScope, id: string): Promise<ProjectPost | null> {
+  await projectRow(scope, id)
+  return (await projectPosts(scope.userId, [id])).get(id) ?? null
 }
 
 /** The cover of the last render, else the picture of the first clip. */
@@ -61,7 +70,7 @@ export async function listVideoProjects(scope: AccountScope): Promise<VideoProje
     // Newest first; a job that finished has nothing left to say in the list.
     job: jobs.filter((job) => job.projectId === row.id && job.status !== 'ready' && job.status !== 'cancelled')
       .toSorted((a, b) => b.createdAt.localeCompare(a.createdAt))[0] ?? null,
-    file: !row.render ? 'none' as const : row.render.revision === row.revision ? 'ready' as const : 'stale' as const,
+    file: !row.render ? 'none' as const : docs[index] && isCurrent(row.render, { revision: row.revision, doc: docs[index] }) ? 'ready' as const : 'stale' as const,
     post: posts.get(row.id) ?? null,
   }))
 }
@@ -131,12 +140,12 @@ export async function copyVideoProject(scope: AccountScope, id: string, title: s
   return createVideoProject(scope, { title, doc, source, script, caption })
 }
 
-/** The project and its render. Its other files stay: the owner's uploads in the library, the rest until the sweep. */
-export async function deleteVideoProject(scope: AccountScope, id: string): Promise<void> {
-  const { render } = await projectRow(scope, id)
-  // The sweep takes a file that a post still has to publish, once that post is gone.
-  const posts = render ? unwrap(await db().from('post_videos').select('post_id').eq('storage_path', render.path).limit(1)) as unknown[] : []
-  unwrap(await db().from('video_projects').delete().eq('id', id).eq('user_id', scope.userId).eq('account_id', scope.accountId).select('id'))
-  await removeVideoFiles([posts.length ? null : render?.path, render?.coverPath])
+/**
+ * The project and its render, and its place on the Instagram schedule; refused while its Reels is being sent. Its other
+ * files stay: the owner's uploads in the library, the rest until the sweep.
+ */
+export async function deleteVideoProject({ userId, accountId }: AccountScope, id: string): Promise<void> {
+  const files = answered(await db().rpc('delete_video_project', { p_user_id: userId, p_account_id: accountId, p_id: id })) as string[]
+  await removeVideoFiles(files)
     .catch((error: unknown) => console.error('[video] render gagal dihapus, dibersihkan nanti:', describeError(error)))
 }
