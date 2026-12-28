@@ -5,7 +5,7 @@ import { writerCompletion } from '../content-ai'
 import { textHeight } from './defaults'
 import type { ReelCard } from './reel-cards'
 import type { MediaHit } from './options'
-import { buildReelDoc, cardsMax, fillSpeed, STILL_MS, type ReelPart, type ReelVisual } from './reel-doc'
+import { buildReelDoc, cardsMax, fillSpeed, STILL_MS, type ReelPart, type ReelVisual, wholeNames } from './reel-doc'
 import { parseReelPicks } from './reel-judge'
 import { buildReelMessages, reelSourceLabel } from './reel-prompt'
 import { closeReel, parseReelAnswer, reelFaults, reelIssues, reviseReelScript, settleReel, shortenReel, unknownNumbers, writeReelScript } from './reel-script'
@@ -345,9 +345,14 @@ describe('reel document', () => {
     expect(docDurationMs(made)).toBe(6500 + 3000 + 900)
   })
 
-  it('fades from a card to the next picture, so no emptied card is left on the screen', () => {
+  it('breaks no line inside a name in a title', () => {
+    expect(wholeNames('Arsenal 1-1 Crystal Palace')).toBe('Arsenal 1-1 Crystal\u00a0Palace')
+    expect(wholeNames('Stadion Utama Gelora Bung Karno penuh')).toBe('Stadion Utama Gelora Bung Karno penuh')
+  })
+
+  it('fades to a card and from it, so no emptied card is left on the screen', () => {
     const made = buildReelDoc([part(1, 3000), part(2, 3000, [], { kind: 'angka', value: '12,5%', label: 'Harga biji kopi' }), part(3, 3000)], plain)
-    expect(made.clips.map((clip) => clip.transition.kind)).toEqual(['none', 'slideUp', 'fade'])
+    expect(made.clips.map((clip) => clip.transition.kind)).toEqual(['none', 'fade', 'fade'])
   })
 
   it('is a document the editor accepts, with every file, and a card built from layers that can be edited', () => {

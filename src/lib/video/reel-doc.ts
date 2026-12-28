@@ -136,6 +136,14 @@ export function shotsOf(visuals: readonly ReelVisual[], span: number, over: numb
   }).flat()
 }
 
+/** The title with no line break inside a name or between an amount and its unit, as long as they fit on a line. */
+export function wholeNames(title: string): string {
+  const words = glueWords(title.split(' ').map((text) => ({ text, startMs: 0, endMs: 0 })))
+  const runs: string[][] = []
+  words.forEach((word, i) => { if (words[i - 1]?.glue) runs.at(-1)!.push(word.text); else runs.push([word.text]) })
+  return runs.map((run) => run.join(run.join(' ').length <= 16 ? '\u00a0' : ' ')).join(' ')
+}
+
 /** At most this many scenes of a reel are cards, and never three in a row. */
 export const cardsMax = (scenes: number) => Math.floor(scenes / 2)
 
@@ -166,8 +174,8 @@ export function buildReelDoc(parts: readonly ReelPart[], options: {
     const over = index < parts.length - 1 && parts[index + 1].scene.transition !== 'none' ? TRANSITION_MS : 0
     const first = clips.length
     // Through black or white the screen is empty for a moment, and so is a card that has lost its words while the next
-    // scene still slides in.
-    const fades = scene.transition === 'fadeBlack' || scene.transition === 'fadeWhite' || (scene.transition !== 'none' && !!parts[index - 1]?.visuals.card)
+    // scene still slides in. The layers of a card that comes in don't slide with its ground.
+    const fades = scene.transition === 'fadeBlack' || scene.transition === 'fadeWhite' || (scene.transition !== 'none' && !!(card || parts[index - 1]?.visuals.card))
     const kind = index === 0 ? 'none' : fades ? 'fade' : scene.transition
     const transition = { kind, durationMs: TRANSITION_MS } satisfies { kind: Transition; durationMs: number }
     const look = { ...options.look, calm: options.calm }
@@ -180,7 +188,7 @@ export function buildReelDoc(parts: readonly ReelPart[], options: {
     } else if (title) {
       const shown = titleWindow(title, captionPages(spoken, CAPTIONS.wordsPerView), at, at + span, index === 0)
       if (shown) {
-        item = newText(title, shown.startMs, shown.endMs - shown.startMs, {
+        item = newText(wholeNames(title), shown.startMs, shown.endMs - shown.startMs, {
           enter: options.calm ? 'fade' : index === 0 ? 'pop' : 'slideUp', exit: shown.endMs < at + span ? 'fade' : 'none', title: true,
           style: { ...TEXT_STYLE, size: index === 0 ? 0.088 : 0.07 },
         })
