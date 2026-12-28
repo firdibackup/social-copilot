@@ -156,7 +156,7 @@ export const reelReviseMessage = (scenes: readonly ReelScene[], bare: readonly n
   `Untuk adegan ${bare.map((scene) => scene + 1).join(', ')} tidak ada gambar yang cocok.`,
   pictures.length ? `Gambar yang ada dan belum dipakai (yang terlihat / keterangan sumber):\n${pictures.map((one) => `- ${quote(one)}`).join('\n')}` : 'Tidak ada gambar lain yang tersisa.',
   `Ubah HANYA adegan itu, supaya penonton melihat hal yang dibicarakan:
-- "ganti": tulis ulang adegannya dengan fakta lain dari berita yang gambarnya ada di daftar, atau yang mudah difoto. Gabungkan isi dua adegan bila perlu. Jangan menyebut sesuatu sebagai hal yang ada di gambar kalau gambarnya bukan itu.
+- "ganti": tulis ulang adegannya dengan fakta lain dari berita yang gambarnya ada di daftar, atau yang mudah difoto (orang yang bekerja, tempat, alat, barang). Kalimat lama yang ditulis lagi bukan jawaban. "teks_layar" dan "kata_kunci" ikut berganti: keduanya menyebut hal yang tampak itu, bukan nama yang gambarnya tidak ada. Gabungkan isi dua adegan bila perlu. Jangan menyebut sesuatu sebagai hal yang ada di gambar kalau gambarnya bukan itu.
 - "hapus": hanya kalau adegannya tidak penting. Adegan pertama dan terakhir tidak boleh dihapus.
 - "tetap": kalau faktanya wajib ada dan memang tidak bisa difoto, mis. angka yang berubah.
 Semua fakta, angka, dan nama tetap dari berita. Semua aturan naskah tetap berlaku, dan alurnya tetap nyambung dengan adegan sebelum dan sesudahnya. Jangan mengulang isi adegan lain.`,

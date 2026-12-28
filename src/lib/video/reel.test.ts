@@ -207,6 +207,15 @@ describe('a script written again around its pictures', () => {
     expect(JSON.stringify(vi.mocked(writerCompletion).mock.calls[1][0])).toContain('angka ini tidak ada di berita: 45')
   })
 
+  it('sends the same words back once, then keeps the scene as it was', async () => {
+    const before = script()
+    const same = { ...change(3, before.scenes[2].voice), teks_layar: before.scenes[2].onScreen }
+    const other = change(4, 'Karung biji kopi dari petani kini dibeli kedai kecil dengan harga lebih tinggi.')
+    vi.mocked(writerCompletion).mockReset().mockResolvedValue(says(same, other))
+    expect((await reviseReelScript(before, [2, 3], [], about))!.from).toEqual([0, 1, 2, null, 4, 5])
+    expect(JSON.stringify(vi.mocked(writerCompletion).mock.calls[1][0])).toContain('Adegan 3: kalimat dan teks layarnya sama dengan yang lama')
+  })
+
   it('leaves a scene out as it is, but never the opening, the end, the source or more than a reel can miss', () => {
     const before = script()
     const plain = before.scenes.findIndex(({ voice }, index) => index > 0 && index < 5 && !voice.includes(story.source))

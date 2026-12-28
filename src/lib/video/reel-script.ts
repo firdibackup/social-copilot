@@ -362,6 +362,7 @@ export async function reviseReelScript(
       const strange = unknownNumbers(`${parsed[index].voice} ${parsed[index].onScreen}`, story)
       const spoken = spokenOf(parsed[index].say).length
       const wrong = [
+        ...(parsed[index].voice === scene.voice && parsed[index].onScreen === scene.onScreen ? [`Adegan ${index + 1}: kalimat dan teks layarnya sama dengan yang lama, padahal untuk itu tidak ada gambar. Bicarakan hal lain dari berita yang bisa dilihat, atau jawab "hapus" atau "tetap".`] : []),
         ...(strange.length ? [`Adegan ${index + 1}: angka ini tidak ada di berita: ${strange.join(', ')}.`] : []),
         ...(spoken > (index ? REEL_LIMITS.spoken : REEL_LIMITS.hookSpoken) * 1.15 ? [`Adegan ${index + 1}: ucapan ${spoken} huruf, terlalu panjang.`] : []),
         ...(next ? [] : [`Adegan ${index + 1}: menyesatkan atau membicarakan hal yang tidak ada di berita.`]),
