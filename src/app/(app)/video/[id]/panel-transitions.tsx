@@ -1,0 +1,93 @@
+'use client'
+
+import { Play, Trash2 } from 'lucide-react'
+import { useTranslations } from 'next-intl'
+import { useEffect, useRef, useSyncExternalStore } from 'react'
+import { emptyDoc } from '@/lib/video/defaults'
+import { VIDEO_SIZES, type Clip, type Transition, type VideoDoc } from '@/lib/video/doc'
+import { frameAtOrAfter, joints, keepStarts, nearestJoint, transitionsToAll } from '@/lib/video/engine/arrange'
+import { drawFrame } from '@/lib/video/engine/draw'
+import { resolveSources, type DrawSources, type Scratch } from '@/lib/video/engine/sources'
+import { drawTransition } from '@/lib/video/engine/transitions'
+import { inLanguage, TRANSITION_PACKS } from '@/lib/video/presets'
+import { TRANSITIONS } from '@/lib/video/validate'
+import { cx, Group, SECONDARY } from './controls'
+import { useEditor } from './editor-context'
+import { Dial, endGesture, gestureTag } from './inspector-parts'
+import { TileButton, useTileSources } from './tiles'
+
+const WIDE = 120
+const LOOP_MS = 1600
+
+/** One clip alone, as it looks in the middle of its time: one side of the example. */
+function still(doc: VideoDoc, clip: Clip, width: number, height: number, sources: DrawSources): Scratch {
+  const canvas = Object.assign(document.createElement('canvas'), { width, height })
+  const ctx = canvas.getContext('2d')!
+  drawFrame(ctx, { ...emptyDoc(doc.ratio), background: doc.background, clips: [{ ...clip, transition: { kind: 'none', durationMs: clip.transition.durationMs } }] }, clip.durationMs / 2, sources)
+  return { canvas, ctx, width, height, tag: '' }
+}
+
+/** Panel Transisi (SPEK-UI 8.5): a ready pack for all joints, or one joint at a time. */
+export function TransitionsPanel() {
+  const { doc, files, edit, playhead, seek, toggle, pause, playing, locale } = useEditor()
+  const t = useTranslations('video')
+  // The joint nearest to the playhead; a click on a joint in the timeline moves the playhead onto it.
+  const clipId = useSyncExternalStore(playhead.subscribe, () => nearestJoint(doc, playhead.get())?.clipId ?? null, () => null)
+  const joint = joints(doc).find((one) => one.clipId === clipId) ?? null
+  const before = joint ? doc.clips[joint.index - 1] : null
+  const after = joint ? doc.clips[joint.index] : null
+  const media = [before, after].flatMap((clip) => clip && clip.media.kind !== 'color' ? [clip.media.assetId] : [])
+  const sources = useTileSources(files, media)
+  const { width, height } = VIDEO_SIZES[doc.ratio]
+  const size = [WIDE, Math.round(Math.min(150, (WIDE * height) / width))] as const
+  const sides = before && after && typeof document !== 'undefined' ? [still(doc, before, WIDE, size[1], sources), still(doc, after, WIDE, size[1], sources)] as const : null
+  const stop = useRef<number>(undefined)
+  useEffect(() => () => window.clearTimeout(stop.current), [])
+
+  if (!joint || !after || !sides) return <div className="px-4 py-2"><p className="text-sm font-medium text-ink">{t('kanvas.needTwo')}</p><p className="mt-1 text-sm text-ink-muted">{t('kanvas.needTwoHint')}</p></div>
+  const { kind, durationMs } = after.transition
+  const change = (to: (now: VideoDoc) => VideoDoc, tag: string) => edit((now) => keepStarts(now, to(now), (assetId) => files[assetId]?.durationMs), tag)
+  const put = (next: Partial<Clip['transition']>, tag: string) => change((now) => ({ ...now, clips: now.clips.map((clip) => clip.id === after.id ? { ...clip, transition: { ...clip.transition, ...next } } : clip) }), `${after.id}:${tag}`)
+  const once = (next: Partial<Clip['transition']>) => { endGesture(); put(next, gestureTag('transition')) }
+  const drawExample = (ctx: CanvasRenderingContext2D, which: Transition, ms: number) => {
+    const progress = Math.min(1, Math.max(0, (ms - 350) / 800))
+    if (which === 'none') ctx.drawImage(sides[ms < 750 ? 0 : 1].canvas, 0, 0)
+    else drawTransition(ctx, { ...after.transition, kind: which }, progress, sides[0], sides[1], resolveSources(ctx, sources), ms, size[0], size[1])
+  }
+  const play = () => {
+    window.clearTimeout(stop.current)
+    seek(Math.max(0, joint.atMs - joint.playsMs / 2 - 500))
+    if (!playing) toggle()
+    // Back onto the joint, so the panel keeps showing the one that was played.
+    stop.current = window.setTimeout(() => { pause(); seek(frameAtOrAfter(joint.atMs)) }, joint.playsMs + 1000)
+  }
+  return (
+    <>
+      <Group title={t('inspector.packs')}>
+        <p className="text-xs text-ink-muted">{t('kanvas.packsHint')}</p>
+        <div className="grid grid-cols-2 gap-2">
+          {TRANSITION_PACKS.map((pack) => (
+            <button key={pack.id} type="button" title={inLanguage(pack.hint, locale)} className={cx(SECONDARY, 'px-2')} onClick={() => { endGesture(); change((now) => transitionsToAll(now, pack.steps), gestureTag('pack')) }}>{inLanguage(pack.name, locale)}</button>
+          ))}
+        </div>
+      </Group>
+      <div id="video-joint"><Group title={t('kanvas.joint', { from: joint.index, to: joint.index + 1 })}>
+        <div className="grid grid-cols-3 gap-1.5">
+          {TRANSITIONS.map((which) => (
+            <TileButton key={which} size={size} rest={750} loop={LOOP_MS} label={t(`choices.transition.${which}`)} aria-pressed={kind === which}
+              draw={(ctx, ms) => drawExample(ctx, which, ms)} onClick={() => once({ kind: which })} />
+          ))}
+        </div>
+        {kind !== 'none' && (
+          <>
+            <Dial label={t('inspector.transitionMs')} min={100} max={1500} step={50} value={durationMs} reset={400} tag="duration" show={t('kanvas.seconds', { value: (durationMs / 1000).toLocaleString(locale) })} onChange={(value, tag) => put({ durationMs: value }, tag)} />
+            {joint.shortened && <p role="status" className="text-xs text-amber-800">{t('kanvas.shortened', { seconds: (joint.playsMs / 1000).toLocaleString(locale, { maximumFractionDigits: 1 }) })}</p>}
+            <button type="button" className={cx(SECONDARY, 'h-9 w-full')} onClick={play}><Play size={15} aria-hidden="true" />{t('kanvas.playTransition')}</button>
+            <button type="button" className={cx(SECONDARY, 'h-9 w-full')} onClick={() => { endGesture(); change((now) => transitionsToAll(now, [after.transition]), gestureTag('all')) }}>{t('inspector.transitionAll')}</button>
+            <button type="button" className={cx(SECONDARY, 'h-9 w-full')} onClick={() => once({ kind: 'none' })}><Trash2 size={15} aria-hidden="true" />{t('kanvas.removeTransition')}</button>
+          </>
+        )}
+      </Group></div>
+    </>
+  )
+}

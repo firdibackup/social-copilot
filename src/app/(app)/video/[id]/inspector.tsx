@@ -1,0 +1,283 @@
+'use client'
+
+import { FlipHorizontal2, Type } from 'lucide-react'
+import { useTranslations } from 'next-intl'
+import { useId, useState, type ReactNode } from 'react'
+import { isCreditOf, newCredit } from '@/lib/video/defaults'
+import { VIDEO_MAX_MS, VIDEO_SIZES, type AudioItem, type Clip, type Overlay, type TextItem, type TextStyle, type VideoRatio } from '@/lib/video/doc'
+import { CAPTIONS_ID } from '@/lib/video/engine/boxes'
+import { MAX_SPEED, MIN_ITEM_MS, MIN_SPEED, moveItem, setSpeed, trim } from '@/lib/video/engine/edit'
+import { boxShown } from '@/lib/video/engine/soft'
+import { VOICES } from '@/lib/video/options'
+import { clipSpans, docDurationMs, pictureSpan } from '@/lib/video/timeline'
+import { DOC_LIMITS, MOTIONS } from '@/lib/video/validate'
+import { clock, cx, FIELD, percent, Seconds, SECONDARY, Segmented, Select, Switch } from './controls'
+import { useEditor } from './editor-context'
+import { Anims, changeMoving, FreeMotion, Place } from './inspector-motion'
+import { Decor, Dial, endGesture, gestureTag, Ink, Letters, LookDials, Section } from './inspector-parts'
+import { ReplacePicture } from './replace-picture'
+import { sourceLength } from './source-length'
+import { overSubtitles, pinnedDoc } from './use-boxes'
+
+const RATIOS = Object.keys(VIDEO_SIZES) as VideoRatio[]
+const SHAPE: Record<VideoRatio, string> = { '9:16': 'h-7 w-4', '4:5': 'h-6 w-5', '1:1': 'size-5.5', '16:9': 'h-4 w-7' }
+
+/** The right panel: the settings of what is selected, or of the whole video. */
+export function Inspector() {
+  const { doc, files, selection, selectedId, locale } = useEditor()
+  const t = useTranslations('video')
+  const seconds = (ms: number) => t('kanvas.seconds', { value: (ms / 1000).toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) })
+  if (selection.length > 1) return <Panel title={t('kanvas.selected', { count: selection.length })} note={t('kanvas.panel.manyHint')} />
+
+  const clip = doc.clips.find((item) => item.id === selectedId)
+  if (clip) {
+    const file = clip.media.kind === 'color' ? undefined : files[clip.media.assetId]
+    const number = doc.clips.indexOf(clip) + 1
+    const kind = clip.media.kind === 'video' ? 'clipVideo' : clip.media.kind === 'image' ? 'clipPhoto' : 'clipColor'
+    return <Panel key={clip.id} title={(file?.origin === 'upload' && file.title) || t('kanvas.clipName', { number })} note={t(`kanvas.panel.${kind}`, { number, seconds: seconds(clip.durationMs) })}><ClipFields clip={clip} /></Panel>
+  }
+  const text = doc.texts.find((item) => item.id === selectedId)
+  if (text) return <Panel key={text.id} title={t('inspector.text')} note={t('kanvas.panel.shownFor', { seconds: seconds(text.durationMs) })}><TextFields item={text} /></Panel>
+  const overlay = doc.overlays.find((item) => item.id === selectedId)
+  if (overlay) return <Panel key={overlay.id} title={t('kanvas.panel.overlay')} note={t('kanvas.panel.shownFor', { seconds: seconds(overlay.durationMs) })}><OverlayFields item={overlay} /></Panel>
+  const audio = doc.audio.find((item) => item.id === selectedId)
+  if (audio) return <Panel key={audio.id} title={t(`timeline.${audio.role}`)} note={seconds(audio.durationMs)}><AudioFields item={audio} /></Panel>
+  if (selectedId === CAPTIONS_ID) return <Panel key="captions" title={t('timeline.captions')} note={t('kanvas.panel.captionsHint')}><CaptionFields /></Panel>
+  return <Panel key="project" title={t('kanvas.panel.project')} note={t('kanvas.panel.projectHint')}><ProjectFields /></Panel>
+}
+
+function Panel({ title, note, children }: { title: string; note: string; children?: ReactNode }) {
+  return (
+    <>
+      <div className="border-b border-hairline px-4 pt-3.5 pb-3">
+        <h2 className="truncate text-base font-semibold text-ink">{title}</h2>
+        <p className="text-xs text-ink-muted tabular-nums">{note}</p>
+      </div>
+      {children}
+    </>
+  )
+}
+
+function ProjectFields() {
+  const { doc, edit } = useEditor()
+  const t = useTranslations('video')
+  const length = docDurationMs(doc)
+  return (
+    <>
+      <Section title={t('kanvas.panel.shape')}>
+        <div role="group" aria-label={t('inspector.shape')} className="grid grid-cols-4 gap-1.5">
+          {RATIOS.map((ratio) => (
+            <button key={ratio} type="button" aria-pressed={doc.ratio === ratio} onClick={() => edit((now) => ({ ...now, ratio }))}
+              className={cx('flex h-16 flex-col items-center justify-center gap-1.5 rounded-lg border text-xs font-medium focus-visible:outline-2 focus-visible:outline-accent', doc.ratio === ratio ? 'border-accent bg-accent-soft text-accent-deep' : 'border-hairline text-ink-muted hover:border-zinc-300')}>
+              <span aria-hidden="true" className={cx('block rounded-[3px] border-2 border-current', SHAPE[ratio])} />{ratio}
+            </button>
+          ))}
+        </div>
+      </Section>
+      <Section title={t('inspector.background')}>
+        <Ink label={t('inspector.background')} value={doc.background} tag="background" onChange={(background, tag) => edit((now) => ({ ...now, background }), tag)} />
+      </Section>
+      <Section title={t('kanvas.panel.length')}>
+        <p className="text-sm text-ink tabular-nums">{t('kanvas.panel.lengthOf', { now: clock(length, true), max: clock(VIDEO_MAX_MS) })}</p>
+        <div aria-hidden="true" className="h-1.5 overflow-hidden rounded-full bg-zinc-200"><div className={cx('h-full rounded-full', length > VIDEO_MAX_MS * 0.95 ? 'bg-amber-500' : 'bg-accent')} style={{ width: `${Math.min(100, (length / VIDEO_MAX_MS) * 100)}%` }} /></div>
+      </Section>
+      <p className="px-4 py-4 text-[13px] leading-relaxed text-ink-muted">{t('kanvas.panel.projectTip')}</p>
+    </>
+  )
+}
+
+function ClipFields({ clip }: { clip: Clip }) {
+  const { doc, files, edit, openPanel, say, locale } = useEditor()
+  const t = useTranslations('video')
+  const creditId = useId()
+  // `turn` puts the field back when the answer is the length it already had.
+  const [typed, setTyped] = useState<{ turn: number; heldAt: number | null }>({ turn: 0, heldAt: null })
+  const lengthen = (now: typeof doc, ms: number) => trim(now, clip.id, 'end', ms - clip.durationMs, sourceLength(now, clip.id, files))
+  const setDuration = (ms: number) => {
+    const got = lengthen(doc, ms).clips.find((one) => one.id === clip.id)!.durationMs
+    setTyped(({ turn }) => ({ turn: turn + 1, heldAt: got > ms ? got : null }))
+    edit((now) => lengthen(now, ms))
+  }
+  const set = (change: Partial<Clip>, tag: string) => edit((now) => ({ ...now, clips: now.clips.map((item) => item.id === clip.id ? { ...item, ...change } : item) }), `${clip.id}:${tag}`)
+  const once = (change: Partial<Clip>) => { endGesture(); set(change, gestureTag('set')) }
+  const { media, look } = clip
+  // A step faster would make two narration lines talk at once, so the dial stops here.
+  const faster = media.kind === 'video' && media.speed < MAX_SPEED ? setSpeed(doc, clip.id, media.speed + 0.05).clips.find((one) => one.id === clip.id)!.media : null
+  const heldByNarration = faster?.kind === 'video' && media.kind === 'video' && faster.speed < media.speed + 0.04
+  const span = clipSpans(doc).find((one) => one.clip.id === clip.id)!
+  // The same maker's credit under another clip is not this one's.
+  const shownCredit = doc.texts.some((item) => isCreditOf(item.text, clip.credit) && item.startMs < span.endMs - 500 && item.startMs + item.durationMs > span.startMs + 500)
+  const showCredit = () => {
+    const spans = clipSpans(doc)
+    const picture = pictureSpan(spans, spans.findIndex((one) => one.clip.id === clip.id))
+    const item = newCredit(clip.credit.slice(0, DOC_LIMITS.text), picture.startMs, picture.endMs - picture.startMs)
+    edit((now) => ({ ...now, texts: [...now.texts, item] }))
+    say(t('kanvas.panel.creditShown'))
+  }
+  return (
+    <>
+      <ReplacePicture clip={clip} />
+      <Section title={t('kanvas.panel.frame')}>
+        {media.kind === 'color' ? <Ink label={t('inspector.color')} value={media.color} tag="color" onChange={(color, tag) => set({ media: { ...media, color } }, tag)} /> : (
+          <>
+            <Segmented label={t('inspector.fit')} value={clip.fit} options={(['cover', 'contain', 'blur'] as const).map((fit) => [fit, t(`kanvas.panel.fit.${fit}`)] as const)} onChange={(fit) => once({ fit })} />
+            {clip.fit === 'cover' && <p className="text-xs leading-relaxed text-ink-muted">{t('kanvas.panel.focusHint')}</p>}
+            <Dial label={t('kanvas.panel.zoom')} min={1} max={4} step={0.01} value={Math.max(1, Math.min(4, clip.zoom))} show={percent(clip.zoom)} reset={1} tag="zoom" onChange={(zoom, tag) => set({ zoom }, tag)} />
+            <button type="button" aria-pressed={clip.flipX} className={cx(SECONDARY, 'h-9 w-full', clip.flipX && 'border-accent text-accent-deep')} onClick={() => once({ flipX: !clip.flipX })}><FlipHorizontal2 size={16} aria-hidden="true" />{t('inspector.flip')}</button>
+          </>
+        )}
+      </Section>
+      {media.kind !== 'color' && (
+        <Section title={t('kanvas.panel.photoPosition')} open={false}>
+          {(['x', 'y'] as const).map((axis) => <Dial key={axis} label={t(`inspector.${axis === 'x' ? 'focusX' : 'focusY'}`)} min={0} max={1} step={0.005} value={clip.focus[axis]} show={percent(clip.focus[axis])} reset={0.5} tag={axis} onChange={(value, tag) => set({ focus: { ...clip.focus, [axis]: value } }, tag)} />)}
+        </Section>
+      )}
+      {media.kind === 'video' && (
+        <Section title={t('timeline.video')}>
+          <Dial label={t('inspector.speed')} min={MIN_SPEED} max={MAX_SPEED} step={0.05} value={media.speed} show={`${media.speed.toFixed(2)}×`} reset={1} tag="speed" onChange={(speed, tag) => edit((now) => setSpeed(now, clip.id, speed), `${clip.id}:${tag}`)} />
+          {heldByNarration && <p className="text-xs leading-relaxed text-amber-800">{t('kanvas.panel.speedHeld')}</p>}
+          <Dial label={t('kanvas.panel.originalSound')} min={0} max={2} step={0.05} value={media.volume} show={media.volume ? percent(media.volume) : t('kanvas.panel.muted')} reset={1} tag="volume" onChange={(volume, tag) => set({ media: { ...media, volume } }, tag)} />
+        </Section>
+      )}
+      {media.kind !== 'color' && (
+        <>
+          <Section title={t('kanvas.panel.motion')}>
+            <Select label={t('inspector.motion')} value={clip.motion} options={MOTIONS.map((key) => [key, t(`choices.motion.${key}`)] as const)} onChange={(motion) => once({ motion, motionSpan: undefined })} />
+          </Section>
+          <Section title={t('kanvas.panel.look')} open={!!(look.brightness || look.contrast || look.saturation)}
+            aside={<button type="button" onClick={() => openPanel('filters')} className="rounded px-1 text-xs font-medium text-accent-deep hover:underline focus-visible:outline-2 focus-visible:outline-accent">{t('kanvas.panel.filterLink', { name: t(`choices.filter.${look.filter}`) })}</button>}>
+            <LookDials look={look} change={(next, tag) => set({ look: next }, tag)} />
+          </Section>
+        </>
+      )}
+      <Section title={t('kanvas.panel.time')} open={false}>
+        <Seconds key={typed.turn} label={t('inspector.duration')} ms={clip.durationMs} min={MIN_ITEM_MS} onChange={setDuration} />
+        {typed.heldAt === clip.durationMs && (
+          <p role="status" className="text-xs leading-relaxed text-amber-800">{t('kanvas.panel.durationHeld', { seconds: t('kanvas.seconds', { value: (clip.durationMs / 1000).toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) }) })}</p>
+        )}
+      </Section>
+      <Section title={t('kanvas.panel.source')} open={!!clip.credit}>
+        <label htmlFor={creditId} className="block text-xs text-ink-muted">{t('kanvas.panel.credit')}</label>
+        <input id={creditId} value={clip.credit} maxLength={200} placeholder={t('kanvas.panel.creditPlaceholder')} onChange={(event) => set({ credit: event.target.value }, gestureTag('credit'))} onBlur={endGesture} className={cx(FIELD, 'h-9')} />
+        <button type="button" disabled={!clip.credit || shownCredit} className={cx(SECONDARY, 'h-9 w-full')} onClick={showCredit}><Type size={15} aria-hidden="true" />{t(shownCredit ? 'kanvas.panel.creditShown' : 'kanvas.panel.showCredit')}</button>
+      </Section>
+    </>
+  )
+}
+
+function Timing({ item }: { item: { id: string; startMs: number; durationMs: number } }) {
+  const { files, edit } = useEditor()
+  const t = useTranslations('video')
+  return (
+    <Section title={t('kanvas.panel.time')} open={false}>
+      <div className="grid grid-cols-2 gap-3">
+        <Seconds label={t('inspector.start')} ms={item.startMs} onChange={(ms) => edit((now) => moveItem(now, item.id, ms))} />
+        <Seconds label={t('inspector.duration')} ms={item.durationMs} min={MIN_ITEM_MS} onChange={(ms) => edit((now) => trim(now, item.id, 'end', ms - item.durationMs, sourceLength(now, item.id, files)))} />
+      </div>
+    </Section>
+  )
+}
+
+function TextFields({ item }: { item: TextItem }) {
+  const { doc, edit } = useEditor()
+  const t = useTranslations('video')
+  const id = useId()
+  const set = (change: (old: TextItem) => Partial<TextItem>, tag: string) => edit((now) => ({ ...now, texts: now.texts.map((one) => one.id === item.id ? { ...one, ...change(one) } : one) }), `${item.id}:${tag}`)
+  const style = (patch: Partial<TextStyle>, tag: string) => set((old) => ({ style: { ...old.style, ...patch } }), tag)
+  return (
+    <>
+      <div className="border-b border-hairline px-4 py-3">
+        <label htmlFor={id} className="mb-1 block text-xs text-ink-muted">{t('kanvas.panel.content')}</label>
+        <textarea id={id} rows={3} maxLength={DOC_LIMITS.text} value={item.text} onChange={(event) => set(() => ({ text: event.target.value }), gestureTag('text'))} onBlur={endGesture} className={cx(FIELD, 'py-2')} />
+      </div>
+      {overSubtitles(doc, item) && <p role="status" className="mx-4 mt-3 rounded-lg bg-amber-50 px-2.5 py-2 text-xs leading-relaxed text-amber-900">{t('kanvas.panel.onSubtitles')}</p>}
+      <Letters style={item.style} change={style} />
+      <Decor style={item.style} change={style} open={boxShown(item.style.box) || !!item.style.stroke} />
+      <Place item={item}>
+        <Dial label={t('kanvas.panel.boxWidth')} min={0.1} max={1} step={0.01} value={item.width} show={percent(item.width)} tag="width" onChange={(width, tag) => edit((now) => changeMoving(pinnedDoc(now, [item.id]), item.id, (one) => ({ ...one, width })), `${item.id}:${tag}`)} />
+      </Place>
+      <Anims item={item} />
+      <FreeMotion item={item} />
+      <Timing item={item} />
+    </>
+  )
+}
+
+function OverlayFields({ item }: { item: Overlay }) {
+  const { edit } = useEditor()
+  const t = useTranslations('video')
+  const set = (change: Partial<Overlay>, tag: string) => edit((now) => changeMoving(now, item.id, (one) => ({ ...one, ...change })), `${item.id}:${tag}`)
+  const { media } = item
+  return (
+    <>
+      <Section title={t('kanvas.panel.shape')}>
+        <Dial label={t('inspector.radius')} min={0} max={0.3} step={0.005} value={item.radius} show={percent(item.radius)} reset={0} tag="radius" onChange={(radius, tag) => set({ radius }, tag)} />
+        {media.kind === 'color' && <Ink label={t('inspector.color')} value={media.color} tag="color" onChange={(color, tag) => set({ media: { ...media, color } }, tag)} />}
+        {media.kind === 'video' && <Dial label={t('kanvas.panel.originalSound')} min={0} max={2} step={0.05} value={media.volume} show={media.volume ? percent(media.volume) : t('kanvas.panel.muted')} reset={1} tag="volume" onChange={(volume, tag) => set({ media: { ...media, volume } }, tag)} />}
+        {media.kind === 'video' && <Dial label={t('inspector.speed')} min={MIN_SPEED} max={MAX_SPEED} step={0.05} value={media.speed} show={`${media.speed.toFixed(2)}×`} reset={1} tag="speed" onChange={(speed, tag) => edit((now) => setSpeed(now, item.id, speed), `${item.id}:${tag}`)} />}
+      </Section>
+      <Place item={item}>
+        <Dial label={t('inspector.width')} min={0.05} max={1} step={0.01} value={item.width} show={percent(item.width)} tag="width" onChange={(width, tag) => set({ width }, tag)} />
+        <Dial label={t('inspector.height')} min={0.05} max={1} step={0.01} value={item.height} show={percent(item.height)} tag="height" onChange={(height, tag) => set({ height }, tag)} />
+      </Place>
+      <Anims item={item} />
+      <FreeMotion item={item} />
+      {media.kind !== 'color' && (
+        <Section title={t('kanvas.panel.look')} open={false}>
+          <LookDials look={item.look} change={(look, tag) => set({ look }, tag)} />
+        </Section>
+      )}
+      <Timing item={item} />
+    </>
+  )
+}
+
+function CaptionFields() {
+  const { doc, edit } = useEditor()
+  const t = useTranslations('video.kanvas.panel')
+  const { captions } = doc
+  const put = (patch: Partial<typeof captions>, tag: string) => edit((now) => ({ ...now, captions: { ...now.captions, ...patch } }), `captions:${tag}`)
+  const style = (patch: Partial<TextStyle>, tag: string) => edit((now) => ({ ...now, captions: { ...now.captions, style: { ...now.captions.style, ...patch } } }), `captions:${tag}`)
+  return (
+    <>
+      <Letters style={captions.style} change={style}>
+        {captions.preset !== 'clean' && <Ink label={t('highlight')} value={captions.highlight} tag="highlight" onChange={(highlight, tag) => put({ highlight }, tag)} />}
+      </Letters>
+      <Section title={t('place')}>
+        <Dial label={t('height')} min={0.08} max={0.92} step={0.005} value={captions.y} show={percent(captions.y)} reset={0.6} tag="y" onChange={(y, tag) => put({ y }, tag)} />
+        {doc.ratio === '9:16' && captions.y > 0.64 && <p role="status" className="rounded-lg bg-amber-50 px-2.5 py-2 text-xs leading-relaxed text-amber-900">{t('covered')}</p>}
+        <Dial label={t('perView')} min={1} max={8} value={captions.wordsPerView} tag="perView" onChange={(wordsPerView, tag) => put({ wordsPerView }, tag)} />
+      </Section>
+      <Decor style={captions.style} change={style} open={false} />
+    </>
+  )
+}
+
+function AudioFields({ item }: { item: AudioItem }) {
+  const { edit, openPanel } = useEditor()
+  const t = useTranslations('video')
+  const set = (change: Partial<AudioItem>, tag: string) => edit((now) => ({ ...now, audio: now.audio.map((one) => one.id === item.id ? { ...one, ...change } : one) }), `${item.id}:${tag}`)
+  const fade = (key: 'fadeInMs' | 'fadeOutMs', label: string) =>
+    <Dial label={label} min={0} max={Math.min(5000, item.durationMs)} step={100} value={item[key]} show={item[key] ? t('kanvas.seconds', { value: (item[key] / 1000).toFixed(1) }) : t('kanvas.panel.none')} reset={0} tag={key} onChange={(value, tag) => set({ [key]: value }, tag)} />
+  const { voice } = item
+  return (
+    <>
+      {voice && (
+        <Section title={t('kanvas.panel.sentence')}>
+          <p className="rounded-lg bg-zinc-100 px-3 py-2 text-sm leading-relaxed text-ink">{voice.text}</p>
+          <p className="text-xs text-ink-muted">{t('kanvas.panel.readBy', { name: VOICES.find((one) => one.name === voice.name)?.label ?? voice.name })}</p>
+          <button type="button" className={cx(SECONDARY, 'h-9 w-full')} onClick={() => openPanel('voice')}>{t('kanvas.panel.changeVoice')}</button>
+        </Section>
+      )}
+      <Section title={t('kanvas.panel.loudness')}>
+        <Dial label={t('inspector.volume')} min={0} max={2} step={0.01} value={item.volume} show={item.volume ? percent(item.volume) : t('kanvas.panel.muted')} reset={1} tag="volume" onChange={(volume, tag) => set({ volume }, tag)} />
+        {item.role === 'music' && <Switch label={t('inspector.duck')} on={item.duck} onChange={(duck) => { endGesture(); set({ duck }, gestureTag('duck')) }} />}
+      </Section>
+      <Section title={t('kanvas.panel.edges')} open={item.role === 'music'}>
+        {fade('fadeInMs', t('kanvas.panel.fadeIn'))}
+        {fade('fadeOutMs', t('kanvas.panel.fadeOut'))}
+      </Section>
+      <Timing item={item} />
+    </>
+  )
+}

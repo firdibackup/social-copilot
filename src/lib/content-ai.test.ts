@@ -100,29 +100,13 @@ const SCRIPT: ScriptSlide[] = [
 const rows = () => database.inserted.map((insert) => insert.row)
 
 describe('buildContentMessages', () => {
-  it('plans a carousel through hook, bridge, value, recap and CTA', () => {
-    const user = buildContentMessages('Tips seduh', 7, null)[1].content
-
-    expect(user).toContain('slide 1 = Hook')
-    expect(user).toContain('slide 2 = Bridge')
-    expect(user).toContain('slide 3 = Problem')
-    expect(user).toContain('slide 4 = Reframe')
-    expect(user).toContain('slide 5 = Value')
-    expect(user).toContain('slide 6 = Recap/Proof')
-    expect(user).toContain('slide 7 = CTA')
-  })
-
-  it('uses every detailed role when ten slides are available', () => {
-    const user = buildContentMessages('Tips seduh', 10, null)[1].content
-
-    expect(user).toContain('slide 1 = Hook')
-    expect(user).toContain('slide 2 = Bridge')
-    expect(user).toContain('slide 3 = Problem')
-    expect(user).toContain('slide 4 = Reframe')
-    expect(user).toContain('slide 5–7 = Value')
-    expect(user).toContain('slide 8 = Proof')
-    expect(user).toContain('slide 9 = Recap')
-    expect(user).toContain('slide 10 = CTA')
+  it('gives every inner slide to the promise of the hook, without filler roles', () => {
+    for (const slides of [7, 10]) {
+      const user = buildContentMessages('Tips seduh', slides, null)[1].content
+      expect(user).toContain(`slide 1 = Hook; slide 2–${slides - 1} = Value`)
+      expect(user).toContain(`slide ${slides} = CTA`)
+      expect(user).not.toContain('= Bridge')
+    }
   })
 
   it('keeps short carousels useful instead of forcing empty structural slides', () => {
@@ -448,7 +432,7 @@ describe('buildContentMessages text density', () => {
     const user = String(buildContentMessages('Tips seduh', 3, null)[1].content)
 
     expect(user).toContain('Kepadatan teks: seimbang')
-    expect(user).toContain('1–2 kalimat penjelasan, lalu 2–4 poin')
+    expect(user).toContain('Judul dan 1–2 kalimat atau beberapa poin konkret')
     expect(user).not.toContain('2–3 kalimat lengkap')
   })
 
@@ -490,8 +474,8 @@ describe('buildScriptMessages', () => {
     expect(user).toContain('1–10 slide')
     expect(user).toContain('Kalau 1 slide: title berisi hook')
     expect(user).toContain('2 slide: slide 1 = Hook; slide 2 = Value + CTA')
-    expect(user).toContain('7 slide: slide 1 = Hook; slide 2 = Bridge; slide 3 = Problem; slide 4 = Reframe; slide 5 = Value; slide 6 = Recap/Proof; slide 7 = CTA')
-    expect(user).toContain('10 slide: slide 1 = Hook; slide 2 = Bridge; slide 3 = Problem; slide 4 = Reframe; slide 5–7 = Value; slide 8 = Proof; slide 9 = Recap; slide 10 = CTA')
+    expect(user).toContain('7 slide: slide 1 = Hook; slide 2–6 = Value (poin berbeda yang langsung membayar hook); slide 7 = CTA')
+    expect(user).toContain('10 slide: slide 1 = Hook; slide 2–9 = Value (poin berbeda yang langsung membayar hook); slide 10 = CTA')
     expect(user).toContain('Panduan carousel (wajib)')
     expect(user).toContain('"label": "…", "title": "…", "body": "…"')
     expect(user).toContain('Ide:\n"""\nBedanya IN, ON, AT\n"""')
@@ -738,7 +722,7 @@ describe('requests', () => {
           row: expect.objectContaining({
             task: 'content',
             credits: 43,
-            input: {
+            input: expect.objectContaining({
               topic: REQUEST.topic,
               slides: 2,
               format: '4:5',
@@ -749,7 +733,7 @@ describe('requests', () => {
               density: 'lengkap',
               pola: false,
               template: false,
-            },
+            }),
             output: plan,
             status: 'ok',
           }),
@@ -866,7 +850,7 @@ describe('requests', () => {
       expect(String(vi.mocked(chatCompletion).mock.calls[0][0][1].content)).toContain('Nama: Kopi Sinar')
       expect(String(vi.mocked(chatCompletion).mock.calls[0][0][1].content)).not.toContain('Arahan tambahan')
       expect(rows()).toEqual([
-        expect.objectContaining({ task: 'content_script', credits: 3, input: { ideaId: 'idea-1', idea: 'IN, ON, AT', density: 'seimbang' } }),
+        expect.objectContaining({ task: 'content_script', credits: 3, input: expect.objectContaining({ ideaId: 'idea-1', idea: 'IN, ON, AT', density: 'seimbang' }) }),
       ])
     })
 
@@ -882,7 +866,7 @@ describe('requests', () => {
       expect(rows()).toEqual([
         expect.objectContaining({
           task: 'content_script',
-          input: { ideaId: 'idea-1', idea: 'IN, ON, AT', density: 'seimbang', brief: 'Hook pertanyaan seperti @kompetitor' },
+          input: expect.objectContaining({ ideaId: 'idea-1', idea: 'IN, ON, AT', density: 'seimbang', brief: 'Hook pertanyaan seperti @kompetitor' }),
         }),
       ])
     })
@@ -972,7 +956,7 @@ describe('requests', () => {
       const save = vi.fn(async () => {})
       await suggestIdeas(USER, BRAND, ['Promo Senin'], save)
       expect(save).toHaveBeenCalledOnce()
-      expect(rows()).toEqual([expect.objectContaining({ task: 'content_ideas', credits: 2, input: { recent: 1 } })])
+      expect(rows()).toEqual([expect.objectContaining({ task: 'content_ideas', credits: 2, input: expect.objectContaining({ recent: 1 }) })])
     })
 
     it('costs nothing when the ideas cannot be stored', async () => {

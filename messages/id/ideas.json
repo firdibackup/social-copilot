@@ -226,7 +226,7 @@
     }
   },
   "momentBrief": "Momen jualan: {name}, {date}{approximate, select, true { (tanggal perkiraan, bisa bergeser)} other {}}. Kaitkan dengan produk dan pelanggan brand ini. Jangan mengarang diskon, harga, atau syarat promo: tulis [diskon kamu] atau [syarat promo] bila belum ada datanya.",
-  "trendBrief": "Ide ini dari berita {source} ({date}): \"{title}\". Ringkasan: {summary} Pakai hanya fakta dari berita ini, jangan menambah angka atau klaim. Kaitkan dengan usaha dan pelanggan brand ini, tulis ulang dengan kata-kata sendiri, dan sebutkan sumbernya di slide terakhir: \"Sumber: {source}\".",
+  "trendBrief": "Ide ini dari berita {source}: \"{title}\". Ringkasan: {summary} Pakai hanya fakta dari berita ini, jangan menambah angka atau klaim. Kaitkan dengan usaha dan pelanggan brand ini, tulis ulang dengan kata-kata sendiri, dan sebutkan sumbernya di slide terakhir: \"Sumber: {source}\".",
   "filters": {
     "all": "Semua",
     "category": {
@@ -260,7 +260,9 @@
     "fit": "Cocok {score}",
     "continue": "Lanjutkan",
     "open": "Buka carousel",
-    "draft": "Belum selesai"
+    "draft": "Belum selesai",
+    "reel": "Jadikan Reels",
+    "reelOpen": "Buka Reels"
   },
   "locked": {
     "title": "{count, plural, other {# ide lainnya}} terbuka dengan langganan Lite",
@@ -278,7 +280,8 @@
   "errors": {
     "missing": "Ide ini sudah tidak ada di daftar. Muat ulang halaman.",
     "locked": "Ide ini terbuka dengan langganan Lite.",
-    "failed": "Ide belum bisa dibuka. Coba lagi sebentar lagi."
+    "failed": "Ide belum bisa dibuka. Coba lagi sebentar lagi.",
+    "reelFailed": "Reels belum bisa dibuat. Coba lagi sebentar lagi."
   },
   "tabs": {
     "trends": "Tren Hari Ini",
@@ -289,5 +292,29 @@
     "boosted": "Dari Boost FYP",
     "scripted": "Skrip siap",
     "noScript": "Belum ada skrip"
+  },
+  "reel": {
+    "title": "Jadikan Reels",
+    "explain": "Berita ini jadi video dengan suara dan subtitle. Setelah jadi, semuanya bisa kamu ubah.",
+    "voice": "Suara",
+    "sound": {
+      "Ardi": "Laki-laki",
+      "Gadis": "Perempuan",
+      "Andrew": "Laki-laki, Inggris",
+      "Ava": "Perempuan, Inggris"
+    },
+    "music": "Musik",
+    "withMusic": "Musik latar",
+    "noMusic": "Tanpa musik",
+    "calm": "Berita duka, bencana, kecelakaan, dan kejahatan tidak dijadikan Reels. Buat carousel saja.",
+    "credit": "Kreditnya sama dengan carousel 5 slide. Kalau gagal atau dibatalkan, kreditnya kembali.",
+    "check": "Naskah, foto, dan video disusun otomatis dari berita. Periksa angka, nama, dan gambarnya sebelum diterbitkan.",
+    "cancel": "Batal",
+    "make": "Buat Reels",
+    "starting": "Menyiapkan…",
+    "mine": "Video saya",
+    "spent": "Jatah kontenmu tidak cukup untuk membuat Reels.",
+    "spentText": "Video yang sudah ada tetap bisa disunting dan diunduh.",
+    "options": "Lihat pilihan"
   }
 }

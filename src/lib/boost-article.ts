@@ -120,22 +120,26 @@ export function newsPhotoUrl(rssImage: string | null, html: string, articleUrl: 
   // detik's clean photo is the RSS one; elsewhere the RSS one is often a small thumbnail of the og:image.
   const candidates = detik(rssImage) ? [rssImage, ogImage] : [ogImage, rssImage]
   for (const candidate of candidates) {
-    if (!candidate) continue
-    let url: URL
-    try {
-      url = new URL(candidate, articleUrl)
-    } catch {
-      continue
-    }
-    if (url.protocol !== 'https:' || /\/api\/wm\//.test(url.pathname) || /gstatic\.com$/.test(url.hostname)) continue
-    if (/(^|\.)detik\.net\.id$/.test(url.hostname)) {
-      url.searchParams.set('w', '1200')
-      url.searchParams.set('q', '90')
-      return url.toString()
-    }
-    return url.toString()
+    const url = candidate && cleanPhotoUrl(candidate, articleUrl)
+    if (url) return url
   }
   return null
+}
+
+/** The address a photo is fetched at, or null for one that is never used (a watermark, a search thumbnail, no HTTPS). */
+function cleanPhotoUrl(address: string, articleUrl: string): string | null {
+  let url: URL
+  try {
+    url = new URL(address, articleUrl)
+  } catch {
+    return null
+  }
+  if (url.protocol !== 'https:' || /\/api\/wm\//.test(url.pathname) || /gstatic\.com$/.test(url.hostname)) return null
+  if (/(^|\.)detik\.net\.id$/.test(url.hostname)) {
+    url.searchParams.set('w', '1200')
+    url.searchParams.set('q', '90')
+  }
+  return url.toString()
 }
 
 /** Words that introduce a photo's credit: "Foto: …", "FOTO/dok…", "Dok. …", "(Doc: …)". */
@@ -150,14 +154,16 @@ function photoCaption(html: string): string {
     .find((text) => CREDIT_LABEL.test(text) || /\([^()]{3,80}\)\.?$/.test(text) || AGENCY.test(text)) ?? ''
 }
 
-/** The lead photo's credit as the outlet printed it, e.g. "Grandyos Zafna/detikcom"; null when there is none to read. */
-export function photoCredit(html: string): string | null {
-  const text = photoCaption(html)
-  const bracket = /\(([^()]{3,80})\)\s*\.?$/.exec(text)?.[1]
-  const after = /\b(?:foto|photo)\s*[:/]\s*([^()]{2,80})$/i.exec(text)?.[1] ?? /\b((?:dok|doc)\s*[:.]\s*[^()]{2,80})$/i.exec(text)?.[1]
+/** The credit in a caption as the outlet printed it, e.g. "Grandyos Zafna/detikcom"; null when there is none to read. */
+export function captionCredit(caption: string): string | null {
+  const bracket = /\(([^()]{3,80})\)\s*\.?$/.exec(caption)?.[1]
+  const after = /\b(?:foto|photo)\s*[:/]\s*([^()]{2,80})$/i.exec(caption)?.[1] ?? /\b((?:dok|doc)\s*[:.]\s*[^()]{2,80})$/i.exec(caption)?.[1]
   const credit = (bracket ?? after)?.trim().replace(/^(?:foto|photo|doc)\s*[:/]\s*/i, '').replace(/[).\s]+$/, '')
   return credit || null
 }
+
+/** The lead photo's credit; null when there is none to read. */
+export const photoCredit = (html: string) => captionCredit(photoCaption(html))
 
 /**
  * The cover may use the outlet's lead photo unless its credit names an agency, a stock site, a social account or
@@ -170,12 +176,105 @@ export function creditAllowed(credit: string | null, caption = ''): boolean {
   return !AGENCY.test(caption) && !/\bANTARA\b/.test(caption)
 }
 
+/** A photo of the article: its address, what the outlet wrote under it, and whose it is (null: not readable). */
+export interface ArticlePhoto { url: string; caption: string; credit: string | null }
+
+/** A social account's picture or a handout, wherever the caption says so: not the outlet's to share. */
+const LENT = /(?:^|\s|\()@\w|\b(?:threads|courtesy|handout|(?:press|pr|publicity) (?:photo|picture))\b/i
+/** Photos of one story a reel looks at besides the lead one. */
+const MAX_PHOTOS = 8
+
+/**
+ * The photos inside the story that carry a caption of their own, in order and without the lead one (`lead`, its
+ * address). The caption is what tells them from a banner or a related story's thumbnail, and what they may be shown
+ * for; one whose credit the outlet can't speak for is left out, as for the cover.
+ */
+export function articlePhotos(html: string, articleUrl: string, lead: string | null = null): ArticlePhoto[] {
+  const body = html.replace(/<(script|style|noscript|nav|footer|aside|form|template)\b[\s\S]*?<\/\1>/gi, ' ')
+  const file = (url: string) => new URL(url).pathname.replace(/^.*\//, '').replace(/[-_]\d+x\d+(?=\.\w+$)|_169(?=\.\w+$)/, '')
+  const taken = new Set(lead ? [file(lead)] : [])
+  const out: ArticlePhoto[] = []
+  const images = [...body.matchAll(/<img\b[^>]*>/gi)]
+  for (const [index, match] of images.entries()) {
+    const address = ['data-src', 'data-original', 'data-lazy-src', 'src']
+      .map((name) => new RegExp(`\\s${name}=["']([^"']+)["']`, 'i').exec(match[0])?.[1]).find((value) => value && !/^data:|\.(?:gif|svg)(?:$|\?)/i.test(value))
+    const url = address ? cleanPhotoUrl(decode(address), articleUrl) : null
+    if (!url || taken.has(file(url))) continue
+    const after = body.slice(match.index + match[0].length, Math.min(images[index + 1]?.index ?? Infinity, match.index + match[0].length + 1_500))
+    const caption = captionAfter(after)
+    const credit = captionCredit(caption)
+    if (caption.length < 15 || LENT.test(caption) || !creditAllowed(credit, caption)) continue
+    taken.add(file(url))
+    out.push({ url, caption, credit })
+    if (out.length === MAX_PHOTOS) break
+  }
+  return out
+}
+
+/** The caption right after a picture: its <figcaption>, a caption block, or the cell of detik's inserted photo table. */
+function captionAfter(html: string): string {
+  // A table is only a picture's frame when its text gives a credit: related stories come in tables too.
+  const cell = plain(/^([\s\S]{0,900}?)<\/table>/i.exec(html)?.[1] ?? '')
+  const inner = /^(?:(?!<\/figure>)[\s\S])*?<figcaption\b[^>]*>([\s\S]*?)<\/figcaption>/i.exec(html)?.[1]
+    ?? /^(?:\s|<\/?(?:a|div|span|picture|source|p|br|center)\b[^>]*>)*?<([a-z0-9]+)\b[^>]*class="[^"]*(?:caption|keterangan)[^"]*"[^>]*>([\s\S]{0,900}?)<\/\1>/i.exec(html)?.[2]
+    ?? (CREDIT_LABEL.test(cell) || captionCredit(cell) ? cell : '')
+  return inner ? plain(inner).replace(/\\+$/, '').trim().slice(0, 400) : ''
+}
+
+/**
+ * The day the story came out, as YYYY-MM-DD: the page's `article:published_time`, else its JSON-LD `datePublished`;
+ * null without either. The day is the one the page itself wrote; only an Indonesian page that writes UTC is read in
+ * Jakarta's time. A feed's date is never used: it can be the day the feed picked the story up (QA, 28 Dec 2026).
+ */
+export function publishedDay(html: string, now = Date.now()): string | null {
+  const jsonLd = [...html.matchAll(/<script\b[^>]*application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)]
+    .map((match) => /"datePublished"\s*:\s*"([^"]+)"/.exec(match[1])?.[1])
+  for (const written of [meta(html, 'article:published_time'), ...jsonLd]) {
+    const day = /^\s*(\d{4}-\d{2}-\d{2})(?:$|[T ])/.exec(written ?? '')?.[1]
+    const time = day ? Date.parse(day) : NaN
+    if (!written || Number.isNaN(time) || time > now + 86_400_000) continue
+    const exact = Date.parse(written)
+    if (/(?:Z|[+-]00:?00)\s*$/.test(written) && /<html\b[^>]*\blang=["']id/i.test(html) && !Number.isNaN(exact)) {
+      return new Date(exact + 7 * 3_600_000).toISOString().slice(0, 10)
+    }
+    return day ?? null
+  }
+  return null
+}
+
 export interface Article {
   /** The story's text over all its pages; '' when it could not be read (the RSS summary is used instead). */
   text: string
-  /** The cover photo's address and printed credit (null: none could be read), or null when the cover may use no photo. */
-  photo: { url: string; credit: string | null } | null
+  /** The cover photo with its printed credit (null: none could be read), or null when the cover may use no photo. */
+  photo: ArticlePhoto | null
+  /** The other photos inside the story that have a caption, for a reel's scenes. */
+  photos: ArticlePhoto[]
+  /** YYYY-MM-DD, or null when the page doesn't say when the story came out. */
+  published: string | null
 }
+
+/** The source as it is printed: the outlet and the story's day, or the outlet alone when the day isn't known. */
+export const sourceAndDay = (story: { source: string; date: string }) => [story.source, story.date].filter(Boolean).join(' · ')
+
+/**
+ * Days said from today's side ("hari ini", "besok", "yesterday"): a post is read days after its story, and by then they
+ * are wrong (QA, 28 Dec 2026). "Mulai besok" goes whole; a "today's" is left, since cutting it breaks the sentence.
+ */
+const RELATIVE_DAY = /(?:\b(?:(?:mulai|sejak|per|pada|untuk|starting|since|as of) )?(?:(?:hari ini|siang ini|sore ini|malam ini|pagi ini|besok lusa|besok|esok hari|lusa|kemarin lusa|kemarin|tadi (?:pagi|siang|sore|malam)|tadi|semalam)(?: (?:pagi|siang|sore|malam))?|today|tonight|tomorrow|yesterday|this (?:morning|afternoon|evening)|last night))(?![\w'’-])/gi
+
+export const saysRelativeDay = (text: string) => text.search(RELATIVE_DAY) >= 0
+
+/** The text without them, its spaces, commas and capital put right; a text that is nothing else stays as it was. */
+export function withoutRelativeDay(text: string): string {
+  if (!saysRelativeDay(text)) return text
+  const cut = text.replace(RELATIVE_DAY, '').replace(/[ \t]{2,}/g, ' ').replace(/ +([,.;:!?])/g, '$1').replace(/([,;:])(?:\s*[,;:])+/g, '$1')
+    .replace(/(^|[.!?]\s+|\n)[ ,;:]+/g, '$1').replace(/[,;:]+([.!?])/g, '$1').replace(/\( +/g, '(').replace(/\(\)\s*/g, '').trim()
+  if (!/[\p{L}\d]/u.test(cut)) return text
+  return cut.replace(/(^|[.!?]\s+)(\p{Ll})/gu, (whole, before: string, letter: string, at: number) =>
+    at === 0 && !/^\P{L}*\p{Lu}/u.test(text) ? whole : before + letter.toUpperCase())
+}
+
+export const NO_ARTICLE: Article = { text: '', photo: null, photos: [], published: null }
 
 const USER_AGENT = 'Mozilla/5.0 (compatible; CarouselyBot/1.0; +https://carousely.ai.id)'
 
@@ -187,22 +286,28 @@ async function fetchPage(url: string, signal: AbortSignal): Promise<string | nul
   return html.length > 3_000_000 ? html.slice(0, 3_000_000) : html
 }
 
-/** The story at `url` (with its later pages) and its cover photo, best effort: a failure gives an empty Article. */
+/** The story at `url` (with its later pages), its photos and its day, best effort: a failure gives an empty Article. */
 export async function readArticle(url: string, rssImage: string | null, signal: AbortSignal): Promise<Article> {
-  if (isExcludedHost(url)) return { text: '', photo: null }
+  if (isExcludedHost(url)) return NO_ARTICLE
   const first = await fetchPage(firstPageUrl(url), signal)
-  if (!first) return { text: '', photo: null }
+  if (!first) return NO_ARTICLE
   const paragraphs = articleParagraphs(first)
+  const photoUrl = newsPhotoUrl(rssImage, first, url)
+  const photos = articlePhotos(first, url, photoUrl)
   for (const next of nextPageUrls(first, url)) {
     if (paragraphs.join('\n').length > MAX_TEXT) break
     const html = await fetchPage(next, signal)
-    if (html) paragraphs.push(...articleParagraphs(html).filter((text) => !paragraphs.includes(text)))
+    if (!html) continue
+    paragraphs.push(...articleParagraphs(html).filter((text) => !paragraphs.includes(text)))
+    photos.push(...articlePhotos(html, url, photoUrl).filter((photo) => !photos.some((known) => known.url === photo.url)))
   }
   const joined = paragraphs.join('\n\n').slice(0, MAX_TEXT)
-  const credit = photoCredit(first)
-  const photoUrl = newsPhotoUrl(rssImage, first, url)
+  const caption = photoCaption(first)
+  const credit = captionCredit(caption)
   return {
     text: joined.length >= MIN_TEXT ? joined : '',
-    photo: photoUrl && creditAllowed(credit, photoCaption(first)) ? { url: photoUrl, credit } : null,
+    photo: photoUrl && creditAllowed(credit, caption) ? { url: photoUrl, caption, credit } : null,
+    photos: photos.slice(0, MAX_PHOTOS),
+    published: publishedDay(first),
   }
 }

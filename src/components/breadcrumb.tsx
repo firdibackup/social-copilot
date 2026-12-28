@@ -4,13 +4,13 @@ import { useTranslations } from 'next-intl'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { PiCaretRight, PiHouse } from 'react-icons/pi'
-import { ADMIN_ITEM, isActive, NAV_ITEMS } from './nav-items'
+import { ADMIN_ITEM, isActive, NAV_ITEMS, VIDEO_ITEM } from './nav-items'
 
 /** Home › the current page, at the top of the main card. A phone has room for the home icon only; its bottom bar marks the page. */
 export function Breadcrumb() {
   const t = useTranslations('shell')
   const pathname = usePathname()
-  const page = [...NAV_ITEMS, ADMIN_ITEM].find((item) => isActive(item, pathname))
+  const page = [...NAV_ITEMS, VIDEO_ITEM, ADMIN_ITEM].find((item) => isActive(item, pathname))
 
   return (
     <nav aria-label={t('breadcrumb')} className="flex min-w-0 items-center gap-2 text-sm">

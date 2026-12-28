@@ -1,0 +1,73 @@
+'use client'
+
+import { useTranslations } from 'next-intl'
+import { useEffect, useRef, useState } from 'react'
+import { PiArrowsClockwise, PiFilmSlate } from 'react-icons/pi'
+import type { TrendIdea } from '@/lib/trend-options'
+import { voicesFor, type VoiceName } from '@/lib/video/options'
+
+const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent'
+const CHOICE = 'flex min-h-11 cursor-pointer items-center gap-2.5 rounded-lg border border-hairline px-3 text-sm text-ink hover:border-accent/50 has-checked:border-accent has-checked:bg-accent-soft/45 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent'
+
+/** What a story's Reels sounds like, and what it costs, before anything starts. */
+export function ReelDialog({ idea, language, busy, failure, onMake, onClose }: {
+  idea: TrendIdea; language: string; busy: boolean; failure: string | null; onMake: (voice: VoiceName, music: boolean) => void; onClose: () => void
+}) {
+  const t = useTranslations('ideas.reel')
+  const ref = useRef<HTMLDialogElement>(null)
+  const voices = voicesFor(language)
+  const [voice, setVoice] = useState<VoiceName>(voices[0].name)
+  const [music, setMusic] = useState(true)
+  useEffect(() => { ref.current?.showModal() }, [])
+
+  return (
+    <dialog ref={ref} aria-labelledby="reel-title" onCancel={(event) => { if (busy) event.preventDefault() }} onClose={onClose}
+      onClick={(event) => { if (event.target === event.currentTarget && !busy) event.currentTarget.close() }}
+      className="m-auto w-[min(28rem,calc(100vw-1.5rem))] rounded-2xl border border-hairline bg-white p-0 text-ink shadow-xl backdrop:bg-[rgb(20_21_31/0.36)] backdrop:backdrop-blur-[3px]">
+      <form onSubmit={(event) => { event.preventDefault(); onMake(voice, music) }} className="space-y-4 p-5">
+        <div>
+          <h2 id="reel-title" className="text-lg font-semibold">{t('title')}</h2>
+          <p className="mt-1 line-clamp-2 text-sm font-medium break-words">{idea.title}</p>
+          <p className="mt-1 text-sm text-ink-muted">{t('explain')}</p>
+        </div>
+        <fieldset disabled={busy}>
+          <legend className="mb-1.5 text-sm font-semibold">{t('voice')}</legend>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {voices.map(({ name, label }) => (
+              <label key={name} className={CHOICE}>
+                <input type="radio" name="voice" checked={voice === name} onChange={() => setVoice(name)} className="size-4 shrink-0 accent-accent outline-none" />
+                <span className="min-w-0"><span className="block font-medium">{label}</span><span className="block text-xs text-ink-muted">{t(`sound.${label}`)}</span></span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <fieldset disabled={busy}>
+          <legend className="mb-1.5 text-sm font-semibold">{t('music')}</legend>
+          <div className="grid grid-cols-2 gap-2">
+            {[true, false].map((on) => (
+              <label key={String(on)} className={CHOICE}>
+                <input type="radio" name="music" checked={music === on} onChange={() => setMusic(on)} className="size-4 shrink-0 accent-accent outline-none" />
+                {t(on ? 'withMusic' : 'noMusic')}
+              </label>
+            ))}
+          </div>
+          <p className="mt-1.5 text-xs text-ink-muted">{t('calm')}</p>
+        </fieldset>
+        <div className="space-y-1 rounded-lg bg-zinc-100 px-3 py-2.5 text-[13px]">
+          <p className="font-semibold">{t('credit')}</p>
+          <p>{t('check')}</p>
+        </div>
+        {failure && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">{failure}</p>}
+        <div className="flex gap-2 sm:justify-end">
+          <button type="button" disabled={busy} onClick={() => ref.current?.close()}
+            className={`h-11 flex-1 rounded-lg border border-hairline bg-white px-4 text-sm font-semibold hover:bg-zinc-50 disabled:text-zinc-500 sm:flex-none ${FOCUS}`}>{t('cancel')}</button>
+          <button disabled={busy}
+            className={`inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-lg bg-accent px-4 text-sm font-semibold text-white hover:bg-accent-deep disabled:opacity-60 sm:flex-none ${FOCUS}`}>
+            {busy ? <PiArrowsClockwise size={16} aria-hidden="true" className="animate-spin motion-reduce:animate-none" /> : <PiFilmSlate size={16} aria-hidden="true" />}
+            {t(busy ? 'starting' : 'make')}
+          </button>
+        </div>
+      </form>
+    </dialog>
+  )
+}

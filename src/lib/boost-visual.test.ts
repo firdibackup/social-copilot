@@ -9,13 +9,15 @@ const slides = [{ label: 'Hook', title: 'WhatsApp mati?', body: '' }, { label: '
 
 const cover = (author: string, license = 'CC BY 4.0'): CommonsCover['photos'][number] => ({
   bytes: Buffer.from(''),
-  photo: { title: 'Foto', author, license, pageUrl: `https://commons.wikimedia.org/wiki/${author}`, thumbUrl: '', imageUrl: '', width: 1000, height: 1000 },
+  photo: { title: 'Foto', about: '', author, license, pageUrl: `https://commons.wikimedia.org/wiki/${author}`, thumbUrl: '', imageUrl: '', width: 1000, height: 1000 },
 })
 
 describe('buildVisualMessages', () => {
   it('works from the story and the script, and forbids props from elsewhere', () => {
     const [system, user] = buildVisualMessages(story, slides, null)
     expect(system.content).toContain('cangkir kopi')
+    // An invented café front under the café's own name passes for a photo of it (QA, 28 Dec 2026).
+    expect(system.content).toContain('yang DISEBUT NAMANYA di berita tidak boleh digambar')
     expect(user.content).toContain('Pengguna tidak bisa mengirim pesan.')
     expect(user.content).toContain('2. [Fakta] Pesan tertahan')
     expect(user.content).toContain('foto_layak: null')

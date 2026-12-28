@@ -108,6 +108,8 @@ interface ContentEditorProps {
   edits: SlideEdit[]
   /** Urungkan and Ulangi of each AI-edited image, by its asset id. */
   versions: Readonly<Record<string, SlideVersions>>
+  /** The post goes out as a Reel: its picture is the video's cover and is made in the video editor, so only the caption changes here. */
+  reel: boolean
   /** The idea a new post starts from (`?ide=`). */
   idea: Idea | null
   job: ContentJob | null
@@ -171,6 +173,7 @@ export function ContentEditor({
   slides,
   edits,
   versions,
+  reel,
   idea,
   job,
   account,
@@ -248,7 +251,7 @@ export function ContentEditor({
   const libraryRequest = useRef<Promise<void> | null>(null)
   const libraryLoadedAt = useRef(0)
   const [active, setActive] = useState(0)
-  const [target, setTarget] = useState<'slide' | 'caption'>('slide')
+  const [target, setTarget] = useState<'slide' | 'caption'>(reel ? 'caption' : 'slide')
   const [notice, setNotice] = useState<{ tone: NoticeTone; text: string } | null>(null)
   const postId = post?.id
   // A carousel just made from a template says once how many of its photo slots are still empty.
@@ -371,7 +374,7 @@ export function ContentEditor({
   const locked = !editable || inProgress || (job?.kind === 'content' && job.status !== 'ready')
   // While photos can be added, the add card follows the last slide. A new post gets it once it has photos, so a
   // picker closed without Selesai can be opened again.
-  const canAdd = (post !== null || media.length > 0) && !locked && !editing && busy === null && items.length < MAX_MEDIA
+  const canAdd = !reel && (post !== null || media.length > 0) && !locked && !editing && busy === null && items.length < MAX_MEDIA
   const activeIndex = Math.min(active, Math.max(canAdd ? items.length : items.length - 1, 0))
   const current = items[activeIndex]
   const first = media[0]
@@ -551,7 +554,7 @@ export function ContentEditor({
 
   function selectSlide(index: number) {
     setActive(index)
-    setTarget('slide')
+    if (!reel) setTarget('slide')
   }
 
   function movePhoto(index: number, offset: -1 | 1) {
@@ -963,9 +966,9 @@ export function ContentEditor({
   ) : editable ? (
     <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
       <span className="flex items-center gap-1">
-         {t('message37')} <TargetButton active={target === 'slide'} onClick={() => setTarget('slide')}>
+         {t('message37')} {!reel && <TargetButton active={target === 'slide'} onClick={() => setTarget('slide')}>
           {current ? `Slide ${activeIndex + 1}` : 'Slide'}
-        </TargetButton>
+        </TargetButton>}
         <TargetButton active={target === 'caption'} onClick={() => setTarget('caption')}>
           Caption
         </TargetButton>
@@ -1032,7 +1035,7 @@ export function ContentEditor({
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-3 md:px-8">
         <div className="mx-auto flex max-w-[680px] flex-col gap-4 pb-6">
-          <Link href="/buat" className="inline-flex items-center gap-1 text-sm text-ink-muted md:hidden">
+          <Link href="/buat" className="inline-flex min-h-10 items-center gap-1 self-start text-sm text-ink-muted md:hidden">
             <ArrowLeft size={16} aria-hidden="true" />
              {t('message44')} </Link>
           {notices}
@@ -1117,7 +1120,7 @@ export function ContentEditor({
             ratio={ratio}
             remaking={remaking}
             running={retrying}
-            editable={!locked && !editing && busy === null}
+            editable={!reel && !locked && !editing && busy === null}
             edits={slideEdits}
             onCancelEdit={(id) => void cancel('edit', id)}
             onRetryEdit={(id) => void retryEdit(id)}
@@ -1136,10 +1139,10 @@ export function ContentEditor({
             caption={captionArea}
             onAdd={canAdd ? openPicker : undefined}
             maxSlides={MAX_MEDIA}
-            onEditDesign={post && !locked && busy === null ? (assetId) => void openLayerEditor(assetId) : undefined}
-            onMagicLayers={post && !locked && busy === null ? (assetId) => void startMagic(assetId) : undefined}
+            onEditDesign={post && !reel && !locked && busy === null ? (assetId) => void openLayerEditor(assetId) : undefined}
+            onMagicLayers={post && !reel && !locked && busy === null ? (assetId) => void startMagic(assetId) : undefined}
             versions={versions}
-            onRestore={post && !locked && !editing && busy === null && !mediaUnsaved
+            onRestore={post && !reel && !locked && !editing && busy === null && !mediaUnsaved
               ? (assetId, targetAssetId) => void restoreVersion(post.id, assetId, targetAssetId) : undefined}
             restoring={restoring}
             cover={!post && templateMode && design.slug !== AUTO_TEMPLATE && !draft.writing && job?.kind !== 'content' ? (
@@ -1383,7 +1386,7 @@ function TargetButton({ active, onClick, children }: { active: boolean; onClick:
       type="button"
       aria-pressed={active}
       onClick={onClick}
-      className={`rounded-md px-2 py-0.5 font-medium transition-colors ${active ? 'bg-accent-soft text-accent' : 'text-ink-muted hover:bg-zinc-100'}`}
+      className={`min-h-10 rounded-md px-2 py-0.5 font-medium transition-colors md:min-h-0 ${active ? 'bg-accent-soft text-accent' : 'text-ink-muted hover:bg-zinc-100'}`}
     >
       {children}
     </button>

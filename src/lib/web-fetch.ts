@@ -1,9 +1,14 @@
 import 'server-only'
 import { lookup } from 'node:dns/promises'
+import { createWriteStream } from 'node:fs'
 import { isIP } from 'node:net'
+import { Readable, Transform } from 'node:stream'
+import { pipeline } from 'node:stream/promises'
+import type { ReadableStream as WebReadable } from 'node:stream/web'
 import { imageType, MAX_IMAGE_BYTES, type ImageType } from './image'
 
 const TIMEOUT_MS = 10_000
+const DOWNLOAD_MS = 5 * 60_000
 const MAX_REDIRECTS = 4
 const USER_AGENT = 'Mozilla/5.0 (compatible; Carousely/1.0)'
 
@@ -108,10 +113,8 @@ export interface Fetched {
   url: string
 }
 
-/**
- * GETs a public URL, checking every redirect hop itself. Errors carry no URL: Instagram CDN links are signed.
- */
-export async function fetchPublic(input: string, maxBytes: number, options: FetchPublicOptions = {}): Promise<Fetched> {
+/** GETs a public URL, checking every redirect hop itself. Errors carry no URL: Instagram CDN links are signed. */
+async function openPublic(input: string, options: FetchPublicOptions, signal: () => AbortSignal): Promise<{ response: Response; url: string }> {
   let url = checkedUrl(input)
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
     if (options.allowedHostname && url.hostname !== options.allowedHostname) {
@@ -121,7 +124,7 @@ export async function fetchPublic(input: string, maxBytes: number, options: Fetc
     const response = await fetch(url, {
       redirect: 'manual',
       headers: { 'user-agent': options.userAgent ?? USER_AGENT, accept: '*/*' },
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: signal(),
     }).catch((error: unknown) => {
       const timedOut = error instanceof Error && error.name === 'TimeoutError'
       throw new RemoteFetchError(timedOut ? 'Terlalu lama menjawab.' : 'Tidak bisa dihubungi.')
@@ -136,10 +139,37 @@ export async function fetchPublic(input: string, maxBytes: number, options: Fetc
       await response.body?.cancel()
       throw new RemoteFetchError(`Server menjawab HTTP ${response.status}.`)
     }
-    const bytes = await readLimited(response, maxBytes)
-    return { bytes, contentType: response.headers.get('content-type') ?? '', url: url.toString() }
+    return { response, url: url.toString() }
   }
   throw new RemoteFetchError('Terlalu banyak redirect.')
+}
+
+export async function fetchPublic(input: string, maxBytes: number, options: FetchPublicOptions = {}): Promise<Fetched> {
+  const { response, url } = await openPublic(input, options, () => AbortSignal.timeout(TIMEOUT_MS))
+  const bytes = await readLimited(response, maxBytes)
+  return { bytes, contentType: response.headers.get('content-type') ?? '', url }
+}
+
+/** Like fetchPublic, for files too big for memory: written to `path` as they arrive. */
+export async function downloadPublic(input: string, path: string, maxBytes: number, signal: AbortSignal, options: FetchPublicOptions = {}): Promise<{ contentType: string; bytes: number }> {
+  const whole = AbortSignal.any([signal, AbortSignal.timeout(DOWNLOAD_MS)])
+  const { response } = await openPublic(input, options, () => whole)
+  if (Number(response.headers.get('content-length')) > maxBytes || !response.body) {
+    await response.body?.cancel()
+    throw new RemoteFetchError('Ukurannya melebihi batas.')
+  }
+  let bytes = 0
+  const limit = new Transform({
+    transform(chunk: Buffer, _encoding, next) {
+      bytes += chunk.length
+      next(bytes > maxBytes ? new RemoteFetchError('Ukurannya melebihi batas.') : null, chunk)
+    },
+  })
+  await pipeline(Readable.fromWeb(response.body as WebReadable), limit, createWriteStream(path), { signal: whole }).catch((error: unknown) => {
+    signal.throwIfAborted()
+    throw error instanceof RemoteFetchError ? error : new RemoteFetchError('Terputus saat diunduh.')
+  })
+  return { contentType: response.headers.get('content-type') ?? '', bytes }
 }
 
 /** A JPEG, PNG or WebP, judged by its bytes. */

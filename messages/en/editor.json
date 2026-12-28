@@ -436,6 +436,8 @@
     "message5": "Saved"
   },
   "statusNote": {
+    "reel": "This post goes out as a Reel. The picture below is its cover. Change the video and its cover in the video editor.",
+    "openVideo": "Open in video editor",
     "seePlans": "See plans",
     "message1": "The last publishing attempt is unconfirmed, so this post is locked to avoid publishing twice. Choose Try again (we'll check Instagram first) or Duplicate to edit a copy.",
     "message2": "Attempt ",
@@ -561,6 +563,7 @@
   },
   "publishChecks": {
     "message1": "Choose at least 1 photo.",
+    "reelHeld": "Automatic publishing of reels is not open for your account yet. Download the video, then upload it to Instagram yourself.",
     "needsThreads": "Threads isn't connected or needs reconnecting. Connect it in Settings, or disable Threads for this post."
   },
   "density": {

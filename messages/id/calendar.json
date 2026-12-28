@@ -13,7 +13,7 @@
     "newPost": "Post baru",
     "deleted": "Post dihapus dari aplikasi. Post yang sudah terbit tetap ada di Instagram."
   },
-  "monthView": { "previous": "Bulan sebelumnya", "next": "Bulan berikutnya" },
+  "monthView": { "previous": "Bulan sebelumnya", "next": "Bulan berikutnya", "allDrafts": "Lihat semua draf" },
   "weekView": { "previous": "Minggu sebelumnya", "next": "Minggu berikutnya", "label": "Minggu {period}", "empty": "Kosong" },
   "day": {
     "today": "Hari ini",

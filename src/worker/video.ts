@@ -1,0 +1,53 @@
+// Video worker: `npm run worker:video`. Apart from the other worker, so a render that dies or eats memory never holds up
+// slides, chat or publishing. One job of each group at a time, and only
+// one of them at the heavy work (heavy.ts): a render, a conversion or a transcription. The rest mostly waits on others.
+import { getAppSettings } from '@/lib/app-settings'
+import { describeError } from '@/lib/errors'
+import { processVideoJob, sweepVideoFiles } from '@/lib/video/job-runner'
+import { claimVideoJob } from '@/lib/video/jobs'
+import type { JobKind } from '@/lib/video/options'
+
+const IDLE_MS = 3_000
+const SWEEP_MS = 60 * 60 * 1000
+
+/** Aborted by pm2's stop signal: the job in hand goes back in the queue instead of holding up the restart. */
+const stopping = new AbortController()
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    const done = () => { clearTimeout(timer); stopping.signal.removeEventListener('abort', done); resolve() }
+    const timer = setTimeout(done, ms)
+    stopping.signal.addEventListener('abort', done)
+    if (stopping.signal.aborted) done()
+  })
+}
+
+async function jobLoop(kinds: readonly JobKind[]): Promise<void> {
+  while (!stopping.signal.aborted) {
+    try {
+      // Switched off in Admin › Pengaturan: what runs is finished, what waits stays in the queue and holds no credits.
+      const job = (await getAppSettings()).videoAccess === 'off' ? null : await claimVideoJob(kinds)
+      if (job) {
+        const started = Date.now()
+        await processVideoJob(job, stopping.signal)
+        console.log(`[video] ${job.kind} ${job.id} selesai dalam ${Math.round((Date.now() - started) / 1000)} dtk`)
+        continue
+      }
+    } catch (error) {
+      console.error('[video] antrean gagal dibaca:', describeError(error))
+    }
+    await sleep(IDLE_MS)
+  }
+}
+
+async function sweepLoop(): Promise<void> {
+  while (!stopping.signal.aborted) {
+    try { await sweepVideoFiles() } catch (error) { console.error('[video] pembersihan berkas gagal:', describeError(error)) }
+    await sleep(SWEEP_MS)
+  }
+}
+
+for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => stopping.abort(new Error('worker berhenti')))
+
+console.log('[video] berjalan: render/subtitle, reel, suara, gambar AI, dan berkas; satu kerja berat pada satu waktu')
+void Promise.all([jobLoop(['render', 'subtitle']), jobLoop(['reel']), jobLoop(['voice']), jobLoop(['image']), jobLoop(['media', 'import']), sweepLoop()]).then(() => console.log('[video] berhenti'))

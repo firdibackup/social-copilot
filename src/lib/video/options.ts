@@ -1,0 +1,177 @@
+import type { PostStatus } from '../post-status'
+import type { Motion, Transition, VideoDoc } from './doc'
+import type { ReelCard } from './reel-cards'
+
+/** What the browser and the server share about projects, files and jobs. No server code here. */
+
+export type JobKind = 'reel' | 'render' | 'media' | 'import' | 'voice' | 'image' | 'subtitle'
+export type JobStatus = 'pending' | 'running' | 'ready' | 'failed' | 'cancelled'
+export type AssetKind = 'video' | 'audio' | 'image'
+
+/** Why something didn't work, as a key of messages/<bahasa>/video.json `errors`. */
+export const VIDEO_ERRORS = [
+  'server', 'busy', 'connection', 'refused', 'quota', 'trial', 'storage', 'stopped', 'cancelled',
+  'project_missing', 'project_broken', 'asset_missing', 'daily_limit', 'too_many_projects', 'reel_running', 'invalid_media', 'invalid_doc', 'empty_doc', 'too_short', 'over_limit', 'conflict',
+  'too_big', 'too_long', 'bad_file', 'rights_missing', 'bad_link', 'link_unsupported', 'source_blocked', 'source_failed', 'no_license', 'license_limits', 'license_sharealike', 'start_late',
+  'trend_missing', 'trend_locked', 'article_unreadable', 'script', 'no_pictures', 'pictures_busy', 'voice', 'image', 'subtitle', 'no_speech', 'in_use',
+  'not_rendered', 'already_published', 'post_locked', 'post_publishing', 'caption_long', 'time_invalid', 'publish_closed', 'reels_closed', 'story_sensitive',
+] as const
+/** A second try ends the same way: no Coba lagi for these. */
+export const FINAL_ERRORS: readonly VideoErrorCode[] = ['reels_closed', 'story_sensitive']
+export type VideoErrorCode = (typeof VIDEO_ERRORS)[number]
+export const isVideoError = (value: unknown): value is VideoErrorCode => VIDEO_ERRORS.some((code) => code === value)
+
+/** What a running job is doing, as a key of video.json `steps`. */
+export const JOB_STEPS = ['', 'reading', 'writing', 'voice', 'visuals', 'visuals_waiting', 'rewriting', 'assembling', 'fetching', 'converting', 'painting', 'listening', 'preparing', 'drawing', 'saving'] as const
+export type JobStep = (typeof JOB_STEPS)[number]
+
+const MB = 1024 * 1024
+export const UPLOAD_LIMITS: Record<AssetKind, { bytes: number; ms: number }> = {
+  video: { bytes: 200 * MB, ms: 5 * 60_000 },
+  audio: { bytes: 40 * MB, ms: 10 * 60_000 },
+  image: { bytes: 20 * MB, ms: 0 },
+}
+/** A reel costs what a carousel of this many slides costs, and a free account's reel is one of its free carousels. */
+export const REEL_UNITS = 5
+/** Instagram takes a reel from 3 seconds. */
+export const MIN_RENDER_MS = 3000
+/** Per user in 24 hours. A render costs no credits, so this is what keeps the small server free for everyone. */
+export const DAILY_LIMITS: Record<JobKind, number> = { reel: 20, render: 30, media: 80, import: 80, voice: 300, image: 30, subtitle: 20 }
+
+/** Told from the name's ending and the browser's type; the worker looks at the file itself afterwards. */
+export function uploadKind(name: string, type: string): AssetKind | null {
+  const ending = name.toLowerCase().match(/\.([a-z0-9]{2,4})$/)?.[1] ?? ''
+  if (/^(mp4|mov|m4v|webm|mkv)$/.test(ending) || /^video\/(mp4|quicktime|webm|x-m4v|x-matroska)$/.test(type)) return 'video'
+  if (/^(mp3|m4a|aac|wav|ogg|opus|flac)$/.test(ending) || /^audio\//.test(type)) return 'audio'
+  if (/^(jpe?g|png|webp|avif)$/.test(ending) || /^image\/(jpeg|png|webp|avif)$/.test(type)) return 'image'
+  return null
+}
+
+export const VOICES = [
+  { name: 'id-ID-ArdiNeural', label: 'Ardi', language: 'id' },
+  { name: 'id-ID-GadisNeural', label: 'Gadis', language: 'id' },
+  { name: 'en-US-AndrewNeural', label: 'Andrew', language: 'en' },
+  { name: 'en-US-AvaNeural', label: 'Ava', language: 'en' },
+] as const
+/** Who can read a reel in this language: an Indonesian voice makes English hard to follow. Mixed text is Indonesian with English words. */
+export const voicesFor = (language: string) => VOICES.filter((voice) => voice.language === (language === 'en' ? 'en' : 'id'))
+export type VoiceName = (typeof VOICES)[number]['name']
+export const isVoice = (value: unknown): value is VoiceName => VOICES.some((voice) => voice.name === value)
+export const VOICE_TEXT_MAX = 600
+/** What a picture by AI is asked for. */
+export const IMAGE_PROMPT_MAX = 600
+
+export interface VideoJob {
+  id: string
+  kind: JobKind
+  status: JobStatus
+  step: JobStep
+  progress: number
+  error: VideoErrorCode | null
+  projectId: string | null
+  assetId: string | null
+  /** voice: assetId, durationMs, words. subtitle: assetId, language, words timed from the file's start. The rest: assetId. */
+  result: unknown
+  createdAt: string
+}
+
+/** A file the editor may use. `url` is the light copy for the preview, for an hour. */
+export interface VideoMedia {
+  id: string
+  kind: AssetKind
+  status: 'uploading' | 'processing' | 'ready' | 'failed'
+  origin: string
+  title: string
+  url: string | null
+  posterUrl: string | null
+  durationMs: number
+  width: number
+  height: number
+  hasAudio: boolean
+  waveform: number[]
+  credit: string
+  sourceUrl: string
+  error: VideoErrorCode | null
+}
+
+export interface VideoRender { url: string; coverUrl: string; durationMs: number; width: number; height: number; bytes: number; revision: number; docKey?: string; renderedAt: string }
+
+/** A track of the CC0 library. `previewUrl` plays it for an hour. */
+export interface MusicTrack { id: string; title: string; creator: string; label: string; durationMs: number; previewUrl: string | null }
+/** The name its file goes by among the account's files. */
+export const musicTitle = (track: Pick<MusicTrack, 'title' | 'creator'>) => `${track.title} · ${track.creator}`
+
+/** The Instagram post that holds the video of a project. */
+export interface ProjectPost { id: string; status: PostStatus; scheduledAt: string | null }
+
+export interface VideoProjectSummary {
+  id: string
+  title: string
+  ratio: VideoDoc['ratio']
+  durationMs: number
+  coverUrl: string | null
+  updatedAt: string
+  /** The reel or render that waits, runs or failed last. */
+  job: VideoJob | null
+  /** The MP4: not made yet, up to date, or older than the last change. */
+  file: 'none' | 'ready' | 'stale'
+  /** The newest post made from it. */
+  post: ProjectPost | null
+}
+
+export interface VideoProjectDetail {
+  id: string
+  title: string
+  doc: VideoDoc
+  revision: number
+  caption: string
+  script: ReelScene[]
+  source: { title: string; url: string; source: string } | null
+  render: VideoRender | null
+  jobs: VideoJob[]
+  media: VideoMedia[]
+}
+
+/** What the script asks a scene to show: the story's own photo, free footage, an AI picture, or a card with its words. */
+export const REEL_PICTURES = ['foto_artikel', 'commons_foto', 'commons_video', 'stok', 'gambar_ai', 'kartu_teks'] as const
+export type ReelPicture = (typeof REEL_PICTURES)[number]
+
+/** One scene of a reel's script: what is said, what is shown on screen, and what to look for. */
+export interface ReelScene {
+  id: string
+  /** As the subtitles show it. */
+  voice: string
+  /** The same line with its {shown|spoken} markers, see spoken.ts. */
+  say: string
+  onScreen: string
+  queries: string[]
+  scene: string
+  /** The branded product this scene names. Only a picture of exactly that one may stand here. */
+  product?: string
+  /** Who says the number in this scene, when the story only quotes it. */
+  owner?: string
+  /** What the scene shows when no picture fits. */
+  card?: ReelCard
+  picture: ReelPicture
+  motion: Motion
+  transition: Transition
+}
+
+export interface MediaHit {
+  /** Unique in one answer. */
+  key: string
+  provider: 'commons' | 'pexels' | 'pixabay'
+  kind: 'image' | 'video'
+  title: string
+  /** What its maker wrote under it, when the provider hands that out. */
+  about?: string
+  thumbUrl: string
+  /** What the import job fetches; the server only takes it from the provider's own hosts. */
+  fileUrl: string
+  pageUrl: string
+  author: string
+  license: string
+  width: number
+  height: number
+  durationMs: number
+}

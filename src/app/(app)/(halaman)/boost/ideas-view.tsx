@@ -6,18 +6,20 @@ import { useRouter } from 'next/navigation'
 import { useLayoutEffect, useMemo, useRef, useState, useTransition } from 'react'
 import type { IconType } from 'react-icons'
 import {
-  PiArrowRight, PiArrowSquareOut, PiArrowsClockwise, PiCheckCircle, PiDeviceMobileDuotone, PiDressDuotone, PiFireDuotone, PiForkKnifeDuotone,
+  PiArrowRight, PiArrowSquareOut, PiArrowsClockwise, PiCheckCircle, PiDeviceMobileDuotone, PiDressDuotone, PiFilmSlate, PiFireDuotone, PiForkKnifeDuotone,
   PiGlobeHemisphereEastDuotone, PiLightbulb, PiLockSimple, PiMagnifyingGlass, PiNewspaperDuotone, PiPencilSimple, PiPlantDuotone,
   PiSoccerBallDuotone, PiSparkle, PiStorefrontDuotone, PiTrendUpDuotone, PiX,
 } from 'react-icons/pi'
 import { LinkIcon } from '@/components/link-icon'
+import { isTrialLimit, showUpgradeDialog } from '@/components/upgrade-dialog'
 import { daysBetween, jakartaDate, MOMENT_ANGLES, type SalesMoment } from '@/lib/sales-moments'
 import {
   matchesTrendQuery, sortTrendIdeas, TREND_CATEGORIES, TREND_SORTS,
   type TrendCategory, type TrendIdea, type TrendSort,
 } from '@/lib/trend-options'
-import { startMomentCarouselAction, startTrendCarouselAction, type StartResult } from './actions'
+import { startMomentCarouselAction, startTrendCarouselAction, startTrendReelAction, type StartResult } from './actions'
 import { momentText } from './moment-text'
+import { ReelDialog } from './reel-dialog'
 
 interface IdeasViewProps {
   ideas: TrendIdea[]
@@ -27,8 +29,16 @@ interface IdeasViewProps {
   /** The server's clock, so relative times match between the page and the browser. */
   now: number
   locale: string
+  /** What a Reels is written and read in. */
+  reelLanguage?: string
   /** The trend list couldn't be read (the reason is in the server log). */
   failed: boolean
+  /** Whether this account may use the video editor, so a story can become a Reel too. */
+  reels?: boolean
+  /** The video project of each story that has a Reels already, or one in the making. */
+  reelsMade?: Record<string, string>
+  /** What is left of the allowance doesn't cover a Reels. */
+  reelsSpent?: boolean
   /** The account's ideas (Disimpan), newest first. */
   saved?: SavedIdea[]
   /** The tab shown first. */
@@ -61,7 +71,7 @@ function relative(iso: string, now: number, locale: string): string {
   return format.format(Math.round(hours / 24), 'day')
 }
 
-export function IdeasView({ ideas, lockedCount, lastRunAt, moments, now, locale, failed, saved = [], initialTab = 'trends' }: IdeasViewProps) {
+export function IdeasView({ ideas, lockedCount, lastRunAt, moments, now, locale, reelLanguage = locale, failed, reels = false, reelsMade = {}, reelsSpent = false, saved = [], initialTab = 'trends' }: IdeasViewProps) {
   const t = useTranslations('ideas')
   const router = useRouter()
   const [tab, setTab] = useState<Tab>(initialTab)
@@ -69,7 +79,9 @@ export function IdeasView({ ideas, lockedCount, lastRunAt, moments, now, locale,
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<TrendSort>('smart')
   const [opening, setOpening] = useState<string | null>(null)
-  const [failure, setFailure] = useState<string | null>(null)
+  /** Told where it was pressed: at the top of the page it is out of sight for every card but the first. */
+  const [failure, setFailure] = useState<{ key: string; text: string } | null>(null)
+  const [asking, setAsking] = useState<TrendIdea | null>(null)
   const [, startTransition] = useTransition()
 
   // Next keeps this page alive while Buat is open, its state included. Leaving it ends the "Menyiapkan…" of the story
@@ -81,6 +93,7 @@ export function IdeasView({ ideas, lockedCount, lastRunAt, moments, now, locale,
     return () => {
       left.current = true
       setOpening(null)
+      setAsking(null)
     }
   }, [router])
 
@@ -99,7 +112,10 @@ export function IdeasView({ ideas, lockedCount, lastRunAt, moments, now, locale,
         router.push(result.href)
         return
       }
-      setFailure(result.error)
+      if (isTrialLimit(result.error)) {
+        setAsking(null)
+        void showUpgradeDialog((href) => router.push(href))
+      } else setFailure({ key, text: result.error })
       setOpening(null)
     })
   }
@@ -114,10 +130,17 @@ export function IdeasView({ ideas, lockedCount, lastRunAt, moments, now, locale,
           <p className="mt-1 text-sm font-medium text-ink">{t('page.tagline')}</p>
           <p className="mt-1 text-sm text-ink-muted">{t('page.description')}</p>
         </div>
-        <p className="inline-flex items-center gap-1.5 text-xs text-ink-muted">
-          <PiArrowsClockwise size={14} aria-hidden="true" />
-          {lastRunAt ? t('page.updated', { time: relative(lastRunAt, now, locale) }) : t('page.updatedNever')}
-        </p>
+        <div className="flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-2 sm:w-auto sm:flex-col sm:items-end">
+          {reels && (
+            <Link href="/video" className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-hairline bg-white px-3 text-sm font-semibold text-ink hover:border-accent/50 max-sm:order-2 max-sm:h-11">
+              <PiFilmSlate size={16} aria-hidden="true" className="text-accent" />{t('reel.mine')}
+            </Link>
+          )}
+          <p className="inline-flex items-center gap-1.5 text-xs text-ink-muted">
+            <PiArrowsClockwise size={14} aria-hidden="true" />
+            {lastRunAt ? t('page.updated', { time: relative(lastRunAt, now, locale) }) : t('page.updatedNever')}
+          </p>
+        </div>
       </header>
 
       <div className="border-b border-hairline">
@@ -134,11 +157,9 @@ export function IdeasView({ ideas, lockedCount, lastRunAt, moments, now, locale,
         </div>
       </div>
 
-      {failure && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">{failure}</p>}
-
       <div id="boost-panel" role="tabpanel" aria-labelledby={`boost-tab-${tab}`} className="space-y-6">
       {tab === 'moments' && (moments.length > 0
-        ? <Moments moments={moments} now={now} opening={opening} onOpen={open} />
+        ? <Moments moments={moments} now={now} opening={opening} failure={failure} onOpen={open} />
         : <p className="rounded-xl border border-dashed border-hairline bg-white px-4 py-8 text-center text-sm text-ink-muted">{t('empty.moments')}</p>)}
 
       {tab === 'saved' && <Saved saved={saved} />}
@@ -178,13 +199,22 @@ export function IdeasView({ ideas, lockedCount, lastRunAt, moments, now, locale,
         </div>
       )}
 
+      {reels && reelsSpent && shown.length > 0 && (
+        <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <p><span className="font-semibold">{t('reel.spent')}</span> {t('reel.spentText')}</p>
+          <Link href="/langganan" className="font-semibold underline underline-offset-2">{t('reel.options')}</Link>
+        </div>
+      )}
+
       {/* auto-rows-fr: every row is as high as the tallest, so all the cards are one size. */}
       {shown.length > 0 ? (
         <ul className="grid auto-rows-fr gap-x-5 gap-y-8 sm:grid-cols-2 xl:grid-cols-3">
           {shown.map((idea) => (
             <li key={idea.id} className="min-w-0">
               <IdeaCard idea={idea} now={now} locale={locale} opening={opening === idea.id} disabled={opening !== null}
-                onMake={() => open(idea.id, () => startTrendCarouselAction(idea.id))} />
+                failure={failure?.key === idea.id ? failure.text : null}
+                onMake={() => open(idea.id, () => startTrendCarouselAction(idea.id))}
+                reel={reels ? { projectId: reelsMade[idea.id] ?? null, spent: reelsSpent, onAsk: () => { setFailure(null); setAsking(idea) } } : null} />
             </li>
           ))}
         </ul>
@@ -211,6 +241,10 @@ export function IdeasView({ ideas, lockedCount, lastRunAt, moments, now, locale,
       </div>
 
       <p className="text-xs text-ink-muted">{t('note')}</p>
+      {asking && (
+        <ReelDialog key={asking.id} idea={asking} language={reelLanguage} busy={opening === `reel-${asking.id}`} failure={failure?.key === `reel-${asking.id}` ? failure.text : null} onClose={() => setAsking(null)}
+          onMake={(voice, music) => open(`reel-${asking.id}`, () => startTrendReelAction(asking.id, voice, music))} />
+      )}
     </div>
   )
 }
@@ -249,8 +283,10 @@ function Chip({ active, onClick, children }: { active: boolean; onClick: () => v
   )
 }
 
-function Moments({ moments, now, opening, onOpen }: {
-  moments: SalesMoment[]; now: number; opening: string | null; onOpen: (key: string, start: () => Promise<StartResult>) => void
+const Failure = ({ text }: { text: string }) => <p role="alert" className="mt-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">{text}</p>
+
+function Moments({ moments, now, opening, failure, onOpen }: {
+  moments: SalesMoment[]; now: number; opening: string | null; failure: { key: string; text: string } | null; onOpen: (key: string, start: () => Promise<StartResult>) => void
 }) {
   const t = useTranslations('ideas')
   const locale = useLocale()
@@ -316,18 +352,22 @@ function Moments({ moments, now, opening, onOpen }: {
               )
             })}
           </ul>
+          {failure && MOMENT_ANGLES.some((angle) => failure.key === `${picked}-${angle}`) && <Failure text={failure.text} />}
         </div>
       )}
     </section>
   )
 }
 
+const REEL = 'mt-2 flex h-10 w-full items-center justify-center gap-1.5 rounded-lg border border-hairline bg-white px-3 text-sm font-semibold text-ink hover:border-accent/50 hover:bg-accent-soft/30 disabled:opacity-60'
+
 /**
  * A story as the cover of the carousel it becomes: the photo, the headline on the white panel Boost covers have, and
  * the next slides waiting behind it. Title and photo have a fixed share, so the covers match whatever the story.
  */
-function IdeaCard({ idea, now, locale, opening, disabled, onMake }: {
-  idea: TrendIdea; now: number; locale: string; opening: boolean; disabled: boolean; onMake: () => void
+function IdeaCard({ idea, now, locale, opening, disabled, failure, onMake, reel }: {
+  idea: TrendIdea; now: number; locale: string; opening: boolean; disabled: boolean; failure: string | null; onMake: () => void
+  reel: { projectId: string | null; spent: boolean; onAsk: () => void } | null
 }) {
   const t = useTranslations('ideas')
   // An outlet's thumbnail can be gone or refused; the cover then shows the category's icon, as for a story without one.
@@ -399,6 +439,14 @@ function IdeaCard({ idea, now, locale, opening, disabled, onMake }: {
             {opening ? t('card.making') : t('card.make')}
           </button>
         )}
+        {reel?.projectId ? (
+          <Link href={`/video/${reel.projectId}`} className={REEL}>{t('card.reelOpen')}<PiArrowRight size={16} aria-hidden="true" /></Link>
+        ) : reel && (
+          <button type="button" onClick={reel.onAsk} disabled={disabled || reel.spent} aria-haspopup="dialog" className={REEL}>
+            <PiFilmSlate size={16} aria-hidden="true" className="text-accent" />{t('card.reel')}
+          </button>
+        )}
+        {failure && <Failure text={failure} />}
       </div>
     </article>
   )

@@ -1,0 +1,156 @@
+/**
+ * The one description of a video project. The browser preview and the server render both draw from it, so what the
+ * owner sees is what is rendered. Times are whole milliseconds on the project's timeline. Positions and sizes are
+ * fractions of the canvas (0..1), rotation is in degrees. Pure types and constants: no DOM, no Node.
+ */
+export const VIDEO_DOC_VERSION = 1
+export const VIDEO_FPS = 30
+export const VIDEO_SIZES = {
+  '9:16': { width: 1080, height: 1920 },
+  '4:5': { width: 1080, height: 1350 },
+  '1:1': { width: 1080, height: 1080 },
+  '16:9': { width: 1920, height: 1080 },
+} as const
+export type VideoRatio = keyof typeof VIDEO_SIZES
+/** What letter sizes, outlines and corner radii are fractions of: the shorter side, so a text is as big on a wide
+ * frame as on a tall one. */
+export const textUnit = (width: number, height: number) => Math.min(width, height)
+export const VIDEO_MAX_MS = 90_000
+
+export interface VideoDoc {
+  version: typeof VIDEO_DOC_VERSION
+  ratio: VideoRatio
+  /** Shown behind everything. */
+  background: string
+  /** The main track, back to back. A transition overlaps a clip with the one before it. */
+  clips: Clip[]
+  /** Pictures, videos and stickers above the main track; later entries are drawn on top. */
+  overlays: Overlay[]
+  texts: TextItem[]
+  captions: Captions
+  audio: AudioItem[]
+}
+
+export interface Transform { x: number; y: number; scale: number; rotation: number; opacity: number }
+export interface Keyframe extends Partial<Transform> { atMs: number; ease: Ease }
+export type Ease = 'linear' | 'in' | 'out' | 'inOut' | 'hold'
+
+export type Media =
+  | { kind: 'image'; assetId: string }
+  | { kind: 'video'; assetId: string; trimStartMs: number; speed: number; volume: number }
+  /** With `to`, a gradient between the two colours that drifts slowly. */
+  | { kind: 'color'; color: string; to?: string }
+
+export type Motion = 'none' | 'zoomIn' | 'zoomOut' | 'panLeft' | 'panRight' | 'panUp' | 'panDown'
+export type Transition =
+  | 'none' | 'fade' | 'fadeBlack' | 'fadeWhite' | 'slideLeft' | 'slideRight' | 'slideUp' | 'slideDown'
+  | 'pushLeft' | 'pushUp' | 'wipeLeft' | 'wipeUp' | 'zoom' | 'circle' | 'blur' | 'spin' | 'glitch'
+
+export interface Look {
+  filter: 'none' | 'bw' | 'warm' | 'cool' | 'vivid' | 'vintage' | 'cinema'
+  /** -100..100, 0 = as shot. */
+  brightness: number
+  contrast: number
+  saturation: number
+  /** 0..100, none without it. With a negative brightness: a photo as the background of a text card. */
+  blur?: number
+}
+
+export interface Clip {
+  id: string
+  media: Media
+  durationMs: number
+  /** cover crops around `focus`; blur shows the whole picture over a blurred copy. */
+  fit: 'cover' | 'contain' | 'blur'
+  focus: { x: number; y: number }
+  /** Extra zoom chosen by the owner, 1 = none. */
+  zoom: number
+  flipX: boolean
+  motion: Motion
+  /** The part of the camera motion this clip plays, 0..1. Set when a clip is split, so its halves move on as one. */
+  motionSpan?: { from: number; to: number }
+  /** How far a pan travels, in frame widths, without growing the picture; the usual short pan without it. */
+  travel?: number
+  /**
+   * The picture large in a designed frame, on a ground of these colours, in place of filling the screen: `aspect` is
+   * the frame's width over its height and `top` its upper edge in 9:16 (share of the height). Only with `fit: 'cover'`.
+   */
+  frame?: { color: string; to: string; accent: string; aspect: number; top: number }
+  look: Look
+  /** Into this clip from the one before; ignored on the first clip. */
+  /** `noSliver`: a slide, push or wipe never shows just a thin strip of a picture, which reads as a line at the edge. */
+  transition: { kind: Transition; durationMs: number; noSliver?: true }
+  /** Who made it, for the credit line: "Foto: Nama / CC BY 4.0". '' when none is needed. */
+  credit: string
+  sourceUrl: string
+  /** What is said in this scene while it has no voice yet, at most 400 characters. The engine ignores it; it goes once the voice is made. */
+  line?: string
+}
+
+/** `card`: a layer of a designed card, laid out for 9:16; `engine/layout.ts` moves a card as one in another shape. */
+interface Timed { id: string; startMs: number; durationMs: number; transform: Transform; keyframes: Keyframe[]; enter: Anim; exit: Anim; card?: true }
+export type Anim = 'none' | 'fade' | 'pop' | 'slideUp' | 'slideDown' | 'slideLeft' | 'slideRight' | 'typewriter' | 'bounce'
+
+export interface Overlay extends Timed { media: Media; width: number; height: number; radius: number; look: Look }
+
+export interface TextStyle {
+  font: string
+  /** Fraction of `textUnit`, as are the outline's width and the box's radius. */
+  size: number
+  weight: number
+  italic: boolean
+  uppercase: boolean
+  align: 'left' | 'center' | 'right'
+  color: string
+  stroke: { color: string; width: number } | null
+  shadow: boolean
+  /** `auto`: a soft shade as strong as the picture behind it needs; false: always `opacity`. Older projects don't say, see `isAutoShade`. */
+  box: { color: string; opacity: number; radius: number; auto?: boolean } | null
+  lineHeight: number
+  letterSpacing: number
+}
+/** `pinned`: the owner put it where it is, so `engine/layout.ts` leaves it there in every shape. */
+/** `title`: a scene's title on screen, which gives way to a subtitle that says the same (see `titleWindow`). */
+export interface TextItem extends Timed { text: string; width: number; style: TextStyle; pinned?: true; title?: true }
+
+/**
+ * `glue`: stays on the same subtitle page and line as the next word, as the two halves of a name do.
+ * `end`: no subtitle goes on past this word, as at the end of a spoken line that has no full stop.
+ */
+export interface CaptionWord { text: string; startMs: number; endMs: number; glue?: true; end?: true }
+export interface Captions {
+  on: boolean
+  words: CaptionWord[]
+  preset: 'karaoke' | 'box' | 'pop' | 'clean' | 'bold'
+  style: TextStyle
+  /** The word being spoken. */
+  highlight: string
+  /** Vertical centre, fraction of the height. */
+  y: number
+  wordsPerView: number
+  /** At most two lines, evened out so no short word stands alone. Older projects don't have it and keep their lines. */
+  tidy?: true
+}
+
+export interface AudioItem {
+  id: string
+  role: 'voice' | 'music' | 'sfx'
+  assetId: string
+  startMs: number
+  durationMs: number
+  trimStartMs: number
+  volume: number
+  fadeInMs: number
+  fadeOutMs: number
+  /** Music steps down while a voice speaks. */
+  duck: boolean
+  /** Set on a generated voice, so it can be made again from an edited line. */
+  voice: {
+    name: string
+    text: string
+    /** `text` with {shown|spoken} markers, when the voice was given another reading ("Rp2 juta" / "dua juta rupiah"). */
+    say?: string
+    ratePct: number
+    clipId: string | null
+  } | null
+}

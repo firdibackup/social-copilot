@@ -723,6 +723,37 @@
     "saved": "Nomor WhatsApp disimpan.",
     "hidden": "Tombol WhatsApp disembunyikan."
   },
+  "videoForm": {
+    "title": "Editor video dan Reels",
+    "hint": "Tiga sakelar: siapa yang memakai Editor video, siapa yang bisa membuat Reels otomatis dari berita, dan siapa yang bisa menjadwalkannya ke Instagram. Perubahan berlaku paling lama setengah menit, tanpa pasang ulang.",
+    "access": "Siapa yang bisa memakai Editor video",
+    "options": {
+      "off": "Mati untuk semua, termasuk admin",
+      "test": "Admin dan akun uji",
+      "all": "Semua pengguna"
+    },
+    "save": "Simpan akses video",
+    "saveFailed": "Akses video gagal disimpan. Sudah jalankan migrasi 20270103000000_video_editor_7.sql?",
+    "saved": {
+      "off": "Editor video dimatikan. Pekerjaan yang sedang jalan diselesaikan, yang menunggu tetap di antrean.",
+      "test": "Editor video terbuka untuk admin dan akun uji.",
+      "all": "Editor video terbuka untuk semua pengguna."
+    },
+    "reels": "Reels otomatis dari berita (Jadikan Reels)",
+    "reelsHint": "Yang tidak termasuk tidak melihat tombol Jadikan Reels dan ditolak server, termasuk pekerjaan yang masih mengantre. Editor video tetap bisa dipakai. Butuh sakelar pertama juga terbuka.",
+    "savedReels": {
+      "off": "Reels otomatis dimatikan.",
+      "test": "Reels otomatis terbuka untuk admin dan akun uji.",
+      "all": "Reels otomatis terbuka untuk semua pengguna."
+    },
+    "publish": "Siapa yang bisa menjadwalkan Reels ke Instagram",
+    "publishHint": "Yang tidak termasuk tetap bisa membuat, mengubah, dan mengunduh videonya. Reels yang sudah terjadwal juga diperiksa lagi sebelum terbit.",
+    "savedPublish": {
+      "off": "Jadwal Reels ke Instagram dimatikan.",
+      "test": "Jadwal Reels ke Instagram terbuka untuk admin dan akun uji.",
+      "all": "Jadwal Reels ke Instagram terbuka untuk semua pengguna."
+    }
+  },
   "trialForm": {
     "title": "Paket gratis",
     "hint": "Jatah pengguna yang belum berlangganan. Dihitung total per akun dan tidak pernah di-reset.",

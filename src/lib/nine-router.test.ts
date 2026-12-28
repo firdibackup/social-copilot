@@ -21,6 +21,8 @@ import {
   webSearch,
   type ChatMessage,
   type ToolSchema,
+  imageChannelsOpenIn,
+  isRefusedPrompt,
 } from './nine-router'
 
 const channels = vi.hoisted(() => ({ current: null as ChannelConfig | null }))
@@ -359,6 +361,29 @@ describe('image channels', () => {
     fetchMock.mockResolvedValueOnce(jsonResponse({ data: [{ b64_json: 'GGGG' }] }))
     await expect(generateImage(request)).resolves.toBe('GGGG')
     expect(channelSkip('antigravity')).toBeNull()
+  })
+
+  it('goes on to the next channel after any failure for a caller that asks for it, but not after a refused prompt', async () => {
+    fetchMock.mockResolvedValueOnce(new Response('Bad gateway', { status: 502 }))
+    fetchMock.mockResolvedValueOnce(jsonResponse({ data: [{ b64_json: 'SSSS' }] }))
+    await expect(generateImage({ ...request, everyChannel: true })).resolves.toBe('SSSS')
+
+    fetchMock.mockReset()
+    fetchMock.mockResolvedValue(jsonResponse({ error: { message: '[antigravity/x] prompt blocked by safety system' } }, 400))
+    const refused = await failure(generateImage({ ...request, everyChannel: true }))
+    expect([isRefusedPrompt(refused), isRefusedPrompt(new RouterApiError('x', 502))]).toEqual([true, false])
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('says how long until any image channel is open again', async () => {
+    expect(await imageChannelsOpenIn()).toBe(0)
+    fetchMock.mockResolvedValueOnce(exhausted('antigravity/gemini-3.1-flash-image'))
+    fetchMock.mockResolvedValueOnce(exhausted('codex/gpt-image-2.5-sunburst (reset after 10m 18s)'))
+    await failure(generateImage(request))
+    const wait = await imageChannelsOpenIn()
+    // Antigravity named no moment, so it is asked again after the usual five minutes: sooner than ChatGPT.
+    expect(wait).toBeGreaterThan(4 * 60_000)
+    expect(wait).toBeLessThanOrEqual(5 * 60_000)
   })
 
   it('asks only the given model, and leaves timeouts and server errors to the queue', async () => {

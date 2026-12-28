@@ -3,7 +3,7 @@ import { getPlan } from './app-settings'
 import { getBillingCatalog } from './billing-catalog'
 import { remainingCredits, trialCredits } from './ai'
 import { listProductGroups } from './assets'
-import type { AccountScope } from './auth'
+import { currentUser, type AccountScope } from './auth'
 import { getBrandKit, listReferenceOptions } from './brand'
 import { getConnection } from './connection'
 import { getContentJob } from './content-jobs'
@@ -23,6 +23,8 @@ import { slideVersions, type SlideVersions } from './slide-edit-options'
 import { listUnfinishedSlides } from './slides'
 import { ideaShape } from './template-pick'
 import { getThreadsConnection } from './threads-connection'
+import { canUseVideo } from './video/access'
+import { getPostReel } from './video/reel-post'
 
 const DAY_MS = 86_400_000
 
@@ -39,6 +41,14 @@ export async function loadEditorSupport({ userId, accountId }: AccountScope) {
     plan: balance?.period.plan ?? legacyPlan, rates: billing.catalog.rates, threads, defaultDensity }
 }
 
+/** The post's Reel. Its video is only named to who can open it: the editor can be switched off after the post was made. */
+async function reelOf(userId: string, postId: string) {
+  const reel = await getPostReel(userId, postId)
+  if (!reel?.projectId) return reel
+  const user = await currentUser()
+  return user && await canUseVideo(user) ? reel : { projectId: null }
+}
+
 /** Authorization is checked by the caller; ownership is also scoped to the connected account. */
 export async function loadEditorDetail({ userId, accountId }: AccountScope, params: SearchParams) {
   const id = firstValue(params.id)
@@ -48,7 +58,7 @@ export async function loadEditorDetail({ userId, accountId }: AccountScope, para
   // Check account ownership before loading dependent records or signing their media.
   const post = postId ? await getPost(userId, postId, accountId) : null
   const jobPromise = post ? getContentJob(userId, post.id) : Promise.resolve(null)
-  const [job, slides, edits, steps, idea, threadItems, schedule, taken] = await Promise.all([
+  const [job, slides, edits, steps, idea, threadItems, schedule, taken, reel] = await Promise.all([
     jobPromise,
     post ? listUnfinishedSlides(userId, post.id) : [],
     post ? listSlideEdits(userId, post.id, now) : [],
@@ -59,6 +69,7 @@ export async function loadEditorDetail({ userId, accountId }: AccountScope, para
     post ? listThreadItems(userId, post.id) : [],
     getScheduleSettings(userId, accountId).catch(logAndNull),
     listTakenTimes(userId, accountId, now, new Date(now.getTime() + SLOT_LOOKAHEAD_DAYS * DAY_MS)).catch(() => []),
+    post ? reelOf(userId, post.id).catch(logAndNull) : null,
   ])
   // What "Biar AI pilih" reads from the idea: its title, the facts it came with and its script.
   const shape = idea ? ideaShape({
@@ -76,7 +87,7 @@ export async function loadEditorDetail({ userId, accountId }: AccountScope, para
     if (found.undo || found.redo) versions[assetId] = found
   }
   return {
-    post, job, edits, versions, idea, story, threadItems, shape,
+    post, job, edits, versions, idea, story, threadItems, shape, reel,
     slides: slides.map(({ id, position, format, status, error }) => ({
       id, position, format, status: status === 'ready' ? 'generating' as const : status, error,
     })),

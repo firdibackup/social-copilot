@@ -226,7 +226,7 @@
     }
   },
   "momentBrief": "Sales moment: {name}, {date}{approximate, select, true { (estimated date, may shift)} other {}}. Tie it to this brand's products and customers. Don't invent discounts, prices or promo terms: write [your discount] or [promo terms] when there is no data.",
-  "trendBrief": "This idea comes from a {source} story ({date}): \"{title}\". Summary: {summary} Use only facts from this story and don't add numbers or claims. Tie it to this brand's business and customers, rewrite it in your own words, and credit the source on the last slide: \"Source: {source}\".",
+  "trendBrief": "This idea comes from a {source} story: \"{title}\". Summary: {summary} Use only facts from this story and don't add numbers or claims. Tie it to this brand's business and customers, rewrite it in your own words, and credit the source on the last slide: \"Source: {source}\".",
   "filters": {
     "all": "All",
     "category": {
@@ -260,7 +260,9 @@
     "fit": "Fit {score}",
     "continue": "Continue",
     "open": "Open carousel",
-    "draft": "Not finished"
+    "reel": "Make a Reel",
+    "draft": "Not finished",
+    "reelOpen": "Open the Reel"
   },
   "locked": {
     "title": "{count, plural, one {# more idea} other {# more ideas}} with a Lite subscription",
@@ -278,7 +280,8 @@
   "errors": {
     "missing": "This idea is no longer on the list. Reload the page.",
     "locked": "This idea needs a Lite subscription.",
-    "failed": "The idea couldn't be opened. Try again in a moment."
+    "failed": "The idea couldn't be opened. Try again in a moment.",
+    "reelFailed": "The Reel couldn't be made. Try again in a moment."
   },
   "tabs": {
     "trends": "Today's Trends",
@@ -289,5 +292,29 @@
     "boosted": "From Boost FYP",
     "scripted": "Script ready",
     "noScript": "No script yet"
+  },
+  "reel": {
+    "title": "Make a Reel",
+    "explain": "This story becomes a video with a voice and captions. You can change everything afterwards.",
+    "voice": "Voice",
+    "sound": {
+      "Ardi": "Male",
+      "Gadis": "Female",
+      "Andrew": "Male, English",
+      "Ava": "Female, English"
+    },
+    "music": "Music",
+    "withMusic": "Background music",
+    "noMusic": "No music",
+    "calm": "Stories about a death, a disaster, an accident or a crime are not turned into reels. Make a carousel instead.",
+    "credit": "It costs the same credits as a 5-slide carousel. If it fails or you cancel, the credits come back.",
+    "check": "The script, photos and videos are put together from the story automatically. Check the numbers, names and pictures before you publish.",
+    "cancel": "Cancel",
+    "make": "Make Reel",
+    "starting": "Preparing…",
+    "mine": "My videos",
+    "spent": "Your allowance is not enough to make a Reel.",
+    "spentText": "You can still edit and download the videos you have.",
+    "options": "See the options"
   }
 }

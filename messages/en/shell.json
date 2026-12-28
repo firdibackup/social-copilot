@@ -10,7 +10,9 @@
     "brand": "Brand",
     "settings": "Settings",
     "admin": "Admin",
-    "mimoShort": "Mimo"
+    "mimoShort": "Mimo",
+    "video": "Video editor",
+    "more": "More"
   },
   "navigation": "Main navigation",
   "menu": "Menu",

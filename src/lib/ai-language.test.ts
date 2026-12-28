@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { buildContentMessages, buildCaptionEditMessages, buildIdeasMessages, buildScriptMessages, buildSlideRevisionMessages } from './content-ai'
 import { buildSystemPrompt } from './chat-ai'
 import { languagePrompt, outputLanguageInstruction } from './ai-language'
@@ -53,7 +53,11 @@ describe('English AI prompts', () => {
 })
 
 describe('original Indonesian AI prompts', () => {
+  afterEach(() => { vi.useRealTimers() })
+
   it('preserves the complete content prompts', () => {
+    // The ideas prompt names today.
+    vi.useFakeTimers({ now: new Date('2026-12-28T05:00:00Z') })
     expect({
       content: buildContentMessages('Kopi pagi', 3, null),
       single: buildContentMessages('Kopi pagi', 1, null),
