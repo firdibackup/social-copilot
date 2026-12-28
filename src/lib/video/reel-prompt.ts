@@ -58,7 +58,7 @@ DAFTAR (berita berisi beberapa tempat, toko, barang, atau tips)
 ANGKA YANG BERUBAH
 - Harga, tarif, atau jumlah yang berubah SELALU ditulis lengkap dengan nilai awalnya, "dari X jadi Y", dan arahnya jelas (naik atau turun): "Tarif minimumnya turun, dari {Rp12.100|dua belas ribu seratus rupiah} jadi {Rp11.400|sebelas ribu empat ratus rupiah}." Dilarang menulis "turun jadi Rp11.400" atau "sekarang Rp11.400" tanpa nilai awalnya.
 - Kalau nilai awalnya tidak ada di berita, jangan pakai angka itu; pakai besar perubahannya bila ada ("naik 5 persen") atau katakan arahnya saja.
-- Kalau berita memberi beberapa golongan yang setara (tarif bawah dan atas, jarak dekat dan jauh, zona, kelas), sebut semuanya di adegan dan kartu itu, atau sebut jelas golongan yang kamu tampilkan ("Untuk jarak dekat, tarifnya turun ..."; label kartu "Jarak dekat"). Jangan menulis "Tarif turun" kalau golongan lain justru naik.
+- Kalau berita memberi beberapa golongan yang setara (tarif bawah dan atas, jarak dekat dan jauh, zona, kelas), sebut semuanya di adegan dan kartu itu, atau sebut jelas golongan yang kamu tampilkan ("Untuk jarak dekat, tarifnya turun ..."; label kartu "Jarak dekat"). Jangan menulis "Tarif turun" kalau golongan lain justru naik. Harga yang hanya berlaku untuk satu rute, ukuran, atau tipe SELALU disebut bersama rute, ukuran, atau tipenya, di suara dan di label kartu ("Dari Cikampek ke Kalikangkung, mobil kecil bayar ...").
 - Kartu adegan itu selalu "perbandingan". Dua angka yang berubah boleh dalam satu adegan bila ucapannya tetap muat, kalau tidak buat dua adegan.
 
 BERITA SENSITIF

@@ -8,11 +8,14 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { CaptionWord } from '../../doc'
+import { pause } from '../../pause'
 import { alignBoundaries } from '../words'
 import { probe, type RunOptions } from './media'
 
 export const TTS_VOICES = { Ardi: 'id-ID-ArdiNeural', Gadis: 'id-ID-GadisNeural' } as const
 export const TTS_MAX_CHARS = 3000
+/** The service is sometimes gone for a while: it is asked again over about a minute before it counts as down. */
+const RETRY_MS = [2_000, 4_000, 8_000, 16_000, 30_000]
 
 export type TtsErrorCode =
   | 'tts_bad_input' // empty, too long, or an unknown voice
@@ -68,7 +71,6 @@ export interface TtsResult {
 export interface TtsOptions extends RunOptions {
   /** Python that has edge-tts; EDGE_TTS_PYTHON, else python3. */
   python?: string
-  attempts?: number
 }
 
 function speak(python: string, request: object, timeoutMs: number, signal?: AbortSignal): Promise<CaptionWord[]> {
@@ -111,12 +113,11 @@ export async function tts(text: string, voice: string, ratePct = 0, options: Tts
   if (!/^[a-z]{2,3}-[A-Z]{2}-\w+Neural$/.test(id)) throw new TtsError('tts_bad_input', 'unknown voice')
   const rate = Math.round(Math.min(100, Math.max(-50, ratePct || 0)))
   const python = options.python || process.env.EDGE_TTS_PYTHON || 'python3'
-  const attempts = options.attempts ?? 3
   const timeoutMs = options.timeoutMs ?? Math.min(90_000, 20_000 + line.length * 40)
 
   const dir = await mkdtemp(join(tmpdir(), 'tts-'))
   try {
-    for (let attempt = 1; ; attempt++) {
+    for (let attempt = 0; ; attempt++) {
       try {
         if (options.signal?.aborted) throw new TtsError('aborted')
         const out = join(dir, 'voice.mp3')
@@ -127,8 +128,8 @@ export async function tts(text: string, voice: string, ratePct = 0, options: Tts
         return { audio, durationMs, words: alignBoundaries(line, spoken), voice: id }
       } catch (error) {
         const final = !(error instanceof TtsError) || error.code === 'tts_missing' || error.code === 'aborted'
-        if (final || attempt >= attempts) throw error
-        await new Promise((done) => setTimeout(done, attempt * 1500))
+        if (final || attempt >= RETRY_MS.length) throw error
+        await pause(RETRY_MS[attempt], options.signal ?? new AbortController().signal)
       }
     }
   } finally {

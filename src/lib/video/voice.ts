@@ -21,7 +21,7 @@ export async function speak(scope: AccountScope, line: { text: string; voice: Vo
   const id = randomUUID()
   const spoken = await tts(spokenOf(line.text), line.voice, line.ratePct, { signal, ffprobe: ffprobePath() }).catch((error: unknown) => {
     signal.throwIfAborted()
-    throw error instanceof TtsError ? new VideoError('voice', error.code) : error
+    throw error instanceof TtsError ? new VideoError('voice', error.message) : error
   })
   const source = join(dir, `${id}.mp3`)
   await writeFile(source, spoken.audio)
