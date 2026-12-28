@@ -117,8 +117,17 @@ export function framing(scene: number, wish: { distance?: unknown; angle?: unkno
   return free.find(({ distance }) => !near.includes(distance)) ?? free[0] ?? all[0]
 }
 
-/** `banned`: money, a state emblem or something that passes for the product the story names. */
-export interface Review { sees: string; fit: number; same: number[]; flaw: string; banned: string; /** Where the eye goes, as shares of the frame. */ aim: { x: number; y: number } | null }
+/** What the model wrote in a field that is empty when there is nothing to say; "tidak ada" is nothing too. */
+export const saidOf = (value: unknown): string => {
+  const text = typeof value === 'string' ? value.trim().slice(0, 80) : ''
+  return /^(?:tidak(?: ada)?|tak ada|none|no|kosong|null|n\/a|[-–.]*)$/i.test(text) ? '' : text
+}
+
+/**
+ * `banned`: money, a state emblem or something that passes for the product the story names. `against`: what in it says
+ * the opposite of the sentence. `idle`: the title over it tells nothing.
+ */
+export interface Review { sees: string; fit: number; same: number[]; flaw: string; banned: string; against: string; idle: boolean; /** Where the eye goes, as shares of the frame. */ aim: { x: number; y: number } | null }
 
 const aimOf = (value: unknown): Review['aim'] => {
   const [x, y] = Array.isArray(value) && value.length === 2 ? value.map((share) => Number(share) / 100) : []
@@ -136,7 +145,7 @@ export function parseReelReview(content: string, count: number): (Review | null)
     if (!row || !Number.isFinite(fit)) return null
     return {
       sees: String(row.isi ?? '').slice(0, 80), fit, flaw: String(row.cacat ?? '').trim().slice(0, 80),
-      banned: String(row.terlarang ?? '').trim().slice(0, 20), aim: aimOf(row.pusat),
+      banned: String(row.terlarang ?? '').trim().slice(0, 20), against: saidOf(row.lawan), idle: row.judul_kosong === true, aim: aimOf(row.pusat),
       same: (Array.isArray(row.sama) ? row.sama : []).map((no) => Number(no) - 1).filter((other) => Number.isInteger(other) && other >= 0 && other < count && other !== index),
     }
   })
@@ -148,7 +157,7 @@ export const isBanned = ({ banned }: Review, by: ReviewShot['by']): boolean => (
 /** The story's own photo opens the reel as long as it is of the story at all. */
 const OPENING_MIN = 5
 /** What spoils the story's own photo too. A brand, words or a code in it belong to the news. */
-const SPOILED = /kosong|buram|gelap|tempel|coret|sensor|stiker/i
+const SPOILED = /kosong|buram|gelap|tempel|coret|sensor|stiker|kusam/i
 
 /**
  * The pictures that have to go, with the reason: they don't show their sentence, are flawed, repeat another one, or are
@@ -163,6 +172,7 @@ export function reviewFaults(reviews: readonly (Review | null)[], shots: readonl
       if (by === 'ai') faults.set(index, 'belum diperiksa')
     } else if (isBanned(review, by)) faults.set(index, `terlarang: menampilkan ${review.banned}`)
     else if (review.flaw && (!news || SPOILED.test(review.flaw))) faults.set(index, `cacat: ${review.flaw}`)
+    else if (review.against && !(news && scene === 0)) faults.set(index, `berlawanan dengan kalimatnya: ${review.against}`)
     else if (review.fit < (news && scene === 0 ? OPENING_MIN : FIT_MIN)) faults.set(index, `cocok ${review.fit}: ${review.sees}`)
   }
   const rank = (index: number) => ({ news: 200, found: 100, ai: 0 })[shots[index].by] + (reviews[index]?.fit ?? 0)

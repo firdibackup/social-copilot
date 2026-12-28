@@ -15,6 +15,7 @@ import { buildReelMessages, REEL_LIMITS, reelFixMessage, reelReviseMessage, reel
 import { changeCard, changesIn, claimedAmounts, exactOnCard, halfChanges, hiddenChanges, knownOwner, namesOwner, noChangeOnCard, ownedCard, parseCard, partsOf, sentencesOf, strangeOnCard, unsaidOnCard } from './reel-card-check'
 import { lastJson } from './reel-drawings'
 import type { ReelCard } from './reel-cards'
+import { showsProduct } from './reel-named'
 import { brokenMark, misread, repairSpoken, shownOf, spokenOf } from './spoken'
 
 export interface ReelScript {
@@ -25,6 +26,8 @@ export interface ReelScript {
   crime: boolean
   /** Grief gets no pictures by AI; a fraud may. */
   mayDraw: boolean
+  /** The one branded product the whole story is about: no other picture than the news's own or one of exactly it. */
+  product?: string
 }
 
 const MOTIONS: readonly Motion[] = ['none', 'zoomIn', 'zoomOut', 'panLeft', 'panRight', 'panUp', 'panDown']
@@ -78,6 +81,13 @@ export function unknownNumbers(text: string, story: BoostStory): string[] {
 }
 
 /** The script in the model's answer. What code can put right by itself is put right here, the rest is for reelIssues. */
+/** The product the whole story is about: the one the writer names, if the title or summary has it, else the only one its scenes name. */
+function leadProduct(claimed: string, scenes: readonly ReelScene[], { title, summary }: BoostStory): string | undefined {
+  if (claimed) return showsProduct(`${title} ${summary}`, claimed) ? claimed : undefined
+  const named = [...new Set(scenes.flatMap(({ product }) => product || []))].sort((a, b) => a.length - b.length)
+  return named.length && named.every((name) => showsProduct(name, named[0])) && showsProduct(title, named[0]) ? named[0] : undefined
+}
+
 export function parseReelAnswer(content: string, story: BoostStory, language: ContentLanguage): ReelScript {
   const answer = lastJson(content)
   const listed: unknown[] = Array.isArray(answer?.adegan) ? answer.adegan : []
@@ -114,7 +124,8 @@ export function parseReelAnswer(content: string, story: BoostStory, language: Co
   const source = reelSourceLine(story, language)
   let caption = typeof answer.caption === 'string' ? shownOf(answer.caption).replace(/\r\n/g, '\n').trim() : ''
   if (!caption.includes(story.url)) caption = `${clip(caption, TEMPLATE_CAPTION_MAX - source.length - 2)}\n\n${source}`.trim()
-  return { scenes, caption: clip(caption, TEMPLATE_CAPTION_MAX), sensitive, grief, crime, mayDraw }
+  const product = leadProduct(shownText(answer?.produk_utama, 60), scenes, story)
+  return { scenes, caption: clip(caption, TEMPLATE_CAPTION_MAX), sensitive, grief, crime, mayDraw, ...(product && { product }) }
 }
 
 /** Sentences on what the news leaves out. Only the news itself may say that something isn't known yet. */

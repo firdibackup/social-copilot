@@ -9,7 +9,7 @@ import { describeError } from '../errors'
 import type { JobContext } from './job-runner'
 import type { ReelScene } from './options'
 import type { Patience } from './patience'
-import { forgedIn, framing, lastJson, parseReelReview, readDrawings, type Drawings, type Review } from './reel-drawings'
+import { forgedIn, framing, lastJson, parseReelReview, readDrawings, saidOf, type Drawings, type Review } from './reel-drawings'
 import { otherDish, readNamed, standsFor, type Named } from './reel-named'
 import { buildReelDrawMessages, buildReelPickMessages, buildReelReviewMessages, FIT_MIN, type PickCandidate, type ReviewShot } from './reel-prompt'
 import type { ReelScript } from './reel-script'
@@ -17,7 +17,7 @@ import type { ReelScript } from './reel-script'
 /** The three questions a reel asks the text model about its pictures: which fit, what to draw, and is it right now. */
 
 /** What decides which pictures a story may have. */
-export type Told = Pick<ReelScript, 'scenes' | 'sensitive' | 'crime' | 'mayDraw'>
+export type Told = Pick<ReelScript, 'scenes' | 'sensitive' | 'crime' | 'mayDraw' | 'product'>
 /** `thumb` is a found picture cropped the way the reel shows it. */
 export interface Shown extends PickCandidate { thumb: Buffer }
 
@@ -82,7 +82,7 @@ export function parseReelPicks(content: string, lines: readonly { onScreen: stri
     things: listed.map(({ things }) => things.length),
     places: listed.map(({ place }) => place),
     scenes: listed.map(({ things, named, found }, scene) => found
-      .filter((row, at, all) => Number(row.cocok) >= FIT_MIN && !rejected.has(row.index) && all.findIndex((other) => other.index === row.index) === at)
+      .filter((row, at, all) => Number(row.cocok) >= FIT_MIN && !saidOf(row.lawan) && !rejected.has(row.index) && all.findIndex((other) => other.index === row.index) === at)
       .sort((one, other) => Number(other.cocok) - Number(one.cocok))
       .flatMap((row) => {
         const evidence = `${tells(row.index)} ${legible.get(row.index) ?? ''}`

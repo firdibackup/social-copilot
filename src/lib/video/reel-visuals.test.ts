@@ -47,7 +47,7 @@ const scene = (query: string, more: Partial<ReelScene> = {}): ReelScene => ({ id
 const SUBJECTS = ['teapot', 'suitcase', 'bed', 'lantern', 'bicycle', 'kettle', 'umbrella', 'basket', 'drum']
 type Rows = (round: number) => unknown[]
 const row = (no: number, more = {}) => ({ no, isi: `gambar ${no}`, cocok: 9, sama: [], cacat: '', terlarang: '', ...more })
-interface Told { crime?: boolean; mayDraw?: boolean; gambar?: unknown[]; photo?: Buffer; photos?: NewsPhoto[]; steps?: string[]; revise?: Revise; review?: Rows; plan?: (wanted: number[], round: number) => unknown[]; more?: Record<number, Partial<ReelScene>> }
+interface Told { product?: string; crime?: boolean; mayDraw?: boolean; gambar?: unknown[]; photo?: Buffer; photos?: NewsPhoto[]; steps?: string[]; revise?: Revise; review?: Rows; plan?: (wanted: number[], round: number) => unknown[]; more?: Record<number, Partial<ReelScene>> }
 const draws = (wanted: number[], round = 0) => wanted.map((no) => ({ no, subject: SUBJECTS[(no - 1 + round * 4) % 9], kind: SUBJECTS[(no - 1 + round * 4) % 9], distance: 'close', angle: 'top', picture: 'On a table.' }))
 /** Answers as the model does: which pictures fit, what to draw, and how the finished frames look: fine, unless `review` says otherwise. */
 function answers(picks: () => string, { review = () => [], plan = draws }: Pick<Told, 'review' | 'plan'> = {}) {
@@ -72,7 +72,7 @@ const assemble = (scenes: readonly ReelScene[], spanMs: number) => (visuals: Sce
 async function shown(count: number, adegan: unknown[], sensitive: boolean, spanMs = 4000, told: Told = {}) {
   answers(() => JSON.stringify({ gambar: told.gambar ?? [], adegan }), told)
   const scenes = Array.from({ length: count }, (_, index) => scene(`g${index + 1}`, told.more?.[index]))
-  return (await findReelVisuals(await job(), story, { scenes, sensitive, crime: told.crime ?? false, mayDraw: told.mayDraw ?? !sensitive }, scenes.map(() => spanMs), told.photo ? [{ bytes: told.photo, label: 'Foto: Berita Uji', pageUrl: story.url, main: true, caption: '' }] : told.photos ?? [], assemble(scenes, spanMs), (_done, step) => { told.steps?.push(step) }, 'id', told.revise))
+  return (await findReelVisuals(await job(), story, { scenes, sensitive, crime: told.crime ?? false, mayDraw: told.mayDraw ?? !sensitive, product: told.product }, scenes.map(() => spanMs), told.photo ? [{ bytes: told.photo, label: 'Foto: Berita Uji', pageUrl: story.url, main: true, caption: '' }] : told.photos ?? [], assemble(scenes, spanMs), (_done, step) => { told.steps?.push(step) }, 'id', told.revise))
     .map(({ card, shots }) => (card ? 'kartu' : shots.map((shot) => shot.credit.replace(/^.*Foto: | \/ CC0$/g, '')).join('+')))
 }
 /** Grain all over: neither flat nor dark, as a real picture. */
@@ -142,6 +142,42 @@ describe('findReelVisuals', () => {
     const more = { 1: { product: 'Le City' }, 2: { product: 'Amazona' } }
     const similar = { benda: [], gambar: [{ no: 3, cocok: 8, umum: true }] }
     expect(await shown(4, [one(1), one(2), similar, one(4)], false, 4000, { more })).toEqual(['g1', 'g2', 'kartu', 'g4'])
+  })
+
+  it('shows a story about one product only by the news photo, a photo of exactly it, or cards', async () => {
+    // Scene 2 names nothing, scene 3 wanted a drawing: neither gets another motorbike or a drawn one.
+    const more = { 0: { queries: ['Honda CT125 merah'] }, 1: { queries: ['Honda CT110'] }, 2: { picture: 'gambar_ai' as const }, 3: { queries: ['Honda CT125 biru'] } }
+    const all = Array.from({ length: 4 }, () => ({ benda: [], gambar: Array.from({ length: 8 }, (_, at) => ({ no: at + 1, cocok: 9 })) }))
+    const result = await shown(4, all, false, 4000, { more, product: 'Honda CT125' })
+    expect(new Set(result)).toEqual(new Set(['Honda CT125', 'Honda CT125 merah', 'Honda CT125 biru', 'kartu']))
+    expect(generateImage).not.toHaveBeenCalled()
+  })
+
+  it('turns down a picture that contradicts its sentence, before and after it is in the reel', async () => {
+    const modern = { benda: [], gambar: [{ no: 2, cocok: 9, lawan: 'mesin modern' }] }
+    expect(await shown(3, [one(1), modern, one(3)], false)).toEqual(['g1', AI, 'g3'])
+    const review = (round: number) => (round ? [] : [row(2, { lawan: 'mesin modern' })])
+    expect(await shown(3, [one(1), one(2), one(3)], false, 4000, { review })).toEqual(['g1', AI, 'g3'])
+  })
+
+  it('opens and closes with the brightest picture that fits, never with a dark one', async () => {
+    const dim = await grain(40, 110)
+    const light = thumb.bytes
+    let served = 0
+    // g1, the first one fetched, is dim; the drawing for it has to be bright.
+    const bytes = vi.spyOn(thumb, 'bytes', 'get').mockImplementation(() => (served++ === 0 ? dim : light))
+    const all = await shown(3, [{ benda: [], gambar: [{ no: 1, cocok: 9 }, { no: 2, cocok: 8 }] }, empty, one(3)], false)
+    bytes.mockRestore()
+    expect(all[0]).toBe('g2')
+    expect(all).not.toContain('g1')
+  })
+
+  it('hides a title that tells nothing, but not one with a number, a name or the opening one', async () => {
+    const context = await job()
+    const scenes = [scene('g1', { onScreen: 'Pagi di jalan' }), scene('g2', { onScreen: 'Motor adventure di jalan' }), scene('g3', { onScreen: 'Naik 3 persen' })]
+    answers(() => JSON.stringify({ gambar: [], adegan: [one(1), one(2), one(3)] }), { review: () => [1, 2, 3].map((no) => row(no, { judul_kosong: true })) })
+    const found = await findReelVisuals(context, story, { scenes, sensitive: false, crime: false, mayDraw: true }, scenes.map(() => 4000), [], assemble(scenes, 4000), () => {})
+    expect(found.map(({ shots }) => shots[0].untitled ?? false)).toEqual([false, true, false])
   })
 
   it('takes the director\'s card, but asks for a picture when the reel is full of cards', async () => {

@@ -15,6 +15,14 @@ async function picture(from: number, to: number, block = 6, blur = 0) {
 }
 
 describe('pictureFlaw', () => {
+  it('asks more light of what opens or closes a reel, but not at night', async () => {
+    const dim = await picture(40, 110)
+    expect(await pictureFlaw(dim)).toBeNull()
+    expect(await pictureFlaw(dim, { end: true })).toBe('gelap')
+    expect(await pictureFlaw(dim, { end: true, night: true })).toBeNull()
+    expect(await pictureFlaw(await picture(60, 220), { end: true })).toBeNull()
+  })
+
   it('knows an empty, a dark and a blurred picture from a good one, without asking an AI', async () => {
     expect(await pictureFlaw(await picture(60, 220))).toBeNull()
     expect(await pictureFlaw(await picture(200, 204))).toBe('polos')

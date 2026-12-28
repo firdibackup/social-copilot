@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { forgedIn } from './reel-drawings'
-import { namesElsewhere, otherDish, otherOccasion, placesIn, readNamed, saysName, standsFor } from './reel-named'
+import { namesElsewhere, otherDish, otherOccasion, placesIn, readNamed, saysName, showsProduct, standsFor, tellsFact } from './reel-named'
 
 describe('named things', () => {
   it('finds a name as whole words, whatever its accents and capitals', () => {
@@ -25,6 +25,25 @@ describe('named things', () => {
     expect(forgedIn({ subject: 'colourful mural', picture: 'On a village wall.' })).toEqual(['mural'])
     expect(forgedIn({ subject: 'stadium', picture: 'Gelora Bung Karno at dusk.' }, { names: ['Gelora Bung Karno'], kind: 'tempat' })).toEqual(['Gelora Bung Karno'])
     expect(forgedIn({ subject: 'tenggiri fillet', picture: 'On ice.' }, { names: ['tenggiri'], kind: 'jenis' })).toEqual([])
+  })
+})
+
+describe('showsProduct', () => {
+  it('wants every word of the name, however its number is spaced', () => {
+    expect(showsProduct('Honda CT 125 Hunter Cub.jpg', 'Honda CT125')).toBe(true)
+    expect(showsProduct('Honda CT110 trail bike', 'Honda CT125')).toBe(false)
+    expect(showsProduct('Yamaha PG-1', 'Honda CT125')).toBe(false)
+    expect(showsProduct('Balenciaga bag', 'Balenciaga Le City')).toBe(false)
+  })
+})
+
+describe('tellsFact', () => {
+  const news = 'Harga motor Honda CT125 naik. Menurut Astra Honda Motor, motor ini dijual di Jakarta.'
+  it('tells a number or a name from words that only say what is seen', () => {
+    expect(tellsFact('Motor adventure di jalan', news)).toBe(false)
+    expect(tellsFact('Suasana di pasar', news)).toBe(false)
+    expect(tellsFact('Dijual di Jakarta', news)).toBe(true)
+    expect(tellsFact('Naik 3 persen', news)).toBe(true)
   })
 })
 

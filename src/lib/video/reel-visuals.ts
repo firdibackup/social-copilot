@@ -15,7 +15,7 @@ import type { JobContext } from './job-runner'
 import { createVideoAsset, type NewVideoAsset } from './media'
 import type { JobStep, MediaHit, ReelScene } from './options'
 import { Patience } from './patience'
-import { isNight, pictureFlaw } from './picture-flaw'
+import { isDark, isNight, measurePicture, pictureFlaw } from './picture-flaw'
 import { isTwin, lookOf, type PictureLook } from './picture-twin'
 import { prepareFile } from './prepare'
 import { hasQr } from './qr'
@@ -26,7 +26,7 @@ import { reviewFaults, type Drawings } from './reel-drawings'
 import { reelFrames } from './reel-frames'
 import { judgePictures, noPicks, planDrawings, reviewFrames, SHEET, type Asking, type ReelPick, type Shown, type Told } from './reel-judge'
 import { videoLabels } from './reel-labels'
-import { namesElsewhere, saysName } from './reel-named'
+import { namesElsewhere, saysName, showsProduct, tellsFact } from './reel-named'
 import { drawingPrompt, FIT_MIN, type Drawing, type ReviewShot } from './reel-prompt'
 import { PictureSearch, uprightPart, type Found, type Point } from './reel-search'
 import { clipSpans } from './timeline'
@@ -44,6 +44,8 @@ const REVISE_MS = 2 * 60_000
 /** How often a busy service is asked for one thing before the reel tries something else first. */
 const ASKS = 4
 const FILE_TRIES = 3
+/** Brighter than this adds nothing to a picture that opens or closes the reel. */
+const BRIGHT = 160
 /** All drawings of one reel, those that replace a picture after the last look included. */
 const DRAWN_MAX = 12
 /** How often the finished frames are looked at. What the last look turns down becomes a card. */
@@ -130,7 +132,10 @@ export async function findReelVisuals(
 ): Promise<SceneVisuals[]> {
   const { scope, dir, signal, job } = context
   const { sensitive, mayDraw } = script
-  let { scenes } = script
+  /** On a story about one product every scene is about it, so no other one passes for it in the scenes that don't name it. */
+  const ofProduct = (lines: ReelScene[]) => (script.product
+    ? lines.map((line): ReelScene => ({ ...line, picture: line.picture === 'gambar_ai' ? 'commons_foto' : line.picture, ...(!line.product && { product: script.product, queries: [script.product!, ...line.queries].slice(0, 3) }) })) : lines)
+  let scenes = ofProduct(script.scenes)
   let spansMs = [...spans]
   // A fraud is drawn without anybody in it.
   const people = !sensitive
@@ -250,13 +255,22 @@ export async function findReelVisuals(
   }
   const evidence = (index: number) => `${shown[index].title} ${shown[index].about ?? ''}`
   /** What fits the scene, the best first; of two that fit as well, the one from the place of the news. */
-  const options = (scene: number) => picks.scenes[scene].filter(({ general }) => !(scenes[scene].product && general))
+  const options = (scene: number) => picks.scenes[scene].filter(({ general, index }) => !(scenes[scene].product && general)
+    && (!script.product || !shown[index].hit || showsProduct(evidence(index), script.product)))
     .map((pick) => ({ pick, near: shown[pick.index].hit && saysName(evidence(pick.index), { names: [...places] }) ? 1 : 0 }))
     .sort((a, b) => b.pick.fit - a.pick.fit || b.near - a.near).map(({ pick }) => pick)
+  /** The opening and the closing picture are what a viewer stays for and remembers: bright ones first, a dark one never. */
+  const isEnd = (scene: number) => !sensitive && (scene === 0 || scene === scenes.length - 1)
+  const lights = new Map<number, number>()
+  const brightest = async (from: readonly ReelPick[]) => {
+    for (const { index } of from) if (!lights.has(index)) lights.set(index, (await measurePicture(shown[index].thumb)).light)
+    const worth = ({ index, fit }: ReelPick) => fit + Math.min(lights.get(index)!, BRIGHT) / 50
+    return from.filter(({ index }) => !isDark(lights.get(index)!, { night: isNight(evidence(index)), end: !!shown[index].hit })).sort((a, b) => worth(b) - worth(a))
+  }
   /** Shows the best of these in the scene; false when none can be fetched or is long enough. */
   const place = async (scene: number, from: readonly ReelPick[], ms: number): Promise<boolean> => {
     if (scene && sensitive && VICTIM.test(`${scenes[scene].voice} ${scenes[scene].onScreen}`)) return false
-    for (const { index, general } of from) {
+    for (const { index, general } of isEnd(scene) ? await brightest(from) : from) {
       if (!await unused(scene, index)) continue
       const visual = await file(index)
       if (!visual || (visual.kind === 'video' && fillSpeed(visual.durationMs, ms + 500) === null)) continue
@@ -332,7 +346,7 @@ export async function findReelVisuals(
       const visual = await attempt((async () => {
         const bytes = Buffer.from(b64, 'base64')
         await writeFile(path, bytes)
-        const flaw = await pictureFlaw(bytes, { night: isNight(`${plan.subject} ${plan.picture}`) })
+        const flaw = await pictureFlaw(bytes, { night: isNight(`${plan.subject} ${plan.picture}`), end: isEnd(scene) })
         if (flaw) throw new Error(`gambar ${flaw}`)
         await refuseQr(path, 'image')
         return store(path, id, 'ai', plan.subject, { origin: 'ai', title: plan.subject, credit: labels.illustrationAi }, 'image')
@@ -415,7 +429,7 @@ export async function findReelVisuals(
   /** Puts another script in place, with the pictures of the scenes that stayed. */
   const rearrange = (next: Revised) => {
     const moved = <T>(list: readonly T[], otherwise: () => T) => next.from.map((old) => (old === null ? otherwise() : list[old]))
-    scenes = next.scenes
+    scenes = ofProduct(next.scenes)
     spansMs = next.spansMs
     wish = moved(wish, () => false).map((one, scene) => one || showsChange(scenes[scene]))
     numbers = scenes.map(showsChange)
@@ -452,9 +466,11 @@ export async function findReelVisuals(
   if (crowd().length) await adjust()
   tell(0.8)
 
+  /** Titles that tell nothing: the picture stands without one. */
+  const idle = new Set<string>()
   /** The reel as it stands: a scene without a picture is a card, of another kind than its neighbours. */
   const standing = (left = scenes.map((_, scene) => scene)): SceneVisuals[] => {
-    const [lines, shots] = [left.map((scene) => scenes[scene]), left.map((scene) => visuals[scene])]
+    const [lines, shots] = [left.map((scene) => scenes[scene]), left.map((scene) => visuals[scene].map((shot) => (idle.has(scenes[scene].onScreen) ? { ...shot, untitled: true } : shot)))]
     const cards: (ReelCard | null)[] = []
     for (const [scene, line] of lines.entries()) cards.push(shots[scene].length ? null : cardFor(line, [cards[scene - 1], shots[scene + 1]?.length ? null : lines[scene + 1]?.card]))
     return cards.map((card, scene) => ({ card, shots: shots[scene] }))
@@ -484,7 +500,7 @@ export async function findReelVisuals(
       return Math.round(clip.startMs + 0.6 * (clip.endMs - clip.startMs))
     })
     const frames = shots.length ? await reelFrames(doc, new Map([...looks].map(([id, { path }]) => [id, path])), moments) : []
-    const reviews = (shots.length ? await reviewFrames(asking, story, scenes.map((scene, index) => (visuals[index].some(({ untitled }) => untitled) ? { ...scene, onScreen: '' } : scene)), shots, frames, sensitive) : [])
+    const reviews = (shots.length ? await reviewFrames(asking, story, scenes.map((scene, index) => (idle.has(scene.onScreen) || visuals[index].some(({ untitled }) => untitled) ? { ...scene, onScreen: '' } : scene)), shots, frames, sensitive) : [])
       .map((review, index) => review && (review.fit === FIT_MIN - 1 && passed.has(shots[index].assetId) ? { ...review, fit: FIT_MIN } : review))
     await context.check()
     const nobody = reviews.every((review) => !review)
@@ -498,6 +514,7 @@ export async function findReelVisuals(
       const { scene, assetId } = shots[index]
       const look = looks.get(assetId)!
       look.sees = review.sees
+      if (review.idle && scene && scenes[scene].onScreen && !tellsFact(scenes[scene].onScreen, `${story.title}. ${story.summary} ${story.article}`)) idle.add(scenes[scene].onScreen)
       const { aim } = review
       const shot = visuals[scene].find((visual) => visual.assetId === assetId)
       if (aim && shot) shot.close = await closerPoint(look.path, shot.focus, aim, sensitive)

@@ -54,6 +54,21 @@ export function namesElsewhere(onScreen: string, evidence: string, places: reado
   return first !== undefined && !saysName(evidence, { names: [first] })
 }
 
+/** Whether the source says this is a picture of exactly this product: every word of its name, however it is spaced ("CT 125"). */
+export function showsProduct(evidence: string, product: string): boolean {
+  const said = plain(evidence)
+  const joined = said.replace(/ /g, '')
+  const words = plain(product).trim().split(' ').filter(Boolean)
+  return words.length > 0 && words.every((word) => (/\d/.test(word) ? joined.includes(word) : said.includes(` ${word} `)))
+}
+
+/** Whether a title on the screen tells anything of its own: a number, or a name the news writes with a capital letter. */
+export function tellsFact(title: string, news: string): boolean {
+  const small = plain(news.replace(/(?<!\p{L})\p{Lu}[\p{L}\p{N}]*/gu, ' '))
+  return /\d/.test(title) || (title.match(/(?<!\p{L})\p{Lu}[\p{L}\p{N}]*/gu) ?? []).some((word) =>
+    word.length > 1 && !small.includes(plain(word)) && new RegExp(`[\\p{Ll},] ${word}(?![\\p{L}\\p{N}])`, 'u').test(news))
+}
+
 /** What tells a photo of one occasion from another: a cup final is no concert, though both fill the same stadium. */
 const OCCASIONS = [
   /(?<!\p{L})(?:sepak ?bola|football|soccer|futsal|badminton|bulu ?tangkis|bola basket|basketball|bola voli|volleyball|fifa|uefa|afc|piala|(?:world|asean|asian|aff) cup|liga|league|kualifikasi|qualifiers?|turnamen|tournament|timnas|national team|pertandingan|match|olimpiade|olympics?|sea games|asian games|marathon|maraton)(?!\p{L})/iu,

@@ -76,6 +76,21 @@ describe('reel script', () => {
     expect(script.scenes[1]).toMatchObject({ onScreen: 'Karung 2026', product: 'CT125' })
   })
 
+  it('knows a story about one product, from the writer or from its scenes', () => {
+    const product = (title: string, utama: string | undefined, ...named: string[]) => {
+      const told = JSON.parse(answer())
+      if (utama !== undefined) told.produk_utama = utama
+      told.adegan = told.adegan.map((one: { visual: object }, index: number) => ({ ...one, visual: { ...one.visual, produk: named[index] ?? '' } }))
+      return parseReelAnswer(JSON.stringify(told), { ...story, title }, 'id').product
+    }
+    expect(product('Harga Honda CT125 2027', 'Honda CT125')).toBe('Honda CT125')
+    expect(product('Harga Honda CT 125 2027', '', 'Honda CT125', '', 'CT125')).toBe('CT125')
+    // A name the news doesn't have, two products side by side, and no product at all.
+    expect(product('Harga motor matic 2027', 'Honda CT125')).toBeUndefined()
+    expect(product('Honda CT125 lawan Yamaha PG1', '', 'Honda CT125', 'Yamaha PG1')).toBeUndefined()
+    expect(product('Harga kopi naik', '')).toBeUndefined()
+  })
+
   it('keeps a sad story quiet and free of made-up pictures, whatever the model says', () => {
     const script = parseReelAnswer(answer(), { ...story, title: 'Banjir merendam kebun kopi' }, 'id')
     expect(script.sensitive).toBe(true)

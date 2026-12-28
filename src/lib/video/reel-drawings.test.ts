@@ -101,4 +101,11 @@ describe('the drawings of a reel', () => {
     const twins = parseReelReview(JSON.stringify({ gambar: [{ no: 1, cocok: 7, sama: [2] }, { no: 2, cocok: 8, sama: [1] }] }), 2)
     expect([...reviewFaults(twins, pair)]).toEqual([[0, 'sama dengan gambar adegan 1']])
   })
+
+  it('takes out a picture that says the opposite of its sentence, however well it fits', () => {
+    const shots = (['news', 'found', 'ai', 'found', 'news'] as const).map((by, scene) => ({ scene, by, assetId: `a${scene}` }))
+    const row = (no: number, lawan: unknown, cacat = '') => ({ no, isi: '', cocok: 9, lawan, cacat })
+    const reviews = parseReelReview(JSON.stringify({ gambar: [row(1, 'mesin modern'), row(2, 'mesin modern'), row(3, 'kopi krim'), row(4, 'Tidak ada'), row(5, '', 'kusam')] }), 5)
+    expect([...reviewFaults(reviews, shots)]).toEqual([[1, 'berlawanan dengan kalimatnya: mesin modern'], [2, 'berlawanan dengan kalimatnya: kopi krim'], [4, 'cacat: kusam']])
+  })
 })
