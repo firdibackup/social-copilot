@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { emptyDoc } from '../defaults'
 import { textUnit, type Captions } from '../doc'
 import { parseVideoDoc } from '../validate'
-import { captionLayout } from './captions'
+import { captionLayout, captionPages, glueWords, saidByTitle } from './captions'
 import { loadDocFonts } from './node/fonts'
 import { doc } from './test-doc'
 
@@ -52,5 +52,20 @@ describe('new subtitles', () => {
     const kept = parseVideoDoc(doc({ captions: old })).captions
     expect(kept.tidy).toBeUndefined()
     expect(parseVideoDoc(doc({ captions: track(LONG) })).captions.tidy).toBe(true)
+  })
+})
+
+describe('what subtitles keep together', () => {
+  const pages = (spoken: string, perView: number) => captionPages(glueWords(track(spoken).words), perView).map((page) => page.words.map((word) => word.text).join(' '))
+
+  it('never parts a name, or an amount from its unit', () => {
+    expect(pages('aturan baru dari Lion Air berlaku', 4)).toEqual(['aturan baru dari', 'Lion Air berlaku'])
+    expect(pages('batas dayanya hanya 100 watt saja ya', 4)).toContainEqual(expect.stringContaining('100 watt'))
+  })
+
+  it('stays hidden under a title that says the same', () => {
+    const [page] = captionPages(track('Harga kopi naik').words, 4)
+    expect(saidByTitle(page, 'Harga kopi naik!')).toBe(true)
+    expect(saidByTitle(page, 'Stasiun ramai')).toBe(false)
   })
 })

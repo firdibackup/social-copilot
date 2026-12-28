@@ -150,7 +150,8 @@ describe('a calm card', () => {
   }
   it.each(CARDS)('only fades, hardly moves and has no loud colour: %s', (_name, card) => {
     const { media, texts, overlays } = reelCard(card, { startMs: 0, durationMs: DURATION }, look({ calm: true, variant: 1, colors: ['#ff0000', '#ffd400'] }))
-    for (const item of [...texts, ...overlays] as (TextItem | Overlay)[]) expect([item.enter, item.exit]).toEqual(['fade', 'fade'])
+    // Nothing flies in. What opens the video is there at once, and the card stays until the next scene covers it.
+    for (const item of [...texts, ...overlays] as (TextItem | Overlay)[]) expect([['fade', 'none'], ['none', 'none']]).toContainEqual([item.enter, item.exit])
     for (const item of overlays) {
       expect(spread(item, 'x')).toBeLessThan(0.13)
       expect(spread(item, 'y')).toBeLessThan(0.05)
@@ -218,3 +219,29 @@ describe('reelCard', () => {
   })
 })
 
+
+describe('a card never stands still', () => {
+  const LONG = 8000
+  /** When something new comes in or beats, over the card's time. */
+  const moments = (texts: TextItem[]) => [0, LONG, ...texts.flatMap((item) => [item.startMs, ...(item.keyframes ?? []).filter((frame) => frame.scale !== undefined).map((frame) => item.startMs + frame.atMs)])]
+    .filter((ms) => ms <= LONG).sort((a, b) => a - b)
+
+  it.each(CARDS)('%s: something happens at least every 4 seconds', (_, card) => {
+    const at = moments(reelCard(card, { startMs: 0, durationMs: LONG }, look()).texts)
+    expect(Math.max(...at.slice(1).map((ms, n) => ms - at[n]))).toBeLessThanOrEqual(4000)
+  })
+
+  it.each(CARDS)('%s: no line starts with punctuation', (_, card) => {
+    const lines = reelCard(card, { startMs: 0, durationMs: LONG }, look()).texts.flatMap((item) => item.text.split('\n'))
+    expect(lines.filter((line) => /^\s*[,.;:!?)]/.test(line))).toEqual([])
+  })
+
+  it('brings each item of a list in when the voice says it', () => {
+    const words = 'pertama buka situsnya lalu setelah itu pilih wilayah dan terakhir tulis namamu'.split(' ').map((text, n) => ({ text, startMs: 1000 + n * 500, endMs: 1450 + n * 500 }))
+    const card: ReelCard = { kind: 'daftar', title: 'Cara cek', items: ['Buka situs', 'Pilih wilayah', 'Tulis nama'] }
+    const { texts } = reelCard(card, { startMs: 1000, durationMs: LONG, words }, look())
+    const start = (text: string) => texts.find((item) => item.text.includes(text))!.startMs
+    expect(start('Pilih wilayah')).toBeGreaterThan(start('Buka situs') + 1000)
+    expect(start('Tulis nama')).toBeGreaterThan(start('Pilih wilayah') + 1000)
+  })
+})

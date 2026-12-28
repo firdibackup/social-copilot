@@ -69,6 +69,13 @@ export interface Clip {
   motion: Motion
   /** The part of the camera motion this clip plays, 0..1. Set when a clip is split, so its halves move on as one. */
   motionSpan?: { from: number; to: number }
+  /** How far a pan travels, in frame widths, without growing the picture; the usual short pan without it. */
+  travel?: number
+  /**
+   * The picture large in a designed frame, on a ground of these colours, in place of filling the screen: `aspect` is
+   * the frame's width over its height and `top` its upper edge in 9:16 (share of the height). Only with `fit: 'cover'`.
+   */
+  frame?: { color: string; to: string; accent: string; aspect: number; top: number }
   look: Look
   /** Into this clip from the one before; ignored on the first clip. */
   transition: { kind: Transition; durationMs: number }
@@ -102,9 +109,11 @@ export interface TextStyle {
   letterSpacing: number
 }
 /** `pinned`: the owner put it where it is, so `engine/layout.ts` leaves it there in every shape. */
-export interface TextItem extends Timed { text: string; width: number; style: TextStyle; pinned?: true }
+/** `title`: a scene's title on screen; subtitles that would only say it again stay hidden under it. */
+export interface TextItem extends Timed { text: string; width: number; style: TextStyle; pinned?: true; title?: true }
 
-export interface CaptionWord { text: string; startMs: number; endMs: number }
+/** `glue`: stays on the same subtitle page and line as the next word, as the two halves of a name do. */
+export interface CaptionWord { text: string; startMs: number; endMs: number; glue?: true }
 export interface Captions {
   on: boolean
   words: CaptionWord[]

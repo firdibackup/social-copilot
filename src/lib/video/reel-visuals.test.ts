@@ -28,7 +28,7 @@ vi.mock('./pause', () => ({ pause: vi.fn(async (ms: number) => { vi.setSystemTim
 // Every picture here has the same bytes.
 vi.mock('./picture-twin', () => ({ lookOf: async (path: string) => path, isTwin: vi.fn(() => false) }))
 vi.mock('../boost-visual', async (original) => ({ ...await original<typeof import('../boost-visual')>(), downloadThumb: async () => thumb.bytes, contactSheet: async () => 'data:,' }))
-vi.mock('./engine/server', () => ({ focusPoint: async () => ({ x: 0.5, y: 0.5 }) }))
+vi.mock('./engine/server', () => ({ focusPoint: async () => ({ x: 0.5, y: 0.5 }), wideFit: async () => ({ fill: true }) }))
 vi.mock('./reel-frames', () => ({ reelFrames: async (_doc: unknown, _files: unknown, moments: number[]) => moments.map(() => thumb.bytes) }))
 vi.mock('./qr', () => ({ hasQr: vi.fn(async () => false) }))
 vi.mock('./media', () => ({ createVideoAsset: async () => {} }))

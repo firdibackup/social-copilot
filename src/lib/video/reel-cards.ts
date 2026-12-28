@@ -9,7 +9,8 @@
 import { googleFontOf } from '../google-fonts'
 import { contrastRatio } from '../template-brand'
 import { newOverlay, newText, TEXT_STYLE } from './defaults'
-import type { Anim, Keyframe, Media, Overlay, TextItem, TextStyle } from './doc'
+import type { Anim, CaptionWord, Keyframe, Media, Overlay, TextItem, TextStyle } from './doc'
+import { contentWords } from './engine/captions'
 
 export type ReelCard =
   | { kind: 'angka'; value: string; label: string }
@@ -140,6 +141,12 @@ function palette(look: CardLook, bold: boolean): Palette {
   }
 }
 
+/** The colours of the frame a wide photo stands in: the brand's, quiet and dark enough for a white title. */
+export function frameLook(look: CardLook): { color: string; to: string; accent: string } {
+  const { ground, accent } = palette({ ...look, variant: 0 }, false)
+  return { color: ground.color, to: ground.to ?? ground.color, accent }
+}
+
 // ---------------------------------------------------------------- letters
 
 /** Widths of Inter 800 in hundredths of the letter size, rounded up; everything else counts as an "o". */
@@ -168,8 +175,8 @@ const widthOf = (text: string, { wide, tracking }: Face) => [...text].reduce((su
 /** The lines of a text no wider than `most` (in letter sizes), or null when a word alone is wider. */
 function wrap(text: string, most: number, type: Face): string[] | null {
   const lines: string[] = []
-  // A range of prices may go on after its dash.
-  for (const word of text.trim().split(/\s+|(?<=\d[–-])(?=\S)/)) {
+  // A range of prices may go on after its dash. Marks written apart from their word never start a line.
+  for (const word of text.trim().replace(/\s+(?=[.,;:!?…)\]”’%–—]+(?:\s|$))/g, '\u00a0').split(/(?!\u00a0)\s+|(?<=\d[–-])(?=\S)/)) {
     if (widthOf(word, type) > most) return null
     const last = lines.at(-1)
     const joined = last === undefined ? word : /\d[–-]$/.test(last) && /\d[–-]\S/.test(text) ? last + word : `${last} ${word}`
@@ -219,54 +226,169 @@ interface Stage {
   look: CardLook
   type: Face
   colors: Palette
-  /** `top` and `x` in shares of the width; `beat` 0..1 is when in the first half of the scene it comes in. */
-  write(block: Block, at: { top: number; x?: number; align?: TextStyle['align']; color?: string; beat?: number; enter?: Anim; rotation?: number; box?: string }): void
+  /**
+   * `top` and `x` in shares of the width. `beat` orders what comes in: the lowest is there as the scene starts, every
+   * other one comes as the voice says `cue` (by default its own words).
+   */
+  write(block: Block, at: { top: number; x?: number; align?: TextStyle['align']; color?: string; beat?: number; cue?: string; enter?: Anim; rotation?: number; box?: string }): void
   draw(shape: Shape): void
 }
 
-function stage(span: { startMs: number; durationMs: number }, look: CardLook, bold: boolean): Stage & { layers: CardLayers } {
+/** The scene a card is for, and what the voice says in it (times as in the video). `overMs`: how long the next one takes to come in. */
+export interface CardSpan { startMs: number; durationMs: number; overMs?: number; words?: readonly CaptionWord[] }
+
+/** Nothing on a card stands longer than this without something coming in or moving on its own (owner's rule). */
+const STILL_MOST_MS = 3500
+const PULSE_MS = 650
+
+const said = (word: string) => word.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
+
+/** When the voice first says one of these words, from the start of the scene; null when it says none. */
+function heardAt(text: string, { startMs, words = [] }: CardSpan): number | null {
+  const wanted = new Set(text.split(/\s+/).map(said).filter((word) => contentWords(word).length && word !== 'dari' && word !== 'from'))
+  const found = words.find((word) => wanted.has(said(word.text)))
+  return found ? Math.max(0, found.startMs - startMs - 120) : null
+}
+
+interface Writing { block: Block; beat: number; cue: string; enter: Anim; item: Omit<TextItem, 'id' | 'startMs' | 'durationMs' | 'enter'>; at: number }
+interface Drawing { shape: Shape; color: string; to?: string }
+
+/** When each text comes in: in the order of their beats, on their words where the voice says them. */
+function timed(writings: Writing[], span: CardSpan) {
+  let last = 0
+  ;[...writings].sort((a, b) => a.beat - b.beat).forEach((one, n) => {
+    if (!n || one.beat < 0.1) return
+    const heard = heardAt(one.cue, span) ?? Math.min(2600, span.durationMs * 0.5) * one.beat
+    // In a very short scene everything is in by the middle, or it could not be read.
+    const earliest = Math.max(last, Math.min(450, span.durationMs * 0.3))
+    const latest = Math.max(earliest, span.durationMs * (span.durationMs < 3000 ? 0.5 : 0.65))
+    one.at = last = Math.round(Math.min(Math.max(heard, earliest), latest, last + STILL_MOST_MS))
+  })
+}
+
+/** Where a long scene would stand still: the moments something moves again, on the start of a word where one is near. */
+function againAt(entries: readonly number[], span: CardSpan): number[] {
+  const marks = [...new Set([0, ...entries, span.durationMs])].sort((a, b) => a - b)
+  const starts = (span.words ?? []).map((word) => word.startMs - span.startMs)
+  return marks.slice(1).flatMap((end, n) => {
+    const from = marks[n]
+    const parts = Math.ceil((end - from) / STILL_MOST_MS)
+    return Array.from({ length: parts - 1 }, (_, i) => {
+      const even = from + ((end - from) * (i + 1)) / parts
+      const near = starts.filter((start) => Math.abs(start - even) <= 250).sort((a, b) => Math.abs(a - even) - Math.abs(b - even))[0]
+      return Math.round(near ?? even)
+    })
+  })
+}
+
+function stage(span: CardSpan, look: CardLook, bold: boolean): Stage & { finish(): CardLayers } {
   const colors = palette(look, bold)
-  const layers: CardLayers = { media: colors.ground, texts: [], overlays: [] }
-  const { startMs, durationMs } = span
-  return {
-    look, colors, layers, type: face(look.font),
-    write({ text, size, height, type, lineHeight }, { top, x = LEFT, align = 'left', color = colors.ink, beat = 0, enter = 'slideUp', rotation = 0, box }) {
-      if (!text.trim()) return
-      const late = Math.round(Math.min(2600, durationMs * 0.5) * beat)
-      // Wider than the letters should need, so a font wider than expected does not break a word.
-      const width = 0.96
-      layers.texts.push(newText(text, startMs + late, durationMs - late, {
-        transform: { x: align === 'left' ? x + width / 2 + (box ? size * 0.35 : 0) : x, y: (top + height / 2) * DOWN, scale: 1, rotation, opacity: 1 },
-        width, enter: look.calm ? 'fade' : enter, exit: 'fade', card: true,
-        style: {
-          ...TEXT_STYLE, font: type.font, weight: type.weight, size, align, color, lineHeight, letterSpacing: type.tracking,
-          shadow: false, stroke: null, box: box ? { color: box, opacity: 1, radius: 0.018 } : null,
-        },
-      }))
-    },
-    draw({ x, y, width, height, color, flat, radius = 0, rotation = 0, from = {}, drift, delay = 0 }) {
+  const { startMs, durationMs, overMs = 0 } = span
+  const total = durationMs + overMs
+  // The first card of a video is its cover: whole from the very first frame.
+  const opening = startMs === 0
+  const writings: Writing[] = []
+  const drawings: Drawing[] = []
+
+  /**
+   * The words go as the next scene starts to show, so its title never lies over them. The ornaments stay
+   * longer: they are low in the frame, and without them the change would pass over an empty screen.
+   */
+  const leaving = (from: number, until = 0.15): Keyframe[] => (overMs
+    ? [{ atMs: durationMs - 200 - from, ease: 'linear', opacity: 1 }, { atMs: Math.round(durationMs + overMs * until) - from, ease: 'linear', opacity: 0 }]
+    : [])
+
+  function texts(again: readonly number[]): TextItem[] {
+    // Something that is already there beats again: the largest words.
+    const pulses = new Map<Writing, number[]>()
+    for (const at of again) {
+      const hero = writings.filter((one) => one.at + 350 <= at && said(one.block.text)).sort((a, b) => b.block.size - a.block.size)[0]
+      if (hero) pulses.set(hero, [...pulses.get(hero) ?? [], at])
+    }
+    // It dips and comes back: a text that grew instead would push past the edge of the frame.
+    const low = look.calm ? 0.96 : 0.92
+    return writings.map((one) => {
+      const beats = (pulses.get(one) ?? []).flatMap((at): Keyframe[] => [
+        { atMs: at - one.at, ease: 'out', scale: 1 }, { atMs: at - one.at + PULSE_MS * 0.4, ease: 'inOut', scale: low }, { atMs: at - one.at + PULSE_MS, ease: 'linear', scale: 1 },
+      ])
+      const there = opening && one.at === 0
+      return newText(one.item.text, startMs + one.at, total - one.at, { ...one.item, enter: there ? 'none' : one.enter, keyframes: [...beats, ...leaving(one.at)] })
+    })
+  }
+
+  function overlays(again: readonly number[]): Overlay[] {
+    return drawings.map(({ shape: { x, y, width, height, radius = 0, rotation = 0, from = {}, drift, delay = 0 }, color, to }) => {
       // A corner is at most half the width of the frame, so a larger disc is a scaled one.
       const grown = Math.max(1, radius * 2)
       const at = (move: Move) => ({
         x: x + (move.x ?? 0), y: (y + (move.y ?? 0)) * DOWN, scale: grown * (move.scale ?? 1), rotation: rotation + (move.rotation ?? 0),
       })
       const calm = look.calm ? 0.35 : 1
+      const rest = at({})
       const end = at({ x: (drift.x ?? 0) * calm, y: (drift.y ?? 0) * calm, scale: 1 + ((drift.scale ?? 1) - 1) * calm, rotation: (drift.rotation ?? 0) * calm })
-      const settled = Math.round(Math.min(900 + delay, durationMs * 0.4))
-      const leaves = Math.round(durationMs - Math.min(300, durationMs * 0.1))
-      const keyframes: Keyframe[] = look.calm
-        ? [{ atMs: 0, ease: 'linear', ...at({}) }, { atMs: durationMs, ease: 'linear', ...end }]
-        : [{ atMs: 0, ease: 'out', ...at(from) }, { atMs: settled, ease: 'linear', ...at({}) }, { atMs: leaves, ease: 'in', ...end }, { atMs: durationMs, ease: 'linear', ...at(from) }]
-      const loud = color === colors.accent
-      layers.overlays.push(newOverlay({ kind: 'color', color: loud && look.calm ? colors.tones[2] : color, ...(loud && !flat && !look.calm && { to: colors.glow }) }, startMs, durationMs, {
-        transform: { ...at({}), opacity: 1 }, keyframes, card: true,
-        // Moving shapes come from outside the frame and leave it again: half-seen they would be muddy.
-        enter: look.calm ? 'fade' : 'none', exit: look.calm ? 'fade' : 'none',
+      const settled = look.calm || opening ? 0 : Math.round(Math.min(900 + delay, durationMs * 0.4))
+      // Each time something beats, the ornaments step on and the next time back. A panel behind the words stays put.
+      const ornament = Object.keys(drift).length ? 1 : 0
+      const step = { scale: grown * 0.07 * calm * ornament, rotation: drift.rotation && !look.calm ? 5 : 0, y: -0.025 * calm * ornament }
+      const place = (ms: number, stepped: number) => {
+        const t = clamp01((ms - settled) / Math.max(1, total - settled))
+        const on = (a: number, b: number) => a + (b - a) * t
+        return {
+          x: on(rest.x, end.x), y: on(rest.y, end.y) + step.y * stepped,
+          scale: on(rest.scale, end.scale) + step.scale * stepped, rotation: on(rest.rotation, end.rotation) + step.rotation * stepped,
+        }
+      }
+      let stepped = 0
+      const keyframes: Keyframe[] = settled
+        ? [{ atMs: 0, ease: 'out', ...at(from) }, { atMs: settled, ease: 'linear', ...rest }]
+        : [{ atMs: 0, ease: 'linear', ...rest }]
+      for (const beat of again.filter((ms) => ms > settled && ms + PULSE_MS < total)) {
+        keyframes.push({ atMs: beat, ease: 'out', ...place(beat, stepped) })
+        stepped = 1 - stepped
+        keyframes.push({ atMs: beat + PULSE_MS, ease: 'linear', ...place(beat + PULSE_MS, stepped) })
+      }
+      keyframes.push({ atMs: total, ease: 'linear', ...place(total, stepped) })
+      return newOverlay({ kind: 'color', color, ...(to && { to }) }, startMs, total, {
+        transform: { ...rest, opacity: 1 }, keyframes: [...keyframes, ...leaving(0, ornament ? 0.6 : 0.15)].sort((a, b) => a.atMs - b.atMs), card: true,
+        // Moving shapes come from outside the frame: half-seen they would be muddy.
+        enter: look.calm && !opening ? 'fade' : 'none', exit: 'none',
         width: width / grown, height: (height / grown) * DOWN, radius: radius / grown,
-      }))
+      })
+    })
+  }
+
+  return {
+    look, colors, type: face(look.font),
+    write(block, { top, x = LEFT, align = 'left', color = colors.ink, beat = 0, cue = block.text, enter = 'slideUp', rotation = 0, box }) {
+      const { text, size, height, type, lineHeight } = block
+      if (!text.trim()) return
+      // Wider than the letters should need, so a font wider than expected does not break a word.
+      const width = 0.96
+      writings.push({
+        block, beat, cue, at: 0, enter: look.calm ? 'fade' : enter,
+        item: {
+          text, transform: { x: align === 'left' ? x + width / 2 + (box ? size * 0.35 : 0) : x, y: (top + height / 2) * DOWN, scale: 1, rotation, opacity: 1 },
+          width, exit: 'none', keyframes: [], card: true,
+          style: {
+            ...TEXT_STYLE, font: type.font, weight: type.weight, size, align, color, lineHeight, letterSpacing: type.tracking,
+            shadow: false, stroke: null, box: box ? { color: box, opacity: 1, radius: 0.018 } : null,
+          },
+        },
+      })
+    },
+    draw(shape) {
+      const loud = shape.color === colors.accent
+      drawings.push({ shape, color: loud && look.calm ? colors.tones[2] : shape.color, ...(loud && !shape.flat && !look.calm && { to: colors.glow }) })
+    },
+    finish() {
+      timed(writings, span)
+      const again = againAt(writings.map((one) => one.at), span)
+      return { media: colors.ground, texts: texts(again), overlays: overlays(again) }
     },
   }
 }
+
+const clamp01 = (value: number) => Math.min(1, Math.max(0, value))
 
 const disc = (x: number, y: number, size: number, color: string, more: Omit<Shape, 'x' | 'y' | 'width' | 'height' | 'color' | 'radius'>): Shape =>
   ({ x, y, width: size, height: size, radius: size / 2, color, ...more })
@@ -353,7 +475,7 @@ function perbandingan(on: Stage, { rows }: Of<'perbandingan'>, second: boolean) 
     const beside = top + (above - name.height - before.height) / 2
     on.write(name, { top: beside, x: second ? LEFT + 0.25 : LEFT })
     on.write(before, { top: beside + name.height, x: second ? LEFT + 0.25 : LEFT, color: colors.muted, beat: 0.1 })
-    on.write(sign, { top: top + (above - sign.height) / 2, x: second ? LEFT - 0.02 : 0.71, color: colors.accentInk, enter, beat: 0.15 })
+    on.write(sign, { top: top + (above - sign.height) / 2, x: second ? LEFT - 0.02 : 0.71, color: colors.accentInk, enter, beat: 0.25, cue: after.text })
     on.write(after, { top: top + above + 0.03, beat: 0.25, enter: 'pop', ...(second && { box: colors.accent, color: colors.onAccent }) })
     return
   }
@@ -376,7 +498,7 @@ function perbandingan(on: Stage, { rows }: Of<'perbandingan'>, second: boolean) 
       const tallest = (blocks: Block[]) => Math.max(...blocks.map((block) => block.height))
       const steps = [TOP, TOP + tallest(names), TOP + tallest(names) + sign.height, TOP + tallest(names) + sign.height + tallest(before)]
       on.write(names[n], { top: steps[0], x, beat: n * 0.45 })
-      on.write(sign, { top: steps[1], x: x - 0.015, color: colors.accentInk, enter, beat: n * 0.45 + 0.1 })
+      on.write(sign, { top: steps[1], x: x - 0.015, color: colors.accentInk, enter, beat: n * 0.45 + 0.1, cue: before[n].text })
       on.write(before[n], { top: steps[2], x, color: colors.muted, beat: n * 0.45 + 0.1 })
       on.write(after[n], { top: steps[3], x, beat: n * 0.45 + 0.2 })
     })
@@ -392,7 +514,7 @@ function perbandingan(on: Stage, { rows }: Of<'perbandingan'>, second: boolean) 
     on.write(before[n], { top: top + names[n].height, color: colors.muted, beat: n * 0.45 + 0.1 })
     on.write(after[n], { top: top + names[n].height + before[n].height, beat: n * 0.45 + 0.2 })
     const [sign, enter] = arrow(row.direction, 0.21)
-    on.write(sign, { top: top + (tall - sign.height) / 2, x: 0.755, color: colors.accentInk, enter, beat: n * 0.45 + 0.1 })
+    on.write(sign, { top: top + (tall - sign.height) / 2, x: 0.755, color: colors.accentInk, enter, beat: n * 0.45 + 0.2, cue: after[n].text })
   })
 }
 
@@ -439,7 +561,7 @@ function daftar(on: Stage, { title, items }: Of<'daftar'>, second: boolean) {
     const beat = 0.15 + (0.85 * n) / items.length
     if (second) on.write(block, { top, beat, color: n ? colors.ink : colors.onAccent, box: n ? colors.tones[2] : colors.accent, enter: 'slideLeft' })
     else {
-      on.write({ ...block, text: String(n + 1), type: { ...SMALL, weight: 800 }, height: heightOf(1, size, 1.2) }, { top, color: colors.accentInk, beat })
+      on.write({ ...block, text: String(n + 1), type: { ...SMALL, weight: 800 }, height: heightOf(1, size, 1.2) }, { top, color: colors.accentInk, beat, cue: block.text })
       on.write(block, { top, x: LEFT + indent, beat })
     }
     top += block.height + gap
@@ -450,6 +572,15 @@ function kalimat(on: Stage, { text, accent }: Of<'kalimat'>, second: boolean) {
   const { colors } = on
   const at = accent.trim() ? text.toLowerCase().indexOf(accent.trim().toLowerCase()) : -1
   const parts = (at < 0 ? [text] : [text.slice(0, at), text.slice(at, at + accent.trim().length), text.slice(at + accent.trim().length)]).map((part) => part.trim())
+  // A comma or a full stop after the marked words goes up to them: it never starts a line.
+  for (let n = 1; n < parts.length; n++) {
+    const marks = /^[.,;:!?…)\]”’%]+/.exec(parts[n])?.[0]
+    const before = parts.slice(0, n).findLastIndex(Boolean)
+    if (marks && before >= 0) {
+      parts[before] += marks
+      parts[n] = parts[n].slice(marks.length).trim()
+    }
+  }
   let size = 0.17
   let blocks: Block[]
   const gap = second ? 0 : 0.012
@@ -474,7 +605,7 @@ function kalimat(on: Stage, { text, accent }: Of<'kalimat'>, second: boolean) {
 }
 
 /** The layers of one card, for the scene at `span`. */
-export function reelCard(card: ReelCard, span: { startMs: number; durationMs: number }, look: CardLook): CardLayers {
+export function reelCard(card: ReelCard, span: CardSpan, look: CardLook): CardLayers {
   const turn = ((Math.round(look.variant) % 4) + 4) % 4
   const second = turn % 2 === 1
   // Dark, bold, bold, dark: so each layout comes in both.
@@ -486,5 +617,5 @@ export function reelCard(card: ReelCard, span: { startMs: number; durationMs: nu
     case 'daftar': daftar(on, card, second); break
     case 'kalimat': kalimat(on, card, second); break
   }
-  return on.layers
+  return on.finish()
 }

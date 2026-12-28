@@ -19,6 +19,8 @@ import { drawTransition } from './transitions'
 
 const MOTION_ZOOM = 0.15
 const PAN = 0.12
+/** Where a scene's title starts, as a share of the height: a frame's `top` is measured from it on a 9:16 picture. */
+const TITLE_AT = 0.2
 
 /** Widest canvas a blurred clip is made on. A fixed size, so the preview and the render blur alike. */
 const BLUR_WIDE = 540
@@ -127,8 +129,65 @@ function drawClip(ctx: CanvasRenderingContext2D, doc: VideoDoc, span: ClipSpan, 
   }
   const picture = pictureOf(sources, clip.media, localMs)
   if (!picture) return
-  if (clip.look.blur) drawSoft(ctx, doc, clip, picture, localMs, sources, W, H)
-  else drawPicture(ctx, clip, picture, localMs, sources, W, H)
+  // A wide picture already fits a wide video: the frame is for upright and square ones.
+  if (clip.frame && clip.fit === 'cover' && W <= H) drawFramed(ctx, doc, clip, clip.frame, picture, localMs, atMs, sources, W, H)
+  else paint(ctx, doc, clip, picture, localMs, sources, W, H)
+}
+
+const paint = (ctx: CanvasRenderingContext2D, doc: VideoDoc, clip: Clip, picture: Picture, localMs: number, sources: Sources, W: number, H: number) =>
+  clip.look.blur ? drawSoft(ctx, doc, clip, picture, localMs, sources, W, H) : drawPicture(ctx, clip, picture, localMs, sources, W, H)
+
+/**
+ * A picture large in a frame on the brand's colours, moving inside it: what a wide photo gets instead of blurred bands.
+ * Its upper edge keeps the title's room above it.
+ */
+function drawFramed(ctx: CanvasRenderingContext2D, doc: VideoDoc, clip: Clip, frame: NonNullable<Clip['frame']>, picture: Picture, localMs: number, atMs: number, sources: Sources, W: number, H: number) {
+  const { color, to, accent, aspect, top } = frame
+  ctx.fillStyle = colorFill(ctx, { kind: 'color', color, to }, atMs, 0, 0, W, H)
+  ctx.fillRect(0, 0, W, H)
+  // Words are sized by the width, so on a squarer picture the title takes more of the height.
+  const above = (TITLE_AT + (top - TITLE_AT) * (0.5 + (8 / 9) * (W / H))) * H
+  const most = H * 0.93 - above
+  const width = Math.min(W * 0.9, most * aspect)
+  const height = width / aspect
+  const x = (W - width) / 2
+  // A low frame sits towards the title, not at the bottom of its room.
+  const y = above + Math.min((most - height) / 2, H * 0.07)
+  const corner = Math.min(W, H) * 0.028
+  const late = clamp(localMs / clip.durationMs, 0, 1)
+
+  ctx.save()
+  ctx.globalAlpha *= 0.16
+  ctx.fillStyle = accent
+  ctx.beginPath()
+  ctx.arc(x + width * (0.86 + 0.08 * late), y + height + H * (0.02 - 0.03 * late), Math.min(W, H) * 0.3, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.restore()
+
+  // A card in the accent, a little askew behind the picture.
+  ctx.save()
+  ctx.translate(x + width / 2, y + height / 2)
+  ctx.rotate(((-2.6 + 1.2 * late) * Math.PI) / 180)
+  ctx.fillStyle = accent
+  roundedRect(ctx, -width / 2, -height / 2, width, height, corner)
+  ctx.fill()
+  ctx.restore()
+
+  ctx.save()
+  ctx.shadowColor = 'rgba(0,0,0,0.45)'
+  ctx.shadowBlur = Math.min(W, H) * 0.045
+  ctx.shadowOffsetY = Math.min(W, H) * 0.018
+  ctx.fillStyle = color
+  roundedRect(ctx, x, y, width, height, corner)
+  ctx.fill()
+  ctx.restore()
+
+  ctx.save()
+  roundedRect(ctx, x, y, width, height, corner)
+  ctx.clip()
+  ctx.translate(x, y)
+  paint(ctx, doc, clip, picture, localMs, sources, width, height)
+  ctx.restore()
 }
 
 /**
@@ -160,7 +219,13 @@ function drawPicture(ctx: CanvasRenderingContext2D, clip: Clip, picture: Picture
   const { from, to } = motionSpanOf(clip)
   const t = lerp(from, to, localMs / clip.durationMs)
   const motion = clip.motion
-  const grow = motion === 'none' ? 1 : motion === 'zoomIn' ? 1 + MOTION_ZOOM * t : motion === 'zoomOut' ? 1 + MOTION_ZOOM * (1 - t) : 1 + MOTION_ZOOM
+  // A pan needs room to move into: the picture is grown for it, unless a wider one brings its own.
+  // In a frame the picture is cropped to it already, so it moves in by half as much.
+  const reach = clip.frame ? MOTION_ZOOM / 2 : MOTION_ZOOM
+  // Only a picture much wider than its place can pan across itself; in a wide video the same one has no room.
+  const own = clip.travel !== undefined && picture.width * H > picture.height * W * (1 + PAN) ? clip.travel : null
+  const grow = motion === 'none' ? 1 : motion === 'zoomIn' ? 1 + reach * t : motion === 'zoomOut' ? 1 + reach * (1 - t) : own !== null ? 1 : 1 + reach
+  const travel = own ?? PAN
   // +1 moves the picture left or up.
   const panX = (motion === 'panLeft' ? 1 : motion === 'panRight' ? -1 : 0) * (clip.flipX ? -1 : 1)
   const panY = motion === 'panUp' ? 1 : motion === 'panDown' ? -1 : 0
@@ -168,8 +233,8 @@ function drawPicture(ctx: CanvasRenderingContext2D, clip: Clip, picture: Picture
   const scale = (cover ? Math.max : Math.min)(W / picture.width, H / picture.height) * clamp(clip.zoom, 0.2, 6) * grow
   const width = picture.width * scale
   const height = picture.height * scale
-  const x = cover ? coverStart(W, width, clip.focus.x, panX * W * PAN, t) : (W - width) / 2 + panX * W * (PAN / 3) * (1 - 2 * t)
-  const y = cover ? coverStart(H, height, clip.focus.y, panY * H * PAN, t) : (H - height) / 2 + panY * H * (PAN / 3) * (1 - 2 * t)
+  const x = cover ? coverStart(W, width, clip.focus.x, panX * W * travel, t) : (W - width) / 2 + panX * W * (PAN / 3) * (1 - 2 * t)
+  const y = cover ? coverStart(H, height, clip.focus.y, panY * H * travel, t) : (H - height) / 2 + panY * H * (PAN / 3) * (1 - 2 * t)
 
   if (clip.fit === 'blur') drawBlurred(ctx, sources, clip, picture, W, H)
   const ready = filtered(sources, clip.media, picture, clip.look, ctx)
@@ -357,7 +422,8 @@ export function drawFrame(ctx: CanvasRenderingContext2D, doc: VideoDoc, atMs: nu
   for (const overlay of texts.overlays) if (isVisible(overlay, atMs)) drawOverlay(ctx, overlay, atMs, sources, W, H)
   drawScrim(ctx, doc, texts, atMs, sources, W, H, paintPicture)
   for (const item of texts.under) if (isVisible(item, atMs)) drawText(ctx, item, atMs, sources, W, H)
-  drawCaptions(ctx, doc.captions, atMs, sources, W, H)
+  const titles = doc.texts.filter((item) => item.title && atMs >= item.startMs && atMs < item.startMs + item.durationMs).map((item) => item.text)
+  drawCaptions(ctx, doc.captions, atMs, sources, W, H, titles)
   // Over everything, so nothing ever hides who made a picture.
   for (const item of texts.credits) if (isVisible(item, atMs)) drawText(ctx, item, atMs, sources, W, H)
   ctx.restore()
