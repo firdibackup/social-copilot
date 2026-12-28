@@ -109,7 +109,7 @@ Tiap adegan: "jenis" salah satu dari foto_artikel, commons_foto, commons_video, 
   Berita kejadian di Indonesia: sertakan kata Indonesia atau nama daerahnya ("pemadam kebakaran Indonesia"), supaya yang ketemu bukan foto negara lain.
 - stok: hanya bila ada kuncinya; boleh tak tersedia.
 - gambar_ai: paling banyak 4 per Reels, hanya untuk ide abstrak. Isi "adegan_ai" dalam bahasa Inggris, 20 sampai 40 kata, tanpa wajah, orang, kerumunan, tulisan, angka, logo, uang, lambang negara, atau barang bermerek (tangan boleh); jangan menggambar ulang kejadian beritanya.
-- kartu_teks: kartu desain, bukan gambar. Untuk adegan yang isinya angka yang berubah, satu angka terpenting, langkah di sebuah situs atau aplikasi, atau daftar nama. Paling banyak 2 per Reels (3 bila sensitif), tidak berurutan, tidak di adegan 1; jangan untuk adegan yang bisa difoto.
+- kartu_teks: kartu desain, bukan gambar. Untuk adegan yang isinya angka yang berubah, satu angka terpenting, langkah di sebuah situs atau aplikasi, daftar nama, atau nama dan umur korban. Paling banyak 2 per Reels (3 bila sensitif), tidak berurutan, tidak di adegan 1; jangan untuk adegan yang bisa difoto.
 "produk" di dalam "visual": nama barang bermerek yang disebut kalimat atau teks layar adegan itu, persis seperti di berita ("Balenciaga Le City"). "" kalau adegannya tidak menyebutnya, atau yang disebut hanya toko, perusahaan, aplikasi, acara, tempat, atau makanan daerah.
 
 Tes: orang yang hanya melihat gambarnya harus bisa menebak beritanya. Dilarang benda dekorasi (cangkir kopi, laptop di meja) kecuali beritanya soal itu. Mood gambar seragam.

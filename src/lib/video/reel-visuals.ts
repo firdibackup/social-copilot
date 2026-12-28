@@ -52,6 +52,8 @@ const REVIEWS = 4
 const REVIEWS_MAX = 6
 /** A scene longer than this shows two pictures, when a second one fits. */
 const TWO_PICTURES_MS = 5000
+/** In a sad story a sentence with somebody's age is about the victim, and no stranger in a photo may be taken for them. */
+const VICTIM = /\b\d{1,3}[ -](?:tahun|years? old|year-old)\b/i
 const SHEET_MAX = 3 * SHEET.cells
 /** Film for one scene is cut from the start of the file; a longer or heavier one isn't worth the wait. */
 const FILM_MS = 20_000
@@ -253,6 +255,7 @@ export async function findReelVisuals(
     .sort((a, b) => b.pick.fit - a.pick.fit || b.near - a.near).map(({ pick }) => pick)
   /** Shows the best of these in the scene; false when none can be fetched or is long enough. */
   const place = async (scene: number, from: readonly ReelPick[], ms: number): Promise<boolean> => {
+    if (scene && sensitive && VICTIM.test(`${scenes[scene].voice} ${scenes[scene].onScreen}`)) return false
     for (const { index, general } of from) {
       if (!await unused(scene, index)) continue
       const visual = await file(index)

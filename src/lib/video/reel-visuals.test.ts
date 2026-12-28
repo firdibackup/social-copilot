@@ -110,6 +110,12 @@ describe('findReelVisuals', () => {
     expect(await shown(5, [one(1), empty, one(1), one(3), one(1)], true, 4000, { photo: thumb.bytes })).toEqual(['Berita Uji', 'kartu', 'Berita Uji', 'g2', 'kartu'])
   })
 
+  it('puts no photo of strangers under the name and age of a victim', async () => {
+    const victim = { 1: { voice: 'Korbannya Budi, 56 tahun, warga Mayangan.' } }
+    expect(await shown(4, [one(1), one(2), one(3), one(4)], true, 4000, { more: victim })).toEqual(['g1', 'kartu', 'g3', 'g4'])
+    expect(await shown(4, [one(1), one(2), one(3), one(4)], false, 4000, { more: victim })).toEqual(['g1', 'g2', 'g3', 'g4'])
+  })
+
   it('makes cards of at most half the scenes and never three in a row, else no reel', async () => {
     expect(crowdedCards([true, true, false, false])).toEqual([])
     expect(crowdedCards([true, true, true, false, false, false])).toEqual([1])
