@@ -299,6 +299,19 @@ describe('findReelVisuals with services that are busy', () => {
     expect(await shown(4, four, false)).toEqual(['g1', 'g2', 'g3', 'g4'])
   })
 
+  it('asks for every scene\'s photos before any film or third keyword, and keeps what it had when time runs out', async () => {
+    const start = Date.now()
+    vi.mocked(searchMedia).mockImplementation(async (query, kind) => {
+      if (vi.mocked(searchMedia).mock.calls.length > 8 && Date.now() - start < 11 * MINUTE) throw new SearchBusy(0)
+      return kind === 'image' ? hitFor(query) : []
+    })
+    vi.mocked(searchMedia).mockClear()
+    const more = Object.fromEntries([1, 2, 3, 4].map((no) => [no - 1, { queries: [`g${no}`, `b${no}`, `c${no}`] }]))
+    expect(await shown(4, four, false, 4000, { more })).toEqual(['g1', 'g2', 'g3', 'g4'])
+    expect(vi.mocked(searchMedia).mock.calls.slice(0, 9).map(([query, kind]) => `${kind} ${query}`))
+      .toEqual([...['g1', 'g2', 'g3', 'g4', 'b1', 'b2', 'b3', 'b4'].map((query) => `image ${query}`), 'video g1'])
+  })
+
   it('goes back to a busy source too when the look at the frames takes the pictures away', async () => {
     const start = Date.now()
     vi.mocked(searchMedia).mockImplementation(async (query, kind) => {

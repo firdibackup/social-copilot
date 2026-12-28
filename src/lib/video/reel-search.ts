@@ -14,7 +14,10 @@ export interface Found { hit: MediaHit; thumb: Buffer; focus: Point }
 
 const HITS = 8
 const DOWNLOADS = 6
-/** How often a busy source is asked before the reel waits for it, with 1.5 and 3 seconds in between. */
+/**
+ * How often a busy source is asked before the reel waits for it, with 1.5 and 3 seconds in between. On 28 Dec 2026
+ * Commons refused every second question at random, so one refusal says little about the next.
+ */
 const ATTEMPTS = 3
 
 /** The upright part of a picture that a clip shows around its focus. */
@@ -57,7 +60,6 @@ export class PictureSearch {
   private readonly answers = new Map<string, MediaHit[]>()
   private readonly waiting = new Set<string>()
   private readonly lost = new Map<string, MediaHit>()
-  private busy = false
   /** Before this no question goes out: the source asked for it, or refused too often. */
   private quietUntil = 0
   constructor(private readonly signal: AbortSignal, private readonly patience: Patience, private readonly calm: boolean) {}
@@ -71,12 +73,11 @@ export class PictureSearch {
     if (before) return before
     this.waiting.add(key)
     while (Date.now() < until && await this.patience.sit(Math.max(0, this.quietUntil - Date.now()), until)) {
-      const found = await searchMedia(query, kind, HITS, this.signal, this.busy ? 1 : ATTEMPTS).catch((error: unknown) => {
+      const found = await searchMedia(query, kind, HITS, this.signal, ATTEMPTS).catch((error: unknown) => {
         this.signal.throwIfAborted()
         if (error instanceof SearchBusy) return error
         throw error
       })
-      this.busy = !Array.isArray(found)
       if (Array.isArray(found)) {
         this.patience.answered()
         this.waiting.delete(key)
@@ -113,14 +114,16 @@ export class PictureSearch {
     // A card and an AI picture are the script's own choice: nothing to look for.
     const queries = scenes.map((scene) => (scene.picture === 'kartu_teks' || scene.picture === 'gambar_ai' ? [] : scene.queries))
     const lists: MediaHit[][][] = scenes.map(() => [])
-    const most = Math.max(...queries.map((list) => list.length), 1)
+    // One after another, because Commons throttles parallel searches. What brings most comes first, for when the time runs
+    // out: every scene's first two keywords for photos, then films, and a third keyword last.
+    const asks = queries.flatMap((list, scene) => list.flatMap((query, turn) => [
+      { scene, query, kind: 'image' as const, at: 2 * turn, rank: turn < 2 ? turn : 2 * turn - 1 },
+      ...(turn < 2 ? [{ scene, query, kind: 'video' as const, at: 2 * turn + 1, rank: 2 * turn + 2 }] : []),
+    ])).sort((a, b) => a.rank - b.rank)
     const from = Date.now()
-    // One after another, because Commons throttles parallel searches; every scene's first keyword before any second one.
-    for (let turn = 0; turn < most; turn++) {
-      for (const [scene, list] of queries.entries()) {
-        if (list[turn]) lists[scene].push(await this.search(list[turn], 'image', until), ...(turn < 2 ? [await this.search(list[turn], 'video', until)] : []))
-        onProgress((turn + (scene + 1) / scenes.length) / most)
-      }
+    for (const [no, { scene, at, kind, query }] of asks.entries()) {
+      lists[scene][at] = await this.search(query, kind, until)
+      onProgress((no + 1) / asks.length)
     }
     if (this.waiting.size) console.warn(`[video] pencarian gambar: ${this.waiting.size} kata kunci belum terjawab setelah ${Math.round((Date.now() - from) / 1000)} detik`)
     // The scenes take turns, and a keyword two scenes share gives the second one its next results.
