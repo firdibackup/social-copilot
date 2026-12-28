@@ -4,6 +4,8 @@ import { plain } from './boost-article'
 /** A photo on Wikimedia Commons that a customer may change and post for business, with what its credit must say. */
 export interface CommonsPhoto {
   title: string
+  /** What its maker wrote under it, cut short; '' without one. */
+  about: string
   author: string
   license: string
   /** The file's page: where its author and licence are stated. */
@@ -27,6 +29,7 @@ const FREE = /^(cc0\b|public domain$|pd\b|cc[ -]by[ -]\d)/i
 /** Files whose use is limited by something other than copyright: a living person's likeness, insignia, Nazi symbols. */
 const RESTRICTED = /personality|insignia|communist|nazi/i
 const PER_QUERY = 5
+const ABOUT_MAX = 240
 const THUMB = 500
 
 interface ApiPage {
@@ -58,7 +61,7 @@ export function readCommonsAnswer(body: unknown): CommonsPhoto[] {
     // Wikimedia serves a resized copy freely, but stops answering (429) after a few whole originals.
     const large = width > 1280 ? 1280 : width > 960 ? 960 : 0
     return [{
-      title: (page.title ?? '').replace(/^File:/, '').replace(/\.[a-z]+$/i, ''),
+      title: (page.title ?? '').replace(/^File:/, '').replace(/\.[a-z]+$/i, ''), about: field('ImageDescription').slice(0, ABOUT_MAX),
       author: field('Artist').slice(0, 80) || 'Wikimedia Commons', license, pageUrl: info.descriptionurl,
       thumbUrl: thumb, imageUrl: large ? thumb.replace(`/${THUMB}px-`, `/${large}px-`) : info.url, width, height,
     }]
@@ -66,29 +69,47 @@ export function readCommonsAnswer(body: unknown): CommonsPhoto[] {
 }
 
 /** Commons said "too busy" every time, which is not the same as finding nothing. */
-export class CommonsBusy extends Error { override name = 'CommonsBusy' }
+export class CommonsBusy extends Error {
+  override name = 'CommonsBusy'
+  /** How long it asked to be left alone; 0 when it did not say. */
+  constructor(readonly waitMs = 0) { super(waitMs ? `Commons sibuk, minta jeda ${Math.round(waitMs / 1000)} detik` : 'Commons sibuk') }
+}
 
-/** One question to Commons, asked again when it is too busy. */
+/** The wait a `Retry-After` header asks for, given in seconds or as a date; 0 without one. */
+export function retryAfterMs(header: string | null | undefined, now = Date.now()): number {
+  const value = header?.trim() ?? ''
+  const ms = /^\d+$/.test(value) ? Number(value) * 1000 : Date.parse(value) - now
+  return Number.isFinite(ms) ? Math.max(0, ms) : 0
+}
+
+/** A longer wait than this is for the caller to plan: it may have something else to do meanwhile. */
+const WAIT_HERE_MS = 10_000
+
+/** One question to Commons, asked again when it is too busy, never sooner than it asked for. */
 async function ask(params: Record<string, string>, signal: AbortSignal, attempts = 5): Promise<unknown> {
   const url = new URL(API)
   url.search = new URLSearchParams({ action: 'query', format: 'json', formatversion: '2', ...params }).toString()
   // Commons answers "too busy" now and then, with status 200; a moment later it works.
+  let asked = 0
   for (let attempt = 0; attempt < attempts; attempt++) {
-    if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, 1500 * attempt))
+    if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, Math.max(1500 * attempt, asked)))
     signal.throwIfAborted()
     const response = await fetch(url, { headers: { 'user-agent': USER_AGENT }, signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]) }).catch(() => null)
     const body: unknown = response?.ok ? await response.json().catch(() => null) : null
     if (body && !(body as { error?: unknown }).error) return body
+    asked = retryAfterMs(response?.headers.get('retry-after'))
+    if (!response?.ok) await response?.body?.cancel().catch(() => undefined)
+    if (asked > WAIT_HERE_MS) break
   }
   signal.throwIfAborted()
-  throw new CommonsBusy()
+  throw new CommonsBusy(asked)
 }
 const FILES = { generator: 'search', gsrnamespace: '6' }
 const words = (query: string) => query.replace(/[^\p{L}\p{N} -]/gu, ' ')
 
 export const searchCommonsPhotos = async (query: string, signal: AbortSignal, attempts?: number): Promise<CommonsPhoto[]> => readCommonsAnswer(await ask({
   ...FILES, gsrlimit: '20', gsrsearch: `${words(query)} filetype:bitmap haslicense:attribution|unrestricted`,
-  prop: 'imageinfo', iiprop: 'url|size|mime|extmetadata', iiurlwidth: String(THUMB), iiextmetadatafilter: 'LicenseShortName|Artist|Restrictions',
+  prop: 'imageinfo', iiprop: 'url|size|mime|extmetadata', iiurlwidth: String(THUMB), iiextmetadatafilter: 'LicenseShortName|Artist|Restrictions|ImageDescription',
 }, signal, attempts))
 
 /** `imageUrl` is the copy to work from: 1080p at most. */
@@ -130,7 +151,8 @@ export function readCommonsVideos(body: unknown): CommonsVideo[] {
     }).toSorted((a, b) => (b.height ?? 0) - (a.height ?? 0))
     if (!files[0]?.src) return []
     return [{
-      title: (page.title ?? '').replace(/^File:/, '').replace(/\.[a-z0-9]+$/i, ''), author: field('Artist').slice(0, 80) || 'Wikimedia Commons', license,
+      title: (page.title ?? '').replace(/^File:/, '').replace(/\.[a-z0-9]+$/i, ''), about: field('ImageDescription').slice(0, ABOUT_MAX),
+      author: field('Artist').slice(0, 80) || 'Wikimedia Commons', license,
       pageUrl: info.descriptionurl, thumbUrl: info.thumburl, imageUrl: files[0].src, width: files[0].width ?? 0, height: files[0].height ?? 0,
       durationMs: Math.round(info.duration * 1000),
     }]
@@ -141,7 +163,7 @@ export function readCommonsVideos(body: unknown): CommonsVideo[] {
 export async function searchCommonsVideos(query: string, max: number, signal: AbortSignal, attempts?: number): Promise<CommonsVideo[]> {
   return readCommonsVideos(await ask({
     ...FILES, gsrlimit: '20', gsrsearch: `${words(query)} filetype:video`,
-    prop: 'videoinfo', viprop: 'url|size|mime|extmetadata|derivatives', viurlwidth: String(THUMB), viextmetadatafilter: 'LicenseShortName|Artist|Restrictions',
+    prop: 'videoinfo', viprop: 'url|size|mime|extmetadata|derivatives', viurlwidth: String(THUMB), viextmetadatafilter: 'LicenseShortName|Artist|Restrictions|ImageDescription',
   }, signal, attempts)).slice(0, max)
 }
 

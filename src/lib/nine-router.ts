@@ -123,6 +123,8 @@ export interface ImageRequest {
   images: string[]
   /** The post the image belongs to: in round robin every image of one post starts at the same channel (groupTurn). */
   group?: string
+  /** Any failure of a 9Router channel but a refused prompt goes on to the next one, for a caller that plans its own retries. */
+  everyChannel?: boolean
 }
 
 /** The first image of a `{ data: [{ b64_json }] }` payload, or null. */
@@ -321,6 +323,9 @@ async function askGeminiVps(request: ImageRequest, lastChannel: boolean, signal?
   }
 }
 
+/** The model answered and turned this prompt down: asking the same again is no use, while any other error may pass. */
+export const isRefusedPrompt = (error: unknown): boolean => error instanceof RouterApiError && (error.status === 200 || error.status === 400)
+
 /** A 9Router channel gives way only when its quota is spent; any other error is the slide queue's to retry. */
 async function askRouter(channel: RouterChannel, model: string, request: ImageRequest, signal?: AbortSignal): Promise<Attempt> {
   try {
@@ -336,8 +341,8 @@ async function askRouter(channel: RouterChannel, model: string, request: ImageRe
       quota ? { kind: 'limit_habis', until: routerQuotaUntil(error) } : { kind: status === 0 ? 'mati' : 'lainnya', until: null },
       shortText(error),
     )
-    if (!quota) throw error
-    console.warn(`[gambar] ${model} kuota habis, lanjut ke saluran berikutnya`)
+    if (!quota && (!request.everyChannel || isRefusedPrompt(error))) throw error
+    console.warn(`[gambar] ${model} ${quota ? 'kuota habis' : `gagal (${status})`}, lanjut ke saluran berikutnya`)
     return { next: error }
   }
 }
@@ -374,6 +379,16 @@ export async function generateImage(request: ImageRequest, model?: string, signa
   // A Gemini VPS failure goes back as a 503, so the slide queue tries the image again later.
   if (lastError instanceof RouterApiError) throw lastError
   throw new RouterApiError(lastError ? `Google Gemini VPS: ${shortText(lastError)}` : 'Tidak ada saluran gambar yang aktif', 503)
+}
+
+/** How long until an image channel may be asked again: 0 while one is open, Infinity when none is switched on. */
+export async function imageChannelsOpenIn(now = Date.now()): Promise<number> {
+  const config = await imageChannels()
+  const waits = channelOrder(config, 0).filter((channel) => channel !== 'gemini_vps' || geminiVpsConfigured()).map((channel) => {
+    const spent = channel === 'gemini_vps' ? null : imageQuotaSpentUntil(config.models[channel])
+    return Math.max(0, ...[channelSkip(channel)?.until, spent].map((until) => (until ? Date.parse(until) - now : 0)))
+  })
+  return Math.min(Infinity, ...waits)
 }
 
 /**
