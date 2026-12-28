@@ -1,5 +1,6 @@
 import 'server-only'
 import { AiOutputError, readJson, snippetOf } from '../ai'
+import { saysName, type Named } from './reel-named'
 import { ANGLES, DISTANCES, FIT_MIN, type Drawing, type ReviewShot } from './reel-prompt'
 
 /** Keeps the pictures of one reel apart and on their sentence: the AI proposes and looks, the rules are kept here. */
@@ -16,6 +17,9 @@ const ABROAD = /\b(?:(?:mount |mt\.? )?fuji|eiffel|big ben|statue of liberty|taj
 
 /** What a drawing would make look real and isn't: money, and the emblem of a state. */
 const FORGED = /\b(?:bank ?notes?|rupiah|cash(?! register)|currency|money|coins?(?! purse)|dollar bills?|garuda|coat of arms|emblems?|insignia|flags?)\b/gi
+
+/** A made-up one passes for the real work the story is about (QA, 28 Dec 2026: a mural). */
+const WORKS = /\b(?:murals?|graffiti|frescoe?s?|sculptures?|statues?|monuments?|(?:oil |wall |famous )paintings?)\b/gi
 
 /** Things that say nothing without the words a drawing may not have: they came out as empty boxes (QA, 28 Dec 2026). */
 const BLANK = ['screen', 'phone', 'smartphone', 'cellphone', 'mobile', 'laptop', 'tablet', 'television', 'tv', 'monitor', 'computer', 'display', 'website', 'app',
@@ -38,8 +42,11 @@ const kinds = ({ kind }: Pick<Drawing, 'kind'>) => {
 export const sameThing = (one: Pick<Drawing, 'kind' | 'subject'>, other: Pick<Drawing, 'kind' | 'subject'>): boolean =>
   kinds(one).some((noun) => kinds(other).includes(noun) || head(other.subject) === noun) || kinds(other).includes(head(one.subject))
 
-/** Why this may not be drawn, whatever the AI says. */
-export const forgedIn = ({ subject, picture }: Pick<Drawing, 'subject' | 'picture'>): string[] => [...new Set(`${subject} ${picture}`.toLowerCase().match(FORGED) ?? [])]
+/** Why this may not be drawn, whatever the AI says. `named`: the real event, place or work its sentence names. */
+export const forgedIn = ({ subject, picture }: Pick<Drawing, 'subject' | 'picture'>, named: Named | null = null): string[] => {
+  const words = `${subject} ${picture}`.toLowerCase()
+  return [...new Set([...words.match(FORGED) ?? [], ...words.match(WORKS) ?? [], ...(named && named.kind !== 'jenis' ? named.names.filter((name) => saysName(words, { names: [name] })) : [])])]
+}
 
 export type Drawings = Map<number, Drawing>
 
@@ -55,7 +62,7 @@ export function lastJson(content: string): ReturnType<typeof readJson> {
 }
 
 /** The drawings in the answer that may be made, why the others may not, and the scenes better off with a card. `made` holds what the reel already has. */
-export function readDrawings(content: string, wanted: readonly number[], made: Drawings, about: string, cardsFull = false): { plans: Drawings; cards: number[]; issues: string[] } {
+export function readDrawings(content: string, wanted: readonly number[], made: Drawings, about: string, cardsFull = false, named: readonly (Named | null)[] = []): { plans: Drawings; cards: number[]; issues: string[] } {
   const answer = lastJson(content)
   if (!answer) throw new AiOutputError(snippetOf(content))
   const rows: unknown[] = Array.isArray(answer.adegan) ? answer.adegan : []
@@ -84,7 +91,7 @@ export function readDrawings(content: string, wanted: readonly number[], made: D
     }
     const abroad = (`${subject} ${picture}`.match(ABROAD) ?? []).filter((name) => !about.toLowerCase().includes(name.toLowerCase()))
     const twin = [...made, ...plans].find(([, other]) => again({ kind, subject }, other))
-    const forged = forgedIn({ subject, picture })
+    const forged = forgedIn({ subject, picture }, named[scene])
     const product = products.find((name) => `${subject} ${picture}`.toLowerCase().includes(name.toLowerCase()))
     const used = USER.test(`${subject} ${picture}`) && UNSEEN.test(`${subject} ${picture}`)
     const blank = used ? picture.match(EMPTY)?.[0] : BLANK.includes(head(kind)) ? kind : BLANK.includes(head(subject)) ? subject : picture.match(EMPTY)?.[0]
@@ -141,7 +148,7 @@ export const isBanned = ({ banned }: Review, by: ReviewShot['by']): boolean => (
 /** The story's own photo opens the reel as long as it is of the story at all. */
 const OPENING_MIN = 5
 /** What spoils the story's own photo too. A brand, words or a code in it belong to the news. */
-const SPOILED = /kosong|buram|gelap/i
+const SPOILED = /kosong|buram|gelap|tempel|coret|sensor|stiker/i
 
 /**
  * The pictures that have to go, with the reason: they don't show their sentence, are flawed, repeat another one, or are

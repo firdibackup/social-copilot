@@ -3,144 +3,67 @@ import { randomUUID } from 'node:crypto'
 import { copyFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import sharp from 'sharp'
-import { AiOutputError, runLogged, snippetOf } from '../ai'
-import { writerModel } from '../app-settings'
+import { runLogged } from '../ai'
 import type { BoostStory } from '../boost-script'
-import { contactSheet, downloadThumb } from '../boost-visual'
-import { VISUAL_BODY_BUDGET } from '../brand'
-import { writerCompletion } from '../content-ai'
 import { describeError } from '../errors'
-import { generateImage } from '../nine-router'
+import { generateImage, imageChannelsOpenIn, isRefusedPrompt } from '../nine-router'
+import type { VideoDoc } from './doc'
 import { focusPoint } from './engine/server'
 import { VideoError } from './error'
 import { fetchHit, hitCredit } from './fetch-hit'
 import type { JobContext } from './job-runner'
 import { createVideoAsset, type NewVideoAsset } from './media'
-import { searchMedia } from './media-search'
-import type { MediaHit, ReelScene } from './options'
-import { prepareFile } from './prepare'
+import type { JobStep, MediaHit, ReelScene } from './options'
+import { Patience } from './patience'
 import { isNight, pictureFlaw } from './picture-flaw'
+import { isTwin, lookOf, type PictureLook } from './picture-twin'
+import { prepareFile } from './prepare'
+import { hasQr } from './qr'
 import { cardFor, changesIn } from './reel-card-check'
 import type { ReelCard } from './reel-cards'
 import { cardsMax, CLOSER_ZOOM, fillSpeed, type ReelVisual, type SceneVisuals } from './reel-doc'
-import { forgedIn, framing, lastJson, parseReelReview, readDrawings, reviewFaults, type Drawings } from './reel-drawings'
+import { reviewFaults, type Drawings } from './reel-drawings'
 import { reelFrames } from './reel-frames'
-import { buildReelDrawMessages, buildReelPickMessages, buildReelReviewMessages, drawingPrompt, FIT_MIN, type Drawing, type PickCandidate, type ReviewShot } from './reel-prompt'
-import type { VideoDoc } from './doc'
-import { hasQr } from './qr'
-import { clipSpans } from './timeline'
+import { judgePictures, noPicks, planDrawings, reviewFrames, SHEET, type Asking, type ReelPick, type Shown, type Told } from './reel-judge'
 import { videoLabels } from './reel-labels'
-import type { ReelScript } from './reel-script'
+import { drawingPrompt, type Drawing, type ReviewShot } from './reel-prompt'
+import { PictureSearch, uprightPart, type Found, type Point } from './reel-search'
+import { clipSpans } from './timeline'
 
-/** What decides which pictures a story may have. */
-type Told = Pick<ReelScript, 'scenes' | 'sensitive' | 'crime' | 'mayDraw'>
-
+/** The whole picture stage, waiting for busy services included. The reel is made in the background, so it may wait, but not for ever. */
+const LIMIT_MS = 12 * 60_000
+/** Until here new pictures are asked for; what is left is for looking at the finished frames. */
+const ASK_MS = 9.5 * 60_000
+/** How long one round of searching may take before the reel goes on with what it has. */
+const SEARCH_MS = 2 * 60_000
+/** Between two rounds of asking services that were busy. */
+const REST_MS = 15_000
+/** Another script for the empty scenes needs a writer, a voice and one more look. */
+const REVISE_MS = 2 * 60_000
+/** How often a busy service is asked for one thing before the reel tries something else first. */
+const ASKS = 4
+const FILE_TRIES = 3
 /** All drawings of one reel, those that replace a picture after the last look included. */
 const DRAWN_MAX = 12
-/** How often the director of the drawings is sent back to find another subject. */
-const PLAN_TRIES = 3
 /** How often the finished frames are looked at. What the last look turns down becomes a card. */
 const REVIEWS = 4
 /** How often at most, when that card would be one too many and cancel the reel: its scene gets another picture instead. */
 const REVIEWS_MAX = 6
-/** After this many scenes whose picture by AI failed twice the channels are down: asking on only keeps the owner waiting. */
-const AI_FAILS_MAX = 2
 /** A scene longer than this shows two pictures, when a second one fits. */
 const TWO_PICTURES_MS = 5000
-/** Numbered sheets the pictures are judged from: upright cells, big enough to see what a picture really shows. */
-const SHEET = { cells: 12, width: 264, height: 440 }
 const SHEET_MAX = 3 * SHEET.cells
-/** Finished frames, bigger: whether a screen is blank or a word is lost only shows from close by. */
-const FRAMES = { cells: 8, width: 300, height: 533 }
-const HITS = 8
-const DOWNLOADS = 6
-/** A slow Commons leaves the later scenes to the next choice instead of holding up the reel. */
-const SEARCH_MS = 90_000
 /** Film for one scene is cut from the start of the file; a longer or heavier one isn't worth the wait. */
 const FILM_MS = 20_000
 const FILM_BYTES = 80 * 1024 * 1024
 
-export interface NewsPhoto { bytes: Buffer; label: string; pageUrl: string }
-interface Point { x: number; y: number }
-/** `thumb` is a found picture cropped the way the reel shows it, around `focus`. */
-interface Candidate extends PickCandidate { hit: MediaHit | null; thumb: Buffer; focus?: Point }
+/** `main`: the photo above the article, which stands for the story; the others stand in its text. */
+export interface NewsPhoto { bytes: Buffer; label: string; pageUrl: string; main: boolean; caption: string }
+interface Candidate extends Shown { hit: MediaHit | null; focus?: Point; photo?: NewsPhoto }
 
-export interface ReelPick {
-  index: number
-  fit: number
-  /** The same kind of thing, not the very one: shown as an illustration. */
-  general: boolean
-  /** Which of the scene's `things` it shows. */
-  shows: number[]
-}
-export interface ReelPicks {
-  /** Per scene, best first, only what fits its sentence. */
-  scenes: ReelPick[][]
-  /** Per scene, how many things its sentence names side by side ("Android dan iOS"): all are shown, or none on its own. */
-  things: number[]
-  /** Per scene, the place its sentence names, '' when it names none. */
-  places: string[]
-  rejected: Set<number>
-  /** What it saw in each picture, for the log: the way to find out why a reel shows what it shows. */
-  seen: string[]
-}
-
-/** `blames`: whether being recognised in this picture is enough to keep it out, whatever score it got. */
-export function parseReelPicks(content: string, scenes: number, count: number, blames: (index: number) => boolean = () => false): ReelPicks {
-  const answer = lastJson(content)
-  if (!answer) throw new AiOutputError(snippetOf(content))
-  const rows = (value: unknown) => (Array.isArray(value) ? value : []).flatMap((item): (Record<string, unknown> & { index: number })[] => {
-    const no = Number(item?.no)
-    return Number.isInteger(no) && no >= 1 && no <= count ? [{ ...item, index: no - 1 }] : []
-  })
-  const pictures = rows(answer.gambar)
-  const rejected = new Set(pictures.filter((row) => row.tolak === true || (row.dikenali === true && blames(row.index))).map((row) => row.index))
-  const names = (value: unknown) => Array.isArray(value) ? [...new Set(value.map((name) => String(name).trim().toLowerCase()).filter(Boolean))].slice(0, 3) : []
-  const adegan: unknown[] = Array.isArray(answer.adegan) ? answer.adegan : []
-  const listed = Array.from({ length: scenes }, (_, scene) => {
-    const row = adegan[scene] as { benda?: unknown; tempat?: unknown; gambar?: unknown } | null | undefined
-    const place = String(row?.tempat ?? '').trim().toLowerCase()
-    const equal = names(row?.benda)
-    // Two places side by side need no equal share: a real photo of one beats a drawing of neither.
-    const things = equal.length > 1 && !equal.some((name) => place && (place.includes(name) || name.includes(place))) ? equal : []
-    return { place, things, found: rows(Array.isArray(row) ? row : row?.gambar) }
-  })
-  return {
-    rejected,
-    seen: pictures.map((row) => `${row.index + 1}${rejected.has(row.index) ? 'x' : ''} ${String(row.isi ?? '').slice(0, 80)}${row.mirip ? ` (mirip ${String(row.mirip).slice(0, 40)})` : ''}`),
-    things: listed.map(({ things }) => things.length),
-    places: listed.map(({ place }) => place),
-    scenes: listed.map(({ things, found }) => found
-      .filter((row, at, all) => Number(row.cocok) >= FIT_MIN && !rejected.has(row.index) && all.findIndex((other) => other.index === row.index) === at)
-      .sort((one, other) => Number(other.cocok) - Number(one.cocok))
-      .map((row) => ({ index: row.index, fit: Number(row.cocok), general: row.umum === true, shows: names(row.benda).map((name) => things.indexOf(name)).filter((thing) => thing >= 0) }))),
-  }
-}
-
-/** The upright part of a picture that a clip shows around its focus. */
-export function uprightPart(width: number, height: number, focus: Point): { left: number; top: number; width: number; height: number } {
-  const wide = Math.min(width, Math.round(height * 9 / 16))
-  const tall = Math.min(height, Math.round(width * 16 / 9))
-  const start = (size: number, part: number, at: number) => Math.round(Math.min(size - part, Math.max(0, at * size - part / 2)))
-  return { left: start(width, wide, focus.x), top: start(height, tall, focus.y), width: wide, height: tall }
-}
-
-/** Commons hands out resized copies freely, but only in these widths; whole originals it stops answering after a few. */
-const COPIES = [1280, 1920, 3840]
-/** Pixels across the upright part, of the 1080 a phone shows. A wide photo of 1280 leaves 400, and that looks out of focus. */
-const ACROSS_MIN = 480
-const FILM_ACROSS_MIN = 400
-
-/** The copy of a found picture that still fills the screen after the crop; null when even the largest comes out blurred. */
-export function sharpHit(hit: MediaHit): MediaHit | null {
-  if (!hit.width || !hit.height) return hit
-  const across = (width: number) => Math.min(width, width * hit.height / hit.width * 9 / 16)
-  if (hit.kind === 'video') return across(hit.width) < FILM_ACROSS_MIN ? null : hit
-  const copies = hit.provider === 'commons' && /\/1280px-/.test(hit.fileUrl) ? COPIES.filter((width) => width < hit.width) : []
-  const copy = copies.find((width) => across(width) >= 1080) ?? copies.at(-1)
-  if (across(copy ?? hit.width) < ACROSS_MIN) return null
-  return copy ? { ...hit, fileUrl: hit.fileUrl.replace('/1280px-', `/${copy}px-`) } : hit
-}
+/** The script after its empty scenes were written again: `from` is the old number of an unchanged scene, null for a new one. */
+export interface Revised { scenes: ReelScene[]; spansMs: number[]; from: (number | null)[] }
+/** Asks for that, given the scenes without a picture and what the pictures nobody uses show. null: the script stays. */
+export type Revise = (bare: readonly number[], pictures: readonly string[]) => Promise<Revised | null>
 
 /** A wide picture cut to a square around its focus, so that the size kept of it is spent on what the reel shows. */
 async function squared(path: string, focus: Point): Promise<Point> {
@@ -170,161 +93,6 @@ export async function closerPoint(picture: string | Buffer, focus: Point, aim: P
   return flaw ? undefined : point
 }
 
-/** A found picture as the reel will crop it, so it isn't chosen for something the crop leaves out. */
-async function asShown(bytes: Buffer): Promise<{ thumb: Buffer; focus: Point }> {
-  const { data, info } = await sharp(bytes).rotate().toBuffer({ resolveWithObject: true })
-  const focus = await focusPoint(data)
-  return { focus, thumb: await sharp(data).extract(uprightPart(info.width, info.height, focus)).toBuffer() }
-}
-
-/** How often a busy Commons is asked the same thing, with 1.5 and 3 seconds in between. */
-const ATTEMPTS = 3
-
-/** Free photos and videos for every scene. A source that is down leaves scenes to the next choice. */
-async function findCandidates(
-  scenes: readonly ReelScene[], room: number, signal: AbortSignal, onProgress: (fraction: number) => void, calm: boolean, known: ReadonlySet<string> = new Set(),
-): Promise<{ hit: MediaHit; thumb: Buffer; focus: Point }[]> {
-  const until = Date.now() + SEARCH_MS
-  const answers = new Map<string, MediaHit[]>()
-  // Commons can be too busy for minutes: once it is, the next words are asked only once each, until one gets through.
-  let busy = false
-  let failed = 0
-  let lostMs = 0
-  const search = async (query: string, kind: 'image' | 'video') => {
-    const key = `${kind}:${query.toLowerCase()}`
-    const before = answers.get(key)
-    if (before) return before
-    if (Date.now() > until) return []
-    const from = Date.now()
-    const found = await searchMedia(query, kind, HITS, signal, busy ? 1 : ATTEMPTS).catch((error: unknown) => {
-      signal.throwIfAborted()
-      if (error instanceof VideoError) return null
-      throw error
-    })
-    busy = !found
-    if (!found) {
-      failed++
-      lostMs += Date.now() - from
-    }
-    const good = (found ?? []).flatMap((hit) => sharpHit(hit) ?? [])
-    answers.set(key, good)
-    return good
-  }
-  // A card and an AI picture are the script's own choice: nothing to look for.
-  const queries = scenes.map((scene) => (scene.picture === 'kartu_teks' || scene.picture === 'gambar_ai' ? [] : scene.queries))
-  const lists: MediaHit[][][] = scenes.map(() => [])
-  const most = Math.max(...queries.map((list) => list.length), 1)
-  // One after another, because Commons throttles parallel searches; every scene's first keyword before any second one.
-  for (let turn = 0; turn < most; turn++) {
-    for (const [scene, list] of queries.entries()) {
-      if (list[turn]) lists[scene].push(await search(list[turn], 'image'), ...(turn < 2 ? [await search(list[turn], 'video')] : []))
-      onProgress((turn + (scene + 1) / scenes.length) / most)
-    }
-  }
-  if (failed) console.warn(`[video] pencarian gambar: ${failed} dari ${answers.size} kata kunci gagal, tertahan ${Math.round(lostMs / 1000)} detik`)
-  // The scenes take turns, and a keyword two scenes share gives the second one its next results.
-  const queues = lists.map((found) => Array.from({ length: HITS }, (_, rank) => found.flatMap((list) => list[rank] ?? [])).flat())
-  const wanted = new Map<string, MediaHit>()
-  while (wanted.size < room && queues.some((queue) => queue.length)) {
-    for (const queue of queues) {
-      let hit = queue.shift()
-      while (hit && (wanted.has(hit.key) || known.has(hit.key))) hit = queue.shift()
-      if (hit && wanted.size < room) wanted.set(hit.key, hit)
-    }
-  }
-  const hits = [...wanted.values()]
-  const shown: { hit: MediaHit; thumb: Buffer; focus: Point }[] = []
-  for (let next = 0; next < hits.length; next += DOWNLOADS) {
-    signal.throwIfAborted()
-    shown.push(...(await Promise.all(hits.slice(next, next + DOWNLOADS).map((hit) =>
-      downloadThumb(hit.thumbUrl).then(asShown).then(async (seen) => (await pictureFlaw(seen.thumb, { calm, night: isNight(hit.title) }) ? [] : [{ hit, ...seen }])).catch(() => [])))).flat())
-  }
-  return shown
-}
-
-/** The sheets as data URLs, in a lower quality when together they are too big for one request. */
-async function sheetsOf(thumbs: readonly Buffer[], { cells, width, height } = SHEET): Promise<string[]> {
-  for (let quality = 78; ; quality -= 12) {
-    const sheets: string[] = []
-    for (let from = 0; from < thumbs.length; from += cells) sheets.push(await contactSheet(thumbs.slice(from, from + cells), { from, width, height, quality }))
-    if (quality < 40 || sheets.join('').length < VISUAL_BODY_BUDGET) return sheets
-  }
-}
-
-/** Which pictures fit which sentence, judged from what they show. */
-async function judgePictures(
-  { scope, signal, job }: Pick<JobContext, 'scope' | 'signal' | 'job'>, story: BoostStory, { scenes, sensitive, crime }: Told, shown: readonly Candidate[],
-): Promise<ReelPicks> {
-  const none = (): ReelPicks => ({ scenes: scenes.map(() => []), things: scenes.map(() => 0), places: scenes.map(() => ''), rejected: new Set(), seen: [] })
-  if (!shown.length) return none()
-  const sheets = await sheetsOf(shown.map((item) => item.thumb))
-  const ask = async () =>
-    parseReelPicks(await writerCompletion(buildReelPickMessages(story, scenes, shown, sheets, { sensitive, crime }), signal, undefined, 'low'), scenes.length, shown.length, (index) => crime && !shown[index].news)
-  // One broken quote in so long an answer would cost the reel every picture it found: ask once more.
-  const picked = () => ask().catch((error: unknown) => {
-    if (error instanceof AiOutputError) return ask()
-    throw error
-  })
-  return runLogged(scope.userId, 'content_slide', { purpose: 'reel_visual', projectId: job.project_id }, picked,
-    { model: writerModel(), logOutput: ({ scenes: fits, seen }) => ({ seen, scenes: fits.map((list) => list.map(({ index, fit, general }) => `${index + 1}${general ? 'u' : ''}=${fit}`).join(' ')) }) }).catch((error: unknown) => {
-    signal.throwIfAborted()
-    // Unchecked pictures could show the wrong thing, so then the story's photo and the AI pictures carry the reel.
-    console.error('[video] pemilihan gambar gagal:', describeError(error))
-    return none()
-  })
-}
-
-/** What a viewer would say of the finished frames; null for one that got no mark. Asked twice before nobody has looked. */
-async function reviewFrames({ scope, signal, job }: Pick<JobContext, 'scope' | 'signal' | 'job'>, story: BoostStory, scenes: readonly ReelScene[], shots: readonly ReviewShot[], frames: readonly Buffer[]) {
-  const sheets = await sheetsOf(frames, FRAMES)
-  const ask = () => runLogged(scope.userId, 'content_slide', { purpose: 'reel_review', projectId: job.project_id },
-    async () => parseReelReview(await writerCompletion(buildReelReviewMessages(story, scenes, shots, sheets), signal, undefined, 'low'), shots.length),
-    { model: writerModel(), logOutput: (rows) => ({ shots: rows.map((row, index) => ({ scene: shots[index].scene + 1, by: shots[index].by, ...row })) }) }).catch((error: unknown) => {
-    signal.throwIfAborted()
-    console.error('[video] pemeriksaan akhir gambar gagal:', describeError(error))
-    return null
-  })
-  return await ask() ?? await ask() ?? shots.map(() => null)
-}
-
-/**
- * What to draw for these scenes, each another thing seen from another distance and angle. A scene that can't be drawn, or
- * whose subject keeps coming back twice, is left out; when the AI gives no answer at all, the script's own idea is drawn.
- * `cardsFull`: the reel has no room for more cards, so "a card is better" is no answer.
- */
-async function planDrawings({ scope, signal, job }: Pick<JobContext, 'scope' | 'signal' | 'job'>, story: BoostStory, scenes: readonly ReelScene[], wanted: readonly number[], made: Drawings, taken: readonly string[], people: boolean, faults: string[] = [], cardsFull = false): Promise<Drawings> {
-  const plans: Drawings = new Map()
-  const cards = new Set<number>()
-  let answered = false
-  let issues = faults
-  for (let attempt = 0; attempt < PLAN_TRIES; attempt++) {
-    const left = wanted.filter((scene) => !plans.has(scene) && !cards.has(scene))
-    if (!left.length) break
-    const all = new Map([...made, ...plans])
-    const messages = buildReelDrawMessages(story, scenes, left, [...taken, ...[...all.values()].map(({ subject }) => subject)], issues, people)
-    const read = await runLogged(scope.userId, 'content_slide', { purpose: 'reel_draw_plan', projectId: job.project_id },
-      async () => readDrawings(await writerCompletion(messages, signal, undefined, 'low'), left, all, `${story.title} ${story.summary} ${story.article}`, cardsFull),
-      { model: writerModel(), logOutput: (found) => ({ issues: found.issues, cards: found.cards.map((scene) => scene + 1), plans: [...found.plans].map(([scene, plan]) => ({ scene: scene + 1, ...plan })) }) }).catch((error: unknown) => {
-      signal.throwIfAborted()
-      console.error('[video] rencana gambar AI gagal:', describeError(error))
-      return null
-    })
-    if (!read) continue
-    answered = true
-    issues = read.issues
-    for (const [scene, plan] of read.plans) plans.set(scene, plan)
-    for (const scene of read.cards) cards.add(scene)
-  }
-  if (!answered) {
-    for (const scene of wanted) {
-      const { onScreen, voice, scene: idea } = scenes[scene]
-      const plan = { subject: onScreen || voice, kind: `scene ${scene}`, picture: idea || voice }
-      if (!forgedIn(plan).length) plans.set(scene, { ...plan, ...framing(scene, {}, new Map([...made, ...plans])) })
-    }
-  }
-  return plans
-}
-
 /** Three cards in a row, or more than half of the reel, is a slide show. The scenes to give a picture, the most pressing first. */
 export function crowdedCards(cards: readonly boolean[]): number[] {
   const between = cards.flatMap((card, scene) => (card && cards[scene - 1] && cards[scene + 1] ? [scene] : []))
@@ -333,43 +101,76 @@ export function crowdedCards(cards: readonly boolean[]): number[] {
 }
 
 /**
+ * Whether the reel may go out with these cards, null being a picture: half of it, or up to 60 per cent when nothing
+ * better was found, as long as it opens with a picture and no two cards of one kind stand side by side.
+ */
+export function tolerable(cards: readonly (Pick<ReelCard, 'kind'> | null)[]): boolean {
+  const count = cards.filter(Boolean).length
+  if (cards.some((card, scene) => card && cards[scene - 1] && cards[scene + 1])) return false
+  if (count <= cardsMax(cards.length)) return true
+  return count <= Math.floor(cards.length * 3 / 5) && !cards[0] && cards.every((card, scene) => !card || card.kind !== cards[scene - 1]?.kind)
+}
+
+/** A file whose server was busy or silent is worth asking for again; one that is gone or refused isn't. */
+const isBusyFile = (error: unknown) => error instanceof VideoError && error.code === 'source_failed' && !/HTTP 4(?!08|29)\d\d?/.test(error.message)
+
+/**
  * What every scene shows. A picture belongs to one scene, shows what its sentence says, and is judged twice: found ones
  * from numbered sheets, then every one from the finished frames, words included. What fails is replaced, and in the end
  * by a card: never kept. A product the news names is only shown by the news photo or a photo of exactly that product. On
- * a story of grief nothing is drawn, and the news photo may come back once. `assemble` lays the reel out for the frames.
+ * a story of grief nothing is drawn, and the news photo may come back once. A busy service is waited for; a scene that
+ * stays empty is written again once (`revise`). `assemble` lays the reel out for the frames.
  */
 export async function findReelVisuals(
-  context: JobContext, story: BoostStory, script: Told, spansMs: readonly number[], photo: NewsPhoto | null,
-  assemble: (visuals: SceneVisuals[]) => VideoDoc, onProgress: (fraction: number) => void, language = 'id',
+  context: JobContext, story: BoostStory, script: Told, spans: readonly number[], photos: readonly NewsPhoto[],
+  assemble: (visuals: SceneVisuals[]) => VideoDoc, onProgress: (fraction: number, step: JobStep) => void, language = 'id', revise?: Revise,
 ): Promise<SceneVisuals[]> {
   const { scope, dir, signal, job } = context
-  const { scenes, sensitive, mayDraw } = script
+  const { sensitive, mayDraw } = script
+  let { scenes } = script
+  let spansMs = [...spans]
   // A fraud is drawn without anybody in it.
   const people = !sensitive
   const labels = videoLabels(language)
+
+  let done = 0
+  const tell = (fraction: number, step: JobStep = 'visuals') => { done = Math.max(done, fraction); onProgress(done, step) }
+  const start = Date.now()
+  const patience = (until: number) => new Patience(until, signal, () => tell(done, 'visuals_waiting'))
+  /** Each service its own, so that one that is down doesn't slow down the asking of another. */
+  const sources = patience(start + ASK_MS)
+  const painter = patience(start + ASK_MS)
+  const judge = patience(start + LIMIT_MS)
+  const asking: Asking = { job: context, signal: AbortSignal.any([signal, AbortSignal.timeout(LIMIT_MS)]), patience: judge }
+
   /** Numbers that changed are shown side by side, which only a card does. */
-  const numbers = scenes.map(({ voice, picture }) => picture === 'kartu_teks' && changesIn(voice).length > 0)
-  const wish = [...numbers]
+  const showsChange = ({ voice, picture }: ReelScene) => picture === 'kartu_teks' && changesIn(voice).length > 0
+  let numbers = scenes.map(showsChange)
+  let wish = [...numbers]
   // The script's other cards keep one place free for a scene that finds no picture.
   for (const [scene, { picture }] of scenes.entries()) {
     if (picture !== 'kartu_teks' || !scene || wish[scene] || wish.filter(Boolean).length >= cardsMax(scenes.length) - 1) continue
     const next = wish.with(scene, true)
     if (!crowdedCards(next).length) wish[scene] = true
   }
-  const open = scenes.flatMap((_, scene) => (wish[scene] ? [] : [scene]))
-  const found = await findCandidates(scenes, SHEET_MAX - (photo ? 1 : 0), signal, (fraction) => onProgress(0.3 * fraction), !mayDraw)
-  const candidate = ({ hit, thumb, focus }: (typeof found)[number]): Candidate => ({ title: hit.title, kind: hit.kind, news: false, hit, thumb, focus })
+  const open = () => scenes.flatMap((_, scene) => (wish[scene] ? [] : [scene]))
+
+  const search = new PictureSearch(signal, sources, !mayDraw)
+  const candidate = ({ hit, thumb, focus }: Found): Candidate => ({ title: hit.title, about: hit.about, kind: hit.kind, news: false, hit, thumb, focus })
   const shown: Candidate[] = [
-    ...(photo ? [{ title: story.title, kind: 'image' as const, news: true, hit: null, thumb: photo.bytes }] : []),
-    ...found.map(candidate),
+    ...photos.map((photo): Candidate => ({ title: photo.main ? story.title : photo.caption || 'foto di dalam artikel', about: photo.caption, kind: 'image', news: true, hit: null, thumb: photo.bytes, photo })),
+    ...(await search.candidates(scenes, SHEET_MAX - photos.length, start + SEARCH_MS, (fraction) => tell(0.3 * fraction))).map(candidate),
   ]
-  onProgress(0.35)
-  const picks = await judgePictures(context, story, script, shown)
-  onProgress(0.45)
+  tell(0.35)
+  const told = (lines: ReelScene[]): Told => ({ ...script, scenes: lines })
+  const judged = await judgePictures(asking, story, told(scenes), shown)
+  let picks = judged ?? noPicks(scenes.length)
+  let unjudged = !judged
+  tell(0.45)
 
   /** Per asset: where it came from, what it shows, and the still that stands for it in a frame. */
-  const looks = new Map<string, { by: ReviewShot['by']; sees: string; path: string }>()
-  const store = async (source: string, id: string, by: ReviewShot['by'], sees: string, asset: Omit<NewVideoAsset, 'kind' | 'file'>, wanted: 'image' | 'video', { whole = false, focus: chosen }: { whole?: boolean; focus?: Point } = {}): Promise<ReelVisual> => {
+  const looks = new Map<string, { by: ReviewShot['by']; sees: string; about?: string; path: string; twin?: Promise<PictureLook | null> }>()
+  const store = async (source: string, id: string, by: ReviewShot['by'], sees: string, asset: Omit<NewVideoAsset, 'kind' | 'file'>, wanted: 'image' | 'video', { whole = false, focus: chosen, about }: { whole?: boolean; focus?: Point; about?: string } = {}): Promise<ReelVisual> => {
     const file = await prepareFile(scope.userId, id, source, dir, { wanted, cutMs: FILM_MS, signal })
     const poster = join(dir, 'ready-poster.jpg')
     const focus = chosen ?? await focusPoint(file.kind === 'image' ? source : poster).catch(() => ({ x: 0.5, y: 0.5 }))
@@ -377,55 +178,82 @@ export async function findReelVisuals(
     const still = file.kind === 'image' ? source : `${source}-still.jpg`
     // The next film writes its poster over this one.
     if (still !== source) await copyFile(poster, still)
-    looks.set(id, { by, sees, path: still })
+    looks.set(id, { by, sees, about, path: still })
     return { assetId: id, kind: file.kind === 'video' ? 'video' : 'image', durationMs: file.duration_ms, whole, focus, credit: asset.credit ?? '', sourceUrl: asset.sourceUrl ?? '' }
   }
   const refuseQr = async (path: string, kind: 'image' | 'video') => {
     if (await hasQr(path, kind, signal)) throw new Error('ada kode QR yang bisa dipindai')
   }
   const make = async (index: number): Promise<ReelVisual> => {
-    const { hit, focus } = shown[index]
-    const line = picks.seen.find((one) => one.startsWith(`${index + 1} `)) ?? ''
-    const sees = line.slice(line.indexOf(' ') + 1)
+    const { hit, focus, photo, about } = shown[index]
+    const sees = picks.sees.get(index) ?? ''
     const id = randomUUID()
     if (!hit) {
       const path = join(dir, id)
       await writeFile(path, photo!.bytes)
-      return store(path, id, 'news', sees, { origin: 'boost', title: story.title, credit: photo!.label, sourceUrl: photo!.pageUrl }, 'image', { whole: true })
+      return store(path, id, 'news', sees, { origin: 'boost', title: story.title, credit: photo!.label, sourceUrl: photo!.pageUrl }, 'image', { whole: true, about })
     }
     // A found picture is never from the event itself; on a fire or an accident it has to say so.
     const path = await fetchHit(hit, dir, signal, id, hit.kind === 'video' ? FILM_BYTES : undefined)
     await refuseQr(path, hit.kind)
-    return store(path, id, 'found', sees, { origin: hit.provider, title: hit.title, license: hit.license, credit: `${sensitive ? `${labels.illustrationEvent} ` : ''}${hitCredit(hit, language)}`, sourceUrl: hit.pageUrl }, hit.kind, { focus: hit.kind === 'image' ? await squared(path, focus ?? { x: 0.5, y: 0.5 }) : focus })
+    return store(path, id, 'found', sees, { origin: hit.provider, title: hit.title, license: hit.license, credit: `${sensitive ? `${labels.illustrationEvent} ` : ''}${hitCredit(hit, language)}`, sourceUrl: hit.pageUrl }, hit.kind,
+      { focus: hit.kind === 'image' ? await squared(path, focus ?? { x: 0.5, y: 0.5 }) : focus, about: [hit.title, about].filter(Boolean).join('. ') })
   }
-  const attempt = <T>(made: Promise<T>, what: string): Promise<T | null> => made.catch((error: unknown) => {
+  const attempt = <T>(made: Promise<T>, what: string, failed: (error: unknown) => void = () => {}): Promise<T | null> => made.catch((error: unknown) => {
     signal.throwIfAborted()
     if (error instanceof VideoError && error.code === 'storage') throw error
     console.error(`[video] ${what} gagal disiapkan, pakai pilihan lain:`, describeError(error))
+    failed(error)
     return null
   })
 
-  const visuals: ReelVisual[][] = scenes.map(() => [])
+  let visuals: ReelVisual[][] = scenes.map(() => [])
   const files = new Map<number, Promise<ReelVisual | null>>()
+  /** Pictures that fit but whose server was busy, and how often it was asked. */
+  const stalled = new Map<number, number>()
   const file = (index: number) => {
-    const known = files.get(index) ?? attempt(make(index), 'satu gambar')
+    const known = files.get(index) ?? attempt(make(index), 'satu gambar', (error) => { if (isBusyFile(error)) stalled.set(index, (stalled.get(index) ?? 0) + 1) })
+      .then((visual) => { if (visual) stalled.delete(index); return visual })
     files.set(index, known)
     return known
   }
-  const news = photo && !picks.rejected.has(0) ? 0 : -1
-  /** One picture, one scene. Only the photo of a sad story comes back, once and not right away. */
-  const unused = (scene: number, index: number) => {
+  const news = () => (photos[0]?.main && !picks.rejected.has(0) ? 0 : -1)
+  const opener: ReelPick = { index: 0, fit: 0, general: false, shows: [] }
+  /** One picture, one scene. Only the main photo of a sad story comes back, once and not right away. */
+  const unused = async (scene: number, index: number) => {
     if (!files.has(index)) return true
-    if (!sensitive || index !== news) return false
-    const at = visuals.flatMap((list, other) => (list.some(({ whole }) => whole) ? [other] : []))
+    if (!sensitive || index !== news()) return false
+    const id = (await files.get(index))?.assetId
+    const at = visuals.flatMap((list, other) => (list.some(({ assetId }) => assetId === id) ? [other] : []))
     return at.length < 2 && at.every((other) => Math.abs(other - scene) > 1)
   }
-  const options = (scene: number) => picks.scenes[scene].filter(({ index, general }) => unused(scene, index) && !(scenes[scene].product && general))
+  const lookAt = (id: string) => {
+    const look = looks.get(id)!
+    return look.twin ??= lookOf(look.path).catch((error: unknown) => {
+      console.error('[video] gambar tidak bisa dibandingkan:', describeError(error))
+      return null
+    })
+  }
+  /** Whether the reel already shows this picture, from another address or cut another way. */
+  const isShown = async (id: string) => {
+    const mine = await lookAt(id)
+    for (const { assetId } of visuals.flat()) {
+      const other = assetId === id ? null : await lookAt(assetId)
+      if (mine && other && isTwin(mine, other)) return true
+    }
+    return false
+  }
+  const options = (scene: number) => picks.scenes[scene].filter(({ general }) => !(scenes[scene].product && general))
   /** Shows the best of these in the scene; false when none can be fetched or is long enough. */
   const place = async (scene: number, from: readonly ReelPick[], ms: number): Promise<boolean> => {
     for (const { index, general } of from) {
+      if (!await unused(scene, index)) continue
       const visual = await file(index)
       if (!visual || (visual.kind === 'video' && fillSpeed(visual.durationMs, ms + 500) === null)) continue
+      if (await isShown(visual.assetId)) {
+        console.warn(`[video] adegan ${scene + 1}: gambar ${index + 1} kembar dengan yang sudah dipakai, dilewati`)
+        continue
+      }
       visuals[scene].push(general && !sensitive && shown[index].hit ? { ...visual, credit: `${labels.illustration} ${visual.credit}` } : visual)
       return true
     }
@@ -443,32 +271,50 @@ export async function findReelVisuals(
     }
     return visuals[scene].length > 0 || place(scene, options(scene).filter(({ shows }) => !shows.length), spansMs[scene])
   }
-  // The scene with the least choice first; then a second picture for the long ones.
-  for (const scene of [...open].sort((a, b) => picks.scenes[a].length - picks.scenes[b].length)) {
-    await fill(scene)
-    await context.check()
+  /** The scene with the least choice first; a story of grief may open with its photo and show it once more. */
+  const fillAll = async (wanted: readonly number[]) => {
+    for (const scene of [...wanted].sort((a, b) => picks.scenes[a].length - picks.scenes[b].length)) {
+      if (!visuals[scene].length) await fill(scene)
+      await context.check()
+    }
   }
-  if (!wish[0] && !visuals[0].length && news >= 0 && unused(0, news)) await place(0, [{ index: news, fit: 0, general: false, shows: [] }], spansMs[0])
-  for (const scene of open) {
+  await fillAll(open())
+  if (!wish[0] && !visuals[0].length && news() >= 0) await place(0, [opener], spansMs[0])
+  for (const scene of open()) {
     if (visuals[scene].length !== 1 || spansMs[scene] <= TWO_PICTURES_MS || picks.things[scene]) continue
     await place(scene, options(scene), spansMs[scene] / 2)
     await context.check()
   }
-  onProgress(0.6)
+  tell(0.6)
 
   /** Per scene, what its picture by AI shows. */
-  const made: Drawings = new Map()
+  let made: Drawings = new Map()
   let drawings = 0
-  let failed = 0
-  /** A picture by AI, asked for once more when it fails or comes out empty, dark or blurred. null: the scene needs something else. */
+  /** No channel answered, however long it was waited for. A later round tries again. */
+  let aiDown = false
+  /** One picture by AI, from any channel that has quota; null when this prompt is refused or no channel answers. */
+  const paint = async (prompt: string): Promise<string | null> => {
+    for (let ask = 1; ; ask++) {
+      try {
+        const image = await runLogged(scope.userId, 'content_slide', { purpose: 'reel_image', projectId: job.project_id, prompt },
+          () => generateImage({ prompt, size: '1088x1920', images: [], group: job.project_id ?? undefined, everyChannel: true }, undefined, AbortSignal.any([signal, AbortSignal.timeout(painter.leftMs)])), { logOutput: () => null })
+        painter.answered()
+        return image
+      } catch (error) {
+        signal.throwIfAborted()
+        console.error('[video] gambar AI gagal:', describeError(error))
+        if (isRefusedPrompt(error)) return null
+        if (!await painter.sit(painter.refused(await imageChannelsOpenIn())) || ask >= ASKS) aiDown = true
+        if (aiDown) return null
+      }
+    }
+  }
+  /** A picture by AI, asked for once more when it comes out empty, dark, blurred or like another one. */
   const drawn = async (scene: number, plan: Drawing): Promise<boolean> => {
     const prompt = drawingPrompt(plan, [...made.values()].map(({ subject }) => subject), people)
-    let answered = false
-    for (let turn = 0; turn < 2 && failed < AI_FAILS_MAX && drawings < DRAWN_MAX; turn++) {
-      const b64 = await attempt(runLogged(scope.userId, 'content_slide', { purpose: 'reel_image', projectId: job.project_id, prompt },
-        () => generateImage({ prompt, size: '1088x1920', images: [], group: job.project_id ?? undefined }, undefined, signal), { logOutput: () => null }), 'gambar AI')
+    for (let turn = 0; turn < 2 && !aiDown && !painter.over && drawings < DRAWN_MAX; turn++) {
+      const b64 = await paint(prompt)
       if (!b64) continue
-      answered = true
       drawings++
       const id = randomUUID()
       const path = join(dir, id)
@@ -480,19 +326,22 @@ export async function findReelVisuals(
         await refuseQr(path, 'image')
         return store(path, id, 'ai', plan.subject, { origin: 'ai', title: plan.subject, credit: labels.illustrationAi }, 'image')
       })(), 'gambar AI')
-      if (!visual) continue
+      if (!visual || await isShown(id)) continue
       made.set(scene, plan)
       visuals[scene] = [visual]
       return true
     }
-    if (!answered) failed++
     return false
   }
   const seen = () => visuals.flat().flatMap(({ assetId }) => looks.get(assetId)?.sees || [])
+  const crowd = () => crowdedCards(visuals.map((list) => !list.length))
+  /** Neither a product nor a real work is ever drawn: a made-up one would pass for it. */
+  const drawable = (scene: number) => !scenes[scene].product && picks.named[scene]?.kind !== 'karya'
   /** Draws these scenes; those the director or the image channels leave empty stay so. `cardsFull`: only until the cards fit. */
-  const drawAll = async (wanted: readonly number[], why: string[] = [], cardsFull = false, onEach: (fraction: number) => void = () => {}) => {
-    if (!mayDraw || !wanted.length || failed >= AI_FAILS_MAX || drawings >= DRAWN_MAX) return
-    const plans = await planDrawings(context, story, scenes, wanted, made, seen(), people, why, cardsFull)
+  const drawAll = async (listed: readonly number[], faults: string[] = [], cardsFull = false, onEach: (fraction: number) => void = () => {}) => {
+    const wanted = listed.filter((scene) => !visuals[scene].length && drawable(scene))
+    if (!mayDraw || !wanted.length || aiDown || painter.over || drawings >= DRAWN_MAX) return
+    const plans = await planDrawings(asking, story, scenes, wanted, { made, taken: seen(), people, named: picks.named, faults, cardsFull })
     for (const [at, scene] of wanted.entries()) {
       const plan = !cardsFull || crowd().includes(scene) ? plans.get(scene) : undefined
       if (plan) await drawn(scene, plan)
@@ -500,29 +349,84 @@ export async function findReelVisuals(
       await context.check()
     }
   }
-  const empty = () => open.filter((scene) => !visuals[scene].length && !scenes[scene].product)
-  await drawAll(empty(), [], false, (fraction) => onProgress(0.6 + 0.2 * fraction))
-  const crowd = () => crowdedCards(visuals.map((list) => !list.length))
-  // No drawing either, and too many cards: one more look for a free picture, now also for the scenes the script wanted drawn.
-  const bare = crowd().length ? empty() : []
-  if (bare.length) {
+  const empty = () => open().filter((scene) => !visuals[scene].length)
+  await drawAll(empty(), [], false, (fraction) => tell(0.6 + 0.15 * fraction))
+
+  /** Another look for the empty scenes, now also for those the script wanted drawn, with what was too busy to answer before. */
+  const lookAgain = async () => {
+    for (const [index, tries] of stalled) if (tries < FILE_TRIES) files.delete(index)
+    const bare = empty()
     const anything = [...new Set(scenes.flatMap(({ queries }) => queries.slice(0, 1)))]
     const wanted = bare.map((scene): ReelScene => ({ ...scenes[scene], picture: 'commons_foto', queries: scenes[scene].queries.length ? scenes[scene].queries : anything }))
     const known = new Set(shown.flatMap(({ hit }) => hit?.key ?? []))
-    const more = (await findCandidates(wanted, SHEET.cells, signal, () => {}, !mayDraw, known)).map(candidate)
-    const again = await judgePictures(context, story, { ...script, scenes: wanted }, more)
-    const from = shown.length
-    shown.push(...more)
-    picks.seen.push(...again.seen.map((line) => `${parseInt(line, 10) + from} ${line.slice(line.indexOf(' ') + 1)}`))
-    for (const [at, scene] of bare.entries()) {
-      picks.things[scene] = again.things[at]
-      picks.scenes[scene] = again.scenes[at].map((pick) => ({ ...pick, index: pick.index + from }))
-      await fill(scene)
-      if (!visuals[scene].length && sensitive && news >= 0 && unused(scene, news)) await place(scene, [{ index: news, fit: 0, general: false, shows: [] }], spansMs[scene])
-      await context.check()
+    const more = (await search.candidates(wanted, SHEET.cells, Date.now() + SEARCH_MS, undefined, known)).map(candidate)
+    // Nobody could look at the first ones: now all of them.
+    const from = unjudged ? 0 : shown.length
+    const asked = unjudged ? [...shown, ...more] : more
+    const again = asked.length ? await judgePictures(asking, story, told(wanted), asked) : null
+    if (again) {
+      shown.splice(from, Infinity, ...asked)
+      unjudged = false
+      for (const index of again.rejected) picks.rejected.add(index + from)
+      for (const [index, sees] of again.sees) picks.sees.set(index + from, sees)
+      for (const [at, scene] of bare.entries()) {
+        const fresh = again.scenes[at].map((pick) => ({ ...pick, index: pick.index + from }))
+        // What fitted before stays a choice, unless its things are counted another way now.
+        if (fresh.length) picks.scenes[scene] = [...fresh, ...(again.things[at] || picks.things[scene] ? [] : picks.scenes[scene])]
+        if (fresh.length) picks.things[scene] = again.things[at]
+        picks.named[scene] ??= again.named[at]
+      }
     }
+    await fillAll(bare)
+    if (sensitive && news() >= 0) for (const scene of empty()) await place(scene, [opener], spansMs[scene])
   }
-  onProgress(0.8)
+  const fileWaits = () => [...stalled.values()].some((tries) => tries < FILE_TRIES)
+  /** Something that never got an answer may still bring a picture. */
+  const waits = () => search.stuck || fileWaits() || unjudged || aiDown
+  /** Leaves the busy services alone for a while; false when there is no time left for it. */
+  const rested = async () => {
+    const elsewhere = search.stuck || fileWaits() || unjudged
+    return sources.sit(Math.max(REST_MS, elsewhere ? 0 : await imageChannelsOpenIn()))
+  }
+  for (let round = 1; crowd().length && (round === 1 || (waits() && await rested())); round++) {
+    await lookAgain()
+    if (round > 1) aiDown = false
+    if (round > 1) await drawAll(empty())
+  }
+  tell(0.78)
+
+  let revised = false
+  /** The scenes that found nothing are written again, once, around the pictures that are left, and get theirs. */
+  const adjust = async () => {
+    if (revised || !revise || judge.leftMs < REVISE_MS) return
+    revised = true
+    const bare = scenes.flatMap((_, scene) => (visuals[scene].length || numbers[scene] ? [] : [scene]))
+    const spare = shown.flatMap((_, index) => (files.has(index) || picks.rejected.has(index) || !picks.sees.get(index) ? [] : [index]))
+    if (!bare.length) return
+    tell(done, 'rewriting')
+    const next = await revise(bare, spare.map((index) => [picks.sees.get(index), shown[index].about || shown[index].title].filter(Boolean).join(' / ')))
+    if (!next) return
+    const moved = <T>(list: readonly T[], otherwise: () => T) => next.from.map((old) => (old === null ? otherwise() : list[old]))
+    scenes = next.scenes
+    spansMs = next.spansMs
+    wish = moved(wish, () => false).map((one, scene) => one || showsChange(scenes[scene]))
+    numbers = scenes.map(showsChange)
+    visuals = moved(visuals, () => [])
+    picks = { ...picks, scenes: moved(picks.scenes, () => []), things: moved(picks.things, () => 0), places: moved(picks.places, () => ''), named: moved(picks.named, () => null) }
+    made = new Map(next.from.flatMap((old, scene) => (old !== null && made.has(old) ? [[scene, made.get(old)!] as const] : [])))
+    const fresh = next.from.flatMap((old, scene) => (old === null && !wish[scene] ? [scene] : []))
+    const again = fresh.length ? await judgePictures(asking, story, told(fresh.map((scene) => scenes[scene])), spare.map((index) => shown[index])) : null
+    for (const [at, scene] of fresh.entries()) {
+      if (!again) break
+      picks.scenes[scene] = again.scenes[at].map((pick) => ({ ...pick, index: spare[pick.index] }))
+      picks.things[scene] = again.things[at]
+      picks.named[scene] = again.named[at]
+    }
+    await fillAll(fresh)
+    await drawAll(fresh)
+  }
+  if (crowd().length) await adjust()
+  tell(0.8)
 
   /** The reel as it stands: a scene without a picture is a card, of another kind than its neighbours. */
   const standing = (): SceneVisuals[] => {
@@ -530,10 +434,10 @@ export async function findReelVisuals(
     for (const [scene, line] of scenes.entries()) cards.push(visuals[scene].length ? null : cardFor(line, [cards[scene - 1], visuals[scene + 1]?.length ? null : scenes[scene + 1]?.card]))
     return cards.map((card, scene) => ({ card, shots: visuals[scene] }))
   }
-  const starts = spansMs.map((_, scene) => spansMs.slice(0, scene).reduce((sum, ms) => sum + ms, 0))
   for (let round = 1; round <= REVIEWS_MAX; round++) {
-    const last = round >= REVIEWS
-    const shots = scenes.flatMap((_, scene) => visuals[scene].map(({ assetId }) => ({ scene, assetId, by: looks.get(assetId)!.by })))
+    const last = round >= REVIEWS || sources.over
+    const starts = spansMs.map((_, scene) => spansMs.slice(0, scene).reduce((sum, ms) => sum + ms, 0))
+    const shots = scenes.flatMap((_, scene) => visuals[scene].map(({ assetId }) => ({ scene, assetId, by: looks.get(assetId)!.by, about: looks.get(assetId)!.about })))
     const doc = assemble(standing())
     const clips = clipSpans(doc).map(({ startMs, endMs }, index) => ({ startMs, endMs, media: doc.clips[index].media }))
     const moments = shots.map(({ scene, assetId }) => {
@@ -541,7 +445,8 @@ export async function findReelVisuals(
       return Math.round(clip.startMs + 0.6 * (clip.endMs - clip.startMs))
     })
     const frames = shots.length ? await reelFrames(doc, new Map([...looks].map(([id, { path }]) => [id, path])), moments) : []
-    const reviews = shots.length ? await reviewFrames(context, story, scenes, shots, frames) : []
+    const reviews = shots.length ? await reviewFrames(asking, story, scenes, shots, frames) : []
+    await context.check()
     const nobody = reviews.every((review) => !review)
     const faults = reviewFaults(reviews, shots)
     // One the answer skipped is looked at again before it goes.
@@ -566,21 +471,24 @@ export async function findReelVisuals(
       // One of two pictures in a long scene can simply go, unless the sentence names both.
       visuals[scene] = picks.things[scene] ? [] : visuals[scene].filter((visual) => visual.assetId !== assetId)
     }
-    onProgress(0.8 + 0.2 * round / REVIEWS_MAX)
-    // Past the usual rounds only for a reel that would be cancelled over what this one took away.
-    if (nobody || round === REVIEWS_MAX || (last && !crowd().length)) break
-    const before = visuals.flat().length
+    tell(0.8 + 0.2 * round / REVIEWS_MAX)
+    // Past the usual rounds only for a reel that would be cancelled over what this one took away. What comes in is always looked at.
+    if (nobody || round === REVIEWS_MAX || judge.over || (last && !crowd().length)) break
+    const before = new Set(visuals.flat().map(({ assetId }) => assetId))
     const left = [...gone].filter((scene) => !visuals[scene].length).sort((a, b) => a - b)
     for (const scene of left) await fill(scene)
-    await drawAll(left.filter((scene) => !visuals[scene].length && !scenes[scene].product), why)
+    await drawAll(left, why)
     // Too many cards: those that could have been a picture are planned after all, and drawn until it is enough.
-    const soft = crowd().filter((scene) => !numbers[scene] && !scenes[scene].product)
+    const soft = crowd().filter((scene) => !numbers[scene])
     if (soft.length) await drawAll(soft, why, true)
+    if (crowd().length) await adjust()
     await context.check()
-    if (visuals.flat().length === before && !skipped) break
+    if (visuals.flat().every(({ assetId }) => before.has(assetId)) && !skipped) break
   }
-  onProgress(1)
-  // Without enough pictures it would be a reel of cards: better none, and the credits back.
-  if (crowd().length) throw new VideoError('no_pictures', `${visuals.filter((list) => !list.length).length} kartu dari ${scenes.length} adegan`)
-  return standing()
+  tell(1)
+  const reel = standing()
+  if (tolerable(reel.map(({ card }) => card))) return reel
+  // Without enough pictures it would be a reel of cards: better none, and the credits back. Never the story's fault when nobody answered.
+  const down = [search.stuck && 'pencarian', stalled.size && 'berkas gambar', mayDraw && painter.failing && 'gambar AI', judge.failing && 'pemeriksaan'].filter(Boolean)
+  throw new VideoError(down.length ? 'pictures_busy' : 'no_pictures', `${reel.filter(({ card }) => card).length} kartu dari ${scenes.length} adegan${down.length ? `, tidak menjawab: ${down.join(', ')}` : ''}`)
 }

@@ -11,7 +11,7 @@ import { TEMPLATE_CAPTION_MAX } from '../template-fill-ai'
 import type { Motion, Transition } from './doc'
 import { VideoError } from './error'
 import { REEL_PICTURES, VOICE_TEXT_MAX, type ReelPicture, type ReelScene } from './options'
-import { buildReelMessages, REEL_LIMITS, reelFixMessage, reelSourceLine, SPEED } from './reel-prompt'
+import { buildReelMessages, REEL_LIMITS, reelFixMessage, reelReviseMessage, reelSourceLine, SPEED } from './reel-prompt'
 import { changeCard, changesIn, claimedAmounts, exactOnCard, halfChanges, hiddenChanges, knownOwner, namesOwner, noChangeOnCard, ownedCard, parseCard, partsOf, sentencesOf, strangeOnCard, unsaidOnCard } from './reel-card-check'
 import { lastJson } from './reel-drawings'
 import type { ReelCard } from './reel-cards'
@@ -183,6 +183,8 @@ const cardIssues = ({ scenes }: ReelScript, story: BoostStory): string[] => scen
   ]
 })
 
+const secondsOf = (scenes: readonly ReelScene[], perSecond: number) => scenes.reduce((sum, { say }) => sum + spokenOf(say).length / perSecond + SPEED.gapSeconds, 0)
+
 /** What is wrong with a script, in words the model can act on. */
 export function reelIssues(script: ReelScript, story: BoostStory, language: ContentLanguage): string[] {
   const { scenes, caption } = script
@@ -191,7 +193,7 @@ export function reelIssues(script: ReelScript, story: BoostStory, language: Cont
   const invented = inventedIn(script, story)
   const spoken = scenes.map((scene) => spokenOf(scene.say))
   const twins = twinTitles(scenes)
-  const lasts = (perSecond: number) => spoken.reduce((sum, line) => sum + line.length / perSecond + SPEED.gapSeconds, 0)
+  const lasts = (perSecond: number) => secondsOf(scenes, perSecond)
   const seen = [...scenes.flatMap((scene) => [scene.voice, scene.onScreen]), caption.replace(/https?:\S+|#\S+/g, ' ')].join(' ').toLowerCase().replaceAll('’', "'")
   const banned = (language === 'en' ? [...BANNED, ...BANNED_ENGLISH] : BANNED).filter((word) => new RegExp(`(?<!\\p{L})${word}(?!\\p{L})`, 'u').test(seen))
   return [
@@ -311,4 +313,64 @@ export async function writeReelScript(story: BoostStory, brand: BrandContext | n
   const closed = closeReel(settled, language)
   const twins = twinTitles(closed.scenes)
   return { ...closed, scenes: closed.scenes.map((scene, index) => ({ ...scene, say: repairSpoken(scene.say), onScreen: twins[index] ? '' : scene.onScreen })) }
+}
+
+/** Fewer scenes than this, or shorter than a reel may be, is no longer the story. */
+const REVISED_MIN = 5
+
+/**
+ * The script with only its `bare` scenes, those that found no picture, written again, joined or left out; null when that
+ * came to nothing. `from` is the old number of every scene that kept its words, null for a new one. A new scene passes
+ * the same checks as the script; one that doesn't leaves the old one in place.
+ */
+export async function reviseReelScript(
+  script: ReelScript, bare: readonly number[], pictures: readonly string[],
+  { story, brand, language, voiceLabel, signal }: { story: BoostStory; brand: BrandContext | null; language: ContentLanguage; voiceLabel: string; signal: AbortSignal },
+): Promise<{ script: ReelScript; from: (number | null)[] } | null> {
+  const messages = [...buildReelMessages(story, brand, language, voiceLabel), { role: 'user' as const, content: reelReviseMessage(script.scenes, bare, pictures) }]
+  const source = story.source.toLowerCase()
+  const final = script.scenes.length - 1
+  let issues: string[] = []
+  let answer = ''
+  let best: { script: ReelScript; from: (number | null)[] } | null = null
+  for (let turn = 0; turn < 2 && (turn === 0 || issues.length); turn++) {
+    answer = await writerCompletion(turn ? [...messages, { role: 'user', content: reelFixMessage(answer, issues) }] : messages, signal, undefined, 'low')
+    const listed = lastJson(answer)?.adegan
+    const rows = new Map((Array.isArray(listed) ? listed as unknown[] : []).flatMap((value) => {
+      const row = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>
+      const scene = Number(row.no) - 1
+      return bare.includes(scene) ? [[scene, row] as const] : []
+    }))
+    issues = rows.size ? [] : ['Jawabannya bukan JSON dengan daftar "adegan" yang berisi "no" dan "tindakan".']
+    if (!rows.size) continue
+    const wanted = (scene: number) => { const row = rows.get(scene); return row?.tindakan === 'ganti' && typeof row.suara === 'string' && row.suara.trim() ? row : null }
+    const parsed = parseReelAnswer(JSON.stringify({ sensitif: script.sensitive, duka: script.grief, adegan: script.scenes.map((_, scene) => wanted(scene) ?? { suara: 'x' }) }), story, language).scenes
+    let scenes = script.scenes.map((scene, index): { scene: ReelScene; from: number | null } => {
+      if (!wanted(index)) return { scene, from: index }
+      const next = settleScene(parsed[index], story, language)
+      const strange = unknownNumbers(`${parsed[index].voice} ${parsed[index].onScreen}`, story)
+      const spoken = spokenOf(parsed[index].say).length
+      const wrong = [
+        ...(strange.length ? [`Adegan ${index + 1}: angka ini tidak ada di berita: ${strange.join(', ')}.`] : []),
+        ...(spoken > (index ? REEL_LIMITS.spoken : REEL_LIMITS.hookSpoken) * 1.15 ? [`Adegan ${index + 1}: ucapan ${spoken} huruf, terlalu panjang.`] : []),
+        ...(next ? [] : [`Adegan ${index + 1}: menyesatkan atau membicarakan hal yang tidak ada di berita.`]),
+        ...(scene.voice.toLowerCase().includes(source) && !parsed[index].voice.toLowerCase().includes(source) ? [`Adegan ${index + 1}: nama media "${story.source}" harus tetap disebut.`] : []),
+      ]
+      issues.push(...wrong)
+      return wrong.length || !next ? { scene, from: index } : { scene: { ...next, say: repairSpoken(next.say) }, from: null }
+    })
+    for (const [index, row] of rows) {
+      const left = scenes.filter(({ from }) => from !== index)
+      if (row.tindakan !== 'hapus' || !index || index === final || script.scenes[index].voice.toLowerCase().includes(source)) continue
+      if (left.length >= REVISED_MIN && secondsOf(left.map(({ scene }) => scene), SPEED.ardi) >= REEL_LIMITS.seconds.min) scenes = left
+    }
+    if (scenes.length === script.scenes.length && scenes.every(({ from }) => from !== null)) continue
+    const closed = closeReel({ ...script, scenes: scenes.map(({ scene }) => scene) }, language)
+    const twins = twinTitles(closed.scenes)
+    const next = { ...closed, scenes: closed.scenes.map((scene, index) => (twins[index] ? { ...scene, onScreen: '' } : scene)) }
+    const faults = reelFaults(next, story)
+    if (faults.length > reelFaults(script, story).length) { issues.push(...faults); continue }
+    best = { script: next, from: scenes.map(({ from }) => from) }
+  }
+  return best
 }

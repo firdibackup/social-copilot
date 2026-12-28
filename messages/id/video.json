@@ -47,7 +47,8 @@
     "license_limits": "Izin pakai file ini lebih ketat dari sekadar menyebut nama pembuat (misalnya hasilnya wajib dibagikan dengan izin yang sama), atau pemakaiannya dibatasi. Jadi file ini tidak kami ambil. Pilih file lain.",
     "start_late": "Detik mulainya melewati akhir file. Pilih angka yang lebih kecil.",
     "article_unreadable": "Isi berita ini tidak bisa dibaca dari situsnya. Pilih berita lain.",
-    "no_pictures": "Foto atau video yang cocok untuk berita ini kurang, jadi Reels-nya dibatalkan. Kreditmu sudah kembali. Pilih berita lain, atau coba lagi nanti.",
+    "no_pictures": "Berita ini terlalu sedikit gambarnya, jadi Reels-nya dibatalkan. Kreditmu sudah kembali. Pilih berita lain.",
+    "pictures_busy": "Layanan gambar sedang sibuk, jadi Reels-nya dibatalkan. Kreditmu sudah kembali. Beritanya tidak bermasalah, coba lagi nanti.",
     "publish_closed": "Terbit otomatis untuk Reels belum dibuka untuk akunmu. Unduh videonya, lalu unggah sendiri di Instagram.",
     "license_sharealike": "File ini berlisensi “bagi serupa” (share alike): siapa pun yang memakainya wajib membagikan hasilnya dengan izin yang sama. Itu tidak cocok untuk videomu, jadi tidak kami ambil. Pilih file lain."
   },
@@ -57,6 +58,8 @@
     "writing": "Menulis naskah",
     "voice": "Membuat suara",
     "visuals": "Mencari foto dan video",
+    "visuals_waiting": "Layanan gambar sedang sibuk, masih dicoba lagi (paling lama 12 menit)",
+    "rewriting": "Menyesuaikan naskah dengan gambar yang ada",
     "assembling": "Menyusun video",
     "fetching": "Mengambil file",
     "converting": "Menyesuaikan file",

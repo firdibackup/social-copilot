@@ -6,9 +6,11 @@ import { textHeight } from './defaults'
 import type { ReelCard } from './reel-cards'
 import type { MediaHit } from './options'
 import { buildReelDoc, cardsMax, fillSpeed, STILL_MS, type ReelPart, type ReelVisual } from './reel-doc'
+import { parseReelPicks } from './reel-judge'
 import { buildReelMessages, reelSourceLabel } from './reel-prompt'
-import { closeReel, parseReelAnswer, reelFaults, reelIssues, settleReel, unknownNumbers, writeReelScript } from './reel-script'
-import { closerPoint, crowdedCards, parseReelPicks, pointAt, sharpHit, uprightPart } from './reel-visuals'
+import { closeReel, parseReelAnswer, reelFaults, reelIssues, reviseReelScript, settleReel, unknownNumbers, writeReelScript } from './reel-script'
+import { sharpHit, uprightPart } from './reel-search'
+import { closerPoint, crowdedCards, pointAt } from './reel-visuals'
 import { clipSpans, docAssetIds, docDurationMs } from './timeline'
 import { parseVideoDoc } from './validate'
 
@@ -179,22 +181,65 @@ describe('reel script', () => {
   })
 })
 
+describe('a script written again around its pictures', () => {
+  const about = { story, brand: null, language: 'id' as const, voiceLabel: 'Ardi', signal }
+  const long = 'Pemilik kedai kecil sekarang menghitung lagi modal satu cangkir kopi yang dijualnya setiap pagi'
+  const script = () => { const read = parseReelAnswer(answer(), story, 'id'); return { ...read, scenes: read.scenes.map((scene, index) => (index % 5 ? { ...scene, voice: long, say: long, onScreen: `Judul ${index}` } : scene)) } }
+  const change = (no: number, suara: string) => ({ no, tindakan: 'ganti', suara, teks_layar: 'Karung biji kopi', visual: { jenis: 'commons_foto', kata_kunci: ['coffee sack'] } })
+  const says = (...adegan: object[]) => JSON.stringify({ adegan })
+
+  it('changes and leaves out only the empty scenes', async () => {
+    vi.mocked(writerCompletion).mockReset().mockResolvedValue(says(change(3, 'Karung biji kopi dari petani kini dibeli kedai kecil dengan harga lebih tinggi.'), { no: 4, tindakan: 'hapus' }, change(2, 'Ini adegan yang gambarnya sudah ada.')))
+    const before = script()
+    const next = (await reviseReelScript(before, [2, 3], ['karung kopi / Coffee sack'], about))!
+    expect(next.from).toEqual([0, 1, null, 4, 5])
+    expect(next.script.scenes[2]).toMatchObject({ voice: 'Karung biji kopi dari petani kini dibeli kedai kecil dengan harga lebih tinggi.', queries: ['coffee sack'] })
+    expect(next.script.scenes.map(({ voice }) => voice).toSpliced(2, 1)).toEqual([0, 1, 4, 5].map((index) => before.scenes[index].voice))
+    expect(writerCompletion).toHaveBeenCalledTimes(1)
+    expect(JSON.stringify(vi.mocked(writerCompletion).mock.calls[0][0])).toContain('karung kopi / Coffee sack')
+  })
+
+  it('keeps the old scene when the new one brings a number the news does not have, and the ones a reel needs', async () => {
+    vi.mocked(writerCompletion).mockReset().mockResolvedValue(says(change(3, 'Harga karungnya naik 45 persen dalam sebulan.'), { no: 1, tindakan: 'hapus' }, { no: 6, tindakan: 'hapus' }))
+    expect(await reviseReelScript(script(), [0, 2, 5], [], about)).toBeNull()
+    // Sent back once with the reason.
+    expect(writerCompletion).toHaveBeenCalledTimes(2)
+    expect(JSON.stringify(vi.mocked(writerCompletion).mock.calls[1][0])).toContain('angka ini tidak ada di berita: 45')
+  })
+})
+
 describe('reel pictures', () => {
+  const lines = (count: number, onScreen = '') => Array.from({ length: count }, () => ({ onScreen }))
+
   it('keeps only what fits the sentence, best first, and never a picture it turned down', () => {
     const answer = {
       gambar: [{ no: 1, isi: 'uap di atas mangkuk', tolak: false }, { no: 2, isi: 'layar berbahasa Spanyol', tolak: true }],
       adegan: [[{ no: 1, cocok: 7, umum: true }, { no: 3, cocok: 9 }, { no: 3, cocok: 8 }], [{ no: 2, cocok: 10 }, { no: 4, cocok: 6 }, { no: 99, cocok: 9 }], 'x', [{ no: 1, cocok: 8 }, null, 5]],
     }
-    const picks = parseReelPicks(JSON.stringify(answer), 5, 8)
+    const picks = parseReelPicks(JSON.stringify(answer), lines(5), 8)
     expect(picks.scenes).toEqual([[{ index: 2, fit: 9, general: false, shows: [] }, { index: 0, fit: 7, general: true, shows: [] }], [], [], [{ index: 0, fit: 8, general: false, shows: [] }], []])
     expect(picks.rejected).toEqual(new Set([1]))
-    expect(parseReelPicks('{"adegan": []}', 1, 8).scenes).toEqual([[]])
-    expect(() => parseReelPicks('tidak tahu', 2, 8)).toThrow()
+    expect(parseReelPicks('{"adegan": []}', lines(1), 8).scenes).toEqual([[]])
+    expect(() => parseReelPicks('tidak tahu', lines(2), 8)).toThrow()
+  })
+
+  it('takes a picture of something named only when its caption or its own words say so', () => {
+    const titles = ['Rastrelliger kanagurta, ikan kembung', 'Scomberomorus commerson di pasar', 'Ikan segar']
+    const picks = (khusus: object, onScreen: string, terbaca = '') => parseReelPicks(JSON.stringify({
+      gambar: [{ no: 3, isi: 'ikan', terbaca }], adegan: [{ khusus, gambar: [1, 2, 3].map((no) => ({ no, cocok: 9 })) }],
+    }), lines(1, onScreen), 3, undefined, (index) => titles[index]).scenes[0].map(({ index, general }) => [index, general])
+    const fish = { nama: ['tenggiri', 'Scomberomorus commerson'], jenis: 'jenis' }
+    expect(picks(fish, 'Belah punggungnya')).toEqual([[1, false]])
+    expect(picks(fish, 'Belah punggungnya', 'TENGGIRI 90.000/kg')).toEqual([[1, false], [2, false]])
+    // Any concert may stand for this one, as an illustration, unless the words on it say it is this one.
+    const concert = { nama: ['konser BTS', 'BTS'], jenis: 'acara' }
+    expect(picks(concert, 'Hotel ikut penuh')).toEqual([[0, true], [1, true], [2, true]])
+    expect(picks(concert, 'Konser BTS di GBK')).toEqual([])
   })
 
   it('knows which of two things in one sentence each picture shows', () => {
     const answer = { gambar: [], adegan: [{ benda: ['Android', 'iOS'], gambar: [{ no: 1, cocok: 9, benda: ['android'] }, { no: 2, cocok: 8, benda: ['iOS ', 'Android'] }, { no: 3, cocok: 7, umum: true }] }, { benda: ['ponsel'], gambar: [{ no: 1, cocok: 9, benda: ['ponsel'] }] }] }
-    const picks = parseReelPicks(JSON.stringify(answer), 3, 3)
+    const picks = parseReelPicks(JSON.stringify(answer), lines(3), 3)
     expect(picks.things).toEqual([2, 0, 0])
     expect(picks.scenes.map((list) => list.map(({ index, shows }) => [index, shows]))).toEqual([[[0, [0]], [1, [1, 0]], [2, []]], [[0, []]], []])
   })

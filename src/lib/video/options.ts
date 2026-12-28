@@ -13,14 +13,14 @@ export const VIDEO_ERRORS = [
   'server', 'busy', 'connection', 'refused', 'quota', 'trial', 'storage', 'stopped', 'cancelled',
   'project_missing', 'project_broken', 'asset_missing', 'daily_limit', 'too_many_projects', 'reel_running', 'invalid_media', 'invalid_doc', 'empty_doc', 'too_short', 'over_limit', 'conflict',
   'too_big', 'too_long', 'bad_file', 'rights_missing', 'bad_link', 'link_unsupported', 'source_blocked', 'source_failed', 'no_license', 'license_limits', 'license_sharealike', 'start_late',
-  'trend_missing', 'trend_locked', 'article_unreadable', 'script', 'no_pictures', 'voice', 'image', 'subtitle', 'no_speech', 'in_use',
+  'trend_missing', 'trend_locked', 'article_unreadable', 'script', 'no_pictures', 'pictures_busy', 'voice', 'image', 'subtitle', 'no_speech', 'in_use',
   'not_rendered', 'already_published', 'post_locked', 'post_publishing', 'caption_long', 'time_invalid', 'publish_closed',
 ] as const
 export type VideoErrorCode = (typeof VIDEO_ERRORS)[number]
 export const isVideoError = (value: unknown): value is VideoErrorCode => VIDEO_ERRORS.some((code) => code === value)
 
 /** What a running job is doing, as a key of video.json `steps`. */
-export const JOB_STEPS = ['', 'reading', 'writing', 'voice', 'visuals', 'assembling', 'fetching', 'converting', 'painting', 'listening', 'preparing', 'drawing', 'saving'] as const
+export const JOB_STEPS = ['', 'reading', 'writing', 'voice', 'visuals', 'visuals_waiting', 'rewriting', 'assembling', 'fetching', 'converting', 'painting', 'listening', 'preparing', 'drawing', 'saving'] as const
 export type JobStep = (typeof JOB_STEPS)[number]
 
 const MB = 1024 * 1024
@@ -161,6 +161,8 @@ export interface MediaHit {
   provider: 'commons' | 'pexels' | 'pixabay'
   kind: 'image' | 'video'
   title: string
+  /** What its maker wrote under it, when the provider hands that out. */
+  about?: string
   thumbUrl: string
   /** What the import job fetches; the server only takes it from the provider's own hosts. */
   fileUrl: string

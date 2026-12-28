@@ -6,26 +6,37 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BoostStory } from '../boost-script'
 import { writerCompletion } from '../content-ai'
 import type { JobContext } from './job-runner'
-import { searchMedia } from './media-search'
+import { searchMedia, SearchBusy } from './media-search'
 import type { MediaHit, ReelScene } from './options'
-import { generateImage } from '../nine-router'
+import { generateImage, imageChannelsOpenIn } from '../nine-router'
 import { hasQr } from './qr'
-import { VideoError } from './error'
 import { buildReelDoc, type SceneVisuals } from './reel-doc'
-import { crowdedCards, findReelVisuals } from './reel-visuals'
+import { isTwin } from './picture-twin'
+import { crowdedCards, findReelVisuals, tolerable, type NewsPhoto, type Revise } from './reel-visuals'
 
 const thumb = vi.hoisted(() => ({ bytes: Buffer.alloc(0) }))
 vi.mock('../ai', async (original) => ({ ...await original<typeof import('../ai')>(), runLogged: (_user: string, _task: string, _input: unknown, ask: () => unknown) => ask() }))
 vi.mock('../app-settings', () => ({ writerModel: () => 'uji' }))
 vi.mock('../content-ai', () => ({ writerCompletion: vi.fn() }))
-vi.mock('../nine-router', () => ({ generateImage: vi.fn(async () => thumb.bytes.toString('base64')) }))
+vi.mock('../nine-router', () => ({
+  generateImage: vi.fn(async () => thumb.bytes.toString('base64')),
+  imageChannelsOpenIn: vi.fn(async () => 0),
+  isRefusedPrompt: (error: Error) => error.message.includes('ditolak'),
+}))
+// A wait passes at once, on the clock too.
+vi.mock('./pause', () => ({ pause: vi.fn(async (ms: number) => { vi.setSystemTime(Date.now() + ms) }) }))
+// Every picture here has the same bytes.
+vi.mock('./picture-twin', () => ({ lookOf: async (path: string) => path, isTwin: vi.fn(() => false) }))
 vi.mock('../boost-visual', async (original) => ({ ...await original<typeof import('../boost-visual')>(), downloadThumb: async () => thumb.bytes, contactSheet: async () => 'data:,' }))
 vi.mock('./engine/server', () => ({ focusPoint: async () => ({ x: 0.5, y: 0.5 }) }))
 vi.mock('./reel-frames', () => ({ reelFrames: async (_doc: unknown, _files: unknown, moments: number[]) => moments.map(() => thumb.bytes) }))
 vi.mock('./qr', () => ({ hasQr: vi.fn(async () => false) }))
 vi.mock('./media', () => ({ createVideoAsset: async () => {} }))
 vi.mock('./prepare', () => ({ prepareFile: async () => ({ kind: 'image', duration_ms: 0 }) }))
-vi.mock('./media-search', () => ({ searchMedia: vi.fn() }))
+vi.mock('./media-search', async () => {
+  const { VideoError } = await import('./error')
+  return { searchMedia: vi.fn(), SearchBusy: class extends VideoError { constructor(readonly waitMs = 0) { super('source_failed') } } }
+})
 vi.mock('./fetch-hit', () => ({
   hitCredit: (hit: MediaHit) => `Foto: ${hit.title} / CC0`,
   fetchHit: async (_hit: unknown, dir: string, _signal: unknown, id: string) => { await writeFile(join(dir, id), thumb.bytes); return join(dir, id) },
@@ -36,7 +47,7 @@ const scene = (query: string, more: Partial<ReelScene> = {}): ReelScene => ({ id
 const SUBJECTS = ['teapot', 'suitcase', 'bed', 'lantern', 'bicycle', 'kettle', 'umbrella', 'basket', 'drum']
 type Rows = (round: number) => unknown[]
 const row = (no: number, more = {}) => ({ no, isi: `gambar ${no}`, cocok: 9, sama: [], cacat: '', terlarang: '', ...more })
-interface Told { crime?: boolean; mayDraw?: boolean; gambar?: unknown[]; photo?: Buffer; review?: Rows; plan?: (wanted: number[], round: number) => unknown[]; more?: Record<number, Partial<ReelScene>> }
+interface Told { crime?: boolean; mayDraw?: boolean; gambar?: unknown[]; photo?: Buffer; photos?: NewsPhoto[]; steps?: string[]; revise?: Revise; review?: Rows; plan?: (wanted: number[], round: number) => unknown[]; more?: Record<number, Partial<ReelScene>> }
 const draws = (wanted: number[], round = 0) => wanted.map((no) => ({ no, subject: SUBJECTS[(no - 1 + round * 4) % 9], kind: SUBJECTS[(no - 1 + round * 4) % 9], distance: 'close', angle: 'top', picture: 'On a table.' }))
 /** Answers as the model does: which pictures fit, what to draw, and how the finished frames look: fine, unless `review` says otherwise. */
 function answers(picks: () => string, { review = () => [], plan = draws }: Pick<Told, 'review' | 'plan'> = {}) {
@@ -61,14 +72,17 @@ const assemble = (scenes: readonly ReelScene[], spanMs: number) => (visuals: Sce
 async function shown(count: number, adegan: unknown[], sensitive: boolean, spanMs = 4000, told: Told = {}) {
   answers(() => JSON.stringify({ gambar: told.gambar ?? [], adegan }), told)
   const scenes = Array.from({ length: count }, (_, index) => scene(`g${index + 1}`, told.more?.[index]))
-  return (await findReelVisuals(await job(), story, { scenes, sensitive, crime: told.crime ?? false, mayDraw: told.mayDraw ?? !sensitive }, scenes.map(() => spanMs), told.photo ? { bytes: told.photo, label: 'Foto: Berita Uji', pageUrl: story.url } : null, assemble(scenes, spanMs), () => {}))
+  return (await findReelVisuals(await job(), story, { scenes, sensitive, crime: told.crime ?? false, mayDraw: told.mayDraw ?? !sensitive }, scenes.map(() => spanMs), told.photo ? [{ bytes: told.photo, label: 'Foto: Berita Uji', pageUrl: story.url, main: true, caption: '' }] : told.photos ?? [], assemble(scenes, spanMs), (_done, step) => { told.steps?.push(step) }, 'id', told.revise))
     .map(({ card, shots }) => (card ? 'kartu' : shots.map((shot) => shot.credit.replace(/^.*Foto: | \/ CC0$/g, '')).join('+')))
 }
 /** Grain all over: neither flat nor dark, as a real picture. */
 const grain = (low: number, high: number, width = 90, height = 160) => sharp(Buffer.from(Array.from({ length: width * height * 3 }, (_, at) => (Math.floor(at / 3) % 7 > 3 ? low : high))), { raw: { width, height, channels: 3 } }).png().toBuffer()
 
 beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
   thumb.bytes = await grain(60, 220)
+  vi.mocked(imageChannelsOpenIn).mockReset().mockResolvedValue(0)
+  vi.mocked(isTwin).mockReset().mockReturnValue(false)
   vi.mocked(generateImage).mockReset().mockImplementation(async () => thumb.bytes.toString('base64'))
   // One picture per keyword, numbered as the scenes are.
   vi.mocked(searchMedia).mockImplementation(async (query, kind) => (kind === 'image'
@@ -102,13 +116,6 @@ describe('findReelVisuals', () => {
     expect(crowdedCards([true, false, true, true, false])).toEqual([0, 2, 3])
     expect(await shown(6, [one(1), empty, empty, one(4), one(5), empty], true)).toEqual(['g1', 'kartu', 'kartu', 'g4', 'g5', 'kartu'])
     await expect(shown(6, [one(1), empty, empty, empty, one(5), one(6)], true)).rejects.toMatchObject({ code: 'no_pictures' })
-  })
-
-  it('stops when the image channels are down and too few pictures were found', async () => {
-    vi.mocked(generateImage).mockRejectedValue(new Error('tidak ada saluran'))
-    await expect(shown(4, Array.from({ length: 4 }, () => empty), false)).rejects.toMatchObject({ code: 'no_pictures' })
-    // Each is tried twice, and after two scenes the channels count as down.
-    expect(generateImage).toHaveBeenCalledTimes(4)
   })
 
   it('draws every scene with its own subject and view, knowing what the ones before it show', async () => {
@@ -156,7 +163,7 @@ describe('findReelVisuals', () => {
     const scenes = [scene('g1'), scene('g2', drawn), scene('g3', drawn), scene('g4', drawn)]
     const picks = [[one(1), empty, empty, empty], [one(1), one(2), one(3)]]
     answers(() => JSON.stringify({ gambar: [], adegan: picks.shift() }))
-    const found = await findReelVisuals(context, story, { scenes, sensitive: false, crime: false, mayDraw: true }, scenes.map(() => 4000), null, assemble(scenes, 4000), () => {})
+    const found = await findReelVisuals(context, story, { scenes, sensitive: false, crime: false, mayDraw: true }, scenes.map(() => 4000), [], assemble(scenes, 4000), () => {})
     expect(found.map(({ shots }) => shots[0].credit)).toEqual(['g1', 'g2', 'g3', 'g4'].map((title) => `Foto: ${title} / CC0`))
   })
 
@@ -202,7 +209,7 @@ describe('findReelVisuals', () => {
       if (String(messages[0].content).startsWith('Kamu pemeriksa terakhir')) throw new Error('sibuk')
       return answer(messages, ...rest)
     })
-    const found = await findReelVisuals(context, story, { scenes, sensitive: false, crime: false, mayDraw: true }, scenes.map(() => 4000), null, assemble(scenes, 4000), () => {})
+    const found = await findReelVisuals(context, story, { scenes, sensitive: false, crime: false, mayDraw: true }, scenes.map(() => 4000), [], assemble(scenes, 4000), () => {})
     expect(found.map(({ card }) => Boolean(card))).toEqual([false, true, false])
   })
 
@@ -227,20 +234,6 @@ describe('findReelVisuals', () => {
     expect(await shown(3, [one(1), one(2), one(3)], true)).toEqual(['g1', 'g2', 'g3'])
   })
 
-  it('asks a busy source only once per keyword after its first failure, until one gets through', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    const asked: (number | undefined)[] = []
-    vi.mocked(searchMedia).mockImplementation(async (query, _kind, _max, _signal, attempts) => {
-      asked.push(attempts)
-      if (asked.length <= 2) throw new VideoError('source_failed')
-      return [{ key: query, provider: 'commons', kind: 'image', title: query, thumbUrl: 'https://x.test/t', pageUrl: 'https://x.test/p', license: 'CC0' } as unknown as MediaHit]
-    })
-    await shown(4, [one(1), one(2), one(3), one(4)], false)
-    expect(asked.slice(0, 4)).toEqual([3, 1, 1, 3])
-    expect(warn.mock.calls.flat().join()).toMatch(/2 dari \d+ kata kunci gagal, tertahan 0 detik/)
-    warn.mockRestore()
-  })
-
   it('asks once more when the answer about the pictures cannot be read', async () => {
     vi.mocked(writerCompletion).mockResolvedValueOnce('{"gambar":[{"no":1,"isi":"sebuah "warung""}')
     expect(await shown(4, [one(1), one(2), one(3), one(4)], false)).toEqual(['g1', 'g2', 'g3', 'g4'])
@@ -249,7 +242,7 @@ describe('findReelVisuals', () => {
   it('says on every found picture of a sad story that it is not a photo of the event', async () => {
     const scenes = [scene('g1')]
     answers(() => JSON.stringify({ gambar: [], adegan: [one(1)] }))
-    const [first] = await findReelVisuals(await job(), story, { scenes, sensitive: true, crime: false, mayDraw: false }, [4000], null, assemble(scenes, 4000), () => {})
+    const [first] = await findReelVisuals(await job(), story, { scenes, sensitive: true, crime: false, mayDraw: false }, [4000], [], assemble(scenes, 4000), () => {})
     expect(first.shots[0].credit).toBe('Ilustrasi, bukan foto kejadian. Foto: g1 / CC0')
     expect(vi.mocked(writerCompletion).mock.calls.some(([[system]]) => String(system.content).includes('BERITA INI TENTANG KEJADIAN NYATA'))).toBe(true)
   })
@@ -266,5 +259,158 @@ describe('findReelVisuals', () => {
   it('leaves out a picture with a QR code that can be scanned', async () => {
     vi.mocked(hasQr).mockResolvedValueOnce(true)
     expect((await shown(3, [one(1), one(2), one(3)], false)).filter((credit) => credit === 'Ilustrasi AI')).toHaveLength(1)
+  })
+})
+
+const hitFor = (query: string) => [{ key: query, provider: 'commons', kind: 'image', title: query, thumbUrl: 'https://x.test/t', pageUrl: 'https://x.test/p', license: 'CC0' } as unknown as MediaHit]
+const MINUTE = 60_000
+
+describe('findReelVisuals with services that are busy', () => {
+  const four = [one(1), one(2), one(3), one(4)]
+  const none = [empty, empty, empty, empty]
+  beforeEach(() => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+  })
+
+  it('waits as long as a busy source asks and then finds its pictures, saying so meanwhile', async () => {
+    let asked = 0
+    vi.mocked(searchMedia).mockImplementation(async (query, kind) => {
+      if (++asked <= 2) throw new SearchBusy(20_000)
+      return kind === 'image' ? hitFor(query) : []
+    })
+    const steps: string[] = []
+    const start = Date.now()
+    expect(await shown(4, four, false, 4000, { steps })).toEqual(['g1', 'g2', 'g3', 'g4'])
+    expect(Date.now() - start).toBeGreaterThanOrEqual(40_000)
+    expect(steps).toContain('visuals_waiting')
+    // The same words are never asked twice once they were answered.
+    const words = vi.mocked(searchMedia).mock.calls.slice(2).map(([query, kind]) => `${kind} ${query}`)
+    expect(new Set(words).size).toBe(words.length)
+  })
+
+  it('comes back to a source that was silent for the whole first round', async () => {
+    const start = Date.now()
+    vi.mocked(searchMedia).mockImplementation(async (query, kind) => {
+      if (Date.now() - start < 3 * MINUTE) throw new SearchBusy(0)
+      return kind === 'image' ? hitFor(query) : []
+    })
+    vi.mocked(generateImage).mockRejectedValue(new Error('tidak ada saluran'))
+    expect(await shown(4, four, false)).toEqual(['g1', 'g2', 'g3', 'g4'])
+  })
+
+  it('keeps drawing after two failures', async () => {
+    vi.mocked(generateImage).mockRejectedValueOnce(new Error('sibuk')).mockRejectedValueOnce(new Error('sibuk'))
+    expect(await shown(4, none, false)).toEqual([AI, AI, AI, AI])
+    expect(generateImage).toHaveBeenCalledTimes(6)
+  })
+
+  it('waits for the quota of the image channels when that comes back in time', async () => {
+    const start = Date.now()
+    vi.mocked(imageChannelsOpenIn).mockImplementation(async () => Math.max(0, start + 4 * MINUTE - Date.now()))
+    vi.mocked(generateImage).mockImplementation(async () => {
+      if (Date.now() - start < 4 * MINUTE) throw new Error('kuota habis')
+      return thumb.bytes.toString('base64')
+    })
+    expect(await shown(4, none, false)).toEqual([AI, AI, AI, AI])
+    // Asked once, then left alone until the time it named.
+    expect(generateImage).toHaveBeenCalledTimes(5)
+  })
+
+  it('does without AI images, and doesn\'t wait, when their quota is spent for days', async () => {
+    vi.mocked(imageChannelsOpenIn).mockResolvedValue(48 * 60 * MINUTE)
+    vi.mocked(generateImage).mockRejectedValue(new Error('kuota habis'))
+    const start = Date.now()
+    expect(await shown(4, [one(1), one(2), one(3), empty], false)).toEqual(['g1', 'g2', 'g3', 'kartu'])
+    expect(Date.now() - start).toBeLessThan(MINUTE)
+  })
+
+  it('blames the services when every one of them is down, within the twelve minutes', async () => {
+    vi.mocked(searchMedia).mockImplementation(async () => { throw new SearchBusy(0) })
+    vi.mocked(generateImage).mockRejectedValue(new Error('tidak ada saluran'))
+    const start = Date.now()
+    await expect(shown(4, four, false)).rejects.toMatchObject({ code: 'pictures_busy' })
+    expect(Date.now() - start).toBeLessThanOrEqual(12 * MINUTE)
+    expect(Date.now() - start).toBeGreaterThan(3 * MINUTE)
+  })
+
+  it('blames the services too when nobody could look at the pictures', async () => {
+    vi.mocked(writerCompletion).mockReset().mockRejectedValue(new Error('sibuk'))
+    const context = await job()
+    const scenes = ['g1', 'g2', 'g3', 'g4'].map((query) => scene(query))
+    const start = Date.now()
+    await expect(findReelVisuals(context, story, { scenes, sensitive: true, crime: false, mayDraw: false }, scenes.map(() => 4000), [], assemble(scenes, 4000), () => {}))
+      .rejects.toMatchObject({ code: 'pictures_busy' })
+    expect(Date.now() - start).toBeLessThanOrEqual(12 * MINUTE)
+  })
+
+  it('blames the story only when everybody answered', async () => {
+    await expect(shown(4, none, true)).rejects.toMatchObject({ code: 'no_pictures' })
+  })
+})
+
+describe('findReelVisuals with the pictures there are', () => {
+  it('uses the photos in the article too, each in one scene', async () => {
+    const photo = (main: boolean, caption: string): NewsPhoto => ({ bytes: thumb.bytes, label: `Foto: ${caption}`, pageUrl: story.url, main, caption })
+    vi.mocked(searchMedia).mockResolvedValue([])
+    expect(await shown(4, [one(1), one(2), one(3), empty], false, 4000, { photos: [photo(true, 'Utama'), photo(false, 'Dalam satu'), photo(false, 'Dalam dua')] })).toEqual(['Utama', 'Dalam satu', 'Dalam dua', AI].map((name) => (name === AI ? AI : `Foto: ${name}`).replace(/^Foto: /, '')))
+  })
+
+  it('never shows the same photo twice, not even from another address', async () => {
+    // Picture 4 is the photo of scene 1 once more.
+    const ids: string[] = []
+    vi.mocked(isTwin).mockImplementation((mine, other) => {
+      for (const path of [other, mine] as unknown as string[]) if (!ids.includes(path)) ids.push(path)
+      return ids.indexOf(mine as unknown as string) === 3 && ids.indexOf(other as unknown as string) === 0
+    })
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const result = await shown(4, [one(1), one(2), one(3), one(4)], false)
+    expect(result.filter((one) => one === AI)).toHaveLength(1)
+    expect(result.filter((one) => one !== AI)).toHaveLength(3)
+  })
+
+  it('writes the empty scenes again once, around what the unused pictures show, and only them', async () => {
+    const scenes = ['g1', 'g2', 'g3', 'g4', 'g5', 'g6'].map((query) => scene(query))
+    let current = scenes
+    const gambar = Array.from({ length: 6 }, (_, index) => ({ no: index + 1, isi: `isi ${index + 1}` }))
+    const first = JSON.stringify({ gambar, adegan: [one(1), one(2), empty, empty, empty, empty] })
+    // Of the four pictures left over the first fits the new scene.
+    const after = JSON.stringify({ gambar: [], adegan: [one(1)] })
+    let looked = 0
+    answers(() => (looked++ ? after : first))
+    const revise = vi.fn<Revise>(async () => {
+      current = [scenes[0], scenes[1], scene('baru'), scenes[5]]
+      return { scenes: current, spansMs: current.map(() => 4000), from: [0, 1, null, 5] }
+    })
+    const found = await findReelVisuals(await job(), story, { scenes, sensitive: true, crime: false, mayDraw: false }, scenes.map(() => 4000), [], (visuals) => assemble(current, 4000)(visuals), () => {}, 'id', revise)
+    expect(found.map(({ card, shots }) => (card ? 'kartu' : shots[0].credit.replace(/^.*Foto: | \/ CC0$/g, '')))).toEqual(['g1', 'g2', 'g3', 'kartu'])
+    expect(revise).toHaveBeenCalledTimes(1)
+    expect(revise.mock.calls[0]).toEqual([[2, 3, 4, 5], ['isi 3 / g3', 'isi 4 / g4', 'isi 5 / g5', 'isi 6 / g6']])
+  })
+
+  it('leaves the script alone when the cards fit, and ends when the writer has nothing better', async () => {
+    const revise = vi.fn<Revise>(async () => null)
+    expect(await shown(4, [one(1), empty, one(3), empty], true, 4000, { revise })).toEqual(['g1', 'kartu', 'g3', 'kartu'])
+    expect(revise).not.toHaveBeenCalled()
+    await expect(shown(4, [one(1), empty, empty, empty], true, 4000, { revise })).rejects.toMatchObject({ code: 'no_pictures' })
+    expect(revise).toHaveBeenCalledTimes(1)
+  })
+
+  it('never draws the real work a sentence is about', async () => {
+    const mural = { ...empty, khusus: { nama: ['mural Kampung Warna'], jenis: 'karya' } }
+    expect(await shown(4, [one(1), mural, one(3), empty], false)).toEqual(['g1', 'kartu', 'g3', AI])
+  })
+})
+
+describe('tolerable', () => {
+  const kinds = (...list: string[]) => list.map((kind) => (kind ? { kind: kind as 'angka' } : null))
+  it('takes half the scenes as cards, or up to 60 per cent behind an opening picture and never two alike in a row', () => {
+    expect(tolerable(kinds('', 'angka', '', 'angka'))).toBe(true)
+    expect(tolerable(kinds('', 'angka', 'kalimat', '', 'angka'))).toBe(true)
+    expect(tolerable(kinds('angka', 'kalimat', '', 'angka', ''))).toBe(false)
+    expect(tolerable(kinds('', 'angka', 'angka', '', 'nama'))).toBe(false)
+    expect(tolerable(kinds('', 'angka', 'kalimat', 'nama', '', ''))).toBe(false)
+    expect(tolerable(kinds('', 'angka', 'nama', '', 'angka', 'nama', ''))).toBe(true)
+    expect(tolerable(kinds('', 'angka', 'nama', '', 'angka', 'nama'))).toBe(false)
   })
 })
