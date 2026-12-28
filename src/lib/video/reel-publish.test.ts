@@ -4,9 +4,7 @@ import { getPostVideoPath } from './reel-post'
 import { isReelHeld, mayPublishReels } from './reel-publish'
 
 const emails: Record<string, string> = { admin: 'admin@uji.test', uji: 'kopi@uji.test', biasa: 'lain@uji.test' }
-vi.mock('next/navigation', () => ({ notFound: vi.fn() }))
 vi.mock('../app-settings', () => ({ getAppSettings: vi.fn() }))
-vi.mock('../auth', () => ({ isAdmin: (user: { email: string }) => user.email === 'admin@uji.test' }))
 vi.mock('../supabase', () => ({ db: () => ({ auth: { admin: { getUserById: async (id: string) => ({ data: { user: { email: emails[id] } }, error: null }) } } }) }))
 vi.mock('./reel-post', () => ({ getPostVideoPath: vi.fn() }))
 afterEach(() => vi.unstubAllEnvs())
@@ -15,6 +13,7 @@ const set = (reelPublish: AppSettings['reelPublish']) => vi.mocked(getAppSetting
 const who = () => Promise.all(Object.keys(emails).map(mayPublishReels))
 
 it('opens Instagram to the ones the switch names, whoever may use the editor', async () => {
+  vi.stubEnv('ADMIN_EMAILS', 'admin@uji.test')
   vi.stubEnv('VIDEO_TEST_EMAILS', 'kopi@uji.test')
   set('test')
   expect(await who()).toEqual([true, true, false])
