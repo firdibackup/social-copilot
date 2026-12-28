@@ -20,6 +20,29 @@ export function standsFor(named: Named | null, evidence: string, onScreen: strin
   return named.kind === 'jenis' || saysName(onScreen, named) ? 'no' : 'general'
 }
 
+const KEYS = 'di|ke|in|at|near|kabupaten|kota|kecamatan|desa|kelurahan|provinsi|pabrik|pelabuhan|pantai|pasar|stasiun|bandara|kawasan|wilayah'
+const RUN = String.raw`\p{Lu}\p{Ll}[\p{L}'-]*(?:[ ]\p{Lu}\p{Ll}[\p{L}'-]*){0,4}`
+const PLACES = new RegExp(String.raw`(?<!\p{L})(?:${KEYS.replace(/(?<=^|\|)(\w)/g, (first) => `[${first}${first.toUpperCase()}]`)}) (${RUN}(?:, ${RUN})*)`, 'gu')
+/** "Jawa Tengah" is one name; "Pabrik Teh Hitam Kaligua" is told apart by its last word. */
+const HALF = /^(?:tengah|barat|timur|utara|selatan|tenggara|pusat|baru|raya|besar|kidul|city|island|street)$/i
+const NOWHERE = /^(?:indonesia|utama|januari|februari|maret|april|mei|juni|juli|agustus|september|oktober|november|desember|senin|selasa|rabu|kamis|jumat|sabtu|minggu)$/i
+
+/** The places the news happens in, by the word that tells them apart: "Kaligua", "Brebes", "Jawa Tengah". */
+export function placesIn(news: string): string[] {
+  const names = [...news.matchAll(PLACES)].flatMap(([, run]) => run.split(', ')).map((run) => {
+    const words = run.split(' ')
+    return words.slice(HALF.test(words.at(-1)!) ? -2 : -1).join(' ')
+  })
+  return [...new Set(names)].filter((name) => name.length > 3 && !NOWHERE.test(name) && !HALF.test(name) && !news.includes(` ${name.toLowerCase()}`))
+}
+
+/** Whether words on the screen name a place that nothing says this picture was taken in. */
+export function namesElsewhere(onScreen: string, evidence: string, places: readonly string[]): boolean {
+  const at = (name: string) => plain(onScreen).indexOf(plain(name))
+  const [first] = places.filter((name) => at(name) >= 0).sort((a, b) => at(a) - at(b))
+  return first !== undefined && !saysName(evidence, { names: [first] })
+}
+
 export function readNamed(value: unknown): Named | null {
   const row = (value && typeof value === 'object' ? value : {}) as { nama?: unknown; jenis?: unknown }
   const names = (Array.isArray(row.nama) ? row.nama : [row.nama]).map((name) => String(name ?? '').trim()).filter((name) => name.length > 2).slice(0, 6)

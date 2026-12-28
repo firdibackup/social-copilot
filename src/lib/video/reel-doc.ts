@@ -18,6 +18,8 @@ export interface ReelVisual {
   close?: { x: number; y: number }
   credit: string
   sourceUrl: string
+  /** Taken somewhere else than the place the scene's title names: the title stays off, or it would name this place. */
+  untitled?: boolean
 }
 /** What one scene shows: pictures, or a designed card when none fits. */
 export interface SceneVisuals { card: ReelCard | null; shots: ReelVisual[] }
@@ -117,7 +119,7 @@ export function buildReelDoc(parts: readonly ReelPart[], options: {
     const span = spans[index]
     const { card } = part.visuals
     const isLast = index === parts.length - 1
-    const title = isLast && options.source && /^(sumber|source)\b/i.test(scene.onScreen) ? '' : scene.onScreen
+    const title = isLast && options.source && /^(sumber|source)\b/i.test(scene.onScreen) || part.visuals.shots.some(({ untitled }) => untitled) ? '' : scene.onScreen
     // A transition runs into the start of the next scene, so the clip before it lasts that much longer. A scene that
     // comes in with a plain cut takes nothing, or every picture after it would fall behind its voice.
     const over = index < parts.length - 1 && parts[index + 1].scene.transition !== 'none' ? TRANSITION_MS : 0

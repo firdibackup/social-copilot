@@ -256,6 +256,21 @@ describe('findReelVisuals', () => {
     expect(looks.at(-1)![0][0].content).toContain('Berita ini kejadian sensitif')
   })
 
+  it('takes the photo from the place of the news before one of another place, and never titles that one with the name', async () => {
+    const titled = async (titles: string[], gambar: unknown[]) => {
+      vi.mocked(searchMedia).mockImplementation(async (query, kind) => (kind === 'image' ? titles.map((title) => ({ key: title, provider: 'commons', kind: 'image', title, thumbUrl: 'https://x.test/t', pageUrl: 'https://x.test/p', license: 'CC0' }) as unknown as MediaHit) : []))
+      const scenes = [scene('kebun teh', { onScreen: 'Kebun Teh Kaligua' })]
+      let seen: SceneVisuals[] = []
+      const made = assemble(scenes, 4000)
+      answers(() => JSON.stringify({ gambar: [], adegan: [{ benda: [], gambar }] }))
+      const [first] = await findReelVisuals(await job(), { ...story, article: 'Kebakaran melanda pabrik di Kaligua, Brebes.' }, { scenes, sensitive: true, crime: false, mayDraw: false }, [4000], [], (visuals) => { seen = visuals; return made(visuals) }, () => {})
+      return [first.shots[0].credit.replace(/^.*Foto: | \/ CC0$/g, ''), made(seen).texts.some(({ text }) => text === 'Kebun Teh Kaligua')]
+    }
+    // The one from Kaligua comes to the front of the sheet, and wins from one that fits as well.
+    expect(await titled(['Teh Ciwidey', 'Teh Malang', 'Kebun Teh Kaligua Brebes'], [{ no: 2, cocok: 8 }, { no: 1, cocok: 8 }])).toEqual(['Kebun Teh Kaligua Brebes', true])
+    expect(await titled(['Teh Ciwidey'], [{ no: 1, cocok: 8 }])).toEqual(['Teh Ciwidey', false])
+  })
+
   it('shows no recognisable shop or person with a crime, save in the story\'s own photo, and may draw instead', async () => {
     const gambar = [{ no: 1, dikenali: true }, { no: 2, dikenali: true }, { no: 3, dikenali: false }]
     const adegan = [one(1), one(2), one(3), empty]

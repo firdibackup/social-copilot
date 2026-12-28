@@ -26,6 +26,7 @@ import { reviewFaults, type Drawings } from './reel-drawings'
 import { reelFrames } from './reel-frames'
 import { judgePictures, noPicks, planDrawings, reviewFrames, SHEET, type Asking, type ReelPick, type Shown, type Told } from './reel-judge'
 import { videoLabels } from './reel-labels'
+import { namesElsewhere, placesIn, saysName } from './reel-named'
 import { drawingPrompt, FIT_MIN, type Drawing, type ReviewShot } from './reel-prompt'
 import { PictureSearch, uprightPart, type Found, type Point } from './reel-search'
 import { clipSpans } from './timeline'
@@ -155,7 +156,8 @@ export async function findReelVisuals(
   }
   const open = () => scenes.flatMap((_, scene) => (wish[scene] ? [] : [scene]))
 
-  const search = new PictureSearch(signal, sources, !mayDraw)
+  const places = placesIn(`${story.summary} ${story.article}`)
+  const search = new PictureSearch(signal, sources, !mayDraw, places)
   const candidate = ({ hit, thumb, focus }: Found): Candidate => ({ title: hit.title, about: hit.about, kind: hit.kind, news: false, hit, thumb, focus })
   const shown: Candidate[] = [
     ...photos.map((photo): Candidate => ({ title: photo.main ? story.title : photo.caption || 'foto di dalam artikel', about: photo.caption, kind: 'image', news: true, hit: null, thumb: photo.bytes, photo })),
@@ -243,7 +245,11 @@ export async function findReelVisuals(
     }
     return false
   }
+  const evidence = (index: number) => `${shown[index].title} ${shown[index].about ?? ''}`
+  /** What fits the scene, the best first; of two that fit as well, the one from the place of the news. */
   const options = (scene: number) => picks.scenes[scene].filter(({ general }) => !(scenes[scene].product && general))
+    .map((pick) => ({ pick, near: shown[pick.index].hit && saysName(evidence(pick.index), { names: places }) ? 1 : 0 }))
+    .sort((a, b) => b.pick.fit - a.pick.fit || b.near - a.near).map(({ pick }) => pick)
   /** Shows the best of these in the scene; false when none can be fetched or is long enough. */
   const place = async (scene: number, from: readonly ReelPick[], ms: number): Promise<boolean> => {
     for (const { index, general } of from) {
@@ -254,7 +260,8 @@ export async function findReelVisuals(
         console.warn(`[video] adegan ${scene + 1}: gambar ${index + 1} kembar dengan yang sudah dipakai, dilewati`)
         continue
       }
-      visuals[scene].push(general && !sensitive && shown[index].hit ? { ...visual, credit: `${labels.illustration} ${visual.credit}` } : visual)
+      const untitled = sensitive && shown[index].hit !== null && namesElsewhere(scenes[scene].onScreen, evidence(index), places)
+      visuals[scene].push({ ...visual, ...(untitled ? { untitled } : {}), ...(general && !sensitive && shown[index].hit ? { credit: `${labels.illustration} ${visual.credit}` } : {}) })
       return true
     }
     return false
@@ -473,7 +480,7 @@ export async function findReelVisuals(
       return Math.round(clip.startMs + 0.6 * (clip.endMs - clip.startMs))
     })
     const frames = shots.length ? await reelFrames(doc, new Map([...looks].map(([id, { path }]) => [id, path])), moments) : []
-    const reviews = (shots.length ? await reviewFrames(asking, story, scenes, shots, frames, sensitive) : [])
+    const reviews = (shots.length ? await reviewFrames(asking, story, scenes.map((scene, index) => (visuals[index].some(({ untitled }) => untitled) ? { ...scene, onScreen: '' } : scene)), shots, frames, sensitive) : [])
       .map((review, index) => review && (review.fit === FIT_MIN - 1 && passed.has(shots[index].assetId) ? { ...review, fit: FIT_MIN } : review))
     await context.check()
     const nobody = reviews.every((review) => !review)

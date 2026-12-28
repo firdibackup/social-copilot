@@ -7,6 +7,7 @@ import { searchMedia, SearchBusy } from './media-search'
 import type { MediaHit, ReelScene } from './options'
 import { Patience } from './patience'
 import { isNight, pictureFlaw } from './picture-flaw'
+import { saysName } from './reel-named'
 
 export interface Point { x: number; y: number }
 /** A picture found for the reel, `thumb` cropped the way the reel shows it, around `focus`. */
@@ -62,7 +63,12 @@ export class PictureSearch {
   private readonly lost = new Map<string, MediaHit>()
   /** Before this no question goes out: the source asked for it, or refused too often. */
   private quietUntil = 0
-  constructor(private readonly signal: AbortSignal, private readonly patience: Patience, private readonly calm: boolean) {}
+  constructor(private readonly signal: AbortSignal, private readonly patience: Patience, private readonly calm: boolean, private readonly places: readonly string[] = []) {}
+
+  /** A photo from the very place of the news. What a search for the bare name of the place brings can be anything there. */
+  private isNear(hit: MediaHit, query: string): boolean {
+    return !this.places.some((place) => place.toLowerCase() === query.toLowerCase()) && saysName(`${hit.title} ${hit.about ?? ''}`, { names: [...this.places] })
+  }
 
   /** Whether something was never answered: "no picture" may then only mean "nobody answered". */
   get stuck(): boolean { return this.waiting.size > 0 || this.lost.size > 0 }
@@ -127,7 +133,12 @@ export class PictureSearch {
     }
     if (this.waiting.size) console.warn(`[video] pencarian gambar: ${this.waiting.size} kata kunci belum terjawab setelah ${Math.round((Date.now() - from) / 1000)} detik`)
     // The scenes take turns, and a keyword two scenes share gives the second one its next results.
-    const queues = lists.map((found) => Array.from({ length: HITS }, (_, rank) => found.flatMap((list) => list[rank] ?? [])).flat())
+    // Every other one is from the place of the news, for as long as there are any.
+    const queues = lists.map((found, scene) => {
+      const queue = Array.from({ length: HITS }, (_, rank) => found.flatMap((list) => list[rank] ?? [])).flat()
+      const near = queries[scene].flatMap((query, turn) => (found[2 * turn] ?? []).filter((hit) => this.isNear(hit, query)))
+      return queue.flatMap((hit, at) => (near[at] ? [near[at], hit] : [hit]))
+    })
     const wanted = new Map<string, MediaHit>()
     while (wanted.size < room && queues.some((queue) => queue.length)) {
       for (const queue of queues) {

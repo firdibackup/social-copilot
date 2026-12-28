@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { forgedIn } from './reel-drawings'
-import { readNamed, saysName, standsFor } from './reel-named'
+import { namesElsewhere, placesIn, readNamed, saysName, standsFor } from './reel-named'
 
 describe('named things', () => {
   it('finds a name as whole words, whatever its accents and capitals', () => {
@@ -25,5 +25,18 @@ describe('named things', () => {
     expect(forgedIn({ subject: 'colourful mural', picture: 'On a village wall.' })).toEqual(['mural'])
     expect(forgedIn({ subject: 'stadium', picture: 'Gelora Bung Karno at dusk.' }, { names: ['Gelora Bung Karno'], kind: 'tempat' })).toEqual(['Gelora Bung Karno'])
     expect(forgedIn({ subject: 'tenggiri fillet', picture: 'On ice.' }, { names: ['tenggiri'], kind: 'jenis' })).toEqual([])
+  })
+})
+
+describe('placesIn', () => {
+  it('reads the places the news happens in', () => {
+    expect(placesIn('Kebakaran di Pabrik Teh Hitam Kaligua, Brebes, Jawa Tengah. Pada Senin di Indonesia, warga di Pasar minum teh. Harga di pasar naik.'))
+      .toEqual(['Kaligua', 'Brebes', 'Jawa Tengah'])
+  })
+  it('knows a title that would name a photo of somewhere else', () => {
+    const places = ['Kaligua', 'Brebes']
+    expect(namesElsewhere('Pabrik Teh Kaligua', 'Perkebunan Teh Cibuni, Ciwidey', places)).toBe(true)
+    expect(namesElsewhere('Pabrik Teh Kaligua', 'Kebun Teh Kaligua Brebes', places)).toBe(false)
+    expect(namesElsewhere('Api cepat membesar', 'Perkebunan Teh Cibuni', places)).toBe(false)
   })
 })
