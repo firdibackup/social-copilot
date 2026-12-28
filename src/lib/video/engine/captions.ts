@@ -39,18 +39,19 @@ const OPENERS = new Set(('di ke dari dan atau tapi namun ini itu kini jadi kalau
 const CAPITAL = /^[“"'(]*\p{Lu}/u
 const PAUSED = /[.!?…,;:)"”'\]]$/
 const AMOUNT = /^(?:Rp)?\d[\d.,–-]*$/
-const UNIT = /^(?:wh|mah|kg|gram|km|cm|persen|ribu|juta|miliar|triliun|watt|volt|liter|ml|gb|tb)(?![\p{L}])/iu
+/** A match's score and the side after it: "Arsenal 1-1 Crystal Palace". */
+const SCORE = /^\d-\d \p{Lu}/u
 
 /**
- * Marks the words a subtitle must not part: the words of a name (capitals in a row), an amount and its unit, and the
- * last two words of a sentence, so none stands alone.
+ * Marks the words a subtitle must not part: the words of a name (capitals in a row), an amount and what it counts, and
+ * the last two words of a sentence, so none stands alone.
  */
 export function glueWords(words: readonly CaptionWord[]): CaptionWord[] {
   return words.map((word, i) => {
     const next = words[i + 1]
     if (!next || PAUSED.test(word.text)) return word
     const named = CAPITAL.test(word.text) && CAPITAL.test(next.text) && !OPENERS.has(word.text.toLowerCase())
-    const amount = (AMOUNT.test(word.text) && UNIT.test(next.text)) || (word.text === 'Rp' && /^\d/.test(next.text))
+    const amount = (AMOUNT.test(word.text) && /^\p{L}/u.test(next.text) && !OPENERS.has(next.text.toLowerCase()) && !SCORE.test(`${word.text} ${next.text}`)) || (word.text === 'Rp' && /^\d/.test(next.text))
     return named || amount || SENTENCE_END.test(next.text) ? { ...word, glue: true as const } : word
   })
 }

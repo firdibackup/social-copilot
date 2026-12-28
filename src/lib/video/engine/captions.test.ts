@@ -61,6 +61,8 @@ describe('what subtitles keep together', () => {
   it('never parts a name, or an amount from its unit', () => {
     expect(pages('aturan baru dari Lion Air berlaku', 4)).toEqual(['aturan baru dari', 'Lion Air berlaku'])
     expect(pages('batas dayanya hanya 100 watt saja ya', 4)).toContainEqual(expect.stringContaining('100 watt'))
+    expect(pages('kata tim itu ada 64 jiwa terdampak', 4)).toEqual(['kata tim itu ada', '64 jiwa terdampak'])
+    expect(pages('ini berlaku sejak 23 sampai 29 Desember', 4)).toEqual(['ini berlaku sejak 23', 'sampai 29 Desember'])
   })
 
   it('gives a name longer than a page one of its own', () => {
