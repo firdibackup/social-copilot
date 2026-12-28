@@ -15,7 +15,7 @@ import { buildReelMessages, REEL_LIMITS, reelFixMessage, reelReviseMessage, reel
 import { changeCard, changesIn, claimedAmounts, exactOnCard, halfChanges, hiddenChanges, knownOwner, namesOwner, noChangeOnCard, ownedCard, parseCard, partsOf, sentencesOf, strangeOnCard, unsaidOnCard } from './reel-card-check'
 import { lastJson } from './reel-drawings'
 import type { ReelCard } from './reel-cards'
-import { misread, repairSpoken, shownOf, spokenOf } from './spoken'
+import { brokenMark, misread, repairSpoken, shownOf, spokenOf } from './spoken'
 
 export interface ReelScript {
   scenes: ReelScene[]; caption: string; sensitive: boolean
@@ -61,6 +61,8 @@ const CLOSING = {
 }
 
 const flat = (value: unknown, max: number) => typeof value === 'string' ? clip(value.replace(/\s+/g, ' ').trim(), max) : ''
+/** Text on the screen, or that can end up there: a {shown|spoken} marker the model wrote where it doesn't belong is only its shown half. */
+const shownText = (value: unknown, max: number) => typeof value === 'string' ? flat(shownOf(value), max) : ''
 const wordsIn = (text: string) => text.split(/\s+/).filter(Boolean).length
 const pick = <T extends string>(value: unknown, allowed: readonly T[], otherwise: T): T => allowed.find((one) => one === value) ?? otherwise
 
@@ -99,10 +101,10 @@ export function parseReelAnswer(content: string, story: BoostStory, language: Co
     const wanted: ReelPicture = pick(visual.jenis, REEL_PICTURES, 'commons_foto')
     const motion = pick(row.gerak, MOTIONS, 'zoomIn')
     return say ? [{
-      id: randomUUID(), voice: shownOf(say), say, onScreen: flat(row.teks_layar, 60),
-      queries: [...new Set(queries.map((query) => flat(query, 60)).filter(Boolean))].slice(0, 3), scene: flat(visual.adegan_ai, 400),
-      product: flat(visual.produk, 60) || undefined, card: parseCard(row.kartu) ?? undefined,
-      owner: knownOwner(flat(row.pemilik_angka, 50), story),
+      id: randomUUID(), voice: shownOf(say), say, onScreen: shownText(row.teks_layar, 60),
+      queries: [...new Set(queries.map((query) => shownText(query, 60)).filter(Boolean))].slice(0, 3), scene: shownText(visual.adegan_ai, 400),
+      product: shownText(visual.produk, 60) || undefined, card: parseCard(row.kartu) ?? undefined,
+      owner: knownOwner(shownText(row.pemilik_angka, 50), story),
       picture: !mayDraw && wanted === 'gambar_ai' ? 'commons_foto' : wanted,
       motion: sensitive && motion !== 'zoomOut' && motion !== 'none' ? 'zoomIn' : motion, transition: transitionOf(row.transisi, scene),
     }] : []
@@ -110,7 +112,7 @@ export function parseReelAnswer(content: string, story: BoostStory, language: Co
   if (!answer || !scenes.length) throw new AiOutputError(snippetOf(content))
   scenes[0] = { ...scenes[0], onScreen: calmHook(scenes[0].onScreen) }
   const source = reelSourceLine(story, language)
-  let caption = typeof answer.caption === 'string' ? answer.caption.replace(/\r\n/g, '\n').trim() : ''
+  let caption = typeof answer.caption === 'string' ? shownOf(answer.caption).replace(/\r\n/g, '\n').trim() : ''
   if (!caption.includes(story.url)) caption = `${clip(caption, TEMPLATE_CAPTION_MAX - source.length - 2)}\n\n${source}`.trim()
   return { scenes, caption: clip(caption, TEMPLATE_CAPTION_MAX), sensitive, grief, crime, mayDraw }
 }
@@ -212,6 +214,7 @@ export function reelIssues(script: ReelScript, story: BoostStory, language: Cont
         ...(wordsIn(scene.onScreen) > REEL_LIMITS.screenWords || scene.onScreen.length > REEL_LIMITS.screen ? [`Adegan ${index + 1}: teks_layar terlalu panjang, paling banyak ${REEL_LIMITS.screenWords} kata dan ${REEL_LIMITS.screen} huruf.`] : []),
         ...(twins[index] ? [`Adegan ${index + 1}: teks_layar "${scene.onScreen}" sudah dipakai adegan sebelumnya. Tulis hal lain dari kalimat adegan itu, atau kosongkan.`] : []),
         ...(language !== 'en' && /\d/.test(spoken[index]) ? [`Adegan ${index + 1}: ada angka yang belum ditulis {tampil|ucap}.`] : []),
+        ...(brokenMark(scene.say) ? [`Adegan ${index + 1}: penanda {tampil|ucap} tidak lengkap. Tulis kedua bagiannya dan tutup kurungnya.`] : []),
         ...(wrong.length ? [`Adegan ${index + 1}: bacaan ini tidak sama dengan angkanya: ${wrong.join(', ')}.`] : []),
         ...(/["“”]/.test(scene.voice) ? [`Adegan ${index + 1}: tanpa tanda kutip di suara.`] : []),
       ]

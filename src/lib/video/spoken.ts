@@ -7,7 +7,12 @@ const MARK = /\{([^{}|]+)\|([^{}|]+)\}/g
 const UNITS = ['nol', 'satu', 'dua', 'tiga', 'empat', 'lima', 'enam', 'tujuh', 'delapan', 'sembilan', 'sepuluh', 'sebelas']
 const SCALES: [number, string][] = [[1e12, 'triliun'], [1e9, 'miliar'], [1e6, 'juta'], [1000, 'ribu']]
 
-export const shownOf = (line: string) => line.replace(MARK, '$1')
+/** A marker the model broke (not closed, not opened, half empty) down to its shown half: no brace or bar ever reaches the viewer. */
+const withoutBroken = (line: string) => line.replace(/\{([^{}|]*)\|[^{}.!?\n]*\}?/g, '$1').replace(/\|[^{}|.!?\n]*\}/g, '').replace(/[{}|]/g, '')
+
+export const shownOf = (line: string) => withoutBroken(line.replace(MARK, '$1'))
+/** Whether a brace or bar stands outside a whole marker. */
+export const brokenMark = (line: string) => /[{}|]/.test(line.replace(MARK, ''))
 export const spokenOf = (line: string) => line.replace(MARK, '$2')
 
 /** 2836 → "dua ribu delapan ratus tiga puluh enam". */
@@ -49,5 +54,5 @@ export const misread = (line: string): string[] => [...line.matchAll(MARK)].filt
 export function repairSpoken(line: string): string {
   const marks: string[] = []
   const kept = line.replace(MARK, (mark, shown: string, spoken: string) => readsRight(shown, spoken) ? `\u0000${marks.push(mark) - 1}\u0000` : shown)
-  return kept.replace(/\{([^{}|]*)\|[^{}]*\}?/g, '$1').replace(/[{}|]/g, '').replace(/\u0000(\d+)\u0000/g, (_, index: string) => marks[Number(index)])
+  return withoutBroken(kept).replace(/\u0000(\d+)\u0000/g, (_, index: string) => marks[Number(index)])
 }

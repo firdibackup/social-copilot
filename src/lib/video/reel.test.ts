@@ -52,6 +52,30 @@ describe('reel script', () => {
     expect(() => parseReelAnswer('maaf, tidak bisa', story, 'id')).toThrow()
   })
 
+  it('never shows a {shown|spoken} marker in a title or the caption', () => {
+    const marked = JSON.parse(answer())
+    marked.caption = 'Naik {12,5 persen|dua belas koma lima persen}.'
+    marked.adegan[1].teks_layar = 'Harga kopi per karung {2026|dua ribu dua puluh enam}'
+    const script = parseReelAnswer(JSON.stringify(marked), story, 'id')
+    expect(script.scenes[1].onScreen).toBe('Harga kopi per karung 2026')
+    expect(script.caption).toMatch(/^Naik 12,5 persen\./)
+  })
+
+  it('lets no marker through anywhere a viewer reads, also a broken one', () => {
+    const marked = JSON.parse(answer())
+    marked.caption = 'Naik {12,5 persen|dua belas.'
+    marked.adegan = marked.adegan.map((one: { visual: object }) => ({
+      ...one, teks_layar: 'Karung {2026|dua ribu', pemilik_angka: '{BPS|be pe es}', kartu: { jenis: 'angka', angka: '{12,5%|dua belas}', satuan: '', label: 'Naik {2026|dua ribu' },
+      visual: { ...one.visual, produk: '{CT125|ce te}', kata_kunci: ['{kopi|kopi}'], adegan_ai: 'A {sack|x' },
+    }))
+    const script = parseReelAnswer(JSON.stringify(marked), story, 'id')
+    const texts: string[] = []
+    // `say` alone keeps its markers: the voice reads the other half of them.
+    JSON.stringify(script, (key, value: unknown) => { if (typeof value === 'string' && key !== 'say') texts.push(value); return value })
+    expect(texts.filter((text) => /[{|}]/.test(text))).toEqual([])
+    expect(script.scenes[1]).toMatchObject({ onScreen: 'Karung 2026', product: 'CT125' })
+  })
+
   it('keeps a sad story quiet and free of made-up pictures, whatever the model says', () => {
     const script = parseReelAnswer(answer(), { ...story, title: 'Banjir merendam kebun kopi' }, 'id')
     expect(script.sensitive).toBe(true)

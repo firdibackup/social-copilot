@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { misread, readNumbers, repairSpoken, shownOf, spokenOf } from './spoken'
+import { brokenMark, misread, readNumbers, repairSpoken, shownOf, spokenOf } from './spoken'
 
 describe('spoken numbers', () => {
   it('reads Indonesian numbers the way they are said', () => {
@@ -21,5 +21,18 @@ describe('spoken numbers', () => {
     expect(repairSpoken('Naik {15 persen|lima puluh persen} dan {9-2|sembilan dua}')).toBe('Naik 15 persen dan {9-2|sembilan dua}')
     expect(repairSpoken('Naik {15 persen|lima belas')).toBe('Naik 15 persen')
     expect(repairSpoken('Biasa } saja {')).toBe('Biasa  saja ')
+  })
+
+  it('shows no brace or bar of a marker the model broke', () => {
+    for (const [line, shown] of [
+      ['Harga CT125 {2027|dua ribu dua puluh tujuh}', 'Harga CT125 2027'],
+      ['Harga CT125 {2027|dua ribu dua puluh tujuh', 'Harga CT125 2027'],
+      ['Harga CT125 2027|dua ribu dua puluh tujuh}', 'Harga CT125 2027'],
+      ['Harga {|kosong} CT125', 'Harga  CT125'],
+      ['Harga {CT125}', 'Harga CT125'],
+      ['Satu | dua', 'Satu  dua'],
+    ]) expect(shownOf(line), line).toBe(shown)
+    expect(brokenMark('Naik {15 persen|lima belas persen}')).toBe(false)
+    expect(brokenMark('Naik {15 persen|lima belas')).toBe(true)
   })
 })
