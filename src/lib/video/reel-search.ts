@@ -82,8 +82,13 @@ export class PictureSearch {
     return thing ? [`${thing} ${place}`, ...queries] : queries
   }
 
-  /** Whether something was never answered: "no picture" may then only mean "nobody answered". */
-  get stuck(): boolean { return this.waiting.size > 0 || this.lost.size > 0 }
+  /**
+   * Whether something these scenes ask for was never answered: "no picture" may then only mean "nobody answered". What
+   * other scenes still wait for doesn't count: nobody asks it again, and waiting for it would only eat the time.
+   */
+  isStuck(scenes: readonly ReelScene[]): boolean {
+    return this.lost.size > 0 || scenes.some((scene) => this.withPlace(scene).some((query) => ['image', 'video'].some((kind) => this.waiting.has(`${kind}:${query.toLowerCase()}`))))
+  }
 
   private async search(query: string, kind: 'image' | 'video', until: number): Promise<MediaHit[]> {
     const key = `${kind}:${query.toLowerCase()}`

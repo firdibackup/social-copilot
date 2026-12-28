@@ -448,6 +448,19 @@ describe('findReelVisuals with services that are busy', () => {
     expect(found.map(({ card, shots }) => (card ? 'kartu' : shots[0].credit.replace(/^.*Foto: | \/ CC0$/g, '')))).toEqual(['kartu', 'kartu', 'g3', 'g4'])
   })
 
+  it('doesn\'t wait for keywords of scenes that have their picture', async () => {
+    const start = Date.now()
+    vi.mocked(searchMedia).mockImplementation(async (query, kind) => {
+      if (/^b[12]/.test(query)) throw new SearchBusy(0)
+      return kind === 'image' && /^g[12]/.test(query) ? hitFor(query) : []
+    })
+    const scenes = [1, 2, 3, 4, 5].map((no) => scene(`g${no}`, { queries: [`g${no}`, `b${no}`] }))
+    answers(() => JSON.stringify({ gambar: [], adegan: [one(1), one(2), empty, empty, empty] }))
+    await expect(findReelVisuals(await job(), story, { scenes, sensitive: true, crime: false, mayDraw: false }, scenes.map(() => 4000), [], assemble(scenes, 4000), () => {}))
+      .rejects.toMatchObject({ code: 'no_pictures' })
+    expect(Date.now() - start).toBeLessThan(5 * MINUTE)
+  })
+
   it('keeps drawing after two failures', async () => {
     vi.mocked(generateImage).mockRejectedValueOnce(new Error('sibuk')).mockRejectedValueOnce(new Error('sibuk'))
     expect(await shown(4, none, false)).toEqual([AI, AI, AI, AI])

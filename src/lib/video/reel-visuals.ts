@@ -390,12 +390,16 @@ export async function findReelVisuals(
   const empty = () => open().filter((scene) => !visuals[scene].length)
   await drawAll(empty(), [], false, (fraction) => tell(0.6 + 0.15 * fraction))
 
+  /** What the empty scenes are looked for with, those the script wanted drawn or on a card too. */
+  const sought = (): ReelScene[] => {
+    const anything = [...new Set(scenes.flatMap(({ queries }) => queries.slice(0, 1)))]
+    return empty().map((scene) => ({ ...scenes[scene], picture: 'commons_foto', queries: scenes[scene].queries.length ? scenes[scene].queries : anything }))
+  }
   /** Another look for the empty scenes, now also for those the script wanted drawn, with what was too busy to answer before. */
   const lookAgain = async () => {
     for (const [index, tries] of stalled) if (tries < FILE_TRIES) files.delete(index)
     const bare = empty()
-    const anything = [...new Set(scenes.flatMap(({ queries }) => queries.slice(0, 1)))]
-    const wanted = bare.map((scene): ReelScene => ({ ...scenes[scene], picture: 'commons_foto', queries: scenes[scene].queries.length ? scenes[scene].queries : anything }))
+    const wanted = sought()
     const known = new Set(shown.flatMap(({ hit }) => hit?.key ?? []))
     const more = (await search.candidates(wanted, SHEET.cells, Date.now() + SEARCH_MS, undefined, known)).map(candidate)
     // Nobody could look at the first ones: now all of them.
@@ -428,10 +432,10 @@ export async function findReelVisuals(
   }
   const fileWaits = () => [...stalled.values()].some((tries) => tries < FILE_TRIES)
   /** Something that never got an answer may still bring a picture. */
-  const waits = () => search.stuck || fileWaits() || unjudged || aiDown
+  const waits = () => search.isStuck(sought()) || fileWaits() || unjudged || aiDown
   /** Leaves the busy services alone for a while; false when there is no time left for it. */
   const rested = async () => {
-    const elsewhere = search.stuck || fileWaits() || unjudged
+    const elsewhere = search.isStuck(sought()) || fileWaits() || unjudged
     return sources.sit(Math.max(REST_MS, elsewhere ? 0 : await imageChannelsOpenIn()))
   }
   /** Looks again while there are too many cards: at once when `fresh`, else only for what a busy service still owes, after a rest. */
@@ -577,6 +581,6 @@ export async function findReelVisuals(
   const reel = standing()
   if (fits(reel)) return reel
   // Without enough pictures it would be a reel of cards: better none, and the credits back. Never the story's fault when nobody answered.
-  const down = [search.stuck && 'pencarian', stalled.size && 'berkas gambar', mayDraw && painter.failing && 'gambar AI', (judge.failing || looking.patience.failing) && 'pemeriksaan'].filter(Boolean)
+  const down = [search.isStuck(sought()) && 'pencarian', stalled.size && 'berkas gambar', mayDraw && painter.failing && 'gambar AI', (judge.failing || looking.patience.failing) && 'pemeriksaan'].filter(Boolean)
   throw new VideoError(down.length ? 'pictures_busy' : 'no_pictures', `${reel.filter(({ card }) => card).length} kartu dari ${scenes.length} adegan${down.length ? `, tidak menjawab: ${down.join(', ')}` : ''}`)
 }
