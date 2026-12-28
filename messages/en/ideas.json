@@ -226,7 +226,7 @@
     }
   },
   "momentBrief": "Sales moment: {name}, {date}{approximate, select, true { (estimated date, may shift)} other {}}. Tie it to this brand's products and customers. Don't invent discounts, prices or promo terms: write [your discount] or [promo terms] when there is no data.",
-  "trendBrief": "This idea comes from a {source} story ({date}): \"{title}\". Summary: {summary} Use only facts from this story and don't add numbers or claims. Tie it to this brand's business and customers, rewrite it in your own words, and credit the source on the last slide: \"Source: {source}\".",
+  "trendBrief": "This idea comes from a {source} story: \"{title}\". Summary: {summary} Use only facts from this story and don't add numbers or claims. Tie it to this brand's business and customers, rewrite it in your own words, and credit the source on the last slide: \"Source: {source}\".",
   "filters": {
     "all": "All",
     "category": {

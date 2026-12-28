@@ -6,7 +6,7 @@ import { textHeight } from './defaults'
 import type { ReelCard } from './reel-cards'
 import type { MediaHit } from './options'
 import { buildReelDoc, cardsMax, fillSpeed, STILL_MS, type ReelPart, type ReelVisual } from './reel-doc'
-import { reelSourceLabel } from './reel-prompt'
+import { buildReelMessages, reelSourceLabel } from './reel-prompt'
 import { closeReel, parseReelAnswer, reelFaults, reelIssues, settleReel, unknownNumbers, writeReelScript } from './reel-script'
 import { closerPoint, crowdedCards, parseReelPicks, pointAt, sharpHit, uprightPart } from './reel-visuals'
 import { clipSpans, docAssetIds, docDurationMs } from './timeline'
@@ -67,6 +67,42 @@ describe('reel script', () => {
     expect(told('Pedagang ditipu pembeli')).toEqual([true, true, 'gambar_ai'])
     expect(told('Pencuri tewas dikeroyok')).toEqual([true, false, 'commons_foto'])
     expect(told('Harga kopi naik')).toEqual([false, true, 'gambar_ai'])
+  })
+
+  it('keeps music from the dead, the hurt and disasters only', () => {
+    const grief = (title: string, more: object = {}) => parseReelAnswer(JSON.stringify({ ...JSON.parse(answer()), ...more }), { ...story, title }, 'id').grief
+    expect(grief('Cara cegah kebakaran dari power bank', { sensitif: true, duka: false })).toBe(false)
+    expect(grief('Penipuan QRIS palsu di pasar', { sensitif: true, duka: false })).toBe(false)
+    expect(grief('Kebakaran di Kaligua', { duka: false })).toBe(true)
+    expect(grief('Cara polisi menemukan korban tewas', { duka: false })).toBe(true)
+    expect(grief('Bus terguling di Ciawi', { sensitif: true, duka: true })).toBe(true)
+  })
+
+  it('says whose number it is, and never "hari ini"', async () => {
+    const hotel = { ...story, title: 'Penggemar serbu Jakarta', article: 'Konser digelar di GBK. "Udah naik sih. Kayaknya 30 persen," ujar Nur, penggemar dari Makassar. Tarif rata-rata turun 8 persen.' }
+    const script = parseReelAnswer(answer(), story, 'id')
+    const told = (say: string, more: object = {}) => ({ ...script, scenes: [script.scenes[0], { ...script.scenes[1], say, voice: say.replace(/\{(.*?)\|.*?\}/g, '$1'), onScreen: 'Naik 30 persen', card: { kind: 'angka' as const, value: '30 persen', label: 'kenaikan harga kamar' }, ...more }, ...script.scenes.slice(2)] })
+    const claim = 'Harga kamar naik {30 persen|tiga puluh persen}.'
+    expect(reelFaults(told(claim), hotel).join(' ')).toContain('30 persen adalah ucapan')
+    expect(reelFaults(told('Tarif rata-rata turun {8 persen|delapan persen}.'), hotel)).toEqual([])
+    // With its owner known, code puts the name where it is missing.
+    const [, scene] = settleReel(told(claim, { owner: 'Nur' }), hotel, 'id').scenes
+    expect(scene).toMatchObject({ voice: 'Menurut Nur, harga kamar naik 30 persen.', onScreen: '', card: { kind: 'angka', label: 'kenaikan harga kamar, menurut Nur' } })
+    // Without one the sentence would still pass for a fact: the scene goes.
+    expect(settleReel(told(claim), hotel, 'id').scenes).toHaveLength(script.scenes.length - 1)
+    expect(parseReelAnswer(JSON.stringify({ ...JSON.parse(answer()), adegan: JSON.parse(answer()).adegan.map((one: object) => ({ ...one, pemilik_angka: 'Berita Uji' })) }), story, 'id').scenes[0].owner).toBeUndefined()
+
+    const dated = told('Konsernya digelar hari ini di GBK.', { card: { kind: 'kalimat' as const, text: 'Konser digelar besok', accent: 'besok' } })
+    expect(reelFaults(dated, hotel).join(' ')).toContain('tanpa "hari ini"')
+    const settled = settleReel({ ...dated, caption: 'Besok konsernya digelar.' }, hotel, 'id')
+    expect(settled.scenes[1]).toMatchObject({ voice: 'Konsernya digelar di GBK.', card: undefined })
+    expect(settled.caption).toBe('Konsernya digelar.')
+  })
+
+  it('writes the source without a day when the page gives none', () => {
+    expect(reelSourceLabel({ ...story, date: '' }, 'id')).toBe('Sumber: Berita Uji')
+    const [, { content }] = buildReelMessages({ ...story, date: '' }, null, 'id', 'Ardi')
+    expect(content).toContain('tanggal terbit: tidak diketahui')
   })
 
   it('writes the labels and turns down hype in the language of the reel', () => {

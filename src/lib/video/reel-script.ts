@@ -1,6 +1,7 @@
 import 'server-only'
 import { randomUUID } from 'node:crypto'
 import { AiOutputError, snippetOf } from '../ai'
+import { saysRelativeDay, withoutRelativeDay } from '../boost-article'
 import type { ContentLanguage } from '../ai-language'
 import { calmHook, type BoostStory } from '../boost-script'
 import type { BrandContext } from '../brand-options'
@@ -11,12 +12,15 @@ import type { Motion, Transition } from './doc'
 import { VideoError } from './error'
 import { REEL_PICTURES, VOICE_TEXT_MAX, type ReelPicture, type ReelScene } from './options'
 import { buildReelMessages, REEL_LIMITS, reelFixMessage, reelSourceLine, SPEED } from './reel-prompt'
-import { changeCard, changesIn, exactOnCard, halfChanges, noChangeOnCard, parseCard, sentencesOf, strangeOnCard, unsaidOnCard } from './reel-card-check'
+import { changeCard, changesIn, claimedAmounts, exactOnCard, halfChanges, hiddenChanges, knownOwner, namesOwner, noChangeOnCard, ownedCard, parseCard, partsOf, sentencesOf, strangeOnCard, unsaidOnCard } from './reel-card-check'
 import { lastJson } from './reel-drawings'
+import type { ReelCard } from './reel-cards'
 import { misread, repairSpoken, shownOf, spokenOf } from './spoken'
 
 export interface ReelScript {
   scenes: ReelScene[]; caption: string; sensitive: boolean
+  /** People died or were hurt, or a disaster struck: no music under it. */
+  grief: boolean
   /** Fraud, theft, a scandal: no trader, shop or person in the picture who could be taken for the culprit. */
   crime: boolean
   /** Grief gets no pictures by AI; a fraud may. */
@@ -32,10 +36,14 @@ const BANNED = [
 ]
 /** Only for an English script: in Indonesian these turn up inside names. */
 const BANNED_ENGLISH = ['insane', 'shocking', 'must-know', 'must know', 'secret', 'best', 'cheapest', 'ultimate', "you won't believe"]
-/** A story with one of these in its title or summary is sensitive, whatever the model says; with one of GRIEF nothing is drawn. */
-const GRIEF = /\b(banjir|gempa|longsor|tsunami|bencana|meninggal|tewas|kecelakaan|kebakaran|pembunuhan|kerusuhan|bunuh diri|pemerkosaan|pelecehan|terorisme|sara|pemilu|pilkada|duka|wafat|jenazah|dies|died|dead|killed|murder|earthquake|flood)\b/i
+/** Death and violence, in the title or summary: sensitive, without music and without drawings, whatever the model says. */
+const HARD = /\b(meninggal|tewas|wafat|jenazah|duka|pembunuhan|bunuh diri|pemerkosaan|pelecehan|terorisme|kerusuhan|korban (?:jiwa|luka|tewas)|dies|died|dead|killed|murder)\b/i
+/** The same, unless the story only tells how to keep it from happening ("Cegah kebakaran dari power bank"). */
+const EVENT = /\b(banjir|gempa|longsor|tsunami|bencana|kecelakaan|kebakaran|terbakar|luka-luka|earthquake|flood)\b/i
+const TIPS = /\b(tips|cara|cegah|mencegah|pencegahan|hindari|menghindari|kiat|langkah|aturan|risiko|bahaya|berbahaya|bisa (?:memicu|picu|menyebabkan)|agar|supaya|how to|avoid|prevent|risk)\b/i
+const DIVISIVE = /\b(sara|pemilu|pilkada)\b/i
+const TENSE = /\b(korban|korupsi|tersangka|demo)\b/i
 const CRIME = /\b([pm]enipu(?:an)?|(?:di|ter)?tipu(?:an)?|(?:pen|men|di)?curi(?:an)?|maling|(?:pe)?rampok(?:an)?|begal|jambret|pemerasan|pemalsuan|palsu|gadungan|penggelapan|judol|judi|narkoba|korupsi|suap|pungli|tersangka|terdakwa|kriminal|kejahatan|skandal|bodong|scam(?:s|mers?)?|fraud|theft|thie(?:f|ves)|fake|scandal|corruption)\b/i
-const SENSITIVE = /\b(banjir|gempa|longsor|tsunami|bencana|meninggal|tewas|korban|kecelakaan|kebakaran|pembunuhan|korupsi|tersangka|demo|kerusuhan|bunuh diri|pemerkosaan|terorisme|sara|pemilu|pilkada|duka|wafat|jenazah)\b/i
 
 /** What the news doesn't tell. Worth a sentence, but in the middle: as its last words it leaves the viewer with nothing. */
 const UNKNOWN = /\b(?:(?:belum|tidak|tak)\s+(?:\p{L}+\s+)?(?:(?:disebut|menyebut|dirinci|merinci)(?:kan)?|dijelaskan|menjelaskan|diumumkan|mengumumkan|diketahui|ada (?:keterangan|kabar|informasi|kepastian))|belum (?:jelas|pasti)|(?:hasn't|has not|haven't|have not|doesn't|does not|didn't|did not|yet to)\s+(?:\p{L}+\s+)?(?:say|said|name|named|mention\p{L}*|disclose\p{L}*|give|given|reveal\p{L}*|confirm\p{L}*|specif\p{L}*)|unclear|unknown|undisclosed|not (?:yet )?(?:been )?(?:known|disclosed|mentioned|specified|announced))(?!\p{L})/iu
@@ -72,9 +80,10 @@ export function parseReelAnswer(content: string, story: BoostStory, language: Co
   const answer = lastJson(content)
   const listed: unknown[] = Array.isArray(answer?.adegan) ? answer.adegan : []
   const about = `${story.title} ${story.summary}`
-  const sensitive = answer?.sensitif === true || SENSITIVE.test(about)
+  const grief = answer?.duka === true || HARD.test(about) || (EVENT.test(about) && !(answer?.duka === false && TIPS.test(about)))
+  const sensitive = answer?.sensitif === true || grief || DIVISIVE.test(about) || TENSE.test(about)
   const crime = CRIME.test(about)
-  const mayDraw = !sensitive || (crime && !GRIEF.test(about))
+  const mayDraw = !sensitive || (crime && !grief && !DIVISIVE.test(about))
   let loud = 0
   const transitionOf = (value: unknown, scene: number): Transition => {
     if (scene === 0) return 'none'
@@ -93,6 +102,7 @@ export function parseReelAnswer(content: string, story: BoostStory, language: Co
       id: randomUUID(), voice: shownOf(say), say, onScreen: flat(row.teks_layar, 60),
       queries: [...new Set(queries.map((query) => flat(query, 60)).filter(Boolean))].slice(0, 3), scene: flat(visual.adegan_ai, 400),
       product: flat(visual.produk, 60) || undefined, card: parseCard(row.kartu) ?? undefined,
+      owner: knownOwner(flat(row.pemilik_angka, 50), story),
       picture: !mayDraw && wanted === 'gambar_ai' ? 'commons_foto' : wanted,
       motion: sensitive && motion !== 'zoomOut' && motion !== 'none' ? 'zoomIn' : motion, transition: transitionOf(row.transisi, scene),
     }] : []
@@ -102,7 +112,7 @@ export function parseReelAnswer(content: string, story: BoostStory, language: Co
   const source = reelSourceLine(story, language)
   let caption = typeof answer.caption === 'string' ? answer.caption.replace(/\r\n/g, '\n').trim() : ''
   if (!caption.includes(story.url)) caption = `${clip(caption, TEMPLATE_CAPTION_MAX - source.length - 2)}\n\n${source}`.trim()
-  return { scenes, caption: clip(caption, TEMPLATE_CAPTION_MAX), sensitive, crime, mayDraw }
+  return { scenes, caption: clip(caption, TEMPLATE_CAPTION_MAX), sensitive, grief, crime, mayDraw }
 }
 
 /** Sentences on what the news leaves out. Only the news itself may say that something isn't known yet. */
@@ -124,6 +134,12 @@ const twinTitles = (scenes: readonly ReelScene[]) => {
   return titles.map((title, index) => title !== '' && titles.indexOf(title) < index)
 }
 
+/** A number told as a fact that is somebody's claim, or one group's number told as everybody's (QA, 28 Dec 2026). */
+const oneSided = (say: string, owner: string | undefined, story: BoostStory) => ({
+  claims: namesOwner(say, owner, story) ? [] : claimedAmounts(say, story), hidden: hiddenChanges(say, story),
+})
+const HOW_OWNED = 'Sebut siapa yang mengatakannya dan isi "pemilik_angka" (orang, lembaga, atau surveinya, bukan medianya).'
+
 /** Slips a viewer is misled by. A script with fewer of these always beats one with fewer of the others. */
 export function reelFaults(script: ReelScript, story: BoostStory): string[] {
   const { scenes, caption } = script
@@ -133,6 +149,16 @@ export function reelFaults(script: ReelScript, story: BoostStory): string[] {
     ...scenes.flatMap((scene, index) => halfChanges(`${scene.voice} ${scene.onScreen}`, story).map((change) =>
       `Adegan ${index + 1}: angka yang berubah harus lengkap di suara, ${change}. Kalau nilai awalnya tidak ada di berita, jangan pakai angka itu.`)),
     ...scenes.flatMap((scene, index) => (silentIn(`${scene.voice}\n${scene.onScreen}`, story).length ? [`Adegan ${index + 1}: jangan membicarakan hal yang tidak ada di berita. Ganti dengan fakta dari berita, atau hapus.`] : [])),
+    ...scenes.flatMap(({ voice, owner }, index) => {
+      const { claims, hidden } = oneSided(voice, owner, story)
+      return [
+        ...(claims.length ? [`Adegan ${index + 1}: ${claims.join(', ')} adalah ucapan atau hasil satu pihak, bukan fakta umum. ${HOW_OWNED}`] : []),
+        ...(hidden.length ? [`Adegan ${index + 1}: golongan lain di berita berubah ${hidden.join('; ')}. Sebut semuanya, atau sebut jelas golongan mana yang kamu maksud.`] : []),
+      ]
+    }),
+    ...scenes.flatMap(({ voice, onScreen, card }, index) => ([voice, onScreen, ...(card ? partsOf(card) : [])].some(saysRelativeDay)
+      ? [`Adegan ${index + 1}: tanpa "hari ini", "besok", "kemarin", atau "tadi". Tulis tanggalnya bila ada di berita, kalau tidak jangan sebut waktu.`] : [])),
+    ...(saysRelativeDay(caption) ? ['Caption: tanpa "hari ini", "besok", "kemarin", atau "tadi". Tulis tanggalnya, atau jangan sebut waktu.'] : []),
     ...scenes.flatMap(({ voice }, index) => (ON_SCREEN.test(voice) ? [`Adegan ${index + 1}: jangan menyuruh penonton membaca layar. Ucapkan sendiri isinya.`] : [])),
     ...(silentIn(caption, story).length ? ['Caption: jangan membicarakan hal yang tidak ada di berita.'] : []),
     ...(named.filter(Boolean).length > most || named.some((one, index) => one && named[index + 1] && named[index + 2])
@@ -146,7 +172,10 @@ const cardIssues = ({ scenes }: ReelScript, story: BoostStory): string[] => scen
   const strange = strangeOnCard(card, story)
   const exact = exactOnCard(card, story)
   const unsaid = unsaidOnCard(card, scene)
+  const { claims, hidden } = oneSided(partsOf(card).join(' '), scene.owner, story)
   return [
+    ...(claims.length ? [`Adegan ${index + 1}: angka di "kartu" (${claims.join(', ')}) milik satu pihak. Tulis pemiliknya di kartu itu juga.`] : []),
+    ...(hidden.length ? [`Adegan ${index + 1}: di "kartu" hanya satu golongan. Tulis juga ${hidden.join('; ')}, atau beri label golongannya.`] : []),
     ...(strange.length ? [`Adegan ${index + 1}: di "kartu" ada yang tidak ada di berita: ${strange.join(', ')}. Tulis persis seperti di berita; huruf besar hanya di awal dan untuk nama.`] : []),
     ...(exact.length ? [`Adegan ${index + 1}: di berita angkanya tidak pasti. Tulis di "kartu": ${exact.join(', ')} (atau tanda + di belakang angkanya bila tidak muat).`] : []),
     ...(unsaid.length ? [`Adegan ${index + 1}: angka di "kartu" tidak diucapkan di adegan itu: ${unsaid.join(', ')}. Pakai angka yang ada di "suara", atau kartu "kalimat".`] : []),
@@ -207,17 +236,47 @@ export function closeReel(script: ReelScript, language: ContentLanguage): ReelSc
   return { ...script, scenes: [...script.scenes.slice(0, -1), { ...last, say, voice: shownOf(say), onScreen }] }
 }
 
-/** What code can still put right after the last try: no word on what the news leaves out, and only cards that hold. */
+/** Its first word as it stands inside a sentence: small, unless the news always writes it with a capital. */
+const inside = (line: string, story: BoostStory) => {
+  const [first = ''] = line.split(/[^\p{L}]/u)
+  const small = first.toLowerCase()
+  return first && first !== first.toUpperCase() && new RegExp(`(?<!\\p{L})${small}(?!\\p{L})`, 'u').test(`${story.summary} ${story.article}`) ? small + line.slice(first.length) : line
+}
+
+/** The scene without words on what the news leaves out and without "besok", its numbers with their owner; null when it would still mislead. */
+function settleScene(scene: ReelScene, story: BoostStory, language: ContentLanguage): ReelScene | null {
+  const { owner } = scene
+  const kept = sentencesOf(withoutRelativeDay(scene.say)).filter((sentence) => !isSilence(sentence, story)).map((sentence) =>
+    owner && oneSided(shownOf(sentence), owner, story).claims.length && !namesOwner(scene.voice, owner, story)
+      ? `${language === 'en' ? 'According to' : 'Menurut'} ${owner}, ${inside(sentence, story)}` : sentence)
+  const say = kept.join(' ')
+  if (!say) return null
+  const voice = shownOf(say)
+  const { claims, hidden } = oneSided(voice, owner, story)
+  if (claims.length || hidden.length) return null
+  const title = isSilence(scene.onScreen, story) ? '' : withoutRelativeDay(scene.onScreen)
+  const half = oneSided(title, owner, story)
+  const next = { ...scene, say, voice, onScreen: half.claims.length || half.hidden.length ? '' : title }
+  const holds = (card: ReelCard) => !strangeOnCard(card, story).length && !exactOnCard(card, story).length && !noChangeOnCard(card, story)
+    && !unsaidOnCard(card, next).length && !partsOf(card).some(saysRelativeDay)
+  const owned = (card: ReelCard | null | undefined) => {
+    const shown = card && partsOf(card).join(' ')
+    if (!card || !shown || hiddenChanges(shown, story).length) return undefined
+    return !oneSided(shown, owner, story).claims.length ? card : (owner && ownedCard(card, owner, language)) || undefined
+  }
+  const card = owned(scene.card && holds(scene.card) ? scene.card : undefined)
+  const change = owned(changeCard(next, language))
+  return { ...next, card: change && card?.kind !== 'perbandingan' ? change : card, picture: changesIn(voice).length ? 'kartu_teks' : scene.picture }
+}
+
+/**
+ * What code can still put right after the last try: no word on what the news leaves out, no day that is over by the time
+ * it is watched, no claim told as a fact, and only cards that hold. A scene that still misleads goes, if the reel can do without.
+ */
 export function settleReel(script: ReelScript, story: BoostStory, language: ContentLanguage): ReelScript {
-  const scenes = script.scenes.flatMap((scene): ReelScene[] => {
-    const say = sentencesOf(scene.say).filter((sentence) => !isSilence(sentence, story)).join(' ')
-    if (!say) return []
-    const next = { ...scene, say, voice: shownOf(say), onScreen: isSilence(scene.onScreen, story) ? '' : scene.onScreen }
-    const change = changeCard(next, language)
-    const card = scene.card && !strangeOnCard(scene.card, story).length && !exactOnCard(scene.card, story).length && !noChangeOnCard(scene.card, story) && !unsaidOnCard(scene.card, next).length ? scene.card : undefined
-    return [{ ...next, card: change && card?.kind !== 'perbandingan' ? change : card, picture: changesIn(next.voice).length ? 'kartu_teks' : scene.picture }]
-  })
-  return { ...script, scenes, caption: withoutSilence(script.caption, story).trim() }
+  const scenes = script.scenes.flatMap((scene) => settleScene(scene, story, language) ?? [])
+    .map((scene, index) => (index || scene.transition === 'none' ? scene : { ...scene, transition: 'none' as const }))
+  return { ...script, scenes, caption: withoutRelativeDay(withoutSilence(script.caption, story)).trim() }
 }
 
 const TRIES = 3

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { cardFor, exactOnCard, halfChanges, noChangeOnCard, parseCard, strangeAmounts, strangeNames, strangeOnCard, unsaidOnCard } from './reel-card-check'
+import { cardFor, claimedAmounts, exactOnCard, halfChanges, hiddenChanges, namesOwner, noChangeOnCard, ownedCard, parseCard, partsOf, strangeAmounts, strangeNames, strangeOnCard, unsaidOnCard } from './reel-card-check'
+import type { ReelCard } from './reel-cards'
 
 const story = {
   title: 'Tarif ojek online berubah', summary: 'Aturan baru berlaku 1 Januari.', date: '27 Desember 2026', source: 'Berita Uji',
@@ -42,6 +43,26 @@ describe('the cards of a reel', () => {
     expect(halfChanges('Di Jakarta tarifnya jadi Rp11.400.', story)).toEqual(['tulis "dari Rp12.100 jadi Rp11.400"'])
     expect(halfChanges('Di Jakarta turun dari Rp12.100 jadi Rp11.400.', story)).toEqual([])
     expect(halfChanges('Berlaku di dua belas kota.', story)).toEqual([])
+  })
+
+  it('never lets one group\'s fare pass for everybody\'s', () => {
+    const fares = { ...story, article: 'Untuk 5 kilometer, ongkosnya turun dari Rp12.100 menjadi Rp11.400. Untuk 10 kilometer, ongkosnya naik dari Rp23.000 menjadi Rp26.000.\n\nPotongan aplikator turun dari 20 persen menjadi 8 persen.' }
+    expect(hiddenChanges('Tarif penumpang turun Rp12.100 Rp11.400', fares)).toEqual(['dari Rp23.000 jadi Rp26.000'])
+    expect(hiddenChanges('Jarak dekat turun Rp12.100 Rp11.400', fares)).toEqual([])
+    expect(hiddenChanges('Tarif Rp12.100 Rp11.400 lalu Rp23.000 Rp26.000', fares)).toEqual([])
+    expect(hiddenChanges('Potongan 20 persen jadi 8 persen', fares)).toEqual([])
+  })
+
+  it('tells a claim from a fact, and puts its owner on every kind of card', () => {
+    const news = { ...story, source: 'detikTravel', article: 'Data SiteMinder menyebut tarif hotel turun 8 persen. Pajak hotel tetap 10 persen. Menurut survei LSI, 62,5 persen warga setuju.' }
+    expect(claimedAmounts('Tarifnya turun 8 persen, pajaknya 10 persen', news)).toEqual(['8 persen'])
+    expect(namesOwner('Menurut detikTravel, tarifnya turun 8 persen', 'SiteMinder', news)).toBe(false)
+    expect(namesOwner('Menurut detikTravel, tarifnya turun 8 persen', undefined, news)).toBe(false)
+    expect(namesOwner('Data SiteMinder bilang turun 8 persen', 'SiteMinder', news)).toBe(true)
+    for (const card of [{ kind: 'angka', value: '8 persen', label: 'penurunan tarif' }, { kind: 'kalimat', text: 'Tarif turun 8 persen', accent: '8 persen' }, { kind: 'perbandingan', rows: [{ label: 'Tarif', from: '1', to: '2', direction: 'naik' }] }] satisfies ReelCard[]) {
+      expect(partsOf(ownedCard(card, 'SiteMinder', 'id')!).join(' ')).toContain('menurut SiteMinder')
+    }
+    expect(ownedCard({ kind: 'daftar', title: 'Tiga puluh huruf untuk judulnya', items: ['a', 'b'] }, 'Asosiasi Hotel Indonesia', 'id')).toBeNull()
   })
 
   it('finds a big number the scene itself does not say', () => {

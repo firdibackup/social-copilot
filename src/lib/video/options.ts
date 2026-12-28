@@ -146,6 +146,8 @@ export interface ReelScene {
   scene: string
   /** The branded product this scene names. Only a picture of exactly that one may stand here. */
   product?: string
+  /** Who says the number in this scene, when the story only quotes it. */
+  owner?: string
   /** What the scene shows when no picture fits. */
   card?: ReelCard
   picture: ReelPicture

@@ -117,6 +117,77 @@ export function halfChanges(voice: string, story: Told): string[] {
   return [...new Set(missing.length ? missing : open)]
 }
 
+/** Names one of several groups: with it a scene doesn't speak for them all. */
+const GROUP = /(?<!\p{L})(?:batas (?:bawah|atas)|tarif (?:bawah|atas)|jarak \p{L}+|zona|golongan|kelas|tipe|rute|wilayah|kategori|roda (?:dua|empat)|minim(?:al|um)|maksim(?:al|um)|terendah|tertinggi|(?:lower|upper) (?:limit|bound)|short|long|zone|class|type|minimum|maximum)(?!\p{L})/iu
+
+/**
+ * Changes the news gives in one breath with a changed number in `source`, that `source` leaves out without saying which
+ * group it is about: "Tarif turun" while the fare for longer rides went up (QA, 28 Dec 2026).
+ */
+export function hiddenChanges(source: string, story: Told): string[] {
+  if (GROUP.test(source)) return []
+  const said = amountsIn(source)
+  const has = (shown: string) => said.some((one) => same(one, amountsIn(shown)[0]))
+  const money = (shown: string) => /rp|\$/i.test(shown)
+  return [...new Set([story.summary, ...story.article.split('\n')].flatMap((line) => {
+    const told = sentencesOf(line).map(changesIn)
+    return told.flatMap((changes, at) => changes.filter(({ to }) => has(to)).flatMap((change) =>
+      told.slice(Math.max(0, at - 1), at + 2).flat().filter(({ to }) => !has(to) && money(to) === money(change.to) && amountsIn(to)[0]?.percent === amountsIn(change.to)[0]?.percent)
+        .map(({ from, to }) => `dari ${from} jadi ${to}`)))
+  }))]
+}
+
+// ---------------------------------------------------------------- whose number it is
+
+const SAYS = /(?<!\p{L})(?:menurut|kata|katanya|ujar(?:nya)?|ucap(?:nya)?|tutur(?:nya)?|ungkap(?:nya)?|imbuh(?:nya)?|jelas (?:dia|\p{Lu}\p{L}+)|kisah(?:nya)?|cerita(?:nya)?|akunya|mengaku|menyebut(?:kan)?|mengatakan|mengungkapkan|mengklaim|klaim|bercerita|perkiraan|memperkirakan|memprediksi|survei|riset|studi|jajak pendapat|polling|according to|says?|said|claims?|claimed|estimate[sd]?|survey|study|poll)(?!\p{L})/u
+/** Sentences, with one that runs on inside quotation marks kept whole, so what follows the quote still counts for it. */
+const passagesOf = (story: Told) => [story.summary, ...story.article.split('\n')].flatMap((line) => {
+  const passages: string[] = []
+  let open = false
+  for (const sentence of sentencesOf(line)) {
+    if (open) passages[passages.length - 1] += ` ${sentence}`
+    else passages.push(sentence)
+    if ((sentence.match(/["“”]/g) ?? []).length % 2) open = !open
+  }
+  return passages
+})
+const inner = (line: string) => line.charAt(0).toLowerCase() + line.slice(1)
+const weighty = (source: string) => [...source.matchAll(new RegExp(String.raw`(?:Rp\s*|US\$\s*|\$\s*)\d[\d.,]*(?:\s*(?:ribu|juta|miliar|triliun|thousand|million|billion|trillion))?|\d[\d.,]*(?:\s*%|\s+(?:persen|percent|ribu|juta|miliar|triliun|thousand|million|billion|trillion)(?!\p{L}))`, 'giu'))].flatMap(([shown]) => amountsIn(shown))
+
+/** Sums and shares in `source` that the news only ever gives as somebody's words. */
+export function claimedAmounts(source: string, story: Told): string[] {
+  const passages = passagesOf(story).map((line) => ({ says: SAYS.test(inner(line)), amounts: amountsIn(line) }))
+  return [...new Set(weighty(source).filter((amount) => {
+    const told = passages.filter(({ amounts }) => amounts.some((one) => same(one, amount)))
+    return told.length > 0 && told.every(({ says }) => says)
+  }).map(({ shown }) => shown))]
+}
+
+/** Does the text name who the number is from? The outlet that reports it isn't. */
+export function namesOwner(source: string, owner: string | undefined, story: Told): boolean {
+  const outlet = story.source.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const line = source.replace(new RegExp(`(?:menurut|kata|tulis|according to|says?|said)?\\s*${outlet}`, 'giu'), ' ')
+  const names = (owner ?? '').split(/[^\p{L}\p{N}]+/u).filter((word) => word.length > 2)
+  return names.length ? names.some((word) => plain(line).includes(plain(word))) : SAYS.test(inner(line.trim()))
+}
+
+/** The owner the writer gave, if the news knows them and they aren't the outlet itself. */
+export const knownOwner = (owner: string, story: Told) => (owner && plain(owner) !== plain(story.source) && !strangeNames(owner, story, true).length ? owner : undefined)
+
+/** The card with the owner of its number written on it; null when there is no room. */
+export function ownedCard(card: ReelCard, owner: string, language: ContentLanguage): ReelCard | null {
+  const said = (line: string, max: number) => {
+    const whole = `${line.replace(/[.,;]+$/, '')}, ${language === 'en' ? 'says' : 'menurut'} ${owner}`
+    return whole.length <= max ? whole : null
+  }
+  if (card.kind === 'angka') { const label = said(card.label, 70); return label ? { ...card, label } : null }
+  if (card.kind === 'nama') { const note = said(card.note, 60); return note ? { ...card, note } : null }
+  if (card.kind === 'daftar') { const title = said(card.title, 45); return title ? { ...card, title } : null }
+  if (card.kind === 'kalimat') { const line = said(card.text, 90); return line ? { ...card, text: line } : null }
+  const label = said(card.rows[0].label, 42)
+  return label ? { ...card, rows: [{ ...card.rows[0], label }, ...card.rows.slice(1)] } : null
+}
+
 const valueOf = (shown: string) => Math.max(...(amountsIn(shown)[0]?.values ?? [0]))
 const CLOCK = /(?<!\p{L})(?:wib|wita|wit|pukul|jam|am|pm|o'clock)(?!\p{L})|\d:\d\d/iu
 /** Two things that can be compared: a time against a count, or a share against a sum, says nothing. */
@@ -166,7 +237,7 @@ export function parseCard(value: unknown): ReelCard | null {
   return null
 }
 
-const partsOf = (card: ReelCard): string[] => card.kind === 'angka' ? [card.value, card.label]
+export const partsOf = (card: ReelCard): string[] => card.kind === 'angka' ? [card.value, card.label]
   : card.kind === 'perbandingan' ? card.rows.flatMap(({ label, from, to }) => [label, from, to])
     : card.kind === 'nama' ? [card.name, card.note]
       : card.kind === 'daftar' ? [card.title, ...card.items] : [card.text]
@@ -218,7 +289,8 @@ function clause(voice: string, max: number): string {
   const [sentence = ''] = sentencesOf(voice)
   const whole = sentence.replace(/[.!]+$/, '')
   if (whole.length <= max) return whole
-  const parts = whole.split(/[,;:]\s+/)
+  // Never the number without whose claim it is.
+  const parts = SAYS.test(inner(whole)) ? [] : whole.split(/[,;:]\s+/)
   return parts.filter((part) => part.length <= max && part.split(' ').length > 2).sort((a, b) => b.length - a.length)[0] ?? `${whole.slice(0, max - 1).replace(/\s+\S*$/, '')}…`
 }
 const upper = (line: string) => line.charAt(0).toUpperCase() + line.slice(1)

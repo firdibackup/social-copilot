@@ -34,10 +34,8 @@ export async function startTrendCarouselAction(trendId: unknown): Promise<StartR
     const [trend, period, user] = await Promise.all([getTrendIdea(trendId), currentPeriod(userId), currentUser()])
     if (!trend) return { error: t('errors.missing') }
     if (!period && !(user && isAdmin(user)) && !(await isFreeTrendIdea(trendId))) return { error: t('errors.locked') }
-    const locale = await getLocale()
-    const date = new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'id-ID', { dateStyle: 'long', timeZone: 'Asia/Jakarta' })
-      .format(new Date(trend.publishedAt))
-    const brief = t('trendBrief', { source: trend.source, date, title: trend.title, summary: trend.summary || trend.title })
+    // Without a date: the feed's is off by weeks at times, and nobody has opened the article yet.
+    const brief = t('trendBrief', { source: trend.source, title: trend.title, summary: trend.summary || trend.title })
     // Boost writes the news itself: the idea is named after the headline, not the card's selling angle.
     const ideaId = await addBriefedIdea(userId, accountId, clip(trend.title, IDEA_MAX_LENGTH), clip(brief, 2000), trend.id)
     await markTrendUsed(userId, accountId, trend.id)

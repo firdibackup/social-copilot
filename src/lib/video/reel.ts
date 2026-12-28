@@ -68,8 +68,8 @@ export async function makeReel(context: JobContext, { trendId, language, voice, 
         return null
       }) : null
     const spans = sceneSpans(spoken.map((line) => ({ voice: line })))
-    // A sad story gets no music.
-    const track = music && !script.sensitive && job.project_id ? await reelMusic(scope, job.project_id) : null
+    // The library's tracks are all calm ones; a death or a disaster gets none at all.
+    const track = music && !script.grief && job.project_id ? await reelMusic(scope, job.project_id) : null
     const look = { colors: brandColors(kit), font: isGoogleFont(kit?.headingFont) ? kit.headingFont : undefined, locale } as const
     const assemble = (visuals: SceneVisuals[]) => buildReelDoc(
       script.scenes.map((scene, index) => ({ scene, voice: spoken[index], visuals: visuals[index] })),

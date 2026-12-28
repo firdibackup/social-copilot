@@ -9,6 +9,7 @@ import { getBillingCatalog } from './billing-catalog'
 import { getBrandKit } from './brand'
 import { postColors } from './brand-presets'
 import { getAppSettings, writerModel } from './app-settings'
+import { sourceAndDay } from './boost-article'
 import { loadBoostSource, makeBoostCover, storeCover, type BoostCover } from './boost-job'
 import { addBadge, addSourceLine, badgeSpot, boostScriptText, markOpinion, pageFont, textCardPage } from './boost-layout'
 import { fetchNewsPhoto } from './boost-photo'
@@ -279,7 +280,7 @@ export async function processTemplateJob(job: ContentJob): Promise<void> {
     const pagePictures = doc.pages.map((_, index) => ({ ...own[index] }))
     doc = placePagePhotos(tint ? applyBrandColors(doc, set.slug, tint).doc : doc, pagePictures)
     if (boostSource) {
-      const sourceLine = `${label}: ${boostSource.story.source} · ${boostSource.story.date}`
+      const sourceLine = `${label}: ${sourceAndDay(boostSource.story)}`
       doc = { ...doc, pages: doc.pages.map((page, index) => {
         const sourced = index === doc.pages.length - 1 ? addSourceLine(page, sourceLine, pageFont(page)) : page
         return index === 0 && coverNode && made?.label ? creditBadge(sourced, coverNode.id, made.label) : sourced
