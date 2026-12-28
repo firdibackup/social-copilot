@@ -153,6 +153,22 @@ describe('findReelVisuals', () => {
     expect(generateImage).not.toHaveBeenCalled()
   })
 
+  it('brings the news photos of a story about one product back rather than cancel the reel', async () => {
+    const photos = ['Depan', 'Samping'].map((label, index): NewsPhoto => ({ bytes: thumb.bytes, label, pageUrl: 'https://berita.test/x', main: !index, caption: '' }))
+    const told = { product: 'Huawei MatePad Air Z' }
+    const all = [one(1), empty, empty, empty, empty, empty, empty]
+    const result = await shown(7, all, false, 4000, { ...told, photos })
+    for (const label of ['Depan', 'Samping']) {
+      const at = result.flatMap((title, scene) => (title === label ? [scene] : []))
+      expect(at).toHaveLength(2)
+      expect(at[1] - at[0]).toBeGreaterThan(1)
+    }
+    expect(result.filter((title) => title === 'kartu')).toHaveLength(3)
+    // A refused one stays out, and one photo alone can't carry seven scenes.
+    await expect(shown(7, all, false, 4000, { ...told, photos, gambar: [{ no: 2, tolak: true }] })).rejects.toMatchObject({ code: 'no_pictures' })
+    expect(generateImage).not.toHaveBeenCalled()
+  })
+
   it('turns down a picture that contradicts its sentence, before and after it is in the reel', async () => {
     const modern = { benda: [], gambar: [{ no: 2, cocok: 9, lawan: 'mesin modern' }] }
     expect(await shown(3, [one(1), modern, one(3)], false)).toEqual(['g1', AI, 'g3'])

@@ -123,7 +123,7 @@ const isBusyFile = (error: unknown) => error instanceof VideoError && error.code
  * What every scene shows. A picture belongs to one scene, shows what its sentence says, and is judged twice: found ones
  * from numbered sheets, then every one from the finished frames, words included. What fails is replaced, and in the end
  * by a card: never kept. A product the news names is only shown by the news photo or a photo of exactly that product. On
- * a story of grief nothing is drawn, and the news photo may come back once. A busy service is waited for; a scene that
+ * a story of grief nothing is drawn, and the news photo may come back once, as may the news photos of a single product. A busy service is waited for; a scene that
  * stays empty is written again once (`revise`). `assemble` lays the reel out for the frames.
  */
 export async function findReelVisuals(
@@ -229,10 +229,12 @@ export async function findReelVisuals(
   }
   const news = () => (photos[0]?.main && !picks.rejected.has(0) ? 0 : -1)
   const opener: ReelPick = { index: 0, fit: 0, general: false, shows: [] }
-  /** One picture, one scene. Only the main photo of a sad story comes back, once and not right away. */
+  /** What may come back: the main photo of a sad story, and the news photos of a story about one product, which often has no other. */
+  const comesBack = (index: number) => (sensitive ? index === news() : !!script.product && !!shown[index].photo)
+  /** One picture, one scene. What comes back does so once and not right away. */
   const unused = async (scene: number, index: number) => {
     if (!files.has(index)) return true
-    if (!sensitive || index !== news()) return false
+    if (!comesBack(index)) return false
     const id = (await files.get(index))?.assetId
     const at = visuals.flatMap((list, other) => (list.some(({ assetId }) => assetId === id) ? [other] : []))
     return at.length < 2 && at.every((other) => Math.abs(other - scene) > 1)
@@ -403,7 +405,15 @@ export async function findReelVisuals(
       }
     }
     await fillAll(bare)
-    if (sensitive && news() >= 0) for (const scene of empty()) await place(scene, [opener], spansMs[scene])
+    // On a product only where the cards crowd: the middle of a row of them first.
+    const tried = new Set<number>()
+    const bald = () => (sensitive ? empty() : crowd().filter((scene) => empty().includes(scene))).find((scene) => !tried.has(scene))
+    for (let scene = bald(); scene !== undefined; scene = bald()) {
+      tried.add(scene)
+      const back = photos.flatMap((_, index) => (comesBack(index) && !picks.rejected.has(index) ? [{ ...opener, index }] : []))
+      // One not shown yet goes before one that comes back.
+      await place(scene, back.sort((a, b) => Number(files.has(a.index)) - Number(files.has(b.index))), spansMs[scene])
+    }
   }
   const fileWaits = () => [...stalled.values()].some((tries) => tries < FILE_TRIES)
   /** Something that never got an answer may still bring a picture. */
