@@ -26,7 +26,7 @@ import { reviewFaults, type Drawings } from './reel-drawings'
 import { reelFrames } from './reel-frames'
 import { judgePictures, noPicks, planDrawings, reviewFrames, SHEET, type Asking, type ReelPick, type Shown, type Told } from './reel-judge'
 import { videoLabels } from './reel-labels'
-import { drawingPrompt, type Drawing, type ReviewShot } from './reel-prompt'
+import { drawingPrompt, FIT_MIN, type Drawing, type ReviewShot } from './reel-prompt'
 import { PictureSearch, uprightPart, type Found, type Point } from './reel-search'
 import { clipSpans } from './timeline'
 
@@ -399,6 +399,8 @@ export async function findReelVisuals(
   await hunt(true)
   tell(0.78)
 
+  /** Per scene, how often a look took its picture away. */
+  let misses = scenes.map(() => 0)
   let revised = false
   /** The scenes that found nothing are written again, once, around the pictures that are left, and get theirs. */
   const adjust = async () => {
@@ -416,6 +418,7 @@ export async function findReelVisuals(
     wish = moved(wish, () => false).map((one, scene) => one || showsChange(scenes[scene]))
     numbers = scenes.map(showsChange)
     visuals = moved(visuals, () => [])
+    misses = moved(misses, () => 0)
     picks = { ...picks, scenes: moved(picks.scenes, () => []), things: moved(picks.things, () => 0), places: moved(picks.places, () => ''), named: moved(picks.named, () => null) }
     made = new Map(next.from.flatMap((old, scene) => (old !== null && made.has(old) ? [[scene, made.get(old)!] as const] : [])))
     const fresh = next.from.flatMap((old, scene) => (old === null && !wish[scene] ? [scene] : []))
@@ -440,6 +443,8 @@ export async function findReelVisuals(
     for (const [scene, line] of scenes.entries()) cards.push(visuals[scene].length ? null : cardFor(line, [cards[scene - 1], visuals[scene + 1]?.length ? null : scenes[scene + 1]?.card]))
     return cards.map((card, scene) => ({ card, shots: visuals[scene] }))
   }
+  /** Pictures that fitted their sentence in an earlier look. One point less later doesn't undo that: the model's marks wander that much. */
+  const passed = new Set<string>()
   for (let round = 1; round <= REVIEWS_MAX; round++) {
     const last = round >= REVIEWS || sources.over
     const starts = spansMs.map((_, scene) => spansMs.slice(0, scene).reduce((sum, ms) => sum + ms, 0))
@@ -451,13 +456,15 @@ export async function findReelVisuals(
       return Math.round(clip.startMs + 0.6 * (clip.endMs - clip.startMs))
     })
     const frames = shots.length ? await reelFrames(doc, new Map([...looks].map(([id, { path }]) => [id, path])), moments) : []
-    const reviews = shots.length ? await reviewFrames(asking, story, scenes, shots, frames) : []
+    const reviews = (shots.length ? await reviewFrames(asking, story, scenes, shots, frames) : [])
+      .map((review, index) => review && (review.fit === FIT_MIN - 1 && passed.has(shots[index].assetId) ? { ...review, fit: FIT_MIN } : review))
     await context.check()
     const nobody = reviews.every((review) => !review)
     const faults = reviewFaults(reviews, shots)
     // One the answer skipped is looked at again before it goes.
     if (!last && !nobody) for (const index of faults.keys()) if (!reviews[index]) faults.delete(index)
     const skipped = reviews.some((review) => !review)
+    for (const [index, review] of reviews.entries()) if (review && !faults.has(index)) passed.add(shots[index].assetId)
     for (const [index, review] of reviews.entries()) {
       if (!review) continue
       const { scene, assetId } = shots[index]
@@ -482,11 +489,17 @@ export async function findReelVisuals(
     if (nobody || round === REVIEWS_MAX || judge.over || (last && !crowd().length)) break
     const before = new Set(visuals.flat().map(({ assetId }) => assetId))
     const left = [...gone].filter((scene) => !visuals[scene].length).sort((a, b) => a - b)
-    for (const scene of left) await fill(scene)
-    await drawAll(left, why)
+    for (const scene of left) {
+      misses[scene]++
+      await fill(scene)
+    }
+    // A sentence no picture suited twice is written again, if the reel needs one there, before more are drawn for it.
+    const hard = revised || !revise ? [] : left.filter((scene) => !visuals[scene].length && misses[scene] >= 2)
+    await drawAll(left.filter((scene) => !hard.includes(scene)), why)
+    if (hard.length && crowd().length) await adjust()
     // Too many cards: those that could have been a picture are planned after all, and drawn until it is enough.
     const soft = crowd().filter((scene) => !numbers[scene])
-    if (soft.length) await drawAll(soft, why, true)
+    if (soft.length) await drawAll(soft, revised ? [] : why, true)
     // What the look took away may be waiting at a service that was too busy before.
     await hunt()
     if (crowd().length) await adjust()

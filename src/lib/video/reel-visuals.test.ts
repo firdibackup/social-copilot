@@ -200,6 +200,12 @@ describe('findReelVisuals', () => {
     expect(await shown(4, [one(1), one(2), one(3), one(4)], false, 4000, { review: late([4]) })).toEqual([AI, AI, AI, 'kartu'])
   })
 
+  it('keeps a picture that passed when a later look marks it a point lower, but not when that look finds a flaw', async () => {
+    const later = (more: object): Rows => (round) => (round ? [row(1, more)] : [row(2, { cocok: 3 })])
+    expect((await shown(4, [one(1), one(2), one(3), one(4)], false, 4000, { review: later({ cocok: 6 }) }))[0]).toBe('g1')
+    expect((await shown(4, [one(1), one(2), one(3), one(4)], false, 4000, { review: later({ cacat: 'ada coretan' }) }))[0]).not.toBe('g1')
+  })
+
   it('makes a card of a drawing nobody could look at', async () => {
     const context = await job()
     const scenes = ['g1', 'g2', 'g3'].map((query) => scene(query))
@@ -427,6 +433,24 @@ describe('findReelVisuals with the pictures there are', () => {
     }
     const found = await findReelVisuals(await job(), story, { scenes, sensitive: true, crime: false, mayDraw: false }, scenes.map(() => 4000), [], (visuals) => assemble(current, 4000)(visuals), () => {}, 'id', revise)
     expect(found.map(({ card, shots }) => (card ? 'kartu' : shots[0].credit.replace(/^.*Foto: | \/ CC0$/g, '')))).toEqual(['g1', 'kartu', 'lama', 'kartu'])
+  })
+
+  it('writes a sentence again that no picture suited twice, before the last looks are spent on it', async () => {
+    const scenes = ['g1', 'g2', 'g3', 'g4'].map((query) => scene(query))
+    let current = scenes
+    // Whatever scenes 2 to 4 show misses their sentence, until they are written again.
+    answers(() => JSON.stringify({ gambar: [], adegan: [one(1), empty, empty, empty] }), { review: () => (current === scenes ? [2, 3, 4].map((no) => row(no, { cocok: 4 })) : []) })
+    let looks = 0
+    const revise = vi.fn<Revise>(async () => {
+      looks = vi.mocked(writerCompletion).mock.calls.filter(([[system]]) => String(system.content).startsWith('Kamu pemeriksa terakhir')).length
+      current = [scenes[0], scene('baru dua'), scene('baru tiga'), scene('baru empat')]
+      return { scenes: current, spansMs: current.map(() => 4000), from: [0, null, null, null] }
+    })
+    vi.mocked(writerCompletion).mockClear()
+    const found = await findReelVisuals(await job(), story, { scenes, sensitive: false, crime: false, mayDraw: true }, scenes.map(() => 4000), [], (visuals) => assemble(current, 4000)(visuals), () => {}, 'id', revise)
+    expect(revise).toHaveBeenCalledTimes(1)
+    expect(looks).toBe(2)
+    expect(found.filter(({ card }) => card)).toHaveLength(0)
   })
 
   it('leaves the script alone when the cards fit, and ends when the writer has nothing better', async () => {
