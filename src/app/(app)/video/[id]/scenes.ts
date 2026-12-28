@@ -37,9 +37,16 @@ export function scenes(doc: VideoDoc): Scene[] {
   return [...out, ...loose].sort((a, b) => a.startMs - b.startMs)
 }
 
-/** What a scene says on screen: its largest text. A scene still lasts while the next one comes in, so a text belongs to the last scene that began before it. */
-export function headlineOf(doc: VideoDoc, rows: readonly Scene[], scene: Scene): TextItem | null {
+/**
+ * What a scene says on screen: every line of its card, or else its largest text. A scene still lasts while the next
+ * one comes in, so a text belongs to the last scene that began before it.
+ */
+export function textsOf(doc: VideoDoc, rows: readonly Scene[], scene: Scene): TextItem[] {
   const own = headlines(doc).filter((item) => rows.findLast((row) => row.clipId && row.startMs <= item.startMs + FRAME_SLACK_MS) === scene)
+  // An arrow or a dash of the design says nothing on its own.
+  const card = own.filter((item) => item.card && /[\p{L}\p{N}]/u.test(item.text))
+  if (card.length) return card
   const size = (item: TextItem) => item.style.size * item.transform.scale
-  return own.reduce<TextItem | null>((best, item) => best && size(best) >= size(item) ? best : item, null)
+  const largest = own.reduce<TextItem | null>((best, item) => best && size(best) >= size(item) ? best : item, null)
+  return largest ? [largest] : []
 }

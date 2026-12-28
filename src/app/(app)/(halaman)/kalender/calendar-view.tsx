@@ -190,6 +190,7 @@ async function loadDrafts(userId: string, accountId: string): Promise<DraftCard[
       subtitle: post.subtitle,
       coverUrl: post.coverUrl,
       slideCount: post.slideCount,
+      reel: post.reel,
       instagram: post.instagramEnabled,
       threads: post.threadsEnabled,
     }))

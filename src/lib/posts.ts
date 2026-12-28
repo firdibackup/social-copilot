@@ -314,6 +314,8 @@ export interface ContentListItem {
   coverUrl: string | null
   /** Photos plus slides still being made. */
   slideCount: number
+  /** It goes out as a Reel: its one photo is the cover. */
+  reel: boolean
   /** Slides still waiting, being made or being revised. */
   inProgress: number
   instagramEnabled: boolean
@@ -337,6 +339,7 @@ interface ContentListRow {
   slide_edit_jobs?: SlideEditRow[]
   instagram_enabled: boolean
   post_threads: { enabled: boolean } | { enabled: boolean }[] | null
+  post_videos?: { post_id: string } | { post_id: string }[] | null
 }
 
 const threadsEnabledOf = (value: ContentListRow['post_threads']) =>
@@ -349,7 +352,7 @@ export async function listContentPosts(userId: string, accountId: string, locale
     await db()
       .from('posts')
       .select(
-        'id, updated_at, title, caption, status, scheduled_at, instagram_enabled, post_media(position, assets(id, storage_path)), post_slides(id, status, updated_at), post_threads(enabled), content_jobs(kind, status), slide_edit_jobs(id, asset_id, status)',
+        'id, updated_at, title, caption, status, scheduled_at, instagram_enabled, post_media(position, assets(id, storage_path)), post_slides(id, status, updated_at), post_threads(enabled), post_videos(post_id), content_jobs(kind, status), slide_edit_jobs(id, asset_id, status)',
       )
       .eq('user_id', userId)
       .eq('account_id', accountId)
@@ -381,6 +384,7 @@ export async function listContentPosts(userId: string, accountId: string, locale
       coverUrl: covers[index] ? urls[urlIndex++] : null,
       coverAssetId: [...row.post_media].sort((a, b) => a.position - b.position)[0]?.assets.id ?? null,
       slideCount: row.post_media.length + unfinished.length,
+      reel: Boolean([row.post_videos].flat()[0]),
       inProgress: (pending ? 1 : 0) + unfinished.filter((slide) => slide.status === 'pending' || slide.status === 'generating').length
         + activeEdits(row.slide_edit_jobs),
       instagramEnabled: row.instagram_enabled,

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { newAudio, newClip, newText, emptyDoc } from '@/lib/video/defaults'
 import type { Clip, VideoDoc } from '@/lib/video/doc'
-import { headlineOf, scenes } from './scenes'
+import { scenes, textsOf } from './scenes'
 
 const clip = (id: string, extra: Partial<Clip> = {}): Clip => ({ ...newClip({ kind: 'color', color: '#000000' }), id, durationMs: 3000, transition: { kind: 'none', durationMs: 0 }, ...extra })
 const voice = (id: string, clipId: string | null, startMs: number, durationMs: number): VideoDoc['audio'][number] => ({
@@ -26,7 +26,7 @@ describe('scenes', () => {
   })
 })
 
-describe('headlineOf', () => {
+describe('textsOf', () => {
   it('gives a title to the scene that comes in with it, not to the one still going out', () => {
     // The first clip runs 300 ms into the second, which is when the second scene's title appears.
     const doc: VideoDoc = {
@@ -35,6 +35,12 @@ describe('headlineOf', () => {
     }
     const rows = scenes(doc)
     expect(rows[0].endMs).toBeGreaterThan(rows[1].startMs)
-    expect(rows.map((row) => headlineOf(doc, rows, row)?.text)).toEqual(['Judul satu', 'Judul dua'])
+    expect(rows.map((row) => textsOf(doc, rows, row).map((item) => item.text))).toEqual([['Judul satu'], ['Judul dua']])
+  })
+  it('gives all the lines of a card, without an arrow that says nothing on its own', () => {
+    const line = (text: string, startMs: number) => newText(text, startMs, 6000 - startMs, { card: true })
+    const doc: VideoDoc = { ...emptyDoc(), clips: [clip('a'), clip('b')], texts: [newText('Judul', 0, 2700), line('Harga solar', 3000), line('Rp16.750', 3400), line('↑', 3500), line('dari Rp6.800', 4200)] }
+    const rows = scenes(doc)
+    expect(rows.map((row) => textsOf(doc, rows, row).map((item) => item.text))).toEqual([['Judul'], ['Harga solar', 'Rp16.750', 'dari Rp6.800']])
   })
 })

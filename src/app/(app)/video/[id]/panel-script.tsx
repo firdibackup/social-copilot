@@ -10,7 +10,7 @@ import { VOICE_TEXT_MAX } from '@/lib/video/options'
 import { clock, cx, FIELD, FOCUS, PRIMARY, SECONDARY } from './controls'
 import { useEditor } from './editor-context'
 import { RemakeButton, VoiceFailed } from './panel-voice'
-import { headlineOf, scenes, type Scene } from './scenes'
+import { scenes, textsOf, type Scene } from './scenes'
 
 /** What `Clip.line` holds; a sentence that has a voice may be longer. */
 const LINE_MAX = 400
@@ -44,7 +44,7 @@ export function ScriptPanel() {
       )}
       <VoiceFailed />
       <ol className="space-y-2">
-        {rows.map((scene, index) => <SceneRow key={scene.key} scene={scene} title={headlineOf(doc, rows, scene)} number={index + 1} active={active === scene.key} />)}
+        {rows.map((scene, index) => <SceneRow key={scene.key} scene={scene} shown={textsOf(doc, rows, scene)} number={index + 1} active={active === scene.key} />)}
       </ol>
       <NewSentence />
       {stale.length > 1 && <div className="sticky bottom-0 -mx-3 border-t border-hairline bg-white px-3 py-3"><RemakeButton ids={stale} label={t('audioPanel.remakeSome', { count: stale.length })} strong /></div>}
@@ -58,7 +58,7 @@ function useSceneAtPlayhead(rows: readonly Scene[]): string | null {
   return useSyncExternalStore(playhead.subscribe, () => rows.findLast((row) => row.startMs <= playhead.get())?.key ?? null, () => null)
 }
 
-function SceneRow({ scene, title, number, active }: { scene: Scene; title: TextItem | null; number: number; active: boolean }) {
+function SceneRow({ scene, shown, number, active }: { scene: Scene; shown: TextItem[]; number: number; active: boolean }) {
   const t = useTranslations('video')
   const h = useTranslations('video.halaman.script')
   const { doc, voices, playhead, seek, pause, select, replacePicture } = useEditor()
@@ -86,10 +86,17 @@ function SceneRow({ scene, title, number, active }: { scene: Scene; title: TextI
       </div>
       <textarea id={id} rows={text.length > 90 ? 4 : 3} maxLength={silent ? LINE_MAX : VOICE_TEXT_MAX} placeholder={h('placeholder')} disabled={voices.busy.includes(target)} value={text}
         onFocus={show} onChange={(event) => voices.write(target, event.target.value)} className={cx(FIELD, 'py-2 leading-relaxed')} />
-      {title && (
-        <button type="button" onClick={() => { show(); select(title.id) }} className={cx('flex min-h-8 w-full items-baseline gap-1.5 rounded-md text-left text-xs hover:underline', FOCUS)}>
-          <span className="shrink-0 text-ink-muted">{h('onScreen')}</span><span className="truncate font-medium text-ink">{title.text}</span>
-        </button>
+      {shown.length > 0 && (
+        <div className="text-xs">
+          <p className="text-ink-muted">{h('onScreen')}</p>
+          <ul>
+            {shown.map((item) => (
+              <li key={item.id}>
+                <button type="button" onClick={() => { show(); select(item.id) }} className={cx('min-h-8 w-full rounded-md py-1 text-left leading-snug font-medium break-words text-ink hover:underline', FOCUS)}>{item.text.replace(/\s+/g, ' ')}</button>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
       {line !== null && voices.stale.includes(line) && <RemakeButton ids={[line]} label={silent ? h('make') : t('audioPanel.again')} />}
     </li>
