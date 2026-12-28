@@ -42,10 +42,11 @@ const WHOLE_ZOOMS = [1, 1.18, 1.08]
 const MUSIC_FADE_IN_MS = 800
 const MUSIC_FADE_OUT_MS = 1500
 /**
- * Music about 20 dB under the voice while someone speaks. Measured in loudness (LUFS): the library's tracks are -16 to -17,
- * Ardi speaks at -17 and the other voices at -20 to -21; ducking takes 13 dB more off.
+ * Music 18 to 22 dB under the voice while someone speaks. Measured in loudness (LUFS): the library's tracks are -16 to -17,
+ * Ardi speaks at -17 and the other voices at -20 to -21; ducking takes 13 dB more off. A song's quiet parts fall 2 to 4 dB lower
+ * in a finished reel, so this aims at the loud end.
  */
-const musicVolume = (voice: string) => voice === 'id-ID-ArdiNeural' ? 0.42 : 0.3
+const musicVolume = (voice: string) => voice === 'id-ID-ArdiNeural' ? 0.52 : 0.37
 
 /** Titles hang from this height, clear of the credit above them however many lines they take. */
 const TITLE_TOP = 0.2
