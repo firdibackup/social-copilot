@@ -4,7 +4,7 @@ import { cookies } from 'next/headers'
 import { notFound, redirect } from 'next/navigation'
 import { connection } from 'next/server'
 import { cache } from 'react'
-import { parseAdminEmails } from './admin-options'
+import { isAdminEmail } from './admin-options'
 import { getCurrentPeriod, type Period } from './billing'
 import { getConnectedAccountId } from './connection'
 import { env } from './env'
@@ -79,8 +79,7 @@ export async function requireUser(): Promise<string> {
 }
 
 /** Whether the user is one of ADMIN_EMAILS. Admins need no subscription for the admin pages. */
-export const isAdmin = (user: SessionUser) =>
-  user.email !== '' && parseAdminEmails(process.env.ADMIN_EMAILS).has(user.email.toLowerCase())
+export const isAdmin = (user: SessionUser) => isAdminEmail(user.email)
 
 /**
  * The signed-in admin, for every admin page, action and route. Anyone else gets a 404, so the pages don't announce

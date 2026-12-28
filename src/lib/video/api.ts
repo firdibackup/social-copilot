@@ -3,10 +3,10 @@ import type { AccountScope } from '../auth'
 import { describeError } from '../errors'
 import { isUuid } from '../params'
 import { isSameOrigin } from '../same-origin'
-import { requireVideo } from './access'
 import { VideoError } from './error'
 import { videoErrorCode } from './error-code'
 import type { VideoErrorCode } from './options'
+import { requireVideo } from './require-video'
 
 /** What every /api/video route shares: who may ask, how a body is read and how a refusal is answered. */
 

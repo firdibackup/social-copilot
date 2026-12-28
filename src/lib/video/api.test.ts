@@ -3,7 +3,8 @@ import { PUT } from '@/app/api/video/projects/[id]/route'
 import { POST as retry } from '@/app/api/video/jobs/[id]/route'
 import { POST as upload } from '@/app/api/video/media/route'
 import { hasStorageRoom } from '../storage-quota'
-import { canMakeReels, requireVideo } from './access'
+import { canMakeReels } from './access'
+import { requireVideo } from './require-video'
 import { emptyDoc, newClip } from './defaults'
 import { enqueueVideoJob, getVideoJob, retryVideoJob } from './jobs'
 import { createVideoAsset, startVideoUpload } from './media'
@@ -11,7 +12,8 @@ import { loadVideoProject, saveVideoProject } from './projects'
 import { parseHit, requestImport, requestReelPost, requestRender, requestVoice } from './requests'
 import { saveReelPost } from './reel-post'
 
-vi.mock('./access', () => ({ requireVideo: vi.fn(async () => scope), canMakeReels: vi.fn(async () => true) }))
+vi.mock('./access', () => ({ canMakeReels: vi.fn(async () => true) }))
+vi.mock('./require-video', () => ({ requireVideo: vi.fn(async () => scope) }))
 vi.mock('./jobs', () => ({ enqueueVideoJob: vi.fn(async () => 'job'), getVideoJob: vi.fn(), retryVideoJob: vi.fn(), cancelVideoJob: vi.fn() }))
 vi.mock('./media', () => ({ createVideoAsset: vi.fn(async () => 'aset'), startVideoUpload: vi.fn(async () => ({ id: 'aset', uploadUrl: 'https://uji.test' })), listVideoMedia: vi.fn(), videoMediaByIds: vi.fn() }))
 vi.mock('./projects', () => ({ loadVideoProject: vi.fn(), saveVideoProject: vi.fn(), updateVideoProject: vi.fn(), deleteVideoProject: vi.fn(), getVideoProject: vi.fn(), cleanTitle: String }))

@@ -26,6 +26,9 @@ export function parseAdminEmails(value: string | undefined): Set<string> {
   )
 }
 
+/** Whether this is the email of an admin. */
+export const isAdminEmail = (email: string): boolean => email !== '' && parseAdminEmails(process.env.ADMIN_EMAILS).has(email.toLowerCase())
+
 /** What admins can override; null keeps the default from code or .env. */
 export interface SettingsInput {
   textModel: string | null

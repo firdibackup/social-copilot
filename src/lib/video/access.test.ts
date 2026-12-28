@@ -1,13 +1,15 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getAppSettings, type AppSettings } from '../app-settings'
 import { currentUser, requireAccount } from '../auth'
-import { canMakeReels, canUseVideo, requireVideo } from './access'
+import { canMakeReels, canUseVideo } from './access'
+import { requireVideo } from './require-video'
 
 vi.mock('next/navigation', () => ({ notFound: () => { throw new Error('404') } }))
 vi.mock('../app-settings', () => ({ getAppSettings: vi.fn(async () => ({ videoAccess: 'test' })) }))
 const emails: Record<string, string> = { admin: 'admin@uji.test', uji: 'kopi@uji.test', biasa: 'lain@uji.test' }
 vi.mock('../supabase', () => ({ db: () => ({ auth: { admin: { getUserById: async (id: string) => ({ data: { user: { email: emails[id] } }, error: null }) } } }) }))
-vi.mock('../auth', () => ({ currentUser: vi.fn(), requireAccount: vi.fn(async () => ({ userId: 'u1', accountId: 'ig1' })), isAdmin: (user: { email: string }) => user.email === 'admin@uji.test' }))
+vi.mock('../auth', () => ({ currentUser: vi.fn(), requireAccount: vi.fn(async () => ({ userId: 'u1', accountId: 'ig1' })) }))
+beforeEach(() => vi.stubEnv('ADMIN_EMAILS', 'admin@uji.test'))
 const who = (...emails: string[]) => Promise.all(emails.map((email) => canUseVideo({ id: 'u1', email })))
 afterEach(() => vi.unstubAllEnvs())
 
