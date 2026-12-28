@@ -18,7 +18,7 @@ import { reelMusic } from './music'
 import { REEL_UNITS, VOICES, type VoiceName } from './options'
 import { buildReelDoc, sceneSpans, type SceneVisuals } from './reel-doc'
 import { reelSourceLabel } from './reel-prompt'
-import { reviseReelScript, writeReelScript } from './reel-script'
+import { reviseReelScript, shortenReel, writeReelScript } from './reel-script'
 import { findReelVisuals, type NewsPhoto, type Revise } from './reel-visuals'
 import { docAssetIds } from './timeline'
 import { parseVideoDoc } from './validate'
@@ -85,7 +85,7 @@ export async function makeReel(context: JobContext, { trendId, language, voice, 
     // Only what changed is read out again. When any of it fails the first script stays, which has its voice already.
     const revise: Revise = async (bare, pictures) => {
       try {
-        const next = await reviseReelScript(script, bare, pictures, { story, brand, language, voiceLabel, signal })
+        const next = pictures ? await reviseReelScript(script, bare, pictures, { story, brand, language, voiceLabel, signal }) : shortenReel(script, bare, story, language)
         if (!next) return null
         const lines: SpokenLine[] = []
         for (const { say } of next.script.scenes) {

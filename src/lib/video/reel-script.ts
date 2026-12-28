@@ -318,6 +318,17 @@ export async function writeReelScript(story: BoostStory, brand: BrandContext | n
 /** Fewer scenes than this, or shorter than a reel may be, is no longer the story. */
 const REVISED_MIN = 5
 
+/** The script without these scenes; null when that takes away its opening, its end or its source, or leaves too little. `from` as in `reviseReelScript`. */
+export function shortenReel(script: ReelScript, out: readonly number[], story: BoostStory, language: ContentLanguage): { script: ReelScript; from: number[] } | null {
+  const from = script.scenes.flatMap((_, scene) => (out.includes(scene) ? [] : [scene]))
+  const scenes = from.map((scene) => script.scenes[scene])
+  const source = story.source.toLowerCase()
+  if (out.some((scene) => !scene || scene === script.scenes.length - 1 || script.scenes[scene].voice.toLowerCase().includes(source))) return null
+  if (scenes.length < REVISED_MIN || secondsOf(scenes, SPEED.ardi) < REEL_LIMITS.seconds.min) return null
+  const next = closeReel({ ...script, scenes }, language)
+  return reelFaults(next, story).length > reelFaults(script, story).length ? null : { script: next, from }
+}
+
 /**
  * The script with only its `bare` scenes, those that found no picture, written again, joined or left out; null when that
  * came to nothing. `from` is the old number of every scene that kept its words, null for a new one. A new scene passes

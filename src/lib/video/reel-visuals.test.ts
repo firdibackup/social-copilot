@@ -453,12 +453,27 @@ describe('findReelVisuals with the pictures there are', () => {
     expect(found.filter(({ card }) => card)).toHaveLength(0)
   })
 
+  it('leaves out one middle scene without a picture rather than cancel the reel, one with a number last', async () => {
+    const scenes = ['g1', 'g2', 'g3', 'g4', 'g5', 'g6', 'g7'].map((query, index) => scene(query, { voice: index === 5 ? 'Api padam pukul 20.42.' : 'Pabriknya terbakar.' }))
+    let current = scenes
+    answers(() => JSON.stringify({ gambar: [], adegan: [empty, one(2), one(3), empty, one(5), empty, empty] }))
+    const revise = vi.fn<Revise>(async (bare, pictures) => {
+      if (pictures) return null
+      const from = scenes.flatMap((_, index) => (bare.includes(index) ? [] : [index]))
+      current = from.map((index) => scenes[index])
+      return { scenes: current, spansMs: current.map(() => 4000), from }
+    })
+    const found = await findReelVisuals(await job(), story, { scenes, sensitive: true, crime: false, mayDraw: false }, scenes.map(() => 4000), [], (visuals) => assemble(current, 4000)(visuals), () => {}, 'id', revise)
+    expect(revise.mock.calls.at(-1)).toEqual([[3], null])
+    expect(found.map(({ card, shots }) => (card ? 'kartu' : shots[0].credit.replace(/^.*Foto: | \/ CC0$/g, '')))).toEqual(['kartu', 'g2', 'g3', 'g5', 'kartu', 'kartu'])
+  })
+
   it('leaves the script alone when the cards fit, and ends when the writer has nothing better', async () => {
     const revise = vi.fn<Revise>(async () => null)
     expect(await shown(4, [one(1), empty, one(3), empty], true, 4000, { revise })).toEqual(['g1', 'kartu', 'g3', 'kartu'])
     expect(revise).not.toHaveBeenCalled()
     await expect(shown(4, [one(1), empty, empty, empty], true, 4000, { revise })).rejects.toMatchObject({ code: 'no_pictures' })
-    expect(revise).toHaveBeenCalledTimes(1)
+    expect(revise.mock.calls.filter(([, pictures]) => pictures)).toHaveLength(1)
   })
 
   it('never draws the real work a sentence is about', async () => {

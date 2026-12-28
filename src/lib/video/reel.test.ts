@@ -8,7 +8,7 @@ import type { MediaHit } from './options'
 import { buildReelDoc, cardsMax, fillSpeed, STILL_MS, type ReelPart, type ReelVisual } from './reel-doc'
 import { parseReelPicks } from './reel-judge'
 import { buildReelMessages, reelSourceLabel } from './reel-prompt'
-import { closeReel, parseReelAnswer, reelFaults, reelIssues, reviseReelScript, settleReel, unknownNumbers, writeReelScript } from './reel-script'
+import { closeReel, parseReelAnswer, reelFaults, reelIssues, reviseReelScript, settleReel, shortenReel, unknownNumbers, writeReelScript } from './reel-script'
 import { sharpHit, uprightPart } from './reel-search'
 import { closerPoint, crowdedCards, pointAt } from './reel-visuals'
 import { clipSpans, docAssetIds, docDurationMs } from './timeline'
@@ -205,6 +205,19 @@ describe('a script written again around its pictures', () => {
     // Sent back once with the reason.
     expect(writerCompletion).toHaveBeenCalledTimes(2)
     expect(JSON.stringify(vi.mocked(writerCompletion).mock.calls[1][0])).toContain('angka ini tidak ada di berita: 45')
+  })
+
+  it('leaves a scene out as it is, but never the opening, the end, the source or more than a reel can miss', () => {
+    const before = script()
+    const plain = before.scenes.findIndex(({ voice }, index) => index > 0 && index < 5 && !voice.includes(story.source))
+    const next = shortenReel(before, [plain], story, 'id')!
+    expect(next.from).toEqual([0, 1, 2, 3, 4, 5].filter((index) => index !== plain))
+    expect(next.script.scenes.map(({ say }) => say).slice(0, -1)).toEqual(before.scenes.filter((_, index) => index !== plain).map(({ say }) => say).slice(0, -1))
+    expect(shortenReel(before, [0], story, 'id')).toBeNull()
+    expect(shortenReel(before, [5], story, 'id')).toBeNull()
+    expect(shortenReel(before, [2, 3], story, 'id')).toBeNull()
+    const named = { ...before, scenes: before.scenes.map((scene, index) => (index === 2 ? { ...scene, voice: `Menurut ${story.source}, ${long}` } : scene)) }
+    expect(shortenReel(named, [2], story, 'id')).toBeNull()
   })
 })
 
