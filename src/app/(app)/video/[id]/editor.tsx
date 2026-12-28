@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation'
 import { useTranslations } from 'next-intl'
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { Locale } from '@/i18n/locale-config'
 import { errorCode, videoApi } from '@/lib/video/client'
 import { insertAudio, insertClip, insertMusic, insertOverlay, replaceFile, stockCredit } from '@/lib/video/compose'
@@ -53,6 +53,8 @@ export function VideoEditor({ project, locale, reload }: { project: VideoProject
   const [replacing, setReplacing] = useState<string | null>(null)
   const [message, setMessage] = useState<{ text: string; tone: Tone } | null>(null)
   const [finishAt, setFinishAt] = useState<number | null>(null)
+  // Next keeps the editor alive after it is left. A modal left open here would block every click on the next page.
+  useLayoutEffect(() => () => setFinishAt(null), [])
   const [canvas, setCanvas] = useState<HTMLCanvasElement | null>(null)
   const assets = useMemo(() => Object.fromEntries(Object.values(files).flatMap((file) => file.url ? [[file.id, { url: file.url, kind: file.kind }]] : [])), [files])
   const { state, playhead, seek, pause, toggle } = usePlayer(canvas, doc, assets, (assetId) => { if (assetId) renew() })

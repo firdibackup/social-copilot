@@ -48,6 +48,8 @@ export function TimelineView() {
   const [drag, setDrag] = useState<DragState | null>(null)
   const [menu, setMenu] = useState<MenuAt | null>(null)
   const [help, setHelp] = useState(false)
+  // Not left open behind the next page: see VideoEditor.
+  useLayoutEffect(() => () => setHelp(false), [])
   const mod = useModKey()
   const scroller = useRef<HTMLDivElement>(null)
   const origin = useRef<HTMLDivElement>(null)

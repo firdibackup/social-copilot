@@ -4,7 +4,7 @@ import { Copy, EllipsisVertical, Film, Flame, Pencil, Plus, Trash2, type LucideI
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useTranslations } from 'next-intl'
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { confirmDialog } from '@/components/confirm-dialog'
 import type { Locale } from '@/i18n/locale-config'
 import { formatListTime, formatShortDate, formatShortDateTime, slotLabel } from '@/lib/format'
@@ -30,6 +30,8 @@ export function VideoList({ projects, reels, now, locale }: { projects: VideoPro
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<VideoErrorCode | null>(null)
   const [renaming, setRenaming] = useState<string | null>(null)
+  // Next keeps this page alive behind the editor. A modal left open here would block every click there.
+  useLayoutEffect(() => () => setCreating(false), [])
 
   const waiting = projects?.some((project) => videoBadge(project) === 'making') ?? false
   useEffect(() => {

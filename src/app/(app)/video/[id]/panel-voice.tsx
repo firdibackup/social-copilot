@@ -2,7 +2,7 @@
 
 import { AudioLines, Check, LoaderCircle, Mic, TriangleAlert, Upload } from 'lucide-react'
 import { useTranslations } from 'next-intl'
-import { useState } from 'react'
+import { useLayoutEffect, useState } from 'react'
 import { VOICES } from '@/lib/video/options'
 import { cx, FOCUS, Note, PRIMARY, SECONDARY, Slider } from './controls'
 import { useEditor } from './editor-context'
@@ -15,6 +15,8 @@ export function VoicePanel() {
   const { voices, playhead, say } = useEditor()
   const { reader, setReader, ids, stale, busy } = voices
   const [recording, setRecording] = useState(false)
+  // Not left open behind the next page: see VideoEditor.
+  useLayoutEffect(() => () => setRecording(false), [])
   const rate = reader.ratePct
   return (
     <div className="space-y-5 px-4 pb-6">
