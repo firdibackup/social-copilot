@@ -71,19 +71,25 @@ export function retimeWords(spoken: readonly CaptionWord[], written: string): Ca
   let fromB = 0
   const gap = (toA: number, toB: number) => {
     const words = target.slice(fromB, toB)
-    if (!words.length) return
+    if (!words.length) {
+      // Said but not written, "US$2 juta" read with "dolar Amerika": the word before stays on while the voice goes on.
+      const last = out.at(-1)
+      if (last && toA > fromA) last.endMs = Math.max(last.endMs, spoken[toA - 1].endMs)
+      return
+    }
     const startMs = fromA < spoken.length ? spoken[fromA].startMs : spoken.at(-1)!.endMs
     const endMs = toA > fromA ? spoken[toA - 1].endMs : spoken[Math.min(toA, spoken.length - 1)].startMs
     if (endMs - startMs >= words.length * 60) return share(words, startMs, endMs)
     // Words that were written but not read: they appear with the word before.
     const last = out.pop()
-    if (last) return share([last.text, ...words], last.startMs, last.endMs)
+    if (last) return share([last.text, ...words], last.startMs, Math.max(last.endMs, endMs))
     share(words, spoken[0].startMs, spoken[0].endMs)
   }
   while (i < a.length && j < b.length) {
     if (a[i] && a[i] === b[j]) {
       gap(i, j)
-      out.push({ text: target[j], startMs: spoken[i].startMs, endMs: spoken[i].endMs })
+      // Before the first written word, the voice may already be saying something: it is on from there.
+      out.push({ text: target[j], startMs: out.length ? spoken[i].startMs : spoken[0].startMs, endMs: spoken[i].endMs })
       fromA = ++i
       fromB = ++j
     } else if (table[i + 1][j] >= table[i][j + 1]) i++

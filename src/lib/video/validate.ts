@@ -163,6 +163,7 @@ function clip(value: unknown, path: string): Clip {
     transition: {
       kind: oneOf(transition.kind, TRANSITIONS, `${path}.transition.kind`),
       durationMs: ms(transition.durationMs, 0, 3000, `${path}.transition.durationMs`),
+      ...(transition.noSliver === true && { noSliver: true as const }),
     },
     credit: text(row.credit, 300, `${path}.credit`),
     sourceUrl: webAddress(row.sourceUrl, `${path}.sourceUrl`),
@@ -227,7 +228,7 @@ function captions(value: unknown): Captions {
     words: list(row.words, DOC_LIMITS.words, 'captions.words', (item, path) => {
       const word = fields(item, path)
       const startMs = ms(word.startMs, 0, VIDEO_MAX_MS, `${path}.startMs`)
-      return { text: text(word.text, 60, `${path}.text`), startMs, endMs: ms(word.endMs, startMs, VIDEO_MAX_MS, `${path}.endMs`), ...(word.glue === true && { glue: true as const }) }
+      return { text: text(word.text, 60, `${path}.text`), startMs, endMs: ms(word.endMs, startMs, VIDEO_MAX_MS, `${path}.endMs`), ...(word.glue === true && { glue: true as const }), ...(word.end === true && { end: true as const }) }
     }).toSorted((a, b) => a.startMs - b.startMs),
     preset: oneOf(row.preset, CAPTION_PRESETS, 'captions.preset'),
     style: textStyle(row.style, 'captions.style'),

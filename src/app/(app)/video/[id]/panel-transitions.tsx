@@ -52,7 +52,7 @@ export function TransitionsPanel() {
   const drawExample = (ctx: CanvasRenderingContext2D, which: Transition, ms: number) => {
     const progress = Math.min(1, Math.max(0, (ms - 350) / 800))
     if (which === 'none') ctx.drawImage(sides[ms < 750 ? 0 : 1].canvas, 0, 0)
-    else drawTransition(ctx, which, progress, sides[0], sides[1], resolveSources(ctx, sources), ms, size[0], size[1])
+    else drawTransition(ctx, { ...after.transition, kind: which }, progress, sides[0], sides[1], resolveSources(ctx, sources), ms, size[0], size[1])
   }
   const play = () => {
     window.clearTimeout(stop.current)

@@ -78,7 +78,8 @@ export interface Clip {
   frame?: { color: string; to: string; accent: string; aspect: number; top: number }
   look: Look
   /** Into this clip from the one before; ignored on the first clip. */
-  transition: { kind: Transition; durationMs: number }
+  /** `noSliver`: a slide, push or wipe never shows just a thin strip of a picture, which reads as a line at the edge. */
+  transition: { kind: Transition; durationMs: number; noSliver?: true }
   /** Who made it, for the credit line: "Foto: Nama / CC BY 4.0". '' when none is needed. */
   credit: string
   sourceUrl: string
@@ -109,11 +110,14 @@ export interface TextStyle {
   letterSpacing: number
 }
 /** `pinned`: the owner put it where it is, so `engine/layout.ts` leaves it there in every shape. */
-/** `title`: a scene's title on screen; subtitles that would only say it again stay hidden under it. */
+/** `title`: a scene's title on screen, which gives way to a subtitle that says the same (see `titleWindow`). */
 export interface TextItem extends Timed { text: string; width: number; style: TextStyle; pinned?: true; title?: true }
 
-/** `glue`: stays on the same subtitle page and line as the next word, as the two halves of a name do. */
-export interface CaptionWord { text: string; startMs: number; endMs: number; glue?: true }
+/**
+ * `glue`: stays on the same subtitle page and line as the next word, as the two halves of a name do.
+ * `end`: no subtitle goes on past this word, as at the end of a spoken line that has no full stop.
+ */
+export interface CaptionWord { text: string; startMs: number; endMs: number; glue?: true; end?: true }
 export interface Captions {
   on: boolean
   words: CaptionWord[]

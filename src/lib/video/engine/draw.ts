@@ -413,7 +413,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, doc: VideoDoc, atMs: nu
     const to = sources.scratch('layer:to', W, H)
     drawClip(from.ctx, doc, active.previous, atMs, sources, W, H)
     drawClip(to.ctx, doc, active.current, atMs, sources, W, H)
-    drawTransition(ctx, active.current.clip.transition.kind, active.progress, from, to, sources, atMs, W, H)
+    drawTransition(ctx, active.current.clip.transition, active.progress, from, to, sources, atMs, W, H)
   } else if (active) {
     drawClip(ctx, doc, active.current, atMs, sources, W, H)
   }
@@ -422,8 +422,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, doc: VideoDoc, atMs: nu
   for (const overlay of texts.overlays) if (isVisible(overlay, atMs)) drawOverlay(ctx, overlay, atMs, sources, W, H)
   drawScrim(ctx, doc, texts, atMs, sources, W, H, paintPicture)
   for (const item of texts.under) if (isVisible(item, atMs)) drawText(ctx, item, atMs, sources, W, H)
-  const titles = doc.texts.filter((item) => item.title && atMs >= item.startMs && atMs < item.startMs + item.durationMs).map((item) => item.text)
-  drawCaptions(ctx, doc.captions, atMs, sources, W, H, titles)
+  drawCaptions(ctx, doc.captions, atMs, sources, W, H)
   // Over everything, so nothing ever hides who made a picture.
   for (const item of texts.credits) if (isVisible(item, atMs)) drawText(ctx, item, atMs, sources, W, H)
   ctx.restore()

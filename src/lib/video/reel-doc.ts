@@ -1,6 +1,6 @@
-import type { AudioItem, CaptionWord, Clip, Motion, Overlay, TextItem, Transition, VideoDoc } from './doc'
+import type { AudioItem, CaptionWord, Clip, Motion, Overlay, TextItem, VideoDoc } from './doc'
 import { CAPTIONS, emptyDoc, newAudio, newClip, CREDIT_Y, newCredit, newText, playToEnd, SMALL_STYLE, TEXT_STYLE, textHeight, TRANSITION_MS } from './defaults'
-import { captionPages, contentWords, glueWords, saidByTitle, sharedWords, type CaptionPage } from './engine/captions'
+import { captionPages, contentWords, glueWords, lineWords, saidByTitle, sharedWords, type CaptionPage } from './engine/captions'
 import type { WideFit } from './engine/node/wide'
 import type { ReelScene } from './options'
 import { frameLook, reelCard, type CardLook, type ReelCard } from './reel-cards'
@@ -80,17 +80,23 @@ export function fillSpeed(durationMs: number, ms: number): number | null {
 
 type Drawn = Pick<Clip, 'media' | 'motion' | 'fit' | 'focus' | 'zoom' | 'credit' | 'sourceUrl' | 'travel' | 'frame'>
 
-/** A scene's title while no subtitle says the same: from the start of the hook, else its longest free stretch. */
+/**
+ * When a scene's title shows. Subtitles never give way, so the title does: it stays off while one says the same, on its
+ * longest free stretch or not at all.
+ */
 export function titleWindow(title: string, pages: readonly CaptionPage[], startMs: number, endMs: number, hook: boolean): { startMs: number; endMs: number } | null {
   const few = contentWords(title).length === 1
   const taken = pages.filter((page) => {
-    if (page.endMs <= startMs || page.startMs >= endMs || saidByTitle(page, title)) return false
+    if (page.endMs <= startMs || page.startMs >= endMs) return false
     const { shared } = sharedWords(page, title)
-    return shared >= 2 || (few && shared === 1)
+    return saidByTitle(page, title) || shared >= 2 || (few && shared === 1)
   })
   if (!taken.length) return { startMs, endMs }
-  // The opening title stands from the first frame; where it cannot, the subtitles under it wait instead.
-  if (hook) return { startMs, endMs: taken[0].startMs - startMs >= TITLE_LEAST_MS ? taken[0].startMs : endMs }
+  if (hook) {
+    if (taken[0].startMs - startMs >= TITLE_LEAST_MS) return { startMs, endMs: taken[0].startMs }
+    // An opening title that only shares words with the speech stands from the first frame all the same.
+    if (!taken.some((page) => saidByTitle(page, title))) return { startMs, endMs }
+  }
   let best = { startMs, endMs: startMs }
   let from = startMs
   for (const page of [...taken, { startMs: endMs, endMs }]) {
@@ -168,7 +174,7 @@ export function buildReelDoc(parts: readonly ReelPart[], options: {
     const { card } = part.visuals
     const isLast = index === parts.length - 1
     const title = isLast && options.source && /^(sumber|source)\b/i.test(scene.onScreen) || part.visuals.shots.some(({ untitled }) => untitled) ? '' : scene.onScreen
-    const spoken = glueWords(part.voice.words.map((word) => ({ ...word, startMs: word.startMs + at, endMs: word.endMs + at })))
+    const spoken = lineWords(part.voice.words.map((word) => ({ ...word, startMs: word.startMs + at, endMs: word.endMs + at })))
     // A transition runs into the start of the next scene, so the clip before it lasts that much longer. A scene that
     // comes in with a plain cut takes nothing, or every picture after it would fall behind its voice.
     const over = index < parts.length - 1 && parts[index + 1].scene.transition !== 'none' ? TRANSITION_MS : 0
@@ -177,7 +183,7 @@ export function buildReelDoc(parts: readonly ReelPart[], options: {
     // scene still slides in. The layers of a card that comes in don't slide with its ground.
     const fades = scene.transition === 'fadeBlack' || scene.transition === 'fadeWhite' || (scene.transition !== 'none' && !!(card || parts[index - 1]?.visuals.card))
     const kind = index === 0 ? 'none' : fades ? 'fade' : scene.transition
-    const transition = { kind, durationMs: TRANSITION_MS } satisfies { kind: Transition; durationMs: number }
+    const transition = { kind, durationMs: TRANSITION_MS, noSliver: true } satisfies Clip['transition']
     const look = { ...options.look, calm: options.calm }
     // The title, set before the pictures: a frame for a wide photo starts under it.
     let item: TextItem | null = null

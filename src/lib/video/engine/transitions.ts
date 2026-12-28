@@ -1,5 +1,5 @@
 /** Every transition of the contract, drawn from two full frames: the clip going out and the clip coming in. */
-import type { Transition } from '../doc'
+import type { Clip } from '../doc'
 import { clamp, ease, lerp } from './anim'
 import type { Scratch, Sources } from './sources'
 import { supportsFilter } from './look'
@@ -42,11 +42,17 @@ function soft(ctx: CanvasRenderingContext2D, sources: Sources, frame: Scratch, a
   ctx.drawImage(blurred.canvas, 0, 0, W, H)
 }
 
+/** The share of the frame under which a picture beside a moving edge reads as a line, not as a picture. */
+const SLIVER = 0.08
+/** The transitions whose edge crosses the frame. */
+const EDGED: readonly Clip['transition']['kind'][] = ['slideLeft', 'slideRight', 'slideUp', 'slideDown', 'pushLeft', 'pushUp', 'wipeLeft', 'wipeUp']
+
 export function drawTransition(
-  ctx: CanvasRenderingContext2D, kind: Transition, progress: number, from: Scratch, to: Scratch,
+  ctx: CanvasRenderingContext2D, { kind, noSliver }: Clip['transition'], progress: number, from: Scratch, to: Scratch,
   sources: Sources, atMs: number, W: number, H: number,
 ): void {
-  const p = ease('inOut', progress)
+  const eased = ease('inOut', progress)
+  const p = noSliver && EDGED.includes(kind) ? (eased < SLIVER ? 0 : eased > 1 - SLIVER ? 1 : eased) : eased
   const A = from.canvas
   const B = to.canvas
   const at = (image: CanvasImageSource, x = 0, y = 0) => ctx.drawImage(image, x, y, W, H)

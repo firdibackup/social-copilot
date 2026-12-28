@@ -5,7 +5,7 @@ export { activeClips, clipSpans, frameCount, frameTimeMs, isVisible, projectDura
 export { duplicate, motionSpanOf, moveItem, remove, reorderClip, setSpeed, snap, snapMove, snapPoints, split, trim, MAX_SPEED, MIN_ITEM_MS, MIN_SPEED, type MotionSpan } from './edit'
 export { animMs, itemState, keyframed } from './anim'
 export { audioSegments, duckGain, gainAt, gainCurve, speechSpans, type AudioSegment } from './audio'
-export { captionPages, contentWords, glueWords, saidByTitle, sharedWords, type CaptionPage } from './captions'
+export { captionPages, contentWords, glueWords, lineWords, saidByTitle, sharedWords, type CaptionPage } from './captions'
 export { docFonts, fontCssUrl, unsupportedCharacters, type FontNeed } from './fonts'
 export { resolveFont, FALLBACK_FONT } from './text'
 export { alignBoundaries, retimeWords } from './words'

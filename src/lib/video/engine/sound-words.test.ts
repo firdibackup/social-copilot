@@ -50,6 +50,13 @@ describe('words', () => {
     for (let i = 1; i < words.length; i++) expect(words[i].startMs).toBeGreaterThanOrEqual(words[i - 1].startMs)
   })
 
+  it('keeps the last word lit while the voice says what is not written', () => {
+    const said = ['Tawaran', 'hingga', 'dua', 'juta', 'dolar', 'Amerika'].map((text, i) => ({ text, startMs: i * 400, endMs: i * 400 + 350 }))
+    const words = retimeWords(said, 'Tawaran hingga US$2 juta.')
+    expect(words.map((w) => w.text)).toEqual(['Tawaran', 'hingga', 'US$2', 'juta.'])
+    expect(words.at(-1)!.endMs).toBe(2350)
+  })
+
   it('breaks captions at sentence ends', () => {
     const pages = captionPages(alignBoundaries('Halo Kak! Ngopi yuk', spoken), 4)
     expect(pages.map((page) => page.words.map((w) => w.text))).toEqual([['Halo', 'Kak!'], ['Ngopi', 'yuk']])

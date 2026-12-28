@@ -5,6 +5,7 @@ import { writerCompletion } from '../content-ai'
 import { textHeight } from './defaults'
 import type { ReelCard } from './reel-cards'
 import type { MediaHit } from './options'
+import { captionPages, saidByTitle } from './engine/captions'
 import { buildReelDoc, cardsMax, fillSpeed, STILL_MS, type ReelPart, type ReelVisual, wholeNames } from './reel-doc'
 import { parseReelPicks } from './reel-judge'
 import { buildReelMessages, reelSourceLabel } from './reel-prompt'
@@ -376,7 +377,7 @@ describe('reel document', () => {
     expect(firstClips.map((span) => span.startMs)).toEqual(doc.audio.map((item) => item.startMs))
     expect(doc.audio.map((item) => item.startMs)).toEqual([0, 3250, 9500])
     expect(docDurationMs(doc)).toBe(9500 + 4000 + 900)
-    expect(doc.captions.words[2]).toEqual({ text: 'Harga', startMs: 3250, endMs: 3550 })
+    expect(doc.captions.words[2]).toMatchObject({ text: 'Harga', startMs: 3250, endMs: 3550 })
   })
 
   it('keeps picture and voice together when a scene comes in without a transition', () => {
@@ -445,6 +446,30 @@ describe('reel document', () => {
     expect(music.map((item) => [item.startMs, item.durationMs, item.fadeInMs, item.fadeOutMs])).toEqual([[0, 8000, 800, 150], [8000, 6400, 150, 1500]])
     expect(music.every((item) => item.duck && item.volume <= 0.42)).toBe(true)
     expect(doc.audio.some((item) => item.role === 'music')).toBe(false)
+  })
+
+  it('has a subtitle for every word the voice says, and takes off the title that says it again', () => {
+    const told = (n: number, onScreen: string, voice: string): ReelPart => {
+      const words = voice.split(' ').map((text, i) => ({ text, startMs: i * 400, endMs: i * 400 + 400 }))
+      return { ...part(n, words.length * 400), scene: { ...parts[0].scene, voice, say: voice, onScreen }, voice: { assetId: id(n), durationMs: words.length * 400, words } }
+    }
+    const made = buildReelDoc([
+      told(1, 'Tekanan darah dan ginjal', 'Tekanan darah dan ginjal bisa rusak pelan tanpa gejala sama sekali'),
+      told(2, 'Cek rutin tiap tahun', 'Dokter minta warga cek rutin tiap tahun supaya ketahuan lebih awal'),
+      told(3, 'Sepertiga ukuran Pluto', 'Sepertiga ukuran Pluto.'),
+    ], plain)
+    const pages = captionPages(made.captions.words, made.captions.wordsPerView)
+    const uncovered = made.captions.words.filter((word) => {
+      for (let at = word.startMs; at < word.endMs; at += 20) if (!pages.some((page) => page.startMs <= at && at < page.endMs)) return true
+      return false
+    })
+    expect(made.captions.words).toHaveLength(25)
+    expect(uncovered).toEqual([])
+    const titles = made.texts.filter((item) => item.title)
+    const doubled = titles.filter((item) => pages.some((page) => page.startMs < item.startMs + item.durationMs && page.endMs > item.startMs && saidByTitle(page, item.text)))
+    expect(doubled).toEqual([])
+    // Titles come back once the speech has moved on; one with no free stretch is left out.
+    expect(titles.map((item) => item.text.replace(/\u00a0/g, ' '))).toEqual(['Tekanan darah dan ginjal', 'Cek rutin tiap tahun'])
   })
 
   it('hangs titles clear of the credit above them', () => {

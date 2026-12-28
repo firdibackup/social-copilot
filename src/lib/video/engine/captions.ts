@@ -56,6 +56,17 @@ export function glueWords(words: readonly CaptionWord[]): CaptionWord[] {
   })
 }
 
+const CLOSED = /[.!?…]["'”’»)\]]*$/
+
+/** The words of one spoken line, marked so that no subtitle goes on past it or past a sentence inside it. */
+export function lineWords(words: readonly CaptionWord[]): CaptionWord[] {
+  return glueWords(words).map((word, i, all) => {
+    if (i === all.length - 1 || CLOSED.test(word.text)) return { ...word, end: true as const }
+    // The last two words of the line stay together, with or without a full stop.
+    return i === all.length - 2 && !PAUSED.test(word.text) ? { ...word, glue: true as const } : word
+  })
+}
+
 /** Words that carry no meaning of their own, so sharing them is no repeat. */
 const EMPTY_WORDS = new Set('di ke dari yang dan atau ini itu untuk dengan pada bagi nya sih kok ya a an the in on of to and or for at is are'.split(' '))
 export const contentWords = (text: string) => (text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).filter((word) => !EMPTY_WORDS.has(word))
@@ -67,7 +78,7 @@ export function sharedWords(page: CaptionPage, title: string): { shared: number;
   return { shared: words.filter((word) => titled.has(word)).length, all: words.length }
 }
 
-/** A page that says next to nothing but the title: under it, it stays hidden. */
+/** A page that says next to nothing but the title: the title gives way to it. */
 export function saidByTitle(page: CaptionPage, title: string): boolean {
   const { shared, all } = sharedWords(page, title)
   return all > 0 && (shared === all || (shared >= 2 && shared / all >= 0.6))
@@ -85,7 +96,7 @@ export function captionPages(words: readonly CaptionWord[], perView: number): Ca
   sorted.forEach((word, i) => {
     const before = sorted[i - 1]
     const chain = chains.at(-1)
-    if (chain && before.glue && chain.length < longest && !SENTENCE_END.test(before.text) && word.startMs - before.endMs <= GAP_MS) chain.push(word)
+    if (chain && before.glue && !before.end && chain.length < longest && !SENTENCE_END.test(before.text) && word.startMs - before.endMs <= GAP_MS) chain.push(word)
     else chains.push([word])
   })
   const groups: CaptionWord[][] = []
@@ -98,7 +109,7 @@ export function captionPages(words: readonly CaptionWord[], perView: number): Ca
     group.push(...chain)
     const last = chain.at(-1)!
     const next = chains[i + 1]?.[0]
-    if (group.length >= most || SENTENCE_END.test(last.text) || !next || next.startMs - last.endMs > GAP_MS) {
+    if (group.length >= most || last.end || SENTENCE_END.test(last.text) || !next || next.startMs - last.endMs > GAP_MS) {
       groups.push(group)
       group = []
     }
@@ -264,10 +275,9 @@ export function captionLayout(ctx: CanvasRenderingContext2D, captions: Captions,
   return { page, face, size, lineHeightPx, space, rtl: mostlyRightToLeft(captions.words), lines, top, height, widest: Math.max(...lines.map((line) => line.width)) }
 }
 
-/** `titles`: the scene titles on screen now. */
-export function drawCaptions(ctx: CanvasRenderingContext2D, captions: Captions, atMs: number, sources: Sources, W: number, H: number, titles: readonly string[] = []): void {
+export function drawCaptions(ctx: CanvasRenderingContext2D, captions: Captions, atMs: number, sources: Sources, W: number, H: number): void {
   const layout = captionLayout(ctx, captions, atMs, sources, W, H)
-  if (!layout || titles.some((title) => saidByTitle(layout.page, title))) return
+  if (!layout) return
   const { page, face, size, lineHeightPx, space, rtl, lines, top, height, widest } = layout
   const { preset, style } = captions
   const stroke = style.stroke ? { color: style.stroke.color, width: style.stroke.width * textUnit(W, H) } : preset === 'bold' ? { color: '#000000', width: size * 0.11 } : null

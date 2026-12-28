@@ -3,9 +3,11 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { emptyDoc } from '../defaults'
 import { textUnit, type Captions } from '../doc'
 import { parseVideoDoc } from '../validate'
-import { captionLayout, captionPages, glueWords, saidByTitle } from './captions'
+import { captionLayout, captionPages, glueWords, lineWords, saidByTitle } from './captions'
+import { drawFrame } from './draw'
+import { drawTransition } from './transitions'
 import { loadDocFonts } from './node/fonts'
-import { doc } from './test-doc'
+import { doc, text } from './test-doc'
 
 const fonts = { fontFamily: (name: string) => name }
 const ctx = createCanvas(1080, 1920).getContext('2d') as unknown as CanvasRenderingContext2D
@@ -69,9 +71,63 @@ describe('what subtitles keep together', () => {
     expect(pages('konsernya digelar di Stadion Utama Gelora Bung Karno pada malam hari', 4)).toContain('Stadion Utama Gelora Bung Karno')
   })
 
-  it('stays hidden under a title that says the same', () => {
+  it('knows when a subtitle only says the title again', () => {
     const [page] = captionPages(track('Harga kopi naik').words, 4)
     expect(saidByTitle(page, 'Harga kopi naik!')).toBe(true)
     expect(saidByTitle(page, 'Stasiun ramai')).toBe(false)
+  })
+})
+
+describe('where one sentence ends and the next begins', () => {
+  /** Two spoken lines a short breath apart, the first without its full stop. */
+  const lines = (first: string, second: string) => {
+    const head = track(first).words
+    const rest = track(second).words.map((word) => ({ ...word, startMs: word.startMs + head.at(-1)!.endMs + 250, endMs: word.endMs + head.at(-1)!.endMs + 250 }))
+    return captionPages([...lineWords(head), ...lineWords(rest)], 4).map((page) => page.words.map((word) => word.text).join(' '))
+  }
+
+  it('keeps no words of two spoken lines on one subtitle, and no name apart', () => {
+    expect(lines('AI menemukan planet katai baru', 'AI tak menemukan Planet Sembilan')).toEqual(['AI menemukan planet', 'katai baru', 'AI tak menemukan', 'Planet Sembilan'])
+  })
+
+  it('ends a subtitle with its sentence, also before a closing quotation mark', () => {
+    expect(lines('Katanya “sudah aman.” Warga pulang', 'Besok sekolah buka.')).toEqual(['Katanya “sudah aman.”', 'Warga pulang', 'Besok sekolah buka.'])
+  })
+
+  it('keeps the mark when the project is saved', () => {
+    const words = lineWords(track('satu dua').words)
+    expect(parseVideoDoc(doc({ captions: { ...track('satu dua'), words } })).captions.words).toEqual(words)
+  })
+})
+
+describe('subtitles and titles', () => {
+  it('are drawn also under a title that says the same', () => {
+    const frame = (words: boolean) => {
+      const canvas = createCanvas(360, 640)
+      const captions = track('Harga kopi naik', { on: words })
+      drawFrame(canvas.getContext('2d') as unknown as CanvasRenderingContext2D, doc({ captions, texts: [text('judul', { text: 'Harga kopi naik', title: true, durationMs: 4000 })] }), 500, {
+        ...fonts, picture: () => null,
+      })
+      return canvas.toBuffer('image/png')
+    }
+    expect(frame(true).equals(frame(false))).toBe(false)
+  })
+})
+
+describe('a moving edge', () => {
+  /** Where the picture coming in from the right begins, `progress` of the way through; 1000 while none shows. */
+  const edge = (noSliver: true | undefined, progress: number) => {
+    let at = 1000
+    const calls = { canvas: {} as HTMLCanvasElement }
+    const to = { ...calls }
+    const ctx = { save() {}, restore() {}, drawImage: (image: unknown, x: number) => { if (image === to.canvas) at = x } } as unknown as CanvasRenderingContext2D
+    drawTransition(ctx, { kind: 'slideLeft', durationMs: 400, noSliver }, progress, { canvas: {} } as never, to as never, {} as never, 0, 1000, 1000)
+    return at
+  }
+
+  it('never leaves a thin line of the next picture at the side of the screen', () => {
+    const frames = Array.from({ length: 13 }, (_, frame) => frame / 12)
+    expect(frames.map((progress) => edge(undefined, progress)).some((x) => x > 920 && x < 1000)).toBe(true)
+    for (const x of frames.map((progress) => edge(true, progress))) expect(x === 0 || (x >= 80 && x <= 920) || x === 1000).toBe(true)
   })
 })
