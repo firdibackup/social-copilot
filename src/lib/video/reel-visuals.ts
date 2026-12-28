@@ -35,6 +35,8 @@ import { clipSpans } from './timeline'
 const LIMIT_MS = 12 * 60_000
 /** Until here new pictures are asked for; what is left is for looking at the finished frames. */
 const ASK_MS = 9.5 * 60_000
+/** On top of that, for the finished frames only: searching that ran late never lets a picture into the reel that nobody looked at. */
+const LOOK_MS = 2.5 * 60_000
 /** How long one round of searching may take before the reel goes on with what it has. */
 const SEARCH_MS = 2 * 60_000
 /** Between two rounds of asking services that were busy. */
@@ -56,6 +58,8 @@ const REVIEWS_MAX = 6
 const TWO_PICTURES_MS = 5000
 /** In a sad story a sentence with somebody's age is about the victim, and no stranger in a photo may be taken for them. */
 const VICTIM = /\b\d{1,3}[ -](?:tahun|years? old|year-old)\b/i
+/** The words under a news photo of somebody with the product in hand. */
+const IN_HAND = /\b(?:menggenggam|memegang|menunjukkan|memperlihatkan|memamerkan|mencoba|hold(?:s|ing)?|show(?:s|ing))\b/i
 const SHEET_MAX = 3 * SHEET.cells
 /** Film for one scene is cut from the start of the file; a longer or heavier one isn't worth the wait. */
 const FILM_MS = 20_000
@@ -149,7 +153,9 @@ export async function findReelVisuals(
   const sources = patience(start + ASK_MS)
   const painter = patience(start + ASK_MS)
   const judge = patience(start + LIMIT_MS)
-  const asking: Asking = { job: context, signal: AbortSignal.any([signal, AbortSignal.timeout(LIMIT_MS)]), patience: judge }
+  const askingFor = (ms: number, patient: Patience): Asking => ({ job: context, signal: AbortSignal.any([signal, AbortSignal.timeout(ms)]), patience: patient })
+  const asking = askingFor(LIMIT_MS, judge)
+  const looking = askingFor(LIMIT_MS + LOOK_MS, patience(start + LIMIT_MS + LOOK_MS))
 
   /** Numbers that changed are shown side by side, which only a card does. */
   const showsChange = ({ voice, picture }: ReelScene) => picture === 'kartu_teks' && changesIn(voice).length > 0
@@ -174,6 +180,8 @@ export async function findReelVisuals(
   const told = (lines: ReelScene[]): Told => ({ ...script, scenes: lines })
   const judged = await judgePictures(asking, story, told(scenes), shown)
   let picks = judged ?? noPicks(scenes.length)
+  // The caption is sure of what the first look only guesses at; the look at the finished frames still decides.
+  for (const index of picks.rejected) if (script.product && IN_HAND.test(shown[index].photo?.caption ?? '') && showsProduct(shown[index].photo!.caption, script.product)) picks.rejected.delete(index)
   let unjudged = !judged
   tell(0.45)
 
@@ -510,7 +518,7 @@ export async function findReelVisuals(
       return Math.round(clip.startMs + 0.6 * (clip.endMs - clip.startMs))
     })
     const frames = shots.length ? await reelFrames(doc, new Map([...looks].map(([id, { path }]) => [id, path])), moments) : []
-    const reviews = (shots.length ? await reviewFrames(asking, story, scenes.map((scene, index) => (idle.has(scene.onScreen) || visuals[index].some(({ untitled }) => untitled) ? { ...scene, onScreen: '' } : scene)), shots, frames, sensitive) : [])
+    const reviews = (shots.length ? await reviewFrames(looking, story, scenes.map((scene, index) => (idle.has(scene.onScreen) || visuals[index].some(({ untitled }) => untitled) ? { ...scene, onScreen: '' } : scene)), shots, frames, sensitive) : [])
       .map((review, index) => review && (review.fit === FIT_MIN - 1 && passed.has(shots[index].assetId) ? { ...review, fit: FIT_MIN } : review))
     await context.check()
     const nobody = reviews.every((review) => !review)
@@ -566,6 +574,6 @@ export async function findReelVisuals(
   const reel = standing()
   if (fits(reel)) return reel
   // Without enough pictures it would be a reel of cards: better none, and the credits back. Never the story's fault when nobody answered.
-  const down = [search.stuck && 'pencarian', stalled.size && 'berkas gambar', mayDraw && painter.failing && 'gambar AI', judge.failing && 'pemeriksaan'].filter(Boolean)
+  const down = [search.stuck && 'pencarian', stalled.size && 'berkas gambar', mayDraw && painter.failing && 'gambar AI', (judge.failing || looking.patience.failing) && 'pemeriksaan'].filter(Boolean)
   throw new VideoError(down.length ? 'pictures_busy' : 'no_pictures', `${reel.filter(({ card }) => card).length} kartu dari ${scenes.length} adegan${down.length ? `, tidak menjawab: ${down.join(', ')}` : ''}`)
 }

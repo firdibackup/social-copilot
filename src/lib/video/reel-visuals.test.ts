@@ -166,6 +166,9 @@ describe('findReelVisuals', () => {
     expect(result.filter((title) => title === 'kartu')).toHaveLength(3)
     // A refused one stays out, and one photo alone can't carry seven scenes.
     await expect(shown(7, all, false, 4000, { ...told, photos, gambar: [{ no: 2, tolak: true }] })).rejects.toMatchObject({ code: 'no_pictures' })
+    // Unless its caption says that somebody holds exactly this product.
+    const held = photos.with(1, { ...photos[1], caption: 'Edy menggenggam Huawei MatePad Air Z' })
+    expect((await shown(7, all, false, 4000, { ...told, photos: held, gambar: [{ no: 2, tolak: true }] })).filter((title) => title === 'Samping')).toHaveLength(2)
     expect(generateImage).not.toHaveBeenCalled()
   })
 
@@ -250,6 +253,20 @@ describe('findReelVisuals', () => {
     // Nor when it can't be replaced.
     vi.mocked(generateImage).mockRejectedValue(new Error('tidak ada saluran'))
     expect(await shown(4, [one(1), one(2), one(3), one(4)], false, 4000, { review: (round) => (round ? [] : [row(2, { cacat: 'layar kosong' })]) })).toEqual(['g1', 'kartu', 'g3', 'g4'])
+  })
+
+  it('still looks at the finished frames when searching took all the time, and takes out what is wrong', async () => {
+    const start = Date.now()
+    let asked = 0
+    const review = () => {
+      if (!asked++) {
+        vi.setSystemTime(start + 11.95 * 60_000)
+        throw new Error('sibuk')
+      }
+      return [row(2, { cocok: 3 })]
+    }
+    expect(await shown(4, [one(1), one(2), one(3), one(4)], true, 4000, { review })).toEqual(['g1', 'kartu', 'g3', 'g4'])
+    expect(asked).toBeGreaterThan(1)
   })
 
   it('looks for another picture after the last look too when its cards would cancel the reel, and does so only then', async () => {
