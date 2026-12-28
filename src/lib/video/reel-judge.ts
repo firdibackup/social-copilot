@@ -52,8 +52,12 @@ export interface ReelPicks {
   seen: string[]
 }
 
-/** `blames`: whether being recognised in this picture is enough to keep it out, whatever score it got. `tells`: what the source says about it. */
-export function parseReelPicks(content: string, lines: readonly { onScreen: string }[], count: number, blames: (index: number) => boolean = () => false, tells: (index: number) => string = () => ''): ReelPicks {
+/**
+ * `blames`: whether being recognised in this picture is enough to keep it out, whatever score it got. `tells`: what the
+ * source says about it. `sensitive`: every found picture is labelled an illustration and a title naming the place goes
+ * away over it, so another place of that sort may stand there.
+ */
+export function parseReelPicks(content: string, lines: readonly { onScreen: string }[], count: number, blames: (index: number) => boolean = () => false, tells: (index: number) => string = () => '', sensitive = false): ReelPicks {
   const scenes = lines.length
   const answer = lastJson(content)
   if (!answer) throw new AiOutputError(snippetOf(content))
@@ -86,7 +90,7 @@ export function parseReelPicks(content: string, lines: readonly { onScreen: stri
       .sort((one, other) => Number(other.cocok) - Number(one.cocok))
       .flatMap((row) => {
         const evidence = `${tells(row.index)} ${legible.get(row.index) ?? ''}`
-        const stands = standsFor(named, evidence, lines[scene].onScreen)
+        const stands = standsFor(named, evidence, sensitive && named?.kind === 'tempat' ? '' : lines[scene].onScreen)
         return stands === 'no' || otherDish(lines[scene].onScreen, evidence) ? [] : [{ index: row.index, fit: Number(row.cocok), general: row.umum === true || stands === 'general', shows: names(row.benda).map((name) => things.indexOf(name)).filter((thing) => thing >= 0) }]
       })),
   }
@@ -136,7 +140,7 @@ export async function judgePictures(asking: Asking, story: BoostStory, { scenes,
   const sheets = await sheetsOf(shown.map((item) => item.thumb))
   const tells = (index: number) => [shown[index].title, shown[index].about].filter(Boolean).join(' ')
   return insist(asking, 'pemilihan gambar', () => runLogged(scope.userId, 'content_slide', { purpose: 'reel_visual', projectId: job.project_id },
-    async () => parseReelPicks(await writerCompletion(buildReelPickMessages(story, scenes, shown, sheets, { sensitive, crime }), signal, undefined, 'low'), scenes, shown.length, (index) => crime && !shown[index].news, tells),
+    async () => parseReelPicks(await writerCompletion(buildReelPickMessages(story, scenes, shown, sheets, { sensitive, crime }), signal, undefined, 'low'), scenes, shown.length, (index) => crime && !shown[index].news, tells, sensitive),
     { model: writerModel(), logOutput: ({ scenes: fits, seen, named }) => ({ seen, named, scenes: fits.map((list) => list.map(({ index, fit, general }) => `${index + 1}${general ? 'u' : ''}=${fit}`).join(' ')) }) }))
 }
 

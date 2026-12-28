@@ -199,6 +199,16 @@ describe('findReelVisuals', () => {
     expect(found.map(({ shots }) => shots[0].untitled ?? false)).toEqual([false, true, false])
   })
 
+  it('shows another hospital in a sad story without the title that names the real one', async () => {
+    const context = await job()
+    const scenes = [scene('g1', { onScreen: 'Kabar duka' }), scene('g2', { onScreen: 'RSUD Cilegon' }), scene('g3', { onScreen: 'Evakuasi' })]
+    const hospital = { benda: [], khusus: { jenis: 'tempat', nama: ['RSUD Cilegon'] }, gambar: [{ no: 2, cocok: 7, umum: true }] }
+    answers(() => JSON.stringify({ gambar: [], adegan: [one(1), hospital, one(3)] }))
+    const found = await findReelVisuals(context, story, { scenes, sensitive: true, crime: false, mayDraw: false }, scenes.map(() => 4000), [], assemble(scenes, 4000), () => {})
+    expect(found.map(({ shots }) => shots[0]?.untitled ?? false)).toEqual([false, true, false])
+    expect(found[1].shots).toHaveLength(1)
+  })
+
   it('takes the director\'s card, but asks for a picture when the reel is full of cards', async () => {
     const plan = (wanted: number[], round: number) => (round ? draws(wanted) : wanted.map((no) => ({ no, kartu: true })))
     expect(await shown(4, [one(1), empty, one(3), one(4)], false, 4000, { plan })).toEqual(['g1', 'kartu', 'g3', 'g4'])

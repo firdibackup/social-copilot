@@ -26,7 +26,7 @@ import { reviewFaults, type Drawings } from './reel-drawings'
 import { reelFrames } from './reel-frames'
 import { judgePictures, noPicks, planDrawings, reviewFrames, SHEET, type Asking, type ReelPick, type Shown, type Told } from './reel-judge'
 import { videoLabels } from './reel-labels'
-import { namesElsewhere, saysName, showsProduct, tellsFact } from './reel-named'
+import { namesElsewhere, saysName, showsProduct, standsFor, tellsFact } from './reel-named'
 import { drawingPrompt, FIT_MIN, type Drawing, type ReviewShot } from './reel-prompt'
 import { PictureSearch, uprightPart, type Found, type Point } from './reel-search'
 import { clipSpans } from './timeline'
@@ -288,7 +288,10 @@ export async function findReelVisuals(
         console.warn(`[video] adegan ${scene + 1}: gambar ${index + 1} kembar dengan yang sudah dipakai, dilewati`)
         continue
       }
-      const untitled = sensitive && shown[index].hit !== null && namesElsewhere(scenes[scene].onScreen, evidence(index), places)
+      const { onScreen } = scenes[scene]
+      const named = picks.named[scene]
+      const untitled = sensitive && shown[index].hit !== null
+        && (namesElsewhere(onScreen, evidence(index), places) || (named?.kind === 'tempat' && standsFor(named, evidence(index), onScreen) === 'no'))
       visuals[scene].push({ ...visual, ...(untitled ? { untitled } : {}), ...(general && !sensitive && shown[index].hit ? { credit: `${labels.illustration} ${visual.credit}` } : {}) })
       return true
     }
