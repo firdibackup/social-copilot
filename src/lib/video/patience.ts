@@ -1,6 +1,7 @@
 import { pause } from './pause'
 
-const FIRST_MS = 10_000
+/** What Wikimedia recommends when it doesn't say how long. */
+const FIRST_MS = 5_000
 const LONGEST_MS = 60_000
 
 /**

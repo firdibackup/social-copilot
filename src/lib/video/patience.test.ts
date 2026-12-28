@@ -8,11 +8,11 @@ describe('Patience', () => {
 
   it('waits longer after every refusal, at least what was asked, and starts over after an answer', () => {
     const { it: service } = patience(600_000)
-    expect([service.refused(), service.refused(), service.refused(), service.refused(), service.refused()]).toEqual([10_000, 20_000, 40_000, 60_000, 60_000])
+    expect([service.refused(), service.refused(), service.refused(), service.refused(), service.refused()]).toEqual([5000, 10_000, 20_000, 40_000, 60_000])
     expect(service.refused(90_000)).toBe(90_000)
     expect(service.failing).toBe(true)
     service.answered()
-    expect([service.failing, service.refused(5000)]).toEqual([false, 10_000])
+    expect([service.failing, service.refused(3000)]).toEqual([false, 5000])
   })
 
   it('never waits past its end', async () => {

@@ -388,11 +388,15 @@ export async function findReelVisuals(
     const elsewhere = search.stuck || fileWaits() || unjudged
     return sources.sit(Math.max(REST_MS, elsewhere ? 0 : await imageChannelsOpenIn()))
   }
-  for (let round = 1; crowd().length && (round === 1 || (waits() && await rested())); round++) {
-    await lookAgain()
-    if (round > 1) aiDown = false
-    if (round > 1) await drawAll(empty())
+  /** Looks again while there are too many cards: at once when `fresh`, else only for what a busy service still owes, after a rest. */
+  const hunt = async (fresh = false) => {
+    for (let round = fresh ? 1 : 2; crowd().length && (round === 1 || (waits() && await rested())); round++) {
+      await lookAgain()
+      if (round > 1) aiDown = false
+      if (round > 1) await drawAll(empty())
+    }
   }
+  await hunt(true)
   tell(0.78)
 
   let revised = false
@@ -424,6 +428,8 @@ export async function findReelVisuals(
     }
     await fillAll(fresh)
     await drawAll(fresh)
+    // The new sentences have keywords of their own.
+    if (!sources.over) await hunt(true)
   }
   if (crowd().length) await adjust()
   tell(0.8)
@@ -481,6 +487,8 @@ export async function findReelVisuals(
     // Too many cards: those that could have been a picture are planned after all, and drawn until it is enough.
     const soft = crowd().filter((scene) => !numbers[scene])
     if (soft.length) await drawAll(soft, why, true)
+    // What the look took away may be waiting at a service that was too busy before.
+    await hunt()
     if (crowd().length) await adjust()
     await context.check()
     if (visuals.flat().every(({ assetId }) => before.has(assetId)) && !skipped) break

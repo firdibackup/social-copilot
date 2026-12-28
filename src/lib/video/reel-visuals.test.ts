@@ -299,6 +299,20 @@ describe('findReelVisuals with services that are busy', () => {
     expect(await shown(4, four, false)).toEqual(['g1', 'g2', 'g3', 'g4'])
   })
 
+  it('goes back to a busy source too when the look at the frames takes the pictures away', async () => {
+    const start = Date.now()
+    vi.mocked(searchMedia).mockImplementation(async (query, kind) => {
+      if (/g[34]/.test(query) && Date.now() - start < 3 * MINUTE) throw new SearchBusy(0)
+      return kind === 'image' ? hitFor(query) : []
+    })
+    const scenes = ['g1', 'g2', 'g3', 'g4'].map((query) => scene(query))
+    let looked = 0
+    answers(() => JSON.stringify({ gambar: [], adegan: looked++ ? [empty, empty, one(1), one(2)] : [one(1), one(2), empty, empty] }),
+      { review: (round) => (round ? [] : [row(1, { cocok: 4 }), row(2, { cocok: 4 })]) })
+    const found = await findReelVisuals(await job(), story, { scenes, sensitive: true, crime: false, mayDraw: false }, scenes.map(() => 4000), [], assemble(scenes, 4000), () => {})
+    expect(found.map(({ card, shots }) => (card ? 'kartu' : shots[0].credit.replace(/^.*Foto: | \/ CC0$/g, '')))).toEqual(['kartu', 'kartu', 'g3', 'g4'])
+  })
+
   it('keeps drawing after two failures', async () => {
     vi.mocked(generateImage).mockRejectedValueOnce(new Error('sibuk')).mockRejectedValueOnce(new Error('sibuk'))
     expect(await shown(4, none, false)).toEqual([AI, AI, AI, AI])
@@ -386,6 +400,20 @@ describe('findReelVisuals with the pictures there are', () => {
     expect(found.map(({ card, shots }) => (card ? 'kartu' : shots[0].credit.replace(/^.*Foto: | \/ CC0$/g, '')))).toEqual(['g1', 'g2', 'g3', 'kartu'])
     expect(revise).toHaveBeenCalledTimes(1)
     expect(revise.mock.calls[0]).toEqual([[2, 3, 4, 5], ['isi 3 / g3', 'isi 4 / g4', 'isi 5 / g5', 'isi 6 / g6']])
+  })
+
+  it('looks for free pictures with the keywords of a sentence that was written again', async () => {
+    const scenes = ['g1', 'g2', 'g3', 'g4'].map((query) => scene(query))
+    let current = scenes
+    let looked = 0
+    // Nothing left over fits the new sentence; the first picture its own keyword brings does.
+    answers(() => JSON.stringify({ gambar: [], adegan: vi.mocked(searchMedia).mock.calls.some(([query]) => query === 'baru') ? [empty, one(1)] : looked++ ? [empty, empty, empty] : [one(1), empty, empty, empty] }))
+    const revise: Revise = async () => {
+      current = [scenes[0], scene('lama'), scene('baru'), scenes[3]]
+      return { scenes: current, spansMs: current.map(() => 4000), from: [0, null, null, 3] }
+    }
+    const found = await findReelVisuals(await job(), story, { scenes, sensitive: true, crime: false, mayDraw: false }, scenes.map(() => 4000), [], (visuals) => assemble(current, 4000)(visuals), () => {}, 'id', revise)
+    expect(found.map(({ card, shots }) => (card ? 'kartu' : shots[0].credit.replace(/^.*Foto: | \/ CC0$/g, '')))).toEqual(['g1', 'kartu', 'lama', 'kartu'])
   })
 
   it('leaves the script alone when the cards fit, and ends when the writer has nothing better', async () => {
