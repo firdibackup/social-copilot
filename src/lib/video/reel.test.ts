@@ -122,17 +122,29 @@ describe('reel script', () => {
     const closing = (...given: Parameters<typeof ending>) => closeReel(ending(...given), 'id').scenes[5]
     const about = (say: string) => reelIssues(ending(say), story, 'id').filter((issue) => issue.startsWith('Adegan penutup')).length
     // The end of the QRIS reel of 27 December: nothing to take home, then the source read out without a subtitle.
-    expect(about('Beritanya belum menyebut jumlah korban. Sumber: Berita Uji.')).toBe(3)
+    expect(about('Beritanya belum menyebut jumlah korban. Sumber: Berita Uji.')).toBe(2)
     expect(closing('Beritanya belum menyebut jumlah korban. Sumber: Berita Uji.', 'Jumlah korban belum disebut', true)).toMatchObject({ voice: 'Tunggu keterangan resmi sebelum membagikan kabar ini.', onScreen: '' })
-    expect(closing('Harganya naik. Sumber: Berita Uji.').voice).toBe('Harganya naik. Menurutmu bagaimana?')
+    expect(closing('Harganya naik. Sumber: Berita Uji.').voice).toBe('Harganya naik.')
+    expect(closing('Penyebabnya belum diketahui.').voice).toBe('Ringkasannya ada di caption.')
+    // Sad news asks nothing.
+    expect(closing('Warga diminta menjauhi sungai. Kamu pernah ke sana?', '', true).voice).toBe('Warga diminta menjauhi sungai.')
+    expect(reelIssues(ending('Kamu pernah ke sana?', '', true), story, 'id')).toContain('Adegan penutup berita sensitif bukan pertanyaan. Pakai bentuk E.')
     expect(closing('Cek nama {QRIS|kris} sebelum bayar. Penyebabnya belum diketahui.', 'Cek dulu')).toMatchObject({ say: 'Cek nama {QRIS|kris} sebelum bayar.', voice: 'Cek nama QRIS sebelum bayar.', onScreen: 'Cek dulu' })
-    for (const good of ['Kedaimu ikut naik?', 'Jadi, modal kedai kecil ikut membesar.', 'Catat tanggalnya sebelum pesan.', 'Kalau namanya tidak cocok, jangan bayar.', 'Kalau perangkatmu panas atau berasap, lapor awak kabin.']) {
+    for (const good of ['Kedaimu ikut naik?', 'Promo berlaku sampai toko tutup.', 'Jadi, modal kedai kecil ikut membesar.', 'Catat tanggalnya sebelum pesan.', 'Kalau namanya tidak cocok, jangan bayar.', 'Kalau perangkatmu panas atau berasap, lapor awak kabin.']) {
       expect([about(good), closing(good).voice]).toEqual([0, good])
     }
-    expect(closeReel(ending("The report hasn't said when prices drop."), 'en').scenes[5].voice).toBe('What do you think?')
+    expect(closeReel(ending("The report hasn't said when prices drop."), 'en').scenes[5].voice).toBe('The summary is in the caption.')
     // Kept to the end, whatever the model answers three times.
     vi.mocked(writerCompletion).mockReset().mockResolvedValue(answer().replace('Kedaimu ikut naik?', 'Penyebabnya belum disebut.'))
-    expect((await writeReelScript(story, null, 'id', 'Ardi', signal)).scenes[5].voice).toBe('Menurut Berita Uji, kedai kecil mulai menaikkan harga. Menurutmu bagaimana?')
+    expect((await writeReelScript(story, null, 'id', 'Ardi', signal)).scenes[5].voice).toBe('Menurut Berita Uji, kedai kecil mulai menaikkan harga.')
+  })
+
+  it('opens with words that still hold next week and a title that adds to them', () => {
+    const script = parseReelAnswer(answer(), story, 'id')
+    const about = (say: string, onScreen: string) => reelIssues({ ...script, scenes: [{ ...script.scenes[0], say, voice: say, onScreen }, ...script.scenes.slice(1)] }, story, 'id').filter((issue) => issue.startsWith('Adegan 1:'))
+    expect(about('Harga kopi kini naik lagi.', 'Berita Uji')).toEqual([expect.stringContaining('"kini"')])
+    expect(about('Harga kopi naik lagi.', 'Harga kopi naik lagi')).toEqual([expect.stringContaining('sama dengan ucapannya')])
+    expect(about('Harga kopi naik lagi.', 'Berita Uji')).toEqual([])
   })
 
   it('sends back what misleads, and takes it out by itself when the model will not', () => {

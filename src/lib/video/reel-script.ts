@@ -52,12 +52,12 @@ const ABOUT_NEWS = /(?<!\p{L})(?:berita|beritanya|artikel(?:nya)?|laporan(?:nya)
 /** "Namanya ada di layar": what is on the screen may well be a picture. */
 const ON_SCREEN = /(?<!\p{L})(?:di layar(?:mu| ini)?|on (?:the |your )?screen)\s*(?:[.,!?]|$)/iu
 const SOURCE = /^(?:sumber|source)\s*:/i
-/** A closing sentence that gives the viewer something: a question, something to do, or what it comes down to. */
-const CLOSES = /\?|(?<!\p{L})(?:simpan|cek|coba|pastikan|catat|bandingkan|siapkan|tunggu|pantau|tulis|ceritakan|bagikan|hindari|lihat|jaga|hubungi|waspadai?|kenali|gunakan|cocokkan|periksa|manfaatkan|tanyakan|pilih|ikuti|baca|ingat|kunjungi|jangan|tandai|kirim|ajak|hitung|sisihkan|pelajari|lapor(?:kan)?|konsultasikan|sebaiknya|save|check|try|make sure|compare|wait|watch|tell|share|avoid|look|keep|call|choose|follow|read|remember|visit|don't|plan|learn|report it|ask|talk to)(?!\p{L})|^(?:nah, )?(?:jadi|intinya|artinya|singkatnya|kesimpulannya|so|in short|bottom line|that means)(?!\p{L})/iu
-/** For a script that still doesn't close after its last try. Neither says anything about the news. */
+/** Words for this very moment, wrong by the time a reel is watched. Only looked for in the opening and the end; "sekarang" may be needed in between ("dulu ..., sekarang ..."). */
+const NOW = /(?<!\p{L})(?:kini|sekarang|baru saja|just|now)(?!\p{L})/iu
+/** For a last scene of which nothing is left. Neither says anything about the news. */
 const CLOSING = {
-  id: { ask: 'Menurutmu bagaimana?', calm: 'Tunggu keterangan resmi sebelum membagikan kabar ini.' },
-  en: { ask: 'What do you think?', calm: 'Wait for official word before you share this.' },
+  id: { plain: 'Ringkasannya ada di caption.', calm: 'Tunggu keterangan resmi sebelum membagikan kabar ini.' },
+  en: { plain: 'The summary is in the caption.', calm: 'Wait for official word before you share this.' },
 }
 
 const flat = (value: unknown, max: number) => typeof value === 'string' ? clip(value.replace(/\s+/g, ' ').trim(), max) : ''
@@ -202,7 +202,7 @@ export function reelIssues(script: ReelScript, story: BoostStory, language: Cont
     ...(scenes.length < count.min ? [`Baru ${scenes.length} adegan, harus ${count.min} sampai ${count.max}.`] : []),
     ...(lasts(SPEED.ardi) < seconds.min ? [`Naskah terlalu pendek, kira-kira ${Math.round(lasts(SPEED.ardi))} detik. Total ucapan harus 380 sampai 520 huruf.`] : []),
     ...(lasts(SPEED.gadis) > seconds.max ? [`Naskah terlalu panjang, kira-kira ${Math.round(lasts(SPEED.gadis))} detik. Total ucapan harus 380 sampai 520 huruf.`] : []),
-    ...(spoken[0].length > REEL_LIMITS.hookSpoken ? [`Hook ${spoken[0].length} huruf saat dibaca, paling banyak ${REEL_LIMITS.hookSpoken}. Pindahkan rinciannya ke teks_layar.`] : []),
+    ...(spoken[0].length > REEL_LIMITS.hookSpoken ? [`Hook ${spoken[0].length} karakter saat dibaca, paling banyak ${REEL_LIMITS.hookSpoken}. Pindahkan rinciannya ke teks_layar.`] : []),
     ...scenes.flatMap((scene, index) => {
       const said = wordsIn(scene.voice)
       const wrong = language === 'en' ? [] : misread(scene.say)
@@ -220,20 +220,20 @@ export function reelIssues(script: ReelScript, story: BoostStory, language: Cont
     ...(!scenes.some((scene) => scene.voice.toLowerCase().includes(story.source.toLowerCase())) ? [`Nama media "${story.source}" harus disebut sekali di suara, di adegan tengah, mis. "Menurut ${story.source}, ...".`] : []),
     ...(isOpenEnd(last.voice) || isOpenEnd(last.onScreen) ? ['Adegan penutup berisi hal yang belum disebut di berita. Pindahkan ke adegan tengah.'] : []),
     ...(sentencesOf(last.voice).some((sentence) => SOURCE.test(sentence)) ? ['Adegan penutup tidak membacakan "Sumber: ...", karena sudah tertulis di layar.'] : []),
-    ...(!closes(last.say) ? ['Adegan penutup harus berakhir dengan ajakan, pertanyaan, atau kesimpulan yang berguna bagi penonton.'] : []),
+    ...(script.sensitive && last.voice.includes('?') ? ['Adegan penutup berita sensitif bukan pertanyaan. Pakai bentuk E.'] : []),
+    ...[0, scenes.length - 1].flatMap((index) => (NOW.test(scenes[index].voice) ? [`Adegan ${index + 1}: tanpa "kini", "sekarang", atau "baru saja". Pakai tanggal dari berita atau tanpa keterangan waktu.`] : [])),
+    ...(titleOf(scenes[0].onScreen) !== '' && titleOf(scenes[0].onScreen) === titleOf(scenes[0].voice) ? ['Adegan 1: teks_layar sama dengan ucapannya. Isi dengan nama, tanggal, atau angka yang tidak diucapkan.'] : []),
     ...(invented.length ? [`Angka ini tidak ada di berita, hapus atau tulis persis seperti di berita: ${invented.join(', ')}.`] : []),
   ]
 }
 
-const closes = (say: string) => sentencesOf(shownOf(say).replaceAll('’', "'")).some((sentence) => CLOSES.test(sentence))
 const isOpenEnd = (text: string) => UNKNOWN.test(shownOf(text).replaceAll('’', "'"))
 
-/** The last scene without what the news doesn't tell and without the source, which the screen already names, and always with a close. */
+/** The last scene without what the news doesn't tell, without the source, which the screen already names, and without a question under sad news. */
 export function closeReel(script: ReelScript, language: ContentLanguage): ReelScript {
   const last = script.scenes[script.scenes.length - 1]
-  const kept = sentencesOf(last.say).filter((sentence) => !isOpenEnd(sentence) && !SOURCE.test(sentence))
-  const line = CLOSING[language === 'en' ? 'en' : 'id'][script.sensitive ? 'calm' : 'ask']
-  const say = (closes(kept.join(' ')) ? kept : [...kept, line]).join(' ')
+  const kept = sentencesOf(last.say).filter((sentence) => !isOpenEnd(sentence) && !SOURCE.test(sentence) && !(script.sensitive && sentence.includes('?')))
+  const say = kept.join(' ') || CLOSING[language === 'en' ? 'en' : 'id'][script.sensitive ? 'calm' : 'plain']
   const onScreen = isOpenEnd(last.onScreen) ? '' : last.onScreen
   return { ...script, scenes: [...script.scenes.slice(0, -1), { ...last, say, voice: shownOf(say), onScreen }] }
 }
