@@ -29,15 +29,71 @@ export interface CaptionPage {
   endMs: number
 }
 
-/** Words shown together: at most `perView`, never across a sentence end or a pause. */
+const SENTENCE_END = /[.!?…]["')\]]?$/
+
+// ---------------------------------------------------------------- what stays together
+
+/** Words that open a sentence with a capital and are no part of a name. */
+const OPENERS = new Set(('di ke dari dan atau tapi namun ini itu kini jadi kalau saat sejak mulai untuk pada dengan bagi sekarang lalu juga bahkan karena ' +
+  'hingga sampai agar menurut soal kata ada yang bila setiap semua the a an in on at from for and but if now so this that with by as').split(' '))
+const CAPITAL = /^[“"'(]*\p{Lu}/u
+const PAUSED = /[.!?…,;:)"”'\]]$/
+const AMOUNT = /^(?:Rp)?\d[\d.,–-]*$/
+const UNIT = /^(?:wh|mah|kg|gram|km|cm|persen|ribu|juta|miliar|triliun|watt|volt|liter|ml|gb|tb)(?![\p{L}])/iu
+
+/**
+ * Marks the words a subtitle must not part: the words of a name (capitals in a row), an amount and its unit, and the
+ * last two words of a sentence, so none stands alone.
+ */
+export function glueWords(words: readonly CaptionWord[]): CaptionWord[] {
+  return words.map((word, i) => {
+    const next = words[i + 1]
+    if (!next || PAUSED.test(word.text)) return word
+    const named = CAPITAL.test(word.text) && CAPITAL.test(next.text) && !OPENERS.has(word.text.toLowerCase())
+    const amount = (AMOUNT.test(word.text) && UNIT.test(next.text)) || (word.text === 'Rp' && /^\d/.test(next.text))
+    return named || amount || SENTENCE_END.test(next.text) ? { ...word, glue: true as const } : word
+  })
+}
+
+/** Words that carry no meaning of their own, so sharing them is no repeat. */
+const EMPTY_WORDS = new Set('di ke dari yang dan atau ini itu untuk dengan pada bagi nya sih kok ya a an the in on of to and or for at is are'.split(' '))
+export const contentWords = (text: string) => (text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).filter((word) => !EMPTY_WORDS.has(word))
+
+/** How many of the page's words the title says too, and how many the page has. */
+export function sharedWords(page: CaptionPage, title: string): { shared: number; all: number } {
+  const titled = new Set(contentWords(title))
+  const words = contentWords(page.words.map((word) => word.text).join(' '))
+  return { shared: words.filter((word) => titled.has(word)).length, all: words.length }
+}
+
+/** A page that says next to nothing but the title: under it, it stays hidden. */
+export function saidByTitle(page: CaptionPage, title: string): boolean {
+  const { shared, all } = sharedWords(page, title)
+  return all > 0 && (shared === all || (shared >= 2 && shared / all >= 0.6))
+}
+
+/** Words shown together: at most `perView`, never across a sentence end or a pause, a glued pair never parted. */
 export function captionPages(words: readonly CaptionWord[], perView: number): CaptionPage[] {
   const sorted = [...words].filter((word) => word.text.trim()).sort((a, b) => a.startMs - b.startMs)
+  const most = Math.max(1, perView)
+  const chains: CaptionWord[][] = []
+  sorted.forEach((word, i) => {
+    const before = sorted[i - 1]
+    const chain = chains.at(-1)
+    if (chain && before.glue && chain.length < most && !SENTENCE_END.test(before.text) && word.startMs - before.endMs <= GAP_MS) chain.push(word)
+    else chains.push([word])
+  })
   const groups: CaptionWord[][] = []
   let group: CaptionWord[] = []
-  sorted.forEach((word, i) => {
-    group.push(word)
-    const next = sorted[i + 1]
-    if (group.length >= Math.max(1, perView) || /[.!?…]["')\]]?$/.test(word.text) || !next || next.startMs - word.endMs > GAP_MS) {
+  chains.forEach((chain, i) => {
+    if (group.length && group.length + chain.length > most) {
+      groups.push(group)
+      group = []
+    }
+    group.push(...chain)
+    const last = chain.at(-1)!
+    const next = chains[i + 1]?.[0]
+    if (group.length >= most || SENTENCE_END.test(last.text) || !next || next.startMs - last.endMs > GAP_MS) {
       groups.push(group)
       group = []
     }
@@ -103,17 +159,27 @@ export interface CaptionLayout {
   widest: number
 }
 
-/** Greedy: each line takes all it can. */
+/** Whether the line must not break between this piece and the next one. */
+const holds = (piece: CaptionPiece, next: CaptionPiece | undefined) => !!piece.word.glue && !!next && next.index !== piece.index
+
+/** Greedy: each line takes all it can, and glued words go to a line together where one can hold them. */
 function wrapPieces(pieces: CaptionPiece[], space: number, maxWidth: number): CaptionLayout['lines'] {
   const lines: CaptionLayout['lines'] = []
-  for (const item of pieces) {
+  for (let at = 0; at < pieces.length;) {
+    let end = at + 1
+    while (holds(pieces[end - 1], pieces[end])) end++
+    const widthOf = (list: CaptionPiece[]) => list.reduce((sum, piece) => sum + piece.width, 0) + space * (list.length - 1)
+    let unit = pieces.slice(at, end)
+    if (unit.length > 1 && widthOf(unit) > maxWidth) unit = [pieces[at]]
+    const width = widthOf(unit)
     const line = lines.at(-1)
-    if (line && line.width + space + item.width <= maxWidth) {
-      line.words.push(item)
-      line.width += space + item.width
+    if (line && line.width + space + width <= maxWidth) {
+      line.words.push(...unit)
+      line.width += space + width
     } else {
-      lines.push({ words: [item], width: item.width })
+      lines.push({ words: [...unit], width })
     }
+    at += unit.length
   }
   return lines
 }
@@ -126,6 +192,7 @@ function evened(lines: CaptionLayout['lines'], space: number, maxWidth: number):
   let best = lines
   let least = Infinity
   for (let at = 1; at < words.length; at++) {
+    if (holds(words[at - 1], words[at])) continue
     const split = [lineOf(words.slice(0, at)), lineOf(words.slice(at))]
     if (split.some((line) => line.width > maxWidth)) continue
     const score = Math.max(split[0].width, split[1].width) + (split.some(alone) ? maxWidth : 0)
@@ -192,9 +259,10 @@ export function captionLayout(ctx: CanvasRenderingContext2D, captions: Captions,
   return { page, face, size, lineHeightPx, space, rtl: mostlyRightToLeft(captions.words), lines, top, height, widest: Math.max(...lines.map((line) => line.width)) }
 }
 
-export function drawCaptions(ctx: CanvasRenderingContext2D, captions: Captions, atMs: number, sources: Sources, W: number, H: number): void {
+/** `titles`: the scene titles on screen now. */
+export function drawCaptions(ctx: CanvasRenderingContext2D, captions: Captions, atMs: number, sources: Sources, W: number, H: number, titles: readonly string[] = []): void {
   const layout = captionLayout(ctx, captions, atMs, sources, W, H)
-  if (!layout) return
+  if (!layout || titles.some((title) => saidByTitle(layout.page, title))) return
   const { page, face, size, lineHeightPx, space, rtl, lines, top, height, widest } = layout
   const { preset, style } = captions
   const stroke = style.stroke ? { color: style.stroke.color, width: style.stroke.width * textUnit(W, H) } : preset === 'bold' ? { color: '#000000', width: size * 0.11 } : null

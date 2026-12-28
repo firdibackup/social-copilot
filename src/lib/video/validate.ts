@@ -133,6 +133,14 @@ function timed(row: Fields, path: string) {
   }
 }
 
+function frame(value: unknown, path: string): NonNullable<Clip['frame']> {
+  const row = fields(value, path)
+  return {
+    color: color(row.color, `${path}.color`), to: color(row.to, `${path}.to`), accent: color(row.accent, `${path}.accent`),
+    aspect: number(row.aspect, 0.4, 2.5, `${path}.aspect`), top: number(row.top, 0, 0.6, `${path}.top`),
+  }
+}
+
 function clip(value: unknown, path: string): Clip {
   const row = fields(value, path)
   const focus = fields(row.focus, `${path}.focus`)
@@ -149,6 +157,8 @@ function clip(value: unknown, path: string): Clip {
     flipX: row.flipX === true,
     motion: oneOf(row.motion, MOTIONS, `${path}.motion`),
     ...(span && from !== null ? { motionSpan: { from, to: number(span.to, from, 1, `${path}.motionSpan.to`) } } : {}),
+    ...(row.travel != null ? { travel: number(row.travel, 0, 1, `${path}.travel`) } : {}),
+    ...(row.frame != null ? { frame: frame(row.frame, `${path}.frame`) } : {}),
     look: look(row.look, `${path}.look`),
     transition: {
       kind: oneOf(transition.kind, TRANSITIONS, `${path}.transition.kind`),
@@ -206,6 +216,7 @@ function textItem(value: unknown, path: string): TextItem {
     width: number(row.width, 0.05, 2, `${path}.width`),
     style: textStyle(row.style, `${path}.style`),
     ...(row.pinned === true ? { pinned: true as const } : {}),
+    ...(row.title === true ? { title: true as const } : {}),
   }
 }
 
@@ -216,7 +227,7 @@ function captions(value: unknown): Captions {
     words: list(row.words, DOC_LIMITS.words, 'captions.words', (item, path) => {
       const word = fields(item, path)
       const startMs = ms(word.startMs, 0, VIDEO_MAX_MS, `${path}.startMs`)
-      return { text: text(word.text, 60, `${path}.text`), startMs, endMs: ms(word.endMs, startMs, VIDEO_MAX_MS, `${path}.endMs`) }
+      return { text: text(word.text, 60, `${path}.text`), startMs, endMs: ms(word.endMs, startMs, VIDEO_MAX_MS, `${path}.endMs`), ...(word.glue === true && { glue: true as const }) }
     }).toSorted((a, b) => a.startMs - b.startMs),
     preset: oneOf(row.preset, CAPTION_PRESETS, 'captions.preset'),
     style: textStyle(row.style, 'captions.style'),

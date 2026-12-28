@@ -11,7 +11,7 @@ import { VISUAL_BODY_BUDGET } from '../brand'
 import { writerCompletion } from '../content-ai'
 import { describeError } from '../errors'
 import { generateImage } from '../nine-router'
-import { focusPoint } from './engine/server'
+import { focusPoint, wideFit } from './engine/server'
 import { VideoError } from './error'
 import { fetchHit, hitCredit } from './fetch-hit'
 import type { JobContext } from './job-runner'
@@ -378,7 +378,8 @@ export async function findReelVisuals(
     // The next film writes its poster over this one.
     if (still !== source) await copyFile(poster, still)
     looks.set(id, { by, sees, path: still })
-    return { assetId: id, kind: file.kind === 'video' ? 'video' : 'image', durationMs: file.duration_ms, whole, focus, credit: asset.credit ?? '', sourceUrl: asset.sourceUrl ?? '' }
+    const wide = whole && file.kind === 'image' ? await wideFit(source, focus).catch(() => undefined) : undefined
+    return { assetId: id, kind: file.kind === 'video' ? 'video' : 'image', durationMs: file.duration_ms, whole, ...(wide && { wide }), focus, credit: asset.credit ?? '', sourceUrl: asset.sourceUrl ?? '' }
   }
   const refuseQr = async (path: string, kind: 'image' | 'video') => {
     if (await hasQr(path, kind, signal)) throw new Error('ada kode QR yang bisa dipindai')
