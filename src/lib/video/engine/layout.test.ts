@@ -196,4 +196,17 @@ describe('a card made for 9:16', () => {
       expect([...pinned.texts, ...pinned.overlays].some((item) => item.card)).toBe(ratio === '9:16')
     }
   })
+
+  it('stays as designed at the end of a reel, right after another card', () => {
+    const look = { colors: [], locale: 'id' as const, calm: false }
+    for (const last of CARDS) {
+      const first = reelCard(CARDS[0], { startMs: 0, durationMs: 4000, overMs: 450 }, { ...look, variant: 0 })
+      const second = reelCard(last, { startMs: 4000, durationMs: 4000 }, { ...look, variant: 1 })
+      const project = doc({
+        clips: [newClip(first.media, 4450), newClip(second.media, 4000)], captions: captions(),
+        texts: [...first.texts, ...second.texts], overlays: [...first.overlays, ...second.overlays],
+      })
+      expect(placeTexts(context(), project, fonts).size).toBe(0)
+    }
+  })
 })

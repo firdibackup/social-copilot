@@ -178,7 +178,7 @@ function fitToFrame(ctx: CanvasRenderingContext2D, item: TextItem, fonts: Fonts,
 /** One card as it lands in this shape: where each of its layers goes, and the texts above it, which go to the top. */
 interface Card { views: Map<string, View>; above: Map<string, number> }
 
-const stays = (item: TextItem) => item.pinned || item.keyframes.length > 0
+const stays = (item: TextItem) => item.pinned || item.card || item.keyframes.length > 0
 
 /**
  * The round ornaments at the foot of a card, kept on the foot of the frame. Those that overlap stay one piece, so
