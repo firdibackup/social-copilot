@@ -15,7 +15,7 @@ import { DEFAULT_DENSITY, type TextDensity } from './density-options'
 import { formatLongDay, wibDateKey } from './format'
 import { isUuid } from './params'
 import { HEADLINE_MAX_LENGTH, headlineLimit, MAX_SLIDE_PRODUCTS, MAX_SLIDES, sceneLimit, type Slide } from './image-options'
-import { writerModel } from './app-settings'
+import { textModel, writerModel } from './app-settings'
 import { chatCompletion, RouterApiError, type ChatMessage } from './nine-router'
 import { clip, cleanScriptSlide, scriptHeadline, type ScriptSlide } from './script-options'
 import { pillarOf, pillarQuota } from './strategy-options'
@@ -1047,6 +1047,8 @@ export async function writerCompletion(
   onMetadata?: Parameters<typeof chatCompletion>[3],
   reasoningEffort?: 'low',
 ): Promise<string> {
+  // The same model for both: chatCompletion has the server's own to fall back on.
+  if ((await textModel()) === writerModel()) return chatCompletion(messages, undefined, signal, onMetadata, reasoningEffort)
   try {
     return await chatCompletion(messages, writerModel(), signal, onMetadata, reasoningEffort)
   } catch (error) {

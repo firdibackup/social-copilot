@@ -22,13 +22,15 @@ import {
   type ChatMessage,
   type ToolSchema,
   imageChannelsOpenIn,
+  isLoginLapsed,
   isRefusedPrompt,
 } from './nine-router'
 
-const channels = vi.hoisted(() => ({ current: null as ChannelConfig | null }))
+const channels = vi.hoisted(() => ({ current: null as ChannelConfig | null, text: null as string | null }))
 vi.mock('./app-settings', async (original) => ({
   ...(await original<typeof import('./app-settings')>()),
   imageChannels: vi.fn(async () => channels.current),
+  textModel: vi.fn(async () => channels.text ?? process.env.ROUTER_MODEL),
 }))
 /** Admin › Saluran gambar as stored; null is the owner's funnel, Gemini VPS → Antigravity → ChatGPT. */
 const useChannels = (stored: unknown) => {
@@ -129,6 +131,47 @@ describe('chatCompletion', () => {
 
     await expect(chatCompletion(MESSAGES)).rejects.toThrow(ConfigError)
     expect(fetchMock).not.toHaveBeenCalled()
+  })
+})
+
+describe("the admin's text model", () => {
+  const LAPSED = { error: { message: '[claude/claude-sonnet-5-6] [401]: {"type":"error","error":{"type":"authentication_error"}} (reset after 1m 55s)' } }
+  const answer = () => jsonResponse({ choices: [{ message: { content: 'jadi' } }] })
+  const asked = () => fetchMock.mock.calls.map(([, init]) => JSON.parse(String(init?.body)).model)
+  beforeEach(() => {
+    channels.text = 'cc/claude-sonnet-5-6'
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+  })
+  afterEach(() => {
+    channels.text = null
+  })
+
+  it.each([
+    ['a completion', () => chatCompletion(MESSAGES), 'jadi'],
+    ['a chat turn', () => chatWithTools(MESSAGES, []), { content: 'jadi', toolCalls: [] }],
+  ])('hands %s to ROUTER_MODEL when its login has lapsed', async (_, ask, expected) => {
+    fetchMock.mockResolvedValueOnce(jsonResponse(LAPSED, 503)).mockResolvedValueOnce(answer())
+    await expect(ask()).resolves.toEqual(expected)
+    expect(asked()).toEqual(['cc/claude-sonnet-5-6', 'cc/claude-haiku-4-5-20251001'])
+  })
+
+  it('never answers for a model asked for by name, so Tes shows what is really wrong', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(LAPSED, 503))
+    const error = await failure(chatCompletion(MESSAGES, 'cc/claude-sonnet-5-6'))
+    expect(isLoginLapsed(error)).toBe(true)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not ask again when 9Router itself is away', async () => {
+    fetchMock.mockRejectedValue(new TypeError('down'))
+    await expect(chatCompletion(MESSAGES)).rejects.toMatchObject({ status: 0 })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('tells a lapsed login from other refusals', () => {
+    expect(isLoginLapsed(new RouterApiError('No active credentials for provider: claude', 404))).toBe(true)
+    expect(isLoginLapsed(new RouterApiError('[claude/x] [429]: limit', 503))).toBe(false)
+    expect(isLoginLapsed(new RouterApiError('Invalid API key', 401))).toBe(false)
   })
 })
 

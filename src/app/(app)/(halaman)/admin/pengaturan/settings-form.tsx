@@ -27,10 +27,12 @@ interface SettingsFormProps {
   textModels: string[]
   /** One-click text models; the field still takes any id 9Router knows. */
   textPresets: string[]
+  /** Writes ideas and scripts, whatever the text model is. */
+  writerModel: string
   updatedAt: string | null
 }
 
-export function SettingsForm({ values, defaults, textModels, textPresets, updatedAt }: SettingsFormProps) {
+export function SettingsForm({ values, defaults, textModels, textPresets, writerModel, updatedAt }: SettingsFormProps) {
   const locale = useLocale()
 
   const t = useTranslations('admin')
@@ -59,6 +61,7 @@ export function SettingsForm({ values, defaults, textModels, textPresets, update
           defaultModel={defaults.textModel}
           presets={textPresets}
         />
+        <p className={HINT}>{t('settings_form.writerModelHint', { model: writerModel })}</p>
         <p className={HINT}>
           {t('settings_form.imageModelsMoved')}{' '}
           <Link href="/admin/saluran-gambar" className="font-medium text-zinc-900 underline">
