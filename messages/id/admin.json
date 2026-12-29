@@ -14,6 +14,7 @@
     "response": "Jawaban: \"{v0}\"",
     "imageCreatedSuccessfully": "Gambar berhasil dibuat.",
     "couldnTRunTheTestCheckRouter": "Tes gagal dijalankan. Periksa ROUTER_API_BASE_URL dan ROUTER_API_KEY.",
+    "providerLoginLapsed": "Login penyedia model ini di 9Router sudah putus. Buka 9Router, masuk ulang ke akun penyedianya, lalu tes lagi.",
     "userNotFound": "Pengguna tidak ditemukan.",
     "addedSubscriptionDays": "{v0} hari paket {plan} ditambahkan.",
     "subscriptionEnded": "Langganan dihentikan.",
@@ -264,8 +265,9 @@
   },
   "settings_form": {
     "aiModels": "Model AI",
-    "chooseFromTheListOrEnterA": "Pilih dari daftar atau ketik id model dari 9Router. Kosongkan untuk memakai default dari .env. Tes dulu sebelum menyimpan: model yang salah membuat semua fitur AI gagal.",
+    "chooseFromTheListOrEnterA": "Pilih dari daftar atau ketik id model dari 9Router. Kosongkan untuk memakai default dari .env. Klik Tes sebelum menyimpan. Kalau model ini gagal menjawab, model default yang menggantikan.",
     "textModelCaptionsIdeasBrand": "Model teks (caption, ide, brand)",
+    "writerModelHint": "Ide, naskah carousel, dan naskah Reels selalu ditulis {model}. Kalau model itu gagal, model teks di atas yang menulis.",
     "imageTestsTake3060SecondsAnd": "Tes gambar memakan waktu 30–60 detik dan memakai kuota 9Router.",
     "manualAccessDefaults": "Default pemberian akses manual",
     "usedWhenAnAdminGrantsAccessManually": "Dipakai saat admin memberikan akses manual. Paket Pro/Max diatur di bagian Paket & kredit di atas.",

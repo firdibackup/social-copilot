@@ -21,7 +21,7 @@ import { saveAppSettings, saveTrialLimits, saveVideoAccess, saveWhatsappNumber }
 import { requireAdmin } from '@/lib/auth'
 import { describeError } from '@/lib/errors'
 import { isJpeg, MAX_IMAGE_BYTES } from '@/lib/image'
-import { chatCompletion, generateImage, RouterApiError } from '@/lib/nine-router'
+import { chatCompletion, generateImage, isLoginLapsed, RouterApiError } from '@/lib/nine-router'
 import { isUuid } from '@/lib/params'
 import { toReferenceDataUrl } from '@/lib/slide-image'
 import { parseTrialLimits, TRIAL_LIMIT_FIELDS } from '@/lib/trial-limits-options'
@@ -143,6 +143,7 @@ export async function testModelAction(kind: 'text' | 'image', model: string): Pr
     const preview = await toReferenceDataUrl(new Uint8Array(Buffer.from(b64, 'base64')))
     return { ok: true, message: t('actions.imageCreatedSuccessfully'), preview, ms: ms() }
   } catch (error) {
+    if (isLoginLapsed(error)) return { ok: false, message: t('actions.providerLoginLapsed'), ms: ms() }
     if (error instanceof RouterApiError) {
       return { ok: false, message: `${error.status ? `HTTP ${error.status}: ` : ''}${error.message}`, ms: ms() }
     }

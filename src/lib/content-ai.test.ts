@@ -1019,17 +1019,29 @@ describe('requests', () => {
     })
   })
 })
+import { textModel } from './app-settings'
 import { DEFAULT_CATALOG } from './billing-catalog-options'
 vi.mock('./billing-catalog', () => ({ getBillingCatalog: vi.fn(async () => ({ version: 1, catalog: DEFAULT_CATALOG })) }))
 
 describe('writerCompletion', () => {
   const MESSAGES = [{ role: 'user' as const, content: 'Tulis skrip.' }]
-  beforeEach(() => vi.mocked(chatCompletion).mockReset())
+  beforeEach(() => {
+    vi.mocked(chatCompletion).mockReset()
+    vi.stubEnv('ROUTER_MODEL', 'cx/gpt-6-luna')
+  })
+  afterEach(() => vi.unstubAllEnvs())
 
   it('asks the writer model (Claude Sonnet) first', async () => {
     vi.mocked(chatCompletion).mockResolvedValueOnce('skrip')
     expect(await writerCompletion(MESSAGES)).toBe('skrip')
-    expect(vi.mocked(chatCompletion).mock.calls).toEqual([[MESSAGES, 'cc/claude-sonnet-5-5', undefined, undefined, undefined]])
+    expect(vi.mocked(chatCompletion).mock.calls).toEqual([[MESSAGES, 'cc/claude-sonnet-5-6', undefined, undefined, undefined]])
+  })
+
+  it('asks once when the admin picked the writer for everything, so a lapsed login is not tried twice', async () => {
+    vi.stubEnv('ROUTER_WRITER_MODEL', await textModel())
+    vi.mocked(chatCompletion).mockResolvedValueOnce('skrip')
+    expect(await writerCompletion(MESSAGES)).toBe('skrip')
+    expect(vi.mocked(chatCompletion).mock.calls).toEqual([[MESSAGES, undefined, undefined, undefined, undefined]])
   })
 
   it('falls back to the text model when 9Router cannot serve the writer, but not on other errors', async () => {

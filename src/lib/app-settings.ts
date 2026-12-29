@@ -131,7 +131,7 @@ export const defaultImageModel = () => process.env.ROUTER_IMAGE_MODEL?.trim() ||
  * Who writes ideas and scripts: Claude Sonnet wrote more useful scripts than the text model in a blind test
  * (10 Dec 2026, ParkSpring: concrete sums and scenes instead of safe generalities). ROUTER_WRITER_MODEL overrides it.
  */
-export const DEFAULT_WRITER_MODEL = 'cc/claude-sonnet-5-5'
+export const DEFAULT_WRITER_MODEL = 'cc/claude-sonnet-5-6'
 export const writerModel = () => process.env.ROUTER_WRITER_MODEL?.trim() || DEFAULT_WRITER_MODEL
 
 /** The chat model every other text task uses. */
