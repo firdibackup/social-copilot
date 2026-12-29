@@ -694,6 +694,15 @@ describe('a reel that may use TikTok', () => {
     expect(await shown(3, [one(1), one(2), one(3)], false, 4000, { tiktok: tiktok([]) })).toEqual(names)
   })
 
+  it('tells whoever looks last which frames are film, and lets a dim concert open the reel', async () => {
+    thumb.bytes = await grain(20, 75)
+    vi.mocked(writerCompletion).mockClear()
+    expect((await shown(3, [one(1), one(2), one(3)], false, 4000, { tiktok: tiktok(['g1', 'g2', 'g3']) }))[0]).toBe('film g1')
+    const looks = vi.mocked(writerCompletion).mock.calls.map(([messages]) => JSON.stringify(messages)).filter((messages) => messages.includes('Kamu pemeriksa terakhir'))
+    expect(looks[0]).toContain('1. adegan 1 (pembuka), klip TikTok')
+    expect(looks[0]).toContain('Bingkai bertanda \\"klip TikTok\\"')
+  })
+
   it('refuses a film with a QR code in it', async () => {
     vi.mocked(hasQr).mockImplementation(async (_path, kind) => kind === 'video')
     expect(await shown(3, [both(1, 1), one(3), one(4)], false, 4000, { tiktok: tiktok(['g1']) })).toEqual(['g1', 'g2', 'g3'])

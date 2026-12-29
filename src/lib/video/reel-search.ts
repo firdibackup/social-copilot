@@ -156,7 +156,7 @@ export class PictureSearch {
         if (!bytes) return []
         this.lost.delete(hit.key)
         const seen = await asShown(bytes).catch(() => null)
-        return seen && !(await pictureFlaw(seen.thumb, { calm: this.calm, night: isDim(hit.title) }).catch(() => 'rusak')) ? [{ hit, ...seen }] : []
+        return seen && !(await pictureFlaw(seen.thumb, { calm: this.calm, night: hit.provider === 'tiktok' || isDim(hit.title) }).catch(() => 'rusak')) ? [{ hit, ...seen }] : []
       }))).flat())
     }
     return shown

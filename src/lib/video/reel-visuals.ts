@@ -196,7 +196,7 @@ export async function findReelVisuals(
   tell(0.45)
 
   /** Per asset: where it came from, what it shows, and the still that stands for it in a frame. */
-  const looks = new Map<string, { by: ReviewShot['by']; sees: string; about?: string; path: string; twin?: Promise<PictureLook | null> }>()
+  const looks = new Map<string, { by: ReviewShot['by']; sees: string; about?: string; film: boolean; path: string; twin?: Promise<PictureLook | null> }>()
   const store = async (source: string, id: string, by: ReviewShot['by'], sees: string, asset: Omit<NewVideoAsset, 'kind' | 'file'>, wanted: 'image' | 'video', { whole = false, focus: chosen, about, still }: { whole?: boolean; focus?: Point; about?: string; still?: string } = {}): Promise<ReelVisual> => {
     const file = await prepareFile(scope.userId, id, source, dir, { wanted, cutMs: FILM_MS, signal })
     const seenAs = file.kind === 'image' ? source : still ?? `${source}-still.jpg`
@@ -204,7 +204,7 @@ export async function findReelVisuals(
     if (file.kind !== 'image' && !still) await copyFile(join(dir, 'ready-poster.jpg'), seenAs)
     const focus = chosen ?? await focusPoint(seenAs).catch(() => ({ x: 0.5, y: 0.5 }))
     await createVideoAsset(scope, { ...asset, kind: file.kind, file }, id)
-    looks.set(id, { by, sees, about, path: seenAs })
+    looks.set(id, { by, sees, about, film: !!still, path: seenAs })
     const wide = whole && file.kind === 'image' ? await wideFit(source, focus).catch(() => undefined) : undefined
     return { assetId: id, kind: file.kind === 'video' ? 'video' : 'image', durationMs: file.duration_ms, whole, ...(wide && { wide }), focus, credit: asset.credit ?? '', sourceUrl: asset.sourceUrl ?? '' }
   }
@@ -224,7 +224,7 @@ export async function findReelVisuals(
     if (kind !== 'video' || width * height > FILM_PIXELS) throw new Error('bukan video')
     await refuseQr(path, 'video')
     await poster(path, still, Math.min(FILM_STILL_MS, Math.round(0.6 * durationMs)), signal)
-    const flaw = await pictureFlaw(await readFile(still), { calm: sensitive, night: isDim(hit.title) })
+    const flaw = await pictureFlaw(await readFile(still), { calm: sensitive, night: true })
     if (flaw) throw new Error(`video ${flaw}`)
     return store(path, id, 'found', sees, { origin: 'link', title: hit.title, license: hit.license, credit: hitCredit(hit, language), sourceUrl: hit.pageUrl }, 'video', { about: hit.title, still })
   }
@@ -292,6 +292,7 @@ export async function findReelVisuals(
   }
   const evidence = (index: number) => `${shown[index].title} ${shown[index].about ?? ''}`
   const isFilm = (index: number) => shown[index].kind === 'video'
+  const isTikTok = (index: number) => shown[index].hit?.provider === 'tiktok'
   /** Whether the reel still needs film. The shots of a scene share its time. */
   const wantsFilm = () => !!tiktok && visuals.reduce((sum, list, scene) => sum + spansMs[scene] * list.filter(({ kind }) => kind === 'video').length / Math.max(1, list.length), 0)
     < FILM_SHARE * spansMs.reduce((sum, ms) => sum + ms, 0)
@@ -306,7 +307,7 @@ export async function findReelVisuals(
   const brightest = async (from: readonly ReelPick[]) => {
     for (const { index } of from) if (!lights.has(index)) lights.set(index, (await measurePicture(shown[index].thumb)).light)
     const worth = ({ index, fit }: ReelPick) => fit + Math.min(lights.get(index)!, BRIGHT) / 50
-    return from.filter(({ index }) => !isDark(lights.get(index)!, { night: isDim(evidence(index)), end: !!shown[index].hit })).sort((a, b) => (wantsFilm() ? Number(isFilm(b.index)) - Number(isFilm(a.index)) : 0) || worth(b) - worth(a))
+    return from.filter(({ index }) => !isDark(lights.get(index)!, { night: isTikTok(index) || isDim(evidence(index)), end: !!shown[index].hit })).sort((a, b) => (wantsFilm() ? Number(isFilm(b.index)) - Number(isFilm(a.index)) : 0) || worth(b) - worth(a))
   }
   /** Shows the best of these in the scene; false when none can be fetched or is long enough. */
   const place = async (scene: number, from: readonly ReelPick[], ms: number): Promise<boolean> => {
@@ -552,7 +553,7 @@ export async function findReelVisuals(
   for (let round = 1; round <= REVIEWS_MAX; round++) {
     const last = round >= REVIEWS || sources.over
     const starts = spansMs.map((_, scene) => spansMs.slice(0, scene).reduce((sum, ms) => sum + ms, 0))
-    const shots = scenes.flatMap((_, scene) => visuals[scene].map(({ assetId }) => ({ scene, assetId, by: looks.get(assetId)!.by, about: looks.get(assetId)!.about })))
+    const shots = scenes.flatMap((_, scene) => visuals[scene].map(({ assetId }) => ({ scene, assetId, by: looks.get(assetId)!.by, about: looks.get(assetId)!.about, film: looks.get(assetId)!.film })))
     const doc = assemble(standing())
     const clips = clipSpans(doc).map(({ startMs, endMs }, index) => ({ startMs, endMs, media: doc.clips[index].media }))
     const moments = shots.map(({ scene, assetId }) => {

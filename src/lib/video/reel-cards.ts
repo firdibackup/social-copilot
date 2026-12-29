@@ -571,7 +571,10 @@ function daftar(on: Stage, { title, items }: Of<'daftar'>, second: boolean) {
 function kalimat(on: Stage, { text, accent }: Of<'kalimat'>, second: boolean) {
   const { colors } = on
   const at = accent.trim() ? text.toLowerCase().indexOf(accent.trim().toLowerCase()) : -1
-  const parts = (at < 0 ? [text] : [text.slice(0, at), text.slice(at, at + accent.trim().length), text.slice(at + accent.trim().length)]).map((part) => part.trim())
+  // Whole words: "Rp13 juta" marks all of "Rp13 jutaan".
+  const from = at - /[\p{L}\p{N}]*$/u.exec(text.slice(0, Math.max(0, at)))![0].length
+  const to = at + accent.trim().length + /^[\p{L}\p{N}]*/u.exec(text.slice(at + accent.trim().length))![0].length
+  const parts = (at < 0 ? [text] : [text.slice(0, from), text.slice(from, to), text.slice(to)]).map((part) => part.trim())
   // A comma or a full stop after the marked words goes up to them: it never starts a line.
   for (let n = 1; n < parts.length; n++) {
     const marks = /^[.,;:!?…)\]”’%]+/.exec(parts[n])?.[0]

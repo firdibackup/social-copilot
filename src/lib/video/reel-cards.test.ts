@@ -198,6 +198,11 @@ describe('reelCard', () => {
     expect(textsOf('id')[1]).toBe('dari Rp12,100')
   })
 
+  it('never marks half a word', () => {
+    const texts = reelCard({ kind: 'kalimat', text: 'Omzet: Rp13 jutaan', accent: 'Rp13 juta' }, { startMs: 0, durationMs: 3000 }, look()).texts.map((item) => item.text)
+    expect(texts.map((line) => line.replace(/\n/g, ' '))).toEqual(['Omzet:', 'Rp13 jutaan'])
+  })
+
   it('takes cards with a part missing', () => {
     const cards: ReelCard[] = [
       { kind: 'angka', value: '8%', label: '' }, { kind: 'nama', name: 'Le City', note: '' }, { kind: 'daftar', title: 'Cara', items: [] },
