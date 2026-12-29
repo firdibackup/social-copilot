@@ -2,11 +2,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { PUT } from '@/app/api/video/projects/[id]/route'
 import { POST as retry } from '@/app/api/video/jobs/[id]/route'
 import { POST as upload } from '@/app/api/video/media/route'
+import { TrialLimitError } from '../ai'
 import { hasStorageRoom } from '../storage-quota'
 import { canMakeReels } from './access'
 import { requireVideo } from './require-video'
 import { emptyDoc, newClip } from './defaults'
 import { enqueueVideoJob, getVideoJob, retryVideoJob } from './jobs'
+import { exportTerms } from './export-terms'
 import { createVideoAsset, startVideoUpload } from './media'
 import { loadVideoProject, saveVideoProject } from './projects'
 import { parseHit, requestImport, requestReelPost, requestRender, requestVoice } from './requests'
@@ -14,9 +16,10 @@ import { saveReelPost } from './reel-post'
 
 vi.mock('./access', () => ({ canMakeReels: vi.fn(async () => true) }))
 vi.mock('./require-video', () => ({ requireVideo: vi.fn(async () => scope) }))
-vi.mock('./jobs', () => ({ enqueueVideoJob: vi.fn(async () => 'job'), getVideoJob: vi.fn(), retryVideoJob: vi.fn(), cancelVideoJob: vi.fn() }))
+vi.mock('./jobs', () => ({ dailyLimit: (_kind: string, limit: number) => limit, enqueueVideoJob: vi.fn(async () => 'job'), getVideoJob: vi.fn(), retryVideoJob: vi.fn(), cancelVideoJob: vi.fn() }))
 vi.mock('./media', () => ({ createVideoAsset: vi.fn(async () => 'aset'), startVideoUpload: vi.fn(async () => ({ id: 'aset', uploadUrl: 'https://uji.test' })), listVideoMedia: vi.fn(), videoMediaByIds: vi.fn() }))
 vi.mock('./projects', () => ({ loadVideoProject: vi.fn(), saveVideoProject: vi.fn(), updateVideoProject: vi.fn(), deleteVideoProject: vi.fn(), getVideoProject: vi.fn(), cleanTitle: String }))
+vi.mock('./export-terms', async (original) => ({ ...await original<typeof import('./export-terms')>(), exportTerms: vi.fn(async () => ({ charge: 'paid', cost: 20, left: 40, until: null, perDay: 5, trial: null })) }))
 vi.mock('./reel-publish', () => ({ mayPublishReels: vi.fn(async () => true) }))
 vi.mock('./reel-post', () => ({ saveReelPost: vi.fn(async () => 'pos') }))
 vi.mock('../storage-quota', () => ({ hasStorageRoom: vi.fn(async () => true) }))
@@ -130,7 +133,20 @@ describe('requests to the queue', () => {
     await expect(requestRender(scope, id, {})).rejects.toEqual(code('too_short'))
     project(4000)
     await requestRender(scope, id, { coverAtMs: 99_000 })
-    expect(enqueueVideoJob).toHaveBeenCalledWith(scope, { kind: 'render', projectId: id, payload: { coverAtMs: 4000 } })
+    expect(enqueueVideoJob).toHaveBeenCalledWith(scope, { kind: 'render', projectId: id, payload: { coverAtMs: 4000 } }, 5)
+  })
+
+  it('refuses an export nobody can pay for, or a free one that is too long, before it waits in the queue', async () => {
+    const terms = await exportTerms('u1', id)
+    const trial = { maxSeconds: 3, repeats: 3, days: 7, videos: 1, deleteAt: null }
+    project(4000)
+    vi.mocked(exportTerms).mockResolvedValueOnce({ ...terms, left: 19 })
+    await expect(requestRender(scope, id, {})).rejects.toEqual(code('quota'))
+    vi.mocked(exportTerms).mockResolvedValueOnce({ ...terms, charge: 'trial', cost: 1, left: 0, trial: { ...trial, maxSeconds: 60 } })
+    await expect(requestRender(scope, id, {})).rejects.toBeInstanceOf(TrialLimitError)
+    vi.mocked(exportTerms).mockResolvedValueOnce({ ...terms, charge: 'trial', cost: 1, left: 1, trial })
+    await expect(requestRender(scope, id, {})).rejects.toEqual(code('trial_length'))
+    expect(enqueueVideoJob).not.toHaveBeenCalled()
   })
 
   it('schedules at least half an hour ahead', async () => {

@@ -11,4 +11,5 @@ it('gives more work a day only where the environment says so, and never less', (
   expect([dailyLimit('reel'), dailyLimit('voice')]).toEqual([200, 300])
   vi.stubEnv('VIDEO_DAILY_LIMIT', 'banyak')
   expect(dailyLimit('reel')).toBe(20)
+  expect(dailyLimit('render', 5)).toBe(5)
 })

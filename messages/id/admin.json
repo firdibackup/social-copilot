@@ -212,6 +212,7 @@
     "contentLayoutAndCaption": "Susunan konten dan caption",
     "alreadyPaidSlides": "Slide yang sudah dibayar",
     "editImage": "Edit gambar",
+    "videoExport": "Ekspor video (per file)",
     "magicLayers": "Pisah ajaib (per unit; 3x per slide, 5x dengan objek, 4x objek saja di editor)",
     "editCaption": "Edit caption",
     "writeThreads": "Tulis Threads",
@@ -241,6 +242,7 @@
     "creditsPerMonth": "Kredit per bulan",
     "chatsPerDay": "Chat per hari",
     "researchPerDay": "Riset per hari",
+    "videoDaily": "Ekspor video per hari",
     "storageMb": "Storage per pengguna (MB)",
     "availableForPurchase": "Tersedia untuk dibeli",
     "priority1On1Support": "Support prioritas 1-on-1",
@@ -793,6 +795,26 @@
       "storageMb": {
         "label": "Storage (MB)",
         "hint": "Ruang file per pengguna gratis. Bila penuh, hanya unggahan baru yang ditolak."
+      },
+      "videos": {
+        "label": "Video",
+        "hint": "Ekspor video untuk seumur akun gratis."
+      },
+      "videoSeconds": {
+        "label": "Panjang video (detik)",
+        "hint": "Video terpanjang yang bisa diekspor akun gratis."
+      },
+      "videoRepeats": {
+        "label": "Ekspor ulang",
+        "hint": "Ekspor ulang gratis video yang sama dalam 24 jam."
+      },
+      "videoStorageMb": {
+        "label": "Storage video (MB)",
+        "hint": "Ruang file editor video, terpisah dari storage biasa."
+      },
+      "videoDays": {
+        "label": "Hapus video setelah (hari)",
+        "hint": "Proyek dan file akun gratis dihapus sekian hari setelah ekspor terakhir. Yang sudah punya paket atau jadwal tidak dihapus."
       }
     },
     "applies": "Perubahan berlaku untuk semua pengguna gratis dalam 30 detik. Menurunkan batas tidak mengambil yang sudah terpakai, hanya menghentikan pemakaian berikutnya.",

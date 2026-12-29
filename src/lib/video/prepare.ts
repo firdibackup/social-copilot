@@ -71,7 +71,7 @@ export async function prepareFile(userId: string, id: string, source: string, di
   const at = (name: string) => `${userId}/media/${id}${name}`
   const save = async (files: readonly { path: string; file: string; type: string }[]) => {
     const bytes = await bytesOf(files.map((item) => item.file))
-    if (!(await hasStorageRoom(userId, bytes))) throw new VideoError('storage')
+    if (!(await hasStorageRoom(userId, bytes, 'video'))) throw new VideoError('storage')
     try {
       for (const item of files) { signal.throwIfAborted(); await storeVideoFile(item.path, item.file, item.type) }
     } catch (error) {

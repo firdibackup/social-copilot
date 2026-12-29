@@ -14,6 +14,8 @@ export interface CatalogPlan extends Plan {
   earlyAccess: boolean
   /** Storage per user in MB over the media and brand buckets; a full one only blocks new files. Never shown to users. */
   storageMb: number
+  /** Exports of the video editor in 24 hours. */
+  videoDaily: number
   /** Shown with a Gabung daftar tunggu button instead of being sold; only meaningful while not active. */
   waitlist?: boolean
 }
@@ -28,10 +30,10 @@ export const DEFAULT_CATALOG: BillingCatalog = {
   plans: [
     { id: 'pro', name: 'Pro', priceIdr: 139_000, days: 30, credits: 7_100, active: true,
       description: 'Untuk rutin membuat dan menjadwalkan konten.', chatDaily: 100, researchDaily: 5,
-      prioritySupport: false, earlyAccess: false, storageMb: 1000 },
+      prioritySupport: false, earlyAccess: false, storageMb: 1000, videoDaily: 10 },
     { id: 'max', name: 'Max', priceIdr: 349_000, days: 30, credits: 12_500, active: true,
       description: 'Lebih banyak ruang untuk produksi dan riset konten.', chatDaily: 200, researchDaily: 10,
-      prioritySupport: true, earlyAccess: true, storageMb: 2000 },
+      prioritySupport: true, earlyAccess: true, storageMb: 2000, videoDaily: 20 },
   ],
   durations: [{ months: 1, discount: 0 }, { months: 3, discount: 5 }, { months: 6, discount: 11 }, { months: 12, discount: 17 }],
   rates: { ...TASK_CREDITS, image: 20 }, supportUrl: '', supportHours: '',
@@ -52,11 +54,22 @@ export function periodStorageMb(catalog: BillingCatalog, plan: { id?: string; st
   return Math.max(...catalog.plans.map((candidate) => candidate.storageMb))
 }
 
+/** Video exports a day for a plan saved before plans had their own (owner, 2026-12-29). */
+const DEFAULT_VIDEO_DAILY: Record<string, number> = { lite: 5, pro: 10, max: 20 }
+const defaultVideoDaily = (planId: string) => DEFAULT_VIDEO_DAILY[planId] ?? 10
+
+/** A paid period's video exports in 24 hours, found the way periodStorageMb finds its storage. */
+export function periodVideoDaily(catalog: BillingCatalog, plan: { id?: string } | undefined): number {
+  const current = plan?.id ? catalog.plans.find((candidate) => candidate.id === plan.id) : undefined
+  if (current) return current.videoDaily
+  return plan?.id ? defaultVideoDaily(plan.id) : Math.max(...catalog.plans.map((candidate) => candidate.videoDaily))
+}
+
 /** What /langganan and the landing page list: plans on sale, then waitlist-only plans. */
 export const shownPlans = (catalog: BillingCatalog) => catalog.plans.filter((plan) => plan.active || plan.waitlist)
 
 /** The lines of a plan card's feature list; each has a text in landing.pricing.features and billing.subscribe.features. */
-export type PlanFeature = 'chatbot' | 'creation' | 'calendar' | 'accounts' | 'analytics' | 'allPro' | 'dm' | 'support' | 'earlyAccess'
+export type PlanFeature = 'chatbot' | 'creation' | 'calendar' | 'video' | 'accounts' | 'analytics' | 'allPro' | 'dm' | 'support' | 'earlyAccess'
 
 /**
  * What a plan's card lists, the same on the homepage's "Pilih paket" and on /langganan: every plan has DM and Auto DM,
@@ -64,7 +77,10 @@ export type PlanFeature = 'chatbot' | 'creation' | 'calendar' | 'accounts' | 'an
  */
 export function planFeatures(plan: CatalogPlan): PlanFeature[] {
   return [
-    ...(plan.id === 'max' ? ['allPro'] as const : ['chatbot', 'creation', 'calendar', 'accounts', 'dm', 'analytics'] as const),
+    ...(plan.id === 'max' ? ['allPro'] as const : ['chatbot', 'creation', 'calendar'] as const),
+    // Its text names the plan's exports a day, so Max says its own instead of leaving it to Pro's list.
+    ...(plan.videoDaily > 0 ? ['video'] as const : []),
+    ...(plan.id === 'max' ? [] : ['accounts', 'dm', 'analytics'] as const),
     ...(plan.prioritySupport ? ['support'] as const : []),
     ...(plan.earlyAccess ? ['earlyAccess'] as const : []),
   ]
@@ -159,7 +175,8 @@ export function parseBillingCatalog(value: unknown, locale: Locale = 'id'): Bill
       || plan.days !== 30 || !integer(plan.chatDaily, 0, 100_000) || !integer(plan.researchDaily, 0, 10_000)
       || typeof plan.active !== 'boolean' || typeof plan.prioritySupport !== 'boolean' || typeof plan.earlyAccess !== 'boolean'
       || (plan.waitlist !== undefined && typeof plan.waitlist !== 'boolean')
-      || (plan.storageMb !== undefined && !integer(plan.storageMb, 1, 1_000_000))) {
+      || (plan.storageMb !== undefined && !integer(plan.storageMb, 1, 1_000_000))
+      || (plan.videoDaily !== undefined && !integer(plan.videoDaily, 0, 1000))) {
       throw new Error(t('message3'))
     }
     ids.add(plan.id)
@@ -181,6 +198,8 @@ export function parseBillingCatalog(value: unknown, locale: Locale = 'id'): Bill
     try { url = new URL(String(value.supportUrl)) } catch { throw new Error(t('message9')) }
     if (url.protocol !== 'https:' || url.username || url.password) throw new Error(t('message9'))
   }
-  const plans = (value.plans as Record<string, unknown>[]).map((plan) => ({ ...plan, storageMb: plan.storageMb ?? defaultStorageMb(plan.id as string) }))
+  const plans = (value.plans as Record<string, unknown>[]).map((plan) => ({
+    ...plan, storageMb: plan.storageMb ?? defaultStorageMb(plan.id as string), videoDaily: plan.videoDaily ?? defaultVideoDaily(plan.id as string),
+  }))
   return { ...value, plans, rates } as unknown as BillingCatalog
 }

@@ -70,6 +70,14 @@ describe('purchased entitlements', () => {
       expect(() => parseBillingCatalog(catalog)).toThrow()
     }
   })
+  it('gives a plan saved before the video editor its default exports a day, and refuses a wrong number', () => {
+    const catalog = structuredClone(DEFAULT_CATALOG) as { plans: { id: string; videoDaily?: number }[] }
+    catalog.plans.push({ ...catalog.plans[0], id: 'lite' })
+    for (const plan of catalog.plans) delete plan.videoDaily
+    expect(Object.fromEntries(parseBillingCatalog(catalog).plans.map((plan) => [plan.id, plan.videoDaily]))).toMatchObject({ lite: 5, pro: 10, max: 20 })
+    catalog.plans[0].videoDaily = -1
+    expect(() => parseBillingCatalog(catalog)).toThrow()
+  })
   it('gives a task added after the catalog was saved its default rate', () => {
     const catalog = structuredClone(DEFAULT_CATALOG) as { rates: Record<string, number> }
     delete catalog.rates.reference_labels
@@ -80,18 +88,19 @@ describe('purchased entitlements', () => {
 describe('plan cards', () => {
   const plan = (overrides: Partial<CatalogPlan>): CatalogPlan => ({
     id: 'lite', name: 'Lite', priceIdr: 59_000, days: 30, credits: 2_100, active: true, description: 'Untuk mulai rutin.',
-    chatDaily: 20, researchDaily: 0, prioritySupport: false, earlyAccess: false, storageMb: 500, ...overrides,
+    chatDaily: 20, researchDaily: 0, prioritySupport: false, earlyAccess: false, storageMb: 500, videoDaily: 5, ...overrides,
   })
   const pro = plan({ id: 'pro', name: 'Pro', credits: 2_500, active: false, waitlist: true, description: 'Untuk rutin membuat dan menjadwalkan konten.' })
   const max = plan({ id: 'max', name: 'Max', credits: 12_500, active: false, waitlist: true, prioritySupport: true, earlyAccess: true,
     description: 'Lebih banyak ruang untuk produksi dan riset konten.' })
 
   it('lists the same features for a plan wherever its card is shown', () => {
-    expect(planFeatures(plan({}))).toEqual(['chatbot', 'creation', 'calendar', 'accounts', 'dm', 'analytics'])
+    expect(planFeatures(plan({}))).toEqual(['chatbot', 'creation', 'calendar', 'video', 'accounts', 'dm', 'analytics'])
+    expect(planFeatures(plan({ videoDaily: 0 }))).not.toContain('video')
     // Max stands on Pro's list and adds its own extras.
-    expect(planFeatures(pro)).toEqual(['chatbot', 'creation', 'calendar', 'accounts', 'dm', 'analytics'])
-    expect(planFeatures(max)).toEqual(['allPro', 'support', 'earlyAccess'])
-    expect(planFeatures({ ...max, active: true })).toEqual(['allPro', 'support', 'earlyAccess'])
+    expect(planFeatures(pro)).toEqual(['chatbot', 'creation', 'calendar', 'video', 'accounts', 'dm', 'analytics'])
+    expect(planFeatures(max)).toEqual(['allPro', 'video', 'support', 'earlyAccess'])
+    expect(planFeatures({ ...max, active: true })).toEqual(['allPro', 'video', 'support', 'earlyAccess'])
   })
 
   it('replaces only the default Pro and Max descriptions with the line that states their posts', () => {
@@ -112,7 +121,7 @@ describe('plan cards', () => {
   })
 
   it('keeps the card texts of /langganan word for word those of the homepage, and silent about Meta', () => {
-    const features: PlanFeature[] = ['chatbot', 'creation', 'calendar', 'accounts', 'analytics', 'allPro', 'dm', 'support', 'earlyAccess']
+    const features: PlanFeature[] = ['chatbot', 'creation', 'calendar', 'video', 'accounts', 'analytics', 'allPro', 'dm', 'support', 'earlyAccess']
     for (const [landing, billing] of [[idLanding, idBilling], [enLanding, enBilling]] as const) {
       expect(Object.keys(billing.subscribe.features).sort()).toEqual([...features].sort())
       for (const feature of features) expect(billing.subscribe.features[feature], feature).toBe(landing.pricing.features[feature])

@@ -15,10 +15,11 @@ import { coverAt } from './cover'
 import { VIDEO_MAX_MS } from './doc'
 import { parseLink } from './download'
 import { VideoError } from './error'
+import { assertExportLength, exportTerms } from './export-terms'
 import { hitCredit } from './fetch-hit'
 import { isRatio } from './image-prompt'
 import type { ImagePayload, ImportPayload, SubtitlePayload, VoicePayload } from './job-runner'
-import { enqueueVideoJob, getVideoJob, retryVideoJob } from './jobs'
+import { dailyLimit, enqueueVideoJob, getVideoJob, retryVideoJob } from './jobs'
 import { createVideoAsset, loadVideoAssets, type NewVideoAsset } from './media'
 import { providerFile, providerReady } from './media-search'
 import { IMAGE_PROMPT_MAX, isVoice, MIN_RENDER_MS, REEL_UNITS, VOICE_TEXT_MAX, type MediaHit } from './options'
@@ -86,7 +87,7 @@ export async function requestImport(scope: AccountScope, body: Record<string, un
 
 /** A file that is still to come, and the job that makes it. */
 async function enqueueForAsset(scope: AccountScope, kind: 'import' | 'image', asset: NewVideoAsset, payload: object): Promise<{ id: string; jobId: string }> {
-  if (!(await hasStorageRoom(scope.userId))) throw new VideoError('storage')
+  if (!(await hasStorageRoom(scope.userId, 0, 'video'))) throw new VideoError('storage')
   const id = await createVideoAsset(scope, asset)
   try {
     return { id, jobId: await enqueueVideoJob(scope, { kind, assetId: id, payload }) }
@@ -128,7 +129,7 @@ export async function requestSubtitle(scope: AccountScope, body: Record<string, 
 export async function requestVoice(scope: AccountScope, body: Record<string, unknown>): Promise<string> {
   const line = repairSpoken(text(body.text, VOICE_TEXT_MAX))
   if (!line || !isVoice(body.voice)) throw new VideoError('voice', 'permintaan')
-  if (!(await hasStorageRoom(scope.userId))) throw new VideoError('storage')
+  if (!(await hasStorageRoom(scope.userId, 0, 'video'))) throw new VideoError('storage')
   const payload: VoicePayload = { text: line, voice: body.voice, ratePct: whole(body.ratePct ?? 0, -50, 50) }
   return enqueueVideoJob(scope, { kind: 'voice', payload })
 }
@@ -139,7 +140,10 @@ export async function requestRender(scope: AccountScope, projectId: string, body
   if (!durationMs) throw new VideoError('empty_doc')
   if (durationMs < MIN_RENDER_MS) throw new VideoError('too_short')
   if (durationMs > VIDEO_MAX_MS) throw new VideoError('over_limit')
-  return enqueueVideoJob(scope, { kind: 'render', projectId, payload: { coverAtMs: body.coverAtMs === undefined ? coverAt(doc) : whole(body.coverAtMs, 0, durationMs) } })
+  const terms = await exportTerms(scope.userId, projectId)
+  assertExportLength(terms, durationMs)
+  if (terms.left < terms.cost) throw terms.trial ? new TrialLimitError() : new VideoError('quota')
+  return enqueueVideoJob(scope, { kind: 'render', projectId, payload: { coverAtMs: body.coverAtMs === undefined ? coverAt(doc) : whole(body.coverAtMs, 0, durationMs) } }, dailyLimit('render', terms.perDay))
 }
 
 /** The last render as a draft post, and at `at` (WIB, from a datetime-local input) on Instagram when one is given. */

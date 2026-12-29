@@ -11,6 +11,11 @@ export const TRIAL_LIMIT_FIELDS: { key: keyof TrialLimits; column: string; min: 
   { key: 'publish', column: 'trial_publish', min: 0, max: 1000 },
   { key: 'dailyContents', column: 'trial_daily_contents', min: 0, max: 100_000 },
   { key: 'storageMb', column: 'trial_storage_mb', min: 1, max: 100_000 },
+  { key: 'videos', column: 'trial_videos', min: 0, max: 1000 },
+  { key: 'videoSeconds', column: 'trial_video_seconds', min: 3, max: 90 },
+  { key: 'videoRepeats', column: 'trial_video_repeats', min: 0, max: 100 },
+  { key: 'videoStorageMb', column: 'trial_video_storage_mb', min: 1, max: 100_000 },
+  { key: 'videoDays', column: 'trial_video_days', min: 1, max: 365 },
 ]
 
 /** The limits in an app_settings row; a missing or broken column (before its migration) keeps the default. */
