@@ -1,6 +1,6 @@
 import 'server-only'
 import { randomUUID } from 'node:crypto'
-import { copyFile, writeFile } from 'node:fs/promises'
+import { copyFile, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import sharp from 'sharp'
 import { runLogged } from '../ai'
@@ -11,11 +11,12 @@ import type { VideoDoc } from './doc'
 import { focusPoint, wideFit } from './engine/server'
 import { VideoError } from './error'
 import { fetchHit, hitCredit } from './fetch-hit'
+import { poster, probe, silentCopy } from './ffmpeg'
 import type { JobContext } from './job-runner'
 import { createVideoAsset, type NewVideoAsset } from './media'
-import type { JobStep, MediaHit, ReelScene } from './options'
+import { FILM_SHARE, type JobStep, type ReelScene } from './options'
 import { Patience } from './patience'
-import { isDark, isNight, measurePicture, pictureFlaw } from './picture-flaw'
+import { isDark, isDim, isNight, measurePicture, pictureFlaw } from './picture-flaw'
 import { isTwin, lookOf, type PictureLook } from './picture-twin'
 import { prepareFile } from './prepare'
 import { hasQr } from './qr'
@@ -24,11 +25,12 @@ import type { ReelCard } from './reel-cards'
 import { cardsMax, CLOSER_ZOOM, fillSpeed, type ReelVisual, type SceneVisuals } from './reel-doc'
 import { reviewFaults, type Drawings } from './reel-drawings'
 import { reelFrames } from './reel-frames'
-import { judgePictures, noPicks, planDrawings, reviewFrames, SHEET, type Asking, type ReelPick, type Shown, type Told } from './reel-judge'
+import { cleanFilms, filmTopics, judgePictures, noPicks, planDrawings, reviewFrames, SHEET, type Asking, type ReelPick, type Shown, type Told } from './reel-judge'
 import { videoLabels } from './reel-labels'
 import { namesElsewhere, saysName, showsProduct, standsFor, tellsFact } from './reel-named'
 import { drawingPrompt, FIT_MIN, type Drawing, type ReviewShot } from './reel-prompt'
 import { PictureSearch, uprightPart, type Found, type Point } from './reel-search'
+import type { ReelHit, TikTok } from './tiktok'
 import { clipSpans } from './timeline'
 
 /** The whole picture stage, waiting for busy services included. The reel is made in the background, so it may wait, but not for ever. */
@@ -61,13 +63,21 @@ const VICTIM = /\b\d{1,3}[ -](?:tahun|years? old|year-old)\b/i
 /** The words under a news photo of somebody with the product in hand. */
 const IN_HAND = /\b(?:menggenggam|memegang|menunjukkan|memperlihatkan|memamerkan|mencoba|hold(?:s|ing)?|show(?:s|ing))\b/i
 const SHEET_MAX = 3 * SHEET.cells
+const FILM_SHEET_MAX = 4 * SHEET.cells
 /** Film for one scene is cut from the start of the file; a longer or heavier one isn't worth the wait. */
 const FILM_MS = 20_000
 const FILM_BYTES = 80 * 1024 * 1024
+/** Above 1440p upright: no film we ask for is that big, and decoding it could take all memory. */
+const FILM_PIXELS = 4_000_000
+/** The middle of what a scene shows of a film: its cover is often another moment of it. */
+const FILM_STILL_MS = 4400
+/** A TikTok film may show once more, from here on: another moment of the same concert, past what its first scene took. */
+const AGAIN_MS = 10_000
 
 /** `main`: the photo above the article, which stands for the story; the others stand in its text. */
 export interface NewsPhoto { bytes: Buffer; label: string; pageUrl: string; main: boolean; caption: string }
-interface Candidate extends Shown { hit: MediaHit | null; focus?: Point; photo?: NewsPhoto }
+/** `again`: the candidate whose film this is another moment of. */
+interface Candidate extends Shown { hit: ReelHit | null; focus?: Point; photo?: NewsPhoto; again?: number }
 
 /** The script after its empty scenes were written again: `from` is the old number of an unchanged scene, null for a new one. */
 export interface Revised { scenes: ReelScene[]; spansMs: number[]; from: (number | null)[] }
@@ -128,18 +138,23 @@ const isBusyFile = (error: unknown) => error instanceof VideoError && error.code
  * from numbered sheets, then every one from the finished frames, words included. What fails is replaced, and in the end
  * by a card: never kept. A product the news names is only shown by the news photo or a photo of exactly that product. On
  * a story of grief nothing is drawn, and the news photo may come back once, as may the news photos of a single product. A busy service is waited for; a scene that
- * stays empty is written again once (`revise`). `assemble` lays the reel out for the frames.
+ * stays empty is written again once (`revise`). `assemble` lays the reel out for the frames. With `tiktok`, film comes first.
  */
 export async function findReelVisuals(
   context: JobContext, story: BoostStory, script: Told, spans: readonly number[], photos: readonly NewsPhoto[],
-  assemble: (visuals: SceneVisuals[]) => VideoDoc, onProgress: (fraction: number, step: JobStep) => void, language = 'id', revise?: Revise,
+  assemble: (visuals: SceneVisuals[]) => VideoDoc, onProgress: (fraction: number, step: JobStep) => void, language = 'id', revise?: Revise, tiktok: TikTok | null = null,
 ): Promise<SceneVisuals[]> {
   const { scope, dir, signal, job } = context
   const { sensitive, mayDraw } = script
+  /** Numbers that changed are shown side by side, which only a card does. */
+  const showsChange = ({ voice, picture }: ReelScene) => picture === 'kartu_teks' && changesIn(voice).length > 0
   /** On a story about one product every scene is about it, so no other one passes for it in the scenes that don't name it. */
-  const ofProduct = (lines: ReelScene[]) => (script.product
+  const productOnly = (lines: ReelScene[]) => (script.product
     ? lines.map((line): ReelScene => ({ ...line, picture: line.picture === 'gambar_ai' ? 'commons_foto' : line.picture, ...(!line.product && { product: script.product, queries: [script.product!, ...line.queries].slice(0, 3) }) })) : lines)
-  let scenes = ofProduct(script.scenes)
+  /** Where film is to be had, a card stands only for what a card alone can show. */
+  const settled = (lines: ReelScene[]) => (tiktok
+    ? productOnly(lines).map((line): ReelScene => (line.picture === 'kartu_teks' && line.queries.length && !showsChange(line) ? { ...line, picture: 'commons_foto' } : line)) : productOnly(lines))
+  let scenes = settled(script.scenes)
   let spansMs = [...spans]
   // A fraud is drawn without anybody in it.
   const people = !sensitive
@@ -157,8 +172,6 @@ export async function findReelVisuals(
   const asking = askingFor(LIMIT_MS, judge)
   const looking = askingFor(LIMIT_MS + LOOK_MS, patience(start + LIMIT_MS + LOOK_MS))
 
-  /** Numbers that changed are shown side by side, which only a card does. */
-  const showsChange = ({ voice, picture }: ReelScene) => picture === 'kartu_teks' && changesIn(voice).length > 0
   let numbers = scenes.map(showsChange)
   let wish = [...numbers]
   // The script's other cards keep one place free for a scene that finds no picture.
@@ -169,15 +182,17 @@ export async function findReelVisuals(
   }
   const open = () => scenes.flatMap((_, scene) => (wish[scene] ? [] : [scene]))
 
-  const search = new PictureSearch(signal, sources, !mayDraw, `${story.summary} ${story.article}`)
+  const search = new PictureSearch(signal, sources, !mayDraw, `${story.summary} ${story.article}`, tiktok)
   const { places } = search
+  search.sift = (thumbs) => cleanFilms(askingFor(ASK_MS, sources), thumbs)
+  if (tiktok) search.topics = new Map((await filmTopics(askingFor(ASK_MS, sources), story, scenes)).flatMap((topics, scene) => (topics.length ? [[scenes[scene].voice, topics]] : [])))
   const candidate = ({ hit, thumb, focus }: Found): Candidate => ({ title: hit.title, about: hit.about, kind: hit.kind, news: false, hit, thumb, focus })
   const shown: Candidate[] = [
     ...photos.map((photo): Candidate => ({ title: photo.main ? story.title : photo.caption || 'foto di dalam artikel', about: photo.caption, kind: 'image', news: true, hit: null, thumb: photo.bytes, photo })),
-    ...(await search.candidates(scenes, SHEET_MAX - photos.length, start + SEARCH_MS, (fraction) => tell(0.3 * fraction))).map(candidate),
+    ...(await search.candidates(scenes, (tiktok ? FILM_SHEET_MAX : SHEET_MAX) - photos.length, start + SEARCH_MS, (fraction) => tell(0.3 * fraction))).map(candidate),
   ]
   tell(0.35)
-  const told = (lines: ReelScene[]): Told => ({ ...script, scenes: lines })
+  const told = (lines: ReelScene[]): Told => ({ ...script, scenes: lines, film: !!tiktok })
   const judged = await judgePictures(asking, story, told(scenes), shown)
   let picks = judged ?? noPicks(scenes.length)
   // The caption is sure of what the first look only guesses at; the look at the finished frames still decides.
@@ -186,33 +201,56 @@ export async function findReelVisuals(
   tell(0.45)
 
   /** Per asset: where it came from, what it shows, and the still that stands for it in a frame. */
-  const looks = new Map<string, { by: ReviewShot['by']; sees: string; about?: string; path: string; twin?: Promise<PictureLook | null> }>()
-  const store = async (source: string, id: string, by: ReviewShot['by'], sees: string, asset: Omit<NewVideoAsset, 'kind' | 'file'>, wanted: 'image' | 'video', { whole = false, focus: chosen, about }: { whole?: boolean; focus?: Point; about?: string } = {}): Promise<ReelVisual> => {
+  const looks = new Map<string, { by: ReviewShot['by']; sees: string; about?: string; film: boolean; path: string; twin?: Promise<PictureLook | null> }>()
+  const store = async (source: string, id: string, by: ReviewShot['by'], sees: string, asset: Omit<NewVideoAsset, 'kind' | 'file'>, wanted: 'image' | 'video', { whole = false, focus: chosen, about, still }: { whole?: boolean; focus?: Point; about?: string; still?: string } = {}): Promise<ReelVisual> => {
     const file = await prepareFile(scope.userId, id, source, dir, { wanted, cutMs: FILM_MS, signal })
-    const poster = join(dir, 'ready-poster.jpg')
-    const focus = chosen ?? await focusPoint(file.kind === 'image' ? source : poster).catch(() => ({ x: 0.5, y: 0.5 }))
-    await createVideoAsset(scope, { ...asset, kind: file.kind, file }, id)
-    const still = file.kind === 'image' ? source : `${source}-still.jpg`
+    const seenAs = file.kind === 'image' ? source : still ?? `${source}-still.jpg`
     // The next film writes its poster over this one.
-    if (still !== source) await copyFile(poster, still)
-    looks.set(id, { by, sees, about, path: still })
+    if (file.kind !== 'image' && !still) await copyFile(join(dir, 'ready-poster.jpg'), seenAs)
+    const focus = chosen ?? await focusPoint(seenAs).catch(() => ({ x: 0.5, y: 0.5 }))
+    await createVideoAsset(scope, { ...asset, kind: file.kind, file }, id)
+    looks.set(id, { by, sees, about, film: !!still, path: seenAs })
     const wide = whole && file.kind === 'image' ? await wideFit(source, focus).catch(() => undefined) : undefined
     return { assetId: id, kind: file.kind === 'video' ? 'video' : 'image', durationMs: file.duration_ms, whole, ...(wide && { wide }), focus, credit: asset.credit ?? '', sourceUrl: asset.sourceUrl ?? '' }
   }
   const refuseQr = async (path: string, kind: 'image' | 'video') => {
     if (await hasQr(path, kind, signal)) throw new Error('ada kode QR yang bisa dipindai')
   }
+  /** The films that are here, by candidate. */
+  const films = new Map<number, { assetId: string; path: string; durationMs: number }>()
+  /** A TikTok film, without its sound: only what is seen of it was looked at, and the music in it is somebody's. */
+  const film = async (hit: ReelHit, id: string, sees: string, index: number): Promise<ReelVisual> => {
+    const [raw, path, still] = [`${id}-asli`, id, `${id}-still.jpg`].map((name) => join(dir, name))
+    const { again } = shown[index]
+    if (again !== undefined) await silentCopy(films.get(again)!.path, path, FILM_MS, FILM_BYTES, signal, AGAIN_MS)
+    else try {
+      await tiktok!.save(hit, raw)
+      await silentCopy(raw, path, FILM_MS, FILM_BYTES, signal)
+    } finally {
+      await rm(raw, { force: true })
+    }
+    const { kind, durationMs, width, height } = await probe(path, signal)
+    if (kind !== 'video' || width * height > FILM_PIXELS) throw new Error('bukan video')
+    await refuseQr(path, 'video')
+    await poster(path, still, Math.min(FILM_STILL_MS, Math.round(0.6 * durationMs)), signal)
+    const flaw = await pictureFlaw(await readFile(still), { calm: sensitive, night: true })
+    if (flaw) throw new Error(`video ${flaw}`)
+    const visual = await store(path, id, 'found', sees, { origin: 'link', title: hit.title, license: hit.license, credit: hitCredit(hit, language), sourceUrl: hit.pageUrl }, 'video', { about: hit.title, still })
+    films.set(index, { assetId: id, path, durationMs })
+    return visual
+  }
   const make = async (index: number): Promise<ReelVisual> => {
-    const { hit, focus, photo, about } = shown[index]
-    const sees = picks.sees.get(index) ?? ''
+    const { hit, focus, photo, about, again } = shown[index]
+    const sees = picks.sees.get(again ?? index) ?? ''
     const id = randomUUID()
     if (!hit) {
       const path = join(dir, id)
       await writeFile(path, photo!.bytes)
       return store(path, id, 'news', sees, { origin: 'boost', title: story.title, credit: photo!.label, sourceUrl: photo!.pageUrl }, 'image', { whole: true, about })
     }
+    if (hit.provider === 'tiktok') return film(hit, id, sees, index)
     // A found picture is never from the event itself; on a fire or an accident it has to say so.
-    const path = await fetchHit(hit, dir, signal, id, hit.kind === 'video' ? FILM_BYTES : undefined)
+    const path = await fetchHit({ ...hit, provider: hit.provider }, dir, signal, id, hit.kind === 'video' ? FILM_BYTES : undefined)
     await refuseQr(path, hit.kind)
     return store(path, id, 'found', sees, { origin: hit.provider, title: hit.title, license: hit.license, credit: `${sensitive ? `${labels.illustrationEvent} ` : ''}${hitCredit(hit, language)}`, sourceUrl: hit.pageUrl }, hit.kind,
       { focus: hit.kind === 'image' ? await squared(path, focus ?? { x: 0.5, y: 0.5 }) : focus, about: [hit.title, about].filter(Boolean).join('. ') })
@@ -264,18 +302,33 @@ export async function findReelVisuals(
     return false
   }
   const evidence = (index: number) => `${shown[index].title} ${shown[index].about ?? ''}`
-  /** What fits the scene, the best first; of two that fit as well, the one from the place of the news. */
-  const options = (scene: number) => picks.scenes[scene].filter(({ general, index }) => !(scenes[scene].product && general)
+  const isFilm = (index: number) => shown[index].kind === 'video'
+  const isAgain = (index: number) => Number(shown[index].again !== undefined)
+  const isTikTok = (index: number) => shown[index].hit?.provider === 'tiktok'
+  /** Whether the reel still needs film. The shots of a scene share its time. */
+  const wantsFilm = () => !!tiktok && visuals.reduce((sum, list, scene) => sum + spansMs[scene] * list.filter(({ kind }) => kind === 'video').length / Math.max(1, list.length), 0)
+    < FILM_SHARE * spansMs.reduce((sum, ms) => sum + ms, 0)
+  const later = new Map<number, number>()
+  /** Another moment of the films among these that show elsewhere, not right before or after. */
+  const moments = (scene: number, from: readonly ReelPick[]): ReelPick[] => from.flatMap((pick) => {
+    const first = films.get(pick.index)
+    const at = visuals.flatMap((list, other) => (first && list.some(({ assetId }) => assetId === first.assetId) ? [other] : []))
+    if (!first || isAgain(pick.index) || !at.length || at.some((other) => Math.abs(other - scene) < 2) || first.durationMs < AGAIN_MS + spansMs[scene]) return []
+    if (!later.has(pick.index)) later.set(pick.index, shown.push({ ...shown[pick.index], again: pick.index }) - 1)
+    return [{ ...pick, index: later.get(pick.index)! }]
+  })
+  /** What fits the scene, the best first; of two that fit as well, the one from the place of the news. Film goes first while the reel needs it. */
+  const options = (scene: number) => [...picks.scenes[scene], ...(wantsFilm() ? moments(scene, picks.scenes[scene]) : [])].filter(({ general, index }) => !(scenes[scene].product && general)
     && (!script.product || !shown[index].hit || showsProduct(evidence(index), script.product)))
     .map((pick) => ({ pick, near: shown[pick.index].hit && saysName(evidence(pick.index), { names: [...places] }) ? 1 : 0 }))
-    .sort((a, b) => b.pick.fit - a.pick.fit || b.near - a.near).map(({ pick }) => pick)
+    .sort((a, b) => (wantsFilm() ? Number(isFilm(b.pick.index)) - Number(isFilm(a.pick.index)) : 0) || isAgain(a.pick.index) - isAgain(b.pick.index) || b.pick.fit - a.pick.fit || b.near - a.near).map(({ pick }) => pick)
   /** The opening and the closing picture are what a viewer stays for and remembers: bright ones first, a dark one never. */
   const isEnd = (scene: number) => !sensitive && (scene === 0 || scene === scenes.length - 1)
   const lights = new Map<number, number>()
   const brightest = async (from: readonly ReelPick[]) => {
     for (const { index } of from) if (!lights.has(index)) lights.set(index, (await measurePicture(shown[index].thumb)).light)
     const worth = ({ index, fit }: ReelPick) => fit + Math.min(lights.get(index)!, BRIGHT) / 50
-    return from.filter(({ index }) => !isDark(lights.get(index)!, { night: isNight(evidence(index)), end: !!shown[index].hit })).sort((a, b) => worth(b) - worth(a))
+    return from.filter(({ index }) => !isDark(lights.get(index)!, { night: isTikTok(index) || isDim(evidence(index)), end: !!shown[index].hit })).sort((a, b) => (wantsFilm() ? Number(isFilm(b.index)) - Number(isFilm(a.index)) : 0) || worth(b) - worth(a))
   }
   /** Shows the best of these in the scene; false when none can be fetched or is long enough. */
   const place = async (scene: number, from: readonly ReelPick[], ms: number): Promise<boolean> => {
@@ -309,18 +362,30 @@ export async function findReelVisuals(
     }
     return visuals[scene].length > 0 || place(scene, options(scene).filter(({ shows }) => !shows.length), spansMs[scene])
   }
+  /**
+   * Film of the event or its crowd that is left when every scene took its own, then another moment of one that shows. It
+   * stands there as an illustration, and the look at the finished frames decides.
+   */
+  const spareFilm = (scene: number) => {
+    if (scenes[scene].product || picks.things[scene]) return []
+    const crowd = [...new Map(picks.scenes.flat().filter(({ index, general }) => general && isTikTok(index)).map((pick) => [pick.index, pick])).values()]
+      .filter(({ index }) => standsFor(picks.named[scene], evidence(index), scenes[scene].onScreen) !== 'no').sort((a, b) => b.fit - a.fit)
+    return [...crowd, ...moments(scene, crowd)].filter(({ index }) => !files.has(index))
+  }
   /** The scene with the least choice first; a story of grief may open with its photo and show it once more. */
   const fillAll = async (wanted: readonly number[]) => {
     for (const scene of [...wanted].sort((a, b) => picks.scenes[a].length - picks.scenes[b].length)) {
       if (!visuals[scene].length) await fill(scene)
       await context.check()
     }
+    for (const scene of wanted) if (!visuals[scene].length && wantsFilm()) await place(scene, spareFilm(scene), spansMs[scene])
   }
   await fillAll(open())
   if (!wish[0] && !visuals[0].length && news() >= 0) await place(0, [opener], spansMs[0])
   for (const scene of open()) {
     if (visuals[scene].length !== 1 || spansMs[scene] <= TWO_PICTURES_MS || picks.things[scene]) continue
-    await place(scene, options(scene), spansMs[scene] / 2)
+    // Next to a film only another film: a photo would take half of its time.
+    await place(scene, options(scene).filter(({ index }) => !tiktok || visuals[scene][0].kind === 'image' || isFilm(index)), spansMs[scene] / 2)
     await context.check()
   }
   tell(0.6)
@@ -401,7 +466,7 @@ export async function findReelVisuals(
     const bare = empty()
     const wanted = sought()
     const known = new Set(shown.flatMap(({ hit }) => hit?.key ?? []))
-    const more = (await search.candidates(wanted, SHEET.cells, Date.now() + SEARCH_MS, undefined, known)).map(candidate)
+    const more = (await search.candidates(wanted, (tiktok ? 2 : 1) * SHEET.cells, Date.now() + SEARCH_MS, undefined, known)).map(candidate)
     // Nobody could look at the first ones: now all of them.
     const from = unjudged ? 0 : shown.length
     const asked = unjudged ? [...shown, ...more] : more
@@ -457,7 +522,7 @@ export async function findReelVisuals(
   const rearrange = (next: Revised) => {
     const moved = <T>(list: readonly T[], otherwise: () => T) => next.from.map((old) => (old === null ? otherwise() : list[old]))
     unanswered ||= search.isStuck(sought())
-    scenes = ofProduct(next.scenes)
+    scenes = settled(next.scenes)
     spansMs = next.spansMs
     wish = moved(wish, () => false).map((one, scene) => one || showsChange(scenes[scene]))
     numbers = scenes.map(showsChange)
@@ -515,12 +580,15 @@ export async function findReelVisuals(
       if (next) return rearrange(next)
     }
   }
-  /** Pictures that fitted their sentence in an earlier look. One point less later doesn't undo that: the model's marks wander that much. */
+  /**
+   * Pictures that fitted their sentence in an earlier look. One point less later doesn't undo that: the model's marks wander
+   * that much, and further for a film, of which it sees one frame. A flaw found later still takes either away.
+   */
   const passed = new Set<string>()
   for (let round = 1; round <= REVIEWS_MAX; round++) {
     const last = round >= REVIEWS || sources.over
     const starts = spansMs.map((_, scene) => spansMs.slice(0, scene).reduce((sum, ms) => sum + ms, 0))
-    const shots = scenes.flatMap((_, scene) => visuals[scene].map(({ assetId }) => ({ scene, assetId, by: looks.get(assetId)!.by, about: looks.get(assetId)!.about })))
+    const shots = scenes.flatMap((_, scene) => visuals[scene].map(({ assetId }) => ({ scene, assetId, by: looks.get(assetId)!.by, about: looks.get(assetId)!.about, film: looks.get(assetId)!.film })))
     const doc = assemble(standing())
     const clips = clipSpans(doc).map(({ startMs, endMs }, index) => ({ startMs, endMs, media: doc.clips[index].media }))
     const moments = shots.map(({ scene, assetId }) => {
@@ -529,7 +597,7 @@ export async function findReelVisuals(
     })
     const frames = shots.length ? await reelFrames(doc, new Map([...looks].map(([id, { path }]) => [id, path])), moments) : []
     const reviews = (shots.length ? await reviewFrames(looking, story, scenes.map((scene, index) => (idle.has(scene.onScreen) || visuals[index].some(({ untitled }) => untitled) ? { ...scene, onScreen: '' } : scene)), shots, frames, sensitive) : [])
-      .map((review, index) => review && (review.fit === FIT_MIN - 1 && passed.has(shots[index].assetId) ? { ...review, fit: FIT_MIN } : review))
+      .map((review, index) => review && (review.fit < FIT_MIN && (review.fit === FIT_MIN - 1 || shots[index].film) && passed.has(shots[index].assetId) ? { ...review, fit: FIT_MIN } : review))
     await context.check()
     const nobody = reviews.every((review) => !review)
     const faults = reviewFaults(reviews, shots)
@@ -562,10 +630,9 @@ export async function findReelVisuals(
     if (nobody || round === REVIEWS_MAX || judge.over || (last && !crowd().length)) break
     const before = new Set(visuals.flat().map(({ assetId }) => assetId))
     const left = [...gone].filter((scene) => !visuals[scene].length).sort((a, b) => a - b)
-    for (const scene of left) {
-      misses[scene]++
-      await fill(scene)
-    }
+    for (const scene of left) misses[scene]++
+    // Film that is still left goes before a drawing or a card.
+    await fillAll(left)
     // A sentence no picture suited twice is written again, if the reel needs one there, before more are drawn for it.
     const hard = revised || !revise ? [] : left.filter((scene) => !visuals[scene].length && misses[scene] >= 2)
     await drawAll(left.filter((scene) => !hard.includes(scene)), why)

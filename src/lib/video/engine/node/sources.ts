@@ -11,7 +11,7 @@ import { prepareShades } from '../draw'
 import { STILL_SIDE, stillNeeds } from '../measure'
 import { scratchPool, type DrawSources, type Picture } from '../sources'
 import { activeClips, clipSpans, isVisible, projectDurationMs, videoNeeds, type VideoNeed } from '../time'
-import { ffmpegPath, input, MediaError, probe, type Probe, type RunOptions, matrixOf, queueArgs } from './media'
+import { ffmpegPath, input, MediaError, probe, type Probe, type RunOptions, matrixOf, queueArgs, toolEnv } from './media'
 
 export const serverScratchPool = () =>
   scratchPool((width, height) => {
@@ -45,7 +45,7 @@ export class FrameReader {
     this.child = spawn(options.ffmpeg ?? ffmpegPath(), [
       '-hide_banner', '-nostdin', '-v', 'error', '-threads', '1', '-ss', (options.trimStartMs / 1000).toFixed(3), ...input(file),
       '-an', '-sn', '-map', '0:v:0', '-vf', filters.join(','), ...options.queue, '-f', 'rawvideo', 'pipe:1',
-    ], { stdio: ['ignore', 'pipe', 'pipe'] })
+    ], { stdio: ['ignore', 'pipe', 'pipe'], env: toolEnv() })
     this.child.stderr.on('data', (chunk: Buffer) => { this.stderr = (this.stderr + chunk.toString()).slice(-2000) })
     this.child.on('error', (error) => { this.stderr += error.message })
     this.chunks = this.child.stdout[Symbol.asyncIterator]()

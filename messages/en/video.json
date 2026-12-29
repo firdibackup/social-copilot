@@ -678,7 +678,8 @@
       "toBoost": "Open Boost FYP",
       "toCarousel": "Make a carousel in Boost FYP",
       "options": "See the plans",
-      "arrived": "Your reel is ready. Change whatever you like."
+      "arrived": "Your reel is ready. Change whatever you like.",
+      "littleFilm": "Only enough fitting video was found for {film}% of its length, so the rest is photos or cards."
     },
     "list": {
       "description": "Reels from Boost FYP and videos you made yourself.",

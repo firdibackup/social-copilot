@@ -61,6 +61,16 @@ describe('the drawings of a reel', () => {
     ])
   })
 
+  it('never draws somebody real, and nobody face on', () => {
+    const news = 'Gubernur DKI Jakarta Pramono Anung menegaskan kunjungan BTS ke Monas.'
+    const read = (subject: string, picture: string) => readDrawings(answer({ no: 1, subject, kind: 'person', picture }), [0], new Map(), news).issues[0]
+    expect(read('Jakarta governor', 'A man in a dark jacket seen from behind.')).toContain('governor orang sungguhan')
+    expect(read('man speaking', 'Pramono Anung, a man in a dark shirt seen from behind.')).toContain('Pramono Anung orang sungguhan')
+    expect(read('man speaking', 'A man in a dark shirt, speaking into a microphone.')).toContain('hanya boleh dari belakang')
+    expect(read('waiting passengers', 'Passengers in a Jakarta station seen from behind.')).toBeUndefined()
+    expect(read('commuters', 'Commuters on a bridge, their faces not visible.')).toBeUndefined()
+  })
+
   it('draws somebody on a phone when its screen is out of sight', () => {
     const read = (picture: string) => [...readDrawings(JSON.stringify({ adegan: [{ no: 1, subject: 'person holding smartphone', kind: 'smartphone', picture }] }), [0], new Map(), '').plans.keys()]
     expect(read('A person on a terrace seen from behind, screen not visible.')).toEqual([0])
@@ -100,6 +110,7 @@ describe('the drawings of a reel', () => {
     const pair = [{ scene: 0, by: 'found', assetId: 'b0' }, { scene: 0, by: 'found', assetId: 'b1' }] as const
     const twins = parseReelReview(JSON.stringify({ gambar: [{ no: 1, cocok: 7, sama: [2] }, { no: 2, cocok: 8, sama: [1] }] }), 2)
     expect([...reviewFaults(twins, pair)]).toEqual([[0, 'sama dengan gambar adegan 1']])
+    expect([...reviewFaults(twins, pair.map((shot) => ({ ...shot, film: true })))]).toEqual([])
   })
 
   it('takes out a picture that says the opposite of its sentence, however well it fits', () => {

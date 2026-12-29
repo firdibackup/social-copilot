@@ -58,6 +58,8 @@ export const voicesFor = (language: string) => VOICES.filter((voice) => voice.la
 export type VoiceName = (typeof VOICES)[number]['name']
 export const isVoice = (value: unknown): value is VoiceName => VOICES.some((voice) => voice.name === value)
 export const VOICE_TEXT_MAX = 600
+/** A reel that may use TikTok is film for this much of its time; photos, drawings and cards share the rest (owner, 29 Dec 2026). */
+export const FILM_SHARE = 0.8
 /** What a picture by AI is asked for. */
 export const IMAGE_PROMPT_MAX = 600
 
@@ -70,7 +72,7 @@ export interface VideoJob {
   error: VideoErrorCode | null
   projectId: string | null
   assetId: string | null
-  /** voice: assetId, durationMs, words. subtitle: assetId, language, words timed from the file's start. The rest: assetId. */
+  /** voice: assetId, durationMs, words. subtitle: assetId, language, words timed from the file's start. reel: film, the percentage of it that is film, only when it was to be mostly film. The rest: assetId. */
   result: unknown
   createdAt: string
 }

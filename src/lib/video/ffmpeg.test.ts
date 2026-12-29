@@ -1,10 +1,10 @@
 import { spawnSync } from 'node:child_process'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import sharp from 'sharp'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { BadMediaFile, convertAudio, convertVideo, ffmpegPath, ffprobePath, probe, run, waveform } from './ffmpeg'
+import { BadMediaFile, convertAudio, convertVideo, ffmpegPath, ffprobePath, probe, run, silentCopy, waveform } from './ffmpeg'
 
 // Real files through the real program: a mock would only prove our idea of FFmpeg's answers.
 const available = spawnSync(ffmpegPath(), ['-version']).status === 0
@@ -15,7 +15,28 @@ const make = (...args: string[]) => run(ffmpegPath(), ['-y', '-loglevel', 'error
 beforeAll(async () => { dir = await mkdtemp(join(tmpdir(), 'video-uji-')) })
 afterAll(() => rm(dir, { recursive: true, force: true }))
 
+it('hides the app\'s keys from the programs that read files of strangers', async () => {
+  process.env.KUNCI_UJI = 'rahasia'
+  const seen = (await run(process.execPath, ['-p', 'Object.keys(process.env).join(" ")'])).toString().trim().split(' ')
+  delete process.env.KUNCI_UJI
+  expect(seen).toContain('PATH')
+  expect(seen).not.toContain('KUNCI_UJI')
+})
+
 describe.skipIf(!available).concurrent('ffmpeg', () => {
+  it('takes the sound out of a film and never writes more than it may', async () => {
+    await make('-f', 'lavfi', '-i', 'testsrc2=size=1280x720:rate=30:duration=6', '-f', 'lavfi', '-i', 'sine=duration=6', '-c:v', 'libx264', '-preset', 'ultrafast', at('bunyi.mp4'))
+    await silentCopy(at('bunyi.mp4'), at('sunyi.mp4'), 60_000, 100 * 1024 * 1024)
+    expect(await probe(at('sunyi.mp4'))).toMatchObject({ kind: 'video', width: 1280, hasAudio: false })
+    await silentCopy(at('bunyi.mp4'), at('potong.mp4'), 60_000, 300_000)
+    const [whole, cut] = (await Promise.all(['sunyi.mp4', 'potong.mp4'].map((name) => stat(at(name))))).map((file) => file.size)
+    expect(cut).toBeLessThan(whole / 2)
+    await silentCopy(at('bunyi.mp4'), at('nanti.mp4'), 60_000, 100 * 1024 * 1024, undefined, 5000)
+    const later = await probe(at('nanti.mp4'))
+    expect(later.durationMs).toBeGreaterThan(0)
+    expect(later.durationMs).toBeLessThan(6000)
+  }, 60_000)
+
   it('turns a big 60 fps film with sound into the render copy, the light copy and a poster', async () => {
     await make('-f', 'lavfi', '-i', 'testsrc2=size=2560x1440:rate=60:duration=1', '-f', 'lavfi', '-i', 'sine=duration=1', '-c:v', 'libx264', '-preset', 'ultrafast', '-shortest', at('besar.mp4'))
     const info = await probe(at('besar.mp4'))

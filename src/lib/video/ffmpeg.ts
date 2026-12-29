@@ -1,6 +1,6 @@
 import 'server-only'
 import { spawn } from 'node:child_process'
-import { matrixOf } from './engine/node/media'
+import { matrixOf, toolEnv } from './engine/node/media'
 import type { AssetKind } from './options'
 
 /*
@@ -11,7 +11,7 @@ export const ffmpegPath = () => process.env.FFMPEG_PATH?.trim() || 'ffmpeg'
 export const ffprobePath = () => process.env.FFPROBE_PATH?.trim() || 'ffprobe'
 
 const CONTAINERS = 'mov,mp4,m4a,3gp,3g2,mj2,matroska,webm,mp3,aac,wav,ogg,flac'
-const SAFE_INPUT = ['-protocol_whitelist', 'file', '-format_whitelist', CONTAINERS]
+export const SAFE_INPUT = ['-protocol_whitelist', 'file', '-format_whitelist', CONTAINERS]
 const THREADS = ['-threads', '2']
 
 /** The file is not a video or sound FFmpeg can read. */
@@ -30,7 +30,7 @@ export interface RunOptions {
 export function run(command: string, args: readonly string[], options: RunOptions = {}): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     options.signal?.throwIfAborted()
-    const child = spawn(command, args, { stdio: ['ignore', 'pipe', 'pipe'], env: options.env ?? process.env })
+    const child = spawn(command, args, { stdio: ['ignore', 'pipe', 'pipe'], env: options.env ?? toolEnv() })
     const out: Buffer[] = []
     let tail = ''
     let timedOut = false
@@ -147,6 +147,10 @@ export async function convertVideo(
 export async function poster(video: string, out: string, atMs: number, signal?: AbortSignal): Promise<void> {
   await ffmpeg(['-ss', String(atMs / 1000), ...SAFE_INPUT, '-i', video, '-frames:v', '1', '-vf', fitInside(640, 640), '-q:v', '4', '-update', '1', out], { signal, timeoutMs: 60_000 })
 }
+
+/** `maxMs` of a film as it is, without its sound and what else the file carries; from the first key frame at or before `startMs`. */
+export const silentCopy = (source: string, out: string, maxMs: number, maxBytes: number, signal?: AbortSignal, startMs = 0): Promise<void> =>
+  ffmpeg([...SAFE_INPUT, ...from(startMs), '-i', source, '-t', String(maxMs / 1000), '-map', '0:v:0', '-an', '-map_metadata', '-1', '-c', 'copy', '-fs', String(maxBytes), '-f', 'mp4', out], { signal, timeoutMs: 60_000 })
 
 export async function convertAudio(source: string, out: string, maxMs: number,
   { startMs = 0, ...options }: { signal?: AbortSignal; startMs?: number; totalMs?: number; onProgress?: (fraction: number) => void } = {}): Promise<void> {

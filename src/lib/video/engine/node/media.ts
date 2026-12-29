@@ -17,6 +17,10 @@ export class MediaError extends Error {
 export const ffmpegPath = () => process.env.FFMPEG_PATH || 'ffmpeg'
 export const ffprobePath = () => process.env.FFPROBE_PATH || 'ffprobe'
 
+/** What FFmpeg and Python may see of our environment: they read files made by strangers, so never the app's keys. */
+const FOR_TOOLS = ['PATH', 'HOME', 'LANG', 'TMPDIR', 'MALLOC_ARENA_MAX', 'MALLOC_MMAP_THRESHOLD_', 'HF_HOME', 'XDG_CACHE_HOME', 'OMP_NUM_THREADS']
+export const toolEnv = () => Object.fromEntries(FOR_TOOLS.flatMap((name) => process.env[name] === undefined ? [] : [[name, process.env[name]]])) as unknown as NodeJS.ProcessEnv
+
 /** The arguments that open `file` as an input. */
 export const input = (file: string) => ['-protocol_whitelist', 'file,crypto,data', '-i', `file:${resolve(file)}`]
 export const output = (file: string) => `file:${resolve(file)}`
@@ -33,7 +37,7 @@ export interface RunOptions {
 export function run(command: string, args: string[], { signal, timeoutMs = 600_000 }: RunOptions = {}): Promise<{ stdout: Buffer; stderr: string }> {
   return new Promise((done, fail) => {
     if (signal?.aborted) return fail(new MediaError('aborted'))
-    const child = spawn(command, args, { stdio: ['ignore', 'pipe', 'pipe'] })
+    const child = spawn(command, args, { stdio: ['ignore', 'pipe', 'pipe'], env: toolEnv() })
     const out: Buffer[] = []
     let err = ''
     let reason: MediaErrorCode | null = null

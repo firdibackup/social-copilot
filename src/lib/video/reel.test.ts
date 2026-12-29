@@ -6,7 +6,7 @@ import { textHeight } from './defaults'
 import type { ReelCard } from './reel-cards'
 import type { MediaHit } from './options'
 import { captionPages, saidByTitle } from './engine/captions'
-import { buildReelDoc, cardsMax, fillSpeed, STILL_MS, type ReelPart, type ReelVisual, wholeNames } from './reel-doc'
+import { buildReelDoc, cardsMax, fillSpeed, filmShare, STILL_MS, type ReelPart, type ReelVisual, wholeNames } from './reel-doc'
 import { parseReelPicks } from './reel-judge'
 import { buildReelMessages, reelSourceLabel } from './reel-prompt'
 import { closeReel, isGriefOrCrime, nameProduct, parseReelAnswer, reelFaults, reelIssues, reviseReelScript, settleReel, shortenReel, unknownNumbers, writeReelScript } from './reel-script'
@@ -401,6 +401,13 @@ describe('reel document', () => {
   const plain = { voiceName: 'Ardi', ratePct: 0, calm: false, source: '', look: { colors: [], locale: 'id' as const } }
   const parts = [part(1, 3000), part(2, 6000, [visual(20, 'video'), visual(21)]), part(3, 4000, [], { kind: 'angka', value: '12,5%', label: 'Harga biji kopi' })]
   const doc = buildReelDoc(parts, { ...plain, source: 'Sumber: Berita Uji' })
+
+  it('knows how much of it is film', () => {
+    const film = [visual(20, 'video')]
+    expect(filmShare(buildReelDoc([part(1, 4000, film), part(2, 4000, film)], plain))).toBe(1)
+    expect(filmShare(buildReelDoc([part(1, 4000), part(2, 4000)], plain))).toBe(0)
+    expect(filmShare(buildReelDoc([part(1, 4000), part(2, 4000, film)], plain))).toBeCloseTo(0.5, 1)
+  })
 
   it('starts every scene exactly when its voice does, whatever the transitions take', () => {
     const spans = clipSpans(doc)
