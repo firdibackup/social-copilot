@@ -236,11 +236,14 @@ const BLAME = `BERITA INI TENTANG PENIPUAN, KEJAHATAN, ATAU AIB. Penonton akan m
 - Kalau tidak ada yang layak, kosongkan: adegan itu digambar sebagai ilustrasi atau memakai kartu.`
 
 /** Films come from TikTok, where many are covered in words and stickers, and where strangers show their face. */
-const FILM = `VIDEO INI DIBUAT DARI KLIP VIDEO SEBANYAK MUNGKIN, sebagian dari TikTok. Untuk [video], aturan ini menang atas aturan umum di atas.
+const FILM = `VIDEO INI DIBUAT DARI KLIP VIDEO SEBANYAK MUNGKIN, sebagian dari TikTok. Untuk [video] dan [video sumber], aturan ini menang atas aturan umum di atas.
 - Untuk tiap adegan, tulis dulu semua [video] yang cocok 7 ke atas, baru fotonya. Nilainya tetap jujur: video yang tidak cocok tidak ditulis.
 - Klip konser memang gelap di sekitarnya: jangan ditolak karena gelap kalau panggung, lampu, layar, atau penontonnya terlihat jelas.
 - Penonton dari belakang atau dari jauh, keramaian, dan artis di atas panggung atau sedang menari boleh, juga kalau wajah artisnya terlihat. Keterangan sumbernya berisi nama artis, acara, atau tempatnya: itu cukup sebagai buktinya.
 - Kalau beritanya tentang sebuah acara, artis, atau penggemarnya, klip panggung, penonton, stadion, atau artis itu cocok 7 dengan "umum": true untuk kalimat yang menyebut artis, acara, atau penontonnya, untuk kalimat tentang keramaian dan suasananya, dan untuk pembuka dan penutup. Untuk kalimat yang intinya benda, tempat lain, orang lain, atau aturan tertentu tidak.
+- [video sumber] = potongan video yang dibahas berita ini sendiri, jadi tempat dan bendanya memang yang diceritakan. Cocok 8 untuk kalimat tentang tempatnya, suasananya, barang yang terlihat di potongan itu, pembuka, dan penutup. Jangan dipakai untuk kalimat yang menyebut nama barang yang tidak terlihat di potongan itu.
+- Kalau beritanya tentang makanan, tempat makan, rumah, usaha, perjalanan, atau kegiatan sehari-hari: klip hal sejenis (jenis makanan yang sama, dapur atau warung yang sedang bekerja, bangunan atau kegiatan sejenis) cocok 7 dengan "umum": true untuk pembuka, penutup, serta kalimat tentang suasana, cara kerja, tempat, jumlah, atau harga secara umum. Untuk kalimat yang menyebut nama satu jenis tertentu (mi yamin, sop durian), hanya klip yang keterangan sumbernya atau gambarnya jelas jenis itu.
+- Jangan mengosongkan adegan kalau ada [video] yang memenuhi aturan di atas.
 - Satu baris tulisan kecil atau nama akun kecil di pinggir klip boleh. "tolak": true kalau tulisannya besar, beberapa baris, atau menutupi bagian utama; kalau ada stiker, daftar harga, tampilan berita TV, tombol siaran langsung, atau logo besar; dan kalau yang tampak poster, foto diam, atau gambar.
 - Tolak video yang gambarnya wajah orang biasa dari dekat, orang bicara ke kamera, anak yang jadi pusat gambar, orang yang memperagakan badan atau berpakaian minim, dan rekaman layar.
 - Klip TikTok di sini sudah disaring kebersihannya. "mirip" hanya diisi kalau klipnya bisa dikira acara, tempat, atau benda yang BERBEDA; panggung, penonton, stadion, atau ruang bioskop yang langsung dikenali: "".`
@@ -248,7 +251,7 @@ const FILM = `VIDEO INI DIBUAT DARI KLIP VIDEO SEBANYAK MUNGKIN, sebagian dari T
 /** The covers alone, before anybody asks what they fit: which are clean enough to fill a phone screen under our own words. */
 export function buildFilmSiftMessages(count: number, sheets: readonly string[]): ChatMessage[] {
   const system = `Kamu penyaring klip untuk video berita. Terlampir sampul klip TikTok bernomor. Pilih yang bersih: gambarnya langsung bisa tampil penuh di layar HP di bawah judul kami sendiri.
-Bersih: rekaman nyata seperti panggung, artis yang sedang tampil, kerumunan, penonton, stadion, gedung, jalan, kegiatan orang. Gelap di sekitar panggung tidak apa-apa. Satu baris tulisan KECIL atau nama akun kecil tidak apa-apa.
+Bersih: rekaman nyata seperti panggung, artis yang sedang tampil, kerumunan, penonton, stadion, gedung, jalan, makanan, dapur, warung, ruangan, kegiatan orang. Gelap di sekitar panggung tidak apa-apa. Satu baris tulisan KECIL atau nama akun kecil tidak apa-apa.
 Tidak bersih, jangan ditulis:
 - tulisan besar, dua baris atau lebih, daftar, stiker, kotak judul, atau tulisan yang menutupi bagian utama;
 - tampilan berita TV atau media, logo besar, tombol siaran langsung, rekaman layar, atau percakapan;
@@ -278,7 +281,7 @@ export function buildFilmTopicMessages(story: BoostStory, scenes: readonly Line[
 }
 
 /** `about`: what the source says it shows. */
-export interface PickCandidate { title: string; kind: 'image' | 'video'; news: boolean; about?: string }
+export interface PickCandidate { title: string; kind: 'image' | 'video'; news: boolean; about?: string; /** A piece of the very film the reel is about. */ source?: boolean }
 /** A picture has to score this for a sentence before the reel shows it there. */
 export const FIT_MIN = 7
 
@@ -286,7 +289,7 @@ type Line = { voice: string; onScreen: string; product?: string }
 const sceneLine = ({ onScreen, voice, product }: Line, index: number) => `${index + 1}. ${product ? `[produk: ${product}] ` : ''}${onScreen ? `[teks layar: ${onScreen}] ` : ''}${voice}`
 
 export function buildReelPickMessages(story: BoostStory, scenes: readonly (Line & { queries: readonly string[] })[], shown: readonly PickCandidate[], sheets: readonly string[], { sensitive = false, crime = false, film = false } = {}): ChatMessage[] {
-  const label = ({ kind, news, title, about }: PickCandidate) => `[${news ? 'foto berita' : kind === 'video' ? 'video' : 'foto'}] ${title.slice(0, 120)}${about && about !== title ? ` (keterangan sumber: ${about.slice(0, 160)})` : ''}`
+  const label = ({ kind, news, title, about, source }: PickCandidate) => `[${news ? 'foto berita' : source ? 'video sumber' : kind === 'video' ? 'video' : 'foto'}] ${title.slice(0, 120)}${about && about !== title ? ` (keterangan sumber: ${about.slice(0, 160)})` : ''}`
   const prompt = [
     `Judul berita:\n${quote(story.title)}`,
     `Adegan:\n${quote(scenes.map((scene, index) => `${sceneLine(scene, index)} (dicari: ${scene.queries.join(', ')})`).join('\n'))}`,

@@ -186,7 +186,7 @@ export async function findReelVisuals(
   const { places } = search
   search.sift = (thumbs) => cleanFilms(askingFor(ASK_MS, sources), thumbs)
   if (tiktok) search.topics = new Map((await filmTopics(askingFor(ASK_MS, sources), story, scenes)).flatMap((topics, scene) => (topics.length ? [[scenes[scene].voice, topics]] : [])))
-  const candidate = ({ hit, thumb, focus }: Found): Candidate => ({ title: hit.title, about: hit.about, kind: hit.kind, news: false, hit, thumb, focus })
+  const candidate = ({ hit, thumb, focus }: Found): Candidate => ({ title: hit.title, about: hit.about, kind: hit.kind, news: false, source: /^tiktok:[^:]+:/.test(hit.key), hit, thumb, focus })
   const shown: Candidate[] = [
     ...photos.map((photo): Candidate => ({ title: photo.main ? story.title : photo.caption || 'foto di dalam artikel', about: photo.caption, kind: 'image', news: true, hit: null, thumb: photo.bytes, photo })),
     ...(await search.candidates(scenes, (tiktok ? FILM_SHEET_MAX : SHEET_MAX) - photos.length, start + SEARCH_MS, (fraction) => tell(0.3 * fraction))).map(candidate),

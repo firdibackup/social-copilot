@@ -704,6 +704,16 @@ describe('a reel that may use TikTok', () => {
     expect(looks[0]).toContain('Bingkai bertanda \\"klip TikTok\\"')
   })
 
+  it('tells the judge which films are pieces of the video the reel is about', async () => {
+    vi.mocked(writerCompletion).mockClear()
+    const films = tiktok(['g1', 'g2', 'g3'])
+    const search: TikTok['search'] = async (...asked) => (await films.search(...asked)).map((hit) => (hit.key === 'tiktok:g1' ? { ...hit, key: 'tiktok:123:0' } : hit))
+    await shown(3, [one(1), one(2), one(3)], false, 4000, { tiktok: { ...films, search } })
+    const asked = vi.mocked(writerCompletion).mock.calls.map(([messages]) => JSON.stringify(messages)).find((messages) => messages.includes('VIDEO INI DIBUAT'))
+    expect(asked).toContain('1. [video sumber] film g1')
+    expect(asked).toContain('2. [video] film g2')
+  })
+
   it('puts a film of the event that nobody took on an empty scene, never one that belongs to a sentence', async () => {
     const films = (umum: boolean) => shown(3, [{ benda: [], gambar: [{ no: 1, cocok: 9 }, { no: 2, cocok: 8, umum }] }, one(3), empty], false, 4000, { tiktok: tiktok(['g1', 'g2', 'g3']) })
     expect(await films(true)).toEqual(['film g1', 'film g3', 'film g2'])

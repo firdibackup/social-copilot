@@ -129,7 +129,7 @@ describe('IdeasView', () => {
 
 describe('Boost FYP tabs', () => {
   it('shows trends first, and the saved ideas with the ones made by Boost marked', () => {
-    expect(render()).toContain('aria-selected="true" aria-controls="boost-panel" class="-mb-px min-h-11 shrink-0 border-b-2 px-3 text-sm font-semibold transition-colors border-accent text-ink">Tren Hari Ini')
+    expect(render()).toContain('aria-selected="true" aria-controls="boost-panel" class="min-h-11 shrink-0 border-b-2 px-3 text-sm font-semibold transition-colors border-accent text-ink">Tren Hari Ini')
     const html = render({ initialTab: 'saved', saved: [{ id: '22222222-2222-4222-8222-222222222222', title: 'Tarif KRL naik', scripted: true, boosted: true }] })
     expect(html).toContain('href="/buat?ide=22222222-2222-4222-8222-222222222222"')
     expect(html).toContain('Tarif KRL naik')
