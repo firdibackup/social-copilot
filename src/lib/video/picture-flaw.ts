@@ -14,6 +14,8 @@ const DARK_END = 90
 /** What is dark by its subject: a title or a description that names the night sky or lights in it. */
 const NIGHT = /\b(night(?! (cream|serum|table|stand))|midnight|starry|starlit|stargazing|meteors?|milky way|moon|moonlit|aurora|nebula|fireworks?|malam|bima sakti|bulan purnama|kembang api)\b/i
 export const isNight = (words: string) => NIGHT.test(words)
+/** The same for a photo or film somebody took: a concert hall is dark but for its stage. */
+export const isDim = (words: string) => isNight(words) || /\b(concerts?|konser|on stage|panggung|lightsticks?)\b/i.test(words)
 /** Of the 24 × 40 fields of a picture, the share that must show anything at all. */
 const FILLED_MIN = 0.28
 /** A soft picture has to show more: a blank card on a table is all smooth faces (measured on 350 pictures of earlier reels). */

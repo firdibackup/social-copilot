@@ -12,6 +12,10 @@ import { generateImage, imageChannelsOpenIn } from '../nine-router'
 import { hasQr } from './qr'
 import { buildReelDoc, type SceneVisuals } from './reel-doc'
 import { isTwin } from './picture-twin'
+import { silentCopy } from './ffmpeg'
+import { createVideoAsset } from './media'
+import { VideoError } from './error'
+import type { ReelHit, TikTok } from './tiktok'
 import { crowdedCards, findReelVisuals, tolerable, type NewsPhoto, type Revise } from './reel-visuals'
 
 const thumb = vi.hoisted(() => ({ bytes: Buffer.alloc(0) }))
@@ -31,8 +35,13 @@ vi.mock('../boost-visual', async (original) => ({ ...await original<typeof impor
 vi.mock('./engine/server', () => ({ focusPoint: async () => ({ x: 0.5, y: 0.5 }), wideFit: async () => ({ fill: true }) }))
 vi.mock('./reel-frames', () => ({ reelFrames: async (_doc: unknown, _files: unknown, moments: number[]) => moments.map(() => thumb.bytes) }))
 vi.mock('./qr', () => ({ hasQr: vi.fn(async () => false) }))
-vi.mock('./media', () => ({ createVideoAsset: async () => {} }))
-vi.mock('./prepare', () => ({ prepareFile: async () => ({ kind: 'image', duration_ms: 0 }) }))
+vi.mock('./media', () => ({ createVideoAsset: vi.fn(async () => {}) }))
+vi.mock('./prepare', () => ({ prepareFile: async (_user: string, _id: string, _source: string, _dir: string, { wanted }: { wanted: string }) => ({ kind: wanted, duration_ms: wanted === 'video' ? 20_000 : 0 }) }))
+vi.mock('./ffmpeg', () => ({
+  silentCopy: vi.fn(async (_source: string, out: string) => { await writeFile(out, 'film') }),
+  probe: async () => ({ kind: 'video', durationMs: 20_000 }),
+  poster: async (_video: string, out: string) => { await writeFile(out, thumb.bytes) },
+}))
 vi.mock('./media-search', async () => {
   const { VideoError } = await import('./error')
   return { searchMedia: vi.fn(), SearchBusy: class extends VideoError { constructor(readonly waitMs = 0) { super('source_failed') } } }
@@ -47,7 +56,7 @@ const scene = (query: string, more: Partial<ReelScene> = {}): ReelScene => ({ id
 const SUBJECTS = ['teapot', 'suitcase', 'bed', 'lantern', 'bicycle', 'kettle', 'umbrella', 'basket', 'drum']
 type Rows = (round: number) => unknown[]
 const row = (no: number, more = {}) => ({ no, isi: `gambar ${no}`, cocok: 9, sama: [], cacat: '', terlarang: '', ...more })
-interface Told { product?: string; crime?: boolean; mayDraw?: boolean; gambar?: unknown[]; photo?: Buffer; photos?: NewsPhoto[]; steps?: string[]; revise?: Revise; review?: Rows; plan?: (wanted: number[], round: number) => unknown[]; more?: Record<number, Partial<ReelScene>> }
+interface Told { product?: string; crime?: boolean; mayDraw?: boolean; gambar?: unknown[]; photo?: Buffer; photos?: NewsPhoto[]; steps?: string[]; revise?: Revise; tiktok?: TikTok; review?: Rows; plan?: (wanted: number[], round: number) => unknown[]; more?: Record<number, Partial<ReelScene>> }
 const draws = (wanted: number[], round = 0) => wanted.map((no) => ({ no, subject: SUBJECTS[(no - 1 + round * 4) % 9], kind: SUBJECTS[(no - 1 + round * 4) % 9], distance: 'close', angle: 'top', picture: 'On a table.' }))
 /** Answers as the model does: which pictures fit, what to draw, and how the finished frames look: fine, unless `review` says otherwise. */
 function answers(picks: () => string, { review = () => [], plan = draws }: Pick<Told, 'review' | 'plan'> = {}) {
@@ -72,7 +81,7 @@ const assemble = (scenes: readonly ReelScene[], spanMs: number) => (visuals: Sce
 async function shown(count: number, adegan: unknown[], sensitive: boolean, spanMs = 4000, told: Told = {}) {
   answers(() => JSON.stringify({ gambar: told.gambar ?? [], adegan }), told)
   const scenes = Array.from({ length: count }, (_, index) => scene(`g${index + 1}`, told.more?.[index]))
-  return (await findReelVisuals(await job(), story, { scenes, sensitive, crime: told.crime ?? false, mayDraw: told.mayDraw ?? !sensitive, product: told.product }, scenes.map(() => spanMs), told.photo ? [{ bytes: told.photo, label: 'Foto: Berita Uji', pageUrl: story.url, main: true, caption: '' }] : told.photos ?? [], assemble(scenes, spanMs), (_done, step) => { told.steps?.push(step) }, 'id', told.revise))
+  return (await findReelVisuals(await job(), story, { scenes, sensitive, crime: told.crime ?? false, mayDraw: told.mayDraw ?? !sensitive, product: told.product }, scenes.map(() => spanMs), told.photo ? [{ bytes: told.photo, label: 'Foto: Berita Uji', pageUrl: story.url, main: true, caption: '' }] : told.photos ?? [], assemble(scenes, spanMs), (_done, step) => { told.steps?.push(step) }, 'id', told.revise, told.tiktok))
     .map(({ card, shots }) => (card ? 'kartu' : shots.map((shot) => shot.credit.replace(/^.*Foto: | \/ CC0$/g, '')).join('+')))
 }
 /** Grain all over: neither flat nor dark, as a real picture. */
@@ -634,5 +643,56 @@ describe('tolerable', () => {
     expect(tolerable(kinds('', 'angka', 'kalimat', 'nama', '', ''))).toBe(false)
     expect(tolerable(kinds('', 'angka', 'nama', '', 'angka', 'nama', ''))).toBe(true)
     expect(tolerable(kinds('', 'angka', 'nama', '', 'angka', 'nama'))).toBe(false)
+  })
+})
+
+describe('a reel that may use TikTok', () => {
+  /** One film per keyword; `save` fails for the topics in `broken`. */
+  const tiktok = (topics: readonly string[], broken: readonly string[] = []): TikTok => ({
+    search: vi.fn(async (topic: string) => (topics.includes(topic)
+      ? [{ key: `tiktok:${topic}`, provider: 'tiktok', kind: 'video', title: `film ${topic}`, thumbUrl: 'https://x.test/t', fileUrl: '', pageUrl: `https://www.tiktok.com/@u/video/${topic}`, author: '@u', license: 'TikTok', width: 0, height: 0, durationMs: 0 } satisfies ReelHit] : [])),
+    save: vi.fn(async (hit: ReelHit, path: string) => {
+      if (broken.some((topic) => hit.key.endsWith(topic))) throw new VideoError('source_failed', 'HTTP 403')
+      await writeFile(path, 'film')
+    }),
+  })
+  // The sheets show the films first: film n is picture n, photo n comes after all of them.
+  const both = (no: number, films: number) => ({ benda: [], gambar: [{ no: films + no, cocok: 9 }, { no, cocok: 7 }] })
+
+  it('takes a film that fits before a better photo, until four fifths of the reel is film', async () => {
+    const names = ['g1', 'g2', 'g3', 'g4', 'g5']
+    const found = await shown(5, names.map((_, at) => both(at + 1, 5)), false, 4000, { tiktok: tiktok(names) })
+    expect(found.filter((title) => title.startsWith('film'))).toHaveLength(4)
+    expect(found.filter((title) => !title.startsWith('film'))).toEqual([expect.stringMatching(/^g\d$/)])
+  })
+
+  it('never keeps the sound, and stores whose film it is', async () => {
+    vi.mocked(silentCopy).mockClear()
+    vi.mocked(createVideoAsset).mockClear()
+    await shown(3, [both(1, 1), one(3), one(4)], false, 4000, { tiktok: tiktok(['g1']) })
+    expect(silentCopy).toHaveBeenCalledTimes(1)
+    expect(createVideoAsset).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ origin: 'link', license: 'TikTok', sourceUrl: 'https://www.tiktok.com/@u/video/g1', kind: 'video' }), expect.anything())
+  })
+
+  it('goes on with photos when TikTok hands out nothing', async () => {
+    const names = ['g1', 'g2', 'g3']
+    expect(await shown(3, names.map((_, at) => both(at + 1, 3)), false, 4000, { tiktok: tiktok(names, names) })).toEqual(names)
+    expect(await shown(3, [one(1), one(2), one(3)], false, 4000, { tiktok: tiktok([]) })).toEqual(names)
+  })
+
+  it('refuses a film with a QR code in it', async () => {
+    vi.mocked(hasQr).mockImplementation(async (_path, kind) => kind === 'video')
+    expect(await shown(3, [both(1, 1), one(3), one(4)], false, 4000, { tiktok: tiktok(['g1']) })).toEqual(['g1', 'g2', 'g3'])
+    vi.mocked(hasQr).mockReset().mockResolvedValue(false)
+  })
+
+  it('looks for film where the script wanted a card, but keeps the card of a number that changed', async () => {
+    const card = { picture: 'kartu_teks' as const }
+    const more = { 1: card, 2: { ...card, voice: 'Harganya naik dari 23.000 rupiah jadi 26.000 rupiah.' } }
+    const films = tiktok(['g2', 'g3'])
+    const found = await shown(4, [one(2), one(1), empty, one(4)], false, 4000, { more, tiktok: films })
+    expect(found[1]).toBe('film g2')
+    expect(found[2]).toBe('kartu')
+    expect(vi.mocked(films.search).mock.calls.map(([topic]) => topic)).not.toContain('g3')
   })
 })

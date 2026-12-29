@@ -1,6 +1,6 @@
 import sharp from 'sharp'
 import { describe, expect, it } from 'vitest'
-import { isNight, pictureFlaw } from './picture-flaw'
+import { isDim, isNight, pictureFlaw } from './picture-flaw'
 
 const size = { width: 90, height: 160 }
 /** Blocks of `block` pixels between two greys: `block` 1 is all detail, `blur` takes it away. */
@@ -37,6 +37,8 @@ describe('pictureFlaw', () => {
     expect(await pictureFlaw(sky)).toBe('gelap')
     expect(await pictureFlaw(sky, { night: isNight('Meteor streak over a rice field at night') })).toBeNull()
     expect(await pictureFlaw(await picture(5, 60), { night: true })).toBe('gelap')
+    // A concert hall is dark in a photo, yet a drawing of one gets no starry sky.
+    expect([isDim('Konser BTS di Jakarta'), isNight('Konser BTS di Jakarta')]).toEqual([true, false])
     expect(['Jar of night cream', 'Samsung Galaxy phone', 'Five star hotel lobby'].some(isNight)).toBe(false)
   })
 })

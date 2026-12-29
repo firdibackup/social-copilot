@@ -71,6 +71,13 @@ const LABEL_GAP = 0.035
 export const sceneSpans = (parts: readonly { voice: { durationMs: number } }[]) =>
   parts.map((part, index) => part.voice.durationMs + (index === parts.length - 1 ? TAIL_MS : SCENE_GAP_MS))
 
+/** How much of the video is film, 0..1; the rest is stills and cards. */
+export function filmShare(doc: VideoDoc): number {
+  const spans = clipSpans(doc)
+  const ms = (of: (clip: Clip) => boolean) => doc.clips.reduce((sum, clip, index) => sum + (of(clip) ? spans[index].endMs - spans[index].startMs : 0), 0)
+  return ms(({ media }) => media.kind === 'video') / Math.max(1, ms(() => true))
+}
+
 /** The speed a video plays at to fill `ms`, or null when even slowed down it is too short. */
 export function fillSpeed(durationMs: number, ms: number): number | null {
   if (durationMs >= ms) return 1

@@ -678,7 +678,8 @@
       "toBoost": "Buka Boost FYP",
       "toCarousel": "Buat carousel di Boost FYP",
       "options": "Lihat pilihan paket",
-      "arrived": "Reels sudah jadi. Silakan ubah sesukamu."
+      "arrived": "Reels sudah jadi. Silakan ubah sesukamu.",
+      "littleFilm": "Video yang cocok hanya cukup untuk {film}% durasi, sisanya foto atau kartu."
     },
     "list": {
       "description": "Reels dari Boost FYP dan video yang kamu buat sendiri.",

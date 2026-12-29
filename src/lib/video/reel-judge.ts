@@ -17,7 +17,10 @@ import type { ReelScript } from './reel-script'
 /** The three questions a reel asks the text model about its pictures: which fit, what to draw, and is it right now. */
 
 /** What decides which pictures a story may have. */
-export type Told = Pick<ReelScript, 'scenes' | 'sensitive' | 'crime' | 'mayDraw' | 'product'>
+export type Told = Pick<ReelScript, 'scenes' | 'sensitive' | 'crime' | 'mayDraw' | 'product'> & {
+  /** The reel is made of film where it can be. */
+  film?: boolean
+}
 /** `thumb` is a found picture cropped the way the reel shows it. */
 export interface Shown extends PickCandidate { thumb: Buffer }
 
@@ -134,13 +137,13 @@ async function insist<T>({ patience, signal }: Asking, what: string, ask: () => 
 }
 
 /** Which pictures fit which sentence, judged from what they show; null when nobody could look at them. */
-export async function judgePictures(asking: Asking, story: BoostStory, { scenes, sensitive, crime }: Told, shown: readonly Shown[]): Promise<ReelPicks | null> {
+export async function judgePictures(asking: Asking, story: BoostStory, { scenes, sensitive, crime, film }: Told, shown: readonly Shown[]): Promise<ReelPicks | null> {
   if (!shown.length) return noPicks(scenes.length)
   const { job: { scope, job }, signal } = asking
   const sheets = await sheetsOf(shown.map((item) => item.thumb))
   const tells = (index: number) => [shown[index].title, shown[index].about].filter(Boolean).join(' ')
   return insist(asking, 'pemilihan gambar', () => runLogged(scope.userId, 'content_slide', { purpose: 'reel_visual', projectId: job.project_id },
-    async () => parseReelPicks(await writerCompletion(buildReelPickMessages(story, scenes, shown, sheets, { sensitive, crime }), signal, undefined, 'low'), scenes, shown.length, (index) => crime && !shown[index].news, tells, sensitive),
+    async () => parseReelPicks(await writerCompletion(buildReelPickMessages(story, scenes, shown, sheets, { sensitive, crime, film }), signal, undefined, 'low'), scenes, shown.length, (index) => crime && !shown[index].news, tells, sensitive),
     { model: writerModel(), logOutput: ({ scenes: fits, seen, named }) => ({ seen, named, scenes: fits.map((list) => list.map(({ index, fit, general }) => `${index + 1}${general ? 'u' : ''}=${fit}`).join(' ')) }) }))
 }
 

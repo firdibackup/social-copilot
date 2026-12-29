@@ -17,10 +17,11 @@ import type { JobContext } from './job-runner'
 import { updateVideoJob } from './jobs'
 import { reelMusic } from './music'
 import { REEL_UNITS, VOICES, type VoiceName } from './options'
-import { buildReelDoc, sceneSpans, type SceneVisuals } from './reel-doc'
+import { buildReelDoc, filmShare, sceneSpans, type SceneVisuals } from './reel-doc'
 import { reelSourceLabel } from './reel-prompt'
 import { isGriefOrCrime, reviseReelScript, shortenReel, writeReelScript } from './reel-script'
 import { findReelVisuals, type NewsPhoto, type Revise } from './reel-visuals'
+import { openTikTok } from './tiktok'
 import { docAssetIds } from './timeline'
 import { parseVideoDoc } from './validate'
 import { speak, type SpokenLine } from './voice'
@@ -28,6 +29,8 @@ import { speak, type SpokenLine } from './voice'
 export interface ReelPayload { trendId: string; language: ContentLanguage; voice: VoiceName; music: boolean }
 
 const RATE_PCT = 0
+/** The credits under the caption, whole lines only: half an address names nobody. */
+const CREDITS_MAX = 1000
 /** The photos of the article itself, its main one first: the only pictures of the event. */
 const NEWS_PHOTOS_MAX = 6
 /** What a card is coloured with; the background and the text colour of a brand kit are the card's own business. */
@@ -103,11 +106,15 @@ export async function makeReel(context: JobContext, { trendId, language, voice, 
         return null
       }
     }
-    const visuals = await findReelVisuals(context, story, script, spansOf(spoken), photos, assemble, (done, step) => report(step, 40 + done * 53), language, revise)
+    // The face of somebody in a TikTok has no place in a story of harm or fraud.
+    const tiktok = script.sensitive || script.crime ? null : await openTikTok(scope.userId, signal)
+    const visuals = await findReelVisuals(context, story, script, spansOf(spoken), photos, assemble, (done, step) => report(step, 40 + done * 53), language, revise, tiktok)
     report('assembling', 95)
     const doc = parseVideoDoc(assemble(visuals))
-    const credits = [...new Set(doc.clips.filter((item) => item.credit && item.sourceUrl && item.sourceUrl !== story.url).map((item) => `${item.credit} ${item.sourceUrl}`))].join('\n')
-    const caption = credits ? `${clip(script.caption, TEMPLATE_CAPTION_MAX - Math.min(credits.length, 1000) - 2)}\n\n${credits.slice(0, 1000)}` : script.caption
+    const credits = [...new Set(doc.clips.filter((item) => item.credit && item.sourceUrl && item.sourceUrl !== story.url).map((item) => `${item.credit} ${item.sourceUrl}`))]
+      .reduce((text, line) => (text.length + line.length < CREDITS_MAX ? `${text}\n${line}` : text), '')
+    const caption = credits ? `${clip(script.caption, TEMPLATE_CAPTION_MAX - credits.length - 1)}\n${credits}` : script.caption
+    if (tiktok) await updateVideoJob(job, { result: { film: Math.round(100 * filmShare(doc)) } })
     await check()
     answered(await db().rpc('finish_video_reel', {
       p_id: job.id, p_lease: job.lease, p_doc: doc, p_media: docAssetIds(doc), p_script: script.scenes, p_caption: caption,

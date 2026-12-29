@@ -6,7 +6,7 @@ import { useTranslations } from 'next-intl'
 import { useCallback, useEffect, useEffectEvent, useState } from 'react'
 import type { Locale } from '@/i18n/locale-config'
 import { errorCode, followJob, videoApi } from '@/lib/video/client'
-import { FINAL_ERRORS, type JobStep, type VideoErrorCode, type VideoJob, type VideoProjectDetail } from '@/lib/video/options'
+import { FILM_SHARE, FINAL_ERRORS, type JobStep, type VideoErrorCode, type VideoJob, type VideoProjectDetail } from '@/lib/video/options'
 import { ALERT, cx, FOCUS, PRIMARY, ProgressBar, SECONDARY } from './controls'
 import { VideoEditor } from './editor'
 import { InstagramContext, MayPublishContext, type InstagramState } from './instagram'
@@ -47,20 +47,26 @@ export function VideoWorkspace({ project: first, locale, instagram, mayPublish }
     : (
       <InstagramContext value={instagram}>
         <MayPublishContext value={mayPublish}><VideoEditor key={turn} project={project} locale={locale} reload={load} /></MayPublishContext>
-        {arrived && <Arrived gone={() => setArrived(false)} />}
+        {arrived && <Arrived film={filmOf(reel)} gone={() => setArrived(false)} />}
       </InstagramContext>
     )
 }
 
+/** How much of a reel is film, when it was to be mostly film but too little of it was found. */
+const filmOf = (reel: VideoJob | undefined): number | null => {
+  const film = (reel?.result as { film?: unknown } | null | undefined)?.film
+  return typeof film === 'number' && film < 100 * FILM_SHARE ? film : null
+}
+
 /** The reel the owner waited for is open. */
-function Arrived({ gone }: { gone: () => void }) {
+function Arrived({ film, gone }: { film: number | null; gone: () => void }) {
   const t = useTranslations('video.halaman.process')
   const end = useEffectEvent(gone)
   useEffect(() => {
-    const timer = setTimeout(end, 5000)
+    const timer = setTimeout(end, film === null ? 5000 : 12_000)
     return () => clearTimeout(timer)
-  }, [])
-  return <p role="status" className="fixed bottom-6 left-1/2 z-50 w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-lg bg-ink px-4 py-2.5 text-sm font-medium text-white shadow-lg">{t('arrived')}</p>
+  }, [film])
+  return <p role="status" className="fixed bottom-6 left-1/2 z-50 w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-lg bg-ink px-4 py-2.5 text-sm font-medium text-white shadow-lg">{t('arrived')}{film !== null && ` ${t('littleFilm', { film })}`}</p>
 }
 
 const STEPS = ['reading', 'writing', 'voice', 'visuals', 'assembling'] as const

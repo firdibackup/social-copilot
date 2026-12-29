@@ -218,6 +218,13 @@ const BLAME = `BERITA INI TENTANG PENIPUAN, KEJAHATAN, ATAU AIB. Penonton akan m
 - Yang layak: benda umum dari dekat tanpa pemilik (ponsel, uang, dompet, kunci, borgol, meja kosong), dengan "umum": true.
 - Kalau tidak ada yang layak, kosongkan: adegan itu digambar sebagai ilustrasi atau memakai kartu.`
 
+/** Films come from TikTok, where many are covered in words and stickers, and where strangers show their face. */
+const FILM = `VIDEO INI DIBUAT DARI KLIP VIDEO SEBANYAK MUNGKIN, sebagian dari TikTok.
+- Untuk tiap adegan, tulis dulu semua [video] yang cocok 7 ke atas, baru fotonya. Nilainya tetap jujur: video yang tidak cocok tidak ditulis.
+- Penonton konser dari belakang atau dari jauh, keramaian, dan penampil di atas panggung boleh, juga kalau wajah penampilnya terlihat.
+- Tolak video yang gambarnya wajah orang biasa dari dekat, orang bicara ke kamera, anak yang jadi pusat gambar, orang yang memperagakan badan atau berpakaian minim, dan rekaman layar.
+- Tolak juga yang tertempel tulisan besar, stiker, daftar harga, nama akun, atau logo. Tulisan kecil di benda aslinya (papan panggung, layar konser) bukan tempelan.`
+
 /** `about`: what the source says it shows. */
 export interface PickCandidate { title: string; kind: 'image' | 'video'; news: boolean; about?: string }
 /** A picture has to score this for a sentence before the reel shows it there. */
@@ -226,7 +233,7 @@ export const FIT_MIN = 7
 type Line = { voice: string; onScreen: string; product?: string }
 const sceneLine = ({ onScreen, voice, product }: Line, index: number) => `${index + 1}. ${product ? `[produk: ${product}] ` : ''}${onScreen ? `[teks layar: ${onScreen}] ` : ''}${voice}`
 
-export function buildReelPickMessages(story: BoostStory, scenes: readonly (Line & { queries: readonly string[] })[], shown: readonly PickCandidate[], sheets: readonly string[], { sensitive = false, crime = false } = {}): ChatMessage[] {
+export function buildReelPickMessages(story: BoostStory, scenes: readonly (Line & { queries: readonly string[] })[], shown: readonly PickCandidate[], sheets: readonly string[], { sensitive = false, crime = false, film = false } = {}): ChatMessage[] {
   const label = ({ kind, news, title, about }: PickCandidate) => `[${news ? 'foto berita' : kind === 'video' ? 'video' : 'foto'}] ${title.slice(0, 120)}${about && about !== title ? ` (keterangan sumber: ${about.slice(0, 160)})` : ''}`
   const prompt = [
     `Judul berita:\n${quote(story.title)}`,
@@ -243,10 +250,11 @@ export function buildReelPickMessages(story: BoostStory, scenes: readonly (Line 
     '   9-10 = menunjukkan persis benda, tempat, atau kegiatan yang disebut kalimat itu, dan langsung dikenali orang awam.',
     '   7-8 = jenis benda atau tempat yang sama, walau bukan yang persis (kebun teh lain untuk berita kebun teh), atau gambar jelas dari benda yang dicari untuk adegan itu (rak server untuk kalimat tentang data yang disimpan). Kalimat tentang satu toko atau tempat boleh memakai gambar jelas dari barang yang dijualnya menurut berita (bola ketan untuk kedai bola ketan), asal tidak ada nama lain yang terbaca. Beri "umum": true.',
     '   6 ke bawah = hanya berhubungan jauh atau sekadar suasana. Jangan ditulis.',
-    '   "gambar": [] kalau tidak ada yang bernilai 7. Satu gambar hanya dipakai di SATU adegan, jadi beri tiap adegan pilihan yang berbeda. Video tidak lebih tinggi nilainya daripada foto.',
+    '   "gambar": [] kalau tidak ada yang bernilai 7. Satu gambar hanya dipakai di SATU adegan, jadi beri tiap adegan pilihan yang berbeda. '
+      + (film ? 'Kalau ada beberapa video yang cocok, tulis semuanya, dan video yang sama boleh ditulis di beberapa adegan sebagai cadangan.' : 'Video tidak lebih tinggi nilainya daripada foto.'),
     `Format: {"gambar": [{"no": 1, "isi": "…", "terbaca": "", "mirip": "", "tolak": false${crime ? ', "dikenali": false' : ''}}], "adegan": [{"benda": ["a", "b"], "tempat": "", "khusus": null, "gambar": [{"no": 3, "cocok": 9, "lawan": "", "umum": false, "benda": ["a"]}]}, {"benda": [], "tempat": "", "khusus": {"jenis": "jenis", "nama": ["ikan tenggiri", "mackerel"]}, "gambar": []}]}`,
   ].join('\n')
-  return [{ role: 'system', content: [DIRECTOR, sensitive && EVENT, crime && BLAME].filter(Boolean).join('\n\n') }, { role: 'user', content: [{ type: 'text', text: prompt }, ...sheets.map((url) => ({ type: 'image_url' as const, image_url: { url } }))] }]
+  return [{ role: 'system', content: [DIRECTOR, sensitive && EVENT, crime && BLAME, film && FILM].filter(Boolean).join('\n\n') }, { role: 'user', content: [{ type: 'text', text: prompt }, ...sheets.map((url) => ({ type: 'image_url' as const, image_url: { url } }))] }]
 }
 
 /** How a picture by AI is framed. Together they are what keeps one reel's drawings apart, so the code hands them out. */

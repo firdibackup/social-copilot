@@ -6,12 +6,13 @@ import { focusPoint } from './engine/server'
 import { searchMedia, SearchBusy } from './media-search'
 import type { MediaHit, ReelScene } from './options'
 import { Patience } from './patience'
-import { isNight, pictureFlaw } from './picture-flaw'
+import { isDim, pictureFlaw } from './picture-flaw'
 import { otherOccasion, placesIn, saysName } from './reel-named'
+import type { ReelHit, TikTok } from './tiktok'
 
 export interface Point { x: number; y: number }
 /** A picture found for the reel, `thumb` cropped the way the reel shows it, around `focus`. */
-export interface Found { hit: MediaHit; thumb: Buffer; focus: Point }
+export interface Found { hit: ReelHit; thumb: Buffer; focus: Point }
 
 const HITS = 8
 const DOWNLOADS = 6
@@ -20,6 +21,10 @@ const DOWNLOADS = 6
  * Commons refused every second question at random, so one refusal says little about the next.
  */
 const ATTEMPTS = 3
+/** TikTok's part of the sheets, and how much is asked of it: a topic takes its searcher about ten seconds, two run at once. */
+const TIKTOK_SHARE = 2 / 3
+const TIKTOK_TOPICS = 10
+const TIKTOK_AT_ONCE = 2
 
 /** The upright part of a picture that a clip shows around its focus. */
 export function uprightPart(width: number, height: number, focus: Point): { left: number; top: number; width: number; height: number } {
@@ -60,12 +65,12 @@ async function asShown(bytes: Buffer): Promise<{ thumb: Buffer; focus: Point }> 
 export class PictureSearch {
   private readonly answers = new Map<string, MediaHit[]>()
   private readonly waiting = new Set<string>()
-  private readonly lost = new Map<string, MediaHit>()
+  private readonly lost = new Map<string, ReelHit>()
   /** Before this no question goes out: the source asked for it, or refused too often. */
   private quietUntil = 0
   /** Where the news happens. */
   readonly places: readonly string[]
-  constructor(private readonly signal: AbortSignal, private readonly patience: Patience, private readonly calm: boolean, private readonly news: string) {
+  constructor(private readonly signal: AbortSignal, private readonly patience: Patience, private readonly calm: boolean, private readonly news: string, private readonly tiktok: TikTok | null = null) {
     this.places = placesIn(news)
   }
 
@@ -104,7 +109,7 @@ export class PictureSearch {
       if (Array.isArray(found)) {
         this.patience.answered()
         this.waiting.delete(key)
-        const good = found.filter((hit) => !otherOccasion(`${hit.title} ${hit.about ?? ''}`, this.news)).flatMap((hit) => sharpHit(hit) ?? [])
+        const good = found.filter(this.fits).flatMap((hit) => sharpHit(hit) ?? [])
         this.answers.set(key, good)
         return good
       }
@@ -113,7 +118,25 @@ export class PictureSearch {
     return []
   }
 
-  private async look(hits: readonly MediaHit[]): Promise<Found[]> {
+  private fits = (hit: ReelHit) => !otherOccasion(`${hit.title} ${hit.about ?? ''}`, this.news)
+
+  /** TikTok films per scene. Every scene's first keyword is asked before anybody's second. */
+  private async films(queries: readonly (readonly string[])[], until: number): Promise<ReelHit[][]> {
+    const { tiktok } = this
+    if (!tiktok) return []
+    const topics = [...new Map([0, 1].flatMap((turn) => queries.flatMap((list) => list[turn] ?? [])).map((topic) => [topic.toLowerCase(), topic])).values()].slice(0, TIKTOK_TOPICS)
+    const answers = new Map<string, ReelHit[]>()
+    const waiting = [...topics]
+    await Promise.all(Array.from({ length: TIKTOK_AT_ONCE }, async () => {
+      for (let topic = waiting.shift(); topic; topic = waiting.shift()) answers.set(topic.toLowerCase(), (await tiktok.search(topic, until)).filter(this.fits))
+    }))
+    return queries.map((list) => {
+      const found = list.map((topic) => answers.get(topic.toLowerCase()) ?? [])
+      return Array.from({ length: Math.max(0, ...found.map((hits) => hits.length)) }, (_, rank) => found.flatMap((hits) => hits[rank] ?? [])).flat()
+    })
+  }
+
+  private async look(hits: readonly ReelHit[]): Promise<Found[]> {
     const shown: Found[] = []
     for (let next = 0; next < hits.length; next += DOWNLOADS) {
       this.signal.throwIfAborted()
@@ -126,17 +149,20 @@ export class PictureSearch {
         if (!bytes) return []
         this.lost.delete(hit.key)
         const seen = await asShown(bytes).catch(() => null)
-        return seen && !(await pictureFlaw(seen.thumb, { calm: this.calm, night: isNight(hit.title) }).catch(() => 'rusak')) ? [{ hit, ...seen }] : []
+        return seen && !(await pictureFlaw(seen.thumb, { calm: this.calm, night: isDim(hit.title) }).catch(() => 'rusak')) ? [{ hit, ...seen }] : []
       }))).flat())
     }
     return shown
   }
 
-  /** Free photos and videos for these scenes, at most `room`, none of `known`, asked for until `until`. */
+  /** Photos and videos for these scenes, at most `room`, none of `known`, asked for until `until`. */
   async candidates(scenes: readonly ReelScene[], room: number, until: number, onProgress: (fraction: number) => void = () => {}, known: ReadonlySet<string> = new Set()): Promise<Found[]> {
     // A card and an AI picture are the script's own choice: nothing to look for.
     const queries = scenes.map((scene) => (scene.picture === 'kartu_teks' || scene.picture === 'gambar_ai' ? [] : this.withPlace(scene)))
     const lists: MediaHit[][][] = scenes.map(() => [])
+    const filming = this.films(queries, until)
+    // Awaited further down; until then a cancelled reel may not leave it unhandled.
+    filming.catch(() => {})
     // One after another, because Commons throttles parallel searches. What brings most comes first, for when the time runs
     // out: every scene's first two keywords for photos, then films, and a third keyword last.
     const asks = queries.flatMap((list, scene) => list.flatMap((query, turn) => [
@@ -156,18 +182,25 @@ export class PictureSearch {
       const near = queries[scene].flatMap((query, turn) => (found[2 * turn] ?? []).filter((hit) => this.isNear(hit, query)))
       return queue.flatMap((hit, at) => (near[at] ? [near[at], hit] : [hit]))
     })
-    const wanted = new Map<string, MediaHit>()
-    while (wanted.size < room && queues.some((queue) => queue.length)) {
-      for (const queue of queues) {
-        let hit = queue.shift()
-        while (hit && (wanted.has(hit.key) || known.has(hit.key))) hit = queue.shift()
-        if (hit && wanted.size < room) wanted.set(hit.key, hit)
+    const deal = (from: ReelHit[][], most: number) => {
+      const wanted = new Map<string, ReelHit>()
+      while (wanted.size < most && from.some((queue) => queue.length)) {
+        for (const queue of from) {
+          let hit = queue.shift()
+          while (hit && (wanted.has(hit.key) || known.has(hit.key))) hit = queue.shift()
+          if (hit && wanted.size < most) wanted.set(hit.key, hit)
+        }
       }
+      return [...wanted.values()]
     }
-    const shown = await this.look([...wanted.values()])
+    const films = await this.look(deal(await filming, Math.floor(room * TIKTOK_SHARE)))
+    // A cover that didn't load is no reason to wait for TikTok.
+    for (const key of this.lost.keys()) if (key.startsWith('tiktok:')) this.lost.delete(key)
+    const wanted = deal(queues, room - films.length)
+    const shown = await this.look(wanted)
     // One missing file is a broken file; half of them is a server that wants to be left alone for a while.
-    if (this.lost.size * 2 > wanted.size && await this.patience.sit(this.patience.refused(), until)) shown.push(...await this.look([...this.lost.values()]))
-    if (this.lost.size * 2 <= wanted.size) this.lost.clear()
-    return shown
+    if (this.lost.size * 2 > wanted.length && await this.patience.sit(this.patience.refused(), until)) shown.push(...await this.look([...this.lost.values()]))
+    if (this.lost.size * 2 <= wanted.length) this.lost.clear()
+    return [...films, ...shown]
   }
 }
