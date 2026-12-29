@@ -2,7 +2,7 @@
  * What is on screen at a time. Pure. Where the clips sit and how long the video is come from `../timeline`, which
  * the editor, the preview and the render share.
  */
-import { VIDEO_FPS, type Media, type VideoDoc } from '../doc'
+import { VIDEO_FPS, type Clip, type Media, type VideoDoc } from '../doc'
 import { clipSpans, docDurationMs, type ClipSpan } from '../timeline'
 
 export { clipSpans }
@@ -40,8 +40,15 @@ export const isVisible = (item: { startMs: number; durationMs: number }, atMs: n
 export const sourceTimeMs = (media: Extract<Media, { kind: 'video' }>, localMs: number) =>
   media.trimStartMs + Math.max(0, localMs) * media.speed
 
+/**
+ * What a clip plays over its time: its own picture, and under an id of its own the film behind its frame. Each video
+ * among them needs its own decoder.
+ */
+export const clipMedia = ({ id, media, frame }: Clip): { id: string; media: Media }[] =>
+  [{ id, media }, ...(frame?.film ? [{ id: `${id}:behind`, media: frame.film }] : [])]
+
 export interface VideoNeed {
-  /** The clip or overlay that shows it: each gets its own decoder. */
+  /** The clip, the film behind it or the overlay that shows it: each gets its own decoder. */
   itemId: string
   assetId: string
   /** Time since the item started. */
@@ -58,8 +65,9 @@ export function videoNeeds(doc: VideoDoc, atMs: number): VideoNeed[] {
   const active = activeClips(clipSpans(doc), atMs)
   // A clip held past its end keeps its last frame.
   const clipLocal = (span: ClipSpan) => Math.min(atMs - span.startMs, span.clip.durationMs)
-  if (active?.previous) add(active.previous.clip.id, active.previous.clip.media, clipLocal(active.previous))
-  if (active) add(active.current.clip.id, active.current.clip.media, clipLocal(active.current))
+  for (const span of [active?.previous, active?.current]) {
+    if (span) for (const { id, media } of clipMedia(span.clip)) add(id, media, clipLocal(span))
+  }
   for (const overlay of doc.overlays) if (isVisible(overlay, atMs)) add(overlay.id, overlay.media, atMs - overlay.startMs)
   return needs
 }

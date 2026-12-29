@@ -49,6 +49,12 @@ function splitKeyframes(item: Overlay | TextItem, atMs: number): [Keyframe[], Ke
 const shiftSource = (media: Media, byMs: number): Media =>
   media.kind === 'video' ? { ...media, trimStartMs: Math.max(0, Math.round(media.trimStartMs + byMs * media.speed)) } : media
 
+/** A clip that starts `byMs` later: its own film goes on from there, and so does the one behind its frame. */
+function laterSource({ media, frame }: Clip, byMs: number): Pick<Clip, 'media' | 'frame'> {
+  const film = frame?.film && { ...frame.film, trimStartMs: Math.max(0, Math.round(frame.film.trimStartMs + byMs * frame.film.speed)) }
+  return { media: shiftSource(media, byMs), ...(film && { frame: { ...frame, film } }) }
+}
+
 /** Cuts the clip, overlay, text or audio item `id` at `atMs` on the timeline; the second half gets `newId`. */
 export function split(doc: VideoDoc, id: string, atMs: number, newId: string, more?: () => string): VideoDoc {
   const span = clipSpans(doc).find((entry) => entry.clip.id === id)
@@ -83,7 +89,7 @@ function splitClip(doc: VideoDoc, span: ClipSpan, atMs: number, newId: string, m
   const cut = from + ((to - from) * local) / clip.durationMs
   const first = { ...clip, durationMs: local, motionSpan: { from, to: cut } }
   const second = {
-    ...clip, id: newId, durationMs: clip.durationMs - local, media: shiftSource(clip.media, local),
+    ...clip, id: newId, durationMs: clip.durationMs - local, ...laterSource(clip, local),
     transition: { kind: 'none' as const, durationMs: clip.transition.durationMs }, motionSpan: { from: cut, to },
   }
   const clips = [...doc.clips.slice(0, index), first, second, ...doc.clips.slice(index + 1)]
@@ -112,7 +118,7 @@ export function trim(doc: VideoDoc, id: string, edge: 'start' | 'end', deltaMs: 
         const room = Math.max(0, VIDEO_MAX_MS - projectDurationMs(doc))
         const earliest = -Math.min(room, clip.media.kind === 'video' ? Math.floor(clip.media.trimStartMs / clip.media.speed) : room) + 0
         const by = Math.round(clamp(dragged, earliest, clip.durationMs - MIN_ITEM_MS))
-        next = { ...clip, durationMs: clip.durationMs - by, media: shiftSource(clip.media, by) }
+        next = { ...clip, durationMs: clip.durationMs - by, ...laterSource(clip, by) }
         if (clip.media.kind === 'video') headCut = by
       } else {
         next = { ...clip, durationMs: Math.round(clamp(clip.durationMs + dragged, MIN_ITEM_MS, Math.max(MIN_ITEM_MS, maxClipMs(doc, clip, sourceMs)))) }

@@ -43,6 +43,7 @@ export function docEndMs(doc: Pick<VideoDoc, 'clips' | 'overlays' | 'texts' | 'a
 
 /** Every stored file the document uses, once. */
 export function docAssetIds(doc: Pick<VideoDoc, 'clips' | 'overlays' | 'audio'>): string[] {
-  const media = [...doc.clips, ...doc.overlays].flatMap(({ media }) => media.kind === 'color' ? [] : [media.assetId])
+  const behind = doc.clips.flatMap(({ frame }) => (frame?.film ? [frame.film] : []))
+  const media = [...[...doc.clips, ...doc.overlays].map(({ media }) => media), ...behind].flatMap((one) => one.kind === 'color' ? [] : [one.assetId])
   return [...new Set([...media, ...doc.audio.map((item) => item.assetId)])]
 }

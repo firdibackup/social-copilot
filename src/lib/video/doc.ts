@@ -74,8 +74,10 @@ export interface Clip {
   /**
    * The picture large in a designed frame, on a ground of these colours, in place of filling the screen: `aspect` is
    * the frame's width over its height and `top` its upper edge in 9:16 (share of the height). Only with `fit: 'cover'`.
+   * `plain`: only the picture on the ground, with no ornaments; older reels don't say and keep theirs. `film`: a film
+   * that plays darkened and silent on the ground.
    */
-  frame?: { color: string; to: string; accent: string; aspect: number; top: number }
+  frame?: { color: string; to: string; accent: string; aspect: number; top: number; plain?: true; film?: Extract<Media, { kind: 'video' }> }
   look: Look
   /** Into this clip from the one before; ignored on the first clip. */
   /** `noSliver`: a slide, push or wipe never shows just a thin strip of a picture, which reads as a line at the edge. */

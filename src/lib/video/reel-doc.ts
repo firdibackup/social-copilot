@@ -1,9 +1,9 @@
-import type { AudioItem, CaptionWord, Clip, Motion, Overlay, TextItem, VideoDoc } from './doc'
+import type { AudioItem, CaptionWord, Clip, Media, Motion, TextItem, VideoDoc } from './doc'
+import { BACKDROP_BRIGHTNESS, frameLook, reelCard, type CardLook, type ReelCard } from './reel-cards'
 import { CAPTIONS, emptyDoc, newAudio, newClip, CREDIT_Y, newCredit, newText, playToEnd, SMALL_STYLE, TEXT_STYLE, textHeight, TRANSITION_MS } from './defaults'
 import { captionPages, contentWords, glueWords, lineWords, saidByTitle, sharedWords, type CaptionPage } from './engine/captions'
 import type { WideFit } from './engine/node/wide'
 import type { ReelScene } from './options'
-import { frameLook, reelCard, type CardLook, type ReelCard } from './reel-cards'
 import { clipSpans, pictureSpan } from './timeline'
 
 /** A reel put together from its parts. Pure: the times come from the voice, everything else hangs on them. */
@@ -71,11 +71,11 @@ const LABEL_GAP = 0.035
 export const sceneSpans = (parts: readonly { voice: { durationMs: number } }[]) =>
   parts.map((part, index) => part.voice.durationMs + (index === parts.length - 1 ? TAIL_MS : SCENE_GAP_MS))
 
-/** How much of the video is film, 0..1; the rest is stills and cards. */
+/** How much of the video is film, 0..1; the rest is stills and cards, a film darkened behind one not counted. */
 export function filmShare(doc: VideoDoc): number {
   const spans = clipSpans(doc)
   const ms = (of: (clip: Clip) => boolean) => doc.clips.reduce((sum, clip, index) => sum + (of(clip) ? spans[index].endMs - spans[index].startMs : 0), 0)
-  return ms(({ media }) => media.kind === 'video') / Math.max(1, ms(() => true))
+  return ms(({ media, look }) => media.kind === 'video' && look.brightness > BACKDROP_BRIGHTNESS) / Math.max(1, ms(() => true))
 }
 
 /** The speed a video plays at to fill `ms`, or null when even slowed down it is too short. */
@@ -83,6 +83,32 @@ export function fillSpeed(durationMs: number, ms: number): number | null {
   if (durationMs >= ms) return 1
   const speed = durationMs / ms
   return speed >= SLOWEST ? Math.floor(speed * 100) / 100 : null
+}
+
+/** A film behind a card or a framed photo. */
+interface Film { media: Extract<Media, { kind: 'video' }>; focus: { x: number; y: number }; credit: string; sourceUrl: string }
+
+/**
+ * A film of the reel to play, darkened and silent, behind scene `scene` for `ms`: one the scenes beside it don't show,
+ * then the one used least behind others, from later in it than where it plays in front. Null when none is long enough.
+ */
+function backdrops(parts: readonly ReelPart[]): (scene: number, ms: number) => Film | null {
+  const shown = (part: ReelPart) => (part.visuals.card ? [] : part.visuals.shots)
+  const films = [...new Map(parts.flatMap(shown).filter((visual) => visual.kind === 'video').map((visual) => [visual.assetId, visual])).values()]
+  const used = new Map<string, number>()
+  return (scene, ms) => {
+    const beside = new Set(parts.slice(Math.max(0, scene - 1), scene + 2).flatMap(shown).map((visual) => visual.assetId))
+    const cost = ({ assetId }: ReelVisual) => (beside.has(assetId) ? 100 : 0) + (used.get(assetId) ?? 0)
+    const [best] = films.flatMap((visual) => {
+      const speed = fillSpeed(visual.durationMs, ms)
+      return speed === null ? [] : [{ visual, speed }]
+    }).sort((a, b) => cost(a.visual) - cost(b.visual))
+    if (!best) return null
+    const { visual: { assetId, durationMs, focus, credit, sourceUrl }, speed } = best
+    used.set(assetId, (used.get(assetId) ?? 0) + 1)
+    const trimStartMs = Math.floor(Math.max(0, durationMs - ms * speed) * 0.7)
+    return { media: { kind: 'video', assetId, trimStartMs, speed, volume: 0 }, focus, credit, sourceUrl }
+  }
 }
 
 type Drawn = Pick<Clip, 'media' | 'motion' | 'fit' | 'focus' | 'zoom' | 'credit' | 'sourceUrl' | 'travel' | 'frame'>
@@ -168,11 +194,11 @@ export function buildReelDoc(parts: readonly ReelPart[], options: {
   const clips: Clip[] = []
   const audio: AudioItem[] = []
   const texts: TextItem[] = []
-  const overlays: Overlay[] = []
   let cards = 0
   /** Each clip's credit, by the clip's place in `clips`. */
   const credits = new Map<number, string>()
   const words: CaptionWord[] = []
+  const behind = backdrops(parts)
   let at = 0
   let labelY = TITLE_TOP + LABEL_GAP
   parts.forEach((part, index) => {
@@ -195,9 +221,13 @@ export function buildReelDoc(parts: readonly ReelPart[], options: {
     // The title, set before the pictures: a frame for a wide photo starts under it.
     let item: TextItem | null = null
     let frameTop = FRAME_TOP.untitled
+    const shots = card ? [] : shotsOf(part.visuals.shots, span, over)
+    // Behind a card, and around a wide photo that stands in a frame.
+    const film = !options.calm && (card || shots.some(({ visual }) => visual?.wide && 'aspect' in visual.wide)) ? behind(index, span + over) : null
+    const labelAbove = !!card && isLast && !!options.source && !!film?.credit
     if (card) {
-      // The card says it already; the source goes above it, where a picture has its credit.
-      if (isLast) labelY = CREDIT_Y
+      // The card says it already; the source goes above it, where a picture has its credit, or under the film's.
+      if (isLast) labelY = CREDIT_Y + (labelAbove ? LABEL_GAP : 0)
     } else if (title) {
       const shown = titleWindow(title, captionPages(spoken, CAPTIONS.wordsPerView), at, at + span, index === 0)
       if (shown) {
@@ -212,17 +242,24 @@ export function buildReelDoc(parts: readonly ReelPart[], options: {
       }
     }
     if (card) {
-      const layers = reelCard(card, { startMs: at, durationMs: span, overMs: over, words: spoken }, { ...look, variant: cards++ })
-      clips.push(newClip(layers.media, span + over, { transition }))
+      const layers = reelCard(card, { startMs: at, durationMs: span, overMs: over, words: spoken, labelAbove }, { ...look, variant: cards++, film: film?.media })
+      const { look: dim } = layers
+      clips.push(newClip(layers.media, span + over, { transition, ...(film && dim && { look: dim, focus: film.focus, credit: film.credit, sourceUrl: film.sourceUrl }) }))
+      if (film?.credit) credits.set(clips.length - 1, film.credit)
       texts.push(...layers.texts)
-      overlays.push(...layers.overlays)
     } else {
-      const shots = shotsOf(part.visuals.shots, span, over)
+      let elapsed = 0
       shots.forEach(({ visual, ms, shot }, order) => {
         const durationMs = ms + (order === shots.length - 1 ? over : 0)
-        const framing = { look: frameLook({ ...look, variant: 0 }), top: frameTop }
-        clips.push(newClip({ kind: 'color', color: '#000000' }, durationMs, { ...mediaOf(visual, durationMs, clips.length, scene.motion, shot, framing), transition: order ? { ...transition, kind: 'none' } : transition }))
-        if (visual?.credit) credits.set(clips.length - 1, visual.credit)
+        // The film goes on where the shot before left it.
+        const on = film && { ...film.media, trimStartMs: film.media.trimStartMs + Math.round(elapsed * film.media.speed) }
+        const framing = { look: { ...frameLook({ ...look, variant: 0 }), plain: true as const, ...(on && { film: on }) }, top: frameTop }
+        const drawn = mediaOf(visual, durationMs, clips.length, scene.motion, shot, framing)
+        // Both makers stand on the picture: the photo's, and under it the film's behind it.
+        const credit = [drawn.credit, drawn.frame?.film ? film?.credit : ''].filter(Boolean).join('\n')
+        clips.push(newClip({ kind: 'color', color: '#000000' }, durationMs, { ...drawn, credit, transition: order ? { ...transition, kind: 'none' } : transition }))
+        if (credit) credits.set(clips.length - 1, credit)
+        elapsed += durationMs
       })
     }
     audio.push(newAudio('voice', part.voice.assetId, at, part.voice.durationMs, {
@@ -249,5 +286,5 @@ export function buildReelDoc(parts: readonly ReelPart[], options: {
   const music = options.music
   if (music) audio.push(...playToEnd(newAudio('music', music.assetId, 0, Math.min(music.durationMs, at), { fadeInMs: MUSIC_FADE_IN_MS, volume: musicVolume(options.voiceName) }), music.durationMs, at, MUSIC_FADE_OUT_MS))
   const doc = emptyDoc('9:16')
-  return { ...doc, clips, audio, texts, overlays, captions: { ...doc.captions, words } }
+  return { ...doc, clips, audio, texts, captions: { ...doc.captions, words } }
 }

@@ -159,21 +159,18 @@ const CARDS: ReelCard[] = [
   { kind: 'daftar', title: 'Cara cek PKH', items: ['Buka situs Cek Bansos', 'Pilih wilayah tempat tinggal', 'Tulis nama sesuai KTP'] },
 ]
 const cardDoc = (card: ReelCard, variant: number, ratio: VideoRatio): VideoDoc => {
-  const { media, texts, overlays } = reelCard(card, { startMs: 0, durationMs: 5000 }, { colors: [], locale: 'id', calm: false, variant })
-  return doc({ ratio, clips: [newClip(media, 5000)], texts, overlays, captions: captions() })
+  const { media, texts } = reelCard(card, { startMs: 0, durationMs: 5000 }, { colors: [], locale: 'id', calm: false, variant })
+  return doc({ ratio, clips: [newClip(media, 5000)], texts, captions: captions() })
 }
 
 describe('a card made for 9:16', () => {
   beforeAll(async () => { for (const card of CARDS) await loadDocFonts(cardDoc(card, 0, '9:16')) }, 60_000)
 
-  it.each(RATIOS)('keeps its shapes in proportion and its words over the subtitles, in %s', (ratio) => {
+  it.each(RATIOS)('keeps its words in the frame and over the subtitles, in %s', (ratio) => {
     const { width, height } = VIDEO_SIZES[ratio]
     for (const card of CARDS) for (const variant of [0, 1]) {
       const project = cardDoc(card, variant, ratio)
       const drawn = layered(context(ratio), project, fonts)
-      for (const [n, made] of project.overlays.entries()) {
-        if (made.radius > 0) expect((drawn.overlays[n].width * width) / (drawn.overlays[n].height * height)).toBeCloseTo((made.width * 1080) / (made.height * 1920), 6)
-      }
       const subtitles = shape(captionBox(context(ratio), project.captions, 1000, fonts, width, height)!)
       for (const item of drawn.under) {
         const box = shape(textBox(context(ratio), item, 4000, fonts, width, height))
@@ -189,11 +186,11 @@ describe('a card made for 9:16', () => {
     for (const card of CARDS) {
       const project = cardDoc(card, 0, ratio)
       // The marker is saved with the project.
-      expect(parseVideoDoc(JSON.parse(JSON.stringify(project)))).toMatchObject({ overlays: project.overlays.map(() => ({ card: true })) })
+      expect(parseVideoDoc(JSON.parse(JSON.stringify(project)))).toMatchObject({ texts: project.texts.map(() => ({ card: true })) })
       const pinned = pinTexts(context(ratio), project, fonts, new Set([project.texts[0].id]))
       expect(pixels(pinned, 4000).equals(pixels(project, 4000))).toBe(true)
       // In its own shape nothing has to move, so the card stays a card.
-      expect([...pinned.texts, ...pinned.overlays].some((item) => item.card)).toBe(ratio === '9:16')
+      expect(pinned.texts.some((item) => item.card)).toBe(ratio === '9:16')
     }
   })
 
@@ -204,7 +201,7 @@ describe('a card made for 9:16', () => {
       const second = reelCard(last, { startMs: 4000, durationMs: 4000 }, { ...look, variant: 1 })
       const project = doc({
         clips: [newClip(first.media, 4450), newClip(second.media, 4000)], captions: captions(),
-        texts: [...first.texts, ...second.texts], overlays: [...first.overlays, ...second.overlays],
+        texts: [...first.texts, ...second.texts],
       })
       expect(placeTexts(context(), project, fonts).size).toBe(0)
     }

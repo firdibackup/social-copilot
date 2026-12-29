@@ -7,7 +7,7 @@ import { VIDEO_SIZES, VIDEO_FPS, type Media, type VideoDoc } from '../doc'
 import { clamp } from './anim'
 import { isAutoShade } from './soft'
 import type { Sources } from './sources'
-import { clipSpans, isVisible, projectDurationMs, sourceTimeMs, type ClipSpan } from './time'
+import { clipSpans, isVisible, projectDurationMs, sourceTimeMs, type ClipSpan, clipMedia } from './time'
 
 /** Where in a clip the picture is looked at, so a motion is seen from end to end. */
 const SHOTS = [0, 0.25, 0.5, 0.75, 1]
@@ -66,7 +66,7 @@ function shotTimes(doc: VideoDoc, span: ClipSpan): number[] {
 /** The videos on screen at one look, each at its place in its source file: what `drawFrame` would ask for. */
 function videosAt(doc: VideoDoc, span: ClipSpan, atMs: number): { assetId: string; sourceMs: number }[] {
   const shown: { media: Media; localMs: number }[] = [
-    { media: span.clip.media, localMs: clamp(atMs - span.startMs, 0, span.clip.durationMs) },
+    ...clipMedia(span.clip).map(({ media }) => ({ media, localMs: clamp(atMs - span.startMs, 0, span.clip.durationMs) })),
     ...doc.overlays.filter((item) => isVisible(item, atMs)).map((item) => ({ media: item.media, localMs: atMs - item.startMs })),
   ]
   return shown.flatMap(({ media, localMs }) => (media.kind === 'video' ? [{ assetId: media.assetId, sourceMs: sourceTimeMs(media, localMs) }] : []))

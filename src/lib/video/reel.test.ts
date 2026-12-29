@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { BoostStory } from '../boost-script'
 import { writerCompletion } from '../content-ai'
 import { textHeight } from './defaults'
-import type { ReelCard } from './reel-cards'
+import { BACKDROP_BRIGHTNESS, type ReelCard } from './reel-cards'
 import type { MediaHit } from './options'
 import { captionPages, saidByTitle } from './engine/captions'
 import { buildReelDoc, cardsMax, fillSpeed, filmShare, STILL_MS, type ReelPart, type ReelVisual, wholeNames } from './reel-doc'
@@ -409,6 +409,41 @@ describe('reel document', () => {
     expect(filmShare(buildReelDoc([part(1, 4000), part(2, 4000, film)], plain))).toBeCloseTo(0.5, 1)
   })
 
+  const card: ReelCard = { kind: 'angka', value: '12,5%', label: 'Harga biji kopi' }
+  const film = (n: number) => visual(n, 'video')
+
+  it('plays a film behind a card that the scenes beside it do not show, and none for a sensitive story', () => {
+    const parts = [part(1, 3000, [film(10)]), part(2, 3000, [film(20)]), part(3, 3000, [], card), part(4, 3000)]
+    const behind = buildReelDoc(parts, plain).clips[2]
+    expect(behind.media).toMatchObject({ kind: 'video', assetId: id(10) })
+    expect(behind.sourceUrl).toBe('https://commons.test/x')
+    expect(filmShare(buildReelDoc([part(1, 3000, [], card), part(2, 3000, [film(20)])], plain))).toBeCloseTo(0.5, 1)
+    expect(buildReelDoc(parts, { ...plain, calm: true }).clips[2].media.kind).toBe('color')
+    // No film long enough for the scene: the plain ground.
+    expect(buildReelDoc([part(1, 9000, [film(10)]), part(2, 9000, [], card)], plain).clips.at(-1)!.media.kind).toBe('color')
+  })
+
+  it('stands a wide photo in a frame over film, and credits both', () => {
+    const wide = { ...visual(20), whole: true, wide: { aspect: 1.5 } }
+    const made = buildReelDoc([part(1, 3000, [film(10)]), part(2, 3000), part(3, 6000, [wide])], plain)
+    const shots = made.clips.slice(2)
+    expect(shots).toHaveLength(2)
+    expect(shots.map((clip) => clip.frame)).toMatchObject([{ plain: true, film: { assetId: id(10), volume: 0 } }, { plain: true, film: { assetId: id(10) } }])
+    // It goes on in the second shot where the first left it.
+    expect(shots[1].frame!.film!.trimStartMs).toBeGreaterThan(shots[0].frame!.film!.trimStartMs)
+    expect(shots[0].credit).toBe('Foto 20 / CC BY\nFoto 10 / CC BY')
+    expect(made.texts.map((item) => item.text)).toContain(shots[0].credit)
+    expect(docAssetIds(made)).toContain(id(10))
+    expect(parseVideoDoc(JSON.parse(JSON.stringify(made)))).toEqual(made)
+    expect(filmShare(made)).toBeLessThan(0.3)
+  })
+
+  it('sets the source under the credit of the film behind the last card', () => {
+    const made = buildReelDoc([part(1, 3000, [film(10)]), part(2, 3000), part(3, 3000, [], card)], { ...plain, source: 'Sumber: Berita Uji' })
+    const y = (text: string) => made.texts.findLast((item) => item.text === text)!.transform.y
+    expect(y('Sumber: Berita Uji') - y('Foto 10 / CC BY')).toBeGreaterThan(0.025)
+  })
+
   it('starts every scene exactly when its voice does, whatever the transitions take', () => {
     const spans = clipSpans(doc)
     const firstClips = doc.audio.map((item) => spans.find(({ clip }) => clip.id === item.voice?.clipId)!)
@@ -439,7 +474,8 @@ describe('reel document', () => {
   it('is a document the editor accepts, with every file, and a card built from layers that can be edited', () => {
     expect(parseVideoDoc(JSON.parse(JSON.stringify(doc)))).toEqual(doc)
     expect(new Set(docAssetIds(doc))).toEqual(new Set([id(1), id(2), id(3), id(10), id(20), id(21)]))
-    expect(doc.clips.at(-1)!.media.kind).toBe('color')
+    // The card plays the reel's one film behind it, darkened, and credits its maker.
+    expect(doc.clips.at(-1)).toMatchObject({ media: { kind: 'video', assetId: id(20), volume: 0 }, look: { brightness: BACKDROP_BRIGHTNESS }, credit: 'Foto 20 / CC BY' })
     const texts = doc.texts.map((item) => item.text)
     expect(texts).toEqual(expect.arrayContaining(['12,5%', 'Harga biji kopi', 'Sumber: Berita Uji']))
     // The card says it; the scene's title would say it twice.

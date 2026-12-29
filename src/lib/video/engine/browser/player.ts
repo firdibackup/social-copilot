@@ -12,7 +12,7 @@ import { integratedLoudness, loudnessGain, mixDecoded, peakCurve } from '../loud
 import { STILL_SIDE, stillNeeds } from '../measure'
 import { CLIP_MS } from '../scrim'
 import { scratchPool, type DrawSources } from '../sources'
-import { clipSpans, isVisible, projectDurationMs, sourceTimeMs, videoNeeds } from '../time'
+import { clipMedia, clipSpans, isVisible, projectDurationMs, sourceTimeMs, videoNeeds } from '../time'
 import { loadDocFontsInBrowser } from './fonts'
 
 export interface PlayerAsset {
@@ -71,7 +71,7 @@ function videoItems(doc: VideoDoc) {
   const total = projectDurationMs(doc)
   const spans = clipSpans(doc)
   return [
-    ...spans.map((span, i) => ({ id: span.clip.id, media: span.clip.media, startMs: span.startMs, endMs: i === spans.length - 1 ? total : span.endMs })),
+    ...spans.flatMap((span, i) => clipMedia(span.clip).map((shown) => ({ ...shown, startMs: span.startMs, endMs: i === spans.length - 1 ? total : span.endMs }))),
     ...doc.overlays.map((item) => ({ id: item.id, media: item.media, startMs: item.startMs, endMs: item.startMs + item.durationMs })),
   ].flatMap((item) => (item.media.kind === 'video' ? [{ ...item, media: item.media as Extract<Media, { kind: 'video' }> }] : []))
 }

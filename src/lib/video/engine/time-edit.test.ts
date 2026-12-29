@@ -11,6 +11,9 @@ const voice = (id: string, startMs: number, clipId: string): AudioItem => ({
   voice: { name: 'Ardi', text: 'halo', ratePct: 0, clipId },
 })
 
+/** A frame with film behind it, on a clip of colour. */
+const behind = () => doc({ clips: [clip('a', { frame: { color: '#101010', to: '#101010', accent: '#ffffff', aspect: 1.5, top: 0.3, plain: true, film: { kind: 'video', assetId: 'f', trimStartMs: 1000, speed: 0.5, volume: 0 } } })] })
+
 const three = () => doc({ clips: [clip('a'), clip('b', { transition: fade, media: video(1000, 2) }), clip('c', { transition: fade })] })
 
 describe('time', () => {
@@ -29,6 +32,10 @@ describe('time', () => {
   it('reads a video at trim + time × speed', () => {
     expect(videoNeeds(three(), 2000)).toEqual([{ itemId: 'b', assetId: 'v', localMs: 500, sourceMs: 2000 }])
   })
+
+  it('reads the film behind a framed picture too', () => {
+    expect(videoNeeds(behind(), 600)).toEqual([{ itemId: 'a:behind', assetId: 'f', localMs: 600, sourceMs: 1300 }])
+  })
 })
 
 describe('edit', () => {
@@ -37,6 +44,12 @@ describe('edit', () => {
     expect(next.clips.map((c) => [c.id, c.durationMs])).toEqual([['a', 2000], ['b', 1000], ['b2', 1000], ['c', 2000]])
     expect(videoNeeds(next, 2600)[0].sourceMs).toBe(videoNeeds(three(), 2600)[0].sourceMs)
     expect(projectDurationMs(next)).toBe(5000)
+  })
+
+  it('keeps the film behind a frame where it was, through a cut and a trim of the start', () => {
+    const next = split(behind(), 'a', 1000, 'a2')
+    expect(next.clips.map((one) => one.frame?.film?.trimStartMs)).toEqual([1000, 1500])
+    expect(trim(behind(), 'a', 'start', 400).clips[0].frame?.film?.trimStartMs).toBe(1200)
   })
 
   it('refuses a cut that would leave a sliver', () => {

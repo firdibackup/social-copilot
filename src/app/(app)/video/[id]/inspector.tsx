@@ -158,7 +158,10 @@ function ClipFields({ clip }: { clip: Clip }) {
       </Section>
       <Section title={t('kanvas.panel.source')} open={!!clip.credit}>
         <label htmlFor={creditId} className="block text-xs text-ink-muted">{t('kanvas.panel.credit')}</label>
-        <input id={creditId} value={clip.credit} maxLength={200} placeholder={t('kanvas.panel.creditPlaceholder')} onChange={(event) => set({ credit: event.target.value }, gestureTag('credit'))} onBlur={endGesture} className={cx(FIELD, 'h-9')} />
+        {/* A frame with film behind it credits both makers, a line each: an input would join them. */}
+        {clip.frame?.film
+          ? <textarea id={creditId} rows={2} value={clip.credit} maxLength={601} placeholder={t('kanvas.panel.creditPlaceholder')} onChange={(event) => set({ credit: event.target.value }, gestureTag('credit'))} onBlur={endGesture} className={cx(FIELD, 'py-2')} />
+          : <input id={creditId} value={clip.credit} maxLength={200} placeholder={t('kanvas.panel.creditPlaceholder')} onChange={(event) => set({ credit: event.target.value }, gestureTag('credit'))} onBlur={endGesture} className={cx(FIELD, 'h-9')} />}
         <button type="button" disabled={!clip.credit || shownCredit} className={cx(SECONDARY, 'h-9 w-full')} onClick={showCredit}><Type size={15} aria-hidden="true" />{t(shownCredit ? 'kanvas.panel.creditShown' : 'kanvas.panel.showCredit')}</button>
       </Section>
     </>
