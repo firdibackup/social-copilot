@@ -10,7 +10,7 @@ import type { RenderFile } from '../../render'
 import { prepareShades } from '../draw'
 import { STILL_SIDE, stillNeeds } from '../measure'
 import { scratchPool, type DrawSources, type Picture } from '../sources'
-import { activeClips, clipSpans, isVisible, projectDurationMs, videoNeeds, type VideoNeed } from '../time'
+import { activeClips, clipMedia, clipSpans, isVisible, projectDurationMs, videoNeeds, type VideoNeed } from '../time'
 import { ffmpegPath, input, MediaError, probe, type Probe, type RunOptions, matrixOf, queueArgs, toolEnv } from './media'
 
 export const serverScratchPool = () =>
@@ -106,6 +106,8 @@ function boxes(doc: VideoDoc, W: number, H: number): Map<string, Box> {
   const map = new Map<string, Box>()
   for (const { clip } of clipSpans(doc)) {
     map.set(clip.id, { width: W, height: H, grow: Math.max(1, clip.zoom) * (clip.motion === 'none' ? 1 : 1.15), cover: clip.fit === 'cover' })
+    // The film behind a frame fills the whole canvas and stands still.
+    for (const { id } of clipMedia(clip).slice(1)) map.set(id, { width: W, height: H, grow: 1, cover: true })
   }
   for (const item of doc.overlays) {
     const grow = Math.max(item.transform.scale, ...item.keyframes.map((frame) => frame.scale ?? 1), 1)
@@ -131,7 +133,9 @@ export async function serverSources(doc: VideoDoc, files: Readonly<Record<string
   // Only the pictures on screen are held: one takes 4 bytes a pixel, so a video of sixty photos would need 500 MB.
   const images = new Map<string, { image: CanvasImageSource | null; width: number; height: number }>()
   const probes = new Map<string, Probe>()
-  for (const { media } of [...doc.clips, ...doc.overlays]) {
+  /** Everything that plays over a stretch of time, each under its own id. */
+  const items = [...doc.clips.flatMap(clipMedia), ...doc.overlays]
+  for (const { media } of items) {
     if (media.kind === 'color' || !files[media.assetId]) continue
     const { path } = files[media.assetId]
     if (media.kind === 'image' && !images.has(media.assetId)) {
@@ -160,12 +164,12 @@ export async function serverSources(doc: VideoDoc, files: Readonly<Record<string
   const lastEnd = projectDurationMs(doc)
   const itemEnd = new Map<string, number>([
     // The last clip stays up while a text or voice runs past it.
-    ...spans.map((span, i, all): [string, number] => [span.clip.id, i === all.length - 1 ? lastEnd : span.endMs]),
+    ...spans.flatMap((span, i, all) => clipMedia(span.clip).map(({ id }): [string, number] => [id, i === all.length - 1 ? lastEnd : span.endMs])),
     ...doc.overlays.map((item): [string, number] => [item.id, item.startMs + item.durationMs]),
   ])
 
   function open(need: VideoNeed): FrameReader {
-    const item = [...doc.clips, ...doc.overlays].find((entry) => entry.id === need.itemId)!
+    const item = items.find((entry) => entry.id === need.itemId)!
     const media = item.media as Extract<typeof item.media, { kind: 'video' }>
     const info = probes.get(need.assetId)!
     const area = areas.get(need.itemId)!

@@ -135,9 +135,13 @@ function timed(row: Fields, path: string) {
 
 function frame(value: unknown, path: string): NonNullable<Clip['frame']> {
   const row = fields(value, path)
+  const film = row.film == null ? null : media(row.film, `${path}.film`)
+  if (film && film.kind !== 'video') throw new InvalidVideoDoc(`${path}.film.kind`)
   return {
     color: color(row.color, `${path}.color`), to: color(row.to, `${path}.to`), accent: color(row.accent, `${path}.accent`),
     aspect: number(row.aspect, 0.4, 2.5, `${path}.aspect`), top: number(row.top, 0, 0.6, `${path}.top`),
+    ...(row.plain === true && { plain: true as const }),
+    ...(film && { film }),
   }
 }
 
@@ -165,7 +169,8 @@ function clip(value: unknown, path: string): Clip {
       durationMs: ms(transition.durationMs, 0, 3000, `${path}.transition.durationMs`),
       ...(transition.noSliver === true && { noSliver: true as const }),
     },
-    credit: text(row.credit, 300, `${path}.credit`),
+    // Two makers, a line each, on a frame with film behind it.
+    credit: text(row.credit, 601, `${path}.credit`),
     sourceUrl: webAddress(row.sourceUrl, `${path}.sourceUrl`),
     ...(row.line ? { line: text(row.line, 400, `${path}.line`) } : {}),
   }

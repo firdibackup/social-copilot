@@ -1,15 +1,15 @@
 /**
- * Designed cards for the scenes of a reel that have no fitting picture. A card is made of the layers every project
- * has (a colour clip, shapes, texts), so the owner edits it like anything else. Pure: no canvas, no network.
+ * Designed cards for the scenes of a reel that have no fitting picture. A card is a ground and texts, so the owner edits
+ * it like anything else. The ground is a film of the reel behind a dark veil, or a quiet gradient of the brand's colour
+ * when there is none: no bars, discs or other shapes (owner's rule, 29 Dec 2026). Pure: no canvas, no network.
  *
- * Everything is laid out for 9:16 in shares of the width (`u`), between the credit and the subtitles. The shapes run
- * on below, where Instagram puts its buttons. Every layer is marked `card`: in the other shapes of video
- * `engine/layout.ts` draws them together, so the design is never taken apart.
+ * Everything is laid out for 9:16 in shares of the width (`u`), between the credit and the subtitles. Every text is
+ * marked `card`: in the other shapes of video `engine/layout.ts` draws them together, so the design is never taken apart.
  */
 import { googleFontOf } from '../google-fonts'
 import { contrastRatio } from '../template-brand'
-import { newOverlay, newText, TEXT_STYLE } from './defaults'
-import type { Anim, CaptionWord, Keyframe, Media, Overlay, TextItem, TextStyle } from './doc'
+import { newText, PLAIN_LOOK, TEXT_STYLE } from './defaults'
+import type { Anim, CaptionWord, Keyframe, Look, Media, TextItem, TextStyle } from './doc'
 import { contentWords } from './engine/captions'
 
 export type ReelCard =
@@ -25,14 +25,23 @@ export interface CardLook {
   colors: string[]
   font?: string
   locale: 'id' | 'en'
-  /** For news of a death or a disaster: muted, and almost still. */
+  /** For news of a death or a disaster: muted, almost still, and never with a film behind it. */
   calm: boolean
   /** Any whole number. Two cards after each other with following numbers never look the same. */
   variant: number
+  /** A film that plays behind the words, darkened. */
+  film?: Film
 }
 
 type Color = Extract<Media, { kind: 'color' }>
-export interface CardLayers { media: Color; texts: TextItem[]; overlays: Overlay[] }
+type Film = Extract<Media, { kind: 'video' }>
+/** `look`: how the film is darkened; absent on a plain ground. */
+export interface CardLayers { media: Color | Film; look?: Look; texts: TextItem[] }
+
+/** The darkest a clip can be set: film shows at 40%. */
+export const BACKDROP_BRIGHTNESS = -100
+/** So even a white wall behind a card is no lighter than this. */
+const OVER_FILM = '#666666'
 
 // ---------------------------------------------------------------- colours
 
@@ -72,20 +81,18 @@ function hex([lightness, chroma, hue]: Lch): string {
 
 /** A little over the 4.5 that small text asks for, as a gradient's middle can be darker than both its ends. */
 const CONTRAST = 4.8
-const reads = (color: string, on: readonly string[]) => on.every((ground) => contrastRatio(color, ground) >= CONTRAST)
+/** Large bold letters read at this contrast; over film the brand's colour keeps more of itself for it. */
+const LARGE_CONTRAST = 3.2
+const reads = (color: string, on: readonly string[], least = CONTRAST) => on.every((ground) => contrastRatio(color, ground) >= least)
 
 interface Palette {
   ground: Color
-  /** Quiet shapes, each further from the ground. Every text can be read on them and on the ground. */
-  tones: [string, string, string]
   ink: string
   muted: string
-  /** Bright, for shapes and boxes; `onAccent` is read on it. */
+  /** For a box behind words; `onAccent` is read on it. */
   accent: string
-  /** Where a shape in the accent runs to. */
-  glow: string
   onAccent: string
-  /** The accent where it is text on the ground. */
+  /** The accent where it is text on the ground, in large letters. */
   accentInk: string
 }
 
@@ -93,7 +100,7 @@ const DEFAULT_COLORS = ['#2340f0', '#ffd23f']
 /** Below this a colour is a grey. */
 const GREY = 0.035
 
-function palette(look: CardLook, bold: boolean): Palette {
+function palette(look: CardLook, bold: boolean, overFilm = false): Palette {
   const given = look.colors.map((color) => color.trim().toLowerCase()).filter((color) => /^#[0-9a-f]{6}$/.test(color))
   const brand = (given.length ? given : DEFAULT_COLORS).map(toLch)
   const main = brand.find(([, c]) => c > GREY)
@@ -106,18 +113,18 @@ function palette(look: CardLook, bold: boolean): Palette {
   const dark = base < 0.63
   const l = bold && !look.calm ? (dark ? Math.min(base, 0.5) : Math.max(base, 0.67)) : base
   const c = look.calm ? Math.min(chroma, 0.018) : bold ? chroma : Math.min(chroma, 0.085)
-  // Away from the ink where there is room, so that shapes never cost a text its contrast.
+  // Away from the ink where there is room, so that the gradient never costs a text its contrast.
   const step = bold && !look.calm ? (dark ? -0.055 : l > 0.88 ? -0.035 : 0.04) : 0.05
   const tone = (n: number) => hex([l + step * n, c * (bold ? 1 - 0.1 * n : 1 + 0.25 * n), hue])
 
   const inkOn = (grounds: string[]) => [hex([0.985, 0.006, hue]), hex([0.17, Math.min(chroma, 0.04), hue]), '#ffffff', '#000000'].find((color) => reads(color, grounds))
-  const surfaces = [0, 0.5, 1, 2, 3].map(tone)
-  const ink = inkOn(surfaces) ?? (dark ? '#ffffff' : '#000000')
+  const surfaces = overFilm ? ['#000000', OVER_FILM] : [0, 0.5, 1].map(tone)
+  const ink = overFilm ? '#ffffff' : inkOn(surfaces) ?? (dark ? '#ffffff' : '#000000')
   const towards = dark ? 0.02 : -0.02
-  const readable = ([from, chromaOf, hueOf]: Lch): string => {
+  const readable = ([from, chromaOf, hueOf]: Lch, least = CONTRAST): string => {
     for (let at = from; at > 0.1 && at < 0.99; at += towards) {
       const color = hex([at, chromaOf, hueOf])
-      if (reads(color, surfaces)) return color
+      if (reads(color, surfaces, least)) return color
     }
     return ink
   }
@@ -131,13 +138,11 @@ function palette(look: CardLook, bold: boolean): Palette {
   const accentHex = hex(seen)
   return {
     ground: { kind: 'color', color: tone(0), to: tone(look.calm ? 0.5 : 1) },
-    tones: [tone(1), tone(2), tone(3)],
     ink,
-    muted: readable([dark ? 0.74 : 0.42, Math.min(chroma, look.calm ? 0.02 : 0.05), hue]),
+    muted: readable([dark ? (overFilm ? 0.9 : 0.74) : 0.42, Math.min(chroma, look.calm ? 0.02 : 0.05), hue]),
     accent: accentHex,
-    glow: hex([seen[0] - 0.09, seen[1] * 1.1, seen[2] - 0.3]),
     onAccent: ['#ffffff', '#101014'].sort((a, b) => contrastRatio(b, accentHex) - contrastRatio(a, accentHex))[0],
-    accentInk: readable(seen),
+    accentInk: readable(seen, overFilm ? LARGE_CONTRAST : CONTRAST),
   }
 }
 
@@ -217,25 +222,27 @@ const WIDTH = 0.84
 /** Between the credit and the subtitles. */
 const TOP = 0.32
 const BOTTOM = 0.945
-const ROOM = BOTTOM - TOP
-
-interface Move { x?: number; y?: number; scale?: number; rotation?: number }
-interface Shape { x: number; y: number; width: number; height: number; color: string; flat?: true; radius?: number; rotation?: number; from?: Move; drift: Move; delay?: number }
+const TOP_UNDER_LABEL = 0.375
 
 interface Stage {
   look: CardLook
   type: Face
   colors: Palette
+  /** Where the card starts and how much height it has, in shares of the width. */
+  top: number
+  room: number
   /**
    * `top` and `x` in shares of the width. `beat` orders what comes in: the lowest is there as the scene starts, every
    * other one comes as the voice says `cue` (by default its own words).
    */
-  write(block: Block, at: { top: number; x?: number; align?: TextStyle['align']; color?: string; beat?: number; cue?: string; enter?: Anim; rotation?: number; box?: string }): void
-  draw(shape: Shape): void
+  write(block: Block, at: { top: number; x?: number; align?: TextStyle['align']; color?: string; beat?: number; cue?: string; enter?: Anim; box?: string }): void
 }
 
-/** The scene a card is for, and what the voice says in it (times as in the video). `overMs`: how long the next one takes to come in. */
-export interface CardSpan { startMs: number; durationMs: number; overMs?: number; words?: readonly CaptionWord[] }
+/**
+ * The scene a card is for, and what the voice says in it (times as in the video). `overMs`: how long the next one takes
+ * to come in. `labelAbove`: a second line stands under the credit, so the card starts lower.
+ */
+export interface CardSpan { startMs: number; durationMs: number; overMs?: number; words?: readonly CaptionWord[]; labelAbove?: boolean }
 
 /** Nothing on a card stands longer than this without something coming in or moving on its own (owner's rule). */
 const STILL_MOST_MS = 3500
@@ -251,7 +258,6 @@ function heardAt(text: string, { startMs, words = [] }: CardSpan): number | null
 }
 
 interface Writing { block: Block; beat: number; cue: string; enter: Anim; item: Omit<TextItem, 'id' | 'startMs' | 'durationMs' | 'enter'>; at: number }
-interface Drawing { shape: Shape; color: string; to?: string }
 
 /** When each text comes in: in the order of their beats, on their words where the voice says them. */
 function timed(writings: Writing[], span: CardSpan) {
@@ -282,20 +288,18 @@ function againAt(entries: readonly number[], span: CardSpan): number[] {
 }
 
 function stage(span: CardSpan, look: CardLook, bold: boolean): Stage & { finish(): CardLayers } {
-  const colors = palette(look, bold)
+  const film = look.calm ? undefined : look.film
+  const colors = palette(look, bold && !film, !!film)
   const { startMs, durationMs, overMs = 0 } = span
   const total = durationMs + overMs
   // The first card of a video is its cover: whole from the very first frame.
   const opening = startMs === 0
   const writings: Writing[] = []
-  const drawings: Drawing[] = []
+  const top = span.labelAbove ? TOP_UNDER_LABEL : TOP
 
-  /**
-   * The words go as the next scene starts to show, so its title never lies over them. The ornaments stay
-   * longer: they are low in the frame, and without them the change would pass over an empty screen.
-   */
-  const leaving = (from: number, until = 0.15): Keyframe[] => (overMs
-    ? [{ atMs: durationMs - 200 - from, ease: 'linear', opacity: 1 }, { atMs: Math.round(durationMs + overMs * until) - from, ease: 'linear', opacity: 0 }]
+  /** The words go as the next scene starts to show, so its title never lies over them. */
+  const leaving = (from: number): Keyframe[] => (overMs
+    ? [{ atMs: durationMs - 200 - from, ease: 'linear', opacity: 1 }, { atMs: Math.round(durationMs + overMs * 0.15) - from, ease: 'linear', opacity: 0 }]
     : [])
 
   function texts(again: readonly number[]): TextItem[] {
@@ -316,50 +320,9 @@ function stage(span: CardSpan, look: CardLook, bold: boolean): Stage & { finish(
     })
   }
 
-  function overlays(again: readonly number[]): Overlay[] {
-    return drawings.map(({ shape: { x, y, width, height, radius = 0, rotation = 0, from = {}, drift, delay = 0 }, color, to }) => {
-      // A corner is at most half the width of the frame, so a larger disc is a scaled one.
-      const grown = Math.max(1, radius * 2)
-      const at = (move: Move) => ({
-        x: x + (move.x ?? 0), y: (y + (move.y ?? 0)) * DOWN, scale: grown * (move.scale ?? 1), rotation: rotation + (move.rotation ?? 0),
-      })
-      const calm = look.calm ? 0.35 : 1
-      const rest = at({})
-      const end = at({ x: (drift.x ?? 0) * calm, y: (drift.y ?? 0) * calm, scale: 1 + ((drift.scale ?? 1) - 1) * calm, rotation: (drift.rotation ?? 0) * calm })
-      const settled = look.calm || opening ? 0 : Math.round(Math.min(900 + delay, durationMs * 0.4))
-      // Each time something beats, the ornaments step on and the next time back. A panel behind the words stays put.
-      const ornament = Object.keys(drift).length ? 1 : 0
-      const step = { scale: grown * 0.07 * calm * ornament, rotation: drift.rotation && !look.calm ? 5 : 0, y: -0.025 * calm * ornament }
-      const place = (ms: number, stepped: number) => {
-        const t = clamp01((ms - settled) / Math.max(1, total - settled))
-        const on = (a: number, b: number) => a + (b - a) * t
-        return {
-          x: on(rest.x, end.x), y: on(rest.y, end.y) + step.y * stepped,
-          scale: on(rest.scale, end.scale) + step.scale * stepped, rotation: on(rest.rotation, end.rotation) + step.rotation * stepped,
-        }
-      }
-      let stepped = 0
-      const keyframes: Keyframe[] = settled
-        ? [{ atMs: 0, ease: 'out', ...at(from) }, { atMs: settled, ease: 'linear', ...rest }]
-        : [{ atMs: 0, ease: 'linear', ...rest }]
-      for (const beat of again.filter((ms) => ms > settled && ms + PULSE_MS < total)) {
-        keyframes.push({ atMs: beat, ease: 'out', ...place(beat, stepped) })
-        stepped = 1 - stepped
-        keyframes.push({ atMs: beat + PULSE_MS, ease: 'linear', ...place(beat + PULSE_MS, stepped) })
-      }
-      keyframes.push({ atMs: total, ease: 'linear', ...place(total, stepped) })
-      return newOverlay({ kind: 'color', color, ...(to && { to }) }, startMs, total, {
-        transform: { ...rest, opacity: 1 }, keyframes: [...keyframes, ...leaving(0, ornament ? 0.6 : 0.15)].sort((a, b) => a.atMs - b.atMs), card: true,
-        // Moving shapes come from outside the frame: half-seen they would be muddy.
-        enter: look.calm && !opening ? 'fade' : 'none', exit: 'none',
-        width: width / grown, height: (height / grown) * DOWN, radius: radius / grown,
-      })
-    })
-  }
-
   return {
-    look, colors, type: face(look.font),
-    write(block, { top, x = LEFT, align = 'left', color = colors.ink, beat = 0, cue = block.text, enter = 'slideUp', rotation = 0, box }) {
+    look, colors, type: face(look.font), top, room: BOTTOM - top,
+    write(block, { top, x = LEFT, align = 'left', color = colors.ink, beat = 0, cue = block.text, enter = 'slideUp', box }) {
       const { text, size, height, type, lineHeight } = block
       if (!text.trim()) return
       // Wider than the letters should need, so a font wider than expected does not break a word.
@@ -367,73 +330,25 @@ function stage(span: CardSpan, look: CardLook, bold: boolean): Stage & { finish(
       writings.push({
         block, beat, cue, at: 0, enter: look.calm ? 'fade' : enter,
         item: {
-          text, transform: { x: align === 'left' ? x + width / 2 + (box ? size * 0.35 : 0) : x, y: (top + height / 2) * DOWN, scale: 1, rotation, opacity: 1 },
+          text, transform: { x: align === 'left' ? x + width / 2 + (box ? size * 0.35 : 0) : x, y: (top + height / 2) * DOWN, scale: 1, rotation: 0, opacity: 1 },
           width, exit: 'none', keyframes: [], card: true,
           style: {
             ...TEXT_STYLE, font: type.font, weight: type.weight, size, align, color, lineHeight, letterSpacing: type.tracking,
-            shadow: false, stroke: null, box: box ? { color: box, opacity: 1, radius: 0.018 } : null,
+            // Film is never the same twice: a shadow keeps the letters off whatever passes behind.
+            shadow: !!film && !box, stroke: null, box: box ? { color: box, opacity: 1, radius: 0.018 } : null,
           },
         },
       })
     },
-    draw(shape) {
-      const loud = shape.color === colors.accent
-      drawings.push({ shape, color: loud && look.calm ? colors.tones[2] : shape.color, ...(loud && !shape.flat && !look.calm && { to: colors.glow }) })
-    },
     finish() {
       timed(writings, span)
       const again = againAt(writings.map((one) => one.at), span)
-      return { media: colors.ground, texts: texts(again), overlays: overlays(again) }
+      return {
+        ...(film ? { media: film, look: { ...PLAIN_LOOK, brightness: BACKDROP_BRIGHTNESS } } : { media: colors.ground }),
+        texts: texts(again),
+      }
     },
   }
-}
-
-const clamp01 = (value: number) => Math.min(1, Math.max(0, value))
-
-const disc = (x: number, y: number, size: number, color: string, more: Omit<Shape, 'x' | 'y' | 'width' | 'height' | 'color' | 'radius'>): Shape =>
-  ({ x, y, width: size, height: size, radius: size / 2, color, ...more })
-
-// ---------------------------------------------------------------- the shapes behind
-
-/** A sun of rings coming up out of the lower edge. */
-function sunrise({ draw, colors }: Stage, x: number) {
-  const { tones, accent } = colors
-  ;[1.75, 1.25, 0.78].forEach((size, n) => draw(disc(x, 1.75, size, [tones[0], tones[1], accent][n], {
-    from: { y: 1.05 - n * 0.2 }, delay: n * 160, drift: { y: -0.05 * (n + 1), scale: 1.1 },
-  })))
-}
-
-/** Slanted beams that slide past each other. */
-function beams({ draw, colors }: Stage) {
-  const { tones, accent } = colors
-  ;([[0.05, 1.42, 0.3, tones[0], 0.22], [0.5, 1.52, 0.24, tones[1], -0.26], [0.3, 1.78, 0.17, accent, 0.3]] as const).forEach(([x, y, height, color, by], n) => draw({
-    x, y, width: 2.4, height, color, rotation: -24, from: { x: by > 0 ? -2 : 2, y: by > 0 ? 0.89 : -0.89 }, delay: n * 130, drift: { x: by, y: -by * 0.445 },
-  }))
-}
-
-/** Chevrons that all point and move one way: down or up is read before any word. */
-function chevrons({ draw, colors }: Stage, direction: 'naik' | 'turun', x: number, size: number, trail: string[]) {
-  const way = direction === 'naik' ? -1 : 1
-  const arm = size * 0.62
-  const thick = size * 0.17
-  // The bright one leads, and stays between the subtitles and the lower edge. All come from below, never through the words.
-  const half = arm * 0.3536 + thick * 0.15
-  const lead = way > 0 ? 1.74 - half - 0.11 : 1.18 + half + 0.11
-  ;[colors.accent, ...trail].forEach((color, behind) => {
-    const y = lead - way * behind * size * 0.28
-    for (const side of [-1, 1]) draw({
-      x: x + side * (arm - thick) * 0.3536, y, width: arm, height: thick, radius: thick / 2, rotation: side * way * -45, color, flat: true,
-      from: { y: 1 }, delay: behind * 130, drift: { y: way * (0.11 - 0.03 * behind) },
-    })
-  })
-}
-
-/** Doorways within each other. */
-function arches({ draw, colors }: Stage) {
-  const { tones, accent } = colors
-  ;([[1.04, 1.02, tones[0]], [0.7, 1.22, tones[1]], [0.36, 1.42, accent]] as const).forEach(([width, top, color], n) => draw({
-    x: 0.3, y: top + 0.7, width, height: 1.4, radius: width / 2, color, from: { y: 0.85 }, delay: n * 150, drift: { x: 0.07 * n, y: -0.04 - 0.04 * n },
-  }))
 }
 
 // ---------------------------------------------------------------- the cards
@@ -444,34 +359,33 @@ type Of<K extends ReelCard['kind']> = Extract<ReelCard, { kind: K }>
 
 function angka(on: Stage, { value, label }: Of<'angka'>, second: boolean) {
   const small = fit(label, SMALL, { width: WIDTH, height: 0.24, size: 0.07, lineHeight: 1.2 })
-  const big = fit(value, on.type, { width: WIDTH, height: ROOM - small.height - 0.02, size: 0.5, lineHeight: 0.86 })
-  const spare = (ROOM - small.height - big.height - 0.02) / 2
+  const big = fit(value, on.type, { width: WIDTH, height: on.room - small.height - 0.02, size: 0.5, lineHeight: 0.86 })
+  const top = on.top + (on.room - small.height - big.height - 0.02) / 2
+  const color = on.colors.accentInk
   if (second) {
-    beams(on)
-    on.write(small, { top: TOP + spare })
-    on.write(big, { top: TOP + spare + small.height + 0.02, color: on.colors.accentInk, enter: 'slideRight', beat: 0.08 })
+    on.write(small, { top })
+    on.write(big, { top: top + small.height + 0.02, color, enter: 'slideRight', beat: 0.08 })
   } else {
-    sunrise(on, 0.74)
-    on.write(big, { top: TOP + spare, enter: 'pop' })
-    on.write(small, { top: TOP + spare + big.height + 0.02, beat: 0.15 })
+    on.write(big, { top, color, enter: 'pop' })
+    on.write(small, { top: top + big.height + 0.02, beat: 0.15 })
   }
 }
 
 function perbandingan(on: Stage, { rows }: Of<'perbandingan'>, second: boolean) {
+  if (!rows.length) return
   const was = FROM[on.look.locale]
-  const { colors } = on
+  const { colors, room } = on
   const arrow = (direction: 'naik' | 'turun', size: number): [Block, Anim] =>
     [{ text: ARROW[direction], size, height: heightOf(1, size, 1), type: { ...SMALL, weight: 800 }, lineHeight: 1 }, direction === 'naik' ? 'slideUp' : 'slideDown']
   if (rows.length === 1) {
     const [{ label, from, to, direction }] = rows
-    chevrons(on, direction, second ? 0.7 : 0.5, second ? 1 : 0.78, second ? [colors.tones[1]] : [colors.tones[1], colors.tones[0]])
     const [sign, enter] = arrow(direction, 0.26)
     const side = { width: WIDTH - 0.25, height: 0.16, lineHeight: 1.2 }
     const name = fit(label, SMALL, { ...side, size: 0.07 })
     const before = fit(`${was} ${from}`, SMALL, { ...side, size: 0.075 })
     const after = fit(to, on.type, { width: WIDTH, height: 0.27, size: 0.24, lineHeight: 0.95, boxed: second })
     const above = Math.max(sign.height, name.height + before.height)
-    const top = TOP + (ROOM - above - after.height - 0.03) / 2
+    const top = on.top + (room - above - after.height - 0.03) / 2
     const beside = top + (above - name.height - before.height) / 2
     on.write(name, { top: beside, x: second ? LEFT + 0.25 : LEFT })
     on.write(before, { top: beside + name.height, x: second ? LEFT + 0.25 : LEFT, color: colors.muted, beat: 0.1 })
@@ -488,15 +402,16 @@ function perbandingan(on: Stage, { rows }: Of<'perbandingan'>, second: boolean) 
   }
   const names = even(rows.map((row) => row.label), (text, size) => fit(text, SMALL, { ...type, height: second ? 0.14 : 0.1, size }), 0.056)
   const before = even(rows.map((row) => `${was} ${row.from}`), (text, size) => fit(text, SMALL, { ...type, height: second ? 0.12 : 0.08, size }), 0.056)
-  const after = even(rows.map((row) => row.to), (text, size) => fit(text, on.type, { width: wide, height: second ? 0.2 : ROOM / 2 - 0.012 - names[0].height - before[0].height, size, lineHeight: 0.95 }), 0.16)
+  const after = even(rows.map((row) => row.to), (text, size) => fit(text, on.type, { width: wide, height: second ? 0.2 : room / 2 - 0.012 - names[0].height - before[0].height, size, lineHeight: 0.95 }), 0.16)
   if (second) {
-    on.draw({ x: 0.75, y: 0.9, width: 0.5, height: 1.9, color: colors.tones[1], from: { y: 1.9 }, drift: {} })
-    rows.forEach((row, n) => {
+    const tallest = (blocks: Block[]) => Math.max(...blocks.map((block) => block.height))
+    const signs = rows.map((row) => arrow(row.direction, 0.2))
+    const heights = [tallest(names), signs[0][0].height, tallest(before), tallest(after)]
+    const start = on.top + (room - heights.reduce((sum, height) => sum + height)) / 2
+    const steps = heights.map((_, step) => heights.slice(0, step).reduce((sum, height) => sum + height, start))
+    rows.forEach((_, n) => {
       const x = 0.06 + n * 0.5
-      chevrons(on, row.direction, 0.25 + n * 0.5, 0.46, [colors.tones[n + 1]])
-      const [sign, enter] = arrow(row.direction, 0.2)
-      const tallest = (blocks: Block[]) => Math.max(...blocks.map((block) => block.height))
-      const steps = [TOP, TOP + tallest(names), TOP + tallest(names) + sign.height, TOP + tallest(names) + sign.height + tallest(before)]
+      const [sign, enter] = signs[n]
       on.write(names[n], { top: steps[0], x, beat: n * 0.45 })
       on.write(sign, { top: steps[1], x: x - 0.015, color: colors.accentInk, enter, beat: n * 0.45 + 0.1, cue: before[n].text })
       on.write(before[n], { top: steps[2], x, color: colors.muted, beat: n * 0.45 + 0.1 })
@@ -504,12 +419,10 @@ function perbandingan(on: Stage, { rows }: Of<'perbandingan'>, second: boolean) 
     })
     return
   }
-  const middle = TOP + ROOM / 2
-  on.draw({ x: 0.5, y: (middle + 1.9) / 2, width: 1.2, height: 1.9 - middle, color: colors.tones[1], from: { y: 0.9 }, drift: {} })
-  on.draw({ x: 0.5, y: 1.74, width: 2, height: 0.5, color: colors.accent, rotation: -14, from: { y: 0.7, rotation: 20 }, delay: 200, drift: { y: -0.08, rotation: 9 } })
+  const middle = on.top + room / 2
   rows.forEach((row, n) => {
     const tall = names[n].height + before[n].height + after[n].height
-    const top = (n ? middle + 0.012 : TOP) + (ROOM / 2 - 0.012 - tall) / 2
+    const top = (n ? middle + 0.012 : on.top) + (room / 2 - 0.012 - tall) / 2
     on.write(names[n], { top, beat: n * 0.45 })
     on.write(before[n], { top: top + names[n].height, color: colors.muted, beat: n * 0.45 + 0.1 })
     on.write(after[n], { top: top + names[n].height + before[n].height, beat: n * 0.45 + 0.2 })
@@ -519,51 +432,40 @@ function perbandingan(on: Stage, { rows }: Of<'perbandingan'>, second: boolean) 
 }
 
 function nama(on: Stage, { name, note }: Of<'nama'>, second: boolean) {
-  const { colors } = on
+  const { colors, room } = on
   const small = fit(note, SMALL, { width: second ? 0.7 : WIDTH, height: 0.2, size: 0.066, lineHeight: 1.2 })
-  if (second) {
-    on.draw(disc(0.5, 0.68, 1.5, colors.tones[0], { from: { scale: 0.05 }, drift: { scale: 1.12 } }))
-    on.draw(disc(0.5, 0.68, 1.06, colors.tones[1], { from: { scale: 0.05 }, delay: 120, drift: { scale: 1.08 } }))
-    on.draw(disc(0.16, 1.3, 0.2, colors.accent, { from: { x: -0.5 }, delay: 260, drift: { x: 0.34, y: 0.1 } }))
-    const big = fit(name, on.type, { width: 0.8, height: 0.4, size: 0.2, lineHeight: 0.98 })
-    const top = TOP + (ROOM - big.height - small.height - 0.04) / 2
-    on.write(big, { top, x: 0.5, align: 'center', enter: 'pop' })
-    on.write(small, { top: top + big.height + 0.04, x: 0.5, align: 'center', color: colors.muted, beat: 0.2 })
-  } else {
-    arches(on)
-    const big = fit(name, on.type, { width: WIDTH, height: ROOM - small.height - 0.03, size: 0.25, lineHeight: 0.95 })
-    on.write(big, { top: TOP })
-    on.write(small, { top: TOP + big.height + 0.02, color: colors.muted, beat: 0.2 })
-  }
+  const gap = second ? 0.04 : 0.02
+  const big = second
+    ? fit(name, on.type, { width: 0.8, height: 0.4, size: 0.2, lineHeight: 0.98 })
+    : fit(name, on.type, { width: WIDTH, height: room - small.height - 0.03, size: 0.25, lineHeight: 0.95 })
+  const top = on.top + (room - big.height - small.height - gap) / 2
+  const place = second ? { x: 0.5, align: 'center' as const } : {}
+  on.write(big, { top, ...place, ...(second ? { enter: 'pop' as const } : { color: colors.accentInk }) })
+  on.write(small, { top: top + big.height + gap, ...place, color: colors.muted, beat: 0.2 })
 }
 
 function daftar(on: Stage, { title, items }: Of<'daftar'>, second: boolean) {
   const { colors } = on
   const head = fit(title, on.type, { width: WIDTH, height: items.join('').length > 110 ? 0.15 : 0.22, size: 0.12, lineHeight: 1 })
-  const room = ROOM - head.height - 0.025
-  const gap = 0.014
-  const indent = second ? 0 : 0.1
+  const room = on.room - head.height - 0.025
+  const gap = 0.022
+  const indent = 0.1
   // One size for all of them: the largest at which they fit together.
   let size = 0.075
   let blocks: Block[]
+  let tall: number
   do {
     size *= 0.97
-    blocks = items.map((item) => fit(item, SMALL, { width: WIDTH - indent, height: size * 4, size, lineHeight: 1.2, boxed: second }))
-  } while (size > 0.03 && blocks.reduce((sum, block) => sum + block.height + gap, -gap) > room)
-  if (second) on.draw({ x: 0.7, y: 1.72, width: 1, height: 1, radius: 0.12, color: colors.tones[1], rotation: 12, from: { y: 1, rotation: 30 }, drift: { rotation: -14, y: -0.1 } })
-  if (second) on.draw({ x: 0.72, y: 1.8, width: 0.72, height: 0.72, radius: 0.1, color: colors.accent, rotation: 24, from: { y: 0.8, rotation: 40 }, delay: 150, drift: { rotation: 22, y: -0.06 } })
-  else ([[0.34, 1.26, 1.1, 0], [0.74, 1.45, 0.9, 1], [0.3, 1.64, 0.8, 2]] as const).forEach(([x, y, width, n]) => on.draw({
-    x, y, width, height: 0.16, radius: 0.08, color: [colors.tones[1], colors.tones[2], colors.accent][n], from: { x: n % 2 ? 1.2 : -1.2 }, delay: n * 130, drift: { x: n % 2 ? -0.25 : 0.25 },
-  }))
-  on.write(head, { top: TOP })
-  let top = TOP + head.height + 0.025
+    blocks = items.map((item) => fit(item, SMALL, { width: WIDTH - indent, height: size * 4, size, lineHeight: 1.2 }))
+    tall = blocks.reduce((sum, block) => sum + block.height + gap, -gap)
+  } while (size > 0.03 && tall > room)
+  let top = on.top + Math.max(0, on.room - head.height - 0.025 - Math.max(0, tall)) / 2
+  on.write(head, { top, ...(second && { color: colors.accentInk }) })
+  top += head.height + 0.025
   blocks.forEach((block, n) => {
     const beat = 0.15 + (0.85 * n) / items.length
-    if (second) on.write(block, { top, beat, color: n ? colors.ink : colors.onAccent, box: n ? colors.tones[2] : colors.accent, enter: 'slideLeft' })
-    else {
-      on.write({ ...block, text: String(n + 1), type: { ...SMALL, weight: 800 }, height: heightOf(1, size, 1.2) }, { top, color: colors.accentInk, beat, cue: block.text })
-      on.write(block, { top, x: LEFT + indent, beat })
-    }
+    on.write({ ...block, text: String(n + 1), type: { ...SMALL, weight: 800 }, height: heightOf(1, size, 1.2) }, { top, color: second ? colors.muted : colors.accentInk, beat, cue: block.text })
+    on.write(block, { top, x: LEFT + indent, beat, ...(second && { enter: 'slideLeft' as const }) })
     top += block.height + gap
   })
 }
@@ -591,13 +493,8 @@ function kalimat(on: Stage, { text, accent }: Of<'kalimat'>, second: boolean) {
   do {
     size *= 0.97
     blocks = parts.map((part, n) => fit(part, on.type, { width: WIDTH, height: 9, size, lineHeight: 1.04, boxed: !second && n === 1 }))
-  } while (size > 0.03 && tall() > ROOM || blocks.some((block) => block.size < size * 0.99))
-  if (second) on.draw(disc(0.5, 2.2, 1.8, colors.accent, { from: { y: 0.5 }, drift: { y: -0.16, scale: 1.06 } }))
-  else {
-    on.draw(disc(0.16, 1.5, 0.9, colors.tones[1], { from: { x: -0.65 }, drift: { x: 0.2 } }))
-    on.draw(disc(0.86, 1.58, 0.62, colors.accent, { from: { x: 0.8 }, delay: 120, drift: { x: -0.26 } }))
-  }
-  let top = TOP + (ROOM - tall()) / 2
+  } while (size > 0.03 && tall() > on.room || blocks.some((block) => block.size < size * 0.99))
+  let top = on.top + (on.room - tall()) / 2
   blocks.forEach((block, n) => {
     const marked = at >= 0 && n === 1
     const beat = n * 0.18

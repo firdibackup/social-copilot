@@ -111,7 +111,7 @@ export async function makeReel(context: JobContext, { trendId, language, voice, 
     const visuals = await findReelVisuals(context, story, script, spansOf(spoken), photos, assemble, (done, step) => report(step, 40 + done * 53), language, revise, tiktok)
     report('assembling', 95)
     const doc = parseVideoDoc(assemble(visuals))
-    const credits = [...new Set(doc.clips.filter((item) => item.credit && item.sourceUrl && item.sourceUrl !== story.url).map((item) => `${item.credit} ${item.sourceUrl}`))]
+    const credits = [...new Set(doc.clips.filter((item) => item.credit && item.sourceUrl && item.sourceUrl !== story.url).map((item) => `${item.credit.split('\n')[0]} ${item.sourceUrl}`))]
       .reduce((text, line) => (text.length + line.length < CREDITS_MAX ? `${text}\n${line}` : text), '')
     const caption = credits ? `${clip(script.caption, TEMPLATE_CAPTION_MAX - credits.length - 1)}\n${credits}` : script.caption
     if (tiktok) await updateVideoJob(job, { result: { film: Math.round(100 * filmShare(doc)) } })

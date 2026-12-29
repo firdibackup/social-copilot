@@ -121,6 +121,15 @@ describe('adding files', () => {
     expect(replaceFile(doc, 'a', file(), 'Ilustrasi AI').texts.map(({ text, startMs }) => [text, startMs])).toEqual([['Ilustrasi AI', 3000], ['Judul', 0]])
   })
 
+  it('keeps the credit of the film behind a frame when the photo in it is swapped', () => {
+    const framed = { ...newClip({ kind: 'image', assetId: id(1) }, 3000, { credit: 'Foto: Lama\nVideo: B / CC0', sourceUrl: 'https://x.test/a', frame: { color: '#101010', to: '#101010', accent: '#ffffff', aspect: 1.5, top: 0.3, plain: true, film: { kind: 'video', assetId: id(9), trimStartMs: 0, speed: 1, volume: 0 } } }), id: 'a' }
+    const doc = { ...emptyDoc(), clips: [framed], texts: [newText('Foto: Lama\nVideo: B / CC0', 0, 3000)] }
+    expect(creditLines(doc)).toEqual(['Foto: Lama https://x.test/a'])
+    const next = replaceFile(doc, 'a', file({ credit: 'Foto: Ani / CC BY 4.0' }), framed.credit)
+    expect(next.clips[0].credit).toBe('Foto: Ani / CC BY 4.0\nVideo: B / CC0')
+    expect(next.texts.map((item) => item.text)).toEqual(['Foto: Ani / CC BY 4.0\nVideo: B / CC0'])
+  })
+
   it('keeps saying that a stock photo is an illustration', () => {
     const doc = (...credits: string[]): VideoDoc => ({ ...emptyDoc(), clips: credits.map((credit) => newClip({ kind: 'color', color: '#111111' }, 3000, { credit })) })
     const stock = file({ origin: 'pexels', credit: 'Foto: Ani / Pexels License' })
@@ -254,6 +263,8 @@ it('writes a long maker\'s name short on the picture and gives two pictures at o
   expect(shortCredit('Foto: 彭嘉傑 & Google / CC BY 2.5')).toBe('Foto: 彭嘉傑 & Google / CC BY 2.5')
   expect(shortCredit('Foto: Jakub Hałun / CC BY 4.0')).toBe('Foto: Jakub Hałun / CC BY 4.0')
   expect([shortCredit('Ilustrasi AI'), shortCredit('Foto: detikFood')]).toEqual(['Ilustrasi AI', 'Foto: detikFood'])
+  // A frame with film behind it: each maker on their own line.
+  expect(shortCredit('Foto: detikcom\nIlustrasi. Video: Yayasan Dokumentasi Kota Bandung / CC0')).toBe('Foto: detikcom\nIlustrasi. Video: Yayasan Dokumentasi… / CC0')
   const long = 'Foto: GT#4 - thank you / CC BY 2.0'
   const clip = insertClip(emptyDoc(), file({ credit: long }), 0)!.doc
   expect([clip.clips[0].credit, clip.texts[0].text]).toEqual([long, 'Foto: GT#4 / CC BY 2.0'])

@@ -12,7 +12,15 @@ const SHARE = 0.5
 export async function reelFrames(doc: VideoDoc, files: ReadonlyMap<string, string>, moments: readonly number[]): Promise<Buffer[]> {
   const full = VIDEO_SIZES[doc.ratio]
   const size = { width: full.width * SHARE, height: full.height * SHARE }
-  const stills: VideoDoc = { ...doc, clips: doc.clips.map((clip) => (clip.media.kind === 'video' ? { ...clip, media: { kind: 'image', assetId: clip.media.assetId } } : clip)) }
+  // The film behind a frame is dim scenery, not what is judged.
+  const stills: VideoDoc = {
+    ...doc,
+    clips: doc.clips.map((clip) => ({
+      ...clip,
+      ...(clip.media.kind === 'video' && { media: { kind: 'image', assetId: clip.media.assetId } }),
+      ...(clip.frame?.film && { frame: { ...clip.frame, film: undefined } }),
+    })),
+  }
   await loadDocFonts(stills)
   const stage = await serverSources(stills, Object.fromEntries([...files].map(([id, path]) => [id, { path, kind: 'image' as const, hasAudio: false }])), size)
   try {

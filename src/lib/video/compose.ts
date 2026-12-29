@@ -79,14 +79,17 @@ export function insertOverlay(doc: VideoDoc, file: VideoMedia, atMs: number): Ad
  * the old one (`shown`) leaves this stretch, also when it ran on over the other half of a cut clip, and the new one takes it.
  */
 export function replaceFile(doc: VideoDoc, id: string, file: VideoMedia, shown: string): VideoDoc {
+  // Under the picture's maker stands that of the film behind its frame, which stays.
+  const clip = doc.clips.find((one) => one.id === id)
+  const credit = clip?.frame?.film ? [file.credit, ...clip.credit.split('\n').slice(1)].filter(Boolean).join('\n') : file.credit
   const put = <T extends { id: string }>(item: T): T => item.id !== id ? item : {
-    ...item, media: mediaOf(file, 0), ...('credit' in item && { credit: file.credit, sourceUrl: file.sourceUrl }),
+    ...item, media: mediaOf(file, 0), ...('credit' in item && { credit, sourceUrl: file.sourceUrl }),
   }
   const next = { ...doc, clips: doc.clips.map(put), overlays: doc.overlays.map(put) }
   const spans = clipSpans(doc)
   const index = doc.clips.findIndex((clip) => clip.id === id)
   const overlay = doc.overlays.find((item) => item.id === id)
-  if (shown === file.credit || (index < 0 && !overlay)) return next
+  if (shown === credit || (index < 0 && !overlay)) return next
   const picture = overlay ? { startMs: overlay.startMs, endMs: overlay.startMs + overlay.durationMs } : pictureSpan(spans, index)
   // Also a credit that began with the clip, halfway through the transition into it.
   const from = overlay ? picture.startMs : spans[index].startMs
@@ -97,7 +100,7 @@ export function replaceFile(doc: VideoDoc, id: string, file: VideoMedia, shown: 
     // A sliver left over from the edge of a transition isn't a credit for anything.
     return [{ ...item, durationMs: from - item.startMs }, { ...item, id: newId(), startMs: to, durationMs: end - to }].filter((part) => part.durationMs > VIDEO_SLIVER_MS)
   })
-  return { ...next, texts: withCredit(doc, texts, file.credit, picture.startMs, to - picture.startMs) }
+  return { ...next, texts: withCredit(doc, texts, credit, picture.startMs, to - picture.startMs) }
 }
 
 const LABELLED = /^(?:Ilustrasi|Illustration)(?:, [^.]*)?\.(?= )/
@@ -248,6 +251,6 @@ export function rewriteLine(doc: VideoDoc, words: readonly CaptionWord[], writte
   return withWords(doc, [...doc.captions.words.filter((word) => !old.has(word)), ...retimeWords(words, written)])
 }
 
-/** The credit lines a caption needs for the files in the video. */
+/** The credit lines a caption needs for the files in the video. A film behind a frame is listed by its own clip. */
 export const creditLines = (doc: VideoDoc): string[] =>
-  [...new Set(doc.clips.filter((clip) => clip.credit).map((clip) => [clip.credit, clip.sourceUrl].filter(Boolean).join(' ')))]
+  [...new Set(doc.clips.filter((clip) => clip.credit).map((clip) => [clip.credit.split('\n')[0], clip.sourceUrl].filter(Boolean).join(' ')))]

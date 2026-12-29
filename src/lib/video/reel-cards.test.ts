@@ -2,17 +2,27 @@ import { createCanvas } from '@napi-rs/canvas'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { contrastRatio } from '../template-brand'
 import { CAPTIONS, emptyDoc, newClip } from './defaults'
-import type { Overlay, TextItem, VideoDoc } from './doc'
+import type { Media, TextItem, VideoDoc } from './doc'
 import { captionBox, textBox, type Box } from './engine/boxes'
 import { drawFrame } from './engine/draw'
+import type { DrawSources } from './engine/sources'
 import { outOfFrame, placeTexts } from './engine/layout'
 import { loadDocFonts } from './engine/node/fonts'
-import { reelCard, type CardLook, type ReelCard } from './reel-cards'
+import { BACKDROP_BRIGHTNESS, reelCard, type CardLook, type ReelCard } from './reel-cards'
 import { DOC_LIMITS, parseVideoDoc } from './validate'
 
 const [W, H] = [1080, 1920]
 const fonts = { fontFamily: (name: string) => name }
-const nothing = { picture: () => null, ...fonts }
+const nothing: DrawSources = { picture: () => null, ...fonts }
+/** The lightest film there can be: a white wall. */
+const wall = () => {
+  const canvas = createCanvas(W / 4, H / 4)
+  const ctx = canvas.getContext('2d')
+  ctx.fillStyle = '#ffffff'
+  ctx.fillRect(0, 0, W / 4, H / 4)
+  return { ...fonts, picture: () => ({ source: canvas as unknown as CanvasImageSource, width: W / 4, height: H / 4 }) }
+}
+const FILM: Extract<Media, { kind: 'video' }> = { kind: 'video', assetId: '00000000-0000-4000-8000-000000000001', trimStartMs: 0, speed: 1, volume: 0 }
 const context = (scale = 1) => createCanvas(W * scale, H * scale).getContext('2d') as unknown as CanvasRenderingContext2D
 
 const CARDS: [string, ReelCard][] = [
@@ -39,24 +49,24 @@ const DURATION = 6000
 const look = (over: Partial<CardLook> = {}): CardLook => ({ colors: [], locale: 'id', calm: false, variant: 0, ...over })
 /** The card as the only scene of a reel, with two lines of subtitles all the way. */
 function project(card: ReelCard, over: Partial<CardLook> = {}, durationMs = DURATION): VideoDoc {
-  const { media, texts, overlays } = reelCard(card, { startMs: 0, durationMs }, look(over))
+  const { media, look: dim, texts } = reelCard(card, { startMs: 0, durationMs }, look(over))
   const words = 'tarifnya sekarang berubah untuk'.split(' ').map((text, n) => ({ text, startMs: (n * durationMs) / 4, endMs: ((n + 1) * durationMs) / 4 }))
-  return { ...emptyDoc('9:16'), clips: [newClip(media, durationMs)], texts, overlays, captions: { ...CAPTIONS, on: true, words } }
+  return { ...emptyDoc('9:16'), clips: [newClip(media, durationMs, dim ? { look: dim } : {})], texts, captions: { ...CAPTIONS, on: true, words } }
 }
 const bare = (doc: VideoDoc): VideoDoc => ({ ...doc, captions: { ...doc.captions, on: false } })
-const pixels = (doc: VideoDoc, ms: number, scale = 0.25) => {
+const pixels = (doc: VideoDoc, ms: number, sources = nothing, scale = 0.25) => {
   const ctx = context(scale)
-  drawFrame(ctx, doc, ms, nothing)
+  drawFrame(ctx, doc, ms, sources)
   return ctx.getImageData(0, 0, W * scale, H * scale).data
 }
 const hexAt = (data: Uint8ClampedArray, at: number) => `#${[...data.slice(at, at + 3)].map((v) => v.toString(16).padStart(2, '0')).join('')}`
 const middle = (box: Box) => ({ left: box.cx - box.width / 2, right: box.cx + box.width / 2, top: box.cy - box.height / 2, bottom: box.cy + box.height / 2 })
 
 /** The lowest contrast of any text with what is really painted behind it. */
-function lowestContrast(doc: VideoDoc, ms: number): number {
-  const behind = pixels({ ...bare(doc), texts: [] }, ms)
+function lowestContrast(doc: VideoDoc, ms: number, sources = nothing, texts = doc.texts): number {
+  const behind = pixels({ ...bare(doc), texts: [] }, ms, sources)
   let lowest = 21
-  for (const item of doc.texts) {
+  for (const item of texts) {
     if (item.style.box) { lowest = Math.min(lowest, contrastRatio(item.style.color, item.style.box.color)); continue }
     const box = middle(textBox(context(0.01), item, ms, fonts, W, H))
     for (let y = Math.ceil(box.top / 4); y < box.bottom / 4; y += 3) {
@@ -105,19 +115,39 @@ describe.each(CARDS)('kartu %s', (_name, card) => {
     }
   })
 
-  it('moves all the way through six seconds', () => {
-    for (const variant of [0, 1]) {
-      const doc = bare(project(card, { variant }))
-      const frames = [500, 1500, 2500, 3500, 4500, 5500].map((ms) => Buffer.from(pixels({ ...doc, texts: [] }, ms)))
-      frames.slice(1).forEach((frame, n) => expect(frame.equals(frames[n])).toBe(false))
-    }
-  })
-
   it('is not the same picture in the next variation', () => {
     const drawn = TURNS.map((variant) => Buffer.from(pixels(bare(project(card, { variant })), 4000)).toString('base64'))
     expect(new Set(drawn).size).toBe(4)
-    const places = [0, 1].map((variant) => reelCard(card, { startMs: 0, durationMs: DURATION }, look({ variant })).overlays.map((item) => item.transform))
-    expect(places[0]).not.toEqual(places[1])
+  })
+
+  it('is a ground and words, with no shape of its own', () => {
+    for (const variant of TURNS) expect(Object.keys(reelCard(card, { startMs: 0, durationMs: DURATION }, look({ variant }))).sort()).toEqual(['media', 'texts'])
+  })
+})
+
+describe('a card over film', () => {
+  it.each(CARDS)('%s: plays it darkened, and stays readable over the lightest there is', (_name, card) => {
+    for (const variant of TURNS) {
+      const doc = project(card, { variant, film: FILM, colors: ['#0000ff'] })
+      expect(doc.clips[0]).toMatchObject({ media: FILM, look: { brightness: BACKDROP_BRIGHTNESS } })
+      expect(doc.texts.every((item) => item.style.shadow !== !!item.style.box)).toBe(true)
+      expect(() => parseVideoDoc(JSON.parse(JSON.stringify(doc)))).not.toThrow()
+      // Large brand-coloured letters read at 3; everything white or in a box as small letters must.
+      expect(lowestContrast(doc, 4000, wall())).toBeGreaterThanOrEqual(3)
+      expect(lowestContrast(doc, 4000, wall(), doc.texts.filter((item) => item.style.color === '#ffffff'))).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+
+  it('darkens a white wall to a grey white letters stand out on', () => {
+    const behind = pixels({ ...bare(project(CARDS[0][1], { film: FILM })), texts: [] }, 4000, wall())
+    expect(contrastRatio('#ffffff', hexAt(behind, 0))).toBeGreaterThanOrEqual(5.5)
+  })
+
+  it('starts lower when a second line stands under the credit', () => {
+    for (const [, card] of CARDS) {
+      const { texts } = reelCard(card, { startMs: 0, durationMs: DURATION, labelAbove: true }, look({ film: FILM }))
+      for (const item of texts) expect(middle(textBox(context(0.01), item, 4000, fonts, W, H)).top, item.text).toBeGreaterThan(H * 0.2)
+    }
   })
 })
 
@@ -138,26 +168,20 @@ describe('the colours', () => {
 
   it('are the brand\'s', () => {
     const [plain, bold] = [0, 1].map((variant) => reelCard(CARDS[0][1], { startMs: 0, durationMs: DURATION }, look({ colors: ['#0B6E4F', '#F2B705'], variant })))
-    expect(bold.media.color).toBe('#0b6e4f')
-    expect(plain.overlays.some((item) => item.media.kind === 'color' && item.media.color === '#f2b705')).toBe(true)
+    expect(bold.media).toMatchObject({ kind: 'color', color: '#0b6e4f' })
+    expect(plain.texts.some((item) => item.style.color === '#f2b705')).toBe(true)
   })
 })
 
 describe('a calm card', () => {
-  const spread = (item: Overlay, key: 'x' | 'y' | 'rotation') => {
-    const values = item.keyframes.map((frame) => frame[key] ?? 0)
-    return Math.max(...values) - Math.min(...values)
-  }
-  it.each(CARDS)('only fades, hardly moves and has no loud colour: %s', (_name, card) => {
-    const { media, texts, overlays } = reelCard(card, { startMs: 0, durationMs: DURATION }, look({ calm: true, variant: 1, colors: ['#ff0000', '#ffd400'] }))
+  it.each(CARDS)('only fades, has no loud colour and no film behind it: %s', (_name, card) => {
+    const { media, look: dim, texts } = reelCard(card, { startMs: 0, durationMs: DURATION }, look({ calm: true, variant: 1, film: FILM, colors: ['#ff0000', '#ffd400'] }))
     // Nothing flies in. What opens the video is there at once, and the card stays until the next scene covers it.
-    for (const item of [...texts, ...overlays] as (TextItem | Overlay)[]) expect([['fade', 'none'], ['none', 'none']]).toContainEqual([item.enter, item.exit])
-    for (const item of overlays) {
-      expect(spread(item, 'x')).toBeLessThan(0.13)
-      expect(spread(item, 'y')).toBeLessThan(0.05)
-      expect(spread(item, 'rotation')).toBeLessThan(9)
-    }
-    for (const { color } of [media, ...overlays.map((item) => item.media as { color: string })]) {
+    for (const item of texts) expect([['fade', 'none'], ['none', 'none']]).toContainEqual([item.enter, item.exit])
+    expect(dim).toBeUndefined()
+    expect(media.kind).toBe('color')
+    if (media.kind !== 'color') return
+    for (const color of [media.color, media.to!]) {
       const parts = [1, 3, 5].map((at) => parseInt(color.slice(at, at + 2), 16))
       expect(Math.max(...parts) - Math.min(...parts), color).toBeLessThan(30)
       expect(Math.max(...parts), color).toBeLessThan(110)
@@ -168,12 +192,12 @@ describe('a calm card', () => {
 describe('reelCard', () => {
   it.each([700, 1500, 3000, 9000])('stays inside a scene of %i ms that starts later', (durationMs) => {
     for (const [, card] of CARDS) for (const variant of TURNS) {
-      const { texts, overlays } = reelCard(card, { startMs: 12_345, durationMs }, look({ variant }))
-      for (const item of [...texts, ...overlays]) {
+      const { texts } = reelCard(card, { startMs: 12_345, durationMs }, look({ variant }))
+      for (const item of texts) {
         expect(item.startMs).toBeGreaterThanOrEqual(12_345)
         expect(item.startMs + item.durationMs).toBe(12_345 + durationMs)
         expect(item.durationMs).toBeGreaterThanOrEqual(durationMs / 2)
-        const times = 'keyframes' in item ? item.keyframes.map((frame) => frame.atMs) : []
+        const times = item.keyframes.map((frame) => frame.atMs)
         expect(times).toEqual([...times].sort((a, b) => a - b))
       }
     }
@@ -181,13 +205,10 @@ describe('reelCard', () => {
 
   it('uses few enough layers for a reel of twelve scenes, half of them cards', () => {
     for (const [, card] of CARDS) for (const variant of TURNS) {
-      const { texts, overlays } = reelCard(card, { startMs: 0, durationMs: 3000 }, look({ variant }))
-      const most = card.kind === 'perbandingan' ? 9 : 3
-      expect(overlays.length).toBeLessThanOrEqual(most)
+      const { texts } = reelCard(card, { startMs: 0, durationMs: 3000 }, look({ variant }))
       expect(texts.length).toBeLessThanOrEqual(9)
     }
     // Never two of a kind in a row, so at most every other card is the busiest one.
-    expect(3 * (9 + 3)).toBeLessThanOrEqual(DOC_LIMITS.overlays)
     expect(6 * 9).toBeLessThanOrEqual(DOC_LIMITS.texts)
   })
 

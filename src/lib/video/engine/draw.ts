@@ -137,14 +137,25 @@ function drawClip(ctx: CanvasRenderingContext2D, doc: VideoDoc, span: ClipSpan, 
 const paint = (ctx: CanvasRenderingContext2D, doc: VideoDoc, clip: Clip, picture: Picture, localMs: number, sources: Sources, W: number, H: number) =>
   clip.look.blur ? drawSoft(ctx, doc, clip, picture, localMs, sources, W, H) : drawPicture(ctx, clip, picture, localMs, sources, W, H)
 
+/** How dark the film behind a frame is, as much as one behind a card. */
+const BEHIND_SHADE = 'rgba(0,0,0,0.6)'
+
 /**
- * A picture large in a frame on the brand's colours, moving inside it: what a wide photo gets instead of blurred bands.
- * Its upper edge keeps the title's room above it.
+ * A picture large in a frame, moving inside it: what a wide photo gets instead of blurred bands. Around it a darkened
+ * film, or the brand's colours. Its upper edge keeps the title's room above it.
  */
 function drawFramed(ctx: CanvasRenderingContext2D, doc: VideoDoc, clip: Clip, frame: NonNullable<Clip['frame']>, picture: Picture, localMs: number, atMs: number, sources: Sources, W: number, H: number) {
   const { color, to, accent, aspect, top } = frame
   ctx.fillStyle = colorFill(ctx, { kind: 'color', color, to }, atMs, 0, 0, W, H)
   ctx.fillRect(0, 0, W, H)
+  const behind = frame.film && pictureOf(sources, frame.film, localMs)
+  if (behind) {
+    const scale = Math.max(W / behind.width, H / behind.height)
+    const [width, height] = [behind.width * scale, behind.height * scale]
+    ctx.drawImage(behind.image, (W - width) / 2, (H - height) / 2, width, height)
+    ctx.fillStyle = BEHIND_SHADE
+    ctx.fillRect(0, 0, W, H)
+  }
   // Words are sized by the width, so on a squarer picture the title takes more of the height.
   const above = (TITLE_AT + (top - TITLE_AT) * (0.5 + (8 / 9) * (W / H))) * H
   const most = H * 0.93 - above
@@ -156,22 +167,25 @@ function drawFramed(ctx: CanvasRenderingContext2D, doc: VideoDoc, clip: Clip, fr
   const corner = Math.min(W, H) * 0.028
   const late = clamp(localMs / clip.durationMs, 0, 1)
 
-  ctx.save()
-  ctx.globalAlpha *= 0.16
-  ctx.fillStyle = accent
-  ctx.beginPath()
-  ctx.arc(x + width * (0.86 + 0.08 * late), y + height + H * (0.02 - 0.03 * late), Math.min(W, H) * 0.3, 0, Math.PI * 2)
-  ctx.fill()
-  ctx.restore()
+  // Reels made before the ornaments went keep theirs.
+  if (!frame.plain) {
+    ctx.save()
+    ctx.globalAlpha *= 0.16
+    ctx.fillStyle = accent
+    ctx.beginPath()
+    ctx.arc(x + width * (0.86 + 0.08 * late), y + height + H * (0.02 - 0.03 * late), Math.min(W, H) * 0.3, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.restore()
 
-  // A card in the accent, a little askew behind the picture.
-  ctx.save()
-  ctx.translate(x + width / 2, y + height / 2)
-  ctx.rotate(((-2.6 + 1.2 * late) * Math.PI) / 180)
-  ctx.fillStyle = accent
-  roundedRect(ctx, -width / 2, -height / 2, width, height, corner)
-  ctx.fill()
-  ctx.restore()
+    // A card in the accent, a little askew behind the picture.
+    ctx.save()
+    ctx.translate(x + width / 2, y + height / 2)
+    ctx.rotate(((-2.6 + 1.2 * late) * Math.PI) / 180)
+    ctx.fillStyle = accent
+    roundedRect(ctx, -width / 2, -height / 2, width, height, corner)
+    ctx.fill()
+    ctx.restore()
+  }
 
   ctx.save()
   ctx.shadowColor = 'rgba(0,0,0,0.45)'
