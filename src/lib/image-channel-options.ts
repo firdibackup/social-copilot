@@ -28,6 +28,9 @@ export interface ChannelConfig {
 export const ANTIGRAVITY_MODEL = 'ag/gemini-3.1-flash-image'
 export const CHATGPT_MODEL = 'cx/gpt-image-2.5-sunburst'
 
+/** Offered next to the default on Admin › Saluran gambar; 9Router doesn't list its image models. Checked live on 2026-12-29. */
+export const OTHER_CHATGPT_MODELS = ['cx/gpt-image-2.6-sunburst']
+
 const MODEL_PATTERN = /^[\w.:@/-]{1,200}$/
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null

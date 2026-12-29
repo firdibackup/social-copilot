@@ -10,7 +10,7 @@ import { describeError } from '@/lib/errors'
 import { formatShortDateTime } from '@/lib/format'
 import { getGeminiLoginInfo } from '@/lib/gemini-login'
 import { getGeminiCookieInfo, type GeminiCookieInfo } from '@/lib/gemini-vps'
-import { ANTIGRAVITY_MODEL, CHATGPT_MODEL, type ChannelConfig, type ImageChannel } from '@/lib/image-channel-options'
+import { ANTIGRAVITY_MODEL, CHATGPT_MODEL, OTHER_CHATGPT_MODELS, type ChannelConfig, type ImageChannel } from '@/lib/image-channel-options'
 import { readChannelOverview, type ChannelOverview } from '@/lib/image-channel-status'
 import { isImageModel, listModels } from '@/lib/nine-router'
 import { QuotaCard } from '../quota-card'
@@ -58,7 +58,7 @@ async function Channels() {
   ])
   const config = settings.imageChannels
   const now = new Date().getTime()
-  const imageModels = [...new Set([ANTIGRAVITY_MODEL, CHATGPT_MODEL, ...(models ?? []).filter(isImageModel)])]
+  const imageModels = [...new Set([ANTIGRAVITY_MODEL, CHATGPT_MODEL, ...OTHER_CHATGPT_MODELS, ...(models ?? []).filter(isImageModel)])]
 
   return (
     <div className="max-w-4xl space-y-4">

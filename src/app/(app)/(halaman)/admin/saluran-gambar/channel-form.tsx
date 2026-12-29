@@ -3,7 +3,7 @@
 import { useTranslations } from 'next-intl'
 import { useActionState, useState } from 'react'
 import { Notice } from '@/components/notice'
-import { ANTIGRAVITY_MODEL, CHATGPT_MODEL, CHANNEL_MODES, type ChannelConfig, type ChannelMode, type ImageChannel } from '@/lib/image-channel-options'
+import { ANTIGRAVITY_MODEL, CHATGPT_MODEL, CHANNEL_MODES, OTHER_CHATGPT_MODELS, type ChannelConfig, type ChannelMode, type ImageChannel } from '@/lib/image-channel-options'
 import type { FormState } from '../actions'
 import { ModelField } from '../model-field'
 import { BUTTON, HINT, PRIMARY_BUTTON } from '../ui'
@@ -85,7 +85,7 @@ export function ChannelForm({ config, imageModels }: { config: ChannelConfig; im
         onChange={setChatgpt}
         options={imageModels}
         defaultModel={CHATGPT_MODEL}
-        presets={[]}
+        presets={OTHER_CHATGPT_MODELS}
         note={t('settings_form.imageTestsTake3060SecondsAnd')}
       />
 
