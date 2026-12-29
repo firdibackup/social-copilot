@@ -12,7 +12,7 @@ import { requireVideo } from './require-video'
 
 const STATUS: Partial<Record<VideoErrorCode, number>> = {
   server: 500, connection: 503, busy: 429, daily_limit: 429, quota: 402, trial: 402, storage: 402,
-  project_missing: 404, asset_missing: 404, conflict: 409, reel_running: 409, in_use: 409, already_published: 409, post_locked: 409,
+  project_missing: 404, asset_missing: 404, conflict: 409, reel_running: 409, reel_exists: 409, in_use: 409, already_published: 409, post_locked: 409,
   reels_closed: 403, publish_closed: 403,
 }
 const HEADERS = { 'cache-control': 'private, no-store' }

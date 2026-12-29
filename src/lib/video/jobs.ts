@@ -64,15 +64,18 @@ export async function projectJobs(userId: string, projectIds: readonly string[])
   return [...newest.values()].map(toVideoJob)
 }
 
-/** Starts a failed or cancelled job again; its credits are held anew when it runs. */
+/** Starts a failed or cancelled job again; its credits are held anew when it runs. A story that got its Reels meanwhile isn't paid for twice. */
 export async function retryVideoJob(userId: string, id: string): Promise<void> {
+  const job = unwrap(await db().from('video_jobs').select('kind, account_id, payload').eq('id', id).eq('user_id', userId).maybeSingle()) as Pick<VideoJobRow, 'kind' | 'account_id' | 'payload'> | null
+  if (job?.kind === 'reel' && (await openReelProject({ userId, accountId: job.account_id }, String(job.payload.trendId)))) throw new VideoError('reel_exists')
   if (answered(await db().rpc('retry_video_job', { p_user_id: userId, p_id: id })) === 'busy') throw new VideoError('reel_running')
 }
 
-/** The project whose Reels of this story waits or runs: a second press, in this tab or another, opens it instead of paying twice. */
+/** The newest project whose Reels of this story waits, runs or is ready: a second press, in this tab or another, opens it instead of paying twice. */
 export async function openReelProject({ userId, accountId }: AccountScope, trendId: string): Promise<string | null> {
   const rows = unwrap(await db().from('video_jobs').select('project_id').eq('user_id', userId).eq('account_id', accountId).eq('kind', 'reel')
-    .in('status', ['pending', 'running']).eq('payload->>trendId', trendId).limit(1)) as { project_id: string | null }[]
+    .in('status', ['pending', 'running', 'ready']).eq('payload->>trendId', trendId).not('project_id', 'is', null)
+    .order('created_at', { ascending: false }).limit(1)) as { project_id: string }[]
   return rows[0]?.project_id ?? null
 }
 

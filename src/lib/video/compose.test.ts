@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { creditLines, evenWords, followMusic, insertClip, insertMusic, insertOverlay, insertVoice, placeTranscript, playedPart, replaceFile, replaceVoice, rewriteLine, stockCredit, captionLines } from './compose'
+import { creditLines, cutByLimit, evenWords, followMusic, insertClip, insertMusic, insertOverlay, insertVoice, placeTranscript, playedPart, replaceFile, replaceVoice, rewriteLine, stockCredit, captionLines } from './compose'
 import { emptyDoc, newAudio, newClip, newText, shortCredit, textHeight } from './defaults'
 import { showClipAt } from './engine/arrange'
 import { redo, startHistory, step, undo } from './history'
 import type { VideoDoc } from './doc'
 import type { VideoMedia } from './options'
 import { CAPTION_PRESETS, TEXT_PRESETS, TRANSITION_PACKS } from './presets'
-import { clipSpans } from './timeline'
+import { clipSpans, docEndMs } from './timeline'
 import { parseVideoDoc } from './validate'
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
@@ -63,6 +63,53 @@ describe('adding files', () => {
     expect(insertClip({ ...emptyDoc(), clips: [newClip({ kind: 'color', color: '#111111' }, 90_000)] }, file(), 0)).toBeNull()
     const { doc } = insertOverlay(emptyDoc(), file({ width: 1000, height: 1000 }), 200)
     expect(doc.overlays[0].height).toBeCloseTo((0.5 * 1080) / 1920)
+  })
+
+  it('takes in the whole of an own film, and six seconds of a stock one', () => {
+    const film = (values: Partial<VideoMedia>) => file({ kind: 'video', durationMs: 61_000, hasAudio: true, ...values })
+    const own = ['upload', 'record', 'link', 'ai'] as const
+    for (const origin of own) {
+      const { doc } = insertClip(emptyDoc(), film({ origin }), 0)!
+      expect([origin, doc.clips[0].durationMs, insertOverlay(emptyDoc(), film({ origin }), 0).doc.overlays[0].durationMs]).toEqual([origin, 61_000, 61_000])
+      expect(cutByLimit(film({ origin }), 61_000)).toBe(false)
+    }
+    for (const origin of ['commons', 'pexels', 'pixabay'] as const) {
+      expect([insertClip(emptyDoc(), film({ origin }), 0)!.doc.clips[0].durationMs, insertOverlay(emptyDoc(), film({ origin }), 0).doc.overlays[0].durationMs]).toEqual([6000, 6000])
+      expect(cutByLimit(film({ origin }), 6000)).toBe(false)
+    }
+    // No room for the end: as much as fits, and the editor says so.
+    const start = { ...emptyDoc(), clips: [newClip({ kind: 'color', color: '#111111' }, 50_000)] }
+    const { doc } = insertClip(start, film({}), 0)!
+    expect([doc.clips[1].durationMs, cutByLimit(film({}), doc.clips[1].durationMs)]).toEqual([40_000, true])
+    expect(insertOverlay(start, film({}), 60_000).doc.overlays[0].durationMs).toBe(30_000)
+  })
+
+  it('keeps the video within its limit when a voice behind a long film moves along', () => {
+    const start = {
+      ...emptyDoc(), clips: [newClip({ kind: 'color', color: '#111111' }, 3000), newClip({ kind: 'color', color: '#222222' }, 3000)],
+      audio: [newAudio('voice', id(2), 3000, 20_000)],
+    }
+    const spoken = { ...start, captions: { ...start.captions, words: words('dua kata', 3000) } }
+    const long = file({ kind: 'video', durationMs: 300_000, hasAudio: true })
+    const { doc } = insertClip(spoken, long, 0)!
+    // 3 seconds in front, the film, then the 20 seconds of voice that belong to the second clip.
+    expect([doc.clips[1].durationMs, docEndMs(doc)]).toEqual([67_000, 90_000])
+    expect([doc.audio[0].startMs, doc.captions.words[0].startMs]).toEqual([70_000, 70_000])
+    expect(parseVideoDoc(doc)).toEqual(doc)
+    // A voice the pictures are put under stays where it is, so it takes no room from them.
+    const spokenFirst = { ...emptyDoc(), audio: [newAudio('voice', id(2), 0, 80_000)] }
+    const under = insertClip(spokenFirst, long, 0)!.doc
+    expect([under.clips[0].durationMs, under.audio[0]]).toEqual([90_000, spokenFirst.audio[0]])
+  })
+
+  it('puts what is said after the sixth second of an own film in the subtitles, and keeps the length when it is replaced', () => {
+    const film = file({ kind: 'video', durationMs: 60_000, hasAudio: true })
+    const { doc, id: clipId } = insertClip(emptyDoc(), film, 0)!
+    const heard = placeTranscript(doc, clipId, words('di akhir', 50_000))
+    expect(heard.captions.words.map((word) => word.startMs)).toEqual([50_000, 50_400])
+    const other = replaceFile(heard, clipId, { ...film, id: id(2) }, '')
+    expect(other.clips[0]).toMatchObject({ durationMs: 60_000, media: { assetId: id(2), trimStartMs: 0 } })
+    expect(other.captions).toEqual(heard.captions)
   })
 
   it('swaps the credit on screen with the picture, also on one half of a cut clip', () => {
