@@ -30,7 +30,7 @@ const REST_MS = 30 * 60_000
 const REST_MAX_MS = 6 * 60 * 60_000
 
 const READ = `JSON.stringify({
-  found: [...document.querySelectorAll('a[href*="/video/"]')].slice(0, 200).map((a) => { const img = a.querySelector('img') || a.parentElement?.parentElement?.querySelector('img'); return { href: a.href.slice(0, 300), thumb: (img?.src || '').slice(0, 2000), alt: (img?.alt || a.title || '').slice(0, 1000) } }),
+  found: [...document.querySelectorAll('a[href*="/video/"]')].slice(0, 200).map((a) => { const img = a.querySelector('img') || a.parentElement?.parentElement?.querySelector('img'); return { href: a.href.slice(0, 300), thumb: (img?.src || '').slice(0, 2000), alt: (img?.alt || a.title || '').slice(0, 1000), shown: (a.parentElement?.parentElement?.innerText || '').slice(0, 80) } }),
   title: document.title.slice(0, 200), path: location.origin === 'https://www.tiktok.com' ? location.pathname.slice(0, 200) : '',
   captcha: Boolean(document.querySelector('[class*="captcha" i], [id*="captcha" i]')),
 })`

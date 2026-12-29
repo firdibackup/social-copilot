@@ -9,8 +9,8 @@ import type { TrendCategory } from './trend-options'
 
 /** The topics whose pages are read in turn. Each one led to a page of its own with fresh Indonesian films (29 Dec 2026). */
 export const TIKTOK_TOPICS = [
-  'viral hari ini', 'berita viral hari ini', 'jajanan viral', 'umkm', 'viral hari ini terbaru trending', 'kuliner', 'outfit viral', 'berita terkini hari ini',
-  'teknologi terbaru', 'coffee shop viral', 'fakta unik', 'baju viral', 'usaha kuliner viral',
+  'viral hari ini', 'berita ekonomi', 'jajanan viral', 'kuliner', 'trend tiktok viral', 'umkm', 'berita viral hari ini', 'outfit viral', 'timnas indonesia', 'rumah minimalis',
+  'berita terkini hari ini', 'coffee shop viral', 'harga emas hari ini', 'fakta unik', 'baju viral',
 ] as const
 
 /** Films posted longer ago than this aren't "now" any more; they leave the list and the database. */

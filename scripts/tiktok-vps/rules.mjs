@@ -40,9 +40,13 @@ const caption = (value) => {
   return (text.match(/TikTok video from [^:]*: ?[“"](.*?)[”"](?:\.|$)/)?.[1] ?? text).slice(0, 300).trim()
 }
 
-/** "13.9K Likes" as a number, null when the page doesn't say. */
-const countOf = (value, unit) => {
-  const [, digits, scale = ''] = String(value ?? '').match(new RegExp(`(\\d{1,9}(?:\\.\\d{1,2})?)([KMB]?) ${unit}s?\\b`)) ?? []
+const SHOWN = /^\s*(\d{1,9}(?:\.\d{1,2})?)([KMB]?)\s*(?:\n|$)/
+const LIKES = /(\d{1,9}(?:\.\d{1,2})?)([KMB]?) Likes?\b/
+const COMMENTS = /(\d{1,9}(?:\.\d{1,2})?)([KMB]?) Comments?\b/
+
+/** "13.9K" as a number, null when the page doesn't say. */
+const countOf = (value, pattern) => {
+  const [, digits, scale = ''] = String(value ?? '').match(pattern) ?? []
   return digits ? Math.round(Number(digits) * { '': 1, K: 1e3, M: 1e6, B: 1e9 }[scale]) : null
 }
 
@@ -53,9 +57,10 @@ export function videosOf(found, max = 20) {
     const [, user, id] = String(one?.href ?? '').match(/^https:\/\/www\.tiktok\.com\/@([\w.-]{1,40})\/video\/(\d{15,20})(?:[?#]|$)/) ?? []
     const thumb = thumbOf(one?.thumb)
     if (!id || !thumb || videos.has(id) || videos.size >= max) continue
-    // What stands before "TikTok video from" is TikTok's; a caption may claim any number of likes.
+    // The likes stand on the cover's first line. In the description only what comes before "TikTok video from" is TikTok's:
+    // a caption may claim any number.
     const numbers = String(one.alt ?? '').split('TikTok video from')[0].slice(0, 100)
-    videos.set(id, { id, user, caption: caption(one.alt), thumb, likes: countOf(numbers, 'Like'), comments: countOf(numbers, 'Comment') })
+    videos.set(id, { id, user, caption: caption(one.alt), thumb, likes: countOf(one.shown, SHOWN) ?? countOf(numbers, LIKES), comments: countOf(numbers, COMMENTS) })
   }
   return [...videos.values()]
 }
