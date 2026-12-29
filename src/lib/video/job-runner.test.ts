@@ -78,7 +78,7 @@ describe('processVideoJob', () => {
 })
 
 describe('the price of an export', () => {
-  const paid = { charge: 'paid', cost: 20, left: 40, until: null, perDay: 5, trial: null } as const
+  const paid = { charge: 'paid', cost: 20, left: 40, until: null, perDay: 5, full: false, trial: null } as const
   it('holds the credits before the work and names them on the job, so a dead worker gives them back', async () => {
     vi.mocked(exportTerms).mockResolvedValue(paid)
     vi.mocked(runLogged).mockImplementation(async (...[, , , , options]) => { await options?.onReserved?.({ reservation: 'r1', trialUse: null }); throw new AiLimitError('habis') })

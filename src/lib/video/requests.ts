@@ -45,11 +45,11 @@ export async function assertReelAffordable(userId: string): Promise<void> {
   if (remaining < catalog.rates.content + REEL_UNITS * catalog.rates.image) throw new AiLimitError(quotaSpentMessage(period))
 }
 
-/** Coba lagi. A Reels from a story asks its own switch again; a render, a voice or a file is the editor's and doesn't. */
+/** Coba lagi of a Reels from a story, which asks its own switch again. Other work is asked for anew, so that its price and the day's limit are checked. */
 export async function requestRetry(userId: string, id: string): Promise<void> {
   const job = await getVideoJob(userId, id)
-  if (!job) throw new VideoError('project_missing')
-  if (job.kind === 'reel' && !(await canMakeReels(userId))) throw new VideoError('reels_closed')
+  if (job?.kind !== 'reel') throw new VideoError('project_missing')
+  if (!(await canMakeReels(userId))) throw new VideoError('reels_closed')
   if (job.error === 'story_sensitive') throw new VideoError(job.error)
   await retryVideoJob(userId, id)
 }
