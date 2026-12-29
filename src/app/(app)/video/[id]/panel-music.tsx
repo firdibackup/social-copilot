@@ -136,7 +136,7 @@ function Song({ name, note, durationMs, used, heard, listen, verb, take, busy, d
         className={cx('flex size-9 shrink-0 items-center justify-center rounded-lg bg-[#d6ebff] text-[#124a7a] hover:bg-[#c2e0fd] disabled:opacity-50', FOCUS)}><Icon size={17} aria-hidden="true" /></button>
       <span className="min-w-0 flex-1">
         <span title={name} className="block truncate text-sm font-medium text-ink">{name}</span>
-        <span className="flex items-center gap-1 text-xs text-ink-muted tabular-nums">{used && <span className="flex shrink-0 items-center gap-0.5 font-semibold text-accent-deep"><Check size={13} aria-hidden="true" />{t('used')} ·</span>}<Clock size={12} className="shrink-0" aria-hidden="true" />{clock(durationMs)}{note && <span className="truncate">· {note}</span>}</span>
+        <span className="flex items-center gap-1 text-xs text-ink-muted tabular-nums">{used && <span className="flex shrink-0 items-center gap-0.5 font-semibold text-accent-deep"><Check size={13} aria-hidden="true" />{t('used')} ·</span>}<Clock size={12} className="shrink-0" aria-hidden="true" />{clock(durationMs, durationMs < 10_000)}{note && <span className="truncate">· {note}</span>}</span>
       </span>
       <button type="button" disabled={disabled} aria-label={`${verb}: ${name}`} onClick={take} className={cx(SECONDARY, 'h-9 px-2.5 text-xs')}>{busy ? <LoaderCircle size={16} className="animate-spin motion-reduce:animate-none" aria-hidden="true" /> : verb}</button>
     </li>
