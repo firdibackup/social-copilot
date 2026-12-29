@@ -40,8 +40,7 @@ describe('a TikTok film as the material of a reel', () => {
     const prompt = JSON.stringify(buildReelMessages(story, null, 'id', 'Ardi'))
     expect(prompt).toContain('VERSI KITA')
     expect(prompt).toContain('Di balik dapur')
-    const { tiktok: _, ...news } = story
-    expect(JSON.stringify(buildReelMessages(news, null, 'id', 'Ardi'))).not.toContain('VERSI KITA')
+    expect(JSON.stringify(buildReelMessages({ ...story, tiktok: undefined }, null, 'id', 'Ardi'))).not.toContain('VERSI KITA')
   })
 
   it('offers its own film first, once, without fetching it again', async () => {
