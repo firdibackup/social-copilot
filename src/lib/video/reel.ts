@@ -12,6 +12,7 @@ import { clip } from '../script-options'
 import { db } from '../supabase'
 import { TEMPLATE_CAPTION_MAX } from '../template-fill-ai'
 import { canMakeReels } from './access'
+import { makeCover } from './cover-auto'
 import { answered, VideoError } from './error'
 import type { JobContext } from './job-runner'
 import { updateVideoJob } from './jobs'
@@ -115,6 +116,14 @@ export async function makeReel(context: JobContext, { trendId, language, voice, 
       .reduce((text, line) => (text.length + line.length < CREDITS_MAX ? `${text}\n${line}` : text), '')
     const caption = credits ? `${clip(script.caption, TEMPLATE_CAPTION_MAX - credits.length - 1)}\n${credits}` : script.caption
     if (tiktok) await updateVideoJob(job, { result: { film: Math.round(100 * filmShare(doc)) } })
+    // One that can't be made is no reason to fail: the reel then shows a frame of itself, as before.
+    if (job.project_id) {
+      await makeCover(scope, job.project_id, { doc, title: script.scenes[0].onScreen || story.title, source: reelSourceLabel(story, language), kit, own: script.sensitive ? story.url : null }, dir, AbortSignal.any([signal, AbortSignal.timeout(60_000)]))
+        .catch((error: unknown) => {
+          signal.throwIfAborted()
+          console.error('[video] sampul otomatis tidak jadi:', describeError(error))
+        })
+    }
     await check()
     answered(await db().rpc('finish_video_reel', {
       p_id: job.id, p_lease: job.lease, p_doc: doc, p_media: docAssetIds(doc), p_script: script.scenes, p_caption: caption,

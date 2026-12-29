@@ -42,6 +42,7 @@ await db.exec('create table public.app_settings (id boolean primary key)')
 await db.exec(await sql('20261231000000_video_editor_4.sql'))
 await db.exec(await sql('20270101000000_video_editor_5.sql'))
 await db.exec(await sql('20270103000000_video_editor_7.sql'))
+await db.exec(await sql('20270106000000_sampul_reels.sql'))
 
 const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
 const [owner, other] = [id(1), id(2)]
@@ -169,7 +170,8 @@ await enqueue(131, 'render'); await render(131, (await claim('render')).lease, '
 const store = (name, age = '2 days') => db.query(`insert into storage.objects(bucket_id,name,metadata,created_at) values('video',$1,'{"size":100}',now()-$2::interval)`, [name, age])
 for (const name of [`${owner}/files/30.mp4`, `${owner}/render/lost.mp4`, 'r/three.mp4', 'r/two.mp4']) await store(name)
 await store(`${owner}/render/new.mp4`, '1 hour'); await store('library/mus-01.m4a')
-assert.equal(Number(await one('select storage_used($1)', [owner])), 300)
+await store(`${owner}/cover/used.jpg`); await db.query(`update video_projects set cover=$2 where id=$1`, [project, { path: `${owner}/cover/used.jpg` }])
+assert.equal(Number(await one('select storage_used($1)', [owner])), 400)
 assert.deepEqual((await db.query('select * from video_lost_objects(50)')).rows.map((row) => row.video_lost_objects), [`${owner}/render/lost.mp4`])
 const voice = await file(40, owner, 'ready', 'voice'); await file(41, owner, 'ready', 'voice'); await file(42, owner, 'ready', 'upload'); const used = await file(43, owner, 'ready', 'voice')
 await db.query(`update video_assets set created_at = now() - interval '2 days' where id <> $1`, [id(41)])
