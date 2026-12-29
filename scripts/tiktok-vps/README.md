@@ -5,7 +5,8 @@ Finds TikTok videos for a topic and hands out their files, for the reels of admi
 without the app's keys, and without a way to the machine's other services or our other servers.
 
 It reads only what TikTok shows to a visitor who isn't signed in, on pages its robots.txt leaves open (`/discover`,
-`/tag`). No login, cookie, proxy or solved captcha. When TikTok refuses, it asks nothing for 30 minutes, then longer.
+`/tag`). No login, cookie, proxy or solved captcha. When TikTok refuses, or asks for proof
+that a person is looking, it asks nothing for 30 minutes, then longer.
 
 ## Install
 

@@ -70,9 +70,11 @@ async function readPage(path) {
       // about:blank, until TikTok answers.
       if (!status) continue
       page = { path: String(seen.path), title: String(seen.title), captcha: seen.captcha === true, videos: videosOf(seen.found) }
-      if (page.videos.length >= ENOUGH || verdict({ ...page, status }, path) === 'ditolak') break
+      const now = verdict({ ...page, status }, path)
+      // Explore fills itself with videos about anything: nothing to wait for.
+      if (now === 'ditolak' || (now === 'dialihkan' && page.path) || page.videos.length >= ENOUGH) break
     }
-    return { status: status ? verdict({ ...page, status }, path) : 'kosong', videos: page.videos }
+    return { status: status ? verdict({ ...page, status }, path) : 'kosong', videos: page.videos, why: page.captcha ? 'pemeriksaan manusia' : `HTTP ${status}` }
   })
 }
 
@@ -94,7 +96,7 @@ async function search(topic) {
       if (resting()) return { status: 'ditolak', videos: [] }
       const from = Date.now()
       last = await readPage(path)
-      console.log(`${path} ${last.status} ${last.videos.length} video ${Date.now() - from} ms`)
+      console.log(`${path} ${last.status} ${last.videos.length} video ${Date.now() - from} ms${last.status === 'ditolak' ? ` (${last.why})` : ''}`)
       if (last.status === 'ok') { restMs = REST_MS; return last }
       if (last.status === 'ditolak') {
         rest()

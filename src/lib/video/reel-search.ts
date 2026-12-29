@@ -70,6 +70,8 @@ export class PictureSearch {
   private quietUntil = 0
   /** Where the news happens. */
   readonly places: readonly string[]
+  /** What to look for on TikTok, by a scene's sentence; a sentence rewritten since takes everybody's. */
+  topics: ReadonlyMap<string, readonly string[]> = new Map()
   constructor(private readonly signal: AbortSignal, private readonly patience: Patience, private readonly calm: boolean, private readonly news: string, private readonly tiktok: TikTok | null = null) {
     this.places = placesIn(news)
   }
@@ -120,7 +122,7 @@ export class PictureSearch {
 
   private fits = (hit: ReelHit) => !otherOccasion(`${hit.title} ${hit.about ?? ''}`, this.news)
 
-  /** TikTok films per scene. Every scene's first keyword is asked before anybody's second. */
+  /** TikTok films per scene. Every scene's first topic is asked before anybody's second. */
   private async films(queries: readonly (readonly string[])[], until: number): Promise<ReelHit[][]> {
     const { tiktok } = this
     if (!tiktok) return []
@@ -160,7 +162,8 @@ export class PictureSearch {
     // A card and an AI picture are the script's own choice: nothing to look for.
     const queries = scenes.map((scene) => (scene.picture === 'kartu_teks' || scene.picture === 'gambar_ai' ? [] : this.withPlace(scene)))
     const lists: MediaHit[][][] = scenes.map(() => [])
-    const filming = this.films(queries, until)
+    const all = [...new Set([...this.topics.values()].flat())]
+    const filming = this.films(all.length ? scenes.map(({ voice, picture }) => (picture === 'kartu_teks' ? [] : this.topics.get(voice) ?? all)) : queries, until)
     // Awaited further down; until then a cancelled reel may not leave it unhandled.
     filming.catch(() => {})
     // One after another, because Commons throttles parallel searches. What brings most comes first, for when the time runs

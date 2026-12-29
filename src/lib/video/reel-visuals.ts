@@ -25,7 +25,7 @@ import type { ReelCard } from './reel-cards'
 import { cardsMax, CLOSER_ZOOM, fillSpeed, type ReelVisual, type SceneVisuals } from './reel-doc'
 import { reviewFaults, type Drawings } from './reel-drawings'
 import { reelFrames } from './reel-frames'
-import { judgePictures, noPicks, planDrawings, reviewFrames, SHEET, type Asking, type ReelPick, type Shown, type Told } from './reel-judge'
+import { filmTopics, judgePictures, noPicks, planDrawings, reviewFrames, SHEET, type Asking, type ReelPick, type Shown, type Told } from './reel-judge'
 import { videoLabels } from './reel-labels'
 import { namesElsewhere, saysName, showsProduct, standsFor, tellsFact } from './reel-named'
 import { drawingPrompt, FIT_MIN, type Drawing, type ReviewShot } from './reel-prompt'
@@ -178,6 +178,7 @@ export async function findReelVisuals(
 
   const search = new PictureSearch(signal, sources, !mayDraw, `${story.summary} ${story.article}`, tiktok)
   const { places } = search
+  if (tiktok) search.topics = new Map((await filmTopics(askingFor(ASK_MS, sources), story, scenes)).flatMap((topics, scene) => (topics.length ? [[scenes[scene].voice, topics]] : [])))
   const candidate = ({ hit, thumb, focus }: Found): Candidate => ({ title: hit.title, about: hit.about, kind: hit.kind, news: false, hit, thumb, focus })
   const shown: Candidate[] = [
     ...photos.map((photo): Candidate => ({ title: photo.main ? story.title : photo.caption || 'foto di dalam artikel', about: photo.caption, kind: 'image', news: true, hit: null, thumb: photo.bytes, photo })),

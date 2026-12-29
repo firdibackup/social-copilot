@@ -11,7 +11,7 @@ import type { ReelScene } from './options'
 import type { Patience } from './patience'
 import { forgedIn, framing, lastJson, parseReelReview, readDrawings, saidOf, type Drawings, type Review } from './reel-drawings'
 import { otherDish, readNamed, standsFor, type Named } from './reel-named'
-import { buildReelDrawMessages, buildReelPickMessages, buildReelReviewMessages, FIT_MIN, type PickCandidate, type ReviewShot } from './reel-prompt'
+import { buildFilmTopicMessages, buildReelDrawMessages, buildReelPickMessages, buildReelReviewMessages, FIT_MIN, type PickCandidate, type ReviewShot } from './reel-prompt'
 import type { ReelScript } from './reel-script'
 
 /** The three questions a reel asks the text model about its pictures: which fit, what to draw, and is it right now. */
@@ -134,6 +134,19 @@ async function insist<T>({ patience, signal }: Asking, what: string, ask: () => 
       if (error instanceof AiOutputError ? ++broken >= UNREADABLE : turn >= TRIES || !await patience.sit(rest)) return null
     }
   }
+}
+
+/** Per scene, what to look for on TikTok; nothing when nobody answers, and the script's keywords are used. */
+export async function filmTopics(asking: Asking, story: BoostStory, scenes: readonly ReelScene[]): Promise<string[][]> {
+  const { job: { scope, job }, signal } = asking
+  return await insist(asking, 'topik video TikTok', () => runLogged(scope.userId, 'content_slide', { purpose: 'reel_film_topics', projectId: job.project_id },
+    async () => {
+      const content = await writerCompletion(buildFilmTopicMessages(story, scenes), signal, undefined, 'low')
+      const rows: unknown = lastJson(content)?.adegan
+      if (!Array.isArray(rows)) throw new AiOutputError(snippetOf(content))
+      return scenes.map((_, at) => (Array.isArray(rows[at]) ? rows[at] : []).flatMap((topic: unknown) => (typeof topic === 'string' && /[a-z]{2}/i.test(topic) ? [topic.trim().slice(0, 40)] : [])).slice(0, 2))
+    },
+    { model: writerModel(), logOutput: (topics) => ({ topics }) })) ?? []
 }
 
 /** Which pictures fit which sentence, judged from what they show; null when nobody could look at them. */

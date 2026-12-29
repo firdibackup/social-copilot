@@ -56,10 +56,10 @@ const scene = (query: string, more: Partial<ReelScene> = {}): ReelScene => ({ id
 const SUBJECTS = ['teapot', 'suitcase', 'bed', 'lantern', 'bicycle', 'kettle', 'umbrella', 'basket', 'drum']
 type Rows = (round: number) => unknown[]
 const row = (no: number, more = {}) => ({ no, isi: `gambar ${no}`, cocok: 9, sama: [], cacat: '', terlarang: '', ...more })
-interface Told { product?: string; crime?: boolean; mayDraw?: boolean; gambar?: unknown[]; photo?: Buffer; photos?: NewsPhoto[]; steps?: string[]; revise?: Revise; tiktok?: TikTok; review?: Rows; plan?: (wanted: number[], round: number) => unknown[]; more?: Record<number, Partial<ReelScene>> }
+interface Told { product?: string; crime?: boolean; mayDraw?: boolean; gambar?: unknown[]; photo?: Buffer; photos?: NewsPhoto[]; steps?: string[]; revise?: Revise; tiktok?: TikTok; topics?: string; review?: Rows; plan?: (wanted: number[], round: number) => unknown[]; more?: Record<number, Partial<ReelScene>> }
 const draws = (wanted: number[], round = 0) => wanted.map((no) => ({ no, subject: SUBJECTS[(no - 1 + round * 4) % 9], kind: SUBJECTS[(no - 1 + round * 4) % 9], distance: 'close', angle: 'top', picture: 'On a table.' }))
 /** Answers as the model does: which pictures fit, what to draw, and how the finished frames look: fine, unless `review` says otherwise. */
-function answers(picks: () => string, { review = () => [], plan = draws }: Pick<Told, 'review' | 'plan'> = {}) {
+function answers(picks: () => string, { review = () => [], plan = draws, topics = '{"adegan":[]}' }: Pick<Told, 'review' | 'plan' | 'topics'> = {}) {
   let plans = 0
   let reviews = 0
   vi.mocked(writerCompletion).mockImplementation(async ([system, user]) => {
@@ -68,6 +68,7 @@ function answers(picks: () => string, { review = () => [], plan = draws }: Pick<
       const wanted = [...asked.match(/Buat gambar untuk adegan (.*)\./)![1].matchAll(/\d+/g)].map(Number)
       return JSON.stringify({ adegan: plan(wanted, plans++) })
     }
+    if (String(system.content).startsWith('Kamu pencari klip')) return topics
     if (!String(system.content).startsWith('Kamu pemeriksa terakhir')) return picks()
     const said = review(reviews++) as { no: number }[]
     return JSON.stringify({ gambar: Array.from({ length: Number(asked.match(/Terlampir (\d+) bingkai/)![1]) }, (_, at) => said.find(({ no }) => no === at + 1) ?? row(at + 1)) })
@@ -672,6 +673,18 @@ describe('a reel that may use TikTok', () => {
     await shown(3, [both(1, 1), one(3), one(4)], false, 4000, { tiktok: tiktok(['g1']) })
     expect(silentCopy).toHaveBeenCalledTimes(1)
     expect(createVideoAsset).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ origin: 'link', license: 'TikTok', sourceUrl: 'https://www.tiktok.com/@u/video/g1', kind: 'video' }), expect.anything())
+  })
+
+  it('looks on TikTok for the topics people film under, and for the script\'s keywords when it gets none', async () => {
+    const looking = async (topics: string) => {
+      const films = tiktok(['kebun teh'])
+      const found = await shown(3, [both(1, 1), one(3), one(4)], false, 4000, { tiktok: films, topics })
+      return { asked: vi.mocked(films.search).mock.calls.map(([topic]) => topic), found }
+    }
+    const { asked, found } = await looking('{"adegan":[["kebun teh","gbk"],["GBK",7,"12"],["army bomb","gbk","lagi"]]}')
+    expect(asked).toEqual(['kebun teh', 'gbk', 'army bomb'])
+    expect(found[0]).toBe('film kebun teh')
+    expect((await looking('tidak tahu')).asked).toEqual(['g1', 'g2', 'g3'])
   })
 
   it('goes on with photos when TikTok hands out nothing', async () => {
