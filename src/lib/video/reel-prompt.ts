@@ -225,7 +225,22 @@ const FILM = `VIDEO INI DIBUAT DARI KLIP VIDEO SEBANYAK MUNGKIN, sebagian dari T
 - Penonton dari belakang atau dari jauh, keramaian, dan artis di atas panggung atau sedang menari boleh, juga kalau wajah artisnya terlihat. Keterangan sumbernya berisi nama artis, acara, atau tempatnya: itu cukup sebagai buktinya.
 - Kalau beritanya tentang sebuah acara, artis, atau penggemarnya, klip panggung, penonton, stadion, atau artis itu cocok 7 dengan "umum": true untuk kalimat yang menyebut artis, acara, atau penontonnya, untuk kalimat tentang keramaian dan suasananya, dan untuk pembuka dan penutup. Untuk kalimat yang intinya benda, tempat lain, orang lain, atau aturan tertentu tidak.
 - Satu baris tulisan kecil atau nama akun kecil di pinggir klip boleh. "tolak": true kalau tulisannya besar, beberapa baris, atau menutupi bagian utama; kalau ada stiker, daftar harga, tampilan berita TV, tombol siaran langsung, atau logo besar; dan kalau yang tampak poster, foto diam, atau gambar.
-- Tolak video yang gambarnya wajah orang biasa dari dekat, orang bicara ke kamera, anak yang jadi pusat gambar, orang yang memperagakan badan atau berpakaian minim, dan rekaman layar.`
+- Tolak video yang gambarnya wajah orang biasa dari dekat, orang bicara ke kamera, anak yang jadi pusat gambar, orang yang memperagakan badan atau berpakaian minim, dan rekaman layar.
+- Klip TikTok di sini sudah disaring kebersihannya. "mirip" hanya diisi kalau klipnya bisa dikira acara, tempat, atau benda yang BERBEDA; panggung, penonton, stadion, atau ruang bioskop yang langsung dikenali: "".`
+
+/** The covers alone, before anybody asks what they fit: which are clean enough to fill a phone screen under our own words. */
+export function buildFilmSiftMessages(count: number, sheets: readonly string[]): ChatMessage[] {
+  const system = `Kamu penyaring klip untuk video berita. Terlampir sampul klip TikTok bernomor. Pilih yang bersih: gambarnya langsung bisa tampil penuh di layar HP di bawah judul kami sendiri.
+Bersih: rekaman nyata seperti panggung, artis yang sedang tampil, kerumunan, penonton, stadion, gedung, jalan, kegiatan orang. Gelap di sekitar panggung tidak apa-apa. Satu baris tulisan KECIL atau nama akun kecil tidak apa-apa.
+Tidak bersih, jangan ditulis:
+- tulisan besar, dua baris atau lebih, daftar, stiker, kotak judul, atau tulisan yang menutupi bagian utama;
+- tampilan berita TV atau media, logo besar, tombol siaran langsung, rekaman layar, atau percakapan;
+- poster, foto diam yang dihias, kolase, layar terbagi, atau gambar yang hanya mengisi sebagian layar dengan bidang kosong lebar;
+- wajah orang biasa dari dekat, orang yang bicara atau bergaya ke kamera, anak sebagai pusat gambar, orang berpakaian minim;
+- wajah siapa pun yang memenuhi layar.
+Ragu: jangan ditulis. Jawab hanya JSON: {"bersih": [2, 5, 9]}`
+  return [{ role: 'system', content: system }, { role: 'user', content: [{ type: 'text', text: `${count} klip dalam ${sheets.length} lembar. Periksa setiap nomor, lalu tulis nomor yang bersih.` }, ...sheets.map((url) => ({ type: 'image_url' as const, image_url: { url } }))] }]
+}
 
 /** What to look for on TikTok: the script's own keywords are English words for a photo archive, and few people film under those. */
 export function buildFilmTopicMessages(story: BoostStory, scenes: readonly Line[]): ChatMessage[] {

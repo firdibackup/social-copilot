@@ -24,6 +24,8 @@ const ATTEMPTS = 3
 /** TikTok's part of the sheets, and how much is asked of it: a topic takes its searcher about ten seconds, two run at once. */
 const TIKTOK_SHARE = 2 / 3
 const TIKTOK_TOPICS = 10
+/** Covers looked at before the judge sees any: most of them carry big words, a sticker or somebody's face. */
+const TIKTOK_COVERS = 96
 const TIKTOK_AT_ONCE = 2
 
 /** The upright part of a picture that a clip shows around its focus. */
@@ -75,6 +77,9 @@ export class PictureSearch {
   readonly places: readonly string[]
   /** What to look for on TikTok, by a scene's sentence; a sentence rewritten since takes everybody's. */
   topics: ReadonlyMap<string, readonly string[]> = new Map()
+  /** Which of these covers are clean enough to show at all; null when nobody could tell. */
+  sift: (thumbs: readonly Buffer[]) => Promise<number[] | null> = async () => null
+  private readonly unclean = new Set<string>()
   constructor(private readonly signal: AbortSignal, private readonly patience: Patience, private readonly calm: boolean, private readonly news: string, private readonly tiktok: TikTok | null = null) {
     this.places = placesIn(news)
   }
@@ -162,13 +167,32 @@ export class PictureSearch {
     return shown
   }
 
+  private async clean(films: readonly Found[]): Promise<readonly Found[]> {
+    const good = films.length ? await this.sift(films.map(({ thumb }) => thumb)) : null
+    if (!good) return films
+    for (const [index, { hit }] of films.entries()) if (!good.includes(index)) this.unclean.add(hit.key)
+    return good.map((index) => films[index])
+  }
+
   /** Photos and videos for these scenes, at most `room`, none of `known`, asked for until `until`. */
   async candidates(scenes: readonly ReelScene[], room: number, until: number, onProgress: (fraction: number) => void = () => {}, known: ReadonlySet<string> = new Set()): Promise<Found[]> {
     // A card and an AI picture are the script's own choice: nothing to look for.
     const queries = scenes.map((scene) => (scene.picture === 'kartu_teks' || scene.picture === 'gambar_ai' ? [] : this.withPlace(scene)))
     const lists: MediaHit[][][] = scenes.map(() => [])
     const all = [...new Set([...this.topics.values()].flat())]
+    const deal = (from: ReelHit[][], most: number) => {
+      const wanted = new Map<string, ReelHit>()
+      while (wanted.size < most && from.some((queue) => queue.length)) {
+        for (const queue of from) {
+          let hit = queue.shift()
+          while (hit && (wanted.has(hit.key) || known.has(hit.key) || this.unclean.has(hit.key))) hit = queue.shift()
+          if (hit && wanted.size < most) wanted.set(hit.key, hit)
+        }
+      }
+      return [...wanted.values()]
+    }
     const filming = this.films(all.length ? scenes.map(({ voice, picture }) => (picture === 'kartu_teks' ? [] : this.topics.get(voice) ?? all)) : queries, until)
+      .then(async (found) => this.clean(await this.look(deal(found, TIKTOK_COVERS))))
     // Awaited further down; until then a cancelled reel may not leave it unhandled.
     filming.catch(() => {})
     // One after another, because Commons throttles parallel searches. What brings most comes first, for when the time runs
@@ -190,18 +214,7 @@ export class PictureSearch {
       const near = queries[scene].flatMap((query, turn) => (found[2 * turn] ?? []).filter((hit) => this.isNear(hit, query)))
       return queue.flatMap((hit, at) => (near[at] ? [near[at], hit] : [hit]))
     })
-    const deal = (from: ReelHit[][], most: number) => {
-      const wanted = new Map<string, ReelHit>()
-      while (wanted.size < most && from.some((queue) => queue.length)) {
-        for (const queue of from) {
-          let hit = queue.shift()
-          while (hit && (wanted.has(hit.key) || known.has(hit.key))) hit = queue.shift()
-          if (hit && wanted.size < most) wanted.set(hit.key, hit)
-        }
-      }
-      return [...wanted.values()]
-    }
-    const films = await this.look(deal(await filming, Math.floor(room * TIKTOK_SHARE)))
+    const films = (await filming).slice(0, Math.floor(room * TIKTOK_SHARE))
     // A cover that didn't load is no reason to wait for TikTok.
     for (const key of this.lost.keys()) if (key.startsWith('tiktok:')) this.lost.delete(key)
     const wanted = deal(queues, room - films.length)

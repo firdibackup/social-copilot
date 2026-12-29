@@ -56,10 +56,10 @@ const scene = (query: string, more: Partial<ReelScene> = {}): ReelScene => ({ id
 const SUBJECTS = ['teapot', 'suitcase', 'bed', 'lantern', 'bicycle', 'kettle', 'umbrella', 'basket', 'drum']
 type Rows = (round: number) => unknown[]
 const row = (no: number, more = {}) => ({ no, isi: `gambar ${no}`, cocok: 9, sama: [], cacat: '', terlarang: '', ...more })
-interface Told { product?: string; crime?: boolean; mayDraw?: boolean; gambar?: unknown[]; photo?: Buffer; photos?: NewsPhoto[]; steps?: string[]; revise?: Revise; tiktok?: TikTok; topics?: string; review?: Rows; plan?: (wanted: number[], round: number) => unknown[]; more?: Record<number, Partial<ReelScene>> }
+interface Told { product?: string; crime?: boolean; mayDraw?: boolean; gambar?: unknown[]; photo?: Buffer; photos?: NewsPhoto[]; steps?: string[]; revise?: Revise; tiktok?: TikTok; topics?: string; clean?: string; review?: Rows; plan?: (wanted: number[], round: number) => unknown[]; more?: Record<number, Partial<ReelScene>> }
 const draws = (wanted: number[], round = 0) => wanted.map((no) => ({ no, subject: SUBJECTS[(no - 1 + round * 4) % 9], kind: SUBJECTS[(no - 1 + round * 4) % 9], distance: 'close', angle: 'top', picture: 'On a table.' }))
 /** Answers as the model does: which pictures fit, what to draw, and how the finished frames look: fine, unless `review` says otherwise. */
-function answers(picks: () => string, { review = () => [], plan = draws, topics = '{"adegan":[]}' }: Pick<Told, 'review' | 'plan' | 'topics'> = {}) {
+function answers(picks: () => string, { review = () => [], plan = draws, topics = '{"adegan":[]}', clean = 'semua' }: Pick<Told, 'review' | 'plan' | 'topics' | 'clean'> = {}) {
   let plans = 0
   let reviews = 0
   vi.mocked(writerCompletion).mockImplementation(async ([system, user]) => {
@@ -69,6 +69,7 @@ function answers(picks: () => string, { review = () => [], plan = draws, topics 
       return JSON.stringify({ adegan: plan(wanted, plans++) })
     }
     if (String(system.content).startsWith('Kamu pencari klip')) return topics
+    if (String(system.content).startsWith('Kamu penyaring klip')) return clean
     if (!String(system.content).startsWith('Kamu pemeriksa terakhir')) return picks()
     const said = review(reviews++) as { no: number }[]
     return JSON.stringify({ gambar: Array.from({ length: Number(asked.match(/Terlampir (\d+) bingkai/)![1]) }, (_, at) => said.find(({ no }) => no === at + 1) ?? row(at + 1)) })
@@ -707,6 +708,12 @@ describe('a reel that may use TikTok', () => {
     const films = (umum: boolean) => shown(3, [{ benda: [], gambar: [{ no: 1, cocok: 9 }, { no: 2, cocok: 8, umum }] }, one(3), empty], false, 4000, { tiktok: tiktok(['g1', 'g2', 'g3']) })
     expect(await films(true)).toEqual(['film g1', 'film g3', 'film g2'])
     expect(await films(false)).toEqual(['film g1', 'film g3', AI])
+  })
+
+  it('shows the judge only the clean covers, and all of them when nobody could sift', async () => {
+    const films = (clean?: string) => shown(3, [one(1), one(2), one(3)], false, 4000, { clean, tiktok: tiktok(['g1', 'g2', 'g3']) })
+    expect(await films('{"bersih":[2, 3, 99, "x"]}')).toEqual(['film g2', 'film g3', 'g1'])
+    expect(await films()).toEqual(['film g1', 'film g2', 'film g3'])
   })
 
   it('refuses a film with a QR code in it', async () => {

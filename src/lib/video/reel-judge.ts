@@ -11,7 +11,7 @@ import type { ReelScene } from './options'
 import type { Patience } from './patience'
 import { forgedIn, framing, lastJson, parseReelReview, readDrawings, saidOf, type Drawings, type Review } from './reel-drawings'
 import { otherDish, readNamed, standsFor, type Named } from './reel-named'
-import { buildFilmTopicMessages, buildReelDrawMessages, buildReelPickMessages, buildReelReviewMessages, FIT_MIN, type PickCandidate, type ReviewShot } from './reel-prompt'
+import { buildFilmSiftMessages, buildFilmTopicMessages, buildReelDrawMessages, buildReelPickMessages, buildReelReviewMessages, FIT_MIN, type PickCandidate, type ReviewShot } from './reel-prompt'
 import type { ReelScript } from './reel-script'
 
 /** The three questions a reel asks the text model about its pictures: which fit, what to draw, and is it right now. */
@@ -28,6 +28,8 @@ export interface Shown extends PickCandidate { thumb: Buffer }
 const PLAN_TRIES = 3
 /** Numbered sheets the pictures are judged from: upright cells, big enough to see what a picture really shows. */
 export const SHEET = { cells: 12, width: 264, height: 440 }
+/** Covers of films, smaller: here only what lies over the picture counts, and whose face fills it. */
+const COVERS = { cells: 16, width: 200, height: 356 }
 /** Finished frames, bigger: whether a screen is blank or a word is lost only shows from close by. */
 const FRAMES = { cells: 8, width: 300, height: 533 }
 
@@ -147,6 +149,20 @@ export async function filmTopics(asking: Asking, story: BoostStory, scenes: read
       return scenes.map((_, at) => (Array.isArray(rows[at]) ? rows[at] : []).flatMap((topic: unknown) => (typeof topic === 'string' && /[a-z]{2}/i.test(topic) ? [topic.trim().slice(0, 40)] : [])).slice(0, 3))
     },
     { model: writerModel(), logOutput: (topics) => ({ topics }) })) ?? []
+}
+
+/** Which of these covers are free of big words, stickers and strangers' faces, in the same order; null when nobody could look at them. */
+export async function cleanFilms(asking: Asking, covers: readonly Buffer[]): Promise<number[] | null> {
+  const { job: { scope, job }, signal } = asking
+  const sheets = await sheetsOf(covers, COVERS)
+  return insist(asking, 'penyaringan klip TikTok', () => runLogged(scope.userId, 'content_slide', { purpose: 'reel_film_sift', projectId: job.project_id },
+    async () => {
+      const content = await writerCompletion(buildFilmSiftMessages(covers.length, sheets), signal, undefined, 'low')
+      const clean: unknown = lastJson(content)?.bersih
+      if (!Array.isArray(clean)) throw new AiOutputError(snippetOf(content))
+      return covers.flatMap((_, index) => (clean.some((no) => Number(no) === index + 1) ? [index] : []))
+    },
+    { model: writerModel(), logOutput: (clean) => ({ covers: covers.length, clean: clean.map((index) => index + 1) }) }))
 }
 
 /** Which pictures fit which sentence, judged from what they show; null when nobody could look at them. */

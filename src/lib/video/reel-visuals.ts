@@ -25,7 +25,7 @@ import type { ReelCard } from './reel-cards'
 import { cardsMax, CLOSER_ZOOM, fillSpeed, type ReelVisual, type SceneVisuals } from './reel-doc'
 import { reviewFaults, type Drawings } from './reel-drawings'
 import { reelFrames } from './reel-frames'
-import { filmTopics, judgePictures, noPicks, planDrawings, reviewFrames, SHEET, type Asking, type ReelPick, type Shown, type Told } from './reel-judge'
+import { cleanFilms, filmTopics, judgePictures, noPicks, planDrawings, reviewFrames, SHEET, type Asking, type ReelPick, type Shown, type Told } from './reel-judge'
 import { videoLabels } from './reel-labels'
 import { namesElsewhere, saysName, showsProduct, standsFor, tellsFact } from './reel-named'
 import { drawingPrompt, FIT_MIN, type Drawing, type ReviewShot } from './reel-prompt'
@@ -63,8 +63,7 @@ const VICTIM = /\b\d{1,3}[ -](?:tahun|years? old|year-old)\b/i
 /** The words under a news photo of somebody with the product in hand. */
 const IN_HAND = /\b(?:menggenggam|memegang|menunjukkan|memperlihatkan|memamerkan|mencoba|hold(?:s|ing)?|show(?:s|ing))\b/i
 const SHEET_MAX = 3 * SHEET.cells
-/** More to choose from where film is to be had: half of the TikTok covers carry big words and are turned down. */
-const FILM_SHEET_MAX = 5 * SHEET.cells
+const FILM_SHEET_MAX = 4 * SHEET.cells
 /** Film for one scene is cut from the start of the file; a longer or heavier one isn't worth the wait. */
 const FILM_MS = 20_000
 const FILM_BYTES = 80 * 1024 * 1024
@@ -182,6 +181,7 @@ export async function findReelVisuals(
 
   const search = new PictureSearch(signal, sources, !mayDraw, `${story.summary} ${story.article}`, tiktok)
   const { places } = search
+  search.sift = (thumbs) => cleanFilms(askingFor(ASK_MS, sources), thumbs)
   if (tiktok) search.topics = new Map((await filmTopics(askingFor(ASK_MS, sources), story, scenes)).flatMap((topics, scene) => (topics.length ? [[scenes[scene].voice, topics]] : [])))
   const candidate = ({ hit, thumb, focus }: Found): Candidate => ({ title: hit.title, about: hit.about, kind: hit.kind, news: false, hit, thumb, focus })
   const shown: Candidate[] = [
