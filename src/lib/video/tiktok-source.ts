@@ -1,5 +1,5 @@
 import 'server-only'
-import { copyFile, readFile } from 'node:fs/promises'
+import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { quote, readJson } from '../ai'
 import type { BoostStory } from '../boost-script'
@@ -12,7 +12,7 @@ import { clip } from '../script-options'
 import type { TikTokTrend } from '../tiktok-trend-options'
 import { transcribe } from './engine/node/transcribe'
 import { VideoError } from './error'
-import { poster, probe } from './ffmpeg'
+import { poster, probe, silentCopy } from './ffmpeg'
 import { heavy } from './heavy'
 import type { ReelHit, TikTok } from './tiktok'
 
@@ -30,6 +30,15 @@ const TRANSCRIPT_MAX = 6000
 /** Less than this can't carry five scenes without making things up. */
 const MATERIAL_MIN = 220
 const MATERIAL_MAX = 3500
+/**
+ * The film stands in a reel in pieces from different parts of it, each long enough for one scene. No more than these:
+ * with more of them the reel would be the film again with another voice.
+ */
+const PIECE_MS = 9000
+const PIECES = 3
+const PIECE_BYTES = 40 * 1024 * 1024
+/** Where in a piece the still is taken that stands for it; `reel-visuals.ts` looks at the same moment. */
+const PIECE_STILL_MS = 4400
 
 const READER = `Kamu periset redaksi. Dari satu video TikTok kamu menyusun BAHAN untuk penulis naskah yang akan membuat video baru dengan kata-katanya sendiri.
 Kamu melihat keterangan pembuatnya, transkrip otomatis suaranya (bisa salah dengar, bisa hanya lirik lagu), dan beberapa cuplikan bernomor dari awal sampai akhir.
@@ -63,12 +72,23 @@ export function storyOf(trend: TikTokTrend, material: string, told: TikTokAngle,
   }
 }
 
-/** The searcher with the film the story is about in front of every answer: it is here already, and fits it best. */
-export function withOwnFilm(tiktok: TikTok, own: ReelHit, path: string, cover: Buffer | null): TikTok {
+/** Where the pieces start, spread over the film. One shorter than two pieces stays whole. */
+export function pieceStarts(durationMs: number): number[] {
+  const count = Math.min(PIECES, Math.max(1, Math.floor(durationMs / PIECE_MS)))
+  return Array.from({ length: count }, (_, no) => Math.round(durationMs / count * no))
+}
+
+/** The searcher with pieces of the film the story is about in front of every answer: it is here already, and fits best. */
+function withOwnFilm(tiktok: TikTok, own: ReelHit, path: string, pieces: readonly { startMs: number; cover: Buffer }[], signal: AbortSignal): TikTok {
+  const hits = pieces.map((_, no): ReelHit => ({ ...own, key: `${own.key}:${no}` }))
+  const pieceOf = (hit: ReelHit) => pieces[hits.findIndex(({ key }) => key === hit.key)]
   return {
-    search: async (topic, until) => [own, ...(await tiktok.search(topic, until)).filter((hit) => hit.key !== own.key)],
-    save: (hit, to) => (hit.key === own.key ? copyFile(path, to) : tiktok.save(hit, to)),
-    cover: (hit) => (hit.key === own.key ? cover : null),
+    search: async (topic, until) => [...hits, ...(await tiktok.search(topic, until)).filter((hit) => hit.key !== own.key)],
+    save: (hit, to) => {
+      const piece = pieceOf(hit)
+      return piece ? silentCopy(path, to, pieces.length > 1 ? PIECE_MS : 2 * PIECE_MS, PIECE_BYTES, signal, piece.startMs) : tiktok.save(hit, to)
+    },
+    cover: (hit) => pieceOf(hit)?.cover ?? null,
   }
 }
 
@@ -83,7 +103,7 @@ export async function readTikTok(
   }
   try {
     await tiktok.save(own, film)
-    const { words, frames } = await heavy(signal, async () => {
+    const { words, frames, pieces } = await heavy(signal, async () => {
       const { durationMs, hasAudio } = await probe(film, signal)
       // A film without speech still has its caption and its pictures.
       const heard = hasAudio ? await transcribe(film, { language: 'id', signal }).catch((error: unknown) => {
@@ -91,17 +111,20 @@ export async function readTikTok(
         console.error('[video] suara TikTok tidak tertulis, lanjut dari keterangan dan gambarnya:', describeError(error))
         return { words: [] }
       }) : { words: [] }
-      const pictures: Buffer[] = []
-      for (let at = 0; at < FRAMES; at++) {
-        const out = join(dir, `tiktok-asal-${at}.jpg`)
-        await poster(film, out, Math.round(durationMs * (at + 0.5) / FRAMES), signal)
-        pictures.push(await readFile(out))
+      const still = join(dir, 'tiktok-asal.jpg')
+      const picture = async (atMs: number) => {
+        await poster(film, still, Math.round(atMs), signal)
+        return readFile(still)
       }
-      return { words: heard.words.map(({ text }) => text).join(' ').slice(0, TRANSCRIPT_MAX), frames: pictures }
+      const pictures: Buffer[] = []
+      for (let at = 0; at < FRAMES; at++) pictures.push(await picture(durationMs * (at + 0.5) / FRAMES))
+      const parts: { startMs: number; cover: Buffer }[] = []
+      for (const startMs of pieceStarts(durationMs)) parts.push({ startMs, cover: await picture(startMs + Math.min(PIECE_STILL_MS, 0.6 * durationMs)) })
+      return { words: heard.words.map(({ text }) => text).join(' ').slice(0, TRANSCRIPT_MAX), frames: pictures, pieces: parts }
     })
     const material = readMaterial(await writerCompletion(buildReaderMessages(trend, words, await contactSheet(frames)), signal, undefined, 'low'))
     if (!material) throw new VideoError('tiktok_unreadable')
-    return { story: storyOf(trend, material, told, locale), tiktok: withOwnFilm(tiktok, own, film, frames[1]) }
+    return { story: storyOf(trend, material, told, locale), tiktok: withOwnFilm(tiktok, own, film, pieces, signal) }
   } catch (error) {
     signal.throwIfAborted()
     console.error('[video] video TikTok tidak bisa dijadikan bahan:', describeError(error))
