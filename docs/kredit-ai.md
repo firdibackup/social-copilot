@@ -19,6 +19,7 @@ Sisa kuota tidak terbawa ke periode berikutnya. Periode dimulai dan berakhir ber
 | `content` | 3 | 0,03% | Caption dan rencana slide untuk konten baru |
 | `content_slide` | 0 | 0% | Membuat gambar tiap slide. Sudah dibayar di muka lewat `contentCost` |
 | `slide_edit` | 20 | 0,2% | Merevisi atau menggambar ulang satu slide |
+| `video_export` | 20 | 0,2% | Satu ekspor di Editor video, berapa pun panjangnya (sampai 90 detik). Ekspor ulang proyek yang sama dalam 24 jam gratis, dan ekspor pertama Reels otomatis sudah termasuk harganya. Gagal atau dibatalkan: kembali utuh. Akun gratis memakai jatah `videos`, bukan kredit |
 | `caption_edit` | 2 | 0,02% | Menulis ulang caption |
 | `content_ideas` | 2 | 0,02% | Tombol "Cari ide" (tidak ditampilkan di UI) |
 | `content_script` | 3 | 0,03% | Tombol "Buat skrip" di ide: skrip per slide sebelum konten dibuat |

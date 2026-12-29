@@ -56,6 +56,8 @@ export const TASK_CREDITS: Record<LoggedTask, number> = {
   magic_layers: 10,
   /** Brand › Akun acuan tulisan: run once per brand by the worker (runLogged's `unmetered`). */
   editorial_reference: 0,
+  /** One export of the video editor; the same video again within EXPORT_WINDOW_MS is free (video/export-terms.ts). */
+  video_export: 20,
 }
 
 /**
@@ -99,6 +101,16 @@ export interface TrialLimits {
   dailyContents: number
   /** Storage per free user in MB, over the media and brand buckets; a full one only blocks new files. */
   storageMb: number
+  /** Videos exported from the video editor, in total. */
+  videos: number
+  /** The longest video of a free account, in seconds. */
+  videoSeconds: number
+  /** How often the same video may be exported again within its 24 hours. */
+  videoRepeats: number
+  /** Storage per free user in MB for the video editor's files, apart from `storageMb`. */
+  videoStorageMb: number
+  /** Days after its export that a free account's video project is deleted with its files. */
+  videoDays: number
 }
 
 /** Admin › Pengaturan › Paket gratis overrides these (app_settings.trial_*); they are the columns' defaults too. */
@@ -112,6 +124,11 @@ export const DEFAULT_TRIAL_LIMITS: TrialLimits = {
   publish: 3,
   dailyContents: 60,
   storageMb: 50,
+  videos: 1,
+  videoSeconds: 60,
+  videoRepeats: 3,
+  videoStorageMb: 200,
+  videoDays: 7,
 }
 
 /**
@@ -121,7 +138,7 @@ export const DEFAULT_TRIAL_LIMITS: TrialLimits = {
 export const TRIAL_TASKS: Partial<Record<LoggedTask, number>> = { content: 3, content_slide: 0, chat: 0, chat_summary: 0 }
 
 /** The trial's counters in trial_usage; each allows that many uses of TrialLimits in total. */
-export type TrialCounter = 'revision' | 'writing' | 'publish'
+export type TrialCounter = 'revision' | 'writing' | 'publish' | 'videos'
 
 /** The tasks the trial covers by count instead of by price. */
 export const TRIAL_COUNTED: Partial<Record<LoggedTask, TrialCounter>> = {
@@ -129,6 +146,7 @@ export const TRIAL_COUNTED: Partial<Record<LoggedTask, TrialCounter>> = {
   caption_edit: 'revision',
   content_script: 'writing',
   content_ideas: 'writing',
+  video_export: 'videos',
 }
 
 /** What is left of a user's trial, for the meter and the paywall. */

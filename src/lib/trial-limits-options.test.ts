@@ -4,16 +4,19 @@ import { parseTrialLimits, readTrialLimits, trialLimitColumns } from './trial-li
 
 const form = (overrides: Record<string, string> = {}) => ({
   contents: '4', contentsBonus: '0', maxSlides: '8', chatMessages: '25', revision: '5', writing: '10', publish: '1', dailyContents: '200', storageMb: '75',
+  videos: '2', videoSeconds: '45', videoRepeats: '0', videoStorageMb: '150', videoDays: '14',
   ...overrides,
 })
 
 describe('parseTrialLimits', () => {
   it('reads every field and writes them back as the app_settings columns', () => {
     const parsed = parseTrialLimits(form())
-    expect(parsed).toEqual({ limits: { contents: 4, contentsBonus: 0, maxSlides: 8, chatMessages: 25, revision: 5, writing: 10, publish: 1, dailyContents: 200, storageMb: 75 } })
+    expect(parsed).toEqual({ limits: { contents: 4, contentsBonus: 0, maxSlides: 8, chatMessages: 25, revision: 5, writing: 10, publish: 1, dailyContents: 200, storageMb: 75,
+      videos: 2, videoSeconds: 45, videoRepeats: 0, videoStorageMb: 150, videoDays: 14 } })
     expect('limits' in parsed && trialLimitColumns(parsed.limits)).toEqual({
       trial_contents: 4, trial_contents_bonus: 0, trial_max_slides: 8, trial_chat_messages: 25,
       trial_revisions: 5, trial_writing: 10, trial_publish: 1, trial_daily_contents: 200, trial_storage_mb: 75,
+      trial_videos: 2, trial_video_seconds: 45, trial_video_repeats: 0, trial_video_storage_mb: 150, trial_video_days: 14,
     })
   })
 

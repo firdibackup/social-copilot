@@ -212,6 +212,7 @@
     "contentLayoutAndCaption": "Content layout and caption",
     "alreadyPaidSlides": "Already-paid slides",
     "editImage": "Edit image",
+    "videoExport": "Video export (per file)",
     "magicLayers": "Magic split (per unit; 3x per slide, 5x with object, 4x object only in the editor)",
     "editCaption": "Edit caption",
     "writeThreads": "Write Threads",
@@ -241,6 +242,7 @@
     "creditsPerMonth": "Credits per month",
     "chatsPerDay": "Chats per day",
     "researchPerDay": "Research per day",
+    "videoDaily": "Video exports per day",
     "storageMb": "Storage per user (MB)",
     "availableForPurchase": "Available for purchase",
     "priority1On1Support": "Priority 1-on-1 support",
@@ -793,6 +795,26 @@
       "storageMb": {
         "label": "Storage (MB)",
         "hint": "File space per free user. When it is full, only new uploads are refused."
+      },
+      "videos": {
+        "label": "Videos",
+        "hint": "Video exports for the life of a free account."
+      },
+      "videoSeconds": {
+        "label": "Video length (seconds)",
+        "hint": "The longest video a free account can export."
+      },
+      "videoRepeats": {
+        "label": "Re-exports",
+        "hint": "Free re-exports of the same video within 24 hours."
+      },
+      "videoStorageMb": {
+        "label": "Video storage (MB)",
+        "hint": "File space of the video editor, apart from the normal storage."
+      },
+      "videoDays": {
+        "label": "Delete videos after (days)",
+        "hint": "A free account's project and files are deleted this many days after the last export. Those with a plan or a scheduled post are kept."
       }
     },
     "applies": "Changes apply to every free user within 30 seconds. Lowering a limit takes nothing back that was used; it only stops further use.",

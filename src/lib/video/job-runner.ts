@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Locale } from '@/i18n/locale-config'
 import { runLogged } from '../ai'
-import { imageModel } from '../app-settings'
+import { imageModel, trialLimits } from '../app-settings'
 import { signMediaUrls } from '../assets'
 import type { AccountScope } from '../auth'
 import { describeError } from '../errors'
@@ -17,6 +17,7 @@ import { docKey } from './doc-key'
 import { downloadLink, LINK_CLIP_MS } from './download'
 import { renderVideo, transcribe, TranscribeError } from './engine/server'
 import { answered, VideoError } from './error'
+import { assertExportLength, exportTerms } from './export-terms'
 import { videoErrorCode } from './error-code'
 import { fetchHit } from './fetch-hit'
 import { cutSound, ffmpegPath, ffprobePath } from './ffmpeg'
@@ -26,7 +27,7 @@ import { settleVideoJob, updateVideoJob, videoJobActive, type VideoJobRow } from
 import { finishVideoAsset, loadVideoAssets, type VideoAssetRow } from './media'
 import { MIN_RENDER_MS, type AssetKind, type JobStep, type MediaHit, type VoiceName } from './options'
 import { prepareFile } from './prepare'
-import { loadVideoProject, type StoredRender } from './projects'
+import { deleteVideoProject, loadVideoProject, type StoredRender } from './projects'
 import { makeReel, type ReelPayload } from './reel'
 import type { RenderFile } from './render'
 import { removeVideoFiles, saveSigned, signVideoPaths, storeVideoFile } from './storage'
@@ -183,11 +184,25 @@ async function fetchFiles(userId: string, ids: readonly string[], dir: string, s
 
 /** The project as an MP4 with its cover. It replaces the project's last render. */
 async function runRender(context: JobContext): Promise<void> {
-  const { job, scope, dir, signal, report } = context
-  const { doc, revision } = await loadVideoProject(scope, job.project_id ?? '')
-  const durationMs = docDurationMs(doc)
+  const { job, scope } = context
+  const project = await loadVideoProject(scope, job.project_id ?? '')
+  const durationMs = docDurationMs(project.doc)
   if (!durationMs) throw new VideoError('empty_doc')
   if (durationMs < MIN_RENDER_MS) throw new VideoError('too_short')
+  const terms = await exportTerms(scope.userId, project.id)
+  assertExportLength(terms, durationMs)
+  // Written before the work: the charge of a finished job opens the free 24 hours or uses one of its repeats.
+  await updateVideoJob(job, { charge: terms.charge })
+  if (!terms.cost) return drawExport(context, project, durationMs)
+  // Held now, taken once the file is stored, given back when it fails, is cancelled or its worker dies.
+  await runLogged(scope.userId, 'video_export', { projectId: project.id, durationMs }, () => drawExport(context, project, durationMs), {
+    model: 'video-worker', logOutput: () => null,
+    onReserved: ({ reservation, trialUse }) => updateVideoJob(job, { reservation_id: reservation, trial_use: trialUse }),
+  })
+}
+
+async function drawExport(context: JobContext, { doc, revision }: Awaited<ReturnType<typeof loadVideoProject>>, durationMs: number): Promise<void> {
+  const { job, scope, dir, signal, report } = context
   report('preparing', 2)
   const files = await fetchFiles(scope.userId, docAssetIds(doc), dir, signal)
   const [outPath, coverPath] = [join(dir, 'out.mp4'), join(dir, 'cover.jpg')]
@@ -272,13 +287,27 @@ export async function processVideoJob(job: VideoJobRow, stopping: AbortSignal): 
   }
 }
 
-/** Deletes what nothing uses any more, a day after it was made. Uploads and recordings stay until the owner deletes them. */
-export async function sweepVideoFiles(): Promise<void> {
-  const assets = unwrap(await db().rpc('video_unused_assets', { p_limit: 200 })) as VideoAssetRow[]
+async function deleteUnused(assets: readonly VideoAssetRow[]): Promise<void> {
   for (const asset of assets) {
     // A project may have taken it meanwhile: the foreign key then refuses, and its files stay.
     const { error } = await db().from('video_assets').delete().eq('id', asset.id)
     if (!error) await removeVideoFiles([asset.raw_path, asset.storage_path, asset.proxy_path, asset.poster_path])
+  }
+}
+
+/** Deletes what nothing uses any more, a day after it was made. Uploads and recordings stay until the owner deletes them. */
+export async function sweepVideoFiles(): Promise<void> {
+  await deleteUnused(unwrap(await db().rpc('video_unused_assets', { p_limit: 200 })) as VideoAssetRow[])
+  const { videoDays } = await trialLimits()
+  const expired = unwrap(await db().rpc('video_trial_expired', { p_days: videoDays, p_limit: 50 })) as { id: string; user_id: string; account_id: string; asset_ids: string[] }[]
+  for (const project of expired) {
+    console.log(`[video] proyek akun gratis dihapus, ${videoDays} hari setelah ekspor:`, project.id)
+    try {
+      await deleteVideoProject({ userId: project.user_id, accountId: project.account_id }, project.id)
+      await deleteUnused((await loadVideoAssets(project.user_id, project.asset_ids)).files)
+    } catch (error) {
+      console.error('[video] proyek akun gratis gagal dihapus, dicoba lagi nanti:', describeError(error))
+    }
   }
   const lost = unwrap(await db().rpc('video_lost_objects', { p_limit: 200 })) as string[]
   await removeVideoFiles(lost)

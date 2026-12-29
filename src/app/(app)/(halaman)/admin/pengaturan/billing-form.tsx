@@ -21,7 +21,7 @@ export function BillingForm({ catalog, version }: { catalog: BillingCatalog; ver
   asset_tags: t('billing_form.assetTagsPerPhoto'), reply_draft: t('billing_form.replyDraft'), template_analysis: t('billing_form.adminTemplateAnalysis'),
   reference_labels: t('billing_form.referenceCategoriesFromGrid'),
   chat: t('billing_form.mimoChatPerMessage'), deep_search: t('billing_form.researchInAdditionToDailyLimit'), chat_summary: t('billing_form.conversationSummary'),
-  editorial_reference: t('billing_form.editorialReference'),
+  editorial_reference: t('billing_form.editorialReference'), video_export: t('billing_form.videoExport'),
 }
 
   const [config, setConfig] = useState(catalog)
@@ -51,7 +51,7 @@ export function BillingForm({ catalog, version }: { catalog: BillingCatalog; ver
             <label className={LABEL}>{t('billing_form.planId')}<input className={FIELD} value={plan.id} required pattern="[a-z][a-z0-9-]{0,39}" onChange={(e) => updatePlan(index, { id: e.target.value })} /></label>
             <label className={LABEL}>{t('billing_form.name')}<input className={FIELD} value={plan.name} required maxLength={80} onChange={(e) => updatePlan(index, { name: e.target.value })} /></label>
             <label className={`${LABEL} sm:col-span-2`}>{t('billing_form.description')}<input className={FIELD} value={plan.description} maxLength={250} onChange={(e) => updatePlan(index, { description: e.target.value })} /></label>
-            {([['priceIdr', t('billing_form.monthlyPriceMin', { v0: formatRupiah(MIN_PRICE_IDR, locale) }), MIN_PRICE_IDR], ['credits', t('billing_form.creditsPerMonth'), 1], ['chatDaily', t('billing_form.chatsPerDay'), 0], ['researchDaily', t('billing_form.researchPerDay'), 0], ['storageMb', t('billing_form.storageMb'), 1]] as const).map(([key, label, min]) => (
+            {([['priceIdr', t('billing_form.monthlyPriceMin', { v0: formatRupiah(MIN_PRICE_IDR, locale) }), MIN_PRICE_IDR], ['credits', t('billing_form.creditsPerMonth'), 1], ['chatDaily', t('billing_form.chatsPerDay'), 0], ['researchDaily', t('billing_form.researchPerDay'), 0], ['storageMb', t('billing_form.storageMb'), 1], ['videoDaily', t('billing_form.videoDaily'), 0]] as const).map(([key, label, min]) => (
               <label key={key} className={LABEL}>{label}<input className={FIELD} type="number" min={min} step={1} required value={plan[key]} onChange={(e) => updatePlan(index, { [key]: Number(e.target.value) })} /></label>
             ))}
           </div>
