@@ -14,7 +14,7 @@ export const VIDEO_ERRORS = [
   'project_missing', 'project_broken', 'asset_missing', 'daily_limit', 'too_many_projects', 'reel_running', 'reel_exists', 'invalid_media', 'invalid_doc', 'empty_doc', 'too_short', 'over_limit', 'conflict',
   'too_big', 'too_long', 'bad_file', 'rights_missing', 'bad_link', 'link_unsupported', 'source_blocked', 'source_failed', 'no_license', 'license_limits', 'license_sharealike', 'start_late',
   'trend_missing', 'trend_locked', 'article_unreadable', 'script', 'no_pictures', 'pictures_busy', 'voice', 'image', 'subtitle', 'no_speech', 'in_use',
-  'not_rendered', 'already_published', 'post_locked', 'post_publishing', 'caption_long', 'time_invalid', 'publish_closed', 'reels_closed', 'story_sensitive',
+  'trial_length', 'not_rendered', 'already_published', 'post_locked', 'post_publishing', 'caption_long', 'time_invalid', 'publish_closed', 'reels_closed', 'story_sensitive',
 ] as const
 /** A second try ends the same way: no Coba lagi for these. */
 export const FINAL_ERRORS: readonly VideoErrorCode[] = ['reels_closed', 'reel_exists', 'story_sensitive']
@@ -35,7 +35,25 @@ export const UPLOAD_LIMITS: Record<AssetKind, { bytes: number; ms: number }> = {
 export const REEL_UNITS = 5
 /** Instagram takes a reel from 3 seconds. */
 export const MIN_RENDER_MS = 3000
-/** Per user in 24 hours. A render costs no credits, so this is what keeps the small server free for everyone. */
+/** The same video may be exported again for free this long after the export that was paid for. */
+export const EXPORT_WINDOW_MS = 24 * 3_600_000
+/** `paid`: credits. `trial`: one of a free account's videos. `reel`: in the price of the Reels it was made as. `repeat`: again within EXPORT_WINDOW_MS. */
+export type ExportCharge = 'paid' | 'trial' | 'reel' | 'repeat'
+/** What an export would cost now, as the dialog says it: credits, or videos of the free account when `trial`. */
+export interface ExportTerms {
+  charge: ExportCharge
+  cost: number
+  left: number
+  /** Until when a repeat is free. */
+  until: string | null
+  /** Exports in 24 hours. */
+  perDay: number
+  /** None of them is left now. */
+  full: boolean
+  /** `deleteAt`: when this video and its files go, once a free export was made. */
+  trial: { maxSeconds: number; repeats: number; days: number; videos: number; deleteAt: string | null } | null
+}
+/** Per user in 24 hours; a paid plan has its own number of renders (`periodVideoDaily`). */
 export const DAILY_LIMITS: Record<JobKind, number> = { reel: 20, render: 30, media: 80, import: 80, voice: 300, image: 30, subtitle: 20 }
 
 /** Told from the name's ending and the browser's type; the worker looks at the file itself afterwards. */

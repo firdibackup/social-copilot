@@ -1,18 +1,18 @@
 'use client'
 
-import { CalendarClock, CircleAlert, CircleCheck, Download, ImageIcon, X } from 'lucide-react'
+import { CalendarClock, CircleAlert, CircleCheck, Coins, Download, ImageIcon, X } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
-import { showUpgradeDialog } from '@/components/upgrade-dialog'
+import { showUpgradeDialog, UPGRADE_HREF } from '@/components/upgrade-dialog'
 import { CAPTION_MAX_LENGTH, inspectCaption } from '@/lib/caption'
-import { firstOpenDay, formatTime, parseWibInput, slotLabel, suggestedSlot, timesOn, toWibInput } from '@/lib/format'
+import { firstOpenDay, formatShortDateTime, formatTime, parseWibInput, slotLabel, suggestedSlot, timesOn, toWibInput } from '@/lib/format'
 import { errorCode, videoApi } from '@/lib/video/client'
 import { creditLines } from '@/lib/video/compose'
 import { VIDEO_SIZES } from '@/lib/video/doc'
 import { isCurrent } from '@/lib/video/doc-key'
-import type { ProjectPost, VideoErrorCode, VideoRender } from '@/lib/video/options'
+import type { ExportTerms, ProjectPost, VideoErrorCode, VideoRender } from '@/lib/video/options'
 import { ALERT, clock, cx, FIELD, FOCUS, IconButton, Note, PRIMARY, ProgressBar, SECONDARY, Segmented, Slider, Switch } from './controls'
 import { useEditor } from './editor-context'
 import { useInstagram, useMayPublish } from './instagram'
@@ -86,7 +86,7 @@ const Columns = ({ picture, children }: { picture: ReactNode; children: ReactNod
 )
 
 function Finish({ toSchedule, leave }: { toSchedule: () => void; leave: () => void }) {
-  const { project, doc, revision, save, total, finishAt, seek, render: { file, job, starting, error, make, cancel } } = useEditor()
+  const { locale, project, doc, revision, save, total, finishAt, seek, render: { file, job, starting, error, make, cancel } } = useEditor()
   const t = useTranslations('video')
   const h = useTranslations('video.halaman.finish')
   const mayPublish = useMayPublish()
@@ -94,6 +94,16 @@ function Finish({ toSchedule, leave }: { toSchedule: () => void; leave: () => vo
   const [coverAtMs, setCoverAtMs] = useState(Math.min(finishAt ?? 0, last))
   const [recover, setRecover] = useState(false)
   const [stopping, setStopping] = useState(false)
+  const router = useRouter()
+  const [terms, setTerms] = useState<ExportTerms | null>(null)
+  const making = Boolean(job || starting)
+  useEffect(() => {
+    if (making) return
+    let current = true
+    // Without an answer the button stays on; the server checks the balance anyway.
+    videoApi<ExportTerms>(`projects/${project.id}/render`).then((now) => { if (current) setTerms(now) }, () => {})
+    return () => { current = false }
+  }, [making, project.id])
   // Undoing the last change brings the finished file back: what counts is what is in the video, not how often it was saved.
   const changed = useMemo(() => file !== null && !isCurrent(file, { revision: save.state === 'saved' ? revision : -1, doc }), [file, revision, save.state, doc])
   const start = () => {
@@ -103,7 +113,7 @@ function Finish({ toSchedule, leave }: { toSchedule: () => void; leave: () => vo
   }
   const download = file && <DownloadLink file={file} title={project.title} old={changed} />
 
-  if (job || starting) {
+  if (making) {
     const step = t(`steps.${job?.step || 'waiting'}`)
     const running = job?.status === 'running'
     return (
@@ -126,6 +136,7 @@ function Finish({ toSchedule, leave }: { toSchedule: () => void; leave: () => vo
           <p className="flex items-center gap-2 font-semibold"><CircleCheck size={18} className="shrink-0 text-mint-ink" aria-hidden="true" />{h('doneTitle')}</p>
           <p className="mt-1 text-sm text-ink-muted">{h(mayPublish ? 'doneText' : 'doneDownload')}</p>
           <Size file={file} />
+          {terms?.trial?.deleteAt && <p className="mt-1 text-xs text-ink-muted">{h('deleteAt', { date: formatShortDateTime(new Date(terms.trial.deleteAt), locale) })}</p>}
         </div>
         <div className="grid gap-2">
           {mayPublish && <button type="button" className={cx(PRIMARY, TALL)} onClick={toSchedule}><CalendarClock size={16} aria-hidden="true" />{t('halaman.schedule.title')}</button>}
@@ -136,7 +147,10 @@ function Finish({ toSchedule, leave }: { toSchedule: () => void; leave: () => vo
     )
   }
   const short = total < MIN_MS
-  const spent = error === 'daily_limit'
+  const spent = error === 'daily_limit' || Boolean(terms?.full)
+  const lacking = terms !== null && terms.cost > terms.left
+  const tooLong = Boolean(terms?.trial && terms.charge !== 'reel' && total > terms.trial.maxSeconds * 1000)
+  const seePlans = <button type="button" className={cx(SECONDARY, 'h-9')} onClick={() => void showUpgradeDialog(router.push)}>{t('media.seePlans')}</button>
   return (
     <Columns picture={<CoverFrame />}>
       {!short && !spent && (
@@ -146,18 +160,31 @@ function Finish({ toSchedule, leave }: { toSchedule: () => void; leave: () => vo
         </div>
       )}
       {short ? <Note tone="warn" icon={CircleAlert} title={h('tooShort')} />
-        : spent ? <Note tone="warn" icon={CircleAlert} title={h('limitTitle')} text={h('limitText')} />
+        : spent ? <Note tone="warn" icon={CircleAlert} title={h('limitTitle')} text={h('limitText', { count: terms?.perDay ?? 0 })} />
+        : lacking ? <Note tone="warn" icon={Coins} title={terms.trial ? t('media.trialUsed') : t('media.short', { short: terms.cost - terms.left })} text={terms.trial ? terms.trial.deleteAt ? h('trialRepeatsUsed', { count: terms.trial.repeats }) : h('trialUsed', { count: terms.trial.videos }) : h('shortHint', { cost: terms.cost, left: terms.left })}>
+          {terms.trial ? seePlans : <Link href={UPGRADE_HREF} className={cx(SECONDARY, 'h-9')}>{t('media.addCredits')}</Link>}
+        </Note>
+        : tooLong && terms?.trial ? <Note tone="warn" icon={CircleAlert} title={h('trialLength', { seconds: terms.trial.maxSeconds })} text={h('trialLengthHint')}>{seePlans}</Note>
           : error && error !== 'cancelled' ? <Note tone="bad" icon={CircleAlert} title={h('failedTitle')} text={`${t(`errors.${error}`)} ${h('safe')}`} />
             : error === 'cancelled' ? <Note title={h('cancelled')} text={h('safe')} />
               : changed && <Note tone="warn" icon={CircleAlert} title={h('staleTitle')} text={t('finish.old')} />}
       <div className="grid gap-2">
-        <button type="button" disabled={short || spent} onClick={start} className={cx(PRIMARY, TALL)}>{t(file || error ? 'finish.again' : 'finish.make')}</button>
+        <button type="button" disabled={short || spent || lacking || tooLong} onClick={start} className={cx(PRIMARY, TALL)}>{t(file || error ? 'finish.again' : 'finish.make')}</button>
         {download}
         {recover && <button type="button" onClick={() => setRecover(false)} className={cx(SECONDARY, TALL)}>{h('keepFile')}</button>}
       </div>
-      <p className="text-xs text-ink-muted">{h('free')}</p>
+      {terms && !lacking && !spent && <ExportPrice terms={terms} />}
     </Columns>
   )
+}
+
+function ExportPrice({ terms: { charge, cost, left, until, trial } }: { terms: ExportTerms }) {
+  const { locale } = useEditor()
+  const t = useTranslations('video.halaman.finish')
+  const text = charge === 'reel' ? t('priceReel')
+    : charge === 'repeat' ? t(trial ? 'priceRepeatTrial' : 'priceRepeat', { until: until ? formatShortDateTime(new Date(until), locale) : '', count: trial?.repeats ?? 0 })
+      : trial ? t('priceTrial', { count: trial.videos, seconds: trial.maxSeconds, repeats: trial.repeats, days: trial.days }) : t('pricePaid', { cost, left })
+  return <p className="flex gap-2 text-xs text-ink-muted"><Coins size={14} className="mt-px shrink-0" aria-hidden="true" /><span>{text}</span></p>
 }
 
 function Size({ file }: { file: VideoRender }) {

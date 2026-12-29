@@ -81,7 +81,8 @@ export function VideoList({ projects, reels, now, locale }: { projects: VideoPro
   }
 
   const retry = async (project: VideoProjectSummary) => {
-    if (project.job && await run(project.id, () => videoApi(`jobs/${project.job!.id}`, { method: 'POST' }))) router.refresh()
+    const { job } = project
+    if (job && await run(project.id, () => job.kind === 'render' ? videoApi(`projects/${project.id}/render`, { method: 'POST', body: {} }) : videoApi(`jobs/${job.id}`, { method: 'POST' }))) router.refresh()
   }
 
   const toBoost = (shape: string) => <Link href="/boost" className={cx(PRIMARY, shape)}><Flame size={16} aria-hidden="true" />{t('list.toBoost')}</Link>
@@ -145,7 +146,7 @@ export function VideoList({ projects, reels, now, locale }: { projects: VideoPro
                   {broken && (
                     <>
                       <p className="mt-1 text-xs text-red-800">{t(`errors.${project.job!.error ?? 'server'}`)}</p>
-                      {reels && !FINAL_ERRORS.includes(project.job!.error ?? 'server') && <button type="button" disabled={busy !== null} onClick={() => void retry(project)} aria-label={`${t('reel.retry')}: ${project.title}`} className={cx('mt-1 min-h-11 text-sm font-semibold text-accent-deep hover:underline disabled:opacity-50 lg:min-h-8', FOCUS)}>{t('reel.retry')}</button>}
+                      {(reels || project.job!.kind === 'render') && !FINAL_ERRORS.includes(project.job!.error ?? 'server') && <button type="button" disabled={busy !== null} onClick={() => void retry(project)} aria-label={`${t('reel.retry')}: ${project.title}`} className={cx('mt-1 min-h-11 text-sm font-semibold text-accent-deep hover:underline disabled:opacity-50 lg:min-h-8', FOCUS)}>{t('reel.retry')}</button>}
                     </>
                   )}
                 </div>

@@ -117,7 +117,7 @@ export async function startVideoUpload(scope: AccountScope, file: { name: string
   const kind = uploadKind(file.name, file.type)
   if (!kind || !(file.bytes > 0)) throw new VideoError('bad_file')
   if (file.bytes > UPLOAD_LIMITS[kind].bytes) throw new VideoError('too_big')
-  if (!(await hasStorageRoom(scope.userId, file.bytes))) throw new VideoError('storage')
+  if (!(await hasStorageRoom(scope.userId, file.bytes, 'video'))) throw new VideoError('storage')
   const id = randomUUID()
   const rawPath = `${scope.userId}/raw/${id}`
   await createVideoAsset(scope, {
@@ -134,7 +134,7 @@ export async function finishVideoUpload(scope: AccountScope, id: string): Promis
   const bytes = await videoObjectBytes(row.raw_path)
   const problem = bytes === null ? 'bad_file' : bytes > UPLOAD_LIMITS[row.kind].bytes ? 'too_big'
     // The object itself already counts here.
-    : !(await hasStorageRoom(scope.userId)) ? 'storage' : null
+    : !(await hasStorageRoom(scope.userId, 0, 'video')) ? 'storage' : null
   if (problem) {
     if (bytes !== null) await removeVideoFiles([row.raw_path])
     unwrap(await db().from('video_assets').delete().eq('id', id).eq('user_id', scope.userId).select('id'))

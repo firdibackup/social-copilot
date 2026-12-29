@@ -44,12 +44,17 @@ export async function storageUsed(userId: string): Promise<number> {
 
 /**
  * Whether `incoming` more bytes still fit. Lowering a quota deletes nothing: a user above it only can't add files.
+ * A free account's video files have room of their own (`place`); a plan has one room for everything.
  * Unreadable usage or quota fails open: a Storage hiccup shouldn't block work.
  */
-export async function hasStorageRoom(userId: string, incoming = 0): Promise<boolean> {
+export async function hasStorageRoom(userId: string, incoming = 0, place: 'media' | 'video' = 'media'): Promise<boolean> {
   try {
-    const [used, quota] = await Promise.all([storageUsed(userId), storageQuotaBytes(userId)])
-    return used + incoming <= quota
+    const [used, quota, period] = await Promise.all([storageUsed(userId), storageQuotaBytes(userId), getCurrentPeriod(userId)])
+    if (period) return used + incoming <= quota
+    const { data, error } = await db().rpc('video_storage_used', { p_user_id: userId })
+    if (error) throw new Error(`Supabase: ${error.message}`)
+    const video = Number(data ?? 0)
+    return place === 'video' ? video + incoming <= (await trialLimits()).videoStorageMb * MB : used - video + incoming <= quota
   } catch (error) {
     console.error('[storage] pemakaian tidak terbaca:', error instanceof Error ? error.message : error)
     return true

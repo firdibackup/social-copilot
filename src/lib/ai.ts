@@ -119,6 +119,8 @@ export type LoggedTask =
   | 'magic_layers'
   /** Brand › Akun acuan tulisan: finding a niche account and reading its carousels (Apify + AI), never charged. */
   | 'editorial_reference'
+  /** One MP4 from the video editor, drawn by our own worker. */
+  | 'video_export'
 
 interface GenerationLog {
   reservation_id?: string | null
