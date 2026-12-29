@@ -41,3 +41,12 @@ export async function canMakeReels(user: SessionUser | string): Promise<boolean>
   const access = videoAccess === 'off' ? videoAccess : reelAccess === 'all' ? videoAccess : reelAccess
   return typeof user === 'string' ? allowsId(access, user) : allows(access, user)
 }
+
+/**
+ * Whether this user may see what is popular on TikTok and make a Reels from it. Never wider than admins and test
+ * accounts, whatever the switches for Reels say: other people's films aren't free to use, so opening this to customers
+ * needs a new decision from the owner.
+ */
+export async function mayUseTikTok(user: SessionUser | string): Promise<boolean> {
+  return (typeof user === 'string' ? await allowsId('test', user) : allows('test', user)) && canMakeReels(user)
+}

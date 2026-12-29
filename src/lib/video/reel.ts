@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto'
 import { AiOutputError, loadAccountBrandContext, runLogged } from '../ai'
 import type { ContentLanguage } from '../ai-language'
 import { getAppSettings, writerModel } from '../app-settings'
-import { loadBoostSource } from '../boost-job'
+import { loadBoostSource, type BoostSource } from '../boost-job'
 import { fetchNewsPhoto } from '../boost-photo'
 import { getBrandVisual, type BrandVisual } from '../brand'
 import { describeError } from '../errors'
@@ -11,7 +11,8 @@ import { isGoogleFont } from '../google-fonts'
 import { clip } from '../script-options'
 import { db } from '../supabase'
 import { TEMPLATE_CAPTION_MAX } from '../template-fill-ai'
-import { canMakeReels } from './access'
+import { getTikTokTrend } from '../tiktok-trends'
+import { canMakeReels, mayUseTikTok } from './access'
 import { answered, VideoError } from './error'
 import type { JobContext } from './job-runner'
 import { updateVideoJob } from './jobs'
@@ -21,12 +22,23 @@ import { buildReelDoc, filmShare, sceneSpans, type SceneVisuals } from './reel-d
 import { reelSourceLabel } from './reel-prompt'
 import { isGriefOrCrime, reviseReelScript, shortenReel, writeReelScript } from './reel-script'
 import { findReelVisuals, type NewsPhoto, type Revise } from './reel-visuals'
-import { openTikTok } from './tiktok'
+import { openTikTok, type TikTok } from './tiktok'
+import { readTikTok, type TikTokAngle } from './tiktok-source'
 import { docAssetIds } from './timeline'
 import { parseVideoDoc } from './validate'
 import { speak, type SpokenLine } from './voice'
 
-export interface ReelPayload { trendId: string; language: ContentLanguage; voice: VoiceName; music: boolean }
+/** `tiktok`: `trendId` is a film from Viral di TikTok, told with this pillar and angle; without it, a news story. */
+export interface ReelPayload { trendId: string; language: ContentLanguage; voice: VoiceName; music: boolean; tiktok?: TikTokAngle }
+
+/** A film from Viral di TikTok as a story, with the film itself for its scenes. Asks again who may have it: the job may have waited. */
+async function tikTokSource(trendId: string, told: TikTokAngle, { scope, dir, signal }: JobContext, locale: 'id' | 'en'): Promise<BoostSource & { tiktok: TikTok }> {
+  const tiktok = (await mayUseTikTok(scope.userId)) ? await openTikTok(scope.userId, signal) : null
+  if (!tiktok) throw new VideoError('reels_closed')
+  const trend = await getTikTokTrend(trendId)
+  if (!trend) throw new VideoError('trend_missing')
+  return { ...(await readTikTok(trend, told, tiktok, { dir, signal }, locale)), photo: null, photos: [] }
+}
 
 const RATE_PCT = 0
 /** The credits under the caption, whole lines only: half an address names nobody. */
@@ -38,13 +50,14 @@ const CARD_ROLES = ['utama', 'sekunder', 'aksen'] as const
 const brandColors = (kit: BrandVisual | null) => CARD_ROLES.flatMap((role) => kit?.colors.find((color) => color.role === role)?.hex ?? [])
 
 /** A Boost story as a finished project: script, voice, subtitles, pictures. Charged once, and only when it is stored. */
-export async function makeReel(context: JobContext, { trendId, language, voice, music }: ReelPayload): Promise<void> {
+export async function makeReel(context: JobContext, { trendId, language, voice, music, tiktok: told }: ReelPayload): Promise<void> {
   const { job, scope, dir, signal, report, check } = context
   const locale = language === 'en' ? 'en' : 'id'
   // The switch may have closed since it was queued; it holds no credits yet.
   if (!(await canMakeReels(scope.userId))) throw new VideoError('reels_closed')
   report('reading', 3)
-  const source = await loadBoostSource(trendId, locale, signal)
+  const film = told ? await tikTokSource(trendId, told, context, locale) : null
+  const source = film ?? await loadBoostSource(trendId, locale, signal)
   if (!source) throw new VideoError('trend_missing')
   const { story } = source
   // Without the article the reel would be made of a title. Before the credits are held and anything is drawn or read out.
@@ -107,7 +120,7 @@ export async function makeReel(context: JobContext, { trendId, language, voice, 
       }
     }
     // The face of somebody in a TikTok has no place in a story of harm or fraud.
-    const tiktok = script.sensitive || script.crime ? null : await openTikTok(scope.userId, signal)
+    const tiktok = script.sensitive || script.crime ? null : film?.tiktok ?? await openTikTok(scope.userId, signal)
     const visuals = await findReelVisuals(context, story, script, spansOf(spoken), photos, assemble, (done, step) => report(step, 40 + done * 53), language, revise, tiktok)
     report('assembling', 95)
     const doc = parseVideoDoc(assemble(visuals))

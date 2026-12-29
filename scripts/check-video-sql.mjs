@@ -42,6 +42,7 @@ await db.exec('create table public.app_settings (id boolean primary key)')
 await db.exec(await sql('20261231000000_video_editor_4.sql'))
 await db.exec(await sql('20270101000000_video_editor_5.sql'))
 await db.exec(await sql('20270103000000_video_editor_7.sql'))
+await db.exec(await sql('20270107000000_tren_tiktok.sql'))
 
 const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
 const [owner, other] = [id(1), id(2)]
@@ -234,4 +235,14 @@ await db.query('delete from video_projects where id=$1', [project])
 assert.equal(await one('select count(*)::int from post_videos where project_id is null'), 2)
 await db.query('delete from auth.users where id=$1', [owner])
 assert.equal(await one('select count(*)::int from video_assets where user_id=$1', [owner]), 0)
+// 17. Viral di TikTok: a film is known once, what is kept has its words, and a deleted account takes only its own marks along.
+const trend = await one(`insert into tiktok_trends (video_id, maker, title, angle, likes, posted_at, kept) values ('7300000000000000001', 'rina.id', 'Judul', 'Sudut', 9000, now(), true) returning id`)
+await fails(db.query(`insert into tiktok_trends (video_id, maker, title, angle, likes, posted_at, kept) values ('7300000000000000001', 'x', 'a', 'b', 1, now(), true)`), 'tiktok_trends_video_id_key')
+await fails(db.query(`insert into tiktok_trends (video_id, maker, likes, posted_at, kept) values ('7300000000000000002', 'x', 1, now(), true)`), 'tiktok_trends_kept_filled')
+await fails(db.query(`insert into tiktok_trends (video_id, maker, likes, posted_at, kept, thumb_url) values ('7300000000000000002', 'x', 1, now(), false, 'https://jahat.test/a')`), 'thumb_url')
+await db.query('insert into auth.users (id) values ($1)', [id(900)])
+await db.query(`insert into tiktok_trend_fits (user_id, account_id, trend_id, hidden) values ($1, 'ig', $2, true)`, [id(900), trend])
+await db.query('delete from auth.users where id=$1', [id(900)])
+assert.deepEqual([await one('select count(*)::int from tiktok_trend_fits'), await one('select count(*)::int from tiktok_trends')], [0, 1])
+for (const table of ['tiktok_trends', 'tiktok_trend_runs', 'tiktok_trend_fits']) assert.equal(await one('select relrowsecurity from pg_class where relname=$1', [table]), true)
 console.log('Video: akses, dua tab, antrean, kredit, batal, coba lagi, render, dan posting Reels lolos.')

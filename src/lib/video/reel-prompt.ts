@@ -24,8 +24,23 @@ export const REEL_LIMITS = {
 } as const
 /** Characters a second, measured on edge-tts by the Writing Partner, and the pause a scene adds. */
 export const SPEED = { ardi: 16, gadis: 13, gapSeconds: 0.5 } as const
-export const reelSourceLine = (story: BoostStory, language: ContentLanguage) => sourceLabel(`${story.source} (${story.url})`, language)
-export const reelSourceLabel = (story: BoostStory, language: ContentLanguage) => sourceLabel(sourceAndDay(story), language)
+/** The maker of a TikTok film is named wherever the source is written; the voice says "TikTok", a handle can't be spoken. */
+const writtenSource = (story: BoostStory) => (story.tiktok ? `@${story.tiktok.maker} (TikTok)` : story.source)
+export const reelSourceLine = (story: BoostStory, language: ContentLanguage) => sourceLabel(`${writtenSource(story)} (${story.url})`, language)
+export const reelSourceLabel = (story: BoostStory, language: ContentLanguage) => sourceLabel(sourceAndDay({ source: writtenSource(story), date: story.date }), language)
+
+/** A film popular on TikTok is told as the brand's own version, never retold. */
+const ownVersion = ({ pillar, angle }: NonNullable<BoostStory['tiktok']>) => [
+  'VERSI KITA',
+  '"BERITA" di atas bukan artikel media, tapi bahan dari satu video yang ramai di TikTok. Semua aturan fakta tetap berlaku untuk bahan itu.',
+  '- Buat video BARU tentang topiknya dengan sudut pandang sendiri: susunan, kalimat, dan pembuka milikmu. Jangan merangkum videonya adegan demi adegan dan jangan menirukan pembuatnya.',
+  '- Pembuka langsung ke topiknya, bukan "ada video viral" atau "lagi ramai di TikTok".',
+  '- Sebut "TikTok" sekali di adegan tengah, mis. "Menurut unggahan yang ramai di TikTok, ...". Jangan mengucapkan nama akun atau nama orang biasa.',
+  '- Klaim pembuatnya tetap klaim, bukan fakta. Jangan mengaku videonya atau pengalamannya milik kita.',
+  ...(pillar ? [`- Pilar konten merek: ${quote(pillar)}`] : []),
+  ...(angle ? [`- Sudut pandang yang dipilih: ${quote(angle)}. Pakai sejauh bahannya mendukung, tanpa fakta baru dan tanpa promosi.`] : []),
+  '',
+]
 
 const WRITER = `Kamu penulis naskah Reels berita untuk Carousely. Tugasmu: mengubah SATU berita menjadi naskah Reels 25 sampai 45 detik, dalam bahasa Indonesia santai (pakai "kamu", bukan "Anda"), pendek, enak diucapkan, dan jujur.
 
@@ -154,6 +169,7 @@ export function buildReelMessages(story: BoostStory, brand: BrandContext | null,
     `ringkasan: ${quote(story.summary)}`,
     `isi: ${quote(story.article)}`,
     '',
+    ...(story.tiktok ? ownVersion(story.tiktok) : []),
     'PENGATURAN',
     `suara: ${voiceLabel}`,
     `gaya merek (hanya untuk gaya bahasa):\n${brand ? describeBrand(brand) : 'netral'}`,

@@ -285,6 +285,7 @@
   },
   "tabs": {
     "trends": "Today's Trends",
+    "tiktok": "Viral on TikTok",
     "moments": "Sales Moments",
     "saved": "Saved"
   },
@@ -315,6 +316,43 @@
     "mine": "My videos",
     "spent": "Your allowance is not enough to make a Reel.",
     "spentText": "You can still edit and download the videos you have.",
-    "options": "See the options"
+    "options": "See the options",
+    "explainTikTok": "We write a new version of this topic with its own script, voice and subtitles. Pieces of the video are used without their sound, with the maker’s name.",
+    "pillar": "Content pillar",
+    "pillarNone": "No pillar, general news",
+    "checkTikTok": "Check the facts, numbers and pictures before you publish. What a TikTok video says may not be true.",
+    "rights": "I have permission to use pieces of this video, or will replace them before publishing."
+  },
+  "tiktok": {
+    "about": "The videos liked fastest on TikTok’s topic pages in the last 7 days. TikTok does not show view counts here, so the order uses likes per hour.",
+    "pillars": "Content pillars",
+    "all": "All",
+    "noPillar": "Outside your pillars",
+    "general": "General",
+    "noStrategy": "Fill in your content strategy to match each trend with your content pillars.",
+    "toBrand": "Open Brand",
+    "matching": "Matching with your content pillars…",
+    "matchFailed": "Trends are not matched with your content pillars yet.",
+    "retry": "Try again",
+    "loadFailed": "The TikTok trends could not be loaded. Try reloading the page.",
+    "empty": "No TikTok trends yet. The list is filled every 3 hours.",
+    "emptyPillar": "No trends for this pillar yet. Try another one.",
+    "likes": "{count} likes",
+    "perHour": "{count} an hour",
+    "angle": "Angle",
+    "watch": "Watch @{maker}’s video on TikTok",
+    "made": "Made",
+    "reel": "Make a Reels",
+    "openReel": "Open Reels",
+    "carousel": "Make a carousel",
+    "opening": "Preparing…",
+    "hide": "Ignore",
+    "hideOne": "Ignore: {title}",
+    "hidden": "Ignored: {title}",
+    "undo": "Undo",
+    "hideFailed": "Could not be changed. Try again in a moment.",
+    "rightsMissing": "First tick the box about permission to use pieces of the video.",
+    "brief": "This idea comes from a topic that is popular on TikTok, posted by @{maker}. Topic: \"{title}\". Content: {summary} The maker’s caption: \"{caption}\". Suggested angle: {angle} Use only the facts above, add no numbers or claims, and write the maker’s opinions as opinions. Connect it to this brand’s business and customers in your own words. Name the source on the last slide: \"Source: @{maker} (TikTok)\".",
+    "note": "Titles, summaries and angles are written by AI from the video’s caption. The rights to the video stay with its maker. A carousel uses only the topic, not the video."
   }
 }

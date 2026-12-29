@@ -285,6 +285,7 @@
   },
   "tabs": {
     "trends": "Tren Hari Ini",
+    "tiktok": "Viral di TikTok",
     "moments": "Momen Jualan",
     "saved": "Disimpan"
   },
@@ -315,6 +316,43 @@
     "mine": "Video saya",
     "spent": "Jatah kontenmu tidak cukup untuk membuat Reels.",
     "spentText": "Video yang sudah ada tetap bisa disunting dan diunduh.",
-    "options": "Lihat pilihan"
+    "options": "Lihat pilihan",
+    "explainTikTok": "Kami susun versi baru dari topik ini: naskah, suara, dan subtitle sendiri. Potongan videonya dipakai tanpa suara asli, dengan nama pembuatnya.",
+    "pillar": "Pilar konten",
+    "pillarNone": "Tanpa pilar, kabar umum",
+    "checkTikTok": "Periksa isi, angka, dan gambarnya sebelum diterbitkan. Isi video TikTok belum tentu benar.",
+    "rights": "Saya sudah punya izin memakai potongan video ini, atau akan menggantinya sebelum terbit."
+  },
+  "tiktok": {
+    "about": "Video yang paling cepat disukai di halaman topik TikTok selama 7 hari terakhir. TikTok tidak membuka jumlah tayangan, jadi urutannya memakai suka per jam.",
+    "pillars": "Pilar konten",
+    "all": "Semua",
+    "noPillar": "Di luar pilar",
+    "general": "Umum",
+    "noStrategy": "Isi strategi konten supaya setiap tren dicocokkan dengan pilar kontenmu.",
+    "toBrand": "Buka Brand",
+    "matching": "Mencocokkan dengan pilar kontenmu…",
+    "matchFailed": "Tren belum dicocokkan dengan pilar kontenmu.",
+    "retry": "Coba lagi",
+    "loadFailed": "Daftar tren TikTok belum bisa dimuat. Coba muat ulang halaman.",
+    "empty": "Belum ada tren TikTok. Daftarnya diisi tiap 3 jam.",
+    "emptyPillar": "Belum ada tren untuk pilar ini. Coba pilar lain.",
+    "likes": "{count} suka",
+    "perHour": "{count} per jam",
+    "angle": "Sudut pandang",
+    "watch": "Tonton video @{maker} di TikTok",
+    "made": "Dibuat",
+    "reel": "Jadikan Reels",
+    "openReel": "Buka Reels",
+    "carousel": "Buat carousel",
+    "opening": "Menyiapkan…",
+    "hide": "Abaikan",
+    "hideOne": "Abaikan: {title}",
+    "hidden": "Diabaikan: {title}",
+    "undo": "Urungkan",
+    "hideFailed": "Belum bisa diubah. Coba lagi sebentar lagi.",
+    "rightsMissing": "Centang dulu soal izin memakai potongan videonya.",
+    "brief": "Ide ini dari topik yang ramai di TikTok, diunggah @{maker}. Topik: \"{title}\". Isi: {summary} Keterangan pembuatnya: \"{caption}\". Saran sudut pandang: {angle} Pakai hanya fakta di atas, jangan menambah angka atau klaim, dan tulis pendapat pembuatnya sebagai pendapat. Kaitkan dengan usaha dan pelanggan brand ini dengan kata-kata sendiri. Sebutkan sumbernya di slide terakhir: \"Sumber: @{maker} (TikTok)\".",
+    "note": "Judul, ringkasan, dan sudut pandang ditulis AI dari keterangan video. Hak atas videonya tetap milik pembuatnya. Carousel hanya memakai topiknya, bukan videonya."
   }
 }

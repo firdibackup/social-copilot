@@ -153,7 +153,7 @@ export class PictureSearch {
     for (let next = 0; next < hits.length; next += DOWNLOADS) {
       this.signal.throwIfAborted()
       shown.push(...(await Promise.all(hits.slice(next, next + DOWNLOADS).map(async (hit) => {
-        const bytes = await downloadThumb(hit.thumbUrl, hit.provider === 'tiktok' ? new URL(hit.thumbUrl).hostname : undefined).catch((error: unknown) => {
+        const bytes = this.tiktok?.cover?.(hit) ?? await downloadThumb(hit.thumbUrl, hit.provider === 'tiktok' ? new URL(hit.thumbUrl).hostname : undefined).catch((error: unknown) => {
           console.error('[video] contoh gambar gagal diambil:', describeError(error))
           this.lost.set(hit.key, hit)
           return null

@@ -34,7 +34,11 @@ describe('what comes out of a TikTok page', () => {
     expect(videosOf([
       { href: link('rina', ID), thumb: THUMB, alt }, { href: link('rina', ID), thumb: THUMB, alt: 'kembar' },
       { href: `https://evil.test/@rina/video/${ID}`, thumb: THUMB, alt }, { href: link('rina', '7300000000000000002'), thumb: 'https://evil.test/a', alt }, null, 'x', {},
-    ])).toEqual([{ id: ID, user: 'rina', caption: 'Konser BTS di Jakarta', thumb: THUMB }])
+    ])).toEqual([{ id: ID, user: 'rina', caption: 'Konser BTS di Jakarta', thumb: THUMB, likes: 13_900, comments: 200 }])
+    const counted = (words: string) => videosOf([{ href: link('rina', ID), thumb: THUMB, alt: words }]).map(({ likes, comments }) => [likes, comments])[0]
+    expect(counted('1.3M Likes. TikTok video from Rina (@rina): “99M Likes, 5 Comments”. x')).toEqual([1_300_000, null])
+    expect(counted('1 Like, 1 Comment. TikTok video from Rina (@rina): “a”. x')).toEqual([1, 1])
+    expect(counted('tanpa angka')).toEqual([null, null])
     expect(videosOf(Array.from({ length: 60 }, (_, at) => ({ href: link('a', `73000000000000000${at + 10}`), thumb: THUMB, alt: 'x'.repeat(900) })))).toHaveLength(20)
     expect(videosOf('bukan daftar')).toEqual([])
   })

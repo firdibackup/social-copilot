@@ -1,0 +1,68 @@
+import { mkdtemp, readFile, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { writerCompletion } from '../content-ai'
+import { transcribe } from './engine/node/transcribe'
+import { buildReelMessages, reelSourceLabel } from './reel-prompt'
+import type { ReelHit, TikTok } from './tiktok'
+import { readTikTok } from './tiktok-source'
+
+vi.mock('../content-ai', () => ({ writerCompletion: vi.fn() }))
+vi.mock('../boost-visual', () => ({ contactSheet: async () => 'data:image/jpeg;base64,AA' }))
+vi.mock('./engine/node/transcribe', () => ({ transcribe: vi.fn() }))
+vi.mock('./heavy', () => ({ heavy: (_: AbortSignal, work: () => unknown) => work() }))
+vi.mock('./ffmpeg', () => ({ probe: async () => ({ durationMs: 30_000, hasAudio: true }), poster: (_: string, out: string) => writeFile(out, 'gambar') }))
+
+const trend = {
+  id: 't', url: 'https://www.tiktok.com/@rina.id/video/7300000000000000001', maker: 'rina.id', caption: 'Cromboloni antre', title: 'Cromboloni lagi ramai', summary: 'Antre panjang.',
+  angle: '', category: 'kuliner' as const, likes: 9000, comments: null, thumbUrl: null, postedAt: '2026-12-28T20:00:00Z', seenAt: '2026-12-29T03:00:00Z',
+}
+const told = { pillar: 'Di balik dapur', angle: 'Cerita adonan berlapis' }
+const other = { key: 'tiktok:9' } as ReelHit
+const search = vi.fn(async () => [other, { key: 'tiktok:7300000000000000001' } as ReelHit])
+const save = vi.fn(async (_: ReelHit, path: string) => writeFile(path, 'film'))
+const read = async () => readTikTok(trend, told, { search, save } as TikTok, { dir: await mkdtemp(join(tmpdir(), 'ts-')), signal: new AbortController().signal }, 'id')
+const answer = (value: unknown) => vi.mocked(writerCompletion).mockResolvedValueOnce(JSON.stringify(value))
+beforeEach(() => {
+  vi.clearAllMocks(); vi.spyOn(console, 'error').mockImplementation(() => {})
+  vi.mocked(transcribe).mockResolvedValue({ language: 'id', words: [{ text: 'antre' }, { text: 'sekali' }] } as Awaited<ReturnType<typeof transcribe>>)
+})
+
+describe('a TikTok film as the material of a reel', () => {
+  it('becomes a story with the maker on screen, TikTok in the voice and the brand\'s pillar in the prompt', async () => {
+    const material = 'Pembuat video menunjukkan antrean di depan toko roti. '.repeat(6)
+    answer({ layak: true, bahan: material })
+    const { story } = await read()
+    expect(JSON.stringify(vi.mocked(writerCompletion).mock.calls[0][0])).toContain('antre sekali')
+    expect(story).toMatchObject({ source: 'TikTok', article: material.trim(), date: '29 Desember 2026' })
+    expect(reelSourceLabel(story, 'id')).toContain('@rina.id (TikTok)')
+    const prompt = JSON.stringify(buildReelMessages(story, null, 'id', 'Ardi'))
+    expect(prompt).toContain('VERSI KITA')
+    expect(prompt).toContain('Di balik dapur')
+    const { tiktok: _, ...news } = story
+    expect(JSON.stringify(buildReelMessages(news, null, 'id', 'Ardi'))).not.toContain('VERSI KITA')
+  })
+
+  it('offers its own film first, once, without fetching it again', async () => {
+    answer({ layak: true, bahan: 'a'.repeat(300) })
+    const { tiktok } = await read()
+    const hits = await tiktok.search('roti', 0)
+    expect(hits.map(({ key }) => key)).toEqual(['tiktok:7300000000000000001', 'tiktok:9'])
+    const to = join(await mkdtemp(join(tmpdir(), 'ts-')), 'b.mp4')
+    await tiktok.save(hits[0], to)
+    expect([await readFile(to, 'utf8'), save.mock.calls.length]).toEqual(['film', 1])
+    expect([tiktok.cover?.(hits[0])?.toString(), tiktok.cover?.(other)]).toEqual(['gambar', null])
+  })
+
+  it.each([['says too little', { layak: true, bahan: 'pendek' }], ['is not fit for it', { layak: false, bahan: 'a'.repeat(300) }]])('is refused when the film %s', async (_, value) => {
+    answer(value)
+    await expect(read()).rejects.toMatchObject({ code: 'tiktok_unreadable' })
+  })
+
+  it('is refused when TikTok does not hand it out', async () => {
+    save.mockRejectedValueOnce(new Error('403'))
+    await expect(read()).rejects.toMatchObject({ code: 'tiktok_unreadable' })
+    expect(writerCompletion).not.toHaveBeenCalled()
+  })
+})

@@ -40,13 +40,22 @@ const caption = (value) => {
   return (text.match(/TikTok video from [^:]*: ?[“"](.*?)[”"](?:\.|$)/)?.[1] ?? text).slice(0, 300).trim()
 }
 
+/** "13.9K Likes" as a number, null when the page doesn't say. */
+const countOf = (value, unit) => {
+  const [, digits, scale = ''] = String(value ?? '').match(new RegExp(`(\\d{1,9}(?:\\.\\d{1,2})?)([KMB]?) ${unit}s?\\b`)) ?? []
+  return digits ? Math.round(Number(digits) * { '': 1, K: 1e3, M: 1e6, B: 1e9 }[scale]) : null
+}
+
 /** The videos of one page, checked one by one; what doesn't look like a TikTok video is left out. */
 export function videosOf(found, max = 20) {
   const videos = new Map()
   for (const one of Array.isArray(found) ? found.slice(0, 200) : []) {
     const [, user, id] = String(one?.href ?? '').match(/^https:\/\/www\.tiktok\.com\/@([\w.-]{1,40})\/video\/(\d{15,20})(?:[?#]|$)/) ?? []
     const thumb = thumbOf(one?.thumb)
-    if (id && thumb && !videos.has(id) && videos.size < max) videos.set(id, { id, user, caption: caption(one.alt), thumb })
+    if (!id || !thumb || videos.has(id) || videos.size >= max) continue
+    // What stands before "TikTok video from" is TikTok's; a caption may claim any number of likes.
+    const numbers = String(one.alt ?? '').split('TikTok video from')[0].slice(0, 100)
+    videos.set(id, { id, user, caption: caption(one.alt), thumb, likes: countOf(numbers, 'Like'), comments: countOf(numbers, 'Comment') })
   }
   return [...videos.values()]
 }
