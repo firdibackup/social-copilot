@@ -96,16 +96,24 @@ describe('the TikTok searcher', () => {
     expect(fake.film).not.toHaveBeenCalled()
   })
 
-  it('tries an empty topic once more, then its hashtag', async () => {
-    fake.page.mockImplementation((path: string) => ({ status: 200, page: path.startsWith('/tag') ? found(path) : { ...found(path), found: [] } }))
-    const { body } = await get('/cari?q=konser+bts')
-    expect(JSON.parse(body).status).toBe('ok')
-    expect(fake.page.mock.calls.flat()).toEqual(['/discover/konser-bts', '/discover/konser-bts', '/tag/konserbts'])
+  it('tries an empty topic once more', async () => {
+    fake.page.mockImplementationOnce((path: string) => ({ status: 200, page: { ...found(path), found: [] } }))
+    expect(await status('/cari?q=konser+bts')).toEqual([200, 'ok'])
+    expect(fake.page.mock.calls.flat()).toEqual(['/discover/konser-bts', '/discover/konser-bts'])
     // A topic TikTok doesn't know ends on Explore: no use in asking again.
     fake.page.mockClear().mockImplementation((path: string) => ({ status: 200, page: { ...found('/explore'), title: `Explore ${path}` } }))
     expect(await status('/cari?q=entah+apa')).toEqual([200, 'kosong'])
-    expect(fake.page.mock.calls.flat()).toEqual(['/discover/entah-apa', '/tag/entahapa'])
+    expect(fake.page.mock.calls.flat()).toEqual(['/discover/entah-apa'])
   }, 15_000)
+
+  it('counts two pages turned away together as one refusal', async () => {
+    fake.page.mockImplementation((path: string) => ({ status: 403, page: { ...found(path), found: [] } }))
+    expect(await Promise.all([status('/cari?q=satu'), status('/cari?q=dua')])).toEqual([[200, 'ditolak'], [200, 'ditolak']])
+    expect(fake.page).toHaveBeenCalledTimes(2)
+    fake.page.mockImplementation((path: string) => ({ status: 200, page: found(path) }))
+    vi.setSystemTime(Date.now() + 31 * 60_000)
+    expect(await status('/cari?q=satu')).toEqual([200, 'ok'])
+  })
 
   it('stops asking for half an hour when TikTok refuses, then twice as long', async () => {
     fake.page.mockImplementation((path: string) => ({ status: 403, page: { ...found(path), found: [] } }))

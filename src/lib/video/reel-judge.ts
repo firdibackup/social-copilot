@@ -144,7 +144,7 @@ export async function filmTopics(asking: Asking, story: BoostStory, scenes: read
       const content = await writerCompletion(buildFilmTopicMessages(story, scenes), signal, undefined, 'low')
       const rows: unknown = lastJson(content)?.adegan
       if (!Array.isArray(rows)) throw new AiOutputError(snippetOf(content))
-      return scenes.map((_, at) => (Array.isArray(rows[at]) ? rows[at] : []).flatMap((topic: unknown) => (typeof topic === 'string' && /[a-z]{2}/i.test(topic) ? [topic.trim().slice(0, 40)] : [])).slice(0, 2))
+      return scenes.map((_, at) => (Array.isArray(rows[at]) ? rows[at] : []).flatMap((topic: unknown) => (typeof topic === 'string' && /[a-z]{2}/i.test(topic) ? [topic.trim().slice(0, 40)] : [])).slice(0, 3))
     },
     { model: writerModel(), logOutput: (topics) => ({ topics }) })) ?? []
 }

@@ -12,7 +12,7 @@ import { createServer } from 'node:http'
 import { pipeline } from 'node:stream/promises'
 import { openChrome } from './chrome.mjs'
 import { withFilm } from './film.mjs'
-import { freshUntil, isVideo, pagesOf, slugOf, verdict, videosOf } from './rules.mjs'
+import { freshUntil, isVideo, pageOf, slugOf, verdict, videosOf } from './rules.mjs'
 
 const TABS = 2
 const FILMS = 2
@@ -83,27 +83,27 @@ let restMs = REST_MS
 const resting = () => Date.now() < restUntil
 /** TikTok turned us away: nothing is asked for a while, longer each time. */
 const rest = () => {
+  // Two pages open at the same moment are turned away together: that is one refusal.
+  if (resting()) return
   restUntil = Date.now() + restMs
   console.log(`TikTok menolak, berhenti bertanya ${restMs / 60_000} menit`)
   restMs = Math.min(REST_MAX_MS, restMs * 2)
 }
 
-/** The topic's own page, once more when it stays empty, else its hashtag. */
+/** The topic's own page, once more when it stays empty. */
 async function search(topic) {
-  let last = { status: 'kosong', videos: [] }
-  for (const path of pagesOf(topic)) {
-    for (let turn = 0; turn < 2; turn++) {
-      if (resting()) return { status: 'ditolak', videos: [] }
-      const from = Date.now()
-      last = await readPage(path)
-      console.log(`${path} ${last.status} ${last.videos.length} video ${Date.now() - from} ms${last.status === 'ditolak' ? ` (${last.why})` : ''}`)
-      if (last.status === 'ok') { restMs = REST_MS; return last }
-      if (last.status === 'ditolak') {
-        rest()
-        return { status: 'ditolak', videos: [] }
-      }
-      if (last.status === 'dialihkan') break
+  const path = pageOf(topic)
+  for (let turn = 0; turn < 2; turn++) {
+    if (resting()) return { status: 'ditolak', videos: [] }
+    const from = Date.now()
+    const { status, videos, why } = await readPage(path)
+    console.log(`${path} ${status} ${videos.length} video ${Date.now() - from} ms${status === 'ditolak' ? ` (${why})` : ''}`)
+    if (status === 'ok') { restMs = REST_MS; return { status, videos } }
+    if (status === 'ditolak') {
+      rest()
+      return { status, videos: [] }
     }
+    if (status === 'dialihkan') break
   }
   return { status: 'kosong', videos: [] }
 }
@@ -183,7 +183,7 @@ const server = createServer({ maxHeaderSize: 4096, requestTimeout: 5000 }, async
       return status === 'ok' ? undefined : reply(status === 'penuh' ? 429 : status === 'ditolak' ? 403 : 404, { status })
     }
     if (request.method !== 'GET' || url.pathname !== '/cari') return reply(404, { status: 'salah' })
-    if (topic.length > 100 || !pagesOf(topic).length) return reply(400, { status: 'salah' })
+    if (topic.length > 100 || !pageOf(topic)) return reply(400, { status: 'salah' })
     const found = await answer(topic)
     return found ? reply(200, found) : reply(429, { status: 'penuh' })
   } catch (error) {

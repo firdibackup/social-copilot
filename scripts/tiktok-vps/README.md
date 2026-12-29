@@ -4,9 +4,9 @@ Finds TikTok videos for a topic and hands out their files, for the reels of admi
 (`src/lib/video/tiktok.ts`). It runs apart from the app on the web VPS: its own systemd service without an account,
 without the app's keys, and without a way to the machine's other services or our other servers.
 
-It reads only what TikTok shows to a visitor who isn't signed in, on pages its robots.txt leaves open (`/discover`,
-`/tag`). No login, cookie, proxy or solved captcha. When TikTok refuses, or asks for proof
-that a person is looking, it asks nothing for 30 minutes, then longer.
+It reads only what TikTok shows to a visitor who isn't signed in, on the `/discover` pages its robots.txt leaves open.
+Hashtag pages (`/tag`) are open too, but there TikTok asked for proof that a person is looking (29 Dec 2026), so they are
+left alone. No login, cookie, proxy or solved captcha. When TikTok refuses, it asks nothing for 30 minutes, then longer.
 
 ## Install
 

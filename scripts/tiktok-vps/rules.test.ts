@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { freshUntil, isVideo, pagesOf, thumbOf, verdict, videosOf } from './rules.mjs'
+import { freshUntil, isVideo, pageOf, thumbOf, verdict, videosOf } from './rules.mjs'
 
 const THUMB = 'https://p16-sign-va.tiktokcdn.com/a.jpeg?x-expires=2000000000'
 const link = (user: string, id: string) => `https://www.tiktok.com/@${user}/video/${id}`
@@ -7,13 +7,13 @@ const ID = '7300000000000000001'
 
 describe('what goes into a TikTok address', () => {
   it('is letters, digits and dashes only, whatever is asked for', () => {
-    expect(pagesOf('Konser BTS')).toEqual(['/discover/konser-bts', '/tag/konserbts'])
-    expect(pagesOf('café Beyoncé’s')).toEqual(['/discover/cafe-beyonces', '/tag/cafebeyonces'])
+    expect(pageOf('Konser BTS')).toBe('/discover/konser-bts')
+    expect(pageOf('café Beyoncé’s')).toBe('/discover/cafe-beyonces')
     for (const topic of ['../../login', 'x@evil.com/#?a=b', 'a\r\nHost: evil', '%2e%2e%2f%2e', 'http://169.254.169.254/', '$(id) `id` ;ls']) {
-      for (const path of pagesOf(topic)) expect(path).toMatch(/^\/(?:discover\/[a-z0-9-]+|tag\/[a-z0-9]+)$/)
+      expect(pageOf(topic)).toMatch(/^\/discover\/[a-z0-9-]+$/)
     }
-    expect(['', '   ', '../..', '🎤', 'a', '寿司'].flatMap(pagesOf)).toEqual([])
-    expect(pagesOf('kata '.repeat(50))[0].length).toBeLessThan(75)
+    expect(['', '   ', '../..', '🎤', 'a', '寿司'].filter(pageOf)).toEqual([])
+    expect(pageOf('kata '.repeat(50))?.length).toBeLessThan(75)
   })
 
   it('names one video and nothing else', () => {

@@ -9,10 +9,13 @@ export function slugOf(topic) {
   return words.slice(0, 8).join('-').slice(0, 60).replace(/-+$/, '')
 }
 
-/** The pages for a topic, the best first. Both kinds are open to everyone in TikTok's robots.txt; its search page isn't. */
-export function pagesOf(topic) {
+/**
+ * The page for a topic, null for none. TikTok's robots.txt leaves it open to everyone, its search page not. Hashtag pages
+ * are open too, but there TikTok asks for a person (29 Dec 2026), so they are left alone.
+ */
+export function pageOf(topic) {
   const slug = slugOf(topic)
-  return slug.length < 2 ? [] : [`/discover/${slug}`, `/tag/${slug.replaceAll('-', '')}`]
+  return slug.length < 2 ? null : `/discover/${slug}`
 }
 
 /** Chrome resolves no other name, whatever a page asks for. */

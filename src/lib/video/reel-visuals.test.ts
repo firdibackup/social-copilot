@@ -681,8 +681,9 @@ describe('a reel that may use TikTok', () => {
       const found = await shown(3, [both(1, 1), one(3), one(4)], false, 4000, { tiktok: films, topics })
       return { asked: vi.mocked(films.search).mock.calls.map(([topic]) => topic), found }
     }
-    const { asked, found } = await looking('{"adegan":[["kebun teh","gbk"],["GBK",7,"12"],["army bomb","gbk","lagi"]]}')
-    expect(asked).toEqual(['kebun teh', 'gbk', 'army bomb'])
+    const { asked, found } = await looking('{"adegan":[["kebun teh","gbk"],["GBK",7,"12"],["army bomb","gbk","lagi","keempat"]]}')
+    // The topic three scenes wait for comes first.
+    expect(asked).toEqual(['gbk', 'kebun teh', 'army bomb', 'lagi'])
     expect(found[0]).toBe('film kebun teh')
     expect((await looking('tidak tahu')).asked).toEqual(['g1', 'g2', 'g3'])
   })

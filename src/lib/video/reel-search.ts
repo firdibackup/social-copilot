@@ -125,15 +125,17 @@ export class PictureSearch {
 
   private fits = (hit: ReelHit) => !otherOccasion(`${hit.title} ${hit.about ?? ''}`, this.news)
 
-  /** TikTok films per scene. Every scene's first topic is asked before anybody's second. */
+  /** TikTok films per scene. What most scenes wait for is asked first, then every scene's first topic before its second. */
   private async films(queries: readonly (readonly string[])[], until: number): Promise<ReelHit[][]> {
     const { tiktok } = this
     if (!tiktok) return []
-    const topics = [...new Map([0, 1].flatMap((turn) => queries.flatMap((list) => list[turn] ?? [])).map((topic) => [topic.toLowerCase(), topic])).values()].slice(0, TIKTOK_TOPICS)
+    const wanted = new Map<string, number>()
+    for (const topic of [0, 1, 2].flatMap((turn) => queries.flatMap((list) => list[turn]?.toLowerCase() ?? []))) wanted.set(topic, (wanted.get(topic) ?? 0) + 1)
+    const topics = [...wanted].sort(([, a], [, b]) => b - a).map(([topic]) => topic).slice(0, TIKTOK_TOPICS)
     const answers = new Map<string, ReelHit[]>()
     const waiting = [...topics]
     await Promise.all(Array.from({ length: TIKTOK_AT_ONCE }, async () => {
-      for (let topic = waiting.shift(); topic; topic = waiting.shift()) answers.set(topic.toLowerCase(), (await tiktok.search(topic, until)).filter(this.fits))
+      for (let topic = waiting.shift(); topic; topic = waiting.shift()) answers.set(topic, (await tiktok.search(topic, until)).filter(this.fits))
     }))
     return queries.map((list) => {
       const found = list.map((topic) => answers.get(topic.toLowerCase()) ?? [])
