@@ -31,11 +31,13 @@ const TRANSCRIPT_MAX = 6000
 const MATERIAL_MIN = 220
 const MATERIAL_MAX = 3500
 /**
- * The film stands in a reel in pieces from different parts of it, each long enough for one scene. No more than these:
- * with more of them the reel would be the film again with another voice.
+ * The film is offered in pieces from different parts of it, each long enough for one scene, so every sentence can get the
+ * moment that shows it. A reel shows only a few of them: with more it would be the film again with another voice.
  */
 const PIECE_MS = 9000
-const PIECES = 3
+const PIECE_EVERY_MS = 6000
+const OFFERED = 8
+const USED = 4
 const PIECE_BYTES = 40 * 1024 * 1024
 /** Where in a piece the still is taken that stands for it; `reel-visuals.ts` looks at the same moment. */
 const PIECE_STILL_MS = 4400
@@ -72,21 +74,26 @@ export function storyOf(trend: TikTokTrend, material: string, told: TikTokAngle,
   }
 }
 
-/** Where the pieces start, spread over the film. One shorter than two pieces stays whole. */
+/** Where the pieces start, spread over the film; a short one stays whole. */
 export function pieceStarts(durationMs: number): number[] {
-  const count = Math.min(PIECES, Math.max(1, Math.floor(durationMs / PIECE_MS)))
-  return Array.from({ length: count }, (_, no) => Math.round(durationMs / count * no))
+  const last = Math.max(0, durationMs - PIECE_MS)
+  const count = Math.min(OFFERED, 1 + Math.floor(last / PIECE_EVERY_MS))
+  return Array.from({ length: count }, (_, no) => Math.round(last / Math.max(1, count - 1) * no))
 }
 
 /** The searcher with pieces of the film the story is about in front of every answer: it is here already, and fits best. */
 function withOwnFilm(tiktok: TikTok, own: ReelHit, path: string, pieces: readonly { startMs: number; cover: Buffer }[], signal: AbortSignal): TikTok {
   const hits = pieces.map((_, no): ReelHit => ({ ...own, key: `${own.key}:${no}` }))
+  const used = new Set<string>()
   const pieceOf = (hit: ReelHit) => pieces[hits.findIndex(({ key }) => key === hit.key)]
   return {
     search: async (topic, until) => [...hits, ...(await tiktok.search(topic, until)).filter((hit) => hit.key !== own.key)],
-    save: (hit, to) => {
+    save: async (hit, to) => {
       const piece = pieceOf(hit)
-      return piece ? silentCopy(path, to, pieces.length > 1 ? PIECE_MS : 2 * PIECE_MS, PIECE_BYTES, signal, piece.startMs) : tiktok.save(hit, to)
+      if (!piece) return tiktok.save(hit, to)
+      if (used.size >= USED && !used.has(hit.key)) throw new Error('video asalnya sudah cukup dipakai')
+      await silentCopy(path, to, pieces.length > 1 ? PIECE_MS : 2 * PIECE_MS, PIECE_BYTES, signal, piece.startMs)
+      used.add(hit.key)
     },
     cover: (hit) => pieceOf(hit)?.cover ?? null,
   }

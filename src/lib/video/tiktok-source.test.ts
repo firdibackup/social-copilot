@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { writerCompletion } from '../content-ai'
 import { transcribe } from './engine/node/transcribe'
+import { probe } from './ffmpeg'
 import { buildReelMessages, reelSourceLabel } from './reel-prompt'
 import type { ReelHit, TikTok } from './tiktok'
 import { pieceStarts, readTikTok } from './tiktok-source'
@@ -12,7 +13,7 @@ vi.mock('../content-ai', () => ({ writerCompletion: vi.fn() }))
 vi.mock('../boost-visual', () => ({ contactSheet: async () => 'data:image/jpeg;base64,AA' }))
 vi.mock('./engine/node/transcribe', () => ({ transcribe: vi.fn() }))
 vi.mock('./heavy', () => ({ heavy: (_: AbortSignal, work: () => unknown) => work() }))
-vi.mock('./ffmpeg', () => ({ probe: async () => ({ durationMs: 30_000, hasAudio: true }), poster: (_: string, out: string, atMs: number) => writeFile(out, `gambar ${atMs}`), silentCopy: (_: string, out: string, ...rest: unknown[]) => writeFile(out, `potongan ${rest[3]}`) }))
+vi.mock('./ffmpeg', () => ({ probe: vi.fn(async () => ({ durationMs: 30_000, hasAudio: true })), poster: (_: string, out: string, atMs: number) => writeFile(out, `gambar ${atMs}`), silentCopy: (_: string, out: string, ...rest: unknown[]) => writeFile(out, `potongan ${rest[3]}`) }))
 
 const trend = {
   id: 't', url: 'https://www.tiktok.com/@rina.id/video/7300000000000000001', maker: 'rina.id', caption: 'Cromboloni antre', title: 'Cromboloni lagi ramai', summary: 'Antre panjang.',
@@ -43,16 +44,27 @@ describe('a TikTok film as the material of a reel', () => {
     expect(JSON.stringify(buildReelMessages({ ...story, tiktok: undefined }, null, 'id', 'Ardi'))).not.toContain('VERSI KITA')
   })
 
-  it('offers three pieces of its own film first, without fetching it again', async () => {
+  it('offers pieces of its own film first, without fetching it again', async () => {
     answer({ layak: true, bahan: 'a'.repeat(300) })
     const { tiktok } = await read()
     const hits = await tiktok.search('roti', 0)
-    expect(hits.map(({ key }) => key)).toEqual(['tiktok:7300000000000000001:0', 'tiktok:7300000000000000001:1', 'tiktok:7300000000000000001:2', 'tiktok:9'])
+    expect(hits.map(({ key }) => key)).toEqual([...[0, 1, 2, 3].map((no) => `tiktok:7300000000000000001:${no}`), 'tiktok:9'])
     const to = join(await mkdtemp(join(tmpdir(), 'ts-')), 'b.mp4')
     await tiktok.save(hits[1], to)
-    expect([await readFile(to, 'utf8'), save.mock.calls.length]).toEqual(['potongan 10000', 1])
-    expect([tiktok.cover?.(hits[1])?.toString(), tiktok.cover?.(other)]).toEqual(['gambar 14400', null])
-    expect([pieceStarts(8000), pieceStarts(20_000), pieceStarts(90_000)]).toEqual([[0], [0, 10_000], [0, 30_000, 60_000]])
+    expect([await readFile(to, 'utf8'), save.mock.calls.length]).toEqual(['potongan 7000', 1])
+    expect([tiktok.cover?.(hits[1])?.toString(), tiktok.cover?.(other)]).toEqual(['gambar 11400', null])
+    expect([pieceStarts(8000), pieceStarts(20_000), pieceStarts(79_000)]).toEqual([[0], [0, 11_000], [0, 10_000, 20_000, 30_000, 40_000, 50_000, 60_000, 70_000]])
+  })
+
+  it('stops handing out its own film after four pieces, never the films of others', async () => {
+    vi.mocked(probe).mockResolvedValueOnce({ durationMs: 60_000, hasAudio: true } as Awaited<ReturnType<typeof probe>>)
+    answer({ layak: true, bahan: 'a'.repeat(300) })
+    const { tiktok } = await read()
+    const to = join(await mkdtemp(join(tmpdir(), 'ts-')), 'b.mp4')
+    const hits = await tiktok.search('roti', 0)
+    for (const hit of [...hits.slice(0, 4), hits[0]]) await tiktok.save(hit, to)
+    await expect(tiktok.save(hits[4], to)).rejects.toThrow('sudah cukup')
+    await tiktok.save(other, to)
   })
 
   it.each([['says too little', { layak: true, bahan: 'pendek' }], ['is not fit for it', { layak: false, bahan: 'a'.repeat(300) }]])('is refused when the film %s', async (_, value) => {
