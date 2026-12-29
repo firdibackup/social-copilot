@@ -84,16 +84,17 @@ export async function saveVideoAccessAction(_previous: FormState, formData: Form
   const access = VIDEO_ACCESS.find((value) => value === formData.get('access'))
   const reels = VIDEO_ACCESS.find((value) => value === formData.get('reels'))
   const publish = VIDEO_ACCESS.find((value) => value === formData.get('publish'))
-  if (!access || !reels || !publish) return failed(t('videoForm.saveFailed'))
+  const stock = VIDEO_ACCESS.find((value) => value === formData.get('stock'))
+  if (!access || !reels || !publish || !stock) return failed(t('videoForm.saveFailed'))
   try {
-    await saveVideoAccess(admin.id, { access, reels, publish })
+    await saveVideoAccess(admin.id, { access, reels, publish, stock })
   } catch (error) {
     console.error('[admin] akses editor video gagal disimpan:', describeError(error))
     return failed(t('videoForm.saveFailed'))
   }
-  await logAdminAction(admin, 'save_settings', null, { videoAccess: access, reelAccess: reels, reelPublish: publish })
+  await logAdminAction(admin, 'save_settings', null, { videoAccess: access, reelAccess: reels, reelPublish: publish, stockAccess: stock })
   refresh()
-  return done(`${t(`videoForm.saved.${access}`)} ${t(`videoForm.savedReels.${reels}`)} ${t(`videoForm.savedPublish.${publish}`)}`)
+  return done(`${t(`videoForm.saved.${access}`)} ${t(`videoForm.savedReels.${reels}`)} ${t(`videoForm.savedPublish.${publish}`)} ${t(`videoForm.savedStock.${stock}`)}`)
 }
 
 /** Admin › Pengaturan › Paket gratis: applies to every free user at the next use; nothing used is taken back. */

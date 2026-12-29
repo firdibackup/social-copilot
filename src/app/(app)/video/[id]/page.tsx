@@ -9,6 +9,7 @@ import { getConnection } from '@/lib/connection'
 import { describeError } from '@/lib/errors'
 import { isUuid } from '@/lib/params'
 import { requireVideo } from '@/lib/video/require-video'
+import { canUseStock } from '@/lib/video/stock'
 import { VideoError } from '@/lib/video/error'
 import { getVideoProject } from '@/lib/video/projects'
 import { mayPublishReels } from '@/lib/video/reel-publish'
@@ -31,16 +32,19 @@ async function Project({ params }: Pick<Props, 'params'>) {
   const scope = await requireVideo()
   const { id } = await params
   if (!isUuid(id)) notFound()
-  const [locale, connected, mayPublish, project] = await Promise.all([getLocale(), getConnection(scope.userId).catch((cause: unknown) => {
+  const [locale, connected, mayPublish, stock, project] = await Promise.all([getLocale(), getConnection(scope.userId).catch((cause: unknown) => {
     console.error('[video] sambungan Instagram gagal dibaca:', describeError(cause))
     return undefined
   }), mayPublishReels(scope.userId).catch((cause: unknown) => {
     console.error('[video] sakelar terbit gagal dibaca:', describeError(cause))
+    return false
+  }), canUseStock(scope.userId).catch((cause: unknown) => {
+    console.error('[video] sakelar pustaka aset gagal dibaca:', describeError(cause))
     return false
   }), getVideoProject(scope, id).catch((error: unknown) => {
     if (error instanceof VideoError && (error.code === 'project_missing' || error.code === 'project_broken')) return error.code
     throw error
   })])
   const instagram = connected === undefined ? undefined : connected?.status === 'active' ? { username: connected.username } : null
-  return <IntlMessages namespaces={['common', 'video']}>{typeof project === 'string' ? <UnusableProject code={project} /> : <VideoWorkspace project={project} locale={locale} instagram={instagram} mayPublish={mayPublish} />}</IntlMessages>
+  return <IntlMessages namespaces={['common', 'video']}>{typeof project === 'string' ? <UnusableProject code={project} /> : <VideoWorkspace project={project} locale={locale} instagram={instagram} mayPublish={mayPublish} stock={stock} />}</IntlMessages>
 }

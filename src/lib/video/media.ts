@@ -11,7 +11,7 @@ import type { PreparedFile } from './prepare'
 import { isVideoError, UPLOAD_LIMITS, uploadKind, type AssetKind, type VideoMedia } from './options'
 import { removeVideoFiles, signVideoPaths, signVideoUpload, videoObjectBytes } from './storage'
 
-export type VideoOrigin = 'upload' | 'record' | 'voice' | 'boost' | 'commons' | 'pexels' | 'pixabay' | 'link' | 'ai' | 'music'
+export type VideoOrigin = 'upload' | 'record' | 'voice' | 'boost' | 'commons' | 'pexels' | 'pixabay' | 'link' | 'ai' | 'music' | 'stock'
 
 export interface VideoAssetRow {
   id: string

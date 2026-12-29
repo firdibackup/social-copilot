@@ -182,6 +182,7 @@
   },
   "media": {
     "mine": "Mine",
+    "backgrounds": "Backgrounds",
     "aset": "Assets",
     "search": "Search",
     "link": "Link",
@@ -651,6 +652,31 @@
     "makeCaptions": "Make subtitles",
     "listening": "Listening…",
     "heard": "Subtitles were made from the recording."
+  },
+  "stock": {
+    "kind": "Kind of sound",
+    "music": "Music",
+    "sfx": "Sound effects",
+    "sfxHint": "Listen first, then add it at the playhead.",
+    "group": "Group of sound effects",
+    "add": "Add",
+    "backgroundsHint": "Click to put one in as a background. Words and pictures can go on top of it.",
+    "groups": {
+      "data": "Data",
+      "glitch": "Glitch",
+      "kamera": "Camera",
+      "kertas": "Paper",
+      "keyboard": "Keyboard",
+      "notifikasi": "Notification",
+      "poin": "Key point",
+      "pop": "Pop",
+      "riser": "Riser",
+      "stabilo": "Highlighter",
+      "uang": "Money",
+      "whoosh": "Whoosh",
+      "transisi": "Transition",
+      "komedi": "Comedy"
+    }
   },
   "musicPanel": {
     "upload": "Upload music",

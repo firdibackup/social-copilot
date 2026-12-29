@@ -27,7 +27,7 @@ export function Segmented<T extends string>({ label, value, options, onChange }:
     <div role="group" aria-label={label} className="flex gap-0.5 rounded-lg bg-zinc-100 p-0.5">
       {options.map(([key, text]) => (
         <button key={key} type="button" aria-pressed={value === key} onClick={() => onChange(key)}
-          className={cx('min-h-8 min-w-0 flex-1 rounded-md px-1.5 py-1 text-xs font-medium', FOCUS, value === key ? 'bg-white text-ink shadow-[0_1px_2px_rgb(23_24_39/0.12)]' : 'text-ink-muted hover:text-ink')}>{text}</button>
+          className={cx('min-h-8 min-w-0 rounded-md px-1.5 py-1 text-xs font-medium', options.length > 4 ? 'flex-auto' : 'flex-1', FOCUS, value === key ? 'bg-white text-ink shadow-[0_1px_2px_rgb(23_24_39/0.12)]' : 'text-ink-muted hover:text-ink')}>{text}</button>
       ))}
     </div>
   )

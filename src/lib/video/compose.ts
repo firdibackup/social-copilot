@@ -30,7 +30,7 @@ function withCredit(doc: VideoDoc, texts: TextItem[], credit: string, startMs: n
 
 const mediaOf = (file: VideoMedia, volume: number): Media => file.kind === 'video'
   ? { kind: 'video', assetId: file.id, trimStartMs: 0, speed: 1, volume } : { kind: 'image', assetId: file.id }
-const STOCK = new Set(['commons', 'pexels', 'pixabay'])
+const STOCK = new Set(['commons', 'pexels', 'pixabay', 'stock'])
 /** The owner's own film goes in whole, as far as the video has room. */
 const lengthOf = (file: VideoMedia, room: number) => Math.min(file.kind !== 'video' ? PHOTO_MS : STOCK.has(file.origin) ? Math.min(FILM_MS, file.durationMs) : file.durationMs, room)
 

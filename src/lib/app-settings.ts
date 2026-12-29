@@ -37,6 +37,8 @@ export interface AppSettings {
   reelAccess: VideoAccess
   /** Admin › Pengaturan › Editor video: who may put a Reels on the Instagram schedule. */
   reelPublish: VideoAccess
+  /** Admin › Pengaturan › Editor video: who may take sound effects and backgrounds from our own library. */
+  stockAccess: VideoAccess
   updatedAt: Date | null
 }
 
@@ -58,6 +60,7 @@ interface SettingsRow {
   reel_access?: string | null
   /** Missing until 20270101000000_video_editor_5.sql runs. */
   reel_publish?: string | null
+  stock_access?: string | null
   updated_at: string
 }
 
@@ -75,6 +78,7 @@ const defaults = (): AppSettings => ({
   videoAccess: readVideoAccess(null),
   reelAccess: readVideoAccess(null),
   reelPublish: readVideoAccess(null),
+  stockAccess: readVideoAccess(null),
   updatedAt: null,
 })
 
@@ -98,6 +102,7 @@ function fromRow(row: SettingsRow | null): AppSettings {
     videoAccess: readVideoAccess(row.video_access),
     reelAccess: readVideoAccess(row.reel_access),
     reelPublish: readVideoAccess(row.reel_publish),
+    stockAccess: readVideoAccess(row.stock_access),
     updatedAt: new Date(row.updated_at),
   }
 }
@@ -192,8 +197,8 @@ export async function saveTrialLimits(adminId: string, limits: TrialLimits): Pro
 }
 
 /** Other processes follow within CACHE_MS. Leaves the other settings as they are. */
-export async function saveVideoAccess(adminId: string, { access, reels, publish }: Record<'access' | 'reels' | 'publish', VideoAccess>): Promise<void> {
-  unwrap(await db().from('app_settings').upsert({ id: true, video_access: access, reel_access: reels, reel_publish: publish, updated_at: new Date().toISOString(), updated_by: adminId }))
+export async function saveVideoAccess(adminId: string, { access, reels, publish, stock }: Record<'access' | 'reels' | 'publish' | 'stock', VideoAccess>): Promise<void> {
+  unwrap(await db().from('app_settings').upsert({ id: true, video_access: access, reel_access: reels, reel_publish: publish, stock_access: stock, updated_at: new Date().toISOString(), updated_by: adminId }))
   clearSettingsCache()
 }
 

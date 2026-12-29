@@ -12,6 +12,7 @@ import { IMAGE_PROMPT_MAX, type MediaHit, type VideoErrorCode, type VideoJob, ty
 import { ALERT, Chips, clock, cx, FIELD, FOCUS, IconButton, Note, PRIMARY, SECONDARY, Segmented } from './controls'
 import { DRAGGED_FILE } from './drop-zone'
 import { useEditor } from './editor-context'
+import { useStock } from './stock'
 import { ContextMenu, type MenuEntry } from './timeline-menu'
 import { StorageNote, UploadButton } from './uploads'
 import type { Sending } from './use-library'
@@ -29,20 +30,22 @@ export interface MediaActions {
 
 interface ImagePrice { cost: number; left: number; trial: boolean }
 
-const TABS = ['mine', 'search', 'link', 'ai'] as const
+const TABS = ['mine', 'backgrounds', 'search', 'link', 'ai'] as const
 const ACCEPT = 'video/mp4,video/quicktime,video/webm,.mkv,audio/*,image/jpeg,image/png,image/webp,image/avif'
 const GRID = 'grid grid-cols-2 gap-x-2.5 gap-y-3'
 
-/** Files to put in the video: the owner's own, Wikimedia Commons, a link, or one the AI draws (SPEK-UI 8.2). */
+/** Files to put in the video: the owner's own, our backgrounds, Wikimedia Commons, a link, or one the AI draws (SPEK-UI 8.2). */
 export function MediaPanel() {
   const t = useTranslations('video.media')
+  const { open } = useStock()
   const [tab, setTab] = useState<(typeof TABS)[number]>('mine')
   return (
     <div className="space-y-4 px-4 pb-6">
       <UploadButton from="media" accept={ACCEPT} className={cx(PRIMARY, 'w-full')}><Upload size={16} aria-hidden="true" />{t('upload')}</UploadButton>
       <StorageNote openMine={tab === 'mine' ? null : () => setTab('mine')} />
-      <Segmented label={t('source')} value={tab} options={TABS.map((key) => [key, t(key)] as const)} onChange={setTab} />
+      <Segmented label={t('source')} value={tab} options={TABS.filter((key) => open || key !== 'backgrounds').map((key) => [key, t(key)] as const)} onChange={setTab} />
       {tab === 'mine' && <Mine />}
+      {tab === 'backgrounds' && <Backgrounds />}
       {/* These stay: what was typed, and a file still being fetched. */}
       <div hidden={tab !== 'search'}><Search /></div>
       <div hidden={tab !== 'link'}><LinkForm /></div>
@@ -109,16 +112,18 @@ function UploadTile({ one, dismiss }: { one: Sending; dismiss: () => void }) {
   )
 }
 
-/** The square of a file: its picture, its length, its name. */
-function Tile({ picture, icon: Icon = ImageIcon, durationMs, name, label, cover, press, disabled, children, ...drag }: {
-  picture: string | null; icon?: typeof ImageIcon; durationMs: number; name?: string; label: string; cover?: ReactNode; press: () => void; disabled: boolean; children?: ReactNode; draggable?: boolean; onDragStart?: (event: React.DragEvent) => void
+/** The square of a file: its picture, its length, its name. `film` plays silently while the mouse or the keyboard is on it. */
+function Tile({ picture, icon: Icon = ImageIcon, film, durationMs, name, label, cover, press, disabled, children, ...drag }: {
+  picture: string | null; icon?: typeof ImageIcon; film?: string | null; durationMs: number; name?: string; label: string; cover?: ReactNode; press: () => void; disabled: boolean; children?: ReactNode; draggable?: boolean; onDragStart?: (event: React.DragEvent) => void
 }) {
+  const [near, setNear] = useState(false)
   return (
     <li className="group relative min-w-0">
-      <button type="button" disabled={disabled} title={name} aria-label={label} onClick={press} className={cx('block w-full rounded-lg text-left', FOCUS)} {...drag}>
+      <button type="button" disabled={disabled} title={name} aria-label={label} onClick={press} onPointerEnter={() => setNear(true)} onPointerLeave={() => setNear(false)} onFocus={() => setNear(true)} onBlur={() => setNear(false)} className={cx('block w-full rounded-lg text-left', FOCUS)} {...drag}>
         <span className="relative flex aspect-square items-center justify-center overflow-hidden rounded-lg bg-zinc-100 text-ink-muted">
           {/* eslint-disable-next-line @next/next/no-img-element -- a signed link of one hour or the provider's thumbnail, already small */}
           {picture ? <img src={picture} alt="" draggable={false} loading="lazy" referrerPolicy="no-referrer" className="size-full object-cover" /> : <Icon size={28} aria-hidden="true" />}
+          {film && near && <video src={film} muted loop autoPlay playsInline aria-hidden="true" className="absolute inset-0 size-full object-cover motion-reduce:hidden" />}
           {durationMs > 0 && <span className="absolute bottom-1.5 left-1.5 flex items-center gap-1 rounded bg-ink/80 px-1.5 py-0.5 text-[11px] font-medium text-white tabular-nums"><Film size={11} aria-hidden="true" />{clock(durationMs)}</span>}
           {cover && <span role="status" className="absolute inset-0 flex items-center justify-center bg-white/85 p-2 text-center text-xs text-ink">{cover}</span>}
         </span>
@@ -129,10 +134,57 @@ function Tile({ picture, icon: Icon = ImageIcon, durationMs, name, label, cover,
   )
 }
 
+function StickButton({ name, press }: { name: string; press: () => void }) {
+  const t = useTranslations('video.media')
+  return (
+    <button type="button" aria-label={`${t('stick')}: ${name}`} title={t('addOverlay')} onClick={press}
+      className={cx('absolute top-1.5 right-1.5 h-7 rounded-md bg-white px-2 text-xs font-medium text-ink opacity-0 shadow group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100', FOCUS)}>{t('stick')}</button>
+  )
+}
+
+function TileMenu({ name, entries }: { name: string; entries: MenuEntry[] }) {
+  const t = useTranslations('video.media')
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
+  return (
+    <>
+      <button type="button" aria-haspopup="menu" aria-expanded={menu !== null} aria-label={t('more', { name })} title={t('more', { name })}
+        onClick={(event) => { const box = event.currentTarget.getBoundingClientRect(); setMenu({ x: box.left, y: box.bottom + 4 }) }}
+        className={cx('absolute right-0 bottom-0 flex size-6 items-center justify-center rounded text-ink-muted hover:bg-zinc-100 hover:text-ink', FOCUS)}><EllipsisVertical size={15} aria-hidden="true" /></button>
+      {menu && <ContextMenu {...menu} label={name} entries={entries} close={() => setMenu(null)} />}
+    </>
+  )
+}
+
+/** Moving backgrounds of our own library: a click puts one in the video, words and pictures go over it. */
+function Backgrounds() {
+  const t = useTranslations('video')
+  const { panel, media: actions } = useEditor()
+  const { items, load, taking, take, error } = useStock()
+  useEffect(() => { if (panel === 'media') load() }, [panel, load])
+  return (
+    <div className="space-y-3">
+      <p className="text-xs text-ink-muted">{t('stock.backgroundsHint')}</p>
+      {error && <p role="alert" className={ALERT}>{t(`errors.${error}`)}</p>}
+      {items === null && !error && <p role="status" className="text-sm text-ink-muted">{t('editor.loading')}</p>}
+      <ul className={GRID}>
+        {items?.filter((item) => item.kind === 'video').map((item) => (
+          <Tile key={item.id} picture={item.posterUrl} film={item.previewUrl} icon={Film} durationMs={item.durationMs} name={item.title} label={t('media.addClip', { name: item.title })}
+            disabled={taking !== null} cover={taking === item.id && t('media.preparing')} press={() => void take(item, (file) => actions.addClip(file))}>
+            {taking === null && <StickButton name={item.title} press={() => void take(item, (file) => actions.addOverlay(file))} />}
+            {taking === null && <TileMenu name={item.title} entries={[
+              { label: t('media.replace'), keys: '', run: () => void take(item, (file) => actions.replace?.(file)), disabled: !actions.replace },
+              { label: t('media.addOverlay'), keys: '', run: () => void take(item, (file) => actions.addOverlay(file)) },
+            ]} />}
+          </Tile>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
 function FileTile({ file, remove }: { file: VideoMedia; remove: (() => void) | null }) {
   const t = useTranslations('video.media')
   const { media: actions } = useEditor()
-  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
   const name = file.title || t('unnamed')
   if (file.status === 'failed') return <FailedFile name={name} error={file.error ?? 'server'} gone={remove} label={t('remove')} />
   const ready = file.status === 'ready'
@@ -148,16 +200,8 @@ function FileTile({ file, remove }: { file: VideoMedia; remove: (() => void) | n
       label={sound ? `${t('addMusic')}: ${name}` : t('addClip', { name })} disabled={!ready} cover={!ready && t('preparing')}
       press={() => sound ? actions.addAudio(file, 'music') : actions.addClip(file)}
       draggable={ready} onDragStart={(event) => { event.dataTransfer.setData(DRAGGED_FILE, file.id); event.dataTransfer.effectAllowed = 'copy' }}>
-      {ready && !sound && (
-        <button type="button" aria-label={`${t('stick')}: ${name}`} title={t('addOverlay')} onClick={() => actions.addOverlay(file)}
-          className={cx('absolute top-1.5 right-1.5 h-7 rounded-md bg-white px-2 text-xs font-medium text-ink opacity-0 shadow group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100', FOCUS)}>{t('stick')}</button>
-      )}
-      {entries.length > 0 && (
-        <button type="button" aria-haspopup="menu" aria-expanded={menu !== null} aria-label={t('more', { name })} title={t('more', { name })}
-          onClick={(event) => { const box = event.currentTarget.getBoundingClientRect(); setMenu({ x: box.left, y: box.bottom + 4 }) }}
-          className={cx('absolute right-0 bottom-0 flex size-6 items-center justify-center rounded text-ink-muted hover:bg-zinc-100 hover:text-ink', FOCUS)}><EllipsisVertical size={15} aria-hidden="true" /></button>
-      )}
-      {menu && <ContextMenu {...menu} label={name} entries={entries} close={() => setMenu(null)} />}
+      {ready && !sound && <StickButton name={name} press={() => actions.addOverlay(file)} />}
+      {entries.length > 0 && <TileMenu name={name} entries={entries} />}
     </Tile>
   )
 }

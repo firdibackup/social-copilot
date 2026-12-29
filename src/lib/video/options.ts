@@ -116,6 +116,8 @@ export interface VideoRender { url: string; coverUrl: string; durationMs: number
 
 /** A track of the CC0 library. `previewUrl` plays it for an hour. */
 export interface MusicTrack { id: string; title: string; creator: string; label: string; durationMs: number; previewUrl: string | null }
+/** A sound effect or moving background of our own library. `previewUrl` plays it for an hour. */
+export interface StockItem { id: string; kind: 'audio' | 'video'; group: string; title: string; durationMs: number; previewUrl: string | null; posterUrl: string | null }
 /** The name its file goes by among the account's files. */
 export const musicTitle = (track: Pick<MusicTrack, 'title' | 'creator'>) => `${track.title} · ${track.creator}`
 

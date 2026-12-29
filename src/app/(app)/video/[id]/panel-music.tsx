@@ -6,13 +6,15 @@ import { useEffect, useRef, useState } from 'react'
 import { errorCode, videoApi } from '@/lib/video/client'
 import { musicRoom } from '@/lib/video/compose'
 import { musicTitle, type MusicTrack, type VideoErrorCode, type VideoMedia } from '@/lib/video/options'
-import { ALERT, clock, cx, FOCUS, Note, PRIMARY, SECONDARY } from './controls'
+import { ALERT, Chips, clock, cx, FOCUS, Note, PRIMARY, SECONDARY, Segmented } from './controls'
 import { useEditor } from './editor-context'
+import { useStock } from './stock'
 import { StorageNote, UploadButton, UploadRows } from './uploads'
 
 type Label = keyof (typeof import('../../../../../messages/id/video.json'))['audioPanel']['labels']
+type Group = keyof (typeof import('../../../../../messages/id/video.json'))['stock']['groups']
 
-/** The owner's own songs and the free library (SPEK-UI 8.8). */
+/** The owner's own songs, the free library (SPEK-UI 8.8), and our own sound effects for who may use them. */
 export function MusicPanel() {
   const t = useTranslations('video')
   const { doc, files, panel, pause, playing, library, media: actions } = useEditor()
@@ -24,6 +26,8 @@ export function MusicPanel() {
   const sound = useRef<HTMLAudioElement>(null)
   const asked = useRef(false)
   const open = panel === 'music'
+  const stock = useStock()
+  const [tab, setTab] = useState<'music' | 'sfx'>('music')
 
   useEffect(() => {
     if (!open) return sound.current?.pause()
@@ -35,7 +39,7 @@ export function MusicPanel() {
   // The video and a preview are never heard together.
   useEffect(() => { if (playing) sound.current?.pause() }, [playing])
 
-  const listen = (id: string, url: string) => {
+  const listen: Listen = (id, url) => {
     const player = sound.current!
     if (heard === id) return player.pause()
     pause()
@@ -63,6 +67,8 @@ export function MusicPanel() {
   return (
     <div className="space-y-5 px-4 pb-6">
       <audio ref={sound} hidden onPause={() => setHeard(null)} onEnded={() => setHeard(null)} />
+      {stock.open && <Segmented label={t('stock.kind')} value={tab} options={[['music', t('stock.music')], ['sfx', t('stock.sfx')]]} onChange={(next) => { sound.current?.pause(); setTab(next) }} />}
+      {tab === 'sfx' ? <Effects heard={heard} listen={listen} added={() => sound.current?.pause()} /> : <>
       <div className="space-y-3">
         <UploadButton from="music" accept="audio/*" className={cx(PRIMARY, 'w-full')}><Upload size={16} aria-hidden="true" />{t('musicPanel.upload')}</UploadButton>
         <UploadRows from="music" />
@@ -87,6 +93,36 @@ export function MusicPanel() {
           ))}
         </ul>
       </section>
+      </>}
+    </div>
+  )
+}
+
+type Listen = (id: string, url: string) => void
+
+/** The sound effects of our own library, a group at a time; one is put at the playhead. */
+function Effects({ heard, listen, added }: { heard: string | null; listen: Listen; added: () => void }) {
+  const t = useTranslations('video')
+  const { doc, files, panel, media: actions } = useEditor()
+  const { items, load, taking, take, error } = useStock()
+  const [picked, setPicked] = useState<string | null>(null)
+  useEffect(() => { if (panel === 'music') load() }, [panel, load])
+  const sounds = items?.filter((item) => item.kind === 'audio') ?? []
+  const groups = [...new Set(sounds.map((item) => item.group))]
+  const group = picked ?? groups[0]
+  const used = new Set(doc.audio.flatMap((item) => files[item.assetId]?.origin === 'stock' ? [files[item.assetId].title] : []))
+  return (
+    <div className="space-y-3">
+      <p className="text-xs text-ink-muted">{t('stock.sfxHint')}</p>
+      {error && <p role="alert" className={ALERT}>{t(`errors.${error}`)}</p>}
+      {items === null && !error && <p role="status" className="text-sm text-ink-muted">{t('editor.loading')}</p>}
+      {groups.length > 0 && <Chips label={t('stock.group')} value={group} options={groups.map((key) => [key, t(`stock.groups.${key as Group}`)] as const)} onChange={setPicked} />}
+      <ul className="space-y-2">
+        {sounds.filter((item) => item.group === group).map((item) => (
+          <Song key={item.id} name={item.title} durationMs={item.durationMs} used={used.has(item.title)} heard={heard === item.id} listen={item.previewUrl ? () => listen(item.id, item.previewUrl!) : null}
+            verb={t('stock.add')} take={() => void take(item, (file) => { added(); actions.addAudio(file, 'sfx') })} busy={taking === item.id} disabled={taking !== null} />
+        ))}
+      </ul>
     </div>
   )
 }

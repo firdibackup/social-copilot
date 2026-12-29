@@ -182,6 +182,7 @@
   },
   "media": {
     "mine": "Milikku",
+    "backgrounds": "Latar",
     "aset": "Aset",
     "search": "Cari",
     "link": "Tautan",
@@ -651,6 +652,31 @@
     "makeCaptions": "Buat subtitle",
     "listening": "Mendengarkan ucapan…",
     "heard": "Subtitle dibuat dari suara rekaman."
+  },
+  "stock": {
+    "kind": "Jenis suara",
+    "music": "Musik",
+    "sfx": "Efek suara",
+    "sfxHint": "Dengarkan dulu, lalu tambahkan di penunjuk waktu.",
+    "group": "Kelompok efek suara",
+    "add": "Tambah",
+    "backgroundsHint": "Klik untuk memasukkannya sebagai latar. Teks dan gambar bisa ditaruh di atasnya.",
+    "groups": {
+      "data": "Data",
+      "glitch": "Glitch",
+      "kamera": "Kamera",
+      "kertas": "Kertas",
+      "keyboard": "Keyboard",
+      "notifikasi": "Notifikasi",
+      "poin": "Poin penting",
+      "pop": "Pop",
+      "riser": "Riser",
+      "stabilo": "Stabilo",
+      "uang": "Uang",
+      "whoosh": "Whoosh",
+      "transisi": "Transisi",
+      "komedi": "Komedi"
+    }
   },
   "musicPanel": {
     "upload": "Unggah musik",

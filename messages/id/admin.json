@@ -735,7 +735,7 @@
       "all": "Semua pengguna"
     },
     "save": "Simpan akses video",
-    "saveFailed": "Akses video gagal disimpan. Sudah jalankan migrasi 20270103000000_video_editor_7.sql?",
+    "saveFailed": "Akses video gagal disimpan. Sudah jalankan migrasi 20270105000000_pustaka_aset.sql?",
     "saved": {
       "off": "Editor video dimatikan. Pekerjaan yang sedang jalan diselesaikan, yang menunggu tetap di antrean.",
       "test": "Editor video terbuka untuk admin dan akun uji.",
@@ -754,6 +754,13 @@
       "off": "Jadwal Reels ke Instagram dimatikan.",
       "test": "Jadwal Reels ke Instagram terbuka untuk admin dan akun uji.",
       "all": "Jadwal Reels ke Instagram terbuka untuk semua pengguna."
+    },
+    "stock": "Pustaka efek suara dan latar video",
+    "stockHint": "Yang tidak termasuk tidak melihat Efek suara dan Latar di editor, dan ditolak server. Buka untuk semua hanya kalau lisensi paketnya sudah jelas. Kategori Komedi tetap hanya untuk admin dan akun uji.",
+    "savedStock": {
+      "off": "Pustaka efek suara dan latar dimatikan. Video yang sudah memakainya tetap utuh.",
+      "test": "Pustaka efek suara dan latar terbuka untuk admin dan akun uji.",
+      "all": "Pustaka efek suara dan latar terbuka untuk semua pengguna, kecuali kategori Komedi."
     }
   },
   "trialForm": {
