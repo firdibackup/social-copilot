@@ -147,7 +147,7 @@ function Finish({ toSchedule, leave }: { toSchedule: () => void; leave: () => vo
     )
   }
   const short = total < MIN_MS
-  const spent = error === 'daily_limit'
+  const spent = error === 'daily_limit' || Boolean(terms?.full)
   const lacking = terms !== null && terms.cost > terms.left
   const tooLong = Boolean(terms?.trial && terms.charge !== 'reel' && total > terms.trial.maxSeconds * 1000)
   const seePlans = <button type="button" className={cx(SECONDARY, 'h-9')} onClick={() => void showUpgradeDialog(router.push)}>{t('media.seePlans')}</button>
@@ -161,7 +161,7 @@ function Finish({ toSchedule, leave }: { toSchedule: () => void; leave: () => vo
       )}
       {short ? <Note tone="warn" icon={CircleAlert} title={h('tooShort')} />
         : spent ? <Note tone="warn" icon={CircleAlert} title={h('limitTitle')} text={h('limitText', { count: terms?.perDay ?? 0 })} />
-        : lacking ? <Note tone="warn" icon={Coins} title={terms.trial ? t('media.trialUsed') : t('media.short', { short: terms.cost - terms.left })} text={terms.trial ? h('trialUsed', { count: terms.trial.videos }) : h('shortHint', { cost: terms.cost, left: terms.left })}>
+        : lacking ? <Note tone="warn" icon={Coins} title={terms.trial ? t('media.trialUsed') : t('media.short', { short: terms.cost - terms.left })} text={terms.trial ? terms.trial.deleteAt ? h('trialRepeatsUsed', { count: terms.trial.repeats }) : h('trialUsed', { count: terms.trial.videos }) : h('shortHint', { cost: terms.cost, left: terms.left })}>
           {terms.trial ? seePlans : <Link href={UPGRADE_HREF} className={cx(SECONDARY, 'h-9')}>{t('media.addCredits')}</Link>}
         </Note>
         : tooLong && terms?.trial ? <Note tone="warn" icon={CircleAlert} title={h('trialLength', { seconds: terms.trial.maxSeconds })} text={h('trialLengthHint')}>{seePlans}</Note>
@@ -173,7 +173,7 @@ function Finish({ toSchedule, leave }: { toSchedule: () => void; leave: () => vo
         {download}
         {recover && <button type="button" onClick={() => setRecover(false)} className={cx(SECONDARY, TALL)}>{h('keepFile')}</button>}
       </div>
-      {terms && !lacking && <ExportPrice terms={terms} />}
+      {terms && !lacking && !spent && <ExportPrice terms={terms} />}
     </Columns>
   )
 }

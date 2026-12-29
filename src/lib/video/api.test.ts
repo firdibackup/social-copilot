@@ -19,7 +19,7 @@ vi.mock('./require-video', () => ({ requireVideo: vi.fn(async () => scope) }))
 vi.mock('./jobs', () => ({ dailyLimit: (_kind: string, limit: number) => limit, enqueueVideoJob: vi.fn(async () => 'job'), getVideoJob: vi.fn(), retryVideoJob: vi.fn(), cancelVideoJob: vi.fn() }))
 vi.mock('./media', () => ({ createVideoAsset: vi.fn(async () => 'aset'), startVideoUpload: vi.fn(async () => ({ id: 'aset', uploadUrl: 'https://uji.test' })), listVideoMedia: vi.fn(), videoMediaByIds: vi.fn() }))
 vi.mock('./projects', () => ({ loadVideoProject: vi.fn(), saveVideoProject: vi.fn(), updateVideoProject: vi.fn(), deleteVideoProject: vi.fn(), getVideoProject: vi.fn(), cleanTitle: String }))
-vi.mock('./export-terms', async (original) => ({ ...await original<typeof import('./export-terms')>(), exportTerms: vi.fn(async () => ({ charge: 'paid', cost: 20, left: 40, until: null, perDay: 5, trial: null })) }))
+vi.mock('./export-terms', async (original) => ({ ...await original<typeof import('./export-terms')>(), exportTerms: vi.fn(async () => ({ charge: 'paid', cost: 20, left: 40, until: null, perDay: 5, full: false, trial: null })) }))
 vi.mock('./reel-publish', () => ({ mayPublishReels: vi.fn(async () => true) }))
 vi.mock('./reel-post', () => ({ saveReelPost: vi.fn(async () => 'pos') }))
 vi.mock('../storage-quota', () => ({ hasStorageRoom: vi.fn(async () => true) }))
@@ -50,8 +50,9 @@ describe('/api/video', () => {
     ['reel', null, false, 403, 'reels_closed'],
     ['reel', 'story_sensitive', true, 400, 'story_sensitive'],
     ['reel', 'pictures_busy', true, 200, null],
-    ['render', 'stopped', false, 200, null],
-    ['voice', 'voice', false, 200, null],
+    // Asked for anew instead: a retry would pass the day's limit by.
+    ['render', 'stopped', true, 404, 'project_missing'],
+    ['voice', 'voice', true, 404, 'project_missing'],
   ] as const)('tries a failed %s (%s) again only when it may, Reels open: %s', async (kind, error, open, status, refusal) => {
     vi.mocked(getVideoJob).mockResolvedValueOnce({ kind, error } as Awaited<ReturnType<typeof getVideoJob>>)
     vi.mocked(canMakeReels).mockResolvedValueOnce(open)

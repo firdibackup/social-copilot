@@ -26,13 +26,14 @@ describe('exportCharge', () => {
   })
 })
 
-/** Answers each table: the finished renders, the finished reels, and the used videos of a free account. */
-function database(renders: { charge: string; finished_at: string }[], used = 0) {
+/** Answers each table: the finished renders, the finished reels, the used videos of a free account, and how today's exports went. */
+function database(renders: { charge: string; finished_at: string }[], used = 0, today: string[] = []) {
   vi.mocked(db).mockReturnValue({ from: (table: string) => {
     let kind = ''
+    let asked = ''
     const query = {
-      select: () => query, not: () => query, order: () => query, eq: (column: string, value: string) => { if (column === 'kind') kind = value; return query },
-      limit: async () => ({ data: kind === 'render' ? renders : [], error: null }),
+      select: (columns: string) => { asked = columns; return query }, gt: () => query, not: () => query, order: () => query, eq: (column: string, value: string) => { if (column === 'kind') kind = value; return query },
+      limit: async () => ({ data: asked === 'status' ? today.map((status) => ({ status })) : kind === 'render' ? renders : [], error: null }),
       maybeSingle: async () => ({ data: table === 'trial_usage' && used ? { used } : null, error: null }),
     }
     return query
@@ -50,9 +51,16 @@ describe('exportTerms', () => {
 
   it('prices a plan by its credits and its own exports a day', async () => {
     database([])
-    expect(await exportTerms('u1', 'p1')).toEqual({ charge: 'paid', cost: 20, left: 70, until: null, perDay: 20, trial: null })
+    expect(await exportTerms('u1', 'p1')).toEqual({ charge: 'paid', cost: 20, left: 70, until: null, perDay: 20, full: false, trial: null })
     database([{ charge: 'repeat', finished_at: ago(1).toISOString() }, { charge: 'paid', finished_at: ago(2).toISOString() }])
     expect(await exportTerms('u1', 'p1')).toMatchObject({ charge: 'repeat', cost: 0, until: ago(-22).toISOString() })
+  })
+
+  it('says when the day has no export left, as the queue counts it', async () => {
+    vi.mocked(remainingCredits).mockResolvedValue({ remaining: 70, period: { plan: { id: 'lite' } } } as never)
+    const full = async (today: string[]) => { database([], 0, today); return (await exportTerms('u1', 'p1')).full }
+    const made = (count: number, status = 'ready') => Array<string>(count).fill(status)
+    expect([await full(made(4)), await full(made(5)), await full([...made(4), ...made(9, 'cancelled')]), await full(made(30, 'failed'))]).toEqual([false, true, false, true])
   })
 
   it('gives a free account one video, its repeats, and the day it is deleted', async () => {

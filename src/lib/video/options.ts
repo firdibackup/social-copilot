@@ -48,6 +48,8 @@ export interface ExportTerms {
   until: string | null
   /** Exports in 24 hours. */
   perDay: number
+  /** None of them is left now. */
+  full: boolean
   /** `deleteAt`: when this video and its files go, once a free export was made. */
   trial: { maxSeconds: number; repeats: number; days: number; videos: number; deleteAt: string | null } | null
 }
