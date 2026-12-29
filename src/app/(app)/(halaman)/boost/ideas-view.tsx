@@ -141,11 +141,11 @@ export function IdeasView({ ideas, lockedCount, lastRunAt, moments, now, locale,
       </header>
 
       <div className="border-b border-hairline">
-        <div data-tour="boost-tab" role="tablist" aria-label={t('page.title')} className="flex max-w-full gap-1 overflow-x-auto">
+        <div data-tour="boost-tab" role="tablist" aria-label={t('page.title')} className="-mb-px flex max-w-full gap-1 overflow-x-auto">
           {TABS.filter((item) => item !== 'tiktok' || tiktok).map((item) => (
             <button key={item} type="button" role="tab" id={`boost-tab-${item}`} data-tour={`boost-tab-${item}`} aria-selected={tab === item} aria-controls="boost-panel"
               onClick={() => setTab(item)}
-              className={`-mb-px min-h-11 shrink-0 border-b-2 px-3 text-sm font-semibold transition-colors ${
+              className={`min-h-11 shrink-0 border-b-2 px-3 text-sm font-semibold transition-colors ${
                 tab === item ? 'border-accent text-ink' : 'border-transparent text-ink-muted hover:text-ink'}`}>
               {t(`tabs.${item}`)}
               {item === 'saved' && saved.length > 0 && <span className="ml-1.5 text-xs font-medium text-ink-muted tabular-nums">{saved.length}</span>}
