@@ -31,6 +31,17 @@ const EMPTY = /\b(?:blank|empty|plain|unmarked)\s+(?:white\s+|black\s+)?(?:scree
 const USER = /\b(?:person|people|man|woman|commuter|passenger|worker|student|user|hands?|thumbs?)\b/i
 const UNSEEN = /\bfrom behind\b|\bscreens? (?:is |are )?(?:not visible|hidden|out of view|turned away|unseen|facing away)|\bback of the (?:phone|laptop)/i
 
+/** A drawn face of somebody real passes for a photo of them (a governor "confirming" the news, 29 Dec 2026). */
+const PERSON = /\b(?:person|people|(?:wo)?m[ae]n|boys?|girls?|child(?:ren)?|couple|famil(?:y|ies)|friends?|crowds?|fans?|visitors?|tourists?|travell?ers?|commuters?|passengers?|workers?|students?|vendors?|sellers?|buyers?|shoppers?|customers?|drivers?|farmers?|officers?|reporters?|speakers?)\b/i
+const FACELESS = /\bfrom (?:behind|the back|afar|far away|a distance)\b|\bbacks? (?:to|turned|facing)\b|\bin the distance\b|\bfar away\b|\bsilhouettes?\b|\bfaces? (?:is |are )?(?:not visible|hidden|unseen|out of (?:view|frame))|\b(?:no|without) (?:visible )?faces?\b/i
+const OFFICE = /\b(?:(?:vice[- ])?president|governor|(?:prime )?minister|mayor|regent|senator|politician|(?:king|queen)(?!-)|celebrity|idol|singer|actor|actress|spokes(?:man|woman|person))\b/i
+const NAMES = /\p{Lu}[\p{L}'’-]+(?:\s+\p{Lu}[\p{L}'’-]+)+/gu
+/** Who in this drawing is somebody real, whatever side they are seen from. `about`: the news. */
+const somebody = ({ subject, picture }: Pick<Drawing, 'subject' | 'picture'>, about: string): string | undefined => {
+  const all = `${subject}. ${picture}`
+  return all.match(OFFICE)?.[0] ?? (PERSON.test(all) ? all.match(NAMES)?.find((name) => about.includes(name)) : undefined)
+}
+
 const words = (text: string) => text.toLowerCase().split(/[^\p{L}]+/u).filter(Boolean).map((word) => (word.length > 3 ? word.replace(/s$/, '') : word))
 /** The noun a phrase is about: "paper trumpet on a wooden table" is about a trumpet. */
 const head = (phrase: string) => words(phrase.split(/\b(?:of|on|in|at|with|next|beside|near|under|inside|from|for|and|holding|using|typing|carrying|looking|watching)\b/i)[0]).at(-1) ?? ''
@@ -81,7 +92,7 @@ export function readDrawings(content: string, wanted: readonly number[], made: D
     const picture = text(row?.picture, 500)
     const kind = text(row?.kind, 40) || head(subject)
     if (row?.kartu === true) {
-      if (cardsFull) issues.push(`Adegan ${scene + 1}: harus digambar, jatah kartu di video ini sudah habis. Pilih orang, tempat, atau benda nyata dari kalimatnya.`)
+      if (cardsFull) issues.push(`Adegan ${scene + 1}: harus digambar, jatah kartu di video ini sudah habis. Pilih tempat atau benda nyata dari kalimatnya.`)
       else cards.push(scene)
       continue
     }
@@ -89,6 +100,7 @@ export function readDrawings(content: string, wanted: readonly number[], made: D
       issues.push(`Adegan ${scene + 1}: belum ada.`)
       continue
     }
+    const real = somebody({ subject, picture }, about)
     const abroad = (`${subject} ${picture}`.match(ABROAD) ?? []).filter((name) => !about.toLowerCase().includes(name.toLowerCase()))
     const twin = [...made, ...plans].find(([, other]) => again({ kind, subject }, other))
     const forged = forgedIn({ subject, picture }, named[scene])
@@ -96,6 +108,8 @@ export function readDrawings(content: string, wanted: readonly number[], made: D
     const used = USER.test(`${subject} ${picture}`) && UNSEEN.test(`${subject} ${picture}`)
     const blank = used ? picture.match(EMPTY)?.[0] : BLANK.includes(head(kind)) ? kind : BLANK.includes(head(subject)) ? subject : picture.match(EMPTY)?.[0]
     if (forged.length) issues.push(`Adegan ${scene + 1}: ${forged.join(', ')} tidak boleh digambar. Pilih benda lain.`)
+    else if (real) issues.push(`Adegan ${scene + 1}: ${real} orang sungguhan, tidak boleh digambar, juga dari belakang. Pilih benda atau tempatnya, atau isi "kartu": true.`)
+    else if (PERSON.test(`${kind} ${subject}`) && !FACELESS.test(picture)) issues.push(`Adegan ${scene + 1}: orang hanya boleh dari belakang atau dari jauh. Tulis "seen from behind" di "picture", atau pilih benda lain.`)
     else if (product) issues.push(`Adegan ${scene + 1}: ${product} barang bermerek, tidak boleh digambar. Gambar barang jenis itu tanpa merek kalau kalimatnya bicara umum, atau isi "kartu": true.`)
     else if (blank) issues.push(`Adegan ${scene + 1}: "${blank}" akan tampak kosong karena tidak boleh ada tulisannya. Pilih orang, tempat, atau benda nyata, atau isi "kartu": true.`)
     else if (abroad.length) issues.push(`Adegan ${scene + 1}: ${abroad.join(', ')} bukan dari tempat berita ini.`)
@@ -124,7 +138,7 @@ export const saidOf = (value: unknown): string => {
 }
 
 /**
- * `banned`: money, a state emblem or something that passes for the product the story names. `against`: what in it says
+ * `banned`: money, a state emblem, somebody real or something that passes for the product the story names. `against`: what in it says
  * the opposite of the sentence. `idle`: the title over it tells nothing.
  */
 export interface Review { sees: string; fit: number; same: number[]; flaw: string; banned: string; against: string; idle: boolean; /** Where the eye goes, as shares of the frame. */ aim: { x: number; y: number } | null }
@@ -151,7 +165,7 @@ export function parseReelReview(content: string, count: number): (Review | null)
   })
 }
 
-/** Real money may be in a photo; another product under the name of this one may not, drawn or photographed. */
+/** Real money and real people may be in a photo; another product under the name of this one may not, drawn or photographed. */
 export const isBanned = ({ banned }: Review, by: ReviewShot['by']): boolean => (by === 'ai' ? banned !== '' : by === 'found' && banned === 'merek')
 
 /** The story's own photo opens the reel as long as it is of the story at all. */
