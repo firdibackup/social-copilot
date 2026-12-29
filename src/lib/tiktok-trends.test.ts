@@ -47,7 +47,7 @@ describe('what counts as viral', () => {
   })
 
   it('comes past every topic before it starts again', () => {
-    expect(new Set(Array.from({ length: 13 }, (_, run) => topicsOf(run, 5)).flat()).size).toBe(TIKTOK_TOPICS.length)
+    expect(new Set(Array.from({ length: 3 }, (_, run) => topicsOf(run, 7)).flat()).size).toBe(TIKTOK_TOPICS.length)
   })
 })
 

@@ -11,7 +11,7 @@ import { searchTikTok, type TikTokHit } from './video/tiktok'
 
 /** How often the topic pages are looked at, and how many of them each time: about 40 pages a day, one after another. */
 export const RUN_EVERY_MS = 3 * 60 * 60_000
-const TOPICS_PER_RUN = 5
+const TOPICS_PER_RUN = 7
 /** Fewer likes than this say nothing about being popular. */
 const MIN_LIKES = 1000
 const MIN_SCORE = 45
