@@ -703,6 +703,12 @@ describe('a reel that may use TikTok', () => {
     expect(looks[0]).toContain('Bingkai bertanda \\"klip TikTok\\"')
   })
 
+  it('puts a film of the event that nobody took on an empty scene, never one that belongs to a sentence', async () => {
+    const films = (umum: boolean) => shown(3, [{ benda: [], gambar: [{ no: 1, cocok: 9 }, { no: 2, cocok: 8, umum }] }, one(3), empty], false, 4000, { tiktok: tiktok(['g1', 'g2', 'g3']) })
+    expect(await films(true)).toEqual(['film g1', 'film g3', 'film g2'])
+    expect(await films(false)).toEqual(['film g1', 'film g3', AI])
+  })
+
   it('refuses a film with a QR code in it', async () => {
     vi.mocked(hasQr).mockImplementation(async (_path, kind) => kind === 'video')
     expect(await shown(3, [both(1, 1), one(3), one(4)], false, 4000, { tiktok: tiktok(['g1']) })).toEqual(['g1', 'g2', 'g3'])

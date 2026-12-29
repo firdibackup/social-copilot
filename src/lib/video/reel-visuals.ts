@@ -63,6 +63,8 @@ const VICTIM = /\b\d{1,3}[ -](?:tahun|years? old|year-old)\b/i
 /** The words under a news photo of somebody with the product in hand. */
 const IN_HAND = /\b(?:menggenggam|memegang|menunjukkan|memperlihatkan|memamerkan|mencoba|hold(?:s|ing)?|show(?:s|ing))\b/i
 const SHEET_MAX = 3 * SHEET.cells
+/** More to choose from where film is to be had: half of the TikTok covers carry big words and are turned down. */
+const FILM_SHEET_MAX = 5 * SHEET.cells
 /** Film for one scene is cut from the start of the file; a longer or heavier one isn't worth the wait. */
 const FILM_MS = 20_000
 const FILM_BYTES = 80 * 1024 * 1024
@@ -184,7 +186,7 @@ export async function findReelVisuals(
   const candidate = ({ hit, thumb, focus }: Found): Candidate => ({ title: hit.title, about: hit.about, kind: hit.kind, news: false, hit, thumb, focus })
   const shown: Candidate[] = [
     ...photos.map((photo): Candidate => ({ title: photo.main ? story.title : photo.caption || 'foto di dalam artikel', about: photo.caption, kind: 'image', news: true, hit: null, thumb: photo.bytes, photo })),
-    ...(await search.candidates(scenes, SHEET_MAX - photos.length, start + SEARCH_MS, (fraction) => tell(0.3 * fraction))).map(candidate),
+    ...(await search.candidates(scenes, (tiktok ? FILM_SHEET_MAX : SHEET_MAX) - photos.length, start + SEARCH_MS, (fraction) => tell(0.3 * fraction))).map(candidate),
   ]
   tell(0.35)
   const told = (lines: ReelScene[]): Told => ({ ...script, scenes: lines, film: !!tiktok })
@@ -341,12 +343,17 @@ export async function findReelVisuals(
     }
     return visuals[scene].length > 0 || place(scene, options(scene).filter(({ shows }) => !shows.length), spansMs[scene])
   }
+  /** Film of the event or its crowd that is left when every scene took its own. It stands there as an illustration, and the look at the finished frames decides. */
+  const spareFilm = (scene: number) => (scenes[scene].product || picks.things[scene] ? [] : [...new Map(picks.scenes.flat().filter(({ index, general }) => general && isTikTok(index)).map((pick) => [pick.index, pick])).values()])
+    .filter(({ index }) => !files.has(index) && standsFor(picks.named[scene], evidence(index), scenes[scene].onScreen) !== 'no')
+    .sort((a, b) => b.fit - a.fit)
   /** The scene with the least choice first; a story of grief may open with its photo and show it once more. */
   const fillAll = async (wanted: readonly number[]) => {
     for (const scene of [...wanted].sort((a, b) => picks.scenes[a].length - picks.scenes[b].length)) {
       if (!visuals[scene].length) await fill(scene)
       await context.check()
     }
+    for (const scene of wanted) if (!visuals[scene].length && wantsFilm()) await place(scene, spareFilm(scene), spansMs[scene])
   }
   await fillAll(open())
   if (!wish[0] && !visuals[0].length && news() >= 0) await place(0, [opener], spansMs[0])
@@ -434,7 +441,7 @@ export async function findReelVisuals(
     const bare = empty()
     const wanted = sought()
     const known = new Set(shown.flatMap(({ hit }) => hit?.key ?? []))
-    const more = (await search.candidates(wanted, SHEET.cells, Date.now() + SEARCH_MS, undefined, known)).map(candidate)
+    const more = (await search.candidates(wanted, (tiktok ? 2 : 1) * SHEET.cells, Date.now() + SEARCH_MS, undefined, known)).map(candidate)
     // Nobody could look at the first ones: now all of them.
     const from = unjudged ? 0 : shown.length
     const asked = unjudged ? [...shown, ...more] : more
