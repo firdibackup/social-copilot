@@ -24,4 +24,11 @@ Off again: remove the line and restart the video process, or `systemctl disable 
 
 Two pages and two downloads at a time, 20 more may wait, the rest are told it is full. An answer is kept 6 hours. One
 video is at most 40 MB, 10 minutes and 45 seconds of downloading. Memory, CPU and network limits are in the `.service`
-file; the addresses it may not reach are listed there too, ours included: add a new server of ours to that list.
+file; the addresses it may not reach are listed there too, ours included: add a new server of ours to that list. All it
+writes goes to 400 MB of memory, so it can't fill the disk.
+
+Not stopped: a program that broke into it could open a port of its own. systemd's `SocketBindDeny` does nothing in
+Ubuntu's build, and Chrome doesn't start without `bind`. The cloud firewall keeps such a port shut from outside.
+
+Every address in `ADMIN_EMAILS` and `VIDEO_TEST_EMAILS` must already have an account, because sign-up doesn't check that
+an address is really yours.

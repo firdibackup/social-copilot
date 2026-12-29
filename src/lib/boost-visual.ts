@@ -152,8 +152,8 @@ export function parsePick(content: string, count: number, max: number): { picked
 }
 
 /** Wikimedia's image server drops a connection now and then, so a failed photo gets a second try. */
-export async function downloadThumb(url: string): Promise<Buffer> {
-  const read = async () => Buffer.from((await fetchImage(url, 12_000_000, { userAgent: USER_AGENT })).bytes)
+export async function downloadThumb(url: string, allowedHostname?: string): Promise<Buffer> {
+  const read = async () => Buffer.from((await fetchImage(url, 12_000_000, { userAgent: USER_AGENT, allowedHostname })).bytes)
   return read().catch(read)
 }
 

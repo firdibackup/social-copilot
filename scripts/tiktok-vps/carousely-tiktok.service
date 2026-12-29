@@ -16,12 +16,17 @@ CapabilityBoundingSet=
 AmbientCapabilities=
 UMask=0077
 
-# The files of the site, its keys and other people's homes don't exist here; nothing can be written but its own /tmp.
+# The files of the site, its keys and other people's homes don't exist here: of /opt, /run and /srv it sees only what it
+# needs, so no other program's socket either. Nothing can be written but /run, which is memory with a limit here, so it can
+# never fill the disk; the /tmp that DynamicUser brings along is on the disk and stays shut.
 ProtectSystem=strict
 ProtectHome=yes
-PrivateTmp=yes
 PrivateDevices=yes
-InaccessiblePaths=-/opt/carousely -/opt/carousely-video -/etc/carousely -/etc/carousely-telegram -/etc/caddy -/etc/ssh -/var/lib/docker -/run/docker.sock -/var/run/docker.sock -/run/dbus
+TemporaryFileSystem=/run:size=400M,mode=1777 /opt:ro /srv:ro
+ReadOnlyPaths=/tmp /var/tmp
+Environment=TMPDIR=/run
+BindReadOnlyPaths=/opt/google /opt/carousely-tiktok
+InaccessiblePaths=-/etc/carousely -/etc/carousely-telegram -/etc/caddy -/etc/ssh -/var/lib/docker -/var/backups
 ProtectProc=invisible
 ProtectClock=yes
 ProtectControlGroups=yes
@@ -44,7 +49,9 @@ SystemCallErrorNumber=EPERM
 BindReadOnlyPaths=/run/systemd/resolve/resolv.conf:/run/systemd/resolve/stub-resolv.conf
 # Only the internet: not this machine, its containers, the private network, the cloud's metadata or our own servers.
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
-IPAddressDeny=localhost link-local multicast 10.0.0.0/8 100.64.0.0/10 172.16.0.0/12 192.168.0.0/16 fc00::/7
+IPAddressDeny=localhost link-local multicast 10.0.0.0/8 100.64.0.0/10 172.16.0.0/12 192.168.0.0/16
+# No IPv6 at all: this machine's own public address would be one more way back in.
+IPAddressDeny=::/0
 IPAddressDeny=150.109.16.50 43.134.116.27 43.157.204.132
 
 # The site, the videos and the database always go first.

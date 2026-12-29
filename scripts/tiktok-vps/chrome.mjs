@@ -20,7 +20,7 @@ export async function openChrome(onGone) {
     '--disable-gpu', '--disable-extensions', '--disable-sync', '--disable-background-networking', '--disable-component-update', '--disable-breakpad',
     '--disable-dev-shm-usage', '--mute-audio', '--window-size=1280,900', '--blink-settings=imagesEnabled=false',
     '--webrtc-ip-handling-policy=disable_non_proxied_udp', `--host-resolver-rules=${RESOLVER_RULES}`, 'about:blank',
-  ], { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'], env: { HOME: home, PATH: '/usr/bin:/bin', LANG: 'C.UTF-8' } })
+  ], { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'], env: { HOME: home, TMPDIR: home, PATH: '/usr/bin:/bin', LANG: 'C.UTF-8' } })
   const [, , , input, output] = child.stdio
   const calls = new Map()
   const listeners = new Set()
@@ -75,6 +75,7 @@ export async function openChrome(onGone) {
     const { browserContextId } = await send('Target.createBrowserContext', { disposeOnDetach: true })
     let listener
     try {
+      await send('Browser.setDownloadBehavior', { behavior: 'deny', browserContextId })
       const { targetId } = await send('Target.createTarget', { url: 'about:blank', browserContextId })
       const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true })
       return await work((method, params) => send(method, params, sessionId), (on) => {
@@ -88,7 +89,6 @@ export async function openChrome(onGone) {
   }
   try {
     await send('Browser.getVersion')
-    await send('Browser.setDownloadBehavior', { behavior: 'deny' })
   } catch (error) { end(); throw error }
   return { withPage, close: end }
 }

@@ -51,9 +51,12 @@ export function sharpHit(hit: MediaHit): MediaHit | null {
   return copy ? { ...hit, fileUrl: hit.fileUrl.replace('/1280px-', `/${copy}px-`) } : hit
 }
 
+/** A small copy is never bigger than this, whatever its server sends. */
+const THUMB_PIXELS = 24_000_000
+
 /** A found picture as the reel will crop it, so it isn't chosen for something the crop leaves out. */
 async function asShown(bytes: Buffer): Promise<{ thumb: Buffer; focus: Point }> {
-  const { data, info } = await sharp(bytes).rotate().toBuffer({ resolveWithObject: true })
+  const { data, info } = await sharp(bytes, { limitInputPixels: THUMB_PIXELS }).rotate().toBuffer({ resolveWithObject: true })
   const focus = await focusPoint(data)
   return { focus, thumb: await sharp(data).extract(uprightPart(info.width, info.height, focus)).toBuffer() }
 }
@@ -143,7 +146,7 @@ export class PictureSearch {
     for (let next = 0; next < hits.length; next += DOWNLOADS) {
       this.signal.throwIfAborted()
       shown.push(...(await Promise.all(hits.slice(next, next + DOWNLOADS).map(async (hit) => {
-        const bytes = await downloadThumb(hit.thumbUrl).catch((error: unknown) => {
+        const bytes = await downloadThumb(hit.thumbUrl, hit.provider === 'tiktok' ? new URL(hit.thumbUrl).hostname : undefined).catch((error: unknown) => {
           console.error('[video] contoh gambar gagal diambil:', describeError(error))
           this.lost.set(hit.key, hit)
           return null

@@ -66,6 +66,8 @@ const SHEET_MAX = 3 * SHEET.cells
 /** Film for one scene is cut from the start of the file; a longer or heavier one isn't worth the wait. */
 const FILM_MS = 20_000
 const FILM_BYTES = 80 * 1024 * 1024
+/** Above 1440p upright: no film we ask for is that big, and decoding it could take all memory. */
+const FILM_PIXELS = 4_000_000
 /** The middle of what a scene shows of a film: its cover is often another moment of it. */
 const FILM_STILL_MS = 4400
 
@@ -214,12 +216,12 @@ export async function findReelVisuals(
     const [raw, path, still] = [`${id}-asli`, id, `${id}-still.jpg`].map((name) => join(dir, name))
     try {
       await tiktok!.save(hit, raw)
-      await silentCopy(raw, path, FILM_MS, signal)
+      await silentCopy(raw, path, FILM_MS, FILM_BYTES, signal)
     } finally {
       await rm(raw, { force: true })
     }
-    const { kind, durationMs } = await probe(path, signal)
-    if (kind !== 'video') throw new Error('bukan video')
+    const { kind, durationMs, width, height } = await probe(path, signal)
+    if (kind !== 'video' || width * height > FILM_PIXELS) throw new Error('bukan video')
     await refuseQr(path, 'video')
     await poster(path, still, Math.min(FILM_STILL_MS, Math.round(0.6 * durationMs)), signal)
     const flaw = await pictureFlaw(await readFile(still), { calm: sensitive, night: isDim(hit.title) })

@@ -11,7 +11,7 @@ import type { RenderInput, RenderVideo } from '../../render'
 import { drawFrame } from '../draw'
 import { frameCount, frameTimeMs, projectDurationMs } from '../time'
 import { loadDocFonts } from './fonts'
-import { ffmpegPath, MediaError, output, queueArgs } from './media'
+import { ffmpegPath, MediaError, output, queueArgs, toolEnv } from './media'
 import { mixAudio } from './mix'
 import { serverSources } from './sources'
 
@@ -63,7 +63,7 @@ async function render({ doc, files, workDir, outPath, coverPath, coverAtMs, ffmp
   const encoder = spawn(command, encodeArgs(size, audio, outPath, process.env.VIDEO_ENCODE_THREADS || '2', await queueArgs(command)), {
     stdio: ['pipe', 'ignore', 'pipe'],
     // glibc keeps one heap per thread by default; two are enough here and hold about 40 MB less.
-    env: { ...process.env, MALLOC_ARENA_MAX: process.env.MALLOC_ARENA_MAX || '2' },
+    env: { ...toolEnv(), MALLOC_ARENA_MAX: process.env.MALLOC_ARENA_MAX || '2' },
   })
   let stderr = ''
   let exit: number | string | null = null
