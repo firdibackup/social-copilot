@@ -148,9 +148,9 @@ export async function poster(video: string, out: string, atMs: number, signal?: 
   await ffmpeg(['-ss', String(atMs / 1000), ...SAFE_INPUT, '-i', video, '-frames:v', '1', '-vf', fitInside(640, 640), '-q:v', '4', '-update', '1', out], { signal, timeoutMs: 60_000 })
 }
 
-/** The first `maxMs` of a film as it is, without its sound and what else the file carries. */
-export const silentCopy = (source: string, out: string, maxMs: number, maxBytes: number, signal?: AbortSignal): Promise<void> =>
-  ffmpeg([...SAFE_INPUT, '-i', source, '-t', String(maxMs / 1000), '-map', '0:v:0', '-an', '-map_metadata', '-1', '-c', 'copy', '-fs', String(maxBytes), '-f', 'mp4', out], { signal, timeoutMs: 60_000 })
+/** `maxMs` of a film as it is, without its sound and what else the file carries; from the first key frame at or before `startMs`. */
+export const silentCopy = (source: string, out: string, maxMs: number, maxBytes: number, signal?: AbortSignal, startMs = 0): Promise<void> =>
+  ffmpeg([...SAFE_INPUT, ...from(startMs), '-i', source, '-t', String(maxMs / 1000), '-map', '0:v:0', '-an', '-map_metadata', '-1', '-c', 'copy', '-fs', String(maxBytes), '-f', 'mp4', out], { signal, timeoutMs: 60_000 })
 
 export async function convertAudio(source: string, out: string, maxMs: number,
   { startMs = 0, ...options }: { signal?: AbortSignal; startMs?: number; totalMs?: number; onProgress?: (fraction: number) => void } = {}): Promise<void> {

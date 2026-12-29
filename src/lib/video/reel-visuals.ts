@@ -71,10 +71,13 @@ const FILM_BYTES = 80 * 1024 * 1024
 const FILM_PIXELS = 4_000_000
 /** The middle of what a scene shows of a film: its cover is often another moment of it. */
 const FILM_STILL_MS = 4400
+/** A TikTok film may show once more, from here on: another moment of the same concert, past what its first scene took. */
+const AGAIN_MS = 10_000
 
 /** `main`: the photo above the article, which stands for the story; the others stand in its text. */
 export interface NewsPhoto { bytes: Buffer; label: string; pageUrl: string; main: boolean; caption: string }
-interface Candidate extends Shown { hit: ReelHit | null; focus?: Point; photo?: NewsPhoto }
+/** `again`: the candidate whose film this is another moment of. */
+interface Candidate extends Shown { hit: ReelHit | null; focus?: Point; photo?: NewsPhoto; again?: number }
 
 /** The script after its empty scenes were written again: `from` is the old number of an unchanged scene, null for a new one. */
 export interface Revised { scenes: ReelScene[]; spansMs: number[]; from: (number | null)[] }
@@ -213,10 +216,14 @@ export async function findReelVisuals(
   const refuseQr = async (path: string, kind: 'image' | 'video') => {
     if (await hasQr(path, kind, signal)) throw new Error('ada kode QR yang bisa dipindai')
   }
+  /** The films that are here, by candidate. */
+  const films = new Map<number, { assetId: string; path: string; durationMs: number }>()
   /** A TikTok film, without its sound: only what is seen of it was looked at, and the music in it is somebody's. */
-  const film = async (hit: ReelHit, id: string, sees: string): Promise<ReelVisual> => {
+  const film = async (hit: ReelHit, id: string, sees: string, index: number): Promise<ReelVisual> => {
     const [raw, path, still] = [`${id}-asli`, id, `${id}-still.jpg`].map((name) => join(dir, name))
-    try {
+    const { again } = shown[index]
+    if (again !== undefined) await silentCopy(films.get(again)!.path, path, FILM_MS, FILM_BYTES, signal, AGAIN_MS)
+    else try {
       await tiktok!.save(hit, raw)
       await silentCopy(raw, path, FILM_MS, FILM_BYTES, signal)
     } finally {
@@ -228,18 +235,20 @@ export async function findReelVisuals(
     await poster(path, still, Math.min(FILM_STILL_MS, Math.round(0.6 * durationMs)), signal)
     const flaw = await pictureFlaw(await readFile(still), { calm: sensitive, night: true })
     if (flaw) throw new Error(`video ${flaw}`)
-    return store(path, id, 'found', sees, { origin: 'link', title: hit.title, license: hit.license, credit: hitCredit(hit, language), sourceUrl: hit.pageUrl }, 'video', { about: hit.title, still })
+    const visual = await store(path, id, 'found', sees, { origin: 'link', title: hit.title, license: hit.license, credit: hitCredit(hit, language), sourceUrl: hit.pageUrl }, 'video', { about: hit.title, still })
+    films.set(index, { assetId: id, path, durationMs })
+    return visual
   }
   const make = async (index: number): Promise<ReelVisual> => {
-    const { hit, focus, photo, about } = shown[index]
-    const sees = picks.sees.get(index) ?? ''
+    const { hit, focus, photo, about, again } = shown[index]
+    const sees = picks.sees.get(again ?? index) ?? ''
     const id = randomUUID()
     if (!hit) {
       const path = join(dir, id)
       await writeFile(path, photo!.bytes)
       return store(path, id, 'news', sees, { origin: 'boost', title: story.title, credit: photo!.label, sourceUrl: photo!.pageUrl }, 'image', { whole: true, about })
     }
-    if (hit.provider === 'tiktok') return film(hit, id, sees)
+    if (hit.provider === 'tiktok') return film(hit, id, sees, index)
     // A found picture is never from the event itself; on a fire or an accident it has to say so.
     const path = await fetchHit({ ...hit, provider: hit.provider }, dir, signal, id, hit.kind === 'video' ? FILM_BYTES : undefined)
     await refuseQr(path, hit.kind)
@@ -294,15 +303,25 @@ export async function findReelVisuals(
   }
   const evidence = (index: number) => `${shown[index].title} ${shown[index].about ?? ''}`
   const isFilm = (index: number) => shown[index].kind === 'video'
+  const isAgain = (index: number) => Number(shown[index].again !== undefined)
   const isTikTok = (index: number) => shown[index].hit?.provider === 'tiktok'
   /** Whether the reel still needs film. The shots of a scene share its time. */
   const wantsFilm = () => !!tiktok && visuals.reduce((sum, list, scene) => sum + spansMs[scene] * list.filter(({ kind }) => kind === 'video').length / Math.max(1, list.length), 0)
     < FILM_SHARE * spansMs.reduce((sum, ms) => sum + ms, 0)
+  const later = new Map<number, number>()
+  /** Another moment of the films among these that show elsewhere, not right before or after. */
+  const moments = (scene: number, from: readonly ReelPick[]): ReelPick[] => from.flatMap((pick) => {
+    const first = films.get(pick.index)
+    const at = visuals.flatMap((list, other) => (first && list.some(({ assetId }) => assetId === first.assetId) ? [other] : []))
+    if (!first || isAgain(pick.index) || !at.length || at.some((other) => Math.abs(other - scene) < 2) || first.durationMs < AGAIN_MS + spansMs[scene]) return []
+    if (!later.has(pick.index)) later.set(pick.index, shown.push({ ...shown[pick.index], again: pick.index }) - 1)
+    return [{ ...pick, index: later.get(pick.index)! }]
+  })
   /** What fits the scene, the best first; of two that fit as well, the one from the place of the news. Film goes first while the reel needs it. */
-  const options = (scene: number) => picks.scenes[scene].filter(({ general, index }) => !(scenes[scene].product && general)
+  const options = (scene: number) => [...picks.scenes[scene], ...(wantsFilm() ? moments(scene, picks.scenes[scene]) : [])].filter(({ general, index }) => !(scenes[scene].product && general)
     && (!script.product || !shown[index].hit || showsProduct(evidence(index), script.product)))
     .map((pick) => ({ pick, near: shown[pick.index].hit && saysName(evidence(pick.index), { names: [...places] }) ? 1 : 0 }))
-    .sort((a, b) => (wantsFilm() ? Number(isFilm(b.pick.index)) - Number(isFilm(a.pick.index)) : 0) || b.pick.fit - a.pick.fit || b.near - a.near).map(({ pick }) => pick)
+    .sort((a, b) => (wantsFilm() ? Number(isFilm(b.pick.index)) - Number(isFilm(a.pick.index)) : 0) || isAgain(a.pick.index) - isAgain(b.pick.index) || b.pick.fit - a.pick.fit || b.near - a.near).map(({ pick }) => pick)
   /** The opening and the closing picture are what a viewer stays for and remembers: bright ones first, a dark one never. */
   const isEnd = (scene: number) => !sensitive && (scene === 0 || scene === scenes.length - 1)
   const lights = new Map<number, number>()
@@ -343,10 +362,16 @@ export async function findReelVisuals(
     }
     return visuals[scene].length > 0 || place(scene, options(scene).filter(({ shows }) => !shows.length), spansMs[scene])
   }
-  /** Film of the event or its crowd that is left when every scene took its own. It stands there as an illustration, and the look at the finished frames decides. */
-  const spareFilm = (scene: number) => (scenes[scene].product || picks.things[scene] ? [] : [...new Map(picks.scenes.flat().filter(({ index, general }) => general && isTikTok(index)).map((pick) => [pick.index, pick])).values()])
-    .filter(({ index }) => !files.has(index) && standsFor(picks.named[scene], evidence(index), scenes[scene].onScreen) !== 'no')
-    .sort((a, b) => b.fit - a.fit)
+  /**
+   * Film of the event or its crowd that is left when every scene took its own, then another moment of one that shows. It
+   * stands there as an illustration, and the look at the finished frames decides.
+   */
+  const spareFilm = (scene: number) => {
+    if (scenes[scene].product || picks.things[scene]) return []
+    const crowd = [...new Map(picks.scenes.flat().filter(({ index, general }) => general && isTikTok(index)).map((pick) => [pick.index, pick])).values()]
+      .filter(({ index }) => standsFor(picks.named[scene], evidence(index), scenes[scene].onScreen) !== 'no').sort((a, b) => b.fit - a.fit)
+    return [...crowd, ...moments(scene, crowd)].filter(({ index }) => !files.has(index))
+  }
   /** The scene with the least choice first; a story of grief may open with its photo and show it once more. */
   const fillAll = async (wanted: readonly number[]) => {
     for (const scene of [...wanted].sort((a, b) => picks.scenes[a].length - picks.scenes[b].length)) {

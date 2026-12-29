@@ -717,6 +717,16 @@ describe('a reel that may use TikTok', () => {
     expect(await films((round) => (round ? [] : [row(2, { cocok: 4 })]))).toEqual(['film g1', 'film g2', 'g1'])
   })
 
+  it('shows another moment of a film in a scene further on, never next to it, and takes it from TikTok once', async () => {
+    const crowd = { benda: [], gambar: [{ no: 1, cocok: 8, umum: true }] }
+    const films = tiktok(['g1'])
+    vi.mocked(silentCopy).mockClear()
+    expect(await shown(4, [crowd, one(2), empty, empty], false, 4000, { tiktok: films })).toEqual(['film g1', 'g1', 'film g1', AI])
+    expect(films.save).toHaveBeenCalledTimes(1)
+    expect(vi.mocked(silentCopy).mock.calls.map((call) => call[5] ?? 0)).toEqual([0, 10_000])
+    expect(await shown(3, [crowd, empty, one(3)], false, 4000, { tiktok: tiktok(['g1']) })).toEqual(['film g1', AI, 'g2'])
+  })
+
   it('keeps a film that passed a look when a later one only marks it lower, not when it finds a flaw', async () => {
     const films = (late: object) => shown(3, [one(1), one(2), one(3)], false, 4000, { review: (round) => (round ? [row(2, late)] : [row(3, { cocok: 4 })]), tiktok: tiktok(['g1', 'g2', 'g3']) })
     expect((await films({ cocok: 4 }))[1]).toBe('film g2')

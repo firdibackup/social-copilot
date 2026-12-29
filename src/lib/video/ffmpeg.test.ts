@@ -31,6 +31,10 @@ describe.skipIf(!available).concurrent('ffmpeg', () => {
     await silentCopy(at('bunyi.mp4'), at('potong.mp4'), 60_000, 300_000)
     const [whole, cut] = (await Promise.all(['sunyi.mp4', 'potong.mp4'].map((name) => stat(at(name))))).map((file) => file.size)
     expect(cut).toBeLessThan(whole / 2)
+    await silentCopy(at('bunyi.mp4'), at('nanti.mp4'), 60_000, 100 * 1024 * 1024, undefined, 5000)
+    const later = await probe(at('nanti.mp4'))
+    expect(later.durationMs).toBeGreaterThan(0)
+    expect(later.durationMs).toBeLessThan(6000)
   }, 60_000)
 
   it('turns a big 60 fps film with sound into the render copy, the light copy and a poster', async () => {
