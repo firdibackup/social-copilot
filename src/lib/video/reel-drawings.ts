@@ -176,6 +176,7 @@ const SPOILED = /kosong|buram|gelap|tempel|coret|sensor|stiker|kusam/i
 /**
  * The pictures that have to go, with the reason: they don't show their sentence, are flawed, repeat another one, or are
  * drawings nobody checked. Of two that look alike only one goes: a drawing before a photo, else the one that fits less.
+ * Two films of one event may look alike, as shots of one concert do; the same film twice never gets this far.
  */
 export function reviewFaults(reviews: readonly (Review | null)[], shots: readonly (ReviewShot & { assetId: string })[]): Map<number, string> {
   const faults = new Map<number, string>()
@@ -192,7 +193,7 @@ export function reviewFaults(reviews: readonly (Review | null)[], shots: readonl
   const rank = (index: number) => ({ news: 200, found: 100, ai: 0 })[shots[index].by] + (reviews[index]?.fit ?? 0)
   for (const [index, review] of reviews.entries()) {
     for (const other of review?.same ?? []) {
-      if (shots[index].assetId === shots[other].assetId || faults.has(index) || faults.has(other)) continue
+      if (shots[index].assetId === shots[other].assetId || (shots[index].film && shots[other].film) || faults.has(index) || faults.has(other)) continue
       const goes = rank(index) < rank(other) || (rank(index) === rank(other) && index > other) ? index : other
       faults.set(goes, `sama dengan gambar adegan ${shots[goes === index ? other : index].scene + 1}`)
     }

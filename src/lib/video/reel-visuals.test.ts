@@ -710,6 +710,19 @@ describe('a reel that may use TikTok', () => {
     expect(await films(false)).toEqual(['film g1', 'film g3', AI])
   })
 
+  it('gives a scene whose film is turned down one that is left, before a drawing', async () => {
+    const adegan = [{ benda: [], gambar: [{ no: 1, cocok: 9 }, { no: 2, cocok: 8, umum: true }] }, one(3), one(4)]
+    const films = (review?: Rows) => shown(3, adegan, false, 4000, { review, tiktok: tiktok(['g1', 'g2', 'g3']) })
+    expect(await films()).toEqual(['film g1', 'film g3', 'g1'])
+    expect(await films((round) => (round ? [] : [row(2, { cocok: 4 })]))).toEqual(['film g1', 'film g2', 'g1'])
+  })
+
+  it('keeps a film that passed a look when a later one only marks it lower, not when it finds a flaw', async () => {
+    const films = (late: object) => shown(3, [one(1), one(2), one(3)], false, 4000, { review: (round) => (round ? [row(2, late)] : [row(3, { cocok: 4 })]), tiktok: tiktok(['g1', 'g2', 'g3']) })
+    expect((await films({ cocok: 4 }))[1]).toBe('film g2')
+    expect((await films({ cacat: 'wajah' }))[1]).not.toBe('film g2')
+  })
+
   it('shows the judge only the clean covers, and all of them when nobody could sift', async () => {
     const films = (clean?: string) => shown(3, [one(1), one(2), one(3)], false, 4000, { clean, tiktok: tiktok(['g1', 'g2', 'g3']) })
     expect(await films('{"bersih":[2, 3, 99, "x"]}')).toEqual(['film g2', 'film g3', 'g1'])

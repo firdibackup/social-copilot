@@ -555,7 +555,10 @@ export async function findReelVisuals(
       if (next) return rearrange(next)
     }
   }
-  /** Pictures that fitted their sentence in an earlier look. One point less later doesn't undo that: the model's marks wander that much. */
+  /**
+   * Pictures that fitted their sentence in an earlier look. One point less later doesn't undo that: the model's marks wander
+   * that much, and further for a film, of which it sees one frame. A flaw found later still takes either away.
+   */
   const passed = new Set<string>()
   for (let round = 1; round <= REVIEWS_MAX; round++) {
     const last = round >= REVIEWS || sources.over
@@ -569,7 +572,7 @@ export async function findReelVisuals(
     })
     const frames = shots.length ? await reelFrames(doc, new Map([...looks].map(([id, { path }]) => [id, path])), moments) : []
     const reviews = (shots.length ? await reviewFrames(looking, story, scenes.map((scene, index) => (idle.has(scene.onScreen) || visuals[index].some(({ untitled }) => untitled) ? { ...scene, onScreen: '' } : scene)), shots, frames, sensitive) : [])
-      .map((review, index) => review && (review.fit === FIT_MIN - 1 && passed.has(shots[index].assetId) ? { ...review, fit: FIT_MIN } : review))
+      .map((review, index) => review && (review.fit < FIT_MIN && (review.fit === FIT_MIN - 1 || shots[index].film) && passed.has(shots[index].assetId) ? { ...review, fit: FIT_MIN } : review))
     await context.check()
     const nobody = reviews.every((review) => !review)
     const faults = reviewFaults(reviews, shots)
@@ -602,10 +605,9 @@ export async function findReelVisuals(
     if (nobody || round === REVIEWS_MAX || judge.over || (last && !crowd().length)) break
     const before = new Set(visuals.flat().map(({ assetId }) => assetId))
     const left = [...gone].filter((scene) => !visuals[scene].length).sort((a, b) => a - b)
-    for (const scene of left) {
-      misses[scene]++
-      await fill(scene)
-    }
+    for (const scene of left) misses[scene]++
+    // Film that is still left goes before a drawing or a card.
+    await fillAll(left)
     // A sentence no picture suited twice is written again, if the reel needs one there, before more are drawn for it.
     const hard = revised || !revise ? [] : left.filter((scene) => !visuals[scene].length && misses[scene] >= 2)
     await drawAll(left.filter((scene) => !hard.includes(scene)), why)
