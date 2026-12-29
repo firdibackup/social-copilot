@@ -1,0 +1,62 @@
+[Unit]
+Description=Pencari video TikTok (Carousely)
+Requires=carousely-tiktok.socket
+After=network-online.target
+
+[Service]
+ExecStart=/usr/local/bin/node /opt/carousely-tiktok/serve.mjs
+Restart=on-failure
+RestartSec=10
+Environment=YTDLP_PATH=/opt/carousely-tiktok/yt-dlp
+
+# A user that exists only while this runs, owns nothing and can't become anybody else.
+DynamicUser=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+UMask=0077
+
+# The files of the site, its keys and other people's homes don't exist here; nothing can be written but its own /tmp.
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+InaccessiblePaths=-/opt/carousely -/opt/carousely-video -/etc/carousely -/etc/carousely-telegram -/etc/caddy -/etc/ssh -/var/lib/docker -/run/docker.sock -/var/run/docker.sock -/run/dbus
+ProtectProc=invisible
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+LockPersonality=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+RemoveIPC=yes
+SystemCallArchitectures=native
+# Chrome builds its own sandbox from these three; everything else of the kind stays shut.
+RestrictNamespaces=user pid net
+SystemCallFilter=@system-service @sandbox chroot unshare
+SystemCallErrorNumber=EPERM
+
+# Names are asked at the outside DNS server: the one on this machine sits on a loopback address through which every port
+# that listens on all addresses (SSH, the web server) would be open as well.
+BindReadOnlyPaths=/run/systemd/resolve/resolv.conf:/run/systemd/resolve/stub-resolv.conf
+# Only the internet: not this machine, its containers, the private network, the cloud's metadata or our own servers.
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+IPAddressDeny=localhost link-local multicast 10.0.0.0/8 100.64.0.0/10 172.16.0.0/12 192.168.0.0/16 fc00::/7
+IPAddressDeny=150.109.16.50 43.134.116.27 43.157.204.132
+
+# The site, the videos and the database always go first.
+MemoryHigh=800M
+MemoryMax=950M
+MemorySwapMax=200M
+CPUQuota=100%
+CPUWeight=10
+Nice=15
+IOWeight=10
+TasksMax=400
+# No file it writes gets bigger than this, whatever a page sends.
+LimitFSIZE=100M
+LimitCORE=0
+OOMScoreAdjust=900
