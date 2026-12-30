@@ -744,7 +744,7 @@
       "all": "The video editor is open to all users."
     },
     "reels": "Automatic reels from a story (Turn into a reel)",
-    "reelsHint": "Everyone else sees no Turn into a reel button and is refused by the server, waiting jobs included. They can still use the video editor. The first switch has to be open too.",
+    "reelsHint": "Everyone else sees no Turn into a reel button and no TikTok trends, and is refused by the server, waiting jobs included. They can still use the video editor. The first switch has to be open too.",
     "savedReels": {
       "off": "Automatic reels are off.",
       "test": "Automatic reels are open to admins and test accounts.",

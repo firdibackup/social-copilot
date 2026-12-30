@@ -744,7 +744,7 @@
       "all": "Editor video terbuka untuk semua pengguna."
     },
     "reels": "Reels otomatis dari berita (Jadikan Reels)",
-    "reelsHint": "Yang tidak termasuk tidak melihat tombol Jadikan Reels dan ditolak server, termasuk pekerjaan yang masih mengantre. Editor video tetap bisa dipakai. Butuh sakelar pertama juga terbuka.",
+    "reelsHint": "Yang tidak termasuk tidak melihat tombol Jadikan Reels dan Viral di TikTok, dan ditolak server, termasuk pekerjaan yang masih mengantre. Editor video tetap bisa dipakai. Butuh sakelar pertama juga terbuka.",
     "savedReels": {
       "off": "Reels otomatis dimatikan.",
       "test": "Reels otomatis terbuka untuk admin dan akun uji.",

@@ -3,11 +3,11 @@ import { createServer, type Server, type ServerResponse } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { allowsId } from './access'
+import { mayUseTikTok } from './access'
 import { parseHit } from './requests'
 import { openTikTok, searchTikTok, type ReelHit, type TikTok } from './tiktok'
 
-vi.mock('./access', () => ({ allowsId: vi.fn(async () => true) }))
+vi.mock('./access', () => ({ mayUseTikTok: vi.fn(async () => true) }))
 
 const ID = '7300000000000000001'
 const good = { id: ID, user: 'rina', caption: 'Konser BTS', thumb: 'https://p16.tiktokcdn.com/a?x=1' }
@@ -26,21 +26,21 @@ beforeEach(async () => {
   server = createServer((request, response) => { asked.push(request.url!); answer(request.url!, response) })
   await new Promise<void>((resolve) => { server.listen(join(dir, 's'), resolve) })
   vi.stubEnv('TIKTOK_SEARCH_SOCKET', join(dir, 's'))
-  vi.mocked(allowsId).mockReset().mockResolvedValue(true)
+  vi.mocked(mayUseTikTok).mockReset().mockResolvedValue(true)
   for (const level of ['warn', 'error'] as const) vi.spyOn(console, level).mockImplementation(() => {})
 })
 afterEach(() => { server.closeAllConnections(); server.close(); vi.unstubAllEnvs(); vi.restoreAllMocks() })
 
 describe('who gets TikTok films', () => {
-  it('is admins and test accounts, whatever the switches say, and nobody when that can\'t be read', async () => {
+  it('is whoever may use TikTok, and nobody when that can\'t be read', async () => {
     const signal = new AbortController().signal
     expect(await openTikTok('u', signal)).not.toBeNull()
-    expect(allowsId).toHaveBeenCalledWith('test', 'u')
-    vi.mocked(allowsId).mockResolvedValue(false)
+    expect(mayUseTikTok).toHaveBeenCalledWith('u')
+    vi.mocked(mayUseTikTok).mockResolvedValue(false)
     expect(await openTikTok('u', signal)).toBeNull()
-    vi.mocked(allowsId).mockRejectedValue(new Error('Auth mati'))
+    vi.mocked(mayUseTikTok).mockRejectedValue(new Error('Auth mati'))
     expect(await openTikTok('u', signal)).toBeNull()
-    vi.mocked(allowsId).mockResolvedValue(true)
+    vi.mocked(mayUseTikTok).mockResolvedValue(true)
     vi.stubEnv('TIKTOK_SEARCH_SOCKET', ' ')
     expect(await openTikTok('u', signal)).toBeNull()
   })

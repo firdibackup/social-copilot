@@ -1,7 +1,7 @@
 # TikTok searcher
 
-Finds TikTok videos for a topic and hands out their files, for the reels of admins and test accounts
-(`src/lib/video/tiktok.ts`). It runs apart from the app on the web VPS: its own systemd service without an account,
+Finds TikTok videos for a topic and hands out their files, for the reels of whoever may make them
+(`mayUseTikTok` in `src/lib/video/access.ts`). It runs apart from the app on the web VPS: its own systemd service without an account,
 without the app's keys, and without a way to the machine's other services or our other servers.
 
 It reads only what TikTok shows to a visitor who isn't signed in, on the `/discover` pages its robots.txt leaves open.
