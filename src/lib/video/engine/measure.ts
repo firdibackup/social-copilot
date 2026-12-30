@@ -4,10 +4,11 @@
  * It is drawn at a quarter of the video's size whatever the output, so the preview and the render find the same.
  */
 import { VIDEO_SIZES, VIDEO_FPS, type Media, type VideoDoc } from '../doc'
+import { componentsIn, contentsDoc } from '../nested'
 import { clamp } from './anim'
 import { isAutoShade } from './soft'
 import type { Sources } from './sources'
-import { clipSpans, isVisible, projectDurationMs, sourceTimeMs, type ClipSpan, clipMedia } from './time'
+import { clipLocalMs, clipMedia, clipSpans, innerTimeMs, isVisible, playItems, projectDurationMs, sourceTimeMs, videoNeeds, type ClipSpan } from './time'
 
 /** Where in a clip the picture is looked at, so a motion is seen from end to end. */
 const SHOTS = [0, 0.25, 0.5, 0.75, 1]
@@ -66,10 +67,13 @@ function shotTimes(doc: VideoDoc, span: ClipSpan): number[] {
 /** The videos on screen at one look, each at its place in its source file: what `drawFrame` would ask for. */
 function videosAt(doc: VideoDoc, span: ClipSpan, atMs: number): { assetId: string; sourceMs: number }[] {
   const shown: { media: Media; localMs: number }[] = [
-    ...clipMedia(span.clip).map(({ media }) => ({ media, localMs: clamp(atMs - span.startMs, 0, span.clip.durationMs) })),
+    ...clipMedia(span.clip).map(({ media }) => ({ media, localMs: clipLocalMs(span.clip, atMs - span.startMs) })),
     ...doc.overlays.filter((item) => isVisible(item, atMs)).map((item) => ({ media: item.media, localMs: atMs - item.startMs })),
   ]
-  return shown.flatMap(({ media, localMs }) => (media.kind === 'video' ? [{ assetId: media.assetId, sourceMs: sourceTimeMs(media, localMs) }] : []))
+  return shown.flatMap(({ media, localMs }) =>
+    media.kind === 'video' ? [{ assetId: media.assetId, sourceMs: sourceTimeMs(media, localMs) }]
+      : media.kind === 'group' ? videoNeeds(contentsDoc(media, doc.ratio), innerTimeMs(media, localMs))
+        : [])
 }
 
 /** A video frame is read for measuring at most this many px on its long side, in the preview and the render alike. */
@@ -77,8 +81,12 @@ export const STILL_SIDE = 480
 
 /** The video frames the shade is measured on, of every clip or those at `clips`: `DrawSources.still` must answer these. */
 export function stillNeeds(doc: VideoDoc, clips?: ReadonlySet<number>): { assetId: string; sourceMs: number }[] {
-  if (!hasAutoShade(doc)) return []
   const needs = new Map<string, { assetId: string; sourceMs: number }>()
+  // The words in a component have a picture of their own behind them.
+  for (const media of componentsIn({ clips: clips ? doc.clips.filter((_, i) => clips.has(i)) : doc.clips, overlays: doc.overlays })) {
+    for (const need of stillNeeds(contentsDoc(media, doc.ratio))) needs.set(`${need.assetId}@${need.sourceMs}`, need)
+  }
+  if (!hasAutoShade(doc)) return [...needs.values()]
   for (const span of clipSpans(doc)) {
     if (clips && !clips.has(span.index)) continue
     for (const atMs of shotTimes(doc, span)) {
@@ -92,7 +100,9 @@ export function stillNeeds(doc: VideoDoc, clips?: ReadonlySet<number>): { assetI
 function arrived(doc: VideoDoc, span: ClipSpan, times: number[], sources: Sources): string[] | null {
   const sizes: string[] = []
   const overlays = doc.overlays.filter((item) => item.startMs < span.endMs && item.startMs + item.durationMs > span.startMs)
-  for (const { media } of [span.clip, ...overlays]) {
+  const components = new Set([span.clip, ...overlays].flatMap(({ id, media }) => (media.kind === 'group' ? [id] : [])))
+  const nested = components.size ? playItems(doc).filter((item) => components.has(item.top) && item.startMs < span.endMs && item.endMs > span.startMs) : []
+  for (const { media } of [span.clip, ...overlays, ...nested]) {
     if (media.kind !== 'image') continue
     const picture = sources.picture(media.assetId, null)
     if (!picture) return null
@@ -167,7 +177,7 @@ export function clipGrids(doc: VideoDoc, span: ClipSpan, sources: Sources, paint
 
   const { width, height } = VIDEO_SIZES[doc.ratio]
   const sample = sources.scratch('shade:sample', width / 4, height / 4)
-  const stills: Sources = { ...sources, picture: (assetId, sourceMs) => (sourceMs === null ? sources.picture(assetId, null) : sources.still(assetId, sourceMs)) }
+  const stills: Sources = { ...sources, picture: (assetId, sourceMs) => (sourceMs === null ? sources.picture(assetId, null) : sources.still(assetId, sourceMs)), frame: { width: sample.width, height: sample.height, ratio: doc.ratio } }
   const grids: Grid[] = []
   for (const atMs of times) {
     sample.ctx.save()

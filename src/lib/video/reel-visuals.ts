@@ -7,7 +7,7 @@ import { runLogged } from '../ai'
 import type { BoostStory } from '../boost-script'
 import { describeError } from '../errors'
 import { generateImage, imageChannelsOpenIn, isRefusedPrompt } from '../nine-router'
-import type { VideoDoc } from './doc'
+import { assetIdOf, type VideoDoc } from './doc'
 import { focusPoint, wideFit } from './engine/server'
 import { VideoError } from './error'
 import { fetchHit, hitCredit } from './fetch-hit'
@@ -498,7 +498,7 @@ export async function findReelVisuals(
     const doc = { ...laid, captions: { ...laid.captions, on: false } }
     const clips = clipSpans(doc).map(({ startMs, endMs }, index) => ({ startMs, endMs, media: doc.clips[index].media }))
     const moments = shots.map(({ scene, assetId }) => {
-      const clip = clips.find(({ media, startMs }) => media.kind !== 'color' && media.assetId === assetId && startMs >= starts[scene] - 500)!
+      const clip = clips.find(({ media, startMs }) => assetIdOf(media) === assetId && startMs >= starts[scene] - 500)!
       return Math.round(clip.startMs + 0.6 * (clip.endMs - clip.startMs))
     })
     const frames = shots.length ? await reelFrames(doc, new Map([...looks].map(([id, { path }]) => [id, path])), moments) : []

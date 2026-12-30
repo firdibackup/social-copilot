@@ -1,18 +1,22 @@
 'use client'
 
-import { ArrowLeftToLine, ArrowRightToLine, Bookmark, Captions, Copy, Film as FilmIcon, FlipHorizontal2, FlipVertical2, Keyboard, Layers, Magnet, Mic, Music, Plus, Redo2, Scissors, Trash2, Type, Undo2, ZoomIn, ZoomOut } from 'lucide-react'
+import { ArrowLeftToLine, ArrowRightToLine, Bookmark, Captions, Component as ComponentIcon, Copy, Film as FilmIcon, FlipHorizontal2, FlipVertical2, Keyboard, Layers, Magnet, Mic, Music, Plus, Redo2, Scissors, Trash2, Type, Undo2, ZoomIn, ZoomOut } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useEffect, useLayoutEffect, useRef, useState, type DragEvent, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type Ref } from 'react'
+import { componentOf } from '@/lib/video/engine/components'
 import { canGroup, hasGroup } from '@/lib/video/engine/groups'
 import { VIDEO_MAX_MS, type AudioItem } from '@/lib/video/doc'
 import { clampZoom, fitZoom, frameAtOrAfter, itemSpan, joints, nearestJoint, rulerStep, stackRows, ZOOM, zoomAt, type Joint } from '@/lib/video/engine/arrange'
 import { CAPTIONS_ID } from '@/lib/video/engine/boxes'
+import { pictureOf } from '@/lib/video/nested'
 import { pagesOf } from '@/lib/video/engine/captions'
 import { MIN_ITEM_MS } from '@/lib/video/engine/edit'
 import { clipSpans, docDurationMs } from '@/lib/video/timeline'
 import { clock, cx, FOCUS, IconButton, type IconType } from './controls'
+import { ComponentBar } from './component-bar'
 import { DRAGGED_FILE } from './drop-zone'
 import { useEditor } from './editor-context'
+import { useMediaName } from './media-name'
 import { RecordDialog } from './record-dialog'
 import { useModKey, useShortcuts } from './shortcuts'
 import { useCommands } from './timeline-commands'
@@ -40,9 +44,11 @@ function stacked<T extends { startMs: number; durationMs: number }>(items: reado
 }
 
 export function TimelineView() {
-  const { doc, files, playhead, seek, pause, total, selection, select, openPanel, panel, undo, redo, canUndo, canRedo, finishAt, locked, library, media } = useEditor()
+  const { doc, files, playhead, seek, pause, total, path, openComponent, closeComponent, selection, select, openPanel, panel, undo, redo, canUndo, canRedo, finishAt, locked, library, media } = useEditor()
   const t = useTranslations('video.kanvas')
   const tl = useTranslations('video.timeline')
+  const all = useTranslations('video.komponen')
+  const mediaName = useMediaName()
   const commands = useCommands()
   const [zoom, setZoom] = useState<number | null>(null)
   const [room, setRoom] = useState(0)
@@ -126,7 +132,7 @@ export function TimelineView() {
   useShortcuts({
     s: commands.split, 'mod+b': commands.split, 'mod+shift+b': commands.splitAll, m: commands.marker, 'shift+Delete': commands.remove, q: () => commands.trim('before'), w: () => commands.trim('after'), 'mod+d': commands.duplicate,
     Delete: commands.remove, Backspace: commands.remove, 'alt+ArrowLeft': () => commands.nudge(-1), 'alt+ArrowRight': () => commands.nudge(1),
-    'mod+a': commands.selectAll, 'mod+g': commands.group, 'mod+shift+g': commands.ungroup, Escape: () => select(null), t: commands.newText, n: () => setSnap((on) => !on),
+    'mod+a': commands.selectAll, 'mod+g': commands.group, 'mod+shift+g': commands.ungroup, 'alt+g': commands.combine, 'alt+shift+g': () => commands.takeApart(), Escape: () => { if (selection.length) select(null); else if (path.length) closeComponent() }, t: commands.newText, n: () => setSnap((on) => !on),
     'mod+=': () => zoomTo(pps * 1.4), 'mod+-': () => zoomTo(pps / 1.4), 'shift+1': fit, '?': () => setHelp(true),
   }, finishAt === null && !menu && !help && !recording)
 
@@ -184,6 +190,7 @@ export function TimelineView() {
 
   return (
     <section aria-label={tl('label')} className="@container flex min-h-0 flex-col bg-white select-none lg:overflow-hidden lg:rounded-lg">
+      <ComponentBar />
       <div role="toolbar" aria-label={t('toolbar')} className="flex h-11 shrink-0 items-center justify-between gap-2 overflow-x-auto border-b border-hairline px-2">
         <div className="flex items-center gap-0.5">
           <IconButton icon={Undo2} label={t('undo')} keys={`${mod}+Z`} disabled={!canUndo || locked} onClick={undo} />
@@ -201,7 +208,7 @@ export function TimelineView() {
           {selection.length > 1 && <span role="status" className="ml-1 rounded-full bg-accent-soft px-2 py-0.5 text-xs font-semibold whitespace-nowrap text-accent-deep">{t('selected', { count: selection.length })}</span>}
         </div>
         <div className="flex items-center gap-0.5">
-          <IconButton icon={Mic} label={t('record')} disabled={locked || !doc.clips.length} onClick={() => setRecording(true)} />
+          <IconButton icon={Mic} label={t('record')} disabled={locked || !doc.clips.length || path.length > 0} onClick={() => setRecording(true)} />
           <IconButton icon={Magnet} label={t('snap')} keys="N" active={snapOn} onClick={() => setSnap(!snapOn)} />
           <Divider />
           <IconButton icon={ZoomOut} label={tl('zoomOut')} keys={`${mod} -`} disabled={pps <= ZOOM.min} onClick={() => zoomTo(pps / 1.4)} />
@@ -228,8 +235,8 @@ export function TimelineView() {
             {doc.overlays.length > 0 && (
               <Row icon={Layers} name={tl('overlays')} label={label} height={overlays.height}>
                 {overlays.placed.map(({ item, top }) => (
-                  <Item key={item.id} id={item.id} name={tl(item.media.kind === 'image' ? 'photo' : item.media.kind === 'video' ? 'video' : 'color')} startMs={item.startMs} lengthMs={item.durationMs} {...place(item.startMs, item.durationMs)} top={top} height={HEIGHT.overlays} look={TONE.overlay} gestures={gestures}>
-                    <span className="block truncate px-2.5 leading-4">{tl(item.media.kind === 'image' ? 'photo' : item.media.kind === 'video' ? 'video' : 'color')}</span>
+                  <Item key={item.id} id={item.id} name={mediaName(item.media)} startMs={item.startMs} lengthMs={item.durationMs} {...place(item.startMs, item.durationMs)} top={top} height={HEIGHT.overlays} look={TONE.overlay} open={componentOf(doc, item.id) ? () => openComponent(item.id) : undefined} gestures={gestures}>
+                    <span className="flex items-center gap-1 px-2.5 leading-4">{item.media.kind === 'group' && <ComponentIcon size={12} className="shrink-0" aria-hidden="true" />}<span className="truncate">{mediaName(item.media)}</span></span>
                   </Item>
                 ))}
                 {overlays.placed.map(({ item, top }) => selection.includes(item.id) && <Points key={item.id} startMs={item.startMs} frames={item.keyframes} px={px} top={top + HEIGHT.overlays} />)}
@@ -288,6 +295,12 @@ export function TimelineView() {
             { label: t('duplicate'), keys: `${mod} D`, disabled: locked, run: commands.duplicate },
             ...(canGroup(doc, selection) ? [{ label: t('group'), keys: `${mod} G`, disabled: locked, run: commands.group }] : []),
             ...(hasGroup(doc, [menu.id]) ? [{ label: t('ungroup'), keys: `${mod} Shift G`, disabled: locked, run: commands.ungroup }] : []),
+            { label: all('combine'), keys: 'Alt G', disabled: locked, run: commands.combine },
+            ...(componentOf(doc, menu.id) ? [
+              { label: all('open'), keys: '', run: () => openComponent(menu.id) },
+              { label: all('apart'), keys: 'Alt Shift G', disabled: locked, run: () => commands.takeApart(menu.id) },
+              { label: all('keep'), keys: '', disabled: locked, run: () => void commands.keep(menu.id) },
+            ] : []),
             ...(doc.clips.some((clip) => clip.id === menu.id) ? [
               { label: t('mirror'), keys: '', disabled: locked, run: () => commands.flip('flipX') },
               { label: t('upsideDown'), keys: '', disabled: locked, run: () => commands.flip('flipY') },
@@ -327,7 +340,7 @@ function Ghost({ onClick, children }: { onClick: () => void; children: ReactNode
 
 /** The main track: clips drawn up to the middle of each transition, a dot on every joint. */
 function Clips({ px, gestures, drag, panelOpen }: { px: number; gestures: Gestures; drag: DragState | null; panelOpen: boolean }) {
-  const { doc, files, openPanel } = useEditor()
+  const { doc, files, openPanel, openComponent } = useEditor()
   const t = useTranslations('video.kanvas')
   const tl = useTranslations('video.timeline')
   const spans = clipSpans(doc)
@@ -343,11 +356,11 @@ function Clips({ px, gestures, drag, panelOpen }: { px: number; gestures: Gestur
       {spans.map(({ clip, index, startMs }) => {
         const left = seam(index) * px
         const width = Math.max(6, (seam(index + 1) - seam(index)) * px - 2)
-        const file = clip.media.kind === 'color' ? undefined : files[clip.media.assetId]
-        const name = t('clipName', { number: index + 1 })
+        const file = files[pictureOf(clip.media)?.assetId ?? '']
+        const name = clip.media.kind === 'group' ? clip.media.name : t('clipName', { number: index + 1 })
         return (
           <Item key={clip.id} id={clip.id} name={name} startMs={startMs} lengthMs={clip.durationMs} left={left + 1} width={width} top={0} height={HEIGHT.clips}
-            look="bg-(--tone-clip)" faded={carried?.id === clip.id} gestures={gestures}>
+            look="bg-(--tone-clip)" faded={carried?.id === clip.id} open={clip.media.kind === 'group' ? () => openComponent(clip.id) : undefined} gestures={gestures}>
             <Film clip={clip} file={file} width={width} height={HEIGHT.clips} msPerPx={1 / px} />
             <span className="absolute inset-x-0 top-0 truncate bg-(--tone-clip) px-3 leading-4 text-white">{name}</span>
           </Item>

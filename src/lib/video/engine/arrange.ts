@@ -2,13 +2,13 @@
  * Timeline commands on a selection, and the arithmetic of the timeline view. Pure. Ids name clips, overlays, texts
  * or audio items; `CAPTIONS_ID` names the subtitles.
  */
-import { VIDEO_FPS, VIDEO_MAX_MS, type AudioItem, type CaptionWord, type Look, type Overlay, type TextItem, type Transition, type VideoDoc } from '../doc'
+import { isPlayed, VIDEO_FPS, VIDEO_MAX_MS, type AudioItem, type CaptionWord, type Look, type Overlay, type TextItem, type Transition, type VideoDoc } from '../doc'
 import { CAPTIONS_ID } from './boxes'
 import { clamp } from './anim'
 import { clipOf, follow } from './attach'
-import { duplicate, MIN_ITEM_MS, remove, reorderClip, snap, split, trim } from './edit'
+import { duplicate, isSpoken, MIN_ITEM_MS, remove, reorderClip, snap, split, trim } from './edit'
 import { freshGroups } from './groups'
-import { pictureSpan } from '../timeline'
+import { pictureSpan, sourceMs } from '../timeline'
 import { clipSpans, projectDurationMs } from './time'
 
 type Timed = Overlay | TextItem | AudioItem
@@ -54,12 +54,12 @@ export function clampMove(doc: VideoDoc, ids: readonly string[], deltaMs: number
   return Math.round(clamp(deltaMs, -first, Math.max(0, VIDEO_MAX_MS - last))) + 0
 }
 
-/** Moves a group, keeping its spacing. Caption words of a moved voice line go along. */
+/** Moves a group, keeping its spacing. Caption words of what speaks go along. */
 export function moveMany(doc: VideoDoc, ids: readonly string[], deltaMs: number): VideoDoc {
   const delta = clampMove(doc, ids, deltaMs)
   if (!delta) return doc
   const shift = <T extends Timed>(item: T): T => (ids.includes(item.id) ? { ...item, startMs: item.startMs + delta } : item)
-  const voices = movable(doc, ids).filter((item) => 'role' in item && item.role === 'voice')
+  const voices = movable(doc, ids).filter(isSpoken)
   // Membership is read from where the voices are now, so a moved word is never picked up twice.
   const spoken = (word: CaptionWord) => {
     const middle = (word.startMs + word.endMs) / 2
@@ -241,8 +241,8 @@ export function keepStarts(before: VideoDoc, after: VideoDoc, filmMs: (assetId: 
     const front = clips[i - 1]
     const step = spans[i].startMs - spans[i - 1].startMs
     const overlap = transition.kind === 'none' ? 0 : Math.min(transition.durationMs, Math.floor(durationMs / 2), step)
-    const film = front.media.kind === 'video' ? filmMs(front.media.assetId) : undefined
-    const most = front.media.kind === 'video' && film ? Math.max(front.durationMs, Math.floor((film - front.media.trimStartMs) / front.media.speed)) : Infinity
+    const film = sourceMs(front.media, filmMs)
+    const most = isPlayed(front.media) && film ? Math.max(front.durationMs, Math.floor((film - front.media.trimStartMs) / front.media.speed)) : Infinity
     clips[i - 1] = { ...front, durationMs: Math.min(most, step + overlap) }
   }
   return follow(before, { ...after, clips })

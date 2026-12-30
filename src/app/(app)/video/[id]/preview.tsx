@@ -8,6 +8,7 @@ import { FRAME_MS } from '@/lib/video/engine/arrange'
 import { unsupportedCharacters } from '@/lib/video/engine/fonts'
 import { supportsFilter } from '@/lib/video/engine/look'
 import { activeClips, clipSpans, isVisible } from '@/lib/video/engine/time'
+import { mediaAssetIds, pictureOf } from '@/lib/video/nested'
 import { CanvasLayer } from './canvas-layer'
 import { clock, cx, FOCUS, IconButton } from './controls'
 import { useEditor } from './editor-context'
@@ -133,8 +134,8 @@ function Missing() {
     ...[activeClips(clipSpans(doc), ms)?.current.clip].flatMap((clip) => (clip ? [clip.media] : [])),
     ...doc.overlays.filter((item) => isVisible(item, ms)).map((item) => item.media),
   ]
-  const missing = media.flatMap((one) => (one.kind === 'color' || (files[one.assetId]?.url && files[one.assetId].status !== 'failed') ? [] : [files[one.assetId]?.status]))
-  const picture = media.find((one) => one.kind === 'image')
+  const missing = media.flatMap(mediaAssetIds).flatMap((id) => (files[id]?.url && files[id].status !== 'failed' ? [] : [files[id]?.status]))
+  const picture = media.map(pictureOf).find((one) => one?.kind === 'image')
   const arrived = useArrived(picture && files[picture.assetId]?.url || undefined)
   const slow = useSlow(!arrived || state === 'loading')
   if (!missing.length && !slow) return null

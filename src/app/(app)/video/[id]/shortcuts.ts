@@ -24,7 +24,9 @@ function keyName(event: KeyboardEvent): string {
   if (!mod && event.shiftKey && event.code === 'Digit1') return 'shift+1'
   const key = event.key.length === 1 ? event.key.toLowerCase() : event.key
   if (mod) return event.altKey ? '' : key === '+' || key === '=' ? 'mod+=' : `mod+${event.shiftKey ? 'shift+' : ''}${key}`
-  if (event.altKey) return `alt+${key}`
+  // On a Mac Alt with a letter types a sign, so there too the key itself is what counts.
+  const letter = /^Key([A-Z])$/.exec(event.code)?.[1].toLowerCase()
+  if (event.altKey) return letter ? `alt+${event.shiftKey ? 'shift+' : ''}${letter}` : `alt+${key}`
   return event.shiftKey && key.length > 1 ? `shift+${key}` : key
 }
 

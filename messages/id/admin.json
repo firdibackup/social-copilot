@@ -758,7 +758,7 @@
       "all": "Jadwal Reels ke Instagram terbuka untuk semua pengguna."
     },
     "stock": "Pustaka efek suara dan latar video",
-    "stockHint": "Yang tidak termasuk tidak melihat Efek suara dan Latar di editor, dan ditolak server. Buka untuk semua hanya kalau lisensi paketnya sudah jelas. Kategori Komedi tetap hanya untuk admin dan akun uji.",
+    "stockHint": "Yang tidak termasuk hanya melihat isi bawaan editor, dan servernya menolak isi pustaka ini. Buka untuk semua hanya kalau lisensi paketnya sudah jelas. Kategori Komedi tetap hanya untuk admin dan akun uji.",
     "savedStock": {
       "off": "Pustaka efek suara dan latar dimatikan. Video yang sudah memakainya tetap utuh.",
       "test": "Pustaka efek suara dan latar terbuka untuk admin dan akun uji.",

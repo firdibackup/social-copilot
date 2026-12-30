@@ -1,6 +1,6 @@
 import type { PostStatus } from '../post-status'
 import type { CoverWords } from './cover-design'
-import type { Motion, Transition, VideoDoc } from './doc'
+import type { Component, Motion, Transition, VideoDoc } from './doc'
 import type { ReelDraft } from './reel-text'
 
 /** What the browser and the server share about projects, files and jobs. No server code here. */
@@ -12,7 +12,7 @@ export type AssetKind = 'video' | 'audio' | 'image'
 /** Why something didn't work, as a key of messages/<bahasa>/video.json `errors`. */
 export const VIDEO_ERRORS = [
   'server', 'busy', 'connection', 'refused', 'quota', 'trial', 'storage', 'stopped', 'cancelled',
-  'project_missing', 'project_broken', 'asset_missing', 'daily_limit', 'too_many_projects', 'reel_running', 'reel_exists', 'invalid_media', 'invalid_doc', 'empty_doc', 'too_short', 'over_limit', 'conflict',
+  'project_missing', 'project_broken', 'asset_missing', 'daily_limit', 'too_many_projects', 'too_many_components', 'component_missing', 'reel_running', 'reel_exists', 'invalid_media', 'invalid_doc', 'empty_doc', 'too_short', 'over_limit', 'conflict',
   'too_big', 'too_long', 'bad_file', 'rights_missing', 'bad_link', 'link_unsupported', 'source_blocked', 'source_failed', 'no_license', 'license_limits', 'license_sharealike', 'start_late',
   'trend_missing', 'trend_locked', 'article_unreadable', 'tiktok_unreadable', 'script', 'script_short', 'script_long', 'script_line', 'script_missing', 'no_pictures', 'pictures_busy', 'voice', 'image', 'subtitle', 'no_speech', 'in_use',
   'trial_length', 'not_rendered', 'already_published', 'post_locked', 'post_publishing', 'caption_long', 'time_invalid', 'publish_closed', 'reels_closed', 'story_sensitive',
@@ -25,6 +25,9 @@ export const isVideoError = (value: unknown): value is VideoErrorCode => VIDEO_E
 /** What a running job is doing, as a key of video.json `steps`. */
 export const JOB_STEPS = ['', 'reading', 'writing', 'dressing', 'voice', 'visuals', 'visuals_waiting', 'rewriting', 'assembling', 'fetching', 'converting', 'painting', 'listening', 'preparing', 'drawing', 'saving'] as const
 export type JobStep = (typeof JOB_STEPS)[number]
+
+/** A component the account keeps, for any of its videos. */
+export interface SavedComponent { id: string; name: string; media: Component }
 
 const MB = 1024 * 1024
 export const UPLOAD_LIMITS: Record<AssetKind, { bytes: number; ms: number }> = {

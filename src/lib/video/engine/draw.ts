@@ -2,7 +2,8 @@
  * One frame of a project. The preview and the server render call this same function, so they look the same. It
  * draws to the whole canvas of `ctx`, whatever its size: everything in the doc is a fraction of it.
  */
-import { textUnit, type Clip, type Crop, type Look, type Media, type Overlay, type TextItem, type VideoDoc } from '../doc'
+import { textUnit, type Clip, type Component, type Crop, type Look, type Media, type Overlay, type TextItem, type VideoDoc } from '../doc'
+import { CLEAR, componentsIn, contentsDoc } from '../nested'
 import { clamp, itemState, lerp } from './anim'
 import { drawCaptions } from './captions'
 import { drawSuperGround } from './supers'
@@ -13,12 +14,12 @@ import { hasLook, lookFilter, paintLook, supportsFilter } from './look'
 import { measureClips, type PaintPicture } from './measure'
 import { drawScrim } from './scrim'
 import { isSoft } from './soft'
-import { resolveSources, type DrawSources, type Picture, type Sources } from './sources'
+import { innerSources, resolveSources, type DrawSources, type Picture, type Sources } from './sources'
 import { directed, graphemes } from './scripts'
 import { isIcon, traceIcon, type IconId } from './icons'
 import { bubbleReach, paintBubble, paintWords, passing, placeDrawing, sayAt, sayStep, wordRows } from './styled'
 import { baselineIn, paintLine, roundedRect, applyFace, setText, textWidth, type Paint } from './text'
-import { activeClips, clipSpans, isVisible, sourceTimeMs, type ClipSpan } from './time'
+import { activeClips, clipLocalMs, clipSpans, innerTimeMs, isVisible, sourceTimeMs, type ClipSpan } from './time'
 import { hasEffects, shaderOf } from './fx/shader'
 import { drawTransition } from './transitions'
 
@@ -52,16 +53,33 @@ function colorFill(ctx: CanvasRenderingContext2D, media: Extract<Media, { kind: 
 const pictureOf = (sources: Sources, media: Media, localMs: number): Picture | null =>
   media.kind === 'image' ? sources.picture(media.assetId, null)
     : media.kind === 'video' ? sources.picture(media.assetId, sourceTimeMs(media, localMs))
-      : null
+      : media.kind === 'group' ? componentPicture(sources, media, localMs)
+        : null
+
+/** A component drawn as a frame of its own, clear where nothing lies in it. */
+function componentPicture(sources: Sources, media: Component, localMs: number): Picture {
+  const { width, height, ratio } = sources.frame
+  const own = sources.scratch('component', width, height)
+  own.ctx.clearRect(0, 0, own.width, own.height)
+  drawLayers(own.ctx, contentsDoc(media, ratio), innerTimeMs(media, localMs), innerSources(sources), own.width, own.height)
+  return { image: own.canvas, width: own.width, height: own.height }
+}
+
+/** What is under everything: the colour of the project, or nothing in a component. */
+function ground(ctx: CanvasRenderingContext2D, doc: VideoDoc, W: number, H: number) {
+  if (doc.background === CLEAR) return ctx.clearRect(0, 0, W, H)
+  ctx.fillStyle = doc.background
+  ctx.fillRect(0, 0, W, H)
+}
 
 /** A picture without the sides its owner cut off, and `media` under a name of its own for what is kept of a still. */
 function cropped<M extends Media>(sources: Sources, media: M, picture: Picture, crop?: Crop): { media: M; picture: Picture } {
-  if (!crop || media.kind === 'color') return { media, picture }
+  if (!crop || media.kind === 'color' || media.kind === 'adjust') return { media, picture }
   const width = picture.width * (1 - crop.left - crop.right)
   const height = picture.height * (1 - crop.top - crop.bottom)
   const fit = Math.min(1, 2160 / Math.max(width, height))
   const still = media.kind === 'image'
-  const name = `${media.assetId}|${JSON.stringify(crop)}`
+  const name = 'assetId' in media ? `${media.assetId}|${JSON.stringify(crop)}` : ''
   const made = sources.scratch(still ? `crop:${name}` : 'crop:frame', width * fit, height * fit)
   const tag = still ? `${sources.epoch}` : ''
   if (!tag || made.tag !== tag) {
@@ -69,7 +87,7 @@ function cropped<M extends Media>(sources: Sources, media: M, picture: Picture, 
     made.ctx.drawImage(picture.image, picture.width * crop.left, picture.height * crop.top, width, height, 0, 0, made.width, made.height)
     made.tag = tag
   }
-  return { media: { ...media, assetId: name }, picture: { image: made.canvas, width: made.width, height: made.height } }
+  return { media: 'assetId' in media ? { ...media, assetId: name } : media, picture: { image: made.canvas, width: made.width, height: made.height } }
 }
 
 /**
@@ -162,21 +180,20 @@ function drawBlurred(ctx: CanvasRenderingContext2D, sources: Sources, clip: Clip
   }
 }
 
-function drawClip(ctx: CanvasRenderingContext2D, doc: VideoDoc, span: ClipSpan, atMs: number, sources: Sources, W: number, H: number) {
+function drawClip(ctx: CanvasRenderingContext2D, doc: VideoDoc, span: ClipSpan, atMs: number, sources: Sources, W: number, H: number, drawn?: Picture | null) {
   const whole = span.clip
-  const localMs = clamp(atMs - span.startMs, 0, whole.durationMs)
-  ctx.fillStyle = doc.background
-  ctx.fillRect(0, 0, W, H)
+  const localMs = clipLocalMs(whole, atMs - span.startMs)
+  ground(ctx, doc, W, H)
   if (whole.media.kind === 'color') {
     ctx.fillStyle = colorFill(ctx, whole.media, atMs, 0, 0, W, H)
     ctx.fillRect(0, 0, W, H)
     return
   }
-  const loaded = pictureOf(sources, whole.media, localMs)
+  const loaded = drawn ?? pictureOf(sources, whole.media, localMs)
   if (!loaded) return
   if (hasEffects(whole.effects)) {
     const plain = sources.scratch('fx:clip', W, H)
-    drawClip(plain.ctx, doc, { ...span, clip: { ...whole, effects: undefined } }, atMs, sources, W, H)
+    drawClip(plain.ctx, doc, { ...span, clip: { ...whole, effects: undefined } }, atMs, sources, W, H, loaded)
     ctx.drawImage(sources.shade('clip', plain, shaderOf(whole.effects, W, H, H, localMs / 1000)) ?? plain.canvas, 0, 0, W, H)
     return
   }
@@ -267,8 +284,7 @@ function drawSoft(ctx: CanvasRenderingContext2D, doc: VideoDoc, clip: Clip, pict
   const wide = clamp(1 / (blur * BLUR_MOST / 100) * 4, BLUR_NARROW, BLUR_WIDE) / (canFilter ? 1 : 4)
   const small = sources.scratch('soft:sharp', wide, wide * H / W)
   small.ctx.save()
-  small.ctx.fillStyle = doc.background
-  small.ctx.fillRect(0, 0, small.width, small.height)
+  ground(small.ctx, doc, small.width, small.height)
   drawPicture(small.ctx, clip, picture, localMs, sources, small.width, small.height)
   small.ctx.restore()
   ctx.drawImage(small.canvas, 0, 0, W, H)
@@ -323,12 +339,34 @@ function drawPicture(ctx: CanvasRenderingContext2D, clip: Clip, picture: Picture
   ctx.restore()
 }
 
+/** Everything drawn so far, with the look and the effects of an adjustment layer over it. */
+function adjusted(ctx: CanvasRenderingContext2D, { id, look, effects }: Overlay, localMs: number, sources: Sources, W: number, H: number): CanvasImageSource {
+  const made = sources.scratch('adjust', W, H)
+  const s = made.ctx
+  const draw = () => s.drawImage(ctx.canvas, 0, 0, W, H)
+  s.save()
+  s.clearRect(0, 0, W, H)
+  if (supportsFilter(s)) s.filter = lookFilter(look) || 'none'
+  draw()
+  if (supportsFilter(s)) s.filter = 'none'
+  const grade = gradeOf(look)
+  if (grade) gradeCanvas(s, W, H, grade)
+  if (hasLook(look)) {
+    paintLook(s, look, { x: 0, y: 0, width: W, height: H })
+    s.globalCompositeOperation = 'destination-in'
+    draw()
+  }
+  s.restore()
+  return (hasEffects(effects) && sources.shade(id, made, shaderOf(effects, W, H, H, Math.max(0, localMs) / 1000))) || made.canvas
+}
+
 function drawOverlay(ctx: CanvasRenderingContext2D, item: Overlay, atMs: number, sources: Sources, W: number, H: number) {
   const localMs = atMs - item.startMs
   const state = itemState(item, localMs)
   const width = item.width * W
   const height = item.height * H
   if (state.opacity <= 0 || state.scale <= 0 || width < 1 || height < 1) return
+  const under = item.media.kind === 'adjust' ? adjusted(ctx, item, localMs, sources, W, H) : null
   ctx.save()
   ctx.globalAlpha *= clamp(state.opacity, 0, 1)
   ctx.translate(state.x * W, state.y * H)
@@ -350,7 +388,14 @@ function drawOverlay(ctx: CanvasRenderingContext2D, item: Overlay, atMs: number,
     ctx.clip()
   }
   const moving = passing(state)
-  if (hasEffects(item.effects) || moving.length) {
+  if (under) {
+    // Its box only says where: what is seen in it stays where it was.
+    ctx.beginPath()
+    ctx.rect(-width / 2, -height / 2, width, height)
+    ctx.clip()
+    ctx.setTransform(1, 0, 0, 1, 0, 0)
+    ctx.drawImage(under, 0, 0, W, H)
+  } else if (hasEffects(item.effects) || moving.length) {
     // As large as it is seen, but never larger than the video.
     const res = Math.min(1, W / width, H / height)
     const plain = sources.scratch(`fx:${item.id}`, Math.ceil(width * res), Math.ceil(height * res))
@@ -528,21 +573,34 @@ const paintPicture: PaintPicture = (ctx, doc, span, atMs, sources) => {
  * have arrived, or only the one at `index`. A frame drawn without this measures what it needs itself.
  */
 export function prepareShades(ctx: CanvasRenderingContext2D, doc: VideoDoc, given: DrawSources, index?: number): void {
-  measureClips(doc, resolveSources(ctx, given), paintPicture, index)
+  prepare(doc, resolveSources(ctx, given), index)
+}
+
+function prepare(doc: VideoDoc, sources: Sources, index?: number): void {
+  const [span] = index === undefined ? [] : clipSpans(doc).filter((one) => one.index === index)
+  const overlays = span ? doc.overlays.filter((item) => item.startMs < span.endMs && item.startMs + item.durationMs > span.startMs) : doc.overlays
+  // What lies in a component first: its words are part of the picture behind the others.
+  for (const media of componentsIn({ clips: span ? [span.clip] : doc.clips, overlays })) prepare(contentsDoc(media, doc.ratio), innerSources(sources))
+  measureClips(doc, sources, paintPicture, index)
 }
 
 export function drawFrame(ctx: CanvasRenderingContext2D, doc: VideoDoc, atMs: number, given: DrawSources): void {
-  const sources = resolveSources(ctx, given)
   const W = ctx.canvas.width
   const H = ctx.canvas.height
+  const sources = { ...resolveSources(ctx, given), frame: { width: W, height: H, ratio: doc.ratio } }
   ctx.save()
   ctx.setTransform(1, 0, 0, 1, 0, 0)
   ctx.globalAlpha = 1
   ctx.globalCompositeOperation = 'source-over'
   ctx.imageSmoothingEnabled = true
   ctx.imageSmoothingQuality = 'low'
-  ctx.fillStyle = doc.background
-  ctx.fillRect(0, 0, W, H)
+  drawLayers(ctx, doc, atMs, sources, W, H)
+  ctx.restore()
+}
+
+/** The project, or what lies in a component, from the bottom layer up. */
+function drawLayers(ctx: CanvasRenderingContext2D, doc: VideoDoc, atMs: number, sources: Sources, W: number, H: number): void {
+  ground(ctx, doc, W, H)
 
   const active = activeClips(clipSpans(doc), atMs)
   if (active?.previous) {
@@ -563,5 +621,4 @@ export function drawFrame(ctx: CanvasRenderingContext2D, doc: VideoDoc, atMs: nu
   drawCaptions(ctx, doc.captions, atMs, sources, W, H)
   // Over everything, so nothing ever hides who made a picture.
   for (const item of texts.credits) if (isVisible(item, atMs)) drawText(ctx, item, atMs, sources, W, H)
-  ctx.restore()
 }

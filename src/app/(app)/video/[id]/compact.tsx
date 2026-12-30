@@ -1,17 +1,20 @@
 'use client'
 
-import { ArrowLeft, ArrowLeftToLine, ArrowRightToLine, ChevronLeft, ChevronRight, Plus, Scissors, Trash2 } from 'lucide-react'
+import { ArrowLeft, ArrowLeftToLine, ArrowRightToLine, ChevronLeft, ChevronRight, Component as ComponentIcon, FolderOpen, Plus, Scissors, Trash2, Ungroup } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { Fragment, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { frameAtOrAfter, joints, nearestJoint, showClipAt, type Joint } from '@/lib/video/engine/arrange'
 import { CAPTIONS_ID } from '@/lib/video/engine/boxes'
 import { clipSpans } from '@/lib/video/engine'
+import { componentOf } from '@/lib/video/engine/components'
 import { DOC_LIMITS } from '@/lib/video/validate'
+import { ComponentBar } from './component-bar'
 import { clock, cx, FIELD, FOCUS, SECONDARY, type IconType } from './controls'
 import { useEditor, type PanelId } from './editor-context'
 import { ThemeButton } from './header'
 import { Inspector } from './inspector'
 import { PanelBodies } from './left-panel'
+import { useMediaName } from './media-name'
 import { ClipPicture } from './panel-script'
 import { Preview } from './preview'
 import { useClipAtPlayhead } from './tiles'
@@ -20,7 +23,7 @@ import { PANEL_ICONS } from './tool-rail'
 import { usePlayhead } from './use-player'
 
 /** The filters' own panel stays on the laptop; the rest does the whole job on a phone. */
-const TABS: readonly PanelId[] = ['script', 'media', 'text', 'captions', 'effects', 'transitions', 'filters', 'voice', 'music', 'sfx', 'cover']
+const TABS: readonly PanelId[] = ['script', 'media', 'text', 'components', 'captions', 'effects', 'transitions', 'filters', 'voice', 'music', 'sfx', 'cover']
 
 const watchKeyboard = (changed: () => void) => {
   window.visualViewport?.addEventListener('resize', changed)
@@ -58,6 +61,7 @@ export function Compact() {
     <div className="flex min-h-0 flex-1 flex-col md:flex-row" style={{ paddingBottom: keyboard }}>
       <div className={cx('flex min-h-0 shrink-0 flex-col md:h-auto md:min-w-0 md:flex-1', keyboard ? 'h-[45%]' : 'h-[55%]')}>
         <div className="min-h-0 flex-1 [&>section]:h-full"><Preview /></div>
+        <ComponentBar />
         {total > 0 && <Scrubber />}
         {!keyboard && doc.clips.length > 0 && <ClipStrip />}
       </div>
@@ -68,7 +72,7 @@ export function Compact() {
             const on = panel === id && !item
             return (
               <button key={id} type="button" aria-pressed={on} disabled={locked} onClick={() => { select(null); setItem(false); openPanel(id) }}
-                className={cx('flex h-13 min-w-12 flex-auto flex-col items-center justify-center gap-0.5 border-b-2 px-1 text-[11px] font-medium disabled:opacity-40', on ? 'border-accent text-accent-deep' : 'border-transparent text-ink-muted', FOCUS, 'focus-visible:-outline-offset-2')}>
+                className={cx('flex h-13 min-w-12 flex-[1_0_auto] flex-col items-center justify-center gap-0.5 border-b-2 px-1 text-[11px] font-medium disabled:opacity-40', on ? 'border-accent text-accent-deep' : 'border-transparent text-ink-muted', FOCUS, 'focus-visible:-outline-offset-2')}>
                 <Icon size={20} aria-hidden="true" />{t(`panels.${id}`)}
               </button>
             )
@@ -164,7 +168,8 @@ function JointButton({ joint }: { joint: Joint }) {
 /** What the timeline does on a laptop: cut at the playhead, change places, delete. */
 function ItemTools() {
   const h = useTranslations('video.halaman.compact')
-  const { doc, selectedId, actions } = useEditor()
+  const { doc, selection, selectedId, actions, openComponent } = useEditor()
+  const c = useTranslations('video.komponen')
   const commands = useCommands()
   if (!selectedId || selectedId === CAPTIONS_ID) return null
   const at = doc.clips.findIndex((clip) => clip.id === selectedId)
@@ -173,6 +178,8 @@ function ItemTools() {
     [h('cutBefore'), ArrowLeftToLine, () => commands.trim('before')],
     [h('cutAfter'), ArrowRightToLine, () => commands.trim('after')],
     ...(at >= 0 ? [[h('earlier'), ChevronLeft, () => actions.move(-1), at === 0], [h('later'), ChevronRight, () => actions.move(1), at === doc.clips.length - 1]] as typeof tools : []),
+    ...(componentOf(doc, selectedId) ? [[c('open'), FolderOpen, () => openComponent(selectedId)], [c('apart'), Ungroup, () => commands.takeApart(selectedId)]] as typeof tools : []),
+    ...(selection.length > 1 || !componentOf(doc, selectedId) ? [[c('combineShort'), ComponentIcon, commands.combine]] as typeof tools : []),
     [h('remove'), Trash2, commands.remove],
   ]
   return (
@@ -190,6 +197,7 @@ function Placed() {
   const t = useTranslations('video')
   const h = useTranslations('video.halaman.compact')
   const { doc, files, panel, edit, select, seek, pause } = useEditor()
+  const nameOf = useMediaName()
   const open = (id: string, startMs: number) => { pause(); seek(frameAtOrAfter(startMs)); select(id) }
   if (panel === 'text' && doc.texts.length) {
     return (
@@ -209,7 +217,7 @@ function Placed() {
     )
   }
   if (panel === 'transitions' && doc.clips.length > 1) return <p className="px-4 pb-3 text-[13px] text-ink-muted">{h('joints')}</p>
-  const rows = panel === 'media' ? doc.overlays.map((item) => ({ ...item, name: t('kanvas.panel.overlay') }))
+  const rows = panel === 'media' || panel === 'components' || panel === 'effects' ? doc.overlays.filter(({ media }) => (media.kind === 'group' ? 'components' : media.kind === 'adjust' ? 'effects' : 'media') === panel).map((item) => ({ ...item, name: nameOf(item.media) }))
     : panel === 'music' || panel === 'sfx' ? doc.audio.filter((item) => item.role === panel).map((item) => ({ ...item, name: files[item.assetId]?.title || t(`timeline.${item.role}`) }))
       : panel === 'voice' ? doc.audio.filter((item) => item.role === 'voice' && !item.voice).map((item) => ({ ...item, name: files[item.assetId]?.title || t('timeline.voice') }))
         : []

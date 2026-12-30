@@ -44,6 +44,23 @@ export type Media =
   | { kind: 'video'; assetId: string; trimStartMs: number; speed: number; volume: number }
   /** With `to`, a gradient between the two colours that drifts slowly. */
   | { kind: 'color'; color: string; to?: string }
+  | Component
+  /** Has no picture: the look and effects of its layer change everything under it. Only on a layer. */
+  | { kind: 'adjust' }
+
+/**
+ * Several items as one, with a timeline of its own that starts at 0. It plays like a video: from `trimStartMs` on,
+ * at its own speed and volume. Its items lie on the whole frame as they would in the project.
+ */
+export interface Component extends Tracks { kind: 'group'; name: string; trimStartMs: number; speed: number; volume: number }
+export type Tracks = Pick<VideoDoc, 'clips' | 'overlays' | 'texts' | 'audio'>
+/** What has a time of its own. */
+export type Played = Extract<Media, { trimStartMs: number }>
+export const isPlayed = (media: Media): media is Played => media.kind === 'video' || media.kind === 'group'
+/** The stored file a picture comes from, if it does. */
+export const assetIdOf = (media: Media): string | undefined => ('assetId' in media ? media.assetId : undefined)
+/** A component in a component in a component, and no further. */
+export const MAX_DEPTH = 3
 
 export type Motion = 'none' | 'zoomIn' | 'zoomOut' | 'panLeft' | 'panRight' | 'panUp' | 'panDown'
 export type Transition =

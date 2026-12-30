@@ -9,7 +9,8 @@ import { errorCode, videoApi } from '@/lib/video/client'
 import { headlines, openingPicture } from '@/lib/video/cover'
 import { drawCover, jpegOf } from '@/lib/video/cover-browser'
 import { cleanCoverWords, COVER_CROPS, COVER_SETS, COVER_SIZE, COVER_WORDS_MAX, NUMBER_SETS, PLAIN_SETS, type CoverLook, type CoverWords } from '@/lib/video/cover-design'
-import type { VideoDoc } from '@/lib/video/doc'
+import { assetIdOf, type VideoDoc } from '@/lib/video/doc'
+import { everyTracks } from '@/lib/video/nested'
 import type { CoverChoice, VideoCover, VideoErrorCode, VideoMedia } from '@/lib/video/options'
 import { ALERT, Chips, clock, cx, FIELD, FOCUS, Group, PRIMARY, SECONDARY, Slider, Switch } from './controls'
 import { useEditor } from './editor-context'
@@ -110,13 +111,14 @@ function Cover() {
 
   const { load } = library
   useEffect(() => { if (from !== 'video') load(from) }, [from, load])
-  const inVideo = [...new Set(doc.clips.flatMap(({ media }) => media.kind === 'color' ? [] : [media.assetId]))].flatMap((assetId) => files[assetId] ?? [])
+  const clips = everyTracks(doc).flatMap((tracks) => tracks.clips)
+  const inVideo = [...new Set(clips.flatMap(({ media }) => assetIdOf(media) ?? []))].flatMap((assetId) => files[assetId] ?? [])
   // A picture of somebody else needs its credit, and a cover has no place for one.
   const shown = from === 'video' ? inVideo : library[from]?.filter((one) => !one.credit)
   const pictures = shown?.filter((one) => one.kind !== 'audio' && one.status === 'ready')
   const put = (one: VideoMedia) => {
     addFiles([one])
-    const clip = doc.clips.find(({ media }) => media.kind !== 'color' && media.assetId === one.id)
+    const clip = clips.find(({ media }) => assetIdOf(media) === one.id)
     const atMs = one.kind !== 'video' ? 0 : clip?.media.kind === 'video' ? Math.round(clip.media.trimStartMs + clip.durationMs * clip.media.speed / 2) : Math.round(one.durationMs / 2)
     change({ picture: { assetId: one.id, atMs, focus: clip?.focus ?? { x: 0.5, y: 0.5 } } })
   }

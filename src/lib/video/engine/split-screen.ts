@@ -1,4 +1,4 @@
-import type { VideoDoc } from '../doc'
+import type { Overlay, VideoDoc } from '../doc'
 import { isCreditOf, newCredit, newOverlay, shortCredit } from '../defaults'
 import { clipSpans } from '../timeline'
 import { DOC_LIMITS } from '../validate'
@@ -18,11 +18,12 @@ export const LAYOUTS = {
 } as const satisfies Record<string, readonly Cell[]>
 export type LayoutName = keyof typeof LAYOUTS
 
-/** The photos and films among `ids`: the main track's first, in the order they play. */
+const hasPicture = ({ media }: Pick<Overlay, 'media'>) => media.kind !== 'color' && media.kind !== 'adjust'
+/** The photos, films and components among `ids`: the main track's first, in the order they play. */
 function pictures(doc: VideoDoc, ids: readonly string[]) {
   const spans = clipSpans(doc)
-  const clips = doc.clips.flatMap((item, i) => (item.media.kind !== 'color' && ids.includes(item.id) ? [{ item, startMs: spans[i].startMs }] : []))
-  const overlays = doc.overlays.filter((item) => item.media.kind !== 'color' && ids.includes(item.id)).map((item) => ({ item, startMs: item.startMs }))
+  const clips = doc.clips.flatMap((item, i) => (hasPicture(item) && ids.includes(item.id) ? [{ item, startMs: spans[i].startMs }] : []))
+  const overlays = doc.overlays.filter((item) => hasPicture(item) && ids.includes(item.id)).map((item) => ({ item, startMs: item.startMs }))
   return { clips, all: [...clips, ...overlays] }
 }
 export const splitCount = (doc: VideoDoc, ids: readonly string[]): number => pictures(doc, ids).all.length

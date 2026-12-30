@@ -2,6 +2,7 @@
  * What `drawFrame` needs from where it runs: the editor's `FrameSources` (render.ts) gives the pictures and video
  * frames. Scratch canvases and font families have defaults that work in a browser and on the server.
  */
+import type { VideoRatio } from '../doc'
 import { cssFamily } from '../../google-fonts'
 import type { FrameSources } from '../render'
 import type { Shader } from './fx/shader'
@@ -25,6 +26,8 @@ export interface Scratch {
 export interface DrawSources extends FrameSources {
   /** A canvas kept under `key` between frames. */
   scratch?: (key: string, width: number, height: number) => Scratch
+  /** Called before a frame is drawn: the canvases asked for after it are in use until the next call. */
+  begin?: () => void
   /** The CSS font-family of a catalogue font; by default the name the Google stylesheet uses. */
   fontFamily?: (name: string) => string
   /** Changes when a font or picture arrives, so cached text and pictures are drawn again. */
@@ -47,13 +50,20 @@ export interface Sources {
   shade(key: string, input: Scratch, shader: Shader): CanvasImageSource | null
   fontFamily(name: string): string
   epoch: number
+  /** The whole picture being drawn, which is what a component is drawn at. */
+  frame: { width: number; height: number; ratio: VideoRatio }
 }
 
 type CreateCanvas = (width: number, height: number) => { canvas: CanvasImageSource; ctx: CanvasRenderingContext2D }
 
-/** Scratch canvases with a bound on their memory: the least recently used go first. */
+/**
+ * Scratch canvases with a bound on their memory: the least recently used go first, but none that the frame being drawn
+ * has asked for.
+ */
 export function scratchPool(create: CreateCanvas, maxPixels = 24_000_000) {
   const held = new Map<string, Scratch>()
+  const inUse = new Set<string>()
+  let framed = false
   let pixels = 0
   const drop = (key: string) => {
     const entry = held.get(key)
@@ -66,9 +76,11 @@ export function scratchPool(create: CreateCanvas, maxPixels = 24_000_000) {
     canvas.height = 0
   }
   return {
+    begin() { framed = true; inUse.clear() },
     get(key: string, width: number, height: number): Scratch {
       const w = Math.max(1, Math.round(width))
       const h = Math.max(1, Math.round(height))
+      if (framed) inUse.add(key)
       const found = held.get(key)
       if (found && found.width === w && found.height === h) {
         held.delete(key)
@@ -78,7 +90,7 @@ export function scratchPool(create: CreateCanvas, maxPixels = 24_000_000) {
       drop(key)
       for (const oldest of held.keys()) {
         if (pixels + w * h <= maxPixels) break
-        drop(oldest)
+        if (!inUse.has(oldest)) drop(oldest)
       }
       const scratch: Scratch = { ...create(w, h), width: w, height: h, tag: '' }
       held.set(key, scratch)
@@ -108,15 +120,16 @@ function canvasLike(target: CanvasRenderingContext2D, width: number, height: num
 const pools = new WeakMap<DrawSources, ReturnType<typeof scratchPool>>()
 
 export function resolveSources(ctx: CanvasRenderingContext2D, given: DrawSources): Sources {
-  let scratch = given.scratch
+  let { scratch, begin } = given
   if (!scratch) {
     let pool = pools.get(given)
     if (!pool) {
       pool = scratchPool((width, height) => canvasLike(ctx, width, height))
       pools.set(given, pool)
     }
-    scratch = pool.get
+    ({ get: scratch, begin } = pool)
   }
+  begin?.()
   const usable = (found: ReturnType<FrameSources['picture']>): Picture | null =>
     found && found.width > 0 && found.height > 0 ? { image: found.source as CanvasImageSource, width: found.width, height: found.height } : null
   const canvases = scratch
@@ -130,5 +143,17 @@ export function resolveSources(ctx: CanvasRenderingContext2D, given: DrawSources
     scratch,
     fontFamily: given.fontFamily ?? cssFamily,
     epoch: given.epoch ?? 0,
+    frame: { width: ctx.canvas.width, height: ctx.canvas.height, ratio: '9:16' },
   }
+}
+
+const inner = new WeakMap<Sources['scratch'], Sources['scratch']>()
+
+/** The sources for what lies in a component: its canvases have names of their own, so they never meet those around it. */
+export function innerSources(sources: Sources): Sources {
+  const { scratch } = sources
+  let own = inner.get(scratch)
+  // Always the same function: what is measured of a picture is kept by it.
+  if (!own) inner.set(scratch, (own = (key, width, height) => scratch(`in>${key}`, width, height)))
+  return { ...sources, scratch: own, shade: (key, input, shader) => sources.shade(`in>${key}`, input, shader) }
 }

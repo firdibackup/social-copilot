@@ -2,9 +2,10 @@
  * What plays when and how loud. Pure, so the preview (WebAudio) and the render mix use the same fades and the same
  * ducking. The overall loudness is set afterwards, by each side its own way (see `./loudness`).
  */
-import type { VideoDoc, VoiceEffect } from '../doc'
+import type { Component, VideoDoc, VoiceEffect } from '../doc'
+import { componentsIn, contentsDoc } from '../nested'
 import { clamp, lerp } from './anim'
-import { clipSpans, projectDurationMs } from './time'
+import { clipSpans, isNested, projectDurationMs } from './time'
 
 /** FFmpeg puts a mono file on both speakers 3 dB down; the preview does the same. */
 export const MONO_LEVEL = Math.SQRT1_2
@@ -32,11 +33,41 @@ export interface AudioSegment {
   effect?: VoiceEffect
 }
 
+/** The stretch of a component that plays: when it starts and how long that lasts, on the timeline it lies on. */
+interface Window { startMs: number; durationMs: number }
+
+/** What sounds in a component, on the timeline it lies on. `fadeInMs` and `fadeOutMs` are those of the component. */
+function segmentsIn(id: string, component: Component, { startMs, durationMs }: Window, fadeInMs = 0, fadeOutMs = 0): AudioSegment[] {
+  const { trimStartMs: opens, speed, volume } = component
+  const closes = opens + durationMs * speed
+  if (volume <= 0) return []
+  return audioSegments(contentsDoc(component)).flatMap((inner): AudioSegment[] => {
+    const end = inner.startMs + inner.durationMs
+    const from = Math.max(inner.startMs, opens)
+    const to = Math.min(end, closes)
+    if (from >= to) return []
+    const late = (from - opens) / speed
+    const early = (closes - to) / speed
+    return [{
+      ...inner,
+      id: `${id}/${inner.id}`,
+      startMs: startMs + late,
+      durationMs: (to - from) / speed,
+      trimStartMs: inner.trimStartMs + (from - inner.startMs) * inner.speed,
+      speed: inner.speed * speed,
+      volume: inner.volume * volume,
+      fadeInMs: Math.max(0, (inner.fadeInMs - (from - inner.startMs)) / speed, fadeInMs - late),
+      fadeOutMs: Math.max(0, (inner.fadeOutMs - (end - to)) / speed, fadeOutMs - early),
+    }]
+  })
+}
+
 export function audioSegments(doc: VideoDoc): AudioSegment[] {
   const segments: AudioSegment[] = []
   const spans = clipSpans(doc)
   spans.forEach((span, i) => {
     const { media, id, durationMs } = span.clip
+    if (media.kind === 'group') segments.push(...segmentsIn(id, media, { startMs: span.startMs, durationMs }, span.transitionMs, spans[i + 1]?.transitionMs))
     if (media.kind !== 'video' || media.volume <= 0) return
     // The two clips of a transition cross-fade.
     segments.push({
@@ -45,6 +76,7 @@ export function audioSegments(doc: VideoDoc): AudioSegment[] {
     })
   })
   for (const { id, media, startMs, durationMs } of doc.overlays) {
+    if (media.kind === 'group') segments.push(...segmentsIn(id, media, { startMs, durationMs }))
     if (media.kind !== 'video' || media.volume <= 0) continue
     segments.push({ id, assetId: media.assetId, role: 'clip', startMs, durationMs, trimStartMs: media.trimStartMs, speed: media.speed, volume: media.volume, fadeInMs: 0, fadeOutMs: 0, duck: false })
   }
@@ -64,6 +96,8 @@ export type Span = [startMs: number, endMs: number]
 export function speechSpans(doc: VideoDoc): Span[] {
   const spans: Span[] = [
     ...doc.audio.filter((item) => item.role === 'voice' && item.volume > 0).map((item): Span => [item.startMs, item.startMs + item.durationMs]),
+    // In a component it is found among what sounds.
+    ...(componentsIn(doc).length ? audioSegments(doc) : []).filter((item) => item.role === 'voice' && isNested(item)).map((item): Span => [item.startMs, item.startMs + item.durationMs]),
     ...doc.captions.words.map((word): Span => [word.startMs, word.endMs]),
   ].sort((a, b) => a[0] - b[0])
   const merged: Span[] = []

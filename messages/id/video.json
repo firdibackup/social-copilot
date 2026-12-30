@@ -59,7 +59,9 @@
     "reels_closed": "Reels otomatis belum dibuka untuk akunmu. Kreditmu tidak terpotong. Kamu tetap bisa menyusun video sendiri di editor.",
     "story_sensitive": "Berita duka, bencana, kecelakaan, atau kejahatan tidak dijadikan Reels otomatis. Kreditmu utuh. Buat carousel dari berita ini, atau susun videonya sendiri di editor.",
     "publish_closed": "Terbit otomatis untuk Reels belum dibuka untuk akunmu. Unduh videonya, lalu unggah sendiri di Instagram.",
-    "license_sharealike": "File ini berlisensi “bagi serupa” (share alike): siapa pun yang memakainya wajib membagikan hasilnya dengan izin yang sama. Itu tidak cocok untuk videomu, jadi tidak kami ambil. Pilih file lain."
+    "license_sharealike": "File ini berlisensi “bagi serupa” (share alike): siapa pun yang memakainya wajib membagikan hasilnya dengan izin yang sama. Itu tidak cocok untuk videomu, jadi tidak kami ambil. Pilih file lain.",
+    "too_many_components": "Komponen tersimpan sudah 100. Hapus yang tidak dipakai dulu.",
+    "component_missing": "Komponen ini sudah dihapus."
   },
   "steps": {
     "waiting": "Menunggu giliran",
@@ -162,7 +164,8 @@
     "agent": "Agent AI",
     "audio": "Audio",
     "effects": "Efek",
-    "sfx": "Efek suara"
+    "sfx": "Efek suara",
+    "components": "Komponen"
   },
   "preview": {
     "label": "Pratinjau video",
@@ -195,7 +198,8 @@
     "color": "Warna",
     "voice": "Suara",
     "music": "Musik",
-    "sfx": "Efek suara"
+    "sfx": "Efek suara",
+    "adjust": "Penyesuaian"
   },
   "media": {
     "mine": "Milikku",
@@ -872,7 +876,9 @@
       "import": "Impor media",
       "export": "Ekspor",
       "group": "Kelompokkan",
-      "ungroup": "Lepas kelompok"
+      "ungroup": "Lepas kelompok",
+      "combine": "Gabung jadi komponen",
+      "apart": "Urai komponen"
     },
     "panel": {
       "manyHint": "Geser di timeline untuk memindahkan semuanya. Potong, gandakan, dan hapus ada di atas timeline.",
@@ -978,7 +984,8 @@
       "wordFxColor": "Warna efek kata",
       "pageEnter": "Cara muncul",
       "iconSize": "Ukuran stiker",
-      "iconColor": "Warna stiker"
+      "iconColor": "Warna stiker",
+      "clipGroup": "Klip {number}, komponen, {seconds}"
     },
     "newText": "Teks baru",
     "addWith": "Tambah dengan gaya",
@@ -1519,5 +1526,58 @@
     "group": "Kelompok efek suara",
     "nothing": "Tidak ada efek suara yang cocok.",
     "put": "Taruh {name} di penunjuk waktu"
+  },
+  "komponen": {
+    "title": "Komponen",
+    "name": "Nama komponen",
+    "open": "Buka isi",
+    "apart": "Urai",
+    "keep": "Simpan",
+    "kept": "Komponen tersimpan di tab Komponen dan bisa dipakai di semua videomu.",
+    "openHint": "Buka isinya untuk mengubah setiap bagian: teks, warna, posisi, dan waktunya. Di sini kamu mengatur semuanya sebagai satu benda.",
+    "words": "Teks di dalamnya",
+    "word": "Teks {number}",
+    "play": "Kecepatan dan suara",
+    "where": "Komponen yang sedang dibuka",
+    "done": "Kembali",
+    "whole": "Video ini",
+    "leave": "Kembali ke video",
+    "wholeOnly": "Bagian ini mengatur seluruh video. Tutup komponennya dulu untuk memakainya.",
+    "insideNote": "Kamu sedang di dalam komponen",
+    "insideHint": "Klik teks, gambar, atau bentuk mana saja untuk mengubahnya. Tekan Kembali atau Esc kalau sudah selesai.",
+    "combine": "Gabung jadi komponen",
+    "combineShort": "Gabung",
+    "combineHint": "Beberapa klip, teks, dan lapisan jadi satu benda yang bisa digeser, diputar, diberi efek, dibuka lagi, dan disimpan.",
+    "defaultName": "Komponen {number}",
+    "made": "Sudah jadi satu komponen. Klik dua kali untuk membuka isinya.",
+    "apartDone": "Komponen sudah diurai.",
+    "problem": {
+      "nothing": "Pilih dulu klip, teks, atau lapisan yang mau digabung. Musik tetap di jalurnya sendiri.",
+      "gap": "Pilih klip yang berurutan, tanpa ada yang terlewat di antaranya.",
+      "outside": "Ada benda terpilih yang mulai atau selesai di luar klipnya. Pilih juga klip di sekitarnya, atau geser bendanya.",
+      "deep": "Komponen hanya bisa bertumpuk sampai 3 lapis.",
+      "full": "Tidak muat lagi di video ini."
+    },
+    "addAdjust": "Lapisan penyesuaian",
+    "adjustAdded": "Lapisan penyesuaian ditambahkan. Pilih filter, warna, atau efeknya.",
+    "adjustHint": "Filter, warna, dan efek di lapisan ini mengubah semua yang ada di bawahnya selama lapisannya tampil.",
+    "onAdjust": "Efek untuk semua yang ada di bawah lapisan penyesuaian",
+    "groups": {
+      "label": "Kelompok komponen",
+      "mine": "Punyamu",
+      "name": "Nama",
+      "sell": "Jualan",
+      "talk": "Isi",
+      "open": "Judul"
+    },
+    "addWith": "Klik untuk menambahkan, lalu ubah isinya",
+    "loading": "Memuat komponenmu",
+    "retry": "Coba lagi",
+    "empty": "Belum ada komponen tersimpan",
+    "emptyHint": "Pilih beberapa benda di timeline, tekan Alt+G, lalu pilih Simpan.",
+    "saved": "Tersimpan di akun ini",
+    "forget": "Hapus {name}",
+    "forgetSure": "Hapus?",
+    "forgotten": "Komponen dihapus dari simpanan. Video yang memakainya tidak berubah."
   }
 }

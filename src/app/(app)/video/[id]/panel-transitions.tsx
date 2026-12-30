@@ -10,6 +10,7 @@ import { drawFrame } from '@/lib/video/engine/draw'
 import { TRANSITION_GROUPS } from '@/lib/video/engine/fx/catalogue'
 import { resolveSources, type DrawSources, type Scratch } from '@/lib/video/engine/sources'
 import { drawTransition } from '@/lib/video/engine/transitions'
+import { mediaAssetIds } from '@/lib/video/nested'
 import { inLanguage, TRANSITION_PACKS } from '@/lib/video/presets'
 import { cx, SECONDARY, Sided } from './controls'
 import { useEditor } from './editor-context'
@@ -45,7 +46,7 @@ export function TransitionsPanel() {
   const joint = joints(doc).find((one) => one.clipId === clipId) ?? null
   const before = joint ? doc.clips[joint.index - 1] : null
   const after = joint ? doc.clips[joint.index] : null
-  const media = [before, after].flatMap((clip) => clip && clip.media.kind !== 'color' ? [clip.media.assetId] : [])
+  const media = [before, after].flatMap((clip) => clip ? mediaAssetIds(clip.media) : [])
   const sources = useTileSources(files, media)
   const { width, height } = VIDEO_SIZES[doc.ratio]
   const size = [WIDE, Math.round(Math.min(150, (WIDE * height) / width))] as const

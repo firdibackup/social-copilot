@@ -2,7 +2,7 @@
  * Taking a stretch of time out of the whole video: every track closes up over it together, so what is said, what is
  * seen and what is written stay with each other. Pauses, single words and filler words go this way.
  */
-import type { AudioItem, Clip, Keyframe, Media, Overlay, TextItem, VideoDoc } from '../doc'
+import { isPlayed, type AudioItem, type Clip, type Keyframe, type Media, type Overlay, type TextItem, type VideoDoc } from '../doc'
 import { clipSpans } from '../timeline'
 
 export interface Range { fromMs: number; toMs: number }
@@ -13,7 +13,7 @@ const LEAST_MS = 100
 const CLICK_MS = 12
 
 const later = (media: Media, byMs: number): Media =>
-  media.kind === 'video' ? { ...media, trimStartMs: Math.max(0, Math.round(media.trimStartMs + byMs * media.speed)) } : media
+  isPlayed(media) ? { ...media, trimStartMs: Math.max(0, Math.round(media.trimStartMs + byMs * media.speed)) } : media
 
 /** Ranges in order, whole milliseconds, the overlapping ones made one. */
 export function tidyRanges(ranges: readonly Range[]): Range[] {
@@ -113,7 +113,7 @@ function cutOne(doc: VideoDoc, from: number, to: number, newId: () => string): V
       const atMs = at(item.startMs + frame.atMs) - start
       return [...kept.filter((one) => one.atMs !== atMs), { ...frame, atMs }]
     }, [])
-    if (!('media' in item) || item.media.kind !== 'video') return long([{ ...item, startMs: start, durationMs: at(end) - start, keyframes: frames }])
+    if (!('media' in item) || !isPlayed(item.media)) return long([{ ...item, startMs: start, durationMs: at(end) - start, keyframes: frames }])
     const head = { ...item, durationMs: from - item.startMs, exit: 'none' as const, keyframes: frames.filter((one) => one.atMs <= from - item.startMs) }
     const skipped = to - item.startMs
     const into = Math.max(0, from - item.startMs)

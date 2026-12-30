@@ -6,6 +6,7 @@ import type { VideoDoc } from '@/lib/video/doc'
 import { loadDocFontsInBrowser } from '@/lib/video/engine/browser/fonts'
 import type { DrawSources } from '@/lib/video/engine/sources'
 import { clipSpans } from '@/lib/video/engine/time'
+import { everyTracks, pictureOf } from '@/lib/video/nested'
 import type { VideoMedia } from '@/lib/video/options'
 import { cx, FOCUS } from './controls'
 import { useEditor } from './editor-context'
@@ -73,7 +74,7 @@ export function useDocFonts(docs: readonly VideoDoc[]): number {
   const [version, setVersion] = useState(0)
   const latest = useRef(docs)
   useEffect(() => { latest.current = docs })
-  const key = JSON.stringify(docs.map((doc) => [doc.texts.map((item) => [item.style.font, item.style.weight]), doc.captions.style.font, doc.captions.style.weight]))
+  const key = JSON.stringify(docs.map((doc) => [everyTracks(doc).flatMap(({ texts }) => texts).map((item) => [item.style.font, item.style.weight]), doc.captions.style.font, doc.captions.style.weight]))
   useEffect(() => {
     let live = true
     void Promise.allSettled(latest.current.map(loadDocFontsInBrowser)).then(() => { if (live) setVersion((n) => n + 1) })
@@ -115,8 +116,9 @@ export function useTileBackdrop(fonts: number, durationMs: number): { sources: D
   const { doc, files } = useEditor()
   const under = useClipAtPlayhead()
   const clip = doc.clips.find((one) => one.id === under)
-  const sources = useTileSources(files, clip && clip.media.kind !== 'color' ? [clip.media.assetId] : [], fonts)
-  const clips = useMemo(() => clip && clip.media.kind !== 'color' ? [newClip(clip.media, durationMs, { look: clip.look })] : [], [clip, durationMs])
+  const media = clip && pictureOf(clip.media)
+  const sources = useTileSources(files, media ? [media.assetId] : [], fonts)
+  const clips = useMemo(() => clip && media ? [newClip(media, durationMs, { look: clip.look })] : [], [clip, media, durationMs])
   return { sources, clips }
 }
 

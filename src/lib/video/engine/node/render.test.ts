@@ -8,6 +8,8 @@ import { createCanvas, type Canvas } from '@napi-rs/canvas'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { VIDEO_SIZES, type Transition, type VideoDoc } from '../../doc'
 import type { RenderFile, RenderInput } from '../../render'
+import { newOverlay, PLAIN_LOOK } from '../../defaults'
+import { combine } from '../components'
 import { drawFrame } from '../draw'
 import { stillNeeds } from '../measure'
 import { softBox } from '../soft'
@@ -192,6 +194,38 @@ describe.skipIf(!hasFfmpeg)('server render', () => {
     }
     console.info('PSNR preview vs render of the edits (dB)', scores)
     for (const score of Object.values(scores)) expect(score).toBeGreaterThan(28)
+  }, 240_000)
+
+  it('renders clips made one component as they were apart, picture and sound, and greys all of it under an adjustment layer', async () => {
+    const video = (id: string, trimStartMs: number, over = {}) => clip(id, { media: { kind: 'video', assetId: 'video', trimStartMs, speed: 1.5, volume: 0.8 }, durationMs: 1200, ...over })
+    const apart = doc({
+      clips: [
+        clip('a', { media: { kind: 'image', assetId: 'warm' }, durationMs: 1000 }),
+        video('b', 500, { transition: { kind: 'slideLeft', durationMs: 400 } }),
+        clip('c', { media: { kind: 'image', assetId: 'cool' }, durationMs: 1200, motion: 'zoomIn', transition: { kind: 'fade', durationMs: 400 } }),
+        video('d', 0),
+      ],
+      texts: [text('t', { text: 'Seduh pelan', startMs: 1100, durationMs: 900, pinned: true })],
+      audio: [{ id: 'v', role: 'voice', assetId: 'voice', startMs: 900, durationMs: 1500, trimStartMs: 200, volume: 1, fadeInMs: 100, fadeOutMs: 100, duck: false, voice: null }],
+    })
+    const whole = combine(apart, ['b', 'c', 't', 'v'], 'Isi', 'k')
+    if (typeof whole === 'string') throw new Error(whole)
+    const grey = { ...whole, overlays: [newOverlay({ kind: 'adjust' }, 0, 4000, { width: 1, height: 1, radius: 0, enter: 'none', exit: 'none', look: { ...PLAIN_LOOK, filter: 'bw' } })] }
+    const paths = ['apart', 'whole', 'grey'].map((name) => join(dir, `${name}.mp4`))
+    for (const [i, value] of [apart, whole, grey].entries()) await renderVideo(input(value, { outPath: paths[i], coverPath: join(dir, `cover-${i}.jpg`) }))
+    expect(frameCount(whole)).toBe(frameCount(apart))
+    const scores: Record<string, number> = {}
+    for (const frame of [10, 26, 36, 56, 70, 90]) {
+      const [before, after, plain] = await Promise.all(paths.map((path) => decoded(path, frame)))
+      scores[`frame ${frame}`] = Math.round(psnr(before, after) * 10) / 10
+      let most = 0
+      for (let i = 0; i < plain.length; i += 404) most = Math.max(most, Math.abs(plain[i] - plain[i + 1]), Math.abs(plain[i] - plain[i + 2]))
+      expect(most).toBeLessThan(12)
+    }
+    console.info('PSNR apart vs one component (dB)', scores)
+    for (const score of Object.values(scores)) expect(score).toBeGreaterThan(36)
+    const [before, after] = await Promise.all(paths.slice(0, 2).map((path) => measureLoudness(path)))
+    expect(Math.abs(before.integrated - after.integrated)).toBeLessThan(0.3)
   }, 240_000)
 
   it('reads each video frame the shade is measured on at its own time', async () => {

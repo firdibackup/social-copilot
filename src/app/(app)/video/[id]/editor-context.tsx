@@ -13,7 +13,7 @@ import type { Edit, SaveState } from './use-project'
 import type { RenderState } from './use-render'
 import type { Voices } from './use-voices'
 
-export const PANELS = ['media', 'music', 'sfx', 'text', 'effects', 'transitions', 'captions', 'filters', 'script', 'voice', 'cover'] as const
+export const PANELS = ['media', 'music', 'sfx', 'text', 'components', 'effects', 'transitions', 'captions', 'filters', 'script', 'voice', 'cover'] as const
 export type PanelId = (typeof PANELS)[number]
 export type Tone = 'info' | 'bad'
 
@@ -22,11 +22,19 @@ export interface Editor {
   project: VideoProjectDetail
   locale: Locale
 
+  /** What is worked on: the project, or what lies in the component that is open. */
   doc: VideoDoc
   /** The document this instant, for handlers that run after an await. */
   latest: () => VideoDoc
   /** Changes with the same `tag` in a row are one undo step. Does nothing while `locked`. */
   edit: Edit
+  /** The same of the whole project, for what belongs to all of it. */
+  root: Pick<Editor, 'doc' | 'latest' | 'edit' | 'total'>
+  /** The components that are open, each in the one before it; empty for the whole project. */
+  path: readonly { id: string; name: string }[]
+  openComponent: (id: string) => void
+  /** Out to `depth` components deep; without it one level up. */
+  closeComponent: (depth?: number) => void
   undo: () => void
   redo: () => void
   canUndo: boolean

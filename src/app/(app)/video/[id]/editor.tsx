@@ -31,6 +31,7 @@ import { coverAt } from '@/lib/video/cover'
 import { useTheme } from './theme'
 import { itemActions } from './use-actions'
 import { useFiles } from './use-files'
+import { useFocus, useWayIn, Whole } from './use-focus'
 import { useLibrary } from './use-library'
 import { usePlayer } from './use-player'
 import { useProject } from './use-project'
@@ -48,12 +49,16 @@ const watchWidth = (changed: () => void) => {
 export function VideoEditor({ project, locale, reload }: { project: VideoProjectDetail; locale: Locale; reload: () => Promise<void> }) {
   const t = useTranslations('video')
   const { files, addFiles, renew } = useFiles(project.media)
-  const { doc, latest, revision, save, flush, edit, undo, redo, canUndo, canRedo } = useProject(project, useCallback((assetId: string) => files[assetId]?.durationMs, [files]))
+  const { doc: rootDoc, latest: latestRoot, revision, save, flush, edit: editRoot, undo, redo, canUndo, canRedo } = useProject(project, useCallback((assetId: string) => files[assetId]?.durationMs, [files]))
+  const [message, setMessage] = useState<{ text: string; tone: Tone } | null>(null)
+  const say = useCallback((text: string, tone: Tone = 'info') => setMessage({ text, tone }), [])
+  const full = () => say(t('editor.full'), 'bad')
+  const focus = useFocus({ doc: rootDoc, latest: latestRoot, edit: editRoot }, full)
+  const { doc, latest, edit } = focus
   const [picked, setPicked] = useState<readonly string[]>([])
   const [panel, setPanel] = useState<PanelId>(project.doc.clips.length ? 'script' : 'media')
   const [coverAside, setCoverAside] = useState(false)
   const [replacing, setReplacing] = useState<string | null>(null)
-  const [message, setMessage] = useState<{ text: string; tone: Tone } | null>(null)
   const [cover, setCover] = useState(project.cover)
   const [finishAt, setFinishAt] = useState<number | null>(null)
   // Next keeps the editor alive after it is left. A modal left open here would block every click on the next page.
@@ -63,11 +68,12 @@ export function VideoEditor({ project, locale, reload }: { project: VideoProject
   const { state, playhead, seek, pause, toggle } = usePlayer(canvas, doc, assets, (assetId) => { if (assetId) renew() })
   const render = useRender(project, flush)
   const library = useLibrary()
-  const voices = useVoices({ doc, latest, edit, files, addFiles, playhead })
+  const voices = useVoices({ doc: rootDoc, latest: latestRoot, edit: editRoot, files, addFiles, playhead })
   const theme = useTheme()
   const wide = useSyncExternalStore(watchWidth, () => window.matchMedia(WIDE).matches, () => true)
 
   const total = docDurationMs(doc)
+  const root = { doc: rootDoc, latest: latestRoot, edit: editRoot, total: docDurationMs(rootDoc) }
   const locked = save.state === 'conflict'
   // What was selected may be gone after an undo.
   const known = new Set([doc.clips, doc.overlays, doc.texts, doc.audio].flatMap((track) => track.map((item) => item.id)))
@@ -75,9 +81,8 @@ export function VideoEditor({ project, locale, reload }: { project: VideoProject
   const selection = picked.filter((id) => known.has(id))
   const selectedId = selection.at(-1) ?? null
   const select = (ids: string | readonly string[] | null) => setPicked(ids === null ? [] : withGroups(latest(), typeof ids === 'string' ? [ids] : ids))
+  const wayIn = useWayIn({ focus, latestRoot, playhead, seek, pause, select })
   const replacePicture = (clipId: string | null) => { setReplacing(clipId); if (clipId) select(clipId) }
-  const say = useCallback((text: string, tone: Tone = 'info') => setMessage({ text, tone }), [])
-  const full = () => say(t('editor.full'), 'bad')
 
   const put = (made: { doc: VideoDoc; id: string } | null, file?: VideoMedia, done?: string) => {
     if (!made) return full()
@@ -128,7 +133,8 @@ export function VideoEditor({ project, locale, reload }: { project: VideoProject
   }
 
   const editor: Editor = {
-    project, locale, doc, latest, edit, undo, redo, canUndo, canRedo, save, revision, flush, locked,
+    project, locale, doc, latest, edit, root, path: focus.path.map((id, at) => ({ id, name: focus.names[at] })), openComponent: wayIn.open, closeComponent: (depth = focus.path.length - 1) => { wayIn.close(Math.max(0, depth)) },
+    undo, redo, canUndo, canRedo, save, revision, flush, locked,
     selection, selectedId, select, toggleSelected: (id) => { const all = withGroups(doc, [id]); select(selection.includes(id) ? selection.filter((one) => !all.includes(one)) : [...selection, id]) }, replacing, replacePicture,
     canvasRef: setCanvas, state, playing: state === 'playing', playhead, seek, pause, toggle, total,
     files, addFiles, actions: itemActions({ selection, latest, playhead, edit, select, full, gone: (count) => say(t('kanvas.deletedWith', { count })) }), media, library, voices,
@@ -137,9 +143,10 @@ export function VideoEditor({ project, locale, reload }: { project: VideoProject
     openPanel: (id) => { if (wide && id === 'cover') { select(null); setCoverAside(true) } else setPanel(id) },
     coverOpen: wide ? coverAside && !selection.length : panel === 'cover', setCoverOpen: setCoverAside, say, render, cover, setCover,
     finishAt, openFinish: () => {
-      const at = playhead.get() || coverAt(doc)
+      // The finished video is the whole project's.
+      const at = wayIn.close(0) || coverAt(rootDoc)
       pause()
-      seek(at)
+      if (!focus.path.length) seek(at)
       setFinishAt(at)
     }, closeFinish: () => setFinishAt(null),
   }
@@ -149,7 +156,7 @@ export function VideoEditor({ project, locale, reload }: { project: VideoProject
     <EditorContext value={editor}>
       <div data-theme={theme} className="video-editor fixed inset-0 z-[45] flex h-dvh flex-col bg-[var(--editor-back)]">
         <Header />
-        {locked && <ConflictBar reload={reload} />}
+        {locked && <Whole><ConflictBar reload={reload} /></Whole>}
         {wide ? (
           <div className="flex min-h-0 flex-1 flex-col gap-1 p-1">
             <div className="flex min-h-0 flex-1 gap-1">
@@ -157,12 +164,12 @@ export function VideoEditor({ project, locale, reload }: { project: VideoProject
               <div className="min-w-0 flex-1 overflow-hidden rounded-lg [&>section]:h-full"><Preview /></div>
               <SideFrame side="right"><aside aria-label={t('editor.project')} inert={locked} className={cx('h-full overflow-y-auto rounded-lg bg-white', locked && 'opacity-50')}><Inspector cover /></aside></SideFrame>
             </div>
-            <TimelineFrame><TimelineView /></TimelineFrame>
+            <TimelineFrame><TimelineView key={focus.path.join()} /></TimelineFrame>
           </div>
         ) : <Compact />}
         <DropZone />
         {message && <Toast key={message.text} {...message} close={() => setMessage(null)} />}
-        <PublishDialog />
+        <Whole><PublishDialog /></Whole>
       </div>
     </EditorContext>
   )

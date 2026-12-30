@@ -1,5 +1,6 @@
 import { isCreditOf } from './defaults'
 import { isSuper, type TextItem, type VideoDoc } from './doc'
+import { contentsDoc } from './nested'
 import { clipSpans } from './engine'
 import { animMs } from './engine/anim'
 import { frameAtOrAfter } from './engine/arrange'
@@ -37,7 +38,8 @@ const ILLUSTRATION = /^(?:Ilustrasi|Illustration)\b[^.]*/
 /** What a video opens with: the first picture of the video, a film halfway its first clip. */
 export function openingPicture(doc: VideoDoc): { picture: CoverPicture; film: boolean; sourceUrl: string; mark: string } | null {
   const clip = doc.clips.find(({ media }) => media.kind !== 'color')
-  if (!clip || clip.media.kind === 'color') return null
+  if (clip?.media.kind === 'group') return openingPicture(contentsDoc(clip.media))
+  if (!clip || !('assetId' in clip.media)) return null
   const atMs = clip.media.kind === 'video' ? Math.round(clip.media.trimStartMs + clip.durationMs * clip.media.speed / 2) : 0
   return { picture: { assetId: clip.media.assetId, atMs, focus: clip.focus }, film: clip.media.kind === 'video', sourceUrl: clip.sourceUrl, mark: ILLUSTRATION.exec(clip.credit)?.[0] ?? '' }
 }

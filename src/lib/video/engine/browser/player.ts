@@ -12,14 +12,16 @@ import { integratedLoudness, loudnessGain, mixDecoded, peakCurve, SAMPLE_RATE, s
 import { STILL_SIDE, stillNeeds } from '../measure'
 import { CLIP_MS } from '../scrim'
 import { scratchPool, type DrawSources } from '../sources'
-import { clipMedia, clipSpans, isVisible, projectDurationMs, sourceTimeMs, videoNeeds } from '../time'
-import { changeVoice } from '../voice-fx'
+import { clipSpans, isNested, isVisible, playItems, projectDurationMs, sourceTimeMs, videoNeeds } from '../time'
+import { changeVoice, repitch } from '../voice-fx'
 import { loadDocFontsInBrowser } from './fonts'
 import { warmShaders } from './warm'
 
-/** A segment with a voice changer plays a sound of its own, kept in `decoded` under this name. */
-const played = (segment: AudioSegment): AudioSegment => segment.effect
-  ? { ...segment, assetId: [segment.assetId, segment.effect, segment.trimStartMs, segment.durationMs].join('|'), trimStartMs: 0 }
+/** Whether it does not play as its file is: its voice is changed, or the component it lies in runs at another speed. */
+const isChanged = (segment: AudioSegment) => segment.role !== 'clip' && (segment.effect !== undefined || segment.speed !== 1)
+/** Such a segment plays a sound of its own, kept in `decoded` under this name. */
+const played = (segment: AudioSegment): AudioSegment => isChanged(segment)
+  ? { ...segment, assetId: [segment.assetId, segment.effect, segment.trimStartMs, segment.durationMs, segment.speed].join('|'), trimStartMs: 0, speed: 1 }
   : segment
 const channelsOf = (buffer: AudioBuffer) => Array.from({ length: buffer.numberOfChannels }, (_, i) => buffer.getChannelData(i))
 
@@ -75,14 +77,8 @@ interface StillSlot { url: string; ready: Promise<void>; canvas?: HTMLCanvasElem
 interface StillReader { element: HTMLVideoElement; url: string; queue: Promise<void> }
 
 /** Every clip and overlay that plays a video file, with the time it is on screen. */
-function videoItems(doc: VideoDoc) {
-  const total = projectDurationMs(doc)
-  const spans = clipSpans(doc)
-  return [
-    ...spans.flatMap((span, i) => clipMedia(span.clip).map((shown) => ({ ...shown, startMs: span.startMs, endMs: i === spans.length - 1 ? total : span.endMs }))),
-    ...doc.overlays.map((item) => ({ id: item.id, media: item.media, startMs: item.startMs, endMs: item.startMs + item.durationMs })),
-  ].flatMap((item) => (item.media.kind === 'video' ? [{ ...item, media: item.media as Extract<Media, { kind: 'video' }> }] : []))
-}
+const videoItems = (doc: VideoDoc) =>
+  playItems(doc).flatMap((item) => (item.media.kind === 'video' ? [{ ...item, media: item.media as Extract<Media, { kind: 'video' }> }] : []))
 
 function waitFor(target: EventTarget, events: string[], ready: () => boolean): Promise<void> {
   if (ready()) return Promise.resolve()
@@ -148,6 +144,7 @@ export class VideoPlayer {
     this.sources = {
       epoch: 0,
       scratch: this.pool.get,
+      begin: this.pool.begin,
       still: (assetId, sourceMs) => {
         const canvas = this.stills.get(`${assetId}@${sourceMs}`)?.canvas
         return canvas ? { source: canvas, width: canvas.width, height: canvas.height } : null
@@ -292,7 +289,7 @@ export class VideoPlayer {
     this.drawn = -1
     loadDocFontsInBrowser(this.doc).then((fresh) => { if (fresh) this.redraw() }, () => this.options.onError?.('', 'font'))
 
-    const used = new Set([...this.doc.clips, ...this.doc.overlays].flatMap(({ media }) => (media.kind === 'image' ? [media.assetId] : [])))
+    const used = new Set(playItems(this.doc).flatMap(({ media }) => (media.kind === 'image' ? [media.assetId] : [])))
     for (const [id, slot] of this.images) if (!used.has(id) || this.assets[id]?.url !== slot.url) { slot.element.src = ''; this.images.delete(id) }
     this.prune(new Set(stillNeeds(this.doc).map((need) => `${need.assetId}@${need.sourceMs}`)))
     this.needs = this.listNeeds()
@@ -309,8 +306,10 @@ export class VideoPlayer {
     const total = this.durationMs
     const near = spans.filter((span, i) => ms >= span.startMs - CLIP_MS && ms <= (i === spans.length - 1 ? total : span.endMs) + CLIP_MS)
     const overlays = this.doc.overlays.filter((item) => isVisible(item, ms) || near.some((span) => item.startMs < span.endMs && item.startMs + item.durationMs > span.startMs))
-    const images = [...near.map((span) => span.clip.media), ...overlays.map((item) => item.media)]
-    return { clips: new Set(near.map((span) => span.index)), images: [...new Set(images.flatMap((media) => (media.kind === 'image' ? [media.assetId] : [])))] }
+    const tops = new Set([...near.map((span) => span.clip.id), ...overlays.map((item) => item.id)])
+    // A component may hold a long stretch of video: only what it shows about now.
+    const shown = playItems(this.doc).filter((item) => tops.has(item.top) && (!isNested(item) || (ms >= item.startMs - CLIP_MS && ms <= item.endMs + CLIP_MS)))
+    return { clips: new Set(near.map((span) => span.index)), images: [...new Set(shown.flatMap(({ media }) => (media.kind === 'image' ? [media.assetId] : [])))] }
   }
 
   /**
@@ -320,14 +319,18 @@ export class VideoPlayer {
   private listNeeds(): Need[] {
     const spans = clipSpans(this.doc)
     const total = this.durationMs
+    const items = playItems(this.doc)
     return spans.flatMap((span, i) => {
       const end = i === spans.length - 1 ? Math.max(total, span.endMs) : span.endMs
       const when = { from: span.startMs - CLIP_MS, to: end + CLIP_MS, clip: span.index }
       const over = this.doc.overlays.filter((item) => item.startMs < end && item.startMs + item.durationMs > span.startMs)
-      const pictures = [span.clip, ...over].flatMap(({ media }) => {
+      const tops = new Set([span.clip, ...over].map(({ id }) => id))
+      const pictures = items.filter((item) => tops.has(item.top)).flatMap((item) => {
+        const { media } = item
         if (media.kind !== 'image') return []
         const url = this.assets[media.assetId]?.url
-        return url ? [{ ...when, key: url, load: () => this.image(media.assetId) }] : []
+        const own = isNested(item) ? { from: item.startMs - CLIP_MS, to: item.endMs + CLIP_MS } : {}
+        return url ? [{ ...when, ...own, key: url, load: () => this.image(media.assetId) }] : []
       })
       const stills = stillNeeds(this.doc, new Set([span.index])).map(({ assetId, sourceMs }) => ({
         ...when, key: `${this.assets[assetId]?.url}@${sourceMs}`, load: () => this.still(assetId, sourceMs),
@@ -494,9 +497,12 @@ export class VideoPlayer {
   private async sound(segment: AudioSegment): Promise<void> {
     const buffer = await this.buffer(segment.assetId)
     const { assetId } = played(segment)
-    if (!segment.effect || !buffer || this.decoded.has(assetId) || this.dead) return
+    if (!isChanged(segment) || !buffer || this.decoded.has(assetId) || this.dead) return
+    const source = segmentSource(channelsOf(buffer), segment)
+    // Read faster or slower it also sounds higher or lower, which the render does not.
+    const level = segment.speed === 1 ? source : repitch(source, -12 * Math.log2(segment.speed))
     // Takes about 25 ms for every second of sound, on the page's own thread: fine for sentences.
-    const samples = changeVoice(segmentSource(channelsOf(buffer), segment), segment.effect)
+    const samples = segment.effect ? changeVoice(level, segment.effect) : level
     if (!samples.length) return
     const changed = new AudioBuffer({ length: samples.length / 2, numberOfChannels: 2, sampleRate: SAMPLE_RATE })
     for (const channel of [0, 1]) changed.copyToChannel(samples.filter((_, i) => i % 2 === channel), channel)

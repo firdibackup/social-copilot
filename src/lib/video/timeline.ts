@@ -1,10 +1,11 @@
-import { VIDEO_MAX_MS, type Clip, type VideoDoc } from './doc'
+import { VIDEO_MAX_MS, type Clip, type Component, type Media, type Tracks } from './doc'
+import { everyTracks } from './nested'
 
 /** Where a main-track clip sits. It starts `transitionMs` before the clip in front of it ends. */
 export interface ClipSpan { clip: Clip; index: number; startMs: number; endMs: number; transitionMs: number }
 
 /** The one reading of the main track, for the editor, the preview and the render. */
-export function clipSpans(doc: Pick<VideoDoc, 'clips'>): ClipSpan[] {
+export function clipSpans(doc: Pick<Tracks, 'clips'>): ClipSpan[] {
   const spans: ClipSpan[] = []
   for (const [index, clip] of doc.clips.entries()) {
     const before = spans.at(-1)
@@ -31,7 +32,7 @@ export function pictureSpan(spans: readonly ClipSpan[], index: number): { startM
 export const docDurationMs = (doc: Parameters<typeof docEndMs>[0]): number => Math.min(VIDEO_MAX_MS, docEndMs(doc))
 
 /** Where the last thing ends, also past the limit: a document that runs over it is refused, never cut in silence. */
-export function docEndMs(doc: Pick<VideoDoc, 'clips' | 'overlays' | 'texts' | 'audio'>): number {
+export function docEndMs(doc: Tracks): number {
   const ends = [
     clipSpans(doc).at(-1)?.endMs ?? 0,
     ...[...doc.overlays, ...doc.texts].map((item) => item.startMs + item.durationMs),
@@ -41,9 +42,19 @@ export function docEndMs(doc: Pick<VideoDoc, 'clips' | 'overlays' | 'texts' | 'a
   return Math.max(...ends)
 }
 
+/** How long a component can play: up to where the last thing in it ends. */
+export const componentMs = (media: Component): number => docDurationMs(media)
+
+/** How long there is to play of a film (`fileMs`: how long its file is) or a component; undefined for what stands still. */
+export const sourceMs = (media: Media, fileMs: (assetId: string) => number | undefined): number | undefined =>
+  media.kind === 'video' ? fileMs(media.assetId) : media.kind === 'group' ? componentMs(media) : undefined
+
 /** Every stored file the document uses, once. */
-export function docAssetIds(doc: Pick<VideoDoc, 'clips' | 'overlays' | 'audio'>): string[] {
-  const behind = doc.clips.flatMap(({ frame }) => (frame?.film ? [frame.film] : []))
-  const media = [...[...doc.clips, ...doc.overlays].map(({ media }) => media), ...behind].flatMap((one) => one.kind === 'color' ? [] : [one.assetId])
-  return [...new Set([...media, ...doc.audio.map((item) => item.assetId)])]
+export function docAssetIds(doc: Omit<Tracks, 'texts'>): string[] {
+  const ids = everyTracks(doc).flatMap(({ clips, overlays, audio }) => {
+    const behind = clips.flatMap(({ frame }) => (frame?.film ? [frame.film] : []))
+    const media = [...[...clips, ...overlays].map(({ media }) => media), ...behind]
+    return [...media.flatMap((one) => 'assetId' in one ? [one.assetId] : []), ...audio.map((item) => item.assetId)]
+  })
+  return [...new Set(ids)]
 }

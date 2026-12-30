@@ -10,7 +10,7 @@
  * - Two narration lines never start talking at once: a photo is held longer, a dragged edge stops (`talkingOver`).
  */
 import { isCreditOf } from '../defaults'
-import { VIDEO_MAX_MS, type AudioItem, type CaptionWord, type Overlay, type TextItem, type VideoDoc } from '../doc'
+import { isPlayed, VIDEO_MAX_MS, type AudioItem, type CaptionWord, type Overlay, type TextItem, type VideoDoc } from '../doc'
 import { clipSpans, pictureSpan, type ClipSpan } from '../timeline'
 import { clamp } from './anim'
 
@@ -190,7 +190,7 @@ function place(before: VideoDoc, after: VideoDoc, change: ClipChange): VideoDoc 
   // Words belong to whatever speaks them: a sound or a film layer, else the clip under them.
   const speakers: Item[] = [
     ...before.audio.filter(isVoice), ...before.audio.filter((item) => item.role === 'sfx'),
-    ...before.overlays.filter((item) => item.media.kind === 'video' && item.media.volume > 0),
+    ...before.overlays.filter((item) => isPlayed(item.media) && item.media.volume > 0),
   ]
   const shifted = (word: CaptionWord, byMs: number): CaptionWord => byMs ? { ...word, startMs: Math.max(0, Math.round(word.startMs + byMs)), endMs: Math.max(0, Math.round(word.endMs + byMs)) } : word
   const words = before.captions.words.flatMap((word): CaptionWord[] => {
@@ -209,7 +209,7 @@ function place(before: VideoDoc, after: VideoDoc, change: ClipChange): VideoDoc 
     const found = spot(clip.id, x)
     const span = now[nowAt.get(found.id) ?? -1]
     // Footage that was cut away takes its words with it.
-    if (!span || (clip.media.kind === 'video' && (found.x < 0 || found.x > span.clip.durationMs))) return twin
+    if (!span || (isPlayed(clip.media) && (found.x < 0 || found.x > span.clip.durationMs))) return twin
     const [from, to] = [timeOf(clip.id, word.startMs - startMs), timeOf(clip.id, word.endMs - startMs)]
     return [from === word.startMs && to === word.endMs ? word : { ...word, startMs: from, endMs: Math.max(from, to) }, ...twin]
   })
@@ -262,7 +262,7 @@ export function follow(before: VideoDoc, after: VideoDoc, change: ClipChange = {
     const next = clash.startMs === null ? clips.length : spans.findIndex((span) => Math.abs(span.startMs - clash.startMs!) <= SLACK)
     const front = clips[next - 1]
     // A film can't simply be held longer: its file has an end.
-    if (!front || front.media.kind === 'video') break
+    if (!front || isPlayed(front.media)) break
     const byMs = Math.min(clash.byMs, VIDEO_MAX_MS - mainEnd(spans))
     if (byMs <= 0) break
     clips = clips.with(next - 1, { ...front, durationMs: front.durationMs + byMs })

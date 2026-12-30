@@ -6,11 +6,12 @@ import { spawn, type ChildProcessByStdio } from 'node:child_process'
 import type { Readable } from 'node:stream'
 import { createCanvas, ImageData, loadImage, type Canvas } from '@napi-rs/canvas'
 import { VIDEO_FPS, type Media, type VideoDoc } from '../../doc'
+import { contentsDoc } from '../../nested'
 import type { RenderFile } from '../../render'
 import { prepareShades } from '../draw'
 import { STILL_SIDE, stillNeeds } from '../measure'
 import { scratchPool, type DrawSources, type Picture } from '../sources'
-import { activeClips, clipMedia, clipSpans, isVisible, projectDurationMs, videoNeeds, type VideoNeed } from '../time'
+import { activeClips, clipMedia, clipSpans, isNested, isVisible, playItems, videoNeeds, type PlayItem } from '../time'
 import { ffmpegPath, input, MediaError, probe, type Probe, type RunOptions, matrixOf, queueArgs, toolEnv } from './media'
 
 export const serverScratchPool = () =>
@@ -113,6 +114,10 @@ function boxes(doc: VideoDoc, W: number, H: number): Map<string, Box> {
     const grow = Math.max(item.transform.scale, ...item.keyframes.map((frame) => frame.scale ?? 1), 1)
     map.set(item.id, { width: item.width * W, height: item.height * H, grow, cover: true })
   }
+  // A component is drawn as a whole frame, whatever its own size.
+  for (const { id, media } of [...doc.clips, ...doc.overlays]) {
+    if (media.kind === 'group') for (const [inner, box] of boxes(contentsDoc(media), W, H)) map.set(`${id}/${inner}`, box)
+  }
   return map
 }
 
@@ -121,6 +126,10 @@ const openImage = (assetId: string, path: string) =>
 
 /** Stills of one file further apart than this are sought one by one. */
 const STILL_GAP_MS = 3000
+
+/** An item of a component may be asked for this long past its end, which is worked out from other times. */
+const SLACK_MS = 2
+const endOf = (item: PlayItem) => item.endMs + (isNested(item) ? SLACK_MS : 0)
 
 const even = (value: number) => Math.max(2, Math.round(value / 2) * 2)
 
@@ -134,9 +143,9 @@ export async function serverSources(doc: VideoDoc, files: Readonly<Record<string
   const images = new Map<string, { image: CanvasImageSource | null; width: number; height: number }>()
   const probes = new Map<string, Probe>()
   /** Everything that plays over a stretch of time, each under its own id. */
-  const items = [...doc.clips.flatMap(clipMedia), ...doc.overlays]
-  for (const { media } of items) {
-    if (media.kind === 'color' || !files[media.assetId]) continue
+  const items = new Map(playItems(doc).map((item) => [item.id, item]))
+  for (const { media } of items.values()) {
+    if (!('assetId' in media) || !files[media.assetId]) continue
     const { path } = files[media.assetId]
     if (media.kind === 'image' && !images.has(media.assetId)) {
       const { width, height } = await openImage(media.assetId, path)
@@ -161,20 +170,17 @@ export async function serverSources(doc: VideoDoc, files: Readonly<Record<string
   const readers = new Map<string, { reader: FrameReader; endMs: number }>()
   const current = new Map<string, Picture>()
   const spans = clipSpans(doc)
-  const lastEnd = projectDurationMs(doc)
-  const itemEnd = new Map<string, number>([
-    // The last clip stays up while a text or voice runs past it.
-    ...spans.flatMap((span, i, all) => clipMedia(span.clip).map(({ id }): [string, number] => [id, i === all.length - 1 ? lastEnd : span.endMs])),
-    ...doc.overlays.map((item): [string, number] => [item.id, item.startMs + item.durationMs]),
-  ])
+  /** The pictures these clips and overlays show from `fromMs` to `toMs`. */
+  const shownBy = (shown: readonly { id: string }[], fromMs: number, toMs = fromMs): Media[] => {
+    const tops = new Set(shown.map(({ id }) => id))
+    return [...items.values()].filter((item) => tops.has(item.top) && (!isNested(item) || (item.startMs - SLACK_MS <= toMs && endOf(item) >= fromMs))).map(({ media }) => media)
+  }
 
-  function open(need: VideoNeed): FrameReader {
-    const item = items.find((entry) => entry.id === need.itemId)!
-    const media = item.media as Extract<typeof item.media, { kind: 'video' }>
-    const info = probes.get(need.assetId)!
-    const area = areas.get(need.itemId)!
+  function open({ id, media }: PlayItem & { media: Extract<Media, { kind: 'video' }> }): FrameReader {
+    const info = probes.get(media.assetId)!
+    const area = areas.get(id)!
     const scale = Math.min(1, (area.cover ? Math.max : Math.min)(area.width / info.width, area.height / info.height) * area.grow)
-    return new FrameReader(files[need.assetId].path, {
+    return new FrameReader(files[media.assetId].path, {
       ffmpeg: options.ffmpeg,
       queue,
       trimStartMs: media.trimStartMs,
@@ -228,13 +234,14 @@ export async function serverSources(doc: VideoDoc, files: Readonly<Record<string
       return found ? { source: found.image, width: found.width, height: found.height } : null
     },
     scratch: pool.get,
+    begin: pool.begin,
   }
 
   // The shade behind words asks about clips before and after the one on screen, so each is measured now, while its pictures are held.
   const ctx = createCanvas(1, 1).getContext('2d') as unknown as CanvasRenderingContext2D
   for (const span of spans) {
     options.signal?.throwIfAborted()
-    await hold([span.clip.media, ...doc.overlays.filter((item) => item.startMs < span.endMs && item.startMs + item.durationMs > span.startMs).map((item) => item.media)])
+    await hold(shownBy([span.clip, ...doc.overlays.filter((item) => item.startMs < span.endMs && item.startMs + item.durationMs > span.startMs)], span.startMs, span.endMs))
     prepareShades(ctx, doc, sources, span.index)
   }
 
@@ -244,7 +251,7 @@ export async function serverSources(doc: VideoDoc, files: Readonly<Record<string
     async advance(atMs: number): Promise<void> {
       current.clear()
       const clips = activeClips(spans, atMs)
-      await hold([clips?.previous, clips?.current].flatMap((span) => span?.clip.media ?? []).concat(doc.overlays.filter((item) => isVisible(item, atMs)).map((item) => item.media)))
+      await hold(shownBy([...[clips?.previous, clips?.current].flatMap((span) => span?.clip ?? []), ...doc.overlays.filter((item) => isVisible(item, atMs))], atMs))
       for (const [id, entry] of readers) {
         if (atMs >= entry.endMs) {
           entry.reader.close()
@@ -252,13 +259,17 @@ export async function serverSources(doc: VideoDoc, files: Readonly<Record<string
         }
       }
       await Promise.all(videoNeeds(doc, atMs).map(async (need) => {
-        if (!probes.has(need.assetId)) return
+        const item = items.get(need.itemId)
+        if (item?.media.kind !== 'video' || !probes.has(need.assetId)) return
+        const { media } = item
         let entry = readers.get(need.itemId)
         if (!entry) {
-          entry = { reader: open(need), endMs: itemEnd.get(need.itemId)! }
+          entry = { reader: open({ ...item, media }), endMs: endOf(item) }
           readers.set(need.itemId, entry)
         }
-        current.set(`${need.assetId}@${need.sourceMs}`, await entry.reader.at(Math.round((need.localMs * VIDEO_FPS) / 1000)))
+        // In a component its own time is not that of the video.
+        const playedMs = isNested(item) ? Math.max(0, (need.sourceMs - media.trimStartMs) / media.speed) : need.localMs
+        current.set(`${need.assetId}@${need.sourceMs}`, await entry.reader.at(Math.round((playedMs * VIDEO_FPS) / 1000)))
       }))
     },
     close(): void {

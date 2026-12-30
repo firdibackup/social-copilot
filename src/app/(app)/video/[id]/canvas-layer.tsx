@@ -4,7 +4,7 @@
 import { useTranslations } from 'next-intl'
 import { useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import { cssFamily } from '@/lib/google-fonts'
-import { textUnit, VIDEO_SIZES, type Clip, type Overlay, type TextItem, type VideoDoc } from '@/lib/video/doc'
+import { assetIdOf, textUnit, VIDEO_SIZES, type Clip, type Overlay, type TextItem, type VideoDoc } from '@/lib/video/doc'
 import { keyframed } from '@/lib/video/engine/anim'
 import { hitBox, insideBox, type Box } from '@/lib/video/engine/boxes'
 import { focusBy, rotateBy, scaleBy, snapBox, widthBy, type Point } from '@/lib/video/engine/drag'
@@ -41,7 +41,7 @@ const movingIn = (doc: VideoDoc): Moving[] => [...doc.overlays, ...doc.texts]
 
 export function CanvasLayer({ safe }: { safe: boolean }) {
   const editor = useEditor()
-  const { doc, latest, edit, playhead, state, pause, selection, selectedId, select, toggleSelected, files, say } = editor
+  const { doc, latest, edit, playhead, state, pause, selection, selectedId, select, toggleSelected, openComponent, files, say } = editor
   const t = useTranslations('video.kanvas')
   const ms = usePlayhead(playhead)
   const boxes = useBoxes(doc, ms, state !== 'playing')
@@ -128,7 +128,7 @@ export function CanvasLayer({ safe }: { safe: boolean }) {
 
     if (box.kind === 'clip') {
       const clip = now.start.clips.find((one) => one.id === box.id)
-      const picture = clip && clip.media.kind !== 'color' ? files[clip.media.assetId] : undefined
+      const picture = clip && files[assetIdOf(clip.media) ?? '']
       if (!clip || !picture) return
       const focus = focusBy(clip, picture, dx, dy, W, H)
       edit((before) => ({ ...before, clips: before.clips.map((one): Clip => (one.id === clip.id ? { ...one, focus } : one)) }), now.tag)
@@ -154,10 +154,14 @@ export function CanvasLayer({ safe }: { safe: boolean }) {
     setGuides({ x: null, y: null })
   }
 
-  const openText = (event: { clientX: number; clientY: number }) => {
+  const open = (event: { clientX: number; clientY: number }) => {
     const at = toVideo(event)
     const box = boxes.findLast((one) => one.kind === 'text' && insideBox(one, at.x, at.y))
-    if (!box) return
+    if (!box) {
+      const under = hitBox(boxes, at.x, at.y)
+      if (under) openComponent(under.id)
+      return
+    }
     select(box.id)
     setTyping({ id: box.id, tag: `typing:${++strokes.current}` })
   }
@@ -200,7 +204,7 @@ export function CanvasLayer({ safe }: { safe: boolean }) {
 
   return (
     <div ref={layer} role="application" tabIndex={0} aria-label={t('area')} onKeyDown={press}
-      onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onDoubleClick={openText}
+      onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onDoubleClick={open}
       className="absolute inset-0 touch-none rounded-lg [container-type:inline-size] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent">
       {safe && zone && (
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden rounded-lg text-center text-[10px] font-medium text-white">

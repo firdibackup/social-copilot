@@ -1,6 +1,6 @@
 'use client'
 
-import { AudioWaveform, Captions, FileText, GalleryVerticalEnd, Images, Mic, Music, SlidersHorizontal, Sparkles, SquareSplitHorizontal, Type, WandSparkles } from 'lucide-react'
+import { AudioWaveform, Captions, Component, FileText, GalleryVerticalEnd, Images, Mic, Music, SlidersHorizontal, Sparkles, SquareSplitHorizontal, Type, WandSparkles } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { cx, FOCUS, type IconType } from './controls'
 import { PANELS, useEditor, type PanelId } from './editor-context'
@@ -9,7 +9,7 @@ import { PANELS, useEditor, type PanelId } from './editor-context'
 const TABS = PANELS.filter((id) => id !== 'sfx' && id !== 'voice' && id !== 'cover')
 
 export const PANEL_ICONS: Record<PanelId, IconType> = {
-  script: FileText, media: Images, text: Type, captions: Captions, effects: WandSparkles, transitions: SquareSplitHorizontal, filters: SlidersHorizontal, voice: Mic, music: Music, sfx: AudioWaveform, cover: GalleryVerticalEnd,
+  script: FileText, media: Images, text: Type, components: Component, captions: Captions, effects: WandSparkles, transitions: SquareSplitHorizontal, filters: SlidersHorizontal, voice: Mic, music: Music, sfx: AudioWaveform, cover: GalleryVerticalEnd,
 }
 
 /** The tools along the top of the left panel, of which one is always open. */

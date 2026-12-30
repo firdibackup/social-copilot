@@ -3,7 +3,7 @@
 import { Replace, Upload } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useEffect, useState } from 'react'
-import type { Clip } from '@/lib/video/doc'
+import { assetIdOf, type Clip } from '@/lib/video/doc'
 import type { VideoMedia } from '@/lib/video/options'
 import { Chips, cx, SECONDARY } from './controls'
 import { useEditor } from './editor-context'
@@ -19,7 +19,7 @@ export function ReplacePicture({ clip }: { clip: Clip }) {
   const [place, setPlace] = useState<Place>('mine')
   const { load } = library
   useEffect(() => { if (open) load(place) }, [open, place, load])
-  const now = clip.media.kind === 'color' ? null : clip.media.assetId
+  const now = assetIdOf(clip.media) ?? null
   const files = library[place]?.filter((file) => file.kind !== 'audio' && file.status === 'ready' && file.id !== now)
   const put = (file: VideoMedia) => {
     actions.replace?.(file)
