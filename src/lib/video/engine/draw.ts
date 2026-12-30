@@ -614,8 +614,13 @@ function drawLayers(ctx: CanvasRenderingContext2D, doc: VideoDoc, atMs: number, 
   }
 
   const texts = layered(ctx, doc, sources)
-  for (const overlay of texts.overlays) if (isVisible(overlay, atMs)) drawOverlay(ctx, overlay, atMs, sources, W, H)
+  // A component made of words and shapes, such as a price tag, stays as bright as it was made over the ground of large subtitles.
+  const graphic = texts.overlays.findIndex(({ media }) => media.kind === 'group' && !media.clips.length)
+  const under = graphic < 0 ? texts.overlays.length : graphic
+  const layers = (from: number, to: number) => { for (const overlay of texts.overlays.slice(from, to)) if (isVisible(overlay, atMs)) drawOverlay(ctx, overlay, atMs, sources, W, H) }
+  layers(0, under)
   drawSuperGround(ctx, doc.captions, atMs, active && { index: doc.clips.indexOf(active.current.clip), sinceMs: atMs - active.current.startMs }, sources, W, H)
+  layers(under, texts.overlays.length)
   drawScrim(ctx, doc, texts, atMs, sources, W, H, paintPicture)
   for (const item of texts.under) if (isVisible(item, atMs)) drawText(ctx, item, atMs, sources, W, H)
   drawCaptions(ctx, doc.captions, atMs, sources, W, H)
