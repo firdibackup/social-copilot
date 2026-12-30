@@ -144,8 +144,8 @@ function ClipFields({ clip }: { clip: Clip }) {
             <Segmented label={t('inspector.fit')} value={clip.fit} options={(['cover', 'contain', 'blur'] as const).map((fit) => [fit, t(`kanvas.panel.fit.${fit}`)] as const)} onChange={(fit) => once({ fit })} />
             {clip.fit === 'cover' && <p className="text-xs leading-relaxed text-ink-muted">{t('kanvas.panel.focusHint')}</p>}
             <Dial label={t('kanvas.panel.zoom')} min={1} max={4} step={0.01} value={Math.max(1, Math.min(4, clip.zoom))} show={percent(clip.zoom)} reset={1} tag="zoom" onChange={(zoom, tag) => set({ zoom }, tag)} />
-            <button type="button" aria-pressed={clip.flipX} className={cx(SECONDARY, 'h-9 w-full', clip.flipX && 'border-accent text-accent-deep')} onClick={() => once({ flipX: !clip.flipX })}><FlipHorizontal2 size={16} aria-hidden="true" />{t('inspector.flip')}</button>
-            <button type="button" aria-pressed={clip.flipY} className={cx(SECONDARY, 'h-9 w-full', clip.flipY && 'border-accent text-accent-deep')} onClick={() => once({ flipY: clip.flipY ? undefined : true })}><FlipVertical2 size={16} aria-hidden="true" />{t('kanvas.upsideDown')}</button>
+            <button type="button" aria-pressed={clip.flipX} className={cx(SECONDARY, 'h-9 w-full', clip.flipX && 'border-accent text-accent-deep')} onClick={() => once({ flipX: !clip.flipX })}><FlipVertical2 size={16} aria-hidden="true" />{t('inspector.flip')}</button>
+            <button type="button" aria-pressed={clip.flipY} className={cx(SECONDARY, 'h-9 w-full', clip.flipY && 'border-accent text-accent-deep')} onClick={() => once({ flipY: clip.flipY ? undefined : true })}><FlipHorizontal2 size={16} aria-hidden="true" />{t('kanvas.upsideDown')}</button>
           </>
         )}
       </Section>

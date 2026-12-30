@@ -195,8 +195,8 @@ export function TimelineView() {
           <Divider />
           <IconButton icon={Bookmark} label={t('marker')} keys="M" disabled={locked || !doc.clips.length} onClick={commands.marker} />
           <IconButton icon={Copy} label={t('duplicate')} keys={`${mod}+D`} disabled={locked || !selection.some((id) => id !== CAPTIONS_ID)} onClick={commands.duplicate} />
-          <IconButton icon={FlipHorizontal2} label={t('mirror')} disabled={locked || !doc.clips.length} onClick={() => commands.flip('flipX')} />
-          <IconButton icon={FlipVertical2} label={t('upsideDown')} disabled={locked || !doc.clips.length} onClick={() => commands.flip('flipY')} />
+          <IconButton icon={FlipVertical2} label={t('mirror')} disabled={locked || !doc.clips.length} onClick={() => commands.flip('flipX')} />
+          <IconButton icon={FlipHorizontal2} label={t('upsideDown')} disabled={locked || !doc.clips.length} onClick={() => commands.flip('flipY')} />
           {selection.length > 1 && <span role="status" className="ml-1 rounded-full bg-accent-soft px-2 py-0.5 text-xs font-semibold whitespace-nowrap text-accent-deep">{t('selected', { count: selection.length })}</span>}
         </div>
         <div className="flex items-center gap-0.5">
