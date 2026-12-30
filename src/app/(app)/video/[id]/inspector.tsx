@@ -1,12 +1,13 @@
 'use client'
 
-import { FlipHorizontal2, FlipVertical2, Type } from 'lucide-react'
+import { FlipHorizontal2, FlipVertical2, Group, Type, Ungroup } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useId, useState, type ReactNode } from 'react'
 import { isCreditOf, newCredit } from '@/lib/video/defaults'
 import { BLENDS, VIDEO_MAX_MS, VIDEO_SIZES, type AudioItem, type Clip, type Overlay, type TextItem, type TextStyle, type VideoRatio } from '@/lib/video/doc'
 import { CAPTIONS_ID } from '@/lib/video/engine/boxes'
 import { MAX_SPEED, MIN_ITEM_MS, MIN_SPEED, moveItem, setSpeed, trim } from '@/lib/video/engine/edit'
+import { canGroup, hasGroup } from '@/lib/video/engine/groups'
 import { boxShown } from '@/lib/video/engine/soft'
 import { VOICES } from '@/lib/video/options'
 import { clipSpans, docDurationMs, pictureSpan } from '@/lib/video/timeline'
@@ -15,10 +16,13 @@ import { clock, cx, FIELD, percent, Seconds, SECONDARY, Segmented, Select, Switc
 import { useEditor } from './editor-context'
 import { EffectFields } from './inspector-effects'
 import { Anims, changeMoving, FreeMotion, Place } from './inspector-motion'
+import { BeatTools, CropFields, FilmTools, PauseTool } from './inspector-smart'
 import { Decor, Dial, endGesture, gestureTag, Ink, Letters, LookDials, Section } from './inspector-parts'
 import { CoverPanel } from './panel-cover'
 import { ReplacePicture } from './replace-picture'
+import { useModKey } from './shortcuts'
 import { sourceLength } from './source-length'
+import { useCommands } from './timeline-commands'
 import { overSubtitles, pinnedDoc } from './use-boxes'
 
 const RATIOS = Object.keys(VIDEO_SIZES) as VideoRatio[]
@@ -49,7 +53,7 @@ function Settings() {
   const { doc, files, selection, selectedId, locale } = useEditor()
   const t = useTranslations('video')
   const seconds = (ms: number) => t('kanvas.seconds', { value: (ms / 1000).toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) })
-  if (selection.length > 1) return <Panel title={t('kanvas.selected', { count: selection.length })} note={t('kanvas.panel.manyHint')} />
+  if (selection.length > 1) return <Panel title={t('kanvas.selected', { count: selection.length })} note={t('kanvas.panel.manyHint')}><Together /></Panel>
 
   const clip = doc.clips.find((item) => item.id === selectedId)
   if (clip) {
@@ -80,6 +84,21 @@ function Panel({ title, note, children }: { title: string; note: string; childre
   )
 }
 
+/** Holding the selected items together as one, or letting them go. */
+function Together() {
+  const { doc, selection, locked } = useEditor()
+  const { group, ungroup } = useCommands()
+  const t = useTranslations('video.kanvas')
+  const mod = useModKey()
+  return (
+    <div className="space-y-2 px-4 py-3">
+      <button type="button" disabled={locked || !canGroup(doc, selection)} onClick={group} className={cx(SECONDARY, 'h-9 w-full justify-between')}><span className="flex items-center gap-2"><Group size={16} aria-hidden="true" />{t('group')}</span><kbd className="font-sans text-xs text-ink-muted">{mod} G</kbd></button>
+      <button type="button" disabled={locked || !hasGroup(doc, selection)} onClick={ungroup} className={cx(SECONDARY, 'h-9 w-full justify-between')}><span className="flex items-center gap-2"><Ungroup size={16} aria-hidden="true" />{t('ungroup')}</span><kbd className="font-sans text-xs text-ink-muted">{mod} Shift G</kbd></button>
+      <p className="text-xs leading-relaxed text-ink-muted">{t('groupHint')}</p>
+    </div>
+  )
+}
+
 function ProjectFields() {
   const { doc, edit } = useEditor()
   const t = useTranslations('video')
@@ -103,6 +122,7 @@ function ProjectFields() {
         <p className="text-sm text-ink tabular-nums">{t('kanvas.panel.lengthOf', { now: clock(length, true), max: clock(VIDEO_MAX_MS) })}</p>
         <div aria-hidden="true" className="h-1.5 overflow-hidden rounded-full bg-zinc-200"><div className={cx('h-full rounded-full', length > VIDEO_MAX_MS * 0.95 ? 'bg-amber-500' : 'bg-accent')} style={{ width: `${Math.min(100, (length / VIDEO_MAX_MS) * 100)}%` }} /></div>
       </Section>
+      {doc.clips.length > 0 && <Section title={t('kanvas.smart.title')}><PauseTool /></Section>}
       <p className="px-4 py-4 text-[13px] leading-relaxed text-ink-muted">{t('kanvas.panel.projectTip')}</p>
     </>
   )
@@ -162,6 +182,8 @@ function ClipFields({ clip }: { clip: Clip }) {
           <Dial label={t('kanvas.panel.originalSound')} min={0} max={2} step={0.05} value={media.volume} show={media.volume ? percent(media.volume) : t('kanvas.panel.muted')} reset={1} tag="volume" onChange={(volume, tag) => set({ media: { ...media, volume } }, tag)} />
         </Section>
       )}
+      <FilmTools clip={clip} />
+      {media.kind !== 'color' && <CropFields item={clip} change={(crop, tag) => set({ crop }, tag)} />}
       {media.kind !== 'color' && (
         <>
           <Section title={t('kanvas.panel.motion')}>
@@ -247,6 +269,7 @@ function OverlayFields({ item }: { item: Overlay }) {
         <Dial label={t('inspector.width')} min={0.05} max={1} step={0.01} value={item.width} show={percent(item.width)} tag="width" onChange={(width, tag) => set({ width }, tag)} />
         <Dial label={t('inspector.height')} min={0.05} max={1} step={0.01} value={item.height} show={percent(item.height)} tag="height" onChange={(height, tag) => set({ height }, tag)} />
       </Place>
+      {media.kind !== 'color' && <CropFields item={item} change={(crop, tag) => set({ crop }, tag)} />}
       <Anims item={item} />
       <FreeMotion item={item} />
       {media.kind !== 'color' && (
@@ -311,6 +334,8 @@ function AudioFields({ item }: { item: AudioItem }) {
             onChange={(effect) => { endGesture(); set({ effect: effect === 'none' ? undefined : effect }, gestureTag('effect')) }} />
         </Section>
       )}
+      {item.role === 'music' && <BeatTools item={item} />}
+      {item.role === 'voice' && <Section title={t('kanvas.smart.title')} open={false}><PauseTool /></Section>}
       <Section title={t('kanvas.panel.edges')} open={item.role === 'music'}>
         {fade('fadeInMs', t('kanvas.panel.fadeIn'))}
         {fade('fadeOutMs', t('kanvas.panel.fadeOut'))}

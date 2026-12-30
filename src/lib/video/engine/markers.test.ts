@@ -12,6 +12,6 @@ it('puts a marker, sticks to it, and takes it away again', () => {
 })
 
 it('stops at the most a video can hold', () => {
-  const full = doc({ clips: [clip('a')], markers: Array.from({ length: 60 }, (_, i) => i * 100) })
-  expect(toggleMarker(full, 9000)).toEqual({ doc: full, added: null })
+  const full = doc({ clips: [clip('a')], markers: Array.from({ length: 240 }, (_, i) => i * 100) })
+  expect(toggleMarker(full, 30_000)).toEqual({ doc: full, added: null })
 })

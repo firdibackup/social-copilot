@@ -3,6 +3,7 @@
 import { ArrowLeftToLine, ArrowRightToLine, Bookmark, Captions, Copy, Film as FilmIcon, FlipHorizontal2, FlipVertical2, Keyboard, Layers, Magnet, Mic, Music, Plus, Redo2, Scissors, Trash2, Type, Undo2, ZoomIn, ZoomOut } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useEffect, useLayoutEffect, useRef, useState, type DragEvent, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type Ref } from 'react'
+import { canGroup, hasGroup } from '@/lib/video/engine/groups'
 import { VIDEO_MAX_MS, type AudioItem } from '@/lib/video/doc'
 import { clampZoom, fitZoom, frameAtOrAfter, itemSpan, joints, nearestJoint, rulerStep, stackRows, ZOOM, zoomAt, type Joint } from '@/lib/video/engine/arrange'
 import { CAPTIONS_ID } from '@/lib/video/engine/boxes'
@@ -125,7 +126,7 @@ export function TimelineView() {
   useShortcuts({
     s: commands.split, 'mod+b': commands.split, 'mod+shift+b': commands.splitAll, m: commands.marker, 'shift+Delete': commands.remove, q: () => commands.trim('before'), w: () => commands.trim('after'), 'mod+d': commands.duplicate,
     Delete: commands.remove, Backspace: commands.remove, 'alt+ArrowLeft': () => commands.nudge(-1), 'alt+ArrowRight': () => commands.nudge(1),
-    'mod+a': commands.selectAll, Escape: () => select(null), t: commands.newText, n: () => setSnap((on) => !on),
+    'mod+a': commands.selectAll, 'mod+g': commands.group, 'mod+shift+g': commands.ungroup, Escape: () => select(null), t: commands.newText, n: () => setSnap((on) => !on),
     'mod+=': () => zoomTo(pps * 1.4), 'mod+-': () => zoomTo(pps / 1.4), 'shift+1': fit, '?': () => setHelp(true),
   }, finishAt === null && !menu && !help && !recording)
 
@@ -285,6 +286,8 @@ export function TimelineView() {
             { label: t('trimBefore'), keys: 'Q', disabled: locked || !cuts(playhead.get()), run: () => commands.trim('before') },
             { label: t('trimAfter'), keys: 'W', disabled: locked || !cuts(playhead.get()), run: () => commands.trim('after') },
             { label: t('duplicate'), keys: `${mod} D`, disabled: locked, run: commands.duplicate },
+            ...(canGroup(doc, selection) ? [{ label: t('group'), keys: `${mod} G`, disabled: locked, run: commands.group }] : []),
+            ...(hasGroup(doc, [menu.id]) ? [{ label: t('ungroup'), keys: `${mod} Shift G`, disabled: locked, run: commands.ungroup }] : []),
             ...(doc.clips.some((clip) => clip.id === menu.id) ? [
               { label: t('mirror'), keys: '', disabled: locked, run: () => commands.flip('flipX') },
               { label: t('upsideDown'), keys: '', disabled: locked, run: () => commands.flip('flipY') },

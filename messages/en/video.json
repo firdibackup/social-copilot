@@ -810,7 +810,9 @@
       "splitAll": "Split every track",
       "marker": "Set or remove a marker",
       "import": "Import media",
-      "export": "Export"
+      "export": "Export",
+      "group": "Group",
+      "ungroup": "Ungroup"
     },
     "panel": {
       "manyHint": "Drag in the timeline to move them all. Split, duplicate and delete are above the timeline.",
@@ -1074,6 +1076,67 @@
         "hard-light": "Hard light",
         "difference": "Difference"
       }
+    },
+    "group": "Group",
+    "ungroup": "Ungroup",
+    "groupHint": "Grouped parts are selected, moved and deleted together. Ungroup them first to change just one.",
+    "grouped": "Now one group.",
+    "ungrouped": "Group released.",
+    "groupNeeds": "Select two or more parts first. Hold Shift while you click.",
+    "crop": {
+      "title": "Crop",
+      "reset": "Reset",
+      "left": "Left",
+      "right": "Right",
+      "top": "Top",
+      "bottom": "Bottom"
+    },
+    "words": {
+      "title": "Edit by text",
+      "hint": "Click the first word, then the last one, and delete. The picture, voice and subtitles of that part go with it.",
+      "remove": "{count, plural, =0 {Choose words first} one {Delete # word} other {Delete # words}}",
+      "gone": "{count, plural, one {# word} other {# words}} removed from the video."
+    },
+    "smart": {
+      "title": "Smart cuts",
+      "failed": "The file could not be read yet. Try again in a moment.",
+      "listening": "Listening…",
+      "searching": "Looking for scenes…",
+      "removePauses": "Remove silent pauses",
+      "pausesHint": "Cuts silence longer than half a second out of the whole video. Picture, voice and text stay in step.",
+      "nothingSaid": "There is no sound to check in this video yet.",
+      "noPauses": "There are no long pauses to cut.",
+      "pausesGone": "{count, plural, one {# pause} other {# pauses}} removed, the video is {seconds} seconds shorter.",
+      "freeze": "Freeze frame here",
+      "freezing": "Taking the picture…",
+      "freezeName": "Freeze frame",
+      "frozen": "The freeze frame is at the playhead.",
+      "playheadOutside": "Move the playhead onto this clip first.",
+      "clipGone": "The clip is no longer there. The picture is in Media.",
+      "full": "The video is at its longest.",
+      "scenes": "Split by scene",
+      "noScenes": "There is no scene change in this clip.",
+      "scenesCut": "The clip is now {count} scenes.",
+      "curve": "Speed curve",
+      "curveHint": "The clip becomes a group of short pieces. Use Undo to go back.",
+      "curveShort": "This clip is too short for a speed curve.",
+      "curveDone": "Speed curve applied.",
+      "curves": {
+        "montage": "Montage",
+        "hero": "Hero",
+        "bullet": "Bullet",
+        "jumpCut": "Jump cut",
+        "flashIn": "Flash in",
+        "flashOut": "Flash out"
+      },
+      "beats": "Music beats",
+      "markBeats": "Mark the beats",
+      "alignBeats": "Fit the cuts to the beats",
+      "clearMarkers": "Remove all markers",
+      "beatsHint": "Clips snap to the markers when you drag them. Fitting the cuts changes the length of clips a little.",
+      "noBeats": "The beat of this music is not clear enough.",
+      "beatsMarked": "{count, plural, one {# beat} other {# beats}} marked.",
+      "beatsAligned": "The cuts now follow the beat."
     }
   },
   "musicPanel": {

@@ -810,7 +810,9 @@
       "splitAll": "Potong semua jalur",
       "marker": "Pasang atau lepas penanda",
       "import": "Impor media",
-      "export": "Ekspor"
+      "export": "Ekspor",
+      "group": "Kelompokkan",
+      "ungroup": "Lepas kelompok"
     },
     "panel": {
       "manyHint": "Geser di timeline untuk memindahkan semuanya. Potong, gandakan, dan hapus ada di atas timeline.",
@@ -1074,6 +1076,67 @@
         "hard-light": "Cahaya keras",
         "difference": "Selisih"
       }
+    },
+    "group": "Kelompokkan",
+    "ungroup": "Lepas kelompok",
+    "groupHint": "Yang dikelompokkan dipilih, digeser, dan dihapus bersama. Lepas dulu kelompoknya untuk mengubah satu bagian saja.",
+    "grouped": "Sudah jadi satu kelompok.",
+    "ungrouped": "Kelompok dilepas.",
+    "groupNeeds": "Pilih dua bagian atau lebih dulu. Tahan Shift sambil klik.",
+    "crop": {
+      "title": "Potong pinggir",
+      "reset": "Kembalikan",
+      "left": "Kiri",
+      "right": "Kanan",
+      "top": "Atas",
+      "bottom": "Bawah"
+    },
+    "words": {
+      "title": "Edit lewat teks",
+      "hint": "Klik kata pertama lalu kata terakhir, kemudian hapus. Gambar, suara, dan subtitle di bagian itu ikut terpotong.",
+      "remove": "{count, plural, =0 {Pilih kata dulu} other {Hapus # kata}}",
+      "gone": "{count} kata dihapus dari video."
+    },
+    "smart": {
+      "title": "Potong cerdas",
+      "failed": "Berkasnya belum bisa dibaca. Coba sebentar lagi.",
+      "listening": "Mendengarkan…",
+      "searching": "Mencari adegan…",
+      "removePauses": "Hapus jeda hening",
+      "pausesHint": "Memotong hening lebih dari setengah detik di seluruh video. Gambar, suara, dan teks tetap pas.",
+      "nothingSaid": "Belum ada suara yang bisa diperiksa di video ini.",
+      "noPauses": "Tidak ada jeda panjang yang perlu dipotong.",
+      "pausesGone": "{count} jeda dihapus, video lebih pendek {seconds} detik.",
+      "freeze": "Gambar diam di sini",
+      "freezing": "Mengambil gambar…",
+      "freezeName": "Gambar diam",
+      "frozen": "Gambar diam masuk di posisi putar.",
+      "playheadOutside": "Geser garis putar ke klip ini dulu.",
+      "clipGone": "Klipnya sudah tidak ada. Gambarnya tersimpan di Media.",
+      "full": "Video sudah di panjang maksimal.",
+      "scenes": "Potong per adegan",
+      "noScenes": "Tidak ada pergantian adegan di klip ini.",
+      "scenesCut": "Klip terpotong jadi {count} adegan.",
+      "curve": "Kurva kecepatan",
+      "curveHint": "Klip jadi beberapa potong satu kelompok. Untuk membatalkan, pakai Urungkan.",
+      "curveShort": "Klip ini terlalu pendek untuk kurva kecepatan.",
+      "curveDone": "Kurva kecepatan dipasang.",
+      "curves": {
+        "montage": "Montase",
+        "hero": "Pahlawan",
+        "bullet": "Peluru",
+        "jumpCut": "Lompat",
+        "flashIn": "Kilat masuk",
+        "flashOut": "Kilat keluar"
+      },
+      "beats": "Ketukan musik",
+      "markBeats": "Tandai ketukan",
+      "alignBeats": "Paskan potongan ke ketukan",
+      "clearMarkers": "Hapus semua penanda",
+      "beatsHint": "Penanda jadi tempat menempel saat klip digeser. Memaskan potongan mengubah panjang klip sedikit.",
+      "noBeats": "Ketukannya tidak terdengar jelas di musik ini.",
+      "beatsMarked": "{count} ketukan ditandai.",
+      "beatsAligned": "Potongan klip sudah mengikuti ketukan."
     }
   },
   "musicPanel": {

@@ -38,7 +38,7 @@ export async function stillOfImage(url: string): Promise<Still> {
   return still(image, image.width, image.height).finally(() => image.close())
 }
 
-const heard = (film: HTMLVideoElement, event: 'loadeddata' | 'seeked') => new Promise<void>((done, stop) => {
+export const heard = (film: HTMLVideoElement, event: 'loadeddata' | 'seeked') => new Promise<void>((done, stop) => {
   const end = new AbortController()
   const over = (then: () => void) => () => { end.abort(); then() }
   const timer = setTimeout(over(() => stop(new Error('film_unavailable'))), 20_000)
@@ -62,4 +62,14 @@ export async function stillOfFilm(film: HTMLVideoElement, atMs: number): Promise
   film.currentTime = Math.min(atMs / 1000, Math.max(0, film.duration - 0.05))
   await there
   return still(film, film.videoWidth, film.videoHeight)
+}
+
+/** The picture a film shows at `atMs`, as a file of its own. */
+export async function photoOfFilm(film: HTMLVideoElement, atMs: number): Promise<Blob> {
+  const there = heard(film, 'seeked')
+  film.currentTime = Math.min(atMs / 1000, Math.max(0, film.duration - 0.05))
+  await there
+  const canvas = Object.assign(document.createElement('canvas'), { width: film.videoWidth, height: film.videoHeight })
+  canvas.getContext('2d')?.drawImage(film, 0, 0)
+  return jpegOf(canvas)
 }

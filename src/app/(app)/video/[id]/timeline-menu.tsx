@@ -61,7 +61,7 @@ export function ContextMenu({ x, y, label, entries, close }: { x: number; y: num
 
 const SHORTCUTS = [
   ['space', 'Space'], ['frame', '← →'], ['second', 'Shift ← →'], ['ends', 'Home / End'], ['split', 'S / mod B'], ['splitAll', 'mod Shift B'], ['marker', 'M'], ['import', 'mod I'], ['export', 'mod E'], ['trim', 'Q / W'], ['nudge', 'Alt ← →'],
-  ['duplicate', 'mod D'], ['remove', 'Delete / Backspace'], ['undo', 'mod Z / mod Y'], ['all', 'mod A'], ['none', 'Esc'], ['text', 'T'], ['snap', 'N'],
+  ['duplicate', 'mod D'], ['remove', 'Delete / Backspace'], ['undo', 'mod Z / mod Y'], ['all', 'mod A'], ['group', 'mod G'], ['ungroup', 'mod Shift G'], ['none', 'Esc'], ['text', 'T'], ['snap', 'N'],
   ['zoom', 'mod + / mod −'], ['fit', 'Shift 1'], ['fullscreen', 'F'], ['move', '← ↑ → ↓'], ['help', '?'],
 ] as const
 

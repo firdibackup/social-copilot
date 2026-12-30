@@ -28,7 +28,7 @@ export const CAPTION_PRESETS: readonly Captions['preset'][] = ['karaoke', 'box',
 
 const ZERO_UP: readonly string[] = ['hdr', 'sharpen', 'denoise', 'grain', 'fade']
 
-export const DOC_LIMITS = { clips: 160, overlays: 60, texts: 80, audio: 160, words: 1200, keyframes: 40, text: 500, markers: 60 } as const
+export const DOC_LIMITS = { clips: 160, overlays: 60, texts: 80, audio: 160, words: 1200, keyframes: 40, text: 500, markers: 240 } as const
 /** Far past what a video may last, so a document that runs over is seen (`docEndMs`) and refused, not cut to fit in silence. */
 const LENGTH_MAX_MS = 10 * VIDEO_MAX_MS
 /** Three frames: anything shorter can't be seen or grabbed. */

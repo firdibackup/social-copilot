@@ -6,6 +6,7 @@ import { newId } from '@/lib/video/defaults'
 import { CAPTIONS_ID } from '@/lib/video/engine/boxes'
 import { keepFocus } from './next-focus'
 import { duplicateMany, frameAtOrAfter, nudge, removeMany, splitAt, trimAt } from '@/lib/video/engine/arrange'
+import { group, ungroup } from '@/lib/video/engine/groups'
 import { toggleMarker } from '@/lib/video/engine/markers'
 import { clipSpans } from '@/lib/video/engine/time'
 import { TEXT_PRESETS } from '@/lib/video/presets'
@@ -88,6 +89,19 @@ export function useCommands() {
       const now = latest()
       const next = nudge(now, selection, direction)
       if (next !== now) edit(() => next)
+    },
+    group: () => {
+      if (locked) return
+      const made = group(latest(), selection, newId())
+      if (!made) return say(t('groupNeeds'))
+      edit(() => made)
+      say(t('grouped'))
+    },
+    ungroup: () => {
+      const made = locked ? null : ungroup(latest(), selection)
+      if (!made) return
+      edit(() => made)
+      say(t('ungrouped'))
     },
     selectAll: () => {
       const now = latest()

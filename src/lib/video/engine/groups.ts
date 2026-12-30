@@ -21,10 +21,15 @@ export function withGroups(doc: Tracks, ids: readonly string[]): string[] {
   return [...items.filter((item) => item.group && groups.has(item.group) && !ids.includes(item.id)).map((item) => item.id), ...ids]
 }
 
+export const canGroup = (doc: Tracks, ids: readonly string[]): boolean => {
+  const chosen = itemsOf(doc).filter((item) => ids.includes(item.id))
+  return chosen.length > 1 && !(chosen[0].group && chosen.every((item) => item.group === chosen[0].group))
+}
+export const hasGroup = (doc: Tracks, ids: readonly string[]): boolean => itemsOf(doc).some((item) => item.group && ids.includes(item.id))
+
 /** Makes one group of `ids`; null when there are not two things to hold together. */
 export function group(doc: VideoDoc, ids: readonly string[], name: string): VideoDoc | null {
-  const chosen = itemsOf(doc).filter((item) => ids.includes(item.id))
-  if (chosen.length < 2 || (chosen[0].group && chosen.every((item) => item.group === chosen[0].group))) return null
+  if (!canGroup(doc, ids)) return null
   return regroup(doc, (item) => (ids.includes(item.id) ? name : item.group))
 }
 
