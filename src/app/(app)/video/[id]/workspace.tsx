@@ -14,7 +14,7 @@ import { CoverOwnerContext, InstagramContext, MayPublishContext, type CoverOwner
 
 const ended = (job: VideoJob) => job.status === 'failed' || job.status === 'cancelled'
 /** These reasons already say that the credits came back. */
-const SAYS_REFUNDED: readonly VideoErrorCode[] = ['script', 'no_pictures', 'pictures_busy', ...FINAL_ERRORS]
+const SAYS_REFUNDED: readonly VideoErrorCode[] = ['script', 'no_pictures', 'pictures_busy', 'tiktok_unreadable', ...FINAL_ERRORS]
 
 /** The video is damaged, or its link outlived it. */
 export function UnusableProject({ code }: { code: 'project_broken' | 'project_missing' }) {

@@ -1,15 +1,16 @@
 import 'server-only'
-import { readFile } from 'node:fs/promises'
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { quote, readJson } from '../ai'
+import { AiOutputError, quote, readJson, snippetOf } from '../ai'
 import type { BoostStory } from '../boost-script'
 import { contactSheet } from '../boost-visual'
 import { writerCompletion } from '../content-ai'
 import { describeError } from '../errors'
 import { dateFormat } from '../format'
-import { RouterApiError, type ChatMessage } from '../nine-router'
+import type { ChatMessage } from '../nine-router'
 import { clip } from '../script-options'
-import type { TikTokTrend } from '../tiktok-trend-options'
+import type { Material, ReadTrend, TikTokTrend } from '../tiktok-trend-options'
 import { transcribe } from './engine/node/transcribe'
 import { VideoError } from './error'
 import { poster, probe, silentCopy } from './ffmpeg'
@@ -60,11 +61,13 @@ export function buildReaderMessages(trend: Pick<TikTokTrend, 'caption'>, words: 
   return [{ role: 'system', content: READER }, { role: 'user', content: sheet ? [{ type: 'text', text }, { type: 'image_url', image_url: { url: sheet } }] : text }]
 }
 
-/** The material and what to look its subject up under; `text` is '' when the film gives too little of it. */
-export function readMaterial(answer: string): { text: string; subject: string } {
+/** What the film tells and what to look its subject up under; null when it gives too little. An answer that can't be read is an error: it says nothing about the film. */
+export function readMaterial(answer: string): Material | null {
   const { layak, bahan, cari } = readJson(answer) ?? {}
-  const text = typeof bahan === 'string' ? bahan.replace(/[ \t]+/g, ' ').trim() : ''
-  return { text: layak === true && text.length >= MATERIAL_MIN ? clip(text, MATERIAL_MAX) : '', subject: typeof cari === 'string' ? cari.replace(/\s+/g, ' ').trim().slice(0, 80) : '' }
+  if (typeof layak !== 'boolean') throw new AiOutputError(snippetOf(answer))
+  const material = typeof bahan === 'string' ? bahan.replace(/[ \t]+/g, ' ').trim() : ''
+  if (!layak || material.length < MATERIAL_MIN) return null
+  return { material: clip(material, MATERIAL_MAX), subject: typeof cari === 'string' ? cari.replace(/\s+/g, ' ').trim().slice(0, 80) : '' }
 }
 
 export function storyOf(trend: TikTokTrend, material: string, told: TikTokAngle, locale: 'id' | 'en', background: Background | null = null): BoostStory {
@@ -100,18 +103,27 @@ function withOwnFilm(tiktok: TikTok, own: ReelHit, path: string, pieces: readonl
   }
 }
 
-/** Fetches the film once and reads it. Fails before any credit is held when it can't be had or says too little. */
-export async function readTikTok(
-  trend: TikTokTrend, told: TikTokAngle, tiktok: TikTok, { dir, signal }: { dir: string; signal: AbortSignal }, locale: 'id' | 'en',
-): Promise<{ story: BoostStory; tiktok: TikTok }> {
-  const film = join(dir, 'tiktok-asal.mp4')
-  const own: ReelHit = {
-    key: `tiktok:${trend.url.split('/').pop()}`, provider: 'tiktok', kind: 'video', title: trend.caption || trend.title, thumbUrl: trend.thumbUrl ?? '', fileUrl: trend.url,
-    pageUrl: trend.url, author: `@${trend.maker}`, license: 'TikTok', width: 0, height: 0, durationMs: 0,
-  }
+const filmOf = (trend: TikTokTrend): ReelHit => ({
+  key: `tiktok:${trend.url.split('/').pop()}`, provider: 'tiktok', kind: 'video', title: trend.caption || trend.title, thumbUrl: trend.thumbUrl ?? '', fileUrl: trend.url,
+  pageUrl: trend.url, author: `@${trend.maker}`, license: 'TikTok', width: 0, height: 0, durationMs: 0,
+})
+
+async function stillOf(film: string, dir: string, atMs: number, signal: AbortSignal): Promise<Buffer> {
+  const still = join(dir, 'tiktok-asal.jpg')
+  await poster(film, still, Math.round(atMs), signal)
+  return readFile(still)
+}
+
+/**
+ * What a film gives to tell, asked once by the worker before the film is offered; null when that is too little or not
+ * fit for it. Any error means that it couldn't be read now, which says nothing about the film.
+ */
+export async function readFilm(trend: TikTokTrend, tiktok: TikTok, signal: AbortSignal): Promise<Material | null> {
+  const dir = await mkdtemp(join(tmpdir(), 'tren-tiktok-'))
   try {
-    await tiktok.save(own, film)
-    const { words, frames, pieces } = await heavy(signal, async () => {
+    const film = join(dir, 'tiktok-asal.mp4')
+    await tiktok.save(filmOf(trend), film)
+    const { words, frames } = await heavy(signal, async () => {
       const { durationMs, hasAudio } = await probe(film, signal)
       // A film without speech still has its caption and its pictures.
       const heard = hasAudio ? await transcribe(film, { language: 'id', signal }).catch((error: unknown) => {
@@ -119,26 +131,35 @@ export async function readTikTok(
         console.error('[video] suara TikTok tidak tertulis, lanjut dari keterangan dan gambarnya:', describeError(error))
         return { words: [] }
       }) : { words: [] }
-      const still = join(dir, 'tiktok-asal.jpg')
-      const picture = async (atMs: number) => {
-        await poster(film, still, Math.round(atMs), signal)
-        return readFile(still)
-      }
       const pictures: Buffer[] = []
-      for (let at = 0; at < FRAMES; at++) pictures.push(await picture(durationMs * (at + 0.5) / FRAMES))
-      const parts: { startMs: number; cover: Buffer }[] = []
-      for (const startMs of pieceStarts(durationMs)) parts.push({ startMs, cover: await picture(startMs + Math.min(PIECE_STILL_MS, 0.6 * durationMs)) })
-      return { words: heard.words.map(({ text }) => text).join(' ').slice(0, TRANSCRIPT_MAX), frames: pictures, pieces: parts }
+      for (let at = 0; at < FRAMES; at++) pictures.push(await stillOf(film, dir, durationMs * (at + 0.5) / FRAMES, signal))
+      return { words: heard.words.map(({ text }) => text).join(' ').slice(0, TRANSCRIPT_MAX), frames: pictures }
     })
-    const material = readMaterial(await writerCompletion(buildReaderMessages(trend, words, await contactSheet(frames)), signal, undefined, 'low'))
-    if (!material.text) throw new VideoError('tiktok_unreadable')
-    const background = await backgroundOn(material.subject, `${trend.title} ${material.text}`)
-    return { story: storyOf(trend, material.text, told, locale, background), tiktok: withOwnFilm(tiktok, own, film, pieces, signal) }
+    return readMaterial(await writerCompletion(buildReaderMessages(trend, words, await contactSheet(frames)), signal, undefined, 'low'))
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+}
+
+/** Fetches the film for one reel, which is told from what `readFilm` made of it. Fails before any credit is held when it can't be had. */
+export async function readTikTok(
+  trend: ReadTrend, told: TikTokAngle, tiktok: TikTok, { dir, signal }: { dir: string; signal: AbortSignal }, locale: 'id' | 'en',
+): Promise<{ story: BoostStory; tiktok: TikTok }> {
+  const film = join(dir, 'tiktok-asal.mp4')
+  const own = filmOf(trend)
+  try {
+    await tiktok.save(own, film)
+    const pieces = await heavy(signal, async () => {
+      const { durationMs } = await probe(film, signal)
+      const parts: { startMs: number; cover: Buffer }[] = []
+      for (const startMs of pieceStarts(durationMs)) parts.push({ startMs, cover: await stillOf(film, dir, startMs + Math.min(PIECE_STILL_MS, 0.6 * durationMs), signal) })
+      return parts
+    })
+    const background = await backgroundOn(trend.subject, `${trend.title} ${trend.material}`)
+    return { story: storyOf(trend, trend.material, told, locale, background), tiktok: withOwnFilm(tiktok, own, film, pieces, signal) }
   } catch (error) {
     signal.throwIfAborted()
-    // The film is fine then: the owner may try the same one again.
-    if (error instanceof RouterApiError) throw error
-    console.error('[video] video TikTok tidak bisa dijadikan bahan:', describeError(error))
+    console.error('[video] video TikTok tidak bisa diambil:', describeError(error))
     throw new VideoError('tiktok_unreadable')
   }
 }
