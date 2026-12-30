@@ -8,13 +8,20 @@ import { VIDEO_FPS, VIDEO_SIZES, type Media, type VideoDoc } from '../../doc'
 import { clamp } from '../anim'
 import { audioSegments, gainAt, gainCurve, MONO_LEVEL, speechSpans, type AudioSegment, type Span } from '../audio'
 import { drawFrame, prepareShades } from '../draw'
-import { integratedLoudness, loudnessGain, mixDecoded, peakCurve } from '../loudness'
+import { integratedLoudness, loudnessGain, mixDecoded, peakCurve, SAMPLE_RATE, segmentSource } from '../loudness'
 import { STILL_SIDE, stillNeeds } from '../measure'
 import { CLIP_MS } from '../scrim'
 import { scratchPool, type DrawSources } from '../sources'
 import { clipMedia, clipSpans, isVisible, projectDurationMs, sourceTimeMs, videoNeeds } from '../time'
+import { changeVoice } from '../voice-fx'
 import { loadDocFontsInBrowser } from './fonts'
 import { warmShaders } from './warm'
+
+/** A segment with a voice changer plays a sound of its own, kept in `decoded` under this name. */
+const played = (segment: AudioSegment): AudioSegment => segment.effect
+  ? { ...segment, assetId: [segment.assetId, segment.effect, segment.trimStartMs, segment.durationMs].join('|'), trimStartMs: 0 }
+  : segment
+const channelsOf = (buffer: AudioBuffer) => Array.from({ length: buffer.numberOfChannels }, (_, i) => buffer.getChannelData(i))
 
 export interface PlayerAsset {
   /** For videos the small proxy. Must allow cross-origin reads, or the canvas can't be exported. */
@@ -245,12 +252,14 @@ export class VideoPlayer {
     this.levelTimer = setTimeout(async () => {
       // The sound is fetched after what is on screen, which is what is being waited for.
       await this.onScreen()
-      const ids = [...new Set(this.segments.map((segment) => segment.assetId))]
-      const buffers = new Map(await Promise.all(ids.map(async (id) => [id, await this.buffer(id)] as const)))
+      const { segments } = this
+      await Promise.all(segments.map((segment) => this.sound(segment)))
       if (this.dead || key !== this.levelKey) return
-      const mix = mixDecoded(this.segments, this.speech, (id) => {
-        const buffer = buffers.get(id)
-        return buffer ? Array.from({ length: buffer.numberOfChannels }, (_, i) => buffer.getChannelData(i)) : null
+      const now = segments.map(played)
+      for (const id of this.decoded.keys()) if (id.includes('|') && !now.some((segment) => segment.assetId === id)) this.decoded.delete(id)
+      const mix = mixDecoded(now, this.speech, (id) => {
+        const buffer = this.decoded.get(id)
+        return buffer ? channelsOf(buffer) : null
       }, this.durationMs)
       this.level = loudnessGain(integratedLoudness(mix))
       if (this.master) this.master.gain.value = this.level
@@ -481,6 +490,19 @@ export class VideoPlayer {
     return pending.then((buffer) => { this.decoded.set(assetId, buffer); return buffer })
   }
 
+  /** What a segment plays, read and with its voice changed. */
+  private async sound(segment: AudioSegment): Promise<void> {
+    const buffer = await this.buffer(segment.assetId)
+    const { assetId } = played(segment)
+    if (!segment.effect || !buffer || this.decoded.has(assetId) || this.dead) return
+    // Takes about 25 ms for every second of sound, on the page's own thread: fine for sentences.
+    const samples = changeVoice(segmentSource(channelsOf(buffer), segment), segment.effect)
+    if (!samples.length) return
+    const changed = new AudioBuffer({ length: samples.length / 2, numberOfChannels: 2, sampleRate: SAMPLE_RATE })
+    for (const channel of [0, 1]) changed.copyToChannel(samples.filter((_, i) => i % 2 === channel), channel)
+    this.decoded.set(assetId, changed)
+  }
+
   private slot(id: string, assetId: string): VideoSlot | null {
     const existing = this.videos.get(id)
     if (existing) return existing
@@ -575,7 +597,7 @@ export class VideoPlayer {
     this.draw(fromMs)
     void this.fill()
     // All the sound, so none of it is left out, and the pictures of the first stretch. `tick` holds for the rest.
-    const sounds = this.segments.filter((segment) => segment.role !== 'clip').map((segment) => this.buffer(segment.assetId))
+    const sounds = this.segments.filter((segment) => segment.role !== 'clip').map((segment) => this.sound(segment))
     const first = this.needs.filter((need) => need.to >= fromMs && need.from <= fromMs + START_AHEAD_MS).map((need) => this.load(need))
     await Promise.all([...first, ...sounds])
     if (turn !== this.turn || !this.wanted || this.dead || !this.audio) return
@@ -593,7 +615,7 @@ export class VideoPlayer {
   private schedule(fromMs: number): void {
     const audio = this.audio!
     const when = (ms: number) => this.startedAt + Math.max(0, ms - this.startedMs) / 1000
-    for (const segment of this.segments) {
+    for (const segment of this.segments.map(played)) {
       if (segment.role === 'clip') continue
       const buffer = this.decoded.get(segment.assetId)
       const end = segment.startMs + segment.durationMs

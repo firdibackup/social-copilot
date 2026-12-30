@@ -6,6 +6,7 @@ import type { RenderFile } from '../../render'
 import { addSegment, audioSegments, speechSpans, type AudioSegment } from '../audio'
 import { SAMPLE_RATE, TARGET_LUFS, TARGET_PEAK } from '../loudness'
 import { projectDurationMs } from '../time'
+import { changeVoice } from '../voice-fx'
 import { ffmpeg, input, output, type RunOptions } from './media'
 
 export { SAMPLE_RATE, TARGET_LUFS, TARGET_PEAK }
@@ -74,7 +75,7 @@ export async function mixSamples(doc: VideoDoc, files: Readonly<Record<string, R
     // A file that is gone, or a video without a sound track, is simply quiet.
     if (!file || !file.hasAudio) continue
     const source = await decode(file.path, segment, options)
-    if (addSegment(samples, source, segment, speech, SAMPLE_RATE)) sounding = true
+    if (addSegment(samples, segment.effect ? changeVoice(source, segment.effect) : source, segment, speech, SAMPLE_RATE)) sounding = true
   }
   return { samples, sounding }
 }

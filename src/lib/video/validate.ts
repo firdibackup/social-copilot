@@ -5,7 +5,7 @@ import { RECIPES } from './engine/grade-recipes'
 import {
   ADJUSTS, BLENDS, MASK_SHAPES, MAX_FX, SUPER_STYLES, VIDEO_DOC_VERSION, VIDEO_MAX_MS, VIDEO_SIZES,
   type Anim, type AudioItem, type Captions, type Clip, type Crop, type Ease, type Effects, type Keyframe, type Look, type Media, type Motion, type Overlay,
-  type TextItem, type TextStyle, type Transform, type Transition, type VideoDoc, type VideoRatio,
+  type TextItem, type TextStyle, type Transform, type Transition, type VideoDoc, type VideoRatio, type VoiceEffect,
 } from './doc'
 
 /*
@@ -21,6 +21,7 @@ export const TRANSITIONS: readonly Transition[] = [
 export const MOTIONS: readonly Motion[] = ['none', 'zoomIn', 'zoomOut', 'panLeft', 'panRight', 'panUp', 'panDown']
 export const FILTERS: readonly Look['filter'][] = ['none', 'bw', 'warm', 'cool', 'vivid', 'vintage', 'cinema']
 export const GRADES: readonly string[] = RECIPES.map((recipe) => recipe.id)
+export const VOICE_EFFECTS: readonly VoiceEffect[] = ['deep', 'high', 'monster', 'chipmunk', 'elf', 'trickster', 'robot', 'electronic', 'synth', 'tremble', 'echo', 'hall', 'phone', 'megaphone', 'radio', 'lofi', 'underwater']
 export const ANIMS: readonly Anim[] = ['none', 'fade', 'pop', 'slideUp', 'slideDown', 'slideLeft', 'slideRight', 'typewriter', 'bounce']
 export const EASES: readonly Ease[] = ['linear', 'in', 'out', 'inOut', 'hold']
 export const CAPTION_PRESETS: readonly Captions['preset'][] = ['karaoke', 'box', 'pop', 'clean', 'bold', ...SUPER_STYLES]
@@ -337,6 +338,7 @@ function audio(value: unknown, path: string): AudioItem {
     fadeInMs: ms(row.fadeInMs, 0, durationMs, `${path}.fadeInMs`),
     fadeOutMs: ms(row.fadeOutMs, 0, durationMs, `${path}.fadeOutMs`),
     duck: row.duck === true,
+    ...(row.effect == null ? {} : { effect: oneOf(row.effect, VOICE_EFFECTS, `${path}.effect`) }),
     voice: voice && {
       name: text(voice.name, 60, `${path}.voice.name`),
       text: text(voice.text, 1000, `${path}.voice.text`),

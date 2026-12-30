@@ -118,10 +118,10 @@ export interface VideoMedia {
 
 export interface VideoRender { url: string; coverUrl: string; durationMs: number; width: number; height: number; bytes: number; revision: number; docKey?: string; renderedAt: string }
 
-/** A track of the CC0 library. `previewUrl` plays it for an hour. */
-export interface MusicTrack { id: string; title: string; creator: string; label: string; durationMs: number; previewUrl: string | null }
+/** A song or sound effect everyone may use. `previewUrl` plays it for an hour; `other` has its names in both languages, to find it by. */
+export interface MusicTrack { id: string; title: string; creator: string; label: string; durationMs: number; other: string; previewUrl: string | null }
 /** The name its file goes by among the account's files. */
-export const musicTitle = (track: Pick<MusicTrack, 'title' | 'creator'>) => `${track.title} · ${track.creator}`
+export const musicTitle = (track: Pick<MusicTrack, 'title' | 'creator'>) => [track.title, track.creator].filter(Boolean).join(' · ')
 
 /** The Instagram post that holds the video of a project. */
 export interface ProjectPost { id: string; status: PostStatus; scheduledAt: string | null }

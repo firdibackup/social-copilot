@@ -19,6 +19,7 @@ describe('parseVideoDoc', () => {
     full.clips[1].motionSpan = { from: 0.25, to: 1 }
     full.clips[0].look = { ...full.clips[0].look, brightness: -45, blur: 60 }
     full.texts.push(newText('Dipilih sendiri', 0, 3000, { style: { ...full.texts[0].style, box: { color: '#0b0b12', opacity: 0.7, radius: 0.5, auto: false } } }))
+    full.audio.push({ ...newAudio('voice', ID, 0, 2000), effect: 'robot' })
     full.clips[0].line = 'Kalimat yang belum bersuara.'
     expect(through(full)).toEqual(full)
   })
@@ -38,6 +39,7 @@ describe('parseVideoDoc', () => {
     ['an unknown ratio', { ...doc(), ratio: '3:2' }],
     ['a file path as an id', { ...doc(), clips: [newClip({ kind: 'image', assetId: '../../etc/passwd' })] }],
     ['an unknown motion', { ...doc(), clips: [{ ...newClip({ kind: 'image', assetId: ID }), motion: 'explode' }] }],
+    ['an unknown voice changer', { ...doc(), audio: [{ ...newAudio('voice', ID, 0, 2000), effect: 'vader' }] }],
     ['a colour that is not one', { ...doc(), background: 'url(https://jahat.example)' }],
     ['a length that is no number', { ...doc(), clips: [{ ...newClip({ kind: 'image', assetId: ID }), durationMs: 'lama' }] }],
     ['two items with one id', { ...doc(), clips: Array(2).fill(newClip({ kind: 'image', assetId: ID })) }],

@@ -11,16 +11,17 @@ import { EffectsPanel } from './panel-effects'
 import { FiltersPanel } from './panel-filters'
 import { MusicPanel } from './panel-music'
 import { ScriptPanel } from './panel-script'
+import { SfxPanel } from './panel-sfx'
 import { TextPanel } from './panel-text'
 import { TransitionsPanel } from './panel-transitions'
 import { VoicePanel } from './panel-voice'
 import { ToolTabs } from './tool-rail'
 
 const BODY: Record<PanelId, ComponentType> = {
-  script: ScriptPanel, media: MediaPanel, text: TextPanel, captions: CaptionsPanel, effects: EffectsPanel, transitions: TransitionsPanel, filters: FiltersPanel, voice: VoicePanel, music: MusicPanel, cover: CoverPanel,
+  script: ScriptPanel, media: MediaPanel, text: TextPanel, captions: CaptionsPanel, effects: EffectsPanel, transitions: TransitionsPanel, filters: FiltersPanel, voice: VoicePanel, music: MusicPanel, sfx: SfxPanel, cover: CoverPanel,
 }
 /** These stay alive behind another tool: an upload, a recording or a sentence being spoken goes on. */
-const KEPT: readonly PanelId[] = ['script', 'media', 'captions', 'voice', 'music', 'cover']
+const KEPT: readonly PanelId[] = ['script', 'media', 'captions', 'voice', 'music', 'sfx', 'cover']
 
 /** The bodies of the panels, of which one shows. */
 export function PanelBodies({ aside }: { aside?: boolean }) {
@@ -34,12 +35,12 @@ export function PanelBodies({ aside }: { aside?: boolean }) {
 export function LeftPanel() {
   const t = useTranslations('video')
   const { panel, openPanel } = useEditor()
-  const sound = panel === 'music' || panel === 'voice'
+  const sound = panel === 'music' || panel === 'sfx' || panel === 'voice'
   return (
     <aside aria-label={t(`panels.${panel}`)} className="flex h-full flex-col overflow-hidden rounded-lg bg-white">
       <ToolTabs />
       <div className={cx('min-h-0 flex-1 overflow-y-auto pt-3', sound && 'flex items-start')}>
-        {sound && <SideList label={t('panels.audio')} value={panel} options={(['music', 'voice'] as const).map((id) => [id, t(`panels.${id}`)] as const)} onChange={openPanel} />}
+        {sound && <SideList label={t('panels.audio')} value={panel} options={(['music', 'sfx', 'voice'] as const).map((id) => [id, t(`panels.${id}`)] as const)} onChange={openPanel} />}
         <div className="min-w-0 flex-1"><PanelBodies aside /></div>
       </div>
     </aside>

@@ -10,7 +10,7 @@ import { MAX_SPEED, MIN_ITEM_MS, MIN_SPEED, moveItem, setSpeed, trim } from '@/l
 import { boxShown } from '@/lib/video/engine/soft'
 import { VOICES } from '@/lib/video/options'
 import { clipSpans, docDurationMs, pictureSpan } from '@/lib/video/timeline'
-import { DOC_LIMITS, MOTIONS } from '@/lib/video/validate'
+import { DOC_LIMITS, MOTIONS, VOICE_EFFECTS } from '@/lib/video/validate'
 import { clock, cx, FIELD, percent, Seconds, SECONDARY, Segmented, Select, Switch } from './controls'
 import { useEditor } from './editor-context'
 import { EffectFields } from './inspector-effects'
@@ -305,6 +305,12 @@ function AudioFields({ item }: { item: AudioItem }) {
         <Dial label={t('inspector.volume')} min={0} max={2} step={0.01} value={item.volume} show={item.volume ? percent(item.volume) : t('kanvas.panel.muted')} reset={1} tag="volume" onChange={(volume, tag) => set({ volume }, tag)} />
         {item.role === 'music' && <Switch label={t('inspector.duck')} on={item.duck} onChange={(duck) => { endGesture(); set({ duck }, gestureTag('duck')) }} />}
       </Section>
+      {item.role !== 'music' && (
+        <Section title={t('inspector.effect')} open={!!item.effect}>
+          <Select label={t('inspector.effect')} value={item.effect ?? 'none'} options={(['none', ...VOICE_EFFECTS] as const).map((key) => [key, t(`choices.effect.${key}`)] as const)}
+            onChange={(effect) => { endGesture(); set({ effect: effect === 'none' ? undefined : effect }, gestureTag('effect')) }} />
+        </Section>
+      )}
       <Section title={t('kanvas.panel.edges')} open={item.role === 'music'}>
         {fade('fadeInMs', t('kanvas.panel.fadeIn'))}
         {fade('fadeOutMs', t('kanvas.panel.fadeOut'))}
