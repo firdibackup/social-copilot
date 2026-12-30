@@ -65,7 +65,7 @@ Tes: orang yang hanya melihat gambarnya harus bisa menebak ceritanya. Dilarang b
 CAPTION
 Tentukan dulu "kata_kunci_utama": nama hal, orang, atau tempat yang akan diketik orang untuk mencari cerita ini (1 sampai 4 kata, persis seperti di naskah atau berita).
 Baris 1: memuat kata_kunci_utama apa adanya, paling banyak ${CAPTION_LEAD_MAX} huruf, satu kalimat yang memancing. Tidak harus sama dengan kalimat pertama naskah.
-Lalu 2 atau 3 kalimat: siapa, di mana, atau kapan, lalu jawaban pembukanya (kesimpulannya). Tiap kalimat membawa fakta, tanpa mengulang baris 1.
+Lalu 2 atau 3 kalimat: siapa, di mana, atau kapan, lalu jawaban pembukanya (kesimpulannya). Tiap kalimat membawa fakta, tanpa mengulang baris 1 dan tanpa membicarakan sumbernya ("materi sumber menyebut", "menurut unggahan").
 Lalu satu pertanyaan untuk pembaca (berita sensitif: satu kalimat tenang tanpa ajakan).
 Lalu satu baris persis: baris sumber yang diberikan.
 Baris terakhir: ${HASHTAGS.least} sampai ${HASHTAGS.most} hashtag: nama topik, tempat, bidang. Tanpa #fyp, #viral, atau tag yang tidak ada di cerita.
