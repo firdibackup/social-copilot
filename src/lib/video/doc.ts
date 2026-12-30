@@ -121,8 +121,13 @@ export interface Clip {
 }
 
 /** `card`: a layer of a designed card, laid out for 9:16; `engine/layout.ts` moves a card as one in another shape. */
-interface Timed { id: string; startMs: number; durationMs: number; transform: Transform; keyframes: Keyframe[]; enter: Anim; exit: Anim; card?: true }
+/** `enterMs`, `exitMs`: without them `engine/anim.ts` picks the length. `loop` plays from start to end, once a second. */
+interface Timed { id: string; startMs: number; durationMs: number; transform: Transform; keyframes: Keyframe[]; enter: Anim; exit: Anim; card?: true; enterMs?: number; exitMs?: number; loop?: Loop }
+/** A `fly` crosses the whole frame, a `slide` a few steps of it. */
 export type Anim = 'none' | 'fade' | 'pop' | 'slideUp' | 'slideDown' | 'slideLeft' | 'slideRight' | 'typewriter' | 'bounce'
+  | 'flyUp' | 'flyDown' | 'flyLeft' | 'flyRight' | 'zoomIn' | 'zoomOut' | 'spin' | 'spring' | 'blur' | 'wipe' | 'glitch'
+export const LOOPS = ['pulse', 'sway', 'float', 'shake', 'rotate', 'blink', 'heartbeat'] as const
+export type Loop = (typeof LOOPS)[number]
 
 export interface Overlay extends Timed { media: Media; width: number; height: number; radius: number; look: Look; effects?: Effects; blend?: Blend }
 
@@ -138,13 +143,24 @@ export interface TextStyle {
   stroke: { color: string; width: number } | null
   shadow: boolean
   /** `auto`: a soft shade as strong as the picture behind it needs; false: always `opacity`. Older projects don't say, see `isAutoShade`. */
-  box: { color: string; opacity: number; radius: number; auto?: boolean } | null
+  box: { color: string; opacity: number; radius: number; auto?: boolean; /** A speech bubble or tag in place of the box. */ shape?: Bubble } | null
   lineHeight: number
   letterSpacing: number
+  /** The letters run from `color` at the top to this at the bottom. */
+  gradient?: string
+  /** A light in this colour around the letters. */
+  glow?: string
+  /** What the word being said does. A text item shares its length between its words; subtitles have `Captions.preset`. */
+  word?: { fx: WordFx; color: string }
 }
+export const BUBBLES = ['round', 'square', 'oval', 'think', 'shout', 'whisper', 'note', 'tag'] as const
+export type Bubble = (typeof BUBBLES)[number]
+export const WORD_FX = ['color', 'mark', 'grow', 'underline', 'sing', 'reveal', 'single', 'shine', 'dim'] as const
+export type WordFx = (typeof WORD_FX)[number]
 /** `pinned`: the owner put it where it is, so `engine/layout.ts` leaves it there in every shape. */
 /** `title`: a scene's title on screen, which gives way to a subtitle that says the same (see `titleWindow`). */
-export interface TextItem extends Timed { text: string; width: number; style: TextStyle; pinned?: true; title?: true }
+/** `icon`: a drawn shape of `icons.ts` in place of the letters, `size` large and in the style's colours; `text` is its name. */
+export interface TextItem extends Timed { text: string; width: number; style: TextStyle; pinned?: true; title?: true; icon?: string }
 
 /**
  * `glue`: stays on the same subtitle page and line as the next word, as the two halves of a name do.
@@ -157,10 +173,13 @@ export interface CaptionWord { text: string; startMs: number; endMs: number; glu
 export const SUPER_STYLES = ['tegas', 'cerita', 'kolase', 'label', 'bukti'] as const
 export type SuperStyle = (typeof SUPER_STYLES)[number]
 export const isSuper = (preset: unknown): preset is SuperStyle => SUPER_STYLES.some((style) => style === preset)
+export type StyledPreset = 'plain' | WordFx
+export const isStyled = (preset: Captions['preset']): preset is StyledPreset => preset === 'plain' || WORD_FX.some((fx) => fx === preset)
 export interface Captions {
   on: boolean
   words: CaptionWord[]
-  preset: 'karaoke' | 'box' | 'pop' | 'clean' | 'bold' | SuperStyle
+  /** `plain` and the word effects are drawn by `engine/styled.ts`, with everything a `TextStyle` can say. */
+  preset: 'karaoke' | 'box' | 'pop' | 'clean' | 'bold' | SuperStyle | StyledPreset
   style: TextStyle
   /** The word being spoken. */
   highlight: string
@@ -169,6 +188,9 @@ export interface Captions {
   wordsPerView: number
   /** At most two lines, evened out so no short word stands alone. Older projects don't have it and keep their lines. */
   tidy?: true
+  /** How each page comes in, for the `StyledPreset`s. */
+  enter?: Anim
+  enterMs?: number
 }
 
 export interface AudioItem {

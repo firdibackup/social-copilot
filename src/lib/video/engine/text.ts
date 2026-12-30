@@ -5,6 +5,7 @@
 import { googleFontOf } from '../../google-fonts'
 import { textUnit, type TextStyle } from '../doc'
 import { EMOJI_FAMILY, graphemes, isRightToLeft, joinsLetters, pictureRuns, scriptNeeds, withFallbacks, type Run } from './scripts'
+import { bubbleSize } from './bubble'
 import { boxShown, isSoft, keepsOneLine } from './soft'
 import type { Sources } from './sources'
 
@@ -74,6 +75,10 @@ export interface Paint {
   italic: boolean
   /** Canvas pixels per unit, for the shadow, which the transform doesn't reach. */
   scale: number
+  /** The colour the letters end in at the bottom. */
+  gradient?: string
+  /** A light in this colour around them. */
+  glow?: string
 }
 
 /** One line at its left edge and baseline. */
@@ -107,6 +112,16 @@ export function paintLine(ctx: CanvasRenderingContext2D, face: Face, text: strin
       if (!leftwards) at += width
     }
   }
+  if (paint.glow) {
+    // Twice, so the light is strong next to the letters.
+    ctx.save()
+    ctx.shadowColor = ctx.strokeStyle = paint.glow
+    ctx.shadowBlur = face.size * 0.2 * paint.scale
+    ctx.lineWidth = paint.stroke * 2 + face.size * 0.05
+    ctx.lineJoin = 'round'
+    for (let i = 0; i < 2; i++) glyphs((char, at) => ctx.strokeText(char, at, 0))
+    ctx.restore()
+  }
   if (paint.shadow) {
     ctx.shadowColor = 'rgba(0,0,0,0.45)'
     ctx.shadowBlur = face.size * 0.16 * paint.scale
@@ -121,6 +136,12 @@ export function paintLine(ctx: CanvasRenderingContext2D, face: Face, text: strin
     ctx.shadowColor = 'transparent'
   }
   ctx.fillStyle = paint.color
+  if (paint.gradient) {
+    const down = ctx.createLinearGradient(0, -face.size * 0.79, 0, face.size * 0.02)
+    down.addColorStop(0, paint.color)
+    down.addColorStop(1, paint.gradient)
+    ctx.fillStyle = down
+  }
   glyphs((char, at) => ctx.fillText(char, at, 0))
   ctx.restore()
 }
@@ -173,11 +194,15 @@ function oneLine(fits: (text: string, scale: number) => boolean, text: string): 
 }
 
 /** A text item as it is set in a `W` by `H` frame: the same for drawing it and for finding where it reaches. */
-export function setText(ctx: CanvasRenderingContext2D, item: { text: string; width: number; style: TextStyle }, fonts: Pick<Sources, 'fontFamily'>, W: number, H: number) {
+export function setText(ctx: CanvasRenderingContext2D, item: { text: string; width: number; style: TextStyle; icon?: string }, fonts: Pick<Sources, 'fontFamily'>, W: number, H: number) {
   const { style } = item
   const full = style.size * textUnit(W, H)
   const maxWidth = item.width * W
   let { text } = item
+  if (item.icon) {
+    const x = style.align === 'left' ? 0 : style.align === 'right' ? maxWidth - full : (maxWidth - full) / 2
+    return { text, size: full, face: faceOf(style, full, fonts, ''), block: { lines: [{ text: '', rtl: false, x, width: full }], width: maxWidth, height: full, lineHeightPx: full } }
+  }
   let size = full
   if (keepsOneLine(style) && CREDIT_LINE.test(text) && !text.includes('\n')) {
     ctx.save()
@@ -195,7 +220,7 @@ export function setText(ctx: CanvasRenderingContext2D, item: { text: string; wid
 }
 
 /** How far a text item's letters or box reach, in pixels of a `W` by `H` frame, before its scale. */
-export function inkOf(ctx: CanvasRenderingContext2D, item: { text: string; width: number; style: TextStyle }, fonts: Pick<Sources, 'fontFamily'>, W: number, H: number) {
+export function inkOf(ctx: CanvasRenderingContext2D, item: { text: string; width: number; style: TextStyle; icon?: string }, fonts: Pick<Sources, 'fontFamily'>, W: number, H: number) {
   const { style } = item
   const unit = textUnit(W, H)
   const { size, block } = setText(ctx, item, fonts, W, H)
@@ -204,6 +229,11 @@ export function inkOf(ctx: CanvasRenderingContext2D, item: { text: string; width
   const right = filled.length ? Math.max(...filled.map((line) => line.x + line.width)) : block.width
   const stroke = style.stroke ? style.stroke.width * unit : 0
   // A text on a box reaches as far as its box; a bare one, or one on a soft shade, gets a little air around the letters.
+  if (style.box?.shape) {
+    // The tail hangs below, but the item is picked and placed by the bubble's body.
+    const { a, b } = bubbleSize(style.box.shape, right - left, block.height, size)
+    return { block, left, right, width: a * 2, height: b * 2 }
+  }
   const boxed = boxShown(style.box) && !isSoft(style.box)
   const padX = boxed ? size * 0.35 : size * (style.italic ? 0.2 : 0.08) + stroke
   const padY = boxed ? size * 0.18 : size * 0.06 + stroke

@@ -1,8 +1,9 @@
 import { isGoogleFont } from '../google-fonts'
 import { isUuid } from '../params'
+import { ICON_IDS } from './engine/icons'
 import { RECIPES } from './engine/grade-recipes'
 import {
-  SUPER_STYLES, VIDEO_DOC_VERSION, VIDEO_MAX_MS, VIDEO_SIZES,
+  BUBBLES, LOOPS, SUPER_STYLES, VIDEO_DOC_VERSION, VIDEO_MAX_MS, VIDEO_SIZES, WORD_FX,
   type Anim, type AudioItem, type Captions, type Clip, type Ease, type Keyframe, type Look, type Media, type Motion, type Overlay,
   type TextItem, type TextStyle, type Transform, type Transition, type VideoDoc, type VideoRatio,
 } from './doc'
@@ -19,9 +20,10 @@ export const TRANSITIONS: readonly Transition[] = [
 export const MOTIONS: readonly Motion[] = ['none', 'zoomIn', 'zoomOut', 'panLeft', 'panRight', 'panUp', 'panDown']
 export const FILTERS: readonly Look['filter'][] = ['none', 'bw', 'warm', 'cool', 'vivid', 'vintage', 'cinema']
 export const GRADES: readonly string[] = RECIPES.map((recipe) => recipe.id)
-export const ANIMS: readonly Anim[] = ['none', 'fade', 'pop', 'slideUp', 'slideDown', 'slideLeft', 'slideRight', 'typewriter', 'bounce']
+export const ANIMS: readonly Anim[] = ['none', 'fade', 'pop', 'slideUp', 'slideDown', 'slideLeft', 'slideRight', 'typewriter', 'bounce',
+  'flyUp', 'flyDown', 'flyLeft', 'flyRight', 'zoomIn', 'zoomOut', 'spin', 'spring', 'blur', 'wipe', 'glitch']
 export const EASES: readonly Ease[] = ['linear', 'in', 'out', 'inOut', 'hold']
-export const CAPTION_PRESETS: readonly Captions['preset'][] = ['karaoke', 'box', 'pop', 'clean', 'bold', ...SUPER_STYLES]
+export const CAPTION_PRESETS: readonly Captions['preset'][] = ['karaoke', 'box', 'pop', 'clean', 'bold', ...SUPER_STYLES, 'plain', ...WORD_FX]
 
 export const DOC_LIMITS = { clips: 60, overlays: 40, texts: 60, audio: 60, words: 1200, keyframes: 40, text: 500, markers: 60 } as const
 /** Far past what a video may last, so a document that runs over is seen (`docEndMs`) and refused, not cut to fit in silence. */
@@ -134,6 +136,9 @@ function timed(row: Fields, path: string) {
     enter: oneOf(row.enter, ANIMS, `${path}.enter`),
     exit: oneOf(row.exit, ANIMS, `${path}.exit`),
     ...(row.card === true ? { card: true as const } : {}),
+    ...(row.enterMs != null && { enterMs: ms(row.enterMs, 50, 5000, `${path}.enterMs`) }),
+    ...(row.exitMs != null && { exitMs: ms(row.exitMs, 50, 5000, `${path}.exitMs`) }),
+    ...(row.loop != null && { loop: oneOf(row.loop, LOOPS, `${path}.loop`) }),
   }
 }
 
@@ -198,6 +203,7 @@ function textStyle(value: unknown, path: string): TextStyle {
   if (!isGoogleFont(row.font)) throw new InvalidVideoDoc(`${path}.font`)
   const stroke = row.stroke == null ? null : fields(row.stroke, `${path}.stroke`)
   const box = row.box == null ? null : fields(row.box, `${path}.box`)
+  const word = row.word == null ? null : fields(row.word, `${path}.word`)
   return {
     font: row.font,
     size: number(row.size, 0.005, 0.6, `${path}.size`),
@@ -213,9 +219,13 @@ function textStyle(value: unknown, path: string): TextStyle {
       opacity: number(box.opacity, 0, 1, `${path}.box.opacity`),
       radius: number(box.radius, 0, 0.5, `${path}.box.radius`),
       ...(typeof box.auto === 'boolean' && { auto: box.auto }),
+      ...(box.shape != null && { shape: oneOf(box.shape, BUBBLES, `${path}.box.shape`) }),
     },
     lineHeight: number(row.lineHeight, 0.7, 3, `${path}.lineHeight`),
     letterSpacing: number(row.letterSpacing, -0.1, 0.5, `${path}.letterSpacing`),
+    ...(row.gradient != null && { gradient: color(row.gradient, `${path}.gradient`) }),
+    ...(row.glow != null && { glow: color(row.glow, `${path}.glow`) }),
+    ...(word && { word: { fx: oneOf(word.fx, WORD_FX, `${path}.word.fx`), color: color(word.color, `${path}.word.color`) } }),
   }
 }
 
@@ -228,6 +238,7 @@ function textItem(value: unknown, path: string): TextItem {
     style: textStyle(row.style, `${path}.style`),
     ...(row.pinned === true ? { pinned: true as const } : {}),
     ...(row.title === true ? { title: true as const } : {}),
+    ...(row.icon != null && { icon: oneOf(row.icon, ICON_IDS, `${path}.icon`) }),
   }
 }
 
@@ -247,6 +258,8 @@ function captions(value: unknown): Captions {
     y: number(row.y, 0, 1, 'captions.y'),
     wordsPerView: Math.round(number(row.wordsPerView, 1, 12, 'captions.wordsPerView')),
     ...(row.tidy === true && { tidy: true as const }),
+    ...(row.enter != null && { enter: oneOf(row.enter, ANIMS, 'captions.enter') }),
+    ...(row.enterMs != null && { enterMs: ms(row.enterMs, 50, 5000, 'captions.enterMs') }),
   }
 }
 

@@ -1,10 +1,11 @@
-/** Word-by-word subtitles in five styles; the big ones that carry a whole video are in `supers.ts`. */
-import { isSuper, textUnit, type CaptionWord, type Captions } from '../doc'
-import { clamp, ease } from './anim'
+/** Word-by-word subtitles: five styles of our own and those of `styled.ts`. The big ones that carry a whole video are in `supers.ts`. */
+import { isStyled, isSuper, textUnit, type CaptionWord, type Captions } from '../doc'
+import { clamp, ease, itemState } from './anim'
 import { directed, graphemes, isRightToLeft, visualOrder } from './scripts'
 import { isSoft } from './soft'
 import type { Sources } from './sources'
 import { drawWord } from './sprite'
+import { bubbleReach, inkOn, paintBubble, paintWords, placeDrawing, sayStep, type Say } from './styled'
 import { drawSuper, superLayout, superPages } from './supers'
 import { breakWord, faceOf, roundedRect, textCase, textWidth, applyFace, type Face, type Paint } from './text'
 
@@ -125,13 +126,7 @@ export function captionPages(words: readonly CaptionWord[], perView: number): Ca
 
 /** The pages of the track as its style cuts them. */
 export const pagesOf = (captions: Captions): CaptionPage[] =>
-  isSuper(captions.preset) ? superPages(captions) : captionPages(captions.words, captions.wordsPerView)
-
-/** Dark or white, whichever reads on a `#rrggbb` fill. */
-function inkOn(fill: string): string {
-  const [r, g, b] = [1, 3, 5].map((at) => parseInt(fill.slice(at, at + 2), 16))
-  return 0.299 * r + 0.587 * g + 0.114 * b > 140 ? '#141414' : '#FFFFFF'
-}
+  isSuper(captions.preset) ? superPages(captions) : captionPages(captions.words, captions.preset === 'single' ? 1 : captions.wordsPerView)
 
 /** A word as it is set, or one part of a word too long for a line. */
 export interface CaptionPiece {
@@ -269,6 +264,7 @@ export function drawCaptions(ctx: CanvasRenderingContext2D, captions: Captions, 
   if (isSuper(captions.preset)) return drawSuper(ctx, captions, atMs, sources, W, H)
   const layout = captionLayout(ctx, captions, atMs, sources, W, H)
   if (!layout) return
+  if (isStyled(captions.preset)) return drawStyled(ctx, captions, layout, atMs, sources, W, H)
   const { page, face, size, lineHeightPx, space, rtl, lines, top, height, widest } = layout
   const { preset, style } = captions
   const stroke = style.stroke ? { color: style.stroke.color, width: style.stroke.width * textUnit(W, H) } : preset === 'bold' ? { color: '#000000', width: size * 0.11 } : null
@@ -317,4 +313,53 @@ export function drawCaptions(ctx: CanvasRenderingContext2D, captions: Captions, 
       x += item.width + space
     }
   })
+}
+
+/** A page whose words have an effect of `styled.ts`, or none: drawn whole, so it can come in as one. */
+function drawStyled(ctx: CanvasRenderingContext2D, captions: Captions, layout: CaptionLayout, atMs: number, sources: Sources, W: number, H: number): void {
+  const { page, face, size, lineHeightPx, space, rtl, lines, top, height, widest } = layout
+  const { preset, style } = captions
+  const stroke = style.stroke ? style.stroke.width * textUnit(W, H) : 0
+  const index = page.words.reduce((found, word, i) => (word.startMs <= atMs ? i : found), 0)
+  const word = page.words[index]
+  const until = Math.min(word.endMs, page.words[index + 1]?.startMs ?? Infinity)
+  const say: Say = { index, part: clamp((atMs - word.startMs) / Math.max(1, until - word.startMs), 0, 1) }
+  const fx = preset === 'plain' || !isStyled(preset) ? null : { fx: preset, color: captions.highlight }
+
+  const reach = bubbleReach(style, widest, height, size)
+  const soft = captions.enter === 'blur' || captions.enter === 'glitch' ? H * 0.05 : 0
+  const pad = Math.ceil(size * 0.7 + stroke + soft)
+  const padX = Math.max(pad, reach ? Math.ceil(reach.x - widest / 2 + soft) + 2 : 0)
+  const padY = Math.max(pad, reach ? Math.ceil(reach.down - height / 2 + soft) + 2 : 0)
+  const scratch = sources.scratch('captions', widest + padX * 2, height + padY * 2)
+  const tag = JSON.stringify([lines.map((line) => line.words.map((piece) => [piece.index, piece.text])), style, fx, face, W, H, sources.epoch, fx && sayStep(fx.fx, say, word.text)])
+  if (scratch.tag !== tag) {
+    const s = scratch.ctx
+    s.save()
+    s.clearRect(0, 0, scratch.width, scratch.height)
+    s.translate(padX, padY)
+    if (style.box?.shape) {
+      paintBubble(s, style, widest / 2, height / 2, widest, height, size)
+    } else if (style.box && !isSoft(style.box)) {
+      s.save()
+      s.globalAlpha = style.box.opacity
+      s.fillStyle = style.box.color
+      roundedRect(s, -size * 0.35, -size * 0.18, widest + size * 0.7, height + size * 0.36, style.box.radius * textUnit(W, H))
+      s.fill()
+      s.restore()
+    }
+    applyFace(s, face)
+    const rows = lines.map((line) => ({ x: (widest - line.width) / 2, rtl, words: line.words }))
+    paintWords(s, rows, face, { width: widest, height, lineHeightPx }, {
+      color: style.color, stroke, strokeColor: style.stroke?.color ?? '#000000', shadow: style.shadow, italic: style.italic, scale: 1, gradient: style.gradient, glow: style.glow,
+    }, fx, say)
+    s.restore()
+    scratch.tag = tag
+  }
+  const state = itemState({
+    durationMs: page.endMs - page.startMs, keyframes: [], enter: captions.enter ?? 'none', exit: 'none', enterMs: captions.enterMs,
+    transform: { x: 0.5, y: (top + height / 2) / H, scale: 1, rotation: 0, opacity: 1 },
+  }, atMs - page.startMs)
+  const edge = reach ? reach.x - widest / 2 : size * 0.35 + stroke
+  placeDrawing(ctx, sources, 'captions', scratch, state, atMs / 1000, { res: 1, ax: padX + widest / 2, ay: padY + height / 2, ink: [padX - edge, padX + widest + edge] }, W, H)
 }

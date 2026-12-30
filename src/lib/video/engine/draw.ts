@@ -15,7 +15,9 @@ import { drawScrim } from './scrim'
 import { isSoft } from './soft'
 import { resolveSources, type DrawSources, type Picture, type Sources } from './sources'
 import { directed, graphemes } from './scripts'
-import { baselineIn, paintLine, roundedRect, applyFace, setText, textWidth } from './text'
+import { isIcon, traceIcon, type IconId } from './icons'
+import { bubbleReach, paintBubble, paintWords, passing, placeDrawing, sayAt, sayStep, wordRows } from './styled'
+import { baselineIn, paintLine, roundedRect, applyFace, setText, textWidth, type Paint } from './text'
 import { activeClips, clipSpans, isVisible, sourceTimeMs, type ClipSpan } from './time'
 import { hasEffects, shaderOf } from './fx/shader'
 import { drawTransition } from './transitions'
@@ -318,18 +320,24 @@ function drawOverlay(ctx: CanvasRenderingContext2D, item: Overlay, atMs: number,
     ctx.rect(-width / 2, -height / 2, width * state.reveal, height)
     ctx.clip()
   }
+  if (state.wipe) {
+    ctx.beginPath()
+    ctx.rect(width * (state.wipe[0] - 0.5), -height / 2, width * (state.wipe[1] - state.wipe[0]), height)
+    ctx.clip()
+  }
   if (item.radius > 0) {
     roundedRect(ctx, -width / 2, -height / 2, width, height, item.radius * W)
     ctx.clip()
   }
-  if (hasEffects(item.effects)) {
+  const moving = passing(state)
+  if (hasEffects(item.effects) || moving.length) {
     // As large as it is seen, but never larger than the video.
     const res = Math.min(1, W / width, H / height)
     const plain = sources.scratch(`fx:${item.id}`, Math.ceil(width * res), Math.ceil(height * res))
     plain.ctx.clearRect(0, 0, plain.width, plain.height)
     const still = { x: 0.5, y: 0.5, scale: 1, rotation: 0, opacity: 1 }
-    drawOverlay(plain.ctx, { ...item, effects: undefined, blend: undefined, transform: still, keyframes: [], enter: 'none', exit: 'none', width: 1, height: 1, radius: 0 }, atMs, sources, plain.width, plain.height)
-    const shader = shaderOf(item.effects, plain.width, plain.height, H * res, Math.max(0, localMs) / 1000)
+    drawOverlay(plain.ctx, { ...item, effects: undefined, blend: undefined, transform: still, keyframes: [], enter: 'none', exit: 'none', loop: undefined, width: 1, height: 1, radius: 0 }, atMs, sources, plain.width, plain.height)
+    const shader = shaderOf(item.effects ?? {}, plain.width, plain.height, H * res, Math.max(0, localMs) / 1000, moving)
     ctx.drawImage(sources.shade(item.id, plain, shader) ?? plain.canvas, -width / 2, -height / 2, width, height)
   } else if (item.media.kind === 'color') {
     ctx.fillStyle = colorFill(ctx, item.media, atMs, -width / 2, -height / 2, width, height)
@@ -384,23 +392,33 @@ function drawText(ctx: CanvasRenderingContext2D, item: TextItem, atMs: number, s
   const unit = textUnit(W, H)
   const { size, face, block } = setText(ctx, item, sources, W, H)
   const stroke = style.stroke ? style.stroke.width * unit : 0
-  const pad = Math.ceil(size * 0.7 + stroke)
+  const filled = block.lines.filter((line) => line.width > 0)
+  const left = filled.length ? Math.min(...filled.map((line) => line.x)) : 0
+  const right = filled.length ? Math.max(...filled.map((line) => line.x + line.width)) : block.width
+  const middle = (left + right) / 2
+  const reach = bubbleReach(style, right - left, block.height, size)
+  // A blur spreads past the letters.
+  const soft = [item.enter, item.exit].some((anim) => anim === 'blur' || anim === 'glitch') ? H * 0.05 : 0
+  const pad = Math.ceil(size * 0.7 + stroke + soft)
+  const padX = Math.max(pad, reach ? Math.ceil(reach.x - Math.min(middle, block.width - middle) + soft) + 2 : 0)
+  const padY = Math.max(pad, reach ? Math.ceil(reach.down - block.height / 2 + soft) + 2 : 0)
   // Drawn large enough for its biggest keyframe, so a zoomed title stays sharp.
   const res = clamp(Math.max(item.transform.scale, ...item.keyframes.map((frame) => frame.scale ?? 1)), 1, 2)
   const total = block.lines.reduce((sum, line) => sum + graphemes(line.text).length, 0)
   const shown = state.reveal >= 1 ? total : Math.floor(state.reveal * total)
-  const scratch = sources.scratch(`text:${item.id}`, (block.width + pad * 2) * res, (block.height + pad * 2) * res)
-  const tag = JSON.stringify([item.text, item.width, style, face.font, W, H, shown, res, sources.epoch])
+  const spoken = style.word && !item.icon && shown === total ? block.lines.flatMap((line) => line.text.split(' ').filter(Boolean)) : null
+  const say = spoken && sayAt(spoken, localMs / item.durationMs)
+  const scratch = sources.scratch(`text:${item.id}`, (block.width + padX * 2) * res, (block.height + padY * 2) * res)
+  const tag = JSON.stringify([item.text, item.icon, item.width, style, face.font, W, H, shown, res, sources.epoch, say && sayStep(style.word!.fx, say, spoken[say.index])])
   if (scratch.tag !== tag) {
     const s = scratch.ctx
     s.save()
     s.clearRect(0, 0, scratch.width, scratch.height)
     s.scale(res, res)
-    s.translate(pad, pad)
-    const filled = block.lines.filter((line) => line.width > 0)
-    if (style.box && !isSoft(style.box) && filled.length) {
-      const left = Math.min(...filled.map((line) => line.x))
-      const right = Math.max(...filled.map((line) => line.x + line.width))
+    s.translate(padX, padY)
+    if (style.box?.shape && filled.length) {
+      paintBubble(s, style, middle, block.height / 2, right - left, block.height, size)
+    } else if (style.box && !isSoft(style.box) && filled.length) {
       s.save()
       s.globalAlpha = style.box.opacity
       s.fillStyle = style.box.color
@@ -409,33 +427,70 @@ function drawText(ctx: CanvasRenderingContext2D, item: TextItem, atMs: number, s
       s.restore()
     }
     applyFace(s, face)
-    let left = shown
+    const paint: Paint = {
+      color: style.color,
+      stroke,
+      strokeColor: style.stroke?.color ?? '#000000',
+      shadow: style.shadow,
+      italic: style.italic,
+      scale: res,
+      gradient: style.gradient,
+      glow: style.glow,
+    }
+    if (isIcon(item.icon)) paintIcon(s, item.icon, left, size, paint)
+    else if (say) paintWords(s, wordRows(s, face, block), face, block, paint, style.word!, say)
+    let rest = say ? 0 : shown
     block.lines.forEach((line, i) => {
       const chars = graphemes(line.text)
-      const part = chars.slice(0, Math.max(0, left)).join('')
-      left -= chars.length
+      const part = chars.slice(0, Math.max(0, rest)).join('')
+      rest -= chars.length
       if (!part) return
       const shownPart = directed(part, line.rtl)
       // A line typed from right to left grows leftwards from its right edge.
       const x = line.rtl && part !== line.text ? line.x + line.width - textWidth(s, face, shownPart) : line.x
-      paintLine(s, face, shownPart, x, baselineIn(i * block.lineHeightPx, block.lineHeightPx, size), {
-        color: style.color,
-        stroke,
-        strokeColor: style.stroke?.color ?? '#000000',
-        shadow: style.shadow,
-        italic: style.italic,
-        scale: res,
-      })
+      paintLine(s, face, shownPart, x, baselineIn(i * block.lineHeightPx, block.lineHeightPx, size), paint)
     })
     s.restore()
     scratch.tag = tag
   }
+  const edge = reach ? reach.x - (right - left) / 2 : size * 0.35 + stroke
+  const at = { res, ax: padX + block.width / 2, ay: padY + block.height / 2, ink: [padX + left - edge, padX + right + edge] as const }
+  placeDrawing(ctx, sources, `text:${item.id}`, scratch, state, Math.max(0, localMs) / 1000, at, W, H)
+}
+
+/** A shape in place of letters, with the outline, shadow, light and gradient letters would have. */
+function paintIcon(ctx: CanvasRenderingContext2D, id: IconId, x: number, size: number, paint: Paint) {
   ctx.save()
-  ctx.globalAlpha *= clamp(state.opacity, 0, 1)
-  ctx.translate(state.x * W, state.y * H)
-  ctx.rotate((state.rotation * Math.PI) / 180)
-  ctx.scale(state.scale / res, state.scale / res)
-  ctx.drawImage(scratch.canvas, -(pad + block.width / 2) * res, -(pad + block.height / 2) * res)
+  ctx.translate(x, 0)
+  ctx.lineJoin = 'round'
+  traceIcon(ctx, id, size)
+  if (paint.glow) {
+    ctx.shadowColor = ctx.strokeStyle = paint.glow
+    ctx.shadowBlur = size * 0.1 * paint.scale
+    ctx.lineWidth = paint.stroke * 2 + size * 0.02
+    ctx.stroke()
+    ctx.stroke()
+    ctx.shadowColor = 'transparent'
+  }
+  if (paint.shadow) {
+    ctx.shadowColor = 'rgba(0,0,0,0.45)'
+    ctx.shadowBlur = size * 0.05 * paint.scale
+    ctx.shadowOffsetY = size * 0.02 * paint.scale
+  }
+  if (paint.stroke > 0) {
+    ctx.lineWidth = paint.stroke * 2
+    ctx.strokeStyle = paint.strokeColor
+    ctx.stroke()
+    ctx.shadowColor = 'transparent'
+  }
+  ctx.fillStyle = paint.color
+  if (paint.gradient) {
+    const down = ctx.createLinearGradient(0, size * 0.1, 0, size * 0.9)
+    down.addColorStop(0, paint.color)
+    down.addColorStop(1, paint.gradient)
+    ctx.fillStyle = down
+  }
+  ctx.fill()
   ctx.restore()
 }
 
