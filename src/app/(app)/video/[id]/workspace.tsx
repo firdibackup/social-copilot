@@ -9,6 +9,7 @@ import { errorCode, followJob, videoApi } from '@/lib/video/client'
 import { FILM_SHARE, FINAL_ERRORS, type JobStep, type VideoErrorCode, type VideoJob, type VideoProjectDetail } from '@/lib/video/options'
 import { ALERT, cx, FOCUS, PRIMARY, ProgressBar, SECONDARY } from './controls'
 import { VideoEditor } from './editor'
+import { ScriptScreen } from './script-screen'
 import { CoverOwnerContext, InstagramContext, MayPublishContext, type CoverOwnerLook, type InstagramState } from './instagram'
 
 const ended = (job: VideoJob) => job.status === 'failed' || job.status === 'cancelled'
@@ -26,24 +27,30 @@ export function UnusableProject({ code }: { code: 'project_broken' | 'project_mi
   )
 }
 
-/** The editor, or how far the reel is while the worker still makes it: until then nothing here may save. */
+/** The editor, or what comes before it: the script to approve, then how far the reel is while the worker makes it. Until then nothing here may save. */
 export function VideoWorkspace({ project: first, locale, instagram, mayPublish, owner }: { project: VideoProjectDetail; locale: Locale; instagram: InstagramState; mayPublish: boolean; owner: CoverOwnerLook }) {
   const [project, setProject] = useState(first)
   const [turn, setTurn] = useState(0)
   const [openEmpty, setOpenEmpty] = useState(false)
+  const [editScript, setEditScript] = useState(false)
   const [arrived, setArrived] = useState(false)
   const load = useCallback(async () => {
     const answer = await videoApi<{ project: VideoProjectDetail }>(`projects/${first.id}`)
     setProject(answer.project)
+    setEditScript(false)
     setTurn((before) => before + 1)
   }, [first.id])
 
   const finish = useCallback(() => load().then(() => setArrived(true)), [load])
 
   const reel = project.jobs.find((job) => job.kind === 'reel')
-  const unfinished = reel && reel.status !== 'ready' && !project.doc.clips.length && !openEmpty
-  return unfinished
-    ? <ReelProgress key={turn} job={reel} title={project.title} reload={finish} skip={() => setOpenEmpty(true)} />
+  const script = project.jobs.find((job) => job.kind === 'script')
+  const unfinished = !project.doc.clips.length && !openEmpty
+  if (unfinished && reel?.status !== 'ready' && ((script && (!reel || script.createdAt > reel.createdAt)) || (reel && editScript))) {
+    return <ScriptScreen key={turn} job={script ?? null} draft={project.draft} projectId={project.id} title={project.title} reload={load} />
+  }
+  return unfinished && reel && reel.status !== 'ready'
+    ? <ReelProgress key={turn} job={reel} title={project.title} reload={finish} skip={() => setOpenEmpty(true)} edit={project.draft ? () => setEditScript(true) : null} />
     : (
       <InstagramContext value={instagram}>
         <MayPublishContext value={mayPublish}>
@@ -71,12 +78,12 @@ function Arrived({ film, gone }: { film: number | null; gone: () => void }) {
   return <p role="status" className="fixed bottom-6 left-1/2 z-50 w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-lg bg-ink px-4 py-2.5 text-sm font-medium text-white shadow-lg">{t('arrived')}{film !== null && ` ${t('littleFilm', { film })}`}</p>
 }
 
-const STEPS = ['reading', 'writing', 'voice', 'visuals', 'assembling'] as const
+const STEPS = ['reading', 'dressing', 'voice', 'visuals', 'assembling'] as const
 /** What the picture step may be doing instead of just searching. */
 const IN_VISUALS: readonly JobStep[] = ['visuals_waiting', 'rewriting']
 
 /** The five steps of a reel, and what became of it when it stops: the reason, the credits, and the way on. */
-function ReelProgress({ job: first, title, reload, skip }: { job: VideoJob; title: string; reload: () => Promise<void>; skip: () => void }) {
+function ReelProgress({ job: first, title, reload, skip, edit }: { job: VideoJob; title: string; reload: () => Promise<void>; skip: () => void; edit: (() => void) | null }) {
   const t = useTranslations('video')
   const h = useTranslations('video.halaman.process')
   const [job, setJob] = useState(first)
@@ -120,7 +127,7 @@ function ReelProgress({ job: first, title, reload, skip }: { job: VideoJob; titl
   }
 
   const inVisuals = IN_VISUALS.includes(job.step)
-  const at = STEPS.findIndex((step) => step === (inVisuals ? 'visuals' : job.step))
+  const at = STEPS.findIndex((step) => step === (inVisuals ? 'visuals' : job.step === 'writing' ? 'dressing' : job.step))
   const paying = error === 'quota' || error === 'trial'
   const final = error !== null && FINAL_ERRORS.includes(error)
   return (
@@ -167,6 +174,7 @@ function ReelProgress({ job: first, title, reload, skip }: { job: VideoJob; titl
             <div className="flex flex-wrap gap-2">
               {final ? null : paying ? <Link href="/langganan" className={cx(PRIMARY, 'h-11')}>{h('options')}</Link>
                 : <button type="button" disabled={asked} className={cx(PRIMARY, 'h-11')} onClick={() => void retry()}>{t('reel.retry')}</button>}
+              {edit && !final && <button type="button" disabled={asked} className={cx(SECONDARY, 'h-11')} onClick={edit}>{t('reel.edit')}</button>}
               <Link href="/boost" className={cx(final ? PRIMARY : SECONDARY, 'h-11')}>{h(final ? 'toCarousel' : 'toBoost')}</Link>
               <button type="button" className={cx('-ml-2 h-11 rounded-lg px-2 text-sm font-semibold text-accent-deep hover:underline', FOCUS)} onClick={skip}>{t('reel.empty')}</button>
             </div>

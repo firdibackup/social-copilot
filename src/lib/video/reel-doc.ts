@@ -31,8 +31,8 @@ export interface ReelPart {
   visuals: readonly ReelVisual[]
 }
 
-/** A breath between two scenes, and a moment to look at the last one. */
-export const SCENE_GAP_MS = 250
+/** No wait between scenes, a line already ends on a short tail (owner, 30 Dec 2026: too many breaks); the last scene is held a moment longer. */
+export const SCENE_GAP_MS = 0
 const TAIL_MS = 900
 /** No shot stands longer than this (owner's rule, 28 Dec 2026), and a scene is cut about this often. */
 export const STILL_MS = 4000

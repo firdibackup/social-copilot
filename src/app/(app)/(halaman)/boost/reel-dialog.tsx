@@ -3,9 +3,10 @@
 import { useLocale, useTranslations } from 'next-intl'
 import dynamic from 'next/dynamic'
 import { useEffect, useRef, useState } from 'react'
-import { PiArrowsClockwise, PiFilmSlate } from 'react-icons/pi'
+import { PiArrowsClockwise, PiPencilSimpleLine } from 'react-icons/pi'
 import { voicesFor, type VoiceName } from '@/lib/video/options'
 import { inLanguage, SUPER_PRESETS } from '@/lib/video/presets'
+import { REEL_LENGTH_NAMES, type ReelLength } from '@/lib/video/reel-text'
 
 // It brings the drawing engine along, which this page needs for nothing else.
 const StylePreview = dynamic(() => import('./style-preview'), { ssr: false })
@@ -18,12 +19,13 @@ export function ReelDialog({ idea, language, busy, failure, tiktok, onMake, onCl
   idea: { title: string }; language: string; busy: boolean; failure: string | null
   /** From a TikTok film: the brand's pillars to choose from, the matched one first chosen, and the owner's word that they may use the film. */
   tiktok?: { pillars: { id: string; name: string }[]; pillarId: string | null }
-  onMake: (voice: VoiceName, music: boolean, textStyle: string, pillarId: string | null) => void; onClose: () => void
+  onMake: (voice: VoiceName, music: boolean, textStyle: string, pillarId: string | null, length: ReelLength) => void; onClose: () => void
 }) {
   const t = useTranslations('ideas.reel')
   const ref = useRef<HTMLDialogElement>(null)
   const voices = voicesFor(language)
   const [voice, setVoice] = useState<VoiceName>(voices[0].name)
+  const [length, setLength] = useState<ReelLength>('ringkas')
   const [music, setMusic] = useState(true)
   const locale = useLocale() === 'en' ? 'en' : 'id'
   const [style, setStyle] = useState(SUPER_PRESETS[0])
@@ -34,7 +36,7 @@ export function ReelDialog({ idea, language, busy, failure, tiktok, onMake, onCl
     <dialog ref={ref} aria-labelledby="reel-title" onCancel={(event) => { if (busy) event.preventDefault() }} onClose={onClose}
       onClick={(event) => { if (event.target === event.currentTarget && !busy) event.currentTarget.close() }}
       className="m-auto max-h-[calc(100dvh-1.5rem)] w-[min(28rem,calc(100vw-1.5rem))] rounded-2xl border border-hairline bg-white p-0 text-ink shadow-xl backdrop:bg-[rgb(20_21_31/0.36)] backdrop:backdrop-blur-[3px]">
-      <form onSubmit={(event) => { event.preventDefault(); onMake(voice, music, style.id, pillarId || null) }} className="space-y-4 p-5">
+      <form onSubmit={(event) => { event.preventDefault(); onMake(voice, music, style.id, pillarId || null, length) }} className="space-y-4 p-5">
         <div>
           <h2 id="reel-title" className="text-lg font-semibold">{t('title')}</h2>
           <p className="mt-1 line-clamp-2 text-sm font-medium break-words">{idea.title}</p>
@@ -50,6 +52,17 @@ export function ReelDialog({ idea, language, busy, failure, tiktok, onMake, onCl
             </select>
           </label>
         )}
+        <fieldset disabled={busy}>
+          <legend className="mb-1.5 text-sm font-semibold">{t('length')}</legend>
+          <div className="grid gap-2">
+            {REEL_LENGTH_NAMES.map((name) => (
+              <label key={name} className={CHOICE}>
+                <input type="radio" name="length" checked={length === name} onChange={() => setLength(name)} className="size-4 shrink-0 accent-accent outline-none" />
+                <span className="min-w-0 py-1.5"><span className="block font-medium">{t(`lengths.${name}.name`)}</span><span className="block text-xs text-ink-muted">{t(`lengths.${name}.hint`)}</span></span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
         <fieldset disabled={busy}>
           <legend className="mb-1.5 text-sm font-semibold">{t('style')}</legend>
           <div className="flex gap-3">
@@ -104,7 +117,7 @@ export function ReelDialog({ idea, language, busy, failure, tiktok, onMake, onCl
             className={`h-11 flex-1 rounded-lg border border-hairline bg-white px-4 text-sm font-semibold hover:bg-zinc-50 disabled:text-zinc-500 sm:flex-none ${FOCUS}`}>{t('cancel')}</button>
           <button disabled={busy}
             className={`inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-lg bg-accent px-4 text-sm font-semibold text-white hover:bg-accent-deep disabled:opacity-60 sm:flex-none ${FOCUS}`}>
-            {busy ? <PiArrowsClockwise size={16} aria-hidden="true" className="animate-spin motion-reduce:animate-none" /> : <PiFilmSlate size={16} aria-hidden="true" />}
+            {busy ? <PiArrowsClockwise size={16} aria-hidden="true" className="animate-spin motion-reduce:animate-none" /> : <PiPencilSimpleLine size={16} aria-hidden="true" />}
             {t(busy ? 'starting' : 'make')}
           </button>
         </div>

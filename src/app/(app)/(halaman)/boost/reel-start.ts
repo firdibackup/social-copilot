@@ -13,13 +13,14 @@ import { SUPER_PRESETS, superPreset } from '@/lib/video/presets'
 import { createVideoProject, deleteVideoProject } from '@/lib/video/projects'
 import type { ReelPayload } from '@/lib/video/reel'
 import { isGriefOrCrime } from '@/lib/video/reel-script'
+import { isReelLength } from '@/lib/video/reel-text'
 import { assertReelAffordable } from '@/lib/video/requests'
 
 interface Trend { id: string; title: string; summary: string; url: string; source: string }
 
-/** A Reels of this trend: the one that is still open, or a new project with its job. `made` runs only for a new one. */
+/** A Reels of this trend: the one that is still open, or a new project whose script is written first, for its owner to approve. `made` runs only for a new one. */
 export async function startReel(
-  scope: AccountScope, trend: Trend, { voice, music, textStyle, tiktok }: { voice?: VoiceName; music: boolean; textStyle?: unknown; tiktok?: ReelPayload['tiktok'] }, made: () => Promise<void>,
+  scope: AccountScope, trend: Trend, { voice, music, textStyle, length, tiktok }: { voice?: VoiceName; music: boolean; textStyle?: unknown; length?: unknown; tiktok?: ReelPayload['tiktok'] }, made: () => Promise<void>,
 ): Promise<{ href: string }> {
   if (isGriefOrCrime(trend)) throw new VideoError('story_sensitive')
   const open = await openReelProject(scope, trend.id)
@@ -29,9 +30,9 @@ export async function startReel(
   const projectId = await createVideoProject(scope, {
     title: trend.title, doc: emptyDoc(), source: { trendId: trend.id, title: trend.title, url: trend.url, source: trend.source },
   })
-  const payload: ReelPayload = { trendId: trend.id, language, voice: voice ?? voicesFor(language)[0].name, music, textStyle: (superPreset(textStyle) ?? SUPER_PRESETS[0]).id, ...(tiktok ? { tiktok } : {}) }
+  const payload: ReelPayload = { trendId: trend.id, language, voice: voice ?? voicesFor(language)[0].name, music, textStyle: (superPreset(textStyle) ?? SUPER_PRESETS[0]).id, length: isReelLength(length) ? length : 'ringkas', ...(tiktok ? { tiktok } : {}) }
   try {
-    await enqueueVideoJob(scope, { kind: 'reel', projectId, payload })
+    await enqueueVideoJob(scope, { kind: 'script', projectId, payload })
   } catch (error) {
     await deleteVideoProject(scope, projectId)
     // Another tab was first by a blink; the database lets only one through.

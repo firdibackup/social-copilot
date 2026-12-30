@@ -298,7 +298,7 @@
     "title": "Make a Reel",
     "style": "Text style",
     "styleLater": "You can change it later in the editor.",
-    "explain": "This story becomes a video with a voice and captions. You can change everything afterwards.",
+    "explain": "The script is written first for you to read. The video is made only once you approve it.",
     "voice": "Voice",
     "sound": {
       "Ardi": "Male",
@@ -310,20 +310,35 @@
     "withMusic": "Background music",
     "noMusic": "No music",
     "calm": "Stories about a death, a disaster, an accident or a crime are not turned into reels. Make a carousel instead.",
-    "credit": "It costs the same credits as a 5-slide carousel. If it fails or you cancel, the credits come back.",
-    "check": "The script, photos and videos are put together from the story automatically. Check the numbers, names and pictures before you publish.",
+    "credit": "Writing the script uses no credits. Once you approve it, the price is that of a 5-slide carousel, and it comes back if the video fails or is cancelled.",
+    "check": "The script is written from the news story. Check its numbers and names before you approve.",
     "cancel": "Cancel",
-    "make": "Make Reel",
+    "make": "Write the script",
     "starting": "Preparing…",
     "mine": "My videos",
     "spent": "Your allowance is not enough to make a Reel.",
     "spentText": "You can still edit and download the videos you have.",
     "options": "See the options",
-    "explainTikTok": "We write a new version of this topic with its own script, voice and subtitles. Pieces of the video are used without their sound, with the maker’s name.",
+    "explainTikTok": "We write a new script on this topic for you to read. Once you approve it, the video is made with its own voice and subtitles. Pieces of the TikTok film are used without its sound, with its maker named.",
     "pillar": "Content pillar",
     "pillarNone": "No pillar, general news",
-    "checkTikTok": "Check the facts, numbers and pictures before you publish. What a TikTok video says may not be true.",
-    "rights": "I have permission to use pieces of this video, or will replace them before publishing."
+    "checkTikTok": "Check the facts and numbers before you approve. What a TikTok says may not be true.",
+    "rights": "I have permission to use pieces of this video, or will replace them before publishing.",
+    "length": "Length",
+    "lengths": {
+      "ringkas": {
+        "name": "Short, 40 to 50 seconds",
+        "hint": "Tight, with every key fact still in it."
+      },
+      "lengkap": {
+        "name": "Full, 60 to 90 seconds",
+        "hint": "Room for background and examples."
+      },
+      "panjang": {
+        "name": "Long, up to about 2.5 minutes",
+        "hint": "For stories with a lot in them."
+      }
+    }
   },
   "tiktok": {
     "about": "The videos liked fastest on TikTok’s topic pages in the last 7 days. TikTok does not show view counts here, so the order uses likes per hour.",

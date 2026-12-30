@@ -7,11 +7,12 @@ import { describeError } from '../errors'
 import { chatCompletion, RouterApiError, type ChatMessage } from '../nine-router'
 import { VideoError } from './error'
 import { claimedAmounts, halfChanges, hiddenChanges, isSilence, namesOwner, sentencesOf, strangeAmounts, strangeNames, unknownNumbers } from './reel-facts'
+import { REEL_LENGTHS, spokenWords, wordsIn, type NarrationLine, type ReelLength } from './reel-text'
 
 /**
  * The story of a reel as one narration, written before anything is thought about pictures: a question, its answer, and
- * the sentences that lead there. It is as long as the story needs (owner, 30 Dec 2026: "prioritas naskahnya jelas
- * dahulu"); the structure is the one of the accounts he pointed at, the voice stays Carousely's own.
+ * the sentences that lead there. How long it may be is the owner's choice (`ReelLength`), never filled with what the story
+ * doesn't say; the structure is the one of the accounts he pointed at, the voice stays Carousely's own.
  */
 
 /** Who writes it, best first (compared on five stories, 30 Dec 2026); after them the app's own text model. */
@@ -80,7 +81,7 @@ Candinya tetap di situ, cuma tertutup abu dan dilupakan orang.
 Sekarang coba pikir, ada berapa bukit lagi yang isinya bukan tanah?
 
 PANJANG
-Sepanjang yang dibutuhkan ceritanya sampai jelas, biasanya 130 sampai 220 kata. Bahan tipis cukup 90. Jangan dipanjangkan dengan pengulangan, jangan dipotong sebelum kesimpulan.
+{panjang}
 
 JUJUR
 - Fakta, nama, angka, tanggal, dan tempat hanya dari bahan. Jangan menebak, membulatkan, atau menambah sebab. Yang tidak ada di bahan tidak dibicarakan; jangan bilang "belum dijelaskan".
@@ -96,6 +97,14 @@ JUJUR
 JAWABAN
 Teks biasa: baris TANYA, baris INTI, satu baris kosong, lalu naskahnya, satu kalimat per baris. Tanpa nomor, tanpa nama bagian, tanpa catatan.`
 
+/** The section PANJANG for each choice. */
+const LENGTH: Record<ReelLength, string> = {
+  ringkas: `RINGKAS: ${REEL_LENGTHS.ringkas.words.join(' sampai ')} kata, termasuk baris bab. Padat, tapi penonton tetap dapat semuanya: hook, kenalan (siapa, di mana, kapan), jalannya cerita, angka terpentingnya, dan satu kesimpulan. Satu kalimat HOOK, satu kalimat KENALKAN bila cukup, 11 sampai 15 baris seluruhnya, paling banyak SATU baris bab. Setiap kalimat membawa hal baru: buang pengulangan, kata pengisi, dan tanya jawab yang tidak menambah apa-apa. Dua fakta kecil yang satu gagasan digabung dalam satu kalimat pendek. Yang dibuang adalah hiasan dan fakta sampingan, bukan bagian ceritanya.`,
+  lengkap: `LENGKAP: ${REEL_LENGTHS.lengkap.words.join(' sampai ')} kata, termasuk baris bab. Ceritanya diberi ruang: sebab, belokan, dan artinya buat penonton ikut dijelaskan.`,
+  panjang: `PANJANG: ${REEL_LENGTHS.panjang.words.join(' sampai ')} kata, termasuk baris bab, 2 sampai 5 bab. Ceritakan sampai tuntas: latar, urutan kejadian, sebab, pihak yang terlibat, dan akibatnya, selama semuanya ada di bahan.`,
+}
+const LENGTH_RULE = 'Hitung katanya sebelum mengirim. Kalau semua fakta bahan sudah terpakai dan naskahnya masih kurang dari itu, kirim yang lebih pendek. Jangan dipanjangkan dengan pengulangan atau karangan, dan jangan berhenti sebelum kesimpulan.'
+
 const EDITOR = `Sekarang jadilah redaktur yang galak. Baca naskahmu keras-keras sebagai penonton yang belum tahu apa-apa dan hanya mendengar sekali. Perbaiki:
 - Hook yang datar, tidak jelas bendanya, atau tidak dijawab naskahnya.
 - Kalimat yang tidak nyambung dengan kalimat sebelumnya, loncat, atau membuat orang bertanya "maksudnya?".
@@ -103,14 +112,16 @@ const EDITOR = `Sekarang jadilah redaktur yang galak. Baca naskahmu keras-keras 
 - Kalimat yang terdengar seperti tulisan, terjemahan, atau siaran pers. Ucapan harus luwes di mulut.
 - Fakta yang tidak ada di bahan, dilebihkan, atau diulang, termasuk kesimpulan yang disampaikan dua kali.
 - Kesimpulan yang tidak menjawab TANYA, atau penutup yang hambar.
+- Panjang yang meleset dari bagian PANJANG.
 Kirim naskah akhirnya saja, dalam bentuk yang sama persis.`
 
 const IN_ENGLISH = 'Write the narration in plain spoken English. Keep the two keys TANYA and INTI and the "# " marks as they are.'
 
-export interface NarrationLine { text: string; /** A chapter mark: spoken, and shown large. */ chapter: boolean }
 export interface Narration { question: string; gist: string; lines: NarrationLine[] }
+/** `thin`: the story had too little for the length that was asked for. */
+export type Told = Narration & { thin: boolean }
 
-export function buildNarrationMessages(story: BoostStory, language: ContentLanguage): ChatMessage[] {
+export function buildNarrationMessages(story: BoostStory, language: ContentLanguage, length: ReelLength): ChatMessage[] {
   const { tiktok } = story
   const prompt = [
     'BAHAN',
@@ -122,7 +133,7 @@ export function buildNarrationMessages(story: BoostStory, language: ContentLangu
     ...(tiktok?.angle ? [`Sudut pandang yang dipilih: ${quote(tiktok.angle)}. Pakai sejauh bahannya mendukung, tanpa fakta baru dan tanpa promosi.`] : []),
     ...(language === 'en' ? [IN_ENGLISH] : []),
   ].join('\n')
-  return [{ role: 'system', content: languagePrompt(NARRATOR, language) }, { role: 'user', content: prompt }]
+  return [{ role: 'system', content: languagePrompt(NARRATOR.replace('{panjang}', () => `${LENGTH[length]}\n${LENGTH_RULE}`), language) }, { role: 'user', content: prompt }]
 }
 
 /** Everything the narration may take a fact from, as one text. */
@@ -130,7 +141,6 @@ export const toldStory = (story: BoostStory): BoostStory =>
   (story.tiktok?.background ? { ...story, article: `${story.article}\n${story.tiktok.background.title}. ${story.tiktok.background.text}` } : story)
 
 const CHAPTER_WORDS = 6
-const wordsIn = (text: string) => text.split(/\s+/).filter(Boolean).length
 
 export function readNarration(answer: string): Narration {
   const rows = answer.replace(/```\w*/g, '').replaceAll('**', '').split('\n').map((row) => row.replace(/\s+/g, ' ').trim()).filter(Boolean)
@@ -144,7 +154,16 @@ export function readNarration(answer: string): Narration {
   return { question: said('TANYA'), gist: said('INTI'), lines }
 }
 
-const WORDS = { short: 70, long: 270, least: 50 }
+/** Under this there is no story, whatever length was asked for. */
+const WORDS_LEAST = 50
+/** How far from the asked length still counts as it. */
+const ROOM = 0.05
+/** How many spoken words a narration is too short (below 0) or too long (above 0). */
+function lengthOff(lines: readonly NarrationLine[], length: ReelLength): number {
+  const count = lines.reduce((sum, { text }) => sum + spokenWords(text), 0)
+  const [least, most] = REEL_LENGTHS[length].words
+  return count < least * (1 - ROOM) ? Math.floor(count - least) : count > most * (1 + ROOM) ? Math.ceil(count - most) : 0
+}
 const BANNED = [
   'sebenarnya', 'pada dasarnya', 'perlu diketahui', 'di era digital', 'tahukah kamu', 'ternyata', 'game changer',
   'gila', 'geger', 'heboh', 'wajib tahu', 'viral', 'fyp', 'rahasia', 'dijamin', 'pasti berhasil', 'terbaik', 'nomor 1', 'termurah', 'terlaris', 'anda', 'gue', 'lo',
@@ -162,12 +181,12 @@ const textOf = ({ lines }: Pick<Narration, 'lines'>) => lines.map(({ text }) => 
 /** Sentences that would mislead: they go when no rewrite puts them right. */
 const isWrong = (text: string, story: BoostStory) => isSilence(text, story) || saysRelativeDay(text) || unknownNumbers(text, story).length > 0
 
-export function narrationIssues(narration: Narration, story: BoostStory, language: ContentLanguage): string[] {
+export function narrationIssues(narration: Narration, story: BoostStory, language: ContentLanguage, length: ReelLength): string[] {
   const { lines } = narration
   const about = `${story.title} ${story.summary}`
   const whole = textOf(narration)
   const low = whole.toLowerCase().replaceAll('’', "'")
-  const count = wordsIn(whole)
+  const off = lengthOff(lines, length)
   const banned = (language === 'en' ? [...BANNED, ...BANNED_ENGLISH] : BANNED).filter((word) => new RegExp(`(?<!\\p{L})${word}(?!\\p{L})`, 'u').test(low))
   const strange = [...new Set([...unknownNumbers(whole, story), ...strangeAmounts(whole, story)])]
   const names = language === 'en' ? [] : [...new Set(lines.flatMap(({ text }) => strangeNames(text, story)))].filter((word) => word.length > 3)
@@ -188,35 +207,37 @@ export function narrationIssues(narration: Narration, story: BoostStory, languag
       ]
     }),
     ...(banned.length ? [`Kata terlarang: ${banned.join(', ')}.`] : []),
-    ...(count < WORDS.short ? [`Baru ${count} kata, ceritanya belum utuh. Lengkapi kenalan, sebab, dan kesimpulannya dari bahan.`] : []),
-    ...(count > WORDS.long ? [`${count} kata, kepanjangan. Buang fakta yang tidak membantu menjawab TANYA.`] : []),
+    ...(off < 0 ? [`Naskahnya kurang ${-off} kata dari panjang yang diminta. Tambahkan fakta, sebab, atau akibat dari BAHAN yang belum dipakai. Kalau bahannya sudah habis, jangan mengarang atau mengulang: kirim apa adanya.`] : []),
+    ...(off > 0 ? [`Naskahnya kelebihan ${off} kata. Buang fakta sampingan dan kalimat yang mengulang, padatkan sisanya; hook, kenalan, jalan cerita, dan kesimpulan tetap ada.`] : []),
     ...(lines.filter(({ text }) => CONCLUDES.test(text)).length > 1 ? ['Kesimpulannya disampaikan dua kali. Pakai satu, tepat sebelum kalimat penutup.'] : []),
     ...(lines.at(-1)!.chapter ? ['Naskah berhenti di baris bab. Tutup dengan kesimpulan.'] : []),
     ...lines.filter(({ text, chapter }) => chapter && !text.endsWith('?')).map(({ text }) => `Baris bab "${text}" janggal kalau diucapkan. Jadikan pertanyaan pendek yang dijawab bagian sesudahnya.`),
-    ...(lines.length > 10 && !lines.some(({ chapter }) => chapter) ? ['Belum ada baris bab "# " di titik belok ceritanya.'] : []),
+    ...(lines.length > (length === 'ringkas' ? 15 : 10) && !lines.some(({ chapter }) => chapter) ? ['Belum ada baris bab "# " di titik belok ceritanya.'] : []),
   ]
 }
 
 const fixMessage = (issues: readonly string[]) => `Naskahmu belum memenuhi aturan:\n${issues.map((issue) => `- ${issue}`).join('\n')}\nPerbaiki hanya itu, jaga ceritanya tetap nyambung, dan kirim ulang seluruh naskah dalam bentuk yang sama persis.`
 
-const FIXES = 2
+const FIXES = 3
 
 /**
- * Draft, an editor's pass over it, then at most two rounds for what code finds wrong. The answer with the fewest slips is
- * used; a sentence that still misleads is left out. Only a story too thin for a narration fails.
+ * Draft, an editor's pass over it, then a few rounds for what code finds wrong. The answer with the fewest slips is
+ * used; a sentence that still misleads is left out. Only a story too thin for any narration fails: one too thin for the
+ * length that was asked for comes back shorter, and says so.
  */
-export async function writeNarration(told: BoostStory, language: ContentLanguage, signal: AbortSignal): Promise<Narration> {
+export async function writeNarration(told: BoostStory, language: ContentLanguage, signal: AbortSignal, length: ReelLength = 'lengkap'): Promise<Told> {
   const story = toldStory(told)
-  const messages = buildNarrationMessages(told, language)
-  let best: { narration: Narration; issues: string[]; wrong: number } | null = null
+  const messages = buildNarrationMessages(told, language, length)
+  let best: { narration: Narration; issues: string[]; score: number } | null = null
   let last = ''
   const read = (answer: string) => {
     try {
       const narration = readNarration(answer)
-      const issues = narrationIssues(narration, story, language)
+      const issues = narrationIssues(narration, story, language, length)
       const wrong = narration.lines.filter(({ text }) => isWrong(text, story)).length
       last = answer
-      return { narration, issues, wrong }
+      // A sentence that misleads weighs most; then the length, because the owner chose it; then every other slip.
+      return { narration, issues, score: wrong * 100 + Math.abs(lengthOff(narration.lines, length)) / 4 + issues.length }
     } catch (error) {
       if (!(error instanceof AiOutputError)) throw error
       return null
@@ -229,21 +250,21 @@ export async function writeNarration(told: BoostStory, language: ContentLanguage
   best = read(await ask(EDITOR)) ?? best
   for (let round = 0; round < FIXES && best.issues.length; round++) {
     const next = read(await ask(fixMessage(best.issues)))
-    if (next && (next.wrong < best.wrong || (next.wrong === best.wrong && next.issues.length < best.issues.length))) best = next
+    if (next && next.score < best.score) best = next
   }
   if (best.issues.length) console.warn('[video] naskah dipakai dengan catatan:', best.issues)
   const lines = best.narration.lines.flatMap((line): NarrationLine[] => {
     const text = sentencesOf(line.text).filter((sentence) => !isWrong(sentence, story)).join(' ')
     return text ? [{ ...line, text }] : []
   })
-  if (wordsIn(textOf({ lines })) < WORDS.least || lines.length < 4) throw new VideoError('script', best.issues.join(' '))
-  return { ...best.narration, lines }
+  if (wordsIn(textOf({ lines })) < WORDS_LEAST || lines.length < 4) throw new VideoError('script', best.issues.join(' '))
+  return { ...best.narration, lines, thin: lengthOff(lines, length) < 0 }
 }
 
 /** One scene's words: the lines spoken over one picture, with what the big text makes of them. */
 export interface NarrationScene { text: string; /** How many words from its start are a chapter mark. */ chapter: number }
 
-const SCENE = { most: 12, chars: [130, 170, 210, 300], shortHook: 32 }
+const SCENE = { most: 12, mostLong: 18, long: 1700, chars: [130, 170, 210, 300], shortHook: 32 }
 
 /** The narration cut into scenes of about eight seconds: a chapter always opens one, and the hook has one to itself. */
 export function scenesOf({ lines }: Pick<Narration, 'lines'>): NarrationScene[] {
@@ -255,6 +276,8 @@ export function scenesOf({ lines }: Pick<Narration, 'lines'>): NarrationScene[] 
     if (joins) return [...scenes.slice(0, -1), { ...before, text: `${before.text} ${spoken}`, open: false }]
     return [...scenes, { text: spoken, chapter: heading ? wordsIn(spoken) : 0, open: heading }]
   }, [])
-  const scenes = SCENE.chars.map(cut).find((one, index) => one.length <= SCENE.most || index === SCENE.chars.length - 1)!
+  // A story of two minutes gets more scenes instead of longer ones.
+  const most = lines.reduce((sum, { text }) => sum + text.length, 0) > SCENE.long ? SCENE.mostLong : SCENE.most
+  const scenes = SCENE.chars.map(cut).find((one, index) => one.length <= most || index === SCENE.chars.length - 1)!
   return scenes.map(({ text, chapter }) => ({ text, chapter }))
 }

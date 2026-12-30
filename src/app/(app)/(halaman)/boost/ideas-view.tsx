@@ -246,9 +246,9 @@ export function IdeasView({ ideas, lockedCount, lastRunAt, moments, now, locale,
       {asking && (
         <ReelDialog key={asking.id} idea={asking} language={reelLanguage} busy={opening === `reel-${asking.id}`} failure={failure?.key === `reel-${asking.id}` ? failure.text : null} onClose={() => setAsking(null)}
           tiktok={asking.tiktok && { pillars: tiktok?.pillars ?? [], pillarId: asking.tiktok.pillarId }}
-          onMake={(voice, music, textStyle, pillarId) => open(`reel-${asking.id}`, () => (asking.tiktok
-            ? startTikTokReelAction(asking.id, { voice, music, textStyle, pillarId, rights: true })
-            : startTrendReelAction(asking.id, voice, music, textStyle)))} />
+          onMake={(voice, music, textStyle, pillarId, length) => open(`reel-${asking.id}`, () => (asking.tiktok
+            ? startTikTokReelAction(asking.id, { voice, music, textStyle, length, pillarId, rights: true })
+            : startTrendReelAction(asking.id, voice, music, textStyle, length)))} />
       )}
     </div>
   )

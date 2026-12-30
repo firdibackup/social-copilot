@@ -15,6 +15,7 @@ import { isSilence, sentencesOf, unknownNumbers } from './reel-facts'
 import { showsProduct } from './reel-named'
 import { ABOUT_SOURCE, askWriters, DRESSERS, scenesOf, toldStory, writeNarration, type NarrationScene } from './reel-narration'
 import { buildDressMessages, CAPTION_LEAD_MAX, COVER_TITLE_MAX, dressFixMessage, HASHTAGS, reelSourceLine } from './reel-prompt'
+import type { NarrationLine } from './reel-text'
 import { brokenMark, misread, repairSpoken, shownOf } from './spoken'
 
 export interface ReelScript {
@@ -162,9 +163,9 @@ export function readDress(content: string, scenes: readonly NarrationScene[], st
 
 const TRIES = 3
 
-/** Writes the story first (reel-narration.ts), then has every scene of it made ready. The words never change after that. */
-export async function writeReelScript(story: BoostStory, brand: BrandContext | null, language: ContentLanguage, signal: AbortSignal): Promise<ReelScript> {
-  const scenes = scenesOf(await writeNarration(story, language, signal))
+/** Takes the approved lines, or writes the story first (reel-narration.ts), then has every scene of it made ready. The words never change after that. */
+export async function writeReelScript(story: BoostStory, brand: BrandContext | null, language: ContentLanguage, signal: AbortSignal, approved?: NarrationLine[]): Promise<ReelScript> {
+  const scenes = scenesOf(approved ? { lines: approved } : await writeNarration(story, language, signal))
   const messages = buildDressMessages(story, scenes.map(({ text }) => text), brand, language)
   let best: { script: ReelScript; issues: string[] } | null = null
   let retry: typeof messages = []

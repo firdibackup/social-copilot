@@ -6,7 +6,7 @@ import { db, unwrap } from '../supabase'
 import type { VideoDoc } from './doc'
 import { isCurrent } from './doc-key'
 import { answered, VideoError } from './error'
-import { projectJobs } from './jobs'
+import { projectJobs, reelDraft } from './jobs'
 import { videoMediaByIds } from './media'
 import type { CoverChoice, ProjectPost, ReelScene, VideoCover, VideoProjectDetail, VideoProjectSummary, VideoRender } from './options'
 import { removeVideoFiles, signVideoPaths } from './storage'
@@ -75,6 +75,7 @@ export async function listVideoProjects(scope: AccountScope): Promise<VideoProje
     // Newest first; a job that finished has nothing left to say in the list.
     job: jobs.filter((job) => job.projectId === row.id && job.status !== 'ready' && job.status !== 'cancelled')
       .toSorted((a, b) => b.createdAt.localeCompare(a.createdAt))[0] ?? null,
+    toApprove: !docs[index]?.clips.length && jobs.some((job) => job.projectId === row.id && job.kind === 'script' && job.status === 'ready'),
     file: !row.render ? 'none' as const : docs[index] && isCurrent(row.render, { revision: row.revision, doc: docs[index] }) ? 'ready' as const : 'stale' as const,
     post: posts.get(row.id) ?? null,
   }))
@@ -120,10 +121,10 @@ async function toCover({ cover }: ProjectRow): Promise<VideoCover | null> {
 export async function getVideoProject(scope: AccountScope, id: string): Promise<VideoProjectDetail> {
   const row = await loadVideoProject(scope, id)
   const shown = [...new Set([...docAssetIds(row.doc), ...(row.cover?.picture ? [row.cover.picture.assetId] : [])])]
-  const [media, jobs, render, cover] = await Promise.all([videoMediaByIds(scope.userId, shown), projectJobs(scope.userId, [id]), toRender(row), toCover(row)])
+  const [media, jobs, draft, render, cover] = await Promise.all([videoMediaByIds(scope.userId, shown), projectJobs(scope.userId, [id]), reelDraft(scope.userId, id), toRender(row), toCover(row)])
   return {
     id, title: row.title, doc: row.doc, revision: row.revision, caption: row.caption, script: row.script ?? [],
-    source: row.source && { title: row.source.title, url: row.source.url, source: row.source.source }, render, cover, jobs, media,
+    source: row.source && { title: row.source.title, url: row.source.url, source: row.source.source }, render, cover, jobs, draft: draft?.draft ?? null, media,
   }
 }
 

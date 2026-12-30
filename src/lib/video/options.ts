@@ -1,10 +1,11 @@
 import type { PostStatus } from '../post-status'
 import type { CoverWords } from './cover-design'
 import type { Motion, Transition, VideoDoc } from './doc'
+import type { ReelDraft } from './reel-text'
 
 /** What the browser and the server share about projects, files and jobs. No server code here. */
 
-export type JobKind = 'reel' | 'render' | 'media' | 'import' | 'voice' | 'image' | 'subtitle'
+export type JobKind = 'script' | 'reel' | 'render' | 'media' | 'import' | 'voice' | 'image' | 'subtitle'
 export type JobStatus = 'pending' | 'running' | 'ready' | 'failed' | 'cancelled'
 export type AssetKind = 'video' | 'audio' | 'image'
 
@@ -13,7 +14,7 @@ export const VIDEO_ERRORS = [
   'server', 'busy', 'connection', 'refused', 'quota', 'trial', 'storage', 'stopped', 'cancelled',
   'project_missing', 'project_broken', 'asset_missing', 'daily_limit', 'too_many_projects', 'reel_running', 'reel_exists', 'invalid_media', 'invalid_doc', 'empty_doc', 'too_short', 'over_limit', 'conflict',
   'too_big', 'too_long', 'bad_file', 'rights_missing', 'bad_link', 'link_unsupported', 'source_blocked', 'source_failed', 'no_license', 'license_limits', 'license_sharealike', 'start_late',
-  'trend_missing', 'trend_locked', 'article_unreadable', 'tiktok_unreadable', 'script', 'no_pictures', 'pictures_busy', 'voice', 'image', 'subtitle', 'no_speech', 'in_use',
+  'trend_missing', 'trend_locked', 'article_unreadable', 'tiktok_unreadable', 'script', 'script_short', 'script_long', 'script_line', 'script_missing', 'no_pictures', 'pictures_busy', 'voice', 'image', 'subtitle', 'no_speech', 'in_use',
   'trial_length', 'not_rendered', 'already_published', 'post_locked', 'post_publishing', 'caption_long', 'time_invalid', 'publish_closed', 'reels_closed', 'story_sensitive',
 ] as const
 /** A second try ends the same way: no Coba lagi for these. */
@@ -22,7 +23,7 @@ export type VideoErrorCode = (typeof VIDEO_ERRORS)[number]
 export const isVideoError = (value: unknown): value is VideoErrorCode => VIDEO_ERRORS.some((code) => code === value)
 
 /** What a running job is doing, as a key of video.json `steps`. */
-export const JOB_STEPS = ['', 'reading', 'writing', 'voice', 'visuals', 'visuals_waiting', 'rewriting', 'assembling', 'fetching', 'converting', 'painting', 'listening', 'preparing', 'drawing', 'saving'] as const
+export const JOB_STEPS = ['', 'reading', 'writing', 'dressing', 'voice', 'visuals', 'visuals_waiting', 'rewriting', 'assembling', 'fetching', 'converting', 'painting', 'listening', 'preparing', 'drawing', 'saving'] as const
 export type JobStep = (typeof JOB_STEPS)[number]
 
 const MB = 1024 * 1024
@@ -54,7 +55,7 @@ export interface ExportTerms {
   trial: { maxSeconds: number; repeats: number; days: number; videos: number; deleteAt: string | null } | null
 }
 /** Per user in 24 hours; a paid plan has its own number of renders (`periodVideoDaily`). */
-export const DAILY_LIMITS: Record<JobKind, number> = { reel: 20, render: 30, media: 80, import: 80, voice: 300, image: 30, subtitle: 20 }
+export const DAILY_LIMITS: Record<JobKind, number> = { script: 20, reel: 20, render: 30, media: 80, import: 80, voice: 300, image: 30, subtitle: 20 }
 
 /** Told from the name's ending and the browser's type; the worker looks at the file itself afterwards. */
 export function uploadKind(name: string, type: string): AssetKind | null {
@@ -65,11 +66,12 @@ export function uploadKind(name: string, type: string): AssetKind | null {
   return null
 }
 
+/** `pace`: the rate in percent at which each voice reads a reel about as fast as Ardi does, measured 30 Dec 2026; at 0 Gadis takes a third longer. */
 export const VOICES = [
-  { name: 'id-ID-ArdiNeural', label: 'Ardi', language: 'id' },
-  { name: 'id-ID-GadisNeural', label: 'Gadis', language: 'id' },
-  { name: 'en-US-AndrewNeural', label: 'Andrew', language: 'en' },
-  { name: 'en-US-AvaNeural', label: 'Ava', language: 'en' },
+  { name: 'id-ID-ArdiNeural', label: 'Ardi', language: 'id', pace: 0 },
+  { name: 'id-ID-GadisNeural', label: 'Gadis', language: 'id', pace: 30 },
+  { name: 'en-US-AndrewNeural', label: 'Andrew', language: 'en', pace: -25 },
+  { name: 'en-US-AvaNeural', label: 'Ava', language: 'en', pace: -20 },
 ] as const
 /** Who can read a reel in this language: an Indonesian voice makes English hard to follow. Mixed text is Indonesian with English words. */
 export const voicesFor = (language: string) => VOICES.filter((voice) => voice.language === (language === 'en' ? 'en' : 'id'))
@@ -90,7 +92,7 @@ export interface VideoJob {
   error: VideoErrorCode | null
   projectId: string | null
   assetId: string | null
-  /** voice: assetId, durationMs, words. subtitle: assetId, language, words timed from the file's start. reel: film, the percentage of it that is film, only when it was to be mostly film. The rest: assetId. */
+  /** script: a ReelDraft. voice: assetId, durationMs, words. subtitle: assetId, language, words timed from the file's start. reel: film, the percentage of it that is film, only when it was to be mostly film. The rest: assetId. */
   result: unknown
   createdAt: string
 }
@@ -131,8 +133,10 @@ export interface VideoProjectSummary {
   durationMs: number
   coverUrl: string | null
   updatedAt: string
-  /** The reel or render that waits, runs or failed last. */
+  /** The script, reel or render that waits, runs or failed last. */
   job: VideoJob | null
+  /** Its script waits to be approved. */
+  toApprove: boolean
   /** The MP4: not made yet, up to date, or older than the last change. */
   file: 'none' | 'ready' | 'stale'
   /** The newest post made from it. */
@@ -156,7 +160,10 @@ export interface VideoProjectDetail {
   source: { title: string; url: string; source: string } | null
   render: VideoRender | null
   cover: VideoCover | null
+  /** The newest of each kind that made it. */
   jobs: VideoJob[]
+  /** The script its owner reads, edits and approves before the video is made. */
+  draft: ReelDraft | null
   media: VideoMedia[]
 }
 

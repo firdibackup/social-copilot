@@ -7,7 +7,8 @@ import { textHeight } from './defaults'
 import { SUPER_PRESETS } from './presets'
 import { buildReelDoc, fillSpeed, filmShare, markWords, STILL_MS, type ReelPart, type ReelVisual } from './reel-doc'
 import { parseReelPicks } from './reel-judge'
-import { askWriters, narrationIssues, NARRATORS, readNarration, scenesOf, writeNarration, type NarrationLine } from './reel-narration'
+import { askWriters, narrationIssues, NARRATORS, readNarration, scenesOf, writeNarration } from './reel-narration'
+import type { NarrationLine } from './reel-text'
 import { reelSourceLabel } from './reel-prompt'
 import { isGriefOrCrime, readDress, writeReelScript } from './reel-script'
 import { sharpHit, uprightPart } from './reel-search'
@@ -29,17 +30,18 @@ const spoken = [
   'Kok bisa harga kopi naik padahal peminumnya tetap?',
   'Harga biji kopi sekarang naik 12,5 persen.',
   'Satu karungnya jadi Rp1.500.000.',
-  'Kenaikan itu terasa sampai kedai kecil di Jakarta.',
+  'Kenaikan itu akhirnya terasa juga sampai kedai kecil di Jakarta.',
   '# Kenapa panennya gagal?',
   'Di Lampung hujan turun terus waktu buahnya harus dipetik.',
-  'Buah kopi rusak, jadi biji yang sampai ke pasar tinggal sedikit.',
-  'Pedagang akhirnya berebut barang yang sama, dan harganya terdorong naik.',
-  'Kedai kecil lalu punya dua pilihan, menaikkan harga atau menipiskan untung.',
+  'Buah kopi rusak di pohonnya, jadi biji yang akhirnya sampai ke pasar tinggal sedikit.',
+  'Pedagang akhirnya berebut barang yang sama, dan harganya terus terdorong naik.',
+  'Kedai kecil lalu cuma punya dua pilihan, menaikkan harga atau menipiskan untung.',
+  'Petaninya juga tidak ikut untung, karena hasil kebunnya sendiri berkurang banyak.',
   'Jadi, kopimu mahal karena panennya gagal, bukan karena kedainya serakah.',
-  'Kalau harganya naik lagi, kamu tetap beli?',
+  'Kalau harganya nanti naik lagi, kamu tetap mau beli?',
 ]
 const narration = (lines: readonly string[] = spoken) => ['TANYA: Kenapa kopi mahal?', 'INTI: Panen gagal.', '', ...lines].join('\n')
-const issuesOf = (lines: readonly string[], about = story) => narrationIssues(readNarration(narration(lines)), about, 'id').join(' ')
+const issuesOf = (lines: readonly string[], about = story) => narrationIssues(readNarration(narration(lines)), about, 'id', 'ringkas').join(' ')
 
 describe('narration', () => {
   it('reads question, gist and lines, with a short "# " line as a chapter', () => {
@@ -81,7 +83,9 @@ describe('narration', () => {
     expect(scenes.filter(({ chapter }) => chapter)).toMatchObject([{ chapter: 3, text: expect.stringMatching(/^Kenapa panennya gagal\? Di Lampung/) }])
     expect(scenes.map(({ text }) => text).join(' ')).toBe(lines.map(({ text }) => text).join(' '))
     const long = Array.from({ length: 40 }, (_, at): NarrationLine => ({ text: `Kalimat ${at} yang cukup panjang untuk satu adegan penuh.`, chapter: false }))
-    expect(scenesOf({ lines: long }).length).toBeLessThanOrEqual(12)
+    // Twelve scenes for a short reel; a long one gets more, or a scene would last too long.
+    expect(scenesOf({ lines: long.slice(0, 24) }).length).toBeLessThanOrEqual(12)
+    expect(scenesOf({ lines: long }).length).toBeLessThanOrEqual(18)
   })
 })
 
@@ -98,10 +102,11 @@ describe('writers', () => {
   it('keeps the editor\'s version, and leaves out a sentence that stays wrong', async () => {
     const wrong = narration([...spoken.slice(0, 3), 'Kenaikannya 40 persen dalam setahun.', ...spoken.slice(3)])
     ask.mockResolvedValueOnce(narration(spoken.toReversed())).mockResolvedValue(wrong)
-    const { lines } = await writeNarration(story, 'id', signal)
+    const { lines, thin } = await writeNarration(story, 'id', signal, 'ringkas')
+    expect(thin).toBe(false)
     expect(lines.map(({ text }) => text)).toEqual(spoken.map((line) => line.replace('# ', '')))
-    // A draft, the editor, and no more than two mends.
-    expect(ask).toHaveBeenCalledTimes(4)
+    // A draft, the editor, and no more than three mends.
+    expect(ask).toHaveBeenCalledTimes(5)
   })
 
   it('refuses a story too thin to tell', async () => {
@@ -165,8 +170,9 @@ describe('scenes made ready', () => {
 
   it('stops for good at a story no Reels is made of', async () => {
     ask.mockImplementation(async (messages) => (String(messages[0].content).startsWith('Kamu penulis') ? narration() : answer({ kejahatan: true })))
-    await expect(writeReelScript(story, null, 'id', signal)).rejects.toMatchObject({ code: 'story_sensitive' })
-    expect(ask).toHaveBeenCalledTimes(3)
+    const approved = readNarration(narration()).lines
+    await expect(writeReelScript(story, null, 'id', signal, approved)).rejects.toMatchObject({ code: 'story_sensitive' })
+    expect(ask).toHaveBeenCalledTimes(1)
   })
 
   it('names the source with its day, in the language of the reel', () => {
@@ -334,10 +340,10 @@ describe('reel document', () => {
   it.each(['none', 'fade'] as const)('starts every scene exactly when its voice does, with the transition %s', (transition) => {
     const made = buildReelDoc(parts.map((one) => ({ ...one, scene: { ...one.scene, transition } })), plain)
     const spans = clipSpans(made)
-    expect(made.audio.map((item) => spans.find(({ clip }) => clip.id === item.voice?.clipId)!.startMs)).toEqual([0, 3250, 9500])
-    expect(made.audio.map((item) => item.startMs)).toEqual([0, 3250, 9500])
-    expect(docDurationMs(made)).toBe(9500 + 4000 + 900)
-    expect(made.captions.words[2]).toMatchObject({ text: 'Harga', startMs: 3250, endMs: 3550 })
+    expect(made.audio.map((item) => spans.find(({ clip }) => clip.id === item.voice?.clipId)!.startMs)).toEqual([0, 3000, 9000])
+    expect(made.audio.map((item) => item.startMs)).toEqual([0, 3000, 9000])
+    expect(docDurationMs(made)).toBe(9000 + 4000 + 900)
+    expect(made.captions.words[2]).toMatchObject({ text: 'Harga', startMs: 3000, endMs: 3300 })
     expect(new Set(docAssetIds(made))).toEqual(new Set([id(1), id(2), id(3), id(10), id(20), id(21)]))
   })
 
@@ -359,7 +365,7 @@ describe('reel document', () => {
 
   it('puts quiet music under the voice for the whole reel, and none without a track', () => {
     const music = buildReelDoc(parts, { ...plain, music: { assetId: id(90), durationMs: 8000 } }).audio.filter((item) => item.role === 'music')
-    expect(music.map((item) => [item.startMs, item.durationMs, item.fadeInMs, item.fadeOutMs])).toEqual([[0, 8000, 800, 150], [8000, 6400, 150, 1500]])
+    expect(music.map((item) => [item.startMs, item.durationMs, item.fadeInMs, item.fadeOutMs])).toEqual([[0, 8000, 800, 150], [8000, 5900, 150, 1500]])
     expect(music.every((item) => item.duck && item.volume <= 0.52)).toBe(true)
     expect(doc.audio.some((item) => item.role === 'music')).toBe(false)
   })
