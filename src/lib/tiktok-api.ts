@@ -63,8 +63,10 @@ async function request(path: string, init: RequestInit): Promise<Json> {
   return body
 }
 
+/** The header is set by hand: fetch adds `;charset=UTF-8` to it, and TikTok calls that a malformed request. */
 const form = (params: Record<string, string>): RequestInit => ({
   method: 'POST',
+  headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
   body: new URLSearchParams({ client_key: env('TIKTOK_CLIENT_KEY'), client_secret: env('TIKTOK_CLIENT_SECRET'), ...params }),
 })
 

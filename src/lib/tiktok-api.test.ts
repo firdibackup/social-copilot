@@ -55,4 +55,15 @@ describe('TikTok API', () => {
 
     await expect(exchangeTikTokCode('c')).rejects.toMatchObject({ code: 'invalid_grant', isInvalidToken: true })
   })
+
+  it('sends the login form without a charset, which TikTok refuses', async () => {
+    vi.stubEnv('TIKTOK_CLIENT_KEY', 'k')
+    vi.stubEnv('TIKTOK_CLIENT_SECRET', 's')
+    vi.stubEnv('TIKTOK_REDIRECT_URI', 'https://app/api/auth/tiktok/callback')
+    const fetcher = answer('{"error":"invalid_grant"}')
+    await exchangeTikTokCode('c').catch(() => {})
+
+    const [url, init] = fetcher.mock.calls[0] as unknown as [URL, RequestInit]
+    expect(new Request(url, init).headers.get('content-type')).toBe('application/x-www-form-urlencoded')
+  })
 })
