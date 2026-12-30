@@ -2,7 +2,7 @@
  * What plays when and how loud. Pure, so the preview (WebAudio) and the render mix use the same fades and the same
  * ducking. The overall loudness is set afterwards, by each side its own way (see `./loudness`).
  */
-import type { VideoDoc } from '../doc'
+import type { VideoDoc, VoiceEffect } from '../doc'
 import { clamp, lerp } from './anim'
 import { clipSpans, projectDurationMs } from './time'
 
@@ -28,6 +28,8 @@ export interface AudioSegment {
   fadeInMs: number
   fadeOutMs: number
   duck: boolean
+  /** What changes the voice, before its level. */
+  effect?: VoiceEffect
 }
 
 export function audioSegments(doc: VideoDoc): AudioSegment[] {

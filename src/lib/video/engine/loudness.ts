@@ -13,7 +13,7 @@ export const TARGET_PEAK = -1.5
 export type Decoded = readonly Float32Array[]
 
 /** One segment as interleaved stereo at its own speed, what FFmpeg decodes for the render. */
-function segmentSource(channels: Decoded, segment: AudioSegment): Float32Array {
+export function segmentSource(channels: Decoded, segment: AudioSegment): Float32Array {
   const [left, right = left] = channels
   const level = channels.length === 1 ? MONO_LEVEL : 1
   const first = (segment.trimStartMs * SAMPLE_RATE) / 1000

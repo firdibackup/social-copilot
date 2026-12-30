@@ -171,6 +171,10 @@ export interface Captions {
   tidy?: true
 }
 
+/** How a voice is made to sound, see engine/voice-fx.ts. */
+export type VoiceEffect =
+  | 'deep' | 'high' | 'monster' | 'robot' | 'echo' | 'hall' | 'phone' | 'megaphone' | 'radio' | 'underwater' | 'lofi' | 'electronic' | 'synth' | 'tremble' | 'chipmunk' | 'trickster' | 'elf'
+
 export interface AudioItem {
   id: string
   role: 'voice' | 'music' | 'sfx'
@@ -183,6 +187,8 @@ export interface AudioItem {
   fadeOutMs: number
   /** Music steps down while a voice speaks. */
   duck: boolean
+  /** Older projects don't have it: the sound as it was recorded. */
+  effect?: VoiceEffect
   /** Set on a generated voice, so it can be made again from an edited line. */
   voice: {
     name: string
