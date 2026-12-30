@@ -7,6 +7,7 @@ import { useState, useTransition, type ReactNode, type RefObject } from 'react'
 import { InstagramIcon } from '@/components/instagram-icon'
 import { Notice } from '@/components/notice'
 import { ThreadsIcon } from '@/components/threads-icon'
+import { TikTokIcon } from '@/components/tiktok-icon'
 import { setPlatformsAction } from './actions'
 
 
@@ -21,12 +22,14 @@ interface PlatformDialogProps {
   threads: { enabled: boolean; username: string | null; link: ThreadsLink; locked: boolean }
   /** The first slide as a Story too, once the feed post is out. */
   story: { enabled: boolean; locked: boolean }
+  /** TikTok has a form of its own, because its choices are made per post. Null hides the row. */
+  tiktok: { name: string | null; link: ThreadsLink; enabled: boolean; onOpen: () => void } | null
 }
 
 /**
  * Posting ke mana: Instagram (with its Story) and Threads on or off for this post, each with the account it goes to.
  */
-export function PlatformDialog({ dialogRef, postId, instagram, threads, story }: PlatformDialogProps) {
+export function PlatformDialog({ dialogRef, postId, instagram, threads, story, tiktok }: PlatformDialogProps) {
   const t = useTranslations('editor.platformDialog')
 
   const FAILED = t('message1')
@@ -132,6 +135,42 @@ export function PlatformDialog({ dialogRef, postId, instagram, threads, story }:
             disabled={threads.locked || (threads.link !== 'active' && !threadsOn)}
             note={threadsNote}
           />
+          {tiktok && (
+            <li className="flex items-center gap-3 p-3">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-zinc-100 text-ink"><TikTokIcon /></span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-medium text-ink">TikTok</span>
+                <span className="block break-words text-xs text-ink-muted">
+                  {tiktok.link === 'none' ? (
+                    <>
+                      {t('message2')}{' '}
+                      <a href="/api/auth/tiktok/start" className={LINK}>{t('message3')}</a>
+                    </>
+                  ) : tiktok.link === 'needs_reconnect' ? (
+                    <>
+                      {t('message4')}{' '}
+                      <a href="/api/auth/tiktok/start" className={LINK}>{t('message5')}</a>
+                    </>
+                  ) : (
+                    `${tiktok.name ?? 'TikTok'} · ${t(tiktok.enabled ? 'tiktokOn' : 'tiktokOff')}`
+                  )}
+                </span>
+              </span>
+              {(tiktok.link === 'active' || tiktok.enabled) && (
+                <button
+                  type="button"
+                  aria-label={t('tiktokSetUpLabel')}
+                  onClick={() => {
+                    dialogRef.current?.close()
+                    tiktok.onOpen()
+                  }}
+                  className="min-h-11 shrink-0 rounded-lg border border-hairline bg-white px-4 py-2 text-sm font-medium text-ink transition-colors hover:bg-zinc-50"
+                >
+                  {t('tiktokSetUp')}
+                </button>
+              )}
+            </li>
+          )}
         </ul>
         {error && <Notice tone="error">{error}</Notice>}
         <div className="flex justify-end gap-2">

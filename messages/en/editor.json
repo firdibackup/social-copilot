@@ -216,7 +216,8 @@
     "message20": "Create new content",
     "message21": "Instagram isn't connected or needs reconnecting. You can still schedule posts, but publishing will fail until you connect your account in",
     "message22": "Settings",
-    "message23": "Threads isn't connected or needs reconnecting. The Threads version will fail to publish until you connect Threads in"
+    "message23": "Threads isn't connected or needs reconnecting. The Threads version will fail to publish until you connect Threads in",
+    "tiktokReconnect": "TikTok isn't connected or needs reconnecting. The TikTok version will fail to publish until you connect TikTok in"
   },
   "generationProgress": {
     "message1": "Reading your brief and brand context",
@@ -294,7 +295,11 @@
     "message14": "Cancel",
     "message15": "Saving…",
     "message16": "Save",
-    "message17": "Publish to {v0}"
+    "message17": "Publish to {v0}",
+    "tiktokOn": "Included",
+    "tiktokOff": "Not set up for this post",
+    "tiktokSetUp": "Set up",
+    "tiktokSetUpLabel": "Set up posting to TikTok"
   },
   "postMockup": {
     "message1": "Post preview",
@@ -464,7 +469,13 @@
     "publishedThreads": "Published on Threads",
     "storyReady": "The first slide will also be shared to Story after this post is published.",
     "storyPublishing": "The first slide is being shared to Story in the background.",
-    "storyPublished": "Story published."
+    "storyPublished": "Story published.",
+    "tiktokReady": "TikTok will publish after this post is out.",
+    "tiktokQueued": "The TikTok version is waiting to publish.",
+    "tiktokPublishing": "TikTok is processing this post. It can take a few minutes to appear on your profile.",
+    "tiktokPublished": "Published on TikTok.",
+    "tiktokView": "View on TikTok",
+    "tiktokFailed": "The post failed to publish on TikTok."
   },
   "threadsActions": {
     "message1": "Invalid Threads chain.",
@@ -1446,6 +1457,82 @@
       "locked": "The post is being published or already is, so its image can't change. This revision's quota was returned.",
       "storage": "Your storage is full. Your old image is safe and this revision's quota was returned.",
       "stopped": "The work stopped on our server. Your old image is safe and this revision's quota was returned."
+    }
+  },
+  "tiktokDialog": {
+    "title": "Post to TikTok",
+    "close": "Close",
+    "publishing": "TikTok is processing this post. It can take a few minutes to appear on your profile.",
+    "published": "This post is live on TikTok.",
+    "view": "View on TikTok",
+    "notConnected": "Connect a TikTok account first to post this carousel there.",
+    "expired": "TikTok access expired or was revoked. Reconnect to continue.",
+    "connect": "Connect TikTok",
+    "reconnect": "Reconnect TikTok",
+    "offline": "Couldn't reach the server. Try again.",
+    "loading": "Reading your TikTok account…",
+    "retry": "Try again",
+    "postingAs": "Posting as <strong>{name}</strong>",
+    "preview": "Slides to post",
+    "slide": "Slide {number}",
+    "noPhotos": "There are no finished slides to post yet.",
+    "noCaption": "No caption yet.",
+    "titleLabel": "TikTok title",
+    "titleHint": "Optional. This post's caption becomes the description.",
+    "privacyLabel": "Who can view this post",
+    "privacyPlaceholder": "Choose who can view",
+    "privacy": {
+      "PUBLIC_TO_EVERYONE": "Everyone",
+      "MUTUAL_FOLLOW_FRIENDS": "Friends",
+      "FOLLOWER_OF_CREATOR": "Followers",
+      "SELF_ONLY": "Only me"
+    },
+    "brandedNotPrivate": "Branded content visibility cannot be set to private.",
+    "comments": "Allow comments",
+    "commentsOff": "Comments are turned off in your TikTok account settings.",
+    "aigc": "Label as AI-generated content",
+    "aigcHint": "Turn this off if every image is your own photo or design.",
+    "commercial": "Disclose commercial content",
+    "commercialHint": "Turn this on if the post promotes yourself, your business or a third party.",
+    "yourBrand": "Your brand",
+    "yourBrandHint": "You are promoting yourself or your own business.",
+    "brandedContent": "Branded content",
+    "brandedContentHint": "You are promoting another brand or a third party pays you.",
+    "pickOne": "You need to indicate if your content promotes yourself, a third party, or both.",
+    "labelPromo": "Your post will be labeled as 'Promotional content'.",
+    "labelPaid": "Your post will be labeled as 'Paid partnership'.",
+    "declaration": "By posting, you agree to TikTok's <music>Music Usage Confirmation</music>.",
+    "declarationBranded": "By posting, you agree to TikTok's <branded>Branded Content Policy</branded> and <music>Music Usage Confirmation</music>.",
+    "nowNote": "The post is sent to TikTok now and can take a few minutes to appear on your profile.",
+    "scheduleNote": "Sent to TikTok once this post goes out on schedule. It can then take a few minutes to appear on your profile.",
+    "remove": "Don't post to TikTok",
+    "cancel": "Cancel",
+    "saving": "Saving…",
+    "postNow": "Post to TikTok now",
+    "save": "Save for TikTok"
+  },
+  "tiktokActions": {
+    "unavailable": "Posting to TikTok isn't available for your account yet.",
+    "cannotPost": "This TikTok account can't post any more right now. Try again later.",
+    "reconnect": "TikTok access expired or was revoked. Reconnect it in Settings.",
+    "unreachable": "Couldn't read your TikTok account. Try again in a moment.",
+    "invalid": "Invalid request.",
+    "saveFailed": "Couldn't save the TikTok choices. Try again.",
+    "slidesInProgress": "Wait until every slide is finished.",
+    "alreadyOut": "This post was just published. Reload the page, then open Post to TikTok again.",
+    "options": {
+      "title_too_long": "A TikTok title can be at most 90 characters.",
+      "privacy_missing": "Choose who can view the post on TikTok.",
+      "privacy_not_allowed": "This TikTok account doesn't allow that audience.",
+      "branded_private": "Branded content visibility cannot be set to private.",
+      "comment_disabled": "Comments are turned off in your TikTok account settings."
+    },
+    "save": {
+      "not_found": "Post not found.",
+      "tiktok_video": "Reels can't be sent to TikTok yet.",
+      "tiktok_locked": "This post is published or publishing on TikTok.",
+      "tiktok_not_out": "This post isn't published yet, so it can't be sent to TikTok now.",
+      "tiktok_no_photo": "There are no finished slides to post yet."
     }
   }
 }

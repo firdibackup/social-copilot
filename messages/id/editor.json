@@ -216,7 +216,8 @@
     "message20": "Buat konten baru",
     "message21": "Instagram belum tersambung atau perlu disambungkan ulang. Post tetap bisa dijadwalkan, tetapi akan gagal terbit sampai akun disambungkan di",
     "message22": "Pengaturan",
-    "message23": "Threads belum terhubung atau perlu disambungkan ulang, jadi versi Threads akan gagal terbit sampai Threads dihubungkan di"
+    "message23": "Threads belum terhubung atau perlu disambungkan ulang, jadi versi Threads akan gagal terbit sampai Threads dihubungkan di",
+    "tiktokReconnect": "TikTok belum terhubung atau perlu disambungkan ulang, jadi versi TikTok akan gagal terbit sampai TikTok dihubungkan di"
   },
   "generationProgress": {
     "message1": "Membaca brief dan konteks brand",
@@ -294,7 +295,11 @@
     "message14": "Batal",
     "message15": "Menyimpan…",
     "message16": "Simpan",
-    "message17": "Posting ke {v0}"
+    "message17": "Posting ke {v0}",
+    "tiktokOn": "Ikut diposting",
+    "tiktokOff": "Belum diatur untuk post ini",
+    "tiktokSetUp": "Atur",
+    "tiktokSetUpLabel": "Atur posting ke TikTok"
   },
   "postMockup": {
     "message1": "Pratinjau post",
@@ -464,7 +469,13 @@
     "publishedThreads": "Terbit di Threads",
     "storyReady": "Slide pertama ikut dibagikan ke Story setelah post terbit.",
     "storyPublishing": "Worker sedang membagikan slide pertama ke Story.",
-    "storyPublished": "Story terbit."
+    "storyPublished": "Story terbit.",
+    "tiktokReady": "TikTok ikut terbit setelah post ini terbit.",
+    "tiktokQueued": "Versi TikTok menunggu giliran terbit.",
+    "tiktokPublishing": "Versi TikTok sedang diproses. Bisa perlu beberapa menit sampai tampil di profilmu.",
+    "tiktokPublished": "Terbit di TikTok.",
+    "tiktokView": "Lihat di TikTok",
+    "tiktokFailed": "Post gagal terbit di TikTok."
   },
   "threadsActions": {
     "message1": "Rantai Threads tidak valid.",
@@ -1446,6 +1457,82 @@
       "locked": "Post sedang atau sudah diterbitkan, jadi gambarnya tidak bisa diubah. Kuota revisi ini dikembalikan.",
       "storage": "Penyimpananmu penuh. Gambar lama tetap aman, dan kuota revisi ini dikembalikan.",
       "stopped": "Prosesnya terhenti di server kami. Gambar lama tetap aman, dan kuota revisi ini dikembalikan."
+    }
+  },
+  "tiktokDialog": {
+    "title": "Posting ke TikTok",
+    "close": "Tutup",
+    "publishing": "TikTok sedang memproses post ini. Bisa perlu beberapa menit sampai tampil di profilmu.",
+    "published": "Post ini sudah terbit di TikTok.",
+    "view": "Lihat di TikTok",
+    "notConnected": "Hubungkan akun TikTok dulu untuk memposting carousel ini ke sana.",
+    "expired": "Izin TikTok kedaluwarsa atau dicabut. Hubungkan ulang untuk melanjutkan.",
+    "connect": "Hubungkan TikTok",
+    "reconnect": "Hubungkan ulang TikTok",
+    "offline": "Gagal menghubungi server. Coba lagi.",
+    "loading": "Membaca akun TikTok…",
+    "retry": "Coba lagi",
+    "postingAs": "Diposting sebagai <strong>{name}</strong>",
+    "preview": "Slide yang dikirim",
+    "slide": "Slide {number}",
+    "noPhotos": "Belum ada slide yang siap dikirim.",
+    "noCaption": "Belum ada caption.",
+    "titleLabel": "Judul di TikTok",
+    "titleHint": "Boleh dikosongkan. Caption post ini menjadi deskripsinya.",
+    "privacyLabel": "Siapa yang bisa melihat",
+    "privacyPlaceholder": "Pilih dulu",
+    "privacy": {
+      "PUBLIC_TO_EVERYONE": "Semua orang",
+      "MUTUAL_FOLLOW_FRIENDS": "Teman",
+      "FOLLOWER_OF_CREATOR": "Pengikut",
+      "SELF_ONLY": "Hanya saya"
+    },
+    "brandedNotPrivate": "Konten bermerek tidak bisa diatur hanya untuk saya.",
+    "comments": "Izinkan komentar",
+    "commentsOff": "Komentar dimatikan di setelan akun TikTok kamu.",
+    "aigc": "Tandai sebagai konten buatan AI",
+    "aigcHint": "Matikan kalau semua gambarnya foto atau desainmu sendiri.",
+    "commercial": "Konten ini promosi",
+    "commercialHint": "Nyalakan kalau post ini mempromosikan dirimu, bisnismu, atau pihak lain.",
+    "yourBrand": "Merek kamu",
+    "yourBrandHint": "Kamu mempromosikan dirimu atau bisnismu sendiri.",
+    "brandedContent": "Konten bermerek",
+    "brandedContentHint": "Kamu mempromosikan merek lain atau dibayar pihak ketiga.",
+    "pickOne": "Pilih apakah kontenmu mempromosikan dirimu, pihak ketiga, atau keduanya.",
+    "labelPromo": "Post ini akan diberi label \"Konten promosi\".",
+    "labelPaid": "Post ini akan diberi label \"Kemitraan berbayar\".",
+    "declaration": "Dengan memposting, kamu menyetujui <music>Konfirmasi Penggunaan Musik</music> TikTok.",
+    "declarationBranded": "Dengan memposting, kamu menyetujui <branded>Kebijakan Konten Bermerek</branded> dan <music>Konfirmasi Penggunaan Musik</music> TikTok.",
+    "nowNote": "Post dikirim ke TikTok sekarang dan bisa perlu beberapa menit sampai tampil di profilmu.",
+    "scheduleNote": "Dikirim ke TikTok setelah post ini terbit sesuai jadwal, lalu bisa perlu beberapa menit sampai tampil di profilmu.",
+    "remove": "Jangan posting ke TikTok",
+    "cancel": "Batal",
+    "saving": "Menyimpan…",
+    "postNow": "Posting ke TikTok sekarang",
+    "save": "Simpan untuk TikTok"
+  },
+  "tiktokActions": {
+    "unavailable": "Posting ke TikTok belum tersedia di akunmu.",
+    "cannotPost": "Akun TikTok ini belum bisa memposting lagi sekarang. Coba lagi nanti.",
+    "reconnect": "Izin TikTok kedaluwarsa atau dicabut. Hubungkan ulang di Pengaturan.",
+    "unreachable": "Akun TikTok gagal dibaca. Coba lagi sebentar lagi.",
+    "invalid": "Permintaan tidak valid.",
+    "saveFailed": "Pilihan TikTok gagal disimpan. Coba lagi.",
+    "slidesInProgress": "Tunggu sampai semua slide selesai dibuat.",
+    "alreadyOut": "Post ini baru saja terbit. Muat ulang halaman, lalu buka lagi Posting ke TikTok.",
+    "options": {
+      "title_too_long": "Judul TikTok paling panjang 90 karakter.",
+      "privacy_missing": "Pilih siapa yang bisa melihat post di TikTok.",
+      "privacy_not_allowed": "Akun TikTok ini tidak mengizinkan pilihan itu.",
+      "branded_private": "Konten bermerek tidak bisa diatur hanya untuk saya.",
+      "comment_disabled": "Komentar dimatikan di setelan akun TikTok kamu."
+    },
+    "save": {
+      "not_found": "Post tidak ditemukan.",
+      "tiktok_video": "Reels belum bisa dikirim ke TikTok.",
+      "tiktok_locked": "Post ini sudah atau sedang terbit di TikTok.",
+      "tiktok_not_out": "Post ini belum terbit, jadi belum bisa dikirim ke TikTok sekarang.",
+      "tiktok_no_photo": "Belum ada slide yang siap dikirim."
     }
   }
 }
