@@ -212,7 +212,7 @@
       },
       {
         "title": "Read the warning",
-        "body": "The Instagram access token is deleted, and so is the Threads connection if there is one. **Scheduled posts become drafts again.** Brand kit, references, Assets and more are hidden for now.",
+        "body": "The Instagram access token is deleted, and so are the Threads and TikTok connections if there are any. **Scheduled posts become drafts again.** Brand kit, references, Assets and more are hidden for now.",
         "image": "putuskan-instagram/3.png",
         "alt": "Confirmation window with the list of effects highlighted"
       },
