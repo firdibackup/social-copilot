@@ -18,6 +18,7 @@ describe('backgroundOn', () => {
     found(['Sungai Musi', 'Bono (ombak)'])
     expect(await backgroundOn('Bono Sungai Kampar', 'Ombak di sungai')).toEqual({ title: 'Bono (ombak)', text: text.trim() })
     expect(vi.mocked(fetchPublic).mock.calls[1][0]).toContain('titles=Bono')
+    expect(vi.mocked(fetchPublic).mock.calls.map(([, , options]) => options?.userAgent)).toEqual(Array(2).fill(expect.stringContaining('Carousely')))
   })
 
   it('takes no article about something else, no stub and no list of meanings', async () => {

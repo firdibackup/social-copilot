@@ -1,4 +1,5 @@
 import 'server-only'
+import { USER_AGENT } from '../commons'
 import { describeError } from '../errors'
 import { clip } from '../script-options'
 import { fetchPublic } from '../web-fetch'
@@ -14,8 +15,9 @@ const TEXT_MIN = 300
 
 const plain = (text: string) => ` ${text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `
 
+/** Wikimedia answers a program only when it says whose it is. */
 async function ask(params: Record<string, string>): Promise<{ query?: { search?: { title?: unknown }[]; pages?: { title?: unknown; extract?: unknown; pageprops?: { disambiguation?: unknown } }[] } }> {
-  const { bytes } = await fetchPublic(`${API}?${new URLSearchParams({ format: 'json', formatversion: '2', ...params })}`, MAX_BYTES)
+  const { bytes } = await fetchPublic(`${API}?${new URLSearchParams({ format: 'json', formatversion: '2', ...params })}`, MAX_BYTES, { userAgent: USER_AGENT })
   return JSON.parse(new TextDecoder().decode(bytes))
 }
 
