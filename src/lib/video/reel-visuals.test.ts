@@ -58,7 +58,7 @@ const scene = (query: string, more: Partial<ReelScene> = {}): ReelScene => ({ id
 const SUBJECTS = ['teapot', 'suitcase', 'bed', 'lantern', 'bicycle', 'kettle', 'umbrella', 'basket', 'drum']
 type Rows = (round: number) => unknown[]
 const row = (no: number, more = {}) => ({ no, isi: `gambar ${no}`, cocok: 9, sama: [], cacat: '', terlarang: '', ...more })
-interface Told { product?: string; crime?: boolean; mayDraw?: boolean; gambar?: unknown[]; photo?: Buffer; photos?: NewsPhoto[]; steps?: string[]; tiktok?: TikTok; topics?: string; clean?: string; review?: Rows; plan?: (wanted: number[], round: number) => unknown[]; more?: Record<number, Partial<ReelScene>> }
+interface Told { picks?: () => unknown[]; product?: string; crime?: boolean; mayDraw?: boolean; gambar?: unknown[]; photo?: Buffer; photos?: NewsPhoto[]; steps?: string[]; tiktok?: TikTok; topics?: string; clean?: string; review?: Rows; plan?: (wanted: number[], round: number) => unknown[]; more?: Record<number, Partial<ReelScene>> }
 const draws = (wanted: number[], round = 0) => wanted.map((no) => ({ no, subject: SUBJECTS[(no - 1 + round * 4) % 9], kind: SUBJECTS[(no - 1 + round * 4) % 9], distance: 'close', angle: 'top', picture: 'On a table.' }))
 /** Answers as the model does: which pictures fit, what to draw, and how the finished frames look: fine, unless `review` says otherwise. */
 function answers(picks: () => string, { review = () => [], plan = draws, topics = '{"adegan":[]}', clean = 'semua' }: Pick<Told, 'review' | 'plan' | 'topics' | 'clean'> = {}) {
@@ -83,7 +83,7 @@ const assemble = (scenes: readonly ReelScene[], spanMs: number) => (visuals: Ree
   { voiceName: 'ardi', ratePct: 0, calm: false, source: '', look: { colors: [], locale: 'id' } })
 /** What the reel shows, by picture title: "kosong" for a scene without a picture of its own. */
 async function shown(count: number, adegan: unknown[], sensitive: boolean, spanMs = 4000, told: Told = {}) {
-  answers(() => JSON.stringify({ gambar: told.gambar ?? [], adegan }), told)
+  answers(() => JSON.stringify({ gambar: told.gambar ?? [], adegan: told.picks?.() ?? adegan }), told)
   const scenes = Array.from({ length: count }, (_, index) => scene(`g${index + 1}`, told.more?.[index]))
   return (await findReelVisuals(await job(), story, { scenes, sensitive, crime: told.crime ?? false, mayDraw: told.mayDraw ?? !sensitive, product: told.product }, scenes.map(() => spanMs), told.photo ? [{ bytes: told.photo, label: 'Foto: Berita Uji', pageUrl: story.url, main: true, caption: '' }] : told.photos ?? [], assemble(scenes, spanMs), (_done, step) => { told.steps?.push(step) }, 'id', told.tiktok))
     .map((shots) => (!shots.length ? 'kosong' : shots.map((shot) => shot.credit.replace(/^.*Foto: | \/ CC0$/g, '')).join('+')))
@@ -633,8 +633,19 @@ describe('a reel that may use TikTok', () => {
       await shown(8, Array.from({ length: 8 }, () => empty), false, 4000, { tiktok: films, topics: JSON.stringify({ adegan: Array.from({ length: 8 }, (_, at) => topics.slice(at * 5, at * 5 + 5)) }) })
       return new Set(vi.mocked(films.search).mock.calls.map(([topic]) => topic)).size
     }
-    expect(await asked((no) => no > 35)).toBe(30)
-    expect(await asked(() => true)).toBeLessThanOrEqual(15)
+    // Two rounds: what the first had no turn for is asked before anything is drawn.
+    expect(await asked((no) => no > 35)).toBe(40)
+    expect(await asked(() => true)).toBeLessThanOrEqual(30)
+  })
+
+  it('looks for film once more before it draws, under the topics that had no turn yet', async () => {
+    const early = Array.from({ length: 30 }, (_, no) => `sepi ${no}`)
+    const topics = JSON.stringify({ adegan: Array.from({ length: 8 }, (_, at) => (at < 6 ? early.slice(at * 5, at * 5 + 5) : ['sepi 0', 'sepi 1', 'sepi 2', 'sepi 3', `ramai ${at}`])) })
+    let round = 0
+    vi.mocked(generateImage).mockClear()
+    const found = await shown(8, [], false, 4000, { tiktok: tiktok(['ramai 6', 'ramai 7']), topics, picks: () => (round++ ? Array.from({ length: 8 }, (_, at) => (at < 2 ? { benda: [], gambar: [{ no: at + 1, cocok: 9 }] } : empty)) : Array.from({ length: 8 }, () => empty)) })
+    expect(found.filter((title) => title.startsWith('film'))).toHaveLength(2)
+    expect(vi.mocked(generateImage).mock.calls.length).toBeLessThanOrEqual(6)
   })
 
   it('sifts many covers in halves and keeps the right ones of each', async () => {

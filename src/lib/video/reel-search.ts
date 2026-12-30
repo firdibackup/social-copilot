@@ -136,6 +136,8 @@ export class PictureSearch {
 
   private fits = (hit: ReelHit) => !otherOccasion(`${hit.title} ${hit.about ?? ''}`, this.news)
 
+  /** What TikTok had for each topic asked so far. */
+  private readonly filmed = new Map<string, ReelHit[]>()
   /** TikTok films per scene. What most scenes wait for is asked first, then every scene's first topic before its second. */
   private async films(queries: readonly (readonly string[])[], until: number): Promise<ReelHit[][]> {
     const { tiktok } = this
@@ -143,18 +145,19 @@ export class PictureSearch {
     const wanted = new Map<string, number>()
     for (const topic of Array.from({ length: Math.max(0, ...queries.map((list) => list.length)) }, (_, turn) => turn).flatMap((turn) => queries.flatMap((list) => list[turn]?.toLowerCase() ?? []))) wanted.set(topic, (wanted.get(topic) ?? 0) + 1)
     const shared = [...wanted].sort(([, a], [, b]) => b - a).slice(0, TIKTOK_SHARED).map(([topic]) => topic)
-    const answers = new Map<string, ReelHit[]>()
-    const waiting = [...new Set([...shared, ...wanted.keys()])].slice(0, TIKTOK_ASKS)
+    const { filmed } = this
+    const waiting = [...new Set([...shared, ...wanted.keys()])].filter((topic) => !filmed.has(topic)).slice(0, TIKTOK_ASKS)
     let pages = 0
     await Promise.all(Array.from({ length: TIKTOK_AT_ONCE }, async () => {
       for (let topic = waiting.shift(); topic && pages < TIKTOK_PAGES; topic = waiting.shift()) {
         const hits = await tiktok.search(topic, until)
         if (hits.length) pages++
-        answers.set(topic, hits.filter(this.fits))
+        // Without an answer in time it is asked again next round.
+        if (hits.length || Date.now() < until) filmed.set(topic, hits.filter(this.fits))
       }
     }))
     return queries.map((list) => {
-      const found = list.map((topic) => answers.get(topic.toLowerCase()) ?? [])
+      const found = list.map((topic) => filmed.get(topic.toLowerCase()) ?? [])
       return Array.from({ length: Math.max(0, ...found.map((hits) => hits.length)) }, (_, rank) => found.flatMap((hits) => hits[rank] ?? [])).flat()
     })
   }

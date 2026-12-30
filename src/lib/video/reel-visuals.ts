@@ -39,6 +39,8 @@ const ASK_MS = 9.5 * 60_000
 const LOOK_MS = 2.5 * 60_000
 /** How long one round of searching may take before the reel goes on with what it has. */
 const SEARCH_MS = 2 * 60_000
+/** TikTok's own time, from when it is known what to ask: about fourteen pages, two at a time. */
+const FILM_SEARCH_MS = 100_000
 /** Between two rounds of asking services that were busy. */
 const REST_MS = 15_000
 /** How often a busy service is asked for one thing before the reel tries something else first. */
@@ -158,7 +160,7 @@ export async function findReelVisuals(
   const candidate = ({ hit, thumb, focus }: Found): Candidate => ({ title: hit.title, about: hit.about, kind: hit.kind, news: false, source: /^tiktok:[^:]+:/.test(hit.key), hit, thumb, focus })
   const shown: Candidate[] = [
     ...photos.map((photo): Candidate => ({ title: photo.main ? story.title : photo.caption || 'foto di dalam artikel', about: photo.caption, kind: 'image', news: true, hit: null, thumb: photo.bytes, photo })),
-    ...(await search.candidates(scenes, (tiktok ? FILM_SHEET_MAX : SHEET_MAX) - photos.length, start + SEARCH_MS, (fraction) => tell(0.3 * fraction))).map(candidate),
+    ...(await search.candidates(scenes, (tiktok ? FILM_SHEET_MAX : SHEET_MAX) - photos.length, Math.max(start + SEARCH_MS, tiktok ? Date.now() + FILM_SEARCH_MS : 0), (fraction) => tell(0.3 * fraction))).map(candidate),
   ]
   tell(0.35)
   const told = (lines: ReelScene[]): Told => ({ ...script, scenes: lines, film: !!tiktok })
@@ -422,20 +424,18 @@ export async function findReelVisuals(
     }
   }
   const empty = () => everyScene.filter((scene) => !visuals[scene].length)
-  await drawAll(empty(), [], false, (fraction) => tell(0.6 + 0.15 * fraction))
-
   /** What the empty scenes are looked for with, those the script wanted drawn too. */
   const sought = (): ReelScene[] => {
     const anything = [...new Set(scenes.flatMap(({ queries }) => queries.slice(0, 1)))]
     return empty().map((scene) => ({ ...scenes[scene], picture: 'commons_foto', queries: scenes[scene].queries.length ? scenes[scene].queries : anything }))
   }
   /** Another look for the empty scenes, now also for those the script wanted drawn, with what was too busy to answer before. */
-  const lookAgain = async () => {
+  const lookAgain = async (early = false) => {
     for (const [index, tries] of stalled) if (tries < FILE_TRIES) files.delete(index)
     const bare = empty()
     const wanted = sought()
     const known = new Set(shown.flatMap(({ hit }) => hit?.key ?? []))
-    const more = (await search.candidates(wanted, (tiktok ? 2 : 1) * SHEET.cells, Date.now() + SEARCH_MS, undefined, known)).map(candidate)
+    const more = (await search.candidates(wanted, (tiktok ? 2 : 1) * SHEET.cells, Date.now() + (early ? FILM_SEARCH_MS : SEARCH_MS), undefined, known)).map(candidate)
     // Nobody could look at the first ones: now all of them.
     const from = unjudged ? 0 : shown.length
     const asked = unjudged ? [...shown, ...more] : more
@@ -454,6 +454,7 @@ export async function findReelVisuals(
       }
     }
     await fillAll(bare)
+    if (early) return
     // On a product only where the bare scenes crowd: the middle of a row of them first.
     const tried = new Set<number>()
     const bald = () => (sensitive ? empty() : crowd().filter((scene) => empty().includes(scene))).find((scene) => !tried.has(scene))
@@ -480,6 +481,9 @@ export async function findReelVisuals(
       if (round > 1) await drawAll(empty())
     }
   }
+  // Film for these sentences, under the topics there was no time for, goes before a drawing.
+  if (empty().length && wantsFilm()) await lookAgain(true)
+  await drawAll(empty(), [], false, (fraction) => tell(0.6 + 0.15 * fraction))
   await hunt(true)
   tell(0.78)
 
