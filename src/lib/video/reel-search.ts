@@ -147,13 +147,17 @@ export class PictureSearch {
     const shared = [...wanted].sort(([, a], [, b]) => b - a).slice(0, TIKTOK_SHARED).map(([topic]) => topic)
     const { filmed } = this
     const waiting = [...new Set([...shared, ...wanted.keys()])].filter((topic) => !filmed.has(topic)).slice(0, TIKTOK_ASKS)
+    // The film a reel is about comes back with every topic, so only a page that shows a new one counts.
+    const seen = new Set<string>()
     let pages = 0
     await Promise.all(Array.from({ length: TIKTOK_AT_ONCE }, async () => {
       for (let topic = waiting.shift(); topic && pages < TIKTOK_PAGES; topic = waiting.shift()) {
         const hits = await tiktok.search(topic, until)
-        if (hits.length) pages++
+        const fresh = hits.filter((hit) => !seen.has(hit.key))
+        for (const { key } of fresh) seen.add(key)
+        if (fresh.length) pages++
         // Without an answer in time it is asked again next round.
-        if (hits.length || Date.now() < until) filmed.set(topic, hits.filter(this.fits))
+        if (fresh.length || Date.now() < until) filmed.set(topic, hits.filter(this.fits))
       }
     }))
     return queries.map((list) => {

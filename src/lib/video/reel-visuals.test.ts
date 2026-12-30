@@ -627,15 +627,19 @@ describe('a reel that may use TikTok', () => {
   })
 
   it('asks on past the topics that have no page, and stops when enough of them had films', async () => {
-    const asked = async (known: (no: number) => boolean) => {
+    const asked = async (known: (no: number) => boolean, own = false) => {
       const topics = Array.from({ length: 40 }, (_, no) => `topik ke${no}`)
       const films = tiktok(topics.filter((_, no) => known(no)))
+      const [first] = own ? await tiktok(['asal']).search('asal', 0) : []
+      if (first) films.search = vi.fn(async () => [first])
       await shown(8, Array.from({ length: 8 }, () => empty), false, 4000, { tiktok: films, topics: JSON.stringify({ adegan: Array.from({ length: 8 }, (_, at) => topics.slice(at * 5, at * 5 + 5)) }) })
       return new Set(vi.mocked(films.search).mock.calls.map(([topic]) => topic)).size
     }
     // Two rounds: what the first had no turn for is asked before anything is drawn.
     expect(await asked((no) => no > 35)).toBe(40)
     expect(await asked(() => true)).toBeLessThanOrEqual(30)
+    // The film a TikTok reel is about stands in front of every answer: that is no page of its own.
+    expect(await asked(() => false, true)).toBe(40)
   })
 
   it('looks for film once more before it draws, under the topics that had no turn yet', async () => {
