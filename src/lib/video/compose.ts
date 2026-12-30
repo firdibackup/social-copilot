@@ -3,7 +3,8 @@ import { VIDEO_MAX_MS, VIDEO_SIZES, type AudioItem, type CaptionWord, type Media
 import { clipSpans, pagesOf, retimeWords, trim } from './engine'
 import { follow } from './engine/attach'
 import type { VideoMedia } from './options'
-import { docDurationMs, pictureSpan } from './timeline'
+import { everyTracks } from './nested'
+import { docDurationMs, pictureSpan, sourceMs } from './timeline'
 
 /** What the editor's panels do to a document: a file put in it, a voice line made again, a subtitle rewritten. Pure. */
 
@@ -187,7 +188,7 @@ export function insertVoice(doc: VideoDoc, spoken: SpokenPart, voice: NonNullabl
   if (span) {
     const { media, durationMs, id: clipId } = span.clip
     const by = Math.max(0, spoken.durationMs - durationMs)
-    const longer = by ? trim(doc, clipId, 'end', by, media.kind === 'video' ? lengths[media.assetId] : undefined) : doc
+    const longer = by ? trim(doc, clipId, 'end', by, sourceMs(media, (one) => lengths[one])) : doc
     base = { ...longer, clips: longer.clips.map((clip) => clip.id === clipId ? { ...clip, line: undefined } : clip) }
   }
   const { doc: next, id } = insertAudio(base, 'voice', spoken, span ? span.startMs : atMs, { voice })
@@ -213,7 +214,7 @@ export function replaceVoice(doc: VideoDoc, id: string, spoken: SpokenPart, voic
   const media = under?.clip.media
   // A shorter line is put in first: the clip cannot be cut below what is still said over it.
   const spokenNow = by < 0 ? { ...kept, audio: kept.audio.map((item) => item.id === id ? { ...item, durationMs: spoken.durationMs } : item) } : kept
-  const next = under && by ? trim(spokenNow, under.clip.id, 'end', by, media?.kind === 'video' ? lengths[media.assetId] : undefined) : kept
+  const next = under && by ? trim(spokenNow, under.clip.id, 'end', by, media && sourceMs(media, (one) => lengths[one])) : kept
   return withWords({
     ...next, audio: next.audio.map((item) => item.id !== id ? item : {
       ...item, assetId: spoken.assetId, durationMs: Math.min(spoken.durationMs, VIDEO_MAX_MS - line.startMs), trimStartMs: 0, voice: { ...voice, clipId: line.voice?.clipId ?? null },
@@ -255,4 +256,4 @@ export function rewriteLine(doc: VideoDoc, words: readonly CaptionWord[], writte
 
 /** The credit lines a caption needs for the files in the video. A film behind a frame is listed by its own clip. */
 export const creditLines = (doc: VideoDoc): string[] =>
-  [...new Set(doc.clips.filter((clip) => clip.credit).map((clip) => [clip.credit.split('\n')[0], clip.sourceUrl].filter(Boolean).join(' ')))]
+  [...new Set(everyTracks(doc).flatMap(({ clips }) => clips).filter((clip) => clip.credit).map((clip) => [clip.credit.split('\n')[0], clip.sourceUrl].filter(Boolean).join(' ')))]

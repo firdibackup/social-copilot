@@ -3,7 +3,8 @@
  * ids stable; new ids come from the caller (`more` makes the ids of what is split or copied along with a clip).
  * What goes with a clip when the main track changes is decided in `attach.ts`.
  */
-import { VIDEO_MAX_MS, type AudioItem, type CaptionWord, type Clip, type Keyframe, type Media, type Overlay, type TextItem, type VideoDoc } from '../doc'
+import { isPlayed, VIDEO_MAX_MS, type AudioItem, type CaptionWord, type Clip, type Keyframe, type Media, type Overlay, type TextItem, type VideoDoc } from '../doc'
+import { speaks } from '../nested'
 import { clamp, keyframed } from './anim'
 import { follow, talkingOver, type ClipChange } from './attach'
 import { clipSpans, projectDurationMs, type ClipSpan } from './time'
@@ -33,6 +34,9 @@ const replaceItem = (doc: VideoDoc, track: Track, id: string, next: TimedItem[])
   [track]: (doc[track] as TimedItem[]).flatMap((entry) => (entry.id === id ? next : [entry])),
 })
 
+/** Its words in the subtitles go where it goes. */
+export const isSpoken = (item: TimedItem) => ('role' in item ? item.role === 'voice' : 'media' in item && item.media.kind === 'group' && speaks(item.media))
+
 const middle = (word: CaptionWord) => (word.startMs + word.endMs) / 2
 const withClips = (doc: VideoDoc, clips: Clip[], change?: ClipChange) => follow(doc, { ...doc, clips }, change)
 
@@ -47,7 +51,7 @@ function splitKeyframes(item: Overlay | TextItem, atMs: number): [Keyframe[], Ke
 }
 
 const shiftSource = (media: Media, byMs: number): Media =>
-  media.kind === 'video' ? { ...media, trimStartMs: Math.max(0, Math.round(media.trimStartMs + byMs * media.speed)) } : media
+  isPlayed(media) ? { ...media, trimStartMs: Math.max(0, Math.round(media.trimStartMs + byMs * media.speed)) } : media
 
 /** A clip that starts `byMs` later: its own film goes on from there, and so does the one behind its frame. */
 function laterSource({ media, frame }: Clip, byMs: number): Pick<Clip, 'media' | 'frame'> {
@@ -99,7 +103,7 @@ function splitClip(doc: VideoDoc, span: ClipSpan, atMs: number, newId: string, m
 /** The longest the main clip may get: its source file and the project limit. */
 function maxClipMs(doc: VideoDoc, clip: Clip, sourceMs?: number): number {
   const room = clip.durationMs + Math.max(0, VIDEO_MAX_MS - projectDurationMs(doc))
-  if (clip.media.kind !== 'video' || sourceMs === undefined) return room
+  if (!isPlayed(clip.media) || sourceMs === undefined) return room
   return Math.min(room, Math.floor((sourceMs - clip.media.trimStartMs) / clip.media.speed))
 }
 
@@ -116,10 +120,10 @@ export function trim(doc: VideoDoc, id: string, edge: 'start' | 'end', deltaMs: 
       let headCut = 0
       if (edge === 'start') {
         const room = Math.max(0, VIDEO_MAX_MS - projectDurationMs(doc))
-        const earliest = -Math.min(room, clip.media.kind === 'video' ? Math.floor(clip.media.trimStartMs / clip.media.speed) : room) + 0
+        const earliest = -Math.min(room, isPlayed(clip.media) ? Math.floor(clip.media.trimStartMs / clip.media.speed) : room) + 0
         const by = Math.round(clamp(dragged, earliest, clip.durationMs - MIN_ITEM_MS))
         next = { ...clip, durationMs: clip.durationMs - by, ...laterSource(clip, by) }
-        if (clip.media.kind === 'video') headCut = by
+        if (isPlayed(clip.media)) headCut = by
       } else {
         next = { ...clip, durationMs: Math.round(clamp(clip.durationMs + dragged, MIN_ITEM_MS, Math.max(MIN_ITEM_MS, maxClipMs(doc, clip, sourceMs)))) }
       }
@@ -140,8 +144,8 @@ export function trim(doc: VideoDoc, id: string, edge: 'start' | 'end', deltaMs: 
   if (!found) return doc
   const { track, item } = found
   const media = 'media' in item ? item.media : null
-  const speed = media?.kind === 'video' ? media.speed : 1
-  const trimStart = 'trimStartMs' in item ? item.trimStartMs : media?.kind === 'video' ? media.trimStartMs : null
+  const speed = media && isPlayed(media) ? media.speed : 1
+  const trimStart = 'trimStartMs' in item ? item.trimStartMs : media && isPlayed(media) ? media.trimStartMs : null
   let next: TimedItem
   if (edge === 'start') {
     const earliest = Math.max(-item.startMs, trimStart === null ? -item.startMs : -Math.floor(trimStart / speed))
@@ -161,19 +165,19 @@ export function trim(doc: VideoDoc, id: string, edge: 'start' | 'end', deltaMs: 
 }
 
 /**
- * Speed of a video clip or overlay: the same piece of the source, played faster or slower. A clip under narration only
+ * Speed of a video or a component, on the main track or a layer: the same piece of the source, played faster or slower. A clip under narration only
  * goes as fast as leaves every line room to finish before the next one starts, as with a trimmed edge.
  */
 export function setSpeed(doc: VideoDoc, id: string, speed: number): VideoDoc {
   const value = clamp(speed, MIN_SPEED, MAX_SPEED)
   const retime = <T extends { durationMs: number; media: Media }>(item: T, rate = value): T => {
-    if (item.media.kind !== 'video') return item
+    if (!isPlayed(item.media)) return item
     const durationMs = Math.max(MIN_ITEM_MS, Math.round((item.durationMs * item.media.speed) / rate))
     return { ...item, durationMs, media: { ...item.media, speed: rate } }
   }
   const clip = doc.clips.find((entry) => entry.id === id)
   if (!clip) return { ...doc, overlays: doc.overlays.map((item) => (item.id === id ? retime(item) : item)) }
-  if (clip.media.kind !== 'video') return doc
+  if (!isPlayed(clip.media)) return doc
   const was = clip.media.speed
   const at = (rate: number) => {
     const next = retime(clip, rate)
@@ -203,7 +207,7 @@ export function reorderClip(doc: VideoDoc, id: string, toIndex: number): VideoDo
   return withClips(doc, clips, { hold: true })
 }
 
-/** Drags an overlay, text or audio item to start at `startMs`. Caption words of a voice line go along. */
+/** Drags an overlay, text or audio item to start at `startMs`. Caption words of what speaks go along. */
 export function moveItem(doc: VideoDoc, id: string, startMs: number): VideoDoc {
   const found = trackOf(doc, id)
   if (!found) return doc
@@ -211,7 +215,7 @@ export function moveItem(doc: VideoDoc, id: string, startMs: number): VideoDoc {
   const next = Math.round(clamp(startMs, 0, Math.max(0, VIDEO_MAX_MS - item.durationMs)))
   if (next === item.startMs) return doc
   const moved = replaceItem(doc, track, id, [{ ...item, startMs: next }])
-  if (track !== 'audio' || (item as AudioItem).role !== 'voice') return moved
+  if (!isSpoken(item)) return moved
   const delta = next - item.startMs
   const words = doc.captions.words.map((word) =>
     middle(word) >= item.startMs && middle(word) < item.startMs + item.durationMs

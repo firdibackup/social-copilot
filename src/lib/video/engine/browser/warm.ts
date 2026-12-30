@@ -1,4 +1,5 @@
 import type { VideoDoc } from '../../doc'
+import { everyTracks } from '../../nested'
 import { MORE_TRANSITIONS, type MoreTransition } from '../fx/catalogue'
 import { hasEffects, shaderOf } from '../fx/shader'
 import { drawMoreTransition } from '../fx/transitions'
@@ -23,12 +24,13 @@ export function warmShaders(doc: VideoDoc): void {
     const canvas = Object.assign(document.createElement('canvas'), { width: SIDE, height: SIDE })
     return { canvas, ctx: canvas.getContext('2d')!, width: SIDE, height: SIDE, tag: '' }
   }
-  for (const { effects } of [...doc.clips, ...doc.overlays]) {
+  const levels = everyTracks(doc)
+  for (const { effects } of levels.flatMap(({ clips, overlays }) => [...clips, ...overlays])) {
     if (!hasEffects(effects)) continue
     const shader = shaderOf(effects, SIDE, SIDE, SIDE, 0)
     later(shader.key, () => { shadeInBrowser(scratch(), shader, scratch()) })
   }
-  for (const { transition: { kind } } of doc.clips) {
+  for (const { transition: { kind } } of levels.flatMap(({ clips }) => clips)) {
     if (!(MORE_TRANSITIONS as readonly string[]).includes(kind)) continue
     later(`transition:${kind}`, () => {
       const [from, to, out] = [scratch(), scratch(), scratch()]

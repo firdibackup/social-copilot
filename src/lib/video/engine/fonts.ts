@@ -1,5 +1,6 @@
 /** Which font files a project needs. Both sides load these, from the same Google Fonts catalogue. */
 import type { VideoDoc } from '../doc'
+import { everyTracks } from '../nested'
 import { fallbackWeight, scriptNeeds } from './scripts'
 import { captionStyles } from './supers'
 import { resolveFont } from './text'
@@ -14,7 +15,7 @@ export interface FontNeed {
 /** Each text the project shows, with its style. */
 function written(doc: VideoDoc) {
   return [
-    ...doc.texts.filter((item) => item.text.trim()).map((item) => ({ style: item.style, text: item.text })),
+    ...everyTracks(doc).flatMap(({ texts }) => texts).filter((item) => item.text.trim()).map((item) => ({ style: item.style, text: item.text })),
     ...(doc.captions.on && doc.captions.words.length
       ? captionStyles(doc.captions).map((style) => ({ style, text: doc.captions.words.map((word) => word.text).join(' ') }))
       : []),

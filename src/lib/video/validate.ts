@@ -4,10 +4,12 @@ import { FX_KINDS, MORE_TRANSITIONS } from './engine/fx/catalogue'
 import { RECIPES } from './engine/grade-recipes'
 import { ICON_IDS } from './engine/icons'
 import {
-  ADJUSTS, BLENDS, BUBBLES, LOOPS, MASK_SHAPES, MAX_FX, SUPER_STYLES, VIDEO_DOC_VERSION, VIDEO_MAX_MS, VIDEO_SIZES, WORD_FX,
-  type Anim, type AudioItem, type Captions, type Clip, type Crop, type Ease, type Effects, type Keyframe, type Look, type Media, type Motion, type Overlay,
-  type TextItem, type TextStyle, type Transform, type Transition, type VideoDoc, type VideoRatio, type VoiceEffect,
+  ADJUSTS, BLENDS, BUBBLES, LOOPS, MASK_SHAPES, MAX_DEPTH, MAX_FX, SUPER_STYLES, VIDEO_DOC_VERSION, VIDEO_MAX_MS, VIDEO_SIZES, WORD_FX,
+  type Anim, type AudioItem, type Captions, type Clip, type Component, type Crop, type Ease, type Effects, type Keyframe, type Look, type Media, type Motion, type Overlay,
+  type TextItem, type TextStyle, type Tracks, type Transform, type Transition, type VideoDoc, type VideoRatio, type VoiceEffect,
 } from './doc'
+import { emptyDoc, newOverlay } from './defaults'
+import { everyTracks } from './nested'
 
 /*
  * The document as it comes from a browser or an old row, read field by field: numbers inside their range, known
@@ -31,6 +33,14 @@ export const CAPTION_PRESETS: readonly Captions['preset'][] = ['karaoke', 'box',
 const ZERO_UP: readonly string[] = ['hdr', 'sharpen', 'denoise', 'grain', 'fade']
 
 export const DOC_LIMITS = { clips: 160, overlays: 60, texts: 80, audio: 160, words: 1200, keyframes: 40, text: 500, markers: 240 } as const
+/** The same with what lies in components, wherever it is, so a small document can't hide an endless one. */
+const IN_ALL = { components: 60, clips: 320, overlays: 320, texts: 320, audio: 320 } as const
+/** What there is too much of, counted with everything in components. */
+export function overAll(doc: Tracks): keyof typeof IN_ALL | null {
+  const levels = everyTracks(doc)
+  if (levels.length - 1 > IN_ALL.components) return 'components'
+  return (['clips', 'overlays', 'texts', 'audio'] as const).find((track) => levels.reduce((sum, level) => sum + level[track].length, 0) > IN_ALL[track]) ?? null
+}
 /** Far past what a video may last, so a document that runs over is seen (`docEndMs`) and refused, not cut to fit in silence. */
 const LENGTH_MAX_MS = 10 * VIDEO_MAX_MS
 /** Three frames: anything shorter can't be seen or grabbed. */
@@ -86,17 +96,32 @@ function webAddress(value: unknown, path: string): string {
   return /^https?:\/\//i.test(address) ? address : ''
 }
 
-function media(value: unknown, path: string): Media {
+function media(value: unknown, path: string, depth: number): Media {
   const row = fields(value, path)
   if (row.kind === 'image') return { kind: 'image', assetId: uuid(row.assetId, `${path}.assetId`) }
   if (row.kind === 'color') return { kind: 'color', color: color(row.color, `${path}.color`), ...(row.to == null ? {} : { to: color(row.to, `${path}.to`) }) }
-  if (row.kind !== 'video') throw new InvalidVideoDoc(`${path}.kind`)
-  return {
-    kind: 'video', assetId: uuid(row.assetId, `${path}.assetId`),
+  if (row.kind === 'adjust') return { kind: 'adjust' }
+  if (row.kind === 'group' ? depth >= MAX_DEPTH : row.kind !== 'video') throw new InvalidVideoDoc(`${path}.kind`)
+  const played = {
     trimStartMs: ms(row.trimStartMs, 0, 24 * 3600_000, `${path}.trimStartMs`),
     speed: number(row.speed, SPEED.min, SPEED.max, `${path}.speed`),
     volume: number(row.volume, 0, 2, `${path}.volume`),
   }
+  if (row.kind === 'video') return { kind: 'video', assetId: uuid(row.assetId, `${path}.assetId`), ...played }
+  return { kind: 'group', name: text(row.name, 60, `${path}.name`), ...played, ...tracks(row, `${path}.`, depth + 1) }
+}
+
+/** What lies on the tracks of the project or of a component, `depth` components deep. Ids are told apart on one level only. */
+function tracks(row: Fields, path: string, depth: number): Tracks {
+  const found: Tracks = {
+    clips: list(row.clips, DOC_LIMITS.clips, `${path}clips`, (item, at) => clip(item, at, depth)),
+    overlays: list(row.overlays, DOC_LIMITS.overlays, `${path}overlays`, (item, at) => overlay(item, at, depth)),
+    texts: list(row.texts, DOC_LIMITS.texts, `${path}texts`, textItem),
+    audio: list(row.audio, DOC_LIMITS.audio, `${path}audio`, audio),
+  }
+  const ids = [...found.clips, ...found.overlays, ...found.texts, ...found.audio].map((item) => item.id)
+  if (new Set(ids).size !== ids.length) throw new InvalidVideoDoc(`${path}id`)
+  return found
 }
 
 function look(value: unknown, path: string): Look {
@@ -196,7 +221,7 @@ function timed(row: Fields, path: string) {
 
 function frame(value: unknown, path: string): NonNullable<Clip['frame']> {
   const row = fields(value, path)
-  const film = row.film == null ? null : media(row.film, `${path}.film`)
+  const film = row.film == null ? null : media(row.film, `${path}.film`, MAX_DEPTH)
   if (film && film.kind !== 'video') throw new InvalidVideoDoc(`${path}.film.kind`)
   return {
     color: color(row.color, `${path}.color`), to: color(row.to, `${path}.to`), accent: color(row.accent, `${path}.accent`),
@@ -220,15 +245,17 @@ function withCrop(row: Fields, path: string): { crop?: Crop } {
   return left || top || right || bottom ? { crop: { left, top, right, bottom } } : {}
 }
 
-function clip(value: unknown, path: string): Clip {
+function clip(value: unknown, path: string, depth: number): Clip {
   const row = fields(value, path)
+  const shown = media(row.media, `${path}.media`, depth)
+  if (shown.kind === 'adjust') throw new InvalidVideoDoc(`${path}.media.kind`)
   const focus = fields(row.focus, `${path}.focus`)
   const transition = fields(row.transition, `${path}.transition`)
   const span = row.motionSpan == null ? null : fields(row.motionSpan, `${path}.motionSpan`)
   const from = span && number(span.from, 0, 1, `${path}.motionSpan.from`)
   return {
     id: itemId(row.id, `${path}.id`),
-    media: media(row.media, `${path}.media`),
+    media: shown,
     durationMs: ms(row.durationMs, MIN_ITEM_MS, LENGTH_MAX_MS, `${path}.durationMs`),
     fit: oneOf(row.fit, ['cover', 'contain', 'blur'], `${path}.fit`),
     focus: { x: number(focus.x, 0, 1, `${path}.focus.x`), y: number(focus.y, 0, 1, `${path}.focus.y`) },
@@ -255,11 +282,11 @@ function clip(value: unknown, path: string): Clip {
   }
 }
 
-function overlay(value: unknown, path: string): Overlay {
+function overlay(value: unknown, path: string, depth: number): Overlay {
   const row = fields(value, path)
   return {
     ...timed(row, path),
-    media: media(row.media, `${path}.media`),
+    media: media(row.media, `${path}.media`, depth),
     width: number(row.width, 0.01, 4, `${path}.width`),
     height: number(row.height, 0.01, 4, `${path}.height`),
     radius: number(row.radius, 0, 0.5, `${path}.radius`),
@@ -370,14 +397,19 @@ export function parseVideoDoc(value: unknown): VideoDoc {
     version: VIDEO_DOC_VERSION,
     ratio: oneOf(row.ratio, Object.keys(VIDEO_SIZES) as VideoRatio[], 'ratio'),
     background: color(row.background, 'background'),
-    clips: list(row.clips, DOC_LIMITS.clips, 'clips', clip),
-    overlays: list(row.overlays, DOC_LIMITS.overlays, 'overlays', overlay),
-    texts: list(row.texts, DOC_LIMITS.texts, 'texts', textItem),
+    ...tracks(row, '', 0),
     captions: captions(row.captions),
-    audio: list(row.audio, DOC_LIMITS.audio, 'audio', audio),
     ...(row.markers == null ? {} : { markers: [...new Set(list(row.markers, DOC_LIMITS.markers, 'markers', (at, path) => ms(at, 0, VIDEO_MAX_MS, path)))].toSorted((a, b) => a - b) }),
   }
-  const ids = [...doc.clips, ...doc.overlays, ...doc.texts, ...doc.audio].map((item) => item.id)
-  if (new Set(ids).size !== ids.length) throw new InvalidVideoDoc('id')
+  const over = overAll(doc)
+  if (over) throw new InvalidVideoDoc(over)
   return doc
+}
+
+/** One component by itself, by the rules a project has for one on its tracks. */
+export function parseComponent(value: unknown): Component {
+  const doc = parseVideoDoc({ ...emptyDoc(), overlays: [{ ...newOverlay({ kind: 'color', color: '#000000' }, 0), media: value }] })
+  const [{ media }] = doc.overlays
+  if (media.kind !== 'group') throw new InvalidVideoDoc('kind')
+  return media
 }

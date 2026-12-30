@@ -213,7 +213,7 @@ function stretch(d: Float32Array, r: number, frames: number): Float32Array {
 }
 
 /** Stretched first, then read faster or slower by as much: the length stays, the pitch moves. */
-function repitch(d: Float32Array, semitones: number): Float32Array {
+export function repitch(d: Float32Array, semitones: number): Float32Array {
   const r = 2 ** (semitones / 12)
   const frames = d.length / 2
   const long = stretch(d, r, Math.ceil(frames * r) + 2)

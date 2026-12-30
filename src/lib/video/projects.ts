@@ -3,13 +3,14 @@ import type { AccountScope } from '../auth'
 import { describeError } from '../errors'
 import type { PostStatus } from '../post-status'
 import { db, unwrap } from '../supabase'
-import type { VideoDoc } from './doc'
+import { assetIdOf, type VideoDoc } from './doc'
 import { isCurrent } from './doc-key'
 import { answered, VideoError } from './error'
 import { projectJobs, reelDraft } from './jobs'
 import { videoMediaByIds } from './media'
 import type { CoverChoice, ProjectPost, ReelScene, VideoCover, VideoProjectDetail, VideoProjectSummary, VideoRender } from './options'
 import { removeVideoFiles, signVideoPaths } from './storage'
+import { everyTracks } from './nested'
 import { docAssetIds, docDurationMs } from './timeline'
 import { parseVideoDoc } from './validate'
 
@@ -61,7 +62,7 @@ export async function listVideoProjects(scope: AccountScope): Promise<VideoProje
   const rows = unwrap(await owned(scope).order('updated_at', { ascending: false }).limit(200)) as ProjectRow[]
   // One project that can't be read stays in the list, to be deleted, and never takes the others along.
   const docs = rows.map(readDoc)
-  const first = docs.map((doc) => (doc?.clips ?? []).flatMap(({ media }) => media.kind === 'color' ? [] : [media.assetId])[0])
+  const first = docs.map((doc) => (doc ? everyTracks(doc) : []).flatMap(({ clips }) => clips).map(({ media }) => assetIdOf(media)).find(Boolean))
   const [covers, media, jobs, posts] = await Promise.all([
     signVideoPaths(rows.map(coverPathOf)),
     videoMediaByIds(scope.userId, [...new Set(first.filter((id, index): id is string => Boolean(id) && !coverPathOf(rows[index])))]),

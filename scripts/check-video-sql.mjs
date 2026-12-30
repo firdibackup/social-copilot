@@ -45,6 +45,11 @@ await db.exec(await sql('20270103000000_video_editor_7.sql'))
 await db.exec(await sql('20270106000000_sampul_reels.sql'))
 await db.exec(await sql('20270107000000_tren_tiktok.sql'))
 await db.exec(await sql('20270110000000_pustaka_aset.sql'))
+// 20270104000000 rides on the credit tables; of it only what video_trial_expired reads is here.
+await db.exec(`alter table public.video_jobs add column charge text;
+  create table public.payments(user_id uuid, status text, period_end timestamptz)`)
+await db.exec(await sql('20270111000000_komponen_video.sql'))
+await db.exec('create trigger delete_user_posts before delete on auth.users for each row execute function public.delete_user_posts()')
 
 const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
 const [owner, other] = [id(1), id(2)]
@@ -249,12 +254,37 @@ await fails(db.query(`update app_settings set reel_publish='semua'`), 'reel_publ
 assert.equal(await one('select stock_access from app_settings'), 'test')
 await fails(db.query(`update app_settings set stock_access='semua'`), 'stock_access')
 
-// 16. Deleting the project or the whole account takes everything along; a scheduled post keeps its video.
+// 16. A kept component holds the owner's own files only, keeps them from being deleted, and goes without taking them.
+const shown = await file(60)
+const keep = (user, media, name = 'Judul') => one('select save_video_component($1,$2,$3,$4,$5)', [user, 'ig', name, { kind: 'group' }, media])
+await fails(keep(owner, [foreign]), 'invalid_media')
+await fails(keep(owner, [await file(61, owner, 'processing')]), 'invalid_media')
+await fails(keep(owner, [], ''), 'video_components_name_check')
+const kept = await keep(owner, [photo, shown])
+assert.equal(await one('select count(*)::int from video_project_media where component_id=$1', [kept]), 2)
+await fails(db.query('delete from video_assets where id=$1', [shown]), 'video_project_media')
+await fails(db.query('insert into video_project_media (video_asset_id) values ($1)', [shown]), 'video_project_media_holder')
+await db.query(`insert into video_components (user_id, account_id, name, media) select $1, 'ig', 'x', '{}' from generate_series(1, 99)`, [owner])
+await fails(keep(owner, []), 'too_many_components')
+// The sweep after a free trial leaves a file that a component still shows.
+const tried = await create([shown])
+await db.query(`insert into video_jobs (id, user_id, account_id, kind, project_id, status, charge, finished_at) values (gen_random_uuid(),$1,'ig','render',$2,'ready','trial', now() - interval '30 days')`, [owner, tried])
+const swept = () => one('select asset_ids from video_trial_expired(7, 10) where id=$1', [tried])
+assert.deepEqual(await swept(), [])
+await db.query('delete from video_components where id=$1', [kept])
+assert.deepEqual(await swept(), [shown])
+await db.query('delete from video_projects where id=$1', [tried])
+assert.equal(await one('select count(*)::int from video_assets where id=$1', [shown]), 1)
+await db.query(`delete from video_components where user_id=$1`, [owner])
+await keep(owner, [photo, shown])
+
+// 17. Deleting the project or the whole account takes everything along; a scheduled post keeps its video.
 await db.query('delete from video_projects where id=$1', [project])
 assert.equal(await one('select count(*)::int from post_videos where project_id is null'), 2)
+await create([photo, shown])
 await db.query('delete from auth.users where id=$1', [owner])
 assert.equal(await one('select count(*)::int from video_assets where user_id=$1', [owner]), 0)
-// 17. Viral di TikTok: a film is known once, what is kept has its words, and a deleted account takes only its own marks along.
+// 18. Viral di TikTok: a film is known once, what is kept has its words, and a deleted account takes only its own marks along.
 const trend = await one(`insert into tiktok_trends (video_id, maker, title, angle, likes, posted_at, kept) values ('7300000000000000001', 'rina.id', 'Judul', 'Sudut', 9000, now(), true) returning id`)
 await fails(db.query(`insert into tiktok_trends (video_id, maker, title, angle, likes, posted_at, kept) values ('7300000000000000001', 'x', 'a', 'b', 1, now(), true)`), 'tiktok_trends_video_id_key')
 await fails(db.query(`insert into tiktok_trends (video_id, maker, likes, posted_at, kept) values ('7300000000000000002', 'x', 1, now(), true)`), 'tiktok_trends_kept_filled')
