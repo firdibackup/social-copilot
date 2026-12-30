@@ -1236,6 +1236,24 @@
       "shapes": "Bentuk",
       "arrows": "Panah",
       "signs": "Tanda"
+    },
+    "layouts": {
+      "title": "Layar terbagi",
+      "hint": "Foto dan video yang dipilih tampil bersamaan, sepanjang bagian yang paling pendek.",
+      "done": "Layar terbagi dipasang.",
+      "full": "Susunan ini belum bisa dipakai untuk pilihanmu.",
+      "names": {
+        "twoV": "2 baris",
+        "twoH": "2 kolom",
+        "threeV": "3 baris",
+        "threeH": "3 kolom",
+        "oneTwo": "1 besar dan 2 kecil",
+        "twoOne": "2 kecil dan 1 besar",
+        "four": "4 kotak",
+        "six": "6 kotak",
+        "nine": "9 kotak",
+        "corner": "Kecil di sudut"
+      }
     }
   },
   "musicPanel": {

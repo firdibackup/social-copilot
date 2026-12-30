@@ -1236,6 +1236,24 @@
       "shapes": "Shapes",
       "arrows": "Arrows",
       "signs": "Signs"
+    },
+    "layouts": {
+      "title": "Split screen",
+      "hint": "The chosen photos and films play at the same time, for as long as the shortest one.",
+      "done": "Split screen applied.",
+      "full": "This layout does not work for what you selected.",
+      "names": {
+        "twoV": "2 rows",
+        "twoH": "2 columns",
+        "threeV": "3 rows",
+        "threeH": "3 columns",
+        "oneTwo": "1 large and 2 small",
+        "twoOne": "2 small and 1 large",
+        "four": "4 boxes",
+        "six": "6 boxes",
+        "nine": "9 boxes",
+        "corner": "Small in the corner"
+      }
     }
   },
   "musicPanel": {

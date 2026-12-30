@@ -11,11 +11,12 @@ import {
 import { CAPTIONS_ID } from '@/lib/video/engine/boxes'
 import { MAX_SPEED, MIN_ITEM_MS, MIN_SPEED, moveItem, setSpeed, trim } from '@/lib/video/engine/edit'
 import { canGroup, hasGroup } from '@/lib/video/engine/groups'
+import { LAYOUTS, splitCount, splitScreen, type LayoutName } from '@/lib/video/engine/split-screen'
 import { boxShown } from '@/lib/video/engine/soft'
 import { VOICES } from '@/lib/video/options'
 import { clipSpans, docDurationMs, pictureSpan } from '@/lib/video/timeline'
 import { DOC_LIMITS, MOTIONS, VOICE_EFFECTS, ANIMS } from '@/lib/video/validate'
-import { clock, cx, FIELD, percent, Seconds, SECONDARY, Segmented, Select, Switch } from './controls'
+import { clock, cx, FIELD, FOCUS, percent, Seconds, SECONDARY, Segmented, Select, Switch } from './controls'
 import { useEditor } from './editor-context'
 import { EffectFields } from './inspector-effects'
 import { Anims, changeMoving, FreeMotion, Place } from './inspector-motion'
@@ -98,6 +99,37 @@ function Together() {
       <button type="button" disabled={locked || !canGroup(doc, selection)} onClick={group} className={cx(SECONDARY, 'h-9 w-full justify-between')}><span className="flex items-center gap-2"><Group size={16} aria-hidden="true" />{t('group')}</span><kbd className="font-sans text-xs text-ink-muted">{mod} G</kbd></button>
       <button type="button" disabled={locked || !hasGroup(doc, selection)} onClick={ungroup} className={cx(SECONDARY, 'h-9 w-full justify-between')}><span className="flex items-center gap-2"><Ungroup size={16} aria-hidden="true" />{t('ungroup')}</span><kbd className="font-sans text-xs text-ink-muted">{mod} Shift G</kbd></button>
       <p className="text-xs leading-relaxed text-ink-muted">{t('groupHint')}</p>
+      <SplitScreen />
+    </div>
+  )
+}
+
+/** Playing the chosen photos and films side by side. */
+function SplitScreen() {
+  const { doc, latest, selection, edit, select, say, locked } = useEditor()
+  const t = useTranslations('video.kanvas.layouts')
+  const count = splitCount(doc, selection)
+  if (count < 2) return null
+  const place = (name: LayoutName) => {
+    if (!splitScreen(latest(), selection, name)) return say(t('full'), 'bad')
+    select(null)
+    edit((now) => splitScreen(now, selection, name) ?? now)
+    say(t('done'))
+  }
+  return (
+    <div className="space-y-2 border-t border-hairline pt-3">
+      <h3 className="text-[13px] font-medium text-ink">{t('title')}</h3>
+      <div className="grid grid-cols-5 gap-2">
+        {(Object.keys(LAYOUTS) as LayoutName[]).map((name) => (
+          <button key={name} type="button" title={t(`names.${name}`)} aria-label={t(`names.${name}`)} disabled={locked || count > LAYOUTS[name].length} onClick={() => place(name)}
+            className={cx('rounded-md border border-hairline p-1 hover:border-ink disabled:opacity-35', FOCUS)}>
+            <svg viewBox="0 0 9 16" className="w-full" aria-hidden="true">
+              {LAYOUTS[name].map(([x, y, width, height], i) => <rect key={i} x={x * 9 + 0.2} y={y * 16 + 0.2} width={width * 9 - 0.4} height={height * 16 - 0.4} rx={0.4} className={name === 'corner' && i > 0 ? 'fill-ink' : 'fill-zinc-300'} />)}
+            </svg>
+          </button>
+        ))}
+      </div>
+      <p className="text-xs leading-relaxed text-ink-muted">{t('hint')}</p>
     </div>
   )
 }
