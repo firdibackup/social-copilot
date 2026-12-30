@@ -5,7 +5,7 @@ import type { ContentLanguage } from './ai-language'
 import type { ContentStrategy } from './strategy-options'
 import { db, unwrap } from './supabase'
 import { judgeTikToks, matchPillars } from './tiktok-trend-ai'
-import { likesPerHour, postedAt, TIKTOK_MAX_AGE_DAYS, topicsOf, type TikTokTrend, type TikTokTrendCard, type TikTokTrendList } from './tiktok-trend-options'
+import { likesPerHour, postedAt, TIKTOK_MAX_AGE_DAYS, topicsOf, type Material, type ReadTrend, type TikTokTrend, type TikTokTrendCard, type TikTokTrendList } from './tiktok-trend-options'
 import { isTrendCategory } from './trend-options'
 import { searchTikTok, type TikTokHit } from './video/tiktok'
 
@@ -18,6 +18,10 @@ const MIN_SCORE = 45
 /** At most this many new films are judged per run, the fastest first, in batches the model answers reliably. */
 const MAX_PER_RUN = 45
 const BATCH = 15
+/** At most this many films are fetched and read per run, one after another, about 20 seconds each. */
+const READ_PER_RUN = 20
+/** A film that couldn't be read in so many runs is turned down; so many in a row, and the trouble isn't theirs. */
+const READ_TRIES = 3
 /** So many stand on the page, and so many are matched with a brand's pillars in one question. */
 const LISTED = 60
 const MATCHED = 30
@@ -34,18 +38,20 @@ const toTrend = (row: Row): TikTokTrend => ({
   thumbUrl: row.thumb_url, postedAt: row.posted_at, seenAt: row.seen_at,
 })
 
+const REFUSED = 'ditolak TikTok'
+
 const oldest = (now: number) => new Date(now - TIKTOK_MAX_AGE_DAYS * 86_400_000).toISOString()
 
 async function currentTrends(now: number): Promise<TikTokTrend[]> {
-  const rows = unwrap(await db().from('tiktok_trends').select(COLUMNS).eq('kept', true).gte('posted_at', oldest(now))
+  const rows = unwrap(await db().from('tiktok_trends').select(COLUMNS).eq('kept', true).not('material', 'is', null).gte('posted_at', oldest(now))
     .order('posted_at', { ascending: false }).limit(500)) as Row[]
   return rows.map(toTrend).sort((a, b) => likesPerHour(b) - likesPerHour(a))
 }
 
 /** One trend still on the list, for "Jadikan Reels" and the worker that makes it. */
-export async function getTikTokTrend(id: string): Promise<TikTokTrend | null> {
-  const row = unwrap(await db().from('tiktok_trends').select(COLUMNS).eq('id', id).eq('kept', true).maybeSingle()) as Row | null
-  return row && toTrend(row)
+export async function getTikTokTrend(id: string): Promise<ReadTrend | null> {
+  const row = unwrap(await db().from('tiktok_trends').select(`${COLUMNS}, material, subject`).eq('id', id).eq('kept', true).not('material', 'is', null).maybeSingle()) as (Row & Material) | null
+  return row && { ...toTrend(row), material: row.material, subject: row.subject }
 }
 
 /** The pillars a match was made for: another strategy makes the match an old one. */
@@ -108,11 +114,42 @@ export function worthJudging(hits: readonly TikTokHit[], now: number): (TikTokHi
   return [...byId.values()].sort((a, b) => speed(b) - speed(a))
 }
 
+/** What a film gives a reel to tell, or null; `readFilm` in the worker, the only one that can fetch it. */
+export type ReadFilm = (trend: TikTokTrend) => Promise<Material | null>
+
+/** Reads the films that were kept on their caption alone. Only one with something to tell gets on the list. */
+async function readNewFilms(read: ReadFilm, signal: AbortSignal, now: number): Promise<{ added: number; trouble: string }> {
+  const rows = unwrap(await db().from('tiktok_trends').select(`${COLUMNS}, read_tries`).eq('kept', true).is('material', null).gte('posted_at', oldest(now))
+    .order('read_tries').order('posted_at', { ascending: false }).limit(READ_PER_RUN)) as (Row & { read_tries: number })[]
+  let added = 0
+  let failures = 0
+  let trouble = ''
+  for (const row of rows) {
+    let change: Partial<Material> & { kept?: false; read_tries?: number }
+    try {
+      change = await read(toTrend(row)) ?? { kept: false }
+      failures = 0
+      if (change.material) added++
+      else console.log(`[tren-tiktok] ${row.video_id} tidak ditawarkan: isinya kurang atau tidak cocok untuk Reels`)
+    } catch (error) {
+      signal.throwIfAborted()
+      trouble = describeError(error)
+      console.error(`[tren-tiktok] ${row.video_id} belum bisa dibaca:`, trouble)
+      failures++
+      change = row.read_tries + 1 >= READ_TRIES ? { kept: false } : { read_tries: row.read_tries + 1 }
+    }
+    unwrap(await db().from('tiktok_trends').update(change).eq('id', row.id))
+    if (failures >= READ_TRIES) break
+  }
+  return { added, trouble }
+}
+
 /**
- * One look at TikTok's public topic pages: what is new and liked fast is judged once and stored, what is known gets
- * its newest numbers. When TikTok refuses, the run ends there: nothing is tried to get past it.
+ * One look at TikTok's public topic pages: what is new and liked fast is judged once on its caption and stored, what is
+ * known gets its newest numbers; then the kept films are read. When TikTok refuses, the run ends there: nothing is tried
+ * to get past it. How many films came on the list.
  */
-export async function collectTikTokTrends(signal: AbortSignal, now = Date.now()): Promise<number> {
+export async function collectTikTokTrends(read: ReadFilm, signal: AbortSignal, now = Date.now()): Promise<number> {
   const run = unwrap(await db().from('tiktok_trend_runs').insert({}).select('id').single()) as { id: string }
   let added = 0
   let trouble = ''
@@ -125,7 +162,7 @@ export async function collectTikTokTrends(signal: AbortSignal, now = Date.now())
         console.error(`[tren-tiktok] halaman "${topic}" gagal:`, trouble)
         return { refused: false, hits: [] }
       })
-      if (answer.refused) { trouble = 'ditolak TikTok'; break }
+      if (answer.refused) { trouble = REFUSED; break }
       hits.push(...answer.hits.map((hit) => ({ ...hit, topic })))
     }
     const films = worthJudging(hits, now)
@@ -154,7 +191,11 @@ export async function collectTikTokTrends(signal: AbortSignal, now = Date.now())
         }
       })
       if (rows.length) unwrap(await db().from('tiktok_trends').upsert(rows, { onConflict: 'video_id', ignoreDuplicates: true }))
-      added += rows.filter(({ kept }) => kept).length
+    }
+    if (trouble !== REFUSED) {
+      const done = await readNewFilms(read, signal, now)
+      added = done.added
+      trouble ||= done.trouble
     }
     unwrap(await db().from('tiktok_trends').delete().lt('posted_at', oldest(now)))
     unwrap(await db().from('tiktok_trend_runs').delete().lt('started_at', new Date(now - 30 * 86_400_000).toISOString()))

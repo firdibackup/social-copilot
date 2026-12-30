@@ -53,7 +53,7 @@
     "license_limits": "The licence of this file asks for more than naming the author (for example, that your video must be shared under the same licence), or limits how it can be used. So we do not use it. Pick another file.",
     "start_late": "The start is past the end of the file. Pick a smaller number.",
     "article_unreadable": "This story cannot be read from its site. Pick another story.",
-    "tiktok_unreadable": "This TikTok video cannot be read, or says too little for a new Reels. Pick another trend. No credits were used.",
+    "tiktok_unreadable": "We could not get this TikTok video right now. Try again in a moment, or pick another trend. No credits were used.",
     "no_pictures": "There are too few pictures for this story, so the reel was cancelled. Your credits are back. Pick another story.",
     "pictures_busy": "The image services are busy, so the reel was cancelled. Your credits are back. Nothing is wrong with the story, try again later.",
     "reels_closed": "Automatic reels are not open for your account yet. No credits were taken. You can still build a video yourself in the editor.",
