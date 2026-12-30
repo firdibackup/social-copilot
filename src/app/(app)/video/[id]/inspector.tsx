@@ -231,7 +231,7 @@ function TextFields({ item }: { item: TextItem }) {
         )}
       <Decor style={item.style} change={style} open={boxShown(item.style.box) || !!item.style.stroke} more />
       <Place item={item}>
-        <Dial label={t('kanvas.panel.boxWidth')} min={0.1} max={1} step={0.01} value={item.width} show={percent(item.width)} tag="width" onChange={(width, tag) => edit((now) => changeMoving(pinnedDoc(now, [item.id]), item.id, (one) => ({ ...one, width })), `${item.id}:${tag}`)} />
+        {!item.icon && <Dial label={t('kanvas.panel.boxWidth')} min={0.1} max={1} step={0.01} value={item.width} show={percent(item.width)} tag="width" onChange={(width, tag) => edit((now) => changeMoving(pinnedDoc(now, [item.id]), item.id, (one) => ({ ...one, width })), `${item.id}:${tag}`)} />}
       </Place>
       <Anims item={item} />
       <FreeMotion item={item} />

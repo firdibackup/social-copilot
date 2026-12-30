@@ -138,7 +138,7 @@ function SubtitleFiles() {
       {fillers.length > 0 && (
         <>
           <button type="button" className={cx(SECONDARY, 'w-full')} onClick={clean}><Scissors size={15} aria-hidden="true" />{t('fillers', { count: fillers.length })}</button>
-          <p className="text-xs leading-relaxed text-ink-muted">{t('fillersHint', { words: [...new Set(fillers.map((word) => word.text.toLowerCase()))].join(', ') })}</p>
+          <p className="text-xs leading-relaxed text-ink-muted">{t('fillersHint', { words: [...new Set(fillers.map((word) => word.text.toLowerCase().replace(/[^\p{L}]+/gu, '')))].join(', ') })}</p>
         </>
       )}
       <input ref={chooser} type="file" accept=".srt,.vtt,.txt" hidden onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ''; if (file) void read(file) }} />
@@ -148,7 +148,7 @@ function SubtitleFiles() {
           <p className="text-xs text-ink-muted">{t('importHint')}</p>
           <div className="grid grid-cols-2 gap-2">
             {(['srt', 'vtt'] as const).map((kind) => (
-              <button key={kind} type="button" className={cx(SECONDARY, 'px-2')} onClick={() => save(kind)}><Download size={15} aria-hidden="true" />{t(kind === 'srt' ? 'exportSrt' : 'exportVtt')}</button>
+              <button key={kind} type="button" className={cx(SECONDARY, 'px-2! text-[13px]! whitespace-nowrap')} onClick={() => save(kind)}><Download size={15} className="shrink-0" aria-hidden="true" />{t(kind === 'srt' ? 'exportSrt' : 'exportVtt')}</button>
             ))}
           </div>
         </>
