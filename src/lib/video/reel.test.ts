@@ -144,6 +144,9 @@ describe('scenes made ready', () => {
       expect([script.cover, issues.length]).toEqual([story.title, 1])
       expect(issues[0]).toContain(issue)
     }
+    // It tells what happened, not what its source says; the source line itself is fine.
+    expect(read({ caption: 'Harga kopi naik, kenapa?\nMateri sumber menyebut panen gagal.\n#kopi #lampung #petani' }).issues)
+      .toEqual(['Caption: "Materi sumber menyebut panen gagal." membicarakan sumbernya. Ceritakan kejadiannya langsung.'])
     // Without any caption the opening words and the source stand in for it.
     expect(read({ caption: '' }).script.caption).toBe('Harga kopi naik 12,5 persen.\n\nSumber: Berita Uji (https://berita.test/kopi)')
   })

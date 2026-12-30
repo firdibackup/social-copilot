@@ -152,7 +152,7 @@ const BANNED = [
 /** Only for an English script: in Indonesian these turn up inside names. */
 const BANNED_ENGLISH = ['insane', 'shocking', 'must-know', 'must know', 'secret', 'best', 'cheapest', 'ultimate', "you won't believe"]
 /** Talk about the film or the article instead of what happened (owner, 30 Dec 2026: "aneh banget"). */
-const ABOUT_SOURCE = /(?<!\p{L})(?:unggahan(?:nya)?|(?:peng|di)unggah(?:nya)?|postingan(?:nya)?|pembuat (?:video|konten)(?:nya)?|kreator(?:nya)?|(?:dalam|di|menurut|kata) (?:video|rekaman|klip|konten|artikel|berita|laporan) (?:ini|itu|tersebut)|videonya|beritanya|artikelnya|tiktok(?:er)?|di layar|the (?:video|post|clip|article) (?:says|shows)|in this video|the creator)(?!\p{L})/iu
+export const ABOUT_SOURCE = /(?<!\p{L})(?:unggahan(?:nya)?|materi sumber(?:nya)?|menurut sumber|sumber(?:nya| ini| itu)? (?:menyebut|mengatakan|menjelaskan)(?:kan)?|(?:peng|di)unggah(?:nya)?|postingan(?:nya)?|pembuat (?:video|konten)(?:nya)?|kreator(?:nya)?|(?:dalam|di|menurut|kata) (?:video|rekaman|klip|konten|artikel|berita|laporan) (?:ini|itu|tersebut)|videonya|beritanya|artikelnya|tiktok(?:er)?|di layar|the (?:video|post|clip|article) (?:says|shows)|in this video|the creator)(?!\p{L})/iu
 
 /** How a line sounds that sums the story up. */
 const CONCLUDES = /^(?:jadi|intinya|kesimpulannya|singkatnya|so|in short),/i

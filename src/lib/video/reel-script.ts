@@ -13,7 +13,7 @@ import { REEL_PICTURES, VOICE_TEXT_MAX, type ReelPicture, type ReelScene } from 
 import { lastJson } from './reel-drawings'
 import { isSilence, sentencesOf, unknownNumbers } from './reel-facts'
 import { showsProduct } from './reel-named'
-import { askWriters, DRESSERS, scenesOf, toldStory, writeNarration, type NarrationScene } from './reel-narration'
+import { ABOUT_SOURCE, askWriters, DRESSERS, scenesOf, toldStory, writeNarration, type NarrationScene } from './reel-narration'
 import { buildDressMessages, CAPTION_LEAD_MAX, COVER_TITLE_MAX, dressFixMessage, HASHTAGS, reelSourceLine } from './reel-prompt'
 import { brokenMark, misread, repairSpoken, shownOf } from './spoken'
 
@@ -91,10 +91,12 @@ function captionIssues(caption: string, keyword: string, story: BoostStory): str
   const lead = caption.split('\n')[0]
   const known = !!keyword && keyword.split(/\s+/).length <= 4 && wordsOf(`${title} ${summary} ${article}`).includes(wordsOf(keyword))
   const tags = caption.match(TAG)?.length ?? 0
+  const about = ABOUT_SOURCE.test(`${title} ${summary}`) ? [] : caption.split('\n').filter((line) => !line.includes(story.url)).flatMap(sentencesOf).filter((one) => !one.startsWith('#') && ABOUT_SOURCE.test(one))
   return [
     ...(known ? [] : ['"kata_kunci_utama" harus 1 sampai 4 kata yang ada di berita.']),
     ...(known && !wordsOf(lead).includes(wordsOf(keyword)) ? [`Baris pertama caption harus memuat "${keyword}".`] : []),
     ...(lead.length > CAPTION_LEAD_MAX ? [`Baris pertama caption paling banyak ${CAPTION_LEAD_MAX} huruf.`] : []),
+    ...about.map((one) => `Caption: "${one}" membicarakan sumbernya. Ceritakan kejadiannya langsung.`),
     ...(tags < HASHTAGS.least ? [`Caption ditutup ${HASHTAGS.least} sampai ${HASHTAGS.most} hashtag topik.`] : []),
   ]
 }
