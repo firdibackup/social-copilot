@@ -21,8 +21,9 @@ export async function renderCover(look: Omit<CoverLook, 'photo'>, focus: CoverPi
   const image = await loadImage(file)
   const full: CoverLook = { ...look, photo: { id: 'foto', width: image.width, height: image.height, focus } }
   const ruler = createCanvas(1, 1).getContext('2d') as unknown as CanvasRenderingContext2D
-  // Which letters it uses is known once it is laid out, and how large they may be once those are loaded.
-  await loadFonts(coverDoc(full, ruler, family).pages[0])
+  // Which letters it uses is known once it is laid out, and how large they may be once those are loaded. That first
+  // layout never asks for them: a family measured before it is there stays its stand-in for as long as the process lives.
+  await loadFonts(coverDoc(full, ruler, () => 'sans-serif').pages[0])
   return jpeg(draw(coverDoc(full, ruler, family).pages[0], new Map([['foto', { image: image as unknown as CanvasImageSource, width: image.width, height: image.height }]])))
 }
 
