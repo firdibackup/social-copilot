@@ -111,6 +111,8 @@ describe('the drawings of a reel', () => {
     const twins = parseReelReview(JSON.stringify({ gambar: [{ no: 1, cocok: 7, sama: [2] }, { no: 2, cocok: 8, sama: [1] }] }), 2)
     expect([...reviewFaults(twins, pair)]).toEqual([[0, 'sama dengan gambar adegan 1']])
     expect([...reviewFaults(twins, pair.map((shot) => ({ ...shot, film: true })))]).toEqual([])
+    // A film that looks like a photo stays, though the photo fits better.
+    expect([...reviewFaults(twins, pair.map((shot, at) => ({ ...shot, by: 'found' as const, film: at === 0 })))]).toEqual([[1, 'sama dengan gambar adegan 1']])
   })
 
   it('takes out a picture that says the opposite of its sentence, however well it fits', () => {

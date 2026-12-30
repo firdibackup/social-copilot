@@ -21,11 +21,17 @@ const DOWNLOADS = 6
  * Commons refused every second question at random, so one refusal says little about the next.
  */
 const ATTEMPTS = 3
-/** TikTok's part of the sheets, and how much is asked of it: a topic takes its searcher about ten seconds, two run at once. */
 const TIKTOK_SHARE = 2 / 3
-const TIKTOK_TOPICS = 10
+/**
+ * How much is asked of TikTok, two topics at once. A page with films takes about ten seconds. Four in ten topics have no
+ * page (30 Dec 2026: "bakso" hasn't, "mie bakso" has) and say so within two, so they don't count as pages.
+ */
+const TIKTOK_PAGES = 14
+const TIKTOK_ASKS = 30
+/** The topics most scenes share come first, then each scene's own: those are the ones that show what its sentence names. */
+const TIKTOK_SHARED = 4
 /** Covers looked at before the judge sees any: most of them carry big words, a sticker or somebody's face. */
-const TIKTOK_COVERS = 96
+const TIKTOK_COVERS = 160
 const TIKTOK_AT_ONCE = 2
 
 /** The upright part of a picture that a clip shows around its focus. */
@@ -135,12 +141,17 @@ export class PictureSearch {
     const { tiktok } = this
     if (!tiktok) return []
     const wanted = new Map<string, number>()
-    for (const topic of [0, 1, 2].flatMap((turn) => queries.flatMap((list) => list[turn]?.toLowerCase() ?? []))) wanted.set(topic, (wanted.get(topic) ?? 0) + 1)
-    const topics = [...wanted].sort(([, a], [, b]) => b - a).map(([topic]) => topic).slice(0, TIKTOK_TOPICS)
+    for (const topic of Array.from({ length: Math.max(0, ...queries.map((list) => list.length)) }, (_, turn) => turn).flatMap((turn) => queries.flatMap((list) => list[turn]?.toLowerCase() ?? []))) wanted.set(topic, (wanted.get(topic) ?? 0) + 1)
+    const shared = [...wanted].sort(([, a], [, b]) => b - a).slice(0, TIKTOK_SHARED).map(([topic]) => topic)
     const answers = new Map<string, ReelHit[]>()
-    const waiting = [...topics]
+    const waiting = [...new Set([...shared, ...wanted.keys()])].slice(0, TIKTOK_ASKS)
+    let pages = 0
     await Promise.all(Array.from({ length: TIKTOK_AT_ONCE }, async () => {
-      for (let topic = waiting.shift(); topic; topic = waiting.shift()) answers.set(topic, (await tiktok.search(topic, until)).filter(this.fits))
+      for (let topic = waiting.shift(); topic && pages < TIKTOK_PAGES; topic = waiting.shift()) {
+        const hits = await tiktok.search(topic, until)
+        if (hits.length) pages++
+        answers.set(topic, hits.filter(this.fits))
+      }
     }))
     return queries.map((list) => {
       const found = list.map((topic) => answers.get(topic.toLowerCase()) ?? [])

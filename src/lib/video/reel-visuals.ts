@@ -246,12 +246,15 @@ export async function findReelVisuals(
   const opener: ReelPick = { index: 0, fit: 0, general: false, shows: [] }
   /** What may come back: the main photo of a sad story, and the news photos of a story about one product, which often has no other. */
   const comesBack = (index: number) => (sensitive ? index === news() : !!script.product && !!shown[index].photo)
-  /** One picture, one scene. What comes back does so once and not right away. */
+  /** Per film, the scenes the last look turned it down for; a flawed one for every scene. */
+  const unfit = new Map<string, Set<number>>()
+  /** One picture, one scene. What comes back does so once and not right away. A film that didn't fit its scene may still fit another. */
   const unused = async (scene: number, index: number) => {
     if (!files.has(index)) return true
-    if (!comesBack(index)) return false
     const id = (await files.get(index))?.assetId
     const at = visuals.flatMap((list, other) => (list.some(({ assetId }) => assetId === id) ? [other] : []))
+    if (id && isTikTok(index) && !at.length) return !unfit.get(id)?.has(scene)
+    if (!comesBack(index)) return false
     return at.length < 2 && at.every((other) => Math.abs(other - scene) > 1)
   }
   const lookAt = (id: string) => {
@@ -335,7 +338,7 @@ export async function findReelVisuals(
     if (scenes[scene].product || picks.things[scene]) return []
     const crowd = [...new Map(picks.scenes.flat().filter(({ index, general }) => general && isTikTok(index)).map((pick) => [pick.index, pick])).values()]
       .filter(({ index }) => standsFor(picks.named[scene], evidence(index)) !== 'no').sort((a, b) => b.fit - a.fit)
-    return [...crowd, ...moments(scene, crowd)].filter(({ index }) => !files.has(index))
+    return [...crowd, ...moments(scene, crowd)]
   }
   /** The scene with the least choice first; a story of grief may open with its photo and show it once more. */
   const fillAll = async (wanted: readonly number[]) => {
@@ -525,6 +528,8 @@ export async function findReelVisuals(
     for (const [index, fault] of faults) {
       const { scene, assetId } = shots[index]
       why.push(`Adegan ${scene + 1}: ${fault}.`)
+      const flawed = reviews[index]?.flaw || reviews[index]?.banned
+      unfit.set(assetId, new Set([...unfit.get(assetId) ?? [], ...(flawed ? everyScene : [scene])]))
       made.delete(scene)
       gone.add(scene)
       // One of two pictures in a long scene can simply go, unless the sentence names both.
