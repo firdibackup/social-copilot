@@ -5,14 +5,14 @@ import { request, type IncomingMessage } from 'node:http'
 import { Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { describeError } from '../errors'
-import { allowsId } from './access'
+import { mayUseTikTok } from './access'
 import { VideoError } from './error'
 import type { MediaHit } from './options'
 
 /**
  * TikTok films for a reel, asked from our own searcher (`scripts/tiktok-vps/`), which runs apart from the app behind a
- * Unix socket. Only for the reels of admins and test accounts (owner's decision, 29 Dec 2026): these films aren't free
- * to use, so they are never offered in the editor's own search and never made for a customer.
+ * Unix socket. For the reels of whoever `mayUseTikTok` lets in. These films aren't free to use, so they are never
+ * offered in the editor's own search, and always carry their maker's name.
  */
 
 /** A picture a reel may use. TikTok stands only here: `MediaHit` is what a browser may ask for. */
@@ -86,8 +86,7 @@ export async function searchTikTok(topic: string, signal: AbortSignal): Promise<
 /** The searcher for this user's reel, or null when it isn't set up or the user may not have it. */
 export async function openTikTok(userId: string, signal: AbortSignal): Promise<TikTok | null> {
   if (!socketPath()) return null
-  // Never wider than admins and test accounts, whatever the switches for Reels say.
-  const allowed = await allowsId('test', userId).catch((error: unknown) => {
+  const allowed = await mayUseTikTok(userId).catch((error: unknown) => {
     console.error('[video] izin video TikTok tidak bisa diperiksa, dilewati:', describeError(error))
     return false
   })

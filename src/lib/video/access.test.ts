@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getAppSettings, type AppSettings } from '../app-settings'
 import { currentUser, requireAccount } from '../auth'
-import { canMakeReels, canUseVideo } from './access'
+import { canMakeReels, canUseVideo, mayUseTikTok } from './access'
 import { requireVideo } from './require-video'
 
 vi.mock('next/navigation', () => ({ notFound: () => { throw new Error('404') } }))
@@ -31,7 +31,6 @@ describe('video access', () => {
   })
 
   it.each([
-    // The launch: the editor for everyone, a Reels from a story for admins and testers.
     ['all', 'test', [true, true, false]],
     ['all', 'off', [false, false, false]],
     ['all', 'all', [true, true, true]],
@@ -42,6 +41,7 @@ describe('video access', () => {
     vi.mocked(getAppSettings).mockResolvedValue({ videoAccess, reelAccess } as AppSettings)
     expect(await Promise.all(Object.entries(emails).map(([id, email]) => canMakeReels({ id, email })))).toEqual(expected)
     expect(await Promise.all(Object.keys(emails).map((id) => canMakeReels(id)))).toEqual(expected)
+    expect(await Promise.all(Object.keys(emails).map((id) => mayUseTikTok(id)))).toEqual(expected)
     vi.mocked(getAppSettings).mockResolvedValue({ videoAccess: 'test' } as AppSettings)
   })
 
