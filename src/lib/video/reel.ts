@@ -20,9 +20,10 @@ import { updateVideoJob } from './jobs'
 import { reelMusic } from './music'
 import { REEL_UNITS, type VoiceName } from './options'
 import { buildReelDoc, filmShare, sceneSpans, type ReelVisual } from './reel-doc'
-import { NARRATORS } from './reel-narration'
+import { NARRATORS, writeNarration } from './reel-narration'
 import { reelSourceLabel } from './reel-prompt'
 import { isGriefOrCrime, writeReelScript } from './reel-script'
+import { scriptLines, scriptText, type ReelDraft, type ReelLength } from './reel-text'
 import { findReelVisuals, type NewsPhoto } from './reel-visuals'
 import { openTikTok, type TikTok } from './tiktok'
 import { readTikTok, type TikTokAngle } from './tiktok-source'
@@ -32,9 +33,10 @@ import { speak, type SpokenLine } from './voice'
 
 /**
  * `tiktok`: `trendId` is a film from Viral di TikTok, told with this pillar and angle; without it, a news story. `textStyle`:
- * how the spoken words stand on the screen, the id of one of `SUPER_PRESETS`; the first of them without one.
+ * how the spoken words stand on the screen, the id of one of `SUPER_PRESETS`; the first of them without one. `script`: the
+ * text its owner approved, read out as it stands; without it (a reel asked for before scripts were approved) it is written here.
  */
-export interface ReelPayload { trendId: string; language: ContentLanguage; voice: VoiceName; music: boolean; textStyle?: string; tiktok?: TikTokAngle }
+export interface ReelPayload { trendId: string; language: ContentLanguage; voice: VoiceName; music: boolean; textStyle?: string; tiktok?: TikTokAngle; length?: ReelLength; script?: string }
 
 /** A film from Viral di TikTok as a story, with the film itself for its scenes. Asks again who may have it: the job may have waited. */
 async function tikTokSource(trendId: string, told: TikTokAngle, { scope, dir, signal }: JobContext, locale: 'id' | 'en'): Promise<BoostSource & { tiktok: TikTok }> {
@@ -54,30 +56,58 @@ const NEWS_PHOTOS_MAX = 6
 const FRAME_ROLES = ['utama', 'sekunder', 'aksen'] as const
 const brandColors = (kit: BrandVisual | null) => FRAME_ROLES.flatMap((role) => kit?.colors.find((color) => color.role === role)?.hex ?? [])
 
-/** A Boost story as a finished project: script, voice, subtitles, pictures. Charged once, and only when it is stored. */
-export async function makeReel(context: JobContext, { trendId, language, voice, music, textStyle, tiktok: told }: ReelPayload): Promise<void> {
-  const { job, scope, dir, signal, report, check } = context
+/** What a reel tells of, read again by every job. Refuses before anything is written, drawn or charged. */
+async function readSource(context: JobContext, { trendId, language, tiktok: told }: ReelPayload): Promise<BoostSource & { tiktok?: TikTok }> {
+  const { scope, signal, report } = context
   const locale = language === 'en' ? 'en' : 'id'
   // The switch may have closed since it was queued; it holds no credits yet.
   if (!(await canMakeReels(scope.userId))) throw new VideoError('reels_closed')
   report('reading', 3)
-  const film = told ? await tikTokSource(trendId, told, context, locale) : null
-  const source = film ?? await loadBoostSource(trendId, locale, signal)
+  const source = told ? await tikTokSource(trendId, told, context, locale) : await loadBoostSource(trendId, locale, signal)
   if (!source) throw new VideoError('trend_missing')
   const { story } = source
   // Without the article the reel would be made of a title. Before the credits are held and anything is drawn or read out.
   if (!story.article.trim()) throw new VideoError('article_unreadable')
   if (isGriefOrCrime(story)) throw new VideoError('story_sensitive')
-  // The article is read for this job only: the log keeps its length and a hash, never the words.
-  const input = { reel: true, projectId: job.project_id, url: story.url, articleChars: story.article.length, articleHash: createHash('sha256').update(story.article).digest('hex') }
+  return source
+}
+
+/** The article is read for one job only: the log keeps its length and a hash, never the words. */
+const logInput = ({ project_id }: JobContext['job'], { url, article }: BoostSource['story']) =>
+  ({ projectId: project_id, url, articleChars: article.length, articleHash: createHash('sha256').update(article).digest('hex') })
+
+/** The script alone, for its owner to read, change and approve. Costs them nothing; the day's limit of the kind keeps it from being used without end. */
+export async function writeReelDraft(context: JobContext, payload: ReelPayload): Promise<ReelDraft> {
+  const { job, scope, signal, report } = context
+  const { story } = await readSource(context, payload)
+  const length = payload.length ?? 'lengkap'
+  return runLogged(scope.userId, 'content', { reelScript: true, length, ...logInput(job, story) }, async () => {
+    report('writing', 20)
+    const { lines, thin } = await writeNarration(story, payload.language, signal, length).catch((error: unknown) => {
+      if (error instanceof AiOutputError) throw new VideoError('script_missing', error.snippet)
+      // The other answer says that credits came back, and none were held.
+      throw error instanceof VideoError && error.code === 'script' ? new VideoError('script_missing', error.message) : error
+    })
+    return { text: scriptText(lines), length, thin }
+  }, { cost: 0, model: NARRATORS[0], logOutput: () => null })
+}
+
+/** A Boost story as a finished project: voice, subtitles, pictures, from the approved script. Charged once, and only when it is stored. */
+export async function makeReel(context: JobContext, payload: ReelPayload): Promise<void> {
+  const { job, scope, dir, signal, report, check } = context
+  const { language, voice, music, textStyle } = payload
+  const locale = language === 'en' ? 'en' : 'id'
+  const source = await readSource(context, payload)
+  const { story } = source
+  const input = { reel: true, ...logInput(job, story) }
   await runLogged(scope.userId, 'content', input, async () => {
-    report('writing', 8)
+    report('dressing', 8)
     const [brand, settings, kit] = await Promise.all([loadAccountBrandContext(scope.userId, scope.accountId), getAppSettings(), getBrandVisual(scope.userId, scope.accountId).catch((error: unknown) => {
       // The frames have colours of their own; a brand kit that can't be read is no reason to fail.
       console.error('[video] warna brand gagal dibaca:', describeError(error))
       return null
     })])
-    const script = await writeReelScript(story, brand, language, signal).catch((error: unknown) => {
+    const script = await writeReelScript(story, brand, language, signal, payload.script === undefined ? undefined : scriptLines(payload.script)).catch((error: unknown) => {
       throw error instanceof AiOutputError ? new VideoError('script', error.snippet) : error
     })
     await check()
@@ -104,7 +134,7 @@ export async function makeReel(context: JobContext, { trendId, language, voice, 
       { voiceName: voice, ratePct: RATE_PCT, calm: script.sensitive, source: reelSourceLabel(story, language), textStyle, look, music: track },
     )
     // The face of somebody in a TikTok has no place in a story of harm or fraud.
-    const tiktok = script.sensitive || script.crime ? null : film?.tiktok ?? await openTikTok(scope.userId, signal)
+    const tiktok = script.sensitive || script.crime ? null : source.tiktok ?? await openTikTok(scope.userId, signal)
     const visuals = await findReelVisuals(context, story, script, sceneSpans(spoken.map((voice) => ({ voice }))), photos, assemble, (done, step) => report(step, 40 + done * 53), language, tiktok)
     report('assembling', 95)
     const doc = parseVideoDoc(assemble(visuals))

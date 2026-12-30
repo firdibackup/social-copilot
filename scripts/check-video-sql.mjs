@@ -223,6 +223,20 @@ for (let n = 3; n <= 5; n++) { assert.equal(await retry(200), 'queued'); await c
 await fails(retry(200), 'daily_limit')
 await db.query(`update video_jobs set created_at = now() - interval '25 hours' where id=$1`, [id(200)]); assert.equal(await retry(200), 'queued')
 
+// 14b. Script first: before the migration nothing knows the kind; after it one story is written or filmed, never both at once.
+await fails(enqueue(210, 'script', { on: tab2, payload: { trendId: 'naskah' } }), 'video_jobs_kind_check')
+await db.exec(await sql('20270108000000_naskah_dulu.sql'))
+const told = { trendId: 'naskah' }
+assert.equal(await enqueue(210, 'script', { on: tab2, payload: told }), 'queued')
+assert.equal(await enqueue(211, 'reel', { on: tab2, payload: told, limit: 50 }), 'busy', 'The script is not there yet')
+assert.equal(await enqueue(211, 'script', { on: tab1, payload: told }), 'busy', 'The same story in another tab')
+const writing = await claim('script')
+assert.equal(writing.id, id(210)); assert.equal(await settle(210, writing.lease, 'ready'), true)
+assert.equal(await enqueue(212, 'reel', { on: tab2, payload: told, limit: 50 }), 'queued')
+assert.equal(await enqueue(213, 'script', { on: tab2, payload: told }), 'busy', 'No new script under a reel being made')
+await cancel(212)
+await fails(enqueue(213, 'script', { on: tab2, payload: told, limit: 1 }), 'daily_limit')
+
 // 15. The editor starts closed to everyone but testers, so do Reels from a story and publishing, and no switch takes another word.
 await db.query('insert into app_settings (id) values (true)')
 assert.equal(await one('select video_access from app_settings'), 'test')

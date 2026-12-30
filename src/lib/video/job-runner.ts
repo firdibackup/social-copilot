@@ -28,7 +28,7 @@ import { finishVideoAsset, loadVideoAssets, type VideoAssetRow } from './media'
 import { MIN_RENDER_MS, type AssetKind, type JobStep, type MediaHit, type VoiceName } from './options'
 import { prepareFile } from './prepare'
 import { deleteVideoProject, loadVideoProject, type StoredRender } from './projects'
-import { makeReel, type ReelPayload } from './reel'
+import { makeReel, writeReelDraft, type ReelPayload } from './reel'
 import type { RenderFile } from './render'
 import { removeVideoFiles, saveSigned, signVideoPaths, storeVideoFile } from './storage'
 import { docAssetIds, docDurationMs } from './timeline'
@@ -231,6 +231,8 @@ async function drawExport(context: JobContext, { doc, revision }: Awaited<Return
     .catch((error: unknown) => console.error('[video] render lama gagal dihapus, dibersihkan nanti:', describeError(error)))
 }
 
+const runScript = (context: JobContext) => writeReelDraft(context, context.job.payload as unknown as ReelPayload)
+
 /** Says how far a job is, at most every two seconds; a step's name goes out at once. */
 function reporter(job: VideoJobRow): JobContext['report'] {
   let last = { step: '' as JobStep, at: 0, progress: -1 }
@@ -260,7 +262,7 @@ export async function processVideoJob(job: VideoJobRow, stopping: AbortSignal): 
     // These two end the job in the same transaction that stores what they made.
     if (job.kind === 'reel') await makeReel(context, job.payload as unknown as ReelPayload)
     else if (job.kind === 'render') await runRender(context)
-    else await settleVideoJob(job, 'ready', { result: await ({ media: runMedia, import: runImport, voice: runVoice, image: runImage, subtitle: runSubtitle })[job.kind](context) })
+    else await settleVideoJob(job, 'ready', { result: await ({ script: runScript, media: runMedia, import: runImport, voice: runVoice, image: runImage, subtitle: runSubtitle })[job.kind](context) })
   } catch (error) {
     try {
       if (error instanceof GenerationCancelled) {

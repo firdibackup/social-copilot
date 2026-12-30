@@ -41,7 +41,7 @@ describe('a TikTok film as the material of a reel', () => {
     expect(JSON.stringify(vi.mocked(writerCompletion).mock.calls[0][0])).toContain('antre sekali')
     expect(story).toMatchObject({ source: 'TikTok', article: material.trim(), date: '29 Desember 2026' })
     expect(reelSourceLabel(story, 'id')).toContain('@rina.id (TikTok)')
-    const prompt = JSON.stringify(buildNarrationMessages(story, 'id'))
+    const prompt = JSON.stringify(buildNarrationMessages(story, 'id', 'ringkas'))
     expect(prompt).toContain('LATAR (Kruasan)')
     expect(prompt).toContain('Di balik dapur')
     answer({ layak: true, bahan: material })

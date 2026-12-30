@@ -7,7 +7,8 @@ import { textHeight } from './defaults'
 import { SUPER_PRESETS } from './presets'
 import { buildReelDoc, fillSpeed, filmShare, markWords, STILL_MS, type ReelPart, type ReelVisual } from './reel-doc'
 import { parseReelPicks } from './reel-judge'
-import { askWriters, narrationIssues, NARRATORS, readNarration, scenesOf, writeNarration, type NarrationLine } from './reel-narration'
+import { askWriters, narrationIssues, NARRATORS, readNarration, scenesOf, writeNarration } from './reel-narration'
+import type { NarrationLine } from './reel-text'
 import { reelSourceLabel } from './reel-prompt'
 import { isGriefOrCrime, readDress, writeReelScript } from './reel-script'
 import { sharpHit, uprightPart } from './reel-search'
@@ -35,11 +36,12 @@ const spoken = [
   'Buah kopi rusak, jadi biji yang sampai ke pasar tinggal sedikit.',
   'Pedagang akhirnya berebut barang yang sama, dan harganya terdorong naik.',
   'Kedai kecil lalu punya dua pilihan, menaikkan harga atau menipiskan untung.',
+  'Petaninya juga tidak ikut untung, karena hasil kebunnya sendiri berkurang banyak.',
   'Jadi, kopimu mahal karena panennya gagal, bukan karena kedainya serakah.',
   'Kalau harganya naik lagi, kamu tetap beli?',
 ]
 const narration = (lines: readonly string[] = spoken) => ['TANYA: Kenapa kopi mahal?', 'INTI: Panen gagal.', '', ...lines].join('\n')
-const issuesOf = (lines: readonly string[], about = story) => narrationIssues(readNarration(narration(lines)), about, 'id').join(' ')
+const issuesOf = (lines: readonly string[], about = story) => narrationIssues(readNarration(narration(lines)), about, 'id', 'ringkas').join(' ')
 
 describe('narration', () => {
   it('reads question, gist and lines, with a short "# " line as a chapter', () => {
@@ -81,7 +83,9 @@ describe('narration', () => {
     expect(scenes.filter(({ chapter }) => chapter)).toMatchObject([{ chapter: 3, text: expect.stringMatching(/^Kenapa panennya gagal\? Di Lampung/) }])
     expect(scenes.map(({ text }) => text).join(' ')).toBe(lines.map(({ text }) => text).join(' '))
     const long = Array.from({ length: 40 }, (_, at): NarrationLine => ({ text: `Kalimat ${at} yang cukup panjang untuk satu adegan penuh.`, chapter: false }))
-    expect(scenesOf({ lines: long }).length).toBeLessThanOrEqual(12)
+    // Twelve scenes for a short reel; a long one gets more, or a scene would last too long.
+    expect(scenesOf({ lines: long.slice(0, 24) }).length).toBeLessThanOrEqual(12)
+    expect(scenesOf({ lines: long }).length).toBeLessThanOrEqual(18)
   })
 })
 
@@ -98,10 +102,11 @@ describe('writers', () => {
   it('keeps the editor\'s version, and leaves out a sentence that stays wrong', async () => {
     const wrong = narration([...spoken.slice(0, 3), 'Kenaikannya 40 persen dalam setahun.', ...spoken.slice(3)])
     ask.mockResolvedValueOnce(narration(spoken.toReversed())).mockResolvedValue(wrong)
-    const { lines } = await writeNarration(story, 'id', signal)
+    const { lines, thin } = await writeNarration(story, 'id', signal, 'ringkas')
+    expect(thin).toBe(false)
     expect(lines.map(({ text }) => text)).toEqual(spoken.map((line) => line.replace('# ', '')))
-    // A draft, the editor, and no more than two mends.
-    expect(ask).toHaveBeenCalledTimes(4)
+    // A draft, the editor, and no more than three mends.
+    expect(ask).toHaveBeenCalledTimes(5)
   })
 
   it('refuses a story too thin to tell', async () => {
@@ -165,8 +170,9 @@ describe('scenes made ready', () => {
 
   it('stops for good at a story no Reels is made of', async () => {
     ask.mockImplementation(async (messages) => (String(messages[0].content).startsWith('Kamu penulis') ? narration() : answer({ kejahatan: true })))
-    await expect(writeReelScript(story, null, 'id', signal)).rejects.toMatchObject({ code: 'story_sensitive' })
-    expect(ask).toHaveBeenCalledTimes(3)
+    const approved = readNarration(narration()).lines
+    await expect(writeReelScript(story, null, 'id', signal, approved)).rejects.toMatchObject({ code: 'story_sensitive' })
+    expect(ask).toHaveBeenCalledTimes(1)
   })
 
   it('names the source with its day, in the language of the reel', () => {
