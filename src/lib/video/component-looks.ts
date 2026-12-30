@@ -73,9 +73,9 @@ const SELL: readonly ComponentLook[] = [
   ] },
   { id: 'label-produk', name: w('Label produk', 'Product tag'), anchor: [0.08, 0.5], parts: [
     { bar: '#0f5c4d', ...left(0, 0.62), y: 0, h: 0.21, round: 0.1, move: { enter: 'slideRight' } },
-    { say: w('Es Kopi Aren', 'Iced Palm Coffee'), ...left(0.045, 0.55), y: -0.045, style: { font: 'Poppins', size: 0.054, weight: 700, align: 'left' }, move: { at: 180, enter: 'fade' } },
-    { bar: '#ffc857', ...left(0.045, 0.27), y: 0.045, h: 0.072, round: 0.5, move: { at: 300, enter: 'pop' } },
-    { say: w('Rp18.000', 'Rp18,000'), ...left(0.045, 0.27), y: 0.045, style: { font: 'Poppins', size: 0.04, weight: 700, color: '#2b1b10' }, move: { at: 380, enter: 'fade' } },
+    { say: w('Es Kopi Aren', 'Iced Palm Coffee'), ...left(0.05, 0.55), y: -0.045, style: { font: 'Poppins', size: 0.054, weight: 700, align: 'left' }, move: { at: 180, enter: 'fade' } },
+    { bar: '#ffc857', ...left(0.05, 0.27), y: 0.045, h: 0.072, round: 0.5, move: { at: 300, enter: 'pop' } },
+    { say: w('Rp18.000', 'Rp18,000'), ...left(0.05, 0.27), y: 0.045, style: { font: 'Poppins', size: 0.04, weight: 700, color: '#2b1b10' }, move: { at: 380, enter: 'fade' } },
   ] },
   { id: 'pesan', name: w('Tombol pesan', 'Order button'), anchor: [0.5, 0.58], parts: [
     { bar: '#ffc857', w: 0.7, h: 0.15, round: 0.5, move: { enter: 'spring', loop: 'pulse' } },
@@ -94,14 +94,14 @@ const SELL: readonly ComponentLook[] = [
   { id: 'lonceng', name: w('Pengingat', 'Reminder'), anchor: [0.5, 0.2], parts: [
     { bar: '#ffd43b', w: 0.8, h: 0.14, round: 0.2, move: { enter: 'slideDown' } },
     { icon: 'bell', name: w('Lonceng', 'Bell'), x: -0.32, size: 0.08, color: INK, move: { at: 200, enter: 'pop', loop: 'shake' } },
-    { say: w('Simpan dulu, pakai nanti', 'Save this for later'), x: 0.045, w: 0.62, style: { size: 0.043, align: 'left', color: INK }, move: { at: 220, enter: 'fade' } },
+    { say: w('Simpan dulu, pakai nanti', 'Save this for later'), x: 0.065, w: 0.62, style: { size: 0.043, align: 'left', color: INK }, move: { at: 220, enter: 'fade' } },
   ] },
 ]
 
 const TALK: readonly ComponentLook[] = [
   { id: 'kutipan', name: w('Kartu kutipan', 'Quote card'), anchor: [0.5, 0.42], parts: [
     { bar: '#fff8ea', w: 0.84, h: 0.5, round: 0.07, move: { enter: 'pop' } },
-    { say: w('“', '“'), x: -0.33, y: -0.14, w: 0.16, style: { font: 'Fraunces', size: 0.2, weight: 700, color: '#e07a3f', lineHeight: 1 }, move: { at: 150, enter: 'fade' } },
+    { say: w('“', '“'), x: -0.33, y: -0.11, w: 0.16, style: { font: 'Fraunces', size: 0.2, weight: 700, color: '#e07a3f', lineHeight: 1 }, move: { at: 150, enter: 'fade' } },
     { say: w('Rasanya pas, tempatnya nyaman', 'Tastes just right, and a cosy place'), y: -0.01, w: 0.68, style: { font: 'Fraunces', size: 0.062, weight: 600, color: '#2b1b10' }, move: { at: 250, enter: 'fade' } },
     { bar: '#e07a3f', y: 0.115, w: 0.1, h: 0.007, move: { at: 450, enter: 'wipe' } },
     { say: w('Pelanggan Kopi Senja', 'A Kopi Senja customer'), y: 0.17, w: 0.7, style: { size: 0.034, weight: 600, color: '#6b5548' }, move: { at: 550, enter: 'fade' } },
@@ -116,7 +116,7 @@ const TALK: readonly ComponentLook[] = [
     { bar: '#b8f3d6', x: -0.22, y: -0.17, w: 0.32, h: 0.088, round: 0.5, move: { at: 200, enter: 'pop' } },
     { icon: 'lightning', name: w('Kilat', 'Lightning'), x: -0.325, y: -0.17, size: 0.05, color: '#0f5c4d', move: { at: 280, enter: 'pop' } },
     { say: w('TIPS 1', 'TIP 1'), x: -0.19, y: -0.17, w: 0.24, style: { size: 0.042, color: '#0f5c4d', letterSpacing: 0.04 }, move: { at: 280, enter: 'fade' } },
-    { say: w('Tulis satu tips singkat di sini', 'Write one short tip here'), y: 0.025, w: 0.72, style: { size: 0.056, weight: 700 }, move: { at: 350, enter: 'fade' } },
+    { say: w('Tulis tips singkatmu di sini', 'Write one short tip here'), y: 0.025, w: 0.72, style: { size: 0.056, weight: 700 }, move: { at: 350, enter: 'fade' } },
   ] },
   { id: 'daftar', name: w('Daftar centang', 'Checklist'), anchor: [0.5, 0.4], parts: [
     { bar: PAPER, w: 0.82, h: 0.5, round: 0.08, move: { enter: 'slideUp' } },
@@ -133,9 +133,9 @@ const TALK: readonly ComponentLook[] = [
   ] },
   { id: 'obrolan', name: w('Obrolan', 'Chat'), anchor: [0.5, 0.42], parts: [
     { bar: PAPER, x: -0.1, y: -0.12, w: 0.6, h: 0.13, round: 0.35, move: { enter: 'pop' } },
-    { say: w('Ada yang manis?', 'Anything sweet?'), x: -0.1, y: -0.12, w: 0.54, style: { size: 0.044, weight: 600, align: 'left', color: INK }, move: { at: 100, enter: 'fade' } },
+    { say: w('Ada yang manis?', 'Anything sweet?'), x: -0.1, y: -0.12, w: 0.5, style: { size: 0.044, weight: 600, align: 'left', color: INK }, move: { at: 100, enter: 'fade' } },
     { bar: '#2c9cf0', x: 0.1, y: 0.04, w: 0.6, h: 0.13, round: 0.35, move: { at: 1000, enter: 'pop' } },
-    { say: w('Ada, es kopi aren!', 'Yes, palm coffee!'), x: 0.1, y: 0.04, w: 0.54, style: { size: 0.044, weight: 600, align: 'left' }, move: { at: 1100, enter: 'fade' } },
+    { say: w('Ada, es kopi aren!', 'Yes, palm coffee!'), x: 0.1, y: 0.04, w: 0.5, style: { size: 0.044, weight: 600, align: 'left' }, move: { at: 1100, enter: 'fade' } },
   ] },
 ]
 
@@ -205,6 +205,8 @@ export function componentFrom(look: ComponentLook, ratio: VideoRatio, locale: Lo
   }
   const overlays: Overlay[] = []
   const texts: TextItem[] = []
+  // Its texts are laid out together already, so none gets out of another's way.
+  const pinned = true
   for (const part of look.parts) {
     const { startMs, durationMs, extra } = placed(part)
     if ('bar' in part) {
@@ -212,10 +214,10 @@ export function componentFrom(look: ComponentLook, ratio: VideoRatio, locale: Lo
       const scale = Math.min(1, width / THINNEST, height / THINNEST)
       overlays.push(newOverlay({ kind: 'color', color: part.bar }, startMs, durationMs, { ...extra, transform: { ...extra.transform, scale }, width: width / scale, height: height / scale, radius: ((part.round ?? 0) * unit) / W }))
     } else if ('icon' in part) {
-      texts.push(newText(inLanguage(part.name, locale), startMs, durationMs, { ...extra, icon: part.icon, width: Math.max(0.05, (part.size * 1.2 * unit) / W), style: { ...plain, size: part.size, weight: 400, color: part.color, lineHeight: 1 } }))
+      texts.push(newText(inLanguage(part.name, locale), startMs, durationMs, { ...extra, pinned, icon: part.icon, width: Math.max(0.05, (part.size * 1.2 * unit) / W), style: { ...plain, size: part.size, weight: 400, color: part.color, lineHeight: 1 } }))
     } else {
       const last = !turn || part === look.parts.at(-1)
-      texts.push(newText(inLanguage(part.say, locale), startMs, last ? durationMs : turn, { ...extra, width: (part.w * unit) / W, style: { ...plain, ...part.style } }))
+      texts.push(newText(inLanguage(part.say, locale), startMs, last ? durationMs : turn, { ...extra, pinned, width: (part.w * unit) / W, style: { ...plain, ...part.style } }))
     }
   }
   return { kind: 'group', name: inLanguage(look.name, locale), trimStartMs: 0, speed: 1, volume: 1, clips: [], overlays, texts, audio: [] }
