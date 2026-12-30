@@ -53,7 +53,7 @@ export function ReelDialog({ idea, language, busy, failure, tiktok, onMake, onCl
         <fieldset disabled={busy}>
           <legend className="mb-1.5 text-sm font-semibold">{t('style')}</legend>
           <div className="flex gap-3">
-            <div className="aspect-9/16 w-36 shrink-0 self-start overflow-hidden rounded-lg bg-zinc-800"><StylePreview styleId={style.id} language={language === 'en' ? 'en' : 'id'} /></div>
+            <div className="aspect-9/16 w-36 shrink-0 self-start overflow-hidden rounded-lg border border-hairline bg-zinc-800"><StylePreview styleId={style.id} language={language === 'en' ? 'en' : 'id'} /></div>
             <div className="grid min-w-0 flex-1 content-start gap-1.5">
               {SUPER_PRESETS.map((preset) => (
                 <label key={preset.id} className={`${CHOICE} min-h-8! py-1`}>
