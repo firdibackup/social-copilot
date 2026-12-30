@@ -4,6 +4,8 @@
  */
 import { cssFamily } from '../../google-fonts'
 import type { FrameSources } from '../render'
+import type { Shader } from './fx/shader'
+import { shadeInBrowser } from './fx/webgl'
 
 export interface Picture {
   image: CanvasImageSource
@@ -32,6 +34,8 @@ export interface DrawSources extends FrameSources {
    * not been read. Without it the shade over a video keeps the strength its box says.
    */
   still?: FrameSources['picture']
+  /** Draws `input` through an effect's shader onto `target`; false when it can't. By default the browser's WebGL. */
+  shade?: (input: Scratch, shader: Shader, target: Scratch) => boolean
 }
 
 /** `DrawSources` with every default filled in. */
@@ -39,6 +43,8 @@ export interface Sources {
   picture(assetId: string, sourceMs: number | null): Picture | null
   still(assetId: string, sourceMs: number): Picture | null
   scratch(key: string, width: number, height: number): Scratch
+  /** `input` drawn through an effect's shader, kept under `key`; `null` where that can't be done. */
+  shade(key: string, input: Scratch, shader: Shader): CanvasImageSource | null
   fontFamily(name: string): string
   epoch: number
 }
@@ -113,7 +119,12 @@ export function resolveSources(ctx: CanvasRenderingContext2D, given: DrawSources
   }
   const usable = (found: ReturnType<FrameSources['picture']>): Picture | null =>
     found && found.width > 0 && found.height > 0 ? { image: found.source as CanvasImageSource, width: found.width, height: found.height } : null
+  const canvases = scratch
   return {
+    shade(key, input, shader) {
+      const target = canvases(`shaded:${key}`, Math.ceil(input.width * shader.scale), Math.ceil(input.height * shader.scale))
+      return (given.shade ?? shadeInBrowser)(input, shader, target) ? target.canvas : null
+    },
     picture: (assetId, sourceMs) => usable(given.picture(assetId, sourceMs)),
     still: (assetId, sourceMs) => usable(given.still?.(assetId, sourceMs) ?? null),
     scratch,

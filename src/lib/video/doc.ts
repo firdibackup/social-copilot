@@ -3,6 +3,8 @@
  * owner sees is what is rendered. Times are whole milliseconds on the project's timeline. Positions and sizes are
  * fractions of the canvas (0..1), rotation is in degrees. Pure types and constants: no DOM, no Node.
  */
+import type { FxKind, MoreTransition } from './engine/fx/catalogue'
+
 export const VIDEO_DOC_VERSION = 1
 export const VIDEO_FPS = 30
 export const VIDEO_SIZES = {
@@ -47,6 +49,27 @@ export type Motion = 'none' | 'zoomIn' | 'zoomOut' | 'panLeft' | 'panRight' | 'p
 export type Transition =
   | 'none' | 'fade' | 'fadeBlack' | 'fadeWhite' | 'slideLeft' | 'slideRight' | 'slideUp' | 'slideDown'
   | 'pushLeft' | 'pushUp' | 'wipeLeft' | 'wipeUp' | 'zoom' | 'circle' | 'blur' | 'spin' | 'glitch'
+  | MoreTransition
+
+/** `amount` 0..1, `speed` 0..3 times its own. */
+export interface FxUse { kind: FxKind; amount: number; speed: number }
+/** Every slider of the fine adjustments, 0 = as shot. -1..1; `sharpen`, `denoise`, `grain`, `fade` and `hdr` 0..1. */
+export type Adjust = Partial<Record<(typeof ADJUSTS)[number], number>>
+export const ADJUSTS = [
+  'exposure', 'brightness', 'contrast', 'saturation', 'temperature', 'tint', 'highlights', 'shadows', 'brilliance', 'hue',
+  'hdr', 'sharpen', 'denoise', 'grain', 'fade', 'vignette',
+] as const
+export const MASK_SHAPES = ['ellipse', 'rect', 'linear', 'mirror', 'heart', 'star'] as const
+/** Only the inside of a shape is seen. `x`/`y` are the way from the middle, sizes shares of the picture. */
+export interface Mask { shape: (typeof MASK_SHAPES)[number]; x: number; y: number; width: number; height: number; rotation: number; feather: number; invert?: true }
+/** Takes one colour out, as with a green screen. All 0..1. */
+export interface ChromaKey { color: string; similarity: number; smooth: number; spill: number; shadow: number }
+/** A lamp added to the picture; `dim` darkens what it does not reach. */
+export interface Lamp { x: number; y: number; strength: number; width: number; color: string; dim: number }
+/** What the shader of a clip or a layer does to it (`engine/fx`), after its look. At most four effects. */
+export interface Effects { fx?: FxUse[]; adjust?: Adjust; mask?: Mask; key?: ChromaKey; lamp?: Lamp }
+export const BLENDS = ['darken', 'multiply', 'color-burn', 'lighten', 'screen', 'lighter', 'overlay', 'soft-light', 'hard-light', 'difference'] as const
+export type Blend = (typeof BLENDS)[number]
 
 export interface Look {
   filter: 'none' | 'bw' | 'warm' | 'cool' | 'vivid' | 'vintage' | 'cinema'
@@ -86,6 +109,7 @@ export interface Clip {
    */
   frame?: { color: string; to: string; accent: string; aspect: number; top: number; plain?: true; film?: Extract<Media, { kind: 'video' }> }
   look: Look
+  effects?: Effects
   /** Into this clip from the one before; ignored on the first clip. */
   /** `noSliver`: a slide, push or wipe never shows just a thin strip of a picture, which reads as a line at the edge. */
   transition: { kind: Transition; durationMs: number; noSliver?: true }
@@ -100,7 +124,7 @@ export interface Clip {
 interface Timed { id: string; startMs: number; durationMs: number; transform: Transform; keyframes: Keyframe[]; enter: Anim; exit: Anim; card?: true }
 export type Anim = 'none' | 'fade' | 'pop' | 'slideUp' | 'slideDown' | 'slideLeft' | 'slideRight' | 'typewriter' | 'bounce'
 
-export interface Overlay extends Timed { media: Media; width: number; height: number; radius: number; look: Look }
+export interface Overlay extends Timed { media: Media; width: number; height: number; radius: number; look: Look; effects?: Effects; blend?: Blend }
 
 export interface TextStyle {
   font: string

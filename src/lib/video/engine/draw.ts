@@ -17,6 +17,7 @@ import { resolveSources, type DrawSources, type Picture, type Sources } from './
 import { directed, graphemes } from './scripts'
 import { baselineIn, paintLine, roundedRect, applyFace, setText, textWidth } from './text'
 import { activeClips, clipSpans, isVisible, sourceTimeMs, type ClipSpan } from './time'
+import { hasEffects, shaderOf } from './fx/shader'
 import { drawTransition } from './transitions'
 
 const MOTION_ZOOM = 0.15
@@ -153,6 +154,12 @@ function drawClip(ctx: CanvasRenderingContext2D, doc: VideoDoc, span: ClipSpan, 
   }
   const picture = pictureOf(sources, clip.media, localMs)
   if (!picture) return
+  if (hasEffects(clip.effects)) {
+    const plain = sources.scratch('fx:clip', W, H)
+    drawClip(plain.ctx, doc, { ...span, clip: { ...clip, effects: undefined } }, atMs, sources, W, H)
+    ctx.drawImage(sources.shade('clip', plain, shaderOf(clip.effects, W, H, H, localMs / 1000)) ?? plain.canvas, 0, 0, W, H)
+    return
+  }
   // A wide picture already fits a wide video: the frame is for upright and square ones.
   if (clip.frame && clip.fit === 'cover' && W <= H) drawFramed(ctx, doc, clip, clip.frame, picture, localMs, atMs, sources, W, H)
   else paint(ctx, doc, clip, picture, localMs, sources, W, H)
@@ -305,6 +312,7 @@ function drawOverlay(ctx: CanvasRenderingContext2D, item: Overlay, atMs: number,
   ctx.translate(state.x * W, state.y * H)
   ctx.rotate((state.rotation * Math.PI) / 180)
   ctx.scale(state.scale, state.scale)
+  if (item.blend) ctx.globalCompositeOperation = item.blend
   if (state.reveal < 1) {
     ctx.beginPath()
     ctx.rect(-width / 2, -height / 2, width * state.reveal, height)
@@ -314,7 +322,16 @@ function drawOverlay(ctx: CanvasRenderingContext2D, item: Overlay, atMs: number,
     roundedRect(ctx, -width / 2, -height / 2, width, height, item.radius * W)
     ctx.clip()
   }
-  if (item.media.kind === 'color') {
+  if (hasEffects(item.effects)) {
+    // As large as it is seen, but never larger than the video.
+    const res = Math.min(1, W / width, H / height)
+    const plain = sources.scratch(`fx:${item.id}`, Math.ceil(width * res), Math.ceil(height * res))
+    plain.ctx.clearRect(0, 0, plain.width, plain.height)
+    const still = { x: 0.5, y: 0.5, scale: 1, rotation: 0, opacity: 1 }
+    drawOverlay(plain.ctx, { ...item, effects: undefined, blend: undefined, transform: still, keyframes: [], enter: 'none', exit: 'none', width: 1, height: 1, radius: 0 }, atMs, sources, plain.width, plain.height)
+    const shader = shaderOf(item.effects, plain.width, plain.height, H * res, Math.max(0, localMs) / 1000)
+    ctx.drawImage(sources.shade(item.id, plain, shader) ?? plain.canvas, -width / 2, -height / 2, width, height)
+  } else if (item.media.kind === 'color') {
     ctx.fillStyle = colorFill(ctx, item.media, atMs, -width / 2, -height / 2, width, height)
     ctx.fillRect(-width / 2, -height / 2, width, height)
   } else {

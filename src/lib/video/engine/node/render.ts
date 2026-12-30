@@ -11,6 +11,7 @@ import type { RenderInput, RenderVideo } from '../../render'
 import { drawFrame } from '../draw'
 import { frameCount, frameTimeMs, projectDurationMs } from '../time'
 import { loadDocFonts } from './fonts'
+import { openFx } from './fx'
 import { ffmpegPath, MediaError, output, queueArgs, toolEnv } from './media'
 import { mixAudio } from './mix'
 import { serverSources } from './sources'
@@ -59,6 +60,8 @@ async function render({ doc, files, workDir, outPath, coverPath, coverAtMs, ffmp
   const stage = await serverSources(doc, files, size, options)
   const canvas = createCanvas(size.width, size.height)
   const ctx = canvas.getContext('2d') as unknown as CanvasRenderingContext2D
+  const fx = openFx(workDir, size.width * size.height)
+  const drawn = { ...stage.sources, shade: fx.shade }
   const command = ffmpeg || ffmpegPath()
   const encoder = spawn(command, encodeArgs(size, audio, outPath, process.env.VIDEO_ENCODE_THREADS || '2', await queueArgs(command)), {
     stdio: ['pipe', 'ignore', 'pipe'],
@@ -89,7 +92,7 @@ async function render({ doc, files, workDir, outPath, coverPath, coverAtMs, ffmp
       if (exit !== null) throw failed()
       const atMs = frameTimeMs(frame)
       await stage.advance(atMs)
-      drawFrame(ctx, doc, atMs, stage.sources)
+      drawFrame(ctx, doc, atMs, drawn)
       if (frame === coverFrame) await writeFile(coverPath, await canvas.encode('jpeg', 90))
       // A copy: the pipe sends it later, while the canvas holds the next frame.
       const copy = spare.pop() ?? Buffer.allocUnsafe(frameBytes)
@@ -108,6 +111,7 @@ async function render({ doc, files, workDir, outPath, coverPath, coverAtMs, ffmp
     signal.removeEventListener('abort', abort)
     if (exit === null) encoder.kill('SIGKILL')
     stage.close()
+    fx.close()
     await rm(audio, { force: true })
   }
 }
