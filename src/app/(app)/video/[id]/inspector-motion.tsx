@@ -4,8 +4,8 @@ import { FRAME_MS, frameAtOrAfter } from '@/lib/video/engine/arrange'
 import { ChevronLeft, ChevronRight, Diamond } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useEffect, useRef, type ReactNode } from 'react'
-import type { Ease, Overlay, TextItem, Transform, VideoDoc } from '@/lib/video/doc'
-import { keyframed } from '@/lib/video/engine/anim'
+import { LOOPS, type Ease, type Loop, type Overlay, type TextItem, type Transform, type VideoDoc } from '@/lib/video/doc'
+import { enterMsOf, keyframed } from '@/lib/video/engine/anim'
 import { clearPoints, easeAt, MAX_KEYFRAMES, pointPosition, pointTimes, propState, setEase, setTransform, togglePoint, type KeyProp } from '@/lib/video/engine/keyframes'
 import { ANIMS } from '@/lib/video/validate'
 import { cx, FOCUS, IconButton, percent, SECONDARY, Select } from './controls'
@@ -66,17 +66,24 @@ export function Place({ item, children }: { item: Moving; children?: ReactNode }
   )
 }
 
-/** How it comes and goes; choosing one plays it. */
+/** How it comes, moves on and goes; choosing one plays it. */
 export function Anims({ item }: { item: Moving }) {
   const t = useTranslations('video')
-  const { edit, seek, toggle, pause, playing } = useEditor()
+  const { edit, seek, toggle, pause, playing, locale } = useEditor()
   const stop = useRef<number>(undefined)
   useEffect(() => () => window.clearTimeout(stop.current), [])
-  const example = (side: 'enter' | 'exit') => {
+  const lengthOf = (side: 'enter' | 'exit') =>
+    Math.round(enterMsOf({ durationMs: item.durationMs, enter: item[side], enterMs: item[`${side}Ms`] }, 'text' in item ? item.text.length : 0))
+  const example = (side: 'enter' | 'exit' | 'loop') => {
+    const ms = side === 'loop' ? 2000 : Math.max(900, lengthOf(side) + 200)
     window.clearTimeout(stop.current)
-    seek(frameAtOrAfter(side === 'enter' ? item.startMs : Math.max(item.startMs, item.startMs + item.durationMs - 900)))
+    seek(frameAtOrAfter(side === 'exit' ? Math.max(item.startMs, item.startMs + item.durationMs - ms) : item.startMs))
     if (!playing) toggle()
-    stop.current = window.setTimeout(pause, 900)
+    stop.current = window.setTimeout(pause, ms)
+  }
+  const once = (change: Partial<Pick<Moving, 'enter' | 'exit' | 'loop'>>, tag: string) => {
+    endGesture()
+    edit((now) => changeMoving(now, item.id, (one) => ({ ...one, ...change })), gestureTag(`${item.id}:${tag}`))
   }
   const options = ANIMS.map((key) => [key, t(`choices.anim.${key}`)] as const)
   return (
@@ -84,9 +91,15 @@ export function Anims({ item }: { item: Moving }) {
       <div className="grid grid-cols-2 gap-3">
         {(['enter', 'exit'] as const).map((side) => (
           <Select key={side} label={t(`inspector.${side}`)} value={item[side]} options={side === 'exit' ? options.filter(([key]) => key !== 'typewriter') : options}
-            onChange={(anim) => { endGesture(); edit((now) => changeMoving(now, item.id, (one) => ({ ...one, [side]: anim })), gestureTag(`${item.id}:${side}`)); if (anim !== 'none') example(side) }} />
+            onChange={(anim) => { once({ [side]: anim }, side); if (anim !== 'none') example(side) }} />
         ))}
       </div>
+      {(['enter', 'exit'] as const).filter((side) => item[side] !== 'none').map((side) => (
+        <Dial key={side} label={t(`kanvas.panel.${side}Length`)} min={100} max={3000} step={50} value={lengthOf(side)} show={t('kanvas.seconds', { value: (lengthOf(side) / 1000).toLocaleString(locale, { maximumFractionDigits: 2 }) })} tag={`${side}Ms`}
+          onChange={(ms, tag) => edit((now) => changeMoving(now, item.id, (one) => ({ ...one, [`${side}Ms`]: ms })), `${item.id}:${tag}`)} />
+      ))}
+      <Select<Loop | 'none'> label={t('kanvas.panel.loop')} value={item.loop ?? 'none'} options={[['none', t('kanvas.panel.loopNone')] as const, ...LOOPS.map((key) => [key, t(`choices.loop.${key}`)] as const)]}
+        onChange={(loop) => { once({ loop: loop === 'none' ? undefined : loop }, 'loop'); if (loop !== 'none') example('loop') }} />
     </Section>
   )
 }

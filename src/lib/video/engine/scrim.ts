@@ -222,7 +222,7 @@ function captionSize(ctx: CanvasRenderingContext2D, captions: Captions, sources:
   if (size === undefined) {
     let width = 0
     let height = 2 * captions.style.size * textUnit(W, H) * captions.style.lineHeight
-    for (const page of captionPages(captions.words, captions.wordsPerView)) {
+    for (const page of captionPages(captions.words, captions.preset === 'single' ? 1 : captions.wordsPerView)) {
       const layout = captionLayout(ctx, captions, page.startMs, sources, W, H)
       if (!layout) continue
       height = Math.max(height, layout.height)
@@ -238,7 +238,7 @@ function captionWords(ctx: CanvasRenderingContext2D, doc: VideoDoc, atMs: number
   const box = captions.style.box
   if (!captions.on || !box || !isSoft(box)) return null
   const shown: When[] = []
-  for (const page of captionPages(captions.words, captions.wordsPerView)) {
+  for (const page of captionPages(captions.words, captions.preset === 'single' ? 1 : captions.wordsPerView)) {
     const last = shown.at(-1)
     if (last && page.startMs - last.to < BRIDGE_MS) last.to = page.endMs
     else shown.push({ from: page.startMs, to: page.endMs })
