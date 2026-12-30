@@ -48,7 +48,7 @@ SUSUNAN
 6. KESIMPULAN: 1 atau 2 kalimat yang menjawab TANYA dengan terang, lahir dari kalimat tepat sebelumnya. Boleh dibuka "Jadi," atau "Intinya,", salah satu saja dan sekali saja; jangan menyimpulkan dua kali. Lalu SATU kalimat penutup: pertanyaan pendek yang memang bisa diperdebatkan penonton, atau kalimat pendek yang mengena. Naskah tidak boleh berhenti di fakta sampingan. Kalau bahannya politik, konflik, atau kabar yang peka, kalimat penutupnya pernyataan yang tenang, bukan pertanyaan.
 
 BAB
-Di 1 sampai 3 titik belok, tulis satu baris bab yang diawali "# ". Baris itu ikut dibacakan dan tampil besar sebagai penanda bagian, 2 sampai 5 kata, menyebut isi bagian sesudahnya: "# Kenapa airnya berbalik?", "# Yang rugi justru petani", "# Harganya naik dua kali". Bukan pengisi kosong seperti "# Tapi jangan salah" atau "# Tunggu dulu". Buat dari ceritanya, jangan menyalin contoh, dan jangan taruh sebelum kalimat keempat atau tepat sebelum kesimpulan.
+Di 1 sampai 3 titik belok, tulis satu baris bab yang diawali "# ". Baris itu ikut dibacakan dan tampil besar sebagai penanda bagian, 2 sampai 5 kata, selalu pertanyaan yang langsung dijawab bagian sesudahnya: "# Kenapa airnya berbalik?", "# Siapa yang paling rugi?", "# Terus harganya jadi berapa?". Bukan judul seperti "# Isi mangkuk dan topping", yang janggal kalau diucapkan, dan bukan pengisi kosong seperti "# Tapi jangan salah" atau "# Tunggu dulu". Buat dari ceritanya, jangan menyalin contoh, dan jangan taruh sebelum kalimat keempat atau tepat sebelum kesimpulan.
 
 CARA BICARA
 - Bahasa Indonesia sehari-hari yang rapi, seperti teman pintar yang bercerita. Sapa penonton dengan "kamu". Jangan "gue", "lo", "Anda", atau makian.
@@ -192,6 +192,7 @@ export function narrationIssues(narration: Narration, story: BoostStory, languag
     ...(count > WORDS.long ? [`${count} kata, kepanjangan. Buang fakta yang tidak membantu menjawab TANYA.`] : []),
     ...(lines.filter(({ text }) => CONCLUDES.test(text)).length > 1 ? ['Kesimpulannya disampaikan dua kali. Pakai satu, tepat sebelum kalimat penutup.'] : []),
     ...(lines.at(-1)!.chapter ? ['Naskah berhenti di baris bab. Tutup dengan kesimpulan.'] : []),
+    ...lines.filter(({ text, chapter }) => chapter && !text.endsWith('?')).map(({ text }) => `Baris bab "${text}" janggal kalau diucapkan. Jadikan pertanyaan pendek yang dijawab bagian sesudahnya.`),
     ...(lines.length > 10 && !lines.some(({ chapter }) => chapter) ? ['Belum ada baris bab "# " di titik belok ceritanya.'] : []),
   ]
 }

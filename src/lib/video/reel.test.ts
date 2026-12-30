@@ -69,6 +69,11 @@ describe('narration', () => {
     expect(issuesOf([...spoken, '# Lalu bagaimana?'])).toContain('berhenti di baris bab')
   })
 
+  it('sends back a chapter that is a title instead of a question', () => {
+    expect(issuesOf(spoken)).not.toContain('Baris bab')
+    expect(issuesOf(spoken.map((line) => line === '# Kenapa panennya gagal?' ? '# Panen dan gudang kopi' : line))).toContain('Baris bab "Panen dan gudang kopi" janggal')
+  })
+
   it('gives the hook a scene of its own and opens one at every chapter, without losing a word', () => {
     const { lines } = readNarration(narration())
     const scenes = scenesOf({ lines })
