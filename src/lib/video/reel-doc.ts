@@ -1,9 +1,10 @@
 import type { AudioItem, CaptionWord, Clip, Media, Motion, TextItem, VideoDoc } from './doc'
 import { BACKDROP_BRIGHTNESS, frameLook, reelCard, type CardLook, type ReelCard } from './reel-cards'
-import { CAPTIONS, emptyDoc, newAudio, newClip, CREDIT_Y, newCredit, newText, playToEnd, SMALL_STYLE, TEXT_STYLE, textHeight, TRANSITION_MS } from './defaults'
+import { CAPTIONS, emptyDoc, newAudio, newClip, CREDIT_Y, newCredit, newFaint, newText, playToEnd, SMALL_STYLE, TEXT_STYLE, textHeight, TRANSITION_MS } from './defaults'
 import { captionPages, contentWords, glueWords, lineWords, saidByTitle, sharedWords, type CaptionPage } from './engine/captions'
 import type { WideFit } from './engine/node/wide'
 import type { ReelScene } from './options'
+import type { CaptionLook } from './presets'
 import { clipSpans, pictureSpan } from './timeline'
 
 /** A reel put together from its parts. Pure: the times come from the voice, everything else hangs on them. */
@@ -38,6 +39,12 @@ export const SCENE_GAP_MS = 250
 const TAIL_MS = 900
 /** No still picture stands longer than this: a longer one is cut to a closer shot of itself (owner's rule, 28 Dec 2026). */
 export const STILL_MS = 4000
+/** Under big words the pictures change faster, always with a plain cut (after the owner's references, 30 Dec 2026). */
+const SUPER_STILL_MS = 2600
+/** Behind them where a scene has no picture. */
+const SUPER_GROUND = '#0e0e11'
+/** This many pages of a reel at most stand on a white card. */
+const CARD_PAGES_MAX = 4
 const SLOWEST = 0.5
 const MOTIONS: Motion[] = ['zoomIn', 'panRight', 'zoomOut', 'panLeft']
 /** How close the shots of one picture are. */
@@ -66,6 +73,8 @@ const musicVolume = (voice: string) => voice === 'id-ID-ArdiNeural' ? 0.52 : 0.3
 /** Titles hang from this height, clear of the credit above them however many lines they take. */
 const TITLE_TOP = 0.2
 const LABEL_GAP = 0.035
+/** The source line above two faint credits. */
+const SOURCE_BOTTOM = 0.935
 
 /** How long each scene is on screen. */
 export const sceneSpans = (parts: readonly { voice: { durationMs: number } }[]) =>
@@ -164,13 +173,13 @@ function mediaOf(visual: ReelVisual | undefined, ms: number, order: number, wish
 interface Shot { visual: ReelVisual | undefined; ms: number; shot: number }
 
 /** A scene cut into shots: its pictures share the time, and one that would stand still too long is cut to a closer look. */
-export function shotsOf(visuals: readonly ReelVisual[], span: number, over: number): Shot[] {
+export function shotsOf(visuals: readonly ReelVisual[], span: number, over: number, stillMs = STILL_MS): Shot[] {
   const parts = Math.max(1, visuals.length)
   return Array.from({ length: parts }, (_, part) => {
     const visual = visuals[part] as ReelVisual | undefined
     const from = Math.round(span * part / parts)
     const ms = Math.round(span * (part + 1) / parts) - from
-    const count = visual?.kind === 'image' ? Math.ceil((ms + (part === parts - 1 ? over : 0)) / STILL_MS) : 1
+    const count = visual?.kind === 'image' ? Math.ceil((ms + (part === parts - 1 ? over : 0)) / stillMs) : 1
     return Array.from({ length: count }, (_, shot) => ({ visual, shot, ms: Math.round(ms * (shot + 1) / count) - Math.round(ms * shot / count) }))
   }).flat()
 }
@@ -186,15 +195,28 @@ export function wholeNames(title: string): string {
 /** At most this many scenes of a reel are cards, and never three in a row. */
 export const cardsMax = (scenes: number) => Math.floor(scenes / 2)
 
-/** Motion and transitions are the script's own; `calm` brings a sensitive story's words in quietly. */
-export function buildReelDoc(parts: readonly ReelPart[], options: {
+/** Marks the word whose page stands on a card: the first number of the scene, else its first word. */
+const onCard = (words: readonly CaptionWord[]): CaptionWord[] => {
+  const at = Math.max(0, words.findIndex((word) => /\d/.test(word.text)))
+  return words.map((word, i) => (i === at ? { ...word, card: true } : word))
+}
+
+/**
+ * Motion and transitions are the script's own; `calm` brings a sensitive story's words in quietly. With `words` the
+ * spoken words are the only text: no titles, a card scene keeps just its ground, and who made what stands faint at the bottom.
+ */
+export function buildReelDoc(told: readonly ReelPart[], options: {
   voiceName: string; ratePct: number; calm: boolean; source: string; look: Pick<CardLook, 'colors' | 'font' | 'locale'>; music?: { assetId: string; durationMs: number } | null
+  words?: CaptionLook
 }): VideoDoc {
+  const big = options.words
+  const parts = big ? told.map((part): ReelPart => ({ ...part, scene: { ...part.scene, transition: 'none' } })) : told
   const spans = sceneSpans(parts)
   const clips: Clip[] = []
   const audio: AudioItem[] = []
   const texts: TextItem[] = []
   let cards = 0
+  let marked = 0
   /** Each clip's credit, by the clip's place in `clips`. */
   const credits = new Map<number, string>()
   const words: CaptionWord[] = []
@@ -206,7 +228,7 @@ export function buildReelDoc(parts: readonly ReelPart[], options: {
     const span = spans[index]
     const { card } = part.visuals
     const isLast = index === parts.length - 1
-    const title = isLast && options.source && /^(sumber|source)\b/i.test(scene.onScreen) || part.visuals.shots.some(({ untitled }) => untitled) ? '' : scene.onScreen
+    const title = big || isLast && options.source && /^(sumber|source)\b/i.test(scene.onScreen) || part.visuals.shots.some(({ untitled }) => untitled) ? '' : scene.onScreen
     const spoken = lineWords(part.voice.words.map((word) => ({ ...word, startMs: word.startMs + at, endMs: word.endMs + at })))
     // A transition runs into the start of the next scene, so the clip before it lasts that much longer. A scene that
     // comes in with a plain cut takes nothing, or every picture after it would fall behind its voice.
@@ -221,7 +243,7 @@ export function buildReelDoc(parts: readonly ReelPart[], options: {
     // The title, set before the pictures: a frame for a wide photo starts under it.
     let item: TextItem | null = null
     let frameTop = FRAME_TOP.untitled
-    const shots = card ? [] : shotsOf(part.visuals.shots, span, over)
+    const shots = card ? [] : shotsOf(part.visuals.shots, span, over, big && SUPER_STILL_MS)
     // Behind a card, and around a wide photo that stands in a frame.
     const film = !options.calm && (card || shots.some(({ visual }) => visual?.wide && 'aspect' in visual.wide)) ? behind(index, span + over) : null
     const labelAbove = !!card && isLast && !!options.source && !!film?.credit
@@ -244,9 +266,9 @@ export function buildReelDoc(parts: readonly ReelPart[], options: {
     if (card) {
       const layers = reelCard(card, { startMs: at, durationMs: span, overMs: over, words: spoken, labelAbove }, { ...look, variant: cards++, film: film?.media })
       const { look: dim } = layers
-      clips.push(newClip(layers.media, span + over, { transition, ...(film && dim && { look: dim, focus: film.focus, credit: film.credit, sourceUrl: film.sourceUrl }) }))
+      clips.push(newClip(big && !film ? { kind: 'color', color: SUPER_GROUND } : layers.media, span + over, { transition, ...(film && dim && { look: dim, focus: film.focus, credit: film.credit, sourceUrl: film.sourceUrl }) }))
       if (film?.credit) credits.set(clips.length - 1, film.credit)
-      texts.push(...layers.texts)
+      if (!big) texts.push(...layers.texts)
     } else {
       let elapsed = 0
       shots.forEach(({ visual, ms, shot }, order) => {
@@ -265,13 +287,13 @@ export function buildReelDoc(parts: readonly ReelPart[], options: {
     audio.push(newAudio('voice', part.voice.assetId, at, part.voice.durationMs, {
       voice: { name: options.voiceName, text: scene.voice, ...(scene.say === scene.voice ? {} : { say: scene.say }), ratePct: options.ratePct, clipId: clips[first].id },
     }))
-    words.push(...spoken)
+    words.push(...(big && card && index > 0 && marked++ < CARD_PAGES_MAX ? onCard(spoken) : spoken))
     if (item) texts.push(item)
     at += span
   })
   if (options.source && spans.length) {
     const last = spans[spans.length - 1]
-    texts.push(newText(options.source, at - last, last, {
+    texts.push(big ? newFaint(options.source, at - last, last, SOURCE_BOTTOM) : newText(options.source, at - last, last, {
       transform: { x: 0.5, y: labelY, scale: 1, rotation: 0, opacity: 0.95 }, enter: 'fade',
       style: { ...SMALL_STYLE, size: 0.034 },
     }))
@@ -280,11 +302,11 @@ export function buildReelDoc(parts: readonly ReelPart[], options: {
   const shown = clipSpans({ clips })
   for (const [index, credit] of credits) {
     const picture = pictureSpan(shown, index)
-    texts.push(newCredit(credit, picture.startMs, picture.endMs - picture.startMs))
+    texts.push((big ? newFaint : newCredit)(credit, picture.startMs, picture.endMs - picture.startMs))
   }
   // A track shorter than the reel starts again; it fades only at the reel's own start and end.
   const music = options.music
   if (music) audio.push(...playToEnd(newAudio('music', music.assetId, 0, Math.min(music.durationMs, at), { fadeInMs: MUSIC_FADE_IN_MS, volume: musicVolume(options.voiceName) }), music.durationMs, at, MUSIC_FADE_OUT_MS))
   const doc = emptyDoc('9:16')
-  return { ...doc, clips, audio, texts, captions: { ...doc.captions, words } }
+  return { ...doc, clips, audio, texts, captions: { ...doc.captions, ...big, words } }
 }

@@ -18,6 +18,7 @@ import type { JobContext } from './job-runner'
 import { updateVideoJob } from './jobs'
 import { reelMusic } from './music'
 import { REEL_UNITS, VOICES, type VoiceName } from './options'
+import { SUPER_PRESETS, superPreset } from './presets'
 import { buildReelDoc, filmShare, sceneSpans, type SceneVisuals } from './reel-doc'
 import { reelSourceLabel } from './reel-prompt'
 import { isGriefOrCrime, reviseReelScript, shortenReel, writeReelScript } from './reel-script'
@@ -28,8 +29,8 @@ import { docAssetIds } from './timeline'
 import { parseVideoDoc } from './validate'
 import { speak, type SpokenLine } from './voice'
 
-/** `tiktok`: `trendId` is a film from Viral di TikTok, told with this pillar and angle; without it, a news story. */
-export interface ReelPayload { trendId: string; language: ContentLanguage; voice: VoiceName; music: boolean; tiktok?: TikTokAngle }
+/** `tiktok`: `trendId` is a film from Viral di TikTok, told with this pillar and angle; without it, a news story. `textStyle`: a text style of `SUPER_PRESETS`. */
+export interface ReelPayload { trendId: string; language: ContentLanguage; voice: VoiceName; music: boolean; textStyle?: string; tiktok?: TikTokAngle }
 
 /** A film from Viral di TikTok as a story, with the film itself for its scenes. Asks again who may have it: the job may have waited. */
 async function tikTokSource(trendId: string, told: TikTokAngle, { scope, dir, signal }: JobContext, locale: 'id' | 'en'): Promise<BoostSource & { tiktok: TikTok }> {
@@ -50,7 +51,7 @@ const CARD_ROLES = ['utama', 'sekunder', 'aksen'] as const
 const brandColors = (kit: BrandVisual | null) => CARD_ROLES.flatMap((role) => kit?.colors.find((color) => color.role === role)?.hex ?? [])
 
 /** A Boost story as a finished project: script, voice, subtitles, pictures. Charged once, and only when it is stored. */
-export async function makeReel(context: JobContext, { trendId, language, voice, music, tiktok: told }: ReelPayload): Promise<void> {
+export async function makeReel(context: JobContext, { trendId, language, voice, music, textStyle, tiktok: told }: ReelPayload): Promise<void> {
   const { job, scope, dir, signal, report, check } = context
   const locale = language === 'en' ? 'en' : 'id'
   // The switch may have closed since it was queued; it holds no credits yet.
@@ -99,7 +100,7 @@ export async function makeReel(context: JobContext, { trendId, language, voice, 
     const look = { colors: brandColors(kit), font: isGoogleFont(kit?.headingFont) ? kit.headingFont : undefined, locale } as const
     const assemble = (visuals: SceneVisuals[]) => buildReelDoc(
       script.scenes.map((scene, index) => ({ scene, voice: spoken[index], visuals: visuals[index] })),
-      { voiceName: voice, ratePct: RATE_PCT, calm: script.sensitive, source: reelSourceLabel(story, language), look, music: track },
+      { voiceName: voice, ratePct: RATE_PCT, calm: script.sensitive, source: reelSourceLabel(story, language), look, music: track, words: (superPreset(textStyle) ?? SUPER_PRESETS[0]).look },
     )
     // Only what changed is read out again. When any of it fails the first script stays, which has its voice already.
     const revise: Revise = async (bare, pictures) => {

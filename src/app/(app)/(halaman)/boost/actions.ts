@@ -41,7 +41,7 @@ export async function startTrendCarouselAction(trendId: unknown): Promise<StartR
 }
 
 /** Jadikan Reels on a trend idea: a new video project the worker fills with script, voice and pictures. Charged when it is done. */
-export async function startTrendReelAction(trendId: unknown, voice?: unknown, music: unknown = true): Promise<StartResult> {
+export async function startTrendReelAction(trendId: unknown, voice?: unknown, music: unknown = true, textStyle?: unknown): Promise<StartResult> {
   const t = await getTranslations('ideas')
   const scope = await requireVideo()
   if (!isUuid(trendId) || (voice !== undefined && !isVoice(voice))) return { error: t('errors.missing') }
@@ -50,7 +50,7 @@ export async function startTrendReelAction(trendId: unknown, voice?: unknown, mu
     const [trend, period, user] = await Promise.all([getTrendIdea(trendId), currentPeriod(scope.userId), currentUser()])
     if (!trend) return { error: t('errors.missing') }
     if (!period && !(user && isAdmin(user)) && !(await isFreeTrendIdea(trendId))) return { error: t('errors.locked') }
-    return await startReel(scope, trend, { voice, music: music !== false }, () => markTrendUsed(scope.userId, scope.accountId, trend.id))
+    return await startReel(scope, trend, { voice, music: music !== false, textStyle }, () => markTrendUsed(scope.userId, scope.accountId, trend.id))
   } catch (error) {
     return reelFailure(error)
   }

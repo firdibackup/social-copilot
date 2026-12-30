@@ -1,7 +1,7 @@
 import { isGoogleFont } from '../google-fonts'
 import { isUuid } from '../params'
 import {
-  VIDEO_DOC_VERSION, VIDEO_MAX_MS, VIDEO_SIZES,
+  SUPER_STYLES, VIDEO_DOC_VERSION, VIDEO_MAX_MS, VIDEO_SIZES,
   type Anim, type AudioItem, type Captions, type Clip, type Ease, type Keyframe, type Look, type Media, type Motion, type Overlay,
   type TextItem, type TextStyle, type Transform, type Transition, type VideoDoc, type VideoRatio,
 } from './doc'
@@ -19,7 +19,7 @@ export const MOTIONS: readonly Motion[] = ['none', 'zoomIn', 'zoomOut', 'panLeft
 export const FILTERS: readonly Look['filter'][] = ['none', 'bw', 'warm', 'cool', 'vivid', 'vintage', 'cinema']
 export const ANIMS: readonly Anim[] = ['none', 'fade', 'pop', 'slideUp', 'slideDown', 'slideLeft', 'slideRight', 'typewriter', 'bounce']
 export const EASES: readonly Ease[] = ['linear', 'in', 'out', 'inOut', 'hold']
-export const CAPTION_PRESETS: readonly Captions['preset'][] = ['karaoke', 'box', 'pop', 'clean', 'bold']
+export const CAPTION_PRESETS: readonly Captions['preset'][] = ['karaoke', 'box', 'pop', 'clean', 'bold', ...SUPER_STYLES]
 
 export const DOC_LIMITS = { clips: 60, overlays: 40, texts: 60, audio: 60, words: 1200, keyframes: 40, text: 500 } as const
 /** Far past what a video may last, so a document that runs over is seen (`docEndMs`) and refused, not cut to fit in silence. */
@@ -233,7 +233,8 @@ function captions(value: unknown): Captions {
     words: list(row.words, DOC_LIMITS.words, 'captions.words', (item, path) => {
       const word = fields(item, path)
       const startMs = ms(word.startMs, 0, VIDEO_MAX_MS, `${path}.startMs`)
-      return { text: text(word.text, 60, `${path}.text`), startMs, endMs: ms(word.endMs, startMs, VIDEO_MAX_MS, `${path}.endMs`), ...(word.glue === true && { glue: true as const }), ...(word.end === true && { end: true as const }) }
+      return { text: text(word.text, 60, `${path}.text`), startMs, endMs: ms(word.endMs, startMs, VIDEO_MAX_MS, `${path}.endMs`), ...(word.glue === true && { glue: true as const }), ...(word.end === true && { end: true as const }),
+        ...(word.key === true && { key: true as const }), ...(word.card === true && { card: true as const }) }
     }).toSorted((a, b) => a.startMs - b.startMs),
     preset: oneOf(row.preset, CAPTION_PRESETS, 'captions.preset'),
     style: textStyle(row.style, 'captions.style'),

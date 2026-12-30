@@ -11,6 +11,7 @@ import { parseReelPicks } from './reel-judge'
 import { buildReelMessages, reelSourceLabel } from './reel-prompt'
 import { closeReel, isGriefOrCrime, nameProduct, parseReelAnswer, reelFaults, reelIssues, reviseReelScript, settleReel, shortenReel, unknownNumbers, writeReelScript } from './reel-script'
 import { sharpHit, uprightPart } from './reel-search'
+import { SUPER_PRESETS } from './presets'
 import { closerPoint, crowdedCards, pointAt } from './reel-visuals'
 import { clipSpans, docAssetIds, docDurationMs } from './timeline'
 import { parseVideoDoc } from './validate'
@@ -560,5 +561,33 @@ describe('reel document', () => {
     expect(crowded('gkkgkg')).toEqual([])
     expect(crowded('gkkkgggg').length).toBeGreaterThan(0)
     expect(crowded('kgkkgk').length).toBeGreaterThan(0)
+  })
+
+  describe('in a text style', () => {
+    const card: ReelCard = { kind: 'angka', value: '12,5%', label: 'Harga biji kopi' }
+    const told = [part(1, 6000), part(2, 3000, [], card), part(3, 4000, [visual(30, 'video')]), ...[4, 5, 6, 7].map((n) => part(n, 3000, [], card))]
+    const styled = buildReelDoc(told, { ...plain, source: 'Sumber: Berita Uji', words: SUPER_PRESETS[0].look })
+
+    it('has the spoken words as its only text, with who made what small and faint at the very bottom', () => {
+      expect(styled.captions).toMatchObject({ preset: 'tegas', on: true, y: SUPER_PRESETS[0].look.y })
+      expect(new Set(styled.texts.map((item) => item.text))).toEqual(new Set(['Sumber: Berita Uji', 'Foto 10 / CC BY', 'Foto 30 / CC BY']))
+      for (const item of styled.texts) {
+        expect(item.style.size).toBeLessThan(0.03)
+        expect(item.transform.opacity).toBeLessThan(0.6)
+        expect(item.transform.y).toBeGreaterThan(0.85)
+        expect(item.transform.y + textHeight(item, '9:16') / 2).toBeLessThan(0.98)
+      }
+    })
+
+    it('cuts hard, and never leaves a still picture longer than 2.6 seconds', () => {
+      expect(new Set(styled.clips.map((clip) => clip.transition.kind))).toEqual(new Set(['none']))
+      for (const clip of styled.clips.filter(({ media }) => media.kind === 'image')) expect(clip.durationMs).toBeLessThanOrEqual(2600)
+      expect(docDurationMs(styled)).toBe(docDurationMs(buildReelDoc(told.map((one) => ({ ...one, scene: { ...one.scene, transition: 'none' as const } })), plain)))
+    })
+
+    it('marks at most four card scenes, and stays a document that can be saved', () => {
+      expect(styled.captions.words.filter((word) => word.card)).toHaveLength(4)
+      expect(parseVideoDoc(JSON.parse(JSON.stringify(styled)))).toEqual(styled)
+    })
   })
 })

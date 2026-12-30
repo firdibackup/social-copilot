@@ -261,6 +261,8 @@
   },
   "captionPanel": {
     "on": "Show subtitles",
+    "big": "Big words on the picture",
+    "small": "Plain subtitles",
     "style": "Style",
     "height": "Height on screen",
     "perView": "Words at a time",

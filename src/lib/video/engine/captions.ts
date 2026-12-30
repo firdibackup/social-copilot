@@ -1,10 +1,12 @@
-/** Word-by-word subtitles in five styles. Words are drawn as cached sprites, so a moving one costs one drawImage. */
-import { textUnit, type CaptionWord, type Captions } from '../doc'
+/** Word-by-word subtitles in five styles; the big ones that carry a whole video are in `supers.ts`. */
+import { isSuper, textUnit, type CaptionWord, type Captions } from '../doc'
 import { clamp, ease } from './anim'
 import { directed, graphemes, isRightToLeft, visualOrder } from './scripts'
 import { isSoft } from './soft'
 import type { Sources } from './sources'
-import { baselineIn, breakWord, faceOf, paintLine, roundedRect, textCase, textWidth, applyFace, type Face, type Paint } from './text'
+import { drawWord } from './sprite'
+import { drawSuper, superLayout, superPages } from './supers'
+import { breakWord, faceOf, roundedRect, textCase, textWidth, applyFace, type Face, type Paint } from './text'
 
 const HOLD_MS = 250
 const GAP_MS = 700
@@ -121,35 +123,14 @@ export function captionPages(words: readonly CaptionWord[], perView: number): Ca
   }))
 }
 
+/** The pages of the track as its style cuts them. */
+export const pagesOf = (captions: Captions): CaptionPage[] =>
+  isSuper(captions.preset) ? superPages(captions) : captionPages(captions.words, captions.wordsPerView)
+
 /** Dark or white, whichever reads on a `#rrggbb` fill. */
 function inkOn(fill: string): string {
   const [r, g, b] = [1, 3, 5].map((at) => parseInt(fill.slice(at, at + 2), 16))
   return 0.299 * r + 0.587 * g + 0.114 * b > 140 ? '#141414' : '#FFFFFF'
-}
-
-interface Sprite { face: Face; text: string; width: number; lineHeightPx: number; paint: Paint }
-
-/** Draws the cached word with its left edge at `x` and its line's top at `top`, scaled about its middle. */
-function drawWord(ctx: CanvasRenderingContext2D, sources: Sources, word: Sprite, x: number, top: number, scale: number) {
-  const res = word.paint.scale
-  const pad = Math.ceil(word.face.size * 0.6 + word.paint.stroke)
-  const scratch = sources.scratch(`word:${word.text}|${word.paint.color}`, (word.width + pad * 2) * res, (word.lineHeightPx + pad * 2) * res)
-  const tag = JSON.stringify([word.face, word.paint, sources.epoch])
-  if (scratch.tag !== tag) {
-    const s = scratch.ctx
-    s.save()
-    s.clearRect(0, 0, scratch.width, scratch.height)
-    s.scale(res, res)
-    applyFace(s, word.face)
-    paintLine(s, word.face, word.text, pad, baselineIn(pad, word.lineHeightPx, word.face.size), word.paint)
-    s.restore()
-    scratch.tag = tag
-  }
-  ctx.save()
-  ctx.translate(x + word.width / 2, top + word.lineHeightPx / 2)
-  ctx.scale(scale / res, scale / res)
-  ctx.drawImage(scratch.canvas, -(pad + word.width / 2) * res, -(pad + word.lineHeightPx / 2) * res)
-  ctx.restore()
 }
 
 /** A word as it is set, or one part of a word too long for a line. */
@@ -220,7 +201,7 @@ function evened(lines: CaptionLayout['lines'], space: number, maxWidth: number):
 /** Where the words on screen at `atMs` go; `null` when no subtitle shows. `ctx` is only used to measure. */
 export function captionLayout(ctx: CanvasRenderingContext2D, captions: Captions, atMs: number, sources: Pick<Sources, 'fontFamily'>, W: number, H: number): CaptionLayout | null {
   if (!captions.on) return null
-  const page = captionPages(captions.words, captions.wordsPerView).find((entry) => atMs >= entry.startMs && atMs < entry.endMs)
+  const page = pagesOf(captions).find((entry) => atMs >= entry.startMs && atMs < entry.endMs)
   if (!page) return null
 
   const { preset, style } = captions
@@ -275,7 +256,17 @@ export function captionLayout(ctx: CanvasRenderingContext2D, captions: Captions,
   return { page, face, size, lineHeightPx, space, rtl: mostlyRightToLeft(captions.words), lines, top, height, widest: Math.max(...lines.map((line) => line.width)) }
 }
 
+/** How much room the words on screen take, in pixels, centred at `cx`. */
+export type CaptionArea = Pick<CaptionLayout, 'top' | 'height' | 'widest' | 'size'> & { cx: number }
+
+export function captionArea(ctx: CanvasRenderingContext2D, captions: Captions, atMs: number, sources: Pick<Sources, 'fontFamily'>, W: number, H: number): CaptionArea | null {
+  if (isSuper(captions.preset)) return superLayout(ctx, captions, atMs, sources, W, H)
+  const layout = captionLayout(ctx, captions, atMs, sources, W, H)
+  return layout && { ...layout, cx: W / 2 }
+}
+
 export function drawCaptions(ctx: CanvasRenderingContext2D, captions: Captions, atMs: number, sources: Sources, W: number, H: number): void {
+  if (isSuper(captions.preset)) return drawSuper(ctx, captions, atMs, sources, W, H)
   const layout = captionLayout(ctx, captions, atMs, sources, W, H)
   if (!layout) return
   const { page, face, size, lineHeightPx, space, rtl, lines, top, height, widest } = layout

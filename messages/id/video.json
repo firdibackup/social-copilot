@@ -261,6 +261,8 @@
   },
   "captionPanel": {
     "on": "Tampilkan subtitle",
+    "big": "Teks besar di tengah gambar",
+    "small": "Subtitle biasa",
     "style": "Gaya",
     "height": "Tinggi di layar",
     "perView": "Kata sekali tampil",

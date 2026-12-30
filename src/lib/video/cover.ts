@@ -1,8 +1,9 @@
 import { isCreditOf } from './defaults'
-import type { TextItem, VideoDoc } from './doc'
+import { isSuper, type TextItem, type VideoDoc } from './doc'
 import { clipSpans } from './engine'
 import { animMs } from './engine/anim'
 import { frameAtOrAfter } from './engine/arrange'
+import { superPages } from './engine/supers'
 
 /** The texts on screen, without the credits in the corner. */
 export function headlines(doc: VideoDoc): TextItem[] {
@@ -11,10 +12,14 @@ export function headlines(doc: VideoDoc): TextItem[] {
 }
 
 /**
- * Where the cover starts out: the first headline once it stands, and a card once all of it is there. The very first
+ * Where the cover starts out: in a text style the moment its opening words are all there; else the first headline once it stands, and a card once all of it is there. The very first
  * frame has neither yet.
  */
 export function coverAt(doc: VideoDoc): number {
+  if (doc.captions.on && isSuper(doc.captions.preset)) {
+    const [page] = superPages(doc.captions)
+    if (page) return frameAtOrAfter((page.words.at(-1)!.startMs + page.endMs) / 2)
+  }
   const texts = headlines(doc).sort((a, b) => a.startMs - b.startMs)
   const first = texts[0]
   if (!first) return 0

@@ -296,6 +296,8 @@
   },
   "reel": {
     "title": "Make a Reel",
+    "style": "Text style",
+    "styleLater": "You can change it later in the editor.",
     "explain": "This story becomes a video with a voice and captions. You can change everything afterwards.",
     "voice": "Voice",
     "sound": {

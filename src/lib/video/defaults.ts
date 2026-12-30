@@ -70,6 +70,13 @@ export const newCredit = (credit: string, startMs: number, durationMs: number): 
   style: { ...SMALL_STYLE, size: 0.032, lineHeight: 1.35 },
 })
 
+/** The same credit where the words of a text style (`engine/supers.ts`) keep the middle: small and faint in the lowest left corner, `y` its lower edge. */
+const FAINT_STYLE: TextStyle = { ...TEXT_STYLE, size: 0.026, weight: 500, italic: true, align: 'left', stroke: null, shadow: false, lineHeight: 1.3 }
+export function newFaint(text: string, startMs: number, durationMs: number, bottom = 0.975): TextItem {
+  const item = newText(shortCredit(text), startMs, durationMs, { enter: 'none', width: CREDIT_WIDTH, style: FAINT_STYLE })
+  return { ...item, transform: { x: 0.5, y: bottom - textHeight(item, '9:16') / 2, scale: 1, rotation: 0, opacity: 0.55 } }
+}
+
 export const newOverlay = (media: Media, startMs: number, durationMs = PHOTO_MS, extra: Partial<Overlay> = {}): Overlay => ({
   id: newId(), startMs, durationMs, transform: { x: 0.5, y: 0.5, scale: 1, rotation: 0, opacity: 1 }, keyframes: [], enter: 'fade', exit: 'none',
   media, width: 0.5, height: 0.28, radius: 0.02, look: { ...PLAIN_LOOK }, ...extra,
