@@ -108,7 +108,7 @@ type Drawn = Pick<Clip, 'media' | 'motion' | 'fit' | 'focus' | 'zoom' | 'credit'
 
 interface Shot { visual: ReelVisual | undefined; ms: number; shot: number; /** How far into the scene's time for this picture it starts, and how long it is seen in all. */ at: number; of: number }
 
-function mediaOf({ visual, ms, shot, at, of }: Shot, order: number, wish: Motion, frame: Omit<NonNullable<Clip['frame']>, 'aspect'>): Drawn {
+function mediaOf({ visual, shot, at, of }: Shot, order: number, wish: Motion, frame: Omit<NonNullable<Clip['frame']>, 'aspect'>): Drawn {
   if (!visual) return { motion: 'none', fit: 'cover', focus: { x: 0.5, y: 0.5 }, zoom: 1, credit: '', sourceUrl: '', media: { kind: 'color', color: '#1c1f2a', to: '#0b0b12' } }
   const fills = !!visual.wide && 'fill' in visual.wide
   const framed = visual.wide && 'aspect' in visual.wide ? { ...frame, aspect: visual.wide.aspect } : null

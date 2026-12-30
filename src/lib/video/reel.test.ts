@@ -111,7 +111,7 @@ describe('scenes made ready', () => {
   const caption = 'Harga kopi naik, kenapa?\nPanen di Lampung gagal karena hujan.\nKamu tetap beli?\nSumber: Berita Uji (https://berita.test/kopi)\n#kopi #lampung #petani'
   const row = (no: number, suara: string, more: object = {}) => ({ no, suara, kunci: ['Lampung', 'tidak ada'], visual: { jenis: 'gambar_ai', kata_kunci: ['coffee beans', 'coffee beans'], adegan_ai: 'coffee', produk: '' }, ...more })
   const answer = (more: object = {}, rows = [row(1, 'Harga kopi naik {12,5 persen|dua belas koma lima persen}.', { kunci: ['12,5 persen'] }), row(2, scenes[1].text)]) =>
-    JSON.stringify({ sensitif: false, duka: false, kejahatan: false, produk_utama: '', adegan: rows, kata_kunci_utama: 'harga kopi', caption, ...more })
+    JSON.stringify({ sensitif: false, duka: false, kejahatan: false, produk_utama: '', adegan: rows, kata_kunci_utama: 'harga kopi', caption, judul_sampul: 'Kenapa harga kopi naik terus?', ...more })
   const read = (more: object = {}, rows?: ReturnType<typeof row>[], about = story) => readDress(answer(more, rows), scenes, about, 'id')
 
   it('adds the voice, the pictures and what stands out, and never changes a word', () => {
@@ -134,6 +134,12 @@ describe('scenes made ready', () => {
     expect(loose.issues).toEqual(['Baris pertama caption harus memuat "harga kopi".'])
     expect(read({ caption: `Harga kopi ${'naik '.repeat(30)}` }).issues).toEqual(['Baris pertama caption paling banyak 100 huruf.', 'Caption ditutup 3 sampai 5 hashtag topik.'])
     expect(read({ kata_kunci_utama: 'harga teh' }).issues.join(' ')).toContain('kata_kunci_utama')
+    expect(read().script.cover).toBe('Kenapa harga kopi naik terus?')
+    for (const [judul_sampul, issue] of [['Dompetmu siap?', 'memuat "harga kopi"'], ['Harga kopi naik 90 persen', 'angka'], [`Harga kopi ${'naik '.repeat(12)}`, '60 huruf']]) {
+      const { script, issues } = read({ judul_sampul })
+      expect([script.cover, issues.length]).toEqual([story.title, 1])
+      expect(issues[0]).toContain(issue)
+    }
     // Without any caption the opening words and the source stand in for it.
     expect(read({ caption: '' }).script.caption).toBe('Harga kopi naik 12,5 persen.\n\nSumber: Berita Uji (https://berita.test/kopi)')
   })

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { emptyDoc, newAudio, newClip, newOverlay, newText } from './defaults'
-import type { VideoDoc } from './doc'
+import { VIDEO_MAX_MS, type VideoDoc } from './doc'
 import { clipSpans, docAssetIds, docDurationMs } from './timeline'
 import { InvalidVideoDoc, parseVideoDoc } from './validate'
 
@@ -29,7 +29,7 @@ describe('parseVideoDoc', () => {
     expect(read).not.toHaveProperty('secret')
     expect(read.clips[0]).not.toHaveProperty('script')
     expect(read.clips[0].zoom).toBeLessThanOrEqual(10)
-    expect(read.clips[0].durationMs).toBeLessThanOrEqual(900_000)
+    expect(read.clips[0].durationMs).toBeLessThanOrEqual(10 * VIDEO_MAX_MS)
   })
 
   it.each([

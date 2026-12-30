@@ -14,11 +14,13 @@ import { lastJson } from './reel-drawings'
 import { isSilence, sentencesOf, unknownNumbers } from './reel-facts'
 import { showsProduct } from './reel-named'
 import { askWriters, DRESSERS, scenesOf, toldStory, writeNarration, type NarrationScene } from './reel-narration'
-import { buildDressMessages, CAPTION_LEAD_MAX, dressFixMessage, HASHTAGS, reelSourceLine } from './reel-prompt'
+import { buildDressMessages, CAPTION_LEAD_MAX, COVER_TITLE_MAX, dressFixMessage, HASHTAGS, reelSourceLine } from './reel-prompt'
 import { brokenMark, misread, repairSpoken, shownOf } from './spoken'
 
 export interface ReelScript {
   scenes: ReelScene[]; caption: string; sensitive: boolean
+  /** The words on the first cover. */
+  cover: string
   /** People died or were hurt, or a disaster struck. */
   grief: boolean
   /** Fraud, theft, a scandal: no trader, shop or person in the picture who could be taken for the culprit. */
@@ -97,6 +99,18 @@ function captionIssues(caption: string, keyword: string, story: BoostStory): str
   ]
 }
 
+/** The words on the cover: with the topic people search for, short enough to read in a grid, nothing the story lacks. */
+function coverTitle(written: string, keyword: string, story: BoostStory): { cover: string; issues: string[] } {
+  const title = written.replace(/[.\s]+$/, '')
+  const named = !keyword || wordsOf(title).includes(wordsOf(keyword))
+  const issues = [
+    ...(title && named ? [] : [`"judul_sampul" harus memuat "${keyword}".`]),
+    ...(title.length > COVER_TITLE_MAX ? [`"judul_sampul" paling banyak ${COVER_TITLE_MAX} huruf.`] : []),
+    ...(unknownNumbers(title, toldStory(story)).length ? ['"judul_sampul" memuat angka yang tidak ada di berita.'] : []),
+  ]
+  return { cover: issues.length ? story.title : title, issues }
+}
+
 /**
  * The narration with what the voice and the pictures need. Its words are the narration's own: a scene the answer worded
  * differently is read out as it was written. `issues` is what another round could better.
@@ -137,9 +151,11 @@ export function readDress(content: string, scenes: readonly NarrationScene[], st
   })
   const written = typeof answer.caption === 'string' ? withoutRelativeDay(shownOf(answer.caption).replace(/\r\n/g, '\n')).trim() : ''
   const caption = tidyCaption(written, story, reelSourceLine(story, language)) || `${scenes[0].text}\n\n${reelSourceLine(story, language)}`
-  issues.push(...captionIssues(caption, shownText(answer.kata_kunci_utama, 60), story))
+  const keyword = shownText(answer.kata_kunci_utama, 60)
+  const { cover, issues: ofCover } = coverTitle(shownText(answer.judul_sampul, 120), keyword, story)
+  issues.push(...captionIssues(caption, keyword, story), ...ofCover)
   const product = leadProduct(shownText(answer.produk_utama, 60), dressed, story)
-  return { script: { scenes: dressed, caption, sensitive, grief, crime, offLimits, mayDraw, ...(product && { product }) }, issues }
+  return { script: { scenes: dressed, caption, cover, sensitive, grief, crime, offLimits, mayDraw, ...(product && { product }) }, issues }
 }
 
 const TRIES = 3

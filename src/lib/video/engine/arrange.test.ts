@@ -63,7 +63,7 @@ describe('a selection', () => {
     const copied = duplicateMany(project(), ['t1', 't2'], newId)
     expect(copied.doc.texts).toHaveLength(4)
     expect(copied.ids).toHaveLength(2)
-    const long = doc({ clips: [clip('c1', { durationMs: 60_000 })] })
+    const long = doc({ clips: [clip('c1', { durationMs: 120_000 })] })
     expect(duplicateMany(long, ['c1'], newId)).toMatchObject({ full: true, ids: [] })
     const gone = removeMany(project(), ['t1', 'captions'])
     expect(gone).toMatchObject({ removed: 1, captionsOff: true })

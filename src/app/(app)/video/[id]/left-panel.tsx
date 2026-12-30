@@ -7,6 +7,7 @@ import { cx, IconButton } from './controls'
 import { PANELS, useEditor, type PanelId } from './editor-context'
 import { MediaPanel } from './media-panel'
 import { CaptionsPanel } from './panel-captions'
+import { CoverPanel } from './panel-cover'
 import { FiltersPanel } from './panel-filters'
 import { MusicPanel } from './panel-music'
 import { ScriptPanel } from './panel-script'
@@ -15,10 +16,10 @@ import { TransitionsPanel } from './panel-transitions'
 import { VoicePanel } from './panel-voice'
 
 const BODY: Record<PanelId, ComponentType> = {
-  script: ScriptPanel, media: MediaPanel, text: TextPanel, captions: CaptionsPanel, transitions: TransitionsPanel, filters: FiltersPanel, voice: VoicePanel, music: MusicPanel,
+  script: ScriptPanel, media: MediaPanel, text: TextPanel, captions: CaptionsPanel, transitions: TransitionsPanel, filters: FiltersPanel, voice: VoicePanel, music: MusicPanel, cover: CoverPanel,
 }
 /** These stay alive behind another tool: an upload, a recording or a sentence being spoken goes on. */
-const KEPT: readonly PanelId[] = ['script', 'media', 'captions', 'voice', 'music']
+const KEPT: readonly PanelId[] = ['script', 'media', 'captions', 'voice', 'music', 'cover']
 
 /** The bodies of the panels, of which one shows. */
 export function PanelBodies() {

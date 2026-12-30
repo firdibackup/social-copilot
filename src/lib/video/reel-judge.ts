@@ -88,7 +88,7 @@ export function parseReelPicks(content: string, scenes: number, count: number, b
     seen: pictures.map((row) => `${row.index + 1}${rejected.has(row.index) ? 'x' : ''} ${String(row.isi ?? '').slice(0, 80)}${row.mirip ? ` (mirip ${String(row.mirip).slice(0, 40)})` : ''}`),
     things: listed.map(({ things }) => things.length),
     places: listed.map(({ place }) => place),
-    scenes: listed.map(({ things, named, found }, scene) => found
+    scenes: listed.map(({ things, named, found }) => found
       .filter((row, at, all) => Number(row.cocok) >= FIT_MIN && !saidOf(row.lawan) && !rejected.has(row.index) && all.findIndex((other) => other.index === row.index) === at)
       .sort((one, other) => Number(other.cocok) - Number(one.cocok))
       .flatMap((row) => {

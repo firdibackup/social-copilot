@@ -22,6 +22,8 @@ export const reelSourceLabel = (story: BoostStory, language: ContentLanguage) =>
 
 /** The caption is written to be found: its first line and hashtags are checked in reel-script.ts. */
 export const CAPTION_LEAD_MAX = 100
+/** How long the words on the cover may be: they are read at the size of a thumb. */
+export const COVER_TITLE_MAX = 60
 export const HASHTAGS = { least: 3, most: 5 }
 
 const DRESSER = `Kamu penyunting produksi video pendek. Naskahnya sudah jadi dan TIDAK boleh diubah. Tugasmu menyiapkan tiap adegan: cara mengucapkannya, kata kuncinya, gambarnya, dan caption unggahannya.
@@ -69,13 +71,16 @@ Lalu satu baris persis: baris sumber yang diberikan.
 Baris terakhir: ${HASHTAGS.least} sampai ${HASHTAGS.most} hashtag: nama topik, tempat, bidang. Tanpa #fyp, #viral, atau tag yang tidak ada di cerita.
 Maksimal 2.200 huruf. Tanpa emoji. Hanya fakta yang ada di naskah atau berita. Dilarang "hari ini", "besok", dan "kemarin".
 
+SAMPUL
+"judul_sampul": judul di gambar sampul, 4 sampai 9 kata, paling banyak ${COVER_TITLE_MAX} huruf. Memuat kata_kunci_utama apa adanya dan membuat orang ingin tahu, tanpa janji yang tidak dijawab naskah. Tanpa titik, emoji, dan tanda kutip.
+
 KELUARAN
 Satu objek JSON saja, tanpa kata pembuka, tanpa pagar markdown, satu isian untuk SETIAP adegan dengan nomor yang sama.`
 
 const SHAPE = `Bentuk jawaban:
 {"sensitif": false, "duka": false, "kejahatan": false, "produk_utama": "",
  "adegan": [{"no": 1, "suara": "…", "kunci": ["…"], "visual": {"jenis": "commons_foto", "kata_kunci": ["…", "…"], "adegan_ai": "…", "produk": ""}}],
- "kata_kunci_utama": "…", "caption": "…"}`
+ "kata_kunci_utama": "…", "caption": "…", "judul_sampul": "…"}`
 
 /** The finished narration, scene by scene, to be made ready for the voice and the pictures. The brand counts for the caption only. */
 export function buildDressMessages(story: BoostStory, scenes: readonly string[], brand: BrandContext | null, language: ContentLanguage): ChatMessage[] {

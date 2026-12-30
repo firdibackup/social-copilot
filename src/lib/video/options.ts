@@ -1,4 +1,5 @@
 import type { PostStatus } from '../post-status'
+import type { CoverWords } from './cover-design'
 import type { Motion, Transition, VideoDoc } from './doc'
 
 /** What the browser and the server share about projects, files and jobs. No server code here. */
@@ -138,6 +139,13 @@ export interface VideoProjectSummary {
   post: ProjectPost | null
 }
 
+/** The picture behind a cover's words: an image, or a film at a moment of its own. */
+export interface CoverPicture { assetId: string; atMs: number; focus: { x: number; y: number } }
+/** What a cover is made from, so it opens again as it was. `brand`: in the brand kit's colours. */
+export interface CoverChoice { slug: string; words: CoverWords; picture: CoverPicture | null; brand: boolean }
+/** A cover made from a template. `auto`: drawn with a new Reels, not chosen by the owner yet. */
+export interface VideoCover extends CoverChoice { url: string; by: 'owner' | 'auto' }
+
 export interface VideoProjectDetail {
   id: string
   title: string
@@ -147,6 +155,7 @@ export interface VideoProjectDetail {
   script: ReelScene[]
   source: { title: string; url: string; source: string } | null
   render: VideoRender | null
+  cover: VideoCover | null
   jobs: VideoJob[]
   media: VideoMedia[]
 }

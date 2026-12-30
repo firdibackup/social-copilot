@@ -3,10 +3,9 @@
  * documents that have them, and its tests build them here.
  */
 import { googleFontOf } from '../../google-fonts'
-import { contrastRatio } from '../../template-brand'
 import { newText, PLAIN_LOOK, TEXT_STYLE } from '../defaults'
 import type { Anim, CaptionWord, Keyframe, Look, TextItem, TextStyle } from '../doc'
-import { BACKDROP_BRIGHTNESS, LARGE_CONTRAST, palette, reads, type CardLook, type Color, type Film, type Palette } from '../reel-look'
+import { BACKDROP_BRIGHTNESS, palette, type CardLook, type Color, type Film, type Palette } from '../reel-look'
 import { contentWords } from './captions'
 
 export type ReelCard =
