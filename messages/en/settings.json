@@ -155,7 +155,7 @@
     "disconnect": "Disconnect",
     "disconnect2": "Disconnect @",
     "whileAnotherAccountIsConnectedTheseWill": "While another account is connected, these will be hidden:",
-    "yourInstagramAccessTokenWillBeDeleted": "Your Instagram access token will be deleted, along with its Threads connection, if any.",
+    "yourInstagramAccessTokenWillBeDeleted": "Your Instagram access token will be deleted, along with its Threads and TikTok connections, if any.",
     "scheduledPostsWillBecomeDraftsAgain": "scheduled posts will become drafts again.",
     "everythingReturnsWhen": "Everything returns when @",
     "isConnectedAgain": "is connected again.",
@@ -173,7 +173,8 @@
     "accountConnections": "Account connections",
     "accessTokensAreStoredEncryptedDisconnectAn": "Access tokens are stored encrypted. Disconnect an account to delete its access token.",
     "disconnectInstagram": "Disconnect Instagram @{v0}",
-    "disconnectThreads": "Disconnect Threads"
+    "disconnectThreads": "Disconnect Threads",
+    "disconnectTikTok": "Disconnect TikTok"
   },
   "instagram_settings": {
     "instagramConnectedSuccessfully": "Instagram connected successfully.",
@@ -314,5 +315,32 @@
     "cancel": "Cancel",
     "mismatch": "The email does not match. Type this account’s email exactly.",
     "failed": "The account could not be deleted. Try again, or contact {email}."
+  },
+  "tiktok_settings": {
+    "connected": "TikTok connected.",
+    "disconnected": "TikTok disconnected.",
+    "needsInstagram": "Connect Instagram first. TikTok is used with your connected Instagram account.",
+    "intro": "Connect your TikTok account to publish carousels to TikTok directly from Carousely.",
+    "connect": "Connect TikTok",
+    "reconnect": "Reconnect",
+    "connectedSince": "Connected since {date}",
+    "active": "Connection active",
+    "expired": "TikTok access expired or was revoked. Reconnect to keep publishing carousels on TikTok.",
+    "disconnectTitle": "Disconnect TikTok {name}?",
+    "disconnectNote": "Its access token will be deleted. Scheduled posts that include TikTok will fail to publish on TikTok until you reconnect the account.",
+    "errors": {
+      "gagal_mulai": "Couldn't start the TikTok login. Try again in a moment.",
+      "ditolak": "The TikTok permissions weren't approved. Connect again and approve the requested permissions.",
+      "state_tidak_valid": "Your login session has expired or is invalid. Start again with Connect TikTok.",
+      "sesi_lain": "The TikTok login finished in a different Carousely account from the one that started it. Sign in with this account and connect again.",
+      "perlu_instagram": "Connect Instagram first: TikTok is used with your connected Instagram account.",
+      "izin_kurang": "The posting permission wasn't switched on at TikTok. Connect again and turn on every requested permission.",
+      "gagal_token": "TikTok refused the login code. Connect again.",
+      "gagal_profil": "The login worked, but your TikTok profile couldn't be read. Connect again.",
+      "gagal_database": "The TikTok connection couldn't be read or saved. Try again in a moment.",
+      "akun_dipakai": "This TikTok account is already connected to another Carousely account. Disconnect it there first, or sign in with a different TikTok account.",
+      "gagal_putus": "Couldn't disconnect TikTok. Try again.",
+      "unknown": "Something went wrong while connecting TikTok. Try again."
+    }
   }
 }

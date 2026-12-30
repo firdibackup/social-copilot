@@ -155,7 +155,7 @@
     "disconnect": "Putuskan",
     "disconnect2": "Putuskan @",
     "whileAnotherAccountIsConnectedTheseWill": "Selama akun lain terhubung, ini akan disembunyikan:",
-    "yourInstagramAccessTokenWillBeDeleted": "Token akses Instagram dihapus, begitu juga koneksi Threads-nya kalau ada.",
+    "yourInstagramAccessTokenWillBeDeleted": "Token akses Instagram dihapus, begitu juga koneksi Threads dan TikTok-nya kalau ada.",
     "scheduledPostsWillBecomeDraftsAgain": "posting terjadwal akan kembali jadi draft.",
     "everythingReturnsWhen": "Semuanya kembali kalau @",
     "isConnectedAgain": "dihubungkan lagi.",
@@ -173,7 +173,8 @@
     "accountConnections": "Koneksi akun",
     "accessTokensAreStoredEncryptedDisconnectAn": "Token akses tersimpan terenkripsi. Putuskan koneksi untuk menghapus token aksesnya.",
     "disconnectInstagram": "Putuskan Instagram @{v0}",
-    "disconnectThreads": "Putuskan Threads"
+    "disconnectThreads": "Putuskan Threads",
+    "disconnectTikTok": "Putuskan TikTok"
   },
   "instagram_settings": {
     "instagramConnectedSuccessfully": "Instagram berhasil terhubung.",
@@ -314,5 +315,32 @@
     "cancel": "Batal",
     "mismatch": "Email tidak cocok. Ketik email akun ini persis.",
     "failed": "Akun gagal dihapus. Coba lagi, atau hubungi {email}."
+  },
+  "tiktok_settings": {
+    "connected": "TikTok berhasil terhubung.",
+    "disconnected": "Koneksi TikTok sudah diputus.",
+    "needsInstagram": "Hubungkan Instagram dulu. TikTok dipakai untuk akun Instagram yang terhubung.",
+    "intro": "Hubungkan akun TikTok untuk menerbitkan carousel ke TikTok langsung dari Carousely.",
+    "connect": "Hubungkan TikTok",
+    "reconnect": "Hubungkan ulang",
+    "connectedSince": "Terhubung sejak {date}",
+    "active": "Koneksi aktif",
+    "expired": "Izin TikTok kedaluwarsa atau dicabut. Hubungkan ulang supaya carousel tetap terbit di TikTok.",
+    "disconnectTitle": "Putuskan TikTok {name}?",
+    "disconnectNote": "Token aksesnya dihapus. Posting terjadwal yang ikut ke TikTok gagal terbit di TikTok sampai akunnya dihubungkan lagi.",
+    "errors": {
+      "gagal_mulai": "Login TikTok gagal dimulai. Coba lagi sebentar lagi.",
+      "ditolak": "Izin TikTok tidak disetujui. Hubungkan lagi dan setujui izin yang diminta.",
+      "state_tidak_valid": "Sesi login kedaluwarsa atau tidak valid. Mulai lagi dari tombol Hubungkan TikTok.",
+      "sesi_lain": "Login TikTok selesai di akun Carousely yang berbeda dari akun yang memulainya. Masuk dengan akun ini, lalu hubungkan lagi.",
+      "perlu_instagram": "Hubungkan Instagram dulu: TikTok dipakai untuk akun Instagram yang terhubung.",
+      "izin_kurang": "Izin posting belum dicentang di TikTok. Hubungkan lagi dan nyalakan semua izin yang diminta.",
+      "gagal_token": "TikTok menolak kode login. Coba hubungkan lagi.",
+      "gagal_profil": "Login berhasil, tapi profil TikTok gagal diambil. Coba hubungkan lagi.",
+      "gagal_database": "Koneksi TikTok tidak bisa dibaca atau disimpan. Coba lagi sebentar lagi.",
+      "akun_dipakai": "Akun TikTok ini sudah terhubung ke akun Carousely lain. Putuskan dulu dari akun tersebut, atau masuk dengan akun TikTok lain.",
+      "gagal_putus": "Koneksi TikTok gagal diputus. Coba lagi.",
+      "unknown": "Terjadi kesalahan saat menghubungkan TikTok. Coba lagi."
+    }
   }
 }

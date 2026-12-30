@@ -10,6 +10,7 @@ import { InstagramSettings } from './instagram-settings'
 import { ScheduleSettings } from './schedule-settings'
 import { StorySettings } from './story-settings'
 import { ThreadsSettings } from './threads-settings'
+import { TikTokSettings } from './tiktok-settings'
 import Link from 'next/link'
 import { currentOnboarded, currentUser, isAdmin, requireUser } from '@/lib/auth'
 import { getCurrentPeriod, syncPendingPayments } from '@/lib/billing'
@@ -72,6 +73,10 @@ async function Settings({ searchParams }: PengaturanPageProps) {
         fallback={<LoadingState variant="settings" label={t('page.loadingThreadsConnection')} className="rounded-xl border border-zinc-200 p-6" />}
       >
         <ThreadsSettings searchParams={searchParams} />
+      </Suspense>
+      {/* No placeholder: most users have no TikTok card to wait for. */}
+      <Suspense fallback={null}>
+        <TikTokSettings searchParams={searchParams} />
       </Suspense>
       <Suspense fallback={<LoadingState variant="settings" label={t('page.loadingSchedule')} className="rounded-xl border border-zinc-200 p-6" />}>
         <ScheduleSettings />
