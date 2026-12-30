@@ -1,9 +1,10 @@
-import type { AudioItem, CaptionWord, Clip, Media, Motion, TextItem, VideoDoc } from './doc'
-import { BACKDROP_BRIGHTNESS, frameLook, reelCard, type CardLook, type ReelCard } from './reel-cards'
-import { CAPTIONS, emptyDoc, newAudio, newClip, CREDIT_Y, newCredit, newText, playToEnd, SMALL_STYLE, TEXT_STYLE, textHeight, TRANSITION_MS } from './defaults'
-import { captionPages, contentWords, glueWords, lineWords, saidByTitle, sharedWords, type CaptionPage } from './engine/captions'
+import { SUPERS_LOOKS, type AudioItem, type CaptionWord, type Clip, type Media, type Motion, type SupersLook, type TextItem, type VideoDoc } from './doc'
+import { BACKDROP_BRIGHTNESS, frameLook, type CardLook } from './reel-look'
+import { emptyDoc, newAudio, newClip, newCredit, newText, playToEnd, PLAIN_LOOK, SMALL_STYLE, SOURCE_Y, TRANSITION_MS } from './defaults'
+import { lineWords } from './engine/captions'
 import type { WideFit } from './engine/node/wide'
 import type { ReelScene } from './options'
+import { SUPERS_PRESETS } from './presets'
 import { clipSpans, pictureSpan } from './timeline'
 
 /** A reel put together from its parts. Pure: the times come from the voice, everything else hangs on them. */
@@ -22,22 +23,20 @@ export interface ReelVisual {
   close?: { x: number; y: number }
   credit: string
   sourceUrl: string
-  /** Taken somewhere else than the place the scene's title names: the title stays off, or it would name this place. */
-  untitled?: boolean
 }
-/** What one scene shows: pictures, or a designed card when none fits. */
-export interface SceneVisuals { card: ReelCard | null; shots: ReelVisual[] }
 export interface ReelPart {
-  scene: Pick<ReelScene, 'voice' | 'say' | 'onScreen' | 'motion' | 'transition'>
+  scene: Pick<ReelScene, 'voice' | 'say' | 'motion' | 'transition' | 'mark'>
   voice: { assetId: string; durationMs: number; words: CaptionWord[] }
-  visuals: SceneVisuals
+  /** None: the scene plays over a darkened film of the reel, or over a picture of the scene beside it. */
+  visuals: readonly ReelVisual[]
 }
 
 /** A breath between two scenes, and a moment to look at the last one. */
 export const SCENE_GAP_MS = 250
 const TAIL_MS = 900
-/** No still picture stands longer than this: a longer one is cut to a closer shot of itself (owner's rule, 28 Dec 2026). */
+/** No shot stands longer than this (owner's rule, 28 Dec 2026), and a scene is cut about this often. */
 export const STILL_MS = 4000
+const SHOT_MS = 3200
 const SLOWEST = 0.5
 const MOTIONS: Motion[] = ['zoomIn', 'panRight', 'zoomOut', 'panLeft']
 /** How close the shots of one picture are. */
@@ -47,13 +46,12 @@ const SHOT_ZOOMS = [1, CLOSER_ZOOM, 1.15]
 const WHOLE_ZOOMS = [1, 1.18, 1.08]
 /** A photo in a frame is cropped to it already, so it comes closer by less. */
 const FRAMED_ZOOMS = [1, 1.08, 1.04]
+/** A film jumps to another moment of itself, a little closer, so the jump looks meant. */
+const FILM_ZOOMS = [1, 1.18, 1.08]
 /** A sharp wide photo that fills the screen pans this far, in frame widths, without growing. */
 const WIDE_TRAVEL = 0.35
-/** Room under a title, and the lowest and highest a frame for a wide photo starts, as shares of the height. */
-const FRAME_GAP = 0.03
-const FRAME_TOP = { untitled: 0.24, least: 0.29, most: 0.44 }
-/** A title shorter on screen than this is not worth showing. */
-const TITLE_LEAST_MS = 1200
+/** Where the frame of a wide photo starts, as a share of the height. */
+const FRAME_TOP = 0.27
 const MUSIC_FADE_IN_MS = 800
 const MUSIC_FADE_OUT_MS = 1500
 /**
@@ -63,15 +61,11 @@ const MUSIC_FADE_OUT_MS = 1500
  */
 const musicVolume = (voice: string) => voice === 'id-ID-ArdiNeural' ? 0.52 : 0.37
 
-/** Titles hang from this height, clear of the credit above them however many lines they take. */
-const TITLE_TOP = 0.2
-const LABEL_GAP = 0.035
-
 /** How long each scene is on screen. */
 export const sceneSpans = (parts: readonly { voice: { durationMs: number } }[]) =>
   parts.map((part, index) => part.voice.durationMs + (index === parts.length - 1 ? TAIL_MS : SCENE_GAP_MS))
 
-/** How much of the video is film, 0..1; the rest is stills and cards, a film darkened behind one not counted. */
+/** How much of the video is film, 0..1; the rest is stills, a film darkened behind words not counted. */
 export function filmShare(doc: VideoDoc): number {
   const spans = clipSpans(doc)
   const ms = (of: (clip: Clip) => boolean) => doc.clips.reduce((sum, clip, index) => sum + (of(clip) ? spans[index].endMs - spans[index].startMs : 0), 0)
@@ -85,7 +79,7 @@ export function fillSpeed(durationMs: number, ms: number): number | null {
   return speed >= SLOWEST ? Math.floor(speed * 100) / 100 : null
 }
 
-/** A film behind a card or a framed photo. */
+/** A film behind the words alone or a framed photo. */
 interface Film { media: Extract<Media, { kind: 'video' }>; focus: { x: number; y: number }; credit: string; sourceUrl: string }
 
 /**
@@ -93,11 +87,10 @@ interface Film { media: Extract<Media, { kind: 'video' }>; focus: { x: number; y
  * then the one used least behind others, from later in it than where it plays in front. Null when none is long enough.
  */
 function backdrops(parts: readonly ReelPart[]): (scene: number, ms: number) => Film | null {
-  const shown = (part: ReelPart) => (part.visuals.card ? [] : part.visuals.shots)
-  const films = [...new Map(parts.flatMap(shown).filter((visual) => visual.kind === 'video').map((visual) => [visual.assetId, visual])).values()]
+  const films = [...new Map(parts.flatMap(({ visuals }) => visuals).filter((visual) => visual.kind === 'video').map((visual) => [visual.assetId, visual])).values()]
   const used = new Map<string, number>()
   return (scene, ms) => {
-    const beside = new Set(parts.slice(Math.max(0, scene - 1), scene + 2).flatMap(shown).map((visual) => visual.assetId))
+    const beside = new Set(parts.slice(Math.max(0, scene - 1), scene + 2).flatMap(({ visuals }) => visuals).map((visual) => visual.assetId))
     const cost = ({ assetId }: ReelVisual) => (beside.has(assetId) ? 100 : 0) + (used.get(assetId) ?? 0)
     const [best] = films.flatMap((visual) => {
       const speed = fillSpeed(visual.durationMs, ms)
@@ -113,41 +106,15 @@ function backdrops(parts: readonly ReelPart[]): (scene: number, ms: number) => F
 
 type Drawn = Pick<Clip, 'media' | 'motion' | 'fit' | 'focus' | 'zoom' | 'credit' | 'sourceUrl' | 'travel' | 'frame'>
 
-/**
- * When a scene's title shows. Subtitles never give way, so the title does: it stays off while one says the same, on its
- * longest free stretch or not at all.
- */
-export function titleWindow(title: string, pages: readonly CaptionPage[], startMs: number, endMs: number, hook: boolean): { startMs: number; endMs: number } | null {
-  const few = contentWords(title).length === 1
-  const taken = pages.filter((page) => {
-    if (page.endMs <= startMs || page.startMs >= endMs) return false
-    const { shared } = sharedWords(page, title)
-    return saidByTitle(page, title) || shared >= 2 || (few && shared === 1)
-  })
-  if (!taken.length) return { startMs, endMs }
-  if (hook) {
-    if (taken[0].startMs - startMs >= TITLE_LEAST_MS) return { startMs, endMs: taken[0].startMs }
-    // An opening title that only shares words with the speech stands from the first frame all the same.
-    if (!taken.some((page) => saidByTitle(page, title))) return { startMs, endMs }
-  }
-  let best = { startMs, endMs: startMs }
-  let from = startMs
-  for (const page of [...taken, { startMs: endMs, endMs }]) {
-    const to = Math.min(page.startMs, endMs)
-    if (to - from > best.endMs - best.startMs) best = { startMs: from, endMs: to }
-    from = Math.max(from, page.endMs)
-  }
-  return best.endMs - best.startMs >= TITLE_LEAST_MS ? best : null
-}
+interface Shot { visual: ReelVisual | undefined; ms: number; shot: number; /** How far into the scene's time for this picture it starts, and how long it is seen in all. */ at: number; of: number }
 
-interface Framing { look: Omit<NonNullable<Clip['frame']>, 'aspect' | 'top'>; top: number }
-
-function mediaOf(visual: ReelVisual | undefined, ms: number, order: number, wish: Motion, shot: number, framing: Framing): Drawn {
+function mediaOf({ visual, ms, shot, at, of }: Shot, order: number, wish: Motion, frame: Omit<NonNullable<Clip['frame']>, 'aspect'>): Drawn {
   if (!visual) return { motion: 'none', fit: 'cover', focus: { x: 0.5, y: 0.5 }, zoom: 1, credit: '', sourceUrl: '', media: { kind: 'color', color: '#1c1f2a', to: '#0b0b12' } }
   const fills = !!visual.wide && 'fill' in visual.wide
-  const framed = visual.wide && 'aspect' in visual.wide ? { ...framing.look, aspect: visual.wide.aspect, top: framing.top } : null
+  const framed = visual.wide && 'aspect' in visual.wide ? { ...frame, aspect: visual.wide.aspect } : null
+  const zooms = framed ? FRAMED_ZOOMS : visual.whole ? WHOLE_ZOOMS : visual.kind === 'video' ? FILM_ZOOMS : SHOT_ZOOMS
   const shared = {
-    fit: visual.whole && !visual.wide ? 'blur' as const : 'cover' as const, zoom: (framed ? FRAMED_ZOOMS : visual.whole ? WHOLE_ZOOMS : SHOT_ZOOMS)[shot % SHOT_ZOOMS.length],
+    fit: visual.whole && !visual.wide ? 'blur' as const : 'cover' as const, zoom: zooms[shot % zooms.length],
     credit: visual.credit, sourceUrl: visual.sourceUrl, focus: (shot && visual.close) || visual.focus,
     ...(framed && { frame: framed }),
   }
@@ -155,108 +122,94 @@ function mediaOf(visual: ReelVisual | undefined, ms: number, order: number, wish
   // A wide one that fills the screen goes across, one way and then back.
   const moves: Motion[] = fills ? ['panRight', 'panLeft'] : visual.whole ? MOTIONS.filter((motion) => motion.startsWith('zoom')) : MOTIONS
   if (visual.kind === 'image') return { ...shared, ...(fills && { travel: WIDE_TRAVEL }), motion: shot || wish === 'none' || (visual.whole && !moves.includes(wish)) ? moves[order % moves.length] : wish, media: { kind: 'image', assetId: visual.assetId } }
-  const speed = fillSpeed(visual.durationMs, ms) ?? SLOWEST
-  // Past the title card many free videos open with, when there is film to spare. Silent: the narrator speaks.
-  const trimStartMs = Math.min(2000, Math.max(0, Math.floor(visual.durationMs - ms * speed)))
+  const speed = fillSpeed(visual.durationMs, of) ?? SLOWEST
+  const spare = Math.max(0, Math.floor(visual.durationMs - of * speed))
+  // Past the title card many free videos open with, when there is film to spare; every later shot jumps further on in what
+  // is left. Silent: the narrator speaks.
+  const lead = Math.min(2000, spare)
+  const trimStartMs = lead + Math.round(at * speed + (spare - lead) * at / of)
   return { ...shared, motion: 'none', media: { kind: 'video', assetId: visual.assetId, trimStartMs, speed, volume: 0 } }
 }
 
-interface Shot { visual: ReelVisual | undefined; ms: number; shot: number }
-
-/** A scene cut into shots: its pictures share the time, and one that would stand still too long is cut to a closer look. */
+/** A scene cut into shots: its pictures share the time, and each is cut every few seconds to a closer look or a later moment. */
 export function shotsOf(visuals: readonly ReelVisual[], span: number, over: number): Shot[] {
   const parts = Math.max(1, visuals.length)
   return Array.from({ length: parts }, (_, part) => {
     const visual = visuals[part] as ReelVisual | undefined
     const from = Math.round(span * part / parts)
     const ms = Math.round(span * (part + 1) / parts) - from
-    const count = visual?.kind === 'image' ? Math.ceil((ms + (part === parts - 1 ? over : 0)) / STILL_MS) : 1
-    return Array.from({ length: count }, (_, shot) => ({ visual, shot, ms: Math.round(ms * (shot + 1) / count) - Math.round(ms * shot / count) }))
+    const seen = ms + (part === parts - 1 ? over : 0)
+    const count = visual ? Math.max(1, Math.ceil(seen / STILL_MS), Math.round(seen / SHOT_MS)) : 1
+    const cut = (shot: number) => Math.round(ms * shot / count)
+    return Array.from({ length: count }, (_, shot) => ({ visual, shot, at: cut(shot), of: seen, ms: cut(shot + 1) - cut(shot) }))
   }).flat()
 }
 
-/** The title with no line break inside a name or between an amount and its unit, as long as they fit on a line. */
-export function wholeNames(title: string): string {
-  const words = glueWords(title.split(' ').map((text) => ({ text, startMs: 0, endMs: 0 })))
-  const runs: string[][] = []
-  words.forEach((word, i) => { if (words[i - 1]?.glue) runs.at(-1)!.push(word.text); else runs.push([word.text]) })
-  return runs.map((run) => run.join(run.join(' ').length <= 16 ? '\u00a0' : ' ')).join(' ')
+const bare = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}%]+/gu, '')
+
+/** The scene's words with what the big text needs to know: which ones are the hook, a chapter's name, or worth a colour. */
+export function markWords(words: readonly CaptionWord[], mark: ReelScene['mark'] = {}): CaptionWord[] {
+  const said = words.map((word) => bare(word.text))
+  const keys = new Set((mark.keys ?? []).flatMap((key) => {
+    const wanted = key.split(/\s+/).map(bare).filter(Boolean)
+    const at = wanted.length ? said.findIndex((_, start) => wanted.every((word, i) => said[start + i] === word)) : -1
+    return at < 0 ? [] : wanted.map((_, i) => at + i)
+  }))
+  return words.map((word, i) => ({
+    ...word, ...(i < (mark.hook ?? 0) && { hook: true as const }), ...(i < (mark.chapter ?? 0) && { bab: true as const }), ...(keys.has(i) && { key: true as const }),
+  }))
 }
 
-/** At most this many scenes of a reel are cards, and never three in a row. */
-export const cardsMax = (scenes: number) => Math.floor(scenes / 2)
+/** The picture of the nearest scene that has one, for a scene without: the one before it first. */
+function neighbour(parts: readonly ReelPart[], scene: number): ReelVisual | undefined {
+  for (let far = 1; far < parts.length; far++) {
+    const near = parts[scene - far]?.visuals.at(-1) ?? parts[scene + far]?.visuals[0]
+    if (near) return near
+  }
+}
 
-/** Motion and transitions are the script's own; `calm` brings a sensitive story's words in quietly. */
+/** Motion and transitions come with the script. `style`: how the spoken words stand on the screen. */
 export function buildReelDoc(parts: readonly ReelPart[], options: {
-  voiceName: string; ratePct: number; calm: boolean; source: string; look: Pick<CardLook, 'colors' | 'font' | 'locale'>; music?: { assetId: string; durationMs: number } | null
+  voiceName: string; ratePct: number; calm: boolean; source: string; style: SupersLook; look: Pick<CardLook, 'colors' | 'font' | 'locale'>; music?: { assetId: string; durationMs: number } | null
 }): VideoDoc {
   const spans = sceneSpans(parts)
   const clips: Clip[] = []
   const audio: AudioItem[] = []
   const texts: TextItem[] = []
-  let cards = 0
   /** Each clip's credit, by the clip's place in `clips`. */
   const credits = new Map<number, string>()
   const words: CaptionWord[] = []
   const behind = backdrops(parts)
+  const colors = { ...frameLook({ ...options.look, calm: options.calm, variant: 0 }), plain: true as const, top: FRAME_TOP }
   let at = 0
-  let labelY = TITLE_TOP + LABEL_GAP
   parts.forEach((part, index) => {
     const { scene } = part
     const span = spans[index]
-    const { card } = part.visuals
-    const isLast = index === parts.length - 1
-    const title = isLast && options.source && /^(sumber|source)\b/i.test(scene.onScreen) || part.visuals.shots.some(({ untitled }) => untitled) ? '' : scene.onScreen
-    const spoken = lineWords(part.voice.words.map((word) => ({ ...word, startMs: word.startMs + at, endMs: word.endMs + at })))
     // A transition runs into the start of the next scene, so the clip before it lasts that much longer. A scene that
     // comes in with a plain cut takes nothing, or every picture after it would fall behind its voice.
     const over = index < parts.length - 1 && parts[index + 1].scene.transition !== 'none' ? TRANSITION_MS : 0
     const first = clips.length
-    // Through black or white the screen is empty for a moment, and so is a card that has lost its words while the next
-    // scene still slides in. The layers of a card that comes in don't slide with its ground.
-    const fades = scene.transition === 'fadeBlack' || scene.transition === 'fadeWhite' || (scene.transition !== 'none' && !!(card || parts[index - 1]?.visuals.card))
-    const kind = index === 0 ? 'none' : fades ? 'fade' : scene.transition
-    const transition = { kind, durationMs: TRANSITION_MS, noSliver: true } satisfies Clip['transition']
-    const look = { ...options.look, calm: options.calm }
-    // The title, set before the pictures: a frame for a wide photo starts under it.
-    let item: TextItem | null = null
-    let frameTop = FRAME_TOP.untitled
-    const shots = card ? [] : shotsOf(part.visuals.shots, span, over)
-    // Behind a card, and around a wide photo that stands in a frame.
-    const film = !options.calm && (card || shots.some(({ visual }) => visual?.wide && 'aspect' in visual.wide)) ? behind(index, span + over) : null
-    const labelAbove = !!card && isLast && !!options.source && !!film?.credit
-    if (card) {
-      // The card says it already; the source goes above it, where a picture has its credit, or under the film's.
-      if (isLast) labelY = CREDIT_Y + (labelAbove ? LABEL_GAP : 0)
-    } else if (title) {
-      const shown = titleWindow(title, captionPages(spoken, CAPTIONS.wordsPerView), at, at + span, index === 0)
-      if (shown) {
-        item = newText(wholeNames(title), shown.startMs, shown.endMs - shown.startMs, {
-          enter: options.calm ? 'fade' : index === 0 ? 'pop' : 'slideUp', exit: shown.endMs < at + span ? 'fade' : 'none', title: true,
-          style: { ...TEXT_STYLE, size: index === 0 ? 0.088 : 0.07 },
-        })
-        const half = textHeight(item, '9:16') / 2
-        item = { ...item, transform: { ...item.transform, y: TITLE_TOP + half } }
-        if (isLast) labelY = TITLE_TOP + half * 2 + LABEL_GAP
-        frameTop = Math.min(FRAME_TOP.most, Math.max(FRAME_TOP.least, (isLast && options.source ? labelY + LABEL_GAP : TITLE_TOP + half * 2 + FRAME_GAP)))
-      }
-    }
-    if (card) {
-      const layers = reelCard(card, { startMs: at, durationMs: span, overMs: over, words: spoken, labelAbove }, { ...look, variant: cards++, film: film?.media })
-      const { look: dim } = layers
-      clips.push(newClip(layers.media, span + over, { transition, ...(film && dim && { look: dim, focus: film.focus, credit: film.credit, sourceUrl: film.sourceUrl }) }))
-      if (film?.credit) credits.set(clips.length - 1, film.credit)
-      texts.push(...layers.texts)
+    const transition = { kind: index === 0 ? 'none' : scene.transition, durationMs: TRANSITION_MS, noSliver: true } satisfies Clip['transition']
+    const own = part.visuals
+    const framed = own.some(({ wide }) => wide && 'aspect' in wide)
+    // Under the words of a scene without a picture, and around a wide photo that stands in a frame.
+    const film = !options.calm && (!own.length || framed) ? behind(index, span + over) : null
+    if (film && !own.length) {
+      clips.push(newClip(film.media, span + over, { transition, look: { ...PLAIN_LOOK, brightness: BACKDROP_BRIGHTNESS }, focus: film.focus, credit: film.credit, sourceUrl: film.sourceUrl }))
+      if (film.credit) credits.set(first, film.credit)
     } else {
+      const borrowed = own.length ? undefined : neighbour(parts, index)
+      const shots = shotsOf(borrowed ? [borrowed] : own, span, over)
       let elapsed = 0
-      shots.forEach(({ visual, ms, shot }, order) => {
-        const durationMs = ms + (order === shots.length - 1 ? over : 0)
+      shots.forEach((one, order) => {
+        const last = order === shots.length - 1
         // The film goes on where the shot before left it.
         const on = film && { ...film.media, trimStartMs: film.media.trimStartMs + Math.round(elapsed * film.media.speed) }
-        const framing = { look: { ...frameLook({ ...look, variant: 0 }), plain: true as const, ...(on && { film: on }) }, top: frameTop }
-        const drawn = mediaOf(visual, durationMs, clips.length, scene.motion, shot, framing)
+        // A borrowed picture starts from another cut than it has in its own scene.
+        const drawn = mediaOf(borrowed ? { ...one, shot: one.shot + 1 } : one, clips.length, scene.motion, { ...colors, ...(on && { film: on }) })
         // Both makers stand on the picture: the photo's, and under it the film's behind it.
         const credit = [drawn.credit, drawn.frame?.film ? film?.credit : ''].filter(Boolean).join('\n')
+        const durationMs = one.ms + (last ? over : 0)
         clips.push(newClip({ kind: 'color', color: '#000000' }, durationMs, { ...drawn, credit, transition: order ? { ...transition, kind: 'none' } : transition }))
         if (credit) credits.set(clips.length - 1, credit)
         elapsed += durationMs
@@ -265,15 +218,13 @@ export function buildReelDoc(parts: readonly ReelPart[], options: {
     audio.push(newAudio('voice', part.voice.assetId, at, part.voice.durationMs, {
       voice: { name: options.voiceName, text: scene.voice, ...(scene.say === scene.voice ? {} : { say: scene.say }), ratePct: options.ratePct, clipId: clips[first].id },
     }))
-    words.push(...spoken)
-    if (item) texts.push(item)
+    words.push(...lineWords(markWords(part.voice.words, scene.mark).map((word) => ({ ...word, startMs: word.startMs + at, endMs: word.endMs + at }))))
     at += span
   })
   if (options.source && spans.length) {
     const last = spans[spans.length - 1]
     texts.push(newText(options.source, at - last, last, {
-      transform: { x: 0.5, y: labelY, scale: 1, rotation: 0, opacity: 0.95 }, enter: 'fade',
-      style: { ...SMALL_STYLE, size: 0.034 },
+      transform: { x: 0.5, y: SOURCE_Y, scale: 1, rotation: 0, opacity: 0.7 }, enter: 'fade', style: { ...SMALL_STYLE, size: 0.026 },
     }))
   }
   // A credit changes where the picture does, halfway through a transition, not where the next clip starts to come in.
@@ -286,5 +237,6 @@ export function buildReelDoc(parts: readonly ReelPart[], options: {
   const music = options.music
   if (music) audio.push(...playToEnd(newAudio('music', music.assetId, 0, Math.min(music.durationMs, at), { fadeInMs: MUSIC_FADE_IN_MS, volume: musicVolume(options.voiceName) }), music.durationMs, at, MUSIC_FADE_OUT_MS))
   const doc = emptyDoc('9:16')
-  return { ...doc, clips, audio, texts, captions: { ...doc.captions, words } }
+  const { look } = SUPERS_PRESETS[SUPERS_LOOKS.indexOf(options.style)]
+  return { ...doc, clips, audio, texts, captions: { ...doc.captions, ...look, words } }
 }

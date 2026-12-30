@@ -10,13 +10,13 @@ import { searchMedia, SearchBusy } from './media-search'
 import type { MediaHit, ReelScene } from './options'
 import { generateImage, imageChannelsOpenIn } from '../nine-router'
 import { hasQr } from './qr'
-import { buildReelDoc, type SceneVisuals } from './reel-doc'
+import { buildReelDoc, type ReelVisual } from './reel-doc'
 import { isTwin } from './picture-twin'
 import { silentCopy } from './ffmpeg'
 import { createVideoAsset } from './media'
 import { VideoError } from './error'
 import type { ReelHit, TikTok } from './tiktok'
-import { crowdedCards, findReelVisuals, tolerable, type NewsPhoto, type Revise } from './reel-visuals'
+import { crowdedGaps, findReelVisuals, tolerable, type NewsPhoto } from './reel-visuals'
 
 const thumb = vi.hoisted(() => ({ bytes: Buffer.alloc(0) }))
 vi.mock('../ai', async (original) => ({ ...await original<typeof import('../ai')>(), runLogged: (_user: string, _task: string, _input: unknown, ask: () => unknown) => ask() }))
@@ -52,11 +52,11 @@ vi.mock('./fetch-hit', () => ({
 }))
 
 const story: BoostStory = { title: 'Judul', summary: 'Ringkas', url: 'https://berita.test/x', source: 'Berita Uji', date: '26 Desember 2026', article: '' }
-const scene = (query: string, more: Partial<ReelScene> = {}): ReelScene => ({ id: query, voice: `Kalimat ${query}`, say: '', onScreen: `Fakta ${query}`, queries: [query], scene: '', picture: 'commons_foto', motion: 'zoomIn', transition: 'fade', ...more })
+const scene = (query: string, more: Partial<ReelScene> = {}): ReelScene => ({ id: query, voice: `Kalimat ${query}`, say: '', queries: [query], scene: '', picture: 'commons_foto', motion: 'zoomIn', transition: 'fade', ...more })
 const SUBJECTS = ['teapot', 'suitcase', 'bed', 'lantern', 'bicycle', 'kettle', 'umbrella', 'basket', 'drum']
 type Rows = (round: number) => unknown[]
 const row = (no: number, more = {}) => ({ no, isi: `gambar ${no}`, cocok: 9, sama: [], cacat: '', terlarang: '', ...more })
-interface Told { product?: string; crime?: boolean; mayDraw?: boolean; gambar?: unknown[]; photo?: Buffer; photos?: NewsPhoto[]; steps?: string[]; revise?: Revise; tiktok?: TikTok; topics?: string; clean?: string; review?: Rows; plan?: (wanted: number[], round: number) => unknown[]; more?: Record<number, Partial<ReelScene>> }
+interface Told { product?: string; crime?: boolean; mayDraw?: boolean; gambar?: unknown[]; photo?: Buffer; photos?: NewsPhoto[]; steps?: string[]; tiktok?: TikTok; topics?: string; clean?: string; review?: Rows; plan?: (wanted: number[], round: number) => unknown[]; more?: Record<number, Partial<ReelScene>> }
 const draws = (wanted: number[], round = 0) => wanted.map((no) => ({ no, subject: SUBJECTS[(no - 1 + round * 4) % 9], kind: SUBJECTS[(no - 1 + round * 4) % 9], distance: 'close', angle: 'top', picture: 'On a table.' }))
 /** Answers as the model does: which pictures fit, what to draw, and how the finished frames look: fine, unless `review` says otherwise. */
 function answers(picks: () => string, { review = () => [], plan = draws, topics = '{"adegan":[]}', clean = 'semua' }: Pick<Told, 'review' | 'plan' | 'topics' | 'clean'> = {}) {
@@ -76,15 +76,15 @@ function answers(picks: () => string, { review = () => [], plan = draws, topics 
   })
 }
 const job = async () => ({ scope: { userId: 'u', accountId: 'a' }, job: { project_id: 'p' }, dir: await mkdtemp(join(tmpdir(), 'reel-')), signal: new AbortController().signal, check: async () => {} }) as unknown as JobContext
-const assemble = (scenes: readonly ReelScene[], spanMs: number) => (visuals: SceneVisuals[]) => buildReelDoc(
+const assemble = (scenes: readonly ReelScene[], spanMs: number) => (visuals: ReelVisual[][]) => buildReelDoc(
   scenes.map((line, index) => ({ scene: line, voice: { assetId: 'suara', durationMs: spanMs - 250, words: [] }, visuals: visuals[index] })),
-  { voiceName: 'ardi', ratePct: 0, calm: false, source: '', look: { colors: [], locale: 'id' } })
-/** What the reel shows, by picture title: "kartu" for a designed card. */
+  { voiceName: 'ardi', ratePct: 0, calm: false, source: '', style: 'tegas', look: { colors: [], locale: 'id' } })
+/** What the reel shows, by picture title: "kosong" for a scene without a picture of its own. */
 async function shown(count: number, adegan: unknown[], sensitive: boolean, spanMs = 4000, told: Told = {}) {
   answers(() => JSON.stringify({ gambar: told.gambar ?? [], adegan }), told)
   const scenes = Array.from({ length: count }, (_, index) => scene(`g${index + 1}`, told.more?.[index]))
-  return (await findReelVisuals(await job(), story, { scenes, sensitive, crime: told.crime ?? false, mayDraw: told.mayDraw ?? !sensitive, product: told.product }, scenes.map(() => spanMs), told.photo ? [{ bytes: told.photo, label: 'Foto: Berita Uji', pageUrl: story.url, main: true, caption: '' }] : told.photos ?? [], assemble(scenes, spanMs), (_done, step) => { told.steps?.push(step) }, 'id', told.revise, told.tiktok))
-    .map(({ card, shots }) => (card ? 'kartu' : shots.map((shot) => shot.credit.replace(/^.*Foto: | \/ CC0$/g, '')).join('+')))
+  return (await findReelVisuals(await job(), story, { scenes, sensitive, crime: told.crime ?? false, mayDraw: told.mayDraw ?? !sensitive, product: told.product }, scenes.map(() => spanMs), told.photo ? [{ bytes: told.photo, label: 'Foto: Berita Uji', pageUrl: story.url, main: true, caption: '' }] : told.photos ?? [], assemble(scenes, spanMs), (_done, step) => { told.steps?.push(step) }, 'id', told.tiktok))
+    .map((shots) => (!shots.length ? 'kosong' : shots.map((shot) => shot.credit.replace(/^.*Foto: | \/ CC0$/g, '')).join('+')))
 }
 /** Grain all over: neither flat nor dark, as a real picture. */
 const grain = (low: number, high: number, width = 90, height = 160) => sharp(Buffer.from(Array.from({ length: width * height * 3 }, (_, at) => (Math.floor(at / 3) % 7 > 3 ? low : high))), { raw: { width, height, channels: 3 } }).png().toBuffer()
@@ -118,21 +118,21 @@ describe('findReelVisuals', () => {
   it('shows no picture in two scenes, save the photo of a sad story, once more and not right away', async () => {
     const same = Array.from({ length: 5 }, () => one(1))
     expect(await shown(5, same, false, 4000, { photo: thumb.bytes })).toEqual(['Berita Uji', AI, AI, AI, AI])
-    expect(await shown(5, [one(1), empty, one(1), one(3), one(1)], true, 4000, { photo: thumb.bytes })).toEqual(['Berita Uji', 'kartu', 'Berita Uji', 'g2', 'kartu'])
+    expect(await shown(5, [one(1), empty, one(1), one(3), one(1)], true, 4000, { photo: thumb.bytes })).toEqual(['Berita Uji', 'kosong', 'Berita Uji', 'g2', 'kosong'])
   })
 
   it('puts no photo of strangers under the name and age of a victim', async () => {
     const victim = { 1: { voice: 'Korbannya Budi, 56 tahun, warga Mayangan.' } }
-    expect(await shown(4, [one(1), one(2), one(3), one(4)], true, 4000, { more: victim })).toEqual(['g1', 'kartu', 'g3', 'g4'])
+    expect(await shown(4, [one(1), one(2), one(3), one(4)], true, 4000, { more: victim })).toEqual(['g1', 'kosong', 'g3', 'g4'])
     expect(await shown(4, [one(1), one(2), one(3), one(4)], false, 4000, { more: victim })).toEqual(['g1', 'g2', 'g3', 'g4'])
   })
 
-  it('makes cards of at most half the scenes and never three in a row, else no reel', async () => {
-    expect(crowdedCards([true, true, false, false])).toEqual([])
-    expect(crowdedCards([true, true, true, false, false, false])).toEqual([1])
-    expect(crowdedCards([true, false, true, true, false])).toEqual([0, 2, 3])
-    expect(await shown(6, [one(1), empty, empty, one(4), one(5), empty], true)).toEqual(['g1', 'kartu', 'kartu', 'g4', 'g5', 'kartu'])
-    await expect(shown(6, [one(1), empty, empty, empty, one(5), one(6)], true)).rejects.toMatchObject({ code: 'no_pictures' })
+  it('leaves at most half the scenes to the picture beside it else no reel', async () => {
+    expect(crowdedGaps([true, false, false, false])).toEqual([])
+    expect(crowdedGaps([true, true, true, false, false, false, false, false, false])).toEqual([1])
+    expect(crowdedGaps([true, false, true, true, false])).toEqual([0, 2, 3])
+    expect(await shown(6, [one(1), empty, empty, one(4), one(5), empty], true)).toEqual(['g1', 'kosong', 'kosong', 'g4', 'g5', 'kosong'])
+    await expect(shown(6, [one(1), empty, empty, empty, empty, one(6)], true)).rejects.toMatchObject({ code: 'no_pictures' })
   })
 
   it('draws every scene with its own subject and view, knowing what the ones before it show', async () => {
@@ -143,16 +143,10 @@ describe('findReelVisuals', () => {
     expect(prompts[2]).toContain('teapot; suitcase')
   })
 
-  it('keeps a card for numbers that changed and for the script\'s other wish, and draws when there is no room', async () => {
-    const card = { picture: 'kartu_teks' as const }
-    const more = { 1: { ...card, voice: 'Harganya naik dari 23.000 rupiah jadi 26.000 rupiah.' }, 3: card, 4: card }
-    expect(await shown(6, [one(1), one(2), one(3), empty, empty, empty], false, 4000, { more })).toEqual(['g1', 'kartu', 'g6', 'kartu', AI, AI])
-  })
-
   it('shows a named product only as itself: no drawing and no similar one', async () => {
     const more = { 1: { product: 'Le City' }, 2: { product: 'Amazona' } }
     const similar = { benda: [], gambar: [{ no: 3, cocok: 8, umum: true }] }
-    expect(await shown(4, [one(1), one(2), similar, one(4)], false, 4000, { more })).toEqual(['g1', 'g2', 'kartu', 'g4'])
+    expect(await shown(4, [one(1), one(2), similar, one(4)], false, 4000, { more })).toEqual(['g1', 'g2', 'kosong', 'g4'])
   })
 
   it('shows a story about one product only by the news photo, a photo of exactly it, or cards', async () => {
@@ -160,7 +154,7 @@ describe('findReelVisuals', () => {
     const more = { 0: { queries: ['Honda CT125 merah'] }, 1: { queries: ['Honda CT110'] }, 2: { picture: 'gambar_ai' as const }, 3: { queries: ['Honda CT125 biru'] } }
     const all = Array.from({ length: 4 }, () => ({ benda: [], gambar: Array.from({ length: 8 }, (_, at) => ({ no: at + 1, cocok: 9 })) }))
     const result = await shown(4, all, false, 4000, { more, product: 'Honda CT125' })
-    expect(new Set(result)).toEqual(new Set(['Honda CT125', 'Honda CT125 merah', 'Honda CT125 biru', 'kartu']))
+    expect(new Set(result)).toEqual(new Set(['Honda CT125', 'Honda CT125 merah', 'Honda CT125 biru', 'kosong']))
     expect(generateImage).not.toHaveBeenCalled()
   })
 
@@ -174,7 +168,7 @@ describe('findReelVisuals', () => {
       expect(at).toHaveLength(2)
       expect(at[1] - at[0]).toBeGreaterThan(1)
     }
-    expect(result.filter((title) => title === 'kartu')).toHaveLength(3)
+    expect(result.filter((title) => title === 'kosong')).toHaveLength(3)
     // A refused one stays out, and one photo alone can't carry seven scenes.
     await expect(shown(7, all, false, 4000, { ...told, photos, gambar: [{ no: 2, tolak: true }] })).rejects.toMatchObject({ code: 'no_pictures' })
     // Unless its caption says that somebody holds exactly this product.
@@ -202,43 +196,25 @@ describe('findReelVisuals', () => {
     expect(all).not.toContain('g1')
   })
 
-  it('hides a title that tells nothing, but not one with a number, a name or the opening one', async () => {
-    const context = await job()
-    const scenes = [scene('g1', { onScreen: 'Pagi di jalan' }), scene('g2', { onScreen: 'Motor adventure di jalan' }), scene('g3', { onScreen: 'Naik 3 persen' })]
-    answers(() => JSON.stringify({ gambar: [], adegan: [one(1), one(2), one(3)] }), { review: () => [1, 2, 3].map((no) => row(no, { judul_kosong: true })) })
-    const found = await findReelVisuals(context, story, { scenes, sensitive: false, crime: false, mayDraw: true }, scenes.map(() => 4000), [], assemble(scenes, 4000), () => {})
-    expect(found.map(({ shots }) => shots[0].untitled ?? false)).toEqual([false, true, false])
-  })
-
-  it('shows another hospital in a sad story without the title that names the real one', async () => {
-    const context = await job()
-    const scenes = [scene('g1', { onScreen: 'Kabar duka' }), scene('g2', { onScreen: 'RSUD Cilegon' }), scene('g3', { onScreen: 'Evakuasi' })]
-    const hospital = { benda: [], khusus: { jenis: 'tempat', nama: ['RSUD Cilegon'] }, gambar: [{ no: 2, cocok: 7, umum: true }] }
-    answers(() => JSON.stringify({ gambar: [], adegan: [one(1), hospital, one(3)] }))
-    const found = await findReelVisuals(context, story, { scenes, sensitive: true, crime: false, mayDraw: false }, scenes.map(() => 4000), [], assemble(scenes, 4000), () => {})
-    expect(found.map(({ shots }) => shots[0]?.untitled ?? false)).toEqual([false, true, false])
-    expect(found[1].shots).toHaveLength(1)
-  })
-
-  it('takes the director\'s card, but asks for a picture when the reel is full of cards', async () => {
-    const plan = (wanted: number[], round: number) => (round ? draws(wanted) : wanted.map((no) => ({ no, kartu: true })))
-    expect(await shown(4, [one(1), empty, one(3), one(4)], false, 4000, { plan })).toEqual(['g1', 'kartu', 'g3', 'g4'])
+  it('leaves out what the director skips, but asks for a picture when too many scenes have none', async () => {
+    const plan = (wanted: number[], round: number) => (round ? draws(wanted) : wanted.map((no) => ({ no, lewati: true })))
+    expect(await shown(4, [one(1), empty, one(3), one(4)], false, 4000, { plan })).toEqual(['g1', 'kosong', 'g3', 'g4'])
     const result = await shown(4, [one(1), empty, empty, empty], false, 4000, { plan })
-    expect(result.filter((one) => one === 'kartu')).toHaveLength(2)
+    expect(result.filter((one) => one === 'kosong')).toHaveLength(1)
     expect(result).toContain(AI)
   })
 
-  it('draws an empty, dark or failed picture once more, and then leaves the scene to a card', async () => {
+  it('draws an empty, dark or failed picture once more, and then leaves the scene without', async () => {
     const flat = (await sharp({ create: { width: 90, height: 160, channels: 3, background: '#ddd' } }).png().toBuffer()).toString('base64')
     vi.mocked(generateImage).mockRejectedValueOnce(new Error('sibuk'))
     expect(await shown(3, [one(1), empty, one(3)], false)).toEqual(['g1', AI, 'g3'])
     expect(generateImage).toHaveBeenCalledTimes(2)
     vi.mocked(generateImage).mockResolvedValue(flat)
-    expect(await shown(3, [one(1), empty, one(3)], false)).toEqual(['g1', 'kartu', 'g3'])
+    expect(await shown(3, [one(1), empty, one(3)], false)).toEqual(['g1', 'kosong', 'g3'])
     expect(generateImage).toHaveBeenCalledTimes(4)
   })
 
-  it('looks for a free picture for a scene that could not be drawn before the reel gets too many cards', async () => {
+  it('looks for a free picture for a scene that could not be drawn before too many scenes have none', async () => {
     vi.mocked(generateImage).mockRejectedValue(new Error('tidak ada saluran'))
     const context = await job()
     const drawn = { picture: 'gambar_ai' as const }
@@ -246,7 +222,7 @@ describe('findReelVisuals', () => {
     const picks = [[one(1), empty, empty, empty], [one(1), one(2), one(3)]]
     answers(() => JSON.stringify({ gambar: [], adegan: picks.shift() }))
     const found = await findReelVisuals(context, story, { scenes, sensitive: false, crime: false, mayDraw: true }, scenes.map(() => 4000), [], assemble(scenes, 4000), () => {})
-    expect(found.map(({ shots }) => shots[0].credit)).toEqual(['g1', 'g2', 'g3', 'g4'].map((title) => `Foto: ${title} / CC0`))
+    expect(found.map((shots) => shots[0].credit)).toEqual(['g1', 'g2', 'g3', 'g4'].map((title) => `Foto: ${title} / CC0`))
   })
 
   it('sends the plan of the drawings back until every picture shows another thing', async () => {
@@ -269,11 +245,11 @@ describe('findReelVisuals', () => {
 
   it('never keeps a picture that is still wrong after the last look', async () => {
     const wrong = () => [row(2, { cocok: 4 })]
-    expect(await shown(4, [one(1), one(2), one(3), one(4)], false, 4000, { review: wrong })).toEqual(['g1', 'kartu', 'g3', 'g4'])
-    expect(await shown(3, [one(1), one(2), one(3)], true, 4000, { review: (round) => (round ? [] : wrong()) })).toEqual(['g1', 'kartu', 'g3'])
+    expect(await shown(4, [one(1), one(2), one(3), one(4)], false, 4000, { review: wrong })).toEqual(['g1', 'kosong', 'g3', 'g4'])
+    expect(await shown(3, [one(1), one(2), one(3)], true, 4000, { review: (round) => (round ? [] : wrong()) })).toEqual(['g1', 'kosong', 'g3'])
     // Nor when it can't be replaced.
     vi.mocked(generateImage).mockRejectedValue(new Error('tidak ada saluran'))
-    expect(await shown(4, [one(1), one(2), one(3), one(4)], false, 4000, { review: (round) => (round ? [] : [row(2, { cacat: 'layar kosong' })]) })).toEqual(['g1', 'kartu', 'g3', 'g4'])
+    expect(await shown(4, [one(1), one(2), one(3), one(4)], false, 4000, { review: (round) => (round ? [] : [row(2, { cacat: 'layar kosong' })]) })).toEqual(['g1', 'kosong', 'g3', 'g4'])
   })
 
   it('still looks at the finished frames when searching took all the time, and takes out what is wrong', async () => {
@@ -286,14 +262,14 @@ describe('findReelVisuals', () => {
       }
       return [row(2, { cocok: 3 })]
     }
-    expect(await shown(4, [one(1), one(2), one(3), one(4)], true, 4000, { review })).toEqual(['g1', 'kartu', 'g3', 'g4'])
+    expect(await shown(4, [one(1), one(2), one(3), one(4)], true, 4000, { review })).toEqual(['g1', 'kosong', 'g3', 'g4'])
     expect(asked).toBeGreaterThan(1)
   })
 
   it('looks for another picture after the last look too when its cards would cancel the reel, and does so only then', async () => {
     const late = (rows: number[]) => (round: number) => (round < 3 ? [row(1 + round, { cocok: 4 })] : round === 3 ? rows.map((no) => row(no, { cocok: 4 })) : [])
     expect(await shown(4, [one(1), one(2), one(3), one(4)], false, 4000, { review: late([2, 3, 4]) })).toEqual([AI, AI, AI, AI])
-    expect(await shown(4, [one(1), one(2), one(3), one(4)], false, 4000, { review: late([4]) })).toEqual([AI, AI, AI, 'kartu'])
+    expect(await shown(4, [one(1), one(2), one(3), one(4)], false, 4000, { review: late([4]) })).toEqual([AI, AI, AI, 'kosong'])
   })
 
   it('keeps a picture that passed when a later look marks it a point lower, but not when that look finds a flaw', async () => {
@@ -302,7 +278,7 @@ describe('findReelVisuals', () => {
     expect((await shown(4, [one(1), one(2), one(3), one(4)], false, 4000, { review: later({ cacat: 'ada coretan' }) }))[0]).not.toBe('g1')
   })
 
-  it('makes a card of a drawing nobody could look at', async () => {
+  it('leaves out a drawing nobody could look at', async () => {
     const context = await job()
     const scenes = ['g1', 'g2', 'g3'].map((query) => scene(query))
     answers(() => JSON.stringify({ gambar: [], adegan: [one(1), empty, one(3)] }))
@@ -312,7 +288,7 @@ describe('findReelVisuals', () => {
       return answer(messages, ...rest)
     })
     const found = await findReelVisuals(context, story, { scenes, sensitive: false, crime: false, mayDraw: true }, scenes.map(() => 4000), [], assemble(scenes, 4000), () => {})
-    expect(found.map(({ card }) => Boolean(card))).toEqual([false, true, false])
+    expect(found.map((shots) => !shots.length)).toEqual([false, true, false])
   })
 
   it('gives a long scene a second picture of its own and drops it when it is off', async () => {
@@ -324,8 +300,8 @@ describe('findReelVisuals', () => {
   it('takes out a drawing with money and a photo that passes for the named product', async () => {
     const review = (terlarang: string, ...scenes: number[]) => () => scenes.map((no) => row(no, { terlarang }))
     // Real money may be in a photo, not in a drawing.
-    expect(await shown(3, [one(1), empty, one(3)], false, 4000, { review: review('uang', 1, 2, 3) })).toEqual(['g1', 'kartu', 'g3'])
-    expect(await shown(4, [one(1), one(2), one(3), one(4)], false, 4000, { review: review('merek', 3) })).toEqual(['g1', 'g2', 'kartu', 'g4'])
+    expect(await shown(3, [one(1), empty, one(3)], false, 4000, { review: review('uang', 1, 2, 3) })).toEqual(['g1', 'kosong', 'g3'])
+    expect(await shown(4, [one(1), one(2), one(3), one(4)], false, 4000, { review: review('merek', 3) })).toEqual(['g1', 'g2', 'kosong', 'g4'])
   })
 
   it('leaves out free pictures too dark to see on a phone, except in a sad story', async () => {
@@ -345,27 +321,25 @@ describe('findReelVisuals', () => {
     const scenes = [scene('g1')]
     answers(() => JSON.stringify({ gambar: [], adegan: [one(1)] }))
     const [first] = await findReelVisuals(await job(), story, { scenes, sensitive: true, crime: false, mayDraw: false }, [4000], [], assemble(scenes, 4000), () => {})
-    expect(first.shots[0].credit).toBe('Ilustrasi, bukan foto kejadian. Foto: g1 / CC0')
+    expect(first[0].credit).toBe('Ilustrasi, bukan foto kejadian. Foto: g1 / CC0')
     expect(vi.mocked(writerCompletion).mock.calls.some(([[system]]) => String(system.content).includes('BERITA INI TENTANG KEJADIAN NYATA'))).toBe(true)
     // The last look goes by the same rule as the choosing.
     const looks = vi.mocked(writerCompletion).mock.calls.filter(([[system]]) => String(system.content).startsWith('Kamu pemeriksa terakhir'))
     expect(looks.at(-1)![0][0].content).toContain('Berita ini kejadian sensitif')
   })
 
-  it('takes the photo from the place of the news before one of another place, and never titles that one with the name', async () => {
-    const titled = async (titles: string[], gambar: unknown[]) => {
+  it('takes the photo from the place of the news before one of another place', async () => {
+    const taken = async (titles: string[], gambar: unknown[]) => {
       vi.mocked(searchMedia).mockImplementation(async (query, kind) => (kind === 'image' ? titles.map((title) => ({ key: title, provider: 'commons', kind: 'image', title, thumbUrl: 'https://x.test/t', pageUrl: 'https://x.test/p', license: 'CC0' }) as unknown as MediaHit) : []))
-      const scenes = [scene('kebun teh', { onScreen: 'Kebun Teh Kaligua' })]
-      let seen: SceneVisuals[] = []
-      const made = assemble(scenes, 4000)
+      const scenes = [scene('kebun teh', { voice: 'Api melalap kebun teh di Kaligua.' })]
       answers(() => JSON.stringify({ gambar: [], adegan: [{ benda: [], gambar }] }))
-      const [first] = await findReelVisuals(await job(), { ...story, article: 'Kebakaran melanda pabrik di Kaligua, Brebes.' }, { scenes, sensitive: true, crime: false, mayDraw: false }, [4000], [], (visuals) => { seen = visuals; return made(visuals) }, () => {})
-      return [first.shots[0].credit.replace(/^.*Foto: | \/ CC0$/g, ''), made(seen).texts.some(({ text }) => text === 'Kebun Teh Kaligua')]
+      const [first] = await findReelVisuals(await job(), { ...story, article: 'Kebakaran melanda pabrik di Kaligua, Brebes.' }, { scenes, sensitive: true, crime: false, mayDraw: false }, [4000], [], assemble(scenes, 4000), () => {})
+      return first[0].credit.replace(/^.*Foto: | \/ CC0$/g, '')
     }
     // The one from Kaligua comes to the front of the sheet, and wins from one that fits as well.
-    expect(await titled(['Teh Ciwidey', 'Teh Malang', 'Kebun Teh Kaligua Brebes'], [{ no: 2, cocok: 8 }, { no: 1, cocok: 8 }])).toEqual(['Kebun Teh Kaligua Brebes', true])
+    expect(await taken(['Teh Ciwidey', 'Teh Malang', 'Kebun Teh Kaligua Brebes'], [{ no: 2, cocok: 8 }, { no: 1, cocok: 8 }])).toBe('Kebun Teh Kaligua Brebes')
     expect(vi.mocked(searchMedia).mock.calls[0][0]).toBe('kebun teh Kaligua')
-    expect(await titled(['Teh Ciwidey'], [{ no: 1, cocok: 8 }])).toEqual(['Teh Ciwidey', false])
+    expect(await taken(['Teh Ciwidey'], [{ no: 1, cocok: 8 }])).toBe('Teh Ciwidey')
   })
 
   it('never shows a football match for the news of a concert in the same stadium, only for football', async () => {
@@ -374,7 +348,7 @@ describe('findReelVisuals', () => {
       const scenes = [scene('stadion GBK')]
       answers(() => JSON.stringify({ gambar: [], adegan: [{ benda: [], gambar: [{ no: 1, cocok: 9 }], khusus: { jenis: 'tempat', nama: ['GBK'] } }] }))
       const [first] = await findReelVisuals(await job(), { ...story, article }, { scenes, sensitive: false, crime: false, mayDraw: true }, [4000], [], assemble(scenes, 4000), () => {})
-      return first.shots[0].credit
+      return first[0].credit
     }
     expect(await credit('BTS menggelar konser di Stadion GBK.')).not.toContain('Stadion GBK')
     expect(await credit('Final sepak bola digelar di Stadion GBK.')).toContain('Stadion GBK')
@@ -448,15 +422,15 @@ describe('findReelVisuals with services that are busy', () => {
   it('goes back to a busy source too when the look at the frames takes the pictures away', async () => {
     const start = Date.now()
     vi.mocked(searchMedia).mockImplementation(async (query, kind) => {
-      if (/g[34]/.test(query) && Date.now() - start < 3 * MINUTE) throw new SearchBusy(0)
+      if (/g[56]/.test(query) && Date.now() - start < 6 * MINUTE) throw new SearchBusy(0)
       return kind === 'image' ? hitFor(query) : []
     })
-    const scenes = ['g1', 'g2', 'g3', 'g4'].map((query) => scene(query))
+    const scenes = ['g1', 'g2', 'g3', 'g4', 'g5', 'g6'].map((query) => scene(query))
     let looked = 0
-    answers(() => JSON.stringify({ gambar: [], adegan: looked++ ? [empty, empty, one(1), one(2)] : [one(1), one(2), empty, empty] }),
+    answers(() => JSON.stringify({ gambar: [], adegan: looked++ ? [empty, empty, one(1), one(2)] : [one(1), one(2), one(3), one(4), empty, empty] }),
       { review: (round) => (round ? [] : [row(1, { cocok: 4 }), row(2, { cocok: 4 })]) })
     const found = await findReelVisuals(await job(), story, { scenes, sensitive: true, crime: false, mayDraw: false }, scenes.map(() => 4000), [], assemble(scenes, 4000), () => {})
-    expect(found.map(({ card, shots }) => (card ? 'kartu' : shots[0].credit.replace(/^.*Foto: | \/ CC0$/g, '')))).toEqual(['kartu', 'kartu', 'g3', 'g4'])
+    expect(found.map((shots) => (!shots.length ? 'kosong' : shots[0].credit.replace(/^.*Foto: | \/ CC0$/g, '')))).toEqual(['kosong', 'kosong', 'g3', 'g4', 'g5', 'g6'])
   })
 
   it('doesn\'t wait for keywords of scenes that have their picture', async () => {
@@ -465,8 +439,8 @@ describe('findReelVisuals with services that are busy', () => {
       if (/^b[12]/.test(query)) throw new SearchBusy(0)
       return kind === 'image' && /^g[12]/.test(query) ? hitFor(query) : []
     })
-    const scenes = [1, 2, 3, 4, 5].map((no) => scene(`g${no}`, { queries: [`g${no}`, `b${no}`] }))
-    answers(() => JSON.stringify({ gambar: [], adegan: [one(1), one(2), empty, empty, empty] }))
+    const scenes = [1, 2, 3, 4, 5, 6].map((no) => scene(`g${no}`, { queries: [`g${no}`, `b${no}`] }))
+    answers(() => JSON.stringify({ gambar: [], adegan: [one(1), one(2), empty, empty, empty, empty] }))
     await expect(findReelVisuals(await job(), story, { scenes, sensitive: true, crime: false, mayDraw: false }, scenes.map(() => 4000), [], assemble(scenes, 4000), () => {}))
       .rejects.toMatchObject({ code: 'no_pictures' })
     expect(Date.now() - start).toBeLessThan(5 * MINUTE)
@@ -494,7 +468,7 @@ describe('findReelVisuals with services that are busy', () => {
     vi.mocked(imageChannelsOpenIn).mockResolvedValue(48 * 60 * MINUTE)
     vi.mocked(generateImage).mockRejectedValue(new Error('kuota habis'))
     const start = Date.now()
-    expect(await shown(4, [one(1), one(2), one(3), empty], false)).toEqual(['g1', 'g2', 'g3', 'kartu'])
+    expect(await shown(4, [one(1), one(2), one(3), empty], false)).toEqual(['g1', 'g2', 'g3', 'kosong'])
     expect(Date.now() - start).toBeLessThan(MINUTE)
   })
 
@@ -515,19 +489,6 @@ describe('findReelVisuals with services that are busy', () => {
     await expect(findReelVisuals(context, story, { scenes, sensitive: true, crime: false, mayDraw: false }, scenes.map(() => 4000), [], assemble(scenes, 4000), () => {}))
       .rejects.toMatchObject({ code: 'pictures_busy' })
     expect(Date.now() - start).toBeLessThanOrEqual(12 * MINUTE)
-  })
-
-  it('blames the services when the sentences nobody searched for were written again', async () => {
-    vi.mocked(searchMedia).mockImplementation(async (query) => { if (query.startsWith('g')) throw new SearchBusy(0); return [] })
-    const scenes = ['g1', 'g2', 'g3', 'g4'].map((query) => scene(query))
-    let current = scenes
-    const revise = vi.fn<Revise>(async () => {
-      current = ['baru1', 'baru2', 'baru3', 'baru4'].map((query) => scene(query))
-      return { scenes: current, spansMs: current.map(() => 4000), from: [null, null, null, null] }
-    })
-    await expect(findReelVisuals(await job(), story, { scenes, sensitive: true, crime: false, mayDraw: false }, scenes.map(() => 4000), [], (visuals) => assemble(current, 4000)(visuals), () => {}, 'id', revise))
-      .rejects.toMatchObject({ code: 'pictures_busy' })
-    expect(revise).toHaveBeenCalled()
   })
 
   it('blames the story only when everybody answered', async () => {
@@ -555,96 +516,19 @@ describe('findReelVisuals with the pictures there are', () => {
     expect(result.filter((one) => one !== AI)).toHaveLength(3)
   })
 
-  it('writes the empty scenes again once, around what the unused pictures show, and only them', async () => {
-    const scenes = ['g1', 'g2', 'g3', 'g4', 'g5', 'g6'].map((query) => scene(query))
-    let current = scenes
-    const gambar = Array.from({ length: 6 }, (_, index) => ({ no: index + 1, isi: `isi ${index + 1}` }))
-    const first = JSON.stringify({ gambar, adegan: [one(1), one(2), empty, empty, empty, empty] })
-    // Of the four pictures left over the first fits the new scene.
-    const after = JSON.stringify({ gambar: [], adegan: [one(1)] })
-    let looked = 0
-    answers(() => (looked++ ? after : first))
-    const revise = vi.fn<Revise>(async () => {
-      current = [scenes[0], scenes[1], scene('baru'), scenes[5]]
-      return { scenes: current, spansMs: current.map(() => 4000), from: [0, 1, null, 5] }
-    })
-    const found = await findReelVisuals(await job(), story, { scenes, sensitive: true, crime: false, mayDraw: false }, scenes.map(() => 4000), [], (visuals) => assemble(current, 4000)(visuals), () => {}, 'id', revise)
-    expect(found.map(({ card, shots }) => (card ? 'kartu' : shots[0].credit.replace(/^.*Foto: | \/ CC0$/g, '')))).toEqual(['g1', 'g2', 'g3', 'kartu'])
-    expect(revise).toHaveBeenCalledTimes(1)
-    expect(revise.mock.calls[0]).toEqual([[2, 3, 4, 5], ['isi 3 / g3', 'isi 4 / g4', 'isi 5 / g5', 'isi 6 / g6']])
-  })
-
-  it('looks for free pictures with the keywords of a sentence that was written again', async () => {
-    const scenes = ['g1', 'g2', 'g3', 'g4'].map((query) => scene(query))
-    let current = scenes
-    let looked = 0
-    // Nothing left over fits the new sentence; the first picture its own keyword brings does.
-    answers(() => JSON.stringify({ gambar: [], adegan: vi.mocked(searchMedia).mock.calls.some(([query]) => query === 'baru') ? [empty, one(1)] : looked++ ? [empty, empty, empty] : [one(1), empty, empty, empty] }))
-    const revise: Revise = async () => {
-      current = [scenes[0], scene('lama'), scene('baru'), scenes[3]]
-      return { scenes: current, spansMs: current.map(() => 4000), from: [0, null, null, 3] }
-    }
-    const found = await findReelVisuals(await job(), story, { scenes, sensitive: true, crime: false, mayDraw: false }, scenes.map(() => 4000), [], (visuals) => assemble(current, 4000)(visuals), () => {}, 'id', revise)
-    expect(found.map(({ card, shots }) => (card ? 'kartu' : shots[0].credit.replace(/^.*Foto: | \/ CC0$/g, '')))).toEqual(['g1', 'kartu', 'lama', 'kartu'])
-  })
-
-  it('writes a sentence again that no picture suited twice, before the last looks are spent on it', async () => {
-    const scenes = ['g1', 'g2', 'g3', 'g4'].map((query) => scene(query))
-    let current = scenes
-    // Whatever scenes 2 to 4 show misses their sentence, until they are written again.
-    answers(() => JSON.stringify({ gambar: [], adegan: [one(1), empty, empty, empty] }), { review: () => (current === scenes ? [2, 3, 4].map((no) => row(no, { cocok: 4 })) : []) })
-    let looks = 0
-    const revise = vi.fn<Revise>(async () => {
-      looks = vi.mocked(writerCompletion).mock.calls.filter(([[system]]) => String(system.content).startsWith('Kamu pemeriksa terakhir')).length
-      current = [scenes[0], scene('baru dua'), scene('baru tiga'), scene('baru empat')]
-      return { scenes: current, spansMs: current.map(() => 4000), from: [0, null, null, null] }
-    })
-    vi.mocked(writerCompletion).mockClear()
-    const found = await findReelVisuals(await job(), story, { scenes, sensitive: false, crime: false, mayDraw: true }, scenes.map(() => 4000), [], (visuals) => assemble(current, 4000)(visuals), () => {}, 'id', revise)
-    expect(revise).toHaveBeenCalledTimes(1)
-    expect(looks).toBe(2)
-    expect(found.filter(({ card }) => card)).toHaveLength(0)
-  })
-
-  it('leaves out one middle scene without a picture rather than cancel the reel, one with a number last', async () => {
-    const scenes = ['g1', 'g2', 'g3', 'g4', 'g5', 'g6', 'g7'].map((query, index) => scene(query, { voice: index === 5 ? 'Api padam pukul 20.42.' : 'Pabriknya terbakar.' }))
-    let current = scenes
-    answers(() => JSON.stringify({ gambar: [], adegan: [empty, one(2), one(3), empty, one(5), empty, empty] }))
-    const revise = vi.fn<Revise>(async (bare, pictures) => {
-      if (pictures) return null
-      const from = scenes.flatMap((_, index) => (bare.includes(index) ? [] : [index]))
-      current = from.map((index) => scenes[index])
-      return { scenes: current, spansMs: current.map(() => 4000), from }
-    })
-    const found = await findReelVisuals(await job(), story, { scenes, sensitive: true, crime: false, mayDraw: false }, scenes.map(() => 4000), [], (visuals) => assemble(current, 4000)(visuals), () => {}, 'id', revise)
-    expect(revise.mock.calls.at(-1)).toEqual([[3], null])
-    expect(found.map(({ card, shots }) => (card ? 'kartu' : shots[0].credit.replace(/^.*Foto: | \/ CC0$/g, '')))).toEqual(['kartu', 'g2', 'g3', 'g5', 'kartu', 'kartu'])
-  })
-
-  it('leaves the script alone when the cards fit, and ends when the writer has nothing better', async () => {
-    const revise = vi.fn<Revise>(async () => null)
-    expect(await shown(4, [one(1), empty, one(3), empty], true, 4000, { revise })).toEqual(['g1', 'kartu', 'g3', 'kartu'])
-    expect(revise).not.toHaveBeenCalled()
-    await expect(shown(4, [one(1), empty, empty, empty], true, 4000, { revise })).rejects.toMatchObject({ code: 'no_pictures' })
-    expect(revise.mock.calls.filter(([, pictures]) => pictures)).toHaveLength(1)
-  })
-
   it('never draws the real work a sentence is about', async () => {
     const mural = { ...empty, khusus: { nama: ['mural Kampung Warna'], jenis: 'karya' } }
-    expect(await shown(4, [one(1), mural, one(3), empty], false)).toEqual(['g1', 'kartu', 'g3', AI])
+    expect(await shown(4, [one(1), mural, one(3), empty], false)).toEqual(['g1', 'kosong', 'g3', AI])
   })
 })
 
 describe('tolerable', () => {
-  const kinds = (...list: string[]) => list.map((kind) => (kind ? { kind: kind as 'angka' } : null))
-  it('takes half the scenes as cards, or up to 60 per cent behind an opening picture and never two alike in a row', () => {
-    expect(tolerable(kinds('', 'angka', '', 'angka'))).toBe(true)
-    expect(tolerable(kinds('', 'angka', 'kalimat', '', 'angka'))).toBe(true)
-    expect(tolerable(kinds('angka', 'kalimat', '', 'angka', ''))).toBe(false)
-    expect(tolerable(kinds('', 'angka', 'angka', '', 'nama'))).toBe(false)
-    expect(tolerable(kinds('', 'angka', 'kalimat', 'nama', '', ''))).toBe(false)
-    expect(tolerable(kinds('', 'angka', 'nama', '', 'angka', 'nama', ''))).toBe(true)
-    expect(tolerable(kinds('', 'angka', 'nama', '', 'angka', 'nama'))).toBe(false)
+  it('takes half the scenes without a picture of their own, or 60 per cent behind an opening picture', () => {
+    const bare = (...list: number[]) => list.map(Boolean)
+    expect(tolerable(bare(1, 0, 1, 0))).toBe(true)
+    expect(tolerable(bare(1, 1, 0, 1, 0))).toBe(false)
+    expect(tolerable(bare(0, 1, 1, 0, 1))).toBe(true)
+    expect(tolerable(bare(0, 1, 1, 0, 1, 1))).toBe(false)
   })
 })
 
@@ -755,13 +639,4 @@ describe('a reel that may use TikTok', () => {
     vi.mocked(hasQr).mockReset().mockResolvedValue(false)
   })
 
-  it('looks for film where the script wanted a card, but keeps the card of a number that changed', async () => {
-    const card = { picture: 'kartu_teks' as const }
-    const more = { 1: card, 2: { ...card, voice: 'Harganya naik dari 23.000 rupiah jadi 26.000 rupiah.' } }
-    const films = tiktok(['g2', 'g3'])
-    const found = await shown(4, [one(2), one(1), empty, one(4)], false, 4000, { more, tiktok: films })
-    expect(found[1]).toBe('film g2')
-    expect(found[2]).toBe('kartu')
-    expect(vi.mocked(films.search).mock.calls.map(([topic]) => topic)).not.toContain('g3')
-  })
 })

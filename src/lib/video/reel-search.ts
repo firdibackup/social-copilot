@@ -90,8 +90,8 @@ export class PictureSearch {
   }
 
   /** The keywords of a scene; one that names the place of the news asks for its thing in that place first: "kebun teh Brebes". */
-  private withPlace({ queries, voice, onScreen, product }: ReelScene): string[] {
-    const [place] = this.places.filter((name) => saysName(`${onScreen} ${voice}`, { names: [name] }))
+  private withPlace({ queries, voice, product }: ReelScene): string[] {
+    const [place] = this.places.filter((name) => saysName(voice, { names: [name] }))
     if (!place || product || !queries.length || queries.some((query) => saysName(query, { names: [place] }) && query.toLowerCase() !== place.toLowerCase())) return queries
     const thing = queries.find((query) => query.toLowerCase() !== place.toLowerCase())
     return thing ? [`${thing} ${place}`, ...queries] : queries
@@ -176,8 +176,8 @@ export class PictureSearch {
 
   /** Photos and videos for these scenes, at most `room`, none of `known`, asked for until `until`. */
   async candidates(scenes: readonly ReelScene[], room: number, until: number, onProgress: (fraction: number) => void = () => {}, known: ReadonlySet<string> = new Set()): Promise<Found[]> {
-    // A card and an AI picture are the script's own choice: nothing to look for.
-    const queries = scenes.map((scene) => (scene.picture === 'kartu_teks' || scene.picture === 'gambar_ai' ? [] : this.withPlace(scene)))
+    // An AI picture is the script's own choice: nothing to look for.
+    const queries = scenes.map((scene) => (scene.picture === 'gambar_ai' ? [] : this.withPlace(scene)))
     const lists: MediaHit[][][] = scenes.map(() => [])
     const all = [...new Set([...this.topics.values()].flat())]
     const deal = (from: ReelHit[][], most: number) => {
@@ -191,7 +191,7 @@ export class PictureSearch {
       }
       return [...wanted.values()]
     }
-    const filming = this.films(all.length ? scenes.map(({ voice, picture }) => (picture === 'kartu_teks' ? [] : this.topics.get(voice) ?? all)) : queries, until)
+    const filming = this.films(all.length ? scenes.map(({ voice }) => (this.topics.get(voice) ?? all)) : queries, until)
       .then(async (found) => this.clean(await this.look(deal(found, TIKTOK_COVERS))))
     // Awaited further down; until then a cancelled reel may not leave it unhandled.
     filming.catch(() => {})

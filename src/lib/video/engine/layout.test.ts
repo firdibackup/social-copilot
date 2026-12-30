@@ -1,7 +1,7 @@
 import { createCanvas } from '@napi-rs/canvas'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { newClip, newCredit, newText, TEXT_STYLE } from '../defaults'
-import { reelCard, type ReelCard } from '../reel-cards'
+import { reelCard, type ReelCard } from './old-cards'
 import { parseVideoDoc } from '../validate'
 import { VIDEO_SIZES, type CaptionWord, type TextItem, type VideoDoc, type VideoRatio } from '../doc'
 import { captionBox, itemBoxes, textBox, type Box } from './boxes'

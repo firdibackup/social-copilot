@@ -5,10 +5,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { writerCompletion } from '../content-ai'
 import { transcribe } from './engine/node/transcribe'
 import { probe } from './ffmpeg'
-import { buildReelMessages, reelSourceLabel } from './reel-prompt'
+import { buildNarrationMessages } from './reel-narration'
+import { reelSourceLabel } from './reel-prompt'
 import type { ReelHit, TikTok } from './tiktok'
 import { pieceStarts, readTikTok } from './tiktok-source'
 
+vi.mock('./wikipedia', () => ({ backgroundOn: vi.fn(async (subject: string) => (subject ? { title: 'Kruasan', text: 'Adonan berlapis dari Wina.' } : null)) }))
 vi.mock('../content-ai', () => ({ writerCompletion: vi.fn() }))
 vi.mock('../boost-visual', () => ({ contactSheet: async () => 'data:image/jpeg;base64,AA' }))
 vi.mock('./engine/node/transcribe', () => ({ transcribe: vi.fn() }))
@@ -31,17 +33,18 @@ beforeEach(() => {
 })
 
 describe('a TikTok film as the material of a reel', () => {
-  it('becomes a story with the maker on screen, TikTok in the voice and the brand\'s pillar in the prompt', async () => {
+  it('becomes a story with the maker on screen, the background of its subject and the brand\'s pillar in the prompt', async () => {
     const material = 'Pembuat video menunjukkan antrean di depan toko roti. '.repeat(6)
-    answer({ layak: true, bahan: material })
+    answer({ layak: true, bahan: material, cari: 'kruasan' })
     const { story } = await read()
     expect(JSON.stringify(vi.mocked(writerCompletion).mock.calls[0][0])).toContain('antre sekali')
     expect(story).toMatchObject({ source: 'TikTok', article: material.trim(), date: '29 Desember 2026' })
     expect(reelSourceLabel(story, 'id')).toContain('@rina.id (TikTok)')
-    const prompt = JSON.stringify(buildReelMessages(story, null, 'id', 'Ardi'))
-    expect(prompt).toContain('VERSI KITA')
+    const prompt = JSON.stringify(buildNarrationMessages(story, 'id'))
+    expect(prompt).toContain('LATAR (Kruasan)')
     expect(prompt).toContain('Di balik dapur')
-    expect(JSON.stringify(buildReelMessages({ ...story, tiktok: undefined }, null, 'id', 'Ardi'))).not.toContain('VERSI KITA')
+    answer({ layak: true, bahan: material })
+    expect((await read()).story.tiktok).toEqual({ maker: 'rina.id', ...told })
   })
 
   it('offers pieces of its own film first, without fetching it again', async () => {

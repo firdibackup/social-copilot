@@ -20,14 +20,12 @@ import { isDark, isDim, isNight, measurePicture, pictureFlaw } from './picture-f
 import { isTwin, lookOf, type PictureLook } from './picture-twin'
 import { prepareFile } from './prepare'
 import { hasQr } from './qr'
-import { cardFor, changesIn } from './reel-card-check'
-import type { ReelCard } from './reel-cards'
-import { cardsMax, CLOSER_ZOOM, fillSpeed, type ReelVisual, type SceneVisuals } from './reel-doc'
+import { CLOSER_ZOOM, fillSpeed, type ReelVisual } from './reel-doc'
 import { reviewFaults, type Drawings } from './reel-drawings'
 import { reelFrames } from './reel-frames'
 import { cleanFilms, filmTopics, judgePictures, noPicks, planDrawings, reviewFrames, SHEET, type Asking, type ReelPick, type Shown, type Told } from './reel-judge'
 import { videoLabels } from './reel-labels'
-import { namesElsewhere, saysName, showsProduct, standsFor, tellsFact } from './reel-named'
+import { saysName, showsProduct, standsFor } from './reel-named'
 import { drawingPrompt, FIT_MIN, type Drawing, type ReviewShot } from './reel-prompt'
 import { PictureSearch, uprightPart, type Found, type Point } from './reel-search'
 import type { ReelHit, TikTok } from './tiktok'
@@ -43,8 +41,6 @@ const LOOK_MS = 2.5 * 60_000
 const SEARCH_MS = 2 * 60_000
 /** Between two rounds of asking services that were busy. */
 const REST_MS = 15_000
-/** Another script for the empty scenes needs a writer, a voice and one more look. */
-const REVISE_MS = 2 * 60_000
 /** How often a busy service is asked for one thing before the reel tries something else first. */
 const ASKS = 4
 const FILE_TRIES = 3
@@ -52,9 +48,9 @@ const FILE_TRIES = 3
 const BRIGHT = 160
 /** All drawings of one reel, those that replace a picture after the last look included. */
 const DRAWN_MAX = 12
-/** How often the finished frames are looked at. What the last look turns down becomes a card. */
+/** How often the finished frames are looked at. A scene whose picture the last look turns down shares its neighbour's. */
 const REVIEWS = 4
-/** How often at most, when that card would be one too many and cancel the reel: its scene gets another picture instead. */
+/** How often at most, when the reel would be cancelled over what that look took away: the scene gets another picture instead. */
 const REVIEWS_MAX = 6
 /** A scene longer than this shows two pictures, when a second one fits. */
 const TWO_PICTURES_MS = 5000
@@ -78,11 +74,6 @@ const AGAIN_MS = 10_000
 export interface NewsPhoto { bytes: Buffer; label: string; pageUrl: string; main: boolean; caption: string }
 /** `again`: the candidate whose film this is another moment of. */
 interface Candidate extends Shown { hit: ReelHit | null; focus?: Point; photo?: NewsPhoto; again?: number }
-
-/** The script after its empty scenes were written again: `from` is the old number of an unchanged scene, null for a new one. */
-export interface Revised { scenes: ReelScene[]; spansMs: number[]; from: (number | null)[] }
-/** Asks for that, given the scenes without a picture and what the pictures nobody uses show; without `pictures` it only leaves those scenes out. null: the script stays. */
-export type Revise = (bare: readonly number[], pictures: readonly string[] | null) => Promise<Revised | null>
 
 /** A wide picture cut to a square around its focus, so that the size kept of it is spent on what the reel shows. */
 async function squared(path: string, focus: Point): Promise<Point> {
@@ -112,23 +103,18 @@ export async function closerPoint(picture: string | Buffer, focus: Point, aim: P
   return flaw ? undefined : point
 }
 
-/** Three cards in a row, or more than half of the reel, is a slide show. The scenes to give a picture, the most pressing first. */
-export function crowdedCards(cards: readonly boolean[]): number[] {
-  const between = cards.flatMap((card, scene) => (card && cards[scene - 1] && cards[scene + 1] ? [scene] : []))
-  if (cards.filter(Boolean).length <= cardsMax(cards.length)) return between
-  return [...new Set([...between, ...cards.flatMap((card, scene) => (card ? [scene] : []))])]
+/** Whose scenes may go without a picture of their own before the search goes on: a third of the reel. */
+const bareMax = (scenes: number) => Math.floor(scenes / 3)
+
+/** Too many scenes that share another one's picture, or three in a row, is one long shot. The scenes to give their own, the most pressing first. */
+export function crowdedGaps(bare: readonly boolean[]): number[] {
+  const between = bare.flatMap((one, scene) => (one && bare[scene - 1] && bare[scene + 1] ? [scene] : []))
+  if (bare.filter(Boolean).length <= bareMax(bare.length)) return between
+  return [...new Set([...between, ...bare.flatMap((one, scene) => (one ? [scene] : []))])]
 }
 
-/**
- * Whether the reel may go out with these cards, null being a picture: half of it, or up to 60 per cent when nothing
- * better was found, as long as it opens with a picture and no two cards of one kind stand side by side.
- */
-export function tolerable(cards: readonly (Pick<ReelCard, 'kind'> | null)[]): boolean {
-  const count = cards.filter(Boolean).length
-  if (cards.some((card, scene) => card && cards[scene - 1] && cards[scene + 1])) return false
-  if (count <= cardsMax(cards.length)) return true
-  return count <= Math.floor(cards.length * 3 / 5) && !cards[0] && cards.every((card, scene) => !card || card.kind !== cards[scene - 1]?.kind)
-}
+/** Whether the reel may go out when the search is over: at most half without a picture of its own, up to 60 per cent when it opens with one. */
+export const tolerable = (bare: readonly boolean[]) => bare.filter(Boolean).length <= Math.floor(bare.length * (bare[0] ? 1 / 2 : 3 / 5))
 
 /** A file whose server was busy or silent is worth asking for again; one that is gone or refused isn't. */
 const isBusyFile = (error: unknown) => error instanceof VideoError && error.code === 'source_failed' && !/HTTP 4(?!08|29)\d\d?/.test(error.message)
@@ -136,26 +122,19 @@ const isBusyFile = (error: unknown) => error instanceof VideoError && error.code
 /**
  * What every scene shows. A picture belongs to one scene, shows what its sentence says, and is judged twice: found ones
  * from numbered sheets, then every one from the finished frames, words included. What fails is replaced, and in the end
- * by a card: never kept. A product the news names is only shown by the news photo or a photo of exactly that product. On
- * a story of grief nothing is drawn, and the news photo may come back once, as may the news photos of a single product. A busy service is waited for; a scene that
- * stays empty is written again once (`revise`). `assemble` lays the reel out for the frames. With `tiktok`, film comes first.
+ * its scene shares a neighbour's (reel-doc.ts): what failed is never kept. The words never change for a picture. A product the news names is only shown by the news photo or a photo of exactly that product. On
+ * a story of grief nothing is drawn, and the news photo may come back once, as may the news photos of a single product. A busy service is waited for. `assemble` lays the reel out for the frames. With `tiktok`, film comes first.
  */
 export async function findReelVisuals(
   context: JobContext, story: BoostStory, script: Told, spans: readonly number[], photos: readonly NewsPhoto[],
-  assemble: (visuals: SceneVisuals[]) => VideoDoc, onProgress: (fraction: number, step: JobStep) => void, language = 'id', revise?: Revise, tiktok: TikTok | null = null,
-): Promise<SceneVisuals[]> {
+  assemble: (visuals: ReelVisual[][]) => VideoDoc, onProgress: (fraction: number, step: JobStep) => void, language = 'id', tiktok: TikTok | null = null,
+): Promise<ReelVisual[][]> {
   const { scope, dir, signal, job } = context
   const { sensitive, mayDraw } = script
-  /** Numbers that changed are shown side by side, which only a card does. */
-  const showsChange = ({ voice, picture }: ReelScene) => picture === 'kartu_teks' && changesIn(voice).length > 0
   /** On a story about one product every scene is about it, so no other one passes for it in the scenes that don't name it. */
-  const productOnly = (lines: ReelScene[]) => (script.product
-    ? lines.map((line): ReelScene => ({ ...line, picture: line.picture === 'gambar_ai' ? 'commons_foto' : line.picture, ...(!line.product && { product: script.product, queries: [script.product!, ...line.queries].slice(0, 3) }) })) : lines)
-  /** Where film is to be had, a card stands only for what a card alone can show. */
-  const settled = (lines: ReelScene[]) => (tiktok
-    ? productOnly(lines).map((line): ReelScene => (line.picture === 'kartu_teks' && line.queries.length && !showsChange(line) ? { ...line, picture: 'commons_foto' } : line)) : productOnly(lines))
-  let scenes = settled(script.scenes)
-  let spansMs = [...spans]
+  const scenes = script.product
+    ? script.scenes.map((line): ReelScene => ({ ...line, picture: line.picture === 'gambar_ai' ? 'commons_foto' : line.picture, ...(!line.product && { product: script.product, queries: [script.product!, ...line.queries].slice(0, 3) }) })) : script.scenes
+  const spansMs = [...spans]
   // A fraud is drawn without anybody in it.
   const people = !sensitive
   const labels = videoLabels(language)
@@ -172,16 +151,6 @@ export async function findReelVisuals(
   const asking = askingFor(LIMIT_MS, judge)
   const looking = askingFor(LIMIT_MS + LOOK_MS, patience(start + LIMIT_MS + LOOK_MS))
 
-  let numbers = scenes.map(showsChange)
-  let wish = [...numbers]
-  // The script's other cards keep one place free for a scene that finds no picture.
-  for (const [scene, { picture }] of scenes.entries()) {
-    if (picture !== 'kartu_teks' || !scene || wish[scene] || wish.filter(Boolean).length >= cardsMax(scenes.length) - 1) continue
-    const next = wish.with(scene, true)
-    if (!crowdedCards(next).length) wish[scene] = true
-  }
-  const open = () => scenes.flatMap((_, scene) => (wish[scene] ? [] : [scene]))
-
   const search = new PictureSearch(signal, sources, !mayDraw, `${story.summary} ${story.article}`, tiktok)
   const { places } = search
   search.sift = (thumbs) => cleanFilms(askingFor(ASK_MS, sources), thumbs)
@@ -194,7 +163,7 @@ export async function findReelVisuals(
   tell(0.35)
   const told = (lines: ReelScene[]): Told => ({ ...script, scenes: lines, film: !!tiktok })
   const judged = await judgePictures(asking, story, told(scenes), shown)
-  let picks = judged ?? noPicks(scenes.length)
+  const picks = judged ?? noPicks(scenes.length)
   // The caption is sure of what the first look only guesses at; the look at the finished frames still decides.
   for (const index of picks.rejected) if (script.product && IN_HAND.test(shown[index].photo?.caption ?? '') && showsProduct(shown[index].photo!.caption, script.product)) picks.rejected.delete(index)
   let unjudged = !judged
@@ -263,7 +232,7 @@ export async function findReelVisuals(
     return null
   })
 
-  let visuals: ReelVisual[][] = scenes.map(() => [])
+  const visuals: ReelVisual[][] = scenes.map(() => [])
   const files = new Map<number, Promise<ReelVisual | null>>()
   /** Pictures that fit but whose server was busy, and how often it was asked. */
   const stalled = new Map<number, number>()
@@ -332,7 +301,7 @@ export async function findReelVisuals(
   }
   /** Shows the best of these in the scene; false when none can be fetched or is long enough. */
   const place = async (scene: number, from: readonly ReelPick[], ms: number): Promise<boolean> => {
-    if (scene && sensitive && VICTIM.test(`${scenes[scene].voice} ${scenes[scene].onScreen}`)) return false
+    if (scene && sensitive && VICTIM.test(`${scenes[scene].voice}`)) return false
     for (const { index, general } of isEnd(scene) ? await brightest(from) : from) {
       if (!await unused(scene, index)) continue
       const visual = await file(index)
@@ -341,11 +310,7 @@ export async function findReelVisuals(
         console.warn(`[video] adegan ${scene + 1}: gambar ${index + 1} kembar dengan yang sudah dipakai, dilewati`)
         continue
       }
-      const { onScreen } = scenes[scene]
-      const named = picks.named[scene]
-      const untitled = sensitive && shown[index].hit !== null
-        && (namesElsewhere(onScreen, evidence(index), places) || (named?.kind === 'tempat' && standsFor(named, evidence(index), onScreen) === 'no'))
-      visuals[scene].push({ ...visual, ...(untitled ? { untitled } : {}), ...(general && !sensitive && shown[index].hit ? { credit: `${labels.illustration} ${visual.credit}` } : {}) })
+      visuals[scene].push({ ...visual, ...(general && !sensitive && shown[index].hit ? { credit: `${labels.illustration} ${visual.credit}` } : {}) })
       return true
     }
     return false
@@ -369,7 +334,7 @@ export async function findReelVisuals(
   const spareFilm = (scene: number) => {
     if (scenes[scene].product || picks.things[scene]) return []
     const crowd = [...new Map(picks.scenes.flat().filter(({ index, general }) => general && isTikTok(index)).map((pick) => [pick.index, pick])).values()]
-      .filter(({ index }) => standsFor(picks.named[scene], evidence(index), scenes[scene].onScreen) !== 'no').sort((a, b) => b.fit - a.fit)
+      .filter(({ index }) => standsFor(picks.named[scene], evidence(index)) !== 'no').sort((a, b) => b.fit - a.fit)
     return [...crowd, ...moments(scene, crowd)].filter(({ index }) => !files.has(index))
   }
   /** The scene with the least choice first; a story of grief may open with its photo and show it once more. */
@@ -380,9 +345,10 @@ export async function findReelVisuals(
     }
     for (const scene of wanted) if (!visuals[scene].length && wantsFilm()) await place(scene, spareFilm(scene), spansMs[scene])
   }
-  await fillAll(open())
-  if (!wish[0] && !visuals[0].length && news() >= 0) await place(0, [opener], spansMs[0])
-  for (const scene of open()) {
+  const everyScene = scenes.map((_, scene) => scene)
+  await fillAll(everyScene)
+  if (!visuals[0].length && news() >= 0) await place(0, [opener], spansMs[0])
+  for (const scene of everyScene) {
     if (visuals[scene].length !== 1 || spansMs[scene] <= TWO_PICTURES_MS || picks.things[scene]) continue
     // Next to a film only another film: a photo would take half of its time.
     await place(scene, options(scene).filter(({ index }) => !tiktok || visuals[scene][0].kind === 'image' || isFilm(index)), spansMs[scene] / 2)
@@ -391,7 +357,7 @@ export async function findReelVisuals(
   tell(0.6)
 
   /** Per scene, what its picture by AI shows. */
-  let made: Drawings = new Map()
+  const made: Drawings = new Map()
   let drawings = 0
   /** No channel answered, however long it was waited for. A later round tries again. */
   let aiDown = false
@@ -437,25 +403,25 @@ export async function findReelVisuals(
     return false
   }
   const seen = () => visuals.flat().flatMap(({ assetId }) => looks.get(assetId)?.sees || [])
-  const crowd = () => crowdedCards(visuals.map((list) => !list.length))
+  const crowd = () => crowdedGaps(visuals.map((list) => !list.length))
   /** Neither a product nor a real work is ever drawn: a made-up one would pass for it. */
   const drawable = (scene: number) => !scenes[scene].product && picks.named[scene]?.kind !== 'karya'
-  /** Draws these scenes; those the director or the image channels leave empty stay so. `cardsFull`: only until the cards fit. */
-  const drawAll = async (listed: readonly number[], faults: string[] = [], cardsFull = false, onEach: (fraction: number) => void = () => {}) => {
+  /** Draws these scenes; those the director or the image channels leave empty stay so. `untilEnough`: only until enough scenes have one. */
+  const drawAll = async (listed: readonly number[], faults: string[] = [], untilEnough = false, onEach: (fraction: number) => void = () => {}) => {
     const wanted = listed.filter((scene) => !visuals[scene].length && drawable(scene))
     if (!mayDraw || !wanted.length || aiDown || painter.over || drawings >= DRAWN_MAX) return
-    const plans = await planDrawings(asking, story, scenes, wanted, { made, taken: seen(), people, named: picks.named, faults, cardsFull })
+    const plans = await planDrawings(asking, story, scenes, wanted, { made, taken: seen(), people, named: picks.named, faults, untilEnough })
     for (const [at, scene] of wanted.entries()) {
-      const plan = !cardsFull || crowd().includes(scene) ? plans.get(scene) : undefined
+      const plan = !untilEnough || crowd().includes(scene) ? plans.get(scene) : undefined
       if (plan) await drawn(scene, plan)
       onEach((at + 1) / wanted.length)
       await context.check()
     }
   }
-  const empty = () => open().filter((scene) => !visuals[scene].length)
+  const empty = () => everyScene.filter((scene) => !visuals[scene].length)
   await drawAll(empty(), [], false, (fraction) => tell(0.6 + 0.15 * fraction))
 
-  /** What the empty scenes are looked for with, those the script wanted drawn or on a card too. */
+  /** What the empty scenes are looked for with, those the script wanted drawn too. */
   const sought = (): ReelScene[] => {
     const anything = [...new Set(scenes.flatMap(({ queries }) => queries.slice(0, 1)))]
     return empty().map((scene) => ({ ...scenes[scene], picture: 'commons_foto', queries: scenes[scene].queries.length ? scenes[scene].queries : anything }))
@@ -485,7 +451,7 @@ export async function findReelVisuals(
       }
     }
     await fillAll(bare)
-    // On a product only where the cards crowd: the middle of a row of them first.
+    // On a product only where the bare scenes crowd: the middle of a row of them first.
     const tried = new Set<number>()
     const bald = () => (sensitive ? empty() : crowd().filter((scene) => empty().includes(scene))).find((scene) => !tried.has(scene))
     for (let scene = bald(); scene !== undefined; scene = bald()) {
@@ -503,9 +469,9 @@ export async function findReelVisuals(
     const elsewhere = search.isStuck(sought()) || fileWaits() || unjudged
     return sources.sit(Math.max(REST_MS, elsewhere ? 0 : await imageChannelsOpenIn()))
   }
-  /** Looks again while there are too many cards: at once when `fresh`, else only for what a busy service still owes, after a rest. */
+  /** Looks again: when `fresh` at once for every bare scene, and while there are too many for what a busy service still owes, after a rest. */
   const hunt = async (fresh = false) => {
-    for (let round = fresh ? 1 : 2; crowd().length && (round === 1 || (waits() && await rested())); round++) {
+    for (let round = fresh ? 1 : 2; (round === 1 ? empty() : crowd()).length && (round === 1 || (waits() && await rested())); round++) {
       await lookAgain()
       if (round > 1) aiDown = false
       if (round > 1) await drawAll(empty())
@@ -514,72 +480,10 @@ export async function findReelVisuals(
   await hunt(true)
   tell(0.78)
 
-  /** Per scene, how often a look took its picture away. */
-  let misses = scenes.map(() => 0)
-  /** A sentence went whose keywords the search never answered: it can't be asked for any more, but it may be why pictures are missing. */
-  let unanswered = false
-  /** Puts another script in place, with the pictures of the scenes that stayed. */
-  const rearrange = (next: Revised) => {
-    const moved = <T>(list: readonly T[], otherwise: () => T) => next.from.map((old) => (old === null ? otherwise() : list[old]))
-    unanswered ||= search.isStuck(sought())
-    scenes = settled(next.scenes)
-    spansMs = next.spansMs
-    wish = moved(wish, () => false).map((one, scene) => one || showsChange(scenes[scene]))
-    numbers = scenes.map(showsChange)
-    visuals = moved(visuals, () => [])
-    misses = moved(misses, () => 0)
-    picks = { ...picks, scenes: moved(picks.scenes, () => []), things: moved(picks.things, () => 0), places: moved(picks.places, () => ''), named: moved(picks.named, () => null) }
-    made = new Map(next.from.flatMap((old, scene) => (old !== null && made.has(old) ? [[scene, made.get(old)!] as const] : [])))
-  }
-  let revised = false
-  /** The scenes that found nothing are written again, once, around the pictures that are left, and get theirs. */
-  const adjust = async () => {
-    if (revised || !revise || judge.leftMs < REVISE_MS) return
-    revised = true
-    const bare = scenes.flatMap((_, scene) => (visuals[scene].length || numbers[scene] ? [] : [scene]))
-    const spare = shown.flatMap((_, index) => (files.has(index) || picks.rejected.has(index) || !picks.sees.get(index) ? [] : [index]))
-    if (!bare.length) return
-    tell(done, 'rewriting')
-    const next = await revise(bare, spare.map((index) => [picks.sees.get(index), shown[index].about || shown[index].title].filter(Boolean).join(' / ')))
-    if (!next) return
-    rearrange(next)
-    const fresh = next.from.flatMap((old, scene) => (old === null && !wish[scene] ? [scene] : []))
-    const again = fresh.length ? await judgePictures(asking, story, told(fresh.map((scene) => scenes[scene])), spare.map((index) => shown[index])) : null
-    for (const [at, scene] of fresh.entries()) {
-      if (!again) break
-      picks.scenes[scene] = again.scenes[at].map((pick) => ({ ...pick, index: spare[pick.index] }))
-      picks.things[scene] = again.things[at]
-      picks.named[scene] = again.named[at]
-    }
-    await fillAll(fresh)
-    await drawAll(fresh)
-    // The new sentences have keywords of their own.
-    if (!sources.over) await hunt(true)
-  }
-  if (crowd().length) await adjust()
   tell(0.8)
 
-  /** Titles that tell nothing: the picture stands without one. */
-  const idle = new Set<string>()
-  /** The reel as it stands: a scene without a picture is a card, of another kind than its neighbours. */
-  const standing = (left = scenes.map((_, scene) => scene)): SceneVisuals[] => {
-    const [lines, shots] = [left.map((scene) => scenes[scene]), left.map((scene) => visuals[scene].map((shot) => (idle.has(scenes[scene].onScreen) ? { ...shot, untitled: true } : shot)))]
-    const cards: (ReelCard | null)[] = []
-    for (const [scene, line] of lines.entries()) cards.push(shots[scene].length ? null : cardFor(line, [cards[scene - 1], shots[scene + 1]?.length ? null : lines[scene + 1]?.card]))
-    return cards.map((card, scene) => ({ card, shots: shots[scene] }))
-  }
-  const fits = (reel: readonly SceneVisuals[]) => tolerable(reel.map(({ card }) => card))
-  /** Rather than no reel at all: without one or two middle scenes that found no picture, those with a number last. */
-  const shorten = async () => {
-    const bare = scenes.flatMap((_, scene) => (scene && scene < scenes.length - 1 && !visuals[scene].length && !numbers[scene] ? [scene] : []))
-      .sort((a, b) => Number(/\d/.test(scenes[a].voice)) - Number(/\d/.test(scenes[b].voice)) || b - a)
-    const pairs = bare.flatMap((one, at) => bare.slice(at + 1).map((other) => [one, other]))
-    for (const out of [...bare.map((one) => [one]), ...pairs]) {
-      if (!fits(standing(scenes.flatMap((_, scene) => (out.includes(scene) ? [] : [scene]))))) continue
-      const next = await revise?.(out, null)
-      if (next) return rearrange(next)
-    }
-  }
+  const standing = () => visuals.map((list) => [...list])
+  const bare = () => visuals.map((list) => !list.length)
   /**
    * Pictures that fitted their sentence in an earlier look. One point less later doesn't undo that: the model's marks wander
    * that much, and further for a film, of which it sees one frame. A flaw found later still takes either away.
@@ -589,14 +493,16 @@ export async function findReelVisuals(
     const last = round >= REVIEWS || sources.over
     const starts = spansMs.map((_, scene) => spansMs.slice(0, scene).reduce((sum, ms) => sum + ms, 0))
     const shots = scenes.flatMap((_, scene) => visuals[scene].map(({ assetId }) => ({ scene, assetId, by: looks.get(assetId)!.by, about: looks.get(assetId)!.about, film: looks.get(assetId)!.film })))
-    const doc = assemble(standing())
+    // The pictures alone: the big words over them would be judged with them.
+    const laid = assemble(standing())
+    const doc = { ...laid, captions: { ...laid.captions, on: false } }
     const clips = clipSpans(doc).map(({ startMs, endMs }, index) => ({ startMs, endMs, media: doc.clips[index].media }))
     const moments = shots.map(({ scene, assetId }) => {
       const clip = clips.find(({ media, startMs }) => media.kind !== 'color' && media.assetId === assetId && startMs >= starts[scene] - 500)!
       return Math.round(clip.startMs + 0.6 * (clip.endMs - clip.startMs))
     })
     const frames = shots.length ? await reelFrames(doc, new Map([...looks].map(([id, { path }]) => [id, path])), moments) : []
-    const reviews = (shots.length ? await reviewFrames(looking, story, scenes.map((scene, index) => (idle.has(scene.onScreen) || visuals[index].some(({ untitled }) => untitled) ? { ...scene, onScreen: '' } : scene)), shots, frames, sensitive) : [])
+    const reviews = (shots.length ? await reviewFrames(looking, story, scenes, shots, frames, sensitive) : [])
       .map((review, index) => review && (review.fit < FIT_MIN && (review.fit === FIT_MIN - 1 || shots[index].film) && passed.has(shots[index].assetId) ? { ...review, fit: FIT_MIN } : review))
     await context.check()
     const nobody = reviews.every((review) => !review)
@@ -610,7 +516,6 @@ export async function findReelVisuals(
       const { scene, assetId } = shots[index]
       const look = looks.get(assetId)!
       look.sees = review.sees
-      if (review.idle && scene && scenes[scene].onScreen && !tellsFact(scenes[scene].onScreen, `${story.title}. ${story.summary} ${story.article}`)) idle.add(scenes[scene].onScreen)
       const { aim } = review
       const shot = visuals[scene].find((visual) => visual.assetId === assetId)
       if (aim && shot) shot.close = await closerPoint(look.path, shot.focus, aim, sensitive)
@@ -630,27 +535,19 @@ export async function findReelVisuals(
     if (nobody || round === REVIEWS_MAX || judge.over || (last && !crowd().length)) break
     const before = new Set(visuals.flat().map(({ assetId }) => assetId))
     const left = [...gone].filter((scene) => !visuals[scene].length).sort((a, b) => a - b)
-    for (const scene of left) misses[scene]++
-    // Film that is still left goes before a drawing or a card.
+    // Film that is still left goes before a drawing.
     await fillAll(left)
-    // A sentence no picture suited twice is written again, if the reel needs one there, before more are drawn for it.
-    const hard = revised || !revise ? [] : left.filter((scene) => !visuals[scene].length && misses[scene] >= 2)
-    await drawAll(left.filter((scene) => !hard.includes(scene)), why)
-    if (hard.length && crowd().length) await adjust()
-    // Too many cards: those that could have been a picture are planned after all, and drawn until it is enough.
-    const soft = crowd().filter((scene) => !numbers[scene])
-    if (soft.length) await drawAll(soft, revised ? [] : why, true)
+    await drawAll(left, why)
+    // Too many bare scenes: those that could have been a picture are planned after all, and drawn until it is enough.
+    if (crowd().length) await drawAll(crowd(), why, true)
     // What the look took away may be waiting at a service that was too busy before.
     await hunt()
-    if (crowd().length) await adjust()
     await context.check()
     if (visuals.flat().every(({ assetId }) => before.has(assetId)) && !skipped) break
   }
   tell(1)
-  if (!fits(standing())) await shorten()
-  const reel = standing()
-  if (fits(reel)) return reel
-  // Without enough pictures it would be a reel of cards: better none, and the credits back. Never the story's fault when nobody answered.
-  const down = [(unanswered || search.isStuck(sought())) && 'pencarian', stalled.size && 'berkas gambar', mayDraw && painter.failing && 'gambar AI', (judge.failing || looking.patience.failing) && 'pemeriksaan'].filter(Boolean)
-  throw new VideoError(down.length ? 'pictures_busy' : 'no_pictures', `${reel.filter(({ card }) => card).length} kartu dari ${scenes.length} adegan${down.length ? `, tidak menjawab: ${down.join(', ')}` : ''}`)
+  if (tolerable(bare())) return standing()
+  // Without enough pictures it would be one long shot: better none, and the credits back. Never the story's fault when nobody answered.
+  const down = [search.isStuck(sought()) && 'pencarian', stalled.size && 'berkas gambar', mayDraw && painter.failing && 'gambar AI', (judge.failing || looking.patience.failing) && 'pemeriksaan'].filter(Boolean)
+  throw new VideoError(down.length ? 'pictures_busy' : 'no_pictures', `${empty().length} dari ${scenes.length} adegan tanpa gambar${down.length ? `, tidak menjawab: ${down.join(', ')}` : ''}`)
 }

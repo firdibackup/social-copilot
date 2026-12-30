@@ -1,22 +1,10 @@
-import type { ContentLanguage } from '../ai-language'
 import type { BoostStory } from '../boost-script'
-import type { ReelScene } from './options'
-import type { ReelCard } from './reel-cards'
 import { shownOf } from './spoken'
 
-/**
- * The card of a scene, read from the writer's answer and held against the news: every number and name on it has to be
- * in the story. What the writer can't get right is made here from the scene's own words, so a scene always has a card.
- */
+/** A script held against its story: which numbers and names it has no right to, and whose they are. */
 
-type Told = Pick<BoostStory, 'title' | 'summary' | 'article' | 'date' | 'source'>
-type Line = Pick<ReelScene, 'voice' | 'onScreen'>
-type Row = Extract<ReelCard, { kind: 'perbandingan' }>['rows'][number]
+export type Told = Pick<BoostStory, 'title' | 'summary' | 'article' | 'date' | 'source'>
 
-/** What fits in big letters. */
-const LIMIT = { value: 14, label: 24, note: 60, name: 36, title: 32, item: 40, text: 70 } as const
-
-const text = (value: unknown) => shownOf(typeof value === 'string' || typeof value === 'number' ? String(value) : '').replace(/["“”{}]/g, '').replace(/\s+/g, ' ').trim()
 const plain = (value: string) => value.toLowerCase().replaceAll('’', "'")
 const told = (story: Told) => [story.title, story.summary, story.article, story.date, story.source].join('\n')
 
@@ -171,141 +159,25 @@ export function namesOwner(source: string, owner: string | undefined, story: Tol
   return names.length ? names.some((word) => plain(line).includes(plain(word))) : SAYS.test(inner(line.trim()))
 }
 
-/** The owner the writer gave, if the news knows them and they aren't the outlet itself. */
-export const knownOwner = (owner: string, story: Told) => (owner && plain(owner) !== plain(story.source) && !strangeNames(owner, story, true).length ? owner : undefined)
+// ---------------------------------------------------------------- what the story does not have
 
-/** The card with the owner of its number written on it; null when there is no room. */
-export function ownedCard(card: ReelCard, owner: string, language: ContentLanguage): ReelCard | null {
-  const said = (line: string, max: number) => {
-    const whole = `${line.replace(/[.,;]+$/, '')}, ${language === 'en' ? 'says' : 'menurut'} ${owner}`
-    return whole.length <= max ? whole : null
-  }
-  if (card.kind === 'angka') { const label = said(card.label, 70); return label ? { ...card, label } : null }
-  if (card.kind === 'nama') { const note = said(card.note, 60); return note ? { ...card, note } : null }
-  if (card.kind === 'daftar') { const title = said(card.title, 45); return title ? { ...card, title } : null }
-  if (card.kind === 'kalimat') { const line = said(card.text, 90); return line ? { ...card, text: line } : null }
-  const label = said(card.rows[0].label, 42)
-  return label ? { ...card, rows: [{ ...card.rows[0], label }, ...card.rows.slice(1)] } : null
+/** Digits only, without the zeros behind them: "Rp1.500.000", "1,5" and "1,50" all start as "15". */
+const digitsOf = (text: string) => text.replace(/\D/g, '')
+const numbersIn = (text: string) => (text.match(/\d[\d.,:]*/g) ?? []).map(digitsOf).filter(Boolean)
+
+/** Numbers of two digits and up that the story doesn't have. A single digit is usually a count ("3 hal"). */
+export function unknownNumbers(text: string, story: Told): string[] {
+  const known = numbersIn([story.title, story.summary, story.article, story.date].join(' '))
+  const same = (wanted: string) => known.some((number) => number === wanted || number.replace(/0+$/, '') === wanted.replace(/0+$/, ''))
+  return [...new Set(numbersIn(text).filter((number) => number.length > 1 && !same(number)))]
 }
 
-const valueOf = (shown: string) => Math.max(...(amountsIn(shown)[0]?.values ?? [0]))
-const CLOCK = /(?<!\p{L})(?:wib|wita|wit|pukul|jam|am|pm|o'clock)(?!\p{L})|\d:\d\d/iu
-/** Two things that can be compared: a time against a count, or a share against a sum, says nothing. */
-const comparable = (from: string, to: string) => CLOCK.test(from) === CLOCK.test(to) && amountsIn(from)[0]?.percent === amountsIn(to)[0]?.percent
-/** Which way it went is a sum, not an opinion. */
-const directed = (row: Omit<Row, 'direction'>): Row => ({ ...row, direction: valueOf(row.to) < valueOf(row.from) ? 'turun' : 'naik' })
+const UNKNOWN = /\b(?:(?:belum|tidak|tak)\s+(?:\p{L}+\s+)?(?:(?:disebut|menyebut|dirinci|merinci)(?:kan)?|dijelaskan|menjelaskan|diumumkan|mengumumkan|diketahui|ada (?:keterangan|kabar|informasi|kepastian))|belum (?:jelas|pasti)|(?:hasn't|has not|haven't|have not|doesn't|does not|didn't|did not|yet to)\s+(?:\p{L}+\s+)?(?:say|said|name|named|mention\p{L}*|disclose\p{L}*|give|given|reveal\p{L}*|confirm\p{L}*|specif\p{L}*)|unclear|unknown|undisclosed|not (?:yet )?(?:been )?(?:known|disclosed|mentioned|specified|announced))(?!\p{L})/iu
+const ABOUT_NEWS = /(?<!\p{L})(?:berita|beritanya|artikel(?:nya)?|laporan(?:nya)?|sumber(?:nya)?|media(?:nya)?|kabar(?:nya)?|the (?:story|article|report|news|outlet))(?!\p{L})[^.!?]{0,40}$/iu
 
-/** The comparison a scene's own words make, or null. */
-export function changeCard({ voice, onScreen }: Line, language: ContentLanguage): ReelCard | null {
-  const changes = changesIn(voice).filter(({ from, to }) => from.length <= LIMIT.value && to.length <= LIMIT.value).slice(0, 2)
-  if (!changes.length) return null
-  const label = onScreen.replace(/\S*\d\S*/g, ' ').replace(/(?<!\p{L})(?:rp|ribu|juta|persen|jadi|dari|ke|to|from)(?!\p{L})/giu, ' ').replace(/\s+/g, ' ').trim()
-  const known = label.length >= 3 && label.length <= LIMIT.label ? label : language === 'en' ? 'The change' : 'Perubahannya'
-  return { kind: 'perbandingan', rows: changes.map((change, index) => directed({ label: index ? (language === 'en' ? 'And' : 'Lalu') : known, ...change })) }
-}
-
-// ---------------------------------------------------------------- the card in the answer
-
-const rowsOf = (value: unknown) => (Array.isArray(value) ? value : []) as (Record<string, unknown> | null)[]
-
-/** The card as the writer gave it; null when it is none of the five, or a part is missing or too long. */
-export function parseCard(value: unknown): ReelCard | null {
-  if (!value || typeof value !== 'object') return null
-  const row = value as Record<string, unknown>
-  const fits = (part: string, max: number) => part.length > 0 && part.length <= max
-  if (row.jenis === 'angka') {
-    const [amount, label] = [text(row.nilai), text(row.keterangan)]
-    return /\d/.test(amount) && fits(amount, LIMIT.value) && fits(label, LIMIT.note) ? { kind: 'angka', value: amount, label } : null
-  }
-  if (row.jenis === 'perbandingan') {
-    const rows = rowsOf(row.baris).slice(0, 2).map((one) => ({ label: text(one?.label), from: text(one?.dari), to: text(one?.jadi) }))
-    const good = rows.length > 0 && rows.every(({ label, from, to }) => fits(label, LIMIT.label) && fits(from, LIMIT.value) && fits(to, LIMIT.value) && /\d/.test(from) && /\d/.test(to) && from !== to && comparable(from, to))
-    return good ? { kind: 'perbandingan', rows: rows.map(directed) } : null
-  }
-  if (row.jenis === 'nama') {
-    const [name, note] = [text(row.nama), text(row.keterangan)]
-    return fits(name, LIMIT.name) && fits(note, LIMIT.note) ? { kind: 'nama', name, note } : null
-  }
-  if (row.jenis === 'daftar') {
-    const [title, items] = [text(row.judul), (Array.isArray(row.butir) ? row.butir : []).map(text).filter(Boolean).slice(0, 4)]
-    return fits(title, LIMIT.title) && items.length > 1 && items.every((item) => fits(item, LIMIT.item)) ? { kind: 'daftar', title, items } : null
-  }
-  if (row.jenis === 'kalimat') {
-    const [line, accent] = [text(row.teks), text(row.sorot)]
-    return fits(line, LIMIT.text) ? { kind: 'kalimat', text: line, accent: accent && plain(line).includes(plain(accent)) ? accent : accentOf(line) } : null
-  }
-  return null
-}
-
-export const partsOf = (card: ReelCard): string[] => card.kind === 'angka' ? [card.value, card.label]
-  : card.kind === 'perbandingan' ? card.rows.flatMap(({ label, from, to }) => [label, from, to])
-    : card.kind === 'nama' ? [card.name, card.note]
-      : card.kind === 'daftar' ? [card.title, ...card.items] : [card.text]
-
-const BEFORE_AFTER = /(?<!\p{L})(?:aslinya|asli|normalnya|normal|semula|sebelumnya|awalnya|tadinya|menjadi|jadi|dulu|kini|sekarang|diskon|potongan|original(?:ly)?|usual(?:ly)?|before|previously|was|now|discount(?:ed)?)(?!\p{L})/iu
-
-/** Two prices side by side, "Rp35 ribu, bentuk bintang Rp70 ribu", are no change: an arrow between them would claim one. */
-export function noChangeOnCard(card: ReelCard, story: Told): boolean {
-  if (card.kind !== 'perbandingan') return false
-  const lines = sentencesOf(told(story)).filter((line) => CHANGE.test(line) || BEFORE_AFTER.test(line)).flatMap(amountsIn)
-  return card.rows.some(({ from, to }) => ![from, to].some((shown) => lines.some((one) => same(one, amountsIn(shown)[0]))))
-}
-
-/** Numbers the news only gives roughly, "lebih dari 100", that the card gives as exact. */
-export function exactOnCard(card: ReelCard, story: Told): string[] {
-  const news = amountsIn(told(story))
-  const shown = partsOf(card).flatMap(amountsIn)
-  return [...new Set(shown.flatMap((amount) => {
-    const known = news.filter((one) => same(one, amount))
-    const rough = known.length > 0 && known.every((one) => one.rough) && !shown.some((one) => one.rough && same(one, amount))
-    return rough ? [`${known[0].rough} ${amount.shown}`] : []
-  }))]
-}
-
-/** Every number and name on the card that the news doesn't have. */
-export function strangeOnCard(card: ReelCard, story: Told): string[] {
-  const parts = partsOf(card)
-  // "3 langkah" over three steps counts what is on the card itself.
-  const counted = card.kind === 'daftar' ? String(card.items.length) : ''
-  return [...new Set([
-    ...parts.flatMap((part) => strangeAmounts(part, story)).filter((amount) => amount !== counted),
-    ...parts.flatMap((part) => strangeNames(part, story)),
-    ...(card.kind === 'nama' ? strangeNames(card.name, story, true) : []),
-  ])]
-}
-
-/** The big numbers on a card that its own scene doesn't say: "naik Rp2.000" over a card of Rp40.000 contradicts itself. */
-export function unsaidOnCard(card: ReelCard, { voice, onScreen }: Line): string[] {
-  const big = card.kind === 'angka' ? [card.value] : card.kind === 'perbandingan' ? card.rows.flatMap(({ from, to }) => [from, to]) : []
-  return big.flatMap((value) => strangeAmounts(value, { title: voice, summary: onScreen, article: '', date: '', source: '' }))
-}
-
-// ---------------------------------------------------------------- a card from the scene's own words
-
-/** The number in a line, else its last word: what the eye should land on. */
-const accentOf = (line: string) => line.match(new RegExp(VALUE, 'iu'))?.[0].replace(/[.,]+$/, '') ?? line.replace(/[.!?]+$/, '').split(' ').at(-1) ?? ''
-/** The first part of what is said that makes sense by itself. */
-function clause(voice: string, max: number): string {
-  const [sentence = ''] = sentencesOf(voice)
-  const whole = sentence.replace(/[.!]+$/, '')
-  if (whole.length <= max) return whole
-  // Never the number without whose claim it is.
-  const parts = SAYS.test(inner(whole)) ? [] : whole.split(/[,;:]\s+/)
-  return parts.filter((part) => part.length <= max && part.split(' ').length > 2).sort((a, b) => b.length - a.length)[0] ?? `${whole.slice(0, max - 1).replace(/\s+\S*$/, '')}…`
-}
-const upper = (line: string) => line.charAt(0).toUpperCase() + line.slice(1)
-
-/** A card of another kind than `avoid`, from words already checked against the news. */
-export function plainCard({ voice, onScreen }: Line, avoid?: ReelCard['kind']): ReelCard {
-  const line = upper(onScreen || clause(voice, LIMIT.text))
-  if (avoid !== 'kalimat') return { kind: 'kalimat', text: line, accent: accentOf(line) }
-  return { kind: 'nama', name: line.length <= LIMIT.name ? line : clause(voice, LIMIT.name), note: upper(clause(voice, LIMIT.note)) }
-}
-
-/** The scene's card, never of the kind next to it. */
-export const cardFor = (scene: Line & Pick<ReelScene, 'card'>, neighbours: readonly (ReelCard | null | undefined)[]): ReelCard => {
-  const near = neighbours.flatMap((card) => card?.kind ?? [])
-  if (scene.card && !near.includes(scene.card.kind)) return scene.card
-  const other = plainCard(scene, near.includes('kalimat') ? 'kalimat' : undefined)
-  return near.includes(other.kind) && scene.card ? scene.card : other
+/** Sentences on what the news leaves out. Only the news itself may say that something isn't known yet. */
+export const isSilence = (sentence: string, story: Told) => {
+  const line = shownOf(sentence).replaceAll('’', "'")
+  const found = line.match(UNKNOWN)
+  return Boolean(found) && (ABOUT_NEWS.test(line.slice(0, found!.index)) || !UNKNOWN.test(`${story.summary} ${story.article}`.replaceAll('’', "'")))
 }

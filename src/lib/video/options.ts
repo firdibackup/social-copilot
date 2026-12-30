@@ -1,6 +1,5 @@
 import type { PostStatus } from '../post-status'
 import type { Motion, Transition, VideoDoc } from './doc'
-import type { ReelCard } from './reel-cards'
 
 /** What the browser and the server share about projects, files and jobs. No server code here. */
 
@@ -152,8 +151,8 @@ export interface VideoProjectDetail {
   media: VideoMedia[]
 }
 
-/** What the script asks a scene to show: the story's own photo, free footage, an AI picture, or a card with its words. */
-export const REEL_PICTURES = ['foto_artikel', 'commons_foto', 'commons_video', 'stok', 'gambar_ai', 'kartu_teks'] as const
+/** What the script asks a scene to show: the story's own photo, free footage, or an AI picture. */
+export const REEL_PICTURES = ['foto_artikel', 'commons_foto', 'commons_video', 'stok', 'gambar_ai'] as const
 export type ReelPicture = (typeof REEL_PICTURES)[number]
 
 /** One scene of a reel's script: what is said, what is shown on screen, and what to look for. */
@@ -163,15 +162,12 @@ export interface ReelScene {
   voice: string
   /** The same line with its {shown|spoken} markers, see spoken.ts. */
   say: string
-  onScreen: string
   queries: string[]
   scene: string
   /** The branded product this scene names. Only a picture of exactly that one may stand here. */
   product?: string
-  /** Who says the number in this scene, when the story only quotes it. */
-  owner?: string
-  /** What the scene shows when no picture fits. */
-  card?: ReelCard
+  /** What the big text makes of its words: how many from the start are the hook or a chapter mark, and the ones that stand out. */
+  mark?: { hook?: number; chapter?: number; keys?: string[] }
   picture: ReelPicture
   motion: Motion
   transition: Transition

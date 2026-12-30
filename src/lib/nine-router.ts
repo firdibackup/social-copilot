@@ -18,7 +18,7 @@ const MAX_TOKENS = 16_000
 export type ContentPart = { type: 'text'; text: string } | { type: 'image_url'; image_url: { url: string } }
 
 export interface ChatMessage {
-  role: 'system' | 'user'
+  role: 'system' | 'user' | 'assistant'
   content: string | ContentPart[]
 }
 

@@ -22,7 +22,7 @@ export interface BoostStory {
   /** The article's own words ('' when only the RSS summary is known). Read for this job only, never stored. */
   article: string
   /** A film that is popular on TikTok instead of an outlet's news (`video/tiktok-source.ts`): who made it, and the brand's own angle on it. */
-  tiktok?: { maker: string; pillar: string; angle: string }
+  tiktok?: { maker: string; pillar: string; angle: string; /** What an encyclopedia tells of its subject. */ background?: { title: string; text: string } }
 }
 
 /** `sensitive`: grief, disaster, crime, SARA or politics: a flat hook, and a fact in place of the opinion slide. */

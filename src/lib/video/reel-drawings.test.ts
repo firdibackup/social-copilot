@@ -57,7 +57,7 @@ describe('the drawings of a reel', () => {
     expect([...plans.keys()]).toEqual([2, 4, 5, 6])
     expect(issues).toEqual([
       'Adegan 1: rupiah, banknotes tidak boleh digambar. Pilih benda lain.', 'Adegan 2: garuda, coat of arms tidak boleh digambar. Pilih benda lain.',
-'Adegan 4: BYD Seal barang bermerek, tidak boleh digambar. Gambar barang jenis itu tanpa merek kalau kalimatnya bicara umum, atau isi "kartu": true.',
+'Adegan 4: BYD Seal barang bermerek, tidak boleh digambar. Gambar barang jenis itu tanpa merek kalau kalimatnya bicara umum, atau isi "lewati": true.',
     ])
   })
 
@@ -78,16 +78,16 @@ describe('the drawings of a reel', () => {
     expect(read('A man seen from behind with a blank screen.')).toEqual([])
   })
 
-  it('draws nothing that comes out as an empty box, and takes a card for it as long as there is room', () => {
+  it('draws nothing that comes out as an empty box, and skips a scene only until enough have a picture', () => {
     const rows = [
       { no: 1, subject: 'hand holding a smartphone', kind: 'smartphone', picture: 'A phone on a table.' },
       { no: 2, subject: 'shop counter', kind: 'counter', picture: 'A counter with a blank white sign.' },
-      { no: 3, kartu: true }, { no: 4, subject: 'clay jar', kind: 'jar', picture: 'A jar on a step.' },
+      { no: 3, lewati: true }, { no: 4, subject: 'clay jar', kind: 'jar', picture: 'A jar on a step.' },
     ]
     const read = (full: boolean) => readDrawings(answer(...rows), [0, 1, 2, 3], new Map(), '', full)
-    expect([[...read(false).plans.keys()], read(false).cards, read(false).issues.map((issue) => issue.slice(0, 20))]).toEqual([[3], [2], ['Adegan 1: "smartphon', 'Adegan 2: "blank whi']])
-    expect(read(true).cards).toEqual([])
-    expect(read(true).issues[2]).toContain('jatah kartu di video ini sudah habis')
+    expect([[...read(false).plans.keys()], read(false).without, read(false).issues.map((issue) => issue.slice(0, 20))]).toEqual([[3], [2], ['Adegan 1: "smartphon', 'Adegan 2: "blank whi']])
+    expect(read(true).without).toEqual([])
+    expect(read(true).issues[2]).toContain('harus digambar')
   })
 
   it('gives no two drawings the same distance and angle, and neighbours another distance', () => {

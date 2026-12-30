@@ -17,7 +17,7 @@ const VIDEO_SLIVER_MS = 500
 const FILM_MS = 6000
 
 /** Two pictures at once each keep their own credit readable: the second goes on the next free line. */
-const CREDIT_LINES = [CREDIT_Y, CREDIT_Y - 0.035, CREDIT_Y - 0.07, CREDIT_Y + 0.035, CREDIT_Y + 0.07]
+const CREDIT_LINES = [0, 1, 2, 3, 4].map((line) => CREDIT_Y - line * 0.022)
 
 function withCredit(doc: VideoDoc, texts: TextItem[], credit: string, startMs: number, durationMs: number): TextItem[] {
   if (!credit) return texts
