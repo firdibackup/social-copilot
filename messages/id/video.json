@@ -1212,7 +1212,10 @@
       "beatsHint": "Penanda jadi tempat menempel saat klip digeser. Memaskan potongan mengubah panjang klip sedikit.",
       "noBeats": "Ketukannya tidak terdengar jelas di musik ini.",
       "beatsMarked": "{count} ketukan ditandai.",
-      "beatsAligned": "Potongan klip sudah mengikuti ketukan."
+      "beatsAligned": "Potongan klip sudah mengikuti ketukan.",
+      "color": "Warna otomatis",
+      "colorBusy": "Membaca warna…",
+      "colorDone": "Cahaya dan warna dirapikan."
     },
     "textGroups": {
       "label": "Kelompok gaya teks",

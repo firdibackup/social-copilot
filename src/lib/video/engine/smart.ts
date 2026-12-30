@@ -2,8 +2,9 @@
  * The cuts the editor finds by itself: pauses, beats, joins inside a film, and speed curves.
  * Pauses, beats, joins and the shapes of the curves follow CanCut v0.5.2 (MIT, see fx/LICENSE-CANCUT.txt).
  */
-import type { VideoDoc } from '../doc'
+import type { Adjust, VideoDoc } from '../doc'
 import { clipSpans } from '../timeline'
+import { clamp } from './anim'
 import { splitAt } from './arrange'
 import type { Range } from './cut'
 import { tidyRanges } from './cut'
@@ -282,4 +283,29 @@ export function speedCurve(doc: VideoDoc, clipId: string, name: SpeedCurve, newI
     ids: cut.ids,
     doc: { ...cut.doc, clips: cut.doc.clips.map((one) => { const piece = pieces.get(one.id); return piece && one.media.kind === 'video' ? { ...one, group, media: { ...one.media, ...piece } } : one }) },
   }
+}
+
+/** Light and white balance for a picture, from its pixels (`data` as a canvas gives them). After CanCut's `auto_color` (MIT). */
+export function autoColor(data: ArrayLike<number>): Adjust {
+  const parts: number[][] = [[], [], [], []]
+  for (let i = 0; i + 3 < data.length; i += 4) {
+    if (data[i + 3] < 200) continue
+    const [r, g, b] = [data[i] / 255, data[i + 1] / 255, data[i + 2] / 255]
+    parts[0].push(r); parts[1].push(g); parts[2].push(b); parts[3].push(0.2126 * r + 0.7152 * g + 0.0722 * b)
+  }
+  if (!parts[0].length) return {}
+  for (const part of parts) part.sort((a, b) => a - b)
+  const at = (i: number, share: number) => parts[i][Math.round((parts[i].length - 1) * share)]
+  const [low, mid, high] = [at(3, 0.02), at(3, 0.5), at(3, 0.98)]
+  // White first, then the middle; never by much.
+  const stops = clamp(Math.min(Math.log2(0.94 / Math.max(high, 0.05)), Math.max(Math.log2(0.46 / Math.max(mid, 0.03)), 0) + 0.25), -0.6, 1.4)
+  const gain = 2 ** stops
+  const mean = (i: number) => [1, 2, 3, 4, 5, 6, 7, 8, 9].reduce((sum, k) => sum + at(i, k / 10), 0) / 9
+  const [r, g, b] = [mean(0), mean(1), mean(2)]
+  const found = {
+    exposure: stops / 1.5, contrast: clamp((0.9 / Math.max((high - low) * gain, 0.05) - 1) * 0.6, -0.1, 0.45), saturation: 0.08,
+    temperature: clamp(((b - r) / Math.max(r + b, 0.05)) * 2, -0.45, 0.45), tint: clamp(((g - (r + b) / 2) / Math.max(g, 0.05)) * 1.6, -0.35, 0.35),
+    shadows: clamp((0.28 - mid * gain) * 0.8, 0, 0.3),
+  }
+  return Object.fromEntries(Object.entries(found).map(([name, value]) => [name, Math.round(value * 100) / 100]).filter(([, value]) => value))
 }

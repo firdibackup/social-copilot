@@ -20,7 +20,7 @@ import { Dial, Section } from './inspector-parts'
 import { sourceLength } from './source-length'
 
 /** Runs one thing at a time; what goes wrong is said, and nothing is changed. */
-function useWork() {
+export function useWork() {
   const { say } = useEditor()
   const t = useTranslations('video.kanvas.smart')
   const [busy, setBusy] = useState<string | null>(null)
@@ -32,7 +32,7 @@ function useWork() {
   return { busy, run }
 }
 
-function Tool({ icon: Icon, label, busy, disabled, onClick }: { icon: LucideIcon; label: string; busy?: boolean; disabled?: boolean; onClick: () => void }) {
+export function Tool({ icon: Icon, label, busy, disabled, onClick }: { icon: LucideIcon; label: string; busy?: boolean; disabled?: boolean; onClick: () => void }) {
   return (
     <button type="button" aria-busy={busy} disabled={disabled || busy} onClick={onClick} className={cx(SECONDARY, 'h-9 w-full')}>
       {busy ? <Loader2 size={16} aria-hidden="true" className="motion-safe:animate-spin" /> : <Icon size={16} aria-hidden="true" />}{label}

@@ -1,10 +1,14 @@
 'use client'
 
-import { ArrowDown, ArrowUp, Trash2, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, Trash2, Wand2, X } from 'lucide-react'
 import { useTranslations } from 'next-intl'
+import { plainUrl } from '@/lib/video/client'
+import { pixelsOf } from '@/lib/video/cover-browser'
 import { ADJUSTS, MASK_SHAPES, type ChromaKey, type Clip, type Effects, type FxUse, type Lamp, type Mask, type Overlay, type VideoDoc } from '@/lib/video/doc'
+import { autoColor } from '@/lib/video/engine/smart'
 import { cx, FOCUS, percent, SECONDARY, Select, Switch } from './controls'
 import { useEditor } from './editor-context'
+import { Tool, useWork } from './inspector-smart'
 import { Dial, endGesture, gestureTag, Ink, Section } from './inspector-parts'
 
 /** What effects can be on. */
@@ -65,6 +69,22 @@ export function FxList({ item }: { item: Layered }) {
   )
 }
 
+/** Light and colour set right by the picture itself. */
+function AutoColor({ item }: { item: Layered }) {
+  const { files, edit, say, locked } = useEditor()
+  const t = useTranslations('video.kanvas.smart')
+  const { busy, run } = useWork()
+  const { media } = item
+  const url = media.kind === 'color' ? undefined : files[media.assetId]?.url
+  if (media.kind === 'color') return null
+  const fix = () => run('color', async () => {
+    const found = autoColor(await pixelsOf(plainUrl(url!), media.kind === 'video' ? media.trimStartMs + (item.durationMs * media.speed) / 2 : undefined))
+    edit((now) => withEffects(now, item.id, (old) => ({ adjust: { ...old.adjust, ...found } })))
+    say(t('colorDone'))
+  })
+  return <Tool icon={Wand2} label={t(busy ? 'colorBusy' : 'color')} busy={!!busy} disabled={locked || !url} onClick={() => void fix()} />
+}
+
 /** Effects, fine colour, mask, green screen and lamp of a clip or a layer. */
 export function EffectFields({ item, picture }: { item: Layered; picture: boolean }) {
   const { openPanel } = useEditor()
@@ -85,6 +105,7 @@ export function EffectFields({ item, picture }: { item: Layered; picture: boolea
       </Section>
       {picture && (
         <Section title={t('adjust')} open={Object.values(adjust).some(Boolean)}>
+          <AutoColor item={item} />
           {ADJUSTS.map((name) => (
             <Dial key={name} label={t(`adjusts.${name}`)} min={ONE_WAY.includes(name) ? 0 : -1} max={1} step={0.01} value={adjust[name] ?? 0} show={String(Math.round((adjust[name] ?? 0) * 100))} reset={0} tag={`adjust:${name}`}
               onChange={(next, tag) => change((old) => ({ adjust: { ...old.adjust, [name]: next || undefined } }), tag)} />

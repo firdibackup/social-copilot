@@ -73,3 +73,14 @@ export async function photoOfFilm(film: HTMLVideoElement, atMs: number): Promise
   canvas.getContext('2d')?.drawImage(film, 0, 0)
   return jpegOf(canvas)
 }
+
+/** A picture's pixels, small: enough to tell its light and colours. `atMs` for a film. */
+export async function pixelsOf(url: string, atMs?: number): Promise<Uint8ClampedArray> {
+  const blob = atMs === undefined ? await fetch(url).then((answer) => answer.blob()) : await openFilm(url).then((film) => photoOfFilm(film, atMs))
+  const image = await createImageBitmap(blob)
+  const canvas = Object.assign(document.createElement('canvas'), { width: 96, height: 96 })
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })!
+  ctx.drawImage(image, 0, 0, 96, 96)
+  image.close()
+  return ctx.getImageData(0, 0, 96, 96).data
+}

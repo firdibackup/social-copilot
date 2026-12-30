@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { emptyDoc, newClip } from '../defaults'
 import type { AudioItem, Clip, VideoDoc } from '../doc'
 import { clipSpans } from '../timeline'
-import { beatsOf, difference, joinsOnBeats, jumps, pauses, speedCurve, SPEED_CURVES, splitMany, type Sound, type SpeedCurve } from './smart'
+import { autoColor, beatsOf, difference, joinsOnBeats, jumps, pauses, speedCurve, SPEED_CURVES, splitMany, type Sound, type SpeedCurve } from './smart'
 
 const RATE = 24_000
 const ids = () => { let next = 0; return () => `n${next++}` }
@@ -77,4 +77,15 @@ describe('speed curves', () => {
     expect(speedCurve({ ...emptyDoc(), clips: [film('a', 300)] }, 'a', 'hero', ids())).toBeNull()
     expect(speedCurve({ ...emptyDoc(), clips: [newClip({ kind: 'color', color: '#000000' })] }, 'x', 'hero', ids())).toBeNull()
   })
+})
+
+it('brightens a dark, yellow picture and leaves a balanced one nearly alone', () => {
+  const pixels = (tone: (share: number) => [number, number, number]) => Array.from({ length: 400 }, (_, i) => [...tone(i / 399).map((v) => Math.round(v * 255)), 255]).flat()
+  const dark = autoColor(pixels((x) => [x * 0.5, x * 0.42, x * 0.25]))
+  expect(dark.exposure).toBeGreaterThan(0.3)
+  expect(dark.temperature).toBeLessThan(-0.2)
+  const even = autoColor(pixels((x) => [x, x, x]))
+  expect(Math.abs(even.exposure ?? 0)).toBeLessThan(0.1)
+  expect(even.temperature ?? 0).toBe(0)
+  expect(autoColor([])).toEqual({})
 })

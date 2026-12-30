@@ -1212,7 +1212,10 @@
       "beatsHint": "Clips snap to the markers when you drag them. Fitting the cuts changes the length of clips a little.",
       "noBeats": "The beat of this music is not clear enough.",
       "beatsMarked": "{count, plural, one {# beat} other {# beats}} marked.",
-      "beatsAligned": "The cuts now follow the beat."
+      "beatsAligned": "The cuts now follow the beat.",
+      "color": "Auto colour",
+      "colorBusy": "Reading the colours…",
+      "colorDone": "Light and colour set right."
     },
     "textGroups": {
       "label": "Text style groups",
