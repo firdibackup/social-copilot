@@ -175,7 +175,8 @@ const SPOILED = /kosong|buram|gelap|tempel|coret|sensor|stiker|kusam/i
 
 /**
  * The pictures that have to go, with the reason: they don't show their sentence, are flawed, repeat another one, or are
- * drawings nobody checked. Of two that look alike only one goes: a drawing before a photo, else the one that fits less.
+ * drawings nobody checked. Of two that look alike only one goes: a drawing before a photo, a photo before a film, else the
+ * one that fits less.
  * Two films of one event may look alike, as shots of one concert do; the same film twice never gets this far.
  */
 export function reviewFaults(reviews: readonly (Review | null)[], shots: readonly (ReviewShot & { assetId: string })[]): Map<number, string> {
@@ -190,7 +191,7 @@ export function reviewFaults(reviews: readonly (Review | null)[], shots: readonl
     else if (review.against && !(news && scene === 0)) faults.set(index, `berlawanan dengan kalimatnya: ${review.against}`)
     else if (review.fit < (news && scene === 0 ? OPENING_MIN : FIT_MIN)) faults.set(index, `cocok ${review.fit}: ${review.sees}`)
   }
-  const rank = (index: number) => ({ news: 200, found: 100, ai: 0 })[shots[index].by] + (reviews[index]?.fit ?? 0)
+  const rank = (index: number) => ({ news: 200, found: shots[index].film ? 150 : 100, ai: 0 })[shots[index].by] + (reviews[index]?.fit ?? 0)
   for (const [index, review] of reviews.entries()) {
     for (const other of review?.same ?? []) {
       if (shots[index].assetId === shots[other].assetId || (shots[index].film && shots[other].film) || faults.has(index) || faults.has(other)) continue

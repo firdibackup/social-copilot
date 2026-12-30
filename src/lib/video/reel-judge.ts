@@ -11,7 +11,7 @@ import type { ReelScene } from './options'
 import type { Patience } from './patience'
 import { forgedIn, framing, lastJson, parseReelReview, readDrawings, saidOf, type Drawings, type Review } from './reel-drawings'
 import { readNamed, standsFor, type Named } from './reel-named'
-import { buildFilmSiftMessages, buildFilmTopicMessages, buildReelDrawMessages, buildReelPickMessages, buildReelReviewMessages, FIT_MIN, type PickCandidate, type ReviewShot } from './reel-prompt'
+import { FILM_TOPICS, buildFilmSiftMessages, buildFilmTopicMessages, buildReelDrawMessages, buildReelPickMessages, buildReelReviewMessages, FIT_MIN, type PickCandidate, type ReviewShot } from './reel-prompt'
 import type { ReelScript } from './reel-script'
 
 /** The three questions a reel asks the text model about its pictures: which fit, what to draw, and is it right now. */
@@ -30,6 +30,8 @@ const PLAN_TRIES = 3
 export const SHEET = { cells: 12, width: 264, height: 440 }
 /** Covers of films, smaller: here only what lies over the picture counts, and whose face fills it. */
 const COVERS = { cells: 16, width: 200, height: 356 }
+/** In one question; more are asked in two halves at once. */
+const COVERS_MAX = 6 * COVERS.cells
 /** Finished frames, bigger: whether a screen is blank or a word is lost only shows from close by. */
 const FRAMES = { cells: 8, width: 300, height: 533 }
 
@@ -59,9 +61,10 @@ export interface ReelPicks {
 
 /**
  * `blames`: whether being recognised in this picture is enough to keep it out, whatever score it got. `tells`: what the
- * source says about it.
+ * source says about it. `trusts`: whether the judge's word is enough that it shows the kind of thing the sentence names;
+ * a caption on TikTok rarely names the dish on the table.
  */
-export function parseReelPicks(content: string, scenes: number, count: number, blames: (index: number) => boolean = () => false, tells: (index: number) => string = () => ''): ReelPicks {
+export function parseReelPicks(content: string, scenes: number, count: number, blames: (index: number) => boolean = () => false, tells: (index: number) => string = () => '', trusts: (index: number) => boolean = () => false): ReelPicks {
   const answer = lastJson(content)
   if (!answer) throw new AiOutputError(snippetOf(content))
   const rows = (value: unknown) => (Array.isArray(value) ? value : []).flatMap((item): (Record<string, unknown> & { index: number })[] => {
@@ -94,7 +97,7 @@ export function parseReelPicks(content: string, scenes: number, count: number, b
       .flatMap((row) => {
         const evidence = `${tells(row.index)} ${legible.get(row.index) ?? ''}`
         const stands = standsFor(named, evidence)
-        return stands === 'no' ? [] : [{ index: row.index, fit: Number(row.cocok), general: row.umum === true || stands === 'general', shows: names(row.benda).map((name) => things.indexOf(name)).filter((thing) => thing >= 0) }]
+        return stands === 'no' && !trusts(row.index) ? [] : [{ index: row.index, fit: Number(row.cocok), general: row.umum === true || stands !== 'exact', shows: names(row.benda).map((name) => things.indexOf(name)).filter((thing) => thing >= 0) }]
       })),
   }
 }
@@ -144,13 +147,18 @@ export async function filmTopics(asking: Asking, story: BoostStory, scenes: read
       const content = await writerCompletion(buildFilmTopicMessages(story, scenes), signal, undefined, 'low')
       const rows: unknown = lastJson(content)?.adegan
       if (!Array.isArray(rows)) throw new AiOutputError(snippetOf(content))
-      return scenes.map((_, at) => (Array.isArray(rows[at]) ? rows[at] : []).flatMap((topic: unknown) => (typeof topic === 'string' && /[a-z]{2}/i.test(topic) ? [topic.trim().slice(0, 40)] : [])).slice(0, 3))
+      return scenes.map((_, at) => (Array.isArray(rows[at]) ? rows[at] : []).flatMap((topic: unknown) => (typeof topic === 'string' && /[a-z]{2}/i.test(topic) ? [topic.trim().slice(0, 40)] : [])).slice(0, FILM_TOPICS))
     },
     { model: writerModel(), logOutput: (topics) => ({ topics }) })) ?? []
 }
 
 /** Which of these covers are free of big words, stickers and strangers' faces, in the same order; null when nobody could look at them. */
 export async function cleanFilms(asking: Asking, covers: readonly Buffer[]): Promise<number[] | null> {
+  if (covers.length > COVERS_MAX) {
+    const half = Math.ceil(covers.length / 2)
+    const [first, second] = await Promise.all([cleanFilms(asking, covers.slice(0, half)), cleanFilms(asking, covers.slice(half))])
+    return first || second ? [...first ?? [], ...(second ?? []).map((index) => index + half)] : null
+  }
   const { job: { scope, job }, signal } = asking
   const sheets = await sheetsOf(covers, COVERS)
   return insist(asking, 'penyaringan klip TikTok', () => runLogged(scope.userId, 'content_slide', { purpose: 'reel_film_sift', projectId: job.project_id },
@@ -170,7 +178,7 @@ export async function judgePictures(asking: Asking, story: BoostStory, { scenes,
   const sheets = await sheetsOf(shown.map((item) => item.thumb))
   const tells = (index: number) => [shown[index].title, shown[index].about].filter(Boolean).join(' ')
   return insist(asking, 'pemilihan gambar', () => runLogged(scope.userId, 'content_slide', { purpose: 'reel_visual', projectId: job.project_id },
-    async () => parseReelPicks(await writerCompletion(buildReelPickMessages(story, scenes, shown, sheets, { sensitive, crime, film }), signal, undefined, 'low'), scenes.length, shown.length, (index) => crime && !shown[index].news, tells),
+    async () => parseReelPicks(await writerCompletion(buildReelPickMessages(story, scenes, shown, sheets, { sensitive, crime, film }), signal, undefined, 'low'), scenes.length, shown.length, (index) => crime && !shown[index].news, tells, (index) => !!film && shown[index].kind === 'video'),
     { model: writerModel(), logOutput: ({ scenes: fits, seen, named }) => ({ seen, named, scenes: fits.map((list) => list.map(({ index, fit, general }) => `${index + 1}${general ? 'u' : ''}=${fit}`).join(' ')) }) }))
 }
 

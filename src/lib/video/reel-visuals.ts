@@ -39,6 +39,10 @@ const ASK_MS = 9.5 * 60_000
 const LOOK_MS = 2.5 * 60_000
 /** How long one round of searching may take before the reel goes on with what it has. */
 const SEARCH_MS = 2 * 60_000
+/** TikTok's own time, from when it is known what to ask: about fourteen pages, two at a time. */
+const FILM_SEARCH_MS = 100_000
+/** The reviewer gives 4 at most to what is another kind or the opposite, 5 and 6 to what is only close. */
+const NEARLY_MIN = 5
 /** Between two rounds of asking services that were busy. */
 const REST_MS = 15_000
 /** How often a busy service is asked for one thing before the reel tries something else first. */
@@ -158,7 +162,7 @@ export async function findReelVisuals(
   const candidate = ({ hit, thumb, focus }: Found): Candidate => ({ title: hit.title, about: hit.about, kind: hit.kind, news: false, source: /^tiktok:[^:]+:/.test(hit.key), hit, thumb, focus })
   const shown: Candidate[] = [
     ...photos.map((photo): Candidate => ({ title: photo.main ? story.title : photo.caption || 'foto di dalam artikel', about: photo.caption, kind: 'image', news: true, hit: null, thumb: photo.bytes, photo })),
-    ...(await search.candidates(scenes, (tiktok ? FILM_SHEET_MAX : SHEET_MAX) - photos.length, start + SEARCH_MS, (fraction) => tell(0.3 * fraction))).map(candidate),
+    ...(await search.candidates(scenes, (tiktok ? FILM_SHEET_MAX : SHEET_MAX) - photos.length, Math.max(start + SEARCH_MS, tiktok ? Date.now() + FILM_SEARCH_MS : 0), (fraction) => tell(0.3 * fraction))).map(candidate),
   ]
   tell(0.35)
   const told = (lines: ReelScene[]): Told => ({ ...script, scenes: lines, film: !!tiktok })
@@ -246,12 +250,15 @@ export async function findReelVisuals(
   const opener: ReelPick = { index: 0, fit: 0, general: false, shows: [] }
   /** What may come back: the main photo of a sad story, and the news photos of a story about one product, which often has no other. */
   const comesBack = (index: number) => (sensitive ? index === news() : !!script.product && !!shown[index].photo)
-  /** One picture, one scene. What comes back does so once and not right away. */
+  /** Per film, the scenes the last look turned it down for; a flawed one for every scene. */
+  const unfit = new Map<string, Set<number>>()
+  /** One picture, one scene. What comes back does so once and not right away. A film that didn't fit its scene may still fit another. */
   const unused = async (scene: number, index: number) => {
     if (!files.has(index)) return true
-    if (!comesBack(index)) return false
     const id = (await files.get(index))?.assetId
     const at = visuals.flatMap((list, other) => (list.some(({ assetId }) => assetId === id) ? [other] : []))
+    if (id && isTikTok(index) && !at.length) return !unfit.get(id)?.has(scene)
+    if (!comesBack(index)) return false
     return at.length < 2 && at.every((other) => Math.abs(other - scene) > 1)
   }
   const lookAt = (id: string) => {
@@ -334,8 +341,8 @@ export async function findReelVisuals(
   const spareFilm = (scene: number) => {
     if (scenes[scene].product || picks.things[scene]) return []
     const crowd = [...new Map(picks.scenes.flat().filter(({ index, general }) => general && isTikTok(index)).map((pick) => [pick.index, pick])).values()]
-      .filter(({ index }) => standsFor(picks.named[scene], evidence(index)) !== 'no').sort((a, b) => b.fit - a.fit)
-    return [...crowd, ...moments(scene, crowd)].filter(({ index }) => !files.has(index))
+      .filter(({ index }) => standsFor(picks.named[scene], `${evidence(index)} ${picks.sees.get(index) ?? ''}`) !== 'no').sort((a, b) => b.fit - a.fit)
+    return [...crowd, ...moments(scene, crowd)]
   }
   /** The scene with the least choice first; a story of grief may open with its photo and show it once more. */
   const fillAll = async (wanted: readonly number[]) => {
@@ -419,20 +426,18 @@ export async function findReelVisuals(
     }
   }
   const empty = () => everyScene.filter((scene) => !visuals[scene].length)
-  await drawAll(empty(), [], false, (fraction) => tell(0.6 + 0.15 * fraction))
-
   /** What the empty scenes are looked for with, those the script wanted drawn too. */
   const sought = (): ReelScene[] => {
     const anything = [...new Set(scenes.flatMap(({ queries }) => queries.slice(0, 1)))]
     return empty().map((scene) => ({ ...scenes[scene], picture: 'commons_foto', queries: scenes[scene].queries.length ? scenes[scene].queries : anything }))
   }
   /** Another look for the empty scenes, now also for those the script wanted drawn, with what was too busy to answer before. */
-  const lookAgain = async () => {
+  const lookAgain = async (early = false) => {
     for (const [index, tries] of stalled) if (tries < FILE_TRIES) files.delete(index)
     const bare = empty()
     const wanted = sought()
     const known = new Set(shown.flatMap(({ hit }) => hit?.key ?? []))
-    const more = (await search.candidates(wanted, (tiktok ? 2 : 1) * SHEET.cells, Date.now() + SEARCH_MS, undefined, known)).map(candidate)
+    const more = (await search.candidates(wanted, (tiktok ? 2 : 1) * SHEET.cells, Date.now() + (early ? FILM_SEARCH_MS : SEARCH_MS), undefined, known)).map(candidate)
     // Nobody could look at the first ones: now all of them.
     const from = unjudged ? 0 : shown.length
     const asked = unjudged ? [...shown, ...more] : more
@@ -451,6 +456,7 @@ export async function findReelVisuals(
       }
     }
     await fillAll(bare)
+    if (early) return
     // On a product only where the bare scenes crowd: the middle of a row of them first.
     const tried = new Set<number>()
     const bald = () => (sensitive ? empty() : crowd().filter((scene) => empty().includes(scene))).find((scene) => !tried.has(scene))
@@ -477,6 +483,9 @@ export async function findReelVisuals(
       if (round > 1) await drawAll(empty())
     }
   }
+  // Film for these sentences, under the topics there was no time for, goes before a drawing.
+  if (empty().length && wantsFilm()) await lookAgain(true)
+  await drawAll(empty(), [], false, (fraction) => tell(0.6 + 0.15 * fraction))
   await hunt(true)
   tell(0.78)
 
@@ -489,6 +498,15 @@ export async function findReelVisuals(
    * that much, and further for a film, of which it sees one frame. A flaw found later still takes either away.
    */
   const passed = new Set<string>()
+  /** Per scene, the clean film that came closest: of the same kind of thing, but not what the sentence is about. */
+  const nearly = new Map<number, { visual: ReelVisual; fit: number }>()
+  /** Puts those in the scenes that are bare, named as an illustration. */
+  const showNearly = () => {
+    for (const [scene, { visual }] of nearly) {
+      if (visuals[scene].length || visuals.flat().some(({ assetId }) => assetId === visual.assetId)) continue
+      visuals[scene] = [{ ...visual, credit: visual.credit.startsWith(labels.illustration) ? visual.credit : `${labels.illustration} ${visual.credit}` }]
+    }
+  }
   for (let round = 1; round <= REVIEWS_MAX; round++) {
     const last = round >= REVIEWS || sources.over
     const starts = spansMs.map((_, scene) => spansMs.slice(0, scene).reduce((sum, ms) => sum + ms, 0))
@@ -525,6 +543,11 @@ export async function findReelVisuals(
     for (const [index, fault] of faults) {
       const { scene, assetId } = shots[index]
       why.push(`Adegan ${scene + 1}: ${fault}.`)
+      const flawed = reviews[index]?.flaw || reviews[index]?.banned
+      unfit.set(assetId, new Set([...unfit.get(assetId) ?? [], ...(flawed ? everyScene : [scene])]))
+      const review = reviews[index]
+      const visual = visuals[scene].find((one) => one.assetId === assetId)
+      if (visual && review && shots[index].film && !flawed && !review.against && review.fit >= NEARLY_MIN && review.fit > (nearly.get(scene)?.fit ?? 0)) nearly.set(scene, { visual, fit: review.fit })
       made.delete(scene)
       gone.add(scene)
       // One of two pictures in a long scene can simply go, unless the sentence names both.
@@ -537,6 +560,7 @@ export async function findReelVisuals(
     const left = [...gone].filter((scene) => !visuals[scene].length).sort((a, b) => a - b)
     // Film that is still left goes before a drawing.
     await fillAll(left)
+    if (wantsFilm()) showNearly()
     await drawAll(left, why)
     // Too many bare scenes: those that could have been a picture are planned after all, and drawn until it is enough.
     if (crowd().length) await drawAll(crowd(), why, true)
@@ -545,6 +569,8 @@ export async function findReelVisuals(
     await context.check()
     if (visuals.flat().every(({ assetId }) => before.has(assetId)) && !skipped) break
   }
+  // A scene without a picture shows its neighbour's again: another film is more to look at.
+  showNearly()
   tell(1)
   if (tolerable(bare())) return standing()
   // Without enough pictures it would be one long shot: better none, and the credits back. Never the story's fault when nobody answered.
