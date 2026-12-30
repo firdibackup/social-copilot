@@ -155,6 +155,15 @@ describe("the admin's text model", () => {
     expect(asked()).toEqual(['cc/claude-sonnet-5-6', 'cc/claude-haiku-4-5-20251001'])
   })
 
+  it('goes to another provider when the login of ROUTER_MODEL has lapsed too, and only then', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse(LAPSED, 503)).mockResolvedValueOnce(jsonResponse(LAPSED, 503)).mockResolvedValueOnce(answer())
+    await expect(chatCompletion(MESSAGES)).resolves.toBe('jadi')
+    expect(asked()).toEqual(['cc/claude-sonnet-5-6', 'cc/claude-haiku-4-5-20251001', 'cx/gpt-6.3-astra'])
+    fetchMock.mockReset().mockResolvedValueOnce(jsonResponse(LAPSED, 503)).mockResolvedValue(jsonResponse({ error: { message: 'Invalid request' } }, 400))
+    await expect(chatCompletion(MESSAGES)).rejects.toMatchObject({ status: 400 })
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
   it('never answers for a model asked for by name, so Tes shows what is really wrong', async () => {
     fetchMock.mockResolvedValue(jsonResponse(LAPSED, 503))
     const error = await failure(chatCompletion(MESSAGES, 'cc/claude-sonnet-5-6'))

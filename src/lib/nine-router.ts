@@ -99,20 +99,36 @@ function completionMetadata(body: unknown): CompletionMetadata {
 export const isLoginLapsed = (error: unknown): boolean =>
   error instanceof RouterApiError && /^\[[^\]]+\] \[401\]|^No active credentials for provider/.test(error.message)
 
+/** Another provider than Claude's, so a lapsed Claude login, which takes ROUTER_MODEL down with it, never stops the app. */
+const OTHER_PROVIDER_MODEL = 'cx/gpt-6.3-astra'
+
 /**
  * Asks `model`, or the admin's text model without one. When 9Router can't serve the admin's choice (Claude's login
- * lapsed more than once in December 2026), the server's own ROUTER_MODEL answers instead. Not after status 0: then
- * 9Router itself is away, or the answer has already been waited for or partly shown.
+ * lapsed more than once in December 2026), the server's own ROUTER_MODEL answers instead, and when that login has
+ * lapsed too, another provider's model. Not after status 0: then 9Router itself is away, or the answer has already been
+ * waited for or partly shown.
  */
 async function withTextModel<T>(model: string | undefined, ask: (model: string) => Promise<T>): Promise<T> {
   if (model) return ask(model)
   const chosen = await textModel()
+  const instead = async (next: string, error: unknown) => {
+    console.error(`[ai] model teks gagal, pakai ${next}:`, describeError(error))
+    return ask(next)
+  }
   try {
     return await ask(chosen)
   } catch (error) {
-    if (!(error instanceof RouterApiError) || error.status === 0 || chosen === defaultTextModel()) throw error
-    console.error('[ai] model teks gagal, pakai ROUTER_MODEL:', describeError(error))
-    return ask(defaultTextModel())
+    if (!(error instanceof RouterApiError) || error.status === 0) throw error
+    let last: unknown = error
+    if (chosen !== defaultTextModel()) {
+      try {
+        return await instead(defaultTextModel(), error)
+      } catch (second) {
+        last = second
+      }
+    }
+    if (!isLoginLapsed(last)) throw last
+    return instead(OTHER_PROVIDER_MODEL, last)
   }
 }
 
