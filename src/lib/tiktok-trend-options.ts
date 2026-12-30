@@ -32,6 +32,10 @@ export interface TikTokTrend {
   seenAt: string
 }
 
+/** What a film gives a reel to tell, in the AI's own words, and what its subject is looked up under ('' for none). */
+export interface Material { material: string; subject: string }
+export type ReadTrend = TikTokTrend & Material
+
 export interface TikTokTrendCard extends TikTokTrend {
   /** The brand's pillar it fits, null for none. */
   pillarId: string | null

@@ -85,15 +85,18 @@ export async function searchTikTok(topic: string, signal: AbortSignal): Promise<
 
 /** The searcher for this user's reel, or null when it isn't set up or the user may not have it. */
 export async function openTikTok(userId: string, signal: AbortSignal): Promise<TikTok | null> {
-  const socket = socketPath()
-  if (!socket) return null
+  if (!socketPath()) return null
   // Never wider than admins and test accounts, whatever the switches for Reels say.
   const allowed = await allowsId('test', userId).catch((error: unknown) => {
     console.error('[video] izin video TikTok tidak bisa diperiksa, dilewati:', describeError(error))
     return false
   })
-  if (!allowed) return null
+  return allowed ? tikTokSession(signal) : null
+}
 
+/** One round of asking the searcher, for whoever may already have it: it stops by itself once TikTok refuses. */
+export function tikTokSession(signal: AbortSignal): TikTok {
+  const socket = socketPath()
   let refused = false
   let refusals = 0
   const answers = new Map<string, ReelHit[]>()
@@ -118,7 +121,7 @@ export async function openTikTok(userId: string, signal: AbortSignal): Promise<T
       }
     },
     async save(hit, path) {
-      if (refused || refusals >= REFUSALS) throw new VideoError('source_failed', 'HTTP 403')
+      if (!socket || refused || refusals >= REFUSALS) throw new VideoError('source_failed', 'HTTP 403')
       const [, user, id] = hit.pageUrl.match(/@([\w.-]{1,40})\/video\/(\d{15,20})$/) ?? []
       const limit = AbortSignal.any([signal, AbortSignal.timeout(FILM_MS)])
       try {

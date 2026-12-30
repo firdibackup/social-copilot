@@ -1,18 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { parseMatches, withTitles } from './tiktok-trend-ai'
 import { likesPerHour, postedAt, TIKTOK_TOPICS, topicsOf } from './tiktok-trend-options'
-import { collectTikTokTrends, worthJudging } from './tiktok-trends'
+import { collectTikTokTrends, worthJudging, type ReadFilm } from './tiktok-trends'
 import { searchTikTok, type TikTokHit } from './video/tiktok'
 
-const { rows } = vi.hoisted(() => ({ rows: [] as { table: string; verb: string; value: unknown }[] }))
+const { rows, unread } = vi.hoisted(() => ({ rows: [] as { table: string; verb: string; value: unknown }[], unread: [] as Record<string, unknown>[] }))
 vi.mock('./nine-router', () => ({ chatCompletion: vi.fn(async () => JSON.stringify({ items: [{ i: 0, keep: true, score: 80, category: 'kuliner', summary: 'Cromboloni ramai.', angle: 'Cerita dapur.', title: 'Cromboloni lagi ramai' }] })) }))
 vi.mock('./video/tiktok', () => ({ searchTikTok: vi.fn() }))
 vi.mock('./supabase', () => ({
   unwrap: ({ data }: { data: unknown }) => data,
   db: () => ({ from: (table: string) => {
-    const chain: Record<string, unknown> = { then: (done: (answer: unknown) => void) => done({ data: verbs[0] === 'insert' ? { id: 'run' } : [] }) }
+    const chain: Record<string, unknown> = { then: (done: (answer: unknown) => void) => done({ data: verbs[0] === 'insert' ? { id: 'run' } : verbs.includes('is') ? unread : [] }) }
     const verbs: string[] = []
-    for (const verb of ['insert', 'upsert', 'update', 'delete', 'select', 'eq', 'in', 'lt', 'single']) {
+    for (const verb of ['insert', 'upsert', 'update', 'delete', 'select', 'eq', 'in', 'is', 'lt', 'gte', 'order', 'limit', 'single']) {
       chain[verb] = (value: unknown) => { verbs.push(verb); if (['insert', 'upsert', 'update'].includes(verb)) rows.push({ table, verb, value }); return chain }
     }
     return chain
@@ -27,7 +27,9 @@ const hit = (hoursAgo: number, likes: number | null): TikTokHit => {
   const url = `https://www.tiktok.com/@rina/video/${id}`
   return { key: `tiktok:${id}`, provider: 'tiktok', kind: 'video', title: 'Cromboloni', thumbUrl: 'https://p16.tiktokcdn.com/a', fileUrl: url, pageUrl: url, author: '@rina', license: 'TikTok', width: 0, height: 0, durationMs: 0, likes, comments: null }
 }
-beforeEach(() => { rows.length = 0; vi.mocked(searchTikTok).mockReset(); vi.spyOn(console, 'error').mockImplementation(() => {}) })
+const film = (id: string, read_tries = 0) => ({ id, video_id: id, maker: 'rina', posted_at: new Date(NOW).toISOString(), read_tries })
+const read = vi.fn<ReadFilm>()
+beforeEach(() => { read.mockReset(); rows.length = 0; unread.length = 0; vi.mocked(searchTikTok).mockReset(); vi.spyOn(console, 'error').mockImplementation(() => {}) })
 
 describe('what counts as viral', () => {
   it('reads the posting time from the id and refuses one that is no date', () => {
@@ -68,9 +70,29 @@ describe('the answers of the AI', () => {
 describe('one collection', () => {
   it('stops at the first refusal and still keeps what it has', async () => {
     vi.mocked(searchTikTok).mockResolvedValueOnce({ refused: false, hits: [hit(5, 9000)] }).mockResolvedValueOnce({ refused: true, hits: [] })
-    expect(await collectTikTokTrends(new AbortController().signal, NOW)).toBe(1)
+    expect(await collectTikTokTrends(read, new AbortController().signal, NOW)).toBe(0)
     expect(searchTikTok).toHaveBeenCalledTimes(2)
     expect(rows.find(({ verb }) => verb === 'upsert')?.value).toMatchObject([{ maker: 'rina', title: 'Cromboloni lagi ramai', likes: 9000, kept: true }])
-    expect(rows.at(-1)?.value).toMatchObject({ added: 1, error: 'ditolak TikTok' })
+    expect(rows.at(-1)?.value).toMatchObject({ added: 0, error: 'ditolak TikTok' })
+    expect(read).not.toHaveBeenCalled()
+  })
+
+  it('offers only films with something to tell, and gives up on one that can not be read the third time', async () => {
+    vi.mocked(searchTikTok).mockResolvedValue({ refused: false, hits: [] })
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    unread.push(film('berisi'), film('lagu'), film('gagal'), film('gagal-terus', 2))
+    const found = { material: 'Isinya.', subject: 'Roti' }
+    read.mockResolvedValueOnce(found).mockResolvedValueOnce(null).mockRejectedValue(new Error('HTTP 502'))
+    expect(await collectTikTokTrends(read, new AbortController().signal, NOW)).toBe(1)
+    expect(rows.filter(({ table, verb }) => table === 'tiktok_trends' && verb === 'update').map(({ value }) => value)).toEqual([found, { kept: false }, { read_tries: 1 }, { kept: false }])
+    expect(rows.at(-1)?.value).toMatchObject({ added: 1, error: 'Error: HTTP 502' })
+  })
+
+  it('stops after three films in a row that can not be read: then it is not the films', async () => {
+    vi.mocked(searchTikTok).mockResolvedValue({ refused: false, hits: [] })
+    unread.push(...['a', 'b', 'c', 'd', 'e'].map((id) => film(id)))
+    read.mockRejectedValue(new Error('HTTP 502'))
+    await collectTikTokTrends(read, new AbortController().signal, NOW)
+    expect(read).toHaveBeenCalledTimes(3)
   })
 })

@@ -18,7 +18,7 @@ export const VIDEO_ERRORS = [
   'trial_length', 'not_rendered', 'already_published', 'post_locked', 'post_publishing', 'caption_long', 'time_invalid', 'publish_closed', 'reels_closed', 'story_sensitive',
 ] as const
 /** A second try ends the same way: no Coba lagi for these. */
-export const FINAL_ERRORS: readonly VideoErrorCode[] = ['reels_closed', 'reel_exists', 'story_sensitive', 'tiktok_unreadable']
+export const FINAL_ERRORS: readonly VideoErrorCode[] = ['reels_closed', 'reel_exists', 'story_sensitive']
 export type VideoErrorCode = (typeof VIDEO_ERRORS)[number]
 export const isVideoError = (value: unknown): value is VideoErrorCode => VIDEO_ERRORS.some((code) => code === value)
 
