@@ -25,7 +25,7 @@ describe('the ready colour looks', () => {
         expect(near(pixels.slice(i * 4), applyRecipe(recipe, from), 4), `${recipe.id} ${from}`).toBe(true)
       }
     }
-  , 30_000) // A table of 36,000 colours for each of the 118.
+  }, 30_000) // A table of 36,000 colours for each of the 118.
 
   it('goes half way at half strength and leaves see-through pixels alone', () => {
     const pixels = Uint8ClampedArray.from([200, 80, 40, 255, 9, 9, 9, 0])
