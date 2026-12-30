@@ -1,12 +1,12 @@
 'use client'
 
-import { FlipHorizontal2, FlipVertical2, Group, Type, Ungroup } from 'lucide-react'
+import { Component, FlipHorizontal2, FlipVertical2, Group, Type, Ungroup } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useId, useState, type ReactNode } from 'react'
 import { isCreditOf, newCredit } from '@/lib/video/defaults'
 import {
   BLENDS, VIDEO_MAX_MS, VIDEO_SIZES, isStyled, WORD_FX,
-  type AudioItem, type Clip, type Overlay, type TextItem, type TextStyle, type VideoRatio, type Anim, type StyledPreset, type WordFx,
+  assetIdOf, type AudioItem, type Clip, type Overlay, type TextItem, type TextStyle, type VideoRatio, type Anim, type StyledPreset, type WordFx,
 } from '@/lib/video/doc'
 import { CAPTIONS_ID } from '@/lib/video/engine/boxes'
 import { MAX_SPEED, MIN_ITEM_MS, MIN_SPEED, moveItem, setSpeed, trim } from '@/lib/video/engine/edit'
@@ -18,6 +18,7 @@ import { clipSpans, docDurationMs, pictureSpan } from '@/lib/video/timeline'
 import { DOC_LIMITS, MOTIONS, VOICE_EFFECTS, ANIMS } from '@/lib/video/validate'
 import { clock, cx, FIELD, FOCUS, percent, Seconds, SECONDARY, Segmented, Select, Switch } from './controls'
 import { useEditor } from './editor-context'
+import { ComponentFields } from './inspector-component'
 import { EffectFields } from './inspector-effects'
 import { Anims, changeMoving, FreeMotion, Place } from './inspector-motion'
 import { BeatTools, CropFields, FilmTools, PauseTool } from './inspector-smart'
@@ -26,7 +27,9 @@ import { CoverPanel } from './panel-cover'
 import { ReplacePicture } from './replace-picture'
 import { useModKey } from './shortcuts'
 import { sourceLength } from './source-length'
+import { useMediaName } from './media-name'
 import { useCommands } from './timeline-commands'
+import { Whole } from './use-focus'
 import { overSubtitles, pinnedDoc } from './use-boxes'
 
 const RATIOS = Object.keys(VIDEO_SIZES) as VideoRatio[]
@@ -47,32 +50,34 @@ export function Inspector({ cover }: { cover?: boolean }) {
         </div>
       )}
       {!(cover && coverOpen) && <Settings />}
-      {cover && <div hidden={!coverOpen} className="pt-3"><CoverPanel /></div>}
+      {cover && <div hidden={!coverOpen} className="pt-3"><Whole><CoverPanel /></Whole></div>}
     </>
   )
 }
 
 /** The settings of what is selected, or of the whole video. */
 function Settings() {
-  const { doc, files, selection, selectedId, locale } = useEditor()
+  const { doc, files, selection, selectedId, locale, path } = useEditor()
   const t = useTranslations('video')
+  const nameOf = useMediaName()
   const seconds = (ms: number) => t('kanvas.seconds', { value: (ms / 1000).toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) })
   if (selection.length > 1) return <Panel title={t('kanvas.selected', { count: selection.length })} note={t('kanvas.panel.manyHint')}><Together /></Panel>
 
   const clip = doc.clips.find((item) => item.id === selectedId)
   if (clip) {
-    const file = clip.media.kind === 'color' ? undefined : files[clip.media.assetId]
+    const file = files[assetIdOf(clip.media) ?? '']
     const number = doc.clips.indexOf(clip) + 1
-    const kind = clip.media.kind === 'video' ? 'clipVideo' : clip.media.kind === 'image' ? 'clipPhoto' : 'clipColor'
-    return <Panel key={clip.id} title={(file?.origin === 'upload' && file.title) || t('kanvas.clipName', { number })} note={t(`kanvas.panel.${kind}`, { number, seconds: seconds(clip.durationMs) })}><ClipFields clip={clip} /></Panel>
+    const kind = clip.media.kind === 'video' ? 'clipVideo' : clip.media.kind === 'image' ? 'clipPhoto' : clip.media.kind === 'group' ? 'clipGroup' : 'clipColor'
+    return <Panel key={clip.id} title={clip.media.kind === 'group' ? clip.media.name || t('komponen.title') : (file?.origin === 'upload' && file.title) || t('kanvas.clipName', { number })} note={t(`kanvas.panel.${kind}`, { number, seconds: seconds(clip.durationMs) })}><ClipFields clip={clip} /></Panel>
   }
   const text = doc.texts.find((item) => item.id === selectedId)
   if (text) return <Panel key={text.id} title={t('inspector.text')} note={t('kanvas.panel.shownFor', { seconds: seconds(text.durationMs) })}><TextFields item={text} /></Panel>
   const overlay = doc.overlays.find((item) => item.id === selectedId)
-  if (overlay) return <Panel key={overlay.id} title={t('kanvas.panel.overlay')} note={t('kanvas.panel.shownFor', { seconds: seconds(overlay.durationMs) })}><OverlayFields item={overlay} /></Panel>
+  if (overlay) return <Panel key={overlay.id} title={overlay.media.kind === 'group' || overlay.media.kind === 'adjust' ? nameOf(overlay.media) || t('komponen.title') : t('kanvas.panel.overlay')} note={t('kanvas.panel.shownFor', { seconds: seconds(overlay.durationMs) })}><OverlayFields item={overlay} /></Panel>
   const audio = doc.audio.find((item) => item.id === selectedId)
   if (audio) return <Panel key={audio.id} title={t(`timeline.${audio.role}`)} note={seconds(audio.durationMs)}><AudioFields item={audio} /></Panel>
   if (selectedId === CAPTIONS_ID) return <Panel key="captions" title={t('timeline.captions')} note={t('kanvas.panel.captionsHint')}><CaptionFields /></Panel>
+  if (path.length) return <Panel key="inside" title={path.at(-1)!.name || t('komponen.title')} note={t('komponen.insideNote')}><InsideFields /></Panel>
   return <Panel key="project" title={t('kanvas.panel.project')} note={t('kanvas.panel.projectHint')}><ProjectFields /></Panel>
 }
 
@@ -91,11 +96,14 @@ function Panel({ title, note, children }: { title: string; note: string; childre
 /** Holding the selected items together as one, or letting them go. */
 function Together() {
   const { doc, selection, locked } = useEditor()
-  const { group, ungroup } = useCommands()
+  const { group, ungroup, combine } = useCommands()
   const t = useTranslations('video.kanvas')
+  const words = useTranslations('video.komponen')
   const mod = useModKey()
   return (
     <div className="space-y-2 px-4 py-3">
+      <button type="button" disabled={locked} onClick={combine} className={cx(SECONDARY, 'h-9 w-full justify-between')}><span className="flex items-center gap-2"><Component size={16} aria-hidden="true" />{words('combine')}</span><kbd className="font-sans text-xs text-ink-muted">Alt G</kbd></button>
+      <p className="pb-1 text-xs leading-relaxed text-ink-muted">{words('combineHint')}</p>
       <button type="button" disabled={locked || !canGroup(doc, selection)} onClick={group} className={cx(SECONDARY, 'h-9 w-full justify-between')}><span className="flex items-center gap-2"><Group size={16} aria-hidden="true" />{t('group')}</span><kbd className="font-sans text-xs text-ink-muted">{mod} G</kbd></button>
       <button type="button" disabled={locked || !hasGroup(doc, selection)} onClick={ungroup} className={cx(SECONDARY, 'h-9 w-full justify-between')}><span className="flex items-center gap-2"><Ungroup size={16} aria-hidden="true" />{t('ungroup')}</span><kbd className="font-sans text-xs text-ink-muted">{mod} Shift G</kbd></button>
       <p className="text-xs leading-relaxed text-ink-muted">{t('groupHint')}</p>
@@ -131,6 +139,21 @@ function SplitScreen() {
       </div>
       <p className="text-xs leading-relaxed text-ink-muted">{t('hint')}</p>
     </div>
+  )
+}
+
+/** Nothing chosen while a component is open. */
+function InsideFields() {
+  const { doc, closeComponent } = useEditor()
+  const t = useTranslations('video')
+  return (
+    <>
+      <Section title={t('kanvas.panel.length')}><p className="text-sm text-ink tabular-nums">{clock(docDurationMs(doc), true)}</p></Section>
+      <div className="space-y-3 px-4 py-4">
+        <p className="text-[13px] leading-relaxed text-ink-muted">{t('komponen.insideHint')}</p>
+        <button type="button" onClick={() => closeComponent()} className={cx(SECONDARY, 'h-9 w-full')}>{t('komponen.done')}</button>
+      </div>
+    </>
   )
 }
 
@@ -193,19 +216,19 @@ function ClipFields({ clip }: { clip: Clip }) {
   }
   return (
     <>
-      <ReplacePicture clip={clip} />
+      {media.kind === 'group' ? <ComponentFields item={clip} media={media} /> : <ReplacePicture clip={clip} />}
       <Section title={t('kanvas.panel.frame')}>
         {media.kind === 'color' ? <Ink label={t('inspector.color')} value={media.color} tag="color" onChange={(color, tag) => set({ media: { ...media, color } }, tag)} /> : (
           <>
-            <Segmented label={t('inspector.fit')} value={clip.fit} options={(['cover', 'contain', 'blur'] as const).map((fit) => [fit, t(`kanvas.panel.fit.${fit}`)] as const)} onChange={(fit) => once({ fit })} />
-            {clip.fit === 'cover' && <p className="text-xs leading-relaxed text-ink-muted">{t('kanvas.panel.focusHint')}</p>}
+            {media.kind !== 'group' && <Segmented label={t('inspector.fit')} value={clip.fit} options={(['cover', 'contain', 'blur'] as const).map((fit) => [fit, t(`kanvas.panel.fit.${fit}`)] as const)} onChange={(fit) => once({ fit })} />}
+            {clip.fit === 'cover' && media.kind !== 'group' && <p className="text-xs leading-relaxed text-ink-muted">{t('kanvas.panel.focusHint')}</p>}
             <Dial label={t('kanvas.panel.zoom')} min={1} max={4} step={0.01} value={Math.max(1, Math.min(4, clip.zoom))} show={percent(clip.zoom)} reset={1} tag="zoom" onChange={(zoom, tag) => set({ zoom }, tag)} />
             <button type="button" aria-pressed={clip.flipX} className={cx(SECONDARY, 'h-9 w-full', clip.flipX && 'border-accent text-accent-deep')} onClick={() => once({ flipX: !clip.flipX })}><FlipVertical2 size={16} aria-hidden="true" />{t('inspector.flip')}</button>
             <button type="button" aria-pressed={clip.flipY} className={cx(SECONDARY, 'h-9 w-full', clip.flipY && 'border-accent text-accent-deep')} onClick={() => once({ flipY: clip.flipY ? undefined : true })}><FlipHorizontal2 size={16} aria-hidden="true" />{t('kanvas.upsideDown')}</button>
           </>
         )}
       </Section>
-      {media.kind !== 'color' && (
+      {media.kind !== 'color' && (media.kind !== 'group' || clip.zoom > 1) && (
         <Section title={t('kanvas.panel.photoPosition')} open={false}>
           {(['x', 'y'] as const).map((axis) => <Dial key={axis} label={t(`inspector.${axis === 'x' ? 'focusX' : 'focusY'}`)} min={0} max={1} step={0.005} value={clip.focus[axis]} show={percent(clip.focus[axis])} reset={0.5} tag={axis} onChange={(value, tag) => set({ focus: { ...clip.focus, [axis]: value } }, tag)} />)}
         </Section>
@@ -237,14 +260,14 @@ function ClipFields({ clip }: { clip: Clip }) {
           <p role="status" className="text-xs leading-relaxed text-amber-800">{t('kanvas.panel.durationHeld', { seconds: t('kanvas.seconds', { value: (clip.durationMs / 1000).toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) }) })}</p>
         )}
       </Section>
-      <Section title={t('kanvas.panel.source')} open={!!clip.credit}>
+      {media.kind !== 'group' && <Section title={t('kanvas.panel.source')} open={!!clip.credit}>
         <label htmlFor={creditId} className="block text-xs text-ink-muted">{t('kanvas.panel.credit')}</label>
         {/* A frame with film behind it credits both makers, a line each: an input would join them. */}
         {clip.frame?.film
           ? <textarea id={creditId} rows={2} value={clip.credit} maxLength={601} placeholder={t('kanvas.panel.creditPlaceholder')} onChange={(event) => set({ credit: event.target.value }, gestureTag('credit'))} onBlur={endGesture} className={cx(FIELD, 'py-2')} />
           : <input id={creditId} value={clip.credit} maxLength={200} placeholder={t('kanvas.panel.creditPlaceholder')} onChange={(event) => set({ credit: event.target.value }, gestureTag('credit'))} onBlur={endGesture} className={cx(FIELD, 'h-9')} />}
         <button type="button" disabled={!clip.credit || shownCredit} className={cx(SECONDARY, 'h-9 w-full')} onClick={showCredit}><Type size={15} aria-hidden="true" />{t(shownCredit ? 'kanvas.panel.creditShown' : 'kanvas.panel.showCredit')}</button>
-      </Section>
+      </Section>}
     </>
   )
 }
@@ -310,23 +333,27 @@ function OverlayFields({ item }: { item: Overlay }) {
   const t = useTranslations('video')
   const set = (change: Partial<Overlay>, tag: string) => edit((now) => changeMoving(now, item.id, (one) => ({ ...one, ...change })), `${item.id}:${tag}`)
   const { media } = item
+  // Nothing of its own to see: it changes what lies under it.
+  const seen = media.kind !== 'adjust'
   return (
     <>
-      <Section title={t('kanvas.panel.shape')}>
+      {media.kind === 'group' && <ComponentFields item={item} media={media} />}
+      {!seen && <p className="border-b border-hairline px-4 py-3 text-xs leading-relaxed text-ink-muted">{t('komponen.adjustHint')}</p>}
+      {seen && <Section title={t('kanvas.panel.shape')}>
         <Dial label={t('inspector.radius')} min={0} max={0.3} step={0.005} value={item.radius} show={percent(item.radius)} reset={0} tag="radius" onChange={(radius, tag) => set({ radius }, tag)} />
         {media.kind === 'color' && <Ink label={t('inspector.color')} value={media.color} tag="color" onChange={(color, tag) => set({ media: { ...media, color } }, tag)} />}
         {media.kind === 'video' && <Dial label={t('kanvas.panel.originalSound')} min={0} max={2} step={0.05} value={media.volume} show={media.volume ? percent(media.volume) : t('kanvas.panel.muted')} reset={1} tag="volume" onChange={(volume, tag) => set({ media: { ...media, volume } }, tag)} />}
         {media.kind === 'video' && <Dial label={t('inspector.speed')} min={MIN_SPEED} max={MAX_SPEED} step={0.05} value={media.speed} show={`${media.speed.toFixed(2)}×`} reset={1} tag="speed" onChange={(speed, tag) => edit((now) => setSpeed(now, item.id, speed), `${item.id}:${tag}`)} />}
-      </Section>
+      </Section>}
       <Place item={item}>
         <Dial label={t('inspector.width')} min={0.05} max={1} step={0.01} value={item.width} show={percent(item.width)} tag="width" onChange={(width, tag) => set({ width }, tag)} />
         <Dial label={t('inspector.height')} min={0.05} max={1} step={0.01} value={item.height} show={percent(item.height)} tag="height" onChange={(height, tag) => set({ height }, tag)} />
       </Place>
-      {media.kind !== 'color' && <CropFields item={item} change={(crop, tag) => set({ crop }, tag)} />}
+      {media.kind !== 'color' && seen && <CropFields item={item} change={(crop, tag) => set({ crop }, tag)} />}
       <Anims item={item} />
       <FreeMotion item={item} />
       {media.kind !== 'color' && (
-        <Section title={t('kanvas.panel.look')} open={false}>
+        <Section title={t('kanvas.panel.look')} open={!seen}>
           <LookDials look={item.look} change={(look, tag) => set({ look }, tag)} />
         </Section>
       )}

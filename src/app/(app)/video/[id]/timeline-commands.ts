@@ -1,10 +1,14 @@
 'use client'
 
 import { useTranslations } from 'next-intl'
-import type { Clip } from '@/lib/video/doc'
+import { VIDEO_SIZES, type Clip } from '@/lib/video/doc'
 import { newId } from '@/lib/video/defaults'
 import { CAPTIONS_ID } from '@/lib/video/engine/boxes'
 import { keepFocus } from './next-focus'
+import { combine, componentOf, takeApart } from '@/lib/video/engine/components'
+import { componentsIn } from '@/lib/video/nested'
+import { errorCode, videoApi } from '@/lib/video/client'
+import { pinnedDoc } from './use-boxes'
 import { duplicateMany, frameAtOrAfter, nudge, removeMany, splitAt, trimAt } from '@/lib/video/engine/arrange'
 import { group, ungroup } from '@/lib/video/engine/groups'
 import { toggleMarker } from '@/lib/video/engine/markers'
@@ -14,10 +18,13 @@ import { addText } from './add-text'
 import { useEditor } from './editor-context'
 import { sourceLength } from './source-length'
 
+export const COMPONENTS_CHANGED = 'video-components'
+
 /** What the timeline's buttons, its menu and its keys do with the selection. */
 export function useCommands() {
   const editor = useEditor()
   const t = useTranslations('video.kanvas')
+  const all = useTranslations('video')
   const { latest, selection, playhead, edit, select, say, seek, files, locked } = editor
   const at = () => Math.round(playhead.get())
 
@@ -102,6 +109,39 @@ export function useCommands() {
       if (!made) return
       edit(() => made)
       say(t('ungrouped'))
+    },
+    /** One component of what is selected, where and when it is. */
+    combine: () => {
+      if (locked) return
+      const now = pinnedDoc(latest(), selection)
+      const id = newId()
+      const made = combine(now, selection, all('komponen.defaultName', { number: componentsIn(now).length + 1 }), id)
+      if (typeof made === 'string') return say(all(`komponen.problem.${made}`), 'bad')
+      edit(() => made)
+      select(id)
+      say(all('komponen.made'))
+    },
+    takeApart: (id = selection.at(-1) ?? '') => {
+      const now = latest()
+      if (locked || !componentOf(now, id)) return
+      const { width, height } = VIDEO_SIZES[now.ratio]
+      const made = takeApart(now, id, newId, width / height)
+      if (!made) return say(all('komponen.problem.full'), 'bad')
+      edit(() => made.doc)
+      select(made.ids)
+      say(all('komponen.apartDone'))
+    },
+    /** Puts the component in the account's own library, to be used in any video. */
+    keep: async (id: string) => {
+      const media = componentOf(latest(), id)
+      if (!media) return
+      try {
+        await videoApi('components', { method: 'POST', body: { name: media.name, media } })
+        window.dispatchEvent(new Event(COMPONENTS_CHANGED))
+        say(all('komponen.kept'))
+      } catch (cause) {
+        say(all(`errors.${errorCode(cause)}`), 'bad')
+      }
     },
     selectAll: () => {
       const now = latest()

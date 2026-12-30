@@ -174,11 +174,11 @@ function useTimelineEditor() {
 
 interface ItemProps {
   id: string; name: string; startMs: number; lengthMs: number; left: number; width: number; top: number; height: number
-  look: string; style?: CSSProperties; faded?: boolean; gestures: Gestures; children?: ReactNode
+  look: string; style?: CSSProperties; faded?: boolean; open?: () => void; gestures: Gestures; children?: ReactNode
 }
 
 /** One thing on a track: press to select and drag, pull an edge to trim. */
-export function Item({ id, name, startMs, lengthMs, left, width, top, height, look, style, faded, gestures, children }: ItemProps) {
+export function Item({ id, name, startMs, lengthMs, left, width, top, height, look, style, faded, open, gestures, children }: ItemProps) {
   const { selection, seconds } = useTimelineEditor()
   const t = useTranslations('video.timeline')
   const on = selection.includes(id)
@@ -186,7 +186,7 @@ export function Item({ id, name, startMs, lengthMs, left, width, top, height, lo
     <div className={cx('group absolute rounded-md', on && 'z-[5] outline-2 outline-accent', faded && 'opacity-40')} style={{ left, width, top, height, touchAction: on ? 'none' : 'pan-x pan-y' }}>
       {/* The mark lets Space play the video while an item has the focus. */}
       <button type="button" data-item="" aria-pressed={on} aria-label={t('item', { name, start: clock(startMs, true), seconds: seconds(lengthMs) })}
-        onPointerDown={(event) => gestures.press(event, id)} onClick={(event) => gestures.click(event, id)} onContextMenu={(event) => gestures.menu(event, id)}
+        onPointerDown={(event) => gestures.press(event, id)} onClick={(event) => gestures.click(event, id)} onContextMenu={(event) => gestures.menu(event, id)} onDoubleClick={open}
         className={cx('relative block size-full cursor-grab overflow-hidden rounded-md text-left text-[11px] leading-none font-medium', look, FOCUS)} style={{ touchAction: 'inherit', ...style }}>{children}</button>
       {width > 30 && (['start', 'end'] as const).map((edge) => (
         <span key={edge} aria-hidden="true" onPointerDown={(event) => gestures.trim(event, id, edge)} onClick={(event) => event.stopPropagation()}

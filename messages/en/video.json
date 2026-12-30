@@ -59,7 +59,9 @@
     "reels_closed": "Automatic reels are not open for your account yet. No credits were taken. You can still build a video yourself in the editor.",
     "story_sensitive": "Stories about a death, a disaster, an accident or a crime are not turned into automatic reels. Your credits are untouched. Make a carousel from this story, or build the video yourself in the editor.",
     "publish_closed": "Automatic publishing of reels is not open for your account yet. Download the video, then upload it to Instagram yourself.",
-    "license_sharealike": "This file has a “share alike” licence: anyone who uses it must share the result under the same licence. That does not suit your video, so we do not use it. Pick another file."
+    "license_sharealike": "This file has a “share alike” licence: anyone who uses it must share the result under the same licence. That does not suit your video, so we do not use it. Pick another file.",
+    "too_many_components": "You have 100 saved components. Delete the ones you do not use first.",
+    "component_missing": "This component was already deleted."
   },
   "steps": {
     "waiting": "Waiting for its turn",
@@ -162,7 +164,8 @@
     "agent": "AI agent",
     "audio": "Audio",
     "effects": "Effects",
-    "sfx": "Sound effects"
+    "sfx": "Sound effects",
+    "components": "Components"
   },
   "preview": {
     "label": "Video preview",
@@ -195,7 +198,8 @@
     "color": "Colour",
     "voice": "Voice",
     "music": "Music",
-    "sfx": "Sound effect"
+    "sfx": "Sound effect",
+    "adjust": "Adjustment"
   },
   "media": {
     "mine": "Mine",
@@ -872,7 +876,9 @@
       "import": "Import media",
       "export": "Export",
       "group": "Group",
-      "ungroup": "Ungroup"
+      "ungroup": "Ungroup",
+      "combine": "Combine into a component",
+      "apart": "Take a component apart"
     },
     "panel": {
       "manyHint": "Drag in the timeline to move them all. Split, duplicate and delete are above the timeline.",
@@ -978,7 +984,8 @@
       "wordFxColor": "Word effect colour",
       "pageEnter": "How it appears",
       "iconSize": "Sticker size",
-      "iconColor": "Sticker colour"
+      "iconColor": "Sticker colour",
+      "clipGroup": "Clip {number}, component, {seconds}"
     },
     "newText": "New text",
     "addWith": "Add with a style",
@@ -1519,5 +1526,58 @@
     "group": "Sound effect group",
     "nothing": "No sound effect matches.",
     "put": "Place {name} at the playhead"
+  },
+  "komponen": {
+    "title": "Component",
+    "name": "Component name",
+    "open": "Open it",
+    "apart": "Take apart",
+    "keep": "Save",
+    "kept": "Saved in the Components tab, ready for all your videos.",
+    "openHint": "Open it to change every part: words, colours, places and times. Here you set all of it as one thing.",
+    "words": "Words in it",
+    "word": "Text {number}",
+    "play": "Speed and sound",
+    "where": "The component that is open",
+    "done": "Done",
+    "whole": "This video",
+    "leave": "Back to the video",
+    "wholeOnly": "This part sets the whole video. Close the component first to use it.",
+    "insideNote": "You are inside a component",
+    "insideHint": "Click any text, picture or shape to change it. Press Done or Esc to go back to the video.",
+    "combine": "Combine into a component",
+    "combineShort": "Combine",
+    "combineHint": "Several clips, texts and layers become one thing you can move, turn, give effects, open again and save.",
+    "defaultName": "Component {number}",
+    "made": "It is one component now. Double-click it to open it.",
+    "apartDone": "The component is taken apart.",
+    "problem": {
+      "nothing": "First select the clips, texts or layers to combine. Music stays on its own track.",
+      "gap": "Select clips that follow each other, with none left out in between.",
+      "outside": "Something you selected starts or ends outside its clip. Select the clips around it too, or move it.",
+      "deep": "Components can lie in each other up to 3 levels deep.",
+      "full": "There is no more room in this video."
+    },
+    "addAdjust": "Adjustment layer",
+    "adjustAdded": "Adjustment layer added. Choose its filter, colours or effects.",
+    "adjustHint": "The filter, colours and effects of this layer change everything under it for as long as it shows.",
+    "onAdjust": "Effects on everything under the adjustment layer",
+    "groups": {
+      "label": "Component groups",
+      "mine": "Yours",
+      "name": "Names and places",
+      "sell": "Selling",
+      "talk": "Content",
+      "open": "Titles and endings"
+    },
+    "addWith": "Click to add, then change what is in it",
+    "loading": "Loading your components",
+    "retry": "Try again",
+    "empty": "No saved components yet",
+    "emptyHint": "Select several things on the timeline, press Alt+G, then choose Save.",
+    "saved": "Saved in this account",
+    "forget": "Delete {name}",
+    "forgetSure": "Delete?",
+    "forgotten": "Deleted from your saved components. Videos that use it stay as they are."
   }
 }
