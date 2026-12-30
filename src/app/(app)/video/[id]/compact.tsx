@@ -20,7 +20,7 @@ import { PANEL_ICONS } from './tool-rail'
 import { usePlayhead } from './use-player'
 
 /** The filters' own panel stays on the laptop; the rest does the whole job on a phone. */
-const TABS: readonly PanelId[] = ['script', 'media', 'text', 'captions', 'transitions', 'filters', 'voice', 'music', 'cover']
+const TABS: readonly PanelId[] = ['script', 'media', 'text', 'captions', 'transitions', 'filters', 'voice', 'music', 'sfx', 'cover']
 
 const watchKeyboard = (changed: () => void) => {
   window.visualViewport?.addEventListener('resize', changed)
@@ -210,7 +210,7 @@ function Placed() {
   }
   if (panel === 'transitions' && doc.clips.length > 1) return <p className="px-4 pb-3 text-[13px] text-ink-muted">{h('joints')}</p>
   const rows = panel === 'media' ? doc.overlays.map((item) => ({ ...item, name: t('kanvas.panel.overlay') }))
-    : panel === 'music' ? doc.audio.filter((item) => item.role !== 'voice').map((item) => ({ ...item, name: files[item.assetId]?.title || t(`timeline.${item.role}`) }))
+    : panel === 'music' || panel === 'sfx' ? doc.audio.filter((item) => item.role === panel).map((item) => ({ ...item, name: files[item.assetId]?.title || t(`timeline.${item.role}`) }))
       : panel === 'voice' ? doc.audio.filter((item) => item.role === 'voice' && !item.voice).map((item) => ({ ...item, name: files[item.assetId]?.title || t('timeline.voice') }))
         : []
   if (!rows.length) return null

@@ -160,7 +160,8 @@
     "music": "Musik",
     "cover": "Sampul",
     "agent": "Agent AI",
-    "audio": "Audio"
+    "audio": "Audio",
+    "sfx": "Efek suara"
   },
   "preview": {
     "label": "Pratinjau video",
@@ -307,7 +308,24 @@
       "cheerful": "Ceria",
       "piano": "Piano",
       "chiptune": "Chiptune",
-      "electronic": "Elektronik"
+      "electronic": "Elektronik",
+      "transition": "Transisi",
+      "interface": "Antarmuka",
+      "comedy": "Komedi",
+      "nature": "Alam",
+      "around": "Sekitar",
+      "action": "Aksi",
+      "mood": "Suasana",
+      "pop": "Pop",
+      "edm": "EDM",
+      "cinematic": "Sinematik",
+      "calm": "Tenang",
+      "hiphop": "Hip-hop",
+      "retro": "Retro",
+      "sad": "Sendu",
+      "tense": "Tegang",
+      "acoustic": "Akustik",
+      "party": "Pesta"
     },
     "rateNormal": "Biasa",
     "remakeAll": "Buat ulang semua suara",
@@ -337,7 +355,17 @@
       "id-ID-ArdiNeural": "Laki-laki",
       "en-US-AvaNeural": "Perempuan, Inggris",
       "en-US-AndrewNeural": "Laki-laki, Inggris"
-    }
+    },
+    "speak": "Teks jadi suara",
+    "speakHint": "Tulis apa saja yang mau dibacakan",
+    "speakChosen": "Pakai teks yang dipilih",
+    "speakAs": "Dibacakan oleh",
+    "speakSubtitles": "Tampilkan juga di subtitle",
+    "speakHear": "Dengarkan",
+    "speakStop": "Hentikan",
+    "speakPut": "Taruh di video",
+    "speakPlaced": "Suara ditaruh bersama teksnya",
+    "speakWithText": "Suara mulai bersama teks yang dipilih."
   },
   "inspector": {
     "none": "Pilih sesuatu di timeline untuk mengubahnya.",
@@ -392,7 +420,8 @@
     "duck": "Pelankan saat ada suara bicara",
     "credit": "Tercantum: {credit}",
     "shape": "Ukuran video",
-    "background": "Warna latar"
+    "background": "Warna latar",
+    "effect": "Pengubah suara"
   },
   "choices": {
     "motion": {
@@ -442,6 +471,26 @@
       "slideRight": "Geser kanan",
       "typewriter": "Mesin ketik",
       "bounce": "Memantul"
+    },
+    "effect": {
+      "none": "Asli",
+      "deep": "Berat",
+      "high": "Cempreng",
+      "monster": "Monster",
+      "chipmunk": "Tupai",
+      "elf": "Peri",
+      "trickster": "Si jahil",
+      "robot": "Robot",
+      "electronic": "Elektronik",
+      "synth": "Synth",
+      "tremble": "Gemetar",
+      "echo": "Gema",
+      "hall": "Aula",
+      "phone": "Telepon",
+      "megaphone": "Pengeras suara",
+      "radio": "Radio lama",
+      "lofi": "Lo-fi",
+      "underwater": "Bawah air"
     }
   },
   "finish": {
@@ -724,7 +773,11 @@
     "listen": "Dengarkan {name}",
     "stop": "Hentikan {name}",
     "rights": "Pastikan musiknya boleh kamu pakai",
-    "rightsHint": "Instagram bisa membisukan Reels yang musiknya tidak berizin."
+    "rightsHint": "Instagram bisa membisukan Reels yang musiknya tidak berizin.",
+    "search": "Cari musik",
+    "mood": "Suasana",
+    "all": "Semua",
+    "nothing": "Tidak ada musik yang cocok."
   },
   "halaman": {
     "process": {
@@ -941,5 +994,12 @@
       "lengkap": "Lengkap",
       "panjang": "Panjang"
     }
+  },
+  "sfxPanel": {
+    "hint": "Dengarkan dulu, lalu klik namanya untuk menaruhnya di penunjuk waktu.",
+    "search": "Cari {count} efek suara",
+    "group": "Kelompok efek suara",
+    "nothing": "Tidak ada efek suara yang cocok.",
+    "put": "Taruh {name} di penunjuk waktu"
   }
 }

@@ -7,9 +7,10 @@ import { VOICES } from '@/lib/video/options'
 import { cx, FOCUS, Note, PRIMARY, SECONDARY, Slider } from './controls'
 import { useEditor } from './editor-context'
 import { RecordDialog } from './record-dialog'
+import { TextToAudio } from './text-to-audio'
 import { StorageNote, UploadButton, UploadRows } from './uploads'
 
-/** Who reads the sentences and how fast, or the owner's own voice (SPEK-UI 8.7). */
+/** Any text to audio, who reads the sentences and how fast, or the owner's own voice (SPEK-UI 8.7). */
 export function VoicePanel() {
   const t = useTranslations('video.audioPanel')
   const { voices, playhead, say } = useEditor()
@@ -20,6 +21,7 @@ export function VoicePanel() {
   const rate = reader.ratePct
   return (
     <div className="space-y-5 px-4 pb-6">
+      <TextToAudio />
       <fieldset className="grid grid-cols-2 gap-2">
         <legend className="mb-2 text-[13px] font-semibold text-ink">{t('voice')}</legend>
         {VOICES.toReversed().map(({ name, label }) => {

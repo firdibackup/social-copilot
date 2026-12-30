@@ -160,7 +160,8 @@
     "music": "Music",
     "cover": "Cover",
     "agent": "AI agent",
-    "audio": "Audio"
+    "audio": "Audio",
+    "sfx": "Sound effects"
   },
   "preview": {
     "label": "Video preview",
@@ -307,7 +308,24 @@
       "cheerful": "Cheerful",
       "piano": "Piano",
       "chiptune": "Chiptune",
-      "electronic": "Electronic"
+      "electronic": "Electronic",
+      "transition": "Transitions",
+      "interface": "Interface",
+      "comedy": "Comedy",
+      "nature": "Nature",
+      "around": "Around us",
+      "action": "Action",
+      "mood": "Mood",
+      "pop": "Pop",
+      "edm": "EDM",
+      "cinematic": "Cinematic",
+      "calm": "Calm",
+      "hiphop": "Hip-hop",
+      "retro": "Retro",
+      "sad": "Sad",
+      "tense": "Tense",
+      "acoustic": "Acoustic",
+      "party": "Party"
     },
     "rateNormal": "Normal",
     "remakeAll": "Make all voices again",
@@ -337,7 +355,17 @@
       "id-ID-ArdiNeural": "Male",
       "en-US-AvaNeural": "Female, English",
       "en-US-AndrewNeural": "Male, English"
-    }
+    },
+    "speak": "Text to audio",
+    "speakHint": "Type anything you want read aloud",
+    "speakChosen": "Use the selected text",
+    "speakAs": "Read by",
+    "speakSubtitles": "Show it in the subtitles too",
+    "speakHear": "Listen",
+    "speakStop": "Stop",
+    "speakPut": "Add to video",
+    "speakPlaced": "Voice placed with its text",
+    "speakWithText": "The voice starts with the selected text."
   },
   "inspector": {
     "none": "Select something on the timeline to change it.",
@@ -392,7 +420,8 @@
     "duck": "Lower while someone speaks",
     "credit": "Credited as: {credit}",
     "shape": "Video size",
-    "background": "Background colour"
+    "background": "Background colour",
+    "effect": "Voice changer"
   },
   "choices": {
     "motion": {
@@ -442,6 +471,26 @@
       "slideRight": "Slide right",
       "typewriter": "Typewriter",
       "bounce": "Bounce"
+    },
+    "effect": {
+      "none": "Original",
+      "deep": "Deep",
+      "high": "Squeaky",
+      "monster": "Monster",
+      "chipmunk": "Chipmunk",
+      "elf": "Elf",
+      "trickster": "Trickster",
+      "robot": "Robot",
+      "electronic": "Electronic",
+      "synth": "Synth",
+      "tremble": "Tremble",
+      "echo": "Echo",
+      "hall": "Hall",
+      "phone": "Telephone",
+      "megaphone": "Megaphone",
+      "radio": "Old radio",
+      "lofi": "Lo-fi",
+      "underwater": "Underwater"
     }
   },
   "finish": {
@@ -724,7 +773,11 @@
     "listen": "Listen to {name}",
     "stop": "Stop {name}",
     "rights": "Make sure you may use this music",
-    "rightsHint": "Instagram can mute Reels with unlicensed music."
+    "rightsHint": "Instagram can mute Reels with unlicensed music.",
+    "search": "Search music",
+    "mood": "Mood",
+    "all": "All",
+    "nothing": "No music matches."
   },
   "halaman": {
     "process": {
@@ -941,5 +994,12 @@
       "lengkap": "Full",
       "panjang": "Long"
     }
+  },
+  "sfxPanel": {
+    "hint": "Listen first, then click the name to place it at the playhead.",
+    "search": "Search {count} sound effects",
+    "group": "Sound effect group",
+    "nothing": "No sound effect matches.",
+    "put": "Place {name} at the playhead"
   }
 }
