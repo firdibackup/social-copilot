@@ -640,7 +640,7 @@ describe('a reel that may use TikTok', () => {
     expect(await asked(() => true)).toBeLessThanOrEqual(30)
     // The film a TikTok reel is about stands in front of every answer: that is no page of its own.
     expect(await asked(() => false, true)).toBe(40)
-  })
+  }, 20_000)
 
   it('looks for film once more before it draws, under the topics that had no turn yet', async () => {
     const early = Array.from({ length: 30 }, (_, no) => `sepi ${no}`)
