@@ -1,26 +1,30 @@
 'use client'
 
-import { Captions, FileText, GalleryVerticalEnd, Images, Mic, Music, SlidersHorizontal, SquareSplitHorizontal, Type } from 'lucide-react'
+import { AudioWaveform, Captions, FileText, GalleryVerticalEnd, Images, Mic, Music, SlidersHorizontal, Sparkles, SquareSplitHorizontal, Type, WandSparkles } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { cx, FOCUS, type IconType } from './controls'
 import { PANELS, useEditor, type PanelId } from './editor-context'
 
+/** What a laptop shows as tabs: music, sound effects and voice share one, the cover is in the right panel. */
+const TABS = PANELS.filter((id) => id !== 'sfx' && id !== 'voice' && id !== 'cover')
+
 export const PANEL_ICONS: Record<PanelId, IconType> = {
-  script: FileText, media: Images, text: Type, captions: Captions, transitions: SquareSplitHorizontal, filters: SlidersHorizontal, voice: Mic, music: Music, cover: GalleryVerticalEnd,
+  script: FileText, media: Images, text: Type, captions: Captions, effects: WandSparkles, transitions: SquareSplitHorizontal, filters: SlidersHorizontal, voice: Mic, music: Music, sfx: AudioWaveform, cover: GalleryVerticalEnd,
 }
 
-/** The nine tools. Pressing the open one closes its panel and gives the canvas the room. */
-export function ToolRail() {
+/** The tools along the top of the left panel, of which one is always open. */
+export function ToolTabs() {
   const t = useTranslations('video')
   const { panel, openPanel, locked } = useEditor()
   return (
-    <nav aria-label={t('editor.tools')} className="flex w-18 shrink-0 flex-col items-center gap-1 overflow-y-auto border-r border-hairline bg-white py-2">
-      {PANELS.map((id) => {
-        const Icon = PANEL_ICONS[id]
+    <nav aria-label={t('editor.tools')} className="flex shrink-0 overflow-x-auto border-b border-hairline px-1 [scrollbar-width:none]">
+      {TABS.map((id) => {
+        const Icon = id === 'script' ? Sparkles : PANEL_ICONS[id]
+        const on = panel === id || (id === 'music' && (panel === 'sfx' || panel === 'voice'))
         return (
-          <button key={id} type="button" aria-pressed={panel === id} disabled={locked} onClick={() => openPanel(panel === id ? null : id)}
-            className={cx('flex h-13 w-15 shrink-0 flex-col items-center justify-center gap-1 rounded-xl text-[11px] font-medium disabled:opacity-40 [@media(max-height:800px)]:h-12', panel === id ? 'bg-accent-soft text-accent-deep' : 'text-ink-muted hover:bg-zinc-100 hover:text-ink', FOCUS)}>
-            <Icon size={20} aria-hidden="true" />{t(`panels.${id}`)}
+          <button key={id} type="button" aria-pressed={on} disabled={locked} onClick={() => openPanel(id)}
+            className={cx('flex h-14 min-w-11 flex-1 shrink-0 flex-col items-center justify-center gap-1 rounded-lg px-0.5 text-[11px] font-medium whitespace-nowrap disabled:opacity-40', on ? 'text-accent-deep' : 'text-ink-muted hover:text-ink', FOCUS, 'focus-visible:-outline-offset-2')}>
+            <Icon size={19} aria-hidden="true" />{t(`panels.${id === 'music' ? 'audio' : id === 'script' ? 'agent' : id}`)}
           </button>
         )
       })}

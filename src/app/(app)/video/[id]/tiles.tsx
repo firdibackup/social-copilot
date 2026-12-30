@@ -48,6 +48,26 @@ export function TileButton({ size: [width, height], draw, rest = 0, loop = 0, ca
   )
 }
 
+/** Shaders already built on this page, by what they draw. */
+const built = new Set<string>()
+let turns: Promise<unknown> = Promise.resolve()
+/** True once it is this tile's turn to build its shader: one at a time, so the page keeps answering. */
+export function useTurn(shader: string): boolean {
+  const [ready, setReady] = useState(() => built.has(shader))
+  useEffect(() => {
+    if (ready) return
+    let live = true
+    turns = turns.then(() => new Promise((next) => {
+      if (!live) return next(null)
+      built.add(shader)
+      setReady(true)
+      setTimeout(next, 30)
+    }))
+    return () => { live = false }
+  }, [ready, shader])
+  return ready
+}
+
 /** The fonts these documents draw with; the number rises when they arrive, to draw again. */
 export function useDocFonts(docs: readonly VideoDoc[]): number {
   const [version, setVersion] = useState(0)

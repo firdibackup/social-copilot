@@ -204,9 +204,9 @@ export function CanvasLayer({ safe }: { safe: boolean }) {
       className="absolute inset-0 touch-none rounded-lg [container-type:inline-size] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent">
       {safe && zone && (
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden rounded-lg text-center text-[10px] font-medium text-white">
-          <div className="absolute inset-x-0 top-0 flex items-end justify-center border-b border-dashed border-white bg-red-500/25 pb-1" style={{ height: `${zone.top * 100}%` }}>{t('safeTop')}</div>
-          <div className="absolute inset-x-0 bottom-0 flex items-start justify-center border-t border-dashed border-white bg-red-500/25 pt-1" style={{ height: `${zone.bottom * 100}%` }}>{t('safeBottom')}</div>
-          <div className="absolute border-x border-dashed border-white" style={{ top: `${zone.top * 100}%`, bottom: `${zone.bottom * 100}%`, left: `${zone.side * 100}%`, right: `${zone.side * 100}%` }} />
+          <div className="absolute inset-x-0 top-0 flex items-end justify-center border-b border-dashed border-[#fff] bg-red-500/25 pb-1" style={{ height: `${zone.top * 100}%` }}>{t('safeTop')}</div>
+          <div className="absolute inset-x-0 bottom-0 flex items-start justify-center border-t border-dashed border-[#fff] bg-red-500/25 pt-1" style={{ height: `${zone.bottom * 100}%` }}>{t('safeBottom')}</div>
+          <div className="absolute border-x border-dashed border-[#fff]" style={{ top: `${zone.top * 100}%`, bottom: `${zone.bottom * 100}%`, left: `${zone.side * 100}%`, right: `${zone.side * 100}%` }} />
         </div>
       )}
       {guides.x !== null && <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 w-px bg-accent" style={{ left: `${(guides.x / W) * 100}%` }} />}
@@ -217,13 +217,13 @@ export function CanvasLayer({ safe }: { safe: boolean }) {
       {lead && !typing && (
         <div className="pointer-events-none absolute" style={place(lead)} onPointerDown={grab}>
           {CORNERS.map(([x, y]) => (
-            <Handle key={`${x}${y}`} grip="scale" name={t('resize')} cursor={x === y ? 'cursor-nwse-resize' : 'cursor-nesw-resize'} style={{ left: `${x * 100}%`, top: `${y * 100}%` }}><span className="size-3 rounded-[3px] border-2 border-accent bg-white" /></Handle>
+            <Handle key={`${x}${y}`} grip="scale" name={t('resize')} cursor={x === y ? 'cursor-nwse-resize' : 'cursor-nesw-resize'} style={{ left: `${x * 100}%`, top: `${y * 100}%` }}><span className="size-3 rounded-[3px] border-2 border-accent bg-[#fff]" /></Handle>
           ))}
           {lead.kind === 'text' && ([-1, 1] as const).map((side) => (
-            <Handle key={side} grip={`width:${side}`} name={t('wider')} cursor="cursor-ew-resize" style={{ left: side < 0 ? '0%' : '100%', top: '50%' }}><span className="h-5 w-1.5 rounded-full border border-accent bg-white" /></Handle>
+            <Handle key={side} grip={`width:${side}`} name={t('wider')} cursor="cursor-ew-resize" style={{ left: side < 0 ? '0%' : '100%', top: '50%' }}><span className="h-5 w-1.5 rounded-full border border-accent bg-[#fff]" /></Handle>
           ))}
           <Handle grip="rotate" name={t('rotate')} cursor="cursor-grab" style={{ left: '50%', top: 'calc(100% + 22px)' }}>
-            <span className="size-3.5 rounded-full border-2 border-accent bg-white" />
+            <span className="size-3.5 rounded-full border-2 border-accent bg-[#fff]" />
           </Handle>
         </div>
       )}

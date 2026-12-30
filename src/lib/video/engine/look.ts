@@ -4,6 +4,7 @@
  */
 import type { Look } from '../doc'
 import { clamp } from './anim'
+import { gradeOf } from './grade'
 
 interface Tint { color: string; mode: GlobalCompositeOperation; alpha: number }
 
@@ -28,7 +29,7 @@ export function lookFilter(look: Look): string {
 }
 
 export const lookTint = (look: Look) => PRESETS[look.filter].tint
-export const hasLook = (look: Look) => lookFilter(look) !== '' || lookTint(look) !== null
+export const hasLook = (look: Look) => lookFilter(look) !== '' || lookTint(look) !== null || gradeOf(look) !== null
 
 export const supportsFilter = (ctx: CanvasRenderingContext2D) => typeof (ctx as { filter?: unknown }).filter === 'string'
 

@@ -4,10 +4,11 @@ import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { AudioItem } from '../doc'
 import { audioSegments, speechSpans } from './audio'
-import { integratedLoudness, loudnessGain, mixDecoded, peakCurve, type Decoded } from './loudness'
+import { integratedLoudness, loudnessGain, mixDecoded, peakCurve, segmentSource, type Decoded } from './loudness'
 import { ffmpeg, output } from './node/media'
 import { earlyMs, measureLoudness, mixAudio, mixSamples, TARGET_PEAK } from './node/mix'
 import { clip, doc } from './test-doc'
+import { changeVoice } from './voice-fx'
 
 let dir = ''
 beforeAll(async () => {
@@ -43,6 +44,19 @@ describe('preview loudness', () => {
     const mine = mixDecoded(audioSegments(project()), speechSpans(project()), (id) => sources[id], 6000)
     const theirs = (await mixSamples(project(), files())).samples
     expect(mine.length).toBe(theirs.length)
+    let worst = 0
+    for (let i = 0; i < mine.length; i++) worst = Math.max(worst, Math.abs(mine[i] - theirs[i]))
+    expect(worst).toBeLessThan(0.001)
+  })
+
+  it('changes a voice in the render as in the preview', async () => {
+    const changed = project()
+    changed.audio[0].effect = 'chipmunk'
+    const [voice, music] = [await decoded(files().voice.path, 1), await decoded(files().music.path, 2)]
+    const heard = changeVoice(segmentSource(voice, audioSegments(changed)[0]), 'chipmunk')
+    const sources: Record<string, Decoded> = { voice: [0, 1].map((c) => Float32Array.from(voice[0], (_, i) => heard[i * 2 + c])), music }
+    const mine = mixDecoded(audioSegments(changed), speechSpans(changed), (id) => sources[id], 6000)
+    const theirs = (await mixSamples(changed, files())).samples
     let worst = 0
     for (let i = 0; i < mine.length; i++) worst = Math.max(worst, Math.abs(mine[i] - theirs[i]))
     expect(worst).toBeLessThan(0.001)

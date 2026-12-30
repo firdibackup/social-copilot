@@ -247,7 +247,7 @@ export function remove(doc: VideoDoc, id: string): VideoDoc {
 /** Every edge something can snap to, without the item or items being dragged. */
 export function snapPoints(doc: VideoDoc, exclude?: string | ReadonlySet<string>, playheadMs?: number): number[] {
   const skipped = (id: string) => (typeof exclude === 'string' ? id === exclude : !!exclude?.has(id))
-  const points = new Set<number>([0, projectDurationMs(doc)])
+  const points = new Set<number>([0, projectDurationMs(doc), ...doc.markers ?? []])
   if (playheadMs !== undefined) points.add(Math.round(playheadMs))
   for (const span of clipSpans(doc)) if (!skipped(span.clip.id)) { points.add(span.startMs); points.add(span.endMs) }
   for (const track of TRACKS) {

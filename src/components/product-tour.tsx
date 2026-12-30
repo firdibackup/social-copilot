@@ -195,7 +195,8 @@ export function ProductTour({ userId, instagramConnected }: { userId: string; in
     const release = () => { if (held.current !== openPage()) held.current = null }
     const look = () => {
       release()
-      const app = !isSeen(APP_TOUR)
+      // The video editor has no menu to point at: the app tour waits for the next page.
+      const app = !isSeen(APP_TOUR) && !/^\/video\/./.test(pathname)
       const pending = pendingTours(pathname, isSeen)
       if (!app && pending.length === 0) return
       for (const target of awaited(pending)) if (onScreen(target)) witnessed.current.add(target)

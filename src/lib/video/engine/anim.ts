@@ -1,5 +1,8 @@
-/** Easing, keyframes and the enter/exit animations of overlays and texts. Pure. */
-import type { Anim, Ease, Keyframe, Transform } from '../doc'
+/**
+ * Easing, keyframes and the animations of overlays and texts. Pure. The loops and the ways in and out from `flyUp` to
+ * `glitch` follow CanCut 0.5.2 (MIT, see fx/LICENSE-CANCUT.txt).
+ */
+import type { Anim, Ease, Keyframe, Loop, Transform } from '../doc'
 
 export const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
 export const lerp = (from: number, to: number, t: number) => from + (to - from) * t
@@ -49,6 +52,11 @@ export const typewriterMs = (durationMs: number, chars: number) => Math.min(Math
 export interface Animated extends Transform {
   /** Share of the characters shown (typewriter); 1 for everything else. */
   reveal: number
+  /** The part of its width that shows, from and to a share of it. */
+  wipe?: readonly [number, number]
+  /** Strength of these effects on it, 0 to 1. */
+  blur?: number
+  glitch?: number
 }
 
 const overshoot = (t: number) => { const s = 1.9; const x = t - 1; return x * x * ((s + 1) * x + s) + 1 }
@@ -79,18 +87,59 @@ function apply(state: Animated, anim: Anim, presence: number, leaving: boolean):
     case 'slideRight': state.x -= travel * 2; state.opacity *= out; break
     case 'bounce': state.y -= 0.12 * (1 - bounceOut(p)); state.opacity *= clamp(p * 3, 0, 1); break
     case 'typewriter': state.reveal = Math.min(state.reveal, p); break
+    // Coming in it starts outside the frame; going out it leaves on the other side.
+    case 'flyLeft': state.x += (1 - out) * (leaving ? -1 : 1); break
+    case 'flyRight': state.x -= (1 - out) * (leaving ? -1 : 1); break
+    case 'flyUp': state.y += (1 - out) * (leaving ? -1 : 1); break
+    case 'flyDown': state.y -= (1 - out) * (leaving ? -1 : 1); break
+    case 'zoomIn': state.scale *= 0.3 + 0.7 * out; state.opacity *= Math.min(1, p * 2); break
+    case 'zoomOut': state.scale *= 2 - out; state.opacity *= Math.min(1, p * 2); break
+    case 'spin': state.rotation -= (1 - out) * (leaving ? -180 : 180); state.scale *= 0.2 + 0.8 * out; state.opacity *= Math.min(1, p * 2); break
+    // A damped spring that ends on its own size.
+    case 'spring': state.scale *= Math.max(0, 1 - Math.exp(-6 * p) * Math.cos(14 * p) * (1 - p)); break
+    case 'blur': state.blur = Math.max(state.blur ?? 0, 1 - p); state.opacity *= Math.min(1, p * 1.5); break
+    case 'glitch': state.glitch = Math.max(state.glitch ?? 0, 1 - p); state.opacity *= Math.min(1, p * 3); break
+    case 'wipe': state.wipe = leaving ? [1 - out, 1] : [0, out]; break
   }
 }
 
-/** Keyframes first, then the way in and the way out. */
+/** `t` in rounds of a second. */
+function repeat(state: Animated, loop: Loop, t: number): void {
+  const wave = Math.sin(t * Math.PI * 2)
+  const round = t - Math.floor(t)
+  const beat = (at: number) => Math.exp(-(((round - at) / 0.06) ** 2))
+  switch (loop) {
+    case 'pulse': state.scale *= 1 + 0.08 * wave; break
+    case 'sway': state.rotation += 7 * wave; break
+    case 'float': state.y += 0.025 * wave; break
+    case 'shake':
+      state.x += 0.008 * Math.sin(t * 41)
+      state.y += 0.008 * Math.cos(t * 53)
+      state.rotation += 1.2 * Math.sin(t * 47)
+      break
+    case 'rotate': state.rotation += round * 360; break
+    case 'blink': state.opacity *= 0.5 + 0.5 * Math.cos(t * Math.PI * 2); break
+    case 'heartbeat': state.scale *= 1 + 0.16 * beat(0.12) + 0.1 * beat(0.34); break
+  }
+}
+
+type Moving = { durationMs: number; transform: Transform; keyframes: readonly Keyframe[]; enter: Anim; exit: Anim; enterMs?: number; exitMs?: number; loop?: Loop }
+
+/** How long the item takes to be all there. */
+export const enterMsOf = (item: Pick<Moving, 'durationMs' | 'enter' | 'enterMs'>, chars = 0) =>
+  item.enterMs !== undefined ? Math.min(item.enterMs, item.durationMs * 0.6)
+    : item.enter === 'typewriter' ? typewriterMs(item.durationMs, chars) : animMs(item.durationMs)
+
+/** Keyframes first, then the loop, the way in and the way out. */
 export function itemState(
-  item: { durationMs: number; transform: Transform; keyframes: readonly Keyframe[]; enter: Anim; exit: Anim },
+  item: Moving,
   localMs: number,
   chars = 0,
 ): Animated {
   const state: Animated = { ...keyframed(item.transform, item.keyframes, localMs), reveal: 1 }
-  const enterMs = item.enter === 'typewriter' ? typewriterMs(item.durationMs, chars) : animMs(item.durationMs)
-  const exitMs = item.exit === 'typewriter' ? typewriterMs(item.durationMs, chars) : animMs(item.durationMs)
+  const enterMs = enterMsOf(item, chars)
+  const exitMs = enterMsOf({ durationMs: item.durationMs, enter: item.exit, enterMs: item.exitMs }, chars)
+  if (item.loop) repeat(state, item.loop, Math.max(0, localMs) / 1000)
   if (enterMs > 0) apply(state, item.enter, localMs / enterMs, false)
   if (exitMs > 0) apply(state, item.exit, (item.durationMs - localMs) / exitMs, true)
   return state

@@ -60,8 +60,8 @@ export function ContextMenu({ x, y, label, entries, close }: { x: number; y: num
 }
 
 const SHORTCUTS = [
-  ['space', 'Space'], ['frame', '← →'], ['second', 'Shift ← →'], ['ends', 'Home / End'], ['split', 'S'], ['trim', 'Q / W'], ['nudge', 'Alt ← →'],
-  ['duplicate', 'mod D'], ['remove', 'Delete'], ['undo', 'mod Z / mod Shift Z'], ['all', 'mod A'], ['none', 'Esc'], ['text', 'T'], ['snap', 'N'],
+  ['space', 'Space'], ['frame', '← →'], ['second', 'Shift ← →'], ['ends', 'Home / End'], ['split', 'S / mod B'], ['splitAll', 'mod Shift B'], ['marker', 'M'], ['import', 'mod I'], ['export', 'mod E'], ['trim', 'Q / W'], ['nudge', 'Alt ← →'],
+  ['duplicate', 'mod D'], ['remove', 'Delete / Backspace'], ['undo', 'mod Z / mod Y'], ['all', 'mod A'], ['group', 'mod G'], ['ungroup', 'mod Shift G'], ['none', 'Esc'], ['text', 'T'], ['snap', 'N'],
   ['zoom', 'mod + / mod −'], ['fit', 'Shift 1'], ['fullscreen', 'F'], ['move', '← ↑ → ↓'], ['help', '?'],
 ] as const
 
@@ -73,7 +73,7 @@ export function ShortcutsDialog({ close }: { close: () => void }) {
   const mod = useModKey()
   return (
     <dialog ref={dialog} onClose={close} onClick={(event) => { if (event.target === event.currentTarget) close() }} aria-label={t('shortcuts')}
-      className="m-auto max-h-[85dvh] w-[min(92vw,26rem)] rounded-2xl border border-hairline bg-white p-0 text-ink backdrop:bg-ink/40">
+      className="m-auto max-h-[85dvh] w-[min(92vw,26rem)] rounded-2xl border border-hairline bg-white p-0 text-ink backdrop:bg-black/50">
       <div className="p-4">
         <div className="mb-2 flex items-center justify-between gap-3">
           <h2 className="text-base font-semibold">{t('shortcuts')}</h2>

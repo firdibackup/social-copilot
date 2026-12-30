@@ -9,7 +9,7 @@ import { confirmDialog } from '@/components/confirm-dialog'
 import { showUpgradeDialog, UPGRADE_HREF } from '@/components/upgrade-dialog'
 import { errorCode, followJob, followMedia, plainUrl, videoApi } from '@/lib/video/client'
 import { IMAGE_PROMPT_MAX, type MediaHit, type VideoErrorCode, type VideoJob, type VideoMedia } from '@/lib/video/options'
-import { ALERT, Chips, clock, cx, FIELD, FOCUS, IconButton, Note, PRIMARY, SECONDARY, Segmented } from './controls'
+import { ALERT, Chips, clock, cx, FIELD, FOCUS, IconButton, Note, PRIMARY, SECONDARY, Sided } from './controls'
 import { DRAGGED_FILE } from './drop-zone'
 import { useEditor } from './editor-context'
 import { ContextMenu, type MenuEntry } from './timeline-menu'
@@ -29,40 +29,37 @@ export interface MediaActions {
 
 interface ImagePrice { cost: number; left: number; trial: boolean }
 
-const TABS = ['mine', 'search', 'link', 'ai'] as const
-const ACCEPT = 'video/mp4,video/quicktime,video/webm,.mkv,audio/*,image/jpeg,image/png,image/webp,image/avif'
-const GRID = 'grid grid-cols-2 gap-x-2.5 gap-y-3'
+const TABS = ['mine', 'aset', 'search', 'link', 'ai'] as const
+export const ACCEPT = 'video/mp4,video/quicktime,video/webm,.mkv,audio/*,image/jpeg,image/png,image/webp,image/avif'
+const GRID = 'grid grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] gap-x-2.5 gap-y-3'
 
 /** Files to put in the video: the owner's own, Wikimedia Commons, a link, or one the AI draws (SPEK-UI 8.2). */
 export function MediaPanel() {
   const t = useTranslations('video.media')
   const [tab, setTab] = useState<(typeof TABS)[number]>('mine')
   return (
-    <div className="space-y-4 px-4 pb-6">
+    <Sided label={t('source')} value={tab} options={TABS.map((key) => [key, t(key)] as const)} onChange={setTab}>
       <UploadButton from="media" accept={ACCEPT} className={cx(PRIMARY, 'w-full')}><Upload size={16} aria-hidden="true" />{t('upload')}</UploadButton>
       <StorageNote openMine={tab === 'mine' ? null : () => setTab('mine')} />
-      <Segmented label={t('source')} value={tab} options={TABS.map((key) => [key, t(key)] as const)} onChange={setTab} />
-      {tab === 'mine' && <Mine />}
+      {(tab === 'mine' || tab === 'aset') && <Files place={tab} />}
       {/* These stay: what was typed, and a file still being fetched. */}
       <div hidden={tab !== 'search'}><Search /></div>
       <div hidden={tab !== 'link'}><LinkForm /></div>
       <div hidden={tab !== 'ai'}><Draw active={tab === 'ai'} /></div>
-    </div>
+    </Sided>
   )
 }
 
-function Mine() {
+function Files({ place }: { place: 'mine' | 'aset' }) {
   const t = useTranslations('video')
   const { panel, library, media: actions } = useEditor()
   const { load } = library
-  const [place, setPlace] = useState<'mine' | 'aset'>('mine')
   const open = panel === 'media'
   useEffect(() => { if (open) load(place) }, [open, place, load])
   const files = library[place]
   const sending = place === 'mine' ? library.sending.filter((one) => one.from === 'media') : []
   return (
     <div className="space-y-4">
-      <Chips label={t('media.place')} value={place} options={[['mine', t('media.allVideos')], ['aset', t('media.fromAset')]]} onChange={setPlace} />
       {library.error && <p role="alert" className={ALERT}>{t(`errors.${library.error}`)}</p>}
       {files === null && !library.error && <p role="status" className="text-sm text-ink-muted">{t('editor.loading')}</p>}
       {files?.length === 0 && !sending.length && <p className="text-sm text-ink-muted">{t(place === 'aset' ? 'media.asetEmpty' : 'media.empty')}</p>}
@@ -119,7 +116,7 @@ function Tile({ picture, icon: Icon = ImageIcon, durationMs, name, label, cover,
         <span className="relative flex aspect-square items-center justify-center overflow-hidden rounded-lg bg-zinc-100 text-ink-muted">
           {/* eslint-disable-next-line @next/next/no-img-element -- a signed link of one hour or the provider's thumbnail, already small */}
           {picture ? <img src={picture} alt="" draggable={false} loading="lazy" referrerPolicy="no-referrer" className="size-full object-cover" /> : <Icon size={28} aria-hidden="true" />}
-          {durationMs > 0 && <span className="absolute bottom-1.5 left-1.5 flex items-center gap-1 rounded bg-ink/80 px-1.5 py-0.5 text-[11px] font-medium text-white tabular-nums"><Film size={11} aria-hidden="true" />{clock(durationMs)}</span>}
+          {durationMs > 0 && <span className="absolute bottom-1.5 left-1.5 flex items-center gap-1 rounded bg-black/75 px-1.5 py-0.5 text-[11px] font-medium text-white tabular-nums"><Film size={11} aria-hidden="true" />{clock(durationMs)}</span>}
           {cover && <span role="status" className="absolute inset-0 flex items-center justify-center bg-white/85 p-2 text-center text-xs text-ink">{cover}</span>}
         </span>
         {name && <span className="mt-1 block truncate pr-7 text-xs font-medium text-ink">{name}</span>}

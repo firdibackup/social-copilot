@@ -78,9 +78,9 @@ const same = (a: CoverChoice, b: CoverChoice) => {
 
 /** Nothing is loaded or drawn before the tool was opened once; after that it stays as it was left. */
 export function CoverPanel() {
-  const { panel } = useEditor()
-  const [opened, setOpened] = useState(panel === 'cover')
-  if (panel === 'cover' && !opened) setOpened(true)
+  const { coverOpen } = useEditor()
+  const [opened, setOpened] = useState(coverOpen)
+  if (coverOpen && !opened) setOpened(true)
   return opened && <Cover />
 }
 

@@ -1,31 +1,76 @@
 'use client'
 
-import { ArrowLeft, CircleAlert, Redo2, Undo2 } from 'lucide-react'
+import { ArrowLeft, ChevronDown, CircleAlert, Moon, Redo2, Sun, Undo2 } from 'lucide-react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { useTranslations } from 'next-intl'
-import { useRef } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { errorCode, videoApi } from '@/lib/video/client'
 import { cx, FOCUS, IconButton } from './controls'
 import { useEditor } from './editor-context'
-import { useModKey } from './shortcuts'
+import { ACCEPT } from './media-panel'
+import { useModKey, useShortcuts } from './shortcuts'
+import { switchTheme, useTheme } from './theme'
+import { ContextMenu, ShortcutsDialog } from './timeline-menu'
 
-/** Back and undo on the left, the name in the middle, what is saved and the one main button on the right. */
+/** The menu and what is saved on the left, the name in the middle, the colours and the one main button on the right. */
 export function Header() {
   const t = useTranslations('video.editor')
   const { undo, redo, canUndo, canRedo, locked } = useEditor()
   const mod = useModKey()
   return (
-    <header className="grid h-14 shrink-0 grid-cols-[1fr_minmax(0,420px)_1fr] items-center gap-2 border-b border-hairline bg-white px-3 max-lg:grid-cols-[auto_minmax(0,1fr)_auto] max-sm:gap-1 max-sm:px-1.5">
-      <div className="flex items-center gap-1">
-        <Link href="/video" aria-label={t('back')} title={t('back')} className={cx('inline-flex size-9 items-center justify-center rounded-lg text-ink hover:bg-zinc-100 max-lg:size-11', FOCUS)}><ArrowLeft size={18} aria-hidden="true" /></Link>
-        <span aria-hidden="true" className="mx-1 h-6 w-px bg-hairline max-sm:hidden" />
-        <IconButton icon={Undo2} label={t('undo')} keys={`${mod}+Z`} disabled={!canUndo || locked} onClick={undo} className="max-lg:size-11" />
-        <IconButton icon={Redo2} label={t('redo')} keys={`${mod}+Shift+Z`} disabled={!canRedo || locked} onClick={redo} className="max-lg:size-11 max-sm:hidden" />
+    <header className="grid h-12 shrink-0 grid-cols-[1fr_minmax(0,420px)_1fr] items-center gap-2 border-b border-hairline bg-white px-3 max-lg:h-14 max-lg:grid-cols-[auto_minmax(0,1fr)_auto] max-sm:gap-1 max-sm:px-1.5">
+      <div className="flex min-w-0 items-center gap-1">
+        <Link href="/video" aria-label={t('back')} title={t('back')} className={cx('inline-flex size-9 shrink-0 items-center justify-center rounded-lg text-ink hover:bg-zinc-100 max-lg:size-11', FOCUS)}><ArrowLeft size={18} aria-hidden="true" /></Link>
+        <Menu />
+        <div className="ml-2 flex min-w-0 max-lg:hidden"><SaveLabel /></div>
+        <IconButton icon={Undo2} label={t('undo')} keys={`${mod}+Z`} disabled={!canUndo || locked} onClick={undo} className="size-11 lg:hidden" />
+        <IconButton icon={Redo2} label={t('redo')} keys={`${mod}+Shift+Z`} disabled={!canRedo || locked} onClick={redo} className="size-11 max-sm:hidden lg:hidden" />
       </div>
       {/* On a phone the name and what is saved share the middle. */}
       <div className="flex min-w-0 flex-col items-center max-sm:[&>input]:h-7 max-sm:[&>input]:px-1"><Title /><div className="flex max-w-full sm:hidden"><SaveLabel /></div></div>
-      <div className="flex min-w-0 items-center justify-end gap-3"><div className="flex min-w-0 max-sm:hidden"><SaveLabel /></div><FinishButton /></div>
+      <div className="flex min-w-0 items-center justify-end gap-2">
+        <div className="flex min-w-0 max-sm:hidden lg:hidden"><SaveLabel /></div>
+        <div className="max-sm:hidden"><ThemeButton /></div>
+        <FinishButton />
+      </div>
     </header>
+  )
+}
+
+export function ThemeButton() {
+  const t = useTranslations('video.editor')
+  const dark = useTheme() === 'dark'
+  return <IconButton icon={dark ? Sun : Moon} label={t(dark ? 'light' : 'dark')} onClick={switchTheme} className="max-lg:size-11" />
+}
+
+/** What the whole video can do, for a laptop. */
+function Menu() {
+  const t = useTranslations('video')
+  const router = useRouter()
+  const { library, openPanel, openFinish, total, locked, finishAt } = useEditor()
+  const input = useRef<HTMLInputElement>(null)
+  const [at, setAt] = useState<{ x: number; y: number } | null>(null)
+  const [help, setHelp] = useState(false)
+  useLayoutEffect(() => () => { setAt(null); setHelp(false) }, [])
+  const mod = useModKey()
+  const canImport = !library.full && !locked
+  const pick = () => { if (canImport) { openPanel('media'); input.current?.click() } }
+  useShortcuts({ 'mod+i': pick }, finishAt === null)
+  return (
+    <div className="max-lg:hidden">
+      <input ref={input} type="file" multiple hidden accept={ACCEPT} onChange={(event) => { const files = [...event.target.files ?? []]; event.target.value = ''; if (files.length) library.send(files, { from: 'media' }) }} />
+      <button type="button" aria-haspopup="menu" aria-expanded={at !== null} className={cx('inline-flex h-9 items-center gap-1 rounded-lg px-2.5 text-sm font-medium text-ink hover:bg-zinc-100', FOCUS)}
+        onClick={(event) => { const box = event.currentTarget.getBoundingClientRect(); setAt({ x: box.left, y: box.bottom + 4 }) }}>{t('editor.menu')}<ChevronDown size={14} aria-hidden="true" /></button>
+      {at && <ContextMenu {...at} label={t('editor.menu')} close={() => setAt(null)} entries={[
+        { label: t('editor.import'), keys: `${mod} I`, disabled: !canImport, run: pick },
+        { label: t('panels.cover'), keys: '', disabled: locked, run: () => openPanel('cover') },
+        { label: t('editor.finish'), keys: `${mod} E`, disabled: !total || locked, run: openFinish },
+        { label: t('kanvas.shortcuts'), keys: '?', run: () => setHelp(true) },
+        { label: t('editor.back'), keys: '', run: () => router.push('/video') },
+      ]} />}
+      {help && <ShortcutsDialog close={() => setHelp(false)} />}
+    </div>
   )
 }
 

@@ -1,30 +1,32 @@
 'use client'
 
-import { PanelLeftClose } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import type { ComponentType } from 'react'
-import { cx, IconButton } from './controls'
+import { cx, SideList } from './controls'
 import { PANELS, useEditor, type PanelId } from './editor-context'
 import { MediaPanel } from './media-panel'
 import { CaptionsPanel } from './panel-captions'
 import { CoverPanel } from './panel-cover'
+import { EffectsPanel } from './panel-effects'
 import { FiltersPanel } from './panel-filters'
 import { MusicPanel } from './panel-music'
 import { ScriptPanel } from './panel-script'
+import { SfxPanel } from './panel-sfx'
 import { TextPanel } from './panel-text'
 import { TransitionsPanel } from './panel-transitions'
 import { VoicePanel } from './panel-voice'
+import { ToolTabs } from './tool-rail'
 
 const BODY: Record<PanelId, ComponentType> = {
-  script: ScriptPanel, media: MediaPanel, text: TextPanel, captions: CaptionsPanel, transitions: TransitionsPanel, filters: FiltersPanel, voice: VoicePanel, music: MusicPanel, cover: CoverPanel,
+  script: ScriptPanel, media: MediaPanel, text: TextPanel, captions: CaptionsPanel, effects: EffectsPanel, transitions: TransitionsPanel, filters: FiltersPanel, voice: VoicePanel, music: MusicPanel, sfx: SfxPanel, cover: CoverPanel,
 }
 /** These stay alive behind another tool: an upload, a recording or a sentence being spoken goes on. */
-const KEPT: readonly PanelId[] = ['script', 'media', 'captions', 'voice', 'music', 'cover']
+const KEPT: readonly PanelId[] = ['script', 'media', 'captions', 'voice', 'music', 'sfx', 'cover']
 
 /** The bodies of the panels, of which one shows. */
-export function PanelBodies() {
+export function PanelBodies({ aside }: { aside?: boolean }) {
   const { panel, locked } = useEditor()
-  return PANELS.filter((id) => id === panel || KEPT.includes(id)).map((id) => {
+  return PANELS.filter((id) => id !== 'cover' || !aside).filter((id) => id === panel || KEPT.includes(id)).map((id) => {
     const Body = BODY[id]
     return <div key={id} hidden={id !== panel} inert={locked} className={cx(locked && 'opacity-50')}><Body /></div>
   })
@@ -33,13 +35,14 @@ export function PanelBodies() {
 export function LeftPanel() {
   const t = useTranslations('video')
   const { panel, openPanel } = useEditor()
+  const sound = panel === 'music' || panel === 'sfx' || panel === 'voice'
   return (
-    <aside aria-label={panel ? t(`panels.${panel}`) : undefined} hidden={!panel} className={cx('w-[280px] shrink-0 flex-col border-r border-hairline bg-white min-[1360px]:w-[300px]', panel && 'flex')}>
-      <div className="flex h-13 shrink-0 items-center justify-between pr-2 pl-4">
-        <h2 className="text-base font-semibold text-ink">{panel && t(`panels.${panel}`)}</h2>
-        <IconButton icon={PanelLeftClose} label={t('editor.closePanel')} className="text-ink-muted" onClick={() => openPanel(null)} />
+    <aside aria-label={t(`panels.${panel}`)} className="flex h-full flex-col overflow-hidden rounded-lg bg-white">
+      <ToolTabs />
+      <div className={cx('min-h-0 flex-1 overflow-y-auto pt-3', sound && 'flex items-start')}>
+        {sound && <SideList label={t('panels.audio')} value={panel} options={(['music', 'sfx', 'voice'] as const).map((id) => [id, t(`panels.${id}`)] as const)} onChange={openPanel} />}
+        <div className="min-w-0 flex-1"><PanelBodies aside /></div>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto"><PanelBodies /></div>
     </aside>
   )
 }

@@ -38,11 +38,18 @@ export interface Voices {
   remake: (ids: readonly string[]) => Promise<void>
   /** A new sentence at the playhead. False when it could not be spoken (`failed` says why). */
   add: (text: string) => Promise<boolean>
+  /** Any text spoken, to be heard first. The last ones are kept, so hearing and placing it makes the voice once. */
+  tryOut: (text: string, reader: Reader) => Promise<Tried | null>
+  /** Puts it on the timeline as an item of its own, with its words in the subtitles when they are wanted. */
+  putTried: (tried: Tried, atMs: number, subtitles: boolean) => void
   /** The sentence that is heard, or waits, at a moment. */
   at: (ms: number) => { id: string; text: string } | null
   /** Puts the owner's own voice in place of that sentence's, or at a moment. */
   putOwn: (file: VideoMedia, to: { id: string } | { atMs: number }) => void
 }
+
+export interface Tried { key: string; text: string; reader: Reader; spoken: SpokenPart; file: VideoMedia }
+export const triedKey = (text: string, { voice, ratePct }: Reader) => [voice, ratePct, text.trim()].join('|')
 
 async function speak(text: string, { voice, ratePct }: Reader): Promise<{ spoken: SpokenPart; file: VideoMedia }> {
   const { jobId } = await videoApi<{ jobId: string }>('voice', { method: 'POST', body: { text, voice, ratePct } })
@@ -60,6 +67,7 @@ export function useVoices({ doc, latest, edit, files, addFiles, playhead }: {
   const [failed, setFailed] = useState<Voices['failed']>(null)
   const now = useRef({ drafts, files })
   const runs = useRef(0)
+  const tried = useRef<readonly Tried[]>([])
   useEffect(() => { now.current = { drafts, files } })
 
   const first = doc.audio.find((item) => isVoice(item.voice?.name))?.voice
@@ -129,6 +137,25 @@ export function useVoices({ doc, latest, edit, files, addFiles, playhead }: {
         setFailed({ ids: [], error: errorCode(cause) })
         return false
       }
+    },
+    tryOut: async (words, as) => {
+      const text = words.trim()
+      const key = triedKey(text, as)
+      const known = tried.current.find((one) => one.key === key)
+      if (known) return known
+      setFailed(null)
+      try {
+        const made = { key, text, reader: as, ...await speak(text, as) }
+        tried.current = [made, ...tried.current].slice(0, 10)
+        return made
+      } catch (cause) {
+        setFailed({ ids: [], error: errorCode(cause) })
+        return null
+      }
+    },
+    putTried: ({ text, reader: { voice, ratePct }, spoken, file }, atMs, subtitles) => {
+      addFiles([file])
+      edit((before) => insertVoice(before, subtitles ? spoken : { ...spoken, words: [] }, { name: voice, text, ratePct, clipId: null }, atMs).doc)
     },
     at: (ms) => {
       const line = lines.find((one) => ms >= one.startMs && ms < one.endMs)

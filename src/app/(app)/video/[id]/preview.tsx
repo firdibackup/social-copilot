@@ -1,9 +1,10 @@
 'use client'
 
-import { Maximize, Minimize, Pause, Play, ShieldCheck } from 'lucide-react'
+import { Maximize, Minimize, Pause, Play, ShieldCheck, SkipBack, StepBack, StepForward } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { VIDEO_SIZES, type Media } from '@/lib/video/doc'
+import { FRAME_MS } from '@/lib/video/engine/arrange'
 import { unsupportedCharacters } from '@/lib/video/engine/fonts'
 import { supportsFilter } from '@/lib/video/engine/look'
 import { activeClips, clipSpans, isVisible } from '@/lib/video/engine/time'
@@ -15,7 +16,6 @@ import { useOutOfFrame } from './use-boxes'
 import { usePlayhead } from './use-player'
 
 const noChange = () => () => undefined
-const CORNER = 'bg-white/90 text-ink shadow-sm hover:bg-white'
 
 export function Preview() {
   const { canvasRef, doc, playhead, state, toggle, seek, select, total, finishAt, say } = useEditor()
@@ -51,7 +51,7 @@ export function Preview() {
 
   const toggleKey = state === 'paused' ? 'play' : 'pause'
   return (
-    <section ref={frame} aria-label={t('label')} className={cx('relative flex min-h-0 min-w-0 flex-col', full ? 'bg-black' : 'bg-zinc-100')}>
+    <section ref={frame} aria-label={t('label')} className={cx('relative flex min-h-0 min-w-0 flex-col', full ? 'bg-black' : 'bg-[var(--editor-stage)]')}>
       {!full && <Warnings />}
       <div className="flex min-h-0 flex-1 items-center justify-center p-3 [container-type:size]" onPointerDown={(event) => { if (event.target === event.currentTarget) select(null) }}>
         <div className="relative" style={{ aspectRatio: `${width} / ${height}`, height: `min(100cqh, 100cqw * ${height / width})` }}>
@@ -62,25 +62,25 @@ export function Preview() {
       </div>
       {full ? (
         <div className="flex shrink-0 items-center gap-3 px-4 pb-3 text-white">
-          <IconButton icon={state === 'paused' ? Play : Pause} label={t(toggleKey)} keys="Space" disabled={!total} onClick={toggle} className="bg-white text-ink hover:bg-zinc-200" />
+          <IconButton icon={state === 'paused' ? Play : Pause} label={t(toggleKey)} keys="Space" disabled={!total} onClick={toggle} className="bg-[#fff] text-[#171827] hover:bg-[#e7e7f0]" />
           <Scrub playhead={playhead} total={total} seek={seek} label={k('position')} />
-          <IconButton icon={Minimize} label={k('exit')} keys="F" onClick={toggleFull} className="text-white hover:bg-white/15" />
+          <IconButton icon={Minimize} label={k('exit')} keys="F" onClick={toggleFull} className="text-white hover:bg-[#fff]/15" />
         </div>
       ) : (
-        <>
-          {!!total && (
-            <div className="absolute right-3 bottom-3 flex flex-col gap-1.5 max-lg:bottom-14">
-              <button type="button" title={k('ratio', { ratio: doc.ratio })} aria-label={k('ratio', { ratio: doc.ratio })} onClick={() => select(null)}
-                className={cx('flex size-9 items-center justify-center rounded-lg text-[11px] font-semibold', CORNER, FOCUS)}>{doc.ratio}</button>
-              {doc.ratio === '9:16' && <IconButton icon={ShieldCheck} label={k('safe')} active={safe} onClick={() => setSafe(!safe)} className={safe ? 'shadow-sm' : CORNER} />}
-              {canFill && <IconButton icon={Maximize} label={k('fullscreen')} keys="F" onClick={toggleFull} className={CORNER} />}
-            </div>
-          )}
-          <div className="flex shrink-0 items-center justify-center gap-2 pb-2 lg:hidden">
-            <IconButton icon={state === 'paused' ? Play : Pause} label={t(toggleKey)} keys="Space" disabled={!total} onClick={toggle} className="bg-ink text-white hover:bg-zinc-700" />
-            <Time playhead={playhead} total={total} />
+        <div className="grid shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-2 border-t border-hairline bg-white px-3 py-1">
+          <Time playhead={playhead} total={total} />
+          <Transport />
+          <div className="flex items-center justify-end gap-0.5">
+            {!!total && (
+              <>
+                <button type="button" title={k('ratio', { ratio: doc.ratio })} aria-label={k('ratio', { ratio: doc.ratio })} onClick={() => select(null)}
+                  className={cx('flex h-7 items-center justify-center rounded-md border border-hairline px-1.5 text-[11px] font-semibold text-ink hover:bg-zinc-100', FOCUS)}>{doc.ratio}</button>
+                {doc.ratio === '9:16' && <IconButton icon={ShieldCheck} label={k('safe')} active={safe} onClick={() => setSafe(!safe)} />}
+                {canFill && <IconButton icon={Maximize} label={k('fullscreen')} keys="F" onClick={toggleFull} />}
+              </>
+            )}
           </div>
-        </>
+        </div>
       )}
     </section>
   )
@@ -139,7 +139,7 @@ function Missing() {
   const slow = useSlow(!arrived || state === 'loading')
   if (!missing.length && !slow) return null
   return (
-    <p role="status" className="pointer-events-none absolute inset-x-3 top-1/2 -translate-y-1/2 rounded-lg bg-zinc-800/90 px-3 py-2 text-center text-sm text-white">
+    <p role="status" className="pointer-events-none absolute inset-x-3 top-1/2 -translate-y-1/2 rounded-lg bg-black/80 px-3 py-2 text-center text-sm text-white">
       {t(missing.includes('failed') ? 'broken' : missing.length ? 'preparing' : 'loading')}
     </p>
   )
@@ -156,5 +156,20 @@ function Scrub({ playhead, total, seek, label }: { playhead: Parameters<typeof u
 }
 
 function Time({ playhead, total }: { playhead: Parameters<typeof usePlayhead>[0]; total: number }) {
-  return <span className="w-24 text-center text-xs text-ink-muted tabular-nums">{clock(usePlayhead(playhead), true)} / {clock(total)}</span>
+  return <p className="truncate text-xs text-ink-muted tabular-nums"><span className="font-semibold text-ink">{clock(usePlayhead(playhead), true)}</span> / {clock(total, true)}</p>
+}
+
+function Transport() {
+  const { playhead, playing, total, seek, toggle } = useEditor()
+  const t = useTranslations('video.kanvas')
+  const preview = useTranslations('video.preview')
+  const step = (by: number) => seek(Math.max(0, Math.min(total - FRAME_MS, playhead.get() + by)))
+  return (
+    <div className="flex items-center gap-0.5">
+      <IconButton icon={SkipBack} label={t('toStart')} keys="Home" disabled={!total} onClick={() => seek(0)} className="max-lg:hidden" />
+      <IconButton icon={StepBack} label={t('back')} keys="←" disabled={!total} onClick={() => step(-FRAME_MS)} className="max-lg:hidden" />
+      <IconButton icon={playing ? Pause : Play} label={preview(playing ? 'pause' : 'play')} keys={t('spaceKey')} disabled={!total} onClick={toggle} className="[&>svg]:fill-current" />
+      <IconButton icon={StepForward} label={t('forward')} keys="→" disabled={!total} onClick={() => step(FRAME_MS)} className="max-lg:hidden" />
+    </div>
+  )
 }

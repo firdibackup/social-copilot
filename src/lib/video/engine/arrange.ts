@@ -7,6 +7,7 @@ import { CAPTIONS_ID } from './boxes'
 import { clamp } from './anim'
 import { clipOf, follow } from './attach'
 import { duplicate, MIN_ITEM_MS, remove, reorderClip, snap, split, trim } from './edit'
+import { freshGroups } from './groups'
 import { pictureSpan } from '../timeline'
 import { clipSpans, projectDurationMs } from './time'
 
@@ -153,7 +154,7 @@ export function duplicateMany(doc: VideoDoc, ids: readonly string[], newId: () =
       if (clips.includes(id)) copied.push(id)
     } else if (clips.includes(id)) full = true
   }
-  return { doc: next, ids: made, full }
+  return { doc: next === doc ? doc : freshGroups(doc, next, newId), ids: made, full }
 }
 
 /** Deletes the selection. Subtitles are only switched off: their words stay. `attached`: what went along unselected. */

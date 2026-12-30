@@ -1,9 +1,12 @@
 import { isGoogleFont } from '../google-fonts'
 import { isUuid } from '../params'
+import { FX_KINDS, MORE_TRANSITIONS } from './engine/fx/catalogue'
+import { RECIPES } from './engine/grade-recipes'
+import { ICON_IDS } from './engine/icons'
 import {
-  SUPER_STYLES, VIDEO_DOC_VERSION, VIDEO_MAX_MS, VIDEO_SIZES,
-  type Anim, type AudioItem, type Captions, type Clip, type Ease, type Keyframe, type Look, type Media, type Motion, type Overlay,
-  type TextItem, type TextStyle, type Transform, type Transition, type VideoDoc, type VideoRatio,
+  ADJUSTS, BLENDS, BUBBLES, LOOPS, MASK_SHAPES, MAX_FX, SUPER_STYLES, VIDEO_DOC_VERSION, VIDEO_MAX_MS, VIDEO_SIZES, WORD_FX,
+  type Anim, type AudioItem, type Captions, type Clip, type Crop, type Ease, type Effects, type Keyframe, type Look, type Media, type Motion, type Overlay,
+  type TextItem, type TextStyle, type Transform, type Transition, type VideoDoc, type VideoRatio, type VoiceEffect,
 } from './doc'
 
 /*
@@ -14,14 +17,20 @@ import {
 export const TRANSITIONS: readonly Transition[] = [
   'none', 'fade', 'fadeBlack', 'fadeWhite', 'slideLeft', 'slideRight', 'slideUp', 'slideDown',
   'pushLeft', 'pushUp', 'wipeLeft', 'wipeUp', 'zoom', 'circle', 'blur', 'spin', 'glitch',
+  ...MORE_TRANSITIONS,
 ]
 export const MOTIONS: readonly Motion[] = ['none', 'zoomIn', 'zoomOut', 'panLeft', 'panRight', 'panUp', 'panDown']
 export const FILTERS: readonly Look['filter'][] = ['none', 'bw', 'warm', 'cool', 'vivid', 'vintage', 'cinema']
-export const ANIMS: readonly Anim[] = ['none', 'fade', 'pop', 'slideUp', 'slideDown', 'slideLeft', 'slideRight', 'typewriter', 'bounce']
+export const GRADES: readonly string[] = RECIPES.map((recipe) => recipe.id)
+export const VOICE_EFFECTS: readonly VoiceEffect[] = ['deep', 'high', 'monster', 'chipmunk', 'elf', 'trickster', 'robot', 'electronic', 'synth', 'tremble', 'echo', 'hall', 'phone', 'megaphone', 'radio', 'lofi', 'underwater']
+export const ANIMS: readonly Anim[] = ['none', 'fade', 'pop', 'slideUp', 'slideDown', 'slideLeft', 'slideRight', 'typewriter', 'bounce',
+  'flyUp', 'flyDown', 'flyLeft', 'flyRight', 'zoomIn', 'zoomOut', 'spin', 'spring', 'blur', 'wipe', 'glitch']
 export const EASES: readonly Ease[] = ['linear', 'in', 'out', 'inOut', 'hold']
-export const CAPTION_PRESETS: readonly Captions['preset'][] = ['karaoke', 'box', 'pop', 'clean', 'bold', ...SUPER_STYLES]
+export const CAPTION_PRESETS: readonly Captions['preset'][] = ['karaoke', 'box', 'pop', 'clean', 'bold', ...SUPER_STYLES, 'plain', ...WORD_FX]
 
-export const DOC_LIMITS = { clips: 60, overlays: 40, texts: 60, audio: 60, words: 1200, keyframes: 40, text: 500 } as const
+const ZERO_UP: readonly string[] = ['hdr', 'sharpen', 'denoise', 'grain', 'fade']
+
+export const DOC_LIMITS = { clips: 160, overlays: 60, texts: 80, audio: 160, words: 1200, keyframes: 40, text: 500, markers: 240 } as const
 /** Far past what a video may last, so a document that runs over is seen (`docEndMs`) and refused, not cut to fit in silence. */
 const LENGTH_MAX_MS = 10 * VIDEO_MAX_MS
 /** Three frames: anything shorter can't be seen or grabbed. */
@@ -92,13 +101,61 @@ function media(value: unknown, path: string): Media {
 
 function look(value: unknown, path: string): Look {
   const row = fields(value, path)
+  const grade = row.grade == null ? null : fields(row.grade, `${path}.grade`)
   return {
     filter: oneOf(row.filter, FILTERS, `${path}.filter`),
     brightness: number(row.brightness, -100, 100, `${path}.brightness`),
     contrast: number(row.contrast, -100, 100, `${path}.contrast`),
     saturation: number(row.saturation, -100, 100, `${path}.saturation`),
     ...(row.blur ? { blur: number(row.blur, 0, 100, `${path}.blur`) } : {}),
+    ...(grade ? { grade: { id: oneOf(grade.id, GRADES, `${path}.grade.id`), amount: Math.round(number(grade.amount, 0, 100, `${path}.grade.amount`)) } } : {}),
   }
+}
+
+function effects(value: unknown, path: string): Effects {
+  const row = fields(value, path)
+  const part = (key: 'adjust' | 'mask' | 'key' | 'lamp') => row[key] == null ? null : fields(row[key], `${path}.${key}`)
+  const share = (from: Fields, key: string, at: string, min = 0, max = 1) => number(from[key], min, max, `${path}.${at}.${key}`)
+  const adjust = part('adjust')
+  const mask = part('mask')
+  const key = part('key')
+  const lamp = part('lamp')
+  const adjusted = ADJUSTS.flatMap((name) => adjust?.[name] ? [[name, share(adjust, name, 'adjust', ZERO_UP.includes(name) ? 0 : -1)] as const] : []).filter(([, much]) => much)
+  return {
+    ...(row.fx == null ? {} : {
+      fx: list(row.fx, MAX_FX, `${path}.fx`, (item, at) => {
+        const one = fields(item, at)
+        return { kind: oneOf(one.kind, FX_KINDS, `${at}.kind`), amount: number(one.amount, 0, 1, `${at}.amount`), speed: number(one.speed, 0, 3, `${at}.speed`) }
+      }),
+    }),
+    ...(adjusted.length ? { adjust: Object.fromEntries(adjusted) } : {}),
+    ...(mask ? {
+      mask: {
+        shape: oneOf(mask.shape, MASK_SHAPES, `${path}.mask.shape`),
+        x: share(mask, 'x', 'mask', -1), y: share(mask, 'y', 'mask', -1),
+        width: share(mask, 'width', 'mask', 0.01, 2), height: share(mask, 'height', 'mask', 0.01, 2),
+        rotation: share(mask, 'rotation', 'mask', -360, 360), feather: share(mask, 'feather', 'mask'),
+        ...(mask.invert === true && { invert: true as const }),
+      },
+    } : {}),
+    ...(key ? {
+      key: {
+        color: color(key.color, `${path}.key.color`), similarity: share(key, 'similarity', 'key'), smooth: share(key, 'smooth', 'key'),
+        spill: share(key, 'spill', 'key'), shadow: share(key, 'shadow', 'key'),
+      },
+    } : {}),
+    ...(lamp ? {
+      lamp: {
+        x: share(lamp, 'x', 'lamp'), y: share(lamp, 'y', 'lamp'), strength: share(lamp, 'strength', 'lamp'), width: share(lamp, 'width', 'lamp'),
+        color: color(lamp.color, `${path}.lamp.color`), dim: share(lamp, 'dim', 'lamp'),
+      },
+    } : {}),
+  }
+}
+/** Nothing at all in it is the same as no effects. */
+function withEffects(row: Fields, path: string): { effects?: Effects } {
+  const read = row.effects == null ? {} : effects(row.effects, `${path}.effects`)
+  return Object.keys(read).length ? { effects: read } : {}
 }
 
 const TRANSFORM_RANGE: Record<keyof Transform, readonly [number, number]> = {
@@ -130,6 +187,10 @@ function timed(row: Fields, path: string) {
     enter: oneOf(row.enter, ANIMS, `${path}.enter`),
     exit: oneOf(row.exit, ANIMS, `${path}.exit`),
     ...(row.card === true ? { card: true as const } : {}),
+    ...withGroup(row, path),
+    ...(row.enterMs != null && { enterMs: ms(row.enterMs, 50, 5000, `${path}.enterMs`) }),
+    ...(row.exitMs != null && { exitMs: ms(row.exitMs, 50, 5000, `${path}.exitMs`) }),
+    ...(row.loop != null && { loop: oneOf(row.loop, LOOPS, `${path}.loop`) }),
   }
 }
 
@@ -143,6 +204,20 @@ function frame(value: unknown, path: string): NonNullable<Clip['frame']> {
     ...(row.plain === true && { plain: true as const }),
     ...(film && { film }),
   }
+}
+
+const withGroup = (row: Fields, path: string): { group?: string } => (row.group == null ? {} : { group: itemId(row.group, `${path}.group`) })
+
+/** At least a tenth of the picture stays on either axis. */
+function withCrop(row: Fields, path: string): { crop?: Crop } {
+  if (row.crop == null) return {}
+  const crop = fields(row.crop, `${path}.crop`)
+  const side = (name: keyof Crop, most: number) => number(crop[name], 0, most, `${path}.crop.${name}`)
+  const left = side('left', 0.9)
+  const top = side('top', 0.9)
+  const right = side('right', 0.9 - left)
+  const bottom = side('bottom', 0.9 - top)
+  return left || top || right || bottom ? { crop: { left, top, right, bottom } } : {}
 }
 
 function clip(value: unknown, path: string): Clip {
@@ -159,6 +234,7 @@ function clip(value: unknown, path: string): Clip {
     focus: { x: number(focus.x, 0, 1, `${path}.focus.x`), y: number(focus.y, 0, 1, `${path}.focus.y`) },
     zoom: number(row.zoom, 0.1, 10, `${path}.zoom`),
     flipX: row.flipX === true,
+    ...(row.flipY === true && { flipY: true as const }),
     motion: oneOf(row.motion, MOTIONS, `${path}.motion`),
     ...(span && from !== null ? { motionSpan: { from, to: number(span.to, from, 1, `${path}.motionSpan.to`) } } : {}),
     ...(row.travel != null ? { travel: number(row.travel, 0, 1, `${path}.travel`) } : {}),
@@ -169,6 +245,9 @@ function clip(value: unknown, path: string): Clip {
       durationMs: ms(transition.durationMs, 0, 3000, `${path}.transition.durationMs`),
       ...(transition.noSliver === true && { noSliver: true as const }),
     },
+    ...withEffects(row, path),
+    ...withCrop(row, path),
+    ...withGroup(row, path),
     // Two makers, a line each, on a frame with film behind it.
     credit: text(row.credit, 601, `${path}.credit`),
     sourceUrl: webAddress(row.sourceUrl, `${path}.sourceUrl`),
@@ -185,6 +264,9 @@ function overlay(value: unknown, path: string): Overlay {
     height: number(row.height, 0.01, 4, `${path}.height`),
     radius: number(row.radius, 0, 0.5, `${path}.radius`),
     look: look(row.look, `${path}.look`),
+    ...withEffects(row, path),
+    ...withCrop(row, path),
+    ...(row.blend == null ? {} : { blend: oneOf(row.blend, BLENDS, `${path}.blend`) }),
   }
 }
 
@@ -193,6 +275,7 @@ function textStyle(value: unknown, path: string): TextStyle {
   if (!isGoogleFont(row.font)) throw new InvalidVideoDoc(`${path}.font`)
   const stroke = row.stroke == null ? null : fields(row.stroke, `${path}.stroke`)
   const box = row.box == null ? null : fields(row.box, `${path}.box`)
+  const word = row.word == null ? null : fields(row.word, `${path}.word`)
   return {
     font: row.font,
     size: number(row.size, 0.005, 0.6, `${path}.size`),
@@ -208,9 +291,13 @@ function textStyle(value: unknown, path: string): TextStyle {
       opacity: number(box.opacity, 0, 1, `${path}.box.opacity`),
       radius: number(box.radius, 0, 0.5, `${path}.box.radius`),
       ...(typeof box.auto === 'boolean' && { auto: box.auto }),
+      ...(box.shape != null && { shape: oneOf(box.shape, BUBBLES, `${path}.box.shape`) }),
     },
     lineHeight: number(row.lineHeight, 0.7, 3, `${path}.lineHeight`),
     letterSpacing: number(row.letterSpacing, -0.1, 0.5, `${path}.letterSpacing`),
+    ...(row.gradient != null && { gradient: color(row.gradient, `${path}.gradient`) }),
+    ...(row.glow != null && { glow: color(row.glow, `${path}.glow`) }),
+    ...(word && { word: { fx: oneOf(word.fx, WORD_FX, `${path}.word.fx`), color: color(word.color, `${path}.word.color`) } }),
   }
 }
 
@@ -223,6 +310,7 @@ function textItem(value: unknown, path: string): TextItem {
     style: textStyle(row.style, `${path}.style`),
     ...(row.pinned === true ? { pinned: true as const } : {}),
     ...(row.title === true ? { title: true as const } : {}),
+    ...(row.icon != null && { icon: oneOf(row.icon, ICON_IDS, `${path}.icon`) }),
   }
 }
 
@@ -242,6 +330,8 @@ function captions(value: unknown): Captions {
     y: number(row.y, 0, 1, 'captions.y'),
     wordsPerView: Math.round(number(row.wordsPerView, 1, 12, 'captions.wordsPerView')),
     ...(row.tidy === true && { tidy: true as const }),
+    ...(row.enter != null && { enter: oneOf(row.enter, ANIMS, 'captions.enter') }),
+    ...(row.enterMs != null && { enterMs: ms(row.enterMs, 50, 5000, 'captions.enterMs') }),
   }
 }
 
@@ -252,6 +342,7 @@ function audio(value: unknown, path: string): AudioItem {
   const durationMs = ms(row.durationMs, MIN_ITEM_MS, LENGTH_MAX_MS, `${path}.durationMs`)
   return {
     id: itemId(row.id, `${path}.id`),
+    ...withGroup(row, path),
     role: oneOf(row.role, ['voice', 'music', 'sfx'], `${path}.role`),
     assetId: uuid(row.assetId, `${path}.assetId`),
     startMs, durationMs,
@@ -260,6 +351,7 @@ function audio(value: unknown, path: string): AudioItem {
     fadeInMs: ms(row.fadeInMs, 0, durationMs, `${path}.fadeInMs`),
     fadeOutMs: ms(row.fadeOutMs, 0, durationMs, `${path}.fadeOutMs`),
     duck: row.duck === true,
+    ...(row.effect == null ? {} : { effect: oneOf(row.effect, VOICE_EFFECTS, `${path}.effect`) }),
     voice: voice && {
       name: text(voice.name, 60, `${path}.voice.name`),
       text: text(voice.text, 1000, `${path}.voice.text`),
@@ -283,6 +375,7 @@ export function parseVideoDoc(value: unknown): VideoDoc {
     texts: list(row.texts, DOC_LIMITS.texts, 'texts', textItem),
     captions: captions(row.captions),
     audio: list(row.audio, DOC_LIMITS.audio, 'audio', audio),
+    ...(row.markers == null ? {} : { markers: [...new Set(list(row.markers, DOC_LIMITS.markers, 'markers', (at, path) => ms(at, 0, VIDEO_MAX_MS, path)))].toSorted((a, b) => a - b) }),
   }
   const ids = [...doc.clips, ...doc.overlays, ...doc.texts, ...doc.audio].map((item) => item.id)
   if (new Set(ids).size !== ids.length) throw new InvalidVideoDoc('id')
