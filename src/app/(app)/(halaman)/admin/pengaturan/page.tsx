@@ -59,7 +59,7 @@ async function Settings() {
       {billing ? <BillingForm key={billing.version} {...billing} /> : <Notice tone="warning">{t('settingsPage.runTheBillingCatalogMigrationToConfigure')}</Notice>}
       <TrialForm key={Object.values(settings.trialLimits).join('-')} limits={settings.trialLimits} />
       <WhatsappForm key={settings.whatsappNumber} number={settings.whatsappNumber} />
-      <VideoForm key={`${settings.videoAccess}-${settings.reelAccess}-${settings.reelPublish}`} access={settings.videoAccess} reels={settings.reelAccess} publish={settings.reelPublish} />
+      <VideoForm key={`${settings.videoAccess}-${settings.reelAccess}-${settings.reelPublish}-${settings.stockAccess}`} access={settings.videoAccess} reels={settings.reelAccess} publish={settings.reelPublish} stock={settings.stockAccess} />
       {modelsError && <Notice tone="warning">{modelsError}</Notice>}
       <SettingsForm
         values={{

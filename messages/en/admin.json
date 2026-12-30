@@ -737,7 +737,7 @@
       "all": "All users"
     },
     "save": "Save video access",
-    "saveFailed": "Could not save video access. Has the migration 20270103000000_video_editor_7.sql been run?",
+    "saveFailed": "Could not save video access. Has the migration 20270110000000_pustaka_aset.sql been run?",
     "saved": {
       "off": "The video editor is off. Running jobs finish, waiting ones stay in the queue.",
       "test": "The video editor is open to admins and test accounts.",
@@ -756,6 +756,13 @@
       "off": "Scheduling reels to Instagram is off.",
       "test": "Scheduling reels to Instagram is open to admins and test accounts.",
       "all": "Scheduling reels to Instagram is open to all users."
+    },
+    "stock": "Library of sound effects and video backgrounds",
+    "stockHint": "Everyone else sees no Sound effects or Backgrounds in the editor and is refused by the server. Open it to all only once the pack's licence is clear. The Comedy group stays with admins and test accounts.",
+    "savedStock": {
+      "off": "The library of sound effects and backgrounds is off. Videos that already use it stay whole.",
+      "test": "The library of sound effects and backgrounds is open to admins and test accounts.",
+      "all": "The library of sound effects and backgrounds is open to all users, except the Comedy group."
     }
   },
   "trialForm": {

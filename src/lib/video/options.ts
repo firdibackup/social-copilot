@@ -120,6 +120,8 @@ export interface VideoRender { url: string; coverUrl: string; durationMs: number
 
 /** A song or sound effect everyone may use. `previewUrl` plays it for an hour; `other` has its names in both languages, to find it by. */
 export interface MusicTrack { id: string; title: string; creator: string; label: string; durationMs: number; other: string; previewUrl: string | null }
+/** A sound effect or moving background of our own library. `previewUrl` plays it for an hour. */
+export interface StockItem { id: string; kind: 'audio' | 'video'; group: string; title: string; durationMs: number; previewUrl: string | null; posterUrl: string | null }
 /** The name its file goes by among the account's files. */
 export const musicTitle = (track: Pick<MusicTrack, 'title' | 'creator'>) => [track.title, track.creator].filter(Boolean).join(' · ')
 

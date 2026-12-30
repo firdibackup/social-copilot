@@ -31,14 +31,16 @@ export async function allowsId(access: VideoAccess, userId: string): Promise<boo
   return allows(access, { id: userId, email: data.user.email ?? '' })
 }
 
+/** Of two switches the one that lets fewer in: whoever `test` lets in, `all` does too. */
+export const narrower = (editor: VideoAccess, own: VideoAccess): VideoAccess => editor === 'off' || own === 'all' ? editor : own
+
 /**
  * Whether this user may have a Reels made from a story: a switch of its own, for someone who may use the editor. The
  * worker asks again when it picks the job up, so what was queued before the switch closed is refused too.
  */
 export async function canMakeReels(user: SessionUser | string): Promise<boolean> {
   const { videoAccess, reelAccess } = await getAppSettings()
-  // Whoever `test` lets in, `all` does too: the narrower of the two decides.
-  const access = videoAccess === 'off' ? videoAccess : reelAccess === 'all' ? videoAccess : reelAccess
+  const access = narrower(videoAccess, reelAccess)
   return typeof user === 'string' ? allowsId(access, user) : allows(access, user)
 }
 

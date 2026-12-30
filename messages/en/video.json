@@ -199,6 +199,7 @@
   },
   "media": {
     "mine": "Mine",
+    "backgrounds": "Backgrounds",
     "aset": "Assets",
     "search": "Search",
     "link": "Link",
@@ -1257,6 +1258,25 @@
         "nine": "9 boxes",
         "corner": "Small in the corner"
       }
+    }
+  },
+  "stock": {
+    "backgroundsHint": "Click to put one in as a background. Words and pictures can go on top of it.",
+    "groups": {
+      "data": "Data",
+      "glitch": "Glitch",
+      "kamera": "Camera",
+      "kertas": "Paper",
+      "keyboard": "Keyboard",
+      "notifikasi": "Notification",
+      "poin": "Key point",
+      "pop": "Pop",
+      "riser": "Riser",
+      "stabilo": "Highlighter",
+      "uang": "Money",
+      "whoosh": "Whoosh",
+      "transisi": "Transition",
+      "komedi": "Comedy"
     }
   },
   "musicPanel": {

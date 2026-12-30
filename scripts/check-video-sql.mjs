@@ -44,6 +44,7 @@ await db.exec(await sql('20270101000000_video_editor_5.sql'))
 await db.exec(await sql('20270103000000_video_editor_7.sql'))
 await db.exec(await sql('20270106000000_sampul_reels.sql'))
 await db.exec(await sql('20270107000000_tren_tiktok.sql'))
+await db.exec(await sql('20270110000000_pustaka_aset.sql'))
 
 const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
 const [owner, other] = [id(1), id(2)]
@@ -245,6 +246,8 @@ assert.equal(await one('select reel_access from app_settings'), 'test')
 await fails(db.query(`update app_settings set reel_access='semua'`), 'reel_access')
 assert.equal(await one('select reel_publish from app_settings'), 'test')
 await fails(db.query(`update app_settings set reel_publish='semua'`), 'reel_publish')
+assert.equal(await one('select stock_access from app_settings'), 'test')
+await fails(db.query(`update app_settings set stock_access='semua'`), 'stock_access')
 
 // 16. Deleting the project or the whole account takes everything along; a scheduled post keeps its video.
 await db.query('delete from video_projects where id=$1', [project])
