@@ -17,13 +17,13 @@ export function ToolTabs() {
   const t = useTranslations('video')
   const { panel, openPanel, locked } = useEditor()
   return (
-    <nav aria-label={t('editor.tools')} className="flex shrink-0 overflow-x-auto border-b border-hairline px-1.5 [scrollbar-width:none]">
+    <nav aria-label={t('editor.tools')} className="flex shrink-0 overflow-x-auto border-b border-hairline px-1 [scrollbar-width:none]">
       {TABS.map((id) => {
         const Icon = id === 'script' ? Sparkles : PANEL_ICONS[id]
         const on = panel === id || (id === 'music' && panel === 'voice')
         return (
           <button key={id} type="button" aria-pressed={on} disabled={locked} onClick={() => openPanel(id)}
-            className={cx('flex h-14 min-w-12 flex-1 shrink-0 flex-col items-center justify-center gap-1 rounded-lg px-1 text-[11px] font-medium whitespace-nowrap disabled:opacity-40', on ? 'text-accent-deep' : 'text-ink-muted hover:text-ink', FOCUS, 'focus-visible:-outline-offset-2')}>
+            className={cx('flex h-14 min-w-11 flex-1 shrink-0 flex-col items-center justify-center gap-1 rounded-lg px-0.5 text-[11px] font-medium whitespace-nowrap disabled:opacity-40', on ? 'text-accent-deep' : 'text-ink-muted hover:text-ink', FOCUS, 'focus-visible:-outline-offset-2')}>
             <Icon size={19} aria-hidden="true" />{t(`panels.${id === 'music' ? 'audio' : id === 'script' ? 'agent' : id}`)}
           </button>
         )

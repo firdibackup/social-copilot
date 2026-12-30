@@ -569,6 +569,8 @@ dialog[open] {
  * says bg-white or text-ink once and is right in both. Words on the accent colour stay white.
  */
 .video-editor {
+  /* The page's own colour is worked out before the dark theme. */
+  scrollbar-color: var(--color-zinc-300) transparent;
   --editor-back: #dde0e4;
   --editor-stage: #ebecf1;
   --tone-clip: #1d5e6a;
