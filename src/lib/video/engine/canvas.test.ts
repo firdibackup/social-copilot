@@ -1,7 +1,9 @@
 import { createCanvas } from '@napi-rs/canvas'
 import { beforeAll, describe, expect, it } from 'vitest'
+import { newOverlay } from '../defaults'
 import { captionBox, hitBox, itemBoxes, overlayBox, textBox, turn, type Box } from './boxes'
 import { drawFrame } from './draw'
+import { combine } from './components'
 import { focusBy, rotateBy, scaleBy, snapBox, widthBy } from './drag'
 import { loadDocFonts } from './node/fonts'
 import { clip, doc, text, textStyle, transform } from './test-doc'
@@ -204,5 +206,18 @@ describe('the background of a text card', () => {
     // No dark rim where the picture meets the edge of the frame.
     expect(full(0.999)).toBeGreaterThan(245)
     for (const share of [0.46, 0.5, 0.54]) expect(Math.abs(full(share) - half(share))).toBeLessThan(14)
+  })
+})
+
+describe('the ground of large subtitles', () => {
+  it('dims a plain layer and leaves a component of shapes as bright as it was made', () => {
+    const white = newOverlay({ kind: 'color', color: '#ffffff' }, 0, 2000, { id: 'o', enter: 'none', exit: 'none', transform: { ...transform, y: 0.15 }, width: 0.3, height: 0.1 })
+    const plain = doc({ clips: [clip('a')], overlays: [white] })
+    const value = { ...plain, captions: { ...plain.captions, on: true, preset: 'tegas' as const, words: [{ text: 'Kopi', startMs: 1500, endMs: 1900 }] } }
+    const tag = combine(value, ['o'], 'Harga', 'k')
+    if (typeof tag === 'string') throw new Error(tag)
+    const seen = (one: typeof value) => { const ctx = context(); drawFrame(ctx, one, 500, nothing); return ctx.getImageData(W / 2, H * 0.15, 1, 1).data[0] }
+    expect(seen(value)).toBeLessThan(120)
+    expect(seen(tag as typeof value)).toBe(255)
   })
 })
