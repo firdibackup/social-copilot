@@ -19,7 +19,7 @@ const PRIMARY = `inline-flex h-11 items-center justify-center gap-2 rounded-lg b
 const ALERT = 'rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800'
 const cx = (...parts: (string | false)[]) => parts.filter(Boolean).join(' ')
 const BADGE: Record<Exclude<VideoBadge, 'making'>, string> = {
-  failed: 'bg-red-50 text-red-800', scheduled: 'bg-mint text-mint-ink', published: 'bg-mint text-mint-ink', postFailed: 'bg-red-50 text-red-800', stale: 'bg-amber-100 text-amber-900', ready: 'bg-mint text-mint-ink',
+  failed: 'bg-red-50 text-red-800', approve: 'bg-amber-100 text-amber-900', scheduled: 'bg-mint text-mint-ink', published: 'bg-mint text-mint-ink', postFailed: 'bg-red-50 text-red-800', stale: 'bg-amber-100 text-amber-900', ready: 'bg-mint text-mint-ink',
 }
 
 /** `reels`: may have a Reels made from a story. Without it nothing here speaks of that, and an empty video is the way to start. */

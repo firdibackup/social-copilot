@@ -298,7 +298,7 @@
     "title": "Jadikan Reels",
     "style": "Gaya teks",
     "styleLater": "Bisa diganti lagi di editor.",
-    "explain": "Berita ini jadi video dengan suara dan subtitle. Setelah jadi, semuanya bisa kamu ubah.",
+    "explain": "Naskahnya ditulis dulu untuk kamu baca. Videonya baru dibuat setelah kamu setuju.",
     "voice": "Suara",
     "sound": {
       "Ardi": "Laki-laki",
@@ -310,20 +310,35 @@
     "withMusic": "Musik latar",
     "noMusic": "Tanpa musik",
     "calm": "Berita duka, bencana, kecelakaan, dan kejahatan tidak dijadikan Reels. Buat carousel saja.",
-    "credit": "Kreditnya sama dengan carousel 5 slide. Kalau gagal atau dibatalkan, kreditnya kembali.",
-    "check": "Naskah, foto, dan video disusun otomatis dari berita. Periksa angka, nama, dan gambarnya sebelum diterbitkan.",
+    "credit": "Menulis naskah tidak memakai kredit. Begitu naskah disetujui, kreditnya sama dengan carousel 5 slide, dan kembali kalau videonya gagal atau dibatalkan.",
+    "check": "Naskah ditulis dari berita. Periksa angka dan namanya sebelum menyetujui.",
     "cancel": "Batal",
-    "make": "Buat Reels",
+    "make": "Buat naskah",
     "starting": "Menyiapkan…",
     "mine": "Video saya",
     "spent": "Jatah kontenmu tidak cukup untuk membuat Reels.",
     "spentText": "Video yang sudah ada tetap bisa disunting dan diunduh.",
     "options": "Lihat pilihan",
-    "explainTikTok": "Kami susun versi baru dari topik ini: naskah, suara, dan subtitle sendiri. Potongan videonya dipakai tanpa suara asli, dengan nama pembuatnya.",
+    "explainTikTok": "Kami tulis naskah baru dari topik ini untuk kamu baca. Setelah kamu setuju, videonya dibuat dengan suara dan subtitle sendiri. Potongan video TikTok-nya dipakai tanpa suara asli, dengan nama pembuatnya.",
     "pillar": "Pilar konten",
     "pillarNone": "Tanpa pilar, kabar umum",
-    "checkTikTok": "Periksa isi, angka, dan gambarnya sebelum diterbitkan. Isi video TikTok belum tentu benar.",
-    "rights": "Saya sudah punya izin memakai potongan video ini, atau akan menggantinya sebelum terbit."
+    "checkTikTok": "Periksa isi dan angkanya sebelum menyetujui. Isi video TikTok belum tentu benar.",
+    "rights": "Saya sudah punya izin memakai potongan video ini, atau akan menggantinya sebelum terbit.",
+    "length": "Durasi",
+    "lengths": {
+      "ringkas": {
+        "name": "Ringkas, 40 sampai 50 detik",
+        "hint": "Padat, semua info penting tetap masuk."
+      },
+      "lengkap": {
+        "name": "Lengkap, 60 sampai 90 detik",
+        "hint": "Ada ruang untuk latar dan contoh."
+      },
+      "panjang": {
+        "name": "Panjang, sampai sekitar 2,5 menit",
+        "hint": "Untuk berita yang isinya banyak."
+      }
+    }
   },
   "tiktok": {
     "about": "Video yang paling cepat disukai di halaman topik TikTok selama 7 hari terakhir. TikTok tidak membuka jumlah tayangan, jadi urutannya memakai suka per jam.",

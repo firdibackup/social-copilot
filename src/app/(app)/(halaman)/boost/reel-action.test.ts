@@ -52,7 +52,7 @@ describe('Jadikan Reels', () => {
   it.each([['id', 'id-ID-ArdiNeural'], ['mixed', 'id-ID-ArdiNeural'], ['en', 'en-US-AndrewNeural']] as const)('has a %s reel read by %s when no voice is chosen', async (language, voice) => {
     vi.mocked(getContentLanguage).mockResolvedValueOnce(language)
     await startTrendReelAction(TREND)
-    expect(enqueueVideoJob).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ payload: { trendId: TREND, language, voice, music: true, textStyle: 'tegas' } }))
+    expect(enqueueVideoJob).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ payload: { trendId: TREND, language, voice, music: true, textStyle: 'tegas', length: 'ringkas' } }))
   })
 
   it('keeps the chosen text style, and takes the first one for a name it does not know', async () => {

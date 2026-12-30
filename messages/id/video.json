@@ -35,6 +35,10 @@
     "trend_missing": "Beritanya sudah tidak ada di daftar. Pilih berita lain.",
     "trend_locked": "Berita ini hanya untuk pengguna berpaket. Lihat pilihan paket.",
     "script": "Naskahnya belum bisa dibuat dari berita ini. Kreditmu sudah kembali. Coba lagi atau pilih berita lain.",
+    "script_short": "Naskahnya terlalu pendek. Tulis paling sedikit 4 baris, 40 kata.",
+    "script_long": "Naskahnya terlalu panjang untuk satu video. Pangkas sampai di bawah 170 detik.",
+    "script_line": "Ada kalimat yang lebih dari 300 huruf. Pecah jadi dua baris.",
+    "script_missing": "Naskahnya belum jadi. Tidak ada kredit yang terpakai. Coba buat lagi.",
     "voice": "Suaranya belum bisa dibuat. Coba lagi, atau rekam dan unggah suaramu sendiri.",
     "in_use": "File ini masih dipakai di sebuah video. Hapus dari videonya dulu.",
     "not_rendered": "Buat file videonya dulu.",
@@ -61,6 +65,7 @@
     "waiting": "Menunggu giliran",
     "reading": "Membaca berita",
     "writing": "Menulis naskah",
+    "dressing": "Menyiapkan adegan",
     "voice": "Membuat suara",
     "visuals": "Mencari foto dan video",
     "visuals_waiting": "Layanan gambar sedang sibuk, masih dicoba lagi (paling lama 12 menit)",
@@ -112,7 +117,8 @@
     "refunded": "Kreditnya sudah dikembalikan.",
     "retry": "Coba lagi",
     "cancel": "Batalkan",
-    "empty": "Buka editor kosong"
+    "empty": "Buka editor kosong",
+    "edit": "Ubah naskah"
   },
   "editor": {
     "loading": "Membuka editor…",
@@ -703,6 +709,7 @@
       "notInPost": "Perubahan terakhir belum ikut di postingan ini.",
       "badge": {
         "failed": "Gagal",
+        "approve": "Naskah menunggu persetujuan",
         "scheduled": "Terjadwal",
         "published": "Sudah tayang",
         "postFailed": "Gagal tayang",
@@ -853,5 +860,36 @@
     "remove": "Hapus",
     "removeTitle": "Hapus sampul ini?",
     "removeText": "Reels ini kembali memakai cuplikan videonya sebagai sampul."
+  },
+  "naskah": {
+    "writing": "Naskah sedang ditulis",
+    "wait": "Biasanya satu sampai tiga menit. Halaman ini boleh ditutup, naskahnya tersimpan di Video saya.",
+    "lost": "Naskahnya tetap ditulis di server kami.",
+    "cancel": "Batalkan",
+    "failed": "Naskah belum jadi",
+    "cancelled": "Penulisan naskah dibatalkan. Tidak ada kredit yang terpakai.",
+    "title": "Baca naskahnya dulu",
+    "intro": "Suara dan teks di video memakai persis tulisan ini.",
+    "label": "Naskah",
+    "how": "Satu baris dibacakan sebagai satu kalimat. Baris yang diawali # jadi judul bab dan ikut dibacakan.",
+    "estimate": "Sekitar {seconds} detik, {words} kata",
+    "target": "{name}: {from} sampai {to} detik",
+    "thin": "Bahannya tidak cukup untuk durasi ini, jadi naskahnya lebih pendek. Tidak ada yang ditambah-tambahkan.",
+    "before": "Yang tampil di bawah naskah sebelumnya.",
+    "saving": "Menyimpan…",
+    "saved": "Perubahan tersimpan",
+    "unsaved": "Belum tersimpan. Periksa koneksimu.",
+    "approve": "Setuju, buat video",
+    "approving": "Memulai…",
+    "cost": "Kredit baru terpakai setelah kamu setuju, sama dengan carousel 5 slide.",
+    "againTitle": "Belum cocok?",
+    "length": "Durasi",
+    "again": "Tulis ulang",
+    "confirm": "Tulis ulang? Naskah baru akan menggantikan yang ini, termasuk perubahanmu.",
+    "lengths": {
+      "ringkas": "Ringkas",
+      "lengkap": "Lengkap",
+      "panjang": "Panjang"
+    }
   }
 }

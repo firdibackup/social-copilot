@@ -27,10 +27,10 @@ async function chosen({ userId, accountId }: AccountScope, trendId: string, pill
 }
 
 /** Jadikan Reels on a TikTok trend: our own version, with silent pieces of that film. Only with the owner's word that they may use them. */
-export async function startTikTokReelAction(trendId: unknown, input: { voice?: unknown; music?: unknown; textStyle?: unknown; pillarId?: unknown; rights?: unknown }): Promise<StartResult> {
+export async function startTikTokReelAction(trendId: unknown, input: { voice?: unknown; music?: unknown; textStyle?: unknown; length?: unknown; pillarId?: unknown; rights?: unknown }): Promise<StartResult> {
   const t = await getTranslations('ideas')
   const scope = await requireVideo()
-  const { voice, music, textStyle, pillarId, rights } = input ?? {}
+  const { voice, music, textStyle, length, pillarId, rights } = input ?? {}
   if (!isUuid(trendId) || !isVoice(voice)) return { error: t('errors.missing') }
   try {
     if (!(await mayUseTikTok(scope.userId))) throw new VideoError('reels_closed')
@@ -38,7 +38,7 @@ export async function startTikTokReelAction(trendId: unknown, input: { voice?: u
     const found = await chosen(scope, trendId, pillarId)
     if (!found) return { error: t('errors.missing') }
     const { trend, pillar, angle } = found
-    return await startReel(scope, { ...trend, source: `@${trend.maker} (TikTok)` }, { voice, music: music !== false, textStyle, tiktok: { pillar, angle } },
+    return await startReel(scope, { ...trend, source: `@${trend.maker} (TikTok)` }, { voice, music: music !== false, textStyle, length, tiktok: { pillar, angle } },
       () => markTikTokTrend(scope.userId, scope.accountId, trend.id, { made: true }))
   } catch (error) {
     return reelFailure(error)

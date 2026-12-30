@@ -35,6 +35,10 @@
     "trend_missing": "This story is no longer in the list. Pick another one.",
     "trend_locked": "This story is for plan subscribers only. See the options.",
     "script": "We could not write a script from this story. Your credits are back. Try again or pick another story.",
+    "script_short": "The script is too short. Write at least 4 lines and 40 words.",
+    "script_long": "The script is too long for one video. Cut it to under 170 seconds.",
+    "script_line": "One sentence is over 300 characters. Split it into two lines.",
+    "script_missing": "The script is not there yet. No credits were used. Try writing it again.",
     "voice": "We could not create the voice. Try again, or record and upload your own.",
     "in_use": "This file is still used in a video. Remove it from the video first.",
     "not_rendered": "Create the video file first.",
@@ -61,6 +65,7 @@
     "waiting": "Waiting for its turn",
     "reading": "Reading the story",
     "writing": "Writing the script",
+    "dressing": "Preparing the scenes",
     "voice": "Making the voice",
     "visuals": "Finding photos and videos",
     "visuals_waiting": "The image services are busy, still trying (12 minutes at most)",
@@ -112,7 +117,8 @@
     "refunded": "The credits were returned.",
     "retry": "Try again",
     "cancel": "Cancel",
-    "empty": "Open an empty editor"
+    "empty": "Open an empty editor",
+    "edit": "Edit the script"
   },
   "editor": {
     "loading": "Opening the editor…",
@@ -703,6 +709,7 @@
       "notInPost": "The latest changes aren't in this post.",
       "badge": {
         "failed": "Failed",
+        "approve": "Script awaits approval",
         "scheduled": "Scheduled",
         "published": "Published",
         "postFailed": "Not published",
@@ -853,5 +860,36 @@
     "remove": "Remove",
     "removeTitle": "Remove this cover?",
     "removeText": "This Reels goes back to a frame of the video as its cover."
+  },
+  "naskah": {
+    "writing": "Writing the script",
+    "wait": "This usually takes one to three minutes. You can close this page; the script stays in My videos.",
+    "lost": "The script is still being written on our server.",
+    "cancel": "Cancel",
+    "failed": "The script is not ready",
+    "cancelled": "Writing was cancelled. No credits were used.",
+    "title": "Read the script first",
+    "intro": "The voice and the words in the video use exactly this text.",
+    "label": "Script",
+    "how": "Each line is read as one sentence. A line that starts with # is a chapter title and is read out too.",
+    "estimate": "About {seconds} seconds, {words} words",
+    "target": "{name}: {from} to {to} seconds",
+    "thin": "There was not enough material for this length, so the script is shorter. Nothing was made up to fill it.",
+    "before": "Below is the script from before.",
+    "saving": "Saving…",
+    "saved": "Changes saved",
+    "unsaved": "Not saved. Check your connection.",
+    "approve": "Approve and make the video",
+    "approving": "Starting…",
+    "cost": "Credits are used only once you approve, the same as a 5-slide carousel.",
+    "againTitle": "Not right yet?",
+    "length": "Length",
+    "again": "Write it again",
+    "confirm": "Write it again? The new script replaces this one, with your changes.",
+    "lengths": {
+      "ringkas": "Short",
+      "lengkap": "Full",
+      "panjang": "Long"
+    }
   }
 }
