@@ -1,5 +1,5 @@
 import type { AudioItem, CaptionWord, Clip, Media, Motion, TextItem, VideoDoc } from './doc'
-import { BACKDROP_BRIGHTNESS, frameLook, type CardLook } from './reel-look'
+import { frameLook, type CardLook } from './reel-look'
 import { emptyDoc, newAudio, newClip, newCredit, newText, playToEnd, PLAIN_LOOK, SMALL_STYLE, SOURCE_Y, TRANSITION_MS } from './defaults'
 import { lineWords } from './engine/captions'
 import type { WideFit } from './engine/node/wide'
@@ -65,11 +65,11 @@ const musicVolume = (voice: string) => voice === 'id-ID-ArdiNeural' ? 0.52 : 0.3
 export const sceneSpans = (parts: readonly { voice: { durationMs: number } }[]) =>
   parts.map((part, index) => part.voice.durationMs + (index === parts.length - 1 ? TAIL_MS : SCENE_GAP_MS))
 
-/** How much of the video is film, 0..1; the rest is stills, a film darkened behind words not counted. */
+/** How much of the video is film, 0..1; the rest is stills. */
 export function filmShare(doc: VideoDoc): number {
   const spans = clipSpans(doc)
   const ms = (of: (clip: Clip) => boolean) => doc.clips.reduce((sum, clip, index) => sum + (of(clip) ? spans[index].endMs - spans[index].startMs : 0), 0)
-  return ms(({ media, look }) => media.kind === 'video' && look.brightness > BACKDROP_BRIGHTNESS) / Math.max(1, ms(() => true))
+  return ms(({ media }) => media.kind === 'video') / Math.max(1, ms(() => true))
 }
 
 /** The speed a video plays at to fill `ms`, or null when even slowed down it is too short. */
@@ -83,7 +83,7 @@ export function fillSpeed(durationMs: number, ms: number): number | null {
 interface Film { media: Extract<Media, { kind: 'video' }>; focus: { x: number; y: number }; credit: string; sourceUrl: string }
 
 /**
- * A film of the reel to play, darkened and silent, behind scene `scene` for `ms`: one the scenes beside it don't show,
+ * A film of the reel to play, silent, behind scene `scene` for `ms`: one the scenes beside it don't show,
  * then the one used least behind others, from later in it than where it plays in front. Null when none is long enough.
  */
 function backdrops(parts: readonly ReelPart[]): (scene: number, ms: number) => Film | null {
@@ -193,9 +193,10 @@ export function buildReelDoc(parts: readonly ReelPart[], options: {
     const own = part.visuals
     const framed = own.some(({ wide }) => wide && 'aspect' in wide)
     // Under the words of a scene without a picture, and around a wide photo that stands in a frame.
+    // The text style veils every picture itself: darkened here too, a film was all but black.
     const film = !options.calm && (!own.length || framed) ? behind(index, span + over) : null
     if (film && !own.length) {
-      clips.push(newClip(film.media, span + over, { transition, look: { ...PLAIN_LOOK, brightness: BACKDROP_BRIGHTNESS }, focus: film.focus, credit: film.credit, sourceUrl: film.sourceUrl }))
+      clips.push(newClip(film.media, span + over, { transition, look: PLAIN_LOOK, focus: film.focus, credit: film.credit, sourceUrl: film.sourceUrl }))
       if (film.credit) credits.set(first, film.credit)
     } else {
       const borrowed = own.length ? undefined : neighbour(parts, index)

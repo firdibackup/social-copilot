@@ -7,7 +7,6 @@ import { textHeight } from './defaults'
 import { SUPER_PRESETS } from './presets'
 import { buildReelDoc, fillSpeed, filmShare, markWords, STILL_MS, type ReelPart, type ReelVisual } from './reel-doc'
 import { parseReelPicks } from './reel-judge'
-import { BACKDROP_BRIGHTNESS } from './reel-look'
 import { askWriters, narrationIssues, NARRATORS, readNarration, scenesOf, writeNarration, type NarrationLine } from './reel-narration'
 import { reelSourceLabel } from './reel-prompt'
 import { isGriefOrCrime, readDress, writeReelScript } from './reel-script'
@@ -298,13 +297,13 @@ describe('reel document', () => {
   it('knows how much of it is film', () => {
     expect(filmShare(buildReelDoc([part(1, 4000, [film(20)]), part(2, 4000, [film(20)])], plain))).toBe(1)
     expect(filmShare(buildReelDoc([part(1, 4000), part(2, 4000)], plain))).toBe(0)
-    expect(filmShare(buildReelDoc([part(1, 4000), part(2, 4000, [film(20)])], plain))).toBeCloseTo(0.5, 1)
+    expect(filmShare(buildReelDoc([part(1, 9000, [visual(10)]), part(2, 9000, [film(20)])], plain))).toBeCloseTo(0.5, 1)
   })
 
-  it('plays a darkened film behind words without a picture, else the picture of the scene beside it', () => {
+  it('plays a film behind words without a picture, else the picture of the scene beside it', () => {
     const four = [part(1, 3000, [film(10)]), part(2, 3000, [film(20)]), part(3, 3000, []), part(4, 3000)]
     const at = (made: typeof doc, scene: number) => made.clips[made.clips.findIndex(({ id }) => id === made.audio[scene].voice!.clipId)]
-    expect(at(buildReelDoc(four, plain), 2)).toMatchObject({ media: { kind: 'video', assetId: id(10), volume: 0 }, look: { brightness: BACKDROP_BRIGHTNESS }, credit: 'Foto 10 / CC BY', sourceUrl: 'https://commons.test/x' })
+    expect(at(buildReelDoc(four, plain), 2)).toMatchObject({ media: { kind: 'video', assetId: id(10), volume: 0 }, look: { brightness: 0 }, credit: 'Foto 10 / CC BY', sourceUrl: 'https://commons.test/x' })
     expect(at(buildReelDoc(four, { ...plain, calm: true }), 2).media).toMatchObject({ assetId: id(20) })
     // No film long enough for the scene.
     expect(at(buildReelDoc([part(1, 9000, [visual(10)]), part(2, 9000, [])], plain), 1).media).toMatchObject({ kind: 'image', assetId: id(10) })
