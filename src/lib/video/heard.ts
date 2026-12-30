@@ -12,6 +12,16 @@ const QUIET = 0.04
 /** Kept after the last sound, so a soft final letter isn't cut off. */
 const TAIL_MS = 120
 
+/** What a pause inside a line is cut to; the one after a full stop keeps a little more. */
+const BREATH_MS = 120
+const STOP_MS = 180
+/** A pause this long closes a sentence: the service leaves about a second there, and 0.4 s at a comma. */
+const SENTENCE_PAUSE_MS = 700
+/** Kept in front of the first sound. */
+const LEAD_MS = 40
+
+export interface Part { startMs: number; endMs: number }
+
 const quietBelow = (levels: ArrayLike<number>) => {
   let loudest = 0
   for (let at = 0; at < levels.length; at++) loudest = Math.max(loudest, levels[at])
@@ -40,4 +50,46 @@ export function heardWords(words: readonly CaptionWord[], levels: ArrayLike<numb
     while (at < last && levels[at] < quiet) at++
     return { ...word, startMs: at < last ? Math.max(startMs, at * LEVEL_MS) : startMs, endMs: Math.max(endMs, startMs) }
   })
+}
+
+/**
+ * The parts of a line that stay when its pauses are cut short (owner, 30 Dec 2026: too many breaks). The service waits
+ * 0.2 s before it speaks and stops at every comma and full stop. Only silence is left out, from the middle of a pause.
+ * `endMs`: where the line is over, see `heardEndMs`.
+ */
+export function tightParts(levels: ArrayLike<number>, endMs: number): Part[] {
+  const quiet = quietBelow(levels)
+  const count = Math.min(levels.length, Math.floor(endMs / LEVEL_MS))
+  let first = 0
+  while (first < count && levels[first] <= quiet) first++
+  if (first === count) return [{ startMs: 0, endMs }]
+  const parts: Part[] = []
+  let startMs = Math.max(0, first * LEVEL_MS - LEAD_MS)
+  for (let at = first; at < count; at++) {
+    if (levels[at] > quiet) continue
+    let to = at
+    while (to < count && levels[to] <= quiet) to++
+    // The silence at the end is the tail `heardEndMs` kept.
+    if (to === count) break
+    const length = (to - at) * LEVEL_MS
+    const keep = length >= SENTENCE_PAUSE_MS ? STOP_MS : BREATH_MS
+    if (length > keep) {
+      // More stays behind a sound than in front of the next: a word dies away slower than it starts.
+      const behind = Math.round(keep * 0.6)
+      parts.push({ startMs, endMs: at * LEVEL_MS + behind })
+      startMs = to * LEVEL_MS - (keep - behind)
+    }
+    at = to - 1
+  }
+  return [...parts, { startMs, endMs }]
+}
+
+/** Where a moment of the line is once only `parts` of it are left. */
+export function afterCut(parts: readonly Part[], ms: number): number {
+  let before = 0
+  for (const part of parts) {
+    if (ms < part.endMs) return before + Math.max(0, ms - part.startMs)
+    before += part.endMs - part.startMs
+  }
+  return before
 }

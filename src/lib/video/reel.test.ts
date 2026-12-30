@@ -334,10 +334,10 @@ describe('reel document', () => {
   it.each(['none', 'fade'] as const)('starts every scene exactly when its voice does, with the transition %s', (transition) => {
     const made = buildReelDoc(parts.map((one) => ({ ...one, scene: { ...one.scene, transition } })), plain)
     const spans = clipSpans(made)
-    expect(made.audio.map((item) => spans.find(({ clip }) => clip.id === item.voice?.clipId)!.startMs)).toEqual([0, 3250, 9500])
-    expect(made.audio.map((item) => item.startMs)).toEqual([0, 3250, 9500])
-    expect(docDurationMs(made)).toBe(9500 + 4000 + 900)
-    expect(made.captions.words[2]).toMatchObject({ text: 'Harga', startMs: 3250, endMs: 3550 })
+    expect(made.audio.map((item) => spans.find(({ clip }) => clip.id === item.voice?.clipId)!.startMs)).toEqual([0, 3000, 9000])
+    expect(made.audio.map((item) => item.startMs)).toEqual([0, 3000, 9000])
+    expect(docDurationMs(made)).toBe(9000 + 4000 + 900)
+    expect(made.captions.words[2]).toMatchObject({ text: 'Harga', startMs: 3000, endMs: 3300 })
     expect(new Set(docAssetIds(made))).toEqual(new Set([id(1), id(2), id(3), id(10), id(20), id(21)]))
   })
 
@@ -359,7 +359,7 @@ describe('reel document', () => {
 
   it('puts quiet music under the voice for the whole reel, and none without a track', () => {
     const music = buildReelDoc(parts, { ...plain, music: { assetId: id(90), durationMs: 8000 } }).audio.filter((item) => item.role === 'music')
-    expect(music.map((item) => [item.startMs, item.durationMs, item.fadeInMs, item.fadeOutMs])).toEqual([[0, 8000, 800, 150], [8000, 6400, 150, 1500]])
+    expect(music.map((item) => [item.startMs, item.durationMs, item.fadeInMs, item.fadeOutMs])).toEqual([[0, 8000, 800, 150], [8000, 5900, 150, 1500]])
     expect(music.every((item) => item.duck && item.volume <= 0.52)).toBe(true)
     expect(doc.audio.some((item) => item.role === 'music')).toBe(false)
   })

@@ -158,6 +158,13 @@ export async function convertAudio(source: string, out: string, maxMs: number,
     '-map_metadata', '-1', '-movflags', '+faststart', out], options)
 }
 
+/** Parts of a file's sound, one after the other, as WAV. */
+export function joinSound(source: string, out: string, parts: readonly { startMs: number; endMs: number }[], signal?: AbortSignal): Promise<void> {
+  const cuts = parts.map(({ startMs, endMs }, at) => `[0:a:0]atrim=start=${startMs / 1000}:end=${endMs / 1000},asetpts=PTS-STARTPTS[p${at}]`)
+  const filter = `${cuts.join(';')};${parts.map((_, at) => `[p${at}]`).join('')}concat=n=${parts.length}:v=0:a=1[out]`
+  return ffmpeg([...SAFE_INPUT, '-i', source, '-filter_complex', filter, '-map', '[out]', '-c:a', 'pcm_s16le', out], { signal })
+}
+
 /** A part of a file's sound, small, for speech recognition. */
 export const cutSound = (source: string, out: string, startMs: number, durationMs: number, signal?: AbortSignal): Promise<unknown> =>
   ffmpeg([...SAFE_INPUT, '-ss', String(startMs / 1000), '-i', source, '-t', String(durationMs / 1000), '-map', '0:a:0', '-vn', '-ac', '1', '-ar', '16000', '-c:a', 'pcm_s16le', out], { signal })

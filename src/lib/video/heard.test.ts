@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { heardEndMs, heardWords, LEVEL_MS } from './heard'
+import { afterCut, heardEndMs, heardWords, LEVEL_MS, tightParts } from './heard'
 
 /** Loud from `from` to `to` ms, for each pair. */
 const sound = (lengthMs: number, ...loud: [number, number][]) => Array.from({ length: lengthMs / LEVEL_MS }, (_, at) => loud.some(([from, to]) => at * LEVEL_MS >= from && at * LEVEL_MS < to) ? 0.2 : 0.001)
@@ -23,4 +23,19 @@ it('ends a line at its last sound, not at the silence the service puts behind it
   expect(heardEndMs(sound(3000, [200, 2100]), 3000)).toBe(2220)
   expect(heardEndMs(sound(3000, [200, 2990]), 3000)).toBe(3000)
   expect(heardEndMs(sound(3000), 3000)).toBe(3000)
+})
+
+it('cuts the pauses of a line short, out of the silence only', () => {
+  // As Ardi reads two sentences: 0.2 s before the first sound, 0.4 s at a comma, a second after the full stop.
+  const levels = sound(5000, [200, 1000], [1400, 2000], [3100, 4000])
+  const parts = tightParts(levels, 4120)
+  expect(parts).toEqual([{ startMs: 160, endMs: 1072 }, { startMs: 1352, endMs: 2108 }, { startMs: 3028, endMs: 4120 }])
+  // The first word starts almost at once, the comma takes 120 ms and the full stop 180.
+  expect([200, 1400, 3100].map((ms) => afterCut(parts, ms))).toEqual([40, 960, 1740])
+  expect(afterCut(parts, 4120)).toBe(2760)
+})
+
+it('leaves a short breath and a silent recording as they are', () => {
+  expect(tightParts(sound(2000, [0, 700], [820, 1500]), 1620)).toEqual([{ startMs: 0, endMs: 1620 }])
+  expect(tightParts(sound(1000), 1000)).toEqual([{ startMs: 0, endMs: 1000 }])
 })
