@@ -4,16 +4,16 @@ export interface NarrationLine { text: string; /** A chapter mark: spoken, and s
 
 /** How long a reel may be told, in spoken words and in what they take to read out. The owner's own two, 30 Dec 2026, and a longer one. */
 export const REEL_LENGTHS = {
-  ringkas: { words: [108, 134], seconds: [40, 50] },
-  lengkap: { words: [165, 240], seconds: [60, 90] },
-  panjang: { words: [270, 420], seconds: [100, 160] },
+  ringkas: { words: [116, 134], seconds: [40, 50] },
+  lengkap: { words: [170, 240], seconds: [60, 90] },
+  panjang: { words: [280, 420], seconds: [100, 160] },
 } as const
 export type ReelLength = keyof typeof REEL_LENGTHS
 export const REEL_LENGTH_NAMES = Object.keys(REEL_LENGTHS) as ReelLength[]
 export const isReelLength = (value: unknown): value is ReelLength => REEL_LENGTH_NAMES.some((name) => name === value)
 
 /** What the voices read in a second, their pauses cut. */
-const WORDS_PER_SECOND = 2.7
+const WORDS_PER_SECOND = 2.8
 /** Under the three minutes a project may last, because this is an estimate. */
 const SECONDS_MAX = 170
 const WORDS_LEAST = 40

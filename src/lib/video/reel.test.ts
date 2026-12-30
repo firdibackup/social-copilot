@@ -30,15 +30,15 @@ const spoken = [
   'Kok bisa harga kopi naik padahal peminumnya tetap?',
   'Harga biji kopi sekarang naik 12,5 persen.',
   'Satu karungnya jadi Rp1.500.000.',
-  'Kenaikan itu terasa sampai kedai kecil di Jakarta.',
+  'Kenaikan itu akhirnya terasa juga sampai kedai kecil di Jakarta.',
   '# Kenapa panennya gagal?',
   'Di Lampung hujan turun terus waktu buahnya harus dipetik.',
-  'Buah kopi rusak, jadi biji yang sampai ke pasar tinggal sedikit.',
-  'Pedagang akhirnya berebut barang yang sama, dan harganya terdorong naik.',
-  'Kedai kecil lalu punya dua pilihan, menaikkan harga atau menipiskan untung.',
+  'Buah kopi rusak di pohonnya, jadi biji yang akhirnya sampai ke pasar tinggal sedikit.',
+  'Pedagang akhirnya berebut barang yang sama, dan harganya terus terdorong naik.',
+  'Kedai kecil lalu cuma punya dua pilihan, menaikkan harga atau menipiskan untung.',
   'Petaninya juga tidak ikut untung, karena hasil kebunnya sendiri berkurang banyak.',
   'Jadi, kopimu mahal karena panennya gagal, bukan karena kedainya serakah.',
-  'Kalau harganya naik lagi, kamu tetap beli?',
+  'Kalau harganya nanti naik lagi, kamu tetap mau beli?',
 ]
 const narration = (lines: readonly string[] = spoken) => ['TANYA: Kenapa kopi mahal?', 'INTI: Panen gagal.', '', ...lines].join('\n')
 const issuesOf = (lines: readonly string[], about = story) => narrationIssues(readNarration(narration(lines)), about, 'id', 'ringkas').join(' ')

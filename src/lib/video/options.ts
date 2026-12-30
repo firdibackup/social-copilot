@@ -66,11 +66,12 @@ export function uploadKind(name: string, type: string): AssetKind | null {
   return null
 }
 
+/** `pace`: the rate in percent at which each voice reads a reel about as fast as Ardi does, measured 30 Dec 2026; at 0 Gadis takes a third longer. */
 export const VOICES = [
-  { name: 'id-ID-ArdiNeural', label: 'Ardi', language: 'id' },
-  { name: 'id-ID-GadisNeural', label: 'Gadis', language: 'id' },
-  { name: 'en-US-AndrewNeural', label: 'Andrew', language: 'en' },
-  { name: 'en-US-AvaNeural', label: 'Ava', language: 'en' },
+  { name: 'id-ID-ArdiNeural', label: 'Ardi', language: 'id', pace: 0 },
+  { name: 'id-ID-GadisNeural', label: 'Gadis', language: 'id', pace: 30 },
+  { name: 'en-US-AndrewNeural', label: 'Andrew', language: 'en', pace: -25 },
+  { name: 'en-US-AvaNeural', label: 'Ava', language: 'en', pace: -20 },
 ] as const
 /** Who can read a reel in this language: an Indonesian voice makes English hard to follow. Mixed text is Indonesian with English words. */
 export const voicesFor = (language: string) => VOICES.filter((voice) => voice.language === (language === 'en' ? 'en' : 'id'))

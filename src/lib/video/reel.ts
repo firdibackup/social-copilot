@@ -18,7 +18,7 @@ import { answered, VideoError } from './error'
 import type { JobContext } from './job-runner'
 import { updateVideoJob } from './jobs'
 import { reelMusic } from './music'
-import { REEL_UNITS, type VoiceName } from './options'
+import { REEL_UNITS, VOICES, type VoiceName } from './options'
 import { buildReelDoc, filmShare, sceneSpans, type ReelVisual } from './reel-doc'
 import { NARRATORS, writeNarration } from './reel-narration'
 import { reelSourceLabel } from './reel-prompt'
@@ -47,7 +47,6 @@ async function tikTokSource(trendId: string, told: TikTokAngle, { scope, dir, si
   return { ...(await readTikTok(trend, told, tiktok, { dir, signal }, locale)), photo: null, photos: [] }
 }
 
-const RATE_PCT = 0
 /** The credits under the caption, whole lines only: half an address names nobody. */
 const CREDITS_MAX = 1000
 /** The photos of the article itself, its main one first: the only pictures of the event. */
@@ -111,10 +110,11 @@ export async function makeReel(context: JobContext, payload: ReelPayload): Promi
       throw error instanceof AiOutputError ? new VideoError('script', error.snippet) : error
     })
     await check()
+    const ratePct = VOICES.find((one) => one.name === voice)?.pace ?? 0
     const spoken: SpokenLine[] = []
     for (const [index, scene] of script.scenes.entries()) {
       report('voice', 25 + 15 * index / script.scenes.length)
-      spoken.push(await speak(scope, { text: scene.say, voice, ratePct: RATE_PCT }, dir, signal))
+      spoken.push(await speak(scope, { text: scene.say, voice, ratePct }, dir, signal))
     }
     await check()
     report('visuals', 40)
@@ -131,7 +131,7 @@ export async function makeReel(context: JobContext, payload: ReelPayload): Promi
     const look = { colors: brandColors(kit), font: isGoogleFont(kit?.headingFont) ? kit.headingFont : undefined, locale } as const
     const assemble = (visuals: ReelVisual[][]) => buildReelDoc(
       script.scenes.map((scene, index) => ({ scene, voice: spoken[index], visuals: visuals[index] })),
-      { voiceName: voice, ratePct: RATE_PCT, calm: script.sensitive, source: reelSourceLabel(story, language), textStyle, look, music: track },
+      { voiceName: voice, ratePct, calm: script.sensitive, source: reelSourceLabel(story, language), textStyle, look, music: track },
     )
     // The face of somebody in a TikTok has no place in a story of harm or fraud.
     const tiktok = script.sensitive || script.crime ? null : source.tiktok ?? await openTikTok(scope.userId, signal)
