@@ -11,13 +11,14 @@ import { isFreePublishUsedMessage } from '@/lib/billing-options'
 import { formatDateTime, formatTime } from '@/lib/format'
 import type { PostStory } from '@/lib/post-stories'
 import type { PostThreads } from '@/lib/post-threads'
+import type { PostTikTok } from '@/lib/post-tiktok'
 import type { Post } from '@/lib/posts'
 import { retryStoryAction } from './actions'
 
 const LINK = 'font-medium text-ink underline'
 
 /** What the owner should know about the post's publishing state, above the editor. */
-export function StatusNote({ post, reel }: { post: Post; reel: { projectId: string | null } | null }) {
+export function StatusNote({ post, reel, tiktok }: { post: Post; reel: { projectId: string | null } | null; tiktok: PostTikTok | null }) {
   const t = useTranslations('editor.statusNote')
   return (
     <>
@@ -31,6 +32,7 @@ export function StatusNote({ post, reel }: { post: Post; reel: { projectId: stri
       {/* A post for Threads only shows Threads on the post itself. */}
       {post.instagramEnabled && post.threads?.enabled && <ThreadsNote post={post} threads={post.threads} />}
       {post.instagramEnabled && post.story?.enabled && <StoryNote post={post} story={post.story} />}
+      {tiktok?.enabled && <TikTokNote post={post} tiktok={tiktok} />}
     </>
   )
 }
@@ -142,6 +144,33 @@ function ThreadsNote({ post, threads }: { post: Post; threads: PostThreads }) {
       )
     case 'failed':
       return <Notice tone="error">Threads: {threads.lastError ?? t('message9')}</Notice>
+    default:
+      return null
+  }
+}
+
+/** The TikTok version: it goes out after the post itself and fails on its own. */
+function TikTokNote({ post, tiktok }: { post: Post; tiktok: PostTikTok }) {
+  const t = useTranslations('editor.statusNote')
+
+  switch (tiktok.status) {
+    case 'pending':
+      return <p className="text-sm text-ink-muted">{t(post.status === 'published' ? 'tiktokQueued' : 'tiktokReady')}</p>
+    case 'publishing':
+      return <p className="text-sm text-ink-muted">{t('tiktokPublishing')}</p>
+    case 'published':
+      return (
+        <p className="text-sm text-ink-muted">
+          {t('tiktokPublished')}{' '}
+          {tiktok.permalink && (
+            <a href={tiktok.permalink} target="_blank" rel="noreferrer" className={LINK}>
+              {t('tiktokView')}
+            </a>
+          )}
+        </p>
+      )
+    case 'failed':
+      return <Notice tone="error">TikTok: {tiktok.lastError ?? t('tiktokFailed')}</Notice>
     default:
       return null
   }

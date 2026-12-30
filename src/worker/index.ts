@@ -12,6 +12,7 @@ import { claimContentJob, claimTemplateJob } from '@/lib/content-jobs'
 import { claimIdeaJob, processIdeaJob } from '@/lib/idea-jobs'
 import { processContentJob } from '@/lib/content-generation'
 import { claimDueStory } from '@/lib/post-stories'
+import { claimDueTikTok } from '@/lib/post-tiktok'
 import { claimDueThreads } from '@/lib/post-threads'
 import { claimDuePost } from '@/lib/posts'
 import { processSlide } from '@/lib/slide-generation'
@@ -19,6 +20,8 @@ import { processTemplateJob } from '@/lib/template-job'
 import { claimSlideEdit, processSlideEditJob } from '@/lib/slide-edit-jobs'
 import { claimNextSlide } from '@/lib/slides'
 import { refreshExpiringThreadsTokens } from '@/lib/threads-connection'
+import { tiktokConfigured } from '@/lib/tiktok-api'
+import { refreshExpiringTikTokTokens } from '@/lib/tiktok-connection'
 import { refreshTrendIdeas, trendRunDue } from '@/lib/trend-ideas'
 import { quotaConfigured, refreshRouterQuota } from '@/lib/router-quota'
 import { maybeStartGeminiLogin } from '@/lib/gemini-login'
@@ -30,6 +33,7 @@ import { REPORT_HOURS_WIB, dueReportSlot } from '@/lib/credit-report-options'
 import { inTurn } from './in-turn'
 import { processPost } from './publish'
 import { processStory } from './story-publish'
+import { processTikTokPost } from './tiktok-publish'
 import { processThreadsPost } from './threads-publish'
 import { claimEditorialReference, processEditorialReference } from '../lib/editorial-reference'
 
@@ -159,6 +163,24 @@ async function storyLoop(): Promise<void> {
   }
 }
 
+/** TikTok goes out on its own loop too: waiting for its answer never holds up Instagram or Threads. */
+async function tiktokLoop(): Promise<void> {
+  // Without the keys nobody can connect TikTok, and its tables may not be there yet.
+  if (!tiktokConfigured()) return
+  while (!stopping) {
+    try {
+      const claimed = await claimDueTikTok()
+      if (claimed) {
+        await processTikTokPost(claimed)
+        continue
+      }
+    } catch (error) {
+      console.error('[worker] siklus TikTok gagal:', describeError(error))
+    }
+    await sleep(PUBLISH_IDLE_MS)
+  }
+}
+
 async function tokenLoop(): Promise<void> {
   while (!stopping) {
     try {
@@ -166,6 +188,12 @@ async function tokenLoop(): Promise<void> {
       if (refreshed > 0) console.log(`[worker] ${refreshed} token Threads diperbarui`)
     } catch (error) {
       console.error('[worker] refresh token Threads gagal:', describeError(error))
+    }
+    try {
+      const refreshed = await refreshExpiringTikTokTokens()
+      if (refreshed > 0) console.log(`[worker] ${refreshed} token TikTok diperbarui`)
+    } catch (error) {
+      console.error('[worker] refresh token TikTok gagal:', describeError(error))
     }
     await sleep(TOKEN_REFRESH_MS)
   }
@@ -425,9 +453,9 @@ async function main(): Promise<void> {
     await Promise.all(Array.from({ length: TEMPLATE_SLOTS }, templateLoop))
     return
   }
-  console.log(`[worker] berjalan: draft/skrip ${CONTENT_SLOTS} sekaligus, publish Instagram, Story, dan Threads setiap 5 detik, slide AI ${SLIDE_SLOTS} sekaligus, revisi slide ${EDIT_SLOTS} sekaligus, chat Mimo ${CHAT_SLOTS} sekaligus, cari ide ${IDEA_SLOTS} sekaligus, DM baru tiap 3 detik saat dibuka atau ada Auto DM aktif (selain itu tiap menit), komentar untuk Auto DM tiap 5 detik, ide tren tiap jam`)
+  console.log(`[worker] berjalan: draft/skrip ${CONTENT_SLOTS} sekaligus, publish Instagram, Story, Threads, dan TikTok setiap 5 detik, slide AI ${SLIDE_SLOTS} sekaligus, revisi slide ${EDIT_SLOTS} sekaligus, chat Mimo ${CHAT_SLOTS} sekaligus, cari ide ${IDEA_SLOTS} sekaligus, DM baru tiap 3 detik saat dibuka atau ada Auto DM aktif (selain itu tiap menit), komentar untuk Auto DM tiap 5 detik, ide tren tiap jam`)
   await Promise.all([
-    billingLoop(), publishLoop(), storyLoop(), threadsLoop(), tokenLoop(), editorialLoop(), trendLoop(), quotaLoop(), geminiVpsLoop(), creditReportLoop(), apifyKeyLoop(),
+    billingLoop(), publishLoop(), storyLoop(), threadsLoop(), tiktokLoop(), tokenLoop(), editorialLoop(), trendLoop(), quotaLoop(), geminiVpsLoop(), creditReportLoop(), apifyKeyLoop(),
     ...Array.from({ length: CONTENT_SLOTS }, contentLoop),
     ...Array.from({ length: SLIDE_SLOTS }, slideLoop),
     ...Array.from({ length: EDIT_SLOTS }, editLoop),

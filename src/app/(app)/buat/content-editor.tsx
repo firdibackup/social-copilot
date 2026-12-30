@@ -35,6 +35,7 @@ import type { Idea } from '@/lib/ideas'
 import type { ContentJob } from '@/lib/content-jobs'
 import { IMAGE_FORMATS, isImageFormat, type ImageFormat } from '@/lib/image-options'
 import { isEditable } from '@/lib/post-status'
+import type { PostTikTok } from '@/lib/post-tiktok'
 import type { Post, PostMedia } from '@/lib/posts'
 import { scriptHeadline, splitScriptText } from '@/lib/script-options'
 import type { SlideEdit, SlideVersions } from '@/lib/slide-edit-options'
@@ -68,6 +69,7 @@ import { PostMockup, type SlideItem, type SlideView } from './post-mockup'
 import { AcuanPoolPanel, useAcuanPool, usePoolSummary } from './acuan-pool-panel'
 import { AcuanChip } from './reference-picker'
 import { ScheduleButton } from './schedule-button'
+import { TikTokDialog } from './tiktok-dialog'
 import { formatScript, useScriptText } from './script-text'
 import { ThreadsEditor, type StoredItem } from './threads-editor'
 import { magicLayersAction, slideLayerStateAction } from './layer-actions'
@@ -149,6 +151,8 @@ interface ContentEditorProps {
   platform: Platform
   /** The Threads account the post would go to. */
   threadsAccount: { link: ThreadsLink; username: string | null }
+  /** The TikTok account and this post's choices for it; null while TikTok isn't open to the owner. */
+  tiktok: { link: ThreadsLink; name: string | null; post: PostTikTok | null } | null
   /** The post's stored Threads chain; empty while it follows the caption. */
   threadItems: StoredItem[]
   /** The Threads chain can still change: the post is the owner's and nothing of it is on Threads yet. */
@@ -197,6 +201,7 @@ export function ContentEditor({
   notices,
   platform,
   threadsAccount,
+  tiktok,
   threadItems,
   threadsEditable,
 }: ContentEditorProps) {
@@ -240,6 +245,8 @@ export function ContentEditor({
     window.history.replaceState(null, '', `/buat?${params}`)
   }
   const platformRef = useRef<HTMLDialogElement>(null)
+  const tiktokRef = useRef<HTMLDialogElement>(null)
+  const [tiktokOpened, setTiktokOpened] = useState(0)
   const editable = post === null || isEditable(post)
   const serverMedia = post?.media ?? []
 
@@ -1328,6 +1335,32 @@ export function ContentEditor({
               post.story?.status === 'publishing' ||
               post.story?.status === 'published',
           }}
+          tiktok={
+            tiktok && !reel
+              ? {
+                  link: tiktok.link,
+                  name: tiktok.name,
+                  enabled: Boolean(tiktok.post?.enabled),
+                  onOpen: () => {
+                    setTiktokOpened((count) => count + 1)
+                    tiktokRef.current?.showModal()
+                  },
+                }
+              : null
+          }
+        />
+      )}
+
+      {post && tiktok && !reel && (
+        <TikTokDialog
+          dialogRef={tiktokRef}
+          opened={tiktokOpened}
+          postId={post.id}
+          link={tiktok.link}
+          current={tiktok.post}
+          isOut={post.status === 'published'}
+          photos={media.map((item) => ({ id: item.assetId, url: item.url }))}
+          caption={caption}
         />
       )}
     </div>

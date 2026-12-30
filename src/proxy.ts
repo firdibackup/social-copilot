@@ -13,6 +13,8 @@ const WEBHOOKS = new Set(['/api/webhooks/instagram', '/api/webhooks/mayar'])
 const BEACONS = new Set(['/api/blog/cta'])
 /** Crawler files: public, and never worth a session round trip. */
 const SEO_FILES = new Set(['/robots.txt', '/sitemap.xml', '/manifest.webmanifest'])
+/** The files in `public/` that prove to TikTok the site is ours (app and sandbox). Without them photo posts stop. */
+const TIKTOK_PROOF = /^\/tiktok\w+\.txt$/
 /** Pages reachable without a session: sign in and up, and the legal pages (Meta links to the privacy one). */
 const PUBLIC_PATHS = new Set(['/masuk', '/daftar', '/fitur', '/harga', '/faq', '/kontak', '/privasi', '/syarat', '/refund', '/hapus-data', '/auth/callback'])
 /** Signed-in users who open these go to the app instead. */
@@ -55,7 +57,7 @@ async function route(request: NextRequest): Promise<NextResponse> {
     return NextResponse.rewrite(new URL(`/api/auth/instagram/callback${search}`, request.url))
   }
   // The marketing page and the help center need no session or auth-server round trip.
-  if (pathname === '/' || isGuidePath(pathname) || WEBHOOKS.has(pathname) || BEACONS.has(pathname) || SEO_FILES.has(pathname)) return NextResponse.next()
+  if (pathname === '/' || isGuidePath(pathname) || WEBHOOKS.has(pathname) || BEACONS.has(pathname) || SEO_FILES.has(pathname) || TIKTOK_PROOF.test(pathname)) return NextResponse.next()
   if (isBlogPath(pathname)) return blogResponse(request, pathname)
   // Any other path has no page: a real 404 rather than the sign-in page, which search engines read as a soft 404.
   if (!PUBLIC_PATHS.has(pathname) && !isAppPath(pathname)) return NextResponse.rewrite(new URL(NOT_FOUND_PATH, request.url))
