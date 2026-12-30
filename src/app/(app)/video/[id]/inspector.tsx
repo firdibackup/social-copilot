@@ -4,14 +4,17 @@ import { FlipHorizontal2, FlipVertical2, Group, Type, Ungroup } from 'lucide-rea
 import { useTranslations } from 'next-intl'
 import { useId, useState, type ReactNode } from 'react'
 import { isCreditOf, newCredit } from '@/lib/video/defaults'
-import { BLENDS, VIDEO_MAX_MS, VIDEO_SIZES, type AudioItem, type Clip, type Overlay, type TextItem, type TextStyle, type VideoRatio } from '@/lib/video/doc'
+import {
+  BLENDS, VIDEO_MAX_MS, VIDEO_SIZES, isStyled, WORD_FX,
+  type AudioItem, type Clip, type Overlay, type TextItem, type TextStyle, type VideoRatio, type Anim, type StyledPreset, type WordFx,
+} from '@/lib/video/doc'
 import { CAPTIONS_ID } from '@/lib/video/engine/boxes'
 import { MAX_SPEED, MIN_ITEM_MS, MIN_SPEED, moveItem, setSpeed, trim } from '@/lib/video/engine/edit'
 import { canGroup, hasGroup } from '@/lib/video/engine/groups'
 import { boxShown } from '@/lib/video/engine/soft'
 import { VOICES } from '@/lib/video/options'
 import { clipSpans, docDurationMs, pictureSpan } from '@/lib/video/timeline'
-import { DOC_LIMITS, MOTIONS, VOICE_EFFECTS } from '@/lib/video/validate'
+import { DOC_LIMITS, MOTIONS, VOICE_EFFECTS, ANIMS } from '@/lib/video/validate'
 import { clock, cx, FIELD, percent, Seconds, SECONDARY, Segmented, Select, Switch } from './controls'
 import { useEditor } from './editor-context'
 import { EffectFields } from './inspector-effects'
@@ -235,21 +238,39 @@ function TextFields({ item }: { item: TextItem }) {
   const style = (patch: Partial<TextStyle>, tag: string) => set((old) => ({ style: { ...old.style, ...patch } }), tag)
   return (
     <>
-      <div className="border-b border-hairline px-4 py-3">
+      {!item.icon && <div className="border-b border-hairline px-4 py-3">
         <label htmlFor={id} className="mb-1 block text-xs text-ink-muted">{t('kanvas.panel.content')}</label>
         <textarea id={id} rows={3} maxLength={DOC_LIMITS.text} value={item.text} onChange={(event) => set(() => ({ text: event.target.value }), gestureTag('text'))} onBlur={endGesture} className={cx(FIELD, 'py-2')} />
-      </div>
+      </div>}
       {overSubtitles(doc, item) && <p role="status" className="mx-4 mt-3 rounded-lg bg-amber-50 px-2.5 py-2 text-xs leading-relaxed text-amber-900">{t('kanvas.panel.onSubtitles')}</p>}
-      <Letters style={item.style} change={style} />
-      <Decor style={item.style} change={style} open={boxShown(item.style.box) || !!item.style.stroke} />
+      {item.icon
+        ? (
+          <Section title={item.text}>
+            <Dial label={t('kanvas.panel.iconSize')} min={0.02} max={0.6} step={0.005} value={item.style.size} show={percent(item.style.size)} tag="size" onChange={(size, tag) => style({ size }, tag)} />
+            <Ink label={t('kanvas.panel.iconColor')} value={item.style.color} tag="color" onChange={(color, tag) => style({ color }, tag)} />
+          </Section>
+        )
+        : (
+          <Letters style={item.style} change={style}>
+            <WordEffect value={item.style.word?.fx ?? 'none'} none="none" onChange={(fx) => { endGesture(); style({ word: fx === 'none' ? undefined : { fx, color: item.style.word?.color ?? '#ffe23c' } }, gestureTag('word')) }} />
+            {item.style.word && <Ink label={t('kanvas.panel.wordFxColor')} value={item.style.word.color} tag="wordColor" onChange={(color, tag) => style({ word: { ...item.style.word!, color } }, tag)} />}
+          </Letters>
+        )}
+      <Decor style={item.style} change={style} open={boxShown(item.style.box) || !!item.style.stroke} more />
       <Place item={item}>
-        <Dial label={t('kanvas.panel.boxWidth')} min={0.1} max={1} step={0.01} value={item.width} show={percent(item.width)} tag="width" onChange={(width, tag) => edit((now) => changeMoving(pinnedDoc(now, [item.id]), item.id, (one) => ({ ...one, width })), `${item.id}:${tag}`)} />
+        {!item.icon && <Dial label={t('kanvas.panel.boxWidth')} min={0.1} max={1} step={0.01} value={item.width} show={percent(item.width)} tag="width" onChange={(width, tag) => edit((now) => changeMoving(pinnedDoc(now, [item.id]), item.id, (one) => ({ ...one, width })), `${item.id}:${tag}`)} />}
       </Place>
       <Anims item={item} />
       <FreeMotion item={item} />
       <Timing item={item} />
     </>
   )
+}
+
+/** What the word being said does; `none` is what stands for nothing. */
+function WordEffect<T extends 'none' | 'plain'>({ value, none, onChange }: { value: T | WordFx; none: T; onChange: (value: T | WordFx) => void }) {
+  const t = useTranslations('video')
+  return <Select<T | WordFx> label={t('kanvas.panel.wordFx')} value={value} options={[[none, t('kanvas.panel.wordFxNone')] as const, ...WORD_FX.map((fx) => [fx, t(`choices.wordFx.${fx}`)] as const)]} onChange={onChange} />
 }
 
 function OverlayFields({ item }: { item: Overlay }) {
@@ -289,21 +310,25 @@ function OverlayFields({ item }: { item: Overlay }) {
 
 function CaptionFields() {
   const { doc, edit } = useEditor()
+  const all = useTranslations('video')
   const t = useTranslations('video.kanvas.panel')
   const { captions } = doc
+  const styled = isStyled(captions.preset) ? captions.preset : null
   const put = (patch: Partial<typeof captions>, tag: string) => edit((now) => ({ ...now, captions: { ...now.captions, ...patch } }), `captions:${tag}`)
   const style = (patch: Partial<TextStyle>, tag: string) => edit((now) => ({ ...now, captions: { ...now.captions, style: { ...now.captions.style, ...patch } } }), `captions:${tag}`)
   return (
     <>
       <Letters style={captions.style} change={style}>
-        {captions.preset !== 'clean' && <Ink label={t('highlight')} value={captions.highlight} tag="highlight" onChange={(highlight, tag) => put({ highlight }, tag)} />}
+        {styled && <WordEffect value={styled} none="plain" onChange={(preset: StyledPreset) => { endGesture(); put({ preset }, gestureTag('preset')) }} />}
+        {captions.preset !== 'clean' && captions.preset !== 'plain' && <Ink label={t('highlight')} value={captions.highlight} tag="highlight" onChange={(highlight, tag) => put({ highlight }, tag)} />}
       </Letters>
       <Section title={t('place')}>
         <Dial label={t('height')} min={0.08} max={0.92} step={0.005} value={captions.y} show={percent(captions.y)} reset={0.6} tag="y" onChange={(y, tag) => put({ y }, tag)} />
         {doc.ratio === '9:16' && captions.y > 0.64 && <p role="status" className="rounded-lg bg-amber-50 px-2.5 py-2 text-xs leading-relaxed text-amber-900">{t('covered')}</p>}
         <Dial label={t('perView')} min={1} max={8} value={captions.wordsPerView} tag="perView" onChange={(wordsPerView, tag) => put({ wordsPerView }, tag)} />
+        {styled && <Select<Anim> label={t('pageEnter')} value={captions.enter ?? 'none'} options={ANIMS.map((key) => [key, all(`choices.anim.${key}`)] as const)} onChange={(enter) => { endGesture(); put({ enter: enter === 'none' ? undefined : enter }, gestureTag('enter')) }} />}
       </Section>
-      <Decor style={captions.style} change={style} open={false} />
+      <Decor style={captions.style} change={style} open={false} more={!!styled} />
     </>
   )
 }

@@ -288,7 +288,25 @@
       "auto": "Otomatis",
       "list": "Daftar",
       "small": "Gaya",
-      "big": "Gaya besar"
+      "big": "Gaya besar",
+      "words": "Edit teks"
+    },
+    "import": "Impor SRT atau VTT",
+    "importHint": "Subtitle yang ada akan diganti.",
+    "imported": "{count, plural, other {# baris}} subtitle masuk.",
+    "badFile": "Tidak ada subtitle berwaktu di file ini. Pilih file SRT atau VTT.",
+    "bigFile": "File subtitle ini terlalu besar. Batasnya 1 MB.",
+    "exportSrt": "Unduh SRT",
+    "exportVtt": "Unduh VTT",
+    "fillers": "{count, plural, other {Buang # kata pengisi}}",
+    "fillersHint": "{words}. Potongan video dan suaranya ikut dibuang.",
+    "fillersMany": "Potongannya terlalu banyak untuk satu video. Buang beberapa kata sendiri.",
+    "fillersDone": "Kata pengisi dibuang.",
+    "group": "Kelompok gaya",
+    "groups": {
+      "own": "Pilihan",
+      "lines": "Tanpa efek kata",
+      "words": "Dengan efek kata"
     }
   },
   "audioPanel": {
@@ -561,7 +579,18 @@
       "slideLeft": "Geser kiri",
       "slideRight": "Geser kanan",
       "typewriter": "Mesin ketik",
-      "bounce": "Memantul"
+      "bounce": "Memantul",
+      "flyUp": "Terbang ke atas",
+      "flyDown": "Terbang ke bawah",
+      "flyLeft": "Terbang ke kiri",
+      "flyRight": "Terbang ke kanan",
+      "zoomIn": "Membesar",
+      "zoomOut": "Mengecil",
+      "spin": "Berputar",
+      "spring": "Melenting",
+      "blur": "Dari buram",
+      "wipe": "Tersingkap",
+      "glitch": "Glitch"
     },
     "fx": {
       "blur": "Buram",
@@ -694,6 +723,36 @@
       "radio": "Radio lama",
       "lofi": "Lo-fi",
       "underwater": "Bawah air"
+    },
+    "loop": {
+      "pulse": "Denyut",
+      "sway": "Ayun",
+      "float": "Mengapung",
+      "shake": "Getar",
+      "rotate": "Berputar terus",
+      "blink": "Berkedip",
+      "heartbeat": "Detak jantung"
+    },
+    "bubble": {
+      "round": "Bulat",
+      "square": "Kotak",
+      "oval": "Lonjong",
+      "think": "Awan pikiran",
+      "shout": "Teriak",
+      "whisper": "Bisik",
+      "note": "Kertas catatan",
+      "tag": "Label harga"
+    },
+    "wordFx": {
+      "color": "Ganti warna",
+      "mark": "Kotak di kata",
+      "grow": "Kata membesar",
+      "underline": "Garis bawah",
+      "sing": "Terisi seperti karaoke",
+      "reveal": "Kata muncul satu per satu",
+      "single": "Satu kata saja",
+      "shine": "Kata menyala",
+      "dim": "Kata lain redup"
     }
   },
   "finish": {
@@ -902,7 +961,23 @@
       "fadeIn": "Muncul pelan",
       "fadeOut": "Hilang pelan",
       "none": "Tidak",
-      "detail": "Detail"
+      "detail": "Detail",
+      "enterLength": "Lama masuk",
+      "exitLength": "Lama keluar",
+      "loop": "Gerak berulang",
+      "loopNone": "Tanpa",
+      "gradient": "Warna gradasi",
+      "gradientColor": "Warna bawah",
+      "glow": "Cahaya neon",
+      "glowColor": "Warna cahaya",
+      "boxShape": "Bentuk kotak",
+      "boxPlain": "Kotak biasa",
+      "wordFx": "Efek kata",
+      "wordFxNone": "Tanpa",
+      "wordFxColor": "Warna efek kata",
+      "pageEnter": "Cara muncul",
+      "iconSize": "Ukuran stiker",
+      "iconColor": "Warna stiker"
     },
     "newText": "Teks baru",
     "addWith": "Tambah dengan gaya",
@@ -1095,7 +1170,8 @@
       "title": "Edit lewat teks",
       "hint": "Klik kata pertama lalu kata terakhir, kemudian hapus. Gambar, suara, dan subtitle di bagian itu ikut terpotong.",
       "remove": "{count, plural, =0 {Pilih kata dulu} other {Hapus # kata}}",
-      "gone": "{count} kata dihapus dari video."
+      "gone": "{count} kata dihapus dari video.",
+      "none": "Belum ada kata di video ini. Tulis dulu dari ucapan, lalu potong videonya lewat kata-katanya."
     },
     "smart": {
       "title": "Potong cerdas",
@@ -1137,6 +1213,29 @@
       "noBeats": "Ketukannya tidak terdengar jelas di musik ini.",
       "beatsMarked": "{count} ketukan ditandai.",
       "beatsAligned": "Potongan klip sudah mengikuti ketukan."
+    },
+    "textGroups": {
+      "label": "Kelompok gaya teks",
+      "own": "Pilihan",
+      "basic": "Dasar",
+      "title": "Judul",
+      "neon": "Neon",
+      "moving": "Bergerak",
+      "name": "Nama",
+      "kinetic": "Kinetik",
+      "bubble": "Balon",
+      "social": "Sosial",
+      "moment": "Momen",
+      "stickers": "Stiker"
+    },
+    "stickerGroups": {
+      "faces": "Wajah",
+      "hands": "Tangan",
+      "things": "Benda",
+      "nature": "Alam",
+      "shapes": "Bentuk",
+      "arrows": "Panah",
+      "signs": "Tanda"
     }
   },
   "musicPanel": {

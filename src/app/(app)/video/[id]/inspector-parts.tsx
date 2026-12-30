@@ -4,9 +4,9 @@ import { AlignCenter, AlignLeft, AlignRight, ChevronDown } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useId, useState, type ReactNode } from 'react'
 import { FontPicker } from '@/components/font-picker'
-import type { Look, TextStyle } from '@/lib/video/doc'
+import { BUBBLES, type Bubble, type Look, type TextStyle } from '@/lib/video/doc'
 import { boxShown, isAutoShade, isSoft, setAutoShade, switchBox } from '@/lib/video/engine/soft'
-import { Color, cx, FOCUS, percent, Slider, Switch } from './controls'
+import { Color, cx, FOCUS, percent, Select, Slider, Switch } from './controls'
 
 /** One drag, one typed line or one colour pick is one undo step: the number moves on when it ends. */
 let gesture = 0
@@ -75,8 +75,8 @@ export function Letters({ style, change, children }: { style: TextStyle; change:
   )
 }
 
-/** Outline, shadow and the box behind the words. */
-export function Decor({ style, change, open }: { style: TextStyle; change: Change; open: boolean }) {
+/** Outline, shadow and the box behind the words; `more` for what only texts and the styled subtitles are drawn with. */
+export function Decor({ style, change, open, more }: { style: TextStyle; change: Change; open: boolean; more?: boolean }) {
   const t = useTranslations('video')
   const { stroke, box } = style
   const once = (patch: Partial<TextStyle>) => { endGesture(); change(patch, gestureTag('decor')) }
@@ -90,9 +90,21 @@ export function Decor({ style, change, open }: { style: TextStyle; change: Chang
         </>
       )}
       <Switch label={t('inspector.shadow')} on={style.shadow} onChange={(shadow) => once({ shadow })} />
+      {more && (
+        <>
+          <Switch label={t('kanvas.panel.gradient')} on={!!style.gradient} onChange={(on) => once({ gradient: on ? '#ff5ca8' : undefined })} />
+          {style.gradient && <Ink label={t('kanvas.panel.gradientColor')} value={style.gradient} tag="gradient" onChange={(gradient, tag) => change({ gradient }, tag)} />}
+          <Switch label={t('kanvas.panel.glow')} on={!!style.glow} onChange={(on) => once({ glow: on ? '#7c5cff' : undefined })} />
+          {style.glow && <Ink label={t('kanvas.panel.glowColor')} value={style.glow} tag="glow" onChange={(glow, tag) => change({ glow }, tag)} />}
+        </>
+      )}
       <Switch label={t('inspector.box')} on={boxShown(box)} onChange={(on) => once({ box: switchBox(box, on) })} />
       {box && boxShown(box) && (
         <>
+          {more && (
+            <Select<Bubble | 'plain'> label={t('kanvas.panel.boxShape')} value={box.shape ?? 'plain'} options={[['plain', t('kanvas.panel.boxPlain')] as const, ...BUBBLES.map((key) => [key, t(`choices.bubble.${key}`)] as const)]}
+              onChange={(shape) => once({ box: { ...box, auto: false, shape: shape === 'plain' ? undefined : shape } })} />
+          )}
           <Ink label={t('kanvas.panel.boxColor')} value={box.color} tag="boxColor" onChange={(color, tag) => change({ box: { ...box, color } }, tag)} />
           {isSoft(box) && (
             <div>

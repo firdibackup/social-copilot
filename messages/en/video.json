@@ -288,7 +288,25 @@
       "auto": "Automatic",
       "list": "List",
       "small": "Style",
-      "big": "Big style"
+      "big": "Big style",
+      "words": "Edit text"
+    },
+    "import": "Import SRT or VTT",
+    "importHint": "This replaces the subtitles you have.",
+    "imported": "{count, plural, one {# subtitle line} other {# subtitle lines}} added.",
+    "badFile": "There are no timed subtitles in this file. Choose an SRT or VTT file.",
+    "bigFile": "This subtitle file is too big. The limit is 1 MB.",
+    "exportSrt": "Download SRT",
+    "exportVtt": "Download VTT",
+    "fillers": "{count, plural, one {Remove # filler word} other {Remove # filler words}}",
+    "fillersHint": "{words}. That moment of video and sound goes too.",
+    "fillersMany": "That makes too many cuts for one video. Remove some words yourself.",
+    "fillersDone": "Filler words removed.",
+    "group": "Style group",
+    "groups": {
+      "own": "Picks",
+      "lines": "No word effect",
+      "words": "With a word effect"
     }
   },
   "audioPanel": {
@@ -561,7 +579,18 @@
       "slideLeft": "Slide left",
       "slideRight": "Slide right",
       "typewriter": "Typewriter",
-      "bounce": "Bounce"
+      "bounce": "Bounce",
+      "flyUp": "Fly up",
+      "flyDown": "Fly down",
+      "flyLeft": "Fly left",
+      "flyRight": "Fly right",
+      "zoomIn": "Grow in",
+      "zoomOut": "Shrink in",
+      "spin": "Spin",
+      "spring": "Spring",
+      "blur": "From a blur",
+      "wipe": "Wipe",
+      "glitch": "Glitch"
     },
     "fx": {
       "blur": "Blur",
@@ -694,6 +723,36 @@
       "radio": "Old radio",
       "lofi": "Lo-fi",
       "underwater": "Underwater"
+    },
+    "loop": {
+      "pulse": "Pulse",
+      "sway": "Sway",
+      "float": "Float",
+      "shake": "Shake",
+      "rotate": "Keep turning",
+      "blink": "Blink",
+      "heartbeat": "Heartbeat"
+    },
+    "bubble": {
+      "round": "Round",
+      "square": "Square",
+      "oval": "Oval",
+      "think": "Thought",
+      "shout": "Shout",
+      "whisper": "Whisper",
+      "note": "Sticky note",
+      "tag": "Price tag"
+    },
+    "wordFx": {
+      "color": "Change colour",
+      "mark": "Box on the word",
+      "grow": "Word grows",
+      "underline": "Underline",
+      "sing": "Fill like karaoke",
+      "reveal": "Word by word",
+      "single": "One word only",
+      "shine": "Word lights up",
+      "dim": "Others dimmed"
     }
   },
   "finish": {
@@ -902,7 +961,23 @@
       "fadeIn": "Fade in",
       "fadeOut": "Fade out",
       "none": "None",
-      "detail": "Details"
+      "detail": "Details",
+      "enterLength": "Length in",
+      "exitLength": "Length out",
+      "loop": "Looping motion",
+      "loopNone": "None",
+      "gradient": "Gradient colour",
+      "gradientColor": "Bottom colour",
+      "glow": "Neon glow",
+      "glowColor": "Glow colour",
+      "boxShape": "Box shape",
+      "boxPlain": "Plain box",
+      "wordFx": "Word effect",
+      "wordFxNone": "None",
+      "wordFxColor": "Word effect colour",
+      "pageEnter": "How it appears",
+      "iconSize": "Sticker size",
+      "iconColor": "Sticker colour"
     },
     "newText": "New text",
     "addWith": "Add with a style",
@@ -1095,7 +1170,8 @@
       "title": "Edit by text",
       "hint": "Click the first word, then the last one, and delete. The picture, voice and subtitles of that part go with it.",
       "remove": "{count, plural, =0 {Choose words first} one {Delete # word} other {Delete # words}}",
-      "gone": "{count, plural, one {# word} other {# words}} removed from the video."
+      "gone": "{count, plural, one {# word} other {# words}} removed from the video.",
+      "none": "There are no words in this video yet. Write them down from the speech first, then cut the video by its words."
     },
     "smart": {
       "title": "Smart cuts",
@@ -1137,6 +1213,29 @@
       "noBeats": "The beat of this music is not clear enough.",
       "beatsMarked": "{count, plural, one {# beat} other {# beats}} marked.",
       "beatsAligned": "The cuts now follow the beat."
+    },
+    "textGroups": {
+      "label": "Text style groups",
+      "own": "Picks",
+      "basic": "Basic",
+      "title": "Titles",
+      "neon": "Neon",
+      "moving": "Moving",
+      "name": "Names",
+      "kinetic": "Kinetic",
+      "bubble": "Bubbles",
+      "social": "Social",
+      "moment": "Moments",
+      "stickers": "Stickers"
+    },
+    "stickerGroups": {
+      "faces": "Faces",
+      "hands": "Hands",
+      "things": "Things",
+      "nature": "Nature",
+      "shapes": "Shapes",
+      "arrows": "Arrows",
+      "signs": "Signs"
     }
   },
   "musicPanel": {

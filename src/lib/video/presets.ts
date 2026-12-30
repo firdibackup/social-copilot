@@ -28,6 +28,7 @@ export interface TextPreset {
   width: number
   enter: Anim
   exit: Anim
+  enterMs?: number
   style: TextStyle
 }
 
@@ -50,7 +51,7 @@ export const TEXT_PRESETS: readonly TextPreset[] = [
     style: { ...SMALL_STYLE, size: 0.032, lineHeight: 1.35 } },
 ]
 
-export type CaptionLook = Pick<Captions, 'preset' | 'style' | 'highlight' | 'y' | 'wordsPerView'>
+export type CaptionLook = Pick<Captions, 'preset' | 'style' | 'highlight' | 'y' | 'wordsPerView' | 'enter' | 'enterMs'>
 /** `id` is the style's own name, which two presets of one `look.preset` don't share. */
 export interface CaptionPreset { id: string; name: Words; hint: Words; look: CaptionLook }
 
@@ -95,6 +96,9 @@ export const SUPER_PRESETS: readonly CaptionPreset[] = [
   { id: 'bukti-merah', name: { id: 'Bukti merah', en: 'Proof red' }, hint: { id: 'Seperti Bukti, untuk peringatan', en: 'Like Proof, for a warning' },
     look: { preset: 'bukti', highlight: '#ff4b3e', y: 0.58, wordsPerView: 3, style: { ...loud, font: 'Barlow Condensed', size: 0.125, weight: 800, shadow: true, letterSpacing: -0.01 } } },
 ]
+/** The subtitles in another look; nothing of the one before stays. */
+export const withLook = (captions: Captions, look: CaptionLook): Captions => ({ ...captions, enter: undefined, enterMs: undefined, ...look })
+
 export const superPreset = (id: unknown): CaptionPreset | undefined => SUPER_PRESETS.find((preset) => preset.id === id)
 
 export interface TransitionPack {
@@ -117,6 +121,6 @@ export const TRANSITION_PACKS: readonly TransitionPack[] = [
 ]
 
 /** Ukuran item teks baru dari sebuah gaya; panggil lewat newText(). */
-export const textFromPreset = (preset: TextPreset): Pick<TextItem, 'width' | 'style' | 'enter' | 'exit'> & { y: number } => ({
-  y: preset.y, width: preset.width, style: preset.style, enter: preset.enter, exit: preset.exit,
+export const textFromPreset = (preset: TextPreset): Pick<TextItem, 'width' | 'style' | 'enter' | 'exit' | 'enterMs'> & { y: number } => ({
+  y: preset.y, width: preset.width, style: preset.style, enter: preset.enter, exit: preset.exit, enterMs: preset.enterMs,
 })

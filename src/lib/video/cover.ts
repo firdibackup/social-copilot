@@ -28,7 +28,7 @@ export function coverAt(doc: VideoDoc): number {
   const endMs = clipSpans(doc).find((span) => span.endMs > first.startMs)?.endMs ?? first.startMs + first.durationMs
   const last = texts.findLast((item) => item.card && item.startMs < endMs)!
   // A card's texts leave again at its end, each in its own time.
-  return frameAtOrAfter(Math.min(last.startMs + animMs(last.durationMs) + 100, last.startMs + last.durationMs / 2))
+  return frameAtOrAfter(Math.min(last.startMs + (last.enterMs ?? animMs(last.durationMs)) + 100, last.startMs + last.durationMs / 2))
 }
 
 /** How the credit of a picture says it isn't the thing itself; the cover says so too. */
