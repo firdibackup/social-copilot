@@ -6,7 +6,6 @@
 import type { Captions, Overlay, TextItem, VideoDoc } from '../doc'
 import { keyframed } from './anim'
 import { captionLayout } from './captions'
-import { supersBoxAt } from './supers'
 import { layered } from './layout'
 import type { Sources } from './sources'
 import { inkOf } from './text'
@@ -64,10 +63,6 @@ export function overlayBox(item: Overlay, atMs: number, W: number, H: number): B
 }
 
 export function captionBox(ctx: CanvasRenderingContext2D, captions: Captions, atMs: number, fonts: Fonts, W: number, H: number): Box | null {
-  if (captions.look) {
-    const box = supersBoxAt(ctx, captions, atMs, fonts, W, H)
-    return box && { id: CAPTIONS_ID, kind: 'captions', cx: (box.left + box.right) / 2, cy: (box.top + box.bottom) / 2, x: W / 2, y: captions.y * H, scale: 1, rotation: 0, width: box.right - box.left, height: box.bottom - box.top }
-  }
   const layout = captionLayout(ctx, captions, atMs, fonts, W, H)
   if (!layout) return null
   const cy = layout.top + layout.height / 2

@@ -13,7 +13,6 @@ import { isCreditOf } from '../defaults'
 import { VIDEO_SIZES, type Keyframe, type Overlay, type TextItem, type VideoDoc, type VideoRatio } from '../doc'
 import { clipSpans } from '../timeline'
 import { captionLayout, captionPages } from './captions'
-import { supersBox, supersPhrases } from './supers'
 import { isSoft } from './soft'
 import type { Sources } from './sources'
 import { CREDIT_LINE, inkOf } from './text'
@@ -137,10 +136,6 @@ function areaOf(ctx: CanvasRenderingContext2D, item: TextItem, fonts: Fonts, rat
 function captionAreas(ctx: CanvasRenderingContext2D, doc: VideoDoc, fonts: Fonts, ratio: VideoRatio): Area[] {
   const { width: W, height: H } = VIDEO_SIZES[ratio]
   if (!doc.captions.on) return []
-  if (doc.captions.look) return supersPhrases(doc.captions).map((phrase) => {
-    const box = supersBox(ctx, doc.captions, phrase, fonts, W, H)
-    return { left: box.left / W, right: box.right / W, top: box.top / H, bottom: box.bottom / H, from: phrase.startMs, to: phrase.endMs }
-  })
   return captionPages(doc.captions.words, doc.captions.wordsPerView).flatMap((page) => {
     const layout = captionLayout(ctx, doc.captions, page.startMs, fonts, W, H)
     if (!layout) return []

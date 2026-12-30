@@ -15,7 +15,6 @@ import { resolveSources, type DrawSources, type Picture, type Sources } from './
 import { directed, graphemes } from './scripts'
 import { baselineIn, paintLine, roundedRect, applyFace, setText, textWidth } from './text'
 import { activeClips, clipSpans, isVisible, sourceTimeMs, type ClipSpan } from './time'
-import { drawSupersGround, supersCovers } from './supers'
 import { drawTransition } from './transitions'
 
 const MOTION_ZOOM = 0.15
@@ -435,11 +434,10 @@ export function drawFrame(ctx: CanvasRenderingContext2D, doc: VideoDoc, atMs: nu
 
   const texts = layered(ctx, doc, sources)
   for (const overlay of texts.overlays) if (isVisible(overlay, atMs)) drawOverlay(ctx, overlay, atMs, sources, W, H)
-  drawSupersGround(ctx, doc, atMs, W, H)
   drawScrim(ctx, doc, texts, atMs, sources, W, H, paintPicture)
   for (const item of texts.under) if (isVisible(item, atMs)) drawText(ctx, item, atMs, sources, W, H)
   drawCaptions(ctx, doc.captions, atMs, sources, W, H)
-  // Over everything, so nothing ever hides who made a picture; a chapter card shows no picture.
-  if (!supersCovers(doc.captions, atMs)) for (const item of texts.credits) if (isVisible(item, atMs)) drawText(ctx, item, atMs, sources, W, H)
+  // Over everything, so nothing ever hides who made a picture.
+  for (const item of texts.credits) if (isVisible(item, atMs)) drawText(ctx, item, atMs, sources, W, H)
   ctx.restore()
 }

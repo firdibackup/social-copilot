@@ -1,7 +1,6 @@
 /** Which font files a project needs. Both sides load these, from the same Google Fonts catalogue. */
 import type { VideoDoc } from '../doc'
 import { fallbackWeight, scriptNeeds } from './scripts'
-import { SUPERS_FONTS } from './supers'
 import { resolveFont } from './text'
 
 export interface FontNeed {
@@ -16,8 +15,7 @@ function written(doc: VideoDoc) {
   return [
     ...doc.texts.filter((item) => item.text.trim()).map((item) => ({ style: item.style, text: item.text })),
     ...(doc.captions.on && doc.captions.words.length
-      ? [doc.captions.style, ...(doc.captions.look ? SUPERS_FONTS[doc.captions.look] ?? [] : []).map((font) => ({ ...doc.captions.style, ...font }))]
-        .map((style) => ({ style, text: doc.captions.words.map((word) => word.text).join(' ') }))
+      ? [{ style: doc.captions.style, text: doc.captions.words.map((word) => word.text).join(' ') }]
       : []),
   ]
 }
