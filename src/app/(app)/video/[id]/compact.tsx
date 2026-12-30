@@ -8,7 +8,8 @@ import { CAPTIONS_ID } from '@/lib/video/engine/boxes'
 import { clipSpans } from '@/lib/video/engine'
 import { DOC_LIMITS } from '@/lib/video/validate'
 import { clock, cx, FIELD, FOCUS, SECONDARY, type IconType } from './controls'
-import { PANELS, useEditor, type PanelId } from './editor-context'
+import { useEditor, type PanelId } from './editor-context'
+import { ThemeButton } from './header'
 import { Inspector } from './inspector'
 import { PanelBodies } from './left-panel'
 import { ClipPicture } from './panel-script'
@@ -50,9 +51,8 @@ export function Compact() {
     setSeen({ panel, selectedId })
     setItem(selectedId !== null && seen.panel === panel)
   }
-  useEffect(() => { if (panel === null) openPanel('script') }, [panel, openPanel])
   useEffect(() => { body.current?.scrollTo(0, 0) }, [item, selectedId, panel])
-  const tabs = PANELS.filter((id) => TABS.includes(id) || id === panel)
+  const tabs = TABS.includes(panel) ? TABS : [...TABS, panel]
 
   return (
     <div className="flex min-h-0 flex-1 flex-col md:flex-row" style={{ paddingBottom: keyboard }}>
@@ -89,6 +89,7 @@ export function Compact() {
             <PanelBodies />
           </div>
           <p className="px-4 pt-2 pb-6 text-center text-xs text-ink-muted">{h('laptop')}</p>
+          <div className="flex justify-center pb-4 sm:hidden"><ThemeButton /></div>
         </div>
       </div>
     </div>
@@ -129,7 +130,7 @@ function ClipStrip() {
               }}
               className={cx('relative block h-14 w-11 overflow-hidden rounded-lg border-2 bg-zinc-200', clip.id === selectedId ? 'border-accent' : clip.id === under ? 'border-ink' : 'border-transparent', FOCUS)}>
               <ClipPicture clipId={clip.id} />
-              <span aria-hidden="true" className="absolute right-0.5 bottom-0.5 rounded bg-ink/80 px-1 text-[10px] font-medium text-white tabular-nums">{index + 1}</span>
+              <span aria-hidden="true" className="absolute right-0.5 bottom-0.5 rounded bg-black/75 px-1 text-[10px] font-medium text-white tabular-nums">{index + 1}</span>
             </button>
           </li>
         </Fragment>

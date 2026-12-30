@@ -130,7 +130,7 @@
     "saveRetry": "Not saved. Try again",
     "undo": "Undo",
     "redo": "Redo",
-    "finish": "Finish and download",
+    "finish": "Export",
     "conflictLoad": "Load the latest version",
     "conflictCopy": "Save this version as a copy",
     "full": "The video has reached 180 seconds. Shorten a clip first.",
@@ -139,10 +139,13 @@
     "readOnly": "View only",
     "making": "Making {percent}%",
     "waiting": "Waiting",
-    "closePanel": "Close panel",
     "timelineHeight": "Timeline height",
     "conflict": "This video was changed in another tab or on another device. You can only view it here.",
-    "done": "Finish"
+    "done": "Finish",
+    "menu": "Menu",
+    "import": "Import media",
+    "light": "Light look",
+    "dark": "Dark look"
   },
   "panels": {
     "script": "Script",
@@ -546,7 +549,11 @@
       "fit": "Show the whole video",
       "fullscreen": "Full screen",
       "move": "Move the selection (preview focused)",
-      "help": "Shortcut list"
+      "help": "Shortcut list",
+      "splitAll": "Split every track",
+      "marker": "Set or remove a marker",
+      "import": "Import media",
+      "export": "Export"
     },
     "panel": {
       "manyHint": "Drag in the timeline to move them all. Split, duplicate and delete are above the timeline.",
@@ -660,7 +667,33 @@
     "fromRecording": "Write what is said in the recording as subtitles.",
     "makeCaptions": "Make subtitles",
     "listening": "Listening…",
-    "heard": "Subtitles were made from the recording."
+    "heard": "Subtitles were made from the recording.",
+    "redo": "Redo",
+    "toolbar": "Timeline tools",
+    "marker": "Marker",
+    "markerAdded": "Marker set. Clips stick to it when you drag them",
+    "markerGone": "Marker removed",
+    "markersFull": "60 markers at most",
+    "mirror": "Mirror",
+    "upsideDown": "Turn upside down",
+    "record": "Record voice",
+    "filterGroup": "Filter groups",
+    "filterSearch": "Search {count} filters",
+    "filterAmount": "Filter strength",
+    "filterNothing": "No filter with that name.",
+    "filterGroups": {
+      "basic": "Basic",
+      "natural": "Natural",
+      "portrait": "Portrait",
+      "food": "Food",
+      "landscape": "Landscape",
+      "cinema": "Cinema",
+      "retro": "Retro",
+      "night": "Night",
+      "mood": "Mood",
+      "mono": "Mono",
+      "style": "Style"
+    }
   },
   "musicPanel": {
     "upload": "Upload music",

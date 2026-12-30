@@ -13,7 +13,7 @@ import type { Edit, SaveState } from './use-project'
 import type { RenderState } from './use-render'
 import type { Voices } from './use-voices'
 
-export const PANELS = ['script', 'media', 'text', 'captions', 'transitions', 'filters', 'voice', 'music', 'cover'] as const
+export const PANELS = ['media', 'music', 'text', 'transitions', 'captions', 'filters', 'script', 'voice', 'cover'] as const
 export type PanelId = (typeof PANELS)[number]
 export type Tone = 'info' | 'bad'
 
@@ -69,9 +69,9 @@ export interface Editor {
   /** Every sentence of the video and the voice that reads it. */
   voices: Voices
 
-  /** The open tool, or null when the left panel is closed. */
-  panel: PanelId | null
-  openPanel: (panel: PanelId | null) => void
+  /** The open tool. */
+  panel: PanelId
+  openPanel: (panel: PanelId) => void
 
   /** Shows a short message at the bottom of the screen. */
   say: (text: string, tone?: Tone) => void

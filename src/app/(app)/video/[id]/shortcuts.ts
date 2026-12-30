@@ -8,13 +8,13 @@ import type { Editor } from './editor-context'
  * The keys that play and travel. Named as in KeyboardEvent.key, with "mod+" for Ctrl or ⌘, "alt+" and "shift+".
  * The keys that change things are the timeline's, which can also say why nothing happened.
  */
-export function shortcuts({ toggle, undo, redo, seek, playhead, total }: Editor): Record<string, () => void> {
+export function shortcuts({ toggle, undo, redo, seek, playhead, total, locked, openFinish }: Editor): Record<string, () => void> {
   const end = Math.max(0, total - FRAME_MS)
   const step = (ms: number) => () => seek(Math.max(0, Math.min(end, playhead.get() + ms)))
   return {
     ' ': toggle, 'mod+z': undo, 'mod+shift+z': redo, 'mod+y': redo,
     ArrowLeft: step(-FRAME_MS), ArrowRight: step(FRAME_MS), 'shift+ArrowLeft': step(-1000), 'shift+ArrowRight': step(1000),
-    Home: () => seek(0), End: () => seek(end),
+    Home: () => seek(0), End: () => seek(end), 'mod+e': () => { if (total && !locked) openFinish() },
   }
 }
 

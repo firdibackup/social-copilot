@@ -1,10 +1,13 @@
 'use client'
 
 import { useTranslations } from 'next-intl'
+import type { Clip } from '@/lib/video/doc'
 import { newId } from '@/lib/video/defaults'
 import { CAPTIONS_ID } from '@/lib/video/engine/boxes'
 import { keepFocus } from './next-focus'
 import { duplicateMany, frameAtOrAfter, nudge, removeMany, splitAt, trimAt } from '@/lib/video/engine/arrange'
+import { toggleMarker } from '@/lib/video/engine/markers'
+import { clipSpans } from '@/lib/video/engine/time'
 import { TEXT_PRESETS } from '@/lib/video/presets'
 import { addText } from './add-text'
 import { useEditor } from './editor-context'
@@ -25,6 +28,33 @@ export function useCommands() {
       if (!made.ids.length) return
       edit(() => made.doc)
       select(made.ids)
+    },
+    /** Cuts everything under the playhead, whatever is selected. */
+    splitAll: () => {
+      if (locked) return
+      const now = latest()
+      const made = splitAt(now, [...now.clips, ...now.overlays, ...now.texts, ...now.audio].map((item) => item.id), at(), newId)
+      if (!made.ids.length) return say(t('tooClose'))
+      edit(() => made.doc)
+      select(made.ids)
+    },
+    marker: () => {
+      if (locked) return
+      const made = toggleMarker(latest(), at())
+      if (made.added === null) return say(t('markersFull'), 'bad')
+      edit(() => made.doc)
+      say(t(made.added ? 'markerAdded' : 'markerGone'))
+    },
+    /** Turns the selected clips round, else the one at the playhead. */
+    flip: (side: 'flipX' | 'flipY') => {
+      if (locked) return
+      const now = latest()
+      const under = clipSpans(now).findLast((span) => at() >= span.startMs)?.clip.id
+      const ids = now.clips.some((clip) => selection.includes(clip.id)) ? selection : [under]
+      const other = side === 'flipX'
+        ? (clip: Clip): Clip => ({ ...clip, flipX: !clip.flipX })
+        : (clip: Clip): Clip => ({ ...clip, flipY: clip.flipY ? undefined : true })
+      edit((before) => ({ ...before, clips: before.clips.map((clip) => ids.includes(clip.id) && clip.media.kind !== 'color' ? other(clip) : clip) }))
     },
     trim: (side: 'before' | 'after') => {
       if (locked) return

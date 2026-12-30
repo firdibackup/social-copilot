@@ -90,7 +90,7 @@ export function widthBy(box: Pick<Box, 'inner' | 'scale' | 'rotation'>, side: -1
  * picture follows the pointer; an axis with nothing cropped off keeps its focus.
  */
 export function focusBy(
-  clip: Pick<Clip, 'focus' | 'zoom' | 'flipX' | 'fit'>, picture: { width: number; height: number },
+  clip: Pick<Clip, 'focus' | 'zoom' | 'flipX' | 'flipY' | 'fit'>, picture: { width: number; height: number },
   dx: number, dy: number, W: number, H: number,
 ): { x: number; y: number } {
   if (clip.fit !== 'cover' || !picture.width || !picture.height) return clip.focus
@@ -103,6 +103,6 @@ export function focusBy(
   }
   return {
     x: axis(clip.focus.x, W, picture.width * scale, clip.flipX ? -dx : dx),
-    y: axis(clip.focus.y, H, picture.height * scale, dy),
+    y: axis(clip.focus.y, H, picture.height * scale, clip.flipY ? -dy : dy),
   }
 }

@@ -130,7 +130,7 @@
     "saveRetry": "Belum tersimpan. Coba lagi",
     "undo": "Urungkan",
     "redo": "Ulangi",
-    "finish": "Selesai dan unduh",
+    "finish": "Ekspor",
     "conflictLoad": "Muat versi terbaru",
     "conflictCopy": "Simpan versi ini sebagai salinan",
     "full": "Video sudah mencapai 180 detik. Pendekkan salah satu klip dulu.",
@@ -139,10 +139,13 @@
     "readOnly": "Hanya bisa dilihat",
     "making": "Dibuat {percent}%",
     "waiting": "Menunggu",
-    "closePanel": "Tutup panel",
     "timelineHeight": "Tinggi timeline",
     "conflict": "Video ini diubah di tab atau perangkat lain. Di sini hanya bisa dilihat.",
-    "done": "Selesai"
+    "done": "Selesai",
+    "menu": "Menu",
+    "import": "Impor media",
+    "light": "Tampilan terang",
+    "dark": "Tampilan gelap"
   },
   "panels": {
     "script": "Naskah",
@@ -546,7 +549,11 @@
       "fit": "Tampilkan seluruh video",
       "fullscreen": "Layar penuh",
       "move": "Geser benda terpilih (pratinjau difokus)",
-      "help": "Daftar pintasan"
+      "help": "Daftar pintasan",
+      "splitAll": "Potong semua jalur",
+      "marker": "Pasang atau lepas penanda",
+      "import": "Impor media",
+      "export": "Ekspor"
     },
     "panel": {
       "manyHint": "Geser di timeline untuk memindahkan semuanya. Potong, gandakan, dan hapus ada di atas timeline.",
@@ -660,7 +667,33 @@
     "fromRecording": "Tulis ucapan di rekaman jadi subtitle.",
     "makeCaptions": "Buat subtitle",
     "listening": "Mendengarkan ucapan…",
-    "heard": "Subtitle dibuat dari suara rekaman."
+    "heard": "Subtitle dibuat dari suara rekaman.",
+    "redo": "Ulangi",
+    "toolbar": "Alat timeline",
+    "marker": "Penanda",
+    "markerAdded": "Penanda dipasang. Klip menempel ke situ saat digeser",
+    "markerGone": "Penanda dilepas",
+    "markersFull": "Paling banyak 60 penanda",
+    "mirror": "Cerminkan",
+    "upsideDown": "Balik atas bawah",
+    "record": "Rekam suara",
+    "filterGroup": "Kelompok filter",
+    "filterSearch": "Cari dari {count} filter",
+    "filterAmount": "Kekuatan filter",
+    "filterNothing": "Tidak ada filter dengan nama itu.",
+    "filterGroups": {
+      "basic": "Dasar",
+      "natural": "Alami",
+      "portrait": "Potret",
+      "food": "Makanan",
+      "landscape": "Pemandangan",
+      "cinema": "Sinema",
+      "retro": "Retro",
+      "night": "Malam",
+      "mood": "Suasana",
+      "mono": "Mono",
+      "style": "Gaya"
+    }
   },
   "musicPanel": {
     "upload": "Unggah musik",

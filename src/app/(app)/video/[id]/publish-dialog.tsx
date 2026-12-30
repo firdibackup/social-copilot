@@ -43,10 +43,10 @@ function RenderNews({ news, gone }: { news: 'done' | 'failed'; gone: () => void 
   const t = useTranslations('video')
   const { openFinish } = useEditor()
   return (
-    <div role="status" className="fixed bottom-20 left-1/2 z-50 flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-1 rounded-xl bg-ink py-1.5 pr-1.5 pl-4 text-sm font-medium text-white shadow-lg">
+    <div role="status" className="fixed bottom-20 left-1/2 z-50 flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-1 rounded-xl bg-[#171827] py-1.5 pr-1.5 pl-4 text-sm font-medium text-white shadow-lg">
       <span className="mr-2">{t(`halaman.finish.${news === 'done' ? 'doneTitle' : 'failedTitle'}`)}</span>
-      <button type="button" onClick={openFinish} className={cx('h-11 rounded-lg px-3 font-semibold underline underline-offset-4 hover:bg-white/10', FOCUS)}>{t('halaman.finish.see')}</button>
-      <IconButton icon={X} label={t('finish.close')} onClick={gone} className="size-11 text-white hover:bg-white/10" />
+      <button type="button" onClick={openFinish} className={cx('h-11 rounded-lg px-3 font-semibold underline underline-offset-4 hover:bg-[#fff]/10', FOCUS)}>{t('halaman.finish.see')}</button>
+      <IconButton icon={X} label={t('finish.close')} onClick={gone} className="size-11 text-white hover:bg-[#fff]/10" />
     </div>
   )
 }

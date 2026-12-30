@@ -61,7 +61,7 @@ export function Switch({ label, on, onChange }: { label: string; on: boolean; on
   return (
     <button type="button" role="switch" aria-checked={on} onClick={() => onChange(!on)} className={cx('flex min-h-8 w-full items-center justify-between gap-3 rounded-lg text-left text-sm text-ink', FOCUS)}>
       {label}
-      <span className={cx('relative h-5 w-9 shrink-0 rounded-full', on ? 'bg-accent' : 'bg-zinc-400')}><span className={cx('absolute top-0.5 size-4 rounded-full bg-white', on ? 'left-[18px]' : 'left-0.5')} /></span>
+      <span className={cx('relative h-5 w-9 shrink-0 rounded-full', on ? 'bg-accent' : 'bg-zinc-400')}><span className={cx('absolute top-0.5 size-4 rounded-full bg-[#fff]', on ? 'left-[18px]' : 'left-0.5')} /></span>
     </button>
   )
 }
@@ -90,8 +90,23 @@ export function Chips<T extends string>({ label, value, options, onChange }: { l
     <div role="group" aria-label={label} className="flex flex-wrap gap-1.5">
       {options.map(([key, text]) => (
         <button key={key} type="button" aria-pressed={value === key} onClick={() => onChange(key)}
-          className={cx('h-8 rounded-full border px-3 text-xs font-medium', FOCUS, value === key ? 'border-ink bg-ink text-white' : 'border-hairline text-ink-muted hover:text-ink')}>{text}</button>
+          className={cx('h-8 rounded-full border px-3 text-xs font-medium', FOCUS, value === key ? 'border-accent bg-accent-soft text-accent-deep' : 'border-hairline text-ink-muted hover:text-ink')}>{text}</button>
       ))}
+    </div>
+  )
+}
+
+/** A list of groups beside what is in the chosen one; on a phone the list is a row above it. */
+export function Sided<T extends string>({ label, value, options, onChange, children }: { label: string; value: T | null; options: readonly (readonly [T, string])[]; onChange: (value: T) => void; children: ReactNode }) {
+  return (
+    <div className="lg:flex lg:items-start">
+      <div role="group" aria-label={label} className="flex gap-1 overflow-x-auto px-4 pb-3 lg:sticky lg:top-0 lg:w-27 lg:shrink-0 lg:flex-col lg:gap-0.5 lg:px-2">
+        {options.map(([key, text]) => (
+          <button key={key} type="button" aria-pressed={value === key} onClick={() => onChange(key)}
+            className={cx('h-8 shrink-0 truncate rounded-lg px-2.5 text-left text-[13px] font-medium', FOCUS, value === key ? 'bg-zinc-100 text-ink' : 'text-ink-muted hover:text-ink')}>{text}</button>
+        ))}
+      </div>
+      <div className="min-w-0 flex-1 space-y-4 px-4 pb-6 lg:pl-1">{children}</div>
     </div>
   )
 }

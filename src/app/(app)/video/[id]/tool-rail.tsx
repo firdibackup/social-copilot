@@ -9,18 +9,18 @@ export const PANEL_ICONS: Record<PanelId, IconType> = {
   script: FileText, media: Images, text: Type, captions: Captions, transitions: SquareSplitHorizontal, filters: SlidersHorizontal, voice: Mic, music: Music, cover: GalleryVerticalEnd,
 }
 
-/** The nine tools. Pressing the open one closes its panel and gives the canvas the room. */
-export function ToolRail() {
+/** The tools along the top of the left panel, of which one is always open. */
+export function ToolTabs() {
   const t = useTranslations('video')
   const { panel, openPanel, locked } = useEditor()
   return (
-    <nav aria-label={t('editor.tools')} className="flex w-18 shrink-0 flex-col items-center gap-1 overflow-y-auto border-r border-hairline bg-white py-2">
+    <nav aria-label={t('editor.tools')} className="flex shrink-0 overflow-x-auto border-b border-hairline px-1.5 [scrollbar-width:none]">
       {PANELS.map((id) => {
         const Icon = PANEL_ICONS[id]
         return (
-          <button key={id} type="button" aria-pressed={panel === id} disabled={locked} onClick={() => openPanel(panel === id ? null : id)}
-            className={cx('flex h-13 w-15 shrink-0 flex-col items-center justify-center gap-1 rounded-xl text-[11px] font-medium disabled:opacity-40 [@media(max-height:800px)]:h-12', panel === id ? 'bg-accent-soft text-accent-deep' : 'text-ink-muted hover:bg-zinc-100 hover:text-ink', FOCUS)}>
-            <Icon size={20} aria-hidden="true" />{t(`panels.${id}`)}
+          <button key={id} type="button" aria-pressed={panel === id} disabled={locked} onClick={() => openPanel(id)}
+            className={cx('flex h-14 min-w-12 flex-1 shrink-0 flex-col items-center justify-center gap-1 rounded-lg px-1 text-[11px] font-medium whitespace-nowrap disabled:opacity-40', panel === id ? 'text-accent-deep' : 'text-ink-muted hover:text-ink', FOCUS, 'focus-visible:-outline-offset-2')}>
+            <Icon size={19} aria-hidden="true" />{t(`panels.${id}`)}
           </button>
         )
       })}

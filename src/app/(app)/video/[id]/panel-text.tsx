@@ -43,7 +43,7 @@ export function TextPanel() {
         <button type="button" className={cx(PRIMARY, 'w-full')} title={`${t('newText')} (T)`} onClick={() => addText({ playhead, edit, select, seek, locale }, TEXT_PRESETS[0])}><Plus size={16} aria-hidden="true" />{t('newText')}</button>
       </div>
       <Group title={t(chosen ? 'restyle' : 'addWith')}>
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] gap-2">
           {TEXT_PRESETS.map((preset, index) => (
             <TileButton key={preset.id} size={SIZE} rest={REST_MS} loop={LOOP_MS} label={inLanguage(preset.name, locale)} title={inLanguage(preset.hint, locale)}
               draw={(ctx, ms) => drawFrame(ctx, { ...docs[index], clips }, ms, sources)} onClick={() => pick(preset)} />

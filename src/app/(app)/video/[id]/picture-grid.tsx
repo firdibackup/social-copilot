@@ -20,7 +20,7 @@ export function PictureGrid({ files, put, current }: { files: readonly VideoMedi
             <button type="button" aria-label={name} title={name} aria-pressed={current === undefined ? undefined : current === file.id} onClick={() => put(file)} className={cx('relative flex aspect-square w-full items-center justify-center overflow-hidden rounded-md bg-zinc-100 text-ink-muted hover:opacity-80', FOCUS, current === file.id && 'ring-2 ring-accent')}>
               {/* eslint-disable-next-line @next/next/no-img-element -- a signed link of one hour, already small */}
               {picture ? <img src={plainUrl(picture)} alt="" loading="lazy" className="size-full object-cover" /> : <Icon size={20} aria-hidden="true" />}
-              {file.durationMs > 0 && <span className="absolute bottom-1 left-1 rounded bg-ink/80 px-1 text-[10px] font-medium text-white tabular-nums">{clock(file.durationMs)}</span>}
+              {file.durationMs > 0 && <span className="absolute bottom-1 left-1 rounded bg-black/75 px-1 text-[10px] font-medium text-white tabular-nums">{clock(file.durationMs)}</span>}
             </button>
           </li>
         )

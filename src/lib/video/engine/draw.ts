@@ -8,6 +8,7 @@ import { drawCaptions } from './captions'
 import { drawSuperGround } from './supers'
 import { motionSpanOf } from './edit'
 import { layered } from './layout'
+import { gradeCanvas, gradeOf } from './grade'
 import { hasLook, lookFilter, paintLook, supportsFilter } from './look'
 import { measureClips, type PaintPicture } from './measure'
 import { drawScrim } from './scrim'
@@ -50,9 +51,29 @@ const pictureOf = (sources: Sources, media: Media, localMs: number): Picture | n
     : media.kind === 'video' ? sources.picture(media.assetId, sourceTimeMs(media, localMs))
       : null
 
-/** A still picture with its filter applied once and kept; video frames are filtered as they are drawn. */
-function filtered(sources: Sources, media: Media, picture: Picture, look: Look, ctx: CanvasRenderingContext2D): { picture: Picture; filter: string } {
+/**
+ * A still picture with its filter applied once and kept; video frames are filtered as they are drawn. A colour look
+ * is worked out pixel by pixel on a copy no larger than `largest`, the size the picture is shown at.
+ */
+function filtered(sources: Sources, media: Media, picture: Picture, look: Look, ctx: CanvasRenderingContext2D, largest: number): { picture: Picture; filter: string } {
   const filter = supportsFilter(ctx) ? lookFilter(look) : ''
+  const grade = gradeOf(look)
+  if (grade && media.kind !== 'color') {
+    const fit = Math.min(1, largest / picture.width)
+    const still = media.kind === 'image'
+    const made = sources.scratch(still ? `grade:${media.assetId}|${filter}|${JSON.stringify(grade)}|${Math.round(largest)}` : 'grade:frame', picture.width * fit, picture.height * fit)
+    const tag = still ? `${sources.epoch}` : ''
+    if (!tag || made.tag !== tag) {
+      made.ctx.save()
+      made.ctx.clearRect(0, 0, made.width, made.height)
+      if (filter) made.ctx.filter = filter
+      made.ctx.drawImage(picture.image, 0, 0, made.width, made.height)
+      made.ctx.restore()
+      gradeCanvas(made.ctx, made.width, made.height, grade)
+      made.tag = tag
+    }
+    return { picture: { image: made.canvas, width: made.width, height: made.height }, filter: '' }
+  }
   if (!filter || media.kind !== 'image') return { picture, filter }
   const fit = Math.min(1, 2160 / Math.max(picture.width, picture.height))
   const scratch = sources.scratch(`look:${media.assetId}|${filter}`, picture.width * fit, picture.height * fit)
@@ -104,6 +125,8 @@ function drawBlurred(ctx: CanvasRenderingContext2D, sources: Sources, clip: Clip
   if (supportsFilter(small.ctx)) small.ctx.filter = `blur(2px) ${lookFilter(clip.look)}`.trim()
   small.ctx.drawImage(picture.image, (small.width - width) / 2, (small.height - height) / 2, width, height)
   small.ctx.restore()
+  const grade = gradeOf(clip.look)
+  if (grade) gradeCanvas(small.ctx, small.width, small.height, grade)
   const mid = sources.scratch('blur:mid', W / 4, H / 4)
   mid.ctx.drawImage(small.canvas, 0, 0, mid.width, mid.height)
   const target = whole?.ctx ?? ctx
@@ -243,7 +266,7 @@ function drawPicture(ctx: CanvasRenderingContext2D, clip: Clip, picture: Picture
   const travel = own ?? PAN
   // +1 moves the picture left or up.
   const panX = (motion === 'panLeft' ? 1 : motion === 'panRight' ? -1 : 0) * (clip.flipX ? -1 : 1)
-  const panY = motion === 'panUp' ? 1 : motion === 'panDown' ? -1 : 0
+  const panY = (motion === 'panUp' ? 1 : motion === 'panDown' ? -1 : 0) * (clip.flipY ? -1 : 1)
   const cover = clip.fit === 'cover'
   const scale = (cover ? Math.max : Math.min)(W / picture.width, H / picture.height) * clamp(clip.zoom, 0.2, 6) * grow
   const width = picture.width * scale
@@ -252,11 +275,15 @@ function drawPicture(ctx: CanvasRenderingContext2D, clip: Clip, picture: Picture
   const y = cover ? coverStart(H, height, clip.focus.y, panY * H * travel, t) : (H - height) / 2 + panY * H * (PAN / 3) * (1 - 2 * t)
 
   if (clip.fit === 'blur') drawBlurred(ctx, sources, clip, picture, W, H)
-  const ready = filtered(sources, clip.media, picture, clip.look, ctx)
+  const ready = filtered(sources, clip.media, picture, clip.look, ctx, width / grow * (1 + reach))
   ctx.save()
   if (clip.flipX) {
     ctx.translate(W, 0)
     ctx.scale(-1, 1)
+  }
+  if (clip.flipY) {
+    ctx.translate(0, H)
+    ctx.scale(1, -1)
   }
   place(ctx, ready.picture, x, y, width, height, ready.filter)
   if (hasLook(clip.look)) {
@@ -316,6 +343,8 @@ function drawOverlay(ctx: CanvasRenderingContext2D, item: Overlay, atMs: number,
           if (supportsFilter(s)) s.filter = lookFilter(item.look) || 'none'
           draw()
           if (supportsFilter(s)) s.filter = 'none'
+          const grade = gradeOf(item.look)
+          if (grade) gradeCanvas(s, own.width, own.height, grade)
           paintLook(s, item.look, { x: 0, y: 0, width: own.width, height: own.height })
           s.globalCompositeOperation = 'destination-in'
           draw()

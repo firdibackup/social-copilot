@@ -65,14 +65,14 @@ export function TransitionsPanel() {
     <>
       <Group title={t('inspector.packs')}>
         <p className="text-xs text-ink-muted">{t('kanvas.packsHint')}</p>
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] gap-2">
           {TRANSITION_PACKS.map((pack) => (
             <button key={pack.id} type="button" title={inLanguage(pack.hint, locale)} className={cx(SECONDARY, 'px-2')} onClick={() => { endGesture(); change((now) => transitionsToAll(now, pack.steps), gestureTag('pack')) }}>{inLanguage(pack.name, locale)}</button>
           ))}
         </div>
       </Group>
       <div id="video-joint"><Group title={t('kanvas.joint', { from: joint.index, to: joint.index + 1 })}>
-        <div className="grid grid-cols-3 gap-1.5">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(5rem,1fr))] gap-1.5">
           {TRANSITIONS.map((which) => (
             <TileButton key={which} size={size} rest={750} loop={LOOP_MS} label={t(`choices.transition.${which}`)} aria-pressed={kind === which}
               draw={(ctx, ms) => drawExample(ctx, which, ms)} onClick={() => once({ kind: which })} />

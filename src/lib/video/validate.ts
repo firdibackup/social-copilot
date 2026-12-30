@@ -1,5 +1,6 @@
 import { isGoogleFont } from '../google-fonts'
 import { isUuid } from '../params'
+import { RECIPES } from './engine/grade-recipes'
 import {
   SUPER_STYLES, VIDEO_DOC_VERSION, VIDEO_MAX_MS, VIDEO_SIZES,
   type Anim, type AudioItem, type Captions, type Clip, type Ease, type Keyframe, type Look, type Media, type Motion, type Overlay,
@@ -17,11 +18,12 @@ export const TRANSITIONS: readonly Transition[] = [
 ]
 export const MOTIONS: readonly Motion[] = ['none', 'zoomIn', 'zoomOut', 'panLeft', 'panRight', 'panUp', 'panDown']
 export const FILTERS: readonly Look['filter'][] = ['none', 'bw', 'warm', 'cool', 'vivid', 'vintage', 'cinema']
+export const GRADES: readonly string[] = RECIPES.map((recipe) => recipe.id)
 export const ANIMS: readonly Anim[] = ['none', 'fade', 'pop', 'slideUp', 'slideDown', 'slideLeft', 'slideRight', 'typewriter', 'bounce']
 export const EASES: readonly Ease[] = ['linear', 'in', 'out', 'inOut', 'hold']
 export const CAPTION_PRESETS: readonly Captions['preset'][] = ['karaoke', 'box', 'pop', 'clean', 'bold', ...SUPER_STYLES]
 
-export const DOC_LIMITS = { clips: 60, overlays: 40, texts: 60, audio: 60, words: 1200, keyframes: 40, text: 500 } as const
+export const DOC_LIMITS = { clips: 60, overlays: 40, texts: 60, audio: 60, words: 1200, keyframes: 40, text: 500, markers: 60 } as const
 /** Far past what a video may last, so a document that runs over is seen (`docEndMs`) and refused, not cut to fit in silence. */
 const LENGTH_MAX_MS = 10 * VIDEO_MAX_MS
 /** Three frames: anything shorter can't be seen or grabbed. */
@@ -92,12 +94,14 @@ function media(value: unknown, path: string): Media {
 
 function look(value: unknown, path: string): Look {
   const row = fields(value, path)
+  const grade = row.grade == null ? null : fields(row.grade, `${path}.grade`)
   return {
     filter: oneOf(row.filter, FILTERS, `${path}.filter`),
     brightness: number(row.brightness, -100, 100, `${path}.brightness`),
     contrast: number(row.contrast, -100, 100, `${path}.contrast`),
     saturation: number(row.saturation, -100, 100, `${path}.saturation`),
     ...(row.blur ? { blur: number(row.blur, 0, 100, `${path}.blur`) } : {}),
+    ...(grade ? { grade: { id: oneOf(grade.id, GRADES, `${path}.grade.id`), amount: Math.round(number(grade.amount, 0, 100, `${path}.grade.amount`)) } } : {}),
   }
 }
 
@@ -159,6 +163,7 @@ function clip(value: unknown, path: string): Clip {
     focus: { x: number(focus.x, 0, 1, `${path}.focus.x`), y: number(focus.y, 0, 1, `${path}.focus.y`) },
     zoom: number(row.zoom, 0.1, 10, `${path}.zoom`),
     flipX: row.flipX === true,
+    ...(row.flipY === true && { flipY: true as const }),
     motion: oneOf(row.motion, MOTIONS, `${path}.motion`),
     ...(span && from !== null ? { motionSpan: { from, to: number(span.to, from, 1, `${path}.motionSpan.to`) } } : {}),
     ...(row.travel != null ? { travel: number(row.travel, 0, 1, `${path}.travel`) } : {}),
@@ -283,6 +288,7 @@ export function parseVideoDoc(value: unknown): VideoDoc {
     texts: list(row.texts, DOC_LIMITS.texts, 'texts', textItem),
     captions: captions(row.captions),
     audio: list(row.audio, DOC_LIMITS.audio, 'audio', audio),
+    ...(row.markers == null ? {} : { markers: [...new Set(list(row.markers, DOC_LIMITS.markers, 'markers', (at, path) => ms(at, 0, VIDEO_MAX_MS, path)))].toSorted((a, b) => a - b) }),
   }
   const ids = [...doc.clips, ...doc.overlays, ...doc.texts, ...doc.audio].map((item) => item.id)
   if (new Set(ids).size !== ids.length) throw new InvalidVideoDoc('id')

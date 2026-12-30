@@ -29,6 +29,8 @@ export interface VideoDoc {
   texts: TextItem[]
   captions: Captions
   audio: AudioItem[]
+  /** Moments the owner marked in the timeline, in order. Never in the video. */
+  markers?: number[]
 }
 
 export interface Transform { x: number; y: number; scale: number; rotation: number; opacity: number }
@@ -54,7 +56,11 @@ export interface Look {
   saturation: number
   /** 0..100, none without it. With a negative brightness: a photo as the background of a text card. */
   blur?: number
+  /** One of the ready colour looks (`engine/grade-recipes.ts`), after the rest. */
+  grade?: Grade
 }
+/** `amount` 0..100: how much of the look. */
+export interface Grade { id: string; amount: number }
 
 export interface Clip {
   id: string
@@ -66,6 +72,7 @@ export interface Clip {
   /** Extra zoom chosen by the owner, 1 = none. */
   zoom: number
   flipX: boolean
+  flipY?: true
   motion: Motion
   /** The part of the camera motion this clip plays, 0..1. Set when a clip is split, so its halves move on as one. */
   motionSpan?: { from: number; to: number }
