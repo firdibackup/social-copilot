@@ -8,7 +8,8 @@ import { createCanvas, type Canvas } from '@napi-rs/canvas'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { VIDEO_SIZES, type Transition, type VideoDoc } from '../../doc'
 import type { RenderFile, RenderInput } from '../../render'
-import { combine, wholeFrame } from '../components'
+import { newOverlay, PLAIN_LOOK } from '../../defaults'
+import { combine } from '../components'
 import { drawFrame } from '../draw'
 import { stillNeeds } from '../measure'
 import { softBox } from '../soft'
@@ -209,7 +210,7 @@ describe.skipIf(!hasFfmpeg)('server render', () => {
     })
     const whole = combine(apart, ['b', 'c', 't', 'v'], 'Isi', 'k')
     if (typeof whole === 'string') throw new Error(whole)
-    const grey = { ...whole, overlays: [wholeFrame({ kind: 'adjust' }, 0, 4000)].map((layer) => ({ ...layer, look: { ...layer.look, filter: 'bw' as const } })) }
+    const grey = { ...whole, overlays: [newOverlay({ kind: 'adjust' }, 0, 4000, { width: 1, height: 1, radius: 0, enter: 'none', exit: 'none', look: { ...PLAIN_LOOK, filter: 'bw' } })] }
     const paths = ['apart', 'whole', 'grey'].map((name) => join(dir, `${name}.mp4`))
     for (const [i, value] of [apart, whole, grey].entries()) await renderVideo(input(value, { outPath: paths[i], coverPath: join(dir, `cover-${i}.jpg`) }))
     expect(frameCount(whole)).toBe(frameCount(apart))
