@@ -73,6 +73,9 @@ export interface Effects { fx?: FxUse[]; adjust?: Adjust; mask?: Mask; key?: Chr
 export const BLENDS = ['darken', 'multiply', 'color-burn', 'lighten', 'screen', 'lighter', 'overlay', 'soft-light', 'hard-light', 'difference'] as const
 export type Blend = (typeof BLENDS)[number]
 
+/** What is cut off a picture's sides, shares of its width and height. */
+export interface Crop { left: number; top: number; right: number; bottom: number }
+
 export interface Look {
   filter: 'none' | 'bw' | 'warm' | 'cool' | 'vivid' | 'vintage' | 'cinema'
   /** -100..100, 0 = as shot. */
@@ -112,6 +115,9 @@ export interface Clip {
   frame?: { color: string; to: string; accent: string; aspect: number; top: number; plain?: true; film?: Extract<Media, { kind: 'video' }> }
   look: Look
   effects?: Effects
+  crop?: Crop
+  /** Items with the same one are selected, moved and deleted together. */
+  group?: string
   /** Into this clip from the one before; ignored on the first clip. */
   /** `noSliver`: a slide, push or wipe never shows just a thin strip of a picture, which reads as a line at the edge. */
   transition: { kind: Transition; durationMs: number; noSliver?: true }
@@ -123,10 +129,10 @@ export interface Clip {
 }
 
 /** `card`: a layer of a designed card, laid out for 9:16; `engine/layout.ts` moves a card as one in another shape. */
-interface Timed { id: string; startMs: number; durationMs: number; transform: Transform; keyframes: Keyframe[]; enter: Anim; exit: Anim; card?: true }
+interface Timed { id: string; startMs: number; durationMs: number; transform: Transform; keyframes: Keyframe[]; enter: Anim; exit: Anim; card?: true; group?: string }
 export type Anim = 'none' | 'fade' | 'pop' | 'slideUp' | 'slideDown' | 'slideLeft' | 'slideRight' | 'typewriter' | 'bounce'
 
-export interface Overlay extends Timed { media: Media; width: number; height: number; radius: number; look: Look; effects?: Effects; blend?: Blend }
+export interface Overlay extends Timed { media: Media; width: number; height: number; radius: number; look: Look; effects?: Effects; blend?: Blend; crop?: Crop }
 
 export interface TextStyle {
   font: string
@@ -175,6 +181,7 @@ export interface Captions {
 
 export interface AudioItem {
   id: string
+  group?: string
   role: 'voice' | 'music' | 'sfx'
   assetId: string
   startMs: number

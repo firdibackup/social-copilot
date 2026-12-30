@@ -11,6 +11,7 @@ import { VIDEO_MAX_MS, type VideoDoc } from '@/lib/video/doc'
 import { animMs } from '@/lib/video/engine/anim'
 import { frameAtOrAfter, showClipAt } from '@/lib/video/engine/arrange'
 import { CAPTIONS_ID } from '@/lib/video/engine/boxes'
+import { withGroups } from '@/lib/video/engine/groups'
 import type { VideoMedia, VideoProjectDetail } from '@/lib/video/options'
 import { docDurationMs } from '@/lib/video/timeline'
 import { Compact } from './compact'
@@ -73,7 +74,7 @@ export function VideoEditor({ project, locale, reload }: { project: VideoProject
   if (doc.captions.words.length) known.add(CAPTIONS_ID)
   const selection = picked.filter((id) => known.has(id))
   const selectedId = selection.at(-1) ?? null
-  const select = (ids: string | readonly string[] | null) => setPicked(ids === null ? [] : typeof ids === 'string' ? [ids] : ids)
+  const select = (ids: string | readonly string[] | null) => setPicked(ids === null ? [] : withGroups(latest(), typeof ids === 'string' ? [ids] : ids))
   const replacePicture = (clipId: string | null) => { setReplacing(clipId); if (clipId) select(clipId) }
   const say = useCallback((text: string, tone: Tone = 'info') => setMessage({ text, tone }), [])
   const full = () => say(t('editor.full'), 'bad')
@@ -128,7 +129,7 @@ export function VideoEditor({ project, locale, reload }: { project: VideoProject
 
   const editor: Editor = {
     project, locale, doc, latest, edit, undo, redo, canUndo, canRedo, save, revision, flush, locked,
-    selection, selectedId, select, toggleSelected: (id) => select(selection.includes(id) ? selection.filter((one) => one !== id) : [...selection, id]), replacing, replacePicture,
+    selection, selectedId, select, toggleSelected: (id) => { const all = withGroups(doc, [id]); select(selection.includes(id) ? selection.filter((one) => !all.includes(one)) : [...selection, id]) }, replacing, replacePicture,
     canvasRef: setCanvas, state, playing: state === 'playing', playhead, seek, pause, toggle, total,
     files, addFiles, actions: itemActions({ selection, latest, playhead, edit, select, full, gone: (count) => say(t('kanvas.deletedWith', { count })) }), media, library, voices,
     // A laptop shows the cover on the right, beside the settings of the whole video.

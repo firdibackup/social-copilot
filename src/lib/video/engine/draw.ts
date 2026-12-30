@@ -2,7 +2,7 @@
  * One frame of a project. The preview and the server render call this same function, so they look the same. It
  * draws to the whole canvas of `ctx`, whatever its size: everything in the doc is a fraction of it.
  */
-import { textUnit, type Clip, type Look, type Media, type Overlay, type TextItem, type VideoDoc } from '../doc'
+import { textUnit, type Clip, type Crop, type Look, type Media, type Overlay, type TextItem, type VideoDoc } from '../doc'
 import { clamp, itemState, lerp } from './anim'
 import { drawCaptions } from './captions'
 import { drawSuperGround } from './supers'
@@ -51,6 +51,24 @@ const pictureOf = (sources: Sources, media: Media, localMs: number): Picture | n
   media.kind === 'image' ? sources.picture(media.assetId, null)
     : media.kind === 'video' ? sources.picture(media.assetId, sourceTimeMs(media, localMs))
       : null
+
+/** A picture without the sides its owner cut off, and `media` under a name of its own for what is kept of a still. */
+function cropped<M extends Media>(sources: Sources, media: M, picture: Picture, crop?: Crop): { media: M; picture: Picture } {
+  if (!crop || media.kind === 'color') return { media, picture }
+  const width = picture.width * (1 - crop.left - crop.right)
+  const height = picture.height * (1 - crop.top - crop.bottom)
+  const fit = Math.min(1, 2160 / Math.max(width, height))
+  const still = media.kind === 'image'
+  const name = `${media.assetId}|${JSON.stringify(crop)}`
+  const made = sources.scratch(still ? `crop:${name}` : 'crop:frame', width * fit, height * fit)
+  const tag = still ? `${sources.epoch}` : ''
+  if (!tag || made.tag !== tag) {
+    made.ctx.clearRect(0, 0, made.width, made.height)
+    made.ctx.drawImage(picture.image, picture.width * crop.left, picture.height * crop.top, width, height, 0, 0, made.width, made.height)
+    made.tag = tag
+  }
+  return { media: { ...media, assetId: name }, picture: { image: made.canvas, width: made.width, height: made.height } }
+}
 
 /**
  * A still picture with its filter applied once and kept; video frames are filtered as they are drawn. A colour look
@@ -143,23 +161,25 @@ function drawBlurred(ctx: CanvasRenderingContext2D, sources: Sources, clip: Clip
 }
 
 function drawClip(ctx: CanvasRenderingContext2D, doc: VideoDoc, span: ClipSpan, atMs: number, sources: Sources, W: number, H: number) {
-  const { clip } = span
-  const localMs = clamp(atMs - span.startMs, 0, clip.durationMs)
+  const whole = span.clip
+  const localMs = clamp(atMs - span.startMs, 0, whole.durationMs)
   ctx.fillStyle = doc.background
   ctx.fillRect(0, 0, W, H)
-  if (clip.media.kind === 'color') {
-    ctx.fillStyle = colorFill(ctx, clip.media, atMs, 0, 0, W, H)
+  if (whole.media.kind === 'color') {
+    ctx.fillStyle = colorFill(ctx, whole.media, atMs, 0, 0, W, H)
     ctx.fillRect(0, 0, W, H)
     return
   }
-  const picture = pictureOf(sources, clip.media, localMs)
-  if (!picture) return
-  if (hasEffects(clip.effects)) {
+  const loaded = pictureOf(sources, whole.media, localMs)
+  if (!loaded) return
+  if (hasEffects(whole.effects)) {
     const plain = sources.scratch('fx:clip', W, H)
-    drawClip(plain.ctx, doc, { ...span, clip: { ...clip, effects: undefined } }, atMs, sources, W, H)
-    ctx.drawImage(sources.shade('clip', plain, shaderOf(clip.effects, W, H, H, localMs / 1000)) ?? plain.canvas, 0, 0, W, H)
+    drawClip(plain.ctx, doc, { ...span, clip: { ...whole, effects: undefined } }, atMs, sources, W, H)
+    ctx.drawImage(sources.shade('clip', plain, shaderOf(whole.effects, W, H, H, localMs / 1000)) ?? plain.canvas, 0, 0, W, H)
     return
   }
+  const { media, picture } = cropped(sources, whole.media, loaded, whole.crop)
+  const clip = whole.crop ? { ...whole, media } : whole
   // A wide picture already fits a wide video: the frame is for upright and square ones.
   if (clip.frame && clip.fit === 'cover' && W <= H) drawFramed(ctx, doc, clip, clip.frame, picture, localMs, atMs, sources, W, H)
   else paint(ctx, doc, clip, picture, localMs, sources, W, H)
@@ -335,8 +355,9 @@ function drawOverlay(ctx: CanvasRenderingContext2D, item: Overlay, atMs: number,
     ctx.fillStyle = colorFill(ctx, item.media, atMs, -width / 2, -height / 2, width, height)
     ctx.fillRect(-width / 2, -height / 2, width, height)
   } else {
-    const picture = pictureOf(sources, item.media, localMs)
-    if (picture) {
+    const loaded = pictureOf(sources, item.media, localMs)
+    if (loaded) {
+      const { media, picture } = cropped(sources, item.media, loaded, item.crop)
       const scale = Math.max(width / picture.width, height / picture.height)
       const pw = picture.width * scale
       const ph = picture.height * scale
@@ -351,7 +372,7 @@ function drawOverlay(ctx: CanvasRenderingContext2D, item: Overlay, atMs: number,
       } else {
         // Looked at on a canvas of its own, so a sticker's see-through parts stay see-through.
         const own = sources.scratch(`overlay:${item.id}`, width, height)
-        const tag = item.media.kind === 'image' ? `${item.media.assetId}|${JSON.stringify(item.look)}|${sources.epoch}` : ''
+        const tag = media.kind === 'image' ? `${media.assetId}|${JSON.stringify(item.look)}|${sources.epoch}` : ''
         if (!tag || own.tag !== tag) {
           const s = own.ctx
           const draw = () => s.drawImage(picture.image, (own.width - pw) / 2, (own.height - ph) / 2, pw, ph)

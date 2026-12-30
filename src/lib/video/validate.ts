@@ -4,7 +4,7 @@ import { FX_KINDS, MORE_TRANSITIONS } from './engine/fx/catalogue'
 import { RECIPES } from './engine/grade-recipes'
 import {
   ADJUSTS, BLENDS, MASK_SHAPES, MAX_FX, SUPER_STYLES, VIDEO_DOC_VERSION, VIDEO_MAX_MS, VIDEO_SIZES,
-  type Anim, type AudioItem, type Captions, type Clip, type Ease, type Effects, type Keyframe, type Look, type Media, type Motion, type Overlay,
+  type Anim, type AudioItem, type Captions, type Clip, type Crop, type Ease, type Effects, type Keyframe, type Look, type Media, type Motion, type Overlay,
   type TextItem, type TextStyle, type Transform, type Transition, type VideoDoc, type VideoRatio,
 } from './doc'
 
@@ -27,7 +27,7 @@ export const CAPTION_PRESETS: readonly Captions['preset'][] = ['karaoke', 'box',
 
 const ZERO_UP: readonly string[] = ['hdr', 'sharpen', 'denoise', 'grain', 'fade']
 
-export const DOC_LIMITS = { clips: 60, overlays: 40, texts: 60, audio: 60, words: 1200, keyframes: 40, text: 500, markers: 60 } as const
+export const DOC_LIMITS = { clips: 160, overlays: 60, texts: 80, audio: 160, words: 1200, keyframes: 40, text: 500, markers: 60 } as const
 /** Far past what a video may last, so a document that runs over is seen (`docEndMs`) and refused, not cut to fit in silence. */
 const LENGTH_MAX_MS = 10 * VIDEO_MAX_MS
 /** Three frames: anything shorter can't be seen or grabbed. */
@@ -184,6 +184,7 @@ function timed(row: Fields, path: string) {
     enter: oneOf(row.enter, ANIMS, `${path}.enter`),
     exit: oneOf(row.exit, ANIMS, `${path}.exit`),
     ...(row.card === true ? { card: true as const } : {}),
+    ...withGroup(row, path),
   }
 }
 
@@ -197,6 +198,20 @@ function frame(value: unknown, path: string): NonNullable<Clip['frame']> {
     ...(row.plain === true && { plain: true as const }),
     ...(film && { film }),
   }
+}
+
+const withGroup = (row: Fields, path: string): { group?: string } => (row.group == null ? {} : { group: itemId(row.group, `${path}.group`) })
+
+/** At least a tenth of the picture stays on either axis. */
+function withCrop(row: Fields, path: string): { crop?: Crop } {
+  if (row.crop == null) return {}
+  const crop = fields(row.crop, `${path}.crop`)
+  const side = (name: keyof Crop, most: number) => number(crop[name], 0, most, `${path}.crop.${name}`)
+  const left = side('left', 0.9)
+  const top = side('top', 0.9)
+  const right = side('right', 0.9 - left)
+  const bottom = side('bottom', 0.9 - top)
+  return left || top || right || bottom ? { crop: { left, top, right, bottom } } : {}
 }
 
 function clip(value: unknown, path: string): Clip {
@@ -225,6 +240,8 @@ function clip(value: unknown, path: string): Clip {
       ...(transition.noSliver === true && { noSliver: true as const }),
     },
     ...withEffects(row, path),
+    ...withCrop(row, path),
+    ...withGroup(row, path),
     // Two makers, a line each, on a frame with film behind it.
     credit: text(row.credit, 601, `${path}.credit`),
     sourceUrl: webAddress(row.sourceUrl, `${path}.sourceUrl`),
@@ -242,6 +259,7 @@ function overlay(value: unknown, path: string): Overlay {
     radius: number(row.radius, 0, 0.5, `${path}.radius`),
     look: look(row.look, `${path}.look`),
     ...withEffects(row, path),
+    ...withCrop(row, path),
     ...(row.blend == null ? {} : { blend: oneOf(row.blend, BLENDS, `${path}.blend`) }),
   }
 }
@@ -310,6 +328,7 @@ function audio(value: unknown, path: string): AudioItem {
   const durationMs = ms(row.durationMs, MIN_ITEM_MS, LENGTH_MAX_MS, `${path}.durationMs`)
   return {
     id: itemId(row.id, `${path}.id`),
+    ...withGroup(row, path),
     role: oneOf(row.role, ['voice', 'music', 'sfx'], `${path}.role`),
     assetId: uuid(row.assetId, `${path}.assetId`),
     startMs, durationMs,
