@@ -80,14 +80,14 @@ describe('/api/video', () => {
     expect(saveVideoProject).not.toHaveBeenCalled()
   })
 
-  it('refuses a video over 90 seconds with its reason, and never cuts it to fit', async () => {
-    const two = { ...emptyDoc(), clips: [newClip({ kind: 'color', color: '#000000' }, 45_000), newClip({ kind: 'color', color: '#000000' }, 46_000)] }
-    for (const doc of [two, oneClip(91_000)]) {
+  it('refuses a video over 180 seconds with its reason, and never cuts it to fit', async () => {
+    const two = { ...emptyDoc(), clips: [newClip({ kind: 'color', color: '#000000' }, 90_000), newClip({ kind: 'color', color: '#000000' }, 91_000)] }
+    for (const doc of [two, oneClip(181_000)]) {
       const response = await PUT(request('PUT', { revision: 4, doc }), context)
       expect([response.status, await response.json()]).toEqual([400, { error: 'over_limit' }])
     }
     expect(saveVideoProject).not.toHaveBeenCalled()
-    project(91_000)
+    project(181_000)
     await expect(requestRender(scope, id, {})).rejects.toEqual(code('over_limit'))
     expect(enqueueVideoJob).not.toHaveBeenCalled()
   })

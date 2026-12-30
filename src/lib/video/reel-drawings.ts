@@ -72,8 +72,8 @@ export function lastJson(content: string): ReturnType<typeof readJson> {
   return null
 }
 
-/** The drawings in the answer that may be made, why the others may not, and the scenes better off with a card. `made` holds what the reel already has. */
-export function readDrawings(content: string, wanted: readonly number[], made: Drawings, about: string, cardsFull = false, named: readonly (Named | null)[] = []): { plans: Drawings; cards: number[]; issues: string[] } {
+/** The drawings in the answer that may be made, why the others may not, and the scenes better off without one. `made` holds what the reel already has. */
+export function readDrawings(content: string, wanted: readonly number[], made: Drawings, about: string, untilEnough = false, named: readonly (Named | null)[] = []): { plans: Drawings; without: number[]; issues: string[] } {
   const answer = lastJson(content)
   if (!answer) throw new AiOutputError(snippetOf(content))
   const rows: unknown[] = Array.isArray(answer.adegan) ? answer.adegan : []
@@ -83,7 +83,7 @@ export function readDrawings(content: string, wanted: readonly number[], made: D
   const listed = text(answer.pokok, 40)
   const again = (one: Pick<Drawing, 'kind' | 'subject'>, other: Drawing) => sameThing(one, other)
     && !(listed && sameThing({ kind: listed, subject: listed }, one) && words(one.subject).join(' ') !== words(other.subject).join(' '))
-  const cards: number[] = []
+  const without: number[] = []
   const plans: Drawings = new Map()
   const issues: string[] = []
   for (const scene of wanted) {
@@ -91,9 +91,9 @@ export function readDrawings(content: string, wanted: readonly number[], made: D
     const subject = text(row?.subject, 80)
     const picture = text(row?.picture, 500)
     const kind = text(row?.kind, 40) || head(subject)
-    if (row?.kartu === true) {
-      if (cardsFull) issues.push(`Adegan ${scene + 1}: harus digambar, jatah kartu di video ini sudah habis. Pilih tempat atau benda nyata dari kalimatnya.`)
-      else cards.push(scene)
+    if (row?.lewati === true) {
+      if (untilEnough) issues.push(`Adegan ${scene + 1}: harus digambar, sudah terlalu banyak adegan tanpa gambar. Pilih tempat atau benda nyata dari kalimatnya.`)
+      else without.push(scene)
       continue
     }
     if (!row || !subject || !picture) {
@@ -108,15 +108,15 @@ export function readDrawings(content: string, wanted: readonly number[], made: D
     const used = USER.test(`${subject} ${picture}`) && UNSEEN.test(`${subject} ${picture}`)
     const blank = used ? picture.match(EMPTY)?.[0] : BLANK.includes(head(kind)) ? kind : BLANK.includes(head(subject)) ? subject : picture.match(EMPTY)?.[0]
     if (forged.length) issues.push(`Adegan ${scene + 1}: ${forged.join(', ')} tidak boleh digambar. Pilih benda lain.`)
-    else if (real) issues.push(`Adegan ${scene + 1}: ${real} orang sungguhan, tidak boleh digambar, juga dari belakang. Pilih benda atau tempatnya, atau isi "kartu": true.`)
+    else if (real) issues.push(`Adegan ${scene + 1}: ${real} orang sungguhan, tidak boleh digambar, juga dari belakang. Pilih benda atau tempatnya, atau isi "lewati": true.`)
     else if (PERSON.test(`${kind} ${subject}`) && !FACELESS.test(picture)) issues.push(`Adegan ${scene + 1}: orang hanya boleh dari belakang atau dari jauh. Tulis "seen from behind" di "picture", atau pilih benda lain.`)
-    else if (product) issues.push(`Adegan ${scene + 1}: ${product} barang bermerek, tidak boleh digambar. Gambar barang jenis itu tanpa merek kalau kalimatnya bicara umum, atau isi "kartu": true.`)
-    else if (blank) issues.push(`Adegan ${scene + 1}: "${blank}" akan tampak kosong karena tidak boleh ada tulisannya. Pilih orang, tempat, atau benda nyata, atau isi "kartu": true.`)
+    else if (product) issues.push(`Adegan ${scene + 1}: ${product} barang bermerek, tidak boleh digambar. Gambar barang jenis itu tanpa merek kalau kalimatnya bicara umum, atau isi "lewati": true.`)
+    else if (blank) issues.push(`Adegan ${scene + 1}: "${blank}" akan tampak kosong karena tidak boleh ada tulisannya. Pilih orang, tempat, atau benda nyata, atau isi "lewati": true.`)
     else if (abroad.length) issues.push(`Adegan ${scene + 1}: ${abroad.join(', ')} bukan dari tempat berita ini.`)
     else if (twin) issues.push(`Adegan ${scene + 1}: "${subject}" sama bendanya dengan "${twin[1].subject}" di adegan ${twin[0] + 1}. Pilih benda lain.`)
     else plans.set(scene, { subject, kind, picture, ...framing(scene, row, new Map([...made, ...plans])) })
   }
-  return { plans, cards, issues }
+  return { plans, without, issues }
 }
 
 /** The wished distance and angle when no other drawing has that pair and the one next to it isn't as far away; else the first free one. */
@@ -139,9 +139,9 @@ export const saidOf = (value: unknown): string => {
 
 /**
  * `banned`: money, a state emblem, somebody real or something that passes for the product the story names. `against`: what in it says
- * the opposite of the sentence. `idle`: the title over it tells nothing.
+ * the opposite of the sentence.
  */
-export interface Review { sees: string; fit: number; same: number[]; flaw: string; banned: string; against: string; idle: boolean; /** Where the eye goes, as shares of the frame. */ aim: { x: number; y: number } | null }
+export interface Review { sees: string; fit: number; same: number[]; flaw: string; banned: string; against: string; /** Where the eye goes, as shares of the frame. */ aim: { x: number; y: number } | null }
 
 const aimOf = (value: unknown): Review['aim'] => {
   const [x, y] = Array.isArray(value) && value.length === 2 ? value.map((share) => Number(share) / 100) : []
@@ -159,7 +159,7 @@ export function parseReelReview(content: string, count: number): (Review | null)
     if (!row || !Number.isFinite(fit)) return null
     return {
       sees: String(row.isi ?? '').slice(0, 80), fit, flaw: String(row.cacat ?? '').trim().slice(0, 80),
-      banned: String(row.terlarang ?? '').trim().slice(0, 20), against: saidOf(row.lawan), idle: row.judul_kosong === true, aim: aimOf(row.pusat),
+      banned: String(row.terlarang ?? '').trim().slice(0, 20), against: saidOf(row.lawan), aim: aimOf(row.pusat),
       same: (Array.isArray(row.sama) ? row.sama : []).map((no) => Number(no) - 1).filter((other) => Number.isInteger(other) && other >= 0 && other < count && other !== index),
     }
   })

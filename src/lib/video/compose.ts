@@ -1,6 +1,6 @@
 import { CREDIT_Y, isCreditOf, newAudio, newClip, newCredit, newId, newOverlay, PHOTO_MS, playToEnd, textHeight } from './defaults'
 import { VIDEO_MAX_MS, VIDEO_SIZES, type AudioItem, type CaptionWord, type Media, type TextItem, type VideoDoc } from './doc'
-import { captionPages, clipSpans, retimeWords, trim } from './engine'
+import { clipSpans, pagesOf, retimeWords, trim } from './engine'
 import { follow } from './engine/attach'
 import type { VideoMedia } from './options'
 import { docDurationMs, pictureSpan } from './timeline'
@@ -17,7 +17,7 @@ const VIDEO_SLIVER_MS = 500
 const FILM_MS = 6000
 
 /** Two pictures at once each keep their own credit readable: the second goes on the next free line. */
-const CREDIT_LINES = [CREDIT_Y, CREDIT_Y - 0.035, CREDIT_Y - 0.07, CREDIT_Y + 0.035, CREDIT_Y + 0.07]
+const CREDIT_LINES = [0, 1, 2, 3, 4].map((line) => CREDIT_Y - line * 0.022)
 
 function withCredit(doc: VideoDoc, texts: TextItem[], credit: string, startMs: number, durationMs: number): TextItem[] {
   if (!credit) return texts
@@ -243,7 +243,7 @@ export function playedPart(doc: VideoDoc, itemId: string): { assetId: string; st
 }
 
 /** The subtitle lines as they are shown, for the word editor. */
-export const captionLines = (doc: VideoDoc) => captionPages(doc.captions.words, doc.captions.wordsPerView)
+export const captionLines = (doc: VideoDoc) => pagesOf(doc.captions)
 
 /** One line rewritten: the new words share the time of the old ones. An empty line is taken out. */
 export function rewriteLine(doc: VideoDoc, words: readonly CaptionWord[], written: string): VideoDoc {

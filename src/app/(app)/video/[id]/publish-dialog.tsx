@@ -1,6 +1,6 @@
 'use client'
 
-import { CalendarClock, CircleAlert, CircleCheck, Coins, Download, ImageIcon, X } from 'lucide-react'
+import { CalendarClock, CircleAlert, CircleCheck, Coins, Download, GalleryVerticalEnd, ImageIcon, X } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useTranslations } from 'next-intl'
@@ -16,6 +16,7 @@ import type { ExportTerms, ProjectPost, VideoErrorCode, VideoRender } from '@/li
 import { ALERT, clock, cx, FIELD, FOCUS, IconButton, Note, PRIMARY, ProgressBar, SECONDARY, Segmented, Slider, Switch } from './controls'
 import { useEditor } from './editor-context'
 import { useInstagram, useMayPublish } from './instagram'
+import { CoverDownload } from './panel-cover'
 
 const TALL = 'h-11'
 /** Reels takes nothing shorter; the server checks the same. */
@@ -86,7 +87,7 @@ const Columns = ({ picture, children }: { picture: ReactNode; children: ReactNod
 )
 
 function Finish({ toSchedule, leave }: { toSchedule: () => void; leave: () => void }) {
-  const { locale, project, doc, revision, save, total, finishAt, seek, render: { file, job, starting, error, make, cancel } } = useEditor()
+  const { locale, project, doc, revision, save, total, finishAt, seek, cover, closeFinish, openPanel, render: { file, job, starting, error, make, cancel } } = useEditor()
   const t = useTranslations('video')
   const h = useTranslations('video.halaman.finish')
   const mayPublish = useMayPublish()
@@ -111,13 +112,16 @@ function Finish({ toSchedule, leave }: { toSchedule: () => void; leave: () => vo
     setStopping(false)
     void make(coverAtMs)
   }
+  const toCover = () => { closeFinish(); openPanel('cover') }
+  const plain = cx('inline-flex h-11 items-center justify-center gap-2 rounded-lg text-sm font-semibold text-accent-deep hover:bg-accent-soft', FOCUS)
+  const picture = cover ? <MadeCover url={cover.url} /> : <CoverFrame />
   const download = file && <DownloadLink file={file} title={project.title} old={changed} />
 
   if (making) {
     const step = t(`steps.${job?.step || 'waiting'}`)
     const running = job?.status === 'running'
     return (
-      <Columns picture={<CoverFrame />}>
+      <Columns picture={picture}>
         {/* The step is read out when it changes, the percentage is not. */}
         <div className="flex justify-between gap-3 text-sm font-semibold"><p role="status">{step}</p>{running && <span className="tabular-nums">{job.progress}%</span>}</div>
         {running ? <ProgressBar label={h('making')} percent={job.progress} /> : <div aria-hidden="true" className="h-2 animate-pulse rounded-full bg-accent/25 motion-reduce:animate-none" />}
@@ -131,7 +135,7 @@ function Finish({ toSchedule, leave }: { toSchedule: () => void; leave: () => vo
   }
   if (file && !changed && !recover && (!error || error === 'cancelled')) {
     return (
-      <Columns picture={<video key={file.url} src={file.url} poster={file.coverUrl} controls playsInline preload="none" aria-label={h('doneTitle')} className="w-full rounded-lg bg-black" style={{ aspectRatio: `${file.width} / ${file.height}` }} />}>
+      <Columns picture={<video key={file.url} src={file.url} poster={cover?.url ?? file.coverUrl} controls playsInline preload="none" aria-label={h('doneTitle')} className="w-full rounded-lg bg-black" style={{ aspectRatio: `${file.width} / ${file.height}` }} />}>
         <div>
           <p className="flex items-center gap-2 font-semibold"><CircleCheck size={18} className="shrink-0 text-mint-ink" aria-hidden="true" />{h('doneTitle')}</p>
           <p className="mt-1 text-sm text-ink-muted">{h(mayPublish ? 'doneText' : 'doneDownload')}</p>
@@ -141,7 +145,9 @@ function Finish({ toSchedule, leave }: { toSchedule: () => void; leave: () => vo
         <div className="grid gap-2">
           {mayPublish && <button type="button" className={cx(PRIMARY, TALL)} onClick={toSchedule}><CalendarClock size={16} aria-hidden="true" />{t('halaman.schedule.title')}</button>}
           <DownloadLink file={file} title={project.title} main={!mayPublish} />
-          <button type="button" className={cx('inline-flex h-11 items-center justify-center gap-2 rounded-lg text-sm font-semibold text-accent-deep hover:bg-accent-soft', FOCUS)} onClick={() => setRecover(true)}><ImageIcon size={16} aria-hidden="true" />{h('changeCover')}</button>
+          {cover && <CoverDownload cover={cover} title={project.title} className={cx(SECONDARY, TALL)} />}
+          <button type="button" className={plain} onClick={toCover}><GalleryVerticalEnd size={16} aria-hidden="true" />{h(cover ? 'editCover' : 'makeCover')}</button>
+          {!cover && <button type="button" className={plain} onClick={() => setRecover(true)}><ImageIcon size={16} aria-hidden="true" />{h('changeCover')}</button>}
         </div>
       </Columns>
     )
@@ -152,11 +158,16 @@ function Finish({ toSchedule, leave }: { toSchedule: () => void; leave: () => vo
   const tooLong = Boolean(terms?.trial && terms.charge !== 'reel' && total > terms.trial.maxSeconds * 1000)
   const seePlans = <button type="button" className={cx(SECONDARY, 'h-9')} onClick={() => void showUpgradeDialog(router.push)}>{t('media.seePlans')}</button>
   return (
-    <Columns picture={<CoverFrame />}>
+    <Columns picture={picture}>
       {!short && !spent && (
         <div>
-          <Slider label={h('cover')} min={0} max={Math.floor(last)} step={100} value={Math.round(coverAtMs)} show={clock(coverAtMs, true)} onChange={(ms) => { setCoverAtMs(ms); seek(ms) }} />
-          <p className="mt-1 text-xs text-ink-muted">{h('coverHint')}</p>
+          {cover ? <p className="text-sm text-ink-muted">{h('coverMade')}</p> : (
+            <>
+              <Slider label={h('cover')} min={0} max={Math.floor(last)} step={100} value={Math.round(coverAtMs)} show={clock(coverAtMs, true)} onChange={(ms) => { setCoverAtMs(ms); seek(ms) }} />
+              <p className="mt-1 text-xs text-ink-muted">{h('coverHint')}</p>
+            </>
+          )}
+          <button type="button" className={cx(plain, '-ml-2 px-2')} onClick={toCover}><GalleryVerticalEnd size={16} aria-hidden="true" />{h(cover ? 'editCover' : 'makeCover')}</button>
         </div>
       )}
       {short ? <Note tone="warn" icon={CircleAlert} title={h('tooShort')} />
@@ -200,6 +211,12 @@ function DownloadLink({ file, title, old, main }: { file: VideoRender; title: st
   return <a href={`${file.url}${file.url.includes('?') ? '&' : '?'}download=${encodeURIComponent(name)}`} className={cx(main ? PRIMARY : SECONDARY, TALL)}><Download size={16} aria-hidden="true" />{t(old ? 'halaman.finish.downloadOld' : 'finish.download')}</a>
 }
 
+function MadeCover({ url }: { url: string }) {
+  const t = useTranslations('video.halaman.finish')
+  // eslint-disable-next-line @next/next/no-img-element -- a signed link of one hour
+  return <img src={url} alt={t('cover')} className="aspect-[9/16] w-full rounded-lg bg-black object-cover" />
+}
+
 /** A live copy of the preview behind the dialog, so the cover is seen while it is chosen. */
 function CoverFrame() {
   const { doc } = useEditor()
@@ -223,7 +240,7 @@ function CoverFrame() {
 }
 
 function Schedule({ file, caption, setCaption, back, done }: { file: VideoRender; caption: string; setCaption: (caption: string) => void; back: () => void; done: (at: string | null) => void }) {
-  const { project, doc, locale } = useEditor()
+  const { project, doc, locale, cover } = useEditor()
   const t = useTranslations('video')
   const h = useTranslations('video.halaman.schedule')
   const router = useRouter()
@@ -289,8 +306,10 @@ function Schedule({ file, caption, setCaption, back, done }: { file: VideoRender
   return (
     <Columns picture={(
       <>
-        {/* eslint-disable-next-line @next/next/no-img-element -- a signed link of one hour */}
-        <img src={file.coverUrl} alt={t('halaman.finish.cover')} className="w-full rounded-lg bg-black" style={{ aspectRatio: `${file.width} / ${file.height}` }} />
+        {cover ? <MadeCover url={cover.url} /> : (
+          // eslint-disable-next-line @next/next/no-img-element -- a signed link of one hour
+          <img src={file.coverUrl} alt={t('halaman.finish.cover')} className="w-full rounded-lg bg-black" style={{ aspectRatio: `${file.width} / ${file.height}` }} />
+        )}
         {instagram && <p className="mt-2 truncate text-center text-sm font-semibold">@{instagram.username}</p>}
       </>
     )}>

@@ -1,6 +1,6 @@
 import 'server-only'
 import { createCanvas } from '@napi-rs/canvas'
-import { VIDEO_SIZES, type VideoDoc } from './doc'
+import { isSuper, VIDEO_SIZES, type VideoDoc } from './doc'
 import { drawFrame } from './engine/draw'
 import { serverSources } from './engine/node/sources'
 import { loadDocFonts } from './engine/server'
@@ -13,8 +13,10 @@ export async function reelFrames(doc: VideoDoc, files: ReadonlyMap<string, strin
   const full = VIDEO_SIZES[doc.ratio]
   const size = { width: full.width * SHARE, height: full.height * SHARE }
   // The film behind a frame is dim scenery, not what is judged.
+  // Big words darken, tear or cover the picture on purpose: it is judged without them.
   const stills: VideoDoc = {
     ...doc,
+    captions: { ...doc.captions, on: doc.captions.on && !isSuper(doc.captions.preset) },
     clips: doc.clips.map((clip) => ({
       ...clip,
       ...(clip.media.kind === 'video' && { media: { kind: 'image', assetId: clip.media.assetId } }),

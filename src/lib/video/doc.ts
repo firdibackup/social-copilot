@@ -15,7 +15,7 @@ export type VideoRatio = keyof typeof VIDEO_SIZES
 /** What letter sizes, outlines and corner radii are fractions of: the shorter side, so a text is as big on a wide
  * frame as on a tall one. */
 export const textUnit = (width: number, height: number) => Math.min(width, height)
-export const VIDEO_MAX_MS = 90_000
+export const VIDEO_MAX_MS = 180_000
 
 export interface VideoDoc {
   version: typeof VIDEO_DOC_VERSION
@@ -118,12 +118,18 @@ export interface TextItem extends Timed { text: string; width: number; style: Te
 /**
  * `glue`: stays on the same subtitle page and line as the next word, as the two halves of a name do.
  * `end`: no subtitle goes on past this word, as at the end of a spoken line that has no full stop.
+ * `key`: the word its page is about, set largest by the super styles. `card`: its page stands on a white card.
+ * Where the script marks none, `engine/supers.ts` picks them.
  */
-export interface CaptionWord { text: string; startMs: number; endMs: number; glue?: true; end?: true }
+export interface CaptionWord { text: string; startMs: number; endMs: number; glue?: true; end?: true; key?: true; card?: true }
+/** Styles in which the spoken words are the picture's only text, big and in the middle. */
+export const SUPER_STYLES = ['tegas', 'cerita', 'kolase', 'label', 'bukti'] as const
+export type SuperStyle = (typeof SUPER_STYLES)[number]
+export const isSuper = (preset: unknown): preset is SuperStyle => SUPER_STYLES.some((style) => style === preset)
 export interface Captions {
   on: boolean
   words: CaptionWord[]
-  preset: 'karaoke' | 'box' | 'pop' | 'clean' | 'bold'
+  preset: 'karaoke' | 'box' | 'pop' | 'clean' | 'bold' | SuperStyle
   style: TextStyle
   /** The word being spoken. */
   highlight: string

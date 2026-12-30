@@ -8,13 +8,15 @@ import { AiLimitError } from '@/lib/ai'
 import { currentPeriod, currentUser, isAdmin, requireAccount } from '@/lib/auth'
 import { describeError } from '@/lib/errors'
 import { upcomingMoments } from '@/lib/sales-moments'
-import { getContentLanguage } from '@/lib/brand'
+import { getAccountStrategy, getContentLanguage } from '@/lib/brand'
 import { listIdeas } from '@/lib/ideas'
 import { listTrendIdeas, type TrendList } from '@/lib/trend-ideas'
-import { canMakeReels } from '@/lib/video/access'
+import { listTikTokTrends } from '@/lib/tiktok-trends'
+import { canMakeReels, mayUseTikTok } from '@/lib/video/access'
 import { assertReelAffordable } from '@/lib/video/requests'
 import { IdeasView } from './ideas-view'
 import { reelsMade } from './reels-made'
+import type { TikTokTab } from './tiktok-view'
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('ideas.page')
@@ -28,6 +30,19 @@ export default async function BoostPage() {
       <Ideas />
     </Suspense>
   )
+}
+
+/** Null for whoever may not use it: the tab isn't there then. */
+async function tikTokTab(userId: string, accountId: string): Promise<TikTokTab | null> {
+  if (!(await mayUseTikTok(userId))) return null
+  try {
+    const strategy = await getAccountStrategy(userId, accountId)
+    const pillars = (strategy?.pillars ?? []).map(({ id, name }) => ({ id, name }))
+    return { ...(await listTikTokTrends(userId, accountId, strategy)), pillars, failed: false }
+  } catch (cause) {
+    console.error('[boost] tren TikTok gagal dimuat:', describeError(cause))
+    return { trends: [], lastRunAt: null, pillars: [], failed: true }
+  }
 }
 
 async function Ideas() {
@@ -49,14 +64,15 @@ async function Ideas() {
   }
   const reels = Boolean(user && await canMakeReels(user))
   // The page works without either: a story then offers Jadikan Reels, and the action itself checks both again.
-  const [made, spent, reelLanguage] = reels ? await Promise.all([
+  const [made, spent, reelLanguage, tiktok] = reels ? await Promise.all([
     reelsMade({ userId, accountId }).catch((cause) => {
       console.error('[boost] daftar reels gagal dimuat:', describeError(cause))
       return {}
     }),
     assertReelAffordable(userId).then(() => false, (cause) => cause instanceof AiLimitError),
     getContentLanguage(userId, accountId, resolveLocale(locale)),
-  ]) : [{}, false, locale]
+    tikTokTab(userId, accountId),
+  ]) : [{}, false, locale, null]
   return (
     <IntlMessages namespaces={['common', 'ideas']}>
       <IdeasView
@@ -71,6 +87,7 @@ async function Ideas() {
         reels={reels}
         reelsMade={made}
         reelsSpent={spent}
+        tiktok={tiktok}
         saved={ideas.map((idea) => ({ id: idea.id, title: idea.title, scripted: idea.script !== null, boosted: idea.trendId !== null }))}
       />
     </IntlMessages>

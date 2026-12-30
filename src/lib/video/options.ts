@@ -1,6 +1,6 @@
 import type { PostStatus } from '../post-status'
+import type { CoverWords } from './cover-design'
 import type { Motion, Transition, VideoDoc } from './doc'
-import type { ReelCard } from './reel-cards'
 
 /** What the browser and the server share about projects, files and jobs. No server code here. */
 
@@ -13,11 +13,11 @@ export const VIDEO_ERRORS = [
   'server', 'busy', 'connection', 'refused', 'quota', 'trial', 'storage', 'stopped', 'cancelled',
   'project_missing', 'project_broken', 'asset_missing', 'daily_limit', 'too_many_projects', 'reel_running', 'reel_exists', 'invalid_media', 'invalid_doc', 'empty_doc', 'too_short', 'over_limit', 'conflict',
   'too_big', 'too_long', 'bad_file', 'rights_missing', 'bad_link', 'link_unsupported', 'source_blocked', 'source_failed', 'no_license', 'license_limits', 'license_sharealike', 'start_late',
-  'trend_missing', 'trend_locked', 'article_unreadable', 'script', 'no_pictures', 'pictures_busy', 'voice', 'image', 'subtitle', 'no_speech', 'in_use',
+  'trend_missing', 'trend_locked', 'article_unreadable', 'tiktok_unreadable', 'script', 'no_pictures', 'pictures_busy', 'voice', 'image', 'subtitle', 'no_speech', 'in_use',
   'trial_length', 'not_rendered', 'already_published', 'post_locked', 'post_publishing', 'caption_long', 'time_invalid', 'publish_closed', 'reels_closed', 'story_sensitive',
 ] as const
 /** A second try ends the same way: no Coba lagi for these. */
-export const FINAL_ERRORS: readonly VideoErrorCode[] = ['reels_closed', 'reel_exists', 'story_sensitive']
+export const FINAL_ERRORS: readonly VideoErrorCode[] = ['reels_closed', 'reel_exists', 'story_sensitive', 'tiktok_unreadable']
 export type VideoErrorCode = (typeof VIDEO_ERRORS)[number]
 export const isVideoError = (value: unknown): value is VideoErrorCode => VIDEO_ERRORS.some((code) => code === value)
 
@@ -139,6 +139,13 @@ export interface VideoProjectSummary {
   post: ProjectPost | null
 }
 
+/** The picture behind a cover's words: an image, or a film at a moment of its own. */
+export interface CoverPicture { assetId: string; atMs: number; focus: { x: number; y: number } }
+/** What a cover is made from, so it opens again as it was. `brand`: in the brand kit's colours. */
+export interface CoverChoice { slug: string; words: CoverWords; picture: CoverPicture | null; brand: boolean }
+/** A cover made from a template. `auto`: drawn with a new Reels, not chosen by the owner yet. */
+export interface VideoCover extends CoverChoice { url: string; by: 'owner' | 'auto' }
+
 export interface VideoProjectDetail {
   id: string
   title: string
@@ -148,12 +155,13 @@ export interface VideoProjectDetail {
   script: ReelScene[]
   source: { title: string; url: string; source: string } | null
   render: VideoRender | null
+  cover: VideoCover | null
   jobs: VideoJob[]
   media: VideoMedia[]
 }
 
-/** What the script asks a scene to show: the story's own photo, free footage, an AI picture, or a card with its words. */
-export const REEL_PICTURES = ['foto_artikel', 'commons_foto', 'commons_video', 'stok', 'gambar_ai', 'kartu_teks'] as const
+/** What the script asks a scene to show: the story's own photo, free footage, or an AI picture. */
+export const REEL_PICTURES = ['foto_artikel', 'commons_foto', 'commons_video', 'stok', 'gambar_ai'] as const
 export type ReelPicture = (typeof REEL_PICTURES)[number]
 
 /** One scene of a reel's script: what is said, what is shown on screen, and what to look for. */
@@ -163,15 +171,12 @@ export interface ReelScene {
   voice: string
   /** The same line with its {shown|spoken} markers, see spoken.ts. */
   say: string
-  onScreen: string
   queries: string[]
   scene: string
   /** The branded product this scene names. Only a picture of exactly that one may stand here. */
   product?: string
-  /** Who says the number in this scene, when the story only quotes it. */
-  owner?: string
-  /** What the scene shows when no picture fits. */
-  card?: ReelCard
+  /** What the big text makes of its words: how many from the start are a chapter mark, and the ones that stand out. */
+  mark?: { chapter?: number; keys?: string[] }
   picture: ReelPicture
   motion: Motion
   transition: Transition
