@@ -500,6 +500,13 @@ export async function findReelVisuals(
   const passed = new Set<string>()
   /** Per scene, the clean film that came closest: of the same kind of thing, but not what the sentence is about. */
   const nearly = new Map<number, { visual: ReelVisual; fit: number }>()
+  /** Puts those in the scenes that are bare, named as an illustration. */
+  const showNearly = () => {
+    for (const [scene, { visual }] of nearly) {
+      if (visuals[scene].length || visuals.flat().some(({ assetId }) => assetId === visual.assetId)) continue
+      visuals[scene] = [{ ...visual, credit: visual.credit.startsWith(labels.illustration) ? visual.credit : `${labels.illustration} ${visual.credit}` }]
+    }
+  }
   for (let round = 1; round <= REVIEWS_MAX; round++) {
     const last = round >= REVIEWS || sources.over
     const starts = spansMs.map((_, scene) => spansMs.slice(0, scene).reduce((sum, ms) => sum + ms, 0))
@@ -553,6 +560,7 @@ export async function findReelVisuals(
     const left = [...gone].filter((scene) => !visuals[scene].length).sort((a, b) => a - b)
     // Film that is still left goes before a drawing.
     await fillAll(left)
+    if (wantsFilm()) showNearly()
     await drawAll(left, why)
     // Too many bare scenes: those that could have been a picture are planned after all, and drawn until it is enough.
     if (crowd().length) await drawAll(crowd(), why, true)
@@ -561,11 +569,8 @@ export async function findReelVisuals(
     await context.check()
     if (visuals.flat().every(({ assetId }) => before.has(assetId)) && !skipped) break
   }
-  // A scene without a picture shows its neighbour's again: another film, named as an illustration, is more to look at.
-  for (const [scene, { visual }] of nearly) {
-    if (visuals[scene].length || visuals.flat().some(({ assetId }) => assetId === visual.assetId)) continue
-    visuals[scene] = [{ ...visual, credit: visual.credit.startsWith(labels.illustration) ? visual.credit : `${labels.illustration} ${visual.credit}` }]
-  }
+  // A scene without a picture shows its neighbour's again: another film is more to look at.
+  showNearly()
   tell(1)
   if (tolerable(bare())) return standing()
   // Without enough pictures it would be one long shot: better none, and the credits back. Never the story's fault when nobody answered.
