@@ -1,6 +1,6 @@
 'use client'
 
-import { FlipHorizontal2, Type } from 'lucide-react'
+import { FlipHorizontal2, FlipVertical2, Type } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useId, useState, type ReactNode } from 'react'
 import { isCreditOf, newCredit } from '@/lib/video/defaults'
@@ -15,6 +15,7 @@ import { clock, cx, FIELD, percent, Seconds, SECONDARY, Segmented, Select, Switc
 import { useEditor } from './editor-context'
 import { Anims, changeMoving, FreeMotion, Place } from './inspector-motion'
 import { Decor, Dial, endGesture, gestureTag, Ink, Letters, LookDials, Section } from './inspector-parts'
+import { CoverPanel } from './panel-cover'
 import { ReplacePicture } from './replace-picture'
 import { sourceLength } from './source-length'
 import { overSubtitles, pinnedDoc } from './use-boxes'
@@ -22,8 +23,28 @@ import { overSubtitles, pinnedDoc } from './use-boxes'
 const RATIOS = Object.keys(VIDEO_SIZES) as VideoRatio[]
 const SHAPE: Record<VideoRatio, string> = { '9:16': 'h-7 w-4', '4:5': 'h-6 w-5', '1:1': 'size-5.5', '16:9': 'h-4 w-7' }
 
-/** The right panel: the settings of what is selected, or of the whole video. */
-export function Inspector() {
+/** The right panel. With nothing selected it also holds the cover, which stays alive behind the rest: a file may be on its way. */
+export function Inspector({ cover }: { cover?: boolean }) {
+  const { selection, coverOpen, setCoverOpen } = useEditor()
+  const t = useTranslations('video')
+  return (
+    <>
+      {cover && !selection.length && (
+        <div role="group" aria-label={t('editor.project')} className="flex gap-5 border-b border-hairline px-4">
+          {([[false, 'kanvas.panel.detail'], [true, 'panels.cover']] as const).map(([open, name]) => (
+            <button key={name} type="button" aria-pressed={coverOpen === open} onClick={() => setCoverOpen(open)}
+              className={cx('-mb-px h-11 border-b-2 text-sm font-semibold focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent', coverOpen === open ? 'border-accent text-ink' : 'border-transparent text-ink-muted hover:text-ink')}>{t(name)}</button>
+          ))}
+        </div>
+      )}
+      {!(cover && coverOpen) && <Settings />}
+      {cover && <div hidden={!coverOpen} className="pt-3"><CoverPanel /></div>}
+    </>
+  )
+}
+
+/** The settings of what is selected, or of the whole video. */
+function Settings() {
   const { doc, files, selection, selectedId, locale } = useEditor()
   const t = useTranslations('video')
   const seconds = (ms: number) => t('kanvas.seconds', { value: (ms / 1000).toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) })
@@ -124,6 +145,7 @@ function ClipFields({ clip }: { clip: Clip }) {
             {clip.fit === 'cover' && <p className="text-xs leading-relaxed text-ink-muted">{t('kanvas.panel.focusHint')}</p>}
             <Dial label={t('kanvas.panel.zoom')} min={1} max={4} step={0.01} value={Math.max(1, Math.min(4, clip.zoom))} show={percent(clip.zoom)} reset={1} tag="zoom" onChange={(zoom, tag) => set({ zoom }, tag)} />
             <button type="button" aria-pressed={clip.flipX} className={cx(SECONDARY, 'h-9 w-full', clip.flipX && 'border-accent text-accent-deep')} onClick={() => once({ flipX: !clip.flipX })}><FlipHorizontal2 size={16} aria-hidden="true" />{t('inspector.flip')}</button>
+            <button type="button" aria-pressed={clip.flipY} className={cx(SECONDARY, 'h-9 w-full', clip.flipY && 'border-accent text-accent-deep')} onClick={() => once({ flipY: clip.flipY ? undefined : true })}><FlipVertical2 size={16} aria-hidden="true" />{t('kanvas.upsideDown')}</button>
           </>
         )}
       </Section>

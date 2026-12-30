@@ -64,6 +64,7 @@ function Menu() {
         onClick={(event) => { const box = event.currentTarget.getBoundingClientRect(); setAt({ x: box.left, y: box.bottom + 4 }) }}>{t('editor.menu')}<ChevronDown size={14} aria-hidden="true" /></button>
       {at && <ContextMenu {...at} label={t('editor.menu')} close={() => setAt(null)} entries={[
         { label: t('editor.import'), keys: `${mod} I`, disabled: !canImport, run: pick },
+        { label: t('panels.cover'), keys: '', disabled: locked, run: () => openPanel('cover') },
         { label: t('editor.finish'), keys: `${mod} E`, disabled: !total || locked, run: openFinish },
         { label: t('kanvas.shortcuts'), keys: '?', run: () => setHelp(true) },
         { label: t('editor.back'), keys: '', run: () => router.push('/video') },

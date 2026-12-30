@@ -96,16 +96,25 @@ export function Chips<T extends string>({ label, value, options, onChange }: { l
   )
 }
 
-/** A list of groups beside what is in the chosen one; on a phone the list is a row above it. */
-export function Sided<T extends string>({ label, value, options, onChange, children }: { label: string; value: T | null; options: readonly (readonly [T, string])[]; onChange: (value: T) => void; children: ReactNode }) {
+interface SideProps<T extends string> { label: string; value: T | null; options: readonly (readonly [T, string])[]; onChange: (value: T) => void }
+
+/** Groups under each other beside a panel; on a phone a row above it. */
+export function SideList<T extends string>({ label, value, options, onChange }: SideProps<T>) {
+  return (
+    <div role="group" aria-label={label} className="flex gap-1 overflow-x-auto px-4 pb-3 lg:sticky lg:top-0 lg:w-27 lg:shrink-0 lg:flex-col lg:gap-0.5 lg:px-2">
+      {options.map(([key, text]) => (
+        <button key={key} type="button" aria-pressed={value === key} onClick={() => onChange(key)}
+          className={cx('h-8 shrink-0 truncate rounded-lg px-2.5 text-left text-[13px] font-medium', FOCUS, value === key ? 'bg-zinc-100 text-ink' : 'text-ink-muted hover:text-ink')}>{text}</button>
+      ))}
+    </div>
+  )
+}
+
+/** A list of groups and what is in the chosen one. */
+export function Sided<T extends string>({ children, ...list }: SideProps<T> & { children: ReactNode }) {
   return (
     <div className="lg:flex lg:items-start">
-      <div role="group" aria-label={label} className="flex gap-1 overflow-x-auto px-4 pb-3 lg:sticky lg:top-0 lg:w-27 lg:shrink-0 lg:flex-col lg:gap-0.5 lg:px-2">
-        {options.map(([key, text]) => (
-          <button key={key} type="button" aria-pressed={value === key} onClick={() => onChange(key)}
-            className={cx('h-8 shrink-0 truncate rounded-lg px-2.5 text-left text-[13px] font-medium', FOCUS, value === key ? 'bg-zinc-100 text-ink' : 'text-ink-muted hover:text-ink')}>{text}</button>
-        ))}
-      </div>
+      <SideList {...list} />
       <div className="min-w-0 flex-1 space-y-4 px-4 pb-6 lg:pl-1">{children}</div>
     </div>
   )

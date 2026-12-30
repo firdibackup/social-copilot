@@ -24,7 +24,7 @@ import type { MediaActions } from './media-panel'
 import { Preview } from './preview'
 import { PublishDialog } from './publish-dialog'
 import { shortcuts, useShortcuts } from './shortcuts'
-import { TimelineFrame } from './timeline-frame'
+import { SideFrame, TimelineFrame } from './timeline-frame'
 import { TimelineView } from './timeline-view'
 import { coverAt } from '@/lib/video/cover'
 import { useTheme } from './theme'
@@ -50,6 +50,7 @@ export function VideoEditor({ project, locale, reload }: { project: VideoProject
   const { doc, latest, revision, save, flush, edit, undo, redo, canUndo, canRedo } = useProject(project, useCallback((assetId: string) => files[assetId]?.durationMs, [files]))
   const [picked, setPicked] = useState<readonly string[]>([])
   const [panel, setPanel] = useState<PanelId>(project.doc.clips.length ? 'script' : 'media')
+  const [coverAside, setCoverAside] = useState(false)
   const [replacing, setReplacing] = useState<string | null>(null)
   const [message, setMessage] = useState<{ text: string; tone: Tone } | null>(null)
   const [cover, setCover] = useState(project.cover)
@@ -130,7 +131,10 @@ export function VideoEditor({ project, locale, reload }: { project: VideoProject
     selection, selectedId, select, toggleSelected: (id) => select(selection.includes(id) ? selection.filter((one) => one !== id) : [...selection, id]), replacing, replacePicture,
     canvasRef: setCanvas, state, playing: state === 'playing', playhead, seek, pause, toggle, total,
     files, addFiles, actions: itemActions({ selection, latest, playhead, edit, select, full, gone: (count) => say(t('kanvas.deletedWith', { count })) }), media, library, voices,
-    panel, openPanel: setPanel, say, render, cover, setCover,
+    // A laptop shows the cover on the right, beside the settings of the whole video.
+    panel: wide && panel === 'cover' ? 'script' : panel,
+    openPanel: (id) => { if (wide && id === 'cover') { select(null); setCoverAside(true) } else setPanel(id) },
+    coverOpen: wide ? coverAside && !selection.length : panel === 'cover', setCoverOpen: setCoverAside, say, render, cover, setCover,
     finishAt, openFinish: () => {
       const at = playhead.get() || coverAt(doc)
       pause()
@@ -146,11 +150,11 @@ export function VideoEditor({ project, locale, reload }: { project: VideoProject
         <Header />
         {locked && <ConflictBar reload={reload} />}
         {wide ? (
-          <div className="flex min-h-0 flex-1 flex-col">
-            <div className="flex min-h-0 flex-1">
-              <LeftPanel />
-              <div className="min-w-0 flex-1 [&>section]:h-full"><Preview /></div>
-              <aside aria-label={t('editor.project')} inert={locked} className={cx('w-[264px] shrink-0 overflow-y-auto border-l border-hairline bg-white min-[1360px]:w-[280px]', locked && 'opacity-50')}><Inspector /></aside>
+          <div className="flex min-h-0 flex-1 flex-col gap-1 p-1">
+            <div className="flex min-h-0 flex-1 gap-1">
+              <SideFrame side="left"><LeftPanel /></SideFrame>
+              <div className="min-w-0 flex-1 overflow-hidden rounded-lg [&>section]:h-full"><Preview /></div>
+              <SideFrame side="right"><aside aria-label={t('editor.project')} inert={locked} className={cx('h-full overflow-y-auto rounded-lg bg-white', locked && 'opacity-50')}><Inspector cover /></aside></SideFrame>
             </div>
             <TimelineFrame><TimelineView /></TimelineFrame>
           </div>

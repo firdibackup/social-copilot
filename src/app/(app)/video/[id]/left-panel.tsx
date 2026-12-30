@@ -2,7 +2,7 @@
 
 import { useTranslations } from 'next-intl'
 import type { ComponentType } from 'react'
-import { cx } from './controls'
+import { cx, SideList } from './controls'
 import { PANELS, useEditor, type PanelId } from './editor-context'
 import { MediaPanel } from './media-panel'
 import { CaptionsPanel } from './panel-captions'
@@ -22,9 +22,9 @@ const BODY: Record<PanelId, ComponentType> = {
 const KEPT: readonly PanelId[] = ['script', 'media', 'captions', 'voice', 'music', 'cover']
 
 /** The bodies of the panels, of which one shows. */
-export function PanelBodies() {
+export function PanelBodies({ aside }: { aside?: boolean }) {
   const { panel, locked } = useEditor()
-  return PANELS.filter((id) => id === panel || KEPT.includes(id)).map((id) => {
+  return PANELS.filter((id) => id !== 'cover' || !aside).filter((id) => id === panel || KEPT.includes(id)).map((id) => {
     const Body = BODY[id]
     return <div key={id} hidden={id !== panel} inert={locked} className={cx(locked && 'opacity-50')}><Body /></div>
   })
@@ -32,11 +32,15 @@ export function PanelBodies() {
 
 export function LeftPanel() {
   const t = useTranslations('video')
-  const { panel } = useEditor()
+  const { panel, openPanel } = useEditor()
+  const sound = panel === 'music' || panel === 'voice'
   return (
-    <aside aria-label={t(`panels.${panel}`)} className="flex w-[clamp(320px,31vw,500px)] shrink-0 flex-col border-r border-hairline bg-white">
+    <aside aria-label={t(`panels.${panel}`)} className="flex h-full flex-col overflow-hidden rounded-lg bg-white">
       <ToolTabs />
-      <div className="min-h-0 flex-1 overflow-y-auto pt-3"><PanelBodies /></div>
+      <div className={cx('min-h-0 flex-1 overflow-y-auto pt-3', sound && 'flex items-start')}>
+        {sound && <SideList label={t('panels.audio')} value={panel} options={(['music', 'voice'] as const).map((id) => [id, t(`panels.${id}`)] as const)} onChange={openPanel} />}
+        <div className="min-w-0 flex-1"><PanelBodies aside /></div>
+      </div>
     </aside>
   )
 }

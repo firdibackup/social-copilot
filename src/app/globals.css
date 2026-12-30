@@ -571,6 +571,7 @@ dialog[open] {
 .video-editor {
   --editor-back: #dde0e4;
   --editor-stage: #ebecf1;
+  --tone-clip: #1d5e6a;
   --tone-text: #fff0c7;
   --tone-text-line: #eccb73;
   --tone-text-ink: #6b4700;
@@ -600,7 +601,7 @@ dialog[open] {
   --color-text: #edeef0;
   --color-ink-muted: #9fa3ab;
   --color-text-secondary: #9fa3ab;
-  --color-ink-soft: #7d818a;
+  --color-ink-soft: #9a9ea6;
   --color-hairline: #2d2f34;
   --color-border: #2d2f34;
   --color-accent: #7a6eff;
@@ -634,10 +635,10 @@ dialog[open] {
   --tone-overlay: #7a3355;
   --tone-overlay-line: #96456c;
   --tone-overlay-ink: #ffffff;
-  --tone-caption: #69489c;
-  --tone-caption-line: #7f5cb5;
+  --tone-caption: #4b4296;
+  --tone-caption-line: #6358b8;
   --tone-caption-ink: #ffffff;
-  --tone-voice: #1f6a4a;
+  --tone-voice: #22643f;
   --tone-voice-line: #2c8560;
   --tone-voice-ink: #ffffff;
   --tone-music: #2a4c8c;
@@ -654,5 +655,5 @@ dialog[open] {
 }
 
 .video-editor[data-theme='dark'] .bg-accent.text-white:hover:not(:disabled) {
-  background-color: #7466ff;
+  background-color: #5145d8;
 }

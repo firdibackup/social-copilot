@@ -145,7 +145,9 @@
     "menu": "Menu",
     "import": "Import media",
     "light": "Light look",
-    "dark": "Dark look"
+    "dark": "Dark look",
+    "leftWidth": "Width of the tools",
+    "rightWidth": "Width of the settings"
   },
   "panels": {
     "script": "Script",
@@ -156,7 +158,9 @@
     "filters": "Filters",
     "voice": "Voice",
     "music": "Music",
-    "cover": "Cover"
+    "cover": "Cover",
+    "agent": "AI agent",
+    "audio": "Audio"
   },
   "preview": {
     "label": "Video preview",
@@ -271,17 +275,19 @@
   },
   "captionPanel": {
     "on": "Show subtitles",
-    "big": "Big words on the picture",
-    "small": "Plain subtitles",
-    "style": "Style",
     "height": "Height on screen",
     "perView": "Words at a time",
     "highlight": "Highlight colour",
     "color": "Letter colour",
     "size": "Size",
-    "words": "Subtitle text",
     "line": "Subtitle at {time}",
-    "empty": "Subtitles appear on their own once you make a voice from text in the Voice tab."
+    "empty": "Subtitles appear on their own once you make a voice from text in the Voice tab.",
+    "parts": {
+      "auto": "Automatic",
+      "list": "List",
+      "small": "Style",
+      "big": "Big style"
+    }
   },
   "audioPanel": {
     "new": "Add a sentence",
@@ -386,8 +392,7 @@
     "duck": "Lower while someone speaks",
     "credit": "Credited as: {credit}",
     "shape": "Video size",
-    "background": "Background colour",
-    "packs": "Transition pack for all clips"
+    "background": "Background colour"
   },
   "choices": {
     "motion": {
@@ -642,7 +647,8 @@
       "edges": "Start and end",
       "fadeIn": "Fade in",
       "fadeOut": "Fade out",
-      "none": "None"
+      "none": "None",
+      "detail": "Details"
     },
     "newText": "New text",
     "addWith": "Add with a style",
@@ -693,6 +699,17 @@
       "mood": "Mood",
       "mono": "Mono",
       "style": "Style"
+    },
+    "noSpeech": "No recording with speech yet. Subtitles also come from the script by themselves.",
+    "transitionGroup": "Transition groups",
+    "transitionGroups": {
+      "all": "All",
+      "basic": "Basic",
+      "slide": "Slide",
+      "wipe": "Wipe",
+      "camera": "Camera",
+      "glitch": "Glitch",
+      "packs": "Packs"
     }
   },
   "musicPanel": {

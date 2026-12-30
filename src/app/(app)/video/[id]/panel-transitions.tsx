@@ -2,7 +2,7 @@
 
 import { Play, Trash2 } from 'lucide-react'
 import { useTranslations } from 'next-intl'
-import { useEffect, useRef, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { emptyDoc } from '@/lib/video/defaults'
 import { VIDEO_SIZES, type Clip, type Transition, type VideoDoc } from '@/lib/video/doc'
 import { frameAtOrAfter, joints, keepStarts, nearestJoint, transitionsToAll } from '@/lib/video/engine/arrange'
@@ -11,10 +11,21 @@ import { resolveSources, type DrawSources, type Scratch } from '@/lib/video/engi
 import { drawTransition } from '@/lib/video/engine/transitions'
 import { inLanguage, TRANSITION_PACKS } from '@/lib/video/presets'
 import { TRANSITIONS } from '@/lib/video/validate'
-import { cx, Group, SECONDARY } from './controls'
+import { cx, SECONDARY, Sided } from './controls'
 import { useEditor } from './editor-context'
 import { Dial, endGesture, gestureTag } from './inspector-parts'
 import { TileButton, useTileSources } from './tiles'
+
+const GROUPS = {
+  all: TRANSITIONS,
+  basic: ['none', 'fade', 'fadeBlack', 'fadeWhite', 'blur'],
+  slide: ['slideLeft', 'slideRight', 'slideUp', 'slideDown', 'pushLeft', 'pushUp'],
+  wipe: ['wipeLeft', 'wipeUp', 'circle'],
+  camera: ['zoom', 'spin'],
+  glitch: ['glitch'],
+} as const satisfies Record<string, readonly Transition[]>
+type GroupId = keyof typeof GROUPS | 'packs'
+const GROUP_IDS = [...Object.keys(GROUPS) as (keyof typeof GROUPS)[], 'packs'] as const satisfies readonly GroupId[]
 
 const WIDE = 120
 const LOOP_MS = 1600
@@ -42,6 +53,7 @@ export function TransitionsPanel() {
   const size = [WIDE, Math.round(Math.min(150, (WIDE * height) / width))] as const
   const sides = before && after && typeof document !== 'undefined' ? [still(doc, before, WIDE, size[1], sources), still(doc, after, WIDE, size[1], sources)] as const : null
   const stop = useRef<number>(undefined)
+  const [group, setGroup] = useState<GroupId>('all')
   useEffect(() => () => window.clearTimeout(stop.current), [])
 
   if (!joint || !after || !sides) return <div className="px-4 py-2"><p className="text-sm font-medium text-ink">{t('kanvas.needTwo')}</p><p className="mt-1 text-sm text-ink-muted">{t('kanvas.needTwoHint')}</p></div>
@@ -62,32 +74,38 @@ export function TransitionsPanel() {
     stop.current = window.setTimeout(() => { pause(); seek(frameAtOrAfter(joint.atMs)) }, joint.playsMs + 1000)
   }
   return (
-    <>
-      <Group title={t('inspector.packs')}>
-        <p className="text-xs text-ink-muted">{t('kanvas.packsHint')}</p>
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] gap-2">
-          {TRANSITION_PACKS.map((pack) => (
-            <button key={pack.id} type="button" title={inLanguage(pack.hint, locale)} className={cx(SECONDARY, 'px-2')} onClick={() => { endGesture(); change((now) => transitionsToAll(now, pack.steps), gestureTag('pack')) }}>{inLanguage(pack.name, locale)}</button>
-          ))}
-        </div>
-      </Group>
-      <div id="video-joint"><Group title={t('kanvas.joint', { from: joint.index, to: joint.index + 1 })}>
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(5rem,1fr))] gap-1.5">
-          {TRANSITIONS.map((which) => (
-            <TileButton key={which} size={size} rest={750} loop={LOOP_MS} label={t(`choices.transition.${which}`)} aria-pressed={kind === which}
-              draw={(ctx, ms) => drawExample(ctx, which, ms)} onClick={() => once({ kind: which })} />
-          ))}
-        </div>
-        {kind !== 'none' && (
+    <div id="video-joint">
+      <Sided label={t('kanvas.transitionGroup')} value={group} options={GROUP_IDS.map((id) => [id, t(`kanvas.transitionGroups.${id}`)] as const)} onChange={setGroup}>
+        {group === 'packs' ? (
           <>
-            <Dial label={t('inspector.transitionMs')} min={100} max={1500} step={50} value={durationMs} reset={400} tag="duration" show={t('kanvas.seconds', { value: (durationMs / 1000).toLocaleString(locale) })} onChange={(value, tag) => put({ durationMs: value }, tag)} />
-            {joint.shortened && <p role="status" className="text-xs text-amber-800">{t('kanvas.shortened', { seconds: (joint.playsMs / 1000).toLocaleString(locale, { maximumFractionDigits: 1 }) })}</p>}
-            <button type="button" className={cx(SECONDARY, 'h-9 w-full')} onClick={play}><Play size={15} aria-hidden="true" />{t('kanvas.playTransition')}</button>
-            <button type="button" className={cx(SECONDARY, 'h-9 w-full')} onClick={() => { endGesture(); change((now) => transitionsToAll(now, [after.transition]), gestureTag('all')) }}>{t('inspector.transitionAll')}</button>
-            <button type="button" className={cx(SECONDARY, 'h-9 w-full')} onClick={() => once({ kind: 'none' })}><Trash2 size={15} aria-hidden="true" />{t('kanvas.removeTransition')}</button>
+            <p className="text-xs text-ink-muted">{t('kanvas.packsHint')}</p>
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] gap-2">
+              {TRANSITION_PACKS.map((pack) => (
+                <button key={pack.id} type="button" title={inLanguage(pack.hint, locale)} className={cx(SECONDARY, 'px-2')} onClick={() => { endGesture(); change((now) => transitionsToAll(now, pack.steps), gestureTag('pack')) }}>{inLanguage(pack.name, locale)}</button>
+              ))}
+            </div>
+          </>
+        ) : (
+          <>
+            <h3 className="text-[13px] font-semibold text-ink">{t('kanvas.joint', { from: joint.index, to: joint.index + 1 })}</h3>
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(5rem,1fr))] gap-1.5">
+              {GROUPS[group].map((which) => (
+                <TileButton key={which} size={size} rest={750} loop={LOOP_MS} label={t(`choices.transition.${which}`)} aria-pressed={kind === which}
+                  draw={(ctx, ms) => drawExample(ctx, which, ms)} onClick={() => once({ kind: which })} />
+              ))}
+            </div>
+            {kind !== 'none' && (
+              <>
+                <Dial label={t('inspector.transitionMs')} min={100} max={1500} step={50} value={durationMs} reset={400} tag="duration" show={t('kanvas.seconds', { value: (durationMs / 1000).toLocaleString(locale) })} onChange={(value, tag) => put({ durationMs: value }, tag)} />
+                {joint.shortened && <p role="status" className="text-xs text-amber-800">{t('kanvas.shortened', { seconds: (joint.playsMs / 1000).toLocaleString(locale, { maximumFractionDigits: 1 }) })}</p>}
+                <button type="button" className={cx(SECONDARY, 'h-9 w-full')} onClick={play}><Play size={15} aria-hidden="true" />{t('kanvas.playTransition')}</button>
+                <button type="button" className={cx(SECONDARY, 'h-9 w-full')} onClick={() => { endGesture(); change((now) => transitionsToAll(now, [after.transition]), gestureTag('all')) }}>{t('inspector.transitionAll')}</button>
+                <button type="button" className={cx(SECONDARY, 'h-9 w-full')} onClick={() => once({ kind: 'none' })}><Trash2 size={15} aria-hidden="true" />{t('kanvas.removeTransition')}</button>
+              </>
+            )}
           </>
         )}
-      </Group></div>
-    </>
+      </Sided>
+    </div>
   )
 }

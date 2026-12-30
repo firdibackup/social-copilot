@@ -72,6 +72,9 @@ export interface Editor {
   /** The open tool. */
   panel: PanelId
   openPanel: (panel: PanelId) => void
+  /** Whether the cover is open: in the right panel on a laptop, a tool of its own on a phone. */
+  coverOpen: boolean
+  setCoverOpen: (open: boolean) => void
 
   /** Shows a short message at the bottom of the screen. */
   say: (text: string, tone?: Tone) => void

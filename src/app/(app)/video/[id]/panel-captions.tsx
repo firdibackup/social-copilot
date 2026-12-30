@@ -13,7 +13,7 @@ import { CAPTIONS_ID } from '@/lib/video/engine/boxes'
 import { drawFrame } from '@/lib/video/engine/draw'
 import type { VideoErrorCode, VideoMedia } from '@/lib/video/options'
 import { CAPTION_PRESETS, CAPTION_SAMPLE, inLanguage, SUPER_PRESETS, type CaptionPreset } from '@/lib/video/presets'
-import { ALERT, clock, cx, FIELD, Group, SECONDARY, Switch } from './controls'
+import { ALERT, clock, cx, FIELD, SECONDARY, Sided, Switch } from './controls'
 import { useEditor } from './editor-context'
 import { TileButton, useClipAtPlayhead, useDocFonts, useTileBackdrop } from './tiles'
 
@@ -21,6 +21,7 @@ const SIZE = [264, 120] as const
 const LOOP_MS = 1800
 /** The big words need a picture's own shape. */
 const SUPER_SIZE = [162, 288] as const
+const PARTS = ['auto', 'list', 'small', 'big'] as const
 const PRESETS = [...SUPER_PRESETS, ...CAPTION_PRESETS]
 
 function sample(preset: CaptionPreset, locale: Locale): VideoDoc {
@@ -54,67 +55,71 @@ export function CaptionsPanel() {
   const fonts = useDocFonts(docs)
   const { sources, clips } = useTileBackdrop(fonts, LOOP_MS)
   const lines = captionLines(doc)
+  const [part, setPart] = useState<(typeof PARTS)[number]>(captions.words.length ? 'big' : 'auto')
+  const styles = part === 'big' ? SUPER_PRESETS : CAPTION_PRESETS
   return (
-    <>
-      <Group title={t('captionPanel.style')}>
-        <Switch label={t('captionPanel.on')} on={captions.on} onChange={(on) => edit((now) => ({ ...now, captions: { ...now.captions, on } }))} />
-        {[SUPER_PRESETS, CAPTION_PRESETS].map((group) => {
-          const big = group === SUPER_PRESETS
-          return (
-            <div key={String(big)}>
-              <p className="mb-1.5 text-xs text-ink-muted">{t(big ? 'captionPanel.big' : 'captionPanel.small')}</p>
-              <div className={cx('grid gap-2', big ? 'grid-cols-3' : 'grid-cols-2')}>
-                {group.map((preset) => (
-                  <TileButton key={preset.id} size={big ? SUPER_SIZE : SIZE} rest={big ? LOOP_MS - 100 : 700} loop={LOOP_MS} label={inLanguage(preset.name, locale)} title={inLanguage(preset.hint, locale)} aria-pressed={isPicked(preset, captions)}
-                    draw={(ctx, ms) => drawFrame(ctx, { ...docs[PRESETS.indexOf(preset)], clips }, ms, sources)} onClick={() => edit((now) => ({ ...now, captions: { ...now.captions, ...preset.look } }))} />
-                ))}
+    <Sided label={t('panels.captions')} value={part} options={PARTS.map((id) => [id, t(`captionPanel.parts.${id}`)] as const)} onChange={setPart}>
+      <Switch label={t('captionPanel.on')} on={captions.on} onChange={(on) => edit((now) => ({ ...now, captions: { ...now.captions, on } }))} />
+      {/* Stays: speech may still be written down behind another part. */}
+      <div hidden={part !== 'auto'}><FromSpeech /></div>
+      {part === 'list' && (
+        <div className="space-y-3">
+          {!lines.length && (
+            <>
+              <p className="text-sm text-ink-muted">{t('kanvas.noCaptions')}</p>
+              <button type="button" className={cx(SECONDARY, 'w-full')} onClick={() => openPanel('script')}>{t('kanvas.writeScript')}</button>
+            </>
+          )}
+          {lines.map((line) => {
+            const text = line.words.map((word) => word.text).join(' ')
+            return (
+              <div key={`${line.startMs}:${text}`} className="flex items-center gap-2">
+                <span aria-hidden="true" className="w-9 shrink-0 text-xs text-ink-muted tabular-nums">{clock(line.startMs)}</span>
+                <input defaultValue={text} maxLength={300} aria-label={t('captionPanel.line', { time: clock(line.startMs, true) })} className={cx(FIELD, 'h-9')} onFocus={() => seek(frameAtOrAfter(line.startMs))}
+                  onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur() }}
+                  onBlur={(event) => {
+                    const written = event.target.value
+                    if (written.trim() === text) return
+                    // A longer line may split in two and keep its first words, and so this input: it must not keep the
+                    // rest too, or leaving it again would write those words twice.
+                    event.target.value = text
+                    edit((now) => rewriteLine(now, line.words, written))
+                  }} />
               </div>
-            </div>
-          )
-        })}
-        <button type="button" className={cx(SECONDARY, 'w-full')} onClick={() => select(CAPTIONS_ID)}><Type size={15} aria-hidden="true" />{t('kanvas.captionSettings')}</button>
-      </Group>
-      <FromSpeech />
-      <Group title={t('captionPanel.words')}>
-        {!lines.length && (
-          <>
-            <p className="text-sm text-ink-muted">{t('kanvas.noCaptions')}</p>
-            <button type="button" className={cx(SECONDARY, 'w-full')} onClick={() => openPanel('script')}>{t('kanvas.writeScript')}</button>
-          </>
-        )}
-        {lines.map((line) => {
-          const text = line.words.map((word) => word.text).join(' ')
-          return (
-            <div key={`${line.startMs}:${text}`} className="flex items-center gap-2">
-              <span aria-hidden="true" className="w-9 shrink-0 text-xs text-ink-muted tabular-nums">{clock(line.startMs)}</span>
-              <input defaultValue={text} maxLength={300} aria-label={t('captionPanel.line', { time: clock(line.startMs, true) })} className={cx(FIELD, 'h-9')} onFocus={() => seek(frameAtOrAfter(line.startMs))}
-                onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur() }}
-                onBlur={(event) => {
-                  const written = event.target.value
-                  if (written.trim() === text) return
-                  // A longer line may split in two and keep its first words, and so this input: it must not keep the
-                  // rest too, or leaving it again would write those words twice.
-                  event.target.value = text
-                  edit((now) => rewriteLine(now, line.words, written))
-                }} />
-            </div>
-          )
-        })}
-      </Group>
-    </>
+            )
+          })}
+        </div>
+      )}
+      {(part === 'big' || part === 'small') && (
+        <>
+          <div className={cx('grid gap-2', part === 'big' ? 'grid-cols-[repeat(auto-fill,minmax(5rem,1fr))]' : 'grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))]')}>
+            {styles.map((preset) => (
+              <TileButton key={preset.id} size={part === 'big' ? SUPER_SIZE : SIZE} rest={part === 'big' ? LOOP_MS - 100 : 700} loop={LOOP_MS} label={inLanguage(preset.name, locale)} title={inLanguage(preset.hint, locale)} aria-pressed={isPicked(preset, captions)}
+                draw={(ctx, ms) => drawFrame(ctx, { ...docs[PRESETS.indexOf(preset)], clips }, ms, sources)} onClick={() => edit((now) => ({ ...now, captions: { ...now.captions, ...preset.look } }))} />
+            ))}
+          </div>
+          <button type="button" className={cx(SECONDARY, 'w-full')} onClick={() => select(CAPTIONS_ID)}><Type size={15} aria-hidden="true" />{t('kanvas.captionSettings')}</button>
+        </>
+      )}
+    </Sided>
   )
 }
 
 /** Writes down what is said in the selected recording, or in the one at the playhead. */
 function FromSpeech() {
-  const { doc, files, edit, selectedId, locale, say } = useEditor()
+  const { doc, files, edit, selectedId, locale, say, openPanel } = useEditor()
   const t = useTranslations('video')
   const under = useClipAtPlayhead()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<VideoErrorCode | null>(null)
   const candidates = heardIn(doc, files)
   const target = [selectedId, under].find((id) => id && candidates.includes(id)) ?? candidates[0]
-  if (!target) return null
+  if (!target) return (
+    <div className="space-y-3">
+      <p className="text-sm text-ink-muted">{t('kanvas.noSpeech')}</p>
+      <button type="button" className={cx(SECONDARY, 'w-full')} onClick={() => openPanel('script')}>{t('kanvas.writeScript')}</button>
+    </div>
+  )
   const clip = doc.clips.findIndex((one) => one.id === target)
   const listen = async () => {
     const part = playedPart(doc, target)
@@ -135,10 +140,11 @@ function FromSpeech() {
     }
   }
   return (
-    <Group title={t('kanvas.fromSpeech')}>
+    <div className="space-y-3">
+      <h3 className="text-[13px] font-semibold text-ink">{t('kanvas.fromSpeech')}</h3>
       <p className="text-xs leading-relaxed text-ink-muted">{clip >= 0 ? t('kanvas.fromClip', { number: clip + 1 }) : t('kanvas.fromRecording')}</p>
       {error && <p role="alert" className={ALERT}>{t(`errors.${error}`)}</p>}
       <button type="button" disabled={busy} className={cx(SECONDARY, 'w-full')} onClick={listen}><AudioLines size={15} aria-hidden="true" />{t(busy ? 'kanvas.listening' : 'kanvas.makeCaptions')}</button>
-    </Group>
+    </div>
   )
 }

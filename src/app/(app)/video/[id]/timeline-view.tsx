@@ -1,6 +1,6 @@
 'use client'
 
-import { ArrowLeftToLine, ArrowRightToLine, Bookmark, Captions, Copy, Film as FilmIcon, FlipHorizontal2, FlipVertical2, Keyboard, Layers, Magnet, Mic, Music, Plus, Redo2, SquareSplitHorizontal, Trash2, Type, Undo2, ZoomIn, ZoomOut } from 'lucide-react'
+import { ArrowLeftToLine, ArrowRightToLine, Bookmark, Captions, Copy, Film as FilmIcon, FlipHorizontal2, FlipVertical2, Keyboard, Layers, Magnet, Mic, Music, Plus, Redo2, Scissors, Trash2, Type, Undo2, ZoomIn, ZoomOut } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useEffect, useLayoutEffect, useRef, useState, type DragEvent, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type Ref } from 'react'
 import { VIDEO_MAX_MS, type AudioItem } from '@/lib/video/doc'
@@ -59,7 +59,7 @@ export function TimelineView() {
   const scrollTo = useRef<number | null>(null)
   const emptyPress = useRef(false)
 
-  const label = room && room < 560 ? 40 : 96
+  const label = room && room < 560 ? 40 : 122
   const pps = zoom ?? 60
   const px = pps / 1000
   const length = docDurationMs(doc)
@@ -74,7 +74,7 @@ export function TimelineView() {
     const watch = new ResizeObserver(() => {
       const wide = view.clientWidth
       setRoom(wide)
-      if (wide > 100 && firstFit.current.hasClips) setZoom((now) => now ?? fitZoom(firstFit.current.length, wide - (wide < 560 ? 40 : 96)))
+      if (wide > 100 && firstFit.current.hasClips) setZoom((now) => now ?? fitZoom(firstFit.current.length, wide - (wide < 560 ? 40 : 122)))
     })
     watch.observe(view)
     return () => watch.disconnect()
@@ -182,13 +182,13 @@ export function TimelineView() {
   const cuts = (atMs: number) => !!chosen && atMs - chosen.startMs >= MIN_ITEM_MS && chosen.endMs - atMs >= MIN_ITEM_MS
 
   return (
-    <section aria-label={tl('label')} className="@container flex min-h-0 flex-col border-t border-hairline bg-white select-none">
+    <section aria-label={tl('label')} className="@container flex min-h-0 flex-col bg-white select-none lg:overflow-hidden lg:rounded-lg">
       <div role="toolbar" aria-label={t('toolbar')} className="flex h-11 shrink-0 items-center justify-between gap-2 overflow-x-auto border-b border-hairline px-2">
         <div className="flex items-center gap-0.5">
           <IconButton icon={Undo2} label={t('undo')} keys={`${mod}+Z`} disabled={!canUndo || locked} onClick={undo} />
           <IconButton icon={Redo2} label={t('redo')} keys={`${mod}+Y`} disabled={!canRedo || locked} onClick={redo} />
           <Divider />
-          <IconButton icon={SquareSplitHorizontal} label={t('split')} keys="S" disabled={locked || !doc.clips.length} onClick={commands.split} />
+          <IconButton icon={Scissors} label={t('split')} keys="S" disabled={locked || !doc.clips.length} onClick={commands.split} />
           <IconButton icon={ArrowLeftToLine} label={t('trimBefore')} keys="Q" disabled={locked || !doc.clips.length} onClick={() => commands.trim('before')} />
           <IconButton icon={ArrowRightToLine} label={t('trimAfter')} keys="W" disabled={locked || !doc.clips.length} onClick={() => commands.trim('after')} />
           <IconButton icon={Trash2} label={t('delete')} keys="Delete" disabled={locked || !selection.length} onClick={commands.remove} />
@@ -344,9 +344,9 @@ function Clips({ px, gestures, drag, panelOpen }: { px: number; gestures: Gestur
         const name = t('clipName', { number: index + 1 })
         return (
           <Item key={clip.id} id={clip.id} name={name} startMs={startMs} lengthMs={clip.durationMs} left={left + 1} width={width} top={0} height={HEIGHT.clips}
-            look="bg-[#404254]" faded={carried?.id === clip.id} gestures={gestures}>
+            look="bg-(--tone-clip)" faded={carried?.id === clip.id} gestures={gestures}>
             <Film clip={clip} file={file} width={width} height={HEIGHT.clips} msPerPx={1 / px} />
-            <span className="absolute top-1 left-3 max-w-[calc(100%-24px)] truncate rounded bg-black/60 px-1.5 py-0.5 leading-[14px] text-white">{name}</span>
+            <span className="absolute inset-x-0 top-0 truncate bg-(--tone-clip) px-3 leading-4 text-white">{name}</span>
           </Item>
         )
       })}

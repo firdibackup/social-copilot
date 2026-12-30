@@ -145,7 +145,9 @@
     "menu": "Menu",
     "import": "Impor media",
     "light": "Tampilan terang",
-    "dark": "Tampilan gelap"
+    "dark": "Tampilan gelap",
+    "leftWidth": "Lebar panel alat",
+    "rightWidth": "Lebar panel pengaturan"
   },
   "panels": {
     "script": "Naskah",
@@ -156,7 +158,9 @@
     "filters": "Filter",
     "voice": "Suara",
     "music": "Musik",
-    "cover": "Sampul"
+    "cover": "Sampul",
+    "agent": "Agent AI",
+    "audio": "Audio"
   },
   "preview": {
     "label": "Pratinjau video",
@@ -271,17 +275,19 @@
   },
   "captionPanel": {
     "on": "Tampilkan subtitle",
-    "big": "Teks besar di tengah gambar",
-    "small": "Subtitle biasa",
-    "style": "Gaya",
     "height": "Tinggi di layar",
     "perView": "Kata sekali tampil",
     "highlight": "Warna sorotan",
     "color": "Warna huruf",
     "size": "Ukuran",
-    "words": "Isi subtitle",
     "line": "Subtitle mulai {time}",
-    "empty": "Subtitle muncul sendiri setelah kamu membuat suara dari teks di tab Suara."
+    "empty": "Subtitle muncul sendiri setelah kamu membuat suara dari teks di tab Suara.",
+    "parts": {
+      "auto": "Otomatis",
+      "list": "Daftar",
+      "small": "Gaya",
+      "big": "Gaya besar"
+    }
   },
   "audioPanel": {
     "new": "Tambah kalimat",
@@ -386,8 +392,7 @@
     "duck": "Pelankan saat ada suara bicara",
     "credit": "Tercantum: {credit}",
     "shape": "Ukuran video",
-    "background": "Warna latar",
-    "packs": "Paket transisi untuk semua klip"
+    "background": "Warna latar"
   },
   "choices": {
     "motion": {
@@ -642,7 +647,8 @@
       "edges": "Awal dan akhir",
       "fadeIn": "Muncul pelan",
       "fadeOut": "Hilang pelan",
-      "none": "Tidak"
+      "none": "Tidak",
+      "detail": "Detail"
     },
     "newText": "Teks baru",
     "addWith": "Tambah dengan gaya",
@@ -693,6 +699,17 @@
       "mood": "Suasana",
       "mono": "Mono",
       "style": "Gaya"
+    },
+    "noSpeech": "Belum ada rekaman bersuara. Subtitle juga terisi sendiri dari naskah.",
+    "transitionGroup": "Kelompok transisi",
+    "transitionGroups": {
+      "all": "Semua",
+      "basic": "Dasar",
+      "slide": "Geser",
+      "wipe": "Usap",
+      "camera": "Kamera",
+      "glitch": "Glitch",
+      "packs": "Paket"
     }
   },
   "musicPanel": {
