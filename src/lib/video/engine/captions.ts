@@ -4,6 +4,7 @@ import { clamp, ease } from './anim'
 import { directed, graphemes, isRightToLeft, visualOrder } from './scripts'
 import { isSoft } from './soft'
 import type { Sources } from './sources'
+import { drawSupers, supersPhrases } from './supers'
 import { baselineIn, breakWord, faceOf, paintLine, roundedRect, textCase, textWidth, applyFace, type Face, type Paint } from './text'
 
 const HOLD_MS = 250
@@ -120,6 +121,9 @@ export function captionPages(words: readonly CaptionWord[], perView: number): Ca
     endMs: Math.min(groups[i + 1]?.[0].startMs ?? Infinity, Math.max(...list.map((word) => word.endMs)) + HOLD_MS),
   }))
 }
+
+/** What the subtitles of a project show together, whichever look they have. */
+export const shownPages = (captions: Captions): CaptionPage[] => (captions.look ? supersPhrases(captions) : captionPages(captions.words, captions.wordsPerView))
 
 /** Dark or white, whichever reads on a `#rrggbb` fill. */
 function inkOn(fill: string): string {
@@ -276,6 +280,7 @@ export function captionLayout(ctx: CanvasRenderingContext2D, captions: Captions,
 }
 
 export function drawCaptions(ctx: CanvasRenderingContext2D, captions: Captions, atMs: number, sources: Sources, W: number, H: number): void {
+  if (captions.look) return drawSupers(ctx, captions, atMs, sources, W, H)
   const layout = captionLayout(ctx, captions, atMs, sources, W, H)
   if (!layout) return
   const { page, face, size, lineHeightPx, space, rtl, lines, top, height, widest } = layout

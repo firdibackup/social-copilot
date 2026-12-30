@@ -1,6 +1,6 @@
 import { CREDIT_Y, isCreditOf, newAudio, newClip, newCredit, newId, newOverlay, PHOTO_MS, playToEnd, textHeight } from './defaults'
 import { VIDEO_MAX_MS, VIDEO_SIZES, type AudioItem, type CaptionWord, type Media, type TextItem, type VideoDoc } from './doc'
-import { captionPages, clipSpans, retimeWords, trim } from './engine'
+import { clipSpans, retimeWords, shownPages, trim } from './engine'
 import { follow } from './engine/attach'
 import type { VideoMedia } from './options'
 import { docDurationMs, pictureSpan } from './timeline'
@@ -243,12 +243,16 @@ export function playedPart(doc: VideoDoc, itemId: string): { assetId: string; st
 }
 
 /** The subtitle lines as they are shown, for the word editor. */
-export const captionLines = (doc: VideoDoc) => captionPages(doc.captions.words, doc.captions.wordsPerView)
+export const captionLines = (doc: VideoDoc) => shownPages(doc.captions)
 
 /** One line rewritten: the new words share the time of the old ones. An empty line is taken out. */
 export function rewriteLine(doc: VideoDoc, words: readonly CaptionWord[], written: string): VideoDoc {
   const old = new Set(words)
-  return withWords(doc, [...doc.captions.words.filter((word) => !old.has(word)), ...retimeWords(words, written)])
+  const key = new Set(words.filter((word) => word.key).map((word) => word.text.toLowerCase()))
+  // It stays the opening or the chapter card it was, and the words that stood out still do.
+  const kept = { ...(words.some((word) => word.hook) && { hook: true as const }), ...(words.some((word) => word.bab) && { bab: true as const }) }
+  const now = retimeWords(words, written).map((word) => ({ ...word, ...kept, ...(key.has(word.text.toLowerCase()) && { key: true as const }) }))
+  return withWords(doc, [...doc.captions.words.filter((word) => !old.has(word)), ...now])
 }
 
 /** The credit lines a caption needs for the files in the video. A film behind a frame is listed by its own clip. */

@@ -6,7 +6,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type DragEvent, type Keyb
 import { VIDEO_MAX_MS, type AudioItem } from '@/lib/video/doc'
 import { clampZoom, fitZoom, FRAME_MS, frameAtOrAfter, itemSpan, joints, nearestJoint, rulerStep, stackRows, ZOOM, zoomAt, type Joint } from '@/lib/video/engine/arrange'
 import { CAPTIONS_ID } from '@/lib/video/engine/boxes'
-import { captionPages } from '@/lib/video/engine/captions'
+import { shownPages } from '@/lib/video/engine/captions'
 import { MIN_ITEM_MS } from '@/lib/video/engine/edit'
 import { clipSpans, docDurationMs } from '@/lib/video/timeline'
 import { clock, cx, FOCUS, IconButton, type IconType } from './controls'
@@ -162,7 +162,7 @@ export function TimelineView() {
   const texts = stacked(doc.texts, HEIGHT.texts)
   const voices = stacked(doc.audio.filter((item) => item.role === 'voice'), HEIGHT.voice)
   const music = stacked(doc.audio.filter((item) => item.role !== 'voice'), HEIGHT.music)
-  const pages = doc.captions.on ? captionPages(doc.captions.words, doc.captions.wordsPerView) : []
+  const pages = doc.captions.on ? shownPages(doc.captions) : []
   const place = (startMs: number, durationMs: number) => ({ left: startMs * px, width: Math.max(6, durationMs * px - 1) })
 
   const sound = (tone: 'voice' | 'music', { item, top }: { item: AudioItem; top: number }) => {

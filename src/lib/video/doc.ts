@@ -118,12 +118,18 @@ export interface TextItem extends Timed { text: string; width: number; style: Te
 /**
  * `glue`: stays on the same subtitle page and line as the next word, as the two halves of a name do.
  * `end`: no subtitle goes on past this word, as at the end of a spoken line that has no full stop.
+ * Only the looks of `Captions.look` read the rest. `hook`: said in the opening. `bab`: part of a chapter card.
+ * `key`: a word the sentence turns on.
  */
-export interface CaptionWord { text: string; startMs: number; endMs: number; glue?: true; end?: true }
+export interface CaptionWord { text: string; startMs: number; endMs: number; glue?: true; end?: true; hook?: true; bab?: true; key?: true }
+export const SUPERS_LOOKS = ['tegas', 'warna', 'campuran', 'kecil', 'poster'] as const
+export type SupersLook = (typeof SUPERS_LOOKS)[number]
 export interface Captions {
   on: boolean
   words: CaptionWord[]
   preset: 'karaoke' | 'box' | 'pop' | 'clean' | 'bold'
+  /** The words as big supers that carry the video (`engine/supers.ts`), in place of the preset. */
+  look?: SupersLook
   style: TextStyle
   /** The word being spoken. */
   highlight: string

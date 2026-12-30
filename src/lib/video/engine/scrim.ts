@@ -236,7 +236,7 @@ function captionSize(ctx: CanvasRenderingContext2D, captions: Captions, sources:
 function captionWords(ctx: CanvasRenderingContext2D, doc: VideoDoc, atMs: number, total: number, sources: Sources, W: number, H: number): Words | null {
   const { captions } = doc
   const box = captions.style.box
-  if (!captions.on || !box || !isSoft(box)) return null
+  if (!captions.on || captions.look || !box || !isSoft(box)) return null
   const shown: When[] = []
   for (const page of captionPages(captions.words, captions.wordsPerView)) {
     const last = shown.at(-1)

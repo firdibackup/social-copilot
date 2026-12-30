@@ -1,7 +1,7 @@
 import { isGoogleFont } from '../google-fonts'
 import { isUuid } from '../params'
 import {
-  VIDEO_DOC_VERSION, VIDEO_MAX_MS, VIDEO_SIZES,
+  SUPERS_LOOKS, VIDEO_DOC_VERSION, VIDEO_MAX_MS, VIDEO_SIZES,
   type Anim, type AudioItem, type Captions, type Clip, type Ease, type Keyframe, type Look, type Media, type Motion, type Overlay,
   type TextItem, type TextStyle, type Transform, type Transition, type VideoDoc, type VideoRatio,
 } from './doc'
@@ -233,9 +233,11 @@ function captions(value: unknown): Captions {
     words: list(row.words, DOC_LIMITS.words, 'captions.words', (item, path) => {
       const word = fields(item, path)
       const startMs = ms(word.startMs, 0, VIDEO_MAX_MS, `${path}.startMs`)
-      return { text: text(word.text, 60, `${path}.text`), startMs, endMs: ms(word.endMs, startMs, VIDEO_MAX_MS, `${path}.endMs`), ...(word.glue === true && { glue: true as const }), ...(word.end === true && { end: true as const }) }
+      return { text: text(word.text, 60, `${path}.text`), startMs, endMs: ms(word.endMs, startMs, VIDEO_MAX_MS, `${path}.endMs`), ...(word.glue === true && { glue: true as const }), ...(word.end === true && { end: true as const }),
+        ...(word.hook === true && { hook: true as const }), ...(word.bab === true && { bab: true as const }), ...(word.key === true && { key: true as const }) }
     }).toSorted((a, b) => a.startMs - b.startMs),
     preset: oneOf(row.preset, CAPTION_PRESETS, 'captions.preset'),
+    ...(row.look !== undefined && { look: oneOf(row.look, SUPERS_LOOKS, 'captions.look') }),
     style: textStyle(row.style, 'captions.style'),
     highlight: color(row.highlight, 'captions.highlight'),
     y: number(row.y, 0, 1, 'captions.y'),
