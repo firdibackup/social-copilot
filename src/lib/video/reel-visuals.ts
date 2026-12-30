@@ -337,7 +337,7 @@ export async function findReelVisuals(
   const spareFilm = (scene: number) => {
     if (scenes[scene].product || picks.things[scene]) return []
     const crowd = [...new Map(picks.scenes.flat().filter(({ index, general }) => general && isTikTok(index)).map((pick) => [pick.index, pick])).values()]
-      .filter(({ index }) => standsFor(picks.named[scene], evidence(index)) !== 'no').sort((a, b) => b.fit - a.fit)
+      .filter(({ index }) => standsFor(picks.named[scene], `${evidence(index)} ${picks.sees.get(index) ?? ''}`) !== 'no').sort((a, b) => b.fit - a.fit)
     return [...crowd, ...moments(scene, crowd)]
   }
   /** The scene with the least choice first; a story of grief may open with its photo and show it once more. */

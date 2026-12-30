@@ -61,9 +61,9 @@ export interface ReelPicks {
 
 /**
  * `blames`: whether being recognised in this picture is enough to keep it out, whatever score it got. `tells`: what the
- * source says about it.
+ * source says about it, given what the judge saw in it.
  */
-export function parseReelPicks(content: string, scenes: number, count: number, blames: (index: number) => boolean = () => false, tells: (index: number) => string = () => ''): ReelPicks {
+export function parseReelPicks(content: string, scenes: number, count: number, blames: (index: number) => boolean = () => false, tells: (index: number, seen: string) => string = () => ''): ReelPicks {
   const answer = lastJson(content)
   if (!answer) throw new AiOutputError(snippetOf(content))
   const rows = (value: unknown) => (Array.isArray(value) ? value : []).flatMap((item): (Record<string, unknown> & { index: number })[] => {
@@ -82,10 +82,11 @@ export function parseReelPicks(content: string, scenes: number, count: number, b
     const things = equal.length > 1 && !equal.some((name) => place && (place.includes(name) || name.includes(place))) ? equal : []
     return { place, things, named: readNamed(row?.khusus), found: rows(Array.isArray(row) ? row : row?.gambar) }
   })
+  const sees = new Map(pictures.map((row) => [row.index, String(row.isi ?? '').slice(0, 80)]))
   const legible = new Map(pictures.map((row) => [row.index, String(row.terbaca ?? '')]))
   return {
     rejected,
-    sees: new Map(pictures.map((row) => [row.index, String(row.isi ?? '').slice(0, 80)])),
+    sees,
     named: listed.map(({ named }) => named),
     seen: pictures.map((row) => `${row.index + 1}${rejected.has(row.index) ? 'x' : ''} ${String(row.isi ?? '').slice(0, 80)}${row.mirip ? ` (mirip ${String(row.mirip).slice(0, 40)})` : ''}`),
     things: listed.map(({ things }) => things.length),
@@ -94,7 +95,7 @@ export function parseReelPicks(content: string, scenes: number, count: number, b
       .filter((row, at, all) => Number(row.cocok) >= FIT_MIN && !saidOf(row.lawan) && !rejected.has(row.index) && all.findIndex((other) => other.index === row.index) === at)
       .sort((one, other) => Number(other.cocok) - Number(one.cocok))
       .flatMap((row) => {
-        const evidence = `${tells(row.index)} ${legible.get(row.index) ?? ''}`
+        const evidence = `${tells(row.index, sees.get(row.index) ?? '')} ${legible.get(row.index) ?? ''}`
         const stands = standsFor(named, evidence)
         return stands === 'no' ? [] : [{ index: row.index, fit: Number(row.cocok), general: row.umum === true || stands === 'general', shows: names(row.benda).map((name) => things.indexOf(name)).filter((thing) => thing >= 0) }]
       })),
@@ -175,7 +176,8 @@ export async function judgePictures(asking: Asking, story: BoostStory, { scenes,
   if (!shown.length) return noPicks(scenes.length)
   const { job: { scope, job }, signal } = asking
   const sheets = await sheetsOf(shown.map((item) => item.thumb))
-  const tells = (index: number) => [shown[index].title, shown[index].about].filter(Boolean).join(' ')
+  // A TikTok caption rarely names the dish on the table, so there what the judge saw in the film counts too.
+  const tells = (index: number, seen: string) => [shown[index].title, shown[index].about, film && shown[index].kind === 'video' && seen].filter(Boolean).join(' ')
   return insist(asking, 'pemilihan gambar', () => runLogged(scope.userId, 'content_slide', { purpose: 'reel_visual', projectId: job.project_id },
     async () => parseReelPicks(await writerCompletion(buildReelPickMessages(story, scenes, shown, sheets, { sensitive, crime, film }), signal, undefined, 'low'), scenes.length, shown.length, (index) => crime && !shown[index].news, tells),
     { model: writerModel(), logOutput: ({ scenes: fits, seen, named }) => ({ seen, named, scenes: fits.map((list) => list.map(({ index, fit, general }) => `${index + 1}${general ? 'u' : ''}=${fit}`).join(' ')) }) }))
