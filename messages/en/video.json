@@ -1539,12 +1539,12 @@
     "word": "Text {number}",
     "play": "Speed and sound",
     "where": "The component that is open",
-    "done": "Done",
+    "done": "Back",
     "whole": "This video",
     "leave": "Back to the video",
     "wholeOnly": "This part sets the whole video. Close the component first to use it.",
     "insideNote": "You are inside a component",
-    "insideHint": "Click any text, picture or shape to change it. Press Done or Esc to go back to the video.",
+    "insideHint": "Click any text, picture or shape to change it. Press Back or Esc when you are finished.",
     "combine": "Combine into a component",
     "combineShort": "Combine",
     "combineHint": "Several clips, texts and layers become one thing you can move, turn, give effects, open again and save.",
@@ -1565,10 +1565,10 @@
     "groups": {
       "label": "Component groups",
       "mine": "Yours",
-      "name": "Names and places",
+      "name": "Names",
       "sell": "Selling",
       "talk": "Content",
-      "open": "Titles and endings"
+      "open": "Titles"
     },
     "addWith": "Click to add, then change what is in it",
     "loading": "Loading your components",

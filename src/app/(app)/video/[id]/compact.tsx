@@ -72,7 +72,7 @@ export function Compact() {
             const on = panel === id && !item
             return (
               <button key={id} type="button" aria-pressed={on} disabled={locked} onClick={() => { select(null); setItem(false); openPanel(id) }}
-                className={cx('flex h-13 min-w-12 flex-auto flex-col items-center justify-center gap-0.5 border-b-2 px-1 text-[11px] font-medium disabled:opacity-40', on ? 'border-accent text-accent-deep' : 'border-transparent text-ink-muted', FOCUS, 'focus-visible:-outline-offset-2')}>
+                className={cx('flex h-13 min-w-12 flex-[1_0_auto] flex-col items-center justify-center gap-0.5 border-b-2 px-1 text-[11px] font-medium disabled:opacity-40', on ? 'border-accent text-accent-deep' : 'border-transparent text-ink-muted', FOCUS, 'focus-visible:-outline-offset-2')}>
                 <Icon size={20} aria-hidden="true" />{t(`panels.${id}`)}
               </button>
             )

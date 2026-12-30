@@ -1539,12 +1539,12 @@
     "word": "Teks {number}",
     "play": "Kecepatan dan suara",
     "where": "Komponen yang sedang dibuka",
-    "done": "Selesai",
+    "done": "Kembali",
     "whole": "Video ini",
     "leave": "Kembali ke video",
     "wholeOnly": "Bagian ini mengatur seluruh video. Tutup komponennya dulu untuk memakainya.",
     "insideNote": "Kamu sedang di dalam komponen",
-    "insideHint": "Klik teks, gambar, atau bentuk mana saja untuk mengubahnya. Tekan Selesai atau Esc untuk kembali ke video.",
+    "insideHint": "Klik teks, gambar, atau bentuk mana saja untuk mengubahnya. Tekan Kembali atau Esc kalau sudah selesai.",
     "combine": "Gabung jadi komponen",
     "combineShort": "Gabung",
     "combineHint": "Beberapa klip, teks, dan lapisan jadi satu benda yang bisa digeser, diputar, diberi efek, dibuka lagi, dan disimpan.",
@@ -1565,10 +1565,10 @@
     "groups": {
       "label": "Kelompok komponen",
       "mine": "Punyamu",
-      "name": "Nama dan tempat",
+      "name": "Nama",
       "sell": "Jualan",
       "talk": "Isi",
-      "open": "Judul dan penutup"
+      "open": "Judul"
     },
     "addWith": "Klik untuk menambahkan, lalu ubah isinya",
     "loading": "Memuat komponenmu",
