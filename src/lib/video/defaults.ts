@@ -61,13 +61,16 @@ function shortLine(credit: string): string {
 }
 export const isCreditOf = (text: string, credit: string) => credit !== '' && (text === credit || text === shortCredit(credit))
 
-export const CREDIT_Y = 0.15
+/** The very bottom of the picture, small and faint, so it takes nothing from the words (owner, 30 Dec 2026). The caption keeps every credit whole. */
+export const CREDIT_Y = 0.97
+/** Where the source line of a reel stands: clear of the credit under it, however many lines that takes. */
+export const SOURCE_Y = 0.925
 /** Nearly the whole width, to stay on one line. */
 const CREDIT_WIDTH = 0.9
-/** Who made a photo or film, small in the corner Instagram leaves free. The licence asks for it, so it must stay readable. */
+/** Who made a photo or film, smallest on the screen. The licence asks for it, so it must stay readable. */
 export const newCredit = (credit: string, startMs: number, durationMs: number): TextItem => newText(shortCredit(credit), startMs, durationMs, {
-  transform: { x: 0.5, y: CREDIT_Y, scale: 1, rotation: 0, opacity: 1 }, enter: 'none', width: CREDIT_WIDTH,
-  style: { ...SMALL_STYLE, size: 0.032, lineHeight: 1.35 },
+  transform: { x: 0.5, y: CREDIT_Y, scale: 1, rotation: 0, opacity: 0.6 }, enter: 'none', width: CREDIT_WIDTH,
+  style: { ...SMALL_STYLE, size: 0.024, lineHeight: 1.3 },
 })
 
 export const newOverlay = (media: Media, startMs: number, durationMs = PHOTO_MS, extra: Partial<Overlay> = {}): Overlay => ({

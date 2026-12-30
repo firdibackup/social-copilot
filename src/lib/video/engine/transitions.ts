@@ -2,6 +2,8 @@
 import type { Clip } from '../doc'
 import { clamp, ease, lerp } from './anim'
 import type { Scratch, Sources } from './sources'
+import { MORE_TRANSITIONS, type MoreTransition } from './fx/catalogue'
+import { drawMoreTransition } from './fx/transitions'
 import { supportsFilter } from './look'
 
 /** A steady pseudo-random 0..1, the same in the browser and on the server. */
@@ -63,6 +65,11 @@ export function drawTransition(
     ctx.scale(scale, scale)
     ctx.drawImage(image, -W / 2, -H / 2, W, H)
     ctx.restore()
+  }
+  if ((MORE_TRANSITIONS as readonly string[]).includes(kind)) {
+    // Without WebGL the pictures dissolve into each other.
+    if (!drawMoreTransition(ctx, kind as MoreTransition, progress, from, to, sources, atMs / 1000, W, H)) drawTransition(ctx, { kind: 'fade', durationMs: 0 }, progress, from, to, sources, atMs, W, H)
+    return
   }
   ctx.save()
   switch (kind) {

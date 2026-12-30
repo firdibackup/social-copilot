@@ -12,23 +12,12 @@ export const saysName = (text: string, { names }: Pick<Named, 'names'>): boolean
 
 /**
  * What a picture may be for a scene that names something: 'exact' when its caption or what is legible in it says so.
- * Without that, another kind of fish is never shown, and any other event, place or work only in general, under words on
- * the screen that don't name it.
+ * Without that, another kind of fish is never shown, and any other event, place or work only in general, marked as an
+ * illustration.
  */
-export function standsFor(named: Named | null, evidence: string, onScreen: string): 'exact' | 'general' | 'no' {
+export function standsFor(named: Named | null, evidence: string): 'exact' | 'general' | 'no' {
   if (!named || saysName(evidence, named)) return 'exact'
-  return named.kind === 'jenis' || saysName(onScreen, named) ? 'no' : 'general'
-}
-
-/** What a dish is called by; the word after it says which one: "dimsum mentai", "nasi tempong", "es teler". */
-const DISHES = /^(?:nasi|mi|mie|bakmi|bihun|kwetiau|soto|sop|sup|sate|bakso|dimsum|siomay|pempek|ayam|bebek|ikan|gulai|rendang|gudeg|rawon|pecel|bubur|lontong|ketupat|martabak|seblak|sambal|roti|kue|bolu|donat|cake|pizza|burger|kopi|teh|es|jus)$/
-/** Words after it that say something about the dish instead of naming another one. */
-const TELLS = /^(?:naik|turun|laris|murah|mahal|enak|favorit|baru|ini|itu|dan|atau|di|dari|untuk|dengan|jadi|paling|lebih|makin|tetap|bisa|siap|segar|hangat|panas|manis|legendaris|terlaris|terbaik|terenak|bikin|cocok|buatan|khas|serba|satu|dua|tiga)$/
-/** Whether a title names one dish and the source of the picture only something else of that sort: plain dimsum under "Dimsum mentai". */
-export function otherDish(onScreen: string, evidence: string): boolean {
-  const [dish, which] = plain(onScreen).trim().split(' ')
-  if (!which || !DISHES.test(dish) || TELLS.test(which) || /\d/.test(which)) return false
-  return saysName(evidence, { names: [dish] }) && !saysName(evidence, { names: [which] })
+  return named.kind === 'jenis' ? 'no' : 'general'
 }
 
 const KEYS = 'di|ke|in|at|near|kabupaten|kota|kecamatan|desa|kelurahan|provinsi|pabrik|pelabuhan|pantai|pasar|stasiun|bandara|kawasan|wilayah'
@@ -47,26 +36,12 @@ export function placesIn(news: string): string[] {
   return [...new Set(names)].filter((name) => name.length > 3 && !NOWHERE.test(name) && !HALF.test(name) && !news.includes(` ${name.toLowerCase()}`))
 }
 
-/** Whether words on the screen name a place that nothing says this picture was taken in. */
-export function namesElsewhere(onScreen: string, evidence: string, places: readonly string[]): boolean {
-  const at = (name: string) => plain(onScreen).indexOf(plain(name))
-  const [first] = places.filter((name) => at(name) >= 0).sort((a, b) => at(a) - at(b))
-  return first !== undefined && !saysName(evidence, { names: [first] })
-}
-
 /** Whether the source says this is a picture of exactly this product: every word of its name, however it is spaced ("CT 125"). */
 export function showsProduct(evidence: string, product: string): boolean {
   const said = plain(evidence)
   const joined = said.replace(/ /g, '')
   const words = plain(product).trim().split(' ').filter(Boolean)
   return words.length > 0 && words.every((word) => (/\d/.test(word) ? joined.includes(word) : said.includes(` ${word} `)))
-}
-
-/** Whether a title on the screen tells anything of its own: a number, or a name the news writes with a capital letter. */
-export function tellsFact(title: string, news: string): boolean {
-  const small = plain(news.replace(/(?<!\p{L})\p{Lu}[\p{L}\p{N}]*/gu, ' '))
-  return /\d/.test(title) || (title.match(/(?<!\p{L})\p{Lu}[\p{L}\p{N}]*/gu) ?? []).some((word) =>
-    word.length > 1 && !small.includes(plain(word)) && new RegExp(`[\\p{Ll},] ${word}(?![\\p{L}\\p{N}])`, 'u').test(news))
 }
 
 /** What tells a photo of one occasion from another: a cup final is no concert, though both fill the same stadium. */

@@ -7,7 +7,7 @@
  * picture is dimmed too: nearly as much in a narrow strip or on a washed-out sky, where a light stretch would look
  * like a band, and only lightly across a wide stretch of a photo, where the picture is what there is to see.
  */
-import { textUnit, type Captions, type TextItem, type TextStyle, type VideoDoc } from '../doc'
+import { isStyled, textUnit, type Captions, type TextItem, type TextStyle, type VideoDoc } from '../doc'
 import { clamp, keyframed } from './anim'
 import { captionLayout, captionPages } from './captions'
 import type { Layered } from './layout'
@@ -222,7 +222,7 @@ function captionSize(ctx: CanvasRenderingContext2D, captions: Captions, sources:
   if (size === undefined) {
     let width = 0
     let height = 2 * captions.style.size * textUnit(W, H) * captions.style.lineHeight
-    for (const page of captionPages(captions.words, captions.wordsPerView)) {
+    for (const page of captionPages(captions.words, captions.preset === 'single' ? 1 : captions.wordsPerView)) {
       const layout = captionLayout(ctx, captions, page.startMs, sources, W, H)
       if (!layout) continue
       height = Math.max(height, layout.height)
@@ -238,7 +238,7 @@ function captionWords(ctx: CanvasRenderingContext2D, doc: VideoDoc, atMs: number
   const box = captions.style.box
   if (!captions.on || !box || !isSoft(box)) return null
   const shown: When[] = []
-  for (const page of captionPages(captions.words, captions.wordsPerView)) {
+  for (const page of captionPages(captions.words, captions.preset === 'single' ? 1 : captions.wordsPerView)) {
     const last = shown.at(-1)
     if (last && page.startMs - last.to < BRIDGE_MS) last.to = page.endMs
     else shown.push({ from: page.startMs, to: page.endMs })
@@ -252,7 +252,7 @@ function captionWords(ctx: CanvasRenderingContext2D, doc: VideoDoc, atMs: number
   const { width, height } = captionSize(ctx, captions, sources, W, H)
   const top = clamp(captions.y * H - height / 2, 0, Math.max(0, H - height))
   // The word being said is often in the highlight colour, which may ask for more than the rest.
-  const inks = captions.preset === 'karaoke' || captions.preset === 'bold' || captions.preset === 'pop' ? [captions.style.color, captions.highlight] : [captions.style.color]
+  const inks = captions.preset === 'karaoke' || captions.preset === 'bold' || captions.preset === 'pop' || (isStyled(captions.preset) && captions.preset !== 'plain' && captions.preset !== 'mark') ? [captions.style.color, captions.highlight] : [captions.style.color]
   // Only the picture the letters can stand on is judged, with a little room for the word that pops.
   const half = width / 2 / W + 0.02
   const judged = { left: 0.5 - half, right: 0.5 + half, top: top / H, bottom: (top + height) / H }

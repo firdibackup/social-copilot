@@ -2,6 +2,7 @@ import 'server-only'
 import { createAsset, deleteAsset } from '../assets'
 import type { AccountScope } from '../auth'
 import { db, unwrap } from '../supabase'
+import { COVER_SIZE } from './cover-design'
 import { answered, VideoError } from './error'
 import { loadVideoProject } from './projects'
 import { signVideoPaths } from './storage'
@@ -23,14 +24,17 @@ export async function getPostReel(userId: string, postId: string): Promise<{ pro
 /** Puts the project's last render in a draft post, the one it already has when there is one. Nothing is scheduled here. */
 export async function saveReelPost(scope: AccountScope, projectId: string, caption: string): Promise<string> {
   const { userId, accountId } = scope
-  const { render } = await loadVideoProject(scope, projectId)
-  const url = render && (await signVideoPaths([render.coverPath])).get(render.coverPath)
+  const { render, cover: made } = await loadVideoProject(scope, projectId)
+  if (!render) throw new VideoError('not_rendered')
+  // The cover made from a template; without one, the frame the owner picked at the export.
+  const picture = made ? { path: made.path, ...COVER_SIZE } : { path: render.coverPath, width: render.width, height: render.height }
+  const url = (await signVideoPaths([picture.path])).get(picture.path)
   if (!url) throw new VideoError('not_rendered')
   const response = await fetch(url, { signal: AbortSignal.timeout(20_000) })
   if (!response.ok) throw new Error(`Supabase Storage: ${response.status}`)
   const before = unwrap(await db().from('post_videos').select('posts(status, post_media(asset_id))').eq('user_id', userId).eq('project_id', projectId)) as unknown as
     { posts: { status: string; post_media: { asset_id: string }[] } | null }[]
-  const cover = await createAsset(userId, await response.blob(), render.width, render.height, { accountId, origin: 'ai' })
+  const cover = await createAsset(userId, await response.blob(), picture.width, picture.height, { accountId, origin: 'ai' })
   let postId: string
   try {
     postId = answered(await db().rpc('save_reel_post', { p_user_id: userId, p_account_id: accountId, p_project_id: projectId, p_cover: cover.id, p_caption: caption })) as string

@@ -5,9 +5,11 @@ import { connection } from 'next/server'
 import { Suspense } from 'react'
 import { LoadingState } from '@/components/loading-state'
 import { IntlMessages } from '@/i18n/client-messages'
+import { getBrandVisual } from '@/lib/brand'
 import { getConnection } from '@/lib/connection'
 import { describeError } from '@/lib/errors'
 import { isUuid } from '@/lib/params'
+import { brandTint } from '@/lib/template-brand'
 import { requireVideo } from '@/lib/video/require-video'
 import { canUseStock } from '@/lib/video/stock'
 import { VideoError } from '@/lib/video/error'
@@ -32,12 +34,15 @@ async function Project({ params }: Pick<Props, 'params'>) {
   const scope = await requireVideo()
   const { id } = await params
   if (!isUuid(id)) notFound()
-  const [locale, connected, mayPublish, stock, project] = await Promise.all([getLocale(), getConnection(scope.userId).catch((cause: unknown) => {
+  const [locale, connected, mayPublish, kit, stock, project] = await Promise.all([getLocale(), getConnection(scope.userId).catch((cause: unknown) => {
     console.error('[video] sambungan Instagram gagal dibaca:', describeError(cause))
     return undefined
   }), mayPublishReels(scope.userId).catch((cause: unknown) => {
     console.error('[video] sakelar terbit gagal dibaca:', describeError(cause))
     return false
+  }), getBrandVisual(scope.userId, scope.accountId).catch((cause: unknown) => {
+    console.error('[video] brand kit gagal dibaca:', describeError(cause))
+    return null
   }), canUseStock(scope.userId).catch((cause: unknown) => {
     console.error('[video] sakelar pustaka aset gagal dibaca:', describeError(cause))
     return false
@@ -46,5 +51,6 @@ async function Project({ params }: Pick<Props, 'params'>) {
     throw error
   })])
   const instagram = connected === undefined ? undefined : connected?.status === 'active' ? { username: connected.username } : null
-  return <IntlMessages namespaces={['common', 'video']}>{typeof project === 'string' ? <UnusableProject code={project} /> : <VideoWorkspace project={project} locale={locale} instagram={instagram} mayPublish={mayPublish} stock={stock} />}</IntlMessages>
+  const owner = { handle: connected?.username ?? '', brand: kit?.name ?? '', tint: brandTint(kit?.colors ?? []) }
+  return <IntlMessages namespaces={['common', 'video']}>{typeof project === 'string' ? <UnusableProject code={project} /> : <VideoWorkspace project={project} locale={locale} instagram={instagram} mayPublish={mayPublish} owner={owner} stock={stock} />}</IntlMessages>
 }

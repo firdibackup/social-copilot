@@ -6,15 +6,17 @@ import { db, unwrap } from '../supabase'
 import type { VideoDoc } from './doc'
 import { isCurrent } from './doc-key'
 import { answered, VideoError } from './error'
-import { projectJobs } from './jobs'
+import { projectJobs, reelDraft } from './jobs'
 import { videoMediaByIds } from './media'
-import type { ProjectPost, ReelScene, VideoProjectDetail, VideoProjectSummary, VideoRender } from './options'
+import type { CoverChoice, ProjectPost, ReelScene, VideoCover, VideoProjectDetail, VideoProjectSummary, VideoRender } from './options'
 import { removeVideoFiles, signVideoPaths } from './storage'
 import { docAssetIds, docDurationMs } from './timeline'
 import { parseVideoDoc } from './validate'
 
 /** What a render leaves on its project. */
 export interface StoredRender { path: string; coverPath: string; durationMs: number; width: number; height: number; bytes: number; revision: number; docKey?: string }
+/** The cover the owner made, or the one a new Reels got. */
+export interface StoredCover extends CoverChoice { path: string; by: VideoCover['by'] }
 export interface ProjectSource { trendId: string; title: string; url: string; source: string }
 
 interface ProjectRow {
@@ -26,10 +28,11 @@ interface ProjectRow {
   script: ReelScene[] | null
   caption: string
   render: StoredRender | null
+  cover: StoredCover | null
   rendered_at: string | null
   updated_at: string
 }
-const COLUMNS = 'id, title, doc, revision, source, script, caption, render, rendered_at, updated_at'
+const COLUMNS = 'id, title, doc, revision, source, script, caption, render, cover, rendered_at, updated_at'
 const TITLE_MAX = 120
 export const cleanTitle = (title: string) => title.replace(/\s+/g, ' ').trim().slice(0, TITLE_MAX)
 
@@ -51,25 +54,28 @@ export async function getProjectPost(scope: AccountScope, id: string): Promise<P
   return (await projectPosts(scope.userId, [id])).get(id) ?? null
 }
 
-/** The cover of the last render, else the picture of the first clip. */
+const coverPathOf = (row: ProjectRow) => row.cover?.path ?? row.render?.coverPath
+
+/** The project's own cover, else that of the last render, else the picture of the first clip. */
 export async function listVideoProjects(scope: AccountScope): Promise<VideoProjectSummary[]> {
   const rows = unwrap(await owned(scope).order('updated_at', { ascending: false }).limit(200)) as ProjectRow[]
   // One project that can't be read stays in the list, to be deleted, and never takes the others along.
   const docs = rows.map(readDoc)
   const first = docs.map((doc) => (doc?.clips ?? []).flatMap(({ media }) => media.kind === 'color' ? [] : [media.assetId])[0])
   const [covers, media, jobs, posts] = await Promise.all([
-    signVideoPaths(rows.map((row) => row.render?.coverPath)),
-    videoMediaByIds(scope.userId, [...new Set(first.filter((id, index): id is string => Boolean(id) && !rows[index].render))]),
+    signVideoPaths(rows.map(coverPathOf)),
+    videoMediaByIds(scope.userId, [...new Set(first.filter((id, index): id is string => Boolean(id) && !coverPathOf(rows[index])))]),
     projectJobs(scope.userId, rows.map((row) => row.id)),
     projectPosts(scope.userId, rows.map((row) => row.id)),
   ])
   const posters = new Map(media.map((item) => [item.id, item.posterUrl ?? (item.kind === 'image' ? item.url : null)]))
   return rows.map((row, index) => ({
     id: row.id, title: row.title, ratio: docs[index]?.ratio ?? '9:16', durationMs: docs[index] ? docDurationMs(docs[index]) : 0,
-    coverUrl: covers.get(row.render?.coverPath ?? '') ?? posters.get(first[index] ?? '') ?? null, updatedAt: row.updated_at,
+    coverUrl: covers.get(coverPathOf(row) ?? '') ?? posters.get(first[index] ?? '') ?? null, updatedAt: row.updated_at,
     // Newest first; a job that finished has nothing left to say in the list.
     job: jobs.filter((job) => job.projectId === row.id && job.status !== 'ready' && job.status !== 'cancelled')
       .toSorted((a, b) => b.createdAt.localeCompare(a.createdAt))[0] ?? null,
+    toApprove: !docs[index]?.clips.length && jobs.some((job) => job.projectId === row.id && job.kind === 'script' && job.status === 'ready'),
     file: !row.render ? 'none' as const : docs[index] && isCurrent(row.render, { revision: row.revision, doc: docs[index] }) ? 'ready' as const : 'stale' as const,
     post: posts.get(row.id) ?? null,
   }))
@@ -105,12 +111,20 @@ async function toRender(row: ProjectRow): Promise<VideoRender | null> {
   return url ? { ...facts, url, coverUrl: urls.get(coverPath) ?? '', renderedAt: row.rendered_at ?? row.updated_at } : null
 }
 
+async function toCover({ cover }: ProjectRow): Promise<VideoCover | null> {
+  if (!cover) return null
+  const { path, ...facts } = cover
+  const url = (await signVideoPaths([path])).get(path)
+  return url ? { ...facts, url } : null
+}
+
 export async function getVideoProject(scope: AccountScope, id: string): Promise<VideoProjectDetail> {
   const row = await loadVideoProject(scope, id)
-  const [media, jobs, render] = await Promise.all([videoMediaByIds(scope.userId, docAssetIds(row.doc)), projectJobs(scope.userId, [id]), toRender(row)])
+  const shown = [...new Set([...docAssetIds(row.doc), ...(row.cover?.picture ? [row.cover.picture.assetId] : [])])]
+  const [media, jobs, draft, render, cover] = await Promise.all([videoMediaByIds(scope.userId, shown), projectJobs(scope.userId, [id]), reelDraft(scope.userId, id), toRender(row), toCover(row)])
   return {
     id, title: row.title, doc: row.doc, revision: row.revision, caption: row.caption, script: row.script ?? [],
-    source: row.source && { title: row.source.title, url: row.source.url, source: row.source.source }, render, jobs, media,
+    source: row.source && { title: row.source.title, url: row.source.url, source: row.source.source }, render, cover, jobs, draft: draft?.draft ?? null, media,
   }
 }
 

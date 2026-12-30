@@ -42,7 +42,9 @@ await db.exec('create table public.app_settings (id boolean primary key)')
 await db.exec(await sql('20261231000000_video_editor_4.sql'))
 await db.exec(await sql('20270101000000_video_editor_5.sql'))
 await db.exec(await sql('20270103000000_video_editor_7.sql'))
-await db.exec(await sql('20270105000000_pustaka_aset.sql'))
+await db.exec(await sql('20270106000000_sampul_reels.sql'))
+await db.exec(await sql('20270107000000_tren_tiktok.sql'))
+await db.exec(await sql('20270110000000_pustaka_aset.sql'))
 
 const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
 const [owner, other] = [id(1), id(2)]
@@ -170,7 +172,8 @@ await enqueue(131, 'render'); await render(131, (await claim('render')).lease, '
 const store = (name, age = '2 days') => db.query(`insert into storage.objects(bucket_id,name,metadata,created_at) values('video',$1,'{"size":100}',now()-$2::interval)`, [name, age])
 for (const name of [`${owner}/files/30.mp4`, `${owner}/render/lost.mp4`, 'r/three.mp4', 'r/two.mp4']) await store(name)
 await store(`${owner}/render/new.mp4`, '1 hour'); await store('library/mus-01.m4a')
-assert.equal(Number(await one('select storage_used($1)', [owner])), 300)
+await store(`${owner}/cover/used.jpg`); await db.query(`update video_projects set cover=$2 where id=$1`, [project, { path: `${owner}/cover/used.jpg` }])
+assert.equal(Number(await one('select storage_used($1)', [owner])), 400)
 assert.deepEqual((await db.query('select * from video_lost_objects(50)')).rows.map((row) => row.video_lost_objects), [`${owner}/render/lost.mp4`])
 const voice = await file(40, owner, 'ready', 'voice'); await file(41, owner, 'ready', 'voice'); await file(42, owner, 'ready', 'upload'); const used = await file(43, owner, 'ready', 'voice')
 await db.query(`update video_assets set created_at = now() - interval '2 days' where id <> $1`, [id(41)])
@@ -221,6 +224,20 @@ for (let n = 3; n <= 5; n++) { assert.equal(await retry(200), 'queued'); await c
 await fails(retry(200), 'daily_limit')
 await db.query(`update video_jobs set created_at = now() - interval '25 hours' where id=$1`, [id(200)]); assert.equal(await retry(200), 'queued')
 
+// 14b. Script first: before the migration nothing knows the kind; after it one story is written or filmed, never both at once.
+await fails(enqueue(210, 'script', { on: tab2, payload: { trendId: 'naskah' } }), 'video_jobs_kind_check')
+await db.exec(await sql('20270108000000_naskah_dulu.sql'))
+const told = { trendId: 'naskah' }
+assert.equal(await enqueue(210, 'script', { on: tab2, payload: told }), 'queued')
+assert.equal(await enqueue(211, 'reel', { on: tab2, payload: told, limit: 50 }), 'busy', 'The script is not there yet')
+assert.equal(await enqueue(211, 'script', { on: tab1, payload: told }), 'busy', 'The same story in another tab')
+const writing = await claim('script')
+assert.equal(writing.id, id(210)); assert.equal(await settle(210, writing.lease, 'ready'), true)
+assert.equal(await enqueue(212, 'reel', { on: tab2, payload: told, limit: 50 }), 'queued')
+assert.equal(await enqueue(213, 'script', { on: tab2, payload: told }), 'busy', 'No new script under a reel being made')
+await cancel(212)
+await fails(enqueue(213, 'script', { on: tab2, payload: told, limit: 1 }), 'daily_limit')
+
 // 15. The editor starts closed to everyone but testers, so do Reels from a story and publishing, and no switch takes another word.
 await db.query('insert into app_settings (id) values (true)')
 assert.equal(await one('select video_access from app_settings'), 'test')
@@ -237,4 +254,14 @@ await db.query('delete from video_projects where id=$1', [project])
 assert.equal(await one('select count(*)::int from post_videos where project_id is null'), 2)
 await db.query('delete from auth.users where id=$1', [owner])
 assert.equal(await one('select count(*)::int from video_assets where user_id=$1', [owner]), 0)
+// 17. Viral di TikTok: a film is known once, what is kept has its words, and a deleted account takes only its own marks along.
+const trend = await one(`insert into tiktok_trends (video_id, maker, title, angle, likes, posted_at, kept) values ('7300000000000000001', 'rina.id', 'Judul', 'Sudut', 9000, now(), true) returning id`)
+await fails(db.query(`insert into tiktok_trends (video_id, maker, title, angle, likes, posted_at, kept) values ('7300000000000000001', 'x', 'a', 'b', 1, now(), true)`), 'tiktok_trends_video_id_key')
+await fails(db.query(`insert into tiktok_trends (video_id, maker, likes, posted_at, kept) values ('7300000000000000002', 'x', 1, now(), true)`), 'tiktok_trends_kept_filled')
+await fails(db.query(`insert into tiktok_trends (video_id, maker, likes, posted_at, kept, thumb_url) values ('7300000000000000002', 'x', 1, now(), false, 'https://jahat.test/a')`), 'thumb_url')
+await db.query('insert into auth.users (id) values ($1)', [id(900)])
+await db.query(`insert into tiktok_trend_fits (user_id, account_id, trend_id, hidden) values ($1, 'ig', $2, true)`, [id(900), trend])
+await db.query('delete from auth.users where id=$1', [id(900)])
+assert.deepEqual([await one('select count(*)::int from tiktok_trend_fits'), await one('select count(*)::int from tiktok_trends')], [0, 1])
+for (const table of ['tiktok_trends', 'tiktok_trend_runs', 'tiktok_trend_fits']) assert.equal(await one('select relrowsecurity from pg_class where relname=$1', [table]), true)
 console.log('Video: akses, dua tab, antrean, kredit, batal, coba lagi, render, dan posting Reels lolos.')

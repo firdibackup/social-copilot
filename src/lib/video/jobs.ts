@@ -4,6 +4,7 @@ import type { AccountScope } from '../auth'
 import { db, unwrap } from '../supabase'
 import { answered, VideoError } from './error'
 import { DAILY_LIMITS, isVideoError, JOB_STEPS, type JobKind, type JobStatus, type JobStep, type VideoJob } from './options'
+import { readDraft, type ReelDraft } from './reel-text'
 
 /** The queue of the video editor (video_jobs), for the site and the worker. What a job does is in job-runner.ts. */
 
@@ -57,7 +58,7 @@ export async function getVideoJob(userId: string, id: string): Promise<VideoJob 
 /** The newest job of each kind that made or renders these projects. */
 export async function projectJobs(userId: string, projectIds: readonly string[]): Promise<VideoJob[]> {
   if (!projectIds.length) return []
-  const rows = unwrap(await db().from('video_jobs').select(COLUMNS).eq('user_id', userId).in('project_id', [...projectIds]).in('kind', ['reel', 'render'])
+  const rows = unwrap(await db().from('video_jobs').select(COLUMNS).eq('user_id', userId).in('project_id', [...projectIds]).in('kind', ['script', 'reel', 'render'])
     .order('created_at', { ascending: false }).limit(1000)) as VideoJobRow[]
   const newest = new Map<string, VideoJobRow>()
   for (const row of rows) if (!newest.has(`${row.project_id}:${row.kind}`)) newest.set(`${row.project_id}:${row.kind}`, row)
@@ -67,16 +68,36 @@ export async function projectJobs(userId: string, projectIds: readonly string[])
 /** Starts a failed or cancelled job again; its credits are held anew when it runs. A story that got its Reels meanwhile isn't paid for twice. */
 export async function retryVideoJob(userId: string, id: string): Promise<void> {
   const job = unwrap(await db().from('video_jobs').select('kind, account_id, payload').eq('id', id).eq('user_id', userId).maybeSingle()) as Pick<VideoJobRow, 'kind' | 'account_id' | 'payload'> | null
-  if (job?.kind === 'reel' && (await openReelProject({ userId, accountId: job.account_id }, String(job.payload.trendId)))) throw new VideoError('reel_exists')
+  if (job?.kind === 'reel' && (await openReelProject({ userId, accountId: job.account_id }, String(job.payload.trendId), ['reel']))) throw new VideoError('reel_exists')
   if (answered(await db().rpc('retry_video_job', { p_user_id: userId, p_id: id })) === 'busy') throw new VideoError('reel_running')
 }
 
-/** The newest project whose Reels of this story waits, runs or is ready: a second press, in this tab or another, opens it instead of paying twice. */
-export async function openReelProject({ userId, accountId }: AccountScope, trendId: string): Promise<string | null> {
-  const rows = unwrap(await db().from('video_jobs').select('project_id').eq('user_id', userId).eq('account_id', accountId).eq('kind', 'reel')
+/** The newest project whose Reels of this story, or its script, waits, runs or is ready: a second press, in this tab or another, opens it instead of paying twice. */
+export async function openReelProject({ userId, accountId }: AccountScope, trendId: string, kinds: readonly ('script' | 'reel')[] = ['script', 'reel']): Promise<string | null> {
+  const rows = unwrap(await db().from('video_jobs').select('project_id').eq('user_id', userId).eq('account_id', accountId).in('kind', [...kinds])
     .in('status', ['pending', 'running', 'ready']).eq('payload->>trendId', trendId).not('project_id', 'is', null)
     .order('created_at', { ascending: false }).limit(1)) as { project_id: string }[]
   return rows[0]?.project_id ?? null
+}
+
+/** The script of this project that was written last, with the owner's changes, and what the reel is made with. */
+export async function reelDraft(userId: string, projectId: string): Promise<{ jobId: string; draft: ReelDraft; payload: Record<string, unknown> } | null> {
+  const [row] = unwrap(await db().from('video_jobs').select('id, result, payload').eq('user_id', userId).eq('project_id', projectId).eq('kind', 'script').eq('status', 'ready')
+    .order('created_at', { ascending: false }).limit(1)) as Pick<VideoJobRow, 'id' | 'result' | 'payload'>[]
+  const draft = readDraft(row?.result)
+  return draft && { jobId: row.id, draft, payload: row.payload }
+}
+
+/** What the scripts of this project are written with, also when none of them came through. */
+export async function scriptPayload(userId: string, projectId: string): Promise<Record<string, unknown> | null> {
+  const [row] = unwrap(await db().from('video_jobs').select('payload').eq('user_id', userId).eq('project_id', projectId).eq('kind', 'script')
+    .order('created_at', { ascending: false }).limit(1)) as Pick<VideoJobRow, 'payload'>[]
+  return row?.payload ?? null
+}
+
+/** Keeps what the owner wrote in the script. */
+export async function saveReelDraft(userId: string, jobId: string, draft: ReelDraft): Promise<void> {
+  unwrap(await db().from('video_jobs').update({ result: draft }).eq('id', jobId).eq('user_id', userId).eq('kind', 'script').eq('status', 'ready').select('id'))
 }
 
 export async function cancelVideoJob(userId: string, id: string): Promise<boolean> {

@@ -191,7 +191,7 @@ export function Item({ id, name, startMs, lengthMs, left, width, top, height, lo
       {width > 30 && (['start', 'end'] as const).map((edge) => (
         <span key={edge} aria-hidden="true" onPointerDown={(event) => gestures.trim(event, id, edge)} onClick={(event) => event.stopPropagation()}
           className={cx('absolute inset-y-0 z-10 flex w-3.5 cursor-ew-resize', on && 'touch-none', edge === 'start' ? 'left-0 justify-start' : 'right-0 justify-end')}>
-          <span className={cx('flex h-full w-2.5 items-center justify-center', edge === 'start' ? 'rounded-l-[5px]' : 'rounded-r-[5px]', on ? 'bg-accent' : 'bg-ink/45 opacity-0 group-hover:opacity-100')}><span className="h-3 w-0.5 rounded bg-white" /></span>
+          <span className={cx('flex h-full w-2.5 items-center justify-center', edge === 'start' ? 'rounded-l-[5px]' : 'rounded-r-[5px]', on ? 'bg-accent' : 'bg-black/45 opacity-0 group-hover:opacity-100')}><span className="h-3 w-0.5 rounded bg-[#fff]" /></span>
         </span>
       ))}
     </div>
@@ -206,7 +206,7 @@ export function Points({ startMs, frames, px, top }: { startMs: number; frames: 
     <button key={ms} type="button" aria-label={t('keyframeAt', { seconds: seconds(ms) })} title={t('keyframeAt', { seconds: seconds(ms) })}
       onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); seek(frameAtOrAfter(startMs + ms)) }}
       className={cx('absolute z-20 flex size-4 -translate-x-1/2 items-center justify-center', FOCUS)} style={{ left: (startMs + ms) * px, top: top - 10 }}>
-      <span aria-hidden="true" className="size-[7px] rotate-45 border border-white bg-accent" />
+      <span aria-hidden="true" className="size-[7px] rotate-45 border border-[#fff] bg-accent" />
     </button>
   ))
 }

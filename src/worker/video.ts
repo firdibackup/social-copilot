@@ -6,9 +6,15 @@ import { describeError } from '@/lib/errors'
 import { processVideoJob, sweepVideoFiles } from '@/lib/video/job-runner'
 import { claimVideoJob } from '@/lib/video/jobs'
 import type { JobKind } from '@/lib/video/options'
+import { collectTikTokTrends, tikTokRunDue, type ReadFilm } from '@/lib/tiktok-trends'
+import { tikTokSession } from '@/lib/video/tiktok'
+import { readFilm } from '@/lib/video/tiktok-source'
 
 const IDLE_MS = 3_000
 const SWEEP_MS = 60 * 60 * 1000
+const TREND_CHECK_MS = 10 * 60 * 1000
+/** For one film of the list, waiting for another heavy job included. */
+const READ_MS = 10 * 60 * 1000
 
 /** Aborted by pm2's stop signal: the job in hand goes back in the queue instead of holding up the restart. */
 const stopping = new AbortController()
@@ -47,7 +53,28 @@ async function sweepLoop(): Promise<void> {
   }
 }
 
+/** Viral di TikTok: collected here because the searcher answers on this machine only. */
+/** One session for a whole run, so two refusals in a row end the fetching. */
+function readTikTokFilm(): ReadFilm {
+  const tiktok = tikTokSession(stopping.signal)
+  return (trend) => readFilm(trend, tiktok, AbortSignal.any([stopping.signal, AbortSignal.timeout(READ_MS)]))
+}
+
+async function trendLoop(): Promise<void> {
+  if (!process.env.TIKTOK_SEARCH_SOCKET?.trim()) return
+  while (!stopping.signal.aborted) {
+    try {
+      if ((await getAppSettings()).videoAccess !== 'off' && await tikTokRunDue()) {
+        console.log(`[tren-tiktok] ${await collectTikTokTrends(readTikTokFilm(), stopping.signal)} video baru di daftar`)
+      }
+    } catch (error) {
+      console.error('[tren-tiktok] pengumpulan gagal:', describeError(error))
+    }
+    await sleep(TREND_CHECK_MS)
+  }
+}
+
 for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => stopping.abort(new Error('worker berhenti')))
 
-console.log('[video] berjalan: render/subtitle, reel, suara, gambar AI, dan berkas; satu kerja berat pada satu waktu')
-void Promise.all([jobLoop(['render', 'subtitle']), jobLoop(['reel']), jobLoop(['voice']), jobLoop(['image']), jobLoop(['media', 'import']), sweepLoop()]).then(() => console.log('[video] berhenti'))
+console.log('[video] berjalan: render/subtitle, naskah, reel, suara, gambar AI, dan berkas; satu kerja berat pada satu waktu')
+void Promise.all([jobLoop(['render', 'subtitle']), jobLoop(['script']), jobLoop(['reel']), jobLoop(['voice']), jobLoop(['image']), jobLoop(['media', 'import']), sweepLoop(), trendLoop()]).then(() => console.log('[video] berhenti'))

@@ -19,13 +19,14 @@ import { assertExportLength, exportTerms } from './export-terms'
 import { hitCredit } from './fetch-hit'
 import { isRatio } from './image-prompt'
 import type { ImagePayload, ImportPayload, SubtitlePayload, VoicePayload } from './job-runner'
-import { dailyLimit, enqueueVideoJob, getVideoJob, retryVideoJob } from './jobs'
+import { dailyLimit, enqueueVideoJob, getVideoJob, openReelProject, reelDraft, retryVideoJob, saveReelDraft, scriptPayload } from './jobs'
 import { createVideoAsset, loadVideoAssets, type NewVideoAsset } from './media'
 import { providerFile, providerReady } from './media-search'
 import { IMAGE_PROMPT_MAX, isVoice, MIN_RENDER_MS, REEL_UNITS, VOICE_TEXT_MAX, type MediaHit } from './options'
 import { loadVideoProject } from './projects'
 import { videoLabels } from './reel-labels'
 import { saveReelPost } from './reel-post'
+import { isReelLength, SCRIPT_MAX, scriptProblem } from './reel-text'
 import { mayPublishReels } from './reel-publish'
 import { repairSpoken } from './spoken'
 import { docEndMs } from './timeline'
@@ -52,6 +53,47 @@ export async function requestRetry(userId: string, id: string): Promise<void> {
   if (!(await canMakeReels(userId))) throw new VideoError('reels_closed')
   if (job.error === 'story_sensitive') throw new VideoError(job.error)
   await retryVideoJob(userId, id)
+}
+
+/** Keeps the owner's changes to the script, whatever state they left it in. */
+export async function requestSaveScript(scope: AccountScope, projectId: string, body: Record<string, unknown>): Promise<void> {
+  await loadVideoProject(scope, projectId)
+  const found = await reelDraft(scope.userId, projectId)
+  if (!found) throw new VideoError('script_missing')
+  if (typeof body.text !== 'string' || !body.text.trim()) throw new VideoError('script_short')
+  if (body.text.length > SCRIPT_MAX) throw new VideoError('script_long')
+  await saveReelDraft(scope.userId, found.jobId, { ...found.draft, text: body.text })
+}
+
+/** What a reel of this project is made with, once it may still be made: the switch, the price and that its story has no reel yet. */
+async function openForReel(scope: AccountScope, payload: Record<string, unknown>): Promise<void> {
+  if (!(await canMakeReels(scope.userId))) throw new VideoError('reels_closed')
+  if (await openReelProject(scope, String(payload.trendId), ['reel'])) throw new VideoError('reel_exists')
+  await assertReelAffordable(scope.userId)
+}
+
+/** Another script for the same story, short or long. The one before stays until the new one is there. */
+export async function requestScript(scope: AccountScope, projectId: string, body: Record<string, unknown>): Promise<string> {
+  if (!isReelLength(body.length)) throw new VideoError('script_missing')
+  await loadVideoProject(scope, projectId)
+  const payload = await scriptPayload(scope.userId, projectId)
+  if (!payload) throw new VideoError('script_missing')
+  await openForReel(scope, payload)
+  return enqueueVideoJob(scope, { kind: 'script', projectId, payload: { ...payload, length: body.length } })
+}
+
+/** The owner's yes: the reel is made of exactly this text, and only now it costs credits. */
+export async function requestReel(scope: AccountScope, projectId: string, body: Record<string, unknown>): Promise<string> {
+  // Somebody who started on the video by hand keeps it.
+  if ((await loadVideoProject(scope, projectId)).doc.clips.length) throw new VideoError('reel_exists')
+  const found = await reelDraft(scope.userId, projectId)
+  if (!found) throw new VideoError('script_missing')
+  const script = typeof body.text === 'string' ? body.text : ''
+  const problem = scriptProblem(script)
+  if (problem) throw new VideoError(problem)
+  await openForReel(scope, found.payload)
+  await saveReelDraft(scope.userId, found.jobId, { ...found.draft, text: script })
+  return enqueueVideoJob(scope, { kind: 'reel', projectId, payload: { ...found.payload, script } })
 }
 
 /** A search result as the browser sends it back: only the provider's own file address and a stated licence are taken. */

@@ -7,7 +7,7 @@ import type { TextStyle } from '../doc'
 
 export const SOFT_RADIUS = 0.5
 
-export const isSoft = (box: TextStyle['box']): boolean => !!box && box.radius >= SOFT_RADIUS
+export const isSoft = (box: TextStyle['box']): boolean => !!box && !box.shape && box.radius >= SOFT_RADIUS
 
 /**
  * The two strengths the app sets itself (a title's, and the subtitles'). In a box without the `auto` mark one of them

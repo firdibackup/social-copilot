@@ -1,33 +1,63 @@
 'use client'
 
-import { FlipHorizontal2, Type } from 'lucide-react'
+import { FlipHorizontal2, FlipVertical2, Group, Type, Ungroup } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useId, useState, type ReactNode } from 'react'
 import { isCreditOf, newCredit } from '@/lib/video/defaults'
-import { VIDEO_MAX_MS, VIDEO_SIZES, type AudioItem, type Clip, type Overlay, type TextItem, type TextStyle, type VideoRatio } from '@/lib/video/doc'
+import {
+  BLENDS, VIDEO_MAX_MS, VIDEO_SIZES, isStyled, WORD_FX,
+  type AudioItem, type Clip, type Overlay, type TextItem, type TextStyle, type VideoRatio, type Anim, type StyledPreset, type WordFx,
+} from '@/lib/video/doc'
 import { CAPTIONS_ID } from '@/lib/video/engine/boxes'
 import { MAX_SPEED, MIN_ITEM_MS, MIN_SPEED, moveItem, setSpeed, trim } from '@/lib/video/engine/edit'
+import { canGroup, hasGroup } from '@/lib/video/engine/groups'
+import { LAYOUTS, splitCount, splitScreen, type LayoutName } from '@/lib/video/engine/split-screen'
 import { boxShown } from '@/lib/video/engine/soft'
 import { VOICES } from '@/lib/video/options'
 import { clipSpans, docDurationMs, pictureSpan } from '@/lib/video/timeline'
-import { DOC_LIMITS, MOTIONS } from '@/lib/video/validate'
-import { clock, cx, FIELD, percent, Seconds, SECONDARY, Segmented, Select, Switch } from './controls'
+import { DOC_LIMITS, MOTIONS, VOICE_EFFECTS, ANIMS } from '@/lib/video/validate'
+import { clock, cx, FIELD, FOCUS, percent, Seconds, SECONDARY, Segmented, Select, Switch } from './controls'
 import { useEditor } from './editor-context'
+import { EffectFields } from './inspector-effects'
 import { Anims, changeMoving, FreeMotion, Place } from './inspector-motion'
+import { BeatTools, CropFields, FilmTools, PauseTool } from './inspector-smart'
 import { Decor, Dial, endGesture, gestureTag, Ink, Letters, LookDials, Section } from './inspector-parts'
+import { CoverPanel } from './panel-cover'
 import { ReplacePicture } from './replace-picture'
+import { useModKey } from './shortcuts'
 import { sourceLength } from './source-length'
+import { useCommands } from './timeline-commands'
 import { overSubtitles, pinnedDoc } from './use-boxes'
 
 const RATIOS = Object.keys(VIDEO_SIZES) as VideoRatio[]
 const SHAPE: Record<VideoRatio, string> = { '9:16': 'h-7 w-4', '4:5': 'h-6 w-5', '1:1': 'size-5.5', '16:9': 'h-4 w-7' }
 
-/** The right panel: the settings of what is selected, or of the whole video. */
-export function Inspector() {
+/** The right panel. With nothing selected it also holds the cover, which stays alive behind the rest: a file may be on its way. */
+export function Inspector({ cover }: { cover?: boolean }) {
+  const { selection, coverOpen, setCoverOpen } = useEditor()
+  const t = useTranslations('video')
+  return (
+    <>
+      {cover && !selection.length && (
+        <div role="group" aria-label={t('editor.project')} className="flex gap-5 border-b border-hairline px-4">
+          {([[false, 'kanvas.panel.detail'], [true, 'panels.cover']] as const).map(([open, name]) => (
+            <button key={name} type="button" aria-pressed={coverOpen === open} onClick={() => setCoverOpen(open)}
+              className={cx('-mb-px h-11 border-b-2 text-sm font-semibold focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent', coverOpen === open ? 'border-accent text-ink' : 'border-transparent text-ink-muted hover:text-ink')}>{t(name)}</button>
+          ))}
+        </div>
+      )}
+      {!(cover && coverOpen) && <Settings />}
+      {cover && <div hidden={!coverOpen} className="pt-3"><CoverPanel /></div>}
+    </>
+  )
+}
+
+/** The settings of what is selected, or of the whole video. */
+function Settings() {
   const { doc, files, selection, selectedId, locale } = useEditor()
   const t = useTranslations('video')
   const seconds = (ms: number) => t('kanvas.seconds', { value: (ms / 1000).toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) })
-  if (selection.length > 1) return <Panel title={t('kanvas.selected', { count: selection.length })} note={t('kanvas.panel.manyHint')} />
+  if (selection.length > 1) return <Panel title={t('kanvas.selected', { count: selection.length })} note={t('kanvas.panel.manyHint')}><Together /></Panel>
 
   const clip = doc.clips.find((item) => item.id === selectedId)
   if (clip) {
@@ -58,6 +88,52 @@ function Panel({ title, note, children }: { title: string; note: string; childre
   )
 }
 
+/** Holding the selected items together as one, or letting them go. */
+function Together() {
+  const { doc, selection, locked } = useEditor()
+  const { group, ungroup } = useCommands()
+  const t = useTranslations('video.kanvas')
+  const mod = useModKey()
+  return (
+    <div className="space-y-2 px-4 py-3">
+      <button type="button" disabled={locked || !canGroup(doc, selection)} onClick={group} className={cx(SECONDARY, 'h-9 w-full justify-between')}><span className="flex items-center gap-2"><Group size={16} aria-hidden="true" />{t('group')}</span><kbd className="font-sans text-xs text-ink-muted">{mod} G</kbd></button>
+      <button type="button" disabled={locked || !hasGroup(doc, selection)} onClick={ungroup} className={cx(SECONDARY, 'h-9 w-full justify-between')}><span className="flex items-center gap-2"><Ungroup size={16} aria-hidden="true" />{t('ungroup')}</span><kbd className="font-sans text-xs text-ink-muted">{mod} Shift G</kbd></button>
+      <p className="text-xs leading-relaxed text-ink-muted">{t('groupHint')}</p>
+      <SplitScreen />
+    </div>
+  )
+}
+
+/** Playing the chosen photos and films side by side. */
+function SplitScreen() {
+  const { doc, latest, selection, edit, select, say, locked } = useEditor()
+  const t = useTranslations('video.kanvas.layouts')
+  const count = splitCount(doc, selection)
+  if (count < 2) return null
+  const place = (name: LayoutName) => {
+    if (!splitScreen(latest(), selection, name)) return say(t('full'), 'bad')
+    select(null)
+    edit((now) => splitScreen(now, selection, name) ?? now)
+    say(t('done'))
+  }
+  return (
+    <div className="space-y-2 border-t border-hairline pt-3">
+      <h3 className="text-[13px] font-medium text-ink">{t('title')}</h3>
+      <div className="grid grid-cols-5 gap-2">
+        {(Object.keys(LAYOUTS) as LayoutName[]).map((name) => (
+          <button key={name} type="button" title={t(`names.${name}`)} aria-label={t(`names.${name}`)} disabled={locked || count > LAYOUTS[name].length} onClick={() => place(name)}
+            className={cx('rounded-md border border-hairline p-1 hover:border-ink disabled:opacity-35', FOCUS)}>
+            <svg viewBox="0 0 9 16" className="w-full" aria-hidden="true">
+              {LAYOUTS[name].map(([x, y, width, height], i) => <rect key={i} x={x * 9 + 0.2} y={y * 16 + 0.2} width={width * 9 - 0.4} height={height * 16 - 0.4} rx={0.4} className={name === 'corner' && i > 0 ? 'fill-ink' : 'fill-zinc-300'} />)}
+            </svg>
+          </button>
+        ))}
+      </div>
+      <p className="text-xs leading-relaxed text-ink-muted">{t('hint')}</p>
+    </div>
+  )
+}
+
 function ProjectFields() {
   const { doc, edit } = useEditor()
   const t = useTranslations('video')
@@ -81,6 +157,7 @@ function ProjectFields() {
         <p className="text-sm text-ink tabular-nums">{t('kanvas.panel.lengthOf', { now: clock(length, true), max: clock(VIDEO_MAX_MS) })}</p>
         <div aria-hidden="true" className="h-1.5 overflow-hidden rounded-full bg-zinc-200"><div className={cx('h-full rounded-full', length > VIDEO_MAX_MS * 0.95 ? 'bg-amber-500' : 'bg-accent')} style={{ width: `${Math.min(100, (length / VIDEO_MAX_MS) * 100)}%` }} /></div>
       </Section>
+      {doc.clips.length > 0 && <Section title={t('kanvas.smart.title')}><PauseTool /></Section>}
       <p className="px-4 py-4 text-[13px] leading-relaxed text-ink-muted">{t('kanvas.panel.projectTip')}</p>
     </>
   )
@@ -123,7 +200,8 @@ function ClipFields({ clip }: { clip: Clip }) {
             <Segmented label={t('inspector.fit')} value={clip.fit} options={(['cover', 'contain', 'blur'] as const).map((fit) => [fit, t(`kanvas.panel.fit.${fit}`)] as const)} onChange={(fit) => once({ fit })} />
             {clip.fit === 'cover' && <p className="text-xs leading-relaxed text-ink-muted">{t('kanvas.panel.focusHint')}</p>}
             <Dial label={t('kanvas.panel.zoom')} min={1} max={4} step={0.01} value={Math.max(1, Math.min(4, clip.zoom))} show={percent(clip.zoom)} reset={1} tag="zoom" onChange={(zoom, tag) => set({ zoom }, tag)} />
-            <button type="button" aria-pressed={clip.flipX} className={cx(SECONDARY, 'h-9 w-full', clip.flipX && 'border-accent text-accent-deep')} onClick={() => once({ flipX: !clip.flipX })}><FlipHorizontal2 size={16} aria-hidden="true" />{t('inspector.flip')}</button>
+            <button type="button" aria-pressed={clip.flipX} className={cx(SECONDARY, 'h-9 w-full', clip.flipX && 'border-accent text-accent-deep')} onClick={() => once({ flipX: !clip.flipX })}><FlipVertical2 size={16} aria-hidden="true" />{t('inspector.flip')}</button>
+            <button type="button" aria-pressed={clip.flipY} className={cx(SECONDARY, 'h-9 w-full', clip.flipY && 'border-accent text-accent-deep')} onClick={() => once({ flipY: clip.flipY ? undefined : true })}><FlipHorizontal2 size={16} aria-hidden="true" />{t('kanvas.upsideDown')}</button>
           </>
         )}
       </Section>
@@ -139,6 +217,8 @@ function ClipFields({ clip }: { clip: Clip }) {
           <Dial label={t('kanvas.panel.originalSound')} min={0} max={2} step={0.05} value={media.volume} show={media.volume ? percent(media.volume) : t('kanvas.panel.muted')} reset={1} tag="volume" onChange={(volume, tag) => set({ media: { ...media, volume } }, tag)} />
         </Section>
       )}
+      <FilmTools clip={clip} />
+      {media.kind !== 'color' && <CropFields item={clip} change={(crop, tag) => set({ crop }, tag)} />}
       {media.kind !== 'color' && (
         <>
           <Section title={t('kanvas.panel.motion')}>
@@ -150,6 +230,7 @@ function ClipFields({ clip }: { clip: Clip }) {
           </Section>
         </>
       )}
+      <EffectFields item={clip} picture={media.kind !== 'color'} />
       <Section title={t('kanvas.panel.time')} open={false}>
         <Seconds key={typed.turn} label={t('inspector.duration')} ms={clip.durationMs} min={MIN_ITEM_MS} onChange={setDuration} />
         {typed.heldAt === clip.durationMs && (
@@ -189,21 +270,39 @@ function TextFields({ item }: { item: TextItem }) {
   const style = (patch: Partial<TextStyle>, tag: string) => set((old) => ({ style: { ...old.style, ...patch } }), tag)
   return (
     <>
-      <div className="border-b border-hairline px-4 py-3">
+      {!item.icon && <div className="border-b border-hairline px-4 py-3">
         <label htmlFor={id} className="mb-1 block text-xs text-ink-muted">{t('kanvas.panel.content')}</label>
         <textarea id={id} rows={3} maxLength={DOC_LIMITS.text} value={item.text} onChange={(event) => set(() => ({ text: event.target.value }), gestureTag('text'))} onBlur={endGesture} className={cx(FIELD, 'py-2')} />
-      </div>
+      </div>}
       {overSubtitles(doc, item) && <p role="status" className="mx-4 mt-3 rounded-lg bg-amber-50 px-2.5 py-2 text-xs leading-relaxed text-amber-900">{t('kanvas.panel.onSubtitles')}</p>}
-      <Letters style={item.style} change={style} />
-      <Decor style={item.style} change={style} open={boxShown(item.style.box) || !!item.style.stroke} />
+      {item.icon
+        ? (
+          <Section title={item.text}>
+            <Dial label={t('kanvas.panel.iconSize')} min={0.02} max={0.6} step={0.005} value={item.style.size} show={percent(item.style.size)} tag="size" onChange={(size, tag) => style({ size }, tag)} />
+            <Ink label={t('kanvas.panel.iconColor')} value={item.style.color} tag="color" onChange={(color, tag) => style({ color }, tag)} />
+          </Section>
+        )
+        : (
+          <Letters style={item.style} change={style}>
+            <WordEffect value={item.style.word?.fx ?? 'none'} none="none" onChange={(fx) => { endGesture(); style({ word: fx === 'none' ? undefined : { fx, color: item.style.word?.color ?? '#ffe23c' } }, gestureTag('word')) }} />
+            {item.style.word && <Ink label={t('kanvas.panel.wordFxColor')} value={item.style.word.color} tag="wordColor" onChange={(color, tag) => style({ word: { ...item.style.word!, color } }, tag)} />}
+          </Letters>
+        )}
+      <Decor style={item.style} change={style} open={boxShown(item.style.box) || !!item.style.stroke} more />
       <Place item={item}>
-        <Dial label={t('kanvas.panel.boxWidth')} min={0.1} max={1} step={0.01} value={item.width} show={percent(item.width)} tag="width" onChange={(width, tag) => edit((now) => changeMoving(pinnedDoc(now, [item.id]), item.id, (one) => ({ ...one, width })), `${item.id}:${tag}`)} />
+        {!item.icon && <Dial label={t('kanvas.panel.boxWidth')} min={0.1} max={1} step={0.01} value={item.width} show={percent(item.width)} tag="width" onChange={(width, tag) => edit((now) => changeMoving(pinnedDoc(now, [item.id]), item.id, (one) => ({ ...one, width })), `${item.id}:${tag}`)} />}
       </Place>
       <Anims item={item} />
       <FreeMotion item={item} />
       <Timing item={item} />
     </>
   )
+}
+
+/** What the word being said does; `none` is what stands for nothing. */
+function WordEffect<T extends 'none' | 'plain'>({ value, none, onChange }: { value: T | WordFx; none: T; onChange: (value: T | WordFx) => void }) {
+  const t = useTranslations('video')
+  return <Select<T | WordFx> label={t('kanvas.panel.wordFx')} value={value} options={[[none, t('kanvas.panel.wordFxNone')] as const, ...WORD_FX.map((fx) => [fx, t(`choices.wordFx.${fx}`)] as const)]} onChange={onChange} />
 }
 
 function OverlayFields({ item }: { item: Overlay }) {
@@ -223,6 +322,7 @@ function OverlayFields({ item }: { item: Overlay }) {
         <Dial label={t('inspector.width')} min={0.05} max={1} step={0.01} value={item.width} show={percent(item.width)} tag="width" onChange={(width, tag) => set({ width }, tag)} />
         <Dial label={t('inspector.height')} min={0.05} max={1} step={0.01} value={item.height} show={percent(item.height)} tag="height" onChange={(height, tag) => set({ height }, tag)} />
       </Place>
+      {media.kind !== 'color' && <CropFields item={item} change={(crop, tag) => set({ crop }, tag)} />}
       <Anims item={item} />
       <FreeMotion item={item} />
       {media.kind !== 'color' && (
@@ -230,6 +330,11 @@ function OverlayFields({ item }: { item: Overlay }) {
           <LookDials look={item.look} change={(look, tag) => set({ look }, tag)} />
         </Section>
       )}
+      <Section title={t('kanvas.fx.blend')} open={!!item.blend}>
+        <Select label={t('kanvas.fx.blendMode')} value={item.blend ?? 'none'} options={(['none', ...BLENDS] as const).map((key) => [key, t(`kanvas.fx.blends.${key}`)] as const)}
+          onChange={(blend) => { endGesture(); set({ blend: blend === 'none' ? undefined : blend }, gestureTag('blend')) }} />
+      </Section>
+      <EffectFields item={item} picture={media.kind !== 'color'} />
       <Timing item={item} />
     </>
   )
@@ -237,21 +342,25 @@ function OverlayFields({ item }: { item: Overlay }) {
 
 function CaptionFields() {
   const { doc, edit } = useEditor()
+  const all = useTranslations('video')
   const t = useTranslations('video.kanvas.panel')
   const { captions } = doc
+  const styled = isStyled(captions.preset) ? captions.preset : null
   const put = (patch: Partial<typeof captions>, tag: string) => edit((now) => ({ ...now, captions: { ...now.captions, ...patch } }), `captions:${tag}`)
   const style = (patch: Partial<TextStyle>, tag: string) => edit((now) => ({ ...now, captions: { ...now.captions, style: { ...now.captions.style, ...patch } } }), `captions:${tag}`)
   return (
     <>
       <Letters style={captions.style} change={style}>
-        {captions.preset !== 'clean' && <Ink label={t('highlight')} value={captions.highlight} tag="highlight" onChange={(highlight, tag) => put({ highlight }, tag)} />}
+        {styled && <WordEffect value={styled} none="plain" onChange={(preset: StyledPreset) => { endGesture(); put({ preset }, gestureTag('preset')) }} />}
+        {captions.preset !== 'clean' && captions.preset !== 'plain' && <Ink label={t('highlight')} value={captions.highlight} tag="highlight" onChange={(highlight, tag) => put({ highlight }, tag)} />}
       </Letters>
       <Section title={t('place')}>
         <Dial label={t('height')} min={0.08} max={0.92} step={0.005} value={captions.y} show={percent(captions.y)} reset={0.6} tag="y" onChange={(y, tag) => put({ y }, tag)} />
         {doc.ratio === '9:16' && captions.y > 0.64 && <p role="status" className="rounded-lg bg-amber-50 px-2.5 py-2 text-xs leading-relaxed text-amber-900">{t('covered')}</p>}
         <Dial label={t('perView')} min={1} max={8} value={captions.wordsPerView} tag="perView" onChange={(wordsPerView, tag) => put({ wordsPerView }, tag)} />
+        {styled && <Select<Anim> label={t('pageEnter')} value={captions.enter ?? 'none'} options={ANIMS.map((key) => [key, all(`choices.anim.${key}`)] as const)} onChange={(enter) => { endGesture(); put({ enter: enter === 'none' ? undefined : enter }, gestureTag('enter')) }} />}
       </Section>
-      <Decor style={captions.style} change={style} open={false} />
+      <Decor style={captions.style} change={style} open={false} more={!!styled} />
     </>
   )
 }
@@ -276,6 +385,14 @@ function AudioFields({ item }: { item: AudioItem }) {
         <Dial label={t('inspector.volume')} min={0} max={2} step={0.01} value={item.volume} show={item.volume ? percent(item.volume) : t('kanvas.panel.muted')} reset={1} tag="volume" onChange={(volume, tag) => set({ volume }, tag)} />
         {item.role === 'music' && <Switch label={t('inspector.duck')} on={item.duck} onChange={(duck) => { endGesture(); set({ duck }, gestureTag('duck')) }} />}
       </Section>
+      {item.role !== 'music' && (
+        <Section title={t('inspector.effect')} open={!!item.effect}>
+          <Select label={t('inspector.effect')} value={item.effect ?? 'none'} options={(['none', ...VOICE_EFFECTS] as const).map((key) => [key, t(`choices.effect.${key}`)] as const)}
+            onChange={(effect) => { endGesture(); set({ effect: effect === 'none' ? undefined : effect }, gestureTag('effect')) }} />
+        </Section>
+      )}
+      {item.role === 'music' && <BeatTools item={item} />}
+      {item.role === 'voice' && <Section title={t('kanvas.smart.title')} open={false}><PauseTool /></Section>}
       <Section title={t('kanvas.panel.edges')} open={item.role === 'music'}>
         {fade('fadeInMs', t('kanvas.panel.fadeIn'))}
         {fade('fadeOutMs', t('kanvas.panel.fadeOut'))}

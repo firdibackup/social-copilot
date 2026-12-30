@@ -4,7 +4,7 @@ import { createContext, useContext, type RefCallback } from 'react'
 import type { Locale } from '@/i18n/locale-config'
 import type { VideoDoc } from '@/lib/video/doc'
 import type { PlayerState } from '@/lib/video/engine/browser/player'
-import type { VideoMedia, VideoProjectDetail } from '@/lib/video/options'
+import type { VideoCover, VideoMedia, VideoProjectDetail } from '@/lib/video/options'
 import type { MediaActions } from './media-panel'
 import type { ItemActions } from './use-actions'
 import type { Playhead } from './use-player'
@@ -13,7 +13,7 @@ import type { Edit, SaveState } from './use-project'
 import type { RenderState } from './use-render'
 import type { Voices } from './use-voices'
 
-export const PANELS = ['script', 'media', 'text', 'captions', 'transitions', 'filters', 'voice', 'music'] as const
+export const PANELS = ['media', 'music', 'sfx', 'text', 'effects', 'transitions', 'captions', 'filters', 'script', 'voice', 'cover'] as const
 export type PanelId = (typeof PANELS)[number]
 export type Tone = 'info' | 'bad'
 
@@ -69,15 +69,21 @@ export interface Editor {
   /** Every sentence of the video and the voice that reads it. */
   voices: Voices
 
-  /** The open tool, or null when the left panel is closed. */
-  panel: PanelId | null
-  openPanel: (panel: PanelId | null) => void
+  /** The open tool. */
+  panel: PanelId
+  openPanel: (panel: PanelId) => void
+  /** Whether the cover is open: in the right panel on a laptop, a tool of its own on a phone. */
+  coverOpen: boolean
+  setCoverOpen: (open: boolean) => void
 
   /** Shows a short message at the bottom of the screen. */
   say: (text: string, tone?: Tone) => void
 
   /** The finished file and the job that makes it; also shown on the main button. */
   render: RenderState
+  /** The cover made from a template, or null while a frame of the video is the cover. It isn't part of the video: a new one asks for no new file. */
+  cover: VideoCover | null
+  setCover: (cover: VideoCover | null) => void
   /** Where the playhead was when "Selesai" was pressed (the cover), or null while its dialog is closed. */
   finishAt: number | null
   openFinish: () => void

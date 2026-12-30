@@ -11,6 +11,7 @@ import { VIDEO_MAX_MS, type VideoDoc } from '@/lib/video/doc'
 import { animMs } from '@/lib/video/engine/anim'
 import { frameAtOrAfter, showClipAt } from '@/lib/video/engine/arrange'
 import { CAPTIONS_ID } from '@/lib/video/engine/boxes'
+import { withGroups } from '@/lib/video/engine/groups'
 import type { VideoMedia, VideoProjectDetail } from '@/lib/video/options'
 import { docDurationMs } from '@/lib/video/timeline'
 import { Compact } from './compact'
@@ -24,10 +25,10 @@ import type { MediaActions } from './media-panel'
 import { Preview } from './preview'
 import { PublishDialog } from './publish-dialog'
 import { shortcuts, useShortcuts } from './shortcuts'
-import { TimelineFrame } from './timeline-frame'
+import { SideFrame, TimelineFrame } from './timeline-frame'
 import { TimelineView } from './timeline-view'
 import { coverAt } from '@/lib/video/cover'
-import { ToolRail } from './tool-rail'
+import { useTheme } from './theme'
 import { itemActions } from './use-actions'
 import { useFiles } from './use-files'
 import { useLibrary } from './use-library'
@@ -49,9 +50,11 @@ export function VideoEditor({ project, locale, reload }: { project: VideoProject
   const { files, addFiles, renew } = useFiles(project.media)
   const { doc, latest, revision, save, flush, edit, undo, redo, canUndo, canRedo } = useProject(project, useCallback((assetId: string) => files[assetId]?.durationMs, [files]))
   const [picked, setPicked] = useState<readonly string[]>([])
-  const [panel, setPanel] = useState<PanelId | null>(project.doc.clips.length ? 'script' : 'media')
+  const [panel, setPanel] = useState<PanelId>(project.doc.clips.length ? 'script' : 'media')
+  const [coverAside, setCoverAside] = useState(false)
   const [replacing, setReplacing] = useState<string | null>(null)
   const [message, setMessage] = useState<{ text: string; tone: Tone } | null>(null)
+  const [cover, setCover] = useState(project.cover)
   const [finishAt, setFinishAt] = useState<number | null>(null)
   // Next keeps the editor alive after it is left. A modal left open here would block every click on the next page.
   useLayoutEffect(() => () => setFinishAt(null), [])
@@ -61,6 +64,7 @@ export function VideoEditor({ project, locale, reload }: { project: VideoProject
   const render = useRender(project, flush)
   const library = useLibrary()
   const voices = useVoices({ doc, latest, edit, files, addFiles, playhead })
+  const theme = useTheme()
   const wide = useSyncExternalStore(watchWidth, () => window.matchMedia(WIDE).matches, () => true)
 
   const total = docDurationMs(doc)
@@ -70,7 +74,7 @@ export function VideoEditor({ project, locale, reload }: { project: VideoProject
   if (doc.captions.words.length) known.add(CAPTIONS_ID)
   const selection = picked.filter((id) => known.has(id))
   const selectedId = selection.at(-1) ?? null
-  const select = (ids: string | readonly string[] | null) => setPicked(ids === null ? [] : typeof ids === 'string' ? [ids] : ids)
+  const select = (ids: string | readonly string[] | null) => setPicked(ids === null ? [] : withGroups(latest(), typeof ids === 'string' ? [ids] : ids))
   const replacePicture = (clipId: string | null) => { setReplacing(clipId); if (clipId) select(clipId) }
   const say = useCallback((text: string, tone: Tone = 'info') => setMessage({ text, tone }), [])
   const full = () => say(t('editor.full'), 'bad')
@@ -125,10 +129,13 @@ export function VideoEditor({ project, locale, reload }: { project: VideoProject
 
   const editor: Editor = {
     project, locale, doc, latest, edit, undo, redo, canUndo, canRedo, save, revision, flush, locked,
-    selection, selectedId, select, toggleSelected: (id) => select(selection.includes(id) ? selection.filter((one) => one !== id) : [...selection, id]), replacing, replacePicture,
+    selection, selectedId, select, toggleSelected: (id) => { const all = withGroups(doc, [id]); select(selection.includes(id) ? selection.filter((one) => !all.includes(one)) : [...selection, id]) }, replacing, replacePicture,
     canvasRef: setCanvas, state, playing: state === 'playing', playhead, seek, pause, toggle, total,
     files, addFiles, actions: itemActions({ selection, latest, playhead, edit, select, full, gone: (count) => say(t('kanvas.deletedWith', { count })) }), media, library, voices,
-    panel, openPanel: setPanel, say, render,
+    // A laptop shows the cover on the right, beside the settings of the whole video.
+    panel: wide && panel === 'cover' ? 'script' : panel,
+    openPanel: (id) => { if (wide && id === 'cover') { select(null); setCoverAside(true) } else setPanel(id) },
+    coverOpen: wide ? coverAside && !selection.length : panel === 'cover', setCoverOpen: setCoverAside, say, render, cover, setCover,
     finishAt, openFinish: () => {
       const at = playhead.get() || coverAt(doc)
       pause()
@@ -140,20 +147,17 @@ export function VideoEditor({ project, locale, reload }: { project: VideoProject
 
   return (
     <EditorContext value={editor}>
-      <div className="fixed inset-0 z-[45] flex h-dvh flex-col bg-[#f1f1f5]">
+      <div data-theme={theme} className="video-editor fixed inset-0 z-[45] flex h-dvh flex-col bg-[var(--editor-back)]">
         <Header />
         {locked && <ConflictBar reload={reload} />}
         {wide ? (
-          <div className="flex min-h-0 flex-1">
-            <ToolRail />
-            <div className="flex min-w-0 flex-1 flex-col">
-              <div className="flex min-h-0 flex-1">
-                <LeftPanel />
-                <div className="min-w-0 flex-1 [&>section]:h-full"><Preview /></div>
-                <aside aria-label={t('editor.project')} inert={locked} className={cx('w-[264px] shrink-0 overflow-y-auto border-l border-hairline bg-white min-[1360px]:w-[280px]', locked && 'opacity-50')}><Inspector /></aside>
-              </div>
-              <TimelineFrame><TimelineView /></TimelineFrame>
+          <div className="flex min-h-0 flex-1 flex-col gap-1 p-1">
+            <div className="flex min-h-0 flex-1 gap-1">
+              <SideFrame side="left"><LeftPanel /></SideFrame>
+              <div className="min-w-0 flex-1 overflow-hidden rounded-lg [&>section]:h-full"><Preview /></div>
+              <SideFrame side="right"><aside aria-label={t('editor.project')} inert={locked} className={cx('h-full overflow-y-auto rounded-lg bg-white', locked && 'opacity-50')}><Inspector cover /></aside></SideFrame>
             </div>
+            <TimelineFrame><TimelineView /></TimelineFrame>
           </div>
         ) : <Compact />}
         <DropZone />
@@ -194,5 +198,5 @@ function Toast({ text, tone, close }: { text: string; tone: Tone; close: () => v
     const timer = setTimeout(() => end.current(), tone === 'bad' ? 7000 : 3500)
     return () => clearTimeout(timer)
   }, [tone])
-  return <p role={tone === 'bad' ? 'alert' : 'status'} className="fixed bottom-6 left-1/2 z-50 max-w-[min(100vw-2rem,30rem)] -translate-x-1/2 rounded-lg bg-ink px-4 py-2.5 text-sm font-medium text-white shadow-lg">{text}</p>
+  return <p role={tone === 'bad' ? 'alert' : 'status'} className="fixed bottom-6 left-1/2 z-50 max-w-[min(100vw-2rem,30rem)] -translate-x-1/2 rounded-lg bg-[#171827] px-4 py-2.5 text-sm font-medium text-white shadow-lg">{text}</p>
 }

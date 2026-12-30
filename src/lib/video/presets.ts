@@ -28,6 +28,7 @@ export interface TextPreset {
   width: number
   enter: Anim
   exit: Anim
+  enterMs?: number
   style: TextStyle
 }
 
@@ -50,8 +51,9 @@ export const TEXT_PRESETS: readonly TextPreset[] = [
     style: { ...SMALL_STYLE, size: 0.032, lineHeight: 1.35 } },
 ]
 
-export type CaptionLook = Pick<Captions, 'preset' | 'style' | 'highlight' | 'y' | 'wordsPerView'>
-export interface CaptionPreset { id: Captions['preset']; name: Words; hint: Words; look: CaptionLook }
+export type CaptionLook = Pick<Captions, 'preset' | 'style' | 'highlight' | 'y' | 'wordsPerView' | 'enter' | 'enterMs'>
+/** `id` is the style's own name, which two presets of one `look.preset` don't share. */
+export interface CaptionPreset { id: string; name: Words; hint: Words; look: CaptionLook }
 
 /** Contoh subtitle di ubin gaya, satu kata per spasi. */
 export const CAPTION_SAMPLE: Words = { id: 'Kopi susu gula aren', en: 'Palm sugar milk coffee' }
@@ -69,6 +71,35 @@ export const CAPTION_PRESETS: readonly CaptionPreset[] = [
   { id: 'bold', name: { id: 'Tebal', en: 'Bold' }, hint: { id: 'Huruf besar, cocok untuk promo', en: 'Big letters, good for promos' },
     look: { preset: 'bold', highlight: '#ffd43b', y: 0.58, wordsPerView: 2, style: { ...plain, font: 'Anton', size: 0.11, weight: 400, uppercase: true, stroke: { color: '#000000', width: 0.01 }, shadow: true, lineHeight: 1.05 } } },
 ]
+
+const loud: TextStyle = { ...plain, uppercase: true, lineHeight: 0.94 }
+/** Lines as close as WinNews sets them. */
+const tight: TextStyle = { ...loud, lineHeight: 0.85 }
+
+/**
+ * Gaya teks besar (`engine/supers.ts`): kata yang diucapkan jadi satu-satunya teks di gambar. Yang pertama dipakai bila
+ * tidak ada yang dipilih. `highlight` mewarnai kata kunci.
+ */
+export const SUPER_PRESETS: readonly CaptionPreset[] = [
+  { id: 'tegas', name: { id: 'Tegas', en: 'Bold cut' }, hint: { id: 'Kapital putih, muncul pas diucapkan, diselingi kartu putih', en: 'White capitals on the beat, with white cards in between' },
+    look: { preset: 'tegas', highlight: '#ffffff', y: 0.5, wordsPerView: 7, style: { ...tight, font: 'Inter Tight', size: 0.096, weight: 700, letterSpacing: -0.03 } } },
+  { id: 'tegas-warna', name: { id: 'Tegas warna', en: 'Bold colour' }, hint: { id: 'Seperti Tegas, kata kuncinya kuning', en: 'Like Bold cut, with the key word in yellow' },
+    look: { preset: 'tegas', highlight: '#ffd21f', y: 0.5, wordsPerView: 6, style: { ...tight, font: 'Archivo', size: 0.096, weight: 800, letterSpacing: -0.03 } } },
+  { id: 'cerita', name: { id: 'Cerita', en: 'Story' }, hint: { id: 'Huruf berkait kecil, kata kunci jauh lebih besar', en: 'Small serif letters, the key word far larger' },
+    look: { preset: 'cerita', highlight: '#ffdf3d', y: 0.45, wordsPerView: 5, style: { ...plain, font: 'DM Serif Display', size: 0.08, weight: 400, shadow: true, letterSpacing: -0.01 } } },
+  { id: 'kolase', name: { id: 'Kolase', en: 'Collage' }, hint: { id: 'Foto sobek, kata menyala per huruf', en: 'A torn photo, words that light up letter by letter' },
+    look: { preset: 'kolase', highlight: '#ff5c8a', y: 0.55, wordsPerView: 7, style: { ...loud, font: 'Archivo', size: 0.125, weight: 800, shadow: true, letterSpacing: -0.03 } } },
+  { id: 'label', name: { id: 'Label', en: 'Tag' }, hint: { id: 'Label kecil, satu kata raksasa, lalu kalimat miring', en: 'A small tag, one huge word, then a slanted line' },
+    look: { preset: 'label', highlight: '#ff8fb0', y: 0.45, wordsPerView: 6, style: { ...loud, font: 'Poppins', size: 0.18, weight: 800, shadow: true, letterSpacing: -0.03 } } },
+  { id: 'bukti', name: { id: 'Bukti', en: 'Proof' }, hint: { id: 'Poster di awal, lalu kata bergaris tepi', en: 'A poster first, then outlined words' },
+    look: { preset: 'bukti', highlight: '#f9cb28', y: 0.58, wordsPerView: 3, style: { ...loud, font: 'Barlow Condensed', size: 0.125, weight: 800, shadow: true, letterSpacing: -0.01 } } },
+  { id: 'bukti-merah', name: { id: 'Bukti merah', en: 'Proof red' }, hint: { id: 'Seperti Bukti, untuk peringatan', en: 'Like Proof, for a warning' },
+    look: { preset: 'bukti', highlight: '#ff4b3e', y: 0.58, wordsPerView: 3, style: { ...loud, font: 'Barlow Condensed', size: 0.125, weight: 800, shadow: true, letterSpacing: -0.01 } } },
+]
+/** The subtitles in another look; nothing of the one before stays. */
+export const withLook = (captions: Captions, look: CaptionLook): Captions => ({ ...captions, enter: undefined, enterMs: undefined, ...look })
+
+export const superPreset = (id: unknown): CaptionPreset | undefined => SUPER_PRESETS.find((preset) => preset.id === id)
 
 export interface TransitionPack {
   id: string
@@ -90,6 +121,6 @@ export const TRANSITION_PACKS: readonly TransitionPack[] = [
 ]
 
 /** Ukuran item teks baru dari sebuah gaya; panggil lewat newText(). */
-export const textFromPreset = (preset: TextPreset): Pick<TextItem, 'width' | 'style' | 'enter' | 'exit'> & { y: number } => ({
-  y: preset.y, width: preset.width, style: preset.style, enter: preset.enter, exit: preset.exit,
+export const textFromPreset = (preset: TextPreset): Pick<TextItem, 'width' | 'style' | 'enter' | 'exit' | 'enterMs'> & { y: number } => ({
+  y: preset.y, width: preset.width, style: preset.style, enter: preset.enter, exit: preset.exit, enterMs: preset.enterMs,
 })

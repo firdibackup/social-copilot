@@ -10,7 +10,7 @@ import type { JobContext } from './job-runner'
 import type { ReelScene } from './options'
 import type { Patience } from './patience'
 import { forgedIn, framing, lastJson, parseReelReview, readDrawings, saidOf, type Drawings, type Review } from './reel-drawings'
-import { otherDish, readNamed, standsFor, type Named } from './reel-named'
+import { readNamed, standsFor, type Named } from './reel-named'
 import { buildFilmSiftMessages, buildFilmTopicMessages, buildReelDrawMessages, buildReelPickMessages, buildReelReviewMessages, FIT_MIN, type PickCandidate, type ReviewShot } from './reel-prompt'
 import type { ReelScript } from './reel-script'
 
@@ -59,11 +59,9 @@ export interface ReelPicks {
 
 /**
  * `blames`: whether being recognised in this picture is enough to keep it out, whatever score it got. `tells`: what the
- * source says about it. `sensitive`: every found picture is labelled an illustration and a title naming the place goes
- * away over it, so another place of that sort may stand there.
+ * source says about it.
  */
-export function parseReelPicks(content: string, lines: readonly { onScreen: string }[], count: number, blames: (index: number) => boolean = () => false, tells: (index: number) => string = () => '', sensitive = false): ReelPicks {
-  const scenes = lines.length
+export function parseReelPicks(content: string, scenes: number, count: number, blames: (index: number) => boolean = () => false, tells: (index: number) => string = () => ''): ReelPicks {
   const answer = lastJson(content)
   if (!answer) throw new AiOutputError(snippetOf(content))
   const rows = (value: unknown) => (Array.isArray(value) ? value : []).flatMap((item): (Record<string, unknown> & { index: number })[] => {
@@ -90,13 +88,13 @@ export function parseReelPicks(content: string, lines: readonly { onScreen: stri
     seen: pictures.map((row) => `${row.index + 1}${rejected.has(row.index) ? 'x' : ''} ${String(row.isi ?? '').slice(0, 80)}${row.mirip ? ` (mirip ${String(row.mirip).slice(0, 40)})` : ''}`),
     things: listed.map(({ things }) => things.length),
     places: listed.map(({ place }) => place),
-    scenes: listed.map(({ things, named, found }, scene) => found
+    scenes: listed.map(({ things, named, found }) => found
       .filter((row, at, all) => Number(row.cocok) >= FIT_MIN && !saidOf(row.lawan) && !rejected.has(row.index) && all.findIndex((other) => other.index === row.index) === at)
       .sort((one, other) => Number(other.cocok) - Number(one.cocok))
       .flatMap((row) => {
         const evidence = `${tells(row.index)} ${legible.get(row.index) ?? ''}`
-        const stands = standsFor(named, evidence, sensitive && named?.kind === 'tempat' ? '' : lines[scene].onScreen)
-        return stands === 'no' || otherDish(lines[scene].onScreen, evidence) ? [] : [{ index: row.index, fit: Number(row.cocok), general: row.umum === true || stands === 'general', shows: names(row.benda).map((name) => things.indexOf(name)).filter((thing) => thing >= 0) }]
+        const stands = standsFor(named, evidence)
+        return stands === 'no' ? [] : [{ index: row.index, fit: Number(row.cocok), general: row.umum === true || stands === 'general', shows: names(row.benda).map((name) => things.indexOf(name)).filter((thing) => thing >= 0) }]
       })),
   }
 }
@@ -172,7 +170,7 @@ export async function judgePictures(asking: Asking, story: BoostStory, { scenes,
   const sheets = await sheetsOf(shown.map((item) => item.thumb))
   const tells = (index: number) => [shown[index].title, shown[index].about].filter(Boolean).join(' ')
   return insist(asking, 'pemilihan gambar', () => runLogged(scope.userId, 'content_slide', { purpose: 'reel_visual', projectId: job.project_id },
-    async () => parseReelPicks(await writerCompletion(buildReelPickMessages(story, scenes, shown, sheets, { sensitive, crime, film }), signal, undefined, 'low'), scenes, shown.length, (index) => crime && !shown[index].news, tells, sensitive),
+    async () => parseReelPicks(await writerCompletion(buildReelPickMessages(story, scenes, shown, sheets, { sensitive, crime, film }), signal, undefined, 'low'), scenes.length, shown.length, (index) => crime && !shown[index].news, tells),
     { model: writerModel(), logOutput: ({ scenes: fits, seen, named }) => ({ seen, named, scenes: fits.map((list) => list.map(({ index, fit, general }) => `${index + 1}${general ? 'u' : ''}=${fit}`).join(' ')) }) }))
 }
 
@@ -188,34 +186,34 @@ export async function reviewFrames(asking: Asking, story: BoostStory, scenes: re
 /**
  * What to draw for these scenes, each another thing seen from another distance and angle. A scene that can't be drawn, or
  * whose subject keeps coming back twice, is left out; when the AI gives no answer at all, the script's own idea is drawn.
- * `cardsFull`: the reel has no room for more cards, so "a card is better" is no answer.
+ * `untilEnough`: the reel has no room for more scenes without a picture, so leaving one out is no answer.
  */
-export async function planDrawings(asking: Asking, story: BoostStory, scenes: readonly ReelScene[], wanted: readonly number[], { made, taken, people, named = [], faults = [], cardsFull = false }: {
-  made: Drawings; taken: readonly string[]; people: boolean; named?: readonly (Named | null)[]; faults?: string[]; cardsFull?: boolean
+export async function planDrawings(asking: Asking, story: BoostStory, scenes: readonly ReelScene[], wanted: readonly number[], { made, taken, people, named = [], faults = [], untilEnough = false }: {
+  made: Drawings; taken: readonly string[]; people: boolean; named?: readonly (Named | null)[]; faults?: string[]; untilEnough?: boolean
 }): Promise<Drawings> {
   const { job: { scope, job }, signal } = asking
   const plans: Drawings = new Map()
-  const cards = new Set<number>()
+  const without = new Set<number>()
   let answered = false
   let issues = faults
   for (let attempt = 0; attempt < PLAN_TRIES; attempt++) {
-    const left = wanted.filter((scene) => !plans.has(scene) && !cards.has(scene))
+    const left = wanted.filter((scene) => !plans.has(scene) && !without.has(scene))
     if (!left.length) break
     const all = new Map([...made, ...plans])
     const messages = buildReelDrawMessages(story, scenes, left, [...taken, ...[...all.values()].map(({ subject }) => subject)], issues, people)
     const read = await insist(asking, 'rencana gambar AI', () => runLogged(scope.userId, 'content_slide', { purpose: 'reel_draw_plan', projectId: job.project_id },
-      async () => readDrawings(await writerCompletion(messages, signal, undefined, 'low'), left, all, `${story.title} ${story.summary} ${story.article}`, cardsFull, named),
-      { model: writerModel(), logOutput: (found) => ({ issues: found.issues, cards: found.cards.map((scene) => scene + 1), plans: [...found.plans].map(([scene, plan]) => ({ scene: scene + 1, ...plan })) }) }))
+      async () => readDrawings(await writerCompletion(messages, signal, undefined, 'low'), left, all, `${story.title} ${story.summary} ${story.article}`, untilEnough, named),
+      { model: writerModel(), logOutput: (found) => ({ issues: found.issues, without: found.without.map((scene) => scene + 1), plans: [...found.plans].map(([scene, plan]) => ({ scene: scene + 1, ...plan })) }) }))
     if (!read) break
     answered = true
     issues = read.issues
     for (const [scene, plan] of read.plans) plans.set(scene, plan)
-    for (const scene of read.cards) cards.add(scene)
+    for (const scene of read.without) without.add(scene)
   }
   if (!answered) {
     for (const scene of wanted) {
-      const { onScreen, voice, scene: idea } = scenes[scene]
-      const plan = { subject: onScreen || voice, kind: `scene ${scene}`, picture: idea || voice }
+      const { voice, scene: idea } = scenes[scene]
+      const plan = { subject: voice, kind: `scene ${scene}`, picture: idea || voice }
       if (!forgedIn(plan, named[scene]).length) plans.set(scene, { ...plan, ...framing(scene, {}, new Map([...made, ...plans])) })
     }
   }

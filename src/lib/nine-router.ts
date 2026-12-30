@@ -1,6 +1,7 @@
 import 'server-only'
-import { imageChannels, textModel } from './app-settings'
+import { defaultTextModel, imageChannels, textModel } from './app-settings'
 import { env } from './env'
+import { describeError } from './errors'
 import { GeminiVpsBusy, GeminiVpsError, geminiVpsConfigured, requestGeminiVps } from './gemini-vps'
 import { channelOrder, classifyGeminiVps, groupTurn, type ImageChannel, type RouterChannel } from './image-channel-options'
 import { channelSkip, recordChannelFailure, recordChannelSuccess } from './image-channel-status'
@@ -17,7 +18,7 @@ const MAX_TOKENS = 16_000
 export type ContentPart = { type: 'text'; text: string } | { type: 'image_url'; image_url: { url: string } }
 
 export interface ChatMessage {
-  role: 'system' | 'user'
+  role: 'system' | 'user' | 'assistant'
   content: string | ContentPart[]
 }
 
@@ -94,14 +95,55 @@ function completionMetadata(body: unknown): CompletionMetadata {
   }
 }
 
+/** Whether the provider behind 9Router turned the request down because its login there has lapsed. */
+export const isLoginLapsed = (error: unknown): boolean =>
+  error instanceof RouterApiError && /^\[[^\]]+\] \[401\]|^No active credentials for provider/.test(error.message)
+
+/** Another provider than Claude's, so a lapsed Claude login, which takes ROUTER_MODEL down with it, never stops the app. */
+const OTHER_PROVIDER_MODEL = 'cx/gpt-6.3-astra'
+
+/**
+ * Asks `model`, or the admin's text model without one. When 9Router can't serve the admin's choice (Claude's login
+ * lapsed more than once in December 2026), the server's own ROUTER_MODEL answers instead, and when that login has
+ * lapsed too, another provider's model. Not after status 0: then 9Router itself is away, or the answer has already been
+ * waited for or partly shown.
+ */
+async function withTextModel<T>(model: string | undefined, ask: (model: string) => Promise<T>): Promise<T> {
+  if (model) return ask(model)
+  const chosen = await textModel()
+  const instead = async (next: string, error: unknown) => {
+    console.error(`[ai] model teks gagal, pakai ${next}:`, describeError(error))
+    return ask(next)
+  }
+  try {
+    return await ask(chosen)
+  } catch (error) {
+    if (!(error instanceof RouterApiError) || error.status === 0) throw error
+    let last: unknown = error
+    if (chosen !== defaultTextModel()) {
+      try {
+        return await instead(defaultTextModel(), error)
+      } catch (second) {
+        last = second
+      }
+    }
+    if (!isLoginLapsed(last)) throw last
+    return instead(OTHER_PROVIDER_MODEL, last)
+  }
+}
+
 /**
  * One chat completion, returning the answer's text. `stream: false` must be explicit: without it 9Router answers with
  * SSE. `model` defaults to the admin's text model (textModel()).
  */
 export async function chatCompletion(messages: ChatMessage[], model?: string, signal?: AbortSignal, onMetadata?: (metadata: CompletionMetadata) => void, reasoningEffort?: 'low'): Promise<string> {
+  return withTextModel(model, (id) => complete(messages, id, signal, onMetadata, reasoningEffort))
+}
+
+async function complete(messages: ChatMessage[], model: string, signal?: AbortSignal, onMetadata?: (metadata: CompletionMetadata) => void, reasoningEffort?: 'low'): Promise<string> {
   const response = await post(
     '/chat/completions',
-    { model: model ?? (await textModel()), messages, stream: false, max_tokens: MAX_TOKENS, ...(reasoningEffort ? { reasoning_effort: reasoningEffort } : {}) },
+    { model, messages, stream: false, max_tokens: MAX_TOKENS, ...(reasoningEffort ? { reasoning_effort: reasoningEffort } : {}) },
     REQUEST_TIMEOUT_MS,
     undefined,
     signal,
@@ -547,10 +589,21 @@ export async function chatWithTools(
   reasoningEffort?: 'low',
   onText?: (text: string) => void,
 ): Promise<ChatAnswer> {
+  return withTextModel(model, (id) => converse(messages, tools, id, signal, reasoningEffort, onText))
+}
+
+async function converse(
+  messages: ConversationMessage[],
+  tools: ToolSchema[],
+  model: string,
+  signal?: AbortSignal,
+  reasoningEffort?: 'low',
+  onText?: (text: string) => void,
+): Promise<ChatAnswer> {
   const response = await post(
     '/chat/completions',
     {
-      model: model ?? (await textModel()),
+      model,
       messages,
       ...(tools.length > 0 ? { tools } : {}),
       stream: onText !== undefined,

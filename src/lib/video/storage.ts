@@ -34,6 +34,12 @@ export async function videoObjectBytes(path: string): Promise<number | null> {
   return data.size ?? 0
 }
 
+/** Stores a small picture that is already in memory. */
+export async function storeVideoPicture(path: string, bytes: Buffer): Promise<void> {
+  const { error } = await bucket().upload(path, bytes, { contentType: 'image/jpeg', cacheControl: '31536000' })
+  if (error) throw new Error(`Supabase Storage: ${error.message}`)
+}
+
 /** Stores a file from the disk, read as it is sent. */
 export async function storeVideoFile(path: string, file: string, contentType: string): Promise<void> {
   const { error } = await bucket().upload(path, await openAsBlob(file, { type: contentType }), { contentType, upsert: true, cacheControl: '31536000' })

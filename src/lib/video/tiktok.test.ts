@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { allowsId } from './access'
 import { parseHit } from './requests'
-import { openTikTok, type ReelHit, type TikTok } from './tiktok'
+import { openTikTok, searchTikTok, type ReelHit, type TikTok } from './tiktok'
 
 vi.mock('./access', () => ({ allowsId: vi.fn(async () => true) }))
 
@@ -117,5 +117,13 @@ describe('saving a film', () => {
     for (let turn = 0; turn < 3; turn++) await expect(tiktok.save(hit, join(dir, 'film'))).rejects.toMatchObject({ code: 'source_failed' })
     expect(asked.filter((path) => path.startsWith('/ambil'))).toHaveLength(4)
     expect(await left()).toEqual([])
+  })
+})
+
+describe('the numbers of a film', () => {
+  it('are kept only when they can be numbers of likes', async () => {
+    answer = json({ status: 'ok', videos: [{ ...good, likes: 13900, comments: 'banyak' }, { ...good, id: '7300000000000000002', likes: -1 }] })
+    const { hits } = await searchTikTok('viral hari ini', new AbortController().signal)
+    expect(hits.map(({ likes, comments }) => [likes, comments])).toEqual([[13900, null], [null, null]])
   })
 })

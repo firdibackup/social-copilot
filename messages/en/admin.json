@@ -14,6 +14,7 @@
     "response": "Response: \"{v0}\"",
     "imageCreatedSuccessfully": "Image created successfully.",
     "couldnTRunTheTestCheckRouter": "Couldn't run the test. Check ROUTER_API_BASE_URL and ROUTER_API_KEY.",
+    "providerLoginLapsed": "This model's provider login in 9Router has lapsed. Open 9Router, sign in to the provider account again, then retest.",
     "userNotFound": "User not found.",
     "addedSubscriptionDays": "Added {v0} days of {plan}.",
     "subscriptionEnded": "Subscription ended.",
@@ -266,8 +267,9 @@
   },
   "settings_form": {
     "aiModels": "AI Models",
-    "chooseFromTheListOrEnterA": "Choose from the list or enter a 9Router model ID. Leave blank to use the .env default. Test before saving: an incorrect model will break all AI features.",
+    "chooseFromTheListOrEnterA": "Choose from the list or enter a 9Router model ID. Leave blank to use the .env default. Click Test before saving. If this model fails to answer, the default model takes over.",
     "textModelCaptionsIdeasBrand": "Text model (captions, ideas, brand)",
+    "writerModelHint": "Ideas, carousel scripts and Reels scripts are always written by {model}. If that model fails, the text model above writes them.",
     "imageTestsTake3060SecondsAnd": "Image tests take 30–60 seconds and use your 9Router quota.",
     "manualAccessDefaults": "Manual access defaults",
     "usedWhenAnAdminGrantsAccessManually": "Used when an admin grants access manually. Configure Pro/Max plans in Plans & credits above.",
@@ -735,7 +737,7 @@
       "all": "All users"
     },
     "save": "Save video access",
-    "saveFailed": "Could not save video access. Has the migration 20270105000000_pustaka_aset.sql been run?",
+    "saveFailed": "Could not save video access. Has the migration 20270110000000_pustaka_aset.sql been run?",
     "saved": {
       "off": "The video editor is off. Running jobs finish, waiting ones stay in the queue.",
       "test": "The video editor is open to admins and test accounts.",

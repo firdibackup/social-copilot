@@ -60,7 +60,7 @@ describe('adding files', () => {
   })
 
   it('refuses a clip when the video is full, and keeps an overlay in its own shape', () => {
-    expect(insertClip({ ...emptyDoc(), clips: [newClip({ kind: 'color', color: '#111111' }, 90_000)] }, file(), 0)).toBeNull()
+    expect(insertClip({ ...emptyDoc(), clips: [newClip({ kind: 'color', color: '#111111' }, 180_000)] }, file(), 0)).toBeNull()
     const { doc } = insertOverlay(emptyDoc(), file({ width: 1000, height: 1000 }), 200)
     expect(doc.overlays[0].height).toBeCloseTo((0.5 * 1080) / 1920)
   })
@@ -78,10 +78,10 @@ describe('adding files', () => {
       expect(cutByLimit(film({ origin }), 6000)).toBe(false)
     }
     // No room for the end: as much as fits, and the editor says so.
-    const start = { ...emptyDoc(), clips: [newClip({ kind: 'color', color: '#111111' }, 50_000)] }
+    const start = { ...emptyDoc(), clips: [newClip({ kind: 'color', color: '#111111' }, 140_000)] }
     const { doc } = insertClip(start, film({}), 0)!
     expect([doc.clips[1].durationMs, cutByLimit(film({}), doc.clips[1].durationMs)]).toEqual([40_000, true])
-    expect(insertOverlay(start, film({}), 60_000).doc.overlays[0].durationMs).toBe(30_000)
+    expect(insertOverlay(start, film({}), 150_000).doc.overlays[0].durationMs).toBe(30_000)
   })
 
   it('keeps the video within its limit when a voice behind a long film moves along', () => {
@@ -93,13 +93,13 @@ describe('adding files', () => {
     const long = file({ kind: 'video', durationMs: 300_000, hasAudio: true })
     const { doc } = insertClip(spoken, long, 0)!
     // 3 seconds in front, the film, then the 20 seconds of voice that belong to the second clip.
-    expect([doc.clips[1].durationMs, docEndMs(doc)]).toEqual([67_000, 90_000])
-    expect([doc.audio[0].startMs, doc.captions.words[0].startMs]).toEqual([70_000, 70_000])
+    expect([doc.clips[1].durationMs, docEndMs(doc)]).toEqual([157_000, 180_000])
+    expect([doc.audio[0].startMs, doc.captions.words[0].startMs]).toEqual([160_000, 160_000])
     expect(parseVideoDoc(doc)).toEqual(doc)
     // A voice the pictures are put under stays where it is, so it takes no room from them.
     const spokenFirst = { ...emptyDoc(), audio: [newAudio('voice', id(2), 0, 80_000)] }
     const under = insertClip(spokenFirst, long, 0)!.doc
-    expect([under.clips[0].durationMs, under.audio[0]]).toEqual([90_000, spokenFirst.audio[0]])
+    expect([under.clips[0].durationMs, under.audio[0]]).toEqual([180_000, spokenFirst.audio[0]])
   })
 
   it('puts what is said after the sixth second of an own film in the subtitles, and keeps the length when it is replaced', () => {
@@ -169,6 +169,15 @@ describe('voice lines', () => {
     expect(next.clips.map((clip) => [clip.durationMs, clip.line])).toEqual([[3000, undefined], [3000, undefined]])
     expect(next.audio.map((item) => [item.assetId, item.startMs])).toEqual([[id(3), 3000], [id(9), 0]])
     expect(next.captions.words[0].startMs).toBe(0)
+  })
+
+  it('shows the new line in the subtitles where two voices speak at once', () => {
+    const say = (doc: VideoDoc, n: number, text: string, atMs: number, subtitles = true) =>
+      insertVoice(doc, { assetId: id(n), durationMs: 900, words: subtitles ? words(text) : [] }, { name: 'v', text, ratePct: 0, clipId: null }, atMs).doc
+    const first = say(say(emptyDoc(), 4, 'halo semua', 0), 5, 'apa kabar', 900)
+    const read = (doc: VideoDoc) => doc.captions.words.map((word) => word.text).join(' ')
+    expect(read(say(first, 6, 'ada promo', 0))).toBe('ada promo apa kabar')
+    expect(read(say(first, 6, 'ada promo', 0, false))).toBe('halo semua apa kabar')
   })
 
   it('adds a line at the playhead and rewrites a subtitle', () => {

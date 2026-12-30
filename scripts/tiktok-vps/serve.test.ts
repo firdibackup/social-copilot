@@ -82,7 +82,7 @@ describe('the TikTok searcher', () => {
   it('answers a topic once and then from memory', async () => {
     const { code, body } = await get('/cari?q=konser+bts')
     expect(code).toBe(200)
-    expect(JSON.parse(body)).toMatchObject({ status: 'ok', videos: expect.arrayContaining([{ id: '7300000000000000010', user: 'rina', caption: '/discover/konser-bts', thumb: 'https://p16.tiktokcdn.com/a' }]) })
+    expect(JSON.parse(body)).toMatchObject({ status: 'ok', videos: expect.arrayContaining([{ id: '7300000000000000010', user: 'rina', caption: '/discover/konser-bts', thumb: 'https://p16.tiktokcdn.com/a', likes: null, comments: null }]) })
     await get('/cari?q=Konser%20BTS')
     expect(fake.page).toHaveBeenCalledTimes(1)
   })

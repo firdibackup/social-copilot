@@ -1,17 +1,19 @@
 'use client'
 
-import { Captions, Copy, Film as FilmIcon, Keyboard, Layers, Magnet, Mic, Music, Pause, Play, Plus, Scissors, SkipBack, StepBack, StepForward, Trash2, Type, ZoomIn, ZoomOut } from 'lucide-react'
+import { ArrowLeftToLine, ArrowRightToLine, Bookmark, Captions, Copy, Film as FilmIcon, FlipHorizontal2, FlipVertical2, Keyboard, Layers, Magnet, Mic, Music, Plus, Redo2, Scissors, Trash2, Type, Undo2, ZoomIn, ZoomOut } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useEffect, useLayoutEffect, useRef, useState, type DragEvent, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type Ref } from 'react'
+import { canGroup, hasGroup } from '@/lib/video/engine/groups'
 import { VIDEO_MAX_MS, type AudioItem } from '@/lib/video/doc'
-import { clampZoom, fitZoom, FRAME_MS, frameAtOrAfter, itemSpan, joints, nearestJoint, rulerStep, stackRows, ZOOM, zoomAt, type Joint } from '@/lib/video/engine/arrange'
+import { clampZoom, fitZoom, frameAtOrAfter, itemSpan, joints, nearestJoint, rulerStep, stackRows, ZOOM, zoomAt, type Joint } from '@/lib/video/engine/arrange'
 import { CAPTIONS_ID } from '@/lib/video/engine/boxes'
-import { captionPages } from '@/lib/video/engine/captions'
+import { pagesOf } from '@/lib/video/engine/captions'
 import { MIN_ITEM_MS } from '@/lib/video/engine/edit'
 import { clipSpans, docDurationMs } from '@/lib/video/timeline'
 import { clock, cx, FOCUS, IconButton, type IconType } from './controls'
 import { DRAGGED_FILE } from './drop-zone'
 import { useEditor } from './editor-context'
+import { RecordDialog } from './record-dialog'
 import { useModKey, useShortcuts } from './shortcuts'
 import { useCommands } from './timeline-commands'
 import { Film, Item, Points, useGestures, Wave, type DragState, type Gestures, type MenuAt } from './timeline-items'
@@ -21,11 +23,11 @@ import { usePlayhead, type Playhead } from './use-player'
 const GAP = 3
 const HEIGHT = { overlays: 28, texts: 26, captions: 26, clips: 56, voice: 42, music: 38 }
 const TONE = {
-  text: 'border border-[#eccb73] bg-[#fff0c7] text-[#6b4700]',
-  overlay: 'border border-[#f2aac6] bg-[#ffe1ec] text-[#8a2452]',
-  caption: 'border border-[#c9c0ff] bg-accent-soft text-[#4336b8]',
-  voice: 'border border-[#7fd9ae] bg-[#d9f7e8] text-[#0f5c39]',
-  music: 'border border-[#9acbf5] bg-[#d6ebff] text-[#124a7a]',
+  text: 'border border-(--tone-text-line) bg-(--tone-text) text-(--tone-text-ink)',
+  overlay: 'border border-(--tone-overlay-line) bg-(--tone-overlay) text-(--tone-overlay-ink)',
+  caption: 'border border-(--tone-caption-line) bg-(--tone-caption) text-(--tone-caption-ink)',
+  voice: 'border border-(--tone-voice-line) bg-(--tone-voice) text-(--tone-voice-ink)',
+  music: 'border border-(--tone-music-line) bg-(--tone-music) text-(--tone-music-ink)',
 }
 
 /** Items that overlap in time go on rows below each other. */
@@ -38,7 +40,7 @@ function stacked<T extends { startMs: number; durationMs: number }>(items: reado
 }
 
 export function TimelineView() {
-  const { doc, files, playhead, seek, pause, total, selection, select, openPanel, panel, undo, finishAt, locked, library, media } = useEditor()
+  const { doc, files, playhead, seek, pause, total, selection, select, openPanel, panel, undo, redo, canUndo, canRedo, finishAt, locked, library, media } = useEditor()
   const t = useTranslations('video.kanvas')
   const tl = useTranslations('video.timeline')
   const commands = useCommands()
@@ -48,8 +50,9 @@ export function TimelineView() {
   const [drag, setDrag] = useState<DragState | null>(null)
   const [menu, setMenu] = useState<MenuAt | null>(null)
   const [help, setHelp] = useState(false)
+  const [recording, setRecording] = useState(false)
   // Not left open behind the next page: see VideoEditor.
-  useLayoutEffect(() => () => setHelp(false), [])
+  useLayoutEffect(() => () => { setHelp(false); setRecording(false) }, [])
   const mod = useModKey()
   const scroller = useRef<HTMLDivElement>(null)
   const origin = useRef<HTMLDivElement>(null)
@@ -57,7 +60,7 @@ export function TimelineView() {
   const scrollTo = useRef<number | null>(null)
   const emptyPress = useRef(false)
 
-  const label = room && room < 560 ? 40 : 96
+  const label = room && room < 560 ? 40 : 122
   const pps = zoom ?? 60
   const px = pps / 1000
   const length = docDurationMs(doc)
@@ -72,7 +75,7 @@ export function TimelineView() {
     const watch = new ResizeObserver(() => {
       const wide = view.clientWidth
       setRoom(wide)
-      if (wide > 100 && firstFit.current.hasClips) setZoom((now) => now ?? fitZoom(firstFit.current.length, wide - (wide < 560 ? 40 : 96)))
+      if (wide > 100 && firstFit.current.hasClips) setZoom((now) => now ?? fitZoom(firstFit.current.length, wide - (wide < 560 ? 40 : 122)))
     })
     watch.observe(view)
     return () => watch.disconnect()
@@ -121,11 +124,11 @@ export function TimelineView() {
   }, [])
 
   useShortcuts({
-    s: commands.split, q: () => commands.trim('before'), w: () => commands.trim('after'), 'mod+d': commands.duplicate,
+    s: commands.split, 'mod+b': commands.split, 'mod+shift+b': commands.splitAll, m: commands.marker, 'shift+Delete': commands.remove, q: () => commands.trim('before'), w: () => commands.trim('after'), 'mod+d': commands.duplicate,
     Delete: commands.remove, Backspace: commands.remove, 'alt+ArrowLeft': () => commands.nudge(-1), 'alt+ArrowRight': () => commands.nudge(1),
-    'mod+a': commands.selectAll, Escape: () => select(null), t: commands.newText, n: () => setSnap((on) => !on),
+    'mod+a': commands.selectAll, 'mod+g': commands.group, 'mod+shift+g': commands.ungroup, Escape: () => select(null), t: commands.newText, n: () => setSnap((on) => !on),
     'mod+=': () => zoomTo(pps * 1.4), 'mod+-': () => zoomTo(pps / 1.4), 'shift+1': fit, '?': () => setHelp(true),
-  }, finishAt === null && !menu && !help)
+  }, finishAt === null && !menu && !help && !recording)
 
   const gestures = useGestures({ px, snapOn, label, setDrag, openMenu: setMenu, origin, scroller })
   /** A file of the Media panel lands where it is dropped: above the clips it lies on top of the video, sound becomes music. */
@@ -162,7 +165,7 @@ export function TimelineView() {
   const texts = stacked(doc.texts, HEIGHT.texts)
   const voices = stacked(doc.audio.filter((item) => item.role === 'voice'), HEIGHT.voice)
   const music = stacked(doc.audio.filter((item) => item.role !== 'voice'), HEIGHT.music)
-  const pages = doc.captions.on ? captionPages(doc.captions.words, doc.captions.wordsPerView) : []
+  const pages = doc.captions.on ? pagesOf(doc.captions) : []
   const place = (startMs: number, durationMs: number) => ({ left: startMs * px, width: Math.max(6, durationMs * px - 1) })
 
   const sound = (tone: 'voice' | 'music', { item, top }: { item: AudioItem; top: number }) => {
@@ -180,17 +183,27 @@ export function TimelineView() {
   const cuts = (atMs: number) => !!chosen && atMs - chosen.startMs >= MIN_ITEM_MS && chosen.endMs - atMs >= MIN_ITEM_MS
 
   return (
-    <section aria-label={tl('label')} className="@container flex min-h-0 flex-col border-t border-hairline bg-white select-none">
-      <div className="flex h-11 shrink-0 items-center justify-between gap-2 overflow-x-auto border-b border-hairline px-2">
+    <section aria-label={tl('label')} className="@container flex min-h-0 flex-col bg-white select-none lg:overflow-hidden lg:rounded-lg">
+      <div role="toolbar" aria-label={t('toolbar')} className="flex h-11 shrink-0 items-center justify-between gap-2 overflow-x-auto border-b border-hairline px-2">
         <div className="flex items-center gap-0.5">
-          <Tool icon={Scissors} label={t('cut')} keys="S" disabled={locked || !doc.clips.length} onClick={commands.split} />
-          <Tool icon={Copy} label={t('duplicate')} keys={`${mod}+D`} disabled={locked || !selection.some((id) => id !== CAPTIONS_ID)} onClick={commands.duplicate} />
-          <Tool icon={Trash2} label={t('delete')} keys="Delete" disabled={locked || !selection.length} onClick={commands.remove} />
+          <IconButton icon={Undo2} label={t('undo')} keys={`${mod}+Z`} disabled={!canUndo || locked} onClick={undo} />
+          <IconButton icon={Redo2} label={t('redo')} keys={`${mod}+Y`} disabled={!canRedo || locked} onClick={redo} />
+          <Divider />
+          <IconButton icon={Scissors} label={t('split')} keys="S" disabled={locked || !doc.clips.length} onClick={commands.split} />
+          <IconButton icon={ArrowLeftToLine} label={t('trimBefore')} keys="Q" disabled={locked || !doc.clips.length} onClick={() => commands.trim('before')} />
+          <IconButton icon={ArrowRightToLine} label={t('trimAfter')} keys="W" disabled={locked || !doc.clips.length} onClick={() => commands.trim('after')} />
+          <IconButton icon={Trash2} label={t('delete')} keys="Delete" disabled={locked || !selection.length} onClick={commands.remove} />
+          <Divider />
+          <IconButton icon={Bookmark} label={t('marker')} keys="M" disabled={locked || !doc.clips.length} onClick={commands.marker} />
+          <IconButton icon={Copy} label={t('duplicate')} keys={`${mod}+D`} disabled={locked || !selection.some((id) => id !== CAPTIONS_ID)} onClick={commands.duplicate} />
+          <IconButton icon={FlipVertical2} label={t('mirror')} disabled={locked || !doc.clips.length} onClick={() => commands.flip('flipX')} />
+          <IconButton icon={FlipHorizontal2} label={t('upsideDown')} disabled={locked || !doc.clips.length} onClick={() => commands.flip('flipY')} />
           {selection.length > 1 && <span role="status" className="ml-1 rounded-full bg-accent-soft px-2 py-0.5 text-xs font-semibold whitespace-nowrap text-accent-deep">{t('selected', { count: selection.length })}</span>}
         </div>
-        <Transport />
         <div className="flex items-center gap-0.5">
+          <IconButton icon={Mic} label={t('record')} disabled={locked || !doc.clips.length} onClick={() => setRecording(true)} />
           <IconButton icon={Magnet} label={t('snap')} keys="N" active={snapOn} onClick={() => setSnap(!snapOn)} />
+          <Divider />
           <IconButton icon={ZoomOut} label={tl('zoomOut')} keys={`${mod} -`} disabled={pps <= ZOOM.min} onClick={() => zoomTo(pps / 1.4)} />
           <input type="range" aria-label={t('zoom')} min={Math.log(ZOOM.min)} max={Math.log(ZOOM.max)} step={0.01} value={Math.log(pps)} onChange={(event) => zoomTo(Math.exp(Number(event.target.value)))} className={cx('w-20 accent-accent @max-[52rem]:hidden', FOCUS)} />
           <IconButton icon={ZoomIn} label={tl('zoomIn')} keys={`${mod} +`} disabled={pps >= ZOOM.max} onClick={() => zoomTo(pps * 1.4)} />
@@ -208,7 +221,7 @@ export function TimelineView() {
             select(null)
             seek(timeAt(event.clientX))
           }}>
-          <Ruler pps={pps} width={width} label={label} total={total} playhead={playhead} name={tl('ruler')} seek={seek} scrub={scrub} />
+          <Ruler markers={doc.markers ?? []} pps={pps} width={width} label={label} total={total} playhead={playhead} name={tl('ruler')} seek={seek} scrub={scrub} />
           <div ref={origin} aria-hidden="true" className="absolute top-0" style={{ left: label }} />
 
           <div className="space-y-1.5 pt-2">
@@ -258,6 +271,7 @@ export function TimelineView() {
             </Row>
           </div>
 
+          {doc.markers?.map((ms) => <span key={ms} aria-hidden="true" className="pointer-events-none absolute inset-y-0 z-[17] w-px bg-amber-500/50" style={{ left: label + ms * px }} />)}
           <Needle playhead={playhead} px={px} label={label} />
           {drag?.tip
             ? <Marker x={label + drag.tip.ms * px} text={drag.tip.text} />
@@ -272,44 +286,24 @@ export function TimelineView() {
             { label: t('trimBefore'), keys: 'Q', disabled: locked || !cuts(playhead.get()), run: () => commands.trim('before') },
             { label: t('trimAfter'), keys: 'W', disabled: locked || !cuts(playhead.get()), run: () => commands.trim('after') },
             { label: t('duplicate'), keys: `${mod} D`, disabled: locked, run: commands.duplicate },
+            ...(canGroup(doc, selection) ? [{ label: t('group'), keys: `${mod} G`, disabled: locked, run: commands.group }] : []),
+            ...(hasGroup(doc, [menu.id]) ? [{ label: t('ungroup'), keys: `${mod} Shift G`, disabled: locked, run: commands.ungroup }] : []),
+            ...(doc.clips.some((clip) => clip.id === menu.id) ? [
+              { label: t('mirror'), keys: '', disabled: locked, run: () => commands.flip('flipX') },
+              { label: t('upsideDown'), keys: '', disabled: locked, run: () => commands.flip('flipY') },
+            ] : []),
           ]),
           { label: t('delete'), keys: 'Delete', disabled: locked, run: commands.remove },
           { label: t('undo'), keys: `${mod} Z`, disabled: locked, run: undo },
         ]} />
       )}
       {help && <ShortcutsDialog close={() => setHelp(false)} />}
+      {recording && <RecordDialog close={() => setRecording(false)} />}
     </section>
   )
 }
 
-function Tool({ icon: Icon, label, keys, disabled, onClick }: { icon: IconType; label: string; keys: string; disabled?: boolean; onClick: () => void }) {
-  return (
-    <button type="button" aria-label={label} title={`${label} (${keys})`} disabled={disabled} onClick={onClick}
-      className={cx('inline-flex h-9 min-w-9 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2 text-[13px] font-medium text-ink hover:bg-zinc-100 disabled:opacity-35', FOCUS)}>
-      <Icon size={16} aria-hidden="true" /><span className="@max-[60rem]:hidden">{label}</span>
-    </button>
-  )
-}
-
-function Transport() {
-  const { playhead, playing, total, seek, toggle } = useEditor()
-  const t = useTranslations('video.kanvas')
-  const preview = useTranslations('video.preview')
-  const ms = usePlayhead(playhead)
-  const step = (by: number) => seek(Math.max(0, Math.min(total - FRAME_MS, playhead.get() + by)))
-  return (
-    <div className="flex shrink-0 items-center gap-0.5">
-      <IconButton icon={SkipBack} label={t('toStart')} keys="Home" disabled={!total} onClick={() => seek(0)} className="@max-[44rem]:hidden" />
-      <IconButton icon={StepBack} label={t('back')} keys="←" disabled={!total} onClick={() => step(-FRAME_MS)} className="@max-[44rem]:hidden" />
-      <button type="button" aria-label={preview(playing ? 'pause' : 'play')} title={preview(playing ? 'pause' : 'play')} disabled={!total} onClick={toggle}
-        className={cx('mx-0.5 flex size-9 items-center justify-center rounded-full bg-ink text-white hover:bg-zinc-800 disabled:bg-zinc-300', FOCUS)}>
-        {playing ? <Pause size={16} fill="currentColor" aria-hidden="true" /> : <Play size={16} fill="currentColor" className="ml-0.5" aria-hidden="true" />}
-      </button>
-      <IconButton icon={StepForward} label={t('forward')} keys="→" disabled={!total} onClick={() => step(FRAME_MS)} className="@max-[44rem]:hidden" />
-      <p className="ml-1 text-xs whitespace-nowrap text-ink-muted tabular-nums"><span className="font-semibold text-ink">{clock(ms, true)}</span> / {clock(total, true)}</p>
-    </div>
-  )
-}
+const Divider = () => <span aria-hidden="true" className="mx-1 h-5 w-px shrink-0 bg-hairline" />
 
 function Row({ ref, icon: Icon, name, label, height, children }: { ref?: Ref<HTMLDivElement>; icon: IconType; name: string; label: number; height: number; children: ReactNode }) {
   return (
@@ -353,9 +347,9 @@ function Clips({ px, gestures, drag, panelOpen }: { px: number; gestures: Gestur
         const name = t('clipName', { number: index + 1 })
         return (
           <Item key={clip.id} id={clip.id} name={name} startMs={startMs} lengthMs={clip.durationMs} left={left + 1} width={width} top={0} height={HEIGHT.clips}
-            look="bg-zinc-700" faded={carried?.id === clip.id} gestures={gestures}>
+            look="bg-(--tone-clip)" faded={carried?.id === clip.id} gestures={gestures}>
             <Film clip={clip} file={file} width={width} height={HEIGHT.clips} msPerPx={1 / px} />
-            <span className="absolute top-1 left-3 max-w-[calc(100%-24px)] truncate rounded bg-ink/75 px-1.5 py-0.5 leading-[14px] text-white">{name}</span>
+            <span className="absolute inset-x-0 top-0 truncate bg-(--tone-clip) px-3 leading-4 text-white">{name}</span>
           </Item>
         )
       })}
@@ -393,8 +387,8 @@ function JointDot({ joint, left, panelOpen }: { joint: Joint; left: number; pane
   )
 }
 
-function Ruler({ pps, width, label, total, playhead, name, seek, scrub }: {
-  pps: number; width: number; label: number; total: number; playhead: Playhead; name: string; seek: (ms: number) => void; scrub: (event: ReactPointerEvent) => void
+function Ruler({ markers, pps, width, label, total, playhead, name, seek, scrub }: {
+  markers: readonly number[]; pps: number; width: number; label: number; total: number; playhead: Playhead; name: string; seek: (ms: number) => void; scrub: (event: ReactPointerEvent) => void
 }) {
   const ms = usePlayhead(playhead)
   const step = rulerStep(pps)
@@ -413,8 +407,9 @@ function Ruler({ pps, width, label, total, playhead, name, seek, scrub }: {
         {Array.from({ length: Math.floor(width / (step * pps)) + 1 }, (_, i) => i * step).filter((second) => second * 1000 <= VIDEO_MAX_MS).map((second) => (
           <span key={second} className="absolute inset-y-0 border-l border-zinc-300 pl-1 leading-6" style={{ left: second * pps }}>{clock(second * 1000, step < 1)}</span>
         ))}
+        {markers.map((at) => <Bookmark key={at} size={12} aria-hidden="true" className="absolute top-2 -translate-x-1/2 fill-amber-500 text-amber-500" style={{ left: (at * pps) / 1000 }} />)}
         <span aria-hidden="true" className="absolute top-0 block h-6 w-4 -translate-x-1/2 cursor-ew-resize" style={{ left: (ms * pps) / 1000 }}>
-          <svg width="16" height="24" viewBox="0 0 16 24"><path d="M2 5a3 3 0 0 1 3-3h6a3 3 0 0 1 3 3v9l-6 7-6-7Z" fill="#171827" /></svg>
+          <svg width="16" height="24" viewBox="0 0 16 24"><path d="M2 5a3 3 0 0 1 3-3h6a3 3 0 0 1 3 3v9l-6 7-6-7Z" fill="var(--color-ink)" /></svg>
         </span>
       </div>
     </div>

@@ -18,11 +18,16 @@ import type { MediaHit } from './options'
 /** A picture a reel may use. TikTok stands only here: `MediaHit` is what a browser may ask for. */
 export type ReelHit = Omit<MediaHit, 'provider'> & { provider: MediaHit['provider'] | 'tiktok' }
 
+/** What a topic page shows of a film: enough to see how fast it is liked. TikTok gives no number of views there. */
+export type TikTokHit = ReelHit & { likes: number | null; comments: number | null }
+
 export interface TikTok {
   /** The films of one topic, or none: a searcher that is busy, down or refused never stops a reel. */
   search(topic: string, until: number): Promise<ReelHit[]>
   /** Saves one of them; an error that isn't worth another try when TikTok refuses. */
   save(hit: ReelHit, path: string): Promise<void>
+  /** A picture of it that is here already, so its thumbnail's address, which ends by itself, isn't needed. */
+  cover?(hit: ReelHit): Buffer | null
 }
 
 const ANSWER_BYTES = 512 * 1024
@@ -33,16 +38,18 @@ const VIDEOS = 20
 /** So many films in a row that TikTok won't hand out, and this reel stops asking. */
 const REFUSALS = 2
 
+const countOf = (value: unknown) => (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value <= 2_147_483_647 ? value : null)
+
 /** What the searcher says is checked again: it reads a stranger's page, and its words end up in addresses and on screen. */
-function hitsOf(answer: unknown): ReelHit[] {
+function hitsOf(answer: unknown): TikTokHit[] {
   const { videos } = (answer ?? {}) as { videos?: unknown }
-  return (Array.isArray(videos) ? videos.slice(0, VIDEOS) : []).flatMap((one: Record<string, unknown> | null): ReelHit[] => {
-    const { id, user, caption, thumb } = one ?? {}
+  return (Array.isArray(videos) ? videos.slice(0, VIDEOS) : []).flatMap((one: Record<string, unknown> | null): TikTokHit[] => {
+    const { id, user, caption, thumb, likes, comments } = one ?? {}
     if (typeof id !== 'string' || !/^\d{15,20}$/.test(id) || typeof user !== 'string' || !/^[\w.-]{1,40}$/.test(user)) return []
     if (typeof thumb !== 'string' || !/^https:\/\/[a-z0-9-]+\.tiktokcdn(?:-us|-eu)?\.com\/[^\s"'<>\\]{1,2000}$/.test(thumb)) return []
     const title = (typeof caption === 'string' ? caption : '').replace(/[\p{Cc}\p{Cf}\s]+/gu, ' ').trim().slice(0, 300)
     const pageUrl = `https://www.tiktok.com/@${user}/video/${id}`
-    return [{ key: `tiktok:${id}`, provider: 'tiktok', kind: 'video', title: title || `Video @${user}`, thumbUrl: thumb, fileUrl: pageUrl, pageUrl, author: `@${user}`, license: 'TikTok', width: 0, height: 0, durationMs: 0 }]
+    return [{ key: `tiktok:${id}`, provider: 'tiktok', kind: 'video', title: title || `Video @${user}`, thumbUrl: thumb, fileUrl: pageUrl, pageUrl, author: `@${user}`, license: 'TikTok', width: 0, height: 0, durationMs: 0, likes: countOf(likes), comments: countOf(comments) }]
   })
 }
 
@@ -63,17 +70,33 @@ async function jsonOf(answer: IncomingMessage): Promise<unknown> {
   return JSON.parse(Buffer.concat(chunks).toString())
 }
 
+const socketPath = () => process.env.TIKTOK_SEARCH_SOCKET?.trim()
+
+/** One topic's page. `refused`: TikTok turned the searcher away, so whoever asks stops asking. */
+export async function searchTikTok(topic: string, signal: AbortSignal): Promise<{ refused: boolean; hits: TikTokHit[] }> {
+  const socket = socketPath()
+  if (!socket) return { refused: false, hits: [] }
+  const answer = await ask(socket, `/cari?q=${encodeURIComponent(topic.slice(0, 100))}`, AbortSignal.any([signal, AbortSignal.timeout(SEARCH_MS)]))
+  const found = await jsonOf(answer) as { status?: unknown }
+  if (found?.status === 'ditolak') return { refused: true, hits: [] }
+  if (answer.statusCode !== 200) throw new Error(`HTTP ${answer.statusCode}`)
+  return { refused: false, hits: hitsOf(found) }
+}
+
 /** The searcher for this user's reel, or null when it isn't set up or the user may not have it. */
 export async function openTikTok(userId: string, signal: AbortSignal): Promise<TikTok | null> {
-  const socket = process.env.TIKTOK_SEARCH_SOCKET?.trim()
-  if (!socket) return null
+  if (!socketPath()) return null
   // Never wider than admins and test accounts, whatever the switches for Reels say.
   const allowed = await allowsId('test', userId).catch((error: unknown) => {
     console.error('[video] izin video TikTok tidak bisa diperiksa, dilewati:', describeError(error))
     return false
   })
-  if (!allowed) return null
+  return allowed ? tikTokSession(signal) : null
+}
 
+/** One round of asking the searcher, for whoever may already have it: it stops by itself once TikTok refuses. */
+export function tikTokSession(signal: AbortSignal): TikTok {
+  const socket = socketPath()
   let refused = false
   let refusals = 0
   const answers = new Map<string, ReelHit[]>()
@@ -83,14 +106,12 @@ export async function openTikTok(userId: string, signal: AbortSignal): Promise<T
       const leftMs = until - Date.now()
       if (known || refused || leftMs <= 0) return known ?? []
       try {
-        const answer = await ask(socket, `/cari?q=${encodeURIComponent(topic.slice(0, 100))}`, AbortSignal.any([signal, AbortSignal.timeout(Math.min(SEARCH_MS, leftMs))]))
-        const found = await jsonOf(answer) as { status?: unknown }
-        if (found?.status === 'ditolak') refused = true
-        if (answer.statusCode !== 200 || refused) {
-          console.warn(`[video] pencari TikTok: HTTP ${answer.statusCode}${refused ? ', ditolak TikTok: memakai foto dan video lain' : ''}`)
+        const { refused: turnedAway, hits } = await searchTikTok(topic, AbortSignal.any([signal, AbortSignal.timeout(Math.max(1, leftMs))]))
+        if (turnedAway) {
+          refused = true
+          console.warn('[video] pencari TikTok ditolak TikTok: memakai foto dan video lain')
           return []
         }
-        const hits = hitsOf(found)
         answers.set(topic.toLowerCase(), hits)
         return hits
       } catch (error) {
@@ -100,7 +121,7 @@ export async function openTikTok(userId: string, signal: AbortSignal): Promise<T
       }
     },
     async save(hit, path) {
-      if (refused || refusals >= REFUSALS) throw new VideoError('source_failed', 'HTTP 403')
+      if (!socket || refused || refusals >= REFUSALS) throw new VideoError('source_failed', 'HTTP 403')
       const [, user, id] = hit.pageUrl.match(/@([\w.-]{1,40})\/video\/(\d{15,20})$/) ?? []
       const limit = AbortSignal.any([signal, AbortSignal.timeout(FILM_MS)])
       try {

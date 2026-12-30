@@ -18,8 +18,11 @@ import {
   type TrendCategory, type TrendIdea, type TrendSort,
 } from '@/lib/trend-options'
 import { startMomentCarouselAction, startTrendCarouselAction, startTrendReelAction, type StartResult } from './actions'
+import { Chip, Failure, relative } from './boost-parts'
 import { momentText } from './moment-text'
 import { ReelDialog } from './reel-dialog'
+import { startTikTokReelAction } from './tiktok-actions'
+import { TikTokView, type TikTokTab } from './tiktok-view'
 
 interface IdeasViewProps {
   ideas: TrendIdea[]
@@ -41,13 +44,15 @@ interface IdeasViewProps {
   reelsSpent?: boolean
   /** The account's ideas (Disimpan), newest first. */
   saved?: SavedIdea[]
+  /** Viral di TikTok, only for who may use it. */
+  tiktok?: TikTokTab | null
   /** The tab shown first. */
   initialTab?: Tab
 }
 
 export interface SavedIdea { id: string; title: string; scripted: boolean; boosted: boolean }
 
-const TABS = ['trends', 'moments', 'saved'] as const
+const TABS = ['trends', 'tiktok', 'moments', 'saved'] as const
 type Tab = (typeof TABS)[number]
 
 const CATEGORY_ICON: Record<TrendCategory, IconType> = {
@@ -62,16 +67,7 @@ const CATEGORY_ICON: Record<TrendCategory, IconType> = {
   umum: PiNewspaperDuotone,
 }
 
-function relative(iso: string, now: number, locale: string): string {
-  const minutes = Math.round((new Date(iso).getTime() - now) / 60_000)
-  const format = new Intl.RelativeTimeFormat(locale === 'en' ? 'en' : 'id', { numeric: 'auto', style: 'short' })
-  if (Math.abs(minutes) < 60) return format.format(Math.min(0, minutes), 'minute')
-  const hours = Math.round(minutes / 60)
-  if (Math.abs(hours) < 24) return format.format(hours, 'hour')
-  return format.format(Math.round(hours / 24), 'day')
-}
-
-export function IdeasView({ ideas, lockedCount, lastRunAt, moments, now, locale, reelLanguage = locale, failed, reels = false, reelsMade = {}, reelsSpent = false, saved = [], initialTab = 'trends' }: IdeasViewProps) {
+export function IdeasView({ ideas, lockedCount, lastRunAt, moments, now, locale, reelLanguage = locale, failed, reels = false, reelsMade = {}, reelsSpent = false, saved = [], tiktok = null, initialTab = 'trends' }: IdeasViewProps) {
   const t = useTranslations('ideas')
   const router = useRouter()
   const [tab, setTab] = useState<Tab>(initialTab)
@@ -81,7 +77,7 @@ export function IdeasView({ ideas, lockedCount, lastRunAt, moments, now, locale,
   const [opening, setOpening] = useState<string | null>(null)
   /** Told where it was pressed: at the top of the page it is out of sight for every card but the first. */
   const [failure, setFailure] = useState<{ key: string; text: string } | null>(null)
-  const [asking, setAsking] = useState<TrendIdea | null>(null)
+  const [asking, setAsking] = useState<{ id: string; title: string; tiktok?: { pillarId: string | null } } | null>(null)
   const [, startTransition] = useTransition()
 
   // Next keeps this page alive while Buat is open, its state included. Leaving it ends the "Menyiapkan…" of the story
@@ -120,6 +116,7 @@ export function IdeasView({ ideas, lockedCount, lastRunAt, moments, now, locale,
     })
   }
 
+  const updated = tab === 'tiktok' && tiktok ? tiktok.lastRunAt : lastRunAt
   return (
     <div className="mx-auto max-w-6xl space-y-6">
       <header className="flex flex-wrap items-start justify-between gap-3">
@@ -138,17 +135,17 @@ export function IdeasView({ ideas, lockedCount, lastRunAt, moments, now, locale,
           )}
           <p className="inline-flex items-center gap-1.5 text-xs text-ink-muted">
             <PiArrowsClockwise size={14} aria-hidden="true" />
-            {lastRunAt ? t('page.updated', { time: relative(lastRunAt, now, locale) }) : t('page.updatedNever')}
+            {updated ? t('page.updated', { time: relative(updated, now, locale) }) : t('page.updatedNever')}
           </p>
         </div>
       </header>
 
       <div className="border-b border-hairline">
-        <div data-tour="boost-tab" role="tablist" aria-label={t('page.title')} className="flex w-fit gap-1">
-          {TABS.map((item) => (
+        <div data-tour="boost-tab" role="tablist" aria-label={t('page.title')} className="-mb-px flex max-w-full gap-1 overflow-x-auto">
+          {TABS.filter((item) => item !== 'tiktok' || tiktok).map((item) => (
             <button key={item} type="button" role="tab" id={`boost-tab-${item}`} data-tour={`boost-tab-${item}`} aria-selected={tab === item} aria-controls="boost-panel"
               onClick={() => setTab(item)}
-              className={`-mb-px min-h-11 border-b-2 px-3 text-sm font-semibold transition-colors ${
+              className={`min-h-11 shrink-0 border-b-2 px-3 text-sm font-semibold transition-colors ${
                 tab === item ? 'border-accent text-ink' : 'border-transparent text-ink-muted hover:text-ink'}`}>
               {t(`tabs.${item}`)}
               {item === 'saved' && saved.length > 0 && <span className="ml-1.5 text-xs font-medium text-ink-muted tabular-nums">{saved.length}</span>}
@@ -163,6 +160,18 @@ export function IdeasView({ ideas, lockedCount, lastRunAt, moments, now, locale,
         : <p className="rounded-xl border border-dashed border-hairline bg-white px-4 py-8 text-center text-sm text-ink-muted">{t('empty.moments')}</p>)}
 
       {tab === 'saved' && <Saved saved={saved} />}
+
+      {reels && reelsSpent && (tab === 'tiktok' ? tiktok?.trends.length : tab === 'trends' && shown.length) ? (
+        <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <p><span className="font-semibold">{t('reel.spent')}</span> {t('reel.spentText')}</p>
+          <Link href="/langganan" className="font-semibold underline underline-offset-2">{t('reel.options')}</Link>
+        </div>
+      ) : null}
+
+      {tab === 'tiktok' && tiktok && (
+        <TikTokView tab={tiktok} now={now} locale={locale} opening={opening} failure={failure} reelsMade={reelsMade} reelsSpent={reelsSpent} onOpen={open}
+          onReel={(trend) => { setFailure(null); setAsking({ id: trend.id, title: trend.title, tiktok: { pillarId: trend.pillarId } }) }} />
+      )}
 
       {tab === 'trends' && <>
       {failed && <p role="alert" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">{t('page.loadFailed')}</p>}
@@ -196,13 +205,6 @@ export function IdeasView({ ideas, lockedCount, lastRunAt, moments, now, locale,
               </select>
             </label>
           </div>
-        </div>
-      )}
-
-      {reels && reelsSpent && shown.length > 0 && (
-        <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-          <p><span className="font-semibold">{t('reel.spent')}</span> {t('reel.spentText')}</p>
-          <Link href="/langganan" className="font-semibold underline underline-offset-2">{t('reel.options')}</Link>
         </div>
       )}
 
@@ -240,10 +242,13 @@ export function IdeasView({ ideas, lockedCount, lastRunAt, moments, now, locale,
       </>}
       </div>
 
-      <p className="text-xs text-ink-muted">{t('note')}</p>
+      <p className="text-xs text-ink-muted">{t(tab === 'tiktok' ? 'tiktok.note' : 'note')}</p>
       {asking && (
         <ReelDialog key={asking.id} idea={asking} language={reelLanguage} busy={opening === `reel-${asking.id}`} failure={failure?.key === `reel-${asking.id}` ? failure.text : null} onClose={() => setAsking(null)}
-          onMake={(voice, music) => open(`reel-${asking.id}`, () => startTrendReelAction(asking.id, voice, music))} />
+          tiktok={asking.tiktok && { pillars: tiktok?.pillars ?? [], pillarId: asking.tiktok.pillarId }}
+          onMake={(voice, music, textStyle, pillarId, length) => open(`reel-${asking.id}`, () => (asking.tiktok
+            ? startTikTokReelAction(asking.id, { voice, music, textStyle, length, pillarId, rights: true })
+            : startTrendReelAction(asking.id, voice, music, textStyle, length)))} />
       )}
     </div>
   )
@@ -272,18 +277,6 @@ function Saved({ saved }: { saved: SavedIdea[] }) {
     </ul>
   )
 }
-
-function Chip({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
-  return (
-    <button type="button" aria-pressed={active} onClick={onClick}
-      className={`inline-flex h-9 shrink-0 items-center gap-1 rounded-full border px-3.5 text-sm font-medium transition-colors ${
-        active ? 'border-ink bg-ink text-white' : 'border-hairline bg-white text-ink hover:border-ink/40'}`}>
-      {children}
-    </button>
-  )
-}
-
-const Failure = ({ text }: { text: string }) => <p role="alert" className="mt-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">{text}</p>
 
 function Moments({ moments, now, opening, failure, onOpen }: {
   moments: SalesMoment[]; now: number; opening: string | null; failure: { key: string; text: string } | null; onOpen: (key: string, start: () => Promise<StartResult>) => void

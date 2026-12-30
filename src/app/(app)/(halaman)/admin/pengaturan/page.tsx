@@ -5,7 +5,7 @@ import { connection } from 'next/server'
 import { Suspense } from 'react'
 import { LoadingState } from '@/components/loading-state'
 import { Notice } from '@/components/notice'
-import { getAppSettings } from '@/lib/app-settings'
+import { getAppSettings, writerModel } from '@/lib/app-settings'
 import { requireAdmin } from '@/lib/auth'
 import { describeError } from '@/lib/errors'
 import { isImageModel, listModels } from '@/lib/nine-router'
@@ -22,7 +22,6 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /** The text model verified on 2026-10-16, offered as a one-click choice beside the Claude models 9Router lists. */
-const VERIFIED_TEXT_MODEL = 'cc/claude-haiku-4-5-20251001'
 const MAX_PRESETS = 4
 
 export default async function AdminPengaturanPage() {
@@ -53,7 +52,7 @@ async function Settings() {
   }
   // Image models are set on Admin › Saluran gambar.
   const textModels = models.filter((model) => !isImageModel(model))
-  const presets = [...new Set([VERIFIED_TEXT_MODEL, ...textModels.filter((model) => /claude/i.test(model))])].slice(0, MAX_PRESETS)
+  const presets = [...new Set([writerModel(), ...(envTextModel ? [envTextModel] : []), ...textModels.filter((model) => /claude/i.test(model))])].slice(0, MAX_PRESETS)
 
   return (
     <div className="max-w-3xl space-y-4">
@@ -74,6 +73,7 @@ async function Settings() {
         defaults={{ textModel: envTextModel }}
         textModels={textModels}
         textPresets={presets}
+        writerModel={writerModel()}
         updatedAt={settings.updatedAt?.toISOString() ?? null}
       />
     </div>
