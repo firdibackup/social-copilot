@@ -20,7 +20,7 @@ import { PANEL_ICONS } from './tool-rail'
 import { usePlayhead } from './use-player'
 
 /** The filters' own panel stays on the laptop; the rest does the whole job on a phone. */
-const TABS: readonly PanelId[] = ['script', 'media', 'text', 'captions', 'transitions', 'filters', 'voice', 'music', 'sfx', 'cover']
+const TABS: readonly PanelId[] = ['script', 'media', 'text', 'captions', 'effects', 'transitions', 'filters', 'voice', 'music', 'sfx', 'cover']
 
 const watchKeyboard = (changed: () => void) => {
   window.visualViewport?.addEventListener('resize', changed)

@@ -50,7 +50,7 @@ export function splitScreen(doc: VideoDoc, ids: readonly string[], name: LayoutN
     const top = y > 0 && name !== 'corner' ? gap / 4 : 0
     const bottom = y + height < 0.999 && name !== 'corner' ? gap / 4 : 0
     return newOverlay(item.media, startMs, durationMs, {
-      ...(!('zoom' in item) && { id: item.id }), look: item.look, ...(item.effects && { effects: item.effects }), ...(item.crop && { crop: item.crop }),
+      ...(!('zoom' in item) && { id: item.id }), look: item.look, enter: 'none', exit: 'none', ...(item.effects && { effects: item.effects }), ...(item.crop && { crop: item.crop }),
       width: width - left - right, height: height - top - bottom, radius: name === 'corner' && i > 0 ? 0.02 : 0,
       transform: { x: x + (left + width - right) / 2, y: y + (top + height - bottom) / 2, scale: 1, rotation: 0, opacity: 1 },
     })
