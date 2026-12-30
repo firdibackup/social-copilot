@@ -66,7 +66,7 @@ export function drawTransition(
     ctx.drawImage(image, -W / 2, -H / 2, W, H)
     ctx.restore()
   }
-  if (kind in MORE_TRANSITIONS) {
+  if ((MORE_TRANSITIONS as readonly string[]).includes(kind)) {
     // Without WebGL the pictures dissolve into each other.
     if (!drawMoreTransition(ctx, kind as MoreTransition, progress, from, to, sources, atMs / 1000, W, H)) drawTransition(ctx, { kind: 'fade', durationMs: 0 }, progress, from, to, sources, atMs, W, H)
     return

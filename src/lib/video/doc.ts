@@ -66,7 +66,9 @@ export interface Mask { shape: (typeof MASK_SHAPES)[number]; x: number; y: numbe
 export interface ChromaKey { color: string; similarity: number; smooth: number; spill: number; shadow: number }
 /** A lamp added to the picture; `dim` darkens what it does not reach. */
 export interface Lamp { x: number; y: number; strength: number; width: number; color: string; dim: number }
-/** What the shader of a clip or a layer does to it (`engine/fx`), after its look. At most four effects. */
+/** The most effects one clip or layer has. */
+export const MAX_FX = 4
+/** What the shader of a clip or a layer does to it (`engine/fx`), after its look. */
 export interface Effects { fx?: FxUse[]; adjust?: Adjust; mask?: Mask; key?: ChromaKey; lamp?: Lamp }
 export const BLENDS = ['darken', 'multiply', 'color-burn', 'lighten', 'screen', 'lighter', 'overlay', 'soft-light', 'hard-light', 'difference'] as const
 export type Blend = (typeof BLENDS)[number]

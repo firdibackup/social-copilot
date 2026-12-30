@@ -4,7 +4,7 @@ import { FlipHorizontal2, FlipVertical2, Type } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useId, useState, type ReactNode } from 'react'
 import { isCreditOf, newCredit } from '@/lib/video/defaults'
-import { VIDEO_MAX_MS, VIDEO_SIZES, type AudioItem, type Clip, type Overlay, type TextItem, type TextStyle, type VideoRatio } from '@/lib/video/doc'
+import { BLENDS, VIDEO_MAX_MS, VIDEO_SIZES, type AudioItem, type Clip, type Overlay, type TextItem, type TextStyle, type VideoRatio } from '@/lib/video/doc'
 import { CAPTIONS_ID } from '@/lib/video/engine/boxes'
 import { MAX_SPEED, MIN_ITEM_MS, MIN_SPEED, moveItem, setSpeed, trim } from '@/lib/video/engine/edit'
 import { boxShown } from '@/lib/video/engine/soft'
@@ -13,6 +13,7 @@ import { clipSpans, docDurationMs, pictureSpan } from '@/lib/video/timeline'
 import { DOC_LIMITS, MOTIONS } from '@/lib/video/validate'
 import { clock, cx, FIELD, percent, Seconds, SECONDARY, Segmented, Select, Switch } from './controls'
 import { useEditor } from './editor-context'
+import { EffectFields } from './inspector-effects'
 import { Anims, changeMoving, FreeMotion, Place } from './inspector-motion'
 import { Decor, Dial, endGesture, gestureTag, Ink, Letters, LookDials, Section } from './inspector-parts'
 import { CoverPanel } from './panel-cover'
@@ -172,6 +173,7 @@ function ClipFields({ clip }: { clip: Clip }) {
           </Section>
         </>
       )}
+      <EffectFields item={clip} picture={media.kind !== 'color'} />
       <Section title={t('kanvas.panel.time')} open={false}>
         <Seconds key={typed.turn} label={t('inspector.duration')} ms={clip.durationMs} min={MIN_ITEM_MS} onChange={setDuration} />
         {typed.heldAt === clip.durationMs && (
@@ -252,6 +254,11 @@ function OverlayFields({ item }: { item: Overlay }) {
           <LookDials look={item.look} change={(look, tag) => set({ look }, tag)} />
         </Section>
       )}
+      <Section title={t('kanvas.fx.blend')} open={!!item.blend}>
+        <Select label={t('kanvas.fx.blendMode')} value={item.blend ?? 'none'} options={(['none', ...BLENDS] as const).map((key) => [key, t(`kanvas.fx.blends.${key}`)] as const)}
+          onChange={(blend) => { endGesture(); set({ blend: blend === 'none' ? undefined : blend }, gestureTag('blend')) }} />
+      </Section>
+      <EffectFields item={item} picture={media.kind !== 'color'} />
       <Timing item={item} />
     </>
   )

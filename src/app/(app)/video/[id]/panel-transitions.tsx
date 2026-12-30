@@ -7,25 +7,17 @@ import { emptyDoc } from '@/lib/video/defaults'
 import { VIDEO_SIZES, type Clip, type Transition, type VideoDoc } from '@/lib/video/doc'
 import { frameAtOrAfter, joints, keepStarts, nearestJoint, transitionsToAll } from '@/lib/video/engine/arrange'
 import { drawFrame } from '@/lib/video/engine/draw'
+import { TRANSITION_GROUPS } from '@/lib/video/engine/fx/catalogue'
 import { resolveSources, type DrawSources, type Scratch } from '@/lib/video/engine/sources'
 import { drawTransition } from '@/lib/video/engine/transitions'
 import { inLanguage, TRANSITION_PACKS } from '@/lib/video/presets'
-import { TRANSITIONS } from '@/lib/video/validate'
 import { cx, SECONDARY, Sided } from './controls'
 import { useEditor } from './editor-context'
 import { Dial, endGesture, gestureTag } from './inspector-parts'
-import { TileButton, useTileSources } from './tiles'
+import { TileButton, useTileSources, useTurn } from './tiles'
 
-const GROUPS = {
-  all: TRANSITIONS,
-  basic: ['none', 'fade', 'fadeBlack', 'fadeWhite', 'blur'],
-  slide: ['slideLeft', 'slideRight', 'slideUp', 'slideDown', 'pushLeft', 'pushUp'],
-  wipe: ['wipeLeft', 'wipeUp', 'circle'],
-  camera: ['zoom', 'spin'],
-  glitch: ['glitch'],
-} as const satisfies Record<string, readonly Transition[]>
-type GroupId = keyof typeof GROUPS | 'packs'
-const GROUP_IDS = [...Object.keys(GROUPS) as (keyof typeof GROUPS)[], 'packs'] as const satisfies readonly GroupId[]
+type GroupId = keyof typeof TRANSITION_GROUPS | 'packs'
+const GROUP_IDS = [...Object.keys(TRANSITION_GROUPS) as (keyof typeof TRANSITION_GROUPS)[], 'packs'] as const satisfies readonly GroupId[]
 
 const WIDE = 120
 const LOOP_MS = 1600
@@ -36,6 +28,12 @@ function still(doc: VideoDoc, clip: Clip, width: number, height: number, sources
   const ctx = canvas.getContext('2d')!
   drawFrame(ctx, { ...emptyDoc(doc.ratio), background: doc.background, clips: [{ ...clip, transition: { kind: 'none', durationMs: clip.transition.durationMs } }] }, clip.durationMs / 2, sources)
   return { canvas, ctx, width, height, tag: '' }
+}
+
+/** Plays on its own while pointed at. The first drawing of many of them builds a shader, so the tiles take turns. */
+function JointTile({ which, on, draw, pick, ...rest }: { size: readonly [number, number]; which: Transition; label: string; on: boolean; draw: (ctx: CanvasRenderingContext2D, which: Transition, ms: number) => void; pick: () => void }) {
+  const ready = useTurn(`transition:${which}`)
+  return <TileButton {...rest} rest={750} loop={ready ? LOOP_MS : 0} aria-pressed={on} draw={(ctx, ms) => draw(ctx, ready ? which : 'fade', ms)} onClick={pick} />
 }
 
 /** Panel Transisi (SPEK-UI 8.5): a ready pack for all joints, or one joint at a time. */
@@ -53,7 +51,7 @@ export function TransitionsPanel() {
   const size = [WIDE, Math.round(Math.min(150, (WIDE * height) / width))] as const
   const sides = before && after && typeof document !== 'undefined' ? [still(doc, before, WIDE, size[1], sources), still(doc, after, WIDE, size[1], sources)] as const : null
   const stop = useRef<number>(undefined)
-  const [group, setGroup] = useState<GroupId>('all')
+  const [group, setGroup] = useState<GroupId>('basic')
   useEffect(() => () => window.clearTimeout(stop.current), [])
 
   if (!joint || !after || !sides) return <div className="px-4 py-2"><p className="text-sm font-medium text-ink">{t('kanvas.needTwo')}</p><p className="mt-1 text-sm text-ink-muted">{t('kanvas.needTwoHint')}</p></div>
@@ -89,9 +87,8 @@ export function TransitionsPanel() {
           <>
             <h3 className="text-[13px] font-semibold text-ink">{t('kanvas.joint', { from: joint.index, to: joint.index + 1 })}</h3>
             <div className="grid grid-cols-[repeat(auto-fill,minmax(5rem,1fr))] gap-1.5">
-              {GROUPS[group].map((which) => (
-                <TileButton key={which} size={size} rest={750} loop={LOOP_MS} label={t(`choices.transition.${which}`)} aria-pressed={kind === which}
-                  draw={(ctx, ms) => drawExample(ctx, which, ms)} onClick={() => once({ kind: which })} />
+              {(group === 'basic' ? ['none', ...TRANSITION_GROUPS.basic] as const : TRANSITION_GROUPS[group]).map((which) => (
+                <JointTile key={which} size={size} which={which} label={t(`choices.transition.${which}`)} on={kind === which} draw={drawExample} pick={() => once({ kind: which })} />
               ))}
             </div>
             {kind !== 'none' && (

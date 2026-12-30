@@ -1,9 +1,10 @@
 import { isGoogleFont } from '../google-fonts'
 import { isUuid } from '../params'
+import { FX_KINDS, MORE_TRANSITIONS } from './engine/fx/catalogue'
 import { RECIPES } from './engine/grade-recipes'
 import {
-  SUPER_STYLES, VIDEO_DOC_VERSION, VIDEO_MAX_MS, VIDEO_SIZES,
-  type Anim, type AudioItem, type Captions, type Clip, type Ease, type Keyframe, type Look, type Media, type Motion, type Overlay,
+  ADJUSTS, BLENDS, MASK_SHAPES, MAX_FX, SUPER_STYLES, VIDEO_DOC_VERSION, VIDEO_MAX_MS, VIDEO_SIZES,
+  type Anim, type AudioItem, type Captions, type Clip, type Ease, type Effects, type Keyframe, type Look, type Media, type Motion, type Overlay,
   type TextItem, type TextStyle, type Transform, type Transition, type VideoDoc, type VideoRatio,
 } from './doc'
 
@@ -15,6 +16,7 @@ import {
 export const TRANSITIONS: readonly Transition[] = [
   'none', 'fade', 'fadeBlack', 'fadeWhite', 'slideLeft', 'slideRight', 'slideUp', 'slideDown',
   'pushLeft', 'pushUp', 'wipeLeft', 'wipeUp', 'zoom', 'circle', 'blur', 'spin', 'glitch',
+  ...MORE_TRANSITIONS,
 ]
 export const MOTIONS: readonly Motion[] = ['none', 'zoomIn', 'zoomOut', 'panLeft', 'panRight', 'panUp', 'panDown']
 export const FILTERS: readonly Look['filter'][] = ['none', 'bw', 'warm', 'cool', 'vivid', 'vintage', 'cinema']
@@ -22,6 +24,8 @@ export const GRADES: readonly string[] = RECIPES.map((recipe) => recipe.id)
 export const ANIMS: readonly Anim[] = ['none', 'fade', 'pop', 'slideUp', 'slideDown', 'slideLeft', 'slideRight', 'typewriter', 'bounce']
 export const EASES: readonly Ease[] = ['linear', 'in', 'out', 'inOut', 'hold']
 export const CAPTION_PRESETS: readonly Captions['preset'][] = ['karaoke', 'box', 'pop', 'clean', 'bold', ...SUPER_STYLES]
+
+const ZERO_UP: readonly string[] = ['hdr', 'sharpen', 'denoise', 'grain', 'fade']
 
 export const DOC_LIMITS = { clips: 60, overlays: 40, texts: 60, audio: 60, words: 1200, keyframes: 40, text: 500, markers: 60 } as const
 /** Far past what a video may last, so a document that runs over is seen (`docEndMs`) and refused, not cut to fit in silence. */
@@ -105,6 +109,52 @@ function look(value: unknown, path: string): Look {
   }
 }
 
+function effects(value: unknown, path: string): Effects {
+  const row = fields(value, path)
+  const part = (key: 'adjust' | 'mask' | 'key' | 'lamp') => row[key] == null ? null : fields(row[key], `${path}.${key}`)
+  const share = (from: Fields, key: string, at: string, min = 0, max = 1) => number(from[key], min, max, `${path}.${at}.${key}`)
+  const adjust = part('adjust')
+  const mask = part('mask')
+  const key = part('key')
+  const lamp = part('lamp')
+  const adjusted = ADJUSTS.flatMap((name) => adjust?.[name] ? [[name, share(adjust, name, 'adjust', ZERO_UP.includes(name) ? 0 : -1)] as const] : []).filter(([, much]) => much)
+  return {
+    ...(row.fx == null ? {} : {
+      fx: list(row.fx, MAX_FX, `${path}.fx`, (item, at) => {
+        const one = fields(item, at)
+        return { kind: oneOf(one.kind, FX_KINDS, `${at}.kind`), amount: number(one.amount, 0, 1, `${at}.amount`), speed: number(one.speed, 0, 3, `${at}.speed`) }
+      }),
+    }),
+    ...(adjusted.length ? { adjust: Object.fromEntries(adjusted) } : {}),
+    ...(mask ? {
+      mask: {
+        shape: oneOf(mask.shape, MASK_SHAPES, `${path}.mask.shape`),
+        x: share(mask, 'x', 'mask', -1), y: share(mask, 'y', 'mask', -1),
+        width: share(mask, 'width', 'mask', 0.01, 2), height: share(mask, 'height', 'mask', 0.01, 2),
+        rotation: share(mask, 'rotation', 'mask', -360, 360), feather: share(mask, 'feather', 'mask'),
+        ...(mask.invert === true && { invert: true as const }),
+      },
+    } : {}),
+    ...(key ? {
+      key: {
+        color: color(key.color, `${path}.key.color`), similarity: share(key, 'similarity', 'key'), smooth: share(key, 'smooth', 'key'),
+        spill: share(key, 'spill', 'key'), shadow: share(key, 'shadow', 'key'),
+      },
+    } : {}),
+    ...(lamp ? {
+      lamp: {
+        x: share(lamp, 'x', 'lamp'), y: share(lamp, 'y', 'lamp'), strength: share(lamp, 'strength', 'lamp'), width: share(lamp, 'width', 'lamp'),
+        color: color(lamp.color, `${path}.lamp.color`), dim: share(lamp, 'dim', 'lamp'),
+      },
+    } : {}),
+  }
+}
+/** Nothing at all in it is the same as no effects. */
+function withEffects(row: Fields, path: string): { effects?: Effects } {
+  const read = row.effects == null ? {} : effects(row.effects, `${path}.effects`)
+  return Object.keys(read).length ? { effects: read } : {}
+}
+
 const TRANSFORM_RANGE: Record<keyof Transform, readonly [number, number]> = {
   x: [-2, 3], y: [-2, 3], scale: [0.01, 20], rotation: [-3600, 3600], opacity: [0, 1],
 }
@@ -174,6 +224,7 @@ function clip(value: unknown, path: string): Clip {
       durationMs: ms(transition.durationMs, 0, 3000, `${path}.transition.durationMs`),
       ...(transition.noSliver === true && { noSliver: true as const }),
     },
+    ...withEffects(row, path),
     // Two makers, a line each, on a frame with film behind it.
     credit: text(row.credit, 601, `${path}.credit`),
     sourceUrl: webAddress(row.sourceUrl, `${path}.sourceUrl`),
@@ -190,6 +241,8 @@ function overlay(value: unknown, path: string): Overlay {
     height: number(row.height, 0.01, 4, `${path}.height`),
     radius: number(row.radius, 0, 0.5, `${path}.radius`),
     look: look(row.look, `${path}.look`),
+    ...withEffects(row, path),
+    ...(row.blend == null ? {} : { blend: oneOf(row.blend, BLENDS, `${path}.blend`) }),
   }
 }
 

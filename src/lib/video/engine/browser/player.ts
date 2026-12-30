@@ -14,6 +14,7 @@ import { CLIP_MS } from '../scrim'
 import { scratchPool, type DrawSources } from '../sources'
 import { clipMedia, clipSpans, isVisible, projectDurationMs, sourceTimeMs, videoNeeds } from '../time'
 import { loadDocFontsInBrowser } from './fonts'
+import { warmShaders } from './warm'
 
 export interface PlayerAsset {
   /** For videos the small proxy. Must allow cross-origin reads, or the canvas can't be exported. */
@@ -154,6 +155,7 @@ export class VideoPlayer {
       },
     }
     this.apply()
+    warmShaders(this.doc)
     void this.seek(0)
   }
 
@@ -166,6 +168,7 @@ export class VideoPlayer {
     this.doc = doc
     this.assets = assets
     this.apply()
+    warmShaders(doc)
     if (this.wanted) void this.start(Math.min(this.ms, this.durationMs))
     else void this.seek(this.ms)
   }

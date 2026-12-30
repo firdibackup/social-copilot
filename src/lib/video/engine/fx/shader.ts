@@ -6,7 +6,7 @@
  * The order of the steps, the blurs and the first ten wipes follow CanCut 0.5.2 (MIT, see LICENSE-CANCUT.txt).
  */
 import { MASK_SHAPES, type Adjust, type Effects, type FxUse } from '../../doc'
-import { FX_LABELS, type FxKind } from './catalogue'
+import { FX_KINDS, type FxKind } from './catalogue'
 import { DISTORT, HELPERS, PARTS, STYLE, WIPE } from './pieces'
 
 export interface Shader {
@@ -30,8 +30,7 @@ export interface Wipe {
 
 /** The most effects one layer has: four of its own and one of the transition it is in. */
 export const MAX_SLOTS = 5
-const KINDS = Object.keys(FX_LABELS) as FxKind[]
-const numberOf = (kind: FxKind) => KINDS.indexOf(kind) + 1
+const numberOf = (kind: FxKind) => FX_KINDS.indexOf(kind) + 1
 
 const NAMES = ['LAYER', 'FX0', 'FX1', 'FX2', 'FX3', 'FX4', 'TONE0', 'TONE1', 'TONE2', 'TONE3', 'TONE4', 'LAMP0', 'LAMP1', 'KEY0', 'KEY1', 'MASK0', 'MASK1', 'WIPE0']
 

@@ -7,6 +7,7 @@ import { PANELS, useEditor, type PanelId } from './editor-context'
 import { MediaPanel } from './media-panel'
 import { CaptionsPanel } from './panel-captions'
 import { CoverPanel } from './panel-cover'
+import { EffectsPanel } from './panel-effects'
 import { FiltersPanel } from './panel-filters'
 import { MusicPanel } from './panel-music'
 import { ScriptPanel } from './panel-script'
@@ -16,7 +17,7 @@ import { VoicePanel } from './panel-voice'
 import { ToolTabs } from './tool-rail'
 
 const BODY: Record<PanelId, ComponentType> = {
-  script: ScriptPanel, media: MediaPanel, text: TextPanel, captions: CaptionsPanel, transitions: TransitionsPanel, filters: FiltersPanel, voice: VoicePanel, music: MusicPanel, cover: CoverPanel,
+  script: ScriptPanel, media: MediaPanel, text: TextPanel, captions: CaptionsPanel, effects: EffectsPanel, transitions: TransitionsPanel, filters: FiltersPanel, voice: VoicePanel, music: MusicPanel, cover: CoverPanel,
 }
 /** These stay alive behind another tool: an upload, a recording or a sentence being spoken goes on. */
 const KEPT: readonly PanelId[] = ['script', 'media', 'captions', 'voice', 'music', 'cover']
