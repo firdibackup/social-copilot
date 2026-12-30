@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { writerCompletion } from '../content-ai'
+import { RouterApiError } from '../nine-router'
 import { transcribe } from './engine/node/transcribe'
 import { probe } from './ffmpeg'
 import { buildNarrationMessages } from './reel-narration'
@@ -79,5 +80,10 @@ describe('a TikTok film as the material of a reel', () => {
     save.mockRejectedValueOnce(new Error('403'))
     await expect(read()).rejects.toMatchObject({ code: 'tiktok_unreadable' })
     expect(writerCompletion).not.toHaveBeenCalled()
+  })
+
+  it('can be tried again when it was the AI that did not answer', async () => {
+    vi.mocked(writerCompletion).mockRejectedValueOnce(new RouterApiError('busy', 503))
+    await expect(read()).rejects.toMatchObject({ status: 503 })
   })
 })

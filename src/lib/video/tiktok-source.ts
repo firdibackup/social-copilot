@@ -7,7 +7,7 @@ import { contactSheet } from '../boost-visual'
 import { writerCompletion } from '../content-ai'
 import { describeError } from '../errors'
 import { dateFormat } from '../format'
-import type { ChatMessage } from '../nine-router'
+import { RouterApiError, type ChatMessage } from '../nine-router'
 import { clip } from '../script-options'
 import type { TikTokTrend } from '../tiktok-trend-options'
 import { transcribe } from './engine/node/transcribe'
@@ -136,6 +136,8 @@ export async function readTikTok(
     return { story: storyOf(trend, material.text, told, locale, background), tiktok: withOwnFilm(tiktok, own, film, pieces, signal) }
   } catch (error) {
     signal.throwIfAborted()
+    // The film is fine then: the owner may try the same one again.
+    if (error instanceof RouterApiError) throw error
     console.error('[video] video TikTok tidak bisa dijadikan bahan:', describeError(error))
     throw new VideoError('tiktok_unreadable')
   }
