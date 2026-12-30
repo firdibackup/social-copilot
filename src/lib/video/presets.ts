@@ -72,6 +72,8 @@ export const CAPTION_PRESETS: readonly CaptionPreset[] = [
 ]
 
 const loud: TextStyle = { ...plain, uppercase: true, lineHeight: 0.94 }
+/** Lines as close as WinNews sets them. */
+const tight: TextStyle = { ...loud, lineHeight: 0.85 }
 
 /**
  * Gaya teks besar (`engine/supers.ts`): kata yang diucapkan jadi satu-satunya teks di gambar. Yang pertama dipakai bila
@@ -79,9 +81,9 @@ const loud: TextStyle = { ...plain, uppercase: true, lineHeight: 0.94 }
  */
 export const SUPER_PRESETS: readonly CaptionPreset[] = [
   { id: 'tegas', name: { id: 'Tegas', en: 'Bold cut' }, hint: { id: 'Kapital putih, muncul pas diucapkan, diselingi kartu putih', en: 'White capitals on the beat, with white cards in between' },
-    look: { preset: 'tegas', highlight: '#ffffff', y: 0.47, wordsPerView: 7, style: { ...loud, font: 'Inter Tight', size: 0.096, weight: 800, letterSpacing: -0.035 } } },
+    look: { preset: 'tegas', highlight: '#ffffff', y: 0.5, wordsPerView: 7, style: { ...tight, font: 'Inter Tight', size: 0.096, weight: 700, letterSpacing: -0.03 } } },
   { id: 'tegas-warna', name: { id: 'Tegas warna', en: 'Bold colour' }, hint: { id: 'Seperti Tegas, kata kuncinya kuning', en: 'Like Bold cut, with the key word in yellow' },
-    look: { preset: 'tegas', highlight: '#ffd21f', y: 0.47, wordsPerView: 6, style: { ...loud, font: 'Archivo', size: 0.096, weight: 800, letterSpacing: -0.03 } } },
+    look: { preset: 'tegas', highlight: '#ffd21f', y: 0.5, wordsPerView: 6, style: { ...tight, font: 'Archivo', size: 0.096, weight: 800, letterSpacing: -0.03 } } },
   { id: 'cerita', name: { id: 'Cerita', en: 'Story' }, hint: { id: 'Huruf berkait kecil, kata kunci jauh lebih besar', en: 'Small serif letters, the key word far larger' },
     look: { preset: 'cerita', highlight: '#ffdf3d', y: 0.45, wordsPerView: 5, style: { ...plain, font: 'DM Serif Display', size: 0.08, weight: 400, shadow: true, letterSpacing: -0.01 } } },
   { id: 'kolase', name: { id: 'Kolase', en: 'Collage' }, hint: { id: 'Foto sobek, kata menyala per huruf', en: 'A torn photo, words that light up letter by letter' },

@@ -2,7 +2,8 @@
  * Five styles in which the spoken words are the only text on the picture: big, in the middle, one thought at a time.
  * Every word comes in when it is said, and where it stands is settled before the page starts, so nothing shifts.
  *
- * - `tegas`: capitals that cut in on the beat over a darkened film, with now and then a page on a white card.
+ * - `tegas`: capitals that cut in on the beat over a darkened film, with now and then a page on a white card. Its sizes,
+ *   line spacing and rhythm are measured from the frames of WinNews, the owner's reference (30 Dec 2026).
  * - `cerita`: a serif in small letters that fades in, the word it is about far larger.
  * - `kolase`: thin serif and heavy capitals on one line, lit letter by letter, on a torn photo.
  * - `label`: a small tag, one huge word whose letters fly in, and a serif line that rises under it.
@@ -46,6 +47,8 @@ const TURNS = /^(tapi|namun|padahal|ternyata|masalahnya|intinya|jadi|namanya|art
 const COUNTING = /^(se)?(puluh|belas|ratus|ribu|juta|miliar|triliun)$|^(satu|dua|tiga|empat|lima|enam|tujuh|delapan|sembilan|nol|one|two|three|four|five|six|seven|eight|nine|ten|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|billion)$/
 const CARD_GAP_MS = 8000
 const CARDS_MOST = 4
+/** A longer page does not turn white by itself: a card is a short beat, not a paragraph. */
+const CARD_WORDS_MOST = 5
 
 const bare = (text: string) => text.toLowerCase().replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '')
 const joining = (word: CaptionWord) => JOINING.has(bare(word.text))
@@ -157,7 +160,7 @@ export function superPages({ words, preset, wordsPerView }: Pick<Captions, 'word
   const pages = lists.map((list, i): SuperPage => {
     const startMs = i ? list[0].startMs : 0
     const nextMs = lists[i + 1]?.[0].startMs ?? Infinity
-    const turns = i > 0 && cards < CARDS_MOST && startMs - lastCard >= CARD_GAP_MS && TURNS.test(bare(list[0].text))
+    const turns = i > 0 && cards < CARDS_MOST && list.length <= CARD_WORDS_MOST && startMs - lastCard >= CARD_GAP_MS && TURNS.test(bare(list[0].text))
     const card = preset === 'tegas' && (marked ? list.some((word) => word.card) : turns)
     if (card) { lastCard = startMs; cards++ }
     const [key, keyTo] = keyOf(list, starts)
@@ -248,8 +251,8 @@ function setter(ctx: Ctx, captions: Captions, page: SuperPage, fonts: Fonts) {
   const second = secondOf(captions)
   const cased = (word: CaptionWord, role: Item['role']) => {
     const plain = role === 'small' && captions.preset !== 'cerita' ? word.text.toLocaleLowerCase('id-ID') : captions.preset === 'cerita' ? word.text.toLocaleLowerCase('id-ID') : word.text.toLocaleUpperCase('id-ID')
-    // A full stop or comma at the end only weighs on big letters; a question keeps its mark.
-    return directed(plain.replace(/[.,;:]+(["'”’)\]]*)$/, '$1'), isRightToLeft(word.text))
+    // A full stop or comma at the end only weighs on big letters, though `tegas` writes the sentence as it is; a question keeps its mark.
+    return directed(captions.preset === 'tegas' ? plain : plain.replace(/[.,;:]+(["'”’)\]]*)$/, '$1'), isRightToLeft(word.text))
   }
   const measure = (word: CaptionWord, role: Item['role'], size: number) => {
     const small = role === 'small' && !!SECOND[captions.preset as SuperStyle]
@@ -277,18 +280,26 @@ const widthsOf = (set: ReturnType<typeof setter>, words: readonly CaptionWord[],
 const rowWidth = (widths: readonly number[], row: readonly number[], size: number) => sum(row.map((i) => widths[i])) + SPACE * size * (row.length - 1)
 const widestOf = (widths: readonly number[], rows: readonly number[][], size: number) => Math.max(...rows.map((row) => rowWidth(widths, row, size)))
 
-/** `tegas`: a block of even lines. The hook, a card and a short punch fill the width. */
+/** How much larger than the rest `tegas` sets its hook, and a card or a short page with an amount. */
+const HOOK_SIZE = 1.25
+const LOUD_SIZE = 1.7
+/** Where a card that asks something starts, at the left. */
+const ASK_LEFT = 0.14
+
+/** `tegas`: a block of even lines in the middle. A card that asks something stands at the left. */
 function setTegas(set: ReturnType<typeof setter>, captions: Captions, page: SuperPage, { W, unit, scale }: Frame): Placed {
   const base = captions.style.size * unit * scale
-  const max = W * 0.82
+  const asks = page.card && page.words.at(-1)!.text.includes('?')
+  const max = W * (asks ? 0.76 : 0.82)
   const widths = widthsOf(set, page.words, 'big', base)
-  const big = page.first || page.card || page.words.length <= 3
-  const most = big ? 1.75 : 1
-  const evenly = even(widths, SPACE * base, max)
-  const rows = lines(page.words, 3, (all) => evenly(all) - (big ? (page.first ? 0.9 : 0.5) * Math.min(most, max / widestOf(widths, all, base)) : 0))
+  const punch = page.words.length <= 3 && page.words.some((word) => numeric(word) || COUNTING.test(bare(word.text)))
+  const most = page.card || (punch && !page.first) ? LOUD_SIZE : page.first ? HOOK_SIZE : 1
+  const evenly = even(widths, SPACE * base * most, max / most)
+  // "di" or "yang" left alone on a line, or hanging at the end of one, reads as a slip.
+  const rows = lines(page.words, 3, (all) => evenly(all) + 0.3 * all.filter((row) => row.length === 1 && joining(page.words[row[0]])).length)
   const size = base * Math.min(most, max / widestOf(widths, rows, base))
   const line = size * captions.style.lineHeight
-  rows.forEach((row, r) => set.row(row.map((i) => ({ word: page.words[i], role: 'big', size })), r * line + size * 0.8, (width) => (W - width) / 2, r))
+  rows.forEach((row, r) => set.row(row.map((i) => ({ word: page.words[i], role: 'big', size })), r * line + size * 0.8, (width) => (asks ? W * ASK_LEFT : (W - width) / 2), r))
   return { items: set.items, height: rows.length * line }
 }
 
@@ -402,7 +413,7 @@ const CARD_INK = '#0b0b0d'
 const NAVY = '#0a0f1f'
 const GRID = { ground: '#17181c', line: 'rgba(255,255,255,0.07)' }
 /** How much of the picture's light goes, all through the video, so the letters never depend on it. */
-const VEIL: Partial<Record<SuperStyle, number>> = { tegas: 0.55, cerita: 0.38, label: 0.34 }
+const VEIL: Partial<Record<SuperStyle, number>> = { tegas: 0.62, cerita: 0.38, label: 0.34 }
 const PULL_MS = 300
 
 /** A number between -1 and 1 that is always the same for the same place. */
@@ -557,19 +568,16 @@ function letter(ctx: Ctx, item: Item, one: { text: string; x: number; width: num
 
 type Draw = (ctx: Ctx, captions: Captions, layout: SuperLayout, atMs: number, sources: Sources, W: number, H: number) => void
 
-/** The hook doesn't wait for the voice: its first word is on the first frame and the rest strike in right behind it. */
+/** Outside `tegas` the hook doesn't wait for the voice: its first word is on the first frame and the rest right behind it. */
 const HOOK_STEP_MS = 90
 const comes = (page: SuperPage, word: CaptionWord) => (page.first ? Math.min(word.startMs, page.words.indexOf(word) * HOOK_STEP_MS) : word.startMs)
 const isKey = (page: SuperPage, item: Item) => { const i = page.words.indexOf(item.word); return i >= page.key && i < page.keyTo }
 
-const STRIKE_MS = 170
+/** Nothing moves: every word, the hook's too, is a plain cut on the moment it is said. The first is there from the start. */
 const drawTegas: Draw = (ctx, captions, { page, items }, atMs, sources) => {
   for (const item of items) {
-    const since = atMs - comes(page, item.word)
-    if (since < 0) continue
-    // Only the hook moves: each word lands from closer by. After it everything is a plain cut.
-    const scale = page.first && item.word !== page.words[0] ? 1 + 0.45 * (1 - ease('out', since / STRIKE_MS)) : 1
-    stamp(ctx, sources, item, { color: page.card ? CARD_INK : isKey(page, item) ? captions.highlight : captions.style.color, shadow: false, scale })
+    if (atMs < (page.first && item.word === page.words[0] ? 0 : item.word.startMs)) continue
+    stamp(ctx, sources, item, { color: page.card ? CARD_INK : isKey(page, item) ? captions.highlight : captions.style.color, shadow: false })
   }
 }
 

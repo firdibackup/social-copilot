@@ -63,7 +63,8 @@ describe.each(ids)('text style %s', (id) => {
     }
   })
 
-  it('has all of its opening words within the first second, whatever the voice is at', () => {
+  it('has all of its opening words within the first second, whatever the voice is at, unless it cuts on the voice', () => {
+    if (doc.captions.preset === 'tegas') return
     const [page] = superPages(doc.captions)
     const frame = (ms: number) => {
       drawFrame(ctx, { ...doc, captions: { ...doc.captions, words: page.words.map((word, i) => ({ ...word, startMs: 5000 + i * 400, endMs: 5300 + i * 400 })) } }, ms, none)
@@ -100,12 +101,44 @@ describe('the words a page is about', () => {
   })
 })
 
+describe('Tegas, as WinNews cuts it', () => {
+  const doc = styled('tegas')
+  beforeAll(() => loadDocFonts(doc))
+  const picture = (captions: Captions, ms: number) => {
+    drawFrame(ctx, { ...doc, captions }, ms, none)
+    return Buffer.from(ctx.getImageData(0, 0, W, H).data)
+  }
+
+  it('brings every word of the hook in on the voice, with no movement after it', () => {
+    const [first] = superPages(doc.captions)
+    const words = first.words.map((word, i) => ({ ...word, startMs: i * 1000, endMs: i * 1000 + 800 }))
+    const captions = { ...doc.captions, words }
+    for (let i = 1; i < words.length; i++) {
+      expect(picture(captions, i * 1000 - 40).equals(picture(captions, i * 1000 + 40))).toBe(false)
+      expect(picture(captions, i * 1000 + 40).equals(picture(captions, i * 1000 + 700))).toBe(true)
+    }
+  })
+
+  it('sets the hook larger than the rest, and writes its full stops and commas', () => {
+    const [first, ...rest] = superPages(doc.captions)
+    const sizeAt = (ms: number) => superLayout(ctx, doc.captions, ms, fonts, W, H)!.size
+    const plain = rest.find((page) => !page.card && page.words.length > 3)!
+    expect(sizeAt(first.startMs)).toBeGreaterThan(sizeAt(plain.startMs))
+    const written = superPages(doc.captions).flatMap((page) => superLayout(ctx, doc.captions, page.startMs, fonts, W, H)!.items.map((item) => item.text))
+    expect(written.some((text) => /[.,]$/.test(text))).toBe(true)
+  })
+})
+
 describe('white cards', () => {
   const cards = (id: string, words = spoken(SCRIPT)) => superPages(styled(id, words).captions).filter((page) => page.card).map((page) => page.words[0].text)
   it('come at a turn of the story, never first, only in Tegas', () => {
     expect(cards('tegas').length).toBeGreaterThan(0)
     expect(superPages(styled('tegas').captions)[0].card).toBe(false)
     expect(cards('cerita')).toEqual([])
+  })
+  it('are short beats: a long sentence stays on the picture', () => {
+    const words = spoken('Sungai ini lebar. Namanya Bono, di Sungai Kampar, Riau. Ombaknya datang saat laut pasang besar. Tapi jangan salah.')
+    expect(cards('tegas', words)).toEqual(['Tapi'])
   })
   it('are only the marked ones when the script marks any', () => {
     const words = spoken(SCRIPT).map((word) => (word.text === 'Tahun' ? { ...word, card: true as const } : word))
