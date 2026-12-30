@@ -44,7 +44,7 @@ export function ScriptScreen({ job: first, draft, projectId, title, reload }: Pr
   const stopped = error === 'cancelled' ? s('cancelled') : error && t(`errors.${error}`)
   const lost = id !== null && error !== null && !over
   return (
-    <div className="min-h-full overflow-y-auto p-4 sm:p-6">
+    <div className="h-full overflow-y-auto p-4 sm:p-6">
       <div className="mx-auto w-full max-w-2xl space-y-5 rounded-2xl border border-hairline bg-white p-5 sm:p-6">
         <Link href="/video" className={cx('inline-flex min-h-11 items-center gap-1.5 text-sm text-ink-muted hover:text-ink', FOCUS)}><ArrowLeft size={16} aria-hidden="true" />{t('editor.back')}</Link>
         <div>
