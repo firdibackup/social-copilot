@@ -132,8 +132,8 @@ function ReelProgress({ job: first, title, reload, skip, edit }: { job: VideoJob
   const paying = error === 'quota' || error === 'trial'
   const final = error !== null && FINAL_ERRORS.includes(error)
   return (
-    <div className="flex min-h-full items-center justify-center overflow-y-auto p-4 sm:p-6">
-      <div className="w-full max-w-md space-y-5 rounded-2xl border border-hairline bg-white p-5 sm:p-6">
+    <div className="flex h-full overflow-y-auto p-4 sm:p-6">
+      <div className="m-auto w-full max-w-md space-y-5 rounded-2xl border border-hairline bg-white p-5 sm:p-6">
         <Link href="/video" className={cx('inline-flex min-h-11 items-center gap-1.5 text-sm text-ink-muted hover:text-ink', FOCUS)}><ArrowLeft size={16} aria-hidden="true" />{t('editor.back')}</Link>
         <div>
           <h1 className="text-xl font-semibold text-ink">{following ? t('reel.title') : !over ? h('lost') : t(error === 'cancelled' ? 'reel.cancelled' : 'reel.failed')}</h1>
