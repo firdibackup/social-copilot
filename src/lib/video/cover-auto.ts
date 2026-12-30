@@ -7,6 +7,7 @@ import { getConnection } from '../connection'
 import { brandTint } from '../template-brand'
 import { BOOST_TEMPLATE } from '../template-pick'
 import { draw, family, jpeg, loadFonts } from '../template-render'
+import { openingPicture } from './cover'
 import { cleanCoverWords, coverDoc, NUMBER_SETS, type CoverLook } from './cover-design'
 import { currentCover, lastCoverSlug, saveCover } from './cover-store'
 import type { VideoDoc } from './doc'
@@ -23,17 +24,6 @@ export async function renderCover(look: Omit<CoverLook, 'photo'>, focus: CoverPi
   // Which letters it uses is known once it is laid out, and how large they may be once those are loaded.
   await loadFonts(coverDoc(full, ruler, family).pages[0])
   return jpeg(draw(coverDoc(full, ruler, family).pages[0], new Map([['foto', { image: image as unknown as CanvasImageSource, width: image.width, height: image.height }]])))
-}
-
-/** How the credit of a picture says it isn't the thing itself; the cover says so too. */
-const ILLUSTRATION = /^(?:Ilustrasi|Illustration)\b[^.]*/
-
-/** What a new Reels opens with: the first picture of the video, a film halfway its first clip. */
-export function openingPicture(doc: VideoDoc): { picture: CoverPicture; film: boolean; sourceUrl: string; mark: string } | null {
-  const clip = doc.clips.find(({ media }) => media.kind !== 'color')
-  if (!clip || clip.media.kind === 'color') return null
-  const atMs = clip.media.kind === 'video' ? Math.round(clip.media.trimStartMs + clip.durationMs * clip.media.speed / 2) : 0
-  return { picture: { assetId: clip.media.assetId, atMs, focus: clip.focus }, film: clip.media.kind === 'video', sourceUrl: clip.sourceUrl, mark: ILLUSTRATION.exec(clip.credit)?.[0] ?? '' }
 }
 
 /** A set that asks for a number of its own, or for somebody's words, needs the owner. */

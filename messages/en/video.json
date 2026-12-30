@@ -145,7 +145,8 @@
     "transitions": "Transitions",
     "filters": "Filters",
     "voice": "Voice",
-    "music": "Music"
+    "music": "Music",
+    "cover": "Cover"
   },
   "preview": {
     "label": "Video preview",
@@ -732,7 +733,7 @@
       "cancelling": "Cancelling…",
       "cover": "Cover image",
       "coverHint": "Drag to pick the cover picture.",
-      "changeCover": "Change cover",
+      "changeCover": "Pick another frame of the video",
       "keepFile": "Keep the file I have",
       "size": "{length} · {width} × {height} · {size} MB",
       "tooShort": "A video is at least 3 seconds long.",
@@ -753,7 +754,10 @@
       "trialRepeatsUsed": "This video could be exported again {count, plural, one {# time} other {# times}} for free within 24 hours, and that is used up. Pick a plan to export again. Your edits are safe.",
       "trialLength": "Free accounts: up to {seconds} seconds",
       "trialLengthHint": "Shorten the video, or pick a plan for videos of up to 90 seconds.",
-      "deleteAt": "This video and its project are deleted on {date} WIB. Download the file first."
+      "deleteAt": "This video and its project are deleted on {date} WIB. Download the file first.",
+      "makeCover": "Make a cover from a template",
+      "editCover": "Edit cover",
+      "coverMade": "Your template cover is saved and used for this Reels."
     },
     "schedule": {
       "title": "Schedule Reels",
@@ -813,5 +817,38 @@
     "illustrationAi": "AI illustration",
     "illustrationEvent": "Illustration, not a photo of the event.",
     "illustration": "Illustration."
+  },
+  "coverPanel": {
+    "preview": "Cover preview: {title}",
+    "grid": "Profile 3:4",
+    "square": "Feed 1:1",
+    "safe": "The words always stay in the middle, so neither the Instagram profile nor the feed cuts them off.",
+    "noPicture": "This picture can't be opened. Pick another one.",
+    "notDrawn": "The cover couldn't be drawn. Check your connection, then change something.",
+    "templates": "Template",
+    "words": "Words",
+    "title": "Title",
+    "label": "Label",
+    "support": "Supporting line",
+    "number": "Number, such as 7 or 25k",
+    "quote": "Quote",
+    "quoteName": "Who said it",
+    "quoteRole": "Role or source",
+    "picture": "Picture",
+    "fromVideo": "From this video",
+    "plain": "This template has words only.",
+    "moment": "Moment",
+    "moveX": "Move sideways",
+    "moveY": "Move up or down",
+    "brand": "Use brand colours",
+    "save": "Save cover",
+    "saveAgain": "Save changes",
+    "saving": "Saving…",
+    "saved": "Cover saved",
+    "savedNow": "Cover saved. The video needs no new export.",
+    "download": "Download",
+    "remove": "Remove",
+    "removeTitle": "Remove this cover?",
+    "removeText": "This Reels goes back to a frame of the video as its cover."
   }
 }

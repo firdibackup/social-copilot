@@ -145,7 +145,8 @@
     "transitions": "Transisi",
     "filters": "Filter",
     "voice": "Suara",
-    "music": "Musik"
+    "music": "Musik",
+    "cover": "Sampul"
   },
   "preview": {
     "label": "Pratinjau video",
@@ -732,7 +733,7 @@
       "cancelling": "Membatalkan…",
       "cover": "Gambar sampul",
       "coverHint": "Geser untuk memilih gambar sampulnya.",
-      "changeCover": "Ganti sampul",
+      "changeCover": "Pilih cuplikan video lain",
       "keepFile": "Pakai file yang sudah ada",
       "size": "{length} · {width} × {height} · {size} MB",
       "tooShort": "Video paling pendek 3 detik.",
@@ -753,7 +754,10 @@
       "trialRepeatsUsed": "Video ini bisa diekspor ulang gratis {count} kali dalam 24 jam, dan jatah itu sudah habis. Pilih paket untuk mengekspor lagi. Suntinganmu aman.",
       "trialLength": "Akun gratis paling lama {seconds} detik",
       "trialLengthHint": "Pendekkan videonya, atau pilih paket untuk video sampai 90 detik.",
-      "deleteAt": "Video dan proyek ini dihapus {date} WIB. Unduh dulu filenya."
+      "deleteAt": "Video dan proyek ini dihapus {date} WIB. Unduh dulu filenya.",
+      "makeCover": "Buat sampul dari template",
+      "editCover": "Ubah sampul",
+      "coverMade": "Sampulmu dari template sudah tersimpan dan dipakai untuk Reels ini."
     },
     "schedule": {
       "title": "Jadwalkan Reels",
@@ -813,5 +817,38 @@
     "illustrationAi": "Ilustrasi AI",
     "illustrationEvent": "Ilustrasi, bukan foto kejadian.",
     "illustration": "Ilustrasi."
+  },
+  "coverPanel": {
+    "preview": "Pratinjau sampul: {title}",
+    "grid": "Profil 3:4",
+    "square": "Feed 1:1",
+    "safe": "Tulisan selalu di tengah, jadi tidak terpotong di profil maupun feed Instagram.",
+    "noPicture": "Gambarnya tidak bisa dibuka. Pilih gambar lain.",
+    "notDrawn": "Sampul belum bisa digambar. Periksa koneksi, lalu ubah sedikit pilihannya.",
+    "templates": "Template",
+    "words": "Tulisan",
+    "title": "Judul",
+    "label": "Label",
+    "support": "Keterangan",
+    "number": "Angka, misalnya 7 atau 25rb",
+    "quote": "Kutipan",
+    "quoteName": "Nama tokoh",
+    "quoteRole": "Jabatan atau sumber",
+    "picture": "Gambar",
+    "fromVideo": "Dari video ini",
+    "plain": "Template ini hanya berisi tulisan.",
+    "moment": "Cuplikan",
+    "moveX": "Geser ke samping",
+    "moveY": "Geser ke atas atau bawah",
+    "brand": "Pakai warna brand",
+    "save": "Simpan sampul",
+    "saveAgain": "Simpan perubahan",
+    "saving": "Menyimpan…",
+    "saved": "Sampul tersimpan",
+    "savedNow": "Sampul tersimpan. Videonya tidak perlu diekspor ulang.",
+    "download": "Unduh",
+    "remove": "Hapus",
+    "removeTitle": "Hapus sampul ini?",
+    "removeText": "Reels ini kembali memakai cuplikan videonya sebagai sampul."
   }
 }

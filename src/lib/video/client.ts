@@ -12,7 +12,7 @@ export async function videoApi<T = { ok: true }>(path: string, options: { method
   const { method, body, signal, keepalive } = options
   let response: Response
   try {
-    response = await fetch(`/api/video/${path}`, { method, signal, keepalive, ...(body !== undefined && { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }) })
+    response = await fetch(`/api/video/${path}`, { method, signal, keepalive, ...(body instanceof FormData ? { body } : body !== undefined && { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }) })
   } catch (error) {
     if (signal?.aborted) throw error
     throw new VideoRequestError('connection')

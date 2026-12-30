@@ -1,15 +1,15 @@
 'use client'
 
-import { Captions, FileText, Images, Mic, Music, SlidersHorizontal, SquareSplitHorizontal, Type } from 'lucide-react'
+import { Captions, FileText, GalleryVerticalEnd, Images, Mic, Music, SlidersHorizontal, SquareSplitHorizontal, Type } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { cx, FOCUS, type IconType } from './controls'
 import { PANELS, useEditor, type PanelId } from './editor-context'
 
 export const PANEL_ICONS: Record<PanelId, IconType> = {
-  script: FileText, media: Images, text: Type, captions: Captions, transitions: SquareSplitHorizontal, filters: SlidersHorizontal, voice: Mic, music: Music,
+  script: FileText, media: Images, text: Type, captions: Captions, transitions: SquareSplitHorizontal, filters: SlidersHorizontal, voice: Mic, music: Music, cover: GalleryVerticalEnd,
 }
 
-/** The eight tools. Pressing the open one closes its panel and gives the canvas the room. */
+/** The nine tools. Pressing the open one closes its panel and gives the canvas the room. */
 export function ToolRail() {
   const t = useTranslations('video')
   const { panel, openPanel, locked } = useEditor()

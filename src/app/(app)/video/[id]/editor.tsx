@@ -52,6 +52,7 @@ export function VideoEditor({ project, locale, reload }: { project: VideoProject
   const [panel, setPanel] = useState<PanelId | null>(project.doc.clips.length ? 'script' : 'media')
   const [replacing, setReplacing] = useState<string | null>(null)
   const [message, setMessage] = useState<{ text: string; tone: Tone } | null>(null)
+  const [cover, setCover] = useState(project.cover)
   const [finishAt, setFinishAt] = useState<number | null>(null)
   // Next keeps the editor alive after it is left. A modal left open here would block every click on the next page.
   useLayoutEffect(() => () => setFinishAt(null), [])
@@ -128,7 +129,7 @@ export function VideoEditor({ project, locale, reload }: { project: VideoProject
     selection, selectedId, select, toggleSelected: (id) => select(selection.includes(id) ? selection.filter((one) => one !== id) : [...selection, id]), replacing, replacePicture,
     canvasRef: setCanvas, state, playing: state === 'playing', playhead, seek, pause, toggle, total,
     files, addFiles, actions: itemActions({ selection, latest, playhead, edit, select, full, gone: (count) => say(t('kanvas.deletedWith', { count })) }), media, library, voices,
-    panel, openPanel: setPanel, say, render,
+    panel, openPanel: setPanel, say, render, cover, setCover,
     finishAt, openFinish: () => {
       const at = playhead.get() || coverAt(doc)
       pause()

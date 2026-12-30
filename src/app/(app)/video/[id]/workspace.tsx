@@ -9,7 +9,7 @@ import { errorCode, followJob, videoApi } from '@/lib/video/client'
 import { FILM_SHARE, FINAL_ERRORS, type JobStep, type VideoErrorCode, type VideoJob, type VideoProjectDetail } from '@/lib/video/options'
 import { ALERT, cx, FOCUS, PRIMARY, ProgressBar, SECONDARY } from './controls'
 import { VideoEditor } from './editor'
-import { InstagramContext, MayPublishContext, type InstagramState } from './instagram'
+import { CoverOwnerContext, InstagramContext, MayPublishContext, type CoverOwnerLook, type InstagramState } from './instagram'
 
 const ended = (job: VideoJob) => job.status === 'failed' || job.status === 'cancelled'
 /** These reasons already say that the credits came back. */
@@ -27,7 +27,7 @@ export function UnusableProject({ code }: { code: 'project_broken' | 'project_mi
 }
 
 /** The editor, or how far the reel is while the worker still makes it: until then nothing here may save. */
-export function VideoWorkspace({ project: first, locale, instagram, mayPublish }: { project: VideoProjectDetail; locale: Locale; instagram: InstagramState; mayPublish: boolean }) {
+export function VideoWorkspace({ project: first, locale, instagram, mayPublish, owner }: { project: VideoProjectDetail; locale: Locale; instagram: InstagramState; mayPublish: boolean; owner: CoverOwnerLook }) {
   const [project, setProject] = useState(first)
   const [turn, setTurn] = useState(0)
   const [openEmpty, setOpenEmpty] = useState(false)
@@ -46,7 +46,9 @@ export function VideoWorkspace({ project: first, locale, instagram, mayPublish }
     ? <ReelProgress key={turn} job={reel} title={project.title} reload={finish} skip={() => setOpenEmpty(true)} />
     : (
       <InstagramContext value={instagram}>
-        <MayPublishContext value={mayPublish}><VideoEditor key={turn} project={project} locale={locale} reload={load} /></MayPublishContext>
+        <MayPublishContext value={mayPublish}>
+          <CoverOwnerContext value={owner}><VideoEditor key={turn} project={project} locale={locale} reload={load} /></CoverOwnerContext>
+        </MayPublishContext>
         {arrived && <Arrived film={filmOf(reel)} gone={() => setArrived(false)} />}
       </InstagramContext>
     )

@@ -267,6 +267,9 @@ export const isCoverSlug = (value: unknown): value is string => typeof value ===
 /** The sets with a place for the number (a price, a count); the others leave it out. */
 export const NUMBER_SETS: readonly string[] = ['angka-bicara', 'foto-belah', 'etalase-produk']
 
+/** The sets of words alone. */
+export const PLAIN_SETS: readonly string[] = ['angka-bicara']
+
 /** What may be a cover's words: single lines, no longer than their field. */
 export function cleanCoverWords(value: unknown): CoverWords {
   const given = (typeof value === 'object' && value !== null ? value : {}) as Record<string, unknown>

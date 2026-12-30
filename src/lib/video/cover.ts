@@ -3,6 +3,7 @@ import type { TextItem, VideoDoc } from './doc'
 import { clipSpans } from './engine'
 import { animMs } from './engine/anim'
 import { frameAtOrAfter } from './engine/arrange'
+import type { CoverPicture } from './options'
 
 /** The texts on screen, without the credits in the corner. */
 export function headlines(doc: VideoDoc): TextItem[] {
@@ -23,4 +24,15 @@ export function coverAt(doc: VideoDoc): number {
   const last = texts.findLast((item) => item.card && item.startMs < endMs)!
   // A card's texts leave again at its end, each in its own time.
   return frameAtOrAfter(Math.min(last.startMs + animMs(last.durationMs) + 100, last.startMs + last.durationMs / 2))
+}
+
+/** How the credit of a picture says it isn't the thing itself; the cover says so too. */
+const ILLUSTRATION = /^(?:Ilustrasi|Illustration)\b[^.]*/
+
+/** What a video opens with: the first picture of the video, a film halfway its first clip. */
+export function openingPicture(doc: VideoDoc): { picture: CoverPicture; film: boolean; sourceUrl: string; mark: string } | null {
+  const clip = doc.clips.find(({ media }) => media.kind !== 'color')
+  if (!clip || clip.media.kind === 'color') return null
+  const atMs = clip.media.kind === 'video' ? Math.round(clip.media.trimStartMs + clip.durationMs * clip.media.speed / 2) : 0
+  return { picture: { assetId: clip.media.assetId, atMs, focus: clip.focus }, film: clip.media.kind === 'video', sourceUrl: clip.sourceUrl, mark: ILLUSTRATION.exec(clip.credit)?.[0] ?? '' }
 }

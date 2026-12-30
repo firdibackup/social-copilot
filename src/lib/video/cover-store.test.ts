@@ -17,7 +17,7 @@ vi.mock('../supabase', () => {
   }
 })
 const { readCoverChoice, saveCover, removeCover } = await import('./cover-store')
-const { openingPicture } = await import('./cover-auto')
+const { openingPicture } = await import('./cover')
 
 const scope = { userId: 'u1', accountId: 'ig1' }
 const picture = { assetId: '00000000-0000-4000-8000-000000000001', atMs: 1200, focus: { x: 0.5, y: 0.4 } }
