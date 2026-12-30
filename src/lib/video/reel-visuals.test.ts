@@ -613,11 +613,10 @@ describe('a reel that may use TikTok', () => {
     expect(await films((round) => (round ? [] : [row(2, { cocok: 4 })]))).toEqual(['film g1', 'film g2', 'g1'])
   })
 
-  it('takes what is seen in a film as proof of the dish the sentence names, not what is seen in a photo', async () => {
+  it('takes the word of the judge for the dish in a film, but not for the one in a photo', async () => {
     const dish = (no: number) => [{ benda: [], khusus: { jenis: 'jenis', nama: ['sop durian'] }, gambar: [{ no, cocok: 9 }] }, one(3), one(4)]
-    const gambar = [1, 2].map((no) => ({ no, isi: 'Sop durian dalam mangkuk' }))
-    expect((await shown(3, dish(1), false, 4000, { gambar, tiktok: tiktok(['g1']) }))[0]).toBe('film g1')
-    expect((await shown(3, dish(2), false, 4000, { gambar, tiktok: tiktok(['g1']) }))[0]).not.toBe('g1')
+    expect((await shown(3, dish(1), false, 4000, { tiktok: tiktok(['g1']) }))[0]).toBe('film g1')
+    expect((await shown(3, dish(2), false, 4000, { tiktok: tiktok(['g1']) }))[0]).not.toBe('g1')
   })
 
   it('moves a film that did not fit its scene to one it fits, but never a flawed one', async () => {
