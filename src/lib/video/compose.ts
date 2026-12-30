@@ -192,7 +192,9 @@ export function insertVoice(doc: VideoDoc, spoken: SpokenPart, voice: NonNullabl
   }
   const { doc: next, id } = insertAudio(base, 'voice', spoken, span ? span.startMs : atMs, { voice })
   const { startMs } = next.audio[next.audio.length - 1]
-  return { doc: withWords(next, [...next.captions.words, ...placed(spoken.words, startMs)]), id }
+  // Two voices at once would mix their words in the subtitles: the new line is the one to read.
+  const others = next.captions.words.filter((word) => !spoken.words.length || !during(word, startMs, startMs + spoken.durationMs))
+  return { doc: withWords(next, [...others, ...placed(spoken.words, startMs)]), id }
 }
 
 /**

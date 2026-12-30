@@ -171,6 +171,15 @@ describe('voice lines', () => {
     expect(next.captions.words[0].startMs).toBe(0)
   })
 
+  it('shows the new line in the subtitles where two voices speak at once', () => {
+    const say = (doc: VideoDoc, n: number, text: string, atMs: number, subtitles = true) =>
+      insertVoice(doc, { assetId: id(n), durationMs: 900, words: subtitles ? words(text) : [] }, { name: 'v', text, ratePct: 0, clipId: null }, atMs).doc
+    const first = say(say(emptyDoc(), 4, 'halo semua', 0), 5, 'apa kabar', 900)
+    const read = (doc: VideoDoc) => doc.captions.words.map((word) => word.text).join(' ')
+    expect(read(say(first, 6, 'ada promo', 0))).toBe('ada promo apa kabar')
+    expect(read(say(first, 6, 'ada promo', 0, false))).toBe('halo semua apa kabar')
+  })
+
   it('adds a line at the playhead and rewrites a subtitle', () => {
     const { doc: next } = insertVoice(emptyDoc(), { assetId: id(4), durationMs: 900, words: words('halo semua') }, { name: 'v', text: 'halo semua', ratePct: 0, clipId: null }, 1000)
     expect(captionLines(next)[0].words.map((word) => word.startMs)).toEqual([1000, 1400])
