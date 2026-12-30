@@ -41,6 +41,8 @@ const LOOK_MS = 2.5 * 60_000
 const SEARCH_MS = 2 * 60_000
 /** TikTok's own time, from when it is known what to ask: about fourteen pages, two at a time. */
 const FILM_SEARCH_MS = 100_000
+/** The reviewer gives 4 at most to what is another kind or the opposite, 5 and 6 to what is only close. */
+const NEARLY_MIN = 5
 /** Between two rounds of asking services that were busy. */
 const REST_MS = 15_000
 /** How often a busy service is asked for one thing before the reel tries something else first. */
@@ -496,6 +498,8 @@ export async function findReelVisuals(
    * that much, and further for a film, of which it sees one frame. A flaw found later still takes either away.
    */
   const passed = new Set<string>()
+  /** Per scene, the clean film that came closest: of the same kind of thing, but not what the sentence is about. */
+  const nearly = new Map<number, { visual: ReelVisual; fit: number }>()
   for (let round = 1; round <= REVIEWS_MAX; round++) {
     const last = round >= REVIEWS || sources.over
     const starts = spansMs.map((_, scene) => spansMs.slice(0, scene).reduce((sum, ms) => sum + ms, 0))
@@ -534,6 +538,9 @@ export async function findReelVisuals(
       why.push(`Adegan ${scene + 1}: ${fault}.`)
       const flawed = reviews[index]?.flaw || reviews[index]?.banned
       unfit.set(assetId, new Set([...unfit.get(assetId) ?? [], ...(flawed ? everyScene : [scene])]))
+      const review = reviews[index]
+      const visual = visuals[scene].find((one) => one.assetId === assetId)
+      if (visual && review && shots[index].film && !flawed && !review.against && review.fit >= NEARLY_MIN && review.fit > (nearly.get(scene)?.fit ?? 0)) nearly.set(scene, { visual, fit: review.fit })
       made.delete(scene)
       gone.add(scene)
       // One of two pictures in a long scene can simply go, unless the sentence names both.
@@ -553,6 +560,11 @@ export async function findReelVisuals(
     await hunt()
     await context.check()
     if (visuals.flat().every(({ assetId }) => before.has(assetId)) && !skipped) break
+  }
+  // A scene without a picture shows its neighbour's again: another film, named as an illustration, is more to look at.
+  for (const [scene, { visual }] of nearly) {
+    if (visuals[scene].length || visuals.flat().some(({ assetId }) => assetId === visual.assetId)) continue
+    visuals[scene] = [{ ...visual, credit: visual.credit.startsWith(labels.illustration) ? visual.credit : `${labels.illustration} ${visual.credit}` }]
   }
   tell(1)
   if (tolerable(bare())) return standing()

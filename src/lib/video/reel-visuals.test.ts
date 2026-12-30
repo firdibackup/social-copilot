@@ -652,6 +652,14 @@ describe('a reel that may use TikTok', () => {
     expect(vi.mocked(generateImage).mock.calls.length).toBeLessThanOrEqual(6)
   })
 
+  it('rather shows a clean film that is only close than the neighbour\'s picture once more', async () => {
+    const topics = JSON.stringify({ adegan: [['ka'], ['kb'], ['kc'], ['kd']] })
+    const left = (mark: object) => shown(4, [one(1), one(2), one(3), one(4)], false, 4000, { tiktok: tiktok(['ka', 'kb', 'kc', 'kd']), topics, mayDraw: false, review: () => [row(2, mark)] })
+    expect(await left({ cocok: 5 })).toEqual(['film ka', 'film kb', 'film kc', 'film kd'])
+    expect(await left({ cocok: 4 })).toEqual(['film ka', 'kosong', 'film kc', 'film kd'])
+    expect(await left({ cocok: 6, cacat: 'tempelan' })).toEqual(['film ka', 'kosong', 'film kc', 'film kd'])
+  })
+
   it('sifts many covers in halves and keeps the right ones of each', async () => {
     vi.mocked(writerCompletion).mockReset().mockResolvedValueOnce('{"bersih":[2]}').mockResolvedValueOnce('{"bersih":[3]}')
     const context = await job()

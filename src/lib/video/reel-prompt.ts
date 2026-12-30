@@ -328,6 +328,7 @@ const FILM_REVIEW = `- Bingkai bertanda "klip TikTok" adalah satu bingkai dari v
   - Panggung, lampu, layar, atau penonton konser yang terlihat jelas bukan "gelap" dan bukan "kusam", walau sekitarnya hitam.
   - Satu baris tulisan kecil atau nama akun kecil di pinggir klip bukan "cacat". Tulisan besar, beberapa baris, stiker, daftar harga, tampilan berita TV, atau logo besar tetap "tempelan".
   - Klip panggung, penonton, stadion, atau artis dari acara yang diberitakan cocok 7 untuk kalimat yang menyebut artis, acara, atau penontonnya, untuk kalimat tentang keramaian dan suasananya, dan untuk pembuka dan penutup. Untuk kalimat yang intinya benda, tempat lain, atau orang lain tidak.
+  - Berita tentang makanan, tempat makan, rumah, usaha, perjalanan, atau kegiatan sehari-hari: klip hal sejenis yang jelas (makanan yang sama, dapur atau warung yang sedang bekerja, bangunan atau kegiatan sejenis) cocok 7 untuk pembuka, penutup, dan kalimat tentang suasana, cara kerja, tempat, jumlah, atau harga. Kalimat yang menyebut varian, isi, atau bahan yang tidak kelihatan dari luar ("bakso goreng tenggiri", "bakso keju, telur, urat"): klip makanan itu (bakso) juga cocok 7. Makanan lain, atau bagian gerobak dan jalan tanpa makanannya: tidak.
   - Dua klip dari acara yang sama yang memperlihatkan hal berbeda (panggung dari jauh, penonton, stadion dari atas, artis menari) bukan "sama".
   - Wajah orang biasa dari dekat, orang bicara ke kamera, atau anak yang jadi pusat gambar: "cacat": "wajah".`
 
