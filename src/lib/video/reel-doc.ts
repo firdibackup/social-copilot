@@ -1,10 +1,10 @@
-import { SUPERS_LOOKS, type AudioItem, type CaptionWord, type Clip, type Media, type Motion, type SupersLook, type TextItem, type VideoDoc } from './doc'
+import type { AudioItem, CaptionWord, Clip, Media, Motion, TextItem, VideoDoc } from './doc'
 import { BACKDROP_BRIGHTNESS, frameLook, type CardLook } from './reel-look'
 import { emptyDoc, newAudio, newClip, newCredit, newText, playToEnd, PLAIN_LOOK, SMALL_STYLE, SOURCE_Y, TRANSITION_MS } from './defaults'
 import { lineWords } from './engine/captions'
 import type { WideFit } from './engine/node/wide'
 import type { ReelScene } from './options'
-import { SUPERS_PRESETS } from './presets'
+import { SUPER_PRESETS, superPreset } from './presets'
 import { clipSpans, pictureSpan } from './timeline'
 
 /** A reel put together from its parts. Pure: the times come from the voice, everything else hangs on them. */
@@ -36,7 +36,7 @@ export const SCENE_GAP_MS = 250
 const TAIL_MS = 900
 /** No shot stands longer than this (owner's rule, 28 Dec 2026), and a scene is cut about this often. */
 export const STILL_MS = 4000
-const SHOT_MS = 3200
+const SHOT_MS = 2800
 const SLOWEST = 0.5
 const MOTIONS: Motion[] = ['zoomIn', 'panRight', 'zoomOut', 'panLeft']
 /** How close the shots of one picture are. */
@@ -147,7 +147,7 @@ export function shotsOf(visuals: readonly ReelVisual[], span: number, over: numb
 
 const bare = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}%]+/gu, '')
 
-/** The scene's words with what the big text needs to know: which ones are the hook, a chapter's name, or worth a colour. */
+/** The scene's words with what the big text needs to know: which ones name a chapter, and which are worth a colour. */
 export function markWords(words: readonly CaptionWord[], mark: ReelScene['mark'] = {}): CaptionWord[] {
   const said = words.map((word) => bare(word.text))
   const keys = new Set((mark.keys ?? []).flatMap((key) => {
@@ -156,7 +156,7 @@ export function markWords(words: readonly CaptionWord[], mark: ReelScene['mark']
     return at < 0 ? [] : wanted.map((_, i) => at + i)
   }))
   return words.map((word, i) => ({
-    ...word, ...(i < (mark.hook ?? 0) && { hook: true as const }), ...(i < (mark.chapter ?? 0) && { bab: true as const }), ...(keys.has(i) && { key: true as const }),
+    ...word, ...(i < (mark.chapter ?? 0) && { card: true as const }), ...(keys.has(i) && { key: true as const }),
   }))
 }
 
@@ -168,9 +168,9 @@ function neighbour(parts: readonly ReelPart[], scene: number): ReelVisual | unde
   }
 }
 
-/** Motion and transitions come with the script. `style`: how the spoken words stand on the screen. */
+/** Motion and transitions come with the script. `textStyle`: how the spoken words stand on the screen, the id of one of `SUPER_PRESETS`. */
 export function buildReelDoc(parts: readonly ReelPart[], options: {
-  voiceName: string; ratePct: number; calm: boolean; source: string; style: SupersLook; look: Pick<CardLook, 'colors' | 'font' | 'locale'>; music?: { assetId: string; durationMs: number } | null
+  voiceName: string; ratePct: number; calm: boolean; source: string; textStyle?: string; look: Pick<CardLook, 'colors' | 'font' | 'locale'>; music?: { assetId: string; durationMs: number } | null
 }): VideoDoc {
   const spans = sceneSpans(parts)
   const clips: Clip[] = []
@@ -237,6 +237,6 @@ export function buildReelDoc(parts: readonly ReelPart[], options: {
   const music = options.music
   if (music) audio.push(...playToEnd(newAudio('music', music.assetId, 0, Math.min(music.durationMs, at), { fadeInMs: MUSIC_FADE_IN_MS, volume: musicVolume(options.voiceName) }), music.durationMs, at, MUSIC_FADE_OUT_MS))
   const doc = emptyDoc('9:16')
-  const { look } = SUPERS_PRESETS[SUPERS_LOOKS.indexOf(options.style)]
+  const { look } = superPreset(options.textStyle) ?? SUPER_PRESETS[0]
   return { ...doc, clips, audio, texts, captions: { ...doc.captions, ...look, words } }
 }

@@ -8,24 +8,33 @@ import { useMemo, useState } from 'react'
 import { errorCode, followJob, videoApi } from '@/lib/video/client'
 import { captionLines, placeTranscript, playedPart, rewriteLine } from '@/lib/video/compose'
 import { emptyDoc } from '@/lib/video/defaults'
-import type { CaptionWord, VideoDoc } from '@/lib/video/doc'
+import type { Captions, CaptionWord, VideoDoc } from '@/lib/video/doc'
 import { CAPTIONS_ID } from '@/lib/video/engine/boxes'
 import { drawFrame } from '@/lib/video/engine/draw'
 import type { VideoErrorCode, VideoMedia } from '@/lib/video/options'
-import { CAPTION_PRESETS, CAPTION_SAMPLE, inLanguage, type CaptionPreset } from '@/lib/video/presets'
+import { CAPTION_PRESETS, CAPTION_SAMPLE, inLanguage, SUPER_PRESETS, type CaptionPreset } from '@/lib/video/presets'
 import { ALERT, clock, cx, FIELD, Group, SECONDARY, Switch } from './controls'
 import { useEditor } from './editor-context'
 import { TileButton, useClipAtPlayhead, useDocFonts, useTileBackdrop } from './tiles'
 
 const SIZE = [264, 120] as const
 const LOOP_MS = 1800
+/** The big words need a picture's own shape. */
+const SUPER_SIZE = [162, 288] as const
+const PRESETS = [...SUPER_PRESETS, ...CAPTION_PRESETS]
 
 function sample(preset: CaptionPreset, locale: Locale): VideoDoc {
-  const doc = emptyDoc('1:1')
+  const isBig = SUPER_PRESETS.includes(preset)
+  const doc = emptyDoc(isBig ? '9:16' : '1:1')
   const words = inLanguage(CAPTION_SAMPLE, locale).split(' ').map((text, i, all) => ({ text, startMs: Math.round(i * LOOP_MS / all.length), endMs: Math.round((i + 1) * LOOP_MS / all.length) }))
   const { look } = preset
+  if (isBig) return { ...doc, background: '#52525b', captions: { ...doc.captions, ...look, words } }
   return { ...doc, background: '#27272a', captions: { ...doc.captions, ...look, on: true, words, y: 0.5, style: { ...look.style, size: Math.min(0.14, look.style.size * 1.55) } } }
 }
+
+/** Two presets may share a `look.preset`; then the letters and the colour tell them apart. */
+const isPicked = ({ look }: CaptionPreset, now: Captions) => now.preset === look.preset
+  && (!SUPER_PRESETS.some((one) => one.look.preset === look.preset) || (now.highlight === look.highlight && now.style.font === look.style.font))
 
 /** The recordings whose speech can be written down: films with their own sound, and the owner's own recordings. */
 function heardIn(doc: VideoDoc, files: Record<string, VideoMedia>): string[] {
@@ -41,7 +50,7 @@ export function CaptionsPanel() {
   const { doc, edit, seek, select, openPanel, locale } = useEditor()
   const t = useTranslations('video')
   const { captions } = doc
-  const docs = useMemo(() => CAPTION_PRESETS.map((preset) => sample(preset, locale)), [locale])
+  const docs = useMemo(() => PRESETS.map((preset) => sample(preset, locale)), [locale])
   const fonts = useDocFonts(docs)
   const { sources, clips } = useTileBackdrop(fonts, LOOP_MS)
   const lines = captionLines(doc)
@@ -49,12 +58,20 @@ export function CaptionsPanel() {
     <>
       <Group title={t('captionPanel.style')}>
         <Switch label={t('captionPanel.on')} on={captions.on} onChange={(on) => edit((now) => ({ ...now, captions: { ...now.captions, on } }))} />
-        <div className="grid grid-cols-2 gap-2">
-          {CAPTION_PRESETS.map((preset, index) => (
-            <TileButton key={preset.id} size={SIZE} rest={700} loop={LOOP_MS} label={inLanguage(preset.name, locale)} title={inLanguage(preset.hint, locale)} aria-pressed={captions.preset === preset.id}
-              draw={(ctx, ms) => drawFrame(ctx, { ...docs[index], clips }, ms, sources)} onClick={() => edit((now) => ({ ...now, captions: { ...now.captions, ...preset.look } }))} />
-          ))}
-        </div>
+        {[SUPER_PRESETS, CAPTION_PRESETS].map((group) => {
+          const big = group === SUPER_PRESETS
+          return (
+            <div key={String(big)}>
+              <p className="mb-1.5 text-xs text-ink-muted">{t(big ? 'captionPanel.big' : 'captionPanel.small')}</p>
+              <div className={cx('grid gap-2', big ? 'grid-cols-3' : 'grid-cols-2')}>
+                {group.map((preset) => (
+                  <TileButton key={preset.id} size={big ? SUPER_SIZE : SIZE} rest={big ? LOOP_MS - 100 : 700} loop={LOOP_MS} label={inLanguage(preset.name, locale)} title={inLanguage(preset.hint, locale)} aria-pressed={isPicked(preset, captions)}
+                    draw={(ctx, ms) => drawFrame(ctx, { ...docs[PRESETS.indexOf(preset)], clips }, ms, sources)} onClick={() => edit((now) => ({ ...now, captions: { ...now.captions, ...preset.look } }))} />
+                ))}
+              </div>
+            </div>
+          )
+        })}
         <button type="button" className={cx(SECONDARY, 'w-full')} onClick={() => select(CAPTIONS_ID)}><Type size={15} aria-hidden="true" />{t('kanvas.captionSettings')}</button>
       </Group>
       <FromSpeech />

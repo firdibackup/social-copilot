@@ -9,6 +9,7 @@ import { emptyDoc } from '@/lib/video/defaults'
 import { VideoError } from '@/lib/video/error'
 import { enqueueVideoJob, openReelProject } from '@/lib/video/jobs'
 import { voicesFor, type VoiceName } from '@/lib/video/options'
+import { SUPER_PRESETS, superPreset } from '@/lib/video/presets'
 import { createVideoProject, deleteVideoProject } from '@/lib/video/projects'
 import type { ReelPayload } from '@/lib/video/reel'
 import { isGriefOrCrime } from '@/lib/video/reel-script'
@@ -18,7 +19,7 @@ interface Trend { id: string; title: string; summary: string; url: string; sourc
 
 /** A Reels of this trend: the one that is still open, or a new project with its job. `made` runs only for a new one. */
 export async function startReel(
-  scope: AccountScope, trend: Trend, { voice, music, tiktok }: { voice?: VoiceName; music: boolean; tiktok?: ReelPayload['tiktok'] }, made: () => Promise<void>,
+  scope: AccountScope, trend: Trend, { voice, music, textStyle, tiktok }: { voice?: VoiceName; music: boolean; textStyle?: unknown; tiktok?: ReelPayload['tiktok'] }, made: () => Promise<void>,
 ): Promise<{ href: string }> {
   if (isGriefOrCrime(trend)) throw new VideoError('story_sensitive')
   const open = await openReelProject(scope, trend.id)
@@ -28,7 +29,7 @@ export async function startReel(
   const projectId = await createVideoProject(scope, {
     title: trend.title, doc: emptyDoc(), source: { trendId: trend.id, title: trend.title, url: trend.url, source: trend.source },
   })
-  const payload: ReelPayload = { trendId: trend.id, language, voice: voice ?? voicesFor(language)[0].name, music, ...(tiktok ? { tiktok } : {}) }
+  const payload: ReelPayload = { trendId: trend.id, language, voice: voice ?? voicesFor(language)[0].name, music, textStyle: (superPreset(textStyle) ?? SUPER_PRESETS[0]).id, ...(tiktok ? { tiktok } : {}) }
   try {
     await enqueueVideoJob(scope, { kind: 'reel', projectId, payload })
   } catch (error) {

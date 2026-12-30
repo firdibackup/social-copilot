@@ -1,8 +1,9 @@
 /** Whether a file is what Instagram takes as a Reel, checked on the file itself. */
 import { open } from 'node:fs/promises'
+import { VIDEO_MAX_MS } from '../../doc'
 import { probe, type Probe, type RunOptions } from './media'
 
-export const REEL_LIMITS = { minMs: 3000, maxMs: 90_500, maxBytes: 300 * 1024 * 1024, maxBitrate: 25_000_000, maxWidth: 1920 }
+export const REEL_LIMITS = { minMs: 3000, maxMs: VIDEO_MAX_MS + 500, maxBytes: 300 * 1024 * 1024, maxBitrate: 25_000_000, maxWidth: 1920 }
 
 /** The MP4's top boxes in order, and whether the index holds an edit list. */
 async function boxes(path: string): Promise<{ order: string[]; editList: boolean }> {
@@ -47,7 +48,7 @@ export async function checkReelFile(path: string, options: RunOptions = {}): Pro
   need(info.width <= REEL_LIMITS.maxWidth && info.height <= REEL_LIMITS.maxWidth, `picture ${info.width}x${info.height} is too large`)
   need(info.audioCodec === null || info.audioCodec === 'aac', `audio is ${info.audioCodec}, not AAC`)
   need(info.sampleRate <= 48_000 && info.channels <= 2, `audio is ${info.sampleRate} Hz with ${info.channels} channels`)
-  need(info.durationMs >= REEL_LIMITS.minMs && info.durationMs <= REEL_LIMITS.maxMs, `length ${info.durationMs} ms is outside 3-90 s`)
+  need(info.durationMs >= REEL_LIMITS.minMs && info.durationMs <= REEL_LIMITS.maxMs, `length ${info.durationMs} ms is outside 3-${VIDEO_MAX_MS / 1000} s`)
   need(info.sizeBytes <= REEL_LIMITS.maxBytes, 'larger than 300 MB')
   need(info.bitrate <= REEL_LIMITS.maxBitrate, 'bit rate above 25 Mbps')
   return { ok: problems.length === 0, problems, info }

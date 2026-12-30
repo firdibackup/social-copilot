@@ -1,6 +1,6 @@
 import { CREDIT_Y, isCreditOf, newAudio, newClip, newCredit, newId, newOverlay, PHOTO_MS, playToEnd, textHeight } from './defaults'
 import { VIDEO_MAX_MS, VIDEO_SIZES, type AudioItem, type CaptionWord, type Media, type TextItem, type VideoDoc } from './doc'
-import { captionPages, clipSpans, retimeWords, trim } from './engine'
+import { clipSpans, pagesOf, retimeWords, trim } from './engine'
 import { follow } from './engine/attach'
 import type { VideoMedia } from './options'
 import { docDurationMs, pictureSpan } from './timeline'
@@ -243,7 +243,7 @@ export function playedPart(doc: VideoDoc, itemId: string): { assetId: string; st
 }
 
 /** The subtitle lines as they are shown, for the word editor. */
-export const captionLines = (doc: VideoDoc) => captionPages(doc.captions.words, doc.captions.wordsPerView)
+export const captionLines = (doc: VideoDoc) => pagesOf(doc.captions)
 
 /** One line rewritten: the new words share the time of the old ones. An empty line is taken out. */
 export function rewriteLine(doc: VideoDoc, words: readonly CaptionWord[], written: string): VideoDoc {

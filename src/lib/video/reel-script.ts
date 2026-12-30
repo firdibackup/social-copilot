@@ -14,7 +14,7 @@ import { lastJson } from './reel-drawings'
 import { isSilence, sentencesOf, unknownNumbers } from './reel-facts'
 import { showsProduct } from './reel-named'
 import { askWriters, DRESSERS, scenesOf, toldStory, writeNarration, type NarrationScene } from './reel-narration'
-import { buildDressMessages, dressFixMessage, reelSourceLine } from './reel-prompt'
+import { buildDressMessages, CAPTION_LEAD_MAX, dressFixMessage, HASHTAGS, reelSourceLine } from './reel-prompt'
 import { brokenMark, misread, repairSpoken, shownOf } from './spoken'
 
 export interface ReelScript {
@@ -68,6 +68,35 @@ const wordsOf = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,
 const KEYS_MAX = 3
 const MOTIONS: readonly Motion[] = ['zoomIn', 'zoomOut']
 
+const TAG = /#[\p{L}\p{N}_]+/gu
+/** Tags that say nothing of the story. */
+const EMPTY_TAG = /^#(?:fyp|foryou|foryoupage|viral|trending|explore|xyzbca)/i
+
+/** What the story doesn't have leaves the caption, the source line stands in it once, and the hashtags close it. */
+function tidyCaption(written: string, story: BoostStory, source: string): string {
+  const facts = toldStory(story)
+  const tags = [...new Set(written.match(TAG))].filter((tag) => !EMPTY_TAG.test(tag)).slice(0, HASHTAGS.most).join(' ')
+  const body = written.split('\n').filter((line) => !line.includes(story.url))
+    .map((line) => sentencesOf(line.replace(TAG, '')).filter((one) => !isSilence(one, facts) && !unknownNumbers(one, facts).length).join(' ').trim())
+    .join('\n').replace(/\n{3,}/g, '\n\n').trim()
+  const end = [source, tags].filter(Boolean).join('\n\n')
+  return body && `${clip(body, TEMPLATE_CAPTION_MAX - end.length - 2)}\n\n${end}`
+}
+
+/** Whether people who search for the story can find its reel. */
+function captionIssues(caption: string, keyword: string, story: BoostStory): string[] {
+  const { title, summary, article } = toldStory(story)
+  const lead = caption.split('\n')[0]
+  const known = !!keyword && keyword.split(/\s+/).length <= 4 && wordsOf(`${title} ${summary} ${article}`).includes(wordsOf(keyword))
+  const tags = caption.match(TAG)?.length ?? 0
+  return [
+    ...(known ? [] : ['"kata_kunci_utama" harus 1 sampai 4 kata yang ada di berita.']),
+    ...(known && !wordsOf(lead).includes(wordsOf(keyword)) ? [`Baris pertama caption harus memuat "${keyword}".`] : []),
+    ...(lead.length > CAPTION_LEAD_MAX ? [`Baris pertama caption paling banyak ${CAPTION_LEAD_MAX} huruf.`] : []),
+    ...(tags < HASHTAGS.least ? [`Caption ditutup ${HASHTAGS.least} sampai ${HASHTAGS.most} hashtag topik.`] : []),
+  ]
+}
+
 /**
  * The narration with what the voice and the pictures need. Its words are the narration's own: a scene the answer worded
  * differently is read out as it was written. `issues` is what another round could better.
@@ -83,7 +112,7 @@ export function readDress(content: string, scenes: readonly NarrationScene[], st
   const offLimits = grief || answer.kejahatan === true || (crime && !(answer.kejahatan === false && TIPS.test(about)))
   const mayDraw = !sensitive || (crime && !grief && !DIVISIVE.test(about))
   const issues: string[] = []
-  const dressed = scenes.map(({ text, hook, chapter }, index): ReelScene => {
+  const dressed = scenes.map(({ text, chapter }, index): ReelScene => {
     const row = rows.get(index + 1)
     const visual = recordOf(row?.visual)
     const said = flat(row?.suara, VOICE_TEXT_MAX)
@@ -103,17 +132,14 @@ export function readDress(content: string, scenes: readonly NarrationScene[], st
       id: randomUUID(), voice: text, say: same ? repairSpoken(said) : text, queries, scene: shownText(visual.adegan_ai, 400),
       product: shownText(visual.produk, 60) || undefined, picture: !mayDraw && wanted === 'gambar_ai' ? 'commons_foto' : wanted,
       motion: MOTIONS[index % MOTIONS.length], transition: sensitive && index ? 'fade' : 'none',
-      ...((hook || chapter || keys.length) && { mark: { ...(hook && { hook }), ...(chapter && { chapter }), ...(keys.length && { keys }) } }),
+      ...((chapter || keys.length) && { mark: { ...(chapter && { chapter }), ...(keys.length && { keys }) } }),
     }
   })
-  const source = reelSourceLine(story, language)
   const written = typeof answer.caption === 'string' ? withoutRelativeDay(shownOf(answer.caption).replace(/\r\n/g, '\n')).trim() : ''
-  // A line that says what the story doesn't have goes; the caption is left to the owner to fill.
-  const facts = toldStory(story)
-  let caption = written.split('\n').map((line) => (line.includes(story.url) ? line : sentencesOf(line).filter((one) => !isSilence(one, facts) && !unknownNumbers(one, facts).length).join(' '))).join('\n').replace(/\n{3,}/g, '\n\n').trim() || scenes[0].text
-  if (!caption.includes(story.url)) caption = `${clip(caption, TEMPLATE_CAPTION_MAX - source.length - 2)}\n\n${source}`.trim()
+  const caption = tidyCaption(written, story, reelSourceLine(story, language)) || `${scenes[0].text}\n\n${reelSourceLine(story, language)}`
+  issues.push(...captionIssues(caption, shownText(answer.kata_kunci_utama, 60), story))
   const product = leadProduct(shownText(answer.produk_utama, 60), dressed, story)
-  return { script: { scenes: dressed, caption: clip(caption, TEMPLATE_CAPTION_MAX), sensitive, grief, crime, offLimits, mayDraw, ...(product && { product }) }, issues }
+  return { script: { scenes: dressed, caption, sensitive, grief, crime, offLimits, mayDraw, ...(product && { product }) }, issues }
 }
 
 const TRIES = 3

@@ -41,21 +41,21 @@ INTI: jawabannya dalam satu kalimat biasa. Semua kalimat naskah mengantar ke sin
 
 SUSUNAN
 1. HOOK, 1 atau 2 kalimat. Langsung fakta paling mencolok dari bahan, dalam bentuk pertanyaan "kok bisa", pertentangan, atau angka yang mengejutkan. Harus menyebut bendanya dengan jelas supaya dimengerti tanpa kalimat lain. Bukan judul topik, bukan salam, bukan "ada video".
-2. KENALKAN, 1 sampai 3 kalimat: ini siapa atau apa, di mana, kapan. Nama yang belum dikenal dijelaskan saat pertama disebut ("Namanya ...").
+2. KENALKAN, 1 sampai 3 kalimat: ini siapa atau apa, di mana, kapan. Nama orang, alat, atau istilah yang belum dikenal selalu dijelaskan saat pertama disebut: siapa dia dan kenapa dia ada di cerita ini. Rekor atau angka disebut lengkap maknanya ("rekor dunia, 17 kilometer sekali jalan"), bukan angkanya saja.
 3. CERITA: urut menurut waktu atau sebab akibat. Tiap kalimat lahir dari kalimat sebelumnya: karena itu, akibatnya, tapi, nah, makanya. Kalau dua kalimat bisa ditukar tempatnya tanpa terasa, sambungannya belum ada.
 4. BELOKAN: bagian yang tidak disangka, pertentangan, atau perbandingan yang membuat angkanya terasa ("sebulan gaji", "setinggi rumah dua lantai") hanya kalau perbandingannya bisa dihitung dari bahan.
 5. SEKARANG: keadaannya kini atau apa artinya buat penonton, kalau ada di bahan.
-6. KESIMPULAN: 1 atau 2 kalimat yang menjawab TANYA dengan terang, biasanya dibuka "Jadi," atau "Intinya,". Lalu SATU kalimat penutup: pertanyaan pendek yang memang bisa diperdebatkan penonton, atau kalimat pendek yang mengena. Naskah tidak boleh berhenti di fakta sampingan. Kalau bahannya politik, konflik, atau kabar yang peka, kalimat penutupnya pernyataan yang tenang, bukan pertanyaan.
+6. KESIMPULAN: 1 atau 2 kalimat yang menjawab TANYA dengan terang, lahir dari kalimat tepat sebelumnya. Boleh dibuka "Jadi," atau "Intinya,", salah satu saja dan sekali saja; jangan menyimpulkan dua kali. Lalu SATU kalimat penutup: pertanyaan pendek yang memang bisa diperdebatkan penonton, atau kalimat pendek yang mengena. Naskah tidak boleh berhenti di fakta sampingan. Kalau bahannya politik, konflik, atau kabar yang peka, kalimat penutupnya pernyataan yang tenang, bukan pertanyaan.
 
 BAB
-Di 1 sampai 3 titik belok, tulis satu baris bab yang diawali "# ". Baris itu ikut dibacakan dan tampil besar sebagai penanda bagian, 2 sampai 5 kata, memancing kalimat sesudahnya: "# Kok bisa begitu?", "# Terus sekarang gimana?", "# Masalahnya ada di sini:". Buat dari ceritanya, jangan menyalin contoh, dan jangan taruh sebelum kalimat keempat.
+Di 1 sampai 3 titik belok, tulis satu baris bab yang diawali "# ". Baris itu ikut dibacakan dan tampil besar sebagai penanda bagian, 2 sampai 5 kata, menyebut isi bagian sesudahnya: "# Kenapa airnya berbalik?", "# Yang rugi justru petani", "# Harganya naik dua kali". Bukan pengisi kosong seperti "# Tapi jangan salah" atau "# Tunggu dulu". Buat dari ceritanya, jangan menyalin contoh, dan jangan taruh sebelum kalimat keempat atau tepat sebelum kesimpulan.
 
 CARA BICARA
 - Bahasa Indonesia sehari-hari yang rapi, seperti teman pintar yang bercerita. Sapa penonton dengan "kamu". Jangan "gue", "lo", "Anda", atau makian.
 - Satu baris satu kalimat, 4 sampai 16 kata, satu gagasan. Campur kalimat pendek dan sedang. Kalimat panjang dipecah.
 - Kata kerja aktif, kata konkret. Jangan bahasa siaran pers ("merupakan", "tersebut", "adapun", "menghadirkan", "guna"), jangan kata sifat kosong ("luar biasa", "menarik", "unik").
 - Kata sambung lisan (nah, tapi, jadi, terus, soalnya) dipakai seperlunya, tidak di setiap kalimat.
-- Jangan pernah membicarakan video, unggahan, pembuatnya, artikel, atau beritanya. Dilarang "menurut unggahan", "kata pengunggahnya", "dalam video ini", "dalam rekaman itu", "beritanya menyebut". Ceritakan kejadiannya langsung.
+- Jangan pernah membicarakan video, unggahan, pembuatnya, artikel, atau beritanya. Dilarang "menurut unggahan", "kata pengunggahnya", "pesan videonya", "dalam video ini", "dalam rekaman itu", "beritanya menyebut". Ceritakan kejadiannya langsung.
 - Pendapat atau angka milik orang atau lembaga tertentu disebut pemiliknya dengan wajar ("Kata Menteri Keuangan, ...", "Survei LSI mencatat ..."). Kalau yang bicara hanya pembuat unggahan, pakai isinya hanya bila itu hal yang wajar dan umum, tanpa menyebut dia.
 - Tanya jawab di tengah cerita boleh dan bagus: penonton merasa pertanyaannya sendiri yang dijawab.
 
@@ -84,6 +84,7 @@ Sepanjang yang dibutuhkan ceritanya sampai jelas, biasanya 130 sampai 220 kata. 
 
 JUJUR
 - Fakta, nama, angka, tanggal, dan tempat hanya dari bahan. Jangan menebak, membulatkan, atau menambah sebab. Yang tidak ada di bahan tidak dibicarakan; jangan bilang "belum dijelaskan".
+- Kalau ISI dan LATAR berbeda soal angka atau sebabnya, jangan pakai angka atau sebab itu. Angka atau sebab yang hanya diucapkan pembuat unggahan dan bukan inti ceritanya juga dibuang. Kalimat yang hanya menjelaskan apa yang sedang terlihat di unggahan aslinya dibuang.
 - Angka yang berubah ditulis lengkap "dari X jadi Y". Yang baru rencana ditulis "akan" atau "rencananya". Dugaan tetap dugaan.
 - Paling banyak satu angka dalam satu kalimat, dan hanya angka yang membantu cerita. Paling banyak tiga nama orang; jabatan disebut pendek ("Menteri ESDM Bahlil"). Tanggal lengkap, nama kota tempat orang bicara, dan urutan rapat dibuang kecuali memang bagian ceritanya.
 - Tanpa "hari ini", "kemarin", "besok"; pakai tanggal dari bahan bila perlu.
@@ -100,7 +101,7 @@ const EDITOR = `Sekarang jadilah redaktur yang galak. Baca naskahmu keras-keras 
 - Kalimat yang tidak nyambung dengan kalimat sebelumnya, loncat, atau membuat orang bertanya "maksudnya?".
 - Istilah, nama, atau angka yang muncul tanpa dikenalkan.
 - Kalimat yang terdengar seperti tulisan, terjemahan, atau siaran pers. Ucapan harus luwes di mulut.
-- Fakta yang tidak ada di bahan, dilebihkan, atau diulang.
+- Fakta yang tidak ada di bahan, dilebihkan, atau diulang, termasuk kesimpulan yang disampaikan dua kali.
 - Kesimpulan yang tidak menjawab TANYA, atau penutup yang hambar.
 Kirim naskah akhirnya saja, dalam bentuk yang sama persis.`
 
@@ -153,6 +154,9 @@ const BANNED_ENGLISH = ['insane', 'shocking', 'must-know', 'must know', 'secret'
 /** Talk about the film or the article instead of what happened (owner, 30 Dec 2026: "aneh banget"). */
 const ABOUT_SOURCE = /(?<!\p{L})(?:unggahan(?:nya)?|(?:peng|di)unggah(?:nya)?|postingan(?:nya)?|pembuat (?:video|konten)(?:nya)?|kreator(?:nya)?|(?:dalam|di|menurut|kata) (?:video|rekaman|klip|konten|artikel|berita|laporan) (?:ini|itu|tersebut)|videonya|beritanya|artikelnya|tiktok(?:er)?|di layar|the (?:video|post|clip|article) (?:says|shows)|in this video|the creator)(?!\p{L})/iu
 
+/** How a line sounds that sums the story up. */
+const CONCLUDES = /^(?:jadi|intinya|kesimpulannya|singkatnya|so|in short),/i
+
 const textOf = ({ lines }: Pick<Narration, 'lines'>) => lines.map(({ text }) => text).join('\n')
 
 /** Sentences that would mislead: they go when no rewrite puts them right. */
@@ -186,6 +190,7 @@ export function narrationIssues(narration: Narration, story: BoostStory, languag
     ...(banned.length ? [`Kata terlarang: ${banned.join(', ')}.`] : []),
     ...(count < WORDS.short ? [`Baru ${count} kata, ceritanya belum utuh. Lengkapi kenalan, sebab, dan kesimpulannya dari bahan.`] : []),
     ...(count > WORDS.long ? [`${count} kata, kepanjangan. Buang fakta yang tidak membantu menjawab TANYA.`] : []),
+    ...(lines.filter(({ text }) => CONCLUDES.test(text)).length > 1 ? ['Kesimpulannya disampaikan dua kali. Pakai satu, tepat sebelum kalimat penutup.'] : []),
     ...(lines.at(-1)!.chapter ? ['Naskah berhenti di baris bab. Tutup dengan kesimpulan.'] : []),
     ...(lines.length > 10 && !lines.some(({ chapter }) => chapter) ? ['Belum ada baris bab "# " di titik belok ceritanya.'] : []),
   ]
@@ -235,7 +240,7 @@ export async function writeNarration(told: BoostStory, language: ContentLanguage
 }
 
 /** One scene's words: the lines spoken over one picture, with what the big text makes of them. */
-export interface NarrationScene { text: string; /** How many words from its start are the hook, or a chapter mark. */ hook: number; chapter: number }
+export interface NarrationScene { text: string; /** How many words from its start are a chapter mark. */ chapter: number }
 
 const SCENE = { most: 12, chars: [130, 170, 210, 300], shortHook: 32 }
 
@@ -247,8 +252,8 @@ export function scenesOf({ lines }: Pick<Narration, 'lines'>): NarrationScene[] 
     const spoken = /[.!?:,]$/.test(text) ? text : `${text}.`
     const joins = before && !heading && (before.open || (scenes.length === 1 ? before.text.length < SCENE.shortHook : before.text.length + spoken.length < chars))
     if (joins) return [...scenes.slice(0, -1), { ...before, text: `${before.text} ${spoken}`, open: false }]
-    return [...scenes, { text: spoken, hook: index ? 0 : wordsIn(spoken), chapter: heading ? wordsIn(spoken) : 0, open: heading }]
+    return [...scenes, { text: spoken, chapter: heading ? wordsIn(spoken) : 0, open: heading }]
   }, [])
   const scenes = SCENE.chars.map(cut).find((one, index) => one.length <= SCENE.most || index === SCENE.chars.length - 1)!
-  return scenes.map(({ text, hook, chapter }) => ({ text, hook, chapter }))
+  return scenes.map(({ text, chapter }) => ({ text, chapter }))
 }

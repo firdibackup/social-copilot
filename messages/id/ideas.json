@@ -296,6 +296,8 @@
   },
   "reel": {
     "title": "Jadikan Reels",
+    "style": "Gaya teks",
+    "styleLater": "Bisa diganti lagi di editor.",
     "explain": "Berita ini jadi video dengan suara dan subtitle. Setelah jadi, semuanya bisa kamu ubah.",
     "voice": "Suara",
     "sound": {

@@ -12,7 +12,7 @@
 import { isCreditOf } from '../defaults'
 import { VIDEO_SIZES, type Keyframe, type Overlay, type TextItem, type VideoDoc, type VideoRatio } from '../doc'
 import { clipSpans } from '../timeline'
-import { captionLayout, captionPages } from './captions'
+import { captionArea, pagesOf } from './captions'
 import { isSoft } from './soft'
 import type { Sources } from './sources'
 import { CREDIT_LINE, inkOf } from './text'
@@ -136,12 +136,12 @@ function areaOf(ctx: CanvasRenderingContext2D, item: TextItem, fonts: Fonts, rat
 function captionAreas(ctx: CanvasRenderingContext2D, doc: VideoDoc, fonts: Fonts, ratio: VideoRatio): Area[] {
   const { width: W, height: H } = VIDEO_SIZES[ratio]
   if (!doc.captions.on) return []
-  return captionPages(doc.captions.words, doc.captions.wordsPerView).flatMap((page) => {
-    const layout = captionLayout(ctx, doc.captions, page.startMs, fonts, W, H)
+  return pagesOf(doc.captions).flatMap((page) => {
+    const layout = captionArea(ctx, doc.captions, page.startMs, fonts, W, H)
     if (!layout) return []
     const half = (layout.widest + layout.size * 0.7) / 2 / W
     const pad = layout.size * 0.18
-    return [{ left: 0.5 - half, right: 0.5 + half, top: (layout.top - pad) / H, bottom: (layout.top + layout.height + pad) / H, from: page.startMs, to: page.endMs }]
+    return [{ left: layout.cx / W - half, right: layout.cx / W + half, top: (layout.top - pad) / H, bottom: (layout.top + layout.height + pad) / H, from: page.startMs, to: page.endMs }]
   })
 }
 

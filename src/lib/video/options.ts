@@ -166,8 +166,8 @@ export interface ReelScene {
   scene: string
   /** The branded product this scene names. Only a picture of exactly that one may stand here. */
   product?: string
-  /** What the big text makes of its words: how many from the start are the hook or a chapter mark, and the ones that stand out. */
-  mark?: { hook?: number; chapter?: number; keys?: string[] }
+  /** What the big text makes of its words: how many from the start are a chapter mark, and the ones that stand out. */
+  mark?: { chapter?: number; keys?: string[] }
   picture: ReelPicture
   motion: Motion
   transition: Transition

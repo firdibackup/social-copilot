@@ -78,7 +78,7 @@ function answers(picks: () => string, { review = () => [], plan = draws, topics 
 const job = async () => ({ scope: { userId: 'u', accountId: 'a' }, job: { project_id: 'p' }, dir: await mkdtemp(join(tmpdir(), 'reel-')), signal: new AbortController().signal, check: async () => {} }) as unknown as JobContext
 const assemble = (scenes: readonly ReelScene[], spanMs: number) => (visuals: ReelVisual[][]) => buildReelDoc(
   scenes.map((line, index) => ({ scene: line, voice: { assetId: 'suara', durationMs: spanMs - 250, words: [] }, visuals: visuals[index] })),
-  { voiceName: 'ardi', ratePct: 0, calm: false, source: '', style: 'tegas', look: { colors: [], locale: 'id' } })
+  { voiceName: 'ardi', ratePct: 0, calm: false, source: '', look: { colors: [], locale: 'id' } })
 /** What the reel shows, by picture title: "kosong" for a scene without a picture of its own. */
 async function shown(count: number, adegan: unknown[], sensitive: boolean, spanMs = 4000, told: Told = {}) {
   answers(() => JSON.stringify({ gambar: told.gambar ?? [], adegan }), told)

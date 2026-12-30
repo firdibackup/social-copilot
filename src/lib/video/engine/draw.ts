@@ -5,6 +5,7 @@
 import { textUnit, type Clip, type Look, type Media, type Overlay, type TextItem, type VideoDoc } from '../doc'
 import { clamp, itemState, lerp } from './anim'
 import { drawCaptions } from './captions'
+import { drawSuperGround } from './supers'
 import { motionSpanOf } from './edit'
 import { layered } from './layout'
 import { hasLook, lookFilter, paintLook, supportsFilter } from './look'
@@ -434,6 +435,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, doc: VideoDoc, atMs: nu
 
   const texts = layered(ctx, doc, sources)
   for (const overlay of texts.overlays) if (isVisible(overlay, atMs)) drawOverlay(ctx, overlay, atMs, sources, W, H)
+  drawSuperGround(ctx, doc.captions, atMs, active && { index: doc.clips.indexOf(active.current.clip), sinceMs: atMs - active.current.startMs }, sources, W, H)
   drawScrim(ctx, doc, texts, atMs, sources, W, H, paintPicture)
   for (const item of texts.under) if (isVisible(item, atMs)) drawText(ctx, item, atMs, sources, W, H)
   drawCaptions(ctx, doc.captions, atMs, sources, W, H)

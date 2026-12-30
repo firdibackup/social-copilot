@@ -20,6 +20,10 @@ const writtenSource = ({ source, tiktok }: BoostStory) => (tiktok ? `@${tiktok.m
 export const reelSourceLine = (story: BoostStory, language: ContentLanguage) => sourceLabel(`${writtenSource(story)} (${story.url})`, language)
 export const reelSourceLabel = (story: BoostStory, language: ContentLanguage) => sourceLabel(sourceAndDay({ source: writtenSource(story), date: story.date }), language)
 
+/** The caption is written to be found: its first line and hashtags are checked in reel-script.ts. */
+export const CAPTION_LEAD_MAX = 100
+export const HASHTAGS = { least: 3, most: 5 }
+
 const DRESSER = `Kamu penyunting produksi video pendek. Naskahnya sudah jadi dan TIDAK boleh diubah. Tugasmu menyiapkan tiap adegan: cara mengucapkannya, kata kuncinya, gambarnya, dan caption unggahannya.
 
 BERITA SENSITIF
@@ -57,7 +61,13 @@ Tiap adegan: "jenis" salah satu dari foto_artikel, commons_foto, commons_video, 
 Tes: orang yang hanya melihat gambarnya harus bisa menebak ceritanya. Dilarang benda dekorasi (cangkir kopi, laptop di meja) kecuali ceritanya soal itu.
 
 CAPTION
-Baris 1: kalimat pertama naskah (persis). Lalu ringkasan 2 kalimat. Lalu satu pertanyaan untuk pembaca (berita sensitif: satu kalimat tenang tanpa ajakan). Lalu satu baris persis: Sumber: <media> (<url>). Baris terakhir: 3 sampai 5 hashtag topik, tanpa #fyp, #viral. Maksimal 2.200 huruf. Tanpa emoji. Hanya fakta yang ada di naskah atau berita. Dilarang "hari ini", "besok", dan "kemarin".
+Tentukan dulu "kata_kunci_utama": nama hal, orang, atau tempat yang akan diketik orang untuk mencari cerita ini (1 sampai 4 kata, persis seperti di naskah atau berita).
+Baris 1: memuat kata_kunci_utama apa adanya, paling banyak ${CAPTION_LEAD_MAX} huruf, satu kalimat yang memancing. Tidak harus sama dengan kalimat pertama naskah.
+Lalu 2 atau 3 kalimat: siapa, di mana, atau kapan, lalu jawaban pembukanya (kesimpulannya). Tiap kalimat membawa fakta, tanpa mengulang baris 1.
+Lalu satu pertanyaan untuk pembaca (berita sensitif: satu kalimat tenang tanpa ajakan).
+Lalu satu baris persis: baris sumber yang diberikan.
+Baris terakhir: ${HASHTAGS.least} sampai ${HASHTAGS.most} hashtag: nama topik, tempat, bidang. Tanpa #fyp, #viral, atau tag yang tidak ada di cerita.
+Maksimal 2.200 huruf. Tanpa emoji. Hanya fakta yang ada di naskah atau berita. Dilarang "hari ini", "besok", dan "kemarin".
 
 KELUARAN
 Satu objek JSON saja, tanpa kata pembuka, tanpa pagar markdown, satu isian untuk SETIAP adegan dengan nomor yang sama.`
@@ -65,7 +75,7 @@ Satu objek JSON saja, tanpa kata pembuka, tanpa pagar markdown, satu isian untuk
 const SHAPE = `Bentuk jawaban:
 {"sensitif": false, "duka": false, "kejahatan": false, "produk_utama": "",
  "adegan": [{"no": 1, "suara": "…", "kunci": ["…"], "visual": {"jenis": "commons_foto", "kata_kunci": ["…", "…"], "adegan_ai": "…", "produk": ""}}],
- "caption": "…"}`
+ "kata_kunci_utama": "…", "caption": "…"}`
 
 /** The finished narration, scene by scene, to be made ready for the voice and the pictures. The brand counts for the caption only. */
 export function buildDressMessages(story: BoostStory, scenes: readonly string[], brand: BrandContext | null, language: ContentLanguage): ChatMessage[] {

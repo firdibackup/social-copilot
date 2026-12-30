@@ -13,7 +13,6 @@ import { db } from '../supabase'
 import { TEMPLATE_CAPTION_MAX } from '../template-fill-ai'
 import { getTikTokTrend } from '../tiktok-trends'
 import { canMakeReels, mayUseTikTok } from './access'
-import type { SupersLook } from './doc'
 import { answered, VideoError } from './error'
 import type { JobContext } from './job-runner'
 import { updateVideoJob } from './jobs'
@@ -31,10 +30,10 @@ import { parseVideoDoc } from './validate'
 import { speak, type SpokenLine } from './voice'
 
 /**
- * `tiktok`: `trendId` is a film from Viral di TikTok, told with this pillar and angle; without it, a news story. `style`: how the
- * spoken words stand on the screen; a job from before 30 Dec 2026 has none.
+ * `tiktok`: `trendId` is a film from Viral di TikTok, told with this pillar and angle; without it, a news story. `textStyle`:
+ * how the spoken words stand on the screen, the id of one of `SUPER_PRESETS`; the first of them without one.
  */
-export interface ReelPayload { trendId: string; language: ContentLanguage; voice: VoiceName; music: boolean; style?: SupersLook; tiktok?: TikTokAngle }
+export interface ReelPayload { trendId: string; language: ContentLanguage; voice: VoiceName; music: boolean; textStyle?: string; tiktok?: TikTokAngle }
 
 /** A film from Viral di TikTok as a story, with the film itself for its scenes. Asks again who may have it: the job may have waited. */
 async function tikTokSource(trendId: string, told: TikTokAngle, { scope, dir, signal }: JobContext, locale: 'id' | 'en'): Promise<BoostSource & { tiktok: TikTok }> {
@@ -55,7 +54,7 @@ const FRAME_ROLES = ['utama', 'sekunder', 'aksen'] as const
 const brandColors = (kit: BrandVisual | null) => FRAME_ROLES.flatMap((role) => kit?.colors.find((color) => color.role === role)?.hex ?? [])
 
 /** A Boost story as a finished project: script, voice, subtitles, pictures. Charged once, and only when it is stored. */
-export async function makeReel(context: JobContext, { trendId, language, voice, music, style = 'tegas', tiktok: told }: ReelPayload): Promise<void> {
+export async function makeReel(context: JobContext, { trendId, language, voice, music, textStyle, tiktok: told }: ReelPayload): Promise<void> {
   const { job, scope, dir, signal, report, check } = context
   const locale = language === 'en' ? 'en' : 'id'
   // The switch may have closed since it was queued; it holds no credits yet.
@@ -101,7 +100,7 @@ export async function makeReel(context: JobContext, { trendId, language, voice, 
     const look = { colors: brandColors(kit), font: isGoogleFont(kit?.headingFont) ? kit.headingFont : undefined, locale } as const
     const assemble = (visuals: ReelVisual[][]) => buildReelDoc(
       script.scenes.map((scene, index) => ({ scene, voice: spoken[index], visuals: visuals[index] })),
-      { voiceName: voice, ratePct: RATE_PCT, calm: script.sensitive, source: reelSourceLabel(story, language), style, look, music: track },
+      { voiceName: voice, ratePct: RATE_PCT, calm: script.sensitive, source: reelSourceLabel(story, language), textStyle, look, music: track },
     )
     // The face of somebody in a TikTok has no place in a story of harm or fraud.
     const tiktok = script.sensitive || script.crime ? null : film?.tiktok ?? await openTikTok(scope.userId, signal)
