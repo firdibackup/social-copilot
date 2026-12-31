@@ -296,7 +296,7 @@ function Sites({ title, sites, text, muted }: { title: string; sites: typeof LIN
       <p className="text-[13px] font-medium text-ink">{title}</p>
       <ul className="flex flex-wrap gap-1.5">
         {sites.map(([name, Icon]) => (
-          <li key={name} className={cx('flex items-center gap-1.5 rounded-lg border border-line px-2 py-1.5 text-xs', muted ? 'text-ink-muted' : 'text-ink')}><Icon size={14} className="shrink-0" />{name}</li>
+          <li key={name} className={cx('flex items-center gap-1.5 rounded-lg border border-hairline px-2 py-1.5 text-xs', muted ? 'text-ink-muted' : 'text-ink')}><Icon size={14} className="shrink-0" />{name}</li>
         ))}
       </ul>
       <p className="text-xs text-ink-muted">{text}</p>
@@ -348,7 +348,7 @@ function LinkForm() {
       </button>
       {busy && <p role="status" className="text-xs text-ink-muted">{t('media.fetching', { step: t(`steps.${job?.step || 'waiting'}`), percent: job?.progress ?? 0 })}</p>}
       {error === 'source_blocked' ? <Note tone="bad" icon={Ban} title={t('media.refused')} text={t('media.refusedHint')} /> : error && <p role="alert" className={ALERT}>{t(`errors.${error}`)}</p>}
-      <div className="border-t border-line pt-3"><Sites title={t('media.linkRefuses')} sites={REFUSING_SITES} text={t('media.linkRefusesHint')} muted /></div>
+      <div className="border-t border-hairline pt-3"><Sites title={t('media.linkRefuses')} sites={REFUSING_SITES} text={t('media.linkRefusesHint')} muted /></div>
     </form>
   )
 }

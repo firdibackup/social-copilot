@@ -45,3 +45,8 @@ it('still calls a live stream a link that cannot be used', async () => {
   site({})
   await expect(get()).rejects.toMatchObject({ code: 'link_unsupported' })
 })
+
+it('calls it a refusal when the site names the video and then keeps the film', async () => {
+  vi.mocked(run).mockRejectedValue(new Error('yt-dlp: kode 1: ERROR: ffmpeg exited with code 8'))
+  await expect(get('https://youtu.be/abc')).rejects.toMatchObject({ code: 'source_blocked' })
+})

@@ -41,7 +41,8 @@ export const LINK_CLIP_MS = 60_000
 /** A link to a longer video is refused, however short the piece asked for (owner, 31 Dec 2026). A "5 minute" file is often a fraction over. */
 export const LINK_MAX_MS = 301_000
 
-const REFUSED = /confirm you.re not a bot|sign in|log ?in|cookies|private|HTTP Error 40[13]|HTTP Error 429|too many requests|not available in your|rate.?limit|blocked|age.?restrict|members.only/i
+// FFmpeg ends with code 8 on an HTTP error: YouTube sometimes names the video and then refuses the film itself.
+const REFUSED = /ffmpeg exited with code 8\b|confirm you.re not a bot|sign in|log ?in|cookies|private|HTTP Error 40[13]|HTTP Error 429|too many requests|not available in your|rate.?limit|blocked|age.?restrict|members.only/i
 const UNSUPPORTED = /unsupported url|no suitable extractor|no video|not a video|does not pass filter|requested format is not available/i
 
 const text = (value: unknown, max: number) => typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, max) : ''
