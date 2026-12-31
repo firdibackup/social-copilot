@@ -205,7 +205,7 @@ export function CanvasLayer({ safe }: { safe: boolean }) {
   const lead = picked.length === 1 && selection.length === 1 && (picked[0].kind === 'text' || picked[0].kind === 'overlay') ? picked[0] : null
   const shape = lead?.kind === 'overlay' && doc.overlays.some((item) => item.id === lead.id && item.media.kind === 'color')
   // The grips at the corners of a line would lie on top of those at its ends.
-  const thin = shape && lead ? (lead.height < H * 0.05 ? 'low' : lead.width < W * 0.08 ? 'narrow' : null) : null
+  const thin = shape && lead ? (lead.height < H * 0.08 ? 'low' : lead.width < W * 0.08 ? 'narrow' : null) : null
   const typed = typing ? doc.texts.find((item) => item.id === typing.id) : undefined
   const typedBox = typed && boxes.find((box) => box.id === typed.id)
   const place = (box: Box) => ({
