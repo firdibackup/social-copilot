@@ -13,6 +13,7 @@ import { FiltersPanel } from './panel-filters'
 import { MusicPanel } from './panel-music'
 import { ScriptPanel } from './panel-script'
 import { SfxPanel } from './panel-sfx'
+import { ShapesPanel } from './panel-shapes'
 import { TextPanel } from './panel-text'
 import { TransitionsPanel } from './panel-transitions'
 import { VoicePanel } from './panel-voice'
@@ -20,7 +21,7 @@ import { Whole, WholeOnly } from './use-focus'
 import { ToolTabs } from './tool-rail'
 
 const BODY: Record<PanelId, ComponentType> = {
-  script: ScriptPanel, media: MediaPanel, text: TextPanel, components: ComponentsPanel, captions: CaptionsPanel, effects: EffectsPanel, transitions: TransitionsPanel, filters: FiltersPanel, voice: VoicePanel, music: MusicPanel, sfx: SfxPanel, cover: CoverPanel,
+  script: ScriptPanel, media: MediaPanel, text: TextPanel, shapes: ShapesPanel, components: ComponentsPanel, captions: CaptionsPanel, effects: EffectsPanel, transitions: TransitionsPanel, filters: FiltersPanel, voice: VoicePanel, music: MusicPanel, sfx: SfxPanel, cover: CoverPanel,
 }
 /** These stay alive behind another tool: an upload, a recording or a sentence being spoken goes on. */
 const KEPT: readonly PanelId[] = ['script', 'media', 'captions', 'voice', 'music', 'sfx', 'cover']

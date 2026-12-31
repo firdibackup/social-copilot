@@ -4,7 +4,7 @@ import { newCredit } from '../defaults'
 import type { TextItem, TextStyle, VideoDoc } from '../doc'
 import { drawFrame } from './draw'
 import { loadDocFonts } from './node/fonts'
-import { boxShown, isAutoShade, setAutoShade, softBox, switchBox } from './soft'
+import { boxForm, boxShown, isAutoShade, reformBox, setAutoShade, softBox, switchBox } from './soft'
 import { clip, doc, text, textStyle, transform } from './test-doc'
 import { setText } from './text'
 
@@ -97,7 +97,19 @@ describe('a soft box', () => {
     expect(boxShown(off)).toBe(false)
     expect(edge(onWhite({ texts: [title(off)] })).every((value) => value === 255)).toBe(true)
     expect(switchBox(off, true)).toEqual(softBox(0.7))
-    expect(switchBox(null, true)).toEqual(softBox(0.7))
+  })
+
+  it('is told apart from a plain box, which the switch brings the first time', () => {
+    const plain = switchBox(null, true)!
+    expect([softBox(), plain, { ...softBox(), shape: 'note' as const }].map(boxForm)).toEqual(['soft', 'plain', 'note'])
+    for (const box of [plain, reformBox({ ...softBox(), color: '#c8242f' }, 'plain')]) {
+      // Nothing of a shade beside it.
+      expect(edge(onWhite({ texts: [title(box)] })).every((value) => value === 255)).toBe(true)
+    }
+    expect(reformBox({ ...softBox(), color: '#c8242f' }, 'plain').color).toBe('#c8242f')
+    expect(isAutoShade(reformBox(plain, 'soft'))).toBe(true)
+    // The corners of a bubble made from a shade are not those of a shade.
+    expect(boxForm(reformBox(reformBox(softBox(), 'round'), 'plain'))).toBe('plain')
   })
 
   it('follows the picture only when it is automatic, also at a strength the app itself uses', () => {

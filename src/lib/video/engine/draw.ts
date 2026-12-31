@@ -2,7 +2,7 @@
  * One frame of a project. The preview and the server render call this same function, so they look the same. It
  * draws to the whole canvas of `ctx`, whatever its size: everything in the doc is a fraction of it.
  */
-import { textUnit, type Clip, type Component, type Crop, type Look, type Media, type Overlay, type TextItem, type VideoDoc } from '../doc'
+import { textUnit, type Clip, type Component, type Crop, type Look, type Media, type Overlay, type Shape, type TextItem, type VideoDoc } from '../doc'
 import { CLEAR, componentsIn, contentsDoc } from '../nested'
 import { clamp, itemState, lerp } from './anim'
 import { drawCaptions } from './captions'
@@ -13,6 +13,7 @@ import { gradeCanvas, gradeOf } from './grade'
 import { hasLook, lookFilter, paintLook, supportsFilter } from './look'
 import { measureClips, type PaintPicture } from './measure'
 import { drawScrim } from './scrim'
+import { drawShape } from './shape'
 import { isSoft } from './soft'
 import { innerSources, resolveSources, type DrawSources, type Picture, type Sources } from './sources'
 import { directed, graphemes } from './scripts'
@@ -360,6 +361,12 @@ function adjusted(ctx: CanvasRenderingContext2D, { id, look, effects }: Overlay,
   return (hasEffects(effects) && sources.shade(id, made, shaderOf(effects, W, H, H, Math.max(0, localMs) / 1000))) || made.canvas
 }
 
+/** The corners and the line of a shape on a canvas of its own, as large as they are on one of `W` × `H`. */
+const shapeAlone = ({ radius }: Overlay, shape: Shape, W: number, H: number, own: { width: number; height: number }): Pick<Overlay, 'radius' | 'shape'> => ({
+  radius: (radius * W) / own.width,
+  shape: { ...shape, ...(shape.line && { line: { ...shape.line, width: (shape.line.width * textUnit(W, H)) / textUnit(own.width, own.height) } }) },
+})
+
 function drawOverlay(ctx: CanvasRenderingContext2D, item: Overlay, atMs: number, sources: Sources, W: number, H: number) {
   const localMs = atMs - item.startMs
   const state = itemState(item, localMs)
@@ -383,7 +390,7 @@ function drawOverlay(ctx: CanvasRenderingContext2D, item: Overlay, atMs: number,
     ctx.rect(width * (state.wipe[0] - 0.5), -height / 2, width * (state.wipe[1] - state.wipe[0]), height)
     ctx.clip()
   }
-  if (item.radius > 0) {
+  if (item.radius > 0 && !item.shape) {
     roundedRect(ctx, -width / 2, -height / 2, width, height, item.radius * W)
     ctx.clip()
   }
@@ -401,12 +408,16 @@ function drawOverlay(ctx: CanvasRenderingContext2D, item: Overlay, atMs: number,
     const plain = sources.scratch(`fx:${item.id}`, Math.ceil(width * res), Math.ceil(height * res))
     plain.ctx.clearRect(0, 0, plain.width, plain.height)
     const still = { x: 0.5, y: 0.5, scale: 1, rotation: 0, opacity: 1 }
-    drawOverlay(plain.ctx, { ...item, effects: undefined, blend: undefined, transform: still, keyframes: [], enter: 'none', exit: 'none', loop: undefined, width: 1, height: 1, radius: 0 }, atMs, sources, plain.width, plain.height)
+    drawOverlay(plain.ctx, { ...item, effects: undefined, blend: undefined, transform: still, keyframes: [], enter: 'none', exit: 'none', loop: undefined, width: 1, height: 1, radius: 0, ...(item.shape && shapeAlone(item, item.shape, W * res, H * res, plain)) }, atMs, sources, plain.width, plain.height)
     const shader = shaderOf(item.effects ?? {}, plain.width, plain.height, H * res, Math.max(0, localMs) / 1000, moving)
     ctx.drawImage(sources.shade(item.id, plain, shader) ?? plain.canvas, -width / 2, -height / 2, width, height)
   } else if (item.media.kind === 'color') {
-    ctx.fillStyle = colorFill(ctx, item.media, atMs, -width / 2, -height / 2, width, height)
-    ctx.fillRect(-width / 2, -height / 2, width, height)
+    const fill = colorFill(ctx, item.media, atMs, -width / 2, -height / 2, width, height)
+    if (item.shape) drawShape(ctx, item.shape, fill, width, height, item.radius * W, textUnit(W, H))
+    else {
+      ctx.fillStyle = fill
+      ctx.fillRect(-width / 2, -height / 2, width, height)
+    }
   } else {
     const loaded = pictureOf(sources, item.media, localMs)
     if (loaded) {
@@ -561,11 +572,33 @@ function paintIcon(ctx: CanvasRenderingContext2D, id: IconId, x: number, size: n
 }
 
 /** One clip and what lies on it, without words: the picture the shade behind them is measured on. */
+/**
+ * Where each overlay lies: 0 under the ground of large subtitles, 1 over it, 2 over the shade behind words as well.
+ * A component made of words and shapes, such as a price tag, stays as bright as it was made over that ground, with all
+ * that follows. A shape keeps the colour that was picked for it, unless a layer that covers it lies lower.
+ */
+function levels(overlays: Overlay[]): number[] {
+  const graphic = overlays.findIndex(({ media }) => media.kind === 'group' && !media.clips.length)
+  const found: number[] = overlays.map((_, i) => (graphic >= 0 && i >= graphic ? 1 : 0))
+  for (let i = overlays.length - 1; i >= 0; i--) {
+    const { shape, startMs, durationMs } = overlays[i]
+    if (!shape) continue
+    found[i] = 2
+    for (let k = i + 1; k < overlays.length; k++) {
+      if (overlays[k].startMs < startMs + durationMs && overlays[k].startMs + overlays[k].durationMs > startMs) found[i] = Math.min(found[i], found[k])
+    }
+  }
+  return found
+}
+
 const paintPicture: PaintPicture = (ctx, doc, span, atMs, sources) => {
   const W = ctx.canvas.width
   const H = ctx.canvas.height
   drawClip(ctx, doc, span, atMs, sources, W, H)
-  for (const overlay of layered(ctx, doc, sources).overlays) if (isVisible(overlay, atMs)) drawOverlay(ctx, overlay, atMs, sources, W, H)
+  const { overlays } = layered(ctx, doc, sources)
+  const level = levels(overlays)
+  // What lies over the shade does not ask for more of it.
+  for (const [i, overlay] of overlays.entries()) if (level[i] < 2 && isVisible(overlay, atMs)) drawOverlay(ctx, overlay, atMs, sources, W, H)
 }
 
 /**
@@ -614,14 +647,13 @@ function drawLayers(ctx: CanvasRenderingContext2D, doc: VideoDoc, atMs: number, 
   }
 
   const texts = layered(ctx, doc, sources)
-  // A component made of words and shapes, such as a price tag, stays as bright as it was made over the ground of large subtitles.
-  const graphic = texts.overlays.findIndex(({ media }) => media.kind === 'group' && !media.clips.length)
-  const under = graphic < 0 ? texts.overlays.length : graphic
-  const layers = (from: number, to: number) => { for (const overlay of texts.overlays.slice(from, to)) if (isVisible(overlay, atMs)) drawOverlay(ctx, overlay, atMs, sources, W, H) }
-  layers(0, under)
+  const level = levels(texts.overlays)
+  const layers = (at: number) => { for (const [i, overlay] of texts.overlays.entries()) if (level[i] === at && isVisible(overlay, atMs)) drawOverlay(ctx, overlay, atMs, sources, W, H) }
+  layers(0)
   drawSuperGround(ctx, doc.captions, atMs, active && { index: doc.clips.indexOf(active.current.clip), sinceMs: atMs - active.current.startMs }, sources, W, H)
-  layers(under, texts.overlays.length)
+  layers(1)
   drawScrim(ctx, doc, texts, atMs, sources, W, H, paintPicture)
+  layers(2)
   for (const item of texts.under) if (isVisible(item, atMs)) drawText(ctx, item, atMs, sources, W, H)
   drawCaptions(ctx, doc.captions, atMs, sources, W, H)
   // Over everything, so nothing ever hides who made a picture.

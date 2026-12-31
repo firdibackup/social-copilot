@@ -4,8 +4,8 @@ import { AlignCenter, AlignLeft, AlignRight, ChevronDown } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useId, useState, type ReactNode } from 'react'
 import { FontPicker } from '@/components/font-picker'
-import { BUBBLES, type Bubble, type Look, type TextStyle } from '@/lib/video/doc'
-import { boxShown, isAutoShade, isSoft, setAutoShade, switchBox } from '@/lib/video/engine/soft'
+import { BUBBLES, type Look, type TextStyle } from '@/lib/video/doc'
+import { boxForm, boxShown, isAutoShade, isSoft, PLAIN_RADIUS, reformBox, setAutoShade, switchBox, type BoxForm } from '@/lib/video/engine/soft'
 import { Color, cx, FOCUS, percent, Select, Slider, Switch } from './controls'
 
 /** One drag, one typed line or one colour pick is one undo step: the number moves on when it ends. */
@@ -101,10 +101,10 @@ export function Decor({ style, change, open, more }: { style: TextStyle; change:
       <Switch label={t('inspector.box')} on={boxShown(box)} onChange={(on) => once({ box: switchBox(box, on) })} />
       {box && boxShown(box) && (
         <>
-          {more && (
-            <Select<Bubble | 'plain'> label={t('kanvas.panel.boxShape')} value={box.shape ?? 'plain'} options={[['plain', t('kanvas.panel.boxPlain')] as const, ...BUBBLES.map((key) => [key, t(`choices.bubble.${key}`)] as const)]}
-              onChange={(shape) => once({ box: { ...box, auto: false, shape: shape === 'plain' ? undefined : shape } })} />
-          )}
+          <Select<BoxForm> label={t('kanvas.panel.boxShape')} value={boxForm(box)} onChange={(form) => once({ box: reformBox(box, form) })}
+            options={[['plain', t('kanvas.panel.boxPlain')] as const, ['soft', t('kanvas.panel.boxSoft')] as const, ...(more ? BUBBLES : []).map((key) => [key, t(`choices.bubble.${key}`)] as const)]} />
+          {isSoft(box) && <p className="text-xs leading-relaxed text-ink-muted">{t('kanvas.panel.boxSoftHint')}</p>}
+          {boxForm(box) === 'plain' && <Dial label={t('inspector.radius')} min={0} max={0.1} step={0.002} value={box.radius} show={percent(box.radius)} reset={PLAIN_RADIUS} tag="boxRadius" onChange={(radius, tag) => change({ box: { ...box, radius } }, tag)} />}
           <Ink label={t('kanvas.panel.boxColor')} value={box.color} tag="boxColor" onChange={(color, tag) => change({ box: { ...box, color } }, tag)} />
           {isSoft(box) && (
             <div>

@@ -7,7 +7,7 @@ import { cssFamily } from '@/lib/google-fonts'
 import { assetIdOf, textUnit, VIDEO_SIZES, type Clip, type Overlay, type TextItem, type VideoDoc } from '@/lib/video/doc'
 import { keyframed } from '@/lib/video/engine/anim'
 import { hitBox, insideBox, type Box } from '@/lib/video/engine/boxes'
-import { focusBy, rotateBy, scaleBy, snapBox, widthBy, type Point } from '@/lib/video/engine/drag'
+import { focusBy, rotateBy, scaleBy, sizeBy, snapBox, widthBy, type Point } from '@/lib/video/engine/drag'
 import { setTransform } from '@/lib/video/engine/keyframes'
 import { SAFE } from '@/lib/video/presets'
 import { cx } from './controls'
@@ -20,7 +20,7 @@ const SLOP = 3
 const STICK = 6
 const clamp01 = (value: number) => Math.min(0.95, Math.max(0.05, value))
 
-type Mode = 'move' | 'scale' | 'rotate' | 'width'
+type Mode = 'move' | 'scale' | 'rotate' | 'width' | 'wide' | 'high'
 interface Gesture {
   mode: Mode
   box: Box
@@ -98,7 +98,7 @@ export function CanvasLayer({ safe }: { safe: boolean }) {
       const from = movingIn(now.start).find((one) => one.id === item.id)
       const next = from && patch(from)
       if (next === null) full = true
-      return next ? { ...item, transform: next.transform, keyframes: next.keyframes, ...('text' in next && { width: next.width, style: next.style, pinned: next.pinned }) } : item
+      return next ? { ...item, transform: next.transform, keyframes: next.keyframes, ...('text' in next && { width: next.width, style: next.style, pinned: next.pinned }), ...('media' in next && { width: next.width, height: next.height }) } : item
     }
     edit((before) => {
       // A moved item of a card takes its whole card out of the 9:16 design, as `now.start` already has it.
@@ -124,6 +124,14 @@ export function CanvasLayer({ safe }: { safe: boolean }) {
 
     if (now.mode === 'scale') return change(now, (item) => setTransform(item, { scale: scaleBy(box.scale, origin, now.from, at) }, local(item)))
     if (now.mode === 'rotate') return change(now, (item) => setTransform(item, { rotation: rotateBy(box.rotation, origin, now.from, at, event.shiftKey) }, local(item)))
+    if (now.mode === 'wide' || now.mode === 'high') {
+      const [axis, whole] = now.mode === 'wide' ? ['width', W] as const : ['height', H] as const
+      const pulled = sizeBy(box, axis, now.side, dx, dy, whole * 0.01)
+      return change(now, (item) => {
+        const rest = keyframed(item.transform, item.keyframes, local(item))
+        return setTransform({ ...item, [axis]: pulled.size / whole }, { x: rest.x + pulled.dx / W, y: rest.y + pulled.dy / H }, local(item))
+      })
+    }
     if (now.mode === 'width') return change(now, (item) => ({ ...item, width: widthBy(box, now.side, dx, dy, W) }))
 
     if (box.kind === 'clip') {
@@ -195,6 +203,9 @@ export function CanvasLayer({ safe }: { safe: boolean }) {
 
   const picked = boxes.filter((box) => selection.includes(box.id))
   const lead = picked.length === 1 && selection.length === 1 && (picked[0].kind === 'text' || picked[0].kind === 'overlay') ? picked[0] : null
+  const shape = lead?.kind === 'overlay' && doc.overlays.some((item) => item.id === lead.id && item.media.kind === 'color')
+  // The grips at the corners of a line would lie on top of those at its ends.
+  const thin = shape && lead ? (lead.height < H * 0.08 ? 'low' : lead.width < W * 0.08 ? 'narrow' : null) : null
   const typed = typing ? doc.texts.find((item) => item.id === typing.id) : undefined
   const typedBox = typed && boxes.find((box) => box.id === typed.id)
   const place = (box: Box) => ({
@@ -220,11 +231,14 @@ export function CanvasLayer({ safe }: { safe: boolean }) {
       ))}
       {lead && !typing && (
         <div className="pointer-events-none absolute" style={place(lead)} onPointerDown={grab}>
-          {CORNERS.map(([x, y]) => (
+          {!thin && CORNERS.map(([x, y]) => (
             <Handle key={`${x}${y}`} grip="scale" name={t('resize')} cursor={x === y ? 'cursor-nwse-resize' : 'cursor-nesw-resize'} style={{ left: `${x * 100}%`, top: `${y * 100}%` }}><span className="size-3 rounded-[3px] border-2 border-accent bg-[#fff]" /></Handle>
           ))}
           {lead.kind === 'text' && ([-1, 1] as const).map((side) => (
             <Handle key={side} grip={`width:${side}`} name={t('wider')} cursor="cursor-ew-resize" style={{ left: side < 0 ? '0%' : '100%', top: '50%' }}><span className="h-5 w-1.5 rounded-full border border-accent bg-[#fff]" /></Handle>
+          ))}
+          {shape && SIDES.map(([grip, x, y, name, cursor, bar]) => !(thin === 'low' && grip.startsWith('high')) && !(thin === 'narrow' && grip.startsWith('wide')) && (
+            <Handle key={grip} grip={grip} name={t(name)} cursor={cursor} style={{ left: x, top: y }}><span className={cx('rounded-full border border-accent bg-[#fff]', bar)} /></Handle>
           ))}
           <Handle grip="rotate" name={t('rotate')} cursor="cursor-grab" style={{ left: '50%', top: 'calc(100% + 22px)' }}>
             <span className="size-3.5 rounded-full border-2 border-accent bg-[#fff]" />
@@ -249,6 +263,10 @@ export function CanvasLayer({ safe }: { safe: boolean }) {
 }
 
 const CORNERS = [[0, 0], [1, 0], [0, 1], [1, 1]] as const
+const SIDES = [
+  ['wide:-1', '0%', '50%', 'wider', 'cursor-ew-resize', 'h-5 w-1.5'], ['wide:1', '100%', '50%', 'wider', 'cursor-ew-resize', 'h-5 w-1.5'],
+  ['high:-1', '50%', '0%', 'higher', 'cursor-ns-resize', 'h-1.5 w-5'], ['high:1', '50%', '100%', 'higher', 'cursor-ns-resize', 'h-1.5 w-5'],
+] as const
 
 /** A grip with a hit area larger than it looks. */
 function Handle({ grip, name, cursor, style, children }: {

@@ -23,7 +23,7 @@ import { PANEL_ICONS } from './tool-rail'
 import { usePlayhead } from './use-player'
 
 /** The filters' own panel stays on the laptop; the rest does the whole job on a phone. */
-const TABS: readonly PanelId[] = ['script', 'media', 'text', 'components', 'captions', 'effects', 'transitions', 'filters', 'voice', 'music', 'sfx', 'cover']
+const TABS: readonly PanelId[] = ['script', 'media', 'text', 'shapes', 'components', 'captions', 'effects', 'transitions', 'filters', 'voice', 'music', 'sfx', 'cover']
 
 const watchKeyboard = (changed: () => void) => {
   window.visualViewport?.addEventListener('resize', changed)
@@ -217,7 +217,7 @@ function Placed() {
     )
   }
   if (panel === 'transitions' && doc.clips.length > 1) return <p className="px-4 pb-3 text-[13px] text-ink-muted">{h('joints')}</p>
-  const rows = panel === 'media' || panel === 'components' || panel === 'effects' ? doc.overlays.filter(({ media }) => (media.kind === 'group' ? 'components' : media.kind === 'adjust' ? 'effects' : 'media') === panel).map((item) => ({ ...item, name: nameOf(item.media) }))
+  const rows = panel === 'media' || panel === 'shapes' || panel === 'components' || panel === 'effects' ? doc.overlays.filter(({ media }) => (media.kind === 'group' ? 'components' : media.kind === 'adjust' ? 'effects' : media.kind === 'color' ? 'shapes' : 'media') === panel).map((item) => ({ ...item, name: nameOf(item) }))
     : panel === 'music' || panel === 'sfx' ? doc.audio.filter((item) => item.role === panel).map((item) => ({ ...item, name: files[item.assetId]?.title || t(`timeline.${item.role}`) }))
       : panel === 'voice' ? doc.audio.filter((item) => item.role === 'voice' && !item.voice).map((item) => ({ ...item, name: files[item.assetId]?.title || t('timeline.voice') }))
         : []

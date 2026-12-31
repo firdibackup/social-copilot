@@ -165,7 +165,8 @@
     "audio": "Audio",
     "effects": "Effects",
     "sfx": "Sound effects",
-    "components": "Components"
+    "components": "Components",
+    "shapes": "Shapes"
   },
   "preview": {
     "label": "Video preview",
@@ -739,8 +740,8 @@
       "heartbeat": "Heartbeat"
     },
     "bubble": {
-      "round": "Round",
-      "square": "Square",
+      "round": "Round bubble",
+      "square": "Square bubble",
       "oval": "Oval",
       "think": "Thought",
       "shout": "Shout",
@@ -758,6 +759,52 @@
       "single": "One word only",
       "shine": "Word lights up",
       "dim": "Others dimmed"
+    },
+    "shape": {
+      "rect": "Rectangle",
+      "ellipse": "Ellipse",
+      "triangle": "Triangle",
+      "rightTriangle": "Right triangle",
+      "diamond": "Diamond",
+      "pentagon": "Pentagon",
+      "hexagon": "Hexagon",
+      "octagon": "Octagon",
+      "star": "Star",
+      "star4": "4-point star",
+      "burst": "Burst",
+      "heart": "Heart",
+      "cross": "Plus",
+      "ring": "Ring",
+      "halfCircle": "Half circle",
+      "quarterCircle": "Quarter circle",
+      "parallelogram": "Parallelogram",
+      "trapezoid": "Trapezoid",
+      "chevron": "Chevron",
+      "blockArrow": "Block arrow",
+      "speechBubble": "Speech bubble",
+      "cloud": "Cloud",
+      "ribbon": "Ribbon",
+      "shield": "Shield",
+      "teardrop": "Teardrop",
+      "moon": "Crescent",
+      "frame": "Frame",
+      "arch": "Arch",
+      "pill": "Pill",
+      "squircle": "Squircle",
+      "blob": "Blob",
+      "flower": "Flower",
+      "line": "Line",
+      "arrow": "Arrow",
+      "doubleArrow": "Double arrow",
+      "curve": "Curve",
+      "zigzag": "Zigzag",
+      "wave": "Wave",
+      "elbow": "Elbow connector"
+    },
+    "dash": {
+      "solid": "Solid",
+      "dashed": "Dashed",
+      "dotted": "Dotted"
     }
   },
   "finish": {
@@ -807,7 +854,7 @@
     "showText": "Show the text",
     "editText": "Text",
     "resize": "Resize",
-    "wider": "Change text width",
+    "wider": "Change width",
     "rotate": "Rotate",
     "maxPoints": "40 keyframes at most",
     "noFilter": "Filters show in the finished video, not in this preview.",
@@ -985,7 +1032,9 @@
       "pageEnter": "How it appears",
       "iconSize": "Sticker size",
       "iconColor": "Sticker colour",
-      "clipGroup": "Clip {number}, component, {seconds}"
+      "clipGroup": "Clip {number}, component, {seconds}",
+      "boxSoft": "Soft shade",
+      "boxSoftHint": "Darkens the video behind the words. For a solid box, choose Plain box."
     },
     "newText": "New text",
     "addWith": "Add with a style",
@@ -1265,7 +1314,8 @@
         "nine": "9 boxes",
         "corner": "Small in the corner"
       }
-    }
+    },
+    "higher": "Change height"
   },
   "stock": {
     "backgroundsHint": "Click to put one in as a background. Words and pictures can go on top of it.",
@@ -1579,5 +1629,18 @@
     "forget": "Delete {name}",
     "forgetSure": "Delete?",
     "forgotten": "Deleted from your saved components. Videos that use it stay as they are."
+  },
+  "bentuk": {
+    "hint": "Pick a shape to add it at the playhead. Drag the grips on its sides to change its width or height.",
+    "groups": {
+      "basic": "Basic",
+      "lines": "Lines and arrows",
+      "more": "More shapes"
+    },
+    "kind": "Kind of shape",
+    "fill": "Fill",
+    "dash": "Line style",
+    "front": "Bring to front",
+    "back": "Send to back"
   }
 }

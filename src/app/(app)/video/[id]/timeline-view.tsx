@@ -235,8 +235,8 @@ export function TimelineView() {
             {doc.overlays.length > 0 && (
               <Row icon={Layers} name={tl('overlays')} label={label} height={overlays.height}>
                 {overlays.placed.map(({ item, top }) => (
-                  <Item key={item.id} id={item.id} name={mediaName(item.media)} startMs={item.startMs} lengthMs={item.durationMs} {...place(item.startMs, item.durationMs)} top={top} height={HEIGHT.overlays} look={TONE.overlay} open={componentOf(doc, item.id) ? () => openComponent(item.id) : undefined} gestures={gestures}>
-                    <span className="flex items-center gap-1 px-2.5 leading-4">{item.media.kind === 'group' && <ComponentIcon size={12} className="shrink-0" aria-hidden="true" />}<span className="truncate">{mediaName(item.media)}</span></span>
+                  <Item key={item.id} id={item.id} name={mediaName(item)} startMs={item.startMs} lengthMs={item.durationMs} {...place(item.startMs, item.durationMs)} top={top} height={HEIGHT.overlays} look={TONE.overlay} open={componentOf(doc, item.id) ? () => openComponent(item.id) : undefined} gestures={gestures}>
+                    <span className="flex items-center gap-1 px-2.5 leading-4">{item.media.kind === 'group' && <ComponentIcon size={12} className="shrink-0" aria-hidden="true" />}<span className="truncate">{mediaName(item)}</span></span>
                   </Item>
                 ))}
                 {overlays.placed.map(({ item, top }) => selection.includes(item.id) && <Points key={item.id} startMs={item.startMs} frames={item.keyframes} px={px} top={top + HEIGHT.overlays} />)}

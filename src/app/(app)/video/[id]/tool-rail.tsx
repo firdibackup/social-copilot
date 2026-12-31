@@ -1,6 +1,6 @@
 'use client'
 
-import { AudioWaveform, Captions, Component, FileText, GalleryVerticalEnd, Images, Mic, Music, SlidersHorizontal, Sparkles, SquareSplitHorizontal, Type, WandSparkles } from 'lucide-react'
+import { AudioWaveform, Captions, Component, FileText, GalleryVerticalEnd, Images, Mic, Music, Shapes, SlidersHorizontal, Sparkles, SquareSplitHorizontal, Type, WandSparkles } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { cx, FOCUS, type IconType } from './controls'
 import { PANELS, useEditor, type PanelId } from './editor-context'
@@ -9,7 +9,7 @@ import { PANELS, useEditor, type PanelId } from './editor-context'
 const TABS = PANELS.filter((id) => id !== 'sfx' && id !== 'voice' && id !== 'cover')
 
 export const PANEL_ICONS: Record<PanelId, IconType> = {
-  script: FileText, media: Images, text: Type, components: Component, captions: Captions, effects: WandSparkles, transitions: SquareSplitHorizontal, filters: SlidersHorizontal, voice: Mic, music: Music, sfx: AudioWaveform, cover: GalleryVerticalEnd,
+  script: FileText, media: Images, text: Type, shapes: Shapes, components: Component, captions: Captions, effects: WandSparkles, transitions: SquareSplitHorizontal, filters: SlidersHorizontal, voice: Mic, music: Music, sfx: AudioWaveform, cover: GalleryVerticalEnd,
 }
 
 /** The tools along the top of the left panel, of which one is always open. */
@@ -23,7 +23,7 @@ export function ToolTabs() {
         const on = panel === id || (id === 'music' && (panel === 'sfx' || panel === 'voice'))
         return (
           <button key={id} type="button" aria-pressed={on} disabled={locked} onClick={() => openPanel(id)}
-            className={cx('flex h-14 min-w-11 flex-1 shrink-0 flex-col items-center justify-center gap-1 rounded-lg px-0.5 text-[11px] font-medium whitespace-nowrap disabled:opacity-40', on ? 'text-accent-deep' : 'text-ink-muted hover:text-ink', FOCUS, 'focus-visible:-outline-offset-2')}>
+            className={cx('flex h-14 min-w-max flex-auto shrink-0 flex-col items-center justify-center gap-1 rounded-lg px-1 text-[11px] font-medium whitespace-nowrap disabled:opacity-40', on ? 'text-accent-deep' : 'text-ink-muted hover:text-ink', FOCUS, 'focus-visible:-outline-offset-2')}>
             <Icon size={19} aria-hidden="true" />{t(`panels.${id === 'music' ? 'audio' : id === 'script' ? 'agent' : id}`)}
           </button>
         )

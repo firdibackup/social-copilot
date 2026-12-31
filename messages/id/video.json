@@ -165,7 +165,8 @@
     "audio": "Audio",
     "effects": "Efek",
     "sfx": "Efek suara",
-    "components": "Komponen"
+    "components": "Komponen",
+    "shapes": "Bentuk"
   },
   "preview": {
     "label": "Pratinjau video",
@@ -739,8 +740,8 @@
       "heartbeat": "Detak jantung"
     },
     "bubble": {
-      "round": "Bulat",
-      "square": "Kotak",
+      "round": "Balon bulat",
+      "square": "Balon kotak",
       "oval": "Lonjong",
       "think": "Awan pikiran",
       "shout": "Teriak",
@@ -758,6 +759,52 @@
       "single": "Satu kata saja",
       "shine": "Kata menyala",
       "dim": "Kata lain redup"
+    },
+    "shape": {
+      "rect": "Kotak",
+      "ellipse": "Lingkaran",
+      "triangle": "Segitiga",
+      "rightTriangle": "Segitiga siku",
+      "diamond": "Belah ketupat",
+      "pentagon": "Segi lima",
+      "hexagon": "Segi enam",
+      "octagon": "Segi delapan",
+      "star": "Bintang",
+      "star4": "Bintang empat",
+      "burst": "Lencana",
+      "heart": "Hati",
+      "cross": "Tanda tambah",
+      "ring": "Cincin",
+      "halfCircle": "Setengah lingkaran",
+      "quarterCircle": "Seperempat lingkaran",
+      "parallelogram": "Jajar genjang",
+      "trapezoid": "Trapesium",
+      "chevron": "Chevron",
+      "blockArrow": "Panah tebal",
+      "speechBubble": "Balon kata",
+      "cloud": "Awan",
+      "ribbon": "Pita",
+      "shield": "Perisai",
+      "teardrop": "Tetesan",
+      "moon": "Bulan sabit",
+      "frame": "Bingkai",
+      "arch": "Lengkung",
+      "pill": "Kapsul",
+      "squircle": "Squircle",
+      "blob": "Blob",
+      "flower": "Bunga",
+      "line": "Garis",
+      "arrow": "Panah",
+      "doubleArrow": "Panah dua arah",
+      "curve": "Garis lengkung",
+      "zigzag": "Garis zigzag",
+      "wave": "Garis gelombang",
+      "elbow": "Garis siku"
+    },
+    "dash": {
+      "solid": "Penuh",
+      "dashed": "Putus-putus",
+      "dotted": "Titik-titik"
     }
   },
   "finish": {
@@ -807,7 +854,7 @@
     "showText": "Tunjukkan teksnya",
     "editText": "Isi teks",
     "resize": "Ubah ukuran",
-    "wider": "Ubah lebar teks",
+    "wider": "Ubah lebar",
     "rotate": "Putar",
     "maxPoints": "Paling banyak 40 titik",
     "noFilter": "Filter terlihat di hasil video, belum di pratinjau ini.",
@@ -985,7 +1032,9 @@
       "pageEnter": "Cara muncul",
       "iconSize": "Ukuran stiker",
       "iconColor": "Warna stiker",
-      "clipGroup": "Klip {number}, komponen, {seconds}"
+      "clipGroup": "Klip {number}, komponen, {seconds}",
+      "boxSoft": "Bayangan lembut",
+      "boxSoftHint": "Menggelapkan video di belakang tulisan. Untuk kotak polos, pilih Kotak biasa."
     },
     "newText": "Teks baru",
     "addWith": "Tambah dengan gaya",
@@ -1265,7 +1314,8 @@
         "nine": "9 kotak",
         "corner": "Kecil di sudut"
       }
-    }
+    },
+    "higher": "Ubah tinggi"
   },
   "stock": {
     "backgroundsHint": "Klik untuk memasukkannya sebagai latar. Teks dan gambar bisa ditaruh di atasnya.",
@@ -1579,5 +1629,18 @@
     "forget": "Hapus {name}",
     "forgetSure": "Hapus?",
     "forgotten": "Komponen dihapus dari simpanan. Video yang memakainya tidak berubah."
+  },
+  "bentuk": {
+    "hint": "Pilih bentuk untuk menambahkannya di posisi putar. Tarik pegangan di sisinya untuk mengubah lebar atau tinggi.",
+    "groups": {
+      "basic": "Dasar",
+      "lines": "Garis dan panah",
+      "more": "Bentuk lain"
+    },
+    "kind": "Jenis bentuk",
+    "fill": "Isi warna",
+    "dash": "Gaya garis",
+    "front": "Paling depan",
+    "back": "Paling belakang"
   }
 }

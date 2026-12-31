@@ -3,6 +3,7 @@
  * owner sees is what is rendered. Times are whole milliseconds on the project's timeline. Positions and sizes are
  * fractions of the canvas (0..1), rotation is in degrees. Pure types and constants: no DOM, no Node.
  */
+import type { ShapeKind, StrokeDash } from '../shape-paths'
 import type { FxKind, MoreTransition } from './engine/fx/catalogue'
 
 export const VIDEO_DOC_VERSION = 1
@@ -154,7 +155,13 @@ export type Anim = 'none' | 'fade' | 'pop' | 'slideUp' | 'slideDown' | 'slideLef
 export const LOOPS = ['pulse', 'sway', 'float', 'shake', 'rotate', 'blink', 'heartbeat'] as const
 export type Loop = (typeof LOOPS)[number]
 
-export interface Overlay extends Timed { media: Media; width: number; height: number; radius: number; look: Look; effects?: Effects; blend?: Blend; crop?: Crop }
+export interface Overlay extends Timed { media: Media; width: number; height: number; radius: number; look: Look; effects?: Effects; blend?: Blend; crop?: Crop; shape?: Shape }
+
+/**
+ * What a colour layer is drawn as in place of a rectangle; the layer's `radius` rounds the corners of a `rect`. `line`
+ * is its outline, or the whole of an arrow or a line, which has the colour of the layer. `width` is a share of `textUnit`.
+ */
+export interface Shape { kind: ShapeKind; /** Only the outline. */ hollow?: true; line?: { width: number; color?: string; dash?: StrokeDash } }
 
 export interface TextStyle {
   font: string
