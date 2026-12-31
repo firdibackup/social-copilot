@@ -1,5 +1,5 @@
 import type { IconBaseProps } from 'react-icons'
-import { BsInstagram, BsThreads } from 'react-icons/bs'
+import { BsFacebook, BsInstagram, BsPinterest, BsThreads, BsTwitterX, BsVimeo, BsYoutube } from 'react-icons/bs'
 import { IoLogoTiktok } from 'react-icons/io5'
 
 /**
@@ -16,4 +16,24 @@ export function ThreadsIcon(props: IconBaseProps) {
 
 export function TikTokIcon(props: IconBaseProps) {
   return <IoLogoTiktok size={18} aria-hidden="true" {...props} />
+}
+
+export function FacebookIcon(props: IconBaseProps) {
+  return <BsFacebook size={18} aria-hidden="true" {...props} />
+}
+
+export function XIcon(props: IconBaseProps) {
+  return <BsTwitterX size={18} aria-hidden="true" {...props} />
+}
+
+export function PinterestIcon(props: IconBaseProps) {
+  return <BsPinterest size={18} aria-hidden="true" {...props} />
+}
+
+export function YouTubeIcon(props: IconBaseProps) {
+  return <BsYoutube size={18} aria-hidden="true" {...props} />
+}
+
+export function VimeoIcon(props: IconBaseProps) {
+  return <BsVimeo size={18} aria-hidden="true" {...props} />
 }
