@@ -1,12 +1,13 @@
 'use client'
 
-import { ArrowLeft, ArrowLeftToLine, ArrowRightToLine, ChevronLeft, ChevronRight, Component as ComponentIcon, FolderOpen, Plus, Scissors, Trash2, Ungroup } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowLeftToLine, ArrowRightToLine, ArrowUp, ChevronLeft, ChevronRight, Component as ComponentIcon, FolderOpen, Plus, Scissors, Trash2, Ungroup } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { Fragment, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { frameAtOrAfter, joints, nearestJoint, showClipAt, type Joint } from '@/lib/video/engine/arrange'
 import { CAPTIONS_ID } from '@/lib/video/engine/boxes'
 import { clipSpans } from '@/lib/video/engine'
 import { componentOf } from '@/lib/video/engine/components'
+import { hasLayer } from '@/lib/video/engine/layers'
 import { DOC_LIMITS } from '@/lib/video/validate'
 import { ComponentBar } from './component-bar'
 import { clock, cx, FIELD, FOCUS, SECONDARY, type IconType } from './controls'
@@ -170,6 +171,7 @@ function ItemTools() {
   const h = useTranslations('video.halaman.compact')
   const { doc, selection, selectedId, actions, openComponent } = useEditor()
   const c = useTranslations('video.komponen')
+  const l = useTranslations('video.lapis')
   const commands = useCommands()
   if (!selectedId || selectedId === CAPTIONS_ID) return null
   const at = doc.clips.findIndex((clip) => clip.id === selectedId)
@@ -180,6 +182,7 @@ function ItemTools() {
     ...(at >= 0 ? [[h('earlier'), ChevronLeft, () => actions.move(-1), at === 0], [h('later'), ChevronRight, () => actions.move(1), at === doc.clips.length - 1]] as typeof tools : []),
     ...(componentOf(doc, selectedId) ? [[c('open'), FolderOpen, () => openComponent(selectedId)], [c('apart'), Ungroup, () => commands.takeApart(selectedId)]] as typeof tools : []),
     ...(selection.length > 1 || !componentOf(doc, selectedId) ? [[c('combineShort'), ComponentIcon, commands.combine]] as typeof tools : []),
+    ...(hasLayer(doc, selection) ? [[l('up'), ArrowUp, () => commands.order('forward')], [l('down'), ArrowDown, () => commands.order('backward')]] as typeof tools : []),
     [h('remove'), Trash2, commands.remove],
   ]
   return (

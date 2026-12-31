@@ -203,6 +203,8 @@ function keyframe(value: unknown, path: string): Keyframe {
   return frame
 }
 
+const withLayer = (row: Fields, path: string) => (row.layer == null ? {} : { layer: Math.round(number(row.layer, 1, 999, `${path}.layer`)) })
+
 function timed(row: Fields, path: string) {
   const startMs = ms(row.startMs, 0, LENGTH_MAX_MS, `${path}.startMs`)
   return {
@@ -218,6 +220,7 @@ function timed(row: Fields, path: string) {
     ...(row.enterMs != null && { enterMs: ms(row.enterMs, 50, 5000, `${path}.enterMs`) }),
     ...(row.exitMs != null && { exitMs: ms(row.exitMs, 50, 5000, `${path}.exitMs`) }),
     ...(row.loop != null && { loop: oneOf(row.loop, LOOPS, `${path}.loop`) }),
+    ...withLayer(row, path),
   }
 }
 
@@ -386,6 +389,7 @@ function captions(value: unknown): Captions {
     ...(row.tidy === true && { tidy: true as const }),
     ...(row.enter != null && { enter: oneOf(row.enter, ANIMS, 'captions.enter') }),
     ...(row.enterMs != null && { enterMs: ms(row.enterMs, 50, 5000, 'captions.enterMs') }),
+    ...withLayer(row, 'captions'),
   }
 }
 

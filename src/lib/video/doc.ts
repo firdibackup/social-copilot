@@ -148,7 +148,8 @@ export interface Clip {
 
 /** `card`: a layer of a designed card, laid out for 9:16; `engine/layout.ts` moves a card as one in another shape. */
 /** `enterMs`, `exitMs`: without them `engine/anim.ts` picks the length. `loop` plays from start to end, once a second. */
-interface Timed { id: string; startMs: number; durationMs: number; transform: Transform; keyframes: Keyframe[]; enter: Anim; exit: Anim; card?: true; group?: string; enterMs?: number; exitMs?: number; loop?: Loop }
+/** `layer`: a higher one is drawn over a lower one, see `engine/layers.ts`. Without it the item keeps the order of its track. */
+interface Timed { id: string; startMs: number; durationMs: number; transform: Transform; keyframes: Keyframe[]; enter: Anim; exit: Anim; card?: true; group?: string; enterMs?: number; exitMs?: number; loop?: Loop; layer?: number }
 /** A `fly` crosses the whole frame, a `slide` a few steps of it. */
 export type Anim = 'none' | 'fade' | 'pop' | 'slideUp' | 'slideDown' | 'slideLeft' | 'slideRight' | 'typewriter' | 'bounce'
   | 'flyUp' | 'flyDown' | 'flyLeft' | 'flyRight' | 'zoomIn' | 'zoomOut' | 'spin' | 'spring' | 'blur' | 'wipe' | 'glitch'
@@ -223,6 +224,8 @@ export interface Captions {
   /** How each page comes in, for the `StyledPreset`s. */
   enter?: Anim
   enterMs?: number
+  /** As an item's. Without it they lie over everything but credits. */
+  layer?: number
 }
 
 /** How a voice is made to sound, see engine/voice-fx.ts. */

@@ -11,6 +11,7 @@ import { keyframed } from './anim'
 import { follow } from './attach'
 import { cutOut } from './cut'
 import { MIN_ITEM_MS, setSpeed } from './edit'
+import { isLayered, lanes, unfold } from './layers'
 
 /** Shown to its end, give or take a frame. */
 const FRAME = 34
@@ -91,7 +92,9 @@ export function combine(doc: VideoDoc, ids: readonly string[], name: string, id:
     const at = Math.max(...chosen.overlays.map((item) => doc.overlays.indexOf(item)))
     const index = chosen.overlays.length ? doc.overlays.slice(0, at).filter(stays).length : rest.overlays.length
     if (rest.overlays.length >= DOC_LIMITS.overlays) return 'nothing'
-    return { ...rest, overlays: rest.overlays.toSpliced(index, 0, wholeFrame(media, startMs, durationMs, id)) }
+    const numbers = [...chosen.overlays, ...chosen.texts].map((item) => item.layer ?? Infinity)
+    const layer = Math.max(...numbers)
+    return { ...rest, overlays: rest.overlays.toSpliced(index, 0, { ...wholeFrame(media, startMs, durationMs, id), ...(layer < Infinity && { layer }) }) }
   }
   // As long as they last now: next to a longer clip a transition would else take more of its time.
   const spans = clipSpans(doc)
@@ -187,6 +190,11 @@ export function takeApart(doc: VideoDoc, id: string, newId: () => string, frameR
   }
   next = { ...next, texts: [...next.texts, ...texts], audio: [...next.audio, ...audio] }
   if (next.clips.length > DOC_LIMITS.clips || next.overlays.length > DOC_LIMITS.overlays || next.texts.length > DOC_LIMITS.texts || next.audio.length > DOC_LIMITS.audio) return null
+  if (isLayered(plain) || isLayered(cut)) {
+    // The clips of a layer lie under all else that was in it.
+    const inside = [...(index < 0 ? clips.map(({ id: one }) => [one]) : []), ...lanes(cut).map((row) => row.ids.flatMap((one) => ids.get(one) ?? []))]
+    next = unfold(plain, id, inside, next)
+  }
   const had = new Set([...plain.clips, ...plain.overlays, ...plain.texts, ...plain.audio].map((item) => item.id))
   return { doc: next, ids: [...next.clips, ...next.overlays, ...next.texts, ...next.audio].map((item) => item.id).filter((one) => !had.has(one)) }
 }
