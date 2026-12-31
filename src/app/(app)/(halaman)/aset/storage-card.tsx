@@ -22,7 +22,6 @@ interface StorageCardProps {
 export function StorageCard({ storage, video, onClean }: StorageCardProps) {
   const t = useTranslations('assets.storageCard')
   const rooms = storage ? storageRooms(storage).filter((room) => video || room.kind !== 'video') : []
-  const worst = rooms.some((room) => room.state === 'full') ? 'full' : rooms.some((room) => room.state === 'low') ? 'low' : null
   return (
     <section aria-labelledby="penyimpanan-judul" className="space-y-3 rounded-xl border border-hairline bg-paper p-4">
       <div className="flex min-h-9 flex-wrap items-center justify-between gap-x-4 gap-y-2">
@@ -34,7 +33,6 @@ export function StorageCard({ storage, video, onClean }: StorageCardProps) {
           <div className={rooms.length > 1 ? 'grid gap-4 sm:grid-cols-2 sm:gap-6' : ''}>
             {rooms.map((room) => <Meter key={room.kind} room={room} split={room.kind === 'all' && storage.video > 0 ? storage.video : null} />)}
           </div>
-          {worst && <p role="status" className={`text-sm font-medium ${TONES[worst].text}`}>{t(worst)}</p>}
           <p className="text-xs leading-relaxed text-ink-muted">{t(video ? 'note' : 'notePhotos')}</p>
         </>
       ) : <p className="text-sm text-ink-muted">{t('unread')}</p>}
@@ -61,6 +59,7 @@ function Meter({ room, split }: { room: StorageRoom; split: number | null }) {
         <div className={`h-full rounded-full ${TONES[room.state].bar}`} style={{ width: `${room.used > 0 ? Math.max(1, room.percent) : 0}%` }} />
       </div>
       {split !== null && <p className="text-xs text-ink-muted tabular-nums">{t('split', { photos: size(room.used - split), video: size(split) })}</p>}
+      {room.state !== 'ok' && <p role="status" className={`text-sm font-medium ${TONES[room.state].text}`}>{t(`${room.state}.${room.kind}`)}</p>}
     </div>
   )
 }

@@ -263,8 +263,16 @@
       "photos": "Foto dan gambar",
       "video": "Video dan audio"
     },
-    "low": "Hampir penuh. Hapus file yang tidak dipakai supaya tetap bisa menambah file baru.",
-    "full": "Penuh. File baru belum bisa disimpan sampai kamu menghapus yang tidak dipakai.",
+    "low": {
+      "all": "Hampir penuh. Hapus file yang tidak dipakai supaya tetap bisa menambah yang baru.",
+      "photos": "Hampir penuh. Hapus foto atau gambar yang tidak dipakai supaya tetap bisa menambah yang baru.",
+      "video": "Hampir penuh. Hapus video atau audio yang tidak dipakai supaya tetap bisa menambah yang baru."
+    },
+    "full": {
+      "all": "Penuh. File baru belum bisa disimpan sampai kamu menghapus yang tidak dipakai.",
+      "photos": "Penuh. Foto dan gambar baru belum bisa disimpan sampai kamu menghapus yang tidak dipakai.",
+      "video": "Penuh. Video dan audio baru belum bisa disimpan sampai kamu menghapus yang tidak dipakai."
+    },
     "note": "Yang dihitung: foto, gambar hasil AI, logo dan acuan di Brand, serta file dan hasil ekspor editor video, dari semua akun Instagram yang kamu pakai di Carousely. Kalau penuh, file lama tetap aman, hanya file baru yang ditolak.",
     "notePhotos": "Yang dihitung: foto, gambar hasil AI, serta logo dan acuan di Brand, dari semua akun Instagram yang kamu pakai di Carousely. Kalau penuh, file lama tetap aman, hanya file baru yang ditolak.",
     "unread": "Sisa penyimpanan belum bisa dibaca. Muat ulang halaman ini."
