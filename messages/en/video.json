@@ -1562,6 +1562,7 @@
     "saved": "Cover saved",
     "savedNow": "Cover saved. The video needs no new export.",
     "download": "Download",
+    "downloadCover": "Download cover",
     "remove": "Remove",
     "removeTitle": "Remove this cover?",
     "removeText": "This Reels goes back to a frame of the video as its cover."

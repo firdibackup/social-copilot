@@ -170,7 +170,7 @@ function Finish({ goal, toSchedule, leave, changed, ready, recover, setRecover }
         <div className="grid gap-2">
           <DownloadLink file={file} title={project.title} main />
           <button type="button" className={cx(SECONDARY, TALL)} onClick={toSchedule}><CalendarClock size={16} aria-hidden="true" />{t('halaman.schedule.title')}</button>
-          {cover && <CoverDownload cover={cover} title={project.title} className={cx(SECONDARY, TALL)} />}
+          {cover && <CoverDownload cover={cover} title={project.title} className={cx(SECONDARY, TALL)} full />}
           <button type="button" className={plain} onClick={toCover}><GalleryVerticalEnd size={16} aria-hidden="true" />{h(cover ? 'editCover' : 'makeCover')}</button>
           {!cover && <button type="button" className={plain} onClick={() => setRecover(true)}><ImageIcon size={16} aria-hidden="true" />{h('changeCover')}</button>}
         </div>

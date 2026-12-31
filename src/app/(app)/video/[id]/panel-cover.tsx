@@ -224,8 +224,8 @@ function Cover() {
   )
 }
 
-export function CoverDownload({ cover, title, className }: { cover: VideoCover; title: string; className: string }) {
+export function CoverDownload({ cover, title, className, full }: { cover: VideoCover; title: string; className: string; full?: boolean }) {
   const c = useTranslations('video.coverPanel')
   const name = `${title.replace(/[^\p{L}\p{N} _-]+/gu, '').trim() || 'video'}.jpg`
-  return <a href={`${cover.url}&download=${encodeURIComponent(name)}`} className={className}><Download size={16} aria-hidden="true" />{c('download')}</a>
+  return <a href={`${cover.url}&download=${encodeURIComponent(name)}`} className={className}><Download size={16} aria-hidden="true" />{c(full ? 'downloadCover' : 'download')}</a>
 }
