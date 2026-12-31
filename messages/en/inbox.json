@@ -3,6 +3,9 @@
     "yourInstagramTokenExpiredOrWasRevokedReconnectIn": "Your Instagram token expired or was revoked. Reconnect in Settings.",
     "couldnTReachInstagramOrTheDatabaseTryAgain": "Couldn't reach Instagram or the database. Try again.",
     "rejected": "Instagram rejected the request: {message}",
+    "tiktokReconnect": "TikTok DMs are disconnected. Reconnect in Settings.",
+    "tiktokRejected": "TikTok rejected the request: {message}",
+    "tiktokUnreachable": "Couldn't reach TikTok or the database. Try again.",
     "loadConfig": "Configuration is incomplete: {message}.",
     "loadDatabase": "Cannot access the database. Check your Supabase configuration in .env.local."
   },
@@ -10,6 +13,7 @@
     "dmsWereJustFetchedFromInstagram": "DMs were just fetched from Instagram.",
     "allDmsAreUpToDate": "All DMs are up to date.",
     "itSBeenOver24HoursSinceTheCustomer": "It's been over 24 hours since the customer's last message, so Instagram won't accept replies from this app. Reply in Instagram.",
+    "tiktokWindowClosed": "It's been over 48 hours since the customer's last message, so TikTok won't accept replies from this app. Reply in TikTok.",
     "writeAReplyFirst": "Write a reply first.",
     "conversationNotFound": "Conversation not found.",
     "noMessagesToReplyToYet": "No messages to reply to yet.",
@@ -22,9 +26,11 @@
     "couldnTSaveTheRuleCheckYourSupabaseConnection": "Couldn't save the rule. Check your Supabase connection.",
     "couldnTChangeTheRuleSStatusTryAgain": "Couldn't change the rule's status. Try again.",
     "couldnTDeleteTheRuleTryAgain": "Couldn't delete the rule. Try again.",
-    "dmLocked": "Auto DM is coming soon, awaiting Meta approval."
+    "dmLocked": "Auto DM is coming soon, awaiting Meta approval.",
+    "tiktokLocked": "TikTok Auto DM isn't open for your account yet."
   },
   "autoDmRules": {
+    "tiktokComments": "Buying-interest comments",
     "noRulesYetClickAutoDmToCreateYour": "No rules yet. Click + Auto DM to create your first one.",
     "active": "Active",
     "paused": "Paused",
@@ -133,9 +139,18 @@
     "unread": "Unread",
     "you": "You: ",
     "attachment": "(attachment)",
-    "instagramUser": "Instagram user"
+    "instagramUser": "Instagram user",
+    "tiktokUser": "TikTok user",
+    "replyFrom": "Replies go out from {account}, until {time}.",
+    "tiktokDisconnected": "This message can't be answered from here because TikTok DMs aren't connected. Connect them in <settings>Settings</settings>.",
+    "noTikTokDmsYet": "Only messages that arrive after you connect TikTok show here. Older chats stay in the TikTok app."
   },
   "page": {
+    "dmPlatform": "DM platform",
+    "allPlatforms": "All",
+    "introWithTikTok": "Incoming Instagram and TikTok DMs, and comments. ✨ AI helps write drafts you send yourself; active Auto DM rules automatically reply to matching comments and DMs.",
+    "connectTikTokDm": "Connect TikTok DMs in <settings>Settings</settings> to receive and answer TikTok messages here.",
+    "tiktokDmExpired": "TikTok DM access expired or was revoked, so TikTok messages don't arrive and can't be answered. <reconnect>Reconnect TikTok</reconnect> with the account {name}.",
     "replies": "Replies",
     "loadingReplies": "Loading replies…",
     "incomingInstagramDmsAndCommentsAiHelpsWriteDrafts": "Incoming Instagram DMs and comments. ✨ AI helps write drafts you send yourself; active Auto DM rules automatically reply to matching comments and DMs.",
@@ -159,6 +174,7 @@
     "loadingReplies": "Loading replies"
   },
   "replyBox": {
+    "tiktokWindowClosed": "It's been over 48 hours since the customer's last message, so TikTok won't accept replies from this app. Reply in TikTok, or wait for the customer to message again.",
     "itSBeenOver24HoursSinceTheCustomer": "It's been over 24 hours since the customer's last message, so Instagram won't accept replies from this app. Reply in Instagram, or wait for the customer to message again.",
     "writeADm": "Write a DM…",
     "sending": "Sending…"
@@ -216,6 +232,11 @@
     "postCaption": "Post: {caption}"
   },
   "builderAutoDmForm": {
+    "platform": "Platform",
+    "tiktokNotConnected": "TikTok DMs aren't connected. You can save this rule, but it only runs once you connect TikTok in <settings>Settings</settings>.",
+    "tiktokScope": "TikTok only passes on comments that look like interest in buying or a product question, from all your videos. It doesn't say which video, so this rule can't cover just one.",
+    "tiktokCommentContains": "When the comment contains",
+    "everyTikTokCommentGetsADm": "Every comment TikTok passes on gets a DM right away.",
     "couldnTReachTheServerTryAgain": "Couldn't reach the server. Try again.",
     "couldnTLoadPostsReloadThePage": "Couldn't load posts. Reload the page.",
     "cancel": "Cancel",
@@ -247,6 +268,7 @@
     "destinationUrl": "Destination URL"
   },
   "autoDmFlow": {
+    "introTikTok": "Fill in the two steps: Trigger and Main message. TikTok allows one DM per comment, within 48 hours of the comment.",
     "intro": "Fill in the two required steps: Trigger and Main message. The others already have starter text. Edit them or turn them off.",
     "introEdit": "Select a step to edit it.",
     "saveActive": "Save & turn on",
@@ -275,6 +297,9 @@
       "direct": "right away"
     },
     "trigger": {
+      "tiktok": "TikTok comments containing",
+      "tiktokAny": "Any comment TikTok passes on",
+      "tiktokEmpty": "Choose the keywords that start this flow.",
       "all": "Comments on all posts containing",
       "one": "Comments on one post containing",
       "allAny": "Any comment on all posts",

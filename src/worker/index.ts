@@ -21,7 +21,7 @@ import { claimSlideEdit, processSlideEditJob } from '@/lib/slide-edit-jobs'
 import { claimNextSlide } from '@/lib/slides'
 import { refreshExpiringThreadsTokens } from '@/lib/threads-connection'
 import { tiktokConfigured } from '@/lib/tiktok-api'
-import { refreshExpiringTikTokTokens } from '@/lib/tiktok-connection'
+import { refreshExpiringTikTokTokens, tiktokDmLogin } from '@/lib/tiktok-connection'
 import { refreshTrendIdeas, trendRunDue } from '@/lib/trend-ideas'
 import { quotaConfigured, refreshRouterQuota } from '@/lib/router-quota'
 import { maybeStartGeminiLogin } from '@/lib/gemini-login'
@@ -190,7 +190,7 @@ async function tokenLoop(): Promise<void> {
       console.error('[worker] refresh token Threads gagal:', describeError(error))
     }
     try {
-      const refreshed = await refreshExpiringTikTokTokens()
+      const refreshed = (await refreshExpiringTikTokTokens()) + (await tiktokDmLogin.refreshExpiring())
       if (refreshed > 0) console.log(`[worker] ${refreshed} token TikTok diperbarui`)
     } catch (error) {
       console.error('[worker] refresh token TikTok gagal:', describeError(error))

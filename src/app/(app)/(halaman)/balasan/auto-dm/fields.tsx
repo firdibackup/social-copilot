@@ -42,7 +42,7 @@ export function Section({ title, children }: { title: string; children: ReactNod
 
 interface SegmentedProps<T extends string> {
   label: string
-  options: readonly { value: T; label: string }[]
+  options: readonly { value: T; label: string; icon?: ReactNode }[]
   value: T
   onChange: (value: T) => void
 }
@@ -58,10 +58,11 @@ export function Segmented<T extends string>({ label, options, value, onChange }:
           role="radio"
           aria-checked={value === option.value}
           onClick={() => onChange(option.value)}
-          className={`rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors max-md:min-h-11 ${
+          className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors max-md:min-h-11 ${
             value === option.value ? 'bg-zinc-900 text-white' : 'text-zinc-600 hover:text-zinc-900'
           }`}
         >
+          {option.icon}
           {option.label}
         </button>
       ))}

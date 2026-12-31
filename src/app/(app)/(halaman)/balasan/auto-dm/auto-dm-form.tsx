@@ -2,15 +2,23 @@
 
 import { useTranslations } from 'next-intl'
 import { Play, X } from 'lucide-react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { DM_PLATFORM_NAMES, DmPlatformIcon } from '@/components/dm-platform-icon'
 import { Notice } from '@/components/notice'
-import { DEFAULT_NOT_FOLLOW_TEXT, NAME_MAX_LENGTH, normalizeRule, type AutoDmRuleInput } from '@/lib/auto-dm-rules'
+import { DEFAULT_NOT_FOLLOW_TEXT, forPlatform, NAME_MAX_LENGTH, normalizeRule, type AutoDmRuleInput } from '@/lib/auto-dm-rules'
+import { DM_PLATFORMS, type DmPlatform } from '@/lib/inbox-rules'
 import { listRulePostsAction, saveAutoDmRuleAction, type RulePost } from '../auto-dm-actions'
-import { FIELD, usePlaceholders } from './fields'
+import { FIELD, Segmented, usePlaceholders } from './fields'
 import { flowProblems, type StepId } from './flow'
 import { FlowSteps, type SetField } from './flow-steps'
 import { PhonePreview, usePreview } from './phone-preview'
+
+export interface TikTokChoice {
+  connected: boolean
+  name: string | null
+}
 
 interface AutoDmFormProps {
   /** Null for a new rule. */
@@ -20,7 +28,11 @@ interface AutoDmFormProps {
   title: string
   username: string
   avatarUrl: string | null
+  /** Null while this user isn't offered TikTok. */
+  tiktok: TikTokChoice | null
 }
+
+const PLATFORMS = DM_PLATFORMS.map((value) => ({ value, label: DM_PLATFORM_NAMES[value], icon: <DmPlatformIcon platform={value} /> }))
 
 const BACK = '/balasan#aturan-auto-dm'
 
@@ -29,7 +41,7 @@ const PILL_QUIET = `${PILL} border border-zinc-200 bg-white text-zinc-800 hover:
 const PILL_DARK = `${PILL} bg-zinc-900 text-white hover:bg-zinc-800 disabled:bg-zinc-400`
 
 /** Buat or Ubah Auto DM: the flow step by step on the left, a phone to try it in beside it (in a sheet on phones). */
-export function AutoDmForm({ ruleId, initial, title, username, avatarUrl }: AutoDmFormProps) {
+export function AutoDmForm({ ruleId, initial, title, username, avatarUrl, tiktok }: AutoDmFormProps) {
   const t = useTranslations('inbox.builderAutoDmForm')
   const tf = useTranslations('inbox.autoDmFlow')
   const FAILED = t('couldnTReachTheServerTryAgain')
@@ -57,7 +69,10 @@ export function AutoDmForm({ ruleId, initial, title, username, avatarUrl }: Auto
   const [showErrors, setShowErrors] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [preview, dispatch] = usePreview(rule)
+  // `rule` keeps what was typed for Instagram, so picking TikTok and back loses nothing.
+  const shown = forPlatform(rule)
+  const isTikTok = rule.platform === 'tiktok'
+  const [preview, dispatch] = usePreview(shown)
   const discardDialog = useRef<HTMLDialogElement>(null)
   const tryDialog = useRef<HTMLDialogElement>(null)
 
@@ -72,9 +87,9 @@ export function AutoDmForm({ ruleId, initial, title, username, avatarUrl }: Auto
   useLayoutEffect(() => () => setSaving(false), [])
 
   const set: SetField = (key, value) => setRule((current) => ({ ...current, [key]: value }))
-  const problems = flowProblems(rule)
+  const problems = flowProblems(shown)
   const isDirty = JSON.stringify(rule) !== JSON.stringify(start)
-  const previewPost = rule.scope === 'one' ? (posts?.find((post) => post.id === rule.mediaId) ?? null) : (posts?.[0] ?? null)
+  const previewPost = isTikTok ? null : rule.scope === 'one' ? (posts?.find((post) => post.id === rule.mediaId) ?? null) : (posts?.[0] ?? null)
   const missing =
     showErrors && problems.length > 0
       ? tf('missing', { count: problems.length, steps: [...new Set(problems.map((problem) => tf(`steps.${problem.step}`)))].join(', ') })
@@ -83,7 +98,14 @@ export function AutoDmForm({ ruleId, initial, title, username, avatarUrl }: Auto
   /** The phone shows the step that is being edited. */
   function openTo(step: StepId | null) {
     setOpenStep(step)
-    if (step) dispatch({ type: 'show', step, rule })
+    if (step) dispatch({ type: 'show', step, rule: shown })
+  }
+
+  function pickPlatform(platform: DmPlatform) {
+    if (platform === rule.platform) return
+    setRule({ ...rule, platform, dmTrigger: platform === 'tiktok' || start.dmTrigger })
+    setOpenStep('trigger')
+    dispatch({ type: 'reset', source: 'comment' })
   }
 
   async function save() {
@@ -116,7 +138,8 @@ export function AutoDmForm({ ruleId, initial, title, username, avatarUrl }: Auto
       {saving ? t('saving') : ruleId ? t('save') : tf('saveActive')}
     </button>
   )
-  const phone = <PhonePreview rule={rule} username={username} avatarUrl={avatarUrl} post={previewPost} state={preview} dispatch={dispatch} />
+  const account = isTikTok ? { username: tiktok?.name ?? username, avatarUrl: null } : { username, avatarUrl }
+  const phone = <PhonePreview rule={shown} {...account} post={previewPost} state={preview} dispatch={dispatch} />
 
   return (
     <div>
@@ -126,7 +149,7 @@ export function AutoDmForm({ ruleId, initial, title, username, avatarUrl }: Auto
             <div className="min-w-0 flex-1 space-y-1">
               <p className="text-[11px] font-semibold tracking-[0.06em] text-zinc-500 uppercase">Auto DM</p>
               <h1 className="text-2xl font-semibold tracking-tight break-words text-zinc-900">{title}</h1>
-              <p className="max-w-prose text-sm text-pretty text-zinc-600">{tf(ruleId ? 'introEdit' : 'intro')}</p>
+              <p className="max-w-prose text-sm text-pretty text-zinc-600">{tf(ruleId ? 'introEdit' : isTikTok ? 'introTikTok' : 'intro')}</p>
             </div>
             <div className="flex gap-2">
               <button type="button" onClick={cancel} className={PILL_QUIET}>
@@ -138,8 +161,35 @@ export function AutoDmForm({ ruleId, initial, title, username, avatarUrl }: Auto
 
           <div className="max-lg:hidden empty:hidden">{(error ?? missing) && <Notice tone="error">{error ?? missing}</Notice>}</div>
 
+          {(isTikTok || (tiktok && !ruleId)) && (
+            <div className="space-y-3">
+              {ruleId ? (
+                <p className="flex items-center gap-1.5 text-sm font-medium text-zinc-900">
+                  <DmPlatformIcon platform={rule.platform} />
+                  {DM_PLATFORM_NAMES[rule.platform]}
+                </p>
+              ) : (
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                  <span className="text-sm font-medium text-zinc-900">{t('platform')}</span>
+                  <Segmented label={t('platform')} options={PLATFORMS} value={rule.platform} onChange={pickPlatform} />
+                </div>
+              )}
+              {isTikTok && !tiktok?.connected && (
+                <Notice tone="warning">
+                  {t.rich('tiktokNotConnected', {
+                    settings: (chunks) => (
+                      <Link href="/pengaturan#tiktok-dm" className="font-medium underline">
+                        {chunks}
+                      </Link>
+                    ),
+                  })}
+                </Notice>
+              )}
+            </div>
+          )}
+
           <FlowSteps
-            rule={rule}
+            rule={shown}
             set={set}
             username={username}
             posts={posts}

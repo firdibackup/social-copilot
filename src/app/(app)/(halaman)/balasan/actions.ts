@@ -11,13 +11,23 @@ import {
   listMessages,
   markConversationSeen,
   recordMessage,
+  type Conversation,
 } from '@/lib/dm'
 import { DM_APPROVED, REPLY_MAX_LENGTH } from '@/lib/inbox-rules'
 import { describeError } from '@/lib/errors'
 import { syncConversations } from '@/lib/inbox-sync'
 import { sendDirectMessage } from '@/lib/instagram'
 import { draftReply, REPLY_CONTEXT_MESSAGES } from '@/lib/reply-ai'
-import { inboxAiError, instagramErrorMessage, text, type ActionError, type DraftResult, type SyncState } from './action-utils'
+import { sendAndRecordTikTokDm } from '@/lib/tiktok-dm-send'
+import {
+  inboxAiError,
+  instagramErrorMessage,
+  text,
+  tiktokErrorMessage,
+  type ActionError,
+  type DraftResult,
+  type SyncState,
+} from './action-utils'
 
 /** Muat ulang on the DM tab: pulls the whole inbox from Instagram, at most every 10 minutes. */
 export async function syncDmsAction(): Promise<SyncState> {
@@ -55,6 +65,7 @@ export async function sendReply(igsid: unknown, reply: unknown): Promise<ActionE
     // Null too for a conversation of an account that isn't the connected one: replies go out from that account.
     const conversation = customer ? await getConversation(userId, accountId, customer) : null
     if (!conversation) return t('conversationNotFound')
+    if (conversation.platform === 'tiktok') return await sendTikTokReply({ userId, accountId }, conversation, message)
     if (!isReplyWindowOpen(conversation, new Date())) return WINDOW_CLOSED
     const account = await getPublishingAccount(userId)
     mid = await sendDirectMessage(account.accessToken, account.instagramUserId, customer, message)
@@ -66,6 +77,24 @@ export async function sendReply(igsid: unknown, reply: unknown): Promise<ActionE
   await recordMessage(userId, { mid, igsid: customer, fromCustomer: false, text: message, sentAt: new Date() }).catch(
     (error: unknown) => console.error('[balasan] balasan terkirim tapi gagal disimpan:', describeError(error)),
   )
+  refresh()
+  return null
+}
+
+async function sendTikTokReply(
+  account: { userId: string; accountId: string },
+  conversation: Conversation,
+  message: string,
+): Promise<ActionError> {
+  const t = await getTranslations('inbox.actions')
+  const { igsid, username, threadId } = conversation
+  if (!threadId) return t('conversationNotFound')
+  if (!isReplyWindowOpen(conversation, new Date())) return t('tiktokWindowClosed')
+  try {
+    await sendAndRecordTikTokDm(account, { id: igsid, username }, { threadId }, message)
+  } catch (error) {
+    return tiktokErrorMessage(account.userId, error, 'balasan TikTok gagal dikirim')
+  }
   refresh()
   return null
 }

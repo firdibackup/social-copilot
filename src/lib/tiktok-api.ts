@@ -10,8 +10,8 @@ const REQUEST_TIMEOUT_MS = 20_000
 export const TIKTOK_PUBLISH_SCOPE = 'video.publish'
 const SCOPES = ['user.info.basic', TIKTOK_PUBLISH_SCOPE]
 
-/** Codes that mean the owner has to log in again. */
-const DEAD_TOKEN_CODES = ['access_token_invalid', 'scope_not_authorized', 'invalid_grant']
+/** Codes that mean the owner has to log in again; the number is TikTok API for Business's. */
+const DEAD_TOKEN_CODES = ['access_token_invalid', 'scope_not_authorized', 'invalid_grant', '40105']
 
 type Json = Record<string, unknown>
 const isObject = (value: unknown): value is Json => typeof value === 'object' && value !== null && !Array.isArray(value)

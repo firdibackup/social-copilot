@@ -2,6 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getPublishingAccount, markNeedsReconnect, NeedsReconnectError } from '@/lib/connection'
 import { getConversation, recordMessage, type Conversation } from '@/lib/dm'
 import { InstagramApiError, sendDirectMessage } from '@/lib/instagram'
+import { TikTokApiError } from '@/lib/tiktok-api'
+import { TikTokReconnectError } from '@/lib/tiktok-connection'
+import { sendAndRecordTikTokDm } from '@/lib/tiktok-dm-send'
 import { sendReply } from './actions'
 
 vi.mock('next/cache', () => ({ refresh: vi.fn() }))
@@ -21,12 +24,15 @@ vi.mock('@/lib/instagram', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/instagram')>()),
   sendDirectMessage: vi.fn(),
 }))
+vi.mock('@/lib/tiktok-dm-send', () => ({ sendAndRecordTikTokDm: vi.fn() }))
 
 const NOW = new Date('2026-10-16T05:00:00Z')
 const CUSTOMER = '901234567890'
 
 const conversation = (lastIncomingAt: Date | null): Conversation => ({
   igsid: CUSTOMER,
+  platform: 'instagram',
+  threadId: null,
   username: 'budi',
   name: 'Budi',
   lastText: 'ada promo?',
@@ -131,4 +137,41 @@ vi.mock('next-intl/server', async () => {
     },
     getLocale: async () => 'id',
   }
+})
+
+describe('sendReply to a TikTok conversation', () => {
+  const tiktok = (lastIncomingAt: string): Conversation => ({
+    ...conversation(new Date(lastIncomingAt)),
+    platform: 'tiktok',
+    threadId: 'thread-1',
+  })
+
+  it('answers through TikTok, also after more than 24 hours', async () => {
+    vi.mocked(getConversation).mockResolvedValue(tiktok('2026-10-14T06:00:00Z'))
+
+    await expect(sendReply(CUSTOMER, ' Halo Budi! ')).resolves.toBeNull()
+    expect(sendAndRecordTikTokDm).toHaveBeenCalledWith(
+      { userId: 'user-1', accountId: 'ig-1' },
+      { id: CUSTOMER, username: 'budi' },
+      { threadId: 'thread-1' },
+      'Halo Budi!',
+    )
+    expect(sendDirectMessage).not.toHaveBeenCalled()
+  })
+
+  it('refuses after 48 hours without calling TikTok', async () => {
+    vi.mocked(getConversation).mockResolvedValue(tiktok('2026-10-14T05:00:00Z'))
+
+    await expect(sendReply(CUSTOMER, 'Halo')).resolves.toContain('48 jam')
+    expect(sendAndRecordTikTokDm).not.toHaveBeenCalled()
+  })
+
+  it('says to reconnect when the login is gone, and passes on why TikTok refused', async () => {
+    vi.mocked(getConversation).mockResolvedValue(tiktok('2026-10-16T04:00:00Z'))
+    vi.mocked(sendAndRecordTikTokDm).mockRejectedValueOnce(new TikTokReconnectError())
+    await expect(sendReply(CUSTOMER, 'Halo')).resolves.toContain('Hubungkan ulang')
+
+    vi.mocked(sendAndRecordTikTokDm).mockRejectedValueOnce(new TikTokApiError('Blocked by the message rules', '40064', 200))
+    await expect(sendReply(CUSTOMER, 'Halo')).resolves.toContain('Blocked by the message rules')
+  })
 })

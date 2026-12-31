@@ -18,6 +18,10 @@ export const REPLY_MAX_LENGTH = 1000
 export const COMMENT_MAX_LENGTH = 2200
 /** The Komentar tab pulls and lists comments from posts of this many days. */
 export const COMMENT_DAYS = 30
+/** Where a conversation or an Auto DM rule lives. */
+export const DM_PLATFORMS = ['instagram', 'tiktok'] as const
+export type DmPlatform = (typeof DM_PLATFORMS)[number]
+
 /** Items in the bell's dropdown. */
 export const NOTIFICATION_LIMIT = 10
 
@@ -72,8 +76,10 @@ export const isOwnComment = (
   ownerUsername: string | null,
 ) => comment.fromId === accountId || (ownerUsername !== null && comment.username === ownerUsername)
 
-export const conversationName = (conversation: { name: string | null; username: string | null }, locale: Locale = 'id') =>
-  conversation.name ?? (conversation.username ? `@${conversation.username}` : notificationMessages(locale).instagramUser)
+export const conversationName = (
+  conversation: { platform: DmPlatform; name: string | null; username: string | null },
+  locale: Locale = 'id',
+) => conversation.name ?? (conversation.username ? `@${conversation.username}` : notificationMessages(locale)[`${conversation.platform}User`])
 
 export const commenterName = (comment: { username: string | null }, locale: Locale = 'id') =>
   comment.username ? `@${comment.username}` : notificationMessages(locale).instagramUser
@@ -157,6 +163,7 @@ export interface NotificationFeed {
 
 export interface ConversationNotice extends ConversationReadState {
   igsid: string
+  platform: DmPlatform
   name: string | null
   username: string | null
   profilePicUrl: string | null

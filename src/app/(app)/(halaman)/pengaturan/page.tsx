@@ -76,7 +76,10 @@ async function Settings({ searchParams }: PengaturanPageProps) {
       </Suspense>
       {/* No placeholder: most users have no TikTok card to wait for. */}
       <Suspense fallback={null}>
-        <TikTokSettings searchParams={searchParams} />
+        <TikTokSettings login="tiktok_settings" searchParams={searchParams} />
+      </Suspense>
+      <Suspense fallback={null}>
+        <TikTokSettings login="tiktok_dm_settings" searchParams={searchParams} />
       </Suspense>
       <Suspense fallback={<LoadingState variant="settings" label={t('page.loadingSchedule')} className="rounded-xl border border-zinc-200 p-6" />}>
         <ScheduleSettings />

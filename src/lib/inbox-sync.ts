@@ -59,7 +59,9 @@ export async function ensureWebhookSubscription(userId: string): Promise<void> {
 
 /** The conversations whose customer profile was never read, or was read over 3 days ago. */
 export function profilesToRead(conversations: readonly Conversation[], now: Date): Conversation[] {
-  return conversations.filter((conversation) => isProfileStale(conversation.profileFetchedAt, now))
+  return conversations.filter(
+    ({ platform, profileFetchedAt }) => platform === 'instagram' && isProfileStale(profileFetchedAt, now),
+  )
 }
 
 /**

@@ -3,6 +3,7 @@
 import { useTranslations } from 'next-intl'
 import { BatteryFull, ChevronLeft, Heart, RotateCcw, Send, Signal, Wifi } from 'lucide-react'
 import { useEffect, useReducer, useRef, useState, type Dispatch, type ReactNode } from 'react'
+import { DM_PLATFORM_NAMES } from '@/components/dm-platform-icon'
 import { ExternalImage } from '@/components/media-image'
 import { DEFAULT_NOT_FOLLOW_TEXT, FOLLOW_UNREADABLE_TEXT, PROFILE_BUTTON, type AutoDmRuleInput } from '@/lib/auto-dm-rules'
 import type { RulePost } from '../auto-dm-actions'
@@ -46,7 +47,7 @@ interface ViewProps extends PhonePreviewProps {
   keyword: string
 }
 
-/** A dark Instagram phone to try the rule in: comment, tap the buttons, follow or not. Nothing is sent. */
+/** A dark phone to try the rule in: comment, tap the buttons, follow or not. Nothing is sent. */
 export function PhonePreview(props: PhonePreviewProps) {
   const { rule, state, dispatch } = props
   const t = useTranslations('inbox.autoDmFlow.preview')
@@ -239,7 +240,7 @@ function DmView(props: ViewProps) {
         <Avatar username={username} avatarUrl={avatarUrl} />
         <div className="min-w-0 flex-1 leading-tight">
           <p className="truncate font-semibold">{username}</p>
-          <p className="text-[11px] text-zinc-400">Instagram</p>
+          <p className="text-[11px] text-zinc-400">{DM_PLATFORM_NAMES[rule.platform]}</p>
         </div>
       </div>
       <div ref={list} tabIndex={0} role="log" aria-label="DM" className="min-h-0 flex-1 space-y-2 overflow-y-auto px-3 py-3 [scrollbar-color:#52525b_transparent] [scrollbar-width:thin] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#0095F6]">

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { EMPTY_RULE, type AutoDmRuleInput } from '@/lib/auto-dm-rules'
+import { EMPTY_RULE, forPlatform, type AutoDmRuleInput } from '@/lib/auto-dm-rules'
 import { previewReducer, startPreview, type PreviewAction, type PreviewState } from './flow'
 
 const rule: AutoDmRuleInput = {
@@ -36,4 +36,12 @@ it('answers the typed keyword with the DM trigger off only while the flow is unf
   const done = play(waiting, answer, { type: 'tap', button: 'opener' }, answer)
   expect(parts(done).at(-1)).toBe('main')
   expect(play(done, write('MAU'))).toMatchObject({ pending: null, note: 'ignored' })
+})
+
+it('goes straight to the message on TikTok, from a comment and from a DM with the keyword', () => {
+  const tiktok = forPlatform({ ...rule, platform: 'tiktok', dmTrigger: true })
+  const reply: PreviewAction = { type: 'answer', rule: tiktok }
+  const commented = play(startPreview('comment', false), { type: 'comment' }, reply)
+  expect(parts(commented)).toEqual(['main'])
+  expect(parts(play(startPreview('comment', false), { type: 'openDm' }, { type: 'send', text: 'MAU', rule: tiktok }, reply))).toEqual(['main'])
 })

@@ -6,6 +6,7 @@ import { ChevronRight, MoreHorizontal, Pause, Pencil, Play, Trash2 } from 'lucid
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 import { confirmDialog } from '@/components/confirm-dialog'
+import { DmPlatformIcon } from '@/components/dm-platform-icon'
 import { Notice } from '@/components/notice'
 import type { AutoDmRun } from '@/lib/auto-dm'
 import { type AutoDmRule } from '@/lib/auto-dm-rules'
@@ -23,7 +24,7 @@ const MENU_ITEM = 'flex w-full items-center gap-2 px-3 py-2 text-left text-sm ho
 const editRuleHref = (id: string) => `/balasan/auto-dm?id=${id}`
 
 /** "Aturan Auto DM (n)" on the DM tab: every rule with its status and last activity. */
-export function AutoDmRules({ cards, username }: { cards: RuleCard[]; username: string }) {
+export function AutoDmRules({ cards, username, showPlatform }: { cards: RuleCard[]; username: string; showPlatform: boolean }) {
   const t = useTranslations('inbox.autoDmRules')
   const [open, setOpen] = useState(true)
   return (
@@ -48,7 +49,7 @@ export function AutoDmRules({ cards, username }: { cards: RuleCard[]; username: 
           ) : (
             <ul className="space-y-3">
               {cards.map((card) => (
-                <RuleCardView key={card.rule.id} card={card} />
+                <RuleCardView key={card.rule.id} card={card} showPlatform={showPlatform || card.rule.platform === 'tiktok'} />
               ))}
             </ul>
           )}
@@ -58,7 +59,7 @@ export function AutoDmRules({ cards, username }: { cards: RuleCard[]; username: 
   )
 }
 
-function RuleCardView({ card }: { card: RuleCard }) {
+function RuleCardView({ card, showPlatform }: { card: RuleCard; showPlatform: boolean }) {
   const t = useTranslations('inbox.autoDmRules')
   const { rule, run } = card
   const [error, setError] = useState<string | null>(null)
@@ -67,6 +68,11 @@ function RuleCardView({ card }: { card: RuleCard }) {
       <div className="flex items-start justify-between gap-3 px-4 py-3">
         <div className="min-w-0 space-y-1">
           <p className="flex items-center gap-2">
+            {showPlatform && (
+              <span className="flex text-zinc-600">
+                <DmPlatformIcon platform={rule.platform} size={16} named />
+              </span>
+            )}
             <span className="truncate font-semibold text-zinc-900">{rule.name}</span>
             <span
               className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
@@ -80,7 +86,9 @@ function RuleCardView({ card }: { card: RuleCard }) {
             <strong className="font-semibold text-zinc-900">
               {rule.matchAny ? t('allComments') : rule.keywords.join(', ')}
             </strong>
-            <span className="text-zinc-500">{rule.mediaId === null ? t('allPosts') : t('onePost')}</span>
+            <span className="text-zinc-500">
+              {rule.platform === 'tiktok' ? t('tiktokComments') : rule.mediaId === null ? t('allPosts') : t('onePost')}
+            </span>
             {rule.opener && (
               <span className="rounded-full border border-zinc-200 px-2 py-0.5 text-xs font-medium text-zinc-700">
                 {t('startAChat')}

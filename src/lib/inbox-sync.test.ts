@@ -46,6 +46,8 @@ const SCOPES = ['instagram_business_basic', 'instagram_business_manage_messages'
 
 const conversation = (igsid: string, profileFetchedAt: Date | null): Conversation => ({
   igsid,
+  platform: 'instagram',
+  threadId: null,
   username: null,
   name: null,
   lastText: 'halo',

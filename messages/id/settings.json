@@ -174,7 +174,8 @@
     "accessTokensAreStoredEncryptedDisconnectAn": "Token akses tersimpan terenkripsi. Putuskan koneksi untuk menghapus token aksesnya.",
     "disconnectInstagram": "Putuskan Instagram @{v0}",
     "disconnectThreads": "Putuskan Threads",
-    "disconnectTikTok": "Putuskan TikTok"
+    "disconnectTikTok": "Putuskan TikTok",
+    "disconnectTikTokDm": "Putuskan DM TikTok"
   },
   "instagram_settings": {
     "instagramConnectedSuccessfully": "Instagram berhasil terhubung.",
@@ -341,6 +342,34 @@
       "akun_dipakai": "Akun TikTok ini sudah terhubung ke akun Carousely lain. Putuskan dulu dari akun tersebut, atau masuk dengan akun TikTok lain.",
       "gagal_putus": "Koneksi TikTok gagal diputus. Coba lagi.",
       "unknown": "Terjadi kesalahan saat menghubungkan TikTok. Coba lagi."
+    }
+  },
+  "tiktok_dm_settings": {
+    "connected": "DM TikTok berhasil terhubung.",
+    "disconnected": "Koneksi DM TikTok sudah diputus.",
+    "needsInstagram": "Hubungkan Instagram dulu. DM TikTok masuk ke Balasan akun Instagram yang terhubung.",
+    "intro": "Hubungkan akun TikTok supaya DM-nya masuk ke Balasan dan aturan Auto DM bisa membalas komentarnya. Izinnya terpisah dari izin posting TikTok.",
+    "howItWorks": "Yang masuk hanya pesan baru sejak akun ini terhubung. Di aplikasi TikTok, buka Pengaturan dan privasi, lalu izinkan pesan dari semua orang. Kalau tidak, pesan orang baru tertahan di Permintaan pesan sampai kamu menerimanya di TikTok.",
+    "connect": "Hubungkan DM TikTok",
+    "reconnect": "Hubungkan ulang",
+    "connectedSince": "Terhubung sejak {date}",
+    "active": "Koneksi aktif",
+    "expired": "Izin DM TikTok kedaluwarsa atau dicabut. Hubungkan ulang supaya DM masuk dan terbalas lagi.",
+    "disconnectTitle": "Putuskan DM TikTok {name}?",
+    "disconnectNote": "Token aksesnya dihapus. DM baru dari TikTok berhenti masuk dan aturan Auto DM TikTok berhenti menjawab. Percakapan yang sudah ada tetap tersimpan.",
+    "errors": {
+      "gagal_mulai": "Login TikTok gagal dimulai. Coba lagi sebentar lagi.",
+      "ditolak": "Izin DM TikTok tidak disetujui. Hubungkan lagi dan setujui izin yang diminta.",
+      "state_tidak_valid": "Sesi login kedaluwarsa atau tidak valid. Mulai lagi dari tombol Hubungkan DM TikTok.",
+      "sesi_lain": "Login TikTok selesai di akun Carousely yang berbeda dari akun yang memulainya. Masuk dengan akun ini, lalu hubungkan lagi.",
+      "perlu_instagram": "Hubungkan Instagram dulu: DM TikTok masuk ke Balasan akun Instagram yang terhubung.",
+      "izin_kurang": "Izin membaca atau mengirim pesan belum dicentang di TikTok. Hubungkan lagi dan nyalakan semua izin yang diminta.",
+      "gagal_token": "TikTok menolak kode login. Coba hubungkan lagi.",
+      "gagal_profil": "Login berhasil, tapi profil TikTok gagal diambil. Coba hubungkan lagi.",
+      "gagal_database": "Koneksi DM TikTok tidak bisa dibaca atau disimpan. Coba lagi sebentar lagi.",
+      "akun_dipakai": "DM akun TikTok ini sudah terhubung ke akun Carousely lain. Putuskan dulu dari akun tersebut, atau masuk dengan akun TikTok lain.",
+      "gagal_putus": "Koneksi DM TikTok gagal diputus. Coba lagi.",
+      "unknown": "Terjadi kesalahan saat menghubungkan DM TikTok. Coba lagi."
     }
   }
 }

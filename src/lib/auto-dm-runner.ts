@@ -261,7 +261,7 @@ export async function runAutoDm(userId: string, accountId: string, triggers: rea
   if (!DM_APPROVED || triggers.length === 0) return
   let rules: AutoDmRule[]
   try {
-    rules = await listRules(userId, accountId, true)
+    rules = await listRules(userId, accountId, 'instagram')
   } catch (error) {
     console.error('[auto-dm] aturan gagal dimuat:', describeError(error))
     return

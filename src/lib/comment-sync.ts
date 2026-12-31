@@ -138,7 +138,7 @@ export async function pollComments(userId: string): Promise<void> {
     const { accessToken, instagramUserId: accountId, username } = await getPublishingAccount(userId)
     const [recent, rules] = await Promise.all([
       listRecentComments(accessToken, POLL_POSTS, POLL_COMMENTS),
-      listRules(userId, accountId, true),
+      listRules(userId, accountId, 'instagram'),
     ])
     const older = new Set(rules.flatMap(({ mediaId }) => (mediaId && !recent.mediaIds.includes(mediaId) ? [mediaId] : [])))
     const olderComments = await mapLimit([...older], CONCURRENCY, (mediaId) => readRulePost(accessToken, mediaId))

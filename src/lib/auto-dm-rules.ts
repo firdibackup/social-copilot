@@ -2,6 +2,7 @@ import { createTranslator } from 'use-intl/core'
 import type { Locale } from '@/i18n/locale-config'
 import idInbox from '../../messages/id/inbox.json'
 import enInbox from '../../messages/en/inbox.json'
+import type { DmPlatform } from './inbox-rules'
 
 const ruleTranslations = (locale: Locale) => createTranslator({ locale, messages: locale === 'en' ? enInbox : idInbox, namespace: 'validation' })
 
@@ -37,6 +38,7 @@ const WORD_EDGE = '[\\p{L}\\p{N}]'
 
 /** What the form edits and the server stores. */
 export interface AutoDmRuleInput {
+  platform: DmPlatform
   name: string
   scope: 'all' | 'one'
   /** The one post (Instagram media id); null for every post. */
@@ -69,6 +71,7 @@ export interface AutoDmRule extends AutoDmRuleInput {
 }
 
 export const EMPTY_RULE: AutoDmRuleInput = {
+  platform: 'instagram',
   name: '',
   scope: 'all',
   mediaId: null,
@@ -218,8 +221,18 @@ export function ruleProblem(rule: AutoDmRuleInput, locale: Locale = 'id'): strin
   return triggerProblem(rule, locale) ?? messageProblem(rule, locale)
 }
 
+/**
+ * The rule with what its platform can't do switched off. TikTok sends no buttons, takes no public reply from here and
+ * doesn't say which post a comment is on, so a rule there is a trigger and one message.
+ */
+export const forPlatform = (rule: AutoDmRuleInput): AutoDmRuleInput =>
+  rule.platform === 'instagram'
+    ? rule
+    : { ...rule, scope: 'all', mediaId: null, publicReply: false, opener: false, followGate: false, linkButton: false }
+
 /** Trimmed, keywords deduped ignoring capitals, empty variations dropped, a post only for "Satu post". */
-export function normalizeRule(rule: AutoDmRuleInput): AutoDmRuleInput {
+export function normalizeRule(input: AutoDmRuleInput): AutoDmRuleInput {
+  const rule = forPlatform(input)
   const seen = new Set<string>()
   const keywords = rule.keywords
     .map((keyword) => keyword.trim())
@@ -265,12 +278,13 @@ const BOOLEAN_FIELDS = ['matchAny', 'wholeWord', 'dmTrigger', 'publicReply', 'op
 export function parseRuleInput(input: unknown, locale: Locale = 'id'): { rule: AutoDmRuleInput } | { error: string } {
   const t = ruleTranslations(locale)
   if (!isObject(input)) return { error: t('unreadable') }
-  // A form opened before notFollowText existed doesn't send it.
-  const value: Json = { notFollowText: '', ...input }
-  const { scope, mediaId, keywords, publicReplies } = value
+  // A form opened before these fields existed doesn't send them.
+  const value: Json = { notFollowText: '', platform: 'instagram', ...input }
+  const { platform, scope, mediaId, keywords, publicReplies } = value
   const isShaped =
     STRING_FIELDS.every((field) => typeof value[field] === 'string') &&
     BOOLEAN_FIELDS.every((field) => typeof value[field] === 'boolean') &&
+    (platform === 'instagram' || platform === 'tiktok') &&
     (scope === 'all' || scope === 'one') &&
     (mediaId === null || typeof mediaId === 'string') &&
     isStringArray(keywords) &&
