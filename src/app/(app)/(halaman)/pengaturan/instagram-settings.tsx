@@ -1,7 +1,7 @@
 
 import { getLocale, getTranslations } from 'next-intl/server'
-import { InstagramIcon } from '@/components/instagram-icon'
 import { Notice } from '@/components/notice'
+import { InstagramIcon } from '@/components/platform-icons'
 import { trialLimits } from '@/lib/app-settings'
 import { requireUser } from '@/lib/auth'
 import {

@@ -4,7 +4,7 @@ import { useTranslations } from 'next-intl'
 import Image from 'next/image'
 import { motion } from 'framer-motion'
 import { ArrowUpRight } from 'lucide-react'
-import { InstagramFillIcon } from '@/components/brand-icons'
+import { InstagramIcon } from '@/components/platform-icons'
 import styles from './testimonials.module.css'
 
 /** Real clients quoted on the landing page. Copy lives in `landing.testimonials.<key>` (both locales). */
@@ -44,7 +44,7 @@ export function Testimonials({ motionEnabled }: { motionEnabled: boolean }) {
           <span className={styles.who}>
             <strong>{client.name}</strong>
             <a href={`https://www.instagram.com/${client.handle}/`} target="_blank" rel="noopener noreferrer" aria-label={t('handleLabel', { name: client.name, handle: client.handle })}>
-              <InstagramFillIcon size={13} />@{client.handle}<ArrowUpRight size={13} aria-hidden="true" />
+              <InstagramIcon size={13} />@{client.handle}<ArrowUpRight size={13} aria-hidden="true" />
             </a>
           </span>
         </figcaption>

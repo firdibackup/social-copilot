@@ -4,10 +4,8 @@ import { useTranslations } from 'next-intl'
 
 import { X } from 'lucide-react'
 import { useState, useTransition, type ReactNode, type RefObject } from 'react'
-import { InstagramIcon } from '@/components/instagram-icon'
 import { Notice } from '@/components/notice'
-import { ThreadsIcon } from '@/components/threads-icon'
-import { TikTokIcon } from '@/components/tiktok-icon'
+import { InstagramIcon, ThreadsIcon, TikTokIcon } from '@/components/platform-icons'
 import { setPlatformsAction } from './actions'
 
 

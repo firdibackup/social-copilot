@@ -7,7 +7,7 @@ import { useFormatter, useTranslations } from 'next-intl'
 import { AnimatePresence, LayoutGroup, animate, motion, useMotionValue, useTransform } from 'framer-motion'
 import { ArrowRight, ArrowUp, ArrowUpRight, CalendarDays, Check, Clock, ExternalLink, Eye, GripVertical, Heart, MessageCircle, RotateCcw, ScanSearch, Send, Sparkles, TrendingUp, Users, WandSparkles, X, Zap } from 'lucide-react'
 import { MimoIcon } from '@/components/mimo-mascot-icon'
-import { InstagramFillIcon } from '@/components/brand-icons'
+import { InstagramIcon } from '@/components/platform-icons'
 import styles from './feature-tour.module.css'
 
 export type Stop = 'chat' | 'schedule' | 'design' | 'autodm' | 'analytics'
@@ -240,7 +240,7 @@ function ScheduleDemo({ motionEnabled }: { motionEnabled: boolean }) {
             onDragOver={event => { event.preventDefault(); setOver(index) }} onDragLeave={() => setOver(null)} onDrop={event => onDrop(event, index)}>
             <span className={styles.dayHead}><span>{day.short}</span><b>{day.num}</b></span>
             {index === 1 && <span className={styles.post} data-live="">
-              <span className={styles.postThumb}><Art src={DEMO_ART.posted} sizes="80px" /><span className={styles.postBadge}><InstagramFillIcon size={9} /></span></span>
+              <span className={styles.postThumb}><Art src={DEMO_ART.posted} sizes="80px" /><span className={styles.postBadge}><InstagramIcon size={9} /></span></span>
               <span className={styles.postTime}>{t('liveBadge')}</span>
               <span className={styles.srOnly}>{t('existing')}</span>
             </span>}
@@ -388,7 +388,7 @@ function DesignDemo({ motionEnabled }: { motionEnabled: boolean }) {
         ? <motion.div key="scan" ref={studio} className={styles.studio} exit={motionEnabled ? { opacity: 0, scale: .97, filter: 'blur(4px)' } : undefined} transition={{ duration: .22 }}>
           <div className={styles.igPanel} data-ft-aim="design">
             <div className={styles.igHead}>
-              <span className={styles.igAvatar}><InstagramFillIcon size={13} /></span>
+              <span className={styles.igAvatar}><InstagramIcon size={13} /></span>
               <span><b>{t('handleAt')}</b><small>{t('feedLabel', { count: feed.length })}</small></span>
             </div>
             <div className={styles.igGrid} role="img" aria-label={t('feedAlt', { count: feed.length })} data-scan={phase === 'scan' || undefined}>
@@ -534,7 +534,7 @@ function AutoDmDemo({ motionEnabled }: { motionEnabled: boolean }) {
     </div>
     <div className={styles.panes}>
       <div className={styles.pane}>
-        <span className={styles.paneHead}><InstagramFillIcon size={12} />{t('post')}</span>
+        <span className={styles.paneHead}><InstagramIcon size={12} />{t('post')}</span>
         <div className={styles.igPost}>
           <span className={styles.igPostImg}><Art src={DEMO_ART.dmPost} sizes="200px" /></span>
           <p className={styles.igCaption}><b>{t('brand')}</b> {t('caption', { keyword: KEYWORD })}</p>

@@ -4,8 +4,9 @@ import { useTranslations } from 'next-intl'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
-import { PiArrowRight, PiArrowSquareOut, PiArrowsClockwise, PiCheckCircle, PiEyeSlash, PiFilmSlate, PiHeartFill, PiSparkle, PiTiktokLogo } from 'react-icons/pi'
+import { PiArrowRight, PiArrowSquareOut, PiArrowsClockwise, PiCheckCircle, PiEyeSlash, PiFilmSlate, PiHeartFill, PiSparkle } from 'react-icons/pi'
 import { likesPerHour, type TikTokTrendCard, type TikTokTrendList } from '@/lib/tiktok-trend-options'
+import { TikTokIcon } from '@/components/platform-icons'
 import type { StartResult } from './actions'
 import { Chip, Failure, relative } from './boost-parts'
 import { hideTikTokAction, startTikTokCarouselAction } from './tiktok-actions'
@@ -139,7 +140,7 @@ function TikTokCard({ trend, now, locale, pillar, opening, disabled, projectId, 
             // TikTok's own cover from its server: next/image would proxy and store it.
             // eslint-disable-next-line @next/next/no-img-element
             <img src={trend.thumbUrl} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setBroken(true)} className="absolute inset-0 size-full object-cover" />
-          ) : <PiTiktokLogo size={36} aria-hidden="true" className="absolute inset-0 m-auto text-white" />}
+          ) : <TikTokIcon size={36} className="absolute inset-0 m-auto text-white" />}
           {trend.made && (
             <span className="absolute inset-x-1.5 top-1.5 inline-flex items-center justify-center gap-1 rounded-full bg-mint px-1.5 py-1 text-[11px] font-semibold text-mint-ink">
               <PiCheckCircle size={13} aria-hidden="true" />{t('made')}

@@ -1,7 +1,7 @@
 
 import { getLocale, getTranslations } from 'next-intl/server'
 import { Notice } from '@/components/notice'
-import { ThreadsIcon } from '@/components/threads-icon'
+import { ThreadsIcon } from '@/components/platform-icons'
 import { requireUser } from '@/lib/auth'
 import { formatDay } from '@/lib/calendar'
 import { getConnectedAccountId } from '@/lib/connection'

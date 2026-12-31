@@ -3,8 +3,8 @@
 import { useTranslations } from 'next-intl'
 import { Check, LayoutGrid, Plus, X } from 'lucide-react'
 import { MediaImage } from '@/components/media-image'
+import { InstagramIcon } from '@/components/platform-icons'
 import { useCallback, useMemo, useRef, useState } from 'react'
-import { InstagramIcon } from '@/components/instagram-icon'
 import { AddReferences } from '@/app/(app)/(halaman)/brand/references-panel'
 import { isOldStartingPool, livePool, nextReference, OWN_INSTAGRAM, POOL_MODES, POOL_VERSION, isPoolMode, poolMode, startingPool, type PoolMode, type PoolSource } from '@/lib/acuan-pool'
 import { MAX_REFERENCES } from '@/lib/brand-options'
@@ -240,7 +240,7 @@ function InstagramCard({ carousels, username, selected, onToggle }: {
       className={`w-full rounded-xl border-2 p-2.5 text-left transition-colors ${selected ? 'border-accent bg-white' : 'border-hairline bg-white hover:bg-zinc-50'}`}>
       <span className="flex items-center gap-2.5">
         <span className={`flex size-9 shrink-0 items-center justify-center rounded-full border-2 ${selected ? 'border-accent text-accent' : 'border-zinc-300 text-ink-muted'}`}>
-          <InstagramIcon width={16} height={16} aria-hidden="true" />
+          <InstagramIcon size={16} />
         </span>
         <span className="min-w-0 flex-1 text-xs">
           <span className="block font-medium text-ink">{t('instagram')}</span>

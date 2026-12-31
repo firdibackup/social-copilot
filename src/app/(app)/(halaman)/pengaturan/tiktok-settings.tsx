@@ -1,6 +1,6 @@
 import { getLocale, getTranslations } from 'next-intl/server'
 import { Notice } from '@/components/notice'
-import { TikTokIcon } from '@/components/tiktok-icon'
+import { TikTokIcon } from '@/components/platform-icons'
 import { requireUser } from '@/lib/auth'
 import { formatDay } from '@/lib/calendar'
 import { getConnectedAccountId } from '@/lib/connection'
