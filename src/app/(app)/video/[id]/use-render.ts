@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { errorCode, followJob, videoApi } from '@/lib/video/client'
+import { errorCode, followJob, videoApi, VideoRequestError } from '@/lib/video/client'
 import type { VideoErrorCode, VideoJob, VideoProjectDetail, VideoRender } from '@/lib/video/options'
 
 export interface RenderState {
@@ -13,6 +13,8 @@ export interface RenderState {
   error: VideoErrorCode | null
   /** Saves what is open, then has the file made. The cover is the picture at `coverAtMs`. */
   make: (coverAtMs: number) => Promise<void>
+  /** Saves what is open and hands it over with where and when it goes out. The video is made first when there is no file of it yet. */
+  schedule: (body: Record<string, unknown>, plan: VideoJob['plan']) => Promise<void>
   cancel: () => Promise<void>
 }
 
@@ -40,15 +42,26 @@ export function useRender(project: VideoProjectDetail, flush: () => Promise<bool
     try {
       if (!await flush()) return setError('conflict')
       const answer = await videoApi<{ jobId: string }>(`projects/${project.id}/render`, { method: 'POST', body: { coverAtMs: Math.round(coverAtMs) } })
-      setJob({ id: answer.jobId, kind: 'render', status: 'pending', step: '', progress: 0, error: null, projectId: project.id, assetId: null, result: null, createdAt: '' })
+      setJob(waiting(answer.jobId, project.id, null))
     } catch (cause) {
       setError(errorCode(cause))
     } finally {
       setStarting(false)
     }
   }, [flush, project.id])
+  const schedule = useCallback(async (body: Record<string, unknown>, plan: VideoJob['plan']) => {
+    if (!await flush()) throw new VideoRequestError('conflict')
+    const answer = await videoApi<{ postId?: string; jobId?: string }>(`projects/${project.id}/post`, { method: 'POST', body })
+    const id = answer.jobId
+    setError(null)
+    // The editor closes for changes at once, also when its owner comes back to it from the calendar.
+    if (id) setJob((now) => now?.id === id ? { ...now, plan } : waiting(id, project.id, plan))
+  }, [flush, project.id])
   const cancel = useCallback(async () => {
     if (jobId) await videoApi(`jobs/${jobId}`, { method: 'DELETE' }).catch((cause: unknown) => setError(errorCode(cause)))
   }, [jobId])
-  return useMemo(() => ({ file, job, starting, error, make, cancel }), [file, job, starting, error, make, cancel])
+  return useMemo(() => ({ file, job, starting, error, make, schedule, cancel }), [file, job, starting, error, make, schedule, cancel])
 }
+
+const waiting = (id: string, projectId: string, plan: VideoJob['plan']): VideoJob =>
+  ({ id, kind: 'render', status: 'pending', step: '', progress: 0, error: null, plan, projectId, assetId: null, result: null, createdAt: '' })

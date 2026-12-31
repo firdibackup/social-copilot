@@ -1,10 +1,12 @@
 'use client'
 
+import { LoaderCircle } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useVideoLibrary } from '@/components/use-video-library'
 import type { Locale } from '@/i18n/locale-config'
+import { formatDateTime } from '@/lib/format'
 import { errorCode, videoApi } from '@/lib/video/client'
 import { cutByLimit, insertAudio, insertClip, insertMusic, insertOverlay, replaceFile, stockCredit } from '@/lib/video/compose'
 import { newClip } from '@/lib/video/defaults'
@@ -50,7 +52,7 @@ const watchWidth = (changed: () => void) => {
 export function VideoEditor({ project, locale, reload }: { project: VideoProjectDetail; locale: Locale; reload: () => Promise<void> }) {
   const t = useTranslations('video')
   const { files, addFiles, renew } = useFiles(project.media)
-  const { doc: rootDoc, latest: latestRoot, revision, save, flush, edit: editRoot, undo, redo, canUndo, canRedo } = useProject(project, useCallback((assetId: string) => files[assetId]?.durationMs, [files]))
+  const { doc: rootDoc, latest: latestRoot, revision, save, flush, hold, edit: editRoot, undo, redo, canUndo, canRedo } = useProject(project, useCallback((assetId: string) => files[assetId]?.durationMs, [files]))
   const [message, setMessage] = useState<{ text: string; tone: Tone } | null>(null)
   const say = useCallback((text: string, tone: Tone = 'info') => setMessage({ text, tone }), [])
   const full = () => say(t('editor.full'), 'bad')
@@ -78,7 +80,10 @@ export function VideoEditor({ project, locale, reload }: { project: VideoProject
 
   const total = docDurationMs(doc)
   const root = { doc: rootDoc, latest: latestRoot, edit: editRoot, total: docDurationMs(rootDoc) }
-  const locked = save.state === 'conflict'
+  // What is being made is what goes out, so nothing changes under it.
+  const making = render.job !== null || render.starting
+  const locked = save.state === 'conflict' || making
+  useEffect(() => hold(making), [hold, making])
   // What was selected may be gone after an undo.
   const known = new Set([doc.clips, doc.overlays, doc.texts, doc.audio].flatMap((track) => track.map((item) => item.id)))
   if (doc.captions.words.length) known.add(CAPTIONS_ID)
@@ -161,7 +166,7 @@ export function VideoEditor({ project, locale, reload }: { project: VideoProject
     <EditorContext value={editor}>
       <div data-theme={theme} className="video-editor fixed inset-0 z-[45] flex h-dvh flex-col bg-[var(--editor-back)]">
         <Header />
-        {locked && <Whole><ConflictBar reload={reload} /></Whole>}
+        {save.state === 'conflict' ? <Whole><ConflictBar reload={reload} /></Whole> : making && <Whole><MakingBar /></Whole>}
         {wide ? (
           <div className="flex min-h-0 flex-1 flex-col gap-1 p-1">
             <div className="flex min-h-0 flex-1 gap-1">
@@ -199,6 +204,28 @@ function ConflictBar({ reload }: { reload: () => Promise<void> }) {
       <p className="min-w-60 flex-1">{t('editor.conflict')}</p>
       <button type="button" className={cx(SECONDARY, 'h-9')} onClick={() => void reload().catch((cause: unknown) => say(t(`errors.${errorCode(cause)}`), 'bad'))}>{t('editor.conflictLoad')}</button>
       <button type="button" className={cx(SECONDARY, 'h-9')} onClick={() => void copyMine()}>{t('editor.conflictCopy')}</button>
+    </div>
+  )
+}
+
+/** The video is being made: how far it is, when it goes out, and what can be done meanwhile. */
+function MakingBar() {
+  const t = useTranslations('video.editor.makingBar')
+  const { render: { job, cancel }, openFinish, locale } = useEditor()
+  const router = useRouter()
+  const [cancelling, setCancelling] = useState(false)
+  const plan = job?.plan
+  const goesOut = !plan ? 'locked' : plan.now ? 'now' : plan.at ? 'at' : 'draft'
+  return (
+    <div role="status" className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 bg-accent-soft px-4 py-2 text-sm text-ink">
+      <LoaderCircle size={18} className="shrink-0 animate-spin text-accent-deep motion-reduce:animate-none" aria-hidden="true" />
+      <p className="min-w-52 flex-1">
+        <strong className="font-semibold">{job?.status === 'running' ? t('making', { percent: job.progress }) : t('waiting')}</strong>{' '}
+        <span className="text-ink-muted">{t(goesOut, { when: plan?.at ? formatDateTime(new Date(plan.at), locale) : '' })}</span>
+      </p>
+      {plan ? <button type="button" className={cx(SECONDARY, 'h-9 max-lg:h-11')} onClick={() => router.push('/kalender?tampilan=daftar')}>{t('calendar')}</button>
+        : job && <button type="button" className={cx(SECONDARY, 'h-9 max-lg:h-11')} onClick={() => openFinish('schedule')}>{t('schedule')}</button>}
+      {job && <button type="button" disabled={cancelling} className={cx(SECONDARY, 'h-9 max-lg:h-11')} onClick={() => { setCancelling(true); void cancel().finally(() => setCancelling(false)) }}>{t('cancel')}</button>}
     </div>
   )
 }

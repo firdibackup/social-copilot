@@ -27,6 +27,7 @@ export function useProject(project: Pick<VideoProjectDetail, 'id' | 'doc' | 'rev
   const running = useRef<Promise<boolean> | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const stopped = useRef(false)
+  const held = useRef(false)
 
   /** Saves until nothing is left to save. False when it didn't work out. */
   const flush = useCallback((): Promise<boolean> => {
@@ -69,13 +70,16 @@ export function useProject(project: Pick<VideoProjectDetail, 'id' | 'doc' | 'rev
 
   const set = useCallback((next: History<VideoDoc>) => {
     // After a conflict the newer version is the one that counts; here it can only be looked at.
-    if (next === now.current || stopped.current) return
+    if (next === now.current || stopped.current || held.current) return
     now.current = next
     setHistory(next)
     setSave((before) => before.state === 'saving' ? before : { state: 'dirty', error: null })
     clearTimeout(timer.current)
     timer.current = setTimeout(() => void flush(), SAVE_AFTER_MS)
   }, [flush])
+
+  /** While a file is being made nothing changes, so that file is what the editor shows. Saving goes on. */
+  const hold = useCallback((on: boolean) => { held.current = on }, [])
 
   useEffect(() => {
     const again = () => void flush()
@@ -97,7 +101,7 @@ export function useProject(project: Pick<VideoProjectDetail, 'id' | 'doc' | 'rev
     doc: history.present,
     /** The document this instant, for handlers that run after an await. */
     latest: () => now.current.present,
-    revision, save, flush,
+    revision, save, flush, hold,
     edit: ((change, tag = null) => {
       const { present, past } = now.current
       set(step(now.current, followMusic([present, ...past.slice(-1)], change(present), lengthOf), tag))
@@ -106,7 +110,7 @@ export function useProject(project: Pick<VideoProjectDetail, 'id' | 'doc' | 'rev
     redo: () => set(redo(now.current)),
     canUndo: history.past.length > 0,
     canRedo: history.future.length > 0,
-  }), [history, revision, save, flush, set, lengthOf])
+  }), [history, revision, save, flush, hold, set, lengthOf])
 }
 
 const RETRY = 'video-save-again'

@@ -6,18 +6,19 @@ import { TrialLimitError } from '../ai'
 import { getCurrentPeriod } from '../billing'
 import { setPostPlatforms } from '../post-threads'
 import { removePostTikTok, savePostTikTok } from '../post-tiktok'
-import { schedulePost } from '../posts'
+import { cancelPost, schedulePost } from '../posts'
 import { getThreadsConnection } from '../threads-connection'
 import { mayPostToTikTok } from '../tiktok-connection'
 import { hasStorageRoom } from '../storage-quota'
 import { canMakeReels } from './access'
 import { requireVideo } from './require-video'
 import { emptyDoc, newClip } from './defaults'
-import { enqueueVideoJob, getVideoJob, retryVideoJob } from './jobs'
+import { cancelVideoJob, enqueueVideoJob, getVideoJob, retryVideoJob } from './jobs'
 import { exportTerms } from './export-terms'
 import { createVideoAsset, startVideoUpload } from './media'
-import { loadVideoProject, saveVideoProject } from './projects'
-import { parseHit, readReelPost, requestImport, requestReelPost, requestRender, requestVoice } from './requests'
+import { getProjectPost, loadVideoProject, saveVideoProject } from './projects'
+import { dropFailedPlans, openPlan, planOnOpenRender } from './reel-plan'
+import { parseHit, readReelPost, requestCancel, requestImport, requestReelPost, requestRetry, requestRender, requestVoice } from './requests'
 import { saveReelPost } from './reel-post'
 import { mayPublishReels } from './reel-publish'
 
@@ -30,7 +31,9 @@ vi.mock('./export-terms', async (original) => ({ ...await original<typeof import
 vi.mock('./reel-publish', () => ({ mayPublishReels: vi.fn(async () => true) }))
 vi.mock('./reel-post', () => ({ saveReelPost: vi.fn(async () => 'pos') }))
 vi.mock('../storage-quota', () => ({ hasStorageRoom: vi.fn(async () => true) }))
-vi.mock('../posts', () => ({ schedulePost: vi.fn(), PostLockedError: class extends Error {} }))
+vi.mock('./reel-plan', async (original) => ({ ...await original<typeof import('./reel-plan')>(), dropFailedPlans: vi.fn(async () => false), planOnOpenRender: vi.fn(async () => null), openPlan: vi.fn(async () => null) }))
+vi.mock('./caption-ai', () => ({ captionCost: vi.fn(async () => 0), writeReelCaption: vi.fn() }))
+vi.mock('../posts', () => ({ schedulePost: vi.fn(), cancelPost: vi.fn(async () => true), PostLockedError: class extends Error {} }))
 vi.mock('../free-publish', () => ({ freePublishProblem: vi.fn(async () => null) }))
 vi.mock('../post-threads', () => ({ getPostTargets: vi.fn(), setPostPlatforms: vi.fn(), PlatformError: class extends Error {} }))
 vi.mock('../post-tiktok', () => ({ getPostTikTok: vi.fn(), savePostTikTok: vi.fn(async () => null), removePostTikTok: vi.fn(async () => false) }))
@@ -48,7 +51,9 @@ const request = (method: string, body: unknown, origin = 'https://app.test') => 
 const context = { params: Promise.resolve({ id }) }
 const code = (value: string) => expect.objectContaining({ code: value })
 const oneClip = (durationMs: number) => ({ ...emptyDoc(), clips: [newClip({ kind: 'color', color: '#000000' }, durationMs)] })
-const project = (durationMs: number) => vi.mocked(loadVideoProject).mockResolvedValue({ doc: oneClip(durationMs) } as Awaited<ReturnType<typeof loadVideoProject>>)
+const project = (durationMs: number) => vi.mocked(loadVideoProject).mockResolvedValue({ doc: oneClip(durationMs), revision: 1, render: null } as Awaited<ReturnType<typeof loadVideoProject>>)
+/** A project whose file shows what is in the editor. */
+const made = () => vi.mocked(loadVideoProject).mockResolvedValue({ doc: oneClip(10_000), revision: 1, render: { revision: 1 } } as Awaited<ReturnType<typeof loadVideoProject>>)
 
 beforeEach(() => vi.clearAllMocks())
 
@@ -164,6 +169,7 @@ describe('requests to the queue', () => {
   })
 
   it('schedules at least half an hour ahead', async () => {
+    made()
     const now = new Date('2026-12-27T03:00:00Z')
     await expect(requestReelPost(scope, id, { caption: 'Halo', at: '2026-12-27T10:10' }, now)).rejects.toEqual(code('time_invalid'))
     await expect(requestReelPost(scope, id, { caption: 'x'.repeat(2300) }, now)).rejects.toEqual(code('caption_long'))
@@ -174,6 +180,7 @@ describe('requests to the queue', () => {
   const tiktok = { title: 'Halo', privacy: 'SELF_ONLY', allowComment: false, allowDuet: false, allowStitch: false, brandOrganic: false, brandContent: false, isAigc: false }
 
   it('sends the video to the platforms the owner chose, at once when asked', async () => {
+    made()
     const now = new Date('2026-12-27T03:00:00Z')
     await requestReelPost(scope, id, { caption: 'Halo', now: true, instagram: true, story: true, threads: true, tiktok }, now)
     expect(setPostPlatforms).toHaveBeenCalledWith('u1', 'pos', true, true, true)
@@ -182,6 +189,7 @@ describe('requests to the queue', () => {
   })
 
   it('goes to Threads alone while Instagram is closed, and keeps a draft for it', async () => {
+    made()
     vi.mocked(mayPublishReels).mockResolvedValue(false)
     await requestReelPost(scope, id, { caption: 'Halo', now: true, instagram: false, story: true, threads: true })
     expect(setPostPlatforms).toHaveBeenLastCalledWith('u1', 'pos', false, true, false)
@@ -198,10 +206,62 @@ describe('requests to the queue', () => {
     ['plan_needed', { now: true, threads: true }, () => { vi.mocked(getCurrentPeriod).mockResolvedValueOnce(null) }],
     ['tiktok_refused', { tiktok }, () => { vi.mocked(mayPostToTikTok).mockResolvedValueOnce(false) }],
     ['tiktok_refused', { tiktok: { ...tiktok, privacy: '' } }, () => {}],
-  ])('refuses with %s before the post is touched', async (refusal, body, given) => {
+  ])('refuses with %s before a post or a video is made', async (refusal, body, given) => {
     given()
     await expect(requestReelPost(scope, id, { caption: 'Halo', ...body })).rejects.toEqual(code(refusal))
     expect(saveReelPost).not.toHaveBeenCalled()
+    expect(enqueueVideoJob).not.toHaveBeenCalled()
+  })
+
+  describe('while the video still has to be made', () => {
+    const now = new Date('2026-12-27T03:00:00Z')
+    const body = { caption: 'Halo', at: '2026-12-27T19:00', story: true }
+    const plan = { caption: 'Halo', at: '2026-12-27T12:00:00.000Z', now: false, instagram: true, story: true, threads: false, tiktok: null }
+    const post = (status: string) => vi.mocked(getProjectPost).mockResolvedValueOnce({ id: 'lama', status } as Awaited<ReturnType<typeof getProjectPost>>)
+    beforeEach(() => project(10_000))
+
+    it('lets the plan wait on the video', async () => {
+      await expect(requestReelPost(scope, id, body, now)).resolves.toEqual({ jobId: 'job' })
+      expect(enqueueVideoJob).toHaveBeenCalledWith(scope, expect.objectContaining({ kind: 'render', payload: expect.objectContaining({ post: plan }) }), 5)
+      expect(saveReelPost).not.toHaveBeenCalled()
+    })
+
+    it('goes along with an export under way', async () => {
+      vi.mocked(planOnOpenRender).mockResolvedValueOnce('jalan')
+      await expect(requestReelPost(scope, id, body, now)).resolves.toEqual({ jobId: 'jalan' })
+      expect(enqueueVideoJob).not.toHaveBeenCalled()
+    })
+
+    it('takes the older video off the schedule, and stops when it is just going out', async () => {
+      post('scheduled')
+      await requestReelPost(scope, id, body, now)
+      expect(cancelPost).toHaveBeenCalledWith('u1', 'lama')
+      post('scheduled')
+      vi.mocked(cancelPost).mockResolvedValueOnce(false)
+      await expect(requestReelPost(scope, id, body, now)).rejects.toEqual(code('post_publishing'))
+      expect(cancelVideoJob).toHaveBeenCalledWith('u1', 'job')
+      vi.mocked(enqueueVideoJob).mockClear()
+      post('publishing')
+      await expect(requestReelPost(scope, id, body, now)).rejects.toEqual(code('post_publishing'))
+      expect(enqueueVideoJob).not.toHaveBeenCalled()
+    })
+
+    it('tries a failed plan again with the same platforms and time', async () => {
+      vi.useFakeTimers({ now })
+      vi.mocked(getVideoJob).mockResolvedValueOnce({ kind: 'render', error: 'stopped', projectId: id, plan: { at: plan.at, now: false } } as Awaited<ReturnType<typeof getVideoJob>>)
+      vi.mocked(openPlan).mockResolvedValueOnce(plan)
+      await requestRetry(scope, id).finally(() => vi.useRealTimers())
+      expect(enqueueVideoJob).toHaveBeenCalledWith(scope, expect.objectContaining({ payload: expect.objectContaining({ post: plan }) }), 5)
+    })
+
+    it('puts a plan away: one being made is stopped, a failed one leaves the calendar', async () => {
+      vi.mocked(cancelVideoJob).mockResolvedValueOnce(true)
+      await expect(requestCancel('u1', 'job')).resolves.toBe(true)
+      expect(dropFailedPlans).not.toHaveBeenCalled()
+      vi.mocked(cancelVideoJob).mockResolvedValueOnce(false)
+      vi.mocked(dropFailedPlans).mockResolvedValueOnce(true)
+      await expect(requestCancel('u1', 'job')).resolves.toBe(true)
+    })
   })
 
   it('offers the free posting times that can still be scheduled, and the accounts there are', async () => {

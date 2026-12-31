@@ -114,20 +114,11 @@ export function SaveLabel() {
   return <span role="status" className="truncate text-xs text-ink-muted">{t(save.state === 'conflict' ? 'readOnly' : save.state === 'dirty' ? 'unsaved' : save.state)}</span>
 }
 
-/** The way onto the schedule, and the file for whoever wants to keep it. While that file is being made, one button says how far it is. */
+/** The way onto the schedule, and the file for whoever wants to keep it. Both wait while a file is being made; MakingBar says how far it is. */
 export function FinishButtons() {
   const t = useTranslations('video.editor')
-  const { render: { job, starting }, total, locked, openFinish } = useEditor()
+  const { total, locked, openFinish } = useEditor()
   const shape = cx('relative inline-flex h-9 shrink-0 items-center justify-center overflow-hidden rounded-lg px-4 text-sm font-semibold tabular-nums max-lg:h-11 max-sm:px-3', FOCUS)
-  if (job || starting) {
-    const running = job?.status === 'running'
-    return (
-      <button type="button" onClick={() => openFinish()} className={cx(shape, 'bg-accent-soft text-accent-deep')}>
-        {running && <span aria-hidden="true" className="absolute inset-y-0 left-0 bg-accent/20 transition-[width] motion-reduce:transition-none" style={{ width: `${job.progress}%` }} />}
-        <span className="relative">{running ? t('making', { percent: job.progress }) : t('waiting')}</span>
-      </button>
-    )
-  }
   return (
     <>
       <button type="button" disabled={!total || locked} onClick={() => openFinish('download')} aria-label={t('finish')} title={t('finish')}

@@ -59,5 +59,27 @@
     "duplicateTime": "Jam {time} muncul dua kali.",
     "configuration": "Konfigurasi belum lengkap: {message}.",
     "database": "Database tidak bisa diakses. Periksa konfigurasi Supabase di .env.local."
+  },
+  "planned": {
+    "title": "Sedang disiapkan",
+    "hint": "Kamu boleh menutup halaman ini. Videonya tetap dibuat dan tayang sesuai jadwal.",
+    "waiting": "Menunggu giliran dibuat",
+    "making": "Videonya sedang dibuat, {percent}%",
+    "placing": "Dimasukkan ke jadwal",
+    "failed": "Videonya belum jadi",
+    "failedPlace": "Belum masuk jadwal",
+    "at": "Tayang {when} WIB",
+    "now": "Langsung tayang begitu jadi",
+    "draft": "Jadi draf",
+    "retry": "Coba lagi",
+    "open": "Buka editor",
+    "cancel": "Batalkan",
+    "remove": "Hapus dari sini",
+    "confirmCancel": "Batalkan Reels ini? Videonya berhenti dibuat dan tidak tayang.",
+    "actionFailed": "Belum berhasil. Coba lagi.",
+    "untitled": "Reels tanpa judul",
+    "chip": "{title}, videonya sedang dibuat",
+    "chipFailed": "{title}, videonya belum jadi",
+    "progress": "Kemajuan pembuatan video"
   }
 }

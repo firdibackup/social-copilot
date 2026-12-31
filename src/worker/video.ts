@@ -6,11 +6,13 @@ import { describeError } from '@/lib/errors'
 import { processVideoJob, sweepVideoFiles } from '@/lib/video/job-runner'
 import { claimVideoJob } from '@/lib/video/jobs'
 import type { JobKind } from '@/lib/video/options'
+import { placeLeftPlans } from '@/lib/video/reel-plan'
 import { collectTikTokTrends, tikTokRunDue, type ReadFilm } from '@/lib/tiktok-trends'
 import { tikTokSession } from '@/lib/video/tiktok'
 import { readFilm } from '@/lib/video/tiktok-source'
 
 const IDLE_MS = 3_000
+const PLAN_MS = 60_000
 const SWEEP_MS = 60 * 60 * 1000
 const TREND_CHECK_MS = 10 * 60 * 1000
 /** For one film of the list, waiting for another heavy job included. */
@@ -53,6 +55,14 @@ async function sweepLoop(): Promise<void> {
   }
 }
 
+/** Posts planned in Jadwalkan whose video is ready but that weren't made: a restart or a service that was away in between. */
+async function planLoop(): Promise<void> {
+  while (!stopping.signal.aborted) {
+    try { await placeLeftPlans() } catch (error) { console.error('[video] rencana posting gagal dibaca:', describeError(error)) }
+    await sleep(PLAN_MS)
+  }
+}
+
 /** Viral di TikTok: collected here because the searcher answers on this machine only. */
 /** One session for a whole run, so two refusals in a row end the fetching. */
 function readTikTokFilm(): ReadFilm {
@@ -77,4 +87,4 @@ async function trendLoop(): Promise<void> {
 for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => stopping.abort(new Error('worker berhenti')))
 
 console.log('[video] berjalan: render/subtitle, naskah, reel, suara, gambar AI, dan berkas; satu kerja berat pada satu waktu')
-void Promise.all([jobLoop(['render', 'subtitle']), jobLoop(['script']), jobLoop(['reel']), jobLoop(['voice']), jobLoop(['image']), jobLoop(['media', 'import']), sweepLoop(), trendLoop()]).then(() => console.log('[video] berhenti'))
+void Promise.all([jobLoop(['render', 'subtitle']), jobLoop(['script']), jobLoop(['reel']), jobLoop(['voice']), jobLoop(['image']), jobLoop(['media', 'import']), sweepLoop(), planLoop(), trendLoop()]).then(() => console.log('[video] berhenti'))

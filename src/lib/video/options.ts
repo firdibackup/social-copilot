@@ -100,6 +100,8 @@ export interface VideoJob {
   /** script: a ReelDraft. voice: assetId, durationMs, words. subtitle: assetId, language, words timed from the file's start. reel: film, the percentage of it that is film, only when it was to be mostly film. The rest: assetId. */
   result: unknown
   createdAt: string
+  /** A render with a post waiting for it (Jadwalkan): when that goes out (UTC), or as soon as it is made. */
+  plan: { at: string | null; now: boolean } | null
 }
 
 /** A file the editor may use. `url` is the light copy for the preview, for an hour. */
@@ -137,6 +139,7 @@ export interface PostTargets { instagram: boolean; story: boolean; threads: bool
 /** What the dialog that schedules it needs: the post there is, the accounts it may go to, and the next free posting times (WIB). */
 export interface PostPlan {
   post: ProjectPost | null
+  /** Of a plan that hasn't become a post yet, else of the post. */
   targets: PostTargets | null
   platforms: {
     /** Whether a Reels may go to Instagram by itself; without it the video is downloaded or goes elsewhere. */
@@ -146,7 +149,13 @@ export interface PostPlan {
     tiktok: { name: string | null; link: 'active' | 'needs_reconnect' | 'none' } | null
   }
   slots: string[]
+  /** What the next AI caption costs: 0 for a video's first one, null when it takes one of a free account's revisions. */
+  captionCost: number | null
 }
+
+/** What AI does with a caption: a new one from the video, nicer words, or only the spelling. */
+export const CAPTION_TASKS = ['write', 'polish', 'correct'] as const
+export type CaptionTask = (typeof CAPTION_TASKS)[number]
 
 export interface VideoProjectSummary {
   id: string

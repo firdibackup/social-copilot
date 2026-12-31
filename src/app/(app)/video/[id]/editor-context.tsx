@@ -45,7 +45,7 @@ export interface Editor {
   save: SaveState
   revision: number
   flush: () => Promise<boolean>
-  /** Another tab saved a newer version: playing goes on, nothing can be changed. */
+  /** Another tab saved a newer version, or the video is being made: playing goes on, nothing can be changed. */
   locked: boolean
 
   /** Every selected item, in the order they were picked; ids that no longer exist are left out. */
