@@ -273,8 +273,6 @@
       "photos": "Full. New photos and images can't be saved until you delete some you don't use.",
       "video": "Full. New videos and audio can't be saved until you delete some you don't use."
     },
-    "note": "This counts photos, AI images, the logo and references in Brand, and the video editor's files and exports, across every Instagram account you use in Carousely. When it is full, your existing files stay safe and only new ones are refused.",
-    "notePhotos": "This counts photos, AI images, and the logo and references in Brand, across every Instagram account you use in Carousely. When it is full, your existing files stay safe and only new ones are refused.",
     "unread": "The storage left can't be read right now. Reload this page."
   }
 }

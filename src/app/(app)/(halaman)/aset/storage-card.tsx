@@ -18,7 +18,7 @@ interface StorageCardProps {
   onClean: (() => void) | null
 }
 
-/** How much room is left, what takes it up, and what happens once it is full. */
+/** How much room is left and what takes it up. */
 export function StorageCard({ storage, video, onClean }: StorageCardProps) {
   const t = useTranslations('assets.storageCard')
   const rooms = storage ? storageRooms(storage).filter((room) => video || room.kind !== 'video') : []
@@ -29,12 +29,9 @@ export function StorageCard({ storage, video, onClean }: StorageCardProps) {
         {onClean && <button data-tour="aset-rapikan" type="button" onClick={onClean} className={`${SECONDARY_BUTTON} min-h-9 py-1`}><BrushCleaning size={15} aria-hidden="true" />{t('clean')}</button>}
       </div>
       {storage ? (
-        <>
-          <div className={rooms.length > 1 ? 'grid gap-4 sm:grid-cols-2 sm:gap-6' : ''}>
-            {rooms.map((room) => <Meter key={room.kind} room={room} split={room.kind === 'all' && storage.video > 0 ? storage.video : null} />)}
-          </div>
-          <p className="text-xs leading-relaxed text-ink-muted">{t(video ? 'note' : 'notePhotos')}</p>
-        </>
+        <div className={rooms.length > 1 ? 'grid gap-4 sm:grid-cols-2 sm:gap-6' : ''}>
+          {rooms.map((room) => <Meter key={room.kind} room={room} split={room.kind === 'all' && storage.video > 0 ? storage.video : null} />)}
+        </div>
       ) : <p className="text-sm text-ink-muted">{t('unread')}</p>}
     </section>
   )
