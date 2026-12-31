@@ -7,6 +7,7 @@ import { blogCategories, livePosts, PAGE_SIZE, type BlogCategory, type PostSumma
 import { imageTag } from '@/lib/blog-render'
 import { breadcrumbNode, organizationNode, socialMetadata } from '@/lib/seo'
 import { siteUrl } from '@/lib/site'
+import { getTrialOffer } from '@/lib/trial-offer'
 import styles from './blog.module.css'
 
 /**
@@ -46,7 +47,7 @@ export const BLOG_COPY = {
   authorBio: 'Menulis panduan praktis seputar konten Instagram untuk UMKM dan kreator di Blog Carousely.',
   authorLink: 'Profil LinkedIn',
   ctaTitle: 'Buat carousel pertamamu dari ide, bukan dari halaman kosong.',
-  ctaText: 'Buat carousel Instagram dari ide sampai jadwal posting, dalam satu aplikasi. 3 carousel gratis, tanpa kartu kredit.',
+  ctaText: (contents: number) => `Buat carousel Instagram dari ide sampai jadwal posting, dalam satu aplikasi. ${contents ? `${contents} carousel gratis` : 'Coba gratis'}, tanpa kartu kredit.`,
   ctaButton: 'Coba Carousely gratis',
   rss: 'Blog Carousely',
 } as const
@@ -98,12 +99,13 @@ function PostMeta({ post }: { post: PostSummary }) {
 }
 
 /** The dark sign-up box closing a list page or an article (SPEC-DESAIN §2); `ref` names where the visitor signed up from. */
-export function BlogCta({ source }: { source: string }) {
+export async function BlogCta({ source }: { source: string }) {
+  const { contents } = await getTrialOffer()
   return (
     <section className={styles.cta} aria-labelledby="blog-cta">
       <div>
         <h2 id="blog-cta">{BLOG_COPY.ctaTitle}</h2>
-        <p>{BLOG_COPY.ctaText}</p>
+        <p>{BLOG_COPY.ctaText(contents)}</p>
       </div>
       <Link href={`/daftar?ref=${source}`}>{BLOG_COPY.ctaButton} <ArrowUpRight size={16} aria-hidden="true" /></Link>
     </section>

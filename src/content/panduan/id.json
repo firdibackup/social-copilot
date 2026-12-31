@@ -177,7 +177,7 @@
       }
     ],
     "tips": [
-      "Setelah terhubung, logo, warna, dan contoh post diambil dari akunmu, dan konten gratis berikutnya terbuka.",
+      "Setelah terhubung, logo, warna, dan contoh post diambil dari akunmu.",
       "Kalau muncul **Perlu disambung ulang**, ulangi langkah 3 sampai 5.",
       "Satu akun Instagram hanya bisa tersambung ke satu akun Carousely."
     ],
@@ -839,7 +839,7 @@
       },
       {
         "title": "Cek paket gratismu",
-        "body": "Di paket gratis, kamu melihat sisa konten, pesan Mimo, dan revisi AI. Menghubungkan Instagram membuka **+1 konten gratis**.",
+        "body": "Di paket gratis, kamu melihat sisa konten, pesan Mimo, dan revisi AI.",
         "image": "kredit-dan-paket/3.png",
         "alt": "Banner paket gratis ditandai"
       },

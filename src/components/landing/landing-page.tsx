@@ -7,6 +7,7 @@ import { useState, useSyncExternalStore, type ReactNode } from 'react'
 import { MotionConfig } from 'framer-motion'
 import { ArrowRight, ArrowUpRight, Check, Pause, Play } from 'lucide-react'
 import { SiteFooter } from '@/components/site-footer'
+import type { TrialOffer } from '@/lib/trial-offer-options'
 import styles from './landing.module.css'
 import { ContentShowcase } from './homepage-story'
 import { OrbitHero } from './orbit-hero'
@@ -23,7 +24,7 @@ function subscribeMotion(callback: () => void) {
   return () => query.removeEventListener('change', callback)
 }
 
-export function LandingPage({ pricing, blog }: { pricing: ReactNode; blog?: ReactNode }) {
+export function LandingPage({ trial, pricing, blog }: { trial: TrialOffer; pricing: ReactNode; blog?: ReactNode }) {
   const t = useTranslations('landing')
   const reduceMotion = useSyncExternalStore(subscribeMotion, () => matchMedia(motionQuery).matches, () => false)
   const [paused, setPaused] = useState(false)
@@ -34,12 +35,12 @@ export function LandingPage({ pricing, blog }: { pricing: ReactNode; blog?: Reac
     <main id="main-content">
       <OrbitHero paused={paused} reduceMotion={reduceMotion} />
       <FeatureTour motionEnabled={motionEnabled} />
-      <ContentShowcase motionEnabled={motionEnabled} />
+      <ContentShowcase trial={trial} motionEnabled={motionEnabled} />
       <Testimonials motionEnabled={motionEnabled} />
       {pricing}
       {/* The full pricing and FAQ have pages of their own (/harga, /faq); the home page shows a taste and links there. */}
       <p className={styles.pageLink}><Link href="/harga">{t('pages.seePricing')} <ArrowRight size={16} aria-hidden="true" /></Link></p>
-      <FaqSection limit={4} more={<Link href="/faq">{t('pages.seeAllFaq')} <ArrowRight size={16} aria-hidden="true" /></Link>} />
+      <FaqSection trial={trial} limit={4} more={<Link href="/faq">{t('pages.seeAllFaq')} <ArrowRight size={16} aria-hidden="true" /></Link>} />
       {blog}
       <section className={styles.finalCta} aria-labelledby="cta-title">
         <div className={styles.ctaCopy}>
@@ -48,7 +49,7 @@ export function LandingPage({ pricing, blog }: { pricing: ReactNode; blog?: Reac
           <p>{t('cta.body')}</p>
           <div className={styles.ctaActions}>
             <Link href="/daftar" className={styles.ctaButton}>{t('cta.start')} <ArrowUpRight size={19} aria-hidden="true" /></Link>
-            <span className={styles.ctaNote}><Check size={15} aria-hidden="true" />{t('cta.note')}</span>
+            <span className={styles.ctaNote}><Check size={15} aria-hidden="true" />{t('cta.note', trial)}</span>
           </div>
         </div>
         {/* Three real sample covers, fanned like a fresh batch of posts. Decorative only. */}
