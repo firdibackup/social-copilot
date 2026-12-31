@@ -375,6 +375,8 @@ export interface IdeaItem {
   pillar: string | null
   /** WIB input (YYYY-MM-DDTHH:mm) when the ideas are a calendar. */
   when: string | null
+  /** The fact from the search it stands on, with its page (`sourcedBrief`). Cards from before 31 Dec 2026 have none. */
+  sourced?: string
 }
 
 /** A text to copy: a caption, a hook, a bio, hashtags, a reply. */
