@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { creditLines, cutByLimit, evenWords, followMusic, insertClip, insertMusic, insertOverlay, insertVoice, placeTranscript, playedPart, replaceFile, replaceVoice, rewriteLine, stockCredit, captionLines } from './compose'
+import { creditLines, cutByLimit, evenWords, followMusic, insertClip, insertMusic, insertOverlay, insertVoice, placeTranscript, playedPart, replaceFile, replaceVoice, rewriteLine, startWith, stockCredit, captionLines } from './compose'
 import { emptyDoc, newAudio, newClip, newText, shortCredit, textHeight } from './defaults'
 import { showClipAt } from './engine/arrange'
 import { redo, startHistory, step, undo } from './history'
@@ -15,6 +15,17 @@ const file = (values: Partial<VideoMedia> = {}): VideoMedia => ({
   hasAudio: false, waveform: [], credit: '', sourceUrl: '', error: null, ...values,
 })
 const words = (text: string, from = 0) => text.split(' ').map((word, i) => ({ text: word, startMs: from + i * 400, endMs: from + i * 400 + 350 }))
+
+it('starts a video with one file in its own shape', () => {
+  const wide = startWith(file({ kind: 'video', durationMs: 8000, width: 1280, height: 720, hasAudio: true }))
+  expect([wide.ratio, wide.clips.length, wide.clips[0].durationMs]).toEqual(['16:9', 1, 8000])
+  expect(startWith(file({ width: 3000, height: 3000 })).ratio).toBe('1:1')
+  // Without a known size.
+  expect(startWith(file({ width: 0, height: 0 })).ratio).toBe('9:16')
+  const song = startWith(file({ kind: 'audio', durationMs: 30_000, width: 0, height: 0 }))
+  expect([song.clips.length, song.audio.length, song.audio[0].durationMs]).toEqual([0, 1, 30_000])
+  for (const doc of [wide, song]) expect(parseVideoDoc(doc)).toEqual(doc)
+})
 
 describe('subtitles from a file', () => {
   it('stand where the clip plays, at its speed, in place of what stood there', () => {

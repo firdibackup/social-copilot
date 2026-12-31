@@ -38,7 +38,7 @@
   },
   "assetLibrary": {
     "text1": "Asset type",
-    "text2": "My photos",
+    "text2": "Photos",
     "text3": "AI creations",
     "text4": "Clean up storage",
     "text5": "Clean up",
@@ -120,9 +120,52 @@
     "text24": "Will be deleted",
     "selected": "{count} of {total} selected"
   },
+  "media": {
+    "tabs": {
+      "video": "Videos",
+      "audio": "Audio"
+    },
+    "origin": "Where pictures come from",
+    "forPosts": "For posts",
+    "fromEditor": "From the video editor",
+    "failed": "The video files couldn't be loaded. Reload this page.",
+    "upload": {
+      "video": "Upload videos",
+      "audio": "Upload audio"
+    },
+    "limits": {
+      "video": "MP4, MOV or WebM, up to {megabytes} MB and {minutes} minutes. Pick several at once, or drop them here.",
+      "audio": "MP3, M4A or WAV, up to {megabytes} MB and {minutes} minutes. Pick several at once, or drop them here."
+    },
+    "wrong": {
+      "video": "This tab takes videos only. Other files were not uploaded.",
+      "audio": "This tab takes audio only. Other files were not uploaded."
+    },
+    "empty": {
+      "video": "No videos yet. Upload your first one, then use it in the video editor any time.",
+      "audio": "No audio yet. Upload your own song or sound, then use it in the video editor any time."
+    },
+    "unnamed": {
+      "image": "Picture",
+      "video": "Video",
+      "audio": "Audio",
+      "ai": "AI picture"
+    },
+    "sending": "Uploading {percent}%",
+    "preparing": "Preparing the file…",
+    "dismiss": "Close the message about {name}",
+    "selectAll": "Select all ({count})",
+    "selected": "{count} selected",
+    "delete": "Delete",
+    "pick": "Select {name}",
+    "open": "Open {name}",
+    "start": "Make a video with this",
+    "close": "Close",
+    "swept": "Files from links and search are removed after 1 day when no video uses them."
+  },
   "page": {
     "text1": "Assets",
-    "text2": "Your own photos, website images, and AI creations. Group photos by product so AI uses the right product when creating content.",
+    "text2": "All your photos, videos, audio and AI creations in one place, including what you upload in the video editor. Group photos by product so AI uses the right one.",
     "text3": "Loading photos…"
   },
   "productCard": {

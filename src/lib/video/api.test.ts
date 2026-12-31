@@ -17,7 +17,7 @@ import { saveReelPost } from './reel-post'
 vi.mock('./access', () => ({ canMakeReels: vi.fn(async () => true) }))
 vi.mock('./require-video', () => ({ requireVideo: vi.fn(async () => scope) }))
 vi.mock('./jobs', () => ({ dailyLimit: (_kind: string, limit: number) => limit, enqueueVideoJob: vi.fn(async () => 'job'), getVideoJob: vi.fn(), retryVideoJob: vi.fn(), cancelVideoJob: vi.fn() }))
-vi.mock('./media', () => ({ createVideoAsset: vi.fn(async () => 'aset'), startVideoUpload: vi.fn(async () => ({ id: 'aset', uploadUrl: 'https://uji.test' })), listVideoMedia: vi.fn(), videoMediaByIds: vi.fn() }))
+vi.mock('./media', () => ({ createVideoAsset: vi.fn(async () => 'aset'), startVideoUpload: vi.fn(async () => ({ id: 'aset', uploadUrl: 'https://uji.test' })), listLibrary: vi.fn(), videoMediaByIds: vi.fn() }))
 vi.mock('./projects', () => ({ loadVideoProject: vi.fn(), saveVideoProject: vi.fn(), updateVideoProject: vi.fn(), deleteVideoProject: vi.fn(), getVideoProject: vi.fn(), cleanTitle: String }))
 vi.mock('./export-terms', async (original) => ({ ...await original<typeof import('./export-terms')>(), exportTerms: vi.fn(async () => ({ charge: 'paid', cost: 20, left: 40, until: null, perDay: 5, full: false, trial: null })) }))
 vi.mock('./reel-publish', () => ({ mayPublishReels: vi.fn(async () => true) }))

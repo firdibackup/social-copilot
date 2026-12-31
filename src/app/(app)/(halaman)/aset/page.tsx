@@ -9,10 +9,13 @@ import { Suspense } from 'react'
 import { LoadingState } from '@/components/loading-state'
 import { Notice } from '@/components/notice'
 import { listAssetLibrary, type AssetLibrary } from '@/lib/assets'
-import { requireAccount } from '@/lib/auth'
+import { currentUser, requireAccount, type AccountScope } from '@/lib/auth'
 import { getBillingCatalog } from '@/lib/billing-catalog'
 import { getBrandFields } from '@/lib/brand'
 import { describeError, loadErrorMessage } from '@/lib/errors'
+import { canUseVideo } from '@/lib/video/access'
+import { listVideoMedia } from '@/lib/video/media'
+import type { VideoMedia } from '@/lib/video/options'
 import { AssetLibraryView } from './asset-library'
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -23,7 +26,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function AsetPage() {
   const t = await getTranslations('assets')
   return (
-    <IntlMessages namespaces={['common', 'assets']}>
+    <IntlMessages namespaces={['common', 'assets', 'video.media', 'video.errors']}>
     <div className="space-y-6">
       <header className="max-w-2xl space-y-1">
         <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">{t('page.text1')}</h1>
@@ -48,18 +51,31 @@ async function websiteOf(userId: string, accountId: string): Promise<string> {
   }
 }
 
+/** The files of the video editor; null for someone who can't use it. The photos still show when these can't be read. */
+async function mediaOf(scope: AccountScope): Promise<VideoMedia[] | 'failed' | null> {
+  try {
+    const user = await currentUser()
+    return user && await canUseVideo(user) ? await listVideoMedia(scope) : null
+  } catch (error) {
+    console.error('[aset] file editor video gagal dimuat:', describeError(error))
+    return 'failed'
+  }
+}
+
 async function AssetGrid() {
   await connection()
-  const { userId, accountId } = await requireAccount()
+  const scope = await requireAccount()
+  const { userId, accountId } = scope
   let library: AssetLibrary
   let websiteUrl: string
+  let media: VideoMedia[] | 'failed' | null
   try {
-    ;[library, websiteUrl] = await Promise.all([listAssetLibrary(userId, accountId), websiteOf(userId, accountId)])
+    ;[library, websiteUrl, media] = await Promise.all([listAssetLibrary(userId, accountId), websiteOf(userId, accountId), mediaOf(scope)])
   } catch (error) {
     console.error('[aset] gagal memuat:', describeError(error))
     return <Notice tone="warning">{localizeLibraryMessage(loadErrorMessage(error), await getUserLocale())}</Notice>
   }
 
   const { catalog } = await getBillingCatalog()
-  return <AssetLibraryView library={library} websiteUrl={websiteUrl} rates={catalog.rates} />
+  return <AssetLibraryView library={library} media={media} websiteUrl={websiteUrl} rates={catalog.rates} />
 }

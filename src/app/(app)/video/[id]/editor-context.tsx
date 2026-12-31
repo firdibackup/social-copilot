@@ -1,6 +1,7 @@
 'use client'
 
 import { createContext, useContext, type RefCallback } from 'react'
+import type { Library } from '@/components/use-video-library'
 import type { Locale } from '@/i18n/locale-config'
 import type { VideoDoc } from '@/lib/video/doc'
 import type { PlayerState } from '@/lib/video/engine/browser/player'
@@ -8,7 +9,6 @@ import type { VideoCover, VideoMedia, VideoProjectDetail } from '@/lib/video/opt
 import type { MediaActions } from './media-panel'
 import type { ItemActions } from './use-actions'
 import type { Playhead } from './use-player'
-import type { Library } from './use-library'
 import type { Edit, SaveState } from './use-project'
 import type { RenderState } from './use-render'
 import type { Voices } from './use-voices'

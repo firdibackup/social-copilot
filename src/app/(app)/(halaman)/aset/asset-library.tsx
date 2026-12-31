@@ -2,21 +2,32 @@
 
 import { useTranslations } from 'next-intl'
 
-import { BrushCleaning, Check, Pause, Play, Sparkles, Tag, Trash2, X } from 'lucide-react'
+import { BrushCleaning, Check, Film, Image as ImageIcon, Music, Pause, Play, Sparkles, Tag, Trash2, X } from 'lucide-react'
 import { useSearchParams } from 'next/navigation'
 import { useRef, useState } from 'react'
 import { MediaImage } from '@/components/media-image'
+import { Notice } from '@/components/notice'
+import { useVideoLibrary } from '@/components/use-video-library'
 import type { Asset, AssetGroup, AssetLibrary } from '@/lib/assets'
 import { tagCost } from '@/lib/billing-options'
+import { groupOf, type LibraryGroup } from '@/lib/video/library'
+import type { VideoMedia } from '@/lib/video/options'
 import { deleteAssetsAction, moveAssetsAction, setAssetActiveAction, tagAssetsAction } from './actions'
 import { AssetPanel } from './asset-panel'
 import { CleanupPanel } from './cleanup-panel'
+import { MediaLibrary } from './media-library'
 import { ProductCard } from './product-card'
 import { confirmDelete, DANGER_BUTTON, Feedback, FIELD, SECONDARY_BUTTON, useAssetAction } from './ui'
 import { UploadZone } from './upload-zone'
 import { WebsiteCard } from './website-card'
 
-type Tab = 'mine' | 'ai'
+type Tab = 'mine' | 'video' | 'audio' | 'ai'
+/** The tab in the address, so a link can open it and a reload keeps it. */
+const TAB_NAMES = { mine: 'foto', video: 'video', audio: 'audio', ai: 'ai' } as const satisfies Record<Tab, string>
+const TAB_ICONS = { mine: ImageIcon, video: Film, audio: Music, ai: Sparkles }
+const isTab = (value: string): value is Tab => Object.hasOwn(TAB_NAMES, value)
+const tabNamed = (name: string | null): Tab => Object.keys(TAB_NAMES).filter(isTab).find((tab) => TAB_NAMES[tab] === name) ?? 'mine'
+const groupFor = (tab: Tab): LibraryGroup => tab === 'mine' ? 'image' : tab
 
 const MAX_VISIBLE_TAGS = 3
 
@@ -27,19 +38,29 @@ const byPosition = (left: Asset, right: Asset) =>
 interface AssetLibraryViewProps {
   rates: { asset_tags: number; website_catalog: number }
   library: AssetLibrary
+  /** The files of the video editor; null without access to it. */
+  media: VideoMedia[] | 'failed' | null
   /** The website saved in Brand, or ''. */
   websiteUrl: string
 }
 
-export function AssetLibraryView({ library, websiteUrl, rates }: AssetLibraryViewProps) {
+export function AssetLibraryView({ library, media, websiteUrl, rates }: AssetLibraryViewProps) {
   const t = useTranslations('assets')
-  const [tab, setTab] = useState<Tab>('mine')
+  const query = useSearchParams()
+  const files = useVideoLibrary(Array.isArray(media) ? media : [])
+  const countOf = (of: Tab) => files.files?.filter((file) => groupOf(file) === groupFor(of)).length ?? 0
+  const [chosen, setTab] = useState<Tab>(() => tabNamed(query.get('tab')))
+  // Without the video editor there are photos only.
+  const tab = media === null && (chosen === 'video' || chosen === 'audio') ? 'mine' : chosen
+  // Pictures made for or uploaded in the video editor, beside those for posts.
+  const [fromEditor, setFromEditor] = useState(false)
+  const editorPictures = (tab === 'mine' || tab === 'ai') && countOf(tab) > 0
   const [filter, setFilter] = useState<string | null>(null)
   const [picked, setPicked] = useState<Set<string>>(new Set())
   const [editingId, setEditingId] = useState<string | null>(null)
   const panelRef = useRef<HTMLDialogElement>(null)
   // `?bersihkan=1` comes from the storage-full dialog; the button by the tabs opens the same panel.
-  const askedToClean = useSearchParams().get('bersihkan') === '1'
+  const askedToClean = query.get('bersihkan') === '1'
   const [cleaning, setCleaning] = useState(askedToClean)
   // Already on Aset when the dialog sends the owner here: the page stays mounted, so open it on the change.
   const [lastAsked, setLastAsked] = useState(askedToClean)
@@ -85,7 +106,11 @@ export function AssetLibraryView({ library, websiteUrl, rates }: AssetLibraryVie
 
   function switchTab(next: Tab) {
     setTab(next)
+    setFromEditor(false)
     setPicked(new Set())
+    const url = new URL(window.location.href)
+    url.searchParams.set('tab', TAB_NAMES[next])
+    window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`)
   }
 
   function openPanel(id: string) {
@@ -106,44 +131,61 @@ export function AssetLibraryView({ library, websiteUrl, rates }: AssetLibraryVie
       )}
 
       <div className="flex items-end gap-2 border-b border-hairline">
-        <div data-tour="aset-jenis" role="tablist" aria-label={t('assetLibrary.text1')} className="flex gap-1">
+        <div data-tour="aset-jenis" role="tablist" aria-label={t('assetLibrary.text1')} className="flex min-w-0 gap-1 overflow-x-auto overflow-y-hidden">
           {(
             [
-              ['mine', t('assetLibrary.text2'), library.mine.length],
-              ['ai', t('assetLibrary.text3'), library.ai.length],
+              ['mine', t('assetLibrary.text2'), library.mine.length + countOf('mine')],
+              ...(media === null ? [] : [['video', t('media.tabs.video'), countOf('video')], ['audio', t('media.tabs.audio'), countOf('audio')]] as const),
+              ['ai', t('assetLibrary.text3'), library.ai.length + countOf('ai')],
             ] as const
-          ).map(([value, label, count]) => (
+          ).map(([value, label, count]) => {
+            const Icon = TAB_ICONS[value]
+            return (
             <button
               key={value}
               type="button"
               role="tab"
               aria-selected={tab === value}
               onClick={() => switchTab(value)}
-              className={`-mb-px inline-flex items-center gap-1.5 border-b-2 px-3 py-2.5 text-sm font-medium transition-colors ${
+              className={`inline-flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2.5 text-sm font-medium transition-colors ${
                 tab === value ? 'border-accent text-accent-deep' : 'border-transparent text-ink-muted hover:text-ink'
               }`}
             >
-              {value === 'ai' && <Sparkles size={14} aria-hidden="true" />}
+              <Icon size={14} aria-hidden="true" />
               {label}
               <span className="text-xs text-ink-soft">{count}</span>
             </button>
-          ))}
+            )
+          })}
         </div>
         {!cleaning && (
           <button
             data-tour="aset-rapikan"
             type="button"
             onClick={() => setCleaning(true)}
-            className="mb-1.5 ml-auto inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-ink-muted transition-colors hover:bg-accent-soft hover:text-accent-deep"
+            className="mb-1.5 ml-auto inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-ink-muted transition-colors hover:bg-accent-soft hover:text-accent-deep"
           >
             <BrushCleaning size={15} aria-hidden="true" />
             <span className="hidden sm:inline">{t('assetLibrary.text4')}</span>
-            <span className="sm:hidden">{t('assetLibrary.text5')}</span>
+            <span className="sr-only sm:hidden">{t('assetLibrary.text5')}</span>
           </button>
         )}
       </div>
 
-      {tab === 'mine' ? (
+      {editorPictures && (
+        <div role="group" aria-label={t('media.origin')} className="flex flex-wrap gap-1.5">
+          {([false, true] as const).map((editor) => (
+            <button key={String(editor)} type="button" aria-pressed={fromEditor === editor} onClick={() => { setFromEditor(editor); setPicked(new Set()) }}
+              className={`min-h-9 rounded-full border px-3 text-xs font-medium focus-visible:outline-2 focus-visible:outline-accent ${fromEditor === editor ? 'border-accent bg-accent-soft text-accent-deep' : 'border-hairline text-ink-muted hover:text-ink'}`}>
+              {t(editor ? 'media.fromEditor' : 'media.forPosts')} <span className="tabular-nums">{editor ? countOf(tab) : library[tab].length}</span>
+            </button>
+          ))}
+        </div>
+      )}
+
+      {tab === 'video' || tab === 'audio' || (editorPictures && fromEditor) ? (
+        media === 'failed' ? <Notice tone="warning">{t('media.failed')}</Notice> : <MediaLibrary key={tab} library={files} group={groupFor(tab)} />
+      ) : tab === 'mine' ? (
         <div className="grid gap-5 lg:grid-cols-[17rem_minmax(0,1fr)]">
           <aside className="space-y-4">
             <ProductCard
@@ -225,7 +267,7 @@ export function AssetLibraryView({ library, websiteUrl, rates }: AssetLibraryVie
 }
 
 interface PhotoGridProps {
-  tab: Tab
+  tab: 'mine' | 'ai'
   assets: Asset[]
   groups: AssetGroup[]
   groupById: Map<string, AssetGroup>
@@ -347,7 +389,7 @@ function AssetTile({ asset, label, product, checked, onToggle, onOpen }: AssetTi
 }
 
 interface BulkBarProps {
-  tab: Tab
+  tab: 'mine' | 'ai'
   ids: string[]
   groups: AssetGroup[]
   /** Owned by the grid, so the result stays in view after the selection clears. */

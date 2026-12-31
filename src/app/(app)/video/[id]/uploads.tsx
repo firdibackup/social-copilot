@@ -22,13 +22,13 @@ export function UploadButton({ from, accept, className, recorded, done, children
   )
 }
 
-/** Where to make room: videos and sounds are deleted under Media, Milikku, photos on the Aset page. `openMine` is null while Milikku is on screen. */
-export function StorageNote({ openMine }: { openMine?: (() => void) | null }) {
+/** Where to make room: in the library of the Media panel, or on the Aset page. `openLibrary` is null while the library is on screen. */
+export function StorageNote({ openLibrary }: { openLibrary?: (() => void) | null }) {
   const t = useTranslations('video.media')
   const { library, openPanel } = useEditor()
   return library.full && (
     <Note tone="warn" icon={HardDrive} title={t('full')} text={t('fullHint')}>
-      {openMine !== null && <button type="button" className={cx(SECONDARY, 'h-9')} onClick={openMine ?? (() => openPanel('media'))}>{t('openMine')}</button>}
+      {openLibrary !== null && <button type="button" className={cx(SECONDARY, 'h-9')} onClick={openLibrary ?? (() => openPanel('media'))}>{t('openLibrary')}</button>}
       <Link href={STORAGE_CLEANUP_HREF} className={cx(SECONDARY, 'h-9')}>{t('openAset')}</Link>
     </Note>
   )
