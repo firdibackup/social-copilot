@@ -68,8 +68,9 @@ function FinishDialog({ caption, setCaption }: { caption: string; setCaption: (c
   const leave = () => dialog.current?.close()
   // The button that led to the next step is gone, and the keyboard with it.
   useEffect(() => { if (!dialog.current?.contains(document.activeElement)) heading.current?.focus() }, [title, ready])
+  // React passes the close of the TikTok dialog inside on to this one, which stays open.
   return (
-    <dialog ref={dialog} aria-labelledby={id} onClose={close} onClick={(event) => { if (event.target === event.currentTarget) event.currentTarget.close() }}
+    <dialog ref={dialog} aria-labelledby={id} onClose={(event) => { if (event.target === event.currentTarget) close() }} onClick={(event) => { if (event.target === event.currentTarget) event.currentTarget.close() }}
       className={cx('m-auto max-h-[calc(100dvh-1.5rem)] w-[calc(100vw-1.5rem)] overflow-y-auto rounded-2xl border border-hairline bg-white p-0 text-ink shadow-xl backdrop:bg-[rgb(20_21_31/0.36)] backdrop:backdrop-blur-[3px]', goal === 'schedule' && !outcome ? 'max-w-[704px]' : 'max-w-[624px]')}>
       <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-hairline bg-white py-2 pr-2 pl-5">
         <h2 ref={heading} id={id} tabIndex={-1} className="text-base font-semibold outline-none">{title}</h2>

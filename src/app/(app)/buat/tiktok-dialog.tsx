@@ -42,7 +42,7 @@ export function TikTokDialog({ dialogRef, opened, ...form }: TikTokDialogProps) 
     <dialog
       ref={dialogRef}
       aria-labelledby="tiktok-dialog-heading"
-      className="m-auto w-[min(30rem,calc(100%-2rem))] rounded-2xl bg-white p-0 text-ink backdrop:bg-[rgba(20,21,31,0.3)] backdrop:backdrop-blur-[2px]"
+      className="m-auto w-[min(30rem,calc(100%-2rem))] rounded-2xl border border-hairline bg-white p-0 text-ink backdrop:bg-[rgba(20,21,31,0.3)] backdrop:backdrop-blur-[2px]"
     >
       <div className="space-y-4 p-5">
         <div className="flex items-start justify-between gap-3">
