@@ -1678,6 +1678,12 @@
   },
   "lapis": {
     "title": "Urutan lapisan",
+    "short": {
+      "front": "Terdepan",
+      "forward": "Maju",
+      "backward": "Mundur",
+      "back": "Terbelakang"
+    },
     "hint": "Baris atas tampil di depan. Geser barisnya untuk mengubah urutan.",
     "front": "Bawa ke paling depan",
     "forward": "Maju satu lapis",

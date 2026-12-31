@@ -23,16 +23,20 @@ export function LayerOrder({ id }: { id?: string }) {
   const near = id ? around(doc, id) : []
   return (
     <Section title={t('title')}>
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-4 gap-1.5">
         {SHIFTS.map(([where]) => {
           const Icon = ICON[where]
-          return <button key={where} type="button" disabled={locked} onClick={() => order(where)} className={cx(SECONDARY, 'h-9 gap-1.5 px-2 text-[13px]')}><Icon size={15} className="shrink-0" aria-hidden="true" />{t(where)}</button>
+          return (
+            <button key={where} type="button" disabled={locked} title={t(where)} aria-label={t(where)} onClick={() => order(where)} className={cx(SECONDARY, 'h-14 flex-col gap-1 px-1 text-[11px] leading-tight')}>
+              <Icon size={16} className="shrink-0" aria-hidden="true" />{t(`short.${where}`)}
+            </button>
+          )
         })}
       </div>
       {near.length > 1 && (
         <div>
           <p className="mb-1.5 text-xs text-ink-muted">{t('listHint')}</p>
-          <ol className="max-h-52 overflow-y-auto rounded-lg border border-hairline p-1">
+          <ol className="max-h-44 overflow-y-auto rounded-lg border border-hairline p-1">
             {near.map((layer) => (
               <li key={layer.id}>
                 <button type="button" aria-current={layer.id === id} onClick={() => select(layer.id)}

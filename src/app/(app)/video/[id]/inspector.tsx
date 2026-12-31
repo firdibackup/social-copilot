@@ -303,6 +303,7 @@ function TextFields({ item }: { item: TextItem }) {
         <textarea id={id} rows={3} maxLength={DOC_LIMITS.text} value={item.text} onChange={(event) => set(() => ({ text: event.target.value }), gestureTag('text'))} onBlur={endGesture} className={cx(FIELD, 'py-2')} />
       </div>}
       {overSubtitles(doc, item) && <p role="status" className="mx-4 mt-3 rounded-lg bg-amber-50 px-2.5 py-2 text-xs leading-relaxed text-amber-900">{t('kanvas.panel.onSubtitles')}</p>}
+      <LayerOrder id={item.id} />
       {item.icon
         ? (
           <Section title={item.text}>
@@ -320,7 +321,6 @@ function TextFields({ item }: { item: TextItem }) {
       <Place item={item}>
         {!item.icon && <Dial label={t('kanvas.panel.boxWidth')} min={0.1} max={1} step={0.01} value={item.width} show={percent(item.width)} tag="width" onChange={(width, tag) => edit((now) => changeMoving(pinnedDoc(now, [item.id]), item.id, (one) => ({ ...one, width })), `${item.id}:${tag}`)} />}
       </Place>
-      <LayerOrder id={item.id} />
       <Anims item={item} />
       <FreeMotion item={item} />
       <Timing item={item} />
@@ -347,6 +347,7 @@ function OverlayFields({ item }: { item: Overlay }) {
     <>
       {media.kind === 'group' && <ComponentFields item={item} media={media} />}
       {!seen && <p className="border-b border-hairline px-4 py-3 text-xs leading-relaxed text-ink-muted">{t('komponen.adjustHint')}</p>}
+      <LayerOrder id={item.id} />
       {media.kind === 'color' && <ShapeFields item={item} media={media} change={set} />}
       {seen && media.kind !== 'color' && <Section title={t('kanvas.panel.shape')}>
         <Dial label={t('inspector.radius')} min={0} max={0.3} step={0.005} value={item.radius} show={percent(item.radius)} reset={0} tag="radius" onChange={(radius, tag) => set({ radius }, tag)} />
@@ -357,7 +358,6 @@ function OverlayFields({ item }: { item: Overlay }) {
         <Dial label={t('inspector.width')} min={least} max={1} step={0.01} value={item.width} show={percent(item.width)} tag="width" onChange={(width, tag) => set({ width }, tag)} />
         <Dial label={t('inspector.height')} min={least} max={1} step={0.01} value={item.height} show={percent(item.height)} tag="height" onChange={(height, tag) => set({ height }, tag)} />
       </Place>
-      <LayerOrder id={item.id} />
       {media.kind !== 'color' && seen && <CropFields item={item} change={(crop, tag) => set({ crop }, tag)} />}
       <Anims item={item} />
       <FreeMotion item={item} />
@@ -386,6 +386,7 @@ function CaptionFields() {
   const style = (patch: Partial<TextStyle>, tag: string) => edit((now) => ({ ...now, captions: { ...now.captions, style: { ...now.captions.style, ...patch } } }), `captions:${tag}`)
   return (
     <>
+      <LayerOrder id={CAPTIONS_ID} />
       <Letters style={captions.style} change={style}>
         {styled && <WordEffect value={styled} none="plain" onChange={(preset: StyledPreset) => { endGesture(); put({ preset }, gestureTag('preset')) }} />}
         {captions.preset !== 'clean' && captions.preset !== 'plain' && <Ink label={t('highlight')} value={captions.highlight} tag="highlight" onChange={(highlight, tag) => put({ highlight }, tag)} />}
@@ -396,7 +397,6 @@ function CaptionFields() {
         <Dial label={t('perView')} min={1} max={8} value={captions.wordsPerView} tag="perView" onChange={(wordsPerView, tag) => put({ wordsPerView }, tag)} />
         {styled && <Select<Anim> label={t('pageEnter')} value={captions.enter ?? 'none'} options={ANIMS.map((key) => [key, all(`choices.anim.${key}`)] as const)} onChange={(enter) => { endGesture(); put({ enter: enter === 'none' ? undefined : enter }, gestureTag('enter')) }} />}
       </Section>
-      <LayerOrder id={CAPTIONS_ID} />
       <Decor style={captions.style} change={style} open={false} more={!!styled} />
     </>
   )
