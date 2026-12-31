@@ -12,6 +12,11 @@ describe('pickPosts', () => {
     expect(picked.map((item) => item.lift)).toEqual([2, 1.5])
   })
 
+  it('never reads a post that did worse than the typical one', () => {
+    const picked = pickPosts([post(10), post(20), post(60), post(null, written, null)])
+    expect(picked.map((item) => [item.permalink, item.lift])).toEqual([['p60', 3], ['p20', 1], ['pnull', null]])
+  })
+
   it('keeps the newest without counts', () => {
     expect(pickPosts([post(null), post(null)], 1)).toEqual([expect.objectContaining({ permalink: 'pnull', lift: null })])
   })
@@ -52,8 +57,14 @@ const example = (angle: string, lift: number | null): EditorialExample => ({
 
 describe('using the examples', () => {
   it('prefers examples sharing words with the request, then the higher lift', () => {
-    const picked = pickExamples([example('tips rumah subsidi', 1), example('promo akhir tahun', 3), example('cicilan rumah pertama', 0.5)], 'Cara memilih rumah pertama', 2)
+    const picked = pickExamples([example('tips rumah subsidi', 1), example('promo akhir tahun', 3), example('cicilan rumah pertama', 1.1)], 'Cara memilih rumah pertama', 2)
     expect(picked.map((item) => item.angle)).toEqual(['cicilan rumah pertama', 'tips rumah subsidi'])
+  })
+
+  it('leaves out stored examples of posts below the typical one', () => {
+    const picked = pickExamples([example('cicilan rumah pertama', 0.9), example('promo', 1.2), example('tanpa angka', null)], 'rumah pertama', 2)
+    expect(picked.map((item) => item.angle)).toEqual(['promo', 'tanpa angka'])
+    expect(pickExamples([example('sepi', 0.4)], 'sepi')).toEqual([])
   })
 
   it('tells the writer the patterns only, after the brand and the request', () => {
