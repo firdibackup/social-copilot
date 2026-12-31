@@ -530,12 +530,14 @@
         "kicker": "AI design",
         "title": "We study your Instagram, then design for you",
         "body": "Carousely reads your Instagram feed: its colors, fonts and visual style. Then it redoes your old posts so they match, and adds brand-new design ideas. You just swipe to approve.",
+        "more": "Instagram AI Carousel",
         "say": "Tap Analyze, I'll study your Instagram and make new designs. Then just swipe!"
       },
       "autodm": {
         "kicker": "Auto DM",
         "title": "A comment comes in, the DM replies itself",
         "body": "Set a rule like “comment LINK, send a DM”. When someone comments, Carousely replies to the comment, invites them to the DMs, then sends the link as soon as they answer. All automatic, around the clock.",
+        "more": "Instagram Automation",
         "say": "Watch: someone comments “LINK”, I reply and send the link by DM. Try typing it yourself too!"
       },
       "analytics": {

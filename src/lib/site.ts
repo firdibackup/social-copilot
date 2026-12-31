@@ -9,7 +9,7 @@ export const siteUrl = () => new URL(process.env.APP_URL || 'http://localhost:30
 export const isNonProductionDeployment = () => Boolean(process.env.VERCEL_ENV) && process.env.VERCEL_ENV !== 'production'
 
 /** Paths search engines may index. Everything else is the signed-in app, auth or API. */
-export const INDEXABLE_PATHS = ['/', '/fitur', '/harga', '/panduan', '/blog', '/faq', '/kontak', '/privasi', '/syarat', '/refund', '/hapus-data'] as const
+export const INDEXABLE_PATHS = ['/', '/fitur', '/fitur/ai-carousel-instagram', '/fitur/automasi-instagram', '/harga', '/panduan', '/blog', '/faq', '/kontak', '/privasi', '/syarat', '/refund', '/hapus-data'] as const
 
 /** Private areas kept out of search. /masuk and /daftar stay crawlable so their noindex tag is seen. */
 export const PRIVATE_PATHS = [

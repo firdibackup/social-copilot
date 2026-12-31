@@ -111,7 +111,7 @@ describe('proxy', () => {
   })
 
   it('answers a path no page serves with a real 404, not the sign-in page', async () => {
-    for (const path of ['/tidak-ada-xyz', '/blogku', '/fiturku', '/mulai-gratis', '/api', '/kalenderku']) {
+    for (const path of ['/tidak-ada-xyz', '/blogku', '/fiturku', '/fitur/tidak-ada', '/mulai-gratis', '/api', '/kalenderku']) {
       const response = await visit(path)
       expect(response.headers.get('location'), path).toBeNull()
       expect(response.headers.get('x-middleware-rewrite'), path).toBe(`${ORIGIN}/_tidak-ditemukan`)
@@ -127,7 +127,7 @@ describe('proxy', () => {
       return routes(join(dir, entry.name), path + segment)
     })
     const app = routes(join(__dirname, 'app'), '').filter((path) => path !== '/' && !path.startsWith('/panduan') && !path.startsWith('/blog')
-      && !['/masuk', '/daftar', '/fitur', '/harga', '/faq', '/kontak', '/privasi', '/syarat', '/refund', '/hapus-data', '/auth/callback', '/api/webhooks/instagram', '/api/webhooks/mayar', '/api/blog/cta'].includes(path))
+      && !['/masuk', '/daftar', '/fitur', '/fitur/ai-carousel-instagram', '/fitur/automasi-instagram', '/harga', '/faq', '/kontak', '/privasi', '/syarat', '/refund', '/hapus-data', '/auth/callback', '/api/webhooks/instagram', '/api/webhooks/mayar', '/api/blog/cta'].includes(path))
     expect(app).toEqual(expect.arrayContaining(['/kalender', '/buat', '/mimo', '/langganan', '/mulai', '/admin/pengguna', '/api/sigap/chat']))
     for (const path of app) {
       expect(isAppPath(path), path).toBe(true)
