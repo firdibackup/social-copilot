@@ -4,14 +4,14 @@ import { trialLimits } from './app-settings'
 import { getCurrentPeriod } from './billing'
 import { getBillingCatalog } from './billing-catalog'
 import { periodStorageMb } from './billing-catalog-options'
-import { MAX_STORED_BYTES, STORAGE_FULL_CODE, storageFullMessage, fileTooLargeMessage } from './storage-quota-options'
+import { MAX_STORED_BYTES, STORAGE_FULL_CODE, storageFullMessage, fileTooLargeMessage, type StorageOverview } from './storage-quota-options'
 import { db } from './supabase'
 
 const MB = 1024 * 1024
 
 /**
  * The user's storage across all of their accounts: their plan's (Admin › Paket & kredit) while a paid period covers
- * now, else the free plan's (Admin › Paket gratis). System-only: never send this number, or how much is used, to the browser.
+ * now, else the free plan's (Admin › Paket gratis).
  */
 export async function storageQuotaBytes(userId: string): Promise<number> {
   const period = await getCurrentPeriod(userId)
@@ -42,6 +42,17 @@ export async function storageUsed(userId: string): Promise<number> {
   return Number(data ?? 0)
 }
 
+/** What Aset shows, and what uploads are checked against. */
+export async function storageOverview(userId: string): Promise<StorageOverview> {
+  const videoUsed = async () => {
+    const { data, error } = await db().rpc('video_storage_used', { p_user_id: userId })
+    if (error) throw new Error(`Supabase: ${error.message}`)
+    return Number(data ?? 0)
+  }
+  const [used, video, quota, period] = await Promise.all([storageUsed(userId), videoUsed(), storageQuotaBytes(userId), getCurrentPeriod(userId)])
+  return { used, video, quota, videoQuota: period ? null : (await trialLimits()).videoStorageMb * MB }
+}
+
 /**
  * Whether `incoming` more bytes still fit. Lowering a quota deletes nothing: a user above it only can't add files.
  * A free account's video files have room of their own (`place`); a plan has one room for everything.
@@ -49,12 +60,9 @@ export async function storageUsed(userId: string): Promise<number> {
  */
 export async function hasStorageRoom(userId: string, incoming = 0, place: 'media' | 'video' = 'media'): Promise<boolean> {
   try {
-    const [used, quota, period] = await Promise.all([storageUsed(userId), storageQuotaBytes(userId), getCurrentPeriod(userId)])
-    if (period) return used + incoming <= quota
-    const { data, error } = await db().rpc('video_storage_used', { p_user_id: userId })
-    if (error) throw new Error(`Supabase: ${error.message}`)
-    const video = Number(data ?? 0)
-    return place === 'video' ? video + incoming <= (await trialLimits()).videoStorageMb * MB : used - video + incoming <= quota
+    const { used, video, quota, videoQuota } = await storageOverview(userId)
+    if (videoQuota === null) return used + incoming <= quota
+    return place === 'video' ? video + incoming <= videoQuota : used - video + incoming <= quota
   } catch (error) {
     console.error('[storage] pemakaian tidak terbaca:', error instanceof Error ? error.message : error)
     return true

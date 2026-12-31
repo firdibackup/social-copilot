@@ -963,7 +963,7 @@
       },
       {
         "title": "Rapikan penyimpanan",
-        "body": "Klik **Rapikan penyimpanan** untuk melihat gambar hasil AI yang tidak dipakai di post mana pun. Hapus centang pada gambar yang mau kamu simpan, lalu hapus sisanya.",
+        "body": "Kartu **Penyimpanan** menunjukkan ruang yang terpakai dan sisanya. Klik **Rapikan penyimpanan** untuk melihat gambar hasil AI yang tidak dipakai di post mana pun. Hapus centang pada gambar yang mau kamu simpan, lalu hapus sisanya.",
         "image": "tur-aset/rapikan.png",
         "alt": "Jendela Rapikan penyimpanan untuk gambar hasil AI yang tidak dipakai di post"
       }

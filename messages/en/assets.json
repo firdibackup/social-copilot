@@ -40,8 +40,6 @@
     "text1": "Asset type",
     "text2": "Photos",
     "text3": "AI creations",
-    "text4": "Clean up storage",
-    "text5": "Clean up",
     "text6": "Product:",
     "text7": "Show all",
     "text8": "This product has no photos yet. Upload some above, or select photos and add them to a product.",
@@ -253,5 +251,22 @@
   },
   "shared": {
     "credits": "({count, plural, one {# credit} other {# credits}})"
+  },
+  "storageCard": {
+    "title": "Storage",
+    "clean": "Clean up storage",
+    "left": "{left} left",
+    "used": "{used} used of {quota}",
+    "split": "Photos and images {photos} · Video files {video}",
+    "rooms": {
+      "all": "Storage",
+      "photos": "Photos and images",
+      "video": "Video files"
+    },
+    "low": "Almost full. Delete files you don't use so you can keep adding new ones.",
+    "full": "Full. New files can't be saved until you delete some you don't use.",
+    "note": "This counts photos, AI images, the logo and references in Brand, and the video editor's files and exports, across every Instagram account you use in Carousely. When it is full, your existing files stay safe and only new ones are refused.",
+    "notePhotos": "This counts photos, AI images, and the logo and references in Brand, across every Instagram account you use in Carousely. When it is full, your existing files stay safe and only new ones are refused.",
+    "unread": "The storage left can't be read right now. Reload this page."
   }
 }

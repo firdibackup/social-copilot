@@ -40,8 +40,6 @@
     "text1": "Jenis aset",
     "text2": "Foto",
     "text3": "Hasil AI",
-    "text4": "Rapikan penyimpanan",
-    "text5": "Rapikan",
     "text6": "Produk:",
     "text7": "Tampilkan semua",
     "text8": "Produk ini belum berisi foto. Unggah foto di atas, atau pilih foto lalu Masukkan ke produk.",
@@ -253,5 +251,22 @@
   },
   "shared": {
     "credits": "({count} kredit)"
+  },
+  "storageCard": {
+    "title": "Penyimpanan",
+    "clean": "Rapikan penyimpanan",
+    "left": "Sisa {left}",
+    "used": "{used} terpakai dari {quota}",
+    "split": "Foto dan gambar {photos} · File video {video}",
+    "rooms": {
+      "all": "Penyimpanan",
+      "photos": "Foto dan gambar",
+      "video": "File video"
+    },
+    "low": "Hampir penuh. Hapus file yang tidak dipakai supaya tetap bisa menambah file baru.",
+    "full": "Penuh. File baru belum bisa disimpan sampai kamu menghapus yang tidak dipakai.",
+    "note": "Yang dihitung: foto, gambar hasil AI, logo dan acuan di Brand, serta file dan hasil ekspor editor video, dari semua akun Instagram yang kamu pakai di Carousely. Kalau penuh, file lama tetap aman, hanya file baru yang ditolak.",
+    "notePhotos": "Yang dihitung: foto, gambar hasil AI, serta logo dan acuan di Brand, dari semua akun Instagram yang kamu pakai di Carousely. Kalau penuh, file lama tetap aman, hanya file baru yang ditolak.",
+    "unread": "Sisa penyimpanan belum bisa dibaca. Muat ulang halaman ini."
   }
 }
