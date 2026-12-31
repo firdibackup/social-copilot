@@ -1,5 +1,5 @@
 import 'server-only'
-import { readJson, runLogged } from './ai'
+import { AiOutputError, readJson, runLogged, snippetOf } from './ai'
 import { ApifyError, fetchProfileCaptions, findCompetitors, getCachedCompetitors, saveCachedCompetitors, type Competitor, type CompetitorSearch } from './apify'
 import { getBrandFields } from './brand'
 import { getConnectedAccountId, getConnection } from './connection'
@@ -20,7 +20,7 @@ import {
   type EditorialStatus,
 } from './editorial-options'
 import { describeError } from './errors'
-import { chatCompletion } from './nine-router'
+import { chatCompletion, type ChatMessage } from './nine-router'
 import { db, unwrap } from './supabase'
 
 /**
@@ -151,11 +151,25 @@ export async function claimEditorialReference(): Promise<Row | null> {
 }
 
 /**
+ * The AI's answer as JSON. Some come back broken (3 of 12 in a check, Dec 2026), so it is asked for once more;
+ * after that the run fails and is tried again, instead of ending as an account without anything to learn from.
+ */
+async function askJson(messages: ChatMessage[]): Promise<Record<string, unknown>> {
+  let answer = ''
+  for (let attempt = 0; attempt < 2; attempt++) {
+    answer = await chatCompletion(messages, undefined, undefined, undefined, 'low')
+    const json = readJson(answer)
+    if (json) return json
+  }
+  throw new AiOutputError(snippetOf(answer))
+}
+
+/**
  * Where to look: accounts the AI knows in the brand's niche (checked against Instagram, so an invented one drops
  * out) and keywords for Instagram's account search, which matches names only and finds small accounts.
  */
 async function searchPlan(brand: string): Promise<{ accounts: string[]; keywords: string[] }> {
-  const answer = await chatCompletion([
+  const json = await askJson([
     { role: 'system', content: 'Kamu membantu mencari akun Instagram sejenis untuk dipelajari ide konten dan cara menulis caption-nya. Jawab JSON saja.' },
     { role: 'user', content: [
       'Brand:', brand, '',
@@ -164,12 +178,11 @@ async function searchPlan(brand: string): Promise<{ accounts: string[]; keywords
       '2. "keywords": 2 kata kunci pencarian akun (1–3 kata, tanpa nama brand ini).',
       'Format: {"accounts": ["…"], "keywords": ["…", "…"]}',
     ].join('\n') },
-  ], undefined, undefined, undefined, 'low')
-  const json = readJson(answer)
+  ])
   const list = (value: unknown, max: number) => Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') .slice(0, max) : []
   return {
-    accounts: list(json?.accounts, 6).map(parseUsername).filter((name): name is string => name !== null),
-    keywords: list(json?.keywords, 2).map((word) => word.trim().slice(0, 60)).filter((word) => word.length > 1),
+    accounts: list(json.accounts, 6).map(parseUsername).filter((name): name is string => name !== null),
+    keywords: list(json.keywords, 2).map((word) => word.trim().slice(0, 60)).filter((word) => word.length > 1),
   }
 }
 
@@ -197,7 +210,7 @@ const summaryOf = (account: Competitor) => {
 
 /** The AI's pick among the accounts found, judged on fit and caption quality before size; null when none fits. */
 async function chooseAccount(brand: string, accounts: Competitor[]) {
-  const answer = await chatCompletion([
+  const json = await askJson([
     { role: 'system', content: 'Kamu memilih satu akun Instagram yang ide konten dan caption-nya layak dipelajari sebuah brand. Jawab JSON saja.' },
     { role: 'user', content: [
       'Brand:', brand, '',
@@ -207,8 +220,8 @@ async function chooseAccount(brand: string, accounts: Competitor[]) {
       'Kalau tidak ada yang cukup cocok, isi "username" dengan null. Jangan memaksakan akun yang salah.',
       'Format: {"username": "…" | null, "reason": "1–2 kalimat", "candidates": [{"username": "…", "fit": true|false, "reason": "singkat"}]}',
     ].join('\n') },
-  ], undefined, undefined, undefined, 'low')
-  return readChoice(readJson(answer), accounts.map((account) => ({ username: account.username, followers: account.followers })))
+  ])
+  return readChoice(json, accounts.map((account) => ({ username: account.username, followers: account.followers })))
 }
 
 const READ_TASK = [
@@ -225,7 +238,7 @@ async function readCaptions(posts: ReturnType<typeof pickPosts>) {
     `#${index + 1} (${post.likes ?? '?'} suka, ${post.comments ?? '?'} komentar)`,
     post.caption.slice(0, 1200),
   ].join('\n')).join('\n\n')
-  return readExamples(readJson(await chatCompletion([{ role: 'user', content: `${READ_TASK}\n\n${list}` }], undefined, undefined, undefined, 'low')), posts)
+  return readExamples(await askJson([{ role: 'user', content: `${READ_TASK}\n\n${list}` }]), posts)
 }
 
 function describeBrand(fields: Awaited<ReturnType<typeof getBrandFields>>, ownUsername: string | null): string {

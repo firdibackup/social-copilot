@@ -97,6 +97,30 @@ describe('processEditorialReference', () => {
   })
 })
 
+describe('an AI answer that is not valid JSON', () => {
+  const chosen = { ...row, requested_username: 'kopi.a' }
+  const broken = '{"examples": [{"post": 1, "hook": "kata "kutip" di dalam"}]}'
+
+  it('is asked for again', async () => {
+    vi.mocked(chatCompletion).mockReset().mockResolvedValueOnce(broken).mockResolvedValueOnce(JSON.stringify({ examples: [{ post: 1, hook: 'pertanyaan', structure: ['masalah', 'solusi'], pattern: 'tanya lalu jawab' }] }))
+    await processEditorialReference(chosen)
+    expect(store.updates.at(-1)).toMatchObject({ status: 'ready', username: 'kopi.a' })
+  })
+
+  it('counts as a failure to try again, never as captions that are too short', async () => {
+    vi.mocked(chatCompletion).mockReset().mockResolvedValue(broken)
+    await processEditorialReference(chosen)
+    expect(chatCompletion).toHaveBeenCalledTimes(2)
+    expect(store.updates.at(-1)).toMatchObject({ status: 'pending' })
+  })
+
+  it('leaves an account without a caption worth learning from as it is', async () => {
+    vi.mocked(chatCompletion).mockReset().mockResolvedValue('{"examples": []}')
+    await processEditorialReference(chosen)
+    expect(store.updates.at(-1)).toMatchObject({ status: 'none', username: 'kopi.a' })
+  })
+})
+
 describe('editorialForPrompt', () => {
   const example = { permalink: null, likes: 90, comments: 4, lift: 2, hook: 'Pertanyaan', structure: ['Masalah', 'Solusi'], angle: 'kopi', benefit: '', cta: '', pattern: 'Jawab cepat' }
 
