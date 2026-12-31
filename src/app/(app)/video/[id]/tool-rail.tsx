@@ -23,7 +23,7 @@ export function ToolTabs() {
         const on = panel === id || (id === 'music' && (panel === 'sfx' || panel === 'voice'))
         return (
           <button key={id} type="button" aria-pressed={on} disabled={locked} onClick={() => openPanel(id)}
-            className={cx('flex h-14 min-w-11 flex-1 shrink-0 flex-col items-center justify-center gap-1 rounded-lg px-0.5 text-[11px] font-medium whitespace-nowrap disabled:opacity-40', on ? 'text-accent-deep' : 'text-ink-muted hover:text-ink', FOCUS, 'focus-visible:-outline-offset-2')}>
+            className={cx('flex h-14 min-w-max flex-auto shrink-0 flex-col items-center justify-center gap-1 rounded-lg px-1 text-[11px] font-medium whitespace-nowrap disabled:opacity-40', on ? 'text-accent-deep' : 'text-ink-muted hover:text-ink', FOCUS, 'focus-visible:-outline-offset-2')}>
             <Icon size={19} aria-hidden="true" />{t(`panels.${id === 'music' ? 'audio' : id === 'script' ? 'agent' : id}`)}
           </button>
         )

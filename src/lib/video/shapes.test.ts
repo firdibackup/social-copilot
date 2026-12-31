@@ -2,8 +2,12 @@ import { createCanvas } from '@napi-rs/canvas'
 import { describe, expect, it } from 'vitest'
 import { SHAPE_KINDS, type ShapeKind } from '../shape-paths'
 import { emptyDoc } from './defaults'
+import type { Overlay } from './doc'
+import { drawFrame } from './engine/draw'
 import { drawShape } from './engine/shape'
 import { sizeBy } from './engine/drag'
+import { softBox } from './engine/soft'
+import { clip, doc, text, textStyle } from './engine/test-doc'
 import { newShape, SHAPE_GROUPS } from './shapes'
 import { parseVideoDoc } from './validate'
 
@@ -47,6 +51,33 @@ describe('shapes', () => {
     expect(at(50, 50)[3]).toBe(0)
     expect(at(50, 5)).toEqual([0, 0, 255, 255])
     for (const [x, y] of [[50, -2], [50, 102], [-2, 50], [102, 50]]) expect(at(x, y)[3]).toBe(0)
+  })
+})
+
+describe('a shape in an automatic Reel', () => {
+  const words = text('words', { text: 'Bakso', durationMs: 4000, style: { ...textStyle, box: softBox() } })
+  const at = (overlays: Overlay[]) => {
+    const canvas = createCanvas(270, 480)
+    const project = doc({ clips: [clip('sky', { media: { kind: 'color', color: '#ffffff' } })], texts: [words], overlays })
+    drawFrame(canvas.getContext('2d') as never, project, 1000, { picture: () => null, fontFamily: (name: string) => name } as never)
+    return (x: number, y: number) => [...canvas.getContext('2d').getImageData(x, y, 1, 1).data]
+  }
+  const yellow = [255, 212, 59, 255]
+  const plate = (extra: Partial<Overlay> = {}) => ({ ...newShape('rect', '9:16', 0), enter: 'none' as const, ...extra })
+  const y = Math.round(words.transform.y * 480)
+
+  it('keeps its colour where the picture behind the words is dimmed, and dims it no further', () => {
+    const [without, shown] = [at([]), at([plate()])]
+    expect(without(2, y)[0]).toBeLessThan(200)
+    expect(shown(2, y)).toEqual(without(2, y))
+    expect(shown(72, y)).toEqual(yellow)
+  })
+
+  it('stays under a picture that covers it', () => {
+    const picture = { ...plate({ id: 'later', width: 1, height: 1 }), media: { kind: 'color' as const, color: '#00ff00' }, shape: undefined }
+    expect(at([plate(), picture])(72, y)[0]).toBeLessThan(20)
+    // One at another time leaves it as it was.
+    expect(at([plate(), { ...picture, startMs: 3000, durationMs: 900 }])(72, y)).toEqual(yellow)
   })
 })
 

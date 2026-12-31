@@ -572,11 +572,33 @@ function paintIcon(ctx: CanvasRenderingContext2D, id: IconId, x: number, size: n
 }
 
 /** One clip and what lies on it, without words: the picture the shade behind them is measured on. */
+/**
+ * Where each overlay lies: 0 under the ground of large subtitles, 1 over it, 2 over the shade behind words as well.
+ * A component made of words and shapes, such as a price tag, stays as bright as it was made over that ground, with all
+ * that follows. A shape keeps the colour that was picked for it, unless a layer that covers it lies lower.
+ */
+function levels(overlays: Overlay[]): number[] {
+  const graphic = overlays.findIndex(({ media }) => media.kind === 'group' && !media.clips.length)
+  const found = overlays.map((_, i) => (graphic >= 0 && i >= graphic ? 1 : 0))
+  for (let i = overlays.length - 1; i >= 0; i--) {
+    const { shape, startMs, durationMs } = overlays[i]
+    if (!shape) continue
+    found[i] = 2
+    for (let k = i + 1; k < overlays.length; k++) {
+      if (overlays[k].startMs < startMs + durationMs && overlays[k].startMs + overlays[k].durationMs > startMs) found[i] = Math.min(found[i], found[k])
+    }
+  }
+  return found
+}
+
 const paintPicture: PaintPicture = (ctx, doc, span, atMs, sources) => {
   const W = ctx.canvas.width
   const H = ctx.canvas.height
   drawClip(ctx, doc, span, atMs, sources, W, H)
-  for (const overlay of layered(ctx, doc, sources).overlays) if (isVisible(overlay, atMs)) drawOverlay(ctx, overlay, atMs, sources, W, H)
+  const { overlays } = layered(ctx, doc, sources)
+  const level = levels(overlays)
+  // What lies over the shade does not ask for more of it.
+  for (const [i, overlay] of overlays.entries()) if (level[i] < 2 && isVisible(overlay, atMs)) drawOverlay(ctx, overlay, atMs, sources, W, H)
 }
 
 /**
@@ -625,14 +647,13 @@ function drawLayers(ctx: CanvasRenderingContext2D, doc: VideoDoc, atMs: number, 
   }
 
   const texts = layered(ctx, doc, sources)
-  // A component made of words and shapes, such as a price tag, stays as bright as it was made over the ground of large subtitles.
-  const graphic = texts.overlays.findIndex(({ media }) => media.kind === 'group' && !media.clips.length)
-  const under = graphic < 0 ? texts.overlays.length : graphic
-  const layers = (from: number, to: number) => { for (const overlay of texts.overlays.slice(from, to)) if (isVisible(overlay, atMs)) drawOverlay(ctx, overlay, atMs, sources, W, H) }
-  layers(0, under)
+  const level = levels(texts.overlays)
+  const layers = (at: number) => { for (const [i, overlay] of texts.overlays.entries()) if (level[i] === at && isVisible(overlay, atMs)) drawOverlay(ctx, overlay, atMs, sources, W, H) }
+  layers(0)
   drawSuperGround(ctx, doc.captions, atMs, active && { index: doc.clips.indexOf(active.current.clip), sinceMs: atMs - active.current.startMs }, sources, W, H)
-  layers(under, texts.overlays.length)
+  layers(1)
   drawScrim(ctx, doc, texts, atMs, sources, W, H, paintPicture)
+  layers(2)
   for (const item of texts.under) if (isVisible(item, atMs)) drawText(ctx, item, atMs, sources, W, H)
   drawCaptions(ctx, doc.captions, atMs, sources, W, H)
   // Over everything, so nothing ever hides who made a picture.

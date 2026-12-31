@@ -103,6 +103,7 @@ export class SvgPathRecorder implements PathContext {
 const ICON_BOX: Partial<Record<ShapeKind, ShapeBox>> = {
   parallelogram: { x: 2, y: 6, w: 20, h: 12 },
   trapezoid: { x: 2, y: 6, w: 20, h: 12 },
+  pill: { x: 2, y: 7, w: 20, h: 10 },
   chevron: { x: 3, y: 5, w: 18, h: 14 },
   blockArrow: { x: 2, y: 5, w: 20, h: 14 },
   ribbon: { x: 2, y: 6, w: 20, h: 12 },
