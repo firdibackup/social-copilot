@@ -68,7 +68,7 @@
     "placing": "Being put on the schedule",
     "failed": "The video couldn't be made",
     "failedPlace": "It isn't on the schedule yet",
-    "at": "Goes live {when} WIB",
+    "at": "Goes live {when}",
     "now": "Goes out as soon as it is ready",
     "draft": "Becomes a draft",
     "retry": "Try again",

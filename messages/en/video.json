@@ -160,7 +160,7 @@
       "waiting": "Your video is about to be made.",
       "locked": "Editing is locked until it is done.",
       "now": "It goes out as soon as it is ready. Editing is locked until then.",
-      "at": "Goes live {when} WIB. Editing is locked until the video is done.",
+      "at": "Goes live {when}. Editing is locked until the video is done.",
       "draft": "It becomes a draft when it is ready. Editing is locked until then.",
       "calendar": "Open Calendar",
       "schedule": "Schedule",

@@ -198,7 +198,7 @@ function ScheduleForm({ file, caption, setCaption, plan: { post, targets, platfo
               </>
             ) : <p className="text-xs text-ink-muted">{h(file ? 'nowHint' : 'nowHintMade')}</p>}
           </section>
-          <CaptionField caption={caption} setCaption={setCaption} cost={aiCost} setCost={setAiCost} length={length} errors={errors} busy={writing} setBusy={setWriting} />
+          <CaptionField caption={caption} setCaption={setCaption} cost={aiCost} setCost={setAiCost} length={length} errors={errors} busy={writing} setBusy={setWriting} auto={!block && (!toMake || terms !== null)} />
           {missing.length > 0 && (
             <div className="space-y-1">
               <Switch label={t('finish.credits')} on={credited} onChange={setCredited} />

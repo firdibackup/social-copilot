@@ -291,5 +291,5 @@ async function freeSlots({ userId, accountId }: AccountScope, now: Date): Promis
     getScheduleSettings(userId, accountId),
     listTakenTimes(userId, accountId, now, new Date(now.getTime() + SLOT_LOOKAHEAD_DAYS * DAY_MS)),
   ])
-  return nextEmptySlots(slots, taken, new Date(now.getTime() + MIN_LEAD_MS + 5 * 60_000), 5).map(toWibInput)
+  return nextEmptySlots(slots, taken, new Date(now.getTime() + MIN_LEAD_MS + 5 * 60_000), 3).map(toWibInput)
 }

@@ -24,10 +24,12 @@ interface CaptionFieldProps {
   errors: string[]
   busy: boolean
   setBusy: (busy: boolean) => void
+  /** Whether an empty box may fill itself: not for a video that can't be scheduled yet. */
+  auto: boolean
 }
 
 /** The caption, with AI beside it: written from the video when there is none yet, and then polished or corrected. The owner keeps the last word. */
-export function CaptionField({ caption, setCaption, cost, setCost, length, errors, busy, setBusy }: CaptionFieldProps) {
+export function CaptionField({ caption, setCaption, cost, setCost, length, errors, busy, setBusy, auto }: CaptionFieldProps) {
   const { project, locale, flush } = useEditor()
   const t = useTranslations('video')
   const h = useTranslations('video.halaman.schedule')
@@ -52,7 +54,7 @@ export function CaptionField({ caption, setCaption, cost, setCost, length, error
       // The caption is written from the saved video; one that can't be saved right now still has an older version.
       await flush()
       const answer = await videoApi<{ caption: string; captionCost: number | null }>(`projects/${project.id}/caption`, { method: 'POST', body: { task, caption }, signal: AbortSignal.timeout(GIVE_UP_MS) })
-      setBefore(caption)
+      setBefore(caption.trim() ? caption : null)
       put(answer.caption)
       setCost(answer.captionCost)
     } catch (cause) {
@@ -67,7 +69,7 @@ export function CaptionField({ caption, setCaption, cost, setCost, length, error
   // The first one costs nothing, so it is there by itself. Only for an empty box, never over the owner's words.
   const started = useRef(false)
   useEffect(() => {
-    if (started.current || cost !== 0 || caption.trim()) return
+    if (!auto || started.current || cost !== 0 || caption.trim()) return
     started.current = true
     void ask('write')
   })
