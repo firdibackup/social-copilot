@@ -3,7 +3,7 @@
 import { instagramLoginMessage } from '@/lib/instagram-login'
 import { commonTranslations } from './client-translations'
 import { confirmDialog } from './confirm-dialog'
-import { InstagramIcon } from './instagram-icon'
+import { InstagramIcon } from './platform-icons'
 
 /** Whether an answer from the server means the owner must log in with Instagram before making content. */
 export function isInstagramLoginNeeded(error: unknown): boolean {
@@ -33,6 +33,7 @@ export async function showInstagramLoginDialog(): Promise<void> {
   }
 }
 
-function InstagramDialogIcon({ size, strokeWidth }: { size?: number; strokeWidth?: number }) {
-  return <InstagramIcon width={size} height={size} strokeWidth={strokeWidth} />
+/** The dialog also passes a stroke width, which this filled mark can't take. */
+function InstagramDialogIcon({ size }: { size?: number }) {
+  return <InstagramIcon size={size} />
 }

@@ -1,6 +1,5 @@
 import { useTranslations } from 'next-intl'
-import { InstagramIcon } from '@/components/instagram-icon'
-import { ThreadsIcon } from '@/components/threads-icon'
+import { InstagramIcon, ThreadsIcon } from '@/components/platform-icons'
 
 const SIZES = {
   // Month cells: 14px chips, the pair is 24px wide.
@@ -35,12 +34,12 @@ export function PlatformBadge({ instagram, threads, threadsTone = 'text-zinc-500
     <span title={label} className="inline-flex shrink-0 items-center">
       {instagram && (
         <span className={`${CHIP} ${chip} text-zinc-600`}>
-          <InstagramIcon width={glyph} height={glyph} strokeWidth={2.25} />
+          <InstagramIcon size={glyph} />
         </span>
       )}
       {threads && (
         <span className={`${CHIP} ${chip} ${instagram ? overlap : ''} ${threadsTone}`}>
-          <ThreadsIcon size={glyph} strokeWidth={2.5} />
+          <ThreadsIcon size={glyph} />
         </span>
       )}
       <span className="sr-only">{label}</span>

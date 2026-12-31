@@ -10,13 +10,12 @@ import dynamic from 'next/dynamic'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from 'react'
 import { confirmDialog } from '@/components/confirm-dialog'
-import { InstagramIcon } from '@/components/instagram-icon'
 import { CancelGenerationButton } from '@/components/cancel-generation-button'
 import { GenerationProgress } from './generation-progress'
 import { Notice, type NoticeTone } from '@/components/notice'
+import { InstagramIcon, ThreadsIcon } from '@/components/platform-icons'
 import { PostStatusBadge } from '@/components/post-status-badge'
 import { isStorageFull, STORAGE_CLEANUP_HREF, useStorageFull } from '@/components/storage-full'
-import { ThreadsIcon } from '@/components/threads-icon'
 import type { Asset } from '@/lib/assets'
 import type { BrandColor } from '@/lib/brand-options'
 import { aiTemplateCost, contentCost as totalContentCost, formatCreditShare } from '@/lib/billing-options'
@@ -1389,7 +1388,7 @@ function PlatformTabs({ platform, onSelect, instagramOn, threadsOn }: PlatformTa
   const t = useTranslations('editor.contentEditor')
 
   const tabs = [
-    { key: 'instagram' as const, label: 'Instagram', icon: <InstagramIcon width={18} height={18} />, on: instagramOn },
+    { key: 'instagram' as const, label: 'Instagram', icon: <InstagramIcon size={18} />, on: instagramOn },
     { key: 'threads' as const, label: 'Threads', icon: <ThreadsIcon size={18} />, on: threadsOn },
   ]
   return (

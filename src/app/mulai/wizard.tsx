@@ -6,9 +6,9 @@ import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { CarouselyLogo } from '@/components/brand-mark'
 import { PackShowcase } from '@/components/pack-showcase'
-import { InstagramIcon } from '@/components/instagram-icon'
 import { LocaleToggle } from '@/components/locale-toggle'
 import { Notice } from '@/components/notice'
+import { InstagramIcon } from '@/components/platform-icons'
 import {
   CAPTION_LANGUAGES,
   GOALS,
@@ -249,7 +249,7 @@ function InstagramLogin({ failed }: { failed: boolean }) {
         </ul>
       </div>
       <a href={INSTAGRAM_LOGIN_HREF} className={`${PRIMARY} w-full`}>
-        <InstagramIcon width={16} height={16} aria-hidden="true" />
+        <InstagramIcon size={16} />
         {t('flow.instagram.login')}
       </a>
       <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
