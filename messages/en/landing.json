@@ -716,6 +716,22 @@
       "guideTitle": "How to use Carousely",
       "guideLink": "Open the Guide"
     },
+    "tentang": {
+      "title": "About Carousely: Indonesian Instagram Carousel App",
+      "description": "Carousely is an AI app in Indonesian for making Instagram carousels, captions, and posting schedules. See what it does and how to contact us.",
+      "heading": "About Carousely",
+      "lead": "Carousely (carousely.ai.id) is an app in Indonesian for making Instagram carousels, captions, and posting schedules, intended for small businesses and creators.",
+      "doesTitle": "What it can do",
+      "does1": "Create carousels with AI",
+      "does2": "Schedule posts",
+      "does3": "Reply to DMs and comments",
+      "does4": "Read analytics",
+      "blogTitle": "Who is behind the blog",
+      "blogText": "Blog articles are published under the name <a>{name}</a>.",
+      "namesTitle": "Similar names",
+      "namesText": "Carousely (carousely.ai.id) is not affiliated with Carousell or carousely.ai.",
+      "contactTitle": "Contact"
+    },
     "breadcrumb": "Breadcrumb"
   }
 }

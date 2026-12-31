@@ -7,7 +7,7 @@ import styles from '@/components/landing/landing.module.css'
 import { breadcrumbNode, socialMetadata } from '@/lib/seo'
 import { siteUrl } from '@/lib/site'
 
-export type PublicPageKey = 'fitur' | 'harga' | 'faq' | 'kontak'
+export type PublicPageKey = 'fitur' | 'harga' | 'faq' | 'kontak' | 'tentang'
 
 /** A public page's title, description, canonical and link preview, from landing.pages.<page>. */
 export async function publicPageMetadata(page: PublicPageKey): Promise<Metadata> {

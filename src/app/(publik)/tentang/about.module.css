@@ -1,0 +1,12 @@
+/* One topic per row, its heading left and its text right (as the FAQ). */
+.rows { max-width: 1104px; margin: 0 auto; padding: 0 44px 72px; }
+.rows section { display: grid; grid-template-columns: .8fr 1.2fr; gap: 16px 80px; padding: 44px 0; border-top: 1px solid var(--lp-line); }
+.rows section h2 { font-size: 28px; line-height: 1.2; }
+.rows p, .rows ul { margin: 0; color: var(--lp-muted); font-size: 16px; line-height: 1.75; }
+.rows ul { padding: 0; list-style: none; display: grid; gap: 8px; }
+.rows a { color: var(--lp-primary); text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 760px) {
+  .rows { padding: 0 24px 48px; }
+  .rows section { grid-template-columns: minmax(0, 1fr); padding: 32px 0; }
+  .rows section h2 { font-size: 24px; }
+}
