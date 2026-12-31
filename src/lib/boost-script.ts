@@ -6,6 +6,7 @@ import { languagePrompt, type ContentLanguage } from './ai-language'
 import { writerModel } from './app-settings'
 import type { BrandContext } from './brand-options'
 import { fitScript, parseScriptAnswer, writerCompletion } from './content-ai'
+import { HOOK_MAX, HOOK_PATTERNS } from './hook-guide'
 import type { ChatMessage } from './nine-router'
 import { clip, type ScriptSlide } from './script-options'
 import { TEMPLATE_CAPTION_MAX } from './template-fill-ai'
@@ -28,8 +29,6 @@ export interface BoostStory {
 /** `sensitive`: grief, disaster, crime, SARA or politics: a flat hook, and a fact in place of the opinion slide. */
 export interface BoostScript { slides: ScriptSlide[]; caption: string; sensitive: boolean }
 
-/** The longest hook asked for and put whole on the cover. */
-export const HOOK_MAX = 75
 const EXCERPT_MAX = 3000
 
 /** The start of the story, where its facts are; the RSS summary when the article could not be read. */
@@ -71,17 +70,6 @@ export function calmHook(title: string): string {
   const lower = title.toLowerCase()
   return lower.charAt(0).toUpperCase() + lower.slice(1)
 }
-
-/** Hook shapes that make a reader stop, from the Writing Partner's rules (Shared/carousely/fitur-ide). */
-const HOOK_PATTERNS = [
-  '[Barang/hal] naik/turun [angka]. Siapa yang paling kena?',
-  'Dari [keadaan lama] ke [keadaan baru] dalam [waktu].',
-  'Mulai [tanggal], [kebiasaan pembaca] tidak lagi sama.',
-  'Kamu masih [kebiasaan]? [Fakta yang mengubahnya].',
-  '[Angka mengejutkan], dan [akibatnya ke pembaca].',
-  'Kalau [hal] berhenti/naik/hilang, [apa yang terjadi ke kamu]?',
-  'Berawal dari [kejadian], sekarang [hasil].',
-]
 
 const SYSTEM = `Kamu redaktur konten Instagram yang mengubah satu berita menjadi skrip carousel yang jujur dan enak dibaca.
 Aturan:

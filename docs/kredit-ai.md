@@ -21,7 +21,7 @@ Sisa kuota tidak terbawa ke periode berikutnya. Periode dimulai dan berakhir ber
 | `slide_edit` | 20 | 0,2% | Merevisi atau menggambar ulang satu slide |
 | `video_export` | 20 | 0,2% | Satu ekspor di Editor video, berapa pun panjangnya (sampai 90 detik). Ekspor ulang proyek yang sama dalam 24 jam gratis, dan ekspor pertama Reels otomatis sudah termasuk harganya. Gagal atau dibatalkan: kembali utuh. Akun gratis memakai jatah `videos`, bukan kredit |
 | `caption_edit` | 2 | 0,02% | Menulis ulang caption |
-| `content_ideas` | 2 | 0,02% | Tombol "Cari ide" (tidak ditampilkan di UI) |
+| `content_ideas` | 2 | 0,02% | Tombol "Cari ide" (tidak ditampilkan di UI). Sudah termasuk mencari bahannya: satu permintaan teks untuk kuerinya dan 3 pencarian web |
 | `content_script` | 3 | 0,03% | Tombol "Buat skrip" di ide: skrip per slide sebelum konten dibuat |
 | `brand_profile` | 5 | 0,05% | Mengisi brand kit dari website atau akun |
 | `brand_visual` | 10 | 0,1% | Analisis gaya visual dari referensi |
