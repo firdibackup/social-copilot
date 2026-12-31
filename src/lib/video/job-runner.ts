@@ -14,7 +14,7 @@ import { isTransientSlideError } from '../slide-generation'
 import { db, unwrap } from '../supabase'
 import { VIDEO_SIZES, type CaptionWord, type VideoRatio } from './doc'
 import { docKey } from './doc-key'
-import { downloadLink, LINK_CLIP_MS } from './download'
+import { downloadLink, LINK_CLIP_MS, LINK_MAX_MS } from './download'
 import { renderVideo, transcribe, TranscribeError } from './engine/server'
 import { answered, VideoError } from './error'
 import { assertExportLength, exportTerms } from './export-terms'
@@ -101,7 +101,7 @@ async function runImport(context: JobContext): Promise<unknown> {
     facts = { title: found.title || row.title, license: found.license, credit: found.credit, source_url: found.pageUrl }
   } else throw new VideoError('bad_link')
   report('converting', 40)
-  const file = await prepareFile(scope.userId, row.id, source, dir, { wanted, startMs, cutMs: LINK_CLIP_MS, signal, onProgress: (done) => report('converting', 40 + done * 55) })
+  const file = await prepareFile(scope.userId, row.id, source, dir, { wanted, startMs, cutMs: LINK_CLIP_MS, longestMs: link && LINK_MAX_MS, signal, onProgress: (done) => report('converting', 40 + done * 55) })
   await context.check()
   if (!(await finishVideoAsset(row.id, file, facts))) await removeVideoFiles([file.storage_path, file.proxy_path, file.poster_path])
   return { assetId: row.id }

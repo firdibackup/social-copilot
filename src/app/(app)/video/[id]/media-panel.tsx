@@ -1,6 +1,7 @@
 'use client'
 
 import { Ban, Coins, EllipsisVertical, Film, Image as ImageIcon, Link2, LoaderCircle, Music, Paintbrush, Search as SearchIcon, Sparkles, Upload, X } from 'lucide-react'
+import { FacebookIcon, InstagramIcon, PinterestIcon, TikTokIcon, VimeoIcon, XIcon, YouTubeIcon } from '@/components/platform-icons'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useTranslations } from 'next-intl'
@@ -285,6 +286,24 @@ function Search() {
   )
 }
 
+/** Tried from our own servers without an account (31 Dec 2026); the refusing sites turn every request down. */
+const LINK_SITES = [['Instagram', InstagramIcon], ['TikTok', TikTokIcon], ['Facebook', FacebookIcon], ['X', XIcon], ['Pinterest', PinterestIcon]] as const
+const REFUSING_SITES = [['YouTube', YouTubeIcon], ['Vimeo', VimeoIcon]] as const
+
+function Sites({ title, sites, text, muted }: { title: string; sites: typeof LINK_SITES | typeof REFUSING_SITES; text: string; muted?: boolean }) {
+  return (
+    <div className="space-y-2">
+      <p className="text-[13px] font-medium text-ink">{title}</p>
+      <ul className="flex flex-wrap gap-1.5">
+        {sites.map(([name, Icon]) => (
+          <li key={name} className={cx('flex items-center gap-1.5 rounded-lg border border-line px-2 py-1.5 text-xs', muted ? 'text-ink-muted' : 'text-ink')}><Icon size={14} className="shrink-0" />{name}</li>
+        ))}
+      </ul>
+      <p className="text-xs text-ink-muted">{text}</p>
+    </div>
+  )
+}
+
 function LinkForm() {
   const t = useTranslations('video')
   const id = useId()
@@ -313,10 +332,11 @@ function LinkForm() {
   }
   return (
     <form onSubmit={fetchLink} className="space-y-3">
-      <p id={`${id}-hint`} className="text-[13px] text-ink-muted">{t('media.linkHint')}</p>
+      <Sites title={t('media.linkWorks')} sites={LINK_SITES} text={t('media.linkOthers')} />
       <div>
         <label htmlFor={id} className="mb-1 block text-xs text-ink-muted">{t('media.linkLabel')}</label>
         <input id={id} type="url" required aria-describedby={`${id}-hint`} disabled={busy} value={url} placeholder={t('media.linkPlaceholder')} onChange={(event) => { setUrl(event.target.value); setRights(false) }} className={cx(FIELD, 'h-10')} />
+        <p id={`${id}-hint`} className="mt-1.5 text-xs text-ink-muted">{t('media.linkHint')}</p>
       </div>
       <div>
         <label htmlFor={`${id}-start`} className="mb-1 block text-xs text-ink-muted">{t('media.linkStart')}</label>
@@ -328,6 +348,7 @@ function LinkForm() {
       </button>
       {busy && <p role="status" className="text-xs text-ink-muted">{t('media.fetching', { step: t(`steps.${job?.step || 'waiting'}`), percent: job?.progress ?? 0 })}</p>}
       {error === 'source_blocked' ? <Note tone="bad" icon={Ban} title={t('media.refused')} text={t('media.refusedHint')} /> : error && <p role="alert" className={ALERT}>{t(`errors.${error}`)}</p>}
+      <div className="border-t border-line pt-3"><Sites title={t('media.linkRefuses')} sites={REFUSING_SITES} text={t('media.linkRefusesHint')} muted /></div>
     </form>
   )
 }
