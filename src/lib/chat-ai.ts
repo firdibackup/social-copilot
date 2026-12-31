@@ -39,6 +39,7 @@ import { IDEA_MAX_LENGTH, loadScriptSources, writeScript } from './content-ai'
 import { CAPTION_MAX_LENGTH } from './caption'
 import { DEFAULT_SLIDES, MAX_SLIDES } from './content-options'
 import { getDensityDefault } from './density'
+import { editorialForPrompt } from './editorial-reference'
 import { DEFAULT_DENSITY, type TextDensity } from './density-options'
 import { ConfigError, describeError } from './errors'
 import { getSyncState, listAnalyticsPosts } from './analytics'
@@ -481,6 +482,7 @@ export function buildSystemPrompt(
   hooks: HookTemplate[] = [],
   contentLanguage: ContentLanguage = language,
   existing: string[] = [],
+  editorial = '',
 ): string {
   const today = wibDateKey(now)
   return languagePrompt([
@@ -495,6 +497,7 @@ export function buildSystemPrompt(
     ...(existing.length > 0
       ? ['', `Konten dan ide yang sudah ada di akun ini. Jangan mengusulkannya lagi, juga dengan kata lain; ide baru harus membawa topik atau sudut yang belum ada di sini:\n${quote(existing.join('\n'))}`]
       : []),
+    ...(editorial ? ['', `Saat mengusulkan ide konten, pelajari juga pola ini:\n${editorial}`] : []),
     ...(summary ? ['', `Ringkasan percakapan sebelumnya:\n${quote(summary)}`] : []),
     // Mimo answers the owner in the app's language; what it writes for the brand's audience follows the brand.
     ...(contentLanguage === language ? [] : ['', CONTENT_LANGUAGE_NOTES[contentLanguage]]),
@@ -1373,19 +1376,20 @@ export async function answerChat(request: ChatRequest): Promise<ChatReply> {
       input,
       async () => {
         const signal = AbortSignal.timeout(ANSWER_TIMEOUT_MS)
-        const [brand, density, hooks, made, proposed] = await Promise.all([
+        const [brand, density, hooks, made, proposed, editorial] = await Promise.all([
           loadAccountBrandContext(userId, accountId),
           getDensityDefault(userId, accountId).catch(() => DEFAULT_DENSITY),
           retrieveHooks(turn.text),
           // Without the list Mimo still answers; it may then repeat an idea.
           recentTitles(userId, accountId).catch(() => []),
           proposedTitles(userId, accountId, session.id).catch(() => []),
+          editorialForPrompt(userId, accountId, turn.text),
         ])
         const context: ToolContext = { userId, accountId, brand, density, deepSearch, signal, language, contentLanguage, ownerRequest: turn.text, made, proposed, ideaCard: null, ideaRetries: 0, repeatTold: false, found: [], cited: citedBefore(history), materialAsked: false }
-        Object.assign(input, { hookIds: hooks.templates.map((h) => h.id), hookSource: hooks.source })
+        Object.assign(input, { hookIds: hooks.templates.map((h) => h.id), hookSource: hooks.source, editorialExamples: editorial.used })
         const tools = chatTools(deepSearch)
         const messages: ConversationMessage[] = [
-          { role: 'system', content: buildSystemPrompt(brand, deepSearch, session.summary, new Date(), language, hooks.templates, contentLanguage, [...made, ...proposed]) },
+          { role: 'system', content: buildSystemPrompt(brand, deepSearch, session.summary, new Date(), language, hooks.templates, contentLanguage, [...made, ...proposed], editorial.guide) },
           ...history.map(
             (message): ConversationMessage =>
               message.role === 'user'

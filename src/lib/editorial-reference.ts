@@ -13,6 +13,7 @@ import {
   pickPosts,
   readChoice,
   readExamples,
+  REQUEST_COOLDOWN_MS,
   type EditorialCandidate,
   type EditorialExample,
   type EditorialReference,
@@ -81,6 +82,19 @@ export async function ensureEditorialReference(userId: string, accountId: string
   unwrap(await table().upsert({ user_id: userId, account_id: accountId }, { onConflict: 'user_id,account_id', ignoreDuplicates: true }))
 }
 
+/**
+ * Queues a failed search again, a day after it failed. Asked when the brand writes, so a brand nobody uses costs no
+ * scrape; the database decides, so requests side by side queue it once.
+ */
+async function retryFailedReference(userId: string, accountId: string): Promise<void> {
+  unwrap(await table()
+    .update({ status: 'pending', attempts: 0, error: null, updated_at: now() })
+    .eq('user_id', userId)
+    .eq('account_id', accountId)
+    .eq('status', 'failed')
+    .lt('updated_at', new Date(Date.now() - REQUEST_COOLDOWN_MS).toISOString()))
+}
+
 export class EditorialRequestError extends Error {
   override name = 'EditorialRequestError'
 }
@@ -110,7 +124,8 @@ export async function requestEditorialReference(userId: string, accountId: strin
 
 /**
  * The patterns for one writer request, '' when the brand has none yet. A brand without a row is queued here, so a
- * brand analysed before this feature gets its reference the first time it writes; the request does not wait for it.
+ * brand analysed before this feature gets its reference the first time it writes, and so is one whose search failed;
+ * the request does not wait for it.
  */
 export async function editorialForPrompt(userId: string, accountId: string | undefined, query: string): Promise<{ guide: string; used: number }> {
   if (!accountId) return { guide: '', used: 0 }
@@ -120,6 +135,7 @@ export async function editorialForPrompt(userId: string, accountId: string | und
       await ensureEditorialReference(userId, accountId)
       return { guide: '', used: 0 }
     }
+    if (reference.status === 'failed') await retryFailedReference(userId, accountId)
     if (reference.status !== 'ready' || reference.examples.length === 0) return { guide: '', used: 0 }
     const examples = pickExamples(reference.examples, query)
     return { guide: editorialGuide(reference.username, examples), used: examples.length }
@@ -281,7 +297,7 @@ export async function processEditorialReference(row: Row): Promise<void> {
     await save({ username: '', followers: null, examples: [], ...result, error: null, claimed_at: null, fetched_at: now() })
   } catch (error) {
     console.error('[acuan tulisan] gagal:', describeError(error))
-    // A second failure stops: every try scrapes Instagram again.
+    // A second failure stops for a day (retryFailedReference): every try scrapes Instagram again.
     await save({ status: row.attempts >= 2 ? 'failed' : 'pending', error: describeError(error).slice(0, 300), claimed_at: null }).catch(() => undefined)
   }
 }

@@ -89,8 +89,8 @@ const median = (values: number[]) => {
 
 /**
  * The captions worth reading: long enough to show some writing, the best by public likes and comments (a comment
- * counts twice: it takes more than a tap), each with its lift against the account's typical post. Without counts,
- * the newest. Any post type: a Reel's caption is written like any other.
+ * counts twice: it takes more than a tap), each with its lift against the account's typical post; a post below it is
+ * never read. Without counts, the newest. Any post type: a Reel's caption is written like any other.
  */
 export function pickPosts(posts: ScrapedPost[], max = MAX_CAPTIONS_READ): (ScrapedPost & { lift: number | null })[] {
   const written = posts.filter((post) => post.caption.replace(/#\S+/g, '').trim().length >= MIN_CAPTION_LENGTH)
@@ -99,9 +99,13 @@ export function pickPosts(posts: ScrapedPost[], max = MAX_CAPTIONS_READ): (Scrap
   return written
     .map((post, index) => ({ post, index, score: engagement(post) }))
     .sort((a, b) => (b.score ?? -1) - (a.score ?? -1) || a.index - b.index)
-    .slice(0, max)
     .map(({ post, score }) => ({ ...post, lift: score !== null && typical > 0 ? Math.round((score / typical) * 100) / 100 : null }))
+    .filter(worthLearning)
+    .slice(0, max)
 }
+
+/** Whether a post is worth learning from: it did at least as well as the account's typical one, or shows no counts. */
+const worthLearning = ({ lift }: { lift: number | null }) => lift === null || lift >= 1
 
 const clip = (value: unknown, max: number) => (typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, max) : '')
 
@@ -162,12 +166,13 @@ export function readChoice(json: Record<string, unknown> | null, offered: { user
 
 const words = (text: string) => new Set(text.toLowerCase().split(/[^a-z0-9à-ÿ]+/).filter((word) => word.length > 3))
 
-/** The examples most relevant to a request: shared words with its topic, then lift. */
+/** The examples most relevant to a request: shared words with its topic, then lift. Runs before 2027 stored weak posts too. */
 export function pickExamples(examples: EditorialExample[], query: string, max = EXAMPLES_PER_PROMPT): EditorialExample[] {
   const asked = words(query)
   const overlap = (example: EditorialExample) =>
     [...words([example.angle, example.benefit, example.hook, example.pattern].join(' '))].filter((word) => asked.has(word)).length
   return examples
+    .filter(worthLearning)
     .map((example, index) => ({ example, index, overlap: overlap(example) }))
     .sort((a, b) => b.overlap - a.overlap || (b.example.lift ?? 0) - (a.example.lift ?? 0) || a.index - b.index)
     .slice(0, max)
