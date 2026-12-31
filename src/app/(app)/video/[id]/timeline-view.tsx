@@ -237,7 +237,7 @@ export function TimelineView() {
             </Row>
             <Row icon={Mic} name={tl('voice')} label={label} height={voices.height}>
               {voices.placed.map((placed) => sound('voice', placed))}
-              {!voices.placed.length && <Ghost onClick={() => openPanel('script')}>{t('writeScript')}</Ghost>}
+              {!voices.placed.length && <Ghost onClick={() => openPanel('voice')}>{t('writeVoice')}</Ghost>}
             </Row>
             <Row icon={Music} name={tl('music')} label={label} height={music.height}>
               {music.placed.map((placed) => sound('music', placed))}

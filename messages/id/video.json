@@ -159,16 +159,14 @@
     "rightWidth": "Lebar panel pengaturan"
   },
   "panels": {
-    "script": "Naskah",
     "media": "Media",
     "text": "Teks",
     "captions": "Subtitle",
     "transitions": "Transisi",
     "filters": "Filter",
-    "voice": "Suara",
+    "voice": "Suara AI",
     "music": "Musik",
     "cover": "Sampul",
-    "agent": "Agent AI",
     "audio": "Audio",
     "effects": "Efek",
     "sfx": "Efek suara",
@@ -332,10 +330,9 @@
     }
   },
   "audioPanel": {
-    "new": "Tambah kalimat",
     "voice": "Suara narator",
     "rate": "Kecepatan bicara",
-    "make": "Buat suara di penunjuk waktu",
+    "make": "Buat suara",
     "again": "Buat ulang suara",
     "making": "Membuat suara…",
     "makingOf": "Membuat suara {at} dari {total}…",
@@ -369,9 +366,7 @@
       "party": "Pesta"
     },
     "rateNormal": "Biasa",
-    "remakeAll": "Buat ulang semua suara",
     "remakeSome": "Buat ulang {count} suara",
-    "waiting": "{count} kalimat menunggu suara baru.",
     "own": "Pakai suaramu sendiri",
     "upload": "Unggah",
     "uploaded": "Suara ditaruh di penunjuk waktu",
@@ -406,7 +401,15 @@
     "speakStop": "Hentikan",
     "speakPut": "Taruh di video",
     "speakPlaced": "Suara ditaruh bersama teksnya",
-    "speakWithText": "Suara mulai bersama teks yang dipilih."
+    "speakWithText": "Suara mulai bersama teks yang dipilih.",
+    "views": "Isi panel suara",
+    "lines": "Kalimat di video ({count})",
+    "addNew": "Tambah suara",
+    "show": "Lihat kalimat {number} di video",
+    "fromNews": "Naskah ini dibuat otomatis dari berita. Periksa angka dan namanya sebelum diterbitkan.",
+    "source": "Sumber: {name}",
+    "span": "{from} sampai {to}",
+    "silent": "Belum ada suara"
   },
   "inspector": {
     "none": "Pilih sesuatu di timeline untuk mengubahnya.",
@@ -890,7 +893,7 @@
     "firstClip": "Taruh foto atau video pertama",
     "addClipEnd": "Tambah klip di akhir",
     "addText": "Tambah teks",
-    "writeScript": "Tulis naskah untuk dibacakan",
+    "writeVoice": "Ubah teks jadi suara",
     "addMusic": "Tambah musik",
     "addCaption": "Tambah subtitle",
     "captionsOff": "Subtitle dimatikan",
@@ -1071,7 +1074,7 @@
     "filterApplied": "Filter dan warna dipakai di semua klip.",
     "adjustColour": "Atur terang dan warna",
     "captionSettings": "Atur huruf dan letak",
-    "noCaptions": "Belum ada subtitle. Buat suara dari naskah, subtitlenya muncul sendiri.",
+    "noCaptions": "Belum ada subtitle. Buat suara dari teks, subtitlenya muncul sendiri.",
     "fromSpeech": "Dari suara rekaman",
     "fromClip": "Tulis ucapan di klip {number} jadi subtitle.",
     "fromRecording": "Tulis ucapan di rekaman jadi subtitle.",
@@ -1104,7 +1107,7 @@
       "mono": "Mono",
       "style": "Gaya"
     },
-    "noSpeech": "Belum ada rekaman bersuara. Subtitle juga terisi sendiri dari naskah.",
+    "noSpeech": "Belum ada rekaman bersuara. Subtitle juga terisi sendiri saat kamu membuat Suara AI.",
     "transitionGroup": "Kelompok transisi",
     "transitionGroups": {
       "basic": "Dasar",
@@ -1412,21 +1415,6 @@
         "stale": "Ada perubahan baru",
         "ready": "Siap diunduh"
       }
-    },
-    "script": {
-      "empty": "Belum ada adegan",
-      "emptyHint": "Tambah foto atau video dulu. Setiap klip menjadi satu adegan yang bisa diberi kalimat.",
-      "addMedia": "Tambah media",
-      "fromNews": "Naskah ini dibuat otomatis dari berita. Periksa angka dan namanya sebelum diterbitkan.",
-      "source": "Sumber: {name}",
-      "show": "Lihat adegan {number}",
-      "scene": "Adegan {number}",
-      "span": "{from} sampai {to}",
-      "silent": "Belum ada suara",
-      "placeholder": "Tulis kalimat untuk dibacakan",
-      "changePictureOf": "Ganti gambar adegan {number}",
-      "onScreen": "Teks di layar:",
-      "make": "Buat suara"
     },
     "finish": {
       "making": "Video sedang dibuat",

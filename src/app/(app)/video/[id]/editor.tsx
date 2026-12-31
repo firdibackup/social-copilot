@@ -25,6 +25,7 @@ import { DropZone } from './drop-zone'
 import type { MediaActions } from './media-panel'
 import { Preview } from './preview'
 import { PublishDialog } from './publish-dialog'
+import { scenes } from './scenes'
 import { shortcuts, useShortcuts } from './shortcuts'
 import { SideFrame, TimelineFrame } from './timeline-frame'
 import { TimelineView } from './timeline-view'
@@ -56,7 +57,9 @@ export function VideoEditor({ project, locale, reload }: { project: VideoProject
   const focus = useFocus({ doc: rootDoc, latest: latestRoot, edit: editRoot }, full)
   const { doc, latest, edit } = focus
   const [picked, setPicked] = useState<readonly string[]>([])
-  const [panel, setPanel] = useState<PanelId>(project.doc.clips.length ? 'script' : 'media')
+  // An automatic reel opens at its sentences.
+  const [firstPanel] = useState<PanelId>(() => scenes(project.doc).some((scene) => scene.line !== null) ? 'voice' : 'media')
+  const [panel, setPanel] = useState(firstPanel)
   const [coverAside, setCoverAside] = useState(false)
   const [replacing, setReplacing] = useState<string | null>(null)
   const [cover, setCover] = useState(project.cover)
@@ -69,7 +72,7 @@ export function VideoEditor({ project, locale, reload }: { project: VideoProject
   const { state, playhead, seek, pause, toggle } = usePlayer(canvas, doc, assets, (assetId) => { if (assetId) renew() })
   const render = useRender(project, flush)
   const library = useVideoLibrary()
-  const voices = useVoices({ doc: rootDoc, latest: latestRoot, edit: editRoot, files, addFiles, playhead })
+  const voices = useVoices({ doc: rootDoc, latest: latestRoot, edit: editRoot, files, addFiles })
   const theme = useTheme()
   const wide = useSyncExternalStore(watchWidth, () => window.matchMedia(WIDE).matches, () => true)
 
@@ -140,7 +143,7 @@ export function VideoEditor({ project, locale, reload }: { project: VideoProject
     canvasRef: setCanvas, state, playing: state === 'playing', playhead, seek, pause, toggle, total,
     files, addFiles, actions: itemActions({ selection, latest, playhead, edit, select, full, gone: (count) => say(t('kanvas.deletedWith', { count })) }), media, library, voices,
     // A laptop shows the cover on the right, beside the settings of the whole video.
-    panel: wide && panel === 'cover' ? 'script' : panel,
+    panel: wide && panel === 'cover' ? firstPanel : panel,
     openPanel: (id) => { if (wide && id === 'cover') { select(null); setCoverAside(true) } else setPanel(id) },
     coverOpen: wide ? coverAside && !selection.length : panel === 'cover', setCoverOpen: setCoverAside, say, render, cover, setCover,
     finishAt, finishGoal, openFinish: (goal = finishGoal) => {
