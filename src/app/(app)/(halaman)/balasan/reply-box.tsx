@@ -4,24 +4,25 @@ import { useTranslations } from 'next-intl'
 import { startTransition, useOptimistic } from 'react'
 
 import { Notice } from '@/components/notice'
-import { REPLY_MAX_LENGTH } from '@/lib/inbox-rules'
+import { REPLY_MAX_LENGTH, type DmPlatform } from '@/lib/inbox-rules'
 import { draftDmReply, sendReply } from './actions'
 import { Composer } from './composer'
 
 interface ReplyBoxProps {
   igsid: string
+  platform: DmPlatform
   windowOpen: boolean
   brand: { name: string; logoUrl: string | null }
 }
 
-export function ReplyBox({ igsid, windowOpen, brand }: ReplyBoxProps) {
+export function ReplyBox({ igsid, platform, windowOpen, brand }: ReplyBoxProps) {
   const t = useTranslations('inbox.replyBox')
   // Shown until the page's data with the stored message is in, so the bubble never blinks out.
   const [sending, addSending] = useOptimistic<string[], string>([], (texts, next) => [...texts, next])
   if (!windowOpen) {
     return (
       <Notice tone="warning">
-        {t('itSBeenOver24HoursSinceTheCustomer')}
+        {t(platform === 'tiktok' ? 'tiktokWindowClosed' : 'itSBeenOver24HoursSinceTheCustomer')}
         </Notice>
     )
   }

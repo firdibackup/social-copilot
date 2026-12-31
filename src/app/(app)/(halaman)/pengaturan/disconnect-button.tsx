@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl'
 import { useRef, type FormEvent } from 'react'
 import { PendingSubmit } from '@/components/pending-submit'
 import { confirmSubmit } from '@/lib/confirm-submit'
-import { disconnectInstagram, disconnectThreads, disconnectTikTok } from './actions'
+import { disconnectInstagram, disconnectThreads, disconnectTikTok, disconnectTikTokDm } from './actions'
 
 const BUTTON = 'rounded-lg border border-zinc-200 px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-50'
 
@@ -66,20 +66,23 @@ export function InstagramDisconnectButton({ username, scheduledCount }: Instagra
   )
 }
 
-export function TikTokDisconnectButton({ name }: { name: string }) {
+/** TikTok's two logins, named by their texts: posting, and messages. */
+export type TikTokLoginKey = 'tiktok_settings' | 'tiktok_dm_settings'
+
+export function TikTokDisconnectButton({ login, name }: { login: TikTokLoginKey; name: string }) {
   const t = useTranslations('settings')
 
   function confirmDisconnect(event: FormEvent<HTMLFormElement>) {
     void confirmSubmit(event, {
-      title: t('tiktok_settings.disconnectTitle', { name }),
-      description: t('tiktok_settings.disconnectNote'),
+      title: t(`${login}.disconnectTitle`, { name }),
+      description: t(`${login}.disconnectNote`),
       confirmLabel: t('disconnect_button.disconnect'),
       tone: 'danger',
     })
   }
 
   return (
-    <form action={disconnectTikTok} onSubmit={confirmDisconnect}>
+    <form action={login === 'tiktok_settings' ? disconnectTikTok : disconnectTikTokDm} onSubmit={confirmDisconnect}>
       <PendingSubmit pendingLabel={t('disconnect_button.disconnecting')} className={`${BUTTON} min-h-11 disabled:opacity-60`}>
         {t('disconnect_button.disconnectAccount')}</PendingSubmit>
     </form>

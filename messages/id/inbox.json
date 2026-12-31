@@ -3,6 +3,9 @@
     "yourInstagramTokenExpiredOrWasRevokedReconnectIn": "Token Instagram kedaluwarsa atau dicabut. Hubungkan ulang di Pengaturan.",
     "couldnTReachInstagramOrTheDatabaseTryAgain": "Instagram atau database tidak bisa dihubungi. Coba lagi.",
     "rejected": "Instagram menolak: {message}",
+    "tiktokReconnect": "DM TikTok terputus. Hubungkan ulang di Pengaturan.",
+    "tiktokRejected": "TikTok menolak: {message}",
+    "tiktokUnreachable": "TikTok atau database tidak bisa dihubungi. Coba lagi.",
     "loadConfig": "Konfigurasi belum lengkap: {message}.",
     "loadDatabase": "Database tidak bisa diakses. Periksa konfigurasi Supabase di .env.local."
   },
@@ -10,6 +13,7 @@
     "dmsWereJustFetchedFromInstagram": "DM baru saja ditarik dari Instagram.",
     "allDmsAreUpToDate": "Semua DM sudah ada.",
     "itSBeenOver24HoursSinceTheCustomer": "Sudah lewat 24 jam sejak pesan terakhir pelanggan, jadi Instagram tidak menerima balasan dari aplikasi. Balas lewat aplikasi Instagram.",
+    "tiktokWindowClosed": "Sudah lewat 48 jam sejak pesan terakhir pelanggan, jadi TikTok tidak menerima balasan dari aplikasi. Balas lewat aplikasi TikTok.",
     "writeAReplyFirst": "Tulis balasan dulu.",
     "conversationNotFound": "Percakapan tidak ditemukan.",
     "noMessagesToReplyToYet": "Belum ada pesan untuk dibalas.",
@@ -22,9 +26,11 @@
     "couldnTSaveTheRuleCheckYourSupabaseConnection": "Aturan gagal disimpan. Periksa koneksi Supabase.",
     "couldnTChangeTheRuleSStatusTryAgain": "Status aturan gagal diubah. Coba lagi.",
     "couldnTDeleteTheRuleTryAgain": "Aturan gagal dihapus. Coba lagi.",
-    "dmLocked": "Auto DM segera hadir, menunggu persetujuan Meta."
+    "dmLocked": "Auto DM segera hadir, menunggu persetujuan Meta.",
+    "tiktokLocked": "Auto DM TikTok belum dibuka untuk akunmu."
   },
   "autoDmRules": {
+    "tiktokComments": "Komentar minat beli",
     "noRulesYetClickAutoDmToCreateYour": "Belum ada aturan. Klik + Auto DM untuk membuat yang pertama.",
     "active": "Aktif",
     "paused": "Dijeda",
@@ -133,9 +139,16 @@
     "unread": "Belum dibaca",
     "you": "Kamu: ",
     "attachment": "(lampiran)",
-    "instagramUser": "Pengguna Instagram"
+    "instagramUser": "Pengguna Instagram",
+    "tiktokUser": "Pengguna TikTok",
+    "noTikTokDmsYet": "Yang tampil di sini hanya pesan yang masuk setelah TikTok dihubungkan. Chat lama tetap ada di aplikasi TikTok."
   },
   "page": {
+    "dmPlatform": "Platform DM",
+    "allPlatforms": "Semua",
+    "introWithTikTok": "DM Instagram dan TikTok serta komentar yang masuk. ✨ AI membantu menulis draf yang kamu kirim sendiri; Aturan Auto DM yang aktif membalas komentar dan DM yang cocok secara otomatis.",
+    "connectTikTokDm": "Hubungkan DM TikTok di <settings>Pengaturan</settings> untuk menerima dan membalas pesan TikTok di sini.",
+    "tiktokDmExpired": "Izin DM TikTok kedaluwarsa atau dicabut, jadi pesan TikTok tidak masuk dan tidak bisa dibalas. <reconnect>Hubungkan ulang TikTok</reconnect> dengan akun {name}.",
     "replies": "Balasan",
     "loadingReplies": "Memuat balasan…",
     "incomingInstagramDmsAndCommentsAiHelpsWriteDrafts": "DM dan komentar Instagram yang masuk. ✨ AI membantu menulis draf yang kamu kirim sendiri; Aturan Auto DM yang aktif membalas komentar dan DM yang cocok secara otomatis.",
@@ -159,6 +172,7 @@
     "loadingReplies": "Memuat balasan"
   },
   "replyBox": {
+    "tiktokWindowClosed": "Sudah lewat 48 jam sejak pesan terakhir pelanggan, jadi TikTok tidak menerima balasan dari aplikasi. Balas lewat aplikasi TikTok, atau tunggu pelanggan mengirim pesan lagi.",
     "itSBeenOver24HoursSinceTheCustomer": "Sudah lewat 24 jam sejak pesan terakhir pelanggan, jadi Instagram tidak menerima balasan dari aplikasi. Balas lewat aplikasi Instagram, atau tunggu pelanggan mengirim pesan lagi.",
     "writeADm": "Tulis DM…",
     "sending": "Mengirim…"
@@ -216,6 +230,11 @@
     "postCaption": "Post: {caption}"
   },
   "builderAutoDmForm": {
+    "platform": "Platform",
+    "tiktokNotConnected": "DM TikTok belum terhubung. Aturan ini bisa disimpan, tapi baru jalan setelah TikTok dihubungkan di <settings>Pengaturan</settings>.",
+    "tiktokScope": "TikTok hanya meneruskan komentar yang terlihat ingin beli atau bertanya soal produk, dari semua videomu. Videonya yang mana tidak diberi tahu, jadi aturan ini tidak bisa untuk satu video saja.",
+    "tiktokCommentContains": "Kalau komentarnya mengandung",
+    "everyTikTokCommentGetsADm": "Semua komentar yang diteruskan TikTok langsung dibalas lewat DM.",
     "couldnTReachTheServerTryAgain": "Gagal menghubungi server. Coba lagi.",
     "couldnTLoadPostsReloadThePage": "Post gagal dimuat. Muat ulang halaman.",
     "cancel": "Batal",
@@ -247,6 +266,7 @@
     "destinationUrl": "Link tujuan"
   },
   "autoDmFlow": {
+    "introTikTok": "Isi dua langkah: Pemicu dan Pesan utama. TikTok mengizinkan satu DM untuk tiap komentar, paling lambat 48 jam setelah komentarnya ditulis.",
     "intro": "Isi dua langkah wajib: Pemicu dan Pesan utama. Langkah lain sudah ada teks awalnya, tinggal ubah atau matikan.",
     "introEdit": "Tekan satu langkah untuk mengubahnya.",
     "saveActive": "Simpan & aktifkan",
@@ -275,6 +295,9 @@
       "direct": "langsung"
     },
     "trigger": {
+      "tiktok": "Komentar TikTok berisi",
+      "tiktokAny": "Komentar apa pun yang diteruskan TikTok",
+      "tiktokEmpty": "Tentukan kata kunci yang memulai alur ini.",
       "all": "Komentar di semua post berisi",
       "one": "Komentar di satu post berisi",
       "allAny": "Komentar apa pun di semua post",

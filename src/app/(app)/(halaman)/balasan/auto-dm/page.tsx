@@ -18,7 +18,8 @@ import { MESSAGES_SCOPE } from '@/lib/instagram'
 import { firstValue, isUuid, type SearchParams } from '@/lib/params'
 import { InstagramNotice } from '../instagram-notice'
 import { loadBrand } from '../inbox'
-import { AutoDmForm } from './auto-dm-form'
+import { loadTikTokDm } from '../tiktok-dm'
+import { AutoDmForm, type TikTokChoice } from './auto-dm-form'
 
 export const metadata: Metadata = { title: 'Auto DM' }
 
@@ -69,10 +70,14 @@ async function AutoDmEditor({ searchParams }: AutoDmPageProps) {
     )
   }
 
-  const brand = await loadBrand(userId, accountId, instagram)
+  const [brand, tiktokDm] = await Promise.all([loadBrand(userId, accountId, instagram), loadTikTokDm(userId, accountId)])
+  const tiktok: TikTokChoice | null = tiktokDm && {
+    connected: tiktokDm.connection?.status === 'active',
+    name: tiktokDm.connection?.displayName ?? null,
+  }
   return (
     <div className="space-y-6">
-      <InstagramNotice instagram={instagram} scope={MESSAGES_SCOPE} />
+      {rule?.platform !== 'tiktok' && <InstagramNotice instagram={instagram} scope={MESSAGES_SCOPE} />}
       <AutoDmForm
         key={rule?.id ?? 'baru'}
         ruleId={rule?.id ?? null}
@@ -80,6 +85,7 @@ async function AutoDmEditor({ searchParams }: AutoDmPageProps) {
         title={rule?.name ?? t('createAutoDm')}
         username={instagram?.username ?? t('yourAccount')}
         avatarUrl={brand.logoUrl}
+        tiktok={tiktok}
       />
     </div>
   )

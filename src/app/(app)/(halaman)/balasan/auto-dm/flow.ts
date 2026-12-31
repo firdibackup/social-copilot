@@ -9,10 +9,14 @@ import {
   type AutoDmRuleInput,
   type RunStep,
 } from '@/lib/auto-dm-rules'
+import type { DmPlatform } from '@/lib/inbox-rules'
 
 /** The steps of a rule, in the order a person goes through them. */
 export const STEPS = ['trigger', 'reply', 'opener', 'follow', 'main'] as const
 export type StepId = (typeof STEPS)[number]
+
+/** TikTok has no public reply, buttons or follow check, so its rules skip the steps in between. */
+export const STEPS_BY_PLATFORM: Record<DmPlatform, readonly StepId[]> = { instagram: STEPS, tiktok: ['trigger', 'main'] }
 
 export const isStepOn = (rule: AutoDmRuleInput, step: StepId) =>
   step === 'reply' ? rule.publicReply : step === 'opener' ? rule.opener : step === 'follow' ? rule.followGate : true

@@ -1,5 +1,6 @@
 import { getLocale, getTranslations } from 'next-intl/server'
 import { PendingLink } from './pending-link'
+import { DmPlatformIcon } from '@/components/dm-platform-icon'
 import { ProfileAvatar } from '@/components/profile-avatar'
 import { listAutoDmConversationIds } from '@/lib/auto-dm'
 import { getBrandKit } from '@/lib/brand'
@@ -14,7 +15,7 @@ import {
 } from '@/lib/dm'
 import { describeError } from '@/lib/errors'
 import { formatListTime, formatShortDateTime } from '@/lib/format'
-import { isConversationUnread } from '@/lib/inbox-rules'
+import { isConversationUnread, type DmPlatform } from '@/lib/inbox-rules'
 import { MarkConversationSeen } from './controls'
 import { ReplyBox } from './reply-box'
 import { ScrollToEnd } from './scroll-to-end'
@@ -43,8 +44,10 @@ interface Thread {
   windowOpen: boolean
 }
 
-export function dmHref(filter: DmFilter, igsid?: string): string {
+/** Without `platform` the list holds every platform's DMs. */
+export function dmHref(filter: DmFilter, platform?: DmPlatform, igsid?: string): string {
   const params = new URLSearchParams()
+  if (platform) params.set('platform', platform)
   if (filter !== 'semua') params.set('filter', filter)
   if (igsid) params.set('c', igsid)
   const query = params.toString()
@@ -71,13 +74,14 @@ export async function loadInbox(
   userId: string,
   accountId: string,
   filter: DmFilter,
+  platform: DmPlatform | undefined,
   selectedId: string | undefined,
   now: Date,
 ): Promise<InboxData> {
   const [listed, loadedThread] = await Promise.all([
     filter === 'otomatis'
-      ? listAutoDmConversationIds(userId, accountId).then((ids) => listConversations(userId, accountId, false, ids))
-      : listConversations(userId, accountId, filter === 'belum'),
+      ? listAutoDmConversationIds(userId, accountId).then((igsids) => listConversations(userId, accountId, false, { igsids, platform }))
+      : listConversations(userId, accountId, filter === 'belum', { platform }),
     selectedId ? loadThread(userId, accountId, selectedId, now) : null,
   ])
   return { conversations: listed, thread: loadedThread }
@@ -85,16 +89,19 @@ export async function loadInbox(
 
 interface InboxProps extends InboxData {
   filter: DmFilter
+  platform: DmPlatform | undefined
+  /** Marks every row with its app's icon; pointless while there is only Instagram. */
+  showPlatform: boolean
   selectedId: string | undefined
   brand: Brand
   now: Date
 }
 
-export async function Inbox({ conversations, thread, filter, selectedId, brand, now }: InboxProps) {
+export async function Inbox({ conversations, thread, filter, platform, showPlatform, selectedId, brand, now }: InboxProps) {
   const t = await getTranslations('inbox.inbox')
   const EMPTY_LIST: Record<DmFilter, { title?: string; text: string }> = {
   belum: { text: t('noDmsWaitingForAReply') },
-  semua: { text: t('noIncomingDmsYet') },
+  semua: platform === 'tiktok' ? { title: t('noDmsYet'), text: t('noTikTokDmsYet') } : { text: t('noIncomingDmsYet') },
   otomatis: { title: t('noDmsYet'), text: t('noConversationsMatchThisFilter') },
 }
   // The open conversation stays in the list after it is answered, so "Belum dibales" doesn't swallow it.
@@ -123,8 +130,9 @@ export async function Inbox({ conversations, thread, filter, selectedId, brand, 
               <li key={conversation.igsid}>
                 <ConversationRow
                   conversation={conversation}
-                  href={dmHref(filter, isOpen ? undefined : conversation.igsid)}
+                  href={dmHref(filter, platform, isOpen ? undefined : conversation.igsid)}
                   isOpen={isOpen}
+                  showPlatform={showPlatform}
                   now={now}
                 />
                 {isOpen && thread && <ThreadView thread={thread} brand={brand} />}
@@ -141,13 +149,14 @@ interface ConversationRowProps {
   conversation: Conversation
   href: string
   isOpen: boolean
+  showPlatform: boolean
   now: Date
 }
 
-async function ConversationRow({ conversation, href, isOpen, now }: ConversationRowProps) {
+async function ConversationRow({ conversation, href, isOpen, showPlatform, now }: ConversationRowProps) {
   const t = await getTranslations('inbox.inbox')
   const locale = await getLocale()
-  const name = conversation.name ?? (conversation.username ? `@${conversation.username}` : t('instagramUser'))
+  const name = conversation.name ?? (conversation.username ? `@${conversation.username}` : t(`${conversation.platform}User`))
   // Opening the thread marks it read; until the next load the row still says it was unread.
   const unread = !isOpen && isConversationUnread(conversation)
   return (
@@ -160,6 +169,11 @@ async function ConversationRow({ conversation, href, isOpen, now }: Conversation
       <ProfileAvatar src={conversation.profilePicUrl} name={name} />
       <span className="min-w-0 flex-1 space-y-0.5">
         <span className="flex items-center gap-2">
+          {showPlatform && (
+            <span className="flex text-zinc-500">
+              <DmPlatformIcon platform={conversation.platform} named />
+            </span>
+          )}
           <span className={`truncate text-sm text-zinc-900 ${unread ? 'font-semibold' : 'font-medium'}`}>{name}</span>
           {unread && <span className="size-2 shrink-0 rounded-full bg-blue-500" aria-label={t('unread')} />}
         </span>
@@ -179,7 +193,7 @@ async function ThreadView({ thread, brand }: { thread: Thread; brand: Brand }) {
   const t = await getTranslations('inbox.inbox')
   const locale = await getLocale()
   const { conversation, messages } = thread
-  const name = conversation.name ?? (conversation.username ? `@${conversation.username}` : t('instagramUser'))
+  const name = conversation.name ?? (conversation.username ? `@${conversation.username}` : t(`${conversation.platform}User`))
   return (
     <div className="space-y-4 border-t border-zinc-100 bg-zinc-50 px-3 py-4 sm:px-5">
       <MarkConversationSeen igsid={conversation.igsid} lastMessageAt={conversation.lastMessageAt.toISOString()} />
@@ -215,6 +229,7 @@ async function ThreadView({ thread, brand }: { thread: Thread; brand: Brand }) {
       <ReplyBox
         key={conversation.igsid}
         igsid={conversation.igsid}
+        platform={conversation.platform}
         windowOpen={thread.windowOpen}
         brand={brand}
       />

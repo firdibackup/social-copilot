@@ -174,7 +174,8 @@
     "accessTokensAreStoredEncryptedDisconnectAn": "Access tokens are stored encrypted. Disconnect an account to delete its access token.",
     "disconnectInstagram": "Disconnect Instagram @{v0}",
     "disconnectThreads": "Disconnect Threads",
-    "disconnectTikTok": "Disconnect TikTok"
+    "disconnectTikTok": "Disconnect TikTok",
+    "disconnectTikTokDm": "Disconnect TikTok DMs"
   },
   "instagram_settings": {
     "instagramConnectedSuccessfully": "Instagram connected successfully.",
@@ -341,6 +342,34 @@
       "akun_dipakai": "This TikTok account is already connected to another Carousely account. Disconnect it there first, or sign in with a different TikTok account.",
       "gagal_putus": "Couldn't disconnect TikTok. Try again.",
       "unknown": "Something went wrong while connecting TikTok. Try again."
+    }
+  },
+  "tiktok_dm_settings": {
+    "connected": "TikTok DMs connected.",
+    "disconnected": "TikTok DMs disconnected.",
+    "needsInstagram": "Connect Instagram first. TikTok DMs arrive in Replies of your connected Instagram account.",
+    "intro": "Connect your TikTok account so its DMs arrive in Replies and Auto DM rules can answer its comments. This permission is separate from posting to TikTok.",
+    "howItWorks": "Only messages sent after this account was connected arrive. In the TikTok app, open Settings and privacy and allow messages from everyone. Otherwise messages from new people wait in Message requests until you accept them on TikTok.",
+    "connect": "Connect TikTok DMs",
+    "reconnect": "Reconnect",
+    "connectedSince": "Connected since {date}",
+    "active": "Connection active",
+    "expired": "TikTok DM access expired or was revoked. Reconnect to receive and answer DMs again.",
+    "disconnectTitle": "Disconnect TikTok DMs for {name}?",
+    "disconnectNote": "Its access token will be deleted. New TikTok DMs stop arriving and TikTok Auto DM rules stop answering. Existing conversations stay saved.",
+    "errors": {
+      "gagal_mulai": "Couldn't start the TikTok login. Try again in a moment.",
+      "ditolak": "The TikTok DM permissions weren't approved. Connect again and approve the requested permissions.",
+      "state_tidak_valid": "Your login session has expired or is invalid. Start again with Connect TikTok DMs.",
+      "sesi_lain": "The TikTok login finished in a different Carousely account from the one that started it. Sign in with this account and connect again.",
+      "perlu_instagram": "Connect Instagram first: TikTok DMs arrive in Replies of your connected Instagram account.",
+      "izin_kurang": "Reading or sending messages wasn't switched on at TikTok. Connect again and turn on every requested permission.",
+      "gagal_token": "TikTok refused the login code. Connect again.",
+      "gagal_profil": "The login worked, but your TikTok profile couldn't be read. Connect again.",
+      "gagal_database": "The TikTok DM connection couldn't be read or saved. Try again in a moment.",
+      "akun_dipakai": "This TikTok account's DMs are already connected to another Carousely account. Disconnect them there first, or sign in with a different TikTok account.",
+      "gagal_putus": "Couldn't disconnect TikTok DMs. Try again.",
+      "unknown": "Something went wrong while connecting TikTok DMs. Try again."
     }
   }
 }

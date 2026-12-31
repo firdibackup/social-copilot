@@ -11,6 +11,7 @@ import { describeError } from '@/lib/errors'
 import { fetchOwnMedia } from '@/lib/instagram'
 import { DM_APPROVED } from '@/lib/inbox-rules'
 import { isUuid } from '@/lib/params'
+import { mayUseTikTokDm } from '@/lib/tiktok-connection'
 import { instagramErrorMessage, type ActionError } from './action-utils'
 
 /** Posts in the "Satu post" picker. */
@@ -38,6 +39,7 @@ export async function saveAutoDmRuleAction(id: unknown, input: unknown): Promise
   if (ruleId === undefined) return NOT_FOUND
   const parsed = parseRuleInput(input, await getLocale())
   if ('error' in parsed) return parsed.error
+  if (parsed.rule.platform === 'tiktok' && !(await mayUseTikTokDm(userId))) return t('tiktokLocked')
 
   try {
     if (!(await saveRule(userId, accountId, ruleId, parsed.rule))) return NOT_FOUND

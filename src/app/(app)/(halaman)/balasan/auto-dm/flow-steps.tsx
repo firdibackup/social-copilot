@@ -19,7 +19,7 @@ import {
 } from '@/lib/auto-dm-rules'
 import type { RulePost } from '../auto-dm-actions'
 import { CountedInput, FIELD, Helper, PostPicker, RadioCard, Segmented, TagInput, Toggle, usePlaceholders, Variations } from './fields'
-import { flowProblems, isStepOn, STEPS, type ProblemField, type StepId } from './flow'
+import { flowProblems, isStepOn, STEPS_BY_PLATFORM, type ProblemField, type StepId } from './flow'
 import { FieldError, MessageEditor } from './message-editor'
 import { Connector, StepCard } from './step-card'
 
@@ -46,6 +46,8 @@ export function FlowSteps({ rule, set, username, posts, postsError, openStep, on
   const t = useTranslations('inbox.autoDmFlow')
   const tv = useTranslations('inbox.validation')
   const problems = flowProblems(rule)
+  const isTikTok = rule.platform === 'tiktok'
+  const steps = STEPS_BY_PLATFORM[rule.platform]
   const limits = { max: rule.linkButton ? TEMPLATE_TEXT_MAX_LENGTH : TEXT_MAX_LENGTH }
   const errorOf = (field: ProblemField) => {
     const problem = showErrors ? problems.find((item) => item.field === field) : undefined
@@ -56,7 +58,7 @@ export function FlowSteps({ rule, set, username, posts, postsError, openStep, on
     const hasProblem = problems.some((problem) => problem.step === step)
     return {
       id: step,
-      number: STEPS.indexOf(step) + 1,
+      number: steps.indexOf(step) + 1,
       title: t(`steps.${step}`),
       open: openStep === step,
       onToggleOpen: () => onOpenStep(openStep === step ? null : step),
@@ -77,7 +79,7 @@ export function FlowSteps({ rule, set, username, posts, postsError, openStep, on
   }
 
   const next = (step: StepId) => {
-    const following = STEPS.slice(STEPS.indexOf(step) + 1).find((id) => isStepOn(rule, id))
+    const following = steps.slice(steps.indexOf(step) + 1).find((id) => isStepOn(rule, id))
     return following && <NextButton onClick={() => onOpenStep(following)}>{t('next', { step: t(`steps.${following}`) })}</NextButton>
   }
 
@@ -88,43 +90,49 @@ export function FlowSteps({ rule, set, username, posts, postsError, openStep, on
         {next('trigger')}
       </StepCard>
 
-      <Connector>{t('link.reply')}</Connector>
-      <StepCard
-        {...card('reply')}
-        on={rule.publicReply}
-        onSwitch={switchStep('reply', 'publicReply')}
-        offText={t('reply.off')}
-        summary={<ReplySummary rule={rule} />}
-      >
-        <p className="text-sm text-zinc-600">{t('reply.help')}</p>
-        <div className="space-y-1.5">
-          <Variations
-            values={rule.publicReplies.length > 0 ? rule.publicReplies : ['']}
-            onChange={(variations) => set('publicReplies', variations)}
-            maxLength={VARIATION_MAX_LENGTH}
-            maxCount={MAX_VARIATIONS}
+      {isTikTok ? (
+        <Connector>{t('link.dm')}</Connector>
+      ) : (
+        <>
+          <Connector>{t('link.reply')}</Connector>
+          <StepCard
+            {...card('reply')}
+            on={rule.publicReply}
+            onSwitch={switchStep('reply', 'publicReply')}
+            offText={t('reply.off')}
+            summary={<ReplySummary rule={rule} />}
+          >
+            <p className="text-sm text-zinc-600">{t('reply.help')}</p>
+            <div className="space-y-1.5">
+              <Variations
+                values={rule.publicReplies.length > 0 ? rule.publicReplies : ['']}
+                onChange={(variations) => set('publicReplies', variations)}
+                maxLength={VARIATION_MAX_LENGTH}
+                maxCount={MAX_VARIATIONS}
+              />
+              <FieldError>{errorOf('publicReplies')}</FieldError>
+            </div>
+            {next('reply')}
+          </StepCard>
+
+          <Connector>{t('link.dm')}</Connector>
+          <OpenerStep card={card('opener')} onSwitch={switchStep('opener', 'opener')} rule={rule} set={set} errorOf={errorOf} next={next('opener')} />
+
+          <Connector>{t(rule.opener ? 'link.tap' : 'link.direct')}</Connector>
+          <FollowStep
+            card={card('follow')}
+            onSwitch={switchStep('follow', 'followGate')}
+            rule={rule}
+            set={set}
+            username={username}
+            errorOf={errorOf}
+            isOldFollowRule={isOldFollowRule}
+            next={next('follow')}
           />
-          <FieldError>{errorOf('publicReplies')}</FieldError>
-        </div>
-        {next('reply')}
-      </StepCard>
 
-      <Connector>{t('link.dm')}</Connector>
-      <OpenerStep card={card('opener')} onSwitch={switchStep('opener', 'opener')} rule={rule} set={set} errorOf={errorOf} next={next('opener')} />
-
-      <Connector>{t(rule.opener ? 'link.tap' : 'link.direct')}</Connector>
-      <FollowStep
-        card={card('follow')}
-        onSwitch={switchStep('follow', 'followGate')}
-        rule={rule}
-        set={set}
-        username={username}
-        errorOf={errorOf}
-        isOldFollowRule={isOldFollowRule}
-        next={next('follow')}
-      />
-
-      <Connector>{t(rule.followGate ? 'link.followed' : rule.opener ? 'link.tap' : 'link.direct')}</Connector>
+          <Connector>{t(rule.followGate ? 'link.followed' : rule.opener ? 'link.tap' : 'link.direct')}</Connector>
+        </>
+      )}
       <StepCard
         {...card('main')}
         summary={rule.mainText.trim() ? <Bubble text={rule.mainText} buttons={rule.linkButton && rule.linkText ? [rule.linkText] : []} /> : t('main.empty')}
@@ -177,12 +185,12 @@ type CardProps = Pick<Parameters<typeof StepCard>[0], 'id' | 'number' | 'title' 
 
 function TriggerSummary({ rule }: { rule: AutoDmRuleInput }) {
   const t = useTranslations('inbox.autoDmFlow.trigger')
-  const one = rule.scope === 'one'
-  if (!rule.matchAny && rule.keywords.length === 0) return t('empty')
+  const scope = rule.platform === 'tiktok' ? 'tiktok' : rule.scope
+  if (!rule.matchAny && rule.keywords.length === 0) return t(scope === 'tiktok' ? 'tiktokEmpty' : 'empty')
   return (
     <div className="space-y-1">
       <p className="flex flex-wrap items-center gap-1.5">
-        {rule.matchAny ? t(one ? 'oneAny' : 'allAny') : t(one ? 'one' : 'all')}
+        {t(rule.matchAny ? `${scope}Any` : scope)}
         {!rule.matchAny &&
           rule.keywords.map((keyword) => (
             <span key={keyword} className="rounded-md bg-zinc-100 px-1.5 py-0.5 font-medium text-zinc-900">
@@ -212,18 +220,23 @@ function TriggerFields({ rule, set, posts, postsError, errorOf }: FieldsProps & 
     { value: 'all', label: t('allPosts') },
     { value: 'one', label: t('onePost') },
   ] as const
+  const isTikTok = rule.platform === 'tiktok'
   return (
     <>
+      {isTikTok ? (
+        <p className="text-sm text-pretty text-zinc-600">{t('tiktokScope')}</p>
+      ) : (
+        <div className="space-y-2.5">
+          <h3 className="text-sm font-medium text-zinc-900">{t('whenSomeoneCommentsOn')}</h3>
+          <Segmented label={t('postScope')} options={SCOPES} value={rule.scope} onChange={(scope) => set('scope', scope)} />
+          {rule.scope === 'one' && (
+            <PostPicker posts={posts} error={postsError} selectedId={rule.mediaId} onSelect={(id) => set('mediaId', id)} />
+          )}
+          <FieldError>{errorOf('mediaId')}</FieldError>
+        </div>
+      )}
       <div className="space-y-2.5">
-        <h3 className="text-sm font-medium text-zinc-900">{t('whenSomeoneCommentsOn')}</h3>
-        <Segmented label={t('postScope')} options={SCOPES} value={rule.scope} onChange={(scope) => set('scope', scope)} />
-        {rule.scope === 'one' && (
-          <PostPicker posts={posts} error={postsError} selectedId={rule.mediaId} onSelect={(id) => set('mediaId', id)} />
-        )}
-        <FieldError>{errorOf('mediaId')}</FieldError>
-      </div>
-      <div className="space-y-2.5">
-        <h3 className="text-sm font-medium text-zinc-900">{t('andTheirCommentContains')}</h3>
+        <h3 className="text-sm font-medium text-zinc-900">{t(isTikTok ? 'tiktokCommentContains' : 'andTheirCommentContains')}</h3>
         <RadioCard name="pemicu" checked={!rule.matchAny} onSelect={() => set('matchAny', false)} label={t('specificWords')}>
           <TagInput
             values={rule.keywords}
@@ -237,7 +250,7 @@ function TriggerFields({ rule, set, posts, postsError, errorOf }: FieldsProps & 
           <Toggle checked={rule.wholeWord} onChange={(checked) => set('wholeWord', checked)} label={t('matchWholeWordsLinkWonTMatchLinks')} />
         </RadioCard>
         <RadioCard name="pemicu" checked={rule.matchAny} onSelect={() => set('matchAny', true)} label={t('anyWords')}>
-          <Helper>{t('everyCommentOnThatPostGetsAReply')}</Helper>
+          <Helper>{t(isTikTok ? 'everyTikTokCommentGetsADm' : 'everyCommentOnThatPostGetsAReply')}</Helper>
         </RadioCard>
       </div>
       <Toggle
@@ -398,33 +411,35 @@ function MainFields({ rule, set, errorOf }: FieldsProps) {
         fixedButtons={rule.linkButton && rule.linkText.trim() ? [rule.linkText] : []}
         footer={!rule.linkButton && <p className="text-xs text-zinc-600">{t('addAnyLinksDirectlyInTheMessage')}</p>}
       />
-      <Toggle
-        checked={rule.linkButton}
-        onChange={(checked) => set('linkButton', checked)}
-        label={t('addALinkButtonBelowTheMessage')}
-        helper={<Helper>{t('aButtonThatOpensYourLinkABookingPage')}</Helper>}
-      >
-        <div className="space-y-1.5">
-          <CountedInput label={t('buttonText')} value={rule.linkText} onChange={(value) => set('linkText', value)} placeholder={placeholders.linkText} max={BUTTON_MAX_LENGTH} />
-          <FieldError>{errorOf('linkText')}</FieldError>
-        </div>
-        <div className="space-y-1.5">
-          <label className="block space-y-1">
-            <span className="text-sm font-medium text-zinc-900">{t('destinationUrl')}</span>
-            <input
-              type="url"
-              inputMode="url"
-              value={rule.linkUrl}
-              onChange={(event) => set('linkUrl', event.target.value)}
-              maxLength={URL_MAX_LENGTH}
-              placeholder={placeholders.linkUrl}
-              aria-invalid={Boolean(errorOf('linkUrl'))}
-              className={FIELD}
-            />
-          </label>
-          <FieldError>{errorOf('linkUrl')}</FieldError>
-        </div>
-      </Toggle>
+      {rule.platform === 'instagram' && (
+        <Toggle
+          checked={rule.linkButton}
+          onChange={(checked) => set('linkButton', checked)}
+          label={t('addALinkButtonBelowTheMessage')}
+          helper={<Helper>{t('aButtonThatOpensYourLinkABookingPage')}</Helper>}
+        >
+          <div className="space-y-1.5">
+            <CountedInput label={t('buttonText')} value={rule.linkText} onChange={(value) => set('linkText', value)} placeholder={placeholders.linkText} max={BUTTON_MAX_LENGTH} />
+            <FieldError>{errorOf('linkText')}</FieldError>
+          </div>
+          <div className="space-y-1.5">
+            <label className="block space-y-1">
+              <span className="text-sm font-medium text-zinc-900">{t('destinationUrl')}</span>
+              <input
+                type="url"
+                inputMode="url"
+                value={rule.linkUrl}
+                onChange={(event) => set('linkUrl', event.target.value)}
+                maxLength={URL_MAX_LENGTH}
+                placeholder={placeholders.linkUrl}
+                aria-invalid={Boolean(errorOf('linkUrl'))}
+                className={FIELD}
+              />
+            </label>
+            <FieldError>{errorOf('linkUrl')}</FieldError>
+          </div>
+        </Toggle>
+      )}
     </>
   )
 }

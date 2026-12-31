@@ -5,6 +5,8 @@ import 'server-only'
 import { markNeedsReconnect, NeedsReconnectError } from '@/lib/connection'
 import { ConfigError, describeError } from '@/lib/errors'
 import { InstagramApiError } from '@/lib/instagram'
+import { TikTokApiError } from '@/lib/tiktok-api'
+import { tiktokDmLogin, TikTokReconnectError } from '@/lib/tiktok-connection'
 
 /** Each action returns a message for the owner, or null when it worked. */
 export type ActionError = string | null
@@ -33,6 +35,21 @@ export async function instagramErrorMessage(userId: string, error: unknown, cont
   return error instanceof InstagramApiError
     ? t('rejected', { message: error.message })
     : t('couldnTReachInstagramOrTheDatabaseTryAgain')
+}
+
+/** The same for TikTok's DMs. */
+export async function tiktokErrorMessage(userId: string, error: unknown, context: string): Promise<string> {
+  const t = await getTranslations('inbox.actionUtils')
+  const RECONNECT = t('tiktokReconnect')
+  if (error instanceof TikTokReconnectError) return RECONNECT
+  if (error instanceof TikTokApiError && error.isInvalidToken) {
+    await tiktokDmLogin.markNeedsReconnect(userId)
+    return RECONNECT
+  }
+  console.error(`[balasan] ${context}:`, describeError(error))
+  return error instanceof TikTokApiError && error.isRefusal
+    ? t('tiktokRejected', { message: error.message })
+    : t('tiktokUnreachable')
 }
 
 /** Localized load errors for the inbox pages. */

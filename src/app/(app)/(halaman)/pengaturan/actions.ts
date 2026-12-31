@@ -13,7 +13,7 @@ import { isTextDensity } from '@/lib/density-options'
 import { describeError } from '@/lib/errors'
 import { applyStoryToScheduled, countStoryCandidates, setStoryDefault } from '@/lib/post-stories'
 import { deleteThreadsConnection } from '@/lib/threads-connection'
-import { disconnectTikTok as disconnectTikTokAccount } from '@/lib/tiktok-connection'
+import { disconnectTikTok as disconnectTikTokAccount, disconnectTikTokPosting, tiktokDmLogin } from '@/lib/tiktok-connection'
 
 /**
  * Putuskan needs no subscription: Pengaturan remains reachable when access ends.
@@ -54,7 +54,7 @@ export async function disconnectThreads(): Promise<void> {
 export async function disconnectTikTok(): Promise<void> {
   const userId = await requireUser()
 
-  const outcome = await disconnectTikTokAccount(userId).then(
+  const outcome = await disconnectTikTokPosting(userId).then(
     () => 'tt=disconnected',
     (error: unknown) => {
       console.error('[pengaturan] gagal memutus TikTok:', describeError(error))
@@ -62,6 +62,20 @@ export async function disconnectTikTok(): Promise<void> {
     },
   )
   await reportTo(outcome, '#tiktok')
+}
+
+/** TikTok's DMs then stop coming in; the conversations stay. Posting to TikTok has its own login and goes on. */
+export async function disconnectTikTokDm(): Promise<void> {
+  const userId = await requireUser()
+
+  const outcome = await tiktokDmLogin.disconnect(userId).then(
+    () => 'ttdm=disconnected',
+    (error: unknown) => {
+      console.error('[pengaturan] gagal memutus DM TikTok:', describeError(error))
+      return 'ttdm_error=gagal_putus'
+    },
+  )
+  await reportTo(outcome, '#tiktok-dm')
 }
 
 /** A message for the owner, or null when it worked. */
