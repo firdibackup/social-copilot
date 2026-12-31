@@ -141,6 +141,8 @@
     "attachment": "(lampiran)",
     "instagramUser": "Pengguna Instagram",
     "tiktokUser": "Pengguna TikTok",
+    "replyFrom": "Balasan dikirim dari {account}, paling lambat {time}.",
+    "tiktokDisconnected": "Pesan ini belum bisa dibalas dari sini karena DM TikTok tidak terhubung. Hubungkan di <settings>Pengaturan</settings>.",
     "noTikTokDmsYet": "Yang tampil di sini hanya pesan yang masuk setelah TikTok dihubungkan. Chat lama tetap ada di aplikasi TikTok."
   },
   "page": {

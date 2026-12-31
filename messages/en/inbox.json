@@ -141,6 +141,8 @@
     "attachment": "(attachment)",
     "instagramUser": "Instagram user",
     "tiktokUser": "TikTok user",
+    "replyFrom": "Replies go out from {account}, until {time}.",
+    "tiktokDisconnected": "This message can't be answered from here because TikTok DMs aren't connected. Connect them in <settings>Settings</settings>.",
     "noTikTokDmsYet": "Only messages that arrive after you connect TikTok show here. Older chats stay in the TikTok app."
   },
   "page": {

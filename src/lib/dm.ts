@@ -91,9 +91,14 @@ function toConversation(row: ConversationRow): Conversation {
   }
 }
 
+/** Until when the platform takes a reply; null when the customer never wrote. */
+export function replyDeadline({ lastIncomingAt, platform }: Conversation): Date | null {
+  return lastIncomingAt && new Date(lastIncomingAt.getTime() + REPLY_WINDOW_MS[platform])
+}
+
 export function isReplyWindowOpen(conversation: Conversation, now: Date): boolean {
-  const { lastIncomingAt, platform } = conversation
-  return lastIncomingAt !== null && now.getTime() - lastIncomingAt.getTime() < REPLY_WINDOW_MS[platform]
+  const deadline = replyDeadline(conversation)
+  return deadline !== null && now < deadline
 }
 
 /** Stores a message and updates its conversation. Returns false when the message was already stored. */

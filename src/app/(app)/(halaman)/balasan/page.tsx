@@ -25,7 +25,7 @@ import { Comments, commentsHref, loadComments, type CommentsData } from './comme
 import { FilterSelect, LiveDms, RefreshButton, type Pull } from './controls'
 import { AutoDmRules, type RuleCard } from './auto-dm-rules'
 import { InstagramNotice, RECONNECT_LINK } from './instagram-notice'
-import { dmHref, Inbox, loadBrand, loadInbox, type Brand, type DmFilter, type Filter } from './inbox'
+import { dmHref, Inbox, loadBrand, loadInbox, type Brand, type DmAccounts, type DmFilter, type Filter } from './inbox'
 import { loadThreadsComments, ThreadsComments, type ThreadsCommentsData } from './threads-comments'
 import { PendingLink } from './pending-link'
 import { loadTikTokDm } from './tiktok-dm'
@@ -177,7 +177,12 @@ async function BalasanView({ searchParams }: { searchParams: Promise<SearchParam
             accountId={accountId}
             filter={dmFilter}
             platform={dmPlatform}
-            showPlatform={tiktok !== null}
+            accounts={
+              tiktok && {
+                instagram: instagram ? `@${instagram.username}` : null,
+                tiktok: tiktok.connection?.displayName ?? null,
+              }
+            }
             params={params}
             brand={brand}
             now={now}
@@ -269,10 +274,10 @@ interface TabProps {
 interface DmTabProps extends Omit<TabProps, 'filter'> {
   filter: DmFilter
   platform: DmPlatform | undefined
-  showPlatform: boolean
+  accounts: DmAccounts | null
 }
 
-async function DmTab({ userId, accountId, filter, platform, showPlatform, params, brand, now }: DmTabProps) {
+async function DmTab({ userId, accountId, filter, platform, accounts, params, brand, now }: DmTabProps) {
   const selectedId = firstValue(params.c)
   let data: Awaited<ReturnType<typeof loadInbox>>
   let version: string
@@ -287,7 +292,7 @@ async function DmTab({ userId, accountId, filter, platform, showPlatform, params
   return (
     <>
       <LiveDms version={version} />
-      <Inbox {...data} filter={filter} platform={platform} showPlatform={showPlatform} selectedId={selectedId} brand={brand} now={now} />
+      <Inbox {...data} filter={filter} platform={platform} accounts={accounts} selectedId={selectedId} brand={brand} now={now} />
     </>
   )
 }
