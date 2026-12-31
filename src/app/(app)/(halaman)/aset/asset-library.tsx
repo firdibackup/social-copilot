@@ -2,14 +2,15 @@
 
 import { useTranslations } from 'next-intl'
 
-import { BrushCleaning, Check, Film, Image as ImageIcon, Music, Pause, Play, Sparkles, Tag, Trash2, X } from 'lucide-react'
-import { useSearchParams } from 'next/navigation'
-import { useRef, useState } from 'react'
+import { Check, Film, Image as ImageIcon, Music, Pause, Play, Sparkles, Tag, Trash2, X } from 'lucide-react'
+import { useRouter, useSearchParams } from 'next/navigation'
+import { useEffect, useRef, useState } from 'react'
 import { MediaImage } from '@/components/media-image'
 import { Notice } from '@/components/notice'
 import { useVideoLibrary } from '@/components/use-video-library'
 import type { Asset, AssetGroup, AssetLibrary } from '@/lib/assets'
 import { tagCost } from '@/lib/billing-options'
+import type { StorageOverview } from '@/lib/storage-quota-options'
 import { groupOf, type LibraryGroup } from '@/lib/video/library'
 import type { VideoMedia } from '@/lib/video/options'
 import { deleteAssetsAction, moveAssetsAction, setAssetActiveAction, tagAssetsAction } from './actions'
@@ -17,6 +18,7 @@ import { AssetPanel } from './asset-panel'
 import { CleanupPanel } from './cleanup-panel'
 import { MediaLibrary } from './media-library'
 import { ProductCard } from './product-card'
+import { StorageCard } from './storage-card'
 import { confirmDelete, DANGER_BUTTON, Feedback, FIELD, SECONDARY_BUTTON, useAssetAction } from './ui'
 import { UploadZone } from './upload-zone'
 import { WebsiteCard } from './website-card'
@@ -40,14 +42,25 @@ interface AssetLibraryViewProps {
   library: AssetLibrary
   /** The files of the video editor; null without access to it. */
   media: VideoMedia[] | 'failed' | null
+  /** Null when it couldn't be read. */
+  storage: StorageOverview | null
   /** The website saved in Brand, or ''. */
   websiteUrl: string
 }
 
-export function AssetLibraryView({ library, media, websiteUrl, rates }: AssetLibraryViewProps) {
+export function AssetLibraryView({ library, media, storage, websiteUrl, rates }: AssetLibraryViewProps) {
   const t = useTranslations('assets')
   const query = useSearchParams()
   const files = useVideoLibrary(Array.isArray(media) ? media : [])
+  const router = useRouter()
+  // Video files come and go through their own API, so the page doesn't know that the room left has changed.
+  const stored = files.files?.map((file) => file.id).join() ?? ''
+  const measured = useRef(stored)
+  useEffect(() => {
+    if (measured.current === stored) return
+    measured.current = stored
+    router.refresh()
+  }, [stored, router])
   const countOf = (of: Tab) => files.files?.filter((file) => groupOf(file) === groupFor(of)).length ?? 0
   const [chosen, setTab] = useState<Tab>(() => tabNamed(query.get('tab')))
   // Without the video editor there are photos only.
@@ -132,7 +145,9 @@ export function AssetLibraryView({ library, media, websiteUrl, rates }: AssetLib
         />
       )}
 
-      <div className="flex items-end gap-2 border-b border-hairline">
+      <StorageCard storage={storage} video={media !== null} onClean={cleaning ? null : () => setCleaning(true)} />
+
+      <div className="border-b border-hairline">
         <div data-tour="aset-jenis" role="tablist" aria-label={t('assetLibrary.text1')} className="flex min-w-0 overflow-x-auto overflow-y-hidden [scrollbar-width:none] sm:gap-1">
           {(
             [
@@ -160,18 +175,6 @@ export function AssetLibraryView({ library, media, websiteUrl, rates }: AssetLib
             )
           })}
         </div>
-        {!cleaning && (
-          <button
-            data-tour="aset-rapikan"
-            type="button"
-            onClick={() => setCleaning(true)}
-            className="mb-1.5 ml-auto inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-ink-muted transition-colors hover:bg-accent-soft hover:text-accent-deep"
-          >
-            <BrushCleaning size={15} aria-hidden="true" />
-            <span className="hidden sm:inline">{t('assetLibrary.text4')}</span>
-            <span className="sr-only sm:hidden">{t('assetLibrary.text5')}</span>
-          </button>
-        )}
       </div>
 
       {editorPictures && (

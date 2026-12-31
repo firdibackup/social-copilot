@@ -13,6 +13,8 @@ import { currentUser, requireAccount, type AccountScope } from '@/lib/auth'
 import { getBillingCatalog } from '@/lib/billing-catalog'
 import { getBrandFields } from '@/lib/brand'
 import { describeError, loadErrorMessage } from '@/lib/errors'
+import { storageOverview } from '@/lib/storage-quota'
+import type { StorageOverview } from '@/lib/storage-quota-options'
 import { canUseVideo } from '@/lib/video/access'
 import { listVideoMedia } from '@/lib/video/media'
 import type { VideoMedia } from '@/lib/video/options'
@@ -62,6 +64,16 @@ async function mediaOf(scope: AccountScope): Promise<VideoMedia[] | 'failed' | n
   }
 }
 
+/** Null leaves the meter out; the rest of Aset doesn't need it. */
+async function storageOf(userId: string): Promise<StorageOverview | null> {
+  try {
+    return await storageOverview(userId)
+  } catch (error) {
+    console.error('[aset] pemakaian penyimpanan gagal dimuat:', describeError(error))
+    return null
+  }
+}
+
 async function AssetGrid() {
   await connection()
   const scope = await requireAccount()
@@ -69,13 +81,14 @@ async function AssetGrid() {
   let library: AssetLibrary
   let websiteUrl: string
   let media: VideoMedia[] | 'failed' | null
+  let storage: StorageOverview | null
   try {
-    ;[library, websiteUrl, media] = await Promise.all([listAssetLibrary(userId, accountId), websiteOf(userId, accountId), mediaOf(scope)])
+    ;[library, websiteUrl, media, storage] = await Promise.all([listAssetLibrary(userId, accountId), websiteOf(userId, accountId), mediaOf(scope), storageOf(userId)])
   } catch (error) {
     console.error('[aset] gagal memuat:', describeError(error))
     return <Notice tone="warning">{localizeLibraryMessage(loadErrorMessage(error), await getUserLocale())}</Notice>
   }
 
   const { catalog } = await getBillingCatalog()
-  return <AssetLibraryView library={library} media={media} websiteUrl={websiteUrl} rates={catalog.rates} />
+  return <AssetLibraryView library={library} media={media} storage={storage} websiteUrl={websiteUrl} rates={catalog.rates} />
 }

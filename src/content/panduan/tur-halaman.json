@@ -574,7 +574,7 @@
       {
         "target": "aset-rapikan",
         "title": "Rapikan penyimpanan",
-        "body": "**Rapikan penyimpanan** mencari gambar hasil AI yang tidak dipakai di post mana pun. Semua sudah dipilih; hapus centang yang mau disimpan, lalu hapus sisanya untuk menambah ruang.",
+        "body": "Kartu ini menunjukkan sisa ruangmu. **Rapikan penyimpanan** mencari gambar hasil AI yang tidak dipakai di post mana pun. Semua sudah dipilih; hapus centang yang mau disimpan, lalu hapus sisanya untuk menambah ruang.",
         "image": "tur-aset/rapikan.png",
         "alt": "Jendela Rapikan penyimpanan untuk gambar hasil AI yang tidak dipakai di post"
       }
@@ -634,7 +634,7 @@
       {
         "target": "aset-rapikan",
         "title": "Clean up storage",
-        "body": "**Clean up storage** finds AI images that no post uses. They come pre-selected; untick the ones to keep, then delete the rest to free up space.",
+        "body": "This card shows the space you have left. **Clean up storage** finds AI images that no post uses. They come pre-selected; untick the ones to keep, then delete the rest to free up space.",
         "image": "tur-aset/rapikan.png",
         "alt": "The Clean up storage window for AI images not used in any post"
       }
