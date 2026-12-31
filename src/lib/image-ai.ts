@@ -11,7 +11,7 @@ import { describeError } from './errors'
 import { HEADLINE_MAX_LENGTH, IMAGE_FORMATS, MAX_SLIDE_PRODUCTS, type ImageFormat, type ImageInput, type SlideDesign } from './image-options'
 import { chatCompletion, generateImage, RouterApiError } from './nine-router'
 import { SlideImageError, toReferenceDataUrl } from './slide-image'
-import { logoClearanceRule } from './logo-options'
+import { logoClearanceRule, NO_COPIED_LOGO } from './logo-options'
 import { marksClearanceRule, marksForSlide, type TemplateMark } from './mark-options'
 import { buildPolaPrompt, MATCH_COVER, parseParts, plainText, POLA_LOGO_LINE, type PolaParts } from './pola-gpt'
 import { loadTemplateImage } from './templates'
@@ -371,6 +371,7 @@ export function buildImagePrompt(
   } else {
     lines.push('Text: none. No words, letters, numbers, captions or watermarks, and no logos.')
   }
+  if (images.some((image) => image.kind === 'reference' || image.kind === 'example')) lines.push(NO_COPIED_LOGO)
   // The logo is stamped afterwards (storeSlideImage), the same on every slide: the model only leaves its place free.
   if (input.includeLogo && brand?.logoPlacement) lines.push(logoClearanceRule(brand.logoPlacement))
   if (marks.length > 0) lines.push(marksClearanceRule(marks))

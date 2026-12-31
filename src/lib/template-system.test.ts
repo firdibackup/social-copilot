@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
+import { NO_COPIED_LOGO } from './logo-options'
 import { contrast } from './pola-gpt'
 import {
   alignNumbering, applyCase, bodyList, buildTemplatePrompt, checkContext, composeSlots, countIssue, coverRepeats, darkTint, DEFAULT_SYSTEM, designSources, fitSlot, parseSlots, readPrompt,
-  majorityImagery, parseImageryVote, parseTemplateSystem, slotIssues, slotPlainText, scrubSubjects, slotSpecs, subjectFaults, templateColors, textFaults, textIssues,
+  majorityImagery, parseImageryVote, parseTemplateSystem, slotIssues, slotPlainText, scrubIdentity, scrubSubjects, slotSpecs, subjectFaults, templateColors, textFaults, textIssues,
   unifyCountTerm, variantFor, type TemplateSystem,
 } from './template-system'
 
@@ -27,6 +28,35 @@ describe('parseTemplateSystem', () => {
     expect(blue.ctaAction).toBe('pill_button')
     expect(parseTemplateSystem({})?.slots).toEqual(DEFAULT_SYSTEM.slots)
     expect(parseTemplateSystem('x')).toBeNull()
+  })
+})
+
+// Owner, 2026-12-31: a cover carried a misshapen copy of its reference's logo, because the stored summary asked for one.
+describe('scrubIdentity', () => {
+  it('drops the sentences that place the template\'s logo, brand name or hashtags', () => {
+    expect(scrubIdentity('Use soft daylight, unframed. Centre a small brand lockup at the top and a single row of tiny italic uppercase hashtags near the bottom. Feather a green gradient up from the lower left.'))
+      .toBe('Use soft daylight, unframed. Feather a green gradient up from the lower left.')
+    expect(scrubIdentity('A small logo sits at the top: white on the dark cover, dark green on lighter slides.')).toBe('')
+  })
+
+  it('keeps the rest of a sentence that names it further on', () => {
+    expect(scrubIdentity('Full-bleed photographs fill each slide, with a centred logo lockup at the top and a small hashtag line at the bottom.'))
+      .toBe('Full-bleed photographs fill each slide.')
+    expect(scrubIdentity('A small dot grid sits top right and a brand lockup top left, with a red hexagon icon and two-line wordmark.')).toBe('A small dot grid sits top right.')
+  })
+
+  it('leaves colours, handling and other motifs alone', () => {
+    const text = 'Set panels in the brand colours, with a bookmark icon top right. Photos show hands and cups.'
+    expect(scrubIdentity(text)).toBe(text)
+  })
+
+  it('cleans a new reading and a design already stored with a slide', () => {
+    const summary = 'Warm photographs. Centre a small brand lockup at the top.'
+    const read = parseTemplateSystem({ summary, cta_parts: 'a centred logo, a white pill button and a hashtag footer' })!
+    expect(read).toMatchObject({ summary: 'Warm photographs.', ctaParts: 'a white pill button' })
+    const headline = `[sistem] ${JSON.stringify({ ...DEFAULT_SYSTEM, summary })}\n[judul] Bangunan Beda`
+    expect(parseSlots(headline)?.system?.summary).toBe('Warm photographs.')
+    expect(parseTemplateSystem({ summary: 'Centre a logo at the top.', cta_parts: 'a partner-logo cluster' })).toMatchObject({ summary: DEFAULT_SYSTEM.summary, ctaParts: DEFAULT_SYSTEM.ctaParts })
   })
 })
 
@@ -151,7 +181,8 @@ describe('variants and prompts', () => {
     const boxed = buildTemplatePrompt({
       role: 'cover', index: 1, total: 5, system: { ...blue, label: true }, slots: [{ key: 'judul', text: 'FOTO' }], scene: 'a phone', colors: 'blue', extra: [], ownPhoto: false, pack: true, aspect: '4:5 portrait',
     }, names, 'V1')
-    expect(boxed).toContain('Leave out the template\'s logo or brand-name box.')
+    expect(boxed).toContain(NO_COPIED_LOGO)
+    expect(prompt).toContain(NO_COPIED_LOGO)
     expect(boxed).not.toContain('logo box:')
     const fitted = { ...blue, furniture: { counter: true, swipe: true, steps: true } }
     const steps = buildTemplatePrompt({
