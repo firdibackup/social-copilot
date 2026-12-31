@@ -280,7 +280,7 @@
     "drawCost": "Biayanya {cost} kredit. Sisa kreditmu {left}. Kalau gagal, kreditnya kembali.",
     "drawTrial": "Memakai 1 jatah revisi gratis. Sisa jatahmu {left}. Kalau gagal, jatahnya kembali.",
     "drawn": "Gambarnya masuk ke Aset",
-    "drawHint": "Hasilnya masuk ke Aset, di Hasil AI.",
+    "drawHint": "Gambarnya langsung masuk ke video, setelah klip di penunjuk waktu. Juga tersimpan di Aset, di Hasil AI.",
     "openLibrary": "Lihat file di sini",
     "short": "Kreditmu kurang {short}",
     "shortHint": "Satu gambar butuh {cost} kredit, sisamu {left}.",
