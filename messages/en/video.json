@@ -941,7 +941,9 @@
       "group": "Group",
       "ungroup": "Ungroup",
       "combine": "Combine into a component",
-      "apart": "Take a component apart"
+      "apart": "Take a component apart",
+      "layer": "One layer forward or backward",
+      "layerEnd": "To the front or the back layer"
     },
     "panel": {
       "manyHint": "Drag in the timeline to move them all. Split, duplicate and delete are above the timeline.",
@@ -1672,8 +1674,24 @@
     },
     "kind": "Kind of shape",
     "fill": "Fill",
-    "dash": "Line style",
+    "dash": "Line style"
+  },
+  "lapis": {
+    "title": "Layer order",
+    "hint": "The top row shows in front. Drag a row to change the order.",
     "front": "Bring to front",
-    "back": "Send to back"
+    "forward": "Bring forward",
+    "backward": "Send backward",
+    "back": "Send to back",
+    "up": "Forward",
+    "down": "Backward",
+    "listHint": "What shows at the same time. The top one is in front.",
+    "main": "Main clip",
+    "row": "{name}, layer {place} of {count} from the front. Arrow up or down moves it.",
+    "dragRow": "Drag up or down to change the layer order",
+    "credit": "The source credit always stays in front",
+    "pick": "Select a text, picture, shape or the subtitles first.",
+    "isFront": "Already in front.",
+    "isBack": "Already at the back, right above the main clip."
   }
 }

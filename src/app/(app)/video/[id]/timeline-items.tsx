@@ -1,22 +1,26 @@
 'use client'
 
 import { useTranslations } from 'next-intl'
+import { Plus } from 'lucide-react'
 import { useRef, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react'
 import { plainUrl } from '@/lib/video/client'
 import type { AudioItem, Clip } from '@/lib/video/doc'
 import { clampMove, dropIndex, frameAtOrAfter, itemSpan, moveMany, showClipAt, snapMany } from '@/lib/video/engine/arrange'
-import { CAPTIONS_ID } from '@/lib/video/engine/boxes'
+import { CAPTIONS_ID, hasLayer, moveLane, moveToSpot, spotFor, type Spot } from '@/lib/video/engine/layers'
 import { reorderClip, snap, snapPoints, trim } from '@/lib/video/engine/edit'
 import { pointTimes } from '@/lib/video/engine/keyframes'
 import type { VideoMedia } from '@/lib/video/options'
 import { clipSpans } from '@/lib/video/timeline'
 import { clock, cx, FOCUS } from './controls'
 import { useEditor } from './editor-context'
+import { shelfAt, shelves } from './timeline-rows'
 import { sourceLength } from './source-length'
 import { useFilmstrip } from './use-filmstrip'
 
 const SNAP_PX = 8
 const SLOP = 3
+/** How far a drag that began along the other way goes before it also counts for this one. */
+const HOLD = 14
 
 /** What a drag shows while it lasts. */
 export interface DragState {
@@ -26,37 +30,54 @@ export interface DragState {
   tip?: { ms: number; text: string }
   /** The clip being carried, the place it would take, and where the pointer is from the start of the track. */
   reorder?: { id: string; index: number; x: number }
+  /** The item or the row being carried to another layer, where it would land, and the pointer's height among the rows. */
+  lane?: { id?: string; row?: number; spot: Spot | null; y: number }
 }
 export interface MenuAt { x: number; y: number; id: string }
 
 export type Gestures = ReturnType<typeof useGestures>
 
-export function useGestures({ px, snapOn, label, setDrag, openMenu, origin, scroller }: {
+export function useGestures({ px, snapOn, label, setDrag, openMenu, origin, scroller, rows }: {
   px: number; snapOn: boolean; label: number
   setDrag: (drag: DragState | null) => void; openMenu: (at: MenuAt) => void
-  origin: RefObject<HTMLDivElement | null>; scroller: RefObject<HTMLDivElement | null>
+  origin: RefObject<HTMLDivElement | null>; scroller: RefObject<HTMLDivElement | null>; rows: RefObject<HTMLDivElement | null>
 }) {
   const { selection, select, toggleSelected, latest, edit, playhead, playing, seek, locked, files, seconds } = useTimelineEditor()
   const strokes = useRef(0)
   const dragged = useRef(false)
 
-  /** Follows the pointer until it is let go. Listeners sit on the window: an item that changes row would lose a capture. */
-  const follow = (event: ReactPointerEvent, move: (dx: number, next: PointerEvent) => void, end?: () => void) => {
-    const { clientX, pointerId } = event
+  /**
+   * Follows the pointer until it is let go. Listeners sit on the window: an item that changes row would lose a capture.
+   * What can change layer also follows it `up` and down. A drag along one way counts for the other only once it clearly goes there too.
+   */
+  const follow = (event: ReactPointerEvent, move: (dx: number, next: PointerEvent, risen: boolean) => void, end?: () => void, up: 'no' | 'also' | 'only' = 'no') => {
+    const { clientX, clientY, pointerId } = event
     const scrolled = scroller.current?.scrollLeft ?? 0
     let moved = false
+    let sideways = false
+    let risen = false
     const onMove = (next: PointerEvent) => {
       if (next.pointerId !== pointerId) return
-      moved ||= Math.abs(next.clientX - clientX) > SLOP
+      const [far, high] = [Math.abs(next.clientX - clientX), Math.abs(next.clientY - clientY)]
+      if (!moved) {
+        moved = far > SLOP || (up !== 'no' && high > SLOP)
+        sideways = moved && up !== 'only' && (up === 'no' || far >= high)
+        risen = moved && up !== 'no' && !sideways
+      }
       if (!moved) return
+      sideways ||= up !== 'only' && far > HOLD
+      risen ||= up !== 'no' && high > HOLD
       dragged.current = true
       const view = scroller.current
       if (view) {
         const box = view.getBoundingClientRect()
-        if (next.clientX > box.right - 32) view.scrollLeft += 12
-        else if (next.clientX < box.left + label + 16) view.scrollLeft -= 12
+        if (sideways && next.clientX > box.right - 32) view.scrollLeft += 12
+        else if (sideways && next.clientX < box.left + label + 16) view.scrollLeft -= 12
+        // Under the ruler and at the bottom edge the rows that don't fit come in.
+        if (up !== 'no' && next.clientY > box.bottom - 16) view.scrollTop += 6
+        else if (up !== 'no' && next.clientY < box.top + 36) view.scrollTop -= 6
       }
-      move(next.clientX - clientX + (view?.scrollLeft ?? 0) - scrolled, next)
+      move(sideways ? next.clientX - clientX + (view?.scrollLeft ?? 0) - scrolled : 0, next, risen)
     }
     const stop = (next: PointerEvent) => {
       if (next.pointerId !== pointerId) return
@@ -69,6 +90,26 @@ export function useGestures({ px, snapOn, label, setDrag, openMenu, origin, scro
     window.addEventListener('pointermove', onMove)
     window.addEventListener('pointerup', stop)
     window.addEventListener('pointercancel', stop)
+  }
+
+  /** The layer under the pointer in the project as it is now, and the pointer's height among the rows. */
+  const under = ({ clientY }: PointerEvent) => {
+    const y = clientY - (rows.current?.getBoundingClientRect().top ?? 0)
+    return { y, ...shelfAt(shelves(latest()).rows, y) }
+  }
+
+  /** A row is carried by its name. */
+  const pressRow = (event: ReactPointerEvent, row: number) => {
+    event.stopPropagation()
+    dragged.current = false
+    if (event.button !== 0 || locked) return
+    let spot: { gap: number } | null = null
+    follow(event, (_, next) => {
+      const { y, at, share } = under(next)
+      const gap = Math.max(0, share < 0.5 ? at + 1 : at)
+      spot = gap === row || gap === row + 1 ? null : { gap }
+      setDrag({ lane: { row, spot, y } })
+    }, () => { const to = spot; if (to) edit((now) => moveLane(now, row, to.gap)) }, 'only')
   }
 
   const press = (event: ReactPointerEvent, id: string) => {
@@ -102,13 +143,20 @@ export function useGestures({ px, snapOn, label, setDrag, openMenu, origin, scro
     // Several selected items travel together; clips stay where the track puts them.
     const group = (was ? selection : [id]).filter((one) => one !== CAPTIONS_ID && !spans.some((span) => span.clip.id === one))
     const points = snapPoints(base, new Set(group), playhead.get())
-    follow(event, (dx, next) => {
+    const layered = (was ? selection : [id]).length === 1 && hasLayer(base, [id])
+    let spot: Spot | null = null
+    let shifted = false
+    follow(event, (dx, next, risen) => {
       const delta = dx / px
       const found = snapOn && !next.altKey ? snapMany(base, group, delta, points, SNAP_PX / px) : { deltaMs: delta, snappedTo: null }
-      edit(() => moveMany(base, group, found.deltaMs), tag)
+      shifted ||= dx !== 0 && group.length > 0
+      if (shifted) edit(() => moveMany(base, group, found.deltaMs), tag)
       // At the start of the timeline the group stops short of the point it would have stuck to.
-      setDrag({ guide: Math.abs(clampMove(base, group, found.deltaMs) - found.deltaMs) < 1 ? found.snappedTo : null })
-    })
+      const guide = Math.abs(clampMove(base, group, found.deltaMs) - found.deltaMs) < 1 ? found.snappedTo : null
+      const { y, at, share } = under(next)
+      spot = risen ? spotFor(latest(), id, at, share) : null
+      setDrag({ guide: shifted ? guide : null, lane: spot ? { id, spot, y } : undefined })
+    }, () => { const to = spot; if (to) edit((now) => moveToSpot(now, id, to), tag) }, layered ? 'also' : 'no')
   }
 
   const trimFrom = (event: ReactPointerEvent, id: string, edge: 'start' | 'end') => {
@@ -162,7 +210,7 @@ export function useGestures({ px, snapOn, label, setDrag, openMenu, origin, scro
     openMenu({ x: event.clientX || box.left + 8, y: event.clientY || box.bottom, id })
   }
 
-  return { press, trim: trimFrom, click, menu }
+  return { press, pressRow, trim: trimFrom, click, menu, dragged: () => dragged.current }
 }
 
 /** The editor, plus seconds written the way the owner's language writes them. */
@@ -246,5 +294,15 @@ export function Wave({ item, file, className }: { item: AudioItem; file: VideoMe
     <svg aria-hidden="true" viewBox={`0 0 ${count} 100`} preserveAspectRatio="none" className={cx('pointer-events-none absolute inset-x-0 bottom-0.5 w-full opacity-50', className)}>
       <path fill="currentColor" d={bars.map((bar, i) => `M${i + 0.15} 100v-${Math.max(8, bar)}h.7v${Math.max(8, bar)}z`).join('')} />
     </svg>
+  )
+}
+
+/** A button in an empty row that puts the first thing there. */
+export function Ghost({ top = 0, height = '100%', onClick, children }: { top?: number; height?: number | string; onClick: () => void; children: ReactNode }) {
+  return (
+    <button type="button" onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); onClick() }} style={{ top, height }}
+      className={cx('absolute left-1 flex items-center gap-1.5 rounded-md border border-dashed border-zinc-300 px-3 text-xs font-medium whitespace-nowrap text-ink-muted hover:border-accent hover:text-accent-deep', FOCUS)}>
+      <Plus size={13} aria-hidden="true" />{children}
+    </button>
   )
 }

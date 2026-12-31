@@ -1,12 +1,10 @@
 'use client'
 
-import { ArrowDownToLine, ArrowUpToLine } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { isLineKind, STROKE_DASHES, type ShapeKind, type StrokeDash } from '@/lib/shape-paths'
 import type { Media, Overlay, Shape } from '@/lib/video/doc'
 import { LINE_WIDTH, SHAPE_GROUPS } from '@/lib/video/shapes'
-import { cx, percent, SECONDARY, Select, Switch } from './controls'
-import { useEditor } from './editor-context'
+import { percent, Select, Switch } from './controls'
 import { Dial, endGesture, gestureTag, Ink, Section } from './inspector-parts'
 
 const KINDS: readonly ShapeKind[] = SHAPE_GROUPS.flatMap(({ kinds }) => kinds)
@@ -47,24 +45,5 @@ export function ShapeFields({ item, media, change }: { item: Overlay; media: Ext
         </>
       )}
     </Section>
-  )
-}
-
-/** Which layer lies on which: a new one starts in front of the others. */
-export function Order({ id }: { id: string }) {
-  const { doc, edit, locked } = useEditor()
-  const t = useTranslations('video.bentuk')
-  const at = doc.overlays.findIndex((item) => item.id === id)
-  const put = (front: boolean) => edit((now) => {
-    const rest = now.overlays.filter((item) => item.id !== id)
-    const own = now.overlays.filter((item) => item.id === id)
-    return { ...now, overlays: front ? [...rest, ...own] : [...own, ...rest] }
-  })
-  if (doc.overlays.length < 2) return null
-  return (
-    <div className="grid grid-cols-2 gap-2">
-      <button type="button" disabled={locked || at === doc.overlays.length - 1} onClick={() => put(true)} className={cx(SECONDARY, 'h-9 px-2')}><ArrowUpToLine size={15} aria-hidden="true" />{t('front')}</button>
-      <button type="button" disabled={locked || at === 0} onClick={() => put(false)} className={cx(SECONDARY, 'h-9 px-2')}><ArrowDownToLine size={15} aria-hidden="true" />{t('back')}</button>
-    </div>
   )
 }

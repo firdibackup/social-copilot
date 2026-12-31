@@ -1,35 +1,31 @@
 'use client'
 
-import { ArrowLeftToLine, ArrowRightToLine, Bookmark, Captions, Component as ComponentIcon, Copy, Film as FilmIcon, FlipHorizontal2, FlipVertical2, Keyboard, Layers, Magnet, Mic, Music, Plus, Redo2, Scissors, Trash2, Type, Undo2, ZoomIn, ZoomOut } from 'lucide-react'
+import { ArrowLeftToLine, ArrowRightToLine, Bookmark, BringToFront, Copy, Film as FilmIcon, FlipHorizontal2, FlipVertical2, Keyboard, Magnet, Mic, Music, Plus, Redo2, Scissors, SendToBack, Trash2, Undo2, ZoomIn, ZoomOut } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useEffect, useLayoutEffect, useRef, useState, type DragEvent, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type Ref } from 'react'
 import { componentOf } from '@/lib/video/engine/components'
 import { canGroup, hasGroup } from '@/lib/video/engine/groups'
 import { VIDEO_MAX_MS, type AudioItem } from '@/lib/video/doc'
 import { clampZoom, fitZoom, frameAtOrAfter, itemSpan, joints, nearestJoint, rulerStep, stackRows, ZOOM, zoomAt, type Joint } from '@/lib/video/engine/arrange'
-import { CAPTIONS_ID } from '@/lib/video/engine/boxes'
+import { CAPTIONS_ID, hasLayer } from '@/lib/video/engine/layers'
 import { pictureOf } from '@/lib/video/nested'
-import { pagesOf } from '@/lib/video/engine/captions'
 import { MIN_ITEM_MS } from '@/lib/video/engine/edit'
 import { clipSpans, docDurationMs } from '@/lib/video/timeline'
 import { clock, cx, FOCUS, IconButton, type IconType } from './controls'
 import { ComponentBar } from './component-bar'
 import { DRAGGED_FILE } from './drop-zone'
 import { useEditor } from './editor-context'
-import { useMediaName } from './media-name'
 import { RecordDialog } from './record-dialog'
 import { useModKey, useShortcuts } from './shortcuts'
 import { useCommands } from './timeline-commands'
-import { Film, Item, Points, useGestures, Wave, type DragState, type Gestures, type MenuAt } from './timeline-items'
-import { ContextMenu, ShortcutsDialog } from './timeline-menu'
+import { Film, Ghost, Item, useGestures, Wave, type DragState, type Gestures, type MenuAt } from './timeline-items'
+import { ContextMenu, ShortcutsDialog, useLayerEntries } from './timeline-menu'
+import { Shelves } from './timeline-shelves'
 import { usePlayhead, type Playhead } from './use-player'
 
 const GAP = 3
-const HEIGHT = { overlays: 28, texts: 26, captions: 26, clips: 56, voice: 42, music: 38 }
+const HEIGHT = { clips: 56, voice: 42, music: 38 }
 const TONE = {
-  text: 'border border-(--tone-text-line) bg-(--tone-text) text-(--tone-text-ink)',
-  overlay: 'border border-(--tone-overlay-line) bg-(--tone-overlay) text-(--tone-overlay-ink)',
-  caption: 'border border-(--tone-caption-line) bg-(--tone-caption) text-(--tone-caption-ink)',
   voice: 'border border-(--tone-voice-line) bg-(--tone-voice) text-(--tone-voice-ink)',
   music: 'border border-(--tone-music-line) bg-(--tone-music) text-(--tone-music-ink)',
 }
@@ -48,7 +44,7 @@ export function TimelineView() {
   const t = useTranslations('video.kanvas')
   const tl = useTranslations('video.timeline')
   const all = useTranslations('video.komponen')
-  const mediaName = useMediaName()
+  const layers = useTranslations('video.lapis')
   const commands = useCommands()
   const [zoom, setZoom] = useState<number | null>(null)
   const [room, setRoom] = useState(0)
@@ -62,6 +58,7 @@ export function TimelineView() {
   const mod = useModKey()
   const scroller = useRef<HTMLDivElement>(null)
   const origin = useRef<HTMLDivElement>(null)
+  const shelf = useRef<HTMLDivElement>(null)
   const clipsRow = useRef<HTMLDivElement>(null)
   const scrollTo = useRef<number | null>(null)
   const emptyPress = useRef(false)
@@ -133,10 +130,11 @@ export function TimelineView() {
     s: commands.split, 'mod+b': commands.split, 'mod+shift+b': commands.splitAll, m: commands.marker, 'shift+Delete': commands.remove, q: () => commands.trim('before'), w: () => commands.trim('after'), 'mod+d': commands.duplicate,
     Delete: commands.remove, Backspace: commands.remove, 'alt+ArrowLeft': () => commands.nudge(-1), 'alt+ArrowRight': () => commands.nudge(1),
     'mod+a': commands.selectAll, 'mod+g': commands.group, 'mod+shift+g': commands.ungroup, 'alt+g': commands.combine, 'alt+shift+g': () => commands.takeApart(), Escape: () => { if (selection.length) select(null); else if (path.length) closeComponent() }, t: commands.newText, n: () => setSnap((on) => !on),
+    ']': () => commands.order('forward'), '[': () => commands.order('backward'), 'mod+]': () => commands.order('front'), 'mod+[': () => commands.order('back'),
     'mod+=': () => zoomTo(pps * 1.4), 'mod+-': () => zoomTo(pps / 1.4), 'shift+1': fit, '?': () => setHelp(true),
   }, finishAt === null && !menu && !help && !recording)
 
-  const gestures = useGestures({ px, snapOn, label, setDrag, openMenu: setMenu, origin, scroller })
+  const gestures = useGestures({ px, snapOn, label, setDrag, openMenu: setMenu, origin, scroller, rows: shelf })
   /** A file of the Media panel lands where it is dropped: above the clips it lies on top of the video, sound becomes music. */
   const dragOver = (event: DragEvent) => { if (!locked && event.dataTransfer.types.includes(DRAGGED_FILE)) { event.preventDefault(); event.dataTransfer.dropEffect = 'copy' } }
   const drop = (event: DragEvent) => {
@@ -167,11 +165,8 @@ export function TimelineView() {
     window.addEventListener('pointercancel', stop)
   }
 
-  const overlays = stacked(doc.overlays, HEIGHT.overlays)
-  const texts = stacked(doc.texts, HEIGHT.texts)
   const voices = stacked(doc.audio.filter((item) => item.role === 'voice'), HEIGHT.voice)
   const music = stacked(doc.audio.filter((item) => item.role !== 'voice'), HEIGHT.music)
-  const pages = doc.captions.on ? pagesOf(doc.captions) : []
   const place = (startMs: number, durationMs: number) => ({ left: startMs * px, width: Math.max(6, durationMs * px - 1) })
 
   const sound = (tone: 'voice' | 'music', { item, top }: { item: AudioItem; top: number }) => {
@@ -185,6 +180,7 @@ export function TimelineView() {
     )
   }
 
+  const layerEntries = useLayerEntries()
   const chosen = menu ? itemSpan(doc, menu.id) : null
   const cuts = (atMs: number) => !!chosen && atMs - chosen.startMs >= MIN_ITEM_MS && chosen.endMs - atMs >= MIN_ITEM_MS
 
@@ -200,6 +196,9 @@ export function TimelineView() {
           <IconButton icon={ArrowLeftToLine} label={t('trimBefore')} keys="Q" disabled={locked || !doc.clips.length} onClick={() => commands.trim('before')} />
           <IconButton icon={ArrowRightToLine} label={t('trimAfter')} keys="W" disabled={locked || !doc.clips.length} onClick={() => commands.trim('after')} />
           <IconButton icon={Trash2} label={t('delete')} keys="Delete" disabled={locked || !selection.length} onClick={commands.remove} />
+          <Divider />
+          <IconButton icon={BringToFront} label={layers('forward')} keys="]" disabled={locked || !hasLayer(doc, selection)} onClick={() => commands.order('forward')} />
+          <IconButton icon={SendToBack} label={layers('backward')} keys="[" disabled={locked || !hasLayer(doc, selection)} onClick={() => commands.order('backward')} />
           <Divider />
           <IconButton icon={Bookmark} label={t('marker')} keys="M" disabled={locked || !doc.clips.length} onClick={commands.marker} />
           <IconButton icon={Copy} label={t('duplicate')} keys={`${mod}+D`} disabled={locked || !selection.some((id) => id !== CAPTIONS_ID)} onClick={commands.duplicate} />
@@ -232,39 +231,7 @@ export function TimelineView() {
           <div ref={origin} aria-hidden="true" className="absolute top-0" style={{ left: label }} />
 
           <div className="space-y-1.5 pt-2">
-            {doc.overlays.length > 0 && (
-              <Row icon={Layers} name={tl('overlays')} label={label} height={overlays.height}>
-                {overlays.placed.map(({ item, top }) => (
-                  <Item key={item.id} id={item.id} name={mediaName(item)} startMs={item.startMs} lengthMs={item.durationMs} {...place(item.startMs, item.durationMs)} top={top} height={HEIGHT.overlays} look={TONE.overlay} open={componentOf(doc, item.id) ? () => openComponent(item.id) : undefined} gestures={gestures}>
-                    <span className="flex items-center gap-1 px-2.5 leading-4">{item.media.kind === 'group' && <ComponentIcon size={12} className="shrink-0" aria-hidden="true" />}<span className="truncate">{mediaName(item)}</span></span>
-                  </Item>
-                ))}
-                {overlays.placed.map(({ item, top }) => selection.includes(item.id) && <Points key={item.id} startMs={item.startMs} frames={item.keyframes} px={px} top={top + HEIGHT.overlays} />)}
-              </Row>
-            )}
-            <Row icon={Type} name={tl('texts')} label={label} height={texts.height}>
-              {texts.placed.map(({ item, top }) => (
-                <Item key={item.id} id={item.id} name={t('textName', { text: item.text })} startMs={item.startMs} lengthMs={item.durationMs} {...place(item.startMs, item.durationMs)} top={top} height={HEIGHT.texts} look={TONE.text} gestures={gestures}>
-                  <span className="block truncate px-2.5 leading-4">{item.text}</span>
-                </Item>
-              ))}
-              {texts.placed.map(({ item, top }) => selection.includes(item.id) && <Points key={item.id} startMs={item.startMs} frames={item.keyframes} px={px} top={top + HEIGHT.texts} />)}
-              {!doc.texts.length && <Ghost onClick={commands.newText}>{t('addText')}</Ghost>}
-            </Row>
-            <Row icon={Captions} name={tl('captions')} label={label} height={HEIGHT.captions}>
-              {pages.map((page) => {
-                const text = page.words.map((word) => word.text).join(' ')
-                const on = selection.includes(CAPTIONS_ID)
-                return (
-                  <button key={`${page.startMs}-${text}`} type="button" data-item="" aria-pressed={on} aria-label={t('subtitleName', { text })}
-                    onPointerDown={(event) => event.stopPropagation()} onContextMenu={(event) => gestures.menu(event, CAPTIONS_ID)}
-                    onClick={(event) => { event.stopPropagation(); select(CAPTIONS_ID); openPanel('captions'); seek(frameAtOrAfter(page.startMs)) }}
-                    className={cx('absolute top-0 truncate rounded-md px-1.5 text-left text-[11px] font-medium', TONE.caption, on && 'outline-2 outline-accent', FOCUS)}
-                    style={{ ...place(page.startMs, page.endMs - page.startMs), height: HEIGHT.captions }}>{text}</button>
-                )
-              })}
-              {!pages.length && <Ghost onClick={() => openPanel('captions')}>{t(doc.captions.words.length ? 'captionsOff' : 'addCaption')}</Ghost>}
-            </Row>
+            <Shelves ref={shelf} px={px} label={label} drag={drag} gestures={gestures} />
             <Row ref={clipsRow} icon={FilmIcon} name={tl('clips')} label={label} height={HEIGHT.clips}>
               <Clips px={px} gestures={gestures} drag={drag} panelOpen={panel === 'transitions'} />
             </Row>
@@ -306,6 +273,7 @@ export function TimelineView() {
               { label: t('upsideDown'), keys: '', disabled: locked, run: () => commands.flip('flipY') },
             ] : []),
           ]),
+          ...layerEntries(menu.id),
           { label: t('delete'), keys: 'Delete', disabled: locked, run: commands.remove },
           { label: t('undo'), keys: `${mod} Z`, disabled: locked, run: undo },
         ]} />
@@ -326,15 +294,6 @@ function Row({ ref, icon: Icon, name, label, height, children }: { ref?: Ref<HTM
       </div>
       <div className="relative flex-1" style={{ height }}>{children}</div>
     </div>
-  )
-}
-
-function Ghost({ onClick, children }: { onClick: () => void; children: ReactNode }) {
-  return (
-    <button type="button" onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); onClick() }}
-      className={cx('absolute inset-y-0 left-1 flex items-center gap-1.5 rounded-md border border-dashed border-zinc-300 px-3 text-xs font-medium whitespace-nowrap text-ink-muted hover:border-accent hover:text-accent-deep', FOCUS)}>
-      <Plus size={13} aria-hidden="true" />{children}
-    </button>
   )
 }
 

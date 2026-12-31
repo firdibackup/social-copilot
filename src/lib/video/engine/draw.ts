@@ -8,7 +8,8 @@ import { clamp, itemState, lerp } from './anim'
 import { drawCaptions } from './captions'
 import { drawSuperGround } from './supers'
 import { motionSpanOf } from './edit'
-import { layered } from './layout'
+import { layered, type Layered } from './layout'
+import { drawOrder, isLayered } from './layers'
 import { gradeCanvas, gradeOf } from './grade'
 import { hasLook, lookFilter, paintLook, supportsFilter } from './look'
 import { measureClips, type PaintPicture } from './measure'
@@ -571,7 +572,6 @@ function paintIcon(ctx: CanvasRenderingContext2D, id: IconId, x: number, size: n
   ctx.restore()
 }
 
-/** One clip and what lies on it, without words: the picture the shade behind them is measured on. */
 /**
  * Where each overlay lies: 0 under the ground of large subtitles, 1 over it, 2 over the shade behind words as well.
  * A component made of words and shapes, such as a price tag, stays as bright as it was made over that ground, with all
@@ -591,14 +591,57 @@ function levels(overlays: Overlay[]): number[] {
   return found
 }
 
+/** Pictures and shapes with the words over them. `doc` holds only what can be seen behind those words, for their shade. */
+interface Storey { doc: VideoDoc; overlays: Overlay[]; words: (TextItem | 'captions')[]; texts: Layered }
+
+const storeys = new WeakMap<Layered, Storey[]>()
+/** What the shade of a storey is measured on: every layer below it, and its own as far as they lie under that shade. */
+const behind = new WeakMap<VideoDoc, Overlay[]>()
+
+/** The project from the bottom up. As long as the owner moved no layer that is one storey: the project itself. */
+function storeysOf(doc: VideoDoc, texts: Layered): Storey[] {
+  if (!isLayered(doc)) return [{ doc, overlays: texts.overlays, words: [...texts.under, 'captions', ...texts.credits], texts }]
+  const kept = storeys.get(texts)
+  if (kept) return kept
+  const shapes = new Map(texts.overlays.map((item) => [item.id, item]))
+  const placed = new Map([...texts.under, ...texts.credits].map((item) => [item.id, item]))
+  const found: Storey[] = []
+  let below: Overlay[] = []
+  let words: Storey['words'] = []
+  let overlays: Overlay[] = []
+  const close = () => {
+    if (!overlays.length && !words.length) return
+    const level = levels(overlays)
+    const items = words.filter((word) => word !== 'captions')
+    const seen = [...below, ...overlays.filter((_, i) => level[i] < 2)]
+    const part: VideoDoc = { ...doc, overlays: seen, texts: items, captions: words.includes('captions') ? doc.captions : { ...doc.captions, on: false } }
+    behind.set(part, seen)
+    found.push({ doc: part, overlays, words, texts: { overlays, under: items, credits: [] } })
+    below = [...below, ...overlays]
+    overlays = []
+    words = []
+  }
+  for (const { kind, id } of drawOrder(doc)) {
+    if (kind === 'overlay') {
+      if (words.length) close()
+      overlays.push(shapes.get(id)!)
+    } else words.push(kind === 'captions' ? 'captions' : placed.get(id)!)
+  }
+  close()
+  storeys.set(texts, found)
+  return found
+}
+
+/** One clip and what lies on it, without words: the picture the shade behind them is measured on. */
 const paintPicture: PaintPicture = (ctx, doc, span, atMs, sources) => {
   const W = ctx.canvas.width
   const H = ctx.canvas.height
   drawClip(ctx, doc, span, atMs, sources, W, H)
-  const { overlays } = layered(ctx, doc, sources)
-  const level = levels(overlays)
+  const known = behind.get(doc)
+  const overlays = known ?? layered(ctx, doc, sources).overlays
+  const level = known ? [] : levels(overlays)
   // What lies over the shade does not ask for more of it.
-  for (const [i, overlay] of overlays.entries()) if (level[i] < 2 && isVisible(overlay, atMs)) drawOverlay(ctx, overlay, atMs, sources, W, H)
+  for (const [i, overlay] of overlays.entries()) if (level[i] !== 2 && isVisible(overlay, atMs)) drawOverlay(ctx, overlay, atMs, sources, W, H)
 }
 
 /**
@@ -606,15 +649,15 @@ const paintPicture: PaintPicture = (ctx, doc, span, atMs, sources) => {
  * have arrived, or only the one at `index`. A frame drawn without this measures what it needs itself.
  */
 export function prepareShades(ctx: CanvasRenderingContext2D, doc: VideoDoc, given: DrawSources, index?: number): void {
-  prepare(doc, resolveSources(ctx, given), index)
+  prepare(ctx, doc, resolveSources(ctx, given), index)
 }
 
-function prepare(doc: VideoDoc, sources: Sources, index?: number): void {
+function prepare(ctx: CanvasRenderingContext2D, doc: VideoDoc, sources: Sources, index?: number): void {
   const [span] = index === undefined ? [] : clipSpans(doc).filter((one) => one.index === index)
   const overlays = span ? doc.overlays.filter((item) => item.startMs < span.endMs && item.startMs + item.durationMs > span.startMs) : doc.overlays
   // What lies in a component first: its words are part of the picture behind the others.
-  for (const media of componentsIn({ clips: span ? [span.clip] : doc.clips, overlays })) prepare(contentsDoc(media, doc.ratio), innerSources(sources))
-  measureClips(doc, sources, paintPicture, index)
+  for (const media of componentsIn({ clips: span ? [span.clip] : doc.clips, overlays })) prepare(ctx, contentsDoc(media, doc.ratio), innerSources(sources))
+  for (const part of isLayered(doc) ? storeysOf(doc, layered(ctx, doc, sources)) : [{ doc }]) measureClips(part.doc, sources, paintPicture, index)
 }
 
 export function drawFrame(ctx: CanvasRenderingContext2D, doc: VideoDoc, atMs: number, given: DrawSources): void {
@@ -646,16 +689,18 @@ function drawLayers(ctx: CanvasRenderingContext2D, doc: VideoDoc, atMs: number, 
     drawClip(ctx, doc, active.current, atMs, sources, W, H)
   }
 
-  const texts = layered(ctx, doc, sources)
-  const level = levels(texts.overlays)
-  const layers = (at: number) => { for (const [i, overlay] of texts.overlays.entries()) if (level[i] === at && isVisible(overlay, atMs)) drawOverlay(ctx, overlay, atMs, sources, W, H) }
-  layers(0)
-  drawSuperGround(ctx, doc.captions, atMs, active && { index: doc.clips.indexOf(active.current.clip), sinceMs: atMs - active.current.startMs }, sources, W, H)
-  layers(1)
-  drawScrim(ctx, doc, texts, atMs, sources, W, H, paintPicture)
-  layers(2)
-  for (const item of texts.under) if (isVisible(item, atMs)) drawText(ctx, item, atMs, sources, W, H)
-  drawCaptions(ctx, doc.captions, atMs, sources, W, H)
-  // Over everything, so nothing ever hides who made a picture.
-  for (const item of texts.credits) if (isVisible(item, atMs)) drawText(ctx, item, atMs, sources, W, H)
+  for (const { doc: part, overlays, words, texts } of storeysOf(doc, layered(ctx, doc, sources))) {
+    const level = levels(overlays)
+    const layers = (at: number) => { for (const [i, overlay] of overlays.entries()) if (level[i] === at && isVisible(overlay, atMs)) drawOverlay(ctx, overlay, atMs, sources, W, H) }
+    layers(0)
+    drawSuperGround(ctx, part.captions, atMs, active && { index: doc.clips.indexOf(active.current.clip), sinceMs: atMs - active.current.startMs }, sources, W, H)
+    layers(1)
+    drawScrim(ctx, part, texts, atMs, sources, W, H, paintPicture)
+    layers(2)
+    // Credits come last of all, so nothing ever hides who made a picture.
+    for (const word of words) {
+      if (word === 'captions') drawCaptions(ctx, part.captions, atMs, sources, W, H)
+      else if (isVisible(word, atMs)) drawText(ctx, word, atMs, sources, W, H)
+    }
+  }
 }

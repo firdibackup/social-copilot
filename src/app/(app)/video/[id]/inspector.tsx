@@ -23,7 +23,8 @@ import { EffectFields } from './inspector-effects'
 import { Anims, changeMoving, FreeMotion, Place } from './inspector-motion'
 import { BeatTools, CropFields, FilmTools, PauseTool } from './inspector-smart'
 import { Decor, Dial, endGesture, gestureTag, Ink, Letters, LookDials, Section } from './inspector-parts'
-import { Order, ShapeFields } from './inspector-shape'
+import { ShapeFields } from './inspector-shape'
+import { LayerOrder } from './layer-order'
 import { CoverPanel } from './panel-cover'
 import { ReplacePicture } from './replace-picture'
 import { useModKey } from './shortcuts'
@@ -102,6 +103,8 @@ function Together() {
   const words = useTranslations('video.komponen')
   const mod = useModKey()
   return (
+    <>
+    <LayerOrder />
     <div className="space-y-2 px-4 py-3">
       <button type="button" disabled={locked} onClick={combine} className={cx(SECONDARY, 'h-9 w-full justify-between')}><span className="flex items-center gap-2"><Component size={16} aria-hidden="true" />{words('combine')}</span><kbd className="font-sans text-xs text-ink-muted">Alt G</kbd></button>
       <p className="pb-1 text-xs leading-relaxed text-ink-muted">{words('combineHint')}</p>
@@ -110,6 +113,7 @@ function Together() {
       <p className="text-xs leading-relaxed text-ink-muted">{t('groupHint')}</p>
       <SplitScreen />
     </div>
+    </>
   )
 }
 
@@ -316,6 +320,7 @@ function TextFields({ item }: { item: TextItem }) {
       <Place item={item}>
         {!item.icon && <Dial label={t('kanvas.panel.boxWidth')} min={0.1} max={1} step={0.01} value={item.width} show={percent(item.width)} tag="width" onChange={(width, tag) => edit((now) => changeMoving(pinnedDoc(now, [item.id]), item.id, (one) => ({ ...one, width })), `${item.id}:${tag}`)} />}
       </Place>
+      <LayerOrder id={item.id} />
       <Anims item={item} />
       <FreeMotion item={item} />
       <Timing item={item} />
@@ -351,8 +356,8 @@ function OverlayFields({ item }: { item: Overlay }) {
       <Place item={item}>
         <Dial label={t('inspector.width')} min={least} max={1} step={0.01} value={item.width} show={percent(item.width)} tag="width" onChange={(width, tag) => set({ width }, tag)} />
         <Dial label={t('inspector.height')} min={least} max={1} step={0.01} value={item.height} show={percent(item.height)} tag="height" onChange={(height, tag) => set({ height }, tag)} />
-        <Order id={item.id} />
       </Place>
+      <LayerOrder id={item.id} />
       {media.kind !== 'color' && seen && <CropFields item={item} change={(crop, tag) => set({ crop }, tag)} />}
       <Anims item={item} />
       <FreeMotion item={item} />
@@ -391,6 +396,7 @@ function CaptionFields() {
         <Dial label={t('perView')} min={1} max={8} value={captions.wordsPerView} tag="perView" onChange={(wordsPerView, tag) => put({ wordsPerView }, tag)} />
         {styled && <Select<Anim> label={t('pageEnter')} value={captions.enter ?? 'none'} options={ANIMS.map((key) => [key, all(`choices.anim.${key}`)] as const)} onChange={(enter) => { endGesture(); put({ enter: enter === 'none' ? undefined : enter }, gestureTag('enter')) }} />}
       </Section>
+      <LayerOrder id={CAPTIONS_ID} />
       <Decor style={captions.style} change={style} open={false} more={!!styled} />
     </>
   )

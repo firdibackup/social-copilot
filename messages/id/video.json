@@ -941,7 +941,9 @@
       "group": "Kelompokkan",
       "ungroup": "Lepas kelompok",
       "combine": "Gabung jadi komponen",
-      "apart": "Urai komponen"
+      "apart": "Urai komponen",
+      "layer": "Maju atau mundur satu lapis",
+      "layerEnd": "Ke lapisan paling depan atau belakang"
     },
     "panel": {
       "manyHint": "Geser di timeline untuk memindahkan semuanya. Potong, gandakan, dan hapus ada di atas timeline.",
@@ -1672,8 +1674,24 @@
     },
     "kind": "Jenis bentuk",
     "fill": "Isi warna",
-    "dash": "Gaya garis",
-    "front": "Paling depan",
-    "back": "Paling belakang"
+    "dash": "Gaya garis"
+  },
+  "lapis": {
+    "title": "Urutan lapisan",
+    "hint": "Baris atas tampil di depan. Geser barisnya untuk mengubah urutan.",
+    "front": "Bawa ke paling depan",
+    "forward": "Maju satu lapis",
+    "backward": "Mundur satu lapis",
+    "back": "Taruh paling belakang",
+    "up": "Maju lapis",
+    "down": "Mundur lapis",
+    "listHint": "Yang tampil bersamaan. Paling atas berarti paling depan.",
+    "main": "Klip utama",
+    "row": "{name}, lapisan {place} dari {count} dihitung dari depan. Panah atas atau bawah untuk memindahkan.",
+    "dragRow": "Geser ke atas atau ke bawah untuk mengubah urutan lapisan",
+    "credit": "Nama sumber selalu paling depan",
+    "pick": "Pilih dulu teks, gambar, bentuk, atau subtitle.",
+    "isFront": "Sudah paling depan.",
+    "isBack": "Sudah paling belakang, tepat di atas klip utama."
   }
 }

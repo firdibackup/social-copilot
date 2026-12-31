@@ -3,7 +3,7 @@
 import { useTranslations } from 'next-intl'
 import { VIDEO_SIZES, type Clip } from '@/lib/video/doc'
 import { newId } from '@/lib/video/defaults'
-import { CAPTIONS_ID } from '@/lib/video/engine/boxes'
+import { CAPTIONS_ID, hasLayer, shift, type Shift } from '@/lib/video/engine/layers'
 import { keepFocus } from './next-focus'
 import { combine, componentOf, takeApart } from '@/lib/video/engine/components'
 import { componentsIn } from '@/lib/video/nested'
@@ -96,6 +96,15 @@ export function useCommands() {
       const now = latest()
       const next = nudge(now, selection, direction)
       if (next !== now) edit(() => next)
+    },
+    /** Puts what is selected over or under the other layers. */
+    order: (where: Shift) => {
+      if (locked) return
+      const now = latest()
+      if (!hasLayer(now, selection)) return say(all('lapis.pick'))
+      const next = shift(now, selection, where)
+      if (next === now) return say(all(where === 'front' || where === 'forward' ? 'lapis.isFront' : 'lapis.isBack'))
+      edit(() => next)
     },
     group: () => {
       if (locked) return
