@@ -366,7 +366,7 @@
       "party": "Pesta"
     },
     "rateNormal": "Biasa",
-    "remakeSome": "Buat ulang {count} suara",
+    "remakeSome": "Buat {count} suara",
     "own": "Pakai suaramu sendiri",
     "upload": "Unggah",
     "uploaded": "Suara ditaruh di penunjuk waktu",

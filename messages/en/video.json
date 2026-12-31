@@ -366,7 +366,7 @@
       "party": "Party"
     },
     "rateNormal": "Normal",
-    "remakeSome": "{count, plural, one {Make # voice again} other {Make # voices again}}",
+    "remakeSome": "Make {count} voices",
     "own": "Use your own voice",
     "upload": "Upload",
     "uploaded": "Voice placed at the playhead",

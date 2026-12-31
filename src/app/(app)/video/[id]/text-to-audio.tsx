@@ -65,11 +65,11 @@ export function TextToAudio() {
       <Select label={t('speakAs')} value={as.voice} options={VOICES.toReversed().map(({ name, label }) => [name, `${label} · ${t(`sound.${name}`)}`] as const)} onChange={(voice) => setAs({ ...as, voice })} />
       <Slider label={t('rate')} min={-50} max={50} step={5} value={as.ratePct} show={as.ratePct ? `${as.ratePct > 0 ? '+' : '−'}${Math.abs(as.ratePct)}%` : t('rateNormal')} onChange={(ratePct) => setAs({ ...as, ratePct })} />
       <Switch label={t('speakSubtitles')} on={subtitles} onChange={setSubtitles} />
-      <div className="grid grid-cols-2 gap-2">
-        <button type="button" disabled={empty || making !== null} onClick={hear} className={cx(SECONDARY, 'px-2')}>
+      <div className="grid grid-cols-[auto_1fr] gap-2">
+        <button type="button" disabled={empty || making !== null} onClick={hear} className={cx(SECONDARY, 'px-3 whitespace-nowrap')}>
           {making === 'hear' ? <LoaderCircle size={16} className="animate-spin motion-reduce:animate-none" aria-hidden="true" /> : on ? <Pause size={16} aria-hidden="true" /> : <Play size={16} aria-hidden="true" />}{t(on ? 'speakStop' : 'speakHear')}
         </button>
-        <button type="button" disabled={empty || making !== null} onClick={put} className={cx(PRIMARY, 'px-2')}>
+        <button type="button" disabled={empty || making !== null} onClick={put} className={cx(PRIMARY, 'px-2 whitespace-nowrap')}>
           {making === 'put' ? <LoaderCircle size={16} className="animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <Plus size={16} aria-hidden="true" />}{t('speakPut')}
         </button>
       </div>
