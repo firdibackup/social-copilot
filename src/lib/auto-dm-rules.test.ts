@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   EMPTY_RULE,
   keywordRule,
+  normalizeRule,
   matchesText,
   needsFollowCheck,
   nextDm,
@@ -274,5 +275,35 @@ describe('pickVariation', () => {
   it('picks one variation by the random number', () => {
     expect(pickVariation(['a', 'b', 'c'], () => 0)).toBe('a')
     expect(pickVariation(['a', 'b', 'c'], () => 0.99)).toBe('c')
+  })
+})
+
+describe('a TikTok rule', () => {
+  it('is a trigger and one message, whatever was filled in for Instagram', () => {
+    const rule = input({
+      platform: 'tiktok',
+      scope: 'one',
+      mediaId: '1790',
+      publicReply: true,
+      publicReplies: ['Cek DM ya'],
+      followGate: true,
+      linkButton: true,
+      mainText: ' Harganya Rp25.000 ya kak ',
+    })
+    expect(normalizeRule(rule)).toMatchObject({
+      platform: 'tiktok',
+      scope: 'all',
+      mediaId: null,
+      publicReply: false,
+      opener: false,
+      followGate: false,
+      linkButton: false,
+      mainText: 'Harganya Rp25.000 ya kak',
+    })
+    expect(parseRuleInput(rule)).toHaveProperty('rule.platform', 'tiktok')
+  })
+
+  it('refuses a platform it does not know', () => {
+    expect(parseRuleInput({ ...input(), platform: 'whatsapp' })).toHaveProperty('error')
   })
 })

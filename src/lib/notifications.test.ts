@@ -27,6 +27,8 @@ const AT = new Date('2026-10-19T05:00:00Z')
 
 const conversation: Conversation = {
   igsid: '9012',
+  platform: 'instagram',
+  threadId: null,
   username: 'budi',
   name: null,
   lastText: 'halo',

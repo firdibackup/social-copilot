@@ -91,7 +91,7 @@ describe('a comment', () => {
   it('gets the opener as a private reply, and the run remembers the conversation', async () => {
     await runAutoDm(USER, ACCOUNT, [comment()])
 
-    expect(listRules).toHaveBeenCalledWith(USER, ACCOUNT, true)
+    expect(listRules).toHaveBeenCalledWith(USER, ACCOUNT, 'instagram')
     expect(claimRun).toHaveBeenCalledWith(USER, RULE_ID, {
       source: 'comment',
       triggerId: '555',

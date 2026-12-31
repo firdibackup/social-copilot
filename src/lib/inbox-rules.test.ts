@@ -99,9 +99,11 @@ describe('isOwnComment', () => {
 
 describe('names', () => {
   it('prefers the name, then @username', () => {
-    expect(conversationName({ name: 'Budi', username: 'budi' })).toBe('Budi')
-    expect(conversationName({ name: null, username: 'budi' })).toBe('@budi')
-    expect(conversationName({ name: null, username: null })).toBe('Pengguna Instagram')
+    expect(conversationName({ platform: 'instagram', name: 'Budi', username: 'budi' })).toBe('Budi')
+    expect(conversationName({ platform: 'instagram', name: null, username: 'budi' })).toBe('@budi')
+    expect(conversationName({ platform: 'instagram', name: null, username: null })).toBe('Pengguna Instagram')
+    expect(conversationName({ platform: 'tiktok', name: null, username: null })).toBe('Pengguna TikTok')
+    expect(conversationName({ platform: 'tiktok', name: null, username: null }, 'en')).toBe('TikTok user')
     expect(commenterName({ username: 'sari' })).toBe('@sari')
     expect(commenterName({ username: null })).toBe('Pengguna Instagram')
   })
@@ -145,6 +147,7 @@ describe('summarizePosts', () => {
 describe('summarizeNotifications', () => {
   const dm = (igsid: string, hoursAgo: number, fields: Partial<ConversationNotice> = {}): ConversationNotice => ({
     igsid,
+    platform: 'instagram',
     name: null,
     username: igsid,
     profilePicUrl: null,
@@ -218,7 +221,7 @@ describe('summarizeNotifications', () => {
   it('localizes fallbacks when assembling a feed without changing user content', () => {
     const feed = summarizeNotifications([dm('a', 1, { name: null, username: null, lastText: null })], [], undefined, 'en')
     expect(feed.items[0]).toMatchObject({ name: 'Instagram user', text: '(attachment)' })
-    expect(conversationName({ name: 'Pengguna Instagram', username: null }, 'en')).toBe('Pengguna Instagram')
+    expect(conversationName({ platform: 'instagram', name: 'Pengguna Instagram', username: null }, 'en')).toBe('Pengguna Instagram')
     expect(commenterName({ username: null }, 'en')).toBe('Instagram user')
   })
 

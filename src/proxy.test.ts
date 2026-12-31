@@ -72,7 +72,7 @@ describe('proxy', () => {
   })
 
   it('lets visitors without a session reach sign in, the legal pages and the webhook', async () => {
-    for (const path of ['/masuk', '/daftar', '/privasi', '/syarat', '/refund', '/hapus-data', '/auth/callback?code=google-code', '/api/webhooks/instagram', '/robots.txt', '/sitemap.xml', '/tiktokX74rWRk8WYh95T4ouzgRYMR3QYtpogji.txt']) {
+    for (const path of ['/masuk', '/daftar', '/privasi', '/syarat', '/refund', '/hapus-data', '/auth/callback?code=google-code', '/api/webhooks/instagram', '/api/webhooks/tiktok', '/robots.txt', '/sitemap.xml', '/tiktokX74rWRk8WYh95T4ouzgRYMR3QYtpogji.txt']) {
       const response = await visit(path)
       expect(response.headers.get('location'), path).toBeNull()
       expect(response.headers.get('x-middleware-next'), path).toBe('1')
@@ -127,7 +127,7 @@ describe('proxy', () => {
       return routes(join(dir, entry.name), path + segment)
     })
     const app = routes(join(__dirname, 'app'), '').filter((path) => path !== '/' && !path.startsWith('/panduan') && !path.startsWith('/blog')
-      && !['/masuk', '/daftar', '/fitur', '/harga', '/faq', '/kontak', '/privasi', '/syarat', '/refund', '/hapus-data', '/auth/callback', '/api/webhooks/instagram', '/api/webhooks/mayar', '/api/blog/cta'].includes(path))
+      && !['/masuk', '/daftar', '/fitur', '/harga', '/faq', '/kontak', '/privasi', '/syarat', '/refund', '/hapus-data', '/auth/callback', '/api/webhooks/instagram', '/api/webhooks/mayar', '/api/webhooks/tiktok', '/api/blog/cta'].includes(path))
     expect(app).toEqual(expect.arrayContaining(['/kalender', '/buat', '/mimo', '/langganan', '/mulai', '/admin/pengguna', '/api/sigap/chat']))
     for (const path of app) {
       expect(isAppPath(path), path).toBe(true)

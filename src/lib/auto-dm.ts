@@ -7,6 +7,7 @@ import {
   type PersonRun,
   type RunStep,
 } from './auto-dm-rules'
+import type { DmPlatform } from './inbox-rules'
 import { db, unwrap } from './supabase'
 
 // ponytail: the "Otomatis" filter reads the conversations of the newest 100 runs; page when automations grow.
@@ -16,6 +17,7 @@ const ANSWER_LEASE_SECONDS = 90
 
 interface RuleRow {
   id: string
+  platform: DmPlatform
   name: string
   is_active: boolean
   media_id: string | null
@@ -40,12 +42,13 @@ interface RuleRow {
 }
 
 const RULE_COLUMNS =
-  'id, name, is_active, media_id, match_any, keywords, whole_word, dm_trigger, public_reply, public_replies, opener, ' +
+  'id, platform, name, is_active, media_id, match_any, keywords, whole_word, dm_trigger, public_reply, public_replies, opener, ' +
   'opener_text, opener_button, follow_gate, follow_text, follow_button, not_follow_text, main_text, link_button, link_text, ' +
   'link_url, created_at'
 
 const toRule = (row: RuleRow): AutoDmRule => ({
   id: row.id,
+  platform: row.platform,
   isActive: row.is_active,
   createdAt: new Date(row.created_at),
   name: row.name,
@@ -71,6 +74,7 @@ const toRule = (row: RuleRow): AutoDmRule => ({
 })
 
 const toRow = (rule: AutoDmRuleInput) => ({
+  platform: rule.platform,
   name: rule.name,
   media_id: rule.scope === 'one' ? rule.mediaId : null,
   match_any: rule.matchAny,
@@ -92,15 +96,15 @@ const toRow = (rule: AutoDmRuleInput) => ({
   link_url: rule.linkUrl,
 })
 
-/** The account's rules, oldest first. `activeOnly` for the webhook. */
-export async function listRules(userId: string, accountId: string, activeOnly = false): Promise<AutoDmRule[]> {
+/** The account's rules, oldest first; `activeOn` keeps the ones that answer on that platform now. */
+export async function listRules(userId: string, accountId: string, activeOn?: DmPlatform): Promise<AutoDmRule[]> {
   let query = db()
     .from('auto_dm_rules')
     .select(RULE_COLUMNS)
     .eq('user_id', userId)
     .eq('account_id', accountId)
     .order('created_at', { ascending: true })
-  if (activeOnly) query = query.eq('is_active', true)
+  if (activeOn) query = query.eq('is_active', true).eq('platform', activeOn)
   return (unwrap(await query) as unknown as RuleRow[]).map(toRule)
 }
 
@@ -237,14 +241,14 @@ export async function claimRun(userId: string, ruleId: string, claim: RunClaim):
  * didn't go out has no conversation yet, only the person (`person_id`, the same id).
  */
 export async function listPersonRuns(userId: string, igsid: string): Promise<Map<string, PersonRun>> {
-  // The id goes into a filter expression.
-  if (!/^\d+$/.test(igsid)) return new Map()
+  // The id goes into a filter expression, quoted. Instagram's are digits, TikTok's base64-like.
+  if (!/^[\w.+/=-]{1,200}$/.test(igsid)) return new Map()
   const rows = unwrap(
     await db()
       .from('auto_dm_runs')
       .select('rule_id, step, buttons, created_at, updated_at')
       .eq('user_id', userId)
-      .or(`igsid.eq.${igsid},person_id.eq.${igsid}`)
+      .or(`igsid.eq."${igsid}",person_id.eq."${igsid}"`)
       .order('created_at', { ascending: true }),
   ) as { rule_id: string; step: RunStep; buttons: string[]; created_at: string; updated_at: string }[]
   // Oldest first, so the newest run of a rule is the one that stays.

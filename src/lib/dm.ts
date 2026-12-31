@@ -2,12 +2,17 @@ import 'server-only'
 import { createHash } from 'node:crypto'
 import { markDmSent } from './comments'
 import type { MessageEvent } from './dm-webhook'
-import { isProfileStale } from './inbox-rules'
+import { isProfileStale, type DmPlatform } from './inbox-rules'
 import type { CustomerProfile, PrivateReply } from './instagram'
 import { db, unwrap } from './supabase'
+import type { TikTokMessage } from './tiktok-dm'
 
-/** Meta accepts replies from the app until 24 hours after the customer's last message. */
-const REPLY_WINDOW_MS = 24 * 60 * 60 * 1000
+const HOUR_MS = 60 * 60 * 1000
+/**
+ * How long after the customer's last message the platform still takes a reply from the app. TikTok also stops after
+ * 10 replies; it says so itself when one is refused.
+ */
+const REPLY_WINDOW_MS: Record<DmPlatform, number> = { instagram: 24 * HOUR_MS, tiktok: 48 * HOUR_MS }
 // ponytail: newest 100 conversations and the last 200 messages of one; paginate when an inbox outgrows them.
 const CONVERSATION_LIMIT = 100
 const MESSAGE_LIMIT = 200
@@ -15,7 +20,11 @@ const MESSAGE_LIMIT = 200
 const VERSION_CONVERSATIONS = 20
 
 export interface Conversation {
+  /** The customer's id on the conversation's platform. */
   igsid: string
+  platform: DmPlatform
+  /** Where a TikTok reply goes. Null on Instagram, which takes the customer's id. */
+  threadId: string | null
   username: string | null
   name: string | null
   lastText: string | null
@@ -40,6 +49,8 @@ export interface DmMessage {
 
 interface ConversationRow {
   igsid: string
+  platform: DmPlatform
+  thread_id: string | null
   username: string | null
   name: string | null
   last_text: string | null
@@ -59,13 +70,15 @@ interface MessageRow {
 }
 
 const CONVERSATION_COLUMNS =
-  'igsid, username, name, last_text, last_from_customer, last_message_at, last_incoming_at, seen_at, profile_pic_url, profile_fetched_at'
+  'igsid, platform, thread_id, username, name, last_text, last_from_customer, last_message_at, last_incoming_at, seen_at, profile_pic_url, profile_fetched_at'
 
 const toDate = (value: string | null) => (value ? new Date(value) : null)
 
 function toConversation(row: ConversationRow): Conversation {
   return {
     igsid: row.igsid,
+    platform: row.platform,
+    threadId: row.thread_id,
     username: row.username,
     name: row.name,
     lastText: row.last_text,
@@ -79,8 +92,8 @@ function toConversation(row: ConversationRow): Conversation {
 }
 
 export function isReplyWindowOpen(conversation: Conversation, now: Date): boolean {
-  const { lastIncomingAt } = conversation
-  return lastIncomingAt !== null && now.getTime() - lastIncomingAt.getTime() < REPLY_WINDOW_MS
+  const { lastIncomingAt, platform } = conversation
+  return lastIncomingAt !== null && now.getTime() - lastIncomingAt.getTime() < REPLY_WINDOW_MS[platform]
 }
 
 /** Stores a message and updates its conversation. Returns false when the message was already stored. */
@@ -93,6 +106,23 @@ export async function recordMessage(userId: string, event: MessageEvent): Promis
       p_from_customer: event.fromCustomer,
       p_text: event.text,
       p_sent_at: event.sentAt.toISOString(),
+    }),
+  )
+  return stored === true
+}
+
+/** The same for TikTok, with the names its webhook sends along. */
+export async function recordTikTokMessage(userId: string, message: TikTokMessage): Promise<boolean> {
+  const stored: unknown = unwrap(
+    await db().rpc('record_tiktok_message', {
+      p_user_id: userId,
+      p_mid: message.mid,
+      p_person_id: message.personId,
+      p_thread_id: message.threadId,
+      p_username: message.username,
+      p_from_customer: message.fromCustomer,
+      p_text: message.text,
+      p_sent_at: message.sentAt.toISOString(),
     }),
   )
   return stored === true
@@ -216,7 +246,7 @@ export async function listConversations(
   userId: string,
   accountId: string,
   waitingOnly: boolean,
-  igsids?: readonly string[],
+  { igsids, platform }: { igsids?: readonly string[]; platform?: DmPlatform } = {},
 ): Promise<Conversation[]> {
   if (igsids?.length === 0) return []
   let query = db()
@@ -228,6 +258,7 @@ export async function listConversations(
     .limit(CONVERSATION_LIMIT)
   if (waitingOnly) query = query.eq('last_from_customer', true)
   if (igsids) query = query.in('igsid', [...igsids])
+  if (platform) query = query.eq('platform', platform)
   return (unwrap(await query) as ConversationRow[]).map(toConversation)
 }
 

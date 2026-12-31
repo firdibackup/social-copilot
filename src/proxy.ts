@@ -7,8 +7,8 @@ import { blogRoute } from './lib/blog-redirects'
 import { sessionClaims } from './lib/session-claims'
 import { PRIVATE_PATHS } from './lib/site'
 
-/** Meta's DM webhook and Mayar's payment webhook: they send no cookies, so they skip the session round trip. */
-const WEBHOOKS = new Set(['/api/webhooks/instagram', '/api/webhooks/mayar'])
+/** Meta's and TikTok's DM webhooks and Mayar's payment webhook: they send no cookies, so they skip the session round trip. */
+const WEBHOOKS = new Set(['/api/webhooks/instagram', '/api/webhooks/mayar', '/api/webhooks/tiktok'])
 /** The blog's sign-up button counter: anonymous visitors send it, so it skips the session round trip too. */
 const BEACONS = new Set(['/api/blog/cta'])
 /** Crawler files: public, and never worth a session round trip. */
