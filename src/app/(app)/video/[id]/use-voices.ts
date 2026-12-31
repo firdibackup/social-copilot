@@ -6,7 +6,6 @@ import { evenWords, insertAudio, insertVoice, replaceVoice, type SpokenPart } fr
 import type { VideoDoc } from '@/lib/video/doc'
 import { clipSpans } from '@/lib/video/engine'
 import { isVoice, VOICES, type VideoErrorCode, type VideoMedia, type VoiceName } from '@/lib/video/options'
-import type { Playhead } from './use-player'
 import type { Edit } from './use-project'
 
 export interface Reader { voice: VoiceName; ratePct: number }
@@ -36,8 +35,6 @@ export interface Voices {
   failed: { ids: readonly string[]; error: VideoErrorCode } | null
   /** Has them spoken one after another; all of them are one undo step. */
   remake: (ids: readonly string[]) => Promise<void>
-  /** A new sentence at the playhead. False when it could not be spoken (`failed` says why). */
-  add: (text: string) => Promise<boolean>
   /** Any text spoken, to be heard first. The last ones are kept, so hearing and placing it makes the voice once. */
   tryOut: (text: string, reader: Reader) => Promise<Tried | null>
   /** Puts it on the timeline as an item of its own, with its words in the subtitles when they are wanted. */
@@ -57,8 +54,8 @@ async function speak(text: string, { voice, ratePct }: Reader): Promise<{ spoken
   return { spoken, file: await followMedia(spoken.assetId) }
 }
 
-export function useVoices({ doc, latest, edit, files, addFiles, playhead }: {
-  doc: VideoDoc; latest: () => VideoDoc; edit: Edit; files: Readonly<Record<string, VideoMedia>>; addFiles: (files: VideoMedia[]) => void; playhead: Playhead
+export function useVoices({ doc, latest, edit, files, addFiles }: {
+  doc: VideoDoc; latest: () => VideoDoc; edit: Edit; files: Readonly<Record<string, VideoMedia>>; addFiles: (files: VideoMedia[]) => void
 }): Voices {
   const [chosen, setReader] = useState<Reader | null>(null)
   const [drafts, setDrafts] = useState<Readonly<Record<string, string>>>({})
@@ -121,22 +118,6 @@ export function useVoices({ doc, latest, edit, files, addFiles, playhead }: {
     write: (id, text) => {
       if (doc.clips.some((clip) => clip.id === id)) edit((before) => ({ ...before, clips: before.clips.map((clip) => clip.id === id ? { ...clip, line: text || undefined } : clip) }), `line:${id}`)
       else setDrafts((before) => ({ ...before, [id]: text }))
-    },
-    add: async (text) => {
-      const atMs = Math.round(playhead.get())
-      setFailed(null)
-      try {
-        const { spoken, file } = await speak(text.trim(), reader)
-        addFiles([file])
-        edit((before) => {
-          const under = clipSpans(before).find((span) => atMs >= span.startMs && atMs < span.endMs)
-          return insertVoice(before, spoken, { name: reader.voice, text: text.trim(), ratePct: reader.ratePct, clipId: under?.clip.id ?? null }, atMs).doc
-        })
-        return true
-      } catch (cause) {
-        setFailed({ ids: [], error: errorCode(cause) })
-        return false
-      }
     },
     tryOut: async (words, as) => {
       const text = words.trim()

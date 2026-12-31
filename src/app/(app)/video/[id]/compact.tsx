@@ -9,6 +9,7 @@ import { clipSpans } from '@/lib/video/engine'
 import { componentOf } from '@/lib/video/engine/components'
 import { hasLayer } from '@/lib/video/engine/layers'
 import { DOC_LIMITS } from '@/lib/video/validate'
+import { ClipPicture } from './clip-picture'
 import { ComponentBar } from './component-bar'
 import { clock, cx, FIELD, FOCUS, SECONDARY, type IconType } from './controls'
 import { useEditor, type PanelId } from './editor-context'
@@ -16,7 +17,6 @@ import { ThemeButton } from './header'
 import { Inspector } from './inspector'
 import { PanelBodies } from './left-panel'
 import { useMediaName } from './media-name'
-import { ClipPicture } from './panel-script'
 import { Preview } from './preview'
 import { useClipAtPlayhead } from './tiles'
 import { useCommands } from './timeline-commands'
@@ -24,7 +24,7 @@ import { PANEL_ICONS } from './tool-rail'
 import { usePlayhead } from './use-player'
 
 /** The filters' own panel stays on the laptop; the rest does the whole job on a phone. */
-const TABS: readonly PanelId[] = ['script', 'media', 'text', 'shapes', 'components', 'captions', 'effects', 'transitions', 'filters', 'voice', 'music', 'sfx', 'cover']
+const TABS: readonly PanelId[] = ['media', 'voice', 'text', 'shapes', 'components', 'captions', 'effects', 'transitions', 'filters', 'music', 'sfx', 'cover']
 
 const watchKeyboard = (changed: () => void) => {
   window.visualViewport?.addEventListener('resize', changed)

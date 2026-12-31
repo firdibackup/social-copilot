@@ -13,7 +13,7 @@ import type { Edit, SaveState } from './use-project'
 import type { RenderState } from './use-render'
 import type { Voices } from './use-voices'
 
-export const PANELS = ['media', 'music', 'sfx', 'text', 'shapes', 'components', 'effects', 'transitions', 'captions', 'filters', 'script', 'voice', 'cover'] as const
+export const PANELS = ['media', 'voice', 'music', 'sfx', 'text', 'shapes', 'components', 'effects', 'transitions', 'captions', 'filters', 'cover'] as const
 export type PanelId = (typeof PANELS)[number]
 export type Tone = 'info' | 'bad'
 

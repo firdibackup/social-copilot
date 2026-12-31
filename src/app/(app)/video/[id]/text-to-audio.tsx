@@ -1,6 +1,6 @@
 'use client'
 
-import { LoaderCircle, Pause, Play, Plus, Type } from 'lucide-react'
+import { LoaderCircle, Pause, Play, Plus, Sparkles, Type } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useEffect, useId, useRef, useState } from 'react'
 import { VOICE_TEXT_MAX, VOICES } from '@/lib/video/options'
@@ -57,19 +57,19 @@ export function TextToAudio() {
     setSubtitles(false)
   }
   return (
-    <section className="space-y-3 border-b border-hairline pb-5">
+    <section className="space-y-3 rounded-xl border border-accent/30 bg-accent-soft/45 p-3">
       <audio ref={sound} hidden onPause={() => setHeard(null)} onEnded={() => setHeard(null)} />
-      <label htmlFor={id} className="block text-[13px] font-semibold text-ink">{t('speak')}</label>
+      <label htmlFor={id} className="flex items-center gap-1.5 text-sm font-semibold text-ink"><Sparkles size={16} className="text-accent-deep" aria-hidden="true" />{t('speak')}</label>
       <textarea id={id} rows={3} maxLength={VOICE_TEXT_MAX} disabled={making !== null} value={text} placeholder={t('speakHint')} onChange={(event) => { setText(event.target.value); if (!event.target.value) setFrom(null) }} className={cx(FIELD, 'py-2')} />
       {chosen && chosen.id !== from && <button type="button" disabled={making !== null} onClick={take} className={cx(SECONDARY, 'h-9 w-full')}><Type size={15} aria-hidden="true" />{t('speakChosen')}</button>}
       <Select label={t('speakAs')} value={as.voice} options={VOICES.toReversed().map(({ name, label }) => [name, `${label} · ${t(`sound.${name}`)}`] as const)} onChange={(voice) => setAs({ ...as, voice })} />
       <Slider label={t('rate')} min={-50} max={50} step={5} value={as.ratePct} show={as.ratePct ? `${as.ratePct > 0 ? '+' : '−'}${Math.abs(as.ratePct)}%` : t('rateNormal')} onChange={(ratePct) => setAs({ ...as, ratePct })} />
       <Switch label={t('speakSubtitles')} on={subtitles} onChange={setSubtitles} />
-      <div className="grid grid-cols-2 gap-2">
-        <button type="button" disabled={empty || making !== null} onClick={hear} className={cx(SECONDARY, 'px-2')}>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" disabled={empty || making !== null} onClick={hear} className={cx(SECONDARY, 'grow whitespace-nowrap')}>
           {making === 'hear' ? <LoaderCircle size={16} className="animate-spin motion-reduce:animate-none" aria-hidden="true" /> : on ? <Pause size={16} aria-hidden="true" /> : <Play size={16} aria-hidden="true" />}{t(on ? 'speakStop' : 'speakHear')}
         </button>
-        <button type="button" disabled={empty || making !== null} onClick={put} className={cx(PRIMARY, 'px-2')}>
+        <button type="button" disabled={empty || making !== null} onClick={put} className={cx(PRIMARY, 'grow whitespace-nowrap')}>
           {making === 'put' ? <LoaderCircle size={16} className="animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <Plus size={16} aria-hidden="true" />}{t('speakPut')}
         </button>
       </div>

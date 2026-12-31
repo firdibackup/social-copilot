@@ -159,16 +159,14 @@
     "rightWidth": "Width of the settings"
   },
   "panels": {
-    "script": "Script",
     "media": "Media",
     "text": "Text",
     "captions": "Subtitles",
     "transitions": "Transitions",
     "filters": "Filters",
-    "voice": "Voice",
+    "voice": "AI voice",
     "music": "Music",
     "cover": "Cover",
-    "agent": "AI agent",
     "audio": "Audio",
     "effects": "Effects",
     "sfx": "Sound effects",
@@ -332,10 +330,9 @@
     }
   },
   "audioPanel": {
-    "new": "Add a sentence",
     "voice": "Narrator voice",
     "rate": "Speaking speed",
-    "make": "Make the voice at the playhead",
+    "make": "Make voice",
     "again": "Make the voice again",
     "making": "Making the voice…",
     "makingOf": "Making voice {at} of {total}…",
@@ -369,9 +366,7 @@
       "party": "Party"
     },
     "rateNormal": "Normal",
-    "remakeAll": "Make all voices again",
-    "remakeSome": "{count, plural, one {Make # voice again} other {Make # voices again}}",
-    "waiting": "{count, plural, one {# sentence waits} other {# sentences wait}} for a new voice.",
+    "remakeSome": "Make {count} voices",
     "own": "Use your own voice",
     "upload": "Upload",
     "uploaded": "Voice placed at the playhead",
@@ -406,7 +401,15 @@
     "speakStop": "Stop",
     "speakPut": "Add to video",
     "speakPlaced": "Voice placed with its text",
-    "speakWithText": "The voice starts with the selected text."
+    "speakWithText": "The voice starts with the selected text.",
+    "views": "Voice panel",
+    "lines": "Sentences in the video ({count})",
+    "addNew": "Add a voice",
+    "show": "Show sentence {number} in the video",
+    "fromNews": "This script was written automatically from the story. Check its numbers and names before you publish.",
+    "source": "Source: {name}",
+    "span": "{from} to {to}",
+    "silent": "No voice yet"
   },
   "inspector": {
     "none": "Select something on the timeline to change it.",
@@ -890,7 +893,7 @@
     "firstClip": "Add the first photo or video",
     "addClipEnd": "Add a clip at the end",
     "addText": "Add text",
-    "writeScript": "Write a script to be read",
+    "writeVoice": "Turn text into a voice",
     "addMusic": "Add music",
     "addCaption": "Add subtitles",
     "captionsOff": "Subtitles are off",
@@ -1071,7 +1074,7 @@
     "filterApplied": "The filter and colour are on every clip.",
     "adjustColour": "Adjust brightness and colour",
     "captionSettings": "Set lettering and position",
-    "noCaptions": "No subtitles yet. Make a voice from the script and they appear by themselves.",
+    "noCaptions": "No subtitles yet. Make a voice from text and they appear by themselves.",
     "fromSpeech": "From recorded speech",
     "fromClip": "Write what is said in clip {number} as subtitles.",
     "fromRecording": "Write what is said in the recording as subtitles.",
@@ -1104,7 +1107,7 @@
       "mono": "Mono",
       "style": "Style"
     },
-    "noSpeech": "No recording with speech yet. Subtitles also come from the script by themselves.",
+    "noSpeech": "No recording with speech yet. Subtitles also fill in by themselves when you make an AI voice.",
     "transitionGroup": "Transition groups",
     "transitionGroups": {
       "basic": "Basic",
@@ -1412,21 +1415,6 @@
         "stale": "New changes",
         "ready": "Ready to download"
       }
-    },
-    "script": {
-      "empty": "No scenes yet",
-      "emptyHint": "Add a photo or a video first. Every clip becomes a scene that can have a sentence.",
-      "addMedia": "Add media",
-      "fromNews": "This script was written automatically from the story. Check its numbers and names before you publish.",
-      "source": "Source: {name}",
-      "show": "Show scene {number}",
-      "scene": "Scene {number}",
-      "span": "{from} to {to}",
-      "silent": "No voice yet",
-      "placeholder": "Write a sentence to be read aloud",
-      "changePictureOf": "Change the picture of scene {number}",
-      "onScreen": "On-screen text:",
-      "make": "Make voice"
     },
     "finish": {
       "making": "Your video is being made",
