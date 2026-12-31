@@ -579,7 +579,7 @@ function paintIcon(ctx: CanvasRenderingContext2D, id: IconId, x: number, size: n
  */
 function levels(overlays: Overlay[]): number[] {
   const graphic = overlays.findIndex(({ media }) => media.kind === 'group' && !media.clips.length)
-  const found = overlays.map((_, i) => (graphic >= 0 && i >= graphic ? 1 : 0))
+  const found: number[] = overlays.map((_, i) => (graphic >= 0 && i >= graphic ? 1 : 0))
   for (let i = overlays.length - 1; i >= 0; i--) {
     const { shape, startMs, durationMs } = overlays[i]
     if (!shape) continue
