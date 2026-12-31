@@ -21,9 +21,13 @@ import {
   publishThreadsContainer,
 } from '@/lib/threads'
 import { getThreadsAccount, markThreadsNeedsReconnect, ThreadsReconnectError } from '@/lib/threads-connection'
+import { getPostVideoPath } from '@/lib/video/reel-post'
+import { signVideoPaths } from '@/lib/video/storage'
 import { processThreadsPost } from './threads-publish'
 
 vi.mock('@/lib/assets', () => ({ signMediaUrls: vi.fn() }))
+vi.mock('@/lib/video/reel-post', () => ({ getPostVideoPath: vi.fn() }))
+vi.mock('@/lib/video/storage', () => ({ signVideoPaths: vi.fn(async (paths: string[]) => new Map(paths.map((path) => [path, `https://video.test/${path}`]))) }))
 vi.mock('@/lib/billing', () => ({ getCurrentPeriod: vi.fn() }))
 vi.mock('@/lib/post-threads', () => ({
   loadPublishItems: vi.fn(),
@@ -76,6 +80,7 @@ describe('processThreadsPost', () => {
   beforeEach(() => {
     vi.resetAllMocks()
     vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.mocked(getPostVideoPath).mockResolvedValue(null)
     vi.mocked(getCurrentPeriod).mockResolvedValue({ start: NOW, end: minutesFromNow(60), activeUntil: minutesFromNow(60) })
     vi.mocked(getThreadsAccount).mockResolvedValue({ accessToken: 'token', threadsUserId: 't1', username: 'toko' })
     vi.mocked(getThreadsQuota).mockResolvedValue({ posts: 250, replies: 1000 })
@@ -98,6 +103,21 @@ describe('processThreadsPost', () => {
     expect(publishThreadsContainer).toHaveBeenCalledWith('token', 't1', 'c1')
     expect(setItemMedia).toHaveBeenCalledWith('p1', 0, 'm1')
     expect(setThreadsResult).toHaveBeenCalledWith('p1', 'm1', 'https://www.threads.com/@toko/post/abc')
+    expect(lastSettle()).toEqual(['p1', 'published', null, null])
+  })
+
+  it('sends the video of a Reels post instead of its cover', async () => {
+    vi.mocked(getPostVideoPath).mockResolvedValue('u/r.mp4')
+    vi.mocked(signVideoPaths).mockResolvedValue(new Map([['u/r.mp4', 'https://video.test/u/r.mp4']]))
+    vi.mocked(loadPublishItems).mockResolvedValue([item({ storagePaths: ['sampul.jpg'] })])
+
+    await run()
+
+    expect(createThreadsContainer).toHaveBeenCalledExactlyOnceWith('token', 't1', {
+      text: 'Ngopi pagi',
+      media_type: 'VIDEO',
+      video_url: 'https://video.test/u/r.mp4',
+    })
     expect(lastSettle()).toEqual(['p1', 'published', null, null])
   })
 
@@ -230,7 +250,7 @@ describe('processThreadsPost', () => {
 
     expect(getThreadsContainer).toHaveBeenCalledTimes(6)
     expect(publishThreadsContainer).not.toHaveBeenCalled()
-    expect(lastSettle()).toEqual(['p1', 'pending', 'Threads masih memproses foto.', minutesFromNow(1)])
+    expect(lastSettle()).toEqual(['p1', 'pending', 'Threads masih memproses foto atau video.', minutesFromNow(1)])
   })
 
   it('fails and drops a container Threads could not process', async () => {

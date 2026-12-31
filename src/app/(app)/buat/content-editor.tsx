@@ -68,6 +68,7 @@ import { PostMockup, type SlideItem, type SlideView } from './post-mockup'
 import { AcuanPoolPanel, useAcuanPool, usePoolSummary } from './acuan-pool-panel'
 import { AcuanChip } from './reference-picker'
 import { ScheduleButton } from './schedule-button'
+import { removeTikTokAction, saveTikTokAction } from './tiktok-actions'
 import { TikTokDialog } from './tiktok-dialog'
 import { formatScript, useScriptText } from './script-text'
 import { ThreadsEditor, type StoredItem } from './threads-editor'
@@ -1335,7 +1336,7 @@ export function ContentEditor({
               post.story?.status === 'published',
           }}
           tiktok={
-            tiktok && !reel
+            tiktok
               ? {
                   link: tiktok.link,
                   name: tiktok.name,
@@ -1350,16 +1351,18 @@ export function ContentEditor({
         />
       )}
 
-      {post && tiktok && !reel && (
+      {post && tiktok && (
         <TikTokDialog
           dialogRef={tiktokRef}
           opened={tiktokOpened}
-          postId={post.id}
           link={tiktok.link}
           current={tiktok.post}
           isOut={post.status === 'published'}
           photos={media.map((item) => ({ id: item.assetId, url: item.url }))}
+          video={reel ? { url: null, seconds: null } : null}
           caption={caption}
+          onSave={(options) => saveTikTokAction(post.id, options, post.status === 'published')}
+          onRemove={() => removeTikTokAction(post.id)}
         />
       )}
     </div>

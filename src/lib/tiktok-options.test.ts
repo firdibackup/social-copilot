@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { tiktokOptionsError, type TikTokCreator } from './tiktok-options'
 
-const creator: TikTokCreator = { nickname: 'Kopi Senja', username: 'kopisenja', privacyOptions: ['PUBLIC_TO_EVERYONE', 'SELF_ONLY'], commentDisabled: true }
-const options = { title: '', privacy: 'PUBLIC_TO_EVERYONE' as unknown, allowComment: false, brandOrganic: false, brandContent: false, isAigc: false }
+const creator: TikTokCreator = { nickname: 'Kopi Senja', username: 'kopisenja', privacyOptions: ['PUBLIC_TO_EVERYONE', 'SELF_ONLY'], commentDisabled: true, duetDisabled: true, stitchDisabled: false, maxVideoSeconds: 600 }
+const options = { title: '', privacy: 'PUBLIC_TO_EVERYONE' as unknown, allowComment: false, allowDuet: false, allowStitch: false, brandOrganic: false, brandContent: false, isAigc: false }
 
 describe('tiktokOptionsError', () => {
   it.each([
@@ -13,6 +13,8 @@ describe('tiktokOptionsError', () => {
     [{ privacy: 'SELF_ONLY', brandContent: true }, 'branded_private'],
     [{ privacy: 'SELF_ONLY', brandOrganic: true }, null],
     [{ allowComment: true }, 'comment_disabled'],
+    [{ allowDuet: true }, 'duet_disabled'],
+    [{ allowStitch: true }, null],
   ])('%o gives %s', (change, expected) => {
     expect(tiktokOptionsError({ ...options, ...change }, creator)).toBe(expected)
   })

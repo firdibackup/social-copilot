@@ -1490,6 +1490,13 @@
     "brandedNotPrivate": "Branded content visibility cannot be set to private.",
     "comments": "Allow comments",
     "commentsOff": "Comments are turned off in your TikTok account settings.",
+    "previewVideo": "Video preview",
+    "tooLong": "This video is longer than your TikTok account allows, {seconds} seconds.",
+    "duet": "Allow Duet",
+    "duetOff": "Duet is turned off on your TikTok account.",
+    "stitch": "Allow Stitch",
+    "stitchOff": "Stitch is turned off on your TikTok account.",
+    "processing": "After it is sent, TikTok may take a few minutes to show the video on your profile.",
     "aigc": "Label as AI-generated content",
     "aigcHint": "Turn this off if every image is your own photo or design.",
     "commercial": "Disclose commercial content",
@@ -1525,11 +1532,12 @@
       "privacy_missing": "Choose who can view the post on TikTok.",
       "privacy_not_allowed": "This TikTok account doesn't allow that audience.",
       "branded_private": "Branded content visibility cannot be set to private.",
-      "comment_disabled": "Comments are turned off in your TikTok account settings."
+      "comment_disabled": "Comments are turned off in your TikTok account settings.",
+      "duet_disabled": "Duet is turned off on your TikTok account.",
+      "stitch_disabled": "Stitch is turned off on your TikTok account."
     },
     "save": {
       "not_found": "Post not found.",
-      "tiktok_video": "Reels can't be sent to TikTok yet.",
       "tiktok_locked": "This post is published or publishing on TikTok.",
       "tiktok_not_out": "This post isn't published yet, so it can't be sent to TikTok now.",
       "tiktok_no_photo": "There are no finished slides to post yet."

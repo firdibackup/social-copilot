@@ -20,8 +20,8 @@ vi.mock('@/lib/tiktok-connection', async (original) => ({
 }))
 
 const ID = '3f2b8a52-8f0e-4b7b-9a55-0d6c1c9a7e11'
-const OPTIONS = { title: ' Kopi Senja ', privacy: 'SELF_ONLY', allowComment: false, brandOrganic: false, brandContent: false, isAigc: true }
-const CREATOR = { nickname: 'Kopi Senja', username: 'kopisenja', privacyOptions: ['SELF_ONLY' as const], commentDisabled: false }
+const OPTIONS = { title: ' Kopi Senja ', privacy: 'SELF_ONLY', allowComment: false, allowDuet: false, allowStitch: false, brandOrganic: false, brandContent: false, isAigc: true }
+const CREATOR = { nickname: 'Kopi Senja', username: 'kopisenja', privacyOptions: ['SELF_ONLY' as const], commentDisabled: false, duetDisabled: false, stitchDisabled: false, maxVideoSeconds: 600 }
 
 beforeEach(() => {
   vi.clearAllMocks()

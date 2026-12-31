@@ -1490,6 +1490,13 @@
     "brandedNotPrivate": "Konten bermerek tidak bisa diatur hanya untuk saya.",
     "comments": "Izinkan komentar",
     "commentsOff": "Komentar dimatikan di setelan akun TikTok kamu.",
+    "previewVideo": "Pratinjau video",
+    "tooLong": "Video ini lebih panjang dari batas akun TikTok-mu, {seconds} detik.",
+    "duet": "Izinkan Duet",
+    "duetOff": "Duet dimatikan di akun TikTok-mu.",
+    "stitch": "Izinkan Stitch",
+    "stitchOff": "Stitch dimatikan di akun TikTok-mu.",
+    "processing": "Setelah dikirim, TikTok bisa butuh beberapa menit sampai videonya tampil di profil.",
     "aigc": "Tandai sebagai konten buatan AI",
     "aigcHint": "Matikan kalau semua gambarnya foto atau desainmu sendiri.",
     "commercial": "Konten ini promosi",
@@ -1525,11 +1532,12 @@
       "privacy_missing": "Pilih siapa yang bisa melihat post di TikTok.",
       "privacy_not_allowed": "Akun TikTok ini tidak mengizinkan pilihan itu.",
       "branded_private": "Konten bermerek tidak bisa diatur hanya untuk saya.",
-      "comment_disabled": "Komentar dimatikan di setelan akun TikTok kamu."
+      "comment_disabled": "Komentar dimatikan di setelan akun TikTok kamu.",
+      "duet_disabled": "Duet dimatikan di akun TikTok-mu.",
+      "stitch_disabled": "Stitch dimatikan di akun TikTok-mu."
     },
     "save": {
       "not_found": "Post tidak ditemukan.",
-      "tiktok_video": "Reels belum bisa dikirim ke TikTok.",
       "tiktok_locked": "Post ini sudah atau sedang terbit di TikTok.",
       "tiktok_not_out": "Post ini belum terbit, jadi belum bisa dikirim ke TikTok sekarang.",
       "tiktok_no_photo": "Belum ada slide yang siap dikirim."
