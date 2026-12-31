@@ -140,7 +140,7 @@ function ScheduleForm({ file, caption, setCaption, plan: { post, targets, platfo
             <img src={file.coverUrl} alt={t('halaman.finish.cover')} className="w-full rounded-lg bg-black" style={{ aspectRatio: `${file.width} / ${file.height}` }} />
           ) : <CoverFrame />}
           {!cover && toMake && <div className="mt-2"><CoverSlider at={coverAt} /></div>}
-          {!job && <button type="button" onClick={() => { closeFinish(); openPanel('cover') }} className={cx('mt-1 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg px-2 text-center text-sm font-semibold text-accent-deep hover:bg-accent-soft', FOCUS)}><GalleryVerticalEnd size={16} aria-hidden="true" />{t(`halaman.finish.${cover ? 'editCover' : 'makeCover'}`)}</button>}
+          {!job && <button type="button" onClick={() => { closeFinish(); openPanel('cover') }} className={cx('relative left-1/2 mt-1 inline-flex min-h-11 w-max -translate-x-1/2 items-center gap-2 rounded-lg px-2 text-sm font-semibold text-accent-deep hover:bg-accent-soft', FOCUS)}><GalleryVerticalEnd size={16} aria-hidden="true" />{t(`halaman.finish.${cover ? 'editCover' : 'makeCover'}`)}</button>}
         </div>
         <div className="min-w-0 space-y-5">
           {block && <BlockNote block={block} terms={terms} />}
