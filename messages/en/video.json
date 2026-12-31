@@ -280,7 +280,7 @@
     "drawCost": "It costs {cost} credits. You have {left} left. If it fails, the credits come back.",
     "drawTrial": "It uses 1 free revision. You have {left} left. If it fails, it comes back.",
     "drawn": "The picture is in Assets",
-    "drawHint": "The result goes to Assets, under AI.",
+    "drawHint": "The picture goes straight into the video, after the clip at the playhead. It is also kept in Assets, under AI.",
     "openLibrary": "Show the files here",
     "short": "You are {short} credits short",
     "shortHint": "One picture costs {cost} credits, you have {left}.",

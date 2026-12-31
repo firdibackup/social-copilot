@@ -4,7 +4,7 @@ import { Ban, Coins, EllipsisVertical, Film, Image as ImageIcon, Link2, LoaderCi
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useTranslations } from 'next-intl'
-import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { confirmDialog } from '@/components/confirm-dialog'
 import { showUpgradeDialog, UPGRADE_HREF } from '@/components/upgrade-dialog'
 import type { Sending } from '@/components/use-video-library'
@@ -332,12 +332,19 @@ function LinkForm() {
   )
 }
 
-/** A picture the image model draws, for the credits of one picture. The price is read whenever its tab opens, so a short balance shows before the click. */
+/** A picture the image model draws, for the credits of one picture; it goes into the video by itself. The price is read whenever its tab opens, so a short balance shows before the click. */
 function Draw({ active }: { active: boolean }) {
   const t = useTranslations('video')
   const id = useId()
   const router = useRouter()
-  const { doc, library, say } = useEditor()
+  const editor = useEditor()
+  const { doc, library, say } = editor
+  // A picture takes a while: it goes where the editor is by then. Null once the editor was left.
+  const now = useRef<typeof editor | null>(null)
+  useEffect(() => {
+    now.current = editor
+    return () => { now.current = null }
+  }, [editor])
   const [prompt, setPrompt] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<VideoErrorCode | null>(null)
@@ -346,7 +353,7 @@ function Draw({ active }: { active: boolean }) {
     if (!active || busy) return
     let current = true
     // Without an answer the button stays on; the server checks the balance anyway.
-    videoApi<ImagePrice>('image').then((now) => { if (current) setPrice(now) }, () => {})
+    videoApi<ImagePrice>('image').then((terms) => { if (current) setPrice(terms) }, () => {})
     return () => { current = false }
   }, [active, busy])
   const short = price ? price.cost - price.left : 0
@@ -354,15 +361,17 @@ function Draw({ active }: { active: boolean }) {
     setError(null)
     setBusy(true)
     try {
-      const now = await videoApi<ImagePrice>('image')
-      setPrice(now)
-      if (now.left < now.cost) return
-      if (!await confirmDialog({ title: t('media.drawAsk'), description: now.trial ? t('media.drawTrial', { left: now.left }) : t('media.drawCost', { cost: now.cost, left: now.left }), confirmLabel: t('media.draw'), icon: Sparkles })) return
+      const terms = await videoApi<ImagePrice>('image')
+      setPrice(terms)
+      if (terms.left < terms.cost) return
+      if (!await confirmDialog({ title: t('media.drawAsk'), description: terms.trial ? t('media.drawTrial', { left: terms.left }) : t('media.drawCost', { cost: terms.cost, left: terms.left }), confirmLabel: t('media.draw'), icon: Sparkles })) return
       const made = await videoApi<{ id: string; jobId: string }>('image', { method: 'POST', body: { prompt: prompt.trim(), ratio: doc.ratio } })
       await followJob(made.jobId)
-      library.arrived(await followMedia(made.id))
+      const picture = await followMedia(made.id)
+      library.arrived(picture)
       setPrompt('')
-      say(t('media.drawn'))
+      if (now.current && !now.current.locked) now.current.media.addClip(picture)
+      else say(t('media.drawn'))
     } catch (cause) {
       const code = errorCode(cause)
       setError(code)
