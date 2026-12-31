@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl'
 import { around, hasLayer } from '@/lib/video/engine/layers'
 import { cx, FOCUS, SECONDARY } from './controls'
 import { useEditor } from './editor-context'
-import { Section } from './inspector-parts'
+import { Section, Swatch } from './inspector-parts'
 import { useMediaName } from './media-name'
 import { useCommands } from './timeline-commands'
 import { SHIFTS } from './timeline-menu'
@@ -40,8 +40,9 @@ export function LayerOrder({ id }: { id?: string }) {
             {near.map((layer) => (
               <li key={layer.id}>
                 <button type="button" aria-current={layer.id === id} onClick={() => select(layer.id)}
-                  className={cx('block h-8 w-full truncate rounded-md px-2 text-left text-[13px]', layer.id === id ? 'bg-accent-soft font-semibold text-accent-deep' : 'text-ink hover:bg-zinc-100', FOCUS)}>
-                  {layer.kind === 'overlay' ? nameOf(layer.item) : layer.item?.text ?? tl('captions')}
+                  className={cx('flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-[13px]', layer.id === id ? 'bg-accent-soft font-semibold text-accent-deep' : 'text-ink hover:bg-zinc-100', FOCUS)}>
+                  {layer.kind === 'overlay' && <Swatch media={layer.item.media} />}
+                  <span className="truncate">{layer.kind === 'overlay' ? nameOf(layer.item) : layer.item?.text ?? tl('captions')}</span>
                 </button>
               </li>
             ))}

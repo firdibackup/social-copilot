@@ -9,6 +9,7 @@ import { pagesOf } from '@/lib/video/engine/captions'
 import { CAPTIONS_ID, moveLane, type Spot } from '@/lib/video/engine/layers'
 import { cx, FOCUS } from './controls'
 import { useEditor } from './editor-context'
+import { Swatch } from './inspector-parts'
 import { useMediaName } from './media-name'
 import { useCommands } from './timeline-commands'
 import { Ghost, Item, Points, type DragState, type Gestures } from './timeline-items'
@@ -83,7 +84,7 @@ export function Shelves({ ref, px, label, drag, gestures }: { ref: RefObject<HTM
             return (
               <Item key={item.id} id={item.id} name={nameOf(item)} startMs={item.startMs} lengthMs={item.durationMs} {...place(item.startMs, item.durationMs)} top={row.top} height={row.height} look={TONE.overlay} faded={lane?.id === item.id}
                 open={componentOf(doc, item.id) ? () => openComponent(item.id) : undefined} gestures={gestures}>
-                <span className="flex items-center gap-1 px-2.5 leading-4">{item.media.kind === 'group' && <ComponentIcon size={12} className="shrink-0" aria-hidden="true" />}<span className="truncate">{nameOf(item)}</span></span>
+                <span className="flex items-center gap-1.5 px-2.5 leading-4"><Swatch media={item.media} />{item.media.kind === 'group' && <ComponentIcon size={12} className="shrink-0" aria-hidden="true" />}<span className="truncate">{nameOf(item)}</span></span>
               </Item>
             )
           })}
