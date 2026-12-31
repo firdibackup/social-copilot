@@ -740,8 +740,8 @@
       "heartbeat": "Heartbeat"
     },
     "bubble": {
-      "round": "Round",
-      "square": "Square",
+      "round": "Round bubble",
+      "square": "Square bubble",
       "oval": "Oval",
       "think": "Thought",
       "shout": "Shout",

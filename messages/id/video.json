@@ -740,8 +740,8 @@
       "heartbeat": "Detak jantung"
     },
     "bubble": {
-      "round": "Bulat",
-      "square": "Kotak",
+      "round": "Balon bulat",
+      "square": "Balon kotak",
       "oval": "Lonjong",
       "think": "Awan pikiran",
       "shout": "Teriak",
