@@ -83,4 +83,4 @@ export function logoClearanceRule(placement: LogoPlacement): string {
  * that follows a design, also one the brand logo is not stamped on; branding on the owner's real product stays.
  */
 export const NO_COPIED_LOGO =
-  'No logo from the design: any logo, emblem, monogram, brand name, hashtag line or social handle seen in the design images belongs to those samples. Never draw, imitate or replace it on this slide, not even small or changed; where the design places one, the plain background or photo simply continues. Only branding that is physically part of the owner\'s real product in its own photo is kept.'
+  'No logo from the design: any logo, emblem, monogram, brand name, hashtag line or social handle seen in the design images belongs to those samples, also when a finished slide already shows it. Never draw, imitate or replace it on this slide, not even small or changed; where the design places one, the plain background or photo simply continues. Only branding that is physically part of the owner\'s real product in its own photo is kept.'
