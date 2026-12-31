@@ -286,6 +286,17 @@ function Search() {
   )
 }
 
+/** The editor as it is when something slow is done, so its file goes where the playhead is by then. Null once the editor was left. */
+function useEditorNow() {
+  const editor = useEditor()
+  const now = useRef<typeof editor | null>(null)
+  useEffect(() => {
+    now.current = editor
+    return () => { now.current = null }
+  }, [editor])
+  return now
+}
+
 /** Tried from our own servers without an account (31 Dec 2026); the refusing sites turn every request down. */
 const LINK_SITES = [['Instagram', InstagramIcon], ['TikTok', TikTokIcon], ['Facebook', FacebookIcon], ['X', XIcon], ['Pinterest', PinterestIcon]] as const
 const REFUSING_SITES = [['YouTube', YouTubeIcon], ['Vimeo', VimeoIcon]] as const
@@ -304,10 +315,12 @@ function Sites({ title, sites, text, muted }: { title: string; sites: typeof LIN
   )
 }
 
+/** A pasted link; what it brings goes into the video by itself, as a drawn picture does. */
 function LinkForm() {
   const t = useTranslations('video')
   const id = useId()
   const { library, say } = useEditor()
+  const now = useEditorNow()
   const [url, setUrl] = useState('')
   const [start, setStart] = useState('0')
   const [rights, setRights] = useState(false)
@@ -320,10 +333,12 @@ function LinkForm() {
     setJob(null)
     setBusy(true)
     try {
-      library.arrived(await fetchFile({ url: url.trim(), rights: true, startMs: Math.max(0, Math.round((Number(start) || 0) * 1000)) }, setJob))
-      say(t('media.done'))
+      const file = await fetchFile({ url: url.trim(), rights: true, startMs: Math.max(0, Math.round((Number(start) || 0) * 1000)) }, setJob)
+      library.arrived(file)
       setUrl('')
       setRights(false)
+      if (now.current && !now.current.locked) now.current.media.addClip(file)
+      else say(t('media.done'))
     } catch (cause) {
       setError(errorCode(cause))
     } finally {
@@ -358,14 +373,8 @@ function Draw({ active }: { active: boolean }) {
   const t = useTranslations('video')
   const id = useId()
   const router = useRouter()
-  const editor = useEditor()
-  const { doc, library, say } = editor
-  // A picture takes a while: it goes where the editor is by then. Null once the editor was left.
-  const now = useRef<typeof editor | null>(null)
-  useEffect(() => {
-    now.current = editor
-    return () => { now.current = null }
-  }, [editor])
+  const { doc, library, say } = useEditor()
+  const now = useEditorNow()
   const [prompt, setPrompt] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<VideoErrorCode | null>(null)
