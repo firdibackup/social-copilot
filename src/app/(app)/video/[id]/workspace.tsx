@@ -10,7 +10,7 @@ import { FILM_SHARE, FINAL_ERRORS, type JobStep, type VideoErrorCode, type Video
 import { ALERT, cx, FOCUS, PRIMARY, ProgressBar, SECONDARY } from './controls'
 import { VideoEditor } from './editor'
 import { ScriptScreen } from './script-screen'
-import { CoverOwnerContext, InstagramContext, MayPublishContext, type CoverOwnerLook, type InstagramState } from './instagram'
+import { CoverOwnerContext, InstagramContext, type CoverOwnerLook, type InstagramState } from './instagram'
 import { StockProvider } from './stock'
 
 const ended = (job: VideoJob) => job.status === 'failed' || job.status === 'cancelled'
@@ -29,7 +29,7 @@ export function UnusableProject({ code }: { code: 'project_broken' | 'project_mi
 }
 
 /** The editor, or what comes before it: the script to approve, then how far the reel is while the worker makes it. Until then nothing here may save. */
-export function VideoWorkspace({ project: first, locale, instagram, mayPublish, owner, stock }: { project: VideoProjectDetail; locale: Locale; instagram: InstagramState; mayPublish: boolean; owner: CoverOwnerLook; stock: boolean }) {
+export function VideoWorkspace({ project: first, locale, instagram, owner, stock }: { project: VideoProjectDetail; locale: Locale; instagram: InstagramState; owner: CoverOwnerLook; stock: boolean }) {
   const [project, setProject] = useState(first)
   const [turn, setTurn] = useState(0)
   const [openEmpty, setOpenEmpty] = useState(false)
@@ -54,9 +54,7 @@ export function VideoWorkspace({ project: first, locale, instagram, mayPublish, 
     ? <ReelProgress key={turn} job={reel} title={project.title} reload={finish} skip={() => setOpenEmpty(true)} edit={project.draft ? () => setEditScript(true) : null} />
     : (
       <InstagramContext value={instagram}>
-        <MayPublishContext value={mayPublish}>
-          <CoverOwnerContext value={owner}><StockProvider open={stock}><VideoEditor key={turn} project={project} locale={locale} reload={load} /></StockProvider></CoverOwnerContext>
-        </MayPublishContext>
+        <CoverOwnerContext value={owner}><StockProvider open={stock}><VideoEditor key={turn} project={project} locale={locale} reload={load} /></StockProvider></CoverOwnerContext>
         {arrived && <Arrived film={filmOf(reel)} gone={() => setArrived(false)} />}
       </InstagramContext>
     )

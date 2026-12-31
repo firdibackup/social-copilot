@@ -203,7 +203,7 @@ export function PlatformRow({ icon, name, username, checked, onChange, disabled,
         >
           <span
             aria-hidden="true"
-            className={`absolute top-0.5 left-0.5 size-5 rounded-full bg-white shadow transition-transform ${checked ? 'translate-x-4' : ''}`}
+            className={`absolute top-0.5 left-0.5 size-5 rounded-full bg-[#fff] shadow transition-transform ${checked ? 'translate-x-4' : ''}`}
           />
         </button>
       </div>

@@ -14,7 +14,7 @@ export function shortcuts({ toggle, undo, redo, seek, playhead, total, locked, o
   return {
     ' ': toggle, 'mod+z': undo, 'mod+shift+z': redo, 'mod+y': redo,
     ArrowLeft: step(-FRAME_MS), ArrowRight: step(FRAME_MS), 'shift+ArrowLeft': step(-1000), 'shift+ArrowRight': step(1000),
-    Home: () => seek(0), End: () => seek(end), 'mod+e': () => { if (total && !locked) openFinish() },
+    Home: () => seek(0), End: () => seek(end), 'mod+e': () => { if (total && !locked) openFinish('download') },
   }
 }
 

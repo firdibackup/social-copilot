@@ -1,6 +1,6 @@
 'use client'
 
-import { ArrowLeft, ChevronDown, CircleAlert, Moon, Redo2, Sun, Undo2 } from 'lucide-react'
+import { ArrowLeft, CalendarClock, ChevronDown, CircleAlert, Download, Moon, Redo2, Sun, Undo2 } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useTranslations } from 'next-intl'
@@ -13,7 +13,7 @@ import { useModKey, useShortcuts } from './shortcuts'
 import { switchTheme, useTheme } from './theme'
 import { ContextMenu, ShortcutsDialog } from './timeline-menu'
 
-/** The menu and what is saved on the left, the name in the middle, the colours and the one main button on the right. */
+/** The menu and what is saved on the left, the name in the middle, the colours and what happens to the video on the right. */
 export function Header() {
   const t = useTranslations('video.editor')
   const { undo, redo, canUndo, canRedo, locked } = useEditor()
@@ -32,7 +32,7 @@ export function Header() {
       <div className="flex min-w-0 items-center justify-end gap-2">
         <div className="flex min-w-0 max-sm:hidden lg:hidden"><SaveLabel /></div>
         <div className="max-sm:hidden"><ThemeButton /></div>
-        <FinishButton />
+        <FinishButtons />
       </div>
     </header>
   )
@@ -65,7 +65,8 @@ function Menu() {
       {at && <ContextMenu {...at} label={t('editor.menu')} close={() => setAt(null)} entries={[
         { label: t('editor.import'), keys: `${mod} I`, disabled: !canImport, run: pick },
         { label: t('panels.cover'), keys: '', disabled: locked, run: () => openPanel('cover') },
-        { label: t('editor.finish'), keys: `${mod} E`, disabled: !total || locked, run: openFinish },
+        { label: t('editor.schedule'), keys: '', disabled: !total || locked, run: () => openFinish('schedule') },
+        { label: t('editor.finish'), keys: `${mod} E`, disabled: !total || locked, run: () => openFinish('download') },
         { label: t('kanvas.shortcuts'), keys: '?', run: () => setHelp(true) },
         { label: t('editor.back'), keys: '', run: () => router.push('/video') },
       ]} />}
@@ -113,19 +114,25 @@ export function SaveLabel() {
   return <span role="status" className="truncate text-xs text-ink-muted">{t(save.state === 'conflict' ? 'readOnly' : save.state === 'dirty' ? 'unsaved' : save.state)}</span>
 }
 
-/** The same button in the same place, also while the file is being made. */
-export function FinishButton() {
+/** The way onto the schedule, and the file for whoever wants to keep it. While that file is being made, one button says how far it is. */
+export function FinishButtons() {
   const t = useTranslations('video.editor')
   const { render: { job, starting }, total, locked, openFinish } = useEditor()
   const shape = cx('relative inline-flex h-9 shrink-0 items-center justify-center overflow-hidden rounded-lg px-4 text-sm font-semibold tabular-nums max-lg:h-11 max-sm:px-3', FOCUS)
   if (job || starting) {
     const running = job?.status === 'running'
     return (
-      <button type="button" onClick={openFinish} className={cx(shape, 'bg-accent-soft text-accent-deep')}>
+      <button type="button" onClick={() => openFinish()} className={cx(shape, 'bg-accent-soft text-accent-deep')}>
         {running && <span aria-hidden="true" className="absolute inset-y-0 left-0 bg-accent/20 transition-[width] motion-reduce:transition-none" style={{ width: `${job.progress}%` }} />}
         <span className="relative">{running ? t('making', { percent: job.progress }) : t('waiting')}</span>
       </button>
     )
   }
-  return <button type="button" disabled={!total || locked} onClick={openFinish} className={cx(shape, 'bg-accent text-white hover:bg-accent-deep disabled:cursor-not-allowed disabled:bg-zinc-200 disabled:text-zinc-500')}><span className="max-sm:hidden">{t('finish')}</span><span className="sm:hidden">{t('done')}</span></button>
+  return (
+    <>
+      <button type="button" disabled={!total || locked} onClick={() => openFinish('download')} aria-label={t('finish')} title={t('finish')}
+        className={cx('inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-lg border border-hairline bg-white px-3.5 text-sm font-semibold text-ink hover:border-zinc-300 hover:bg-zinc-50 disabled:cursor-not-allowed disabled:text-zinc-500 max-lg:size-11 max-lg:px-0', FOCUS)}><Download size={16} aria-hidden="true" /><span className="max-lg:hidden">{t('finish')}</span></button>
+      <button type="button" disabled={!total || locked} onClick={() => openFinish('schedule')} className={cx(shape, 'gap-2 bg-accent text-white hover:bg-accent-deep disabled:cursor-not-allowed disabled:bg-zinc-200 disabled:text-zinc-500')}><CalendarClock size={16} className="max-sm:hidden" aria-hidden="true" />{t('schedule')}</button>
+    </>
+  )
 }
