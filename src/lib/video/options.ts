@@ -1,4 +1,5 @@
 import type { PostStatus } from '../post-status'
+import type { TikTokOptions } from '../tiktok-options'
 import type { CoverWords } from './cover-design'
 import type { Component, Motion, Transition, VideoDoc } from './doc'
 import type { ReelDraft } from './reel-text'
@@ -15,7 +16,8 @@ export const VIDEO_ERRORS = [
   'project_missing', 'project_broken', 'asset_missing', 'daily_limit', 'too_many_projects', 'too_many_components', 'component_missing', 'reel_running', 'reel_exists', 'invalid_media', 'invalid_doc', 'empty_doc', 'too_short', 'over_limit', 'conflict',
   'too_big', 'too_long', 'bad_file', 'rights_missing', 'bad_link', 'link_unsupported', 'source_blocked', 'source_failed', 'no_license', 'license_limits', 'license_sharealike', 'start_late',
   'trend_missing', 'trend_locked', 'article_unreadable', 'tiktok_unreadable', 'script', 'script_short', 'script_long', 'script_line', 'script_missing', 'no_pictures', 'pictures_busy', 'voice', 'image', 'subtitle', 'no_speech', 'in_use',
-  'trial_length', 'not_rendered', 'already_published', 'post_locked', 'post_publishing', 'caption_long', 'time_invalid', 'publish_closed', 'reels_closed', 'story_sensitive',
+  'trial_length', 'not_rendered', 'already_published', 'post_locked', 'post_publishing', 'caption_long', 'time_invalid', 'publish_closed',
+  'platform_missing', 'platform_locked', 'threads_missing', 'plan_needed', 'tiktok_refused', 'reels_closed', 'story_sensitive',
 ] as const
 /** A second try ends the same way: no Coba lagi for these. */
 export const FINAL_ERRORS: readonly VideoErrorCode[] = ['reels_closed', 'reel_exists', 'story_sensitive']
@@ -130,6 +132,21 @@ export const musicTitle = (track: Pick<MusicTrack, 'title' | 'creator'>) => [tra
 
 /** The Instagram post that holds the video of a project. */
 export interface ProjectPost { id: string; status: PostStatus; scheduledAt: string | null }
+/** Where that post goes; `tiktok` is null while it doesn't. */
+export interface PostTargets { instagram: boolean; story: boolean; threads: boolean; tiktok: TikTokOptions | null }
+/** What the dialog that schedules it needs: the post there is, the accounts it may go to, and the next free posting times (WIB). */
+export interface PostPlan {
+  post: ProjectPost | null
+  targets: PostTargets | null
+  platforms: {
+    /** Whether a Reels may go to Instagram by itself; without it the video is downloaded or goes elsewhere. */
+    reels: boolean
+    threads: { username: string | null; link: 'active' | 'needs_reconnect' | 'none' }
+    /** Null while TikTok isn't open to this user. */
+    tiktok: { name: string | null; link: 'active' | 'needs_reconnect' | 'none' } | null
+  }
+  slots: string[]
+}
 
 export interface VideoProjectSummary {
   id: string

@@ -17,6 +17,9 @@ export const PANELS = ['media', 'music', 'sfx', 'text', 'shapes', 'components', 
 export type PanelId = (typeof PANELS)[number]
 export type Tone = 'info' | 'bad'
 
+/** Why a video is finished: to go on the schedule, or to be kept as a file. */
+export type FinishGoal = 'schedule' | 'download'
+
 /** What every part of the editor shares. A part reads it with `useEditor()` and takes no props of its own. */
 export interface Editor {
   project: VideoProjectDetail
@@ -92,9 +95,11 @@ export interface Editor {
   /** The cover made from a template, or null while a frame of the video is the cover. It isn't part of the video: a new one asks for no new file. */
   cover: VideoCover | null
   setCover: (cover: VideoCover | null) => void
-  /** Where the playhead was when "Selesai" was pressed (the cover), or null while its dialog is closed. */
+  /** Where the playhead was when Jadwalkan or Ekspor was pressed (the cover), or null while its dialog is closed. */
   finishAt: number | null
-  openFinish: () => void
+  /** What the dialog was last opened for, and the way back to it when a call names nothing. */
+  finishGoal: FinishGoal
+  openFinish: (goal?: FinishGoal) => void
   closeFinish: () => void
 }
 

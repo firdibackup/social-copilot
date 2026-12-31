@@ -21,20 +21,24 @@ interface PostTikTokRow {
   title: string
   privacy_level: TikTokPrivacy
   allow_comment: boolean
+  allow_duet: boolean
+  allow_stitch: boolean
   brand_organic: boolean
   brand_content: boolean
   is_aigc: boolean
 }
 
 const FIELDS =
-  'enabled, status, last_error, permalink, title, privacy_level, allow_comment, brand_organic, brand_content, is_aigc'
+  'enabled, status, last_error, permalink, title, privacy_level, allow_comment, allow_duet, allow_stitch, brand_organic, brand_content, is_aigc'
 
 const toOptions = (
-  row: Pick<PostTikTokRow, 'title' | 'privacy_level' | 'allow_comment' | 'brand_organic' | 'brand_content' | 'is_aigc'>,
+  row: Omit<PostTikTokRow, 'enabled' | 'status' | 'last_error' | 'permalink'>,
 ): TikTokOptions => ({
   title: row.title,
   privacy: row.privacy_level,
   allowComment: row.allow_comment,
+  allowDuet: row.allow_duet,
+  allowStitch: row.allow_stitch,
   brandOrganic: row.brand_organic,
   brandContent: row.brand_content,
   isAigc: row.is_aigc,
@@ -55,7 +59,7 @@ export async function getPostTikTok(userId: string, postId: string): Promise<Pos
   }
 }
 
-const SAVE_ERRORS = ['not_found', 'tiktok_video', 'tiktok_locked', 'tiktok_not_out', 'tiktok_no_photo'] as const
+const SAVE_ERRORS = ['not_found', 'tiktok_locked', 'tiktok_not_out', 'tiktok_no_photo'] as const
 export type SaveTikTokError = (typeof SAVE_ERRORS)[number]
 
 /** Saves the owner's choice; `now` sends a post that is already out (see save_post_tiktok). Returns why it can't. */
@@ -75,6 +79,8 @@ export async function savePostTikTok(
     p_brand_content: options.brandContent,
     p_is_aigc: options.isAigc,
     p_now: now,
+    p_allow_duet: options.allowDuet,
+    p_allow_stitch: options.allowStitch,
   })
   if (!error) return null
   const known = SAVE_ERRORS.find((code) => code === error.message)

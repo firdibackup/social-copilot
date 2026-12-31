@@ -10,7 +10,7 @@ import { removePostTikTok, savePostTikTok } from '@/lib/post-tiktok'
 import { hasSlidesInProgress } from '@/lib/slides'
 import { fetchTikTokCreator, TikTokApiError } from '@/lib/tiktok-api'
 import { getTikTokAccessToken, markTikTokNeedsReconnect, mayPostToTikTok, TikTokReconnectError } from '@/lib/tiktok-connection'
-import { tiktokOptionsError, type TikTokCreator, type TikTokOptions } from '@/lib/tiktok-options'
+import { readTikTokOptions, tiktokOptionsError, type TikTokCreator, type TikTokOptions } from '@/lib/tiktok-options'
 
 export type TikTokCreatorResult = { creator: TikTokCreator } | { error: string }
 
@@ -38,14 +38,6 @@ export async function loadTikTokCreatorAction(): Promise<TikTokCreatorResult> {
   }
 }
 
-function readOptions(input: unknown): (Omit<TikTokOptions, 'privacy'> & { privacy: unknown }) | null {
-  const fields = (typeof input === 'object' && input !== null ? input : {}) as Record<string, unknown>
-  const { title, privacy, allowComment, brandOrganic, brandContent, isAigc } = fields
-  if (typeof title !== 'string' || typeof allowComment !== 'boolean' || typeof brandOrganic !== 'boolean') return null
-  if (typeof brandContent !== 'boolean' || typeof isAigc !== 'boolean') return null
-  return { title: title.trim(), privacy, allowComment, brandOrganic, brandContent, isAigc }
-}
-
 /**
  * Saves the choices for the post's TikTok version, which goes out with the schedule; `now` posts one that is already
  * out. The worker checks them against the account again. Returns a message, or null once saved.
@@ -53,7 +45,7 @@ function readOptions(input: unknown): (Omit<TikTokOptions, 'privacy'> & { privac
 export async function saveTikTokAction(postId: unknown, input: unknown, now: unknown): Promise<string | null> {
   const t = await getTranslations('editor.tiktokActions')
   const { userId, accountId } = await requireAccount()
-  const options = readOptions(input)
+  const options = readTikTokOptions(input)
   if (!isUuid(postId) || !options || typeof now !== 'boolean') return t('invalid')
   const problem = tiktokOptionsError(options)
   if (problem) return t(`options.${problem}`)

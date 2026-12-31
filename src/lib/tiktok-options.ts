@@ -12,11 +12,16 @@ export type TikTokPrivacy = (typeof TIKTOK_PRIVACY_LEVELS)[number]
 export const TIKTOK_TITLE_MAX = 90
 export const TIKTOK_DESCRIPTION_MAX = 4000
 export const TIKTOK_MAX_PHOTOS = 35
+/** A video has no title or description of its own, only this caption. */
+export const TIKTOK_VIDEO_CAPTION_MAX = 2200
 
 export interface TikTokOptions {
   title: string
   privacy: TikTokPrivacy
   allowComment: boolean
+  /** Only a video has these two; a photo post leaves them off. */
+  allowDuet: boolean
+  allowStitch: boolean
   /** "Your brand": the post promotes the creator or their own business. */
   brandOrganic: boolean
   /** "Branded content": a paid partnership with a third party. */
@@ -30,6 +35,10 @@ export interface TikTokCreator {
   username: string
   privacyOptions: TikTokPrivacy[]
   commentDisabled: boolean
+  duetDisabled: boolean
+  stitchDisabled: boolean
+  /** The longest video this account may post; null when TikTok doesn't say. */
+  maxVideoSeconds: number | null
 }
 
 export type TikTokOptionsError =
@@ -38,6 +47,8 @@ export type TikTokOptionsError =
   | 'privacy_not_allowed'
   | 'branded_private'
   | 'comment_disabled'
+  | 'duet_disabled'
+  | 'stitch_disabled'
 
 export const isTikTokPrivacy = (value: unknown): value is TikTokPrivacy =>
   TIKTOK_PRIVACY_LEVELS.some((level) => level === value)
@@ -52,5 +63,25 @@ export function tiktokOptionsError(
   if (options.brandContent && options.privacy === 'SELF_ONLY') return 'branded_private'
   if (creator && !creator.privacyOptions.includes(options.privacy)) return 'privacy_not_allowed'
   if (creator?.commentDisabled && options.allowComment) return 'comment_disabled'
+  if (creator?.duetDisabled && options.allowDuet) return 'duet_disabled'
+  if (creator?.stitchDisabled && options.allowStitch) return 'stitch_disabled'
   return null
+}
+
+/** The form's choices as a browser sent them; null when they aren't choices at all. Their rules are tiktokOptionsError's. */
+export function readTikTokOptions(input: unknown): (Omit<TikTokOptions, 'privacy'> & { privacy: unknown }) | null {
+  const fields = (typeof input === 'object' && input !== null ? input : {}) as Record<string, unknown>
+  const { title, privacy, allowComment, brandOrganic, brandContent, isAigc } = fields
+  if (typeof title !== 'string' || typeof allowComment !== 'boolean' || typeof brandOrganic !== 'boolean') return null
+  if (typeof brandContent !== 'boolean' || typeof isAigc !== 'boolean') return null
+  return {
+    title: title.trim(),
+    privacy,
+    allowComment,
+    allowDuet: fields.allowDuet === true,
+    allowStitch: fields.allowStitch === true,
+    brandOrganic,
+    brandContent,
+    isAigc,
+  }
 }

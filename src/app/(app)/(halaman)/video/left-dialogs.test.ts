@@ -10,6 +10,7 @@ const DIALOGS: Record<string, { owner: string; close: string }> = {
   '(halaman)/boost/reel-dialog.tsx': { owner: '(halaman)/boost/ideas-view.tsx', close: 'setAsking(null)' },
   'video/[id]/publish-dialog.tsx': { owner: 'video/[id]/editor.tsx', close: 'setFinishAt(null)' },
   'video/[id]/record-dialog.tsx': { owner: 'video/[id]/panel-voice.tsx', close: 'setRecording(false)' },
+  'video/[id]/schedule-post.tsx': { owner: 'video/[id]/editor.tsx', close: 'setFinishAt(null)' },
   'video/[id]/timeline-menu.tsx': { owner: 'video/[id]/timeline-view.tsx', close: 'setHelp(false)' },
 }
 /** What a component does when its page is left: the cleanup of its layout effects. */

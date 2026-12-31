@@ -17,7 +17,7 @@ import type { VideoMedia, VideoProjectDetail } from '@/lib/video/options'
 import { docDurationMs } from '@/lib/video/timeline'
 import { Compact } from './compact'
 import { cx, SECONDARY } from './controls'
-import { EditorContext, useEditor, type Editor, type PanelId, type Tone } from './editor-context'
+import { EditorContext, useEditor, type Editor, type FinishGoal, type PanelId, type Tone } from './editor-context'
 import { Header } from './header'
 import { Inspector } from './inspector'
 import { LeftPanel } from './left-panel'
@@ -61,6 +61,7 @@ export function VideoEditor({ project, locale, reload }: { project: VideoProject
   const [replacing, setReplacing] = useState<string | null>(null)
   const [cover, setCover] = useState(project.cover)
   const [finishAt, setFinishAt] = useState<number | null>(null)
+  const [finishGoal, setFinishGoal] = useState<FinishGoal>('schedule')
   // Next keeps the editor alive after it is left. A modal left open here would block every click on the next page.
   useLayoutEffect(() => () => setFinishAt(null), [])
   const [canvas, setCanvas] = useState<HTMLCanvasElement | null>(null)
@@ -142,11 +143,12 @@ export function VideoEditor({ project, locale, reload }: { project: VideoProject
     panel: wide && panel === 'cover' ? 'script' : panel,
     openPanel: (id) => { if (wide && id === 'cover') { select(null); setCoverAside(true) } else setPanel(id) },
     coverOpen: wide ? coverAside && !selection.length : panel === 'cover', setCoverOpen: setCoverAside, say, render, cover, setCover,
-    finishAt, openFinish: () => {
+    finishAt, finishGoal, openFinish: (goal = finishGoal) => {
       // The finished video is the whole project's.
       const at = wayIn.close(0) || coverAt(rootDoc)
       pause()
       if (!focus.path.length) seek(at)
+      setFinishGoal(goal)
       setFinishAt(at)
     }, closeFinish: () => setFinishAt(null),
   }
