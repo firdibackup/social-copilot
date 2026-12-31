@@ -1,5 +1,19 @@
 import knowledge from './hook-knowledge.json'
 
+/** The longest hook asked for and put whole on the cover. */
+export const HOOK_MAX = 75
+
+/** Hook shapes that make a reader stop, from the Writing Partner's rules (Shared/carousely/fitur-ide): Boost FYP and the idea list. */
+export const HOOK_PATTERNS = [
+  '[Barang/hal] naik/turun [angka]. Siapa yang paling kena?',
+  'Dari [keadaan lama] ke [keadaan baru] dalam [waktu].',
+  'Mulai [tanggal], [kebiasaan pembaca] tidak lagi sama.',
+  'Kamu masih [kebiasaan]? [Fakta yang mengubahnya].',
+  '[Angka mengejutkan], dan [akibatnya ke pembaca].',
+  'Kalau [hal] berhenti/naik/hilang, [apa yang terjadi ke kamu]?',
+  'Berawal dari [kejadian], sekarang [hasil].',
+]
+
 export type HookTemplate = { id: string; structure: string; use_when: string }
 
 /**
