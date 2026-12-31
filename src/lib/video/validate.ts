@@ -1,15 +1,17 @@
 import { isGoogleFont } from '../google-fonts'
 import { isUuid } from '../params'
+import { isLineKind, SHAPE_KINDS, STROKE_DASHES } from '../shape-paths'
 import { FX_KINDS, MORE_TRANSITIONS } from './engine/fx/catalogue'
 import { RECIPES } from './engine/grade-recipes'
 import { ICON_IDS } from './engine/icons'
 import {
   ADJUSTS, BLENDS, BUBBLES, LOOPS, MASK_SHAPES, MAX_DEPTH, MAX_FX, SUPER_STYLES, VIDEO_DOC_VERSION, VIDEO_MAX_MS, VIDEO_SIZES, WORD_FX,
-  type Anim, type AudioItem, type Captions, type Clip, type Component, type Crop, type Ease, type Effects, type Keyframe, type Look, type Media, type Motion, type Overlay,
+  type Anim, type AudioItem, type Captions, type Clip, type Component, type Crop, type Ease, type Effects, type Keyframe, type Look, type Media, type Motion, type Overlay, type Shape,
   type TextItem, type TextStyle, type Tracks, type Transform, type Transition, type VideoDoc, type VideoRatio, type VoiceEffect,
 } from './doc'
 import { emptyDoc, newOverlay } from './defaults'
 import { everyTracks } from './nested'
+import { LINE_WIDTH } from './shapes'
 
 /*
  * The document as it comes from a browser or an old row, read field by field: numbers inside their range, known
@@ -282,11 +284,35 @@ function clip(value: unknown, path: string, depth: number): Clip {
   }
 }
 
+/** Only a colour is drawn as a shape. What has no fill has a line, or there would be nothing to see. */
+function withShape(row: Fields, path: string, { kind }: Media): { shape?: Shape } {
+  if (row.shape == null || kind !== 'color') return {}
+  const shape = fields(row.shape, `${path}.shape`)
+  const line = shape.line == null ? null : fields(shape.line, `${path}.shape.line`)
+  const form = oneOf(shape.kind, SHAPE_KINDS, `${path}.shape.kind`)
+  const hollow = shape.hollow === true && !isLineKind(form)
+  return {
+    shape: {
+      kind: form,
+      ...(hollow && { hollow }),
+      ...(!line && (hollow || isLineKind(form)) && { line: { width: LINE_WIDTH } }),
+      ...(line && {
+        line: {
+          width: number(line.width, 0.001, 0.1, `${path}.shape.line.width`),
+          ...(line.color != null && { color: color(line.color, `${path}.shape.line.color`) }),
+          ...(line.dash != null && { dash: oneOf(line.dash, STROKE_DASHES, `${path}.shape.line.dash`) }),
+        },
+      }),
+    },
+  }
+}
+
 function overlay(value: unknown, path: string, depth: number): Overlay {
   const row = fields(value, path)
+  const shown = media(row.media, `${path}.media`, depth)
   return {
     ...timed(row, path),
-    media: media(row.media, `${path}.media`, depth),
+    media: shown,
     width: number(row.width, 0.01, 4, `${path}.width`),
     height: number(row.height, 0.01, 4, `${path}.height`),
     radius: number(row.radius, 0, 0.5, `${path}.radius`),
@@ -294,6 +320,7 @@ function overlay(value: unknown, path: string, depth: number): Overlay {
     ...withEffects(row, path),
     ...withCrop(row, path),
     ...(row.blend == null ? {} : { blend: oneOf(row.blend, BLENDS, `${path}.blend`) }),
+    ...withShape(row, path, shown),
   }
 }
 

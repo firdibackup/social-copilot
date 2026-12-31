@@ -86,6 +86,18 @@ export function widthBy(box: Pick<Box, 'inner' | 'scale' | 'rotation'>, side: -1
 }
 
 /**
+ * A side handle of a layer pulled by `dx`, `dy`: its new size on that axis before scaling, and how far its middle moves
+ * so the opposite side stays where it is. `side` is -1 for the left and the top handle.
+ */
+export function sizeBy(box: Pick<Box, 'width' | 'height' | 'scale' | 'rotation'>, axis: 'width' | 'height', side: -1 | 1, dx: number, dy: number, least: number): { size: number; dx: number; dy: number } {
+  const pulled = turn(dx, dy, -box.rotation)
+  const next = Math.max(least, box[axis] + side * (axis === 'width' ? pulled.x : pulled.y))
+  const by = (side * (next - box[axis])) / 2
+  const middle = axis === 'width' ? turn(by, 0, box.rotation) : turn(0, by, box.rotation)
+  return { size: next / (box.scale || 1), dx: middle.x, dy: middle.y }
+}
+
+/**
  * Dragging the picture of a `cover` clip moves what it is cropped around. `picture` is the source file's size. The
  * picture follows the pointer; an axis with nothing cropped off keeps its focus.
  */

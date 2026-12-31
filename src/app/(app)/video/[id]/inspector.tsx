@@ -23,6 +23,7 @@ import { EffectFields } from './inspector-effects'
 import { Anims, changeMoving, FreeMotion, Place } from './inspector-motion'
 import { BeatTools, CropFields, FilmTools, PauseTool } from './inspector-smart'
 import { Decor, Dial, endGesture, gestureTag, Ink, Letters, LookDials, Section } from './inspector-parts'
+import { Order, ShapeFields } from './inspector-shape'
 import { CoverPanel } from './panel-cover'
 import { ReplacePicture } from './replace-picture'
 import { useModKey } from './shortcuts'
@@ -73,7 +74,7 @@ function Settings() {
   const text = doc.texts.find((item) => item.id === selectedId)
   if (text) return <Panel key={text.id} title={t('inspector.text')} note={t('kanvas.panel.shownFor', { seconds: seconds(text.durationMs) })}><TextFields item={text} /></Panel>
   const overlay = doc.overlays.find((item) => item.id === selectedId)
-  if (overlay) return <Panel key={overlay.id} title={overlay.media.kind === 'group' || overlay.media.kind === 'adjust' ? nameOf(overlay.media) || t('komponen.title') : t('kanvas.panel.overlay')} note={t('kanvas.panel.shownFor', { seconds: seconds(overlay.durationMs) })}><OverlayFields item={overlay} /></Panel>
+  if (overlay) return <Panel key={overlay.id} title={overlay.media.kind === 'group' || overlay.media.kind === 'adjust' || overlay.shape ? nameOf(overlay) || t('komponen.title') : t('kanvas.panel.overlay')} note={t('kanvas.panel.shownFor', { seconds: seconds(overlay.durationMs) })}><OverlayFields item={overlay} /></Panel>
   const audio = doc.audio.find((item) => item.id === selectedId)
   if (audio) return <Panel key={audio.id} title={t(`timeline.${audio.role}`)} note={seconds(audio.durationMs)}><AudioFields item={audio} /></Panel>
   if (selectedId === CAPTIONS_ID) return <Panel key="captions" title={t('timeline.captions')} note={t('kanvas.panel.captionsHint')}><CaptionFields /></Panel>
@@ -335,19 +336,22 @@ function OverlayFields({ item }: { item: Overlay }) {
   const { media } = item
   // Nothing of its own to see: it changes what lies under it.
   const seen = media.kind !== 'adjust'
+  // A bar or a line may be thin.
+  const least = media.kind === 'color' ? 0.01 : 0.05
   return (
     <>
       {media.kind === 'group' && <ComponentFields item={item} media={media} />}
       {!seen && <p className="border-b border-hairline px-4 py-3 text-xs leading-relaxed text-ink-muted">{t('komponen.adjustHint')}</p>}
-      {seen && <Section title={t('kanvas.panel.shape')}>
+      {media.kind === 'color' && <ShapeFields item={item} media={media} change={set} />}
+      {seen && media.kind !== 'color' && <Section title={t('kanvas.panel.shape')}>
         <Dial label={t('inspector.radius')} min={0} max={0.3} step={0.005} value={item.radius} show={percent(item.radius)} reset={0} tag="radius" onChange={(radius, tag) => set({ radius }, tag)} />
-        {media.kind === 'color' && <Ink label={t('inspector.color')} value={media.color} tag="color" onChange={(color, tag) => set({ media: { ...media, color } }, tag)} />}
         {media.kind === 'video' && <Dial label={t('kanvas.panel.originalSound')} min={0} max={2} step={0.05} value={media.volume} show={media.volume ? percent(media.volume) : t('kanvas.panel.muted')} reset={1} tag="volume" onChange={(volume, tag) => set({ media: { ...media, volume } }, tag)} />}
         {media.kind === 'video' && <Dial label={t('inspector.speed')} min={MIN_SPEED} max={MAX_SPEED} step={0.05} value={media.speed} show={`${media.speed.toFixed(2)}×`} reset={1} tag="speed" onChange={(speed, tag) => edit((now) => setSpeed(now, item.id, speed), `${item.id}:${tag}`)} />}
       </Section>}
       <Place item={item}>
-        <Dial label={t('inspector.width')} min={0.05} max={1} step={0.01} value={item.width} show={percent(item.width)} tag="width" onChange={(width, tag) => set({ width }, tag)} />
-        <Dial label={t('inspector.height')} min={0.05} max={1} step={0.01} value={item.height} show={percent(item.height)} tag="height" onChange={(height, tag) => set({ height }, tag)} />
+        <Dial label={t('inspector.width')} min={least} max={1} step={0.01} value={item.width} show={percent(item.width)} tag="width" onChange={(width, tag) => set({ width }, tag)} />
+        <Dial label={t('inspector.height')} min={least} max={1} step={0.01} value={item.height} show={percent(item.height)} tag="height" onChange={(height, tag) => set({ height }, tag)} />
+        <Order id={item.id} />
       </Place>
       {media.kind !== 'color' && seen && <CropFields item={item} change={(crop, tag) => set({ crop }, tag)} />}
       <Anims item={item} />

@@ -3,7 +3,7 @@
  * the way news reels darken the picture behind their words. It is the same box setting: the owner turns it off,
  * or changes its colour and strength, where every box is changed. No box made elsewhere comes near this radius.
  */
-import type { TextStyle } from '../doc'
+import type { Bubble, TextStyle } from '../doc'
 
 export const SOFT_RADIUS = 0.5
 
@@ -28,10 +28,24 @@ export const isAutoShade = (box: TextStyle['box']): boolean =>
 /** What the switch for the automatic strength stores. */
 export const setAutoShade = (box: NonNullable<TextStyle['box']>, auto: boolean): TextStyle['box'] => ({ ...box, opacity: auto ? 0.7 : box.opacity, auto })
 
-/** What the box switch stores. On brings the shade, unless the box the owner switched off was a hard one. */
+/** What a box looks like, for the owner to choose from. */
+export type BoxForm = 'plain' | 'soft' | Bubble
+export const boxForm = (box: NonNullable<TextStyle['box']>): BoxForm => box.shape ?? (isSoft(box) ? 'soft' : 'plain')
+
+/** The corners a plain box starts with. */
+export const PLAIN_RADIUS = 0.016
+
+/** The box in another form, in the colour it has. */
+export function reformBox({ color, opacity, radius }: NonNullable<TextStyle['box']>, form: BoxForm): NonNullable<TextStyle['box']> {
+  if (form === 'soft') return { ...softBox(0.7), color, auto: true }
+  if (form === 'plain') return { color, opacity, radius: radius < SOFT_RADIUS ? radius : PLAIN_RADIUS, auto: false }
+  return { color, opacity, radius, auto: false, shape: form }
+}
+
+/** What the box switch stores. On brings a plain box the first time, later the kind that was switched off. */
 export function switchBox(box: TextStyle['box'], on: boolean): TextStyle['box'] {
   if (!on) return box && { ...box, opacity: 0 }
-  if (!box) return softBox(0.7)
+  if (!box) return { color: '#0b0b12', opacity: 0.8, radius: PLAIN_RADIUS }
   if (boxShown(box)) return box
   return isSoft(box) ? { ...softBox(0.7), color: box.color } : { ...box, opacity: 0.8 }
 }
