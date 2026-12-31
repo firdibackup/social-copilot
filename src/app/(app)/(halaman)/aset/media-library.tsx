@@ -22,6 +22,9 @@ export function MediaLibrary({ library, group }: { library: Library; group: Libr
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set())
   const [open, setOpen] = useState<VideoMedia | null>(null)
   const [busy, setBusy] = useState(false)
+  // The library keeps its last error; another tab has nothing to do with it.
+  const [refused, setRefused] = useState(false)
+  const problem = refused ? library.error : null
   const files = library.files?.filter((file) => groupOf(file) === group) ?? []
   const selected = files.filter((file) => picked.has(file.id))
   // Pictures are uploaded with the photos for posts, which the editor lists too.
@@ -30,6 +33,7 @@ export function MediaLibrary({ library, group }: { library: Library; group: Libr
   const remove = async (gone: readonly VideoMedia[]) => {
     setBusy(true)
     const whole = await library.remove(gone)
+    setRefused(!whole)
     if (whole) { setPicked(new Set()); setOpen(null) }
     setBusy(false)
     return whole
@@ -38,7 +42,7 @@ export function MediaLibrary({ library, group }: { library: Library; group: Libr
     <div className="space-y-4">
       {uploads && <DropBox library={library} kind={uploads} />}
       {library.full && <p role="alert" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">{errors('storage')}</p>}
-      {library.error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">{errors(library.error)}</p>}
+      {problem && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">{errors(problem)}</p>}
       {library.sending.length > 0 && (
         <ul className="space-y-2">
           {library.sending.map((one) => (
@@ -76,7 +80,7 @@ export function MediaLibrary({ library, group }: { library: Library; group: Libr
           {files.some((file) => ['link', 'commons', 'pexels', 'pixabay'].includes(file.origin)) && <p className="text-xs text-ink-muted">{t('swept')}</p>}
         </>
       )}
-      {open && <Viewer key={open.id} file={open} busy={busy} problem={library.error} remove={() => remove([open])} close={() => setOpen(null)} />}
+      {open && <Viewer key={open.id} file={open} busy={busy} problem={problem} remove={() => remove([open])} close={() => setOpen(null)} />}
     </div>
   )
 }
@@ -127,7 +131,7 @@ function Tile({ file, checked, toggle, open }: { file: VideoMedia; checked: bool
       <div className={`group/tile relative overflow-hidden rounded-lg bg-zinc-100 ring-2 transition-shadow ${checked ? 'ring-accent' : 'ring-transparent'}`}>
         <button type="button" disabled={!ready} onClick={open} aria-label={t('open', { name })} className="relative flex aspect-square w-full items-center justify-center text-ink-muted focus-visible:outline-2 focus-visible:outline-accent">
           {/* eslint-disable-next-line @next/next/no-img-element -- a signed link of one hour, already small */}
-          {picture ? <img src={plainUrl(picture)} alt="" loading="lazy" decoding="async" className="size-full object-cover" /> : <Icon size={32} aria-hidden="true" />}
+          {picture ? <img src={plainUrl(picture)} alt="" loading="lazy" decoding="async" className="size-full object-cover" /> : !(ready && file.kind !== 'image') && <Icon size={32} aria-hidden="true" />}
           {ready && file.kind !== 'image' && <span aria-hidden="true" className="absolute inset-0 flex items-center justify-center"><span className="flex size-10 items-center justify-center rounded-full bg-zinc-950/60 text-white transition-transform group-hover/tile:scale-110"><Play size={18} fill="currentColor" className="ml-0.5" /></span></span>}
           {file.durationMs > 0 && <span className="absolute right-2 bottom-2 rounded bg-zinc-950/75 px-1.5 py-0.5 text-xs font-medium text-white tabular-nums">{clock(file.durationMs)}</span>}
           {!ready && (

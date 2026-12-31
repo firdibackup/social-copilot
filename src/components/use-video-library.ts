@@ -75,11 +75,11 @@ export function useVideoLibrary(initial?: readonly VideoMedia[]): Library {
   const arrived = (file: VideoMedia) => setList((before) => [file, ...(before ?? []).filter((one) => one.id !== file.id)])
   const remove: Library['remove'] = async (files) => {
     const [first] = files
+    setError(null)
     if (!first || !await confirmDialog({
       title: files.length === 1 ? t('media.removeAsk', { name: first.title || t('media.unnamed') }) : t('media.removeMany', { count: files.length }),
       description: t('media.removeNote', { count: files.length }), confirmLabel: t('media.remove'), tone: 'danger',
     })) return false
-    setError(null)
     let whole = true
     for (const file of files) {
       try {
