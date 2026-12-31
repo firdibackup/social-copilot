@@ -37,8 +37,9 @@ export function Shelves({ ref, px, label, drag, gestures }: { ref: RefObject<HTM
   const lane = drag?.lane
 
   const rowName = ({ kind, ids }: Shelf) => {
-    const only = kind === 'overlay' && ids.length === 1 && doc.overlays.find((item) => item.id === ids[0])
-    return (only && nameOf(only)) || tl(NAME[kind])
+    const overlay = ids.length === 1 && doc.overlays.find((item) => item.id === ids[0])
+    const text = ids.length === 1 && kind === 'text' && doc.texts.find((item) => item.id === ids[0])
+    return (overlay ? nameOf(overlay) : text ? text.text : '') || tl(NAME[kind])
   }
   const keys = (event: KeyboardEvent, at: number) => {
     const gap = { ArrowUp: at + 2, ArrowDown: at - 1 }[event.key]
