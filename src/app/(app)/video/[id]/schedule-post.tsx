@@ -1,41 +1,37 @@
 'use client'
 
-import { CalendarClock, CircleAlert, CircleCheck, LoaderCircle } from 'lucide-react'
-import Link from 'next/link'
+import { CalendarClock, CircleAlert, GalleryVerticalEnd, LoaderCircle } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useTranslations } from 'next-intl'
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { PlatformRow, TikTokRow } from '@/app/(app)/buat/platform-dialog'
 import { TikTokDialog } from '@/app/(app)/buat/tiktok-dialog'
 import { InstagramIcon, ThreadsIcon } from '@/components/platform-icons'
 import { showUpgradeDialog } from '@/components/upgrade-dialog'
-import { CAPTION_MAX_LENGTH, inspectCaption } from '@/lib/caption'
+import { inspectCaption } from '@/lib/caption'
 import { firstOpenDay, formatTime, parseWibInput, slotLabel, suggestedSlot, timesOn, toWibInput } from '@/lib/format'
 import { THREADS_TEXT_LIMIT } from '@/lib/thread-items'
 import { errorCode, videoApi } from '@/lib/video/client'
 import { creditLines } from '@/lib/video/compose'
 import type { PostPlan, VideoErrorCode, VideoRender } from '@/lib/video/options'
+import { CaptionField } from './caption-field'
 import { ALERT, cx, FIELD, FOCUS, Note, PRIMARY, SECONDARY, Segmented, Switch } from './controls'
 import { useEditor } from './editor-context'
+import { BlockNote, CoverFrame, CoverSlider, ExportPrice, MadeCover, useCoverAt, useExportBlock, useExportTerms } from './finish-parts'
 import { useInstagram } from './instagram'
 
 const TALL = 'h-11'
 const LINK = 'font-medium text-ink underline underline-offset-2'
 type When = 'slot' | 'own' | 'now'
 
-/** What became of the video: a day on the calendar, on its way, or a draft. */
-export interface Outcome { kind: 'scheduled' | 'sent' | 'drafted'; at: string; places: string[] }
-
 interface ScheduleProps {
-  file: VideoRender
-  picture: ReactNode
+  /** The file of exactly what is in the editor; null when the video is still to be made, which then goes on by itself. */
+  file: VideoRender | null
   caption: string
   setCaption: (caption: string) => void
-  toFile: () => void
-  done: (outcome: Outcome) => void
 }
 
-/** Where the finished video goes and when, the same choices as for a carousel. Read again at every opening, so an account that was just connected is there. */
+/** Where the video goes and when, the same choices as for a carousel. Read again at every opening, so an account that was just connected is there. */
 export function SchedulePost(props: ScheduleProps) {
   const { project } = useEditor()
   const t = useTranslations('video')
@@ -61,15 +57,14 @@ export function SchedulePost(props: ScheduleProps) {
   return <p role="status" className="flex min-h-64 items-center justify-center gap-2 p-5 text-sm text-ink-muted"><LoaderCircle size={16} className="animate-spin motion-reduce:animate-none" aria-hidden="true" />{t('halaman.schedule.loading')}</p>
 }
 
-function ScheduleForm({ file, picture, caption, setCaption, toFile, done, plan: { post, targets, platforms: { reels, threads, tiktok }, slots } }: ScheduleProps & { plan: PostPlan }) {
-  const { project, doc, locale, cover } = useEditor()
+function ScheduleForm({ file, caption, setCaption, plan: { post, targets, platforms: { reels, threads, tiktok }, slots, captionCost } }: ScheduleProps & { plan: PostPlan }) {
+  const { doc, locale, cover, total, closeFinish, openPanel, render: { job, schedule } } = useEditor()
   const t = useTranslations('video')
   const h = useTranslations('video.halaman.schedule')
   const p = useTranslations('editor.platformDialog')
   const router = useRouter()
   const instagram = useInstagram()
   const id = useId()
-  const saved = useRef(caption)
   const [now] = useState(() => new Date())
   const planned = post?.status === 'scheduled' && post.scheduledAt ? new Date(post.scheduledAt) : null
   const isOut = post?.status === 'published'
@@ -94,6 +89,15 @@ function ScheduleForm({ file, picture, caption, setCaption, toFile, done, plan: 
   const [credited, setCredited] = useState(true)
   const [posting, setPosting] = useState<'post' | 'draft' | null>(null)
   const [error, setError] = useState<VideoErrorCode | null>(null)
+  const [aiCost, setAiCost] = useState(captionCost)
+  const [writing, setWriting] = useState(false)
+  const coverAt = useCoverAt()
+  const [still, setStill] = useState('')
+  // With a file, or one being made already, nothing has to be paid here.
+  const toMake = !file && !job
+  const terms = useExportTerms(toMake)
+  const found = useExportBlock(terms)
+  const block = toMake ? found : null
 
   const missing = creditLines(doc).filter((line) => !caption.includes(line))
   const whole = credited && missing.length ? [caption.trimEnd(), missing.join('\n')].filter(Boolean).join('\n\n') : caption
@@ -103,31 +107,27 @@ function ScheduleForm({ file, picture, caption, setCaption, toFile, done, plan: 
   const at = when === 'slot' ? slot : when === 'own' && hour ? `${day}T${hour}` : ''
   const somewhere = onInstagram || onThreads
 
+  const closed = posting !== null || writing || block !== null || errors.length > 0
+
   const send = async (kind: 'post' | 'draft') => {
     setPosting(kind)
     setError(null)
     const asDraft = kind === 'draft'
     try {
-      await videoApi(`projects/${project.id}/post`, {
-        method: 'POST',
+      const atOnce = !asDraft && when === 'now'
+      await schedule({
         // A draft may wait without a place: it stays an Instagram draft, as in Buat.
-        body: { caption: whole, instagram: onInstagram || !somewhere, story: onInstagram && story, threads: onThreads, tiktok: somewhere ? toTikTok : null, ...(!asDraft && (when === 'now' ? { now: true } : { at })) },
-      })
-      const places = [onInstagram && (instagram ? `Instagram @${instagram.username}` : 'Instagram'), onThreads && 'Threads', toTikTok && 'TikTok'].filter((place) => typeof place === 'string')
-      done({ kind: asDraft ? 'drafted' : when === 'now' ? 'sent' : 'scheduled', at, places })
+        caption: whole, instagram: onInstagram || !somewhere, story: onInstagram && story, threads: onThreads, tiktok: somewhere ? toTikTok : null, coverAtMs: Math.round(coverAt.coverAtMs),
+        ...(!asDraft && (atOnce ? { now: true } : { at })),
+      }, { now: atOnce, at: asDraft || atOnce ? null : parseWibInput(at)?.toISOString() ?? null })
+      // On to the calendar, where it is seen being made; only the list shows what has no day. The form stays as it is until that page is there.
+      router.push(asDraft || atOnce ? '/kalender?tampilan=daftar' : `/kalender?bulan=${at.slice(0, 7)}`)
     } catch (cause) {
       const code = errorCode(cause)
       setError(code)
       if (code === 'trial' || code === 'plan_needed') void showUpgradeDialog(router.push)
-    } finally {
       setPosting(null)
     }
-  }
-  const keep = () => {
-    if (caption === saved.current) return
-    const before = saved.current
-    saved.current = caption
-    videoApi(`projects/${project.id}`, { method: 'PATCH', body: { caption } }).catch((cause: unknown) => { saved.current = before; setError(errorCode(cause)) })
   }
   const connect = (text: 'message2' | 'message4', link: 'message3' | 'message5', href: string) => <>{p(text)}{' '}<a href={href} className={LINK}>{p(link)}</a></>
 
@@ -135,10 +135,15 @@ function ScheduleForm({ file, picture, caption, setCaption, toFile, done, plan: 
     <>
       <div className="grid gap-5 p-5 sm:grid-cols-[200px_minmax(0,1fr)]">
         <div className="mx-auto w-full max-w-[200px] max-sm:max-w-[120px]">
-          {picture}
-          <button type="button" onClick={toFile} className={cx('mt-1 inline-flex min-h-11 w-full items-center justify-center rounded-lg px-2 text-center text-sm font-semibold text-accent-deep hover:bg-accent-soft', FOCUS)}>{h('toFile')}</button>
+          {cover ? <MadeCover url={cover.url} /> : file ? (
+            // eslint-disable-next-line @next/next/no-img-element -- a signed link of one hour
+            <img src={file.coverUrl} alt={t('halaman.finish.cover')} className="w-full rounded-lg bg-black" style={{ aspectRatio: `${file.width} / ${file.height}` }} />
+          ) : <CoverFrame />}
+          {!cover && toMake && <div className="mt-2"><CoverSlider at={coverAt} /></div>}
+          {!job && <button type="button" onClick={() => { closeFinish(); openPanel('cover') }} className={cx('relative left-1/2 mt-1 inline-flex min-h-11 w-max -translate-x-1/2 items-center gap-2 rounded-lg px-2 text-sm font-semibold text-accent-deep hover:bg-accent-soft', FOCUS)}><GalleryVerticalEnd size={16} aria-hidden="true" />{t(`halaman.finish.${cover ? 'editCover' : 'makeCover'}`)}</button>}
         </div>
         <div className="min-w-0 space-y-5">
+          {block && <BlockNote block={block} terms={terms} />}
           {planned && <Note tone="warn" icon={CalendarClock} title={h('planned', { when: slotLabel(planned, now, locale) })} text={h('plannedMove')} />}
           {isOut && <Note tone="warn" icon={CircleAlert} title={h('isOut')} text={h('isOutText')} />}
           <section aria-labelledby={`${id}-where`}>
@@ -158,7 +163,7 @@ function ScheduleForm({ file, picture, caption, setCaption, toFile, done, plan: 
                 note={threads.link === 'none' ? connect('message2', 'message3', '/api/auth/threads/start') : threads.link === 'needs_reconnect' ? connect('message4', 'message5', '/api/auth/threads/start') : null}>
                 {onThreads && whole.length > THREADS_TEXT_LIMIT && <p className="pl-12 text-xs text-ink-muted">{h('threadsLong', { max: THREADS_TEXT_LIMIT })}</p>}
               </PlatformRow>
-              {tiktok && <TikTokRow {...tiktok} enabled={toTikTok !== null} onOpen={() => { setTiktokOpened((count) => count + 1); tiktokDialog.current?.showModal() }} />}
+              {tiktok && <TikTokRow {...tiktok} enabled={toTikTok !== null} onOpen={() => { setStill(previewStill()); setTiktokOpened((count) => count + 1); tiktokDialog.current?.showModal() }} />}
             </ul>
             {!somewhere && <p className="mt-2 text-xs text-ink-muted">{h(toTikTok ? 'pickWithTikTok' : 'pick')}</p>}
           </section>
@@ -191,16 +196,9 @@ function ScheduleForm({ file, picture, caption, setCaption, toFile, done, plan: 
                 </div>
                 <p className="text-xs text-ink-muted">{h(hour ? 'soonest' : 'pastDay')}</p>
               </>
-            ) : <p className="text-xs text-ink-muted">{h('nowHint')}</p>}
+            ) : <p className="text-xs text-ink-muted">{h(file ? 'nowHint' : 'nowHintMade')}</p>}
           </section>
-          <div>
-            <div className="mb-1 flex items-baseline justify-between gap-3">
-              <label htmlFor={`${id}-caption`} className="text-sm font-semibold">{t('finish.caption')}</label>
-              <span id={`${id}-count`} className={cx('text-xs tabular-nums', errors.length ? 'font-semibold text-red-700' : 'text-ink-muted')}>{h('count', { count: length.toLocaleString(locale), max: CAPTION_MAX_LENGTH.toLocaleString(locale) })}</span>
-            </div>
-            <textarea id={`${id}-caption`} rows={5} value={caption} aria-invalid={errors.length > 0 || undefined} aria-describedby={`${id}-count`} onChange={(event) => setCaption(event.target.value)} onBlur={keep} className={cx(FIELD, 'py-2 max-lg:text-base')} />
-            {errors.map((line) => <p key={line} role="alert" className="mt-1 text-xs text-red-700">{line}</p>)}
-          </div>
+          <CaptionField caption={caption} setCaption={setCaption} cost={aiCost} setCost={setAiCost} length={length} errors={errors} busy={writing} setBusy={setWriting} auto={!block && (!toMake || terms !== null)} />
           {missing.length > 0 && (
             <div className="space-y-1">
               <Switch label={t('finish.credits')} on={credited} onChange={setCredited} />
@@ -211,36 +209,30 @@ function ScheduleForm({ file, picture, caption, setCaption, toFile, done, plan: 
       </div>
       <div className="sticky bottom-0 space-y-2 border-t border-hairline bg-white px-5 py-3">
         {error && <p role="alert" className={ALERT}>{t(`errors.${error}`)}</p>}
+        {!file && !block && <p className="text-sm text-ink-muted sm:text-right">{h('madeAfter')}</p>}
         <div className="flex flex-wrap justify-end gap-2">
-          <button type="button" disabled={posting !== null || errors.length > 0} className={cx(SECONDARY, TALL, 'max-sm:flex-1')} onClick={() => void send('draft')}>{posting === 'draft' ? h('saving') : h(planned ? 'saveLoosen' : 'saveDraft')}</button>
-          <button type="button" disabled={posting !== null || errors.length > 0 || !somewhere || (when !== 'now' && !at)} className={cx(PRIMARY, TALL, 'max-sm:flex-1')} onClick={() => void send('post')}>{posting === 'post' ? h('saving') : h(when === 'now' ? 'confirmNow' : planned ? 'confirmMove' : 'confirm')}</button>
+          <button type="button" disabled={closed} className={cx(SECONDARY, TALL, 'max-sm:flex-1')} onClick={() => void send('draft')}>{posting === 'draft' ? h('saving') : h(planned ? 'saveLoosen' : 'saveDraft')}</button>
+          <button type="button" disabled={closed || !somewhere || (when !== 'now' && !at)} className={cx(PRIMARY, TALL, 'max-sm:flex-1')} onClick={() => void send('post')}>{posting === 'post' ? h('saving') : h(when === 'now' ? 'confirmNow' : planned ? 'confirmMove' : 'confirm')}</button>
         </div>
+        {toMake && terms && !block && <div className="flex sm:justify-end"><ExportPrice terms={terms} /></div>}
         <p className="text-xs text-ink-muted sm:text-right">{t('finish.rights')}</p>
       </div>
       {tiktok && (
         <TikTokDialog dialogRef={tiktokDialog} opened={tiktokOpened} link={tiktok.link} isOut={false}
           current={toTikTok && { enabled: true, status: 'pending', lastError: null, permalink: null, options: toTikTok }}
-          photos={[{ id: 'cover', url: cover?.url ?? file.coverUrl }]} video={{ url: file.url, seconds: file.durationMs / 1000 }} caption={whole}
+          photos={[{ id: 'cover', url: cover?.url ?? file?.coverUrl ?? still }]} video={{ url: file?.url ?? null, seconds: (file?.durationMs ?? total) / 1000 }} caption={whole}
           onSave={async (options) => { setToTikTok(options); return null }} onRemove={async () => { setToTikTok(null); return null }} />
       )}
     </>
   )
 }
 
-export function Posted({ outcome: { kind, at, places }, leave }: { outcome: Outcome; leave: () => void }) {
-  const { locale } = useEditor()
-  const h = useTranslations('video.halaman')
-  const t = useTranslations('video.finish')
-  const when = parseWibInput(at)
-  const list = new Intl.ListFormat(locale).format(places)
-  return (
-    <div className="space-y-4 p-5">
-      <p role="status" className="flex items-start gap-2 text-sm"><CircleCheck size={18} className="shrink-0 text-mint-ink" aria-hidden="true" />{kind === 'drafted' ? h('schedule.draftedText') : kind === 'sent' ? h('schedule.sentText', { places: list }) : when && h('schedule.scheduledText', { when: slotLabel(when, new Date(), locale), places: list })}</p>
-      <div className="flex flex-wrap gap-2">
-        {/* A draft has no day, so only the list shows it. */}
-        <Link href={kind === 'scheduled' ? `/kalender?bulan=${at.slice(0, 7)}` : '/kalender?tampilan=daftar'} className={cx(PRIMARY, TALL)}>{t('calendar')}</Link>
-        <button type="button" className={cx(SECONDARY, TALL)} onClick={leave}>{h('finish.keepEditing')}</button>
-      </div>
-    </div>
-  )
+/** The picture in the preview now, for a video that has no file to take one from. */
+function previewStill(): string {
+  try {
+    return document.querySelector<HTMLCanvasElement>('canvas[role="img"]')?.toDataURL('image/jpeg', 0.7) ?? ''
+  } catch {
+    // A canvas that holds a picture of another site doesn't give itself away.
+    return ''
+  }
 }

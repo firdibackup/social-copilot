@@ -42,17 +42,16 @@ export async function saveSlots(userId: string, accountId: string, slots: readon
   )
 }
 
-/** The times of the account's scheduled and published posts in [from, to): the slots they take. */
+/** The times in [from, to) the account's scheduled and published posts take, and its planned Reels whose video is still being made. */
 export async function listTakenTimes(userId: string, accountId: string, from: Date, to: Date): Promise<Date[]> {
-  const rows = unwrap(
-    await db()
-      .from('posts')
-      .select('scheduled_at')
-      .eq('user_id', userId)
-      .eq('account_id', accountId)
-      .in('status', TAKING_STATUSES)
-      .gte('scheduled_at', from.toISOString())
-      .lt('scheduled_at', to.toISOString()),
-  ) as { scheduled_at: string }[]
-  return rows.map((row) => new Date(row.scheduled_at))
+  const [posts, planned] = await Promise.all([
+    db().from('posts').select('scheduled_at').eq('user_id', userId).eq('account_id', accountId).in('status', TAKING_STATUSES)
+      .gte('scheduled_at', from.toISOString()).lt('scheduled_at', to.toISOString()),
+    db().from('video_jobs').select('at:payload->post->>at').eq('user_id', userId).eq('account_id', accountId).eq('kind', 'render')
+      .in('status', ['pending', 'running']).gte('payload->post->>at', from.toISOString()).lt('payload->post->>at', to.toISOString()),
+  ])
+  return [
+    ...(unwrap(posts) as { scheduled_at: string }[]).map((row) => row.scheduled_at),
+    ...(unwrap(planned) as unknown as { at: string }[]).map((row) => row.at),
+  ].map((time) => new Date(time))
 }

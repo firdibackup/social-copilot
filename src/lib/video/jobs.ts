@@ -25,12 +25,19 @@ export interface VideoJobRow {
   lease: string
   created_at: string
 }
-const COLUMNS = 'id, kind, status, project_id, asset_id, result, step, progress, error_code, created_at'
+const COLUMNS = 'id, kind, status, project_id, asset_id, result, step, progress, error_code, created_at, plan:payload->post'
 
-export const toVideoJob = (row: Pick<VideoJobRow, 'id' | 'kind' | 'status' | 'project_id' | 'asset_id' | 'result' | 'step' | 'progress' | 'error_code' | 'created_at'>): VideoJob => ({
+/** Only when it goes out: the rest of the plan is the server's (reel-plan.ts). */
+function readPlanTime(plan: unknown): VideoJob['plan'] {
+  if (!plan || typeof plan !== 'object') return null
+  const { at, now } = plan as { at?: unknown; now?: unknown }
+  return { at: typeof at === 'string' ? at : null, now: now === true }
+}
+
+export const toVideoJob = (row: Pick<VideoJobRow, 'id' | 'kind' | 'status' | 'project_id' | 'asset_id' | 'result' | 'step' | 'progress' | 'error_code' | 'created_at'> & { plan?: unknown }): VideoJob => ({
   id: row.id, kind: row.kind, status: row.status, step: JOB_STEPS.find((step): step is JobStep => step === row.step) ?? '', progress: row.progress,
   error: row.status !== 'failed' ? null : isVideoError(row.error_code) ? row.error_code : 'server',
-  projectId: row.project_id, assetId: row.asset_id, result: row.result, createdAt: row.created_at,
+  projectId: row.project_id, assetId: row.asset_id, result: row.result, createdAt: row.created_at, plan: readPlanTime(row.plan),
 })
 
 /** The day's limit of this kind of work. The test site may have more (`VIDEO_DAILY_LIMIT`), so that testing isn't held up; it is never less. */
@@ -51,7 +58,7 @@ export async function enqueueVideoJob({ userId, accountId }: AccountScope, job: 
 }
 
 export async function getVideoJob(userId: string, id: string): Promise<VideoJob | null> {
-  const row = unwrap(await db().from('video_jobs').select(COLUMNS).eq('id', id).eq('user_id', userId).maybeSingle()) as VideoJobRow | null
+  const row = unwrap(await db().from('video_jobs').select(COLUMNS).eq('id', id).eq('user_id', userId).maybeSingle()) as unknown as VideoJobRow | null
   return row && toVideoJob(row)
 }
 
@@ -59,7 +66,7 @@ export async function getVideoJob(userId: string, id: string): Promise<VideoJob 
 export async function projectJobs(userId: string, projectIds: readonly string[]): Promise<VideoJob[]> {
   if (!projectIds.length) return []
   const rows = unwrap(await db().from('video_jobs').select(COLUMNS).eq('user_id', userId).in('project_id', [...projectIds]).in('kind', ['script', 'reel', 'render'])
-    .order('created_at', { ascending: false }).limit(1000)) as VideoJobRow[]
+    .order('created_at', { ascending: false }).limit(1000)) as unknown as VideoJobRow[]
   const newest = new Map<string, VideoJobRow>()
   for (const row of rows) if (!newest.has(`${row.project_id}:${row.kind}`)) newest.set(`${row.project_id}:${row.kind}`, row)
   return [...newest.values()].map(toVideoJob)

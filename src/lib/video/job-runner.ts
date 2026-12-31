@@ -29,6 +29,7 @@ import { MIN_RENDER_MS, type AssetKind, type JobStep, type MediaHit, type VoiceN
 import { prepareFile } from './prepare'
 import { deleteVideoProject, loadVideoProject, type StoredRender } from './projects'
 import { makeReel, writeReelDraft, type ReelPayload } from './reel'
+import { placePlannedPost } from './reel-plan'
 import type { RenderFile } from './render'
 import { removeVideoFiles, saveSigned, signVideoPaths, storeVideoFile } from './storage'
 import { docAssetIds, docDurationMs } from './timeline'
@@ -229,6 +230,7 @@ async function drawExport(context: JobContext, { doc, revision }: Awaited<Return
   }
   await removeVideoFiles(old.filter((path) => path !== render.path && path !== render.coverPath))
     .catch((error: unknown) => console.error('[video] render lama gagal dihapus, dibersihkan nanti:', describeError(error)))
+  await placePlannedPost(job.id).catch((error: unknown) => console.error('[video] rencana posting gagal dibaca, dicoba lagi nanti:', describeError(error)))
 }
 
 const runScript = (context: JobContext) => writeReelDraft(context, context.job.payload as unknown as ReelPayload)
