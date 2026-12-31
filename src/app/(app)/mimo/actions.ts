@@ -122,7 +122,7 @@ export async function saveIdeasAction(sessionId: string, messageId: string, keys
     const picked = message?.parts.flatMap((part) => (part.type === 'ideas' ? part.items : [])).filter((item) => Array.isArray(keys) && keys.includes(item.key)) ?? []
     if (picked.length === 0) return t('notFound')
     await Promise.all(picked.map((item) =>
-      ensureIdea(userId, accountId, item.key, { title: item.title, pillarId: item.pillarId }, item.angle && `Sudut konten: ${item.angle}`)))
+      ensureIdea(userId, accountId, item.key, { title: item.title, pillarId: item.pillarId }, [item.angle && `Sudut konten: ${item.angle}`, item.sourced].filter(Boolean).join('\n'))))
   } catch (error) {
     console.error('[mimo] ide gagal disimpan:', describeError(error))
     return t('failed')
