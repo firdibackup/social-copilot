@@ -53,8 +53,10 @@ export function AssetLibraryView({ library, media, websiteUrl, rates }: AssetLib
   // Without the video editor there are photos only.
   const tab = media === null && (chosen === 'video' || chosen === 'audio') ? 'mine' : chosen
   // Pictures made for or uploaded in the video editor, beside those for posts.
-  const [fromEditor, setFromEditor] = useState(false)
+  const [source, setSource] = useState<'posts' | 'editor' | null>(null)
   const editorPictures = (tab === 'mine' || tab === 'ai') && countOf(tab) > 0
+  // Without a choice an empty list of AI pictures gives way; an empty one of photos is where they are uploaded.
+  const fromEditor = source ? source === 'editor' : tab === 'ai' && library.ai.length === 0
   const [filter, setFilter] = useState<string | null>(null)
   const [picked, setPicked] = useState<Set<string>>(new Set())
   const [editingId, setEditingId] = useState<string | null>(null)
@@ -106,7 +108,7 @@ export function AssetLibraryView({ library, media, websiteUrl, rates }: AssetLib
 
   function switchTab(next: Tab) {
     setTab(next)
-    setFromEditor(false)
+    setSource(null)
     setPicked(new Set())
     const url = new URL(window.location.href)
     url.searchParams.set('tab', TAB_NAMES[next])
@@ -131,7 +133,7 @@ export function AssetLibraryView({ library, media, websiteUrl, rates }: AssetLib
       )}
 
       <div className="flex items-end gap-2 border-b border-hairline">
-        <div data-tour="aset-jenis" role="tablist" aria-label={t('assetLibrary.text1')} className="flex min-w-0 gap-1 overflow-x-auto overflow-y-hidden">
+        <div data-tour="aset-jenis" role="tablist" aria-label={t('assetLibrary.text1')} className="flex min-w-0 overflow-x-auto overflow-y-hidden [scrollbar-width:none] sm:gap-1">
           {(
             [
               ['mine', t('assetLibrary.text2'), library.mine.length + countOf('mine')],
@@ -147,11 +149,11 @@ export function AssetLibraryView({ library, media, websiteUrl, rates }: AssetLib
               role="tab"
               aria-selected={tab === value}
               onClick={() => switchTab(value)}
-              className={`inline-flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2.5 text-sm font-medium transition-colors ${
+              className={`inline-flex shrink-0 items-center gap-1 border-b-2 px-2 py-2.5 sm:gap-1.5 sm:px-3 text-sm font-medium transition-colors ${
                 tab === value ? 'border-accent text-accent-deep' : 'border-transparent text-ink-muted hover:text-ink'
               }`}
             >
-              <Icon size={14} aria-hidden="true" />
+              <Icon size={14} aria-hidden="true" className="max-sm:hidden" />
               {label}
               <span className="text-xs text-ink-soft">{count}</span>
             </button>
@@ -175,7 +177,7 @@ export function AssetLibraryView({ library, media, websiteUrl, rates }: AssetLib
       {editorPictures && (
         <div role="group" aria-label={t('media.origin')} className="flex flex-wrap gap-1.5">
           {([false, true] as const).map((editor) => (
-            <button key={String(editor)} type="button" aria-pressed={fromEditor === editor} onClick={() => { setFromEditor(editor); setPicked(new Set()) }}
+            <button key={String(editor)} type="button" aria-pressed={fromEditor === editor} onClick={() => { setSource(editor ? 'editor' : 'posts'); setPicked(new Set()) }}
               className={`min-h-9 rounded-full border px-3 text-xs font-medium focus-visible:outline-2 focus-visible:outline-accent ${fromEditor === editor ? 'border-accent bg-accent-soft text-accent-deep' : 'border-hairline text-ink-muted hover:text-ink'}`}>
               {t(editor ? 'media.fromEditor' : 'media.forPosts')} <span className="tabular-nums">{editor ? countOf(tab) : library[tab].length}</span>
             </button>
