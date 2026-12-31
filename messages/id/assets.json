@@ -257,11 +257,11 @@
     "clean": "Rapikan penyimpanan",
     "left": "Sisa {left}",
     "used": "{used} terpakai dari {quota}",
-    "split": "Foto dan gambar {photos} · File video {video}",
+    "split": "Foto dan gambar {photos} · Video dan audio {video}",
     "rooms": {
       "all": "Penyimpanan",
       "photos": "Foto dan gambar",
-      "video": "File video"
+      "video": "Video dan audio"
     },
     "low": "Hampir penuh. Hapus file yang tidak dipakai supaya tetap bisa menambah file baru.",
     "full": "Penuh. File baru belum bisa disimpan sampai kamu menghapus yang tidak dipakai.",

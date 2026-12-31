@@ -257,11 +257,11 @@
     "clean": "Clean up storage",
     "left": "{left} left",
     "used": "{used} used of {quota}",
-    "split": "Photos and images {photos} · Video files {video}",
+    "split": "Photos and images {photos} · Video and audio {video}",
     "rooms": {
       "all": "Storage",
       "photos": "Photos and images",
-      "video": "Video files"
+      "video": "Video and audio"
     },
     "low": "Almost full. Delete files you don't use so you can keep adding new ones.",
     "full": "Full. New files can't be saved until you delete some you don't use.",
