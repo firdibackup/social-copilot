@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useVideoLibrary } from '@/components/use-video-library'
 import type { Locale } from '@/i18n/locale-config'
 import { errorCode, videoApi } from '@/lib/video/client'
 import { cutByLimit, insertAudio, insertClip, insertMusic, insertOverlay, replaceFile, stockCredit } from '@/lib/video/compose'
@@ -32,7 +33,6 @@ import { useTheme } from './theme'
 import { itemActions } from './use-actions'
 import { useFiles } from './use-files'
 import { useFocus, useWayIn, Whole } from './use-focus'
-import { useLibrary } from './use-library'
 import { usePlayer } from './use-player'
 import { useProject } from './use-project'
 import { useRender } from './use-render'
@@ -67,7 +67,7 @@ export function VideoEditor({ project, locale, reload }: { project: VideoProject
   const assets = useMemo(() => Object.fromEntries(Object.values(files).flatMap((file) => file.url ? [[file.id, { url: file.url, kind: file.kind }]] : [])), [files])
   const { state, playhead, seek, pause, toggle } = usePlayer(canvas, doc, assets, (assetId) => { if (assetId) renew() })
   const render = useRender(project, flush)
-  const library = useLibrary()
+  const library = useVideoLibrary()
   const voices = useVoices({ doc: rootDoc, latest: latestRoot, edit: editRoot, files, addFiles, playhead })
   const theme = useTheme()
   const wide = useSyncExternalStore(watchWidth, () => window.matchMedia(WIDE).matches, () => true)

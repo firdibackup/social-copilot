@@ -1,5 +1,5 @@
-import { CREDIT_Y, isCreditOf, newAudio, newClip, newCredit, newId, newOverlay, PHOTO_MS, playToEnd, textHeight } from './defaults'
-import { VIDEO_MAX_MS, VIDEO_SIZES, type AudioItem, type CaptionWord, type Media, type TextItem, type VideoDoc } from './doc'
+import { CREDIT_Y, emptyDoc, isCreditOf, newAudio, newClip, newCredit, newId, newOverlay, PHOTO_MS, playToEnd, textHeight } from './defaults'
+import { VIDEO_MAX_MS, VIDEO_SIZES, type AudioItem, type CaptionWord, type Media, type TextItem, type VideoDoc, type VideoRatio } from './doc'
 import { clipSpans, pagesOf, retimeWords, trim } from './engine'
 import { follow } from './engine/attach'
 import type { VideoMedia } from './options'
@@ -62,6 +62,15 @@ export function insertClip(doc: VideoDoc, file: VideoMedia, atMs: number, droppe
   const { clip, clips, next } = put(durationMs)
   const picture = pictureSpan(clipSpans({ clips }), index)
   return { doc: { ...next, texts: withCredit(doc, next.texts, file.credit, picture.startMs, picture.endMs - picture.startMs) }, id: clip.id }
+}
+
+/** A new video of one file, in the shape closest to the file's own; a sound plays over an empty video. */
+export function startWith(file: VideoMedia): VideoDoc {
+  if (file.kind === 'audio') return insertMusic(emptyDoc(), { assetId: file.id, durationMs: file.durationMs }).doc
+  const off = (ratio: VideoRatio) => Math.abs(Math.log((VIDEO_SIZES[ratio].width / VIDEO_SIZES[ratio].height) / (file.width / file.height || 9 / 16)))
+  const [ratio] = (Object.keys(VIDEO_SIZES) as VideoRatio[]).toSorted((a, b) => off(a) - off(b))
+  const doc = emptyDoc(ratio)
+  return insertClip(doc, file, 0)?.doc ?? doc
 }
 
 /** Puts a picture or film above the main track, in its own shape. */

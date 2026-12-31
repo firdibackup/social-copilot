@@ -38,7 +38,7 @@
   },
   "assetLibrary": {
     "text1": "Jenis aset",
-    "text2": "Milik saya",
+    "text2": "Foto",
     "text3": "Hasil AI",
     "text4": "Rapikan penyimpanan",
     "text5": "Rapikan",
@@ -120,9 +120,52 @@
     "text24": "Akan dihapus",
     "selected": "{count} dari {total} dipilih"
   },
+  "media": {
+    "tabs": {
+      "video": "Video",
+      "audio": "Audio"
+    },
+    "origin": "Asal gambar",
+    "forPosts": "Untuk post",
+    "fromEditor": "Dari editor video",
+    "failed": "File video belum bisa dimuat. Muat ulang halaman ini.",
+    "upload": {
+      "video": "Unggah video",
+      "audio": "Unggah audio"
+    },
+    "limits": {
+      "video": "MP4, MOV, atau WebM, paling besar {megabytes} MB dan {minutes} menit. Bisa beberapa sekaligus, atau tarik ke sini.",
+      "audio": "MP3, M4A, atau WAV, paling besar {megabytes} MB dan {minutes} menit. Bisa beberapa sekaligus, atau tarik ke sini."
+    },
+    "wrong": {
+      "video": "Di sini hanya untuk video. File lain tidak ikut diunggah.",
+      "audio": "Di sini hanya untuk audio. File lain tidak ikut diunggah."
+    },
+    "empty": {
+      "video": "Belum ada video. Unggah video pertamamu, lalu pakai di editor video kapan saja.",
+      "audio": "Belum ada audio. Unggah lagu atau suara sendiri, lalu pakai di editor video kapan saja."
+    },
+    "unnamed": {
+      "image": "Gambar",
+      "video": "Video",
+      "audio": "Audio",
+      "ai": "Gambar AI"
+    },
+    "sending": "Mengunggah {percent}%",
+    "preparing": "Menyiapkan file…",
+    "dismiss": "Tutup pesan {name}",
+    "selectAll": "Pilih semua ({count})",
+    "selected": "{count} dipilih",
+    "delete": "Hapus",
+    "pick": "Pilih {name}",
+    "open": "Buka {name}",
+    "start": "Buat video dari ini",
+    "close": "Tutup",
+    "swept": "File dari tautan dan pencarian terhapus sendiri setelah 1 hari kalau tidak dipakai di video mana pun."
+  },
   "page": {
     "text1": "Aset",
-    "text2": "Foto milikmu, dari website, dan hasil AI. Kelompokkan foto per produk agar AI memakai produk yang benar saat membuat konten.",
+    "text2": "Semua foto, video, audio, dan hasil AI milikmu di satu tempat, juga yang diunggah dari editor video. Kelompokkan foto per produk agar AI memakai produk yang benar.",
     "text3": "Memuat foto…"
   },
   "productCard": {

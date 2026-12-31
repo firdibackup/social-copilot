@@ -7,15 +7,17 @@ import { useTranslations } from 'next-intl'
 import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react'
 import { confirmDialog } from '@/components/confirm-dialog'
 import { showUpgradeDialog, UPGRADE_HREF } from '@/components/upgrade-dialog'
+import type { Sending } from '@/components/use-video-library'
 import { errorCode, followJob, followMedia, plainUrl, videoApi } from '@/lib/video/client'
+import { groupOf } from '@/lib/video/library'
 import { IMAGE_PROMPT_MAX, type MediaHit, type VideoErrorCode, type VideoJob, type VideoMedia } from '@/lib/video/options'
 import { ALERT, Chips, clock, cx, FIELD, FOCUS, IconButton, Note, PRIMARY, SECONDARY, Sided } from './controls'
 import { DRAGGED_FILE } from './drop-zone'
 import { useEditor } from './editor-context'
+import { LibraryChips, type Shown } from './library-chips'
 import { useStock } from './stock'
 import { ContextMenu, type MenuEntry } from './timeline-menu'
 import { StorageNote, UploadButton } from './uploads'
-import type { Sending } from './use-library'
 
 export interface MediaActions {
   /** Without a moment: after the clip at the playhead. */
@@ -30,20 +32,20 @@ export interface MediaActions {
 
 interface ImagePrice { cost: number; left: number; trial: boolean }
 
-const TABS = ['mine', 'aset', 'backgrounds', 'search', 'link', 'ai'] as const
+const TABS = ['library', 'backgrounds', 'search', 'link', 'ai'] as const
 export const ACCEPT = 'video/mp4,video/quicktime,video/webm,.mkv,audio/*,image/jpeg,image/png,image/webp,image/avif'
 const GRID = 'grid grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] gap-x-2.5 gap-y-3'
 
-/** Files to put in the video: the owner's own, our backgrounds, Wikimedia Commons, a link, or one the AI draws (SPEK-UI 8.2). */
+/** Files to put in the video: the library of the Aset page, our backgrounds, Wikimedia Commons, a link, or one the AI draws (SPEK-UI 8.2). */
 export function MediaPanel() {
   const t = useTranslations('video.media')
   const { open } = useStock()
-  const [tab, setTab] = useState<(typeof TABS)[number]>('mine')
+  const [tab, setTab] = useState<(typeof TABS)[number]>('library')
   return (
     <Sided label={t('source')} value={tab} options={TABS.filter((key) => open || key !== 'backgrounds').map((key) => [key, t(key)] as const)} onChange={setTab}>
       <UploadButton from="media" accept={ACCEPT} className={cx(PRIMARY, 'w-full')}><Upload size={16} aria-hidden="true" />{t('upload')}</UploadButton>
-      <StorageNote openMine={tab === 'mine' ? null : () => setTab('mine')} />
-      {(tab === 'mine' || tab === 'aset') && <Files place={tab} />}
+      <StorageNote openLibrary={tab === 'library' ? null : () => setTab('library')} />
+      {tab === 'library' && <Files />}
       {tab === 'backgrounds' && <Backgrounds />}
       {/* These stay: what was typed, and a file still being fetched. */}
       <div hidden={tab !== 'search'}><Search /></div>
@@ -53,23 +55,25 @@ export function MediaPanel() {
   )
 }
 
-function Files({ place }: { place: 'mine' | 'aset' }) {
+function Files() {
   const t = useTranslations('video')
   const { panel, library, media: actions } = useEditor()
   const { load } = library
   const open = panel === 'media'
-  useEffect(() => { if (open) load(place) }, [open, place, load])
-  const files = library[place]
-  const sending = place === 'mine' ? library.sending.filter((one) => one.from === 'media') : []
+  const [shown, setShown] = useState<Shown>('all')
+  useEffect(() => { if (open) load() }, [open, load])
+  const files = library.files && library.files.filter((file) => shown === 'all' || groupOf(file) === shown)
+  const sending = library.sending.filter((one) => one.from === 'media')
   return (
     <div className="space-y-4">
+      <LibraryChips value={shown} onChange={setShown} />
       {library.error && <p role="alert" className={ALERT}>{t(`errors.${library.error}`)}</p>}
       {files === null && !library.error && <p role="status" className="text-sm text-ink-muted">{t('editor.loading')}</p>}
-      {files?.length === 0 && !sending.length && <p className="text-sm text-ink-muted">{t(place === 'aset' ? 'media.asetEmpty' : 'media.empty')}</p>}
+      {files?.length === 0 && !sending.length && <p className="text-sm text-ink-muted">{t(shown === 'all' ? 'media.empty' : 'media.emptyGroup')}</p>}
       <ul className={GRID}>
         {sending.map((one) => <UploadTile key={one.key} one={one} dismiss={() => library.dismiss(one.key)} />)}
-        {files?.map((file) => <FileTile key={file.id} file={file} remove={place === 'mine' ? () => void library.remove(file) : null} />)}
-        {place === 'mine' && files !== null && (
+        {files?.map((file) => <FileTile key={file.id} file={file} remove={() => void library.remove([file])} />)}
+        {shown === 'all' && files !== null && (
           <li>
             <button type="button" onClick={actions.addColor} className={cx('flex aspect-square w-full flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-zinc-300 p-2 text-center text-xs font-medium text-ink hover:bg-zinc-50', FOCUS)}>
               <Paintbrush size={20} aria-hidden="true" />{t('media.addColor')}
@@ -179,10 +183,11 @@ function Backgrounds() {
   )
 }
 
-function FileTile({ file, remove }: { file: VideoMedia; remove: (() => void) | null }) {
+function FileTile({ file, remove }: { file: VideoMedia; remove: () => void }) {
   const t = useTranslations('video.media')
   const { media: actions } = useEditor()
-  const name = file.title || t('unnamed')
+  // Photos of the Aset page have no name of their own.
+  const name = file.title || t(file.kind === 'image' ? `groups.${groupOf(file)}` : 'unnamed')
   if (file.status === 'failed') return <FailedFile name={name} error={file.error ?? 'server'} gone={remove} label={t('remove')} />
   const ready = file.status === 'ready'
   const sound = file.kind === 'audio'
@@ -190,7 +195,7 @@ function FileTile({ file, remove }: { file: VideoMedia; remove: (() => void) | n
   const entries: MenuEntry[] = [
     ...(ready && !sound ? [{ label: t('replace'), keys: '', run: () => actions.replace?.(file), disabled: !actions.replace }, { label: t('addOverlay'), keys: '', run: () => actions.addOverlay(file) }] : []),
     ...(ready && sound ? [{ label: t('addMusic'), keys: '', run: () => actions.addAudio(file, 'music') }, { label: t('addSfx'), keys: '', run: () => actions.addAudio(file, 'sfx') }] : []),
-    ...(remove ? [{ label: t('remove'), keys: '', run: remove }] : []),
+    { label: t('remove'), keys: '', run: remove },
   ]
   return (
     <Tile picture={picture && plainUrl(picture)} icon={sound ? Music : file.kind === 'video' ? Film : ImageIcon} durationMs={file.durationMs} name={name}
@@ -198,7 +203,7 @@ function FileTile({ file, remove }: { file: VideoMedia; remove: (() => void) | n
       press={() => sound ? actions.addAudio(file, 'music') : actions.addClip(file)}
       draggable={ready} onDragStart={(event) => { event.dataTransfer.setData(DRAGGED_FILE, file.id); event.dataTransfer.effectAllowed = 'copy' }}>
       {ready && !sound && <StickButton name={name} press={() => actions.addOverlay(file)} />}
-      {entries.length > 0 && <TileMenu name={name} entries={entries} />}
+      <TileMenu name={name} entries={entries} />
     </Tile>
   )
 }

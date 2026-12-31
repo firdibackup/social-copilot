@@ -18,13 +18,13 @@ export function MusicPanel() {
   const { open, tracks, error, taking, heard, listen, put, take, player } = useShelf('music')
   const [mood, setMood] = useState('all')
   const [query, setQuery] = useState('')
-  useEffect(() => { if (open) load('mine') }, [open, load])
+  useEffect(() => { if (open) load() }, [open, load])
 
   const verb = t(({ none: 'musicPanel.use', part: 'musicPanel.useAfter', full: 'musicPanel.swap' } as const)[musicRoom(doc).state])
   const used = new Set(doc.audio.flatMap((item) => item.role === 'music' ? [item.assetId] : []))
   // The library lists tracks, the video holds the account's own row of one.
   const usedTracks = new Set([...used].flatMap((id) => files[id]?.origin === 'music' ? [files[id].title] : []))
-  const own = library.mine?.filter((file) => file.kind === 'audio' && file.origin === 'upload' && file.status === 'ready') ?? []
+  const own = library.files?.filter((file) => file.kind === 'audio' && file.origin === 'upload' && file.status === 'ready') ?? []
   return (
     <div className="space-y-5 px-4 pb-6">
       {player}

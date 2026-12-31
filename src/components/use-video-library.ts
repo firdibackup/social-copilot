@@ -2,42 +2,42 @@
 
 import { useTranslations } from 'next-intl'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { confirmDialog } from '@/components/confirm-dialog'
 import { errorCode, followMedia, uploadVideoFile, videoApi } from '@/lib/video/client'
 import type { VideoErrorCode, VideoMedia } from '@/lib/video/options'
-import type { PanelId } from './editor-context'
+import { confirmDialog } from './confirm-dialog'
 
-export type Place = 'mine' | 'aset'
-export interface Sending { key: number; from: PanelId; name: string; share: number; error: VideoErrorCode | null }
+/** `from`: the panel or tab that started it. */
+export interface Sending { key: number; from: string; name: string; share: number; error: VideoErrorCode | null }
 
 /** The owner's files: what is in them, what is being uploaded, and whether there is room for more. */
 export interface Library {
   /** Newest first; null until `load` has answered. */
-  mine: readonly VideoMedia[] | null
-  aset: readonly VideoMedia[] | null
+  files: readonly VideoMedia[] | null
   /** Asks once; a failed one may be asked again. */
-  load: (place: Place) => void
+  load: () => void
   find: (id: string) => VideoMedia | undefined
   /** A new file of the account, from an upload, a link or the AI. */
   arrived: (file: VideoMedia) => void
-  remove: (file: VideoMedia) => Promise<void>
+  /** Asks first; true when all of them are gone. What a video still uses stays. */
+  remove: (files: readonly VideoMedia[]) => Promise<boolean>
   error: VideoErrorCode | null
   /** The uploads of every panel; each shows its own (`from`). */
   sending: readonly Sending[]
   /** Uploads these one after another; `done` gets each one once it can be played. */
-  send: (files: readonly File[], options: { from: PanelId; recorded?: boolean; done?: (file: VideoMedia) => void }) => void
+  send: (files: readonly File[], options: { from: string; recorded?: boolean; done?: (file: VideoMedia) => void }) => void
   dismiss: (key: number) => void
   /** The last upload was refused because the storage is full. */
   full: boolean
 }
 
-export function useLibrary(): Library {
+/** `initial`: files the page already has, so nothing has to be loaded. */
+export function useVideoLibrary(initial?: readonly VideoMedia[]): Library {
   const t = useTranslations('video')
-  const [lists, setLists] = useState<Record<Place, readonly VideoMedia[] | null>>({ mine: null, aset: null })
+  const [list, setList] = useState<readonly VideoMedia[] | null>(initial ?? null)
   const [error, setError] = useState<VideoErrorCode | null>(null)
   const [sending, setSending] = useState<readonly Sending[]>([])
   const [full, setFull] = useState(false)
-  const asked = useRef(new Set<Place>())
+  const asked = useRef(initial !== undefined)
   const count = useRef(0)
   const queue = useRef(Promise.resolve())
   const leave = useRef<AbortController>(undefined)
@@ -47,30 +47,53 @@ export function useLibrary(): Library {
     return () => now.abort()
   }, [])
 
-  const load = useCallback((place: Place) => {
-    if (asked.current.has(place)) return
-    asked.current.add(place)
-    videoApi<{ media: VideoMedia[] }>(place === 'aset' ? 'media?dari=aset' : 'media').then(({ media }) => {
+  // Still being prepared when the list was read, by a page that was left meanwhile.
+  const watched = useRef(new Set<string>())
+  useEffect(() => {
+    const signal = leave.current?.signal
+    const put = (file: VideoMedia) => setList((before) => before && before.map((one) => one.id === file.id ? file : one))
+    for (const file of list ?? []) {
+      if (file.status !== 'processing' || watched.current.has(file.id)) continue
+      watched.current.add(file.id)
+      followMedia(file.id, signal).then(put, (cause: unknown) => { if (!signal?.aborted) put({ ...file, status: 'failed', error: errorCode(cause) }) })
+    }
+  }, [list])
+
+  const load = useCallback(() => {
+    if (asked.current) return
+    asked.current = true
+    videoApi<{ media: VideoMedia[] }>('media').then(({ media }) => {
       setError(null)
       // What arrived while the list was on its way stays in front.
-      setLists((before) => ({ ...before, [place]: [...(before[place] ?? []).filter((one) => !media.some((other) => other.id === one.id)), ...media] }))
+      setList((before) => [...(before ?? []).filter((one) => !media.some((other) => other.id === one.id)), ...media])
     }).catch((cause: unknown) => {
-      asked.current.delete(place)
+      asked.current = false
       setError(errorCode(cause))
     })
   }, [])
 
-  const arrived = (file: VideoMedia) => setLists((before) => ({ ...before, mine: [file, ...(before.mine ?? []).filter((one) => one.id !== file.id)] }))
-  const remove = async (file: VideoMedia) => {
-    if (!await confirmDialog({ title: t('media.removeAsk', { name: file.title || t('media.unnamed') }), description: t('media.removeNote'), confirmLabel: t('media.remove'), tone: 'danger' })) return
+  const arrived = (file: VideoMedia) => setList((before) => [file, ...(before ?? []).filter((one) => one.id !== file.id)])
+  const remove: Library['remove'] = async (files) => {
+    const [first] = files
     setError(null)
-    try {
-      await videoApi(`media/${file.id}`, { method: 'DELETE' })
-      setFull(false)
-      setLists((before) => ({ ...before, mine: before.mine && before.mine.filter((one) => one.id !== file.id) }))
-    } catch (cause) {
-      setError(errorCode(cause))
+    if (!first || !await confirmDialog({
+      title: files.length === 1 ? t('media.removeAsk', { name: first.title || t('media.unnamed') }) : t('media.removeMany', { count: files.length }),
+      description: t('media.removeNote', { count: files.length }), confirmLabel: t('media.remove'), tone: 'danger',
+    })) return false
+    let whole = true
+    for (const file of files) {
+      try {
+        await videoApi(`media/${file.id}`, { method: 'DELETE' })
+        setFull(false)
+        setList((before) => before && before.filter((one) => one.id !== file.id))
+      } catch (cause) {
+        whole = false
+        setError(errorCode(cause))
+        // Another file may still go; anything else than that will happen again.
+        if (errorCode(cause) !== 'in_use') break
+      }
     }
+    return whole
   }
 
   const change = (key: number, next: Partial<Sending>) => setSending((before) => before.map((one) => one.key === key ? { ...one, ...next } : one))
@@ -100,5 +123,5 @@ export function useLibrary(): Library {
     }
   }
 
-  return { ...lists, load, find: (id) => lists.mine?.find((file) => file.id === id) ?? lists.aset?.find((file) => file.id === id), arrived, remove, error, sending, send, dismiss, full }
+  return { files: list, load, find: (id) => list?.find((file) => file.id === id), arrived, remove, error, sending, send, dismiss, full }
 }

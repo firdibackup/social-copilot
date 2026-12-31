@@ -566,8 +566,8 @@
       },
       {
         "target": "aset-jenis",
-        "title": "Milik saya dan Hasil AI",
-        "body": "Tab **Milik saya** berisi foto yang kamu unggah. Tab **Hasil AI** berisi gambar slide dari halaman Buat, jadi hasil lama mudah dicari lagi.",
+        "title": "Foto, Video, Audio, dan Hasil AI",
+        "body": "Tab **Foto** berisi foto yang kamu unggah. **Video** dan **Audio** berisi file untuk editor video. **Hasil AI** berisi gambar slide dari halaman Buat, jadi hasil lama mudah dicari lagi.",
         "image": "tur-aset/hasil-ai.png",
         "alt": "Tab Hasil AI berisi enam gambar slide Kopi Senja yang dibuat di halaman Buat"
       },
@@ -626,8 +626,8 @@
       },
       {
         "target": "aset-jenis",
-        "title": "My photos and AI creations",
-        "body": "The **My photos** tab has the photos you uploaded. The **AI creations** tab has the slide images from Create, so older results are easy to find again.",
+        "title": "Photos, Videos, Audio and AI creations",
+        "body": "The **Photos** tab has the photos you uploaded. **Videos** and **Audio** have the files for the video editor. **AI creations** has the slide images from Create, so older results are easy to find again.",
         "image": "tur-aset/hasil-ai.png",
         "alt": "The AI creations tab with six Kopi Senja slide images made in Create"
       },

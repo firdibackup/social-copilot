@@ -927,7 +927,7 @@
     "steps": [
       {
         "title": "Buka halaman Aset",
-        "body": "Klik **Aset** di menu. Di HP, ketuk **Lainnya** dulu. Ada dua tab: **Milik saya** untuk foto yang kamu unggah, dan **Hasil AI** untuk gambar slide dari halaman Buat.",
+        "body": "Klik **Aset** di menu. Di HP, ketuk **Lainnya** dulu. Tab **Foto** untuk foto yang kamu unggah, **Video** dan **Audio** untuk file editor video, dan **Hasil AI** untuk gambar slide dari halaman Buat.",
         "image": "tur-aset/hasil-ai.png",
         "alt": "Tab Hasil AI berisi enam gambar slide Kopi Senja yang dibuat di halaman Buat"
       },
