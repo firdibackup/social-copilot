@@ -11,7 +11,7 @@ import type { ContentLanguage } from './ai-language'
 import type { BrandColor, ColorRole, SlideRole } from './brand-options'
 import type { DesignStyleId } from './design-styles'
 import type { TextDensity } from './density-options'
-import { POLA_TEMPLATES } from './pola-templates'
+import { POLA_PHOTO_LINES, POLA_TEMPLATES } from './pola-templates'
 import { BULLET, clip, type ScriptSlide } from './script-options'
 
 export interface PolaParts {
@@ -419,6 +419,9 @@ export const POLA_FONT = 'Plus Jakarta Sans'
 /** The one line slides 2..N get with the finished cover (spec section 8). */
 export const MATCH_COVER =
   'Match the reference slide\'s design system exactly (colours, type, letter and word spacing, pill, buttons, dots, motif, 3D style) and keep the slide-number pill, headline start, left margin, swipe button and page dots at exactly the same positions and sizes as there. Only the content changes: draw this slide\'s own illustration as described below, not the reference slide\'s object.'
+/** The same for a slide with photo boxes, whose layout is its own. */
+export const MATCH_COVER_LOOK =
+  'Match the reference slide\'s look exactly: background, colours, typeface, letter and word spacing, pill, swipe button, dots and motif. Take neither its layout nor its picture: where things stand on this slide is written here.'
 
 export interface PolaSlide {
   role: SlideRole
@@ -427,7 +430,30 @@ export interface PolaSlide {
   parts: PolaParts
   /** What the illustration shows (the slide's scene), or the line about the owner's product photo. */
   illustration: string
+  /** How many of the owner's photos the slide shows, in boxes of their own, in place of the 3D object. */
+  photos?: number
 }
+
+/** The photo boxes of a slide (1080 x 1350), in reading order, and the room that leaves for the headline. */
+function photoBoxes(role: SlideRole, count: number): { boxes: string[]; textTop: number; textRoom: string } {
+  const fullWidth = 'over the full width (x 84-996), at most 2 lines'
+  if (count > 1) {
+    const width = Math.floor((912 - 20 * (count - 1)) / count)
+    const bottom = role === 'cover' ? 750 : 540
+    const boxes = Array.from({ length: count }, (_, index) => `x ${84 + index * (width + 20)}-${84 + index * (width + 20) + width}, y 170-${bottom}`)
+    return { boxes, textTop: 580, textRoom: fullWidth }
+  }
+  return role === 'cover'
+    ? { boxes: ['x 84-996, y 170-750'], textTop: 790, textRoom: fullWidth }
+    : { boxes: ['x 530-996, y 170-650'], textTop: 190, textRoom: 'inside x 84-490 and above y = 650, as many lines as it needs' }
+}
+
+/** The template with the lines a photo slide words differently. */
+const replaceLines = (template: string, lines: Record<string, string>) =>
+  template.split('\n').flatMap((line) => {
+    const key = Object.keys(lines).find((start) => line.startsWith(start))
+    return key === undefined ? [line] : lines[key] ? [lines[key]] : []
+  }).join('\n')
 
 export interface PolaLook {
   colors: BrandColor[]
@@ -461,6 +487,8 @@ export function buildPolaPrompt(slide: PolaSlide, look: PolaLook, extra: string[
   const boxed = steps.length + points.length === 0 && !parts.tombol
   const bodyLines = role === 'cover' ? 3 : role === 'isi' ? 2 : 4
   const longBody = chars(parts.isi) > PART_LIMITS[role].isi.chars
+  const photos = slide.photos ?? 0
+  const places = photos > 0 ? photoBoxes(role, photos) : null
   const values: Record<string, string | number> = {
     ...tokens,
     MOTIF: motif,
@@ -492,12 +520,19 @@ export function buildPolaPrompt(slide: PolaSlide, look: PolaLook, extra: string[
     BODY: role === 'cover' ? '' : parts.isi,
     CTA: parts.tombol,
     ILLUSTRATION: slide.illustration,
+    PHOTOS_NAMED: photos > 1 ? `${photos} real photos of the owner` : 'one real photo of the owner',
+    PHOTO_BOXES: places ? places.boxes.map((box, index) => `${photos > 1 ? `photo ${index + 1} ` : 'the photo '}fills exactly ${box}`).join('; ') : '',
+    TEXT_TOP: places?.textTop ?? '',
+    TEXT_ROOM: places?.textRoom ?? '',
   }
+  const [master, page] = places
+    ? [replaceLines(POLA_TEMPLATES.master, POLA_PHOTO_LINES.master), replaceLines(POLA_TEMPLATES[role], POLA_PHOTO_LINES[role])]
+    : [POLA_TEMPLATES.master, POLA_TEMPLATES[role]]
   return [
-    fillTemplate(POLA_TEMPLATES.master, values),
-    fillTemplate(POLA_TEMPLATES[role], values),
+    fillTemplate(master, values),
+    fillTemplate(page, values),
     ...(extra.length > 0 ? [extra.join('\n')] : []),
-    POLA_TEMPLATES.negative,
+    places ? POLA_PHOTO_LINES.negative : POLA_TEMPLATES.negative,
   ].join('\n\n')
 }
 

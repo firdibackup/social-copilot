@@ -57,6 +57,8 @@ export interface ImageInput extends Slide {
   example: string | null
   /** The owner's real products, places or people the slide shows (at most MAX_SLIDE_PRODUCTS), main one first. */
   productGroupIds: string[]
+  /** The very photos of those groups it shows, when the writer picked them (slide-photos.ts). */
+  photoIds?: string[]
   includeLogo: boolean
   /**
    * Another slide as a data URL, so the carousel keeps one look; sent only when the slide has no reference or example
@@ -65,9 +67,10 @@ export interface ImageInput extends Slide {
   siblingImage: string | null
   /**
    * The owner's change to a slide that exists: its image as a data URL, their words, and what they mean for this image
-   * in concrete terms ('' when unknown). Everything the request doesn't touch stays.
+   * in concrete terms ('' when unknown). `changesPhoto`: they asked for a change in the owner's photo itself (another
+   * sky, a wall painted), so it is redrawn; otherwise its own pixels stay (photo-area.ts). Everything the request doesn't touch stays.
    */
-  edit: { image: string; instruction: string; change: string } | null
+  edit: { image: string; instruction: string; change: string; changesPhoto?: boolean } | null
   attachment: ImageAttachment | null
   /** Position in a carousel and the role the plan gave it, when there is one. */
   slide: { index: number; count: number; role: SlideRole | null } | null

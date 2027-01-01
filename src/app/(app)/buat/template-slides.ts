@@ -1,6 +1,6 @@
 import { demoPhotoUrl, isDemoPhoto, setPhotos, TEMPLATE_SETS, withPhotos, type DemoPhoto, type TemplateSet } from '@/content/templates'
-import { textPieces } from '@/lib/design-canvas'
-import { renderDesignCanvas } from '@/lib/design-browser'
+import { hugShapes, textPieces } from '@/lib/design-canvas'
+import { loadPageFonts, renderDesignCanvas } from '@/lib/design-browser'
 import type { DesignDoc } from '@/lib/design-doc'
 import { toInstagramJpeg, type PreparedImage } from '@/lib/image'
 import { layerImageUrl, type LayerDoc } from '@/lib/layer-doc'
@@ -74,13 +74,16 @@ export async function templateSlides(set: TemplateSet, pages: number[], own: Rea
   const preview = setPreview(set)
   const slides: TemplateSlide[] = []
   for (const index of pages) {
-    const page = set.doc.pages[index]
-    if (!page) throw new Error('page_not_found')
-    // Drawing the page first loads its fonts and photos; the measuring canvas then sees the same glyphs.
-    const full = await renderDesignCanvas(preview, index, family, 1, previewImageUrl)
-    const background = await renderDesignCanvas({ ...preview, pages: [pageBackground(preview.pages[index])] }, 0, family, 1, previewImageUrl)
+    const designed = set.doc.pages[index]
+    if (!designed) throw new Error('page_not_found')
+    await loadPageFonts(designed, family)
     const context = document.createElement('canvas').getContext('2d')
     if (!context) throw new Error('canvas_unavailable')
+    // "Ganti slide ini" puts the slide's own words in the page, so its highlights are sized to them, as in the worker.
+    const page = hugShapes(context, designed, family)
+    const shown = hugShapes(context, preview.pages[index], family)
+    const full = await renderDesignCanvas({ ...preview, pages: [shown] }, 0, family, 1, previewImageUrl)
+    const background = await renderDesignCanvas({ ...preview, pages: [pageBackground(shown)] }, 0, family, 1, previewImageUrl)
     const doc = templatePageLayers(page, node => textPieces(context, node, family), nodeId => {
       const photo = set.photos[nodeId]
       return own[nodeId] ?? (photo ? uploaded.photos[photo] : undefined)

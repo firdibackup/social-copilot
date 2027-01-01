@@ -1,17 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AiLimitError } from './ai'
-import { loadProductImages } from './assets'
+import { loadSlidePhotos, type SlidePhoto } from './assets'
 import { loadAttachment } from './attachments'
 import { getBrandVisual, loadReferenceImage, VISUAL_BODY_BUDGET, type BrandVisual } from './brand'
-import { buildImagePrompt, drawImage, EDIT_PROPORTIONS, imageErrorMessage, imageLog } from './image-ai'
+import { buildImagePrompt, drawImage, EDIT_PROPORTIONS, imageErrorMessage, imageLog, PhotoAreaMissing } from './image-ai'
 import type { ImageInput } from './image-options'
 import { NO_COPIED_LOGO } from './logo-options'
 import { chatCompletion, generateImage, RouterApiError } from './nine-router'
+import { placePhotos } from './photo-area'
 import { SlideImageError, toReferenceDataUrl } from './slide-image'
 import { loadTemplateImage } from './templates'
 import { composeSlots, DEFAULT_SYSTEM } from './template-system'
 
-vi.mock('./assets', () => ({ loadProductImages: vi.fn() }))
+vi.mock('./assets', () => ({ loadSlidePhotos: vi.fn() }))
+vi.mock('./photo-area', async (original) => ({ ...(await original<typeof import('./photo-area')>()), placePhotos: vi.fn() }))
 vi.mock('./attachments', () => ({ loadAttachment: vi.fn() }))
 vi.mock('./templates', () => ({ loadTemplateImage: vi.fn() }))
 vi.mock('./connection', () => ({ getConnectedAccountId: vi.fn(async () => 'ig-1'), getConnection: vi.fn(async () => ({ username: 'kopi.senja' })) }))
@@ -37,6 +39,11 @@ const USER = 'user-1'
 const ACCOUNT = 'ig-1'
 const REFERENCE_IMAGE_ID = '00000000-0000-4000-8000-000000000001'
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4])
+
+/** The slide as it comes back with the owner's photo in its place. */
+const PLACED = new Uint8Array([9])
+const AREA = { left: 0, top: 0, width: 500, height: 600 }
+const ownPhoto = (title: string, photo: string): SlidePhoto => ({ id: 'foto-1', title, tags: [], dataUrl: photo, bytes: new Uint8Array([title.length]), width: 1080, height: 1350 })
 
 const BRAND: BrandVisual = {
   name: 'Salah dulu English',
@@ -404,7 +411,8 @@ describe('design styles in the prompt', () => {
 describe('drawImage', () => {
   beforeEach(() => {
     vi.mocked(getBrandVisual).mockReset().mockResolvedValue(BRAND)
-    vi.mocked(loadProductImages).mockReset().mockResolvedValue([])
+    vi.mocked(loadSlidePhotos).mockReset().mockResolvedValue([])
+    vi.mocked(placePhotos).mockReset().mockResolvedValue({ bytes: PLACED, areas: [AREA] })
     vi.mocked(loadReferenceImage).mockReset().mockResolvedValue({ dataUrl: dataUrl('R', 400_000), note: 'layout', label: 'single' })
     vi.mocked(loadAttachment).mockReset()
     vi.mocked(loadTemplateImage)
@@ -431,19 +439,58 @@ describe('drawImage', () => {
     expect(vi.mocked(generateImage).mock.calls[0][0].size).toBe('1024x1024')
   })
 
-  it('puts product images before the design reference and preserves their identity in the prompt', async () => {
+  it('never lets the model draw the owner\'s photo: it keeps the place free and the photo itself goes in', async () => {
     const product = dataUrl('P', 200_000)
-    vi.mocked(loadProductImages).mockResolvedValue([{ dataUrl: product, title: 'Kopi Botol' }])
+    const photo = ownPhoto('Kopi Botol', product)
+    vi.mocked(loadSlidePhotos).mockResolvedValue([photo])
 
     const drawn = await drawImage(USER, ACCOUNT, {
       ...INPUT,
       productGroupIds: ['00000000-0000-4000-8000-000000000099'],
+      photoIds: ['foto-1'],
       referenceImageId: REFERENCE_IMAGE_ID,
     })
 
     expect(vi.mocked(generateImage).mock.calls[0][0].images).toEqual([product, dataUrl('R', 400_000)])
     expect(drawn.sent).toEqual(['product', 'reference'])
-    expect(drawn.prompt).toContain('preserve its shape, colour, materials, packaging, label and visible branding exactly')
+    expect(drawn.prompt).toContain('PHOTO AREA (the most important rule)')
+    expect(drawn.prompt).toContain('pure green #00FF00')
+    expect(drawn.prompt).toContain('image1, a portrait photo')
+    // Told what the scene holds, the model draws it: the scene is left out.
+    expect(drawn.prompt).not.toContain(INPUT.scene)
+    expect(placePhotos).toHaveBeenCalledExactlyOnceWith(new Uint8Array(JPEG), [photo.bytes], 'green')
+    expect(drawn.bytes).toBe(PLACED)
+  })
+
+  it('asks once more when no place was left for the photo, then fails instead of sending out a made-up picture', async () => {
+    vi.mocked(loadSlidePhotos).mockResolvedValue([ownPhoto('Rumah Villa', dataUrl('P', 100))])
+    vi.mocked(placePhotos).mockResolvedValueOnce(null)
+    const slide = { ...INPUT, productGroupIds: ['00000000-0000-4000-8000-000000000099'] }
+    expect((await drawImage(USER, ACCOUNT, slide)).bytes).toBe(PLACED)
+    expect(vi.mocked(generateImage).mock.calls[1][0].prompt).toContain('The last attempt drew a picture itself')
+
+    vi.mocked(placePhotos).mockResolvedValue(null)
+    await expect(drawImage(USER, ACCOUNT, slide)).rejects.toThrow(PhotoAreaMissing)
+  })
+
+  it('keeps the real photo through an edit, and lets the model change it only when the owner asks for that', async () => {
+    vi.mocked(loadSlidePhotos).mockResolvedValue([ownPhoto('Rumah Villa', dataUrl('P', 100))])
+    const edit = { image: dataUrl('C', 100), instruction: 'perbesar judul', change: '' }
+    const slide = { ...INPUT, productGroupIds: ['00000000-0000-4000-8000-000000000099'] }
+    const kept = await drawImage(USER, ACCOUNT, { ...slide, edit })
+    expect(kept.prompt).toContain('exactly where image1 shows this photo')
+    expect(kept.prompt).toContain('keeps its full width')
+    expect(kept.prompt).not.toContain('times as wide as it is high')
+    // The pill's words are the design's, not the headline's: without this an edit emptied it.
+    expect(kept.prompt).toContain('A swipe cue (such as "Geser ke kanan" in its pill)')
+    expect(vi.mocked(generateImage).mock.calls[0][0]).toMatchObject({ first: 'chatgpt' })
+    expect(kept.bytes).toBe(PLACED)
+
+    vi.mocked(placePhotos).mockClear()
+    const changed = await drawImage(USER, ACCOUNT, { ...slide, edit: { ...edit, instruction: 'ubah jadi malam hari', changesPhoto: true } })
+    expect(changed.prompt).not.toContain('PHOTO AREA')
+    expect(changed.prompt).toContain('preserve its shape, colour, materials')
+    expect(placePhotos).not.toHaveBeenCalled()
   })
 
   it('sends a slide edit with the owner\'s words, without the design it was made from or the logo', async () => {
@@ -586,12 +633,16 @@ describe('drawImage', () => {
 
     it('puts the owner\'s product photo in the illustration\'s place', async () => {
       const product = dataUrl('P', 100)
-      vi.mocked(loadProductImages).mockResolvedValue([{ dataUrl: product, title: 'Es Kopi Gula Aren' }])
+      vi.mocked(loadSlidePhotos).mockResolvedValue([ownPhoto('Es Kopi Gula Aren', product)])
 
       const drawn = await drawImage(USER, ACCOUNT, { ...INPUT, headline: POLA, slide: inner, productGroupIds: ['00000000-0000-4000-8000-000000000099'], language: 'en' })
 
-      expect(drawn.prompt).toContain('image1 is the owner\'s real product photo of "Es Kopi Gula Aren"')
-      expect(drawn.prompt).toContain('replaces the 3D object as the main object in the illustration area, as a clean studio cut-out')
+      expect(drawn.prompt).toContain('PHOTO AREA (the most important rule)')
+      // A box of its own, with the text beside it, and nothing about the 3D object it replaces.
+      expect(drawn.prompt).toContain('the photo fills exactly x 530-996, y 170-650')
+      expect(drawn.prompt).toContain('inside x 84-490 and above y = 650')
+      expect(drawn.prompt).not.toMatch(/3D illustration|illustration column|\{[A-Z_]+\}/)
+      expect(drawn.bytes).toBe(PLACED)
       expect(drawn.prompt).toContain('Swipe right')
     })
 
@@ -619,7 +670,7 @@ describe('drawImage', () => {
     const image = dataUrl('C', 100)
     const attached = dataUrl('A', 100)
     const product = dataUrl('P', 100)
-    vi.mocked(loadProductImages).mockResolvedValue([{ dataUrl: product, title: 'Kopi Botol' }])
+    vi.mocked(loadSlidePhotos).mockResolvedValue([ownPhoto('Kopi Botol', product)])
 
     const drawn = await drawImage(USER, ACCOUNT, {
       ...INPUT,
@@ -682,30 +733,31 @@ describe('drawImage', () => {
     await drawImage(USER, 'ig-queued', { ...INPUT, productGroupIds: [productGroupId], includeLogo: true })
 
     expect(getBrandVisual).toHaveBeenCalledWith(USER, 'ig-queued')
-    expect(loadProductImages).toHaveBeenCalledWith(USER, 'ig-queued', productGroupId, 2, 0)
+    expect(loadSlidePhotos).toHaveBeenCalledWith(USER, 'ig-queued', expect.objectContaining({ groupIds: [productGroupId] }))
   })
 
-  it('sends one photo of each product a slide shows and tells the model not to merge them', async () => {
-    const grand = dataUrl('G', 100)
-    const hiro = dataUrl('H', 100)
-    vi.mocked(loadProductImages)
-      .mockResolvedValueOnce([{ dataUrl: grand, title: 'Rumah Grand' }])
-      .mockResolvedValueOnce([{ dataUrl: hiro, title: 'Rumah Hiro' }])
+  it('keeps one place per photo on a slide with several', async () => {
+    const photos = [ownPhoto('Rumah Grand', dataUrl('G', 100)), ownPhoto('Rumah Hiro', dataUrl('H', 100))]
+    vi.mocked(loadSlidePhotos).mockResolvedValue(photos)
+    vi.mocked(placePhotos).mockResolvedValueOnce({ bytes: new Uint8Array([1]), areas: [AREA] }).mockResolvedValueOnce({ bytes: PLACED, areas: [AREA, AREA] })
     const ids = ['00000000-0000-4000-8000-000000000091', '00000000-0000-4000-8000-000000000092']
 
     const drawn = await drawImage(USER, ACCOUNT, { ...INPUT, productGroupIds: ids })
 
-    expect(loadProductImages).toHaveBeenNthCalledWith(1, USER, ACCOUNT, ids[0], 1, 0)
-    expect(loadProductImages).toHaveBeenNthCalledWith(2, USER, ACCOUNT, ids[1], 1, 0)
-    expect(vi.mocked(generateImage).mock.calls[0][0].images).toEqual([grand, hiro])
-    expect(drawn.prompt).toContain('image1 ("Rumah Grand"), image2 ("Rumah Hiro") show different real subjects')
+    expect(vi.mocked(loadSlidePhotos).mock.calls[0][2].groupIds).toEqual(ids)
+    expect(vi.mocked(generateImage).mock.calls[0][0].images).toEqual(photos.map((photo) => photo.dataUrl))
+    expect(drawn.prompt).toContain('Exactly 2 such areas, apart from each other, in reading order')
+    expect(vi.mocked(placePhotos).mock.calls[0][1]).toEqual(photos.map((photo) => photo.bytes))
+    // The first image had room for one of the two.
+    expect(vi.mocked(generateImage).mock.calls[1][0].prompt).toContain('left too few places')
+    expect(drawn.bytes).toBe(PLACED)
   })
 
   it('draws an old post without an account without any brand', async () => {
     const drawn = await drawImage(USER, null, { ...INPUT, productGroupIds: ['00000000-0000-4000-8000-000000000099'], includeLogo: true })
 
     expect(getBrandVisual).not.toHaveBeenCalled()
-    expect(loadProductImages).not.toHaveBeenCalled()
+    expect(loadSlidePhotos).not.toHaveBeenCalled()
     expect(drawn.sent).toEqual([])
   })
 
@@ -821,21 +873,20 @@ describe('drawImage for a template slide', () => {
     expect((await drawImage(USER, ACCOUNT, { ...slide, original: true, palette: 'terakota' })).prompt).not.toContain("Keep the template's own colours")
   })
 
-  it('asks for a new shot of the owner\'s subject on every slide but the cover, and never in an edit', async () => {
-    vi.mocked(loadProductImages).mockReset().mockResolvedValue([{ dataUrl: dataUrl('G', 100), title: 'Genset' }])
+  it('puts the owner\'s real photo on the slide and never asks for a picture of its subject', async () => {
+    const photo = ownPhoto('Genset', dataUrl('G', 100))
+    vi.mocked(loadSlidePhotos).mockReset().mockResolvedValue([photo])
+    vi.mocked(placePhotos).mockReset().mockResolvedValue({ bytes: PLACED, areas: [AREA] })
     const group = '00000000-0000-4000-8000-000000000091'
-    const slide = { ...INPUT, headline, productGroupIds: [group], example: 'tpl-isi', slide: { index: 3, count: 5, role: 'isi' as const }, design }
-    const inner = await drawImage(USER, ACCOUNT, slide)
-    expect(loadProductImages).toHaveBeenLastCalledWith(USER, ACCOUNT, group, 2, 2)
-    expect(inner.prompt).toContain('Never paste, crop or retouch the photo itself')
-    expect(inner.prompt).toContain('Keep the design of image4 and image5, never their picture.')
+    const slide = { ...INPUT, headline, productGroupIds: [group], photoIds: ['foto-1'], example: 'tpl-isi', slide: { index: 3, count: 5, role: 'isi' as const }, design }
+    const drawn = await drawImage(USER, ACCOUNT, slide)
+    expect(vi.mocked(loadSlidePhotos).mock.calls[0][2]).toMatchObject({ groupIds: [group], photoIds: ['foto-1'] })
+    expect(drawn.prompt).toContain('image5, a portrait photo')
+    expect(drawn.prompt).not.toContain(INPUT.scene)
+    expect(drawn.bytes).toBe(PLACED)
 
-    const cover = await drawImage(USER, ACCOUNT, { ...slide, example: 'tpl-cover', slide: { index: 1, count: 5, role: 'cover' }, design: { ...design, cover: null, previous: null } })
-    expect(cover.prompt).not.toContain('Never paste, crop or retouch')
-    expect((await drawImage(USER, ACCOUNT, { ...slide, productGroupIds: [] })).prompt).not.toContain('Never paste, crop or retouch')
-    const edited = await drawImage(USER, ACCOUNT, { ...slide, edit: { image: dataUrl('E', 10), instruction: 'perbesar', change: '' } })
-    expect(edited.prompt).not.toContain('Never paste, crop or retouch')
-    vi.mocked(loadProductImages).mockReset().mockResolvedValue([])
+    expect((await drawImage(USER, ACCOUNT, { ...slide, productGroupIds: [] })).prompt).not.toContain('PHOTO AREA')
+    vi.mocked(loadSlidePhotos).mockReset().mockResolvedValue([])
   })
 
   it('draws the second slide from the cover alone and an edit from the plain text', async () => {

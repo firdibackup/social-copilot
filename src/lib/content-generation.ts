@@ -59,7 +59,7 @@ export async function processContentJob(job: ContentJob): Promise<void> {
     ])
     const products = listedProducts
       .filter((product) => request.productGroupId === AUTO_PRODUCT || product.id === request.productGroupId)
-      .map(({ id, title, description }) => ({ id, title, description }))
+      .map(({ id, title, description, photos }) => ({ id, title, description, photos }))
     if (request.productGroupId && request.productGroupId !== AUTO_PRODUCT && products.length === 0) {
       throw new ContentError('Produk tidak ditemukan.')
     }

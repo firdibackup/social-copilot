@@ -32,11 +32,21 @@ export const GOAL_RULE =
   'Tujuan dulu: sebelum menulis, tentukan satu tujuan post (disimpan, dibagikan, dikomentari, DM, atau kunjungan/pembelian) dan satu jenis carousel yang paling cocok dengan tujuan itu: panduan langkah, kurasi pilihan, perbandingan, mitos dan fakta, sebelum dan sesudah, atau cerita. Konten untuk menjangkau orang baru membahas masalah luas audiens dan ditutup ajakan simpan atau bagikan; konten untuk calon pembeli membahas satu masalah sempit yang memang dijawab fakta brand dan ditutup satu ajakan DM atau kunjungan dengan alasan yang jelas. Jangan tulis tujuan atau jenisnya di slide.'
 
 /**
- * Sonnet writes sums and scenes that make a script worth saving, but a judge read some as promises: a tax rate
- * without its conditions, "still 2.5 m above the flood" as a technical guarantee, every buyer on a mortgage.
+ * The channel's rule "AI never makes up a number or a quote" (owner, 2026-12-21): set 3 tests showed the writer adding
+ * up a trip's costs (Rp1,4 juta over a Rp1,1 juta breakdown), inventing a price per person and trimming a quote.
+ * DERIVED_NUMBER_RULE and VERBATIM_QUOTE_RULE are the parts the news Boost writer shares.
  */
-export const ILLUSTRATION_RULE =
-  'Angka contoh dan hitungan ilustrasi (harga, cicilan, pajak, biaya, ukuran, waktu) boleh dan berguna, asal: ditandai sebagai contoh ("misalnya", "contoh:"), tarif atau rumus umum ditulis sebagai perkiraan ("sekitar", "umumnya") karena dasar hitungannya bisa berbeda, tidak terdengar seperti jaminan hasil, keamanan, atau kondisi teknis, dan tidak menganggap semua pembaca berada di situasi yang sama (mis. tidak semua pembeli memakai KPR). Angka tentang brand tetap hanya dari fakta brand.'
+export const DERIVED_NUMBER_RULE =
+  'Jangan menghitung angka baru dari angka itu: total atau jumlah (juga jumlah orang, misalnya 5 pemain + 1 cadangan tetap ditulis begitu, bukan "6 orang"), selisih (juga lama waktu atau jumlah hari di antara dua jam atau tanggal), hasil bagi atau kali, harga setelah diskon, atau biaya per orang, per hari, atau per bulan. Kalau pembaca perlu menghitung, sebut angka aslinya dan cara menghitungnya tanpa menulis hasilnya.'
+
+export const NUMBER_RULE =
+  `Angka: harga, biaya, tarif, jadwal, jarak, skor, jumlah, dan persentase tentang topik ini hanya yang tertulis di ide, arahan, atau fakta brand, ditulis persis. ${DERIVED_NUMBER_RULE} Jangan mengarang harga, biaya, atau angka contoh tentang topik ini. Pengetahuan umum yang pasti benar boleh, ditulis sebagai perkiraan ("sekitar", "umumnya") dan tidak terdengar seperti jaminan hasil.`
+
+export const VERBATIM_QUOTE_RULE =
+  'Jangan memotong di tengah kalimat, meringkas, atau memparafrasekan isi tanda kutip; kalau terlalu panjang, ambil satu atau beberapa kalimat utuhnya apa adanya.'
+
+export const QUOTE_RULE =
+  `Kutipan: ucapan seseorang hanya bila ada di ide, arahan, atau fakta brand, disalin persis kata demi kata di dalam tanda kutip, dengan nama orangnya bila disebut. ${VERBATIM_QUOTE_RULE} Jangan mengarang kutipan atau testimoni.`
 
 /** Hooks came out as generic yes/no questions ("Mencari hunian di X?"); this asks for a concrete promise. */
 export const HOOK_QUALITY_RULE =
@@ -56,7 +66,7 @@ export const IDEA_QUALITY_RULE =
  * reader gets.
  */
 export const COVERAGE_RULE =
-  'Cakupan janji hook: kalau hook atau ide menjanjikan penyebab, kesalahan, alasan, atau cara ("kenapa X gagal", "yang bikin…", "cara…"), sebelum memilih jumlah slide daftarkan dulu faktor utama yang pasti dicari pembaca untuk topik itu menurut pengetahuan umum yang pasti benar. Faktor yang paling diharapkan pembaca wajib dibahas, satu slide per faktor, walau jumlah slide jadi 6 atau 7; jangan berhenti di tiga poin hanya supaya pendek. Pembaca tidak boleh selesai membaca sambil bertanya "lho, yang itu kok tidak dibahas?". Faktor tambahan yang kecil atau butuh klaim tanpa dasar tetap dibuang. Menambah faktor tidak boleh membuat slide lebih padat atau menghilangkan contoh: tiap slide faktor tetap satu masalah, satu alasan singkat, dan satu contoh angka ("misalnya …") atau satu tindakan yang bisa langsung dicoba.'
+  'Cakupan janji hook: kalau hook atau ide menjanjikan penyebab, kesalahan, alasan, atau cara ("kenapa X gagal", "yang bikin…", "cara…"), sebelum memilih jumlah slide daftarkan dulu faktor utama yang pasti dicari pembaca untuk topik itu menurut pengetahuan umum yang pasti benar. Faktor yang paling diharapkan pembaca wajib dibahas, satu slide per faktor, walau jumlah slide jadi 6 atau 7; jangan berhenti di tiga poin hanya supaya pendek. Pembaca tidak boleh selesai membaca sambil bertanya "lho, yang itu kok tidak dibahas?". Faktor tambahan yang kecil atau butuh klaim tanpa dasar tetap dibuang. Menambah faktor tidak boleh membuat slide lebih padat atau menghilangkan contoh: tiap slide faktor tetap satu masalah, satu alasan singkat, dan satu contoh pemakaian ("misalnya …", tanpa angka baru) atau satu tindakan yang bisa langsung dicoba.'
 
 export const CTA_BRIDGE_RULE =
   'Slide CTA tidak boleh melompat dari pelajaran ke promosi. Judulnya ajakan itu; body-nya satu kalimat yang menyambung ke isi post (apa yang sekarang bisa dicoba atau dicek pembaca) dan menyebut dengan jelas apa yang didapat dari ajakan tersebut. Kata kunci DM, nama program, atau slogan brand hanya dipakai kalau kalimatnya menjelaskan apa isinya dan hubungannya dengan topik ini; kalau fakta brand tidak menjelaskannya, pilih ajakan lain yang cocok (simpan untuk dicoba, kirim ke teman, komentar) daripada menyuruh DM tanpa alasan.'
@@ -155,7 +165,7 @@ export function carouselGuide(hook: HookArchetype = 'auto', density: TextDensity
     '- Jangan buat slide yang hanya menyebut daftar kriteria, pertanyaan, atau poin yang baru dijawab di slide berikutnya: gabungkan pertanyaan dan jawabannya di satu slide.',
     '- Jangan memaksakan peran yang tidak mendapat slide sendiri. Jika dua peran digabung, satu slide harus menjalankan keduanya secara ringkas. Jangan menambah klaim atau filler hanya untuk memenuhi struktur.',
     '- Hook membahas masalah, situasi, atau keputusan pembaca, bukan memperkenalkan brand: "X, Y, Z: [brand] punya panduannya", "Kenali [layanan] kami", atau pengumuman produk bukan hook. Sebut nama brand atau produk di hook hanya kalau pembaca memang mencarinya.',
-    '- Sebelum menulis slide isi, daftarkan dulu informasi BARU yang akan dibawa tiap slide (satu klaim + satu alasan, contoh angka, atau langkah). Slide yang informasinya sudah ada di slide lain dibuang, bukan dipoles ulang. Tiap slide isi wajib memuat satu "karena", "artinya", "misalnya", atau langkah yang bisa dicoba, bukan hanya label atau definisi.',
+    '- Sebelum menulis slide isi, daftarkan dulu informasi BARU yang akan dibawa tiap slide (satu klaim + satu alasan, contoh pemakaian, atau langkah). Slide yang informasinya sudah ada di slide lain dibuang, bukan dipoles ulang. Tiap slide isi wajib memuat satu "karena", "artinya", "misalnya" (dalam bahasa konten), atau langkah yang bisa dicoba, bukan hanya label atau definisi.',
     '- Jumlah slide: 4–5 sebagai default. Pakai 6 atau lebih hanya kalau ada minimal 4 poin berbeda yang masing-masing punya fakta atau penjelasan sendiri. Slide tambahan yang mengulang poin sebelumnya, memuat promosi akun, atau menumpuk kredensial lebih buruk daripada carousel pendek.',
     `- ${COVERAGE_RULE}`,
     `- ${HOOK_PAYOFF_RULE}`,
@@ -165,7 +175,7 @@ export function carouselGuide(hook: HookArchetype = 'auto', density: TextDensity
     '- CTA harus menyambung ke janji post ini: kalau isinya soal outfit, CTA tidak boleh melompat ke topik lain. Jangan memakai "follow untuk tips lainnya" atau CTA brand yang tidak berkaitan dengan isi slide.',
     '- Hook menyisakan satu hal untuk slide 2: jangan ucapkan seluruh kesimpulan atau seluruh perbedaan di hook. Slide 2 membuka bagian yang ditahan itu, lalu slide berikutnya menambah penjelasan, bukan mengulangnya.',
     '- Isi slide menjawab "kenapa" atau "bagaimana", bukan hanya "apa": pakai alasan, mekanisme, contoh angka, atau langkah, termasuk pengetahuan umum yang pasti benar. Angka atau frasa kunci dari hook cukup muncul sekali lagi sebagai bukti, bukan di setiap slide. Poin yang hanya mengulang judulnya ("Slime — bermain dengan slime", "Elevasi 3 meter / Di atas permukaan tanah") dilarang.',
-    '- Kalau fakta brand tentang topik ini sedikit, buat carousel lebih pendek (3–4 slide) dan isi dengan penjelasan umum yang pasti benar atau contoh hitungan berlabel "misalnya". Jangan mengisi slide dengan pengulangan fakta yang sama.',
+    '- Kalau fakta brand tentang topik ini sedikit, buat carousel lebih pendek (3–4 slide) dan isi dengan penjelasan umum yang pasti benar atau contoh pemakaian berlabel "misalnya" tanpa angka baru. Jangan mengisi slide dengan pengulangan fakta yang sama.',
     '- Tulis untuk pembaca, bukan untuk pengelola akun: jangan sebut "caption", "fakta brand", "riset", "referensi", atau "tercantum di promo" di teks slide.',
     '- CTA mengikuti tujuan post dan wajib berbeda antar ide: jangan menutup banyak slide dengan "Simpan … untuk …". Pilih tindakan yang paling dekat dengan hasil bisnis (survei, tanya lewat DM dengan kata kunci, simpan checklist, coba langsung) dan tulis alasannya dalam satu kalimat.',
     '- Slide 2 mulai membayar janji hook tanpa basa-basi. Hook menyebut "5 cara" berarti Value harus memberikan 5 cara lengkap.',

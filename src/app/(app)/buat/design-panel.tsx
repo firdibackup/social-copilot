@@ -4,11 +4,11 @@ import { useLocale, useTranslations } from 'next-intl'
 import { Check, Sparkles } from 'lucide-react'
 import Link from 'next/link'
 import { useId, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
-import { TEMPLATE_SETS, templateSet, type TemplateSet } from '@/content/templates'
+import { OFFERED_SETS, TEMPLATE_SETS, templateSet, type TemplateSet } from '@/content/templates'
 import { palettePreset, paletteShortlist, presetColors } from '@/lib/brand-presets'
 import { PaletteDialog, PaletteOption } from '@/components/palette-dialog'
 import { brandTint, TEMPLATE_COLOR_ROLES, type BrandTint } from '@/lib/template-brand'
-import { ideaShape, isTemplateKind, SHAPE_SETS, shapeInKind, type IdeaShape, type TemplateKind } from '@/lib/template-pick'
+import { ideaShape, isTemplateKind, shapePair, topicField, type IdeaShape, type TemplateKind } from '@/lib/template-pick'
 import { coverTakesPhoto } from '@/lib/template-photos'
 import { brandedPreview, KindFilter, kindNames, TemplateThumb } from './template-picker'
 import type { FillOwner } from '@/lib/template-fill'
@@ -122,7 +122,7 @@ export const rememberTemplate = (scope: string, slug: string) => writeStored(las
 export function chosenTemplate(choice: DesignChoice, shape: IdeaShape | null, topic: string, last: string | null, photo = false): TemplateSet {
   const picked = choice.slug === AUTO_TEMPLATE ? null : templateSet(choice.slug)
   if (picked) return picked
-  const [first, second] = SHAPE_SETS[shapeInKind(shape ?? ideaShape({ title: topic }), choice.kind)]
+  const [first, second] = shapePair(shape ?? ideaShape({ title: topic }), choice.kind ?? topicField(topic))
   const set = templateSet(last === first ? second : first) ?? TEMPLATE_SETS[0]
   if (!photo || coverTakesPhoto(set.doc)) return set
   return [first, second].map(templateSet).find((other) => other && coverTakesPhoto(other.doc)) ?? set
@@ -211,14 +211,14 @@ export function DesignPanel({ choice, onChange, tint, owner, suggested, acuan, d
               <span className="block truncate text-[11px] text-ink-muted">{choice.kind ? tk(choice.kind) : t('autoAny')}</span>
             </button>
             {/* A single page would repeat on every slide; the editor's own gallery offers it. */}
-            {TEMPLATE_SETS.filter((set) => set.doc.pages.length > 1 && (!choice.kind || set.kinds.includes(choice.kind))).map((set) => (
+            {OFFERED_SETS.filter((set) => set.doc.pages.length > 1 && (!choice.kind || set.kinds.includes(choice.kind))).map((set) => (
               <button key={set.slug} type="button" disabled={disabled} aria-pressed={choice.slug === set.slug} onClick={() => onChange({ slug: set.slug })} className={CARD}>
                 <span className={RING(choice.slug === set.slug)}>
                   <TemplateThumb doc={brandedPreview(set, { tint: shown, owner })} index={0} width={160} />
                 </span>
                 {choice.slug === set.slug && <Picked label={t('picked')} />}
                 <span className="mt-1 block truncate text-xs font-medium text-ink">{set.name[locale]}</span>
-                <span className="block truncate text-[11px] text-ink-muted">{kindNames(set, tk)}</span>
+                <span className="block truncate text-[11px] text-ink-muted">{kindNames(set, tk, locale)}</span>
               </button>
             ))}
           </div>

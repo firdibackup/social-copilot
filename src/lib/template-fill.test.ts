@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { TEMPLATE_SETS, templateSet } from '@/content/templates'
+import { slidePhotos, TEMPLATE_SETS, templateSet } from '@/content/templates'
 import { textPieces } from './design-canvas'
 import type { DesignDoc, TextNode } from './design-doc'
 import { walkNodes } from './design-doc'
-import { applyTemplateFill, approvedText, dropEmptyBoxes, ownerText, planPages, planTemplateFill, scriptFallback } from './template-fill'
+import { applyTemplateFill, approvedText, dropEmptyBoxes, ownerText, ownHandles, plainPages, planPages, planTemplateFill, scriptFallback } from './template-fill'
 
 const texts = (doc: DesignDoc) => doc.pages.flatMap(page => walkNodes(page.children))
   .filter((node): node is TextNode => node.type === 'text')
@@ -19,10 +19,65 @@ describe('planPages', () => {
     expect(planPages(1, 2)).toEqual([0, 0])
     expect(planPages(0, 3)).toEqual([])
   })
+
+  it('gives a page drawn for one kind of slide only the slide that matches it, and the plain pages to the rest', () => {
+    const slide = (title: string, body = '') => ({ label: '', title, body })
+    const script = [slide('Turnamen'), slide('Jadwal'), slide('Hadiah juara', 'Rp5 juta'), slide('Syarat'), slide('Format', 'Bagan gugur, semifinal lalu final'), slide('Daftar')]
+    // Page 3 is the bracket: it waits for the slide about the format, and "Hadiah juara" gets a plain page.
+    expect(planPages(5, 6, script, { 3: 'bagan|babak|semifinal' })).toEqual([0, 1, 2, 1, 3, 4])
+    // Nothing matches: the bracket is left out.
+    expect(planPages(5, 5, script.slice(0, 4).concat(slide('Daftar')), { 3: 'bagan' })).toEqual([0, 1, 2, 1, 4])
+    // Without a script or plain pages the order stays as before.
+    expect(planPages(5, 6, undefined, { 3: 'bagan' })).toEqual([0, 1, 2, 3, 1, 4])
+    expect(planPages(3, 4, script, { 1: 'bagan' })).toEqual([0, 1, 1, 2])
+  })
+
+  it('gives each special page a slide that fits it, even when one slide fits two pages', () => {
+    const script = [
+      { label: '', title: 'Ayo lari', body: '' },
+      { label: '', title: 'Rute dan titik kumpul', body: 'Rute 5K, rute 10K, kumpul di gerbang utara.' },
+      { label: '', title: 'Sebelum start', body: 'Tidur cukup\nSarapan ringan' },
+      { label: '', title: 'Hadiah', body: 'Medali finisher.' },
+      { label: '', title: 'Daftar', body: '' },
+    ]
+    // Page 1 is a list (line breaks or commas), page 2 a route map: slide 2 fits both, slide 3 only the list.
+    expect(planPages(5, 5, script, { 1: '\\n|([^,.\\n]+,){2,}', 2: '\\b(rute|titik kumpul)\\b' })).toEqual([0, 2, 1, 3, 4])
+    // A '\n' pattern meets only a line break in the slide, not the join between its title and body.
+    expect(planPages(4, 4, script, { 1: '\\n' })).toEqual([0, 2, 1, 3])
+  })
+
+  it('draws a page with a photo again only while spare photos last, between pages without one', () => {
+    const script = Array.from({ length: 9 }, (_, index) => ({ label: '', title: `Slide ${index + 1}`, body: '' }))
+    // Pages 1 and 2 carry a photo, page 3 does not. Without spares only page 3 comes back.
+    expect(planPages(5, 7, script, {}, [1, 1, 1, 0, 1])).toEqual([0, 1, 2, 3, 3, 3, 4])
+    // Two spare photos: pages 1 and 2 come back once each, between the text pages, then page 3 alone.
+    expect(planPages(5, 9, script, {}, [1, 1, 1, 0, 1], 2)).toEqual([0, 1, 2, 3, 1, 2, 3, 3, 4])
+    // A page with two slots needs two spares; one spare goes to the page with one slot.
+    expect(planPages(5, 8, script, {}, [1, 2, 1, 0, 1], 1)).toEqual([0, 1, 2, 3, 2, 3, 3, 4])
+    // Every free page has a photo and no spare is left: they take turns as before.
+    expect(planPages(4, 6, script, {}, [1, 1, 1, 1])).toEqual([0, 1, 2, 1, 2, 3])
+    // One spare and photos on every page: the turns go on past the page that took it.
+    expect(planPages(5, 9, script, {}, [1, 1, 1, 1, 1], 1)).toEqual([0, 1, 2, 3, 1, 2, 3, 1, 4])
+  })
 })
 
 describe('planTemplateFill + applyTemplateFill', () => {
   const owner = { handle: 'tokorina', brand: 'Toko Rina' }
+
+  it('hides a list row whose boxes the AI left empty, with its number and line, and keeps the written rows', () => {
+    const doc = structuredClone(templateSet('daftar-rapi')!.doc)
+    const box = walkNodes(doc.pages[0].children).find((node): node is TextNode => node.type === 'text')!
+    const text = (id: string, role: string, ai: boolean): TextNode => ({ ...structuredClone(box), id,
+      data: { carousely: { role, field: ai ? { kind: 'text', mode: 'ai', prompt: 'Poin', length: 'auto' } : { kind: 'text', mode: 'static' } } } })
+    const line = { ...structuredClone(doc.pages[0].children.find(node => node.type === 'shape')!), id: 'line-2', data: { carousely: { role: 'baris-2' } } }
+    doc.pages = [{ ...doc.pages[0], children: [text('point-1', 'baris-1', true), text('number-2', 'baris-2', false), text('point-2', 'baris-2', true), line, text('title', 'judul', true)] }]
+    const plan = planTemplateFill(doc, 1, owner)
+    // A row box is asked as an ordinary extra box: left empty it falls back to nothing, never to the script.
+    expect(plan.slots.find(slot => slot.key === '1:point-2')?.role).toBe('lainnya')
+    const shown = (texts: Record<string, string>) => applyTemplateFill(doc, plan, texts).pages[0].children.filter(node => !node.hidden).map(node => node.id)
+    expect(shown({ '1:point-1': 'Satu', '1:point-2': '', '1:title': 'Judul' })).toEqual(['point-1', 'title'])
+    expect(shown({ '1:point-1': 'Satu', '1:point-2': 'Dua', '1:title': 'Judul' })).toEqual(['point-1', 'number-2', 'point-2', 'line-2', 'title'])
+  })
 
   it.each(TEMPLATE_SETS.map(set => [set.slug, set] as const))('%s leaves none of the demo in a filled carousel', (_slug, set) => {
     for (const slides of [1, 2, 5, 10]) {
@@ -109,6 +164,23 @@ describe('planTemplateFill + applyTemplateFill', () => {
   })
 })
 
+describe('ownHandles', () => {
+  it("puts the owner's handle in place of one the AI made up, and keeps the script's and the owner's", () => {
+    // Set 3: klub-bara's closing said "DM @klubbara untuk pesan" for a brand called Arena Kita.
+    expect(ownHandles('DM @klubbara untuk pesan', 'Promo padel', 'arenakita.uji')).toBe('DM @arenakita.uji untuk pesan')
+    expect(ownHandles('Ikuti @klubbara.', '', 'arenakita.uji')).toBe('Ikuti @arenakita.uji.')
+    expect(ownHandles('Kata @PSSI hari ini', 'Rilis dari @pssi', 'arenakita.uji')).toBe('Kata @PSSI hari ini')
+    expect(ownHandles('Ikuti @arenakita.uji', '', 'arenakita.uji')).toBe('Ikuti @arenakita.uji')
+  })
+
+  it('leaves out a made-up handle without an account, and never touches e-mail addresses', () => {
+    expect(ownHandles('DM @klubbara untuk pesan', '', '')).toBe('DM untuk pesan')
+    expect(ownHandles('@klubbara', '', '')).toBe('')
+    expect(ownHandles('Tulis ke halo@klub.id', '', 'arenakita.uji')).toBe('Tulis ke halo@klub.id')
+    expect(ownHandles('21 Desember  ·  Sumber: BPBD', '', '')).toBe('21 Desember  ·  Sumber: BPBD')
+  })
+})
+
 describe('scriptFallback', () => {
   const script = [{ label: 'Hook', title: 'Judul', body: 'Baris 1\nBaris 2' }]
   it("takes the script's heading, body or first line by role, nothing else", () => {
@@ -131,7 +203,7 @@ describe('approvedText', () => {
   const script = Array.from({ length: 5 }, (_, index) => ({ label: 'IN', title: `${long} ${index}`, body: `${body} ${index}` }))
 
   it.each(TEMPLATE_SETS.map(set => [set.slug, set] as const))('%s shows every approved heading and body whole and inside its box', (_slug, set) => {
-    const plan = planTemplateFill(set.doc, 5, { handle: 'tokorina', brand: 'Toko Rina' })
+    const plan = planTemplateFill(set.doc, 5, { handle: 'tokorina', brand: 'Toko Rina' }, script, plainPages(set.doc, set.fit))
     const ai = Object.fromEntries(plan.slots.map(slot => [slot.key, 'AI']))
     const filled = applyTemplateFill(set.doc, plan, approvedText(plan, ai, script))
     filled.pages.forEach((page, index) => {
@@ -200,5 +272,23 @@ describe("Instagram's longest usernames", () => {
     const sizes = boxes.pages.flatMap(page => walkNodes(page.children)).filter((node): node is TextNode => node.type === 'text' && node.content[0].runs[0].text === '@tokorina')
       .map(node => textPieces(ctx, node, name => name)[0].style.fontSize)
     expect(sizes).toEqual([30, 30, 30])
+  })
+})
+
+describe('slidePhotos', () => {
+  it('shows a page drawn twice with a photo the carousel has not used, else its own', () => {
+    const set = { ...templateSet('berita-bola')!, spare: ['lari-pagi-sepatu'] as const }
+    // Cover (stadium), "Yang terjadi" (training photo) three times, the text page without a photo, closing (ball).
+    const photos = slidePhotos(set, [0, 1, 2, 1, 1, 4]).map(slots => Object.values(slots))
+    expect(photos[1]).toEqual(['berita-bola-latihan-band'])
+    expect(photos[2]).toEqual([])
+    expect(photos[3]).toEqual(['lari-pagi-sepatu'])
+    // No spare left and every set photo already shown: the page keeps its own photo rather than lose it.
+    expect(photos[4]).toEqual(['berita-bola-latihan-band'])
+    // A page drawn twice takes a set photo no slide of this carousel shows.
+    expect(slidePhotos({ ...templateSet('berita-bola')!, spare: [] }, [0, 1, 1, 2]).map(slots => Object.values(slots)))
+      .toEqual([['berita-bola-stadion'], ['berita-bola-latihan-band'], ['berita-bola-bola-band'], []])
+    // The set's own spares come first.
+    expect(Object.values(slidePhotos(templateSet('berita-bola')!, [0, 1, 1, 2])[2])).toEqual(['berita-bola-tribun'])
   })
 })

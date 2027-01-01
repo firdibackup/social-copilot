@@ -702,11 +702,17 @@ const LIST_JOIN = /(?:[,;:]|\b(?:dan|atau|and|or))$/i
 const listItem = (text: string) => text.trim().replace(/\s*(?:[,;]|\b(?:dan|atau|and|or)\b)+\s*$/i, '').replace(/[,;]+$/, '').trim()
 const isItem = (text: string) => /\p{L}/u.test(text) && text.length <= LIST_ITEM_MAX
 
+const LIST_OPENER = /(?:^|[:.?!\n]|(?<!\p{L})(?:tulis|ketik|pilih|komen|komentar|balas|write|type|comment|pick|choose))$/iu
+const AMOUNT_OF = /^(?:kamar|carport|lantai|unit|mobil|motor|orang|buah|pcs|porsi|gelas|cangkir|sendok|sdm|sdt|gr|gram|kg|ml|liter|jam|menit|detik|hari|minggu|bulan|tahun|cm|km|meter|m[²2]?|x|kali|ribu|juta|miliar|persen|bedrooms?|bathrooms?|floors?|cups?|hours?|minutes?|days?|weeks?|months?|years?|people)(?![\p{L}\p{N}])/iu
+
 /**
  * Owner, 2026-12-23 (a quiz key "Kunci: 1 tired, 2 boring, 3 excited" was set as one paragraph): a body that numbers
  * two or more items in a run, or marks them with bullets, is a list. Numbers count only from 1 in order, and each after
- * the first follows a comma, semicolon, "dan"/"atau", a new line or its own "2." mark, so "rumah 1 lantai dengan 2
- * kamar" stays a sentence. The item after the last mark ends at its full stop; what follows is the tail.
+ * the first follows a comma, semicolon, "dan"/"atau", a new line or its own "2." mark (when the first had one too), so
+ * "rumah 1 lantai dengan 2 kamar" stays a sentence. The item after the last mark ends at its full stop; what follows
+ * is the tail. An amount is never a number of the list (2 Jan 2027: "3+1 kamar tidur, Hiro dengan 2. Lahannya sama"
+ * came out as steps 1 and 2): a number must stand on its own, and one without a mark has to open the text, follow a
+ * colon or sentence, or answer "tulis"/"pilih", and not count a thing ("1 carport, 2 kamar mandi").
  */
 export function bodyList(text: string): BodyList | null {
   const value = text.trim().replace(/\n\s*[-–•]\s+/g, ' • ')
@@ -715,15 +721,18 @@ export function bodyList(text: string): BodyList | null {
     const items = rest.map(listItem)
     return items.every(isItem) ? { lead: lead.trim(), items: items.map((item) => ({ mark: '•', text: item })), tail: '' } : null
   }
-  const marks = [...value.matchAll(/(?<![\p{L}\p{N}.,])(\d{1,2})([.)]?)\s+(?=[\p{L}"'(])/gu)]
+  const marks = [...value.matchAll(/(?<![^\s:;("'“‘])(\d{1,2})([.)]?)\s+(?=[\p{L}"'(])/gu)]
   const run: RegExpMatchArray[] = []
   for (const mark of marks) {
     const number = Number(mark[1])
     if (number !== run.length + 1) continue
-    if (run.length > 0) {
-      const before = value.slice(0, mark.index).trimEnd()
+    const before = value.slice(0, mark.index).trimEnd()
+    if (!mark[2] && AMOUNT_OF.test(value.slice(mark.index! + mark[0].length))) continue
+    if (run.length === 0) {
+      if (!mark[2] && !LIST_OPENER.test(before)) continue
+    } else {
       const onNewLine = /\n\s*$/.test(value.slice(0, mark.index))
-      if (!LIST_JOIN.test(before) && !mark[2] && !onNewLine) continue
+      if (!LIST_JOIN.test(before) && !(mark[2] && run[0][2]) && !onNewLine) continue
     }
     run.push(mark)
   }

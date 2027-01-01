@@ -31,6 +31,7 @@ import {
   aiElementAction, loadSlideLayersAction, logoLayerAssetAction, magicFeedbackAction, resetSlideLayersAction, saveSlideLayersAction, splitObjectAction, uploadLayerImageAction, uploadLayerImageFromUrlAction,
   type EditorBrand,
 } from './layer-actions'
+import { AssetSourceSwitch, useAssetSource } from './asset-source'
 import { cancelGeneration } from './cancel-generation'
 import { withCropOf } from './layer-editor-crop'
 import { AiElementCard, ElementResults, ElementSearch, IconMenu, iconPng, TextStyleMenu } from './layer-editor-elements'
@@ -38,12 +39,12 @@ import type { ElementIcon } from './layer-editor-icons'
 import { FillControl, OverlayMenu, withFill } from './layer-editor-fill'
 import { SplitObjectDialog, type SplitRun, type SplitSource } from './layer-editor-split'
 import { placeBackgroundSplit, placeLayerSplit } from './layer-editor-split-place'
-import { familyOf, fitDoc, LayerCanvas, PAGE_HEAD, type BaseTone } from './layer-editor-canvas'
+import { familyOf, fitDoc, LayerCanvas, layoutOf, PAGE_HEAD, type BaseTone } from './layer-editor-canvas'
 import {
   cachedLayers, clearSaveError, editorView, forgetLayers, loadLayers, rememberView, saveInBackground, savesSettled, saveState, subscribeSaves,
 } from './layer-editor-session'
 import type { LoadLayersResult } from './layer-actions'
-import { addLayer, AMEND_MS, editStep, nudgeLayer, readDraft, removeLayer, replaceLayer, sameDoc, updateLayer } from './layer-editor-gesture'
+import { addLayer, AMEND_MS, editStep, nudgeLayer, readDraft, removeLayer, replaceLayer, sameDoc, updateHuggedText, updateLayer } from './layer-editor-gesture'
 import type { PenResult } from './layer-editor-pen'
 import { clipImageOf, clipIsPictureOnly, dragHasImage, frameAsImage, frameWithCrop, newFrameFromPreset, type ClipImage, type FramePreset } from './layer-editor-frame-math'
 import { FrameMenu } from './layer-editor-frames'
@@ -56,7 +57,7 @@ import { DashIcon, ShapeMenu } from './layer-editor-shapes'
 import { copiedLayer, copyLayer, isTyping, pasteCopied, shortcutFor } from './layer-editor-shortcuts'
 import { Thumbnail } from './thumbnail'
 import { serializeLayerDraft } from '@/lib/layer-draft'
-import { templateTextRole, type TemplateSet } from '@/content/templates'
+import { templateHug, templateTextRole, type TemplateSet } from '@/content/templates'
 import { countTemplateSwapAction, templateSlidesAction } from './template-actions'
 import { brandedSet, TemplateSets, type TemplateBrand } from './template-picker'
 import { swapTemplatePage } from '@/lib/template-fill'
@@ -392,7 +393,10 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onSli
     }
   }
   const editSelected = (change: (layer: Layer) => Layer, key?: string) => {
-    if (doc && selected) edit(updateLayer(doc, selected.id, change), key && `${key}:${selected.id}`)
+    if (!doc || !selected) return
+    const changed = change(selected)
+    edit(selected.kind === 'text' && changed.kind === 'text' ? updateHuggedText(doc, selected, changed, templateHug, layoutOf)
+      : updateLayer(doc, selected.id, () => changed), key && `${key}:${selected.id}`)
   }
   const full = (doc?.layers.length ?? 0) >= LAYER_LIMITS.layers
 
@@ -2495,6 +2499,7 @@ function LibraryPicker({ library, error, onRetry, onBack, onPick }: {
   onPick: (asset: Asset) => void
 }) {
   const t = useTranslations('editor.layerEditor')
+  const { source, choose, assets, counts } = useAssetSource(library ?? [])
   return (
     <div className="space-y-3">
       <div className="flex items-center gap-1">
@@ -2515,20 +2520,24 @@ function LibraryPicker({ library, error, onRetry, onBack, onPick }: {
       ) : library.length === 0 ? (
         <p className="text-sm text-ink-muted">{t('libraryEmpty')}</p>
       ) : (
-        <ul className="grid grid-cols-3 gap-2">
-          {library.map((asset) => (
-            <li key={asset.id}>
-              <button
-                type="button"
-                onClick={() => onPick(asset)}
-                aria-label={t('pickThis')}
-                className="block w-full overflow-hidden rounded-lg border-2 border-transparent transition-colors hover:border-accent focus-visible:border-accent"
-              >
-                <Thumbnail id={asset.id} src={asset.url} size={256} className="aspect-square w-full bg-zinc-100 object-cover" />
-              </button>
-            </li>
-          ))}
-        </ul>
+        <>
+          <AssetSourceSwitch source={source} counts={counts} onChoose={choose} />
+          {assets.length === 0 && <p className="text-sm text-ink-muted">{t(source === 'ai' ? 'libraryEmptyAi' : 'libraryEmpty')}</p>}
+          <ul className="grid grid-cols-3 gap-2">
+            {assets.map((asset) => (
+              <li key={asset.id}>
+                <button
+                  type="button"
+                  onClick={() => onPick(asset)}
+                  aria-label={t('pickThis')}
+                  className="block w-full overflow-hidden rounded-lg border-2 border-transparent transition-colors hover:border-accent focus-visible:border-accent"
+                >
+                  <Thumbnail id={asset.id} src={asset.url} size={256} className="aspect-square w-full bg-zinc-100 object-cover" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
     </div>
   )

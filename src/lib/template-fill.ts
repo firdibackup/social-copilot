@@ -53,16 +53,69 @@ const DEMO_WORDS = /kopi\s*senja|kopisenja|ngopi|kopi|nama\s+brand|\bcontoh\b/i
 const textOf = (node: TextNode) => node.content.map(paragraph => paragraph.runs.map(run => run.text).join('')).join('\n')
 
 /**
- * Which page each slide uses: cover, the middle pages in turn, closing. A set of one page repeats it; of two, the
- * second carries every slide after the cover.
+ * Pages that suit one kind of slide only (a table, a bracket, a route map), by page index: the words, as a
+ * case-insensitive pattern, that a slide's label, heading or body must contain to be drawn on it.
  */
-export function planPages(pageCount: number, slideCount: number): number[] {
+export type PageFit = Readonly<Record<number, string>>
+
+/** Boxes and marks of one row of a list share the role "baris-<n>": the row is hidden when the AI left all its boxes empty. */
+const ROW_ROLE = /^baris-\d+$/
+
+/**
+ * Which page each slide uses: cover, the middle pages in turn, closing. A set of one page repeats it; of two, the
+ * second carries every slide after the cover. With `fit`, a page that suits one kind of slide takes one middle slide
+ * that matches it and no other (as many such pages filled as the script allows); the other middle slides take each remaining page once, then the remaining pages
+ * in turn: one without a photo slot (`photos[page]` is 0) any time, one with slots only while the set's `spare` photos
+ * can fill them, so a repeat neither shows a photo twice nor strings text-only pages together. With no page left that
+ * qualifies, the pages without photos repeat in turn, or all of them when every page has one.
+ */
+export function planPages(pageCount: number, slideCount: number, script?: readonly ScriptSlide[], fit?: PageFit, photos?: readonly number[], spare = 0): number[] {
   if (pageCount < 1 || slideCount < 1) return []
   if (pageCount === 1) return Array.from({ length: slideCount }, () => 0)
   if (slideCount === 1) return [0]
   if (pageCount === 2) return [0, ...Array.from({ length: slideCount - 1 }, () => 1)]
   const inner = Array.from({ length: pageCount - 2 }, (_, index) => index + 1)
-  return [0, ...Array.from({ length: slideCount - 2 }, (_, index) => inner[index % inner.length]), pageCount - 1]
+  const open = inner.filter(page => !fit?.[page])
+  if (!fit || !script || open.length === 0) {
+    return [0, ...Array.from({ length: slideCount - 2 }, (_, index) => inner[index % inner.length]), pageCount - 1]
+  }
+  const middle = Array.from({ length: slideCount - 2 }, (_, index) => index + 1)
+  // Label, title and body joined by '. ': a pattern's '\n' only meets a line break the owner wrote.
+  const fits = (page: number, index: number) => Boolean(script[index]) && new RegExp(fit[page], 'i')
+    .test([script[index].label, script[index].title, script[index].body].filter(Boolean).join('. '))
+  // Each special page gets a slide that fits it, as many pages as possible: a slide that fits two pages goes to the
+  // one no other slide fits (a matching, earliest slides first).
+  const owner = new Map<number, number>()
+  const claim = (page: number, tried: Set<number>): boolean => middle.some(index => {
+    if (tried.has(index) || !fits(page, index)) return false
+    tried.add(index)
+    const held = owner.get(index)
+    if (held !== undefined && !claim(held, tried)) return false
+    owner.set(index, page)
+    return true
+  })
+  for (const page of inner) if (fit[page]) claim(page, new Set())
+  const claimed = owner
+  // Each free page once, in order; after that the free pages in turn, a photo page only while spare photos last.
+  const slotsOf = (page: number) => photos?.[page] ?? 1
+  const bare = open.filter(page => slotsOf(page) === 0)
+  const unused = [...open]
+  // Without photo counts every page may come back.
+  let left = photos ? spare : Infinity
+  let turn = 0
+  let fallback = 0
+  const repeat = () => {
+    for (let step = 0; step < open.length; step++) {
+      const page = open[(turn + step) % open.length]
+      if (slotsOf(page) > left) continue
+      turn += step + 1
+      left -= slotsOf(page)
+      return page
+    }
+    // Spares used up and every page has a photo: they take turns anyway, the slides then repeat a photo.
+    return bare.length > 0 ? bare[fallback++ % bare.length] : open[turn++ % open.length]
+  }
+  return [0, ...middle.map(index => claimed.get(index) ?? unused.shift() ?? repeat()), pageCount - 1]
 }
 
 /** Characters a swapped box may grow by before it is cut down to the handle: a pill sized for the demo would overflow. */
@@ -101,9 +154,10 @@ function textNodes(page: DesignPage): TextNode[] {
 /** Characters of bold-ish UI text that fit one line `width` wide, counted wide (≈0.62 em each) so a label never wraps. */
 const labelChars = (width: number, fontSize: number) => (width > 0 && fontSize > 0 ? Math.floor(width / (fontSize * 0.62)) : 0)
 
-/** What the AI writes and what is swapped, for `slideCount` slides of `doc`. */
-export function planTemplateFill(doc: DesignDoc, slideCount: number, owner: FillOwner): TemplateFillPlan {
-  const pages = planPages(doc.pages.length, slideCount)
+/** What the AI writes and what is swapped, for `slideCount` slides of `doc` (the `script`, when known, picks fitting pages). */
+export function planTemplateFill(doc: DesignDoc, slideCount: number, owner: FillOwner, script?: readonly ScriptSlide[], fit?: PageFit, spare = 0): TemplateFillPlan {
+  const photos = doc.pages.map(page => walkNodes(page.children).filter(node => node.data?.carousely?.role === 'photo').length)
+  const pages = planPages(doc.pages.length, slideCount, script, fit, photos, spare)
   const slots: FillSlot[] = []
   const fixed: Record<string, string> = {}
   pages.forEach((pageIndex, index) => {
@@ -111,7 +165,7 @@ export function planTemplateFill(doc: DesignDoc, slideCount: number, owner: Fill
     for (const node of textNodes(doc.pages[pageIndex])) {
       const key = `${slide}:${node.id}`
       const meta = node.data?.carousely
-      const role = typeof meta?.role === 'string' ? meta.role : 'lainnya'
+      const role = typeof meta?.role === 'string' && !ROW_ROLE.test(meta.role) ? meta.role : 'lainnya'
       const field = meta?.field
       const style = node.content[0]?.runs[0]?.style
       const lineHeight = node.content[0]?.style.lineHeight ?? 1.2
@@ -201,9 +255,35 @@ export function applyTemplateFill(doc: DesignDoc, plan: TemplateFillPlan, texts:
       if (key in plan.fixed) return shrinkToFit(setText(node, plan.fixed[key]))
       return maxOf.has(key) && DEMO_WORDS.test(textOf(node)) ? setText(node, '') : node
     })
-    return { ...page, id: crypto.randomUUID(), repeat: null, children: fill(page.children) }
+    return { ...page, id: crypto.randomUUID(), repeat: null, children: hideEmptyRows(fill(page.children), slide, maxOf, texts) }
   })
   return { ...structuredClone(doc), id: crypto.randomUUID(), pages }
+}
+
+/**
+ * The page's nodes with every list row (role "baris-<n>") whose AI boxes all came back empty hidden: a row of "–" or
+ * an empty card reads as a fault, fewer rows do not.
+ */
+function hideEmptyRows(nodes: DesignPage['children'], slide: number, asks: ReadonlyMap<string, number>, texts: Readonly<Record<string, string>>): DesignPage['children'] {
+  const rowOf = (node: DesignPage['children'][number]) => {
+    const role = node.data?.carousely?.role
+    return typeof role === 'string' && ROW_ROLE.test(role) ? role : null
+  }
+  const asked = new Map<string, boolean>()
+  for (const node of walkNodes(nodes)) {
+    const row = rowOf(node)
+    const key = `${slide}:${node.id}`
+    if (!row || node.type !== 'text' || !asks.has(key)) continue
+    asked.set(row, (asked.get(row) ?? false) || Boolean(texts[key]?.trim()))
+  }
+  const empty = new Set([...asked].filter(([, written]) => !written).map(([row]) => row))
+  if (empty.size === 0) return nodes
+  const hide = (list: DesignPage['children']): DesignPage['children'] => list.map(node => {
+    const row = rowOf(node)
+    if (row && empty.has(row)) return { ...node, hidden: true }
+    return node.type === 'group' ? { ...node, children: hide(node.children) } : node
+  })
+  return hide(nodes)
 }
 
 /**
@@ -221,6 +301,19 @@ export function scriptFallback(slot: FillSlot, script: readonly ScriptSlide[]): 
 
 /** Fewer characters than this is a number or a mark ("70%"), not a place for a slide's heading or body. */
 const WORDS_MIN = 12
+
+/**
+ * The set's `fit` for a script the owner approved: its heading and body are shown whole, so a page that breaks them up
+ * (a table, a price list, three news items) takes no slide.
+ */
+export function plainPages(doc: DesignDoc, fit: PageFit | undefined): PageFit | undefined {
+  const never = '(?!)'
+  const broken = Object.fromEntries(doc.pages.flatMap((page, index) => {
+    const roles = textNodes(page).map(node => node.data?.carousely?.role)
+    return fit?.[index] || !roles.includes('judul') || roles.some(role => typeof role === 'string' && ROW_ROLE.test(role)) ? [[index, never]] : []
+  }))
+  return Object.keys(broken).length > 0 ? broken : undefined
+}
 
 /** A small label ("Tips seduh", "Langkah 2") is part of the design; anything longer is a claim. */
 const LABEL_MAX = 24
@@ -250,7 +343,7 @@ export function approvedText(plan: TemplateFillPlan, texts: Record<string, strin
     const title = slide.title.trim()
     const words = slide.body.trim()
     const place = widest('isi') ?? widest('subjudul') ?? slots.find(slot => slot.role === 'cta' && slot !== heading)
-    const body = place && (!heading || Array.from(words).length <= place.max * 2) ? place : undefined
+    const body = place && (!heading || Array.from(words).length <= place.max * 1.5) ? place : undefined
     if (heading && title) next[heading.key] = title
     // The AI's own version of a body the owner did not write, or that stands under the heading, is not shown.
     if (place && place.role !== 'cta') next[place.key] = ''
@@ -317,6 +410,28 @@ export function swapTemplatePage(doc: DesignDoc, pageIndex: number, blocks: read
 }
 
 const CREDIT_ROLES = ['isi', 'subjudul', 'judul'] as const
+
+/** "@name" as Instagram writes it, with the space before it: not the middle of an e-mail address or a word. */
+const HANDLE = /( ?)(?<![\w.@])@([A-Za-z0-9._]{1,30})/g
+
+/**
+ * `text` with every @handle that is neither the owner's nor in `known` (the script and the brand's own text) replaced
+ * by the owner's, or left out when the owner has none: the fill AI sent readers to "DM @klubbara", an account named
+ * after the set.
+ */
+export function ownHandles(text: string, known: string, handle: string): string {
+  const seen = known.toLowerCase()
+  let dropped = false
+  const next = text.replace(HANDLE, (match, space: string, raw: string) => {
+    const name = raw.replace(/\.+$/, '')
+    const dots = raw.slice(name.length)
+    if (!name || name.toLowerCase() === handle.toLowerCase() || seen.includes(`@${name.toLowerCase()}`)) return match
+    if (handle) return `${space}@${handle}${dots}`
+    dropped = true
+    return dots
+  })
+  return dropped ? next.trim() : next
+}
 
 /**
  * A news carousel credits its outlet at its end: "Sumber: <outlet>" is added under the body box (else the subtitle,

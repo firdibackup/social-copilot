@@ -34,6 +34,7 @@ describe('createContentPost', () => {
             headline: 'Kopi pagi',
             scene: 'Botol di meja',
             productGroupIds: ['00000000-0000-4000-8000-000000000099'],
+            photoIds: ['00000000-0000-4000-8000-000000000011'],
             attachment: '',
           },
         ],
@@ -47,6 +48,8 @@ describe('createContentPost', () => {
       p_user_id: 'user-1',
       p_slides: [
         expect.objectContaining({
+          // Which of the owner's photos the slide shows travels with its scene; no column of its own.
+          scene: '[foto] 00000000-0000-4000-8000-000000000011\nBotol di meja',
           reference_image_id: '00000000-0000-4000-8000-000000000001',
           product_group_id: '00000000-0000-4000-8000-000000000099',
           product_group_ids: ['00000000-0000-4000-8000-000000000099'],
@@ -60,7 +63,7 @@ describe('createContentPost', () => {
     const { query, calls } = queryMock({ data: 'post-1', error: null })
     vi.mocked(db).mockReturnValue(query as never)
     const path = 'user-1/lampiran/x.jpg'
-    const slide = (attachment: string) => ({ headline: 'Kopi', scene: 'Meja', productGroupIds: [], attachment })
+    const slide = (attachment: string) => ({ headline: 'Kopi', scene: 'Meja', productGroupIds: [], photoIds: [], attachment })
 
     await createContentPost(
       'user-1',

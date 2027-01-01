@@ -1,4 +1,6 @@
+import { isUnderline, marksLastLine } from '@/lib/design-canvas'
 import { designAssetIds, walkNodes, type DesignDoc } from '@/lib/design-doc'
+import type { PageFit } from '@/lib/template-fill'
 import type { TemplateKind } from '@/lib/template-pick'
 import { slotFill } from '@/lib/template-photos'
 import kabarTerkini from './kabar-terkini.json'
@@ -11,9 +13,11 @@ import angkaBicara from './angka-bicara.json'
 import fotoBelah from './foto-belah.json'
 import daftarRapi from './daftar-rapi.json'
 import etalaseProduk from './etalase-produk.json'
+import { SET_3, SET_3_PHOTOS } from './set-3'
+import { SET_4, SET_4_PHOTOS } from './set-4'
 
 /** AI-made demo photos (no real people or logos) in public/templates/demo, JPEG of at most 1080×1350. */
-export const DEMO_PHOTOS = ['foto-aren', 'foto-biji', 'foto-botol', 'foto-cheers', 'foto-eskopi', 'foto-interior', 'foto-jendela', 'foto-kerja', 'foto-loyang', 'foto-oat', 'foto-pagi', 'foto-pemilik', 'foto-sangrai', 'foto-sarapan', 'foto-v60'] as const
+export const DEMO_PHOTOS = ['foto-aren', 'foto-biji', 'foto-botol', 'foto-cheers', 'foto-eskopi', 'foto-interior', 'foto-jendela', 'foto-kerja', 'foto-loyang', 'foto-oat', 'foto-pagi', 'foto-pemilik', 'foto-sangrai', 'foto-sarapan', 'foto-v60', ...SET_3_PHOTOS, ...SET_4_PHOTOS] as const
 export type DemoPhoto = (typeof DEMO_PHOTOS)[number]
 export const demoPhotoUrl = (photo: DemoPhoto) => `/templates/demo/${photo}.jpg`
 export const isDemoPhoto = (value: unknown): value is DemoPhoto => (DEMO_PHOTOS as readonly unknown[]).includes(value)
@@ -30,8 +34,14 @@ export interface TemplateSet {
   description: { id: string; en: string }
   /** What the set is for, its best use first; the pickers filter by it. */
   kinds: readonly TemplateKind[]
+  /** The line of business it is drawn for (Olahraga, Berita…), shown before its kinds; absent for sets any business can use. */
+  field?: { id: string; en: string }
   doc: DesignDoc
   photos: Readonly<Record<string, DemoPhoto>>
+  /** Pages drawn for one kind of slide only (a table, a bracket, a map) and the words a slide needs to use them. */
+  fit?: PageFit
+  /** Demo photos in no slot: a page drawn twice in one carousel shows one of these the second time. */
+  spare?: readonly DemoPhoto[]
 }
 
 export const TEMPLATE_SETS: readonly TemplateSet[] = [
@@ -75,7 +85,14 @@ export const TEMPLATE_SETS: readonly TemplateSet[] = [
     photos: { '745f1b34-e84c-43f3-a7e4-3b7daf99c3ac': 'foto-botol', '017fe698-6045-417c-91b9-0a61aa45c285': 'foto-aren' },
     name: { id: 'Etalase produk', en: 'Product showcase' },
     description: { id: 'Foto produk memudar ke kuning hangat, lencana harga oranye, penutup ajakan pesan.', en: 'Product photo fading into warm yellow, an orange price badge and an order close.' } },
+  ...SET_3,
+  ...SET_4,
 ]
+
+/** Sets waiting for a redesign: not in the galleries nor picked by AI, but drafts already made with them keep working. */
+const HELD: ReadonlySet<string> = new Set(['arena-lime', 'sorot-navy', 'data-bicara', 'pasar-hari-ini'])
+/** The sets the owner can choose. */
+export const OFFERED_SETS = TEMPLATE_SETS.filter(set => !HELD.has(set.slug))
 
 export const templateSet = (slug: string) => TEMPLATE_SETS.find(set => set.slug === slug) ?? null
 
@@ -85,6 +102,41 @@ export function templateTextRole(id: string): string | null {
   textRoles ??= new Map(TEMPLATE_SETS.flatMap(set => set.doc.pages.flatMap(page => walkNodes(page.children)))
     .flatMap(node => node.type === 'text' && typeof node.data?.carousely?.role === 'string' ? [[node.id, node.data.carousely.role] as const] : []))
   return textRoles.get(id) ?? null
+}
+
+/** A shape sized to a text box's words: a label's or button's box, or a highlight or underline on its last line. */
+export interface TemplateHug { shapeId: string; fits: 'box' | 'highlight' | 'underline' }
+
+let hugs: Map<string, TemplateHug> | null = null
+/** The shape that hugs a text box of any set, by the box's id; both ids are kept by the slide's layers. */
+export function templateHug(textId: string): TemplateHug | null {
+  hugs ??= new Map(TEMPLATE_SETS.flatMap(set => set.doc.pages).flatMap(page => page.children.flatMap(shape => {
+    const id = shape.type === 'shape' ? shape.data?.carousely?.hug?.textId : undefined
+    const text = page.children.find(node => node.id === id)
+    if (shape.type !== 'shape' || text?.type !== 'text') return []
+    return [[text.id, { shapeId: shape.id, fits: !marksLastLine(shape, text) ? 'box' : isUnderline(shape, text) ? 'underline' : 'highlight' }] as const]
+  })))
+  return hugs.get(textId) ?? null
+}
+
+/**
+ * The demo photo of each slot, slide by slide, for the set's `pages` in a carousel: a page drawn again takes a photo
+ * this carousel has not shown yet (a spare, or one of the set's photos on no other slide) rather than repeat one.
+ */
+export function slidePhotos(set: TemplateSet, pages: readonly number[]): Record<string, DemoPhoto>[] {
+  const slots = (page: number) => walkNodes(set.doc.pages[page]?.children ?? []).flatMap(node => set.photos[node.id] ? [node.id] : [])
+  const shown = new Set(pages.flatMap(page => slots(page).map(id => set.photos[id])))
+  const fresh = [...(set.spare ?? []), ...setPhotos(set)].filter(photo => !shown.has(photo))
+  const seen = new Set<number>()
+  return pages.map(page => {
+    const again = seen.has(page)
+    seen.add(page)
+    return Object.fromEntries(slots(page).map(id => {
+      const photo = again ? fresh.shift() : undefined
+      if (photo) shown.add(photo)
+      return [id, photo ?? set.photos[id]]
+    }))
+  })
 }
 
 /** The demo photos a set uses, each once. */

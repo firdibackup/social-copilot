@@ -22,6 +22,7 @@ import {
   type PostThreads,
   type PostThreadsRow,
 } from './post-threads'
+import { composeScene } from './slide-photos'
 import { db, unwrap } from './supabase'
 
 const POST_FIELDS =
@@ -435,7 +436,7 @@ export async function createContentPost(
       const attached = attachmentPath !== null && slide.attachment !== ''
       return {
         headline: slide.headline,
-        scene: slide.scene,
+        scene: composeScene(slide.scene, slide.photoIds),
         format: request.format,
         role: references[index]?.role ?? null,
         reference_image_id: references[index]?.referenceImageId ?? null,

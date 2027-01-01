@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { createHistory, parseLayerDoc, redo, undo, type ImageLayer, type LayerDoc, type TextLayer } from '@/lib/layer-doc'
+import { createHistory, parseLayerDoc, redo, undo, type ImageLayer, type LayerDoc, type ShapeLayer, type TextLayer } from '@/lib/layer-doc'
 import {
   editStep, fitTextHeights, handlesFor, imageFullRect, moveLayer, nudgeLayer, panCrop, readDraft, resetCrop, resizeLayer,
   resizeRotatedLayer, zoomCrop,
-  rotationFromDrag, withRotation,
+  rotationFromDrag, updateHuggedText, withRotation,
 } from './layer-editor-gesture'
 
 const ASSET = '11111111-1111-4111-8111-111111111111'
@@ -14,6 +14,41 @@ const text: TextLayer = {
 }
 const image: ImageLayer = { id: 'i1', kind: 'image', assetId: ASSET, role: 'logo', x: 10, y: 10, w: 200, h: 100 }
 const doc: LayerDoc = { v: 1, width: 1080, height: 1350, layers: [text, image] }
+
+describe('updateHuggedText', () => {
+  // Ten px a letter, 60 px a line; lines break at "\n".
+  const layout = (layer: TextLayer) => {
+    const widths = layer.text.split('\n').map(line => line.length * 10)
+    return { lines: widths.map(width => ({ x: layer.align === 'center' ? layer.x + (layer.w - width) / 2 : layer.x, width })), height: widths.length * 60 }
+  }
+  const last: TextLayer = { ...text, id: 'judul-1', text: 'siang' }
+  const shape: ShapeLayer = { id: 'kotak', kind: 'shape', shape: 'rect', x: 90, y: 95, w: 70, h: 70, color: '#FFD21F', radius: 0, strokeColor: '#000000', strokeWidth: 0 }
+  const page: LayerDoc = { ...doc, layers: [shape, { ...text, id: 'judul' }, last] }
+  const boxAfter = (from: TextLayer, change: Partial<TextLayer>, fits: 'box' | 'highlight' | 'underline', start = page) => {
+    const next = updateHuggedText(start, from, { ...from, ...change }, id => id === 'judul' ? { shapeId: 'kotak', fits } : null, layout)
+    expect(next.layers.find(layer => layer.id === from.id)).toEqual({ ...from, ...change })
+    const { x, y, w, h } = next.layers[0]
+    return { x, y, w, h }
+  }
+
+  it('grows a highlight with the last line and keeps the room at its sides', () => {
+    expect(boxAfter(last, { text: 'siang hari' }, 'highlight')).toEqual({ x: 90, y: 95, w: 120, h: 70 })
+    expect(boxAfter(last, { text: 'siang\nhari ini' }, 'highlight')).toEqual({ x: 90, y: 95, w: 100, h: 130 })
+  })
+
+  it('moves an underline to the new last line, and both sides of centred words', () => {
+    expect(boxAfter(last, { text: 'siang\nini' }, 'underline')).toEqual({ x: 90, y: 155, w: 50, h: 70 })
+    const centred: TextLayer = { ...last, align: 'center' }
+    expect(boxAfter(centred, { text: 'siang hari' }, 'highlight', { ...page, layers: [shape, page.layers[1], centred] })).toEqual({ x: 65, y: 95, w: 120, h: 70 })
+  })
+
+  it('leaves the shape alone for the lines above it and for a text nothing hugs', () => {
+    const first = page.layers[1] as TextLayer
+    expect(boxAfter(first, { text: 'Halo semuanya' }, 'highlight')).toEqual({ x: 90, y: 95, w: 70, h: 70 })
+    const other = { ...text, id: 'isi' }
+    expect(boxAfter(other, { text: 'Halo semuanya' }, 'box', { ...page, layers: [shape, other] })).toEqual({ x: 90, y: 95, w: 70, h: 70 })
+  })
+})
 
 describe('moveLayer', () => {
   it('snaps a box centre to the canvas centre and reports the guide', () => {

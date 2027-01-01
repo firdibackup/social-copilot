@@ -1,6 +1,6 @@
 import 'server-only'
 import { createCanvas, GlobalFonts, loadImage, type Canvas } from '@napi-rs/canvas'
-import { drawDesignPage, textPieces, type DesignImages } from './design-canvas'
+import { drawDesignPage, hugShapes, textPieces, type DesignImages } from './design-canvas'
 import { designAssetIds, walkNodes, type DesignDoc, type DesignPage } from './design-doc'
 import type { LayerDoc } from './layer-doc'
 import { MAX_STORED_BYTES } from './storage-quota-options'
@@ -92,9 +92,10 @@ export async function renderTemplatePages(doc: DesignDoc, photos: readonly Reado
     return [id, { image: image as unknown as CanvasImageSource, width: image.width, height: image.height }] as const
   })))
   const slides: RenderedSlide[] = []
-  for (const [index, page] of doc.pages.entries()) {
-    await loadFonts(page)
+  for (const [index, designed] of doc.pages.entries()) {
+    await loadFonts(designed)
     const measure = createCanvas(1, 1).getContext('2d') as unknown as CanvasRenderingContext2D
+    const page = hugShapes(measure, designed, family)
     slides.push({
       full: await jpeg(draw(page, images)),
       background: await jpeg(draw(pageBackground(page), images)),

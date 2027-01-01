@@ -29,7 +29,7 @@ import { clip, type ScriptSlide } from './script-options'
 import { deleteUnused, finishAutoLayers } from './slide-layers'
 import { db, unwrap } from './supabase'
 import { applyBrandColors, brandTint } from './template-brand'
-import { applyTemplateFill, approvedText, creditSource, dropEmptyBoxes, planTemplateFill, type FillOwner } from './template-fill'
+import { applyTemplateFill, approvedText, creditSource, dropEmptyBoxes, ownHandles, plainPages, planTemplateFill, type FillOwner } from './template-fill'
 import { fillTemplateText, TEMPLATE_CAPTION_MAX } from './template-fill-ai'
 import { photoSlotIds, pickSlotPhotos, placePagePhotos } from './template-photos'
 import { AUTO_SLIDES, newsSource } from './template-pick'
@@ -66,14 +66,15 @@ async function drawSlotPhoto(job: ContentJob, prompt: string, shape: SlotShape, 
   return asset.id
 }
 
-async function saveSlides(job: ContentJob, caption: string, slides: RenderedSlide[], locale: 'id' | 'en'): Promise<void> {
+export async function saveSlides(job: ContentJob, caption: string, slides: RenderedSlide[], locale: 'id' | 'en'): Promise<void> {
   const stored: string[] = []
   const made: { full: string; background: string }[] = []
   const blob = (bytes: Buffer) => new Blob([new Uint8Array(bytes)], { type: 'image/jpeg' })
   try {
     for (const slide of slides) {
       const { width, height } = slide.doc
-      const full = await createAsset(job.user_id, blob(slide.full), width, height, { accountId: job.account_id, origin: 'upload', locale })
+      // A result, as a Desain AI slide is: Aset shows it under Hasil AI, and no template takes it for one of the owner's photos.
+      const full = await createAsset(job.user_id, blob(slide.full), width, height, { accountId: job.account_id, origin: 'ai', locale })
       stored.push(full.id)
       // The background is the slide's own layer image: kept out of Aset, like every other layer picture.
       const background = await createAsset(job.user_id, blob(slide.background), width, height,
@@ -160,7 +161,8 @@ export async function processTemplateJob(job: ContentJob): Promise<void> {
     await watch.check()
 
     const owner: FillOwner = { handle: connection?.username ?? '', brand: brand?.name ?? '', website: kit.websiteUrl }
-    const plan = planTemplateFill(set.doc, script.length, owner)
+    const ownScript = !wroteScript && !boostSource
+    const plan = planTemplateFill(set.doc, script.length, owner, script, ownScript ? plainPages(set.doc, set.fit) : set.fit, set.spare?.length ?? 0)
     const scriptText = `${idea.title}\n${script.map(slide => `${slide.title}\n${slide.body}`).join('\n')}`
     // Boost's pictures show the story: an Aset photo that merely shares a word with it would change what it is about.
     const own: ReturnType<typeof pickSlotPhotos> = boostSource ? plan.pages.map(() => ({}))
@@ -210,16 +212,17 @@ export async function processTemplateJob(job: ContentJob): Promise<void> {
       : { texts: {}, caption: '' }
     const label = locale === 'en' ? 'Source' : 'Sumber'
     // Boost credits its story on the closing slide itself (boostBadges); other news on its last text box.
-    const ownScript = !wroteScript && !boostSource
     const words = ownScript ? approvedText(plan, written.texts, script) : written.texts
     let texts = source && !boostSource ? creditSource(plan, words, source, label) : words
     if (boostSource) {
       texts = boostScriptText(plan, texts, script)
       if (opinion > 0) texts = markOpinion(plan, texts, opinion + 1, locale === 'en' ? 'Our take' : 'Menurut kami', locale === 'en' ? 'Opinion' : 'Opini')
     }
+    const known = `${scriptText}\n${brand ? Object.values(brand).join('\n') : ''}`
+    texts = Object.fromEntries(Object.entries(texts).map(([key, text]) => [key, ownHandles(text, known, owner.handle)]))
     let doc: DesignDoc = applyTemplateFill(set.doc, plan, texts)
     if (ownScript) doc = dropEmptyBoxes(doc)
-    let caption = boostCaption || written.caption
+    let caption = ownHandles(boostCaption || written.caption, known, owner.handle)
     if (boostSource && !caption.includes(boostSource.story.url)) {
       caption = `${caption.trim()}\n\n${label}: ${boostSource.story.source} (${boostSource.story.url})`.trim().slice(0, TEMPLATE_CAPTION_MAX)
     } else if (source && !caption.toLowerCase().includes(source.toLowerCase())) {
