@@ -70,7 +70,6 @@ export async function requestRetry(scope: AccountScope, id: string): Promise<voi
   if (job?.kind === 'render' && job.plan && job.projectId) return retryPlan(scope, job.projectId)
   if (job?.kind !== 'reel') throw new VideoError('project_missing')
   if (!(await canMakeReels(userId))) throw new VideoError('reels_closed')
-  if (job.error === 'story_sensitive') throw new VideoError(job.error)
   await retryVideoJob(userId, id)
 }
 

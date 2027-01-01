@@ -68,7 +68,6 @@ describe('/api/video', () => {
 
   it.each([
     ['reel', null, false, 403, 'reels_closed'],
-    ['reel', 'story_sensitive', true, 400, 'story_sensitive'],
     ['reel', 'pictures_busy', true, 200, null],
     // Asked for anew instead: a retry would pass the day's limit by.
     ['render', 'stopped', true, 404, 'project_missing'],

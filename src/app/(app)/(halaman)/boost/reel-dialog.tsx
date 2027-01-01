@@ -99,7 +99,6 @@ export function ReelDialog({ idea, language, busy, failure, tiktok, onMake, onCl
               </label>
             ))}
           </div>
-          <p className="mt-1.5 text-xs text-ink-muted">{t('calm')}</p>
         </fieldset>
         <div className="space-y-1 rounded-lg bg-zinc-100 px-3 py-2.5 text-[13px]">
           <p className="font-semibold">{t('credit')}</p>

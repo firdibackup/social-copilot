@@ -22,12 +22,10 @@ export interface ReelScript {
   scenes: ReelScene[]; caption: string; sensitive: boolean
   /** The words on the first cover. */
   cover: string
-  /** People died or were hurt, or a disaster struck. */
+  /** People died or were hurt, or a disaster struck: no music under it. */
   grief: boolean
   /** Fraud, theft, a scandal: no trader, shop or person in the picture who could be taken for the culprit. */
   crime: boolean
-  /** Grief, a disaster, an accident or a crime: no Reels is made of it, for nobody. */
-  offLimits: boolean
   /** Grief gets no pictures by AI; a fraud may. */
   mayDraw: boolean
   /** The one branded product the whole story is about: no other picture than the news's own or one of exactly it. */
@@ -40,17 +38,6 @@ const TIPS = /\b(tips|cara|cegah|mencegah|pencegahan|hindari|menghindari|kiat|la
 const DIVISIVE = /\b(sara|pemilu|pilkada)\b/i
 const TENSE = /\b(korban|korupsi|tersangka|demo)\b/i
 const CRIME = /\b([pm]enipu(?:an)?|penyelundupan|pembobolan|dibobol|pencabulan|(?:di|ter)?tipu(?:an)?|(?:pen|men|di)?curi(?:an)?(?! (?:perhatian|hati|start|waktu|pandang))|maling|(?:pe)?rampok(?:an)?|begal|jambret|pemerasan|pemalsuan|(?<!\b(?:mata|gigi|kuku|rambut|bunga|tanaman|daun) )palsu|gadungan|penggelapan|judol|judi|narkoba|korupsi|suap|pungli|tersangka|terdakwa|kriminal|kejahatan|skandal|bodong|scam(?:s|mers?)?|fraud|theft|thie(?:f|ves)|fake|scandal|corruption)\b/i
-const LEAD = 500
-
-/**
- * Whether the story tells by itself, before anything is written or paid, that no Reels is made of it: its title or summary
- * speaks of a death, a disaster, an accident or a crime, or its article opens with a death. A story that may only be
- * advice against one ("Cegah kebakaran dari power bank") is left to the writer, who reads it whole.
- */
-export function isGriefOrCrime({ title, summary, article = '' }: Pick<BoostStory, 'title' | 'summary'> & Partial<Pick<BoostStory, 'article'>>): boolean {
-  const about = `${title} ${summary}`
-  return HARD.test(`${about} ${article.slice(0, LEAD)}`) || ((EVENT.test(about) || CRIME.test(about)) && !TIPS.test(about))
-}
 
 const flat = (value: unknown, max: number) => typeof value === 'string' ? clip(value.replace(/\s+/g, ' ').trim(), max) : ''
 /** Text for the eye: a marker the writer left in shows its shown half. */
@@ -126,7 +113,6 @@ export function readDress(content: string, scenes: readonly NarrationScene[], st
   const grief = answer.duka === true || HARD.test(about) || (EVENT.test(about) && !(answer.duka === false && TIPS.test(about)))
   const sensitive = answer.sensitif === true || grief || DIVISIVE.test(about) || TENSE.test(about)
   const crime = CRIME.test(about)
-  const offLimits = grief || answer.kejahatan === true || (crime && !(answer.kejahatan === false && TIPS.test(about)))
   const mayDraw = !sensitive || (crime && !grief && !DIVISIVE.test(about))
   const issues: string[] = []
   const dressed = scenes.map(({ text, chapter }, index): ReelScene => {
@@ -158,7 +144,7 @@ export function readDress(content: string, scenes: readonly NarrationScene[], st
   const { cover, issues: ofCover } = coverTitle(shownText(answer.judul_sampul, 120), keyword, story)
   issues.push(...captionIssues(caption, keyword, story), ...ofCover)
   const product = leadProduct(shownText(answer.produk_utama, 60), dressed, story)
-  return { script: { scenes: dressed, caption, cover, sensitive, grief, crime, offLimits, mayDraw, ...(product && { product }) }, issues }
+  return { script: { scenes: dressed, caption, cover, sensitive, grief, crime, mayDraw, ...(product && { product }) }, issues }
 }
 
 const TRIES = 3
@@ -173,7 +159,6 @@ export async function writeReelScript(story: BoostStory, brand: BrandContext | n
     const answer = await askWriters(DRESSERS, [...messages, ...retry], signal)
     try {
       const next = readDress(answer, scenes, story, language)
-      if (next.script.offLimits) throw new VideoError('story_sensitive')
       if (!best || next.issues.length < best.issues.length) best = next
       retry = [{ role: 'assistant', content: answer }, { role: 'user', content: dressFixMessage(next.issues) }]
     } catch (error) {

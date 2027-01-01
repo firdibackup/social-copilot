@@ -12,7 +12,6 @@ import { voicesFor, type VoiceName } from '@/lib/video/options'
 import { SUPER_PRESETS, superPreset } from '@/lib/video/presets'
 import { createVideoProject, deleteVideoProject } from '@/lib/video/projects'
 import type { ReelPayload } from '@/lib/video/reel'
-import { isGriefOrCrime } from '@/lib/video/reel-script'
 import { isReelLength } from '@/lib/video/reel-text'
 import { assertReelAffordable } from '@/lib/video/requests'
 
@@ -22,7 +21,6 @@ interface Trend { id: string; title: string; summary: string; url: string; sourc
 export async function startReel(
   scope: AccountScope, trend: Trend, { voice, music, textStyle, length, tiktok }: { voice?: VoiceName; music: boolean; textStyle?: unknown; length?: unknown; tiktok?: ReelPayload['tiktok'] }, made: () => Promise<void>,
 ): Promise<{ href: string }> {
-  if (isGriefOrCrime(trend)) throw new VideoError('story_sensitive')
   const open = await openReelProject(scope, trend.id)
   if (open) return { href: `/video/${open}` }
   await assertReelAffordable(scope.userId)

@@ -31,7 +31,6 @@ const DRESSER = `Kamu penyunting produksi video pendek. Naskahnya sudah jadi dan
 BERITA SENSITIF
 Sensitif = duka, bencana, kecelakaan, kejahatan, SARA, politik (pemilu, partai, perebutan jabatan, unjuk rasa). Aturan, tarif, pajak, upah, atau bantuan pemerintah yang menyangkut uang dan pekerjaan orang sehari-hari BUKAN sensitif, siapa pun yang menandatanganinya. Penjelasan umum atau tips, misalnya soal kesehatan, tanpa korban atau kejadian tertentu BUKAN sensitif. Sejarah puluhan tahun lalu atau lebih lama BUKAN sensitif, termasuk perang, penjajahan, dan tokoh yang sudah lama tiada (perjuangan kemerdekaan, kerajaan, pahlawan), kecuali pembantaian atau konflik SARA; gambarnya tidak menampilkan korban atau jenazah. Untuk yang sensitif: "sensitif": true; tanpa gambar AI; visual berupa tempat atau benda yang tenang dan hormat. Kalau ragu soal kejadian masa kini, jawab sensitif.
 "duka": true HANYA bila beritanya tentang orang yang meninggal atau terluka, atau bencana yang sungguh terjadi. Tips, peringatan, aturan keselamatan, penipuan, dan politik: "duka": false. Begitu juga lelang, pameran, film, atau sejarah tentang orang yang sudah lama tiada: itu bukan kabar duka, jadi "sensitif" dan "duka" false.
-"kejahatan": true HANYA bila beritanya tentang kejahatan yang sungguh terjadi atau disangkakan: penipuan, pencurian, kekerasan, korupsi, narkoba, penangkapan, atau sidangnya. Tips supaya tidak tertipu, aturan, dan sengketa bisnis biasa: "kejahatan": false.
 
 CARA MENULIS "suara" (PENTING UNTUK MESIN SUARA)
 "suara" adalah kalimat adegan itu, kata demi kata, hanya ditambah penanda. Jangan mengubah, menambah, atau membuang satu kata pun. Bagian tampil persis seperti di naskah. Teks yang tampil di subtitle dan yang dibacakan mesin kadang beda. Setiap potongan yang beda tulis {tampil|ucap}:
@@ -78,7 +77,7 @@ KELUARAN
 Satu objek JSON saja, tanpa kata pembuka, tanpa pagar markdown, satu isian untuk SETIAP adegan dengan nomor yang sama.`
 
 const SHAPE = `Bentuk jawaban:
-{"sensitif": false, "duka": false, "kejahatan": false, "produk_utama": "",
+{"sensitif": false, "duka": false, "produk_utama": "",
  "adegan": [{"no": 1, "suara": "…", "kunci": ["…"], "visual": {"jenis": "commons_foto", "kata_kunci": ["…", "…"], "adegan_ai": "…", "produk": ""}}],
  "kata_kunci_utama": "…", "caption": "…", "judul_sampul": "…"}`
 
