@@ -319,6 +319,19 @@ describe('template content stays out (QA-FINAL-2 W2)', () => {
     expect(bodyList('Rumah 1 lantai dengan 2 kamar tidur dan carport.')).toBeNull()
     expect(bodyList('Harga mulai Rp1.500 untuk 2 gelas.')).toBeNull()
     expect(bodyList('Pilih 1, 2 atau 3 di kolom komentar.')).toBeNull()
+    expect(bodyList('1. Buka aplikasi 2. Pilih menu 3. Bayar')?.items.map((item) => item.text)).toEqual(['Buka aplikasi', 'Pilih menu', 'Bayar'])
+  })
+
+  it('keeps amounts in their sentence instead of making them steps', () => {
+    for (const text of [
+      'Villa 91 m² dengan 3+1 kamar tidur, Hiro 74 m² dengan 2. Lahannya sama, 60 m².',
+      'Ada 2+1 kamar mandi, 2 di antaranya di lantai atas.',
+      'Hiro cukup dengan 1 ruang keluarga, sedangkan Villa 2. Lahannya sama.',
+      'Villa: 1 carport, 2 kamar mandi, 3 kamar tidur.',
+      'Villa punya 1 taman kecil, 2 teras dan dapur.',
+      'Campur 1 sdm kopi, 2 gelas air panas.',
+      'Anggaran 1/2 gaji, 2 tabungan darurat.',
+    ]) expect(bodyList(text), text).toBeNull()
   })
 
   it('sets a list body as styled rows in the template\'s look, not as one paragraph', () => {
