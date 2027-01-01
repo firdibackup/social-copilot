@@ -274,5 +274,20 @@
       "video": "Full. New videos and audio can't be saved until you delete some you don't use."
     },
     "unread": "The storage left can't be read right now. Reload this page."
+  },
+  "fromUrl": {
+    "label": "Get a picture from the internet",
+    "placeholder": "Paste the image address, such as https://…/photo.jpg",
+    "button": "Get picture",
+    "busy": "Getting the picture…",
+    "hint": "In Google, click the picture until it opens large, right-click it, then choose Copy image address. Use pictures you are allowed to use.",
+    "done": "The picture is in Assets.",
+    "invalid": "The address is not complete. Copy the image address that starts with https://",
+    "preview": "That is only the small preview. Click the picture until it opens large, then copy its address again.",
+    "page": "That address opens a page, not a picture. Right-click the picture, choose Copy image address, then paste it here.",
+    "big": "This picture is over 10 MB. Pick a smaller version so it is quick to use and post.",
+    "small": "This picture is too small and would look blurry once posted. Pick a larger version.",
+    "unreadable": "This picture cannot be opened. Try another one.",
+    "failed": "That site does not share this picture by its address. Save the picture to your device, then press Upload photos."
   }
 }

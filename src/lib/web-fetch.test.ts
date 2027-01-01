@@ -1,6 +1,6 @@
 import { lookup } from 'node:dns/promises'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fetchImage, fetchPicture, fetchPublic, isPublicAddress, isPublicHost, RemoteFetchError } from './web-fetch'
+import { fetchImage, fetchPicture, fetchPublic, isPublicAddress, isPublicHost, RemoteFetchError, unwrapGoogleLink } from './web-fetch'
 
 vi.mock('node:dns/promises', () => ({ lookup: vi.fn() }))
 
@@ -124,6 +124,15 @@ describe('fetchImage', () => {
 
     await expect(fetchImage('https://kopisinar.id/logo.png')).rejects.toThrow('bukan gambar JPEG, PNG, atau WebP')
   })
+})
+
+it('takes the picture out of a Google result link and leaves other addresses alone', () => {
+  const picture = 'https://kopisinar.id/wp-content/a b.jpeg?x=1&y=2'
+  expect(unwrapGoogleLink(` https://www.google.co.id/imgres?q=kopi&imgurl=${encodeURIComponent(picture)}&imgrefurl=https%3A%2F%2Fkopisinar.id `)).toBe(picture)
+  expect(unwrapGoogleLink('https://www.google.com/url?sa=i&url=https%3A%2F%2Fkopisinar.id%2F')).toBe('https://kopisinar.id/')
+  for (const other of ['https://google.com.jahat.id/imgres?imgurl=https://a.id/b.jpg', 'https://www.google.com/imgres?imgurl=file:///etc/passwd', 'https://kopisinar.id/imgres?imgurl=https://a.id', 'foto']) {
+    expect(unwrapGoogleLink(other)).toBe(other)
+  }
 })
 
 describe('fetchPicture', () => {

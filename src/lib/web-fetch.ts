@@ -172,6 +172,16 @@ export async function downloadPublic(input: string, path: string, maxBytes: numb
   return { contentType: response.headers.get('content-type') ?? '', bytes }
 }
 
+/** Google's own link of a search result carries the address of the picture or page it points to; any other address stays as it is. */
+export function unwrapGoogleLink(input: string): string {
+  const value = input.trim()
+  if (!URL.canParse(value)) return value
+  const { hostname, pathname, searchParams } = new URL(value)
+  if (!/^(www\.|images\.)?google\.(com|co\.[a-z]{2}|com\.[a-z]{2}|[a-z]{2})$/.test(hostname)) return value
+  const target = pathname === '/imgres' ? searchParams.get('imgurl') : pathname === '/url' ? searchParams.get('url') ?? searchParams.get('q') : null
+  return target && /^https?:\/\//i.test(target) ? target : value
+}
+
 /** A JPEG, PNG or WebP, judged by its bytes. */
 export async function fetchImage(input: string, maxBytes = MAX_IMAGE_BYTES, options: FetchPublicOptions = {}): Promise<{ bytes: Uint8Array; type: ImageType }> {
   const { bytes } = await fetchPublic(input, maxBytes, options)
