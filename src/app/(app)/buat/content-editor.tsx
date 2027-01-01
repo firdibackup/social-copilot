@@ -1024,7 +1024,7 @@ export function ContentEditor({
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-3 md:px-8">
         <div className="mx-auto flex max-w-[680px] flex-col gap-4 pb-6">
-          <Link href="/buat" className="inline-flex min-h-10 items-center gap-1 self-start text-sm text-ink-muted lg:hidden">
+          <Link href="/buat" className="inline-flex min-h-10 items-center gap-1 self-start text-sm text-ink-muted xl:hidden">
             <ArrowLeft size={16} aria-hidden="true" />
              {t('message44')} </Link>
           {notices}
