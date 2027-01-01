@@ -28,13 +28,43 @@ beforeEach(() => files(null))
 
 describe('postContentProblem', () => {
   it('finds a stamped logo, also under a slide whose layers were edited', async () => {
-    const chains = answer(null, [{ asset_id: 'edited' }], [{ original_asset_id: 'drawn' }, { original_asset_id: null }], [{ id: 'slide' }])
+    const chains = answer(null, [{ asset_id: 'edited' }], [{ original_asset_id: 'drawn' }, { original_asset_id: null }], [{ include_logo: true }])
     await expect(postContentProblem('user-1', 'post-1')).resolves.toBe('logo')
     expect(chains[3]).toContainEqual(['in', 'asset_id', ['edited', 'drawn']])
   })
 
+  const text = (...texts: string[]) => ({
+    original_asset_id: null,
+    doc: {
+      v: 1, width: 1080, height: 1350,
+      layers: texts.map((words, index) => ({
+        id: `t${index}`, kind: 'text', x: 0, y: 0, w: 400, h: 80, text: words, font: 'Inter', size: 40, weight: 700,
+        color: '#000000', align: 'left', lineHeight: 1.2,
+      })),
+    },
+  })
+  const owner = [[{ name: 'Kopi Senja', website_url: 'https://www.kopisenja.id/menu' }], [{ username: 'kopisenja.id' }]]
+  const slides = (...texts: string[]) => answer(null, [{ asset_id: 'a' }], [text(...texts)], [], ...owner)
+
+  it.each(['KOPI\nSENJA', '@kopisenja.id', 'Ikuti @kopisenja.id.', 'kopisenja.id'])('finds %j, which a template puts on a slide', async (words) => {
+    slides('5 cara seduh kopi', words)
+    await expect(postContentProblem('user-1', 'post-1')).resolves.toBe('brand')
+  })
+
+  it('takes words that only sound like the owner', async () => {
+    slides('Cerita Kopi Senja hari ini', 'Resep dari @kopisenja.idn', 'Geser')
+    await expect(postContentProblem('user-1', 'post-1')).resolves.toBeNull()
+  })
+
+  it('reads the words of a slide that AI drew', async () => {
+    answer(null, [{ asset_id: 'a' }], [], [{ asset_id: 'a', include_logo: false, headline: '# Coba besok\nIkuti @kopisenja.id' }], ...owner)
+    await expect(postContentProblem('user-1', 'post-1')).resolves.toBe('brand')
+    answer(null, [{ asset_id: 'b' }], [{ ...text('Coba besok'), original_asset_id: 'a' }], [{ asset_id: 'a', include_logo: false, headline: 'Ikuti @kopisenja.id' }], ...owner)
+    await expect(postContentProblem('user-1', 'post-1')).resolves.toBeNull()
+  })
+
   it('takes slides without a logo and posts without a photo', async () => {
-    answer(null, [{ asset_id: 'a' }], [], [])
+    answer(null, [{ asset_id: 'a' }], [], [{ include_logo: false, headline: null }])
     await expect(postContentProblem('user-1', 'post-1')).resolves.toBeNull()
     answer(null, [])
     await expect(postContentProblem('user-1', 'post-1')).resolves.toBeNull()

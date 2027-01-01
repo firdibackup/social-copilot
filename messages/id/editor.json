@@ -1531,6 +1531,7 @@
     "alreadyOut": "Post ini baru saja terbit. Muat ulang halaman, lalu buka lagi Posting ke TikTok.",
     "content": {
       "logo": "TikTok tidak menerima gambar yang ditempeli logo oleh aplikasi. Matikan Logo, lalu buat ulang slidenya.",
+      "brand": "TikTok tidak menerima nama brand, akun, atau website yang ditempel di gambar. Hapus teks itu dari slide, lalu coba lagi.",
       "not_original": "TikTok hanya menerima konten asli. Video ini memakai klip dari platform lain. Ganti klip itu dengan rekamanmu sendiri."
     },
     "options": {
