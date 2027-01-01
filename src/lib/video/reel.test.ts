@@ -156,14 +156,16 @@ describe('scenes made ready', () => {
     expect(read({ caption: '' }).script.caption).toBe('Harga kopi naik 12,5 persen.\n\nSumber: Berita Uji (https://berita.test/kopi)')
   })
 
-  it('draws for a fraud, never for a death, whatever words the story is told in', () => {
+  it('draws for a fraud or a warning, never for a death, whatever words the story is told in', () => {
     const told = (title: string, more: object = {}) => {
       const { crime, mayDraw, grief, scenes: [first] } = read(more, undefined, { ...story, title }).script
       return [crime, mayDraw, grief, first.picture]
     }
     expect(told('Pedagang ditipu pembeli', { sensitif: true })).toEqual([true, true, false, 'gambar_ai'])
     expect(told('Pencuri tewas dikeroyok')).toEqual([true, false, true, 'commons_foto'])
-    expect(told('Cara cegah kebakaran dari power bank', { sensitif: true })).toEqual([false, false, false, 'commons_foto'])
+    expect(told('Cara cegah kebakaran dari power bank', { sensitif: true })).toEqual([false, true, false, 'gambar_ai'])
+    expect(told('Ancaman siber muncul di mana-mana, warga diminta siaga', { sensitif: true })).toEqual([false, true, false, 'gambar_ai'])
+    expect(told('Pemilu dipercepat', { sensitif: true })).toEqual([false, false, false, 'commons_foto'])
     expect(told('Kebakaran di Kaligua')).toEqual([false, false, true, 'commons_foto'])
     expect(told(story.title)).toEqual([false, true, false, 'gambar_ai'])
   })

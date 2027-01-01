@@ -26,7 +26,7 @@ export interface ReelScript {
   grief: boolean
   /** Fraud, theft, a scandal: no trader, shop or person in the picture who could be taken for the culprit. */
   crime: boolean
-  /** Grief gets no pictures by AI; a fraud may. */
+  /** Grief and divisive politics get no pictures by AI; any other story may, a warning or a fraud too. */
   mayDraw: boolean
   /** The one branded product the whole story is about: no other picture than the news's own or one of exactly it. */
   product?: string
@@ -113,7 +113,7 @@ export function readDress(content: string, scenes: readonly NarrationScene[], st
   const grief = answer.duka === true || HARD.test(about) || (EVENT.test(about) && !(answer.duka === false && TIPS.test(about)))
   const sensitive = answer.sensitif === true || grief || DIVISIVE.test(about) || TENSE.test(about)
   const crime = CRIME.test(about)
-  const mayDraw = !sensitive || (crime && !grief && !DIVISIVE.test(about))
+  const mayDraw = !grief && !DIVISIVE.test(about)
   const issues: string[] = []
   const dressed = scenes.map(({ text, chapter }, index): ReelScene => {
     const row = rows.get(index + 1)
