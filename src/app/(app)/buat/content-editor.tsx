@@ -1242,6 +1242,7 @@ export function ContentEditor({
           )}
           picture={picture}
           photoNote={photoNote}
+          hint={templateMode && cards.some((slide) => slide.visual) ? designText('visualNote') : undefined}
           label={createLabel}
           blocked={scriptError ?? (short(createCost) ? SHORT : null)}
           busyLabel={busy}

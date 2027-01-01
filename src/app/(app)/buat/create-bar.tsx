@@ -13,6 +13,8 @@ interface CreateBarProps {
   mimo: ReactNode
   picture: ImageAttachment
   photoNote?: string
+  /** What this look does with the picture instructions. */
+  hint?: string
   /** What making the carousel costs, on the button. */
   label: string
   /** Why it can't be made right now. */
@@ -26,7 +28,7 @@ interface CreateBarProps {
 }
 
 /** Under the slides: everything that is left to choose before they are drawn. */
-export function CreateBar({ design, mimo, picture, photoNote, label, blocked, busyLabel, waiting, onCancel, cancelling, onCreate }: CreateBarProps) {
+export function CreateBar({ design, mimo, picture, photoNote, hint, label, blocked, busyLabel, waiting, onCancel, cancelling, onCreate }: CreateBarProps) {
   const t = useTranslations('editor.composer')
   const problem = picture.error ?? blocked
   return (
@@ -34,6 +36,7 @@ export function CreateBar({ design, mimo, picture, photoNote, label, blocked, bu
       <div className="mx-auto max-w-[680px]">
         <AttachedImage attachment={picture} note={photoNote ?? t('message8')} />
         {problem && !busyLabel && <p role="alert" className="mb-2 text-xs text-red-700">{problem}</p>}
+        {hint && !busyLabel && <p className="mb-2 text-xs text-ink-muted">{hint}</p>}
         <div className="flex flex-wrap items-center gap-2">
           {mimo}
           {design}
