@@ -632,10 +632,10 @@ function AnalyticsDemo() {
 
 /* ──────────────────────────── Section ──────────────────────────── */
 
-/** The features with a page of their own, linked under their text here and on /fitur. */
-const FEATURE_PAGES = { design: '/fitur/ai-carousel-instagram', autodm: '/fitur/automasi-instagram' } as const
+/** The features with a page of their own: each links straight to its topic there, here and on /fitur. */
+const FEATURE_PAGES = { design: '/fitur/ai-carousel-instagram#desain', autodm: '/fitur/automasi-instagram#auto-dm' } as const
 
-/** `guides`: on /fitur, each feature's guide article (its href and the link's label), linked under its text. */
+/** `guides`: on /fitur, each feature's guide article (its href and the link's label), linked under its text unless the feature has a page of its own. */
 export function FeatureTour({ motionEnabled, guides }: { motionEnabled: boolean; guides?: { label: string; hrefs: Record<Stop, string> } }) {
   const t = useTranslations('landing.featureTour')
   const root = useRef<HTMLElement>(null)
@@ -689,8 +689,9 @@ export function FeatureTour({ motionEnabled, guides }: { motionEnabled: boolean;
             <span className={styles.kicker}><b>{String(index + 1).padStart(2, '0')}</b>{t(`steps.${stop}.kicker`)}<span className={styles.srOnly}> ({t('count', { current: index + 1, total: STOPS.length })})</span></span>
             <h3 id={`ft-${stop}-title`}>{t(`steps.${stop}.title`)}</h3>
             <p>{t(`steps.${stop}.body`)}</p>
-            {(stop === 'design' || stop === 'autodm') && <Link href={FEATURE_PAGES[stop]} className={styles.guideLink}>{t(`steps.${stop}.more`)} <ArrowUpRight size={15} aria-hidden="true" /></Link>}
-            {guides && <Link href={guides.hrefs[stop]} className={styles.guideLink}>{guides.label} <ArrowUpRight size={15} aria-hidden="true" /></Link>}
+            {stop === 'design' || stop === 'autodm'
+              ? <Link href={FEATURE_PAGES[stop]} className={styles.guideLink}>{t(`steps.${stop}.more`)} <ArrowUpRight size={15} aria-hidden="true" /></Link>
+              : guides && <Link href={guides.hrefs[stop]} className={styles.guideLink}>{guides.label} <ArrowUpRight size={15} aria-hidden="true" /></Link>}
             <aside className={motionEnabled ? `${styles.sneak} ${styles.sneakTour}` : styles.sneak}><MimoAvatar size={34} /><span><small>{t('sneak')}</small>{t(`steps.${stop}.say`)}</span></aside>
           </motion.div>
           <motion.div className={styles.demo} {...reveal(.12)}>{demos[stop]}</motion.div>
