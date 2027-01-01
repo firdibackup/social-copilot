@@ -131,6 +131,12 @@ export function distinctProductsLine(images: PromptImage[]): string | null {
   return `${list} show different real subjects. Show each one exactly as its own photo shows it, where the scene places it; never merge them, swap their features, or draw a made-up one in place of any of them.`
 }
 
+/**
+ * For a slide after the cover that shows the owner's photo. Owner, 2027-01-01: told only to show "this exact one", the
+ * model pasted the same photo on every slide. Its subject stays the same; the picture is a new one.
+ */
+const NEW_SHOT = 'The photo only tells what the subject looks like; it is not the picture for this slide. Never paste, crop or retouch the photo itself: show the same subject in a new photograph taken for this slide, in the view and situation the scene describes, with a clearly different camera position, distance or part of the subject than the photo and the other slides have.'
+
 function describeInputImage(image: PromptImage, index: number, context: ImageContext): string {
   const name = `image${index + 1}`
   switch (image.kind) {
@@ -148,7 +154,7 @@ function describeInputImage(image: PromptImage, index: number, context: ImageCon
     case 'product':
       return `${name} is the owner's real photo${image.note ? ` of "${image.note}"` : ''} (a product, place or person): show this exact one in the scene and preserve its shape, colour, materials, packaging, label and visible branding exactly. Do not redesign it or replace it with a generic one.`
     case 'sibling':
-      return `${name} is another inner content slide of this carousel: keep its layout, text placement, colours, typography and lighting, with this slide's own scene and text.`
+      return `${name} is another inner content slide of this carousel: keep its layout, text placement, colours, typography and lighting, with this slide's own scene, picture and text.`
     case 'reference': {
       const note = image.note ? ` The owner's note about it: "${image.note}".` : ''
       // The owner chose this design for the post: it decides the look, not only the layout.
@@ -311,6 +317,7 @@ export function buildImagePrompt(
   lines.push(`Scene: ${input.scene}`)
   const context: ImageContext = { role, colors: (brand?.colors.length ?? 0) > 0 }
   lines.push(...images.map((image, index) => describeInputImage(image, index, context)))
+  if (context.role && context.role !== 'cover' && images.some((image) => image.kind === 'product')) lines.push(NEW_SHOT)
   const distinct = distinctProductsLine(images)
   if (distinct) lines.push(distinct)
   // A design the owner chose for this post: it decides the look of the slide, whichever part it lends the layout to.
@@ -458,6 +465,7 @@ export function buildPolaImagePrompt(
     extra.push('The owner\'s product is the one exception to the 3D style and to "no photographs": it replaces the 3D object as the main object in the illustration area, as a clean studio cut-out with a soft contact shadow on the plain background. Its own label is the only text allowed besides the quoted text.')
     const distinct = distinctProductsLine(images)
     if (distinct) extra.push(distinct)
+    if (pola.role !== 'cover') extra.push(NEW_SHOT)
   }
   if (brand?.designRules) extra.push(`Owner's design rules (always follow, they override everything above): ${brand.designRules}`)
   const slide = input.slide
@@ -523,8 +531,9 @@ async function packImages(userId: string, accountId: string | null, input: Image
   }
   // One product gets two photos; several get one each, so all of them fit and none is left to be made up.
   const perProduct = productGroupIds.length > 1 ? 1 : 2
+  const turn = (input.slide?.index ?? 1) - 1
   for (const groupId of productGroupIds.slice(0, MAX_SLIDE_PRODUCTS)) {
-    const products = accountId ? await loadProductImages(userId, accountId, groupId, perProduct) : []
+    const products = accountId ? await loadProductImages(userId, accountId, groupId, perProduct, turn) : []
     for (const product of products) {
       candidates.push({ kind: 'product', load: async () => ({ dataUrl: product.dataUrl, note: product.title }) })
     }
@@ -703,12 +712,16 @@ async function drawTemplateSlide(
   const extra: string[] = []
   const perProduct = input.productGroupIds.length > 1 ? 1 : 2
   for (const groupId of input.productGroupIds.slice(0, MAX_SLIDE_PRODUCTS)) {
-    const products = accountId ? await loadProductImages(userId, accountId, groupId, perProduct) : []
+    const products = accountId ? await loadProductImages(userId, accountId, groupId, perProduct, index - 1) : []
     if (products.length === 0) skipped.push('gambar produk (tidak ditemukan)')
     for (const product of products) {
       const name = add(product.dataUrl, 'product', SKIPPED_LABELS.product)
       if (name) extra.push(`${name} is the owner's real product photo${product.title ? ` of "${product.title}"` : ''}: show this exact product in the slide's picture; keep its shape, colours, packaging, label and visible branding exactly. ${TEMPLATE_PRODUCT_DESIGN}`)
     }
+  }
+  if (role !== 'cover' && sent.includes('product')) {
+    const others = [names.cover, names.previous].filter(Boolean).join(' and ')
+    extra.push(`${NEW_SHOT}${others ? ` Keep the design of ${others}, never their picture.` : ''} If this slide has more than one photo, each is a different shot.`)
   }
   const logoZone = input.includeLogo && kit?.logoPlacement ? kit.logoPlacement.position : null
   const handle = design.marks.some((mark) => mark.kind === 'handle') ? await orNull(() => accountHandle(userId, accountId), 'handle akun') : null

@@ -89,6 +89,7 @@ describe('writeTemplateCarousel', () => {
     // One house on every slide, the last one too, from any angle (owner, 2026-12-23).
     expect(writer[0].content).toContain('Every scene that shows the brand\'s own kind of product shows that same one, cover and last slide included, from any angle or distance')
     expect(writer[0].content).toContain('A photo of people or a place that shows another building or product (people in front of some house) is never listed on a slide that shows the main one')
+    expect(writer[0].content).toContain('the same subject may return, the same picture never does')
     expect(result.slides.map((slide) => slide.productGroupIds)).toEqual([[], [house.id], [], []])
   })
 

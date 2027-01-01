@@ -162,6 +162,9 @@ function sceneRule(imagery: Imagery): string {
 const PRODUCT_RULE = `- "produk": the ids from input.brand.produk_layanan whose subject this slide's scene shows, or []. These are the owner's real photos (products, places, people). Whenever a scene shows one of them, even in passing or under another word (for a housing brand: a house, its facade, carport, front door or terrace; for any brand: its rooms, gate, park or product), list its id and name it in the scene exactly as listed; never describe an invented version. At most ${MAX_SLIDE_PRODUCTS}, the main one first; [] only when the scene shows none of them.
 - ONE MAIN SUBJECT PER POST: before writing the scenes, pick one listed product (for a housing brand one house type): the one the topic names, else the one that fits best. Every scene that shows the brand's own kind of product shows that same one, cover and last slide included, from any angle or distance (a person at its carport, at its door, in front of its facade), and lists its id first. Never show another type, a row of several types or a mix, even on a slide whose text names several types: the text may name them, the picture shows only the main one. Rooms inside come from the main one's own interior photos when listed (a group named after it). A photo of people or a place that shows another building or product (people in front of some house) is never listed on a slide that shows the main one; such a scene shows the main one with people drawn in.`
 
+// Owner, 2027-01-01: a brand with one photo of its subject got that same photo on every slide of the carousel.
+const NEW_SHOT_RULE = `- A NEW SHOT ON EVERY SLIDE: the same subject may return, the same picture never does. Take each scene from what its own slide says and name its view: one part of the subject close up, a person using or checking it (from behind or the side), another corner or camera angle, or another moment. At most two slides show the whole subject in a wide view, and no two scenes share a view.`
+
 function slotSystem(system: TemplateSystem, table: string, language: ContentLanguage, products: boolean, actionInAccent: boolean): string {
   const used = new Set(Object.values(system.slots).flat().map((slot) => slot.role))
   const notes = (Object.keys(SLOT_NOTES) as SlotKey[]).filter((key) => key === 'judul' || key === 'isi' || table.includes(` ${key} `)).map((key) => `- ${SLOT_NOTES[key]}`)
@@ -197,7 +200,8 @@ SCENE
 - For every slide also write "scene": one or two English sentences for the designer: ${sceneRule(system.imagery)}. No words to render, no colours, no layout.
 - The scene shows only things of this post's topic. The template's pictures are another brand's content: never name or reuse what they show.
 - The cover scene shows exactly the things the content slides are about (the tools, products or place they name), not a
-  loosely related image of the topic.${products ? `\n${PRODUCT_RULE}` : ''}
+  loosely related image of the topic.
+${NEW_SHOT_RULE}${products ? `\n${PRODUCT_RULE}` : ''}
 
 Return JSON only:
 { "versi":1, "slide":[ { "no":1, "judul":{"teks":"","teks_cadangan":""}, "subjudul":{...}, "isi":{...}, "tombol":{...}, "scene":""${products ? ', "produk":[]' : ''} } ] }
