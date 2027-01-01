@@ -8,11 +8,13 @@ import { useRef, useState } from 'react'
 import { uploadAsset, type UploadResult } from '@/app/(app)/(halaman)/aset/actions'
 import type { Asset } from '@/lib/assets'
 import { toInstagramJpeg } from '@/lib/image'
+import { UPLOAD_LIMITS } from '@/lib/video/options'
 import { isStorageFull, showStorageFullDialog } from './storage-full'
 
 /** Crops and re-encodes for Instagram in the browser, then stores it in Aset, inside product `groupId` if given. */
 export async function prepareAndUpload(file: File, groupId?: string): Promise<UploadResult> {
   const t = commonTranslations()
+  if (file.size > UPLOAD_LIMITS.image.bytes) return { error: t('upload.tooBig') }
   let prepared
   try {
     prepared = await toInstagramJpeg(file)

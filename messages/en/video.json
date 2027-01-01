@@ -23,7 +23,7 @@
     "empty_doc": "The video is still empty. Add a photo or video first.",
     "too_short": "The video is too short. A reel needs at least 3 seconds, so add a clip or make one longer.",
     "conflict": "This video was changed in another tab or device. Load the latest version.",
-    "too_big": "The file is too big. Pick a smaller one. Limits: video 200 MB, audio 40 MB, photo 20 MB.",
+    "too_big": "To keep your editing and exports fast, use videos up to 20 MB, and photos and audio up to 10 MB. Trim or compress the file, then upload it again.",
     "too_long": "It is too long. Pick a shorter one. Limits: video 5 minutes, audio 10 minutes.",
     "bad_file": "We cannot open this file. Upload an MP4, MOV, WebM, MP3, M4A, WAV, JPG, PNG, or WebP file.",
     "rights_missing": "Tick the box first to confirm you have the right to use this video.",

@@ -132,12 +132,8 @@
       "audio": "Unggah audio"
     },
     "limits": {
-      "video": "MP4, MOV, atau WebM, paling besar {megabytes} MB dan {minutes} menit. Bisa beberapa sekaligus, atau tarik ke sini.",
-      "audio": "MP3, M4A, atau WAV, paling besar {megabytes} MB dan {minutes} menit. Bisa beberapa sekaligus, atau tarik ke sini."
-    },
-    "wrong": {
-      "video": "Di sini hanya untuk video. File lain tidak ikut diunggah.",
-      "audio": "Di sini hanya untuk audio. File lain tidak ikut diunggah."
+      "video": "MP4, MOV, atau WebM sampai {megabytes} MB dan {minutes} menit, supaya edit dan ekspornya cepat. Bisa beberapa sekaligus, atau tarik ke sini.",
+      "audio": "MP3, M4A, atau WAV sampai {megabytes} MB dan {minutes} menit, supaya langsung siap dipakai. Bisa beberapa sekaligus, atau tarik ke sini."
     },
     "empty": {
       "video": "Belum ada video. Unggah video pertamamu, lalu pakai di editor video kapan saja.",
@@ -159,7 +155,14 @@
     "open": "Buka {name}",
     "start": "Buat video dari ini",
     "close": "Tutup",
-    "swept": "File dari tautan dan pencarian terhapus sendiri setelah 1 hari kalau tidak dipakai di video mana pun."
+    "swept": "File dari tautan dan pencarian terhapus sendiri setelah 1 hari kalau tidak dipakai di video mana pun.",
+    "strange": "File yang bukan foto, video, atau audio tidak ikut diunggah.",
+    "photosOnly": "Di sini tempat foto. File lain tidak ikut diunggah.",
+    "photo": {
+      "waiting": "Menunggu giliran",
+      "sending": "Mengunggah…",
+      "done": "Tersimpan"
+    }
   },
   "page": {
     "text1": "Aset",
@@ -196,14 +199,13 @@
     "text5": "Koneksi terputus. Coba lagi."
   },
   "uploadZone": {
-    "text1": "Mengunggah {v0} dari {v1}…",
     "text2": "{v0} belum tersimpan.",
     "text3": "{v0} foto belum tersimpan.",
     "text4": "Membuat tag…",
     "text5": "Koneksi terputus.",
     "text6": "Foto tersimpan, tetapi tag belum dibuat: {v0}",
     "text7": "Unggah foto",
-    "text8": "atau tarik foto ke sini.",
+    "text8": "JPG, PNG, atau WebP sampai {megabytes} MB, supaya desainmu cepat jadi. Bisa beberapa sekaligus, atau tarik ke sini.",
     "text9": "Masukkan ke produk",
     "text10": "Tidak ada",
     "text11": "Tag otomatis dengan AI",

@@ -8,7 +8,7 @@ import { musicTitle } from '@/lib/video/options'
 import { ALERT, cx, Note, PRIMARY, Select } from './controls'
 import { useEditor } from './editor-context'
 import { Finder, found, Song, useShelf, type Label } from './shelf'
-import { StorageNote, UploadButton, UploadRows } from './uploads'
+import { StorageNote, UploadButton } from './uploads'
 
 /** The owner's own songs and the free library (SPEK-UI 8.8). */
 export function MusicPanel() {
@@ -29,8 +29,7 @@ export function MusicPanel() {
     <div className="space-y-5 px-4 pb-6">
       {player}
       <div className="space-y-3">
-        <UploadButton from="music" accept="audio/*" className={cx(PRIMARY, 'w-full')}><Upload size={16} aria-hidden="true" />{t('musicPanel.upload')}</UploadButton>
-        <UploadRows from="music" />
+        <UploadButton from="media" accept="audio/*" className={cx(PRIMARY, 'w-full')}><Upload size={16} aria-hidden="true" />{t('musicPanel.upload')}</UploadButton>
         <StorageNote />
       </div>
       {error && <p role="alert" className={ALERT}>{t(`errors.${error}`)}</p>}

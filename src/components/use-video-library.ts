@@ -2,12 +2,12 @@
 
 import { useTranslations } from 'next-intl'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { errorCode, followMedia, uploadVideoFile, videoApi } from '@/lib/video/client'
-import type { VideoErrorCode, VideoMedia } from '@/lib/video/options'
+import { errorCode, fileFault, followMedia, uploadVideoFile, videoApi } from '@/lib/video/client'
+import { uploadKind, type AssetKind, type VideoErrorCode, type VideoMedia } from '@/lib/video/options'
 import { confirmDialog } from './confirm-dialog'
 
 /** `from`: the panel or tab that started it. */
-export interface Sending { key: number; from: string; name: string; share: number; error: VideoErrorCode | null }
+export interface Sending { key: number; from: string; file: File; kind: AssetKind | null; name: string; share: number; error: VideoErrorCode | null }
 
 /** The owner's files: what is in them, what is being uploaded, and whether there is room for more. */
 export interface Library {
@@ -30,7 +30,7 @@ export interface Library {
   full: boolean
 }
 
-/** `initial`: files the page already has, so nothing has to be loaded. */
+/** `initial`: files the page already has, so nothing has to be loaded. Its uploads go on when the owner looks at another page meanwhile; the editor's stop, because they belong to what is open. */
 export function useVideoLibrary(initial?: readonly VideoMedia[]): Library {
   const t = useTranslations('video')
   const [list, setList] = useState<readonly VideoMedia[] | null>(initial ?? null)
@@ -41,11 +41,12 @@ export function useVideoLibrary(initial?: readonly VideoMedia[]): Library {
   const count = useRef(0)
   const queue = useRef(Promise.resolve())
   const leave = useRef<AbortController>(undefined)
+  const goesOn = initial !== undefined
   useEffect(() => {
     const now = new AbortController()
     leave.current = now
-    return () => now.abort()
-  }, [])
+    return () => { if (!goesOn) now.abort() }
+  }, [goesOn])
 
   // Still being prepared when the list was read, by a page that was left meanwhile.
   const watched = useRef(new Set<string>())
@@ -99,13 +100,15 @@ export function useVideoLibrary(initial?: readonly VideoMedia[]): Library {
   const change = (key: number, next: Partial<Sending>) => setSending((before) => before.map((one) => one.key === key ? { ...one, ...next } : one))
   const dismiss = (key: number) => setSending((before) => before.filter((one) => one.key !== key))
   const send: Library['send'] = (files, { from, recorded, done }) => {
-    const rows = files.map((file) => ({ file, key: ++count.current }))
-    setSending((before) => [...before.filter((one) => !one.error || one.from !== from), ...rows.map(({ file, key }) => ({ key, from, name: file.name, share: 0, error: null }))])
+    // A file that can't go says so at once, not after the ones before it.
+    const rows = files.map((file) => ({ file, key: ++count.current, error: fileFault(file) }))
+    setSending((before) => [...before.filter((one) => !one.error || one.from !== from), ...rows.map(({ file, key, error }) => ({ key, from, file, kind: uploadKind(file.name, file.type), name: file.name, share: 0, error }))])
     // One at a time: a phone's upload speed is shared anyway, and the worker prepares them one by one.
-    for (const { file, key } of rows) {
+    for (const { file, key, error } of rows) {
+      if (error) continue
       queue.current = queue.current.then(async () => {
         const signal = leave.current?.signal
-        if (signal?.aborted) return
+        if (signal?.aborted) return dismiss(key)
         try {
           const id = await uploadVideoFile(file, { recorded, signal, onProgress: (share) => change(key, { share }) })
           change(key, { share: 1 })
@@ -115,7 +118,8 @@ export function useVideoLibrary(initial?: readonly VideoMedia[]): Library {
           if (!recorded) arrived(ready)
           done?.(ready)
         } catch (cause) {
-          if (signal?.aborted) return
+          // The page is kept while another one is open, and would still show it on its way.
+          if (signal?.aborted) return dismiss(key)
           const code = errorCode(cause)
           if (code === 'storage') { setFull(true); dismiss(key) } else change(key, { error: code })
         }
