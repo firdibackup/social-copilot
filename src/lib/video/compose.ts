@@ -1,5 +1,5 @@
 import { CREDIT_Y, emptyDoc, isCreditOf, newAudio, newClip, newCredit, newId, newOverlay, PHOTO_MS, playToEnd, textHeight } from './defaults'
-import { VIDEO_MAX_MS, VIDEO_SIZES, type AudioItem, type CaptionWord, type Media, type TextItem, type VideoDoc, type VideoRatio } from './doc'
+import { VIDEO_MAX_MS, VIDEO_SIZES, type AudioItem, type CaptionWord, type ChromaKey, type Effects, type Media, type TextItem, type Tracks, type VideoDoc, type VideoRatio } from './doc'
 import { clipSpans, pagesOf, retimeWords, trim } from './engine'
 import { follow } from './engine/attach'
 import type { VideoMedia } from './options'
@@ -37,6 +37,39 @@ const STOCK = new Set(['commons', 'pexels', 'pixabay', 'stock'])
 /** The owner's own film goes in whole, as far as the video has room. */
 const lengthOf = (file: VideoMedia, room: number) => Math.min(file.kind !== 'video' ? PHOTO_MS : STOCK.has(file.origin) ? Math.min(FILM_MS, file.durationMs) : file.durationMs, room)
 
+/** With the green screen that makes a cut-out film's background see-through, or without one. */
+function withKey<T extends { effects?: Effects }>(item: T, key: ChromaKey | null | undefined): T {
+  if (!key && !item.effects?.key) return item
+  const { key: old, ...rest } = item.effects ?? {}
+  const effects = key ? { ...rest, key } : rest
+  return { ...item, effects: old && !key && !Object.keys(rest).length ? undefined : effects }
+}
+
+/** The clip or layer `id` shows its file without the background: `cut` is made of it. As it was when it has another file by now. */
+export const withCutout = (doc: VideoDoc, id: string, cut: VideoMedia): VideoDoc => otherFile(doc, id, cut.cut!.from, cut.id, -cut.cut!.startMs, cut.cut!.key)
+
+/** The clip or layer `id` shows what `cut` was made of again. */
+export const withoutCutout = (doc: VideoDoc, id: string, cut: VideoMedia): VideoDoc => otherFile(doc, id, cut.id, cut.cut!.from, cut.cut!.startMs, null)
+
+/** Also inside the components, as the one it lies in may be closed by the time the file is there. */
+function otherFile<T extends Tracks>(tracks: T, id: string, from: string, to: string, byMs: number, key: ChromaKey | null): T {
+  let found = false
+  const put = <I extends { id: string; media: Media; effects?: Effects }>(item: I): I => {
+    const { media } = item
+    if (media.kind === 'group') {
+      const inside = otherFile(media, id, from, to, byMs, key)
+      if (inside === media) return item
+      found = true
+      return { ...item, media: inside }
+    }
+    if (item.id !== id || (media.kind !== 'video' && media.kind !== 'image') || media.assetId !== from) return item
+    found = true
+    return withKey({ ...item, media: { ...media, assetId: to, ...(media.kind === 'video' && { trimStartMs: Math.max(0, media.trimStartMs + byMs) }) } }, key)
+  }
+  const [clips, overlays] = [tracks.clips.map(put), tracks.overlays.map(put)]
+  return found ? { ...tracks, clips, overlays } : tracks
+}
+
 /** The owner's own film that lost its end to the limit of the video, `durationMs` of it being left. */
 export const cutByLimit = (file: VideoMedia, durationMs: number): boolean => file.kind === 'video' && !STOCK.has(file.origin) && durationMs < file.durationMs
 
@@ -50,7 +83,7 @@ export function insertClip(doc: VideoDoc, file: VideoMedia, atMs: number, droppe
   const index = at < 0 ? spans.length : dropped ? at : at + 1
   const wide = file.width > 0 && file.width / file.height > 1.2 * (VIDEO_SIZES[doc.ratio].width / VIDEO_SIZES[doc.ratio].height)
   const put = (durationMs: number) => {
-    const clip = newClip(mediaOf(file, file.hasAudio ? 1 : 0), durationMs, { fit: wide ? 'blur' : 'cover', credit: file.credit, sourceUrl: file.sourceUrl })
+    const clip = newClip(mediaOf(file, file.hasAudio ? 1 : 0), durationMs, { ...withKey<{ effects?: Effects }>({}, file.cut?.key), fit: wide && !file.cut ? 'blur' : 'cover', credit: file.credit, sourceUrl: file.sourceUrl })
     const clips = doc.clips.toSpliced(index, 0, clip)
     // The first film goes under a voice or text that was there already; it doesn't push them behind it.
     return { clip, clips, next: spans.length ? follow(doc, { ...doc, clips }) : { ...doc, clips } }
@@ -82,7 +115,7 @@ export function insertOverlay(doc: VideoDoc, file: VideoMedia, atMs: number): Ad
   const durationMs = lengthOf(file, VIDEO_MAX_MS - startMs)
   const width = 0.5
   const height = file.width > 0 ? Math.min(0.9, (width * canvas.width * file.height) / file.width / canvas.height) : 0.28
-  const item = newOverlay(mediaOf(file, 0), startMs, durationMs, { width, height })
+  const item = withKey(newOverlay(mediaOf(file, 0), startMs, durationMs, { width, height }), file.cut?.key)
   return { doc: { ...doc, overlays: [...doc.overlays, item], texts: withCredit(doc, doc.texts, file.credit, startMs, durationMs) }, id: item.id }
 }
 
@@ -90,13 +123,13 @@ export function insertOverlay(doc: VideoDoc, file: VideoMedia, atMs: number): Ad
  * Gives a clip or overlay another file and keeps its place, length and look. The credit on screen goes with the picture:
  * the old one (`shown`) leaves this stretch, also when it ran on over the other half of a cut clip, and the new one takes it.
  */
-export function replaceFile(doc: VideoDoc, id: string, file: VideoMedia, shown: string): VideoDoc {
+export function replaceFile(doc: VideoDoc, id: string, file: VideoMedia, shown: string, wasCut = false): VideoDoc {
   // Under the picture's maker stands that of the film behind its frame, which stays.
   const clip = doc.clips.find((one) => one.id === id)
   const credit = clip?.frame?.film ? [file.credit, ...clip.credit.split('\n').slice(1)].filter(Boolean).join('\n') : file.credit
-  const put = <T extends { id: string }>(item: T): T => item.id !== id ? item : {
+  const put = <T extends { id: string; effects?: Effects }>(item: T): T => item.id !== id ? item : withKey({
     ...item, media: mediaOf(file, 0), ...('credit' in item && { credit, sourceUrl: file.sourceUrl }),
-  }
+  }, file.cut?.key ?? (wasCut ? null : item.effects?.key))
   const next = { ...doc, clips: doc.clips.map(put), overlays: doc.overlays.map(put) }
   const spans = clipSpans(doc)
   const index = doc.clips.findIndex((clip) => clip.id === id)

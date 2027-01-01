@@ -91,6 +91,7 @@ export function Compact() {
           )}
           <div hidden={item}>
             {total === 0 && <Empty />}
+            {!locked && <PasteTool />}
             {!locked && <Placed />}
             <PanelBodies />
           </div>
@@ -200,6 +201,14 @@ function ItemTools() {
       <p className="text-xs text-ink-muted">{h('cutHint')}</p>
     </div>
   )
+}
+
+/** After cutting nothing is selected, so what was cut needs a way back of its own. */
+function PasteTool() {
+  const h = useTranslations('video.halaman.compact')
+  const commands = useCommands()
+  if (!useCanPaste()) return null
+  return <div className="px-4 pb-3"><button type="button" onClick={commands.paste} className={cx(SECONDARY, 'w-full gap-1.5')}><ClipboardPaste size={16} aria-hidden="true" />{h('paste')}</button></div>
 }
 
 /** What the open tool already put in the video, which a laptop shows in its timeline. */

@@ -1,12 +1,12 @@
 import type { PostStatus } from '../post-status'
 import type { TikTokOptions } from '../tiktok-options'
 import type { CoverWords } from './cover-design'
-import type { Component, Motion, Transition, VideoDoc } from './doc'
+import type { ChromaKey, Component, Motion, Transition, VideoDoc } from './doc'
 import type { ReelDraft } from './reel-text'
 
 /** What the browser and the server share about projects, files and jobs. No server code here. */
 
-export type JobKind = 'script' | 'reel' | 'render' | 'media' | 'import' | 'voice' | 'image' | 'subtitle'
+export type JobKind = 'script' | 'reel' | 'render' | 'media' | 'import' | 'voice' | 'image' | 'subtitle' | 'cutout'
 export type JobStatus = 'pending' | 'running' | 'ready' | 'failed' | 'cancelled'
 export type AssetKind = 'video' | 'audio' | 'image'
 
@@ -15,7 +15,7 @@ export const VIDEO_ERRORS = [
   'server', 'busy', 'connection', 'refused', 'quota', 'trial', 'storage', 'stopped', 'cancelled',
   'project_missing', 'project_broken', 'asset_missing', 'daily_limit', 'too_many_projects', 'too_many_components', 'component_missing', 'reel_running', 'reel_exists', 'invalid_media', 'invalid_doc', 'empty_doc', 'too_short', 'over_limit', 'conflict',
   'too_big', 'too_long', 'bad_file', 'rights_missing', 'bad_link', 'link_long', 'link_unsupported', 'source_blocked', 'source_failed', 'no_license', 'license_limits', 'license_sharealike', 'start_late',
-  'trend_missing', 'trend_locked', 'article_unreadable', 'tiktok_unreadable', 'script', 'script_short', 'script_long', 'script_line', 'script_missing', 'script_chat', 'no_pictures', 'pictures_busy', 'voice', 'image', 'subtitle', 'no_speech', 'in_use',
+  'trend_missing', 'trend_locked', 'article_unreadable', 'tiktok_unreadable', 'script', 'script_short', 'script_long', 'script_line', 'script_missing', 'script_chat', 'no_pictures', 'pictures_busy', 'voice', 'image', 'subtitle', 'no_speech', 'no_subject', 'cutout_long', 'in_use',
   'trial_length', 'not_rendered', 'already_published', 'post_locked', 'post_publishing', 'caption_long', 'time_invalid', 'publish_closed',
   'platform_missing', 'platform_locked', 'threads_missing', 'plan_needed', 'tiktok_refused', 'tiktok_not_original', 'reels_closed', 'story_sensitive',
 ] as const
@@ -25,7 +25,7 @@ export type VideoErrorCode = (typeof VIDEO_ERRORS)[number]
 export const isVideoError = (value: unknown): value is VideoErrorCode => VIDEO_ERRORS.some((code) => code === value)
 
 /** What a running job is doing, as a key of video.json `steps`. */
-export const JOB_STEPS = ['', 'reading', 'writing', 'dressing', 'voice', 'visuals', 'visuals_waiting', 'rewriting', 'assembling', 'fetching', 'converting', 'painting', 'listening', 'preparing', 'drawing', 'saving'] as const
+export const JOB_STEPS = ['', 'reading', 'writing', 'dressing', 'voice', 'visuals', 'visuals_waiting', 'rewriting', 'assembling', 'fetching', 'converting', 'painting', 'listening', 'cutting', 'preparing', 'drawing', 'saving'] as const
 export type JobStep = (typeof JOB_STEPS)[number]
 
 /** Places where people post videos of their own: what comes from there is someone else's work. */
@@ -73,7 +73,7 @@ export interface ExportTerms {
   trial: { maxSeconds: number; repeats: number; days: number; videos: number; deleteAt: string | null } | null
 }
 /** Per user in 24 hours; a paid plan has its own number of renders (`periodVideoDaily`). */
-export const DAILY_LIMITS: Record<JobKind, number> = { script: 20, reel: 20, render: 30, media: 80, import: 80, voice: 300, image: 30, subtitle: 20 }
+export const DAILY_LIMITS: Record<JobKind, number> = { script: 20, reel: 20, render: 30, media: 80, import: 80, voice: 300, image: 30, subtitle: 20, cutout: 30 }
 
 /** Told from the name's ending and the browser's type; the worker looks at the file itself afterwards. */
 export function uploadKind(name: string, type: string): AssetKind | null {
@@ -100,6 +100,8 @@ export const VOICE_TEXT_MAX = 600
 export const FILM_SHARE = 0.8
 /** What a picture by AI is asked for. */
 export const IMAGE_PROMPT_MAX = 600
+/** Taking the background away looks at every moment of a film, for about seven seconds a second. */
+export const CUTOUT_MAX_MS = 30_000
 
 export interface VideoJob {
   id: string
@@ -134,6 +136,8 @@ export interface VideoMedia {
   credit: string
   sourceUrl: string
   error: VideoErrorCode | null
+  /** A file made by taking the background away: what it was made of, where in that it begins, and for a film what makes the painted background see-through. */
+  cut?: { from: string; startMs: number; key: ChromaKey | null }
 }
 
 export interface VideoRender { url: string; coverUrl: string; durationMs: number; width: number; height: number; bytes: number; revision: number; docKey?: string; renderedAt: string }

@@ -52,6 +52,8 @@
     "image": "We could not make the picture. Describe what you want, at least 3 letters, then try again.",
     "subtitle": "We could not make subtitles from this audio. Try again in a moment, or type them yourself.",
     "no_speech": "No speech was heard in this part. Pick another part, or type it yourself.",
+    "no_subject": "There is no clear person or object in this picture, so its background can't be removed. Try another photo or part of the video.",
+    "cutout_long": "Removing the background works for pieces of up to 30 seconds. Split the clip first (press K), then try again.",
     "license_limits": "The licence of this file asks for more than naming the author (for example, that your video must be shared under the same licence), or limits how it can be used. So we do not use it. Pick another file.",
     "start_late": "The start is past the end of the file. Pick a smaller number.",
     "article_unreadable": "This story cannot be read from its site. Pick another story.",
@@ -87,7 +89,8 @@
     "drawing": "Making the video file",
     "saving": "Saving",
     "painting": "Making the picture",
-    "listening": "Listening to the speech"
+    "listening": "Listening to the speech",
+    "cutting": "Removing the background"
   },
   "list": {
     "title": "Video editor",
@@ -1316,6 +1319,19 @@
       "color": "Auto colour",
       "colorBusy": "Reading the colours…",
       "colorDone": "Light and colour set right."
+    },
+    "cutout": {
+      "title": "Remove background",
+      "start": "Remove background",
+      "waiting": "Waiting for its turn…",
+      "busy": "Removing the background… {percent}%",
+      "hint": "The main person or object stays and the background becomes see-through. No credits needed.",
+      "hintFilm": "It takes about 10 seconds for each second of video. You can keep editing while you wait.",
+      "done": "The background is gone.",
+      "restore": "Bring the background back",
+      "restored": "The background is back.",
+      "isCut": "The background is gone. Put another picture or video below it for a new one.",
+      "gone": "The clip was replaced or deleted, so its background was left alone."
     },
     "textGroups": {
       "label": "Text style groups",

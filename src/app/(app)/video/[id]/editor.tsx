@@ -35,6 +35,7 @@ import { TimelineView } from './timeline-view'
 import { coverAt } from '@/lib/video/cover'
 import { useTheme } from './theme'
 import { itemActions } from './use-actions'
+import { useCutouts } from './use-cutouts'
 import { useFiles } from './use-files'
 import { useFocus, useWayIn, Whole } from './use-focus'
 import { usePlayer } from './use-player'
@@ -85,6 +86,7 @@ export function VideoEditor({ project, locale, reload }: { project: VideoProject
   const making = render.job !== null || render.starting
   const locked = save.state === 'conflict' || making
   useEffect(() => hold(making), [hold, making])
+  const cutouts = useCutouts({ latest: latestRoot, edit: editRoot, addFiles, locked, say })
   // What was selected may be gone after an undo.
   const known = new Set([doc.clips, doc.overlays, doc.texts, doc.audio].flatMap((track) => track.map((item) => item.id)))
   if (doc.captions.words.length) known.add(CAPTIONS_ID)
@@ -138,7 +140,7 @@ export function VideoEditor({ project, locale, reload }: { project: VideoProject
     replace: chosen ? (file) => {
       addFiles([file])
       const shown = 'credit' in chosen ? chosen.credit : 'assetId' in chosen.media ? labelled(files[chosen.media.assetId], doc)?.credit ?? '' : ''
-      edit((now) => replaceFile(now, chosen.id, labelled(file, now), shown))
+      edit((now) => replaceFile(now, chosen.id, labelled(file, now), shown, 'media' in chosen && 'assetId' in chosen.media && !!files[chosen.media.assetId]?.cut))
     } : null,
   }
 
@@ -147,7 +149,7 @@ export function VideoEditor({ project, locale, reload }: { project: VideoProject
     undo, redo, canUndo, canRedo, save, revision, flush, locked,
     selection, selectedId, select, toggleSelected: (id) => { const all = withGroups(doc, [id]); select(selection.includes(id) ? selection.filter((one) => !all.includes(one)) : [...selection, id]) }, replacing, replacePicture,
     canvasRef: setCanvas, state, playing: state === 'playing', playhead, seek, pause, toggle, total,
-    files, addFiles, actions: itemActions({ selection, latest, playhead, edit, select, full, gone: (count) => say(t('kanvas.deletedWith', { count })) }), media, library, voices,
+    files, addFiles, actions: itemActions({ selection, latest, playhead, edit, select, full, gone: (count) => say(t('kanvas.deletedWith', { count })) }), media, library, voices, cutouts,
     // A laptop shows the cover on the right, beside the settings of the whole video.
     panel: wide && panel === 'cover' ? firstPanel : panel,
     openPanel: (id) => { if (wide && id === 'cover') { select(null); setCoverAside(true) } else setPanel(id) },

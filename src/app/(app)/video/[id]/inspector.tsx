@@ -21,6 +21,7 @@ import { useEditor } from './editor-context'
 import { ComponentFields } from './inspector-component'
 import { EffectFields } from './inspector-effects'
 import { Anims, changeMoving, FreeMotion, Place } from './inspector-motion'
+import { CutoutFields } from './inspector-cutout'
 import { BeatTools, CropFields, FilmTools, PauseTool } from './inspector-smart'
 import { Decor, Dial, endGesture, gestureTag, Ink, Letters, LookDials, Section } from './inspector-parts'
 import { ShapeFields } from './inspector-shape'
@@ -246,6 +247,7 @@ function ClipFields({ clip }: { clip: Clip }) {
         </Section>
       )}
       <FilmTools clip={clip} />
+      <CutoutFields item={clip} />
       {media.kind !== 'color' && <CropFields item={clip} change={(crop, tag) => set({ crop }, tag)} />}
       {media.kind !== 'color' && (
         <>
@@ -349,6 +351,7 @@ function OverlayFields({ item }: { item: Overlay }) {
       {!seen && <p className="border-b border-hairline px-4 py-3 text-xs leading-relaxed text-ink-muted">{t('komponen.adjustHint')}</p>}
       <LayerOrder id={item.id} />
       {media.kind === 'color' && <ShapeFields item={item} media={media} change={set} />}
+      <CutoutFields item={item} />
       {seen && media.kind !== 'color' && <Section title={t('kanvas.panel.shape')}>
         <Dial label={t('inspector.radius')} min={0} max={0.3} step={0.005} value={item.radius} show={percent(item.radius)} reset={0} tag="radius" onChange={(radius, tag) => set({ radius }, tag)} />
         {media.kind === 'video' && <Dial label={t('kanvas.panel.originalSound')} min={0} max={2} step={0.05} value={media.volume} show={media.volume ? percent(media.volume) : t('kanvas.panel.muted')} reset={1} tag="volume" onChange={(volume, tag) => set({ media: { ...media, volume } }, tag)} />}

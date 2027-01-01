@@ -52,6 +52,8 @@
     "image": "Gambarnya belum bisa dibuat. Tulis gambar seperti apa yang kamu mau (minimal 3 huruf), lalu coba lagi.",
     "subtitle": "Subtitle belum bisa dibuat dari suara ini. Coba lagi sebentar lagi, atau ketik sendiri.",
     "no_speech": "Tidak ada ucapan yang terdengar di bagian ini. Pilih bagian lain, atau ketik sendiri.",
+    "no_subject": "Tidak ada orang atau benda yang jelas di gambar ini, jadi latarnya belum bisa dihapus. Coba foto atau bagian video lain.",
+    "cutout_long": "Hapus latar bekerja untuk potongan sampai 30 detik. Potong klipnya dulu (tombol K), lalu coba lagi.",
     "license_limits": "Izin pakai file ini lebih ketat dari sekadar menyebut nama pembuat (misalnya hasilnya wajib dibagikan dengan izin yang sama), atau pemakaiannya dibatasi. Jadi file ini tidak kami ambil. Pilih file lain.",
     "start_late": "Detik mulainya melewati akhir file. Pilih angka yang lebih kecil.",
     "article_unreadable": "Isi berita ini tidak bisa dibaca dari situsnya. Pilih berita lain.",
@@ -87,7 +89,8 @@
     "drawing": "Membuat file video",
     "saving": "Menyimpan",
     "painting": "Membuat gambar",
-    "listening": "Mendengarkan ucapan"
+    "listening": "Mendengarkan ucapan",
+    "cutting": "Menghapus latar"
   },
   "list": {
     "title": "Editor video",
@@ -1316,6 +1319,19 @@
       "color": "Warna otomatis",
       "colorBusy": "Membaca warna…",
       "colorDone": "Cahaya dan warna dirapikan."
+    },
+    "cutout": {
+      "title": "Hapus latar",
+      "start": "Hapus latar",
+      "waiting": "Menunggu giliran…",
+      "busy": "Menghapus latar… {percent}%",
+      "hint": "Orang atau benda utamanya tetap, latarnya jadi tembus pandang. Tanpa kredit.",
+      "hintFilm": "Perlu sekitar 10 detik untuk tiap detik video. Kamu bisa lanjut mengedit selama menunggu.",
+      "done": "Latar sudah dihapus.",
+      "restore": "Kembalikan latar",
+      "restored": "Latar sudah dikembalikan.",
+      "isCut": "Latarnya sudah dihapus. Taruh gambar atau video lain di bawahnya untuk latar baru.",
+      "gone": "Klipnya sudah diganti atau dihapus, jadi latarnya tidak diubah."
     },
     "textGroups": {
       "label": "Kelompok gaya teks",
