@@ -52,7 +52,8 @@ describe('applyBrandColors', () => {
       const before = JSON.stringify(set.doc)
       const { doc, fixes } = applyBrandColors(set.doc, set.slug, KOPI_SENJA)
       expect(JSON.stringify(set.doc)).toBe(before)
-      expect(fixes, set.slug).toBe(FIXES[set.slug] ?? 0)
+      // Set 3 (21 Dec 2026) has no reference run: its bright text on dark pages is checked as readable below instead.
+      if (set.slug in EXPECTED) expect(fixes, set.slug).toBe(FIXES[set.slug] ?? 0)
       const colors = new Set(doc.pages.flatMap((page) => walkNodes(page.children)).flatMap((node) =>
         node.type === 'shape' && node.fill.type === 'solid' ? [colorHex(node.fill.color).toUpperCase()] : []))
       for (const tone of TEMPLATE_COLOR_ROLES[set.slug].utama) expect(colors.has(tone), `${set.slug} still has ${tone}`).toBe(false)
@@ -75,6 +76,30 @@ describe('applyBrandColors', () => {
           if (below) continue
           expect(contrastRatio(colorHex(run.style.fill.color), background)).toBeGreaterThanOrEqual(run.style.fontSize >= 48 ? 3 : 4.5)
         }
+      }
+    }
+  })
+
+  it('keeps the text of set 3 readable on its page in a dark, a pale and a bright brand', () => {
+    for (const set of TEMPLATE_SETS.filter((item) => !(item.slug in EXPECTED))) {
+      for (const tint of [KOPI_SENJA, { utama: '#FFF3B0', aksen: '#FFF3B0' }, { utama: '#00C2FF', aksen: '#FF3D7F' }]) {
+        const { doc } = applyBrandColors(set.doc, set.slug, tint)
+        doc.pages.forEach((page, p) => {
+          const background = page.background.type === 'solid' ? colorHex(page.background.color) : null
+          if (!background) return
+          for (const node of page.children) {
+            if (node.type !== 'text') continue
+            const below = page.children.slice(0, page.children.indexOf(node)).some((other) => other.type !== 'text' &&
+              node.transform.x + node.size.width / 2 >= other.transform.x && node.transform.x + node.size.width / 2 <= other.transform.x + other.size.width &&
+              node.transform.y + node.size.height / 2 >= other.transform.y && node.transform.y + node.size.height / 2 <= other.transform.y + other.size.height)
+            if (below) continue
+            for (const run of node.content.flatMap((paragraph) => paragraph.runs)) {
+              if (run.style.fill.type !== 'solid' || !run.text.trim()) continue
+              const ratio = contrastRatio(colorHex(run.style.fill.color), background)
+              expect(ratio, `${set.slug} p${p + 1} ${tint.utama} "${run.text.slice(0, 30)}"`).toBeGreaterThanOrEqual(run.style.fontSize >= 48 ? 3 : 4.5)
+            }
+          }
+        })
       }
     }
   })
