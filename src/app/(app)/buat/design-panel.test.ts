@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { AUTO_TEMPLATE, chosenTemplate, designTint, editorChoice, kindPatch, type DesignChoice } from './design-panel'
-import { TEMPLATE_SETS } from '@/content/templates'
-import { KIND_SHAPES, SHAPE_SETS, TEMPLATE_KINDS } from '@/lib/template-pick'
+import { OFFERED_SETS, templateSet } from '@/content/templates'
+import { FIELD_SETS, isTemplateField, KIND_SHAPES, SHAPE_SETS, TEMPLATE_KINDS } from '@/lib/template-pick'
 
 vi.mock('./template-picker', () => ({ brandedPreview: vi.fn(), TemplateThumb: vi.fn() }))
 
@@ -50,9 +50,17 @@ describe('chosenTemplate with an attached image', () => {
 describe('template kinds', () => {
   it('has at least two sets per kind, and every pair Biar AI pilih can use there is of that kind', () => {
     for (const kind of TEMPLATE_KINDS) {
-      const slugs = TEMPLATE_SETS.filter((set) => set.kinds.includes(kind)).map((set) => set.slug)
+      const slugs = OFFERED_SETS.filter((set) => set.kinds.includes(kind)).map((set) => set.slug)
       expect(slugs.length, kind).toBeGreaterThan(1)
-      for (const shape of KIND_SHAPES[kind]) expect(slugs, kind).toEqual(expect.arrayContaining([...SHAPE_SETS[shape]]))
+      const pairs = isTemplateField(kind) ? Object.values(FIELD_SETS[kind]) : KIND_SHAPES[kind].map((shape) => SHAPE_SETS[shape])
+      for (const pair of pairs) expect(slugs, kind).toEqual(expect.arrayContaining([...pair]))
+    }
+  })
+
+  it('offers no held set, while a draft made with one still finds it', () => {
+    for (const slug of ['arena-lime', 'sorot-navy', 'data-bicara', 'pasar-hari-ini']) {
+      expect(OFFERED_SETS.some((set) => set.slug === slug), slug).toBe(false)
+      expect(templateSet(slug)?.slug).toBe(slug)
     }
   })
 
@@ -61,6 +69,20 @@ describe('template kinds', () => {
     expect(chosenTemplate({ ...AUTO, kind: 'promo' }, 'berita', '', 'label-tegas').slug).toBe('etalase-produk')
     expect(chosenTemplate({ ...AUTO, kind: 'cerita' }, 'kilas', '', null).slug).toBe('foto-belah')
     expect(chosenTemplate({ ...AUTO, kind: 'data' }, null, '3 cara seduh kopi', null).slug).toBe('angka-bicara')
+  })
+
+  it('keeps Biar AI pilih within a field, by the idea\'s shape there', () => {
+    expect(chosenTemplate({ ...AUTO, kind: 'olahraga' }, 'langkah', '', null).slug).toBe('gym-baja')
+    expect(chosenTemplate({ ...AUTO, kind: 'olahraga' }, 'langkah', '', 'gym-baja').slug).toBe('lari-pagi')
+    expect(chosenTemplate({ ...AUTO, kind: 'media' }, 'data', '', null).slug).toBe('kabar-kilat')
+    expect(chosenTemplate({ ...AUTO, kind: 'media' }, 'berita', '', null).slug).toBe('kabar-kilat')
+  })
+
+  it('takes the sports sets for a sports topic when no kind is picked, and the usual ones otherwise', () => {
+    expect(chosenTemplate(AUTO, 'berita', 'Persikota menang 1-0 di Liga Kota', null).slug).toBe('berita-bola')
+    expect(chosenTemplate(AUTO, null, '3 cara latihan gym untuk pemula', null).slug).toBe('gym-baja')
+    expect(chosenTemplate(AUTO, null, '3 cara seduh kopi', null).slug).toBe('daftar-rapi')
+    expect(chosenTemplate({ ...AUTO, kind: 'tips' }, null, '3 cara latihan gym untuk pemula', null).slug).toBe('daftar-rapi')
   })
 
   it('drops a chosen set only when the new kind does not have it', () => {

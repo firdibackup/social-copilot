@@ -29,7 +29,7 @@ import { clip, type ScriptSlide } from './script-options'
 import { deleteUnused, finishAutoLayers } from './slide-layers'
 import { db, unwrap } from './supabase'
 import { applyBrandColors, brandTint } from './template-brand'
-import { applyTemplateFill, creditSource, planTemplateFill, type FillOwner } from './template-fill'
+import { applyTemplateFill, creditSource, ownHandles, planTemplateFill, type FillOwner } from './template-fill'
 import { fillTemplateText, TEMPLATE_CAPTION_MAX } from './template-fill-ai'
 import { photoSlotIds, pickSlotPhotos, placePagePhotos } from './template-photos'
 import { AUTO_SLIDES, newsSource } from './template-pick'
@@ -160,7 +160,7 @@ export async function processTemplateJob(job: ContentJob): Promise<void> {
     await watch.check()
 
     const owner: FillOwner = { handle: connection?.username ?? '', brand: brand?.name ?? '', website: kit.websiteUrl }
-    const plan = planTemplateFill(set.doc, script.length, owner)
+    const plan = planTemplateFill(set.doc, script.length, owner, script, set.fit, set.spare?.length ?? 0)
     const scriptText = `${idea.title}\n${script.map(slide => `${slide.title}\n${slide.body}`).join('\n')}`
     // Boost's pictures show the story: an Aset photo that merely shares a word with it would change what it is about.
     const own: ReturnType<typeof pickSlotPhotos> = boostSource ? plan.pages.map(() => ({}))
@@ -214,8 +214,10 @@ export async function processTemplateJob(job: ContentJob): Promise<void> {
       texts = boostScriptText(plan, texts, script)
       if (opinion > 0) texts = markOpinion(plan, texts, opinion + 1, locale === 'en' ? 'Our take' : 'Menurut kami', locale === 'en' ? 'Opinion' : 'Opini')
     }
+    const known = `${scriptText}\n${brand ? Object.values(brand).join('\n') : ''}`
+    texts = Object.fromEntries(Object.entries(texts).map(([key, text]) => [key, ownHandles(text, known, owner.handle)]))
     let doc: DesignDoc = applyTemplateFill(set.doc, plan, texts)
-    let caption = boostCaption || written.caption
+    let caption = ownHandles(boostCaption || written.caption, known, owner.handle)
     if (boostSource && !caption.includes(boostSource.story.url)) {
       caption = `${caption.trim()}\n\n${label}: ${boostSource.story.source} (${boostSource.story.url})`.trim().slice(0, TEMPLATE_CAPTION_MAX)
     } else if (source && !caption.toLowerCase().includes(source.toLowerCase())) {

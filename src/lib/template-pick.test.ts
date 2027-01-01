@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { TEMPLATE_SETS } from '@/content/templates'
-import { ideaShape, newsSource, pickTemplate, SHAPE_SETS } from './template-pick'
+import { FIELD_SETS, ideaShape, newsSource, pickTemplate, SHAPE_SETS, topicField } from './template-pick'
 
 const NEWS = 'Ide ini dari berita detikFood (14 Des 2026): "Indonesia Masuk Top 5". Ringkasan: Indonesia masuk lima besar konsumen kopi Asia.'
 const NEWS_FIGURES = 'Ide ini dari berita CNBC Indonesia (14 Des 2026): "Harga beras naik". Ringkasan: Harga beras naik 12% dalam sebulan.'
@@ -28,7 +28,7 @@ describe('ideaShape', () => {
 describe('pickTemplate', () => {
   it("names a real set for every shape, and the second when the first was just used", () => {
     const slugs = new Set(TEMPLATE_SETS.map((set) => set.slug))
-    for (const sets of Object.values(SHAPE_SETS)) for (const slug of sets) expect(slugs.has(slug), slug).toBe(true)
+    for (const sets of [...Object.values(SHAPE_SETS), ...Object.values(FIELD_SETS).flatMap((field) => Object.values(field))]) for (const slug of sets) expect(slugs.has(slug), slug).toBe(true)
     expect(pickTemplate({ title: 'Kopi makin diminati', brief: NEWS })).toBe('kabar-terkini')
     expect(pickTemplate({ title: 'Kopi makin diminati', brief: NEWS, lastSlug: 'kabar-terkini' })).toBe('sorot-malam')
     expect(pickTemplate({ title: '3 cara menjaga rasa', lastSlug: 'kabar-terkini' })).toBe('daftar-rapi')
@@ -41,5 +41,16 @@ describe('newsSource', () => {
     expect(newsSource('This idea comes from a CNN Indonesia story (14 Dec 2026): "x". Summary: y')).toBe('CNN Indonesia')
     expect(newsSource('Momen jualan: Hari Ibu, 22 Des 2026.')).toBeNull()
     expect(newsSource('')).toBeNull()
+  })
+})
+
+describe('topicField', () => {
+  it('reads sports wording, Indonesian and English, and nothing else', () => {
+    expect(topicField('Jadwal turnamen futsal antarkampus')).toBe('olahraga')
+    expect(topicField('Persikota naik ke posisi dua Liga Kota')).toBe('olahraga')
+    expect(topicField('5 workout moves for beginners')).toBe('olahraga')
+    expect(topicField('3 cara seduh kopi di rumah')).toBeNull()
+    expect(topicField('Klub buku bulan ini membaca novel baru')).toBeNull()
+    expect(pickTemplate({ title: '3 cara pemanasan sebelum lari pagi' })).toBe('gym-baja')
   })
 })

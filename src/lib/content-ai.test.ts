@@ -463,6 +463,23 @@ describe('buildContentMessages text density', () => {
 })
 
 describe('buildScriptMessages', () => {
+  it('forbids numbers worked out from the facts and quotes that are not word for word', () => {
+    const user = String(buildScriptMessages('Liburan 3 hari ke Bukit Teh', null)[1].content)
+
+    expect(user).toContain('Jangan menghitung angka baru dari angka itu')
+    expect(user).toContain('disalin persis kata demi kata')
+    expect(user).not.toContain('hitungan ilustrasi')
+  })
+
+  it('ends an English request with the output language, and leaves Indonesian unchanged', () => {
+    const english = String(buildScriptMessages('Market close', null, 'auto', '', undefined, 'en')[1].content)
+    const indonesian = String(buildScriptMessages('Market close', null)[1].content)
+
+    expect(english.trimEnd().endsWith('Keep quoted words and names exactly as the idea gives them.')).toBe(true)
+    expect(english).toContain('"misalnya", "karena" or "artinya", are written in English too')
+    expect(indonesian).not.toContain('Output language: English')
+  })
+
   it('lets the writer use a fact that comes with its page, and only then', () => {
     const last = (brief: string) => String(buildScriptMessages('Ide', BRAND, 'auto', brief)[1].content).split('\n').at(-1)
     expect(last('Fakta bersumber: Harga naik 12 persen.\nSumber: berita.id (https://berita.id/kopi)')).toContain('fakta yang disertai sumbernya')

@@ -3,12 +3,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import { ChevronLeft, ChevronRight, LayoutTemplate, LoaderCircle, Plus, X } from 'lucide-react'
-import { TEMPLATE_SETS, type TemplateSet } from '@/content/templates'
+import { OFFERED_SETS, type TemplateSet } from '@/content/templates'
 import { renderDesignCanvas } from '@/lib/design-browser'
 import type { DesignDoc } from '@/lib/design-doc'
 import { applyBrandColors, type BrandTint } from '@/lib/template-brand'
 import { ownerText, type FillOwner } from '@/lib/template-fill'
-import { TEMPLATE_KINDS, type TemplateKind } from '@/lib/template-pick'
+import { isTemplateField, TEMPLATE_KINDS, type TemplateKind } from '@/lib/template-pick'
 import { familyOf } from './layer-editor-canvas'
 import { templateSlidesAction } from './template-actions'
 import { previewImageUrl, setPreview, templateSlides } from './template-slides'
@@ -95,8 +95,9 @@ export function TemplateCover({ doc, name, onRemove }: { doc: DesignDoc; name: s
 const ROUND_BUTTON =
   'flex size-8 items-center justify-center rounded-full bg-white/95 text-ink shadow-[0_1px_3px_-1px_rgba(0,0,0,0.3)] transition-transform hover:scale-105'
 
-/** "Tips · Cerita": what a set is for. */
-export const kindNames = (set: TemplateSet, t: (kind: TemplateKind) => string) => set.kinds.map(kind => t(kind)).join(' · ')
+/** "Sepak bola · Berita": the business a set is drawn for, when it names one in place of its field kind, and what it is for. */
+export const kindNames = (set: TemplateSet, t: (kind: TemplateKind) => string, locale: 'id' | 'en') =>
+  [...(set.field ? [set.field[locale]] : []), ...set.kinds.filter(kind => !set.field || !isTemplateField(kind)).map(kind => t(kind))].join(' · ')
 
 /** The kinds of template as chips, Semua first. */
 export function KindFilter({ value, onChange, disabled }: { value: TemplateKind | null; onChange: (kind: TemplateKind | null) => void; disabled: boolean }) {
@@ -157,13 +158,13 @@ export function TemplateSets({ disabled, many, room, onUse, wide = false, brand 
   return <div className="min-w-0 space-y-3">
     <KindFilter value={kind} onChange={setKind} disabled={disabled} />
     <div className={`grid gap-3 ${grid}`}>
-      {TEMPLATE_SETS.filter(set => !kind || set.kinds.includes(kind)).map(set => <button key={set.slug} type="button" disabled={disabled} onClick={() => setOpen(set)}
+      {OFFERED_SETS.filter(set => !kind || set.kinds.includes(kind)).map(set => <button key={set.slug} type="button" disabled={disabled} onClick={() => setOpen(set)}
         className="group min-w-0 text-left disabled:cursor-not-allowed disabled:opacity-60">
         <span className="block rounded-lg transition-shadow group-hover:shadow-[0_0_0_2px_var(--color-accent)] group-focus-visible:shadow-[0_0_0_2px_var(--color-accent)]">
           <TemplateThumb doc={brandedPreview(set, brand)} index={0} width={200} />
         </span>
         <span className="mt-1 block truncate text-xs font-medium text-ink">{set.name[locale]}</span>
-        <span className="block truncate text-[11px] text-ink-muted">{kindNames(set, tk)}</span>
+        <span className="block truncate text-[11px] text-ink-muted">{kindNames(set, tk, locale)}</span>
         <span className="block text-[11px] text-ink-muted">{t('slides', { count: set.doc.pages.length })}</span>
       </button>)}
     </div>

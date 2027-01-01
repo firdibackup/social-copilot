@@ -9,7 +9,7 @@ import { listProductGroups } from './assets'
 import { describeError } from './errors'
 import { slideRoles, truncate, type BrandContext, type SlideRole } from './brand-options'
 import { CAPTION_MAX_LENGTH } from './caption'
-import { carouselGuide, carouselStructure, COVER_RULE, densityRule, FACT_USE_RULE, ILLUSTRATION_RULE, IDEA_EDITOR_PASS, IDEA_HOOK_RULE, IDEA_MATERIAL_RULE, IDEA_QUALITY_RULE, IDEA_VALUE_RULE, SCRIPT_EXAMPLES, singleDensityRule, VOICE_RULE, type HookArchetype } from './carousel-guide'
+import { carouselGuide, carouselStructure, COVER_RULE, densityRule, FACT_USE_RULE, IDEA_EDITOR_PASS, IDEA_HOOK_RULE, IDEA_MATERIAL_RULE, IDEA_QUALITY_RULE, IDEA_VALUE_RULE, NUMBER_RULE, QUOTE_RULE, SCRIPT_EXAMPLES, singleDensityRule, VOICE_RULE, type HookArchetype } from './carousel-guide'
 import type { ContentRequest } from './content-options'
 import { DEFAULT_DENSITY, type TextDensity } from './density-options'
 import { formatLongDay, wibDateKey } from './format'
@@ -109,6 +109,8 @@ const CAPTION_SYSTEM = [
 
 const SLIDE_SYSTEM = ['Kamu perancang konten visual Instagram.', 'Aturan:', ...SLIDE_RULES, JSON_ONLY].join('\n')
 const SINGLE_SLIDE_SYSTEM = ['Kamu perancang konten visual Instagram.', 'Aturan:', ...SINGLE_SLIDE_RULES, JSON_ONLY].join('\n')
+
+const SCRIPT_IN_ENGLISH = 'Output language: English. Write every title and body in English, even though the directions above are in Indonesian. Words the directions ask for, such as "misalnya", "karena" or "artinya", are written in English too ("for example", "because", "this means"). Keep quoted words and names exactly as the idea gives them.'
 
 const SCRIPT_SYSTEM = [
   'Kamu penulis skrip carousel Instagram untuk satu akun bisnis atau kreator di Indonesia: kamu mengembangkan satu ide singkat menjadi isi slide yang jelas, lengkap, dan siap ditulis di gambar.',
@@ -825,7 +827,8 @@ export function buildScriptMessages(
         '',
         SCRIPT_EXAMPLES,
         '',
-        `- ${ILLUSTRATION_RULE}`,
+        `- ${NUMBER_RULE}`,
+        `- ${QUOTE_RULE}`,
         '- Periksa sebelum menjawab: (1) hapus slide isi yang bisa dibuang tanpa kehilangan info baru; (2) kalau frasa atau poin yang sama muncul di dua slide, tulis ulang salah satunya; (3) kalau arahan menyebut audiens, hook dan minimal satu slide isi menggambarkan momen nyata mereka (siapa, kapan, sedang apa), bukan kata umum seperti "rutinitas aktif" atau "pilihan aktivitas".',
         'Format JSON: {"slides": [{"label": "…", "title": "…", "body": "…"}]}',
         ...(assets.length > 0 ? ['', `Foto asli milik brand (deskripsinya fakta yang boleh dipakai di teks, mis. bentuk atau suasana tempatnya; pakai juga fasilitas lain di sini yang relevan dengan audiens):\n${assets.map((asset) => `- ${asset.title}${asset.description ? ` — ${asset.description}` : ''}`).join('\n')}`] : []),
@@ -841,6 +844,8 @@ export function buildScriptMessages(
         '',
         ...(length && min === max ? [`Panjang akhir tepat ${max} slide, tidak kurang dan tidak lebih.`] : length ? [`Panjang akhir ${min}–${max} slide, tidak boleh lebih: ringkas dan langsung ke inti, seperti rangkuman dengan sedikit penjelasan. Mulai dari ${min} slide; tambah satu hanya kalau ada poin baru yang benar-benar perlu.`] : []),
         `Hanya pakai fakta dari ${brand?.facts ? 'ide dan fakta brand di atas' : 'ide di atas'}${assets.length > 0 ? ', deskripsi foto asli brand' : ''}${/https?:\/\//.test(brief) ? ', dan fakta yang disertai sumbernya di arahan (angkanya persis; sebut nama situs sumbernya di akhir body slide terakhir)' : ''}, ditambah pengetahuan umum yang pasti benar untuk konten edukasi. ${NO_INVENTED_CLAIMS}`,
+        // The long Indonesian task above can outweigh the system's language rule: a set 3 market recap came back Indonesian.
+        ...(language === 'en' ? ['', SCRIPT_IN_ENGLISH] : []),
       ].join('\n')
   return [{ role: 'system', content: languagePrompt(SCRIPT_SYSTEM, language) }, { role: 'user', content: prompt }]
 }

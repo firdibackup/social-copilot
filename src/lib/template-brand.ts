@@ -1,5 +1,6 @@
 import type { BrandColor } from './brand-options'
 import type { DesignDoc, Paint, TextNode } from './design-doc'
+import { SET_3_COLORS } from './template-set-3'
 
 /*
  * A template in the owner's brand colours (Design's rule, 14 Dec 2026, Shared/carousely/desain/ide-konten/warna-peran.json):
@@ -21,6 +22,7 @@ export const TEMPLATE_COLOR_ROLES: Readonly<Record<string, { utama: readonly str
   'kutipan-tokoh': { utama: ['#C4553A', '#9E3F29', '#F6E3DA'], aksen: [] },
   'label-tegas': { utama: ['#F05A28'], aksen: [] },
   'sorot-malam': { utama: [], aksen: ['#F2C46D'] },
+  ...SET_3_COLORS,
 }
 
 /** The two brand colours a template takes. */
