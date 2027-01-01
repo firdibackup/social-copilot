@@ -493,29 +493,29 @@
       },
       {
         "title": "Atur banyaknya teks",
-        "body": "Di menu **Teks**, pilih seberapa padat tulisan di slide isi: **Padat** (judul dan poin kunci saja, paling cepat dibaca), **Ringkas** (judul, satu kalimat penjelasan, beberapa poin singkat), **Seimbang** (1–2 kalimat penjelasan, poin atau contoh), atau **Lengkap** (penjelasan utuh, contoh, tips). Hook dan CTA tetap singkat. Pilihan bawaannya diatur di **Pengaturan**."
+        "body": "Di **Pengaturan**, pilih seberapa padat tulisan di slide isi: **Padat** (judul dan poin kunci saja, paling cepat dibaca), **Ringkas** (judul, satu kalimat penjelasan, beberapa poin singkat), **Seimbang** (1–2 kalimat penjelasan, poin atau contoh), atau **Lengkap** (penjelasan utuh, contoh, tips). Hook dan CTA tetap singkat."
       },
       {
         "title": "Baca skrip slide-nya",
-        "body": "Skrip terdiri dari beberapa slide: **hook** (pembuka yang menarik perhatian), isi, dan **CTA** (ajakan bertindak). Periksa angka dan faktanya. Perbaiki yang kurang tepat.",
+        "body": "Skrip terdiri dari beberapa slide: **hook** (pembuka yang menarik perhatian), isi, dan **CTA** (ajakan bertindak). Periksa angka dan faktanya. Di bawah tiap slide ada **Petunjuk gambar**: tulis gambar apa yang kamu mau, atau kosongkan supaya AI yang memilih. Semua bisa diketik sendiri, atau minta Mimo lewat **Obrolan dengan Mimo**.",
         "image": "cari-ide-dan-skrip/4.png",
         "alt": "Skrip slide dengan label Hook, Isi, dan CTA ditandai"
       },
       {
         "title": "Pilih desain",
-        "body": "Di panel **Desain**, pilih **Template Carousely** (hemat kuota, cocok untuk mulai) atau **Desain AI** (tiap slide digambar dari nol). Template bisa disaring menurut **jenis**: Berita, Tips, Promo & produk, Angka & data, Kutipan, atau Cerita. Bingung? Biarkan di **Biar AI pilih**; kalau jenisnya sudah kamu pilih, AI memilih dari jenis itu saja. Untuk Desain AI, kamu bisa menentukan acuannya, lihat artikel *Memilih Acuan di halaman Buat*.",
+        "body": "Klik **Desain**, pilih **Template Carousely** (hemat kuota, cocok untuk mulai) atau **Desain AI** (tiap slide digambar dari nol). Template bisa disaring menurut **jenis**: Berita, Tips, Promo & produk, Angka & data, Kutipan, atau Cerita. Bingung? Biarkan di **Biar AI pilih**; kalau jenisnya sudah kamu pilih, AI memilih dari jenis itu saja. Untuk Desain AI, kamu bisa menentukan acuannya, lihat artikel *Memilih Acuan di halaman Buat*.",
         "image": "cari-ide-dan-skrip/5.png",
         "alt": "Panel Acuan desain ditandai"
       },
       {
         "title": "Buat gambarnya",
-        "body": "Klik tombol untuk membuat gambar. Saat prosesnya berjalan, kamu melihat tulisan **sedang dibuat**. Kamu tidak perlu menunggu di halaman ini.",
+        "body": "Klik **Buat carousel**. Saat prosesnya berjalan, kamu melihat tulisan **sedang dibuat**. Kamu tidak perlu menunggu di halaman ini.",
         "image": "cari-ide-dan-skrip/6.png",
         "alt": "Tombol buat gambar dan tulisan sedang dibuat ditandai"
       },
       {
         "title": "Periksa slide dan caption",
-        "body": "Setiap slide muncul sebagai gambar. Cek teks dan tampilannya. Kalau perlu, ubah lewat **Edit desain** atau minta revisi AI.",
+        "body": "Setiap slide muncul sebagai gambar. Cek teks dan tampilannya. Kalau perlu, ubah lewat **Edit desain** atau minta Mimo.",
         "image": "cari-ide-dan-skrip/7.png",
         "alt": "Hasil slide dan caption ditandai"
       },
@@ -528,7 +528,7 @@
       "Teks di slide AI harus dibaca ulang. Periksa angka, harga, dan klaim sebelum posting.",
       "Kalau skrip sudah siap tapi gambar belum dibuat, kamu belum bisa menjadwalkannya.",
       "Mau banyak konten sekaligus? Minta Mimo membuat rencana konten massal.",
-      "Skrip yang sudah ada tidak berubah kalau kamu mengganti **Teks**. Susun ulang skripnya supaya pilihan baru dipakai.",
+      "Skrip yang sudah ada tidak berubah kalau kamu mengganti banyaknya teks di **Pengaturan**. Klik **Tulis ulang** supaya pilihan baru dipakai.",
       "Mau semua post Instagram ikut ke Story? Nyalakan **Selalu bagikan ke Story** di **Pengaturan**. Kamu masih bisa mematikannya per post."
     ],
     "related": [

@@ -1,0 +1,335 @@
+'use client'
+
+import { ArrowUp, Check, MessageCircle, Redo2, Undo2, X } from 'lucide-react'
+import { useTranslations } from 'next-intl'
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
+import { MimoMascot } from '@/components/mimo-mascot'
+import { CHAT_MESSAGE_MAX, changedSlides, readChatTurns, sameSlides, type ChatAnswer, type ChatTurn, type SlideWish } from '@/lib/buat-chat-options'
+import { MIMO_SENT_EVENT } from '@/lib/mascot-expression'
+import type { ScriptSlide } from '@/lib/script-options'
+import { AttachedImage, AttachImageButton, pastedImage, type ImageAttachment } from './image-attachment'
+
+const STORE = 'carousely:mimo:'
+/** Only the last turns keep the versions behind Urungkan; the words stay longer. */
+const WITH_VERSIONS = 6
+const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent'
+const ACTION = `inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-hairline bg-white px-2.5 text-xs font-medium text-ink hover:bg-zinc-100 disabled:opacity-50 ${FOCUS}`
+
+const noChanges = () => () => {}
+const readStored = (key: string) => {
+  try { return localStorage.getItem(key) } catch { return null }
+}
+
+function keepTurns(key: string, turns: ChatTurn[]) {
+  const value = JSON.stringify(turns.slice(-20).map((turn, index, all) => (index < all.length - WITH_VERSIONS ? { from: turn.from, text: turn.text } : turn)))
+  try {
+    localStorage.setItem(key, value)
+  } catch {
+    // Full: the chats of other carousels go first. Blocked: this one lasts as long as the page.
+    try {
+      for (const other of Object.keys(localStorage)) if (other.startsWith(STORE) && other !== key) localStorage.removeItem(other)
+      localStorage.setItem(key, value)
+    } catch { /* kept on the page only */ }
+  }
+}
+
+export interface MimoChat {
+  turns: ChatTurn[]
+  message: string
+  setMessage: (message: string) => void
+  /** What was just asked, while Mimo works on it. */
+  asked: string | null
+  error: string | null
+  send: (words: string) => Promise<void>
+  /** Marks a proposed slide change as sent. */
+  wishSent: (turn: number, wish: number) => void
+  clearError: () => void
+}
+
+interface ChatSetup {
+  /** What the chat is about, e.g. the post's id; the browser keeps one conversation for each. */
+  about: string
+  /** The carousel as it stands, sent along with the message. */
+  context: () => Record<string, unknown>
+  /** Puts Mimo's change on the page and returns what the turn keeps of it. */
+  apply: (answer: ChatAnswer) => Pick<ChatTurn, 'slides' | 'caption' | 'wishes'>
+  /** True when the refusal has its own dialog, e.g. a full storage or the end of the trial. */
+  handled: (error: string) => boolean
+}
+
+/** One conversation with Mimo about the open carousel; the panel beside the editor and the phone's sheet show the same one. */
+export function useMimoChat({ about, context, apply, handled }: ChatSetup): MimoChat {
+  const t = useTranslations('editor.mimoChat')
+  const key = `${STORE}${about}`
+  const stored = useSyncExternalStore(noChanges, () => readStored(key), () => null)
+  const [own, setOwn] = useState<{ key: string; turns: ChatTurn[] } | null>(null)
+  const [message, setMessage] = useState('')
+  const [asked, setAsked] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const lock = useRef(false)
+  const alive = useRef(true)
+  useEffect(() => {
+    alive.current = true
+    return () => { alive.current = false }
+  }, [])
+
+  let turns: ChatTurn[] = []
+  if (own?.key === key) turns = own.turns
+  else if (stored) try { turns = readChatTurns(JSON.parse(stored)) } catch { /* not ours to read: an empty chat */ }
+
+  const keep = (next: ChatTurn[]) => {
+    setOwn({ key, turns: next })
+    keepTurns(key, next)
+  }
+
+  async function send(words: string) {
+    const wish = words.trim()
+    if (!wish || lock.current) return
+    lock.current = true
+    dispatchEvent(new Event(MIMO_SENT_EVENT))
+    setError(null)
+    setAsked(wish)
+    setMessage((now) => (now.trim() === wish ? '' : now))
+    let answer: ChatAnswer | { error: string } | null = null
+    try {
+      const response = await fetch('/api/content/chat', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ ...context(), message: wish, turns: turns.slice(-10).map(({ from, text }) => ({ from, text })) }),
+      })
+      answer = await response.json()
+    } catch { /* no connection, or a page instead of an answer */ }
+    lock.current = false
+    // Left meanwhile: nothing was changed there, so nothing is said here.
+    if (!alive.current) return
+    setAsked(null)
+    if (answer && 'reply' in answer) {
+      const { reply, unsure } = answer
+      keep([...turns, { from: 'owner', text: wish }, { from: 'mimo', text: reply, ...apply(answer), ...(unsure.length > 0 && { unsure }) }])
+      return
+    }
+    // Not answered: the words come back, so nobody types them twice.
+    setMessage((now) => now || wish)
+    const refusal = answer?.error ?? t('failed')
+    if (!handled(refusal)) setError(refusal)
+  }
+
+  return {
+    turns, message, setMessage, asked, error, send,
+    wishSent: (turn, wish) => keep(turns.map((one, at) => (at === turn
+      ? { ...one, wishes: one.wishes?.map((entry, index) => (index === wish ? { ...entry, sent: true } : entry)) } : one))),
+    clearError: () => setError(null),
+  }
+}
+
+interface MimoPanelProps {
+  chat: MimoChat
+  mode: 'script' | 'post' | 'reel'
+  /** Why nothing can be asked right now, e.g. slides still being made. */
+  blocked: string | null
+  /** The carousel as it stands, to tell whether Mimo's last change is still in it. */
+  slides?: readonly ScriptSlide[]
+  caption?: string
+  /** Puts one of the two versions of the last change back. */
+  onSlides?: (slides: ScriptSlide[]) => void
+  onCaption?: (caption: string) => void
+  /** An image that goes along with a slide change. */
+  attachment?: ImageAttachment
+  /** The button of a proposed slide change: what it says, or why it is off. */
+  wish?: (wish: SlideWish) => { label: string; disabled: boolean }
+  onWish?: (turn: number, index: number, wish: SlideWish) => void
+  /** Without an answer from Mimo the message can still go to the open slide as it is. */
+  direct?: { label: string; onSend: (words: string) => void } | null
+  /** Only in the phone's sheet: back to the carousel. */
+  onClose?: () => void
+}
+
+/** Saying what should change, instead of looking for the button that changes it. */
+export function MimoPanel({ chat, mode, blocked, slides, caption, onSlides, onCaption, attachment, wish, onWish, direct, onClose }: MimoPanelProps) {
+  const t = useTranslations('editor.mimoChat')
+  const { turns, message, asked, error } = chat
+  const list = useRef<HTMLDivElement>(null)
+  const working = asked !== null
+  const off = blocked !== null || working
+  useEffect(() => { list.current?.scrollTo({ top: list.current.scrollHeight }) }, [turns.length, asked, error])
+  const lastChange = turns.findLastIndex((turn) => turn.slides || turn.caption)
+
+  const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing || event.keyCode === 229) return
+    event.preventDefault()
+    if (!event.repeat && !off) void chat.send(message)
+  }
+
+  return (
+    <section aria-label={t('title')} className="flex h-full min-h-0 flex-col bg-white">
+      <header className="flex min-h-14 shrink-0 items-center gap-2 border-b border-hairline px-4">
+        <h2 className="text-sm font-semibold text-ink">{t('title')}</h2>
+        {onClose && (
+          <button type="button" onClick={onClose} aria-label={t('close')} className={`-mr-2 ml-auto flex size-11 items-center justify-center rounded-full text-ink-muted hover:bg-zinc-100 hover:text-ink ${FOCUS}`}>
+            <X size={20} aria-hidden="true" />
+          </button>
+        )}
+      </header>
+      <div ref={list} role="log" aria-label={t('title')} className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-4 [scrollbar-width:thin]">
+        <Mimo><p>{t(`${mode}.hello`)}</p></Mimo>
+        {turns.map((turn, at) => (turn.from === 'owner' ? (
+          <Owner key={at}>{turn.text}</Owner>
+        ) : (
+          <Mimo key={at}>
+            {turn.text && <p>{turn.text}</p>}
+            {at === lastChange && turn.slides && slides && onSlides && (
+              <Change unsure={turn.unsure} disabled={off} undone={sameSlides(slides, turn.slides.before)}
+                text={t('slidesChanged', { count: changedSlides(turn.slides.before, turn.slides.after).size })}
+                now={[...slides]} before={turn.slides.before} after={turn.slides.after} put={onSlides} />
+            )}
+            {at === lastChange && turn.caption && caption !== undefined && onCaption && (
+              <Change unsure={turn.unsure} disabled={off} undone={caption === turn.caption.before} text={t('captionChanged')}
+                now={caption} before={turn.caption.before} after={turn.caption.after} put={onCaption} />
+            )}
+            {wish && onWish && turn.wishes?.map((one, index) => {
+              const { label, disabled } = wish(one)
+              return (
+                <div key={index} className="rounded-xl border border-hairline bg-zinc-50 p-3">
+                  <p>{one.instruction}</p>
+                  {one.sent ? (
+                    <p className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-ink-muted"><Check size={14} aria-hidden="true" />{t('wishSent')}</p>
+                  ) : (
+                    <button type="button" disabled={disabled || off} onClick={() => onWish(at, index, one)}
+                      className={`mt-2 inline-flex min-h-10 items-center rounded-full bg-accent px-4 text-sm font-semibold text-white hover:bg-accent-deep disabled:bg-zinc-300 ${FOCUS}`}>{label}</button>
+                  )}
+                </div>
+              )
+            })}
+          </Mimo>
+        )))}
+        {asked && <Owner>{asked}</Owner>}
+        {asked && (
+          <div className="flex items-center gap-3">
+            <MimoMascot size={28} mood="thinking" className="shrink-0" />
+            <p role="status" className="text-sm text-ink-muted">{t('thinking')}</p>
+          </div>
+        )}
+        {error && (
+          <div className="space-y-2">
+            <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>
+            {direct && message.trim() && !off && (
+              <button type="button" className={ACTION} onClick={() => direct.onSend(message.trim())}>{direct.label}</button>
+            )}
+          </div>
+        )}
+      </div>
+      <div className="shrink-0 space-y-2.5 border-t border-hairline px-4 pt-3 pb-4">
+        {blocked ? <p role="status" className="text-sm text-ink-muted">{blocked}</p> : (
+          <ul aria-label={t('ideas')} className={`flex gap-1.5 ${turns.length ? '-mx-4 overflow-x-auto px-4 py-0.5 [scrollbar-width:none]' : 'flex-wrap'}`}>
+            {(['idea1', 'idea2', 'idea3'] as const).map((idea) => (
+              <li key={idea} className="shrink-0">
+                <button type="button" disabled={off} onClick={() => void chat.send(t(`${mode}.${idea}`))}
+                  className={`min-h-9 rounded-full border border-hairline bg-white px-3 text-xs font-medium text-ink hover:bg-zinc-100 disabled:opacity-50 ${FOCUS}`}>{t(`${mode}.${idea}`)}</button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {attachment && <AttachedImage attachment={attachment} note={t('attachNote')} />}
+        {attachment?.error && <p role="alert" className="text-xs text-red-700">{attachment.error}</p>}
+        <div className="flex items-end gap-2">
+          <MimoMascot size={36} composer mood={working ? 'thinking' : 'idle'} className="mb-1.5 shrink-0" />
+          <div data-tour="topik" className="flex min-w-0 flex-1 items-end gap-1 rounded-2xl border border-hairline bg-white p-1.5 focus-within:border-zinc-400">
+            {attachment && <AttachImageButton attachment={attachment} disabled={off} />}
+            <textarea
+              value={message}
+              rows={1}
+              maxLength={CHAT_MESSAGE_MAX}
+              disabled={blocked !== null}
+              onChange={(event) => { chat.setMessage(event.target.value); chat.clearError() }}
+              onKeyDown={onKeyDown}
+              onPaste={(event) => {
+                const image = attachment ? pastedImage(event) : null
+                if (!image) return
+                event.preventDefault()
+                void attachment?.attach(image)
+              }}
+              placeholder={t(`${mode}.placeholder`)}
+              aria-label={t('message')}
+              data-mimo-field=""
+              className="max-h-40 min-h-10 min-w-0 flex-1 resize-none border-0 bg-transparent px-1.5 py-2 text-base text-ink [field-sizing:content] placeholder:text-ink-soft focus:outline-none md:text-sm"
+            />
+            <button type="button" aria-label={t('send')} title={t('send')} disabled={off || !message.trim() || attachment?.reading} onClick={() => void chat.send(message)}
+              className={`grid size-10 shrink-0 place-items-center rounded-full bg-accent text-white hover:bg-accent-deep disabled:bg-zinc-300 ${FOCUS}`}>
+              <ArrowUp size={18} aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+        {onClose && turns.length > 0 && !working && (
+          <button type="button" onClick={onClose} className={`min-h-11 w-full rounded-full border border-hairline text-sm font-semibold text-ink hover:bg-zinc-50 ${FOCUS}`}>{t('close')}</button>
+        )}
+      </div>
+    </section>
+  )
+}
+
+/** On a phone or tablet the chat opens over the carousel, from one button. */
+export function MimoSheet({ dialog, children, className = '' }: { dialog: RefObject<HTMLDialogElement | null>; children: ReactNode; className?: string }) {
+  const t = useTranslations('editor.mimoChat')
+  const [open, setOpen] = useState(false)
+  // A page that is left stays alive, hidden: its open dialog would come back with it.
+  const shut = useEffectEvent(() => dialog.current?.close())
+  useLayoutEffect(() => () => shut(), [])
+  return (
+    <>
+      <button
+        data-tour="topik"
+        type="button"
+        onClick={() => { setOpen(true); dialog.current?.showModal() }}
+        className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-hairline bg-white px-4 text-sm font-semibold text-ink transition-colors hover:bg-zinc-50 ${FOCUS} ${className}`}
+      >
+        <MessageCircle size={18} className="text-accent" aria-hidden="true" />
+        {t('open')}
+      </button>
+      <dialog ref={dialog} onClose={() => setOpen(false)} aria-label={t('title')}
+        className="m-0 mt-auto h-[88dvh] max-h-none w-full max-w-none overflow-hidden rounded-t-3xl p-0 backdrop:bg-[rgba(20,21,31,0.3)] backdrop:backdrop-blur-[2px] sm:mx-auto sm:max-w-xl">
+        {open && children}
+      </dialog>
+    </>
+  )
+}
+
+const Owner = ({ children }: { children: string }) => (
+  <div className="flex justify-end"><p className="max-w-[85%] rounded-2xl rounded-br-md bg-zinc-200/70 px-3.5 py-2 text-sm break-words whitespace-pre-wrap text-ink">{children}</p></div>
+)
+const Mimo = ({ children }: { children: ReactNode }) => (
+  <div className="flex gap-3">
+    <MimoMascot size={28} still mood="smile" className="mt-0.5 shrink-0" />
+    <div className="min-w-0 flex-1 space-y-2 text-sm leading-6 break-words text-ink">{children}</div>
+  </div>
+)
+
+interface ChangeProps<T> {
+  text: string
+  unsure: string[] | undefined
+  undone: boolean
+  disabled: boolean
+  now: T
+  before: T
+  after: T
+  put: (value: T) => void
+}
+
+/** The latest change can be taken back and put in again; what was typed since is kept for that second click. */
+function Change<T>({ text, unsure, undone, disabled, now, before, after, put }: ChangeProps<T>) {
+  const t = useTranslations('editor.mimoChat')
+  const [latest, setLatest] = useState<{ value: T } | null>(null)
+  return (
+    <>
+      {unsure && !undone && <p className="rounded-lg bg-amber-50 px-3 py-2 text-amber-900">{t('unsure', { facts: unsure.join(', ') })}</p>}
+      <div className="flex flex-wrap items-center gap-2">
+        <p role="status" className="text-xs text-ink-muted">{undone ? t('undone') : text}</p>
+        <button type="button" disabled={disabled} className={ACTION} onClick={() => {
+          if (!undone) setLatest({ value: now })
+          put(undone ? (latest?.value ?? after) : before)
+        }}>
+          {undone ? <Redo2 size={14} aria-hidden="true" /> : <Undo2 size={14} aria-hidden="true" />}{undone ? t('redo') : t('undo')}
+        </button>
+      </div>
+    </>
+  )
+}

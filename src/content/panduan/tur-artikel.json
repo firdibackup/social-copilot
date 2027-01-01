@@ -163,7 +163,7 @@
       {
         "target": "acuan",
         "title": "Panel Acuan",
-        "body": "Di halaman **Buat**, pilih **Desain AI** dulu. Panel acuan muncul di bawahnya.",
+        "body": "Di halaman **Buat**, klik **Desain** lalu pilih **Desain AI**. Panel acuan muncul di bawahnya.",
         "fallback": "desain"
       },
       {
@@ -193,7 +193,7 @@
       {
         "target": "acuan",
         "title": "The reference panel",
-        "body": "On **Create**, choose **AI design** first. The reference panel shows below it.",
+        "body": "On **Create**, click **Design** and choose **AI design**. The reference panel shows below it.",
         "fallback": "desain"
       },
       {
@@ -278,7 +278,7 @@
       {
         "target": "desain",
         "title": "Acuan untuk post baru",
-        "body": "Acuan dipakai untuk **Desain AI**. Pilih **Desain AI** di sini, lalu panel acuannya muncul di bawahnya.",
+        "body": "Acuan dipakai untuk **Desain AI**. Klik **Desain** di sini, pilih **Desain AI**, lalu panel acuannya muncul di bawahnya.",
         "fallback": ""
       },
       {
@@ -315,7 +315,7 @@
       {
         "target": "desain",
         "title": "References for new posts",
-        "body": "References are for **AI design**. Choose **AI design** here, and the reference panel shows below it.",
+        "body": "References are for **AI design**. Click **Design** here, choose **AI design**, and the reference panel shows below it.",
         "fallback": ""
       },
       {
@@ -360,7 +360,7 @@
       {
         "target": "daftar-konten",
         "title": "Pilih satu ide",
-        "body": "Ide muncul di daftar ini. Klik satu untuk membuka skrip slide-nya."
+        "body": "Ide muncul di daftar ini. Klik satu untuk membuka isi tiap slide-nya."
       },
       {
         "target": "topik",
@@ -377,7 +377,7 @@
       {
         "target": "",
         "title": "Buat gambarnya",
-        "body": "Setelah skrip cocok, buat gambar slide-nya, lalu periksa slide dan caption sebelum dijadwalkan."
+        "body": "Ubah teks atau petunjuk gambarnya, atau minta Mimo. Setelah cocok, tekan **Buat carousel**, lalu periksa slide dan caption sebelum dijadwalkan."
       }
     ],
     "en": [
@@ -406,7 +406,7 @@
       {
         "target": "",
         "title": "Make the images",
-        "body": "Once the script is right, make the slide images, then check slides and caption before scheduling."
+        "body": "Change the text or picture instructions, or ask Mimo. Once it is right, press **Create carousel**, then check slides and caption before scheduling."
       }
     ]
   },

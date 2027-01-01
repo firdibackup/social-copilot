@@ -493,29 +493,29 @@
       },
       {
         "title": "Set how much text",
-        "body": "In the **Text** menu, choose how dense the writing on content slides is: **Compact** (title and key points only, quickest to read), **Concise** (a title, one sentence of explanation, a few short points), **Balanced** (1–2 sentences of explanation, points or examples) or **Detailed** (full explanations, examples, tips). Hooks and CTAs stay short. The default is set in **Settings**."
+        "body": "In **Settings**, choose how dense the writing on content slides is: **Compact** (title and key points only, quickest to read), **Concise** (a title, one sentence of explanation, a few short points), **Balanced** (1–2 sentences of explanation, points or examples) or **Detailed** (full explanations, examples, tips). Hooks and CTAs stay short."
       },
       {
         "title": "Read the slide script",
-        "body": "The script has several slides: a **hook** (the opener that grabs attention), the body, and a **CTA** (the call to action). Check the numbers and facts. Fix anything that is not quite right.",
+        "body": "The script has several slides: a **hook** (the opener that grabs attention), the body, and a **CTA** (the call to action). Check the numbers and facts. Under each slide is a **Picture instruction**: write the picture you want, or leave it empty to let AI choose. Type any change yourself, or ask for it in **Chat with Mimo**.",
         "image": "cari-ide-dan-skrip/4.png",
         "alt": "Slide script with Hook, Body and CTA labels highlighted"
       },
       {
         "title": "Pick a design",
-        "body": "In the **Design** panel, choose **Carousely template** (uses less quota, good to start with) or **AI design** (every slide drawn from scratch). You can filter templates by **type**: News, Tips, Promo & product, Numbers & data, Quotes or Stories. Not sure? Leave it on **Let AI pick**; once you pick a type, AI chooses within it. With AI design you can set the reference, see the article *Choose a reference on the Create page*.",
+        "body": "Click **Design**, choose **Carousely template** (uses less quota, good to start with) or **AI design** (every slide drawn from scratch). You can filter templates by **type**: News, Tips, Promo & product, Numbers & data, Quotes or Stories. Not sure? Leave it on **Let AI pick**; once you pick a type, AI chooses within it. With AI design you can set the reference, see the article *Choose a reference on the Create page*.",
         "image": "cari-ide-dan-skrip/5.png",
         "alt": "Design reference panel highlighted"
       },
       {
         "title": "Make the images",
-        "body": "Click the button that makes the images. While it runs you will see **generating**. You do not have to wait on this page.",
+        "body": "Click **Create carousel**. While it runs you will see **generating**. You do not have to wait on this page.",
         "image": "cari-ide-dan-skrip/6.png",
         "alt": "Make images button and the generating label highlighted"
       },
       {
         "title": "Check the slides and caption",
-        "body": "Each slide appears as an image. Check the text and the look. If needed, change it with **Edit design** or ask the AI for a revision.",
+        "body": "Each slide appears as an image. Check the text and the look. If needed, change it with **Edit design** or ask Mimo.",
         "image": "cari-ide-dan-skrip/7.png",
         "alt": "Finished slides and caption highlighted"
       },
@@ -528,7 +528,7 @@
       "Always re-read the text on AI slides. Check numbers, prices and claims before posting.",
       "If the script is ready but the images are not, you cannot schedule it yet.",
       "Want many posts at once? Ask Mimo for a bulk content plan.",
-      "An existing script does not change when you switch **Text**. Rebuild the script so the new choice is used.",
+      "An existing script does not change when you change the amount of text in **Settings**. Click **Write again** so the new choice is used.",
       "Want every Instagram post to go to Story too? Turn on **Always share to Story** in **Settings**. You can still turn it off per post."
     ],
     "related": [

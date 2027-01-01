@@ -1,16 +1,10 @@
 'use client'
 
-import { useLocale, useTranslations } from 'next-intl'
-import { createTranslator } from 'next-intl'
-import type { Locale } from '@/i18n/locale-config'
-import idMessages from '@/../messages/id/editor.json'
-import enMessages from '@/../messages/en/editor.json'
-
-import { ArrowUp, ImagePlus, LoaderCircle, X } from 'lucide-react'
-import { useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent, type ReactNode } from 'react'
-import { MediaImage } from '@/components/media-image'
+import { ArrowUp, LoaderCircle } from 'lucide-react'
+import { useTranslations } from 'next-intl'
+import { useRef, useState, type ClipboardEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { CancelGenerationButton } from '@/components/cancel-generation-button'
-import { toReferenceJpeg } from '@/lib/image'
+import { AttachedImage, AttachImageButton, pastedImage, useImageAttachment, type ImageAttachment } from './image-attachment'
 
 interface ComposerProps {
   placeholder: string
@@ -35,33 +29,19 @@ interface ComposerProps {
   canAttach: boolean
   /** Set when the image is used as a photo of the post: what happens to it, said beside it. */
   photoNote?: string
-  /** Told when an image is attached or taken away. */
-  onAttachChange?: (attached: boolean) => void
+  /** The image, when the editor holds it. */
+  picture?: ImageAttachment
   /** The attachment is a JPEG data URL. True clears the text and the attachment. */
   onSend: (text: string, attachment: string | null) => Promise<boolean>
+  /** A second way to send the same text, as quiet words beside the button. */
+  secondary?: { label: string; onSend: (text: string, attachment: string | null) => Promise<boolean> }
   /** Options above the text: new content's slide count and format, or what the edit is for. */
   children?: ReactNode
 }
 
 
-
-const ATTACHMENT_MAX_EDGE = 1600
-
 // One box model for the textarea and the copy under it, so both wrap the same.
 const TEXT = 'min-h-[43px] w-full whitespace-pre-wrap break-words px-1 text-[13px] leading-relaxed'
-
-/** What the owner picked or pasted, as a JPEG data URL of at most 1600 px: sharp on a cover; as a reference the server makes it smaller. */
-async function toAttachment(file: File, locale: Locale = 'id'): Promise<string> {
-  const t = createTranslator({ locale, messages: locale === 'en' ? enMessages : idMessages, namespace: 'composer' })
-
-  const { blob } = await toReferenceJpeg(file, ATTACHMENT_MAX_EDGE)
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onload = () => resolve(String(reader.result))
-    reader.onerror = () => reject(reader.error ?? new Error(t('message1')))
-    reader.readAsDataURL(blob)
-  })
-}
 
 /**
  * The AI box at the foot of the editor, typed like a text editor: Enter is a new line, Ctrl/⌘+Enter or the button
@@ -82,70 +62,47 @@ export function Composer({
   format,
   canAttach,
   photoNote,
-  onAttachChange,
+  picture: heldPicture,
   onSend,
+  secondary,
   children,
 }: ComposerProps) {
   const t = useTranslations('editor.composer')
-  const locale = useLocale()
-
   const SEND_HINT = t('message2')
 
   const ATTACH_PLACEHOLDER = t('message3')
 
   const [ownText, setOwnText] = useState('')
   const text = heldText ?? ownText
-  const [staged, setStaged] = useState<string | null>(null)
-  const [reading, setReading] = useState(false)
-  const [attachError, setAttachError] = useState<string | null>(null)
+  const ownPicture = useImageAttachment()
+  const picture = heldPicture ?? ownPicture
   const [sending, setSending] = useState(false)
   const sendLock = useRef(false)
-  const picker = useRef<HTMLInputElement>(null)
-  const attachment = canAttach ? staged : null
+  const attachment = canAttach ? picture.image : null
   const busy = sending || busyLabel !== null
-  const canSend = text.trim() !== '' && !busy && !reading && !readOnly && blocked === null
-
-  const attached = attachment !== null
-  useEffect(() => onAttachChange?.(attached), [attached, onAttachChange])
+  const canSend = text.trim() !== '' && !busy && !picture.reading && !readOnly && blocked === null
 
   function type(next: string) {
     setOwnText(next)
     onTextChange?.(next)
-    setAttachError(null)
+    picture.clearError()
   }
 
-  async function send() {
+  async function send(by = onSend) {
     if (!canSend || sendLock.current) return
     sendLock.current = true
     const sent = text.trim()
     const sentAttachment = attachment
     setSending(true)
     try {
-      if (await onSend(sent, sentAttachment)) {
+      if (await by(sent, sentAttachment)) {
         // Only what went out: the box stays live during a long request, and what was added meanwhile stays.
         if (heldText === undefined) setOwnText((current) => (current.trim() === sent ? '' : current))
-        if (sentAttachment) setStaged((current) => (current === sentAttachment ? null : current))
+        if (sentAttachment) picture.clear(sentAttachment)
       }
     } finally {
       sendLock.current = false
       setSending(false)
-    }
-  }
-
-  async function attach(file: File | undefined) {
-    if (!file) return
-    if (!file.type.startsWith('image/')) {
-      setAttachError(t('message4'))
-      return
-    }
-    setReading(true)
-    setAttachError(null)
-    try {
-      setStaged(await toAttachment(file, locale))
-    } catch {
-      setAttachError(t('message5'))
-    } finally {
-      setReading(false)
     }
   }
 
@@ -157,40 +114,18 @@ export function Composer({
 
   function onPaste(event: ClipboardEvent<HTMLTextAreaElement>) {
     if (!canAttach || readOnly) return
-    const image = Array.from(event.clipboardData.files).find((file) => file.type.startsWith('image/'))
+    const image = pastedImage(event)
     if (!image) return
-    // A screenshot comes as an image alone and a copied file with its name as text; text copied from a document
-    // can carry a picture of itself, and stays text.
-    const pasted = event.clipboardData.getData('text/plain')
-    if (pasted && pasted !== image.name) return
     event.preventDefault()
-    void attach(image)
+    void picture.attach(image)
   }
 
-  const idle = attachError ?? blocked ?? [sendLabel ? null : cost, SEND_HINT].filter(Boolean).join(' · ')
+  const idle = picture.error ?? blocked ?? [sendLabel ? null : cost, secondary ? null : SEND_HINT].filter(Boolean).join(' · ')
 
   return (
     <div data-tour="topik" className="rounded-2xl border border-hairline bg-white p-3 shadow-[0_8px_24px_-12px_rgba(0,0,0,0.18)]">
       {children && <div className="mb-2 flex flex-wrap items-center gap-2">{children}</div>}
-      {attachment && (
-        <div className="mb-2 flex items-center gap-2">
-          <span className="relative shrink-0">
-            <MediaImage src={attachment} alt={t('message6')} className="size-14 rounded-lg border border-hairline object-cover" />
-            <button
-              type="button"
-              onClick={() => {
-                setStaged(null)
-                setAttachError(null)
-              }}
-              aria-label={t('message7')}
-              className="absolute -top-1.5 -right-1.5 flex size-5 items-center justify-center rounded-full bg-ink text-white"
-            >
-              <X size={12} aria-hidden="true" />
-            </button>
-          </span>
-          <span className="text-xs text-ink-muted">{photoNote ?? t('message8')}</span>
-        </div>
-      )}
+      {canAttach && <AttachedImage attachment={picture} note={photoNote ?? t('message8')} />}
       <div data-tour="tulis-topik" className="max-h-[30vh] overflow-y-auto md:max-h-[40vh] overscroll-contain [scrollbar-width:thin]">
         <div className="relative">
           {/* Sizes the box to its text, also in browsers without field-sizing, and shows the formatted text. */}
@@ -213,41 +148,24 @@ export function Composer({
           />
         </div>
       </div>
-      <div className="mt-1 flex items-center gap-2">
-        {canAttach && (
-          <>
-            <button
-              type="button"
-              onClick={() => picker.current?.click()}
-              disabled={reading || readOnly}
-              aria-label={t('message9')}
-              title={t('message10')}
-              className="rounded-full p-1.5 text-ink-muted transition-colors hover:bg-zinc-100 hover:text-ink disabled:opacity-60"
-            >
-              {reading ? (
-                <LoaderCircle size={20} className="animate-spin" aria-hidden="true" />
-              ) : (
-                <ImagePlus size={20} strokeWidth={1.75} aria-hidden="true" />
-              )}
-            </button>
-            <input
-              ref={picker}
-              type="file"
-              accept="image/*"
-              hidden
-              onChange={(event) => {
-                void attach(event.target.files?.[0])
-                event.target.value = ''
-              }}
-            />
-          </>
-        )}
+      <div className={`mt-1 flex items-center gap-2 ${secondary ? 'flex-wrap justify-end' : ''}`}>
+        {canAttach && <AttachImageButton attachment={picture} disabled={readOnly} />}
         <span
-          role={busy ? 'status' : attachError ? 'alert' : undefined}
-          className={`min-w-0 flex-1 truncate text-xs ${attachError && !busy ? 'text-red-700' : 'text-ink-muted'}`}
+          role={busy ? 'status' : picture.error ? 'alert' : undefined}
+          className={`min-w-0 flex-1 text-xs ${secondary && (picture.error || blocked) ? 'order-first basis-full' : 'truncate'} ${picture.error && !busy ? 'text-red-700' : 'text-ink-muted'}`}
         >
           {busy ? (busyLabel ?? t('message11')) : idle}
         </span>
+        {secondary && !busy && (
+          <button
+            type="button"
+            onClick={() => void send(secondary.onSend)}
+            disabled={!canSend}
+            className="min-h-10 shrink-0 rounded-full px-3 text-sm font-medium text-ink-muted transition-colors hover:bg-zinc-100 hover:text-ink disabled:opacity-60 md:min-h-9"
+          >
+            {secondary.label}
+          </button>
+        )}
         {busy && onCancel ? <CancelGenerationButton onClick={onCancel} pending={cancelling} /> : <button
           data-tour="tombol-buat"
           type="button"

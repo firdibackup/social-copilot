@@ -119,6 +119,7 @@ export function MoreMenu({ post, onPlatforms }: MoreMenuProps) {
   return (
     <div className="relative">
       <button
+        data-tour="pilih-platform"
         type="button"
         aria-label={t('message10')}
         aria-haspopup="menu"

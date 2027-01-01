@@ -1,0 +1,112 @@
+'use client'
+
+import { ImageIcon, Plus, Trash2 } from 'lucide-react'
+import { useLocale, useTranslations } from 'next-intl'
+import { useRef } from 'react'
+import { MAX_SLIDES } from '@/lib/image-options'
+import { slideProblem, type ScriptSlide } from '@/lib/script-options'
+import { isBlankSlide } from './script-text'
+
+const FIELD = 'block w-full resize-none border-0 bg-transparent p-0 text-base leading-relaxed [field-sizing:content] placeholder:text-ink-soft focus:outline-none md:text-sm'
+
+interface SlideCardsProps {
+  slides: readonly ScriptSlide[]
+  onChange: (slides: ScriptSlide[]) => void
+  readOnly: boolean
+  /** The slides Mimo just changed, by index. */
+  changed: ReadonlySet<number>
+}
+
+/** The carousel before it is drawn: per slide what it says and what its picture shows, both the owner's to change. */
+export function SlideCards({ slides, onChange, readOnly, changed }: SlideCardsProps) {
+  const t = useTranslations('editor.slideCards')
+  const locale = useLocale()
+  const list = useRef<HTMLOListElement>(null)
+  const put = (at: number, next: Partial<ScriptSlide>) => onChange(slides.map((slide, index) => (index === at ? { ...slide, ...next } : slide)))
+
+  return (
+    <div className="flex flex-col gap-3">
+      <ol ref={list} className="flex flex-col gap-3">
+        {slides.map((slide, index) => {
+          const number = index + 1
+          const blank = isBlankSlide(slide)
+          const problem = blank ? null : slideProblem(slide, number, slides.length === 1, locale)
+          return (
+            <li
+              key={index}
+              className={`rounded-2xl border bg-white p-4 transition-colors focus-within:border-zinc-400 ${changed.has(index) ? 'border-accent' : 'border-hairline'}`}
+            >
+              <div className="flex min-h-10 items-center gap-2 md:min-h-8">
+                <h3 className="text-xs font-semibold text-accent">Slide {number}</h3>
+                {slide.label && <span className="min-w-0 truncate text-xs text-ink-muted">{slide.label}</span>}
+                {changed.has(index) && <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-medium text-accent">{t('changed')}</span>}
+                {slides.length > 1 && !readOnly && (
+                  <button
+                    type="button"
+                    onClick={() => onChange(slides.filter((_, at) => at !== index))}
+                    aria-label={t('remove', { number })}
+                    title={t('remove', { number })}
+                    className="-mr-2 ml-auto flex size-10 items-center justify-center rounded-full text-ink-soft transition-colors hover:bg-zinc-100 hover:text-ink md:size-8"
+                  >
+                    <Trash2 size={16} aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+              <textarea
+                rows={1}
+                value={slide.title}
+                readOnly={readOnly}
+                onChange={(event) => put(index, { title: event.target.value.replace(/\s*\n\s*/g, ' ') })}
+                aria-label={t('titleLabel', { number })}
+                placeholder={t('title')}
+                className={`${FIELD} mt-1 font-semibold text-ink`}
+              />
+              <textarea
+                rows={1}
+                value={slide.body}
+                readOnly={readOnly}
+                onChange={(event) => put(index, { body: event.target.value })}
+                aria-label={t('bodyLabel', { number })}
+                placeholder={t('body')}
+                className={`${FIELD} mt-1 text-ink`}
+              />
+              <label className="mt-3 flex gap-2.5 rounded-xl bg-zinc-50 px-3 py-2.5">
+                <ImageIcon size={16} className="mt-0.5 shrink-0 text-ink-muted" aria-hidden="true" />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-xs font-medium text-ink-muted">{t('picture')}</span>
+                  <textarea
+                    rows={1}
+                    data-petunjuk-gambar={number}
+                    value={slide.visual ?? ''}
+                    readOnly={readOnly}
+                    onChange={(event) => put(index, { visual: event.target.value })}
+                    aria-label={t('pictureLabel', { number })}
+                    placeholder={t('pictureEmpty')}
+                    className={`${FIELD} mt-0.5 text-ink`}
+                  />
+                </span>
+              </label>
+              {(problem || (blank && slides.length > 1)) && (
+                <p role={problem ? 'alert' : undefined} className={`mt-2 text-xs ${problem ? 'text-red-700' : 'text-ink-muted'}`}>{problem ?? t('blank')}</p>
+              )}
+            </li>
+          )
+        })}
+      </ol>
+      {slides.length < MAX_SLIDES && !readOnly && (
+        <button
+          type="button"
+          onClick={() => {
+            onChange([...slides, { label: '', title: '', body: '' }])
+            // The new card's title, once it is there.
+            requestAnimationFrame(() => list.current?.lastElementChild?.querySelector('textarea')?.focus())
+          }}
+          className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-2xl border border-dashed border-zinc-300 text-sm font-medium text-ink-muted transition-colors hover:border-zinc-400 hover:text-ink"
+        >
+          <Plus size={16} aria-hidden="true" />
+          {t('add')}
+        </button>
+      )}
+    </div>
+  )
+}

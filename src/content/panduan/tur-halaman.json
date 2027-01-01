@@ -11,12 +11,12 @@
       {
         "target": "tulis-topik",
         "title": "Mulai dari satu topik",
-        "body": "Satu kalimat sudah cukup. Contoh: **3 cara menyeduh kopi di rumah**. AI yang menyusun isi tiap slide."
+        "body": "Satu kalimat sudah cukup. Contoh: **3 cara menyeduh kopi di rumah**. Mimo yang menulis isi dan petunjuk gambar tiap slide."
       },
       {
         "target": "desain",
         "title": "Pilih cara desainnya",
-        "body": "**Desain AI** sudah terpilih: tiap slide digambar dari nol. Mau lebih hemat kuota? Pilih **Template Carousely**.",
+        "body": "**Desain AI** sudah terpilih: tiap slide digambar dari nol. Mau lebih hemat kuota? Klik **Desain**, lalu pilih **Template Carousely**.",
         "fallback": ""
       },
       {
@@ -27,14 +27,14 @@
       },
       {
         "target": "tombol-buat",
-        "title": "Tekan Buat carousel",
-        "body": "Slide dan caption dibuat sekaligus. Tulisan di tombol menunjukkan kuota yang dipakai, atau sisa konten gratismu.",
+        "title": "Tekan Tulis isi slide",
+        "body": "Kamu cek teks dan petunjuk gambarnya dulu, baru tekan **Buat carousel**. Paket gratis langsung **Buat carousel**. Kuota yang dipakai tertulis di tombolnya.",
         "fallback": "topik"
       },
       {
         "target": "pratinjau",
         "title": "Hasilnya muncul di sini",
-        "body": "Baca dulu, lalu jadwalkan. Sekarang giliranmu: tulis satu topik. Tur ini bisa diulang dari ikon kompas di atas.",
+        "body": "Ada yang kurang pas? Minta Mimo mengubahnya, lalu jadwalkan. Sekarang giliranmu: tulis satu topik. Tur ini bisa diulang dari ikon kompas di atas.",
         "fallback": ""
       }
     ],
@@ -42,12 +42,12 @@
       {
         "target": "tulis-topik",
         "title": "Start with one topic",
-        "body": "One sentence is enough. Example: **3 ways to brew coffee at home**. The AI writes what goes on each slide."
+        "body": "One sentence is enough. Example: **3 ways to brew coffee at home**. Mimo writes the text and picture instruction of every slide."
       },
       {
         "target": "desain",
         "title": "Pick how it is designed",
-        "body": "**AI design** is picked already: every slide is drawn from scratch. Want to use less quota? Pick **Carousely template**.",
+        "body": "**AI design** is picked already: every slide is drawn from scratch. Want to use less quota? Click **Design**, then pick **Carousely template**.",
         "fallback": ""
       },
       {
@@ -58,14 +58,14 @@
       },
       {
         "target": "tombol-buat",
-        "title": "Press Create carousel",
-        "body": "Slides and caption are made together. The button shows the quota it uses, or how many free posts you have left.",
+        "title": "Press Write the slides",
+        "body": "You check the text and picture instructions first, then press **Create carousel**. The free plan goes straight to **Create carousel**. The button shows the quota it uses.",
         "fallback": "topik"
       },
       {
         "target": "pratinjau",
         "title": "Your result shows up here",
-        "body": "Read it first, then schedule it. Your turn: write one topic. Replay this tour from the compass icon at the top.",
+        "body": "Something off? Ask Mimo to change it, then schedule. Your turn: write one topic. Replay this tour from the compass icon at the top.",
         "fallback": ""
       }
     ]
@@ -93,8 +93,8 @@
       },
       {
         "target": "topik",
-        "title": "Atau minta AI yang mengubah",
-        "body": "Pilih **Slide** atau **Caption**, tulis maumu, lalu kirim. Contoh: **buat judulnya lebih pendek**. Cara ini memakai kuota.",
+        "title": "Atau minta Mimo mengubahnya",
+        "body": "Tulis maumu, lalu kirim. Contoh: **ganti gambar slide ini jadi cangkir kopi**. Caption langsung berubah. Untuk slide, Mimo menyiapkan tombol **Ubah slide** dengan kuotanya.",
         "fallback": ""
       },
       {
@@ -106,7 +106,7 @@
       {
         "target": "pilih-platform",
         "title": "Pilih tempat terbit",
-        "body": "Nyalakan **Instagram**, **Threads**, atau **Story** di sini. Akunnya harus sudah terhubung di **Pengaturan**.",
+        "body": "Di menu ini, buka **Pilih platform** untuk menyalakan **Instagram**, **Threads**, atau **Story**. Akunnya harus sudah terhubung di **Pengaturan**.",
         "image": "tur-buat-konten/terbit.png",
         "alt": "Jendela Pilih platform dengan Instagram, Story, dan Threads",
         "fallback": "pratinjau"
@@ -133,8 +133,8 @@
       },
       {
         "target": "topik",
-        "title": "Or ask the AI to change it",
-        "body": "Choose **Slide** or **Caption**, write what you want, then send. Example: **make the headline shorter**. This uses quota.",
+        "title": "Or ask Mimo to change it",
+        "body": "Write what you want, then send. Example: **change this slide's picture to a coffee cup**. The caption changes right away. For a slide, Mimo prepares a **Change slide** button that shows its quota.",
         "fallback": ""
       },
       {
@@ -146,7 +146,7 @@
       {
         "target": "pilih-platform",
         "title": "Choose where it goes",
-        "body": "Turn on **Instagram**, **Threads** or **Story** here. The account must already be connected in **Settings**.",
+        "body": "Open **Choose platforms** in this menu to turn on **Instagram**, **Threads** or **Story**. The account must already be connected in **Settings**.",
         "image": "tur-buat-konten/terbit.png",
         "alt": "The Choose platforms window with Instagram, Story and Threads",
         "fallback": "pratinjau"
@@ -167,16 +167,6 @@
     },
     "id": [
       {
-        "target": "kepadatan",
-        "title": "Atur banyaknya teks",
-        "body": "Pilih **Teks** sesuai isi kontenmu, dari **Padat** untuk kalimat pendek sampai **Lengkap** untuk penjelasan panjang."
-      },
-      {
-        "target": "logo",
-        "title": "Pakai logo atau tidak",
-        "body": "Centang **Logo** supaya logo brand ikut di desain. Kosongkan kalau tidak perlu."
-      },
-      {
         "target": "platform",
         "title": "Threads punya editor sendiri",
         "body": "Pindah ke **Threads** untuk menulis utas. Akunnya harus sudah terhubung di **Pengaturan**."
@@ -184,7 +174,7 @@
       {
         "target": "acuan",
         "title": "Tiru gaya desain lain",
-        "body": "Di **Desain AI**, pilih contoh desain yang gayanya mau ditiru. Ambil dari galeri, unggah gambar, atau pakai desain Instagram-mu.",
+        "body": "Klik **Desain**, pilih **Desain AI**, lalu pilih contoh yang gayanya mau ditiru. Ukuran gambar dan logo juga diatur di sana. Ambil dari galeri, unggah gambar, atau pakai desain Instagram-mu.",
         "fallback": "desain"
       },
       {
@@ -195,16 +185,6 @@
     ],
     "en": [
       {
-        "target": "kepadatan",
-        "title": "Set how much text",
-        "body": "Pick **Text** to fit your content, from **Compact** for short lines to **Detailed** for longer explanations."
-      },
-      {
-        "target": "logo",
-        "title": "Logo or no logo",
-        "body": "Tick **Logo** to put your brand logo on the design. Leave it off if you don't need it."
-      },
-      {
         "target": "platform",
         "title": "Threads has its own editor",
         "body": "Switch to **Threads** to write a thread. The account must already be connected in **Settings**."
@@ -212,7 +192,7 @@
       {
         "target": "acuan",
         "title": "Copy the style of another design",
-        "body": "In **AI design**, choose an example whose style you want. Take one from the gallery, upload a picture, or use your Instagram designs.",
+        "body": "Click **Design**, choose **AI design**, then an example whose style you want. Picture size and logo are set there too. Take one from the gallery, upload a picture, or use your Instagram designs.",
         "fallback": "desain"
       },
       {

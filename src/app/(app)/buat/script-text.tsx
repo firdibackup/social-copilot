@@ -7,7 +7,7 @@ import { Fragment, useEffect, useEffectEvent, useRef, useState, type ReactNode }
 import type { TextDensity } from '@/lib/density-options'
 import type { Idea } from '@/lib/ideas'
 import type { ContentJob } from '@/lib/content-jobs'
-import { BULLET, readScriptText, scriptLines, scriptToText, slideProblem, splitScriptText } from '@/lib/script-options'
+import { BULLET, parseScript, readScriptText, scriptHeadline, scriptLines, scriptToText, slideProblem, splitScriptText, type ScriptSlide } from '@/lib/script-options'
 import { generateScriptAction, saveScriptAction } from './content-actions'
 import { useSaveBeforeNavigation } from './use-save-before-navigation'
 import { useQueryClient } from '@tanstack/react-query'
@@ -20,23 +20,30 @@ const AUTOSAVE_MS = 1000
 // Stroked rather than a heavier weight: the formatted copy lies under the textarea and must wrap exactly like it.
 const BOLD = '[-webkit-text-stroke:0.45px_currentColor]'
 
+/** A slide without any text yet, e.g. one just added: it isn't made, and doesn't keep the others from being saved. */
+export const isBlankSlide = (slide: ScriptSlide) => !scriptHeadline(slide).trim()
+
 export interface ScriptText {
-  text: string
-  setText: (text: string) => void
-  /** The text read as a script: null while it is a plain topic, an error while a slide can't be made. */
+  /** What the owner types while there are no slides yet: a topic, or a whole script. */
+  topic: string
+  setTopic: (text: string) => void
+  /** The idea's slides as they stand on the screen, null before there are any. */
+  slides: ScriptSlide[] | null
+  setSlides: (slides: ScriptSlide[]) => void
+  /** The slides or the topic read as a script: null while it is a plain topic, an error while a slide can't be made. */
   read: ReturnType<typeof readScriptText>
-  /** The AI writes the idea's script into the box. */
+  /** The AI writes the idea's script. */
   writing: boolean
   /** How the idea's script stands, e.g. "Tersimpan"; null without an idea or a script. */
   saveState: string | null
   saveError: string | null
-  /** Writes the idea's script again, replacing the text; with a number, fits the text into that many slides. */
-  write: (slides?: number) => Promise<void>
+  /** Writes the idea's script again, replacing the slides. */
+  write: () => Promise<void>
 }
 
 /**
- * A new post's composer text. An idea opened without a script gets one written into it at once; the owner edits it
- * as text, and while it reads as a valid script it is saved on the idea by itself.
+ * A new post's text. An idea opened without a script gets one written at once; the owner edits its slides, or asks Mimo
+ * to, and while they can be made they are saved on the idea by themselves.
  */
 export function useScriptText(
   idea: Idea | null,
@@ -54,7 +61,8 @@ export function useScriptText(
   const router = useRouter()
   const client = useQueryClient()
   const scope = useEditorScope()
-  const [text, setText] = useState(() => (idea?.script ? scriptToText(idea.script) : (idea?.title ?? '')))
+  const [topic, setTopic] = useState(idea?.title ?? '')
+  const [slides, setSlides] = useState<ScriptSlide[] | null>(idea?.script ?? null)
   const [version, setVersion] = useState(0)
   const [savedVersion, setSavedVersion] = useState(0)
   const [saving, setSaving] = useState(false)
@@ -65,20 +73,22 @@ export function useScriptText(
   const scriptKey = JSON.stringify(idea?.script ?? null)
   const [seenScript, setSeenScript] = useState(scriptKey)
   const started = useRef(false)
-  const read = readScriptText(text, locale)
+  const filled = slides?.filter((slide) => !isBlankSlide(slide))
+  const parsed = slides && parseScript(filled?.length ? filled : slides, locale)
+  const read = parsed ? ('error' in parsed ? parsed : { intro: '', script: parsed.script }) : readScriptText(topic, locale)
   const script = read && 'script' in read ? read.script : null
   if (seenScript !== scriptKey) {
     setSeenScript(scriptKey)
-    // Our own save coming back: the box already says this, and replacing it would move the cursor and eat blank lines.
+    // Our own save coming back: the slides already say this, and replacing them would move the cursor and eat blank lines.
     const same = idea?.script && script && scriptToText(idea.script) === scriptToText(script)
-    if (idea?.script && version === savedVersion && !same) setText(scriptToText(idea.script))
+    if (idea?.script && version === savedVersion && !same) setSlides(idea.script)
   }
-  const unsaved = idea !== null && read !== null && version !== savedVersion
+  const unsaved = idea !== null && slides !== null && version !== savedVersion
 
   const [enqueueSave] = useState(createSaveQueue)
   const persist = (upTo: number) => enqueueSave(upTo, () => saveSnapshot(upTo))
   async function saveSnapshot(upTo: number) {
-    if (!idea || !script) return false
+    if (!idea || !slides || !script) return false
     setSaving(true)
     const failure = await saveScriptAction({ ideaId: idea.id, script }).catch(() => FAILED)
     setSaving(false)
@@ -116,11 +126,11 @@ export function useScriptText(
     return () => window.removeEventListener('beforeunload', warn)
   }, [unsaved])
 
-  async function write(rewrite = true, slides?: number) {
+  async function write(rewrite: boolean) {
     if (!idea || writeLock.current || queued) return
     writeLock.current = true
     setWriting(true)
-    const result = await generateScriptAction(idea.id, density, rewrite, slides ? { slides, text } : null).catch(() => ({ error: FAILED }))
+    const result = await generateScriptAction(idea.id, density, rewrite).catch(() => ({ error: FAILED }))
     writeLock.current = false
     setWriting(false)
     if ('error' in result) {
@@ -144,17 +154,18 @@ export function useScriptText(
   }, [])
 
   return {
-    text,
-    setText: (next) => {
-      setText(next)
+    topic,
+    setTopic,
+    slides,
+    setSlides: (next) => {
+      setSlides(next)
       setVersion((value) => value + 1)
     },
     read,
     writing: writing || queued,
-    saveState:
-      !idea || !read ? null : saving ? t('message3') : saveError ? null : unsaved ? t('message4') : t('message5'),
-    saveError: idea && read ? saveError : null,
-    write: (slides) => write(true, slides),
+    saveState: !idea || !slides ? null : saving ? t('message3') : saveError ? null : unsaved ? t('message4') : t('message5'),
+    saveError: idea && slides ? saveError : null,
+    write: () => write(true),
   }
 }
 

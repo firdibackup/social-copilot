@@ -51,6 +51,7 @@
     "message12": "Send"
   },
   "contentActions": {
+    "topicMissing": "Write the topic first.",
     "trialSlides": "A free post has at most {count} slides. Use fewer slides, or subscribe for more.",
     "message1": "Invalid request. Reload the editor.",
     "message2": "Slide not found.",
@@ -99,7 +100,7 @@
     "message8": "The process has finished. Showing the latest results.",
     "message9": "Saving draft…",
     "message10": "Write a topic or content idea…",
-    "message11": "Click Write script to continue.",
+    "message11": "Press Try writing again to continue.",
     "message12": "Creating a caption and visuals from the script…",
     "message13": "Writing a caption and slide plan…",
     "message14": "Describe changes to the caption…",
@@ -120,11 +121,11 @@
     "message29": "Text follows the script. This controls content slides when you rewrite the script; the hook and CTA stay short.",
     "message30": "How much detail to include in content slides or single-image posts. Carousel hooks and CTAs stay short. Set the default in Settings.",
     "message31": "Text",
-    "message32": "Rewrite the script?",
-    "message33": "The text in the box, including your edits, will be replaced.",
-    "message34": "Rewrite",
-    "message35": "AI writes a slide-by-slide script from this idea (≈ {v0} quota)",
-    "message36": "Write script",
+    "message32": "Write all slides again?",
+    "message33": "All text and picture instructions here, including your changes, will be replaced.",
+    "message34": "Write again",
+    "message35": "Mimo writes all slides again (≈ {v0} quota)",
+    "message36": "Try writing again",
     "message37": "Edit:",
     "message38": "your_account",
     "message39": "Write a caption, or ask AI in the box below…",
@@ -147,12 +148,12 @@
     "message56": "Try again",
     "message57": "This post doesn't have any photos yet.",
     "message58": "Draft saved. Your script is being written in the background. You can leave this page or create other content.",
-    "message59": "Script generation cancelled. Click Write script to continue.",
+    "message59": "Writing was cancelled.",
     "message60": "Edit the script below if needed, then send it: AI creates a caption and {v0} slides using the exact text.",
     "message61": "Write a topic below: AI creates a caption and {v0} slides together.",
     "priceRange": "{min}–{max}",
     "message62": "{v0}{v1} quota",
-    "message63": "Writing a script from your idea…",
+    "message63": "Mimo is writing the slides…",
     "message64": "{v0}: not included in publishing yet",
     "message65": "Saving…",
     "message66": "Not saved yet",
@@ -565,7 +566,8 @@
     "message5": "Text for slide {v0} can be up to {v1} characters to fit the image.",
     "message6": "The script is empty.",
     "message7": "Scripts can have up to {v0} slides.",
-    "message8": "Invalid script."
+    "message8": "Invalid script.",
+    "visualLong": "The picture note for slide {v0} can be up to {v1} characters."
   },
   "templateOptions": {
     "message1": "Unknown style.",
@@ -1550,5 +1552,85 @@
       "tiktok_not_out": "This post isn't published yet, so it can't be sent to TikTok now.",
       "tiktok_no_photo": "There are no finished slides to post yet."
     }
+  },
+  "mimoChat": {
+    "title": "Chat with Mimo",
+    "open": "Ask Mimo for changes",
+    "close": "See the result",
+    "message": "Message to Mimo",
+    "send": "Send",
+    "ideas": "Example requests",
+    "thinking": "Mimo is working on it…",
+    "undo": "Undo",
+    "redo": "Use it again",
+    "undone": "Change undone",
+    "unsure": "Check this first, it is not in the source: {facts}",
+    "slidesChanged": "{count, plural, one {# slide changed} other {# slides changed}}",
+    "captionChanged": "Caption changed",
+    "failed": "Mimo couldn't answer. Try sending it again.",
+    "script": {
+      "hello": "What should change? Just write it. I can change the slide text and the picture instructions.",
+      "placeholder": "For example: show someone brewing coffee on slide 2",
+      "idea1": "Fill in the picture instruction of every slide",
+      "idea2": "Make the first slide more intriguing",
+      "idea3": "Shorten the text"
+    },
+    "post": {
+      "hello": "Anything to fix? I change the caption right away. For a slide, I prepare the change and you press the button.",
+      "placeholder": "For example: change the picture on this slide to a coffee cup",
+      "idea1": "Change the picture on this slide",
+      "idea2": "Shorten the caption",
+      "idea3": "Add a call to action to the caption"
+    },
+    "reel": {
+      "hello": "What should change in the caption? Just write it.",
+      "placeholder": "For example: make the caption shorter",
+      "idea1": "Shorten the caption",
+      "idea2": "Add a call to action to the caption",
+      "idea3": "Add fitting hashtags"
+    },
+    "wish": "Change slide {number}",
+    "wishCost": "Change slide {number} · ≈ {share}",
+    "wishSent": "Sent",
+    "wishGone": "This slide has changed since",
+    "wishImage": "Attach the image again",
+    "direct": "Send to slide {number} without Mimo · ≈ {share}",
+    "attachNote": "Goes along when you press Change slide.",
+    "errors": {
+      "refused": "Reload this page, then send it again.",
+      "message": "Write your message first.",
+      "daily_limit": "Today's chat is used up. It is back tomorrow, and you can still edit everything yourself.",
+      "script": "Fill in at least one slide first.",
+      "missing": "This content wasn't found. Reload the page.",
+      "locked": "This content is published or being published, so it can't be changed.",
+      "busy": "Mimo is busy right now. Try again in a moment.",
+      "answer": "Mimo didn't find a good result. Try asking in other words."
+    }
+  },
+  "slideCards": {
+    "title": "Slide title",
+    "body": "Slide text (may stay empty)",
+    "titleLabel": "Title of slide {number}",
+    "bodyLabel": "Text of slide {number}",
+    "picture": "Picture instruction",
+    "pictureLabel": "Picture instruction of slide {number}",
+    "pictureEmpty": "Leave empty to let AI pick the picture",
+    "remove": "Delete slide {number}",
+    "add": "Add a slide",
+    "changed": "Changed by Mimo",
+    "blank": "An empty slide is left out."
+  },
+  "start": {
+    "title": "What do you want to post about?",
+    "hint": "Write the topic. Mimo prepares the text and picture of every slide, and you check them before anything is made.",
+    "placeholder": "For example: 5 mistakes when brewing coffee at home",
+    "write": "Write the slides · {cost}",
+    "writing": "Getting ready…",
+    "direct": "Straight to a carousel · {cost}",
+    "open": "Open as slides",
+    "writeFirst": "Write the slides first",
+    "format": "Picture size",
+    "logo": "Add the brand logo",
+    "create": "Create carousel"
   }
 }

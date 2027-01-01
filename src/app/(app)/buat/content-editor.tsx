@@ -4,7 +4,7 @@ import { intlLocale } from '@/i18n/locale-config'
 
 import { useLocale, useTranslations } from 'next-intl'
 
-import { ArrowLeft, LoaderCircle, RefreshCw, SlidersHorizontal } from 'lucide-react'
+import { ArrowLeft, RefreshCw } from 'lucide-react'
 import Link from 'next/link'
 import dynamic from 'next/dynamic'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -25,10 +25,9 @@ import {
   AUTO_PRODUCT,
   AUTO_REFERENCE,
   DEFAULT_SLIDES,
-  MAX_SLIDES,
   type ProductOption,
 } from '@/lib/content-options'
-import { DENSITY_ORDER, isTextDensity, type TextDensity } from '@/lib/density-options'
+import type { TextDensity } from '@/lib/density-options'
 import type { Slot } from '@/lib/format'
 import type { Idea } from '@/lib/ideas'
 import type { ContentJob } from '@/lib/content-jobs'
@@ -36,18 +35,23 @@ import { IMAGE_FORMATS, isImageFormat, type ImageFormat } from '@/lib/image-opti
 import { isEditable } from '@/lib/post-status'
 import type { PostTikTok } from '@/lib/post-tiktok'
 import type { Post, PostMedia } from '@/lib/posts'
-import { scriptHeadline, splitScriptText } from '@/lib/script-options'
+import { changedSlides, sameSlides, SLIDE_WISH_MAX } from '@/lib/buat-chat-options'
+import { scriptHeadline } from '@/lib/script-options'
 import type { SlideEdit, SlideVersions } from '@/lib/slide-edit-options'
 import { brandTint } from '@/lib/template-brand'
 import { AUTO_SLIDES, BOOST_TEMPLATE, type IdeaShape } from '@/lib/template-pick'
 import { BoostSourceLink, BoostStory } from './boost-story'
+import { MimoMascot } from '@/components/mimo-mascot'
 import { Composer } from './composer'
+import { CreateBar } from './create-bar'
+import { useImageAttachment } from './image-attachment'
+import { MimoPanel, MimoSheet, useMimoChat } from './mimo-panel'
+import { SlideCards } from './slide-cards'
 import { DeleteDraftButton } from './delete-draft-button'
 import { cancelGeneration, type CancelTarget } from './cancel-generation'
 import {
   createContentAction,
   deleteSlideAction,
-  editCaptionAction,
   dismissSlideEditAction,
   editSlideAction,
   restoreSlideVersionAction,
@@ -55,6 +59,7 @@ import {
   retrySlideEditAction,
   retryContentJobAction,
   saveContentAction,
+  startScriptAction,
 } from './content-actions'
 import { MoreMenu } from './more-menu'
 import { PhotoPicker } from './photo-picker'
@@ -86,9 +91,8 @@ const MAX_MEDIA = 10
 const AUTOSAVE_MS = 1000
 /** sessionStorage, by post id: how many photo slots of a carousel just made from a template are still empty. */
 const EMPTY_PHOTOS_KEY = 'carousely:foto-kosong:'
-
-
-
+/** An image attached to a topic, by the post or idea its slides open as: it waits there for Buat carousel. */
+const carriedImages = new Map<string, string>()
 
 const CHIP = 'inline-flex items-center gap-1.5 rounded-lg border border-hairline bg-zinc-50 px-2 py-1 text-xs text-ink-muted'
 const CHIP_SELECT = 'bg-transparent font-medium text-ink focus:outline-none'
@@ -209,16 +213,15 @@ export function ContentEditor({
   const t = useTranslations('editor.contentEditor')
   const designText = useTranslations('editor.design')
   const kindText = useTranslations('editor.templates.kinds')
-  const densityText = useTranslations('editor.density')
   const layerText = useTranslations('editor.layerEditor')
   const editText = useTranslations('editor.slideEdits')
+  const startText = useTranslations('editor.start')
+  const mimoText = useTranslations('editor.mimoChat')
   const locale = useLocale()
 
   const SHORT = t('message1')
 
   const WAIT = t('message2')
-
-  const LOCKED = t('message3')
 
   const FAILED = t('message4')
 
@@ -228,16 +231,16 @@ export function ContentEditor({
   const scope = useEditorScope()
   const [requestKey, setRequestKey] = useState('')
   const [threadsFooter, setThreadsFooter] = useState<HTMLElement | null>(null)
-  /** A post keeps the day, slot and tab it was opened with; `desain` names a slide to open in Edit desain. */
-  const openPost = (id: string, desain?: string) => {
-    const params = new URLSearchParams({ id })
-    if (desain) params.set('desain', desain)
+  /** A post keeps the day, slot and tab it was opened with. */
+  const open = (params: URLSearchParams) => {
     if (day) params.set('tanggal', day)
     if (slotParam) params.set('slot', slotParam)
     if (platform === 'threads') params.set('platform', 'threads')
     window.history.pushState(null, '', `/buat?${params}`)
     router.refresh()
   }
+  /** `desain` names a slide to open in Edit desain. */
+  const openPost = (id: string, desain?: string) => open(new URLSearchParams({ id, ...(desain && { desain }) }))
   async function showPlatform(next: Platform) {
     if (!(await saveBeforeNavigation())) return
     const params = new URLSearchParams(window.location.search)
@@ -246,6 +249,8 @@ export function ContentEditor({
     window.history.replaceState(null, '', `/buat?${params}`)
   }
   const platformRef = useRef<HTMLDialogElement>(null)
+  const mimoRef = useRef<HTMLDialogElement>(null)
+  const closeMimo = () => mimoRef.current?.close()
   const tiktokRef = useRef<HTMLDialogElement>(null)
   const [tiktokOpened, setTiktokOpened] = useState(0)
   const editable = post === null || isEditable(post)
@@ -259,7 +264,6 @@ export function ContentEditor({
   const libraryRequest = useRef<Promise<void> | null>(null)
   const libraryLoadedAt = useRef(0)
   const [active, setActive] = useState(0)
-  const [target, setTarget] = useState<'slide' | 'caption'>(reel ? 'caption' : 'slide')
   const [notice, setNotice] = useState<{ tone: NoticeTone; text: string } | null>(null)
   const postId = post?.id
   // A carousel just made from a template says once how many of its photo slots are still empty.
@@ -299,7 +303,6 @@ export function ContentEditor({
   const [saveError, setSaveError] = useState<string | null>(null)
   // Offered back while the caption is still exactly what the AI put there.
   const [undo, setUndo] = useState<{ before: string; after: string } | null>(null)
-  const [slideCount, setSlideCount] = useState(DEFAULT_SLIDES)
   const [format, setFormat] = useState<ImageFormat>('4:5')
   // A new Instagram post shows its Acuan: the panel beside the editor, or a chip on a narrow screen.
   const showAcuan = post === null && platform === 'instagram'
@@ -310,19 +313,18 @@ export function ContentEditor({
   // Boost FYP: an idea made from a trend opens as a news template (AI's pick) that the worker writes from the article.
   const boost = post === null && Boolean(idea?.trendId)
   const [design, setDesign] = useEditorDesign(boost ? idea?.id : undefined)
-  // Whether the composer holds an image: a template puts it on its cover.
-  const [hasAttachment, setHasAttachment] = useState(false)
+  // The image that goes along: a template puts it on its cover, Desain AI and a slide change follow it.
+  const picture = useImageAttachment(carriedImages.get(job?.post_id ?? '') ?? carriedImages.get(idea?.id ?? '') ?? null)
   const tint = useMemo(() => brandTint(brandColors), [brandColors])
   // A new Instagram post is drawn from a Carousely template unless the owner chose Desain AI.
   const templateMode = showAcuan && design.mode === 'template'
-  const [density, setDensity] = useState<TextDensity>(defaultDensity)
   // On when the brand has a logo: it is stamped at the place and size of Brand › Logo, the same on every slide.
   const [includeLogo, setIncludeLogo] = useState(hasLogo)
   const pickerRef = useRef<HTMLDialogElement>(null)
   const short = (cost: number) => credits !== null && cost > credits
   // The trial covers only a new carousel: scripts, edits and captions open the upgrade dialog from the server's answer.
   // A Boost idea's script is written by the worker from the whole article, not here from the summary.
-  const draft = useScriptText(post ? null : idea, trial === null && !short(TASK_CREDITS.content_script) && !boost, density, (text) => {
+  const draft = useScriptText(post ? null : idea, trial === null && !short(TASK_CREDITS.content_script) && !boost, defaultDensity, (text) => {
     if (!storageFull(text)) setNotice({ tone: 'error', text: t('message5', { v0: text }) })
   },
     job,
@@ -331,10 +333,10 @@ export function ContentEditor({
   const script = read && 'script' in read ? read : null
   const scriptError = read && 'error' in read ? read.error : null
   // In Template mode the AI picks the length of a script it still has to write: at most this many slides.
-  const newSlides = script?.script.length ?? (templateMode ? AUTO_SLIDES.max : slideCount)
+  const newSlides = script?.script.length ?? (templateMode ? AUTO_SLIDES.max : DEFAULT_SLIDES)
   const pickTemplate = (choice: typeof design) => boost && choice.slug === AUTO_TEMPLATE && !choice.kind
     ? templateSet(BOOST_TEMPLATE)!
-    : chosenTemplate(choice, shape, idea?.title ?? draft.text, lastTemplate, hasAttachment)
+    : chosenTemplate(choice, shape, idea?.title ?? draft.topic, lastTemplate, picture.image !== null)
   const template = pickTemplate(design)
   const templateTint = designTint(design, tint)
   const owner = useMemo(() => ({ handle: account.username ?? '', brand: brandName, website: brandWebsite }), [account.username, brandName, brandWebsite])
@@ -560,11 +562,6 @@ export function ContentEditor({
     if (post) setVersion((value) => value + 1)
   }
 
-  function selectSlide(index: number) {
-    setActive(index)
-    if (!reel) setTarget('slide')
-  }
-
   function movePhoto(index: number, offset: -1 | 1) {
     if (index < 0 || index >= media.length || index + offset < 0 || index + offset >= media.length) return
     const next = [...media]
@@ -693,7 +690,7 @@ export function ContentEditor({
       slug: set.slug,
       original: design.original,
       palette: design.palette,
-      density,
+      density: defaultDensity,
       script: script?.script ?? null,
       pickedBy: design.slug === AUTO_TEMPLATE ? 'ai' : 'user',
       creditsShown: templateCost,
@@ -721,143 +718,182 @@ export function ContentEditor({
     return true
   }
 
-  let composer: {
-    placeholder: string
-    cost: number
-    blocked: string | null
-    send: (text: string, attachment: string | null) => Promise<boolean>
+  /** The same in Desain AI, which draws every slide whole. */
+  async function sendDesign(text: string, attachment: string | null): Promise<boolean> {
+    if (jobPending) return false
+    const submissionKey = requestKey || crypto.randomUUID()
+    setRequestKey(submissionKey)
+    setNotice(null)
+    cancelSubmission.current = false
+    setSubmitting(true)
+    setBusy(script ? t('message12') : t('message13'))
+    // The slides follow the account's references, or the design style's examples when it has none; a specific
+    // design or footage comes as an attached image. A script keeps each slide's text as written.
+    const topic = script
+      ? [idea?.title, script.intro].filter(Boolean).join('\n\n') || scriptHeadline(script.script[0])
+      : text
+    const result = await createContentAction({
+      requestKey: submissionKey,
+      topic,
+      slides: newSlides,
+      format,
+      // One entry of the pool; before the panel loaded, the server picks the starting Acuan.
+      referenceId: (acuanPool.next() ?? AUTO_REFERENCE) || null,
+      // The planner picks the owner's photo for each slide whenever one fits.
+      productGroupId: products.length > 0 ? AUTO_PRODUCT : null,
+      // The planner picks the pillar itself; a post from an idea keeps the idea's.
+      pillarId: idea?.pillarId ?? null,
+      includeLogo,
+      density: defaultDensity,
+      ideaId: idea?.id ?? null,
+      palette: design.palette,
+      script: script?.script ?? null,
+      attachment,
+    }).catch(() => ({ error: FAILED }))
+    setSubmitting(false)
+    if ('error' in result) {
+      setCancelling(false)
+      setBusy(null)
+      if (!storageFull(result.error)) setNotice({ tone: 'error', text: result.error })
+      return false
+    }
+    if (cancelSubmission.current) {
+      const cancelled = await cancelGeneration(result.postId, 'content', undefined, locale)
+      setCancelling(false)
+      setBusy(null)
+      if (cancelled.error) {
+        setNotice({ tone: 'error', text: cancelled.error })
+        openPost(result.postId)
+        return false
+      }
+    }
+    openPost(result.postId)
+    return true
   }
 
+  const create = (text: string, attachment: string | null) => (templateMode ? sendTemplate(text, template, attachment) : sendDesign(text, attachment))
+
+  /** The slides are written, or read from a pasted script, for the owner to check before anything is drawn. */
+  async function startScript(text: string, image: string | null): Promise<boolean> {
+    if (jobPending || busy !== null || draft.writing) return false
+    setNotice(null)
+    const carry = (id: string) => {
+      carriedImages.clear()
+      if (image) carriedImages.set(id, image)
+    }
+    if (idea && script) {
+      draft.setSlides(script.script)
+      return false
+    }
+    if (idea && text === idea.title) {
+      carry(idea.id)
+      await draft.write()
+      return false
+    }
+    setBusy(startText('writing'))
+    const result = await startScriptAction({ topic: text, script: script?.script ?? null }).catch(() => ({ error: FAILED }))
+    setBusy(null)
+    if ('error' in result) {
+      if (!storageFull(result.error)) setNotice({ tone: 'error', text: result.error })
+      return false
+    }
+    if ('postId' in result) {
+      carry(result.postId)
+      openPost(result.postId)
+    } else {
+      carry(result.ideaId)
+      open(new URLSearchParams({ ide: result.ideaId }))
+    }
+    return false
+  }
+
+  const share = (cost: number) => formatCreditShare(cost, planCredits, locale)
+  const quota = (cost: string) => t('message62', { v0: '≈ ', v1: cost })
   // Photo slots no Aset photo fits are drawn by AI: a template post costs half a Desain AI post of its length.
   const templateCost = aiTemplateCost(newSlides, TASK_CREDITS)
-  if (!post && templateMode) {
-    const cost = templateCost
-    composer = {
-      placeholder: designText('placeholder'),
-      cost,
-      blocked: job?.status === 'failed' || job?.status === 'cancelled' ? t('message11') : scriptError ?? (short(cost) ? SHORT : null),
-      send: (text, attachment) => sendTemplate(text, template, attachment),
-    }
-  } else if (!post) {
-    const cost = contentCost(newSlides)
-    composer = {
-      placeholder: t('message10'),
-      cost,
-      blocked: job?.status === 'failed' || job?.status === 'cancelled' ? t('message11') : scriptError ?? (short(cost) ? SHORT : null),
-      send: async (text, attachment) => {
-        if (jobPending) return false
-        const submissionKey = requestKey || crypto.randomUUID()
-        setRequestKey(submissionKey)
-        setNotice(null)
-        cancelSubmission.current = false
-        setSubmitting(true)
-        setBusy(script ? t('message12') : t('message13'))
-        // The slides follow the account's references, or the design style's examples when it has none; a specific
-        // design or footage comes as an attached image. A script keeps each slide's text as written.
-        const topic = script
-          ? [idea?.title, script.intro].filter(Boolean).join('\n\n') || scriptHeadline(script.script[0])
-          : text
-        const result = await createContentAction({
-          requestKey: submissionKey,
-          topic,
-          slides: newSlides,
-          format,
-          // One entry of the pool; before the panel loaded, the server picks the starting Acuan.
-          referenceId: (acuanPool.next() ?? AUTO_REFERENCE) || null,
-          // The planner picks the owner's photo for each slide whenever one fits.
-          productGroupId: products.length > 0 ? AUTO_PRODUCT : null,
-          // The planner picks the pillar itself; a post from an idea keeps the idea's.
-          pillarId: idea?.pillarId ?? null,
-          includeLogo,
-          density,
-          ideaId: idea?.id ?? null,
-          palette: design.palette,
-          script: script?.script ?? null,
-          attachment,
-        }).catch(() => ({ error: FAILED }))
-        setSubmitting(false)
-        if ('error' in result) {
-          setCancelling(false)
-          setBusy(null)
-          if (!storageFull(result.error)) setNotice({ tone: 'error', text: result.error })
-          return false
-        }
-        if (cancelSubmission.current) {
-          const cancelled = await cancelGeneration(result.postId, 'content', undefined, locale)
-          setCancelling(false)
-          setBusy(null)
-          if (cancelled.error) {
-            setNotice({ tone: 'error', text: cancelled.error })
-            openPost(result.postId)
-            return false
-          }
-        }
-        openPost(result.postId)
-        return true
-      },
-    }
-  } else if (target === 'caption') {
-    const cost = TASK_CREDITS.caption_edit
-    composer = {
-      placeholder: t('message14'),
-      cost,
-      blocked: !editable ? LOCKED : inProgress ? WAIT : short(cost) ? SHORT : null,
-      send: async (instruction) => {
-        setNotice(null)
-        setBusy(t('message15'))
-        const result = await editCaptionAction({ caption, instruction }).catch(() => ({ error: FAILED }))
-        setBusy(null)
-        if ('error' in result) {
-          if (!storageFull(result.error)) setNotice({ tone: 'error', text: result.error })
-          return false
-        }
-        setUndo({ before: caption, after: result.caption })
-        change({ caption: result.caption })
-        return true
-      },
-    }
-  } else {
-    const cost = TASK_CREDITS.slide_edit
-    const image = current?.kind === 'image' ? current.media : null
-    const revising = image !== null && slideEdits.get(image.assetId)?.status === 'active'
-    const number = activeIndex + 1
-    composer = {
-      placeholder: image ? t('message16', { v0: number }) : t('message17'),
-      cost,
-      blocked: !editable
-        ? LOCKED
-        : inProgress
-          ? WAIT
-          : !image
-            ? items.length === 0
-              ? t('message18')
-              : current
-                ? t('message19')
-                : t('message20')
-            : revising
-              ? editText('wait')
-              : short(cost)
-                ? SHORT
-                : null,
-      send: async (instruction, attachment) => {
-        return image ? reviseSlide(post.id, image.assetId, instruction, attachment) : false
-      },
-    }
-  }
+  const createCost = templateMode ? templateCost : contentCost(newSlides)
+  // A range while the AI still has to pick how many slides the content needs.
+  const createShare = templateMode && !script
+    ? t('priceRange', { min: share(aiTemplateCost(AUTO_SLIDES.min, TASK_CREDITS)).replace('%', ''), max: share(createCost) })
+    : share(createCost)
+  const createLabel = trial !== null ? designText('createTrial', { left: trial }) : designText('create', { cost: quota(createShare) })
 
-  // A script's slides are counted from its lines, also while one of them is too long to be made.
-  const scriptSlides = read ? (splitScriptText(draft.text)?.slides.length ?? null) : null
+  // The steps of a new Instagram post: the topic, its slides to check, and the carousel being made.
+  const composing = showAcuan && media.length === 0 && !draft.writing && job?.kind !== 'content'
+  const cards = composing ? draft.slides : null
+  // The slides couldn't be written: asked again from where the preview says why.
+  const unwritten = composing && !cards && job?.kind === 'script'
+  const starting = composing && !cards && !unwritten && !boost
 
-  /** Another slide count for a script: the AI fits the text into it, since cutting slides off would lose the points. */
-  async function resizeScript(count: number) {
-    if (count === scriptSlides) return
-    if (short(TASK_CREDITS.content_script)) return setNotice({ tone: 'error', text: SHORT })
-    if (await confirmDialog({
-      title: t('resizeTitle', { count }),
-      description: t('resizeText', { count, share: formatCreditShare(TASK_CREDITS.content_script, planCredits, locale) }),
-      confirmLabel: t('resizeConfirm'),
-    })) await draft.write(count)
-  }
+  const openImage = current?.kind === 'image' ? current.media : null
+  const chat = useMimoChat({
+    about: post?.id ?? idea?.id ?? 'baru',
+    context: () => post
+      ? { postId: post.id, caption, assetId: openImage?.assetId ?? null, hasImage: picture.image !== null, reel: reel !== null }
+      : { ideaId: idea?.id ?? null, slides: draft.slides ?? [] },
+    apply: (answer) => {
+      if (!post) {
+        if (!answer.slides || !draft.slides) return {}
+        draft.setSlides(answer.slides)
+        return { slides: { before: draft.slides, after: answer.slides } }
+      }
+      if (answer.caption !== null) {
+        setUndo({ before: caption, after: answer.caption })
+        change({ caption: answer.caption })
+      }
+      return {
+        ...(answer.caption !== null && { caption: { before: caption, after: answer.caption } }),
+        ...(answer.wishes.length > 0 && { wishes: answer.wishes.map((wish) => ({ ...wish, ...(picture.image && { image: true }) })) }),
+      }
+    },
+    handled: storageFull,
+  })
+  const mimoWorking = chat.asked !== null
+
+  /** What Mimo changed last, marked on the slides while they still read that way. */
+  const lastTurn = chat.turns.findLast((turn) => turn.slides)
+  const mimoChanged = cards && lastTurn?.slides && sameSlides(cards, lastTurn.slides.after)
+    ? changedSlides(lastTurn.slides.before, lastTurn.slides.after) : new Set<number>()
+
+  /** The chat as the panel beside the editor and the phone's sheet show it. */
+  const mimoPanel = (sheet: boolean) => post ? (
+    <MimoPanel
+      chat={chat}
+      mode={reel ? 'reel' : 'post'}
+      blocked={inProgress ? WAIT : busy}
+      caption={caption}
+      onCaption={(next) => change({ caption: next })}
+      attachment={reel ? undefined : picture}
+      wish={(wish) => {
+        const number = media.findIndex((item) => item.assetId === wish.assetId) + 1
+        if (number === 0) return { label: mimoText('wishGone'), disabled: true }
+        if (slideEdits.get(wish.assetId)?.status === 'active') return { label: editText('wait'), disabled: true }
+        if (short(TASK_CREDITS.slide_edit)) return { label: SHORT, disabled: true }
+        if (wish.image && !picture.image) return { label: mimoText('wishImage'), disabled: true }
+        return { label: mimoText('wishCost', { number, share: share(TASK_CREDITS.slide_edit) }), disabled: false }
+      }}
+      onWish={async (turn, index, wish) => {
+        setActive(media.findIndex((item) => item.assetId === wish.assetId))
+        closeMimo()
+        if (!(await reviseSlide(post.id, wish.assetId, wish.instruction, wish.image ? picture.image : null))) return
+        chat.wishSent(turn, index)
+        if (wish.image && chat.turns[turn].wishes?.every((one, at) => at === index || one.sent)) picture.clear()
+      }}
+      direct={openImage && !reel && slideEdits.get(openImage.assetId)?.status !== 'active' && !short(TASK_CREDITS.slide_edit) ? {
+        label: mimoText('direct', { number: activeIndex + 1, share: share(TASK_CREDITS.slide_edit) }),
+        onSend: async (words) => {
+          closeMimo()
+          chat.clearError()
+          if (!(await reviseSlide(post.id, openImage.assetId, words.slice(0, SLIDE_WISH_MAX), picture.image))) return
+          chat.setMessage('')
+          picture.clear()
+        },
+      } : null}
+      onClose={sheet ? closeMimo : undefined}
+    />
+  ) : (
+    <MimoPanel chat={chat} mode="script" blocked={busy} slides={cards ?? []} onSlides={draft.setSlides} onClose={sheet ? closeMimo : undefined} />
+  )
 
   const designPanel = (
     <DesignPanel
@@ -871,139 +907,71 @@ export function ContentEditor({
     />
   )
 
-  const options = !post ? (
-    <>
-      {read && !idea ? (
-        <span className={CHIP} title={t('message22')}>
-           {t('message23')} <span className="font-medium text-ink">{script ? (script.script.length === 1 ? 'Single post' : t('message24', { v0: script.script.length })) : t('message25')}</span>
-        </span>
-      ) : !read && templateMode ? null : (
-        <label className={CHIP} title={read ? t('resizeHint') : undefined}>
-          Slide
-          <select
-            value={scriptSlides ?? slideCount}
-            onChange={(event) => {
-              const count = Number(event.target.value)
-              if (scriptSlides === null) setSlideCount(count)
-              else void resizeScript(count)
-            }}
-            disabled={read !== null && (draft.writing || busy !== null)}
-            className={CHIP_SELECT}
-          >
-            {Array.from({ length: Math.max(MAX_SLIDES, scriptSlides ?? 0) }, (_, index) => index + 1).map((count) => (
-              <option key={count} value={count} disabled={count > MAX_SLIDES}>
-                {count === 1 ? '1 · Single post' : `${count} · Carousel`}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
-      <label className={CHIP}>
-        Format
-        <select
-          value={format}
-          onChange={(event) => isImageFormat(event.target.value) && setFormat(event.target.value)}
-          className={CHIP_SELECT}
-        >
-          {Object.keys(IMAGE_FORMATS).map((key) => (
-            <option key={key} value={key}>
-              {key === '1:1' ? t('square') : t('portrait')}
-            </option>
-          ))}
-        </select>
-      </label>
-      <AcuanChip label={designText('chip')} summary={design.mode === 'ai' ? `${designText('ai.label')} · ${acuanSummary}` : designText('chipTemplate', { name: design.slug === AUTO_TEMPLATE ? (design.kind ? `${designText('auto')} · ${kindText(design.kind)}` : designText('auto')) : template.name[locale === 'en' ? 'en' : 'id'] })} className="lg:hidden" tour="desain" summaryTour={design.mode === 'template' ? 'desain-template' : undefined}>{designPanel}</AcuanChip>
-      <label
-        data-tour="kepadatan"
-        className={CHIP}
-        title={
-          script
-            ? t('message29')
-            : t('message30')
-        }
-      >
-         {t('message31')} <select
-          value={density}
-          onChange={(event) => isTextDensity(event.target.value) && setDensity(event.target.value)}
-          className={CHIP_SELECT}
-        >
-          {DENSITY_ORDER.map((key) => (
-            <option key={key} value={key}>
-              {densityText(`${key}.label`)}
-            </option>
-          ))}
-        </select>
-      </label>
-      {hasLogo && !templateMode && (
-        <label data-tour="logo" className={CHIP}>
-          <input type="checkbox" checked={includeLogo} onChange={(event) => setIncludeLogo(event.target.checked)} className="accent-accent" />
-          Logo
-        </label>
-      )}
-      {idea && (
-        <span className="ml-auto flex items-center gap-2">
-          {(draft.saveError ?? draft.saveState) && (
-            <span role={draft.saveError ? 'alert' : 'status'} className={`text-xs ${draft.saveError ? 'text-red-700' : 'text-ink-soft'}`}>
-              {draft.saveError ?? draft.saveState}
-            </span>
+  const designChip = (
+    <AcuanChip
+      label={designText('chip')}
+      summary={design.mode === 'ai' ? `${designText('ai.label')} · ${acuanSummary}` : designText('chipTemplate', { name: design.slug === AUTO_TEMPLATE ? (design.kind ? `${designText('auto')} · ${kindText(design.kind)}` : designText('auto')) : template.name[locale === 'en' ? 'en' : 'id'] })}
+      tour="desain"
+      summaryTour={design.mode === 'template' ? 'desain-template' : undefined}
+    >
+      {designPanel}
+      {!templateMode && (
+        <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-hairline pt-4">
+          <label className={CHIP}>
+            {startText('format')}
+            <select value={format} onChange={(event) => isImageFormat(event.target.value) && setFormat(event.target.value)} className={CHIP_SELECT}>
+              {Object.keys(IMAGE_FORMATS).map((key) => <option key={key} value={key}>{key === '1:1' ? t('square') : t('portrait')}</option>)}
+            </select>
+          </label>
+          {hasLogo && (
+            <label className={CHIP}>
+              <input type="checkbox" checked={includeLogo} onChange={(event) => setIncludeLogo(event.target.checked)} className="accent-accent" />
+              {startText('logo')}
+            </label>
           )}
-          <button
-            type="button"
-            onClick={async () => {
-              if (!read || await confirmDialog({
-                title: t('message32'),
-                description: t('message33'),
-                confirmLabel: t('message34'),
-                tone: 'danger',
-              })) void draft.write()
-            }}
-            disabled={draft.writing || busy !== null || short(TASK_CREDITS.content_script)}
-            title={
-              short(TASK_CREDITS.content_script)
-                ? SHORT
-                : t('message35', { v0: formatCreditShare(TASK_CREDITS.content_script, planCredits, locale) })
-            }
-            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-accent transition-colors hover:bg-accent-soft disabled:text-ink-soft disabled:hover:bg-transparent"
-          >
-            {draft.writing ? <LoaderCircle size={14} className="animate-spin" aria-hidden="true" /> : <RefreshCw size={14} aria-hidden="true" />}
-              {job?.status === 'failed' || job?.status === 'cancelled' ? t('message36') : read ? t('message34') : t('message36')}
-          </button>
-        </span>
+        </div>
       )}
-    </>
-  ) : editable ? (
-    <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
-      <span className="flex items-center gap-1">
-         {t('message37')} {!reel && <TargetButton active={target === 'slide'} onClick={() => setTarget('slide')}>
-          {current ? `Slide ${activeIndex + 1}` : 'Slide'}
-        </TargetButton>}
-        <TargetButton active={target === 'caption'} onClick={() => setTarget('caption')}>
-          Caption
-        </TargetButton>
-      </span>
-    </div>
-  ) : null
+    </AcuanChip>
+  )
+  const photoNote = templateMode ? designText(photoSlotIds(template.doc).length ? 'photoCover' : 'photoNoSlot') : undefined
+  const writeCost = TASK_CREDITS.content_script
+  const topicBox = (
+    <Composer
+      placeholder={boost ? designText('placeholder') : startText('placeholder')}
+      cost={null}
+      blocked={scriptError ?? (script ? null : short(starting && trial === null ? writeCost : createCost) ? SHORT : null)}
+      busyLabel={busy}
+      onCancel={submitting ? cancelCurrent : undefined}
+      cancelling={cancelling}
+      text={draft.topic}
+      onTextChange={draft.setTopic}
+      format={formatScript}
+      canAttach
+      picture={picture}
+      photoNote={photoNote}
+      {...(script && !boost
+        ? { sendLabel: startText('open'), onSend: startScript }
+        : boost || trial !== null
+          ? { sendLabel: createLabel, onSend: create,
+              ...(boost && trial === null && !short(writeCost) && { secondary: { label: startText('writeFirst'), onSend: async () => { await draft.write(); return false } } }) }
+          : { sendLabel: startText('write', { cost: quota(share(writeCost)) }), onSend: startScript,
+              ...(!short(createCost) && { secondary: { label: startText('direct', { cost: quota(createShare) }), onSend: create } }) })}
+    >
+      {designChip}
+    </Composer>
+  )
 
   const counts = inspectCaption(caption, locale)
-  const composerCost = post
-    ? (target === 'caption' ? TASK_CREDITS.caption_edit : TASK_CREDITS.slide_edit)
-    : templateMode ? templateCost : contentCost(newSlides)
-  // What sending costs: a range while the AI still has to pick how many slides the content needs.
-  const share = (cost: number) => formatCreditShare(cost, planCredits, locale)
-  const composerShare = !post && templateMode && !script
-    ? t('priceRange', { min: share(aiTemplateCost(AUTO_SLIDES.min, TASK_CREDITS)).replace('%', ''), max: share(composerCost) })
-    : share(composerCost)
   const username = account.username ?? t('message38')
   // Not while an AI request of this tab runs, since actions run one at a time. A slide being revised is no reason: the
   // worker makes it, and a caption saves without the photo list.
-  const captionLocked = locked || busy !== null
+  const captionLocked = locked || busy !== null || mimoWorking
   const captionArea = post ? (
     <div data-tour="caption" className="space-y-1">
       <p className="text-[13px] font-semibold text-ink">{username}</p>
       <textarea
         value={caption}
         onChange={(event) => change({ caption: event.target.value })}
-        onFocus={() => setTarget('caption')}
         readOnly={captionLocked}
         aria-label="Caption"
         placeholder={captionLocked ? '' : t('message39')}
@@ -1039,6 +1007,9 @@ export function ContentEditor({
     <p className="text-[13px] text-ink-muted">{t('message43')}</p>
   )
 
+  // Mimo helps with the slides before they are drawn, and with a finished draft.
+  const chatting = platform === 'instagram' && (cards !== null || (post !== null && editable && !(job?.kind === 'content' && job.status !== 'ready')))
+
   const main = (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-3 md:px-8">
@@ -1057,18 +1028,6 @@ export function ContentEditor({
               instagramOn={post ? post.instagramEnabled : null}
               threadsOn={post ? Boolean(post.threads?.enabled) : null}
             />
-            {post && (
-              <button
-                data-tour="pilih-platform"
-                type="button"
-                onClick={() => platformRef.current?.showModal()}
-                aria-label={t('message45')}
-                title={t('message45')}
-                className={`flex size-10 items-center justify-center rounded-xl border border-hairline bg-white text-ink transition-transform hover:scale-105 ${TOOL_SHADOW}`}
-              >
-                <SlidersHorizontal size={17} aria-hidden="true" />
-              </button>
-            )}
             {post && <PostStatusBadge status={post.status} />}
             {(inProgress || remaking) && (
               <CancelGenerationButton pending={cancelling} label={remaking ? t('message46') : jobPending ? t('message47') : t('message48')}
@@ -1118,13 +1077,58 @@ export function ContentEditor({
                 editCost={TASK_CREDITS.threads_edit}
               />
             </>
+          ) : starting ? (
+            <div className="flex flex-col gap-4 pt-4 md:pt-12">
+              <div className="flex items-center gap-3">
+                <MimoMascot size={56} mood={busy ? 'thinking' : 'smile'} className="shrink-0" />
+                <div>
+                  <h2 className="text-xl font-semibold text-balance text-ink">{startText('title')}</h2>
+                  <p className="mt-1 text-sm text-pretty text-ink-muted">{startText('hint')}</p>
+                </div>
+              </div>
+              {topicBox}
+              {busy === null && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <button type="button" onClick={openPicker} className="min-h-10 rounded-full px-3 text-sm font-medium text-ink-muted transition-colors hover:bg-zinc-100 hover:text-ink">
+                    {t('message52')}
+                  </button>
+                  {!templateMode && <TemplateStart brand={templateBrand} onError={storageFull} onCreated={(id, assetIds) => openPost(id, assetIds[0])} />}
+                </div>
+              )}
+            </div>
+          ) : cards ? (
+            <>
+              <div className="flex flex-wrap items-start gap-x-3 gap-y-1">
+                <h2 className="min-w-0 flex-1 basis-60 text-base font-semibold text-pretty text-ink">{idea?.title}</h2>
+                <div className="flex flex-wrap items-center gap-1">
+                  {(draft.saveError ?? draft.saveState) && (
+                    <span role={draft.saveError ? 'alert' : 'status'} className={`text-xs ${draft.saveError ? 'text-red-700' : 'text-ink-muted'}`}>{draft.saveError ?? draft.saveState}</span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (await confirmDialog({ title: t('message32'), description: t('message33'), confirmLabel: t('message34'), tone: 'danger' })) void draft.write()
+                    }}
+                    disabled={busy !== null || mimoWorking || short(writeCost)}
+                    title={short(writeCost) ? SHORT : t('message35', { v0: share(writeCost) })}
+                    className="inline-flex min-h-10 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-ink-muted transition-colors hover:bg-zinc-100 hover:text-ink disabled:opacity-60"
+                  >
+                    <RefreshCw size={14} aria-hidden="true" />
+                    {t('message34')}
+                  </button>
+                  {job?.kind === 'script' && busy === null && !mimoWorking && <DeleteDraftButton id={job.post_id} onError={(text) => setNotice({ tone: 'error', text })} />}
+                </div>
+              </div>
+              {job?.status === 'failed' && job.error && <Notice tone="warning">{job.error}</Notice>}
+              <SlideCards slides={cards} onChange={draft.setSlides} readOnly={busy !== null || mimoWorking} changed={mimoChanged} />
+            </>
           ) : (
           <PostMockup
             username={username}
             avatarUrl={account.avatarUrl}
             items={items}
             active={activeIndex}
-            onSelect={selectSlide}
+            onSelect={setActive}
             ratio={ratio}
             remaking={remaking}
             running={retrying}
@@ -1153,7 +1157,7 @@ export function ContentEditor({
             onRestore={post && !reel && !locked && !editing && busy === null && !mediaUnsaved
               ? (assetId, targetAssetId) => void restoreVersion(post.id, assetId, targetAssetId) : undefined}
             restoring={restoring}
-            cover={!post && templateMode && design.slug !== AUTO_TEMPLATE && !draft.writing && job?.kind !== 'content' ? (
+            cover={boost && templateMode && design.slug !== AUTO_TEMPLATE && !draft.writing && job?.kind !== 'content' ? (
               <TemplateCover key={template.slug} doc={brandedPreview(template, templateBrand)} name={template.name[locale === 'en' ? 'en' : 'id']}
                 onRemove={() => setDesign({ slug: AUTO_TEMPLATE })} />
             ) : boost && story && templateMode && !script && !job && !draft.writing ? (
@@ -1195,30 +1199,21 @@ export function ContentEditor({
                 t('message57')
               ) : (
                 <span className="flex flex-col items-center gap-3">
-                  {draft.writing
-                    ? t('message58')
-                    : job?.status === 'cancelled'
-                      ? t('message59')
-                    : job?.status === 'failed'
-                      ? job.error
-                    : script
-                      ? t('message60', { v0: script.script.length })
-                      : templateMode ? (boost ? designText('boostNote') : null) : t('message61', { v0: slideCount })}
-                  {(job?.status === 'cancelled' || (job?.kind === 'script' && job.status === 'ready' && busy === null)) && (
-                    <DeleteDraftButton id={job.post_id} onError={(text) => setNotice({ tone: 'error', text })} />
+                  {job?.status === 'cancelled' ? t('message59') : job?.status === 'failed' ? job.error : boost && templateMode ? designText('boostNote') : null}
+                  {unwritten && busy === null && (
+                    <span className="flex flex-wrap items-center justify-center gap-3">
+                      <button type="button" className="underline" onClick={() => void draft.write()}>{t('message36')}</button>
+                      {job && <DeleteDraftButton id={job.post_id} onError={(text) => setNotice({ tone: 'error', text })} />}
+                    </span>
                   )}
                   {busy === null && (
-                    <span className="flex flex-wrap items-center justify-center gap-2">
-                      <button
-                        type="button"
-                        onClick={openPicker}
-                        className="rounded-lg border border-hairline bg-white px-3 py-1.5 text-sm font-medium text-ink transition-colors hover:bg-zinc-50"
-                      >
-                         {t('message52')} </button>
-                      {platform === 'instagram' && !templateMode && <TemplateStart brand={templateBrand} onError={storageFull} onCreated={(postId, assetIds) => {
-                        openPost(postId, assetIds[0])
-                      }} />}
-                    </span>
+                    <button
+                      type="button"
+                      onClick={openPicker}
+                      className="rounded-lg border border-hairline bg-white px-3 py-1.5 text-sm font-medium text-ink transition-colors hover:bg-zinc-50"
+                    >
+                      {t('message52')}
+                    </button>
                   )}
                 </span>
               )
@@ -1228,34 +1223,31 @@ export function ContentEditor({
         </div>
       </div>
 
-      {/* Each platform keeps its AI box at the same fixed editor footer. */}
       {platform === 'threads' ? (
         <div className="shrink-0 px-4 pt-2 pb-3 md:px-8 md:pb-4">
           <div ref={setThreadsFooter} className="mx-auto max-w-[680px]" />
         </div>
-      ) : !(job?.kind === 'content' && job.status !== 'ready') && (
+      ) : cards ? (
+        <CreateBar
+          design={designChip}
+          mimo={<MimoSheet dialog={mimoRef} className="grow sm:grow-0 lg:hidden">{mimoPanel(true)}</MimoSheet>}
+          picture={picture}
+          photoNote={photoNote}
+          label={createLabel}
+          blocked={scriptError ?? (short(createCost) ? SHORT : null)}
+          busyLabel={busy}
+          waiting={mimoWorking}
+          onCancel={submitting ? cancelCurrent : undefined}
+          cancelling={cancelling}
+          onCreate={() => void create(idea?.title ?? '', picture.image)}
+        />
+      ) : composing && boost && !unwritten ? (
         <div className="shrink-0 px-4 pt-2 pb-3 md:px-8 md:pb-4">
-          <div className="mx-auto max-w-[680px]">
-            <Composer
-              placeholder={composer.placeholder}
-              cost={trial !== null ? t('trialCost', { left: trial }) : t('message62', { v0: post ? '' : '≈ ', v1: composerShare })}
-              sendLabel={post ? undefined : trial !== null ? designText('createTrial', { left: trial }) : designText('create', { cost: t('message62', { v0: '≈ ', v1: composerShare }) })}
-              blocked={composer.blocked}
-              busyLabel={busy ?? (draft.writing ? t('message63') : null)}
-              onCancel={submitting || editOperation || jobPending ? cancelCurrent : undefined}
-              cancelling={cancelling}
-              text={post ? undefined : draft.text}
-              onTextChange={post ? undefined : draft.setText}
-              readOnly={draft.writing}
-              format={post ? undefined : formatScript}
-              canAttach={!post || target === 'slide'}
-              onAttachChange={setHasAttachment}
-              photoNote={!templateMode ? undefined : designText(photoSlotIds(template.doc).length ? 'photoCover' : 'photoNoSlot')}
-              onSend={composer.send}
-            >
-              {options}
-            </Composer>
-          </div>
+          <div className="mx-auto max-w-[680px]">{topicBox}</div>
+        </div>
+      ) : chatting && (
+        <div className="shrink-0 border-t border-hairline bg-white px-4 py-3 lg:hidden">
+          <div className="mx-auto max-w-[680px]"><MimoSheet dialog={mimoRef} className="w-full">{mimoPanel(true)}</MimoSheet></div>
         </div>
       )}
 
@@ -1369,13 +1361,11 @@ export function ContentEditor({
       )}
     </div>
   )
-  if (!showAcuan) return main
+  if (!chatting) return main
   return (
     <div className="flex min-h-0 flex-1">
       {main}
-      <aside aria-label={designText('title')} className="hidden w-80 shrink-0 overflow-y-auto border-l border-hairline bg-zinc-50/60 p-4 [scrollbar-width:thin] lg:block">
-        {designPanel}
-      </aside>
+      <aside className="hidden w-80 shrink-0 border-l border-hairline lg:block 2xl:w-96">{mimoPanel(false)}</aside>
     </div>
   )
 }
@@ -1414,19 +1404,6 @@ function PlatformTabs({ platform, onSelect, instagramOn, threadsOn }: PlatformTa
         </button>
       ))}
     </div>
-  )
-}
-
-function TargetButton({ active, onClick, children }: { active: boolean; onClick: () => void; children: ReactNode }) {
-  return (
-    <button
-      type="button"
-      aria-pressed={active}
-      onClick={onClick}
-      className={`min-h-10 rounded-md px-2 py-0.5 font-medium transition-colors md:min-h-0 ${active ? 'bg-accent-soft text-accent' : 'text-ink-muted hover:bg-zinc-100'}`}
-    >
-      {children}
-    </button>
   )
 }
 

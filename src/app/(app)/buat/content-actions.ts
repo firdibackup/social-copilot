@@ -14,18 +14,19 @@ import { lengthOf } from '@/lib/brand-options'
 import { trialLimitMessage } from '@/lib/billing-options'
 import { CAPTION_MAX_LENGTH } from '@/lib/caption'
 import { isProvisionalAccount } from '@/lib/connection'
-import { editCaption } from '@/lib/content-ai'
+import { truncate } from '@/lib/content-basics'
+import { editCaption, IDEA_MAX_LENGTH } from '@/lib/content-ai'
 import { enqueueContentJob, getContentJob } from '@/lib/content-jobs'
 import { MAX_SLIDES, parseContentRequest, parseInstruction } from '@/lib/content-options'
 import { isTextDensity } from '@/lib/density-options'
 import { getDensityDefault } from '@/lib/density'
 import { describeError } from '@/lib/errors'
 import { GenerationCancelled } from '@/lib/generation-cancellation'
-import { deleteIdea, saveIdeaScript } from '@/lib/ideas'
+import { addBriefedIdea, deleteIdea, saveIdeaScript } from '@/lib/ideas'
 import { enqueueIdeaJob, getActiveIdeaJob, getIdeaJob, type IdeaJobState } from '@/lib/idea-jobs'
 import { instagramLoginMessage } from '@/lib/instagram-login'
 import { isUuid } from '@/lib/params'
-import { parseScript } from '@/lib/script-options'
+import { parseScript, scriptHeadline } from '@/lib/script-options'
 import {
   ContentError,
   deletePost,
@@ -69,6 +70,8 @@ const SCRIPT_TEXT_MAX_LENGTH = 10_000
 
 const isObject = (value: unknown): value is Json => typeof value === 'object' && value !== null
 const MAX_MEDIA = 10
+/** What of a long topic stays with the idea as its facts. */
+const IDEA_BRIEF_MAX = 2000
 
 /** Textareas submit CRLF; count newlines once, as the editor and Instagram do. */
 const captionOf = (value: unknown) => (typeof value === 'string' ? value.replace(/\r\n/g, '\n') : '')
@@ -332,6 +335,34 @@ export async function generateScriptAction(ideaId: unknown, density: unknown = n
   } catch (error) {
     if (error instanceof ContentError) return { error: error.message }
     console.error('[buat] skrip gagal dibuat:', describeError(error))
+    return { error: aiErrorMessage(error) }
+  }
+}
+
+/**
+ * "Tulis isi slide": a typed topic becomes an idea whose slides the worker writes, for the owner to check before anything
+ * is drawn. A script pasted whole is kept as it is, without the AI. Answers with what Buat opens next.
+ */
+export async function startScriptAction(input: unknown): Promise<{ postId: string } | { ideaId: string } | { error: string }> {
+  const t = await getTranslations('editor.contentActions')
+  const locale = await getLocale()
+  const { userId, accountId } = await requireAccount()
+  if (isProvisionalAccount(accountId)) return { error: instagramLoginMessage(locale) }
+  const topic = isObject(input) && typeof input.topic === 'string' ? input.topic.replace(/\r\n/g, '\n').trim() : ''
+  const parsed = isObject(input) && input.script != null ? parseScript(input.script, locale) : null
+  if (parsed && 'error' in parsed) return parsed
+  const first = parsed ? scriptHeadline(parsed.script[0]) : topic
+  const title = truncate(first.split('\n', 1)[0].trim(), IDEA_MAX_LENGTH)
+  if (!title) return { error: t('topicMissing') }
+  try {
+    // The trial covers a finished carousel, not a script written on its own.
+    if (!parsed && (await trialCredits(userId)) !== null) return { error: trialLimitMessage(locale) }
+    const ideaId = await addBriefedIdea(userId, accountId, title, parsed || topic === title ? '' : truncate(topic, IDEA_BRIEF_MAX))
+    if (!parsed) return await generateScriptAction(ideaId)
+    await saveIdeaScript(userId, ideaId, parsed.script)
+    return { ideaId }
+  } catch (error) {
+    console.error('[buat] skrip baru gagal dimulai:', describeError(error))
     return { error: aiErrorMessage(error) }
   }
 }

@@ -51,6 +51,7 @@
     "message12": "Kirim"
   },
   "contentActions": {
+    "topicMissing": "Tulis topiknya dulu.",
     "trialSlides": "Konten gratis paling banyak {count} slide. Kurangi jumlah slide, atau berlangganan untuk lebih.",
     "message1": "Permintaan tidak valid. Muat ulang editor.",
     "message2": "Slide tidak ditemukan.",
@@ -99,7 +100,7 @@
     "message8": "Proses sudah selesai. Hasil terbaru ditampilkan.",
     "message9": "Menyimpan draft…",
     "message10": "Tulis topik atau ide konten…",
-    "message11": "Klik Susun skrip untuk melanjutkan.",
+    "message11": "Tekan Tulis lagi untuk melanjutkan.",
     "message12": "Menyusun caption dan visual dari skrip…",
     "message13": "Menyusun caption dan rencana slide…",
     "message14": "Tulis perubahan untuk caption…",
@@ -120,11 +121,11 @@
     "message29": "Teks mengikuti skrip. Pilihan ini mengatur slide isi saat Susun ulang skrip; hook dan CTA tetap singkat.",
     "message30": "Seberapa banyak penjelasan di slide isi atau post satu gambar. Hook dan CTA carousel tetap singkat. Default-nya diatur di Pengaturan.",
     "message31": "Teks",
-    "message32": "Susun ulang skrip?",
-    "message33": "Teks di kotak, termasuk perubahan Anda, akan diganti.",
-    "message34": "Susun ulang",
-    "message35": "AI menulis skrip slide demi slide dari ide ini (≈ {v0} kuota)",
-    "message36": "Susun skrip",
+    "message32": "Tulis ulang semua slide?",
+    "message33": "Semua teks dan petunjuk gambar di sini, termasuk perubahanmu, akan diganti.",
+    "message34": "Tulis ulang",
+    "message35": "Mimo menulis ulang semua slide (≈ {v0} kuota)",
+    "message36": "Tulis lagi",
     "message37": "Ubah:",
     "message38": "akun_anda",
     "message39": "Tulis caption, atau minta AI lewat kotak di bawah…",
@@ -147,12 +148,12 @@
     "message56": "Coba lagi",
     "message57": "Post ini belum punya foto.",
     "message58": "Draft tersimpan. Worker sedang menyusun skrip. Boleh pindah halaman atau buat konten lain.",
-    "message59": "Penyusunan skrip dibatalkan. Klik Susun skrip untuk melanjutkan.",
+    "message59": "Penulisan slide dibatalkan.",
     "message60": "Ubah skrip di kotak bawah bila perlu, lalu kirim: AI membuat caption dan {v0} slide persis dari teksnya.",
     "message61": "Tulis topik di bawah: AI menyusun caption dan {v0} slide sekaligus.",
     "priceRange": "{min}–{max}",
     "message62": "{v0}{v1} kuota",
-    "message63": "Menyusun skrip dari ide…",
+    "message63": "Mimo sedang menulis isi slide…",
     "message64": "{v0}: belum ikut diposting",
     "message65": "Menyimpan…",
     "message66": "Belum tersimpan",
@@ -565,7 +566,8 @@
     "message5": "Teks slide {v0} maksimal {v1} karakter agar muat di gambar.",
     "message6": "Skrip kosong.",
     "message7": "Skrip maksimal {v0} slide.",
-    "message8": "Skrip tidak valid."
+    "message8": "Skrip tidak valid.",
+    "visualLong": "Petunjuk gambar slide {v0} maksimal {v1} karakter."
   },
   "templateOptions": {
     "message1": "Gaya tidak dikenal.",
@@ -1550,5 +1552,85 @@
       "tiktok_not_out": "Post ini belum terbit, jadi belum bisa dikirim ke TikTok sekarang.",
       "tiktok_no_photo": "Belum ada slide yang siap dikirim."
     }
+  },
+  "mimoChat": {
+    "title": "Obrolan dengan Mimo",
+    "open": "Minta Mimo ubah",
+    "close": "Lihat hasil",
+    "message": "Pesan untuk Mimo",
+    "send": "Kirim",
+    "ideas": "Contoh permintaan",
+    "thinking": "Mimo sedang mengerjakan…",
+    "undo": "Urungkan",
+    "redo": "Pakai lagi",
+    "undone": "Perubahan diurungkan",
+    "unsure": "Periksa dulu, ini tidak ada di bahannya: {facts}",
+    "slidesChanged": "{count} slide berubah",
+    "captionChanged": "Caption berubah",
+    "failed": "Mimo belum bisa menjawab. Coba kirim lagi.",
+    "script": {
+      "hello": "Mau diubah apanya? Tulis saja. Teks slide dan petunjuk gambarnya bisa aku ganti.",
+      "placeholder": "Misal: gambar slide 2 jadi orang menyeduh kopi",
+      "idea1": "Isi petunjuk gambar tiap slide",
+      "idea2": "Buat slide pertama lebih bikin penasaran",
+      "idea3": "Ringkas teksnya"
+    },
+    "post": {
+      "hello": "Ada yang mau diperbaiki? Caption langsung aku ubah. Untuk slide, aku siapkan perubahannya, kamu yang tekan tombolnya.",
+      "placeholder": "Misal: ganti gambar slide ini jadi cangkir kopi",
+      "idea1": "Ganti gambar di slide ini",
+      "idea2": "Ringkas caption",
+      "idea3": "Tambah ajakan di akhir caption"
+    },
+    "reel": {
+      "hello": "Captionnya mau diubah apanya? Tulis saja.",
+      "placeholder": "Misal: caption lebih singkat",
+      "idea1": "Ringkas caption",
+      "idea2": "Tambah ajakan di akhir caption",
+      "idea3": "Tambah tagar yang pas"
+    },
+    "wish": "Ubah slide {number}",
+    "wishCost": "Ubah slide {number} · ≈ {share}",
+    "wishSent": "Dikirim",
+    "wishGone": "Slide ini sudah berubah",
+    "wishImage": "Lampirkan lagi gambarnya",
+    "direct": "Kirim ke slide {number} tanpa Mimo · ≈ {share}",
+    "attachNote": "Ikut dikirim saat kamu menekan Ubah slide.",
+    "errors": {
+      "refused": "Muat ulang halaman ini, lalu kirim lagi.",
+      "message": "Tulis dulu pesannya.",
+      "daily_limit": "Obrolan hari ini sudah penuh. Besok bisa lagi, dan isinya tetap bisa kamu ubah sendiri.",
+      "script": "Isi dulu minimal satu slide.",
+      "missing": "Konten ini tidak ditemukan. Muat ulang halamannya.",
+      "locked": "Konten ini sudah terbit atau sedang diterbitkan, jadi tidak bisa diubah.",
+      "busy": "Mimo lagi ramai. Coba kirim lagi sebentar lagi.",
+      "answer": "Mimo belum menemukan hasil yang pas. Coba tulis permintaannya dengan kata lain."
+    }
+  },
+  "slideCards": {
+    "title": "Judul slide",
+    "body": "Isi slide (boleh kosong)",
+    "titleLabel": "Judul slide {number}",
+    "bodyLabel": "Isi slide {number}",
+    "picture": "Petunjuk gambar",
+    "pictureLabel": "Petunjuk gambar slide {number}",
+    "pictureEmpty": "Kosongkan kalau mau AI yang memilih gambarnya",
+    "remove": "Hapus slide {number}",
+    "add": "Tambah slide",
+    "changed": "Diubah Mimo",
+    "blank": "Slide kosong tidak ikut dibuat."
+  },
+  "start": {
+    "title": "Mau posting tentang apa?",
+    "hint": "Tulis topiknya. Mimo menyiapkan isi dan gambar tiap slide, kamu cek dulu sebelum dibuat.",
+    "placeholder": "Misal: 5 kesalahan saat menyeduh kopi di rumah",
+    "write": "Tulis isi slide · {cost}",
+    "writing": "Menyiapkan…",
+    "direct": "Langsung jadi carousel · {cost}",
+    "open": "Buka per slide",
+    "writeFirst": "Tulis isi slide dulu",
+    "format": "Ukuran gambar",
+    "logo": "Pasang logo brand",
+    "create": "Buat carousel"
   }
 }
