@@ -68,9 +68,36 @@ export function scriptProblem(text: string): ScriptProblem | null {
   return lines.some((line) => line.text.length > LINE_MAX) ? 'script_line' : null
 }
 
+/** One message of the chat beside the script. `change`: what the script was and what that answer made of it, kept only on the latest one that changed it. */
+export interface ScriptTurn { from: 'owner' | 'mimo'; text: string; change?: { before: string; after: string }; /** Numbers and names in the new text that its story lacks. */ unsure?: string[] }
+export const CHAT_MESSAGE_MAX = 1000
+const TURNS_MAX = 30
+const words = (value: unknown, max: number) => (typeof value === 'string' ? value.slice(0, max) : '')
+
+export function readTurns(value: unknown): ScriptTurn[] {
+  return (Array.isArray(value) ? value : []).slice(-TURNS_MAX).flatMap((one): ScriptTurn[] => {
+    const { from, text, change, unsure } = (typeof one === 'object' && one !== null ? one : {}) as Record<string, unknown>
+    if (from !== 'owner' && from !== 'mimo') return []
+    const { before, after } = (typeof change === 'object' && change !== null ? change : {}) as Record<string, unknown>
+    const names = (Array.isArray(unsure) ? unsure : []).flatMap((name) => words(name, 80) || []).slice(0, 10)
+    return [{
+      from, text: words(text, CHAT_MESSAGE_MAX * 2),
+      ...(typeof before === 'string' && typeof after === 'string' && { change: { before: words(before, SCRIPT_MAX), after: words(after, SCRIPT_MAX) } }),
+      ...(names.length > 0 && { unsure: names }),
+    }]
+  })
+}
+
+/** The lines of a script that weren't in the one before it. */
+export function newLines(before: string, after: string): Set<string> {
+  const old = new Set(before.split('\n'))
+  return new Set(after.split('\n').filter((line) => line.trim() && !old.has(line)))
+}
+
 /** What the worker hands over for approval. `thin`: the story had too little for the length that was asked for, and nothing was made up to fill it. */
-export interface ReelDraft { text: string; length: ReelLength; thin: boolean }
+export interface ReelDraft { text: string; length: ReelLength; thin: boolean; /** What was said about it with Mimo. */ chat?: ScriptTurn[] }
 export function readDraft(value: unknown): ReelDraft | null {
-  const { text, length, thin } = (typeof value === 'object' && value !== null ? value : {}) as Record<string, unknown>
-  return typeof text === 'string' && text ? { text, length: isReelLength(length) ? length : 'lengkap', thin: thin === true } : null
+  const { text, length, thin, chat } = (typeof value === 'object' && value !== null ? value : {}) as Record<string, unknown>
+  const turns = readTurns(chat)
+  return typeof text === 'string' && text ? { text, length: isReelLength(length) ? length : 'lengkap', thin: thin === true, ...(turns.length > 0 && { chat: turns }) } : null
 }
