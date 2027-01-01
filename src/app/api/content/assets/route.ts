@@ -11,7 +11,9 @@ export async function GET() {
   const { userId, accountId } = await requireAccount()
   const headers = { 'cache-control': 'private, no-store' }
   try {
-    return Response.json(await listAssets(userId, accountId), { headers })
+    // Read apart, as in Aset: the newest 100 of each, so slides can't push the owner's photos out.
+    const [mine, ai] = await Promise.all([listAssets(userId, accountId, 'mine'), listAssets(userId, accountId, 'ai')])
+    return Response.json([...mine, ...ai], { headers })
   } catch (error) {
     console.error('[buat] pustaka gagal dimuat:', describeError(error))
     return Response.json({ error: t('message1') }, { status: 500, headers })

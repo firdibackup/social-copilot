@@ -276,7 +276,13 @@
     "message3": "Coba lagi",
     "message4": "Foto ke-{v0}, lepas",
     "message5": "Selesai",
-    "empty": "Belum ada foto di Aset. Unggah dari sini."
+    "empty": "Belum ada foto di Aset. Unggah dari sini.",
+    "emptyAi": "Belum ada hasil AI."
+  },
+  "assetSource": {
+    "label": "Asal gambar",
+    "mine": "Foto saya",
+    "ai": "Hasil AI"
   },
   "platformDialog": {
     "message1": "Gagal menghubungi server. Coba lagi.",
@@ -929,6 +935,7 @@
     "pickImage": "Pilih gambar",
     "pickThis": "Tambahkan gambar ini",
     "libraryEmpty": "Belum ada gambar. Unggah di halaman Aset.",
+    "libraryEmptyAi": "Belum ada hasil AI.",
     "libraryFailed": "Gambar gagal dimuat.",
     "back": "Kembali",
     "text": "Teks",

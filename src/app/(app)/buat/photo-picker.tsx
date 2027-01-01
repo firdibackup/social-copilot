@@ -4,6 +4,7 @@ import { useTranslations } from 'next-intl'
 
 import { Check } from 'lucide-react'
 import type { RefObject } from 'react'
+import { AssetSourceSwitch, useAssetSource } from './asset-source'
 import { Thumbnail } from './thumbnail'
 import { UploadButton } from '@/components/upload-button'
 import type { Asset } from '@/lib/assets'
@@ -23,9 +24,10 @@ interface PhotoPickerProps {
   onDone: () => void
 }
 
-/** The owner's own photos from Aset, or new uploads, as slides. */
+/** Photos from Aset as slides: the owner's own (or new uploads) and AI results, each in its own list. */
 export function PhotoPicker({ dialogRef, library, loading, error, onRetry, selected, max, onToggle, onUploaded, onDone }: PhotoPickerProps) {
   const t = useTranslations('editor.photoPicker')
+  const { source, choose, assets, counts } = useAssetSource(library)
 
   return (
     <dialog
@@ -41,15 +43,16 @@ export function PhotoPicker({ dialogRef, library, loading, error, onRetry, selec
               ({selected.length}/{max})
             </span>
           </h2>
-          <UploadButton onUploaded={onUploaded} />
+          <UploadButton onUploaded={(uploaded) => { choose('mine'); onUploaded(uploaded) }} />
         </div>
+        {library.length > 0 && <AssetSourceSwitch source={source} counts={counts} onChoose={choose} />}
         {loading && <p role="status" className="text-sm text-ink-muted">{t('message2')}</p>}
         {error && <p role="alert" className="text-sm text-red-700">{error} <button type="button" onClick={onRetry} className="underline">{t('message3')}</button></p>}
-        {library.length === 0 && !loading && !error ? (
-          <p className="text-sm text-ink-muted">{t('empty')}</p>
+        {assets.length === 0 && !loading && !error ? (
+          <p className="text-sm text-ink-muted">{t(source === 'ai' ? 'emptyAi' : 'empty')}</p>
         ) : (
           <ul className="grid max-h-[60vh] grid-cols-3 gap-2 overflow-y-auto sm:grid-cols-5">
-            {library.map((asset) => {
+            {assets.map((asset) => {
               const position = selected.indexOf(asset.id)
               return (
                 <li key={asset.id}>
