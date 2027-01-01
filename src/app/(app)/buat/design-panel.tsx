@@ -4,7 +4,7 @@ import { useLocale, useTranslations } from 'next-intl'
 import { Check, Sparkles } from 'lucide-react'
 import Link from 'next/link'
 import { useId, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
-import { TEMPLATE_SETS, templateSet, type TemplateSet } from '@/content/templates'
+import { OFFERED_SETS, TEMPLATE_SETS, templateSet, type TemplateSet } from '@/content/templates'
 import { palettePreset, paletteShortlist, presetColors } from '@/lib/brand-presets'
 import { PaletteDialog, PaletteOption } from '@/components/palette-dialog'
 import { brandTint, TEMPLATE_COLOR_ROLES, type BrandTint } from '@/lib/template-brand'
@@ -211,7 +211,7 @@ export function DesignPanel({ choice, onChange, tint, owner, suggested, acuan, d
               <span className="block truncate text-[11px] text-ink-muted">{choice.kind ? tk(choice.kind) : t('autoAny')}</span>
             </button>
             {/* A single page would repeat on every slide; the editor's own gallery offers it. */}
-            {TEMPLATE_SETS.filter((set) => set.doc.pages.length > 1 && (!choice.kind || set.kinds.includes(choice.kind))).map((set) => (
+            {OFFERED_SETS.filter((set) => set.doc.pages.length > 1 && (!choice.kind || set.kinds.includes(choice.kind))).map((set) => (
               <button key={set.slug} type="button" disabled={disabled} aria-pressed={choice.slug === set.slug} onClick={() => onChange({ slug: set.slug })} className={CARD}>
                 <span className={RING(choice.slug === set.slug)}>
                   <TemplateThumb doc={brandedPreview(set, { tint: shown, owner })} index={0} width={160} />
