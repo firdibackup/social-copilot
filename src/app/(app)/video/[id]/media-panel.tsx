@@ -61,7 +61,7 @@ export function MediaPanel() {
       {tab === 'backgrounds' && <Backgrounds />}
       {/* These stay: what was typed, and a file still being fetched. */}
       <div hidden={tab !== 'search'}><Search /></div>
-      <div hidden={tab !== 'link'}><LinkForm /></div>
+      <div hidden={tab !== 'link'}><VideoLink /></div>
       <div hidden={tab !== 'ai'}><Draw active={tab === 'ai'} /></div>
     </Sided>
   )
@@ -235,6 +235,8 @@ function Search() {
   const id = useId()
   const { library, media: actions } = useEditor()
   const [kind, setKind] = useState<'video' | 'image'>('image')
+  const [byLink, setByLink] = useState(false)
+  const [link, setLink] = useState('')
   const [query, setQuery] = useState('')
   const [hits, setHits] = useState<MediaHit[] | null>(null)
   const [searching, setSearching] = useState(false)
@@ -265,37 +267,54 @@ function Search() {
       setFetching((before) => Object.fromEntries(Object.entries(before).filter(([key]) => key !== hit.key)))
     }
   }
+  const choose = (next: 'video' | 'image' | 'link') => {
+    setByLink(next === 'link')
+    if (next === 'link' || next === kind) return
+    setKind(next)
+    setHits(null)
+    // Another kind searches again at once; the first search waits for Enter.
+    if (hits) void find(next)
+  }
+  /** An address pasted among the search words is a picture link. */
+  const write = (text: string) => {
+    if (!/^\s*https?:\/\//i.test(text)) return setQuery(text.slice(0, 100))
+    setLink(text.trim())
+    setQuery('')
+    setByLink(true)
+  }
   return (
     <div className="space-y-3">
-      <form role="search" onSubmit={(event) => { event.preventDefault(); void find(kind) }}>
-        <label htmlFor={id} className="sr-only">{t('media.searchLabel')}</label>
-        <div className="relative">
-          <SearchIcon size={16} aria-hidden="true" className="absolute top-3 left-3 text-ink-muted" />
-          <input id={id} type="search" enterKeyHint="search" maxLength={100} placeholder={t('media.searchLabel')} value={query} onChange={(event) => setQuery(event.target.value)} className={cx(FIELD, 'h-10 pl-9')} />
-        </div>
-      </form>
-      {/* Another kind searches again at once; the first search waits for Enter. */}
-      <Chips label={t('media.kind')} value={kind} options={[['image', t('media.photos')], ['video', t('media.videos')]]} onChange={(next) => { setKind(next); setHits(null); if (hits) void find(next) }} />
-      <p className="text-xs text-ink-muted">{t('media.searchHint')}</p>
-      {error && <p role="alert" className={ALERT}>{t(`errors.${error}`)}</p>}
-      {searching && <p role="status" className="flex items-center gap-2 text-sm text-ink-muted"><LoaderCircle size={16} className="animate-spin motion-reduce:animate-none" aria-hidden="true" />{t('media.searching')}</p>}
-      {!searching && hits?.length === 0 && <p role="status" className="text-sm text-ink-muted">{t('media.none')}</p>}
-      {!searching && (
-        <ul className={GRID}>
-          {hits?.map((hit) => {
-            const job = fetching[hit.key]
-            const busy = hit.key in fetching
-            return (
-              <Tile key={hit.key} picture={hit.thumbUrl} durationMs={hit.durationMs} label={t('media.addClip', { name: hit.title })} disabled={busy} press={() => void take(hit)}
-                cover={busy && t('media.fetching', { step: t(`steps.${job?.step || 'waiting'}`), percent: job?.progress ?? 0 })}>
-                <a href={hit.pageUrl} target="_blank" rel="noreferrer" title={hit.title} className={cx('mt-1 block rounded text-[11px] text-ink-muted hover:text-ink hover:underline', FOCUS)}>
-                  <span className="block truncate">{hit.author || t('media.noAuthor')}</span><span className="block truncate">{hit.license}</span>
-                </a>
-              </Tile>
-            )
-          })}
-        </ul>
-      )}
+      <Chips label={t('media.kind')} value={byLink ? 'link' : kind} options={[['image', t('media.photos')], ['video', t('media.videos')], ['link', t('media.pictureLink')]]} onChange={choose} />
+      <div hidden={!byLink}><LinkForm picture url={link} setUrl={setLink} /></div>
+      <div hidden={byLink} className="space-y-3">
+        <form role="search" onSubmit={(event) => { event.preventDefault(); void find(kind) }}>
+          <label htmlFor={id} className="sr-only">{t('media.searchLabel')}</label>
+          <div className="relative">
+            <SearchIcon size={16} aria-hidden="true" className="absolute top-3 left-3 text-ink-muted" />
+            <input id={id} type="search" enterKeyHint="search" maxLength={2000} placeholder={t('media.searchLabel')} value={query} onChange={(event) => write(event.target.value)} className={cx(FIELD, 'h-10 pl-9')} />
+          </div>
+        </form>
+        <p className="text-xs text-ink-muted">{t('media.searchHint')}</p>
+        {error && <p role="alert" className={ALERT}>{t(`errors.${error}`)}</p>}
+        {searching && <p role="status" className="flex items-center gap-2 text-sm text-ink-muted"><LoaderCircle size={16} className="animate-spin motion-reduce:animate-none" aria-hidden="true" />{t('media.searching')}</p>}
+        {!searching && hits?.length === 0 && <p role="status" className="text-sm text-ink-muted">{t('media.none')}</p>}
+        {!searching && (
+          <ul className={GRID}>
+            {hits?.map((hit) => {
+              const job = fetching[hit.key]
+              const busy = hit.key in fetching
+              return (
+                <Tile key={hit.key} picture={hit.thumbUrl} durationMs={hit.durationMs} label={t('media.addClip', { name: hit.title })} disabled={busy} press={() => void take(hit)}
+                  cover={busy && t('media.fetching', { step: t(`steps.${job?.step || 'waiting'}`), percent: job?.progress ?? 0 })}>
+                  <a href={hit.pageUrl} target="_blank" rel="noreferrer" title={hit.title} className={cx('mt-1 block rounded text-[11px] text-ink-muted hover:text-ink hover:underline', FOCUS)}>
+                    <span className="block truncate">{hit.author || t('media.noAuthor')}</span><span className="block truncate">{hit.license}</span>
+                  </a>
+                </Tile>
+              )
+            })}
+          </ul>
+        )}
+      </div>
     </div>
   )
 }
@@ -311,32 +330,34 @@ function useEditorNow() {
   return now
 }
 
-/** Tried from our own servers without an account (31 Dec 2026); the refusing sites turn every request down. */
-const LINK_SITES = [['Instagram', InstagramIcon], ['TikTok', TikTokIcon], ['Facebook', FacebookIcon], ['X', XIcon], ['Pinterest', PinterestIcon]] as const
-const REFUSING_SITES = [['YouTube', YouTubeIcon], ['Vimeo', VimeoIcon]] as const
+/** Tried from our own servers without an account (31 Dec 2026): YouTube and Vimeo turn every request down, so the text under the row sends those to Unggah. */
+const LINK_SITES = [['Instagram', InstagramIcon], ['TikTok', TikTokIcon], ['Facebook', FacebookIcon], ['X', XIcon], ['Pinterest', PinterestIcon], ['YouTube', YouTubeIcon], ['Vimeo', VimeoIcon]] as const
 
-function Sites({ title, sites, text, muted }: { title: string; sites: typeof LINK_SITES | typeof REFUSING_SITES; text: string; muted?: boolean }) {
+function VideoLink() {
+  const t = useTranslations('video.media')
+  const [url, setUrl] = useState('')
   return (
-    <div className="space-y-2">
-      <p className="text-[13px] font-medium text-ink">{title}</p>
-      <ul className="flex flex-wrap gap-1.5">
-        {sites.map(([name, Icon]) => (
-          <li key={name} className={cx('flex items-center gap-1.5 rounded-lg border border-hairline px-2 py-1.5 text-xs', muted ? 'text-ink-muted' : 'text-ink')}><Icon size={14} className="shrink-0" />{name}</li>
-        ))}
-      </ul>
-      <p className="text-xs text-ink-muted">{text}</p>
+    <div className="space-y-3">
+      <div className="space-y-2">
+        <p className="text-[13px] font-medium text-ink">{t('linkSites')}</p>
+        <ul className="flex flex-wrap gap-1.5">
+          {LINK_SITES.map(([name, Icon]) => (
+            <li key={name} className="flex items-center gap-1.5 rounded-lg border border-hairline px-2 py-1.5 text-xs text-ink"><Icon size={14} className="shrink-0" />{name}</li>
+          ))}
+        </ul>
+        <p className="text-xs text-ink-muted">{t('linkSitesHint')}</p>
+      </div>
+      <LinkForm url={url} setUrl={setUrl} />
     </div>
   )
 }
 
-/** A pasted link; what it brings goes into the video by itself, as a drawn picture does. */
-function LinkForm() {
+/** A pasted link, to a video (Tautan) or to a picture (Cari); what it brings goes into the video by itself, as a drawn picture does. */
+function LinkForm({ picture, url, setUrl }: { picture?: boolean; url: string; setUrl: (url: string) => void }) {
   const t = useTranslations('video')
   const id = useId()
   const { library, say } = useEditor()
   const now = useEditorNow()
-  const [url, setUrl] = useState('')
-  const [start, setStart] = useState('0')
   const [rights, setRights] = useState(false)
   const [busy, setBusy] = useState(false)
   const [job, setJob] = useState<VideoJob | null>(null)
@@ -347,7 +368,7 @@ function LinkForm() {
     setJob(null)
     setBusy(true)
     try {
-      const file = await fetchFile({ url: url.trim(), rights: true, startMs: Math.max(0, Math.round((Number(start) || 0) * 1000)) }, setJob)
+      const file = await fetchFile({ url: url.trim(), rights: true }, setJob)
       library.arrived(file)
       setUrl('')
       setRights(false)
@@ -361,23 +382,17 @@ function LinkForm() {
   }
   return (
     <form onSubmit={fetchLink} className="space-y-3">
-      <Sites title={t('media.linkWorks')} sites={LINK_SITES} text={t('media.linkOthers')} />
       <div>
-        <label htmlFor={id} className="mb-1 block text-xs text-ink-muted">{t('media.linkLabel')}</label>
-        <input id={id} type="url" required aria-describedby={`${id}-hint`} disabled={busy} value={url} placeholder={t('media.linkPlaceholder')} onChange={(event) => { setUrl(event.target.value); setRights(false) }} className={cx(FIELD, 'h-10')} />
-        <p id={`${id}-hint`} className="mt-1.5 text-xs text-ink-muted">{t('media.linkHint')}</p>
+        <label htmlFor={id} className="mb-1 block text-xs text-ink-muted">{t(picture ? 'media.pictureLabel' : 'media.linkLabel')}</label>
+        <input id={id} type="url" required aria-describedby={`${id}-hint`} disabled={busy} value={url} placeholder={t(picture ? 'media.picturePlaceholder' : 'media.linkPlaceholder')} onChange={(event) => { setUrl(event.target.value); setRights(false) }} className={cx(FIELD, 'h-10')} />
+        <p id={`${id}-hint`} className="mt-1.5 text-xs text-ink-muted">{t(picture ? 'media.pictureHint' : 'media.linkHint')}</p>
       </div>
-      <div>
-        <label htmlFor={`${id}-start`} className="mb-1 block text-xs text-ink-muted">{t('media.linkStart')}</label>
-        <input id={`${id}-start`} type="number" min={0} step={1} disabled={busy} value={start} onChange={(event) => setStart(event.target.value)} className={cx(FIELD, 'h-10')} />
-      </div>
-      <label className="flex min-h-10 items-center gap-2 text-sm text-ink"><input type="checkbox" disabled={busy} checked={rights} onChange={(event) => setRights(event.target.checked)} className="size-4 shrink-0 accent-accent" />{t('media.rights')}</label>
+      <label className="flex min-h-10 items-center gap-2 text-sm text-ink"><input type="checkbox" disabled={busy} checked={rights} onChange={(event) => setRights(event.target.checked)} className="size-4 shrink-0 accent-accent" />{t(picture ? 'media.pictureRights' : 'media.rights')}</label>
       <button type="submit" disabled={busy || !rights || !url.trim()} className={cx(PRIMARY, 'w-full')}>
-        {busy ? <><LoaderCircle size={16} className="animate-spin motion-reduce:animate-none" aria-hidden="true" />{t('media.linkBusy')}</> : <><Link2 size={16} aria-hidden="true" />{t('media.fetch')}</>}
+        {busy ? <><LoaderCircle size={16} className="animate-spin motion-reduce:animate-none" aria-hidden="true" />{t('media.linkBusy')}</> : <><Link2 size={16} aria-hidden="true" />{t(picture ? 'media.pictureFetch' : 'media.fetch')}</>}
       </button>
       {busy && <p role="status" className="text-xs text-ink-muted">{t('media.fetching', { step: t(`steps.${job?.step || 'waiting'}`), percent: job?.progress ?? 0 })}</p>}
-      {error === 'source_blocked' ? <Note tone="bad" icon={Ban} title={t('media.refused')} text={t('media.refusedHint')} /> : error && <p role="alert" className={ALERT}>{t(`errors.${error}`)}</p>}
-      <div className="border-t border-hairline pt-3"><Sites title={t('media.linkRefuses')} sites={REFUSING_SITES} text={t('media.linkRefusesHint')} muted /></div>
+      {error === 'source_blocked' ? <Note tone="bad" icon={Ban} title={t(picture ? 'media.pictureRefused' : 'media.refused')} text={t(picture ? 'media.pictureRefusedHint' : 'media.refusedHint')} /> : error && <p role="alert" className={ALERT}>{t(`errors.${error}`)}</p>}
     </form>
   )
 }
