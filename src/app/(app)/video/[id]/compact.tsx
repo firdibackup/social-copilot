@@ -1,6 +1,6 @@
 'use client'
 
-import { ArrowDown, ArrowLeft, ArrowLeftToLine, ArrowRightToLine, ArrowUp, ChevronLeft, ChevronRight, Component as ComponentIcon, FolderOpen, Plus, Scissors, Trash2, Ungroup } from 'lucide-react'
+import { ArrowDown, ArrowDownToLine, ArrowLeft, ArrowLeftToLine, ArrowRightToLine, ArrowUp, ChevronLeft, ChevronRight, Component as ComponentIcon, FolderOpen, Layers2, Plus, Scissors, Trash2, Ungroup } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { Fragment, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { frameAtOrAfter, joints, nearestJoint, showClipAt, type Joint } from '@/lib/video/engine/arrange'
@@ -12,6 +12,7 @@ import { DOC_LIMITS } from '@/lib/video/validate'
 import { ClipPicture } from './clip-picture'
 import { ComponentBar } from './component-bar'
 import { clock, cx, FIELD, FOCUS, SECONDARY, type IconType } from './controls'
+import { canLower } from '@/lib/video/stack'
 import { useEditor, type PanelId } from './editor-context'
 import { ThemeButton } from './header'
 import { Inspector } from './inspector'
@@ -182,6 +183,8 @@ function ItemTools() {
     ...(at >= 0 ? [[h('earlier'), ChevronLeft, () => actions.move(-1), at === 0], [h('later'), ChevronRight, () => actions.move(1), at === doc.clips.length - 1]] as typeof tools : []),
     ...(componentOf(doc, selectedId) ? [[c('open'), FolderOpen, () => openComponent(selectedId)], [c('apart'), Ungroup, () => commands.takeApart(selectedId)]] as typeof tools : []),
     ...(selection.length > 1 || !componentOf(doc, selectedId) ? [[c('combineShort'), ComponentIcon, commands.combine]] as typeof tools : []),
+    ...(at >= 0 && selection.length === 1 && doc.clips.length > 1 ? [[l('liftShort'), Layers2, () => commands.lift()]] as typeof tools : []),
+    ...(selection.length === 1 && doc.overlays.some((item) => item.id === selectedId && canLower(item)) ? [[l('lowerShort'), ArrowDownToLine, () => commands.lower()]] as typeof tools : []),
     ...(hasLayer(doc, selection) ? [[l('up'), ArrowUp, () => commands.order('forward')], [l('down'), ArrowDown, () => commands.order('backward')]] as typeof tools : []),
     [h('remove'), Trash2, commands.remove],
   ]

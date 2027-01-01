@@ -1,9 +1,9 @@
 'use client'
 
 import { useTranslations } from 'next-intl'
-import { VIDEO_SIZES, type Clip } from '@/lib/video/doc'
+import { MAX_DEPTH, VIDEO_SIZES, type Clip } from '@/lib/video/doc'
 import { newId } from '@/lib/video/defaults'
-import { CAPTIONS_ID, hasLayer, shift, type Shift } from '@/lib/video/engine/layers'
+import { CAPTIONS_ID, hasLayer, shift, type Shift, type Spot } from '@/lib/video/engine/layers'
 import { keepFocus } from './next-focus'
 import { combine, componentOf, takeApart } from '@/lib/video/engine/components'
 import { componentsIn } from '@/lib/video/nested'
@@ -13,6 +13,7 @@ import { duplicateMany, frameAtOrAfter, nudge, removeMany, splitAt, trimAt } fro
 import { group, ungroup } from '@/lib/video/engine/groups'
 import { toggleMarker } from '@/lib/video/engine/markers'
 import { clipSpans } from '@/lib/video/engine/time'
+import { canLower, liftClip, lowerToTrack } from '@/lib/video/stack'
 import { TEXT_PRESETS } from '@/lib/video/presets'
 import { addText } from './add-text'
 import { useEditor } from './editor-context'
@@ -25,8 +26,9 @@ export function useCommands() {
   const editor = useEditor()
   const t = useTranslations('video.kanvas')
   const all = useTranslations('video')
-  const { latest, selection, playhead, edit, select, say, seek, files, locked } = editor
+  const { latest, selection, playhead, edit, select, say, seek, files, locked, path } = editor
   const at = () => Math.round(playhead.get())
+  const one = () => (selection.length === 1 ? selection[0] : '')
 
   return {
     split: () => {
@@ -105,6 +107,26 @@ export function useCommands() {
       const next = shift(now, selection, where)
       if (next === now) return say(all(where === 'front' || where === 'forward' ? 'lapis.isFront' : 'lapis.isBack'))
       edit(() => next)
+    },
+    /** One clip of the main track over the others, where it was dropped or at the time it has. */
+    lift: (id = one(), to: { atMs?: number; spot?: Spot } = {}) => {
+      const now = latest()
+      if (locked || !now.clips.some((clip) => clip.id === id)) return
+      const made = liftClip(now, id, { files, name: all('komponen.defaultName', { number: componentsIn(now).length + 1 }), depthLeft: MAX_DEPTH - path.length, ...to })
+      if (typeof made === 'string') return say(all(`lapis.${made}`), made === 'full' ? 'bad' : undefined)
+      edit(() => made.doc)
+      select(made.id)
+      say(all('lapis.lifted'))
+    },
+    /** Something over the clips back among them, at the cut nearest to `atMs`. `from` is the project before a drag moved it. */
+    lower: (id = one(), atMs?: number, from = latest(), tag?: string) => {
+      const item = from.overlays.find((overlay) => overlay.id === id)
+      if (locked || !item || !canLower(item)) return
+      const made = lowerToTrack(from, id, atMs ?? item.startMs, files)
+      if (!made) return say(all('lapis.trackFull'), 'bad')
+      edit(() => made.doc, tag)
+      select(made.id)
+      say(all('lapis.lowered'))
     },
     group: () => {
       if (locked) return

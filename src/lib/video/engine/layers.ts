@@ -105,10 +105,20 @@ export function spotFor(doc: VideoDoc, id: string, row: number, share: number): 
 const shaped = (rows: readonly Lane[], own: number, spot: { gap: number }): Spot | null =>
   rows[own].ids.length === 1 && (spot.gap === own || spot.gap === own + 1) ? null : spot
 
-/** One item to another row, or to a row of its own. */
-export function moveToSpot(doc: VideoDoc, id: string, spot: Spot): VideoDoc {
+/** As `spotFor`, for a clip that comes from the main track and has no row yet. */
+export function landing(doc: VideoDoc, span: Span, row: number, share: number): Spot {
+  const rows = movable(lanes(doc))
+  const target = rows[row]
+  if (!target) return { gap: row < 0 ? 0 : rows.length }
+  const spans = spansOf(doc)
+  const free = target.kind === 'overlay' && target.ids.every((other) => !meets(spans.get(other)!, span))
+  return free && share > 0.2 && share < 0.8 ? { onto: row } : { gap: share < 0.5 ? row + 1 : row }
+}
+
+/** One item to another row, or to a row of its own; `next` when the project around those rows has changed with it. */
+export function moveToSpot(doc: VideoDoc, id: string, spot: Spot, next: VideoDoc = doc): VideoDoc {
   const rows = movable(lanes(doc)).map(({ ids }) => ids.filter((one) => one !== id))
-  return stamp(doc, 'onto' in spot ? rows.map((ids, i) => (i === spot.onto ? [...ids, id] : ids)) : rows.toSpliced(spot.gap, 0, [id]))
+  return stamp(next, 'onto' in spot ? rows.map((ids, i) => (i === spot.onto ? [...ids, id] : ids)) : rows.toSpliced(spot.gap, 0, [id]))
 }
 
 /** A whole row to the gap before the row of that number. */

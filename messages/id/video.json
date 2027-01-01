@@ -235,7 +235,7 @@
       "ai": "Hasil AI"
     },
     "addClip": "Tambah ke video: {name}",
-    "addOverlay": "Taruh di atas video",
+    "addOverlay": "Taruh di atas klip",
     "addMusic": "Jadikan musik",
     "addSfx": "Jadikan efek suara",
     "replace": "Ganti klip terpilih",
@@ -268,11 +268,11 @@
     "full": "Penyimpanan penuh",
     "fullHint": "Hapus file yang tidak dipakai di Aset, lalu unggah lagi. Video yang sudah ada tetap bisa disunting.",
     "openAset": "Buka menu Aset",
-    "stick": "Di atas video",
+    "stick": "Di atas klip",
     "more": "Pilihan untuk {name}",
     "addedClip": "Ditambahkan setelah klip ini",
     "addedFirst": "Ditambahkan ke video",
-    "addedOverlay": "Ditaruh di atas video",
+    "addedOverlay": "Ditaruh di atas klip",
     "addedCut": "Hanya {seconds} detik pertama yang masuk. Batas satu video 180 detik.",
     "addedMusic": "Musik ditambahkan",
     "addedSfx": "Efek suara ditaruh di penunjuk waktu",
@@ -956,7 +956,8 @@
       "combine": "Gabung jadi komponen",
       "apart": "Urai komponen",
       "layer": "Maju atau mundur satu lapis",
-      "layerEnd": "Ke lapisan paling depan atau belakang"
+      "layerEnd": "Ke lapisan paling depan atau belakang",
+      "stack": "Tumpuk klip di atas, atau kembalikan ke jalurnya"
     },
     "panel": {
       "manyHint": "Geser di timeline untuk memindahkan semuanya. Potong, gandakan, dan hapus ada di atas timeline.",
@@ -1721,6 +1722,16 @@
     "credit": "Nama sumber selalu paling depan",
     "pick": "Pilih dulu teks, gambar, bentuk, atau subtitle.",
     "isFront": "Sudah paling depan.",
-    "isBack": "Sudah paling belakang, tepat di atas klip utama."
+    "isBack": "Sudah paling belakang, tepat di atas klip utama.",
+    "lift": "Taruh di atas klip lain",
+    "liftShort": "Tumpuk",
+    "lower": "Kembalikan ke jalur klip",
+    "lowerShort": "Turunkan",
+    "liftHint": "Geser klip ke atas untuk menumpuknya di atas klip lain.",
+    "lifted": "Klip ditumpuk di atas. Kecilkan atau geser langsung di pratinjau.",
+    "lowered": "Klip kembali ke jalur klip.",
+    "only": "Tambahkan satu klip lagi dulu, supaya ada yang bisa ditumpuk.",
+    "full": "Lapisan di video ini sudah penuh.",
+    "trackFull": "Jalur klip tidak cukup. Panjang video paling lama 3 menit."
   }
 }
