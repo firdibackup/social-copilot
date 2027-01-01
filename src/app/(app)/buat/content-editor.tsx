@@ -24,7 +24,6 @@ import { CAPTION_MAX_HASHTAGS, CAPTION_MAX_LENGTH, CAPTION_MAX_MENTIONS, inspect
 import {
   AUTO_PRODUCT,
   AUTO_REFERENCE,
-  DEFAULT_SLIDES,
   type ProductOption,
 } from '@/lib/content-options'
 import type { TextDensity } from '@/lib/density-options'
@@ -55,13 +54,13 @@ import {
   dismissSlideEditAction,
   editSlideAction,
   restoreSlideVersionAction,
-  retrySlideAction,
+  retrySlidesAction,
   retrySlideEditAction,
   retryContentJobAction,
   saveContentAction,
   startScriptAction,
 } from './content-actions'
-import { MoreMenu } from './more-menu'
+import { ITEM, MenuPopover, MoreMenu } from './more-menu'
 import { PhotoPicker } from './photo-picker'
 import { brandedPreview, TemplateCover, TemplateStart } from './template-picker'
 import { startTemplateAction } from './template-actions'
@@ -88,6 +87,8 @@ import { createSaveQueue } from './save-queue'
 // Edit desain brings every font it offers: loaded when it first opens, not with the page.
 const LayerEditor = dynamic(() => import('./layer-editor').then((module) => module.LayerEditor), { ssr: false })
 const MAX_MEDIA = 10
+/** Straight to a carousel: as many slides as Mimo writes for a topic. */
+const DIRECT_SLIDES = 5
 const AUTOSAVE_MS = 1000
 /** sessionStorage, by post id: how many photo slots of a carousel just made from a template are still empty. */
 const EMPTY_PHOTOS_KEY = 'carousely:foto-kosong:'
@@ -292,7 +293,7 @@ export function ContentEditor({
   const cancelledEdit = useRef<string | null>(null)
   const cancelSubmission = useRef(false)
   const [submitting, setSubmitting] = useState(false)
-  const [retrying, setRetrying] = useState<string | null>(null)
+  const [retrying, setRetrying] = useState<string[] | null>(null)
   const [version, setVersion] = useState(0)
   const [savedVersion, setSavedVersion] = useState(0)
   // Photo changes apart from the caption: the photo list is sent only when the owner changed it, since an older one
@@ -333,7 +334,7 @@ export function ContentEditor({
   const script = read && 'script' in read ? read : null
   const scriptError = read && 'error' in read ? read.error : null
   // In Template mode the AI picks the length of a script it still has to write: at most this many slides.
-  const newSlides = script?.script.length ?? (templateMode ? AUTO_SLIDES.max : DEFAULT_SLIDES)
+  const newSlides = script?.script.length ?? (templateMode ? AUTO_SLIDES.max : DIRECT_SLIDES)
   const pickTemplate = (choice: typeof design) => boost && choice.slug === AUTO_TEMPLATE && !choice.kind
     ? templateSet(BOOST_TEMPLATE)!
     : chosenTemplate(choice, shape, idea?.title ?? draft.topic, lastTemplate, picture.image !== null)
@@ -381,6 +382,10 @@ export function ContentEditor({
   ]
   const jobPending = job?.status === 'pending' || job?.status === 'running'
   const inProgress = jobPending || slides.some((slide) => slide.status === 'pending' || slide.status === 'generating')
+  const failedSlides = slides.filter((slide) => slide.status === 'failed')
+  /** A post goes out with the images it has: not before every slide has one. */
+  const unmade = jobPending || slides.length === 0 ? null
+    : slides.length === 1 ? t('unmadeOne', { number: items.length }) : t('unmadeMany', { count: slides.length })
   const locked = !editable || inProgress || (job?.kind === 'content' && job.status !== 'ready')
   // While photos can be added, the add card follows the last slide. A new post gets it once it has photos, so a
   // picker closed without Selesai can be opened again.
@@ -443,9 +448,10 @@ export function ContentEditor({
     else if (jobPending) void cancel('content')
   }
 
-  async function retry(slideId: string) {
-    setRetrying(slideId)
-    const error = await retrySlideAction(slideId).catch(() => FAILED)
+  async function retry(slideIds: string[]) {
+    if (retrying !== null) return
+    setRetrying(slideIds)
+    const error = await retrySlidesAction(slideIds).catch(() => FAILED)
     setRetrying(null)
     if (error && !storageFull(error)) setNotice({ tone: 'error', text: error })
   }
@@ -914,7 +920,7 @@ export function ContentEditor({
   const designChip = (
     <AcuanChip
       label={designText('chip')}
-      summary={design.mode === 'ai' ? `${designText('ai.label')} · ${acuanSummary}` : designText('chipTemplate', { name: design.slug === AUTO_TEMPLATE ? (design.kind ? `${designText('auto')} · ${kindText(design.kind)}` : designText('auto')) : template.name[locale === 'en' ? 'en' : 'id'] })}
+      summary={design.mode === 'ai' ? (acuanPool.pool.length === 0 ? designText('autoLabel') : `${designText('ai.label')} · ${acuanSummary}`) : designText('chipTemplate', { name: design.slug === AUTO_TEMPLATE ? (design.kind ? `${designText('auto')} · ${kindText(design.kind)}` : designText('auto')) : template.name[locale === 'en' ? 'en' : 'id'] })}
       tour="desain"
       summaryTour={design.mode === 'template' ? 'desain-template' : undefined}
     >
@@ -958,7 +964,7 @@ export function ContentEditor({
         : boost || trial !== null
           ? { sendLabel: createLabel, onSend: create,
               ...(boost && trial === null && !short(writeCost) && { secondary: { label: startText('writeFirst'), onSend: async () => { await draft.write(); return false } } }) }
-          : { sendLabel: startText('write', { cost: quota(share(writeCost)) }), onSend: startScript,
+          : { sendLabel: startText('write'), onSend: startScript,
               ...(!short(createCost) && { secondary: { label: startText('direct', { cost: quota(createShare) }), onSend: create } }) })}
     >
       {designChip}
@@ -1024,7 +1030,7 @@ export function ContentEditor({
           {notices}
           {notice && <Notice tone={notice.tone}>{notice.text}</Notice>}
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className={`flex flex-wrap items-center gap-2 ${cards && platform === 'instagram' ? 'max-md:hidden' : ''}`}>
             {post && <MoreMenu post={post} onPlatforms={() => platformRef.current?.showModal()} />}
             <PlatformTabs
               platform={platform}
@@ -1045,7 +1051,8 @@ export function ContentEditor({
                 assetIds={media.map((item) => item.assetId)}
                 slot={slot}
                 queue={queue}
-                disabled={locked || editing || busy !== null || (post.instagramEnabled && items.length === 0)}
+                disabled={locked || editing || busy !== null || unmade !== null || (post.instagramEnabled && items.length === 0)}
+                reason={unmade}
               />
             )}
           </div>
@@ -1102,127 +1109,146 @@ export function ContentEditor({
             </div>
           ) : cards ? (
             <>
-              <div className="flex flex-wrap items-start gap-x-3 gap-y-1">
-                <h2 className="min-w-0 flex-1 basis-60 text-base font-semibold text-pretty text-ink">{idea?.title}</h2>
-                <div className="flex flex-wrap items-center gap-1">
+              <div className="flex items-center gap-3">
+                <h2 className="min-w-0 flex-1 text-base font-semibold text-pretty text-ink">{idea?.title}</h2>
+                <div className="flex shrink-0 items-center gap-2">
                   {(draft.saveError ?? draft.saveState) && (
                     <span role={draft.saveError ? 'alert' : 'status'} className={`text-xs ${draft.saveError ? 'text-red-700' : 'text-ink-muted'}`}>{draft.saveError ?? draft.saveState}</span>
                   )}
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      if (await confirmDialog({ title: t('message32'), description: t('message33'), confirmLabel: t('message34'), tone: 'danger' })) void draft.write()
-                    }}
-                    disabled={busy !== null || mimoWorking || short(writeCost)}
-                    title={short(writeCost) ? SHORT : t('message35', { v0: share(writeCost) })}
-                    className="inline-flex min-h-10 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-ink-muted transition-colors hover:bg-zinc-100 hover:text-ink disabled:opacity-60"
-                  >
-                    <RefreshCw size={14} aria-hidden="true" />
-                    {t('message34')}
-                  </button>
-                  {job?.kind === 'script' && busy === null && !mimoWorking && <DeleteDraftButton id={job.post_id} onError={(text) => setNotice({ tone: 'error', text })} />}
+                  <MenuPopover align="right">
+                    {(close) => (
+                      <>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={async () => {
+                            close()
+                            if (await confirmDialog({ title: t('message32'), description: t('message33'), confirmLabel: t('message34'), tone: 'danger' })) void draft.write()
+                          }}
+                          disabled={busy !== null || mimoWorking || short(writeCost)}
+                          title={short(writeCost) ? SHORT : undefined}
+                          className={`${ITEM} text-ink hover:bg-zinc-100 disabled:opacity-50`}
+                        >
+                          {t('message34')}
+                        </button>
+                        {job?.kind === 'script' && busy === null && !mimoWorking && <DeleteDraftButton menu id={job.post_id} onError={(text) => setNotice({ tone: 'error', text })} />}
+                      </>
+                    )}
+                  </MenuPopover>
                 </div>
               </div>
               {job?.status === 'failed' && job.error && <Notice tone="warning">{job.error}</Notice>}
               <SlideCards slides={cards} onChange={draft.setSlides} readOnly={busy !== null || mimoWorking} changed={mimoChanged} before={lastTurn?.slides?.before ?? cards} target={target} onTarget={setTouched} />
             </>
           ) : (
-          <PostMockup
-            username={username}
-            avatarUrl={account.avatarUrl}
-            items={items}
-            active={activeIndex}
-            onSelect={setActive}
-            ratio={ratio}
-            remaking={remaking}
-            running={retrying}
-            editable={!reel && !locked && !editing && busy === null}
-            edits={slideEdits}
-            onCancelEdit={(id) => void cancel('edit', id)}
-            onRetryEdit={(id) => void retryEdit(id)}
-            onDismissEdit={(id) => void dismissEdit(id)}
-            onRemove={(assetId) => {
-              const next = media.filter((item) => item.assetId !== assetId)
-              change({ media: next })
-              // Stay on a slide rather than land on the add card when the last photo goes.
-              setActive((index) => Math.min(index, Math.max(next.length + slides.length - 1, 0)))
-            }}
-            onMove={movePhoto}
-            onRetry={(slideId) => retrying === null && void retry(slideId)}
-            onDropSlide={(slideId) => void dropSlide(slideId)}
-            onCancelSlide={(slideId) => void cancel('slide', slideId)}
-            cancelling={cancelling}
-            caption={captionArea}
-            onAdd={canAdd ? openPicker : undefined}
-            maxSlides={MAX_MEDIA}
-            onEditDesign={post && !reel && !locked && busy === null ? (assetId) => void openLayerEditor(assetId) : undefined}
-            onMagicLayers={post && !reel && !locked && busy === null ? (assetId) => void startMagic(assetId) : undefined}
-            versions={versions}
-            onRestore={post && !reel && !locked && !editing && busy === null && !mediaUnsaved
-              ? (assetId, targetAssetId) => void restoreVersion(post.id, assetId, targetAssetId) : undefined}
-            restoring={restoring}
-            cover={boost && templateMode && design.slug !== AUTO_TEMPLATE && !draft.writing && job?.kind !== 'content' ? (
-              <TemplateCover key={template.slug} doc={brandedPreview(template, templateBrand)} name={template.name[locale === 'en' ? 'en' : 'id']}
-                onRemove={() => setDesign({ slug: AUTO_TEMPLATE })} />
-            ) : boost && story && templateMode && !script && !job && !draft.writing ? (
-              <BoostStory story={story} />
-            ) : undefined}
-            empty={
-              job?.kind === 'content' && jobPending ? (
-                <GenerationProgress phase="writing" footer={t('message50')} />
-              ) : !post && draft.writing ? (
-                <GenerationProgress
-                  phase="writing"
-                  footer={
-                    <span className="flex flex-col items-start gap-1.5">
-                       {t('message51')} {busy === null && (
-                        <button type="button" onClick={openPicker} className="font-semibold text-mint-ink underline underline-offset-2 hover:text-ink">
-                           {t('message52')} </button>
+            <>
+            {failedSlides.length > 0 && !inProgress && (
+              <div role="alert" className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
+                <p className="min-w-0 flex-1 basis-56">{t('slidesFailed', { count: failedSlides.length })}</p>
+                <button type="button" disabled={retrying !== null} onClick={() => void retry(failedSlides.map((slide) => slide.id))}
+                  className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-accent px-4 font-semibold text-white transition-colors hover:bg-accent-deep disabled:opacity-60">
+                  <RefreshCw size={15} className={retrying ? 'animate-spin' : ''} aria-hidden="true" />
+                  {t('retryAll', { count: failedSlides.length })}
+                </button>
+              </div>
+            )}
+            <PostMockup
+              username={username}
+              avatarUrl={account.avatarUrl}
+              items={items}
+              active={activeIndex}
+              onSelect={setActive}
+              ratio={ratio}
+              remaking={remaking}
+              running={retrying ?? []}
+              editable={!reel && !locked && !editing && busy === null}
+              edits={slideEdits}
+              onCancelEdit={(id) => void cancel('edit', id)}
+              onRetryEdit={(id) => void retryEdit(id)}
+              onDismissEdit={(id) => void dismissEdit(id)}
+              onRemove={(assetId) => {
+                const next = media.filter((item) => item.assetId !== assetId)
+                change({ media: next })
+                // Stay on a slide rather than land on the add card when the last photo goes.
+                setActive((index) => Math.min(index, Math.max(next.length + slides.length - 1, 0)))
+              }}
+              onMove={movePhoto}
+              onRetry={(slideId) => void retry([slideId])}
+              onDropSlide={(slideId) => void dropSlide(slideId)}
+              onCancelSlide={(slideId) => void cancel('slide', slideId)}
+              cancelling={cancelling}
+              caption={captionArea}
+              onAdd={canAdd ? openPicker : undefined}
+              maxSlides={MAX_MEDIA}
+              onEditDesign={post && !reel && !locked && busy === null ? (assetId) => void openLayerEditor(assetId) : undefined}
+              onMagicLayers={post && !reel && !locked && busy === null ? (assetId) => void startMagic(assetId) : undefined}
+              versions={versions}
+              onRestore={post && !reel && !locked && !editing && busy === null && !mediaUnsaved
+                ? (assetId, targetAssetId) => void restoreVersion(post.id, assetId, targetAssetId) : undefined}
+              restoring={restoring}
+              cover={boost && templateMode && design.slug !== AUTO_TEMPLATE && !draft.writing && job?.kind !== 'content' ? (
+                <TemplateCover key={template.slug} doc={brandedPreview(template, templateBrand)} name={template.name[locale === 'en' ? 'en' : 'id']}
+                  onRemove={() => setDesign({ slug: AUTO_TEMPLATE })} />
+              ) : boost && story && templateMode && !script && !job && !draft.writing ? (
+                <BoostStory story={story} />
+              ) : undefined}
+              empty={
+                job?.kind === 'content' && jobPending ? (
+                  <GenerationProgress phase="writing" footer={t('message50')} />
+                ) : !post && draft.writing ? (
+                  <GenerationProgress
+                    phase="writing"
+                    footer={
+                      <span className="flex flex-col items-start gap-1.5">
+                         {t('message51')} {busy === null && (
+                          <button type="button" onClick={openPicker} className="font-semibold text-mint-ink underline underline-offset-2 hover:text-ink">
+                             {t('message52')} </button>
+                        )}
+                      </span>
+                    }
+                  />
+                ) : job?.kind === 'content' && job.status !== 'ready' ? (
+                  <span role="status" className="flex flex-col items-center gap-3">
+                    {job.status === 'cancelled' ? t('message53') : job.error}
+                    {(job.status === 'failed' || job.status === 'cancelled') && (
+                      <span className="flex flex-wrap items-center justify-center gap-3">
+                      {isStorageFull(job.error) && (
+                        <Link href={STORAGE_CLEANUP_HREF} className="font-medium text-accent underline underline-offset-2 hover:text-accent-deep">
+                           {t('message54')} </Link>
                       )}
-                    </span>
-                  }
-                />
-              ) : job?.kind === 'content' && job.status !== 'ready' ? (
-                <span role="status" className="flex flex-col items-center gap-3">
-                  {job.status === 'cancelled' ? t('message53') : job.error}
-                  {(job.status === 'failed' || job.status === 'cancelled') && (
-                    <span className="flex flex-wrap items-center justify-center gap-3">
-                    {isStorageFull(job.error) && (
-                      <Link href={STORAGE_CLEANUP_HREF} className="font-medium text-accent underline underline-offset-2 hover:text-accent-deep">
-                         {t('message54')} </Link>
+                      <button type="button" className="underline" onClick={async () => {
+                        const error = await retryContentJobAction(job.post_id)
+                        if (error && !storageFull(error)) setNotice({ tone: 'error', text: error })
+                      }}>{job.status === 'cancelled' ? t('message55') : t('message56')}</button>
+                      {job.status === 'cancelled' && <DeleteDraftButton id={job.post_id} onError={(text) => setNotice({ tone: 'error', text })} />}
+                      </span>
                     )}
-                    <button type="button" className="underline" onClick={async () => {
-                      const error = await retryContentJobAction(job.post_id)
-                      if (error && !storageFull(error)) setNotice({ tone: 'error', text: error })
-                    }}>{job.status === 'cancelled' ? t('message55') : t('message56')}</button>
-                    {job.status === 'cancelled' && <DeleteDraftButton id={job.post_id} onError={(text) => setNotice({ tone: 'error', text })} />}
-                    </span>
-                  )}
-                </span>
-              ) : post ? (
-                t('message57')
-              ) : (
-                <span className="flex flex-col items-center gap-3">
-                  {job?.status === 'cancelled' ? t('message59') : job?.status === 'failed' ? job.error : boost && templateMode ? designText('boostNote') : null}
-                  {unwritten && busy === null && (
-                    <span className="flex flex-wrap items-center justify-center gap-3">
-                      <button type="button" className="underline" onClick={() => void draft.write()}>{t('message36')}</button>
-                      {job && <DeleteDraftButton id={job.post_id} onError={(text) => setNotice({ tone: 'error', text })} />}
-                    </span>
-                  )}
-                  {busy === null && (
-                    <button
-                      type="button"
-                      onClick={openPicker}
-                      className="rounded-lg border border-hairline bg-white px-3 py-1.5 text-sm font-medium text-ink transition-colors hover:bg-zinc-50"
-                    >
-                      {t('message52')}
-                    </button>
-                  )}
-                </span>
-              )
-            }
-          />
+                  </span>
+                ) : post ? (
+                  t('message57')
+                ) : (
+                  <span className="flex flex-col items-center gap-3">
+                    {job?.status === 'cancelled' ? t('message59') : job?.status === 'failed' ? job.error : boost && templateMode ? designText('boostNote') : null}
+                    {unwritten && busy === null && (
+                      <span className="flex flex-wrap items-center justify-center gap-3">
+                        <button type="button" className="underline" onClick={() => void draft.write()}>{t('message36')}</button>
+                        {job && <DeleteDraftButton id={job.post_id} onError={(text) => setNotice({ tone: 'error', text })} />}
+                      </span>
+                    )}
+                    {busy === null && (
+                      <button
+                        type="button"
+                        onClick={openPicker}
+                        className="rounded-lg border border-hairline bg-white px-3 py-1.5 text-sm font-medium text-ink transition-colors hover:bg-zinc-50"
+                      >
+                        {t('message52')}
+                      </button>
+                    )}
+                  </span>
+                )
+              }
+            />
+            </>
           )}
         </div>
       </div>

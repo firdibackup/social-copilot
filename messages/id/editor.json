@@ -18,6 +18,7 @@
     "mentions": "Mention lebih dari 20."
   },
   "actions": {
+    "unfinished": "Ada slide yang belum jadi. Ulangi atau hapus slidenya, lalu jadwalkan lagi.",
     "message1": "Aksi tidak dikenal.",
     "message2": "Post gagal disimpan. Coba lagi.",
     "message3": "Tanggal dan jam tidak valid.",
@@ -124,7 +125,10 @@
     "message32": "Tulis ulang semua slide?",
     "message33": "Semua teks dan petunjuk gambar di sini, termasuk perubahanmu, akan diganti.",
     "message34": "Tulis ulang",
-    "message35": "Mimo menulis ulang semua slide (≈ {v0} kuota)",
+    "unmadeOne": "Slide {number} belum jadi",
+    "unmadeMany": "{count} slide belum jadi",
+    "slidesFailed": "{count, plural, one {Satu slide gagal dibuat.} other {# slide gagal dibuat.}} Coba lagi tidak memotong kuota.",
+    "retryAll": "{count, plural, one {Coba lagi} other {Coba semua lagi}}",
     "message36": "Tulis lagi",
     "message37": "Ubah:",
     "message38": "akun_anda",
@@ -561,9 +565,9 @@
   "scriptOptions": {
     "message1": "Slide {v0} di skrip masih kosong.",
     "message2": "Label slide {v0} terlalu panjang.",
-    "message3": "Judul slide {v0} maksimal {v1} karakter.",
+    "message3": "Judul slide {v0} terlalu panjang untuk gambar (maksimal {v1} karakter). Ringkas, atau minta Mimo meringkas.",
     "message4": "Teks single post maksimal {v0} karakter.",
-    "message5": "Teks slide {v0} maksimal {v1} karakter agar muat di gambar.",
+    "message5": "Teks slide {v0} terlalu panjang untuk gambar (maksimal {v1} karakter). Ringkas, atau minta Mimo meringkas.",
     "message6": "Skrip kosong.",
     "message7": "Skrip maksimal {v0} slide.",
     "message8": "Skrip tidak valid.",
@@ -1635,13 +1639,15 @@
     "remove": "Hapus slide {number}",
     "add": "Tambah slide",
     "changed": "Diubah Mimo",
+    "opening": "Pembuka",
+    "closing": "Ajakan",
     "blank": "Slide kosong tidak ikut dibuat."
   },
   "start": {
     "title": "Mau posting tentang apa?",
     "hint": "Tulis topiknya. Mimo menyiapkan isi dan gambar tiap slide, kamu cek dulu sebelum dibuat.",
     "placeholder": "Misal: 5 kesalahan saat menyeduh kopi di rumah",
-    "write": "Tulis isi slide · {cost}",
+    "write": "Tulis isi slide",
     "writing": "Menyiapkan…",
     "direct": "Langsung jadi carousel · {cost}",
     "open": "Buka per slide",

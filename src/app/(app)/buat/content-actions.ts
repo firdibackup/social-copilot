@@ -133,15 +133,17 @@ export async function createContentAction(input: unknown): Promise<CreateResult>
   }
 }
 
-/** The owner's Coba lagi: a failed slide goes back to the worker's queue. It was paid with the post. */
-export async function retrySlideAction(slideId: unknown): Promise<ActionError> {
+/** The owner's Coba lagi: the post's failed slides, or one of them, go back to the worker's queue. They were paid with the post. */
+export async function retrySlidesAction(slideIds: unknown): Promise<ActionError> {
   const t = await getTranslations('editor.contentActions')
 
   const { userId } = await requireAccount()
-  if (!isUuid(slideId)) return t('message2')
+  if (!Array.isArray(slideIds) || slideIds.length === 0 || slideIds.length > MAX_SLIDES || !slideIds.every(isUuid)) return t('message2')
   if (!(await hasStorageRoom(userId))) return storageFullMessage(await getLocale())
   try {
-    if (!(await retrySlide(userId, slideId))) return t('message3')
+    let queued = 0
+    for (const slideId of slideIds) if (await retrySlide(userId, slideId)) queued += 1
+    if (queued === 0) return t('message3')
   } catch (error) {
     console.error('[buat] slide gagal diantrekan:', describeError(error))
     return t('message4')

@@ -18,6 +18,7 @@
     "mentions": "More than 20 mentions."
   },
   "actions": {
+    "unfinished": "Some slides aren't ready. Retry or remove them, then schedule again.",
     "message1": "Unknown action.",
     "message2": "Couldn't save the post. Try again.",
     "message3": "Invalid date and time.",
@@ -124,7 +125,10 @@
     "message32": "Write all slides again?",
     "message33": "All text and picture instructions here, including your changes, will be replaced.",
     "message34": "Write again",
-    "message35": "Mimo writes all slides again (≈ {v0} quota)",
+    "unmadeOne": "Slide {number} isn't ready yet",
+    "unmadeMany": "{count} slides aren't ready yet",
+    "slidesFailed": "{count, plural, one {One slide} other {# slides}} couldn't be made. Trying again uses no quota.",
+    "retryAll": "{count, plural, one {Try again} other {Try all again}}",
     "message36": "Try writing again",
     "message37": "Edit:",
     "message38": "your_account",
@@ -561,9 +565,9 @@
   "scriptOptions": {
     "message1": "Slide {v0} in the script is still empty.",
     "message2": "The label for slide {v0} is too long.",
-    "message3": "The title for slide {v0} can be up to {v1} characters.",
+    "message3": "The title of slide {v0} is too long for the image (up to {v1} characters). Shorten it, or ask Mimo to.",
     "message4": "Single-post text can be up to {v0} characters.",
-    "message5": "Text for slide {v0} can be up to {v1} characters to fit the image.",
+    "message5": "The text of slide {v0} is too long for the image (up to {v1} characters). Shorten it, or ask Mimo to.",
     "message6": "The script is empty.",
     "message7": "Scripts can have up to {v0} slides.",
     "message8": "Invalid script.",
@@ -1635,13 +1639,15 @@
     "remove": "Delete slide {number}",
     "add": "Add a slide",
     "changed": "Changed by Mimo",
+    "opening": "Opening",
+    "closing": "Call to action",
     "blank": "An empty slide is left out."
   },
   "start": {
     "title": "What do you want to post about?",
     "hint": "Write the topic. Mimo prepares the text and picture of every slide, and you check them before anything is made.",
     "placeholder": "For example: 5 mistakes when brewing coffee at home",
-    "write": "Write the slides · {cost}",
+    "write": "Write the slides",
     "writing": "Getting ready…",
     "direct": "Straight to a carousel · {cost}",
     "open": "Open as slides",

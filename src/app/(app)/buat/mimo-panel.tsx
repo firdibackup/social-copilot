@@ -4,7 +4,7 @@ import { ArrowUp, Check, MessageCircle, Redo2, Undo2, X } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 import { MimoMascot } from '@/components/mimo-mascot'
-import { CHAT_MESSAGE_MAX, changedSlides, readChatTurns, sameSlides, type ChatAnswer, type ChatTarget, type ChatTurn, type SlideWish } from '@/lib/buat-chat-options'
+import { CHAT_MESSAGE_MAX, changedSlides, changeUndone, readChatTurns, sameSlides, swapSlides, type ChatAnswer, type ChatTarget, type ChatTurn, type SlideWish } from '@/lib/buat-chat-options'
 import { MIMO_SENT_EVENT } from '@/lib/mascot-expression'
 import type { ScriptSlide } from '@/lib/script-options'
 import { AttachedImage, AttachImageButton, pastedImage, type ImageAttachment } from './image-attachment'
@@ -191,9 +191,9 @@ export function MimoPanel({ trial, chat, mode, blocked, slides, caption, target,
           <Mimo key={at}>
             {turn.text && <p>{turn.text}</p>}
             {at === lastChange && turn.slides && slides && onSlides && (
-              <Change unsure={turn.unsure} disabled={off} undone={sameSlides(slides, turn.slides.before)}
+              <Change unsure={turn.unsure} disabled={off} undone={changeUndone(slides, turn.slides.before, turn.slides.after)}
                 text={t('slidesChanged', { count: changedSlides(turn.slides.before, turn.slides.after).size })}
-                now={[...slides]} before={turn.slides.before} after={turn.slides.after} put={onSlides} />
+                now={[...slides]} before={turn.slides.before} after={turn.slides.after} swap={swapSlides} put={onSlides} />
             )}
             {at === lastChange && turn.caption && caption !== undefined && onCaption && (
               <Change unsure={turn.unsure} disabled={off} undone={caption === turn.caption.before} text={t('captionChanged')}
@@ -306,7 +306,7 @@ export function LastChange({ chat, slides, onSlides, disabled }: LastChangeProps
         {turn.text && <p className="line-clamp-2">{turn.text}</p>}
         <Change unsure={turn.unsure} disabled={disabled} undone={undone}
           text={t('slidesChanged', { count: changedSlides(turn.slides.before, turn.slides.after).size })}
-          now={slides} before={turn.slides.before} after={turn.slides.after} put={onSlides} />
+          now={slides} before={turn.slides.before} after={turn.slides.after} swap={swapSlides} put={onSlides} />
       </div>
     </div>
   )
@@ -359,11 +359,13 @@ interface ChangeProps<T> {
   now: T
   before: T
   after: T
+  /** Puts `to` back where `from` differs from it, as `fill` reads it; without it the whole value is put back. */
+  swap?: (now: T, from: T, to: T, fill: T) => T
   put: (value: T) => void
 }
 
 /** The latest change can be taken back and put in again; what was typed since is kept for that second click. */
-function Change<T>({ text, unsure, undone, disabled, now, before, after, put }: ChangeProps<T>) {
+function Change<T>({ text, unsure, undone, disabled, now, before, after, swap = (_now, _from, _to, fill) => fill, put }: ChangeProps<T>) {
   const t = useTranslations('editor.mimoChat')
   const [latest, setLatest] = useState<{ value: T } | null>(null)
   return (
@@ -373,7 +375,7 @@ function Change<T>({ text, unsure, undone, disabled, now, before, after, put }: 
         <p role="status" className="text-xs text-ink-muted">{undone ? t('undone') : text}</p>
         <button type="button" disabled={disabled} className={ACTION} onClick={() => {
           if (!undone) setLatest({ value: now })
-          put(undone ? (latest?.value ?? after) : before)
+          put(undone ? swap(now, before, after, latest?.value ?? after) : swap(now, after, before, before))
         }}>
           {undone ? <Redo2 size={14} aria-hidden="true" /> : <Undo2 size={14} aria-hidden="true" />}{undone ? t('redo') : t('undo')}
         </button>

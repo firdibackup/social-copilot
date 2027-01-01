@@ -11,7 +11,7 @@ import { drawImage, imageErrorMessage, imageLog, polaSlide, type DrawnImage } fr
 import type { ImageFormat, SlideDesign } from './image-options'
 import { stampLogo } from './logo-stamp'
 import { stampMarks } from './mark-stamp'
-import { ImageChannelsBusy, RouterApiError } from './nine-router'
+import { ImageChannelsBusy, isRefusedPrompt, RouterApiError } from './nine-router'
 import { POLA_LOGO_AREA } from './pola-gpt'
 import { getPost, type Post } from './posts'
 import { padToFormat, toReferenceDataUrl, toSlideJpeg, toSystemDataUrl } from './slide-image'
@@ -117,9 +117,9 @@ export async function slideDesign(userId: string, post: Post, slide: { headline:
   return { templates: set.templates, pack: set.pack, marks: set.marks[slide.role ?? 'isi'] ?? set.marks.single ?? [], cover, previous }
 }
 
-/** 9Router unreachable or too slow, throttled, or failing on its side: worth another try. */
+/** Anything but a prompt the model turned down: worth another try, also a channel that refuses its account (403). */
 export function isTransientSlideError(error: unknown): boolean {
-  return error instanceof RouterApiError && (error.status === 0 || error.status === 429 || error.status >= 500)
+  return error instanceof RouterApiError && !isRefusedPrompt(error)
 }
 
 /**

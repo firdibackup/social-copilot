@@ -37,7 +37,7 @@ describe('parseScript', () => {
     const cta = { label: 'CTA', title: 'Ayo', body: '' }
     expect(parseScript([{ label: '', title: 'Judul', body: '😀'.repeat(294) }, cta])).toEqual({ script: expect.any(Array) })
     expect(parseScript([{ label: '', title: 'Judul', body: '😀'.repeat(295) }, cta])).toEqual({
-      error: 'Teks slide 1 maksimal 300 karakter agar muat di gambar.',
+      error: 'Teks slide 1 terlalu panjang untuk gambar (maksimal 300 karakter). Ringkas, atau minta Mimo meringkas.',
     })
   })
 
@@ -85,7 +85,7 @@ describe('readScriptText', () => {
   it('refuses a slide line without text, and a slide over what fits on the image', () => {
     expect(readScriptText('Slide 1 — Hook\n\nSlide 2 — CTA\nAyo')).toEqual({ error: 'Slide 1 di skrip masih kosong.' })
     expect(readScriptText(`Slide 1\nJudul\n${'a'.repeat(300)}\n\nSlide 2\nAyo`)).toEqual({
-      error: 'Teks slide 1 maksimal 300 karakter agar muat di gambar.',
+      error: 'Teks slide 1 terlalu panjang untuk gambar (maksimal 300 karakter). Ringkas, atau minta Mimo meringkas.',
     })
     expect(readScriptText(`Slide 1\nJudul\n${'a'.repeat(300)}`)).toMatchObject({ script: expect.any(Array) })
   })

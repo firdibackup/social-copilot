@@ -59,8 +59,8 @@ interface PostMockupProps {
   onDismissEdit: (id: string) => void
   /** The active image is being split into layers. */
   remaking: boolean
-  /** The failed slide this tab is putting back in the queue right now. */
-  running: string | null
+  /** The failed slides this tab is putting back in the queue right now. */
+  running: string[]
   /** Photos can be moved and removed. */
   editable: boolean
   onRemove: (assetId: string) => void
@@ -218,7 +218,7 @@ function Stage({ item, items, edits, remaking, running, onRetry, onDropSlide, on
   }
 
   const { slide } = item
-  if (slide.status === 'cancelled' && slide.id !== running) {
+  if (slide.status === 'cancelled' && !running.includes(slide.id)) {
     return (
       <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-zinc-50 p-6 text-center">
         <p role="status" className="text-sm text-ink-muted">{t('message6')}</p>
@@ -229,7 +229,7 @@ function Stage({ item, items, edits, remaking, running, onRetry, onDropSlide, on
       </div>
     )
   }
-  if (slide.status === 'failed' && slide.id !== running) {
+  if (slide.status === 'failed' && !running.includes(slide.id)) {
     return (
       <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-red-50 p-6 text-center">
         <AlertTriangle size={22} className="text-red-600" aria-hidden="true" />
@@ -247,10 +247,10 @@ function Stage({ item, items, edits, remaking, running, onRetry, onDropSlide, on
       </div>
     )
   }
-  const making = slide.id === running || slide.status === 'generating'
+  const making = running.includes(slide.id) || slide.status === 'generating'
   // Step 4 once this is the only AI slide left to make; step 3 while others still wait.
   const left = items.filter(
-    (other) => other.kind === 'slide' && (other.slide.id === running || other.slide.status === 'pending' || other.slide.status === 'generating'),
+    (other) => other.kind === 'slide' && (running.includes(other.slide.id) || other.slide.status === 'pending' || other.slide.status === 'generating'),
   ).length
   const done = items.filter((other) => other.kind === 'image').length
   return (
@@ -353,9 +353,9 @@ function SlideStrip({ items, edits, active, onSelect, running, editable, onMove,
             >
               {item.kind === 'image' ? (
                 <MediaImage src={item.media.url} className="size-full object-cover" />
-              ) : item.slide.status === 'cancelled' && item.slide.id !== running ? (
+              ) : item.slide.status === 'cancelled' && !running.includes(item.slide.id) ? (
                 <span className="flex size-full items-center justify-center bg-zinc-100 text-xs text-ink-muted">{t('message17')}</span>
-              ) : item.slide.status === 'failed' && item.slide.id !== running ? (
+              ) : item.slide.status === 'failed' && !running.includes(item.slide.id) ? (
                 <span className="flex size-full items-center justify-center bg-red-50 text-red-600">
                   <AlertTriangle size={16} aria-hidden="true" />
                 </span>

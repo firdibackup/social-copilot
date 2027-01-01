@@ -68,10 +68,11 @@ const TOURS: Record<string, TourContent> = { [APP_TOUR]: { page: '/kalender', ..
 
 /**
  * The tours that start by themselves on each page, each once, after the app tour; the first that fits now goes first.
- * Buat has three moments: a finished carousel, a story brought from Boost FYP, and the empty composer.
+ * Buat has two moments: a story brought from Boost FYP, and the empty composer. A finished carousel's tour (hasil-carousel)
+ * covered the work, so it only starts from the tour menu.
  */
 const AUTO_TOURS: Record<string, string[]> = {
-  '/buat': ['hasil-carousel', 'boost-di-buat', 'buat-carousel'],
+  '/buat': ['boost-di-buat', 'buat-carousel'],
   '/boost': ['kenali-boost'],
   // The Desain choice of a bulk plan, the first time one is on screen (owner, 2026-12-23).
   '/mimo': ['kenali-mimo', 'konten-massal-desain'],

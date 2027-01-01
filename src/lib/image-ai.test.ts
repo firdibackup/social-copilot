@@ -422,7 +422,7 @@ describe('drawImage', () => {
 
     expect(Buffer.from(drawn.bytes)).toEqual(JPEG)
     expect(drawn).toMatchObject({ sent: [], skipped: [] })
-    expect(vi.mocked(generateImage).mock.calls[0][0]).toEqual({ prompt: drawn.prompt, size: '1088x1360', images: [] })
+    expect(vi.mocked(generateImage).mock.calls[0][0]).toEqual({ prompt: drawn.prompt, size: '1088x1360', images: [], everyChannel: true, group: undefined })
   })
 
   it('asks for the square size', async () => {

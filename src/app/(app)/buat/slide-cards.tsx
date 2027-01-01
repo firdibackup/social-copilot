@@ -54,7 +54,7 @@ export function SlideCards({ slides, onChange, readOnly, changed, before, target
             >
               <div className="flex min-h-10 items-center gap-2 md:min-h-8">
                 <h3 className="text-xs font-semibold text-accent">Slide {number}</h3>
-                {slide.label && <span className="min-w-0 truncate text-xs text-ink-muted">{slide.label}</span>}
+                {slide.label && <span className="min-w-0 truncate text-xs text-ink-muted">{slide.label === 'Hook' ? t('opening') : slide.label === 'CTA' ? t('closing') : slide.label}</span>}
                 {changed.has(index) && <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-medium text-accent">{t('changed')}</span>}
                 {slides.length > 1 && !readOnly && (
                   <button

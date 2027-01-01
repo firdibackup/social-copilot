@@ -3,6 +3,7 @@ import type { BrandContext, SlideRole } from './brand-options'
 import { CAPTION_MAX_LENGTH } from './caption'
 import { MAX_SLIDE_PRODUCTS } from './image-options'
 import type { ChatMessage } from './nine-router'
+import { BULLET, type ScriptSlide } from './script-check'
 import {
   alignNumbering, applyCase, checkContext, composeSlots, countIssue, coverRepeats, fitSlot, slotCase, slotIssues, slotSpecs, textIssues, unifyCountTerm,
   type CheckContext, type FilledSlot, type Imagery, type ImageryKind, type SlotKey, type SlotSpec, type TemplateSystem,
@@ -23,6 +24,8 @@ export interface WriterInput {
   brand: BrandContext | null
   /** The owner's approved script, as notes for the outline. */
   note: string | null
+  /** That script: its titles and bodies stand on the slides word for word. */
+  script?: Pick<ScriptSlide, 'title' | 'body'>[] | null
   language: ContentLanguage
   system: TemplateSystem
   products: { id: string; title: string; description: string }[]
@@ -367,6 +370,15 @@ export function readCaption(content: string, details: { id: string }[], action: 
   return { text: text.slice(0, CAPTION_MAX_LENGTH), issues }
 }
 
+// ── The owner's own script ──────────────────────────────────────────────────────────────
+
+/** A script slide's text in the template's headline and body blocks, nothing added or shortened (owner, 2027-01-01). */
+export function scriptSlots({ title, body }: Pick<ScriptSlide, 'title' | 'body'>): { key: SlotKey; text: string }[] {
+  // "•" marks a point for bodyList once the lines are joined.
+  const text = body.split('\n').map((row) => row.trim().replace(BULLET, '• $2')).filter(Boolean).join(' ')
+  return title ? [{ key: 'judul', text: title }, { key: 'isi', text }] : [{ key: 'judul', text }]
+}
+
 // ── The whole carousel ──────────────────────────────────────────────────────────────────────────────────────────────
 
 /**
@@ -423,7 +435,7 @@ export async function writeTemplateCarousel(input: WriterInput, ask: Ask): Promi
   const coverIssue = countIssue(drafts[0].map((draft) => draft.text), contentSlides)
 
   // 3. Rewrites of the slots that break a rule, each on its own, at most twice.
-  const settled = await Promise.all(drafts.map((list, index) => Promise.all(list.map(async (draft) => {
+  const settled = input.script ? input.script.map(scriptSlots) : await Promise.all(drafts.map((list, index) => Promise.all(list.map(async (draft) => {
     const slotContext = contextFor(roles[index], draft.spec.key)
     const extra = index === 0 && coverIssue && /\d/.test(draft.text) && countIssue([draft.text], contentSlides) ? [coverIssue] : []
     let current = { text: draft.text, backup: draft.backup }
@@ -442,7 +454,7 @@ export async function writeTemplateCarousel(input: WriterInput, ask: Ask): Promi
   }))))
 
   // One numbering across the content slides, and a cover that reads as one hook (V13).
-  for (const key of ['kicker', 'aksen'] as const) {
+  if (!input.script) for (const key of ['kicker', 'aksen'] as const) {
     const inner = settled.slice(1, -1)
     const aligned = alignNumbering(inner.map((slots) => slots.find((slot) => slot.key === key)?.text ?? ''))
     inner.forEach((slots, index) => {
@@ -450,13 +462,13 @@ export async function writeTemplateCarousel(input: WriterInput, ask: Ask): Promi
       if (slot) slot.text = aligned[index]
     })
   }
-  for (const key of coverRepeats(settled[0])) {
+  for (const key of input.script ? [] : coverRepeats(settled[0])) {
     const slot = settled[0].find((item) => item.key === key)!
     issues.push(`Slide 1: ${key} left out, it repeats the cover ("${slot.text}")`)
     slot.text = ''
   }
   // One word for the points on the cover: "3 kebiasaan" then "tiga langkah" reads as two promises (QA-FINAL-2 H3).
-  const unified = unifyCountTerm(settled[0].map((slot) => slot.text))
+  const unified = input.script ? settled[0].map((slot) => slot.text) : unifyCountTerm(settled[0].map((slot) => slot.text))
   settled[0].forEach((slot, index) => {
     slot.text = unified[index]
   })

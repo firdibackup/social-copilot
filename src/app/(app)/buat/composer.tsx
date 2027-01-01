@@ -161,7 +161,7 @@ export function Composer({
             type="button"
             onClick={() => void send(secondary.onSend)}
             disabled={!canSend}
-            className="min-h-10 shrink-0 rounded-full px-3 text-sm font-medium text-ink-muted transition-colors hover:bg-zinc-100 hover:text-ink disabled:opacity-60 md:min-h-9"
+            className="min-h-10 shrink-0 px-2 text-xs text-ink-muted underline underline-offset-4 transition-colors hover:text-ink disabled:opacity-60 md:min-h-9"
           >
             {secondary.label}
           </button>

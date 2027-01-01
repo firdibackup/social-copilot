@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('server-only', () => ({}))
 import { buildCarouselChatMessages, buildPostChatMessages, readCarouselAnswer, readPostAnswer, unsureWords } from './buat-chat'
-import { changedSlides, markAsked, readChatTurns, sameSlides } from './buat-chat-options'
+import { changedSlides, changeUndone, markAsked, readChatTurns, sameSlides, swapSlides } from './buat-chat-options'
 
 const SLIDES = [
   { label: 'Hook', title: 'Kopi pahit?', body: '', visual: 'Cangkir kopi hitam' },
@@ -86,5 +86,21 @@ describe('the turns from a browser', () => {
     const edited = { ...SLIDES[1], visual: 'Kucing' }
     expect([...changedSlides(SLIDES, [edited, SLIDES[0]])]).toEqual([0])
     expect(sameSlides(SLIDES, SLIDES.map((slide) => ({ visual: '', ...slide })))).toBe(true)
+  })
+
+  it('undo only what Mimo changed, and keep what the owner typed elsewhere', () => {
+    const after = [{ ...SLIDES[0], title: 'Kopi terlalu pahit?' }, SLIDES[1]]
+    const now = [{ ...after[0], body: 'Ketikan pemilik' }, { ...after[1], title: 'Judul pemilik' }]
+    const undone = swapSlides(now, after, SLIDES)
+    expect(undone.map(({ title, body }) => [title, body])).toEqual([['Kopi pahit?', 'Ketikan pemilik'], ['Judul pemilik', SLIDES[1].body]])
+    expect(changeUndone(now, SLIDES, after)).toBe(false)
+    expect(changeUndone(undone, SLIDES, after)).toBe(true)
+    expect(swapSlides(undone, SLIDES, after).map(({ title }) => title)).toEqual(['Kopi terlalu pahit?', 'Judul pemilik'])
+  })
+
+  it('undo a slide Mimo added without losing the owner’s words on the others', () => {
+    const after = [...SLIDES, { label: 'Ajakan', title: 'Simpan', body: '' }]
+    const now = [{ ...SLIDES[0], title: 'Judul pemilik' }, SLIDES[1], after[2]]
+    expect(swapSlides(now, after, SLIDES).map(({ title }) => title)).toEqual(['Judul pemilik', SLIDES[1].title])
   })
 })

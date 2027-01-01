@@ -5,14 +5,14 @@
  *
  * The parts travel in the slide's headline (post_slides.headline) as lines with markers, so retries, the editor and
  * old code keep working without a migration: `# ` a headline line, `* ` the highlight, `## ` the subheadline,
- * `1. ` a step, `-> ` the button, any other line the body.
+ * `1. ` a step, `- ` a point of the owner's script, `-> ` the button, any other line the body.
  */
 import type { ContentLanguage } from './ai-language'
 import type { BrandColor, ColorRole, SlideRole } from './brand-options'
 import type { DesignStyleId } from './design-styles'
 import type { TextDensity } from './density-options'
 import { POLA_TEMPLATES } from './pola-templates'
-import { clip } from './script-options'
+import { BULLET, clip, type ScriptSlide } from './script-options'
 
 export interface PolaParts {
   /** The headline's lines, as the writer broke them. */
@@ -24,6 +24,8 @@ export interface PolaParts {
   /** The cover's supporting line, or the body of an inner or CTA slide. */
   isi: string
   langkah: string[]
+  /** The points of the owner's own script (exactParts), without a number. */
+  butir?: string[]
   /** CTA only: the button label. */
   tombol: string
 }
@@ -40,8 +42,9 @@ export function composeParts(parts: PolaParts): string {
     ...(line(parts.sorotan) ? [`* ${line(parts.sorotan)}`] : []),
     ...(line(parts.subjudul) ? [`## ${line(parts.subjudul)}`] : []),
     // A body that starts like a marker would read back as one.
-    ...(line(parts.isi) ? [line(parts.isi).replace(/^(#+|\*|->|\d+\.)\s+/, '')] : []),
+    ...(line(parts.isi) ? [line(parts.isi).replace(/^(#+|\*|->|-|\d+\.)\s+/, '')] : []),
     ...parts.langkah.map(line).filter(Boolean).map((value, index) => `${index + 1}. ${value}`),
+    ...(parts.butir ?? []).map(line).filter(Boolean).map((value) => `- ${value}`),
     ...(line(parts.tombol) ? [`-> ${line(parts.tombol)}`] : []),
   ].join('\n')
 }
@@ -57,6 +60,7 @@ export function parseParts(headline: string): PolaParts | null {
     else if (line.startsWith('# ')) parts.judul.push(line.slice(2).trim())
     else if (line.startsWith('* ')) parts.sorotan = line.slice(2).trim()
     else if (line.startsWith('-> ')) parts.tombol = line.slice(3).trim()
+    else if (line.startsWith('- ')) parts.butir = [...(parts.butir ?? []), line.slice(2).trim()]
     else if (STEP.test(line)) parts.langkah.push(line.replace(STEP, '').trim())
     else body.push(line)
   }
@@ -77,6 +81,7 @@ export function plainText(headline: string): string {
     parts.subjudul,
     parts.isi,
     ...parts.langkah.map((step, index) => `${index + 1}. ${step}`),
+    ...(parts.butir ?? []).map((point) => `• ${point}`),
     parts.tombol,
   ].filter(Boolean).join('\n')
 }
@@ -211,6 +216,83 @@ export function fitParts(role: SlideRole, parts: PolaParts, density: TextDensity
   return fitted
 }
 
+// ---------- the owner's own script ----------
+
+/** Headline line widths to try, the role's own first: the type gets smaller as the line gets longer. */
+const SCRIPT_LINES = [14, 16, 18, 20, 22, 24]
+const HEADLINE_PX: Record<SlideRole, number> = { cover: 100, isi: 110, cta: 100 }
+/** Height for the headline in px: the cover has the whole column, other slides stop where the illustration does. */
+const HEADLINE_ROOM: Record<SlideRole, number> = { cover: 480, isi: 330, cta: 330 }
+
+/** The headline's type size for its longest line: the spec's own size while it keeps to the spec's limit. */
+function headlinePx(role: SlideRole, judul: string[]): number {
+  const { line } = PART_LIMITS[role].judul
+  return Math.round((HEADLINE_PX[role] * line) / Math.max(line, ...judul.map(chars)))
+}
+
+function wrap(value: string, width: number): string[] {
+  const rows: string[] = []
+  for (const word of value.split(/\s+/).filter(Boolean)) {
+    const row = rows.at(-1)
+    if (row !== undefined && chars(row) + 1 + chars(word) <= width) rows[rows.length - 1] = `${row} ${word}`
+    else rows.push(word)
+  }
+  return rows
+}
+
+/** The headline in the largest type whose lines fit the column. */
+function wrapHeadline(role: SlideRole, value: string): string[] {
+  const widths = [PART_LIMITS[role].judul.line, ...SCRIPT_LINES].filter((width, index, all) => index === 0 || width > all[0])
+  for (const width of widths) {
+    const rows = wrap(value, width)
+    if (Math.max(...rows.map(chars)) <= width && rows.length * headlinePx(role, rows) * 1.05 <= HEADLINE_ROOM[role]) return rows
+  }
+  return wrap(value, SCRIPT_LINES.at(-1)!)
+}
+
+const SENTENCE_END = /(?<=[.!?])\s+/
+
+/**
+ * A slide of a script the owner approved, word for word: the title as the headline, the body as it reads, nothing
+ * added or shortened (owner, 2027-01-01: the image must say what the card says). On the cover the title's last words
+ * stand in the highlight box. Every slide within the script's own limits fits; a longer one never gets here (slideIssue).
+ */
+export function exactParts(role: SlideRole, { title, body }: Pick<ScriptSlide, 'title' | 'body'>): PolaParts {
+  const rows = body.split('\n').map((row) => row.trim()).filter(Boolean)
+  // Without a title the body's first sentence leads: a pola slide needs a headline.
+  let heading = title.replace(/\s+/g, ' ').trim()
+  if (!heading && rows.length > 0) {
+    const [first, ...rest] = rows[0].replace(BULLET, '$2').split(SENTENCE_END)
+    heading = first
+    rows.splice(0, 1, ...(rest.length > 0 ? [rest.join(' ')] : []))
+  }
+  const parts: PolaParts = { ...EMPTY_PARTS }
+  const list = heading.split(' ')
+  const tail = role === 'cover' && list.length >= 5 ? [list.slice(-2).join(' '), list.at(-1)!].find((value) => chars(value) <= PART_LIMITS.cover.sorotan!.chars) : undefined
+  parts.sorotan = tail ?? ''
+  parts.judul = wrapHeadline(role, tail ? heading.slice(0, -tail.length).trim() : heading)
+  if (role === 'cover') return { ...parts, isi: rows.join(' ') }
+  const points = rows.filter((row) => BULLET.test(row))
+  const steps = rows.filter((row) => STEP.test(row))
+  const first = rows.findIndex((row) => BULLET.test(row) || STEP.test(row))
+  // A list only where it closes the body and its numbers count from 1: anything else reads in its own order as text.
+  const listed = first >= 0 && (points.length === rows.length - first || (steps.length === rows.length - first && steps.every((row, index) => row.startsWith(`${index + 1}.`))))
+  const prose = (listed ? rows.slice(0, first) : rows).join(' ')
+  const [lead, ...rest] = prose.split(SENTENCE_END)
+  const split = chars(lead) <= SUBHEAD.chars && (rest.length > 0 || listed)
+  return {
+    ...parts,
+    subjudul: split ? lead : '',
+    isi: split ? rest.join(' ') : prose,
+    langkah: listed && steps.length > 0 ? steps.map((row) => row.replace(STEP, '')) : [],
+    ...(listed && points.length > 0 && { butir: points.map((row) => row.replace(BULLET, '$2').trim()) }),
+  }
+}
+
+/** What the writer names as each slide's 3D object. */
+export const PICTURE_RULE =
+  '- ilustrasi: dalam bahasa Inggris, satu benda utama yang konkret dan maksimal 2 benda kecil, tanpa teks, tanpa orang, wajah, atau tangan. Cover: benda yang menunjukkan masalah atau janji hook. Slide isi: alat atau benda kunci poin slide itu, berbeda di tiap slide isi dan berbeda dari benda cover (jangan ulang benda yang sama). CTA: keadaan berhasil, boleh benda utama cover lagi. Promo: cover dan CTA produknya sendiri (dengan label diskon 3D kalau ada diskon); slide isi benda lain yang sesuai isinya, misalnya kalender untuk tanggal atau kupon untuk cara mendapatkannya.'
+
 /** The writer's rules for each part, from PART_LIMITS, so the prompt and the check never disagree. */
 export function partRules(density: TextDensity): string {
   const cover = PART_LIMITS.cover
@@ -222,7 +304,7 @@ export function partRules(density: TextDensity): string {
     `- Slide isi: judul 1–${inner.judul.lines[1]} baris (maks ${inner.judul.words} kata, ${inner.judul.line} karakter per baris, ${inner.judul.chars} total), subjudul satu kalimat inti (maks ${inner.subjudul!.words} kata, ${inner.subjudul!.chars} karakter), ${body ? `isi satu kalimat (maks ${body.words} kata, ${body.chars} karakter) atau kosong` : 'isi kosong'}, lalu WAJIB 2–${maxSteps(density)} langkah bernomor: urutan cara, tips, atau poin pendek dari poin slide itu (masing-masing maks ${STEP_LIMIT.words} kata, ${STEP_LIMIT.chars} karakter; tidak boleh []). Sorotan dan tombol kosong. Total maks ${inner.total} kata.`,
     `- Slide terakhir (CTA): judul ajakan 1–${cta.judul.lines[1]} baris (maks ${cta.judul.words} kata, ${cta.judul.line} karakter per baris), subjudul (maks ${cta.subjudul!.words} kata), isi maks ${cta.isi.words} kata (${cta.isi.chars} karakter), langkah boleh 2 kalau slide ini sekaligus poin terakhir (selain itu []), tombol berisi label ajakan 2–${cta.tombol!.words} kata (maks ${cta.tombol!.chars} karakter), misalnya "Pesan sekarang". Sorotan kosong. Total maks ${cta.total} kata.`,
     '- Sentence case (bukan huruf kapital semua), tanpa emoji, tanpa tanda kutip, tanpa singkatan seperti "yg", "dgn", "utk", "&".',
-    '- ilustrasi: dalam bahasa Inggris, satu benda utama yang konkret dan maksimal 2 benda kecil, tanpa teks, tanpa orang, wajah, atau tangan. Cover: benda yang menunjukkan masalah atau janji hook. Slide isi: alat atau benda kunci poin slide itu, berbeda di tiap slide isi dan berbeda dari benda cover (jangan ulang benda yang sama). CTA: keadaan berhasil, boleh benda utama cover lagi. Promo: cover dan CTA produknya sendiri (dengan label diskon 3D kalau ada diskon); slide isi benda lain yang sesuai isinya, misalnya kalender untuk tanggal atau kupon untuk cara mendapatkannya.',
+    PICTURE_RULE,
   ].join('\n')
 }
 
@@ -372,6 +454,13 @@ export function buildPolaPrompt(slide: PolaSlide, look: PolaLook, extra: string[
   const { motif, finish } = POLA_MOTIFS[look.style] ?? POLA_MOTIFS.minimalis
   const { parts, role } = slide
   const steps = parts.langkah
+  const points = parts.butir ?? []
+  const size = headlinePx(role, parts.judul)
+  const spec = size === HEADLINE_PX[role] && parts.judul.length <= PART_LIMITS[role].judul.lines[1]
+  // Body text without steps, points or a button under it stands in the tinted box they would have had.
+  const boxed = steps.length + points.length === 0 && !parts.tombol
+  const bodyLines = role === 'cover' ? 3 : role === 'isi' ? 2 : 4
+  const longBody = chars(parts.isi) > PART_LIMITS[role].isi.chars
   const values: Record<string, string | number> = {
     ...tokens,
     MOTIF: motif,
@@ -389,6 +478,13 @@ export function buildPolaPrompt(slide: PolaSlide, look: PolaLook, extra: string[
       : steps.length <= 3
         ? `all rows inside ONE rounded ${tokens.TINT} box spanning the full content width (912 px), corner radius 44 px, padding 36 px`
         : `each row in its own rounded ${tokens.TINT} card about 66% of the slide width, corner radius 40 px, 12 px apart`,
+    N_POINTS: points.length > 0 ? points.length : '',
+    POINTS: points.map((point) => `  • ${point}`).join('\n'),
+    HEADLINE_PX: size,
+    HIGHLIGHT_PX: Math.round(size * 0.84),
+    HEADLINE_LINES: spec ? '1-2 lines' : `in exactly these ${parts.judul.length} lines`,
+    HEADLINE_RANK: spec ? 'It is as large as a cover headline or larger, never a small subheading.' : 'It is the largest text on the slide.',
+    BODY_LOOK: `${longBody ? 'on as many lines as the whole text needs' : `at most ${bodyLines} lines`}${boxed && role !== 'cover' ? `, inside ONE rounded ${tokens.TINT} box spanning the full content width (912 px), corner radius 44 px, padding 36 px` : ''}`,
     HEADLINE: parts.judul.join('\n'),
     HIGHLIGHT: parts.sorotan,
     SUPPORT: role === 'cover' ? parts.isi : '',

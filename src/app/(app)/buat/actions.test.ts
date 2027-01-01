@@ -3,7 +3,7 @@ import { freePublishProblem } from '@/lib/free-publish'
 import { getPostTargets } from '@/lib/post-threads'
 import { deletePost, getPost, PostLockedError, savePost } from '@/lib/posts'
 import { scheduleProblem } from '@/lib/publish-checks'
-import { hasSlidesInProgress } from '@/lib/slides'
+import { hasSlidesInProgress, listUnfinishedSlides } from '@/lib/slides'
 import { deletePostNowAction, savePostAction } from './actions'
 import { revalidatePath } from 'next/cache'
 
@@ -20,7 +20,7 @@ vi.mock('@/lib/post-threads', async (importOriginal) => ({
 }))
 vi.mock('@/lib/publish-checks', () => ({ scheduleProblem: vi.fn() }))
 vi.mock('@/lib/free-publish', () => ({ freePublishProblem: vi.fn() }))
-vi.mock('@/lib/slides', () => ({ hasSlidesInProgress: vi.fn() }))
+vi.mock('@/lib/slides', () => ({ hasSlidesInProgress: vi.fn(), listUnfinishedSlides: vi.fn() }))
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 vi.mock('next/navigation', () => ({
   redirect: vi.fn((url: string) => {
@@ -71,6 +71,7 @@ describe('savePostAction', () => {
   beforeEach(() => {
     vi.mocked(savePost).mockReset().mockResolvedValue(POST_ID)
     vi.mocked(hasSlidesInProgress).mockReset().mockResolvedValue(false)
+    vi.mocked(listUnfinishedSlides).mockReset().mockResolvedValue([])
     vi.mocked(getPostTargets).mockReset().mockResolvedValue({ instagram: true, threads: false, story: false })
     vi.mocked(scheduleProblem).mockReset().mockResolvedValue(null)
     vi.mocked(freePublishProblem).mockReset().mockResolvedValue(null)
@@ -91,6 +92,14 @@ describe('savePostAction', () => {
       assetIds: [],
     }, 'id')
     expect(savePost).toHaveBeenCalledWith(USER, expect.objectContaining({ status: 'scheduled', assetIds: [] }), 'id')
+  })
+
+  it('does not schedule a carousel with a slide that has no image yet', async () => {
+    vi.mocked(listUnfinishedSlides).mockResolvedValue([{ id: 'slide-2' }] as never)
+
+    const fields = { id: POST_ID, assetId: PHOTO, scheduledAt: '2026-10-14T19:00' }
+    expect((await submit({ ...fields, intent: 'schedule' })).error).toContain('belum')
+    expect(savePost).not.toHaveBeenCalled()
   })
 
   it('refuses to schedule what Threads would not take', async () => {

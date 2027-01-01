@@ -84,6 +84,49 @@ export function changedSlides(before: readonly ScriptSlide[], after: readonly Sc
   return new Set(after.flatMap((slide, index) => (old.has(slideText(slide)) ? [] : [index])))
 }
 
+type SlideList = readonly ScriptSlide[]
+const SLIDE_FIELDS = ['label', 'title', 'body', 'visual'] as const
+const sameField = (a: ScriptSlide, b: ScriptSlide, field: (typeof SLIDE_FIELDS)[number]) => (a[field] ?? '').trim() === (b[field] ?? '').trim()
+
+/** A field of `other` in `slide`; the picture's mark goes along with the picture. */
+function takeField(slide: ScriptSlide, other: ScriptSlide, field: (typeof SLIDE_FIELDS)[number]): ScriptSlide {
+  if (field !== 'visual') return { ...slide, [field]: other[field] }
+  const next = { ...slide }
+  delete next.visual
+  delete next.visualAsked
+  return { ...next, ...(other.visual && { visual: other.visual }), ...(other.visualAsked && { visualAsked: true as const }) }
+}
+
+/**
+ * `now` with only what differs between `from` and `to` put back to `to`, as `fill` reads it: what the owner typed in
+ * the other parts stays. Slides the owner added at the end stay too. After other changes to the number of slides
+ * nothing lines up anymore, and it is `fill` as a whole.
+ */
+export function swapSlides(now: SlideList, from: SlideList, to: SlideList, fill: SlideList = to): ScriptSlide[] {
+  if (fill.length !== to.length) return [...fill]
+  if (from.length === to.length) {
+    if (now.length < from.length) return [...fill]
+    return now.map((slide, index) => (index < to.length
+      ? SLIDE_FIELDS.filter((field) => !sameField(from[index], to[index], field)).reduce((next, field) => takeField(next, fill[index], field), slide) : slide))
+  }
+  if (now.length !== from.length) return [...fill]
+  // Slides were added or taken out: those that read the same in both versions are the ones on the page.
+  const used = new Set<number>()
+  return to.map((slide, index) => {
+    const at = from.findIndex((other, place) => !used.has(place) && slideText(other) === slideText(slide))
+    if (at < 0) return fill[index]
+    used.add(at)
+    return now[at]
+  })
+}
+
+/** Whether Mimo's change is out of the slides, whatever the owner typed elsewhere. */
+export function changeUndone(now: SlideList, before: SlideList, after: SlideList): boolean {
+  if (before.length !== after.length) return now.length === before.length
+  return now.length >= before.length && before.every((slide, index) =>
+    SLIDE_FIELDS.every((field) => sameField(slide, after[index], field) || sameField(slide, now[index], field)))
+}
+
 /** Mimo's slides with the owner's mark on every picture that reads differently than before; the others keep theirs. */
 export function markAsked(before: readonly ScriptSlide[], after: readonly ScriptSlide[]): ScriptSlide[] {
   const old = new Map(before.map((slide) => [slide.visual?.trim(), slide.visualAsked]))

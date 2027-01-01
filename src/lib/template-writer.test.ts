@@ -93,6 +93,16 @@ describe('writeTemplateCarousel', () => {
     expect(result.slides.map((slide) => slide.productGroupIds)).toEqual([[], [house.id], [], []])
   })
 
+  it('puts an approved script on the slides word for word', async () => {
+    const { ask } = fakeAsk()
+    const script = ['Air yang baru mendidih bisa membuat kopimu lebih pahit', 'Tunggu dulu', 'Seduh pelan', 'Coba besok pagi'].map((title) => ({ title, body: `${title}, katanya.` }))
+    const result = await writeTemplateCarousel({ topic: 'Kopi pahit', slides: 4, brand: null, note: 'naskah', script, language: 'id', system, products: [] }, ask)
+    result.slides.forEach((slide, index) => {
+      expect(JSON.stringify(slide)).toContain(script[index].title)
+      expect(JSON.stringify(slide)).toContain(script[index].body)
+    })
+  })
+
   it('asks for the outline again when the slide count is wrong', async () => {
     const { ask, calls } = fakeAsk()
     let first = true

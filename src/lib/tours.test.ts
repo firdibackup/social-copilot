@@ -72,12 +72,9 @@ describe('tours', () => {
     expect(now('?ide=1')).toBeNull()
     expect(now('?ide=1', 'boost-berita')).toBe('boost-di-buat')
     expect(now('?id=1')).toBeNull()
-    // An older post that is opened is left alone; the one just made gets its tour once its slides are there.
+    // The result tour waits in the tour menu: two tours in a row were one too many.
     expect(now('?id=1', 'edit-desain')).toBeNull()
-    expect(awaited(pending)).toEqual(['sedang-dibuat'])
-    const made = new Set(['sedang-dibuat'])
-    expect(tourForNow(pending, page({ search: '?id=1', shown: made }))).toBeNull()
-    expect(tourForNow(pending, page({ search: '?id=1', onScreen: (target) => target === 'edit-desain', shown: made }))).toBe('hasil-carousel')
+    expect(awaited(pending)).toEqual([])
     expect(tourForNow(pendingTours('/boost', unseen), page())).toBe('kenali-boost')
   })
 

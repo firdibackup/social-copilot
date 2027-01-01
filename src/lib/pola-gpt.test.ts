@@ -5,6 +5,7 @@ import {
   checkParts,
   composeParts,
   contrast,
+  exactParts,
   fillTemplate,
   fitParts,
   parseParts,
@@ -110,5 +111,36 @@ describe('buildPolaPrompt', () => {
     expect(prompt).toContain('Diamkan 1 menit')
     expect(prompt).toContain('a gooseneck kettle')
     expect(prompt).not.toMatch(/\{[A-Z_]+\}/)
+  })
+})
+
+describe('a script the owner approved', () => {
+  const headline = (value: PolaParts) => [...value.judul, value.sorotan].filter(Boolean).join(' ')
+
+  it('stands on the slide word for word, in smaller type when the title is long', () => {
+    const title = 'Air yang baru mendidih bisa membuat kopimu lebih pahit'
+    for (const role of ['cover', 'isi', 'cta'] as const) {
+      const exact = exactParts(role, { title, body: 'Tunggu 30 detik dulu. Suhu idealnya sekitar 92 derajat.' })
+      expect(headline(exact), role).toBe(title)
+      expect([exact.subjudul, exact.isi].filter(Boolean).join(' '), role).toBe('Tunggu 30 detik dulu. Suhu idealnya sekitar 92 derajat.')
+      // What is stored reads back the same, so a retry draws the same words.
+      const read = parseParts(composeParts(exact))!
+      expect(headline(read), role).toBe(title)
+      const prompt = buildPolaPrompt({ role, index: 2, total: 5, parts: read, illustration: 'a kettle' }, { colors: KOPI, style: 'minimalis', logo: false, language: 'id' })
+      for (const row of read.judul) expect(prompt).toContain(row)
+      expect(prompt).not.toMatch(/\{[A-Z_]+\}/)
+    }
+  })
+
+  it('keeps points as points and steps as steps', () => {
+    const points = exactParts('isi', { title: 'Alat', body: 'Siapkan ini:\n- Ketel\n- Gilingan' })
+    expect([points.subjudul, points.butir, points.langkah]).toEqual(['Siapkan ini:', ['Ketel', 'Gilingan'], []])
+    expect(plainText(composeParts(points))).toContain('• Ketel')
+    expect(exactParts('isi', { title: 'Cara', body: '1. Giling\n2. Seduh' }).langkah).toEqual(['Giling', 'Seduh'])
+  })
+
+  it('leads with the first sentence when there is no title', () => {
+    const exact = exactParts('isi', { title: '', body: 'Giling kasar. Hasilnya lebih manis.' })
+    expect([headline(exact), exact.subjudul + exact.isi]).toEqual(['Giling kasar.', 'Hasilnya lebih manis.'])
   })
 })

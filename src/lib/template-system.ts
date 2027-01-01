@@ -804,6 +804,9 @@ const coverColours = (names: TemplateImageNames) =>
 export const TEMPLATE_LEFTOVERS =
   'The template images\' own text is sample text: their handles, web addresses, names, dates, prices and words on stickers, badges, ribbons or labels (such as "@reallygreatsite", "www.reallygreatsite.com", "REMINDER", "NEW") never appear on this slide. A sticker, badge, label, speech bubble or text box of the template that none of the texts above fills is left out, never drawn empty or with words of its own.'
 
+/** The owner's own script may run longer than the template's sample text. */
+const LONG_TEXT = 'Some text above is longer than the template\'s own: set that block smaller and on more lines so every word of it fits, never shortened, cut off or covering another block.'
+
 /** The whole prompt of one template slide, from the spec's tpl:cover, tpl:isi and tpl:cta. */
 export function buildTemplatePrompt(input: TemplatePromptInput, names: TemplateImageNames, variant: string): string {
   const sistem = systemLine(input, names)
@@ -814,7 +817,8 @@ export function buildTemplatePrompt(input: TemplatePromptInput, names: TemplateI
   const kind = input.system.imagery[input.role]
   const pictures = input.ownPhoto ? [] : kind === 'photo' ? [PHOTOS] : [NO_PHOTOS]
   const colour = input.system.background.kind === 'duotone_photo' ? [NATURAL_COLOUR] : []
-  const rules = [TEMPLATE_RULES, TEMPLATE_LEFTOVERS, ...listRule(input), dots, ...pictures, ...colour, ...noLogo, ...input.extra].join('\n')
+  const long = input.slots.some((slot) => slot.key !== 'label' && slot.text.length > LIMITS[input.role][slot.key][2])
+  const rules = [TEMPLATE_RULES, TEMPLATE_LEFTOVERS, ...(long ? [LONG_TEXT] : []), ...listRule(input), dots, ...pictures, ...colour, ...noLogo, ...input.extra].join('\n')
   const follow = coverColours(names).map((line) => `${line}\n`).join('')
   const templateNames = names.templates.map((item) => item.name)
   const range = templateNames.length > 1 ? `${templateNames[0]} to ${templateNames.at(-1)}` : templateNames[0] ?? 'the reference'

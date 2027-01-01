@@ -20,7 +20,7 @@ import { textModel, writerModel } from './app-settings'
 import { chatCompletion, RouterApiError, type ChatMessage } from './nine-router'
 import { clip, cleanScriptSlide, scriptHeadline, type ScriptSlide } from './script-options'
 import { pillarOf, pillarQuota } from './strategy-options'
-import { checkParts, composeParts, fitParts, parseParts, PART_LIMITS, partRules, plainText, POLA_HEADLINE_MAX, type PolaParts } from './pola-gpt'
+import { checkParts, composeParts, exactParts, fitParts, parseParts, PART_LIMITS, partRules, PICTURE_RULE, plainText, POLA_HEADLINE_MAX, type PolaParts } from './pola-gpt'
 import { editorialForPrompt } from './editorial-reference'
 import { loadDesignSet, readTemplateSystem } from './template-sets'
 import { parseSlots, SLOT_HEADLINE_MAX, SLOT_REVISION_RULE } from './template-system'
@@ -429,8 +429,8 @@ const POLA_SYSTEM = [
   JSON_ONLY,
 ].join('\n')
 
-const polaFormat = (products: ProductCandidate[]) =>
-  `Format JSON: {"title": "…", "caption": "…", "slides": [{"judul": ["baris 1", "baris 2"], "sorotan": "…", "subjudul": "…", "isi": "…", "langkah": ["…"], "tombol": "…", "ilustrasi": "…", ${productsField(products)}}]}`
+const polaFormat = (products: ProductCandidate[], scripted: boolean) =>
+  `Format JSON: {"title": "…", "caption": "…", "slides": [{${scripted ? '' : '"judul": ["baris 1", "baris 2"], "sorotan": "…", "subjudul": "…", "isi": "…", "langkah": ["…"], "tombol": "…", '}"ilustrasi": "…", ${productsField(products)}}]}`
 
 export function buildPolaMessages(
   topic: string,
@@ -453,18 +453,23 @@ export function buildPolaMessages(
         '- title: judul singkat post untuk daftar konten, maksimal 8 kata.',
         '- caption: 2–4 paragraf pendek, sekitar 300–700 karakter sebelum hashtag: kalimat pembuka yang menarik, isi, lalu ajakan bertindak (CTA). Tutup dengan 3–8 hashtag relevan di baris terakhir. Ajak pembaca menggeser carousel kalau sesuai.',
         `- slides: tepat ${slides} slide, berurutan. Susunannya: ${carouselStructure(slides)}.`,
-        '- Teks slide ditulis per bagian, dan desainnya sudah tetap: jangan menulis teks lain di luar bagian ini.',
-        partRules(density),
+        ...(script
+          // The script is the slides' text (exactParts): the writer only adds the caption and the pictures.
+          ? ['- Teks slide sudah disetujui owner dan dipakai persis seperti skrip di bawah: jangan menulisnya lagi. Untuk tiap slide tulis ilustrasi saja, dari isi slide itu.', PICTURE_RULE]
+          : [
+              '- Teks slide ditulis per bagian, dan desainnya sudah tetap: jangan menulis teks lain di luar bagian ini.',
+              partRules(density),
+              '',
+              carouselGuide('auto', density, slides, hooks),
+              'Batas kata per bagian di atas mengalahkan panduan ini: lebih baik pendek dan tajam.',
+            ]),
         '',
-        carouselGuide('auto', density, slides, hooks),
-        'Batas kata per bagian di atas mengalahkan panduan ini: lebih baik pendek dan tajam.',
-        '',
-        polaFormat(products),
+        polaFormat(products, script !== null),
         ...(products.length > 0 ? ['', describeProducts(products).replaceAll('scene', 'ilustrasi')] : []),
         '',
         `Topik:\n${quote(topic)}`,
         ...(script
-          ? ['', `Skrip yang disetujui owner (bahan isi slide; ikuti urutan dan maknanya, ringkas ke batas bagian):\n${describeScript(script)}`]
+          ? ['', `Skrip yang disetujui owner:\n${describeScript(script)}`]
           : []),
         '',
         `Hanya pakai fakta dari ${script ? 'topik, skrip' : 'topik'}${brand?.facts ? ', dan fakta brand' : ''} di atas. ${NO_INVENTED_CLAIMS}`,
@@ -495,10 +500,11 @@ interface PolaDraft {
   issues: string[]
 }
 
-function readPolaDraft(content: string, roles: SlideRole[], density: TextDensity): PolaDraft | null {
+function readPolaDraft(content: string, roles: SlideRole[], density: TextDensity, script: ScriptSlide[] | null): PolaDraft | null {
   const json = readJson(content)
   const listed = (Array.isArray(json?.slides) ? json.slides : []).filter(isObject).slice(0, roles.length)
   if (!json || listed.length < roles.length) return null
+  if (script) return { json, slides: listed.map((slide, index) => ({ parts: exactParts(roles[index], script[index]), slide })), issues: [] }
   const slides = listed.map((slide) => ({ parts: readParts(slide), slide }))
   const issues = slides.flatMap(({ parts }, index) => checkParts(roles[index], parts, density).map((issue) => `Slide ${index + 1}: ${issue}`))
   return { json, slides, issues }
@@ -506,7 +512,8 @@ function readPolaDraft(content: string, roles: SlideRole[], density: TextDensity
 
 /**
  * The writer's answer, its limits checked in code. A draft that breaks them is sent back once with every issue
- * listed; whatever still breaks them after that is cut to fit, never failed, since the post is already paid.
+ * listed; whatever still breaks them after that is cut to fit, never failed, since the post is already paid. A script
+ * the owner approved is used word for word instead.
  */
 async function writePolaPlan(
   request: ContentRequest,
@@ -521,18 +528,18 @@ async function writePolaPlan(
   const roles = slideRoles(request.slides).map((role) => role ?? 'isi')
   const messages = buildPolaMessages(request.topic, request.slides, brand, products, script, request.pillarId, density, language, hooks)
   const first = await chatCompletion(messages, undefined, signal)
-  let draft = readPolaDraft(first, roles, density)
+  let draft = readPolaDraft(first, roles, density, script)
   if (!draft) throw new AiOutputError(snippetOf(first))
   if (draft.issues.length > 0) {
     const fix = `Beberapa bagian melanggar batas:\n${draft.issues.map((issue) => `- ${issue}`).join('\n')}\nTulis ulang seluruh JSON dengan format yang sama. Perbaiki hanya bagian itu: persingkat tanpa singkatan dan tanpa mengubah maknanya.`
     // ChatMessage has no assistant role, so the first answer goes back quoted in the follow-up.
     const second = await chatCompletion([...messages, { role: 'user', content: `Jawabanmu tadi:\n${first}\n\n${fix}` }], undefined, signal)
-    draft = readPolaDraft(second, roles, density) ?? draft
+    draft = readPolaDraft(second, roles, density, script) ?? draft
   }
   if (draft.issues.length > 0) console.warn('pola: bagian dipotong agar muat', draft.issues)
   const productIds = new Set(products.map((product) => product.id))
   const slides = draft.slides.map(({ parts, slide }, index): PlannedSlide => {
-    const fitted = fitParts(roles[index], parts, density)
+    const fitted = script ? parts : fitParts(roles[index], parts, density)
     // A slide needs a judul line to read as pola; the topic stands in for a missing one.
     const judul = fitted.judul.length > 0 ? fitted.judul : [clip(firstLine(request.topic), PART_LIMITS[roles[index]].judul.chars)]
     return {
@@ -577,6 +584,7 @@ async function writeTemplatePlan(
     slides: request.slides,
     brand,
     note: script ? describeScript(script) : null,
+    script,
     language,
     system,
     products,

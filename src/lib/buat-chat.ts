@@ -64,7 +64,7 @@ Kalau dia hanya bertanya atau minta pendapat, jawab tanpa mengubah skrip. Kalau 
 ${HONEST}
 
 JAWABAN
-BALASAN: satu atau dua kalimat pendek, paling banyak 25 kata, dalam bahasa yang dia pakai: apa yang kamu ubah, atau jawaban pertanyaannya. Langsung ke isinya, tanpa memuji, tanpa tanda pisah panjang, tanpa menyalin skrip.
+BALASAN: satu atau dua kalimat pendek, paling banyak 25 kata, dalam bahasa yang dia pakai (kalau bahasa Indonesia, sebut dirimu "aku", bukan "saya"): apa yang kamu ubah, atau jawaban pertanyaannya. Langsung ke isinya, tanpa memuji, tanpa tanda pisah panjang, tanpa menyalin skrip.
 SKRIP:
 skrip lengkap yang baru dengan bentuk yang sama: baris "Slide 1 — label", judul, isi, lalu "Gambar: petunjuknya". Satu baris kosong di antara slide.
 Kalau skripnya tidak berubah, bagian SKRIP tidak ditulis.`
@@ -85,7 +85,7 @@ Kalau dia hanya bertanya, jawab saja. Kalau permintaannya tidak jelas, tanya sat
 ${HONEST}
 
 JAWABAN
-BALASAN: satu atau dua kalimat pendek, paling banyak 25 kata, dalam bahasa yang dia pakai: apa yang kamu ubah atau siapkan, atau jawaban pertanyaannya. Jangan bilang gambar slide sudah berubah. Tanpa memuji, tanpa tanda pisah panjang.
+BALASAN: satu atau dua kalimat pendek, paling banyak 25 kata, dalam bahasa yang dia pakai (kalau bahasa Indonesia, sebut dirimu "aku", bukan "saya"): apa yang kamu ubah atau siapkan, atau jawaban pertanyaannya. Jangan bilang gambar slide sudah berubah. Tanpa memuji, tanpa tanda pisah panjang.
 UBAH SLIDE 2: perintahnya (hanya kalau ada)
 CAPTION:
 caption lengkap yang baru (hanya kalau berubah, selalu paling akhir)`

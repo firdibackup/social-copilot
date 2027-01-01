@@ -31,6 +31,7 @@ import {
 import type { ContentRequest } from './content-options'
 import { gatherIdeaMaterial } from './idea-material'
 import { chatCompletion, RouterApiError } from './nine-router'
+import { plainText } from './pola-gpt'
 import { scriptHeadline, type ScriptSlide } from './script-options'
 
 const database = vi.hoisted(() => ({ inserted: [] as { table: string; row: unknown }[] }))
@@ -821,6 +822,17 @@ describe('requests', () => {
       const followUp = String(vi.mocked(chatCompletion).mock.calls[1][0].at(-1)?.content)
       expect(followUp).toContain('Slide 3: tombol "Pesan sekarang juga lewat WhatsApp kami" terlalu panjang')
       expect(plan.slides[2].headline).toMatch(/\n-> Pesan sekarang juga$/)
+    })
+
+    // Owner, 2027-01-01: the image says what the approved card says.
+    it('puts an approved script on the slides word for word and asks the AI only for the pictures', async () => {
+      const script = [{ label: 'Hook', title: 'Air yang baru mendidih bisa membuat kopimu lebih pahit', body: '' }, { label: 'CTA', title: 'Coba besok pagi', body: 'Simpan dulu, lalu bandingkan rasanya.' }]
+      vi.mocked(chatCompletion).mockResolvedValue(answer([{ judul: ['Awas air mendidih'], ilustrasi: 'A 3D kettle' }, { judul: ['Yuk'], ilustrasi: 'A 3D cup' }]))
+
+      const { plan } = await planContent(USER, { ...REQUEST, slides: 2 }, async () => 'post-1', [], null, script, undefined, undefined, 'id', true)
+
+      expect(plan.slides.map(({ headline }) => plainText(headline).replace(/\n/g, ' '))).toEqual(script.map(({ title, body }) => `${title} ${body}`.trim()))
+      expect(plan.slides.map(({ scene }) => scene)).toEqual(['A 3D kettle', 'A 3D cup'])
     })
   })
 

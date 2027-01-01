@@ -127,6 +127,8 @@ describe('isTransientSlideError', () => {
     expect(isTransientSlideError(new RouterApiError('timeout', 0))).toBe(true)
     expect(isTransientSlideError(new RouterApiError('quota', 429))).toBe(true)
     expect(isTransientSlideError(new RouterApiError('down', 502))).toBe(true)
+    // One account the provider switched off: another channel may well draw it.
+    expect(isTransientSlideError(new RouterApiError('account disabled', 403))).toBe(true)
     expect(isTransientSlideError(new RouterApiError('bad model', 400))).toBe(false)
     expect(isTransientSlideError(new SlideError('Post tidak ditemukan.'))).toBe(false)
   })
