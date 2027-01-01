@@ -32,6 +32,12 @@ describe('pickSlotPhotos', () => {
     expect(pickSlotPhotos(kopi, [], 'kopi')).toEqual([{}])
   })
 
+  it('takes a photo for a described picture only when it shows what the owner described', () => {
+    const page = doc([slot('a'), text('t', 'Es kopi gula aren')])
+    expect(pickSlotPhotos(page, photos, 'kopi', ['kucing putih menatap cangkir kopi di meja'])).toEqual([{}])
+    expect(pickSlotPhotos(page, photos, 'kopi', ['foto es kopi gula aren'])).toEqual([{ a: 'eskopi' }])
+  })
+
   it('gives a repeated page (same slot ids) its own photo', () => {
     const repeated = doc([slot('a'), text('t', 'Es kopi')], [slot('a'), text('t', 'Croissant')])
     expect(pickSlotPhotos(repeated, photos, '')).toEqual([{ a: 'eskopi' }, { a: 'croissant' }])

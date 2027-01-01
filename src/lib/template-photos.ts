@@ -26,14 +26,14 @@ const words = (text: string) => new Set(text.toLowerCase().normalize('NFKD').rep
  * (and product name) share the most words with its page's text, then with the whole script; ties keep the library's
  * order (newest first). Only a photo that shares a word is used, and each fills one slot: the other slots stay empty
  * for the owner (the editor marks them "Tambah foto"). A page whose picture the owner described (`visuals`) takes only a
- * photo that shares a word with that description.
+ * photo that shows two thirds of that description: for "kucing putih menatap cangkir kopi", a photo of iced coffee is wrong.
  */
 export function pickSlotPhotos(doc: DesignDoc, photos: readonly SlotPhoto[], script: string, visuals: readonly (string | undefined)[] = []): Record<string, string>[] {
   const scriptWords = words(script)
   const photoWords = photos.map((photo) => words([...photo.tags, photo.product ?? ''].join(' ')))
   const used = new Set<number>()
   return doc.pages.map((page, at) => {
-    const asked = visuals[at] ? words(visuals[at]) : null
+    const asked = visuals[at] ? new Set([...words(visuals[at])].filter((word) => word.length >= 3)) : null
     const chosen: Record<string, string> = {}
     const nodes = walkNodes(page.children)
     const pageWords = asked ?? words(nodes.flatMap((node) => node.type === 'text' ? node.content.flatMap((line) => line.runs.map((run) => run.text)) : []).join(' '))
@@ -50,7 +50,7 @@ export function pickSlotPhotos(doc: DesignDoc, photos: readonly SlotPhoto[], scr
           if (pageWords.has(word)) onPage++
           if (scriptWords.has(word)) inScript++
         }
-        if (asked && onPage === 0) return
+        if (asked && (onPage === 0 || onPage < asked.size * 2 / 3)) return
         const score = onPage * 100 + inScript
         if (score > bestScore) {
           best = index
