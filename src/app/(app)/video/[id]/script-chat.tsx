@@ -69,7 +69,7 @@ export function ScriptChat({ projectId, text, turns, disabled, working, setWorki
   }
 
   return (
-    <section aria-labelledby="obrolan-judul" className="flex min-h-0 flex-col rounded-xl border border-hairline bg-paper lg:sticky lg:top-0 lg:max-h-[calc(100dvh-7rem)] lg:min-h-[28rem]">
+    <section aria-labelledby="obrolan-judul" className="flex min-h-0 flex-col rounded-xl border border-hairline bg-paper lg:sticky lg:top-0 lg:max-h-[max(28rem,calc(100dvh-17rem))]">
       <div className="border-b border-hairline px-4 py-3">
         <h2 id="obrolan-judul" className="text-sm font-semibold text-ink">{c('title')}</h2>
         <p className="mt-0.5 text-sm text-ink-muted">{c('free')}</p>
@@ -84,9 +84,9 @@ export function ScriptChat({ projectId, text, turns, disabled, working, setWorki
         {error && <p role="alert" className={ALERT}>{t(`errors.${error}`)}</p>}
       </div>
       <div className="space-y-2.5 border-t border-hairline px-4 pt-3 pb-4">
-        <ul aria-label={c('ideas')} className="flex flex-wrap gap-1.5">
+        <ul aria-label={c('ideas')} className={cx('flex gap-1.5', turns.length ? '-mx-4 overflow-x-auto px-4 py-0.5 [scrollbar-width:none]' : 'flex-wrap')}>
           {IDEAS.map((idea) => (
-            <li key={idea}><button type="button" disabled={disabled || working} onClick={() => void send(c(`idea.${idea}`), false)}
+            <li key={idea} className="shrink-0"><button type="button" disabled={disabled || working} onClick={() => void send(c(`idea.${idea}`), false)}
               className={cx('min-h-9 rounded-full border border-hairline bg-white px-3 text-xs font-medium text-ink hover:bg-zinc-100 disabled:opacity-50', FOCUS)}>{c(`idea.${idea}`)}</button></li>
           ))}
         </ul>
