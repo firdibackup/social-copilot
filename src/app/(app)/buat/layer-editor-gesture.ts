@@ -4,8 +4,9 @@
  */
 import {
   clampBox, commit, HANDLES, LAYER_LIMITS, parseLayerDoc, resizeBox, snapBox,
-  type Box, type Canvas, type Handle, type History, type ImageCrop, type ImageLayer, type Layer, type LayerDoc, type SnapResult,
+  type Box, type Canvas, type Handle, type History, type ImageCrop, type ImageLayer, type Layer, type LayerDoc, type SnapResult, type TextLayer,
 } from '@/lib/layer-doc'
+import type { TemplateHug } from '@/content/templates'
 
 export type Guides = SnapResult['guides']
 export const NO_GUIDES: Guides = { vertical: [], horizontal: [] }
@@ -269,6 +270,29 @@ export const replaceLayer = (doc: LayerDoc, layer: Layer): LayerDoc =>
 
 export const updateLayer = (doc: LayerDoc, id: string, change: (layer: Layer) => Layer): LayerDoc =>
   ({ ...doc, layers: doc.layers.map((item) => (item.id === id ? change(item) : item)) })
+
+/** The lines of a text layer as drawn: each line's left edge and width, and the height of them all. */
+type LaidText = (layer: TextLayer) => { lines: readonly { x: number; width: number }[]; height: number }
+
+/**
+ * `doc` with one text layer changed and the template shape that hugs its words (`hugOf`, by the text box's id) resized
+ * by as much as the words grew or moved. A box's last piece ("<id>-2") is the line a highlight or underline marks.
+ */
+export function updateHuggedText(doc: LayerDoc, before: TextLayer, after: TextLayer, hugOf: (textId: string) => TemplateHug | null, layout: LaidText): LayerDoc {
+  const next = updateLayer(doc, before.id, () => after)
+  const [, box, piece = '0'] = /^(.+?)(?:-(\d{1,2}))?$/.exec(before.id)!
+  const hug = hugOf(box)
+  if (!hug || doc.layers.some(layer => layer.id === `${box}-${Number(piece) + 1}`) || (hug.fits !== 'box' && piece === '0')) return next
+  const edges = (layer: TextLayer) => {
+    const { lines, height } = layout(layer)
+    const marked = hug.fits === 'underline' ? lines.slice(-1) : lines
+    return { x: Math.min(...marked.map(line => line.x)), w: Math.max(...marked.map(line => line.width)), h: height }
+  }
+  const [was, is] = [edges(before), edges(after)]
+  const grown = is.h - was.h
+  return updateLayer(next, hug.shapeId, shape => ({ ...shape, x: shape.x + is.x - was.x, w: Math.max(1, shape.w + is.w - was.w),
+    y: shape.y + (hug.fits === 'underline' ? grown : 0), h: Math.max(1, shape.h + (hug.fits === 'highlight' ? grown : 0)) }))
+}
 
 export const addLayer = (doc: LayerDoc, layer: Layer): LayerDoc => ({ ...doc, layers: [...doc.layers, layer] })
 
