@@ -47,7 +47,7 @@ ${SPEAKING}
 ${HONEST}
 
 JAWABAN
-BALASAN: satu atau dua kalimat biasa untuk pemilik akun, dalam bahasa yang dia pakai: apa yang kamu ubah dan kenapa, atau jawaban pertanyaannya. Langsung ke isinya, tanpa memuji, tanpa tanda pisah panjang, tanpa menyalin naskah.
+BALASAN: satu atau dua kalimat pendek untuk pemilik akun, seluruhnya paling banyak 25 kata, dalam bahasa yang dia pakai: apa yang kamu ubah dan kenapa, atau jawaban pertanyaannya. Langsung ke isinya, tanpa memuji, tanpa tanda pisah panjang, tanpa menyalin naskah.
 NASKAH:
 naskah lengkap yang baru, satu kalimat per baris, tanpa nomor dan tanpa catatan.
 Kalau naskahnya tidak berubah, bagian NASKAH tidak ditulis.`

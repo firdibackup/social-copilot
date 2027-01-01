@@ -95,7 +95,7 @@ export function ScriptChat({ projectId, text, turns, disabled, working, setWorki
           <div className="flex min-w-0 flex-1 items-end gap-2 rounded-xl border border-hairline bg-white p-2 focus-within:border-zinc-400">
             <textarea ref={field} value={message} rows={2} maxLength={CHAT_MESSAGE_MAX} disabled={disabled} onChange={(event) => setMessage(event.target.value)} onKeyDown={onKeyDown}
               placeholder={c('placeholder')} aria-label={c('message')} data-mimo-field=""
-              className="field-sizing-content max-h-40 min-h-11 min-w-0 flex-1 resize-none bg-transparent px-1.5 py-1 text-base text-ink placeholder:text-ink-soft focus:outline-none sm:text-sm" />
+              className="field-sizing-content max-h-40 min-h-11 min-w-0 flex-1 resize-none border-0 bg-transparent px-1.5 py-1 text-base text-ink placeholder:text-ink-soft focus:outline-none sm:text-sm" />
             <button type="button" aria-label={c('send')} title={c('send')} disabled={disabled || working || !message.trim()} onClick={() => void send(message, true)}
               className={cx('grid size-10 shrink-0 place-items-center rounded-full bg-accent text-white hover:bg-accent-deep disabled:opacity-50', FOCUS)}><ArrowUp size={18} aria-hidden="true" /></button>
           </div>
