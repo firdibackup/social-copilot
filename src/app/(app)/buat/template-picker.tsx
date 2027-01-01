@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import { ChevronLeft, ChevronRight, LayoutTemplate, LoaderCircle, Plus, X } from 'lucide-react'
-import { TEMPLATE_SETS, type TemplateSet } from '@/content/templates'
+import { OFFERED_SETS, type TemplateSet } from '@/content/templates'
 import { renderDesignCanvas } from '@/lib/design-browser'
 import type { DesignDoc } from '@/lib/design-doc'
 import { applyBrandColors, type BrandTint } from '@/lib/template-brand'
@@ -158,7 +158,7 @@ export function TemplateSets({ disabled, many, room, onUse, wide = false, brand 
   return <div className="min-w-0 space-y-3">
     <KindFilter value={kind} onChange={setKind} disabled={disabled} />
     <div className={`grid gap-3 ${grid}`}>
-      {TEMPLATE_SETS.filter(set => !kind || set.kinds.includes(kind)).map(set => <button key={set.slug} type="button" disabled={disabled} onClick={() => setOpen(set)}
+      {OFFERED_SETS.filter(set => !kind || set.kinds.includes(kind)).map(set => <button key={set.slug} type="button" disabled={disabled} onClick={() => setOpen(set)}
         className="group min-w-0 text-left disabled:cursor-not-allowed disabled:opacity-60">
         <span className="block rounded-lg transition-shadow group-hover:shadow-[0_0_0_2px_var(--color-accent)] group-focus-visible:shadow-[0_0_0_2px_var(--color-accent)]">
           <TemplateThumb doc={brandedPreview(set, brand)} index={0} width={200} />

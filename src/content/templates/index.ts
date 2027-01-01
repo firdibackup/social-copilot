@@ -89,6 +89,11 @@ export const TEMPLATE_SETS: readonly TemplateSet[] = [
   ...SET_4,
 ]
 
+/** Sets waiting for a redesign: not in the galleries nor picked by AI, but drafts already made with them keep working. */
+const HELD: ReadonlySet<string> = new Set(['arena-lime', 'sorot-navy', 'data-bicara', 'pasar-hari-ini'])
+/** The sets the owner can choose. */
+export const OFFERED_SETS = TEMPLATE_SETS.filter(set => !HELD.has(set.slug))
+
 export const templateSet = (slug: string) => TEMPLATE_SETS.find(set => set.slug === slug) ?? null
 
 let textRoles: Map<string, string> | null = null

@@ -1409,7 +1409,7 @@
      },
      "size": {
       "width": 952,
-      "height": 180
+      "height": 134
      },
      "opacity": 1,
      "data": {
@@ -1484,7 +1484,7 @@
      },
      "size": {
       "width": 440,
-      "height": 180
+      "height": 134
      },
      "opacity": 1,
      "data": {
@@ -1492,7 +1492,7 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Baris ke-1, kolom kiri: nama tahap ke-1 dari jadwal di slide ini, urut sesuai skrip, 1 sampai 3 kata. Maksimal 80 karakter (sekitar 11 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Baris ini disembunyikan bila kosong: bila skrip tidak menyebut datanya, kembalikan teks kosong; jangan menulis tanda pisah, 'Segera diumumkan', atau frasa pengganti. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Baris ke-1, kolom kiri: nama tahap ke-1 dari jadwal di slide ini, urut sesuai skrip, 1 sampai 3 kata. Maksimal 60 karakter (sekitar 8 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Baris ini disembunyikan bila kosong: bila skrip tidak menyebut datanya, kembalikan teks kosong; jangan menulis tanda pisah, 'Segera diumumkan', atau frasa pengganti. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
         "length": "auto"
        },
        "role": "baris-1"
@@ -1501,7 +1501,7 @@
      "box": {
       "mode": "fixed",
       "width": 440,
-      "height": 180,
+      "height": 134,
       "autoFit": {
        "enabled": true,
        "min": 24,
@@ -1558,7 +1558,7 @@
      },
      "size": {
       "width": 420,
-      "height": 180
+      "height": 134
      },
      "opacity": 1,
      "data": {
@@ -1566,7 +1566,7 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Baris ke-1, kolom kanan: tanggal atau keterangan singkat untuk tahap di kiri yang sama, dari skrip. Maksimal 88 karakter (sekitar 13 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Baris ini disembunyikan bila kosong: bila skrip tidak menyebut datanya, kembalikan teks kosong; jangan menulis tanda pisah, 'Segera diumumkan', atau frasa pengganti. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Baris ke-1, kolom kanan: tanggal atau keterangan singkat untuk tahap di kiri yang sama, dari skrip. Maksimal 66 karakter (sekitar 9 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Baris ini disembunyikan bila kosong: bila skrip tidak menyebut datanya, kembalikan teks kosong; jangan menulis tanda pisah, 'Segera diumumkan', atau frasa pengganti. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
         "length": "auto"
        },
        "role": "baris-1"
@@ -1575,7 +1575,7 @@
      "box": {
       "mode": "fixed",
       "width": 420,
-      "height": 180,
+      "height": 134,
       "autoFit": {
        "enabled": true,
        "min": 24,
@@ -1625,14 +1625,14 @@
      "type": "shape",
      "transform": {
       "x": 64,
-      "y": 710,
+      "y": 642,
       "scaleX": 1,
       "scaleY": 1,
       "rotation": 0
      },
      "size": {
       "width": 952,
-      "height": 180
+      "height": 134
      },
      "opacity": 1,
      "data": {
@@ -1700,14 +1700,14 @@
      "type": "text",
      "transform": {
       "x": 104,
-      "y": 710,
+      "y": 642,
       "scaleX": 1,
       "scaleY": 1,
       "rotation": 0
      },
      "size": {
       "width": 440,
-      "height": 180
+      "height": 134
      },
      "opacity": 1,
      "data": {
@@ -1715,7 +1715,7 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Baris ke-2, kolom kiri: nama tahap ke-2 dari jadwal di slide ini, urut sesuai skrip, 1 sampai 3 kata. Maksimal 80 karakter (sekitar 11 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Baris ini disembunyikan bila kosong: bila skrip tidak menyebut datanya, kembalikan teks kosong; jangan menulis tanda pisah, 'Segera diumumkan', atau frasa pengganti. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Baris ke-2, kolom kiri: nama tahap ke-2 dari jadwal di slide ini, urut sesuai skrip, 1 sampai 3 kata. Maksimal 60 karakter (sekitar 8 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Baris ini disembunyikan bila kosong: bila skrip tidak menyebut datanya, kembalikan teks kosong; jangan menulis tanda pisah, 'Segera diumumkan', atau frasa pengganti. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
         "length": "auto"
        },
        "role": "baris-2"
@@ -1724,7 +1724,230 @@
      "box": {
       "mode": "fixed",
       "width": 440,
-      "height": 180,
+      "height": 134,
+      "autoFit": {
+       "enabled": true,
+       "min": 24,
+       "max": 42
+      },
+      "verticalAlign": "middle"
+     },
+     "content": [
+      {
+       "runs": [
+        {
+         "text": "Pertemuan teknis",
+         "style": {
+          "fontFamily": "Chakra Petch",
+          "fontStyle": "Regular",
+          "fontSize": 42,
+          "axes": {
+           "wght": 700
+          },
+          "fill": {
+           "type": "solid",
+           "color": {
+            "srgb": {
+             "r": 1.0,
+             "g": 1.0,
+             "b": 1.0,
+             "a": 1.0
+            }
+           }
+          },
+          "letterSpacing": 0,
+          "case": "upper"
+         }
+        }
+       ],
+       "style": {
+        "align": "left",
+        "direction": "auto",
+        "lineHeight": 1.05
+       }
+      }
+     ]
+    },
+    {
+     "id": "8a10e5e2-abe3-4d96-bfec-c77d85dd57e9",
+     "name": "Baris 2 kanan",
+     "type": "text",
+     "transform": {
+      "x": 560,
+      "y": 642,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 420,
+      "height": 134
+     },
+     "opacity": 1,
+     "data": {
+      "carousely": {
+       "field": {
+        "kind": "text",
+        "mode": "ai",
+        "prompt": "Baris ke-2, kolom kanan: tanggal atau keterangan singkat untuk tahap di kiri yang sama, dari skrip. Maksimal 66 karakter (sekitar 9 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Baris ini disembunyikan bila kosong: bila skrip tidak menyebut datanya, kembalikan teks kosong; jangan menulis tanda pisah, 'Segera diumumkan', atau frasa pengganti. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
+        "length": "auto"
+       },
+       "role": "baris-2"
+      }
+     },
+     "box": {
+      "mode": "fixed",
+      "width": 420,
+      "height": 134,
+      "autoFit": {
+       "enabled": true,
+       "min": 24,
+       "max": 36
+      },
+      "verticalAlign": "middle"
+     },
+     "content": [
+      {
+       "runs": [
+        {
+         "text": "9 Januari",
+         "style": {
+          "fontFamily": "Chakra Petch",
+          "fontStyle": "Regular",
+          "fontSize": 36,
+          "axes": {
+           "wght": 500
+          },
+          "fill": {
+           "type": "solid",
+           "color": {
+            "srgb": {
+             "r": 0.0,
+             "g": 0.898,
+             "b": 1.0,
+             "a": 1.0
+            }
+           }
+          },
+          "letterSpacing": 0,
+          "case": "none"
+         }
+        }
+       ],
+       "style": {
+        "align": "right",
+        "direction": "auto",
+        "lineHeight": 1.1
+       }
+      }
+     ]
+    },
+    {
+     "id": "16083795-0a60-457a-9dfa-ef59e202d244",
+     "name": "Kartu jadwal",
+     "type": "shape",
+     "transform": {
+      "x": 64,
+      "y": 794,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 952,
+      "height": 134
+     },
+     "opacity": 1,
+     "data": {
+      "carousely": {
+       "role": "baris-3"
+      }
+     },
+     "kind": "path",
+     "cornerRadius": 0,
+     "fill": {
+      "type": "solid",
+      "color": {
+       "srgb": {
+        "r": 0.0824,
+        "g": 0.0824,
+        "b": 0.1529,
+        "a": 1.0
+       }
+      }
+     },
+     "stroke": {
+      "color": {
+       "srgb": {
+        "r": 0.549,
+        "g": 0.5608,
+        "b": 0.6588,
+        "a": 1.0
+       }
+      },
+      "width": 2
+     },
+     "path": {
+      "points": [
+       {
+        "x": 0.02311,
+        "y": 0.0
+       },
+       {
+        "x": 1.0,
+        "y": 0.0
+       },
+       {
+        "x": 1.0,
+        "y": 0.87778
+       },
+       {
+        "x": 0.97689,
+        "y": 1.0
+       },
+       {
+        "x": 0.0,
+        "y": 1.0
+       },
+       {
+        "x": 0.0,
+        "y": 0.12222
+       }
+      ],
+      "closed": true
+     }
+    },
+    {
+     "id": "cecd84c2-862f-4877-b5fe-01f650104c5a",
+     "name": "Baris 3 kiri",
+     "type": "text",
+     "transform": {
+      "x": 104,
+      "y": 794,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 440,
+      "height": 134
+     },
+     "opacity": 1,
+     "data": {
+      "carousely": {
+       "field": {
+        "kind": "text",
+        "mode": "ai",
+        "prompt": "Baris ke-3, kolom kiri: nama tahap ke-3 dari jadwal di slide ini, urut sesuai skrip, 1 sampai 3 kata. Maksimal 60 karakter (sekitar 8 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Baris ini disembunyikan bila kosong: bila skrip tidak menyebut datanya, kembalikan teks kosong; jangan menulis tanda pisah, 'Segera diumumkan', atau frasa pengganti. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
+        "length": "auto"
+       },
+       "role": "baris-3"
+      }
+     },
+     "box": {
+      "mode": "fixed",
+      "width": 440,
+      "height": 134,
       "autoFit": {
        "enabled": true,
        "min": 24,
@@ -1769,19 +1992,19 @@
      ]
     },
     {
-     "id": "8a10e5e2-abe3-4d96-bfec-c77d85dd57e9",
-     "name": "Baris 2 kanan",
+     "id": "0400f3ff-c8b0-469c-9c3a-d1768d9b78bf",
+     "name": "Baris 3 kanan",
      "type": "text",
      "transform": {
       "x": 560,
-      "y": 710,
+      "y": 794,
       "scaleX": 1,
       "scaleY": 1,
       "rotation": 0
      },
      "size": {
       "width": 420,
-      "height": 180
+      "height": 134
      },
      "opacity": 1,
      "data": {
@@ -1789,16 +2012,16 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Baris ke-2, kolom kanan: tanggal atau keterangan singkat untuk tahap di kiri yang sama, dari skrip. Maksimal 88 karakter (sekitar 13 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Baris ini disembunyikan bila kosong: bila skrip tidak menyebut datanya, kembalikan teks kosong; jangan menulis tanda pisah, 'Segera diumumkan', atau frasa pengganti. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Baris ke-3, kolom kanan: tanggal atau keterangan singkat untuk tahap di kiri yang sama, dari skrip. Maksimal 66 karakter (sekitar 9 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Baris ini disembunyikan bila kosong: bila skrip tidak menyebut datanya, kembalikan teks kosong; jangan menulis tanda pisah, 'Segera diumumkan', atau frasa pengganti. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
         "length": "auto"
        },
-       "role": "baris-2"
+       "role": "baris-3"
       }
      },
      "box": {
       "mode": "fixed",
       "width": 420,
-      "height": 180,
+      "height": 134,
       "autoFit": {
        "enabled": true,
        "min": 24,
@@ -1843,24 +2066,247 @@
      ]
     },
     {
-     "id": "16083795-0a60-457a-9dfa-ef59e202d244",
+     "id": "c59be6c6-6189-4dcd-b69c-d2beb2028e1c",
      "name": "Kartu jadwal",
      "type": "shape",
      "transform": {
       "x": 64,
-      "y": 930,
+      "y": 946,
       "scaleX": 1,
       "scaleY": 1,
       "rotation": 0
      },
      "size": {
       "width": 952,
-      "height": 180
+      "height": 134
      },
      "opacity": 1,
      "data": {
       "carousely": {
-       "role": "baris-3"
+       "role": "baris-4"
+      }
+     },
+     "kind": "path",
+     "cornerRadius": 0,
+     "fill": {
+      "type": "solid",
+      "color": {
+       "srgb": {
+        "r": 0.0824,
+        "g": 0.0824,
+        "b": 0.1529,
+        "a": 1.0
+       }
+      }
+     },
+     "stroke": {
+      "color": {
+       "srgb": {
+        "r": 0.549,
+        "g": 0.5608,
+        "b": 0.6588,
+        "a": 1.0
+       }
+      },
+      "width": 2
+     },
+     "path": {
+      "points": [
+       {
+        "x": 0.02311,
+        "y": 0.0
+       },
+       {
+        "x": 1.0,
+        "y": 0.0
+       },
+       {
+        "x": 1.0,
+        "y": 0.87778
+       },
+       {
+        "x": 0.97689,
+        "y": 1.0
+       },
+       {
+        "x": 0.0,
+        "y": 1.0
+       },
+       {
+        "x": 0.0,
+        "y": 0.12222
+       }
+      ],
+      "closed": true
+     }
+    },
+    {
+     "id": "713837da-9c6c-47c0-a5c2-6bfaea872b48",
+     "name": "Baris 4 kiri",
+     "type": "text",
+     "transform": {
+      "x": 104,
+      "y": 946,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 440,
+      "height": 134
+     },
+     "opacity": 1,
+     "data": {
+      "carousely": {
+       "field": {
+        "kind": "text",
+        "mode": "ai",
+        "prompt": "Baris ke-4, kolom kiri: nama tahap ke-4 dari jadwal di slide ini, urut sesuai skrip, 1 sampai 3 kata. Maksimal 60 karakter (sekitar 8 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Baris ini disembunyikan bila kosong: bila skrip tidak menyebut datanya, kembalikan teks kosong; jangan menulis tanda pisah, 'Segera diumumkan', atau frasa pengganti. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
+        "length": "auto"
+       },
+       "role": "baris-4"
+      }
+     },
+     "box": {
+      "mode": "fixed",
+      "width": 440,
+      "height": 134,
+      "autoFit": {
+       "enabled": true,
+       "min": 24,
+       "max": 42
+      },
+      "verticalAlign": "middle"
+     },
+     "content": [
+      {
+       "runs": [
+        {
+         "text": "Semifinal",
+         "style": {
+          "fontFamily": "Chakra Petch",
+          "fontStyle": "Regular",
+          "fontSize": 42,
+          "axes": {
+           "wght": 700
+          },
+          "fill": {
+           "type": "solid",
+           "color": {
+            "srgb": {
+             "r": 1.0,
+             "g": 1.0,
+             "b": 1.0,
+             "a": 1.0
+            }
+           }
+          },
+          "letterSpacing": 0,
+          "case": "upper"
+         }
+        }
+       ],
+       "style": {
+        "align": "left",
+        "direction": "auto",
+        "lineHeight": 1.05
+       }
+      }
+     ]
+    },
+    {
+     "id": "ffaec93e-5f7f-4b8a-8d21-873af69d0098",
+     "name": "Baris 4 kanan",
+     "type": "text",
+     "transform": {
+      "x": 560,
+      "y": 946,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 420,
+      "height": 134
+     },
+     "opacity": 1,
+     "data": {
+      "carousely": {
+       "field": {
+        "kind": "text",
+        "mode": "ai",
+        "prompt": "Baris ke-4, kolom kanan: tanggal atau keterangan singkat untuk tahap di kiri yang sama, dari skrip. Maksimal 66 karakter (sekitar 9 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Baris ini disembunyikan bila kosong: bila skrip tidak menyebut datanya, kembalikan teks kosong; jangan menulis tanda pisah, 'Segera diumumkan', atau frasa pengganti. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
+        "length": "auto"
+       },
+       "role": "baris-4"
+      }
+     },
+     "box": {
+      "mode": "fixed",
+      "width": 420,
+      "height": 134,
+      "autoFit": {
+       "enabled": true,
+       "min": 24,
+       "max": 36
+      },
+      "verticalAlign": "middle"
+     },
+     "content": [
+      {
+       "runs": [
+        {
+         "text": "23 Januari",
+         "style": {
+          "fontFamily": "Chakra Petch",
+          "fontStyle": "Regular",
+          "fontSize": 36,
+          "axes": {
+           "wght": 500
+          },
+          "fill": {
+           "type": "solid",
+           "color": {
+            "srgb": {
+             "r": 0.0,
+             "g": 0.898,
+             "b": 1.0,
+             "a": 1.0
+            }
+           }
+          },
+          "letterSpacing": 0,
+          "case": "none"
+         }
+        }
+       ],
+       "style": {
+        "align": "right",
+        "direction": "auto",
+        "lineHeight": 1.1
+       }
+      }
+     ]
+    },
+    {
+     "id": "5ba233d7-cec3-41bb-a092-f97576063eaf",
+     "name": "Kartu jadwal",
+     "type": "shape",
+     "transform": {
+      "x": 64,
+      "y": 1098,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 952,
+      "height": 134
+     },
+     "opacity": 1,
+     "data": {
+      "carousely": {
+       "role": "baris-5"
       }
      },
      "kind": "path",
@@ -1918,19 +2364,19 @@
      }
     },
     {
-     "id": "cecd84c2-862f-4877-b5fe-01f650104c5a",
-     "name": "Baris 3 kiri",
+     "id": "739494c2-0a2a-46a5-b46b-fbe9fa81ca6e",
+     "name": "Baris 5 kiri",
      "type": "text",
      "transform": {
       "x": 104,
-      "y": 930,
+      "y": 1098,
       "scaleX": 1,
       "scaleY": 1,
       "rotation": 0
      },
      "size": {
       "width": 440,
-      "height": 180
+      "height": 134
      },
      "opacity": 1,
      "data": {
@@ -1938,16 +2384,16 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Baris ke-3, kolom kiri: nama tahap ke-3 dari jadwal di slide ini, urut sesuai skrip, 1 sampai 3 kata. Maksimal 80 karakter (sekitar 11 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Baris ini disembunyikan bila kosong: bila skrip tidak menyebut datanya, kembalikan teks kosong; jangan menulis tanda pisah, 'Segera diumumkan', atau frasa pengganti. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Baris ke-5, kolom kiri: nama tahap ke-5 dari jadwal di slide ini, urut sesuai skrip, 1 sampai 3 kata. Maksimal 60 karakter (sekitar 8 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Baris ini disembunyikan bila kosong: bila skrip tidak menyebut datanya, kembalikan teks kosong; jangan menulis tanda pisah, 'Segera diumumkan', atau frasa pengganti. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
         "length": "auto"
        },
-       "role": "baris-3"
+       "role": "baris-5"
       }
      },
      "box": {
       "mode": "fixed",
       "width": 440,
-      "height": 180,
+      "height": 134,
       "autoFit": {
        "enabled": true,
        "min": 24,
@@ -1992,19 +2438,19 @@
      ]
     },
     {
-     "id": "0400f3ff-c8b0-469c-9c3a-d1768d9b78bf",
-     "name": "Baris 3 kanan",
+     "id": "b29de5b6-01f3-44c7-b771-71ce7c26c511",
+     "name": "Baris 5 kanan",
      "type": "text",
      "transform": {
       "x": 560,
-      "y": 930,
+      "y": 1098,
       "scaleX": 1,
       "scaleY": 1,
       "rotation": 0
      },
      "size": {
       "width": 420,
-      "height": 180
+      "height": 134
      },
      "opacity": 1,
      "data": {
@@ -2012,16 +2458,16 @@
        "field": {
         "kind": "text",
         "mode": "ai",
-        "prompt": "Baris ke-3, kolom kanan: tanggal atau keterangan singkat untuk tahap di kiri yang sama, dari skrip. Maksimal 88 karakter (sekitar 13 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Baris ini disembunyikan bila kosong: bila skrip tidak menyebut datanya, kembalikan teks kosong; jangan menulis tanda pisah, 'Segera diumumkan', atau frasa pengganti. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
+        "prompt": "Baris ke-5, kolom kanan: tanggal atau keterangan singkat untuk tahap di kiri yang sama, dari skrip. Maksimal 66 karakter (sekitar 9 kata); kalau bahan lebih panjang, ringkas jadi frasa utuh, jangan terpotong. Baris ini disembunyikan bila kosong: bila skrip tidak menyebut datanya, kembalikan teks kosong; jangan menulis tanda pisah, 'Segera diumumkan', atau frasa pengganti. Jangan mengarang angka, nama, atau kutipan. Tanpa tanda kurung.",
         "length": "auto"
        },
-       "role": "baris-3"
+       "role": "baris-5"
       }
      },
      "box": {
       "mode": "fixed",
       "width": 420,
-      "height": 180,
+      "height": 134,
       "autoFit": {
        "enabled": true,
        "min": 24,
