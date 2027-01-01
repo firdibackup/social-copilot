@@ -14,7 +14,7 @@ export const ALERT = 'rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-
 
 export function IconButton({ icon: Icon, label, keys, active, className, ...rest }: { icon: IconType; label: string; keys?: string; active?: boolean } & ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
-    <button type="button" aria-label={label} title={keys ? `${label} (${keys})` : label} aria-pressed={active}
+    <button type="button" aria-label={label} title={label} data-keys={keys} aria-pressed={active}
       className={cx('inline-flex size-9 shrink-0 items-center justify-center rounded-lg disabled:opacity-35', active ? 'bg-accent-soft text-accent-deep' : 'text-ink hover:bg-zinc-100', FOCUS, className)} {...rest}>
       <Icon size={18} aria-hidden="true" />
     </button>

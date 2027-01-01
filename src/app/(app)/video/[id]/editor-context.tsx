@@ -8,6 +8,7 @@ import type { PlayerState } from '@/lib/video/engine/browser/player'
 import type { VideoCover, VideoMedia, VideoProjectDetail } from '@/lib/video/options'
 import type { MediaActions } from './media-panel'
 import type { ItemActions } from './use-actions'
+import type { Cutouts } from './use-cutouts'
 import type { Playhead } from './use-player'
 import type { Edit, SaveState } from './use-project'
 import type { RenderState } from './use-render'
@@ -77,6 +78,8 @@ export interface Editor {
   media: MediaActions
   /** The account's files and uploads. */
   library: Library
+  /** The backgrounds being taken away. */
+  cutouts: Cutouts
   /** Every sentence of the video and the voice that reads it. */
   voices: Voices
 

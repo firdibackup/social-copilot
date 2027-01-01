@@ -39,7 +39,7 @@ export function Preview() {
     if (document.fullscreenElement) void document.exitFullscreen()
     else void frame.current?.requestFullscreen()
   }
-  useShortcuts({ f: toggleFull }, finishAt === null)
+  useShortcuts({ f: toggleFull, 'mod+shift+f': toggleFull }, finishAt === null)
 
   // An older Safari draws without filters: say it once, the finished video has them.
   const told = useRef(false)

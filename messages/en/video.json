@@ -52,6 +52,8 @@
     "image": "We could not make the picture. Describe what you want, at least 3 letters, then try again.",
     "subtitle": "We could not make subtitles from this audio. Try again in a moment, or type them yourself.",
     "no_speech": "No speech was heard in this part. Pick another part, or type it yourself.",
+    "no_subject": "There is no clear person or object in this picture, so its background can't be removed. Try another photo or part of the video.",
+    "cutout_long": "Removing the background works for pieces of up to 30 seconds. Split the clip first (press K), then try again.",
     "license_limits": "The licence of this file asks for more than naming the author (for example, that your video must be shared under the same licence), or limits how it can be used. So we do not use it. Pick another file.",
     "start_late": "The start is past the end of the file. Pick a smaller number.",
     "article_unreadable": "This story cannot be read from its site. Pick another story.",
@@ -87,7 +89,8 @@
     "drawing": "Making the video file",
     "saving": "Saving",
     "painting": "Making the picture",
-    "listening": "Listening to the speech"
+    "listening": "Listening to the speech",
+    "cutting": "Removing the background"
   },
   "list": {
     "title": "Video editor",
@@ -903,7 +906,7 @@
     "snap": "Snap to edges",
     "zoom": "Timeline zoom",
     "fit": "Fit",
-    "fitAll": "Show the whole video (Shift+1)",
+    "fitAll": "Show the whole video",
     "shortcuts": "Keyboard shortcuts",
     "close": "Close",
     "firstClip": "Add the first photo or video",
@@ -963,7 +966,12 @@
       "apart": "Take a component apart",
       "layer": "One layer forward or backward",
       "layerEnd": "To the front or the back layer",
-      "stack": "Stack a clip on top, or back to its track"
+      "stack": "Stack a clip on top, or back to its track",
+      "copy": "Copy",
+      "cutItems": "Cut",
+      "paste": "Paste",
+      "cuts": "To the cut before or after",
+      "sides": "Select everything left or right of the playhead"
     },
     "panel": {
       "manyHint": "Drag in the timeline to move them all. Split, duplicate and delete are above the timeline.",
@@ -1312,6 +1320,19 @@
       "colorBusy": "Reading the colours…",
       "colorDone": "Light and colour set right."
     },
+    "cutout": {
+      "title": "Remove background",
+      "start": "Remove background",
+      "waiting": "Waiting for its turn…",
+      "busy": "Removing the background… {percent}%",
+      "hint": "The main person or object stays and the background becomes see-through. No credits needed.",
+      "hintFilm": "It takes about 10 seconds for each second of video. You can keep editing while you wait.",
+      "done": "The background is gone.",
+      "restore": "Bring the background back",
+      "restored": "The background is back.",
+      "isCut": "The background is gone. Put another picture or video below it for a new one.",
+      "gone": "The clip was replaced or deleted, so its background was left alone."
+    },
     "textGroups": {
       "label": "Text style groups",
       "own": "Picks",
@@ -1353,7 +1374,15 @@
         "corner": "Small in the corner"
       }
     },
-    "higher": "Change height"
+    "higher": "Change height",
+    "copy": "Copy",
+    "cutItems": "Cut",
+    "paste": "Paste",
+    "copied": "Copied. Move the playhead, then paste.",
+    "cutOut": "Cut. Move the playhead, then paste.",
+    "pasted": "Pasted at the playhead.",
+    "copyNothing": "Select a clip, text or sound first.",
+    "pasteNothing": "Nothing copied yet. Select a clip, then Copy."
   },
   "stock": {
     "backgroundsHint": "Click to put one in as a background. Words and pictures can go on top of it.",
@@ -1534,7 +1563,10 @@
       "inVideo": "In this video",
       "empty": "This video is still empty",
       "emptyText": "Add a photo or a video to start.",
-      "laptop": "Cutting and arranging clips is easier on a laptop."
+      "laptop": "Cutting and arranging clips is easier on a laptop.",
+      "copy": "Copy",
+      "cut": "Cut",
+      "paste": "Paste"
     }
   },
   "reelLabel": {

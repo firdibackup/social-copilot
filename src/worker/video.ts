@@ -86,5 +86,5 @@ async function trendLoop(): Promise<void> {
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => stopping.abort(new Error('worker berhenti')))
 
-console.log('[video] berjalan: render/subtitle, naskah, reel, suara, gambar AI, dan berkas; satu kerja berat pada satu waktu')
-void Promise.all([jobLoop(['render', 'subtitle']), jobLoop(['script']), jobLoop(['reel']), jobLoop(['voice']), jobLoop(['image']), jobLoop(['media', 'import']), sweepLoop(), planLoop(), trendLoop()]).then(() => console.log('[video] berhenti'))
+console.log('[video] berjalan: render/subtitle, naskah, reel, suara, gambar AI, hapus latar, dan berkas; satu kerja berat pada satu waktu')
+void Promise.all([jobLoop(['render', 'subtitle']), jobLoop(['script']), jobLoop(['reel']), jobLoop(['voice']), jobLoop(['image']), jobLoop(['cutout']), jobLoop(['media', 'import']), sweepLoop(), planLoop(), trendLoop()]).then(() => console.log('[video] berhenti'))

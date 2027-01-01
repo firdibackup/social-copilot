@@ -37,7 +37,7 @@ export function TextPanel() {
   return (
     <>
       <div className="px-4 pt-1 pb-3">
-        <button type="button" className={cx(PRIMARY, 'w-full')} title={`${t('newText')} (T)`} onClick={() => addText(editor, TEXT_PRESETS[0])}><Plus size={16} aria-hidden="true" />{t('newText')}</button>
+        <button type="button" className={cx(PRIMARY, 'w-full')} title={t('newText')} data-keys="T" onClick={() => addText(editor, TEXT_PRESETS[0])}><Plus size={16} aria-hidden="true" />{t('newText')}</button>
       </div>
       <Sided label={t('textGroups.label')} value={part} options={[...LOOKS.map(({ id }) => id), 'stickers' as const].map((id) => [id, t(`textGroups.${id}`)] as const)} onChange={setPart}>
         {looks

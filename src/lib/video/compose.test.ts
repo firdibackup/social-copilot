@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { creditLines, cutByLimit, evenWords, followMusic, insertClip, insertMusic, insertOverlay, insertVoice, placeTranscript, playedPart, replaceFile, replaceVoice, rewriteLine, startWith, stockCredit, captionLines } from './compose'
+import { creditLines, cutByLimit, evenWords, followMusic, insertClip, insertMusic, insertOverlay, insertVoice, placeTranscript, playedPart, replaceFile, replaceVoice, rewriteLine, startWith, stockCredit, captionLines, withCutout, withoutCutout } from './compose'
 import { emptyDoc, newAudio, newClip, newText, shortCredit, textHeight } from './defaults'
 import { showClipAt } from './engine/arrange'
 import { redo, startHistory, step, undo } from './history'
@@ -292,4 +292,45 @@ it('writes a long maker\'s name short on the picture and gives two pictures at o
   expect(Math.abs(first.transform.y - second.transform.y)).toBeGreaterThanOrEqual(textHeight(first, '9:16'))
   // Another file in its place takes the short line off again.
   expect(replaceFile(clip, clip.clips[0].id, file(), long).texts).toEqual([])
+})
+
+describe('a file without its background', () => {
+  const key = { color: '#00ff00', similarity: 0.1, smooth: 0.3, spill: 0.8, shadow: 0 }
+  const film = file({ kind: 'video', durationMs: 20_000, hasAudio: true })
+  const cut = { ...film, id: id(2), durationMs: 6000, cut: { from: film.id, startMs: 4500, key } }
+  const plain = () => {
+    const doc = insertClip(emptyDoc(), film, 0)!.doc
+    return { ...doc, clips: [{ ...doc.clips[0], id: 'a', durationMs: 5000, media: { ...doc.clips[0].media, trimStartMs: 5000, volume: 0.4 } as never }] }
+  }
+
+  it('takes the place of the film at the same moment, see-through, and gives it back', () => {
+    const doc = plain()
+    const done = withCutout(doc, 'a', cut)
+    expect(done.clips[0]).toMatchObject({ media: { assetId: id(2), trimStartMs: 500, volume: 0.4 }, effects: { key }, durationMs: 5000 })
+    expect(parseVideoDoc(done)).toEqual(done)
+    expect(withoutCutout(done, 'a', cut).clips[0]).toEqual({ ...doc.clips[0], effects: undefined })
+  })
+
+  it('has no blurred bands of itself behind it, and gets them back with its background', () => {
+    const doc = plain()
+    const blurred = { ...doc, clips: [{ ...doc.clips[0], fit: 'blur' as const }] }
+    const done = withCutout(blurred, 'a', cut)
+    expect(done.clips[0].fit).toBe('contain')
+    expect(withoutCutout(done, 'a', cut).clips[0].fit).toBe('blur')
+  })
+
+  it('finds its clip inside a component, and leaves one with another file alone', () => {
+    const inside = { ...emptyDoc(), clips: [newClip({ kind: 'group', name: 'A', trimStartMs: 0, speed: 1, volume: 1, clips: plain().clips, overlays: [], texts: [], audio: [] }, 5000)] }
+    expect(withCutout(inside, 'a', cut).clips[0].media).toMatchObject({ clips: [{ media: { assetId: id(2) } }] })
+    const other = replaceFile(plain(), 'a', file({ id: id(3) }), '')
+    expect(withCutout(other, 'a', cut)).toBe(other)
+  })
+
+  it('is see-through wherever it is put, until another file takes its place', () => {
+    const layer = insertOverlay(plain(), cut, 0)!
+    expect(layer.doc.overlays[0].effects).toEqual({ key })
+    const put = replaceFile(plain(), 'a', cut, '')
+    expect(put.clips[0].effects).toEqual({ key })
+    expect(replaceFile(put, 'a', film, '', true).clips[0].effects).toBeUndefined()
+  })
 })

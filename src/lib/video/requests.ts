@@ -29,13 +29,13 @@ import { VideoError } from './error'
 import { assertExportLength, exportTerms } from './export-terms'
 import { hitCredit } from './fetch-hit'
 import { isRatio } from './image-prompt'
-import type { ImagePayload, ImportPayload, SubtitlePayload, VoicePayload } from './job-runner'
+import type { CutoutPayload, ImagePayload, ImportPayload, SubtitlePayload, VoicePayload } from './job-runner'
 import { captionCost } from './caption-ai'
 import { isCurrent } from './doc-key'
 import { cancelVideoJob, dailyLimit, enqueueVideoJob, getVideoJob, openReelProject, reelDraft, retryVideoJob, saveReelDraft, scriptPayload } from './jobs'
 import { createVideoAsset, loadVideoAssets, type NewVideoAsset } from './media'
 import { providerFile, providerReady } from './media-search'
-import { IMAGE_PROMPT_MAX, isVoice, MIN_RENDER_MS, REEL_UNITS, VOICE_TEXT_MAX, type MediaHit, type PostPlan } from './options'
+import { CUTOUT_MAX_MS, IMAGE_PROMPT_MAX, isVoice, MIN_RENDER_MS, REEL_UNITS, VOICE_TEXT_MAX, type MediaHit, type PostPlan } from './options'
 import { getProjectPost, loadVideoProject } from './projects'
 import { videoLabels } from './reel-labels'
 import { dropFailedPlans, openPlan, placeReelPost, planOnOpenRender, type PostPlanned } from './reel-plan'
@@ -45,6 +45,8 @@ import { repairSpoken } from './spoken'
 import { docEndMs } from './timeline'
 
 const DAY_MS = 86_400_000
+/** A little more of a film than is shown, for the transitions beside it. */
+const CUTOUT_ROOM_MS = 1500
 
 /** What the browser asks for, checked, then handed to the queue. The routes under /api/video call these. */
 
@@ -145,7 +147,7 @@ export async function requestImport(scope: AccountScope, body: Record<string, un
 }
 
 /** A file that is still to come, and the job that makes it. */
-async function enqueueForAsset(scope: AccountScope, kind: 'import' | 'image', asset: NewVideoAsset, payload: object): Promise<{ id: string; jobId: string }> {
+async function enqueueForAsset(scope: AccountScope, kind: 'import' | 'image' | 'cutout', asset: NewVideoAsset, payload: object): Promise<{ id: string; jobId: string }> {
   if (!(await hasStorageRoom(scope.userId, 0, 'video'))) throw new VideoError('storage')
   const id = await createVideoAsset(scope, asset)
   try {
@@ -183,6 +185,35 @@ export async function requestSubtitle(scope: AccountScope, body: Record<string, 
   if (endMs - startMs < 500) throw new VideoError('no_speech')
   const payload: SubtitlePayload = { startMs, endMs, language: body.language === 'en' ? 'en' : 'id' }
   return enqueueVideoJob(scope, { kind: 'subtitle', assetId: file.id, payload })
+}
+
+/** One of the owner's photos, or `startMs`..`endMs` of one of their films, without its background: a file of its own. */
+export async function requestCutout(scope: AccountScope, body: Record<string, unknown>): Promise<{ id: string; jobId: string }> {
+  const { files: [file], photos: [photo] } = await loadVideoAssets(scope.userId, [uuid(body.assetId, 'asset_missing')])
+  if (photo) return cutoutOf(scope, { kind: 'image', origin: photo.origin === 'ai' ? 'ai' : 'upload', cut: { from: photo.id, startMs: 0 } }, 0)
+  if (file?.status !== 'ready' || file.kind === 'audio' || !file.storage_path) throw new VideoError('asset_missing')
+  const length = file.kind === 'video' ? file.duration_ms ?? 0 : 0
+  const startMs = whole(body.startMs, 0, Math.max(0, length - 200))
+  const endMs = whole(body.endMs, Math.min(length, startMs + 200), length)
+  if (endMs - startMs > CUTOUT_MAX_MS + CUTOUT_ROOM_MS) throw new VideoError('cutout_long')
+  // It stays as much someone else's as the file it is made of.
+  const asset = { kind: file.kind, origin: file.origin, title: file.title, license: file.license, credit: file.credit, sourceUrl: file.source_url ?? '', cut: { from: file.id, startMs } }
+  return cutoutOf(scope, asset, endMs)
+}
+
+/** The one that was made before, or is being made, when it is the same picture or part. */
+async function cutoutOf(scope: AccountScope, asset: NewVideoAsset & { cut: { from: string; startMs: number } }, endMs: number): Promise<{ id: string; jobId: string }> {
+  const payload = { endMs } satisfies CutoutPayload
+  const { data: made, error } = await db().from('video_assets').select('id').eq('user_id', scope.userId).eq('account_id', scope.accountId)
+    .eq('cut_from', asset.cut.from).eq('cut_start_ms', asset.cut.startMs).in('status', ['processing', 'ready'])
+  if (error) throw new Error(`Gagal mencari file tanpa latar: ${describeError(error)}`)
+  if (made.length) {
+    const { data: job, error: jobError } = await db().from('video_jobs').select('id, asset_id').eq('kind', 'cutout').in('asset_id', made.map(({ id }) => id as string))
+      .contains('payload', payload).in('status', ['pending', 'running', 'ready']).limit(1).maybeSingle()
+    if (jobError) throw new Error(`Gagal mencari file tanpa latar: ${describeError(jobError)}`)
+    if (job) return { id: job.asset_id as string, jobId: job.id as string }
+  }
+  return enqueueForAsset(scope, 'cutout', asset, payload)
 }
 
 export async function requestVoice(scope: AccountScope, body: Record<string, unknown>): Promise<string> {

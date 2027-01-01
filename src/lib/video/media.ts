@@ -5,6 +5,7 @@ import { AssetInUseError, deleteAsset, signMediaUrls } from '../assets'
 import { describeError } from '../errors'
 import { hasStorageRoom } from '../storage-quota'
 import { db, unwrap } from '../supabase'
+import type { ChromaKey } from './doc'
 import { VideoError } from './error'
 import { enqueueVideoJob } from './jobs'
 import { newestFirst } from './library'
@@ -37,8 +38,11 @@ export interface VideoAssetRow {
   source_url: string | null
   error_code: string | null
   created_at: string
+  cut_from: string | null
+  cut_start_ms: number
+  cut_key: ChromaKey | null
 }
-const COLUMNS = 'id, user_id, account_id, kind, status, origin, title, raw_path, storage_path, proxy_path, poster_path, duration_ms, width, height, size_bytes, has_audio, waveform, license, credit, source_url, error_code, created_at'
+const COLUMNS = 'id, user_id, account_id, kind, status, origin, title, raw_path, storage_path, proxy_path, poster_path, duration_ms, width, height, size_bytes, has_audio, waveform, license, credit, source_url, error_code, created_at, cut_from, cut_start_ms, cut_key'
 // ponytail: newest 200 only; add pages once someone's library outgrows it.
 const LIBRARY_LIMIT = 200
 // As many of the owner's photos, and as many AI results, as the Aset page shows.
@@ -53,6 +57,7 @@ async function toMedia(rows: readonly VideoAssetRow[]): Promise<VideoMedia[]> {
     durationMs: row.duration_ms ?? 0, width: row.width ?? 0, height: row.height ?? 0, hasAudio: row.has_audio,
     waveform: Array.isArray(row.waveform) ? row.waveform : [], credit: row.credit, sourceUrl: row.source_url ?? '',
     error: row.status !== 'failed' ? null : isVideoError(row.error_code) ? row.error_code : 'server',
+    ...(row.cut_from && { cut: { from: row.cut_from, startMs: row.cut_start_ms, key: row.cut_key } }),
   }))
 }
 
@@ -111,6 +116,8 @@ export interface NewVideoAsset {
   sourceUrl?: string
   rightsConfirmed?: boolean
   rawPath?: string
+  /** What it is made of by taking the background away, and where in that it begins. */
+  cut?: { from: string; startMs: number }
   /** The stored files, for one that is usable from the start. */
   file?: PreparedFile
 }
@@ -120,13 +127,13 @@ export async function createVideoAsset({ userId, accountId }: AccountScope, asse
     id, user_id: userId, account_id: accountId, kind: asset.kind, origin: asset.origin, status: asset.status ?? 'processing',
     title: (asset.title ?? '').slice(0, 200), license: (asset.license ?? '').slice(0, 200), credit: (asset.credit ?? '').slice(0, 300),
     source_url: asset.sourceUrl && Buffer.byteLength(asset.sourceUrl) <= 2000 ? asset.sourceUrl : null,
-    rights_confirmed_at: asset.rightsConfirmed ? new Date().toISOString() : null, raw_path: asset.rawPath ?? null, ...(asset.file && { ...asset.file, status: 'ready' }),
+    rights_confirmed_at: asset.rightsConfirmed ? new Date().toISOString() : null, raw_path: asset.rawPath ?? null, ...(asset.cut && { cut_from: asset.cut.from, cut_start_ms: asset.cut.startMs }), ...(asset.file && { ...asset.file, status: 'ready' }),
   }).select('id'))
   return id
 }
 
 /** The worker finished a file that was waited for; false when it was deleted or cancelled meanwhile. */
-export async function finishVideoAsset(id: string, file: PreparedFile, facts: Partial<Pick<VideoAssetRow, 'title' | 'license' | 'credit' | 'source_url'>> = {}): Promise<boolean> {
+export async function finishVideoAsset(id: string, file: PreparedFile, facts: Partial<Pick<VideoAssetRow, 'title' | 'license' | 'credit' | 'source_url' | 'cut_key'>> = {}): Promise<boolean> {
   const rows = unwrap(await db().from('video_assets').update({ ...facts, ...file, raw_path: null, status: 'ready', error_code: null })
     .eq('id', id).eq('status', 'processing').select('id')) as unknown[]
   return rows.length > 0

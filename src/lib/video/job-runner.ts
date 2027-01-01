@@ -12,7 +12,8 @@ import { GenerationCancelled, watchGeneration } from '../generation-cancellation
 import { generateImage } from '../nine-router'
 import { isTransientSlideError } from '../slide-generation'
 import { db, unwrap } from '../supabase'
-import { VIDEO_SIZES, type CaptionWord, type VideoRatio } from './doc'
+import { VIDEO_SIZES, type CaptionWord, type ChromaKey, type VideoRatio } from './doc'
+import { cutFilm, cutPhoto } from './cutout'
 import { docKey } from './doc-key'
 import { downloadLink, LINK_CLIP_MS, LINK_MAX_MS } from './download'
 import { renderVideo, transcribe, TranscribeError } from './engine/server'
@@ -20,7 +21,7 @@ import { answered, VideoError } from './error'
 import { assertExportLength, exportTerms } from './export-terms'
 import { videoErrorCode } from './error-code'
 import { fetchHit } from './fetch-hit'
-import { cutSound, ffmpegPath, ffprobePath } from './ffmpeg'
+import { cutSound, ffmpegPath, ffprobePath, probe } from './ffmpeg'
 import { heavy } from './heavy'
 import { editorImagePrompt, IMAGE_SIZES } from './image-prompt'
 import { settleVideoJob, updateVideoJob, videoJobActive, type VideoJobRow } from './jobs'
@@ -165,6 +166,34 @@ async function runSubtitle(context: JobContext): Promise<{ assetId: string; lang
   return { assetId: row.id, language: heard.language, words }
 }
 
+export interface CutoutPayload { endMs?: number }
+
+/** A photo or a part of a film without its background, as a file of its own. Free: the model runs here. */
+async function runCutout(context: JobContext): Promise<unknown> {
+  const { job, scope, dir, signal, report } = context
+  const row = await assetOf(context)
+  if (row.status === 'ready') return { assetId: row.id }
+  report('fetching', 5)
+  const { files: [film], photos: [photo] } = await loadVideoAssets(scope.userId, row.cut_from ? [row.cut_from] : [])
+  const path = film?.storage_path ?? null
+  const url = path ? (await signVideoPaths([path])).get(path) : photo && (await signMediaUrls([photo.storage_path]))[0]
+  const [source, made] = [join(dir, 'source'), join(dir, 'cutout')]
+  if (!url || !(await saveSigned(url, source, signal))) throw new VideoError('asset_missing')
+  report('cutting', 10)
+  let key: ChromaKey | null = null
+  if (row.kind === 'image') await heavy(signal, () => cutPhoto(source, made, dir, signal))
+  else {
+    const info = await probe(source, signal)
+    const part = { startMs: row.cut_start_ms, endMs: Math.min(info.durationMs, (job.payload as CutoutPayload).endMs ?? info.durationMs) }
+    key = await heavy(signal, () => cutFilm(source, info, made, dir, part, signal, (done) => report('cutting', 10 + done * 70)))
+  }
+  report('converting', 80)
+  const file = await prepareFile(scope.userId, row.id, made, dir, { wanted: row.kind, signal, onProgress: (done) => report('converting', 80 + done * 18) })
+  await context.check()
+  if (!(await finishVideoAsset(row.id, file, { cut_key: key }))) await removeVideoFiles([file.storage_path, file.proxy_path, file.poster_path])
+  return { assetId: row.id }
+}
+
 /** The document's files on this machine, by asset id. One that is gone is left out: the render shows the background there. */
 async function fetchFiles(userId: string, ids: readonly string[], dir: string, signal: AbortSignal): Promise<Record<string, RenderFile>> {
   const { files, photos } = await loadVideoAssets(userId, ids)
@@ -264,7 +293,7 @@ export async function processVideoJob(job: VideoJobRow, stopping: AbortSignal): 
     // These two end the job in the same transaction that stores what they made.
     if (job.kind === 'reel') await makeReel(context, job.payload as unknown as ReelPayload)
     else if (job.kind === 'render') await runRender(context)
-    else await settleVideoJob(job, 'ready', { result: await ({ script: runScript, media: runMedia, import: runImport, voice: runVoice, image: runImage, subtitle: runSubtitle })[job.kind](context) })
+    else await settleVideoJob(job, 'ready', { result: await ({ script: runScript, media: runMedia, import: runImport, voice: runVoice, image: runImage, subtitle: runSubtitle, cutout: runCutout })[job.kind](context) })
   } catch (error) {
     try {
       if (error instanceof GenerationCancelled) {

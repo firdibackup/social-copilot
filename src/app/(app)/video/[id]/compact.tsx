@@ -1,6 +1,6 @@
 'use client'
 
-import { ArrowDown, ArrowDownToLine, ArrowLeft, ArrowLeftToLine, ArrowRightToLine, ArrowUp, ChevronLeft, ChevronRight, Component as ComponentIcon, FolderOpen, Layers2, Plus, Scissors, Trash2, Ungroup } from 'lucide-react'
+import { ArrowDown, ArrowDownToLine, ArrowLeft, ArrowLeftToLine, ArrowRightToLine, ArrowUp, ChevronLeft, ChevronRight, ClipboardPaste, Component as ComponentIcon, Copy, FolderOpen, Layers2, Plus, Scissors, SquareSplitHorizontal, Trash2, Ungroup } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { Fragment, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { frameAtOrAfter, joints, nearestJoint, showClipAt, type Joint } from '@/lib/video/engine/arrange'
@@ -20,7 +20,7 @@ import { PanelBodies } from './left-panel'
 import { useMediaName } from './media-name'
 import { Preview } from './preview'
 import { useClipAtPlayhead } from './tiles'
-import { useCommands } from './timeline-commands'
+import { useCanPaste, useCommands } from './timeline-commands'
 import { PANEL_ICONS } from './tool-rail'
 import { usePlayhead } from './use-player'
 
@@ -91,6 +91,7 @@ export function Compact() {
           )}
           <div hidden={item}>
             {total === 0 && <Empty />}
+            {!locked && <PasteTool />}
             {!locked && <Placed />}
             <PanelBodies />
           </div>
@@ -174,10 +175,11 @@ function ItemTools() {
   const c = useTranslations('video.komponen')
   const l = useTranslations('video.lapis')
   const commands = useCommands()
+  const canPaste = useCanPaste()
   if (!selectedId || selectedId === CAPTIONS_ID) return null
   const at = doc.clips.findIndex((clip) => clip.id === selectedId)
   const tools: [string, IconType, () => void, boolean?][] = [
-    [h('split'), Scissors, commands.split],
+    [h('split'), SquareSplitHorizontal, commands.split],
     [h('cutBefore'), ArrowLeftToLine, () => commands.trim('before')],
     [h('cutAfter'), ArrowRightToLine, () => commands.trim('after')],
     ...(at >= 0 ? [[h('earlier'), ChevronLeft, () => actions.move(-1), at === 0], [h('later'), ChevronRight, () => actions.move(1), at === doc.clips.length - 1]] as typeof tools : []),
@@ -186,6 +188,9 @@ function ItemTools() {
     ...(at >= 0 && selection.length === 1 && doc.clips.length > 1 ? [[l('liftShort'), Layers2, () => commands.lift()]] as typeof tools : []),
     ...(selection.length === 1 && doc.overlays.some((item) => item.id === selectedId && canLower(item)) ? [[l('lowerShort'), ArrowDownToLine, () => commands.lower()]] as typeof tools : []),
     ...(hasLayer(doc, selection) ? [[l('up'), ArrowUp, () => commands.order('forward')], [l('down'), ArrowDown, () => commands.order('backward')]] as typeof tools : []),
+    [h('copy'), Copy, commands.copy],
+    [h('cut'), Scissors, commands.cut],
+    ...(canPaste ? [[h('paste'), ClipboardPaste, commands.paste]] as typeof tools : []),
     [h('remove'), Trash2, commands.remove],
   ]
   return (
@@ -196,6 +201,14 @@ function ItemTools() {
       <p className="text-xs text-ink-muted">{h('cutHint')}</p>
     </div>
   )
+}
+
+/** After cutting nothing is selected, so what was cut needs a way back of its own. */
+function PasteTool() {
+  const h = useTranslations('video.halaman.compact')
+  const commands = useCommands()
+  if (!useCanPaste()) return null
+  return <div className="px-4 pb-3"><button type="button" onClick={commands.paste} className={cx(SECONDARY, 'w-full gap-1.5')}><ClipboardPaste size={16} aria-hidden="true" />{h('paste')}</button></div>
 }
 
 /** What the open tool already put in the video, which a laptop shows in its timeline. */
