@@ -17,7 +17,7 @@ export const VIDEO_ERRORS = [
   'too_big', 'too_long', 'bad_file', 'rights_missing', 'bad_link', 'link_long', 'link_unsupported', 'source_blocked', 'source_failed', 'no_license', 'license_limits', 'license_sharealike', 'start_late',
   'trend_missing', 'trend_locked', 'article_unreadable', 'tiktok_unreadable', 'script', 'script_short', 'script_long', 'script_line', 'script_missing', 'script_chat', 'no_pictures', 'pictures_busy', 'voice', 'image', 'subtitle', 'no_speech', 'in_use',
   'trial_length', 'not_rendered', 'already_published', 'post_locked', 'post_publishing', 'caption_long', 'time_invalid', 'publish_closed',
-  'platform_missing', 'platform_locked', 'threads_missing', 'plan_needed', 'tiktok_refused', 'reels_closed', 'story_sensitive',
+  'platform_missing', 'platform_locked', 'threads_missing', 'plan_needed', 'tiktok_refused', 'tiktok_not_original', 'reels_closed', 'story_sensitive',
 ] as const
 /** A second try ends the same way: no Coba lagi for these. */
 export const FINAL_ERRORS: readonly VideoErrorCode[] = ['reels_closed', 'reel_exists', 'story_sensitive']
@@ -27,6 +27,16 @@ export const isVideoError = (value: unknown): value is VideoErrorCode => VIDEO_E
 /** What a running job is doing, as a key of video.json `steps`. */
 export const JOB_STEPS = ['', 'reading', 'writing', 'dressing', 'voice', 'visuals', 'visuals_waiting', 'rewriting', 'assembling', 'fetching', 'converting', 'painting', 'listening', 'preparing', 'drawing', 'saving'] as const
 export type JobStep = (typeof JOB_STEPS)[number]
+
+/** Places where people post videos of their own: what comes from there is someone else's work. */
+const SITES = [
+  'youtube.com', 'youtu.be', 'tiktok.com', 'instagram.com', 'facebook.com', 'fb.watch', 'twitter.com', 'x.com', 'vimeo.com', 'dailymotion.com', 'dai.ly',
+  'threads.net', 'threads.com', 'pinterest.com', 'pin.it', 'reddit.com', 'twitch.tv', 'streamable.com',
+]
+export const isVideoSite = (hostname: string) => {
+  const host = hostname.toLowerCase()
+  return SITES.some((site) => host === site || host.endsWith(`.${site}`))
+}
 
 /** A component the account keeps, for any of its videos. */
 export interface SavedComponent { id: string; name: string; media: Component }

@@ -3,6 +3,7 @@ import { getCurrentPeriod } from '@/lib/billing'
 import { markTikTokSent, setTikTokPublishId, settleTikTok, type ClaimedTikTok } from '@/lib/post-tiktok'
 import { getMediaPaths } from '@/lib/posts'
 import { fetchTikTokCreator, fetchTikTokPostStatus, startTikTokPhotoPost, startTikTokVideoPost, TikTokApiError } from '@/lib/tiktok-api'
+import { postContentProblem } from '@/lib/tiktok-content'
 import { getTikTokAccessToken, markTikTokNeedsReconnect, mayPostToTikTok, TikTokReconnectError } from '@/lib/tiktok-connection'
 import { getPostVideoPath } from '@/lib/video/reel-post'
 import { processTikTokPost } from './tiktok-publish'
@@ -11,6 +12,7 @@ vi.mock('@/lib/billing', () => ({ getCurrentPeriod: vi.fn() }))
 vi.mock('@/lib/post-tiktok', () => ({ markTikTokSent: vi.fn(), setTikTokPublishId: vi.fn(), settleTikTok: vi.fn() }))
 vi.mock('@/lib/posts', () => ({ getMediaPaths: vi.fn() }))
 vi.mock('@/lib/video/reel-post', () => ({ getPostVideoPath: vi.fn() }))
+vi.mock('@/lib/tiktok-content', () => ({ postContentProblem: vi.fn() }))
 vi.mock('@/lib/tiktok-media', () => ({ tiktokVideoUrl: (path: string) => `https://app/${path}`, tiktokPhotoUrls: (paths: string[]) => paths.map((path) => `https://app/${path}`) }))
 vi.mock('@/lib/tiktok-api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/tiktok-api')>()),
@@ -36,7 +38,7 @@ const claimed = (overrides: Partial<ClaimedTikTok> = {}): ClaimedTikTok => ({
   userId: 'user-1',
   accountId: 'ig1',
   caption: 'Ngopi pagi',
-  options: { title: 'Kopi Senja', privacy: 'SELF_ONLY', allowComment: false, allowDuet: false, allowStitch: false, brandOrganic: false, brandContent: false, isAigc: true },
+  options: { title: 'Kopi Senja', caption: null, privacy: 'SELF_ONLY', allowComment: false, allowDuet: false, allowStitch: false, brandOrganic: false, brandContent: false, isAigc: true },
   dueAt: NOW,
   attemptCount: 1,
   wasSent: false,
@@ -54,6 +56,7 @@ beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => {})
   vi.mocked(mayPostToTikTok).mockResolvedValue(true)
   vi.mocked(getCurrentPeriod).mockResolvedValue({} as never)
+  vi.mocked(postContentProblem).mockResolvedValue(null)
   vi.mocked(getTikTokAccessToken).mockResolvedValue('token')
   vi.mocked(getMediaPaths).mockResolvedValue(['a.jpg', 'b.jpg'])
   vi.mocked(fetchTikTokCreator).mockResolvedValue({
@@ -72,6 +75,12 @@ beforeEach(() => {
 })
 
 describe('processTikTokPost', () => {
+  it.each([['logo', /Matikan Logo/], ['not_original', /konten asli/]] as const)('never sends what TikTok forbids: %s', async (problem, message) => {
+    vi.mocked(postContentProblem).mockResolvedValue(problem)
+    expect(await run()).toMatchObject({ status: 'failed', error: expect.stringMatching(message) })
+    expect(startTikTokPhotoPost).not.toHaveBeenCalled()
+  })
+
   it('posts the photos with the chosen options and stores the link', async () => {
     const result = await run()
 

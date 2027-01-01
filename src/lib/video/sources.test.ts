@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { commonsTitle, readCommonsFile, readCommonsVideos } from '../commons'
-import { isVideoSite, parseLink } from './download'
+import { parseLink } from './download'
+import { isVideoSite } from './options'
 import { hitCredit } from './fetch-hit'
 import { providerFile } from './media-search'
 

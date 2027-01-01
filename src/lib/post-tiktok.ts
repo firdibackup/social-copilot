@@ -19,6 +19,7 @@ interface PostTikTokRow {
   last_error: string | null
   permalink: string | null
   title: string
+  caption: string | null
   privacy_level: TikTokPrivacy
   allow_comment: boolean
   allow_duet: boolean
@@ -29,12 +30,13 @@ interface PostTikTokRow {
 }
 
 const FIELDS =
-  'enabled, status, last_error, permalink, title, privacy_level, allow_comment, allow_duet, allow_stitch, brand_organic, brand_content, is_aigc'
+  'enabled, status, last_error, permalink, title, caption, privacy_level, allow_comment, allow_duet, allow_stitch, brand_organic, brand_content, is_aigc'
 
 const toOptions = (
   row: Omit<PostTikTokRow, 'enabled' | 'status' | 'last_error' | 'permalink'>,
 ): TikTokOptions => ({
   title: row.title,
+  caption: row.caption,
   privacy: row.privacy_level,
   allowComment: row.allow_comment,
   allowDuet: row.allow_duet,
@@ -81,6 +83,7 @@ export async function savePostTikTok(
     p_now: now,
     p_allow_duet: options.allowDuet,
     p_allow_stitch: options.allowStitch,
+    p_caption: options.caption,
   })
   if (!error) return null
   const known = SAVE_ERRORS.find((code) => code === error.message)

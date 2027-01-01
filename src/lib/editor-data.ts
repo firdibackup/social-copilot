@@ -56,7 +56,7 @@ async function reelOf(userId: string, postId: string) {
   const reel = await getPostReel(userId, postId)
   if (!reel?.projectId) return reel
   const user = await currentUser()
-  return user && await canUseVideo(user) ? reel : { projectId: null }
+  return user && await canUseVideo(user) ? reel : { ...reel, projectId: null }
 }
 
 /** Authorization is checked by the caller; ownership is also scoped to the connected account. */

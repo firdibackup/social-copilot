@@ -111,7 +111,8 @@ interface ContentEditorProps {
   /** Urungkan and Ulangi of each AI-edited image, by its asset id. */
   versions: Readonly<Record<string, SlideVersions>>
   /** The post goes out as a Reel: its picture is the video's cover and is made in the video editor, so only the caption changes here. */
-  reel: boolean
+  /** A Reels post: its video, for the preview. Null for a post of photos. */
+  reel: { url: string | null; seconds: number | null } | null
   /** The idea a new post starts from (`?ide=`). */
   idea: Idea | null
   job: ContentJob | null
@@ -1354,12 +1355,13 @@ export function ContentEditor({
       {post && tiktok && (
         <TikTokDialog
           dialogRef={tiktokRef}
+          content={{ postId: post.id }}
           opened={tiktokOpened}
           link={tiktok.link}
           current={tiktok.post}
           isOut={post.status === 'published'}
           photos={media.map((item) => ({ id: item.assetId, url: item.url }))}
-          video={reel ? { url: null, seconds: null } : null}
+          video={reel}
           caption={caption}
           onSave={(options) => saveTikTokAction(post.id, options, post.status === 'published')}
           onRemove={() => removeTikTokAction(post.id)}
