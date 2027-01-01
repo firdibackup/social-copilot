@@ -83,6 +83,22 @@ export function AssetLibraryView({ library, media, storage, websiteUrl, rates }:
   const photos = usePhotoQueue(library.mine)
   /** Some of the files last offered were not taken. */
   const [strange, setStrange] = useState(false)
+  // The address follows the tab once nothing is on its way: Next loads the whole page again when the address changes
+  // under a running server action, and that would break off an upload.
+  const underWay = photos.busy || files.sending.some((row) => !row.error)
+  useEffect(() => {
+    const url = new URL(window.location.href)
+    if (underWay || tabNamed(url.searchParams.get('tab')) === tab) return
+    url.searchParams.set('tab', TAB_NAMES[tab])
+    window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`)
+  }, [tab, underWay])
+  const uploading = photos.rows.some((row) => !row.error && row.state !== 'done') || files.sending.some((row) => !row.error && row.share < 1)
+  useEffect(() => {
+    if (!uploading) return
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault()
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [uploading])
   // `?bersihkan=1` comes from the storage-full dialog; the button by the tabs opens the same panel.
   const askedToClean = query.get('bersihkan') === '1'
   const [cleaning, setCleaning] = useState(askedToClean)
@@ -133,9 +149,6 @@ export function AssetLibraryView({ library, media, storage, websiteUrl, rates }:
     setSource(null)
     setPicked(new Set())
     setStrange(false)
-    const url = new URL(window.location.href)
-    url.searchParams.set('tab', TAB_NAMES[next])
-    window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`)
   }
 
   /** Every file goes to its own tab, and the page shows that tab, so nobody has to look for what was just uploaded. Photos from another tab get no AI tags: those cost credits. */

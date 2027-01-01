@@ -1,4 +1,6 @@
 import { beforeEach, expect, it, vi } from 'vitest'
+import { VideoError } from './error'
+import { enqueueVideoJob } from './jobs'
 import { finishVideoUpload, startVideoUpload } from './media'
 
 const MB = 1024 * 1024
@@ -18,7 +20,7 @@ vi.mock('../supabase', () => {
   }
   return {
     unwrap: ({ data }: { data: unknown }) => data,
-    db: () => ({ rpc: () => answer([]), from: () => ({ select: () => answer([store.row]), insert: () => answer([{}]), update: () => answer([{}]), delete: () => { store.did.push('deleteRow'); return answer([{}]) } }) }),
+    db: () => ({ rpc: () => answer([]), from: () => ({ select: () => answer([store.row]), insert: () => answer([{}]), update: (next: { status: string; error_code?: string }) => { store.did.push([next.status, next.error_code].filter(Boolean).join(' ')); return answer([{}]) }, delete: () => { store.did.push('deleteRow'); return answer([{}]) } }) }),
   }
 })
 
@@ -43,7 +45,7 @@ it('hands out at most 60 upload links an hour to one user', async () => {
 
 it('lets a file in only after its real size was checked', async () => {
   await finishVideoUpload(scope, 'a')
-  expect(store.did).toEqual(['accept', 'enqueue'])
+  expect(store.did).toEqual(['accept', 'processing', 'enqueue'])
 })
 
 it('throws away what is larger than was said, or no longer fits', async () => {
@@ -60,8 +62,14 @@ it('throws away what is larger than was said, or no longer fits', async () => {
 it('does not move a file twice, and leaves a file of another account alone', async () => {
   store.object = { bytes: MB, accepted: true }
   await finishVideoUpload(scope, 'a')
-  expect(store.did).toEqual(['enqueue'])
+  expect(store.did).toEqual(['processing', 'enqueue'])
   store.did = []
   await expect(finishVideoUpload({ ...scope, accountId: 'lain' }, 'a')).rejects.toMatchObject({ code: 'asset_missing' })
   expect(store.did).toEqual([])
+})
+
+it('says on the file itself why it could not be prepared', async () => {
+  vi.mocked(enqueueVideoJob).mockRejectedValueOnce(new VideoError('daily_limit'))
+  await expect(finishVideoUpload(scope, 'a')).rejects.toMatchObject({ code: 'daily_limit' })
+  expect(store.did).toEqual(['accept', 'processing', 'failed daily_limit'])
 })

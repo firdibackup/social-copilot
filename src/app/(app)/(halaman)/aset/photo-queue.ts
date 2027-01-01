@@ -2,7 +2,7 @@
 
 import { useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
-import { useRef, useState } from 'react'
+import { useRef, useState, useTransition } from 'react'
 import { isStorageFull, showStorageFullDialog } from '@/components/storage-full'
 import { prepareAndUpload } from '@/components/upload-button'
 import type { Asset } from '@/lib/assets'
@@ -20,6 +20,7 @@ export function usePhotoQueue(listed: readonly Asset[]) {
   const router = useRouter()
   const [rows, setRows] = useState<readonly PhotoRow[]>([])
   const [tagging, setTagging] = useState(false)
+  const [refreshing, startRefresh] = useTransition()
   /** What is not about one photo: no room for the rest, or no tags. */
   const [notes, setNotes] = useState<{ error: string | null; tags: string | null }>({ error: null, tags: null })
   const count = useRef(0)
@@ -39,7 +40,7 @@ export function usePhotoQueue(listed: readonly Asset[]) {
     const tagged = await tagAssetsAction(INITIAL_STATE, data).catch(() => ({ error: t('uploadZone.text5') }))
     setTagging(false)
     setNotes((before) => ({ ...before, tags: tagged.error ? t('uploadZone.text6', { v0: tagged.error }) : null }))
-    router.refresh()
+    startRefresh(() => router.refresh())
   }
 
   async function run(batch: readonly PhotoRow[], { groupId, autoTag }: PhotoChoice) {
@@ -60,7 +61,7 @@ export function usePhotoQueue(listed: readonly Asset[]) {
       } else change(key, { error: result.error })
     }
     if (!done.length) return
-    router.refresh()
+    startRefresh(() => router.refresh())
     if (autoTag) await tag(done)
   }
 
@@ -74,7 +75,10 @@ export function usePhotoQueue(listed: readonly Asset[]) {
   /** For a photo that came in another way, by its address. */
   const tagLater = (id: string) => { queue.current = queue.current.then(() => tag([id])) }
 
-  return { rows, tagging, notes, send, dismiss, tagLater }
+  /** Something is under way, the page's reading of it included. */
+  const busy = tagging || refreshing || rows.some((row) => !row.error && row.state !== 'done')
+
+  return { rows, busy, tagging, notes, send, dismiss, tagLater }
 }
 
 export type PhotoQueue = ReturnType<typeof usePhotoQueue>
