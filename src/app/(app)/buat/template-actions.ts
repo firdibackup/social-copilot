@@ -74,7 +74,8 @@ export async function templateSlidesAction(form: FormData): Promise<{ postId: st
     }
     const slides: { full: string; background: string }[] = []
     for (const [index, doc] of docs.entries()) {
-      const full = await createAsset(userId, fulls[index] as Blob, width, height, { accountId, origin: 'upload', locale })
+      // A result, not an upload: Aset shows it under Hasil AI, as the worker's template slides (template-job.ts).
+      const full = await createAsset(userId, fulls[index] as Blob, width, height, { accountId, origin: 'ai', locale })
       stored.push(full.id)
       // The background is the slide's own layer image: kept out of Aset, like every other layer picture.
       const background = await createAsset(userId, backgrounds[index] as Blob, doc.width, doc.height, { accountId, origin: 'upload', layer: true, locale })
