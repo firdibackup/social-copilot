@@ -260,6 +260,18 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onSli
     }
   }, [])
 
+  // Reads the newest props, so a page refresh (a new `media` object, the same slide) never loads over unsaved edits.
+  const showLoaded = useEffectEvent((result: LoadLayersResult) => {
+    if ('error' in result) {
+      setLoadError(result.error)
+      return
+    }
+    const next = openSlide(result, media)
+    setLoaded(next.loaded)
+    setHistory(createHistory(next.loaded.initial))
+    if (!next.loaded.readOnly) setDraft(storedDraft(draftKey, next.loaded.initial))
+  })
+
   // Open: the stored layers, or an empty doc over the slide itself.
   useEffect(() => {
     if (opened && attempt === 0) return
@@ -267,20 +279,12 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onSli
     loadLayers(postId, media.assetId)
       .catch(() => ({ error: loadFailed }))
       .then((result) => {
-        if (!live) return
-        if ('error' in result) {
-          setLoadError(result.error)
-          return
-        }
-        const next = openSlide(result, media)
-        setLoaded(next.loaded)
-        setHistory(createHistory(next.loaded.initial))
-        if (!next.loaded.readOnly) setDraft(storedDraft(draftKey, next.loaded.initial))
+        if (live) showLoaded(result)
       })
     return () => {
       live = false
     }
-  }, [attempt, opened, postId, media, draftKey, loadFailed])
+  }, [attempt, opened, postId, media.assetId, loadFailed])
 
   // The post's other pages are fetched ahead, so picking one never waits.
   useEffect(() => {
