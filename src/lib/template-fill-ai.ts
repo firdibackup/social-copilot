@@ -12,7 +12,7 @@ export const TEMPLATE_CAPTION_MAX = 2200
 export const TEMPLATE_FILL_SYSTEM = `Kamu mengisi kotak teks sebuah template carousel Instagram dari skrip yang sudah jadi.
 Setiap kotak punya nomor slide, peran (judul, subjudul, isi, cta, lainnya), petunjuk, dan batas karakter.
 Aturan:
-- Tulis isi kotak dari slide skrip dengan nomor yang sama, sesuai petunjuk dan perannya. Judul dan isi boleh dipadatkan, maknanya tetap.
+- Tulis isi kotak dari slide skrip dengan nomor yang sama, sesuai petunjuk dan perannya. Judul atau isi skrip yang muat di kotaknya disalin persis, kata demi kata, termasuk ajakan di slide terakhir: pemilik akun sudah menyuntingnya. Padatkan hanya yang melebihi batas, maknanya tetap.
 - Hanya fakta dari skrip. Jangan mengarang angka, harga, nama, tanggal, sumber, atau klaim.
 - Patuhi batas karakter tiap kotak. Tanpa markdown, tanpa tanda kutip pembungkus.
 - Pakai bahasa skrip.

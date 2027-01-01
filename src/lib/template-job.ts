@@ -41,10 +41,11 @@ const PHOTO_SLOTS = 4
 /** What the image model is asked for, by the slot's shape; the slot crops it. */
 const SHAPE_SIZES: Record<SlotShape, string> = { wide: '1536x1024', square: '1024x1024', tall: '1088x1360' }
 
-/** One picture by the image model. Paid with the post (fillTemplateText's cost), as a Desain AI post's images are: logged at no charge. */
+/** One picture by the image model. Paid with the post (fillTemplateText's cost), as a Desain AI post's images are: logged at
+ * no charge. Asked for once, not queued like a slide: when one channel fails, the next one draws it. */
 async function drawPicture(job: ContentJob, input: { prompt: string; size: string; images: string[] }, purpose: string, signal: AbortSignal): Promise<Buffer> {
   const b64 = await runLogged(job.user_id, 'content_slide', { purpose, postId: job.post_id, prompt: input.prompt },
-    () => generateImage({ ...input, group: job.post_id }, undefined, signal), { logOutput: () => null })
+    () => generateImage({ ...input, group: job.post_id, everyChannel: true }, undefined, signal), { logOutput: () => null })
   return Buffer.from(b64, 'base64')
 }
 
