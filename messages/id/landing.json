@@ -530,12 +530,14 @@
         "kicker": "Desain AI",
         "title": "Desain AI yang mengikuti Instagram kamu",
         "body": "Carousely membaca feed Instagram kamu, termasuk warna, font, dan gaya visualnya. Postingan lama dibuat ulang agar seragam, serta ada ide desain baru. Kamu tinggal menggeser untuk menyetujui.",
+        "more": "AI Carousel Instagram",
         "say": "Klik Analisis, aku pelajari Instagram kamu lalu buat desain baru. Tinggal geser!"
       },
       "autodm": {
         "kicker": "Auto DM",
         "title": "Komentar masuk, DM langsung dibalas",
         "body": "Buat aturan seperti “komentar LINK, kirim DM”. Setiap ada komentar, Carousely membalas, mengajak lanjut di DM, lalu mengirim link setelah mereka membalas. Berjalan otomatis 24 jam.",
+        "more": "Automasi Instagram",
         "say": "Lihat langsung: ada yang komentar “LINK”, aku balas dan kirim link-nya lewat DM. Coba ketik sendiri juga!"
       },
       "analytics": {

@@ -41,9 +41,11 @@ describe.each(['id', 'en'] as const)('homepage story (%s)', locale => {
     const { opening } = catalogs[locale].landing.story
     const trial = catalogs[locale].landing.trial
     for (const text of [opening.title1, opening.title2, opening.body, trial.word0, trial.cta]) expect(hero).toContain(text)
-    // Every audience is in the h1 for screen readers, even though only one is painted at a time.
+    // The h1 is one plain sentence; the audiences that take turns in it are read out right after it.
     const title = hero.match(/<h1\b[\s\S]*?<\/h1>/)?.[0] ?? ''
-    expect(title).toContain(Object.entries(trial).filter(([key]) => /^word\d$/.test(key)).map(([, word]) => word).join(', '))
+    const audiences = Object.entries(trial).filter(([key]) => /^word\d$/.test(key)).map(([, word]) => word).join(', ')
+    expect(title.replace(/<[^>]*>/g, '')).toBe(`${opening.title1} ${opening.title2} ${trial.word0}`)
+    expect(hero.replace(title, '')).toContain(audiences)
     expect(hero).toContain('id="carousely-threshold"')
     const form = hero.match(/<form\b[^>]*data-orbit-trial[\s\S]*?<\/form>/)?.[0] ?? ''
     expect(form).toMatch(/<input\b[^>]*aria-label="[^"]+"[^>]*placeholder="@|<input\b[^>]*placeholder="@[^>]*aria-label="[^"]+"/)

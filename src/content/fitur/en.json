@@ -1,0 +1,30 @@
+{
+  "ai-carousel-instagram": {
+    "title": "Instagram AI Carousel: Make a Carousel from an Idea · Carousely",
+    "description": "Write an idea and Carousely puts together the slides, text, and design of an Instagram carousel that fits your brand. Edit, then schedule. Try it free, no credit card.",
+    "heading": "Instagram AI Carousel by Carousely",
+    "lead": "Carousely helps you make an Instagram carousel from an idea: a script for each slide, a design that follows your brand, and a caption. You still check and edit the result before it is published.",
+    "sections": [
+      { "title": "How it works", "steps": ["Fill in your brand.", "Write a topic or use Find ideas.", "Read and fix the script for each slide.", "Choose Carousely template or AI design.", "Check it, then schedule or publish."] },
+      { "title": "Designs that follow your brand", "body": "A reference is a sample design whose style you want to follow. What it follows is the layout, background, and lettering style; the colors still come from your brand." },
+      { "title": "Edit before you publish", "body": "Make changes in Edit design or ask AI for a revision. Check the numbers, prices, and facts." },
+      { "title": "Schedule straight to Instagram", "body": "Pick a date and time (WIB) or the next available slot, then follow it in Calendar." },
+      { "title": "Common questions", "questions": [
+        { "question": "Is the result published right away?", "answer": "No, you choose whether to schedule or publish it." },
+        { "question": "Can it work in Indonesian?", "answer": "Yes, Carousely is made in Indonesian." }
+      ] }
+    ]
+  },
+  "automasi-instagram": {
+    "title": "Instagram Automation: Scheduled Posts and Auto DM · Carousely",
+    "description": "Scheduled posts that publish themselves, DM and comment replies from one place, and keyword-based Auto DM. For small businesses and creators in Indonesia.",
+    "heading": "Instagram Automation for Small Businesses and Creators",
+    "lead": "Automation in Carousely covers two things: scheduled content that publishes itself, and automatic reply messages for comments that contain the keywords you choose.",
+    "sections": [
+      { "title": "Scheduled posts", "body": "Pick a date and time in WIB, then follow the status in Calendar (pending, publishing, published, or failed)." },
+      { "title": "Auto DM from comments", "body": "Set a keyword and write the message. Comments that contain that keyword are answered by DM automatically." },
+      { "title": "DMs and comments in one place", "body": "Read and reply from the Inbox menu." },
+      { "title": "Requirements and limits", "body": "Your Instagram account must be connected. If you connected it before the DM feature opened, reconnect it once. Carousely does not do automatic mass follows, likes, or comments." }
+    ]
+  }
+}

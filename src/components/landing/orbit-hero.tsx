@@ -114,10 +114,11 @@ export function OrbitHero({ paused, reduceMotion }: { paused: boolean; reduceMot
         </span>
       </div>
       <h1 id="hero-title" className={styles.step}>
-        {opening('title1')}<br />
-        <span className={styles.titleLine}>{opening('title2')} <MorphWord words={words} animate={!stopped} crossfade={reduceMotion && !offscreen && !hidden} /></span>
-        <span className={styles.srOnly}>{words.join(', ')}</span>
+        {opening('title1')}{' '}<br />
+        <span className={styles.titleLine}>{opening('title2')} <MorphWord words={words} animate={!stopped} crossfade={reduceMotion && !offscreen && !hidden} /><span className={styles.srOnly}>{words[0]}</span></span>
       </h1>
+      {/* The other audiences the headline shows in turn, for screen readers; outside the h1, which stays one sentence. */}
+      <p className={styles.srOnly}>{words.join(', ')}</p>
       <p className={`${styles.body} ${styles.step}`}>{opening('body')}</p>
       <form className={`${styles.form} ${styles.step}`} onSubmit={submit} noValidate data-orbit-trial>
         <div className={styles.field}>

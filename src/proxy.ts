@@ -16,7 +16,7 @@ const SEO_FILES = new Set(['/robots.txt', '/sitemap.xml', '/manifest.webmanifest
 /** The files in `public/` that prove to TikTok the site is ours (app and sandbox). Without them photo posts stop. */
 const TIKTOK_PROOF = /^\/tiktok\w+\.txt$/
 /** Pages reachable without a session: sign in and up, and the legal pages (Meta links to the privacy one). */
-const PUBLIC_PATHS = new Set(['/masuk', '/daftar', '/fitur', '/harga', '/faq', '/kontak', '/privasi', '/syarat', '/refund', '/hapus-data', '/auth/callback'])
+const PUBLIC_PATHS = new Set(['/masuk', '/daftar', '/fitur', '/fitur/ai-carousel-instagram', '/fitur/automasi-instagram', '/harga', '/faq', '/kontak', '/privasi', '/syarat', '/refund', '/hapus-data', '/auth/callback'])
 /** Signed-in users who open these go to the app instead. */
 const AUTH_PAGES = new Set(['/masuk', '/daftar'])
 /** No route lives here, so a rewrite to it renders the app's ordinary 404 with a real 404 status. */

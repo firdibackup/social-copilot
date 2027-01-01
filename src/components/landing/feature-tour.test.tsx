@@ -54,6 +54,13 @@ describe.each(['id', 'en'] as const)('feature tour (%s)', locale => {
     }
   })
 
+  it('links the two features that have a page of their own', () => {
+    const { design, autodm } = catalogs[locale].landing.featureTour.steps
+    const html = render(locale)
+    expect(html).toMatch(new RegExp(`<a\\b[^>]*href="/fitur/ai-carousel-instagram"[^>]*>${design.more}`))
+    expect(html).toMatch(new RegExp(`<a\\b[^>]*href="/fitur/automasi-instagram"[^>]*>${autodm.more}`))
+  })
+
   it('shows the explanation in the section itself and stays static without motion', () => {
     const html = unescape(render(locale, false))
     const tour = catalogs[locale].landing.featureTour

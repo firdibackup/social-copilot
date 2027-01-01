@@ -389,7 +389,7 @@
 .pageCard h3 { font-size: 16px; font-weight: 650; margin: 0 0 6px; }
 .pageCard p { margin: 0; color: var(--lp-muted); font-size: 14px; line-height: 1.75; }
 .pageGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
-.guideLink { margin-top: 10px; font-size: 14px; font-weight: 600; }
+.guideLink { margin: 10px 20px 0 0; font-size: 14px; font-weight: 600; }
 .pageBlock .pageTips { margin-top: 14px; }
 @media (max-width: 760px) {
   .crumbs { padding: 0 24px; }
