@@ -188,7 +188,7 @@ describe('startBulkAction', () => {
   })
 
   it.each(['auto', null, SAVED])('saves shared choices and forwards product %s to both new and saved scripts', async (productGroupId) => {
-    vi.mocked(listProductGroups).mockResolvedValue([{ id: SAVED, title: 'Kopi', description: '', imageCount: 1 }])
+    vi.mocked(listProductGroups).mockResolvedValue([{ id: SAVED, title: 'Kopi', description: '', imageCount: 1, photos: [] }])
     const settings = { density: 'padat', productGroupId }
     expect(await startBulkAction(SESSION, MESSAGE, BULK, edits(PLAN), settings)).toBeNull()
     expect(updateBulkCard).toHaveBeenNthCalledWith(1, USER, ACCOUNT, MESSAGE, BULK, 'proposed', {

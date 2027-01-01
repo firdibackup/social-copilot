@@ -1,6 +1,7 @@
 import 'server-only'
 import type { SlideRole } from './brand-options'
 import { isImageFormat, type ImageFormat } from './image-options'
+import { parseScene } from './slide-photos'
 import { db, unwrap } from './supabase'
 
 export type SlideStatus = 'pending' | 'generating' | 'ready' | 'failed' | 'cancelled'
@@ -21,6 +22,8 @@ export interface SlideRecord {
   example: string | null
   /** The product groups the slide shows, main one first; retries keep them and an edit may change them. */
   productGroupIds: string[]
+  /** The owner's photos it shows (the first line of its stored scene, slide-photos.ts). */
+  photoIds: string[]
   includeLogo: boolean
   /** The owner's image this slide uses and what it does with it; null when it uses none. */
   attachmentPath: string | null
@@ -80,7 +83,7 @@ function toSlide(row: SlideRow): SlideRecord {
     postId: row.post_id,
     position: row.position,
     headline: row.headline,
-    scene: row.scene,
+    ...parseScene(row.scene),
     format: isImageFormat(row.format) ? row.format : '4:5',
     role: row.role,
     referenceImageId: row.reference_image_id,

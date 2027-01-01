@@ -167,6 +167,8 @@ export interface ImageRequest {
   group?: string
   /** Any failure of a 9Router channel but a refused prompt goes on to the next one, for a caller that plans its own retries. */
   everyChannel?: boolean
+  /** The channel to ask first whatever the admin's order, as long as it is switched on; the others stay behind it. */
+  first?: ImageChannel
 }
 
 /** The first image of a `{ data: [{ b64_json }] }` payload, or null. */
@@ -399,6 +401,7 @@ export async function generateImage(request: ImageRequest, model?: string, signa
   if (model) return requestImage(request, model, signal)
   const config = await imageChannels()
   const channels = channelOrder(config, request.group ? groupTurn(request.group) : turn++).filter((channel) => channel !== 'gemini_vps' || geminiVpsConfigured())
+    .sort((one, other) => Number(other === request.first) - Number(one === request.first))
   const modelOf = (channel: ImageChannel) => (channel === 'gemini_vps' ? channel : config.models[channel])
   const open = channels.filter((channel) => {
     const reason = skipReason(channel, modelOf(channel))

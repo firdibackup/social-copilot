@@ -1,6 +1,6 @@
 import 'server-only'
 import { aiErrorMessage, readJson } from './ai'
-import { loadProductImages } from './assets'
+import { loadSlidePhotos, type SlidePhoto } from './assets'
 import { loadAttachment } from './attachments'
 import { postColors } from './brand-presets'
 import { getBrandVisual, loadReferenceImage, VISUAL_BODY_BUDGET, type BrandVisual } from './brand'
@@ -9,11 +9,12 @@ import type { ColorRole, ReferenceLabel, SlideRole } from './brand-options'
 import { DEFAULT_BODY_FONT, DEFAULT_HEADING_FONT, styleForBrand, templateStyleForBrand, type LayoutRole } from './design-styles'
 import { describeError } from './errors'
 import { HEADLINE_MAX_LENGTH, IMAGE_FORMATS, MAX_SLIDE_PRODUCTS, type ImageFormat, type ImageInput, type SlideDesign } from './image-options'
-import { chatCompletion, generateImage, RouterApiError } from './nine-router'
+import { chatCompletion, generateImage, RouterApiError, type ImageRequest } from './nine-router'
+import { KEY_HEX, photoKey, placePhotos, type PhotoKey } from './photo-area'
 import { SlideImageError, toReferenceDataUrl } from './slide-image'
 import { logoClearanceRule, NO_COPIED_LOGO } from './logo-options'
 import { marksClearanceRule, marksForSlide, type TemplateMark } from './mark-options'
-import { buildPolaPrompt, MATCH_COVER, parseParts, plainText, POLA_LOGO_LINE, type PolaParts } from './pola-gpt'
+import { buildPolaPrompt, MATCH_COVER, MATCH_COVER_LOOK, parseParts, plainText, POLA_LOGO_LINE, type PolaParts } from './pola-gpt'
 import { loadTemplateImage } from './templates'
 import {
   buildTemplatePrompt, checkPrompt, DEFAULT_SYSTEM, parseSlots, slotPlainText, subjectFaults, templateColors, textFaults, variantFor, type SlotHeadline,
@@ -32,6 +33,8 @@ export interface PromptImage {
   photo?: boolean | null
   /** For a template: its small details, stamped after the image is made. */
   marks?: TemplateMark[]
+  /** For the owner's photo: its size and the colour its place is painted in; absent when the photo itself is to change. */
+  place?: { width: number; height: number; key: PhotoKey }
 }
 
 const ROLE_LINES: Record<SlideRole, string> = {
@@ -131,11 +134,72 @@ export function distinctProductsLine(images: PromptImage[]): string | null {
   return `${list} show different real subjects. Show each one exactly as its own photo shows it, where the scene places it; never merge them, swap their features, or draw a made-up one in place of any of them.`
 }
 
-/**
- * For a slide after the cover that shows the owner's photo. Owner, 2027-01-01: told only to show "this exact one", the
- * model pasted the same photo on every slide. Its subject stays the same; the picture is a new one.
- */
-const NEW_SHOT = 'The photo only tells what the subject looks like; it is not the picture for this slide. Never paste, crop or retouch the photo itself: show the same subject in a new photograph taken for this slide, in the view and situation the scene describes, with a clearly different camera position, distance or part of the subject than the photo and the other slides have.'
+/** The product images a slide's photo areas are for, by their names in the prompt; none when the photo itself is to change. */
+const placedPhotos = (images: PromptImage[]) =>
+  images.flatMap((image, index) => (image.kind === 'product' && image.place ? [{ name: `image${index + 1}`, ...image.place }] : []))
+
+/** What the slide pictures, in place of its scene: told about a house, the model draws one. */
+const photoScene = (count: number, key: PhotoKey) =>
+  `${count > 1 ? `${count} photographs, each` : 'one photograph,'} painted as a flat ${KEY_HEX[key]} area (see PHOTO AREA)`
+
+/** Where the owner's photos go, for the model that designs around them (photo-area.ts puts them in). */
+function photoAreaRule(photos: ReturnType<typeof placedPhotos>, place: 'design' | 'boxes' | 'same' = 'design'): string {
+  const editing = place === 'same'
+  const { key } = photos[0]
+  const hex = KEY_HEX[key]
+  const several = photos.length > 1
+  const list = photos.map((photo, index) => {
+    const ratio = photo.width / photo.height
+    const shape = ratio > 1.1 ? 'landscape' : ratio < 0.9 ? 'portrait' : 'about square'
+    const name = `${several ? `area ${index + 1}: ` : ''}${photo.name}, a ${shape} photo`
+    // An edit keeps the place the photo has: a ratio here made the model narrow it beside an empty half.
+    return editing ? name : `${name}, so its area is between ${(ratio * 0.9).toFixed(2)} and ${(ratio * 1.35).toFixed(2)} times as wide as it is high`
+  }).join('; ')
+  return [
+    `PHOTO AREA (the most important rule): ${several ? `the pictures of this slide are ${photos.length} real photos` : 'the picture of this slide is a real photo'} of the owner (${list}). Software puts the original photo${several ? 's' : ''} in after you, so you never draw ${several ? 'them' : 'it'}.`,
+    `Paint the whole place of ${several ? 'each photo' : 'the photo'} as one flat, solid, evenly lit area of pure ${key} ${hex}, edge to edge, with no picture, texture, shading or outline inside. Exactly ${photos.length} such area${several ? 's, apart from each other, in reading order' : ''}, and ${hex} nowhere else.`,
+    ...(editing
+      ? [`The area${several ? 's stand' : ' stands'} exactly where image1 shows ${several ? 'these photos' : 'this photo'}, with the same size and shape, unless the request moves or resizes it. When larger text needs the room, ${several ? 'they keep their' : 'it keeps its'} full width and only ${several ? 'get' : 'gets'} less high: never narrower, with no empty space beside ${several ? 'them' : 'it'}.`]
+      : place === 'boxes' ? [`The area${several ? 's are the photo boxes' : ' is the photo box'} named above, whole, and nothing lies over ${several ? 'them' : 'it'}.`]
+      : [`${several ? 'Each photo' : photos[0].name} will fill its area completely and what sticks out is cropped, so keep to that shape and make the area big: at least ${several ? 'half of the slide together' : 'half of the slide'}. Put it where the design has its main picture, and use only ${several ? 'these areas' : 'this one area'} even where the design has more pictures: give that room to this area or to the text. Where the design's picture fills the whole slide, ${several ? 'the areas do' : 'the area does'} too, with the text over its calm part.`]),
+    `Draw no other picture: no building, house, room, furniture, person, scenery or second photo anywhere on the slide${editing ? ' unless the request asks for it' : ''}.${place === 'boxes' ? '' : ` Text, panels and graphic shapes may lie over the area. Look at ${several ? 'the photos' : photos[0].name} to place them over calm parts (sky, plain wall, floor), never over the main subject, and keep text readable there: on a solid panel, or over a smooth white or black fade painted on top of the ${key}. Every letter keeps at least 6% of the slide's width from the slide's edges.`}`,
+  ].join('\n')
+}
+
+/** The photos a slide shows, by its own text. */
+async function slidePhotos(userId: string, accountId: string | null, input: ImageInput, skipped: string[]): Promise<SlidePhoto[]> {
+  const groupIds = input.productGroupIds.slice(0, MAX_SLIDE_PRODUCTS)
+  if (!accountId || groupIds.length === 0) return []
+  const photos = await loadSlidePhotos(userId, accountId, {
+    groupIds, photoIds: input.photoIds, scene: `${input.scene} ${slotPlainText(input.headline)}`, turn: (input.slide?.index ?? 1) - 1,
+  })
+  if (photos.length === 0) skipped.push('gambar produk (tidak ditemukan)')
+  return photos
+}
+
+/** The model painted no place for the owner's photo, twice: the slide goes back to the queue, never out with a made-up one. */
+export class PhotoAreaMissing extends Error {
+  override name = 'PhotoAreaMissing'
+}
+
+async function drawWithPhotos(request: ImageRequest, photos: SlidePhoto[], key: PhotoKey, signal?: AbortSignal): Promise<Uint8Array> {
+  // ChatGPT's model is the one seen to keep a PHOTO AREA flat (2 Jan 2027), so it is asked first for these slides.
+  const channel = photos.length > 0 ? { first: 'chatgpt' as const } : {}
+  const draw = async (prompt: string) => new Uint8Array(Buffer.from(await generateImage({ ...request, ...channel, prompt }, undefined, signal), 'base64'))
+  const first = await draw(request.prompt)
+  if (photos.length === 0) return first
+  const bytes = photos.map((photo) => photo.bytes)
+  let placed = await placePhotos(first, bytes, key)
+  // No place, or fewer than there are photos: a slide that compares two houses would show one of them.
+  if (!placed || placed.areas.length < photos.length) {
+    const fault = placed ? 'left too few places for the photos' : 'drew a picture itself'
+    const again = await draw(`${request.prompt}\nThe last attempt ${fault}. Paint exactly ${photos.length} PHOTO AREA${photos.length > 1 ? 'S' : ''} as flat, solid ${KEY_HEX[key]}.`)
+    const second = await placePhotos(again, bytes, key)
+    if (second && second.areas.length > (placed?.areas.length ?? 0)) placed = second
+  }
+  if (!placed) throw new PhotoAreaMissing('Gambar belum menyisakan tempat untuk foto aslimu.')
+  return placed.bytes
+}
 
 function describeInputImage(image: PromptImage, index: number, context: ImageContext): string {
   const name = `image${index + 1}`
@@ -152,6 +216,7 @@ function describeInputImage(image: PromptImage, index: number, context: ImageCon
       return `${name} is the ${slide} of the design template chosen for this post: match it. Copy its layout for this slide (where the text and photo sit, whether the text is set over the photo or on a panel, text size and hierarchy, panels, cards, lines and graphic elements, framing and composition) and its look (${referenceLook(context.colors)}). It belongs to another brand: do not copy its words, logo, brand name, people or products.`
     }
     case 'product':
+      if (image.place) return `${name} is the owner's real photo${image.note ? ` of "${image.note}"` : ''}, only to look at (see PHOTO AREA).`
       return `${name} is the owner's real photo${image.note ? ` of "${image.note}"` : ''} (a product, place or person): show this exact one in the scene and preserve its shape, colour, materials, packaging, label and visible branding exactly. Do not redesign it or replace it with a generic one.`
     case 'sibling':
       return `${name} is another inner content slide of this carousel: keep its layout, text placement, colours, typography and lighting, with this slide's own scene, picture and text.`
@@ -314,12 +379,11 @@ export function buildImagePrompt(
   const reference = images.some((image) => givesLayout(image, role))
   if (role) lines.push(ROLE_LINES[role])
   if (role && role !== 'cover' && !reference) lines.push(NOT_COVER)
-  lines.push(`Scene: ${input.scene}`)
+  const photos = placedPhotos(images)
+  lines.push(`Scene: ${photos.length > 0 ? photoScene(photos.length, photos[0].key) : input.scene}`)
   const context: ImageContext = { role, colors: (brand?.colors.length ?? 0) > 0 }
   lines.push(...images.map((image, index) => describeInputImage(image, index, context)))
-  if (context.role && context.role !== 'cover' && images.some((image) => image.kind === 'product')) lines.push(NEW_SHOT)
-  const distinct = distinctProductsLine(images)
-  if (distinct) lines.push(distinct)
+  if (photos.length > 0) lines.push(photoAreaRule(photos))
   // A design the owner chose for this post: it decides the look of the slide, whichever part it lends the layout to.
   const ruled = images.some(isChosenDesign)
   if (ruled) {
@@ -407,10 +471,11 @@ export function buildEditPrompt(
   marks: TemplateMark[] = [],
 ): string {
   const context: ImageContext = { role: input.slide?.role ?? null, colors: (brand?.colors.length ?? 0) > 0 }
+  const photos = placedPhotos(images)
   const lines = [
     `Edit image1, an Instagram post image, ${IMAGE_FORMATS[input.format].aspect}. Return the whole edited image.`,
     ...images.map((image, index) => describeInputImage(image, index, context)),
-    ...[distinctProductsLine(images)].filter((line) => line !== null),
+    ...(photos.length > 0 ? [photoAreaRule(photos, 'same')] : [distinctProductsLine(images)].filter((line) => line !== null)),
     `The owner asked for this change: "${instruction}". It wins over everything else here.`,
   ]
   if (change) lines.push(`In concrete terms: ${change}`)
@@ -420,9 +485,9 @@ export function buildEditPrompt(
     // condensed letters (owner's PARKSPRING slide, 2026-12-23: "fontnya gepeng").
     'Only when the request asks for larger text or a smaller picture: larger text is at least a third larger than in image1, and a smaller picture at least a third smaller, with the other elements moved and resized to make the room. Otherwise text and pictures keep their size in image1.',
     'Everything the request does not touch stays as in image1: people, products, background, colours, typefaces and graphic elements.',
-    `The slide after the edit (the owner's request wins where this differs): ${input.scene}`,
+    `The slide after the edit (the owner's request wins where this differs): ${photos.length > 0 ? photoScene(photos.length, photos[0].key) : input.scene}`,
     input.headline
-      ? `Text: render exactly this text and no other words: "${input.headline}".${input.headline.includes('\n') ? ' Keep its line breaks; the first line is the headline.' : ''} Every word appears once, in full and spelled exactly as given.`
+      ? `Text: render exactly this text and no other words: "${input.headline}".${input.headline.includes('\n') ? ' Keep its line breaks; the first line is the headline.' : ''} Every word appears once, in full and spelled exactly as given. A swipe cue (such as "Geser ke kanan" in its pill) or page number of image1 stays too, words included.`
       : 'Text: keep every word of image1 exactly as it is unless the request changes it, and add no other words.',
     EDIT_PROPORTIONS,
     SAFE_MARGIN,
@@ -454,19 +519,13 @@ export function buildPolaImagePrompt(
   brand: BrandVisual | null,
   images: PromptImage[],
 ): string {
+  const photos = placedPhotos(images)
   const extra = images.flatMap((image, index) => {
     const name = `image${index + 1}`
-    if (image.kind === 'sibling') return [`${name} is the reference slide: slide 1 of this carousel, already finished. ${MATCH_COVER}`]
-    if (image.kind !== 'product') return []
-    return [`${name} is the owner's real product photo${image.note ? ` of "${image.note}"` : ''}: keep its shape, colours, materials, packaging, label and visible branding exactly; never redesign it or replace it with a generic one.`]
+    if (image.kind === 'sibling') return [`${name} is the reference slide: slide 1 of this carousel, already finished. ${photos.length > 0 ? MATCH_COVER_LOOK : MATCH_COVER}`]
+    return []
   })
-  const products = images.some((image) => image.kind === 'product')
-  if (products) {
-    extra.push('The owner\'s product is the one exception to the 3D style and to "no photographs": it replaces the 3D object as the main object in the illustration area, as a clean studio cut-out with a soft contact shadow on the plain background. Its own label is the only text allowed besides the quoted text.')
-    const distinct = distinctProductsLine(images)
-    if (distinct) extra.push(distinct)
-    if (pola.role !== 'cover') extra.push(NEW_SHOT)
-  }
+  if (photos.length > 0) extra.push(photoAreaRule(photos, 'boxes'))
   if (brand?.designRules) extra.push(`Owner's design rules (always follow, they override everything above): ${brand.designRules}`)
   const slide = input.slide
   return buildPolaPrompt(
@@ -475,7 +534,8 @@ export function buildPolaImagePrompt(
       index: slide?.index ?? 1,
       total: slide?.count ?? 1,
       parts: pola.parts,
-      illustration: products ? `the owner's product from its photo${input.scene ? `, as the scene describes: ${input.scene}` : ''}` : input.scene,
+      illustration: input.scene,
+      photos: photos.length,
     },
     {
       // A post without a brand kit still has its palette.
@@ -502,6 +562,8 @@ const SKIPPED_LABELS: Record<InputImageKind, string> = {
 interface PackedImages {
   images: string[]
   described: PromptImage[]
+  /** The owner's photos whose place stays free on the slide, in the order the prompt names them. */
+  photos: SlidePhoto[]
   /** Owner-facing reasons, e.g. "logo (belum ada)". */
   skipped: string[]
 }
@@ -511,13 +573,13 @@ interface PackedImages {
  * example, sibling inner slide. An edit leaves the last three out: the slide itself already has the design. They are packed only while they fit the 1 MB request limit in front of 9Router. The
  * logo is not among them: it is stamped in code after the image is made (logo-stamp.ts).
  */
-async function packImages(userId: string, accountId: string | null, input: ImageInput): Promise<PackedImages> {
-  const packed: PackedImages = { images: [], described: [], skipped: [] }
-  const { edit, attachment, productGroupIds } = input
+async function packImages(userId: string, input: ImageInput, photos: SlidePhoto[], key: PhotoKey, skipped: string[]): Promise<PackedImages> {
+  const packed: PackedImages = { images: [], described: [], photos: [], skipped }
+  const { edit, attachment } = input
   const { siblingImage, referenceImageId, example } = edit ? { siblingImage: null, referenceImageId: null, example: null } : input
   const candidates: {
     kind: InputImageKind
-    load: () => Promise<{ dataUrl: string; note?: string; label?: ReferenceLabel; photo?: boolean | null; marks?: TemplateMark[] } | null>
+    load: () => Promise<{ dataUrl: string; note?: string; label?: ReferenceLabel; photo?: boolean | null; marks?: TemplateMark[]; place?: PromptImage['place']; original?: SlidePhoto } | null>
   }[] = []
   if (edit) candidates.push({ kind: 'current', load: async () => ({ dataUrl: edit.image }) })
   if (attachment) {
@@ -529,15 +591,8 @@ async function packImages(userId: string, accountId: string | null, input: Image
       },
     })
   }
-  // One product gets two photos; several get one each, so all of them fit and none is left to be made up.
-  const perProduct = productGroupIds.length > 1 ? 1 : 2
-  const turn = (input.slide?.index ?? 1) - 1
-  for (const groupId of productGroupIds.slice(0, MAX_SLIDE_PRODUCTS)) {
-    const products = accountId ? await loadProductImages(userId, accountId, groupId, perProduct, turn) : []
-    for (const product of products) {
-      candidates.push({ kind: 'product', load: async () => ({ dataUrl: product.dataUrl, note: product.title }) })
-    }
-    if (products.length === 0) packed.skipped.push('gambar produk (tidak ditemukan)')
+  for (const photo of photos) {
+    candidates.push({ kind: 'product', load: async () => ({ dataUrl: photo.dataUrl, note: photo.title, ...(edit?.changesPhoto ? {} : { place: { width: photo.width, height: photo.height, key }, original: photo }) }) })
   }
   if (referenceImageId) candidates.push({ kind: 'reference', load: () => loadReferenceImage(userId, referenceImageId) })
   if (example) {
@@ -567,7 +622,8 @@ async function packImages(userId: string, accountId: string | null, input: Image
     }
     used += loaded.dataUrl.length
     packed.images.push(loaded.dataUrl)
-    packed.described.push({ kind: candidate.kind, note: loaded.note, label: loaded.label, photo: loaded.photo, marks: loaded.marks })
+    if (loaded.original) packed.photos.push(loaded.original)
+    packed.described.push({ kind: candidate.kind, note: loaded.note, label: loaded.label, photo: loaded.photo, marks: loaded.marks, place: loaded.place })
   }
   return packed
 }
@@ -618,8 +674,11 @@ export async function drawImage(userId: string, accountId: string | null, given:
   if (template) return drawTemplateSlide(userId, accountId, given, template, signal)
   // A template slide drawn any other way (an edit, or its design gone) gets its text without the markers.
   const input = parseSlots(given.headline) ? { ...given, headline: slotPlainText(given.headline) } : given
-  const [kit, packed] = await Promise.all([orNull(async () => (accountId ? getBrandVisual(userId, accountId) : null), 'brand kit'), packImages(userId, accountId, input)])
+  const skipped: string[] = []
+  const [kit, photos] = await Promise.all([orNull(async () => (accountId ? getBrandVisual(userId, accountId) : null), 'brand kit'), slidePhotos(userId, accountId, input, skipped)])
   const brand = kit && { ...kit, colors: [...postColors(input.palette, kit.colors)] }
+  const key = photoKey((brand?.colors ?? postColors(input.palette, [])).map((color) => color.hex))
+  const packed = await packImages(userId, input, photos, key, skipped)
   const pola = polaSlide(input)
   const { edit, example } = input
   // An edit doesn't send the template, but its small details are stamped again.
@@ -637,9 +696,9 @@ export async function drawImage(userId: string, accountId: string | null, given:
       : buildPolaImagePrompt(input, pola, brand, packed.described)
     : edit ? buildEditPrompt(input, edit, brand, packed.described, marks) : buildImagePrompt(input, brand, packed.described, marks)
   signal?.throwIfAborted()
-  const b64 = await generateImage({ prompt, size: IMAGE_FORMATS[input.format].size, images: packed.images, group: input.postId }, undefined, signal)
+  const bytes = await drawWithPhotos({ prompt, size: IMAGE_FORMATS[input.format].size, images: packed.images, group: input.postId }, packed.photos, key, signal)
   return {
-    bytes: new Uint8Array(Buffer.from(b64, 'base64')),
+    bytes,
     prompt,
     sent: packed.described.map((image) => image.kind),
     skipped: packed.skipped,
@@ -669,10 +728,6 @@ export function templateSlide(input: Pick<ImageInput, 'headline' | 'slide' | 'ed
   const slots = parseSlots(input.headline)
   return role && slots && input.design && !input.edit ? { slots, role, design: input.design } : null
 }
-
-// Owner, 2026-12-23: the house on a housing brand's slides must be the one in its photos on every slide; only the
-// camera may move ("a person at the Villa carport holding the shopping, the Villa facade kept").
-const TEMPLATE_PRODUCT_DESIGN = 'For a building, keep its facade design exactly: roof shape, walls, cladding and materials, window and door shapes, colours and proportions. The camera angle, distance and crop may differ from the photo, and people, a car or things may stand in front of it, but its design never changes, and it is the same one the cover and the slide before show of it.'
 
 /**
  * A template slide: every template image with its role, then this post's finished cover and the slide before this one,
@@ -708,28 +763,27 @@ async function drawTemplateSlide(
   }
   const index = input.slide?.index ?? 1
   if (role !== 'cover' && design.cover) names.cover = add(design.cover, 'sibling', SKIPPED_LABELS.sibling)
-  if (index > 2 && design.previous) names.previous = add(design.previous, 'sibling', SKIPPED_LABELS.sibling)
   const extra: string[] = []
-  const perProduct = input.productGroupIds.length > 1 ? 1 : 2
-  for (const groupId of input.productGroupIds.slice(0, MAX_SLIDE_PRODUCTS)) {
-    const products = accountId ? await loadProductImages(userId, accountId, groupId, perProduct, index - 1) : []
-    if (products.length === 0) skipped.push('gambar produk (tidak ditemukan)')
-    for (const product of products) {
-      const name = add(product.dataUrl, 'product', SKIPPED_LABELS.product)
-      if (name) extra.push(`${name} is the owner's real product photo${product.title ? ` of "${product.title}"` : ''}: show this exact product in the slide's picture; keep its shape, colours, packaging, label and visible branding exactly. ${TEMPLATE_PRODUCT_DESIGN}`)
-    }
+  const system = slots.system ?? DEFAULT_SYSTEM
+  // The post's palette or the brand's colours; none, or the owner's "Warna template", keeps the template's own.
+  const palette = input.original && !input.palette ? [] : postColors(input.palette, kit?.colors ?? [])
+  const key = photoKey([...palette.map((color) => color.hex), ...Object.values(system.palette).flatMap((hex) => hex ?? [])])
+  const photos: SlidePhoto[] = []
+  const places: ReturnType<typeof placedPhotos> = []
+  for (const photo of await slidePhotos(userId, accountId, input, skipped)) {
+    // Without room to show it to the model its place still stays free: left out, the model would make up a house.
+    const name = add(photo.dataUrl, 'product', SKIPPED_LABELS.product) ?? 'a photo not attached here'
+    photos.push(photo)
+    places.push({ name, width: photo.width, height: photo.height, key })
   }
-  if (role !== 'cover' && sent.includes('product')) {
-    const others = [names.cover, names.previous].filter(Boolean).join(' and ')
-    extra.push(`${NEW_SHOT}${others ? ` Keep the design of ${others}, never their picture.` : ''} If this slide has more than one photo, each is a different shot.`)
-  }
+  if (index > 2 && design.previous) names.previous = add(design.previous, 'sibling', SKIPPED_LABELS.sibling)
+  if (places.length > 0) extra.push(photoAreaRule(places))
   const logoZone = input.includeLogo && kit?.logoPlacement ? kit.logoPlacement.position : null
   const handle = design.marks.some((mark) => mark.kind === 'handle') ? await orNull(() => accountHandle(userId, accountId), 'handle akun') : null
   const marks = marksForSlide(design.marks, input.slide, logoZone, handle)
   if (input.includeLogo && kit?.logoPlacement) extra.push(logoClearanceRule(kit.logoPlacement))
   if (marks.length > 0) extra.push(marksClearanceRule(marks))
   if (kit?.designRules) extra.push(`Owner's design rules (always follow, they override everything above): ${kit.designRules}`)
-  const system = slots.system ?? DEFAULT_SYSTEM
   const total = input.slide?.count ?? 1
   const isiName = names.templates.find((item) => item.role === 'isi')?.name ?? names.templates[0]?.name ?? 'the reference'
   const prompt = buildTemplatePrompt({
@@ -738,21 +792,21 @@ async function drawTemplateSlide(
     total,
     system,
     slots: slots.slots,
-    scene: input.scene,
-    // The post's palette or the brand's colours; none, or the owner's "Warna template", keeps the template's own.
-    colors: templateColors(system, input.original && !input.palette ? [] : postColors(input.palette, kit?.colors ?? [])),
+    scene: photos.length > 0 ? photoScene(photos.length, key) : input.scene,
+    colors: templateColors(system, palette),
     extra,
-    ownPhoto: sent.includes('product'),
+    ownPhoto: photos.length > 0,
     pack: design.pack,
     aspect: IMAGE_FORMATS[input.format].aspect,
     language: input.language,
   }, names, variantFor(system, index - 2, `as in ${isiName}`))
   signal?.throwIfAborted()
-  const draw = async (text: string) => new Uint8Array(Buffer.from(await generateImage({ prompt: text, size: TEMPLATE_SIZES[input.format], images, group: input.postId }, undefined, signal), 'base64'))
+  const draw = (text: string) => drawWithPhotos({ prompt: text, size: TEMPLATE_SIZES[input.format], images, group: input.postId }, photos, key, signal)
   // Read the slide back (QA-FINAL-2 H1, H2): its text against the slots, and none of the template's own subjects. A
   // slide with wrong text is drawn once more with its faults named (REDRAW_WITHIN_MS), and the one with fewer is kept.
   const expected = slots.slots.map((slot) => slot.text)
-  const check = (bytes: Uint8Array) => checkSlide(bytes, expected, system.subjects, input.scene, signal)
+  const shown = [input.scene, ...photos.flatMap((photo) => [photo.title, ...photo.tags])].join(' ')
+  const check = (bytes: Uint8Array) => checkSlide(bytes, expected, system.subjects, shown, signal)
   const started = Date.now()
   let bytes = await draw(prompt)
   let kept = prompt
@@ -813,6 +867,7 @@ export const imageLog = (image: DrawnImage) => ({
 
 /** Owner-facing text for anything an image request throws. */
 export function imageErrorMessage(error: unknown): string {
+  if (error instanceof PhotoAreaMissing) return 'Foto aslimu belum bisa dipasang di slide ini. Coba lagi.'
   if (error instanceof SlideImageError) return 'Gambar dari layanan AI tidak bisa dibaca. Coba lagi.'
   if (error instanceof RouterApiError && (error.status === 200 || error.status === 400)) {
     return 'AI tidak bisa membuat gambar ini. Ubah instruksinya, lalu coba lagi.'

@@ -17,6 +17,7 @@ import { getPost } from './posts'
 import { editTrail, isEditError, type EditErrorCode, type EditStep, type SlideEdit } from './slide-edit-options'
 import { isTransientSlideError, storeSlideImage } from './slide-generation'
 import { toReferenceDataUrl } from './slide-image'
+import { composeScene } from './slide-photos'
 import { findSlideByAsset } from './slides'
 import { StorageFullError } from './storage-quota'
 import { db, unwrap } from './supabase'
@@ -284,7 +285,7 @@ async function makeRevision(job: SlideEditJobRow, watch: Awaited<ReturnType<type
   }
   // The owner's products and what they asked of this slide before: an edit keeps both unless told otherwise.
   const [groups, steps] = await Promise.all([listProductGroups(userId, accountId), listEditSteps(userId, postId)])
-  const products = groups.map(({ id, title, description }) => ({ id, title, description }))
+  const products = groups.map(({ id, title, description, photos }) => ({ id, title, description, photos }))
   let newAssetId: string | null = null
   try {
     await runLogged(userId, 'slide_edit', { postId, assetId, instruction, attachment: attachmentPath !== null }, async () => {
@@ -295,9 +296,9 @@ async function makeRevision(job: SlideEditJobRow, watch: Awaited<ReturnType<type
       if (!bytes) throw new SlideEditError('changed')
       const [seen, image] = await Promise.all([toReferenceDataUrl(bytes), toReferenceDataUrl(bytes, EDIT_WIDTH)])
       // A slide we didn't write (a template's, an upload) may hold more text than one of ours.
-      const { change, productGroupIds, ...revised } = await reviseSlide({ headline: source?.headline ?? '', scene: source?.scene ?? '' }, instruction, {
+      const { change, changesPhoto, productGroupIds, photoIds, ...revised } = await reviseSlide({ headline: source?.headline ?? '', scene: source?.scene ?? '' }, instruction, {
         current: seen, attachment, single: post.media.length === 1 || !source, language,
-        products, productGroupIds: source?.productGroupIds ?? [], history: editTrail(steps, assetId, TRAIL_LIMIT),
+        products, productGroupIds: source?.productGroupIds ?? [], photoIds: source?.photoIds ?? [], history: editTrail(steps, assetId, TRAIL_LIMIT),
       }, watch.signal)
       await watch.check()
       const drawn = await drawImage(userId, accountId, {
@@ -306,9 +307,10 @@ async function makeRevision(job: SlideEditJobRow, watch: Awaited<ReturnType<type
         referenceImageId: kept.referenceImageId,
         example: kept.example,
         productGroupIds,
+        photoIds,
         includeLogo: kept.includeLogo,
         siblingImage: null,
-        edit: { image, instruction, change },
+        edit: { image, instruction, change, changesPhoto },
         attachment: attachment ? { dataUrl: attachment, note: instruction } : null,
         slide: post.media.length > 1 ? { index: index + 1, count: post.media.length, role: kept.role } : null,
         palette,
@@ -318,7 +320,7 @@ async function makeRevision(job: SlideEditJobRow, watch: Awaited<ReturnType<type
       await watch.check()
       newAssetId = await storeSlideImage(userId, accountId, drawn, format, kept.includeLogo)
       answered(await db().rpc('finish_slide_edit', { p_user_id: userId, p_id: job.id, p_replacement: {
-        lease: job.lease, postId, oldAssetId: assetId, newAssetId, ...revised, ...kept,
+        lease: job.lease, postId, oldAssetId: assetId, newAssetId, ...revised, scene: composeScene(revised.scene, photoIds), ...kept,
         productGroupId: productGroupIds[0] ?? null, productGroupIds,
       } }))
       newAssetId = null

@@ -73,24 +73,29 @@ describe('writeTemplateCarousel', () => {
     expect(result.caption).toBe('Orderan turun mendadak? Tenang dulu.\n\n1. Cek kunjungan tokomu.\n\nSimpan postingan ini, lalu cek tokomu.\n\n#jualanonline #umkm #tokoonline')
   })
 
-  it('asks for the owner\'s photo wherever a scene shows its subject and keeps only listed ids', async () => {
+  it('shows the writer every photo with its tags and gives the slides the photos that fit', async () => {
     const { ask, calls } = fakeAsk()
-    const house = { id: 'c5733827-b1ba-4999-be97-db29f64602eb', title: 'Rumah Hiro', description: 'Hunian dua lantai dengan fasad putih.' }
-    const withProducts: Ask = async (messages) => {
+    const facade = 'a73c8405-b1ba-4999-be97-db29f64602eb'
+    const bathroom = '2f99c67b-b1ba-4999-be97-db29f64602eb'
+    const house = {
+      id: 'c5733827-b1ba-4999-be97-db29f64602eb',
+      title: 'Rumah Hiro',
+      description: 'Hunian dua lantai dengan fasad putih.',
+      photos: [{ id: facade, tags: ['fasad', 'garasi'] }, { id: bathroom, tags: ['kamar mandi'] }],
+    }
+    const withPhotos: Ask = async (messages) => {
       const system = typeof messages[0].content === 'string' ? messages[0].content : ''
       if (!system.startsWith('You write the copy')) return ask(messages)
       calls.push(messages)
-      return JSON.stringify({ ...slots, slide: slots.slide.map((slide, index) => ({ ...slide, produk: index === 1 ? [house.id, 'karangan'] : [] })) })
+      return JSON.stringify({ ...slots, slide: slots.slide.map((slide, index) => ({ ...slide, foto: index === 0 ? ['F1', 'F9'] : index === 1 ? ['F2'] : [] })) })
     }
-    const result = await writeTemplateCarousel({ topic: 'Pulang membawa belanjaan', slides: 4, brand: null, note: null, language: 'id', system, products: [house] }, withProducts)
+    const result = await writeTemplateCarousel({ topic: 'Pulang membawa belanjaan', slides: 4, brand: null, note: null, language: 'id', system, products: [house] }, withPhotos)
     const writer = calls.find((messages) => String(messages[0].content).startsWith('You write the copy'))!
-    expect(writer[0].content).toContain('Whenever a scene shows one of them, even in passing or under another word (for a housing brand: a house, its facade')
-    expect(writer[0].content).not.toContain('show a product only where the slide is about it')
-    // One house on every slide, the last one too, from any angle (owner, 2026-12-23).
-    expect(writer[0].content).toContain('Every scene that shows the brand\'s own kind of product shows that same one, cover and last slide included, from any angle or distance')
-    expect(writer[0].content).toContain('A photo of people or a place that shows another building or product (people in front of some house) is never listed on a slide that shows the main one')
-    expect(writer[0].content).toContain('the same subject may return, the same picture never does')
-    expect(result.slides.map((slide) => slide.productGroupIds)).toEqual([[], [house.id], [], []])
+    expect(writer[0].content).toContain('A chosen photo is placed on the slide exactly as it is')
+    expect(writer[0].content).toContain('"foto":[]')
+    expect(JSON.stringify(writer)).toContain('kamar mandi')
+    expect(result.slides[0]).toMatchObject({ photoIds: [facade], productGroupIds: [house.id] })
+    expect(result.slides[1]).toMatchObject({ photoIds: [bathroom], productGroupIds: [house.id] })
   })
 
   it('asks for the outline again when the slide count is wrong', async () => {

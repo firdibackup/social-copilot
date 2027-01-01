@@ -8,7 +8,7 @@ import {
   listAssetLibrary,
   listProductGroups,
   loadOwnPhotos,
-  loadProductImages,
+  loadSlidePhotos,
   moveAssetToGroup,
   setAssetsActive,
   setAssetTags,
@@ -38,7 +38,7 @@ describe('product photos for AI', () => {
     title: 'Kopi Botol',
     description: '',
     assets: [
-      { id: 'a', storage_path: 'u/website.jpg', is_active: true, origin: 'website', group_position: 0 },
+      { id: 'a', storage_path: 'u/website.jpg', tags: ['botol'], is_active: true, origin: 'website', group_position: 0 },
       { id: 'b', storage_path: 'u/paused.jpg', is_active: false, origin: 'upload', group_position: 1 },
       { id: 'c', storage_path: 'u/ai.jpg', is_active: true, origin: 'ai', group_position: 2 },
     ],
@@ -50,37 +50,36 @@ describe('product photos for AI', () => {
     const aiOnly = { ...group, id: 'group-2', assets: [group.assets[2]] }
     vi.mocked(db).mockReturnValue(dbMock([{ data: [group, aiOnly], error: null }]).client as never)
 
-    expect(await listProductGroups('user-1', 'ig-1')).toEqual([{ id: 'group-1', title: 'Kopi Botol', description: '', imageCount: 1 }])
+    expect(await listProductGroups('user-1', 'ig-1')).toEqual([{ id: 'group-1', title: 'Kopi Botol', description: '', imageCount: 1, photos: [{ id: 'a', tags: ['botol'] }] }])
   })
 
-  it('sends only active photos that are not AI results', async () => {
-    const mock = dbMock([{ data: group, error: null }])
+  /** The photos a slide gets from groups of `name: tags`, by their names. */
+  const sent = async (groups: Record<string, string[]>[], options: { scene: string; photoIds?: string[]; turn?: number }) => {
+    const rows = groups.map((photos, at) => ({
+      id: `group-${at}`, title: `Tipe ${at}`,
+      assets: Object.entries(photos).map(([name, tags], index) => ({
+        id: name, storage_path: name, width: 8, height: 8, is_active: !name.startsWith('jeda'), origin: name.startsWith('ai') ? 'ai' : 'upload', group_position: index + 1, tags,
+      })),
+    }))
+    const mock = dbMock([{ data: rows, error: null }])
     const jpeg = await sharp({ create: { width: 8, height: 8, channels: 3, background: '#000000' } }).jpeg().toBuffer()
     mock.storage.download.mockResolvedValue({ data: new Blob([new Uint8Array(jpeg)]), error: null })
     vi.mocked(db).mockReturnValue(mock.client as never)
+    const photos = await loadSlidePhotos('user-1', 'ig-1', { groupIds: rows.map((row) => row.id), ...options })
+    expect(photos.every((photo) => photo.bytes.length > 0 && photo.dataUrl.startsWith('data:image/jpeg'))).toBe(true)
+    return photos.map((photo) => photo.id)
+  }
 
-    const images = await loadProductImages('user-1', 'ig-1', 'group-1')
-
-    expect(images).toHaveLength(1)
-    expect(mock.storage.download.mock.calls).toEqual([['u/website.jpg']])
+  it('takes the photo that shows what the slide is about, one of each group', async () => {
+    const house = { depan: ['fasad', 'carport'], mandi: ['kamar mandi', 'shower'], kamar: ['kamar tidur', 'ranjang'] }
+    expect(await sent([house], { scene: 'kamar mandi dengan shower' })).toEqual(['mandi'])
+    expect(await sent([house, { hiro: ['fasad'] }], { scene: 'fasad dua tipe rumah' })).toEqual(['depan', 'hiro'])
   })
 
-  it('keeps the main photo on every slide and lets the others take turns', async () => {
-    const photo = (name: string, position: number) => ({ id: name, storage_path: name, is_active: true, origin: 'upload', group_position: position })
-    const jpeg = await sharp({ create: { width: 8, height: 8, channels: 3, background: '#000000' } }).jpeg().toBuffer()
-    const sent = async (names: string[], limit: number, turn: number) => {
-      const mock = dbMock([{ data: { ...group, assets: names.map(photo) }, error: null }])
-      mock.storage.download.mockResolvedValue({ data: new Blob([new Uint8Array(jpeg)]), error: null })
-      vi.mocked(db).mockReturnValue(mock.client as never)
-      await loadProductImages('user-1', 'ig-1', 'group-1', limit, turn)
-      return mock.storage.download.mock.calls.flat()
-    }
-
-    expect(await sent(['a', 'b', 'c'], 2, 0)).toEqual(['a', 'b'])
-    expect(await sent(['a', 'b', 'c'], 2, 1)).toEqual(['a', 'c'])
-    expect(await sent(['a', 'b', 'c'], 2, 2)).toEqual(['a', 'b'])
-    expect(await sent(['a', 'b', 'c'], 1, 1)).toEqual(['a'])
-    expect(await sent(['a'], 2, 5)).toEqual(['a'])
+  it('takes the photos chosen for the slide, never a paused one or an AI result', async () => {
+    const house = { depan: ['fasad'], 'jeda-mandi': ['kamar mandi'], 'ai-mandi': ['kamar mandi'] }
+    expect(await sent([house], { scene: 'kamar mandi', photoIds: ['depan'] })).toEqual(['depan'])
+    expect(await sent([house], { scene: 'kamar mandi', photoIds: ['ai-mandi', 'jeda-mandi'] })).toEqual(['depan'])
   })
 })
 

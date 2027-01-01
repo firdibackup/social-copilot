@@ -295,6 +295,13 @@ describe('image channels', () => {
     expect(sentModels()).toEqual([expect.objectContaining({ model: 'ag/gemini-3.1-flash-image', aspect_ratio: '4:5' })])
   })
 
+  it('asks the channel a request names first, while it is switched on', async () => {
+    fetchMock.mockImplementation(async () => jsonResponse({ data: [{ b64_json: 'SSSS' }] }))
+    await generateImage({ ...request, first: 'chatgpt' })
+    await generateImage({ ...request, first: 'gemini_vps' })
+    expect(sentModels().map(({ model }) => model)).toEqual(['cx/gpt-image-2.5-sunburst', 'ag/gemini-3.1-flash-image'])
+  })
+
   describe('with Google Gemini VPS set up', () => {
     // Google Gemini VPS is asked through node:http, not fetch, so it gets a real local server.
     type Reply = { status?: number; body: unknown }

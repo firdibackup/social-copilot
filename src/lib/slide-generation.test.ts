@@ -4,7 +4,7 @@ import { RouterApiError } from './nine-router'
 import { isTransientSlideError, MAX_SLIDE_ATTEMPTS, processSlide, storeSlideImage } from './slide-generation'
 import { failSlide, requeueSlide, SlideError, type ClaimedSlide } from './slides'
 import { GenerationCancelled, slideAttemptActive } from './generation-cancellation'
-import { drawImage, polaSlide } from './image-ai'
+import { drawImage, PhotoAreaMissing, polaSlide } from './image-ai'
 import { createAsset, loadAssetBytes } from './assets'
 import { loadLogoStamp } from './brand'
 import { stampLogo } from './logo-stamp'
@@ -18,6 +18,7 @@ vi.mock('./ai', () => ({ runLogged: vi.fn(), aiErrorMessage: () => 'AI gagal.' }
 vi.mock('./app-settings', () => ({ imageModel: vi.fn(async () => 'image-model') }))
 vi.mock('./assets', () => ({ createAsset: vi.fn(), loadAssetBytes: vi.fn() }))
 vi.mock('./image-ai', () => ({
+  PhotoAreaMissing: class PhotoAreaMissing extends Error {},
   drawImage: vi.fn(),
   polaSlide: vi.fn(() => null),
   imageLog: vi.fn(),
@@ -55,6 +56,7 @@ const claimed = (attemptCount: number): ClaimedSlide => ({
     referenceImageId: null,
     example: null,
     productGroupIds: [],
+    photoIds: [],
     includeLogo: false,
     attachmentPath: null,
     attachmentNote: '',
@@ -127,6 +129,8 @@ describe('isTransientSlideError', () => {
     expect(isTransientSlideError(new RouterApiError('timeout', 0))).toBe(true)
     expect(isTransientSlideError(new RouterApiError('quota', 429))).toBe(true)
     expect(isTransientSlideError(new RouterApiError('down', 502))).toBe(true)
+    // No place for the owner's photo: drawn again, never finished with a made-up picture.
+    expect(isTransientSlideError(new PhotoAreaMissing())).toBe(true)
     expect(isTransientSlideError(new RouterApiError('bad model', 400))).toBe(false)
     expect(isTransientSlideError(new SlideError('Post tidak ditemukan.'))).toBe(false)
   })

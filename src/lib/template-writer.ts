@@ -1,8 +1,8 @@
 import type { ContentLanguage } from './ai-language'
 import type { BrandContext, SlideRole } from './brand-options'
 import { CAPTION_MAX_LENGTH } from './caption'
-import { MAX_SLIDE_PRODUCTS } from './image-options'
 import type { ChatMessage } from './nine-router'
+import { assignPhotos, listPhotos, readPhotoIds, type PhotoGroup } from './slide-photos'
 import {
   alignNumbering, applyCase, checkContext, composeSlots, countIssue, coverRepeats, fitSlot, slotCase, slotIssues, slotSpecs, textIssues, unifyCountTerm,
   type CheckContext, type FilledSlot, type Imagery, type ImageryKind, type SlotKey, type SlotSpec, type TemplateSystem,
@@ -25,13 +25,15 @@ export interface WriterInput {
   note: string | null
   language: ContentLanguage
   system: TemplateSystem
-  products: { id: string; title: string; description: string }[]
+  products: (PhotoGroup & { description: string })[]
 }
 
 export interface WrittenSlide {
   headline: string
   scene: string
   productGroupIds: string[]
+  /** The owner's photos the slide shows (slide-photos.ts). */
+  photoIds: string[]
 }
 
 export interface WrittenCarousel {
@@ -156,11 +158,14 @@ function sceneRule(imagery: Imagery): string {
   return (['cover', 'isi', 'cta'] as const).map((role) => `on ${role} slides, ${IMAGERY_SCENE[imagery[role]]}`).join('; ')
 }
 
-// Owner, 2026-12-23: a housing brand's carousel about daily life drew made-up houses, because "produk" was only for
-// slides about a product. Whatever a scene shows of the brand comes from its own photos, so it looks like what is sold.
-// Then the last slide showed another house: one post shows one house (or product) on every slide, angles may differ.
-const PRODUCT_RULE = `- "produk": the ids from input.brand.produk_layanan whose subject this slide's scene shows, or []. These are the owner's real photos (products, places, people). Whenever a scene shows one of them, even in passing or under another word (for a housing brand: a house, its facade, carport, front door or terrace; for any brand: its rooms, gate, park or product), list its id and name it in the scene exactly as listed; never describe an invented version. At most ${MAX_SLIDE_PRODUCTS}, the main one first; [] only when the scene shows none of them.
-- ONE MAIN SUBJECT PER POST: before writing the scenes, pick one listed product (for a housing brand one house type): the one the topic names, else the one that fits best. Every scene that shows the brand's own kind of product shows that same one, cover and last slide included, from any angle or distance (a person at its carport, at its door, in front of its facade), and lists its id first. Never show another type, a row of several types or a mix, even on a slide whose text names several types: the text may name them, the picture shows only the main one. Rooms inside come from the main one's own interior photos when listed (a group named after it). A photo of people or a place that shows another building or product (people in front of some house) is never listed on a slide that shows the main one; such a scene shows the main one with people drawn in.`
+// Owner, 2026-12-23 and 2027-01-02: a housing brand's slides showed made-up houses and rooms. What a slide shows of the
+// brand is one of its own photos, placed untouched (photo-area.ts), so the writer picks the photo instead of describing one.
+const PHOTO_RULE = `- REAL PHOTOS: input.brand.produk_layanan lists the owner's real products, places and people. "foto" under each are its photos: an id (F1, F2, ...) and tags that say what that photo shows. A chosen photo is placed on the slide exactly as it is; nothing of it is drawn again. So a slide that shows the brand's product, building, rooms, place or people always takes one of these photos: put its id in "foto".
+- CHOOSE BY THE TAGS: for each slide take the photo whose tags show what that slide's text talks about (text about the bathroom: a photo tagged kamar mandi; about the house as a whole: a photo tagged fasad). The scene then describes that photo as its tags do. Never describe another angle, room, view or moment of the product: it does not exist.
+- Give most slides a photo while unused ones are left, the cover first, each photo on one slide only. When every fitting photo is used, the closing slide may show the cover's photo again.
+- When no photo fits a slide's text, "foto" is [] and the scene shows only simple objects or icons of its topic (a key, a calculator, a tape measure, a checklist), with no house, building, room or product in it, not even in the background. Never invent one.
+- One photo per slide. Two only when the slide compares two things and each has its own photo.
+- ONE MAIN SUBJECT PER POST: pick one listed product (for a housing brand one house type): the one the topic names, else the one that fits best. Every photo comes from it, or from the group of its own interior (a group named after it). Never mix in a photo of another type, even on a slide whose text names several types, unless the topic itself compares them.`
 
 // Owner, 2027-01-01: a brand with one photo of its subject got that same photo on every slide of the carousel.
 const NEW_SHOT_RULE = `- A NEW SHOT ON EVERY SLIDE: the same subject may return, the same picture never does. Take each scene from what its own slide says and name its view: one part of the subject close up, a person using or checking it (from behind or the side), another corner or camera angle, or another moment. At most two slides show the whole subject in a wide view, and no two scenes share a view.`
@@ -201,10 +206,10 @@ SCENE
 - The scene shows only things of this post's topic. The template's pictures are another brand's content: never name or reuse what they show.
 - The cover scene shows exactly the things the content slides are about (the tools, products or place they name), not a
   loosely related image of the topic.
-${NEW_SHOT_RULE}${products ? `\n${PRODUCT_RULE}` : ''}
+${products ? PHOTO_RULE : NEW_SHOT_RULE}
 
 Return JSON only:
-{ "versi":1, "slide":[ { "no":1, "judul":{"teks":"","teks_cadangan":""}, "subjudul":{...}, "isi":{...}, "tombol":{...}, "scene":""${products ? ', "produk":[]' : ''} } ] }
+{ "versi":1, "slide":[ { "no":1, "judul":{"teks":"","teks_cadangan":""}, "subjudul":{...}, "isi":{...}, "tombol":{...}, "scene":""${products ? ', "foto":[]' : ''} } ] }
 Only include the slots listed for that slide.`
 }
 
@@ -253,7 +258,7 @@ export function writerInput(input: WriterInput): Json {
       audiens: brand?.audience || null,
       nada: brand?.voice || null,
       fakta: brand?.facts || null,
-      produk_layanan: input.products.map((product) => ({ id: product.id, nama: product.title, keterangan: product.description })),
+      produk_layanan: input.products.map((product) => ({ id: product.id, nama: product.title, keterangan: product.description, foto: listPhotos(input.products, product.id) })),
       handle_ig: null,
       kontak: null,
     },
@@ -461,22 +466,19 @@ export async function writeTemplateCarousel(input: WriterInput, ask: Ask): Promi
     slot.text = unified[index]
   })
 
-  const productIds = new Set(input.products.map((product) => product.id))
   const texts = settled.map((slots, index) => {
     const role = roles[index]
     const cased: FilledSlot[] = slots.filter((slot) => slot.text).map((slot) => ({ key: slot.key, text: applyCase(slot.text, slotCase(input.system, slot.key)) }))
     // No brand-name box: the image model would draw the logo itself; Brand › Logo stamps the real one (owner, 23 Des 2026).
     return { no: index + 1, role, slots: cased }
   })
-  const slides: WrittenSlide[] = texts.map((item, index) => {
-    const listed = written![index].produk
-    const ids = (Array.isArray(listed) ? listed : []).filter((id): id is string => typeof id === 'string' && productIds.has(id))
-    return {
-      headline: composeSlots(input.system, item.slots),
-      scene: str(written![index].scene).slice(0, 600) || str(outline!.slides[index].pesan_inti) || input.topic,
-      productGroupIds: [...new Set(ids)].slice(0, MAX_SLIDE_PRODUCTS),
-    }
-  })
+  const planned: WrittenSlide[] = texts.map((item, index) => ({
+    headline: composeSlots(input.system, item.slots),
+    scene: str(written![index].scene).slice(0, 600) || str(outline!.slides[index].pesan_inti) || input.topic,
+    productGroupIds: [],
+    photoIds: readPhotoIds(written![index].foto, input.products),
+  }))
+  const slides = assignPhotos(planned, input.products, input.topic, (_, index) => texts[index].slots.map((slot) => slot.text).join(' '))
 
   // 4. Caption, from the outline and the final texts.
   const finalText = JSON.stringify(settled.map((slots, index) => ({ no: index + 1, ...Object.fromEntries(slots.map((slot) => [slot.key, slot.text])) })))
