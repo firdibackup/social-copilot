@@ -3,7 +3,7 @@ import { slidePhotos, TEMPLATE_SETS, templateSet } from '@/content/templates'
 import { textPieces } from './design-canvas'
 import type { DesignDoc, TextNode } from './design-doc'
 import { walkNodes } from './design-doc'
-import { applyTemplateFill, approvedText, dropEmptyBoxes, ownerText, ownHandles, plainPages, planPages, planTemplateFill, scriptFallback } from './template-fill'
+import { applyTemplateFill, approvedText, dropEmptyBoxes, englishFixedWords, ownerText, ownHandles, plainPages, planPages, planTemplateFill, scriptFallback } from './template-fill'
 
 const texts = (doc: DesignDoc) => doc.pages.flatMap(page => walkNodes(page.children))
   .filter((node): node is TextNode => node.type === 'text')
@@ -290,5 +290,15 @@ describe('slidePhotos', () => {
       .toEqual([['berita-bola-stadion'], ['berita-bola-latihan-band'], ['berita-bola-bola-band'], []])
     // The set's own spares come first.
     expect(Object.values(slidePhotos(templateSet('berita-bola')!, [0, 1, 1, 2])[2])).toEqual(['berita-bola-tribun'])
+  })
+})
+
+describe('englishFixedWords', () => {
+  it('leaves no Indonesian fixed words in the sets that have them', () => {
+    for (const set of TEMPLATE_SETS) {
+      const plan = planTemplateFill(set.doc, set.doc.pages.length, { handle: 'kopi.uji', brand: 'Kopi Uji', website: null })
+      const fixed = JSON.stringify(englishFixedWords(applyTemplateFill(set.doc, plan, {})))
+      expect(fixed, set.slug).not.toMatch(/"text":"(Geser|INTINYA|Intinya)/)
+    }
   })
 })

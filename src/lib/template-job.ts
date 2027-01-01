@@ -29,7 +29,7 @@ import { clip, type ScriptSlide } from './script-options'
 import { deleteUnused, finishAutoLayers } from './slide-layers'
 import { db, unwrap } from './supabase'
 import { applyBrandColors, brandTint } from './template-brand'
-import { applyTemplateFill, approvedText, creditSource, dropEmptyBoxes, ownHandles, plainPages, planTemplateFill, type FillOwner } from './template-fill'
+import { applyTemplateFill, approvedText, creditSource, dropEmptyBoxes, englishFixedWords, ownHandles, plainPages, planTemplateFill, type FillOwner } from './template-fill'
 import { fillTemplateText, TEMPLATE_CAPTION_MAX } from './template-fill-ai'
 import { photoSlotIds, pickSlotPhotos, placePagePhotos } from './template-photos'
 import { AUTO_SLIDES, newsSource } from './template-pick'
@@ -222,6 +222,7 @@ export async function processTemplateJob(job: ContentJob): Promise<void> {
     texts = Object.fromEntries(Object.entries(texts).map(([key, text]) => [key, ownHandles(text, known, owner.handle)]))
     let doc: DesignDoc = applyTemplateFill(set.doc, plan, texts)
     if (ownScript) doc = dropEmptyBoxes(doc)
+    if (locale === 'en') doc = englishFixedWords(doc)
     let caption = ownHandles(boostCaption || written.caption, known, owner.handle)
     if (boostSource && !caption.includes(boostSource.story.url)) {
       caption = `${caption.trim()}\n\n${label}: ${boostSource.story.source} (${boostSource.story.url})`.trim().slice(0, TEMPLATE_CAPTION_MAX)

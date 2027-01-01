@@ -371,6 +371,25 @@ export function dropEmptyBoxes(doc: DesignDoc): DesignDoc {
   return { ...doc, pages: doc.pages.map(page => ({ ...page, children: tidy(page.children) })) }
 }
 
+/** The sets' own words that stay when no writer fills them, for a post in English. */
+const FIXED_WORDS_EN: Readonly<Record<string, string>> = {
+  'Geser →': 'Swipe →',
+  'Geser untuk detailnya →': 'Swipe for details →',
+  'Geser untuk rencananya  →': 'Swipe for the plan  →',
+  'Geser untuk beritanya': 'Swipe for the story',
+  'Geser untuk datanya': 'Swipe for the numbers',
+  INTINYA: 'THE POINT',
+  'Intinya buat kamu:': 'What it means for you:',
+}
+export function englishFixedWords(doc: DesignDoc): DesignDoc {
+  const swap = (nodes: DesignNode[]): DesignNode[] => nodes.map(node => {
+    if (node.type === 'group') return { ...node, children: swap(node.children) }
+    const words = node.type === 'text' ? FIXED_WORDS_EN[textOf(node).trim()] : undefined
+    return words && node.type === 'text' ? shrinking(setText(node, words)) : node
+  })
+  return { ...doc, pages: doc.pages.map(page => ({ ...page, children: swap(page.children) })) }
+}
+
 /** The owner's handle, brand and website in place of the demo's in every text box: previews, and pages added as they are. */
 export function ownerText(doc: DesignDoc, owner: FillOwner): DesignDoc {
   if (!owner.handle && !owner.brand) return doc
