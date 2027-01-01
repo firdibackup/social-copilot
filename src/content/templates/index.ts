@@ -1,3 +1,4 @@
+import { isUnderline, marksLastLine } from '@/lib/design-canvas'
 import { designAssetIds, walkNodes, type DesignDoc } from '@/lib/design-doc'
 import type { PageFit } from '@/lib/template-fill'
 import type { TemplateKind } from '@/lib/template-pick'
@@ -13,9 +14,10 @@ import fotoBelah from './foto-belah.json'
 import daftarRapi from './daftar-rapi.json'
 import etalaseProduk from './etalase-produk.json'
 import { SET_3, SET_3_PHOTOS } from './set-3'
+import { SET_4, SET_4_PHOTOS } from './set-4'
 
 /** AI-made demo photos (no real people or logos) in public/templates/demo, JPEG of at most 1080×1350. */
-export const DEMO_PHOTOS = ['foto-aren', 'foto-biji', 'foto-botol', 'foto-cheers', 'foto-eskopi', 'foto-interior', 'foto-jendela', 'foto-kerja', 'foto-loyang', 'foto-oat', 'foto-pagi', 'foto-pemilik', 'foto-sangrai', 'foto-sarapan', 'foto-v60', ...SET_3_PHOTOS] as const
+export const DEMO_PHOTOS = ['foto-aren', 'foto-biji', 'foto-botol', 'foto-cheers', 'foto-eskopi', 'foto-interior', 'foto-jendela', 'foto-kerja', 'foto-loyang', 'foto-oat', 'foto-pagi', 'foto-pemilik', 'foto-sangrai', 'foto-sarapan', 'foto-v60', ...SET_3_PHOTOS, ...SET_4_PHOTOS] as const
 export type DemoPhoto = (typeof DEMO_PHOTOS)[number]
 export const demoPhotoUrl = (photo: DemoPhoto) => `/templates/demo/${photo}.jpg`
 export const isDemoPhoto = (value: unknown): value is DemoPhoto => (DEMO_PHOTOS as readonly unknown[]).includes(value)
@@ -84,6 +86,7 @@ export const TEMPLATE_SETS: readonly TemplateSet[] = [
     name: { id: 'Etalase produk', en: 'Product showcase' },
     description: { id: 'Foto produk memudar ke kuning hangat, lencana harga oranye, penutup ajakan pesan.', en: 'Product photo fading into warm yellow, an orange price badge and an order close.' } },
   ...SET_3,
+  ...SET_4,
 ]
 
 export const templateSet = (slug: string) => TEMPLATE_SETS.find(set => set.slug === slug) ?? null
@@ -94,6 +97,21 @@ export function templateTextRole(id: string): string | null {
   textRoles ??= new Map(TEMPLATE_SETS.flatMap(set => set.doc.pages.flatMap(page => walkNodes(page.children)))
     .flatMap(node => node.type === 'text' && typeof node.data?.carousely?.role === 'string' ? [[node.id, node.data.carousely.role] as const] : []))
   return textRoles.get(id) ?? null
+}
+
+/** A shape sized to a text box's words: a label's or button's box, or a highlight or underline on its last line. */
+export interface TemplateHug { shapeId: string; fits: 'box' | 'highlight' | 'underline' }
+
+let hugs: Map<string, TemplateHug> | null = null
+/** The shape that hugs a text box of any set, by the box's id; both ids are kept by the slide's layers. */
+export function templateHug(textId: string): TemplateHug | null {
+  hugs ??= new Map(TEMPLATE_SETS.flatMap(set => set.doc.pages).flatMap(page => page.children.flatMap(shape => {
+    const id = shape.type === 'shape' ? shape.data?.carousely?.hug?.textId : undefined
+    const text = page.children.find(node => node.id === id)
+    if (shape.type !== 'shape' || text?.type !== 'text') return []
+    return [[text.id, { shapeId: shape.id, fits: !marksLastLine(shape, text) ? 'box' : isUnderline(shape, text) ? 'underline' : 'highlight' }] as const]
+  })))
+  return hugs.get(textId) ?? null
 }
 
 /**
