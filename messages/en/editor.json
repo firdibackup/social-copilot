@@ -276,7 +276,13 @@
     "message3": "Try again",
     "message4": "Photo {v0}, remove",
     "message5": "Done",
-    "empty": "No photos in Assets yet. Upload some here."
+    "empty": "No photos in Assets yet. Upload some here.",
+    "emptyAi": "No AI creations yet."
+  },
+  "assetSource": {
+    "label": "Image source",
+    "mine": "My photos",
+    "ai": "AI creations"
   },
   "platformDialog": {
     "message1": "Couldn't reach the server. Try again.",
@@ -929,6 +935,7 @@
     "pickImage": "Choose an image",
     "pickThis": "Add this image",
     "libraryEmpty": "No images yet. Upload some in Assets.",
+    "libraryEmptyAi": "No AI creations yet.",
     "libraryFailed": "Images couldn't load.",
     "back": "Back",
     "text": "Text",

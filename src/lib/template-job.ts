@@ -65,14 +65,15 @@ async function drawSlotPhoto(job: ContentJob, prompt: string, shape: SlotShape, 
   return asset.id
 }
 
-async function saveSlides(job: ContentJob, caption: string, slides: RenderedSlide[], locale: 'id' | 'en'): Promise<void> {
+export async function saveSlides(job: ContentJob, caption: string, slides: RenderedSlide[], locale: 'id' | 'en'): Promise<void> {
   const stored: string[] = []
   const made: { full: string; background: string }[] = []
   const blob = (bytes: Buffer) => new Blob([new Uint8Array(bytes)], { type: 'image/jpeg' })
   try {
     for (const slide of slides) {
       const { width, height } = slide.doc
-      const full = await createAsset(job.user_id, blob(slide.full), width, height, { accountId: job.account_id, origin: 'upload', locale })
+      // A result, as a Desain AI slide is: Aset shows it under Hasil AI, and no template takes it for one of the owner's photos.
+      const full = await createAsset(job.user_id, blob(slide.full), width, height, { accountId: job.account_id, origin: 'ai', locale })
       stored.push(full.id)
       // The background is the slide's own layer image: kept out of Aset, like every other layer picture.
       const background = await createAsset(job.user_id, blob(slide.background), width, height,
