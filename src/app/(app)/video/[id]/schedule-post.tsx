@@ -58,7 +58,7 @@ export function SchedulePost(props: ScheduleProps) {
 }
 
 function ScheduleForm({ file, caption, setCaption, plan: { post, targets, platforms: { reels, threads, tiktok }, slots, captionCost } }: ScheduleProps & { plan: PostPlan }) {
-  const { doc, locale, cover, total, closeFinish, openPanel, render: { job, schedule }, files } = useEditor()
+  const { project, doc, locale, cover, total, closeFinish, openPanel, render: { job, schedule }, files } = useEditor()
   const t = useTranslations('video')
   const h = useTranslations('video.halaman.schedule')
   const p = useTranslations('editor.platformDialog')
@@ -218,7 +218,7 @@ function ScheduleForm({ file, caption, setCaption, plan: { post, targets, platfo
         <p className="text-xs text-ink-muted sm:text-right">{t('finish.rights')}</p>
       </div>
       {tiktok && (
-        <TikTokDialog dialogRef={tiktokDialog} opened={tiktokOpened} link={tiktok.link} isOut={false}
+        <TikTokDialog dialogRef={tiktokDialog} content={{ projectId: project.id }} opened={tiktokOpened} link={tiktok.link} isOut={false}
           current={toTikTok && { enabled: true, status: 'pending', lastError: null, permalink: null, options: toTikTok }}
           photos={[{ id: 'cover', url: cover?.url ?? file?.coverUrl ?? still }]} video={{ url: file?.url ?? null, seconds: (file?.durationMs ?? total) / 1000 }} caption={whole}
           onSave={async (options) => { setToTikTok(options); return null }} onRemove={async () => { setToTikTok(null); return null }} />

@@ -9,17 +9,26 @@ import { getPost } from '@/lib/posts'
 import { removePostTikTok, savePostTikTok } from '@/lib/post-tiktok'
 import { hasSlidesInProgress } from '@/lib/slides'
 import { fetchTikTokCreator, TikTokApiError } from '@/lib/tiktok-api'
+import { postContentProblem, projectContentProblem } from '@/lib/tiktok-content'
 import { getTikTokAccessToken, markTikTokNeedsReconnect, mayPostToTikTok, TikTokReconnectError } from '@/lib/tiktok-connection'
 import { readTikTokOptions, tiktokOptionsError, type TikTokCreator, type TikTokOptions } from '@/lib/tiktok-options'
 
 export type TikTokCreatorResult = { creator: TikTokCreator } | { error: string }
 
-/** What the TikTok account allows right now. TikTok wants it read again every time the form opens. */
-export async function loadTikTokCreatorAction(): Promise<TikTokCreatorResult> {
+/**
+ * What the TikTok account allows right now. TikTok wants it read again every time the form opens. `content` names the
+ * post or the video project, so its owner hears before choosing anything that TikTok doesn't take it.
+ */
+export async function loadTikTokCreatorAction(content: { postId: string } | { projectId: string }): Promise<TikTokCreatorResult> {
   const t = await getTranslations('editor.tiktokActions')
   const { userId, accountId } = await requireAccount()
+  const { postId, projectId } = (content ?? {}) as { postId?: unknown; projectId?: unknown }
+  const id = postId ?? projectId
+  if (!isUuid(id)) return { error: t('invalid') }
   if (!(await mayPostToTikTok(userId))) return { error: t('unavailable') }
   try {
+    const problem = await (postId ? postContentProblem : projectContentProblem)(userId, id)
+    if (problem) return { error: t(`content.${problem}`) }
     const creator = await fetchTikTokCreator(await getTikTokAccessToken(userId, accountId))
     // An account that can't post at all right now gets no audience to pick from.
     return creator.privacyOptions.length > 0 ? { creator } : { error: t('cannotPost') }
@@ -56,6 +65,8 @@ export async function saveTikTokAction(postId: unknown, input: unknown, now: unk
     // Published since the form opened: without `now` the choices would wait for a schedule that has passed.
     if (!now && post.status === 'published') return t('alreadyOut')
     if (now && (await hasSlidesInProgress(userId, postId))) return t('slidesInProgress')
+    const forbidden = await postContentProblem(userId, postId)
+    if (forbidden) return t(`content.${forbidden}`)
     const failure = await savePostTikTok(userId, postId, options as TikTokOptions, now)
     if (failure) return t(`save.${failure}`)
   } catch (error) {

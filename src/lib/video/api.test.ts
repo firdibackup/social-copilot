@@ -6,6 +6,7 @@ import { TrialLimitError } from '../ai'
 import { getCurrentPeriod } from '../billing'
 import { setPostPlatforms } from '../post-threads'
 import { removePostTikTok, savePostTikTok } from '../post-tiktok'
+import { projectContentProblem } from '../tiktok-content'
 import { cancelPost, schedulePost } from '../posts'
 import { getThreadsConnection } from '../threads-connection'
 import { mayPostToTikTok } from '../tiktok-connection'
@@ -38,6 +39,7 @@ vi.mock('../free-publish', () => ({ freePublishProblem: vi.fn(async () => null) 
 vi.mock('../post-threads', () => ({ getPostTargets: vi.fn(), setPostPlatforms: vi.fn(), PlatformError: class extends Error {} }))
 vi.mock('../post-tiktok', () => ({ getPostTikTok: vi.fn(), savePostTikTok: vi.fn(async () => null), removePostTikTok: vi.fn(async () => false) }))
 vi.mock('../threads-connection', () => ({ getThreadsConnection: vi.fn(async () => ({ status: 'active' })) }))
+vi.mock('../tiktok-content', () => ({ projectContentProblem: vi.fn(async () => null) }))
 vi.mock('../tiktok-connection', () => ({ mayPostToTikTok: vi.fn(async () => true), getTikTokConnection: vi.fn(async () => null) }))
 vi.mock('../schedule', () => ({ getScheduleSettings: vi.fn(async () => ({ slots: [{ time: '19:00', days: [1, 2, 3, 4, 5, 6, 7] }] })), listTakenTimes: vi.fn(async () => [new Date('2026-12-28T12:00:00Z')]) }))
 vi.mock('../billing', async (original) => ({ ...await original<typeof import('../billing')>(), getCurrentPeriod: vi.fn(async () => ({})) }))
@@ -177,7 +179,7 @@ describe('requests to the queue', () => {
     await expect(requestReelPost(scope, id, { caption: ' Halo ', at: '2026-12-27T11:00' }, now)).resolves.toEqual({ postId: 'pos' })
     expect(saveReelPost).toHaveBeenCalledWith(scope, id, 'Halo')
   })
-  const tiktok = { title: 'Halo', privacy: 'SELF_ONLY', allowComment: false, allowDuet: false, allowStitch: false, brandOrganic: false, brandContent: false, isAigc: false }
+  const tiktok = { title: 'Halo', caption: null, privacy: 'SELF_ONLY', allowComment: false, allowDuet: false, allowStitch: false, brandOrganic: false, brandContent: false, isAigc: false }
 
   it('sends the video to the platforms the owner chose, at once when asked', async () => {
     made()
@@ -186,6 +188,13 @@ describe('requests to the queue', () => {
     expect(setPostPlatforms).toHaveBeenCalledWith('u1', 'pos', true, true, true)
     expect(savePostTikTok).toHaveBeenCalledWith('u1', 'pos', tiktok, false)
     expect(schedulePost).toHaveBeenCalledWith('u1', 'pos', now)
+  })
+
+  it('keeps film of another platform off TikTok before anything is made', async () => {
+    made()
+    vi.mocked(projectContentProblem).mockResolvedValueOnce('not_original')
+    await expect(requestReelPost(scope, id, { caption: 'Halo', now: true, tiktok })).rejects.toEqual(code('tiktok_not_original'))
+    expect(saveReelPost).not.toHaveBeenCalled()
   })
 
   it('goes to Threads alone while Instagram is closed, and keeps a draft for it', async () => {

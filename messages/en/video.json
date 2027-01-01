@@ -66,6 +66,7 @@
     "threads_missing": "Your Threads account is not connected. Connect it in Settings first.",
     "plan_needed": "Publishing to Threads and TikTok needs an active plan. Turn both off or pick a plan first.",
     "tiktok_refused": "The TikTok choices are not complete, or the account can't be used yet. Open the TikTok settings again.",
+    "tiktok_not_original": "TikTok only accepts original content. This video uses a clip from another platform. Replace that clip with footage of your own.",
     "license_sharealike": "This file has a “share alike” licence: anyone who uses it must share the result under the same licence. That does not suit your video, so we do not use it. Pick another file.",
     "too_many_components": "You have 100 saved components. Delete the ones you do not use first.",
     "component_missing": "This component was already deleted."

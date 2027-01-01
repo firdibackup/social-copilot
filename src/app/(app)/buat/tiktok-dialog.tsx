@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl'
 import { useEffect, useId, useState, useTransition, type ReactNode, type RefObject } from 'react'
 import { Notice } from '@/components/notice'
 import type { PostTikTok } from '@/lib/post-tiktok'
-import { TIKTOK_TITLE_MAX, isTikTokPrivacy, tiktokOptionsError, type TikTokCreator, type TikTokOptions, type TikTokPrivacy } from '@/lib/tiktok-options'
+import { TIKTOK_DESCRIPTION_MAX, TIKTOK_TITLE_MAX, TIKTOK_VIDEO_CAPTION_MAX, isTikTokPrivacy, tiktokOptionsError, type TikTokCreator, type TikTokOptions, type TikTokPrivacy } from '@/lib/tiktok-options'
 import { loadTikTokCreatorAction } from './tiktok-actions'
 
 const LINK = 'font-medium text-ink underline underline-offset-2'
@@ -20,6 +20,8 @@ interface TikTokDialogProps {
   dialogRef: RefObject<HTMLDialogElement | null>
   /** Counts the times it was opened: every opening starts a fresh form and asks TikTok about the account again. */
   opened: number
+  /** What is being sent: TikTok doesn't take everything, which the form says before it asks anything. */
+  content: { postId: string } | { projectId: string }
   link: 'active' | 'needs_reconnect' | 'none'
   current: PostTikTok | null
   /** The post is already out on Instagram or Threads, so TikTok goes now instead of with the schedule. */
@@ -99,12 +101,15 @@ function TikTokBody(props: BodyProps) {
 /** Reads the account first: who posts, who may see it and whether comments are possible come from TikTok. */
 function CreatorForm(props: BodyProps) {
   const t = useTranslations('editor.tiktokDialog')
+  const { content, current, onRemove, close } = props
+  const [source] = useState(content)
   const [attempt, setAttempt] = useState(0)
   const [result, setResult] = useState<Awaited<ReturnType<typeof loadTikTokCreatorAction>> | null>(null)
+  const [removing, startRemoving] = useTransition()
 
   useEffect(() => {
     let isCurrent = true
-    void loadTikTokCreatorAction()
+    void loadTikTokCreatorAction(source)
       .catch(() => ({ error: t('offline') }))
       .then((next) => {
         if (isCurrent) setResult(next)
@@ -112,7 +117,7 @@ function CreatorForm(props: BodyProps) {
     return () => {
       isCurrent = false
     }
-  }, [attempt, t])
+  }, [attempt, source, t])
 
   if (!result) {
     return (
@@ -125,16 +130,34 @@ function CreatorForm(props: BodyProps) {
     return (
       <div className="space-y-4">
         <Notice tone="error">{result.error}</Notice>
-        <button
-          type="button"
-          onClick={() => {
-            setResult(null)
-            setAttempt((count) => count + 1)
-          }}
-          className={SECONDARY}
-        >
-          {t('retry')}
-        </button>
+        <div className="flex flex-wrap justify-end gap-2">
+          {current?.enabled && (
+            <button
+              type="button"
+              disabled={removing}
+              onClick={() =>
+                startRemoving(async () => {
+                  const failure = await onRemove().catch(() => t('offline'))
+                  if (failure) setResult({ error: failure })
+                  else close()
+                })
+              }
+              className={`${SECONDARY} sm:mr-auto`}
+            >
+              {t('remove')}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              setResult(null)
+              setAttempt((count) => count + 1)
+            }}
+            className={SECONDARY}
+          >
+            {t('retry')}
+          </button>
+        </div>
       </div>
     )
   }
@@ -146,6 +169,7 @@ function OptionsForm({ current, isOut, photos, video, caption, onSave, onRemove,
   const id = useId()
   const saved = current?.options
   const [title, setTitle] = useState(video ? '' : (saved?.title ?? ''))
+  const [text, setText] = useState(saved?.caption ?? caption)
   // TikTok wants the audience picked by hand: nothing is chosen until the owner does.
   const [privacy, setPrivacy] = useState<TikTokPrivacy | ''>(
     saved && creator.privacyOptions.includes(saved.privacy) ? saved.privacy : '',
@@ -160,8 +184,11 @@ function OptionsForm({ current, isOut, photos, video, caption, onSave, onRemove,
   const [error, setError] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
 
+  const textMax = video ? TIKTOK_VIDEO_CAPTION_MAX : TIKTOK_DESCRIPTION_MAX
   const options = {
     title,
+    // Left as it is, it keeps following the post's caption.
+    caption: text.trim() === caption.trim() ? null : text.trim(),
     privacy,
     allowComment,
     allowDuet: Boolean(video) && allowDuet,
@@ -211,9 +238,9 @@ function OptionsForm({ current, isOut, photos, video, caption, onSave, onRemove,
                 <img
                   src={photo.url}
                   alt={t('slide', { number: index + 1 })}
-                  width={96}
-                  height={120}
-                  className="h-30 w-24 rounded-lg border border-hairline object-cover"
+                  width={144}
+                  height={180}
+                  className="h-45 w-36 rounded-lg border border-hairline object-cover"
                 />
               </li>
             ))}
@@ -222,7 +249,6 @@ function OptionsForm({ current, isOut, photos, video, caption, onSave, onRemove,
           <Notice tone="warning">{t('noPhotos')}</Notice>
         )}
         {isTooLong && <Notice tone="error">{t('tooLong', { seconds: creator.maxVideoSeconds! })}</Notice>}
-        <p className="max-h-20 overflow-y-auto whitespace-pre-wrap break-words text-sm text-ink">{caption || t('noCaption')}</p>
       </div>
 
       {!video && (
@@ -250,6 +276,29 @@ function OptionsForm({ current, isOut, photos, video, caption, onSave, onRemove,
       )}
 
       <div className="space-y-1.5">
+        <div className="flex items-baseline justify-between gap-3">
+          <label htmlFor={`${id}-caption`} className="text-sm font-medium text-ink">
+            {t(video ? 'videoCaptionLabel' : 'captionLabel')}
+          </label>
+          <span className="text-xs text-ink-muted">
+            {text.length}/{textMax}
+          </span>
+        </div>
+        <textarea
+          id={`${id}-caption`}
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+          maxLength={textMax}
+          rows={4}
+          aria-describedby={`${id}-caption-hint`}
+          className="w-full rounded-lg border border-hairline bg-white px-3 py-2 text-sm text-ink"
+        />
+        <p id={`${id}-caption-hint`} className="text-xs text-ink-muted">
+          {t('captionHint')}
+        </p>
+      </div>
+
+      <div className="space-y-1.5">
         <label htmlFor={`${id}-privacy`} className="text-sm font-medium text-ink">
           {t('privacyLabel')}
         </label>
@@ -264,7 +313,7 @@ function OptionsForm({ current, isOut, photos, video, caption, onSave, onRemove,
             {t('privacyPlaceholder')}
           </option>
           {creator.privacyOptions.map((level) => (
-            <option key={level} value={level} disabled={level === 'SELF_ONLY' && options.brandContent}>
+            <option key={level} value={level} disabled={level === 'SELF_ONLY' && options.brandContent} title={level === 'SELF_ONLY' && options.brandContent ? t('brandedNotPrivate') : undefined}>
               {t(`privacy.${level}`)}
             </option>
           ))}
@@ -299,7 +348,7 @@ function OptionsForm({ current, isOut, photos, video, caption, onSave, onRemove,
               hint={privacy === 'SELF_ONLY' ? t('brandedNotPrivate') : t('brandedContentHint')}
             />
             <p id={`${id}-disclosure`} role="status" className="pt-1 text-sm text-ink">
-              {t(isUndisclosed ? 'pickOne' : brandContent ? 'labelPaid' : 'labelPromo')}
+              {t(isUndisclosed ? 'pickOne' : brandContent ? 'labelPaid' : 'labelPromo', { kind: video ? 'video' : 'photo' })}
             </p>
           </div>
         )}
@@ -326,14 +375,17 @@ function OptionsForm({ current, isOut, photos, video, caption, onSave, onRemove,
         <button type="button" onClick={close} className={SECONDARY}>
           {t('cancel')}
         </button>
-        <button
-          type="submit"
-          disabled={pending || !canSave}
-          aria-describedby={isUndisclosed ? `${id}-disclosure` : undefined}
-          className={PRIMARY}
-        >
-          {pending ? t('saving') : t(isOut ? 'postNow' : 'save')}
-        </button>
+        {/* A disabled button shows no tooltip of its own in every browser. */}
+        <span title={isUndisclosed ? t('pickOne') : undefined}>
+          <button
+            type="submit"
+            disabled={pending || !canSave}
+            aria-describedby={isUndisclosed ? `${id}-disclosure` : undefined}
+            className={PRIMARY}
+          >
+            {pending ? t('saving') : t(isOut ? 'postNow' : 'save')}
+          </button>
+        </span>
       </div>
     </form>
   )

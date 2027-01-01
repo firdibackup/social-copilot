@@ -3,6 +3,7 @@ import { describeError } from '@/lib/errors'
 import { markTikTokSent, setTikTokPublishId, settleTikTok, type ClaimedTikTok } from '@/lib/post-tiktok'
 import { getMediaPaths } from '@/lib/posts'
 import { fetchTikTokCreator, fetchTikTokPostStatus, startTikTokPhotoPost, startTikTokVideoPost, TikTokApiError } from '@/lib/tiktok-api'
+import { postContentProblem, type TikTokContentProblem } from '@/lib/tiktok-content'
 import { getTikTokAccessToken, markTikTokNeedsReconnect, mayPostToTikTok, TikTokReconnectError } from '@/lib/tiktok-connection'
 import { tiktokPhotoUrls, tiktokVideoUrl } from '@/lib/tiktok-media'
 import { tiktokOptionsError } from '@/lib/tiktok-options'
@@ -41,6 +42,10 @@ const REFUSALS: Record<string, string> = {
   frame_rate_check_failed: 'TikTok tidak menerima kecepatan gambar video ini.',
   picture_size_check_failed: 'TikTok tidak menerima ukuran foto post ini.',
   auth_removed: RECONNECT_MESSAGE,
+}
+const CONTENT_MESSAGES: Record<TikTokContentProblem, string> = {
+  logo: 'TikTok tidak menerima gambar yang ditempeli logo oleh aplikasi. Matikan Logo, lalu buat ulang slidenya.',
+  not_original: 'TikTok hanya menerima konten asli. Video ini memakai klip dari platform lain.',
 }
 const refusal = (code: string, message = code) => REFUSALS[code] ?? `TikTok menolak post: ${message}`
 
@@ -119,6 +124,9 @@ async function publish(claimed: ClaimedTikTok, now: Date, wait: Sleep): Promise<
   if (isNew) {
     if (!(await mayPostToTikTok(claimed.userId))) throw new PublishFailed(CLOSED_MESSAGE)
     if (!(await getCurrentPeriod(claimed.userId, now))) throw new PublishFailed(EXPIRED_MESSAGE)
+    // Asked when the choices were saved too, but a slide may have been made or added since.
+    const problem = await postContentProblem(claimed.userId, claimed.postId)
+    if (problem) throw new PublishFailed(CONTENT_MESSAGES[problem])
   }
   if (!claimed.accountId) throw new PublishFailed(OTHER_ACCOUNT_MESSAGE)
   const accessToken = await getTikTokAccessToken(claimed.userId, claimed.accountId)

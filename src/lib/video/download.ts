@@ -7,7 +7,7 @@ import { downloadPublic, RemoteFetchError } from '../web-fetch'
 import { VideoError } from './error'
 import { fetchHit, hitCredit } from './fetch-hit'
 import { ffmpegPath, ffprobePath, run } from './ffmpeg'
-import { FETCH_BYTES, type AssetKind } from './options'
+import { FETCH_BYTES, isVideoSite, type AssetKind } from './options'
 import { sourceLabel } from './reel-labels'
 
 /**
@@ -25,15 +25,6 @@ export interface LinkFile {
   pageUrl: string
   /** What still has to be left out at the start; 0 when only the piece was fetched. */
   startMs: number
-}
-
-const SITES = [
-  'youtube.com', 'youtu.be', 'tiktok.com', 'instagram.com', 'facebook.com', 'fb.watch', 'twitter.com', 'x.com', 'vimeo.com', 'dailymotion.com', 'dai.ly',
-  'threads.net', 'threads.com', 'pinterest.com', 'pin.it', 'reddit.com', 'twitch.tv', 'streamable.com',
-]
-export const isVideoSite = (hostname: string) => {
-  const host = hostname.toLowerCase()
-  return SITES.some((site) => host === site || host.endsWith(`.${site}`))
 }
 
 /** A short piece, not a copy of someone's whole video. */

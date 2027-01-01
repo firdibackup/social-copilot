@@ -66,6 +66,7 @@
     "threads_missing": "Akun Threads belum terhubung. Hubungkan dulu di Pengaturan.",
     "plan_needed": "Terbit di Threads dan TikTok butuh paket aktif. Matikan keduanya atau pilih paket dulu.",
     "tiktok_refused": "Pilihan TikTok belum lengkap atau akunnya belum bisa dipakai. Buka lagi pengaturan TikTok.",
+    "tiktok_not_original": "TikTok hanya menerima konten asli. Video ini memakai klip dari platform lain. Ganti klip itu dengan rekamanmu sendiri.",
     "license_sharealike": "File ini berlisensi “bagi serupa” (share alike): siapa pun yang memakainya wajib membagikan hasilnya dengan izin yang sama. Itu tidak cocok untuk videomu, jadi tidak kami ambil. Pilih file lain.",
     "too_many_components": "Komponen tersimpan sudah 100. Hapus yang tidak dipakai dulu.",
     "component_missing": "Komponen ini sudah dihapus."

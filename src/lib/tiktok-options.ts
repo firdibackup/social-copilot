@@ -17,6 +17,8 @@ export const TIKTOK_VIDEO_CAPTION_MAX = 2200
 
 export interface TikTokOptions {
   title: string
+  /** TikTok's own description (photos) or caption (video). Null follows the post's caption. */
+  caption: string | null
   privacy: TikTokPrivacy
   allowComment: boolean
   /** Only a video has these two; a photo post leaves them off. */
@@ -43,6 +45,7 @@ export interface TikTokCreator {
 
 export type TikTokOptionsError =
   | 'title_too_long'
+  | 'caption_too_long'
   | 'privacy_missing'
   | 'privacy_not_allowed'
   | 'branded_private'
@@ -59,6 +62,7 @@ export function tiktokOptionsError(
   creator?: TikTokCreator,
 ): TikTokOptionsError | null {
   if (options.title.length > TIKTOK_TITLE_MAX) return 'title_too_long'
+  if ((options.caption?.length ?? 0) > TIKTOK_DESCRIPTION_MAX) return 'caption_too_long'
   if (!isTikTokPrivacy(options.privacy)) return 'privacy_missing'
   if (options.brandContent && options.privacy === 'SELF_ONLY') return 'branded_private'
   if (creator && !creator.privacyOptions.includes(options.privacy)) return 'privacy_not_allowed'
@@ -76,6 +80,7 @@ export function readTikTokOptions(input: unknown): (Omit<TikTokOptions, 'privacy
   if (typeof brandContent !== 'boolean' || typeof isAigc !== 'boolean') return null
   return {
     title: title.trim(),
+    caption: typeof fields.caption === 'string' ? fields.caption.trim() : null,
     privacy,
     allowComment,
     allowDuet: fields.allowDuet === true,

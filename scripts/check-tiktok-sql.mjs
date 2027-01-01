@@ -20,7 +20,7 @@ await db.exec(`
     with d as (update public.posts set status = 'draft' where user_id = p_user_id and status = 'scheduled' returning 1)
     select count(*)::integer from d; $$;
 `)
-for (const file of ['20270112000000_tiktok', '20270113000000_jadwal_video']) await db.exec(await readFile(`supabase/migrations/${file}.sql`, 'utf8'))
+for (const file of ['20270112000000_tiktok', '20270113000000_jadwal_video', '20270115000000_caption_tiktok']) await db.exec(await readFile(`supabase/migrations/${file}.sql`, 'utf8'))
 
 const user = '00000000-0000-4000-8000-000000000001'
 const other = '00000000-0000-4000-8000-000000000002'
@@ -51,6 +51,18 @@ assert.deepEqual(await videoRow(), { allow_duet: false, allow_stitch: false })
 await db.query('delete from public.post_tiktok where post_id = $1', [reel])
 await assert.rejects(save({ content: true }), /check constraint/)
 await assert.rejects(save({ now: true }), /tiktok_not_out/)
+
+// A text of its own for TikTok goes out in place of the post's; saving without one follows the post again.
+const claimText = async (caption) => {
+  await db.query("select public.save_post_tiktok($1, $2, '', 'SELF_ONLY', false, false, false, false, false, false, false, $3)", [user, post, caption])
+  await db.query("update public.post_tiktok set due_at = now() - interval '1 minute' where post_id = $1", [post])
+  const { caption: sent } = (await db.query('select * from public.claim_due_tiktok()')).rows[0]
+  await db.query('delete from public.post_tiktok where post_id = $1', [post])
+  return sent
+}
+assert.equal(await claimText('Khusus TikTok #kopi'), 'Khusus TikTok #kopi')
+assert.equal(await claimText(''), '', 'an emptied text stays empty')
+assert.equal(await claimText(null), 'Kopi Senja')
 
 // A draft waits; its schedule arms it, cancelling disarms it.
 await save()

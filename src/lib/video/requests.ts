@@ -17,6 +17,7 @@ import { hasStorageRoom } from '../storage-quota'
 import { db } from '../supabase'
 import { unwrapGoogleLink } from '../web-fetch'
 import { getThreadsConnection } from '../threads-connection'
+import { projectContentProblem } from '../tiktok-content'
 import { getTikTokConnection, mayPostToTikTok } from '../tiktok-connection'
 import { readTikTokOptions, tiktokOptionsError, type TikTokOptions } from '../tiktok-options'
 import { canMakeReels } from './access'
@@ -233,6 +234,7 @@ async function readPostPlan({ userId, accountId }: AccountScope, body: Record<st
 export async function requestReelPost(scope: AccountScope, projectId: string, body: Record<string, unknown>, now = new Date()): Promise<{ postId: string } | { jobId: string }> {
   const { userId } = scope
   const plan = await readPostPlan(scope, body, now)
+  if (plan.tiktok && await projectContentProblem(userId, projectId)) throw new VideoError('tiktok_not_original')
   const project = await loadVideoProject(scope, projectId)
   const post = await getProjectPost(scope, projectId)
   if (post?.status === 'publishing') throw new VideoError('post_publishing')
