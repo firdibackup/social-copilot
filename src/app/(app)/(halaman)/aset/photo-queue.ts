@@ -6,6 +6,7 @@ import { useRef, useState, useTransition } from 'react'
 import { isStorageFull, showStorageFullDialog } from '@/components/storage-full'
 import { prepareAndUpload } from '@/components/upload-button'
 import type { Asset } from '@/lib/assets'
+import { UPLOAD_LIMITS } from '@/lib/video/options'
 import { tagAssetsAction } from './actions'
 import { INITIAL_STATE } from './ui'
 
@@ -17,6 +18,7 @@ export interface PhotoChoice { groupId: string; autoTag: boolean }
 /** Uploads photos one after another, then has AI tag them if asked. `listed`: the photos the page shows. */
 export function usePhotoQueue(listed: readonly Asset[]) {
   const t = useTranslations('assets')
+  const common = useTranslations('common')
   const router = useRouter()
   const [rows, setRows] = useState<readonly PhotoRow[]>([])
   const [tagging, setTagging] = useState(false)
@@ -66,10 +68,10 @@ export function usePhotoQueue(listed: readonly Asset[]) {
   }
 
   function send(files: readonly File[], choice: PhotoChoice) {
-    const batch = files.map((file): PhotoRow => ({ key: ++count.current, file, state: 'waiting', error: null, assetId: null }))
+    const batch = files.map((file): PhotoRow => ({ key: ++count.current, file, state: 'waiting', error: file.size > UPLOAD_LIMITS.image.bytes ? common('upload.tooBig') : null, assetId: null }))
     setRows((before) => [...before.filter((row) => !row.error), ...batch])
     setNotes({ error: null, tags: null })
-    queue.current = queue.current.then(() => run(batch, choice))
+    queue.current = queue.current.then(() => run(batch.filter((row) => !row.error), choice))
   }
 
   /** For a photo that came in another way, by its address. */

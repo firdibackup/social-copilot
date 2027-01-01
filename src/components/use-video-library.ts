@@ -2,7 +2,7 @@
 
 import { useTranslations } from 'next-intl'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { errorCode, followMedia, uploadVideoFile, videoApi } from '@/lib/video/client'
+import { errorCode, fileFault, followMedia, uploadVideoFile, videoApi } from '@/lib/video/client'
 import { uploadKind, type AssetKind, type VideoErrorCode, type VideoMedia } from '@/lib/video/options'
 import { confirmDialog } from './confirm-dialog'
 
@@ -100,10 +100,12 @@ export function useVideoLibrary(initial?: readonly VideoMedia[]): Library {
   const change = (key: number, next: Partial<Sending>) => setSending((before) => before.map((one) => one.key === key ? { ...one, ...next } : one))
   const dismiss = (key: number) => setSending((before) => before.filter((one) => one.key !== key))
   const send: Library['send'] = (files, { from, recorded, done }) => {
-    const rows = files.map((file) => ({ file, key: ++count.current }))
-    setSending((before) => [...before.filter((one) => !one.error || one.from !== from), ...rows.map(({ file, key }) => ({ key, from, file, kind: uploadKind(file.name, file.type), name: file.name, share: 0, error: null }))])
+    // A file that can't go says so at once, not after the ones before it.
+    const rows = files.map((file) => ({ file, key: ++count.current, error: fileFault(file) }))
+    setSending((before) => [...before.filter((one) => !one.error || one.from !== from), ...rows.map(({ file, key, error }) => ({ key, from, file, kind: uploadKind(file.name, file.type), name: file.name, share: 0, error }))])
     // One at a time: a phone's upload speed is shared anyway, and the worker prepares them one by one.
-    for (const { file, key } of rows) {
+    for (const { file, key, error } of rows) {
+      if (error) continue
       queue.current = queue.current.then(async () => {
         const signal = leave.current?.signal
         if (signal?.aborted) return dismiss(key)

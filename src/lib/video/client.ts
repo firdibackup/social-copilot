@@ -63,11 +63,17 @@ export const followMedia = (id: string, signal?: AbortSignal): Promise<VideoMedi
   return file.status === 'ready' ? file : null
 }, signal)
 
+/** What is wrong with a file before anything of it is sent. */
+export function fileFault(file: File): VideoErrorCode | null {
+  const kind = uploadKind(file.name, file.type)
+  if (!kind || !file.size) return 'bad_file'
+  return file.size > UPLOAD_LIMITS[kind].bytes ? 'too_big' : null
+}
+
 /** Sends a file straight to Storage. `onProgress` gets 0..1; fetch can't tell that, so this is an XHR. */
 export async function uploadVideoFile(file: File, options: { recorded?: boolean; onProgress?: (share: number) => void; signal?: AbortSignal } = {}): Promise<string> {
-  const kind = uploadKind(file.name, file.type)
-  if (!kind || !file.size) throw new VideoRequestError('bad_file')
-  if (file.size > UPLOAD_LIMITS[kind].bytes) throw new VideoRequestError('too_big')
+  const fault = fileFault(file)
+  if (fault) throw new VideoRequestError(fault)
   const { id, uploadUrl } = await videoApi<{ id: string; uploadUrl: string }>('media', { method: 'POST', body: { name: file.name, type: file.type, bytes: file.size, recorded: options.recorded === true }, signal: options.signal })
   try {
     await new Promise<void>((done, stop) => {
