@@ -54,7 +54,7 @@ export const withoutCutout = (doc: VideoDoc, id: string, cut: VideoMedia): Video
 /** Also inside the components, as the one it lies in may be closed by the time the file is there. */
 function otherFile<T extends Tracks>(tracks: T, id: string, from: string, to: string, byMs: number, key: ChromaKey | null): T {
   let found = false
-  const put = <I extends { id: string; media: Media; effects?: Effects }>(item: I): I => {
+  const put = <I extends { id: string; media: Media; effects?: Effects; fit?: Clip['fit'] }>(item: I): I => {
     const { media } = item
     if (media.kind === 'group') {
       const inside = otherFile(media, id, from, to, byMs, key)
@@ -64,7 +64,9 @@ function otherFile<T extends Tracks>(tracks: T, id: string, from: string, to: st
     }
     if (item.id !== id || (media.kind !== 'video' && media.kind !== 'image') || media.assetId !== from) return item
     found = true
-    return withKey({ ...item, media: { ...media, assetId: to, ...(media.kind === 'video' && { trimStartMs: Math.max(0, media.trimStartMs + byMs) }) } }, key)
+    // The blurred bands are made of the picture itself: behind a cutout they would look like a background that stayed.
+    const fit = key && item.fit === 'blur' ? 'contain' : !key && item.fit === 'contain' ? 'blur' : item.fit
+    return withKey({ ...item, ...(fit && { fit }), media: { ...media, assetId: to, ...(media.kind === 'video' && { trimStartMs: Math.max(0, media.trimStartMs + byMs) }) } }, key)
   }
   const [clips, overlays] = [tracks.clips.map(put), tracks.overlays.map(put)]
   return found ? { ...tracks, clips, overlays } : tracks

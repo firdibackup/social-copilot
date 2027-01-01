@@ -311,6 +311,14 @@ describe('a file without its background', () => {
     expect(withoutCutout(done, 'a', cut).clips[0]).toEqual({ ...doc.clips[0], effects: undefined })
   })
 
+  it('has no blurred bands of itself behind it, and gets them back with its background', () => {
+    const doc = plain()
+    const blurred = { ...doc, clips: [{ ...doc.clips[0], fit: 'blur' as const }] }
+    const done = withCutout(blurred, 'a', cut)
+    expect(done.clips[0].fit).toBe('contain')
+    expect(withoutCutout(done, 'a', cut).clips[0].fit).toBe('blur')
+  })
+
   it('finds its clip inside a component, and leaves one with another file alone', () => {
     const inside = { ...emptyDoc(), clips: [newClip({ kind: 'group', name: 'A', trimStartMs: 0, speed: 1, volume: 1, clips: plain().clips, overlays: [], texts: [], audio: [] }, 5000)] }
     expect(withCutout(inside, 'a', cut).clips[0].media).toMatchObject({ clips: [{ media: { assetId: id(2) } }] })
