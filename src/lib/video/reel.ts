@@ -22,7 +22,7 @@ import { REEL_UNITS, VOICES, type VoiceName } from './options'
 import { buildReelDoc, filmShare, sceneSpans, type ReelVisual } from './reel-doc'
 import { NARRATORS, writeNarration } from './reel-narration'
 import { reelSourceLabel } from './reel-prompt'
-import { isGriefOrCrime, writeReelScript } from './reel-script'
+import { writeReelScript } from './reel-script'
 import { scriptLines, scriptText, type ReelDraft, type ReelLength } from './reel-text'
 import { findReelVisuals, type NewsPhoto } from './reel-visuals'
 import { openTikTok, type TikTok } from './tiktok'
@@ -67,7 +67,6 @@ async function readSource(context: JobContext, { trendId, language, tiktok: told
   const { story } = source
   // Without the article the reel would be made of a title. Before the credits are held and anything is drawn or read out.
   if (!story.article.trim()) throw new VideoError('article_unreadable')
-  if (isGriefOrCrime(story)) throw new VideoError('story_sensitive')
   return source
 }
 
@@ -127,7 +126,7 @@ export async function makeReel(context: JobContext, payload: ReelPayload): Promi
       })
       if (bytes) photos.push({ bytes, label: photo.label, caption: photo.caption, main: photo === source.photo, pageUrl: story.url })
     }
-    const track = music && job.project_id ? await reelMusic(scope, job.project_id) : null
+    const track = music && !script.grief && job.project_id ? await reelMusic(scope, job.project_id) : null
     const look = { colors: brandColors(kit), font: isGoogleFont(kit?.headingFont) ? kit.headingFont : undefined, locale } as const
     const assemble = (visuals: ReelVisual[][]) => buildReelDoc(
       script.scenes.map((scene, index) => ({ scene, voice: spoken[index], visuals: visuals[index] })),

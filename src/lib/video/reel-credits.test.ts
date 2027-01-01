@@ -59,8 +59,6 @@ describe('the credits of a Reels', () => {
   })
 
   it.each([
-    ['of a disaster', 'story_sensitive', () => { article.title = 'Banjir merendam Demak' }],
-    ['that opens with a death', 'story_sensitive', () => { article.text = 'Seorang pekerja tewas di lokasi proyek.' }],
     ['of an account the switch closed to while it waited', 'reels_closed', () => { vi.mocked(canMakeReels).mockResolvedValueOnce(false) }],
   ])('are not held either for a story %s', async (_, code, prepare) => {
     prepare()
@@ -70,7 +68,6 @@ describe('the credits of a Reels', () => {
   })
 
   it.each([
-    ['writer, who finds a crime in it', () => vi.mocked(writeReelScript).mockRejectedValue(new VideoError('story_sensitive'))],
     ['script', () => vi.mocked(writeReelScript).mockRejectedValue(new VideoError('script'))],
     ['voice', () => vi.mocked(speak).mockRejectedValue(new VideoError('voice'))],
     ['pictures', () => vi.mocked(findReelVisuals).mockRejectedValue(new Error('gambar gagal'))],

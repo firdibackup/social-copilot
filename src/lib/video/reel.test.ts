@@ -10,7 +10,7 @@ import { parseReelPicks } from './reel-judge'
 import { askWriters, narrationIssues, NARRATORS, readNarration, scenesOf, writeNarration } from './reel-narration'
 import type { NarrationLine } from './reel-text'
 import { reelSourceLabel } from './reel-prompt'
-import { isGriefOrCrime, readDress, writeReelScript } from './reel-script'
+import { readDress, writeReelScript } from './reel-script'
 import { sharpHit, uprightPart } from './reel-search'
 import { closerPoint, pointAt } from './reel-visuals'
 import { clipSpans, docAssetIds, docDurationMs } from './timeline'
@@ -120,7 +120,7 @@ describe('scenes made ready', () => {
   const caption = 'Harga kopi naik, kenapa?\nPanen di Lampung gagal karena hujan.\nKamu tetap beli?\nSumber: Berita Uji (https://berita.test/kopi)\n#kopi #lampung #petani'
   const row = (no: number, suara: string, more: object = {}) => ({ no, suara, kunci: ['Lampung', 'tidak ada'], visual: { jenis: 'gambar_ai', kata_kunci: ['coffee beans', 'coffee beans'], adegan_ai: 'coffee', produk: '' }, ...more })
   const answer = (more: object = {}, rows = [row(1, 'Harga kopi naik {12,5 persen|dua belas koma lima persen}.', { kunci: ['12,5 persen'] }), row(2, scenes[1].text)]) =>
-    JSON.stringify({ sensitif: false, duka: false, kejahatan: false, produk_utama: '', adegan: rows, kata_kunci_utama: 'harga kopi', caption, judul_sampul: 'Kenapa harga kopi naik terus?', ...more })
+    JSON.stringify({ sensitif: false, duka: false, produk_utama: '', adegan: rows, kata_kunci_utama: 'harga kopi', caption, judul_sampul: 'Kenapa harga kopi naik terus?', ...more })
   const read = (more: object = {}, rows?: ReturnType<typeof row>[], about = story) => readDress(answer(more, rows), scenes, about, 'id')
 
   it('adds the voice, the pictures and what stands out, and never changes a word', () => {
@@ -156,38 +156,28 @@ describe('scenes made ready', () => {
     expect(read({ caption: '' }).script.caption).toBe('Harga kopi naik 12,5 persen.\n\nSumber: Berita Uji (https://berita.test/kopi)')
   })
 
-  it('draws for a fraud, never for a death, whatever words the story is told in', () => {
+  it('draws for every story and knows a fraud and a death, whatever words they are told in', () => {
     const told = (title: string, more: object = {}) => {
-      const { crime, mayDraw, grief, offLimits, scenes: [first] } = read(more, undefined, { ...story, title }).script
-      return [crime, mayDraw, grief, offLimits, first.picture]
+      const { crime, grief, scenes: [first] } = read(more, undefined, { ...story, title }).script
+      return [crime, grief, first.picture]
     }
-    expect(told('Pedagang ditipu pembeli', { sensitif: true, kejahatan: true })).toEqual([true, true, false, true, 'gambar_ai'])
-    expect(told('Pencuri tewas dikeroyok')).toEqual([true, false, true, true, 'commons_foto'])
-    expect(told('Cara cegah kebakaran dari power bank', { sensitif: true })).toEqual([false, false, false, false, 'commons_foto'])
-    expect(told('Kebakaran di Kaligua')).toEqual([false, false, true, true, 'commons_foto'])
-    expect(told(story.title)).toEqual([false, true, false, false, 'gambar_ai'])
+    expect(told('Pedagang ditipu pembeli', { sensitif: true })).toEqual([true, false, 'gambar_ai'])
+    expect(told('Pencuri tewas dikeroyok')).toEqual([true, true, 'gambar_ai'])
+    expect(told('Cara cegah kebakaran dari power bank', { sensitif: true })).toEqual([false, false, 'gambar_ai'])
+    expect(told('Kebakaran di Kaligua')).toEqual([false, true, 'gambar_ai'])
+    expect(told(story.title)).toEqual([false, false, 'gambar_ai'])
   })
 
-  it('stops for good at a story no Reels is made of', async () => {
-    ask.mockImplementation(async (messages) => (String(messages[0].content).startsWith('Kamu penulis') ? narration() : answer({ kejahatan: true })))
+  it.each(['BSSN minta warga siaga penuh, penipuan marak', 'Gudang di Bekasi terbakar', 'Dua pekerja tewas di lokasi proyek'])('makes one of any story: %s', async (title) => {
     const approved = readNarration(narration()).lines
-    await expect(writeReelScript(story, null, 'id', signal, approved)).rejects.toMatchObject({ code: 'story_sensitive' })
-    expect(ask).toHaveBeenCalledTimes(1)
+    ask.mockResolvedValue(answer({ sensitif: true, duka: true }, scenesOf({ lines: approved }).map(({ text }, index) => row(index + 1, text))))
+    const script = await writeReelScript({ ...story, title }, null, 'id', signal, approved)
+    expect([script.sensitive, script.scenes.length]).toEqual([true, scenesOf({ lines: approved }).length])
   })
 
   it('names the source with its day, in the language of the reel', () => {
     expect(reelSourceLabel({ ...story, date: '' }, 'id')).toBe('Sumber: Berita Uji')
     expect([reelSourceLabel(story, 'mixed'), reelSourceLabel({ ...story, date: '15 December 2026' }, 'en')]).toEqual(['Sumber: Berita Uji · 15 Desember 2026', 'Source: Berita Uji · 15 December 2026'])
-  })
-})
-
-describe('stories no Reels is made of', () => {
-  it('knows by itself which stories are not for a Reels, and leaves advice to the writer', () => {
-    const refused = (title: string, article = '') => isGriefOrCrime({ title, summary: '', article })
-    for (const title of ['Gempa guncang Cianjur', 'Kecelakaan beruntun di Tol Cipularang', 'Polisi tangkap pelaku penipuan QRIS', 'Kabar duka dari dunia musik', 'Gunung Semeru erupsi lagi', 'Two killed in a factory fire', 'Dua pria mencuri motor di Depok', 'Polisi sita uang palsu']) expect([title, refused(title)]).toEqual([title, true])
-    for (const title of ['Harga kopi naik 12,5 persen', 'Banjir promo akhir tahun di Jakarta', 'Suka duka jualan daring', 'Cara mencegah kebakaran dari power bank', 'Tips hindari penipuan belanja daring', '9 tas yang kembali mencuri perhatian', 'Tanda berlebihan memakai bulu mata palsu']) expect([title, refused(title)]).toEqual([title, false])
-    expect(refused('Pabrik di Karawang berhenti', 'Satu orang meninggal setelah mesin roboh.')).toBe(true)
-    expect(refused('Pabrik di Karawang berhenti', `${'Produksinya pindah ke Subang. '.repeat(20)}Pendirinya meninggal pada 1990.`)).toBe(false)
   })
 })
 

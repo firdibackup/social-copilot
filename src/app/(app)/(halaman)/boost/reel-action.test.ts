@@ -36,10 +36,10 @@ describe('Jadikan Reels', () => {
     expect(createVideoProject).not.toHaveBeenCalled()
   })
 
-  it('is refused for a story of grief or crime before anything is made', async () => {
+  it('makes one of a story of a fire or a crime too', async () => {
     vi.mocked(getTrendIdea).mockResolvedValueOnce({ id: TREND, title: 'Gudang di Bekasi terbakar', summary: '', url: 'https://uji.test', source: 'Uji' } as Awaited<ReturnType<typeof getTrendIdea>>)
-    expect(await startTrendReelAction(TREND)).toEqual({ error: 'video.errors.story_sensitive' })
-    expect([vi.mocked(createVideoProject).mock.calls, vi.mocked(enqueueVideoJob).mock.calls]).toEqual([[], []])
+    expect(await startTrendReelAction(TREND)).toEqual({ href: '/video/baru' })
+    expect(enqueueVideoJob).toHaveBeenCalledTimes(1)
   })
 
   it('leaves nothing behind when another tab was first in the same moment', async () => {
