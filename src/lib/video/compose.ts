@@ -1,5 +1,5 @@
 import { CREDIT_Y, emptyDoc, isCreditOf, newAudio, newClip, newCredit, newId, newOverlay, PHOTO_MS, playToEnd, textHeight } from './defaults'
-import { VIDEO_MAX_MS, VIDEO_SIZES, type AudioItem, type CaptionWord, type ChromaKey, type Effects, type Media, type TextItem, type Tracks, type VideoDoc, type VideoRatio } from './doc'
+import { VIDEO_MAX_MS, VIDEO_SIZES, type AudioItem, type CaptionWord, type ChromaKey, type Clip, type Effects, type Media, type TextItem, type Tracks, type VideoDoc, type VideoRatio } from './doc'
 import { clipSpans, pagesOf, retimeWords, trim } from './engine'
 import { follow } from './engine/attach'
 import type { VideoMedia } from './options'
