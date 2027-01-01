@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { NextIntlClientProvider } from 'next-intl'
+import type { ComponentProps } from 'react'
 import idCommon from '../../../messages/id/common.json'
 import enCommon from '../../../messages/en/common.json'
 import idLanding from '../../../messages/id/landing.json'
@@ -22,10 +23,10 @@ function leafKeys(value: object, prefix = ''): string[] {
   })
 }
 
-function render(locale: 'id' | 'en', motionEnabled = true) {
+function render(locale: 'id' | 'en', motionEnabled = true, guides?: ComponentProps<typeof FeatureTour>['guides']) {
   return renderToStaticMarkup(
     <NextIntlClientProvider locale={locale} messages={catalogs[locale]} timeZone="Asia/Jakarta" onError={error => { throw error }}>
-      <FeatureTour motionEnabled={motionEnabled} />
+      <FeatureTour motionEnabled={motionEnabled} guides={guides} />
     </NextIntlClientProvider>,
   )
 }
@@ -54,11 +55,14 @@ describe.each(['id', 'en'] as const)('feature tour (%s)', locale => {
     }
   })
 
-  it('links the two features that have a page of their own', () => {
+  it('gives each feature one link: its topic on its own page, else its guide article on /fitur', () => {
     const { design, autodm } = catalogs[locale].landing.featureTour.steps
-    const html = render(locale)
-    expect(html).toMatch(new RegExp(`<a\\b[^>]*href="/fitur/ai-carousel-instagram"[^>]*>${design.more}`))
-    expect(html).toMatch(new RegExp(`<a\\b[^>]*href="/fitur/automasi-instagram"[^>]*>${autodm.more}`))
+    const links = (html: string) => Object.fromEntries([...html.matchAll(/<article\b[^>]*data-tour-stop="([^"]+)"[\s\S]*?<\/article>/g)]
+      .map(([article, stop]) => [stop, [...article.matchAll(/<a\b[^>]*href="(\/(?:fitur|panduan)[^"]*)"[^>]*>([^<]*?) ?</g)].map(([, href, label]) => `${label} ${href}`)]))
+    const pages = { design: [`${design.more} /fitur/ai-carousel-instagram#desain`], autodm: [`${autodm.more} /fitur/automasi-instagram#auto-dm`] }
+    expect(links(render(locale))).toEqual({ chat: [], schedule: [], ...pages, analytics: [] })
+    const hrefs = { chat: '/panduan/a', schedule: '/panduan/b', design: '/panduan/c', autodm: '/panduan/d', analytics: '/panduan/e' }
+    expect(links(render(locale, true, { label: 'Panduan', hrefs }))).toEqual({ chat: ['Panduan /panduan/a'], schedule: ['Panduan /panduan/b'], ...pages, analytics: ['Panduan /panduan/e'] })
   })
 
   it('shows the explanation in the section itself and stays static without motion', () => {

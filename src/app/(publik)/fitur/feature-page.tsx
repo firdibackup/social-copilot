@@ -21,7 +21,8 @@ interface FeatureContent {
   description: string
   heading: string
   lead: string
-  sections: { title: string; body?: string; steps?: string[]; questions?: { question: string; answer: string }[] }[]
+  /** `id`: the topic's anchor, the same in both languages; the feature tour links to it. */
+  sections: { id?: string; title: string; body?: string; steps?: string[]; questions?: { question: string; answer: string }[] }[]
 }
 
 const CONTENT: Record<'id' | 'en', Record<FeatureSlug, FeatureContent>> = { id, en }
@@ -68,7 +69,7 @@ export async function FeaturePage({ slug }: { slug: FeatureSlug }) {
       {signUp}
     </header>
     <div className={styles.rows}>
-      {content.sections.map((section) => <section key={section.title} className={styles.row}>
+      {content.sections.map((section) => <section key={section.title} id={section.id} className={styles.row}>
         <h2>{section.title}</h2>
         <div>
           {section.body && <p>{section.body}</p>}

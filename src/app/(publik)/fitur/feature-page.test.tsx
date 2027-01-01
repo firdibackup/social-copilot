@@ -44,6 +44,14 @@ describe('feature pages', () => {
     }
   })
 
+  it.each([['ai-carousel-instagram', 'desain'], ['automasi-instagram', 'auto-dm']] as const)('%s: the topic the feature tour links to has the anchor #%s in both languages', async (slug, anchor) => {
+    for (const [locale, content] of [['id', id], ['en', en]] as const) {
+      state.locale = locale
+      const title = content[slug].sections[1].title
+      expect(await render(slug)).toMatch(new RegExp(`<section id="${anchor}"[^>]*><h2>${title}</h2>`))
+    }
+  })
+
   it('links the guides, prices, its own sign-up link, and a blog article only once it is live', async () => {
     state.posts.mockResolvedValue([post('cara-membuat-carousel-instagram'), post('artikel-lain')])
     const links = hrefs(await render('ai-carousel-instagram'))
