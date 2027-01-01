@@ -1531,6 +1531,7 @@
     "alreadyOut": "This post was just published. Reload the page, then open Post to TikTok again.",
     "content": {
       "logo": "TikTok doesn't accept images an app has put a logo on. Turn Logo off, then make the slides again.",
+      "brand": "TikTok doesn't accept a brand name, account or website placed on the picture. Remove that text from the slide, then try again.",
       "not_original": "TikTok only accepts original content. This video uses a clip from another platform. Replace that clip with footage of your own."
     },
     "options": {

@@ -45,6 +45,7 @@ const REFUSALS: Record<string, string> = {
 }
 const CONTENT_MESSAGES: Record<TikTokContentProblem, string> = {
   logo: 'TikTok tidak menerima gambar yang ditempeli logo oleh aplikasi. Matikan Logo, lalu buat ulang slidenya.',
+  brand: 'TikTok tidak menerima nama brand, akun, atau website yang ditempel di gambar. Hapus teks itu dari slide, lalu coba lagi.',
   not_original: 'TikTok hanya menerima konten asli. Video ini memakai klip dari platform lain.',
 }
 const refusal = (code: string, message = code) => REFUSALS[code] ?? `TikTok menolak post: ${message}`
