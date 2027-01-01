@@ -682,7 +682,7 @@ describe('drawImage', () => {
     await drawImage(USER, 'ig-queued', { ...INPUT, productGroupIds: [productGroupId], includeLogo: true })
 
     expect(getBrandVisual).toHaveBeenCalledWith(USER, 'ig-queued')
-    expect(loadProductImages).toHaveBeenCalledWith(USER, 'ig-queued', productGroupId, 2)
+    expect(loadProductImages).toHaveBeenCalledWith(USER, 'ig-queued', productGroupId, 2, 0)
   })
 
   it('sends one photo of each product a slide shows and tells the model not to merge them', async () => {
@@ -695,8 +695,8 @@ describe('drawImage', () => {
 
     const drawn = await drawImage(USER, ACCOUNT, { ...INPUT, productGroupIds: ids })
 
-    expect(loadProductImages).toHaveBeenNthCalledWith(1, USER, ACCOUNT, ids[0], 1)
-    expect(loadProductImages).toHaveBeenNthCalledWith(2, USER, ACCOUNT, ids[1], 1)
+    expect(loadProductImages).toHaveBeenNthCalledWith(1, USER, ACCOUNT, ids[0], 1, 0)
+    expect(loadProductImages).toHaveBeenNthCalledWith(2, USER, ACCOUNT, ids[1], 1, 0)
     expect(vi.mocked(generateImage).mock.calls[0][0].images).toEqual([grand, hiro])
     expect(drawn.prompt).toContain('image1 ("Rumah Grand"), image2 ("Rumah Hiro") show different real subjects')
   })
@@ -819,6 +819,23 @@ describe('drawImage for a template slide', () => {
     expect(own.prompt).toContain("Keep the template's own colours exactly")
     expect(own.prompt).not.toContain('#ffd60a')
     expect((await drawImage(USER, ACCOUNT, { ...slide, original: true, palette: 'terakota' })).prompt).not.toContain("Keep the template's own colours")
+  })
+
+  it('asks for a new shot of the owner\'s subject on every slide but the cover, and never in an edit', async () => {
+    vi.mocked(loadProductImages).mockReset().mockResolvedValue([{ dataUrl: dataUrl('G', 100), title: 'Genset' }])
+    const group = '00000000-0000-4000-8000-000000000091'
+    const slide = { ...INPUT, headline, productGroupIds: [group], example: 'tpl-isi', slide: { index: 3, count: 5, role: 'isi' as const }, design }
+    const inner = await drawImage(USER, ACCOUNT, slide)
+    expect(loadProductImages).toHaveBeenLastCalledWith(USER, ACCOUNT, group, 2, 2)
+    expect(inner.prompt).toContain('Never paste, crop or retouch the photo itself')
+    expect(inner.prompt).toContain('Keep the design of image4 and image5, never their picture.')
+
+    const cover = await drawImage(USER, ACCOUNT, { ...slide, example: 'tpl-cover', slide: { index: 1, count: 5, role: 'cover' }, design: { ...design, cover: null, previous: null } })
+    expect(cover.prompt).not.toContain('Never paste, crop or retouch')
+    expect((await drawImage(USER, ACCOUNT, { ...slide, productGroupIds: [] })).prompt).not.toContain('Never paste, crop or retouch')
+    const edited = await drawImage(USER, ACCOUNT, { ...slide, edit: { image: dataUrl('E', 10), instruction: 'perbesar', change: '' } })
+    expect(edited.prompt).not.toContain('Never paste, crop or retouch')
+    vi.mocked(loadProductImages).mockReset().mockResolvedValue([])
   })
 
   it('draws the second slide from the cover alone and an edit from the plain text', async () => {

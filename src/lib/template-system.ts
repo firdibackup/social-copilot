@@ -631,7 +631,7 @@ export function variantFor(system: StoredSystem, innerIndex: number, templateIsi
       : 'headline and body across the top at full width, with the template\'s cards or shapes filling the lower part'
   }
   return picture
-    ? `headline across the full width at the top, as big as on the other slides; below it a split: body on the left, about half the width, and two smaller ${picture}s stacked and slightly offset on the right`
+    ? `headline across the full width at the top, as big as on the other slides; below it a split: body on the left, about half the width, and two smaller ${picture}s stacked and slightly offset on the right, each a different shot (one wider, one a close-up), never the same picture twice`
     : 'headline across the full width at the top, as big as on the other slides; below it a split: body on the left, about half the width, and the template\'s shapes or cards on the right'
 }
 

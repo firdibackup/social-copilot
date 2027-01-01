@@ -162,6 +162,7 @@ describe('variants and prompts', () => {
     const layouts = [0, 1, 2, 3].map((index) => variantFor(blue, index, 'a big title'))
     expect(new Set(layouts.slice(0, 3)).size).toBe(3)
     expect(layouts[3]).toBe(layouts[0])
+    expect(layouts[2]).toContain('never the same picture twice')
   })
 
   it('names the template images, the cover and the previous slide in order', () => {

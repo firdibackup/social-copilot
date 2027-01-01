@@ -64,6 +64,24 @@ describe('product photos for AI', () => {
     expect(images).toHaveLength(1)
     expect(mock.storage.download.mock.calls).toEqual([['u/website.jpg']])
   })
+
+  it('keeps the main photo on every slide and lets the others take turns', async () => {
+    const photo = (name: string, position: number) => ({ id: name, storage_path: name, is_active: true, origin: 'upload', group_position: position })
+    const jpeg = await sharp({ create: { width: 8, height: 8, channels: 3, background: '#000000' } }).jpeg().toBuffer()
+    const sent = async (names: string[], limit: number, turn: number) => {
+      const mock = dbMock([{ data: { ...group, assets: names.map(photo) }, error: null }])
+      mock.storage.download.mockResolvedValue({ data: new Blob([new Uint8Array(jpeg)]), error: null })
+      vi.mocked(db).mockReturnValue(mock.client as never)
+      await loadProductImages('user-1', 'ig-1', 'group-1', limit, turn)
+      return mock.storage.download.mock.calls.flat()
+    }
+
+    expect(await sent(['a', 'b', 'c'], 2, 0)).toEqual(['a', 'b'])
+    expect(await sent(['a', 'b', 'c'], 2, 1)).toEqual(['a', 'c'])
+    expect(await sent(['a', 'b', 'c'], 2, 2)).toEqual(['a', 'b'])
+    expect(await sent(['a', 'b', 'c'], 1, 1)).toEqual(['a'])
+    expect(await sent(['a'], 2, 5)).toEqual(['a'])
+  })
 })
 
 const JPEG_HEADER = [0xff, 0xd8, 0xff, 0xe0]
