@@ -155,7 +155,7 @@ export function EditorWorkspace({ initial }: { initial: EditorInitial }) {
   )
 
   return (
-      <section aria-label="Editor" className={`min-h-0 min-w-0 flex-1 flex-col ${editing ? 'flex' : 'hidden md:flex'}`}>
+      <section aria-label="Editor" className={`min-h-0 min-w-0 flex-1 flex-col ${editing ? 'flex' : 'hidden lg:flex'}`}>
         <ContentEditor
           key={`${post?.id ?? `baru-${idea?.id ?? ''}-${platform}`}-${data.job?.kind ?? ''}-${data.job?.kind === 'content' && data.job.status === 'ready' ? 'ready' : ''}`}
           post={data.job?.kind === 'script' ? null : post}

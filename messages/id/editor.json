@@ -1556,6 +1556,7 @@
   "mimoChat": {
     "title": "Mimo",
     "free": "Ngobrol gratis. Kuota terpakai saat gambar dibuat.",
+    "withPackage": "Mengubah lewat Mimo ada di paket Lite. Mengetik sendiri tetap gratis.",
     "targetSlide": "Slide {number}",
     "targetPicture": "Gambar slide {number}",
     "untarget": "Bahas semua slide",

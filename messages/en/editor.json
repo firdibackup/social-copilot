@@ -1556,6 +1556,7 @@
   "mimoChat": {
     "title": "Mimo",
     "free": "Chatting is free. Quota is used when pictures are made.",
+    "withPackage": "Editing with Mimo comes with the Lite package. Typing it yourself stays free.",
     "targetSlide": "Slide {number}",
     "targetPicture": "Picture of slide {number}",
     "untarget": "Talk about all slides",

@@ -45,7 +45,7 @@ export function CreateBar({ design, mimo, picture, photoNote, label, blocked, bu
               type="button"
               onClick={onCreate}
               disabled={problem !== null || busyLabel !== null || waiting || picture.reading}
-              className="ml-auto inline-flex min-h-11 grow items-center justify-center gap-1.5 rounded-full bg-accent px-5 text-sm font-semibold whitespace-nowrap text-white transition-colors hover:bg-accent-deep disabled:bg-zinc-300 sm:grow-0"
+              className="ml-auto inline-flex min-h-11 grow items-center justify-center gap-1.5 rounded-full bg-accent px-5 py-1 text-center text-sm font-semibold text-white transition-colors hover:bg-accent-deep disabled:bg-zinc-300 sm:grow-0"
             >
               {label}
               {busyLabel && <LoaderCircle size={18} className="animate-spin" aria-hidden="true" />}

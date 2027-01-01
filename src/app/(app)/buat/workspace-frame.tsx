@@ -38,7 +38,7 @@ export function WorkspaceFrame({ list, children }: { list: ReactNode; children: 
   return (
     <div className="flex h-full min-h-0">
       {list}
-      <div className={`${editing ? 'flex' : 'hidden md:flex'} min-h-0 min-w-0 flex-1 flex-col`}>{children}</div>
+      <div className={`${editing ? 'flex' : 'hidden lg:flex'} min-h-0 min-w-0 flex-1 flex-col`}>{children}</div>
     </div>
   )
 }

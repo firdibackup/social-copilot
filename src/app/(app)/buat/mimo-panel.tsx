@@ -124,6 +124,8 @@ export function useMimoChat({ about, context, target, apply, handled }: ChatSetu
 }
 
 interface MimoPanelProps {
+  /** On the free trial the chat comes with a package: said before a message is typed. */
+  trial: boolean
   chat: MimoChat
   mode: 'script' | 'post' | 'reel'
   /** Why nothing can be asked right now, e.g. slides still being made. */
@@ -149,7 +151,7 @@ interface MimoPanelProps {
 }
 
 /** Saying what should change, instead of looking for the button that changes it. */
-export function MimoPanel({ chat, mode, blocked, slides, caption, target, onUntarget, onSlides, onCaption, attachment, wish, onWish, direct, onClose }: MimoPanelProps) {
+export function MimoPanel({ trial, chat, mode, blocked, slides, caption, target, onUntarget, onSlides, onCaption, attachment, wish, onWish, direct, onClose }: MimoPanelProps) {
   const t = useTranslations('editor.mimoChat')
   const { turns, message, asked, error } = chat
   const list = useRef<HTMLDivElement>(null)
@@ -173,7 +175,7 @@ export function MimoPanel({ chat, mode, blocked, slides, caption, target, onUnta
       <header className="flex min-h-16 shrink-0 items-center gap-2 border-b border-hairline px-4">
         <div className="min-w-0">
           <h2 className="text-sm font-semibold text-ink">{t('title')}</h2>
-          <p className="text-xs text-ink-muted">{t('free')}</p>
+          <p className="text-xs text-ink-muted">{t(trial ? 'withPackage' : 'free')}</p>
         </div>
         {onClose && (
           <button type="button" onClick={onClose} aria-label={t('close')} className={`-mr-2 ml-auto flex size-11 items-center justify-center rounded-full text-ink-muted hover:bg-zinc-100 hover:text-ink ${FOCUS}`}>

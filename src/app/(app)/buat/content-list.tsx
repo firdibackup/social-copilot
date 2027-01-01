@@ -75,7 +75,7 @@ export function ContentList({ posts, ideas, strategy }: ContentListProps) {
   const shown = posts.filter((post) => !hiddenPosts.has(post.id) && (threads ? post.threadsEnabled : post.instagramEnabled))
   const shownIdeas = ideas.filter((idea) => !hiddenIdeas.has(idea.id))
   return (
-    <aside data-tour="daftar-konten" aria-label={t('message3')} className={`${editing ? 'hidden md:flex' : 'flex'} min-h-0 w-full shrink-0 flex-col md:w-[320px] md:border-r md:border-hairline`}>
+    <aside data-tour="daftar-konten" aria-label={t('message3')} className={`${editing ? 'hidden lg:flex' : 'flex'} min-h-0 w-full shrink-0 flex-col lg:w-[320px] lg:border-r lg:border-hairline`}>
       <ContentQueuePoll posts={posts} />
       <div className="px-4 pt-3 pb-2">
         {/* data-tour: the Cari ide tour's "write your own topic" step on a phone, where this list hides the composer. */}
