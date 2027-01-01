@@ -1,9 +1,15 @@
-import type { VideoDoc } from '@/lib/video/doc'
+import type { Overlay, VideoDoc } from '@/lib/video/doc'
 import { lanes, type Lane } from '@/lib/video/engine/layers'
+import { pictureOf } from '@/lib/video/nested'
 
 /** Room between two rows; the line where something will land is drawn in it. */
 const GAP = 6
 const HEIGHT = { overlay: 28, text: 26, credit: 26, captions: 26 } as const
+/** Room for its name and the pictures of a film or a photo. */
+const FILM_HEIGHT = 44
+
+/** Whether its pictures show on the timeline, as those of a clip do. */
+export const showsFilm = ({ media }: Pick<Overlay, 'media'>) => !!pictureOf(media)
 
 /** A row over the main track. `at` counts the layers from the back; a row without one holds only a button or the credits. */
 export interface Shelf extends Lane { at: number | null; top: number; height: number }
@@ -14,9 +20,10 @@ export function shelves(doc: VideoDoc): { rows: Shelf[]; height: number } {
   // Nothing there yet: the button that adds the first one.
   if (!doc.texts.length) found.unshift({ kind: 'text', ids: [], at: null })
   if (!doc.captions.words.length) found.unshift({ kind: 'captions', ids: [], at: null })
+  const films = new Set(doc.overlays.filter(showsFilm).map((item) => item.id))
   let top = 0
   const rows = found.map((row) => {
-    const placed = { ...row, top, height: HEIGHT[row.kind] }
+    const placed = { ...row, top, height: row.ids.some((id) => films.has(id)) ? FILM_HEIGHT : HEIGHT[row.kind] }
     top += placed.height + GAP
     return placed
   })

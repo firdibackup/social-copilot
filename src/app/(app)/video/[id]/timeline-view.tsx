@@ -1,11 +1,12 @@
 'use client'
 
-import { ArrowLeftToLine, ArrowRightToLine, Bookmark, BringToFront, Copy, Film as FilmIcon, FlipHorizontal2, FlipVertical2, Keyboard, Magnet, Mic, Music, Plus, Redo2, Scissors, SendToBack, Trash2, Undo2, ZoomIn, ZoomOut } from 'lucide-react'
+import { ArrowDownToLine, ArrowLeftToLine, ArrowRightToLine, Bookmark, BringToFront, Copy, Film as FilmIcon, FlipHorizontal2, FlipVertical2, Keyboard, Layers2, Magnet, Mic, Music, Plus, Redo2, Scissors, SendToBack, Trash2, Undo2, ZoomIn, ZoomOut } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useEffect, useLayoutEffect, useRef, useState, type DragEvent, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type Ref } from 'react'
 import { componentOf } from '@/lib/video/engine/components'
 import { canGroup, hasGroup } from '@/lib/video/engine/groups'
 import { VIDEO_MAX_MS, type AudioItem } from '@/lib/video/doc'
+import { canLower } from '@/lib/video/stack'
 import { clampZoom, fitZoom, frameAtOrAfter, itemSpan, joints, nearestJoint, rulerStep, stackRows, ZOOM, zoomAt, type Joint } from '@/lib/video/engine/arrange'
 import { CAPTIONS_ID, hasLayer } from '@/lib/video/engine/layers'
 import { pictureOf } from '@/lib/video/nested'
@@ -128,13 +129,13 @@ export function TimelineView() {
 
   useShortcuts({
     s: commands.split, 'mod+b': commands.split, 'mod+shift+b': commands.splitAll, m: commands.marker, 'shift+Delete': commands.remove, q: () => commands.trim('before'), w: () => commands.trim('after'), 'mod+d': commands.duplicate,
-    Delete: commands.remove, Backspace: commands.remove, 'alt+ArrowLeft': () => commands.nudge(-1), 'alt+ArrowRight': () => commands.nudge(1),
+    Delete: commands.remove, Backspace: commands.remove, 'alt+ArrowLeft': () => commands.nudge(-1), 'alt+ArrowRight': () => commands.nudge(1), 'alt+ArrowUp': () => commands.lift(), 'alt+ArrowDown': () => commands.lower(),
     'mod+a': commands.selectAll, 'mod+g': commands.group, 'mod+shift+g': commands.ungroup, 'alt+g': commands.combine, 'alt+shift+g': () => commands.takeApart(), Escape: () => { if (selection.length) select(null); else if (path.length) closeComponent() }, t: commands.newText, n: () => setSnap((on) => !on),
     ']': () => commands.order('forward'), '[': () => commands.order('backward'), 'mod+]': () => commands.order('front'), 'mod+[': () => commands.order('back'),
     'mod+=': () => zoomTo(pps * 1.4), 'mod+-': () => zoomTo(pps / 1.4), 'shift+1': fit, '?': () => setHelp(true),
   }, finishAt === null && !menu && !help && !recording)
 
-  const gestures = useGestures({ px, snapOn, label, setDrag, openMenu: setMenu, origin, scroller, rows: shelf })
+  const gestures = useGestures({ px, snapOn, label, setDrag, openMenu: setMenu, origin, scroller, rows: shelf, clips: clipsRow, commands })
   /** A file of the Media panel lands where it is dropped: above the clips it lies on top of the video, sound becomes music. */
   const dragOver = (event: DragEvent) => { if (!locked && event.dataTransfer.types.includes(DRAGGED_FILE)) { event.preventDefault(); event.dataTransfer.dropEffect = 'copy' } }
   const drop = (event: DragEvent) => {
@@ -181,6 +182,7 @@ export function TimelineView() {
   }
 
   const layerEntries = useLayerEntries()
+  const lifted = selection.length === 1 && doc.overlays.some((item) => item.id === selection[0] && canLower(item))
   const chosen = menu ? itemSpan(doc, menu.id) : null
   const cuts = (atMs: number) => !!chosen && atMs - chosen.startMs >= MIN_ITEM_MS && chosen.endMs - atMs >= MIN_ITEM_MS
 
@@ -197,6 +199,9 @@ export function TimelineView() {
           <IconButton icon={ArrowRightToLine} label={t('trimAfter')} keys="W" disabled={locked || !doc.clips.length} onClick={() => commands.trim('after')} />
           <IconButton icon={Trash2} label={t('delete')} keys="Delete" disabled={locked || !selection.length} onClick={commands.remove} />
           <Divider />
+          {lifted
+            ? <IconButton icon={ArrowDownToLine} label={layers('lower')} keys="Alt+↓" disabled={locked} onClick={() => commands.lower()} />
+            : <IconButton icon={Layers2} label={layers('lift')} keys="Alt+↑" disabled={locked || selection.length !== 1 || !doc.clips.some((clip) => clip.id === selection[0])} onClick={() => commands.lift()} />}
           <IconButton icon={BringToFront} label={layers('forward')} keys="]" disabled={locked || !hasLayer(doc, selection)} onClick={() => commands.order('forward')} />
           <IconButton icon={SendToBack} label={layers('backward')} keys="[" disabled={locked || !hasLayer(doc, selection)} onClick={() => commands.order('backward')} />
           <Divider />
@@ -309,7 +314,9 @@ function Clips({ px, gestures, drag, panelOpen }: { px: number; gestures: Gestur
   const others = spans.filter((span) => span.clip.id !== carried?.id)
   const dropMs = carried ? (carried.index >= others.length ? spans[spans.length - 1].endMs : seam(others[carried.index].index)) : 0
   const carriedIndex = spans.findIndex((span) => span.clip.id === carried?.id)
-  const carriedWidth = carried ? (seam(carriedIndex + 1) - seam(carriedIndex)) * px : 0
+  // What comes down from a layer has no place among the clips yet, only its length.
+  const own = carried && carriedIndex < 0 ? itemSpan(doc, carried.id) : null
+  const carriedWidth = own ? (own.endMs - own.startMs) * px : carried ? (seam(carriedIndex + 1) - seam(carriedIndex)) * px : 0
   return (
     <>
       {spans.map(({ clip, index, startMs }) => {
@@ -319,8 +326,8 @@ function Clips({ px, gestures, drag, panelOpen }: { px: number; gestures: Gestur
         const name = clip.media.kind === 'group' ? clip.media.name : t('clipName', { number: index + 1 })
         return (
           <Item key={clip.id} id={clip.id} name={name} startMs={startMs} lengthMs={clip.durationMs} left={left + 1} width={width} top={0} height={HEIGHT.clips}
-            look="bg-(--tone-clip)" faded={carried?.id === clip.id} open={clip.media.kind === 'group' ? () => openComponent(clip.id) : undefined} gestures={gestures}>
-            <Film clip={clip} file={file} width={width} height={HEIGHT.clips} msPerPx={1 / px} />
+            look="bg-(--tone-clip)" faded={carried?.id === clip.id || drag?.lane?.id === clip.id} open={clip.media.kind === 'group' ? () => openComponent(clip.id) : undefined} gestures={gestures}>
+            <Film media={clip.media} file={file} width={width} height={HEIGHT.clips} msPerPx={1 / px} />
             <span className="absolute inset-x-0 top-0 truncate bg-(--tone-clip) px-3 leading-4 text-white">{name}</span>
           </Item>
         )

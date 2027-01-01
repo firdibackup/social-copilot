@@ -6,14 +6,15 @@ import type { KeyboardEvent, RefObject } from 'react'
 import { componentOf } from '@/lib/video/engine/components'
 import { frameAtOrAfter, itemSpan } from '@/lib/video/engine/arrange'
 import { pagesOf } from '@/lib/video/engine/captions'
+import { pictureOf } from '@/lib/video/nested'
 import { CAPTIONS_ID, moveLane, type Spot } from '@/lib/video/engine/layers'
 import { cx, FOCUS } from './controls'
 import { useEditor } from './editor-context'
 import { Swatch } from './inspector-parts'
 import { useMediaName } from './media-name'
 import { useCommands } from './timeline-commands'
-import { Ghost, Item, Points, type DragState, type Gestures } from './timeline-items'
-import { shelves, type Shelf } from './timeline-rows'
+import { Film, Ghost, Item, Points, type DragState, type Gestures } from './timeline-items'
+import { shelves, showsFilm, type Shelf } from './timeline-rows'
 
 const ICON = { overlay: Layers, text: Type, credit: Type, captions: Captions }
 const NAME = { overlay: 'overlays', text: 'texts', credit: 'texts', captions: 'captions' } as const
@@ -25,7 +26,7 @@ const TONE = {
 
 /** Everything over the main track, a row for each layer. The top row is seen in front; rows and items are dragged up and down. */
 export function Shelves({ ref, px, label, drag, gestures }: { ref: RefObject<HTMLDivElement | null>; px: number; label: number; drag: DragState | null; gestures: Gestures }) {
-  const { doc, selection, select, seek, openPanel, openComponent, edit, locked } = useEditor()
+  const { doc, files, selection, select, seek, openPanel, openComponent, edit, locked } = useEditor()
   const { newText } = useCommands()
   const t = useTranslations('video.kanvas')
   const tl = useTranslations('video.timeline')
@@ -54,8 +55,8 @@ export function Shelves({ ref, px, label, drag, gestures }: { ref: RefObject<HTM
 
   return (
     <>
-      {count > 1 && (
-        <p className="sticky left-0 flex h-4 w-max items-center gap-1 pl-3 text-[11px] text-ink-muted"><ArrowUp size={12} aria-hidden="true" />{layers('hint')}</p>
+      {(count > 1 || doc.clips.length > 1) && (
+        <p className="sticky left-0 flex h-4 w-max items-center gap-1 pl-3 text-[11px] text-ink-muted"><ArrowUp size={12} aria-hidden="true" />{layers(count > 1 ? 'hint' : 'liftHint')}</p>
       )}
       <div className="flex" data-shelves="">
         <div style={{ width: label, height }} className="sticky left-0 z-20 shrink-0 border-r border-hairline bg-white before:absolute before:inset-x-0 before:-top-1.5 before:h-1.5 before:bg-white after:absolute after:inset-x-0 after:-bottom-1.5 after:h-1.5 after:bg-white">
@@ -81,10 +82,13 @@ export function Shelves({ ref, px, label, drag, gestures }: { ref: RefObject<HTM
 
           {doc.overlays.map((item) => {
             const row = rowOf.get(item.id)!
+            const film = showsFilm(item)
+            const { width } = place(item.startMs, item.durationMs)
             return (
               <Item key={item.id} id={item.id} name={nameOf(item)} startMs={item.startMs} lengthMs={item.durationMs} {...place(item.startMs, item.durationMs)} top={row.top} height={row.height} look={TONE.overlay} faded={lane?.id === item.id}
                 open={componentOf(doc, item.id) ? () => openComponent(item.id) : undefined} gestures={gestures}>
-                <span className="flex items-center gap-1.5 px-2.5 leading-4"><Swatch media={item.media} />{item.media.kind === 'group' && <ComponentIcon size={12} className="shrink-0" aria-hidden="true" />}<span className="truncate">{nameOf(item)}</span></span>
+                {film && <Film media={item.media} file={files[pictureOf(item.media)?.assetId ?? '']} width={width} height={row.height} msPerPx={1 / px} />}
+                <span className={cx('flex items-center gap-1.5 px-2.5 leading-4', film && 'absolute inset-x-0 top-0 bg-(--tone-overlay)')}><Swatch media={item.media} />{item.media.kind === 'group' && <ComponentIcon size={12} className="shrink-0" aria-hidden="true" />}<span className="truncate">{nameOf(item)}</span></span>
               </Item>
             )
           })}
@@ -116,7 +120,7 @@ export function Shelves({ ref, px, label, drag, gestures }: { ref: RefObject<HTM
             if (row.kind === 'captions' && !(row.ids.length && doc.captions.on)) return <Ghost key="captions" top={row.top} height={row.height} onClick={() => openPanel('captions')}>{t(row.ids.length ? 'captionsOff' : 'addCaption')}</Ghost>
             return !row.ids.length && <Ghost key={row.kind} top={row.top} height={row.height} onClick={newText}>{t('addText')}</Ghost>
           })}
-          {lane?.id && lane.spot && lane.id !== CAPTIONS_ID && <Carried id={lane.id} y={lane.y} place={place} />}
+          {lane?.id && lane.spot && lane.id !== CAPTIONS_ID && <Carried id={lane.id} y={lane.y} startMs={lane.startMs} place={place} />}
         </div>
       </div>
     </>
@@ -129,12 +133,14 @@ function Landing({ spot, rows }: { spot: Spot | null; rows: readonly Shelf[] }) 
   if ('onto' in spot) return rows.filter((row) => row.at === spot.onto).map((row) => <span key="onto" aria-hidden="true" className="pointer-events-none absolute inset-x-0 rounded-md bg-accent/15 ring-1 ring-accent" style={{ top: row.top, height: row.height }} />)
   const under = rows.find((row) => row.at === spot.gap)
   const over = rows.find((row) => row.at === spot.gap - 1)
-  return <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 z-20 h-[3px] rounded-full bg-accent" style={{ top: (under ? under.top + under.height : over?.top ?? 0) + (under ? 1.5 : -4.5) }} />
+  // With no layer yet it lands right over the clips.
+  const last = under ?? (over ? undefined : rows.at(-1))
+  return <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 z-20 h-[3px] rounded-full bg-accent" style={{ top: last ? last.top + last.height + 1.5 : (over?.top ?? 0) - 4.5 }} />
 }
 
 /** The item under the pointer, while its own place stays marked. */
-function Carried({ id, y, place }: { id: string; y: number; place: (startMs: number, durationMs: number) => { left: number; width: number } }) {
+function Carried({ id, y, startMs, place }: { id: string; y: number; startMs?: number; place: (startMs: number, durationMs: number) => { left: number; width: number } }) {
   const { doc } = useEditor()
   const span = itemSpan(doc, id)
-  return span && <span aria-hidden="true" className="pointer-events-none absolute z-20 h-7 -translate-y-1/2 rounded-md border-2 border-accent bg-accent/25 shadow-lg" style={{ ...place(span.startMs, span.endMs - span.startMs), top: y }} />
+  return span && <span aria-hidden="true" className="pointer-events-none absolute z-20 h-7 -translate-y-1/2 rounded-md border-2 border-accent bg-accent/25 shadow-lg" style={{ ...place(startMs ?? span.startMs, span.endMs - span.startMs), top: y }} />
 }

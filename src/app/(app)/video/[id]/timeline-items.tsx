@@ -4,17 +4,19 @@ import { useTranslations } from 'next-intl'
 import { Plus } from 'lucide-react'
 import { useRef, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react'
 import { plainUrl } from '@/lib/video/client'
-import type { AudioItem, Clip } from '@/lib/video/doc'
+import type { AudioItem, Media } from '@/lib/video/doc'
 import { clampMove, dropIndex, frameAtOrAfter, itemSpan, moveMany, showClipAt, snapMany } from '@/lib/video/engine/arrange'
-import { CAPTIONS_ID, hasLayer, moveLane, moveToSpot, spotFor, type Spot } from '@/lib/video/engine/layers'
-import { reorderClip, snap, snapPoints, trim } from '@/lib/video/engine/edit'
+import { CAPTIONS_ID, hasLayer, landing, moveLane, moveToSpot, spotFor, type Spot } from '@/lib/video/engine/layers'
+import { reorderClip, snap, snapMove, snapPoints, trim } from '@/lib/video/engine/edit'
 import { pointTimes } from '@/lib/video/engine/keyframes'
 import type { VideoMedia } from '@/lib/video/options'
+import { canLower } from '@/lib/video/stack'
 import { clipSpans } from '@/lib/video/timeline'
 import { clock, cx, FOCUS } from './controls'
 import { useEditor } from './editor-context'
 import { shelfAt, shelves } from './timeline-rows'
 import { sourceLength } from './source-length'
+import type { useCommands } from './timeline-commands'
 import { useFilmstrip } from './use-filmstrip'
 
 const SNAP_PX = 8
@@ -28,19 +30,20 @@ export interface DragState {
   guide?: number | null
   /** The new time and length of what is being trimmed. */
   tip?: { ms: number; text: string }
-  /** The clip being carried, the place it would take, and where the pointer is from the start of the track. */
+  /** What is being carried along the clips, the place it would take, and where the pointer is from the start of the track. */
   reorder?: { id: string; index: number; x: number }
-  /** The item or the row being carried to another layer, where it would land, and the pointer's height among the rows. */
-  lane?: { id?: string; row?: number; spot: Spot | null; y: number }
+  /** The item or the row being carried to another layer, where it would land, and the pointer's height among the rows. A clip has a new start there. */
+  lane?: { id?: string; row?: number; spot: Spot | null; y: number; startMs?: number }
 }
 export interface MenuAt { x: number; y: number; id: string }
 
 export type Gestures = ReturnType<typeof useGestures>
 
-export function useGestures({ px, snapOn, label, setDrag, openMenu, origin, scroller, rows }: {
+export function useGestures({ px, snapOn, label, setDrag, openMenu, origin, scroller, rows, clips, commands }: {
   px: number; snapOn: boolean; label: number
   setDrag: (drag: DragState | null) => void; openMenu: (at: MenuAt) => void
-  origin: RefObject<HTMLDivElement | null>; scroller: RefObject<HTMLDivElement | null>; rows: RefObject<HTMLDivElement | null>
+  origin: RefObject<HTMLDivElement | null>; scroller: RefObject<HTMLDivElement | null>; rows: RefObject<HTMLDivElement | null>; clips: RefObject<HTMLDivElement | null>
+  commands: Pick<ReturnType<typeof useCommands>, 'lift' | 'lower'>
 }) {
   const { selection, select, toggleSelected, latest, edit, playhead, playing, seek, locked, files, seconds } = useTimelineEditor()
   const strokes = useRef(0)
@@ -98,6 +101,9 @@ export function useGestures({ px, snapOn, label, setDrag, openMenu, origin, scro
     return { y, ...shelfAt(shelves(latest()).rows, y) }
   }
 
+  /** How far along the track the pointer is. */
+  const along = ({ clientX }: PointerEvent) => clientX - (origin.current?.getBoundingClientRect().left ?? 0)
+
   /** A row is carried by its name. */
   const pressRow = (event: ReactPointerEvent, row: number) => {
     event.stopPropagation()
@@ -132,21 +138,44 @@ export function useGestures({ px, snapOn, label, setDrag, openMenu, origin, scro
     const tag = `drag:${++strokes.current}`
     const clip = spans.find((span) => span.clip.id === id)
     if (clip) {
+      const [lengthMs, points] = [clip.endMs - clip.startMs, snapPoints(base, id, playhead.get())]
       let index = clip.index
-      follow(event, (_, next) => {
-        const x = next.clientX - (origin.current?.getBoundingClientRect().left ?? 0)
+      let over: { atMs?: number; spot: Spot } | null = null
+      follow(event, (dx, next, risen) => {
+        over = null
+        // Carried up out of the track it goes on top of the other clips.
+        if (risen && next.clientY < (clips.current?.getBoundingClientRect().top ?? 0)) {
+          const raw = clip.startMs + dx / px
+          const found = dx && snapOn && !next.altKey ? snapMove(raw, lengthMs, points, SNAP_PX / px) : { startMs: raw, snappedTo: null }
+          const startMs = Math.max(0, found.startMs)
+          const { y, at, share } = under(next)
+          const spot = landing(base, [startMs, startMs + lengthMs], at, share)
+          over = { spot, ...(dx && { atMs: startMs }) }
+          return setDrag({ guide: found.startMs < 0 ? null : found.snappedTo, lane: { id, spot, y, startMs } })
+        }
+        const x = along(next)
         index = dropIndex(base, id, x / px)
         setDrag({ reorder: { id, index, x } })
-      }, () => edit(() => reorderClip(base, id, index), tag))
+      }, () => { if (over) commands.lift(id, over); else edit(() => reorderClip(base, id, index), tag) }, 'also')
       return
     }
     // Several selected items travel together; clips stay where the track puts them.
     const group = (was ? selection : [id]).filter((one) => one !== CAPTIONS_ID && !spans.some((span) => span.clip.id === one))
     const points = snapPoints(base, new Set(group), playhead.get())
     const layered = (was ? selection : [id]).length === 1 && hasLayer(base, [id])
+    const item = layered ? base.overlays.find((overlay) => overlay.id === id) : undefined
     let spot: Spot | null = null
     let shifted = false
+    let among: number | null = null
     follow(event, (dx, next, risen) => {
+      const track = clips.current?.getBoundingClientRect()
+      const x = along(next)
+      // Carried down onto the track it goes in between the clips.
+      among = risen && item && canLower(item) && base.clips.length && track && next.clientY >= track.top && next.clientY <= track.bottom ? x / px : null
+      if (among !== null) {
+        spot = null
+        return setDrag({ reorder: { id, index: dropIndex(base, id, among), x } })
+      }
       const delta = dx / px
       const found = snapOn && !next.altKey ? snapMany(base, group, delta, points, SNAP_PX / px) : { deltaMs: delta, snappedTo: null }
       shifted ||= dx !== 0 && group.length > 0
@@ -156,7 +185,11 @@ export function useGestures({ px, snapOn, label, setDrag, openMenu, origin, scro
       const { y, at, share } = under(next)
       spot = risen ? spotFor(latest(), id, at, share) : null
       setDrag({ guide: shifted ? guide : null, lane: spot ? { id, spot, y } : undefined })
-    }, () => { const to = spot; if (to) edit((now) => moveToSpot(now, id, to), tag) }, layered ? 'also' : 'no')
+    }, () => {
+      const to = spot
+      if (among !== null) commands.lower(id, among, base, tag)
+      else if (to) edit((now) => moveToSpot(now, id, to), tag)
+    }, layered ? 'also' : 'no')
   }
 
   const trimFrom = (event: ReactPointerEvent, id: string, edge: 'start' | 'end') => {
@@ -259,19 +292,19 @@ export function Points({ startMs, frames, px, top }: { startMs: number; frames: 
   ))
 }
 
-/** The clip's own pictures, side by side; a video shows what plays at each place. */
-export function Film({ clip, file, width, height, msPerPx }: { clip: Clip; file: VideoMedia | undefined; width: number; height: number; msPerPx: number }) {
-  const moving = clip.media.kind === 'video'
+/** The file's own pictures, side by side; a video shows what plays at each place. */
+export function Film({ media, file, width, height, msPerPx }: { media: Media; file: VideoMedia | undefined; width: number; height: number; msPerPx: number }) {
+  const moving = media.kind === 'video'
   const frames = useFilmstrip(moving ? file?.id ?? null : null, moving ? file?.url ?? null : null)
-  if (clip.media.kind === 'color') {
-    return <span aria-hidden="true" className="absolute inset-0" style={{ background: clip.media.to ? `linear-gradient(90deg, ${clip.media.color}, ${clip.media.to})` : clip.media.color }} />
+  if (media.kind === 'color') {
+    return <span aria-hidden="true" className="absolute inset-0" style={{ background: media.to ? `linear-gradient(90deg, ${media.color}, ${media.to})` : media.color }} />
   }
   const still = file?.posterUrl ?? (file?.kind === 'image' ? file.url : null)
-  if (!frames.length || clip.media.kind !== 'video' || !file?.durationMs) {
+  if (!frames.length || media.kind !== 'video' || !file?.durationMs) {
     return <span aria-hidden="true" className="absolute inset-0" style={still ? { backgroundImage: `url("${plainUrl(still)}")`, backgroundSize: 'auto 100%', backgroundRepeat: 'repeat-x' } : undefined} />
   }
   const tile = Math.max(28, Math.min(80, file.width && file.height ? (height * file.width) / file.height : 40))
-  const { trimStartMs, speed } = clip.media
+  const { trimStartMs, speed } = media
   return (
     <span aria-hidden="true" className="absolute inset-0 flex overflow-hidden">
       {Array.from({ length: Math.min(80, Math.ceil(width / tile)) }, (_, i) => {

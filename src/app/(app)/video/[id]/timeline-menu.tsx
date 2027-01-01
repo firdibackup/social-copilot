@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl'
 import { useEffect, useLayoutEffect, useRef, type KeyboardEvent } from 'react'
 import { cx, FOCUS, IconButton } from './controls'
 import { hasLayer, type Shift } from '@/lib/video/engine/layers'
+import { canLower } from '@/lib/video/stack'
 import { useEditor } from './editor-context'
 import { useModKey } from './shortcuts'
 import { useCommands } from './timeline-commands'
@@ -13,13 +14,17 @@ export interface MenuEntry { label: string; keys: string; run: () => void; disab
 
 export const SHIFTS = [['front', 'mod ]'], ['forward', ']'], ['backward', '['], ['back', 'mod [']] as const satisfies readonly (readonly [Shift, string])[]
 
-/** The ways to put an item over or under the others; none for a clip or a sound. */
+/** The ways to put an item over or under the others, or a clip on top of them; none for a sound. */
 export function useLayerEntries() {
   const { doc, locked } = useEditor()
-  const { order } = useCommands()
+  const { order, lift, lower } = useCommands()
   const t = useTranslations('video.lapis')
   const mod = useModKey()
-  return (id: string): MenuEntry[] => (hasLayer(doc, [id]) ? SHIFTS.map(([where, keys]) => ({ label: t(where), keys: keys.replace('mod', mod), disabled: locked, run: () => order(where) })) : [])
+  return (id: string): MenuEntry[] => [
+    ...(doc.clips.some((clip) => clip.id === id) ? [{ label: t('lift'), keys: 'Alt ↑', disabled: locked, run: () => lift(id) }] : []),
+    ...(doc.overlays.some((item) => item.id === id && canLower(item)) ? [{ label: t('lower'), keys: 'Alt ↓', disabled: locked, run: () => lower(id) }] : []),
+    ...(hasLayer(doc, [id]) ? SHIFTS.map(([where, keys]) => ({ label: t(where), keys: keys.replace('mod', mod), disabled: locked, run: () => order(where) })) : []),
+  ]
 }
 
 /** The menu of a right click on an item. */
@@ -75,7 +80,7 @@ export function ContextMenu({ x, y, label, entries, close }: { x: number; y: num
 
 const SHORTCUTS = [
   ['space', 'Space'], ['frame', '← →'], ['second', 'Shift ← →'], ['ends', 'Home / End'], ['split', 'S / mod B'], ['splitAll', 'mod Shift B'], ['marker', 'M'], ['import', 'mod I'], ['export', 'mod E'], ['trim', 'Q / W'], ['nudge', 'Alt ← →'],
-  ['duplicate', 'mod D'], ['remove', 'Delete / Backspace'], ['undo', 'mod Z / mod Y'], ['all', 'mod A'], ['group', 'mod G'], ['ungroup', 'mod Shift G'], ['combine', 'Alt G'], ['apart', 'Alt Shift G'], ['layer', '] / ['], ['layerEnd', 'mod ] / mod ['], ['none', 'Esc'], ['text', 'T'], ['snap', 'N'],
+  ['duplicate', 'mod D'], ['remove', 'Delete / Backspace'], ['undo', 'mod Z / mod Y'], ['all', 'mod A'], ['group', 'mod G'], ['ungroup', 'mod Shift G'], ['combine', 'Alt G'], ['apart', 'Alt Shift G'], ['stack', 'Alt ↑ / Alt ↓'], ['layer', '] / ['], ['layerEnd', 'mod ] / mod ['], ['none', 'Esc'], ['text', 'T'], ['snap', 'N'],
   ['zoom', 'mod + / mod −'], ['fit', 'Shift 1'], ['fullscreen', 'F'], ['move', '← ↑ → ↓'], ['help', '?'],
 ] as const
 

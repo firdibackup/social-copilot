@@ -58,7 +58,7 @@ export function SchedulePost(props: ScheduleProps) {
 }
 
 function ScheduleForm({ file, caption, setCaption, plan: { post, targets, platforms: { reels, threads, tiktok }, slots, captionCost } }: ScheduleProps & { plan: PostPlan }) {
-  const { doc, locale, cover, total, closeFinish, openPanel, render: { job, schedule } } = useEditor()
+  const { doc, locale, cover, total, closeFinish, openPanel, render: { job, schedule }, files } = useEditor()
   const t = useTranslations('video')
   const h = useTranslations('video.halaman.schedule')
   const p = useTranslations('editor.platformDialog')
@@ -99,7 +99,7 @@ function ScheduleForm({ file, caption, setCaption, plan: { post, targets, platfo
   const found = useExportBlock(terms)
   const block = toMake ? found : null
 
-  const missing = creditLines(doc).filter((line) => !caption.includes(line))
+  const missing = creditLines(doc, files).filter((line) => !caption.includes(line))
   const whole = credited && missing.length ? [caption.trimEnd(), missing.join('\n')].filter(Boolean).join('\n\n') : caption
   const { length, errors } = inspectCaption(whole, locale)
   const times = timesOn(day, now)

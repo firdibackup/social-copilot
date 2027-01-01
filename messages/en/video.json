@@ -235,7 +235,7 @@
       "ai": "AI"
     },
     "addClip": "Add to the video: {name}",
-    "addOverlay": "Put on top of the video",
+    "addOverlay": "Put on top of the clips",
     "addMusic": "Use as music",
     "addSfx": "Use as a sound effect",
     "replace": "Replace the selected clip",
@@ -268,11 +268,11 @@
     "full": "Storage is full",
     "fullHint": "Delete files you don't use in Assets, then upload again. You can still edit the videos you have.",
     "openAset": "Open the Assets page",
-    "stick": "On top of the video",
+    "stick": "On top of the clips",
     "more": "Options for {name}",
     "addedClip": "Added after this clip",
     "addedFirst": "Added to the video",
-    "addedOverlay": "Placed on top of the video",
+    "addedOverlay": "Placed on top of the clips",
     "addedCut": "Only the first {seconds} seconds were added. A video can be 180 seconds long.",
     "addedMusic": "Music added",
     "addedSfx": "Sound effect placed at the playhead",
@@ -956,7 +956,8 @@
       "combine": "Combine into a component",
       "apart": "Take a component apart",
       "layer": "One layer forward or backward",
-      "layerEnd": "To the front or the back layer"
+      "layerEnd": "To the front or the back layer",
+      "stack": "Stack a clip on top, or back to its track"
     },
     "panel": {
       "manyHint": "Drag in the timeline to move them all. Split, duplicate and delete are above the timeline.",
@@ -1721,6 +1722,16 @@
     "credit": "The source credit always stays in front",
     "pick": "Select a text, picture, shape or the subtitles first.",
     "isFront": "Already in front.",
-    "isBack": "Already at the back, right above the main clip."
+    "isBack": "Already at the back, right above the main clip.",
+    "lift": "Put on top of the other clips",
+    "liftShort": "Stack",
+    "lower": "Back to the clip track",
+    "lowerShort": "Lower",
+    "liftHint": "Drag a clip up to stack it on top of another clip.",
+    "lifted": "The clip now lies on top. Resize or move it right on the preview.",
+    "lowered": "The clip is back on the clip track.",
+    "only": "Add one more clip first, so there is something to stack it on.",
+    "full": "This video has no room for more layers.",
+    "trackFull": "No room on the clip track. A video can be 3 minutes at most."
   }
 }
