@@ -312,11 +312,14 @@ describe('a file without its background', () => {
   })
 
   it('has no blurred bands of itself behind it, and gets them back with its background', () => {
-    const doc = plain()
-    const blurred = { ...doc, clips: [{ ...doc.clips[0], fit: 'blur' as const }] }
-    const done = withCutout(blurred, 'a', cut)
-    expect(done.clips[0].fit).toBe('contain')
-    expect(withoutCutout(done, 'a', cut).clips[0].fit).toBe('blur')
+    const photo = file({ id: id(4) })
+    for (const [whole, without] of [[film, cut], [photo, { ...photo, id: id(5), cut: { from: photo.id, startMs: 0, key: null } }]]) {
+      const doc = insertClip(emptyDoc(), whole, 0)!.doc
+      const blurred = { ...doc, clips: [{ ...doc.clips[0], id: 'a', fit: 'blur' as const }] }
+      const done = withCutout(blurred, 'a', without)
+      expect(done.clips[0]).toMatchObject({ fit: 'contain', media: { assetId: without.id } })
+      expect(withoutCutout(done, 'a', without).clips[0]).toMatchObject({ fit: 'blur', media: { assetId: whole.id } })
+    }
   })
 
   it('finds its clip inside a component, and leaves one with another file alone', () => {
