@@ -3,7 +3,7 @@ import {
   clampBox, commit, createHistory, docAssetIds, docColors, fontShorthand, hitTest, isOutside, LAYER_LIMITS, lineBaseline, lineStart,
   newTextLayer, newShapeLayer, duplicateLayer, parseLayerDoc, redo, reorder, resizeBox, snapBox, TEXT_WEIGHTS, undo, wrapText, type LayerDoc,
   type TextLayer, newPathLayer, normalizePath, pathPointsAbsolute, type PathLayer, newOverlayLayer, parseImageCrop,
-  emptyFrame, fillFrame, FRAME_PLACEHOLDER, frameAt, frameCrop, newFrameLayer, type FrameLayer,
+  emptyFrame, fillFrame, FRAME_PLACEHOLDER, frameAt, frameCrop, newFrameLayer, setFramePicture, type FrameLayer,
 } from './layer-doc'
 import { OVERLAY_PRESETS } from './gradients'
 import { LINE_KINDS, SHAPE_KINDS } from './shape-paths'
@@ -380,6 +380,23 @@ describe('frame layers', () => {
     const filled = fillFrame({ ...frame, assetId: ASSET, crop: { x: 0, y: 0, w: 0.5, h: 0.5 } }, ASSET)
     expect(filled).toEqual({ ...frame, assetId: ASSET })
     expect(emptyFrame({ ...filled, crop: { x: 0, y: 0, w: 1, h: 1 } })).toEqual(frame)
+  })
+
+  it('takes the credit of the old picture along, and nothing else', () => {
+    const filled: FrameLayer = { ...frame, assetId: ASSET }
+    const other = ASSET.replace(/.$/, (end) => (end === '1' ? '2' : '1'))
+    const label = 'Foto: Budi · CC BY 4.0'
+    const words = { ...text, id: 'c1', name: label, text: label, x: frame.x + 24, y: frame.y + 24 }
+    const pill = { ...newShapeLayer(sample, 'rect'), id: 'c2', name: `Latar ${label}` }
+    const doc = { ...sample, layers: [filled, pill, words, text] }
+    expect(setFramePicture(doc, frame.id, other).layers).toEqual([{ ...frame, assetId: other }, text])
+    expect(setFramePicture(doc, frame.id, null).layers).toEqual([frame, text])
+    // The same picture again, a credit the user rewrote, one over another picture, and a first picture: all stay.
+    expect(setFramePicture(doc, frame.id, ASSET).layers).toEqual(doc.layers)
+    for (const kept of [{ ...words, text: 'Foto: saya sendiri' }, { ...words, x: frame.x + frame.w }]) {
+      expect(setFramePicture({ ...doc, layers: [filled, pill, kept] }, frame.id, other).layers).toEqual([{ ...frame, assetId: other }, pill, kept])
+    }
+    expect(setFramePicture({ ...doc, layers: [frame, pill, words] }, frame.id, other).layers).toHaveLength(3)
   })
 
   it('finds the top visible unlocked frame under a point', () => {
