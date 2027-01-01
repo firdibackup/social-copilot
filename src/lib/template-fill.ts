@@ -173,7 +173,12 @@ const OWNER_TEXT_MIN = 12
 function shrinkToFit(node: TextNode): TextNode {
   const size = Math.max(0, ...node.content.flatMap(paragraph => paragraph.runs.map(run => run.style.fontSize)))
   const longest = Math.max(0, ...textOf(node).split('\n').map(line => Array.from(line).length))
-  if (longest * size * 0.72 <= node.box.width) return node
+  return longest * size * 0.72 <= node.box.width ? node : shrinking(node)
+}
+
+/** The box with its type free to shrink, down to OWNER_TEXT_MIN, until the words fit. */
+function shrinking(node: TextNode): TextNode {
+  const size = Math.max(0, ...node.content.flatMap(paragraph => paragraph.runs.map(run => run.style.fontSize)))
   const { enabled, min, max } = node.box.autoFit
   return { ...node, box: { ...node.box, autoFit: { enabled: true, min: Math.min(min, OWNER_TEXT_MIN), max: enabled ? max : Math.max(size, OWNER_TEXT_MIN) } } }
 }
@@ -183,7 +188,7 @@ function shrinkToFit(node: TextNode): TextNode {
  * Boxes without an answer keep their designed text, except demo words, which are emptied rather than published.
  */
 export function applyTemplateFill(doc: DesignDoc, plan: TemplateFillPlan, texts: Record<string, string>): DesignDoc {
-  const slotKeys = new Set(plan.slots.map(slot => slot.key))
+  const maxOf = new Map(plan.slots.map(slot => [slot.key, slot.max]))
   const pages = plan.pages.map((pageIndex, index): DesignPage => {
     const slide = index + 1
     const page = structuredClone(doc.pages[pageIndex])
@@ -191,9 +196,10 @@ export function applyTemplateFill(doc: DesignDoc, plan: TemplateFillPlan, texts:
       if (node.type === 'group') return { ...node, children: fill(node.children) }
       if (node.type !== 'text') return node
       const key = `${slide}:${node.id}`
-      if (key in texts) return setText(node, texts[key])
+      // Longer than the box was measured for (the owner's own words, whole): the type gives way, not the words.
+      if (key in texts) return texts[key].includes('\n') || Array.from(texts[key]).length > (maxOf.get(key) ?? Infinity) ? shrinking(setText(node, texts[key])) : setText(node, texts[key])
       if (key in plan.fixed) return shrinkToFit(setText(node, plan.fixed[key]))
-      return slotKeys.has(key) && DEMO_WORDS.test(textOf(node)) ? setText(node, '') : node
+      return maxOf.has(key) && DEMO_WORDS.test(textOf(node)) ? setText(node, '') : node
     })
     return { ...page, id: crypto.randomUUID(), repeat: null, children: fill(page.children) }
   })
@@ -211,6 +217,33 @@ export function scriptFallback(slot: FillSlot, script: readonly ScriptSlide[]): 
   if (slot.role === 'isi') return slide.body
   if (slot.role === 'subjudul') return slide.body.split('\n')[0] ?? ''
   return ''
+}
+
+/** Fewer characters than this is a number or a mark ("70%"), not a place for a slide's heading or body. */
+const WORDS_MIN = 12
+
+/**
+ * The approved script's own words instead of the AI's shorter ones: each slide's heading in its heading box and its
+ * body in its body box, whole. A closing page without those roles gives its call to action; a body without a box
+ * that holds it at a readable size goes under the heading. The template's other boxes (a pill, a number) keep what the AI wrote.
+ */
+export function approvedText(plan: TemplateFillPlan, texts: Record<string, string>, script: readonly ScriptSlide[]): Record<string, string> {
+  const next = { ...texts }
+  script.forEach((slide, index) => {
+    const slots = plan.slots.filter(slot => slot.slide === index + 1 && slot.max >= WORDS_MIN)
+    const widest = (role: string) => slots.filter(slot => slot.role === role).sort((a, b) => b.max - a.max)[0]
+    const heading = widest('judul') ?? slots.find(slot => slot.role === 'cta') ?? widest('lainnya')
+    const title = slide.title.trim()
+    const words = slide.body.trim()
+    const place = widest('isi') ?? widest('subjudul') ?? slots.find(slot => slot.role === 'cta' && slot !== heading)
+    const body = place && (!heading || Array.from(words).length <= place.max * 2) ? place : undefined
+    if (heading && title) next[heading.key] = title
+    // The AI's own version of a body the owner did not write, or that stands under the heading, is not shown.
+    if (place && place.role !== 'cta') next[place.key] = ''
+    if (body && words) next[body.key] = words
+    else if (heading && words) next[heading.key] = [title, words].filter(Boolean).join('\n')
+  })
+  return next
 }
 
 /** The owner's handle, brand and website in place of the demo's in every text box: previews, and pages added as they are. */

@@ -3,7 +3,7 @@ import { TEMPLATE_SETS, templateSet } from '@/content/templates'
 import { textPieces } from './design-canvas'
 import type { DesignDoc, TextNode } from './design-doc'
 import { walkNodes } from './design-doc'
-import { applyTemplateFill, ownerText, planPages, planTemplateFill, scriptFallback } from './template-fill'
+import { applyTemplateFill, approvedText, ownerText, planPages, planTemplateFill, scriptFallback } from './template-fill'
 
 const texts = (doc: DesignDoc) => doc.pages.flatMap(page => walkNodes(page.children))
   .filter((node): node is TextNode => node.type === 'text')
@@ -118,6 +118,41 @@ describe('scriptFallback', () => {
     expect(scriptFallback(slot('subjudul'), script)).toBe('Baris 1')
     expect(scriptFallback(slot('cta'), script)).toBe('')
     expect(scriptFallback(slot('judul', 2), script)).toBe('')
+  })
+})
+
+describe('approvedText', () => {
+  const ctx = { font: '', letterSpacing: '', measureText(this: { font: string }, value: string) {
+    const size = Number(/([\d.]+)px/.exec(this.font)![1])
+    return { width: Array.from(value).length * size * 0.62, fontBoundingBoxAscent: size * 0.8, fontBoundingBoxDescent: size * 0.2 }
+  } } as unknown as CanvasRenderingContext2D
+  const long = 'Air yang baru mendidih bisa membuat kopimu jadi jauh lebih pahit dari yang seharusnya kamu rasakan pagi ini'
+  const body = 'Tunggu tiga puluh detik setelah mendidih\nTuang pelan dari tengah ke tepi\nAduk sekali saja lalu diamkan'
+  const script = Array.from({ length: 5 }, (_, index) => ({ label: 'IN', title: `${long} ${index}`, body: `${body} ${index}` }))
+
+  it.each(TEMPLATE_SETS.map(set => [set.slug, set] as const))('%s shows every approved heading and body whole and inside its box', (_slug, set) => {
+    const plan = planTemplateFill(set.doc, 5, { handle: 'tokorina', brand: 'Toko Rina' })
+    const ai = Object.fromEntries(plan.slots.map(slot => [slot.key, 'AI']))
+    const filled = applyTemplateFill(set.doc, plan, approvedText(plan, ai, script))
+    filled.pages.forEach((page, index) => {
+      const nodes = walkNodes(page.children).filter((node): node is TextNode => node.type === 'text')
+      const all = nodes.map(node => node.content.map(line => line.runs[0].text).join(' ')).join(' | ')
+      expect(all).toContain(script[index].title)
+      expect(all).toContain(script[index].body.replaceAll('\n', ' '))
+      for (const node of nodes.filter(item => /mendidih/.test(item.content.map(line => line.runs[0].text).join(' ')))) {
+        const pieces = textPieces(ctx, node, name => name)
+        expect(Math.max(...pieces.map(piece => piece.y + piece.h))).toBeLessThanOrEqual(node.box.height + 1)
+        expect(pieces[0].style.fontSize).toBeGreaterThanOrEqual(20)
+      }
+    })
+  })
+
+  it('leaves the body box empty rather than show a body the owner did not write', () => {
+    const plan = planTemplateFill(templateSet('kabar-terkini')!.doc, 3, { handle: 'tokorina', brand: '' })
+    const ai = Object.fromEntries(plan.slots.map(slot => [slot.key, 'AI']))
+    const filled = approvedText(plan, ai, [{ label: '', title: 'Satu', body: '' }, { label: '', title: 'Dua', body: '' }])
+    const at = (slide: number, role: string) => filled[plan.slots.find(slot => slot.slide === slide && slot.role === role)!.key]
+    expect([at(2, 'judul'), at(2, 'isi'), at(2, 'lainnya')]).toEqual(['Dua', '', 'AI'])
   })
 })
 

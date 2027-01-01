@@ -29,7 +29,7 @@ import { clip, type ScriptSlide } from './script-options'
 import { deleteUnused, finishAutoLayers } from './slide-layers'
 import { db, unwrap } from './supabase'
 import { applyBrandColors, brandTint } from './template-brand'
-import { applyTemplateFill, creditSource, planTemplateFill, type FillOwner } from './template-fill'
+import { applyTemplateFill, approvedText, creditSource, planTemplateFill, type FillOwner } from './template-fill'
 import { fillTemplateText, TEMPLATE_CAPTION_MAX } from './template-fill-ai'
 import { photoSlotIds, pickSlotPhotos, placePagePhotos } from './template-photos'
 import { AUTO_SLIDES, newsSource } from './template-pick'
@@ -210,7 +210,8 @@ export async function processTemplateJob(job: ContentJob): Promise<void> {
       : { texts: {}, caption: '' }
     const label = locale === 'en' ? 'Source' : 'Sumber'
     // Boost credits its story on the closing slide itself (boostBadges); other news on its last text box.
-    let texts = source && !boostSource ? creditSource(plan, written.texts, source, label) : written.texts
+    const words = wroteScript || boostSource ? written.texts : approvedText(plan, written.texts, script)
+    let texts = source && !boostSource ? creditSource(plan, words, source, label) : words
     if (boostSource) {
       texts = boostScriptText(plan, texts, script)
       if (opinion > 0) texts = markOpinion(plan, texts, opinion + 1, locale === 'en' ? 'Our take' : 'Menurut kami', locale === 'en' ? 'Opinion' : 'Opini')
