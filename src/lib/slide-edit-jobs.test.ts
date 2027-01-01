@@ -55,8 +55,10 @@ vi.mock('./slide-generation', async () => ({
 }))
 vi.mock('./slide-image', () => ({ toReferenceDataUrl: vi.fn(async () => 'data:current') }))
 vi.mock('./slides', () => ({
-  findSlideByAsset: vi.fn(async () => ({ headline: 'Lama', scene: 'Kafe', format: '4:5', role: 'cover', referenceImageId: null, productGroupIds: [], includeLogo: true, example: null })),
+  findSlideByAsset: vi.fn(async () => ({ headline: 'Lama', scene: 'Kafe', format: '4:5', role: 'cover', referenceImageId: null, productGroupIds: [], photoIds: [], includeLogo: true, example: null })),
 }))
+
+const PHOTO = '00000000-0000-4000-8000-000000000011'
 
 const job = (over: Partial<SlideEditJobRow> = {}): SlideEditJobRow => ({
   id: 'edit-1', user_id: 'user-1', account_id: 'ig-1', post_id: 'post-1', asset_id: 'asset-1', lease: 'lease-1', attempts: 1,
@@ -79,7 +81,7 @@ beforeEach(() => {
   vi.mocked(getPost).mockResolvedValue(post() as never)
   vi.mocked(loadAssetBytes).mockResolvedValue(Buffer.from('image') as never)
   vi.mocked(loadAttachment).mockResolvedValue('data:attachment' as never)
-  vi.mocked(reviseSlide).mockResolvedValue({ headline: 'Baru', scene: 'Kafe', change: 'Make it red.', productGroupIds: [] })
+  vi.mocked(reviseSlide).mockResolvedValue({ headline: 'Baru', scene: 'Kafe', change: 'Make it red.', productGroupIds: [], photoIds: [], changesPhoto: false })
   vi.mocked(drawImage).mockResolvedValue({} as never)
   vi.mocked(storeSlideImage).mockResolvedValue('asset-2')
   vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -106,21 +108,25 @@ describe('processSlideEditJob', () => {
   it("lets the reviser keep or change the slide's products, and draws and stores the ones it chose", async () => {
     const [grand, hiro] = ['00000000-0000-4000-8000-000000000091', '00000000-0000-4000-8000-000000000092']
     vi.mocked(listProductGroups).mockResolvedValueOnce([
-      { id: grand, title: 'Rumah Grand', description: '', imageCount: 2 },
-      { id: hiro, title: 'Rumah Hiro', description: 'Tipe 45', imageCount: 3 },
+      { id: grand, title: 'Rumah Grand', description: '', imageCount: 2, photos: [{ id: PHOTO, tags: ['fasad'] }] },
+      { id: hiro, title: 'Rumah Hiro', description: 'Tipe 45', imageCount: 3, photos: [] },
     ])
-    vi.mocked(reviseSlide).mockResolvedValueOnce({ headline: 'Baru', scene: 'Grand di kiri, Hiro di kanan', change: 'Add Hiro.', productGroupIds: [grand, hiro] })
+    vi.mocked(reviseSlide).mockResolvedValueOnce({ headline: 'Baru', scene: 'Grand di kiri, Hiro di kanan', change: 'Add Hiro.', productGroupIds: [grand, hiro], photoIds: [PHOTO], changesPhoto: true })
 
     await processSlideEditJob(job())
 
     expect(vi.mocked(reviseSlide).mock.calls[0][2]).toMatchObject({
-      products: [{ id: grand, title: 'Rumah Grand', description: '' }, { id: hiro, title: 'Rumah Hiro', description: 'Tipe 45' }],
+      products: [
+        { id: grand, title: 'Rumah Grand', description: '', photos: [{ id: PHOTO, tags: ['fasad'] }] },
+        { id: hiro, title: 'Rumah Hiro', description: 'Tipe 45', photos: [] },
+      ],
       productGroupIds: [],
+      photoIds: [],
       history: [],
     })
-    expect(vi.mocked(drawImage).mock.calls[0][2].productGroupIds).toEqual([grand, hiro])
+    expect(vi.mocked(drawImage).mock.calls[0][2]).toMatchObject({ productGroupIds: [grand, hiro], photoIds: [PHOTO], edit: { changesPhoto: true } })
     expect(store.rpc).toHaveBeenCalledWith('finish_slide_edit', expect.objectContaining({
-      p_replacement: expect.objectContaining({ productGroupId: grand, productGroupIds: [grand, hiro] }),
+      p_replacement: expect.objectContaining({ productGroupId: grand, productGroupIds: [grand, hiro], scene: `[foto] ${PHOTO}\nGrand di kiri, Hiro di kanan` }),
     }))
   })
 

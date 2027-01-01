@@ -9,6 +9,7 @@ import { isAssetCategory, isAssetOrigin, type AssetCategory, type AssetOrigin } 
 import { describeError } from './errors'
 import { imageType } from './image'
 import { toReferenceDataUrl } from './slide-image'
+import { MAX_SLIDE_PHOTOS, photoForScene, type GroupPhoto } from './slide-photos'
 import { assertStorageAvailable, FileTooLargeError } from './storage-quota'
 import { MAX_STORED_BYTES } from './storage-quota-options'
 import { db, unwrap } from './supabase'
@@ -30,7 +31,7 @@ export interface Asset {
   groupId: string | null
   groupPosition: number | null
   isActive: boolean
-  /** Keyword tags from AI or the owner; nothing reads them for content yet. */
+  /** Keyword tags from AI or the owner: they say which slide of a post shows this photo (slide-photos.ts). */
   tags: string[]
 }
 
@@ -65,11 +66,17 @@ export interface ProductGroup {
   title: string
   description: string
   imageCount: number
+  /** Its photos a slide may show, the main one first. */
+  photos: GroupPhoto[]
 }
 
-export interface ProductImage {
-  dataUrl: string
+/** One of the owner's photos for a slide: `dataUrl` small, for the image model to look at; `bytes` to put on the slide. */
+export interface SlidePhoto extends GroupPhoto {
   title: string
+  dataUrl: string
+  bytes: Uint8Array
+  width: number
+  height: number
 }
 
 export interface WebsiteAssetMatch {
@@ -396,16 +403,19 @@ export async function moveAssetToGroup(userId: string, accountId: string, assetI
 /** A photo AI may send as the product: the owner's own (uploaded or from the website) and not paused. */
 const isProductPhoto = (asset: { is_active: boolean; origin: AssetOrigin }) => asset.is_active && asset.origin !== 'ai'
 
+const inGroupOrder = (left: { group_position: number | null }, right: { group_position: number | null }) =>
+  (left.group_position ?? Number.MAX_SAFE_INTEGER) - (right.group_position ?? Number.MAX_SAFE_INTEGER)
+
 export async function listProductGroups(userId: string, accountId: string): Promise<ProductGroup[]> {
   const groups: {
     id: string
     title: string
     description: string
-    assets: { id: string; is_active: boolean; origin: AssetOrigin }[]
+    assets: { id: string; is_active: boolean; origin: AssetOrigin; group_position: number | null; tags: string[] }[]
   }[] = unwrap(
     await db()
       .from('asset_groups')
-      .select('id, title, description, assets(id, is_active, origin)')
+      .select('id, title, description, assets(id, is_active, origin, group_position, tags)')
       .eq('user_id', userId)
       .eq('account_id', accountId)
       // Any real photo can carry a slide: a product, but also a place (Outdoor Gym), a person or a map. Logos go in via include_logo.
@@ -414,46 +424,47 @@ export async function listProductGroups(userId: string, accountId: string): Prom
       .limit(40),
   )
   return groups
-    .map((group) => ({
-      id: group.id,
-      title: group.title,
-      description: group.description,
-      imageCount: group.assets.filter(isProductPhoto).length,
-    }))
+    .map((group) => {
+      const photos = group.assets.filter(isProductPhoto).sort(inGroupOrder).map(({ id, tags }) => ({ id, tags }))
+      return { id: group.id, title: group.title, description: group.description, imageCount: photos.length, photos }
+    })
     .filter((group) => group.imageCount > 0)
 }
 
-/** The main photo says which product it is; the others take turns by slide (`turn`), so a carousel sees all of them. */
-function photosForSlide<T>(photos: T[], limit: number, turn: number): T[] {
-  const [main, ...others] = photos
-  if (!main) return []
-  const start = others.length > 0 ? turn % others.length : 0
-  return [main, ...others.slice(start), ...others.slice(0, start)].slice(0, limit)
-}
-
-export async function loadProductImages(userId: string, accountId: string, groupId: string, limit = 2, turn = 0): Promise<ProductImage[]> {
-  const group = unwrap(
+/**
+ * The real photos a slide shows: the writer's own picks (`photoIds`) while they still exist and are not paused, else
+ * from each group the one whose tags fit the slide's text best (photoForScene).
+ */
+export async function loadSlidePhotos(
+  userId: string,
+  accountId: string,
+  { groupIds, photoIds = [], scene, turn = 0 }: { groupIds: string[]; photoIds?: string[]; scene: string; turn?: number },
+): Promise<SlidePhoto[]> {
+  if (groupIds.length === 0) return []
+  const groups = unwrap(
     await db()
       .from('asset_groups')
-      .select('title, assets(storage_path, is_active, origin, group_position)')
-      .eq('id', groupId)
+      .select('id, title, assets(id, storage_path, width, height, is_active, origin, group_position, tags)')
+      .in('id', groupIds)
       .eq('user_id', userId)
       .eq('account_id', accountId)
-      .neq('category', 'logo')
-      .maybeSingle(),
+      .neq('category', 'logo'),
   ) as {
+    id: string
     title: string
-    assets: { storage_path: string; is_active: boolean; origin: AssetOrigin; group_position: number | null }[]
-  } | null
-  if (!group) return []
-  const photos = group.assets
-    .filter(isProductPhoto)
-    .sort((left, right) => (left.group_position ?? Number.MAX_SAFE_INTEGER) - (right.group_position ?? Number.MAX_SAFE_INTEGER))
+    assets: { id: string; storage_path: string; width: number; height: number; is_active: boolean; origin: AssetOrigin; group_position: number | null; tags: string[] }[]
+  }[]
+  const perGroup = groupIds.flatMap((id) => groups.filter((group) => group.id === id))
+    .map((group) => group.assets.filter(isProductPhoto).sort(inGroupOrder).map((photo) => ({ ...photo, title: group.title })))
+  const all = perGroup.flat()
+  const picked = photoIds.flatMap((id) => all.filter((photo) => photo.id === id)).slice(0, MAX_SLIDE_PHOTOS)
+  const chosen = picked.length > 0 ? picked : perGroup.flatMap((photos) => photoForScene(photos, scene, turn) ?? [])
   return Promise.all(
-    photosForSlide(photos, limit, turn).map(async (image) => {
-      const { data, error } = await bucket().download(image.storage_path)
+    chosen.map(async ({ id, title, tags, width, height, storage_path }) => {
+      const { data, error } = await bucket().download(storage_path)
       if (error) throw new Error(`Supabase Storage: ${error.message}`)
-      return { dataUrl: await toReferenceDataUrl(new Uint8Array(await data.arrayBuffer())), title: group.title }
+      const bytes = new Uint8Array(await data.arrayBuffer())
+      return { id, title, tags, width, height, bytes, dataUrl: await toReferenceDataUrl(bytes) }
     }),
   )
 }

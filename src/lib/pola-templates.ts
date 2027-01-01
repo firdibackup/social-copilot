@@ -10,3 +10,40 @@ export const POLA_TEMPLATES = {
   cta: "THIS SLIDE: slide {TOTAL} of {TOTAL}, the FINAL call-to-action slide. Layout, all left-aligned at x = 84 px:\n- Headline starting at y = 300, {PRIMARY}, about 100 px, weight 800, 1-2 lines, inside the text column (x 84-620): \"{HEADLINE}\"\n- Illustration in the illustration column to the right of the headline (x 680-1000, y 180-620): {ILLUSTRATION}, showing success or the solved state, with a small solid {PRIMARY} check-mark badge.\n- Under the headline, subheadline in {TEXT}, about 48 px, weight 700, at most 2 lines: \"{SUBHEAD}\"\n- Under it, {N_STEPS} numbered steps, {STEP_STYLE}. Each row: a solid {PRIMARY} circle of 60 px with a bold {ON_PRIMARY} numeral, then the step text in {TEXT}, about 36 px, weight 500. Exactly these rows:\n{STEPS}\n- Under it, body text in {TEXT}, about 40 px, weight 400, at most 4 lines: \"{BODY}\"\n- Call-to-action button, left-aligned, between y = 1000 and 1128: a solid {PRIMARY} pill about 560 x 128 px with the text \"{CTA}\" in {ON_PRIMARY}, about 48 px, weight 700, followed by a small right arrow.\n- No swipe button on this slide. The last page dot is the active one.\nVisual priority: headline, subheadline, illustration, body, button.",
   negative: "AVOID: photographs, people, faces, hands, stock-photo scenes, textured or gradient backgrounds, extra decorative shapes, more than one accent colour, neon, glow, glossy or chrome materials, flat vector icons mixed with 3D, black outlines on objects, all-caps or condensed or wide display headlines, serif or handwritten fonts unless named above, small headlines, centred paragraphs, text touching the edges, text over the illustration, empty boxes or grey placeholder bars, drop shadows on boxes, thick borders, extra buttons, misspelled, duplicated or invented words, wrong slide number, more than one active page dot, device or poster mockups, watermarks, multi-slide collage.",
 } as const
+
+/**
+ * A slide that shows the owner's own photos. The illustration column (320 px) would leave a slice of a house, and a big
+ * photo beside the fixed text column ran under the words, so the photo gets a box of its own and the text the rest.
+ * Each entry replaces the template line that starts with its key.
+ */
+export const POLA_PHOTO_LINES = {
+  master: {
+    '- Look:': '- Look: clean editorial educational carousel. Oversized bold sans-serif headline, {PHOTOS_NAMED}, flat pastel content boxes, generous empty space, everything left-aligned on one margin.',
+    '- Fixed positions': '- Fixed positions: brand name top-left at x = 84, y = 72; slide-number pill top-right at x = 836, y = 72; swipe button or CTA at x = 84; page dots bottom-right.',
+    '- Two columns': '- Boxes: every photo box and every text has its own room. A photo box is one plain rounded rectangle (radius 36 px) with four straight, unbroken sides: no text, pill, panel or step box ever touches it, lies over it or cuts a notch out of it. At least 30 px of plain background separates them. Make the text smaller rather than let it reach a photo box.',
+    '- Illustration:': '- Photo boxes: {PHOTO_BOXES}. No 3D object, no icon and no other picture.',
+    '- Slide number:': '- Slide number: outlined pill about 160 x 64 px at x = 836, y = 72: 3 px {PRIMARY} outline, transparent inside, text "{INDEX} / {TOTAL}" in {PRIMARY}, 32 px, weight 600.',
+  },
+  cover: {
+    '- Headline starting': '- Headline starting at y = 790, {PRIMARY}, about 88 px, weight 800, over the full width (x 84-996), at most 2 lines, line breaks where they fit: "{HEADLINE}"',
+    '- Highlight box': '- Highlight box directly under the headline: a rounded {TINT} box (radius 28 px) hugging the text "{HIGHLIGHT}" in {PRIMARY}, about 48 px, weight 800.',
+    '- Under it a thin': '',
+    '- Under the divider': '- Under it, supporting text in {TEXT}, about 32 px, weight 400, at most 2 lines over the full width, ending above y = 1130: "{SUPPORT}"',
+    '- Illustration in': '',
+    'Visual priority': 'Visual priority: photo, headline, highlight, supporting text, navigation.',
+  },
+  isi: {
+    '- Headline starting': '- Headline starting at y = {TEXT_TOP}, {PRIMARY}, about 72 px, weight 800, {TEXT_ROOM}: "{HEADLINE}"',
+    '- Illustration in': '',
+    '- Under the headline': '- Under the headline, subheadline in {TEXT}, about 40 px, weight 700, {TEXT_ROOM}: "{SUBHEAD}"',
+    '- Under it, body': '- Body text, over the full width below the photo and the subheadline, in {TEXT}, about 36 px, weight 400, at most 2 lines: "{BODY}"',
+    'Keep the lower': 'Everything below the headline ends above y = 1130. Visual priority: headline, photo, subheadline, steps, navigation.',
+  },
+  cta: {
+    '- Headline starting': '- Headline starting at y = {TEXT_TOP}, {PRIMARY}, about 72 px, weight 800, {TEXT_ROOM}: "{HEADLINE}"',
+    '- Illustration in': '',
+    '- Under the headline': '- Under the headline, subheadline in {TEXT}, about 40 px, weight 700, {TEXT_ROOM}: "{SUBHEAD}"',
+    'Visual priority': 'Visual priority: headline, photo, subheadline, body, button.',
+  },
+  negative: 'AVOID: any drawn or invented picture, people, faces, textured or gradient backgrounds, extra decorative shapes, more than one accent colour, neon, glow, all-caps or condensed or wide display headlines, serif or handwritten fonts unless named above, centred paragraphs, text touching the edges, text over or under a photo box, a photo box with a notch, step or cut corner, empty boxes or grey placeholder bars, drop shadows on boxes, thick borders, extra buttons, misspelled, duplicated or invented words, wrong slide numbers, a second logo, watermarks, more or fewer steps than listed.',
+} as const

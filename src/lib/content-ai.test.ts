@@ -217,14 +217,30 @@ describe('buildContentMessages', () => {
   })
 })
 
+const VILLA = {
+  id: '00000000-0000-4000-8000-0000000000f0', title: 'Rumah Villa', description: '',
+  photos: [
+    { id: '00000000-0000-4000-8000-0000000000f1', tags: ['fasad', 'garasi'] },
+    { id: '00000000-0000-4000-8000-0000000000f2', tags: ['kamar tidur'] },
+    { id: '00000000-0000-4000-8000-0000000000f3', tags: ['dapur', 'ruang makan'] },
+  ],
+}
+
 describe('parseContentPlan', () => {
+  it('gives each slide the photos its codes name, and one by the tags where the planner named none', () => {
+    const slide = (scene: string, extra: object) => ({ headline: 'Judul', scene, productGroupIds: [VILLA.id], ...extra })
+    const answer = JSON.stringify({ title: 'Villa', caption: 'Villa', slides: [slide('Rumah dari depan', { photoIds: ['F1'] }), slide('Dapur dan ruang makan', { photoIds: [] }), slide('Kamar tidur', { photoIds: ['F9'] })] })
+
+    expect(parseContentPlan(answer, 3, [VILLA]).slides.map((item) => item.photoIds)).toEqual([[VILLA.photos[0].id], [VILLA.photos[2].id], [VILLA.photos[1].id]])
+  })
+
   it('reads the title, caption and slides, trimmed, with CRLF as LF', () => {
     expect(parseContentPlan(`\`\`\`json\n${PLAN_ANSWER}\n\`\`\``, 2)).toEqual({
       title: 'Seduh kopi di rumah',
       caption: 'Pagi lebih enak dengan kopi buatan sendiri.\n\n#kopi',
       slides: [
-        { headline: '3 langkah seduh', scene: 'Meja kayu dengan V60', productGroupIds: [], attachment: '' },
-        { headline: 'Selamat mencoba', scene: 'Cangkir kopi di jendela', productGroupIds: [], attachment: '' },
+        { headline: '3 langkah seduh', scene: 'Meja kayu dengan V60', productGroupIds: [], photoIds: [], attachment: '' },
+        { headline: 'Selamat mencoba', scene: 'Cangkir kopi di jendela', productGroupIds: [], photoIds: [], attachment: '' },
       ],
     })
   })
@@ -256,7 +272,7 @@ describe('parseContentPlan', () => {
 
   it('keeps only as many slides as were paid for', () => {
     expect(parseContentPlan(PLAN_ANSWER, 1).slides).toEqual([
-      { headline: '3 langkah seduh', scene: 'Meja kayu dengan V60', productGroupIds: [], attachment: '' },
+      { headline: '3 langkah seduh', scene: 'Meja kayu dengan V60', productGroupIds: [], photoIds: [], attachment: '' },
     ])
   })
 
@@ -266,7 +282,7 @@ describe('parseContentPlan', () => {
       slides: [{ headline: 'Tanpa adegan', scene: ' ' }, 'teks', { headline: '', scene: 'Kafe' }],
     })
 
-    expect(parseContentPlan(answer, 1).slides).toEqual([{ headline: '', scene: 'Kafe', productGroupIds: [], attachment: '' }])
+    expect(parseContentPlan(answer, 1).slides).toEqual([{ headline: '', scene: 'Kafe', productGroupIds: [], photoIds: [], attachment: '' }])
   })
 
   const CTA_SLIDE = { headline: 'Ayo', scene: 'Kafe' }
@@ -819,9 +835,9 @@ describe('requests', () => {
       expect(chatCompletion).toHaveBeenCalledTimes(1)
       expect(String(vi.mocked(chatCompletion).mock.calls[0][0][1].content)).toContain('"judul": ["baris 1", "baris 2"]')
       expect(plan.slides).toEqual([
-        { headline: '# Kopi rumahmu\n# masih pahit?\n# Ini sebabnya\n* Coba 3 cara ini\nSeduh lebih enak tanpa alat mahal.', scene: 'A 3D coffee cup', productGroupIds: [], attachment: '' },
-        { headline: '# Suhu air\n## Air mendidih membuat kopi pahit\n1. Rebus air\n2. Diamkan satu menit', scene: 'A 3D kettle', productGroupIds: [], attachment: '' },
-        { headline: '# Mampir yuk\n## Kopi susu gula aren kami\nBuka setiap hari.\n-> Pesan sekarang', scene: 'A 3D iced coffee', productGroupIds: [], attachment: '' },
+        { headline: '# Kopi rumahmu\n# masih pahit?\n# Ini sebabnya\n* Coba 3 cara ini\nSeduh lebih enak tanpa alat mahal.', scene: 'A 3D coffee cup', productGroupIds: [], photoIds: [], attachment: '' },
+        { headline: '# Suhu air\n## Air mendidih membuat kopi pahit\n1. Rebus air\n2. Diamkan satu menit', scene: 'A 3D kettle', productGroupIds: [], photoIds: [], attachment: '' },
+        { headline: '# Mampir yuk\n## Kopi susu gula aren kami\nBuka setiap hari.\n-> Pesan sekarang', scene: 'A 3D iced coffee', productGroupIds: [], photoIds: [], attachment: '' },
       ])
       expect(rows()[0]).toMatchObject({ input: expect.objectContaining({ pola: true }) })
     })
@@ -1038,6 +1054,22 @@ describe('requests', () => {
   })
 
   describe('reviseSlide', () => {
+    it('keeps the photo of the slide, takes another one by its code and tells an edit of the photo itself apart', async () => {
+      const options = { products: [VILLA], productGroupIds: [VILLA.id], photoIds: [VILLA.photos[0].id] }
+      const answers = (json: object) => vi.mocked(chatCompletion).mockResolvedValueOnce(JSON.stringify({ headline: 'Villa', scene: 'Rumah', change: 'Judul lebih besar', ...json }))
+      const revise = async () => {
+        const { photoIds, changesPhoto } = await reviseSlide({ headline: 'Villa', scene: 'Rumah' }, 'perbesar judul', options)
+        return { photoIds, changesPhoto }
+      }
+
+      answers({ productGroupIds: [VILLA.id] })
+      expect(await revise()).toEqual({ photoIds: [VILLA.photos[0].id], changesPhoto: false })
+      answers({ productGroupIds: [VILLA.id], photoIds: ['F2'] })
+      expect(await revise()).toEqual({ photoIds: [VILLA.photos[1].id], changesPhoto: false })
+      answers({ productGroupIds: [VILLA.id], photoIds: ['F1'], changesPhoto: true })
+      expect(await revise()).toEqual({ photoIds: [VILLA.photos[0].id], changesPhoto: true })
+    })
+
     it('asks for the revised slide without logging it, since slide_edit pays for it', async () => {
       vi.mocked(chatCompletion).mockResolvedValue('{"headline": "Malam", "scene": "Kafe malam", "change": "Make it night."}')
 
@@ -1046,6 +1078,8 @@ describe('requests', () => {
         scene: 'Kafe malam',
         change: 'Make it night.',
         productGroupIds: [],
+        photoIds: [],
+        changesPhoto: false,
       })
       expect(database.inserted).toEqual([])
     })

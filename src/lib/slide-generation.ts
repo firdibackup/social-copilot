@@ -7,7 +7,7 @@ import type { SlideRole } from './brand-options'
 import { postLook } from './content-jobs'
 import { describeError } from './errors'
 import { GenerationCancelled, slideAttemptActive, watchGeneration } from './generation-cancellation'
-import { drawImage, imageErrorMessage, imageLog, polaSlide, type DrawnImage } from './image-ai'
+import { drawImage, imageErrorMessage, imageLog, PhotoAreaMissing, polaSlide, type DrawnImage } from './image-ai'
 import type { ImageFormat, SlideDesign } from './image-options'
 import { stampLogo } from './logo-stamp'
 import { stampMarks } from './mark-stamp'
@@ -117,9 +117,9 @@ export async function slideDesign(userId: string, post: Post, slide: { headline:
   return { templates: set.templates, pack: set.pack, marks: set.marks[slide.role ?? 'isi'] ?? set.marks.single ?? [], cover, previous }
 }
 
-/** 9Router unreachable or too slow, throttled, or failing on its side: worth another try. */
+/** 9Router unreachable or too slow, throttled, failing on its side, or no place left for the owner's photo: worth another try. */
 export function isTransientSlideError(error: unknown): boolean {
-  return error instanceof RouterApiError && (error.status === 0 || error.status === 429 || error.status >= 500)
+  return error instanceof PhotoAreaMissing || error instanceof RouterApiError && (error.status === 0 || error.status === 429 || error.status >= 500)
 }
 
 /**
@@ -156,6 +156,7 @@ export async function processSlide({ userId, accountId, attemptCount, slide, lea
           referenceImageId: slide.referenceImageId,
           example: slide.example,
           productGroupIds: slide.productGroupIds,
+          photoIds: slide.photoIds,
           includeLogo: slide.includeLogo,
           // A slide with a reference or example follows that, never another AI slide (drawImage drops it too).
           siblingImage: slide.referenceImageId || slide.example || design ? null : await siblingImage(userId, post, slide.role, null, pola),

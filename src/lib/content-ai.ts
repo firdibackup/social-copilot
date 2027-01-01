@@ -15,6 +15,7 @@ import { DEFAULT_DENSITY, type TextDensity } from './density-options'
 import { formatLongDay, wibDateKey } from './format'
 import { gatherIdeaMaterial, materialGuide, sourcedBrief, strangeNumbers, type IdeaSource } from './idea-material'
 import { isUuid } from './params'
+import { assignPhotos, listPhotos, MAX_SLIDE_PHOTOS, photoCodes, readPhotoIds, type GroupPhoto, type PhotoGroup } from './slide-photos'
 import { HEADLINE_MAX_LENGTH, headlineLimit, MAX_SLIDE_PRODUCTS, MAX_SLIDES, sceneLimit, type Slide } from './image-options'
 import { textModel, writerModel } from './app-settings'
 import { chatCompletion, RouterApiError, type ChatMessage } from './nine-router'
@@ -166,17 +167,33 @@ export interface ProductCandidate {
   id: string
   title: string
   description: string
+  /** Its photos with their tags, in the order they are listed to the writer and read back (slide-photos.ts). */
+  photos?: GroupPhoto[]
 }
 
-const describeProducts = (products: ProductCandidate[]) =>
-  products.length === 0
-    ? ''
-    : `Foto asli milik brand (produk, tempat, orang; ID harus disalin persis):\n${products
-        .map((product) => `- ${product.id}: ${product.title}${product.description ? ` — ${product.description}` : ''}`)
-        .join('\n')}\nUntuk setiap slide, utamakan foto asli ini daripada gambar karangan: kalau topik, headline, atau scene menyebut atau menyiratkan subjek salah satu foto, termasuk dengan kata lain atau nama pendeknya (mis. "tempat olahraga" atau "gym" = Outdoor Gym, "taman bermain anak" = Natural Playground, "tipe Hiro" = Rumah Hiro), masukkan ID-nya ke productGroupIds dan tulis scene yang menampilkannya. Slide yang menampilkan beberapa subjek dari daftar (mis. membandingkan beberapa tipe) memuat semua ID-nya, paling banyak ${MAX_SLIDE_PRODUCTS}, yang paling utama dulu, dan scene menyebut nama tiap subjek persis seperti di daftar beserta letaknya. Subjek di daftar yang disebut di topik wajib tampil dari fotonya di slide yang membahasnya; jangan menggambar versi karangannya. [] hanya kalau tidak ada foto yang cocok. Jangan mengarang ID.`
+const photoGroups = (products: ProductCandidate[]): PhotoGroup[] => products.map(({ id, title, photos = [] }) => ({ id, title, photos }))
 
-/** The JSON field of a slide's products, as the planner and the slide reviser write it. */
-const productsField = (products: ProductCandidate[]) => `"productGroupIds": ${products.length > 0 ? '["uuid", …] atau []' : '[]'}`
+function describeProducts(products: ProductCandidate[]): string {
+  if (products.length === 0) return ''
+  const groups = photoGroups(products)
+  const listed = products.map((product) => [
+    `- ${product.id}: ${product.title}${product.description ? ` — ${product.description}` : ''}`,
+    ...listPhotos(groups, product.id).map((photo) => `  ${photo.id}: ${photo.tag}`),
+  ].join('\n'))
+  return `Foto asli milik brand (produk, tempat, orang), per kelompok (ID kelompok disalin persis). Di bawah tiap kelompok ada kode fotonya (F1, F2, …) dan tag yang menyebut isi foto itu:
+${listed.join('\n')}
+Aturan foto asli, mengalahkan aturan lain tentang scene:
+- Foto yang dipilih ditempel di slide persis seperti aslinya, tidak digambar ulang. Slide yang menampilkan produk, bangunan, ruangan, tempat, atau orang milik brand selalu memakai foto ini: tulis kodenya di photoIds dan ID kelompoknya di productGroupIds, juga kalau subjeknya disebut dengan kata lain atau nama pendeknya (mis. "gym" = Outdoor Gym, "tipe Hiro" = Rumah Hiro).
+- Pilih foto dari tag-nya: yang menunjukkan hal yang dibahas teks slide itu (teks tentang kamar mandi: foto bertag kamar mandi). Scene menggambarkan foto itu sesuai tag-nya; jangan menulis sudut, ruangan, atau momen lain, karena foto seperti itu tidak ada.
+- Beri foto ke sebagian besar slide selama masih ada yang belum dipakai, cover lebih dulu. Tiap foto hanya di satu slide; kalau yang cocok sudah habis, slide terakhir boleh memakai foto cover lagi.
+- Kalau tidak ada foto yang cocok, photoIds dan productGroupIds [] dan scene hanya berisi benda atau ikon sederhana tentang topiknya, tanpa rumah, bangunan, ruangan, atau produk karangan, juga tidak di latar belakang.
+- Satu subjek utama per post (mis. satu tipe rumah, dengan kelompok interior yang memakai nama yang sama), kecuali topiknya membandingkan beberapa. Slide perbandingan memuat satu foto per subjek, paling banyak ${MAX_SLIDE_PHOTOS}, dan scene menyebut nama tiap subjek persis seperti di daftar beserta letaknya. Subjek di daftar yang disebut di topik wajib tampil dari fotonya.
+- Jangan mengarang ID atau kode.`
+}
+
+/** The JSON fields of a slide's products and photos, as the planner and the slide reviser write them. */
+const productsField = (products: ProductCandidate[]) =>
+  products.length > 0 ? '"productGroupIds": ["uuid", …] atau [], "photoIds": ["F1"] atau []' : '"productGroupIds": []'
 
 /** The owner's script as prompt text: each slide's label, then the exact text of its image. */
 const describeScript = (script: ScriptSlide[]) =>
@@ -253,7 +270,7 @@ function buildScriptedContentMessages(
           pillarInstruction(brand, pillarId),
           '- title: judul singkat post untuk daftar konten, maksimal 8 kata.',
           `- caption: 2–4 paragraf pendek, sekitar 300–700 karakter sebelum hashtag, yang mendukung isi skrip tanpa menyalin semuanya: kalimat pembuka yang menarik, isi, lalu ajakan bertindak yang sama dengan slide terakhir skrip. Tutup dengan 3–8 hashtag relevan di baris terakhir.${carousel ? ' Ajak pembaca menggeser carousel kalau sesuai.' : ''}`,
-          `- slides: tepat ${slides} slide, sama urutannya dengan skrip. headline: salin teks slide itu dari skrip persis, tanpa diubah. scene: visual yang paling membantu teks slide itu terbaca dan dipahami; slide 1 harus membuat orang berhenti menggulir; kalau cocok dengan brand dan audiensnya, tampilkan orang yang sedang mengalami situasi di hook (wajah dengan ekspresi, atau tangan yang sedang melakukan sesuatu), bukan sekadar benda atau bangunan kosong.`,
+          `- slides: tepat ${slides} slide, sama urutannya dengan skrip. headline: salin teks slide itu dari skrip persis, tanpa diubah. scene: visual yang paling membantu teks slide itu terbaca dan dipahami; slide 1 harus membuat orang berhenti menggulir; kalau cocok dengan brand dan audiensnya, tampilkan orang yang sedang mengalami situasi di hook (wajah dengan ekspresi, atau tangan yang sedang melakukan sesuatu), bukan sekadar benda atau bangunan kosong${products.length > 0 ? '; foto asli milik brand yang cocok selalu didahulukan' : ''}.`,
           `Format JSON: {"title": "…", "caption": "…", "slides": [{"headline": "…", "scene": "…", ${productsField(products)}${attached}}]}`,
           ...(products.length > 0 ? ['', describeProducts(products)] : []),
           ...(attachment ? ['', ATTACHMENT_GUIDE] : []),
@@ -273,6 +290,8 @@ function buildScriptedContentMessages(
 export interface PlannedSlide extends Slide {
   /** The owner's products the slide shows from their photos, main one first; empty when none fits. */
   productGroupIds: string[]
+  /** The owner's photos the slide shows, untouched (slide-photos.ts). */
+  photoIds: string[]
   /** What this slide does with the owner's image, for the image model; empty when it doesn't use it. */
   attachment: string
 }
@@ -295,14 +314,16 @@ export function parseProductIds(slide: Record<string, unknown>, productIds: Read
   return [...new Set(ids as string[])].slice(0, MAX_SLIDE_PRODUCTS)
 }
 
-function parseSlides(value: unknown, productIds: Set<string>, attached: boolean, single: boolean): PlannedSlide[] {
+function parseSlides(value: unknown, products: ProductCandidate[], attached: boolean, single: boolean): PlannedSlide[] {
   const listed: unknown[] = Array.isArray(value) ? value : []
+  const productIds = new Set(products.map((product) => product.id))
   return listed
     .filter(isObject)
     .map((slide) => ({
       headline: clip(text(slide.headline), headlineLimit(single)),
       scene: truncate(text(slide.scene), sceneLimit(single)),
       productGroupIds: parseProductIds(slide, productIds),
+      photoIds: readPhotoIds(slide.photoIds, photoGroups(products)),
       attachment: attached ? clip(text(slide.attachment), ATTACHMENT_NOTE_MAX_LENGTH) : '',
     }))
     .filter((slide) => slide.scene)
@@ -320,14 +341,16 @@ export function parseContentPlan(
   products: ProductCandidate[] = [],
   attached = false,
   script: ScriptSlide[] | null = null,
+  topic = '',
 ): ContentPlan {
   const json = readJson(content)
-  const parsed = parseSlides(json?.slides, new Set(products.map((product) => product.id)), attached, count === 1).slice(0, count)
+  const parsed = parseSlides(json?.slides, products, attached, count === 1).slice(0, count)
   const caption = truncate(text(json?.caption), CAPTION_MAX_LENGTH)
   if (!json || !caption || parsed.length < count) throw new AiOutputError(snippetOf(content))
   const unused = attached && parsed.every((slide) => !slide.attachment)
   const noted = unused ? parsed.map((slide) => ({ ...slide, attachment: DEFAULT_ATTACHMENT_NOTE })) : parsed
-  const slides = script ? noted.map((slide, index) => ({ ...slide, headline: scriptHeadline(script[index]) })) : noted
+  const written = script ? noted.map((slide, index) => ({ ...slide, headline: scriptHeadline(script[index]) })) : noted
+  const slides = assignPhotos(written, photoGroups(products), topic, (slide) => slide.headline)
   const title = text(json.title) || firstLine(slides[0].headline) || firstLine(caption)
   return { title: truncate(title, TITLE_MAX_LENGTH), caption, slides }
 }
@@ -401,6 +424,7 @@ export function planContent<T>(
         products,
         attachment !== null,
         script,
+        request.topic,
       )
       return { plan, saved: await save(plan) }
     },
@@ -523,7 +547,7 @@ async function writePolaPlan(
   }
   if (draft.issues.length > 0) console.warn('pola: bagian dipotong agar muat', draft.issues)
   const productIds = new Set(products.map((product) => product.id))
-  const slides = draft.slides.map(({ parts, slide }, index): PlannedSlide => {
+  const planned = draft.slides.map(({ parts, slide }, index): PlannedSlide => {
     const fitted = fitParts(roles[index], parts, density)
     // A slide needs a judul line to read as pola; the topic stands in for a missing one.
     const judul = fitted.judul.length > 0 ? fitted.judul : [clip(firstLine(request.topic), PART_LIMITS[roles[index]].judul.chars)]
@@ -531,9 +555,11 @@ async function writePolaPlan(
       headline: composeParts({ ...fitted, judul }),
       scene: truncate(text(slide.ilustrasi) || text(slide.scene) || request.topic, sceneLimit(false)),
       productGroupIds: parseProductIds(slide, productIds),
+      photoIds: readPhotoIds(slide.photoIds, photoGroups(products)),
       attachment: '',
     }
   })
+  const slides = assignPhotos(planned, photoGroups(products), request.topic, (slide) => plainText(slide.headline))
   const caption = truncate(text(draft.json.caption), CAPTION_MAX_LENGTH)
   if (!caption) throw new AiOutputError(snippetOf(first))
   const title = text(draft.json.title) || firstLine(plainText(slides[0].headline)) || firstLine(caption)
@@ -571,7 +597,7 @@ async function writeTemplatePlan(
     note: script ? describeScript(script) : null,
     language,
     system,
-    products,
+    products: products.map((product) => ({ ...product, photos: product.photos ?? [] })),
   }, ask)
   Object.assign(log, { system, outline: written.outline, texts: written.texts, issues: written.issues })
   if (written.issues.length > 0) console.warn('[template] teks masih melanggar batas:', written.issues)
@@ -970,6 +996,8 @@ interface RevisionOptions {
   products?: ProductCandidate[]
   /** The products the slide shows now, main one first. */
   productGroupIds?: string[]
+  /** The owner's photos on the slide now. */
+  photoIds?: string[]
   /** Earlier instructions for this slide, oldest first: what the owner already asked stays. */
   history?: string[]
 }
@@ -978,6 +1006,9 @@ interface RevisionOptions {
 export interface SlideRevision extends Slide {
   change: string
   productGroupIds: string[]
+  photoIds: string[]
+  /** The owner asked to change the picture inside their photo, so the model may redraw it this once. */
+  changesPhoto: boolean
 }
 
 /** A pola slide's headline keeps its part markers through an edit, so it keeps its layout (pola-gpt.ts). */
@@ -987,7 +1018,7 @@ const POLA_REVISION_RULE =
 export function buildSlideRevisionMessages(
   slide: Slide,
   instruction: string,
-  { current = null, attachment = null, single = false, language = 'id', products = [], productGroupIds = [], history = [] }: RevisionOptions = {},
+  { current = null, attachment = null, single = false, language = 'id', products = [], productGroupIds = [], photoIds = [], history = [] }: RevisionOptions = {},
 ): ChatMessage[] {
   const shown = productGroupIds.map((id) => products.find((product) => product.id === id)?.title).filter(Boolean)
   return [
@@ -997,7 +1028,7 @@ export function buildSlideRevisionMessages(
       content: withImage(
         [
           'Tugas: ubah slide di bawah sesuai permintaan owner. Kerjakan semua yang diminta sekaligus, ubah hanya bagian itu, dan salin sisanya persis.',
-          `Format JSON: {"headline": "…", "scene": "…", "change": "…"${products.length > 0 ? `, ${productsField(products)}` : ''}}`,
+          `Format JSON: {"headline": "…", "scene": "…", "change": "…"${products.length > 0 ? `, ${productsField(products)}, "changesPhoto": false` : ''}}`,
           ...(current ? [`Gambar ${attachment ? 'pertama ' : ''}di pesan ini adalah slide itu sekarang${attachment ? '; gambar kedua lampiran owner' : ''}.`] : []),
           '- headline: ubah hanya kalau owner meminta isi teksnya berubah. Permintaan tentang ukuran, posisi, warna, gaya huruf, gambar, atau layout tidak mengubah isi teks: salin persis.',
           ...(parseParts(slide.headline) ? [POLA_REVISION_RULE] : []),
@@ -1006,7 +1037,8 @@ export function buildSlideRevisionMessages(
           '- scene: gambaran slide setelah perubahan. Pertahankan setiap subjek, nama produk, letak, dan detail yang tidak disentuh permintaan owner, dengan nama yang sama; hapus hanya kalimat lama yang bertentangan dengan permintaan itu.',
           ...(products.length > 0
             ? [
-                `- productGroupIds: foto asli yang ditampilkan slide setelah perubahan, paling banyak ${MAX_SLIDE_PRODUCTS}, yang utama dulu. Salin yang sekarang persis kecuali owner meminta menambah, mengganti, atau membuang produk; produk dari daftar yang disebut owner atau ada di scene wajib masuk.`,
+                `- productGroupIds dan photoIds: kelompok dan kode foto asli yang ditampilkan slide setelah perubahan, paling banyak ${MAX_SLIDE_PHOTOS} foto, yang utama dulu. Salin yang sekarang persis kecuali owner meminta menambah, mengganti, atau membuang foto atau produk; produk dari daftar yang disebut owner atau ada di scene wajib masuk.`,
+                '- changesPhoto: true hanya kalau owner meminta isi foto aslinya sendiri diubah (mis. langit jadi malam, cat rumah jadi abu-abu, tambah orang di dalam ruangan). Ukuran, letak, potongan foto, ganti foto, teks, hiasan, atau latar slide: false.',
               ]
             : []),
           '- change: perintah untuk AI gambar dalam bahasa Inggris, 1–4 kalimat: apa yang berubah, seberapa banyak, dan apa yang mengalah supaya muat. Sebut apa yang harus tetap sama kalau perubahannya menyentuh subjek (mis. "keep each house\'s exact facade, roof and colours"). Pakai ukuran yang jelas terlihat, misalnya "Make all body text about 40% larger and shrink the photo to the lower third to make room". Kalau permintaannya umum ("kurang bagus", "rapikan layoutnya"), lihat gambarnya dan putuskan perbaikan yang paling jelas terlihat.',
@@ -1017,7 +1049,7 @@ export function buildSlideRevisionMessages(
           '',
           `headline sekarang:\n${quote(slide.headline || '(kosong: gambar tanpa teks)')}`,
           `scene sekarang:\n${quote(slide.scene || '(belum ada: tulis dari permintaan owner)')}`,
-          ...(products.length > 0 ? ['', `productGroupIds sekarang: ${JSON.stringify(productGroupIds)}${shown.length > 0 ? ` (${shown.join(', ')})` : ''}`, '', describeProducts(products)] : []),
+          ...(products.length > 0 ? ['', `productGroupIds sekarang: ${JSON.stringify(productGroupIds)}${shown.length > 0 ? ` (${shown.join(', ')})` : ''}`, `photoIds sekarang: ${JSON.stringify(photoCodes(photoGroups(products), photoIds))}`, '', describeProducts(products)] : []),
         ].join('\n'),
         current,
         attachment,
@@ -1046,9 +1078,27 @@ export async function reviseSlide(slide: Slide, instruction: string, options: Re
   return {
     ...parseSlide(content, options.single),
     change: truncate(text(json?.change), sceneLimit(false)),
-    productGroupIds: revisedProducts(json, options),
+    ...revisedPhotos(json, options),
+    changesPhoto: json?.changesPhoto === true,
   }
 }
+
+/**
+ * The photos of an edited slide and the products they belong to. Another product without a photo of it gets one by
+ * its tags when the slide is drawn (loadSlidePhotos); an answer that names neither keeps the slide's photos.
+ */
+function revisedPhotos(json: Record<string, unknown> | null, options: RevisionOptions): { productGroupIds: string[]; photoIds: string[] } {
+  const { products = [], photoIds = [] } = options
+  const chosen = revisedProducts(json, options)
+  if (!json || !('photoIds' in json)) return { productGroupIds: chosen, photoIds: sameIds(chosen, options.productGroupIds ?? []) ? photoIds : [] }
+  const read = readPhotoIds(json.photoIds, photoGroups(products))
+  const madeUp = read.length === 0 && Array.isArray(json.photoIds) && json.photoIds.length > 0
+  const photos = madeUp && sameIds(chosen, options.productGroupIds ?? []) ? photoIds : read
+  const owners = products.filter((product) => product.photos?.some((photo) => photos.includes(photo.id))).map((product) => product.id)
+  return { productGroupIds: photos.length > 0 && owners.length > 0 ? owners : chosen, photoIds: photos }
+}
+
+const sameIds = (one: string[], other: string[]) => one.length === other.length && one.every((id) => other.includes(id))
 
 /**
  * The products of an edited slide: what the model chose from the owner's list, else what the slide showed. An edit
