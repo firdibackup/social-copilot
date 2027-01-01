@@ -200,6 +200,56 @@ export function textPieces(ctx: CanvasRenderingContext2D, node: TextNode, family
   return pieces
 }
 
+/** Whether `shape` marks the last line of `text` (a highlight, smaller than the text's box) rather than wrapping all of it (a label or button). */
+export const marksLastLine = (shape: ShapeNode, text: TextNode): boolean => shape.size.height < text.size.height
+
+/** Whether a shape that marks the last line is an underline (lower than 60 % of a line) rather than a highlight behind it. */
+export function isUnderline(shape: ShapeNode, text: TextNode): boolean {
+  const last = text.content[text.content.length - 1]
+  return marksLastLine(shape, text) && shape.size.height < Math.max(...last.runs.map(run => run.style.fontSize)) * last.style.lineHeight * 0.6
+}
+
+/** Room either side of centred text, in ems of its size; a round end needs part of its radius too. */
+const HUG_ROOM = { line: 0.14, label: 0.8, radius: 0.45 }
+
+/**
+ * The page with every shape that hugs a text (`hug.textId`) sized to the words now in it: a highlight behind the
+ * heading's last paragraph, or a label's or button's box. Room at the sides is as designed (text left or right), or in
+ * proportion to the letters (centred). A heading with a highlight is bottom-aligned, so the highlight keeps its place
+ * and grows upwards; one drawn lower than 60 % of a line is an underline and stays on the last line. Without words, or
+ * with no last paragraph set apart, the shape is hidden.
+ */
+export function hugShapes(ctx: CanvasRenderingContext2D, page: DesignPage, familyOf: (name: string) => string): DesignPage {
+  const children = page.children.map((shape): DesignNode => {
+    const textId = shape.type === 'shape' ? shape.data?.carousely?.hug?.textId : undefined
+    const text = textId ? page.children.find((node): node is TextNode => node.type === 'text' && node.id === textId) : undefined
+    if (shape.type !== 'shape' || !text) return shape
+    const marks = marksLastLine(shape, text)
+    const last = text.content.length - 1
+    const words = (marks ? text.content.slice(last) : text.content).flatMap(paragraph => paragraph.runs.map(run => run.text)).join('').trim()
+    if (text.hidden || !words || (marks && last === 0)) return { ...shape, hidden: true }
+
+    const { lines } = fitText(ctx, text, familyOf)
+    const { lineHeight, align } = text.content[last].style
+    const designed = Math.max(...text.content[last].runs.map(run => run.style.fontSize))
+    const own = marks ? lines.filter(line => line.paragraph === last) : lines
+    const underline = isUnderline(shape, text)
+    const covered = underline ? own.slice(-1) : own
+    const size = Math.max(...own.flatMap(line => line.segments.map(part => part.style.fontSize)))
+    const width = Math.max(...covered.map(line => line.width))
+    const box = { left: text.transform.x, right: text.transform.x + text.size.width, bottom: text.transform.y + text.size.height }
+    const room = align === 'left' ? box.left - shape.transform.x
+      : align === 'right' ? shape.transform.x + shape.size.width - box.right : marks ? Math.max(size * HUG_ROOM.line, Math.min(shape.cornerRadius, shape.size.height / 2) * HUG_ROOM.radius) : size * HUG_ROOM.label
+    const x = align === 'left' ? box.left : align === 'right' ? box.right - width : (box.left + box.right - width) / 2
+    const scale = size / designed
+    const extra = (shape.size.height - (underline ? 0 : designed * lineHeight)) * scale
+    const height = marks ? (underline ? 0 : covered.reduce((sum, line) => sum + line.height, 0)) + extra : shape.size.height
+    const y = marks ? box.bottom + (shape.transform.y + shape.size.height - box.bottom) * scale - height : shape.transform.y
+    return { ...shape, transform: { ...shape.transform, x: x - room, y }, size: { width: width + room * 2, height } }
+  })
+  return { ...page, children }
+}
+
 function drawText(ctx: CanvasRenderingContext2D, node: TextNode, familyOf: (name: string) => string) {
   const fitted = fitText(ctx, node, familyOf)
   const lines = fitted.lines
