@@ -6,6 +6,7 @@ import enCommon from '../../../messages/en/common.json'
 import idLanding from '../../../messages/id/landing.json'
 import enLanding from '../../../messages/en/landing.json'
 import { DEFAULT_CATALOG, estimatedPosts } from '@/lib/billing-catalog-options'
+import { NO_TRIAL_OFFER } from '@/lib/trial-offer-options'
 import { LandingPage } from './landing-page'
 import { LandingPricing } from './landing-pricing'
 
@@ -17,10 +18,10 @@ const catalogs = {
   en: { common: enCommon, landing: enLanding },
 }
 
-function renderLanding(locale: 'id' | 'en') {
+function renderLanding(locale: 'id' | 'en', trial = { contents: 2, chats: 5 }) {
   return renderToStaticMarkup(
     <NextIntlClientProvider locale={locale} messages={catalogs[locale]} timeZone="Asia/Jakarta" onError={error => { throw error }}>
-      <LandingPage pricing={null} />
+      <LandingPage trial={trial} pricing={null} />
     </NextIntlClientProvider>,
   )
 }
@@ -155,6 +156,30 @@ describe.each(['id', 'en'] as const)('homepage story (%s)', locale => {
     expect(prompt).toContain(`aria-label="${trial.label}"`)
     expect(prompt).toMatch(/<button\b[^>]*type="submit"/)
     expect(prompt).not.toMatch(/3 konten gratis|3 free posts/i)
+  })
+})
+
+describe('the free plan in the public copy', () => {
+  it('states the numbers it is given', () => {
+    const id = renderLanding('id')
+    expect(id).toContain('Akun baru mendapat 2 carousel AI gratis dan 5 pesan Mimo untuk mencoba.')
+    expect(id).toContain('Akun baru langsung dapat 2 carousel gratis untuk mencoba.')
+    expect(id).toContain('2 carousel gratis, tanpa kartu kredit')
+    const en = renderLanding('en', { contents: 1, chats: 1 })
+    expect(en).toContain('New accounts get 1 free AI carousel and 1 Mimo message to try it out.')
+    expect(en).toContain('New accounts get 1 free carousel to try it out.')
+    expect(en).toContain('1 free carousel, no card needed')
+  })
+
+  it('leaves the numbers out when they are unknown', () => {
+    const id = renderLanding('id', NO_TRIAL_OFFER)
+    expect(id).toContain('Akun baru bisa mencoba gratis tanpa kartu kredit.')
+    expect(id).toContain('Coba gratis, tanpa kartu kredit')
+    expect(id).not.toMatch(/\d+ (carousel (AI )?gratis|pesan Mimo)/)
+    const en = renderLanding('en', NO_TRIAL_OFFER)
+    expect(en).toContain('New accounts can try it for free, no credit card needed.')
+    expect(en).toContain('Try it for free, no card needed')
+    expect(en).not.toMatch(/\d+ (free (AI )?carousel|Mimo message)/)
   })
 })
 

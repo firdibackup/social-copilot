@@ -2,7 +2,7 @@
 
 import { getLocale, getTranslations } from 'next-intl/server'
 
-import { refresh } from 'next/cache'
+import { refresh, updateTag } from 'next/cache'
 import { redirect } from 'next/navigation'
 import {
   AdminError,
@@ -25,6 +25,7 @@ import { chatCompletion, generateImage, isLoginLapsed, RouterApiError } from '@/
 import { isUuid } from '@/lib/params'
 import { toReferenceDataUrl } from '@/lib/slide-image'
 import { parseTrialLimits, TRIAL_LIMIT_FIELDS } from '@/lib/trial-limits-options'
+import { TRIAL_OFFER_TAG } from '@/lib/trial-offer'
 import { analyzeTemplates } from '@/lib/template-ai'
 import { parseTemplateEdit } from '@/lib/template-options'
 import { addTemplate, deleteTemplate, importLegacyTemplates, setTemplateActive, TemplateError, updateTemplate } from '@/lib/templates'
@@ -113,6 +114,7 @@ export async function saveTrialLimitsAction(_previous: FormState, formData: Form
     console.error('[admin] paket gratis gagal disimpan:', describeError(error))
     return failed(t('trialForm.saveFailed'))
   }
+  updateTag(TRIAL_OFFER_TAG)
   await logAdminAction(admin, 'save_settings', null, { trialLimits: parsed.limits })
   refresh()
   return done(t('trialForm.saved'))

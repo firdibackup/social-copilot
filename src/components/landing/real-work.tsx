@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import { useId, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent } from 'react'
 import { ArrowRight, BadgeCheck, Bookmark, ChevronLeft, ChevronRight, Heart, MessageCircle, MoreHorizontal, Send } from 'lucide-react'
 import { InstagramIcon } from '@/components/platform-icons'
+import type { TrialOffer } from '@/lib/trial-offer-options'
 import { handleIssue, trialHref } from './instagram-handle'
 import styles from './real-work.module.css'
 
@@ -161,7 +162,7 @@ export function RealWork({ motionEnabled }: { motionEnabled: boolean }) {
 }
 
 /** Closing trial prompt for the showcase. Same handle rules and destination as the hero form. */
-export function TrialPrompt({ motionEnabled }: { motionEnabled: boolean }) {
+export function TrialPrompt({ trial: offer, motionEnabled }: { trial: TrialOffer; motionEnabled: boolean }) {
   const t = useTranslations('landing.trialPrompt')
   const trial = useTranslations('landing.trial')
   const router = useRouter()
@@ -181,7 +182,7 @@ export function TrialPrompt({ motionEnabled }: { motionEnabled: boolean }) {
   return <div className={styles.prompt} data-trial-prompt data-motion={motionEnabled}>
     <div className={styles.promptCopy}>
       <h3>{t('title')}</h3>
-      <p>{t('body')}</p>
+      <p>{t('body', offer)}</p>
     </div>
     <form className={styles.promptForm} onSubmit={submit} noValidate>
       <label className={styles.promptField}>

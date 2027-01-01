@@ -177,7 +177,7 @@
       }
     ],
     "tips": [
-      "Once connected, your logo, colours and example posts come from your account, and the next free post unlocks.",
+      "Once connected, your logo, colours and example posts come from your account.",
       "If it says **Reconnect needed**, repeat steps 3 to 5.",
       "One Instagram account can connect to only one Carousely account."
     ],
@@ -839,7 +839,7 @@
       },
       {
         "title": "Check your free plan",
-        "body": "On the free plan you see your remaining posts, Mimo messages and AI revisions. Connecting Instagram unlocks **+1 free post**.",
+        "body": "On the free plan you see your remaining posts, Mimo messages and AI revisions.",
         "image": "kredit-dan-paket/3.png",
         "alt": "Free plan banner highlighted"
       },
