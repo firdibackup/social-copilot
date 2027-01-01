@@ -10,7 +10,7 @@ import { enqueueVideoJob } from './jobs'
 import { newestFirst } from './library'
 import type { PreparedFile } from './prepare'
 import { isVideoError, UPLOAD_LIMITS, uploadKind, type AssetKind, type VideoMedia } from './options'
-import { removeVideoFiles, signVideoPaths, signVideoUpload, videoObjectBytes } from './storage'
+import { acceptUpload, removeUploads, removeVideoFiles, signVideoPaths, signVideoUpload, uploadedObject } from './storage'
 
 export type VideoOrigin = 'upload' | 'record' | 'voice' | 'boost' | 'commons' | 'pexels' | 'pixabay' | 'link' | 'ai' | 'music' | 'stock'
 
@@ -131,12 +131,34 @@ export async function finishVideoAsset(id: string, file: PreparedFile, facts: Pa
   return rows.length > 0
 }
 
+// ponytail: counted per process; move it to a table once the site runs as several at a time.
+const STARTS_PER_HOUR = 60
+const HOUR = 3_600_000
+const starts = new Map<string, number[]>()
+function countStart(userId: string): void {
+  const now = Date.now()
+  for (const [user, times] of starts) if (times.at(-1)! < now - HOUR) starts.delete(user)
+  const recent = (starts.get(userId) ?? []).filter((time) => time > now - HOUR)
+  if (recent.length >= STARTS_PER_HOUR) throw new VideoError('busy')
+  starts.set(userId, [...recent, now])
+}
+
+let sweptAt = 0
+/** Files sent but never finished: an upload link works for two hours, so what is older than three is left behind. */
+async function sweepUploads(): Promise<void> {
+  if (Date.now() - sweptAt < HOUR / 2) return
+  sweptAt = Date.now()
+  await removeUploads(unwrap(await db().rpc('stale_uploads', { p_limit: 200 })) as string[])
+}
+
 /** First step of an upload: what the browser says it has is checked, and it gets a link to send the file to Storage itself. */
 export async function startVideoUpload(scope: AccountScope, file: { name: string; type: string; bytes: number; recorded: boolean }): Promise<{ id: string; uploadUrl: string }> {
   const kind = uploadKind(file.name, file.type)
   if (!kind || !(file.bytes > 0)) throw new VideoError('bad_file')
   if (file.bytes > UPLOAD_LIMITS[kind].bytes) throw new VideoError('too_big')
   if (!(await hasStorageRoom(scope.userId, file.bytes, 'video'))) throw new VideoError('storage')
+  countStart(scope.userId)
+  void sweepUploads().catch((error: unknown) => console.error('[video] unggahan lama gagal dibersihkan:', describeError(error)))
   const id = randomUUID()
   const rawPath = `${scope.userId}/raw/${id}`
   await createVideoAsset(scope, {
@@ -150,15 +172,16 @@ export async function finishVideoUpload(scope: AccountScope, id: string): Promis
   const [row] = (await loadVideoAssets(scope.userId, [id])).files
   if (!row?.raw_path || row.account_id !== scope.accountId) throw new VideoError('asset_missing')
   if (row.status !== 'uploading') return
-  const bytes = await videoObjectBytes(row.raw_path)
-  const problem = bytes === null ? 'bad_file' : bytes > UPLOAD_LIMITS[row.kind].bytes ? 'too_big'
-    // The object itself already counts here.
-    : !(await hasStorageRoom(scope.userId, 0, 'video')) ? 'storage' : null
+  const file = await uploadedObject(row.raw_path)
+  const problem = !file ? 'bad_file' : file.bytes > UPLOAD_LIMITS[row.kind].bytes ? 'too_big'
+    // An accepted object already counts.
+    : !(await hasStorageRoom(scope.userId, file.accepted ? 0 : file.bytes, 'video')) ? 'storage' : null
   if (problem) {
-    if (bytes !== null) await removeVideoFiles([row.raw_path])
+    if (file) await (file.accepted ? removeVideoFiles([row.raw_path]) : removeUploads([row.raw_path]))
     unwrap(await db().from('video_assets').delete().eq('id', id).eq('user_id', scope.userId).select('id'))
     throw new VideoError(problem)
   }
+  if (!file!.accepted) await acceptUpload(row.raw_path)
   unwrap(await db().from('video_assets').update({ status: 'processing' }).eq('id', id).eq('user_id', scope.userId).eq('status', 'uploading').select('id'))
   try {
     await enqueueVideoJob(scope, { kind: 'media', assetId: id })
@@ -175,6 +198,6 @@ export async function deleteVideoMedia(userId: string, id: string): Promise<void
   if (!row) return deleteAsset(userId, id).catch((error: unknown) => { throw error instanceof AssetInUseError ? new VideoError('in_use') : error })
   const { error } = await db().from('video_assets').delete().eq('id', id).eq('user_id', userId)
   if (error) throw error.code === FOREIGN_KEY_VIOLATION ? new VideoError('in_use') : new Error(`Supabase: ${error.message}`)
-  await removeVideoFiles([row.raw_path, row.storage_path, row.proxy_path, row.poster_path])
+  await Promise.all([removeVideoFiles([row.raw_path, row.storage_path, row.proxy_path, row.poster_path]), row.status === 'uploading' && row.raw_path ? removeUploads([row.raw_path]) : null])
     .catch((failure: unknown) => console.error('[video] file gagal dihapus, dibersihkan nanti:', describeError(failure)))
 }

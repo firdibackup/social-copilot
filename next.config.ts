@@ -1,7 +1,18 @@
 import type { NextConfig } from "next";
 import createNextIntlPlugin from "next-intl/plugin";
 
+// Nobody may show the app inside their own page (clickjacking), guess another type for a file, or read where a visitor
+// came from in full. The microphone is for the editor's own recordings.
+const security = [
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "X-Frame-Options", value: "SAMEORIGIN" },
+  { key: "Content-Security-Policy", value: "frame-ancestors 'self'; base-uri 'self'; object-src 'none'" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  { key: "Permissions-Policy", value: "camera=(), geolocation=(), microphone=(self)" },
+];
+
 const nextConfig: NextConfig = {
+  poweredByHeader: false,
   cacheComponents: true,
   partialPrefetching: true,
   // Mimo's PDF reader: pdfjs loads its worker and canvas at run time, which the bundler can't place.
@@ -27,8 +38,8 @@ const nextConfig: NextConfig = {
     const noindex = [{ key: "X-Robots-Tag", value: "noindex, nofollow" }];
     // Staging and previews (VERCEL_ENV preview or a custom environment) stay out of search on every path, also
     // when their Vercel login is opened for a share link or a bypass token.
-    if (process.env.VERCEL_ENV && process.env.VERCEL_ENV !== "production") return [{ source: "/:path*", headers: noindex }];
-    return [{ source: "/admin/:path*", headers: noindex }];
+    if (process.env.VERCEL_ENV && process.env.VERCEL_ENV !== "production") return [{ source: "/:path*", headers: [...noindex, ...security] }];
+    return [{ source: "/:path*", headers: security }, { source: "/admin/:path*", headers: noindex }];
   },
   async redirects() {
     return [

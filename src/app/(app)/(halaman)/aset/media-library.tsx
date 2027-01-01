@@ -7,8 +7,9 @@ import { useEffect, useRef, useState, type DragEvent } from 'react'
 import type { Library } from '@/components/use-video-library'
 import { errorCode, plainUrl, videoApi } from '@/lib/video/client'
 import { groupOf, type LibraryGroup } from '@/lib/video/library'
-import { UPLOAD_LIMITS, uploadKind, type VideoErrorCode, type VideoMedia } from '@/lib/video/options'
+import { UPLOAD_LIMITS, type VideoErrorCode, type VideoMedia } from '@/lib/video/options'
 import { DANGER_BUTTON, PRIMARY_BUTTON, SECONDARY_BUTTON } from './ui'
+import { UploadingTile } from './uploading-tile'
 
 const ACCEPT = { video: 'video/mp4,video/quicktime,video/webm,.mkv', audio: 'audio/*' }
 const ICONS = { video: Film, audio: Music, image: ImageIcon }
@@ -16,7 +17,7 @@ const ICONS = { video: Film, audio: Music, image: ImageIcon }
 const clock = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`
 
 /** The files of the video editor of one group: upload, look at or listen to, start a video with, delete. */
-export function MediaLibrary({ library, group }: { library: Library; group: LibraryGroup }) {
+export function MediaLibrary({ library, group, take }: { library: Library; group: LibraryGroup; take: (files: readonly File[]) => void }) {
   const t = useTranslations('assets.media')
   const errors = useTranslations('video.errors')
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set())
@@ -29,6 +30,7 @@ export function MediaLibrary({ library, group }: { library: Library; group: Libr
   const selected = files.filter((file) => picked.has(file.id))
   // Pictures are uploaded with the photos for posts, which the editor lists too.
   const uploads = group === 'video' || group === 'audio' ? group : null
+  const sending = uploads ? library.sending.filter((one) => one.kind === uploads) : []
   const all = selected.length > 0 && selected.length === files.length
   const remove = async (gone: readonly VideoMedia[]) => {
     setBusy(true)
@@ -40,38 +42,23 @@ export function MediaLibrary({ library, group }: { library: Library; group: Libr
   }
   return (
     <div className="space-y-4">
-      {uploads && <DropBox library={library} kind={uploads} />}
+      {uploads && <DropBox library={library} kind={uploads} take={take} />}
       {library.full && <p role="alert" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">{errors('storage')}</p>}
       {problem && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">{errors(problem)}</p>}
-      {library.sending.length > 0 && (
-        <ul className="space-y-2">
-          {library.sending.map((one) => (
-            <li key={one.key} className="flex items-center gap-3 rounded-lg border border-hairline bg-paper px-3 py-2 text-sm">
-              {one.error ? <TriangleAlert size={16} className="shrink-0 text-red-700" aria-hidden="true" /> : <LoaderCircle size={16} className="shrink-0 animate-spin text-accent motion-reduce:animate-none" aria-hidden="true" />}
-              <div className="min-w-0 flex-1">
-                <p className="truncate font-medium text-ink">{one.name}</p>
-                {one.error ? <p role="alert" className="text-xs text-red-700">{errors(one.error)}</p> : (
-                  <>
-                    <p className="text-xs text-ink-muted tabular-nums">{one.share < 1 ? t('sending', { percent: Math.round(one.share * 100) }) : t('preparing')}</p>
-                    <span role="progressbar" aria-label={one.name} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(one.share * 100)} className="mt-1.5 block h-1 overflow-hidden rounded-full bg-zinc-200"><span className="block h-full bg-accent transition-[width]" style={{ width: `${one.share * 100}%` }} /></span>
-                  </>
-                )}
-              </div>
-              {one.error && <button type="button" aria-label={t('dismiss', { name: one.name })} onClick={() => library.dismiss(one.key)} className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg text-ink-muted hover:bg-zinc-100 hover:text-ink"><X size={16} aria-hidden="true" /></button>}
-            </li>
-          ))}
-        </ul>
-      )}
-      {files.length === 0 ? uploads && <p className="rounded-xl border border-dashed border-zinc-300 p-8 text-center text-sm text-ink-muted">{t(`empty.${uploads}`)}</p> : (
+      {files.length === 0 && sending.length === 0 ? uploads && <p className="rounded-xl border border-dashed border-zinc-300 p-8 text-center text-sm text-ink-muted">{t(`empty.${uploads}`)}</p> : (
         <>
-          <div className="flex min-h-9 flex-wrap items-center gap-x-4 gap-y-2">
+          {files.length > 0 && <div className="flex min-h-9 flex-wrap items-center gap-x-4 gap-y-2">
             <label className="flex items-center gap-2 text-sm text-ink-muted">
               <input type="checkbox" checked={all} ref={(input) => { if (input) input.indeterminate = selected.length > 0 && !all }} onChange={(event) => setPicked(new Set(event.target.checked ? files.map((file) => file.id) : []))} className="size-4 accent-teal-700" />
               {selected.length ? t('selected', { count: selected.length }) : t('selectAll', { count: files.length })}
             </label>
             {selected.length > 0 && <button type="button" disabled={busy} onClick={() => void remove(selected)} className={`${DANGER_BUTTON} min-h-9 py-1`}><Trash2 size={14} aria-hidden="true" />{t('delete')}</button>}
-          </div>
+          </div>}
           <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-6">
+            {uploads && sending.map((one, index) => (
+              <UploadingTile key={one.key} file={one.file} kind={uploads} first={index === 0} share={one.share} error={one.error && errors(one.error)} dismiss={() => library.dismiss(one.key)}
+                label={one.share < 1 ? t('sending', { percent: Math.round(one.share * 100) }) : t('preparing')} />
+            ))}
             {files.map((file) => (
               <Tile key={file.id} file={file} checked={picked.has(file.id)} open={() => setOpen(file)}
                 toggle={() => setPicked((before) => { const next = new Set(before); if (!next.delete(file.id)) next.add(file.id); return next })} />
@@ -85,31 +72,24 @@ export function MediaLibrary({ library, group }: { library: Library; group: Libr
   )
 }
 
-/** Drop or pick files of one kind. */
-function DropBox({ library, kind }: { library: Library; kind: 'video' | 'audio' }) {
+/** Pick files of one kind, or drop any: `take` puts each in its own tab. */
+function DropBox({ library, kind, take }: { library: Library; kind: 'video' | 'audio'; take: (files: readonly File[]) => void }) {
   const t = useTranslations('assets.media')
   const input = useRef<HTMLInputElement>(null)
   const [over, setOver] = useState(false)
-  const [wrong, setWrong] = useState(false)
-  const send = (files: readonly File[]) => {
-    const fit = files.filter((file) => uploadKind(file.name, file.type) === kind)
-    setWrong(fit.length < files.length)
-    if (fit.length) library.send(fit, { from: kind })
-  }
   const drop = (event: DragEvent) => {
     event.preventDefault()
     setOver(false)
-    if (!library.full) send([...event.dataTransfer.files])
+    if (event.dataTransfer.files.length) take([...event.dataTransfer.files])
   }
   return (
     <section aria-label={t(`upload.${kind}`)} className="space-y-2">
       <div onDragOver={(event) => { event.preventDefault(); setOver(true) }} onDragLeave={() => setOver(false)} onDrop={drop}
         className={`flex flex-col gap-3 rounded-xl border-2 border-dashed p-4 transition-colors sm:flex-row sm:items-center ${over ? 'border-accent bg-accent-soft' : 'border-zinc-300 bg-zinc-50/60'}`}>
-        <input ref={input} type="file" multiple hidden accept={ACCEPT[kind]} onChange={(event) => { const files = [...event.target.files ?? []]; event.target.value = ''; if (files.length) send(files) }} />
+        <input ref={input} type="file" multiple hidden accept={ACCEPT[kind]} onChange={(event) => { const files = [...event.target.files ?? []]; event.target.value = ''; if (files.length) take(files) }} />
         <button type="button" disabled={library.full} onClick={() => input.current?.click()} className={`${PRIMARY_BUTTON} shrink-0`}><Upload size={16} aria-hidden="true" />{t(`upload.${kind}`)}</button>
         <p className="text-sm text-ink-muted">{t(`limits.${kind}`, { megabytes: UPLOAD_LIMITS[kind].bytes / 1024 / 1024, minutes: UPLOAD_LIMITS[kind].ms / 60_000 })}</p>
       </div>
-      {wrong && <p role="alert" className="text-sm text-red-700">{t(`wrong.${kind}`)}</p>}
     </section>
   )
 }

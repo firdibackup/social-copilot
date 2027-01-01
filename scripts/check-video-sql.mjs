@@ -294,4 +294,17 @@ await db.query(`insert into tiktok_trend_fits (user_id, account_id, trend_id, hi
 await db.query('delete from auth.users where id=$1', [id(900)])
 assert.deepEqual([await one('select count(*)::int from tiktok_trend_fits'), await one('select count(*)::int from tiktok_trends')], [0, 1])
 for (const table of ['tiktok_trends', 'tiktok_trend_runs', 'tiktok_trend_fits']) assert.equal(await one('select relrowsecurity from pg_class where relname=$1', [table]), true)
+
+// 19. Uploads: the landing place refuses what is too large by itself, only what was left behind is swept, and the public roles hold no rights, now or later.
+await db.exec('create table before_lock (id int); grant all on before_lock to anon, authenticated')
+await db.exec(await sql('20270114000000_unggahan_aman.sql'))
+assert.deepEqual((await db.query(`select public, file_size_limit::int as bytes from storage.buckets where id='unggah'`)).rows, [{ public: false, bytes: 20 * 1024 * 1024 }])
+await db.exec(`insert into storage.objects(bucket_id, name, created_at) values ('unggah', 'a/old', now() - interval '4 hours'), ('unggah', 'a/new', now() - interval '2 hours'), ('video', 'a/kept', now() - interval '4 hours')`)
+assert.deepEqual((await db.query('select stale_uploads(10) as name')).rows.map((row) => row.name), ['a/old'])
+await db.exec(`create table after_lock (id int); create function after_call() returns int language sql as 'select 1'`)
+for (const role of ['anon', 'authenticated']) {
+  for (const table of ['before_lock', 'after_lock', 'video_assets']) assert.equal(await one('select has_table_privilege($1, $2, $3)', [role, `public.${table}`, 'select, insert, update, delete']), false)
+  for (const call of ['stale_uploads(integer)', 'after_call()']) assert.equal(await one(`select has_function_privilege($1, $2, 'execute')`, [role, `public.${call}`]), false)
+}
+assert.equal(await one(`select has_function_privilege('service_role', 'public.stale_uploads(integer)', 'execute') and has_table_privilege('service_role', 'public.video_assets', 'select')`), true)
 console.log('Video: akses, dua tab, antrean, kredit, batal, coba lagi, render, dan posting Reels lolos.')

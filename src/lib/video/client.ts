@@ -73,7 +73,7 @@ export async function uploadVideoFile(file: File, options: { recorded?: boolean;
     await new Promise<void>((done, stop) => {
       const request = new XMLHttpRequest()
       request.open('PUT', uploadUrl)
-      request.setRequestHeader('content-type', file.type || 'application/octet-stream')
+      request.setRequestHeader('content-type', /^(video|audio|image)\//.test(file.type) ? file.type : 'application/octet-stream')
       request.upload.onprogress = (event) => { if (event.lengthComputable) options.onProgress?.(event.loaded / event.total) }
       request.onload = () => request.status < 300 ? done() : stop(new VideoRequestError(request.status === 413 ? 'too_big' : 'server'))
       request.onerror = () => stop(new VideoRequestError('connection'))

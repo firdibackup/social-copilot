@@ -132,12 +132,8 @@
       "audio": "Upload audio"
     },
     "limits": {
-      "video": "MP4, MOV or WebM, up to {megabytes} MB and {minutes} minutes. Pick several at once, or drop them here.",
-      "audio": "MP3, M4A or WAV, up to {megabytes} MB and {minutes} minutes. Pick several at once, or drop them here."
-    },
-    "wrong": {
-      "video": "This tab takes videos only. Other files were not uploaded.",
-      "audio": "This tab takes audio only. Other files were not uploaded."
+      "video": "MP4, MOV or WebM up to {megabytes} MB and {minutes} minutes, so editing and exporting stay fast. Pick several at once, or drop them here.",
+      "audio": "MP3, M4A or WAV up to {megabytes} MB and {minutes} minutes, so it's ready to use right away. Pick several at once, or drop them here."
     },
     "empty": {
       "video": "No videos yet. Upload your first one, then use it in the video editor any time.",
@@ -159,7 +155,14 @@
     "open": "Open {name}",
     "start": "Make a video with this",
     "close": "Close",
-    "swept": "Files from links and search are removed after 1 day when no video uses them."
+    "swept": "Files from links and search are removed after 1 day when no video uses them.",
+    "strange": "Files that aren't photos, videos or audio were not uploaded.",
+    "photosOnly": "This is the place for photos. Other files were not uploaded.",
+    "photo": {
+      "waiting": "Waiting its turn",
+      "sending": "Uploading…",
+      "done": "Saved"
+    }
   },
   "page": {
     "text1": "Assets",
@@ -196,14 +199,13 @@
     "text5": "Connection lost. Try again."
   },
   "uploadZone": {
-    "text1": "Uploading {v0} of {v1}…",
     "text2": "{v0} hasn't been saved.",
     "text3": "{v0} photos haven't been saved.",
     "text4": "Generating tags…",
     "text5": "Connection lost.",
     "text6": "Photos saved, but tags haven't been generated: {v0}",
     "text7": "Upload photos",
-    "text8": "or drag photos here.",
+    "text8": "JPG, PNG or WebP up to {megabytes} MB, so your designs are ready fast. Pick several at once, or drop them here.",
     "text9": "Add to product",
     "text10": "None",
     "text11": "Auto-tag with AI",

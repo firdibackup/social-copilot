@@ -12,15 +12,17 @@ import type { Asset, AssetGroup, AssetLibrary } from '@/lib/assets'
 import { tagCost } from '@/lib/billing-options'
 import type { StorageOverview } from '@/lib/storage-quota-options'
 import { groupOf, type LibraryGroup } from '@/lib/video/library'
-import type { VideoMedia } from '@/lib/video/options'
+import { uploadKind, type AssetKind, type VideoMedia } from '@/lib/video/options'
 import { deleteAssetsAction, moveAssetsAction, setAssetActiveAction, tagAssetsAction } from './actions'
 import { AssetPanel } from './asset-panel'
 import { CleanupPanel } from './cleanup-panel'
 import { MediaLibrary } from './media-library'
+import { usePhotoQueue, type PhotoChoice, type PhotoQueue } from './photo-queue'
 import { ProductCard } from './product-card'
 import { StorageCard } from './storage-card'
 import { confirmDelete, DANGER_BUTTON, Feedback, FIELD, SECONDARY_BUTTON, useAssetAction } from './ui'
 import { UploadZone } from './upload-zone'
+import { UploadingTile } from './uploading-tile'
 import { WebsiteCard } from './website-card'
 
 type Tab = 'mine' | 'video' | 'audio' | 'ai'
@@ -30,6 +32,10 @@ const TAB_ICONS = { mine: ImageIcon, video: Film, audio: Music, ai: Sparkles }
 const isTab = (value: string): value is Tab => Object.hasOwn(TAB_NAMES, value)
 const tabNamed = (name: string | null): Tab => Object.keys(TAB_NAMES).filter(isTab).find((tab) => TAB_NAMES[tab] === name) ?? 'mine'
 const groupFor = (tab: Tab): LibraryGroup => tab === 'mine' ? 'image' : tab
+
+/** Photos take every format this browser can open, not only what the video editor reads. */
+const kindOf = (file: File) => uploadKind(file.name, file.type) ?? (file.type.startsWith('image/') ? 'image' : null)
+const TAB_OF = { image: 'mine', video: 'video', audio: 'audio' } as const satisfies Record<AssetKind, Tab>
 
 const MAX_VISIBLE_TAGS = 3
 
@@ -74,6 +80,9 @@ export function AssetLibraryView({ library, media, storage, websiteUrl, rates }:
   const [picked, setPicked] = useState<Set<string>>(new Set())
   const [editingId, setEditingId] = useState<string | null>(null)
   const panelRef = useRef<HTMLDialogElement>(null)
+  const photos = usePhotoQueue(library.mine)
+  /** Some of the files last offered were not taken. */
+  const [strange, setStrange] = useState(false)
   // `?bersihkan=1` comes from the storage-full dialog; the button by the tabs opens the same panel.
   const askedToClean = query.get('bersihkan') === '1'
   const [cleaning, setCleaning] = useState(askedToClean)
@@ -123,9 +132,31 @@ export function AssetLibraryView({ library, media, storage, websiteUrl, rates }:
     setTab(next)
     setSource(null)
     setPicked(new Set())
+    setStrange(false)
     const url = new URL(window.location.href)
     url.searchParams.set('tab', TAB_NAMES[next])
     window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`)
+  }
+
+  /** Every file goes to its own tab, and the page shows that tab, so nobody has to look for what was just uploaded. Photos from another tab get no AI tags: those cost credits. */
+  function take(chosenFiles: readonly File[], photo: PhotoChoice = { groupId: '', autoTag: false }) {
+    const fit: Record<AssetKind, File[]> = { image: [], video: [], audio: [] }
+    const order: AssetKind[] = []
+    for (const file of chosenFiles) {
+      const kind = kindOf(file)
+      if (!kind || (kind !== 'image' && !Array.isArray(media))) continue
+      fit[kind].push(file)
+      if (!order.includes(kind)) order.push(kind)
+    }
+    const target = order.map((kind) => TAB_OF[kind])
+    if (target.length && !target.some((one) => one === tab)) switchTab(target[0])
+    setStrange(fit.image.length + fit.video.length + fit.audio.length < chosenFiles.length)
+    if (fit.image.length) {
+      setSource((before) => before === 'editor' ? 'posts' : before)
+      if (activeFilter && activeFilter !== photo.groupId) setFilter(photo.groupId || null)
+      photos.send(fit.image, photo)
+    }
+    for (const kind of ['video', 'audio'] as const) if (fit[kind].length) files.send(fit[kind], { from: kind })
   }
 
   function openPanel(id: string) {
@@ -177,6 +208,8 @@ export function AssetLibraryView({ library, media, storage, websiteUrl, rates }:
         </div>
       </div>
 
+      {strange && <p role="alert" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">{t(Array.isArray(media) ? 'media.strange' : 'media.photosOnly')}</p>}
+
       {editorPictures && (
         <div role="group" aria-label={t('media.origin')} className="flex flex-wrap gap-1.5">
           {([false, true] as const).map((editor) => (
@@ -189,7 +222,7 @@ export function AssetLibraryView({ library, media, storage, websiteUrl, rates }:
       )}
 
       {tab === 'video' || tab === 'audio' || (editorPictures && fromEditor) ? (
-        media === 'failed' ? <Notice tone="warning">{t('media.failed')}</Notice> : <MediaLibrary key={tab} library={files} group={groupFor(tab)} />
+        media === 'failed' ? <Notice tone="warning">{t('media.failed')}</Notice> : <MediaLibrary key={tab} library={files} group={groupFor(tab)} take={take} />
       ) : tab === 'mine' ? (
         <div className="grid gap-5 lg:grid-cols-[17rem_minmax(0,1fr)]">
           <aside className="space-y-4">
@@ -205,7 +238,7 @@ export function AssetLibraryView({ library, media, storage, websiteUrl, rates }:
             <WebsiteCard websiteUrl={websiteUrl} creditCost={rates.website_catalog} />
           </aside>
           <div className="min-w-0 space-y-4">
-            <UploadZone groups={library.groups} defaultGroupId={activeFilter} creditCost={rates.asset_tags} />
+            <UploadZone groups={library.groups} defaultGroupId={activeFilter} creditCost={rates.asset_tags} photos={photos} take={take} />
             {filterGroup && (
               <div className="flex flex-wrap items-center gap-2 text-sm">
                 <span className="text-ink-muted">{t('assetLibrary.text6')}</span>
@@ -220,6 +253,7 @@ export function AssetLibraryView({ library, media, storage, websiteUrl, rates }:
               </div>
             )}
             <PhotoGrid
+              photos={photos}
               tab={tab}
               assets={assets}
               groups={library.groups}
@@ -272,6 +306,8 @@ export function AssetLibraryView({ library, media, storage, websiteUrl, rates }:
 }
 
 interface PhotoGridProps {
+  /** Where photos can be uploaded: those on their way stand in front. */
+  photos?: PhotoQueue
   tab: 'mine' | 'ai'
   assets: Asset[]
   groups: AssetGroup[]
@@ -287,15 +323,16 @@ interface PhotoGridProps {
 
 function PhotoGrid(props: PhotoGridProps) {
   const t = useTranslations('assets')
-  const { tab, assets, groups, groupById, numbered, selected, onToggle, onSelectAll, onOpen, emptyText } = props
+  const { photos, tab, assets, groups, groupById, numbered, selected, onToggle, onSelectAll, onOpen, emptyText } = props
+  const coming = photos?.rows ?? []
   const action = useAssetAction()
-  if (assets.length === 0) {
+  if (assets.length === 0 && coming.length === 0) {
     return <p className="rounded-xl border border-dashed border-zinc-300 p-8 text-center text-sm text-ink-muted">{emptyText}</p>
   }
   const allSelected = selected.length === assets.length
   return (
     <section data-tour="aset-foto" aria-label={t('assetLibrary.text11')} className="space-y-3">
-      <div className="flex min-h-9 items-center justify-between gap-3">
+      {assets.length > 0 && <div className="flex min-h-9 items-center justify-between gap-3">
         <label className="flex items-center gap-2 text-sm text-ink-muted">
           <input
             type="checkbox"
@@ -309,10 +346,14 @@ function PhotoGrid(props: PhotoGridProps) {
           {t('assetLibrary.selectAll', { count: assets.length })}
         </label>
         {tab === 'mine' && <p className="hidden text-xs text-ink-soft sm:block">{t('assetLibrary.text13')}</p>}
-      </div>
+      </div>}
       {selected.length > 0 && <BulkBar tab={tab} ids={selected} groups={groups} action={action} onClear={() => onSelectAll(false)} />}
       {selected.length === 0 && <Feedback state={action.state} />}
       <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
+        {coming.map((row, index) => (
+          <UploadingTile key={row.key} file={row.file} kind="image" first={index === 0} done={row.state === 'done'} error={row.error} dismiss={() => photos?.dismiss(row.key)}
+            label={t(`media.photo.${row.state}`)} />
+        ))}
         {assets.map((asset, index) => (
           <AssetTile
             key={asset.id}

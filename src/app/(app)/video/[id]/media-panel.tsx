@@ -8,6 +8,7 @@ import { useTranslations } from 'next-intl'
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { confirmDialog } from '@/components/confirm-dialog'
 import { showUpgradeDialog, UPGRADE_HREF } from '@/components/upgrade-dialog'
+import { UploadPreview } from '@/components/upload-preview'
 import type { Sending } from '@/components/use-video-library'
 import { errorCode, followJob, followMedia, plainUrl, videoApi } from '@/lib/video/client'
 import { groupOf } from '@/lib/video/library'
@@ -41,12 +42,22 @@ const GRID = 'grid grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] gap-x-2.5 ga
 export function MediaPanel() {
   const t = useTranslations('video.media')
   const { open } = useStock()
+  const { library } = useEditor()
   const [tab, setTab] = useState<(typeof TABS)[number]>('library')
+  const [shown, setShown] = useState<Shown>('all')
+  // Whatever started an upload (the button, a drop, the menu, Audio), the library opens with it in front.
+  const newest = library.sending.findLast((one) => one.from === 'media')?.key ?? 0
+  const [seen, setSeen] = useState(newest)
+  if (newest > seen) {
+    setSeen(newest)
+    setTab('library')
+    setShown('all')
+  }
   return (
     <Sided label={t('source')} value={tab} options={TABS.filter((key) => open || key !== 'backgrounds').map((key) => [key, t(key)] as const)} onChange={setTab}>
       <UploadButton from="media" accept={ACCEPT} className={cx(PRIMARY, 'w-full')}><Upload size={16} aria-hidden="true" />{t('upload')}</UploadButton>
       <StorageNote openLibrary={tab === 'library' ? null : () => setTab('library')} />
-      {tab === 'library' && <Files />}
+      {tab === 'library' && <Files shown={shown} setShown={setShown} />}
       {tab === 'backgrounds' && <Backgrounds />}
       {/* These stay: what was typed, and a file still being fetched. */}
       <div hidden={tab !== 'search'}><Search /></div>
@@ -56,12 +67,11 @@ export function MediaPanel() {
   )
 }
 
-function Files() {
+function Files({ shown, setShown }: { shown: Shown; setShown: (shown: Shown) => void }) {
   const t = useTranslations('video')
   const { panel, library, media: actions } = useEditor()
   const { load } = library
   const open = panel === 'media'
-  const [shown, setShown] = useState<Shown>('all')
   useEffect(() => { if (open) load() }, [open, load])
   const files = library.files && library.files.filter((file) => shown === 'all' || groupOf(file) === shown)
   const sending = library.sending.filter((one) => one.from === 'media')
@@ -104,9 +114,13 @@ function UploadTile({ one, dismiss }: { one: Sending; dismiss: () => void }) {
   const done = Math.round(one.share * 100)
   return (
     <li>
-      <div className="flex aspect-square flex-col items-center justify-center gap-2 rounded-lg bg-zinc-100 text-ink">
-        <span className="text-sm font-semibold tabular-nums">{done}%</span>
-        <span role="progressbar" aria-label={one.name} aria-valuemin={0} aria-valuemax={100} aria-valuenow={done} className="h-1 w-3/5 overflow-hidden rounded-full bg-zinc-300"><span className="block h-full bg-accent" style={{ width: `${done}%` }} /></span>
+      <div className="relative flex aspect-square items-center justify-center overflow-hidden rounded-lg bg-zinc-100 text-ink-muted">
+        {one.kind === 'audio' && <Music size={24} className="mb-6" aria-hidden="true" />}
+        {one.kind && <UploadPreview file={one.file} kind={one.kind} />}
+        <div className="absolute inset-x-1.5 bottom-1.5 rounded bg-zinc-950/75 px-1.5 py-1 text-white">
+          <span className="block text-xs font-semibold tabular-nums">{done}%</span>
+          <span role="progressbar" aria-label={one.name} aria-valuemin={0} aria-valuemax={100} aria-valuenow={done} className="mt-1 block h-1 overflow-hidden rounded-full bg-white/30"><span className="block h-full bg-white" style={{ width: `${done}%` }} /></span>
+        </div>
       </div>
       <span className="mt-1 block truncate text-xs font-medium text-ink">{one.name}</span>
       <span className="block text-[11px] text-ink-muted">{t(one.share < 1 ? 'media.sending' : 'media.preparing')}</span>

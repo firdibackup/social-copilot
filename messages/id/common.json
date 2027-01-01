@@ -101,7 +101,8 @@
     "button": "Unggah foto",
     "progress": "Mengunggah {current} dari {total}…",
     "fileNotSaved": "{name} belum tersimpan.",
-    "photosNotSaved": "{count} foto belum tersimpan."
+    "photosNotSaved": "{count} foto belum tersimpan.",
+    "tooBig": "Supaya desain dan postinganmu cepat jadi, pakai foto sampai 10 MB. Simpan ulang sebagai JPG, biasanya langsung jauh lebih kecil."
   },
   "storage": {
     "title": "Penyimpanan penuh",

@@ -7,7 +7,7 @@ import { downloadPublic, RemoteFetchError } from '../web-fetch'
 import { VideoError } from './error'
 import { fetchHit, hitCredit } from './fetch-hit'
 import { ffmpegPath, ffprobePath, run } from './ffmpeg'
-import { UPLOAD_LIMITS, type AssetKind } from './options'
+import { FETCH_BYTES, type AssetKind } from './options'
 import { sourceLabel } from './reel-labels'
 
 /**
@@ -68,7 +68,7 @@ async function fromSite(url: URL, dir: string, startMs: number, locale: Locale, 
   const start = Math.max(0, Math.round(startMs / 1000))
   const answer = await run(process.env.YTDLP_PATH?.trim() || 'yt-dlp', [
     '--ignore-config', '--no-plugin-dirs', '--no-playlist', '--no-cache-dir', '--no-cookies', '--use-extractors', 'all,-generic', '--no-warnings', '--no-progress',
-    '--socket-timeout', '20', '--retries', '2', '--match-filters', `!is_live & duration<=?${LINK_MAX_MS / 1000}`, '--max-filesize', String(UPLOAD_LIMITS.video.bytes),
+    '--socket-timeout', '20', '--retries', '2', '--match-filters', `!is_live & duration<=?${LINK_MAX_MS / 1000}`, '--max-filesize', String(FETCH_BYTES.video),
     '--format-sort', 'res:1080,vcodec:h264', '--download-sections', `*${start}-${start + LINK_CLIP_MS / 1000}`, ...(isAbsolute(ffmpegPath()) ? ['--ffmpeg-location', ffmpegPath()] : []),
     '--paths', dir, '--output', 'link.%(ext)s', '--no-simulate',
     // The first line comes before the filter, so a video that is turned down still says how long it is.
@@ -88,7 +88,7 @@ async function fromSite(url: URL, dir: string, startMs: number, locale: Locale, 
   // A filtered video (a live stream, a file too big) ends without an error and without a file.
   if (!name) throw new VideoError('link_unsupported')
   const path = join(dir, name)
-  if ((await stat(path)).size > UPLOAD_LIMITS.video.bytes) throw new VideoError('too_big')
+  if ((await stat(path)).size > FETCH_BYTES.video) throw new VideoError('too_big')
   const facts = readFacts(lines.at(-1))
   // Instagram doesn't say how long a video is.
   const formats = facts.requested_formats as { url?: unknown }[] | undefined
@@ -113,7 +113,7 @@ export function parseLink(value: string): URL {
 async function fromCommons(url: URL, dir: string, startMs: number, locale: Locale, signal: AbortSignal): Promise<LinkFile> {
   const title = commonsTitle(url)
   if (!title) throw new VideoError('link_unsupported')
-  const file = await findCommonsFile(title, UPLOAD_LIMITS.video.bytes, signal).catch((error: unknown) => {
+  const file = await findCommonsFile(title, FETCH_BYTES.video, signal).catch((error: unknown) => {
     throw error instanceof CommonsBusy ? new VideoError('source_failed', 'Commons sibuk') : error
   })
   if (!file) throw new VideoError('link_unsupported')
@@ -128,7 +128,7 @@ export async function downloadLink(value: string, dir: string, startMs: number, 
   if (isVideoSite(url.hostname)) return fromSite(url, dir, startMs, locale, signal)
   if (isCommonsHost(url.hostname)) return fromCommons(url, dir, startMs, locale, signal)
   const path = join(dir, 'link')
-  const { contentType } = await downloadPublic(url.toString(), path, UPLOAD_LIMITS.video.bytes, signal).catch((error: unknown) => {
+  const { contentType } = await downloadPublic(url.toString(), path, FETCH_BYTES.video, signal).catch((error: unknown) => {
     signal.throwIfAborted()
     if (!(error instanceof RemoteFetchError)) throw error
     throw new VideoError(/HTTP 40[13]|HTTP 429/.test(error.message) ? 'source_blocked' : /batas/.test(error.message) ? 'too_big' : 'source_failed', error.message)

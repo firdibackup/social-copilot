@@ -32,11 +32,14 @@ export type JobStep = (typeof JOB_STEPS)[number]
 export interface SavedComponent { id: string; name: string; media: Component }
 
 const MB = 1024 * 1024
+/** What someone may upload (owner, 1 Jan 2027). The `unggah` bucket refuses more than the largest of these by itself. */
 export const UPLOAD_LIMITS: Record<AssetKind, { bytes: number; ms: number }> = {
-  video: { bytes: 200 * MB, ms: 5 * 60_000 },
-  audio: { bytes: 40 * MB, ms: 10 * 60_000 },
-  image: { bytes: 20 * MB, ms: 0 },
+  video: { bytes: 20 * MB, ms: 5 * 60_000 },
+  audio: { bytes: 10 * MB, ms: 10 * 60_000 },
+  image: { bytes: 10 * MB, ms: 0 },
 }
+/** What the worker may fetch itself: links, search results and news photos, made smaller before they are kept. */
+export const FETCH_BYTES: Record<AssetKind, number> = { video: 200 * MB, audio: 40 * MB, image: 20 * MB }
 /** A reel costs what a carousel of this many slides costs, and a free account's reel is one of its free carousels. */
 export const REEL_UNITS = 5
 /** Instagram takes a reel from 3 seconds. */
