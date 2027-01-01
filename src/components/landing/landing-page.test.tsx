@@ -78,7 +78,7 @@ describe.each(['id', 'en'] as const)('homepage story (%s)', locale => {
 
   it('links its main pages (sitelinks) as pages, and shows four FAQs with the rest on /faq', () => {
     const html = renderLanding(locale)
-    for (const page of ['/fitur', '/harga', '/panduan', '/faq', '/kontak']) expect(html).toContain(`href="${page}"`)
+    for (const page of ['/fitur', '/harga', '/panduan', '/faq', '/kontak', '/tentang']) expect(html).toContain(`href="${page}"`)
     expect(html).not.toMatch(/href="\/?#(fitur|harga|faq|tur-fitur)"/)
     expect(html.match(/<details>/g)).toHaveLength(4)
     expect(html).toContain(catalogs[locale].landing.pages.seeAllFaq)

@@ -26,6 +26,7 @@ export function SiteFooter({ extra, width = 'wide', className = '' }: SiteFooter
     {
       title: t('company'),
       links: [
+        { href: '/tentang', label: t('about') },
         { href: '/harga', label: t('pricing') },
         { href: '/kontak', label: t('contact') },
       ],

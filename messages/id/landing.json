@@ -716,6 +716,22 @@
       "guideTitle": "Cara pakai Carousely",
       "guideLink": "Buka Panduan"
     },
+    "tentang": {
+      "title": "Tentang Carousely: Aplikasi Carousel Instagram Indonesia",
+      "description": "Carousely adalah aplikasi AI berbahasa Indonesia untuk membuat carousel, caption, dan jadwal posting Instagram. Kenali apa yang dikerjakan dan kontaknya.",
+      "heading": "Tentang Carousely",
+      "lead": "Carousely (carousely.ai.id) adalah aplikasi berbahasa Indonesia untuk membuat carousel, caption, dan jadwal posting Instagram, ditujukan untuk UMKM dan kreator.",
+      "doesTitle": "Yang bisa dikerjakan",
+      "does1": "Membuat carousel dengan AI",
+      "does2": "Menjadwalkan posting",
+      "does3": "Membalas DM dan komentar",
+      "does4": "Membaca analitik",
+      "blogTitle": "Siapa di balik blognya",
+      "blogText": "Artikel blog ditulis atas nama <a>{name}</a>.",
+      "namesTitle": "Nama yang mirip",
+      "namesText": "Carousely (carousely.ai.id) tidak terkait dengan Carousell maupun carousely.ai.",
+      "contactTitle": "Kontak"
+    },
     "breadcrumb": "Jejak halaman"
   }
 }
