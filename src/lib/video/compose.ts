@@ -46,18 +46,20 @@ function withKey<T extends { effects?: Effects }>(item: T, key: ChromaKey | null
 }
 
 /** The clip or layer `id` shows its file without the background: `cut` is made of it. As it was when it has another file by now. */
-export const withCutout = (doc: VideoDoc, id: string, cut: VideoMedia): VideoDoc => otherFile(doc, id, cut.cut!.from, cut.id, -cut.cut!.startMs, cut.cut!.key)
+export const withCutout = (doc: VideoDoc, id: string, cut: VideoMedia): VideoDoc => otherFile(doc, id, cut, true)
 
 /** The clip or layer `id` shows what `cut` was made of again. */
-export const withoutCutout = (doc: VideoDoc, id: string, cut: VideoMedia): VideoDoc => otherFile(doc, id, cut.id, cut.cut!.from, cut.cut!.startMs, null)
+export const withoutCutout = (doc: VideoDoc, id: string, cut: VideoMedia): VideoDoc => otherFile(doc, id, cut, false)
 
 /** Also inside the components, as the one it lies in may be closed by the time the file is there. */
-function otherFile<T extends Tracks>(tracks: T, id: string, from: string, to: string, byMs: number, key: ChromaKey | null): T {
+function otherFile<T extends Tracks>(tracks: T, id: string, cut: VideoMedia, without: boolean): T {
+  const { from: whole, startMs, key } = cut.cut!
+  const [from, to, byMs] = without ? [whole, cut.id, -startMs] : [cut.id, whole, startMs]
   let found = false
   const put = <I extends { id: string; media: Media; effects?: Effects; fit?: Clip['fit'] }>(item: I): I => {
     const { media } = item
     if (media.kind === 'group') {
-      const inside = otherFile(media, id, from, to, byMs, key)
+      const inside = otherFile(media, id, cut, without)
       if (inside === media) return item
       found = true
       return { ...item, media: inside }
@@ -65,8 +67,8 @@ function otherFile<T extends Tracks>(tracks: T, id: string, from: string, to: st
     if (item.id !== id || (media.kind !== 'video' && media.kind !== 'image') || media.assetId !== from) return item
     found = true
     // The blurred bands are made of the picture itself: behind a cutout they would look like a background that stayed.
-    const fit = key && item.fit === 'blur' ? 'contain' : !key && item.fit === 'contain' ? 'blur' : item.fit
-    return withKey({ ...item, ...(fit && { fit }), media: { ...media, assetId: to, ...(media.kind === 'video' && { trimStartMs: Math.max(0, media.trimStartMs + byMs) }) } }, key)
+    const fit = item.fit === (without ? 'blur' : 'contain') ? (without ? 'contain' : 'blur') : item.fit
+    return withKey({ ...item, ...(fit && { fit }), media: { ...media, assetId: to, ...(media.kind === 'video' && { trimStartMs: Math.max(0, media.trimStartMs + byMs) }) } }, without ? key : null)
   }
   const [clips, overlays] = [tracks.clips.map(put), tracks.overlays.map(put)]
   return found ? { ...tracks, clips, overlays } : tracks
