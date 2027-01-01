@@ -56,6 +56,9 @@ describe('what Mimo is told', () => {
     const post = { brand: '', caption: 'Halo', slides: ['Kopi', ''], open: 2, hasImage: false, captionOnly: false }
     expect(buildPostChatMessages(post, [], 'ubah', 'id')[1].content).toContain('SLIDE YANG DIBUKA: 2')
     expect(buildPostChatMessages({ ...post, captionOnly: true }, [], 'ubah', 'id')[1].content).not.toContain('SLIDE YANG DIBUKA')
+    const unfinished = buildPostChatMessages({ ...post, slides: [] }, [], 'ubah', 'id')[1].content
+    expect(unfinished).toContain('jangan tulis UBAH SLIDE')
+    expect(unfinished).not.toContain('SLIDE YANG DIBUKA')
   })
 })
 

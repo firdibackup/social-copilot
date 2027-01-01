@@ -121,6 +121,7 @@ export function buildPostChatMessages({ brand, caption, slides, open, hasImage, 
       'BAHAN', brand.trim(),
       ...(captionOnly
         ? ['Post ini berupa video. Hanya caption yang bisa diubah di sini; videonya diubah di editor video.']
+        : slides.length === 0 ? ['Gambar post ini belum jadi atau gagal dibuat, jadi belum ada slide yang bisa diubah: jangan tulis UBAH SLIDE. Kalau dia minta gambar diubah, bilang tunggu gambarnya jadi, atau tekan Coba lagi kalau gagal.']
         : [`ISI SLIDE (${slides.length} slide)`, ...slides.map((text, index) => `Slide ${index + 1}: ${text ? quote(text) : '(foto, teksnya tidak diketahui)'}`), `SLIDE YANG DIBUKA: ${open}`]),
       ...(hasImage ? ['Pemilik akun melampirkan satu gambar. Gambar itu ikut dikirim bersama perintah slide: sebut "gambar terlampir" dan dipakai untuk apa.'] : []),
       '', 'CAPTION SEKARANG', caption.trim() || '(kosong)',
@@ -278,10 +279,13 @@ async function askAboutPost({ userId, accountId }: AccountScope, body: Record<st
     const { reply, caption, wishes } = readPostAnswer(await askWriters(NARRATORS, messages, signal))
     if (caption && lengthOf(caption) > CAPTION_MAX_LENGTH) throw new ChatError('answer', 'caption terlalu panjang')
     const next = caption && caption !== before.trim() ? caption : null
+    const ready = captionOnly ? [] : wishes.flatMap(({ slide, instruction }): SlideWish[] => (photos[slide - 1] ? [{ assetId: photos[slide - 1], instruction }] : []))
+    // Mimo's words announce a button: without one they would be a promise nobody can press.
+    if (wishes.length > 0 && ready.length === 0 && !next) throw new ChatError('answer', 'slide yang disebut tidak ada')
     const known = [brand, before, ...slides, ...turns.filter((turn) => turn.from === 'owner').map((turn) => turn.text), message].join('\n')
     return {
       reply, slides: null, caption: next,
-      wishes: captionOnly ? [] : wishes.flatMap(({ slide, instruction }): SlideWish[] => (photos[slide - 1] ? [{ assetId: photos[slide - 1], instruction }] : [])),
+      wishes: ready,
       unsure: next ? unsureWords(next, known, false) : [],
     }
   })
