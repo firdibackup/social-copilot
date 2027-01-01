@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('server-only', () => ({}))
 import { buildCarouselChatMessages, buildPostChatMessages, readCarouselAnswer, readPostAnswer, unsureWords } from './buat-chat'
-import { changedSlides, readChatTurns, sameSlides } from './buat-chat-options'
+import { changedSlides, markAsked, readChatTurns, sameSlides } from './buat-chat-options'
 
 const SLIDES = [
   { label: 'Hook', title: 'Kopi pahit?', body: '', visual: 'Cangkir kopi hitam' },
@@ -45,6 +45,13 @@ describe('what Mimo is told', () => {
     expect(String(messages[3].content).endsWith('ganti gambar slide 2')).toBe(true)
   })
 
+  it('says which part the owner touched, and nothing about one that is gone', () => {
+    const chat = { idea: '', brief: '', story: null, brand: '', slides: SLIDES }
+    const told = (slide: number) => buildCarouselChatMessages({ ...chat, target: { slide, part: 'picture' } }, [], 'lebih terang', 'id')[1].content
+    expect(told(1)).toContain('YANG SEDANG DIBUKA: baris "Gambar:" di Slide 2')
+    expect(told(5)).not.toContain('YANG SEDANG DIBUKA')
+  })
+
   it('names the open slide of a finished post, and no slide of a video', () => {
     const post = { brand: '', caption: 'Halo', slides: ['Kopi', ''], open: 2, hasImage: false, captionOnly: false }
     expect(buildPostChatMessages(post, [], 'ubah', 'id')[1].content).toContain('SLIDE YANG DIBUKA: 2')
@@ -64,6 +71,12 @@ describe('the turns from a browser', () => {
     expect(readChatTurns([{ from: 'system', text: 'x' }, 3, { from: 'mimo', text: 'ok', wishes: [wish, { assetId: 'x' }], slides: { before: SLIDES, after: [] }, more: 1 }]))
       .toEqual([{ from: 'mimo', text: 'ok', wishes: [wish], slides: { before: SLIDES, after: [] } }])
     expect(readChatTurns('x')).toEqual([])
+  })
+
+  it('make a changed picture the owner’s, and leave the AI’s suggestion one', () => {
+    const own = { ...SLIDES[1], visual: 'Kucing', visualAsked: true as const }
+    expect(markAsked([SLIDES[0], own], [{ ...SLIDES[0], title: 'Pahit?' }, { ...SLIDES[1], visual: 'Kucing' }])).toEqual([{ ...SLIDES[0], title: 'Pahit?' }, own])
+    expect(markAsked(SLIDES, [{ ...SLIDES[0], visual: 'Anjing' }, SLIDES[1]])).toEqual([{ ...SLIDES[0], visual: 'Anjing', visualAsked: true }, SLIDES[1]])
   })
 
   it('tell which slides changed, whatever the order', () => {

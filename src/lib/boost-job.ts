@@ -4,7 +4,7 @@ import { NO_ARTICLE, readArticle, type ArticlePhoto } from './boost-article'
 import { drawnCover, newsCover, type CoverSlot } from './boost-photo'
 import type { BoostStory } from './boost-script'
 import { commonsCoverPrompt, commonsCredit, coverReferences, findCommonsCover, type VisualPlan } from './boost-visual'
-import { clip } from './script-options'
+import { clip, type ScriptSlide } from './script-options'
 import { createAsset } from './assets'
 import { describeError } from './errors'
 import { boostIllustrationPrompt } from './template-job-options'
@@ -84,7 +84,7 @@ const COVER_SIZE = '1088x1360'
  */
 export async function makeBoostCover(
   source: BoostSource,
-  hook: { title: string; body: string; visual?: string },
+  hook: Pick<ScriptSlide, 'title' | 'body' | 'visualAsked'>,
   newsPhoto: Buffer | null,
   plan: VisualPlan | null,
   slot: CoverSlot,
@@ -101,7 +101,7 @@ export async function makeBoostCover(
   const photographed = (photo: Buffer) => newsCover(photo, slot, extend, failed('latar foto gagal diperluas AI, pakai latar blur'))
 
   // The owner described the cover's picture: that one is drawn, not a photo found for the story.
-  const asked = draw && hook.visual ? draw : null
+  const asked = draw && hook.visualAsked ? draw : null
   // Without a plan the photo was never judged: its credit and size already passed.
   if (!asked && newsPhoto && source.photo && (plan?.newsPhotoFits ?? true)) {
     const made = await photographed(newsPhoto).catch(failed('foto berita gagal dipakai'))

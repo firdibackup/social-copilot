@@ -25,7 +25,7 @@ export function clip(value: string, max: number): string {
 }
 
 const oneLine = (value: unknown) => text(value).replace(/\s+/g, ' ')
-const withVisual = (slide: ScriptSlide, visual: string): ScriptSlide => (visual ? { ...slide, visual } : slide)
+const withVisual = (slide: ScriptSlide, visual: string, asked = false): ScriptSlide => (visual ? { ...slide, visual, ...(asked && { visualAsked: true }) } : slide)
 
 /** One slide of the AI's answer, trimmed to what fits: the body gives way so the image text stays within its limit. */
 export function cleanScriptSlide(value: unknown): ScriptSlide | null {
@@ -54,7 +54,7 @@ export function parseScript(value: unknown, locale: Locale = 'id'): { script: Sc
   const script: ScriptSlide[] = []
   for (const [index, raw] of value.entries()) {
     if (!isObject(raw)) return { error: t('message8') }
-    const slide = withVisual({ label: text(raw.label), title: text(raw.title), body: text(raw.body) }, oneLine(raw.visual))
+    const slide = withVisual({ label: text(raw.label), title: text(raw.title), body: text(raw.body) }, oneLine(raw.visual), raw.visualAsked === true)
     const problem = slideProblem(slide, index + 1, value.length === 1, locale)
     if (problem) return { error: problem }
     script.push(slide)
@@ -89,19 +89,30 @@ export interface ScriptLine {
   slide: number
 }
 
-/** What each line of the composer's text is, as readScriptText reads it. */
-export function scriptLines(value: string): ScriptLine[] {
+/**
+ * What each line of the composer's text is, as readScriptText reads it. With `longNotes` a "Gambar: …" under the
+ * slide's text runs on to the next blank line, as a pasted one may.
+ */
+export function scriptLines(value: string, longNotes = false): ScriptLine[] {
   let slide = -1
   let titled = false
+  let running: 'visual' | 'layout' | null = null
   return value.split('\n').map((line): ScriptLine => {
     if (SLIDE_LINE.test(line)) {
       slide += 1
       titled = false
+      running = null
       return { kind: 'slide', slide }
     }
     if (slide < 0) return { kind: 'intro', slide }
     const note = NOTE_LINE.exec(line)?.[1]?.toLowerCase()
-    if (note) return { kind: note === 'layout' ? 'layout' : 'visual', slide }
+    if (note) {
+      const kind = note === 'layout' ? 'layout' : 'visual'
+      if (longNotes && titled) running = kind
+      return { kind, slide }
+    }
+    if (!line.trim()) running = null
+    if (running) return { kind: running, slide }
     if (titled || !line.trim()) return { kind: 'body', slide }
     titled = true
     return { kind: 'title', slide }
@@ -111,7 +122,7 @@ export function scriptLines(value: string): ScriptLine[] {
 /** The composer's text split into slides, unchecked; null when it has no slide line and is a plain topic. */
 export function splitScriptText(value: string): { intro: string; slides: ScriptSlide[] } | null {
   const rows = value.replace(/\r\n/g, '\n').split('\n')
-  const lines = scriptLines(rows.join('\n'))
+  const lines = scriptLines(rows.join('\n'), true)
   const count = lines.filter((line) => line.kind === 'slide').length
   if (count === 0) return null
   const join = (slide: number, kind: ScriptLine['kind']) =>
@@ -131,6 +142,7 @@ export function splitScriptText(value: string): { intro: string; slides: ScriptS
 export function readScriptText(value: string, locale: Locale = 'id'): { intro: string; script: ScriptSlide[] } | { error: string } | null {
   const split = splitScriptText(value)
   if (!split) return null
-  const checked = parseScript(split.slides, locale)
+  // Typed or pasted by the owner: its pictures are theirs.
+  const checked = parseScript(split.slides.map((slide) => (slide.visual ? { ...slide, visualAsked: true } : slide)), locale)
   return 'error' in checked ? checked : { intro: split.intro, script: checked.script }
 }

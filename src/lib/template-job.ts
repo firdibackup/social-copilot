@@ -163,7 +163,7 @@ export async function processTemplateJob(job: ContentJob): Promise<void> {
     const scriptText = `${idea.title}\n${script.map(slide => `${slide.title}\n${slide.body}`).join('\n')}`
     // Boost's pictures show the story: an Aset photo that merely shares a word with it would change what it is about.
     const own: ReturnType<typeof pickSlotPhotos> = boostSource ? plan.pages.map(() => ({}))
-      : pickSlotPhotos(applyTemplateFill(set.doc, plan, {}), library, scriptText, script.map(slide => slide.visual))
+      : pickSlotPhotos(applyTemplateFill(set.doc, plan, {}), library, scriptText, script.map(slide => slide.visualAsked ? slide.visual : undefined))
     // The owner's attached image is the cover's photo, before any of Aset, the news or AI.
     const attachedIds = attached ? photoSlotIds(set.doc, plan.pages[0]) : []
     const ownCover = attachedIds.length > 0
@@ -194,7 +194,7 @@ export async function processTemplateJob(job: ContentJob): Promise<void> {
     // A news story's slot waits for an official photo the owner uploads, never a made-up picture of the event. Boost's
     // slides, and any news slide whose picture the owner described, take an illustration instead.
     const wanted = request.aiPhotos
-      ? plan.pages.flatMap((_, page) => source && !boostSource && !script![page]?.visual ? []
+      ? plan.pages.flatMap((_, page) => source && !boostSource && !script![page]?.visualAsked ? []
         : photoSlotIds(set.doc, plan.pages[page]).filter(id => !(page === 0 && ownCover) && !own[page]?.[id]).map(id => ({ page, id })))
       : []
     // With AI photos the post costs half a Desain AI post of its length; the script written above is part of that.

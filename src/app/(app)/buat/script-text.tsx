@@ -176,7 +176,7 @@ export function useScriptText(
 export function formatScript(text: string): ReactNode {
   const split = splitScriptText(text)
   if (!split) return text
-  const lines = scriptLines(text)
+  const lines = scriptLines(text, true)
   return text.split('\n').map((line, index) => {
     const { kind, slide } = lines[index]
     const failing = kind === 'slide' && slideProblem(split.slides[slide], slide + 1, split.slides.length === 1) !== null

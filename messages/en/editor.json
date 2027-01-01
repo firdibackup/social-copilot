@@ -1554,7 +1554,11 @@
     }
   },
   "mimoChat": {
-    "title": "Chat with Mimo",
+    "title": "Mimo",
+    "free": "Chatting is free. Quota is used when pictures are made.",
+    "targetSlide": "Slide {number}",
+    "targetPicture": "Picture of slide {number}",
+    "untarget": "Talk about all slides",
     "open": "Ask Mimo for changes",
     "close": "See the result",
     "message": "Message to Mimo",
@@ -1567,13 +1571,23 @@
     "unsure": "Check this first, it is not in the source: {facts}",
     "slidesChanged": "{count, plural, one {# slide changed} other {# slides changed}}",
     "captionChanged": "Caption changed",
-    "failed": "Mimo couldn't answer. Try sending it again.",
+    "failed": "Mimo couldn't answer. Your content hasn't changed and your message is still in the box. Send it once more.",
     "script": {
       "hello": "What should change? Just write it. I can change the slide text and the picture instructions.",
       "placeholder": "For example: show someone brewing coffee on slide 2",
       "idea1": "Fill in the picture instruction of every slide",
       "idea2": "Make the first slide more intriguing",
-      "idea3": "Shorten the text"
+      "idea3": "Shorten the text",
+      "slide": {
+        "idea1": "More casual",
+        "idea2": "Shorter",
+        "idea3": "Clearer"
+      },
+      "picture": {
+        "idea1": "Brighter",
+        "idea2": "No people",
+        "idea3": "Closer"
+      }
     },
     "post": {
       "hello": "Anything to fix? I change the caption right away. For a slide, I prepare the change and you press the button.",
@@ -1614,7 +1628,7 @@
     "bodyLabel": "Text of slide {number}",
     "picture": "Picture instruction",
     "pictureLabel": "Picture instruction of slide {number}",
-    "pictureEmpty": "Leave empty to let AI pick the picture",
+    "pictureEmpty": "Empty: AI picks the picture",
     "remove": "Delete slide {number}",
     "add": "Add a slide",
     "changed": "Changed by Mimo",

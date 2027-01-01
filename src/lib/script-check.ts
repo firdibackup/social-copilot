@@ -18,6 +18,8 @@ export interface ScriptSlide {
   body: string
   /** What the slide's picture should show, in the owner's words; absent or empty: the AI decides. Never written on the image. */
   visual?: string
+  /** The owner wrote that picture, by hand or through Mimo: it goes before their own photos and the news photo, where the AI's suggestion does not. */
+  visualAsked?: true
 }
 
 /** Everything the slide's image shows: the heading, then the body. */

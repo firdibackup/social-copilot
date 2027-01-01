@@ -5,7 +5,7 @@ import type { AccountScope } from './auth'
 import { loadBoostSource } from './boost-job'
 import type { BoostStory } from './boost-script'
 import { getContentLanguage } from './brand'
-import { CHAT_MESSAGE_MAX, readChatTurns, sameSlides, SLIDE_WISH_MAX, type ChatAnswer, type ChatTurn, type SlideWish } from './buat-chat-options'
+import { CHAT_MESSAGE_MAX, markAsked, readChatTurns, readTarget, sameSlides, SLIDE_WISH_MAX, type ChatAnswer, type ChatTarget, type ChatTurn, type SlideWish } from './buat-chat-options'
 import { CAPTION_MAX_LENGTH } from './caption'
 import { isObject, lengthOf, truncate } from './content-basics'
 import { describeWritingBrand, VISUAL_RULE } from './content-ai'
@@ -52,6 +52,7 @@ MENGUBAH
 - Hanya yang dia minta yang berubah. Slide dan baris lain disalin persis, termasuk baris "Gambar:". Sebagian mungkin dia tulis sendiri, jadi jangan dikembalikan ke tulisan lama.
 - "Gambar", "foto", "ilustrasi", "visual", atau "aset" berarti baris "Gambar:". Kalau dia hanya bicara soal gambar, teks slidenya tidak berubah, dan sebaliknya. Kalau isi slide berubah sampai gambarnya tidak cocok lagi, sesuaikan juga gambarnya.
 - ${VISUAL_RULE} Permintaan gambar dari pemilik akun menang atas aturan ini, selain teks, logo, dan tokoh terkenal.
+- Kalau dia tidak menyebut bagian mana, yang dia maksud adalah YANG SEDANG DIBUKA (kalau ada), dan hanya itu yang berubah. Kalau dia menyebut slide lain, pembuka, atau semuanya, ikuti kata-katanya.
 - Slide yang belum punya baris "Gambar:" boleh dibiarkan: artinya AI yang memilih. Isi hanya kalau diminta.
 - Slide pertama adalah pembuka yang membuat orang mau geser. Tiap slide isi membahas satu poin. Slide terakhir ajakan atau kesimpulan.
 - Baris pertama slide adalah judulnya, paling banyak 12 kata. Judul dan isi bersama paling banyak 280 huruf per slide. Jumlah slide 1 sampai ${MAX_SLIDES}, dan tetap sama kecuali dia minta lain atau slidenya memang perlu ditambah atau dibuang.
@@ -95,9 +96,9 @@ const system = (prompt: string, language: ContentLanguage): ChatMessage =>
 const earlier = (turns: readonly ChatTurn[]): ChatMessage[] => turns.slice(-REMEMBERED).filter((turn) => turn.text)
   .map(({ from, text }) => ({ role: from === 'owner' ? 'user' : 'assistant', content: from === 'owner' ? text : `BALASAN: ${text}` }))
 
-export interface ScriptChat { idea: string; brief: string; story: BoostStory | null; brand: string; slides: ScriptSlide[] }
+export interface ScriptChat { idea: string; brief: string; story: BoostStory | null; brand: string; slides: ScriptSlide[]; target?: ChatTarget | null }
 
-export function buildCarouselChatMessages({ idea, brief, story, brand, slides }: ScriptChat, turns: readonly ChatTurn[], message: string, language: ContentLanguage): ChatMessage[] {
+export function buildCarouselChatMessages({ idea, brief, story, brand, slides, target }: ScriptChat, turns: readonly ChatTurn[], message: string, language: ContentLanguage): ChatMessage[] {
   return [system(SCRIPT_EDITOR, language), ...earlier(turns), {
     role: 'user',
     content: [
@@ -105,6 +106,7 @@ export function buildCarouselChatMessages({ idea, brief, story, brand, slides }:
       brief && `Catatan ide:\n${quote(brief)}`,
       story && `Berita (${story.source}${story.date ? `, ${story.date}` : ''}):\n${quote(`${story.title}\n${story.article || story.summary}`)}`,
       '', `SKRIP SEKARANG (${slides.length} slide)`, scriptToText(slides),
+      ...(target && slides[target.slide] ? ['', `YANG SEDANG DIBUKA: ${target.part === 'picture' ? `baris "Gambar:" di Slide ${target.slide + 1}` : `Slide ${target.slide + 1}`}`] : []),
       '', 'PERMINTAAN PEMILIK AKUN', message,
     ].filter((line) => line || line === '').join('\n'),
   }]
@@ -219,7 +221,7 @@ async function askAboutScript({ userId, accountId }: AccountScope, body: Record<
   // A slide that is too long or empty may be exactly what the owner asks about: read it as it stands.
   const before = (Array.isArray(body.slides) ? body.slides : []).slice(0, MAX_SLIDES).filter(isObject).map((slide): ScriptSlide => ({
     label: String(slide.label ?? '').slice(0, 200), title: String(slide.title ?? '').slice(0, 2000), body: String(slide.body ?? '').slice(0, 4000),
-    ...(typeof slide.visual === 'string' && slide.visual.trim() && { visual: slide.visual.slice(0, 1000) }),
+    ...(typeof slide.visual === 'string' && slide.visual.trim() && { visual: slide.visual.slice(0, 1000), ...(slide.visualAsked === true && { visualAsked: true as const }) }),
   }))
   if (!before.some((slide) => scriptHeadline(slide).trim())) throw new ChatError('script')
   await assertRoomToday(userId)
@@ -229,7 +231,7 @@ async function askAboutScript({ userId, accountId }: AccountScope, body: Record<
     const [language, brief, context] = await Promise.all([getContentLanguage(userId, accountId, locale), getIdeaBrief(userId, idea.id), loadAccountBrandContext(userId, accountId)])
     const story = await readStory(idea, language, AbortSignal.any([signal, AbortSignal.timeout(SOURCE_MS)]))
     const brand = context ? describeWritingBrand(context) : ''
-    const messages = buildCarouselChatMessages({ idea: idea.title, brief, story, brand, slides: before }, turns, message, language)
+    const messages = buildCarouselChatMessages({ idea: idea.title, brief, story, brand, slides: before, target: readTarget(body.target) }, turns, message, language)
     const known = [idea.title, brief, brand, story && `${story.title}\n${story.summary}\n${story.article}`, scriptToText(before), ...turns.filter((turn) => turn.from === 'owner').map((turn) => turn.text), message].filter(Boolean).join('\n')
     const read = (raw: string) => {
       const { reply, slides } = readCarouselAnswer(raw)
@@ -252,7 +254,7 @@ async function askAboutScript({ userId, accountId }: AccountScope, body: Record<
       }
       if (best.problem) throw new ChatError('answer', best.problem)
     }
-    const slides = best.script && !sameSlides(best.script, before) ? best.script : null
+    const slides = best.script && !sameSlides(best.script, before) ? markAsked(before, best.script) : null
     return { reply: best.reply, slides, caption: null, wishes: [], unsure: slides ? best.unsure : [] }
   })
 }

@@ -35,7 +35,7 @@ import { IMAGE_FORMATS, isImageFormat, type ImageFormat } from '@/lib/image-opti
 import { isEditable } from '@/lib/post-status'
 import type { PostTikTok } from '@/lib/post-tiktok'
 import type { Post, PostMedia } from '@/lib/posts'
-import { changedSlides, sameSlides, SLIDE_WISH_MAX } from '@/lib/buat-chat-options'
+import { changedSlides, sameSlides, SLIDE_WISH_MAX, type ChatTarget } from '@/lib/buat-chat-options'
 import { scriptHeadline } from '@/lib/script-options'
 import type { SlideEdit, SlideVersions } from '@/lib/slide-edit-options'
 import { brandTint } from '@/lib/template-brand'
@@ -826,7 +826,10 @@ export function ContentEditor({
   const starting = composing && !cards && !unwritten && !boost
 
   const openImage = current?.kind === 'image' ? current.media : null
+  const [touched, setTouched] = useState<ChatTarget | null>(null)
+  const target = cards && touched && touched.slide < cards.length ? touched : null
   const chat = useMimoChat({
+    target,
     about: post?.id ?? idea?.id ?? 'baru',
     context: () => post
       ? { postId: post.id, caption, assetId: openImage?.assetId ?? null, hasImage: picture.image !== null, reel: reel !== null }
@@ -892,7 +895,7 @@ export function ContentEditor({
       onClose={sheet ? closeMimo : undefined}
     />
   ) : (
-    <MimoPanel chat={chat} mode="script" blocked={busy} slides={cards ?? []} onSlides={draft.setSlides} onClose={sheet ? closeMimo : undefined} />
+    <MimoPanel chat={chat} mode="script" blocked={busy} slides={cards ?? []} target={target} onUntarget={() => setTouched(null)} onSlides={draft.setSlides} onClose={sheet ? closeMimo : undefined} />
   )
 
   const designPanel = (
@@ -1120,7 +1123,7 @@ export function ContentEditor({
                 </div>
               </div>
               {job?.status === 'failed' && job.error && <Notice tone="warning">{job.error}</Notice>}
-              <SlideCards slides={cards} onChange={draft.setSlides} readOnly={busy !== null || mimoWorking} changed={mimoChanged} />
+              <SlideCards slides={cards} onChange={draft.setSlides} readOnly={busy !== null || mimoWorking} changed={mimoChanged} before={lastTurn?.slides?.before ?? cards} target={target} onTarget={setTouched} />
             </>
           ) : (
           <PostMockup

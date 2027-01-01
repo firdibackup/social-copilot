@@ -1554,7 +1554,11 @@
     }
   },
   "mimoChat": {
-    "title": "Obrolan dengan Mimo",
+    "title": "Mimo",
+    "free": "Ngobrol gratis. Kuota terpakai saat gambar dibuat.",
+    "targetSlide": "Slide {number}",
+    "targetPicture": "Gambar slide {number}",
+    "untarget": "Bahas semua slide",
     "open": "Minta Mimo ubah",
     "close": "Lihat hasil",
     "message": "Pesan untuk Mimo",
@@ -1567,13 +1571,23 @@
     "unsure": "Periksa dulu, ini tidak ada di bahannya: {facts}",
     "slidesChanged": "{count} slide berubah",
     "captionChanged": "Caption berubah",
-    "failed": "Mimo belum bisa menjawab. Coba kirim lagi.",
+    "failed": "Mimo belum bisa menjawab. Isi kontenmu tidak berubah, dan pesanmu masih ada di kotak. Kirim sekali lagi.",
     "script": {
       "hello": "Mau diubah apanya? Tulis saja. Teks slide dan petunjuk gambarnya bisa aku ganti.",
       "placeholder": "Misal: gambar slide 2 jadi orang menyeduh kopi",
       "idea1": "Isi petunjuk gambar tiap slide",
       "idea2": "Buat slide pertama lebih bikin penasaran",
-      "idea3": "Ringkas teksnya"
+      "idea3": "Ringkas teksnya",
+      "slide": {
+        "idea1": "Lebih santai",
+        "idea2": "Lebih singkat",
+        "idea3": "Lebih jelas"
+      },
+      "picture": {
+        "idea1": "Lebih terang",
+        "idea2": "Tanpa orang",
+        "idea3": "Lebih dekat"
+      }
     },
     "post": {
       "hello": "Ada yang mau diperbaiki? Caption langsung aku ubah. Untuk slide, aku siapkan perubahannya, kamu yang tekan tombolnya.",
@@ -1614,7 +1628,7 @@
     "bodyLabel": "Isi slide {number}",
     "picture": "Petunjuk gambar",
     "pictureLabel": "Petunjuk gambar slide {number}",
-    "pictureEmpty": "Kosongkan kalau mau AI yang memilih gambarnya",
+    "pictureEmpty": "Kosong: AI yang pilih gambarnya",
     "remove": "Hapus slide {number}",
     "add": "Tambah slide",
     "changed": "Diubah Mimo",

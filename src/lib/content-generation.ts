@@ -44,7 +44,7 @@ export async function processContentJob(job: ContentJob): Promise<void> {
       const boost = idea.trendId && !resize ? await loadBoostSource(idea.trendId, language === 'en' ? 'en' : 'id', watch.signal) : null
       if (boost) {
         await watch.check()
-        await writeBoostScript(job.user_id, idea.id, boost.story, brand, language, store, watch.signal)
+        await writeBoostScript(job.user_id, idea.id, boost.story, brand, language, store, watch.signal, true)
         return
       }
       await writeScript(job.user_id, idea, store, job.payload.brief || await getIdeaBrief(job.user_id, idea.id), brand, watch.signal, job.payload.density, language, await loadScriptSources(job.user_id, job.account_id), ...fit)

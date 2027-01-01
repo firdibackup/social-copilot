@@ -2,8 +2,9 @@
 
 import { ImageIcon, Plus, Trash2 } from 'lucide-react'
 import { useLocale, useTranslations } from 'next-intl'
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import { MAX_SLIDES } from '@/lib/image-options'
+import type { ChatTarget } from '@/lib/buat-chat-options'
 import { slideProblem, type ScriptSlide } from '@/lib/script-options'
 import { isBlankSlide } from './script-text'
 
@@ -13,16 +14,31 @@ interface SlideCardsProps {
   slides: readonly ScriptSlide[]
   onChange: (slides: ScriptSlide[]) => void
   readOnly: boolean
-  /** The slides Mimo just changed, by index. */
+  /** The slides Mimo just changed, by index, and how they read before. */
   changed: ReadonlySet<number>
+  before: readonly ScriptSlide[]
+  /** The part the owner touched, which the chat is then about. */
+  target: ChatTarget | null
+  onTarget: (target: ChatTarget) => void
 }
 
 /** The carousel before it is drawn: per slide what it says and what its picture shows, both the owner's to change. */
-export function SlideCards({ slides, onChange, readOnly, changed }: SlideCardsProps) {
+export function SlideCards({ slides, onChange, readOnly, changed, before, target, onTarget }: SlideCardsProps) {
   const t = useTranslations('editor.slideCards')
   const locale = useLocale()
   const list = useRef<HTMLOListElement>(null)
   const put = (at: number, next: Partial<ScriptSlide>) => onChange(slides.map((slide, index) => (index === at ? { ...slide, ...next } : slide)))
+
+  // Mimo's change may be out of sight.
+  const marked = [...changed].join()
+  const shown = useRef(marked)
+  useEffect(() => {
+    if (shown.current === marked) return
+    shown.current = marked
+    if (marked) list.current?.children[Number(marked.split(',')[0])]?.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+  }, [marked])
+  const mark = (at: number, field: 'title' | 'body' | 'visual') =>
+    changed.has(at) && (before.length !== slides.length || (before[at][field] ?? '') !== (slides[at][field] ?? '')) ? '-mx-1.5 rounded-md bg-accent-soft px-1.5' : ''
 
   return (
     <div className="flex flex-col gap-3">
@@ -34,7 +50,7 @@ export function SlideCards({ slides, onChange, readOnly, changed }: SlideCardsPr
           return (
             <li
               key={index}
-              className={`rounded-2xl border bg-white p-4 transition-colors focus-within:border-zinc-400 ${changed.has(index) ? 'border-accent' : 'border-hairline'}`}
+              className={`rounded-2xl border bg-white p-4 transition-colors focus-within:border-zinc-400 ${target?.slide === index ? 'border-accent' : 'border-hairline'}`}
             >
               <div className="flex min-h-10 items-center gap-2 md:min-h-8">
                 <h3 className="text-xs font-semibold text-accent">Slide {number}</h3>
@@ -59,7 +75,8 @@ export function SlideCards({ slides, onChange, readOnly, changed }: SlideCardsPr
                 onChange={(event) => put(index, { title: event.target.value.replace(/\s*\n\s*/g, ' ') })}
                 aria-label={t('titleLabel', { number })}
                 placeholder={t('title')}
-                className={`${FIELD} mt-1 font-semibold text-ink`}
+                onFocus={() => onTarget({ slide: index, part: 'slide' })}
+                className={`${FIELD} mt-1 font-semibold text-ink ${mark(index, 'title')}`}
               />
               <textarea
                 rows={1}
@@ -68,7 +85,8 @@ export function SlideCards({ slides, onChange, readOnly, changed }: SlideCardsPr
                 onChange={(event) => put(index, { body: event.target.value })}
                 aria-label={t('bodyLabel', { number })}
                 placeholder={t('body')}
-                className={`${FIELD} mt-1 text-ink`}
+                onFocus={() => onTarget({ slide: index, part: 'slide' })}
+                className={`${FIELD} mt-1 text-ink ${mark(index, 'body')}`}
               />
               <label className="mt-3 flex gap-2.5 rounded-xl bg-zinc-50 px-3 py-2.5">
                 <ImageIcon size={16} className="mt-0.5 shrink-0 text-ink-muted" aria-hidden="true" />
@@ -79,10 +97,11 @@ export function SlideCards({ slides, onChange, readOnly, changed }: SlideCardsPr
                     data-petunjuk-gambar={number}
                     value={slide.visual ?? ''}
                     readOnly={readOnly}
-                    onChange={(event) => put(index, { visual: event.target.value })}
+                    onChange={(event) => put(index, { visual: event.target.value, visualAsked: event.target.value.trim() ? true : undefined })}
                     aria-label={t('pictureLabel', { number })}
                     placeholder={t('pictureEmpty')}
-                    className={`${FIELD} mt-0.5 text-ink`}
+                    onFocus={() => onTarget({ slide: index, part: 'picture' })}
+                    className={`${FIELD} mt-0.5 text-ink ${mark(index, 'visual')}`}
                   />
                 </span>
               </label>

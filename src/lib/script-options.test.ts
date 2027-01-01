@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cleanScriptSlide, parseScript, readScriptText, SCRIPT_VISUAL_MAX_LENGTH, scriptHeadline, scriptLines, scriptToText } from './script-options'
+import { cleanScriptSlide, parseScript, readScriptText, SCRIPT_VISUAL_MAX_LENGTH, scriptHeadline, scriptLines, scriptToText, splitScriptText } from './script-options'
 
 const SLIDE = { label: 'IN', title: 'IN = Di dalam', body: '- In the room — Di dalam ruangan' }
 
@@ -97,9 +97,16 @@ describe('the picture instruction of a slide', () => {
   it('travels with the script through its one text, under either name', () => {
     const script = [{ ...SLIDE, visual }, SLIDE]
     expect(scriptToText(script)).toContain(`Gambar: ${visual}`)
-    expect(readScriptText(scriptToText(script))).toEqual({ intro: '', script })
-    expect(readScriptText(`${scriptToText([SLIDE])}\nVisual: ${visual}`)).toEqual({ intro: '', script: [{ ...SLIDE, visual }] })
+    const typed = [{ ...script[0], visualAsked: true }, SLIDE]
+    expect(readScriptText(scriptToText(script))).toEqual({ intro: '', script: typed })
+    expect(parseScript(typed)).toEqual({ script: typed })
+    expect(readScriptText(`${scriptToText([SLIDE])}\nVisual: ${visual}`)).toEqual({ intro: '', script: [typed[0]] })
     expect(parseScript(script)).toEqual({ script })
+  })
+
+  it('may run over more lines, which never become text on the slide', () => {
+    expect(splitScriptText(`Slide 1\nJudul\nIsi\nGambar: Dua cangkir\ndi meja kayu\n\nBaris lain`)?.slides[0]).toEqual({ label: '', title: 'Judul', body: 'Isi\n\nBaris lain', visual: 'Dua cangkir di meja kayu' })
+    expect(splitScriptText('Slide 1\nGambar: Dua cangkir\nJudul\nIsi')?.slides[0]).toEqual({ label: '', title: 'Judul', body: 'Isi', visual: 'Dua cangkir' })
   })
 
   it('is one line, left out when empty, and refused when it is too long', () => {
