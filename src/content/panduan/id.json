@@ -927,7 +927,7 @@
     "steps": [
       {
         "title": "Buka halaman Aset",
-        "body": "Klik **Aset** di menu. Di HP, ketuk **Lainnya** dulu. Ada dua tab: **Milik saya** untuk foto yang kamu unggah, dan **Hasil AI** untuk gambar slide dari halaman Buat.",
+        "body": "Klik **Aset** di menu. Di HP, ketuk **Lainnya** dulu. Tab **Foto** untuk foto yang kamu unggah, **Video** dan **Audio** untuk file editor video, dan **Hasil AI** untuk gambar slide dari halaman Buat.",
         "image": "tur-aset/hasil-ai.png",
         "alt": "Tab Hasil AI berisi enam gambar slide Kopi Senja yang dibuat di halaman Buat"
       },
@@ -963,7 +963,7 @@
       },
       {
         "title": "Rapikan penyimpanan",
-        "body": "Klik **Rapikan penyimpanan** untuk melihat gambar hasil AI yang tidak dipakai di post mana pun. Hapus centang pada gambar yang mau kamu simpan, lalu hapus sisanya.",
+        "body": "Kartu **Penyimpanan** menunjukkan ruang yang terpakai dan sisanya. Klik **Rapikan penyimpanan** untuk melihat gambar hasil AI yang tidak dipakai di post mana pun. Hapus centang pada gambar yang mau kamu simpan, lalu hapus sisanya.",
         "image": "tur-aset/rapikan.png",
         "alt": "Jendela Rapikan penyimpanan untuk gambar hasil AI yang tidak dipakai di post"
       }

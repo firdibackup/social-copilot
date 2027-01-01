@@ -2,16 +2,21 @@
 
 /** What is done on the picture itself: pick, move, resize, turn and type. Drawn over the canvas, never into it. */
 import { useTranslations } from 'next-intl'
-import { useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
+import { useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { cssFamily } from '@/lib/google-fonts'
 import { assetIdOf, textUnit, VIDEO_SIZES, type Clip, type Overlay, type TextItem, type VideoDoc } from '@/lib/video/doc'
 import { keyframed } from '@/lib/video/engine/anim'
 import { hitBox, insideBox, type Box } from '@/lib/video/engine/boxes'
+import { CAPTIONS_ID } from '@/lib/video/engine/layers'
 import { focusBy, rotateBy, scaleBy, sizeBy, snapBox, widthBy, type Point } from '@/lib/video/engine/drag'
 import { setTransform } from '@/lib/video/engine/keyframes'
 import { SAFE } from '@/lib/video/presets'
 import { cx } from './controls'
 import { useEditor } from './editor-context'
+import { useModKey } from './shortcuts'
+import { useCommands } from './timeline-commands'
+import { ContextMenu, useLayerEntries } from './timeline-menu'
 import { pinnedDoc, seenText, useBoxes } from './use-boxes'
 import { usePlayhead } from './use-player'
 
@@ -50,6 +55,10 @@ export function CanvasLayer({ safe }: { safe: boolean }) {
   const strokes = useRef(0)
   const [guides, setGuides] = useState<{ x: number | null; y: number | null }>({ x: null, y: null })
   const [typing, setTyping] = useState<{ id: string; tag: string } | null>(null)
+  const [menu, setMenu] = useState<{ x: number; y: number; id: string; home: Element } | null>(null)
+  const commands = useCommands()
+  const layerEntries = useLayerEntries()
+  const mod = useModKey()
   const { width: W, height: H } = VIDEO_SIZES[doc.ratio]
   const zone = doc.ratio === '9:16' ? SAFE : null
 
@@ -78,6 +87,19 @@ export function CanvasLayer({ safe }: { safe: boolean }) {
     const several = selection.includes(hit.id) && selection.length > 1
     if (!several) select(hit.id)
     begin(event, 'move', hit, several && (hit.kind === 'text' || hit.kind === 'overlay') ? selection : [hit.id])
+  }
+
+  /** The menu of what lies under the pointer. A long press on a phone is a drag, not a menu. */
+  const openMenu = (event: MouseEvent) => {
+    if (typing) return
+    event.preventDefault()
+    if ((event.nativeEvent as globalThis.PointerEvent).pointerType === 'touch') return
+    const at = toVideo(event)
+    const hit = boxes.find((box) => box.id === selectedId && box.kind !== 'clip' && insideBox(box, at.x, at.y)) ?? hitBox(boxes, at.x, at.y)
+    if (!hit || hit.kind === 'clip') return
+    if (!selection.includes(hit.id)) select(hit.id)
+    // Outside the picture's own box, which would hold a fixed menu inside itself.
+    setMenu({ x: event.clientX, y: event.clientY, id: hit.id, home: layer.current!.closest('.video-editor')! })
   }
 
   /** A press on one of the grips; which one is written on it. */
@@ -214,51 +236,59 @@ export function CanvasLayer({ safe }: { safe: boolean }) {
   })
 
   return (
-    <div ref={layer} role="application" tabIndex={0} aria-label={t('area')} onKeyDown={press}
-      onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onDoubleClick={open}
-      className="absolute inset-0 touch-none rounded-lg [container-type:inline-size] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent">
-      {safe && zone && (
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden rounded-lg text-center text-[10px] font-medium text-white">
-          <div className="absolute inset-x-0 top-0 flex items-end justify-center border-b border-dashed border-[#fff] bg-red-500/25 pb-1" style={{ height: `${zone.top * 100}%` }}>{t('safeTop')}</div>
-          <div className="absolute inset-x-0 bottom-0 flex items-start justify-center border-t border-dashed border-[#fff] bg-red-500/25 pt-1" style={{ height: `${zone.bottom * 100}%` }}>{t('safeBottom')}</div>
-          <div className="absolute border-x border-dashed border-[#fff]" style={{ top: `${zone.top * 100}%`, bottom: `${zone.bottom * 100}%`, left: `${zone.side * 100}%`, right: `${zone.side * 100}%` }} />
-        </div>
-      )}
-      {guides.x !== null && <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 w-px bg-accent" style={{ left: `${(guides.x / W) * 100}%` }} />}
-      {guides.y !== null && <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 h-px bg-accent" style={{ top: `${(guides.y / H) * 100}%` }} />}
-      {picked.map((box) => (
-        <div key={box.id} data-box={box.kind} aria-hidden="true" className={cx('pointer-events-none absolute', box.kind === 'clip' ? 'rounded-lg ring-2 ring-accent ring-inset' : 'border-2 border-accent')} style={place(box)} />
-      ))}
-      {lead && !typing && (
-        <div className="pointer-events-none absolute" style={place(lead)} onPointerDown={grab}>
-          {!thin && CORNERS.map(([x, y]) => (
-            <Handle key={`${x}${y}`} grip="scale" name={t('resize')} cursor={x === y ? 'cursor-nwse-resize' : 'cursor-nesw-resize'} style={{ left: `${x * 100}%`, top: `${y * 100}%` }}><span className="size-3 rounded-[3px] border-2 border-accent bg-[#fff]" /></Handle>
-          ))}
-          {lead.kind === 'text' && ([-1, 1] as const).map((side) => (
-            <Handle key={side} grip={`width:${side}`} name={t('wider')} cursor="cursor-ew-resize" style={{ left: side < 0 ? '0%' : '100%', top: '50%' }}><span className="h-5 w-1.5 rounded-full border border-accent bg-[#fff]" /></Handle>
-          ))}
-          {shape && SIDES.map(([grip, x, y, name, cursor, bar]) => !(thin === 'low' && grip.startsWith('high')) && !(thin === 'narrow' && grip.startsWith('wide')) && (
-            <Handle key={grip} grip={grip} name={t(name)} cursor={cursor} style={{ left: x, top: y }}><span className={cx('rounded-full border border-accent bg-[#fff]', bar)} /></Handle>
-          ))}
-          <Handle grip="rotate" name={t('rotate')} cursor="cursor-grab" style={{ left: '50%', top: 'calc(100% + 22px)' }}>
-            <span className="size-3.5 rounded-full border-2 border-accent bg-[#fff]" />
-          </Handle>
-        </div>
-      )}
-      {typed && typedBox && (
-        <textarea autoFocus aria-label={t('editText')} value={typed.text} maxLength={500}
-          onPointerDown={(event) => event.stopPropagation()} onDoubleClick={(event) => event.stopPropagation()}
-          onBlur={() => setTyping(null)}
-          onKeyDown={(event) => { if (event.key === 'Escape' || (event.key === 'Enter' && (event.metaKey || event.ctrlKey))) { event.preventDefault(); event.stopPropagation(); setTyping(null); layer.current?.focus() } }}
-          onChange={(event) => edit((before) => ({ ...before, texts: before.texts.map((one) => (one.id === typed.id ? { ...one, text: event.target.value } : one)) }), typing!.tag)}
-          className="absolute resize-none overflow-hidden rounded-md border-2 border-accent bg-black/75 p-0 outline-none"
-          style={{
-            ...place(typedBox), minWidth: '40%', color: typed.style.color, fontFamily: cssFamily(typed.style.font), fontWeight: typed.style.weight,
-            fontStyle: typed.style.italic ? 'italic' : 'normal', textTransform: typed.style.uppercase ? 'uppercase' : 'none', textAlign: typed.style.align,
-            fontSize: `${(seenText(doc, typed).style.size * typedBox.scale * textUnit(W, H) * 100) / W}cqw`, lineHeight: typed.style.lineHeight,
-          }} />
-      )}
-    </div>
+    <>
+      <div ref={layer} role="application" tabIndex={0} aria-label={t('area')} onKeyDown={press}
+        onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onDoubleClick={open} onContextMenu={openMenu}
+        className="absolute inset-0 touch-none rounded-lg [container-type:inline-size] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent">
+        {safe && zone && (
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden rounded-lg text-center text-[10px] font-medium text-white">
+            <div className="absolute inset-x-0 top-0 flex items-end justify-center border-b border-dashed border-[#fff] bg-red-500/25 pb-1" style={{ height: `${zone.top * 100}%` }}>{t('safeTop')}</div>
+            <div className="absolute inset-x-0 bottom-0 flex items-start justify-center border-t border-dashed border-[#fff] bg-red-500/25 pt-1" style={{ height: `${zone.bottom * 100}%` }}>{t('safeBottom')}</div>
+            <div className="absolute border-x border-dashed border-[#fff]" style={{ top: `${zone.top * 100}%`, bottom: `${zone.bottom * 100}%`, left: `${zone.side * 100}%`, right: `${zone.side * 100}%` }} />
+          </div>
+        )}
+        {guides.x !== null && <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 w-px bg-accent" style={{ left: `${(guides.x / W) * 100}%` }} />}
+        {guides.y !== null && <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 h-px bg-accent" style={{ top: `${(guides.y / H) * 100}%` }} />}
+        {picked.map((box) => (
+          <div key={box.id} data-box={box.kind} aria-hidden="true" className={cx('pointer-events-none absolute', box.kind === 'clip' ? 'rounded-lg ring-2 ring-accent ring-inset' : 'border-2 border-accent')} style={place(box)} />
+        ))}
+        {lead && !typing && (
+          <div className="pointer-events-none absolute" style={place(lead)} onPointerDown={grab}>
+            {!thin && CORNERS.map(([x, y]) => (
+              <Handle key={`${x}${y}`} grip="scale" name={t('resize')} cursor={x === y ? 'cursor-nwse-resize' : 'cursor-nesw-resize'} style={{ left: `${x * 100}%`, top: `${y * 100}%` }}><span className="size-3 rounded-[3px] border-2 border-accent bg-[#fff]" /></Handle>
+            ))}
+            {lead.kind === 'text' && ([-1, 1] as const).map((side) => (
+              <Handle key={side} grip={`width:${side}`} name={t('wider')} cursor="cursor-ew-resize" style={{ left: side < 0 ? '0%' : '100%', top: '50%' }}><span className="h-5 w-1.5 rounded-full border border-accent bg-[#fff]" /></Handle>
+            ))}
+            {shape && SIDES.map(([grip, x, y, name, cursor, bar]) => !(thin === 'low' && grip.startsWith('high')) && !(thin === 'narrow' && grip.startsWith('wide')) && (
+              <Handle key={grip} grip={grip} name={t(name)} cursor={cursor} style={{ left: x, top: y }}><span className={cx('rounded-full border border-accent bg-[#fff]', bar)} /></Handle>
+            ))}
+            <Handle grip="rotate" name={t('rotate')} cursor="cursor-grab" style={{ left: '50%', top: 'calc(100% + 22px)' }}>
+              <span className="size-3.5 rounded-full border-2 border-accent bg-[#fff]" />
+            </Handle>
+          </div>
+        )}
+        {typed && typedBox && (
+          <textarea autoFocus aria-label={t('editText')} value={typed.text} maxLength={500}
+            onPointerDown={(event) => event.stopPropagation()} onDoubleClick={(event) => event.stopPropagation()}
+            onBlur={() => setTyping(null)}
+            onKeyDown={(event) => { if (event.key === 'Escape' || (event.key === 'Enter' && (event.metaKey || event.ctrlKey))) { event.preventDefault(); event.stopPropagation(); setTyping(null); layer.current?.focus() } }}
+            onChange={(event) => edit((before) => ({ ...before, texts: before.texts.map((one) => (one.id === typed.id ? { ...one, text: event.target.value } : one)) }), typing!.tag)}
+            className="absolute resize-none overflow-hidden rounded-md border-2 border-accent bg-black/75 p-0 outline-none"
+            style={{
+              ...place(typedBox), minWidth: '40%', color: typed.style.color, fontFamily: cssFamily(typed.style.font), fontWeight: typed.style.weight,
+              fontStyle: typed.style.italic ? 'italic' : 'normal', textTransform: typed.style.uppercase ? 'uppercase' : 'none', textAlign: typed.style.align,
+              fontSize: `${(seenText(doc, typed).style.size * typedBox.scale * textUnit(W, H) * 100) / W}cqw`, lineHeight: typed.style.lineHeight,
+            }} />
+        )}
+      </div>
+      {menu && createPortal(
+        <ContextMenu x={menu.x} y={menu.y} label={t('menu')} close={() => setMenu(null)} entries={[
+          ...layerEntries(menu.id),
+          ...(menu.id === CAPTIONS_ID ? [] : [{ label: t('duplicate'), keys: `${mod} D`, disabled: editor.locked, run: commands.duplicate }]),
+          { label: t('delete'), keys: 'Delete', disabled: editor.locked, run: commands.remove },
+        ]} />, menu.home)}
+    </>
   )
 }
 

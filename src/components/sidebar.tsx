@@ -6,9 +6,8 @@ import { usePathname } from 'next/navigation'
 import { Fragment, type ReactNode } from 'react'
 import { PiQuestion, PiSignOut } from 'react-icons/pi'
 import { signOut } from '@/app/masuk/actions'
-import { InstagramIcon } from './instagram-icon'
 import { ADMIN_ITEM, isActive, NAV_ITEMS, tourTarget, VIDEO_ITEM, type NavItem } from './nav-items'
-import { ThreadsIcon } from './threads-icon'
+import { InstagramIcon, ThreadsIcon } from './platform-icons'
 
 const SECTION_LABEL = 'px-3 pb-1 text-[12px] font-medium text-ink-muted'
 const ITEM_CLASS =

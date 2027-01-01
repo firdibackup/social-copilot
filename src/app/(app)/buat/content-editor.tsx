@@ -10,13 +10,12 @@ import dynamic from 'next/dynamic'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from 'react'
 import { confirmDialog } from '@/components/confirm-dialog'
-import { InstagramIcon } from '@/components/instagram-icon'
 import { CancelGenerationButton } from '@/components/cancel-generation-button'
 import { GenerationProgress } from './generation-progress'
 import { Notice, type NoticeTone } from '@/components/notice'
+import { InstagramIcon, ThreadsIcon } from '@/components/platform-icons'
 import { PostStatusBadge } from '@/components/post-status-badge'
 import { isStorageFull, STORAGE_CLEANUP_HREF, useStorageFull } from '@/components/storage-full'
-import { ThreadsIcon } from '@/components/threads-icon'
 import type { Asset } from '@/lib/assets'
 import type { BrandColor } from '@/lib/brand-options'
 import { aiTemplateCost, contentCost as totalContentCost, formatCreditShare } from '@/lib/billing-options'
@@ -69,6 +68,7 @@ import { PostMockup, type SlideItem, type SlideView } from './post-mockup'
 import { AcuanPoolPanel, useAcuanPool, usePoolSummary } from './acuan-pool-panel'
 import { AcuanChip } from './reference-picker'
 import { ScheduleButton } from './schedule-button'
+import { removeTikTokAction, saveTikTokAction } from './tiktok-actions'
 import { TikTokDialog } from './tiktok-dialog'
 import { formatScript, useScriptText } from './script-text'
 import { ThreadsEditor, type StoredItem } from './threads-editor'
@@ -111,7 +111,8 @@ interface ContentEditorProps {
   /** Urungkan and Ulangi of each AI-edited image, by its asset id. */
   versions: Readonly<Record<string, SlideVersions>>
   /** The post goes out as a Reel: its picture is the video's cover and is made in the video editor, so only the caption changes here. */
-  reel: boolean
+  /** A Reels post: its video, for the preview. Null for a post of photos. */
+  reel: { url: string | null; seconds: number | null } | null
   /** The idea a new post starts from (`?ide=`). */
   idea: Idea | null
   job: ContentJob | null
@@ -1336,7 +1337,7 @@ export function ContentEditor({
               post.story?.status === 'published',
           }}
           tiktok={
-            tiktok && !reel
+            tiktok
               ? {
                   link: tiktok.link,
                   name: tiktok.name,
@@ -1351,16 +1352,19 @@ export function ContentEditor({
         />
       )}
 
-      {post && tiktok && !reel && (
+      {post && tiktok && (
         <TikTokDialog
           dialogRef={tiktokRef}
+          content={{ postId: post.id }}
           opened={tiktokOpened}
-          postId={post.id}
           link={tiktok.link}
           current={tiktok.post}
           isOut={post.status === 'published'}
           photos={media.map((item) => ({ id: item.assetId, url: item.url }))}
+          video={reel}
           caption={caption}
+          onSave={(options) => saveTikTokAction(post.id, options, post.status === 'published')}
+          onRemove={() => removeTikTokAction(post.id)}
         />
       )}
     </div>
@@ -1389,7 +1393,7 @@ function PlatformTabs({ platform, onSelect, instagramOn, threadsOn }: PlatformTa
   const t = useTranslations('editor.contentEditor')
 
   const tabs = [
-    { key: 'instagram' as const, label: 'Instagram', icon: <InstagramIcon width={18} height={18} />, on: instagramOn },
+    { key: 'instagram' as const, label: 'Instagram', icon: <InstagramIcon size={18} />, on: instagramOn },
     { key: 'threads' as const, label: 'Threads', icon: <ThreadsIcon size={18} />, on: threadsOn },
   ]
   return (

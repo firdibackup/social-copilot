@@ -1,4 +1,5 @@
 import type { PostStatus } from '../post-status'
+import type { TikTokOptions } from '../tiktok-options'
 import type { CoverWords } from './cover-design'
 import type { Component, Motion, Transition, VideoDoc } from './doc'
 import type { ReelDraft } from './reel-text'
@@ -13,9 +14,10 @@ export type AssetKind = 'video' | 'audio' | 'image'
 export const VIDEO_ERRORS = [
   'server', 'busy', 'connection', 'refused', 'quota', 'trial', 'storage', 'stopped', 'cancelled',
   'project_missing', 'project_broken', 'asset_missing', 'daily_limit', 'too_many_projects', 'too_many_components', 'component_missing', 'reel_running', 'reel_exists', 'invalid_media', 'invalid_doc', 'empty_doc', 'too_short', 'over_limit', 'conflict',
-  'too_big', 'too_long', 'bad_file', 'rights_missing', 'bad_link', 'link_unsupported', 'source_blocked', 'source_failed', 'no_license', 'license_limits', 'license_sharealike', 'start_late',
-  'trend_missing', 'trend_locked', 'article_unreadable', 'tiktok_unreadable', 'script', 'script_short', 'script_long', 'script_line', 'script_missing', 'no_pictures', 'pictures_busy', 'voice', 'image', 'subtitle', 'no_speech', 'in_use',
-  'trial_length', 'not_rendered', 'already_published', 'post_locked', 'post_publishing', 'caption_long', 'time_invalid', 'publish_closed', 'reels_closed', 'story_sensitive',
+  'too_big', 'too_long', 'bad_file', 'rights_missing', 'bad_link', 'link_long', 'link_unsupported', 'source_blocked', 'source_failed', 'no_license', 'license_limits', 'license_sharealike', 'start_late',
+  'trend_missing', 'trend_locked', 'article_unreadable', 'tiktok_unreadable', 'script', 'script_short', 'script_long', 'script_line', 'script_missing', 'script_chat', 'no_pictures', 'pictures_busy', 'voice', 'image', 'subtitle', 'no_speech', 'in_use',
+  'trial_length', 'not_rendered', 'already_published', 'post_locked', 'post_publishing', 'caption_long', 'time_invalid', 'publish_closed',
+  'platform_missing', 'platform_locked', 'threads_missing', 'plan_needed', 'tiktok_refused', 'tiktok_not_original', 'reels_closed', 'story_sensitive',
 ] as const
 /** A second try ends the same way: no Coba lagi for these. */
 export const FINAL_ERRORS: readonly VideoErrorCode[] = ['reels_closed', 'reel_exists', 'story_sensitive']
@@ -26,15 +28,28 @@ export const isVideoError = (value: unknown): value is VideoErrorCode => VIDEO_E
 export const JOB_STEPS = ['', 'reading', 'writing', 'dressing', 'voice', 'visuals', 'visuals_waiting', 'rewriting', 'assembling', 'fetching', 'converting', 'painting', 'listening', 'preparing', 'drawing', 'saving'] as const
 export type JobStep = (typeof JOB_STEPS)[number]
 
+/** Places where people post videos of their own: what comes from there is someone else's work. */
+const SITES = [
+  'youtube.com', 'youtu.be', 'tiktok.com', 'instagram.com', 'facebook.com', 'fb.watch', 'twitter.com', 'x.com', 'vimeo.com', 'dailymotion.com', 'dai.ly',
+  'threads.net', 'threads.com', 'pinterest.com', 'pin.it', 'reddit.com', 'twitch.tv', 'streamable.com',
+]
+export const isVideoSite = (hostname: string) => {
+  const host = hostname.toLowerCase()
+  return SITES.some((site) => host === site || host.endsWith(`.${site}`))
+}
+
 /** A component the account keeps, for any of its videos. */
 export interface SavedComponent { id: string; name: string; media: Component }
 
 const MB = 1024 * 1024
+/** What someone may upload (owner, 1 Jan 2027). The `unggah` bucket refuses more than the largest of these by itself. */
 export const UPLOAD_LIMITS: Record<AssetKind, { bytes: number; ms: number }> = {
-  video: { bytes: 200 * MB, ms: 5 * 60_000 },
-  audio: { bytes: 40 * MB, ms: 10 * 60_000 },
-  image: { bytes: 20 * MB, ms: 0 },
+  video: { bytes: 20 * MB, ms: 5 * 60_000 },
+  audio: { bytes: 10 * MB, ms: 10 * 60_000 },
+  image: { bytes: 10 * MB, ms: 0 },
 }
+/** What the worker may fetch itself: links, search results and news photos, made smaller before they are kept. */
+export const FETCH_BYTES: Record<AssetKind, number> = { video: 200 * MB, audio: 40 * MB, image: 20 * MB }
 /** A reel costs what a carousel of this many slides costs, and a free account's reel is one of its free carousels. */
 export const REEL_UNITS = 5
 /** Instagram takes a reel from 3 seconds. */
@@ -98,6 +113,8 @@ export interface VideoJob {
   /** script: a ReelDraft. voice: assetId, durationMs, words. subtitle: assetId, language, words timed from the file's start. reel: film, the percentage of it that is film, only when it was to be mostly film. The rest: assetId. */
   result: unknown
   createdAt: string
+  /** A render with a post waiting for it (Jadwalkan): when that goes out (UTC), or as soon as it is made. */
+  plan: { at: string | null; now: boolean } | null
 }
 
 /** A file the editor may use. `url` is the light copy for the preview, for an hour. */
@@ -130,6 +147,28 @@ export const musicTitle = (track: Pick<MusicTrack, 'title' | 'creator'>) => [tra
 
 /** The Instagram post that holds the video of a project. */
 export interface ProjectPost { id: string; status: PostStatus; scheduledAt: string | null }
+/** Where that post goes; `tiktok` is null while it doesn't. */
+export interface PostTargets { instagram: boolean; story: boolean; threads: boolean; tiktok: TikTokOptions | null }
+/** What the dialog that schedules it needs: the post there is, the accounts it may go to, and the next free posting times (WIB). */
+export interface PostPlan {
+  post: ProjectPost | null
+  /** Of a plan that hasn't become a post yet, else of the post. */
+  targets: PostTargets | null
+  platforms: {
+    /** Whether a Reels may go to Instagram by itself; without it the video is downloaded or goes elsewhere. */
+    reels: boolean
+    threads: { username: string | null; link: 'active' | 'needs_reconnect' | 'none' }
+    /** Null while TikTok isn't open to this user. */
+    tiktok: { name: string | null; link: 'active' | 'needs_reconnect' | 'none' } | null
+  }
+  slots: string[]
+  /** What the next AI caption costs: 0 for a video's first one, null when it takes one of a free account's revisions. */
+  captionCost: number | null
+}
+
+/** What AI does with a caption: a new one from the video, nicer words, or only the spelling. */
+export const CAPTION_TASKS = ['write', 'polish', 'correct'] as const
+export type CaptionTask = (typeof CAPTION_TASKS)[number]
 
 export interface VideoProjectSummary {
   id: string

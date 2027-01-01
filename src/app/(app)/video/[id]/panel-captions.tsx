@@ -65,7 +65,7 @@ export function CaptionsPanel() {
           {!lines.length && (
             <>
               <p className="text-sm text-ink-muted">{t('kanvas.noCaptions')}</p>
-              <button type="button" className={cx(SECONDARY, 'w-full')} onClick={() => openPanel('script')}>{t('kanvas.writeScript')}</button>
+              <button type="button" className={cx(SECONDARY, 'w-full')} onClick={() => openPanel('voice')}>{t('kanvas.writeVoice')}</button>
             </>
           )}
           {lines.map((line) => {
@@ -176,7 +176,7 @@ function FromSpeech() {
   if (!target) return (
     <div className="space-y-3">
       <p className="text-sm text-ink-muted">{t('kanvas.noSpeech')}</p>
-      <button type="button" className={cx(SECONDARY, 'w-full')} onClick={() => openPanel('script')}>{t('kanvas.writeScript')}</button>
+      <button type="button" className={cx(SECONDARY, 'w-full')} onClick={() => openPanel('voice')}>{t('kanvas.writeVoice')}</button>
     </div>
   )
   const clip = doc.clips.findIndex((one) => one.id === target)

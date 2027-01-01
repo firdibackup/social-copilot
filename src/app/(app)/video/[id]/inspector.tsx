@@ -23,7 +23,8 @@ import { EffectFields } from './inspector-effects'
 import { Anims, changeMoving, FreeMotion, Place } from './inspector-motion'
 import { BeatTools, CropFields, FilmTools, PauseTool } from './inspector-smart'
 import { Decor, Dial, endGesture, gestureTag, Ink, Letters, LookDials, Section } from './inspector-parts'
-import { Order, ShapeFields } from './inspector-shape'
+import { ShapeFields } from './inspector-shape'
+import { LayerOrder } from './layer-order'
 import { CoverPanel } from './panel-cover'
 import { ReplacePicture } from './replace-picture'
 import { useModKey } from './shortcuts'
@@ -102,6 +103,8 @@ function Together() {
   const words = useTranslations('video.komponen')
   const mod = useModKey()
   return (
+    <>
+    <LayerOrder />
     <div className="space-y-2 px-4 py-3">
       <button type="button" disabled={locked} onClick={combine} className={cx(SECONDARY, 'h-9 w-full justify-between')}><span className="flex items-center gap-2"><Component size={16} aria-hidden="true" />{words('combine')}</span><kbd className="font-sans text-xs text-ink-muted">Alt G</kbd></button>
       <p className="pb-1 text-xs leading-relaxed text-ink-muted">{words('combineHint')}</p>
@@ -110,6 +113,7 @@ function Together() {
       <p className="text-xs leading-relaxed text-ink-muted">{t('groupHint')}</p>
       <SplitScreen />
     </div>
+    </>
   )
 }
 
@@ -299,6 +303,7 @@ function TextFields({ item }: { item: TextItem }) {
         <textarea id={id} rows={3} maxLength={DOC_LIMITS.text} value={item.text} onChange={(event) => set(() => ({ text: event.target.value }), gestureTag('text'))} onBlur={endGesture} className={cx(FIELD, 'py-2')} />
       </div>}
       {overSubtitles(doc, item) && <p role="status" className="mx-4 mt-3 rounded-lg bg-amber-50 px-2.5 py-2 text-xs leading-relaxed text-amber-900">{t('kanvas.panel.onSubtitles')}</p>}
+      <LayerOrder id={item.id} />
       {item.icon
         ? (
           <Section title={item.text}>
@@ -342,6 +347,7 @@ function OverlayFields({ item }: { item: Overlay }) {
     <>
       {media.kind === 'group' && <ComponentFields item={item} media={media} />}
       {!seen && <p className="border-b border-hairline px-4 py-3 text-xs leading-relaxed text-ink-muted">{t('komponen.adjustHint')}</p>}
+      <LayerOrder id={item.id} />
       {media.kind === 'color' && <ShapeFields item={item} media={media} change={set} />}
       {seen && media.kind !== 'color' && <Section title={t('kanvas.panel.shape')}>
         <Dial label={t('inspector.radius')} min={0} max={0.3} step={0.005} value={item.radius} show={percent(item.radius)} reset={0} tag="radius" onChange={(radius, tag) => set({ radius }, tag)} />
@@ -351,7 +357,6 @@ function OverlayFields({ item }: { item: Overlay }) {
       <Place item={item}>
         <Dial label={t('inspector.width')} min={least} max={1} step={0.01} value={item.width} show={percent(item.width)} tag="width" onChange={(width, tag) => set({ width }, tag)} />
         <Dial label={t('inspector.height')} min={least} max={1} step={0.01} value={item.height} show={percent(item.height)} tag="height" onChange={(height, tag) => set({ height }, tag)} />
-        <Order id={item.id} />
       </Place>
       {media.kind !== 'color' && seen && <CropFields item={item} change={(crop, tag) => set({ crop }, tag)} />}
       <Anims item={item} />
@@ -381,6 +386,7 @@ function CaptionFields() {
   const style = (patch: Partial<TextStyle>, tag: string) => edit((now) => ({ ...now, captions: { ...now.captions, style: { ...now.captions.style, ...patch } } }), `captions:${tag}`)
   return (
     <>
+      <LayerOrder id={CAPTIONS_ID} />
       <Letters style={captions.style} change={style}>
         {styled && <WordEffect value={styled} none="plain" onChange={(preset: StyledPreset) => { endGesture(); put({ preset }, gestureTag('preset')) }} />}
         {captions.preset !== 'clean' && captions.preset !== 'plain' && <Ink label={t('highlight')} value={captions.highlight} tag="highlight" onChange={(highlight, tag) => put({ highlight }, tag)} />}

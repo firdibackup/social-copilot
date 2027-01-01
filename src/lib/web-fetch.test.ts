@@ -1,15 +1,20 @@
+import { lookup as lookupName } from 'node:dns'
 import { lookup } from 'node:dns/promises'
+import { once } from 'node:events'
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fetchImage, fetchPicture, fetchPublic, isPublicAddress, isPublicHost, RemoteFetchError } from './web-fetch'
+import { fetchImage, fetchPicture, fetchPublic, isPublicAddress, isPublicHost, RemoteFetchError, unwrapGoogleLink } from './web-fetch'
 
 vi.mock('node:dns/promises', () => ({ lookup: vi.fn() }))
+vi.mock('node:dns', async (original) => ({ ...await original<object>(), lookup: vi.fn() }))
 
 const fetchMock = vi.fn<typeof fetch>()
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0])
 
 beforeEach(() => {
   vi.stubGlobal('fetch', fetchMock)
-  vi.mocked(lookup).mockResolvedValue([{ address: '203.0.113.10', family: 4 }] as never)
+  vi.mocked(lookup).mockResolvedValue([{ address: '93.184.215.14', family: 4 }] as never)
 })
 
 afterEach(() => {
@@ -18,12 +23,13 @@ afterEach(() => {
 })
 
 describe('isPublicAddress', () => {
-  it.each(['127.0.0.1', '10.1.2.3', '169.254.1.1', '100.64.0.1', '224.0.0.1', '::1', 'fd00::1', 'fe80::1', 'ff02::1', '::ffff:192.168.1.1'])(
+  it.each(['127.0.0.1', '10.1.2.3', '169.254.1.1', '100.64.0.1', '224.0.0.1', '::1', 'fd00::1', 'fe80::1', 'ff02::1', '::ffff:192.168.1.1',
+    '192.0.2.1', '198.18.0.1', '198.51.100.7', '203.0.113.9', '240.0.0.1', '64:ff9b::7f00:1', '2001::1', '2001:db8::1', '2002:7f00:1::', 'fec0::1'])(
     'rejects %s',
     (address) => expect(isPublicAddress(address)).toBe(false),
   )
 
-  it.each(['8.8.8.8', '172.32.0.1', '2001:4860::8888'])('accepts %s', (address) => {
+  it.each(['8.8.8.8', '172.32.0.1', '198.20.0.1', '2001:4860::8888', '2606:4700::1111'])('accepts %s', (address) => {
     expect(isPublicAddress(address)).toBe(true)
   })
 })
@@ -52,6 +58,20 @@ describe('fetchPublic', () => {
     expect(new TextDecoder().decode(page.bytes)).toBe('<html></html>')
     expect(page).toMatchObject({ contentType: 'text/html', url: 'https://kopisinar.id/home' })
     expect(String(fetchMock.mock.calls[1][0])).toBe('https://kopisinar.id/home')
+  })
+
+  it('refuses a name that answers differently once the connection is made', async () => {
+    vi.unstubAllGlobals()
+    let asked = 0
+    const server = createServer((_request, response) => { asked++; response.end('rahasia') }).listen(0, '127.0.0.1')
+    await once(server, 'listening')
+    const answer = (address: string) => vi.mocked(lookupName).mockImplementation(((_name: string, _options: object, done: (error: null, addresses: object[]) => void) => done(null, [{ address, family: 4 }])) as never)
+    try {
+      answer('127.0.0.1')
+      await expect(fetchPublic(`http://kopisinar.id:${(server.address() as AddressInfo).port}/`, 1024)).rejects.toThrow('Tidak bisa dihubungi.')
+      expect(lookupName).toHaveBeenCalled()
+      expect(asked).toBe(0)
+    } finally { server.close() }
   })
 
   it('refuses a public name that resolves into the local network', async () => {
@@ -124,6 +144,15 @@ describe('fetchImage', () => {
 
     await expect(fetchImage('https://kopisinar.id/logo.png')).rejects.toThrow('bukan gambar JPEG, PNG, atau WebP')
   })
+})
+
+it('takes the picture out of a Google result link and leaves other addresses alone', () => {
+  const picture = 'https://kopisinar.id/wp-content/a b.jpeg?x=1&y=2'
+  expect(unwrapGoogleLink(` https://www.google.co.id/imgres?q=kopi&imgurl=${encodeURIComponent(picture)}&imgrefurl=https%3A%2F%2Fkopisinar.id `)).toBe(picture)
+  expect(unwrapGoogleLink('https://www.google.com/url?sa=i&url=https%3A%2F%2Fkopisinar.id%2F')).toBe('https://kopisinar.id/')
+  for (const other of ['https://google.com.jahat.id/imgres?imgurl=https://a.id/b.jpg', 'https://www.google.com/imgres?imgurl=file:///etc/passwd', 'https://kopisinar.id/imgres?imgurl=https://a.id', 'foto']) {
+    expect(unwrapGoogleLink(other)).toBe(other)
+  }
 })
 
 describe('fetchPicture', () => {

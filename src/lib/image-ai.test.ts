@@ -5,6 +5,7 @@ import { loadAttachment } from './attachments'
 import { getBrandVisual, loadReferenceImage, VISUAL_BODY_BUDGET, type BrandVisual } from './brand'
 import { buildImagePrompt, drawImage, EDIT_PROPORTIONS, imageErrorMessage, imageLog } from './image-ai'
 import type { ImageInput } from './image-options'
+import { NO_COPIED_LOGO } from './logo-options'
 import { chatCompletion, generateImage, RouterApiError } from './nine-router'
 import { SlideImageError, toReferenceDataUrl } from './slide-image'
 import { loadTemplateImage } from './templates'
@@ -149,6 +150,13 @@ describe('buildImagePrompt', () => {
     expect(buildImagePrompt({ ...INPUT, headline: '' }, null, [])).toContain(
       'Text: none. No words, letters, numbers, captions or watermarks, and no logos.',
     )
+  })
+
+  it('forbids the logo of a design it follows, also on a slide without the brand logo', () => {
+    for (const kind of ['reference', 'example'] as const) {
+      expect(buildImagePrompt({ ...INPUT, includeLogo: false }, BRAND, [{ kind }])).toContain(NO_COPIED_LOGO)
+    }
+    expect(buildImagePrompt({ ...INPUT, includeLogo: false }, BRAND, [{ kind: 'product' }])).not.toContain(NO_COPIED_LOGO)
   })
 
   it('never asks for a drawn logo: a slide that carries the logo only keeps its place free', () => {

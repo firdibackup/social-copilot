@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { exchangeTikTokCode, fetchTikTokPostStatus, startTikTokPhotoPost } from './tiktok-api'
+import { exchangeTikTokCode, fetchTikTokPostStatus, startTikTokPhotoPost, startTikTokVideoPost } from './tiktok-api'
 
 const answer = (body: string, status = 200) => {
   const fetcher = vi.fn(async () => new Response(body, { status }))
@@ -20,7 +20,7 @@ describe('TikTok API', () => {
   })
 
   it('tells a refusal from an open outcome', async () => {
-    const options = { title: '', privacy: 'SELF_ONLY', allowComment: false, brandOrganic: false, brandContent: false, isAigc: false } as const
+    const options = { title: '', caption: null, privacy: 'SELF_ONLY', allowComment: false, allowDuet: false, allowStitch: false, brandOrganic: false, brandContent: false, isAigc: false } as const
     answer('{"error":{"code":"spam_risk_too_many_posts","message":"Too many"}}', 403)
     await expect(startTikTokPhotoPost('t', options, '', [])).rejects.toMatchObject({ code: 'spam_risk_too_many_posts', isRefusal: true })
 
@@ -32,7 +32,7 @@ describe('TikTok API', () => {
     const fetcher = answer('{"data":{"publish_id":"pub"},"error":{"code":"ok"}}')
     await startTikTokPhotoPost(
       't',
-      { title: 'Judul', privacy: 'SELF_ONLY', allowComment: false, brandOrganic: true, brandContent: false, isAigc: true },
+      { title: 'Judul', caption: null, privacy: 'SELF_ONLY', allowComment: false, allowDuet: false, allowStitch: false, brandOrganic: true, brandContent: false, isAigc: true },
       'Caption',
       ['https://app/a.jpg'],
     )
@@ -44,6 +44,18 @@ describe('TikTok API', () => {
       is_aigc: true,
       post_info: { title: 'Judul', description: 'Caption', disable_comment: true, brand_organic_toggle: true, brand_content_toggle: false },
       source_info: { source: 'PULL_FROM_URL', photo_images: ['https://app/a.jpg'] },
+    })
+  })
+
+  it('posts a video with its caption as the title', async () => {
+    const fetcher = answer('{"data":{"publish_id":"pub"},"error":{"code":"ok"}}')
+    await startTikTokVideoPost('t', { title: '', caption: null, privacy: 'SELF_ONLY', allowComment: false, allowDuet: false, brandOrganic: false, brandContent: false, allowStitch: true, isAigc: true }, 'x'.repeat(2300), 'https://app/v.mp4')
+
+    const [url, init] = fetcher.mock.calls[0] as unknown as [URL, RequestInit]
+    expect(url.pathname).toBe('/v2/post/publish/video/init/')
+    expect(JSON.parse(String(init.body))).toMatchObject({
+      post_info: { title: 'x'.repeat(2200), privacy_level: 'SELF_ONLY', disable_duet: true, disable_stitch: false, is_aigc: true },
+      source_info: { source: 'PULL_FROM_URL', video_url: 'https://app/v.mp4' },
     })
   })
 

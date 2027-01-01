@@ -1,21 +1,25 @@
 'use client'
 
 import { Ban, Coins, EllipsisVertical, Film, Image as ImageIcon, Link2, LoaderCircle, Music, Paintbrush, Search as SearchIcon, Sparkles, Upload, X } from 'lucide-react'
+import { FacebookIcon, InstagramIcon, PinterestIcon, TikTokIcon, VimeoIcon, XIcon, YouTubeIcon } from '@/components/platform-icons'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useTranslations } from 'next-intl'
-import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { confirmDialog } from '@/components/confirm-dialog'
 import { showUpgradeDialog, UPGRADE_HREF } from '@/components/upgrade-dialog'
+import { UploadPreview } from '@/components/upload-preview'
+import type { Sending } from '@/components/use-video-library'
 import { errorCode, followJob, followMedia, plainUrl, videoApi } from '@/lib/video/client'
+import { groupOf } from '@/lib/video/library'
 import { IMAGE_PROMPT_MAX, type MediaHit, type VideoErrorCode, type VideoJob, type VideoMedia } from '@/lib/video/options'
 import { ALERT, Chips, clock, cx, FIELD, FOCUS, IconButton, Note, PRIMARY, SECONDARY, Sided } from './controls'
 import { DRAGGED_FILE } from './drop-zone'
 import { useEditor } from './editor-context'
+import { LibraryChips, type Shown } from './library-chips'
 import { useStock } from './stock'
 import { ContextMenu, type MenuEntry } from './timeline-menu'
 import { StorageNote, UploadButton } from './uploads'
-import type { Sending } from './use-library'
 
 export interface MediaActions {
   /** Without a moment: after the clip at the playhead. */
@@ -30,46 +34,57 @@ export interface MediaActions {
 
 interface ImagePrice { cost: number; left: number; trial: boolean }
 
-const TABS = ['mine', 'aset', 'backgrounds', 'search', 'link', 'ai'] as const
+const TABS = ['library', 'backgrounds', 'search', 'link', 'ai'] as const
 export const ACCEPT = 'video/mp4,video/quicktime,video/webm,.mkv,audio/*,image/jpeg,image/png,image/webp,image/avif'
 const GRID = 'grid grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] gap-x-2.5 gap-y-3'
 
-/** Files to put in the video: the owner's own, our backgrounds, Wikimedia Commons, a link, or one the AI draws (SPEK-UI 8.2). */
+/** Files to put in the video: the library of the Aset page, our backgrounds, Wikimedia Commons, a link, or one the AI draws (SPEK-UI 8.2). */
 export function MediaPanel() {
   const t = useTranslations('video.media')
   const { open } = useStock()
-  const [tab, setTab] = useState<(typeof TABS)[number]>('mine')
+  const { library } = useEditor()
+  const [tab, setTab] = useState<(typeof TABS)[number]>('library')
+  const [shown, setShown] = useState<Shown>('all')
+  // Whatever started an upload (the button, a drop, the menu, Audio), the library opens with it in front.
+  const newest = library.sending.findLast((one) => one.from === 'media')?.key ?? 0
+  const [seen, setSeen] = useState(newest)
+  if (newest > seen) {
+    setSeen(newest)
+    setTab('library')
+    setShown('all')
+  }
   return (
     <Sided label={t('source')} value={tab} options={TABS.filter((key) => open || key !== 'backgrounds').map((key) => [key, t(key)] as const)} onChange={setTab}>
       <UploadButton from="media" accept={ACCEPT} className={cx(PRIMARY, 'w-full')}><Upload size={16} aria-hidden="true" />{t('upload')}</UploadButton>
-      <StorageNote openMine={tab === 'mine' ? null : () => setTab('mine')} />
-      {(tab === 'mine' || tab === 'aset') && <Files place={tab} />}
+      <StorageNote openLibrary={tab === 'library' ? null : () => setTab('library')} />
+      {tab === 'library' && <Files shown={shown} setShown={setShown} />}
       {tab === 'backgrounds' && <Backgrounds />}
       {/* These stay: what was typed, and a file still being fetched. */}
       <div hidden={tab !== 'search'}><Search /></div>
-      <div hidden={tab !== 'link'}><LinkForm /></div>
+      <div hidden={tab !== 'link'}><VideoLink /></div>
       <div hidden={tab !== 'ai'}><Draw active={tab === 'ai'} /></div>
     </Sided>
   )
 }
 
-function Files({ place }: { place: 'mine' | 'aset' }) {
+function Files({ shown, setShown }: { shown: Shown; setShown: (shown: Shown) => void }) {
   const t = useTranslations('video')
   const { panel, library, media: actions } = useEditor()
   const { load } = library
   const open = panel === 'media'
-  useEffect(() => { if (open) load(place) }, [open, place, load])
-  const files = library[place]
-  const sending = place === 'mine' ? library.sending.filter((one) => one.from === 'media') : []
+  useEffect(() => { if (open) load() }, [open, load])
+  const files = library.files && library.files.filter((file) => shown === 'all' || groupOf(file) === shown)
+  const sending = library.sending.filter((one) => one.from === 'media')
   return (
     <div className="space-y-4">
+      <LibraryChips value={shown} onChange={setShown} />
       {library.error && <p role="alert" className={ALERT}>{t(`errors.${library.error}`)}</p>}
       {files === null && !library.error && <p role="status" className="text-sm text-ink-muted">{t('editor.loading')}</p>}
-      {files?.length === 0 && !sending.length && <p className="text-sm text-ink-muted">{t(place === 'aset' ? 'media.asetEmpty' : 'media.empty')}</p>}
+      {files?.length === 0 && !sending.length && <p className="text-sm text-ink-muted">{t(shown === 'all' ? 'media.empty' : 'media.emptyGroup')}</p>}
       <ul className={GRID}>
         {sending.map((one) => <UploadTile key={one.key} one={one} dismiss={() => library.dismiss(one.key)} />)}
-        {files?.map((file) => <FileTile key={file.id} file={file} remove={place === 'mine' ? () => void library.remove(file) : null} />)}
-        {place === 'mine' && files !== null && (
+        {files?.map((file) => <FileTile key={file.id} file={file} remove={() => void library.remove([file])} />)}
+        {shown === 'all' && files !== null && (
           <li>
             <button type="button" onClick={actions.addColor} className={cx('flex aspect-square w-full flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-zinc-300 p-2 text-center text-xs font-medium text-ink hover:bg-zinc-50', FOCUS)}>
               <Paintbrush size={20} aria-hidden="true" />{t('media.addColor')}
@@ -99,9 +114,13 @@ function UploadTile({ one, dismiss }: { one: Sending; dismiss: () => void }) {
   const done = Math.round(one.share * 100)
   return (
     <li>
-      <div className="flex aspect-square flex-col items-center justify-center gap-2 rounded-lg bg-zinc-100 text-ink">
-        <span className="text-sm font-semibold tabular-nums">{done}%</span>
-        <span role="progressbar" aria-label={one.name} aria-valuemin={0} aria-valuemax={100} aria-valuenow={done} className="h-1 w-3/5 overflow-hidden rounded-full bg-zinc-300"><span className="block h-full bg-accent" style={{ width: `${done}%` }} /></span>
+      <div className="relative flex aspect-square items-center justify-center overflow-hidden rounded-lg bg-zinc-100 text-ink-muted">
+        {one.kind === 'audio' && <Music size={24} className="mb-6" aria-hidden="true" />}
+        {one.kind && <UploadPreview file={one.file} kind={one.kind} />}
+        <div className="absolute inset-x-1.5 bottom-1.5 rounded bg-zinc-950/75 px-1.5 py-1 text-white">
+          <span className="block text-xs font-semibold tabular-nums">{done}%</span>
+          <span role="progressbar" aria-label={one.name} aria-valuemin={0} aria-valuemax={100} aria-valuenow={done} className="mt-1 block h-1 overflow-hidden rounded-full bg-white/30"><span className="block h-full bg-white" style={{ width: `${done}%` }} /></span>
+        </div>
       </div>
       <span className="mt-1 block truncate text-xs font-medium text-ink">{one.name}</span>
       <span className="block text-[11px] text-ink-muted">{t(one.share < 1 ? 'media.sending' : 'media.preparing')}</span>
@@ -179,10 +198,11 @@ function Backgrounds() {
   )
 }
 
-function FileTile({ file, remove }: { file: VideoMedia; remove: (() => void) | null }) {
+function FileTile({ file, remove }: { file: VideoMedia; remove: () => void }) {
   const t = useTranslations('video.media')
   const { media: actions } = useEditor()
-  const name = file.title || t('unnamed')
+  // Photos of the Aset page have no name of their own.
+  const name = file.title || t(file.kind === 'image' ? `groups.${groupOf(file)}` : 'unnamed')
   if (file.status === 'failed') return <FailedFile name={name} error={file.error ?? 'server'} gone={remove} label={t('remove')} />
   const ready = file.status === 'ready'
   const sound = file.kind === 'audio'
@@ -190,7 +210,7 @@ function FileTile({ file, remove }: { file: VideoMedia; remove: (() => void) | n
   const entries: MenuEntry[] = [
     ...(ready && !sound ? [{ label: t('replace'), keys: '', run: () => actions.replace?.(file), disabled: !actions.replace }, { label: t('addOverlay'), keys: '', run: () => actions.addOverlay(file) }] : []),
     ...(ready && sound ? [{ label: t('addMusic'), keys: '', run: () => actions.addAudio(file, 'music') }, { label: t('addSfx'), keys: '', run: () => actions.addAudio(file, 'sfx') }] : []),
-    ...(remove ? [{ label: t('remove'), keys: '', run: remove }] : []),
+    { label: t('remove'), keys: '', run: remove },
   ]
   return (
     <Tile picture={picture && plainUrl(picture)} icon={sound ? Music : file.kind === 'video' ? Film : ImageIcon} durationMs={file.durationMs} name={name}
@@ -198,7 +218,7 @@ function FileTile({ file, remove }: { file: VideoMedia; remove: (() => void) | n
       press={() => sound ? actions.addAudio(file, 'music') : actions.addClip(file)}
       draggable={ready} onDragStart={(event) => { event.dataTransfer.setData(DRAGGED_FILE, file.id); event.dataTransfer.effectAllowed = 'copy' }}>
       {ready && !sound && <StickButton name={name} press={() => actions.addOverlay(file)} />}
-      {entries.length > 0 && <TileMenu name={name} entries={entries} />}
+      <TileMenu name={name} entries={entries} />
     </Tile>
   )
 }
@@ -215,6 +235,8 @@ function Search() {
   const id = useId()
   const { library, media: actions } = useEditor()
   const [kind, setKind] = useState<'video' | 'image'>('image')
+  const [byLink, setByLink] = useState(false)
+  const [link, setLink] = useState('')
   const [query, setQuery] = useState('')
   const [hits, setHits] = useState<MediaHit[] | null>(null)
   const [searching, setSearching] = useState(false)
@@ -245,47 +267,97 @@ function Search() {
       setFetching((before) => Object.fromEntries(Object.entries(before).filter(([key]) => key !== hit.key)))
     }
   }
+  const choose = (next: 'video' | 'image' | 'link') => {
+    setByLink(next === 'link')
+    if (next === 'link' || next === kind) return
+    setKind(next)
+    setHits(null)
+    // Another kind searches again at once; the first search waits for Enter.
+    if (hits) void find(next)
+  }
+  /** An address pasted among the search words is a picture link. */
+  const write = (text: string) => {
+    if (!/^\s*https?:\/\//i.test(text)) return setQuery(text.slice(0, 100))
+    setLink(text.trim())
+    setQuery('')
+    setByLink(true)
+  }
   return (
     <div className="space-y-3">
-      <form role="search" onSubmit={(event) => { event.preventDefault(); void find(kind) }}>
-        <label htmlFor={id} className="sr-only">{t('media.searchLabel')}</label>
-        <div className="relative">
-          <SearchIcon size={16} aria-hidden="true" className="absolute top-3 left-3 text-ink-muted" />
-          <input id={id} type="search" enterKeyHint="search" maxLength={100} placeholder={t('media.searchLabel')} value={query} onChange={(event) => setQuery(event.target.value)} className={cx(FIELD, 'h-10 pl-9')} />
-        </div>
-      </form>
-      {/* Another kind searches again at once; the first search waits for Enter. */}
-      <Chips label={t('media.kind')} value={kind} options={[['image', t('media.photos')], ['video', t('media.videos')]]} onChange={(next) => { setKind(next); setHits(null); if (hits) void find(next) }} />
-      <p className="text-xs text-ink-muted">{t('media.searchHint')}</p>
-      {error && <p role="alert" className={ALERT}>{t(`errors.${error}`)}</p>}
-      {searching && <p role="status" className="flex items-center gap-2 text-sm text-ink-muted"><LoaderCircle size={16} className="animate-spin motion-reduce:animate-none" aria-hidden="true" />{t('media.searching')}</p>}
-      {!searching && hits?.length === 0 && <p role="status" className="text-sm text-ink-muted">{t('media.none')}</p>}
-      {!searching && (
-        <ul className={GRID}>
-          {hits?.map((hit) => {
-            const job = fetching[hit.key]
-            const busy = hit.key in fetching
-            return (
-              <Tile key={hit.key} picture={hit.thumbUrl} durationMs={hit.durationMs} label={t('media.addClip', { name: hit.title })} disabled={busy} press={() => void take(hit)}
-                cover={busy && t('media.fetching', { step: t(`steps.${job?.step || 'waiting'}`), percent: job?.progress ?? 0 })}>
-                <a href={hit.pageUrl} target="_blank" rel="noreferrer" title={hit.title} className={cx('mt-1 block rounded text-[11px] text-ink-muted hover:text-ink hover:underline', FOCUS)}>
-                  <span className="block truncate">{hit.author || t('media.noAuthor')}</span><span className="block truncate">{hit.license}</span>
-                </a>
-              </Tile>
-            )
-          })}
-        </ul>
-      )}
+      <Chips label={t('media.kind')} value={byLink ? 'link' : kind} options={[['image', t('media.photos')], ['video', t('media.videos')], ['link', t('media.pictureLink')]]} onChange={choose} />
+      <div hidden={!byLink}><LinkForm picture url={link} setUrl={setLink} /></div>
+      <div hidden={byLink} className="space-y-3">
+        <form role="search" onSubmit={(event) => { event.preventDefault(); void find(kind) }}>
+          <label htmlFor={id} className="sr-only">{t('media.searchLabel')}</label>
+          <div className="relative">
+            <SearchIcon size={16} aria-hidden="true" className="absolute top-3 left-3 text-ink-muted" />
+            <input id={id} type="search" enterKeyHint="search" maxLength={2000} placeholder={t('media.searchLabel')} value={query} onChange={(event) => write(event.target.value)} className={cx(FIELD, 'h-10 pl-9')} />
+          </div>
+        </form>
+        <p className="text-xs text-ink-muted">{t('media.searchHint')}</p>
+        {error && <p role="alert" className={ALERT}>{t(`errors.${error}`)}</p>}
+        {searching && <p role="status" className="flex items-center gap-2 text-sm text-ink-muted"><LoaderCircle size={16} className="animate-spin motion-reduce:animate-none" aria-hidden="true" />{t('media.searching')}</p>}
+        {!searching && hits?.length === 0 && <p role="status" className="text-sm text-ink-muted">{t('media.none')}</p>}
+        {!searching && (
+          <ul className={GRID}>
+            {hits?.map((hit) => {
+              const job = fetching[hit.key]
+              const busy = hit.key in fetching
+              return (
+                <Tile key={hit.key} picture={hit.thumbUrl} durationMs={hit.durationMs} label={t('media.addClip', { name: hit.title })} disabled={busy} press={() => void take(hit)}
+                  cover={busy && t('media.fetching', { step: t(`steps.${job?.step || 'waiting'}`), percent: job?.progress ?? 0 })}>
+                  <a href={hit.pageUrl} target="_blank" rel="noreferrer" title={hit.title} className={cx('mt-1 block rounded text-[11px] text-ink-muted hover:text-ink hover:underline', FOCUS)}>
+                    <span className="block truncate">{hit.author || t('media.noAuthor')}</span><span className="block truncate">{hit.license}</span>
+                  </a>
+                </Tile>
+              )
+            })}
+          </ul>
+        )}
+      </div>
     </div>
   )
 }
 
-function LinkForm() {
+/** The editor as it is when something slow is done, so its file goes where the playhead is by then. Null once the editor was left. */
+function useEditorNow() {
+  const editor = useEditor()
+  const now = useRef<typeof editor | null>(null)
+  useEffect(() => {
+    now.current = editor
+    return () => { now.current = null }
+  }, [editor])
+  return now
+}
+
+/** Tried from our own servers without an account (31 Dec 2026): YouTube and Vimeo turn every request down, so the text under the row sends those to Unggah. */
+const LINK_SITES = [['Instagram', InstagramIcon], ['TikTok', TikTokIcon], ['Facebook', FacebookIcon], ['X', XIcon], ['Pinterest', PinterestIcon], ['YouTube', YouTubeIcon], ['Vimeo', VimeoIcon]] as const
+
+function VideoLink() {
+  const t = useTranslations('video.media')
+  const [url, setUrl] = useState('')
+  return (
+    <div className="space-y-3">
+      <div className="space-y-2">
+        <p className="text-[13px] font-medium text-ink">{t('linkSites')}</p>
+        <ul className="flex flex-wrap gap-1.5">
+          {LINK_SITES.map(([name, Icon]) => (
+            <li key={name} className="flex items-center gap-1.5 rounded-lg border border-hairline px-2 py-1.5 text-xs text-ink"><Icon size={14} className="shrink-0" />{name}</li>
+          ))}
+        </ul>
+        <p className="text-xs text-ink-muted">{t('linkSitesHint')}</p>
+      </div>
+      <LinkForm url={url} setUrl={setUrl} />
+    </div>
+  )
+}
+
+/** A pasted link, to a video (Tautan) or to a picture (Cari); what it brings goes into the video by itself, as a drawn picture does. */
+function LinkForm({ picture, url, setUrl }: { picture?: boolean; url: string; setUrl: (url: string) => void }) {
   const t = useTranslations('video')
   const id = useId()
   const { library, say } = useEditor()
-  const [url, setUrl] = useState('')
-  const [start, setStart] = useState('0')
+  const now = useEditorNow()
   const [rights, setRights] = useState(false)
   const [busy, setBusy] = useState(false)
   const [job, setJob] = useState<VideoJob | null>(null)
@@ -296,10 +368,12 @@ function LinkForm() {
     setJob(null)
     setBusy(true)
     try {
-      library.arrived(await fetchFile({ url: url.trim(), rights: true, startMs: Math.max(0, Math.round((Number(start) || 0) * 1000)) }, setJob))
-      say(t('media.done'))
+      const file = await fetchFile({ url: url.trim(), rights: true }, setJob)
+      library.arrived(file)
       setUrl('')
       setRights(false)
+      if (now.current && !now.current.locked) now.current.media.addClip(file)
+      else say(t('media.done'))
     } catch (cause) {
       setError(errorCode(cause))
     } finally {
@@ -308,31 +382,28 @@ function LinkForm() {
   }
   return (
     <form onSubmit={fetchLink} className="space-y-3">
-      <p id={`${id}-hint`} className="text-[13px] text-ink-muted">{t('media.linkHint')}</p>
       <div>
-        <label htmlFor={id} className="mb-1 block text-xs text-ink-muted">{t('media.linkLabel')}</label>
-        <input id={id} type="url" required aria-describedby={`${id}-hint`} disabled={busy} value={url} placeholder={t('media.linkPlaceholder')} onChange={(event) => { setUrl(event.target.value); setRights(false) }} className={cx(FIELD, 'h-10')} />
+        <label htmlFor={id} className="mb-1 block text-xs text-ink-muted">{t(picture ? 'media.pictureLabel' : 'media.linkLabel')}</label>
+        <input id={id} type="url" required aria-describedby={`${id}-hint`} disabled={busy} value={url} placeholder={t(picture ? 'media.picturePlaceholder' : 'media.linkPlaceholder')} onChange={(event) => { setUrl(event.target.value); setRights(false) }} className={cx(FIELD, 'h-10')} />
+        <p id={`${id}-hint`} className="mt-1.5 text-xs text-ink-muted">{t(picture ? 'media.pictureHint' : 'media.linkHint')}</p>
       </div>
-      <div>
-        <label htmlFor={`${id}-start`} className="mb-1 block text-xs text-ink-muted">{t('media.linkStart')}</label>
-        <input id={`${id}-start`} type="number" min={0} step={1} disabled={busy} value={start} onChange={(event) => setStart(event.target.value)} className={cx(FIELD, 'h-10')} />
-      </div>
-      <label className="flex min-h-10 items-center gap-2 text-sm text-ink"><input type="checkbox" disabled={busy} checked={rights} onChange={(event) => setRights(event.target.checked)} className="size-4 shrink-0 accent-accent" />{t('media.rights')}</label>
+      <label className="flex min-h-10 items-center gap-2 text-sm text-ink"><input type="checkbox" disabled={busy} checked={rights} onChange={(event) => setRights(event.target.checked)} className="size-4 shrink-0 accent-accent" />{t(picture ? 'media.pictureRights' : 'media.rights')}</label>
       <button type="submit" disabled={busy || !rights || !url.trim()} className={cx(PRIMARY, 'w-full')}>
-        {busy ? <><LoaderCircle size={16} className="animate-spin motion-reduce:animate-none" aria-hidden="true" />{t('media.linkBusy')}</> : <><Link2 size={16} aria-hidden="true" />{t('media.fetch')}</>}
+        {busy ? <><LoaderCircle size={16} className="animate-spin motion-reduce:animate-none" aria-hidden="true" />{t('media.linkBusy')}</> : <><Link2 size={16} aria-hidden="true" />{t(picture ? 'media.pictureFetch' : 'media.fetch')}</>}
       </button>
       {busy && <p role="status" className="text-xs text-ink-muted">{t('media.fetching', { step: t(`steps.${job?.step || 'waiting'}`), percent: job?.progress ?? 0 })}</p>}
-      {error === 'source_blocked' ? <Note tone="bad" icon={Ban} title={t('media.refused')} text={t('media.refusedHint')} /> : error && <p role="alert" className={ALERT}>{t(`errors.${error}`)}</p>}
+      {error === 'source_blocked' ? <Note tone="bad" icon={Ban} title={t(picture ? 'media.pictureRefused' : 'media.refused')} text={t(picture ? 'media.pictureRefusedHint' : 'media.refusedHint')} /> : error && <p role="alert" className={ALERT}>{t(`errors.${error}`)}</p>}
     </form>
   )
 }
 
-/** A picture the image model draws, for the credits of one picture. The price is read whenever its tab opens, so a short balance shows before the click. */
+/** A picture the image model draws, for the credits of one picture; it goes into the video by itself. The price is read whenever its tab opens, so a short balance shows before the click. */
 function Draw({ active }: { active: boolean }) {
   const t = useTranslations('video')
   const id = useId()
   const router = useRouter()
   const { doc, library, say } = useEditor()
+  const now = useEditorNow()
   const [prompt, setPrompt] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<VideoErrorCode | null>(null)
@@ -341,7 +412,7 @@ function Draw({ active }: { active: boolean }) {
     if (!active || busy) return
     let current = true
     // Without an answer the button stays on; the server checks the balance anyway.
-    videoApi<ImagePrice>('image').then((now) => { if (current) setPrice(now) }, () => {})
+    videoApi<ImagePrice>('image').then((terms) => { if (current) setPrice(terms) }, () => {})
     return () => { current = false }
   }, [active, busy])
   const short = price ? price.cost - price.left : 0
@@ -349,15 +420,17 @@ function Draw({ active }: { active: boolean }) {
     setError(null)
     setBusy(true)
     try {
-      const now = await videoApi<ImagePrice>('image')
-      setPrice(now)
-      if (now.left < now.cost) return
-      if (!await confirmDialog({ title: t('media.drawAsk'), description: now.trial ? t('media.drawTrial', { left: now.left }) : t('media.drawCost', { cost: now.cost, left: now.left }), confirmLabel: t('media.draw'), icon: Sparkles })) return
+      const terms = await videoApi<ImagePrice>('image')
+      setPrice(terms)
+      if (terms.left < terms.cost) return
+      if (!await confirmDialog({ title: t('media.drawAsk'), description: terms.trial ? t('media.drawTrial', { left: terms.left }) : t('media.drawCost', { cost: terms.cost, left: terms.left }), confirmLabel: t('media.draw'), icon: Sparkles })) return
       const made = await videoApi<{ id: string; jobId: string }>('image', { method: 'POST', body: { prompt: prompt.trim(), ratio: doc.ratio } })
       await followJob(made.jobId)
-      library.arrived(await followMedia(made.id))
+      const picture = await followMedia(made.id)
+      library.arrived(picture)
       setPrompt('')
-      say(t('media.drawn'))
+      if (now.current && !now.current.locked) now.current.media.addClip(picture)
+      else say(t('media.drawn'))
     } catch (cause) {
       const code = errorCode(cause)
       setError(code)

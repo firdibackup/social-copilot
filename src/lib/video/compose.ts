@@ -1,5 +1,5 @@
-import { CREDIT_Y, isCreditOf, newAudio, newClip, newCredit, newId, newOverlay, PHOTO_MS, playToEnd, textHeight } from './defaults'
-import { VIDEO_MAX_MS, VIDEO_SIZES, type AudioItem, type CaptionWord, type Media, type TextItem, type VideoDoc } from './doc'
+import { CREDIT_Y, emptyDoc, isCreditOf, newAudio, newClip, newCredit, newId, newOverlay, PHOTO_MS, playToEnd, textHeight } from './defaults'
+import { VIDEO_MAX_MS, VIDEO_SIZES, type AudioItem, type CaptionWord, type Media, type TextItem, type VideoDoc, type VideoRatio } from './doc'
 import { clipSpans, pagesOf, retimeWords, trim } from './engine'
 import { follow } from './engine/attach'
 import type { VideoMedia } from './options'
@@ -20,14 +20,16 @@ const FILM_MS = 6000
 /** Two pictures at once each keep their own credit readable: the second goes on the next free line. */
 const CREDIT_LINES = [0, 1, 2, 3, 4].map((line) => CREDIT_Y - line * 0.022)
 
-function withCredit(doc: VideoDoc, texts: TextItem[], credit: string, startMs: number, durationMs: number): TextItem[] {
-  if (!credit) return texts
-  const item = newCredit(credit, startMs, durationMs)
-  const others = texts.filter((other) => other.startMs < startMs + durationMs && other.startMs + other.durationMs > startMs)
+/** `texts` with this credit too, on the lowest line that is free while it shows. */
+export function onFreeLine(doc: VideoDoc, texts: TextItem[], item: TextItem): TextItem[] {
+  const others = texts.filter((other) => other.startMs < item.startMs + item.durationMs && other.startMs + other.durationMs > item.startMs)
   const half = textHeight(item, doc.ratio) / 2
   const y = CREDIT_LINES.find((line) => others.every((other) => Math.abs(other.transform.y - line) >= half + textHeight(other, doc.ratio) / 2)) ?? CREDIT_Y
   return [...texts, { ...item, transform: { ...item.transform, y } }]
 }
+
+const withCredit = (doc: VideoDoc, texts: TextItem[], credit: string, startMs: number, durationMs: number): TextItem[] =>
+  credit ? onFreeLine(doc, texts, newCredit(credit, startMs, durationMs)) : texts
 
 const mediaOf = (file: VideoMedia, volume: number): Media => file.kind === 'video'
   ? { kind: 'video', assetId: file.id, trimStartMs: 0, speed: 1, volume } : { kind: 'image', assetId: file.id }
@@ -62,6 +64,15 @@ export function insertClip(doc: VideoDoc, file: VideoMedia, atMs: number, droppe
   const { clip, clips, next } = put(durationMs)
   const picture = pictureSpan(clipSpans({ clips }), index)
   return { doc: { ...next, texts: withCredit(doc, next.texts, file.credit, picture.startMs, picture.endMs - picture.startMs) }, id: clip.id }
+}
+
+/** A new video of one file, in the shape closest to the file's own; a sound plays over an empty video. */
+export function startWith(file: VideoMedia): VideoDoc {
+  if (file.kind === 'audio') return insertMusic(emptyDoc(), { assetId: file.id, durationMs: file.durationMs }).doc
+  const off = (ratio: VideoRatio) => Math.abs(Math.log((VIDEO_SIZES[ratio].width / VIDEO_SIZES[ratio].height) / (file.width / file.height || 9 / 16)))
+  const [ratio] = (Object.keys(VIDEO_SIZES) as VideoRatio[]).toSorted((a, b) => off(a) - off(b))
+  const doc = emptyDoc(ratio)
+  return insertClip(doc, file, 0)?.doc ?? doc
 }
 
 /** Puts a picture or film above the main track, in its own shape. */
@@ -254,6 +265,6 @@ export function rewriteLine(doc: VideoDoc, words: readonly CaptionWord[], writte
   return withWords(doc, [...doc.captions.words.filter((word) => !old.has(word)), ...retimeWords(words, written)])
 }
 
-/** The credit lines a caption needs for the files in the video. A film behind a frame is listed by its own clip. */
-export const creditLines = (doc: VideoDoc): string[] =>
-  [...new Set(everyTracks(doc).flatMap(({ clips }) => clips).filter((clip) => clip.credit).map((clip) => [clip.credit.split('\n')[0], clip.sourceUrl].filter(Boolean).join(' ')))]
+/** The credit lines a caption needs for the files in the video, those over the clips too. A film behind a frame is listed by its own clip. */
+export const creditLines = (doc: VideoDoc, files: Readonly<Record<string, Pick<VideoMedia, 'credit' | 'sourceUrl'> | undefined>> = {}): string[] =>
+  [...new Set(everyTracks(doc).flatMap(({ clips, overlays }) => [...clips, ...overlays.flatMap(({ media }) => ('assetId' in media && files[media.assetId]) || [])]).filter((clip) => clip.credit).map((clip) => [clip.credit.split('\n')[0], clip.sourceUrl].filter(Boolean).join(' ')))]

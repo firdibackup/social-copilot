@@ -927,7 +927,7 @@
     "steps": [
       {
         "title": "Open Assets",
-        "body": "Click **Assets** in the menu. On a phone, tap **More** first. There are two tabs: **My photos** for photos you upload, and **AI creations** for slide images made in Create.",
+        "body": "Click **Assets** in the menu. On a phone, tap **More** first. The **Photos** tab has the photos you upload, **Videos** and **Audio** have the files for the video editor, and **AI creations** has slide images made in Create.",
         "image": "tur-aset/hasil-ai.png",
         "alt": "The AI creations tab with six Kopi Senja slide images made in Create"
       },
@@ -963,7 +963,7 @@
       },
       {
         "title": "Clean up storage",
-        "body": "Click **Clean up storage** to see AI images that no post uses. Untick the ones you want to keep, then delete the rest.",
+        "body": "The **Storage** card shows the space used and what is left. Click **Clean up storage** to see AI images that no post uses. Untick the ones you want to keep, then delete the rest.",
         "image": "tur-aset/rapikan.png",
         "alt": "The Clean up storage window for AI images not used in any post"
       }

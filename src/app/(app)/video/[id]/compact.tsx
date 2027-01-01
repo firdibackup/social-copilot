@@ -1,21 +1,23 @@
 'use client'
 
-import { ArrowLeft, ArrowLeftToLine, ArrowRightToLine, ChevronLeft, ChevronRight, Component as ComponentIcon, FolderOpen, Plus, Scissors, Trash2, Ungroup } from 'lucide-react'
+import { ArrowDown, ArrowDownToLine, ArrowLeft, ArrowLeftToLine, ArrowRightToLine, ArrowUp, ChevronLeft, ChevronRight, Component as ComponentIcon, FolderOpen, Layers2, Plus, Scissors, Trash2, Ungroup } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { Fragment, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { frameAtOrAfter, joints, nearestJoint, showClipAt, type Joint } from '@/lib/video/engine/arrange'
 import { CAPTIONS_ID } from '@/lib/video/engine/boxes'
 import { clipSpans } from '@/lib/video/engine'
 import { componentOf } from '@/lib/video/engine/components'
+import { hasLayer } from '@/lib/video/engine/layers'
 import { DOC_LIMITS } from '@/lib/video/validate'
+import { ClipPicture } from './clip-picture'
 import { ComponentBar } from './component-bar'
 import { clock, cx, FIELD, FOCUS, SECONDARY, type IconType } from './controls'
+import { canLower } from '@/lib/video/stack'
 import { useEditor, type PanelId } from './editor-context'
 import { ThemeButton } from './header'
 import { Inspector } from './inspector'
 import { PanelBodies } from './left-panel'
 import { useMediaName } from './media-name'
-import { ClipPicture } from './panel-script'
 import { Preview } from './preview'
 import { useClipAtPlayhead } from './tiles'
 import { useCommands } from './timeline-commands'
@@ -23,7 +25,7 @@ import { PANEL_ICONS } from './tool-rail'
 import { usePlayhead } from './use-player'
 
 /** The filters' own panel stays on the laptop; the rest does the whole job on a phone. */
-const TABS: readonly PanelId[] = ['script', 'media', 'text', 'shapes', 'components', 'captions', 'effects', 'transitions', 'filters', 'voice', 'music', 'sfx', 'cover']
+const TABS: readonly PanelId[] = ['media', 'voice', 'text', 'shapes', 'components', 'captions', 'effects', 'transitions', 'filters', 'music', 'sfx', 'cover']
 
 const watchKeyboard = (changed: () => void) => {
   window.visualViewport?.addEventListener('resize', changed)
@@ -170,6 +172,7 @@ function ItemTools() {
   const h = useTranslations('video.halaman.compact')
   const { doc, selection, selectedId, actions, openComponent } = useEditor()
   const c = useTranslations('video.komponen')
+  const l = useTranslations('video.lapis')
   const commands = useCommands()
   if (!selectedId || selectedId === CAPTIONS_ID) return null
   const at = doc.clips.findIndex((clip) => clip.id === selectedId)
@@ -180,6 +183,9 @@ function ItemTools() {
     ...(at >= 0 ? [[h('earlier'), ChevronLeft, () => actions.move(-1), at === 0], [h('later'), ChevronRight, () => actions.move(1), at === doc.clips.length - 1]] as typeof tools : []),
     ...(componentOf(doc, selectedId) ? [[c('open'), FolderOpen, () => openComponent(selectedId)], [c('apart'), Ungroup, () => commands.takeApart(selectedId)]] as typeof tools : []),
     ...(selection.length > 1 || !componentOf(doc, selectedId) ? [[c('combineShort'), ComponentIcon, commands.combine]] as typeof tools : []),
+    ...(at >= 0 && selection.length === 1 && doc.clips.length > 1 ? [[l('liftShort'), Layers2, () => commands.lift()]] as typeof tools : []),
+    ...(selection.length === 1 && doc.overlays.some((item) => item.id === selectedId && canLower(item)) ? [[l('lowerShort'), ArrowDownToLine, () => commands.lower()]] as typeof tools : []),
+    ...(hasLayer(doc, selection) ? [[l('up'), ArrowUp, () => commands.order('forward')], [l('down'), ArrowDown, () => commands.order('backward')]] as typeof tools : []),
     [h('remove'), Trash2, commands.remove],
   ]
   return (

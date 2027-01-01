@@ -30,6 +30,8 @@ export interface PrepareOptions {
   startMs?: number
   /** Cut a long file here; without it a file over the upload limit is refused. */
   cutMs?: number
+  /** Refuse a file longer than this, whatever part of it was asked for. */
+  longestMs?: number
   signal: AbortSignal
   onProgress?: (fraction: number) => void
 }
@@ -93,6 +95,7 @@ export async function prepareFile(userId: string, id: string, source: string, di
 
   const whole = await probe(source, signal)
   const startMs = options.startMs ?? 0
+  if (options.longestMs && whole.durationMs > options.longestMs) throw new VideoError('link_long')
   // Its length can be unknown (0); there is then nothing to compare with.
   if (whole.durationMs && startMs > whole.durationMs - 500) throw new VideoError('start_late')
   const found = { ...whole, durationMs: Math.max(0, whole.durationMs - startMs) }

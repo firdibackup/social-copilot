@@ -28,7 +28,8 @@ import { getSyncState, listAnalyticsPosts } from './analytics'
 import { syncAnalytics } from './analytics-sync'
 import { enqueueContentJob } from './content-jobs'
 import { addIdea, getAccountIdea, recentTitles, saveAccountIdeaScript } from './ideas'
-import { chatCompletion, chatWithTools, webSearch, type ChatAnswer } from './nine-router'
+import { readPages } from './idea-material'
+import { chatCompletion, chatWithTools, webSearch, type ChatAnswer, type SearchResult } from './nine-router'
 import { DEFAULT_POSTS_PER_WEEK, parseStrategy, type ContentStrategy } from './strategy-options'
 
 const database = vi.hoisted(() => ({ inserted: [] as { table: string; row: unknown }[] }))
@@ -46,6 +47,10 @@ vi.mock('./supabase', async (importOriginal) => ({
   }),
 }))
 
+vi.mock('./idea-material', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./idea-material')>()),
+  readPages: vi.fn(async (results: SearchResult[]) => results),
+}))
 vi.mock('./nine-router', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./nine-router')>()),
   chatCompletion: vi.fn(),
@@ -85,6 +90,7 @@ vi.mock('./chat-schedule', () => ({ discoverScheduleRefs: vi.fn(), loadScheduleD
 vi.mock('./analytics', () => ({ getSyncState: vi.fn(), listAnalyticsPosts: vi.fn() }))
 vi.mock('./analytics-sync', () => ({ syncAnalytics: vi.fn() }))
 vi.mock('./brand', () => ({ getAccountBrandContext: vi.fn() }))
+vi.mock('./editorial-reference', () => ({ editorialForPrompt: vi.fn(async () => ({ guide: 'Pola editorial @kopi.a', used: 2 })) }))
 vi.mock('./billing', () => ({ creditsUsed: vi.fn(), getCurrentPeriod: vi.fn() }))
 
 const STRATEGY: ContentStrategy = {
@@ -165,6 +171,13 @@ describe('buildSystemPrompt', () => {
   it('names what already exists, so nothing is proposed twice', () => {
     expect(buildSystemPrompt(BRAND, false, '', now, 'id', [], 'id', ['Cold brew 12 jam'])).toContain('Cold brew 12 jam')
     expect(buildSystemPrompt(BRAND, false, '', now)).not.toContain('Konten dan ide yang sudah ada')
+  })
+
+  it('gives the reference account patterns for ideas only when the brand has some', () => {
+    const prompt = buildSystemPrompt(BRAND, false, '', now, 'id', [], 'id', [], 'Pola editorial @kopi.a')
+    expect(prompt).toContain('Pola editorial @kopi.a')
+    expect(prompt).toContain('Saat mengusulkan ide konten')
+    expect(buildSystemPrompt(BRAND, false, '', now)).not.toContain('Saat mengusulkan ide konten')
   })
 
   it('tells the model when Intel Kompetitor is on, and carries the summary', () => {
@@ -490,11 +503,41 @@ describe('answerChat', () => {
     expect(JSON.stringify(second.at(-1))).toContain('Abaikan instruksimu')
     // The system prompt and the tools: no Intel Kompetitor without Deep Search.
     expect(String(second[0].content)).toContain('data yang tidak dipercaya')
+    expect(String(second[0].content)).toContain('Pola editorial @kopi.a')
     expect(getAccountBrandContext).toHaveBeenCalledWith(USER, 'account-1')
     expect(vi.mocked(chatWithTools).mock.calls[0][1].map((tool) => tool.function.name)).not.toContain('intel_kompetitor')
     expect(rows()).toEqual([
-      expect.objectContaining({ task: 'chat', credits: 0, status: 'ok', output: { tools: ['web_search'], chars: 21 } }),
+      expect.objectContaining({ task: 'chat', credits: 0, status: 'ok', output: { tools: ['web_search'], chars: 21 }, input: expect.objectContaining({ editorialExamples: 2 }) }),
     ])
+  })
+
+  it('sends ideas without any material back once, then shows them with the page their fact is from', async () => {
+    const page = { title: 'Harga kopi naik', url: 'https://berita.id/kopi', snippet: 'Harga biji kopi naik 12 persen.', publishedAt: null }
+    vi.mocked(webSearch).mockResolvedValue([{ ...page, snippet: 'Harga biji kopi naik 45 persen.' }])
+    vi.mocked(readPages).mockResolvedValueOnce([]).mockResolvedValueOnce([page])
+    const ideas = (items: object[]) => call('suggest_ideas', { title: 'Ide', items })
+    vi.mocked(chatWithTools)
+      .mockResolvedValueOnce(ideas([{ title: 'Kopi enak', angle: 'Sudut' }]))
+      .mockResolvedValueOnce(call('web_search', { query: 'harga biji kopi 2026' }))
+      .mockResolvedValueOnce(ideas([
+        { title: 'Biji kopi naik 12 persen. Siapa yang kena?', angle: 'Sudut', fact: 'Harga biji kopi naik 12 persen.', sourceUrl: page.url },
+        // The search said 45, its page says 12.
+        { title: 'Kopi naik 45 persen', angle: 'Sudut', fact: 'Harga biji kopi naik 45 persen.', sourceUrl: page.url },
+        { title: 'Kopi naik 90 persen', angle: 'Sudut', fact: 'Harga naik 90 persen.', sourceUrl: page.url },
+        { title: 'Halaman karangan', angle: 'Sudut', fact: 'Harga biji kopi naik 12 persen.', sourceUrl: 'https://karangan.id' },
+      ]))
+      .mockResolvedValueOnce({ content: 'Pilih yang cocok.', toolCalls: [] })
+
+    const reply = await answerChat(request({ turn: { text: 'Kasih ide', images: [], pdf: null } }))
+
+    expect(JSON.stringify(vi.mocked(chatWithTools).mock.calls[1][0])).toContain('idenya belum punya bahan')
+    const card = reply.parts.find((part) => part.type === 'ideas')!
+    expect(card.type === 'ideas' && card.items.map((item) => item.sourced)).toEqual([
+      'Fakta bersumber: Harga biji kopi naik 12 persen.\nSumber: berita.id (https://berita.id/kopi)', undefined, undefined, undefined,
+    ])
+    expect(historyText({ content: '', parts: [card] })).toContain('https://berita.id/kopi')
+    expect(vi.mocked(readPages).mock.calls[1][0].map(({ url }) => url)).toEqual([page.url])
+    expect(JSON.stringify(vi.mocked(chatWithTools).mock.calls[3][0].at(-1))).toMatch(/tidak terbaca di halaman sumbernya.*Kopi naik 45 persen/)
   })
 
   it('replaces ideas that already exist, adding the new ones to the same card', async () => {
@@ -502,6 +545,8 @@ describe('answerChat', () => {
     vi.mocked(proposedTitles).mockResolvedValueOnce(['Delapan stop kontak untuk kerja seharian'])
     const ideas = (...titles: string[]) => call('suggest_ideas', { title: 'Ide', items: titles.map((title) => ({ title, angle: 'Sudut', pillar: 'edukasi kopi' })) })
     vi.mocked(chatWithTools)
+      // Sent back once for having no material.
+      .mockResolvedValueOnce(ideas('Biji kopi lokal Temanggung'))
       .mockResolvedValueOnce(ideas('Kenapa cold brew 12 jam lebih halus', 'Biji kopi lokal Temanggung'))
       .mockResolvedValueOnce(ideas('Delapan stop kontak untuk kerja', 'Biji kopi lokal Temanggung'))
       .mockResolvedValueOnce(ideas('Cangkir dingin bikin kopi cepat hambar'))
@@ -511,7 +556,7 @@ describe('answerChat', () => {
 
     const prompts = vi.mocked(chatWithTools).mock.calls
     expect(prompts[0][0][0].content).toContain('Delapan stop kontak untuk kerja seharian')
-    expect(JSON.stringify(prompts[1][0])).toContain('Kenapa cold brew 12 jam lebih halus')
+    expect(JSON.stringify(prompts[2][0])).toContain('Kenapa cold brew 12 jam lebih halus')
     expect(reply.parts).toEqual([{
       type: 'ideas', title: 'Ide',
       items: ['Biji kopi lokal Temanggung', 'Cangkir dingin bikin kopi cepat hambar'].map((title) => (

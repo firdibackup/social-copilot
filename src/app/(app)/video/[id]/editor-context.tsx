@@ -1,6 +1,7 @@
 'use client'
 
 import { createContext, useContext, type RefCallback } from 'react'
+import type { Library } from '@/components/use-video-library'
 import type { Locale } from '@/i18n/locale-config'
 import type { VideoDoc } from '@/lib/video/doc'
 import type { PlayerState } from '@/lib/video/engine/browser/player'
@@ -8,14 +9,16 @@ import type { VideoCover, VideoMedia, VideoProjectDetail } from '@/lib/video/opt
 import type { MediaActions } from './media-panel'
 import type { ItemActions } from './use-actions'
 import type { Playhead } from './use-player'
-import type { Library } from './use-library'
 import type { Edit, SaveState } from './use-project'
 import type { RenderState } from './use-render'
 import type { Voices } from './use-voices'
 
-export const PANELS = ['media', 'music', 'sfx', 'text', 'shapes', 'components', 'effects', 'transitions', 'captions', 'filters', 'script', 'voice', 'cover'] as const
+export const PANELS = ['media', 'voice', 'music', 'sfx', 'text', 'shapes', 'components', 'effects', 'transitions', 'captions', 'filters', 'cover'] as const
 export type PanelId = (typeof PANELS)[number]
 export type Tone = 'info' | 'bad'
+
+/** Why a video is finished: to go on the schedule, or to be kept as a file. */
+export type FinishGoal = 'schedule' | 'download'
 
 /** What every part of the editor shares. A part reads it with `useEditor()` and takes no props of its own. */
 export interface Editor {
@@ -42,7 +45,7 @@ export interface Editor {
   save: SaveState
   revision: number
   flush: () => Promise<boolean>
-  /** Another tab saved a newer version: playing goes on, nothing can be changed. */
+  /** Another tab saved a newer version, or the video is being made: playing goes on, nothing can be changed. */
   locked: boolean
 
   /** Every selected item, in the order they were picked; ids that no longer exist are left out. */
@@ -92,9 +95,11 @@ export interface Editor {
   /** The cover made from a template, or null while a frame of the video is the cover. It isn't part of the video: a new one asks for no new file. */
   cover: VideoCover | null
   setCover: (cover: VideoCover | null) => void
-  /** Where the playhead was when "Selesai" was pressed (the cover), or null while its dialog is closed. */
+  /** Where the playhead was when Jadwalkan or Ekspor was pressed (the cover), or null while its dialog is closed. */
   finishAt: number | null
-  openFinish: () => void
+  /** What the dialog was last opened for, and the way back to it when a call names nothing. */
+  finishGoal: FinishGoal
+  openFinish: (goal?: FinishGoal) => void
   closeFinish: () => void
 }
 

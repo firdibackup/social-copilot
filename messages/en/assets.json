@@ -38,10 +38,8 @@
   },
   "assetLibrary": {
     "text1": "Asset type",
-    "text2": "My photos",
+    "text2": "Photos",
     "text3": "AI creations",
-    "text4": "Clean up storage",
-    "text5": "Clean up",
     "text6": "Product:",
     "text7": "Show all",
     "text8": "This product has no photos yet. Upload some above, or select photos and add them to a product.",
@@ -120,9 +118,55 @@
     "text24": "Will be deleted",
     "selected": "{count} of {total} selected"
   },
+  "media": {
+    "tabs": {
+      "video": "Videos",
+      "audio": "Audio"
+    },
+    "origin": "Where pictures come from",
+    "forPosts": "For posts",
+    "fromEditor": "From the video editor",
+    "failed": "The video files couldn't be loaded. Reload this page.",
+    "upload": {
+      "video": "Upload videos",
+      "audio": "Upload audio"
+    },
+    "limits": {
+      "video": "MP4, MOV or WebM up to {megabytes} MB and {minutes} minutes, so editing and exporting stay fast. Pick several at once, or drop them here.",
+      "audio": "MP3, M4A or WAV up to {megabytes} MB and {minutes} minutes, so it's ready to use right away. Pick several at once, or drop them here."
+    },
+    "empty": {
+      "video": "No videos yet. Upload your first one, then use it in the video editor any time.",
+      "audio": "No audio yet. Upload your own song or sound, then use it in the video editor any time."
+    },
+    "unnamed": {
+      "image": "Picture",
+      "video": "Video",
+      "audio": "Audio",
+      "ai": "AI picture"
+    },
+    "sending": "Uploading {percent}%",
+    "preparing": "Preparing the file…",
+    "dismiss": "Close the message about {name}",
+    "selectAll": "Select all ({count})",
+    "selected": "{count} selected",
+    "delete": "Delete",
+    "pick": "Select {name}",
+    "open": "Open {name}",
+    "start": "Make a video with this",
+    "close": "Close",
+    "swept": "Files from links and search are removed after 1 day when no video uses them.",
+    "strange": "Files that aren't photos, videos or audio were not uploaded.",
+    "photosOnly": "This is the place for photos. Other files were not uploaded.",
+    "photo": {
+      "waiting": "Waiting its turn",
+      "sending": "Uploading…",
+      "done": "Saved"
+    }
+  },
   "page": {
     "text1": "Assets",
-    "text2": "Your own photos, website images, and AI creations. Group photos by product so AI uses the right product when creating content.",
+    "text2": "All your photos, videos, audio and AI creations in one place, including what you upload in the video editor. Group photos by product so AI uses the right one.",
     "text3": "Loading photos…"
   },
   "productCard": {
@@ -155,14 +199,13 @@
     "text5": "Connection lost. Try again."
   },
   "uploadZone": {
-    "text1": "Uploading {v0} of {v1}…",
     "text2": "{v0} hasn't been saved.",
     "text3": "{v0} photos haven't been saved.",
     "text4": "Generating tags…",
     "text5": "Connection lost.",
     "text6": "Photos saved, but tags haven't been generated: {v0}",
     "text7": "Upload photos",
-    "text8": "or drag photos here.",
+    "text8": "JPG, PNG or WebP up to {megabytes} MB, so your designs are ready fast. Pick several at once, or drop them here.",
     "text9": "Add to product",
     "text10": "None",
     "text11": "Auto-tag with AI",
@@ -210,5 +253,43 @@
   },
   "shared": {
     "credits": "({count, plural, one {# credit} other {# credits}})"
+  },
+  "storageCard": {
+    "title": "Storage",
+    "clean": "Clean up storage",
+    "left": "{left} left",
+    "used": "{used} used of {quota}",
+    "split": "Photos and images {photos} · Video and audio {video}",
+    "rooms": {
+      "all": "Storage",
+      "photos": "Photos and images",
+      "video": "Video and audio"
+    },
+    "low": {
+      "all": "Almost full. Delete files you don't use so you can keep adding new ones.",
+      "photos": "Almost full. Delete photos or images you don't use so you can keep adding new ones.",
+      "video": "Almost full. Delete videos or audio you don't use so you can keep adding new ones."
+    },
+    "full": {
+      "all": "Full. New files can't be saved until you delete some you don't use.",
+      "photos": "Full. New photos and images can't be saved until you delete some you don't use.",
+      "video": "Full. New videos and audio can't be saved until you delete some you don't use."
+    },
+    "unread": "The storage left can't be read right now. Reload this page."
+  },
+  "fromUrl": {
+    "label": "Get a picture from the internet",
+    "placeholder": "Paste the image address, such as https://…/photo.jpg",
+    "button": "Get picture",
+    "busy": "Getting the picture…",
+    "hint": "In Google, click the picture until it opens large, right-click it, then choose Copy image address. Use pictures you are allowed to use.",
+    "done": "The picture is in Assets.",
+    "invalid": "The address is not complete. Copy the image address that starts with https://",
+    "preview": "That is only the small preview. Click the picture until it opens large, then copy its address again.",
+    "page": "That address opens a page, not a picture. Right-click the picture, choose Copy image address, then paste it here.",
+    "big": "This picture is over 10 MB. Pick a smaller version so it is quick to use and post.",
+    "small": "This picture is too small and would look blurry once posted. Pick a larger version.",
+    "unreadable": "This picture cannot be opened. Try another one.",
+    "failed": "That site does not share this picture by its address. Save the picture to your device, then press Upload photos."
   }
 }

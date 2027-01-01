@@ -6,10 +6,13 @@ import { useTranslations } from 'next-intl'
 import { useEffect, useRef, useState } from 'react'
 import { errorCode, followJob, videoApi } from '@/lib/video/client'
 import { FINAL_ERRORS, type VideoErrorCode, type VideoJob } from '@/lib/video/options'
-import { REEL_LENGTH_NAMES, REEL_LENGTHS, SCRIPT_MAX, scriptLines, scriptProblem, spokenSeconds, spokenWords, type ReelDraft, type ReelLength } from '@/lib/video/reel-text'
+import { newLines, REEL_LENGTH_NAMES, REEL_LENGTHS, SCRIPT_MAX, scriptLines, scriptProblem, spokenSeconds, spokenWords, type ReelDraft, type ReelLength, type ScriptTurn } from '@/lib/video/reel-text'
 import { ALERT, cx, FIELD, FOCUS, PRIMARY, ProgressBar, SECONDARY } from './controls'
+import { ScriptChat } from './script-chat'
 
 const SAVE_AFTER_MS = 800
+/** The box of the script and the copy behind it, which must wrap at the same words. */
+const SCRIPT_BOX = 'col-start-1 row-start-1 min-h-72 min-w-0 w-full rounded-lg border px-3.5 py-3 text-base leading-7 break-words whitespace-pre-wrap'
 
 interface Props { projectId: string; title: string; reload: () => Promise<void> }
 
@@ -45,7 +48,7 @@ export function ScriptScreen({ job: first, draft, projectId, title, reload }: Pr
   const lost = id !== null && error !== null && !over
   return (
     <div className="h-full overflow-y-auto p-4 sm:p-6">
-      <div className="mx-auto w-full max-w-2xl space-y-5 rounded-2xl border border-hairline bg-white p-5 sm:p-6">
+      <div className={cx('mx-auto w-full space-y-5 rounded-2xl border border-hairline bg-white p-5 sm:p-6', draft && !following && !lost ? 'max-w-2xl lg:max-w-6xl' : 'max-w-2xl')}>
         <Link href="/video" className={cx('inline-flex min-h-11 items-center gap-1.5 text-sm text-ink-muted hover:text-ink', FOCUS)}><ArrowLeft size={16} aria-hidden="true" />{t('editor.back')}</Link>
         <div>
           <h1 className="text-xl font-semibold text-ink">{following ? s('writing') : lost ? t('halaman.process.lost') : draft ? s('title') : s('failed')}</h1>
@@ -84,11 +87,20 @@ function Draft({ draft, projectId, reload }: Omit<Props, 'title'> & { draft: Ree
   const s = useTranslations('video.naskah')
   const [text, setText] = useState(draft.text)
   const [saving, setSaving] = useState<'saving' | 'saved' | 'unsaved' | null>(null)
-  const [busy, setBusy] = useState(false)
+  const [starting, setStarting] = useState(false)
   const [error, setError] = useState<VideoErrorCode | null>(null)
+  const field = useRef<HTMLTextAreaElement>(null)
+  const [turns, setTurns] = useState<ScriptTurn[]>(draft.chat ?? [])
+  const [working, setWorking] = useState(false)
+  // What Mimo just wrote anew, marked until the next message.
+  const [marked, setMarked] = useState<Set<string>>(new Set())
   const kept = useRef(draft.text)
+  const busy = starting || working
 
-  const save = async (next: string) => {
+  // One after another: an older text that arrives late would undo a newer one.
+  const queue = useRef(Promise.resolve())
+  const save = (next: string) => (queue.current = queue.current.then(() => store(next)))
+  const store = async (next: string) => {
     if (next === kept.current || !next.trim()) return
     setSaving('saving')
     try {
@@ -110,18 +122,26 @@ function Draft({ draft, projectId, reload }: Omit<Props, 'title'> & { draft: Ree
   }
   const keepNow = () => {
     clearTimeout(timer.current)
-    void save(text)
+    return save(text)
   }
+  const answered = (answer: { text: string; chat: ScriptTurn[] }) => {
+    kept.current = answer.text
+    setMarked(newLines(text, answer.text))
+    setText(answer.text)
+    setTurns(answer.chat)
+    setSaving('saved')
+  }
+  const show = () => field.current?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
   const approve = async () => {
     clearTimeout(timer.current)
-    setBusy(true)
+    setStarting(true)
     setError(null)
     try {
       await videoApi(`projects/${projectId}/script/approve`, { method: 'POST', body: { text } })
       await reload()
     } catch (cause) {
       setError(errorCode(cause))
-      setBusy(false)
+      setStarting(false)
     }
   }
 
@@ -130,34 +150,47 @@ function Draft({ draft, projectId, reload }: Omit<Props, 'title'> & { draft: Ree
   const [from, to] = REEL_LENGTHS[draft.length].seconds
   const paying = error === 'quota' || error === 'trial'
   return (
-    <>
-      {draft.thin && <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">{s('thin')}</p>}
-      <div>
-        <label htmlFor="naskah" className="text-sm font-semibold text-ink">{s('label')}</label>
-        <p id="naskah-info" className="mt-0.5 text-sm text-ink-muted">{s('intro')} {s('how')}</p>
-        <textarea id="naskah" aria-describedby="naskah-info naskah-ukuran" value={text} maxLength={SCRIPT_MAX} readOnly={busy} onChange={(event) => write(event.target.value)} onBlur={keepNow}
-          className={cx(FIELD, 'mt-2 field-sizing-content min-h-72 resize-y px-3.5 py-3 text-base leading-7')} />
-        <div className="mt-1.5 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-sm">
-          <p id="naskah-ukuran" className="text-ink">
-            <span className="font-semibold tabular-nums">{s('estimate', { seconds: spokenSeconds(said), words: spokenWords(said) })}</span>
-            <span className="text-ink-muted"> · {s('target', { name: s(`lengths.${draft.length}`), from, to })}</span>
-          </p>
-          <p role="status" className={saving === 'unsaved' ? 'text-red-800' : 'text-ink-muted'}>{saving && s(saving)}</p>
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_24rem] lg:grid-rows-[auto_1fr] lg:gap-x-8">
+      <div className="min-w-0 space-y-5">
+        {draft.thin && <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">{s('thin')}</p>}
+        <div>
+          <label htmlFor="naskah" className="text-sm font-semibold text-ink">{s('label')}</label>
+          <p id="naskah-info" className="mt-0.5 text-sm text-ink-muted">{s('intro')} {s('how')}</p>
+          <div className="mt-2 grid">
+            {/* The same words in the same place, unseen: they give the box its height and carry the marks. */}
+            <div aria-hidden="true" className={cx(SCRIPT_BOX, 'border-transparent bg-white text-transparent')}>
+              {text.split('\n').map((line, at) => <span key={at}><span className={marked.has(line) ? 'rounded-sm bg-accent-soft box-decoration-clone' : undefined}>{line}</span>{'\n'}</span>)}
+            </div>
+            <textarea id="naskah" ref={field} aria-describedby="naskah-info naskah-ukuran" aria-busy={working} value={text} maxLength={SCRIPT_MAX} readOnly={busy} onChange={(event) => write(event.target.value)} onBlur={() => void keepNow()}
+              className={cx(SCRIPT_BOX, FOCUS, 'scroll-mt-4 resize-none overflow-hidden border-hairline bg-transparent text-ink', working && 'opacity-60')} />
+          </div>
+          <div className="mt-1.5 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-sm">
+            <p id="naskah-ukuran" className="text-ink">
+              <span className="font-semibold tabular-nums">{s('estimate', { seconds: spokenSeconds(said), words: spokenWords(said) })}</span>
+              <span className="text-ink-muted"> · {s('target', { name: s(`lengths.${draft.length}`), from, to })}</span>
+            </p>
+            <p role="status" className={saving === 'unsaved' ? 'text-red-800' : 'text-ink-muted'}>{saving && s(saving)}</p>
+          </div>
+          {problem && <p role="status" className="mt-1 text-sm text-red-800">{t(`errors.${problem}`)}</p>}
         </div>
-        {problem && <p role="status" className="mt-1 text-sm text-red-800">{t(`errors.${problem}`)}</p>}
       </div>
-      {error && <div role="alert" className={ALERT}>{t(`errors.${error}`)}{paying && <> <Link href="/langganan" className="font-semibold underline">{t('halaman.process.options')}</Link></>}</div>}
-      <div>
-        <button type="button" disabled={busy || problem !== null} className={cx(PRIMARY, 'h-11 w-full sm:w-auto')} onClick={() => void approve()}>
-          {busy ? <LoaderCircle size={16} className="animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <Clapperboard size={16} aria-hidden="true" />}{s(busy ? 'approving' : 'approve')}
-        </button>
-        <p className="mt-2 text-sm text-ink-muted">{s('cost')}</p>
+      <div className="min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+        <ScriptChat projectId={projectId} text={text} turns={turns} disabled={starting} working={working} setWorking={setWorking} settle={keepNow} answered={answered} put={write} show={show} />
       </div>
-      <div className="border-t border-hairline pt-4">
-        <h2 className="mb-2 text-sm font-semibold text-ink">{s('againTitle')}</h2>
-        <Again projectId={projectId} length={draft.length} reload={reload} replaces blocked={busy} before={() => clearTimeout(timer.current)} />
+      <div className="min-w-0 space-y-5">
+        {error && <div role="alert" className={ALERT}>{t(`errors.${error}`)}{paying && <> <Link href="/langganan" className="font-semibold underline">{t('halaman.process.options')}</Link></>}</div>}
+        <div>
+          <button type="button" disabled={busy || problem !== null} className={cx(PRIMARY, 'h-11 w-full sm:w-auto')} onClick={() => void approve()}>
+            {starting ? <LoaderCircle size={16} className="animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <Clapperboard size={16} aria-hidden="true" />}{s(starting ? 'approving' : 'approve')}
+          </button>
+          <p className="mt-2 text-sm text-ink-muted">{s('cost')}</p>
+        </div>
+        <div className="border-t border-hairline pt-4">
+          <h2 className="mb-2 text-sm font-semibold text-ink">{s('againTitle')}</h2>
+          <Again projectId={projectId} length={draft.length} reload={reload} replaces blocked={busy} before={() => clearTimeout(timer.current)} />
+        </div>
       </div>
-    </>
+    </div>
   )
 }
 

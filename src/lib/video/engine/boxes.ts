@@ -6,6 +6,7 @@
 import type { Captions, Overlay, TextItem, VideoDoc } from '../doc'
 import { keyframed } from './anim'
 import { captionArea } from './captions'
+import { CAPTIONS_ID, drawOrder } from './layers'
 import { layered } from './layout'
 import type { Sources } from './sources'
 import { inkOf } from './text'
@@ -30,7 +31,7 @@ export interface Box {
   inner?: number
 }
 
-export const CAPTIONS_ID = 'captions'
+export { CAPTIONS_ID }
 
 type Fonts = Pick<Sources, 'fontFamily'> & { epoch?: number }
 
@@ -78,14 +79,20 @@ export function itemBoxes(ctx: CanvasRenderingContext2D, doc: VideoDoc, atMs: nu
   const active = activeClips(clipSpans(doc), atMs)
   if (active) boxes.push({ id: active.current.clip.id, kind: 'clip', cx: W / 2, cy: H / 2, x: W / 2, y: H / 2, width: W, height: H, rotation: 0, scale: 1 })
   const texts = layered(ctx, doc, fonts)
-  for (const item of texts.overlays) if (isVisible(item, atMs)) boxes.push(overlayBox(item, atMs, W, H))
-  const add = (list: readonly TextItem[]) => {
-    for (const item of list) if (isVisible(item, atMs) && item.text.trim()) boxes.push(textBox(ctx, item, atMs, fonts, W, H))
+  const placed = new Map([...texts.under, ...texts.credits].map((item) => [item.id, item]))
+  const shapes = new Map(texts.overlays.map((item) => [item.id, item]))
+  for (const { kind, id } of drawOrder(doc)) {
+    if (kind === 'captions') {
+      const captions = captionBox(ctx, doc.captions, atMs, fonts, W, H)
+      if (captions) boxes.push(captions)
+    } else if (kind === 'overlay') {
+      const item = shapes.get(id)!
+      if (isVisible(item, atMs)) boxes.push(overlayBox(item, atMs, W, H))
+    } else {
+      const item = placed.get(id)!
+      if (isVisible(item, atMs) && item.text.trim()) boxes.push(textBox(ctx, item, atMs, fonts, W, H))
+    }
   }
-  add(texts.under)
-  const captions = captionBox(ctx, doc.captions, atMs, fonts, W, H)
-  if (captions) boxes.push(captions)
-  add(texts.credits)
   return boxes
 }
 

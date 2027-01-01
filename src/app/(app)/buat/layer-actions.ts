@@ -39,7 +39,7 @@ import { FileTooLargeError, hasStorageRoom, StorageFullError } from '@/lib/stora
 import { fileTooLargeMessage, storageFullMessage } from '@/lib/storage-quota-options'
 import { db, unwrap } from '@/lib/supabase'
 import { MAX_STORED_BYTES } from '@/lib/storage-quota-options'
-import { fetchPicture, RemoteFetchError } from '@/lib/web-fetch'
+import { fetchPicture, RemoteFetchError, unwrapGoogleLink } from '@/lib/web-fetch'
 
 /** A message for the owner, or null when it worked. */
 type ActionError = string | null
@@ -557,7 +557,7 @@ export async function uploadLayerImageFromUrlAction(
   const { userId, accountId } = await requireAccount()
   if (typeof url !== 'string' || url.length > 4096 || !/^https?:\/\//i.test(url)) return { error: t('pasteUrlInvalid') }
   try {
-    const { bytes, jpeg } = await fetchPicture(url)
+    const { bytes, jpeg } = await fetchPicture(unwrapGoogleLink(url))
     // One frame only: an animated GIF or AVIF becomes its first picture.
     const source = sharp(bytes, { pages: 1 }).rotate()
     const meta = await source.metadata()

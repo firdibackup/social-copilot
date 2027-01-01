@@ -12,7 +12,7 @@ import { join } from 'node:path'
 import { VIDEO_MAX_MS } from '../src/lib/video/doc'
 import { convertAudio, convertVideo, ffmpeg, poster, probe, SAFE_INPUT, waveform } from '../src/lib/video/ffmpeg'
 import { stockFiles, type StockEntry } from '../src/lib/video/stock-files'
-import { storeVideoFile, videoObjectBytes } from '../src/lib/video/storage'
+import { storeVideoFile, uploadedObject } from '../src/lib/video/storage'
 
 interface Source { id: string; kind: 'audio' | 'video'; group: string; title: { id: string; en: string }; drive: string; sha256: string; loudness?: number | null; peak?: number }
 
@@ -95,9 +95,9 @@ async function upload(outDir: string) {
   for (let next = 0; next < files.length; next += 4) await Promise.all(files.slice(next, next + 4).map(async ({ path, disk, type, bytes }) => {
     const { size } = await stat(join(outDir, disk))
     if (bytes !== null && size !== bytes) throw new Error(`${disk}: bukan file yang tercatat di stock-library.json`)
-    if (await videoObjectBytes(path) === size) return
+    if ((await uploadedObject(path))?.bytes === size) return
     await storeVideoFile(path, join(outDir, disk), type)
-    if (await videoObjectBytes(path) !== size) throw new Error(`${path}: ukuran di Storage berbeda`)
+    if ((await uploadedObject(path))?.bytes !== size) throw new Error(`${path}: ukuran di Storage berbeda`)
     sent++
   }))
   console.log(`${files.length} file lengkap di Storage, ${sent} baru dikirim`)

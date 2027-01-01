@@ -4,7 +4,7 @@ import { AlignCenter, AlignLeft, AlignRight, ChevronDown } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useId, useState, type ReactNode } from 'react'
 import { FontPicker } from '@/components/font-picker'
-import { BUBBLES, type Look, type TextStyle } from '@/lib/video/doc'
+import { BUBBLES, type Look, type Overlay, type TextStyle } from '@/lib/video/doc'
 import { boxForm, boxShown, isAutoShade, isSoft, PLAIN_RADIUS, reformBox, setAutoShade, switchBox, type BoxForm } from '@/lib/video/engine/soft'
 import { Color, cx, FOCUS, percent, Select, Slider, Switch } from './controls'
 
@@ -124,4 +124,9 @@ export function LookDials({ look, change }: { look: Look; change: (look: Look, t
   const t = useTranslations('video.inspector')
   return (['brightness', 'contrast', 'saturation'] as const).map((key) =>
     <Dial key={key} label={t(key)} min={-100} max={100} value={look[key]} reset={0} tag={key} onChange={(value, tag) => change({ ...look, [key]: value }, tag)} />)
+}
+
+/** The colour of a shape, so that three boxes can be told apart in a list. */
+export function Swatch({ media }: { media: Overlay['media'] }) {
+  return media.kind === 'color' && <span aria-hidden="true" style={{ background: media.color }} className="size-2.5 shrink-0 rounded-sm border border-white/60" />
 }

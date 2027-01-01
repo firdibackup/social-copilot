@@ -1,4 +1,5 @@
 import type { BrandColor, SlideRole } from './brand-options'
+import { NO_COPIED_LOGO } from './logo-options'
 import { contrast, mix } from './pola-gpt'
 
 /**
@@ -99,7 +100,7 @@ const READ_LINES = [
   'page_counter: true when the slides show a page counter such as "2/5". swipe_hint: true when the slides before the last show a "swipe" pill or hint. numbered_steps: true when inner slides list steps with numbers in circles. These three are fixed parts, not slots: never list a counter, a swipe hint or a step number as a slot.',
   'summary and cta_parts describe pictures only by how they are made, framed and placed ("a cluster of flat illustrations bottom right"), never by what they show.',
   'summary: one paragraph of 60 to 120 words that tells an image model how to rebuild this design system on new slides: the background layer, the motifs and where they sit, every component with its stroke, radius and fill, the type of each text role, how illustrations are drawn (outline weight, fill, texture, exactly as they are: for example "bold black outlines with flat fills" or "soft watercolour") and how photos are treated and cropped.',
-  'Do not describe the template\'s words, brand or logo.',
+  'Do not describe the template\'s words or brand: in summary, components and cta_parts never mention a logo, brand lockup, wordmark, monogram, brand name, hashtag line, social handle or web address, nor the box or tab that holds one, nor where it sits; label alone records it.',
 ]
 
 /** tpl:baca for the template images in order, with the reader's extra fields (summary, cta_parts, label). */
@@ -196,6 +197,29 @@ export function scrubSubjects(text: string, subjects: string[]): string {
   return subjects.reduce((out, subject) => out.replace(subjectPattern(subject), 'topic object'), text)
 }
 
+/** Words for the template owner's own identity, which a description may still name although the reader is told not to. */
+const IDENTITY = /\b(?:logos?|logotypes?|logomarks?|lockups?|wordmarks?|monograms?|watermarks?|hashtags?|handles?|usernames?|web ?(?:site )?address(?:es)?|website|urls?|brand(?:ed|ing)?(?![ -](?:colou?rs?|palette|accents?|greens?|blues?|reds?)\b))\b/i
+/** Where a sentence or list goes on to its next part; the comma or "and" stays with that part. */
+const PART = /(?=[,;:]\s)|(?=\s+and\s+(?:an?|one|two|the|its)\b)/i
+/** The parts that do not name it; a ", with …" right after one that does only describes it. */
+const withoutIdentity = (parts: string[]) => parts
+  .filter((part, index) => !IDENTITY.test(part) && !(/^\s*[,:]\s+(?:with|in)\b/i.test(part) && IDENTITY.test(parts[index - 1] ?? '')))
+  .join('').replace(/^\s*(?:[,;:]|and\b)\s*/i, '').trim()
+
+/**
+ * The template's logo, brand name and hashtag line taken out of a description: 29 of 44 stored summaries told the image
+ * model to "centre a small brand lockup at the top", so it drew one. A sentence that opens with it goes whole, because
+ * the rest only says how it looks; elsewhere only its part goes.
+ */
+export function scrubIdentity(text: string): string {
+  return text.split(/(?<=[.!?])\s+/).flatMap((sentence) => {
+    if (!IDENTITY.test(sentence)) return [sentence]
+    const parts = sentence.split(PART)
+    if (IDENTITY.test(parts[0])) return []
+    return [`${withoutIdentity(parts).replace(/[.!?]$/, '')}.`]
+  }).join(' ')
+}
+
 /** The reader's JSON, leniently: anything missing takes DEFAULT_SYSTEM's value. Null when it is no JSON object. */
 export function parseTemplateSystem(json: unknown): TemplateSystem | null {
   if (!isObject(json)) return null
@@ -211,7 +235,7 @@ export function parseTemplateSystem(json: unknown): TemplateSystem | null {
     return [role, listed.length > 0 ? listed : DEFAULT_SYSTEM.slots[role]]
   })) as TemplateSystem['slots']
   const subjects = [...new Set((Array.isArray(json.subjects) ? json.subjects : []).map((item) => str(item, 40).toLowerCase()).filter((item) => /^[\p{L} -]{3,40}$/u.test(item)))].slice(0, 12)
-  const summary = scrubSubjects(str(json.summary, 1200), subjects)
+  const summary = scrubIdentity(scrubSubjects(str(json.summary, 1200), subjects))
   const components = (Array.isArray(json.components) ? json.components : []).filter(isObject)
   const ctaComponents = components.filter((item) => Array.isArray(item.on) && item.on.includes('cta')).map((item) => str(item.name, 60)).filter(Boolean)
   return {
@@ -225,7 +249,7 @@ export function parseTemplateSystem(json: unknown): TemplateSystem | null {
     },
     imagery: readImagery(json.imagery),
     subjects,
-    ctaParts: scrubSubjects(str(json.cta_parts, 200) || ctaComponents.join(', ') || DEFAULT_SYSTEM.ctaParts, subjects),
+    ctaParts: scrubSubjects(withoutIdentity((str(json.cta_parts, 200) || ctaComponents.join(', ')).split(PART)) || DEFAULT_SYSTEM.ctaParts, subjects),
     ctaAction: oneOf(json.cta_action, ['pill_button', 'text_line', 'none'] as const, 'text_line'),
     label: json.label === true || Object.values(slots).some((list) => list.some((slot) => slot.role === 'label')),
     furniture: { counter: json.page_counter === true, swipe: json.swipe_hint === true, steps: json.numbered_steps === true },
@@ -784,12 +808,13 @@ export const TEMPLATE_LEFTOVERS =
 export function buildTemplatePrompt(input: TemplatePromptInput, names: TemplateImageNames, variant: string): string {
   const sistem = systemLine(input, names)
   const text = textLines(input)
-  const noLabel = input.system.label && !input.slots.some((slot) => slot.key === 'label') ? ['Leave out the template\'s logo or brand-name box.'] : []
+  // A post from before 2026-12-23 may still hold a name for the template's logo box.
+  const noLogo = input.slots.some((slot) => slot.key === 'label') ? [] : [NO_COPIED_LOGO]
   const dots = `Page dots only if the template images show them: then exactly ${input.total}, with dot ${input.index} marked; a template without page dots gets none.`
   const kind = input.system.imagery[input.role]
   const pictures = input.ownPhoto ? [] : kind === 'photo' ? [PHOTOS] : [NO_PHOTOS]
   const colour = input.system.background.kind === 'duotone_photo' ? [NATURAL_COLOUR] : []
-  const rules = [TEMPLATE_RULES, TEMPLATE_LEFTOVERS, ...listRule(input), dots, ...pictures, ...colour, ...noLabel, ...input.extra].join('\n')
+  const rules = [TEMPLATE_RULES, TEMPLATE_LEFTOVERS, ...listRule(input), dots, ...pictures, ...colour, ...noLogo, ...input.extra].join('\n')
   const follow = coverColours(names).map((line) => `${line}\n`).join('')
   const templateNames = names.templates.map((item) => item.name)
   const range = templateNames.length > 1 ? `${templateNames[0]} to ${templateNames.at(-1)}` : templateNames[0] ?? 'the reference'

@@ -8,7 +8,7 @@ import { musicTitle } from '@/lib/video/options'
 import { ALERT, cx, Note, PRIMARY, Select } from './controls'
 import { useEditor } from './editor-context'
 import { Finder, found, Song, useShelf, type Label } from './shelf'
-import { StorageNote, UploadButton, UploadRows } from './uploads'
+import { StorageNote, UploadButton } from './uploads'
 
 /** The owner's own songs and the free library (SPEK-UI 8.8). */
 export function MusicPanel() {
@@ -18,19 +18,18 @@ export function MusicPanel() {
   const { open, tracks, error, taking, heard, listen, put, take, player } = useShelf('music')
   const [mood, setMood] = useState('all')
   const [query, setQuery] = useState('')
-  useEffect(() => { if (open) load('mine') }, [open, load])
+  useEffect(() => { if (open) load() }, [open, load])
 
   const verb = t(({ none: 'musicPanel.use', part: 'musicPanel.useAfter', full: 'musicPanel.swap' } as const)[musicRoom(doc).state])
   const used = new Set(doc.audio.flatMap((item) => item.role === 'music' ? [item.assetId] : []))
   // The library lists tracks, the video holds the account's own row of one.
   const usedTracks = new Set([...used].flatMap((id) => files[id]?.origin === 'music' ? [files[id].title] : []))
-  const own = library.mine?.filter((file) => file.kind === 'audio' && file.origin === 'upload' && file.status === 'ready') ?? []
+  const own = library.files?.filter((file) => file.kind === 'audio' && file.origin === 'upload' && file.status === 'ready') ?? []
   return (
     <div className="space-y-5 px-4 pb-6">
       {player}
       <div className="space-y-3">
-        <UploadButton from="music" accept="audio/*" className={cx(PRIMARY, 'w-full')}><Upload size={16} aria-hidden="true" />{t('musicPanel.upload')}</UploadButton>
-        <UploadRows from="music" />
+        <UploadButton from="media" accept="audio/*" className={cx(PRIMARY, 'w-full')}><Upload size={16} aria-hidden="true" />{t('musicPanel.upload')}</UploadButton>
         <StorageNote />
       </div>
       {error && <p role="alert" className={ALERT}>{t(`errors.${error}`)}</p>}

@@ -11,6 +11,7 @@ import {
   PiSoccerBallDuotone, PiSparkle, PiStorefrontDuotone, PiTrendUpDuotone, PiX,
 } from 'react-icons/pi'
 import { LinkIcon } from '@/components/link-icon'
+import { TikTokIcon } from '@/components/platform-icons'
 import { isTrialLimit, showUpgradeDialog } from '@/components/upgrade-dialog'
 import { daysBetween, jakartaDate, MOMENT_ANGLES, type SalesMoment } from '@/lib/sales-moments'
 import {
@@ -147,6 +148,7 @@ export function IdeasView({ ideas, lockedCount, lastRunAt, moments, now, locale,
               onClick={() => setTab(item)}
               className={`min-h-11 shrink-0 border-b-2 px-3 text-sm font-semibold transition-colors ${
                 tab === item ? 'border-accent text-ink' : 'border-transparent text-ink-muted hover:text-ink'}`}>
+              {item === 'tiktok' && <TikTokIcon size={16} className="mr-1.5 inline-block align-[-3px]" />}
               {t(`tabs.${item}`)}
               {item === 'saved' && saved.length > 0 && <span className="ml-1.5 text-xs font-medium text-ink-muted tabular-nums">{saved.length}</span>}
             </button>

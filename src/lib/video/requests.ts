@@ -2,13 +2,24 @@ import 'server-only'
 import type { Locale } from '@/i18n/locale-config'
 import { AiLimitError, quotaSpentMessage, remainingCredits, TrialLimitError, trialStatus } from '../ai'
 import type { AccountScope } from '../auth'
+import { getCurrentPeriod } from '../billing'
 import { getBillingCatalog } from '../billing-catalog'
 import { inspectCaption } from '../caption'
-import { MIN_LEAD_MS, parseWibInput } from '../format'
+import { describeError } from '../errors'
+import { MIN_LEAD_MS, parseWibInput, toWibInput } from '../format'
 import { freePublishProblem } from '../free-publish'
-import { schedulePost } from '../posts'
+import { getPostTargets } from '../post-threads'
+import { getPostTikTok } from '../post-tiktok'
+import { cancelPost } from '../posts'
+import { getScheduleSettings, listTakenTimes } from '../schedule'
+import { nextEmptySlots, SLOT_LOOKAHEAD_DAYS } from '../schedule-slots'
 import { hasStorageRoom } from '../storage-quota'
 import { db } from '../supabase'
+import { unwrapGoogleLink } from '../web-fetch'
+import { getThreadsConnection } from '../threads-connection'
+import { projectContentProblem } from '../tiktok-content'
+import { getTikTokConnection, mayPostToTikTok } from '../tiktok-connection'
+import { readTikTokOptions, tiktokOptionsError, type TikTokOptions } from '../tiktok-options'
 import { canMakeReels } from './access'
 import { text, uuid } from './api'
 import { coverAt } from './cover'
@@ -19,17 +30,21 @@ import { assertExportLength, exportTerms } from './export-terms'
 import { hitCredit } from './fetch-hit'
 import { isRatio } from './image-prompt'
 import type { ImagePayload, ImportPayload, SubtitlePayload, VoicePayload } from './job-runner'
-import { dailyLimit, enqueueVideoJob, getVideoJob, openReelProject, reelDraft, retryVideoJob, saveReelDraft, scriptPayload } from './jobs'
+import { captionCost } from './caption-ai'
+import { isCurrent } from './doc-key'
+import { cancelVideoJob, dailyLimit, enqueueVideoJob, getVideoJob, openReelProject, reelDraft, retryVideoJob, saveReelDraft, scriptPayload } from './jobs'
 import { createVideoAsset, loadVideoAssets, type NewVideoAsset } from './media'
 import { providerFile, providerReady } from './media-search'
-import { IMAGE_PROMPT_MAX, isVoice, MIN_RENDER_MS, REEL_UNITS, VOICE_TEXT_MAX, type MediaHit } from './options'
-import { loadVideoProject } from './projects'
+import { IMAGE_PROMPT_MAX, isVoice, MIN_RENDER_MS, REEL_UNITS, VOICE_TEXT_MAX, type MediaHit, type PostPlan } from './options'
+import { getProjectPost, loadVideoProject } from './projects'
 import { videoLabels } from './reel-labels'
-import { saveReelPost } from './reel-post'
+import { dropFailedPlans, openPlan, placeReelPost, planOnOpenRender, type PostPlanned } from './reel-plan'
 import { isReelLength, SCRIPT_MAX, scriptProblem } from './reel-text'
 import { mayPublishReels } from './reel-publish'
 import { repairSpoken } from './spoken'
 import { docEndMs } from './timeline'
+
+const DAY_MS = 86_400_000
 
 /** What the browser asks for, checked, then handed to the queue. The routes under /api/video call these. */
 
@@ -46,9 +61,11 @@ export async function assertReelAffordable(userId: string): Promise<void> {
   if (remaining < catalog.rates.content + REEL_UNITS * catalog.rates.image) throw new AiLimitError(quotaSpentMessage(period))
 }
 
-/** Coba lagi of a Reels from a story, which asks its own switch again. Other work is asked for anew, so that its price and the day's limit are checked. */
-export async function requestRetry(userId: string, id: string): Promise<void> {
+/** Coba lagi of a Reels from a story, which asks its own switch again, or of a planned post. Other work is asked for anew, so that its price and the day's limit are checked. */
+export async function requestRetry(scope: AccountScope, id: string): Promise<void> {
+  const { userId } = scope
   const job = await getVideoJob(userId, id)
+  if (job?.kind === 'render' && job.plan && job.projectId) return retryPlan(scope, job.projectId)
   if (job?.kind !== 'reel') throw new VideoError('project_missing')
   if (!(await canMakeReels(userId))) throw new VideoError('reels_closed')
   if (job.error === 'story_sensitive') throw new VideoError(job.error)
@@ -120,7 +137,7 @@ export async function requestImport(scope: AccountScope, body: Record<string, un
     payload = { hit }
   } else {
     if (body.rights !== true) throw new VideoError('rights_missing')
-    const url = parseLink(text(body.url, 2001))
+    const url = parseLink(unwrapGoogleLink(text(body.url, 2001)))
     asset = { kind: 'video', origin: 'link', title: url.hostname, sourceUrl: url.href, rightsConfirmed: true }
     payload = { link: { url: url.href, startMs: whole(body.startMs, 0, 6 * 3_600_000), locale } }
   }
@@ -176,7 +193,7 @@ export async function requestVoice(scope: AccountScope, body: Record<string, unk
   return enqueueVideoJob(scope, { kind: 'voice', payload })
 }
 
-export async function requestRender(scope: AccountScope, projectId: string, body: Record<string, unknown>): Promise<string> {
+export async function requestRender(scope: AccountScope, projectId: string, body: Record<string, unknown>, post?: PostPlanned): Promise<string> {
   const { doc } = await loadVideoProject(scope, projectId)
   const durationMs = docEndMs(doc)
   if (!durationMs) throw new VideoError('empty_doc')
@@ -185,20 +202,97 @@ export async function requestRender(scope: AccountScope, projectId: string, body
   const terms = await exportTerms(scope.userId, projectId)
   assertExportLength(terms, durationMs)
   if (terms.left < terms.cost) throw terms.trial ? new TrialLimitError() : new VideoError('quota')
-  return enqueueVideoJob(scope, { kind: 'render', projectId, payload: { coverAtMs: body.coverAtMs === undefined ? coverAt(doc) : whole(body.coverAtMs, 0, durationMs) } }, dailyLimit('render', terms.perDay))
+  return enqueueVideoJob(scope, { kind: 'render', projectId, payload: { coverAtMs: body.coverAtMs === undefined ? coverAt(doc) : whole(body.coverAtMs, 0, durationMs), ...(post && { post }) } }, dailyLimit('render', terms.perDay))
 }
 
-/** The last render as a draft post, and at `at` (WIB, from a datetime-local input) on Instagram when one is given. */
-export async function requestReelPost(scope: AccountScope, projectId: string, body: Record<string, unknown>, now = new Date()): Promise<{ postId: string }> {
+/** What the owner chose in Jadwalkan, checked before anything is made or touched. The time is WIB, from a datetime-local input. */
+async function readPostPlan({ userId, accountId }: AccountScope, body: Record<string, unknown>, now: Date): Promise<PostPlanned> {
   const caption = typeof body.caption === 'string' ? body.caption.trim() : ''
   if (inspectCaption(caption).errors.length) throw new VideoError('caption_long')
-  const at = typeof body.at === 'string' && body.at ? parseWibInput(body.at) : null
-  if (body.at && (!at || at.getTime() - now.getTime() < MIN_LEAD_MS)) throw new VideoError('time_invalid')
-  if (!(await mayPublishReels(scope.userId))) throw new VideoError('publish_closed')
-  const postId = await saveReelPost(scope, projectId, caption)
-  if (at) {
-    if (await freePublishProblem(scope.userId, postId)) throw new VideoError('trial')
-    await schedulePost(scope.userId, postId, at)
+  const picked = typeof body.at === 'string' && body.at ? parseWibInput(body.at) : null
+  if (body.at && (!picked || picked.getTime() - now.getTime() < MIN_LEAD_MS)) throw new VideoError('time_invalid')
+  const goesOut = body.now === true || picked !== null
+  const instagram = body.instagram !== false
+  const threads = body.threads === true
+  if (!instagram && !threads) throw new VideoError('platform_missing')
+  const tiktok = body.tiktok ? readTikTokOptions(body.tiktok) : null
+  if (body.tiktok && (!tiktok || tiktokOptionsError(tiktok) || !(await mayPostToTikTok(userId)))) throw new VideoError('tiktok_refused')
+  if (threads && (await getThreadsConnection(userId, accountId))?.status !== 'active') throw new VideoError('threads_missing')
+  if (goesOut) {
+    if (instagram && !(await mayPublishReels(userId))) throw new VideoError('publish_closed')
+    if ((threads || tiktok) && !(await getCurrentPeriod(userId, now))) throw new VideoError('plan_needed')
   }
-  return { postId }
+  return { caption, instagram, story: instagram && body.story === true, threads, tiktok: tiktok as TikTokOptions | null, now: body.now === true, at: body.now === true ? null : picked?.toISOString() ?? null }
+}
+
+/**
+ * Jadwalkan: the video as a draft post, out at its time, or at once with `now`, on the platforms the owner chose
+ * (Instagram alone when they aren't named). A file that still shows what is in the editor becomes the post right away;
+ * otherwise the video is made first and the plan waits on that job (reel-plan.ts). A post that was on the schedule
+ * leaves it either way, so the older video never goes out.
+ */
+export async function requestReelPost(scope: AccountScope, projectId: string, body: Record<string, unknown>, now = new Date()): Promise<{ postId: string } | { jobId: string }> {
+  const { userId } = scope
+  const plan = await readPostPlan(scope, body, now)
+  if (plan.tiktok && await projectContentProblem(userId, projectId)) throw new VideoError('tiktok_not_original')
+  const project = await loadVideoProject(scope, projectId)
+  const post = await getProjectPost(scope, projectId)
+  if (post?.status === 'publishing') throw new VideoError('post_publishing')
+  if (project.render && isCurrent(project.render, project)) {
+    const postId = await placeReelPost(scope, projectId, plan, now)
+    await dropFailedPlans(userId, { projectId })
+    return { postId }
+  }
+  if (plan.instagram && (plan.now || plan.at) && await freePublishProblem(userId, post?.id ?? null)) throw new VideoError('trial')
+  // An export under way takes the plan along: the editor is closed for changes until it ends.
+  const jobId = await planOnOpenRender(userId, projectId, plan) ?? await requestRender(scope, projectId, body, plan)
+  if (post?.status === 'scheduled' && !(await cancelPost(userId, post.id))) {
+    // The worker took the old video in this very moment.
+    await cancelVideoJob(userId, jobId)
+    throw new VideoError('post_publishing')
+  }
+  return { jobId }
+}
+
+/** Coba lagi of a planned post from the calendar: its video is made anew, or its post when only that failed. */
+async function retryPlan(scope: AccountScope, projectId: string): Promise<void> {
+  const plan = await openPlan(scope.userId, projectId)
+  if (!plan) throw new VideoError('project_missing')
+  const { at, ...rest } = plan
+  await requestReelPost(scope, projectId, { ...rest, ...(at ? { at: toWibInput(new Date(at)) } : {}) })
+}
+
+/** Takes a planned post off the calendar: stops its video, or puts away one that failed. */
+export async function requestCancel(userId: string, jobId: string): Promise<boolean> {
+  return await cancelVideoJob(userId, jobId) || await dropFailedPlans(userId, { jobId })
+}
+
+/** The post a video already has and where it goes, for the dialog that schedules it, with the accounts and free times to choose from. */
+export async function readReelPost(scope: AccountScope, projectId: string, now = new Date()): Promise<PostPlan> {
+  const { userId, accountId } = scope
+  const [post, planned, reels, threads, tiktok, slots, cost] = await Promise.all([
+    getProjectPost(scope, projectId),
+    openPlan(userId, projectId),
+    mayPublishReels(userId),
+    getThreadsConnection(userId, accountId),
+    mayPostToTikTok(userId).then((may) => (may ? getTikTokConnection(userId, accountId).then((found) => ({ name: found?.displayName ?? null, link: found?.status ?? 'none' as const })) : null)),
+    // Without the free times the owner still picks a day and a time.
+    freeSlots(scope, now).catch((cause: unknown) => { console.error('[video] jam posting gagal dibaca:', describeError(cause)); return [] }),
+    captionCost(userId, projectId),
+  ])
+  const [targets, chosen] = post ? await Promise.all([getPostTargets(userId, post.id), getPostTikTok(userId, post.id)]) : [null, null]
+  return {
+    post, slots, captionCost: cost,
+    targets: planned ?? (targets && { ...targets, tiktok: chosen?.enabled ? chosen.options : null }),
+    platforms: { reels, threads: { username: threads?.username ?? null, link: threads?.status ?? 'none' }, tiktok },
+  }
+}
+
+/** The next empty posting times, far enough ahead that one is still open after the dialog was looked at. */
+async function freeSlots({ userId, accountId }: AccountScope, now: Date): Promise<string[]> {
+  const [{ slots }, taken] = await Promise.all([
+    getScheduleSettings(userId, accountId),
+    listTakenTimes(userId, accountId, now, new Date(now.getTime() + SLOT_LOOKAHEAD_DAYS * DAY_MS)),
+  ])
+  return nextEmptySlots(slots, taken, new Date(now.getTime() + MIN_LEAD_MS + 5 * 60_000), 3).map(toWibInput)
 }

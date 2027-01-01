@@ -17,11 +17,10 @@ import { useEditor } from './editor-context'
 import { useCoverOwner } from './instagram'
 import { PictureGrid } from './picture-grid'
 import { UploadButton, UploadRows } from './uploads'
-import type { Place } from './use-library'
 import { useStill } from './use-still'
 
 const QUOTE = 'kutipan-tokoh'
-type From = 'video' | Place
+type From = 'video' | 'library'
 
 /** Drawn a moment after the last change, from what `look` says then. The last drawing stays until the next is there. */
 function useDrawn(look: CoverLook | null, url: string, scale: number) {
@@ -110,11 +109,11 @@ function Cover() {
   const { drawn, failed } = useDrawn(look, url, 0.5)
 
   const { load } = library
-  useEffect(() => { if (from !== 'video') load(from) }, [from, load])
+  useEffect(() => { if (from !== 'video') load() }, [from, load])
   const clips = everyTracks(doc).flatMap((tracks) => tracks.clips)
   const inVideo = [...new Set(clips.flatMap(({ media }) => assetIdOf(media) ?? []))].flatMap((assetId) => files[assetId] ?? [])
   // A picture of somebody else needs its credit, and a cover has no place for one.
-  const shown = from === 'video' ? inVideo : library[from]?.filter((one) => !one.credit)
+  const shown = from === 'video' ? inVideo : library.files?.filter((one) => !one.credit)
   const pictures = shown?.filter((one) => one.kind !== 'audio' && one.status === 'ready')
   const put = (one: VideoMedia) => {
     addFiles([one])
@@ -191,7 +190,7 @@ function Cover() {
       <Group title={c('picture')}>
         {PLAIN_SETS.includes(slug) ? <p className="text-xs text-ink-muted">{c('plain')}</p> : (
           <div className="space-y-3">
-            <Chips label={t('media.place')} value={from} options={[['video', c('fromVideo')], ['mine', t('media.allVideos')], ['aset', t('media.fromAset')]]} onChange={setFrom} />
+            <Chips label={c('picture')} value={from} options={[['video', c('fromVideo')], ['library', t('media.fromLibrary')]]} onChange={setFrom} />
             {from !== 'video' && library.error && <p role="alert" className="text-xs text-red-800">{t(`errors.${library.error}`)}</p>}
             {!pictures && !library.error && <p role="status" className="text-xs text-ink-muted">{t('kanvas.replace.loading')}</p>}
             {pictures?.length === 0 && <p className="text-xs text-ink-muted">{t('kanvas.replace.empty')}</p>}
@@ -225,8 +224,8 @@ function Cover() {
   )
 }
 
-export function CoverDownload({ cover, title, className }: { cover: VideoCover; title: string; className: string }) {
+export function CoverDownload({ cover, title, className, full }: { cover: VideoCover; title: string; className: string; full?: boolean }) {
   const c = useTranslations('video.coverPanel')
   const name = `${title.replace(/[^\p{L}\p{N} _-]+/gu, '').trim() || 'video'}.jpg`
-  return <a href={`${cover.url}&download=${encodeURIComponent(name)}`} className={className}><Download size={16} aria-hidden="true" />{c('download')}</a>
+  return <a href={`${cover.url}&download=${encodeURIComponent(name)}`} className={className}><Download size={16} aria-hidden="true" />{c(full ? 'downloadCover' : 'download')}</a>
 }

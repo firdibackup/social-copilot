@@ -29,6 +29,8 @@ import type { ThreadsTargetStatus } from '@/lib/post-threads'
 import { listContentPosts, listPosts, postLabel, type Post } from '@/lib/posts'
 import { getScheduleSettings } from '@/lib/schedule'
 import { dayKeys, emptySlotsOn, isoWeekday, type PostingSlot } from '@/lib/schedule-slots'
+import { listPlannedReels, type PlannedReel } from '@/lib/video/reel-plan'
+import { PlannedChip, plannedTimes, PlannedReels, withoutPlanned } from './planned'
 import { SlotChip, SlotPicker, SlotsButton, type DraftCard, type OpenSlot } from './slots'
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -72,15 +74,17 @@ function postsByDay(posts: Post[]): Map<string, Post[]> {
   return byDay
 }
 
-/** The times posts sit at: a slot at exactly one of them is taken. */
-const takenTimes = (posts: Post[]) =>
-  posts.flatMap((post) => (post.scheduledAt && WEEKLY_POST_STATUSES.has(post.status) ? [post.scheduledAt] : []))
+/** The times posts and planned Reels sit at: a slot at exactly one of them is taken. */
+const takenTimes = (posts: Post[], planned: PlannedReel[]) =>
+  [...posts.flatMap((post) => (post.scheduledAt && WEEKLY_POST_STATUSES.has(post.status) ? [post.scheduledAt] : [])), ...plannedTimes(planned)]
+
+const plannedOn = (planned: PlannedReel[], day: string) => planned.filter((reel) => reel.at && wibDateKey(new Date(reel.at)) === day)
 
 /** The empty slots on these days, grouped by WIB day. Slots are offered from today on. */
-function openSlotsByDay(slots: PostingSlot[], days: string[], posts: Post[], now: Date, locale: Locale): Map<string, OpenSlot[]> {
+function openSlotsByDay(slots: PostingSlot[], days: string[], taken: Date[], now: Date, locale: Locale): Map<string, OpenSlot[]> {
   const today = wibDateKey(now)
   const byDay = new Map<string, OpenSlot[]>()
-  for (const at of emptySlotsOn(slots, days.filter((day) => day >= today), takenTimes(posts), now)) {
+  for (const at of emptySlotsOn(slots, days.filter((day) => day >= today), taken, now)) {
     const day = wibDateKey(at)
     byDay.set(day, [...(byDay.get(day) ?? []), { value: toWibInput(at), day: formatLongDay(day, locale), time: formatTime(at, locale) }])
   }
@@ -95,7 +99,7 @@ export async function CalendarView({ searchParams }: { searchParams: Promise<Sea
   const now = new Date()
   const tampilan = firstValue(params.tampilan)
   const view: View = tampilan === 'daftar' ? 'daftar' : tampilan === 'minggu' ? 'minggu' : 'bulan'
-  const [strategy, schedule] = await Promise.all([
+  const [strategy, schedule, planned] = await Promise.all([
     getAccountStrategy(userId, accountId).catch((error) => {
       console.error('[kalender] gagal memuat strategi:', describeError(error))
       return null
@@ -104,6 +108,10 @@ export async function CalendarView({ searchParams }: { searchParams: Promise<Sea
     getScheduleSettings(userId, accountId).catch((error) => {
       console.error('[kalender] gagal memuat slot:', describeError(error))
       return null
+    }),
+    listPlannedReels({ userId, accountId }, now.getTime()).catch((error): PlannedReel[] => {
+      console.error('[kalender] gagal memuat Reels yang disiapkan:', describeError(error))
+      return []
     }),
   ])
 
@@ -119,13 +127,14 @@ export async function CalendarView({ searchParams }: { searchParams: Promise<Sea
         statusParam: firstValue(params.status),
         dayParam: firstValue(params.tanggal),
         now,
+        planned,
       })
     } else {
       const slots = schedule?.slots ?? []
       const start = firstValue(params.mulai)
       ;[body, drafts] = await Promise.all([
         view === 'minggu'
-          ? WeekView({ userId, accountId, start: start && DAY_KEY.test(start) ? start : wibDateKey(now), now, slots })
+          ? WeekView({ userId, accountId, start: start && DAY_KEY.test(start) ? start : wibDateKey(now), now, slots, planned })
           : MonthView({
               userId,
               accountId,
@@ -133,6 +142,7 @@ export async function CalendarView({ searchParams }: { searchParams: Promise<Sea
               now,
               postsPerWeek: strategy?.postsPerWeek ?? null,
               slots,
+              planned,
             }),
         loadDrafts(userId, accountId),
       ])
@@ -173,6 +183,7 @@ export async function CalendarView({ searchParams }: { searchParams: Promise<Sea
       {firstValue(params.ok) === 'hapus' && (
         <Notice tone="success">{t('page.deleted')}</Notice>
       )}
+      <PlannedReels planned={planned} />
       {failure ? <Notice tone="warning">{failure instanceof ConfigError ? t('errors.configuration', { message: failure.message }) : t('errors.database')}</Notice> : body}
       {!failure && drafts && <SlotPicker drafts={drafts} />}
     </IntlMessages>
@@ -242,6 +253,7 @@ async function MonthView({
   now,
   postsPerWeek,
   slots,
+  planned,
 }: {
   userId: string
   accountId: string
@@ -249,22 +261,20 @@ async function MonthView({
   now: Date
   postsPerWeek: number | null
   slots: PostingSlot[]
+  planned: PlannedReel[]
 }) {
   const t = await getTranslations('calendar')
   const locale = await getLocale()
   const weeks = buildMonthGrid(month)
   const range = wibDayRange(weeks[0][0], weeks.at(-1)!.at(-1)!)!
-  const [posts, drafts] = await Promise.all([listPosts(userId, accountId, range), listPosts(userId, accountId, { status: 'draft' })])
-  const undated = drafts.filter((post) => !post.scheduledAt)
+  const [all, drafts] = await Promise.all([listPosts(userId, accountId, range), listPosts(userId, accountId, { status: 'draft' })])
+  const posts = withoutPlanned(all, planned)
+  const undated = withoutPlanned(drafts, planned).filter((post) => !post.scheduledAt)
 
   const byDay = postsByDay(posts)
-  const openByDay = openSlotsByDay(slots, weeks.flat(), posts, now, locale)
-  const counts = weekCounts(
-    weeks,
-    posts.flatMap((post) =>
-      post.scheduledAt && WEEKLY_POST_STATUSES.has(post.status) ? [wibDateKey(post.scheduledAt)] : [],
-    ),
-  )
+  const taken = takenTimes(posts, planned)
+  const openByDay = openSlotsByDay(slots, weeks.flat(), taken, now, locale)
+  const counts = weekCounts(weeks, taken.map(wibDateKey))
   const today = wibDateKey(now)
 
   return (
@@ -299,6 +309,7 @@ async function MonthView({
                 key={day}
                 day={day}
                 posts={byDay.get(day) ?? []}
+                planned={plannedOn(planned, day)}
                 slots={openByDay.get(day) ?? []}
                 inMonth={day.startsWith(month)}
                 isToday={day === today}
@@ -344,6 +355,7 @@ export async function UndatedDrafts({ posts }: { posts: Post[] }) {
 interface DayCellProps {
   day: string
   posts: Post[]
+  planned: PlannedReel[]
   slots: OpenSlot[]
   inMonth: boolean
   isToday: boolean
@@ -352,7 +364,7 @@ interface DayCellProps {
   weeklyTarget: number | null
 }
 
-async function DayCell({ day, posts, slots, inMonth, isToday, now, weeklyCount, weeklyTarget }: DayCellProps) {
+async function DayCell({ day, posts, planned, slots, inMonth, isToday, now, weeklyCount, weeklyTarget }: DayCellProps) {
   const locale = await getLocale()
   const t = await getTranslations('calendar')
   const common = await getTranslations('common')
@@ -389,6 +401,7 @@ async function DayCell({ day, posts, slots, inMonth, isToday, now, weeklyCount, 
       </div>
 
       <ul className="mt-1 hidden space-y-1 md:block">
+        {planned.map((reel) => <li key={reel.jobId}><PlannedChip reel={reel} /></li>)}
         {posts.map((post) => (
           <li key={post.id}>
             <Link
@@ -413,6 +426,7 @@ async function DayCell({ day, posts, slots, inMonth, isToday, now, weeklyCount, 
         ))}
       </ul>
       <div aria-hidden="true" className="mt-1 flex flex-wrap gap-0.5 md:hidden">
+        {planned.map((reel) => <span key={reel.jobId} className={`size-1.5 rounded-full ${reel.state === 'failed' ? 'bg-red-500' : 'animate-pulse bg-accent motion-reduce:animate-none'}`} />)}
         {posts.map((post) => (
           <span key={post.id} className={`size-1.5 rounded-full ${STATUS_DOT_CLASS[post.status]}`} />
         ))}
@@ -428,17 +442,18 @@ interface WeekViewProps {
   start: string
   now: Date
   slots: PostingSlot[]
+  planned: PlannedReel[]
 }
 
 /** Seven days from `start` (today by default) as tall columns with their posts and empty slots in time order. */
-async function WeekView({ userId, accountId, start, now, slots }: WeekViewProps) {
+async function WeekView({ userId, accountId, start, now, slots, planned }: WeekViewProps) {
   const t = await getTranslations('calendar')
   const locale = await getLocale()
   const days = dayKeys(start, 7)
   const range = wibDayRange(days[0], days[6])!
-  const posts = await listPosts(userId, accountId, range)
+  const posts = withoutPlanned(await listPosts(userId, accountId, range), planned)
   const byDay = postsByDay(posts)
-  const openByDay = openSlotsByDay(slots, days, posts, now, locale)
+  const openByDay = openSlotsByDay(slots, days, takenTimes(posts, planned), now, locale)
   const today = wibDateKey(now)
   const label = `${formatShortDay(days[0], locale)} – ${formatShortDay(days[6], locale)}`
 
@@ -462,6 +477,7 @@ async function WeekView({ userId, accountId, start, now, slots }: WeekViewProps)
             key={day}
             day={day}
             posts={byDay.get(day) ?? []}
+            planned={plannedOn(planned, day)}
             slots={openByDay.get(day) ?? []}
             isToday={day === today}
             now={now}
@@ -475,15 +491,17 @@ async function WeekView({ userId, accountId, start, now, slots }: WeekViewProps)
 interface WeekDayProps {
   day: string
   posts: Post[]
+  planned: PlannedReel[]
   slots: OpenSlot[]
   isToday: boolean
   now: Date
 }
 
-async function WeekDay({ day, posts, slots, isToday, now }: WeekDayProps) {
+async function WeekDay({ day, posts, planned, slots, isToday, now }: WeekDayProps) {
   const locale = await getLocale()
   const t = await getTranslations('calendar')
   const items = [
+    ...planned.map((reel) => ({ at: Date.parse(reel.at ?? ''), key: reel.jobId, node: <PlannedChip reel={reel} /> })),
     ...posts.map((post) => ({ at: post.scheduledAt?.getTime() ?? 0, key: post.id, node: <WeekPost post={post} now={now} /> })),
     ...slots.map((slot) => ({ at: parseWibInput(slot.value)?.getTime() ?? 0, key: slot.value, node: <SlotChip slot={slot} /> })),
   ].sort((a, b) => a.at - b.at)
@@ -512,7 +530,7 @@ async function WeekDay({ day, posts, slots, isToday, now }: WeekDayProps) {
           ))}
         </ul>
       )}
-      {posts.length === 0 && (
+      {posts.length + planned.length === 0 && (
         <span className="mt-auto self-start pt-2 text-[11px] font-medium text-ink-muted">{t('weekView.empty')}</span>
       )}
     </div>
@@ -553,16 +571,17 @@ interface PostListProps {
   statusParam: string | undefined
   dayParam: string | undefined
   now: Date
+  planned: PlannedReel[]
 }
 
-async function PostList({ userId, accountId, statusParam, dayParam, now }: PostListProps) {
+async function PostList({ userId, accountId, statusParam, dayParam, now, planned }: PostListProps) {
   const t = await getTranslations('calendar')
   const common = await getTranslations('common')
   const locale = await getLocale()
   const status = isPostStatus(statusParam) ? statusParam : undefined
   const range = dayParam ? wibDayRange(dayParam) : null
   const day = range ? dayParam : undefined
-  const posts = await listPosts(userId, accountId, { status, ...range })
+  const posts = withoutPlanned(await listPosts(userId, accountId, { status, ...range }), planned)
 
   return (
     <section className="space-y-4">
@@ -582,7 +601,7 @@ async function PostList({ userId, accountId, statusParam, dayParam, now }: PostL
         )}
       </nav>
 
-      {posts.length === 0 ? (
+      {posts.length === 0 && planned.length > 0 && !status ? null : posts.length === 0 ? (
         <div className="rounded-xl border border-dashed border-zinc-300 p-8 text-center text-sm text-ink-muted">
           <p>{t('list.empty')}</p>
           <Link href={day ? `/buat?tanggal=${day}` : '/buat'} className="mt-2 inline-flex min-h-10 items-center font-medium text-accent-deep underline decoration-accent/30 underline-offset-[3px] hover:decoration-accent-deep">

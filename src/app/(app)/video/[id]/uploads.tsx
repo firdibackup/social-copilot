@@ -9,26 +9,26 @@ import type { VideoMedia } from '@/lib/video/options'
 import { ALERT, cx, Note, SECONDARY } from './controls'
 import { useEditor, type PanelId } from './editor-context'
 
-/** Opens the file picker and uploads what was picked. Dead while the storage is full. */
+/** Opens the file picker and uploads what was picked. Dead while the storage is full. Files that are for no place in particular (`media` without `done`) are shown arriving in Media › Aset. */
 export function UploadButton({ from, accept, className, recorded, done, children }: { from: PanelId; accept: string; className: string; recorded?: boolean; done?: (file: VideoMedia) => void; children: ReactNode }) {
-  const { library } = useEditor()
+  const { library, openPanel } = useEditor()
   const input = useRef<HTMLInputElement>(null)
   return (
     <>
       <input ref={input} type="file" multiple={!recorded} hidden accept={accept}
-        onChange={(event) => { const files = [...event.target.files ?? []]; event.target.value = ''; if (files.length) library.send(files, { from, recorded, done }) }} />
+        onChange={(event) => { const files = [...event.target.files ?? []]; event.target.value = ''; if (!files.length) return; if (from === 'media' && !done) openPanel('media'); library.send(files, { from, recorded, done }) }} />
       <button type="button" disabled={library.full} className={className} onClick={() => input.current?.click()}>{children}</button>
     </>
   )
 }
 
-/** Where to make room: videos and sounds are deleted under Media, Milikku, photos on the Aset page. `openMine` is null while Milikku is on screen. */
-export function StorageNote({ openMine }: { openMine?: (() => void) | null }) {
+/** Where to make room: in the library of the Media panel, or on the Aset page. `openLibrary` is null while the library is on screen. */
+export function StorageNote({ openLibrary }: { openLibrary?: (() => void) | null }) {
   const t = useTranslations('video.media')
   const { library, openPanel } = useEditor()
   return library.full && (
     <Note tone="warn" icon={HardDrive} title={t('full')} text={t('fullHint')}>
-      {openMine !== null && <button type="button" className={cx(SECONDARY, 'h-9')} onClick={openMine ?? (() => openPanel('media'))}>{t('openMine')}</button>}
+      {openLibrary !== null && <button type="button" className={cx(SECONDARY, 'h-9')} onClick={openLibrary ?? (() => openPanel('media'))}>{t('openLibrary')}</button>}
       <Link href={STORAGE_CLEANUP_HREF} className={cx(SECONDARY, 'h-9')}>{t('openAset')}</Link>
     </Note>
   )

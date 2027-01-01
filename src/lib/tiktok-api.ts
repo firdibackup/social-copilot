@@ -1,6 +1,6 @@
 import 'server-only'
 import { env } from './env'
-import { isTikTokPrivacy, TIKTOK_DESCRIPTION_MAX, TIKTOK_MAX_PHOTOS, type TikTokCreator, type TikTokOptions } from './tiktok-options'
+import { isTikTokPrivacy, TIKTOK_DESCRIPTION_MAX, TIKTOK_MAX_PHOTOS, TIKTOK_VIDEO_CAPTION_MAX, type TikTokCreator, type TikTokOptions } from './tiktok-options'
 
 const AUTHORIZE_URL = 'https://www.tiktok.com/v2/auth/authorize/'
 const API_URL = 'https://open.tiktokapis.com'
@@ -147,12 +147,16 @@ export async function fetchTikTokName(accessToken: string): Promise<string> {
 /** What the account may do right now. TikTok asks for it before every post, so it is never stored. */
 export async function fetchTikTokCreator(accessToken: string): Promise<TikTokCreator> {
   const data = await apiPost(accessToken, '/v2/post/publish/creator_info/query/')
+  const seconds = Number(data.max_video_post_duration_sec)
   const options = Array.isArray(data.privacy_level_options) ? data.privacy_level_options : []
   return {
     nickname: text(data, 'creator_nickname'),
     username: text(data, 'creator_username'),
     privacyOptions: options.filter(isTikTokPrivacy),
     commentDisabled: data.comment_disabled === true,
+    duetDisabled: data.duet_disabled === true,
+    stitchDisabled: data.stitch_disabled === true,
+    maxVideoSeconds: seconds > 0 ? seconds : null,
   }
 }
 
@@ -181,6 +185,29 @@ export async function startTikTokPhotoPost(
       photo_images: photoUrls.slice(0, TIKTOK_MAX_PHOTOS),
       photo_cover_index: 0,
     },
+  })
+  return text(data, 'publish_id')
+}
+
+/** Starts a video post. TikTok fetches the file itself afterwards; returns the id to ask about it. */
+export async function startTikTokVideoPost(
+  accessToken: string,
+  options: TikTokOptions,
+  caption: string,
+  videoUrl: string,
+): Promise<string> {
+  const data = await apiPost(accessToken, '/v2/post/publish/video/init/', {
+    post_info: {
+      title: caption.slice(0, TIKTOK_VIDEO_CAPTION_MAX),
+      privacy_level: options.privacy,
+      disable_comment: !options.allowComment,
+      disable_duet: !options.allowDuet,
+      disable_stitch: !options.allowStitch,
+      brand_organic_toggle: options.brandOrganic,
+      brand_content_toggle: options.brandContent,
+      is_aigc: options.isAigc,
+    },
+    source_info: { source: 'PULL_FROM_URL', video_url: videoUrl },
   })
   return text(data, 'publish_id')
 }

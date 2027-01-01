@@ -101,7 +101,8 @@
     "button": "Upload photos",
     "progress": "Uploading {current} of {total}…",
     "fileNotSaved": "{name} has not been saved.",
-    "photosNotSaved": "{count, plural, one {# photo has} other {# photos have}} not been saved."
+    "photosNotSaved": "{count, plural, one {# photo has} other {# photos have}} not been saved.",
+    "tooBig": "To get your designs and posts ready fast, use photos up to 10 MB. Saving it again as JPG usually makes it much smaller."
   },
   "storage": {
     "title": "Storage full",

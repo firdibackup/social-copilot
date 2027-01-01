@@ -18,7 +18,7 @@ import { CARD, CARD_TITLE, HINT } from '../ui'
 import { ChannelForm } from './channel-form'
 import { CookieForm } from './cookie-form'
 import { GeminiCredits } from './gemini-credits'
-import { LiveRefresh } from './live-refresh'
+import { LiveRefresh } from '@/components/live-refresh'
 import { LoginCard } from './login-card'
 
 type Translate = Awaited<ReturnType<typeof getTranslations<'admin'>>>
@@ -68,7 +68,7 @@ async function Channels() {
           <p className={HINT}>{t(`imageChannels.modes.${config.mode}.hint`)}</p>
           <p className={HINT}>{t('imageChannels.live')}</p>
         </div>
-        <LiveRefresh />
+        <LiveRefresh everyMs={20_000} />
         {!overview && <Notice tone="warning">{t('imageChannels.migration')}</Notice>}
         <ol className="grid gap-3 lg:grid-cols-3">
           {config.order.map((channel, index) => (

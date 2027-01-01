@@ -1,9 +1,12 @@
 'use client'
 
+import { LoaderCircle } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useVideoLibrary } from '@/components/use-video-library'
 import type { Locale } from '@/i18n/locale-config'
+import { formatDateTime } from '@/lib/format'
 import { errorCode, videoApi } from '@/lib/video/client'
 import { cutByLimit, insertAudio, insertClip, insertMusic, insertOverlay, replaceFile, stockCredit } from '@/lib/video/compose'
 import { newClip } from '@/lib/video/defaults'
@@ -16,7 +19,7 @@ import type { VideoMedia, VideoProjectDetail } from '@/lib/video/options'
 import { docDurationMs } from '@/lib/video/timeline'
 import { Compact } from './compact'
 import { cx, SECONDARY } from './controls'
-import { EditorContext, useEditor, type Editor, type PanelId, type Tone } from './editor-context'
+import { EditorContext, useEditor, type Editor, type FinishGoal, type PanelId, type Tone } from './editor-context'
 import { Header } from './header'
 import { Inspector } from './inspector'
 import { LeftPanel } from './left-panel'
@@ -24,6 +27,7 @@ import { DropZone } from './drop-zone'
 import type { MediaActions } from './media-panel'
 import { Preview } from './preview'
 import { PublishDialog } from './publish-dialog'
+import { scenes } from './scenes'
 import { shortcuts, useShortcuts } from './shortcuts'
 import { SideFrame, TimelineFrame } from './timeline-frame'
 import { TimelineView } from './timeline-view'
@@ -32,7 +36,6 @@ import { useTheme } from './theme'
 import { itemActions } from './use-actions'
 import { useFiles } from './use-files'
 import { useFocus, useWayIn, Whole } from './use-focus'
-import { useLibrary } from './use-library'
 import { usePlayer } from './use-player'
 import { useProject } from './use-project'
 import { useRender } from './use-render'
@@ -49,32 +52,38 @@ const watchWidth = (changed: () => void) => {
 export function VideoEditor({ project, locale, reload }: { project: VideoProjectDetail; locale: Locale; reload: () => Promise<void> }) {
   const t = useTranslations('video')
   const { files, addFiles, renew } = useFiles(project.media)
-  const { doc: rootDoc, latest: latestRoot, revision, save, flush, edit: editRoot, undo, redo, canUndo, canRedo } = useProject(project, useCallback((assetId: string) => files[assetId]?.durationMs, [files]))
+  const { doc: rootDoc, latest: latestRoot, revision, save, flush, hold, edit: editRoot, undo, redo, canUndo, canRedo } = useProject(project, useCallback((assetId: string) => files[assetId]?.durationMs, [files]))
   const [message, setMessage] = useState<{ text: string; tone: Tone } | null>(null)
   const say = useCallback((text: string, tone: Tone = 'info') => setMessage({ text, tone }), [])
   const full = () => say(t('editor.full'), 'bad')
   const focus = useFocus({ doc: rootDoc, latest: latestRoot, edit: editRoot }, full)
   const { doc, latest, edit } = focus
   const [picked, setPicked] = useState<readonly string[]>([])
-  const [panel, setPanel] = useState<PanelId>(project.doc.clips.length ? 'script' : 'media')
+  // An automatic reel opens at its sentences.
+  const [firstPanel] = useState<PanelId>(() => scenes(project.doc).some((scene) => scene.line !== null) ? 'voice' : 'media')
+  const [panel, setPanel] = useState(firstPanel)
   const [coverAside, setCoverAside] = useState(false)
   const [replacing, setReplacing] = useState<string | null>(null)
   const [cover, setCover] = useState(project.cover)
   const [finishAt, setFinishAt] = useState<number | null>(null)
+  const [finishGoal, setFinishGoal] = useState<FinishGoal>('schedule')
   // Next keeps the editor alive after it is left. A modal left open here would block every click on the next page.
   useLayoutEffect(() => () => setFinishAt(null), [])
   const [canvas, setCanvas] = useState<HTMLCanvasElement | null>(null)
   const assets = useMemo(() => Object.fromEntries(Object.values(files).flatMap((file) => file.url ? [[file.id, { url: file.url, kind: file.kind }]] : [])), [files])
   const { state, playhead, seek, pause, toggle } = usePlayer(canvas, doc, assets, (assetId) => { if (assetId) renew() })
   const render = useRender(project, flush)
-  const library = useLibrary()
-  const voices = useVoices({ doc: rootDoc, latest: latestRoot, edit: editRoot, files, addFiles, playhead })
+  const library = useVideoLibrary()
+  const voices = useVoices({ doc: rootDoc, latest: latestRoot, edit: editRoot, files, addFiles })
   const theme = useTheme()
   const wide = useSyncExternalStore(watchWidth, () => window.matchMedia(WIDE).matches, () => true)
 
   const total = docDurationMs(doc)
   const root = { doc: rootDoc, latest: latestRoot, edit: editRoot, total: docDurationMs(rootDoc) }
-  const locked = save.state === 'conflict'
+  // What is being made is what goes out, so nothing changes under it.
+  const making = render.job !== null || render.starting
+  const locked = save.state === 'conflict' || making
+  useEffect(() => hold(making), [hold, making])
   // What was selected may be gone after an undo.
   const known = new Set([doc.clips, doc.overlays, doc.texts, doc.audio].flatMap((track) => track.map((item) => item.id)))
   if (doc.captions.words.length) known.add(CAPTIONS_ID)
@@ -139,14 +148,15 @@ export function VideoEditor({ project, locale, reload }: { project: VideoProject
     canvasRef: setCanvas, state, playing: state === 'playing', playhead, seek, pause, toggle, total,
     files, addFiles, actions: itemActions({ selection, latest, playhead, edit, select, full, gone: (count) => say(t('kanvas.deletedWith', { count })) }), media, library, voices,
     // A laptop shows the cover on the right, beside the settings of the whole video.
-    panel: wide && panel === 'cover' ? 'script' : panel,
+    panel: wide && panel === 'cover' ? firstPanel : panel,
     openPanel: (id) => { if (wide && id === 'cover') { select(null); setCoverAside(true) } else setPanel(id) },
     coverOpen: wide ? coverAside && !selection.length : panel === 'cover', setCoverOpen: setCoverAside, say, render, cover, setCover,
-    finishAt, openFinish: () => {
+    finishAt, finishGoal, openFinish: (goal = finishGoal) => {
       // The finished video is the whole project's.
       const at = wayIn.close(0) || coverAt(rootDoc)
       pause()
       if (!focus.path.length) seek(at)
+      setFinishGoal(goal)
       setFinishAt(at)
     }, closeFinish: () => setFinishAt(null),
   }
@@ -156,7 +166,7 @@ export function VideoEditor({ project, locale, reload }: { project: VideoProject
     <EditorContext value={editor}>
       <div data-theme={theme} className="video-editor fixed inset-0 z-[45] flex h-dvh flex-col bg-[var(--editor-back)]">
         <Header />
-        {locked && <Whole><ConflictBar reload={reload} /></Whole>}
+        {save.state === 'conflict' ? <Whole><ConflictBar reload={reload} /></Whole> : making && <Whole><MakingBar /></Whole>}
         {wide ? (
           <div className="flex min-h-0 flex-1 flex-col gap-1 p-1">
             <div className="flex min-h-0 flex-1 gap-1">
@@ -194,6 +204,28 @@ function ConflictBar({ reload }: { reload: () => Promise<void> }) {
       <p className="min-w-60 flex-1">{t('editor.conflict')}</p>
       <button type="button" className={cx(SECONDARY, 'h-9')} onClick={() => void reload().catch((cause: unknown) => say(t(`errors.${errorCode(cause)}`), 'bad'))}>{t('editor.conflictLoad')}</button>
       <button type="button" className={cx(SECONDARY, 'h-9')} onClick={() => void copyMine()}>{t('editor.conflictCopy')}</button>
+    </div>
+  )
+}
+
+/** The video is being made: how far it is, when it goes out, and what can be done meanwhile. */
+function MakingBar() {
+  const t = useTranslations('video.editor.makingBar')
+  const { render: { job, cancel }, openFinish, locale } = useEditor()
+  const router = useRouter()
+  const [cancelling, setCancelling] = useState(false)
+  const plan = job?.plan
+  const goesOut = !plan ? 'locked' : plan.now ? 'now' : plan.at ? 'at' : 'draft'
+  return (
+    <div role="status" className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 bg-accent-soft px-4 py-2 text-sm text-ink">
+      <LoaderCircle size={18} className="shrink-0 animate-spin text-accent-deep motion-reduce:animate-none" aria-hidden="true" />
+      <p className="min-w-52 flex-1">
+        <strong className="font-semibold">{job?.status === 'running' ? t('making', { percent: job.progress }) : t('waiting')}</strong>{' '}
+        <span className="text-ink-muted">{t(goesOut, { when: plan?.at ? formatDateTime(new Date(plan.at), locale) : '' })}</span>
+      </p>
+      {plan ? <button type="button" className={cx(SECONDARY, 'h-9 max-lg:h-11')} onClick={() => router.push('/kalender?tampilan=daftar')}>{t('calendar')}</button>
+        : job && <button type="button" className={cx(SECONDARY, 'h-9 max-lg:h-11')} onClick={() => openFinish('schedule')}>{t('schedule')}</button>}
+      {job && <button type="button" disabled={cancelling} className={cx(SECONDARY, 'h-9 max-lg:h-11')} onClick={() => { setCancelling(true); void cancel().finally(() => setCancelling(false)) }}>{t('cancel')}</button>}
     </div>
   )
 }

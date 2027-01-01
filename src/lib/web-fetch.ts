@@ -1,7 +1,8 @@
 import 'server-only'
+import { lookup as lookupName, type LookupAddress } from 'node:dns'
 import { lookup } from 'node:dns/promises'
 import { createWriteStream } from 'node:fs'
-import { isIP } from 'node:net'
+import { isIP, type LookupFunction } from 'node:net'
 import { Readable, Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import type { ReadableStream as WebReadable } from 'node:stream/web'
@@ -24,18 +25,27 @@ const PRIVATE_IPV4 = [
   /^169\.254\./,
   /^172\.(1[6-9]|2\d|3[01])\./,
   /^192\.168\./,
+  /^192\.0\.[02]\./,
+  /^198\.(1[89]|51\.100)\./,
+  /^203\.0\.113\./,
   /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./,
-  /^(22[4-9]|23\d)\./,
-  /^255\.255\.255\.255$/,
+  /^(22[4-9]|2[3-5]\d)\./,
 ]
 
 const normalizedAddress = (address: string) => address.toLowerCase().replace(/^\[|\]$/g, '').replace(/^::ffff:/, '')
+
+/** Only 2000::/3 is public, without the parts that are reserved or carry an IPv4 address inside (Teredo, 6to4). */
+function isPublicIpv6(value: string): boolean {
+  const [first, second] = value.split(':').map((part) => Number.parseInt(part || '0', 16))
+  if (first < 0x2000 || first >= 0x3fff || first === 0x2002) return false
+  return first !== 0x2001 || (second >= 0x200 && second !== 0xdb8)
+}
 
 export function isPublicAddress(address: string): boolean {
   const value = normalizedAddress(address)
   const family = isIP(value)
   if (family === 4) return !PRIVATE_IPV4.some((range) => range.test(value))
-  if (family === 6) return !/^(::|::1$|f[cd]|fe[89ab]|ff)/.test(value)
+  if (family === 6) return isPublicIpv6(value)
   return false
 }
 
@@ -58,6 +68,31 @@ async function assertPublicDns(hostname: string): Promise<void> {
   if (addresses.length === 0 || addresses.some(({ address }) => !isPublicAddress(address))) {
     throw new RemoteFetchError('Alamat jaringan lokal atau privat tidak diambil.')
   }
+}
+
+const lookupPublic: LookupFunction = (hostname, options, callback) => {
+  lookupName(hostname, { ...options, all: true }, (error, addresses: LookupAddress[]) => {
+    if (error) return callback(error, '')
+    if (!addresses.length || addresses.some(({ address }) => !isPublicAddress(address))) return callback(new Error('private address'), '')
+    if (options.all) return callback(null, addresses)
+    callback(null, addresses[0].address, addresses[0].family)
+  })
+}
+
+let guard: object | undefined
+/**
+ * fetch resolves the name again when it connects, so a name could answer with a public address for the check and with
+ * a private one for the connection. This agent checks the address it really connects to. Node doesn't export its own
+ * undici; the constructor of its global agent is the same class.
+ */
+function guardedAgent(): object | undefined {
+  if (guard) return guard
+  // Reading a fetch class makes Node load undici, which sets the symbol.
+  void Headers
+  const agent = (globalThis as Record<symbol, unknown>)[Symbol.for('undici.globalDispatcher.1')]
+  if (!agent) return undefined
+  const Agent = agent.constructor as new (options: object) => object
+  return guard = new Agent({ connect: { lookup: lookupPublic } })
 }
 
 function checkedUrl(input: string | URL, base?: URL): URL {
@@ -125,7 +160,8 @@ async function openPublic(input: string, options: FetchPublicOptions, signal: ()
       redirect: 'manual',
       headers: { 'user-agent': options.userAgent ?? USER_AGENT, accept: '*/*' },
       signal: signal(),
-    }).catch((error: unknown) => {
+      dispatcher: guardedAgent(),
+    } as RequestInit).catch((error: unknown) => {
       const timedOut = error instanceof Error && error.name === 'TimeoutError'
       throw new RemoteFetchError(timedOut ? 'Terlalu lama menjawab.' : 'Tidak bisa dihubungi.')
     })
@@ -170,6 +206,16 @@ export async function downloadPublic(input: string, path: string, maxBytes: numb
     throw error instanceof RemoteFetchError ? error : new RemoteFetchError('Terputus saat diunduh.')
   })
   return { contentType: response.headers.get('content-type') ?? '', bytes }
+}
+
+/** Google's own link of a search result carries the address of the picture or page it points to; any other address stays as it is. */
+export function unwrapGoogleLink(input: string): string {
+  const value = input.trim()
+  if (!URL.canParse(value)) return value
+  const { hostname, pathname, searchParams } = new URL(value)
+  if (!/^(www\.|images\.)?google\.(com|co\.[a-z]{2}|com\.[a-z]{2}|[a-z]{2})$/.test(hostname)) return value
+  const target = pathname === '/imgres' ? searchParams.get('imgurl') : pathname === '/url' ? searchParams.get('url') ?? searchParams.get('q') : null
+  return target && /^https?:\/\//i.test(target) ? target : value
 }
 
 /** A JPEG, PNG or WebP, judged by its bytes. */

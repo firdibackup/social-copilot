@@ -5,7 +5,7 @@ import Image from 'next/image'
 import { useRouter } from 'next/navigation'
 import { useId, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent } from 'react'
 import { ArrowRight, BadgeCheck, Bookmark, ChevronLeft, ChevronRight, Heart, MessageCircle, MoreHorizontal, Send } from 'lucide-react'
-import { InstagramFillIcon } from '@/components/brand-icons'
+import { InstagramIcon } from '@/components/platform-icons'
 import { handleIssue, trialHref } from './instagram-handle'
 import styles from './real-work.module.css'
 
@@ -185,7 +185,7 @@ export function TrialPrompt({ motionEnabled }: { motionEnabled: boolean }) {
     </div>
     <form className={styles.promptForm} onSubmit={submit} noValidate>
       <label className={styles.promptField}>
-        <InstagramFillIcon className={styles.promptIg} size={18} aria-hidden="true" />
+        <InstagramIcon className={styles.promptIg} size={18} />
         <input type="text" inputMode="text" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={100}
           value={value} onChange={event => setValue(event.target.value)} onBlur={() => setTouched(true)}
           placeholder={trial('placeholder')} aria-label={trial('label')} aria-invalid={!!error || undefined} aria-describedby={noteId} />

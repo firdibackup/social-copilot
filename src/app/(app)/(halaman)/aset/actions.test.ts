@@ -2,8 +2,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AiLimitError } from '@/lib/ai'
 import { tagAssets } from '@/lib/asset-ai'
 import { AssetInUseError, createAsset, deleteAsset, moveAssetToGroup, setAssetsActive, setAssetTags } from '@/lib/assets'
+import sharp from 'sharp'
+import { fetchPicture, RemoteFetchError } from '@/lib/web-fetch'
 import {
   deleteAssetsAction,
+  importPhotoFromUrlAction,
   moveAssetsAction,
   setAssetActiveAction,
   tagAssetsAction,
@@ -29,6 +32,7 @@ vi.mock('@/lib/assets', async (importOriginal) => ({
   setAssetTags: vi.fn(),
 }))
 vi.mock('@/lib/asset-ai', () => ({ tagAssets: vi.fn() }))
+vi.mock('@/lib/web-fetch', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/web-fetch')>()), fetchPicture: vi.fn() }))
 vi.mock('@/lib/website-ai', () => ({ catalogWebsiteAssets: vi.fn() }))
 vi.mock('@/lib/website-import', () => ({ importWebsiteAssets: vi.fn() }))
 
@@ -78,6 +82,46 @@ describe('uploadAsset', () => {
 
     expect(await uploadAsset(upload(''))).toEqual({ asset })
     expect(moveAssetToGroup).not.toHaveBeenCalled()
+  })
+})
+
+describe('importPhotoFromUrlAction', () => {
+  const ADDRESS = 'https://kopisinar.id/foto.png'
+  const picture = async (width: number, height: number) => ({
+    bytes: new Uint8Array(await sharp({ create: { width, height, channels: 3, background: '#884422' } }).png().toBuffer()), jpeg: false,
+  })
+
+  it('stores the picture like an upload: a JPEG within Instagram ratios, in the chosen product', async () => {
+    vi.mocked(fetchPicture).mockResolvedValue(await picture(900, 1600))
+    vi.mocked(createAsset).mockResolvedValue({ id: ID_1 } as never)
+    vi.mocked(moveAssetToGroup).mockResolvedValue(true)
+
+    const google = `https://www.google.com/imgres?imgurl=${encodeURIComponent(ADDRESS)}`
+    expect(await importPhotoFromUrlAction(google, GROUP)).toEqual({ asset: { id: ID_1, groupId: GROUP } })
+    expect(vi.mocked(fetchPicture).mock.calls[0]?.[0]).toBe(ADDRESS)
+    const [userId, blob, width, height, options] = vi.mocked(createAsset).mock.calls[0]!
+    expect([userId, width, height, options?.accountId]).toEqual(['user-1', 900, 1125, 'ig-1'])
+    expect([...new Uint8Array(await blob.arrayBuffer()).subarray(0, 3)]).toEqual([0xff, 0xd8, 0xff])
+  })
+
+  it('says what to do instead when there is no usable picture, and stores nothing', async () => {
+    const error = async (url: unknown) => {
+      const result = await importPhotoFromUrlAction(url, '')
+      return 'error' in result ? result.error : null
+    }
+    expect(await error('foto kopi')).toContain('belum lengkap')
+    expect(await error('file:///etc/passwd')).toContain('belum lengkap')
+    expect(await error('data:image/jpeg;base64,AAAA')).toContain('pratinjau')
+    expect(fetchPicture).not.toHaveBeenCalled()
+    vi.mocked(fetchPicture).mockRejectedValueOnce(new RemoteFetchError('File itu bukan gambar JPEG, PNG, WebP, AVIF, atau GIF.'))
+    expect(await error(ADDRESS)).toContain('membuka halaman')
+    vi.mocked(fetchPicture).mockRejectedValueOnce(new RemoteFetchError('Ukurannya melebihi batas.'))
+    expect(await error(ADDRESS)).toContain('10 MB')
+    vi.mocked(fetchPicture).mockRejectedValueOnce(new RemoteFetchError('Server menjawab HTTP 403.'))
+    expect(await error(ADDRESS)).toContain('Simpan gambarnya')
+    vi.mocked(fetchPicture).mockResolvedValueOnce(await picture(120, 90))
+    expect(await error(ADDRESS)).toContain('terlalu kecil')
+    expect(createAsset).not.toHaveBeenCalled()
   })
 })
 
