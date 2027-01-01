@@ -163,7 +163,7 @@ export async function processTemplateJob(job: ContentJob): Promise<void> {
     const scriptText = `${idea.title}\n${script.map(slide => `${slide.title}\n${slide.body}`).join('\n')}`
     // Boost's pictures show the story: an Aset photo that merely shares a word with it would change what it is about.
     const own: ReturnType<typeof pickSlotPhotos> = boostSource ? plan.pages.map(() => ({}))
-      : pickSlotPhotos(applyTemplateFill(set.doc, plan, {}), library, scriptText)
+      : pickSlotPhotos(applyTemplateFill(set.doc, plan, {}), library, scriptText, script.map(slide => slide.visual))
     // The owner's attached image is the cover's photo, before any of Aset, the news or AI.
     const attachedIds = attached ? photoSlotIds(set.doc, plan.pages[0]) : []
     const ownCover = attachedIds.length > 0
@@ -192,9 +192,10 @@ export async function processTemplateJob(job: ContentJob): Promise<void> {
       : null
     await watch.check()
     // A news story's slot waits for an official photo the owner uploads, never a made-up picture of the event. Boost's
-    // slides take an illustration instead, labelled as AI.
-    const wanted = request.aiPhotos && (!source || boostSource)
-      ? plan.pages.flatMap((_, page) => photoSlotIds(set.doc, plan.pages[page]).filter(id => !(page === 0 && ownCover) && !own[page]?.[id]).map(id => ({ page, id })))
+    // slides, and any news slide whose picture the owner described, take an illustration instead.
+    const wanted = request.aiPhotos
+      ? plan.pages.flatMap((_, page) => source && !boostSource && !script![page]?.visual ? []
+        : photoSlotIds(set.doc, plan.pages[page]).filter(id => !(page === 0 && ownCover) && !own[page]?.[id]).map(id => ({ page, id })))
       : []
     // With AI photos the post costs half a Desain AI post of its length; the script written above is part of that.
     // A script written here has at most AUTO_SLIDES.max slides, the top of the price Buat showed.
@@ -234,7 +235,7 @@ export async function processTemplateJob(job: ContentJob): Promise<void> {
       const shape = node ? slotShape(node.size.width, node.size.height) : 'square'
       const slide = script![page] ?? script![0]
       try {
-        const prompt = boostSource
+        const prompt = boostSource || source
           ? boostIllustrationPrompt(idea.title, slide, { scene: visuals?.scenes[page], mood: visuals?.mood, shape })
           : slotPhotoPrompt(idea.title, slide)
         const assetId = await drawSlotPhoto(job, prompt, shape, watch!.signal, locale)

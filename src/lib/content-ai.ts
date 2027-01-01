@@ -179,8 +179,17 @@ const productsField = (products: ProductCandidate[]) => `"productGroupIds": ${pr
 /** The owner's script as prompt text: each slide's label, then the exact text of its image. */
 const describeScript = (script: ScriptSlide[]) =>
   script
-    .map((slide, index) => `Slide ${index + 1}${slide.label ? ` (${slide.label})` : ''}:\n${quote(scriptHeadline(slide))}`)
+    .map((slide, index) => `Slide ${index + 1}${slide.label ? ` (${slide.label})` : ''}:\n${quote(scriptHeadline(slide))}${slide.visual ? `\nGambar yang diminta owner untuk slide ${index + 1} (bukan teks slide, wajib diikuti di scene/ilustrasi):\n${quote(slide.visual)}` : ''}`)
     .join('\n')
+
+/** The plan with each slide's picture as the owner asked it in front of its scene, whatever the planner made of it. */
+export const withAskedPictures = (plan: ContentPlan, script: ScriptSlide[] | null): ContentPlan => ({
+  ...plan,
+  slides: plan.slides.map((slide, index) => {
+    const asked = script?.[index]?.visual
+    return asked ? { ...slide, scene: truncate(`The owner asked this picture to show: ${asked}. ${slide.scene}`, sceneLimit(plan.slides.length === 1)) } : slide
+  }),
+})
 
 export function buildContentMessages(
   topic: string,
@@ -370,14 +379,15 @@ export function planContent<T>(
       const hooks = script ? { templates: [], source: 'approved-script' } : await retrieveHooks(request.topic)
       Object.assign(input, { hookIds: hooks.templates.map((h) => h.id), hookSource: hooks.source })
       if (pola) {
-        const plan = await writePolaPlan(request, brand, products, script, language, hooks.templates, signal)
+        const plan = withAskedPictures(await writePolaPlan(request, brand, products, script, language, hooks.templates, signal), script)
         return { plan, saved: await save(plan) }
       }
       if (template) {
-        const plan = await writeTemplatePlan(userId, request, template, brand, products, script, language, input, signal)
+        const written = await writeTemplatePlan(userId, request, template, brand, products, script, language, input, signal)
+        const plan = written && withAskedPictures(written, script)
         if (plan) return { plan, saved: await save(plan) }
       }
-      const plan = parseContentPlan(
+      const plan = withAskedPictures(parseContentPlan(
         await chatCompletion(
           buildContentMessages(
             request.topic,
@@ -399,7 +409,7 @@ export function planContent<T>(
         products,
         attachment !== null,
         script,
-      )
+      ), script)
       return { plan, saved: await save(plan) }
     },
     { units: request.slides, logOutput: ({ plan }) => plan },
@@ -581,7 +591,7 @@ async function writeTemplatePlan(
 }
 
 /** Strategy angles can contain unverified claims; writers use brand facts, not pillar drafts. */
-function describeWritingBrand(brand: BrandContext): string {
+export function describeWritingBrand(brand: BrandContext): string {
   return describeBrand({ ...brand, strategy: brand.strategy ? { ...brand.strategy, pillars: brand.strategy.pillars.map((pillar) => ({ ...pillar, detail: '' })) } : null })
 }
 
@@ -784,6 +794,10 @@ export const fitScript = (script: ScriptSlide[], max: number): ScriptSlide[] =>
 export const resizeRequest = ({ slides, text }: { slides: number; text: string }): string =>
   `Ubah skrip di bawah menjadi tepat ${slides} slide. Pertahankan hook, poin terpenting, gaya bahasa, dan ajakannya; gabungkan atau ringkas poin kalau slidenya berkurang, pecah poin yang padat kalau bertambah. Slide yang memuat beberapa poin itu sempit dan kelebihannya terpotong: title paling banyak 8 kata, kalimat pengantar paling banyak 8 kata, dan paling banyak 4 poin yang masing-masing paling banyak 7 kata. Kalau semua poin tidak muat, pilih yang terpenting. Angka di hook atau isi (misalnya "4 cara") harus sama dengan jumlah poin yang benar-benar tertulis di slide.\n\n${text}`
 
+/** A slide's picture in a script: what it shows, nothing about style or layout, which the design decides. */
+export const VISUAL_RULE =
+  'visual: petunjuk gambar slide itu untuk owner awam, satu kalimat sederhana dalam bahasa skrip, maksimal 20 kata: benda, orang, atau kejadian nyata yang membuat isi slide langsung terbayang, berbeda di tiap slide. Jangan menulis gaya, warna, tata letak, teks, logo, atau tokoh terkenal, misalnya "Tangan menuang air panas ke bubuk kopi di saringan kertas".'
+
 /** What an inner script slide's body holds at each density; never applied to the cover. */
 const SCRIPT_BODY: Record<TextDensity, string> = {
   padat: '2–3 poin sangat singkat dengan awalan "- " (misalnya "- In the room"), tanpa kalimat penjelasan dan tanpa baris Tips.',
@@ -817,6 +831,7 @@ export function buildScriptMessages(
         '- Kalau 1 slide: title berisi hook, body berisi isi inti yang langsung bermanfaat; aturan cover tanpa isi tidak berlaku.',
         `- Cover: ${COVER_RULE} title berisi hook tersebut; body cover berisi subheading tersebut atau string kosong ("").`,
         '- title pada slide isi: poin utamanya, maksimal 12 kata, misalnya "IN = Di dalam atau periode waktu yang luas". Batas 12 kata ini bukan untuk hook.',
+        `- ${VISUAL_RULE}`,
         `- body slide isi: sisa teks yang tertulis di gambar, baris dipisah \\n: ${SCRIPT_BODY[density]} title dan body bersama maksimal ${HEADLINE_MAX_LENGTH} karakter, jadi pilih contoh yang paling jelas.`,
         '- Pada carousel 3 slide atau lebih, title pada slide CTA khusus: satu ajakan singkat; body kosong atau satu kalimat pendukung bila diperlukan. Pada carousel 2 slide, slide terakhir tetap memakai aturan slide isi agar janji hook terjawab.',
         `- ${densityRule(density)}`,
@@ -827,7 +842,7 @@ export function buildScriptMessages(
         '',
         `- ${ILLUSTRATION_RULE}`,
         '- Periksa sebelum menjawab: (1) hapus slide isi yang bisa dibuang tanpa kehilangan info baru; (2) kalau frasa atau poin yang sama muncul di dua slide, tulis ulang salah satunya; (3) kalau arahan menyebut audiens, hook dan minimal satu slide isi menggambarkan momen nyata mereka (siapa, kapan, sedang apa), bukan kata umum seperti "rutinitas aktif" atau "pilihan aktivitas".',
-        'Format JSON: {"slides": [{"label": "…", "title": "…", "body": "…"}]}',
+        'Format JSON: {"slides": [{"label": "…", "title": "…", "body": "…", "visual": "…"}]}',
         ...(assets.length > 0 ? ['', `Foto asli milik brand (deskripsinya fakta yang boleh dipakai di teks, mis. bentuk atau suasana tempatnya; pakai juga fasilitas lain di sini yang relevan dengan audiens):\n${assets.map((asset) => `- ${asset.title}${asset.description ? ` — ${asset.description}` : ''}`).join('\n')}`] : []),
         '',
         `Ide:\n${quote(idea)}`,
@@ -846,9 +861,9 @@ export function buildScriptMessages(
 }
 
 /**
- * What a script is written from besides the brand: the owner's photo groups, as facts. A script holds the slides'
- * text only: what each slide shows and how it is laid out is decided when the post is planned and its images made
- * (the owner's decision of 2026-11-25: the Visual and Layout lines confused more than they helped).
+ * What a script is written from besides the brand: the owner's photo groups, as facts. Each slide also names what its
+ * picture shows, which the owner can change (asked for on 2027-01-01); how it is laid out is still decided when the
+ * images are made (the Layout line of before 2026-11-25 confused more than it helped).
  */
 export interface ScriptSources {
   assets: ProductCandidate[]

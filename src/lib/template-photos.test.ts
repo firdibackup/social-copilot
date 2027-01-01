@@ -37,6 +37,11 @@ describe('pickSlotPhotos', () => {
     expect(pickSlotPhotos(repeated, photos, '')).toEqual([{ a: 'eskopi' }, { a: 'croissant' }])
   })
 
+  it("follows the owner's picture instruction over the page's words, and leaves the slot empty when no photo fits it", () => {
+    const filled = doc([slot('a'), text('t', 'Es kopi')], [slot('b'), text('t', 'Es kopi')])
+    expect(pickSlotPhotos(filled, photos, 'kopi', ['Roti hangat di meja', 'Gunung bersalju'])).toEqual([{ a: 'croissant' }, {}])
+  })
+
   it('falls back to the whole script when the page has no matching words', () => {
     const filled = doc([slot('a'), text('t', 'Judul')])
     expect(pickSlotPhotos(filled, photos, 'Cerita croissant kami')).toEqual([{ a: 'croissant' }])

@@ -5,9 +5,9 @@ import enMessages from '../../messages/en/editor.json'
 /** A post's slide-by-slide script, written by the AI from an idea and edited by the owner. Shared by the editor and the server. */
 import { isObject, lengthOf, truncate } from './content-basics'
 import { HEADLINE_MAX_LENGTH, MAX_SLIDES } from './image-options'
-import { SCRIPT_LABEL_MAX_LENGTH, SCRIPT_TITLE_MAX_LENGTH, slideIssue, type ScriptSlide } from './script-check'
+import { SCRIPT_LABEL_MAX_LENGTH, SCRIPT_TITLE_MAX_LENGTH, SCRIPT_VISUAL_MAX_LENGTH, slideIssue, type ScriptSlide } from './script-check'
 
-export { BULLET, SCRIPT_LABEL_MAX_LENGTH, SCRIPT_TITLE_MAX_LENGTH, scriptHeadline, type ScriptSlide } from './script-check'
+export { BULLET, SCRIPT_LABEL_MAX_LENGTH, SCRIPT_TITLE_MAX_LENGTH, SCRIPT_VISUAL_MAX_LENGTH, scriptHeadline, type ScriptSlide } from './script-check'
 
 const text = (value: unknown) => (typeof value === 'string' ? value.replace(/\r\n/g, '\n').trim() : '')
 
@@ -24,6 +24,9 @@ export function clip(value: string, max: number): string {
   return (space > 0 ? head.slice(0, space) : head).trimEnd()
 }
 
+const oneLine = (value: unknown) => text(value).replace(/\s+/g, ' ')
+const withVisual = (slide: ScriptSlide, visual: string): ScriptSlide => (visual ? { ...slide, visual } : slide)
+
 /** One slide of the AI's answer, trimmed to what fits: the body gives way so the image text stays within its limit. */
 export function cleanScriptSlide(value: unknown): ScriptSlide | null {
   if (!isObject(value)) return null
@@ -31,7 +34,7 @@ export function cleanScriptSlide(value: unknown): ScriptSlide | null {
   const title = truncate(text(value.title), SCRIPT_TITLE_MAX_LENGTH)
   const room = HEADLINE_MAX_LENGTH - (title ? lengthOf(title) + 1 : 0)
   const body = clip(text(value.body), room)
-  return title || body ? { label, title, body } : null
+  return title || body ? withVisual({ label, title, body }, clip(oneLine(value.visual), SCRIPT_VISUAL_MAX_LENGTH)) : null
 }
 
 /** Why the slide can't be made as written, or null. A single post's one slide gets the single post's text limit. */
@@ -51,7 +54,7 @@ export function parseScript(value: unknown, locale: Locale = 'id'): { script: Sc
   const script: ScriptSlide[] = []
   for (const [index, raw] of value.entries()) {
     if (!isObject(raw)) return { error: t('message8') }
-    const slide = { label: text(raw.label), title: text(raw.title), body: text(raw.body) }
+    const slide = withVisual({ label: text(raw.label), title: text(raw.title), body: text(raw.body) }, oneLine(raw.visual))
     const problem = slideProblem(slide, index + 1, value.length === 1, locale)
     if (problem) return { error: problem }
     script.push(slide)
@@ -59,14 +62,14 @@ export function parseScript(value: unknown, locale: Locale = 'id'): { script: Sc
   return { script }
 }
 
-// "Visual: …" or "Layout: …" in a slide: a note line of scripts written before 2026-11-25. Scripts no longer carry
-// them; such a line is left out, so it never becomes text on the image.
-const NOTE_LINE = /^\s*(visual|layout)\s*:/i
+// "Gambar: …" in a slide says what its picture shows ("Visual: …" in scripts written before 2026-11-25). Their "Layout: …"
+// is left out, so it never becomes text on the image.
+const NOTE_LINE = /^\s*(gambar|visual|picture|layout)\s*:/i
 
 // "Slide 2 — Isi", also with "-", "–" or ":" or without a label; "Slide 2 hari lagi" is text.
 const SLIDE_LINE = /^\s*slide\s+\d+\s*(?:[—–:-]\s*(.*?))?\s*$/i
 
-/** A script as the composer's text: each slide's "Slide N — label" line, its title, then its body, a blank line apart. */
+/** A script as text: each slide's "Slide N — label" line, its title, its body, then its picture, a blank line apart. */
 export const scriptToText = (script: ScriptSlide[]): string =>
   script
     .map((slide, index) =>
@@ -74,6 +77,7 @@ export const scriptToText = (script: ScriptSlide[]): string =>
         `Slide ${index + 1}${slide.label ? ` — ${slide.label}` : ''}`,
         slide.title,
         slide.body,
+        slide.visual && `Gambar: ${slide.visual}`,
       ].filter(Boolean).join('\n'),
     )
     .join('\n\n')
@@ -97,7 +101,7 @@ export function scriptLines(value: string): ScriptLine[] {
     }
     if (slide < 0) return { kind: 'intro', slide }
     const note = NOTE_LINE.exec(line)?.[1]?.toLowerCase()
-    if (note === 'visual' || note === 'layout') return { kind: note, slide }
+    if (note) return { kind: note === 'layout' ? 'layout' : 'visual', slide }
     if (titled || !line.trim()) return { kind: 'body', slide }
     titled = true
     return { kind: 'title', slide }
@@ -115,11 +119,11 @@ export function splitScriptText(value: string): { intro: string; slides: ScriptS
       .filter((_, at) => lines[at].slide === slide && lines[at].kind === kind)
       .join('\n')
       .trim()
-  const slides = Array.from({ length: count }, (_, slide) => ({
+  const slides = Array.from({ length: count }, (_, slide) => withVisual({
     label: join(slide, 'slide').match(SLIDE_LINE)?.[1] ?? '',
     title: join(slide, 'title'),
     body: join(slide, 'body'),
-  }))
+  }, oneLine(join(slide, 'visual').replace(NOTE_LINE, ''))))
   return { intro: join(-1, 'intro'), slides }
 }
 

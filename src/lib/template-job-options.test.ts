@@ -34,6 +34,17 @@ describe('slotPhotoPrompt', () => {
   })
 })
 
+describe('a picture the owner described', () => {
+  const slide = { title: 'Biji pilihan', body: '', visual: 'Karung biji kopi di gudang kayu' }
+
+  it('is what both prompts draw, in place of the scene the AI chose', () => {
+    expect(slotPhotoPrompt('Kopi', slide)).toContain('Karung biji kopi di gudang kayu')
+    const prompt = boostIllustrationPrompt('Kopi', slide, { scene: 'A train ticket gate', mood: '', shape: 'tall' })
+    expect(prompt).toContain('Karung biji kopi di gudang kayu')
+    expect(prompt).not.toContain('train ticket')
+  })
+})
+
 describe('boostIllustrationPrompt', () => {
   const slide = { title: 'Tarif naik Rp1.000', body: 'Mulai 1 Januari.' }
 

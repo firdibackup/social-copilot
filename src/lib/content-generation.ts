@@ -2,6 +2,8 @@ import 'server-only'
 import { aiErrorMessage, loadAccountBrandContext } from './ai'
 import { listProductGroups } from './assets'
 import { loadAttachment } from './attachments'
+import { loadBoostSource } from './boost-job'
+import { writeBoostScript } from './boost-script'
 import { listReferenceOptions, listReferencePool } from './brand'
 import { pickFirst, pickRandom, planReferenceImages, slideRoles } from './brand-options'
 import { getConnectedAccountId } from './connection'
@@ -13,6 +15,7 @@ import { contentAttemptActive, GenerationCancelled, watchGeneration } from './ge
 import { getAccountIdea, getIdeaBrief } from './ideas'
 import { postSource, recordPostOrigin } from './post-origins'
 import { ContentError, createContentPost, type SlideReference } from './posts'
+import type { ScriptSlide } from './script-check'
 import { db, unwrap } from './supabase'
 import { groupPacks, isPackReference, PACK_PREFIX, packTemplates, startingReference } from './template-options'
 import { listTemplateBank } from './templates'
@@ -33,10 +36,18 @@ export async function processContentJob(job: ContentJob): Promise<void> {
       if (!idea) throw new ContentError('Ide sudah dihapus.')
       const { resize } = job.payload
       const fit: [string?, { min: number; max: number }?] = resize ? [resizeRequest(resize), { min: resize.slides, max: resize.slides }] : []
-      await writeScript(job.user_id, idea, async (script) => {
+      const store = async (script: ScriptSlide[]) => {
         await watch!.check()
         unwrap(await db().rpc('finish_script_job', { p_post_id: job.post_id, p_lease: job.lease, p_script: script }))
-      }, job.payload.brief || await getIdeaBrief(job.user_id, idea.id), brand, watch.signal, job.payload.density, language, await loadScriptSources(job.user_id, job.account_id), ...fit)
+      }
+      // A Boost FYP story is written from its article, as when its carousel is made in one go.
+      const boost = idea.trendId && !resize ? await loadBoostSource(idea.trendId, language === 'en' ? 'en' : 'id', watch.signal) : null
+      if (boost) {
+        await watch.check()
+        await writeBoostScript(job.user_id, idea.id, boost.story, brand, language, store, watch.signal)
+        return
+      }
+      await writeScript(job.user_id, idea, store, job.payload.brief || await getIdeaBrief(job.user_id, idea.id), brand, watch.signal, job.payload.density, language, await loadScriptSources(job.user_id, job.account_id), ...fit)
       return
     }
     const request = job.payload.request

@@ -25,6 +25,8 @@ import {
   buildIdeasReviewMessages,
   reviewIdeas,
   writerCompletion,
+  withAskedPictures,
+  type ContentPlan,
 } from './content-ai'
 import type { ContentRequest } from './content-options'
 import { gatherIdeaMaterial } from './idea-material'
@@ -904,7 +906,7 @@ describe('requests', () => {
       expect(messages.every((message) => typeof message.content === 'string')).toBe(true)
       const script = [{ label: 'Hook', title: 'Gerak bersama', body: '', visual: 'Foto Outdoor Gym', layout: 'Foto penuh; judul di atas' }]
       const ideas = parseIdeas(JSON.stringify({ ideas: Array.from({ length: 3 }, (_, i) => ({ title: `Ide ${i}`, script })) }))
-      expect(ideas[0].script).toEqual([{ label: 'Hook', title: 'Gerak bersama', body: '' }])
+      expect(ideas[0].script).toEqual([{ label: 'Hook', title: 'Gerak bersama', body: '', visual: 'Foto Outdoor Gym' }])
     })
 
     it('tells the idea writer today\'s date, so a dated fact can be recognised as past', () => {
@@ -1092,5 +1094,17 @@ describe('readParts', () => {
   it('drops the numbers the writer put in front of its steps', () => {
     const parts = readParts({ judul: ['Air jangan', 'mendidih'], langkah: ['1. Didihkan air.', '2) Tunggu.', 'Tuang.', '3. '] })
     expect(parts.langkah).toEqual(['Didihkan air.', 'Tunggu.', 'Tuang.'])
+  })
+})
+
+describe('withAskedPictures', () => {
+  const slide = { headline: 'Seduh 3 menit', scene: 'A kettle on a stove', productGroupIds: [] } as unknown as ContentPlan['slides'][number]
+  const plan: ContentPlan = { title: '', caption: '', slides: [slide, slide] }
+
+  it("puts the owner's picture in front of the planner's scene, and leaves the other slides alone", () => {
+    const { slides } = withAskedPictures(plan, [{ label: '', title: 'Seduh', body: '', visual: 'Kucing oranye di dapur' }, { label: '', title: 'Saring', body: '' }])
+    expect(slides[0].scene).toMatch(/Kucing oranye di dapur.*A kettle on a stove/)
+    expect(slides[1]).toBe(slide)
+    expect(withAskedPictures(plan, null).slides).toEqual(plan.slides)
   })
 })
