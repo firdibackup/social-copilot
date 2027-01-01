@@ -2,6 +2,7 @@
 
 import { ChevronDown, type LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
+import type { BrandColor } from '@/lib/brand-options'
 import type { ReferenceOption, ProductOption } from '@/lib/content-options'
 import type { TextDensity } from '@/lib/density-options'
 
@@ -21,6 +22,8 @@ export interface CardContext {
   defaultDensity: TextDensity
   /** Brand › Referensi groups the bulk card can pin as the design. */
   references: ReferenceOption[]
+  /** The brand as the bulk card's Desain panel shows it (loadMimoSupport). */
+  brand: { colors: BrandColor[]; name: string; website: string | null; handle: string; instagram: string | null }
 }
 
 export const NUMBER = 'inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-accent-soft text-[11px] font-semibold text-accent'

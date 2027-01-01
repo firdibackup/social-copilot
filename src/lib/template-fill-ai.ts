@@ -37,6 +37,14 @@ export function buildTemplateFillMessages(script: readonly ScriptSlide[], slots:
   ]
 }
 
+/** `clip`, but a sentence cut in the middle ends at its last comma when half of it stands before: never "…, dan beri". */
+function clipClause(value: string, max: number): string {
+  const cut = clip(value, max)
+  if (cut === value || /[.!?]$/.test(cut)) return cut
+  const comma = Math.max(...[', ', '; ', ': '].map((mark) => cut.lastIndexOf(mark)))
+  return comma >= cut.length / 2 ? cut.slice(0, comma) : cut
+}
+
 /**
  * Every slot's text from the model's answer, clipped to its box; a slot it left out takes the script's own text for
  * that role. Throws AiOutputError when the answer has no texts at all.
@@ -48,7 +56,7 @@ export function parseTemplateFill(content: string, script: readonly ScriptSlide[
   const texts: Record<string, string> = {}
   for (const slot of slots) {
     const value = typeof answer[slot.key] === 'string' ? (answer[slot.key] as string).replace(/\r\n/g, '\n').trim() : ''
-    texts[slot.key] = clip(value || scriptFallback(slot, script), slot.max)
+    texts[slot.key] = clipClause(value || scriptFallback(slot, script), slot.max)
   }
   const caption = typeof json?.caption === 'string' ? clip(json.caption.replace(/\r\n/g, '\n').trim(), TEMPLATE_CAPTION_MAX) : ''
   return { texts, caption }

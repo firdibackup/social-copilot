@@ -216,7 +216,8 @@
     "message20": "Create new content",
     "message21": "Instagram isn't connected or needs reconnecting. You can still schedule posts, but publishing will fail until you connect your account in",
     "message22": "Settings",
-    "message23": "Threads isn't connected or needs reconnecting. The Threads version will fail to publish until you connect Threads in"
+    "message23": "Threads isn't connected or needs reconnecting. The Threads version will fail to publish until you connect Threads in",
+    "tiktokReconnect": "TikTok isn't connected or needs reconnecting. The TikTok version will fail to publish until you connect TikTok in"
   },
   "generationProgress": {
     "message1": "Reading your brief and brand context",
@@ -275,7 +276,13 @@
     "message3": "Try again",
     "message4": "Photo {v0}, remove",
     "message5": "Done",
-    "empty": "No photos in Assets yet. Upload some here."
+    "empty": "No photos in Assets yet. Upload some here.",
+    "emptyAi": "No AI creations yet."
+  },
+  "assetSource": {
+    "label": "Image source",
+    "mine": "My photos",
+    "ai": "AI creations"
   },
   "platformDialog": {
     "message1": "Couldn't reach the server. Try again.",
@@ -294,7 +301,11 @@
     "message14": "Cancel",
     "message15": "Saving…",
     "message16": "Save",
-    "message17": "Publish to {v0}"
+    "message17": "Publish to {v0}",
+    "tiktokOn": "Included",
+    "tiktokOff": "Not set up for this post",
+    "tiktokSetUp": "Set up",
+    "tiktokSetUpLabel": "Set up posting to TikTok"
   },
   "postMockup": {
     "message1": "Post preview",
@@ -360,18 +371,18 @@
   },
   "referencePicker": {
     "message1": "Couldn't load references. Try again.",
-    "message2": "Automatic (Carousely templates)",
+    "message2": "Automatic (Carousely design)",
     "message3": "None",
     "message4": "Browse and choose design references",
     "message5": "Reference",
     "message6": "Choose a design reference",
     "message7": "Close",
-    "message8": "Automatic (Carousely templates)",
-    "message9": "Carousely design templates for the brand's style: one set of cover, inner and CTA. Colours and fonts still come from the brand kit.",
+    "message8": "Automatic (Carousely design)",
+    "message9": "Follows your Instagram carousels when you have one. Otherwise the Carousely design: cover, inner slides and CTA in a clean layout. Colours from the chosen palette or the brand kit.",
     "message10": "No reference",
-    "message11": "AI designs from your brand kit without following a reference.",
+    "message11": "The Carousely design in your brand kit's colours, without following a reference.",
     "message12": "Try again",
-    "description": "Automatic uses Carousely templates. Pick one of the brand's reference groups when the slides must follow your own design exactly: cover, inner slides and CTA.",
+    "description": "Automatic follows your Instagram carousels, or the Carousely design when you have none. Pick one of the brand's reference groups when the slides must follow your own design exactly: cover, inner slides and CTA.",
     "images": "{count, plural, one {# image} other {# images}}"
   },
   "scheduleButton": {
@@ -436,6 +447,9 @@
     "message5": "Saved"
   },
   "statusNote": {
+    "reel": "This post goes out as a Reel. The picture below is its cover. Change the video and its cover in the video editor.",
+    "openVideo": "Open in video editor",
+    "seePlans": "See plans",
     "message1": "The last publishing attempt is unconfirmed, so this post is locked to avoid publishing twice. Choose Try again (we'll check Instagram first) or Duplicate to edit a copy.",
     "message2": "Attempt ",
     "message3": "Retrying at",
@@ -461,7 +475,13 @@
     "publishedThreads": "Published on Threads",
     "storyReady": "The first slide will also be shared to Story after this post is published.",
     "storyPublishing": "The first slide is being shared to Story in the background.",
-    "storyPublished": "Story published."
+    "storyPublished": "Story published.",
+    "tiktokReady": "TikTok will publish after this post is out.",
+    "tiktokQueued": "The TikTok version is waiting to publish.",
+    "tiktokPublishing": "TikTok is processing this post. It can take a few minutes to appear on your profile.",
+    "tiktokPublished": "Published on TikTok.",
+    "tiktokView": "View on TikTok",
+    "tiktokFailed": "The post failed to publish on TikTok."
   },
   "threadsActions": {
     "message1": "Invalid Threads chain.",
@@ -560,6 +580,7 @@
   },
   "publishChecks": {
     "message1": "Choose at least 1 photo.",
+    "reelHeld": "Automatic publishing of reels is not open for your account yet. Download the video, then upload it to Instagram yourself.",
     "needsThreads": "Threads isn't connected or needs reconnecting. Connect it in Settings, or disable Threads for this post."
   },
   "density": {
@@ -601,7 +622,6 @@
     "resetFailed": "Couldn’t restore the original image. Try again.",
     "noOriginal": "The original image is no longer available.",
     "noText": "No text or elements to separate on this slide. No credits were used.",
-    "autoPreparing": "Magic split for this slide is being prepared automatically. Wait a moment.",
     "alreadyLayered": "This slide already has layers. Open Edit design, then use Magic split to separate an object.",
     "busy": "This slide is being processed. Please wait.",
     "tooManySlides": "A post holds at most {count} slides.",
@@ -915,6 +935,7 @@
     "pickImage": "Choose an image",
     "pickThis": "Add this image",
     "libraryEmpty": "No images yet. Upload some in Assets.",
+    "libraryEmptyAi": "No AI creations yet.",
     "libraryFailed": "Images couldn't load.",
     "back": "Back",
     "text": "Text",
@@ -971,9 +992,6 @@
       "stepFinish": "Preparing layers…",
       "wait": "Usually under a minute. Don't close this page."
     },
-    "autoBusy": "Preparing magic split for slide {slide}…",
-    "autoSlow": "Magic split for this slide is still being prepared. Try again in a moment.",
-    "autoCancel": "Cancel",
     "magicBusy": "Magic split on slide {slide}…",
     "weight": "Weight",
     "weights": {
@@ -1392,7 +1410,8 @@
     "colors": {
       "title": "Colours",
       "brand": "Brand",
-      "template": "Template"
+      "template": "Template",
+      "presets": "Ready palettes"
     },
     "noColors": "Your brand has no colours yet, so templates keep their own.",
     "brandLink": "Open Brand",
@@ -1445,6 +1464,98 @@
       "locked": "The post is being published or already is, so its image can't change. This revision's quota was returned.",
       "storage": "Your storage is full. Your old image is safe and this revision's quota was returned.",
       "stopped": "The work stopped on our server. Your old image is safe and this revision's quota was returned."
+    }
+  },
+  "tiktokDialog": {
+    "title": "Post to TikTok",
+    "close": "Close",
+    "publishing": "TikTok is processing this post. It can take a few minutes to appear on your profile.",
+    "published": "This post is live on TikTok.",
+    "view": "View on TikTok",
+    "notConnected": "Connect a TikTok account first to send this post there.",
+    "expired": "TikTok access expired or was revoked. Reconnect to continue.",
+    "connect": "Connect TikTok",
+    "reconnect": "Reconnect TikTok",
+    "offline": "Couldn't reach the server. Try again.",
+    "loading": "Reading your TikTok account…",
+    "retry": "Try again",
+    "postingAs": "Posting as <strong>{name}</strong>",
+    "preview": "Slides to post",
+    "slide": "Slide {number}",
+    "noPhotos": "There are no finished slides to post yet.",
+    "titleLabel": "TikTok title",
+    "titleHint": "Optional.",
+    "captionLabel": "TikTok description",
+    "videoCaptionLabel": "TikTok caption",
+    "captionHint": "Filled in from this post's caption. You can change it for TikTok only.",
+    "privacyLabel": "Who can view this post",
+    "privacyPlaceholder": "Choose who can view",
+    "privacy": {
+      "PUBLIC_TO_EVERYONE": "Everyone",
+      "MUTUAL_FOLLOW_FRIENDS": "Friends",
+      "FOLLOWER_OF_CREATOR": "Followers",
+      "SELF_ONLY": "Only me"
+    },
+    "brandedNotPrivate": "Branded content visibility cannot be set to private.",
+    "comments": "Allow comments",
+    "commentsOff": "Comments are turned off in your TikTok account settings.",
+    "previewVideo": "Video preview",
+    "tooLong": "This video is longer than your TikTok account allows, {seconds} seconds.",
+    "duet": "Allow Duet",
+    "duetOff": "Duet is turned off on your TikTok account.",
+    "stitch": "Allow Stitch",
+    "stitchOff": "Stitch is turned off on your TikTok account.",
+    "processing": "After it is sent, TikTok may take a few minutes to show the video on your profile.",
+    "aigc": "Label as AI-generated content",
+    "aigcHint": "Turn this off if every image is your own photo or design.",
+    "commercial": "Disclose commercial content",
+    "commercialHint": "Turn this on if the post promotes yourself, your business or a third party.",
+    "yourBrand": "Your brand",
+    "yourBrandHint": "You are promoting yourself or your own business.",
+    "brandedContent": "Branded content",
+    "brandedContentHint": "You are promoting another brand or a third party pays you.",
+    "pickOne": "You need to indicate if your content promotes yourself, a third party, or both.",
+    "labelPromo": "{kind, select, video {Your video} other {Your photo}} will be labeled as 'Promotional content'.",
+    "labelPaid": "{kind, select, video {Your video} other {Your photo}} will be labeled as 'Paid partnership'.",
+    "declaration": "By posting, you agree to TikTok's <music>Music Usage Confirmation</music>.",
+    "declarationBranded": "By posting, you agree to TikTok's <branded>Branded Content Policy</branded> and <music>Music Usage Confirmation</music>.",
+    "nowNote": "The post is sent to TikTok now and can take a few minutes to appear on your profile.",
+    "scheduleNote": "Sent to TikTok once this post goes out on schedule. It can then take a few minutes to appear on your profile.",
+    "remove": "Don't post to TikTok",
+    "cancel": "Cancel",
+    "saving": "Saving…",
+    "postNow": "Post to TikTok now",
+    "save": "Save for TikTok"
+  },
+  "tiktokActions": {
+    "unavailable": "Posting to TikTok isn't available for your account yet.",
+    "cannotPost": "This TikTok account can't post any more right now. Try again later.",
+    "reconnect": "TikTok access expired or was revoked. Reconnect it in Settings.",
+    "unreachable": "Couldn't read your TikTok account. Try again in a moment.",
+    "invalid": "Invalid request.",
+    "saveFailed": "Couldn't save the TikTok choices. Try again.",
+    "slidesInProgress": "Wait until every slide is finished.",
+    "alreadyOut": "This post was just published. Reload the page, then open Post to TikTok again.",
+    "content": {
+      "logo": "TikTok doesn't accept images an app has put a logo on. Turn Logo off, then make the slides again.",
+      "brand": "TikTok doesn't accept a brand name, account or website placed on the picture. Remove that text from the slide, then try again.",
+      "not_original": "TikTok only accepts original content. This video uses a clip from another platform. Replace that clip with footage of your own."
+    },
+    "options": {
+      "title_too_long": "A TikTok title can be at most 90 characters.",
+      "caption_too_long": "A TikTok description can be at most 4,000 characters.",
+      "privacy_missing": "Choose who can view the post on TikTok.",
+      "privacy_not_allowed": "This TikTok account doesn't allow that audience.",
+      "branded_private": "Branded content visibility cannot be set to private.",
+      "comment_disabled": "Comments are turned off in your TikTok account settings.",
+      "duet_disabled": "Duet is turned off on your TikTok account.",
+      "stitch_disabled": "Stitch is turned off on your TikTok account."
+    },
+    "save": {
+      "not_found": "Post not found.",
+      "tiktok_locked": "This post is published or publishing on TikTok.",
+      "tiktok_not_out": "This post isn't published yet, so it can't be sent to TikTok now.",
+      "tiktok_no_photo": "There are no finished slides to post yet."
     }
   }
 }

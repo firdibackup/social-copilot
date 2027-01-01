@@ -8,7 +8,7 @@ import { refresh } from 'next/cache'
 import { aiErrorMessage } from '@/lib/ai'
 import { tagAssets } from '@/lib/asset-ai'
 import { isAssetCategory, parseTagInput, MAX_ASSET_TAGS, TAG_MAX_LENGTH } from '@/lib/asset-options'
-import { requireAccount } from '@/lib/auth'
+import { requireAccount, type AccountScope } from '@/lib/auth'
 import {
   AssetInUseError,
   createAsset,
@@ -27,7 +27,8 @@ import { describeError } from '@/lib/errors'
 import { isUuid } from '@/lib/params'
 import { FileTooLargeError, listCleanupCandidates, StorageFullError } from '@/lib/storage-quota'
 import { storageFullMessage, fileTooLargeMessage } from '@/lib/storage-quota-options'
-import { RemoteFetchError } from '@/lib/web-fetch'
+import { SlideImageError, toWebsiteJpeg } from '@/lib/slide-image'
+import { fetchPicture, RemoteFetchError, unwrapGoogleLink } from '@/lib/web-fetch'
 import { catalogWebsiteAssets } from '@/lib/website-ai'
 import { importWebsiteAssets } from '@/lib/website-import'
 
@@ -50,13 +51,47 @@ const selectedIds = (formData: FormData) => [...new Set(formData.getAll('id').fi
 /** Receives a JPEG already cropped and resized in the browser (see toInstagramJpeg), and files it under `groupId`. */
 export async function uploadAsset(formData: FormData): Promise<UploadResult> {
   const t = await getTranslations('assets')
-  const { userId, accountId } = await requireAccount()
+  const scope = await requireAccount()
   const file = formData.get('file')
   if (!(file instanceof Blob)) return { error: t('actions.text1') }
+  return storePhoto(scope, file, Number(formData.get('width')), Number(formData.get('height')), formData.get('groupId'))
+}
 
+const MAX_LINKED_BYTES = 10 * 1024 * 1024
+
+/**
+ * A picture from the web, by the address the owner copied ("Salin alamat gambar"): fetched here (public addresses only,
+ * judged by its bytes), cropped and re-encoded like an upload, and stored as one. The address is never logged.
+ */
+export async function importPhotoFromUrlAction(url: unknown, groupId: unknown): Promise<UploadResult> {
+  const t = await getTranslations('assets')
+  const scope = await requireAccount()
+  if (typeof url !== 'string' || !url.trim()) return { error: t('fromUrl.invalid') }
+  // What Google Images gives for a picture that was not opened yet: its tiny preview, written into the address itself.
+  if (/^\s*data:/i.test(url)) return { error: t('fromUrl.preview') }
+  const address = unwrapGoogleLink(url)
+  if (address.length > 4096 || !/^https?:\/\//i.test(address)) return { error: t('fromUrl.invalid') }
+
+  let photo
+  try {
+    photo = await toWebsiteJpeg((await fetchPicture(address, MAX_LINKED_BYTES)).bytes)
+  } catch (error) {
+    if (error instanceof SlideImageError) return { error: t(/terlalu kecil/.test(error.message) ? 'fromUrl.small' : 'fromUrl.unreadable') }
+    if (!(error instanceof RemoteFetchError)) {
+      console.error('[aset] gambar dari alamat web gagal diambil:', describeError(error))
+      return { error: t('fromUrl.failed') }
+    }
+    if (/bukan gambar/.test(error.message)) return { error: t('fromUrl.page') }
+    return { error: t(/melebihi batas/.test(error.message) ? 'fromUrl.big' : 'fromUrl.failed') }
+  }
+  return storePhoto(scope, new Blob([new Uint8Array(photo.bytes)]), photo.width, photo.height, groupId)
+}
+
+async function storePhoto({ userId, accountId }: AccountScope, file: Blob, width: number, height: number, groupId: unknown): Promise<UploadResult> {
+  const t = await getTranslations('assets')
   let asset: Asset
   try {
-    asset = await createAsset(userId, file, Number(formData.get('width')), Number(formData.get('height')), { accountId, locale: await getUserLocale() })
+    asset = await createAsset(userId, file, width, height, { accountId, locale: await getUserLocale() })
   } catch (error) {
     if (error instanceof StorageFullError) return { error: storageFullMessage(await getUserLocale()) }
     if (error instanceof FileTooLargeError) return { error: fileTooLargeMessage(await getUserLocale()) }
@@ -65,7 +100,6 @@ export async function uploadAsset(formData: FormData): Promise<UploadResult> {
     return { error: t('actions.text2') }
   }
 
-  const groupId = formData.get('groupId')
   if (!isUuid(groupId)) return { asset }
   try {
     if (await moveAssetToGroup(userId, accountId, asset.id, groupId)) return { asset: { ...asset, groupId } }

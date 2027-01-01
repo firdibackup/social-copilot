@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_CATALOG, type BillingCatalog } from './billing-catalog-options'
+import { DEFAULT_TRIAL_LIMITS } from './billing-options'
 import { paywallOffer, paywallReason } from './paywall-options'
 
 const lite = { ...DEFAULT_CATALOG.plans[0], id: 'lite', name: 'Lite', priceIdr: 59_000, credits: 2_100 }
@@ -15,7 +16,7 @@ const catalog: BillingCatalog = {
 describe('paywallOffer', () => {
   it('sells the cheapest plan on sale and names the waitlist plans', () => {
     const offer = paywallOffer(catalog)
-    expect(offer?.plan).toEqual({ id: 'lite', name: 'Lite', posts: 5 })
+    expect(offer?.plan).toEqual({ id: 'lite', name: 'Lite', posts: 20 })
     expect(offer?.waitlist).toEqual(['Pro', 'Max'])
   })
 
@@ -34,7 +35,7 @@ describe('paywallOffer', () => {
 })
 
 describe('paywallReason', () => {
-  const fresh = { contentLimit: 2, contentUsed: 0, chatUsed: 0, revisionUsed: 0, connected: false }
+  const fresh = { contentLimit: 2, contentUsed: 0, chatUsed: 0, revisionUsed: 0, publishUsed: 0, connected: false, limits: DEFAULT_TRIAL_LIMITS }
 
   it('keeps what the caller knows', () => {
     expect(paywallReason('chat', { ...fresh, contentUsed: 2 })).toBe('chat')
@@ -44,6 +45,7 @@ describe('paywallReason', () => {
     expect(paywallReason('limit', { ...fresh, contentUsed: 2, chatUsed: 10 })).toBe('content')
     expect(paywallReason('limit', { ...fresh, chatUsed: 10 })).toBe('chat')
     expect(paywallReason('limit', { ...fresh, revisionUsed: 2 })).toBe('revision')
+    expect(paywallReason('limit', { ...fresh, publishUsed: 3 })).toBe('publish')
     expect(paywallReason('limit', fresh)).toBe('feature')
     expect(paywallReason('limit', null)).toBe('feature')
   })

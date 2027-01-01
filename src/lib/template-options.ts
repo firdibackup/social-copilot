@@ -5,7 +5,6 @@ import idMessages from '../../messages/id/editor.json'
 import enMessages from '../../messages/en/editor.json'
 /** Design templates: the admin's example slides, shared by Admin › Template, the AI analysis and Buat Konten. */
 import { REFERENCE_LABELS, type Picker, type ReferenceLabel, type SlideRole } from './brand-options'
-import { packReference } from './content-basics'
 import { DESIGN_STYLE_IDS, isDesignStyle, styleChain, type DesignStyleId } from './design-styles'
 
 export type TemplateStatus = 'pending' | 'ready' | 'failed'
@@ -143,32 +142,17 @@ export interface StartingGroup {
 }
 
 /**
- * The Acuan a new post starts with: one of the owner's own Instagram carousels, at random (a single photo shows no
- * layout); without one, the pack the owner picked in the showcase (`chosen`), else a random pack of the brand's
- * style or its nearest style; '' when there is none.
+ * The Acuan a post sent without one starts with (Mimo's bulk posts): one of the owner's own Instagram carousels, at
+ * random (a single photo shows no layout); '' without one, so the slides take the Carousely pola (pola-gpt.ts).
+ * Template packs only come when the owner picks them: sent per slide they made the designs worse (owner, 2026-12-22).
  */
-export function startingReference(
-  groups: StartingGroup[], packs: Pick<TemplatePack, 'id' | 'style'>[], style: DesignStyleId, pick: Picker, chosen = '',
-): string {
-  const own = pick(groups.filter((group) => group.source === 'instagram' && group.slideCount > 1))
-  if (own) return own.id
-  if (chosen && packs.some((pack) => pack.id === chosen)) return packReference(chosen)
-  for (const candidate of styleChain(style)) {
-    const pack = pick(packs.filter((item) => item.style === candidate))
-    if (pack) return packReference(pack.id)
-  }
-  return ''
+export function startingReference(groups: StartingGroup[], pick: Picker): string {
+  return pick(groups.filter((group) => group.source === 'instagram' && group.slideCount > 1))?.id ?? ''
 }
 
 /** Each slide's template from one pack; a one-image post takes its cover. */
 export const packTemplates = (pack: TemplatePack, roles: (SlideRole | null)[]): string[] =>
   roles.map((role) => pack.templates[role ?? 'cover'])
-
-/** Each slide's template id from chooseRoleTemplates; a one-image post takes the cover's. */
-export function planTemplates(bank: BankTemplate[], style: DesignStyleId, roles: (SlideRole | null)[], pick: Picker): (string | null)[] {
-  const chosen = chooseRoleTemplates(bank, style, pick)
-  return roles.map((role) => chosen[role ?? 'cover']?.id ?? null)
-}
 
 export type TemplateCoverage = { style: DesignStyleId; counts: Record<ReferenceLabel, number>; missing: SlideRole[] }[]
 

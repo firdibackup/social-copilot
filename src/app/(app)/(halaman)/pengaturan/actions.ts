@@ -13,6 +13,7 @@ import { isTextDensity } from '@/lib/density-options'
 import { describeError } from '@/lib/errors'
 import { applyStoryToScheduled, countStoryCandidates, setStoryDefault } from '@/lib/post-stories'
 import { deleteThreadsConnection } from '@/lib/threads-connection'
+import { disconnectTikTok as disconnectTikTokAccount } from '@/lib/tiktok-connection'
 
 /**
  * Putuskan needs no subscription: Pengaturan remains reachable when access ends.
@@ -24,7 +25,8 @@ async function reportTo(settingsQuery: string, hash: string): Promise<never> {
 export async function disconnectInstagram(): Promise<void> {
   const userId = await requireUser()
 
-  const outcome = await disconnectAccount(userId).then(
+  // TikTok goes first: disconnecting Instagram deletes its row, and with it the token that revokes the access.
+  const outcome = await disconnectTikTokAccount(userId).then(() => disconnectAccount(userId)).then(
     () => 'ig=disconnected',
     (error: unknown) => {
       console.error('[pengaturan] gagal memutus Instagram:', describeError(error))
@@ -46,6 +48,20 @@ export async function disconnectThreads(): Promise<void> {
     },
   )
   await reportTo(outcome, '#threads')
+}
+
+/** Scheduled TikTok versions then fail with a reconnect message until TikTok is connected again. */
+export async function disconnectTikTok(): Promise<void> {
+  const userId = await requireUser()
+
+  const outcome = await disconnectTikTokAccount(userId).then(
+    () => 'tt=disconnected',
+    (error: unknown) => {
+      console.error('[pengaturan] gagal memutus TikTok:', describeError(error))
+      return 'tt_error=gagal_putus'
+    },
+  )
+  await reportTo(outcome, '#tiktok')
 }
 
 /** A message for the owner, or null when it worked. */

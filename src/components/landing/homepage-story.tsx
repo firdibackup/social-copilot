@@ -6,6 +6,7 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { AnimatePresence, LayoutGroup, motion } from 'framer-motion'
 import { ChevronLeft } from 'lucide-react'
 import styles from './homepage-story.module.css'
+import type { TrialOffer } from '@/lib/trial-offer-options'
 import { RealWork, TrialPrompt } from './real-work'
 
 export const names = ['01-beauty-skincare', '02-haircare', '03-cafe', '04-bakery', '05-restaurant', '06-architecture', '07-legal-service', '08-finance-service', '09-hr-recruitment', '10-digital-agency', '11-property', '12-wellness', '13-education', '14-automotive', '15-modest-fashion', '16-travel', '17-saas-technology', '18-fitness', '19-wedding-organizer', '20-umkm-branding']
@@ -35,7 +36,7 @@ const paperRotations = [-1.8, 1.4, -0.8, 2, -1.8] as const
 const folderSpring = { type: 'spring', stiffness: 300, damping: 32, mass: 0.9 } as const
 const captionSpring = { type: 'spring', stiffness: 210, damping: 28 } as const
 
-export function ContentShowcase({ motionEnabled }: { motionEnabled: boolean }) {
+export function ContentShowcase({ trial, motionEnabled }: { trial: TrialOffer; motionEnabled: boolean }) {
   const t = useTranslations('landing.story.showcase')
   const labels = useCoverLabels()
   const layoutId = useId()
@@ -105,6 +106,6 @@ export function ContentShowcase({ motionEnabled }: { motionEnabled: boolean }) {
         </motion.div>
       </div>
     </LayoutGroup>
-    <TrialPrompt motionEnabled={motionEnabled} />
+    <TrialPrompt trial={trial} motionEnabled={motionEnabled} />
   </section>
 }

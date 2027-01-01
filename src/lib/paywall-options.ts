@@ -1,8 +1,8 @@
 import { estimatedPosts, type BillingCatalog } from './billing-catalog-options'
-import { TRIAL_CHAT_MESSAGES, TRIAL_LIMITS, type TrialStatus } from './billing-options'
+import type { TrialStatus } from './billing-options'
 
 /** What the user was doing when the trial ran out; decides the paywall's promise line. */
-export const PAYWALL_TRIGGERS = ['chat', 'content', 'revision', 'feature', 'limit'] as const
+export const PAYWALL_TRIGGERS = ['chat', 'content', 'revision', 'publish', 'feature', 'limit'] as const
 export type PaywallTrigger = (typeof PAYWALL_TRIGGERS)[number]
 export const isPaywallTrigger = (value: unknown): value is PaywallTrigger =>
   typeof value === 'string' && (PAYWALL_TRIGGERS as readonly string[]).includes(value)
@@ -45,7 +45,8 @@ export function paywallReason(trigger: PaywallTrigger, status: TrialStatus | nul
   if (trigger !== 'limit') return trigger
   if (!status) return 'feature'
   if (status.contentUsed >= status.contentLimit) return 'content'
-  if (status.chatUsed >= TRIAL_CHAT_MESSAGES) return 'chat'
-  if (status.revisionUsed >= TRIAL_LIMITS.revision) return 'revision'
+  if (status.chatUsed >= status.limits.chatMessages) return 'chat'
+  if (status.revisionUsed >= status.limits.revision) return 'revision'
+  if (status.publishUsed >= status.limits.publish) return 'publish'
   return 'feature'
 }

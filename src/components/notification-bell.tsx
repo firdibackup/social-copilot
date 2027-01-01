@@ -4,7 +4,6 @@ import { useTranslations, useLocale } from 'next-intl'
 import {
   AtSign,
   CheckCheck,
-  CreditCard,
   Camera,
   LoaderCircle,
   Mail,
@@ -238,14 +237,6 @@ export function NotificationBell() {
               body={t('connectBody')}
               href="/pengaturan#instagram"
               action={t('settings')}
-            />
-          ) : feed.status === 'subscription_required' ? (
-            <UnavailableState
-              icon={<CreditCard size={20} aria-hidden="true" />}
-              title={t('subscribe')}
-              body={t('subscribeBody')}
-              href="/langganan"
-              action={t('plans')}
             />
           ) : visibleItems.length === 0 ? (
             <EmptyState filter={filter} />

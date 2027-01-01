@@ -26,6 +26,7 @@ describe('slotLabel', () => {
 
   it('names later days by weekday and date', () => {
     expect(slotLabel(new Date('2026-10-22T12:00:00Z'), now)).toBe('Kam, 22 Okt 19.00')
+    expect(slotLabel(new Date('2027-01-01T12:00:00Z'), now)).toBe('Jum, 1 Jan 2027 19.00')
   })
 
   it('gives the editor the WIB input value with it', () => {

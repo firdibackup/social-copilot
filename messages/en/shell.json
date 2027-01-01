@@ -10,7 +10,9 @@
     "brand": "Brand",
     "settings": "Settings",
     "admin": "Admin",
-    "mimoShort": "Mimo"
+    "mimoShort": "Mimo",
+    "video": "Video editor",
+    "more": "More"
   },
   "navigation": "Main navigation",
   "menu": "Menu",
@@ -58,9 +60,6 @@
     "connect": "Connect Instagram",
     "connectBody": "DM and comment notifications will appear once you connect Instagram.",
     "settings": "Open Settings",
-    "subscribe": "Activate subscription",
-    "subscribeBody": "Notifications are available with an active subscription.",
-    "plans": "View subscription",
     "saveError": "Changes could not be saved. Try again.",
     "openInbox": "View all in Inbox",
     "dm": "Direct message",
@@ -79,8 +78,8 @@
     "unread": "Unread{suffix}"
   },
   "trial": {
-    "left": "Free plan: {contents} posts · {chats} Mimo messages · {revisions} AI revisions left.",
-    "connect": "Connect Instagram: +1 free post",
+    "left": "Free plan: {contents} posts · {posts} automatic posts · {chats} Mimo messages · {revisions} AI revisions left.",
+    "connect": "{count, plural, =0 {Connect Instagram} one {Connect Instagram: +# free post} other {Connect Instagram: +# free posts}}",
     "plans": "See plans",
     "meter": "Free: {left} posts left"
   },

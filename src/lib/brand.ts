@@ -662,7 +662,7 @@ export async function listReferencePool(userId: string, accountId: string, refer
 }
 
 /** One reference image a slide follows, with its bytes and its group's note. Null when it no longer exists. */
-export async function loadReferenceImage(userId: string, imageId: string): Promise<ReferenceImage | null> {
+export async function loadReferenceImage(userId: string, imageId: string, encode = toReferenceDataUrl): Promise<ReferenceImage | null> {
   const image = unwrap(
     await db()
       .from('brand_reference_images')
@@ -675,7 +675,7 @@ export async function loadReferenceImage(userId: string, imageId: string): Promi
   // Small, like the sibling slide beside it: a full-size Instagram photo can take most of the 1 MB request alone.
   const { data, error } = await bucket().download(image.storage_path)
   if (error) throw new Error(`Supabase Storage: ${error.message}`)
-  const dataUrl = await toReferenceDataUrl(new Uint8Array(await data.arrayBuffer()))
+  const dataUrl = await encode(new Uint8Array(await data.arrayBuffer()))
   return { dataUrl, note: image.brand_references?.note ?? '', label: image.label }
 }
 

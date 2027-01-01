@@ -9,6 +9,7 @@ import { DEFAULT_OG_IMAGE } from "@/lib/seo";
 import { siteUrl } from "@/lib/site";
 import "./globals.css";
 import { AdminViewBanner } from '@/components/admin-view-banner';
+import { MetaPixel } from '@/components/meta-pixel';
 
 /** The brand face, for headings only; body and UI text use the system (San Francisco) stack in globals.css. */
 const bricolage = Bricolage_Grotesque({
@@ -56,6 +57,7 @@ async function LocalizedDocument({ children }: Pick<LayoutProps<"/">, "children"
           {children}
           <DialogHost />
           <Suspense fallback={null}><AdminViewBanner /></Suspense>
+          <MetaPixel />
         </IntlMessages>
       </body>
     </html>

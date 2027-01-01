@@ -566,15 +566,15 @@
       },
       {
         "target": "aset-jenis",
-        "title": "Milik saya dan Hasil AI",
-        "body": "Tab **Milik saya** berisi foto yang kamu unggah. Tab **Hasil AI** berisi gambar slide dari halaman Buat, jadi hasil lama mudah dicari lagi.",
+        "title": "Foto, Video, Audio, dan Hasil AI",
+        "body": "Tab **Foto** berisi foto yang kamu unggah. **Video** dan **Audio** berisi file untuk editor video. **Hasil AI** berisi gambar slide dari halaman Buat, jadi hasil lama mudah dicari lagi.",
         "image": "tur-aset/hasil-ai.png",
         "alt": "Tab Hasil AI berisi enam gambar slide Kopi Senja yang dibuat di halaman Buat"
       },
       {
         "target": "aset-rapikan",
         "title": "Rapikan penyimpanan",
-        "body": "**Rapikan penyimpanan** mencari gambar hasil AI yang tidak dipakai di post mana pun. Semua sudah dipilih; hapus centang yang mau disimpan, lalu hapus sisanya untuk menambah ruang.",
+        "body": "Kartu ini menunjukkan sisa ruangmu. **Rapikan penyimpanan** mencari gambar hasil AI yang tidak dipakai di post mana pun. Semua sudah dipilih; hapus centang yang mau disimpan, lalu hapus sisanya untuk menambah ruang.",
         "image": "tur-aset/rapikan.png",
         "alt": "Jendela Rapikan penyimpanan untuk gambar hasil AI yang tidak dipakai di post"
       }
@@ -626,15 +626,15 @@
       },
       {
         "target": "aset-jenis",
-        "title": "My photos and AI creations",
-        "body": "The **My photos** tab has the photos you uploaded. The **AI creations** tab has the slide images from Create, so older results are easy to find again.",
+        "title": "Photos, Videos, Audio and AI creations",
+        "body": "The **Photos** tab has the photos you uploaded. **Videos** and **Audio** have the files for the video editor. **AI creations** has the slide images from Create, so older results are easy to find again.",
         "image": "tur-aset/hasil-ai.png",
         "alt": "The AI creations tab with six Kopi Senja slide images made in Create"
       },
       {
         "target": "aset-rapikan",
         "title": "Clean up storage",
-        "body": "**Clean up storage** finds AI images that no post uses. They come pre-selected; untick the ones to keep, then delete the rest to free up space.",
+        "body": "This card shows the space you have left. **Clean up storage** finds AI images that no post uses. They come pre-selected; untick the ones to keep, then delete the rest to free up space.",
         "image": "tur-aset/rapikan.png",
         "alt": "The Clean up storage window for AI images not used in any post"
       }
@@ -938,6 +938,29 @@
         "body": "Not sure what the numbers mean? In **Mimo Chat**, use the **Break down top posts** or **Ideas from top posts** shortcut. Mimo reads these analytics and suggests what to post next.",
         "image": "tur-mimo/analitik.png",
         "alt": "A 90-day Analytics card in Mimo chat: views, interactions, top posts and best posting times"
+      }
+    ]
+  },
+  "konten-massal-desain": {
+    "page": "/mimo",
+    "needs": "massal-desain",
+    "unlisted": true,
+    "title": {
+      "id": "Pilih desain konten massal",
+      "en": "Choose the design of bulk posts"
+    },
+    "id": [
+      {
+        "target": "massal-desain",
+        "title": "Pilih gaya desain di sini",
+        "body": "Semua konten di rencana ini ikut desain ini: **Template Carousely**, atau **Desain AI** dari acuanmu."
+      }
+    ],
+    "en": [
+      {
+        "target": "massal-desain",
+        "title": "Choose the design here",
+        "body": "Every post in this plan follows this design: a **Carousely template**, or **AI design** from your references."
       }
     ]
   }

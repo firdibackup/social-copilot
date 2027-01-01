@@ -14,6 +14,7 @@
     "response": "Response: \"{v0}\"",
     "imageCreatedSuccessfully": "Image created successfully.",
     "couldnTRunTheTestCheckRouter": "Couldn't run the test. Check ROUTER_API_BASE_URL and ROUTER_API_KEY.",
+    "providerLoginLapsed": "This model's provider login in 9Router has lapsed. Open 9Router, sign in to the provider account again, then retest.",
     "userNotFound": "User not found.",
     "addedSubscriptionDays": "Added {v0} days of {plan}.",
     "subscriptionEnded": "Subscription ended.",
@@ -57,7 +58,10 @@
     "blog": "Blog",
     "settings": "Settings",
     "adminSections": "Admin sections",
-    "onboarding": "Onboarding"
+    "onboarding": "Onboarding",
+    "email": "Promo email",
+    "imageChannels": "Image channels",
+    "apify": "Apify"
   },
   "kupon_actions": {
     "couponNotFound": "Coupon not found.",
@@ -138,7 +142,6 @@
     "currentlyInUse": "Currently in use",
     "edit": "Edit",
     "textModel": "Text model",
-    "imageModel": "Image model",
     "plan": "Plan",
     "credits": "credits /",
     "days": "days",
@@ -157,7 +160,8 @@
     "days3": "{v0} days",
     "credits4": "{v0}{v1} credits",
     "admin": "Admin",
-    "usageHeading": "AI usage by model, last {days} days ({credits} credits)"
+    "usageHeading": "AI usage by model, last {days} days ({credits} credits)",
+    "imageChannels": "Image channels"
   },
   "pembayaran_page": {
     "all": "All",
@@ -209,6 +213,7 @@
     "contentLayoutAndCaption": "Content layout and caption",
     "alreadyPaidSlides": "Already-paid slides",
     "editImage": "Edit image",
+    "videoExport": "Video export (per file)",
     "magicLayers": "Magic split (per unit; 3x per slide, 5x with object, 4x object only in the editor)",
     "editCaption": "Edit caption",
     "writeThreads": "Write Threads",
@@ -238,6 +243,8 @@
     "creditsPerMonth": "Credits per month",
     "chatsPerDay": "Chats per day",
     "researchPerDay": "Research per day",
+    "videoDaily": "Video exports per day",
+    "storageMb": "Storage per user (MB)",
     "availableForPurchase": "Available for purchase",
     "priority1On1Support": "Priority 1-on-1 support",
     "earlyAccessToNewFeatures": "Early access to new features",
@@ -260,9 +267,9 @@
   },
   "settings_form": {
     "aiModels": "AI Models",
-    "chooseFromTheListOrEnterA": "Choose from the list or enter a 9Router model ID. Leave blank to use the .env default. Test before saving: an incorrect model will break all AI features.",
+    "chooseFromTheListOrEnterA": "Choose from the list or enter a 9Router model ID. Leave blank to use the .env default. Click Test before saving. If this model fails to answer, the default model takes over.",
     "textModelCaptionsIdeasBrand": "Text model (captions, ideas, brand)",
-    "imageModelAiSlides": "Image model (AI slides)",
+    "writerModelHint": "Ideas, carousel scripts and Reels scripts are always written by {model}. If that model fails, the text model above writes them.",
     "imageTestsTake3060SecondsAnd": "Image tests take 30–60 seconds and use your 9Router quota.",
     "manualAccessDefaults": "Manual access defaults",
     "usedWhenAnAdminGrantsAccessManually": "Used when an admin grants access manually. Configure Pro/Max plans in Plans & credits above.",
@@ -287,7 +294,8 @@
     "success": "Success",
     "failed": "Failed",
     "sec": "sec,",
-    "imageModelTestResult": "Image model test result"
+    "imageModelTestResult": "Image model test result",
+    "imageModelsMoved": "Image models are now set per channel on"
   },
   "pengguna_page": {
     "loginMethod": "Login method",
@@ -434,7 +442,6 @@
   "admin_options": {
     "isInvalidUseA9routerModelId": "{v0} is invalid: use a 9Router model ID with no spaces.",
     "textModel": "Text model",
-    "imageModel": "Image model",
     "planNameMustBe1Characters": "Plan name must be 1–{v0} characters.",
     "planPriceMustBeARupiahAmount": "Plan price must be a rupiah amount of 0 or more.",
     "planDurationMustBe1Days": "Plan duration must be 1–{v0} days.",
@@ -523,7 +530,9 @@
     "delete_hook": "Delete hook",
     "create_case": "Add study case",
     "update_case": "Edit study case",
-    "delete_case": "Delete study case"
+    "delete_case": "Delete study case",
+    "send_email_campaign": "Send promo email",
+    "test_email": "Send test email"
   },
   "designStyles": {
     "minimalis": "Modern Minimalist",
@@ -672,6 +681,7 @@
       "website": "Website",
       "language": "Caption language",
       "style": "Design style",
+      "look": "Colours & fonts",
       "posts": "Posts a week",
       "frequency": "Posts last month",
       "handler": "Who runs it",
@@ -716,5 +726,432 @@
     "saveFailed": "Couldn't save the number. Have you run migration 20261221000000_tombol_whatsapp.sql?",
     "saved": "WhatsApp number saved.",
     "hidden": "WhatsApp button hidden."
+  },
+  "videoForm": {
+    "title": "Video editor and Reels",
+    "hint": "Three switches: who can use the video editor, who can have a reel made from a story, and who can schedule one to Instagram. A change takes effect within half a minute, without a deploy.",
+    "access": "Who can use the video editor",
+    "options": {
+      "off": "Off for everyone, admins included",
+      "test": "Admins and test accounts",
+      "all": "All users"
+    },
+    "save": "Save video access",
+    "saveFailed": "Could not save video access. Has the migration 20270110000000_pustaka_aset.sql been run?",
+    "saved": {
+      "off": "The video editor is off. Running jobs finish, waiting ones stay in the queue.",
+      "test": "The video editor is open to admins and test accounts.",
+      "all": "The video editor is open to all users."
+    },
+    "reels": "Automatic reels from a story (Turn into a reel)",
+    "reelsHint": "Everyone else sees no Turn into a reel button and no TikTok trends, and is refused by the server, waiting jobs included. They can still use the video editor. The first switch has to be open too.",
+    "savedReels": {
+      "off": "Automatic reels are off.",
+      "test": "Automatic reels are open to admins and test accounts.",
+      "all": "Automatic reels are open to all users."
+    },
+    "publish": "Who can schedule reels to Instagram",
+    "publishHint": "Everyone else can still make, edit and download the video. A scheduled reel is checked again before it goes out.",
+    "savedPublish": {
+      "off": "Scheduling reels to Instagram is off.",
+      "test": "Scheduling reels to Instagram is open to admins and test accounts.",
+      "all": "Scheduling reels to Instagram is open to all users."
+    },
+    "stock": "Library of sound effects and video backgrounds",
+    "stockHint": "Everyone else sees only what comes with the editor, and the server refuses them this library. Open it to all only once the pack's licence is clear. The Comedy group stays with admins and test accounts.",
+    "savedStock": {
+      "off": "The library of sound effects and backgrounds is off. Videos that already use it stay whole.",
+      "test": "The library of sound effects and backgrounds is open to admins and test accounts.",
+      "all": "The library of sound effects and backgrounds is open to all users, except the Comedy group."
+    }
+  },
+  "trialForm": {
+    "title": "Free plan",
+    "hint": "What users without a subscription may use. Counted in total per account and never reset.",
+    "fields": {
+      "contents": {
+        "label": "Free carousels to start",
+        "hint": "Before the Instagram login."
+      },
+      "contentsBonus": {
+        "label": "Bonus carousels after the IG login",
+        "hint": "Added once a real Instagram account is connected. 0 gives no bonus."
+      },
+      "maxSlides": {
+        "label": "Max slides per carousel",
+        "hint": "1 to 10 slides."
+      },
+      "chatMessages": {
+        "label": "Mimo messages",
+        "hint": "Chat messages to Mimo."
+      },
+      "revision": {
+        "label": "AI revisions",
+        "hint": "AI revisions of a slide or caption."
+      },
+      "writing": {
+        "label": "Ideas and scripts",
+        "hint": "Idea searches or written scripts."
+      },
+      "publish": {
+        "label": "Automatic posts",
+        "hint": "Scheduled posts published to Instagram on their own."
+      },
+      "dailyContents": {
+        "label": "Free carousels per day",
+        "hint": "For all free users together, over the last 24 hours."
+      },
+      "storageMb": {
+        "label": "Storage (MB)",
+        "hint": "File space per free user. When it is full, only new uploads are refused."
+      },
+      "videos": {
+        "label": "Videos",
+        "hint": "Video exports for the life of a free account."
+      },
+      "videoSeconds": {
+        "label": "Video length (seconds)",
+        "hint": "The longest video a free account can export."
+      },
+      "videoRepeats": {
+        "label": "Re-exports",
+        "hint": "Free re-exports of the same video within 24 hours."
+      },
+      "videoStorageMb": {
+        "label": "Video storage (MB)",
+        "hint": "File space of the video editor, apart from the normal storage."
+      },
+      "videoDays": {
+        "label": "Delete videos after (days)",
+        "hint": "A free account's project and files are deleted this many days after the last export. Those with a plan or a scheduled post are kept."
+      }
+    },
+    "applies": "Changes apply to every free user within 30 seconds. Lowering a limit takes nothing back that was used; it only stops further use.",
+    "save": "Save free plan",
+    "invalid": "{field} must be a whole number from {min} to {max}.",
+    "saveFailed": "The free plan couldn't be saved. Has migration 20261227000000_storage_apify.sql run?",
+    "saved": "Free plan saved."
+  },
+  "email": {
+    "metaTitle": "Promo email · Admin",
+    "loading": "Loading promo email…",
+    "from": "Sent from {from} through Resend. People who unsubscribe are not emailed again.",
+    "composeTitle": "Write an email",
+    "composeHint": "Pick a template, edit its subject and HTML, check the preview, send a test to yourself, then send it to users.",
+    "draftFound": "There is an unfinished email draft in this browser.",
+    "draftRestore": "Continue draft",
+    "draftIgnore": "Ignore",
+    "template": "Template",
+    "templates": {
+      "promo": "Discount promo (coupon code)",
+      "feature": "New feature",
+      "comeback": "Win back",
+      "blank": "Blank"
+    },
+    "replaceTitle": "Replace with this template?",
+    "replaceBody": "The subject and content you changed will be replaced.",
+    "replaceConfirm": "Replace",
+    "subject": "Subject",
+    "html": "Email content (HTML)",
+    "htmlHint": "Paste or edit HTML here. {name} becomes the recipient's first name (Kak when empty). An unsubscribe link {unsubscribe} is added automatically when missing. Replace KODEPROMO with a code from the Coupons tab.",
+    "imageTitle": "Image",
+    "imageHint": "Upload an image (JPG, PNG, WebP, max 10 MB). It goes where the cursor is in the email content, or below the greeting when the cursor isn’t placed yet. It shrinks to fit phone screens.",
+    "imageAlt": "Image description",
+    "imageAltPlaceholder": "For example: 20% off Carousely",
+    "imageLink": "Link when the image is clicked (optional)",
+    "imageAdd": "Upload & insert image",
+    "imageUploading": "Uploading…",
+    "imageFailed": "The image could not be uploaded. Try again.",
+    "audience": "Recipients",
+    "audiences": {
+      "all": "All users",
+      "active": "Active subscribers",
+      "never": "Never subscribed",
+      "expired": "Subscription ended"
+    },
+    "people": "{count} people",
+    "overFree": "More than {limit} people. Resend's free plan stores only {limit} contacts, so sending may be refused.",
+    "sendTest": "Send me a test",
+    "send": "Send to {count} people",
+    "sending": "Sending…",
+    "confirmTitle": "Send the email to {count} people?",
+    "confirmBody": "\"{subject}\" goes to {audience}. Sent emails cannot be recalled.",
+    "confirmSend": "Send now",
+    "testTag": "Test",
+    "testSent": "Test email sent to {email}. Check the inbox or spam folder.",
+    "sent": "The email is being sent to {count} contacts. Those who unsubscribed are skipped.",
+    "unsubscribeLink": "Stop receiving these emails",
+    "preview": "Preview",
+    "previewWidth": "Preview width",
+    "widths": {
+      "desktop": "Desktop",
+      "mobile": "Phone"
+    },
+    "history": "Sent campaigns",
+    "historyEmpty": "No promo email has been sent yet.",
+    "historyName": "Campaign",
+    "historyStatus": "Status",
+    "historyDate": "Time",
+    "historyHint": "Opens, clicks and unsubscribes are on the Resend dashboard, under Broadcasts.",
+    "historyFailed": "The history from Resend could not be loaded.",
+    "statuses": {
+      "draft": "Draft",
+      "scheduled": "Scheduled",
+      "queued": "Queued",
+      "sending": "Sending",
+      "sent": "Sent",
+      "canceled": "Canceled",
+      "failed": "Failed"
+    },
+    "errors": {
+      "audience": "Pick the recipients.",
+      "subject": "The subject is required.",
+      "subjectLong": "The subject can be at most 150 characters.",
+      "html": "The content is required.",
+      "htmlLong": "The content is too long (at most 200,000 characters).",
+      "noRecipients": "No recipients in this group.",
+      "busy": "The previous email is still being sent. Try again in a few minutes.",
+      "noKey": "RESEND_API_KEY is not set on the server, so email can't be sent yet.",
+      "resend": "Resend refused: {message}",
+      "failed": "The email could not be sent. Try again."
+    }
+  },
+  "quota": {
+    "title": "Remaining AI quota",
+    "checkedAt": "Updated {time}",
+    "empty": "No quota data yet. The worker reads it from 9Router every minute once the 9Router dashboard password is set on the worker.",
+    "stale": "This data is more than 20 minutes old. The worker may have stopped or the 9Router dashboard password changed.",
+    "loadError": "Could not load the remaining AI quota.",
+    "imageTitle": "{name} images",
+    "accounts": "{count, plural, one {# account} other {# accounts}}",
+    "noData": "This account's quota has not been read yet.",
+    "percentLeft": "{percent}% left",
+    "imagesLeft": "{count, plural, one {about # image left} other {about # images left}}",
+    "imagesLeftRough": "{count, plural, one {about # image left (first guess)} other {about # images left (first guess)}}",
+    "learning": "The image estimate appears after a few images are made",
+    "learningShort": "estimate pending",
+    "estimateHint": "Image estimates come from each account's real use: how much quota one image takes. The percent in the cards above is the average of each account's lowest remaining window. Text use on the same account is counted too, so the numbers lean low.",
+    "imageAccounts": "{name} accounts (images)",
+    "textAccounts": "{name} accounts (AI text)",
+    "account": "{name} {number}",
+    "unavailable": "9Router gives no quota data for this account.",
+    "resetsAt": "resets {time}",
+    "windows": {
+      "session": "5 hours",
+      "weekly": "Weekly",
+      "image": "Image model (weekly)",
+      "fable": "Weekly Fable"
+    }
+  },
+  "imageChannels": {
+    "metaTitle": "Image channels · Admin",
+    "loading": "Loading image channels…",
+    "title": "Image channels",
+    "migration": "Channel status and usage can't be read yet. Run the 20261225000000_saluran_gambar.sql migration.",
+    "step": "Channel {step}",
+    "names": {
+      "gemini_vps": "Google Gemini VPS",
+      "antigravity": "Antigravity 9Router",
+      "chatgpt": "ChatGPT 9Router"
+    },
+    "state": {
+      "off": "Off",
+      "unknown": "No data yet",
+      "ok": "Healthy",
+      "failed": "Failing"
+    },
+    "kinds": {
+      "cookie_kosong": "Not signed in to Google",
+      "cookie_ditolak": "Google rejected the cookie",
+      "limit_habis": "Usage limit reached",
+      "ip_diblokir": "Server IP blocked by Google",
+      "tanpa_gambar": "Gemini answered without an image",
+      "mati": "Server not answering",
+      "belum_dipasang": "Not set up",
+      "lainnya": "Other error"
+    },
+    "errors": {
+      "cookie_kosong": "There is no cookie yet, or Google treats the request as a signed-out guest. Paste a gemini.google.com cookie in the Cookie section below.",
+      "cookie_ditolak": "The Google session in this cookie is no longer valid: it expired (__Secure-1PSIDTS rotates often), the account signed out of the browser it came from, or the password changed. Copy a fresh cookie from Chrome and save it below.",
+      "limit_habis": "This Google account's image limit is used up. Google restores it gradually every 5 hours up to a weekly cap. Meanwhile the next channel draws the images.",
+      "ip_diblokir": "Google has temporarily flagged or blocked the VPS IP for unusual traffic. It usually clears on its own within a few hours.",
+      "tanpa_gambar": "Gemini replied with text instead of an image (the prompt was refused or misread). The next channel draws the image.",
+      "mati": "Gemini-FastAPI on the VPS isn't answering: it's down, restarting, or took too long.",
+      "belum_dipasang": "Gemini-FastAPI isn't installed on the VPS yet, or the worker's GEMINI_VPS_* settings are incomplete.",
+      "lainnya": "An unrecognised error. The original message is below."
+    },
+    "routerErrors": {
+      "limit_habis": "The 9Router account's quota for this model is used up. The next channel draws images until it recovers.",
+      "mati": "9Router couldn't be reached or didn't answer in time."
+    },
+    "until": "Tried again after {time}",
+    "checkedAt": "Checked {time} ({ago})",
+    "live": "Updates by itself. The worker checks every channel each minute without drawing an image: Google Gemini VPS through its server status, Antigravity and ChatGPT through the quota left in the 9Router dashboard.",
+    "ago": {
+      "seconds": "{count} seconds ago",
+      "minutes": "{count} minutes ago",
+      "hours": "{count} hours ago"
+    },
+    "noStatus": "No image from this channel since image channels were set up.",
+    "noStatusVps": "No data yet. The worker records a status every minute once Google Gemini VPS is installed on the VPS.",
+    "usage": {
+      "last5h": "5 hours",
+      "last24h": "24 hours",
+      "last7d": "7 days",
+      "failed24h": "failed 24 h"
+    },
+    "modes": {
+      "prioritas": {
+        "label": "Priority",
+        "hint": "Always start at the first channel. The next one is used only when the one above fails or runs out."
+      },
+      "round_robin": {
+        "label": "Round robin",
+        "hint": "Take turns per carousel: every slide of one carousel is drawn on the same channel so its design stays consistent, and carousels are spread evenly over the channels. A failing channel is still skipped."
+      }
+    },
+    "form": {
+      "title": "Order and mode",
+      "mode": "Mode",
+      "order": "Channel order",
+      "orderHint": "Tick the channels that may be used. A channel that just failed is skipped for a while; when all are skipped, all are tried again.",
+      "up": "Move up",
+      "down": "Move down",
+      "model": "{name} model",
+      "save": "Save channels",
+      "saved": "Image channels saved. They apply to the next images within 30 seconds.",
+      "saveFailed": "Couldn't save the image channels. Has the image channels migration run?",
+      "errors": {
+        "mode": "Choose Priority or Round robin.",
+        "order": "The channel order couldn't be read. Reload the page and try again.",
+        "model": "Invalid model id. Use a 9Router model id without spaces.",
+        "none": "Turn on at least one channel."
+      }
+    },
+    "login": {
+      "title": "Automatic Google sign-in",
+      "intro": "The worker signs in to the Google account on the VPS by itself and signs in again when Google signs it out, so no cookie has to be pasted by hand. The session is created and used on the VPS only. Use a Google account made for images, not a personal one.",
+      "email": "Google email",
+      "password": "Password",
+      "passwordSaved": "Saved. Leave empty to keep it.",
+      "totp": "Authenticator 2FA key (optional)",
+      "totpHint": "Fill in when the account uses 2-Step Verification with an authenticator app: the key text Google shows while setting up the authenticator (\"Can't scan it?\"). With it the worker enters the code itself.",
+      "clearTotp": "Remove the saved 2FA key",
+      "save": "Save sign-in",
+      "saved": "Sign-in saved. The worker uses it when the Google account is signed out, or press Sign in now.",
+      "deleted": "Sign-in deleted.",
+      "saveFailed": "Failed. Has the Google sign-in migration been run?",
+      "loginNow": "Sign in now",
+      "remote": "Open VPS browser",
+      "remoteHint": "Open the VPS browser for the first sign-in or a verification only you can do (tap a number on your phone, a captcha). Chrome's screen on the VPS stays open for 20 minutes; sign in to Google there and the cookie is taken and applied by itself.",
+      "delete": "Delete sign-in",
+      "confirmDelete": "Delete the saved email, password and 2FA key?",
+      "account": "Account: {email}",
+      "noAccount": "No sign-in saved yet. Fill in the email and password below, or sign in through Open VPS browser.",
+      "lastSuccess": "Last signed in {time}.",
+      "openRemote": "Open the VPS browser screen",
+      "remotePassword": "Screen password (already in the link): {password}",
+      "remoteUntil": "Open until {time}. Once you are signed in, the screen closes and the cookie is applied automatically.",
+      "status": {
+        "diam": "Ready. The worker signs in by itself when the Google account is signed out.",
+        "menunggu": "Waiting for the worker to start signing in (about 1 minute).",
+        "berjalan": "The worker is signing in to Google (up to 3 minutes)…",
+        "berjalanBantuan": "The VPS browser is open. Sign in to the Google account there.",
+        "berhasil": "Signed in {time}. The new cookie is applied automatically within 1 minute.",
+        "perlu_bantuan": "Google needs help: {message}. Press Open VPS browser and finish there. The worker tries by itself again in 6 hours at the earliest.",
+        "gagal": "Sign-in did not finish: {message}. The worker tries again later."
+      },
+      "errors": {
+        "email": "Invalid email.",
+        "password": "Enter the Google account's password.",
+        "totp": "The 2FA key must be base32 text (letters A to Z and digits 2 to 7), at least 16 characters."
+      }
+    },
+    "cookie": {
+      "title": "Google Gemini VPS cookie",
+      "intro": "Google Gemini VPS signs in to gemini.google.com with a Google account's cookie. It is stored encrypted and never shown again.",
+      "none": "No cookie saved yet.",
+      "saved_at": "Cookie version {version} saved {time}.",
+      "applied": "Installed on the VPS {time}.",
+      "pending": "Waiting for the worker to install it on the VPS (about 1 minute at most).",
+      "label": "New cookie",
+      "hint": "Paste the Cookie header from gemini.google.com, or cookie table rows from Chrome DevTools. __Secure-1PSID is required. Once saved, the worker installs it and restarts Gemini-FastAPI.",
+      "save": "Save cookie",
+      "progress": {
+        "disimpan": "Cookie saved",
+        "menunggu": "Waiting for the worker to install it on the VPS (about 1 minute)",
+        "mengecek": "Restarting Google Gemini VPS and checking the Google sign-in (up to 1 minute)",
+        "elapsed": "Running for {seconds} seconds. This page updates by itself; no need to reload.",
+        "masuk": "Cookie installed and the Google account is signed in. Google Gemini VPS is ready to draw.",
+        "gagal": "Cookie installed, but Google Gemini VPS can't be used yet: {kind}.",
+        "lama": "No word from the worker after 5 minutes. Check that the worker is running, then reload this page."
+      },
+      "saveFailed": "Couldn't save the cookie. Has the image channels migration run?",
+      "invalid": "The cookie couldn't be read or has no __Secure-1PSID. Copy it again from gemini.google.com while signed in."
+    },
+    "credits": {
+      "title": "Google Gemini credits left",
+      "intro": "The worker reads them from the installed Google account every 5 minutes, the same numbers as Usage limits on gemini.google.com. Google counts credits, not images, so the image count is an estimate.",
+      "plan": "Google account plan: {plan}",
+      "credits": "{remaining} of {total} credits",
+      "creditsNoTotal": "{remaining} credits",
+      "windows": {
+        "5h": "5 hours",
+        "weekly": "Weekly"
+      },
+      "imagesLeft": "± {count} more images",
+      "perImage": "One image uses ± {credits} credits, measured from images this account made.",
+      "perImageRough": "One image uses ± {credits} credits (first guess; measured again after 3 images).",
+      "empty": "Not read yet. The worker reads it every 5 minutes while the Google account is signed in.",
+      "stale": "This data is over 20 minutes old. The worker may have stopped or the Google account signed out."
+    },
+    "limits": {
+      "title": "Usage limits",
+      "gemini": "Google publishes no exact image limits for Gemini. Free accounts get standard limits; paid Google AI subscriptions get roughly 2 to 20 times more.",
+      "window": "Limits refresh gradually every 5 hours up to a weekly cap. When used up, the Google Gemini VPS card's error shows when it resets, if Google says.",
+      "check": "The remaining limit also shows while making images at",
+      "router": "The Antigravity and ChatGPT account quotas in 9Router are in the AI quota card below."
+    }
+  },
+  "apify": {
+    "metaTitle": "Apify · Admin",
+    "loading": "Loading Apify keys…",
+    "title": "Apify keys",
+    "intro": "Up to 3 keys from free Apify accounts, used in turn. A key that is spent or rejected is skipped automatically until it recovers, then used again. Used for Competitor Intel, references from other accounts and the onboarding username lookup.",
+    "telegram": "Each key's usage is read from Apify every 10 minutes. Telegram tells you when a key is nearly spent (80%), spent, rejected or back, and the credit report 5 times a day includes the keys.",
+    "fallback": "No key is saved yet, so the app still uses the old key from the server. Once one key is saved here, the old key is no longer used.",
+    "migration": "Apify keys cannot be read. Run migration 20261227000000_storage_apify.sql first.",
+    "slot": "Key {slot}",
+    "empty": "Not set.",
+    "off": "Off",
+    "status": {
+      "belum_dicek": "Not checked",
+      "sehat": "Healthy",
+      "hampir_habis": "Nearly spent",
+      "habis": "Quota spent",
+      "ditolak": "Rejected by Apify",
+      "limit": "Rate limited",
+      "error": "Apify not answering"
+    },
+    "usage": "${used} of ${limit} this month ({percent}%)",
+    "cycleEnd": "Quota resets {date}",
+    "backAt": "Skipped until {date}",
+    "checkedAt": "Checked {date}",
+    "notChecked": "Not checked yet",
+    "usedAt": "Last used {date}",
+    "notUsed": "Never used",
+    "add": "Add key",
+    "replace": "Replace key",
+    "save": "Save key",
+    "checking": "Checking with Apify…",
+    "checkNow": "Check now",
+    "checked": "Every active key was checked.",
+    "turnOn": "Turn on",
+    "turnOff": "Turn off",
+    "delete": "Delete",
+    "deleteConfirm": "Delete key {slot}? It is not used again until a key is entered.",
+    "invalid": "Invalid key. Copy the API token from Apify Console › Settings › API & Integrations.",
+    "saved": "Key saved and checked with Apify.",
+    "saveFailed": "Could not save. Make sure migration 20261227000000_storage_apify.sql has run, then try again."
   }
 }

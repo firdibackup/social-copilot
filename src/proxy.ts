@@ -2,7 +2,7 @@ import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 import { LOCALE_COOKIE } from './i18n/locale-config'
 import { parseAdminEmails } from './lib/admin-options'
-import { ATTRIBUTION_COOKIE, ATTRIBUTION_MAX_AGE, nextAttribution, parseAttribution, serializeAttribution } from './lib/attribution'
+import { ATTRIBUTION_COOKIE, ATTRIBUTION_MAX_AGE, nextAttribution, parseAttribution, readUtm, serializeAttribution } from './lib/attribution'
 import { blogRoute } from './lib/blog-redirects'
 import { sessionClaims } from './lib/session-claims'
 import { PRIVATE_PATHS } from './lib/site'
@@ -13,8 +13,10 @@ const WEBHOOKS = new Set(['/api/webhooks/instagram', '/api/webhooks/mayar'])
 const BEACONS = new Set(['/api/blog/cta'])
 /** Crawler files: public, and never worth a session round trip. */
 const SEO_FILES = new Set(['/robots.txt', '/sitemap.xml', '/manifest.webmanifest'])
+/** The files in `public/` that prove to TikTok the site is ours (app and sandbox). Without them photo posts stop. */
+const TIKTOK_PROOF = /^\/tiktok\w+\.txt$/
 /** Pages reachable without a session: sign in and up, and the legal pages (Meta links to the privacy one). */
-const PUBLIC_PATHS = new Set(['/masuk', '/daftar', '/fitur', '/harga', '/faq', '/kontak', '/privasi', '/syarat', '/refund', '/hapus-data', '/auth/callback'])
+const PUBLIC_PATHS = new Set(['/masuk', '/daftar', '/fitur', '/fitur/ai-carousel-instagram', '/fitur/automasi-instagram', '/harga', '/faq', '/kontak', '/tentang', '/privasi', '/syarat', '/refund', '/hapus-data', '/auth/callback'])
 /** Signed-in users who open these go to the app instead. */
 const AUTH_PAGES = new Set(['/masuk', '/daftar'])
 /** No route lives here, so a rewrite to it renders the app's ordinary 404 with a real 404 status. */
@@ -55,7 +57,7 @@ async function route(request: NextRequest): Promise<NextResponse> {
     return NextResponse.rewrite(new URL(`/api/auth/instagram/callback${search}`, request.url))
   }
   // The marketing page and the help center need no session or auth-server round trip.
-  if (pathname === '/' || isGuidePath(pathname) || WEBHOOKS.has(pathname) || BEACONS.has(pathname) || SEO_FILES.has(pathname)) return NextResponse.next()
+  if (pathname === '/' || isGuidePath(pathname) || WEBHOOKS.has(pathname) || BEACONS.has(pathname) || SEO_FILES.has(pathname) || TIKTOK_PROOF.test(pathname)) return NextResponse.next()
   if (isBlogPath(pathname)) return blogResponse(request, pathname)
   // Any other path has no page: a real 404 rather than the sign-in page, which search engines read as a soft 404.
   if (!PUBLIC_PATHS.has(pathname) && !isAppPath(pathname)) return NextResponse.rewrite(new URL(NOT_FOUND_PATH, request.url))
@@ -126,7 +128,7 @@ function attribute(request: NextRequest, response: NextResponse): NextResponse {
   const landing = pathname === '/' || isGuidePath(pathname) || isBlogPath(pathname) || (PUBLIC_PATHS.has(pathname) && pathname !== '/auth/callback')
   if (!landing || request.method !== 'GET' || request.headers.has('rsc') || request.headers.has('next-router-prefetch')) return response
   const current = parseAttribution(request.cookies.get(ATTRIBUTION_COOKIE)?.value)
-  const next = nextAttribution(current, { ref: searchParams.get('ref'), pathname, referer: request.headers.get('referer'), host: request.headers.get('host')?.split(':')[0] ?? hostname })
+  const next = nextAttribution(current, { ref: searchParams.get('ref'), utm: readUtm(searchParams), pathname, referer: request.headers.get('referer'), host: request.headers.get('host')?.split(':')[0] ?? hostname })
   if (next) {
     response.cookies.set(ATTRIBUTION_COOKIE, serializeAttribution(next), { maxAge: ATTRIBUTION_MAX_AGE, httpOnly: true, sameSite: 'lax', secure: protocol === 'https:', path: '/' })
   }

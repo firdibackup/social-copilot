@@ -39,7 +39,7 @@ export async function getBulkStatuses(userId: string, accountId: string, postIds
 
 /**
  * What Buat's composer would send for one approved plan item: shared text/product/design choices (design defaults
- * to all of the account's references), portrait slides, no logo, the item's pillar. Pure, for tests.
+ * to all of the account's references), the card's colours, portrait slides, no logo, the item's pillar. Pure, for tests.
  */
 export function bulkContentRequest(
   item: Pick<BulkPlanItem, 'title' | 'slides' | 'pillarId'>,
@@ -47,6 +47,7 @@ export function bulkContentRequest(
   density: TextDensity,
   productGroupId: string | null = AUTO_PRODUCT,
   referenceId: string | null = AUTO_REFERENCE,
+  colors: Pick<ContentRequest, 'palette' | 'original'> = {},
 ): ContentRequest {
   return {
     topic: item.title,
@@ -58,5 +59,6 @@ export function bulkContentRequest(
     includeLogo: false,
     density,
     ideaId,
+    ...(colors.palette ? { palette: colors.palette } : colors.original ? { original: true } : {}),
   }
 }

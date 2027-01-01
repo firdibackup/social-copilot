@@ -21,19 +21,19 @@ describe('magic layer units', () => {
 })
 
 describe('contentCost', () => {
-  it('charges the caption and plan once plus every slide image and its Pisah ajaib (20 + 5 × 10 credits)', () => {
-    expect(contentCost(1)).toBe(73)
-    expect(contentCost(3)).toBe(213)
-    expect(contentCost(5)).toBe(353)
-    expect(contentCost(10)).toBe(703)
+  it('charges the caption and plan once plus 20 credits for every slide image', () => {
+    expect(contentCost(1)).toBe(23)
+    expect(contentCost(3)).toBe(63)
+    expect(contentCost(5)).toBe(103)
+    expect(contentCost(10)).toBe(203)
   })
 })
 
 describe('aiTemplateCost', () => {
   it('charges a template with AI photos half a Desain AI post of the same length, rounded up', () => {
-    expect(aiTemplateCost(1)).toBe(37)
-    expect(aiTemplateCost(5)).toBe(177)
-    expect(aiTemplateCost(10)).toBe(352)
+    expect(aiTemplateCost(1)).toBe(12)
+    expect(aiTemplateCost(5)).toBe(52)
+    expect(aiTemplateCost(10)).toBe(102)
   })
 })
 

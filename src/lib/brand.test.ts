@@ -23,6 +23,10 @@ vi.mock('./supabase', async (importOriginal) => ({
   db: vi.fn(),
 }))
 vi.mock('./connection', () => ({ getConnectedAccountId: vi.fn() }))
+vi.mock('./storage-quota', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./storage-quota')>()),
+  assertStorageAvailable: vi.fn(),
+}))
 
 const JPEG = { bytes: new Uint8Array([0xff, 0xd8, 0xff]), type: 'image/jpeg' as const }
 const NEW = { source: 'instagram' as const, sourceLabel: '@kopi', permalink: null, palette: [] }

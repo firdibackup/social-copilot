@@ -10,7 +10,7 @@ import type { ChatSessionView } from '@/lib/chat-options'
 import { DeleteSessionButton } from './session-buttons'
 import { ConversationLink as Link } from './conversation-link'
 import { useMimoScope } from './mimo-provider'
-import { conversationQuery, mimoKeys } from './mimo-query'
+import { conversationQuery, mimoKeys, NEW_CHAT_HREF } from './mimo-query'
 
 /** Hover and focus reach past the text, like Buat's list. */
 const ITEM =
@@ -45,7 +45,7 @@ export function SessionList({ sessions, activeId, now, className }: SessionListP
     <aside data-tour="mimo-riwayat" aria-label={t('label')} className={`${className} min-h-0 w-full flex-1 flex-col`}>
       <div className="px-4 pt-3 pb-2">
         <Link
-          href="/mimo"
+          href={NEW_CHAT_HREF}
           className="flex h-10 items-center justify-center gap-2 rounded-xl bg-accent text-sm font-semibold text-white transition-colors hover:bg-accent-deep"
         >
           <Plus size={16} aria-hidden="true" />

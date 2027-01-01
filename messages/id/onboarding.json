@@ -178,6 +178,32 @@
       "title": "Gaya desain seperti apa yang kamu mau?",
       "hint": "Jadi acuan font dan layout kontenmu. Warnanya tetap mengikuti warna brand-mu. Bisa diubah kapan saja di halaman Brand."
     },
+    "look": {
+      "title": "Warna dan font brand",
+      "hint": "Sudah kami isi otomatis dari logo dan 5 post terbaru Instagram kamu. Mau pakai yang lain? Pilih di bawah. Boleh dilewati, bisa diubah kapan saja di halaman Brand.",
+      "colors": "Warna",
+      "auto": "Otomatis dari Instagram",
+      "autoReading": "Sedang dibaca dari post kamu…",
+      "autoEmpty": "Belum ada warna dari Instagram. Kalau dilewati, kami pakai warna netral.",
+      "presetsNote": "Palet populer dari Color Hunt",
+      "fonts": "Font",
+      "fontAuto": "Ikuti gaya desain",
+      "fontNote": "Font dipakai saat AI membuat desain. Template siap edit (Isi desain otomatis) tetap memakai font bawaannya.",
+      "preview": "Contoh slide",
+      "previewTitle": "Judul konten kamu",
+      "previewBody": "Begini warna dan font brand kamu di slide.",
+      "previewButton": "Selengkapnya",
+      "fontPairs": {
+        "modern": "Modern",
+        "korporat": "Korporat",
+        "elegan": "Elegan",
+        "tepercaya": "Tepercaya",
+        "lokal": "Lokal kekinian",
+        "ceria": "Ceria",
+        "editorial": "Editorial",
+        "tech": "Teknologi"
+      }
+    },
     "posts": {
       "title": "Berapa post per minggu?",
       "hint": "Ini jadi jadwal dan kalender kontenmu. Bisa diubah kapan saja."
@@ -228,7 +254,7 @@
       "retry": "Coba lagi",
       "learn": {
         "title": "Belajar sambil jalan",
-        "body": "Tonton video 6 menit ini supaya langsung paham. Begitu masuk, Mimo juga mengajakmu tur singkat, dan tur per tutorial selalu ada di ikon kompas kanan atas.",
+        "body": "Begitu masuk, Mimo mengajakmu tur singkat. Tur per tutorial selalu ada di ikon kompas kanan atas.",
         "guide": "Buka Panduan"
       }
     }

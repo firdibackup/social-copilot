@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { listAutoDmMids } from './auto-dm'
 import { runAutoDm } from './auto-dm-runner'
-import { getCurrentPeriod } from './billing'
 import {
   claimWebhookSubscription,
   delayDmPoll,
@@ -27,7 +26,6 @@ vi.mock('./auto-dm-runner', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./auto-dm-runner')>()),
   runAutoDm: vi.fn(),
 }))
-vi.mock('./billing', () => ({ getCurrentPeriod: vi.fn() }))
 vi.mock('./dm', () => ({
   listConversations: vi.fn(),
   listStoredMids: vi.fn(),
@@ -174,7 +172,6 @@ describe('pollDms', () => {
     vi.mocked(listStoredMids).mockResolvedValue(new Set())
     vi.mocked(listAutoDmMids).mockResolvedValue(new Set())
     vi.mocked(listConversations).mockResolvedValue([])
-    vi.mocked(getCurrentPeriod).mockResolvedValue({} as never)
     const failure = new Error('database mati')
     vi.mocked(recordMessage).mockImplementation(async (_user, { mid }) => {
       if (mid === 'gagal') throw failure

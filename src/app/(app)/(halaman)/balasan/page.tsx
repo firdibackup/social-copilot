@@ -8,6 +8,7 @@ import { Suspense } from 'react'
 import { LoadingState } from '@/components/loading-state'
 import { Lock, Plus } from 'lucide-react'
 import { Notice } from '@/components/notice'
+import { InstagramIcon, ThreadsIcon } from '@/components/platform-icons'
 import { requireAccount } from '@/lib/auth'
 import { latestRuns, listRules } from '@/lib/auto-dm'
 import { getConnection, type Connection } from '@/lib/connection'
@@ -22,7 +23,7 @@ import type { CommentPlatform } from './comment-item'
 import { Comments, commentsHref, loadComments, type CommentsData } from './comments'
 import { FilterSelect, LiveDms, RefreshButton, type Pull } from './controls'
 import { AutoDmRules, type RuleCard } from './auto-dm-rules'
-import { DmNotices, InstagramNotice, RECONNECT_LINK } from './instagram-notice'
+import { InstagramNotice, RECONNECT_LINK } from './instagram-notice'
 import { dmHref, Inbox, loadBrand, loadInbox, type Brand, type DmFilter, type Filter } from './inbox'
 import { loadThreadsComments, ThreadsComments, type ThreadsCommentsData } from './threads-comments'
 import { PendingLink } from './pending-link'
@@ -147,7 +148,7 @@ async function BalasanView({ searchParams }: { searchParams: Promise<SearchParam
         <Notice tone="warning">{t('dmLocked')}</Notice>
       ) : tab === 'dm' ? (
         <div className="space-y-8">
-          <DmNotices userId={userId} instagram={instagram} />
+          <InstagramNotice instagram={instagram} scope={MESSAGES_SCOPE} />
           <DmTab userId={userId} accountId={accountId} filter={dmFilter} params={params} brand={brand} now={now} />
           <RulesSection userId={userId} accountId={accountId} username={instagram?.username ?? t('yourAccount')} />
         </div>
@@ -157,11 +158,13 @@ async function BalasanView({ searchParams }: { searchParams: Promise<SearchParam
             <PlatformLink
               href={commentsHref(filter)}
               active={platform === 'instagram'}
+              icon={<InstagramIcon size={14} />}
               label={instagram ? `Instagram @${instagram.username}` : 'Instagram'}
             />
             <PlatformLink
               href={commentsHref(filter, undefined, 'threads')}
               active={platform === 'threads'}
+              icon={<ThreadsIcon size={14} />}
               label={threads ? `Threads @${threads.username}` : 'Threads'}
             />
           </nav>
@@ -192,14 +195,14 @@ async function BalasanView({ searchParams }: { searchParams: Promise<SearchParam
   )
 }
 
-function PlatformLink({ href, active, label }: { href: string; active: boolean; label: string }) {
+function PlatformLink({ href, active, icon, label }: { href: string; active: boolean; icon: React.ReactNode; label: string }) {
   return (
     <PendingLink
       href={href}
       aria-current={active ? 'page' : undefined}
       className={`rounded-full px-3 py-1 text-sm ${active ? 'bg-zinc-900 text-white' : 'border border-zinc-200 text-zinc-600 hover:bg-zinc-50'}`}
     >
-      {label}
+      <span className="inline-flex items-center gap-1.5">{icon}{label}</span>
     </PendingLink>
   )
 }

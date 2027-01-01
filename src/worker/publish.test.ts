@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { signMediaUrls } from '@/lib/assets'
 import { getCurrentPeriod } from '@/lib/billing'
 import { getPublishingAccount, markNeedsReconnect, NeedsReconnectError } from '@/lib/connection'
+import { returnFreePublish, takeFreePublish } from '@/lib/free-publish'
 import { createContainer, getContainerStatus, getPermalink, InstagramApiError, publishContainer } from '@/lib/instagram'
 import {
   finishAttempt,
@@ -14,10 +15,17 @@ import {
   startAttempt,
   type ClaimedPost,
 } from '@/lib/posts'
+import { getPostVideoPath } from '@/lib/video/reel-post'
+import { mayPublishReels } from '@/lib/video/reel-publish'
+import { signVideoPaths } from '@/lib/video/storage'
 import { processPost } from './publish'
 
 vi.mock('@/lib/assets', () => ({ signMediaUrls: vi.fn() }))
+vi.mock('@/lib/video/reel-post', () => ({ getPostVideoPath: vi.fn() }))
+vi.mock('@/lib/video/reel-publish', () => ({ mayPublishReels: vi.fn() }))
+vi.mock('@/lib/video/storage', () => ({ signVideoPaths: vi.fn() }))
 vi.mock('@/lib/billing', () => ({ getCurrentPeriod: vi.fn() }))
+vi.mock('@/lib/free-publish', () => ({ takeFreePublish: vi.fn(), returnFreePublish: vi.fn() }))
 vi.mock('@/lib/connection', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/connection')>()),
   getPublishingAccount: vi.fn(),
@@ -66,6 +74,8 @@ describe('processPost', () => {
     vi.mocked(startAttempt).mockResolvedValue(7)
     vi.mocked(getCurrentPeriod).mockResolvedValue({ start: NOW, end: minutesFromNow(60), activeUntil: minutesFromNow(60) })
     vi.mocked(getPublishingAccount).mockResolvedValue({ accessToken: 'token', instagramUserId: 'ig1', username: 'toko' })
+    vi.mocked(getPostVideoPath).mockResolvedValue(null)
+    vi.mocked(mayPublishReels).mockResolvedValue(true)
     vi.mocked(getMediaPaths).mockResolvedValue(['a.jpg'])
     vi.mocked(signMediaUrls).mockResolvedValue(['https://media.test/a.jpg?token=x'])
     vi.mocked(createContainer).mockResolvedValue('c1')
@@ -249,14 +259,52 @@ describe('processPost', () => {
     expect(markFailed).toHaveBeenCalledWith('p1', 'Akun Instagram berbeda', false)
   })
 
-  it('fails the post of a user whose subscription ended, keeping its container for a later retry', async () => {
+  it('publishes the post of a user without a plan on one of the free posts', async () => {
     vi.mocked(getCurrentPeriod).mockResolvedValue(null)
+    vi.mocked(takeFreePublish).mockResolvedValue(true)
+
+    await processPost(post(), NOW, noWait)
+
+    expect(getCurrentPeriod).toHaveBeenCalledWith('user-1', NOW)
+    expect(takeFreePublish).toHaveBeenCalledWith('user-1')
+    expect(markPublished).toHaveBeenCalledWith('p1', 'm1')
+    expect(returnFreePublish).not.toHaveBeenCalled()
+  })
+
+  it('fails the post once the free posts are used up, keeping its container for a retry after subscribing', async () => {
+    vi.mocked(getCurrentPeriod).mockResolvedValue(null)
+    vi.mocked(takeFreePublish).mockResolvedValue(false)
 
     await processPost(post({ igContainerId: 'c0' }), NOW, noWait)
 
-    expect(getCurrentPeriod).toHaveBeenCalledWith('user-1', NOW)
-    expect(getPublishingAccount).not.toHaveBeenCalled()
-    expect(markFailed).toHaveBeenCalledWith('p1', expect.stringContaining('Langganan berakhir'), false)
+    expect(publishContainer).not.toHaveBeenCalled()
+    expect(markFailed).toHaveBeenCalledWith('p1', expect.stringContaining('3 posting otomatis gratis sudah terpakai'), false)
+  })
+
+  it('gives the free post back when the attempt fails, and counts it once a retry finds it published', async () => {
+    vi.mocked(getCurrentPeriod).mockResolvedValue(null)
+    vi.mocked(takeFreePublish).mockResolvedValue(true)
+    vi.mocked(publishContainer).mockRejectedValueOnce(network())
+
+    await processPost(post(), NOW, noWait)
+
+    expect(returnFreePublish).toHaveBeenCalledWith('user-1')
+    expect(scheduleRetry).toHaveBeenCalled()
+    expect(takeFreePublish).toHaveBeenCalledTimes(1)
+
+    vi.mocked(getContainerStatus).mockResolvedValue('PUBLISHED')
+    await processPost(post({ igContainerId: 'c1', attemptCount: 2 }), NOW, noWait)
+
+    expect(takeFreePublish).toHaveBeenCalledTimes(2)
+    expect(markPublished).toHaveBeenCalledWith('p1', null)
+    expect(publishContainer).toHaveBeenCalledTimes(1)
+  })
+
+  it('never touches the free posts of a paying user', async () => {
+    await processPost(post(), NOW, noWait)
+
+    expect(takeFreePublish).not.toHaveBeenCalled()
+    expect(markPublished).toHaveBeenCalledWith('p1', 'm1')
   })
 
   it('skips a post more than an hour late on its first attempt', async () => {
@@ -278,5 +326,77 @@ describe('processPost', () => {
     await processPost(post(), NOW, noWait)
 
     expect(scheduleRetry).toHaveBeenCalledWith('p1', minutesFromNow(1), expect.any(String))
+  })
+})
+
+describe('a Reel', () => {
+  const waits: number[] = []
+  const wait = async (ms: number) => { waits.push(ms) }
+  beforeEach(() => {
+    vi.resetAllMocks()
+    waits.length = 0
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.mocked(startAttempt).mockResolvedValue(7)
+    vi.mocked(getCurrentPeriod).mockResolvedValue({ start: NOW, end: minutesFromNow(60), activeUntil: minutesFromNow(60) })
+    vi.mocked(getPublishingAccount).mockResolvedValue({ accessToken: 'token', instagramUserId: 'ig1', username: 'toko' })
+    vi.mocked(getPostVideoPath).mockResolvedValue('user-1/render/j1.mp4')
+    vi.mocked(mayPublishReels).mockResolvedValue(true)
+    vi.mocked(getMediaPaths).mockResolvedValue(['cover.jpg'])
+    vi.mocked(signMediaUrls).mockResolvedValue(['https://media.test/cover'])
+    vi.mocked(signVideoPaths).mockResolvedValue(new Map([['user-1/render/j1.mp4', 'https://media.test/video']]))
+    vi.mocked(createContainer).mockResolvedValue('c1')
+    vi.mocked(publishContainer).mockResolvedValue('m1')
+    vi.mocked(getPermalink).mockResolvedValue('https://www.instagram.com/reel/abc/')
+  })
+
+  it('asks Instagram for nothing while the owner may not publish a Reels', async () => {
+    vi.mocked(mayPublishReels).mockResolvedValue(false)
+    await processPost(post(), NOW, wait)
+    expect(markFailed).toHaveBeenLastCalledWith('p1', expect.stringContaining('belum dibuka'), false)
+    expect(createContainer).not.toHaveBeenCalled()
+    expect(publishContainer).not.toHaveBeenCalled()
+  })
+
+  it('sends the video with its cover, waits for Instagram, then publishes once', async () => {
+    vi.mocked(getContainerStatus).mockResolvedValueOnce('IN_PROGRESS').mockResolvedValueOnce('IN_PROGRESS').mockResolvedValue('FINISHED')
+    await processPost(post(), NOW, wait)
+    expect(createContainer).toHaveBeenCalledExactlyOnceWith('token', 'ig1', {
+      media_type: 'REELS', video_url: 'https://media.test/video', cover_url: 'https://media.test/cover', share_to_feed: 'true', caption: 'Ngopi pagi #kopi',
+    })
+    expect(waits).toEqual([5000, 5000])
+    expect(publishContainer).toHaveBeenCalledExactlyOnceWith('token', 'ig1', 'c1')
+    expect(markPublished).toHaveBeenCalledWith('p1', 'm1')
+  })
+
+  it('keeps the container of a slow video and goes on with it in the next attempt', async () => {
+    vi.mocked(getContainerStatus).mockResolvedValue('IN_PROGRESS')
+    await processPost(post(), NOW, wait)
+    expect(waits).toHaveLength(11)
+    expect(publishContainer).not.toHaveBeenCalled()
+    expect(setContainerId).toHaveBeenCalledExactlyOnceWith('p1', 'c1')
+    expect(scheduleRetry).toHaveBeenCalledWith('p1', minutesFromNow(1), 'Instagram masih memproses video.')
+
+    vi.mocked(getContainerStatus).mockResolvedValue('FINISHED')
+    await processPost(post({ attemptCount: 2, igContainerId: 'c1' }), NOW, wait)
+    expect(createContainer).toHaveBeenCalledTimes(1)
+    expect(publishContainer).toHaveBeenCalledExactlyOnceWith('token', 'ig1', 'c1')
+  })
+
+  it('never posts twice when an earlier attempt already went out', async () => {
+    vi.mocked(getContainerStatus).mockResolvedValue('PUBLISHED')
+    await processPost(post({ attemptCount: 2, igContainerId: 'c1' }), NOW, wait)
+    expect(createContainer).not.toHaveBeenCalled()
+    expect(publishContainer).not.toHaveBeenCalled()
+    expect(markPublished).toHaveBeenCalledWith('p1', null)
+  })
+
+  it('fails with a clear message when Instagram refuses the video or its file is gone', async () => {
+    vi.mocked(getContainerStatus).mockResolvedValue('ERROR')
+    await processPost(post(), NOW, wait)
+    expect(markFailed).toHaveBeenLastCalledWith('p1', 'Instagram gagal memproses video (ERROR).', true)
+    vi.mocked(signVideoPaths).mockResolvedValue(new Map())
+    await processPost(post(), NOW, wait)
+    expect(markFailed).toHaveBeenLastCalledWith('p1', expect.stringContaining('File video sudah tidak ada'), false)
+    expect(publishContainer).not.toHaveBeenCalled()
   })
 })

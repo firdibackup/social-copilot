@@ -10,6 +10,7 @@ import { CheckoutContactFields, useCheckoutContact } from '@/components/checkout
 import { FastIcon } from '@/components/fast-icon'
 import { InstagramAiIcon } from '@/components/instagram-ai-icon'
 import { Notice } from '@/components/notice'
+import { trackPixelBeforeLeaving } from '@/lib/meta-pixel-client'
 import type { Payment } from '@/lib/billing'
 import { defaultDescription, estimatedPosts, planFeatures, quotaMultiple, quotePurchase, shownPlans, type BillingCatalog, type CatalogPlan } from '@/lib/billing-catalog-options'
 import { formatRupiah } from '@/lib/billing-options'
@@ -101,7 +102,10 @@ export function SubscribePage(props: Props) {
         if ('field' in result && result.field === 'contact') contact.showServerError(result.error)
         else if (result.error && couponCode && isCouponError(result.error)) coupon.reject(result.error)
         else if (result.error) setError(result.error)
-        else if (result.link) window.location.assign(result.link)
+        else if (result.link) {
+          if (total > 0) await trackPixelBeforeLeaving('InitiateCheckout', { value: total, currency: 'IDR' })
+          window.location.assign(result.link)
+        }
       } catch { setError(t('paymentFailed')) }
     })
   }
@@ -291,7 +295,7 @@ function PlanDetails({ plan, catalog }: { plan: CatalogPlan; catalog: BillingCat
       <span className="mt-5 block space-y-2 border-t border-hairline pt-4 text-sm text-ink">
         {!standard && <Feature><strong className="font-semibold tabular-nums">{t('posts', { count: posts })}</strong> {t('perMonth')}</Feature>}
         {multiple && <Feature>{t('multiplier', { count: multiple })}</Feature>}
-        {planFeatures(plan).map((feature) => <Feature key={feature}>{t(`features.${feature}`)}</Feature>)}
+        {planFeatures(plan).map((feature) => <Feature key={feature}>{t(`features.${feature}`, { count: plan.videoDaily })}</Feature>)}
       </span>
       {plan.researchDaily > 0 && (
         <span className="mt-3 flex items-center gap-3 rounded-xl bg-[linear-gradient(120deg,rgba(254,218,117,0.16),rgba(214,41,118,0.10)_55%,rgba(79,91,213,0.12))] px-3 py-2.5 ring-1 ring-[rgba(214,41,118,0.15)] ring-inset">

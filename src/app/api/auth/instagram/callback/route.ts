@@ -21,6 +21,7 @@ import { ensureWebhookSubscription } from '@/lib/inbox-sync'
 import { exchangeCodeForToken, exchangeForLongLivedToken, fetchProfile, InstagramApiError } from '@/lib/instagram'
 import { getCompletedAnswers, isOnboarded, kitColumnsOf, markInstagramVerified } from '@/lib/onboarding'
 import { deleteOtherThreadsConnection } from '@/lib/threads-connection'
+import { disconnectTikTok } from '@/lib/tiktok-connection'
 
 type CallbackErrorCode =
   | 'ditolak'
@@ -122,6 +123,7 @@ async function switchToAccount(userId: string, previous: string | null, accountI
   await markInstagramVerified(userId, username)
   await logFunnel(userId, 'ig_connect', adopted ? 'trial' : '')
   await deleteOtherThreadsConnection(userId, accountId)
+  await disconnectTikTok(userId, accountId)
   await claimOrphanRows(userId, accountId)
   if (await hasBrandKit(userId, accountId)) {
     if (!adopted) return

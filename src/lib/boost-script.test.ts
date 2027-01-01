@@ -61,6 +61,28 @@ describe('parseBoostAnswer', () => {
   })
 })
 
+describe('a story whose day the page does not give', () => {
+  const undated = { ...story, date: '' }
+
+  it('names the outlet alone, and tells the writer the day is unknown', () => {
+    const [system, user] = buildBoostScriptMessages(undated, null)
+    expect(user.content).toContain('tanggal terbit tidak diketahui')
+    expect(user.content).not.toContain('·  ')
+    expect(system.content).toContain('hari ini')
+  })
+
+  it('keeps today and tomorrow out of a carousel, dated or not', () => {
+    const answer = JSON.stringify({ slides: [
+      { label: 'Hook', title: 'Mulai besok tarif KRL naik', body: '' }, { label: 'Inti berita', title: 'Naik Rp1.000', body: 'Hari ini masih tarif lama.' }, { label: 'CTA', title: 'Simpan info ini', body: '' },
+    ], caption: 'Besok tarif KRL naik.' })
+    const result = parseBoostAnswer(answer, undated)
+    expect(result.slides[0].title).toBe('Tarif KRL naik')
+    expect(result.slides[1].body).toBe('Masih tarif lama.')
+    expect(result.slides[2].body).toBe('Sumber: detikNews')
+    expect(result.caption).toContain('Tarif KRL naik.')
+  })
+})
+
 describe('a short post', () => {
   const answer = (labels: string[]) => JSON.stringify({ slides: labels.map((label, index) => ({ label, title: `Judul ${index + 1}`, body: 'Isi.' })), caption: 'C.' })
 

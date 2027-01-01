@@ -1,18 +1,24 @@
 import 'server-only'
-import { aiErrorMessage } from './ai'
+import { aiErrorMessage, readJson } from './ai'
 import { loadProductImages } from './assets'
 import { loadAttachment } from './attachments'
+import { postColors } from './brand-presets'
 import { getBrandVisual, loadReferenceImage, VISUAL_BODY_BUDGET, type BrandVisual } from './brand'
 import { getConnectedAccountId, getConnection } from './connection'
 import type { ColorRole, ReferenceLabel, SlideRole } from './brand-options'
-import { DEFAULT_BODY_FONT, DEFAULT_HEADING_FONT, styleForBrand, type LayoutRole } from './design-styles'
+import { DEFAULT_BODY_FONT, DEFAULT_HEADING_FONT, styleForBrand, templateStyleForBrand, type LayoutRole } from './design-styles'
 import { describeError } from './errors'
-import { HEADLINE_MAX_LENGTH, IMAGE_FORMATS, MAX_SLIDE_PRODUCTS, type ImageInput } from './image-options'
-import { generateImage, RouterApiError } from './nine-router'
-import { SlideImageError } from './slide-image'
-import { logoClearanceRule } from './logo-options'
+import { HEADLINE_MAX_LENGTH, IMAGE_FORMATS, MAX_SLIDE_PRODUCTS, type ImageFormat, type ImageInput, type SlideDesign } from './image-options'
+import { chatCompletion, generateImage, RouterApiError } from './nine-router'
+import { SlideImageError, toReferenceDataUrl } from './slide-image'
+import { logoClearanceRule, NO_COPIED_LOGO } from './logo-options'
 import { marksClearanceRule, marksForSlide, type TemplateMark } from './mark-options'
+import { buildPolaPrompt, MATCH_COVER, parseParts, plainText, POLA_LOGO_LINE, type PolaParts } from './pola-gpt'
 import { loadTemplateImage } from './templates'
+import {
+  buildTemplatePrompt, checkPrompt, DEFAULT_SYSTEM, parseSlots, slotPlainText, subjectFaults, templateColors, textFaults, variantFor, type SlotHeadline,
+  type TemplateImageNames,
+} from './template-system'
 
 export type InputImageKind = 'current' | 'attachment' | 'product' | 'reference' | 'example' | 'sibling'
 
@@ -34,7 +40,7 @@ const ROLE_LINES: Record<SlideRole, string> = {
   cta: 'This is the closing call-to-action slide.',
 }
 
-const NOT_COVER = 'Do not make it look like a cover: no big hook title layout; follow this slide’s own role.'
+const NOT_COVER = 'Do not repeat the cover’s hook layout; follow this slide’s own role.'
 
 const REFERENCE_SLIDES: Record<SlideRole, string> = {
   cover: 'the cover slide',
@@ -57,20 +63,21 @@ interface ImageContext {
 }
 
 /**
- * A reference gives its layout to the role it is labelled for. An Umum one (`single`, or unlabelled) gives it only
- * to a cover or a one-image post; other slides take just its style, so they don't come out looking like covers.
- * A template is always the one for the slide's role.
- */
-const givesLayout = (image: PromptImage, role: SlideRole | null) =>
-  image.kind === 'example' ||
-  (image.kind === 'reference' &&
-    ((image.label !== undefined && image.label !== 'single') || role === null || role === 'cover'))
-
-/**
  * A design the owner chose: their own reference, or a Carousely template (a pack from the Acuan panel). It decides
- * the slide's layout, type and look; only the brand's colours and the owner's design rules come before it.
+ * the slide's type and look; only the brand's colours and the owner's design rules come before it.
  */
 const isChosenDesign = (image: PromptImage) => image.kind === 'reference' || image.kind === 'example'
+
+/**
+ * Only the cover and a one-image post copy a chosen design's layout. Inner slides and the CTA take its look and lay
+ * out their own text (owner, 2026-12-22): held to the template's composition, longer text left empty areas, forced
+ * photos into its frames and squeezed its letters.
+ */
+const givesLayout = (image: PromptImage, role: SlideRole | null) => isChosenDesign(image) && (role === null || role === 'cover')
+
+/** What an inner slide or CTA takes from the design chosen for its role. */
+const lookOnly = (hasBrandColors: boolean) =>
+  `Take its look (${referenceLook(hasBrandColors)}) and its typeface, but not its layout: arrange this slide around its own text and content.`
 
 /** What a reference the owner chose gives a slide besides its layout. */
 const referenceLook = (hasBrandColors: boolean) =>
@@ -98,7 +105,7 @@ export const typographicOnly = (images: PromptImage[]) =>
  * image: without this the scene's photo won over a typographic reference.
  */
 const REFERENCE_PHOTO_RULES =
-  'Photos follow the chosen design: if it uses no photograph (only type, flat colour, shapes, patterns or illustration), this slide has none either, even where the scene describes one; this overrides the scene. Then show the idea with the design\'s own means. If it does use photos, place one the way it does.'
+  'Photos follow the chosen design: if it uses no photograph (only type, flat colour, shapes, patterns or illustration), this slide has none either, even where the scene describes one; this overrides the scene. Then show the idea with the design\'s own means. If it does use photos, one may appear, placed in its manner.'
 
 /** A chosen design whose use of photos is not known: the owner's reference, or a template not read yet. */
 const judgesPhotos = (images: PromptImage[]) =>
@@ -124,6 +131,12 @@ export function distinctProductsLine(images: PromptImage[]): string | null {
   return `${list} show different real subjects. Show each one exactly as its own photo shows it, where the scene places it; never merge them, swap their features, or draw a made-up one in place of any of them.`
 }
 
+/**
+ * For a slide after the cover that shows the owner's photo. Owner, 2027-01-01: told only to show "this exact one", the
+ * model pasted the same photo on every slide. Its subject stays the same; the picture is a new one.
+ */
+const NEW_SHOT = 'The photo only tells what the subject looks like; it is not the picture for this slide. Never paste, crop or retouch the photo itself: show the same subject in a new photograph taken for this slide, in the view and situation the scene describes, with a clearly different camera position, distance or part of the subject than the photo and the other slides have.'
+
 function describeInputImage(image: PromptImage, index: number, context: ImageContext): string {
   const name = `image${index + 1}`
   switch (image.kind) {
@@ -133,16 +146,22 @@ function describeInputImage(image: PromptImage, index: number, context: ImageCon
       return `${name} is an image the owner attached, with this instruction for this slide: "${image.note ?? ''}". Follow it; where it conflicts with the other images or the layout described below, the instruction wins. If the instruction doesn’t say how, decide from the image: a finished design or post means follow its layout and style; a photo of a product, place or person means show it in this slide.`
     case 'example': {
       const slide = context.role ? EXAMPLE_SLIDES[context.role] : 'post'
+      if (!givesLayout(image, context.role)) {
+        return `${name} is the ${slide} of the design template chosen for this post. ${lookOnly(context.colors)} It belongs to another brand: do not copy its words, logo, brand name, people or products.`
+      }
       return `${name} is the ${slide} of the design template chosen for this post: match it. Copy its layout for this slide (where the text and photo sit, whether the text is set over the photo or on a panel, text size and hierarchy, panels, cards, lines and graphic elements, framing and composition) and its look (${referenceLook(context.colors)}). It belongs to another brand: do not copy its words, logo, brand name, people or products.`
     }
     case 'product':
       return `${name} is the owner's real photo${image.note ? ` of "${image.note}"` : ''} (a product, place or person): show this exact one in the scene and preserve its shape, colour, materials, packaging, label and visible branding exactly. Do not redesign it or replace it with a generic one.`
     case 'sibling':
-      return `${name} is another inner content slide of this carousel: keep its layout, text placement, colours, typography and lighting, with this slide's own scene and text.`
+      return `${name} is another inner content slide of this carousel: keep its layout, text placement, colours, typography and lighting, with this slide's own scene, picture and text.`
     case 'reference': {
       const note = image.note ? ` The owner's note about it: "${image.note}".` : ''
       // The owner chose this design for the post: it decides the look, not only the layout.
       if (image.label && image.label !== 'single') {
+        if (!givesLayout(image, context.role)) {
+          return `${name} is ${REFERENCE_SLIDES[image.label]} of the owner's reference carousel, the design the owner chose for this post. ${lookOnly(context.colors)} Do not copy its words, people, products or logo.${note}`
+        }
         return `${name} is ${REFERENCE_SLIDES[image.label]} of the owner's reference carousel, the design the owner chose for this post: match it. Copy its layout for this slide (where the text and photo sit, text size and hierarchy, graphic elements, framing and composition) and its look (${referenceLook(context.colors)}). Do not copy its words, people, products or logo.${note}`
       }
       if (givesLayout(image, context.role)) {
@@ -194,17 +213,20 @@ const SAFE_MARGIN =
 /** TYPOGRAPHY_RULES for a slide that follows a chosen design: where and how text sits is the design's. */
 const CHOSEN_TYPOGRAPHY_RULES = [
   'Typography: crisp and professional; draw the fonts at their normal proportions, never condensed, squashed or distorted.',
+  // A long headline in a design made for three short words came out in narrow, squeezed letters (2026-12-22).
+  'Match the design\'s typeface in its width and letter spacing too: wide letters stay wide. Where the text is longer than the design\'s, use more lines or a smaller size, never narrower or tighter letters.',
   'Keep every word legible at phone size: where the design sets text over a photo, keep that placement and give the text enough contrast with the photo behind it.',
   'No effects on letters that the design does not have.',
   SAFE_MARGIN,
 ].join(' ')
 
 /**
- * Every layout without a chosen design keeps to these: text in a column beside a photo got cut off in the
- * feed, and photos ran off the edges.
+ * Every layout without a chosen design keeps to these: photos ran off the edges and text got cut off in the feed.
+ * The rule of 2026-12-22 that stacked everything in full-width bands is gone: it forbade the big headline beside an
+ * illustration that the pola design (SPEK-POLA-GPT.md) is built on.
  */
 export const LAYOUT_RULES = [
-  'Layout: stack the text and the imagery in full-width horizontal bands, one above the other; never set the text in a column beside a photo, card or object, even when an input image does.',
+  'Layout: the text and the imagery each get their own area and never overlap.',
   'Keep every photo, card, panel and text block fully inside the frame with clear margins: nothing cut off at the edges, except a background photo that fills the whole frame.',
 ].join(' ')
 
@@ -230,29 +252,36 @@ const TEXT_IN_FULL =
 const TEXT_IN_DESIGN =
   'Every word of the text must appear in full and spelled exactly as given: never abbreviate, shorten, paraphrase or leave out words. Fit it into the design\'s own text areas: where it is longer than the design\'s text, set it smaller or spread it over the design\'s text places; never change the composition to make room.'
 
-/**
- * The inner slides and the CTA came out as a generic text slide although their template has a photo grid or a big
- * step number: the cover held to its template, the other slides need the same words.
- */
+/** The cover held to its template: the same photos, panels and graphic elements at the same places. */
 const KEEP_COMPOSITION =
   'Keep the template\'s composition for this slide exactly: the same arrangement and number of photos, grid cells, panels, big numerals and graphic elements, at the same places and proportions. Change only the words and what the photos or graphics show.'
-
-/** A template's big step number ("01") is part of its design, not of the given text, which forbids other words. */
-const stepNumberRule = (point: number) => {
-  const number = String(point).padStart(2, '0')
-  return `If the template shows a big step or point number as a design element (like "01"), draw "${number}" in its place and style; it is the only text allowed besides the given text.`
-}
 
 const TEXT_LEADS =
   'On this inner slide the text is the main element and takes the larger share of the slide; any photo or product is smaller and supports it.'
 
+/** Inner slides and the CTA under a chosen design: its look, with a layout made for their own text (givesLayout). */
+const FLEXIBLE_LAYOUTS: Record<Exclude<LayoutRole, 'cover' | 'single'>, string> = {
+  isi: 'Inner slide layout, made for this text rather than copied from the design: the heading and body sized to fill the slide comfortably with even spacing and no large empty areas. Show a picture only where the scene asks for one and it helps the point, sized to the room the text leaves; otherwise balance the slide with the design\'s own graphic motifs.',
+  cta: 'Closing slide layout, made for this text rather than copied from the design: the call to action as the main element, large and clear, the rest set around it with even spacing and no large empty areas. Show a picture only where the scene asks for one and it helps.',
+}
+
 const MODERN_LOOK =
-  'Overall: contemporary and uncluttered; no clip-art, stock-template look, lens flares, glossy effects, heavy vignettes or busy borders. Every card, box, table cell or button holds words from the given text; never draw empty ones as decoration.'
+  'Overall: contemporary and uncluttered; no clip-art, stock-template look, lens flares, glossy effects, heavy vignettes or busy borders. Every card, box, table cell or button of the slide\'s own layout holds words from the given text; never draw empty ones or empty photo frames as decoration. Photos, people and objects keep their natural proportions: crop them to fit a frame, never stretch or squash them.'
+
+/**
+ * Screens came out as grey bars in blank windows (owner, 2026-12-22), because the text rule forbids other words and
+ * MODERN_LOOK forbade boxes without the given text: what a pictured device shows must look real. Only for a scene
+ * that shows one (SCREEN_WORDS): on every slide it pushed phones and websites into topics without them.
+ */
+const SCREEN_WORDS = /\b(phones?|smartphones?|laptops?|computers?|tablets?|monitors?|screens?|websites?|apps?|dashboards?|interfaces?|documents?|charts?|graphs?|signs?)\b/i
+
+const DETAILED_SCREENS =
+  'A phone, laptop, website, app, document, sign or chart in the picture shows believable, detailed content that fits the topic: a real-looking interface with photos, icons, buttons, numbers and short labels, never grey placeholder bars, blank boxes or empty windows. Words inside it are small, part of the picture, and the only words allowed besides the given text.'
 
 /** Role layouts when the owner's own visual style leads and no reference was sent for the role. */
 const PLAIN_LAYOUTS: Record<LayoutRole, string> = {
   cover: 'Cover layout: the hook as a large headline in the upper part, one clear focal image or graphic below it, plenty of breathing room.',
-  isi: 'Inner slide layout: a small slide number, a short subheading and the remaining lines as calm body text in a clear column; smaller type than a cover, no big hero title.',
+  isi: 'Inner slide layout: a small slide number, a bold heading and the remaining lines as calm body text in a clear column.',
   cta: 'CTA layout: one short line and the action as a simple button or pill shape, the brand handle small at the bottom.',
   single: 'Layout: one clear focal point with the text in a calm area and generous margins.',
 }
@@ -261,9 +290,10 @@ const PLAIN_LAYOUTS: Record<LayoutRole, string> = {
  * The image prompt, in English because image models follow it best. The headline goes in quotes so the model writes
  * exactly that; without one the model is told to write nothing, since otherwise it adds words of its own.
  *
- * A carousel's slides share one design system (style, fonts, colours, motifs) but each role has its own layout:
- * from the owner's reference for that role or the style's example when one was sent, else from the design style's
- * recipe for the role. The cover is never sent to the other slides, so they don't copy it.
+ * A carousel's slides share one design system (style, fonts, colours, motifs) but each role has its own layout: the
+ * cover copies the chosen design's (owner reference or template), inner slides and the CTA take only its look and get
+ * a layout made for their text (FLEXIBLE_LAYOUTS); without a chosen design, the design style's recipe for the role.
+ * The cover is never sent to the other slides, so they don't copy it.
  */
 export function buildImagePrompt(
   input: Pick<ImageInput, 'scene' | 'headline' | 'format' | 'slide'> & Partial<Pick<ImageInput, 'includeLogo'>>,
@@ -287,6 +317,7 @@ export function buildImagePrompt(
   lines.push(`Scene: ${input.scene}`)
   const context: ImageContext = { role, colors: (brand?.colors.length ?? 0) > 0 }
   lines.push(...images.map((image, index) => describeInputImage(image, index, context)))
+  if (context.role && context.role !== 'cover' && images.some((image) => image.kind === 'product')) lines.push(NEW_SHOT)
   const distinct = distinctProductsLine(images)
   if (distinct) lines.push(distinct)
   // A design the owner chose for this post: it decides the look of the slide, whichever part it lends the layout to.
@@ -299,20 +330,19 @@ export function buildImagePrompt(
   else if (judgesPhotos(images)) lines.push(REFERENCE_PHOTO_RULES)
   if (reference && role) lines.push(KEEP_COMPOSITION)
 
-  // An owner reference is the complete design authority. Admin styles and generic brand visual settings are fallbacks,
+  // A chosen design is the complete design authority. Admin styles and generic brand visual settings are fallbacks,
   // not ingredients to mix into a design the owner already supplied.
-  const style = reference ? null : styleForBrand(brand)
-  // An example shows its layout, and a later inner slide follows its sibling's; the recipe would only compete.
-  // A text-led single post brings its own layout in the scene.
+  const style = ruled ? null : styleForBrand(brand)
+  // A chosen design shows the cover's layout, and a later inner slide follows its sibling's; the recipe would only
+  // compete. A text-led single post brings its own layout in the scene.
   const textDesign = !carousel && input.headline.length > HEADLINE_MAX_LENGTH
-  const ownLayout = textDesign ||
-    reference || images.some((image) => image.kind === 'example' || image.kind === 'sibling')
+  const ownLayout = textDesign || reference || images.some((image) => image.kind === 'sibling')
   const layoutRole: LayoutRole = role ?? 'single'
   if (style) {
     lines.push(`Design style: ${style.label}. ${style.look}`)
     if (!ownLayout) lines.push(style.layouts[layoutRole])
   } else if (!ownLayout) {
-    lines.push(PLAIN_LAYOUTS[layoutRole])
+    lines.push(ruled && (layoutRole === 'isi' || layoutRole === 'cta') ? FLEXIBLE_LAYOUTS[layoutRole] : PLAIN_LAYOUTS[layoutRole])
   }
   if (!textDesign && !reference) lines.push(LAYOUT_RULES)
 
@@ -340,15 +370,15 @@ export function buildImagePrompt(
         `Text: render exactly this text and no other words: "${input.headline}".${breaks} ${size}, legible and fully inside the frame.${fonts}`,
       )
       lines.push(reference ? TEXT_IN_DESIGN : TEXT_IN_FULL)
-      // A stamped number takes the template's number place already.
-      if (reference && role === 'isi' && input.slide && !marks.some((mark) => mark.kind === 'number')) lines.push(stepNumberRule(input.slide.index - 1))
       if (role === 'isi' && !ownLayout) lines.push(TEXT_LEADS)
       // A chosen design may set text over a photo: the generic "text on a plain panel" rule would undo its layout.
       lines.push(ruled ? CHOSEN_TYPOGRAPHY_RULES : TYPOGRAPHY_RULES)
     }
+    if (SCREEN_WORDS.test(input.scene)) lines.push(DETAILED_SCREENS)
   } else {
     lines.push('Text: none. No words, letters, numbers, captions or watermarks, and no logos.')
   }
+  if (images.some((image) => image.kind === 'reference' || image.kind === 'example')) lines.push(NO_COPIED_LOGO)
   // The logo is stamped afterwards (storeSlideImage), the same on every slide: the model only leaves its place free.
   if (input.includeLogo && brand?.logoPlacement) lines.push(logoClearanceRule(brand.logoPlacement))
   if (marks.length > 0) lines.push(marksClearanceRule(marks))
@@ -359,6 +389,10 @@ export function buildImagePrompt(
   if (brand?.designRules) lines.push(`Owner's design rules (always follow, they override the scene and any reference): ${brand.designRules}`)
   return lines.join('\n')
 }
+
+/** Squashed letters and people in edited slides (owner, 2026-12-23), worded like the template rule that avoids them. */
+export const EDIT_PROPORTIONS =
+  "Letters keep the width and weight of image1's typeface and strong contrast with what is behind them: never condense, compress or stretch them. When text needs more room, wrap it onto another line or move other elements, never narrow the letters. People, buildings and objects keep their natural proportions: never squash or stretch them."
 
 /**
  * The prompt for a slide the owner changes. Their own words lead, and none of buildImagePrompt's design rules are here:
@@ -381,13 +415,16 @@ export function buildEditPrompt(
   ]
   if (change) lines.push(`In concrete terms: ${change}`)
   lines.push(
-    'Carry out every part of it fully, so the difference is obvious next to image1, never a subtle tweak. Larger text is at least a third larger than in image1, and a smaller picture at least a third smaller: move and resize the other elements to make the room.',
+    'Carry out every part of it fully, so the difference is obvious next to image1, never a subtle tweak.',
+    // Said unconditionally, this made every edit enlarge the text, which the model then fit into the same width with
+    // condensed letters (owner's PARKSPRING slide, 2026-12-23: "fontnya gepeng").
+    'Only when the request asks for larger text or a smaller picture: larger text is at least a third larger than in image1, and a smaller picture at least a third smaller, with the other elements moved and resized to make the room. Otherwise text and pictures keep their size in image1.',
     'Everything the request does not touch stays as in image1: people, products, background, colours, typefaces and graphic elements.',
     `The slide after the edit (the owner's request wins where this differs): ${input.scene}`,
     input.headline
       ? `Text: render exactly this text and no other words: "${input.headline}".${input.headline.includes('\n') ? ' Keep its line breaks; the first line is the headline.' : ''} Every word appears once, in full and spelled exactly as given.`
       : 'Text: keep every word of image1 exactly as it is unless the request changes it, and add no other words.',
-    'Letters keep their normal proportions and strong contrast with what is behind them.',
+    EDIT_PROPORTIONS,
     SAFE_MARGIN,
   )
   if (input.includeLogo && brand?.logoPlacement) lines.push(logoClearanceRule(brand.logoPlacement))
@@ -399,13 +436,67 @@ export function buildEditPrompt(
   return lines.join('\n')
 }
 
+/** A pola slide's parts and role (SPEK-POLA-GPT.md): a carousel slide without a chosen design whose headline has parts. */
+export function polaSlide(input: Pick<ImageInput, 'headline' | 'slide' | 'referenceImageId' | 'example'>): { parts: PolaParts; role: SlideRole } | null {
+  const role = input.slide && input.slide.count > 1 ? input.slide.role : null
+  if (!role || input.referenceImageId || input.example) return null
+  const parts = parseParts(input.headline)
+  return parts ? { parts, role } : null
+}
+
+/**
+ * The prompt of a pola slide: the spec's fixed layout in the post's colours, with lines for its input images. Slides
+ * 2..N get the finished cover (the sibling) to match; the owner's product photo takes the 3D object's place.
+ */
+export function buildPolaImagePrompt(
+  input: Pick<ImageInput, 'scene' | 'slide' | 'includeLogo' | 'palette' | 'language'>,
+  pola: { parts: PolaParts; role: SlideRole },
+  brand: BrandVisual | null,
+  images: PromptImage[],
+): string {
+  const extra = images.flatMap((image, index) => {
+    const name = `image${index + 1}`
+    if (image.kind === 'sibling') return [`${name} is the reference slide: slide 1 of this carousel, already finished. ${MATCH_COVER}`]
+    if (image.kind !== 'product') return []
+    return [`${name} is the owner's real product photo${image.note ? ` of "${image.note}"` : ''}: keep its shape, colours, materials, packaging, label and visible branding exactly; never redesign it or replace it with a generic one.`]
+  })
+  const products = images.some((image) => image.kind === 'product')
+  if (products) {
+    extra.push('The owner\'s product is the one exception to the 3D style and to "no photographs": it replaces the 3D object as the main object in the illustration area, as a clean studio cut-out with a soft contact shadow on the plain background. Its own label is the only text allowed besides the quoted text.')
+    const distinct = distinctProductsLine(images)
+    if (distinct) extra.push(distinct)
+    if (pola.role !== 'cover') extra.push(NEW_SHOT)
+  }
+  if (brand?.designRules) extra.push(`Owner's design rules (always follow, they override everything above): ${brand.designRules}`)
+  const slide = input.slide
+  return buildPolaPrompt(
+    {
+      role: pola.role,
+      index: slide?.index ?? 1,
+      total: slide?.count ?? 1,
+      parts: pola.parts,
+      illustration: products ? `the owner's product from its photo${input.scene ? `, as the scene describes: ${input.scene}` : ''}` : input.scene,
+    },
+    {
+      // A post without a brand kit still has its palette.
+      colors: brand?.colors ?? [...postColors(input.palette, [])],
+      style: templateStyleForBrand(brand),
+      headingFont: brand?.headingFont,
+      bodyFont: brand?.bodyFont,
+      logo: Boolean(input.includeLogo && brand?.logoPlacement),
+      language: input.language ?? 'id',
+    },
+    extra,
+  )
+}
+
 const SKIPPED_LABELS: Record<InputImageKind, string> = {
   current: 'gambar slide ini',
   attachment: 'lampiran',
   product: 'gambar produk',
   reference: 'referensi',
   example: 'template desain',
-  sibling: 'slide isi lain',
+  sibling: 'slide lain',
 }
 
 interface PackedImages {
@@ -440,8 +531,9 @@ async function packImages(userId: string, accountId: string | null, input: Image
   }
   // One product gets two photos; several get one each, so all of them fit and none is left to be made up.
   const perProduct = productGroupIds.length > 1 ? 1 : 2
+  const turn = (input.slide?.index ?? 1) - 1
   for (const groupId of productGroupIds.slice(0, MAX_SLIDE_PRODUCTS)) {
-    const products = accountId ? await loadProductImages(userId, accountId, groupId, perProduct) : []
+    const products = accountId ? await loadProductImages(userId, accountId, groupId, perProduct, turn) : []
     for (const product of products) {
       candidates.push({ kind: 'product', load: async () => ({ dataUrl: product.dataUrl, note: product.title }) })
     }
@@ -498,6 +590,14 @@ export interface DrawnImage {
   skipped: string[]
   /** The template's small details to stamp on it (storeSlideImage), with what they show. */
   marks: { marks: TemplateMark[]; slide: { index: number; count: number } | null; handle: string | null }
+  /** Fitted whole into the format, not cropped (storeSlideImage): a pola slide and a template slide. */
+  pola: boolean
+  /** The logo goes in the pola slide's top-left corner; false (a template slide) keeps Brand › Logo's place. */
+  logoArea?: boolean
+  /** Fraction of each edge that may be cropped towards the format before padding (padToFormat); a template slide's. */
+  edgeTrim?: number
+  /** A template slide read back after drawing: the faults of the image kept, and whether it is the redraw. */
+  check?: { faults: string[]; redrawn: boolean; first?: string[] }
 }
 
 /** The connected account's username, for a handle mark; null for another account or when it cannot be read. */
@@ -512,9 +612,15 @@ async function accountHandle(userId: string, accountId: string | null): Promise<
  * and log the prompt and byte count, never image data. The brand, logo and products are the given account's, never
  * whichever is connected now; without an account (an old post) the image comes out without them.
  */
-export async function drawImage(userId: string, accountId: string | null, input: ImageInput, signal?: AbortSignal): Promise<DrawnImage> {
+export async function drawImage(userId: string, accountId: string | null, given: ImageInput, signal?: AbortSignal): Promise<DrawnImage> {
   signal?.throwIfAborted()
-  const [brand, packed] = await Promise.all([orNull(async () => (accountId ? getBrandVisual(userId, accountId) : null), 'brand kit'), packImages(userId, accountId, input)])
+  const template = templateSlide(given)
+  if (template) return drawTemplateSlide(userId, accountId, given, template, signal)
+  // A template slide drawn any other way (an edit, or its design gone) gets its text without the markers.
+  const input = parseSlots(given.headline) ? { ...given, headline: slotPlainText(given.headline) } : given
+  const [kit, packed] = await Promise.all([orNull(async () => (accountId ? getBrandVisual(userId, accountId) : null), 'brand kit'), packImages(userId, accountId, input)])
+  const brand = kit && { ...kit, colors: [...postColors(input.palette, kit.colors)] }
+  const pola = polaSlide(input)
   const { edit, example } = input
   // An edit doesn't send the template, but its small details are stamped again.
   const templateMarks = (edit && example
@@ -523,15 +629,175 @@ export async function drawImage(userId: string, accountId: string | null, input:
   const handle = templateMarks.some((mark) => mark.kind === 'handle') ? await orNull(() => accountHandle(userId, accountId), 'handle akun') : null
   const logoZone = input.includeLogo && brand?.logoPlacement ? brand.logoPlacement.position : null
   const marks = marksForSlide(templateMarks, input.slide, logoZone, handle)
-  const prompt = edit ? buildEditPrompt(input, edit, brand, packed.described, marks) : buildImagePrompt(input, brand, packed.described, marks)
+  const prompt = pola
+    ? edit
+      // The edit prompt's text without the markers, and the logo kept to the pola slide's top-left corner.
+      ? [buildEditPrompt({ ...input, headline: plainText(input.headline), includeLogo: false }, edit, brand, packed.described, marks),
+        ...(input.includeLogo && brand?.logoPlacement ? [`Top-left corner: ${POLA_LOGO_LINE}`] : [])].join('\n')
+      : buildPolaImagePrompt(input, pola, brand, packed.described)
+    : edit ? buildEditPrompt(input, edit, brand, packed.described, marks) : buildImagePrompt(input, brand, packed.described, marks)
   signal?.throwIfAborted()
-  const b64 = await generateImage({ prompt, size: IMAGE_FORMATS[input.format].size, images: packed.images }, undefined, signal)
+  const b64 = await generateImage({ prompt, size: IMAGE_FORMATS[input.format].size, images: packed.images, group: input.postId }, undefined, signal)
   return {
     bytes: new Uint8Array(Buffer.from(b64, 'base64')),
     prompt,
     sent: packed.described.map((image) => image.kind),
     skipped: packed.skipped,
     marks: { marks, slide: input.slide ? { index: input.slide.index, count: input.slide.count } : null, handle },
+    pola: pola !== null,
+  }
+}
+
+/** Asked of the image model for a template slide: 4:5 straight away, padded to the format afterwards (SPEK §5). */
+const TEMPLATE_SIZES: Record<ImageFormat, string> = { '4:5': '1122x1402', '1:1': '1024x1024' }
+/**
+ * The model sometimes returns a template slide a little off 4:5 (owner's PARKSPRING cover, 2026-12-23: 28 px brown bars
+ * each side). Each edge may lose up to 3% (42 px of 1402) to fill the frame, about the template's 40 px text margin.
+ */
+const TEMPLATE_EDGE_TRIM = 0.03
+/**
+ * A slide is drawn a second time only for wrong text, and only when the first image came within this time. Subject
+ * faults alone never redraw it: on 2026-12-25 they flagged the owner's own houses as the template's on almost every
+ * PARKSPRING slide, and each redraw added one to two minutes on the single Google Gemini VPS queue.
+ */
+const REDRAW_WITHIN_MS = 120_000
+
+/** A template-mode slide (template-system.ts): a carousel slide, not an edit, whose headline carries slots. */
+export function templateSlide(input: Pick<ImageInput, 'headline' | 'slide' | 'edit' | 'design'>):
+  { slots: SlotHeadline; role: SlideRole; design: SlideDesign } | null {
+  const role = input.slide && input.slide.count > 1 ? input.slide.role : null
+  const slots = parseSlots(input.headline)
+  return role && slots && input.design && !input.edit ? { slots, role, design: input.design } : null
+}
+
+// Owner, 2026-12-23: the house on a housing brand's slides must be the one in its photos on every slide; only the
+// camera may move ("a person at the Villa carport holding the shopping, the Villa facade kept").
+const TEMPLATE_PRODUCT_DESIGN = 'For a building, keep its facade design exactly: roof shape, walls, cladding and materials, window and door shapes, colours and proportions. The camera angle, distance and crop may differ from the photo, and people, a car or things may stand in front of it, but its design never changes, and it is the same one the cover and the slide before show of it.'
+
+/**
+ * A template slide: every template image with its role, then this post's finished cover and the slide before this one,
+ * then the owner's product photos, packed in that order into the request limit; the prompt names each by what was
+ * actually sent. The image is fitted whole into the format (`pola`), never cropped.
+ */
+async function drawTemplateSlide(
+  userId: string,
+  accountId: string | null,
+  input: ImageInput,
+  { slots, role, design }: { slots: SlotHeadline; role: SlideRole; design: SlideDesign },
+  signal?: AbortSignal,
+): Promise<DrawnImage> {
+  const kit = await orNull(async () => (accountId ? getBrandVisual(userId, accountId) : null), 'brand kit')
+  const images: string[] = []
+  const sent: InputImageKind[] = []
+  const skipped: string[] = []
+  let used = 0
+  const add = (dataUrl: string, kind: InputImageKind, label: string): string | null => {
+    if (used + dataUrl.length > VISUAL_BODY_BUDGET) {
+      skipped.push(`${label} (terlalu besar untuk batas 1 MB 9Router)`)
+      return null
+    }
+    used += dataUrl.length
+    images.push(dataUrl)
+    sent.push(kind)
+    return `image${images.length}`
+  }
+  const names: TemplateImageNames = { templates: [], cover: null, previous: null }
+  for (const item of design.templates) {
+    const name = add(item.dataUrl, input.referenceImageId ? 'reference' : 'example', SKIPPED_LABELS.example)
+    if (name) names.templates.push({ role: item.role, name })
+  }
+  const index = input.slide?.index ?? 1
+  if (role !== 'cover' && design.cover) names.cover = add(design.cover, 'sibling', SKIPPED_LABELS.sibling)
+  if (index > 2 && design.previous) names.previous = add(design.previous, 'sibling', SKIPPED_LABELS.sibling)
+  const extra: string[] = []
+  const perProduct = input.productGroupIds.length > 1 ? 1 : 2
+  for (const groupId of input.productGroupIds.slice(0, MAX_SLIDE_PRODUCTS)) {
+    const products = accountId ? await loadProductImages(userId, accountId, groupId, perProduct, index - 1) : []
+    if (products.length === 0) skipped.push('gambar produk (tidak ditemukan)')
+    for (const product of products) {
+      const name = add(product.dataUrl, 'product', SKIPPED_LABELS.product)
+      if (name) extra.push(`${name} is the owner's real product photo${product.title ? ` of "${product.title}"` : ''}: show this exact product in the slide's picture; keep its shape, colours, packaging, label and visible branding exactly. ${TEMPLATE_PRODUCT_DESIGN}`)
+    }
+  }
+  if (role !== 'cover' && sent.includes('product')) {
+    const others = [names.cover, names.previous].filter(Boolean).join(' and ')
+    extra.push(`${NEW_SHOT}${others ? ` Keep the design of ${others}, never their picture.` : ''} If this slide has more than one photo, each is a different shot.`)
+  }
+  const logoZone = input.includeLogo && kit?.logoPlacement ? kit.logoPlacement.position : null
+  const handle = design.marks.some((mark) => mark.kind === 'handle') ? await orNull(() => accountHandle(userId, accountId), 'handle akun') : null
+  const marks = marksForSlide(design.marks, input.slide, logoZone, handle)
+  if (input.includeLogo && kit?.logoPlacement) extra.push(logoClearanceRule(kit.logoPlacement))
+  if (marks.length > 0) extra.push(marksClearanceRule(marks))
+  if (kit?.designRules) extra.push(`Owner's design rules (always follow, they override everything above): ${kit.designRules}`)
+  const system = slots.system ?? DEFAULT_SYSTEM
+  const total = input.slide?.count ?? 1
+  const isiName = names.templates.find((item) => item.role === 'isi')?.name ?? names.templates[0]?.name ?? 'the reference'
+  const prompt = buildTemplatePrompt({
+    role,
+    index,
+    total,
+    system,
+    slots: slots.slots,
+    scene: input.scene,
+    // The post's palette or the brand's colours; none, or the owner's "Warna template", keeps the template's own.
+    colors: templateColors(system, input.original && !input.palette ? [] : postColors(input.palette, kit?.colors ?? [])),
+    extra,
+    ownPhoto: sent.includes('product'),
+    pack: design.pack,
+    aspect: IMAGE_FORMATS[input.format].aspect,
+    language: input.language,
+  }, names, variantFor(system, index - 2, `as in ${isiName}`))
+  signal?.throwIfAborted()
+  const draw = async (text: string) => new Uint8Array(Buffer.from(await generateImage({ prompt: text, size: TEMPLATE_SIZES[input.format], images, group: input.postId }, undefined, signal), 'base64'))
+  // Read the slide back (QA-FINAL-2 H1, H2): its text against the slots, and none of the template's own subjects. A
+  // slide with wrong text is drawn once more with its faults named (REDRAW_WITHIN_MS), and the one with fewer is kept.
+  const expected = slots.slots.map((slot) => slot.text)
+  const check = (bytes: Uint8Array) => checkSlide(bytes, expected, system.subjects, input.scene, signal)
+  const started = Date.now()
+  let bytes = await draw(prompt)
+  let kept = prompt
+  let result: DrawnImage['check']
+  const read = await check(bytes)
+  const faults = read && [...read.text, ...read.subject]
+  if (read && faults && read.text.length > 0 && Date.now() - started < REDRAW_WITHIN_MS) {
+    const retry = `${prompt}\nThe last attempt at this slide had these faults; fix them: ${faults.join('; ')}.`
+    const second = await draw(retry)
+    const reread = await check(second)
+    const again = reread && [...reread.text, ...reread.subject]
+    if (again && again.length < faults.length) {
+      bytes = second
+      kept = retry
+      result = { faults: again, redrawn: true, first: faults }
+    } else result = { faults, redrawn: false, first: again ?? undefined }
+  } else if (faults) result = { faults, redrawn: false }
+  return {
+    bytes,
+    prompt: kept,
+    sent,
+    skipped,
+    marks: { marks, slide: input.slide ? { index: input.slide.index, count: input.slide.count } : null, handle },
+    pola: true,
+    logoArea: false,
+    edgeTrim: TEMPLATE_EDGE_TRIM,
+    check: result,
+  }
+}
+
+/** The width a drawn slide is read back at: small text must stay legible. */
+const CHECK_WIDTH = 1080
+
+/** The faults of a drawn template slide; null when it could not be read back, which never stops the slide. */
+async function checkSlide(bytes: Uint8Array, expected: string[], subjects: string[], scene: string, signal?: AbortSignal): Promise<{ text: string[]; subject: string[] } | null> {
+  try {
+    const url = await toReferenceDataUrl(bytes, CHECK_WIDTH)
+    const answer = readJson(await chatCompletion([{ role: 'user', content: [{ type: 'text', text: checkPrompt(subjects) }, { type: 'image_url', image_url: { url } }] }], undefined, signal))
+    if (!answer || !Array.isArray(answer.lines)) return null
+    const lines = answer.lines.filter((line): line is string => typeof line === 'string')
+    return { text: textFaults(expected, lines), subject: subjectFaults(subjects, answer.shows, scene) }
+  } catch (error) {
+    if (signal?.aborted) throw error
+    console.error('[template] slide tidak bisa dicek:', describeError(error))
+    return null
   }
 }
 
@@ -542,6 +808,7 @@ export const imageLog = (image: DrawnImage) => ({
   sent: image.sent,
   skipped: image.skipped,
   marks: image.marks.marks,
+  ...(image.check ? { check: image.check } : {}),
 })
 
 /** Owner-facing text for anything an image request throws. */

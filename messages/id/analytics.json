@@ -46,15 +46,15 @@
   },
   "media": { "IMAGE": "Foto", "VIDEO": "Video", "CAROUSEL_ALBUM": "Carousel", "REELS": "Reels" },
   "sync": {
-    "refresh": "Refresh",
+    "refresh": "Perbarui",
     "pending": "Menyinkronkan post dan insights dari Instagram…",
     "unreachable": "Gagal menghubungi server. Coba lagi.",
     "reconnect": "Token Instagram kedaluwarsa atau dicabut. Hubungkan ulang Instagram.",
     "permission": "Analitik butuh izin membaca insights. Hubungkan ulang Instagram sekali.",
-    "cooldown": "Data baru saja disinkronkan. Refresh bisa dipakai lagi 10 menit setelah sync terakhir.",
+    "cooldown": "Data baru saja diperbarui. Kamu bisa memperbarui lagi 10 menit setelah yang terakhir.",
     "rejected": "Instagram menolak: {message}",
     "unavailable": "Instagram atau database tidak bisa dihubungi. Coba lagi.",
-    "done": "Refresh selesai: {updated} post diperbarui, {failed} gagal."
+    "done": "Selesai: {updated} post diperbarui, {failed} gagal."
   },
   "errors": {
     "configuration": "Konfigurasi belum lengkap: {message}.",

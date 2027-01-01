@@ -14,8 +14,9 @@ import { EMPTY_RULE, toRuleInput, type AutoDmRule } from '@/lib/auto-dm-rules'
 import { getConnection, type Connection } from '@/lib/connection'
 import { describeError } from '@/lib/errors'
 import { DM_APPROVED } from '@/lib/inbox-rules'
+import { MESSAGES_SCOPE } from '@/lib/instagram'
 import { firstValue, isUuid, type SearchParams } from '@/lib/params'
-import { DmNotices } from '../instagram-notice'
+import { InstagramNotice } from '../instagram-notice'
 import { loadBrand } from '../inbox'
 import { AutoDmForm } from './auto-dm-form'
 
@@ -71,7 +72,7 @@ async function AutoDmEditor({ searchParams }: AutoDmPageProps) {
   const brand = await loadBrand(userId, accountId, instagram)
   return (
     <div className="space-y-6">
-      <DmNotices userId={userId} instagram={instagram} />
+      <InstagramNotice instagram={instagram} scope={MESSAGES_SCOPE} />
       <AutoDmForm
         key={rule?.id ?? 'baru'}
         ruleId={rule?.id ?? null}

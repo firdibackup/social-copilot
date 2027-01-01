@@ -130,10 +130,10 @@ export async function listTemplatesToAnalyze(ids: string[] | null): Promise<stri
 }
 
 /** A template's image, small enough for the 1 MB request, as a data URL. */
-async function loadTemplateDataUrl(path: string): Promise<string> {
+async function loadTemplateDataUrl(path: string, encode: (bytes: Uint8Array) => Promise<string> = toReferenceDataUrl): Promise<string> {
   const { data, error } = await bucket().download(path)
   if (error) throw new Error(`Supabase Storage: ${error.message}`)
-  return toReferenceDataUrl(new Uint8Array(await data.arrayBuffer()))
+  return encode(new Uint8Array(await data.arrayBuffer()))
 }
 
 /** The templates' images for an analysis. */
@@ -261,14 +261,14 @@ export interface LoadedTemplate {
   marks: TemplateMark[]
 }
 
-export async function loadTemplateImage(idOrKey: string): Promise<LoadedTemplate | null> {
+export async function loadTemplateImage(idOrKey: string, encode?: (bytes: Uint8Array) => Promise<string>): Promise<LoadedTemplate | null> {
   const column = isUuid(idOrKey) ? 'id' : LEGACY_KEY.test(idOrKey) ? 'source_key' : null
   if (!column) return null
   const row: { id: string; storage_path: string; photo: boolean | null; marks: unknown; note: string | null } | null = unwrap(
     await db().from('design_templates').select('id, storage_path, photo, marks, note').eq(column, idOrKey).maybeSingle(),
   )
   if (!row) return null
-  const [dataUrl, siblings] = await Promise.all([loadTemplateDataUrl(row.storage_path), packSiblingMarks(row.id, row.note)])
+  const [dataUrl, siblings] = await Promise.all([loadTemplateDataUrl(row.storage_path, encode), packSiblingMarks(row.id, row.note)])
   return { dataUrl, photo: row.photo, marks: packMarks(readMarks(row.marks), siblings) }
 }
 

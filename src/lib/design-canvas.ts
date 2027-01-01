@@ -147,7 +147,7 @@ function shapePath(ctx: CanvasRenderingContext2D, node: ShapeNode) {
 const shapeFilled = (node: ShapeNode) => node.fill.type !== 'none' && (node.kind === 'path' || !isLineKind(node.kind))
 
 /** The text's lines after auto-fit, and where the first one starts in the box (vertical alignment). */
-function fitText(ctx: CanvasRenderingContext2D, node: TextNode, familyOf: (name: string) => string) {
+export function fitText(ctx: CanvasRenderingContext2D, node: TextNode, familyOf: (name: string) => string) {
   let lines = layoutDesignText(ctx, node, familyOf)
   let height = lines.reduce((sum, line) => sum + line.height, 0)
   if (node.box.autoFit.enabled) {

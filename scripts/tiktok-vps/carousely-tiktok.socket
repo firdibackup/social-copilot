@@ -1,0 +1,12 @@
+[Unit]
+Description=Pintu pencari video TikTok (Carousely)
+
+[Socket]
+ListenStream=/run/carousely-tiktok.sock
+# Only root and the video process (group) can open it.
+SocketUser=root
+SocketGroup=carousely
+SocketMode=0660
+
+[Install]
+WantedBy=sockets.target

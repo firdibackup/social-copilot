@@ -38,10 +38,8 @@
   },
   "assetLibrary": {
     "text1": "Jenis aset",
-    "text2": "Milik saya",
+    "text2": "Foto",
     "text3": "Hasil AI",
-    "text4": "Rapikan penyimpanan",
-    "text5": "Rapikan",
     "text6": "Produk:",
     "text7": "Tampilkan semua",
     "text8": "Produk ini belum berisi foto. Unggah foto di atas, atau pilih foto lalu Masukkan ke produk.",
@@ -120,9 +118,55 @@
     "text24": "Akan dihapus",
     "selected": "{count} dari {total} dipilih"
   },
+  "media": {
+    "tabs": {
+      "video": "Video",
+      "audio": "Audio"
+    },
+    "origin": "Asal gambar",
+    "forPosts": "Untuk post",
+    "fromEditor": "Dari editor video",
+    "failed": "File video belum bisa dimuat. Muat ulang halaman ini.",
+    "upload": {
+      "video": "Unggah video",
+      "audio": "Unggah audio"
+    },
+    "limits": {
+      "video": "MP4, MOV, atau WebM sampai {megabytes} MB dan {minutes} menit, supaya edit dan ekspornya cepat. Bisa beberapa sekaligus, atau tarik ke sini.",
+      "audio": "MP3, M4A, atau WAV sampai {megabytes} MB dan {minutes} menit, supaya langsung siap dipakai. Bisa beberapa sekaligus, atau tarik ke sini."
+    },
+    "empty": {
+      "video": "Belum ada video. Unggah video pertamamu, lalu pakai di editor video kapan saja.",
+      "audio": "Belum ada audio. Unggah lagu atau suara sendiri, lalu pakai di editor video kapan saja."
+    },
+    "unnamed": {
+      "image": "Gambar",
+      "video": "Video",
+      "audio": "Audio",
+      "ai": "Gambar AI"
+    },
+    "sending": "Mengunggah {percent}%",
+    "preparing": "Menyiapkan file…",
+    "dismiss": "Tutup pesan {name}",
+    "selectAll": "Pilih semua ({count})",
+    "selected": "{count} dipilih",
+    "delete": "Hapus",
+    "pick": "Pilih {name}",
+    "open": "Buka {name}",
+    "start": "Buat video dari ini",
+    "close": "Tutup",
+    "swept": "File dari tautan dan pencarian terhapus sendiri setelah 1 hari kalau tidak dipakai di video mana pun.",
+    "strange": "File yang bukan foto, video, atau audio tidak ikut diunggah.",
+    "photosOnly": "Di sini tempat foto. File lain tidak ikut diunggah.",
+    "photo": {
+      "waiting": "Menunggu giliran",
+      "sending": "Mengunggah…",
+      "done": "Tersimpan"
+    }
+  },
   "page": {
     "text1": "Aset",
-    "text2": "Foto milikmu, dari website, dan hasil AI. Kelompokkan foto per produk agar AI memakai produk yang benar saat membuat konten.",
+    "text2": "Semua foto, video, audio, dan hasil AI milikmu di satu tempat, juga yang diunggah dari editor video. Kelompokkan foto per produk agar AI memakai produk yang benar.",
     "text3": "Memuat foto…"
   },
   "productCard": {
@@ -155,14 +199,13 @@
     "text5": "Koneksi terputus. Coba lagi."
   },
   "uploadZone": {
-    "text1": "Mengunggah {v0} dari {v1}…",
     "text2": "{v0} belum tersimpan.",
     "text3": "{v0} foto belum tersimpan.",
     "text4": "Membuat tag…",
     "text5": "Koneksi terputus.",
     "text6": "Foto tersimpan, tetapi tag belum dibuat: {v0}",
     "text7": "Unggah foto",
-    "text8": "atau tarik foto ke sini.",
+    "text8": "JPG, PNG, atau WebP sampai {megabytes} MB, supaya desainmu cepat jadi. Bisa beberapa sekaligus, atau tarik ke sini.",
     "text9": "Masukkan ke produk",
     "text10": "Tidak ada",
     "text11": "Tag otomatis dengan AI",
@@ -210,5 +253,43 @@
   },
   "shared": {
     "credits": "({count} kredit)"
+  },
+  "storageCard": {
+    "title": "Penyimpanan",
+    "clean": "Rapikan penyimpanan",
+    "left": "Sisa {left}",
+    "used": "{used} terpakai dari {quota}",
+    "split": "Foto dan gambar {photos} · Video dan audio {video}",
+    "rooms": {
+      "all": "Penyimpanan",
+      "photos": "Foto dan gambar",
+      "video": "Video dan audio"
+    },
+    "low": {
+      "all": "Hampir penuh. Hapus file yang tidak dipakai supaya tetap bisa menambah yang baru.",
+      "photos": "Hampir penuh. Hapus foto atau gambar yang tidak dipakai supaya tetap bisa menambah yang baru.",
+      "video": "Hampir penuh. Hapus video atau audio yang tidak dipakai supaya tetap bisa menambah yang baru."
+    },
+    "full": {
+      "all": "Penuh. File baru belum bisa disimpan sampai kamu menghapus yang tidak dipakai.",
+      "photos": "Penuh. Foto dan gambar baru belum bisa disimpan sampai kamu menghapus yang tidak dipakai.",
+      "video": "Penuh. Video dan audio baru belum bisa disimpan sampai kamu menghapus yang tidak dipakai."
+    },
+    "unread": "Sisa penyimpanan belum bisa dibaca. Muat ulang halaman ini."
+  },
+  "fromUrl": {
+    "label": "Ambil gambar dari internet",
+    "placeholder": "Tempel alamat gambar, misalnya https://…/foto.jpg",
+    "button": "Ambil gambar",
+    "busy": "Mengambil gambar…",
+    "hint": "Di Google, klik gambarnya sampai tampil besar, klik kanan, lalu pilih Salin alamat gambar. Pakai gambar yang boleh kamu pakai.",
+    "done": "Gambar sudah masuk ke Aset.",
+    "invalid": "Alamatnya belum lengkap. Salin alamat gambar yang diawali https://",
+    "preview": "Yang tersalin baru pratinjau kecilnya. Klik gambarnya sampai tampil besar, lalu salin alamat gambarnya lagi.",
+    "page": "Alamat itu membuka halaman, bukan gambar. Klik kanan gambarnya, pilih Salin alamat gambar, lalu tempel di sini.",
+    "big": "Gambar ini lebih dari 10 MB. Pilih versi yang lebih kecil supaya cepat dipakai dan diposting.",
+    "small": "Gambar ini terlalu kecil dan akan pecah saat diposting. Pilih versi yang lebih besar.",
+    "unreadable": "Gambar ini tidak bisa dibuka. Coba gambar lain.",
+    "failed": "Situs itu belum membagikan gambarnya lewat alamat. Simpan gambarnya ke perangkat, lalu tekan Unggah foto."
   }
 }

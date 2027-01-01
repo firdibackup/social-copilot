@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { QueryClient } from '@tanstack/react-query'
 import type { ChatEvent } from '@/lib/chat-options'
-import { conversationQuery, forgetConversation, receiveAnswer, restoreConversation, sessionsQuery, mimoKeys, mimoSupportQuery, type Conversation } from './mimo-query'
+import { conversationQuery, forgetConversation, receiveAnswer, restoreConversation, sessionsQuery, mimoKeys, mimoSupportQuery, NEW_CHAT_HREF, resumesLatest, type Conversation } from './mimo-query'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -10,6 +10,16 @@ const answer: Extract<ChatEvent, { type: 'done' }> = {
   user: { id: 'u1', role: 'user', content: 'Halo', parts: [], createdAt: '2026-10-23T00:00:00Z' },
   assistant: { id: 'a1', role: 'assistant', content: 'Hai', parts: [], createdAt: '2026-10-23T00:00:01Z' },
 }
+
+describe('resumesLatest', () => {
+  it('continues the newest conversation only from a bare /mimo', () => {
+    expect(resumesLatest(new URLSearchParams(''))).toBe(true)
+    expect(resumesLatest(new URLSearchParams(NEW_CHAT_HREF.split('?')[1]))).toBe(false)
+    expect(resumesLatest(new URLSearchParams('sesi=0f0f0f0f-0000-4000-8000-000000000000'))).toBe(false)
+    expect(resumesLatest(new URLSearchParams('riwayat=1'))).toBe(false)
+    expect(resumesLatest(new URLSearchParams('tur=kenali-mimo'))).toBe(false)
+  })
+})
 
 describe('Mimo browser cache', () => {
   it('reuses prefetched conversations on A → B → A without reloading support or history', async () => {

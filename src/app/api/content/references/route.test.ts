@@ -30,19 +30,7 @@ describe('reference picker data', () => {
     expect(listReferences).toHaveBeenCalledWith('u', 'a')
     expect(response.status).toBe(200)
     expect(response.headers.get('cache-control')).toBe('private, no-store')
-    expect(await response.json()).toEqual({ groups: [{ id: 'r1', source: 'upload', images }], packs: [], style: 'minimalis', starting: '', chosen: '' })
-  })
-
-  it('starts from an own Instagram carousel, else the pack the owner picked', async () => {
-    const pack = { id: 'EAHPtg5PCL8', style: 'profesional', title: 'Blue', templates: { cover: 'c', isi: 'i', cta: 't' }, urls: { cover: '', isi: '', cta: '' } }
-    vi.mocked(listTemplatePacks).mockResolvedValue([pack] as never)
-    vi.mocked(getBrandVisual).mockResolvedValue({ templatePack: 'EAHPtg5PCL8' } as never)
-    const photo = { id: 'r1', source: 'instagram', images: [{ id: 'i1' }] }
-    vi.mocked(listReferences).mockResolvedValue([photo] as never)
-    expect((await (await GET()).json()).starting).toBe('pack:EAHPtg5PCL8')
-
-    vi.mocked(listReferences).mockResolvedValue([photo, { id: 'r2', source: 'instagram', images: [{ id: 'a' }, { id: 'b' }] }] as never)
-    expect((await (await GET()).json()).starting).toBe('r2')
+    expect(await response.json()).toEqual({ groups: [{ id: 'r1', source: 'upload', images }], packs: [], style: 'minimalis' })
   })
 
   it('answers 500 with an Indonesian message when the references cannot be read', async () => {

@@ -17,10 +17,10 @@ const scratch = globalThis as { OffscreenCanvas?: unknown }
 scratch.OffscreenCanvas ??= class { constructor(width: number, height: number) { return createCanvas(width, height) } }
 
 const registered = new Map<string, Promise<void>>()
-const family = (name: string) => name
+export const family = (name: string) => name
 
 /** Registers the families, weights and italics `page` uses. */
-async function loadFonts(page: DesignPage): Promise<void> {
+export async function loadFonts(page: DesignPage): Promise<void> {
   const wanted = new Map<string, Set<string>>()
   for (const node of walkNodes(page.children)) {
     if (node.type !== 'text') continue
@@ -57,7 +57,7 @@ async function registerFont(name: string, style: string): Promise<void> {
 }
 
 /** JPEG of at most MAX_STORED_BYTES, as the browser's toInstagramJpeg stores a slide. */
-async function jpeg(canvas: Canvas): Promise<Buffer> {
+export async function jpeg(canvas: Canvas): Promise<Buffer> {
   for (const quality of [92, 85, 78, 70]) {
     const bytes = await canvas.encode('jpeg', quality)
     if (bytes.length <= MAX_STORED_BYTES) return bytes
@@ -65,7 +65,7 @@ async function jpeg(canvas: Canvas): Promise<Buffer> {
   throw new Error('slide_too_large')
 }
 
-function draw(page: DesignPage, images: DesignImages): Canvas {
+export function draw(page: DesignPage, images: DesignImages): Canvas {
   const canvas = createCanvas(page.width, page.height)
   const context = canvas.getContext('2d') as unknown as CanvasRenderingContext2D
   // JPEG has no transparency: a page without a fill would turn black.

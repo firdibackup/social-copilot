@@ -44,13 +44,17 @@ export function nextReference(pool: string[], mode: PoolMode, source: PoolSource
 }
 
 /**
- * The pool of an account that has not chosen one: its own Instagram carousels and the pack picked in the showcase;
- * without either, the starting Acuan the server suggests (a pack of the brand's style).
+ * The pool of an account that has not chosen one: its own Instagram carousels, else empty, so posts take the
+ * Carousely pola. Template packs join only when the owner picks them (owner, 2026-12-22).
  */
-export function startingPool(source: PoolSource, chosenPack: string, starting: string): string[] {
-  const pool = [
-    ...(source.ownCarousels.length > 0 ? [OWN_INSTAGRAM] : []),
-    ...(chosenPack && source.packs.includes(chosenPack) ? [chosenPack] : []),
-  ]
-  return pool.length > 0 ? pool : starting ? [starting] : []
-}
+export const startingPool = (source: PoolSource): string[] => (source.ownCarousels.length > 0 ? [OWN_INSTAGRAM] : [])
+
+/** The version of a pool saved in the browser; 3 stopped starting pools with a template pack. */
+export const POOL_VERSION = 3
+
+/**
+ * Whether a saved pool is the template pack an older version put in on its own (one pack, mode never picked): such
+ * a pool starts over from startingPool, while one the owner shaped is kept.
+ */
+export const isOldStartingPool = (pool: string[], version: number, modePicked: boolean): boolean =>
+  version < POOL_VERSION && !modePicked && pool.length === 1 && pool[0].startsWith('pack:')

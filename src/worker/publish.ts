@@ -1,7 +1,10 @@
 import { signMediaUrls } from '@/lib/assets'
+import { trialLimits } from '@/lib/app-settings'
 import { getCurrentPeriod } from '@/lib/billing'
+import { freePublishUsedMessage } from '@/lib/billing-options'
 import { getPublishingAccount, markNeedsReconnect, NeedsReconnectError } from '@/lib/connection'
 import { describeError } from '@/lib/errors'
+import { returnFreePublish, takeFreePublish } from '@/lib/free-publish'
 import {
   createContainer,
   getContainerStatus,
@@ -22,6 +25,9 @@ import {
   type AttemptOutcome,
   type ClaimedPost,
 } from '@/lib/posts'
+import { getPostVideoPath } from '@/lib/video/reel-post'
+import { mayPublishReels } from '@/lib/video/reel-publish'
+import { signVideoPaths } from '@/lib/video/storage'
 
 // The Threads loop (threads-publish.ts) retries on the same schedule.
 export const MAX_ATTEMPTS = 5
@@ -30,14 +36,18 @@ export const LATE_LIMIT_MS = 60 * 60 * 1000
 /** A fresh carousel container is IN_PROGRESS for a few seconds; checked this often before the attempt gives up. */
 const READY_CHECKS = 6
 const READY_DELAY_MS = 5_000
+/** A Reel is converted by Instagram, which takes a minute or more. What is left waits in the retries, so other posts go on. */
+const REEL_READY_CHECKS = 12
+/** Instagram fetches the video while it works on the container. */
+const REEL_LINK_SECONDS = 6 * 60 * 60
 
 type Sleep = (ms: number) => Promise<void>
 const sleep: Sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 const RECONNECT_MESSAGE = 'Sambungkan ulang Instagram di Pengaturan, lalu pilih Coba lagi.'
 const LATE_MESSAGE = 'Terlewat lebih dari 60 menit dari jadwal. Pilih Coba lagi untuk menerbitkan sekarang.'
-const PROCESSING_MESSAGE = 'Instagram masih memproses foto.'
-const EXPIRED_MESSAGE = 'Langganan berakhir. Perpanjang di halaman Langganan, lalu pilih Coba lagi.'
+const processingMessage = (video: boolean) => `Instagram masih memproses ${video ? 'video' : 'foto'}.`
+const REEL_HELD_MESSAGE = 'Terbit otomatis untuk Reels belum dibuka untuk akun ini. Unduh videonya, lalu unggah sendiri di Instagram.'
 const OTHER_ACCOUNT_MESSAGE = 'Akun Instagram berbeda'
 
 /** The post certainly did not go out and should not be retried. */
@@ -60,10 +70,16 @@ interface Settled {
 
 const withCaption = (params: Record<string, string>, caption: string) => (caption ? { ...params, caption } : params)
 
-async function createPostContainer(accessToken: string, userId: string, post: ClaimedPost): Promise<string> {
+async function createPostContainer(accessToken: string, userId: string, post: ClaimedPost, videoPath: string | null): Promise<string> {
   const paths = await getMediaPaths(post.id)
   if (paths.length === 0) throw new PublishFailed('Post tidak punya foto.', false)
   const urls = await signMediaUrls(paths)
+
+  if (videoPath) {
+    const video = (await signVideoPaths([videoPath], REEL_LINK_SECONDS)).get(videoPath)
+    if (!video) throw new PublishFailed('File video sudah tidak ada. Render ulang videonya, lalu jadwalkan lagi.', false)
+    return createContainer(accessToken, userId, withCaption({ media_type: 'REELS', video_url: video, cover_url: urls[0], share_to_feed: 'true' }, post.caption))
+  }
 
   if (urls.length === 1) return createContainer(accessToken, userId, withCaption({ image_url: urls[0] }, post.caption))
   // One at a time: Instagram downloads each image while the request runs, and nine downloads at once from the
@@ -78,10 +94,10 @@ async function createPostContainer(accessToken: string, userId: string, post: Cl
 }
 
 /** The container's status once Instagram is done with it, or IN_PROGRESS when it still isn't after the last check. */
-async function waitUntilReady(accessToken: string, containerId: string, wait: Sleep): Promise<ContainerStatus> {
+async function waitUntilReady(accessToken: string, containerId: string, video: boolean, wait: Sleep): Promise<ContainerStatus> {
   for (let check = 1; ; check++) {
     const status = await getContainerStatus(accessToken, containerId)
-    if (status !== 'IN_PROGRESS' || check === READY_CHECKS) return status
+    if (status !== 'IN_PROGRESS' || check === (video ? REEL_READY_CHECKS : READY_CHECKS)) return status
     await wait(READY_DELAY_MS)
   }
 }
@@ -90,32 +106,55 @@ async function publish(post: ClaimedPost, now: Date, wait: Sleep): Promise<void>
   if (post.attemptCount === 1 && now.getTime() - post.scheduledAt.getTime() > LATE_LIMIT_MS) {
     throw new PublishFailed(LATE_MESSAGE, false)
   }
-  // Any container stays: after renewing, Coba lagi asks Instagram about it before publishing again.
-  if (!(await getCurrentPeriod(post.userId, now))) throw new PublishFailed(EXPIRED_MESSAGE, false)
+  const free = !(await getCurrentPeriod(post.userId, now))
   const { accessToken, instagramUserId } = await getPublishingAccount(post.userId)
   // The owner switched accounts since: this post must never go out on the account connected now. Any container
   // stays, since it belongs to the old account and only that account can say whether it went out.
   if (post.accountId !== instagramUserId) throw new PublishFailed(OTHER_ACCOUNT_MESSAGE, false)
 
+  const videoPath = await getPostVideoPath(post.id)
   // An earlier attempt left a container: Instagram may already have published it.
   let containerId = post.igContainerId
   if (containerId) {
-    const status = await waitUntilReady(accessToken, containerId, wait)
-    if (status === 'PUBLISHED') return markPublished(post.id, null)
-    if (status === 'IN_PROGRESS') throw new RetryLater(PROCESSING_MESSAGE)
+    const status = await waitUntilReady(accessToken, containerId, Boolean(videoPath), wait)
+    if (status === 'PUBLISHED') {
+      // An earlier attempt published it and gave its free post back: it counts after all, even past the limit.
+      if (free) await takeFreePublish(post.userId)
+      return markPublished(post.id, null)
+    }
+    if (status === 'IN_PROGRESS') throw new RetryLater(processingMessage(Boolean(videoPath)))
     if (status === 'ERROR' || status === 'EXPIRED') {
       await setContainerId(post.id, null)
       containerId = null
     }
   }
 
+  // Asked last, whichever way the post was scheduled, and after a container that may have gone out already.
+  if (videoPath && !(await mayPublishReels(post.userId))) throw new PublishFailed(REEL_HELD_MESSAGE, false)
+
+  // Without a paid period the post takes one of the free automatic posts, given back when this attempt fails. Any
+  // container stays: after subscribing, Coba lagi asks Instagram about it before publishing again.
+  if (!free) return publishNow(post, accessToken, instagramUserId, containerId, videoPath, wait)
+  if (!(await takeFreePublish(post.userId))) throw new PublishFailed(freePublishUsedMessage((await trialLimits()).publish), false)
+  try {
+    await publishNow(post, accessToken, instagramUserId, containerId, videoPath, wait)
+  } catch (error) {
+    await returnFreePublish(post.userId).catch((failure: unknown) => {
+      console.error(`[worker] jatah posting gratis post ${post.id} gagal dikembalikan:`, describeError(failure))
+    })
+    throw error
+  }
+}
+
+/** Creates the container when there is none yet, publishes it and saves the result. */
+async function publishNow(post: ClaimedPost, accessToken: string, instagramUserId: string, containerId: string | null, videoPath: string | null, wait: Sleep): Promise<void> {
   if (!containerId) {
-    containerId = await createPostContainer(accessToken, instagramUserId, post)
+    containerId = await createPostContainer(accessToken, instagramUserId, post, videoPath)
     // Saved before publishing, so a crash or timeout from here on is caught by the check above.
     await setContainerId(post.id, containerId)
-    const status = await waitUntilReady(accessToken, containerId, wait)
-    if (status === 'IN_PROGRESS') throw new RetryLater(PROCESSING_MESSAGE)
-    if (status !== 'FINISHED') throw new PublishFailed(`Instagram gagal memproses foto (${status}).`, true)
+    const status = await waitUntilReady(accessToken, containerId, Boolean(videoPath), wait)
+    if (status === 'IN_PROGRESS') throw new RetryLater(processingMessage(Boolean(videoPath)))
+    if (status !== 'FINISHED') throw new PublishFailed(`Instagram gagal memproses ${videoPath ? 'video' : 'foto'} (${status}).`, true)
   }
 
   const mediaId = await publishContainer(accessToken, instagramUserId, containerId)

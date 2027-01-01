@@ -41,7 +41,8 @@ export function buildTrendMessages(items: readonly Pick<FeedItem, 'title' | 'des
   ]
 }
 
-const text = (value: unknown, max: number) => {
+/** A model's words on one line, cut after the last whole word that fits. */
+export const clip = (value: unknown, max: number): string => {
   if (typeof value !== 'string') return ''
   const clean = value.replace(/\s+/g, ' ').trim()
   return clean.length <= max ? clean : `${clean.slice(0, max - 1).replace(/\s+\S*$/, '')}…`
@@ -59,7 +60,7 @@ export function parseTrendAnswer(content: string, count: number): ScreenedTrend[
     const index = typeof row.i === 'number' ? row.i : Number(row.i)
     if (!Number.isInteger(index) || index < 0 || index >= count || seen.has(index)) continue
     const score = Math.round(Number(row.score))
-    const angle = text(row.angle, 200)
+    const angle = clip(row.angle, 200)
     const keep = row.keep === true && Number.isFinite(score) && angle.length > 0
     seen.add(index)
     result.push({
@@ -67,7 +68,7 @@ export function parseTrendAnswer(content: string, count: number): ScreenedTrend[
       keep,
       category: isTrendCategory(row.category) ? row.category : 'umum',
       score: Number.isFinite(score) ? Math.min(100, Math.max(0, score)) : 0,
-      summary: text(row.summary, 400),
+      summary: clip(row.summary, 400),
       angle,
     })
   }

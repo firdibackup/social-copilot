@@ -79,4 +79,15 @@ describe('stampLogo', () => {
     expect(await pixel(stamped, box.left + 4, box.top + 4)).toEqual([224, 86, 58])
     expect(await pixel(stamped, box.left + Math.round(box.width / 2), box.top + Math.round(box.height / 2))).toEqual([255, 255, 255])
   })
+
+  it('fits the logo inside a given area at its left edge', async () => {
+    const area = { left: 104, top: 64, width: 320, height: 72 }
+    const stamped = await stampLogo(await slide('#f4f1ea'), '4:5', await cutOutLogo(), { position: 'bottom-right', size: 'medium' }, area)
+
+    // The trimmed 100 x 100 mark becomes 72 x 72 at the area's left edge.
+    expect(await pixel(stamped, 104 + 36, 64 + 36)).toEqual([20, 21, 31])
+    expect(await pixel(stamped, 104 + 80, 64 + 36)).toEqual([244, 241, 234])
+    const corner = logoBox(SLIDE, { width: 100, height: 100 }, { position: 'bottom-right', size: 'medium' })
+    expect(await pixel(stamped, corner.left + 50, corner.top + 50)).toEqual([244, 241, 234])
+  })
 })

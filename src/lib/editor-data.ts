@@ -3,7 +3,7 @@ import { getPlan } from './app-settings'
 import { getBillingCatalog } from './billing-catalog'
 import { remainingCredits, trialCredits } from './ai'
 import { listProductGroups } from './assets'
-import type { AccountScope } from './auth'
+import { currentUser, type AccountScope } from './auth'
 import { getBrandKit, listReferenceOptions } from './brand'
 import { getConnection } from './connection'
 import { getContentJob } from './content-jobs'
@@ -14,6 +14,7 @@ import { toSlot } from './format'
 import { getAccountIdea, getIdeaBrief } from './ideas'
 import { firstValue, isUuid, type SearchParams } from './params'
 import { listThreadItems } from './post-threads'
+import { getPostTikTok } from './post-tiktok'
 import { getPost } from './posts'
 import { getTrendIdea } from './trend-ideas'
 import { getScheduleSettings, listTakenTimes } from './schedule'
@@ -23,20 +24,39 @@ import { slideVersions, type SlideVersions } from './slide-edit-options'
 import { listUnfinishedSlides } from './slides'
 import { ideaShape } from './template-pick'
 import { getThreadsConnection } from './threads-connection'
+import { getTikTokConnection, mayPostToTikTok } from './tiktok-connection'
+import { canUseVideo } from './video/access'
+import { getPostReel } from './video/reel-post'
 
 const DAY_MS = 86_400_000
 
 /** Independent of the selected draft. The browser reuses this for five minutes. */
 export async function loadEditorSupport({ userId, accountId }: AccountScope) {
-  const [instagram, kit, products, references, balance, trial, legacyPlan, threads, defaultDensity, billing] = await Promise.all([
+  const [instagram, kit, products, references, balance, trial, legacyPlan, threads, defaultDensity, billing, tiktok] = await Promise.all([
     getConnection(userId), getBrandKit(userId, accountId), listProductGroups(userId, accountId), listReferenceOptions(userId, accountId),
     remainingCredits(userId).catch(() => null), trialCredits(userId).catch(() => null), getPlan(),
     getThreadsConnection(userId, accountId).catch(logAndNull),
     getDensityDefault(userId, accountId).catch(() => DEFAULT_DENSITY),
     getBillingCatalog(),
+    tiktokOf(userId, accountId).catch(logAndNull),
   ])
   return { instagram, kit: { logoUrl: kit.logoUrl, colors: kit.colors, name: kit.name, websiteUrl: kit.websiteUrl }, products, references, credits: balance?.remaining ?? null, trial,
-    plan: balance?.period.plan ?? legacyPlan, rates: billing.catalog.rates, threads, defaultDensity }
+    plan: balance?.period.plan ?? legacyPlan, rates: billing.catalog.rates, threads, defaultDensity, tiktok }
+}
+
+/** The TikTok account posts go to; null hides TikTok from who can't use it yet. */
+async function tiktokOf(userId: string, accountId: string) {
+  if (!(await mayPostToTikTok(userId))) return null
+  const connection = await getTikTokConnection(userId, accountId)
+  return { link: connection?.status ?? ('none' as const), name: connection?.displayName ?? null }
+}
+
+/** The post's Reel. Its video is only named to who can open it: the editor can be switched off after the post was made. */
+async function reelOf(userId: string, postId: string) {
+  const reel = await getPostReel(userId, postId)
+  if (!reel?.projectId) return reel
+  const user = await currentUser()
+  return user && await canUseVideo(user) ? reel : { ...reel, projectId: null }
 }
 
 /** Authorization is checked by the caller; ownership is also scoped to the connected account. */
@@ -48,7 +68,7 @@ export async function loadEditorDetail({ userId, accountId }: AccountScope, para
   // Check account ownership before loading dependent records or signing their media.
   const post = postId ? await getPost(userId, postId, accountId) : null
   const jobPromise = post ? getContentJob(userId, post.id) : Promise.resolve(null)
-  const [job, slides, edits, steps, idea, threadItems, schedule, taken] = await Promise.all([
+  const [job, slides, edits, steps, idea, threadItems, schedule, taken, reel, tiktok] = await Promise.all([
     jobPromise,
     post ? listUnfinishedSlides(userId, post.id) : [],
     post ? listSlideEdits(userId, post.id, now) : [],
@@ -59,6 +79,8 @@ export async function loadEditorDetail({ userId, accountId }: AccountScope, para
     post ? listThreadItems(userId, post.id) : [],
     getScheduleSettings(userId, accountId).catch(logAndNull),
     listTakenTimes(userId, accountId, now, new Date(now.getTime() + SLOT_LOOKAHEAD_DAYS * DAY_MS)).catch(() => []),
+    post ? reelOf(userId, post.id).catch(logAndNull) : null,
+    post ? mayPostToTikTok(userId).then((may) => (may ? getPostTikTok(userId, post.id) : null)).catch(logAndNull) : null,
   ])
   // What "Biar AI pilih" reads from the idea: its title, the facts it came with and its script.
   const shape = idea ? ideaShape({
@@ -76,7 +98,7 @@ export async function loadEditorDetail({ userId, accountId }: AccountScope, para
     if (found.undo || found.redo) versions[assetId] = found
   }
   return {
-    post, job, edits, versions, idea, story, threadItems, shape,
+    post, job, edits, versions, idea, story, threadItems, shape, reel, tiktok,
     slides: slides.map(({ id, position, format, status, error }) => ({
       id, position, format, status: status === 'ready' ? 'generating' as const : status, error,
     })),

@@ -4,7 +4,7 @@ import { loadFont } from './font-loader'
 import { loadImage } from './layer-canvas'
 import { layerImageUrl } from './layer-doc'
 
-/** Loads every font the page's text uses, so measuring and drawing see its real letters. */
+/** The letters of a page, ready to be measured and drawn. */
 export async function loadPageFonts(page: DesignPage, family: (name: string) => string): Promise<void> {
   const styles = walkNodes(page.children).flatMap(node => node.type === 'text' ? node.content.flatMap(paragraph => paragraph.runs.map(run => run.style)) : [])
   await Promise.all([...new Set(styles.map(style => style.fontFamily))].map(loadFont))

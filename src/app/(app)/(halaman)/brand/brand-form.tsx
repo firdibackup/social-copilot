@@ -16,6 +16,7 @@ import { LOGO_POSITIONS, LOGO_SIZES, logoBox, type LogoPlacement } from '@/lib/l
 import {
   BRAND_TEXT_LIMITS,
   COLOR_ROLES,
+  colorsFromPalettes,
   MAX_COLORS,
   type BrandColor,
   type BrandFields,
@@ -198,7 +199,7 @@ export function BrandForm({ kit, references, instagramUsername, visualLimit }: B
           onAnalyzed={(visualStyle, colors) => {
             applyDraft({ visualStyle })
             if (fields.colors.length === 0 && colors.length > 0) {
-              update('colors', colors.slice(0, MAX_COLORS).map((hex, index) => ({ hex, role: ROLE_ORDER[index] ?? 'aksen' })))
+              update('colors', colorsFromPalettes([colors]))
             }
           }}
           referenceCount={Math.min(references.length, visualLimit)}

@@ -27,17 +27,23 @@ import {
   ThreadsReconnectError,
   type ThreadsAccount,
 } from '@/lib/threads-connection'
+import { getPostVideoPath } from '@/lib/video/reel-post'
+import { signVideoPaths } from '@/lib/video/storage'
 import { LATE_LIMIT_MS, MAX_ATTEMPTS, RETRY_DELAYS_MINUTES } from './publish'
 
-/** Container checks before giving the attempt back: Meta suggests about 30 seconds for media. */
+/** Container checks before giving the attempt back: Meta suggests about 30 seconds for media; a video takes longer. */
 const READY_CHECKS = 6
+const VIDEO_READY_CHECKS = 24
 const READY_DELAY_MS = 5_000
 
 const RECONNECT_MESSAGE = 'Threads belum terhubung atau perlu disambungkan ulang. Hubungkan di Pengaturan, lalu pilih Coba lagi.'
 const LATE_MESSAGE = 'Terlewat lebih dari 60 menit dari jadwal. Pilih Coba lagi untuk menerbitkan sekarang.'
 const EXPIRED_MESSAGE = 'Langganan berakhir. Perpanjang di halaman Langganan, lalu pilih Coba lagi.'
 const OTHER_ACCOUNT_MESSAGE = 'Akun Instagram berbeda'
-const PROCESSING_MESSAGE = 'Threads masih memproses foto.'
+const PROCESSING_MESSAGE = 'Threads masih memproses foto atau video.'
+const NO_VIDEO_MESSAGE = 'File video post ini tidak ditemukan lagi.'
+/** Meta may fetch the video some time after it is asked to. */
+const VIDEO_URL_TTL_SECONDS = 6 * 60 * 60
 const QUOTA_MESSAGE = 'Kuota posting Threads 24 jam sudah habis. Coba lagi besok.'
 
 const uncertain = (number: number) =>
@@ -54,29 +60,35 @@ type Sleep = (ms: number) => Promise<void>
 const sleep: Sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 /** Waits until a container can be published. ERROR and EXPIRED end the attempt for good. */
-async function waitUntilReady(account: ThreadsAccount, containerId: string, wait: Sleep): Promise<void> {
-  for (let check = 1; check <= READY_CHECKS; check++) {
+async function waitUntilReady(account: ThreadsAccount, containerId: string, wait: Sleep, checks = READY_CHECKS): Promise<void> {
+  for (let check = 1; check <= checks; check++) {
     const { status, errorMessage } = await getThreadsContainer(account.accessToken, containerId)
     if (status === 'FINISHED') return
     if (status === 'ERROR' || status === 'EXPIRED') {
       throw new PublishFailed(`Threads gagal memproses media (${errorMessage ?? status}).`)
     }
-    if (check < READY_CHECKS) await wait(READY_DELAY_MS)
+    if (check < checks) await wait(READY_DELAY_MS)
   }
   throw new RetryLater(PROCESSING_MESSAGE)
 }
 
-/** A container for one item: text only, one photo, or a carousel whose children are made and finished first. */
+/** A container for one item: text only, the post's video, one photo, or a carousel whose children are made and finished first. */
 async function createItemContainer(
   account: ThreadsAccount,
   item: PublishItem,
   replyTo: string | null,
+  video: string | null,
   wait: Sleep,
 ): Promise<string> {
   const create = (params: Record<string, string>) =>
     createThreadsContainer(account.accessToken, account.threadsUserId, params)
-  const urls = await signMediaUrls(item.storagePaths)
   const base = { ...(item.text ? { text: item.text } : {}), ...(replyTo ? { reply_to_id: replyTo } : {}) }
+  if (video) {
+    const url = (await signVideoPaths([video], VIDEO_URL_TTL_SECONDS)).get(video)
+    if (!url) throw new PublishFailed(NO_VIDEO_MESSAGE)
+    return create({ ...base, media_type: 'VIDEO', video_url: url })
+  }
+  const urls = await signMediaUrls(item.storagePaths)
   const type = threadsMediaType(urls.length)
   if (type === 'TEXT') return create({ ...base, media_type: 'TEXT' })
   if (type === 'IMAGE') return create({ ...base, media_type: 'IMAGE', image_url: urls[0] })
@@ -102,12 +114,13 @@ async function recoverMediaId(account: ThreadsAccount, item: PublishItem, replyT
   return found
 }
 
-/** Publishes one item of the chain, replying to `replyTo`. Returns its Threads id. */
+/** Publishes one item of the chain, replying to `replyTo`. `video` stands in for its photos. Returns its Threads id. */
 async function publishItem(
   account: ThreadsAccount,
   postId: string,
   item: PublishItem,
   replyTo: string | null,
+  video: string | null,
   wait: Sleep,
 ): Promise<string> {
   let containerId = item.containerId
@@ -126,12 +139,12 @@ async function publishItem(
   }
 
   if (!containerId) {
-    containerId = await createItemContainer(account, item, replyTo, wait)
+    containerId = await createItemContainer(account, item, replyTo, video, wait)
     // Saved before publishing, so a crash or timeout from here on is caught by the check above.
     await setItemContainer(postId, item.position, containerId)
   }
   try {
-    await waitUntilReady(account, containerId, wait)
+    await waitUntilReady(account, containerId, wait, video ? VIDEO_READY_CHECKS : READY_CHECKS)
   } catch (error) {
     // A container Threads couldn't process will never publish: the next try makes a new one.
     if (error instanceof PublishFailed) await setItemContainer(postId, item.position, null)
@@ -167,10 +180,12 @@ async function publish(claimed: ClaimedThreads, now: Date, wait: Sleep): Promise
   if (invalid) throw new PublishFailed(invalid)
   await checkQuota(account, items)
 
+  // A Reels post holds one photo, its cover: what goes out in its place is the video.
+  const video = await getPostVideoPath(claimed.postId)
   // Each item replies to the one before; items already out are skipped, so a retry continues the chain.
   const ids: string[] = []
   for (const item of items) {
-    ids.push(item.mediaId ?? (await publishItem(account, claimed.postId, item, ids.at(-1) ?? null, wait)))
+    ids.push(item.mediaId ?? (await publishItem(account, claimed.postId, item, ids.at(-1) ?? null, item.position === 0 ? video : null, wait)))
   }
   const permalink = await getThreadsPermalink(account.accessToken, ids[0]).catch((error: unknown) => {
     console.error(`[worker] permalink Threads ${claimed.postId} gagal diambil:`, describeError(error))

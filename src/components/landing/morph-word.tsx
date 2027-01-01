@@ -16,7 +16,10 @@ export function GooeyFilter() {
   </svg>
 }
 
-/** Rotating word with a gooey blur morph driven by rAF; `crossfade` swaps the morph for a plain fade (reduced motion). */
+/**
+ * Rotating word with a gooey blur morph driven by rAF; `crossfade` swaps the morph for a plain fade (reduced motion).
+ * The words are painted by CSS from `data-word`, so the heading around them holds no changing text for search engines.
+ */
 export function MorphWord({ words, animate, crossfade }: { words: string[]; animate: boolean; crossfade: boolean }) {
   const list = words.join('\n')
   const wrap = useRef<HTMLSpanElement>(null)
@@ -33,12 +36,12 @@ export function MorphWord({ words, animate, crossfade }: { words: string[]; anim
       el.style.opacity = `${(crossfade ? fraction : Math.pow(fraction, 0.4)) * 100}%`
     }
     const setText = () => {
-      oldEl.textContent = words[index % words.length]
-      newEl.textContent = words[(index + 1) % words.length]
+      oldEl.dataset.word = words[index % words.length]
+      newEl.dataset.word = words[(index + 1) % words.length]
       fit()
     }
-    oldEl.textContent = words[0]
-    newEl.textContent = words[0]
+    oldEl.dataset.word = words[0]
+    newEl.dataset.word = words[0]
     fit()
     const frame = (now: number) => {
       const dt = Math.min(0.1, (now - last) / 1000)
@@ -71,6 +74,6 @@ export function MorphWord({ words, animate, crossfade }: { words: string[]; anim
   }, [list, animate, crossfade])
   return <span ref={wrap} className={styles.morph} data-gooey={animate && !crossfade}>
     <span ref={a} aria-hidden="true" style={{ opacity: 0 }} />
-    <span ref={b} aria-hidden="true">{words[0]}</span>
+    <span ref={b} aria-hidden="true" data-word={words[0]} />
   </span>
 }

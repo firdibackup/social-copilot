@@ -45,7 +45,7 @@ describe('merge localization regressions', () => {
     it(`retains the incoming homepage and locale control in ${locale}`, () => {
       const html = renderToStaticMarkup(
         <NextIntlClientProvider locale={locale} messages={catalogs[locale]} timeZone="Asia/Jakarta" onError={failOnTranslationError}>
-          <LandingPage pricing={null} />
+          <LandingPage trial={{ contents: 2, chats: 5 }} pricing={null} />
         </NextIntlClientProvider>,
       )
       expect(html).toContain(catalogs[locale].landing.story.opening.title1)

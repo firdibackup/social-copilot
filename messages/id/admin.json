@@ -14,6 +14,7 @@
     "response": "Jawaban: \"{v0}\"",
     "imageCreatedSuccessfully": "Gambar berhasil dibuat.",
     "couldnTRunTheTestCheckRouter": "Tes gagal dijalankan. Periksa ROUTER_API_BASE_URL dan ROUTER_API_KEY.",
+    "providerLoginLapsed": "Login penyedia model ini di 9Router sudah putus. Buka 9Router, masuk ulang ke akun penyedianya, lalu tes lagi.",
     "userNotFound": "Pengguna tidak ditemukan.",
     "addedSubscriptionDays": "{v0} hari paket {plan} ditambahkan.",
     "subscriptionEnded": "Langganan dihentikan.",
@@ -57,7 +58,10 @@
     "blog": "Blog",
     "settings": "Pengaturan",
     "adminSections": "Bagian admin",
-    "onboarding": "Onboarding"
+    "onboarding": "Onboarding",
+    "email": "Email promo",
+    "imageChannels": "Saluran gambar",
+    "apify": "Apify"
   },
   "kupon_actions": {
     "couponNotFound": "Kupon tidak ditemukan.",
@@ -138,7 +142,6 @@
     "currentlyInUse": "Yang dipakai sekarang",
     "edit": "Ubah",
     "textModel": "Model teks",
-    "imageModel": "Model gambar",
     "plan": "Paket",
     "credits": "kredit /",
     "days": "hari",
@@ -157,7 +160,8 @@
     "days3": "{v0} hari",
     "credits4": "{v0}{v1} kredit",
     "admin": "Admin",
-    "usageHeading": "Pemakaian AI per model, {days} hari terakhir ({credits} kredit)"
+    "usageHeading": "Pemakaian AI per model, {days} hari terakhir ({credits} kredit)",
+    "imageChannels": "Saluran gambar"
   },
   "pembayaran_page": {
     "all": "Semua",
@@ -209,6 +213,7 @@
     "contentLayoutAndCaption": "Susunan konten dan caption",
     "alreadyPaidSlides": "Slide yang sudah dibayar",
     "editImage": "Edit gambar",
+    "videoExport": "Ekspor video (per file)",
     "magicLayers": "Pisah ajaib (per unit; 3x per slide, 5x dengan objek, 4x objek saja di editor)",
     "editCaption": "Edit caption",
     "writeThreads": "Tulis Threads",
@@ -238,6 +243,8 @@
     "creditsPerMonth": "Kredit per bulan",
     "chatsPerDay": "Chat per hari",
     "researchPerDay": "Riset per hari",
+    "videoDaily": "Ekspor video per hari",
+    "storageMb": "Storage per pengguna (MB)",
     "availableForPurchase": "Tersedia untuk dibeli",
     "priority1On1Support": "Support prioritas 1-on-1",
     "earlyAccessToNewFeatures": "Early access fitur baru",
@@ -260,9 +267,9 @@
   },
   "settings_form": {
     "aiModels": "Model AI",
-    "chooseFromTheListOrEnterA": "Pilih dari daftar atau ketik id model dari 9Router. Kosongkan untuk memakai default dari .env. Tes dulu sebelum menyimpan: model yang salah membuat semua fitur AI gagal.",
+    "chooseFromTheListOrEnterA": "Pilih dari daftar atau ketik id model dari 9Router. Kosongkan untuk memakai default dari .env. Klik Tes sebelum menyimpan. Kalau model ini gagal menjawab, model default yang menggantikan.",
     "textModelCaptionsIdeasBrand": "Model teks (caption, ide, brand)",
-    "imageModelAiSlides": "Model gambar (slide AI)",
+    "writerModelHint": "Ide, naskah carousel, dan naskah Reels selalu ditulis {model}. Kalau model itu gagal, model teks di atas yang menulis.",
     "imageTestsTake3060SecondsAnd": "Tes gambar memakan waktu 30–60 detik dan memakai kuota 9Router.",
     "manualAccessDefaults": "Default pemberian akses manual",
     "usedWhenAnAdminGrantsAccessManually": "Dipakai saat admin memberikan akses manual. Paket Pro/Max diatur di bagian Paket & kredit di atas.",
@@ -287,7 +294,8 @@
     "success": "Berhasil",
     "failed": "Gagal",
     "sec": "dtk,",
-    "imageModelTestResult": "Hasil tes model gambar"
+    "imageModelTestResult": "Hasil tes model gambar",
+    "imageModelsMoved": "Model gambar sekarang diatur per saluran di"
   },
   "pengguna_page": {
     "loginMethod": "Metode login",
@@ -434,7 +442,6 @@
   "admin_options": {
     "isInvalidUseA9routerModelId": "{v0} tidak valid: pakai id model dari 9Router, tanpa spasi.",
     "textModel": "Model teks",
-    "imageModel": "Model gambar",
     "planNameMustBe1Characters": "Nama paket 1–{v0} karakter.",
     "planPriceMustBeARupiahAmount": "Harga paket harus angka rupiah, 0 atau lebih.",
     "planDurationMustBe1Days": "Durasi paket 1–{v0} hari.",
@@ -523,7 +530,9 @@
     "delete_hook": "Hapus hook",
     "create_case": "Tambah studi kasus",
     "update_case": "Ubah studi kasus",
-    "delete_case": "Hapus studi kasus"
+    "delete_case": "Hapus studi kasus",
+    "send_email_campaign": "Kirim email promo",
+    "test_email": "Kirim email tes"
   },
   "designStyles": {
     "minimalis": "Minimalis Modern",
@@ -672,6 +681,7 @@
       "website": "Website",
       "language": "Bahasa caption",
       "style": "Gaya desain",
+      "look": "Warna & font",
       "posts": "Post per minggu",
       "frequency": "Posting bulan lalu",
       "handler": "Siapa yang pegang",
@@ -716,5 +726,432 @@
     "saveFailed": "Nomor gagal disimpan. Sudah jalankan migrasi 20261221000000_tombol_whatsapp.sql?",
     "saved": "Nomor WhatsApp disimpan.",
     "hidden": "Tombol WhatsApp disembunyikan."
+  },
+  "videoForm": {
+    "title": "Editor video dan Reels",
+    "hint": "Tiga sakelar: siapa yang memakai Editor video, siapa yang bisa membuat Reels otomatis dari berita, dan siapa yang bisa menjadwalkannya ke Instagram. Perubahan berlaku paling lama setengah menit, tanpa pasang ulang.",
+    "access": "Siapa yang bisa memakai Editor video",
+    "options": {
+      "off": "Mati untuk semua, termasuk admin",
+      "test": "Admin dan akun uji",
+      "all": "Semua pengguna"
+    },
+    "save": "Simpan akses video",
+    "saveFailed": "Akses video gagal disimpan. Sudah jalankan migrasi 20270110000000_pustaka_aset.sql?",
+    "saved": {
+      "off": "Editor video dimatikan. Pekerjaan yang sedang jalan diselesaikan, yang menunggu tetap di antrean.",
+      "test": "Editor video terbuka untuk admin dan akun uji.",
+      "all": "Editor video terbuka untuk semua pengguna."
+    },
+    "reels": "Reels otomatis dari berita (Jadikan Reels)",
+    "reelsHint": "Yang tidak termasuk tidak melihat tombol Jadikan Reels dan Viral di TikTok, dan ditolak server, termasuk pekerjaan yang masih mengantre. Editor video tetap bisa dipakai. Butuh sakelar pertama juga terbuka.",
+    "savedReels": {
+      "off": "Reels otomatis dimatikan.",
+      "test": "Reels otomatis terbuka untuk admin dan akun uji.",
+      "all": "Reels otomatis terbuka untuk semua pengguna."
+    },
+    "publish": "Siapa yang bisa menjadwalkan Reels ke Instagram",
+    "publishHint": "Yang tidak termasuk tetap bisa membuat, mengubah, dan mengunduh videonya. Reels yang sudah terjadwal juga diperiksa lagi sebelum terbit.",
+    "savedPublish": {
+      "off": "Jadwal Reels ke Instagram dimatikan.",
+      "test": "Jadwal Reels ke Instagram terbuka untuk admin dan akun uji.",
+      "all": "Jadwal Reels ke Instagram terbuka untuk semua pengguna."
+    },
+    "stock": "Pustaka efek suara dan latar video",
+    "stockHint": "Yang tidak termasuk hanya melihat isi bawaan editor, dan servernya menolak isi pustaka ini. Buka untuk semua hanya kalau lisensi paketnya sudah jelas. Kategori Komedi tetap hanya untuk admin dan akun uji.",
+    "savedStock": {
+      "off": "Pustaka efek suara dan latar dimatikan. Video yang sudah memakainya tetap utuh.",
+      "test": "Pustaka efek suara dan latar terbuka untuk admin dan akun uji.",
+      "all": "Pustaka efek suara dan latar terbuka untuk semua pengguna, kecuali kategori Komedi."
+    }
+  },
+  "trialForm": {
+    "title": "Paket gratis",
+    "hint": "Jatah pengguna yang belum berlangganan. Dihitung total per akun dan tidak pernah di-reset.",
+    "fields": {
+      "contents": {
+        "label": "Carousel gratis awal",
+        "hint": "Sebelum login Instagram."
+      },
+      "contentsBonus": {
+        "label": "Bonus carousel setelah login IG",
+        "hint": "Ditambahkan setelah akun Instagram asli terhubung. Isi 0 untuk tanpa bonus."
+      },
+      "maxSlides": {
+        "label": "Maks slide per carousel",
+        "hint": "1 sampai 10 slide."
+      },
+      "chatMessages": {
+        "label": "Pesan Mimo",
+        "hint": "Pesan chat ke Mimo."
+      },
+      "revision": {
+        "label": "Revisi AI",
+        "hint": "Revisi slide atau caption dengan AI."
+      },
+      "writing": {
+        "label": "Ide dan skrip",
+        "hint": "Cari ide atau tulis skrip."
+      },
+      "publish": {
+        "label": "Posting otomatis",
+        "hint": "Posting terjadwal yang terbit sendiri ke Instagram."
+      },
+      "dailyContents": {
+        "label": "Batas carousel gratis per hari",
+        "hint": "Untuk semua pengguna gratis digabung, dalam 24 jam terakhir."
+      },
+      "storageMb": {
+        "label": "Storage (MB)",
+        "hint": "Ruang file per pengguna gratis. Bila penuh, hanya unggahan baru yang ditolak."
+      },
+      "videos": {
+        "label": "Video",
+        "hint": "Ekspor video untuk seumur akun gratis."
+      },
+      "videoSeconds": {
+        "label": "Panjang video (detik)",
+        "hint": "Video terpanjang yang bisa diekspor akun gratis."
+      },
+      "videoRepeats": {
+        "label": "Ekspor ulang",
+        "hint": "Ekspor ulang gratis video yang sama dalam 24 jam."
+      },
+      "videoStorageMb": {
+        "label": "Storage video (MB)",
+        "hint": "Ruang file editor video, terpisah dari storage biasa."
+      },
+      "videoDays": {
+        "label": "Hapus video setelah (hari)",
+        "hint": "Proyek dan file akun gratis dihapus sekian hari setelah ekspor terakhir. Yang sudah punya paket atau jadwal tidak dihapus."
+      }
+    },
+    "applies": "Perubahan berlaku untuk semua pengguna gratis dalam 30 detik. Menurunkan batas tidak mengambil yang sudah terpakai, hanya menghentikan pemakaian berikutnya.",
+    "save": "Simpan paket gratis",
+    "invalid": "{field} harus angka bulat dari {min} sampai {max}.",
+    "saveFailed": "Paket gratis gagal disimpan. Sudah jalankan migrasi 20261227000000_storage_apify.sql?",
+    "saved": "Paket gratis disimpan."
+  },
+  "email": {
+    "metaTitle": "Email promo · Admin",
+    "loading": "Memuat email promo…",
+    "from": "Dikirim dari {from} lewat Resend. Orang yang klik berhenti berlangganan tidak dikirimi lagi.",
+    "composeTitle": "Tulis email",
+    "composeHint": "Pilih template, ubah judul dan isi HTML-nya, cek pratinjau, kirim tes ke email kamu, baru kirim ke pengguna.",
+    "draftFound": "Ada draf email yang belum selesai di browser ini.",
+    "draftRestore": "Lanjutkan draf",
+    "draftIgnore": "Abaikan",
+    "template": "Template",
+    "templates": {
+      "promo": "Promo diskon (kode kupon)",
+      "feature": "Fitur baru",
+      "comeback": "Ajak kembali",
+      "blank": "Kosong"
+    },
+    "replaceTitle": "Ganti dengan template ini?",
+    "replaceBody": "Judul dan isi yang sudah kamu ubah akan diganti.",
+    "replaceConfirm": "Ganti",
+    "subject": "Judul email",
+    "html": "Isi email (HTML)",
+    "htmlHint": "Tempel atau ubah HTML di sini. {name} diganti nama depan penerima (Kak bila kosong). Tautan berhenti berlangganan {unsubscribe} ditambahkan otomatis bila belum ada. Ganti KODEPROMO dengan kode dari tab Kupon.",
+    "imageTitle": "Gambar",
+    "imageHint": "Unggah gambar (JPG, PNG, WebP, maks. 10 MB). Gambar disisipkan di posisi kursor pada isi email, atau di bawah sapaan kalau kursor belum diletakkan. Lebar gambar menyesuaikan layar HP.",
+    "imageAlt": "Keterangan gambar",
+    "imageAltPlaceholder": "Misalnya: Diskon 20% Carousely",
+    "imageLink": "Link saat gambar diklik (opsional)",
+    "imageAdd": "Unggah & sisipkan gambar",
+    "imageUploading": "Mengunggah…",
+    "imageFailed": "Gambar gagal diunggah. Coba lagi.",
+    "audience": "Penerima",
+    "audiences": {
+      "all": "Semua pengguna",
+      "active": "Pelanggan aktif",
+      "never": "Belum pernah berlangganan",
+      "expired": "Langganan sudah habis"
+    },
+    "people": "{count} orang",
+    "overFree": "Lebih dari {limit} orang. Paket gratis Resend hanya menyimpan {limit} kontak, jadi pengiriman bisa ditolak.",
+    "sendTest": "Kirim tes ke saya",
+    "send": "Kirim ke {count} orang",
+    "sending": "Mengirim…",
+    "confirmTitle": "Kirim email ke {count} orang?",
+    "confirmBody": "\"{subject}\" dikirim ke {audience}. Email yang sudah terkirim tidak bisa ditarik.",
+    "confirmSend": "Kirim sekarang",
+    "testTag": "Tes",
+    "testSent": "Email tes dikirim ke {email}. Cek kotak masuk atau folder spam.",
+    "sent": "Email sedang dikirim ke {count} kontak. Yang sudah berhenti berlangganan dilewati.",
+    "unsubscribeLink": "Berhenti menerima email ini",
+    "preview": "Pratinjau",
+    "previewWidth": "Lebar pratinjau",
+    "widths": {
+      "desktop": "Desktop",
+      "mobile": "HP"
+    },
+    "history": "Riwayat kiriman",
+    "historyEmpty": "Belum ada email promo yang dikirim.",
+    "historyName": "Kampanye",
+    "historyStatus": "Status",
+    "historyDate": "Waktu",
+    "historyHint": "Angka dibuka, diklik, dan berhenti berlangganan ada di dashboard Resend, menu Broadcasts.",
+    "historyFailed": "Riwayat dari Resend tidak bisa dimuat.",
+    "statuses": {
+      "draft": "Draf",
+      "scheduled": "Terjadwal",
+      "queued": "Dalam antrean",
+      "sending": "Sedang dikirim",
+      "sent": "Terkirim",
+      "canceled": "Dibatalkan",
+      "failed": "Gagal"
+    },
+    "errors": {
+      "audience": "Pilih penerima.",
+      "subject": "Judul email wajib diisi.",
+      "subjectLong": "Judul email maksimal 150 karakter.",
+      "html": "Isi email wajib diisi.",
+      "htmlLong": "Isi email terlalu panjang (maksimal 200 ribu karakter).",
+      "noRecipients": "Tidak ada penerima di kelompok ini.",
+      "busy": "Email sebelumnya masih dikirim. Coba lagi beberapa menit lagi.",
+      "noKey": "RESEND_API_KEY belum diisi di server, jadi email belum bisa dikirim.",
+      "resend": "Resend menolak: {message}",
+      "failed": "Email gagal dikirim. Coba lagi."
+    }
+  },
+  "quota": {
+    "title": "Sisa kuota AI",
+    "checkedAt": "Diperbarui {time}",
+    "empty": "Belum ada data kuota. Worker membacanya dari 9Router tiap menit setelah sandi dasbor 9Router dipasang di worker.",
+    "stale": "Data ini sudah lebih dari 20 menit. Worker mungkin berhenti atau sandi dasbor 9Router berubah.",
+    "loadError": "Sisa kuota AI gagal dimuat.",
+    "imageTitle": "Gambar {name}",
+    "accounts": "{count} akun",
+    "noData": "Kuota akun ini belum terbaca.",
+    "percentLeft": "Sisa {percent}%",
+    "imagesLeft": "± {count} gambar lagi",
+    "imagesLeftRough": "± {count} gambar lagi (perkiraan awal)",
+    "learning": "Estimasi gambar muncul setelah beberapa gambar dibuat",
+    "learningShort": "estimasi menyusul",
+    "estimateHint": "Estimasi gambar dihitung dari pemakaian nyata tiap akun: berapa persen kuota turun untuk setiap gambar. Persen di kartu atas adalah rata-rata sisa terendah tiap akun. Pemakaian teks di akun yang sama ikut terhitung, jadi angkanya cenderung hemat.",
+    "imageAccounts": "Akun {name} (gambar)",
+    "textAccounts": "Akun {name} (teks AI)",
+    "account": "{name} {number}",
+    "unavailable": "9Router tidak memberi data kuota untuk akun ini.",
+    "resetsAt": "pulih {time}",
+    "windows": {
+      "session": "5 jam",
+      "weekly": "Mingguan",
+      "image": "Model gambar (mingguan)",
+      "fable": "Mingguan Fable"
+    }
+  },
+  "imageChannels": {
+    "metaTitle": "Saluran gambar · Admin",
+    "loading": "Memuat saluran gambar…",
+    "title": "Saluran gambar",
+    "migration": "Status dan pemakaian saluran belum bisa dibaca. Jalankan migrasi 20261225000000_saluran_gambar.sql.",
+    "step": "Saluran {step}",
+    "names": {
+      "gemini_vps": "Google Gemini VPS",
+      "antigravity": "Antigravity 9Router",
+      "chatgpt": "ChatGPT 9Router"
+    },
+    "state": {
+      "off": "Nonaktif",
+      "unknown": "Belum ada data",
+      "ok": "Sehat",
+      "failed": "Gagal"
+    },
+    "kinds": {
+      "cookie_kosong": "Belum masuk ke akun Google",
+      "cookie_ditolak": "Google menolak cookie",
+      "limit_habis": "Batas pemakaian habis",
+      "ip_diblokir": "IP server diblokir Google",
+      "tanpa_gambar": "Gemini menjawab tanpa gambar",
+      "mati": "Server tidak menjawab",
+      "belum_dipasang": "Belum dipasang",
+      "lainnya": "Kesalahan lain"
+    },
+    "errors": {
+      "cookie_kosong": "Belum ada cookie, atau Google memperlakukan permintaan sebagai tamu yang belum masuk. Tempel cookie gemini.google.com di bagian Cookie di bawah.",
+      "cookie_ditolak": "Sesi Google di cookie ini sudah tidak berlaku: kedaluwarsa (__Secure-1PSIDTS sering berganti), akun keluar dari browser tempat cookie diambil, atau password akun diganti. Ambil cookie baru dari Chrome lalu simpan di bawah.",
+      "limit_habis": "Batas pembuatan gambar akun Google ini habis. Google memulihkannya bertahap tiap 5 jam sampai batas mingguan. Selama itu gambar dibuat saluran berikutnya.",
+      "ip_diblokir": "Google sementara menandai atau memblokir IP server VPS karena permintaan dianggap tidak wajar. Biasanya pulih sendiri dalam beberapa jam.",
+      "tanpa_gambar": "Gemini membalas dengan teks, bukan gambar (prompt ditolak atau tidak dipahami). Gambar dibuat saluran berikutnya.",
+      "mati": "Gemini-FastAPI di VPS tidak menjawab: mati, sedang mulai ulang, atau terlalu lama membuat gambar.",
+      "belum_dipasang": "Gemini-FastAPI belum dipasang di VPS, atau setelan GEMINI_VPS_* di worker belum lengkap.",
+      "lainnya": "Kesalahan yang belum dikenali. Pesan aslinya ada di bawah."
+    },
+    "routerErrors": {
+      "limit_habis": "Kuota akun 9Router untuk model ini habis. Gambar dibuat saluran berikutnya sampai kuotanya pulih.",
+      "mati": "9Router tidak bisa dihubungi atau tidak menjawab tepat waktu."
+    },
+    "until": "Dicoba lagi setelah {time}",
+    "checkedAt": "Dicek {time} ({ago})",
+    "live": "Diperbarui otomatis. Worker mengecek tiap saluran setiap menit tanpa membuat gambar: Google Gemini VPS lewat status servernya, Antigravity dan ChatGPT lewat sisa kuota di dasbor 9Router.",
+    "ago": {
+      "seconds": "{count} detik lalu",
+      "minutes": "{count} menit lalu",
+      "hours": "{count} jam lalu"
+    },
+    "noStatus": "Belum ada gambar dari saluran ini sejak saluran gambar dipasang.",
+    "noStatusVps": "Belum ada data. Worker mencatat status tiap menit setelah Google Gemini VPS dipasang di VPS.",
+    "usage": {
+      "last5h": "5 jam",
+      "last24h": "24 jam",
+      "last7d": "7 hari",
+      "failed24h": "gagal 24 jam"
+    },
+    "modes": {
+      "prioritas": {
+        "label": "Prioritas",
+        "hint": "Selalu mulai dari saluran pertama. Saluran berikutnya dipakai hanya saat yang di atasnya gagal atau batasnya habis."
+      },
+      "round_robin": {
+        "label": "Round robin",
+        "hint": "Bergantian per carousel: semua slide satu carousel dibuat di saluran yang sama supaya desainnya menyatu, dan carousel dibagi rata ke semua saluran. Saluran yang gagal tetap dilewati."
+      }
+    },
+    "form": {
+      "title": "Urutan dan mode",
+      "mode": "Mode",
+      "order": "Urutan saluran",
+      "orderHint": "Centang saluran yang boleh dipakai. Saluran yang baru gagal dilewati sementara; kalau semuanya sedang dilewati, semua dicoba lagi.",
+      "up": "Naikkan",
+      "down": "Turunkan",
+      "model": "Model {name}",
+      "save": "Simpan saluran",
+      "saved": "Saluran gambar disimpan. Berlaku untuk gambar berikutnya dalam 30 detik.",
+      "saveFailed": "Saluran gambar gagal disimpan. Sudahkah migrasi saluran gambar dijalankan?",
+      "errors": {
+        "mode": "Pilih mode Prioritas atau Round robin.",
+        "order": "Urutan saluran tidak terbaca. Muat ulang halaman lalu coba lagi.",
+        "model": "Id model tidak valid. Pakai id model 9Router tanpa spasi.",
+        "none": "Nyalakan minimal satu saluran."
+      }
+    },
+    "login": {
+      "title": "Login Google otomatis",
+      "intro": "Worker masuk sendiri ke akun Google di VPS dan masuk lagi bila Google mengeluarkannya, jadi cookie tidak perlu ditempel manual. Sesi lahir dan dipakai di VPS saja. Pakai akun Google khusus untuk gambar, bukan akun pribadi.",
+      "email": "Email Google",
+      "password": "Password",
+      "passwordSaved": "Tersimpan. Kosongkan bila tidak diganti.",
+      "totp": "Kunci 2FA authenticator (opsional)",
+      "totpHint": "Isi bila akun memakai Verifikasi 2 Langkah dengan aplikasi authenticator: teks kunci yang Google tampilkan saat memasang authenticator (\"Tidak bisa memindai?\"). Dengan kunci ini worker bisa mengisi kodenya sendiri.",
+      "clearTotp": "Hapus kunci 2FA yang tersimpan",
+      "save": "Simpan data login",
+      "saved": "Data login tersimpan. Worker memakainya saat akun Google keluar, atau tekan Login sekarang.",
+      "deleted": "Data login dihapus.",
+      "saveFailed": "Gagal. Sudahkah migrasi login Google dijalankan?",
+      "loginNow": "Login sekarang",
+      "remote": "Buka browser VPS",
+      "remoteHint": "Buka browser VPS untuk login pertama atau verifikasi yang hanya bisa kamu lakukan (pilih angka di HP, captcha). Layar Chrome di VPS terbuka 20 menit; masuk ke Google di sana, cookie diambil dan dipasang sendiri.",
+      "delete": "Hapus data login",
+      "confirmDelete": "Hapus email, password dan kunci 2FA yang tersimpan?",
+      "account": "Akun: {email}",
+      "noAccount": "Belum ada data login. Isi email dan password di bawah, atau login lewat Buka browser VPS.",
+      "lastSuccess": "Terakhir berhasil login {time}.",
+      "openRemote": "Buka layar browser VPS",
+      "remotePassword": "Kata sandi layar (sudah terisi di tautan): {password}",
+      "remoteUntil": "Terbuka sampai {time}. Setelah kamu masuk, layar ditutup dan cookie dipasang otomatis.",
+      "status": {
+        "diam": "Siap. Worker login sendiri bila akun Google keluar.",
+        "menunggu": "Menunggu worker memulai login (sekitar 1 menit).",
+        "berjalan": "Worker sedang login ke Google (sampai 3 menit)…",
+        "berjalanBantuan": "Browser VPS terbuka. Masuk ke akun Google di sana.",
+        "berhasil": "Login berhasil {time}. Cookie baru dipasang otomatis dalam 1 menit.",
+        "perlu_bantuan": "Google meminta bantuan: {message}. Tekan Buka browser VPS dan selesaikan di sana. Worker mencoba sendiri lagi paling cepat 6 jam lagi.",
+        "gagal": "Login belum berhasil: {message}. Worker mencoba lagi nanti."
+      },
+      "errors": {
+        "email": "Email tidak valid.",
+        "password": "Isi password akun Google.",
+        "totp": "Kunci 2FA harus teks base32 (huruf A sampai Z dan angka 2 sampai 7), minimal 16 karakter."
+      }
+    },
+    "cookie": {
+      "title": "Cookie Google Gemini VPS",
+      "intro": "Google Gemini VPS masuk ke gemini.google.com memakai cookie akun Google. Cookie disimpan terenkripsi dan tidak pernah ditampilkan lagi.",
+      "none": "Belum ada cookie tersimpan.",
+      "saved_at": "Cookie versi {version} disimpan {time}.",
+      "applied": "Sudah dipasang di VPS {time}.",
+      "pending": "Menunggu worker memasangnya di VPS (paling lama sekitar 1 menit).",
+      "label": "Cookie baru",
+      "hint": "Tempel isi header Cookie dari gemini.google.com, atau baris tabel cookie dari Chrome DevTools. Wajib ada __Secure-1PSID. Setelah disimpan, worker memasangnya dan memulai ulang Gemini-FastAPI.",
+      "save": "Simpan cookie",
+      "progress": {
+        "disimpan": "Cookie tersimpan",
+        "menunggu": "Menunggu worker memasangnya di VPS (sekitar 1 menit)",
+        "mengecek": "Memulai ulang Google Gemini VPS dan mengecek login Google (sampai 1 menit)",
+        "elapsed": "Sudah berjalan {seconds} detik. Halaman ini diperbarui sendiri, tidak perlu dimuat ulang.",
+        "masuk": "Cookie terpasang dan akun Google sudah masuk. Google Gemini VPS siap membuat gambar.",
+        "gagal": "Cookie terpasang, tapi Google Gemini VPS belum bisa dipakai: {kind}.",
+        "lama": "Sudah 5 menit belum ada kabar dari worker. Cek apakah worker menyala, lalu muat ulang halaman ini."
+      },
+      "saveFailed": "Cookie gagal disimpan. Sudahkah migrasi saluran gambar dijalankan?",
+      "invalid": "Cookie tidak terbaca atau tidak berisi __Secure-1PSID. Salin lagi dari gemini.google.com saat sudah masuk."
+    },
+    "credits": {
+      "title": "Sisa kredit Google Gemini",
+      "intro": "Worker membacanya dari akun Google yang terpasang tiap 5 menit, angka yang sama dengan Batas pemakaian di gemini.google.com. Google menghitung kredit, bukan gambar, jadi jumlah gambar adalah perkiraan.",
+      "plan": "Paket akun Google: {plan}",
+      "credits": "{remaining} dari {total} kredit",
+      "creditsNoTotal": "{remaining} kredit",
+      "windows": {
+        "5h": "5 jam",
+        "weekly": "Mingguan"
+      },
+      "imagesLeft": "± {count} gambar lagi",
+      "perImage": "Satu gambar memakai ± {credits} kredit, diukur dari gambar yang sudah dibuat akun ini.",
+      "perImageRough": "Satu gambar memakai ± {credits} kredit (perkiraan awal; diukur ulang setelah 3 gambar).",
+      "empty": "Belum terbaca. Worker membacanya tiap 5 menit selama akun Google masuk.",
+      "stale": "Data ini sudah lebih dari 20 menit. Worker mungkin berhenti atau akun Google keluar."
+    },
+    "limits": {
+      "title": "Batas pemakaian",
+      "gemini": "Google tidak menerbitkan angka pasti batas gambar Gemini. Akun gratis mendapat batas standar; langganan Google AI berbayar mendapat sekitar 2 sampai 20 kali lipat.",
+      "window": "Batas pulih bertahap tiap 5 jam sampai batas mingguan. Saat habis, pesan error di kartu Google Gemini VPS memuat jam pulihnya bila Google memberi tahu.",
+      "check": "Sisa batas juga terlihat saat membuat gambar di",
+      "router": "Kuota akun Antigravity dan ChatGPT di 9Router tampil di kartu Sisa kuota AI di bawah."
+    }
+  },
+  "apify": {
+    "metaTitle": "Apify · Admin",
+    "loading": "Memuat kunci Apify…",
+    "title": "Kunci Apify",
+    "intro": "Maksimal 3 kunci dari akun Apify gratis, dipakai bergantian. Kunci yang kuotanya habis atau ditolak dilewati otomatis sampai pulih, lalu dipakai lagi. Dipakai untuk Intel Kompetitor, referensi dari akun lain, dan cek username saat onboarding.",
+    "telegram": "Pemakaian tiap kunci dicek dari Apify tiap 10 menit. Telegram memberi kabar saat kunci hampir habis (80%), habis, ditolak, atau pulih, dan laporan kredit 5x sehari ikut memuat status kunci.",
+    "fallback": "Belum ada kunci tersimpan, jadi aplikasi masih memakai kunci lama dari server. Begitu satu kunci disimpan di sini, kunci lama tidak dipakai lagi.",
+    "migration": "Kunci Apify belum bisa dibaca. Jalankan migrasi 20261227000000_storage_apify.sql dulu.",
+    "slot": "Kunci {slot}",
+    "empty": "Belum diisi.",
+    "off": "Nonaktif",
+    "status": {
+      "belum_dicek": "Belum dicek",
+      "sehat": "Sehat",
+      "hampir_habis": "Hampir habis",
+      "habis": "Kuota habis",
+      "ditolak": "Ditolak Apify",
+      "limit": "Kena batas permintaan",
+      "error": "Apify tidak menjawab"
+    },
+    "usage": "${used} dari ${limit} bulan ini ({percent}%)",
+    "cycleEnd": "Kuota pulih {date}",
+    "backAt": "Dilewati sampai {date}",
+    "checkedAt": "Dicek {date}",
+    "notChecked": "Belum dicek",
+    "usedAt": "Terakhir dipakai {date}",
+    "notUsed": "Belum pernah dipakai",
+    "add": "Isi kunci",
+    "replace": "Ganti kunci",
+    "save": "Simpan kunci",
+    "checking": "Mengecek ke Apify…",
+    "checkNow": "Cek sekarang",
+    "checked": "Semua kunci aktif sudah dicek.",
+    "turnOn": "Aktifkan",
+    "turnOff": "Nonaktifkan",
+    "delete": "Hapus",
+    "deleteConfirm": "Hapus kunci {slot}? Kunci ini tidak dipakai lagi sampai diisi ulang.",
+    "invalid": "Kunci tidak valid. Salin API token dari Apify Console › Settings › API & Integrations.",
+    "saved": "Kunci tersimpan dan sudah dicek ke Apify.",
+    "saveFailed": "Gagal menyimpan. Pastikan migrasi 20261227000000_storage_apify.sql sudah dijalankan, lalu coba lagi."
   }
 }

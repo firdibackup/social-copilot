@@ -10,7 +10,9 @@
     "brand": "Brand",
     "settings": "Pengaturan",
     "admin": "Admin",
-    "mimoShort": "Mimo"
+    "mimoShort": "Mimo",
+    "video": "Editor video",
+    "more": "Lainnya"
   },
   "navigation": "Navigasi utama",
   "menu": "Menu",
@@ -58,9 +60,6 @@
     "connect": "Hubungkan Instagram",
     "connectBody": "Notifikasi DM dan komentar akan muncul setelah akun Instagram terhubung.",
     "settings": "Buka Pengaturan",
-    "subscribe": "Aktifkan langganan",
-    "subscribeBody": "Notifikasi tersedia selama langganan aktif.",
-    "plans": "Lihat Langganan",
     "saveError": "Perubahan belum tersimpan. Coba lagi.",
     "openInbox": "Buka semua di Balasan",
     "dm": "Pesan langsung",
@@ -79,8 +78,8 @@
     "unread": "Belum dibaca{suffix}"
   },
   "trial": {
-    "left": "Paket gratis: sisa {contents} konten · {chats} pesan Mimo · {revisions} revisi AI.",
-    "connect": "Hubungkan Instagram: +1 konten gratis",
+    "left": "Paket gratis: sisa {contents} konten · {posts} posting otomatis · {chats} pesan Mimo · {revisions} revisi AI.",
+    "connect": "{count, plural, =0 {Hubungkan Instagram} other {Hubungkan Instagram: +# konten gratis}}",
     "plans": "Lihat paket",
     "meter": "Gratis: sisa {left} konten"
   },

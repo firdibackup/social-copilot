@@ -8,18 +8,20 @@ import { LoadingState } from '@/components/loading-state'
 import { LocaleToggle } from '@/components/locale-toggle'
 import { InstagramStatus } from '@/components/instagram-status'
 import { ThreadsStatus } from '@/components/threads-status'
-import { MobileNav } from '@/components/mobile-nav'
+import { MobileNav, VideoMore } from '@/components/mobile-nav'
+import { WelcomeVideo } from '@/components/welcome-video'
 import { ProductTour } from '@/components/product-tour'
 import { TourMenu } from '@/components/tour-menu'
 import { resolveLocale } from '@/i18n/locale-config'
 import { tourMenu } from '@/lib/guide'
 import { IntlMessages } from '@/i18n/client-messages'
 import { NotificationBell } from '@/components/notification-bell'
-import { AdminSection, Sidebar } from '@/components/sidebar'
+import { AdminSection, Sidebar, VideoSection } from '@/components/sidebar'
 import { CreditMeter, RenewalBanner, TrialBanner } from '@/components/subscription-status'
 import { WorkspaceBadge } from '@/components/workspace-badge'
 import { currentUser, isAdmin } from '@/lib/auth'
 import { getConnection } from '@/lib/connection'
+import { canUseVideo } from '@/lib/video/access'
 
 interface AppLayoutProps {
   children: ReactNode
@@ -62,6 +64,11 @@ export default async function AppLayout({ children }: AppLayoutProps) {
             <AccountEmail />
           </Suspense>
         }
+        video={
+          <Suspense fallback={null}>
+            <VideoNav />
+          </Suspense>
+        }
         admin={
           <Suspense fallback={null}>
             <AdminNav />
@@ -102,13 +109,19 @@ export default async function AppLayout({ children }: AppLayoutProps) {
           <main className="min-h-0 flex-1 pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:pb-0">{children}</main>
         </div>
       </div>
-      <MobileNav />
+      <MobileNav video={<Suspense fallback={null}><VideoNav phone /></Suspense>} />
       {/* useSearchParams (?tur=…) needs a boundary of its own. */}
       <Suspense fallback={null}>
         <Tour />
       </Suspense>
     </div>
   )
+}
+
+/** Editor video in the sidebar or the phone's menu, for who may use it. */
+async function VideoNav({ phone = false }: { phone?: boolean }) {
+  const user = await currentUser()
+  return user && await canUseVideo(user) ? phone ? <VideoMore /> : <VideoSection /> : null
 }
 
 /** The sidebar's Admin link, for admins only. */
@@ -119,14 +132,14 @@ async function AdminNav() {
 
 /**
  * The tours, remembered per account: a new sign-up on a shared browser still gets the app tour, which ends at
- * connecting Instagram while it isn't (a placeholder account counts as not connected).
+ * connecting Instagram while it isn't (a placeholder account counts as not connected). The welcome video comes first.
  */
 async function Tour() {
   const user = await currentUser()
   if (!user) return null
   const connection = await getConnection(user.id).catch(() => null)
   const instagramConnected = Boolean(connection && !connection.provisional)
-  return <IntlMessages namespaces={['common', 'guide']}><ProductTour userId={user.id} instagramConnected={instagramConnected} /></IntlMessages>
+  return <IntlMessages namespaces={['common', 'guide']}><WelcomeVideo userId={user.id} /><ProductTour userId={user.id} instagramConnected={instagramConnected} /></IntlMessages>
 }
 
 /** The header's tour menu (top right), one tour per tutorial in the guide. */

@@ -53,7 +53,9 @@ beforeEach(() => {
 it('makes a draft whose slides show the page and edit as layers over its background', async () => {
   expect(await templateSlidesAction(slides([doc(id(7)), doc()]))).toEqual({ postId: id(50), assetIds: [id(100), id(102)] })
   expect(ownsAssets).toHaveBeenCalledWith('user', 'account', [id(7)])
-  expect(createAsset).toHaveBeenNthCalledWith(2, 'user', expect.any(Blob), 1080, 1350, expect.objectContaining({ layer: true }))
+  // A finished slide is a result (Aset › Hasil AI), never one of the owner's own photos.
+  expect(vi.mocked(createAsset).mock.calls.map(([, , , , options]) => [options?.origin, options?.layer ?? false]))
+    .toEqual([['ai', false], ['upload', true], ['ai', false], ['upload', true]])
   expect(savePost).toHaveBeenCalledWith('user', { id: null, caption: '', status: 'draft', scheduledAt: null, assetIds: [id(100), id(102)] }, 'id')
   expect(vi.mocked(finishAutoLayers).mock.calls.map(([, input]) => [input.assetId, input.baseAssetId])).toEqual([[id(100), id(101)], [id(102), id(103)]])
   expect(vi.mocked(finishAutoLayers).mock.calls[0][1].doc.layers).toHaveLength(1)

@@ -3,11 +3,13 @@ import { AiLimitError } from './ai'
 import { loadProductImages } from './assets'
 import { loadAttachment } from './attachments'
 import { getBrandVisual, loadReferenceImage, VISUAL_BODY_BUDGET, type BrandVisual } from './brand'
-import { buildImagePrompt, drawImage, imageErrorMessage, imageLog } from './image-ai'
+import { buildImagePrompt, drawImage, EDIT_PROPORTIONS, imageErrorMessage, imageLog } from './image-ai'
 import type { ImageInput } from './image-options'
-import { generateImage, RouterApiError } from './nine-router'
-import { SlideImageError } from './slide-image'
+import { NO_COPIED_LOGO } from './logo-options'
+import { chatCompletion, generateImage, RouterApiError } from './nine-router'
+import { SlideImageError, toReferenceDataUrl } from './slide-image'
 import { loadTemplateImage } from './templates'
+import { composeSlots, DEFAULT_SYSTEM } from './template-system'
 
 vi.mock('./assets', () => ({ loadProductImages: vi.fn() }))
 vi.mock('./attachments', () => ({ loadAttachment: vi.fn() }))
@@ -23,6 +25,12 @@ vi.mock('./brand', async (importOriginal) => ({
 vi.mock('./nine-router', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./nine-router')>()),
   generateImage: vi.fn(),
+  chatCompletion: vi.fn(),
+}))
+
+vi.mock('./slide-image', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./slide-image')>()),
+  toReferenceDataUrl: vi.fn(),
 }))
 
 const USER = 'user-1'
@@ -83,12 +91,12 @@ describe('buildImagePrompt', () => {
 
     expect(single).toContain('text-led single post')
     expect(single).toContain('Follow the layout, sections, columns, boxes, colours, fonts and emphasis described in the scene')
-    expect(single).not.toContain('full-width horizontal bands')
+    expect(single).not.toContain('never overlap')
     expect(single).not.toContain('At most two font weights')
 
     const carousel = buildImagePrompt({ ...INPUT, headline: headline.slice(0, 300), slide: { index: 2, count: 3, role: 'isi' } }, BRAND, [])
     expect(carousel).not.toContain('text-led single post')
-    expect(carousel).toContain('full-width horizontal bands')
+    expect(carousel).toContain('each get their own area and never overlap')
   })
 
   it('names every colour role and both fonts', () => {
@@ -144,6 +152,13 @@ describe('buildImagePrompt', () => {
     )
   })
 
+  it('forbids the logo of a design it follows, also on a slide without the brand logo', () => {
+    for (const kind of ['reference', 'example'] as const) {
+      expect(buildImagePrompt({ ...INPUT, includeLogo: false }, BRAND, [{ kind }])).toContain(NO_COPIED_LOGO)
+    }
+    expect(buildImagePrompt({ ...INPUT, includeLogo: false }, BRAND, [{ kind: 'product' }])).not.toContain(NO_COPIED_LOGO)
+  })
+
   it('never asks for a drawn logo: a slide that carries the logo only keeps its place free', () => {
     const brand = { ...BRAND, logoPlacement: { position: 'top-left', size: 'medium' } } as BrandVisual
     const prompt = buildImagePrompt({ ...INPUT, includeLogo: true }, brand, [])
@@ -168,12 +183,13 @@ describe('buildImagePrompt', () => {
     expect(prompt).toContain('"ambil layout-nya saja"')
   })
 
-  it('stacks text and imagery in bands and keeps everything inside the frame, with or without text', () => {
+  it('keeps text and imagery apart and everything inside the frame, with or without text', () => {
     for (const headline of ['Judul', '']) {
       const prompt = buildImagePrompt({ ...INPUT, headline }, BRAND, [])
 
-      expect(prompt).toContain('stack the text and the imagery in full-width horizontal bands')
-      expect(prompt).toContain('never set the text in a column beside a photo')
+      expect(prompt).toContain('the text and the imagery each get their own area and never overlap')
+      // The band mandate forbade a big headline beside an illustration (SPEK-POLA-GPT.md).
+      expect(prompt).not.toContain('horizontal bands')
       expect(prompt).toContain('fully inside the frame with clear margins')
     }
   })
@@ -231,8 +247,8 @@ describe('design styles in the prompt', () => {
   it('lets the owner reference fully replace the admin design style', () => {
     const prompt = carousel('isi', [{ kind: 'reference', label: 'isi' }])
 
-    expect(prompt).toContain('the design the owner chose for this post: match it')
-    expect(prompt).toContain('Copy its layout for this slide')
+    expect(prompt).toContain('the design the owner chose for this post. Take its look')
+    expect(prompt).not.toContain('Copy its layout for this slide')
     expect(prompt).not.toContain('Design style: Minimalis Modern.')
     expect(prompt).not.toContain('Inner slide layout: a small slide number top-left')
     expect(prompt).toContain('Brand colours:')
@@ -248,15 +264,15 @@ describe('design styles in the prompt', () => {
   })
 
   it('follows a chosen template\'s layout and look like an owner reference, never its brand, with the brand colours', () => {
-    const prompt = carousel('isi', [{ kind: 'example' }])
+    const prompt = carousel('cover', [{ kind: 'example' }])
 
-    expect(prompt).toContain('image1 is the inner content slide of the design template chosen for this post: match it.')
+    expect(prompt).toContain('image1 is the cover slide of the design template chosen for this post: match it.')
     expect(prompt).toContain('whether the text is set over the photo or on a panel')
     expect(prompt).toContain('do not copy its words, logo, brand name, people or products')
     expect(prompt).toContain("The owner's reference decides the design of this slide.")
     expect(prompt).toContain('use the brand colours below instead of the reference palette')
     // The generic layout and typography rules undid templates that set text over a photo.
-    for (const generic of ['Inner slide layout', 'stack the text and the imagery in full-width horizontal bands', 'set text on a plain area or a solid panel']) {
+    for (const generic of ['Cover layout', 'each get their own area', 'set text on a plain area or a solid panel']) {
       expect(prompt).not.toContain(generic)
     }
     const colourless = buildImagePrompt({ ...INPUT, slide: inner }, null, [{ kind: 'example' }])
@@ -272,8 +288,40 @@ describe('design styles in the prompt', () => {
     const prompt = carousel('isi', [{ kind: 'reference', label: 'single' }])
 
     expect(prompt).toContain('image1 is a general style reference: take its look (background treatment, typography style')
-    expect(prompt).toContain('Inner slide layout: a small slide number top-left')
-    expect(prompt).not.toContain('The reference decides the layout')
+    expect(prompt).toContain('Inner slide layout, made for this text rather than copied from the design')
+    expect(prompt).not.toContain('Design style: Minimalis Modern.')
+  })
+
+  // Owner, 2026-12-22: inner slides and the CTA held to the template's composition left empty areas, forced photos
+  // into its frames and squeezed the letters. Only the cover copies the layout.
+  it.each(['isi', 'cta'] as const)('lays out a %s slide for its own text, with the chosen design\'s look only', (role) => {
+    for (const images of [[{ kind: 'example' as const }], [{ kind: 'reference' as const, label: role }]]) {
+      const prompt = carousel(role, images)
+
+      expect(prompt).toContain('Take its look (background treatment, typography style')
+      expect(prompt).toContain('and its typeface, but not its layout: arrange this slide around its own text and content.')
+      expect(prompt).toContain(role === 'isi' ? 'Inner slide layout, made for this text' : 'Closing slide layout, made for this text')
+      expect(prompt).toContain('no large empty areas')
+      expect(prompt).toContain('Show a picture only where the scene asks for one')
+      expect(prompt).toContain('make the photo or graphic smaller, never the text')
+      expect(prompt).toContain('wide letters stay wide')
+      for (const forced of ['Copy its layout', 'Keep the template\'s composition', 'never change the composition', 'big step or point number', 'Design style:']) {
+        expect(prompt).not.toContain(forced)
+      }
+    }
+    const cover = carousel('cover', [{ kind: 'example' }])
+    expect(cover).toContain('Keep the template\'s composition for this slide exactly')
+    expect(cover).toContain('wide letters stay wide')
+  })
+
+  it('asks for detailed screens and unsquashed pictures, never placeholder bars', () => {
+    const prompt = carousel('isi')
+
+    expect(prompt).toContain('never grey placeholder bars, blank boxes or empty windows')
+    expect(prompt).toContain('never stretch or squash them')
+    expect(buildImagePrompt({ ...INPUT, headline: '' }, null, [])).not.toContain('placeholder bars')
+    // Only a scene that shows a device gets the screen rule: it pushed phones into every topic.
+    expect(buildImagePrompt({ ...INPUT, scene: 'Secangkir kopi di meja kayu' }, null, [])).not.toContain('placeholder bars')
   })
 
   it('follows the composition of an Umum reference on the cover', () => {
@@ -320,7 +368,7 @@ describe('design styles in the prompt', () => {
     expect(prompt).toContain('use the brand colours below instead of the reference palette')
     expect(prompt).not.toContain('background treatment, colour palette')
     expect(prompt).toContain('preserve its shape, colour, materials, packaging, label and visible branding exactly')
-    expect(prompt).toContain('Copy its layout for this slide')
+    expect(prompt).toContain(role === 'cover' ? 'Copy its layout for this slide' : 'but not its layout')
   })
 
   it('falls back to reference colours when the brand has no palette', () => {
@@ -414,6 +462,15 @@ describe('drawImage', () => {
     expect(drawn.prompt).not.toContain('brand logo:')
   })
 
+  it('enlarges text in an edit only when asked and never narrows the letters', async () => {
+    const drawn = await drawImage(USER, ACCOUNT, { ...INPUT, edit: { image: dataUrl('C', 100), instruction: 'gerbangnya tampilkan penuh', change: '' } })
+
+    expect(drawn.prompt).toContain('Only when the request asks for larger text or a smaller picture:')
+    expect(drawn.prompt).toContain('Otherwise text and pictures keep their size in image1.')
+    expect(drawn.prompt).not.toMatch(/never a subtle tweak\. Larger text/)
+    expect(drawn.prompt).toContain(EDIT_PROPORTIONS)
+  })
+
   it('keeps the words of an edited slide whose text is not stored', async () => {
     const drawn = await drawImage(USER, ACCOUNT, { ...INPUT, headline: '', edit: { image: dataUrl('C', 100), instruction: 'fotonya dikecilkan', change: '' } })
 
@@ -454,24 +511,19 @@ describe('drawImage', () => {
     expect(withProduct.prompt).not.toContain('No photographs')
   })
 
-  it('holds an inner slide to its template\'s composition, big step number included, as tightly as the cover', async () => {
+  it('holds the cover to its template\'s composition, and lets an inner slide lay out its own text', async () => {
     vi.mocked(loadTemplateImage).mockResolvedValue({ dataUrl: exampleFile('bold'), photo: false, marks: [] })
 
+    const cover = (await drawImage(USER, ACCOUNT, { ...INPUT, example: 'bold', slide: { index: 1, count: 5, role: 'cover' } })).prompt
     const prompt = (await drawImage(USER, ACCOUNT, { ...INPUT, example: 'bold', slide: { index: 3, count: 5, role: 'isi' } })).prompt
-    const recipe = buildImagePrompt({ ...INPUT, slide: { index: 3, count: 5, role: 'isi' } }, BRAND, [])
 
-    // "No big hook title" took a template's big "01" away; "make the photo smaller" turned a photo grid into a column.
-    expect(prompt).not.toContain('Do not make it look like a cover')
-    expect(prompt).toContain('Keep the template\'s composition for this slide exactly')
-    expect(prompt).toContain('never change the composition to make room')
-    expect(prompt).not.toContain('make the photo or graphic smaller')
-    expect(prompt).toContain('draw "02" in its place and style')
+    expect(cover).toContain('Keep the template\'s composition for this slide exactly')
+    expect(cover).toContain('never change the composition to make room')
+    expect(prompt).not.toContain('Keep the template\'s composition')
+    expect(prompt).toContain('Do not repeat the cover’s hook layout')
+    expect(prompt).toContain('make the photo or graphic smaller, never the text')
+    expect(prompt).toContain('No photographs: the chosen template uses no photo')
     expect(prompt).toContain('at least 7% of the slide\'s width away from each edge')
-    expect(recipe).toContain('Do not make it look like a cover')
-    expect(recipe).not.toContain('Keep the template\'s composition')
-
-    vi.mocked(loadTemplateImage).mockResolvedValue({ dataUrl: exampleFile('bold'), photo: false, marks: [{ kind: 'number', at: 'top-right', format: 'padded' }] })
-    expect((await drawImage(USER, ACCOUNT, { ...INPUT, example: 'bold', slide: inner })).prompt).not.toContain('big step or point number')
   })
 
   it('lets the model judge photos from an owner reference it cannot read, never over the owner\'s own photo', async () => {
@@ -508,6 +560,59 @@ describe('drawImage', () => {
 
     expect(vi.mocked(generateImage).mock.calls[0][0].images).toEqual([siblingImage])
     expect(drawn.sent).toEqual(['sibling'])
+  })
+
+  describe('pola slides', () => {
+    const POLA = '# Air mendidih\n# bikin pahit\n## Suhu ideal 90-96 derajat\n1. Didihkan air\n2. Diamkan 1 menit'
+
+    it('draws a carousel slide with parts in the fixed layout, matching the finished cover', async () => {
+      const cover = dataUrl('S', 100)
+
+      const drawn = await drawImage(USER, ACCOUNT, { ...INPUT, headline: POLA, scene: 'a gooseneck kettle', siblingImage: cover, slide: inner, palette: 'biruKlasik' })
+
+      expect(drawn.pola).toBe(true)
+      expect(vi.mocked(generateImage).mock.calls[0][0].images).toEqual([cover])
+      expect(drawn.prompt).toContain('image1 is the reference slide: slide 1 of this carousel, already finished. Match the reference slide')
+      expect(drawn.prompt).toContain('"Air mendidih\nbikin pahit"')
+      expect(drawn.prompt).toContain('  2. Diamkan 1 menit')
+      expect(drawn.prompt).toContain('Geser ke kanan')
+      expect(drawn.prompt).toContain('#3F72AF')
+      expect(drawn.prompt).toContain('a gooseneck kettle')
+      // None of the old prompt's layout rules.
+      expect(drawn.prompt).not.toContain('Design style:')
+      expect(drawn.prompt).not.toContain('Scene:')
+      expect(drawn.prompt).not.toContain('# Air')
+    })
+
+    it('puts the owner\'s product photo in the illustration\'s place', async () => {
+      const product = dataUrl('P', 100)
+      vi.mocked(loadProductImages).mockResolvedValue([{ dataUrl: product, title: 'Es Kopi Gula Aren' }])
+
+      const drawn = await drawImage(USER, ACCOUNT, { ...INPUT, headline: POLA, slide: inner, productGroupIds: ['00000000-0000-4000-8000-000000000099'], language: 'en' })
+
+      expect(drawn.prompt).toContain('image1 is the owner\'s real product photo of "Es Kopi Gula Aren"')
+      expect(drawn.prompt).toContain('replaces the 3D object as the main object in the illustration area, as a clean studio cut-out')
+      expect(drawn.prompt).toContain('Swipe right')
+    })
+
+    it('keeps the old prompt for a slide with a chosen design or a headline without parts', async () => {
+      expect((await drawImage(USER, ACCOUNT, { ...INPUT, headline: POLA, example: 'bold', slide: inner })).pola).toBe(false)
+      expect((await drawImage(USER, ACCOUNT, { ...INPUT, slide: inner })).pola).toBe(false)
+      expect((await drawImage(USER, ACCOUNT, { ...INPUT, headline: POLA, slide: null })).pola).toBe(false)
+    })
+
+    it('edits a pola slide with its text and no markers, keeping the logo in the top-left corner', async () => {
+      vi.mocked(getBrandVisual).mockResolvedValue({ ...BRAND, logoPlacement: { position: 'bottom-right', size: 'medium' } })
+
+      const drawn = await drawImage(USER, ACCOUNT, {
+        ...INPUT, headline: POLA, slide: inner, includeLogo: true, edit: { image: dataUrl('C', 100), instruction: 'perbesar judul', change: '' },
+      })
+
+      expect(drawn.pola).toBe(true)
+      expect(drawn.prompt).toContain('"Air mendidih\nbikin pahit\nSuhu ideal 90-96 derajat\n1. Didihkan air\n2. Diamkan 1 menit"')
+      expect(drawn.prompt).toContain('Top-left corner: leave it as empty plain background')
+      expect(drawn.prompt).not.toContain('bottom right corner')
+    })
   })
 
   it('sends an attached image right after the current slide, before products', async () => {
@@ -577,7 +682,7 @@ describe('drawImage', () => {
     await drawImage(USER, 'ig-queued', { ...INPUT, productGroupIds: [productGroupId], includeLogo: true })
 
     expect(getBrandVisual).toHaveBeenCalledWith(USER, 'ig-queued')
-    expect(loadProductImages).toHaveBeenCalledWith(USER, 'ig-queued', productGroupId, 2)
+    expect(loadProductImages).toHaveBeenCalledWith(USER, 'ig-queued', productGroupId, 2, 0)
   })
 
   it('sends one photo of each product a slide shows and tells the model not to merge them', async () => {
@@ -590,8 +695,8 @@ describe('drawImage', () => {
 
     const drawn = await drawImage(USER, ACCOUNT, { ...INPUT, productGroupIds: ids })
 
-    expect(loadProductImages).toHaveBeenNthCalledWith(1, USER, ACCOUNT, ids[0], 1)
-    expect(loadProductImages).toHaveBeenNthCalledWith(2, USER, ACCOUNT, ids[1], 1)
+    expect(loadProductImages).toHaveBeenNthCalledWith(1, USER, ACCOUNT, ids[0], 1, 0)
+    expect(loadProductImages).toHaveBeenNthCalledWith(2, USER, ACCOUNT, ids[1], 1, 0)
     expect(vi.mocked(generateImage).mock.calls[0][0].images).toEqual([grand, hiro])
     expect(drawn.prompt).toContain('image1 ("Rumah Grand"), image2 ("Rumah Hiro") show different real subjects')
   })
@@ -630,9 +735,116 @@ describe('drawImage', () => {
 
 describe('imageLog', () => {
   it('keeps the byte count, the prompt and what was sent, never image data', () => {
-    const drawn = { bytes: new Uint8Array(1234), prompt: 'Kafe', sent: ['sibling' as const], skipped: ['logo (tidak ditemukan)'], marks: { marks: [], slide: null, handle: null } }
+    const drawn = { bytes: new Uint8Array(1234), prompt: 'Kafe', sent: ['sibling' as const], skipped: ['logo (tidak ditemukan)'], marks: { marks: [], slide: null, handle: null }, pola: false }
 
     expect(imageLog(drawn)).toEqual({ bytes: 1234, prompt: 'Kafe', sent: ['sibling'], skipped: ['logo (tidak ditemukan)'], marks: [] })
+  })
+})
+
+describe('drawImage for a template slide', () => {
+  const headline = composeSlots(DEFAULT_SYSTEM, [{ key: 'judul', text: 'Cek ongkir dulu' }, { key: 'isi', text: 'Ongkir mahal bikin pembeli mundur.' }])
+  const design = {
+    templates: [
+      { role: 'cover' as const, dataUrl: dataUrl('C', 100) },
+      { role: 'isi' as const, dataUrl: dataUrl('I', 100) },
+      { role: 'cta' as const, dataUrl: dataUrl('A', 100) },
+    ],
+    pack: true,
+    marks: [],
+    cover: dataUrl('S', 100),
+    previous: dataUrl('V', 100),
+  }
+
+  beforeEach(() => {
+    vi.mocked(getBrandVisual).mockReset().mockResolvedValue({ ...BRAND, colors: [] })
+    vi.mocked(generateImage).mockReset().mockResolvedValue(JPEG.toString('base64'))
+    vi.mocked(toReferenceDataUrl).mockReset().mockResolvedValue('data:image/jpeg;base64,AAAA')
+    vi.mocked(chatCompletion).mockReset().mockResolvedValue('{"lines":["Cek ongkir dulu","Ongkir mahal bikin pembeli mundur."],"shows":[]}')
+  })
+
+  it('reads the slide back and draws it once more when its text came out wrong, keeping the better one', async () => {
+    const plain = await drawImage(USER, ACCOUNT, { ...INPUT, headline, example: 'tpl-isi', slide: { index: 2, count: 5, role: 'isi' }, design })
+    expect(vi.mocked(generateImage)).toHaveBeenCalledTimes(1)
+    expect(plain.check).toEqual({ faults: [], redrawn: false })
+
+    vi.mocked(generateImage).mockClear()
+    vi.mocked(chatCompletion).mockReset()
+      .mockResolvedValueOnce('{"lines":["Cek ongkir dulu","Ongkir bikin mundur."],"shows":[]}')
+      .mockResolvedValueOnce('{"lines":["Cek ongkir dulu","Ongkir mahal bikin pembeli mundur."],"shows":[]}')
+    const fixed = await drawImage(USER, ACCOUNT, { ...INPUT, headline, example: 'tpl-isi', slide: { index: 2, count: 5, role: 'isi' }, design })
+    expect(vi.mocked(generateImage)).toHaveBeenCalledTimes(2)
+    expect(vi.mocked(generateImage).mock.calls[1][0].prompt).toContain('had these faults; fix them: words missing or misspelt: mahal, pembeli')
+    expect(fixed.check).toEqual({ faults: [], redrawn: true, first: ['words missing or misspelt: mahal, pembeli'] })
+    expect(fixed.prompt).toContain('fix them')
+    expect(imageLog(fixed)).toMatchObject({ check: { redrawn: true } })
+  })
+
+  it('keeps the slide without a redraw when only its subject came out wrong', async () => {
+    vi.mocked(chatCompletion).mockResolvedValue('{"lines":["Cek ongkir dulu","Ongkir mahal bikin pembeli mundur."],"shows":["townhouse"]}')
+    const drawn = await drawImage(USER, ACCOUNT, {
+      ...INPUT, headline: composeSlots({ ...DEFAULT_SYSTEM, subjects: ['townhouse'] }, [{ key: 'judul', text: 'Cek ongkir dulu' }, { key: 'isi', text: 'Ongkir mahal bikin pembeli mundur.' }]),
+      example: 'tpl-isi', scene: 'a parcel on a desk', slide: { index: 2, count: 5, role: 'isi' }, design,
+    })
+    expect(vi.mocked(generateImage)).toHaveBeenCalledTimes(1)
+    expect(drawn.check).toEqual({ faults: ['shows townhouse from the template, which is not this slide\'s topic'], redrawn: false })
+  })
+
+  it('keeps the slide when it cannot be read back', async () => {
+    vi.mocked(chatCompletion).mockRejectedValue(new Error('down'))
+    const drawn = await drawImage(USER, ACCOUNT, { ...INPUT, headline, example: 'tpl-isi', slide: { index: 2, count: 5, role: 'isi' }, design })
+    expect(vi.mocked(generateImage)).toHaveBeenCalledTimes(1)
+    expect(drawn.check).toBeUndefined()
+  })
+
+  it('sends every template slide, then the cover and the slide before, and asks for 4:5 straight away', async () => {
+    const drawn = await drawImage(USER, ACCOUNT, { ...INPUT, headline, example: 'tpl-isi', slide: { index: 3, count: 5, role: 'isi' }, design })
+
+    const request = vi.mocked(generateImage).mock.calls[0][0]
+    expect(request.size).toBe('1122x1402')
+    expect(request.images).toEqual([dataUrl('C', 100), dataUrl('I', 100), dataUrl('A', 100), dataUrl('S', 100), dataUrl('V', 100)])
+    expect(drawn).toMatchObject({ sent: ['example', 'example', 'example', 'sibling', 'sibling'], pola: true, logoArea: false })
+    expect(drawn.prompt).toContain('image1, image2 and image3 are the cover, an inner slide and the closing slide of one carousel template')
+    expect(drawn.prompt).toContain('image4 is slide 1 of THIS carousel, already finished, and image5 is the slide just before this one')
+    expect(drawn.prompt).toContain('- headline (')
+    expect(drawn.prompt).toContain('"Cek ongkir dulu"')
+    expect(drawn.prompt).not.toContain('[judul]')
+    expect(drawn.prompt).toContain("Keep the template's own colours exactly")
+  })
+
+  it('keeps the template\'s own colours over the brand\'s when the post asks for them, unless a palette is picked', async () => {
+    vi.mocked(getBrandVisual).mockResolvedValue({ ...BRAND, colors: [{ hex: '#151515', role: 'latar' }, { hex: '#ffd60a', role: 'utama' }] })
+    const slide = { ...INPUT, headline, example: 'tpl-isi', slide: { index: 2, count: 5, role: 'isi' as const }, design }
+    expect((await drawImage(USER, ACCOUNT, slide)).prompt).toContain('Background #151515')
+    const own = await drawImage(USER, ACCOUNT, { ...slide, original: true })
+    expect(own.prompt).toContain("Keep the template's own colours exactly")
+    expect(own.prompt).not.toContain('#ffd60a')
+    expect((await drawImage(USER, ACCOUNT, { ...slide, original: true, palette: 'terakota' })).prompt).not.toContain("Keep the template's own colours")
+  })
+
+  it('asks for a new shot of the owner\'s subject on every slide but the cover, and never in an edit', async () => {
+    vi.mocked(loadProductImages).mockReset().mockResolvedValue([{ dataUrl: dataUrl('G', 100), title: 'Genset' }])
+    const group = '00000000-0000-4000-8000-000000000091'
+    const slide = { ...INPUT, headline, productGroupIds: [group], example: 'tpl-isi', slide: { index: 3, count: 5, role: 'isi' as const }, design }
+    const inner = await drawImage(USER, ACCOUNT, slide)
+    expect(loadProductImages).toHaveBeenLastCalledWith(USER, ACCOUNT, group, 2, 2)
+    expect(inner.prompt).toContain('Never paste, crop or retouch the photo itself')
+    expect(inner.prompt).toContain('Keep the design of image4 and image5, never their picture.')
+
+    const cover = await drawImage(USER, ACCOUNT, { ...slide, example: 'tpl-cover', slide: { index: 1, count: 5, role: 'cover' }, design: { ...design, cover: null, previous: null } })
+    expect(cover.prompt).not.toContain('Never paste, crop or retouch')
+    expect((await drawImage(USER, ACCOUNT, { ...slide, productGroupIds: [] })).prompt).not.toContain('Never paste, crop or retouch')
+    const edited = await drawImage(USER, ACCOUNT, { ...slide, edit: { image: dataUrl('E', 10), instruction: 'perbesar', change: '' } })
+    expect(edited.prompt).not.toContain('Never paste, crop or retouch')
+    vi.mocked(loadProductImages).mockReset().mockResolvedValue([])
+  })
+
+  it('draws the second slide from the cover alone and an edit from the plain text', async () => {
+    await drawImage(USER, ACCOUNT, { ...INPUT, headline, example: 'tpl-isi', slide: { index: 2, count: 5, role: 'isi' }, design })
+    expect(vi.mocked(generateImage).mock.calls[0][0].images).toHaveLength(4)
+
+    const edited = await drawImage(USER, ACCOUNT, { ...INPUT, headline, design, slide: { index: 2, count: 5, role: 'isi' }, edit: { image: dataUrl('E', 10), instruction: 'perbesar', change: '' } })
+    expect(edited.prompt).toContain('"Cek ongkir dulu\nOngkir mahal bikin pembeli mundur."')
+    expect(edited.prompt).not.toContain('[sistem]')
   })
 })
 
@@ -662,7 +874,7 @@ describe('slide roles in the prompt', () => {
     ])
 
     expect(prompt).toContain('This is the closing call-to-action slide.')
-    expect(prompt).toContain("image1 is the CTA slide of the owner's reference carousel, the design the owner chose for this post: match it. Copy its layout for this slide")
+    expect(prompt).toContain("image1 is the CTA slide of the owner's reference carousel, the design the owner chose for this post. Take its look")
   })
 
   it('takes the role the plan gave the slide, not its place', () => {
@@ -676,9 +888,10 @@ describe('slide roles in the prompt', () => {
     const prompt = (role: 'cover' | 'isi' | 'cta') => buildImagePrompt({ ...INPUT, slide: { index: 2, count: 5, role } }, null, [])
 
     expect(prompt('cover')).toContain('This is the cover slide')
-    expect(prompt('cover')).not.toContain('Do not make it look like a cover')
-    expect(prompt('isi')).toContain('Do not make it look like a cover')
-    expect(prompt('cta')).toContain('Do not make it look like a cover')
+    expect(prompt('cover')).not.toContain('Do not repeat the cover’s hook layout')
+    expect(prompt('isi')).toContain('Do not repeat the cover’s hook layout')
+    expect(prompt('cta')).toContain('Do not repeat the cover’s hook layout')
+    expect(prompt('isi')).not.toContain('hero title')
     expect(prompt('isi')).toContain('All slides share one design system')
     expect(prompt('isi')).toContain('each have their own layout for their role')
   })

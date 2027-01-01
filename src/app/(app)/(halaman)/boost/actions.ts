@@ -8,7 +8,12 @@ import { addBriefedIdea } from '@/lib/ideas'
 import { isUuid } from '@/lib/params'
 import { isMomentAngle, upcomingMoments } from '@/lib/sales-moments'
 import { getTrendIdea, isFreeTrendIdea, markTrendUsed } from '@/lib/trend-ideas'
+import { canMakeReels } from '@/lib/video/access'
+import { requireVideo } from '@/lib/video/require-video'
+import { VideoError } from '@/lib/video/error'
+import { isVoice } from '@/lib/video/options'
 import { momentText } from './moment-text'
+import { reelFailure, startReel } from './reel-start'
 
 export type StartResult = { href: string } | { error: string }
 
@@ -23,10 +28,8 @@ export async function startTrendCarouselAction(trendId: unknown): Promise<StartR
     const [trend, period, user] = await Promise.all([getTrendIdea(trendId), currentPeriod(userId), currentUser()])
     if (!trend) return { error: t('errors.missing') }
     if (!period && !(user && isAdmin(user)) && !(await isFreeTrendIdea(trendId))) return { error: t('errors.locked') }
-    const locale = await getLocale()
-    const date = new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'id-ID', { dateStyle: 'long', timeZone: 'Asia/Jakarta' })
-      .format(new Date(trend.publishedAt))
-    const brief = t('trendBrief', { source: trend.source, date, title: trend.title, summary: trend.summary || trend.title })
+    // Without a date: the feed's is off by weeks at times, and nobody has opened the article yet.
+    const brief = t('trendBrief', { source: trend.source, title: trend.title, summary: trend.summary || trend.title })
     // Boost writes the news itself: the idea is named after the headline, not the card's selling angle.
     const ideaId = await addBriefedIdea(userId, accountId, clip(trend.title, IDEA_MAX_LENGTH), clip(brief, 2000), trend.id)
     await markTrendUsed(userId, accountId, trend.id)
@@ -34,6 +37,22 @@ export async function startTrendCarouselAction(trendId: unknown): Promise<StartR
   } catch (error) {
     console.error('[boost] boost jadi carousel gagal:', describeError(error))
     return { error: t('errors.failed') }
+  }
+}
+
+/** Jadikan Reels on a trend idea: a new video project the worker fills with script, voice and pictures. Charged when it is done. */
+export async function startTrendReelAction(trendId: unknown, voice?: unknown, music: unknown = true, textStyle?: unknown, length?: unknown): Promise<StartResult> {
+  const t = await getTranslations('ideas')
+  const scope = await requireVideo()
+  if (!isUuid(trendId) || (voice !== undefined && !isVoice(voice))) return { error: t('errors.missing') }
+  try {
+    if (!(await canMakeReels(scope.userId))) throw new VideoError('reels_closed')
+    const [trend, period, user] = await Promise.all([getTrendIdea(trendId), currentPeriod(scope.userId), currentUser()])
+    if (!trend) return { error: t('errors.missing') }
+    if (!period && !(user && isAdmin(user)) && !(await isFreeTrendIdea(trendId))) return { error: t('errors.locked') }
+    return await startReel(scope, trend, { voice, music: music !== false, textStyle, length }, () => markTrendUsed(scope.userId, scope.accountId, trend.id))
+  } catch (error) {
+    return reelFailure(error)
   }
 }
 

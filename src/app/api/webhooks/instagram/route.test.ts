@@ -2,7 +2,6 @@ import { createHmac } from 'node:crypto'
 import { after } from 'next/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { runAutoDm } from '@/lib/auto-dm-runner'
-import { getCurrentPeriod } from '@/lib/billing'
 import { markReplies, saveComments } from '@/lib/comments'
 import { findUserByInstagramId, getConnection, getValidAccessToken } from '@/lib/connection'
 import { needsProfile, recordMessage, saveProfile } from '@/lib/dm'
@@ -11,7 +10,6 @@ import { GET, POST } from './route'
 
 vi.mock('next/server', () => ({ after: vi.fn() }))
 vi.mock('@/lib/auto-dm-runner', () => ({ runAutoDm: vi.fn() }))
-vi.mock('@/lib/billing', () => ({ getCurrentPeriod: vi.fn() }))
 vi.mock('@/lib/comments', () => ({ markReplies: vi.fn(), saveComments: vi.fn() }))
 vi.mock('@/lib/connection', () => ({ findUserByInstagramId: vi.fn(), getConnection: vi.fn(), getValidAccessToken: vi.fn() }))
 vi.mock('@/lib/dm', () => ({ needsProfile: vi.fn(), recordMessage: vi.fn(), saveProfile: vi.fn() }))
@@ -51,11 +49,6 @@ beforeEach(() => {
   vi.stubEnv('INSTAGRAM_APP_SECRET', 'app-secret')
   vi.stubEnv('INSTAGRAM_WEBHOOK_VERIFY_TOKEN', 'verify-me')
   vi.mocked(findUserByInstagramId).mockImplementation(async (account) => OWNERS[account] ?? null)
-  vi.mocked(getCurrentPeriod).mockResolvedValue({
-    start: new Date('2026-10-01'),
-    end: new Date('2026-10-31'),
-    activeUntil: new Date('2026-10-31'),
-  })
   vi.mocked(recordMessage).mockResolvedValue(true)
   vi.mocked(needsProfile).mockResolvedValue(true)
   vi.mocked(getValidAccessToken).mockResolvedValue('token')
@@ -154,14 +147,6 @@ describe('POST /api/webhooks/instagram', () => {
     vi.mocked(findUserByInstagramId).mockResolvedValue(null)
 
     expect((await webhook(message('m1'))).status).toBe(200)
-    expect(recordMessage).not.toHaveBeenCalled()
-  })
-
-  it('acknowledges messages for a user without an active subscription, without storing them', async () => {
-    vi.mocked(getCurrentPeriod).mockResolvedValue(null)
-
-    expect((await webhook(message('m1'))).status).toBe(200)
-    expect(getCurrentPeriod).toHaveBeenCalledWith(USER)
     expect(recordMessage).not.toHaveBeenCalled()
   })
 

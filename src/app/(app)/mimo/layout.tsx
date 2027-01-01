@@ -5,9 +5,10 @@ import { LoadingState } from '@/components/loading-state'
 import { requireAccount } from '@/lib/auth'
 import { MimoProvider } from './mimo-provider'
 
-/** Buat's and Brand's texts are large; the cards only use these parts of them (the Acuan panel, a script's problems). */
+/** Buat's and Brand's texts are large; the cards only use these parts of them (the Desain panel, a script's problems). */
 const NAMESPACES = [
   'common', 'mimo', 'editor.acuan', 'editor.referenceRoles', 'editor.scriptOptions',
+  'editor.design', 'editor.templates', 'editor.designEditor',
   'brand.referencesPanel', 'brand.shared', 'brand.referenceLabels', 'brand.sources', 'brand.focus',
 ] as const
 

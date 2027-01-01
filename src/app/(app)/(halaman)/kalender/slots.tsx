@@ -2,10 +2,12 @@
 
 import { PiCalendarCheck, PiCaretDown, PiPlus, PiStack, PiX } from 'react-icons/pi'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { useEffect, useRef, useState, useTransition } from 'react'
 import { MediaImage } from '@/components/media-image'
 import { Notice } from '@/components/notice'
+import { isTrialLimit, showUpgradeDialog } from '@/components/upgrade-dialog'
 import { PlatformBadge } from '@/components/platform-badge'
 import { SlotEditor } from '@/components/slot-editor'
 import type { PostingSlot } from '@/lib/schedule-slots'
@@ -34,6 +36,7 @@ export interface DraftCard {
   subtitle: string
   coverUrl: string | null
   slideCount: number
+  reel: boolean
   instagram: boolean
   threads: boolean
 }
@@ -102,6 +105,7 @@ export function SlotChip({ slot }: { slot: OpenSlot }) {
 /** Pilih: the page's finished drafts as cards; a click puts that post in the slot. */
 export function SlotPicker({ drafts }: { drafts: DraftCard[] }) {
   const t = useTranslations('calendar.slots')
+  const router = useRouter()
   const dialog = useRef<HTMLDialogElement>(null)
   const [slot, setSlot] = useState<OpenSlot | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -125,7 +129,11 @@ export function SlotPicker({ drafts }: { drafts: DraftCard[] }) {
     startTransition(async () => {
       const failure = await fillSlotAction(postId, slot.value).catch(() => t('unreachable'))
       setPicking(null)
-      if (failure) setError(failure)
+      if (isTrialLimit(failure)) {
+        // The free plan's automatic posts are used up: the paywall, in place of this dialog.
+        dialog.current?.close()
+        void showUpgradeDialog((href) => router.push(href), 'publish')
+      } else if (failure) setError(failure)
       else dialog.current?.close()
     })
   }
@@ -171,7 +179,7 @@ export function SlotPicker({ drafts }: { drafts: DraftCard[] }) {
                     )}
                     <span className="mt-2 flex items-center gap-1.5 text-xs text-ink-muted">
                       <PiStack size={12} aria-hidden="true" />
-                      {picking === draft.id ? t('scheduling') : t('slides', { count: draft.slideCount, time: slot?.time ?? '' })}
+                      {picking === draft.id ? t('scheduling') : draft.reel ? `Reels · ${slot?.time ?? ''}` : t('slides', { count: draft.slideCount, time: slot?.time ?? '' })}
                       <PlatformBadge instagram={draft.instagram} threads={draft.threads} />
                     </span>
                   </span>

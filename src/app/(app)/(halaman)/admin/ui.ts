@@ -21,6 +21,7 @@ export const TASK_LABELS: Record<string, string> = {
   content: 'Konten baru',
   content_slide: 'Slide konten',
   slide_edit: 'Edit slide',
+  video_export: 'Ekspor video',
   magic_layers: 'Pisah ajaib',
   caption_edit: 'Edit caption',
   threads_write: 'Tulis Threads',
@@ -68,4 +69,6 @@ export const ACTION_LABELS: Record<string, string> = {
   create_case: 'Tambah studi kasus',
   update_case: 'Ubah studi kasus',
   delete_case: 'Hapus studi kasus',
+  send_email_campaign: 'Kirim email promo',
+  test_email: 'Kirim email tes',
 }

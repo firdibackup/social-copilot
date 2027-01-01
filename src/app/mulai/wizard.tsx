@@ -6,11 +6,9 @@ import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { CarouselyLogo } from '@/components/brand-mark'
 import { PackShowcase } from '@/components/pack-showcase'
-import { InstagramIcon } from '@/components/instagram-icon'
 import { LocaleToggle } from '@/components/locale-toggle'
 import { Notice } from '@/components/notice'
-import { TutorialVideo } from '@/components/tutorial-video'
-import { TRIAL_CHAT_MESSAGES, TRIAL_CONTENTS_CONNECTED } from '@/lib/billing-options'
+import { InstagramIcon } from '@/components/platform-icons'
 import {
   CAPTION_LANGUAGES,
   GOALS,
@@ -26,6 +24,7 @@ import {
 } from '@/lib/onboarding-options'
 import { firstOpenStep, isAnswered, stepsFor, type WizardStep } from '@/lib/onboarding-steps'
 import { brandReadyAction, saveOnboardingAction } from './actions'
+import { LookStep } from './look-step'
 
 const FIELD =
   'block w-full rounded-xl border border-hairline bg-white px-4 py-3 text-base text-ink placeholder:text-ink-soft focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent'
@@ -48,6 +47,8 @@ export interface WizardExtras {
   connected: string | null
   /** The Instagram login was tried and failed. */
   loginFailed: boolean
+  /** Admin › Paket gratis: free carousels with the Instagram login, and Mimo messages. */
+  trial: { contents: number; chats: number }
 }
 
 export function Wizard({ initial, extras }: { initial: OnboardingAnswers; extras: WizardExtras }) {
@@ -105,12 +106,12 @@ export function Wizard({ initial, extras }: { initial: OnboardingAnswers; extras
   }
 
   const title = t(`flow.${step}.title`)
-  const hint = t(`flow.${step}.hint`, { contents: TRIAL_CONTENTS_CONNECTED, chats: TRIAL_CHAT_MESSAGES })
+  const hint = t(`flow.${step}.hint`, extras.trial)
 
   if (step === 'done') {
     return (
       <Shell index={index} total={steps.length}>
-        <Finishing answers={answers} avatarUrl={extras.avatarUrl} onBack={() => go(steps[Math.max(0, steps.length - 2)])} onDone={(href) => router.push(href)} />
+        <Finishing answers={answers} avatarUrl={extras.avatarUrl} trial={extras.trial} onBack={() => go(steps[Math.max(0, steps.length - 2)])} onDone={(href) => router.push(href)} />
       </Shell>
     )
   }
@@ -146,6 +147,7 @@ export function Wizard({ initial, extras }: { initial: OnboardingAnswers; extras
               // A style alone answers it; a design may follow, so the step waits for Lanjut.
               <PackShowcase designStyle={answers.designStyle} templatePack={answers.templatePack} onChange={(choice) => setAnswers({ ...answers, ...choice })} />
             )}
+            {step === 'look' && <LookStep answers={answers} onChange={(patch) => setAnswers({ ...answers, ...patch })} />}
             {step === 'posts' && (
               <Choices label={title} options={POSTS_PER_WEEK_CHOICES} value={answers.postsPerWeek}
                 text={(count) => t('wizard.posts', { count })} onPick={(count) => choose('postsPerWeek', count)} />
@@ -184,6 +186,12 @@ export function Wizard({ initial, extras }: { initial: OnboardingAnswers; extras
               <div className="flex items-center gap-3">
                 {step === 'website' && (
                   <button type="button" onClick={() => advance({ ...answers, website: '' })} className={GHOST}>
+                    {t('wizard.skip')}
+                  </button>
+                )}
+                {/* Skipping keeps what the system chose: the colours from Instagram and the design style's fonts. */}
+                {step === 'look' && (
+                  <button type="button" onClick={() => advance({ ...answers, colors: [], headingFont: '', bodyFont: '' })} className={GHOST}>
                     {t('wizard.skip')}
                   </button>
                 )}
@@ -241,7 +249,7 @@ function InstagramLogin({ failed }: { failed: boolean }) {
         </ul>
       </div>
       <a href={INSTAGRAM_LOGIN_HREF} className={`${PRIMARY} w-full`}>
-        <InstagramIcon width={16} height={16} aria-hidden="true" />
+        <InstagramIcon size={16} />
         {t('flow.instagram.login')}
       </a>
       <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
@@ -368,21 +376,18 @@ function OptionCard({ selected, onSelect, label }: { selected: boolean; onSelect
 interface FinishingProps {
   answers: OnboardingAnswers
   avatarUrl: string | null
+  trial: WizardExtras['trial']
   onBack: () => void
   onDone: (href: string) => void
 }
 
-/**
- * The last screen: saves, lets Mimo read the brand, and moves on to the first free carousel, unless the tutorial video
- * was started: then the user moves on with the button when they are done watching.
- */
-function Finishing({ answers, avatarUrl, onBack, onDone }: FinishingProps) {
+/** The last screen: saves, lets Mimo read the brand, and moves on to the first free carousel. */
+function Finishing({ answers, avatarUrl, trial, onBack, onDone }: FinishingProps) {
   const t = useTranslations('onboarding')
   const [next, setNext] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [attempt, setAttempt] = useState(0)
   const [shown, setShown] = useState(1)
-  const watching = useRef(false)
   const lines = ['profile', 'strategy', 'ready'] as const
 
   useEffect(() => {
@@ -400,7 +405,7 @@ function Finishing({ answers, avatarUrl, onBack, onDone }: FinishingProps) {
         await new Promise((resolve) => window.setTimeout(resolve, READY_POLL_MS))
         if (await brandReadyAction().catch(() => true)) break
       }
-      if (live && !watching.current) onDone(result.next)
+      if (live) onDone(result.next)
     })()
     return () => {
       live = false
@@ -418,7 +423,7 @@ function Finishing({ answers, avatarUrl, onBack, onDone }: FinishingProps) {
     <div className="mx-auto flex w-full max-w-xl flex-1 animate-fade-in flex-col items-center px-5 py-12 text-center sm:py-20">
       <Avatar url={avatarUrl} name={answers.name || answers.igUsername || 'C'} large />
       <h1 className="mt-6 text-2xl font-semibold tracking-tight text-balance text-ink sm:text-3xl">{t('flow.done.title')}</h1>
-      <p className="mt-2 text-pretty text-ink-muted">{t('flow.done.hint', { contents: TRIAL_CONTENTS_CONNECTED, chats: TRIAL_CHAT_MESSAGES })}</p>
+      <p className="mt-2 text-pretty text-ink-muted">{t('flow.done.hint', trial)}</p>
       {error ? (
         <div className="mt-8 w-full space-y-4 text-left">
           <Notice tone="error">{error}</Notice>
@@ -439,11 +444,10 @@ function Finishing({ answers, avatarUrl, onBack, onDone }: FinishingProps) {
               </li>
             ))}
           </ul>
-          {/* While the brand is being learnt: the tutorial video and the guide (a new tab, so this screen keeps working). */}
-          <div className="mt-8 w-full rounded-2xl border border-accent/25 bg-lavender/50 p-4 text-left">
+          {/* While the brand is being learnt: where to learn the app (a new tab, so this screen keeps working). */}
+          <div className="mt-8 w-full max-w-sm rounded-2xl border border-accent/25 bg-lavender/50 p-4 text-left">
             <p className="flex items-center gap-2 text-sm font-semibold text-ink"><Compass size={16} aria-hidden="true" className="text-accent" />{t('flow.done.learn.title')}</p>
             <p className="mt-1 text-sm leading-relaxed text-ink-muted">{t('flow.done.learn.body')}</p>
-            <TutorialVideo onPlay={() => { watching.current = true }} className="mt-3 rounded-xl" />
             <a href="/panduan" target="_blank" rel="noopener" className="mt-3 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-accent-deep underline-offset-4 hover:underline">
               {t('flow.done.learn.guide')}
               <ArrowUpRight size={15} aria-hidden="true" />

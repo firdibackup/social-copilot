@@ -130,7 +130,7 @@ describe('readWebsite', () => {
 
   beforeEach(() => {
     vi.stubGlobal('fetch', fetchMock)
-    vi.mocked(lookup).mockResolvedValue([{ address: '203.0.113.10', family: 4 }] as never)
+    vi.mocked(lookup).mockResolvedValue([{ address: '93.184.215.14', family: 4 }] as never)
   })
   afterEach(() => {
     vi.unstubAllGlobals()

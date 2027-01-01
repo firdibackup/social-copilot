@@ -216,7 +216,8 @@
     "message20": "Buat konten baru",
     "message21": "Instagram belum tersambung atau perlu disambungkan ulang. Post tetap bisa dijadwalkan, tetapi akan gagal terbit sampai akun disambungkan di",
     "message22": "Pengaturan",
-    "message23": "Threads belum terhubung atau perlu disambungkan ulang, jadi versi Threads akan gagal terbit sampai Threads dihubungkan di"
+    "message23": "Threads belum terhubung atau perlu disambungkan ulang, jadi versi Threads akan gagal terbit sampai Threads dihubungkan di",
+    "tiktokReconnect": "TikTok belum terhubung atau perlu disambungkan ulang, jadi versi TikTok akan gagal terbit sampai TikTok dihubungkan di"
   },
   "generationProgress": {
     "message1": "Membaca brief dan konteks brand",
@@ -275,7 +276,13 @@
     "message3": "Coba lagi",
     "message4": "Foto ke-{v0}, lepas",
     "message5": "Selesai",
-    "empty": "Belum ada foto di Aset. Unggah dari sini."
+    "empty": "Belum ada foto di Aset. Unggah dari sini.",
+    "emptyAi": "Belum ada hasil AI."
+  },
+  "assetSource": {
+    "label": "Asal gambar",
+    "mine": "Foto saya",
+    "ai": "Hasil AI"
   },
   "platformDialog": {
     "message1": "Gagal menghubungi server. Coba lagi.",
@@ -294,7 +301,11 @@
     "message14": "Batal",
     "message15": "Menyimpan…",
     "message16": "Simpan",
-    "message17": "Posting ke {v0}"
+    "message17": "Posting ke {v0}",
+    "tiktokOn": "Ikut diposting",
+    "tiktokOff": "Belum diatur untuk post ini",
+    "tiktokSetUp": "Atur",
+    "tiktokSetUpLabel": "Atur posting ke TikTok"
   },
   "postMockup": {
     "message1": "Pratinjau post",
@@ -360,18 +371,18 @@
   },
   "referencePicker": {
     "message1": "Referensi belum bisa dimuat. Coba lagi.",
-    "message2": "Otomatis (template Carousely)",
+    "message2": "Otomatis (desain Carousely)",
     "message3": "Tanpa",
     "message4": "Lihat dan pilih acuan desain",
     "message5": "Acuan",
     "message6": "Pilih acuan desain",
     "message7": "Tutup",
-    "message8": "Otomatis (template Carousely)",
-    "message9": "Template desain Carousely sesuai gaya brand: satu set cover, isi, dan CTA. Warna dan font tetap dari brand kit.",
+    "message8": "Otomatis (desain Carousely)",
+    "message9": "Mengikuti carousel Instagram-mu kalau ada. Kalau belum, desain Carousely: cover, isi, dan CTA dengan susunan rapi. Warna dari palet pilihan atau brand kit.",
     "message10": "Tanpa referensi",
-    "message11": "AI mendesain sendiri dari brand kit, tanpa mengikuti referensi.",
+    "message11": "Desain Carousely dengan warna brand kit, tanpa mengikuti referensi.",
     "message12": "Coba lagi",
-    "description": "Otomatis memakai template Carousely. Pilih satu grup referensi brand kalau slide harus mengikuti desainmu sendiri persis: cover, isi, sampai CTA.",
+    "description": "Otomatis mengikuti carousel Instagram-mu, atau desain Carousely kalau belum ada. Pilih satu grup referensi brand kalau slide harus mengikuti desainmu sendiri persis: cover, isi, sampai CTA.",
     "images": "{count} gambar"
   },
   "scheduleButton": {
@@ -436,6 +447,9 @@
     "message5": "Tersimpan"
   },
   "statusNote": {
+    "reel": "Post ini terbit sebagai Reels. Gambar di bawah adalah sampulnya. Ubah video dan sampulnya di editor video.",
+    "openVideo": "Buka di editor video",
+    "seePlans": "Lihat paket",
     "message1": "Status percobaan terakhir belum pasti, jadi isi post dikunci agar tidak terbit dua kali. Pilih Coba lagi (worker memeriksa Instagram dulu) atau Duplikat untuk mengedit salinannya.",
     "message2": "Percobaan ke-",
     "message3": "Dicoba lagi pukul",
@@ -461,7 +475,13 @@
     "publishedThreads": "Terbit di Threads",
     "storyReady": "Slide pertama ikut dibagikan ke Story setelah post terbit.",
     "storyPublishing": "Worker sedang membagikan slide pertama ke Story.",
-    "storyPublished": "Story terbit."
+    "storyPublished": "Story terbit.",
+    "tiktokReady": "TikTok ikut terbit setelah post ini terbit.",
+    "tiktokQueued": "Versi TikTok menunggu giliran terbit.",
+    "tiktokPublishing": "Versi TikTok sedang diproses. Bisa perlu beberapa menit sampai tampil di profilmu.",
+    "tiktokPublished": "Terbit di TikTok.",
+    "tiktokView": "Lihat di TikTok",
+    "tiktokFailed": "Post gagal terbit di TikTok."
   },
   "threadsActions": {
     "message1": "Rantai Threads tidak valid.",
@@ -560,6 +580,7 @@
   },
   "publishChecks": {
     "message1": "Pilih minimal 1 foto.",
+    "reelHeld": "Terbit otomatis untuk Reels belum dibuka untuk akunmu. Unduh videonya, lalu unggah sendiri di Instagram.",
     "needsThreads": "Threads belum terhubung atau perlu disambungkan ulang. Hubungkan di Pengaturan, atau matikan Threads untuk post ini."
   },
   "density": {
@@ -601,7 +622,6 @@
     "resetFailed": "Gagal kembali ke gambar asli. Coba lagi.",
     "noOriginal": "Gambar asli sudah tidak ada.",
     "noText": "Tidak ada teks atau elemen yang bisa dipisahkan di slide ini. Kredit tidak dipotong.",
-    "autoPreparing": "Pisah ajaib slide ini sedang disiapkan otomatis. Tunggu sebentar.",
     "alreadyLayered": "Slide ini sudah berlapis. Buka Edit desain, lalu pakai Pisah ajaib untuk memisahkan objek.",
     "busy": "Slide ini sedang diproses. Tunggu sebentar.",
     "tooManySlides": "Satu post maksimal {count} slide.",
@@ -915,6 +935,7 @@
     "pickImage": "Pilih gambar",
     "pickThis": "Tambahkan gambar ini",
     "libraryEmpty": "Belum ada gambar. Unggah di halaman Aset.",
+    "libraryEmptyAi": "Belum ada hasil AI.",
     "libraryFailed": "Gambar gagal dimuat.",
     "back": "Kembali",
     "text": "Teks",
@@ -971,9 +992,6 @@
       "stepFinish": "Menyiapkan lapisan…",
       "wait": "Biasanya kurang dari semenit. Jangan tutup halaman ini."
     },
-    "autoBusy": "Menyiapkan Pisah ajaib slide {slide}…",
-    "autoSlow": "Pisah ajaib slide ini masih disiapkan. Coba lagi sebentar lagi.",
-    "autoCancel": "Batal",
     "magicBusy": "Pisah ajaib slide {slide}…",
     "weight": "Ketebalan",
     "weights": {
@@ -1392,7 +1410,8 @@
     "colors": {
       "title": "Warna",
       "brand": "Brand",
-      "template": "Template"
+      "template": "Template",
+      "presets": "Palet siap pakai"
     },
     "noColors": "Warna brand belum diisi, jadi template memakai warna aslinya.",
     "brandLink": "Buka Brand",
@@ -1445,6 +1464,98 @@
       "locked": "Post sedang atau sudah diterbitkan, jadi gambarnya tidak bisa diubah. Kuota revisi ini dikembalikan.",
       "storage": "Penyimpananmu penuh. Gambar lama tetap aman, dan kuota revisi ini dikembalikan.",
       "stopped": "Prosesnya terhenti di server kami. Gambar lama tetap aman, dan kuota revisi ini dikembalikan."
+    }
+  },
+  "tiktokDialog": {
+    "title": "Posting ke TikTok",
+    "close": "Tutup",
+    "publishing": "TikTok sedang memproses post ini. Bisa perlu beberapa menit sampai tampil di profilmu.",
+    "published": "Post ini sudah terbit di TikTok.",
+    "view": "Lihat di TikTok",
+    "notConnected": "Hubungkan akun TikTok dulu untuk mengirim post ini ke sana.",
+    "expired": "Izin TikTok kedaluwarsa atau dicabut. Hubungkan ulang untuk melanjutkan.",
+    "connect": "Hubungkan TikTok",
+    "reconnect": "Hubungkan ulang TikTok",
+    "offline": "Gagal menghubungi server. Coba lagi.",
+    "loading": "Membaca akun TikTok…",
+    "retry": "Coba lagi",
+    "postingAs": "Diposting sebagai <strong>{name}</strong>",
+    "preview": "Slide yang dikirim",
+    "slide": "Slide {number}",
+    "noPhotos": "Belum ada slide yang siap dikirim.",
+    "titleLabel": "Judul di TikTok",
+    "titleHint": "Boleh dikosongkan.",
+    "captionLabel": "Deskripsi di TikTok",
+    "videoCaptionLabel": "Caption di TikTok",
+    "captionHint": "Diisi dari caption post ini. Kamu bisa mengubahnya khusus untuk TikTok.",
+    "privacyLabel": "Siapa yang bisa melihat",
+    "privacyPlaceholder": "Pilih dulu",
+    "privacy": {
+      "PUBLIC_TO_EVERYONE": "Semua orang",
+      "MUTUAL_FOLLOW_FRIENDS": "Teman",
+      "FOLLOWER_OF_CREATOR": "Pengikut",
+      "SELF_ONLY": "Hanya saya"
+    },
+    "brandedNotPrivate": "Konten bermerek tidak bisa diatur hanya untuk saya.",
+    "comments": "Izinkan komentar",
+    "commentsOff": "Komentar dimatikan di setelan akun TikTok kamu.",
+    "previewVideo": "Pratinjau video",
+    "tooLong": "Video ini lebih panjang dari batas akun TikTok-mu, {seconds} detik.",
+    "duet": "Izinkan Duet",
+    "duetOff": "Duet dimatikan di akun TikTok-mu.",
+    "stitch": "Izinkan Stitch",
+    "stitchOff": "Stitch dimatikan di akun TikTok-mu.",
+    "processing": "Setelah dikirim, TikTok bisa butuh beberapa menit sampai videonya tampil di profil.",
+    "aigc": "Tandai sebagai konten buatan AI",
+    "aigcHint": "Matikan kalau semua gambarnya foto atau desainmu sendiri.",
+    "commercial": "Konten ini promosi",
+    "commercialHint": "Nyalakan kalau post ini mempromosikan dirimu, bisnismu, atau pihak lain.",
+    "yourBrand": "Merek kamu",
+    "yourBrandHint": "Kamu mempromosikan dirimu atau bisnismu sendiri.",
+    "brandedContent": "Konten bermerek",
+    "brandedContentHint": "Kamu mempromosikan merek lain atau dibayar pihak ketiga.",
+    "pickOne": "Pilih apakah kontenmu mempromosikan dirimu, pihak ketiga, atau keduanya.",
+    "labelPromo": "{kind, select, video {Videomu} other {Fotomu}} akan diberi label \"Konten promosi\".",
+    "labelPaid": "{kind, select, video {Videomu} other {Fotomu}} akan diberi label \"Kemitraan berbayar\".",
+    "declaration": "Dengan memposting, kamu menyetujui <music>Konfirmasi Penggunaan Musik</music> TikTok.",
+    "declarationBranded": "Dengan memposting, kamu menyetujui <branded>Kebijakan Konten Bermerek</branded> dan <music>Konfirmasi Penggunaan Musik</music> TikTok.",
+    "nowNote": "Post dikirim ke TikTok sekarang dan bisa perlu beberapa menit sampai tampil di profilmu.",
+    "scheduleNote": "Dikirim ke TikTok setelah post ini terbit sesuai jadwal, lalu bisa perlu beberapa menit sampai tampil di profilmu.",
+    "remove": "Jangan posting ke TikTok",
+    "cancel": "Batal",
+    "saving": "Menyimpan…",
+    "postNow": "Posting ke TikTok sekarang",
+    "save": "Simpan untuk TikTok"
+  },
+  "tiktokActions": {
+    "unavailable": "Posting ke TikTok belum tersedia di akunmu.",
+    "cannotPost": "Akun TikTok ini belum bisa memposting lagi sekarang. Coba lagi nanti.",
+    "reconnect": "Izin TikTok kedaluwarsa atau dicabut. Hubungkan ulang di Pengaturan.",
+    "unreachable": "Akun TikTok gagal dibaca. Coba lagi sebentar lagi.",
+    "invalid": "Permintaan tidak valid.",
+    "saveFailed": "Pilihan TikTok gagal disimpan. Coba lagi.",
+    "slidesInProgress": "Tunggu sampai semua slide selesai dibuat.",
+    "alreadyOut": "Post ini baru saja terbit. Muat ulang halaman, lalu buka lagi Posting ke TikTok.",
+    "content": {
+      "logo": "TikTok tidak menerima gambar yang ditempeli logo oleh aplikasi. Matikan Logo, lalu buat ulang slidenya.",
+      "brand": "TikTok tidak menerima nama brand, akun, atau website yang ditempel di gambar. Hapus teks itu dari slide, lalu coba lagi.",
+      "not_original": "TikTok hanya menerima konten asli. Video ini memakai klip dari platform lain. Ganti klip itu dengan rekamanmu sendiri."
+    },
+    "options": {
+      "title_too_long": "Judul TikTok paling panjang 90 karakter.",
+      "caption_too_long": "Deskripsi TikTok paling panjang 4.000 karakter.",
+      "privacy_missing": "Pilih siapa yang bisa melihat post di TikTok.",
+      "privacy_not_allowed": "Akun TikTok ini tidak mengizinkan pilihan itu.",
+      "branded_private": "Konten bermerek tidak bisa diatur hanya untuk saya.",
+      "comment_disabled": "Komentar dimatikan di setelan akun TikTok kamu.",
+      "duet_disabled": "Duet dimatikan di akun TikTok-mu.",
+      "stitch_disabled": "Stitch dimatikan di akun TikTok-mu."
+    },
+    "save": {
+      "not_found": "Post tidak ditemukan.",
+      "tiktok_locked": "Post ini sudah atau sedang terbit di TikTok.",
+      "tiktok_not_out": "Post ini belum terbit, jadi belum bisa dikirim ke TikTok sekarang.",
+      "tiktok_no_photo": "Belum ada slide yang siap dikirim."
     }
   }
 }
