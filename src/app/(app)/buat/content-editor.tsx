@@ -45,7 +45,7 @@ import { MimoMascot } from '@/components/mimo-mascot'
 import { Composer } from './composer'
 import { CreateBar } from './create-bar'
 import { useImageAttachment } from './image-attachment'
-import { MimoPanel, MimoSheet, useMimoChat } from './mimo-panel'
+import { LastChange, MimoPanel, MimoSheet, useMimoChat } from './mimo-panel'
 import { SlideCards } from './slide-cards'
 import { DeleteDraftButton } from './delete-draft-button'
 import { cancelGeneration, type CancelTarget } from './cancel-generation'
@@ -1233,7 +1233,12 @@ export function ContentEditor({
       ) : cards ? (
         <CreateBar
           design={designChip}
-          mimo={<MimoSheet dialog={mimoRef} className="grow sm:grow-0 lg:hidden">{mimoPanel(true)}</MimoSheet>}
+          mimo={(
+            <>
+              <LastChange chat={chat} slides={cards} onSlides={draft.setSlides} disabled={busy !== null} />
+              <MimoSheet dialog={mimoRef} className="grow sm:grow-0 lg:hidden">{mimoPanel(true)}</MimoSheet>
+            </>
+          )}
           picture={picture}
           photoNote={photoNote}
           label={createLabel}

@@ -157,7 +157,9 @@ export function MimoPanel({ chat, mode, blocked, slides, caption, target, onUnta
   const off = blocked !== null || working
   useEffect(() => { list.current?.scrollTo({ top: list.current.scrollHeight }) }, [turns.length, asked, error])
   const aboutTarget = ({ slide, part }: ChatTarget) => t(part === 'picture' ? 'targetPicture' : 'targetSlide', { number: slide + 1 })
-  const ideas = target ? (`script.${target.part}` as const) : mode
+  const about = target ? (`script.${target.part}` as const) : mode
+  const ideas = [t(`${about}.idea1`), t(`${about}.idea2`), t(`${about}.idea3`)]
+  if (mode === 'script' && !target && slides?.some((slide) => !slide.visual?.trim())) ideas.unshift(t('script.pictures'))
   const lastChange = turns.findLastIndex((turn) => turn.slides || turn.caption)
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -230,10 +232,10 @@ export function MimoPanel({ chat, mode, blocked, slides, caption, target, onUnta
       <div className="shrink-0 space-y-2.5 border-t border-hairline px-4 pt-3 pb-4">
         {blocked ? <p role="status" className="text-sm text-ink-muted">{blocked}</p> : (
           <ul aria-label={t('ideas')} className={`flex gap-1.5 ${turns.length ? '-mx-4 overflow-x-auto px-4 py-0.5 [scrollbar-width:none]' : 'flex-wrap'}`}>
-            {(['idea1', 'idea2', 'idea3'] as const).map((idea) => (
+            {ideas.map((idea) => (
               <li key={idea} className="shrink-0">
-                <button type="button" disabled={off} onClick={() => void chat.send(t(`${ideas}.${idea}`))}
-                  className={`min-h-9 rounded-full border border-hairline bg-white px-3 text-xs font-medium text-ink hover:bg-zinc-100 disabled:opacity-50 ${FOCUS}`}>{t(`${ideas}.${idea}`)}</button>
+                <button type="button" disabled={off} onClick={() => void chat.send(idea)}
+                  className={`min-h-9 rounded-full border border-hairline bg-white px-3 text-xs font-medium text-ink hover:bg-zinc-100 disabled:opacity-50 ${FOCUS}`}>{idea}</button>
               </li>
             ))}
           </ul>
@@ -279,6 +281,32 @@ export function MimoPanel({ chat, mode, blocked, slides, caption, target, onUnta
         )}
       </div>
     </section>
+  )
+}
+
+interface LastChangeProps {
+  chat: MimoChat
+  slides: ScriptSlide[]
+  onSlides: (slides: ScriptSlide[]) => void
+  disabled: boolean
+}
+
+/** With the phone's chat closed: what Mimo just did to the slides, and the way back, until the owner types on. */
+export function LastChange({ chat, slides, onSlides, disabled }: LastChangeProps) {
+  const t = useTranslations('editor.mimoChat')
+  const turn = chat.turns.at(-1)
+  const undone = Boolean(turn?.slides && sameSlides(slides, turn.slides.before))
+  if (!turn?.slides || chat.asked !== null || (!undone && !sameSlides(slides, turn.slides.after))) return null
+  return (
+    <div className="flex w-full items-start gap-3 rounded-2xl bg-accent-soft p-3 lg:hidden">
+      <MimoMascot size={28} className="shrink-0" />
+      <div className="min-w-0 flex-1 space-y-2 text-sm text-ink">
+        {turn.text && <p className="line-clamp-2">{turn.text}</p>}
+        <Change unsure={turn.unsure} disabled={disabled} undone={undone}
+          text={t('slidesChanged', { count: changedSlides(turn.slides.before, turn.slides.after).size })}
+          now={slides} before={turn.slides.before} after={turn.slides.after} put={onSlides} />
+      </div>
+    </div>
   )
 }
 

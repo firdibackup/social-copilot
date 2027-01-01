@@ -1575,9 +1575,10 @@
     "script": {
       "hello": "What should change? Just write it. I can change the slide text and the picture instructions.",
       "placeholder": "For example: show someone brewing coffee on slide 2",
-      "idea1": "Fill in the picture instruction of every slide",
-      "idea2": "Make the first slide more intriguing",
-      "idea3": "Shorten the text",
+      "pictures": "Fill in the picture instruction of every slide",
+      "idea1": "Make the opening stronger",
+      "idea2": "More casual",
+      "idea3": "Shorter",
       "slide": {
         "idea1": "More casual",
         "idea2": "Shorter",

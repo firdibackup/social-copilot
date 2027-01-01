@@ -1575,9 +1575,10 @@
     "script": {
       "hello": "Mau diubah apanya? Tulis saja. Teks slide dan petunjuk gambarnya bisa aku ganti.",
       "placeholder": "Misal: gambar slide 2 jadi orang menyeduh kopi",
-      "idea1": "Isi petunjuk gambar tiap slide",
-      "idea2": "Buat slide pertama lebih bikin penasaran",
-      "idea3": "Ringkas teksnya",
+      "pictures": "Isi petunjuk gambar tiap slide",
+      "idea1": "Buat pembuka lebih menarik",
+      "idea2": "Lebih santai",
+      "idea3": "Lebih singkat",
       "slide": {
         "idea1": "Lebih santai",
         "idea2": "Lebih singkat",
