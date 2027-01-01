@@ -121,7 +121,7 @@ export function planPages(pageCount: number, slideCount: number, script?: readon
 /** Characters a swapped box may grow by before it is cut down to the handle: a pill sized for the demo would overflow. */
 const SWAP_GROWTH = 6
 
-const siteHost = (url: string) => url.trim().replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/[/?#].*$/, '')
+export const siteHost = (url: string) => url.trim().replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/[/?#].*$/, '')
 
 /** `text` with the demo's handle, brand, website and phone number replaced by the owner's; what the owner lacks stays. */
 function swapOwner(text: string, owner: FillOwner): string {
@@ -204,7 +204,7 @@ function halves(text: string): string[] {
  * The box's words replaced, one paragraph per line, in the styles the box was designed with: a heading whose last line
  * is set apart (another colour or face) keeps that emphasis on its last line, and a one-line answer is cut in two for it.
  */
-function setText(node: TextNode, text: string): TextNode {
+export function setText(node: TextNode, text: string): TextNode {
   const designed = node.content.flatMap(paragraph => paragraph.runs[0] ? [{ run: paragraph.runs[0].style, style: paragraph.style }] : [])
   if (designed.length === 0) return node
   const emphasis = designed[designed.length - 1]

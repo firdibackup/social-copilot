@@ -1,4 +1,5 @@
 import { getTranslations } from 'next-intl/server'
+import { trialCredits } from '@/lib/ai'
 import { getPlan } from '@/lib/app-settings'
 import { getCurrentPeriod } from '@/lib/billing'
 import { getBillingCatalog } from '@/lib/billing-catalog'
@@ -20,7 +21,9 @@ export async function GET(request: Request) {
   try {
     const [items, period, billing] = await Promise.all([getBulkStatuses(userId, accountId, ids), getCurrentPeriod(userId), getBillingCatalog()])
     const plan = period?.plan ?? await getPlan()
-    return Response.json({ items, planCredits: plan.credits, rates: billing.catalog.rates } satisfies BulkStatusResponse, { headers })
+    // Only a plan not started yet (no ids) shows what it will cost.
+    const trial = period || ids.length > 0 ? null : await trialCredits(userId)
+    return Response.json({ items, planCredits: plan.credits, rates: billing.catalog.rates, trial } satisfies BulkStatusResponse, { headers })
   } catch (error) {
     console.error('[mimo] status konten massal gagal dimuat:', describeError(error))
     return Response.json({ error: t('statusError') }, { status: 500, headers })

@@ -1,6 +1,6 @@
 import 'server-only'
 import sharp from 'sharp'
-import { readArticle } from './boost-article'
+import { NO_ARTICLE, readArticle, type ArticlePhoto } from './boost-article'
 import { drawnCover, newsCover, type CoverSlot } from './boost-photo'
 import type { BoostStory } from './boost-script'
 import { commonsCoverPrompt, commonsCredit, coverReferences, findCommonsCover, type VisualPlan } from './boost-visual'
@@ -10,11 +10,16 @@ import { describeError } from './errors'
 import { boostIllustrationPrompt } from './template-job-options'
 import { getTrendIdea } from './trend-ideas'
 
+/** One photo of the outlet's: its address, what the outlet wrote under it ('' when unreadable), and what is printed with it. */
+export interface StoryPhoto { url: string; caption: string; label: string }
+
 /** What a Boost FYP job works from: the story, and the outlet's photo when its credit allows it. */
 export interface BoostSource {
   story: BoostStory
   /** `label` is what the cover prints: "Foto: <kredit>", or "Foto via <media>" when the outlet's credit can't be read. */
-  photo: { url: string; label: string } | null
+  photo: StoryPhoto | null
+  /** The other photos inside the article, for a reel's scenes. */
+  photos: StoryPhoto[]
 }
 
 /** Longer credits are cut: the line under the photo stays one line. */
@@ -31,17 +36,19 @@ export async function loadBoostSource(trendId: string, locale: 'id' | 'en', sign
     if (signal.aborted) throw error
     // The RSS summary still makes a shorter carousel.
     console.error('[boost] artikel gagal dibaca, pakai ringkasan:', describeError(error))
-    return { text: '', photo: null }
+    return NO_ARTICLE
   })
-  const date = new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'id-ID', { dateStyle: 'long', timeZone: 'Asia/Jakarta' })
-    .format(new Date(trend.publishedAt))
+  // Never the feed's date: it can be the day the feed picked the story up. Without the page's own day there is none.
+  const date = article.published
+    ? new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'id-ID', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(article.published))
+    : ''
   const word = locale === 'en' ? 'Photo' : 'Foto'
+  const labelled = ({ url, caption, credit }: ArticlePhoto): StoryPhoto =>
+    ({ url, caption, label: credit ? `${word}: ${clip(credit, CREDIT_MAX)}` : `${word} via ${clip(trend.source, CREDIT_MAX)}` })
   return {
     story: { title: trend.title, summary: trend.summary, url: trend.url, source: trend.source, date, article: article.text },
-    photo: article.photo && {
-      url: article.photo.url,
-      label: article.photo.credit ? `${word}: ${clip(article.photo.credit, CREDIT_MAX)}` : `${word} via ${clip(trend.source, CREDIT_MAX)}`,
-    },
+    photo: article.photo && labelled(article.photo),
+    photos: article.photos.map(labelled),
   }
 }
 

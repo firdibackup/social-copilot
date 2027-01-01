@@ -27,7 +27,7 @@ import { AttachmentBubble, PartView } from './cards'
 import { ChatComposer, type Draft } from './composer'
 import { ConversationLink as Link } from './conversation-link'
 import { useMimoScope } from './mimo-provider'
-import { receiveAnswer, mimoKeys } from './mimo-query'
+import { NEW_CHAT_HREF, receiveAnswer, mimoKeys } from './mimo-query'
 import { RichText } from './rich-text'
 import { MimoShortcuts } from './shortcuts'
 
@@ -40,6 +40,7 @@ interface MimoChatProps {
   products: CardContext['products']
   defaultDensity: CardContext['defaultDensity']
   references: CardContext['references']
+  brand: CardContext['brand']
   /** Intel Kompetitor runs per day on the plan; 0 locks the switch. */
   researchDaily: number
 }
@@ -86,7 +87,7 @@ async function* readEvents(body: ReadableStream<Uint8Array>): AsyncGenerator<Cha
  * The open conversation with Mimo. Sent messages show from the stream's `done` event until the page's own data has
  * them; opening another conversation starts over, but keeps the Deep Search toggle.
  */
-export function MimoChat({ sessionId, messages, activeJob, products, defaultDensity, references, researchDaily }: MimoChatProps) {
+export function MimoChat({ sessionId, messages, activeJob, products, defaultDensity, references, brand, researchDaily }: MimoChatProps) {
   const t = useTranslations('mimo.chat')
   const locale = useLocale()
   const router = useRouter()
@@ -305,8 +306,8 @@ export function MimoChat({ sessionId, messages, activeJob, products, defaultDens
   useLayoutEffect(() => { latestSend.current = send })
   const ask = useCallback((text: string) => void latestSend.current(text, []), [])
   const shared = useMemo(
-    () => ({ sessionId, ask: waiting ? null : ask, products, defaultDensity, references }),
-    [sessionId, waiting, ask, products, defaultDensity, references],
+    () => ({ sessionId, ask: waiting ? null : ask, products, defaultDensity, references, brand }),
+    [sessionId, waiting, ask, products, defaultDensity, references, brand],
   )
 
   return (
@@ -317,7 +318,7 @@ export function MimoChat({ sessionId, messages, activeJob, products, defaultDens
           {t('history')}
         </Link>
         {sessionId && (
-          <Link href="/mimo" className="ml-auto inline-flex h-8 items-center rounded-lg px-2 text-sm font-medium text-accent hover:bg-accent-soft">
+          <Link href={NEW_CHAT_HREF} className="ml-auto inline-flex h-8 items-center rounded-lg px-2 text-sm font-medium text-accent hover:bg-accent-soft">
             {t('newChat')}
           </Link>
         )}

@@ -18,6 +18,12 @@ describe('parseTemplateFill', () => {
     })
   })
 
+  it('ends a title that is too long at its last comma, not in the middle of a clause', () => {
+    const title = [{ key: '5:a', slide: 1, role: 'judul', prompt: 'Judul', max: 47 }]
+    const answer = JSON.stringify({ texts: { '5:a': 'Catat tanggalnya, cari tempat gelap, dan beri mata waktu 30 menit' }, caption: '' })
+    expect(parseTemplateFill(answer, script, title).texts['5:a']).toBe('Catat tanggalnya, cari tempat gelap')
+  })
+
   it('refuses an answer without texts', () => {
     expect(() => parseTemplateFill('Maaf, tidak bisa.', script, slots)).toThrow(AiOutputError)
     expect(() => parseTemplateFill('{"texts": ["a"]}', script, slots)).toThrow(AiOutputError)

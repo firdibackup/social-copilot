@@ -11,6 +11,7 @@ import { canUpgrade, type UpgradeSnapshot } from '@/lib/billing-upgrade-options'
 import { formatRupiah, magicLayerUnits } from '@/lib/billing-options'
 import type { Payment, Usage } from '@/lib/billing'
 import { Notice } from '@/components/notice'
+import { trackPixelBeforeLeaving } from '@/lib/meta-pixel-client'
 import { CheckoutContactFields, useCheckoutContact } from '@/components/checkout-contact-fields'
 import { InstagramAiIcon } from '@/components/instagram-ai-icon'
 import { checkPaymentAction, checkoutAction, couponPreviewAction, upgradeQuoteAction } from './billing-actions'
@@ -227,7 +228,10 @@ export function BillingPanel(props: Props) {
         if ('field' in result && result.field === 'contact') contact.showServerError(result.error)
         else if (result.error && couponCode && isCouponError(result.error)) coupon.reject(result.error)
         else if (result.error) setError(result.error)
-        else if (result.link) window.location.assign(result.link)
+        else if (result.link) {
+          if (total) await trackPixelBeforeLeaving('InitiateCheckout', { value: total, currency: 'IDR' })
+          window.location.assign(result.link)
+        }
       } catch { setError(t('billing_panel.couldnTPrepareYourPaymentTryAgain')) }
     })
   }
@@ -264,7 +268,7 @@ export function BillingPanel(props: Props) {
         <div className="mt-4 space-y-4 text-sm text-ink-muted">
           {period && usage && <p>{t('billing_panel.period')} {date(period.start)}–{date(period.end)} {t('billing_panel.quota')} {number(usage.credits)} {t('billing_panel.credits2')}</p>}
           <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-2">
-            {[[t('billing_panel.contentIdeas'), catalog.rates.content_ideas], [t('billing_panel.contentScript'), catalog.rates.content_script], [t('billing_panel.newContentExcludingImages'), catalog.rates.content], [t('billing_panel.aiImagesPerImage'), catalog.rates.image], [t('billing_panel.editImage'), catalog.rates.slide_edit], [t('billing_panel.magicLayers'), catalog.rates.magic_layers * magicLayerUnits(false)], [t('billing_panel.editCaption'), catalog.rates.caption_edit], [t('billing_panel.writeThreads'), catalog.rates.threads_write], [t('billing_panel.editThreads'), catalog.rates.threads_edit], [t('billing_panel.replyDraft'), catalog.rates.reply_draft]].map(([label, cost]) => <div key={label} className="contents"><dt>{label}</dt><dd className="tabular-nums text-ink">{cost} {t('billing_panel.credits')}</dd></div>)}
+            {[[t('billing_panel.contentIdeas'), catalog.rates.content_ideas], [t('billing_panel.contentScript'), catalog.rates.content_script], [t('billing_panel.newContentExcludingImages'), catalog.rates.content], [t('billing_panel.aiImagesPerImage'), catalog.rates.image], [t('billing_panel.editImage'), catalog.rates.slide_edit], [t('billing_panel.magicLayers'), catalog.rates.magic_layers * magicLayerUnits(false)], [t('billing_panel.videoExport'), catalog.rates.video_export], [t('billing_panel.editCaption'), catalog.rates.caption_edit], [t('billing_panel.writeThreads'), catalog.rates.threads_write], [t('billing_panel.editThreads'), catalog.rates.threads_edit], [t('billing_panel.replyDraft'), catalog.rates.reply_draft]].map(([label, cost]) => <div key={label} className="contents"><dt>{label}</dt><dd className="tabular-nums text-ink">{cost} {t('billing_panel.credits')}</dd></div>)}
           </dl>
         </div>
       </details>

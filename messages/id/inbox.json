@@ -153,7 +153,6 @@
     "instagramExpired": "Token Instagram kedaluwarsa atau dicabut, jadi DM dan komentar tidak bisa ditarik. <reconnect>Hubungkan ulang Instagram</reconnect> dengan @{username}.",
     "instagramPermission": "Komentar butuh izin baru untuk membaca dan membalas komentar. <reconnect>Hubungkan ulang Instagram</reconnect> sekali dan masuk dengan @{username}.",
     "dmPermission": "DM dan Auto DM butuh izin baru dari Instagram. <reconnect>Hubungkan ulang Instagram</reconnect> sekali dan masuk dengan @{username}.",
-    "dmNeedsPlan": "DM masuk dan Auto DM berjalan otomatis setelah paketmu aktif. <plans>Lihat paket</plans>.",
     "dmLocked": "DM dan Auto DM segera hadir. Fitur ini menunggu persetujuan Meta; komentar Instagram dan Threads tetap bisa dibalas dari tab Komentar."
   },
   "pendingLink": {

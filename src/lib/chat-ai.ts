@@ -14,7 +14,7 @@ import {
 } from './apify'
 import { EMPTY_RULE, parseRuleInput, type AutoDmRuleInput } from './auto-dm-rules'
 import { isObject, lengthOf, truncate, type BrandContext } from './brand-options'
-import { HOOK_QUALITY_RULE, IDEA_QUALITY_RULE } from './carousel-guide'
+import { IDEA_HOOK_RULE, IDEA_QUALITY_RULE } from './carousel-guide'
 import { hookGuide, type HookTemplate } from './hook-guide'
 import { retrieveHooks } from './hook-retrieval'
 import { DM_APPROVED } from './inbox-rules'
@@ -39,6 +39,7 @@ import { IDEA_MAX_LENGTH, loadScriptSources, writeScript } from './content-ai'
 import { CAPTION_MAX_LENGTH } from './caption'
 import { DEFAULT_SLIDES, MAX_SLIDES } from './content-options'
 import { getDensityDefault } from './density'
+import { editorialForPrompt } from './editorial-reference'
 import { DEFAULT_DENSITY, type TextDensity } from './density-options'
 import { ConfigError, describeError } from './errors'
 import { getSyncState, listAnalyticsPosts } from './analytics'
@@ -47,9 +48,10 @@ import { isSyncStale, RANGES, SYNC_DAYS } from './analytics-metrics'
 import { syncAnalytics } from './analytics-sync'
 import { parseInstagramUsername } from './instagram'
 import { formatLongDay, wibDateKey } from './format'
-import { addIdea, deleteAccountIdea, getAccountIdea, listIdeas, recentTitles, reviseAccountIdea, saveAccountIdeaScript } from './ideas'
+import { addIdea, deleteAccountIdea, getAccountIdea, listIdeas, recentTitles, reviseAccountIdea, saveAccountIdeaScript, type Idea } from './ideas'
 import { isRepeat } from './idea-repeat'
-import { chatCompletion, chatWithTools, webSearch, type ContentPart, type ConversationMessage, type ToolCall, type ToolSchema } from './nine-router'
+import { chatCompletion, chatWithTools, webSearch, type ContentPart, type ConversationMessage, type SearchResult, type ToolCall, type ToolSchema } from './nine-router'
+import { pageOfBrief, readPages, sourcedBrief } from './idea-material'
 import { clip, scriptHeadline } from './script-options'
 import { discoverScheduleRefs, loadScheduleData } from './chat-schedule'
 import { MAX_SCHEDULE_ITEMS, type ScheduleRef } from './chat-schedule-options'
@@ -155,12 +157,15 @@ const SUGGEST_IDEAS: ToolSchema = {
           items: {
             type: 'object',
             properties: {
-              title: { type: 'string', description: `Judul hook, maksimal ${IDEA_MAX_LENGTH} karakter.` },
+              hook_kandidat: { type: 'array', items: { type: 'string' }, description: '5 calon judul dengan pola berbeda, sebelum memilih title. Untuk daftar lebih dari 7 ide cukup 2 calon.' },
+              title: { type: 'string', description: `Judul hook terpilih, maksimal ${IDEA_MAX_LENGTH} karakter.` },
               angle: { type: 'string', description: `Sudut isi dalam satu kalimat, maksimal ${BULK_ANGLE_MAX_LENGTH} karakter.` },
               pillar: { type: 'string', description: 'Nama pilar konten brand yang paling cocok, kalau ada.' },
+              fact: { type: 'string', description: 'Satu kalimat fakta dari hasil web_search yang menjadi dasar ide ini, angkanya persis. Kosongkan kalau dasarnya fakta brand, analitik, atau bahan owner.' },
+              sourceUrl: { type: 'string', description: 'url hasil web_search tempat fact itu, disalin persis.' },
               when: { type: 'string', description: 'Hanya untuk kalender atau rencana bertanggal: waktu tayang WIB YYYY-MM-DDTHH:mm.' },
             },
-            required: ['title', 'angle'],
+            required: ['hook_kandidat', 'title', 'angle'],
           },
         },
       },
@@ -244,7 +249,8 @@ const BULK_CONTENT: ToolSchema = {
   function: {
     name: 'bulk_content',
     description: [
-      'Rencanakan beberapa konten carousel utuh sekaligus (1 slide = single post), mis. untuk jadwal minggu ini. Ide berformat Reels/video diubah menjadi carousel.',
+      'Rencanakan 2 konten carousel utuh atau lebih sekaligus (1 slide = single post), mis. untuk jadwal minggu ini. Ide berformat Reels/video diubah menjadi carousel.',
+      'Untuk 1 konten saja jangan pakai tool ini: pakai analyze_and_draft dengan satu skrip, yang dibuka owner di menu Buat. Kalau tetap terpanggil dengan 1 item, skripnya langsung ditulis dan tampil sebagai kartu skrip ke Buat.',
       'Tool ini HANYA menampilkan rencana (judul, sudut, pilar, jumlah slide, poin per slide) di kartu untuk disetujui owner; belum ada kuota yang terpakai.',
       'Setelah owner menekan Setuju di kartu, skrip dan gambar tiap konten dibuat otomatis di latar belakang.',
       'Tiap item: topic (topik baru) ATAU ideaId (ide yang sudah tersimpan di menu Buat), bukan keduanya. Untuk ideaId, tetap isi angle, slides, dan points.',
@@ -436,16 +442,19 @@ const SYSTEM_RULES = [
   '- Kalau owner minta mengatur gaya visual atau batasan gambar (mis. "kurangi foto keluarga", "jangan pakai ilustrasi 3D"), pakai update_design_rules.',
   '- analyze_and_draft langsung menyimpan skrip sebagai ide di menu Buat dan memakai kredit AI. Tulis skrip hanya kalau owner memintanya.',
   '- Ide konten, daftar ide, dan kalender konten selalu lewat suggest_ideas, persis sebanyak yang diminta, tidak pernah ditulis di jawaban. Ide di kartu sebelumnya dalam percakapan ini juga jangan diulang, juga dengan kata lain, kecuali owner minta mengubah daftarnya. bulk_content hanya untuk owner yang minta dibuatkan kontennya.',
+  '- Sebelum suggest_ideas untuk ide baru, kumpulkan bahan nyata dulu: web_search 1–3 kueri spesifik di bidang brand itu sendiri (kabar, angka, harga, aturan, atau temuan penelitian yang menjawab masalah audiensnya; tanpa nama brand di kueri), atau read_analytics kalau owner minta ide dari performa akunnya. Dahulukan bahan yang dikirim owner. Minimal separuh ide berdiri di atas satu fakta konkret dari bahan itu; isi fact dan sourceUrl-nya. Bahan yang tidak nyambung dengan audiens, usang, atau iklan usaha lain dilewati. Jangan menyebut merek atau usaha lain.',
+  '- Fakta bersumber pada ide di kartu ikut dibawa saat idenya dibuatkan skrip atau konten: tulis fakta dan URL sumbernya di direction atau poinnya, angkanya persis.',
   '- Caption, hook, headline, bio, hashtag, CTA, dan teks balasan selalu lewat write_copy, tidak pernah ditulis di jawaban.',
   '- Kalau owner bertanya konten, draft, atau ide apa saja yang sudah ada, pakai check_content_status dengan topic kosong.',
   `- Ide dan rencana konten: ${IDEA_QUALITY_RULE}`,
-  `- Hook (judul ide dan poin slide 1): ${HOOK_QUALITY_RULE} Susun dari salah satu struktur knowledge hook di bawah.`,
+  `- ${IDEA_HOOK_RULE}\n  Berlaku untuk judul ide dan poin slide 1, dan mengungguli contoh di knowledge hook di bawah.`,
   '- Pilih pilar sesuai porsinya di strategi: pilar dengan porsi terbesar didahulukan, pilar kecil hanya kalau jumlah konten cukup.',
   '- Jumlah slide mengikuti isi, bukan target: tiap slide wajib membawa poin baru. Kalau isinya singkat (mis. perbandingan dua pilihan), pakai 2–4 slide; lebih banyak hanya kalau ada lebih banyak poin berbeda.',
   '- Ide perbandingan (A atau B, A vs B) wajib punya satu slide perbandingan berdampingan dengan kriteria yang sama di garis besarnya, bukan A dan B di slide terpisah.',
   '- Jangan buat slide yang hanya menyebut daftar kriteria, pertanyaan, atau poin yang baru dijawab di slide berikutnya: gabungkan pertanyaan dan jawabannya di satu slide.',
   '- Angka di hook (mis. "3 hal") wajib sama dengan jumlah poin yang benar-benar terisi dari fakta yang tersedia. Kalau fakta untuk salah satu poin tidak ada, kurangi angkanya atau hapus angka dari hook, jangan mengarang.',
-  '- Untuk beberapa konten utuh sekaligus (skrip dan gambar), pakai bulk_content: tool itu hanya menampilkan rencana. Skrip dan gambar baru dibuat setelah owner menekan Setuju di kartu; jangan bilang kontennya sudah dibuat.',
+  '- Untuk 2 konten utuh atau lebih sekaligus (skrip dan gambar), pakai bulk_content: tool itu hanya menampilkan rencana. Skrip dan gambar baru dibuat setelah owner menekan Setuju di kartu; jangan bilang kontennya sudah dibuat.',
+  '- Kalau owner minta dibuatkan 1 konten saja, jangan pakai kartu konten massal: tulis skripnya lewat analyze_and_draft (satu skrip), lalu arahkan owner membukanya di menu Buat lewat tombol di kartu skrip untuk memilih desain dan membuat gambarnya.',
   '- Data performa akun owner sendiri ada di read_analytics. Pakai untuk menyusun pillar (porsi mengikuti topik yang paling direspons), ide baru (ulangi pola konten terlaris dengan sudut baru), dan jadwal (jam terbaik). Sebut angka hanya dari hasil tool, dan katakan kalau datanya masih sedikit.',
   '- Saat menjadwalkan dengan data analitik, isi times di schedule_content dengan jam terbaik read_analytics pada hari-hari yang diminta.',
   '- Untuk menjadwalkan konten, pakai schedule_content. Gunakan postIds/ideaIds dari riwayat bila owner merujuk konten tertentu, atau topic kosong untuk draft terbaru. Kartu membaca data Buat dan slot Kalender. Belum terjadwal sampai owner menekan Jadwalkan yang siap. Gambar yang masih diproses harus ditunggu; owner bisa menjadwalkan sisanya yang sudah siap. Skrip saja bisa dibuat gambarnya lewat kartu dahulu.',
@@ -473,6 +482,7 @@ export function buildSystemPrompt(
   hooks: HookTemplate[] = [],
   contentLanguage: ContentLanguage = language,
   existing: string[] = [],
+  editorial = '',
 ): string {
   const today = wibDateKey(now)
   return languagePrompt([
@@ -487,6 +497,7 @@ export function buildSystemPrompt(
     ...(existing.length > 0
       ? ['', `Konten dan ide yang sudah ada di akun ini. Jangan mengusulkannya lagi, juga dengan kata lain; ide baru harus membawa topik atau sudut yang belum ada di sini:\n${quote(existing.join('\n'))}`]
       : []),
+    ...(editorial ? ['', `Saat mengusulkan ide konten, pelajari juga pola ini:\n${editorial}`] : []),
     ...(summary ? ['', `Ringkasan percakapan sebelumnya:\n${quote(summary)}`] : []),
     // Mimo answers the owner in the app's language; what it writes for the brand's audience follows the brand.
     ...(contentLanguage === language ? [] : ['', CONTENT_LANGUAGE_NOTES[contentLanguage]]),
@@ -532,7 +543,7 @@ export function historyText(message: Pick<ChatMessageView, 'content' | 'parts'>)
         ]
       case 'ideas':
         return [
-          `[Kartu ide "${part.title}", belum dibuat: ${part.items.map((item, index) => `${index + 1}. "${item.title}" (${[item.when, item.pillar, item.angle].filter(Boolean).join('; ')})`).join(' ')}]`,
+          `[Kartu ide "${part.title}", belum dibuat: ${part.items.map((item, index) => `${index + 1}. "${item.title}" (${[item.when, item.pillar, item.angle, item.sourced?.replace(/\n/g, ' ')].filter(Boolean).join('; ')})`).join(' ')}]`,
         ]
       case 'copy':
         return [`[Kartu teks "${part.title}": ${part.items.map((item, index) => `${index + 1}. ${truncate(item.text, COPY_HISTORY_LENGTH)}`).join(' | ')}]`]
@@ -615,6 +626,12 @@ interface ToolContext {
   ideaRetries: number
   /** The model was told once in this answer to replace bulk topics that exist already. */
   repeatTold: boolean
+  /** What this answer's searches found, so an idea can only name a page Mimo was given. */
+  found: SearchResult[]
+  /** The pages behind earlier cards; their facts were checked then. */
+  cited: SearchResult[]
+  /** The answer looked for material (a search, the account's numbers), or was told once to. */
+  materialAsked: boolean
 }
 
 /** What a tool shows in the chat, and what the model reads back. */
@@ -640,7 +657,9 @@ function readArgs(call: ToolCall): Json {
 async function runWebSearch(context: ToolContext, args: Json): Promise<ToolOutcome> {
   const query = text(args.query, 200)
   if (!query) return { part: null, result: 'Gagal: query kosong.' }
+  context.materialAsked = true
   const results = await webSearch(query, SEARCH_RESULTS, context.signal)
+  context.found.push(...results)
   return {
     part: { type: 'sources', query, results: results.map(({ title, url }) => ({ title, url })) },
     result: JSON.stringify(
@@ -662,8 +681,13 @@ async function runContentStatus(context: ToolContext, args: Json): Promise<ToolO
   }
 }
 
+/** The pages behind the ideas on earlier cards of the conversation. */
+const citedBefore = (history: Pick<ChatMessageView, 'parts'>[]): SearchResult[] =>
+  history.flatMap(({ parts }) => parts.flatMap((part) => (part.type === 'ideas' ? part.items.flatMap((item) => pageOfBrief(item.sourced ?? '') ?? []) : [])))
+
 /** The ideas the model listed, as the card shows them: titled, each title once, at most MAX_IDEAS. Pure, for tests. */
-export function ideaItems(value: unknown, strategy: ContentStrategy | null): IdeaItem[] {
+export function ideaItems(value: unknown, strategy: ContentStrategy | null, found: SearchResult[] = []): IdeaItem[] {
+  const pages = found.map((result) => ({ ...result, id: result.url }))
   const seen = new Set<string>()
   return (Array.isArray(value) ? value : []).flatMap((item): IdeaItem[] => {
     if (!isObject(item)) return []
@@ -673,20 +697,33 @@ export function ideaItems(value: unknown, strategy: ContentStrategy | null): Ide
     const name = text(item.pillar, 80).toLowerCase()
     const pillar = (name && strategy?.pillars.find((entry) => entry.name.toLowerCase() === name)) || null
     const when = typeof item.when === 'string' ? parseWibInput(item.when) : null
+    const sourced = pages.map((page) => sourcedBrief(text(item.fact, 400), text(item.sourceUrl, 2000), [page])).find(Boolean)
     return [{
       key: crypto.randomUUID(), title, angle: text(item.angle, BULK_ANGLE_MAX_LENGTH).replace(/\s+/g, ' '),
       pillarId: pillar?.id ?? null, pillar: pillar?.name ?? null, when: when ? toWibInput(when) : null,
+      ...(sourced ? { sourced } : {}),
     }]
   }).slice(0, MAX_IDEAS)
 }
+
+/** Titles of the listed ideas that give a fact, by the page they name for it. */
+const factsBy = (value: unknown): { title: string; url: string }[] =>
+  (Array.isArray(value) ? value : []).flatMap((item) => (
+    isObject(item) && text(item.fact, 400) ? [{ title: text(item.title, IDEA_MAX_LENGTH).replace(/\s+/g, ' '), url: text(item.sourceUrl, 2000) }] : []))
 
 /**
  * Shows the new ideas at once and sends the model back for the ones that exist already; what it brings next joins the
  * same card, so it never writes the whole list again.
  */
-function runSuggestIdeas(context: ToolContext, args: Json): ToolOutcome {
-  const items = ideaItems(args.items, context.brand?.strategy ?? null)
+async function runSuggestIdeas(context: ToolContext, args: Json): Promise<ToolOutcome> {
+  const facts = factsBy(args.items)
+  const cited = new Map(context.found.filter(({ url }) => facts.some((fact) => fact.url === url)).map((page) => [page.url, page]))
+  const items = ideaItems(args.items, context.brand?.strategy ?? null, [...context.cited, ...await readPages([...cited.values()])])
   if (items.length === 0) return { part: null, result: 'Gagal: isi items, tiap item dengan title dan angle.' }
+  if (!context.materialAsked) {
+    context.materialAsked = true
+    return { part: null, result: 'Belum ditampilkan: idenya belum punya bahan. Panggil web_search dulu untuk berita, angka, atau perubahan yang berdampak pada audiens brand, lalu suggest_ideas lagi dengan ide yang berangkat dari temuannya. Kalau owner sudah mengirim bahannya atau hanya minta merevisi daftar, langsung panggil suggest_ideas lagi dengan items yang sama.' }
+  }
   const open = context.ideaCard
   const added = items.filter((item) => !open?.items.some((shown) => isRepeat(item.title, [shown.title])))
   const existing = [...context.made, ...context.proposed]
@@ -700,6 +737,7 @@ function runSuggestIdeas(context: ToolContext, args: Json): ToolOutcome {
   const card = open ?? { type: 'ideas' as const, title: text(args.title, 80) || 'Ide konten', items: all }
   card.items = all
   context.ideaCard = again && all.length > 0 ? card : null
+  const unproven = all.filter((item) => !item.sourced && facts.some((fact) => fact.title === item.title)).map((item) => quoted(item.title)).join('; ')
   const names = repeats.map((item) => quoted(item.title)).join('; ')
   return {
     part: open || all.length === 0 ? null : card,
@@ -707,6 +745,7 @@ function runSuggestIdeas(context: ToolContext, args: Json): ToolOutcome {
       all.length > 0 && `Kartu ide tampil dengan ${all.length} ide. Owner bisa menyimpan ide ke Buat atau meminta dibuatkan kontennya dari kartu. Jangan tulis ulang idenya.`,
       again && `${repeats.length} ide tidak ditampilkan karena sudah ada atau sudah pernah diusulkan: ${names}. Panggil suggest_ideas sekali lagi, items berisi ${repeats.length} penggantinya saja, dengan topik yang benar-benar baru.`,
       repeats.length > 0 && !again && `${repeats.length} ide tidak ditampilkan karena sudah ada: ${names}. Sebut jumlah ide yang tampil apa adanya.`,
+      unproven && `Fakta untuk ide ini tidak terbaca di halaman sumbernya, jadi tidak ikut disimpan: ${unproven}. Bilang singkat ke owner bahwa angkanya perlu dicek dulu, dan jangan sebut angka itu sebagai fakta.`,
     ].filter(Boolean).join(' '),
   }
 }
@@ -775,6 +814,7 @@ const ANALYTICS_SYNC_WAIT_MS = 45_000
 
 async function runAnalytics(context: ToolContext, args: Json): Promise<ToolOutcome> {
   const { userId, accountId } = context
+  context.materialAsked = true
   const days = RANGES.find((range) => range === args.days) ?? SYNC_DAYS
   const sort = INSIGHT_SORTS.find((name) => name === args.sort) ?? 'interactions'
   const limit = Math.min(Math.max(Math.trunc(Number(args.limit) || 5), 1), 10)
@@ -1029,6 +1069,7 @@ async function runBulkContent(context: ToolContext, args: Json): Promise<ToolOut
   const asked = Array.isArray(args.items) ? args.items.length : 0
   // An idea already saved from the idea card is continued, not made a second time.
   const saved = topics.some((topic) => context.made.includes(topic)) ? await listIdeas(userId, accountId) : []
+  if (requests.length === 1) return await runSingleContent(context, requests[0], saved)
   const plan: BulkPlanItem[] = []
   const errors: string[] = []
   for (const request of requests) {
@@ -1062,6 +1103,62 @@ async function runBulkContent(context: ToolContext, args: Json): Promise<ToolOut
   }
 }
 
+/** The writer's brief for one planned post: its angle, slide count and outline. Pure, for tests. */
+export function singleBrief(request: BulkRequest): string {
+  return truncate(
+    [
+      request.angle && `Sudut: ${request.angle}`,
+      `Rencana ${request.slides} slide.`,
+      ...request.points.map((point, index) => `Slide ${index + 1}: ${point}`),
+    ].filter(Boolean).join('\n'),
+    BRIEF_MAX_LENGTH,
+  )
+}
+
+const SINGLE_NOTE = 'Satu konten dibuat lewat menu Buat, bukan kartu konten massal: skripnya sudah tersimpan sebagai ide. Minta owner menekan tombol di kartu skrip untuk membukanya di Buat, lalu memilih desain dan membuat gambarnya di sana.'
+
+/**
+ * One post is made in Buat, not on the bulk card (owner, 2026-12-23): its script is written, or a saved one is kept,
+ * and the scripts card opens it in Buat, where the owner picks the design. A saved script costs nothing.
+ */
+async function runSingleContent(context: ToolContext, request: BulkRequest, saved: Idea[]): Promise<ToolOutcome> {
+  const idea = request.ideaId === undefined
+    ? saved.find((entry) => entry.title === request.topic) ?? null
+    : await getAccountIdea(context.userId, context.accountId, request.ideaId)
+  if (request.ideaId !== undefined && !idea) {
+    return failure('bulk_content', `Ide ${request.ideaId} tidak ada di akun Instagram ini (mungkin dibuang atau sudah jadi post).`)
+  }
+  if (idea?.script) return scriptsOutcome([{ ideaId: idea.id, title: idea.title, script: idea.script, state: 'saved' }], [], SINGLE_NOTE)
+  const title = idea?.title ?? request.topic ?? ''
+  try {
+    const item = await draftScript(context, {
+      title,
+      brief: singleBrief(request),
+      pillarId: idea ? idea.pillarId : request.ideaId === undefined ? request.pillarId : null,
+      ideaId: idea?.id ?? null,
+    })
+    return scriptsOutcome([item], [], SINGLE_NOTE)
+  } catch (error) {
+    console.error('[mimo] skrip gagal:', describeError(error))
+    return scriptsOutcome([], [`${title}: ${ownerMessage(error)}`])
+  }
+}
+
+function scriptsOutcome(items: ScriptItem[], errors: string[], note?: string): ToolOutcome {
+  return {
+    part: { type: 'scripts', items, errors },
+    result: JSON.stringify({
+      saved: items.map((item) => ({
+        ideaId: item.ideaId,
+        title: item.title,
+        slides: item.script.map((slide) => `${slide.label}: ${scriptHeadline(slide).replace(/\n/g, ' ')}`),
+      })),
+      errors,
+      ...(note && items.length > 0 ? { note } : {}),
+    }),
+  }
+}
+
 async function runAnalyzeAndDraft(context: ToolContext, args: Json): Promise<ToolOutcome[]> {
   const outcomes: ToolOutcome[] = []
   if (isObject(args.analysis)) {
@@ -1091,17 +1188,7 @@ async function runAnalyzeAndDraft(context: ToolContext, args: Json): Promise<Too
         return null
       }
     }))).filter((item) => item !== null)
-    outcomes.push({
-      part: { type: 'scripts', items, errors },
-      result: JSON.stringify({
-        saved: items.map((item) => ({
-          ideaId: item.ideaId,
-          title: item.title,
-          slides: item.script.map((slide) => `${slide.label}: ${scriptHeadline(slide).replace(/\n/g, ' ')}`),
-        })),
-        errors,
-      }),
-    })
+    outcomes.push(scriptsOutcome(items, errors))
   }
   return outcomes.length > 0 ? outcomes : [{ part: null, result: 'Gagal: isi analysis atau scripts.' }]
 }
@@ -1200,8 +1287,8 @@ function runAutoDmRule(args: Json): ToolOutcome {
 
 const toolErrorMessage = (error: unknown) => {
   if (error instanceof ApifyError) {
-    if (error.status === 401 || error.status === 403) return 'Token Apify ditolak. Periksa APIFY_TOKEN di .env.local.'
-    if (error.status === 402) return 'Saldo Apify habis. Isi ulang di akun Apify.'
+    if (error.status === 401 || error.status === 403) return 'Kunci Apify ditolak atau belum diisi. Periksa di Admin › Apify.'
+    if (error.status === 402) return 'Kuota semua kunci Apify bulan ini habis. Tambah atau ganti kunci di Admin › Apify.'
     return 'Intel Kompetitor sedang tidak bisa dihubungi. Coba lagi nanti.'
   }
   if (error instanceof ConfigError) return `Konfigurasi belum lengkap: ${error.message}.`
@@ -1220,7 +1307,7 @@ async function runTool(context: ToolContext, call: ToolCall): Promise<ToolOutcom
       case 'intel_kompetitor':
         return [await runIntel(context, args)]
       case 'suggest_ideas':
-        return [runSuggestIdeas(context, args)]
+        return [await runSuggestIdeas(context, args)]
       case 'write_copy':
         return [runWriteCopy(args)]
       case 'analyze_and_draft':
@@ -1289,19 +1376,20 @@ export async function answerChat(request: ChatRequest): Promise<ChatReply> {
       input,
       async () => {
         const signal = AbortSignal.timeout(ANSWER_TIMEOUT_MS)
-        const [brand, density, hooks, made, proposed] = await Promise.all([
+        const [brand, density, hooks, made, proposed, editorial] = await Promise.all([
           loadAccountBrandContext(userId, accountId),
           getDensityDefault(userId, accountId).catch(() => DEFAULT_DENSITY),
           retrieveHooks(turn.text),
           // Without the list Mimo still answers; it may then repeat an idea.
           recentTitles(userId, accountId).catch(() => []),
           proposedTitles(userId, accountId, session.id).catch(() => []),
+          editorialForPrompt(userId, accountId, turn.text),
         ])
-        const context: ToolContext = { userId, accountId, brand, density, deepSearch, signal, language, contentLanguage, ownerRequest: turn.text, made, proposed, ideaCard: null, ideaRetries: 0, repeatTold: false }
-        Object.assign(input, { hookIds: hooks.templates.map((h) => h.id), hookSource: hooks.source })
+        const context: ToolContext = { userId, accountId, brand, density, deepSearch, signal, language, contentLanguage, ownerRequest: turn.text, made, proposed, ideaCard: null, ideaRetries: 0, repeatTold: false, found: [], cited: citedBefore(history), materialAsked: false }
+        Object.assign(input, { hookIds: hooks.templates.map((h) => h.id), hookSource: hooks.source, editorialExamples: editorial.used })
         const tools = chatTools(deepSearch)
         const messages: ConversationMessage[] = [
-          { role: 'system', content: buildSystemPrompt(brand, deepSearch, session.summary, new Date(), language, hooks.templates, contentLanguage, [...made, ...proposed]) },
+          { role: 'system', content: buildSystemPrompt(brand, deepSearch, session.summary, new Date(), language, hooks.templates, contentLanguage, [...made, ...proposed], editorial.guide) },
           ...history.map(
             (message): ConversationMessage =>
               message.role === 'user'

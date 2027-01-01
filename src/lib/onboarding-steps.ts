@@ -2,7 +2,7 @@
 import type { OnboardingAnswers } from './onboarding-options'
 
 /** The one-tap questions, asked after the Instagram login. */
-export const QUESTION_STEPS = ['goal', 'website', 'language', 'style', 'posts', 'frequency', 'handler', 'skill', 'referral'] as const
+export const QUESTION_STEPS = ['goal', 'website', 'language', 'style', 'look', 'posts', 'frequency', 'handler', 'skill', 'referral'] as const
 
 /** A step the wizard shows; 'confirm', 'brand' and 'logo' are only in older users' saved progress. */
 export type WizardStep = 'instagram' | (typeof QUESTION_STEPS)[number] | 'done'
@@ -16,7 +16,10 @@ export function stepsFor(connected: boolean): WizardStep[] {
   return connected ? [...QUESTION_STEPS, 'done'] : ['instagram', ...QUESTION_STEPS, 'done']
 }
 
-/** Whether a step has what it needs to move on. Website may be skipped; Instagram is passed by logging in only. */
+/**
+ * Whether a step has what it needs to move on. Website may be skipped, and so may Look (colours and fonts come from
+ * Instagram and the design style without an answer); Instagram is passed by logging in only.
+ */
 export function isAnswered(step: WizardStep, answers: OnboardingAnswers): boolean {
   switch (step) {
     case 'instagram': return false

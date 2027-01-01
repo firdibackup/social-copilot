@@ -77,3 +77,10 @@ export function logoClearanceRule(placement: LogoPlacement): string {
   const share = Math.round(SIZE_SHARE[placement.size] * WIDE_STRETCH * 100) + Math.round(MARGIN_SHARE * 200)
   return `Logo: do not draw any logo, brand mark or watermark. Keep the ${AREA[placement.position]} calm and free of text, faces and important details (about ${share}% of the width and ${Math.round(share / 2)}% of the height): the brand logo is added there afterwards.`
 }
+
+/**
+ * Owner, 2026-12-31: a slide came out with a misshapen copy of the logo in its reference image. Said for every slide
+ * that follows a design, also one the brand logo is not stamped on; branding on the owner's real product stays.
+ */
+export const NO_COPIED_LOGO =
+  'No logo from the design: any logo, emblem, monogram, brand name, hashtag line or social handle seen in the design images belongs to those samples, also when a finished slide already shows it. Never draw, imitate or replace it on this slide, not even small or changed; where the design places one, the plain background or photo simply continues. Only branding that is physically part of the owner\'s real product in its own photo is kept.'

@@ -4,20 +4,25 @@ import { imageModel } from './app-settings'
 import { createAsset, deleteAsset, loadAssetBytes } from './assets'
 import { loadLogoStamp } from './brand'
 import type { SlideRole } from './brand-options'
+import { postLook } from './content-jobs'
 import { describeError } from './errors'
 import { GenerationCancelled, slideAttemptActive, watchGeneration } from './generation-cancellation'
-import { drawImage, imageErrorMessage, imageLog, type DrawnImage } from './image-ai'
-import type { ImageFormat } from './image-options'
+import { drawImage, imageErrorMessage, imageLog, polaSlide, type DrawnImage } from './image-ai'
+import type { ImageFormat, SlideDesign } from './image-options'
 import { stampLogo } from './logo-stamp'
 import { stampMarks } from './mark-stamp'
-import { RouterApiError } from './nine-router'
+import { ImageChannelsBusy, RouterApiError } from './nine-router'
+import { POLA_LOGO_AREA } from './pola-gpt'
 import { getPost, type Post } from './posts'
-import { toReferenceDataUrl, toSlideJpeg } from './slide-image'
-import { queueSlideLayers, type SlideLayerJob } from './slide-layer-jobs'
+import { padToFormat, toReferenceDataUrl, toSlideJpeg, toSystemDataUrl } from './slide-image'
+import { loadDesignSet, postDesignSlides } from './template-sets'
+import { parseSlots } from './template-system'
 import {
   attachSlide,
+  claimSlideAgain,
   failSlide,
-  findInnerSlideAsset,
+  findSlideAsset,
+  findSlideAssetAt,
   listUnfinishedSlides,
   requeueSlide,
   SlideError,
@@ -26,13 +31,19 @@ import {
 
 /** The worker takes a slide at most this many times before it fails for the owner to try again. */
 export const MAX_SLIDE_ATTEMPTS = 3
-/** Waits before the 2nd and 3rd try. */
-const RETRY_DELAYS_MS = [30_000, 120_000]
+/** Waits before the 2nd and 3rd try: short, as the owner waits for the post and the next try queues for its turn anyway. */
+const RETRY_DELAYS_MS = [10_000, 30_000]
+/** A slide that only waited for Google Gemini VPS's turn goes back this soon, its try not counted. */
+const BUSY_DELAY_MS = 10_000
+/** A slide being drawn renews its claim this often, so a slow image is never taken by another slot after 5 minutes. */
+const HEARTBEAT_MS = 20_000
 
 /**
  * The provider's image as an Instagram-ready JPEG in Aset. With `withLogo`, the brand logo is stamped on it first,
  * at the place and size of Brand › Logo: the same on every slide, where the image model would draw it differently
- * each time. A logo that cannot be stamped leaves the slide without one instead of failing it.
+ * each time. A logo that cannot be stamped leaves the slide without one instead of failing it. A pola slide is fitted
+ * whole instead of cropped (the model returns 3:4, and a crop cut its top logo row and bottom button), with the logo in
+ * the top-left place its prompt keeps empty.
  */
 export async function storeSlideImage(
   userId: string,
@@ -41,11 +52,11 @@ export async function storeSlideImage(
   format: ImageFormat,
   withLogo = false,
 ): Promise<string> {
-  let bytes = drawn.bytes
+  let bytes = drawn.pola ? await padToFormat(drawn.bytes, format, drawn.edgeTrim ?? 0) : drawn.bytes
   if (withLogo && accountId) {
     try {
       const logo = await loadLogoStamp(userId, accountId)
-      if (logo) bytes = await stampLogo(bytes, format, logo.bytes, logo.placement)
+      if (logo) bytes = await stampLogo(bytes, format, logo.bytes, logo.placement, drawn.pola && drawn.logoArea !== false ? POLA_LOGO_AREA : undefined)
     } catch (error) {
       console.error('[slide] logo gagal ditempel:', describeError(error))
     }
@@ -67,20 +78,43 @@ export async function storeSlideImage(
 }
 
 /**
- * For an inner slide, the post's first inner slide already made (other than `exceptAssetId`), small, so all inner
- * slides keep one look. Cover and CTA get none: they follow only their own reference, never another slide.
+ * The slide another one keeps its look from, small: for a pola slide after the cover, the finished cover (the spec's
+ * "slide 1 as reference"); for any other inner slide, the post's first inner slide already made (other than
+ * `exceptAssetId`). Other covers and CTAs get none: they follow only their own reference, never another slide.
  */
-export async function innerSiblingImage(
+export async function siblingImage(
   userId: string,
   post: Post,
   role: SlideRole | null,
   exceptAssetId: string | null,
+  pola = false,
 ): Promise<string | null> {
-  if (role !== 'isi') return null
+  const follows: SlideRole | null = pola ? (role === 'cover' ? null : 'cover') : role === 'isi' ? 'isi' : null
+  if (!follows) return null
   const assetIds = post.media.map((item) => item.assetId)
-  const sibling = await findInnerSlideAsset(userId, post.id, assetIds, exceptAssetId)
+  const sibling = await findSlideAsset(userId, post.id, follows, assetIds, exceptAssetId)
   const bytes = sibling ? await loadAssetBytes(userId, sibling) : null
   return bytes ? toReferenceDataUrl(bytes) : null
+}
+
+/**
+ * A template slide's design images (template-system.ts): every template slide of the post's design, its finished
+ * cover and the slide just before this one. Null for any other slide, and when the template cannot be loaded: the
+ * slide is then drawn from its own reference alone.
+ */
+export async function slideDesign(userId: string, post: Post, slide: { headline: string; role: SlideRole | null; position: number }): Promise<SlideDesign | null> {
+  if (!parseSlots(slide.headline)) return null
+  const set = await loadDesignSet(userId, await postDesignSlides(userId, post.id))
+  if (!set) return null
+  const assetIds = post.media.map((item) => item.assetId)
+  const finished = async (position: number) => {
+    if (position < 0 || position >= slide.position) return null
+    const id = await findSlideAssetAt(userId, post.id, position, assetIds)
+    const bytes = id ? await loadAssetBytes(userId, id) : null
+    return bytes ? toSystemDataUrl(bytes) : null
+  }
+  const [cover, previous] = await Promise.all([finished(0), slide.position > 1 ? finished(slide.position - 1) : null])
+  return { templates: set.templates, pack: set.pack, marks: set.marks[slide.role ?? 'isi'] ?? set.marks.single ?? [], cover, previous }
 }
 
 /** 9Router unreachable or too slow, throttled, or failing on its side: worth another try. */
@@ -96,7 +130,9 @@ export function isTransientSlideError(error: unknown): boolean {
 export async function processSlide({ userId, accountId, attemptCount, slide, lease }: ClaimedSlide): Promise<void> {
   let watch: Awaited<ReturnType<typeof watchGeneration>> | undefined
   let assetId: string | null = null
-  let attached: string | null = null
+  const beat = setInterval(() => {
+    void claimSlideAgain(slide.id, lease).catch(() => undefined)
+  }, HEARTBEAT_MS)
   try {
     watch = await watchGeneration(() => slideAttemptActive(slide.id, lease))
     await runLogged(
@@ -104,10 +140,15 @@ export async function processSlide({ userId, accountId, attemptCount, slide, lea
       'content_slide',
       { postId: slide.postId, position: slide.position, headline: slide.headline, scene: slide.scene },
       async () => {
-        const [post, unfinished] = await Promise.all([getPost(userId, slide.postId), listUnfinishedSlides(userId, slide.postId)])
+        const [post, unfinished, { palette, original, language }] = await Promise.all([
+          getPost(userId, slide.postId), listUnfinishedSlides(userId, slide.postId), postLook(userId, slide.postId),
+        ])
         if (!post) throw new SlideError('Post tidak ditemukan.')
         await watch!.check()
         const count = post.media.length + unfinished.length
+        const position = count > 1 ? { index: Math.min(slide.position + 1, count), count, role: slide.role } : null
+        const pola = polaSlide({ ...slide, slide: position }) !== null
+        const design = await slideDesign(userId, post, slide)
         const drawn = await drawImage(userId, accountId, {
           headline: slide.headline,
           scene: slide.scene,
@@ -117,28 +158,34 @@ export async function processSlide({ userId, accountId, attemptCount, slide, lea
           productGroupIds: slide.productGroupIds,
           includeLogo: slide.includeLogo,
           // A slide with a reference or example follows that, never another AI slide (drawImage drops it too).
-          siblingImage: slide.referenceImageId || slide.example ? null : await innerSiblingImage(userId, post, slide.role, null),
+          siblingImage: slide.referenceImageId || slide.example || design ? null : await siblingImage(userId, post, slide.role, null, pola),
           edit: null,
           attachment: slide.attachmentPath ? { path: slide.attachmentPath, note: slide.attachmentNote } : null,
-          slide: count > 1 ? { index: Math.min(slide.position + 1, count), count, role: slide.role } : null,
+          slide: position,
+          palette,
+          original,
+          language,
+          design,
+          postId: slide.postId,
         }, watch!.signal)
         await watch!.check()
         assetId = await storeSlideImage(userId, accountId, drawn, slide.format, slide.includeLogo)
         await attachSlide(slide.id, assetId, lease)
-        attached = assetId
         assetId = null
         return drawn
       },
       { model: await imageModel(), logOutput: imageLog },
     )
-    if (attached && accountId) await queueAutoLayers({ asset_id: attached, user_id: userId, account_id: accountId, post_id: slide.postId })
   } catch (error) {
     if (assetId) await deleteAsset(userId, assetId).catch((failure) => console.error('[slide] gambar sementara gagal dibersihkan:', describeError(failure)))
     if (error instanceof GenerationCancelled) return
     const message = error instanceof SlideError ? error.message : imageErrorMessage(error)
-    if (!(error instanceof SlideError)) console.error('[slide] gagal dibuat:', describeError(error))
+    if (error instanceof ImageChannelsBusy) console.warn('[slide] menunggu giliran Google Gemini VPS')
+    else if (!(error instanceof SlideError)) console.error('[slide] gagal dibuat:', describeError(error))
     try {
-      if (isTransientSlideError(error) && attemptCount < MAX_SLIDE_ATTEMPTS) {
+      if (error instanceof ImageChannelsBusy) {
+        await requeueSlide(slide.id, message, BUSY_DELAY_MS, lease, attemptCount)
+      } else if (isTransientSlideError(error) && attemptCount < MAX_SLIDE_ATTEMPTS) {
         await requeueSlide(slide.id, message, RETRY_DELAYS_MS[Math.min(attemptCount, RETRY_DELAYS_MS.length) - 1], lease)
       } else {
         await failSlide(slide.id, message, lease)
@@ -148,15 +195,7 @@ export async function processSlide({ userId, accountId, attemptCount, slide, lea
       console.error('[slide] status gagal disimpan:', describeError(failure))
     }
   } finally {
+    clearInterval(beat)
     watch?.stop()
-  }
-}
-
-/** Pisah ajaib made ahead for the new slide; the slide itself is done either way. */
-async function queueAutoLayers(job: SlideLayerJob): Promise<void> {
-  try {
-    await queueSlideLayers(job)
-  } catch (error) {
-    console.error('[slide] pisah ajaib otomatis gagal diantrekan:', describeError(error))
   }
 }

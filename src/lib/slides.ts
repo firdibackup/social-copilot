@@ -135,13 +135,14 @@ export async function findSlideByAsset(userId: string, assetId: string): Promise
 }
 
 /**
- * The first of the post's photos (`assetIds`, in carousel order) that is an inner AI slide, leaving out
- * `exceptAssetId`: what the other inner slides keep their look from. Null when none is made yet. Never a cover
- * or CTA, so those never lend their layout to an inner slide.
+ * The first of the post's photos (`assetIds`, in carousel order) that is a finished AI slide of `role`, leaving out
+ * `exceptAssetId`: what other slides keep their look from. Null when none is made yet. Inner slides follow the first
+ * inner slide (never the cover or CTA, which would lend their layout); pola slides follow the cover.
  */
-export async function findInnerSlideAsset(
+export async function findSlideAsset(
   userId: string,
   postId: string,
+  role: SlideRole,
   assetIds: string[],
   exceptAssetId: string | null = null,
 ): Promise<string | null> {
@@ -153,12 +154,28 @@ export async function findInnerSlideAsset(
       .select('asset_id')
       .eq('user_id', userId)
       .eq('post_id', postId)
-      .eq('role', 'isi')
+      .eq('role', role)
       .eq('status', 'ready')
       .in('asset_id', ids),
   )
-  const inner = new Set(rows.map((row) => row.asset_id))
-  return ids.find((id) => inner.has(id)) ?? null
+  const found = new Set(rows.map((row) => row.asset_id))
+  return ids.find((id) => found.has(id)) ?? null
+}
+
+/** The finished image of the post's slide at `position` (0 is the cover), when it is still among the post's photos. */
+export async function findSlideAssetAt(userId: string, postId: string, position: number, assetIds: string[]): Promise<string | null> {
+  if (assetIds.length === 0) return null
+  const rows: { asset_id: string }[] = unwrap(
+    await db()
+      .from('post_slides')
+      .select('asset_id')
+      .eq('user_id', userId)
+      .eq('post_id', postId)
+      .eq('position', position)
+      .eq('status', 'ready')
+      .in('asset_id', assetIds),
+  )
+  return rows[0]?.asset_id ?? null
 }
 
 /** A slide the worker took: whose it is, its post's Instagram account, and how many times the worker has taken it. */
@@ -191,9 +208,17 @@ export async function claimNextSlide(): Promise<ClaimedSlide | null> {
 }
 
 /** Back in the queue after `delayMs`, for a failure that may pass. Only a slide still being made. */
-export async function requeueSlide(slideId: string, message: string, delayMs: number, lease: string): Promise<void> {
+export async function requeueSlide(slideId: string, message: string, delayMs: number, lease: string, attemptCount?: number): Promise<void> {
   unwrap(await db().from('post_slides').update({ status: 'pending', lease: null, error: message,
-    next_attempt_at: new Date(Date.now() + delayMs).toISOString(), updated_at: new Date().toISOString() })
+    next_attempt_at: new Date(Date.now() + delayMs).toISOString(), updated_at: new Date().toISOString(),
+    // Given: the try that just ended doesn't count.
+    ...(attemptCount === undefined ? {} : { attempt_count: Math.max(attemptCount - 1, 0) }) })
+    .eq('id', slideId).eq('lease', lease).eq('status', 'generating'))
+}
+
+/** The attempt holding the slide is still at work: claim_next_slide retakes a slide only after 5 silent minutes. */
+export async function claimSlideAgain(slideId: string, lease: string): Promise<void> {
+  unwrap(await db().from('post_slides').update({ claimed_at: new Date().toISOString() })
     .eq('id', slideId).eq('lease', lease).eq('status', 'generating'))
 }
 

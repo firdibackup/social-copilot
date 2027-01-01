@@ -1,0 +1,14 @@
+/* The feature pages under /fitur: one topic per row, its heading left and its text right (as the FAQ). */
+.rows { max-width: 1104px; margin: 0 auto; padding: 0 44px 72px; }
+.row { display: grid; grid-template-columns: .8fr 1.2fr; gap: 24px 80px; padding: 44px 0; border-top: 1px solid var(--lp-line); }
+.row h2 { font-size: 28px; line-height: 1.2; text-wrap: balance; }
+.row > div > p, .steps { margin: 0; color: var(--lp-muted); font-size: 16px; line-height: 1.75; }
+.steps { padding: 0; list-style: none; counter-reset: step; display: grid; gap: 14px; }
+.steps li { counter-increment: step; display: flex; align-items: baseline; gap: 14px; }
+.steps li::before { content: counter(step); flex: none; width: 28px; height: 28px; border-radius: 50%; background: #f0edff; color: var(--lp-primary); font-size: 13px; font-weight: 650; line-height: 28px; text-align: center; }
+.row .links { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+@media (max-width: 760px) {
+  .rows { padding: 0 24px 48px; }
+  .row { grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 32px 0; }
+  .row h2 { font-size: 24px; }
+}

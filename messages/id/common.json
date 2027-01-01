@@ -101,7 +101,8 @@
     "button": "Unggah foto",
     "progress": "Mengunggah {current} dari {total}…",
     "fileNotSaved": "{name} belum tersimpan.",
-    "photosNotSaved": "{count} foto belum tersimpan."
+    "photosNotSaved": "{count} foto belum tersimpan.",
+    "tooBig": "Supaya desain dan postinganmu cepat jadi, pakai foto sampai 10 MB. Simpan ulang sebagai JPG, biasanya langsung jauh lebih kecil."
   },
   "storage": {
     "title": "Penyimpanan penuh",
@@ -367,6 +368,7 @@
   },
   "trial": {
     "limit": "Jatah gratis kamu sudah habis. Berlangganan untuk lanjut.",
+    "publishUsed": "{limit} posting otomatis gratis sudah terpakai. Berlangganan, lalu pilih Coba lagi.",
     "title": "Sebulan konten, siap tayang",
     "plain": "Jatah gratis kamu sudah habis: konten, chat Mimo, dan revisi AI gratis hanya sekali. Hasil dan riwayatmu tetap bisa dibuka. Lihat paket untuk lanjut.",
     "lead": "Kamu sudah mencoba Carousely. Lanjutkan dengan {posts}+ konten sebulan: tinggal tinjau dan jadwalkan.",
@@ -374,7 +376,8 @@
     "usedContent": "Konten gratis {used}/{limit}",
     "usedChat": "Chat Mimo {used}/{limit}",
     "usedRevision": "Revisi AI {used}/{limit}",
-    "connectBonus": "Masih ada 1 konten gratis: <a>hubungkan Instagram</a> untuk membukanya.",
+    "usedPublish": "Posting otomatis {used}/{limit}",
+    "connectBonus": "Masih ada {count} konten gratis: <a>hubungkan Instagram</a> untuk membukanya.",
     "duration": "Lama langganan",
     "months": "{count} bln",
     "perMonth": "/bulan",
@@ -386,7 +389,8 @@
       "chat": "Setelah bayar, chat Mimo kamu langsung lanjut.",
       "content": "Setelah bayar, konten berikutnya langsung bisa dibuat.",
       "revision": "Setelah bayar, revisi AI langsung jalan lagi.",
-      "feature": "Setelah bayar, fitur ini langsung terbuka."
+      "feature": "Setelah bayar, fitur ini langsung terbuka.",
+      "publish": "Setelah bayar, post terjadwal kamu langsung terbit otomatis lagi."
     },
     "waitlist": "{plans} belum dibuka: gabung daftar tunggunya di halaman paket.",
     "secure": "Pembayaran aman lewat Mayar.",
@@ -403,6 +407,7 @@
     "features": "Fitur",
     "pricing": "Harga",
     "contact": "Kontak",
+    "about": "Tentang",
     "workflow": "Cara kerja",
     "faq": "FAQ",
     "guide": "Panduan",
@@ -423,5 +428,22 @@
   "tutorialVideo": {
     "title": "Video tutorial Carousely",
     "play": "Putar video tutorial"
+  },
+  "welcomeVideo": {
+    "title": "Selamat datang di Carousely",
+    "body": "Tonton video 6 menit ini supaya langsung paham cara pakainya. Langkah lengkapnya ada di Panduan.",
+    "guide": "Buka Panduan",
+    "later": "Nanti saja",
+    "close": "Tutup"
+  },
+  "consent": {
+    "label": "Pengaturan cookie",
+    "text": "Kami memakai Meta Pixel untuk mencatat kunjungan dan pendaftaran, supaya bisa mengukur iklan kami di Facebook dan Instagram. Kamu bisa mematikannya di sini.",
+    "policy": "Kebijakan Privasi",
+    "allow": "Aktifkan",
+    "decline": "Matikan",
+    "settings": "Pengaturan cookie",
+    "nowAllowed": "Saat ini: aktif.",
+    "nowDeclined": "Saat ini: mati."
   }
 }

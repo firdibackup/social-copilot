@@ -9,6 +9,7 @@ import { redirect } from 'next/navigation'
 import { requireAccount, type AccountScope } from '@/lib/auth'
 import { inspectCaption } from '@/lib/caption'
 import { describeError } from '@/lib/errors'
+import { freePublishProblem } from '@/lib/free-publish'
 import { parseWibInput } from '@/lib/format'
 import { isUuid } from '@/lib/params'
 import { retryStory } from '@/lib/post-stories'
@@ -17,6 +18,7 @@ import { cancelPost, deletePost, duplicatePost, getPost, PostLockedError, retryP
 import { scheduleProblem } from '@/lib/publish-checks'
 import { hasSlidesInProgress } from '@/lib/slides'
 import { getThreadsConnection } from '@/lib/threads-connection'
+import { isReelHeld } from '@/lib/video/reel-publish'
 
 const MAX_MEDIA = 10
 /** Lets "schedule for this minute" through despite the round trip. */
@@ -70,8 +72,13 @@ export async function savePostAction(_previous: SaveState, formData: FormData): 
   try {
     // save_post replaces the photo list, which would drop an AI slide that lands meanwhile.
     if (postId && (await hasSlidesInProgress(userId, postId))) return { error: t('message8') }
-    if (postId && intent !== 'draft' && targets?.threads) {
-      const problem = await scheduleProblem(userId, accountId, { postId, instagram, threads: true, caption, assetIds }, locale)
+    // The free plan's automatic posts: the client opens the paywall on this answer.
+    if (intent !== 'draft' && instagram) {
+      const problem = await freePublishProblem(userId, postId, locale)
+      if (problem) return { error: problem }
+    }
+    if (postId && intent !== 'draft') {
+      const problem = await scheduleProblem(userId, accountId, { postId, instagram, threads: targets?.threads ?? false, caption, assetIds }, locale)
       if (problem) return { error: problem }
     }
     savedId = await savePost(userId, {
@@ -113,7 +120,7 @@ export async function cancelPostAction(formData: FormData): Promise<void> {
 }
 
 export async function retryPostAction(formData: FormData): Promise<void> {
-  await runPostAction(formData, 'retry', ({ userId, accountId }, id) => retryPost(userId, accountId, id))
+  await runPostAction(formData, 'retry', async ({ userId, accountId }, id) => !(await isReelHeld(userId, id)) && retryPost(userId, accountId, id))
 }
 
 /**

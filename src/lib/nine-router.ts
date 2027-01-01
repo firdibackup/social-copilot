@@ -1,6 +1,10 @@
 import 'server-only'
-import { imageModel, textModel } from './app-settings'
+import { defaultTextModel, imageChannels, textModel } from './app-settings'
 import { env } from './env'
+import { describeError } from './errors'
+import { GeminiVpsBusy, GeminiVpsError, geminiVpsConfigured, requestGeminiVps } from './gemini-vps'
+import { channelOrder, classifyGeminiVps, groupTurn, type ImageChannel, type RouterChannel } from './image-channel-options'
+import { channelSkip, recordChannelFailure, recordChannelSuccess } from './image-channel-status'
 
 /** Combos may try several providers in turn before one answers; a thinking model's 5-slide plan took 40–50 s. */
 const REQUEST_TIMEOUT_MS = 120_000
@@ -14,7 +18,7 @@ const MAX_TOKENS = 16_000
 export type ContentPart = { type: 'text'; text: string } | { type: 'image_url'; image_url: { url: string } }
 
 export interface ChatMessage {
-  role: 'system' | 'user'
+  role: 'system' | 'user' | 'assistant'
   content: string | ContentPart[]
 }
 
@@ -28,6 +32,11 @@ export class RouterApiError extends Error {
   ) {
     super(message)
   }
+}
+
+/** No image only because Google Gemini VPS was still drawing another one and no other channel could: just wait. */
+export class ImageChannelsBusy extends RouterApiError {
+  override name = 'ImageChannelsBusy'
 }
 
 type Json = Record<string, unknown>
@@ -86,14 +95,55 @@ function completionMetadata(body: unknown): CompletionMetadata {
   }
 }
 
+/** Whether the provider behind 9Router turned the request down because its login there has lapsed. */
+export const isLoginLapsed = (error: unknown): boolean =>
+  error instanceof RouterApiError && /^\[[^\]]+\] \[401\]|^No active credentials for provider/.test(error.message)
+
+/** Another provider than Claude's, so a lapsed Claude login, which takes ROUTER_MODEL down with it, never stops the app. */
+const OTHER_PROVIDER_MODEL = 'cx/gpt-6.3-astra'
+
+/**
+ * Asks `model`, or the admin's text model without one. When 9Router can't serve the admin's choice (Claude's login
+ * lapsed more than once in December 2026), the server's own ROUTER_MODEL answers instead, and when that login has
+ * lapsed too, another provider's model. Not after status 0: then 9Router itself is away, or the answer has already been
+ * waited for or partly shown.
+ */
+async function withTextModel<T>(model: string | undefined, ask: (model: string) => Promise<T>): Promise<T> {
+  if (model) return ask(model)
+  const chosen = await textModel()
+  const instead = async (next: string, error: unknown) => {
+    console.error(`[ai] model teks gagal, pakai ${next}:`, describeError(error))
+    return ask(next)
+  }
+  try {
+    return await ask(chosen)
+  } catch (error) {
+    if (!(error instanceof RouterApiError) || error.status === 0) throw error
+    let last: unknown = error
+    if (chosen !== defaultTextModel()) {
+      try {
+        return await instead(defaultTextModel(), error)
+      } catch (second) {
+        last = second
+      }
+    }
+    if (!isLoginLapsed(last)) throw last
+    return instead(OTHER_PROVIDER_MODEL, last)
+  }
+}
+
 /**
  * One chat completion, returning the answer's text. `stream: false` must be explicit: without it 9Router answers with
  * SSE. `model` defaults to the admin's text model (textModel()).
  */
 export async function chatCompletion(messages: ChatMessage[], model?: string, signal?: AbortSignal, onMetadata?: (metadata: CompletionMetadata) => void, reasoningEffort?: 'low'): Promise<string> {
+  return withTextModel(model, (id) => complete(messages, id, signal, onMetadata, reasoningEffort))
+}
+
+async function complete(messages: ChatMessage[], model: string, signal?: AbortSignal, onMetadata?: (metadata: CompletionMetadata) => void, reasoningEffort?: 'low'): Promise<string> {
   const response = await post(
     '/chat/completions',
-    { model: model ?? (await textModel()), messages, stream: false, max_tokens: MAX_TOKENS, ...(reasoningEffort ? { reasoning_effort: reasoningEffort } : {}) },
+    { model, messages, stream: false, max_tokens: MAX_TOKENS, ...(reasoningEffort ? { reasoning_effort: reasoningEffort } : {}) },
     REQUEST_TIMEOUT_MS,
     undefined,
     signal,
@@ -113,6 +163,10 @@ export interface ImageRequest {
   size: string
   /** Input images as data URLs. 9Router forwards them as `input_image`; with any, the model edits instead of generating. */
   images: string[]
+  /** The post the image belongs to: in round robin every image of one post starts at the same channel (groupTurn). */
+  group?: string
+  /** Any failure of a 9Router channel but a refused prompt goes on to the next one, for a caller that plans its own retries. */
+  everyChannel?: boolean
 }
 
 /** The first image of a `{ data: [{ b64_json }] }` payload, or null. */
@@ -164,15 +218,231 @@ export function readImageStream(text: string): string {
   throw new RouterApiError('Stream gambar selesai tanpa gambar', 200)
 }
 
+/** Whether a 9Router model id names an image model; `/models` lists few of them (they are in its dashboard). */
+export const isImageModel = (model: string) => /image|dall-?e|imagen/i.test(model)
+
+/** The ratios Gemini image models draw. */
+const GEMINI_RATIOS = ['1:1', '2:3', '3:2', '3:4', '4:3', '4:5', '5:4', '9:16', '16:9', '21:9']
+
 /**
- * One image as base64 JPEG. SSE is asked for because its progress events keep the connection open through nginx while
- * the image renders. Request bodies above 1 MB get a 413 from that nginx, so input images must stay small.
+ * The Gemini ratio closest to a `WIDTHxHEIGHT` size. 9Router turns only a few OpenAI sizes into a Gemini ratio and draws
+ * every other size square (1088x1360 came back 1024x1024 on 2026-12-23), while `aspect_ratio` is passed on.
  */
-export async function generateImage({ prompt, size, images }: ImageRequest, model?: string, signal?: AbortSignal): Promise<string> {
+export function geminiAspectRatio(size: string): string | null {
+  const match = /^(\d+)x(\d+)$/.exec(size)
+  if (!match || Number(match[1]) === 0 || Number(match[2]) === 0) return null
+  const wanted = Math.log(Number(match[1]) / Number(match[2]))
+  const distance = (ratio: string) => {
+    const [w, h] = ratio.split(':').map(Number)
+    return Math.abs(Math.log(w / h) - wanted)
+  }
+  return GEMINI_RATIOS.reduce((best, ratio) => (distance(ratio) < distance(best) ? ratio : best))
+}
+
+/**
+ * A failure the other image model may not share: the provider's quota, credit or rate limit (Gemini's free tier answered
+ * 429 RESOURCE_EXHAUSTED on 2026-12-23), or an answer without an image. These come back within seconds, so trying the
+ * other model still fits the worker's 5 minutes per slide; a timeout or a 5xx is left to the slide queue's retries.
+ */
+export function isQuotaError(error: unknown): boolean {
+  if (!(error instanceof RouterApiError) || error.status === 0) return false
+  if (error.status === 429 || error.status === 402) return true
+  if (/quota|exhaust|usage.?limit|rate.?limit|credit|insufficient|billing/i.test(error.message)) return true
+  return error.status === 200 && /^HTTP 200$|tanpa gambar/.test(error.message)
+}
+
+/** A rate limit that clears within this long is waited out on the same model instead of moving to the other one. */
+const SHORT_LIMIT_MS = 10_000
+const SHORT_LIMIT_TRIES = 2
+
+const durationMs = (text: string) =>
+  [...text.matchAll(/(\d+(?:\.\d+)?)\s*([dhms])\b/g)].reduce(
+    (sum, [, amount, unit]) => sum + Number(amount) * { d: 86_400_000, h: 3_600_000, m: 60_000, s: 1_000 }[unit as 'd' | 'h' | 'm' | 's'],
+    0,
+  )
+
+/**
+ * How long to wait when a 429 is only a per-minute limit, or null when it isn't one. Gemini's free tier refuses a burst
+ * of images with RATE_LIMIT_EXCEEDED, `retryDelay` 0.3 s and 9Router's "(reset after 2s)" while its weekly quota is
+ * full (2026-12-23); a spent weekly quota says `retryDelay` 604602 s and 9Router "reset after 30m". The longest of the
+ * two counts, since 9Router keeps refusing until its own lock ends.
+ */
+export function shortLimitWait(error: unknown): number | null {
+  if (!(error instanceof RouterApiError) || error.status !== 429 || /QUOTA_EXHAUSTED/.test(error.message)) return null
+  const waits = [...error.message.matchAll(/reset after ([\d.dhms ]+)|"retryDelay":\s*"([\d.]+s)"/g)].map(([, reset, retry]) =>
+    durationMs(reset ?? retry),
+  )
+  if (waits.length === 0) return null
+  const longest = Math.max(...waits)
+  return longest <= SHORT_LIMIT_MS ? longest : null
+}
+
+const sleep = (ms: number, signal?: AbortSignal) =>
+  new Promise<void>((resolve, reject) => {
+    const timer = setTimeout(resolve, ms)
+    signal?.addEventListener('abort', () => (clearTimeout(timer), reject(signal.reason)), { once: true })
+  })
+
+/** Google's reset time when a 429 says the model's quota is spent (QUOTA_EXHAUSTED), not only busy. */
+export function spentQuotaReset(error: unknown): string | null {
+  if (!(error instanceof RouterApiError) || error.status !== 429 || !/QUOTA_EXHAUSTED/.test(error.message)) return null
+  const reset = Date.parse(/"quotaResetTimeStamp":\s*"([^"]+)"/.exec(error.message)?.[1] ?? '')
+  return Number.isNaN(reset) ? null : new Date(reset).toISOString()
+}
+
+const spentUntil = new Map<string, string>()
+
+/**
+ * Until when this process last heard that the image model's quota is spent, or null; an image it makes later clears
+ * it. 9Router's own quota reading for Gemini says 100 % even then, so Admin's card takes this (`router-quota.ts`).
+ */
+export function imageQuotaSpentUntil(model: string): string | null {
+  const until = spentUntil.get(model)
+  return until !== undefined && Date.parse(until) > Date.now() ? until : null
+}
+
+/** Asks one model, waiting out a short rate limit up to twice; the random extra spreads slides refused together. */
+async function requestPatiently(request: ImageRequest, id: string, signal?: AbortSignal): Promise<string> {
+  for (let tries = 0; ; tries++) {
+    try {
+      const image = await requestImage(request, id, signal)
+      spentUntil.delete(id)
+      return image
+    } catch (error) {
+      const reset = spentQuotaReset(error)
+      if (reset) spentUntil.set(id, reset)
+      const wait = shortLimitWait(error)
+      if (wait === null || tries >= SHORT_LIMIT_TRIES || signal?.aborted) throw error
+      console.warn(`[9router] ${id} dibatasi sebentar (429), dicoba lagi`)
+      await sleep(wait + 500 + Math.random() * 1_500, signal)
+    }
+  }
+}
+
+/** Round robin's turn, per process, for an image without a group: each starts one channel further along. */
+let turn = 0
+
+/** A 9Router channel out of quota without Google's reset time waits this long, or 9Router's own "reset after …". */
+const ROUTER_SKIP_MS = 5 * 60_000
+
+/** Until when a 9Router channel whose quota ran out is left out of the next images. */
+export function routerQuotaUntil(error: unknown, now = Date.now()): string {
+  const spent = spentQuotaReset(error)
+  if (spent) return spent
+  const reset = error instanceof RouterApiError ? /reset after ([\d.dhms ]+)/.exec(error.message) : null
+  const wait = reset ? durationMs(reset[1]) : 0
+  return new Date(now + (wait > 0 ? wait : ROUTER_SKIP_MS)).toISOString()
+}
+
+const shortText = (error: unknown) => (error instanceof Error ? error.message : String(error)).slice(0, 500)
+
+/** Why this process leaves a channel out of the next image (a recent failure or spent quota), or null. */
+function skipReason(channel: ImageChannel, model: string): string | null {
+  const skip = channelSkip(channel)
+  if (skip) return `${skip.kind} sampai ${skip.until}`
+  const spent = channel === 'gemini_vps' ? null : imageQuotaSpentUntil(model)
+  return spent ? `kuota habis sampai ${spent}` : null
+}
+
+type Attempt = { image: string } | { next: unknown }
+
+/** Google Gemini VPS gives way to the next channel on any failure, and the error explains why on the admin page. */
+async function askGeminiVps(request: ImageRequest, lastChannel: boolean, signal?: AbortSignal): Promise<Attempt> {
+  try {
+    const image = await requestGeminiVps(request, geminiAspectRatio(request.size), { signal, lastChannel })
+    await recordChannelSuccess('gemini_vps')
+    return { image }
+  } catch (error) {
+    signal?.throwIfAborted()
+    if (error instanceof GeminiVpsBusy) {
+      console.warn(`[gambar] ${error.message}, lanjut ke saluran berikutnya`)
+      return { next: error }
+    }
+    const status = error instanceof GeminiVpsError ? error.status : 0
+    await recordChannelFailure('gemini_vps', classifyGeminiVps(status, shortText(error)), shortText(error))
+    console.warn(`[gambar] Google Gemini VPS gagal (${status}), lanjut ke saluran berikutnya`)
+    return { next: error }
+  }
+}
+
+/** The model answered and turned this prompt down: asking the same again is no use, while any other error may pass. */
+export const isRefusedPrompt = (error: unknown): boolean => error instanceof RouterApiError && (error.status === 200 || error.status === 400)
+
+/** A 9Router channel gives way only when its quota is spent; any other error is the slide queue's to retry. */
+async function askRouter(channel: RouterChannel, model: string, request: ImageRequest, signal?: AbortSignal): Promise<Attempt> {
+  try {
+    const image = await requestPatiently(request, model, signal)
+    await recordChannelSuccess(channel)
+    return { image }
+  } catch (error) {
+    if (signal?.aborted) throw error
+    const quota = isQuotaError(error)
+    const status = error instanceof RouterApiError ? error.status : -1
+    await recordChannelFailure(
+      channel,
+      quota ? { kind: 'limit_habis', until: routerQuotaUntil(error) } : { kind: status === 0 ? 'mati' : 'lainnya', until: null },
+      shortText(error),
+    )
+    if (!quota && (!request.everyChannel || isRefusedPrompt(error))) throw error
+    console.warn(`[gambar] ${model} ${quota ? 'kuota habis' : `gagal (${status})`}, lanjut ke saluran berikutnya`)
+    return { next: error }
+  }
+}
+
+/**
+ * One image as base64 JPEG through the image channels of Admin › Saluran gambar: in their order (prioritas), or each
+ * image starting one channel further, the slides of one post at the same one (round robin). A channel that just failed or ran out is left out until it may
+ * draw again; when that leaves none, they are all asked anyway. A short rate limit is waited out on the same model.
+ * With `model` given (the admin's live test) only that 9Router model is asked, once.
+ */
+export async function generateImage(request: ImageRequest, model?: string, signal?: AbortSignal): Promise<string> {
+  if (model) return requestImage(request, model, signal)
+  const config = await imageChannels()
+  const channels = channelOrder(config, request.group ? groupTurn(request.group) : turn++).filter((channel) => channel !== 'gemini_vps' || geminiVpsConfigured())
+  const modelOf = (channel: ImageChannel) => (channel === 'gemini_vps' ? channel : config.models[channel])
+  const open = channels.filter((channel) => {
+    const reason = skipReason(channel, modelOf(channel))
+    if (reason) console.warn(`[gambar] ${channel} dilewati (${reason})`)
+    return reason === null
+  })
+  let lastError: unknown = null
+  let busy = false
+  const asked = open.length > 0 ? open : channels
+  for (const [index, channel] of asked.entries()) {
+    const attempt =
+      channel === 'gemini_vps'
+        ? await askGeminiVps(request, index === asked.length - 1, signal)
+        : await askRouter(channel, modelOf(channel), request, signal)
+    if ('image' in attempt) return attempt.image
+    lastError = attempt.next
+    busy ||= attempt.next instanceof GeminiVpsBusy
+  }
+  if (busy) throw new ImageChannelsBusy('Google Gemini VPS masih membuat gambar lain', 503)
+  // A Gemini VPS failure goes back as a 503, so the slide queue tries the image again later.
+  if (lastError instanceof RouterApiError) throw lastError
+  throw new RouterApiError(lastError ? `Google Gemini VPS: ${shortText(lastError)}` : 'Tidak ada saluran gambar yang aktif', 503)
+}
+
+/** How long until an image channel may be asked again: 0 while one is open, Infinity when none is switched on. */
+export async function imageChannelsOpenIn(now = Date.now()): Promise<number> {
+  const config = await imageChannels()
+  const waits = channelOrder(config, 0).filter((channel) => channel !== 'gemini_vps' || geminiVpsConfigured()).map((channel) => {
+    const spent = channel === 'gemini_vps' ? null : imageQuotaSpentUntil(config.models[channel])
+    return Math.max(0, ...[channelSkip(channel)?.until, spent].map((until) => (until ? Date.parse(until) - now : 0)))
+  })
+  return Math.min(Infinity, ...waits)
+}
+
+/**
+ * SSE is asked for because its progress events keep the connection open through nginx while the image renders. Request
+ * bodies above 1 MB get a 413 from that nginx, so input images must stay small.
+ */
+async function requestImage({ prompt, size, images }: ImageRequest, id: string, signal?: AbortSignal): Promise<string> {
+  const ratio = /gemini/i.test(id) ? geminiAspectRatio(size) : null
   const response = await post(
     '/images/generations',
     {
-      model: model ?? (await imageModel()),
+      model: id,
       prompt,
       n: 1,
       size,
@@ -180,6 +450,7 @@ export async function generateImage({ prompt, size, images }: ImageRequest, mode
       background: 'auto',
       image_detail: 'high',
       output_format: 'jpeg',
+      ...(ratio ? { aspect_ratio: ratio } : {}),
       ...(images.length > 0 ? { images } : {}),
     },
     IMAGE_TIMEOUT_MS,
@@ -318,10 +589,21 @@ export async function chatWithTools(
   reasoningEffort?: 'low',
   onText?: (text: string) => void,
 ): Promise<ChatAnswer> {
+  return withTextModel(model, (id) => converse(messages, tools, id, signal, reasoningEffort, onText))
+}
+
+async function converse(
+  messages: ConversationMessage[],
+  tools: ToolSchema[],
+  model: string,
+  signal?: AbortSignal,
+  reasoningEffort?: 'low',
+  onText?: (text: string) => void,
+): Promise<ChatAnswer> {
   const response = await post(
     '/chat/completions',
     {
-      model: model ?? (await textModel()),
+      model,
       messages,
       ...(tools.length > 0 ? { tools } : {}),
       stream: onText !== undefined,

@@ -34,13 +34,12 @@ import {
   slideDesign,
   type LayerErrorCode,
 } from '@/lib/slide-layers'
-import { autoLayersPending } from '@/lib/slide-layer-jobs'
 import { hasSlidesInProgress } from '@/lib/slides'
 import { FileTooLargeError, hasStorageRoom, StorageFullError } from '@/lib/storage-quota'
 import { fileTooLargeMessage, storageFullMessage } from '@/lib/storage-quota-options'
 import { db, unwrap } from '@/lib/supabase'
 import { MAX_STORED_BYTES } from '@/lib/storage-quota-options'
-import { fetchPicture, RemoteFetchError } from '@/lib/web-fetch'
+import { fetchPicture, RemoteFetchError, unwrapGoogleLink } from '@/lib/web-fetch'
 
 /** A message for the owner, or null when it worked. */
 type ActionError = string | null
@@ -147,11 +146,11 @@ export async function loadSlideLayersAction(input: { postId: string; assetId: st
   }
 }
 
-export type SlideLayerState = 'layered' | 'preparing' | 'none'
+export type SlideLayerState = 'layered' | 'none'
 
 /**
- * Where ✨ Pisah ajaib goes for this slide: straight to the editor when it is split already (the worker splits new AI
- * slides ahead), wait while the worker has it, or the dialog. Free; 'none' on any doubt, as the dialog checks again.
+ * Where ✨ Pisah ajaib goes for this slide: straight to the editor when it is split already, else the dialog. Free;
+ * 'none' on any doubt, as the dialog checks again.
  */
 export async function slideLayerStateAction(input: { postId: string; assetId: string }): Promise<SlideLayerState> {
   const { userId, accountId } = await requireAccount()
@@ -160,8 +159,7 @@ export async function slideLayerStateAction(input: { postId: string; assetId: st
   try {
     const post = await getPost(userId, postId, accountId)
     if (!post?.media.some((item) => item.assetId === assetId)) return 'none'
-    if (await getSlideLayers(userId, assetId)) return 'layered'
-    return (await autoLayersPending(userId, assetId)) ? 'preparing' : 'none'
+    return (await getSlideLayers(userId, assetId)) ? 'layered' : 'none'
   } catch (error) {
     console.error('[lapisan] status pisah ajaib gagal dibaca:', describeError(error))
     return 'none'
@@ -276,8 +274,6 @@ export async function magicLayersAction(input: {
     if (!post || !media) return { error: t('notFound') }
     if (!isEditable(post)) return { error: t('locked') }
     if (await getSlideLayers(userId, assetId)) return { error: t('alreadyLayered') }
-    // The worker is splitting it already, paid with the post: never twice.
-    if (await autoLayersPending(userId, assetId)) return { error: t('autoPreparing') }
 
     const result = await runLogged(
       userId,
@@ -561,7 +557,7 @@ export async function uploadLayerImageFromUrlAction(
   const { userId, accountId } = await requireAccount()
   if (typeof url !== 'string' || url.length > 4096 || !/^https?:\/\//i.test(url)) return { error: t('pasteUrlInvalid') }
   try {
-    const { bytes, jpeg } = await fetchPicture(url)
+    const { bytes, jpeg } = await fetchPicture(unwrapGoogleLink(url))
     // One frame only: an animated GIF or AVIF becomes its first picture.
     const source = sharp(bytes, { pages: 1 }).rotate()
     const meta = await source.metadata()

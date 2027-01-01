@@ -123,6 +123,15 @@ describe('tours', () => {
     }
   })
 
+  it('point at the Desain choice of a bulk plan once one is on screen, and keep it when Mimo\'s tour is skipped', () => {
+    const pending = pendingTours('/mimo', (slug) => slug === 'kenali-mimo')
+    expect(pending).toEqual(['konten-massal-desain'])
+    expect(tourForNow(pending, page())).toBeNull()
+    expect(tourForNow(pending, page({ onScreen: (target) => target === 'massal-desain' }))).toBe('konten-massal-desain')
+    expect(skippedWith('kenali-mimo')).not.toContain('konten-massal-desain')
+    expect(findTour('konten-massal-desain', 'id')?.steps).toHaveLength(1)
+  })
+
   it('keep older links to the Buat tour working', () => {
     expect(tourHref('buat-carousel')).toBe('/buat?baru=1&tur=buat-carousel')
     expect(findTour('buat-konten', 'id')?.slug).toBe('buat-carousel')

@@ -10,13 +10,12 @@ import dynamic from 'next/dynamic'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from 'react'
 import { confirmDialog } from '@/components/confirm-dialog'
-import { InstagramIcon } from '@/components/instagram-icon'
 import { CancelGenerationButton } from '@/components/cancel-generation-button'
 import { GenerationProgress } from './generation-progress'
 import { Notice, type NoticeTone } from '@/components/notice'
+import { InstagramIcon, ThreadsIcon } from '@/components/platform-icons'
 import { PostStatusBadge } from '@/components/post-status-badge'
 import { isStorageFull, STORAGE_CLEANUP_HREF, useStorageFull } from '@/components/storage-full'
-import { ThreadsIcon } from '@/components/threads-icon'
 import type { Asset } from '@/lib/assets'
 import type { BrandColor } from '@/lib/brand-options'
 import { aiTemplateCost, contentCost as totalContentCost, formatCreditShare } from '@/lib/billing-options'
@@ -35,6 +34,7 @@ import type { Idea } from '@/lib/ideas'
 import type { ContentJob } from '@/lib/content-jobs'
 import { IMAGE_FORMATS, isImageFormat, type ImageFormat } from '@/lib/image-options'
 import { isEditable } from '@/lib/post-status'
+import type { PostTikTok } from '@/lib/post-tiktok'
 import type { Post, PostMedia } from '@/lib/posts'
 import { scriptHeadline, splitScriptText } from '@/lib/script-options'
 import type { SlideEdit, SlideVersions } from '@/lib/slide-edit-options'
@@ -61,13 +61,15 @@ import { PhotoPicker } from './photo-picker'
 import { brandedPreview, TemplateCover, TemplateStart } from './template-picker'
 import { startTemplateAction } from './template-actions'
 import { photoSlotIds } from '@/lib/template-photos'
-import { AUTO_TEMPLATE, chosenTemplate, DesignPanel, rememberTemplate, useEditorDesign, useLastTemplate } from './design-panel'
+import { AUTO_TEMPLATE, chosenTemplate, DesignPanel, designTint, rememberTemplate, useEditorDesign, useLastTemplate } from './design-panel'
 import { templateSet, type TemplateSet } from '@/content/templates'
 import { PlatformDialog, type ThreadsLink } from './platform-dialog'
 import { PostMockup, type SlideItem, type SlideView } from './post-mockup'
 import { AcuanPoolPanel, useAcuanPool, usePoolSummary } from './acuan-pool-panel'
 import { AcuanChip } from './reference-picker'
 import { ScheduleButton } from './schedule-button'
+import { removeTikTokAction, saveTikTokAction } from './tiktok-actions'
+import { TikTokDialog } from './tiktok-dialog'
 import { formatScript, useScriptText } from './script-text'
 import { ThreadsEditor, type StoredItem } from './threads-editor'
 import { magicLayersAction, slideLayerStateAction } from './layer-actions'
@@ -84,9 +86,6 @@ const MAX_MEDIA = 10
 const AUTOSAVE_MS = 1000
 /** sessionStorage, by post id: how many photo slots of a carousel just made from a template are still empty. */
 const EMPTY_PHOTOS_KEY = 'carousely:foto-kosong:'
-/** Pisah ajaib made ahead takes about a minute; a click while the worker has the slide waits this long for it. */
-const AUTO_LAYERS_POLL_MS = 1500
-const AUTO_LAYERS_WAIT_MS = 120_000
 
 
 
@@ -111,6 +110,9 @@ interface ContentEditorProps {
   edits: SlideEdit[]
   /** Urungkan and Ulangi of each AI-edited image, by its asset id. */
   versions: Readonly<Record<string, SlideVersions>>
+  /** The post goes out as a Reel: its picture is the video's cover and is made in the video editor, so only the caption changes here. */
+  /** A Reels post: its video, for the preview. Null for a post of photos. */
+  reel: { url: string | null; seconds: number | null } | null
   /** The idea a new post starts from (`?ide=`). */
   idea: Idea | null
   job: ContentJob | null
@@ -150,6 +152,8 @@ interface ContentEditorProps {
   platform: Platform
   /** The Threads account the post would go to. */
   threadsAccount: { link: ThreadsLink; username: string | null }
+  /** The TikTok account and this post's choices for it; null while TikTok isn't open to the owner. */
+  tiktok: { link: ThreadsLink; name: string | null; post: PostTikTok | null } | null
   /** The post's stored Threads chain; empty while it follows the caption. */
   threadItems: StoredItem[]
   /** The Threads chain can still change: the post is the owner's and nothing of it is on Threads yet. */
@@ -174,6 +178,7 @@ export function ContentEditor({
   slides,
   edits,
   versions,
+  reel,
   idea,
   job,
   account,
@@ -197,6 +202,7 @@ export function ContentEditor({
   notices,
   platform,
   threadsAccount,
+  tiktok,
   threadItems,
   threadsEditable,
 }: ContentEditorProps) {
@@ -240,6 +246,8 @@ export function ContentEditor({
     window.history.replaceState(null, '', `/buat?${params}`)
   }
   const platformRef = useRef<HTMLDialogElement>(null)
+  const tiktokRef = useRef<HTMLDialogElement>(null)
+  const [tiktokOpened, setTiktokOpened] = useState(0)
   const editable = post === null || isEditable(post)
   const serverMedia = post?.media ?? []
 
@@ -251,7 +259,7 @@ export function ContentEditor({
   const libraryRequest = useRef<Promise<void> | null>(null)
   const libraryLoadedAt = useRef(0)
   const [active, setActive] = useState(0)
-  const [target, setTarget] = useState<'slide' | 'caption'>('slide')
+  const [target, setTarget] = useState<'slide' | 'caption'>(reel ? 'caption' : 'slide')
   const [notice, setNotice] = useState<{ tone: NoticeTone; text: string } | null>(null)
   const postId = post?.id
   // A carousel just made from a template says once how many of its photo slots are still empty.
@@ -328,7 +336,7 @@ export function ContentEditor({
     ? templateSet(BOOST_TEMPLATE)!
     : chosenTemplate(choice, shape, idea?.title ?? draft.text, lastTemplate, hasAttachment)
   const template = pickTemplate(design)
-  const templateTint = design.original ? null : tint
+  const templateTint = designTint(design, tint)
   const owner = useMemo(() => ({ handle: account.username ?? '', brand: brandName, website: brandWebsite }), [account.username, brandName, brandWebsite])
   const templateBrand = useMemo(() => ({ tint: templateTint, owner }), [templateTint, owner])
 
@@ -374,7 +382,7 @@ export function ContentEditor({
   const locked = !editable || inProgress || (job?.kind === 'content' && job.status !== 'ready')
   // While photos can be added, the add card follows the last slide. A new post gets it once it has photos, so a
   // picker closed without Selesai can be opened again.
-  const canAdd = (post !== null || media.length > 0) && !locked && !editing && busy === null && items.length < MAX_MEDIA
+  const canAdd = !reel && (post !== null || media.length > 0) && !locked && !editing && busy === null && items.length < MAX_MEDIA
   const activeIndex = Math.min(active, Math.max(canAdd ? items.length : items.length - 1, 0))
   const current = items[activeIndex]
   const first = media[0]
@@ -554,7 +562,7 @@ export function ContentEditor({
 
   function selectSlide(index: number) {
     setActive(index)
-    setTarget('slide')
+    if (!reel) setTarget('slide')
   }
 
   function movePhoto(index: number, offset: -1 | 1) {
@@ -597,9 +605,6 @@ export function ContentEditor({
   // Edit desain and ✨ Lapisan ajaib work on one image slide, by asset id (the slide's number is for the title).
   const [layerSlide, setLayerSlide] = useState<string | null>(null)
   const [magicSlide, setMagicSlide] = useState<string | null>(null)
-  // The slide number Pisah ajaib waits on while the worker still splits it; bumping the ref cancels the wait.
-  const [magicWait, setMagicWait] = useState<number | null>(null)
-  const magicWaitRef = useRef(0)
   const slideOf = (assetId: string | null) => {
     const index = media.findIndex((item) => item.assetId === assetId)
     return index < 0 ? null : { media: media[index], number: index + 1 }
@@ -627,32 +632,14 @@ export function ContentEditor({
     if (await flush()) setLayerSlide(assetId)
   }
 
-  /**
-   * ✨ Pisah ajaib: a new AI slide is split ahead by the worker, so this mostly opens the editor at once; while the
-   * worker still has the slide it waits for it (about a minute at most), and a flat slide gets the dialog.
-   */
+  /** ✨ Pisah ajaib: a slide split before opens the editor at once, a flat one gets the dialog. */
   async function startMagic(assetId: string) {
     if (!post) return
     setNotice(null)
-    const state = () => slideLayerStateAction({ postId: post.id, assetId }).catch(() => 'none' as const)
-    let current = await state()
-    if (current === 'preparing') {
-      // A visible, cancellable wait of its own: the post's busy lock would disable every button with no sign why.
-      const wait = ++magicWaitRef.current
-      setMagicWait(slideOf(assetId)?.number ?? 1)
-      for (let waited = 0; current === 'preparing' && waited < AUTO_LAYERS_WAIT_MS; waited += AUTO_LAYERS_POLL_MS) {
-        await new Promise((done) => window.setTimeout(done, AUTO_LAYERS_POLL_MS))
-        if (magicWaitRef.current !== wait) return
-        current = await state()
-      }
-      if (magicWaitRef.current !== wait) return
-      setMagicWait(null)
-    }
+    const current = await slideLayerStateAction({ postId: post.id, assetId }).catch(() => 'none' as const)
     if (current === 'layered') {
       router.refresh()
       await openLayerEditor(assetId)
-    } else if (current === 'preparing') {
-      setNotice({ tone: 'error', text: layerText('autoSlow') })
     } else {
       setMagicSlide(assetId)
     }
@@ -705,6 +692,7 @@ export function ContentEditor({
       topic: text,
       slug: set.slug,
       original: design.original,
+      palette: design.palette,
       density,
       script: script?.script ?? null,
       pickedBy: design.slug === AUTO_TEMPLATE ? 'ai' : 'user',
@@ -783,6 +771,7 @@ export function ContentEditor({
           includeLogo,
           density,
           ideaId: idea?.id ?? null,
+          palette: design.palette,
           script: script?.script ?? null,
           attachment,
         }).catch(() => ({ error: FAILED }))
@@ -985,9 +974,9 @@ export function ContentEditor({
   ) : editable ? (
     <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
       <span className="flex items-center gap-1">
-         {t('message37')} <TargetButton active={target === 'slide'} onClick={() => setTarget('slide')}>
+         {t('message37')} {!reel && <TargetButton active={target === 'slide'} onClick={() => setTarget('slide')}>
           {current ? `Slide ${activeIndex + 1}` : 'Slide'}
-        </TargetButton>
+        </TargetButton>}
         <TargetButton active={target === 'caption'} onClick={() => setTarget('caption')}>
           Caption
         </TargetButton>
@@ -1054,24 +1043,11 @@ export function ContentEditor({
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-3 md:px-8">
         <div className="mx-auto flex max-w-[680px] flex-col gap-4 pb-6">
-          <Link href="/buat" className="inline-flex items-center gap-1 text-sm text-ink-muted md:hidden">
+          <Link href="/buat" className="inline-flex min-h-10 items-center gap-1 self-start text-sm text-ink-muted md:hidden">
             <ArrowLeft size={16} aria-hidden="true" />
              {t('message44')} </Link>
           {notices}
           {notice && <Notice tone={notice.tone}>{notice.text}</Notice>}
-          {magicWait !== null && (
-            <div role="status" className="flex items-center gap-3 rounded-lg border border-hairline bg-white px-4 py-3 text-sm text-ink">
-              <LoaderCircle size={18} className="shrink-0 animate-spin text-accent" aria-hidden="true" />
-              <span className="flex-1">{layerText('autoBusy', { slide: magicWait })}</span>
-              <button
-                type="button"
-                onClick={() => { magicWaitRef.current++; setMagicWait(null) }}
-                className="min-h-11 rounded-lg px-3 font-medium text-ink-muted transition-colors hover:bg-zinc-100 hover:text-ink"
-              >
-                {layerText('autoCancel')}
-              </button>
-            </div>
-          )}
 
           <div className="flex flex-wrap items-center gap-2">
             {post && <MoreMenu post={post} onPlatforms={() => platformRef.current?.showModal()} />}
@@ -1152,7 +1128,7 @@ export function ContentEditor({
             ratio={ratio}
             remaking={remaking}
             running={retrying}
-            editable={!locked && !editing && busy === null}
+            editable={!reel && !locked && !editing && busy === null}
             edits={slideEdits}
             onCancelEdit={(id) => void cancel('edit', id)}
             onRetryEdit={(id) => void retryEdit(id)}
@@ -1171,10 +1147,10 @@ export function ContentEditor({
             caption={captionArea}
             onAdd={canAdd ? openPicker : undefined}
             maxSlides={MAX_MEDIA}
-            onEditDesign={post && !locked && busy === null ? (assetId) => void openLayerEditor(assetId) : undefined}
-            onMagicLayers={post && !locked && busy === null ? (assetId) => void startMagic(assetId) : undefined}
+            onEditDesign={post && !reel && !locked && busy === null ? (assetId) => void openLayerEditor(assetId) : undefined}
+            onMagicLayers={post && !reel && !locked && busy === null ? (assetId) => void startMagic(assetId) : undefined}
             versions={versions}
-            onRestore={post && !locked && !editing && busy === null && !mediaUnsaved
+            onRestore={post && !reel && !locked && !editing && busy === null && !mediaUnsaved
               ? (assetId, targetAssetId) => void restoreVersion(post.id, assetId, targetAssetId) : undefined}
             restoring={restoring}
             cover={!post && templateMode && design.slug !== AUTO_TEMPLATE && !draft.writing && job?.kind !== 'content' ? (
@@ -1360,6 +1336,35 @@ export function ContentEditor({
               post.story?.status === 'publishing' ||
               post.story?.status === 'published',
           }}
+          tiktok={
+            tiktok
+              ? {
+                  link: tiktok.link,
+                  name: tiktok.name,
+                  enabled: Boolean(tiktok.post?.enabled),
+                  onOpen: () => {
+                    setTiktokOpened((count) => count + 1)
+                    tiktokRef.current?.showModal()
+                  },
+                }
+              : null
+          }
+        />
+      )}
+
+      {post && tiktok && (
+        <TikTokDialog
+          dialogRef={tiktokRef}
+          content={{ postId: post.id }}
+          opened={tiktokOpened}
+          link={tiktok.link}
+          current={tiktok.post}
+          isOut={post.status === 'published'}
+          photos={media.map((item) => ({ id: item.assetId, url: item.url }))}
+          video={reel}
+          caption={caption}
+          onSave={(options) => saveTikTokAction(post.id, options, post.status === 'published')}
+          onRemove={() => removeTikTokAction(post.id)}
         />
       )}
     </div>
@@ -1388,7 +1393,7 @@ function PlatformTabs({ platform, onSelect, instagramOn, threadsOn }: PlatformTa
   const t = useTranslations('editor.contentEditor')
 
   const tabs = [
-    { key: 'instagram' as const, label: 'Instagram', icon: <InstagramIcon width={18} height={18} />, on: instagramOn },
+    { key: 'instagram' as const, label: 'Instagram', icon: <InstagramIcon size={18} />, on: instagramOn },
     { key: 'threads' as const, label: 'Threads', icon: <ThreadsIcon size={18} />, on: threadsOn },
   ]
   return (
@@ -1418,7 +1423,7 @@ function TargetButton({ active, onClick, children }: { active: boolean; onClick:
       type="button"
       aria-pressed={active}
       onClick={onClick}
-      className={`rounded-md px-2 py-0.5 font-medium transition-colors ${active ? 'bg-accent-soft text-accent' : 'text-ink-muted hover:bg-zinc-100'}`}
+      className={`min-h-10 rounded-md px-2 py-0.5 font-medium transition-colors md:min-h-0 ${active ? 'bg-accent-soft text-accent' : 'text-ink-muted hover:bg-zinc-100'}`}
     >
       {children}
     </button>

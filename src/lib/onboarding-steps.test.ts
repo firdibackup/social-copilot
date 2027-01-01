@@ -16,12 +16,16 @@ const answered: OnboardingAnswers = {
 
 describe('stepsFor', () => {
   it('starts with the Instagram login, and asks only the questions after it', () => {
-    expect(stepsFor(false)).toEqual(['instagram', 'goal', 'website', 'language', 'style', 'posts', 'frequency', 'handler', 'skill', 'referral', 'done'])
-    expect(stepsFor(true)).toEqual(['goal', 'website', 'language', 'style', 'posts', 'frequency', 'handler', 'skill', 'referral', 'done'])
+    expect(stepsFor(false)).toEqual(['instagram', 'goal', 'website', 'language', 'style', 'look', 'posts', 'frequency', 'handler', 'skill', 'referral', 'done'])
+    expect(stepsFor(true)).toEqual(['goal', 'website', 'language', 'style', 'look', 'posts', 'frequency', 'handler', 'skill', 'referral', 'done'])
   })
 })
 
 describe('isAnswered', () => {
+  it('lets the colours and fonts be skipped: Instagram and the design style fill them', () => {
+    expect(isAnswered('look', EMPTY_ANSWERS)).toBe(true)
+  })
+
   it('never lets the Instagram step be passed without logging in, even with a username typed earlier', () => {
     expect(isAnswered('instagram', { ...answered, igUsername: 'kopisinar' })).toBe(false)
   })

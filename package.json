@@ -12,7 +12,8 @@
     "typecheck": "tsc --noEmit",
     "db:push": "supabase db push",
     "fonts:sync": "node scripts/sync-google-fonts.mjs",
-    "worker": "node --conditions=react-server --env-file-if-exists=.env.local --import tsx src/worker/index.ts"
+    "worker": "node --conditions=react-server --env-file-if-exists=.env.local --import tsx src/worker/index.ts",
+    "worker:video": "node --conditions=react-server --env-file-if-exists=.env.local --import tsx src/worker/video.ts"
   },
   "dependencies": {
     "@napi-rs/canvas": "0.1.80",
@@ -25,6 +26,7 @@
     "@tiptap/react": "^3.35.2",
     "@tiptap/starter-kit": "^3.35.2",
     "framer-motion": "^14.6.0",
+    "jsqr": "^1.4.0",
     "lucide-react": "^1.56.0",
     "next": "^16.4.6",
     "next-intl": "4.14.9",

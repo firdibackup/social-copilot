@@ -97,7 +97,7 @@ export function EditorWorkspace({ initial }: { initial: EditorInitial }) {
   if (!detail.data || !support.data) return <LoadingState variant="editor" className="h-full" label={t('message17')} />
   const data = detail.data
   const { post, slides, edits, idea, threadItems } = data
-  const { instagram, kit, products, credits, trial, plan, threads, defaultDensity } = support.data
+  const { instagram, kit, products, credits, trial, plan, threads, defaultDensity, tiktok } = support.data
   const density = data.job?.kind === 'script' ? data.job.payload.density ?? DEFAULT_DENSITY : defaultDensity
   const now = new Date()
   const queue = data.queue.flatMap((slot) => { const picked = pickedSlot(slot.value, now, locale); return picked ? [picked] : [] })
@@ -126,7 +126,7 @@ export function EditorWorkspace({ initial }: { initial: EditorInitial }) {
              {t('message20')} </Link>
         </Notice>
       )}
-      {post && <StatusNote post={post} />}
+      {post && <StatusNote post={post} reel={data?.reel ?? null} tiktok={data.tiktok ?? null} />}
       {post?.instagramEnabled && !instagramReady && post.status !== 'published' && (
         <Notice tone="warning">
            {t('message21')}{' '}
@@ -143,6 +143,14 @@ export function EditorWorkspace({ initial }: { initial: EditorInitial }) {
           .
         </Notice>
       )}
+      {tiktok && data.tiktok?.enabled && tiktok.link !== 'active' && data.tiktok.status !== 'published' && (
+        <Notice tone="warning">
+          {t('tiktokReconnect')}{' '}
+          <Link href="/pengaturan#tiktok" className="underline">
+            {t('message22')}</Link>
+          .
+        </Notice>
+      )}
     </>
   )
 
@@ -155,6 +163,7 @@ export function EditorWorkspace({ initial }: { initial: EditorInitial }) {
           slides={slides}
           edits={edits}
           versions={data.versions ?? {}}
+          reel={data.reel ?? null}
           idea={idea}
           account={{ username: instagram?.username ?? null, avatarUrl: kit.logoUrl }}
           defaultDensity={density}
@@ -182,6 +191,7 @@ export function EditorWorkspace({ initial }: { initial: EditorInitial }) {
           notices={notices}
           platform={platform}
           threadsAccount={{ link: threadsLink, username: threads?.username ?? null }}
+          tiktok={tiktok ? { ...tiktok, post: data.tiktok ?? null } : null}
           threadItems={threadItems.map((item) => ({ text: item.text, media: item.media }))}
           threadsEditable={(!data.job || (data.job.kind === 'content' && data.job.status === 'ready')) && !threadsLocked && (post === null || ['draft', 'scheduled', 'failed', 'cancelled'].includes(post.status))}
         />

@@ -2,7 +2,7 @@
 
 import { getLocale, getTranslations } from 'next-intl/server'
 
-import { refresh } from 'next/cache'
+import { refresh, updateTag } from 'next/cache'
 import { redirect } from 'next/navigation'
 import {
   AdminError,
@@ -17,16 +17,19 @@ import {
   setPassword,
 } from '@/lib/admin'
 import { parseAdjustment, parseGrantDays, parsePassword, parseSettings } from '@/lib/admin-options'
-import { saveAppSettings, saveWhatsappNumber } from '@/lib/app-settings'
+import { saveAppSettings, saveTrialLimits, saveVideoAccess, saveWhatsappNumber } from '@/lib/app-settings'
 import { requireAdmin } from '@/lib/auth'
 import { describeError } from '@/lib/errors'
 import { isJpeg, MAX_IMAGE_BYTES } from '@/lib/image'
-import { chatCompletion, generateImage, RouterApiError } from '@/lib/nine-router'
+import { chatCompletion, generateImage, isLoginLapsed, RouterApiError } from '@/lib/nine-router'
 import { isUuid } from '@/lib/params'
 import { toReferenceDataUrl } from '@/lib/slide-image'
+import { parseTrialLimits, TRIAL_LIMIT_FIELDS } from '@/lib/trial-limits-options'
+import { TRIAL_OFFER_TAG } from '@/lib/trial-offer'
 import { analyzeTemplates } from '@/lib/template-ai'
 import { parseTemplateEdit } from '@/lib/template-options'
 import { addTemplate, deleteTemplate, importLegacyTemplates, setTemplateActive, TemplateError, updateTemplate } from '@/lib/templates'
+import { VIDEO_ACCESS } from '@/lib/video-access-options'
 import { normalizeWhatsapp } from '@/lib/whatsapp'
 
 export interface FormState {
@@ -74,6 +77,49 @@ export async function saveWhatsappAction(_previous: FormState, formData: FormDat
   return done(number ? t('whatsappForm.saved') : t('whatsappForm.hidden'))
 }
 
+/** Admin › Pengaturan › Editor video. Every server process follows within half a minute. */
+export async function saveVideoAccessAction(_previous: FormState, formData: FormData): Promise<FormState> {
+  const t = await getTranslations('admin')
+
+  const admin = await requireAdmin()
+  const access = VIDEO_ACCESS.find((value) => value === formData.get('access'))
+  const reels = VIDEO_ACCESS.find((value) => value === formData.get('reels'))
+  const publish = VIDEO_ACCESS.find((value) => value === formData.get('publish'))
+  const stock = VIDEO_ACCESS.find((value) => value === formData.get('stock'))
+  if (!access || !reels || !publish || !stock) return failed(t('videoForm.saveFailed'))
+  try {
+    await saveVideoAccess(admin.id, { access, reels, publish, stock })
+  } catch (error) {
+    console.error('[admin] akses editor video gagal disimpan:', describeError(error))
+    return failed(t('videoForm.saveFailed'))
+  }
+  await logAdminAction(admin, 'save_settings', null, { videoAccess: access, reelAccess: reels, reelPublish: publish, stockAccess: stock })
+  refresh()
+  return done(`${t(`videoForm.saved.${access}`)} ${t(`videoForm.savedReels.${reels}`)} ${t(`videoForm.savedPublish.${publish}`)} ${t(`videoForm.savedStock.${stock}`)}`)
+}
+
+/** Admin › Pengaturan › Paket gratis: applies to every free user at the next use; nothing used is taken back. */
+export async function saveTrialLimitsAction(_previous: FormState, formData: FormData): Promise<FormState> {
+  const t = await getTranslations('admin')
+
+  const admin = await requireAdmin()
+  const parsed = parseTrialLimits(Object.fromEntries(TRIAL_LIMIT_FIELDS.map(({ key }) => [key, formData.get(key)])))
+  if ('error' in parsed) {
+    const field = TRIAL_LIMIT_FIELDS.find(({ key }) => key === parsed.error)!
+    return failed(t('trialForm.invalid', { field: t(`trialForm.fields.${field.key}.label`), min: field.min, max: field.max }))
+  }
+  try {
+    await saveTrialLimits(admin.id, parsed.limits)
+  } catch (error) {
+    console.error('[admin] paket gratis gagal disimpan:', describeError(error))
+    return failed(t('trialForm.saveFailed'))
+  }
+  updateTag(TRIAL_OFFER_TAG)
+  await logAdminAction(admin, 'save_settings', null, { trialLimits: parsed.limits })
+  refresh()
+  return done(t('trialForm.saved'))
+}
+
 export type ModelTestResult =
   | { ok: true; message: string; preview: string | null; ms: number }
   | { ok: false; message: string; ms: number }
@@ -100,6 +146,7 @@ export async function testModelAction(kind: 'text' | 'image', model: string): Pr
     const preview = await toReferenceDataUrl(new Uint8Array(Buffer.from(b64, 'base64')))
     return { ok: true, message: t('actions.imageCreatedSuccessfully'), preview, ms: ms() }
   } catch (error) {
+    if (isLoginLapsed(error)) return { ok: false, message: t('actions.providerLoginLapsed'), ms: ms() }
     if (error instanceof RouterApiError) {
       return { ok: false, message: `${error.status ? `HTTP ${error.status}: ` : ''}${error.message}`, ms: ms() }
     }

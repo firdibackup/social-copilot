@@ -423,7 +423,15 @@ export async function listProductGroups(userId: string, accountId: string): Prom
     .filter((group) => group.imageCount > 0)
 }
 
-export async function loadProductImages(userId: string, accountId: string, groupId: string, limit = 2): Promise<ProductImage[]> {
+/** The main photo says which product it is; the others take turns by slide (`turn`), so a carousel sees all of them. */
+function photosForSlide<T>(photos: T[], limit: number, turn: number): T[] {
+  const [main, ...others] = photos
+  if (!main) return []
+  const start = others.length > 0 ? turn % others.length : 0
+  return [main, ...others.slice(start), ...others.slice(0, start)].slice(0, limit)
+}
+
+export async function loadProductImages(userId: string, accountId: string, groupId: string, limit = 2, turn = 0): Promise<ProductImage[]> {
   const group = unwrap(
     await db()
       .from('asset_groups')
@@ -438,12 +446,11 @@ export async function loadProductImages(userId: string, accountId: string, group
     assets: { storage_path: string; is_active: boolean; origin: AssetOrigin; group_position: number | null }[]
   } | null
   if (!group) return []
-  const images = group.assets
+  const photos = group.assets
     .filter(isProductPhoto)
     .sort((left, right) => (left.group_position ?? Number.MAX_SAFE_INTEGER) - (right.group_position ?? Number.MAX_SAFE_INTEGER))
-    .slice(0, limit)
   return Promise.all(
-    images.map(async (image) => {
+    photosForSlide(photos, limit, turn).map(async (image) => {
       const { data, error } = await bucket().download(image.storage_path)
       if (error) throw new Error(`Supabase Storage: ${error.message}`)
       return { dataUrl: await toReferenceDataUrl(new Uint8Array(await data.arrayBuffer())), title: group.title }

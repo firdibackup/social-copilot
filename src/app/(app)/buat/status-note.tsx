@@ -1,24 +1,38 @@
 'use client'
 
 import { useTranslations, useLocale } from 'next-intl'
+import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+import { useEffect } from 'react'
 import { Notice } from '@/components/notice'
 import { PendingSubmit } from '@/components/pending-submit'
+import { showUpgradeDialog } from '@/components/upgrade-dialog'
+import { isFreePublishUsedMessage } from '@/lib/billing-options'
 import { formatDateTime, formatTime } from '@/lib/format'
 import type { PostStory } from '@/lib/post-stories'
 import type { PostThreads } from '@/lib/post-threads'
+import type { PostTikTok } from '@/lib/post-tiktok'
 import type { Post } from '@/lib/posts'
 import { retryStoryAction } from './actions'
 
 const LINK = 'font-medium text-ink underline'
 
 /** What the owner should know about the post's publishing state, above the editor. */
-export function StatusNote({ post }: { post: Post }) {
+export function StatusNote({ post, reel, tiktok }: { post: Post; reel: { projectId: string | null } | null; tiktok: PostTikTok | null }) {
+  const t = useTranslations('editor.statusNote')
   return (
     <>
       <PostNote post={post} />
+      {reel && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <p className="min-w-52 flex-1 text-sm text-ink-muted">{t('reel')}</p>
+          {reel.projectId && <Link href={`/video/${reel.projectId}`} className="inline-flex min-h-10 items-center rounded-lg bg-accent px-3 text-sm font-semibold text-white hover:bg-accent-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">{t('openVideo')}</Link>}
+        </div>
+      )}
       {/* A post for Threads only shows Threads on the post itself. */}
       {post.instagramEnabled && post.threads?.enabled && <ThreadsNote post={post} threads={post.threads} />}
       {post.instagramEnabled && post.story?.enabled && <StoryNote post={post} story={post.story} />}
+      {tiktok?.enabled && <TikTokNote post={post} tiktok={tiktok} />}
     </>
   )
 }
@@ -65,6 +79,7 @@ function PostNote({ post }: { post: Post }) {
       return (
         <div className="space-y-2">
           <Notice tone="error">{post.lastError ?? t('message6')}</Notice>
+          {isFreePublishUsedMessage(post.lastError) && <FreePostsUsed postId={post.id} />}
           {post.isLocked && lockedNote}
         </div>
       )
@@ -73,6 +88,26 @@ function PostNote({ post }: { post: Post }) {
     default:
       return null
   }
+}
+
+/** The worker failed the post because the free plan's automatic posts are used up: the paywall, once per tab. */
+function FreePostsUsed({ postId }: { postId: string }) {
+  const t = useTranslations('editor.statusNote')
+  const router = useRouter()
+  const open = () => void showUpgradeDialog((href) => router.push(href), 'publish')
+
+  useEffect(() => {
+    const key = `paywall-post-${postId}`
+    if (sessionStorage.getItem(key)) return
+    sessionStorage.setItem(key, '1')
+    void showUpgradeDialog((href) => router.push(href), 'publish')
+  }, [postId, router])
+
+  return (
+    <button type="button" onClick={open} className="rounded-lg bg-accent px-3 py-1.5 text-sm font-semibold text-white hover:bg-accent-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
+      {t('seePlans')}
+    </button>
+  )
 }
 
 /** The Threads version of a post that also goes to Instagram: it publishes on its own. */
@@ -109,6 +144,33 @@ function ThreadsNote({ post, threads }: { post: Post; threads: PostThreads }) {
       )
     case 'failed':
       return <Notice tone="error">Threads: {threads.lastError ?? t('message9')}</Notice>
+    default:
+      return null
+  }
+}
+
+/** The TikTok version: it goes out after the post itself and fails on its own. */
+function TikTokNote({ post, tiktok }: { post: Post; tiktok: PostTikTok }) {
+  const t = useTranslations('editor.statusNote')
+
+  switch (tiktok.status) {
+    case 'pending':
+      return <p className="text-sm text-ink-muted">{t(post.status === 'published' ? 'tiktokQueued' : 'tiktokReady')}</p>
+    case 'publishing':
+      return <p className="text-sm text-ink-muted">{t('tiktokPublishing')}</p>
+    case 'published':
+      return (
+        <p className="text-sm text-ink-muted">
+          {t('tiktokPublished')}{' '}
+          {tiktok.permalink && (
+            <a href={tiktok.permalink} target="_blank" rel="noreferrer" className={LINK}>
+              {t('tiktokView')}
+            </a>
+          )}
+        </p>
+      )
+    case 'failed':
+      return <Notice tone="error">TikTok: {tiktok.lastError ?? t('tiktokFailed')}</Notice>
     default:
       return null
   }

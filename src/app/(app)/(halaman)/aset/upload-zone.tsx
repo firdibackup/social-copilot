@@ -2,24 +2,27 @@
 
 import { useTranslations } from 'next-intl'
 
-import { ImagePlus } from 'lucide-react'
+import { ImageDown, ImagePlus, LoaderCircle } from 'lucide-react'
 import { useRouter } from 'next/navigation'
-import { useId, useRef, useState, type DragEvent } from 'react'
+import { useId, useRef, useState, type DragEvent, type FormEvent } from 'react'
 import { isStorageFull, showStorageFullDialog } from '@/components/storage-full'
-import { prepareAndUpload } from '@/components/upload-button'
 import type { AssetGroup } from '@/lib/assets'
-import { tagAssetsAction } from './actions'
-import { FIELD, INITIAL_STATE } from './ui'
+import { UPLOAD_LIMITS } from '@/lib/video/options'
+import { importPhotoFromUrlAction } from './actions'
+import type { PhotoChoice, PhotoQueue } from './photo-queue'
+import { FIELD, SECONDARY_BUTTON } from './ui'
 
 interface UploadZoneProps {
   creditCost: number
   groups: AssetGroup[]
   /** Preselected product, from the product filter. */
   defaultGroupId: string | null
+  photos: PhotoQueue
+  take: (files: readonly File[], photo: PhotoChoice) => void
 }
 
 /** Drop or pick photos, optionally straight into a product, and have AI tag them afterwards. */
-export function UploadZone({ groups, defaultGroupId, creditCost }: UploadZoneProps) {
+export function UploadZone({ groups, defaultGroupId, creditCost, photos, take }: UploadZoneProps) {
   const t = useTranslations('assets')
   const router = useRouter()
   const inputRef = useRef<HTMLInputElement>(null)
@@ -27,8 +30,9 @@ export function UploadZone({ groups, defaultGroupId, creditCost }: UploadZonePro
   const [groupId, setGroupId] = useState(defaultGroupId ?? '')
   const [autoTag, setAutoTag] = useState(true)
   const [dragging, setDragging] = useState(false)
-  const [progress, setProgress] = useState<string | null>(null)
-  const [messages, setMessages] = useState<{ errors: string[]; note: string | null }>({ errors: [], note: null })
+  const [address, setAddress] = useState('')
+  const [fetching, setFetching] = useState(false)
+  const [fromUrl, setFromUrl] = useState<{ error: string | null; done: string | null }>({ error: null, done: null })
 
   const [lastDefault, setLastDefault] = useState(defaultGroupId)
   if (lastDefault !== defaultGroupId) {
@@ -36,44 +40,32 @@ export function UploadZone({ groups, defaultGroupId, creditCost }: UploadZonePro
     setGroupId(defaultGroupId ?? '')
   }
 
-  async function upload(files: File[]) {
-    const images = files.filter((file) => file.type.startsWith('image/'))
-    if (images.length === 0) return
-    const uploaded: string[] = []
-    const errors: string[] = []
-    for (const [index, file] of images.entries()) {
-      setProgress(t('uploadZone.text1', { v0: index + 1, v1: images.length }))
-      const result = await prepareAndUpload(file, groupId || undefined)
-      if ('asset' in result) uploaded.push(result.asset.id)
-      else if (isStorageFull(result.error)) {
-        // The rest would hit the same wall: stop, say it once, and offer the cleanup.
-        const left = images.length - index
-        errors.push(left === 1 ? t('uploadZone.text2', { v0: file.name }) : t('uploadZone.text3', { v0: left }))
-        void showStorageFullDialog((href) => router.push(href))
-        break
-      } else errors.push(`${file.name}: ${result.error}`)
-    }
+  const send = (files: readonly File[]) => { if (files.length) take(files, { groupId, autoTag }) }
 
-    let note: string | null = null
-    if (uploaded.length > 0 && autoTag) {
-      setProgress(t('uploadZone.text4'))
-      const data = new FormData()
-      for (const assetId of uploaded) data.append('id', assetId)
-      const tagged = await tagAssetsAction(INITIAL_STATE, data).catch(() => ({ error: t('uploadZone.text5'), success: null }))
-      if (tagged.error) note = t('uploadZone.text6', { v0: tagged.error })
+  async function fetchPhoto(event: FormEvent) {
+    event.preventDefault()
+    if (fetching || !address.trim()) return
+    setFromUrl({ error: null, done: null })
+    setFetching(true)
+    const result = await importPhotoFromUrlAction(address, groupId).catch(() => ({ error: t('uploadZone.text5') }))
+    setFetching(false)
+    if ('error' in result) {
+      setFromUrl({ error: result.error, done: null })
+      if (isStorageFull(result.error)) void showStorageFullDialog((href) => router.push(href))
+      return
     }
-    setProgress(null)
-    setMessages({ errors, note })
-    if (uploaded.length > 0) router.refresh()
+    setAddress('')
+    setFromUrl({ error: null, done: t('fromUrl.done') })
+    router.refresh()
+    if (autoTag) void photos.tagLater(result.asset.id)
   }
 
   function drop(event: DragEvent<HTMLDivElement>) {
     event.preventDefault()
     setDragging(false)
-    if (progress === null) void upload(Array.from(event.dataTransfer.files))
+    send([...event.dataTransfer.files])
   }
 
-  const busy = progress !== null
   return (
     <section data-tour="aset-unggah" aria-label={t('uploadZone.text7')} className="space-y-2">
       <div
@@ -98,26 +90,24 @@ export function UploadZone({ groups, defaultGroupId, creditCost }: UploadZonePro
           onChange={(event) => {
             const files = Array.from(event.target.files ?? [])
             event.target.value = ''
-            if (files.length > 0) void upload(files)
+            send(files)
           }}
         />
         <button
           type="button"
           onClick={() => inputRef.current?.click()}
-          disabled={busy}
-          className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-accent-deep disabled:opacity-60"
+          className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-accent-deep"
         >
           <ImagePlus size={16} aria-hidden="true" />
-          {progress ?? t('uploadZone.text7')}
+          {t('uploadZone.text7')}
         </button>
-        <p className="hidden text-sm text-ink-muted lg:block">{t('uploadZone.text8')}</p>
+        <p className="text-sm text-ink-muted">{t('uploadZone.text8', { megabytes: UPLOAD_LIMITS.image.bytes / 1024 / 1024 })}</p>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:ml-auto">
           <label htmlFor={`${id}-produk`} className="flex items-center gap-2 text-sm text-ink">
             <span className="shrink-0">{t('uploadZone.text9')}</span>
             <select
               id={`${id}-produk`}
               value={groupId}
-              disabled={busy}
               onChange={(event) => setGroupId(event.target.value)}
               className={`${FIELD} max-w-48 min-h-9`}
             >
@@ -133,7 +123,6 @@ export function UploadZone({ groups, defaultGroupId, creditCost }: UploadZonePro
             <input
               type="checkbox"
               checked={autoTag}
-              disabled={busy}
               onChange={(event) => setAutoTag(event.target.checked)}
               className="size-4 accent-teal-700"
             />
@@ -141,14 +130,38 @@ export function UploadZone({ groups, defaultGroupId, creditCost }: UploadZonePro
           </label>
         </div>
       </div>
-      {(messages.errors.length > 0 || messages.note) && (
-        <ul role="alert" className="space-y-0.5 text-sm text-red-700">
-          {messages.errors.map((error) => (
-            <li key={error}>{error}</li>
-          ))}
-          {messages.note && <li className="text-amber-700">{messages.note}</li>}
-        </ul>
-      )}
+      <form onSubmit={fetchPhoto} className="rounded-xl border border-hairline bg-paper p-4">
+        <label htmlFor={`${id}-alamat`} className="block text-sm font-medium text-ink">{t('fromUrl.label')}</label>
+        <div className="mt-2 flex flex-col gap-2 sm:flex-row">
+          <input
+            id={`${id}-alamat`}
+            type="text"
+            inputMode="url"
+            autoComplete="off"
+            spellCheck={false}
+            value={address}
+            disabled={fetching}
+            placeholder={t('fromUrl.placeholder')}
+            aria-describedby={`${id}-alamat-petunjuk`}
+            aria-invalid={fromUrl.error !== null}
+            onChange={(event) => {
+              setAddress(event.target.value)
+              setFromUrl({ error: null, done: null })
+            }}
+            className={`${FIELD} min-w-0 sm:flex-1`}
+          />
+          <button type="submit" disabled={fetching || !address.trim()} className={`${SECONDARY_BUTTON} shrink-0`}>
+            {fetching ? <LoaderCircle size={16} className="animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <ImageDown size={16} aria-hidden="true" />}
+            {fetching ? t('fromUrl.busy') : t('fromUrl.button')}
+          </button>
+        </div>
+        <p id={`${id}-alamat-petunjuk`} className="mt-2 text-xs text-ink-muted">{t('fromUrl.hint')}</p>
+        {fromUrl.error && <p role="alert" className="mt-2 text-sm text-red-700">{fromUrl.error}</p>}
+        {fromUrl.done && <p role="status" className="mt-2 text-sm text-emerald-700">{fromUrl.done}</p>}
+      </form>
+      {photos.tagging && <p role="status" className="flex items-center gap-2 text-sm text-ink-muted"><LoaderCircle size={14} className="animate-spin motion-reduce:animate-none" aria-hidden="true" />{t('uploadZone.text4')}</p>}
+      {photos.notes.error && <p role="alert" className="text-sm text-red-700">{photos.notes.error}</p>}
+      {photos.notes.tags && <p role="alert" className="text-sm text-amber-700">{photos.notes.tags}</p>}
     </section>
   )
 }

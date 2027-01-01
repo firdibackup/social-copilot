@@ -226,7 +226,7 @@
     }
   },
   "momentBrief": "Sales moment: {name}, {date}{approximate, select, true { (estimated date, may shift)} other {}}. Tie it to this brand's products and customers. Don't invent discounts, prices or promo terms: write [your discount] or [promo terms] when there is no data.",
-  "trendBrief": "This idea comes from a {source} story ({date}): \"{title}\". Summary: {summary} Use only facts from this story and don't add numbers or claims. Tie it to this brand's business and customers, rewrite it in your own words, and credit the source on the last slide: \"Source: {source}\".",
+  "trendBrief": "This idea comes from a {source} story: \"{title}\". Summary: {summary} Use only facts from this story and don't add numbers or claims. Tie it to this brand's business and customers, rewrite it in your own words, and credit the source on the last slide: \"Source: {source}\".",
   "filters": {
     "all": "All",
     "category": {
@@ -260,7 +260,9 @@
     "fit": "Fit {score}",
     "continue": "Continue",
     "open": "Open carousel",
-    "draft": "Not finished"
+    "reel": "Make a Reel",
+    "draft": "Not finished",
+    "reelOpen": "Open the Reel"
   },
   "locked": {
     "title": "{count, plural, one {# more idea} other {# more ideas}} with a Lite subscription",
@@ -278,10 +280,12 @@
   "errors": {
     "missing": "This idea is no longer on the list. Reload the page.",
     "locked": "This idea needs a Lite subscription.",
-    "failed": "The idea couldn't be opened. Try again in a moment."
+    "failed": "The idea couldn't be opened. Try again in a moment.",
+    "reelFailed": "The Reel couldn't be made. Try again in a moment."
   },
   "tabs": {
     "trends": "Today's Trends",
+    "tiktok": "Viral on TikTok",
     "moments": "Sales Moments",
     "saved": "Saved"
   },
@@ -289,5 +293,82 @@
     "boosted": "From Boost FYP",
     "scripted": "Script ready",
     "noScript": "No script yet"
+  },
+  "reel": {
+    "title": "Make a Reel",
+    "style": "Text style",
+    "styleLater": "You can change it later in the editor.",
+    "explain": "The script is written first for you to read. The video is made only once you approve it.",
+    "voice": "Voice",
+    "sound": {
+      "Ardi": "Male",
+      "Gadis": "Female",
+      "Andrew": "Male, English",
+      "Ava": "Female, English"
+    },
+    "music": "Music",
+    "withMusic": "Background music",
+    "noMusic": "No music",
+    "credit": "Writing the script uses no credits. Once you approve it, the price is that of a 5-slide carousel, and it comes back if the video fails or is cancelled.",
+    "check": "The script is written from the news story. Check its numbers and names before you approve. The video may contain pieces of TikTok films with their maker named; replace any you may not use before publishing.",
+    "cancel": "Cancel",
+    "make": "Write the script",
+    "starting": "Preparing…",
+    "mine": "My videos",
+    "spent": "Your allowance is not enough to make a Reel.",
+    "spentText": "You can still edit and download the videos you have.",
+    "options": "See the options",
+    "explainTikTok": "We write a new script on this topic for you to read. Once you approve it, the video is made with its own voice and subtitles. Pieces of the TikTok film are used without its sound, with its maker named.",
+    "pillar": "Content pillar",
+    "pillarNone": "No pillar, general news",
+    "checkTikTok": "Check the facts and numbers before you approve. What a TikTok says may not be true.",
+    "rights": "I have permission to use pieces of this video, or will replace them before publishing.",
+    "length": "Length",
+    "lengths": {
+      "ringkas": {
+        "name": "Short, 40 to 50 seconds",
+        "hint": "Tight, with every key fact still in it."
+      },
+      "lengkap": {
+        "name": "Full, 60 to 90 seconds",
+        "hint": "Room for background and examples."
+      },
+      "panjang": {
+        "name": "Long, up to about 2.5 minutes",
+        "hint": "For stories with a lot in them."
+      }
+    }
+  },
+  "tiktok": {
+    "about": "The videos liked fastest on TikTok’s topic pages in the last 7 days. TikTok does not show view counts here, so the order uses likes per hour.",
+    "pillars": "Content pillars",
+    "all": "All",
+    "noPillar": "Outside your pillars",
+    "general": "General",
+    "noStrategy": "Fill in your content strategy to match each trend with your content pillars.",
+    "toBrand": "Open Brand",
+    "matching": "Matching with your content pillars…",
+    "matchFailed": "Trends are not matched with your content pillars yet.",
+    "retry": "Try again",
+    "loadFailed": "The TikTok trends could not be loaded. Try reloading the page.",
+    "empty": "No TikTok trends yet. The list is filled every 3 hours.",
+    "emptyPillar": "No trends for this pillar yet. Try another one.",
+    "likes": "{count} likes",
+    "perHour": "{count} an hour",
+    "angle": "Angle",
+    "watch": "Watch @{maker}’s video on TikTok",
+    "made": "Made",
+    "reel": "Make a Reels",
+    "openReel": "Open Reels",
+    "carousel": "Make a carousel",
+    "opening": "Preparing…",
+    "hide": "Ignore",
+    "hideOne": "Ignore: {title}",
+    "hidden": "Ignored: {title}",
+    "undo": "Undo",
+    "hideFailed": "Could not be changed. Try again in a moment.",
+    "rightsMissing": "First tick the box about permission to use pieces of the video.",
+    "brief": "This idea comes from a topic that is popular on TikTok, posted by @{maker}. Topic: \"{title}\". Content: {summary} The maker’s caption: \"{caption}\". Suggested angle: {angle} Use only the facts above, add no numbers or claims, and write the maker’s opinions as opinions. Connect it to this brand’s business and customers in your own words. Name the source on the last slide: \"Source: @{maker} (TikTok)\".",
+    "note": "Titles, summaries and angles are written by AI from the video’s caption. The rights to the video stay with its maker. A carousel uses only the topic, not the video."
   }
 }

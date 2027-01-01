@@ -5,6 +5,7 @@ import { getLocale, getTranslations } from 'next-intl/server'
 import { requireAccount } from '@/lib/auth'
 import { inspectCaption } from '@/lib/caption'
 import { describeError } from '@/lib/errors'
+import { freePublishProblem } from '@/lib/free-publish'
 import { parseWibInput } from '@/lib/format'
 import { isUuid } from '@/lib/params'
 import { getPost, PostLockedError, schedulePost } from '@/lib/posts'
@@ -44,6 +45,8 @@ export async function fillSlotAction(postId: unknown, slot: unknown): Promise<st
       assetIds: post.media.map((item) => item.assetId),
     }, locale)
     if (problem) return problem
+    const freeProblem = post.instagramEnabled ? await freePublishProblem(userId, postId, locale) : null
+    if (freeProblem) return freeProblem
     await schedulePost(userId, postId, at, locale)
   } catch (error) {
     if (error instanceof PostLockedError) return error.message

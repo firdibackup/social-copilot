@@ -563,3 +563,99 @@ dialog[open] {
     transform: none;
   }
 }
+
+/*
+ * The video editor in two sets of colours. The dark one renames the tokens for everything inside it, so a component
+ * says bg-white or text-ink once and is right in both. Words on the accent colour stay white.
+ */
+.video-editor {
+  /* The page's own colour is worked out before the dark theme. */
+  scrollbar-color: var(--color-zinc-300) transparent;
+  --editor-back: #dde0e4;
+  --editor-stage: #ebecf1;
+  --tone-clip: #1d5e6a;
+  --tone-text: #fff0c7;
+  --tone-text-line: #eccb73;
+  --tone-text-ink: #6b4700;
+  --tone-overlay: #ffe1ec;
+  --tone-overlay-line: #f2aac6;
+  --tone-overlay-ink: #8a2452;
+  --tone-caption: #e9e5ff;
+  --tone-caption-line: #c9c0ff;
+  --tone-caption-ink: #4336b8;
+  --tone-voice: #d9f7e8;
+  --tone-voice-line: #7fd9ae;
+  --tone-voice-ink: #0f5c39;
+  --tone-music: #d6ebff;
+  --tone-music-line: #9acbf5;
+  --tone-music-ink: #124a7a;
+}
+
+.video-editor[data-theme='dark'] {
+  color-scheme: dark;
+  color: #edeef0;
+  --editor-back: #0b0c0e;
+  --editor-stage: #101113;
+  --color-white: #1a1b1e;
+  --color-paper: #1a1b1e;
+  --color-surface: #1a1b1e;
+  --color-ink: #edeef0;
+  --color-text: #edeef0;
+  --color-ink-muted: #9fa3ab;
+  --color-text-secondary: #9fa3ab;
+  --color-ink-soft: #9a9ea6;
+  --color-hairline: #2d2f34;
+  --color-border: #2d2f34;
+  --color-accent: #7a6eff;
+  --color-primary: #7a6eff;
+  --color-accent-deep: #b8b0ff;
+  --color-primary-hover: #b8b0ff;
+  --color-accent-soft: #322f55;
+  --color-lavender: #322f55;
+  --color-zinc-50: #222327;
+  --color-zinc-100: #292b2f;
+  --color-zinc-200: #36393e;
+  --color-zinc-300: #44474e;
+  --color-zinc-400: #6b6f78;
+  --color-zinc-500: #9fa3ab;
+  --color-zinc-600: #b4b7be;
+  --color-zinc-700: #cfd1d6;
+  --color-zinc-800: #dfe0e4;
+  --color-zinc-900: #edeef0;
+  --color-red-50: #3a1f22;
+  --color-red-200: #6b2f35;
+  --color-red-700: #ff8f8f;
+  --color-red-800: #ffb3b3;
+  --color-amber-50: #35290f;
+  --color-amber-100: #453512;
+  --color-amber-800: #f3c969;
+  --color-amber-900: #f6d58a;
+  --color-amber-950: #fbe6b5;
+  --tone-text: #99562f;
+  --tone-text-line: #b56b40;
+  --tone-text-ink: #ffffff;
+  --tone-overlay: #7a3355;
+  --tone-overlay-line: #96456c;
+  --tone-overlay-ink: #ffffff;
+  --tone-caption: #4b4296;
+  --tone-caption-line: #6358b8;
+  --tone-caption-ink: #ffffff;
+  --tone-voice: #22643f;
+  --tone-voice-line: #2c8560;
+  --tone-voice-ink: #ffffff;
+  --tone-music: #2a4c8c;
+  --tone-music-line: #3b62ad;
+  --tone-music-ink: #ffffff;
+}
+
+.video-editor[data-theme='dark'] .text-white {
+  color: #ffffff;
+}
+
+.video-editor[data-theme='dark'] .bg-accent.text-white:not(:disabled) {
+  background-color: #6558f5;
+}
+
+.video-editor[data-theme='dark'] .bg-accent.text-white:hover:not(:disabled) {
+  background-color: #5145d8;
+}

@@ -106,6 +106,7 @@
   },
   "cards": {
     "design": "Desain",
+    "designHint": "Pilih tampilan semua konten di sini: Template Carousely atau Desain AI dari acuanmu.",
     "failed": "Gagal menghubungi server. Coba lagi.",
     "noResults": "Tidak ada hasil.",
     "noAccounts": "Tidak ada akun publik yang ditemukan. Coba username atau kata kunci lain.",
@@ -188,6 +189,7 @@
     "failedSlides": "{count} slide gagal, ulangi di Buat.",
     "contentNumber": "konten {number}",
     "quotaShare": "≈ {share} kuota",
+    "trialTotal": "Memakai {count} dari {left} konten gratis",
     "stages": {
       "writing": "Menulis skrip…",
       "review": "Skrip siap, lanjutkan di Buat",
@@ -345,7 +347,10 @@
     "productMissing": "Produk tidak ditemukan atau tidak memiliki foto aktif. Pilih ulang produk.",
     "conversationMissing": "Percakapan tidak ditemukan.",
     "deleteFailed": "Gagal menghapus percakapan. Coba lagi.",
-    "quota": "Kuota AI tidak cukup: rencana ini butuh ≈ {needed} kuota, sisa ≈ {remaining}. Kurangi jumlah konten atau perpanjang di halaman Langganan."
+    "quota": "Kuota AI tidak cukup: rencana ini butuh ≈ {needed} kuota, sisa ≈ {remaining}. Kurangi jumlah konten atau perpanjang di halaman Langganan.",
+    "trialCount": "Konten gratismu tinggal {count}. Hapus beberapa konten dari rencana, atau berlangganan untuk membuat lebih banyak.",
+    "trialSlides": "Konten gratis paling banyak {count} slide. Pendekkan skrip yang tersimpan di Buat, atau berlangganan untuk lebih.",
+    "templateMissing": "Template tidak ditemukan. Pilih ulang desainnya."
   },
   "scheduleActions": {
     "select": "Pilih 1–20 konten untuk dijadwalkan.",

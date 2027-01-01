@@ -7,7 +7,9 @@ import { loadAttachment, removeAttachment } from './attachments'
 import { aiTemplateCost } from './billing-options'
 import { getBillingCatalog } from './billing-catalog'
 import { getBrandKit } from './brand'
+import { postColors } from './brand-presets'
 import { getAppSettings, writerModel } from './app-settings'
+import { sourceAndDay } from './boost-article'
 import { loadBoostSource, makeBoostCover, storeCover, type BoostCover } from './boost-job'
 import { addBadge, addSourceLine, badgeSpot, boostScriptText, markOpinion, pageFont, textCardPage } from './boost-layout'
 import { fetchNewsPhoto } from './boost-photo'
@@ -42,7 +44,7 @@ const SHAPE_SIZES: Record<SlotShape, string> = { wide: '1536x1024', square: '102
 /** One picture by the image model. Paid with the post (fillTemplateText's cost), as a Desain AI post's images are: logged at no charge. */
 async function drawPicture(job: ContentJob, input: { prompt: string; size: string; images: string[] }, purpose: string, signal: AbortSignal): Promise<Buffer> {
   const b64 = await runLogged(job.user_id, 'content_slide', { purpose, postId: job.post_id, prompt: input.prompt },
-    () => generateImage(input, undefined, signal), { logOutput: () => null })
+    () => generateImage({ ...input, group: job.post_id }, undefined, signal), { logOutput: () => null })
   return Buffer.from(b64, 'base64')
 }
 
@@ -63,14 +65,15 @@ async function drawSlotPhoto(job: ContentJob, prompt: string, shape: SlotShape, 
   return asset.id
 }
 
-async function saveSlides(job: ContentJob, caption: string, slides: RenderedSlide[], locale: 'id' | 'en'): Promise<void> {
+export async function saveSlides(job: ContentJob, caption: string, slides: RenderedSlide[], locale: 'id' | 'en'): Promise<void> {
   const stored: string[] = []
   const made: { full: string; background: string }[] = []
   const blob = (bytes: Buffer) => new Blob([new Uint8Array(bytes)], { type: 'image/jpeg' })
   try {
     for (const slide of slides) {
       const { width, height } = slide.doc
-      const full = await createAsset(job.user_id, blob(slide.full), width, height, { accountId: job.account_id, origin: 'upload', locale })
+      // A result, as a Desain AI slide is: Aset shows it under Hasil AI, and no template takes it for one of the owner's photos.
+      const full = await createAsset(job.user_id, blob(slide.full), width, height, { accountId: job.account_id, origin: 'ai', locale })
       stored.push(full.id)
       // The background is the slide's own layer image: kept out of Aset, like every other layer picture.
       const background = await createAsset(job.user_id, blob(slide.background), width, height,
@@ -259,7 +262,7 @@ export async function processTemplateJob(job: ContentJob): Promise<void> {
         cover = made
       })
     }
-    const tint = request.original ? null : brandTint(kit.colors ?? [])
+    const tint = request.original ? null : brandTint(postColors(request.palette, kit.colors ?? []))
     for (let start = 0; start < pictures.length; start += PHOTO_SLOTS) {
       await Promise.all(pictures.slice(start, start + PHOTO_SLOTS).map(draw => draw()))
       await watch.check()
@@ -280,7 +283,7 @@ export async function processTemplateJob(job: ContentJob): Promise<void> {
     const pagePictures = doc.pages.map((_, index) => ({ ...own[index] }))
     doc = placePagePhotos(tint ? applyBrandColors(doc, set.slug, tint).doc : doc, pagePictures)
     if (boostSource) {
-      const sourceLine = `${label}: ${boostSource.story.source} · ${boostSource.story.date}`
+      const sourceLine = `${label}: ${sourceAndDay(boostSource.story)}`
       doc = { ...doc, pages: doc.pages.map((page, index) => {
         const sourced = index === doc.pages.length - 1 ? addSourceLine(page, sourceLine, pageFont(page)) : page
         return index === 0 && coverNode && made?.label ? creditBadge(sourced, coverNode.id, made.label) : sourced

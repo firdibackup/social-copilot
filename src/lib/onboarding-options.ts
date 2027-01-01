@@ -69,7 +69,7 @@ export type ChoiceQuestion = keyof typeof CHOICE_QUESTIONS
  * 'brand' and 'logo' are from the username flow before the Instagram login became required, kept for older rows.
  */
 export const ONBOARDING_STEPS = [
-  'instagram', 'goal', 'website', 'language', 'style', 'posts', 'frequency', 'handler', 'skill', 'referral', 'confirm', 'brand', 'logo', 'done',
+  'instagram', 'goal', 'website', 'language', 'style', 'look', 'posts', 'frequency', 'handler', 'skill', 'referral', 'confirm', 'brand', 'logo', 'done',
 ] as const
 export type OnboardingStep = (typeof ONBOARDING_STEPS)[number]
 export const isOnboardingStep = (value: unknown): value is OnboardingStep =>

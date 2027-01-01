@@ -7,6 +7,8 @@ const JPEG_QUALITY = 90
 /** Slides sent back to 9Router as references: small enough that another slide, a brand reference and the logo fit 1 MB. */
 const REFERENCE_WIDTH = 640
 const REFERENCE_QUALITY = 80
+const SYSTEM_EDGE = 768
+const SYSTEM_QUALITY = 72
 const WEBSITE_QUALITY = 85
 const PHOTO_MAX_EDGE = 1600
 /** Above any photo the app takes; a small file declaring huge dimensions would otherwise be decoded in full. */
@@ -33,6 +35,18 @@ async function encode(build: () => Sharp): Promise<Buffer> {
   }
 }
 
+/** A centre crop towards `aspect` (width / height) that takes at most `edgeTrim` of the cut side off each edge. */
+async function trimTowards(png: Buffer, aspect: number, edgeTrim: number): Promise<Buffer> {
+  const { width = 0, height = 0 } = await sharp(png).metadata()
+  const tall = width / height < aspect
+  const side = tall ? height : width
+  const cut = Math.min(Math.round(side - (tall ? width / aspect : height * aspect)), Math.floor(side * edgeTrim) * 2)
+  if (cut < 2) return png
+  const start = Math.floor(cut / 2)
+  const region = tall ? { left: 0, top: start, width, height: height - cut } : { left: start, top: 0, width: width - cut, height }
+  return encode(() => sharp(png).extract(region).png({ compressionLevel: 1 }))
+}
+
 const PROCESSING_ERROR = 'Foto tidak bisa diproses. Coba foto lain.'
 
 async function encodeStoredJpeg(
@@ -56,6 +70,34 @@ export async function toSlideJpeg(bytes: Uint8Array, format: ImageFormat): Promi
     sharp(bytes).rotate().resize(width, height, { fit: 'cover' }).flatten({ background: '#ffffff' }).jpeg({ quality: Math.round(quality * 100) }),
   )
   return { bytes: new Uint8Array(data), width: attempt.width, height: attempt.height }
+}
+
+/**
+ * The provider's image fitted whole into the format (pola slides): scaled down, never cropped, the sides filled with
+ * the colour of its left edge, so a 3:4 image keeps its top logo row and its bottom button and dots. The edge colour is
+ * the per-channel median of the pixels 2–7 px in from the left, between 35% and 62% of the height (SPEK-POLA-GPT.md).
+ * Returns a PNG, so the slide is compressed only once, afterwards.
+ *
+ * `edgeTrim` lets each edge lose up to that fraction first, towards the format: a template slide that comes back a
+ * little off 4:5 (1056×1392 instead of 1122×1402) then fills the frame instead of getting coloured side bars
+ * (owner, 2026-12-23). Only what the trim cannot reach is padded. A pola slide keeps 0, so its logo row and button stay.
+ */
+export async function padToFormat(bytes: Uint8Array, format: ImageFormat, edgeTrim = 0): Promise<Uint8Array> {
+  const { width, height } = IMAGE_FORMATS[format]
+  const whole = await encode(() => sharp(bytes).rotate().flatten({ background: '#ffffff' }).png({ compressionLevel: 1 }))
+  const upright = edgeTrim > 0 ? await trimTowards(whole, width / height, edgeTrim) : whole
+  const { data, info } = await sharp(upright).raw().toBuffer({ resolveWithObject: true })
+  const channels: number[][] = [[], [], []]
+  for (let x = 2; x < Math.min(8, info.width); x += 1) {
+    for (let y = Math.floor((info.height * 35) / 100); y < Math.floor((info.height * 62) / 100); y += 10) {
+      const offset = (y * info.width + x) * info.channels
+      for (let channel = 0; channel < 3; channel += 1) channels[channel].push(data[offset + channel])
+    }
+  }
+  const [r, g, b] = channels.map((values) => values.sort((first, second) => first - second)[Math.floor(values.length / 2)] ?? 255)
+  return new Uint8Array(
+    await encode(() => sharp(upright).resize(width, height, { fit: 'contain', background: { r, g, b } }).png({ compressionLevel: 1 })),
+  )
 }
 
 export async function toWebsiteJpeg(bytes: Uint8Array): Promise<SlideImage> {
@@ -101,6 +143,20 @@ export async function toPhotoJpeg(bytes: Uint8Array): Promise<SlideImage> {
 }
 
 /** A small JPEG data URL of a stored slide, for 9Router to keep its look in another image. */
+/**
+ * A design image for template mode (SPEK-TEMPLATE-SISTEM §7): 768 px on its long side at quality 72, so three
+ * template slides, the cover and the slide before fit one request with room to spare.
+ */
+export async function toSystemDataUrl(bytes: Uint8Array): Promise<string> {
+  try {
+    const data = await sharp(bytes, { limitInputPixels: MAX_INPUT_PIXELS }).autoOrient()
+      .resize(SYSTEM_EDGE, SYSTEM_EDGE, { fit: 'inside', withoutEnlargement: true }).jpeg({ quality: SYSTEM_QUALITY }).toBuffer()
+    return `data:image/jpeg;base64,${data.toString('base64')}`
+  } catch (error) {
+    throw new SlideImageError(error instanceof Error ? error.message : 'Gambar tidak bisa dibaca')
+  }
+}
+
 export async function toReferenceDataUrl(bytes: Uint8Array, maxWidth = REFERENCE_WIDTH): Promise<string> {
   try {
     const metadata = await sharp(bytes, { limitInputPixels: MAX_INPUT_PIXELS }).metadata()

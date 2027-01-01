@@ -5,8 +5,8 @@ import { imageModel } from './app-settings'
 import { deleteAsset, listProductGroups, loadAssetBytes } from './assets'
 import { loadAttachment, removeAttachment, saveAttachment, type Attachment } from './attachments'
 import { getBillingCatalog } from './billing-catalog'
-import { TRIAL_LIMITS } from './billing-options'
 import { reviseSlide } from './content-ai'
+import { postLook } from './content-jobs'
 import { describeError } from './errors'
 import { GenerationCancelled, queuedEditActive, watchGeneration } from './generation-cancellation'
 import { drawImage, imageLog } from './image-ai'
@@ -83,7 +83,7 @@ function answered<T>({ data, error }: { data: T; error: { message: string } | nu
 export async function assertSlideEditAffordable(userId: string): Promise<void> {
   const trial = await trialStatus(userId)
   if (trial) {
-    if (trial.revisionUsed >= TRIAL_LIMITS.revision) throw new TrialLimitError()
+    if (trial.revisionUsed >= trial.limits.revision) throw new TrialLimitError()
     return
   }
   const [{ remaining, period }, { catalog }] = await Promise.all([remainingCredits(userId), getBillingCatalog()])
@@ -268,7 +268,7 @@ const isCancelled = async (id: string) =>
 async function makeRevision(job: SlideEditJobRow, watch: Awaited<ReturnType<typeof watchGeneration>>): Promise<void> {
   const { user_id: userId, account_id: accountId, post_id: postId, asset_id: assetId } = job
   const { instruction, language, attachmentPath } = job.payload
-  const [post, source] = await Promise.all([getPost(userId, postId), findSlideByAsset(userId, assetId)])
+  const [post, source, { palette, language: postLanguage }] = await Promise.all([getPost(userId, postId), findSlideByAsset(userId, assetId), postLook(userId, postId)])
   const index = post ? post.media.findIndex((item) => item.assetId === assetId) : -1
   if (!post || index < 0) throw new SlideEditError('changed')
   if (!isEditable(post)) throw new SlideEditError('locked')
@@ -311,6 +311,9 @@ async function makeRevision(job: SlideEditJobRow, watch: Awaited<ReturnType<type
         edit: { image, instruction, change },
         attachment: attachment ? { dataUrl: attachment, note: instruction } : null,
         slide: post.media.length > 1 ? { index: index + 1, count: post.media.length, role: kept.role } : null,
+        palette,
+        language: postLanguage,
+        postId,
       }, watch.signal)
       await watch.check()
       newAssetId = await storeSlideImage(userId, accountId, drawn, format, kept.includeLogo)

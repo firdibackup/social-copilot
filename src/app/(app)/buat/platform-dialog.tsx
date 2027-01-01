@@ -4,9 +4,8 @@ import { useTranslations } from 'next-intl'
 
 import { X } from 'lucide-react'
 import { useState, useTransition, type ReactNode, type RefObject } from 'react'
-import { InstagramIcon } from '@/components/instagram-icon'
 import { Notice } from '@/components/notice'
-import { ThreadsIcon } from '@/components/threads-icon'
+import { InstagramIcon, ThreadsIcon, TikTokIcon } from '@/components/platform-icons'
 import { setPlatformsAction } from './actions'
 
 
@@ -21,12 +20,14 @@ interface PlatformDialogProps {
   threads: { enabled: boolean; username: string | null; link: ThreadsLink; locked: boolean }
   /** The first slide as a Story too, once the feed post is out. */
   story: { enabled: boolean; locked: boolean }
+  /** TikTok has a form of its own, because its choices are made per post. Null hides the row. */
+  tiktok: { name: string | null; link: ThreadsLink; enabled: boolean; onOpen: () => void } | null
 }
 
 /**
  * Posting ke mana: Instagram (with its Story) and Threads on or off for this post, each with the account it goes to.
  */
-export function PlatformDialog({ dialogRef, postId, instagram, threads, story }: PlatformDialogProps) {
+export function PlatformDialog({ dialogRef, postId, instagram, threads, story, tiktok }: PlatformDialogProps) {
   const t = useTranslations('editor.platformDialog')
 
   const FAILED = t('message1')
@@ -132,6 +133,15 @@ export function PlatformDialog({ dialogRef, postId, instagram, threads, story }:
             disabled={threads.locked || (threads.link !== 'active' && !threadsOn)}
             note={threadsNote}
           />
+          {tiktok && (
+            <TikTokRow
+              {...tiktok}
+              onOpen={() => {
+                dialogRef.current?.close()
+                tiktok.onOpen()
+              }}
+            />
+          )}
         </ul>
         {error && <Notice tone="error">{error}</Notice>}
         <div className="flex justify-end gap-2">
@@ -167,7 +177,7 @@ interface PlatformRowProps {
   children?: ReactNode
 }
 
-function PlatformRow({ icon, name, username, checked, onChange, disabled, note, children }: PlatformRowProps) {
+export function PlatformRow({ icon, name, username, checked, onChange, disabled, note, children }: PlatformRowProps) {
   const t = useTranslations('editor.platformDialog')
 
   return (
@@ -193,11 +203,50 @@ function PlatformRow({ icon, name, username, checked, onChange, disabled, note, 
         >
           <span
             aria-hidden="true"
-            className={`absolute top-0.5 left-0.5 size-5 rounded-full bg-white shadow transition-transform ${checked ? 'translate-x-4' : ''}`}
+            className={`absolute top-0.5 left-0.5 size-5 rounded-full bg-[#fff] shadow transition-transform ${checked ? 'translate-x-4' : ''}`}
           />
         </button>
       </div>
       {children}
+    </li>
+  )
+}
+
+/** TikTok in the list: whether the post goes there, and the way to its form. */
+export function TikTokRow({ name, link, enabled, onOpen }: NonNullable<PlatformDialogProps['tiktok']>) {
+  const t = useTranslations('editor.platformDialog')
+
+  return (
+    <li className="flex items-center gap-3 p-3">
+      <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-zinc-100 text-ink"><TikTokIcon /></span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-medium text-ink">TikTok</span>
+        <span className="block break-words text-xs text-ink-muted">
+          {link === 'none' ? (
+            <>
+              {t('message2')}{' '}
+              <a href="/api/auth/tiktok/start" className={LINK}>{t('message3')}</a>
+            </>
+          ) : link === 'needs_reconnect' ? (
+            <>
+              {t('message4')}{' '}
+              <a href="/api/auth/tiktok/start" className={LINK}>{t('message5')}</a>
+            </>
+          ) : (
+            `${name ?? 'TikTok'} · ${t(enabled ? 'tiktokOn' : 'tiktokOff')}`
+          )}
+        </span>
+      </span>
+      {(link === 'active' || enabled) && (
+        <button
+          type="button"
+          aria-label={t('tiktokSetUpLabel')}
+          onClick={onOpen}
+          className="min-h-11 shrink-0 rounded-lg border border-hairline bg-white px-4 py-2 text-sm font-medium text-ink transition-colors hover:bg-zinc-50"
+        >
+          {t('tiktokSetUp')}
+        </button>
+      )}
     </li>
   )
 }

@@ -72,7 +72,7 @@ describe('proxy', () => {
   })
 
   it('lets visitors without a session reach sign in, the legal pages and the webhook', async () => {
-    for (const path of ['/masuk', '/daftar', '/privasi', '/syarat', '/refund', '/hapus-data', '/auth/callback?code=google-code', '/api/webhooks/instagram', '/robots.txt', '/sitemap.xml']) {
+    for (const path of ['/masuk', '/daftar', '/privasi', '/syarat', '/refund', '/hapus-data', '/auth/callback?code=google-code', '/api/webhooks/instagram', '/robots.txt', '/sitemap.xml', '/tiktokX74rWRk8WYh95T4ouzgRYMR3QYtpogji.txt']) {
       const response = await visit(path)
       expect(response.headers.get('location'), path).toBeNull()
       expect(response.headers.get('x-middleware-next'), path).toBe('1')
@@ -111,7 +111,7 @@ describe('proxy', () => {
   })
 
   it('answers a path no page serves with a real 404, not the sign-in page', async () => {
-    for (const path of ['/tidak-ada-xyz', '/blogku', '/fiturku', '/mulai-gratis', '/api', '/kalenderku']) {
+    for (const path of ['/tidak-ada-xyz', '/blogku', '/fiturku', '/fitur/tidak-ada', '/mulai-gratis', '/api', '/kalenderku']) {
       const response = await visit(path)
       expect(response.headers.get('location'), path).toBeNull()
       expect(response.headers.get('x-middleware-rewrite'), path).toBe(`${ORIGIN}/_tidak-ditemukan`)
@@ -127,7 +127,7 @@ describe('proxy', () => {
       return routes(join(dir, entry.name), path + segment)
     })
     const app = routes(join(__dirname, 'app'), '').filter((path) => path !== '/' && !path.startsWith('/panduan') && !path.startsWith('/blog')
-      && !['/masuk', '/daftar', '/fitur', '/harga', '/faq', '/kontak', '/privasi', '/syarat', '/refund', '/hapus-data', '/auth/callback', '/api/webhooks/instagram', '/api/webhooks/mayar', '/api/blog/cta'].includes(path))
+      && !['/masuk', '/daftar', '/fitur', '/fitur/ai-carousel-instagram', '/fitur/automasi-instagram', '/harga', '/faq', '/kontak', '/tentang', '/privasi', '/syarat', '/refund', '/hapus-data', '/auth/callback', '/api/webhooks/instagram', '/api/webhooks/mayar', '/api/blog/cta'].includes(path))
     expect(app).toEqual(expect.arrayContaining(['/kalender', '/buat', '/mimo', '/langganan', '/mulai', '/admin/pengguna', '/api/sigap/chat']))
     for (const path of app) {
       expect(isAppPath(path), path).toBe(true)
@@ -167,6 +167,10 @@ describe('proxy', () => {
 
     const signup = await proxy(new NextRequest(`${ORIGIN}/daftar?ref=blog-cara-membuat-carousel`, { headers: { cookie: `cr_src=${encodeURIComponent(first!.value)}` } }))
     expect(JSON.parse(signup.cookies.get('cr_src')!.value)).toEqual({ s: 'blog-cara-membuat-carousel', p: '/blog/cara-membuat-carousel', r: 'www.google.com' })
+
+    // An ad link's UTM tags are kept for the sign-up.
+    const ad = await proxy(new NextRequest(`${ORIGIN}/harga?utm_source=facebook&utm_medium=paid_social&utm_campaign=promo-des&utm_content=video-1&fbclid=abc`))
+    expect(JSON.parse(ad.cookies.get('cr_src')!.value)).toEqual({ s: '', p: '/harga', r: '', us: 'facebook', um: 'paid_social', uc: 'promo-des', ux: 'video-1' })
 
     // Prefetches, app pages and the counter itself leave it alone; the counter needs no session.
     expect((await proxy(new NextRequest(`${ORIGIN}/fitur`, { headers: { 'next-router-prefetch': '1' } }))).cookies.get('cr_src')).toBeUndefined()

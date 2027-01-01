@@ -2,7 +2,6 @@ import 'server-only'
 import { ConfigError } from './errors'
 
 type ServerEnvKey =
-  | 'APIFY_TOKEN'
   | 'INSTAGRAM_APP_ID'
   | 'INSTAGRAM_APP_SECRET'
   | 'INSTAGRAM_REDIRECT_URI'
@@ -10,6 +9,7 @@ type ServerEnvKey =
   | 'MAYAR_API_KEY'
   | 'NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY'
   | 'NEXT_PUBLIC_SUPABASE_URL'
+  | 'RESEND_API_KEY'
   | 'ROUTER_API_BASE_URL'
   | 'ROUTER_API_KEY'
   | 'ROUTER_MODEL'
@@ -17,6 +17,9 @@ type ServerEnvKey =
   | 'THREADS_APP_ID'
   | 'THREADS_APP_SECRET'
   | 'THREADS_REDIRECT_URI'
+  | 'TIKTOK_CLIENT_KEY'
+  | 'TIKTOK_CLIENT_SECRET'
+  | 'TIKTOK_REDIRECT_URI'
   | 'TOKEN_ENCRYPTION_KEY'
 
 const DEFAULT_APP_URL = 'http://localhost:3000'

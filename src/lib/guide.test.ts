@@ -20,11 +20,12 @@ describe('guide content', () => {
 
   it('has one tour per article that has a page in the app, the same in both languages', () => {
     for (const slug of tourSlugs()) {
-      const pageTour = slug === 'boost-di-buat' || pageTourMenu('id').some((tour) => tour.slug === slug)
+      // Unlisted page tours, each only at its own moment; the bulk plan's is one card about one control.
+      const pageTour = ['boost-di-buat', 'konten-massal-desain'].includes(slug) || pageTourMenu('id').some((tour) => tour.slug === slug)
       expect(pageTour || findGuideArticleBySlug('id', slug) !== null, slug).toBe(true)
       const [id, en] = [findTour(slug, 'id'), findTour(slug, 'en')]
       expect(id?.page, slug).toMatch(/^\/[a-z]/)
-      expect(id!.steps.length, slug).toBeGreaterThan(1)
+      expect(id!.steps.length, slug).toBeGreaterThan(slug === 'konten-massal-desain' ? 0 : 1)
       expect(en!.steps.map((s) => [s.target, s.fallback, s.reveal]), slug).toEqual(id!.steps.map((s) => [s.target, s.fallback, s.reveal]))
     }
   })

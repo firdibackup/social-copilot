@@ -54,7 +54,7 @@ export function LandingPricing({ catalog }: { catalog: BillingCatalog }) {
           // Pro and Max state their posts in the description; any other plan (Lite) has them as its first line, like /langganan.
           const features = [
             ...(standard ? [] : [t('features.posts', { formattedCount: postCount })]),
-            ...planFeatures(plan).map((feature) => t(`features.${feature}`)),
+            ...planFeatures(plan).map((feature) => t(`features.${feature}`, { count: plan.videoDaily })),
           ]
           const research = plan.researchDaily > 0
           const fast = plan.id === 'pro' || plan.id === 'max'

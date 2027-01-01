@@ -1,0 +1,30 @@
+{
+  "ai-carousel-instagram": {
+    "title": "AI Carousel Instagram: Buat Carousel dari Ide · Carousely",
+    "description": "Tulis ide, Carousely menyusun slide, teks, dan desain carousel Instagram sesuai brand kamu. Edit, lalu jadwalkan. Coba gratis tanpa kartu kredit.",
+    "heading": "AI Carousel Instagram dari Carousely",
+    "lead": "Carousely membantu membuat carousel Instagram dari sebuah ide: skrip per slide, desain yang mengikuti brand, dan caption. Kamu tetap memeriksa dan mengedit hasilnya sebelum terbit.",
+    "sections": [
+      { "title": "Cara kerjanya", "steps": ["Isi brand kamu.", "Tulis topik atau pakai Cari ide.", "Baca dan perbaiki skrip per slide.", "Pilih Template Carousely atau Desain AI.", "Periksa, lalu jadwalkan atau terbitkan."] },
+      { "id": "desain", "title": "Desain mengikuti brand kamu", "body": "Acuan adalah contoh desain yang gayanya ingin kamu tiru. Yang ditiru tata letak, latar, dan gaya huruf; warnanya tetap mengikuti brand kamu." },
+      { "title": "Edit sebelum terbit", "body": "Ubah lewat Edit desain atau minta revisi AI. Periksa angka, harga, dan fakta." },
+      { "title": "Langsung jadwalkan ke Instagram", "body": "Pilih tanggal dan jam (WIB) atau slot kosong berikutnya, lalu pantau di Kalender." },
+      { "title": "Pertanyaan umum", "questions": [
+        { "question": "Apakah hasilnya langsung terbit?", "answer": "Tidak, kamu yang memilih menjadwalkan atau menerbitkan." },
+        { "question": "Apakah bisa berbahasa Indonesia?", "answer": "Ya, Carousely dibuat dalam Bahasa Indonesia." }
+      ] }
+    ]
+  },
+  "automasi-instagram": {
+    "title": "Automasi Instagram: Jadwal Posting dan Auto DM · Carousely",
+    "description": "Posting terjadwal yang terbit sendiri, balas DM dan komentar dari satu tempat, dan Auto DM berdasarkan kata kunci. Untuk UMKM dan kreator Indonesia.",
+    "heading": "Automasi Instagram untuk UMKM dan Kreator",
+    "lead": "Otomasi di Carousely mencakup dua hal: konten terjadwal yang terbit sendiri, dan pesan balasan otomatis untuk komentar yang berisi kata kunci pilihanmu.",
+    "sections": [
+      { "title": "Posting terjadwal", "body": "Pilih tanggal dan jam dalam WIB, lalu pantau statusnya di Kalender (menunggu, sedang terbit, terbit, atau gagal)." },
+      { "id": "auto-dm", "title": "Auto DM dari komentar", "body": "Tentukan kata kunci dan tulis pesannya. Komentar yang berisi kata kunci itu dibalas lewat DM secara otomatis." },
+      { "title": "DM dan komentar dalam satu tempat", "body": "Baca dan balas dari menu Balasan." },
+      { "title": "Syarat dan batasan", "body": "Akun Instagram harus terhubung. Kalau terhubung sebelum fitur DM dibuka, hubungkan ulang sekali. Carousely tidak melakukan follow, like, atau komentar massal otomatis." }
+    ]
+  }
+}

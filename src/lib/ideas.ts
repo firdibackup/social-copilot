@@ -75,6 +75,7 @@ export async function addIdeas(userId: string, accountId: string, ideas: Suggest
       .from('content_ideas')
       .insert(ideas.map((idea) => ({
         user_id: userId, account_id: accountId, title: idea.title, pillar_id: idea.pillarId, script: idea.script ?? null,
+        brief: idea.brief ?? null,
       }))),
   )
 }

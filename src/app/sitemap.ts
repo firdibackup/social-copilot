@@ -11,7 +11,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   await connection()
   const base = siteUrl()
   // The site's main pages (the header's links, sitelinks candidates) rank under the home page; the legal ones last.
-  const main = new Set<string>(['/fitur', '/harga', '/panduan', '/blog', '/faq', '/kontak'])
+  const main = new Set<string>(['/fitur', '/fitur/ai-carousel-instagram', '/fitur/automasi-instagram', '/harga', '/panduan', '/blog', '/faq', '/kontak', '/tentang'])
   const pages = INDEXABLE_PATHS.map(path => ({
     url: new URL(path, base).toString(),
     changeFrequency: path === '/' || path === '/panduan' ? 'weekly' as const : main.has(path) ? 'monthly' as const : 'yearly' as const,

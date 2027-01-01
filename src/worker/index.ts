@@ -12,18 +12,28 @@ import { claimContentJob, claimTemplateJob } from '@/lib/content-jobs'
 import { claimIdeaJob, processIdeaJob } from '@/lib/idea-jobs'
 import { processContentJob } from '@/lib/content-generation'
 import { claimDueStory } from '@/lib/post-stories'
+import { claimDueTikTok } from '@/lib/post-tiktok'
 import { claimDueThreads } from '@/lib/post-threads'
 import { claimDuePost } from '@/lib/posts'
 import { processSlide } from '@/lib/slide-generation'
 import { processTemplateJob } from '@/lib/template-job'
 import { claimSlideEdit, processSlideEditJob } from '@/lib/slide-edit-jobs'
-import { claimSlideLayerJob, processSlideLayerJob } from '@/lib/slide-layer-jobs'
 import { claimNextSlide } from '@/lib/slides'
 import { refreshExpiringThreadsTokens } from '@/lib/threads-connection'
+import { tiktokConfigured } from '@/lib/tiktok-api'
+import { refreshExpiringTikTokTokens } from '@/lib/tiktok-connection'
 import { refreshTrendIdeas, trendRunDue } from '@/lib/trend-ideas'
+import { quotaConfigured, refreshRouterQuota } from '@/lib/router-quota'
+import { maybeStartGeminiLogin } from '@/lib/gemini-login'
+import { geminiVpsConfigured, syncGeminiVps } from '@/lib/gemini-vps'
+import { applyRouterQuota, pruneChannelUses } from '@/lib/image-channel-status'
+import { sendCreditReport } from '@/lib/credit-report'
+import { syncApifyKeys } from '@/lib/apify-keys'
+import { REPORT_HOURS_WIB, dueReportSlot } from '@/lib/credit-report-options'
 import { inTurn } from './in-turn'
 import { processPost } from './publish'
 import { processStory } from './story-publish'
+import { processTikTokPost } from './tiktok-publish'
 import { processThreadsPost } from './threads-publish'
 import { claimEditorialReference, processEditorialReference } from '../lib/editorial-reference'
 
@@ -55,11 +65,6 @@ const IDEA_SLOTS = 4
 /** Slide revisions: the owner is watching, so they are looked for every second and have slots of their own. */
 const EDIT_SLOTS = 4
 /**
- * Pisah ajaib made ahead for new slides, beside the slide slots so it never slows a post down; a split takes 25–60 s.
- * Slides now come in two waves of up to 5 at once, so 4 slots keep the last slide from waiting behind the others.
- */
-const LAYER_SLOTS = 4
-/**
  * DMs: each look waits about 3 seconds on Instagram, so 4 at once serve 4 owners with the DM tab open or an
  * active Auto DM rule every 3 to 4 seconds, or about 80 accounts a minute in the background.
  */
@@ -69,6 +74,12 @@ const COMMENT_SLOTS = 2
 const DM_IDLE_MS = 1_000
 /** Ide Konten refreshes every hour; looking every 5 minutes catches the hour soon after a restart. */
 const TREND_CHECK_MS = 5 * 60_000
+/** Admin's 9Router quota bars: often enough that a few images between readings measure their cost. */
+/** The 9Router channels' quota and status for Admin › Saluran gambar, close to live; reading draws no image. */
+const QUOTA_CHECK_MS = 60_000
+const GEMINI_VPS_CHECK_MS = 60_000
+const CHANNEL_PRUNE_MS = 60 * 60_000
+const CREDIT_REPORT_CHECK_MS = 60_000
 
 let stopping = false
 const wakers = new Set<() => void>()
@@ -99,7 +110,6 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
 const nextSlide = inTurn(claimNextSlide, () => sleep(SLIDE_IDLE_MS), () => stopping)
 const nextContentJob = inTurn(claimContentJob, () => sleep(SLIDE_IDLE_MS), () => stopping)
 const nextTemplateJob = inTurn(claimTemplateJob, () => sleep(SLIDE_IDLE_MS), () => stopping)
-const nextSlideLayerJob = inTurn(claimSlideLayerJob, () => sleep(SLIDE_IDLE_MS), () => stopping)
 const nextSlideEdit = inTurn(claimSlideEdit, () => sleep(CHAT_IDLE_MS), () => stopping)
 const nextIdeaJob = inTurn(claimIdeaJob, () => sleep(CHAT_IDLE_MS), () => stopping)
 const nextChatJob = inTurn(claimChatJob, () => sleep(CHAT_IDLE_MS), () => stopping)
@@ -153,6 +163,24 @@ async function storyLoop(): Promise<void> {
   }
 }
 
+/** TikTok goes out on its own loop too: waiting for its answer never holds up Instagram or Threads. */
+async function tiktokLoop(): Promise<void> {
+  // Without the keys nobody can connect TikTok, and its tables may not be there yet.
+  if (!tiktokConfigured()) return
+  while (!stopping) {
+    try {
+      const claimed = await claimDueTikTok()
+      if (claimed) {
+        await processTikTokPost(claimed)
+        continue
+      }
+    } catch (error) {
+      console.error('[worker] siklus TikTok gagal:', describeError(error))
+    }
+    await sleep(PUBLISH_IDLE_MS)
+  }
+}
+
 async function tokenLoop(): Promise<void> {
   while (!stopping) {
     try {
@@ -160,6 +188,12 @@ async function tokenLoop(): Promise<void> {
       if (refreshed > 0) console.log(`[worker] ${refreshed} token Threads diperbarui`)
     } catch (error) {
       console.error('[worker] refresh token Threads gagal:', describeError(error))
+    }
+    try {
+      const refreshed = await refreshExpiringTikTokTokens()
+      if (refreshed > 0) console.log(`[worker] ${refreshed} token TikTok diperbarui`)
+    } catch (error) {
+      console.error('[worker] refresh token TikTok gagal:', describeError(error))
     }
     await sleep(TOKEN_REFRESH_MS)
   }
@@ -227,21 +261,6 @@ async function editorialLoop(): Promise<void> {
   }
 }
 
-async function layerLoop(): Promise<void> {
-  while (!stopping) {
-    try {
-      const job = await nextSlideLayerJob()
-      if (job) {
-        await processSlideLayerJob(job)
-        continue
-      }
-    } catch (error) {
-      console.error('[worker] siklus pisah ajaib otomatis gagal:', describeError(error))
-    }
-    await sleep(SLIDE_IDLE_MS)
-  }
-}
-
 /** Slide revisions from the composer, so they land even when the owner leaves the page. */
 async function editLoop(): Promise<void> {
   while (!stopping) {
@@ -286,6 +305,93 @@ async function trendLoop(): Promise<void> {
       console.error('[worker] pembaruan ide tren gagal:', describeError(error))
     }
     await sleep(TREND_CHECK_MS)
+  }
+}
+
+/**
+ * Admin's 9Router quota, every minute, and from it whether the Antigravity and ChatGPT channels can draw: read only with
+ * the dashboard password set.
+ */
+async function quotaLoop(): Promise<void> {
+  if (!quotaConfigured()) return
+  while (!stopping) {
+    try {
+      await applyRouterQuota(await refreshRouterQuota())
+    } catch (error) {
+      console.error('[worker] kuota 9Router gagal dibaca:', describeError(error))
+    }
+    await sleep(QUOTA_CHECK_MS)
+  }
+}
+
+/**
+ * Google Gemini VPS: puts a newly saved cookie in place and records whether it is signed in, every minute, and signs
+ * the Google account in again by itself when it was signed out (or when the admin asks).
+ */
+async function geminiVpsLoop(): Promise<void> {
+  let prunedAt = 0
+  while (!stopping) {
+    if (geminiVpsConfigured()) {
+      let signedOut = false
+      try {
+        signedOut = await syncGeminiVps()
+      } catch (error) {
+        console.error('[worker] Google Gemini VPS gagal dicek:', describeError(error))
+      }
+      try {
+        await maybeStartGeminiLogin(signedOut)
+      } catch (error) {
+        console.error('[worker] login Google Gemini VPS gagal dicek:', describeError(error))
+      }
+    }
+    if (Date.now() - prunedAt >= CHANNEL_PRUNE_MS) {
+      prunedAt = Date.now()
+      try {
+        await pruneChannelUses()
+      } catch (error) {
+        console.error('[worker] catatan saluran gambar gagal dibersihkan:', describeError(error))
+      }
+    }
+    await sleep(GEMINI_VPS_CHECK_MS)
+  }
+}
+
+/**
+ * The owner's credit report on Telegram at REPORT_HOURS_WIB. The slot sent is kept in memory: a restart within 10 minutes
+ * after a report sends it again, one later in the slot skips it.
+ */
+async function creditReportLoop(): Promise<void> {
+  let lastSent: string | null = null
+  while (!stopping) {
+    const slot = dueReportSlot(Date.now(), lastSent)
+    if (slot) {
+      lastSent = slot.key
+      try {
+        if (await sendCreditReport(`laporan ${slot.number} dari ${REPORT_HOURS_WIB.length}`)) console.log(`[worker] laporan kredit ${slot.key} terkirim`)
+      } catch (error) {
+        console.error('[worker] laporan kredit gagal:', describeError(error))
+      }
+    }
+    await sleep(CREDIT_REPORT_CHECK_MS)
+  }
+}
+
+/**
+ * Admin › Apify's keys: each active key's usage every 10 minutes (checked each minute for keys just saved or due back),
+ * and a Telegram message to the owner when a key's status changes. The same error is logged once, not every minute.
+ */
+async function apifyKeyLoop(): Promise<void> {
+  let lastError = ''
+  while (!stopping) {
+    try {
+      await syncApifyKeys()
+      lastError = ''
+    } catch (error) {
+      const message = describeError(error)
+      if (message !== lastError) console.error('[worker] kunci Apify gagal dicek:', message)
+      lastError = message
+    }
+    await sleep(60_000)
   }
 }
 
@@ -347,9 +453,9 @@ async function main(): Promise<void> {
     await Promise.all(Array.from({ length: TEMPLATE_SLOTS }, templateLoop))
     return
   }
-  console.log(`[worker] berjalan: draft/skrip ${CONTENT_SLOTS} sekaligus, publish Instagram, Story, dan Threads setiap 5 detik, slide AI ${SLIDE_SLOTS} sekaligus, revisi slide ${EDIT_SLOTS} sekaligus, pisah ajaib otomatis ${LAYER_SLOTS} sekaligus, chat Mimo ${CHAT_SLOTS} sekaligus, cari ide ${IDEA_SLOTS} sekaligus, DM baru tiap 3 detik saat dibuka atau ada Auto DM aktif (selain itu tiap menit), komentar untuk Auto DM tiap 5 detik, ide tren tiap jam`)
+  console.log(`[worker] berjalan: draft/skrip ${CONTENT_SLOTS} sekaligus, publish Instagram, Story, Threads, dan TikTok setiap 5 detik, slide AI ${SLIDE_SLOTS} sekaligus, revisi slide ${EDIT_SLOTS} sekaligus, chat Mimo ${CHAT_SLOTS} sekaligus, cari ide ${IDEA_SLOTS} sekaligus, DM baru tiap 3 detik saat dibuka atau ada Auto DM aktif (selain itu tiap menit), komentar untuk Auto DM tiap 5 detik, ide tren tiap jam`)
   await Promise.all([
-    billingLoop(), publishLoop(), storyLoop(), threadsLoop(), tokenLoop(), editorialLoop(), trendLoop(),
+    billingLoop(), publishLoop(), storyLoop(), threadsLoop(), tiktokLoop(), tokenLoop(), editorialLoop(), trendLoop(), quotaLoop(), geminiVpsLoop(), creditReportLoop(), apifyKeyLoop(),
     ...Array.from({ length: CONTENT_SLOTS }, contentLoop),
     ...Array.from({ length: SLIDE_SLOTS }, slideLoop),
     ...Array.from({ length: EDIT_SLOTS }, editLoop),
@@ -357,7 +463,6 @@ async function main(): Promise<void> {
     ...Array.from({ length: IDEA_SLOTS }, ideaLoop),
     ...Array.from({ length: DM_SLOTS }, dmLoop),
     ...Array.from({ length: COMMENT_SLOTS }, commentLoop),
-    ...Array.from({ length: LAYER_SLOTS }, layerLoop),
     ...Array.from({ length: TEMPLATE_SLOTS }, templateLoop),
   ])
   console.log('[worker] berhenti')

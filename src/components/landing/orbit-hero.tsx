@@ -5,7 +5,8 @@ import Image from 'next/image'
 import { useRouter } from 'next/navigation'
 import { useEffect, useId, useRef, useState, type CSSProperties, type FormEvent } from 'react'
 import { ShieldCheck } from 'lucide-react'
-import { InstagramFillIcon, MetaFillIcon, ThreadsFillIcon } from '@/components/brand-icons'
+import { MetaFillIcon } from '@/components/brand-icons'
+import { InstagramIcon, ThreadsIcon } from '@/components/platform-icons'
 import { names } from './homepage-story'
 import { handleIssue, trialHref } from './instagram-handle'
 import { GooeyFilter, MorphWord } from './morph-word'
@@ -15,8 +16,8 @@ import styles from './orbit-hero.module.css'
 // them after the badge label because the marks themselves are aria-hidden.
 const platforms = [
   { name: 'Meta', Icon: MetaFillIcon },
-  { name: 'Instagram', Icon: InstagramFillIcon },
-  { name: 'Threads', Icon: ThreadsFillIcon },
+  { name: 'Instagram', Icon: InstagramIcon },
+  { name: 'Threads', Icon: ThreadsIcon },
 ] as const
 
 /** Audiences the headline cycles through ("… untuk UMKM", "… untuk coffee shop"). */
@@ -113,17 +114,18 @@ export function OrbitHero({ paused, reduceMotion }: { paused: boolean; reduceMot
         </span>
       </div>
       <h1 id="hero-title" className={styles.step}>
-        {opening('title1')}<br />
-        <span className={styles.titleLine}>{opening('title2')} <MorphWord words={words} animate={!stopped} crossfade={reduceMotion && !offscreen && !hidden} /></span>
-        <span className={styles.srOnly}>{words.join(', ')}</span>
+        {opening('title1')}{' '}<br />
+        <span className={styles.titleLine}>{opening('title2')} <MorphWord words={words} animate={!stopped} crossfade={reduceMotion && !offscreen && !hidden} /><span className={styles.srOnly}>{words[0]}</span></span>
       </h1>
+      {/* The other audiences the headline shows in turn, for screen readers; outside the h1, which stays one sentence. */}
+      <p className={styles.srOnly}>{words.join(', ')}</p>
       <p className={`${styles.body} ${styles.step}`}>{opening('body')}</p>
       <form className={`${styles.form} ${styles.step}`} onSubmit={submit} noValidate data-orbit-trial>
         <div className={styles.field}>
           <input type="text" inputMode="text" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={100}
             value={value} onChange={event => setValue(event.target.value)} onBlur={() => setTouched(true)}
             placeholder={trial('placeholder')} aria-label={trial('label')} aria-invalid={!!error || undefined} aria-describedby={noteId} />
-          <InstagramFillIcon className={styles.ig} size={18} aria-hidden="true" />
+          <InstagramIcon className={styles.ig} size={18} />
         </div>
         <button type="submit" className={styles.cta} disabled={submitting} aria-busy={submitting}>
           {submitting && <span className={styles.spinner} aria-hidden="true" />}{submitting ? trial('submitting') : trial('cta')}

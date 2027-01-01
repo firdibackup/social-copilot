@@ -27,6 +27,8 @@ export class AdminError extends Error {
 export interface AdminUser {
   id: string
   email: string
+  /** The name given at sign-up or by Google, when there is one. */
+  name: string | null
   loginProviders: string[]
   createdAt: Date
   lastSignInAt: Date | null
@@ -160,6 +162,12 @@ async function instagramAccounts(userIds?: string[]): Promise<Map<string, { user
   return new Map(rows.map((row) => [row.user_id, { username: row.username, status: row.status }]))
 }
 
+function signUpName(user: User): string | null {
+  const meta = (user.user_metadata ?? {}) as Record<string, unknown>
+  const name = [meta.full_name, meta.name].find((value): value is string => typeof value === 'string' && value.trim() !== '')
+  return name?.trim() ?? null
+}
+
 function toAdminUser(
   user: User,
   overview: OverviewRow | undefined,
@@ -171,6 +179,7 @@ function toAdminUser(
   return {
     id: user.id,
     email: user.email ?? '',
+    name: signUpName(user),
     loginProviders: [...new Set((user.identities ?? []).map((identity) => identity.provider))],
     createdAt: new Date(user.created_at),
     lastSignInAt: toDate(user.last_sign_in_at),
@@ -411,6 +420,8 @@ export type AdminAction =
   | 'unpublish_post'
   | 'archive_post'
   | 'delete_post'
+  | 'send_email_campaign'
+  | 'test_email'
 
 /** Records what an admin did. A log that can't be written doesn't undo the action. */
 export async function logAdminAction(

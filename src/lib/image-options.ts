@@ -1,5 +1,7 @@
 /** Choices and limits of AI slides, shared by the editor and the server. */
+import type { ContentLanguage } from './ai-language'
 import type { SlideRole } from './brand-options'
+import type { TemplateMark } from './mark-options'
 
 /**
  * `size` is what 9Router is asked for; `width` × `height` is what gets stored and published, whatever size the
@@ -57,8 +59,8 @@ export interface ImageInput extends Slide {
   productGroupIds: string[]
   includeLogo: boolean
   /**
-   * Another inner slide as a data URL, so inner slides keep one look; sent only when the slide has no reference or
-   * example image of its own. Never the cover.
+   * Another slide as a data URL, so the carousel keeps one look; sent only when the slide has no reference or example
+   * image of its own: the first inner slide for an inner slide, or the finished cover for a pola slide.
    */
   siblingImage: string | null
   /**
@@ -69,4 +71,27 @@ export interface ImageInput extends Slide {
   attachment: ImageAttachment | null
   /** Position in a carousel and the role the plan gave it, when there is one. */
   slide: { index: number; count: number; role: SlideRole | null } | null
+  /** A ready palette picked for the post in Buat (PALETTE_PRESETS id): it replaces the brand kit's colours. */
+  palette?: string | null
+  /** A template-mode slide keeps its template's own colours, not the brand's (ignored with a palette). */
+  original?: boolean
+  /** The post's content language: the swipe button's words on a pola slide. Indonesian when absent. */
+  language?: ContentLanguage
+  /**
+   * A template-mode slide's design images (template-system.ts), as small data URLs: every template slide with its
+   * role, and this post's finished cover and the slide just before this one, so the carousel is drawn in order.
+   */
+  design?: SlideDesign | null
+  /** The post's id: in round robin all its slides go to the same image channel first (ImageRequest.group). */
+  postId?: string
+}
+
+export interface SlideDesign {
+  templates: { role: SlideRole | 'single'; dataUrl: string }[]
+  /** A Carousely template pack (another brand's design), not the owner's own reference. */
+  pack: boolean
+  /** The template's small details for this slide's role, stamped afterwards. */
+  marks: TemplateMark[]
+  cover: string | null
+  previous: string | null
 }

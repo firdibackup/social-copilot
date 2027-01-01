@@ -6,6 +6,7 @@ import {
   bulkBrief,
   bulkItemCost,
   bulkStage,
+  parseBulkSettings,
   type BulkPlanItem,
   attachmentsProblem,
   checkAttachment,
@@ -129,6 +130,16 @@ describe('suggestions', () => {
 
   it('ask to analyze the picked accounts', () => {
     expect(analyzeRequest(['a', 'b'])).toContain('@a, @b')
+  })
+})
+
+describe('parseBulkSettings colours', () => {
+  const base = { density: 'seimbang', productGroupId: null }
+
+  it('keeps a known palette, else the template\'s own colours when asked, else the brand\'s', () => {
+    expect(parseBulkSettings({ ...base, palette: 'terakota', original: true })).toEqual({ settings: { ...base, referenceId: 'auto', palette: 'terakota' } })
+    expect(parseBulkSettings({ ...base, palette: 'bukan-palet', original: true })).toEqual({ settings: { ...base, referenceId: 'auto', original: true } })
+    expect(parseBulkSettings(base)).toEqual({ settings: { ...base, referenceId: 'auto' } })
   })
 })
 

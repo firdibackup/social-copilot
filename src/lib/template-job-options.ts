@@ -1,4 +1,5 @@
 import { templateSet } from '@/content/templates'
+import { palettePreset } from './brand-presets'
 import type { ScriptSlide } from './script-options'
 
 /** What Buat in Template mode asks the worker for (content_jobs.payload.template). */
@@ -6,6 +7,8 @@ export interface TemplateJobRequest {
   slug: string
   /** "Pakai warna asli template": the template's own colours instead of the brand's. */
   original: boolean
+  /** A ready palette (PALETTE_PRESETS id) picked in Buat for this post instead of the brand's colours. */
+  palette?: string
   /** Photo slots no Aset photo fits are drawn by AI. Buat always asks for it; only jobs from before 16 Dec 2026 may hold false. */
   aiPhotos: boolean
   /** For the analytics only: "Biar AI pilih" or the owner's own choice, and the credits Buat showed. */
@@ -15,10 +18,12 @@ export interface TemplateJobRequest {
 
 export function parseTemplateRequest(value: unknown): TemplateJobRequest | null {
   if (typeof value !== 'object' || value === null) return null
-  const { slug, original, aiPhotos, pickedBy, creditsShown } = value as Record<string, unknown>
+  const { slug, original, aiPhotos, pickedBy, creditsShown, palette } = value as Record<string, unknown>
   if (typeof slug !== 'string' || !templateSet(slug) || typeof original !== 'boolean' || typeof aiPhotos !== 'boolean') return null
   return {
     slug, original, aiPhotos,
+    // An unknown id (an old browser's choice) keeps the brand's colours.
+    ...(!original && palettePreset(palette) ? { palette: palette as string } : {}),
     ...(pickedBy === 'ai' || pickedBy === 'user' ? { pickedBy } : {}),
     ...(Number.isSafeInteger(creditsShown) && (creditsShown as number) >= 0 ? { creditsShown: creditsShown as number } : {}),
   }
@@ -70,6 +75,7 @@ export function boostIllustrationPrompt(topic: string, slide: Pick<ScriptSlide, 
     COMPOSITION[shape],
     'The scene fills the frame edge to edge: no white or empty background, no borders, no collage, no split screen.',
     'No faces, crowds or public figures; hands are fine. Do not depict or recreate the news event, an accident, a disaster or a crime.',
+    'Never draw a building, shop, room or branded product that the news names: an invented one passes for a photo of the real thing. Show the ordinary object it is about instead, up close.',
     'No text, letters, numbers, flags, watermarks, real logos or real app icons: use plain generic shapes instead.',
   ].filter(Boolean).join('\n')
 }

@@ -12,6 +12,13 @@ describe('parseTemplateRequest', () => {
     expect(parseTemplateRequest({ slug: 'kabar-terkini', original: false })).toBeNull()
     expect(parseTemplateRequest(null)).toBeNull()
   })
+
+  it('keeps a known palette only for brand colours, and drops an unknown one', () => {
+    const base = { slug: 'kabar-terkini', aiPhotos: true }
+    expect(parseTemplateRequest({ ...base, original: false, palette: 'lavender' })).toEqual({ ...base, original: false, palette: 'lavender' })
+    expect(parseTemplateRequest({ ...base, original: true, palette: 'lavender' })).toEqual({ ...base, original: true })
+    expect(parseTemplateRequest({ ...base, original: false, palette: 'ungu' })).toEqual({ ...base, original: false })
+  })
 })
 
 describe('slotPhotoPrompt', () => {
@@ -34,7 +41,7 @@ describe('boostIllustrationPrompt', () => {
     const prompt = boostIllustrationPrompt('Tarif KRL naik', slide, { scene: 'A train ticket gate at Manggarai station', mood: 'early morning light', shape: 'tall' })
     expect(prompt).toContain('Scene: A train ticket gate at Manggarai station.')
     expect(prompt).toContain('Light and mood shared by every slide: early morning light.')
-    for (const rule of ['Show only things that belong to this news', 'No faces, crowds or public figures', 'No text, letters']) expect(prompt).toContain(rule)
+    for (const rule of ['Show only things that belong to this news', 'No faces, crowds or public figures', 'No text, letters', 'Never draw a building, shop, room or branded product that the news names']) expect(prompt).toContain(rule)
   })
 
   it('still has a scene when none was chosen', () => {

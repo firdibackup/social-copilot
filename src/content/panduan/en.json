@@ -77,7 +77,7 @@
     "steps": [
       {
         "title": "Look at the menu on the left",
-        "body": "The main menu is on the left. On a phone it is the bar at the bottom. Each item opens one page.",
+        "body": "The main menu is on the left. On a phone it is the bar at the bottom, with the rest under **More**. Each item opens one page.",
         "image": "kenali-layar-utama/1.png",
         "alt": "Left sidebar with all menu items highlighted"
       },
@@ -153,7 +153,7 @@
       },
       {
         "title": "Open Settings in Carousely",
-        "body": "Click **Settings** in the left menu. You will see the Instagram section titled **How to connect Instagram**.",
+        "body": "Click **Settings** in the left menu. On a phone, tap **More** first. You will see the Instagram section titled **How to connect Instagram**.",
         "image": "hubungkan-instagram/3.png",
         "alt": "Settings menu and the Instagram section highlighted"
       },
@@ -177,7 +177,7 @@
       }
     ],
     "tips": [
-      "Once connected, your logo, colours and example posts come from your account, and the next free post unlocks.",
+      "Once connected, your logo, colours and example posts come from your account.",
       "If it says **Reconnect needed**, repeat steps 3 to 5.",
       "One Instagram account can connect to only one Carousely account."
     ],
@@ -200,7 +200,7 @@
     "steps": [
       {
         "title": "Open Settings",
-        "body": "Click **Settings** in the left menu and find the Instagram section.",
+        "body": "Click **Settings** in the left menu (on a phone, tap **More** first) and find the Instagram section.",
         "image": "putuskan-instagram/1.png",
         "alt": "Instagram section in Settings highlighted"
       },
@@ -212,7 +212,7 @@
       },
       {
         "title": "Read the warning",
-        "body": "The Instagram access token is deleted, and so is the Threads connection if there is one. **Scheduled posts become drafts again.** Brand kit, references, Assets and more are hidden for now.",
+        "body": "The Instagram access token is deleted, and so are the Threads and TikTok connections if there are any. **Scheduled posts become drafts again.** Brand kit, references, Assets and more are hidden for now.",
         "image": "putuskan-instagram/3.png",
         "alt": "Confirmation window with the list of effects highlighted"
       },
@@ -553,7 +553,7 @@
     "steps": [
       {
         "title": "Open Boost FYP",
-        "body": "Click **Boost FYP** in the left menu. On a phone, open **Create**, then tap **Boost FYP: trends & sales moments** in the content list. Boost FYP finds news you can talk about. It is not a paid ad and does not guarantee a place on the FYP."
+        "body": "Click **Boost FYP** in the left menu. On a phone, tap **More** first. Boost FYP finds news you can talk about. It is not a paid ad and does not guarantee a place on the FYP."
       },
       {
         "title": "Choose the part you need",
@@ -839,7 +839,7 @@
       },
       {
         "title": "Check your free plan",
-        "body": "On the free plan you see your remaining posts, Mimo messages and AI revisions. Connecting Instagram unlocks **+1 free post**.",
+        "body": "On the free plan you see your remaining posts, Mimo messages and AI revisions.",
         "image": "kredit-dan-paket/3.png",
         "alt": "Free plan banner highlighted"
       },
@@ -927,7 +927,7 @@
     "steps": [
       {
         "title": "Open Assets",
-        "body": "Click **Assets** in the menu. There are two tabs: **My photos** for photos you upload, and **AI creations** for slide images made in Create.",
+        "body": "Click **Assets** in the menu. On a phone, tap **More** first. The **Photos** tab has the photos you upload, **Videos** and **Audio** have the files for the video editor, and **AI creations** has slide images made in Create.",
         "image": "tur-aset/hasil-ai.png",
         "alt": "The AI creations tab with six Kopi Senja slide images made in Create"
       },
@@ -963,7 +963,7 @@
       },
       {
         "title": "Clean up storage",
-        "body": "Click **Clean up storage** to see AI images that no post uses. Untick the ones you want to keep, then delete the rest.",
+        "body": "The **Storage** card shows the space used and what is left. Click **Clean up storage** to see AI images that no post uses. Untick the ones you want to keep, then delete the rest.",
         "image": "tur-aset/rapikan.png",
         "alt": "The Clean up storage window for AI images not used in any post"
       }
@@ -991,7 +991,7 @@
     "steps": [
       {
         "title": "Open Analytics and pick a range",
-        "body": "Click **Analytics** in the menu, then pick **7 days**, **30 days** or **90 days**. Every number below changes with it.",
+        "body": "Click **Analytics** in the menu (on a phone, tap **More** first), then pick **7 days**, **30 days** or **90 days**. Every number below changes with it.",
         "image": "tur-analitik/ringkasan.png",
         "alt": "The 7, 30 and 90 day range options above the analytics summary cards"
       },

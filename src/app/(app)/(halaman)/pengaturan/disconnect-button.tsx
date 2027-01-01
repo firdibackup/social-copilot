@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl'
 import { useRef, type FormEvent } from 'react'
 import { PendingSubmit } from '@/components/pending-submit'
 import { confirmSubmit } from '@/lib/confirm-submit'
-import { disconnectInstagram, disconnectThreads } from './actions'
+import { disconnectInstagram, disconnectThreads, disconnectTikTok } from './actions'
 
 const BUTTON = 'rounded-lg border border-zinc-200 px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-50'
 
@@ -63,6 +63,26 @@ export function InstagramDisconnectButton({ username, scheduledCount }: Instagra
         </form>
       </dialog>
     </>
+  )
+}
+
+export function TikTokDisconnectButton({ name }: { name: string }) {
+  const t = useTranslations('settings')
+
+  function confirmDisconnect(event: FormEvent<HTMLFormElement>) {
+    void confirmSubmit(event, {
+      title: t('tiktok_settings.disconnectTitle', { name }),
+      description: t('tiktok_settings.disconnectNote'),
+      confirmLabel: t('disconnect_button.disconnect'),
+      tone: 'danger',
+    })
+  }
+
+  return (
+    <form action={disconnectTikTok} onSubmit={confirmDisconnect}>
+      <PendingSubmit pendingLabel={t('disconnect_button.disconnecting')} className={`${BUTTON} min-h-11 disabled:opacity-60`}>
+        {t('disconnect_button.disconnectAccount')}</PendingSubmit>
+    </form>
   )
 }
 

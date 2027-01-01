@@ -72,7 +72,7 @@ export const DESIGN_STYLES = {
     layouts: {
       cover:
         'Cover layout: a small label above a large bold headline, left-aligned in the upper part; below it, in its own band, one photo or simple object whose top edge fades softly into the plain background; lots of empty space.',
-      isi: 'Inner slide layout: a small slide number top-left, a short bold subheading, then the remaining lines as calm body text, left-aligned; an optional small icon or simple illustration below the text; no big hero title.',
+      isi: 'Inner slide layout: a small slide number top-left, a short bold subheading, then the remaining lines as calm body text, left-aligned; an optional small icon or simple illustration below the text.',
       cta: 'CTA layout: centred, one short bold line, the action as a simple rounded pill or underlined text, a small brand mark or handle at the bottom; mostly empty space.',
       single:
         'Layout: one clear focal point, the text left-aligned with generous margins, plenty of empty space.',

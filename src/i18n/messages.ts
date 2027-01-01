@@ -21,6 +21,7 @@ import idAdmin from '../../messages/id/admin.json';
 import idLegal from '../../messages/id/legal.json';
 import idGuide from '../../messages/id/guide.json';
 import idIdeas from '../../messages/id/ideas.json';
+import idVideo from '../../messages/id/video.json';
 import enCommon from '../../messages/en/common.json';
 import enShell from '../../messages/en/shell.json';
 import enLanding from '../../messages/en/landing.json';
@@ -41,6 +42,7 @@ import enAdmin from '../../messages/en/admin.json';
 import enLegal from '../../messages/en/legal.json';
 import enGuide from '../../messages/en/guide.json';
 import enIdeas from '../../messages/en/ideas.json';
+import enVideo from '../../messages/en/video.json';
 
 export const MESSAGE_NAMESPACES = [
   'common',
@@ -62,7 +64,8 @@ export const MESSAGE_NAMESPACES = [
   'admin',
   'legal',
   'guide',
-  'ideas'
+  'ideas',
+  'video'
 ] as const;
 
 export type MessageNamespace = (typeof MESSAGE_NAMESPACES)[number];
@@ -90,7 +93,8 @@ export const idMessages = {
   admin: idAdmin,
   legal: idLegal,
   guide: idGuide,
-  ideas: idIdeas
+  ideas: idIdeas,
+  video: idVideo
 };
 
 const enMessages: typeof idMessages = {
@@ -113,7 +117,8 @@ const enMessages: typeof idMessages = {
   admin: enAdmin,
   legal: enLegal,
   guide: enGuide,
-  ideas: enIdeas
+  ideas: enIdeas,
+  video: enVideo
 };
 
 const messagesByLocale: Record<Locale, typeof idMessages> = {

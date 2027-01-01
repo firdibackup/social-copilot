@@ -85,6 +85,22 @@ export async function storeImage(bytes: Buffer, source: ImageSource): Promise<Bl
   }
 }
 
+/**
+ * An Admin › Email image, in the same public bucket under `email/` (mail apps load images by public URL). JPEG on
+ * white, since Outlook shows no WebP; twice the email's 496 px for sharp phone screens.
+ */
+export async function storeEmailImage(bytes: Buffer, name: string): Promise<{ url: string; width: number; height: number }> {
+  const image = await decode(bytes)
+  const out = await image
+    .rotate()
+    .resize({ width: 992, withoutEnlargement: true })
+    .flatten({ background: '#ffffff' })
+    .jpeg({ quality: 82, mozjpeg: true })
+    .toBuffer({ resolveWithObject: true })
+  const url = await put(`email/${basePath({ kind: 'upload', alt: '', nameHint: name })}.jpg`, out.data, 'image/jpeg')
+  return { url, width: out.info.width, height: out.info.height }
+}
+
 /** An article image plus the cover's fixed crops (link picture 1200×630; 16:9, 4:3 and 1:1 for structured data). */
 export async function storeCover(bytes: Buffer, source: ImageSource): Promise<BlogCover> {
   const stored = await storeImage(bytes, source)

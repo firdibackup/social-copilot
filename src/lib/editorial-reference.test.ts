@@ -1,17 +1,29 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApifyError, fetchProfileCaptions, findCompetitors, type Competitor } from './apify'
-import { processEditorialReference } from './editorial-reference'
+import { editorialForPrompt, processEditorialReference } from './editorial-reference'
 import { chatCompletion } from './nine-router'
 
 vi.mock('server-only', () => ({}))
 
 /** What the code wrote to editorial_references. */
-const store = vi.hoisted(() => ({ updates: [] as Record<string, unknown>[] }))
+const store = vi.hoisted(() => ({
+  updates: [] as Record<string, unknown>[],
+  filters: [] as unknown[][],
+  row: null as Record<string, unknown> | null,
+}))
 vi.mock('./supabase', () => ({
   db: () => ({ from: () => ({
+    select: () => {
+      const chain = { eq: () => chain, maybeSingle: () => ({ data: store.row, error: null }) }
+      return chain
+    },
     update: (values: Record<string, unknown>) => {
       store.updates.push(values)
-      const chain = { eq: () => chain, data: null, error: null }
+      const filter = (...args: unknown[]) => {
+        store.filters.push(args)
+        return chain
+      }
+      const chain = { eq: filter, lt: filter, data: null, error: null }
       return chain
     },
   }) }),
@@ -42,6 +54,7 @@ const CAPTION = 'Kenapa kopi susu sering terasa encer? Ini tiga hal yang biasany
 
 beforeEach(() => {
   store.updates.length = 0
+  store.filters.length = 0
   vi.mocked(findCompetitors).mockReset()
   vi.mocked(fetchProfileCaptions).mockReset().mockResolvedValue({
     followers: 1000, posts: [{ permalink: null, caption: CAPTION, likes: 90, comments: 4 }],
@@ -81,5 +94,51 @@ describe('processEditorialReference', () => {
     vi.mocked(chatCompletion).mockReset().mockResolvedValueOnce(JSON.stringify({ accounts: [], keywords: ['kopi'] }))
     await processEditorialReference({ ...row, attempts: 2 })
     expect(store.updates.at(-1)).toMatchObject({ status: 'failed' })
+  })
+})
+
+describe('an AI answer that is not valid JSON', () => {
+  const chosen = { ...row, requested_username: 'kopi.a' }
+  const broken = '{"examples": [{"post": 1, "hook": "kata "kutip" di dalam"}]}'
+
+  it('is asked for again', async () => {
+    vi.mocked(chatCompletion).mockReset().mockResolvedValueOnce(broken).mockResolvedValueOnce(JSON.stringify({ examples: [{ post: 1, hook: 'pertanyaan', structure: ['masalah', 'solusi'], pattern: 'tanya lalu jawab' }] }))
+    await processEditorialReference(chosen)
+    expect(store.updates.at(-1)).toMatchObject({ status: 'ready', username: 'kopi.a' })
+  })
+
+  it('counts as a failure to try again, never as captions that are too short', async () => {
+    vi.mocked(chatCompletion).mockReset().mockResolvedValue(broken)
+    await processEditorialReference(chosen)
+    expect(chatCompletion).toHaveBeenCalledTimes(2)
+    expect(store.updates.at(-1)).toMatchObject({ status: 'pending' })
+  })
+
+  it('leaves an account without a caption worth learning from as it is', async () => {
+    vi.mocked(chatCompletion).mockReset().mockResolvedValue('{"examples": []}')
+    await processEditorialReference(chosen)
+    expect(store.updates.at(-1)).toMatchObject({ status: 'none', username: 'kopi.a' })
+  })
+})
+
+describe('editorialForPrompt', () => {
+  const example = { permalink: null, likes: 90, comments: 4, lift: 2, hook: 'Pertanyaan', structure: ['Masalah', 'Solusi'], angle: 'kopi', benefit: '', cta: '', pattern: 'Jawab cepat' }
+
+  it('gives the patterns of a ready reference, and none when every post did worse than typical', async () => {
+    store.row = { ...row, status: 'ready', username: 'kopi.a', examples: [example] }
+    expect(await editorialForPrompt('user-1', 'ig-1', 'kopi')).toEqual({ guide: expect.stringContaining('@kopi.a'), used: 1 })
+    store.row = { ...store.row, examples: [{ ...example, lift: 0.5 }] }
+    expect(await editorialForPrompt('user-1', 'ig-1', 'kopi')).toEqual({ guide: '', used: 0 })
+    expect(store.updates).toEqual([])
+  })
+
+  it('queues a failed search again when the brand writes, a day after it failed', async () => {
+    vi.useFakeTimers({ now: new Date('2026-12-31T08:00:00Z') })
+    store.row = { ...row, status: 'failed', attempts: 2 }
+    expect(await editorialForPrompt('user-1', 'ig-1', 'kopi')).toEqual({ guide: '', used: 0 })
+    vi.useRealTimers()
+    expect(store.updates).toEqual([expect.objectContaining({ status: 'pending', attempts: 0, error: null })])
+    // The database decides, so two requests at once queue it once and a fresh failure waits.
+    expect(store.filters).toEqual(expect.arrayContaining([['status', 'failed'], ['updated_at', '2026-12-30T08:00:00.000Z']]))
   })
 })
