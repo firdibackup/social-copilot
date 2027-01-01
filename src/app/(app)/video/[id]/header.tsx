@@ -118,10 +118,11 @@ export function SaveLabel() {
 export function FinishButtons() {
   const t = useTranslations('video.editor')
   const { total, locked, openFinish } = useEditor()
+  const mod = useModKey()
   const shape = cx('relative inline-flex h-9 shrink-0 items-center justify-center overflow-hidden rounded-lg px-4 text-sm font-semibold tabular-nums max-lg:h-11 max-sm:px-3', FOCUS)
   return (
     <>
-      <button type="button" disabled={!total || locked} onClick={() => openFinish('download')} aria-label={t('finish')} title={t('finish')}
+      <button type="button" disabled={!total || locked} onClick={() => openFinish('download')} aria-label={t('finish')} title={t('finish')} data-keys={`${mod}+E`}
         className={cx('inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-lg border border-hairline bg-white px-3.5 text-sm font-semibold text-ink hover:border-zinc-300 hover:bg-zinc-50 disabled:cursor-not-allowed disabled:text-zinc-500 max-lg:size-11 max-lg:px-0', FOCUS)}><Download size={16} aria-hidden="true" /><span className="max-lg:hidden">{t('finish')}</span></button>
       <button type="button" disabled={!total || locked} onClick={() => openFinish('schedule')} className={cx(shape, 'gap-2 bg-accent text-white hover:bg-accent-deep disabled:cursor-not-allowed disabled:bg-zinc-200 disabled:text-zinc-500')}><CalendarClock size={16} className="max-sm:hidden" aria-hidden="true" />{t('schedule')}</button>
     </>

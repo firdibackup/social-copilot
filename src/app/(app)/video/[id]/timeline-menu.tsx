@@ -12,7 +12,7 @@ import { useCommands } from './timeline-commands'
 
 export interface MenuEntry { label: string; keys: string; run: () => void; disabled?: boolean }
 
-export const SHIFTS = [['front', 'mod ]'], ['forward', ']'], ['backward', '['], ['back', 'mod [']] as const satisfies readonly (readonly [Shift, string])[]
+export const SHIFTS = [['front', 'mod ]'], ['forward', 'Alt ]'], ['backward', 'Alt ['], ['back', 'mod [']] as const satisfies readonly (readonly [Shift, string])[]
 
 /** The ways to put an item over or under the others, or a clip on top of them; none for a sound. */
 export function useLayerEntries() {
@@ -79,9 +79,9 @@ export function ContextMenu({ x, y, label, entries, close }: { x: number; y: num
 }
 
 const SHORTCUTS = [
-  ['space', 'Space'], ['frame', '← →'], ['second', 'Shift ← →'], ['ends', 'Home / End'], ['split', 'S / mod B'], ['splitAll', 'mod Shift B'], ['marker', 'M'], ['import', 'mod I'], ['export', 'mod E'], ['trim', 'Q / W'], ['nudge', 'Alt ← →'],
-  ['duplicate', 'mod D'], ['remove', 'Delete / Backspace'], ['undo', 'mod Z / mod Y'], ['all', 'mod A'], ['group', 'mod G'], ['ungroup', 'mod Shift G'], ['combine', 'Alt G'], ['apart', 'Alt Shift G'], ['stack', 'Alt ↑ / Alt ↓'], ['layer', '] / ['], ['layerEnd', 'mod ] / mod ['], ['none', 'Esc'], ['text', 'T'], ['snap', 'N'],
-  ['zoom', 'mod + / mod −'], ['fit', 'Shift 1'], ['fullscreen', 'F'], ['move', '← ↑ → ↓'], ['help', '?'],
+  ['space', 'Space'], ['frame', '← →'], ['second', 'Shift ← →'], ['cuts', '↑ / ↓'], ['ends', 'Home / End'], ['split', 'K / S / mod B'], ['splitAll', 'mod Shift B'], ['marker', 'M'], ['import', 'mod I'], ['export', 'mod E'], ['trim', 'Q / W'], ['copy', 'mod C'], ['cutItems', 'mod X'], ['paste', 'mod V'], ['sides', '[ / ]'], ['nudge', 'Alt ← →'],
+  ['duplicate', 'mod D'], ['remove', 'Delete / Backspace'], ['undo', 'mod Z / mod Y'], ['all', 'mod A'], ['group', 'mod G'], ['ungroup', 'mod Shift G'], ['combine', 'Alt G'], ['apart', 'Alt Shift G'], ['stack', 'Alt ↑ / Alt ↓'], ['layer', 'Alt ] / Alt ['], ['layerEnd', 'mod ] / mod ['], ['none', 'Esc'], ['text', 'T'], ['snap', 'N'],
+  ['zoom', 'mod + / mod −'], ['fit', 'Shift Z'], ['fullscreen', 'F / mod Shift F'], ['move', '← ↑ → ↓'], ['help', '?'],
 ] as const
 
 /** Every key of the editor, in a dialog. */

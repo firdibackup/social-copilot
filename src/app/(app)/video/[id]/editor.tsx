@@ -29,6 +29,7 @@ import { Preview } from './preview'
 import { PublishDialog } from './publish-dialog'
 import { scenes } from './scenes'
 import { shortcuts, useShortcuts } from './shortcuts'
+import { Tips } from './tips'
 import { SideFrame, TimelineFrame } from './timeline-frame'
 import { TimelineView } from './timeline-view'
 import { coverAt } from '@/lib/video/cover'
@@ -166,6 +167,7 @@ export function VideoEditor({ project, locale, reload }: { project: VideoProject
     <EditorContext value={editor}>
       <div data-theme={theme} className="video-editor fixed inset-0 z-[45] flex h-dvh flex-col bg-[var(--editor-back)]">
         <Header />
+        <Tips />
         {save.state === 'conflict' ? <Whole><ConflictBar reload={reload} /></Whole> : making && <Whole><MakingBar /></Whole>}
         {wide ? (
           <div className="flex min-h-0 flex-1 flex-col gap-1 p-1">

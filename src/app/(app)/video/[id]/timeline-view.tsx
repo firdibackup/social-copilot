@@ -1,6 +1,6 @@
 'use client'
 
-import { ArrowDownToLine, ArrowLeftToLine, ArrowRightToLine, Bookmark, BringToFront, Copy, Film as FilmIcon, FlipHorizontal2, FlipVertical2, Keyboard, Layers2, Magnet, Mic, Music, Plus, Redo2, Scissors, SendToBack, Trash2, Undo2, ZoomIn, ZoomOut } from 'lucide-react'
+import { ArrowDownToLine, ArrowLeftToLine, ArrowRightToLine, Bookmark, BringToFront, ClipboardPaste, Copy, CopyPlus, Film as FilmIcon, FlipHorizontal2, FlipVertical2, Keyboard, Layers2, Magnet, Mic, Music, Plus, Redo2, Scissors, SendToBack, SquareSplitHorizontal, Trash2, Undo2, ZoomIn, ZoomOut } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useEffect, useLayoutEffect, useRef, useState, type DragEvent, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type Ref } from 'react'
 import { componentOf } from '@/lib/video/engine/components'
@@ -18,7 +18,7 @@ import { DRAGGED_FILE } from './drop-zone'
 import { useEditor } from './editor-context'
 import { RecordDialog } from './record-dialog'
 import { useModKey, useShortcuts } from './shortcuts'
-import { useCommands } from './timeline-commands'
+import { useCanPaste, useCommands } from './timeline-commands'
 import { Film, Ghost, Item, useGestures, Wave, type DragState, type Gestures, type MenuAt } from './timeline-items'
 import { ContextMenu, ShortcutsDialog, useLayerEntries } from './timeline-menu'
 import { Shelves } from './timeline-shelves'
@@ -47,6 +47,7 @@ export function TimelineView() {
   const all = useTranslations('video.komponen')
   const layers = useTranslations('video.lapis')
   const commands = useCommands()
+  const canPaste = useCanPaste()
   const [zoom, setZoom] = useState<number | null>(null)
   const [room, setRoom] = useState(0)
   const [snapOn, setSnap] = useState(true)
@@ -128,11 +129,11 @@ export function TimelineView() {
   }, [])
 
   useShortcuts({
-    s: commands.split, 'mod+b': commands.split, 'mod+shift+b': commands.splitAll, m: commands.marker, 'shift+Delete': commands.remove, q: () => commands.trim('before'), w: () => commands.trim('after'), 'mod+d': commands.duplicate,
+    k: commands.split, s: commands.split, 'mod+b': commands.split, 'mod+shift+b': commands.splitAll, m: commands.marker, 'shift+Delete': commands.remove, q: () => commands.trim('before'), w: () => commands.trim('after'), 'mod+d': commands.duplicate, 'mod+c': commands.copy, 'mod+x': commands.cut, 'mod+v': commands.paste,
     Delete: commands.remove, Backspace: commands.remove, 'alt+ArrowLeft': () => commands.nudge(-1), 'alt+ArrowRight': () => commands.nudge(1), 'alt+ArrowUp': () => commands.lift(), 'alt+ArrowDown': () => commands.lower(),
     'mod+a': commands.selectAll, 'mod+g': commands.group, 'mod+shift+g': commands.ungroup, 'alt+g': commands.combine, 'alt+shift+g': () => commands.takeApart(), Escape: () => { if (selection.length) select(null); else if (path.length) closeComponent() }, t: commands.newText, n: () => setSnap((on) => !on),
-    ']': () => commands.order('forward'), '[': () => commands.order('backward'), 'mod+]': () => commands.order('front'), 'mod+[': () => commands.order('back'),
-    'mod+=': () => zoomTo(pps * 1.4), 'mod+-': () => zoomTo(pps / 1.4), 'shift+1': fit, '?': () => setHelp(true),
+    '[': () => commands.selectSide('left'), ']': () => commands.selectSide('right'), 'alt+]': () => commands.order('forward'), 'alt+[': () => commands.order('backward'), 'mod+]': () => commands.order('front'), 'mod+[': () => commands.order('back'),
+    'mod+=': () => zoomTo(pps * 1.4), 'mod+-': () => zoomTo(pps / 1.4), 'shift+z': fit, 'shift+1': fit, '?': () => setHelp(true),
   }, finishAt === null && !menu && !help && !recording)
 
   const gestures = useGestures({ px, snapOn, label, setDrag, openMenu: setMenu, origin, scroller, rows: shelf, clips: clipsRow, commands })
@@ -182,6 +183,7 @@ export function TimelineView() {
   }
 
   const layerEntries = useLayerEntries()
+  const items = selection.some((id) => id !== CAPTIONS_ID)
   const lifted = selection.length === 1 && doc.overlays.some((item) => item.id === selection[0] && canLower(item))
   const chosen = menu ? itemSpan(doc, menu.id) : null
   const cuts = (atMs: number) => !!chosen && atMs - chosen.startMs >= MIN_ITEM_MS && chosen.endMs - atMs >= MIN_ITEM_MS
@@ -194,19 +196,23 @@ export function TimelineView() {
           <IconButton icon={Undo2} label={t('undo')} keys={`${mod}+Z`} disabled={!canUndo || locked} onClick={undo} />
           <IconButton icon={Redo2} label={t('redo')} keys={`${mod}+Y`} disabled={!canRedo || locked} onClick={redo} />
           <Divider />
-          <IconButton icon={Scissors} label={t('split')} keys="S" disabled={locked || !doc.clips.length} onClick={commands.split} />
+          <IconButton icon={SquareSplitHorizontal} label={t('split')} keys="K" disabled={locked || !doc.clips.length} onClick={commands.split} />
           <IconButton icon={ArrowLeftToLine} label={t('trimBefore')} keys="Q" disabled={locked || !doc.clips.length} onClick={() => commands.trim('before')} />
           <IconButton icon={ArrowRightToLine} label={t('trimAfter')} keys="W" disabled={locked || !doc.clips.length} onClick={() => commands.trim('after')} />
           <IconButton icon={Trash2} label={t('delete')} keys="Delete" disabled={locked || !selection.length} onClick={commands.remove} />
           <Divider />
+          <IconButton icon={Copy} label={t('copy')} keys={`${mod}+C`} disabled={!items} onClick={commands.copy} />
+          <IconButton icon={Scissors} label={t('cutItems')} keys={`${mod}+X`} disabled={locked || !items} onClick={commands.cut} />
+          <IconButton icon={ClipboardPaste} label={t('paste')} keys={`${mod}+V`} disabled={locked || !canPaste} onClick={commands.paste} />
+          <IconButton icon={CopyPlus} label={t('duplicate')} keys={`${mod}+D`} disabled={locked || !items} onClick={commands.duplicate} />
+          <Divider />
           {lifted
             ? <IconButton icon={ArrowDownToLine} label={layers('lower')} keys="Alt+↓" disabled={locked} onClick={() => commands.lower()} />
             : <IconButton icon={Layers2} label={layers('lift')} keys="Alt+↑" disabled={locked || selection.length !== 1 || !doc.clips.some((clip) => clip.id === selection[0])} onClick={() => commands.lift()} />}
-          <IconButton icon={BringToFront} label={layers('forward')} keys="]" disabled={locked || !hasLayer(doc, selection)} onClick={() => commands.order('forward')} />
-          <IconButton icon={SendToBack} label={layers('backward')} keys="[" disabled={locked || !hasLayer(doc, selection)} onClick={() => commands.order('backward')} />
+          <IconButton icon={BringToFront} label={layers('forward')} keys="Alt+]" disabled={locked || !hasLayer(doc, selection)} onClick={() => commands.order('forward')} />
+          <IconButton icon={SendToBack} label={layers('backward')} keys="Alt+[" disabled={locked || !hasLayer(doc, selection)} onClick={() => commands.order('backward')} />
           <Divider />
           <IconButton icon={Bookmark} label={t('marker')} keys="M" disabled={locked || !doc.clips.length} onClick={commands.marker} />
-          <IconButton icon={Copy} label={t('duplicate')} keys={`${mod}+D`} disabled={locked || !selection.some((id) => id !== CAPTIONS_ID)} onClick={commands.duplicate} />
           <IconButton icon={FlipVertical2} label={t('mirror')} disabled={locked || !doc.clips.length} onClick={() => commands.flip('flipX')} />
           <IconButton icon={FlipHorizontal2} label={t('upsideDown')} disabled={locked || !doc.clips.length} onClick={() => commands.flip('flipY')} />
           {selection.length > 1 && <span role="status" className="ml-1 rounded-full bg-accent-soft px-2 py-0.5 text-xs font-semibold whitespace-nowrap text-accent-deep">{t('selected', { count: selection.length })}</span>}
@@ -218,7 +224,7 @@ export function TimelineView() {
           <IconButton icon={ZoomOut} label={tl('zoomOut')} keys={`${mod} -`} disabled={pps <= ZOOM.min} onClick={() => zoomTo(pps / 1.4)} />
           <input type="range" aria-label={t('zoom')} min={Math.log(ZOOM.min)} max={Math.log(ZOOM.max)} step={0.01} value={Math.log(pps)} onChange={(event) => zoomTo(Math.exp(Number(event.target.value)))} className={cx('w-20 accent-accent @max-[52rem]:hidden', FOCUS)} />
           <IconButton icon={ZoomIn} label={tl('zoomIn')} keys={`${mod} +`} disabled={pps >= ZOOM.max} onClick={() => zoomTo(pps * 1.4)} />
-          <button type="button" title={t('fitAll')} onClick={fit} className={cx('h-9 rounded-lg px-2 text-[13px] font-medium text-ink hover:bg-zinc-100', FOCUS)}>{t('fit')}</button>
+          <button type="button" title={t('fitAll')} data-keys="Shift+Z" onClick={fit} className={cx('h-9 rounded-lg px-2 text-[13px] font-medium text-ink hover:bg-zinc-100', FOCUS)}>{t('fit')}</button>
           <IconButton icon={Keyboard} label={t('shortcuts')} keys="?" onClick={() => setHelp(true)} className="@max-[44rem]:hidden" />
         </div>
       </div>
@@ -261,9 +267,12 @@ export function TimelineView() {
       {menu && (
         <ContextMenu x={menu.x} y={menu.y} label={t('menu')} close={() => setMenu(null)} entries={[
           ...(menu.id === CAPTIONS_ID ? [] : [
-            { label: t('split'), keys: 'S', disabled: locked || !cuts(playhead.get()), run: commands.split },
+            { label: t('split'), keys: 'K', disabled: locked || !cuts(playhead.get()), run: commands.split },
             { label: t('trimBefore'), keys: 'Q', disabled: locked || !cuts(playhead.get()), run: () => commands.trim('before') },
             { label: t('trimAfter'), keys: 'W', disabled: locked || !cuts(playhead.get()), run: () => commands.trim('after') },
+            { label: t('copy'), keys: `${mod} C`, run: commands.copy },
+            { label: t('cutItems'), keys: `${mod} X`, disabled: locked, run: commands.cut },
+            { label: t('paste'), keys: `${mod} V`, disabled: locked || !canPaste, run: commands.paste },
             { label: t('duplicate'), keys: `${mod} D`, disabled: locked, run: commands.duplicate },
             ...(canGroup(doc, selection) ? [{ label: t('group'), keys: `${mod} G`, disabled: locked, run: commands.group }] : []),
             ...(hasGroup(doc, [menu.id]) ? [{ label: t('ungroup'), keys: `${mod} Shift G`, disabled: locked, run: commands.ungroup }] : []),

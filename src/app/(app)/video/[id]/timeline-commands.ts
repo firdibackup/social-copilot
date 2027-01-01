@@ -1,6 +1,7 @@
 'use client'
 
 import { useTranslations } from 'next-intl'
+import { useSyncExternalStore } from 'react'
 import { MAX_DEPTH, VIDEO_SIZES, type Clip } from '@/lib/video/doc'
 import { newId } from '@/lib/video/defaults'
 import { CAPTIONS_ID, hasLayer, shift, type Shift, type Spot } from '@/lib/video/engine/layers'
@@ -12,7 +13,10 @@ import { pinnedDoc } from './use-boxes'
 import { duplicateMany, frameAtOrAfter, nudge, removeMany, splitAt, trimAt } from '@/lib/video/engine/arrange'
 import { group, ungroup } from '@/lib/video/engine/groups'
 import { toggleMarker } from '@/lib/video/engine/markers'
+import { copyItems, pasteItems, type Copied } from '@/lib/video/engine/clipboard'
 import { clipSpans } from '@/lib/video/engine/time'
+import type { VideoMedia } from '@/lib/video/options'
+import { docAssetIds } from '@/lib/video/timeline'
 import { canLower, liftClip, lowerToTrack } from '@/lib/video/stack'
 import { TEXT_PRESETS } from '@/lib/video/presets'
 import { addText } from './add-text'
@@ -21,16 +25,64 @@ import { sourceLength } from './source-length'
 
 export const COMPONENTS_CHANGED = 'video-components'
 
+/** What was copied last, with its files. Kept outside the editor, so it can be pasted in another video. */
+let held: { copied: Copied; files: VideoMedia[] } | null = null
+const waiting = new Set<() => void>()
+const hold = (next: typeof held) => { held = next; waiting.forEach((tell) => tell()) }
+export const useCanPaste = () => useSyncExternalStore((tell) => { waiting.add(tell); return () => waiting.delete(tell) }, () => held !== null, () => false)
+
 /** What the timeline's buttons, its menu and its keys do with the selection. */
 export function useCommands() {
   const editor = useEditor()
   const t = useTranslations('video.kanvas')
   const all = useTranslations('video')
-  const { latest, selection, playhead, edit, select, say, seek, files, locked, path } = editor
+  const { latest, selection, playhead, edit, select, say, seek, files, addFiles, locked, path } = editor
   const at = () => Math.round(playhead.get())
   const one = () => (selection.length === 1 ? selection[0] : '')
 
+  const copy = () => {
+    const copied = copyItems(latest(), selection)
+    if (copied) hold({ copied, files: docAssetIds(copied).flatMap((id) => files[id] ?? []) })
+    return copied !== null
+  }
+  const remove = (): { attached: number; removed: number } | null => {
+    const now = latest()
+    const result = removeMany(now, selection)
+    if (result.doc === now) return null
+    keepFocus()
+    edit(() => result.doc)
+    select(null)
+    return result
+  }
+
   return {
+    copy: () => say(t(copy() ? 'copied' : 'copyNothing')),
+    cut: () => {
+      if (locked) return
+      if (!copy()) return say(t('copyNothing'))
+      if (remove()) say(t('cutOut'))
+    },
+    /** At the playhead: clips at the cut nearest to it, the rest right there. */
+    paste: () => {
+      if (locked) return
+      if (!held) return say(t('pasteNothing'))
+      const made = pasteItems(latest(), held.copied, at(), newId, MAX_DEPTH - path.length)
+      if (typeof made === 'string') return say(made === 'full' ? t('full') : all('komponen.problem.deep'), 'bad')
+      addFiles(held.files)
+      edit(() => made.doc)
+      select(made.ids)
+      seek(frameAtOrAfter(made.atMs))
+      say(t('pasted'))
+    },
+    /** Everything that lies before or after the playhead, also what it crosses. */
+    selectSide: (side: 'left' | 'right') => {
+      const now = latest()
+      const items = [
+        ...clipSpans(now).map(({ clip, startMs, endMs }) => ({ id: clip.id, startMs, endMs })),
+        ...[...now.overlays, ...now.texts, ...now.audio].map((item) => ({ id: item.id, startMs: item.startMs, endMs: item.startMs + item.durationMs })),
+      ]
+      select(items.filter(({ startMs, endMs }) => side === 'left' ? startMs < at() : endMs > at()).map((item) => item.id))
+    },
     split: () => {
       if (locked) return
       const made = splitAt(latest(), selection, at(), newId)
@@ -85,13 +137,8 @@ export function useCommands() {
     },
     remove: () => {
       if (locked) return
-      const now = latest()
-      const result = removeMany(now, selection)
-      if (result.doc === now) return
-      keepFocus()
-      edit(() => result.doc)
-      select(null)
-      say(result.attached ? t('deletedWith', { count: result.attached }) : t(result.removed ? 'deleted' : 'captionsKept'))
+      const result = remove()
+      if (result) say(result.attached ? t('deletedWith', { count: result.attached }) : t(result.removed ? 'deleted' : 'captionsKept'))
     },
     nudge: (direction: -1 | 1) => {
       if (locked) return

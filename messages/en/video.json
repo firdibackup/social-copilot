@@ -903,7 +903,7 @@
     "snap": "Snap to edges",
     "zoom": "Timeline zoom",
     "fit": "Fit",
-    "fitAll": "Show the whole video (Shift+1)",
+    "fitAll": "Show the whole video",
     "shortcuts": "Keyboard shortcuts",
     "close": "Close",
     "firstClip": "Add the first photo or video",
@@ -963,7 +963,12 @@
       "apart": "Take a component apart",
       "layer": "One layer forward or backward",
       "layerEnd": "To the front or the back layer",
-      "stack": "Stack a clip on top, or back to its track"
+      "stack": "Stack a clip on top, or back to its track",
+      "copy": "Copy",
+      "cutItems": "Cut",
+      "paste": "Paste",
+      "cuts": "To the cut before or after",
+      "sides": "Select everything left or right of the playhead"
     },
     "panel": {
       "manyHint": "Drag in the timeline to move them all. Split, duplicate and delete are above the timeline.",
@@ -1353,7 +1358,15 @@
         "corner": "Small in the corner"
       }
     },
-    "higher": "Change height"
+    "higher": "Change height",
+    "copy": "Copy",
+    "cutItems": "Cut",
+    "paste": "Paste",
+    "copied": "Copied. Move the playhead, then paste.",
+    "cutOut": "Cut. Move the playhead, then paste.",
+    "pasted": "Pasted at the playhead.",
+    "copyNothing": "Select a clip, text or sound first.",
+    "pasteNothing": "Nothing copied yet. Select a clip, then Copy."
   },
   "stock": {
     "backgroundsHint": "Click to put one in as a background. Words and pictures can go on top of it.",
@@ -1534,7 +1547,10 @@
       "inVideo": "In this video",
       "empty": "This video is still empty",
       "emptyText": "Add a photo or a video to start.",
-      "laptop": "Cutting and arranging clips is easier on a laptop."
+      "laptop": "Cutting and arranging clips is easier on a laptop.",
+      "copy": "Copy",
+      "cut": "Cut",
+      "paste": "Paste"
     }
   },
   "reelLabel": {

@@ -903,7 +903,7 @@
     "snap": "Rapatkan otomatis",
     "zoom": "Skala timeline",
     "fit": "Pas",
-    "fitAll": "Tampilkan seluruh video (Shift+1)",
+    "fitAll": "Tampilkan seluruh video",
     "shortcuts": "Pintasan papan ketik",
     "close": "Tutup",
     "firstClip": "Taruh foto atau video pertama",
@@ -963,7 +963,12 @@
       "apart": "Urai komponen",
       "layer": "Maju atau mundur satu lapis",
       "layerEnd": "Ke lapisan paling depan atau belakang",
-      "stack": "Tumpuk klip di atas, atau kembalikan ke jalurnya"
+      "stack": "Tumpuk klip di atas, atau kembalikan ke jalurnya",
+      "copy": "Salin (copy)",
+      "cutItems": "Pindahkan (cut)",
+      "paste": "Tempel (paste)",
+      "cuts": "Ke potongan sebelum atau sesudahnya",
+      "sides": "Pilih semua di kiri atau kanan penunjuk waktu"
     },
     "panel": {
       "manyHint": "Geser di timeline untuk memindahkan semuanya. Potong, gandakan, dan hapus ada di atas timeline.",
@@ -1353,7 +1358,15 @@
         "corner": "Kecil di sudut"
       }
     },
-    "higher": "Ubah tinggi"
+    "higher": "Ubah tinggi",
+    "copy": "Salin (copy)",
+    "cutItems": "Pindahkan (cut)",
+    "paste": "Tempel (paste)",
+    "copied": "Disalin. Geser penunjuk waktu, lalu tempel.",
+    "cutOut": "Diambil. Geser penunjuk waktu, lalu tempel.",
+    "pasted": "Ditempel di penunjuk waktu.",
+    "copyNothing": "Pilih klip, teks, atau suara dulu.",
+    "pasteNothing": "Belum ada yang disalin. Pilih klip, lalu Salin."
   },
   "stock": {
     "backgroundsHint": "Klik untuk memasukkannya sebagai latar. Teks dan gambar bisa ditaruh di atasnya.",
@@ -1534,7 +1547,10 @@
       "inVideo": "Di video ini",
       "empty": "Video ini masih kosong",
       "emptyText": "Tambah foto atau video untuk mulai.",
-      "laptop": "Memotong dan menata klip lebih nyaman di laptop."
+      "laptop": "Memotong dan menata klip lebih nyaman di laptop.",
+      "copy": "Salin",
+      "cut": "Pindahkan",
+      "paste": "Tempel"
     }
   },
   "reelLabel": {
