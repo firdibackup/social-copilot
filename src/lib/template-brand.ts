@@ -1,6 +1,8 @@
 import type { BrandColor } from './brand-options'
+import { marksLastLine } from './design-canvas'
 import type { DesignDoc, Paint, TextNode } from './design-doc'
 import { SET_3_COLORS } from './template-set-3'
+import { SET_4_COLORS } from './template-set-4'
 
 /*
  * A template in the owner's brand colours (Design's rule, 14 Dec 2026, Shared/carousely/desain/ide-konten/warna-peran.json):
@@ -22,7 +24,7 @@ export const TEMPLATE_COLOR_ROLES: Readonly<Record<string, { utama: readonly str
   'kutipan-tokoh': { utama: ['#C4553A', '#9E3F29', '#F6E3DA'], aksen: [] },
   'label-tegas': { utama: ['#F05A28'], aksen: [] },
   'sorot-malam': { utama: [], aksen: ['#F2C46D'] },
-  ...SET_3_COLORS,
+  ...SET_3_COLORS, ...SET_4_COLORS,
 }
 
 /** The two brand colours a template takes. */
@@ -153,12 +155,18 @@ function wordsCentre(node: TextNode): number {
   return align === 'left' ? half : align === 'right' ? node.size.width - half : node.size.width / 2
 }
 
-/** What lies under the middle of the text at `index`: the last shape over 60 % opaque, else the page, or a photo slot. */
+/** The highlight behind the last paragraph of `text`, if the page has one. */
+const highlightOf = (page: Page, text: TextNode) => page.children.find((node) =>
+  node.type === 'shape' && node.data?.carousely?.hug?.textId === text.id && marksLastLine(node, text))
+
+/** What lies under the middle of the text at `index`: the last shape over 60 % opaque, else the page, or a photo slot. Its own highlight is left out. */
 function underText(page: Page, node: TextNode, index: number): Under {
   const cx = node.transform.x + wordsCentre(node)
   const cy = node.transform.y + node.size.height / 2
   let under: Under = { hex: paintAt(page.background, cx / page.width, cy / page.height)?.hex ?? WHITE, photo: false }
+  const highlight = highlightOf(page, node)
   for (const below of page.children.slice(0, index)) {
+    if (below === highlight) continue
     const u = (cx - below.transform.x) / below.size.width
     const v = (cy - below.transform.y) / below.size.height
     if (!(u >= 0 && u <= 1 && v >= 0 && v <= 1) || below.type !== 'shape') continue
@@ -180,9 +188,16 @@ function fixContrast(doc: DesignDoc, original: DesignDoc, changed: ReadonlySet<s
   doc.pages.forEach((page, pageIndex) => page.children.forEach((node, index) => {
     if (node.type !== 'text') return
     const before = original.pages[pageIndex].children[index] as TextNode
-    const { hex: under, photo } = underText(page, node, index)
-    const wasUnder = underText(original.pages[pageIndex], before, index).hex
+    const box = underText(page, node, index)
+    const boxWas = underText(original.pages[pageIndex], before, index).hex
+    const highlight = highlightOf(page, node)
+    const highlightWas = highlightOf(original.pages[pageIndex], before)
+    // An underline leaves the last line on the page's own colour.
+    const filled = highlight && highlight.size.height > node.content[0].runs[0].style.fontSize * 0.6
     node.content.forEach((paragraph, p) => paragraph.runs.forEach((run, r) => {
+      const marked = filled && p > 0 && p === node.content.length - 1 && highlight.type === 'shape' && highlightWas?.type === 'shape'
+      const { hex: under, photo } = marked ? { hex: paintAt(highlight.fill, 0.5, 0.5)?.hex ?? box.hex, photo: false } : box
+      const wasUnder = marked ? paintAt(highlightWas.fill, 0.5, 0.5)?.hex ?? boxWas : boxWas
       const was = before.content[p].runs[r].style.fill
       if (run.style.fill.type !== 'solid' || was.type !== 'solid') return
       const color = run.style.fill.color.srgb
@@ -197,6 +212,16 @@ function fixContrast(doc: DesignDoc, original: DesignDoc, changed: ReadonlySet<s
       }
       fixes++
     }))
+    // The last line stands half on its underline: a brand tone close to the text's own is lightened or darkened until it reads.
+    const last = node.content[node.content.length - 1].runs[0]?.style.fill
+    if (!highlight || filled || highlight.type !== 'shape' || highlight.fill.type !== 'solid' || last?.type !== 'solid') return
+    const line = highlight.fill.color.srgb
+    const ink = srgbHex(last.color.srgb)
+    if (!changed.has(srgbHex(line)) || contrastRatio(ink, srgbHex(line)) >= 3) return
+    const away = luminance(ink) < 0.18 ? 1 : 0
+    const [h, l, s] = toHls(rgb(srgbHex(line)))
+    for (let step = 1; step <= 20 && contrastRatio(ink, srgbHex(line)) < 3; step++) setSrgb(line, toHex(fromHls([h, l + (away - l) * step / 20, s])))
+    fixes++
   }))
   return fixes
 }

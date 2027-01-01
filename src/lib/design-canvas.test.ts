@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { drawDesignPage, fadeAlpha, fadeGeometry, layoutDesignText } from './design-canvas'
+import { drawDesignPage, fadeAlpha, fadeGeometry, hugShapes, layoutDesignText } from './design-canvas'
 import { gradientGeometry } from './gradients'
-import { migrateLayerDoc, type TextNode } from './design-doc'
+import { migrateLayerDoc, type DesignPage, type ShapeNode, type TextNode } from './design-doc'
 import type { LayerDoc } from './layer-doc'
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
@@ -179,5 +179,46 @@ describe('design crop and gradients', () => {
         expect(fill.stops).toEqual([[0, 'rgba(255,0,0,1)'], [1, 'rgba(0,0,255,0.3)']])
       }
     }
+  })
+})
+
+describe('hugShapes', () => {
+  // The fake context draws every character half its size wide: 'abc' at 100 px is 150.
+  const shape = (over: Partial<ShapeNode>): ShapeNode => ({
+    ...structuredClone(text()), type: 'shape', id: id(9), shape: 'rect', cornerRadius: 0, fill: { type: 'solid', color: { srgb: { r: 1, g: 1, b: 0, a: 1 } } }, strokes: [],
+    data: { carousely: { hug: { textId: id(3) } } }, ...over,
+  } as unknown as ShapeNode)
+  const headline = (paragraphs: string[], align: 'left' | 'center' = 'left'): TextNode => {
+    const node = text()
+    const base = node.content[0]
+    return { ...node, transform: { ...node.transform, x: 80, y: 100 }, size: { width: 900, height: 200 },
+      box: { ...node.box, width: 900, height: 200, verticalAlign: 'bottom' },
+      content: paragraphs.map(words => ({ style: { ...base.style, align, lineHeight: 1 }, runs: [{ text: words, style: { ...base.runs[0].style, fontSize: 100 } }] })) }
+  }
+  const hugged = (node: TextNode, over: Partial<ShapeNode>) => {
+    const box = shape(over)
+    const page = { id: id(2), width: 1080, height: 1350, children: [box, node] } as unknown as DesignPage
+    return hugShapes(context(), page, name => name).children[0] as ShapeNode
+  }
+  const marker = { transform: { ...text().transform, x: 64, y: 196 }, size: { width: 900, height: 100 } }
+
+  it('fits a highlight to the last paragraph only, with the room it was designed with', () => {
+    expect(hugged(headline(['a long first line', 'abc']), marker)).toMatchObject({ transform: { x: 64 }, size: { width: 150 + 32, height: 100 } })
+  })
+  it('centres on centred words and gives round ends more room', () => {
+    const square = hugged(headline(['first', 'abcd'], 'center'), marker)
+    const round = hugged(headline(['first', 'abcd'], 'center'), { ...marker, cornerRadius: 50 })
+    expect(square.transform.x + square.size.width / 2).toBeCloseTo(530)
+    expect(round.transform.x + round.size.width / 2).toBeCloseTo(530)
+    expect(round.size.width).toBeGreaterThan(square.size.width)
+  })
+  it('hides a highlight without a last line of its own, or without words', () => {
+    expect(hugged(headline(['only one line']), marker).hidden).toBe(true)
+    expect(hugged(headline(['first', ' ']), marker).hidden).toBe(true)
+  })
+  it('leaves shapes that hug nothing as they are', () => {
+    const plain = shape({ ...marker, data: undefined } as Partial<ShapeNode>)
+    const page = { id: id(2), width: 1080, height: 1350, children: [plain, headline(['a', 'b'])] } as unknown as DesignPage
+    expect(hugShapes(context(), page, name => name).children[0]).toBe(plain)
   })
 })
