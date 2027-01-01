@@ -8,7 +8,7 @@
  * brand and website, or rewritten by the AI when it says more than that.
  */
 import { fieldMaxChars } from './design-fields'
-import type { DesignDoc, DesignPage, TextNode } from './design-doc'
+import type { DesignDoc, DesignNode, DesignPage, TextNode } from './design-doc'
 import { walkNodes } from './design-doc'
 import type { ScriptSlide } from './script-options'
 
@@ -222,6 +222,19 @@ export function scriptFallback(slot: FillSlot, script: readonly ScriptSlide[]): 
 /** Fewer characters than this is a number or a mark ("70%"), not a place for a slide's heading or body. */
 const WORDS_MIN = 12
 
+/** A small label ("Tips seduh", "Langkah 2") is part of the design; anything longer is a claim. */
+const LABEL_MAX = 24
+
+/**
+ * Whether the AI's words for a box the script has no text for may stay beside the owner's own: a short label, whose
+ * numbers come from the script or count its slides. Not a sentence, a figure or a "[harga]" the owner never approved.
+ */
+function isCaptionOf(text: string, script: readonly ScriptSlide[]): boolean {
+  const known = new Set(script.flatMap(slide => `${slide.title} ${slide.body}`.match(/\d+/g) ?? []))
+  return Array.from(text.trim()).length <= LABEL_MAX && !text.includes('[')
+    && (text.match(/\d+/g) ?? []).every(number => known.has(number) || Number(number) <= script.length)
+}
+
 /**
  * The approved script's own words instead of the AI's shorter ones: each slide's heading in its heading box and its
  * body in its body box, whole. A closing page without those roles gives its call to action; a body without a box
@@ -229,6 +242,7 @@ const WORDS_MIN = 12
  */
 export function approvedText(plan: TemplateFillPlan, texts: Record<string, string>, script: readonly ScriptSlide[]): Record<string, string> {
   const next = { ...texts }
+  for (const slot of plan.slots) if (!next[slot.key] || !isCaptionOf(next[slot.key], script)) next[slot.key] = ''
   script.forEach((slide, index) => {
     const slots = plan.slots.filter(slot => slot.slide === index + 1 && slot.max >= WORDS_MIN)
     const widest = (role: string) => slots.filter(slot => slot.role === role).sort((a, b) => b.max - a.max)[0]
@@ -244,6 +258,24 @@ export function approvedText(plan: TemplateFillPlan, texts: Record<string, strin
     else if (heading && words) next[heading.key] = [title, words].filter(Boolean).join('\n')
   })
   return next
+}
+
+/** The filled pages without the boxes left empty, each with the plate drawn behind it alone (a pill, the "Tips" card). */
+export function dropEmptyBoxes(doc: DesignDoc): DesignDoc {
+  const holds = (outer: DesignNode, inner: DesignNode) => outer.transform.x <= inner.transform.x + 2 && outer.transform.y <= inner.transform.y + 2
+    && outer.transform.x + outer.size.width >= inner.transform.x + inner.size.width - 2
+    && outer.transform.y + outer.size.height >= inner.transform.y + inner.size.height - 2
+  const area = (node: DesignNode) => node.size.width * node.size.height
+  const tidy = (nodes: DesignNode[]): DesignNode[] => {
+    const words = nodes.filter((node): node is TextNode => node.type === 'text')
+    const empty = words.filter(node => !textOf(node).trim())
+    // A photo or a shade behind the box is far larger than it, or holds other words too.
+    const plates = nodes.filter(node => node.type === 'shape' && empty.some(box => holds(node, box) && area(node) <= area(box) * 3)
+      && words.every(box => empty.includes(box) || !holds(node, box)))
+    return nodes.filter(node => !plates.includes(node) && !empty.some(box => box === node))
+      .map(node => (node.type === 'group' ? { ...node, children: tidy(node.children) } : node))
+  }
+  return { ...doc, pages: doc.pages.map(page => ({ ...page, children: tidy(page.children) })) }
 }
 
 /** The owner's handle, brand and website in place of the demo's in every text box: previews, and pages added as they are. */

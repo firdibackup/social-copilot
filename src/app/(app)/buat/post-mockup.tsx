@@ -261,7 +261,7 @@ function Stage({ item, items, edits, remaking, running, onRetry, onDropSlide, on
       roomy={items.length > 1}
       note={making ? null : slide.error ? t('message12') : t('message13')}
       corner={<CancelGenerationButton label={t('message14')} onClick={() => onCancelSlide(slide.id)} pending={cancelling} />}
-      footer={t('message15')}
+      footer={items.length > 1 ? `${t('usualTime')} ${t('message15')}` : t('message15')}
     />
   )
 }

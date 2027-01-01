@@ -12,8 +12,8 @@ import { claimNextSlide } from '@/lib/slides'
 import { processTemplateJob } from '@/lib/template-job'
 
 const IDLE_MS = 3_000
-/** Fewer than production's 6: both share one 9Router. */
-const SLIDE_SLOTS = 2
+/** Fewer than production's 6, as both share one 9Router, but enough for a six-slide post in its two waves. */
+const SLIDE_SLOTS = 4
 const CREDITS_MS = 60_000
 
 if (!/^http:\/\/(127\.0\.0\.1|localhost)[:/]/.test(process.env.NEXT_PUBLIC_SUPABASE_URL ?? '')) {

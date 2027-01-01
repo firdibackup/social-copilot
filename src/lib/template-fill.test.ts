@@ -3,7 +3,7 @@ import { TEMPLATE_SETS, templateSet } from '@/content/templates'
 import { textPieces } from './design-canvas'
 import type { DesignDoc, TextNode } from './design-doc'
 import { walkNodes } from './design-doc'
-import { applyTemplateFill, approvedText, ownerText, planPages, planTemplateFill, scriptFallback } from './template-fill'
+import { applyTemplateFill, approvedText, dropEmptyBoxes, ownerText, planPages, planTemplateFill, scriptFallback } from './template-fill'
 
 const texts = (doc: DesignDoc) => doc.pages.flatMap(page => walkNodes(page.children))
   .filter((node): node is TextNode => node.type === 'text')
@@ -145,6 +145,22 @@ describe('approvedText', () => {
         expect(pieces[0].style.fontSize).toBeGreaterThanOrEqual(20)
       }
     })
+  })
+
+  it('drops a tip, a figure or a placeholder the owner never approved, with the card behind it, and keeps short labels', () => {
+    const words = [{ label: '', title: 'Seduh 92 derajat', body: 'Pelan' }, { label: '', title: 'Dua', body: 'Aduk' }, { label: '', title: 'Tiga', body: 'Saji' }]
+    const { doc } = templateSet('daftar-rapi')!
+    const plan = planTemplateFill(doc, 3, { handle: 'tokorina', brand: 'Toko Rina' })
+    const tip = plan.slots.find(slot => slot.prompt.includes('Tips:'))!
+    const number = plan.slots.find(slot => slot.prompt.includes('misalnya 01'))!
+    const filled = dropEmptyBoxes(applyTemplateFill(doc, plan, approvedText(plan, { [tip.key]: 'Tips: pakai termometer dapur', [number.key]: '01' }, words)))
+    const names = filled.pages[tip.slide - 1].children.map(node => node.name)
+    expect(texts(filled).join('\n')).not.toContain('Tips:')
+    expect(texts(filled)).toContain('01')
+    expect(names).not.toContain('Kotak tips')
+    expect(names.length).toBe(doc.pages[plan.pages[tip.slide - 1]].children.length - 2)
+    const left = (text: string) => approvedText(plan, { [number.key]: text }, words)[number.key]
+    expect(['92%', '68%', '[harga]', 'Cara 3'].map(left)).toEqual(['92%', '', '', 'Cara 3'])
   })
 
   it('leaves the body box empty rather than show a body the owner did not write', () => {
