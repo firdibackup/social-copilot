@@ -274,5 +274,20 @@
       "video": "Penuh. Video dan audio baru belum bisa disimpan sampai kamu menghapus yang tidak dipakai."
     },
     "unread": "Sisa penyimpanan belum bisa dibaca. Muat ulang halaman ini."
+  },
+  "fromUrl": {
+    "label": "Ambil gambar dari internet",
+    "placeholder": "Tempel alamat gambar, misalnya https://…/foto.jpg",
+    "button": "Ambil gambar",
+    "busy": "Mengambil gambar…",
+    "hint": "Di Google, klik gambarnya sampai tampil besar, klik kanan, lalu pilih Salin alamat gambar. Pakai gambar yang boleh kamu pakai.",
+    "done": "Gambar sudah masuk ke Aset.",
+    "invalid": "Alamatnya belum lengkap. Salin alamat gambar yang diawali https://",
+    "preview": "Yang tersalin baru pratinjau kecilnya. Klik gambarnya sampai tampil besar, lalu salin alamat gambarnya lagi.",
+    "page": "Alamat itu membuka halaman, bukan gambar. Klik kanan gambarnya, pilih Salin alamat gambar, lalu tempel di sini.",
+    "big": "Gambar ini lebih dari 10 MB. Pilih versi yang lebih kecil supaya cepat dipakai dan diposting.",
+    "small": "Gambar ini terlalu kecil dan akan pecah saat diposting. Pilih versi yang lebih besar.",
+    "unreadable": "Gambar ini tidak bisa dibuka. Coba gambar lain.",
+    "failed": "Situs itu belum membagikan gambarnya lewat alamat. Simpan gambarnya ke perangkat, lalu tekan Unggah foto."
   }
 }

@@ -15,6 +15,7 @@ import { getScheduleSettings, listTakenTimes } from '../schedule'
 import { nextEmptySlots, SLOT_LOOKAHEAD_DAYS } from '../schedule-slots'
 import { hasStorageRoom } from '../storage-quota'
 import { db } from '../supabase'
+import { unwrapGoogleLink } from '../web-fetch'
 import { getThreadsConnection } from '../threads-connection'
 import { getTikTokConnection, mayPostToTikTok } from '../tiktok-connection'
 import { readTikTokOptions, tiktokOptionsError, type TikTokOptions } from '../tiktok-options'
@@ -135,7 +136,7 @@ export async function requestImport(scope: AccountScope, body: Record<string, un
     payload = { hit }
   } else {
     if (body.rights !== true) throw new VideoError('rights_missing')
-    const url = parseLink(text(body.url, 2001))
+    const url = parseLink(unwrapGoogleLink(text(body.url, 2001)))
     asset = { kind: 'video', origin: 'link', title: url.hostname, sourceUrl: url.href, rightsConfirmed: true }
     payload = { link: { url: url.href, startMs: whole(body.startMs, 0, 6 * 3_600_000), locale } }
   }
