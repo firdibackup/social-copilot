@@ -26,8 +26,6 @@ export interface ReelScript {
   grief: boolean
   /** Fraud, theft, a scandal: no trader, shop or person in the picture who could be taken for the culprit. */
   crime: boolean
-  /** Grief and divisive politics get no pictures by AI; any other story may, a warning or a fraud too. */
-  mayDraw: boolean
   /** The one branded product the whole story is about: no other picture than the news's own or one of exactly it. */
   product?: string
 }
@@ -113,7 +111,6 @@ export function readDress(content: string, scenes: readonly NarrationScene[], st
   const grief = answer.duka === true || HARD.test(about) || (EVENT.test(about) && !(answer.duka === false && TIPS.test(about)))
   const sensitive = answer.sensitif === true || grief || DIVISIVE.test(about) || TENSE.test(about)
   const crime = CRIME.test(about)
-  const mayDraw = !grief && !DIVISIVE.test(about)
   const issues: string[] = []
   const dressed = scenes.map(({ text, chapter }, index): ReelScene => {
     const row = rows.get(index + 1)
@@ -133,7 +130,7 @@ export function readDress(content: string, scenes: readonly NarrationScene[], st
     const wanted: ReelPicture = pick(visual.jenis, REEL_PICTURES, 'commons_foto')
     return {
       id: randomUUID(), voice: text, say: same ? repairSpoken(said) : text, queries, scene: shownText(visual.adegan_ai, 400),
-      product: shownText(visual.produk, 60) || undefined, picture: !mayDraw && wanted === 'gambar_ai' ? 'commons_foto' : wanted,
+      product: shownText(visual.produk, 60) || undefined, picture: wanted,
       motion: MOTIONS[index % MOTIONS.length], transition: sensitive && index ? 'fade' : 'none',
       ...((chapter || keys.length) && { mark: { ...(chapter && { chapter }), ...(keys.length && { keys }) } }),
     }
@@ -144,7 +141,7 @@ export function readDress(content: string, scenes: readonly NarrationScene[], st
   const { cover, issues: ofCover } = coverTitle(shownText(answer.judul_sampul, 120), keyword, story)
   issues.push(...captionIssues(caption, keyword, story), ...ofCover)
   const product = leadProduct(shownText(answer.produk_utama, 60), dressed, story)
-  return { script: { scenes: dressed, caption, cover, sensitive, grief, crime, mayDraw, ...(product && { product }) }, issues }
+  return { script: { scenes: dressed, caption, cover, sensitive, grief, crime, ...(product && { product }) }, issues }
 }
 
 const TRIES = 3

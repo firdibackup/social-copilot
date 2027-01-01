@@ -156,18 +156,16 @@ describe('scenes made ready', () => {
     expect(read({ caption: '' }).script.caption).toBe('Harga kopi naik 12,5 persen.\n\nSumber: Berita Uji (https://berita.test/kopi)')
   })
 
-  it('draws for a fraud or a warning, never for a death, whatever words the story is told in', () => {
+  it('draws for every story and knows a fraud and a death, whatever words they are told in', () => {
     const told = (title: string, more: object = {}) => {
-      const { crime, mayDraw, grief, scenes: [first] } = read(more, undefined, { ...story, title }).script
-      return [crime, mayDraw, grief, first.picture]
+      const { crime, grief, scenes: [first] } = read(more, undefined, { ...story, title }).script
+      return [crime, grief, first.picture]
     }
-    expect(told('Pedagang ditipu pembeli', { sensitif: true })).toEqual([true, true, false, 'gambar_ai'])
-    expect(told('Pencuri tewas dikeroyok')).toEqual([true, false, true, 'commons_foto'])
-    expect(told('Cara cegah kebakaran dari power bank', { sensitif: true })).toEqual([false, true, false, 'gambar_ai'])
-    expect(told('Ancaman siber muncul di mana-mana, warga diminta siaga', { sensitif: true })).toEqual([false, true, false, 'gambar_ai'])
-    expect(told('Pemilu dipercepat', { sensitif: true })).toEqual([false, false, false, 'commons_foto'])
-    expect(told('Kebakaran di Kaligua')).toEqual([false, false, true, 'commons_foto'])
-    expect(told(story.title)).toEqual([false, true, false, 'gambar_ai'])
+    expect(told('Pedagang ditipu pembeli', { sensitif: true })).toEqual([true, false, 'gambar_ai'])
+    expect(told('Pencuri tewas dikeroyok')).toEqual([true, true, 'gambar_ai'])
+    expect(told('Cara cegah kebakaran dari power bank', { sensitif: true })).toEqual([false, false, 'gambar_ai'])
+    expect(told('Kebakaran di Kaligua')).toEqual([false, true, 'gambar_ai'])
+    expect(told(story.title)).toEqual([false, false, 'gambar_ai'])
   })
 
   it.each(['BSSN minta warga siaga penuh, penipuan marak', 'Gudang di Bekasi terbakar', 'Dua pekerja tewas di lokasi proyek'])('makes one of any story: %s', async (title) => {

@@ -134,7 +134,7 @@ export async function findReelVisuals(
   assemble: (visuals: ReelVisual[][]) => VideoDoc, onProgress: (fraction: number, step: JobStep) => void, language = 'id', tiktok: TikTok | null = null,
 ): Promise<ReelVisual[][]> {
   const { scope, dir, signal, job } = context
-  const { sensitive, mayDraw } = script
+  const { sensitive } = script
   /** On a story about one product every scene is about it, so no other one passes for it in the scenes that don't name it. */
   const scenes = script.product
     ? script.scenes.map((line): ReelScene => ({ ...line, picture: line.picture === 'gambar_ai' ? 'commons_foto' : line.picture, ...(!line.product && { product: script.product, queries: [script.product!, ...line.queries].slice(0, 3) }) })) : script.scenes
@@ -155,7 +155,7 @@ export async function findReelVisuals(
   const asking = askingFor(LIMIT_MS, judge)
   const looking = askingFor(LIMIT_MS + LOOK_MS, patience(start + LIMIT_MS + LOOK_MS))
 
-  const search = new PictureSearch(signal, sources, !mayDraw, `${story.summary} ${story.article}`, tiktok)
+  const search = new PictureSearch(signal, sources, sensitive, `${story.summary} ${story.article}`, tiktok)
   const { places } = search
   search.sift = (thumbs) => cleanFilms(askingFor(ASK_MS, sources), thumbs)
   if (tiktok) search.topics = new Map((await filmTopics(askingFor(ASK_MS, sources), story, scenes)).flatMap((topics, scene) => (topics.length ? [[scenes[scene].voice, topics]] : [])))
@@ -416,7 +416,7 @@ export async function findReelVisuals(
   /** Draws these scenes; those the director or the image channels leave empty stay so. `untilEnough`: only until enough scenes have one. */
   const drawAll = async (listed: readonly number[], faults: string[] = [], untilEnough = false, onEach: (fraction: number) => void = () => {}) => {
     const wanted = listed.filter((scene) => !visuals[scene].length && drawable(scene))
-    if (!mayDraw || !wanted.length || aiDown || painter.over || drawings >= DRAWN_MAX) return
+    if (!wanted.length || aiDown || painter.over || drawings >= DRAWN_MAX) return
     const plans = await planDrawings(asking, story, scenes, wanted, { made, taken: seen(), people, named: picks.named, faults, untilEnough })
     for (const [at, scene] of wanted.entries()) {
       const plan = !untilEnough || crowd().includes(scene) ? plans.get(scene) : undefined
@@ -574,6 +574,6 @@ export async function findReelVisuals(
   tell(1)
   if (tolerable(bare())) return standing()
   // Without enough pictures it would be one long shot: better none, and the credits back. Never the story's fault when nobody answered.
-  const down = [search.isStuck(sought()) && 'pencarian', stalled.size && 'berkas gambar', mayDraw && painter.failing && 'gambar AI', (judge.failing || looking.patience.failing) && 'pemeriksaan'].filter(Boolean)
+  const down = [search.isStuck(sought()) && 'pencarian', stalled.size && 'berkas gambar', painter.failing && 'gambar AI', (judge.failing || looking.patience.failing) && 'pemeriksaan'].filter(Boolean)
   throw new VideoError(down.length ? 'pictures_busy' : 'no_pictures', `${empty().length} dari ${scenes.length} adegan tanpa gambar${down.length ? `, tidak menjawab: ${down.join(', ')}` : ''}`)
 }

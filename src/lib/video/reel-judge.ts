@@ -17,7 +17,7 @@ import type { ReelScript } from './reel-script'
 /** The three questions a reel asks the text model about its pictures: which fit, what to draw, and is it right now. */
 
 /** What decides which pictures a story may have. */
-export type Told = Pick<ReelScript, 'scenes' | 'sensitive' | 'crime' | 'mayDraw' | 'product'> & {
+export type Told = Pick<ReelScript, 'scenes' | 'sensitive' | 'crime' | 'product'> & {
   /** The reel is made of film where it can be. */
   film?: boolean
 }
