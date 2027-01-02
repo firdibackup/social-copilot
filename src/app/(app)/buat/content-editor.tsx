@@ -144,8 +144,8 @@ interface ContentEditorProps {
   brandWebsite: string | null
   /** What the idea reads as (news, a list, a promo…), for Biar AI pilih; null without an idea. */
   shape: IdeaShape | null
-  /** Whether Mimo Chat can be opened for this account, and how many messages a free user still has (null: no limit to name). */
-  mimo: { open: boolean; left: number | null }
+  /** How many messages a free user still has in Mimo Chat (null: no limit to name). */
+  mimoLeft: number | null
   /** The conversation with Mimo this idea was picked in. */
   backTo: string | null
   /** The news story behind a Boost FYP idea; null for any other, or once the story is gone (7 days). */
@@ -207,7 +207,7 @@ export function ContentEditor({
   brandName,
   brandWebsite,
   shape,
-  mimo,
+  mimoLeft,
   backTo,
   story,
   credits,
@@ -1021,7 +1021,7 @@ export function ContentEditor({
   const checked = trial === null || script !== null
   const startBlocked = scriptError ?? (!script && short(checked ? writeCost : createCost) ? SHORT : null)
   const startMain = () => void startWith(checked ? 'write' : 'direct')
-  const askMimo = mimo.open && mimo.left !== 0
+  const askMimo = mimoLeft !== 0
   /** To where ideas are found, with the text: a new chat with Mimo, or the ready ideas in the list. */
   function findIdeas(text: string, go: (href: string) => void) {
     if (askMimo) {
@@ -1386,7 +1386,7 @@ export function ContentEditor({
         <IdeaChoice
           text={asking.text}
           toMimo={askMimo}
-          note={!mimo.open ? startText('choice.notConnected') : mimo.left === null ? null : mimo.left === 0 ? startText('choice.noneLeft') : startText('choice.left', { count: mimo.left })}
+          note={mimoLeft === null ? null : mimoLeft === 0 ? startText('choice.noneLeft') : startText('choice.left', { count: mimoLeft })}
           readyHint={trial !== null ? startText('choice.readyHintFree') : startText('choice.readyHint', { cost: share(TASK_CREDITS.content_ideas) })}
           onIdeas={() => { setAsking(null); findIdeas(asking.text, (href) => router.push(href)) }}
           onKeep={() => { keptTopic.current = asking.text; setAsking(null); void startWith(asking.way) }}

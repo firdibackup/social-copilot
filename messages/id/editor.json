@@ -1777,8 +1777,7 @@
       "keepHint": "Tulisanmu jadi topiknya.",
       "close": "Tutup",
       "left": "Sisa pesan gratis di Mimo Chat: {count}.",
-      "noneLeft": "Pesan gratismu di Mimo Chat sudah habis.",
-      "notConnected": "Mimo Chat bisa dipakai setelah Instagram tersambung."
+      "noneLeft": "Pesan gratismu di Mimo Chat sudah habis."
     }
   }
 }

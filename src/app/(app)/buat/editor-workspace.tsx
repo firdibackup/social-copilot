@@ -184,7 +184,7 @@ export function EditorWorkspace({ initial }: { initial: EditorInitial }) {
           credits={credits}
           trial={trial}
           planCredits={plan.credits}
-          mimo={{ open: Boolean(instagram) && !instagram?.provisional, left: mimoLeft }}
+          mimoLeft={mimoLeft}
           backTo={isUuid(chatParam) ? chatParam : null}
           rates={support.data!.rates}
           slot={kalenderSlot ?? daySlot ?? queue[0] ?? suggestedSlot(now, locale)}

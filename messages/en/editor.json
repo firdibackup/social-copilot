@@ -1777,8 +1777,7 @@
       "keepHint": "Your text becomes the topic.",
       "close": "Close",
       "left": "Free messages left in Mimo Chat: {count}.",
-      "noneLeft": "Your free messages in Mimo Chat are used up.",
-      "notConnected": "Mimo Chat works once Instagram is connected."
+      "noneLeft": "Your free messages in Mimo Chat are used up."
     }
   }
 }
