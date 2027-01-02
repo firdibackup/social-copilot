@@ -16,7 +16,12 @@ export function SlidePhotoRow({ tools, index, readOnly, onLook }: { tools: Slide
   const room = tools.room(index)
 
   if (room === 0) {
-    return <p className="mt-2 flex"><span title={t('noSlotHint')} className={`${TAG} border-hairline bg-zinc-100 text-ink-muted`}><ImageOff size={15} aria-hidden="true" />{t('noSlot')}</span></p>
+    return (
+      <div className="mt-2">
+        <p className="flex"><span title={t('noSlotHint')} className={`${TAG} border-hairline bg-zinc-100 text-ink-muted`}><ImageOff size={15} aria-hidden="true" />{t('noSlot')}</span></p>
+        {list.length > 0 && <p className="mt-1.5 text-xs text-ink-muted">{t('noSlotKept')}</p>}
+      </div>
+    )
   }
   if (!photos && !tools.ready) {
     return <p role="status" className="mt-2 flex h-11 items-center gap-2 text-xs text-ink-muted md:h-9"><LoaderCircle size={15} className="animate-spin" aria-hidden="true" />{t('loading')}</p>

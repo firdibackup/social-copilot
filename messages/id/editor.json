@@ -1875,6 +1875,7 @@
     "deletedNote": "Kalau dibiarkan, slide ini digambar AI.",
     "noSlot": "Tanpa foto",
     "noSlotHint": "Desain template ini tidak punya tempat foto.",
+    "noSlotKept": "Halaman ini tidak punya tempat foto. Foto pilihanmu tetap tersimpan.",
     "noRoom": "tidak muat",
     "noRoomHint": "Di desain ini, slide {number} hanya punya tempat untuk {count} foto. Foto ini tidak akan tampil.",
     "add": "+ Foto",

@@ -1875,6 +1875,7 @@
     "deletedNote": "If you leave it, this slide is drawn by AI.",
     "noSlot": "No photo",
     "noSlotHint": "This template design has no space for a photo.",
+    "noSlotKept": "This page has no space for a photo. Your chosen photos are kept.",
     "noRoom": "doesn't fit",
     "noRoomHint": "In this design, slide {number} only has room for {count, plural, one {# photo} other {# photos}}. This photo won't appear.",
     "add": "+ Photo",
