@@ -8,6 +8,7 @@ import { CHAT_MESSAGE_MAX, changedSlides, changeUndone, readChatTurns, sameSlide
 import { MIMO_SENT_EVENT } from '@/lib/mascot-expression'
 import type { ScriptSlide } from '@/lib/script-options'
 import { AttachedImage, AttachImageButton, pastedImage, type ImageAttachment } from './image-attachment'
+import { MimoSuggestions } from './mimo-suggestions'
 
 const STORE = 'carousely:mimo:'
 /** Only the last turns keep the versions behind Urungkan; the words stay longer. */
@@ -159,9 +160,6 @@ export function MimoPanel({ trial, chat, mode, blocked, slides, caption, target,
   const off = blocked !== null || working
   useEffect(() => { list.current?.scrollTo({ top: list.current.scrollHeight }) }, [turns.length, asked, error])
   const aboutTarget = ({ slide, part }: ChatTarget) => t(part === 'picture' ? 'targetPicture' : 'targetSlide', { number: slide + 1 })
-  const about = target ? (`script.${target.part}` as const) : mode
-  const ideas = [t(`${about}.idea1`), t(`${about}.idea2`), t(`${about}.idea3`)]
-  if (mode === 'script' && !target && slides?.some((slide) => !slide.visual?.trim())) ideas.unshift(t('script.pictures'))
   const lastChange = turns.findLastIndex((turn) => turn.slides || turn.caption)
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -189,7 +187,7 @@ export function MimoPanel({ trial, chat, mode, blocked, slides, caption, target,
           <Owner key={at} about={turn.target && aboutTarget(turn.target)}>{turn.text}</Owner>
         ) : (
           <Mimo key={at}>
-            {turn.text && <p>{turn.text}</p>}
+            {turn.text.split('\n').map((line, index) => line.trim() && <p key={index}>{line}</p>)}
             {at === lastChange && turn.slides && slides && onSlides && (
               <Change unsure={turn.unsure} disabled={off} undone={changeUndone(slides, turn.slides.before, turn.slides.after)}
                 text={t('slidesChanged', { count: changedSlides(turn.slides.before, turn.slides.after).size })}
@@ -233,14 +231,7 @@ export function MimoPanel({ trial, chat, mode, blocked, slides, caption, target,
       </div>
       <div className="shrink-0 space-y-2.5 border-t border-hairline px-4 pt-3 pb-4">
         {blocked ? <p role="status" className="text-sm text-ink-muted">{blocked}</p> : (
-          <ul aria-label={t('ideas')} className={`flex gap-1.5 ${turns.length ? '-mx-4 overflow-x-auto px-4 py-0.5 [scrollbar-width:none]' : 'flex-wrap'}`}>
-            {ideas.map((idea) => (
-              <li key={idea} className="shrink-0">
-                <button type="button" disabled={off} onClick={() => void chat.send(idea)}
-                  className={`min-h-9 rounded-full border border-hairline bg-white px-3 text-xs font-medium text-ink hover:bg-zinc-100 disabled:opacity-50 ${FOCUS}`}>{idea}</button>
-              </li>
-            ))}
-          </ul>
+          <MimoSuggestions mode={mode} slides={slides ?? []} target={target ?? null} turns={turns} disabled={off} onSend={(words) => void chat.send(words)} />
         )}
         {target && (
           <p className="inline-flex min-h-8 items-center gap-1 self-start rounded-lg bg-accent-soft pl-2.5 text-xs font-medium text-accent">

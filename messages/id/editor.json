@@ -1663,7 +1663,7 @@
     "close": "Lihat hasil",
     "message": "Pesan untuk Mimo",
     "send": "Kirim",
-    "ideas": "Contoh permintaan",
+    "ideas": "Saran untuk Mimo",
     "thinking": "Mimo sedang mengerjakan…",
     "undo": "Urungkan",
     "redo": "Pakai lagi",
@@ -1674,35 +1674,15 @@
     "failed": "Mimo belum bisa menjawab. Isi kontenmu tidak berubah, dan pesanmu masih ada di kotak. Kirim sekali lagi.",
     "script": {
       "hello": "Mau diubah apanya? Tulis saja. Teks slide dan petunjuk gambarnya bisa aku ganti.",
-      "placeholder": "Misal: gambar slide 2 jadi orang menyeduh kopi",
-      "pictures": "Isi petunjuk gambar tiap slide",
-      "idea1": "Buat pembuka lebih menarik",
-      "idea2": "Lebih santai",
-      "idea3": "Lebih singkat",
-      "slide": {
-        "idea1": "Lebih santai",
-        "idea2": "Lebih singkat",
-        "idea3": "Lebih jelas"
-      },
-      "picture": {
-        "idea1": "Lebih terang",
-        "idea2": "Tanpa orang",
-        "idea3": "Lebih dekat"
-      }
+      "placeholder": "Misal: gambar slide 2 jadi orang menyeduh kopi"
     },
     "post": {
       "hello": "Ada yang mau diperbaiki? Caption langsung aku ubah. Untuk slide, aku siapkan perubahannya, kamu yang tekan tombolnya.",
-      "placeholder": "Misal: ganti gambar slide ini jadi cangkir kopi",
-      "idea1": "Ganti gambar di slide ini",
-      "idea2": "Ringkas caption",
-      "idea3": "Tambah ajakan di akhir caption"
+      "placeholder": "Misal: ganti gambar slide ini jadi cangkir kopi"
     },
     "reel": {
       "hello": "Captionnya mau diubah apanya? Tulis saja.",
-      "placeholder": "Misal: caption lebih singkat",
-      "idea1": "Ringkas caption",
-      "idea2": "Tambah ajakan di akhir caption",
-      "idea3": "Tambah tagar yang pas"
+      "placeholder": "Misal: caption lebih singkat"
     },
     "wish": "Ubah slide {number}",
     "wishCost": "Ubah slide {number} · ≈ {share}",
@@ -1720,6 +1700,59 @@
       "locked": "Konten ini sudah terbit atau sedang diterbitkan, jadi tidak bisa diubah.",
       "busy": "Mimo lagi ramai. Coba kirim lagi sebentar lagi.",
       "answer": "Mimo belum menemukan hasil yang pas. Coba tulis permintaannya dengan kata lain."
+    },
+    "topics": {
+      "opening": "Pembuka",
+      "content": "Isi",
+      "tone": "Gaya",
+      "closing": "Ajakan",
+      "picture": "Gambar"
+    },
+    "options": {
+      "use": "Pakai nomor {number}",
+      "more": "3 pilihan lain",
+      "moreRequest": "Kasih 3 pilihan lain yang beda dari tadi."
+    },
+    "ask": {
+      "threeHooks": { "name": "3 pilihan hook", "request": "Kasih 3 pilihan hook buat slide 1, nanti aku pilih satu." },
+      "warning": { "name": "Jadi peringatan", "request": "Ubah judul slide 1 jadi peringatan yang menyapa pembaca dengan \"kamu\". Sebut risiko nyata yang memang dibahas di isinya." },
+      "curious": { "name": "Bikin penasaran", "request": "Ubah judul slide 1 supaya bikin penasaran. Sebut hal paling tak terduga dari isinya, tapi simpan jawabannya untuk slide berikutnya." },
+      "hookNumber": { "name": "Pakai angka", "request": "Ubah judul slide 1 supaya menonjolkan angka paling kuat yang sudah ada di isinya. Jangan pakai angka baru." },
+      "myth": { "name": "Bantah anggapan", "request": "Ubah judul slide 1 supaya membantah anggapan yang sering dipercaya orang soal topik ini. Jawabannya harus ada di isi." },
+      "shorter": { "name": "Lebih ringkas", "request": "Ringkas teks di slide isi. Poin pentingnya jangan hilang." },
+      "example": { "name": "Tambah contoh", "request": "Tambahkan satu contoh sehari-hari yang singkat di tiap slide isi, supaya gampang dibayangkan. Jangan pakai angka baru." },
+      "noRepeat": { "name": "Hapus yang dobel", "request": "Cari poin yang berulang di slide isi, lalu ganti dengan hal penting yang belum dibahas." },
+      "keepSwiping": { "name": "Bikin lanjut geser", "request": "Rapikan urutan dan sambungan slide isi, supaya tiap slide bikin orang mau lanjut ke slide berikutnya." },
+      "casual": { "name": "Lebih santai", "request": "Ubah gaya bahasa semua slide jadi lebih santai, seperti ngobrol dengan teman." },
+      "firm": { "name": "Lebih tegas", "request": "Ubah gaya bahasa semua slide jadi lebih tegas dan langsung ke intinya." },
+      "story": { "name": "Seperti cerita", "request": "Ubah semua slide jadi mengalir seperti cerita, dari masalah sampai jalan keluarnya. Jangan mengarang kejadian atau orang." },
+      "plainWords": { "name": "Tanpa istilah sulit", "request": "Ganti istilah sulit di semua slide dengan kata sehari-hari." },
+      "askSave": { "name": "Ajak simpan", "request": "Ubah slide terakhir jadi ajakan menyimpan post ini, dan sebut kapan isinya bakal berguna." },
+      "askComment": { "name": "Ajak komentar", "request": "Ubah slide terakhir jadi ajakan komentar, dengan satu pertanyaan yang gampang dijawab soal topik ini." },
+      "askShare": { "name": "Ajak bagikan", "request": "Ubah slide terakhir jadi ajakan mengirim post ini ke teman, dan sebut teman seperti apa yang butuh." },
+      "askDm": { "name": "Ajak kirim DM", "request": "Ubah slide terakhir jadi ajakan kirim DM, dan sebut apa yang bisa ditanyakan di sana." },
+      "fillPictures": { "name": "Isi yang kosong", "request": "Isi petunjuk gambar di slide yang masih kosong." },
+      "varied": { "name": "Beda tiap slide", "request": "Ubah petunjuk gambar supaya tiap slide beda situasi dan sudut pandang, tapi tetap cocok dengan teksnya." },
+      "realScene": { "name": "Suasana nyata", "request": "Ubah petunjuk gambar semua slide jadi suasana nyata sehari-hari yang cocok dengan teksnya." },
+      "closeUp": { "name": "Detail dari dekat", "request": "Ubah petunjuk gambar semua slide supaya menampilkan satu benda atau detail penting dari dekat." },
+      "peopleAtWork": { "name": "Ada orangnya", "request": "Ubah petunjuk gambar semua slide supaya ada orang yang sedang melakukan hal yang dibahas di teksnya." },
+      "slideShorter": { "name": "Lebih ringkas", "request": "Ringkas teks slide ini. Poin pentingnya jangan hilang." },
+      "slideExample": { "name": "Tambah contoh", "request": "Tambahkan satu contoh sehari-hari yang singkat di slide ini. Jangan pakai angka baru." },
+      "slidePlain": { "name": "Lebih jelas", "request": "Tulis ulang slide ini dengan kata sehari-hari, supaya langsung paham sekali baca." },
+      "slideCasual": { "name": "Lebih santai", "request": "Ubah gaya bahasa slide ini jadi lebih santai, seperti ngobrol dengan teman." },
+      "pictureFill": { "name": "Pilihkan gambar", "request": "Tulis petunjuk gambar yang paling cocok dengan teks slide ini." },
+      "pictureReal": { "name": "Suasana nyata", "request": "Tulis petunjuk gambar slide ini berupa suasana nyata sehari-hari yang cocok dengan teksnya." },
+      "pictureDetail": { "name": "Satu benda", "request": "Tulis petunjuk gambar slide ini berupa satu benda dari dekat yang cocok dengan teksnya." },
+      "picturePeople": { "name": "Ada orangnya", "request": "Tulis petunjuk gambar slide ini berupa orang yang sedang melakukan hal yang dibahas di teksnya." },
+      "pictureBright": { "name": "Lebih terang", "request": "Buat gambar ini lebih terang dan cerah." },
+      "pictureClose": { "name": "Lebih dekat", "request": "Ambil gambar ini dari lebih dekat, fokus ke satu benda utamanya." },
+      "pictureAngle": { "name": "Ganti sudut", "request": "Ganti gambar ini ke sudut pandang atau situasi lain yang tetap cocok dengan teks slidenya." },
+      "pictureNoPeople": { "name": "Tanpa orang", "request": "Ubah gambar ini jadi tanpa orang." },
+      "captionHook": { "name": "Hook lebih kuat", "request": "Ubah kalimat pertama caption supaya bikin orang mau baca lanjutannya. Isinya tetap sesuai post ini." },
+      "captionShorter": { "name": "Ringkas caption", "request": "Ringkas caption ini. Poin penting dan tagarnya tetap." },
+      "captionInvite": { "name": "Tambah ajakan", "request": "Tambahkan satu ajakan yang cocok dengan isi post ini di akhir caption, sebelum tagar." },
+      "captionTags": { "name": "Tagar yang pas", "request": "Tambahkan 3 sampai 5 tagar yang pas dengan isi caption ini." },
+      "slidePicture": { "name": "Ganti gambar", "request": "Ganti gambar di slide ini dengan situasi lain yang tetap cocok dengan teksnya." }
     }
   },
   "slideCards": {
