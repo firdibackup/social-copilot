@@ -4,6 +4,7 @@ import { loadSlidePhotos, type SlidePhoto } from './assets'
 import { loadAttachment } from './attachments'
 import { getBrandVisual, loadReferenceImage, VISUAL_BODY_BUDGET, type BrandVisual } from './brand'
 import { buildImagePrompt, drawImage, EDIT_PROPORTIONS, imageErrorMessage, imageLog, PhotoAreaMissing } from './image-ai'
+import { DESIGN_STYLES, type DesignStyleId } from './design-styles'
 import type { ImageInput } from './image-options'
 import { NO_COPIED_LOGO } from './logo-options'
 import { chatCompletion, generateImage, RouterApiError } from './nine-router'
@@ -240,6 +241,21 @@ describe('design styles in the prompt', () => {
     expect(carousel('cta')).toContain('CTA layout: centred, one short bold line')
     expect(carousel('isi')).not.toContain('Cover layout')
     for (const role of ['cover', 'isi', 'cta'] as const) expect(carousel(role)).toContain('Design style: Minimalis Modern.')
+  })
+
+  it.each(Object.keys(DESIGN_STYLES) as DesignStyleId[])('draws a post in the style picked for it, %s, over the brand’s own', (id) => {
+    const style = DESIGN_STYLES[id]
+    const own: BrandVisual = { ...BRAND, designStyle: id === 'bold' ? 'natural' : 'bold', visualStyle: 'Cat air lembut' }
+    for (const role of ['cover', 'isi', 'cta'] as const) {
+      for (const brand of [own, null]) {
+        const prompt = buildImagePrompt({ ...INPUT, style: id, slide: { index: 2, count: 5, role } }, brand, [])
+        expect(prompt).toContain(`Design style: ${style.label}.`)
+        expect(prompt).toContain(style.look)
+        expect(prompt).toContain(style.layouts[role])
+        expect(prompt).not.toContain('Cat air lembut')
+      }
+    }
+    expect(buildImagePrompt({ ...INPUT, style: id, slide: { index: 1, count: 5, role: 'cover' } }, own, [])).toContain('Brand colours:')
   })
 
   it('takes the style’s fonts when the owner picked none', () => {

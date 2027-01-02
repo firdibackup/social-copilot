@@ -208,6 +208,14 @@ describe('durable content worker', () => {
       expect(polaOf()).toBe(false)
     })
 
+    it('leaves the pola out when the owner picked a style, so its look decides', async () => {
+      await processContentJob({ ...job, kind: 'content', payload: { request: { ...request, referenceId: null, style: 'bold' } } })
+
+      expect(referencesOf()).toEqual(none)
+      expect(polaOf()).toBe(false)
+      expect(templateOf()).toBeNull()
+    })
+
     it('follows a pack the owner picked, and refuses one that is gone', async () => {
       const note = 'Canva: Blue Tips (https://www.canva.com/templates/EAHPtg5PCL8-blue-tips/)'
       vi.mocked(listTemplateBank).mockResolvedValue([

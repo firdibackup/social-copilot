@@ -140,7 +140,7 @@ export async function processSlide({ userId, accountId, attemptCount, slide, lea
       'content_slide',
       { postId: slide.postId, position: slide.position, headline: slide.headline, scene: slide.scene },
       async () => {
-        const [post, unfinished, { palette, original, language }] = await Promise.all([
+        const [post, unfinished, { palette, original, style, language }] = await Promise.all([
           getPost(userId, slide.postId), listUnfinishedSlides(userId, slide.postId), postLook(userId, slide.postId),
         ])
         if (!post) throw new SlideError('Post tidak ditemukan.')
@@ -165,6 +165,7 @@ export async function processSlide({ userId, accountId, attemptCount, slide, lea
           slide: position,
           palette,
           original,
+          style,
           language,
           design,
           postId: slide.postId,

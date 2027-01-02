@@ -3,6 +3,7 @@ import type { ContentLanguage, Locale } from './ai-language'
 import { getContentLanguage } from './brand'
 import type { ContentRequest } from './content-options'
 import type { TextDensity } from './density-options'
+import type { DesignStyleId } from './design-styles'
 import type { ScriptSlide } from './script-options'
 import type { TemplateJobRequest } from './template-job-options'
 import { hasStorageRoom, StorageFullError } from './storage-quota'
@@ -48,14 +49,15 @@ export const jobPalette = (job: ContentJob | null): string | undefined =>
   job?.payload.request?.palette ?? (job?.payload.template?.original ? undefined : job?.payload.template?.palette)
 
 /**
- * The post's palette and content language, read from the job that made it (a post made by hand has neither): its
- * slides and later edits keep the palette, and a pola slide's swipe button the language.
+ * The post's palette, style and content language, read from the job that made it (a post made by hand has none): its
+ * slides and later edits keep the palette, its slides the design style, and a pola slide's swipe button the language.
  */
-export async function postLook(userId: string, postId: string): Promise<{ palette?: string; original?: boolean; language?: ContentLanguage }> {
+export async function postLook(userId: string, postId: string): Promise<{ palette?: string; original?: boolean; style?: DesignStyleId; language?: ContentLanguage }> {
   const job = await getContentJob(userId, postId)
   return {
     palette: jobPalette(job),
     ...(job?.payload.request?.original ? { original: true } : {}),
+    ...(job?.payload.request?.style ? { style: job.payload.request.style } : {}),
     language: job?.payload.language ?? job?.payload.request?.language,
   }
 }

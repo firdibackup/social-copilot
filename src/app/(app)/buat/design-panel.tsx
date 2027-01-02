@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { useId, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { OFFERED_SETS, TEMPLATE_SETS, templateSet, type TemplateSet } from '@/content/templates'
 import { palettePreset, paletteShortlist, presetColors } from '@/lib/brand-presets'
+import { isDesignStyle, type DesignStyleId } from '@/lib/design-styles'
 import { PaletteDialog, PaletteOption } from '@/components/palette-dialog'
 import { brandTint, TEMPLATE_COLOR_ROLES, type BrandTint } from '@/lib/template-brand'
 import { ideaShape, isTemplateKind, shapePair, topicField, type IdeaShape, type TemplateKind } from '@/lib/template-pick'
@@ -28,6 +29,8 @@ export interface DesignChoice {
   original: boolean
   /** A ready palette (PALETTE_PRESETS id) for this content instead of the brand's colours; null for the brand's. */
   palette: string | null
+  /** Desain AI only: a design style for this content instead of the brand's; null leaves it to AI. */
+  style: DesignStyleId | null
 }
 
 const CHOICE_KEY = 'carousely:desain'
@@ -69,9 +72,10 @@ function parseChoice(raw: string | null): DesignChoice {
     return {
       mode: value?.mode === 'ai' ? 'ai' : 'template', slug, kind: isTemplateKind(value?.kind) ? value.kind : null,
       original: value?.original === true, palette: palettePreset(value?.palette)?.id ?? null,
+      style: isDesignStyle(value?.style) ? value.style : null,
     }
   } catch {
-    return { mode: 'template', slug: AUTO_TEMPLATE, kind: null, original: false, palette: null }
+    return { mode: 'template', slug: AUTO_TEMPLATE, kind: null, original: false, palette: null, style: null }
   }
 }
 
@@ -111,7 +115,7 @@ export const keepDesign = (draft: string, choice: DesignChoice) => writeStored(D
 /**
  * The design of the editor on show. New content opens as Desain AI and a Boost FYP story (`boostId`) as a template
  * picked by AI, whatever was stored (the owner's decision of 2026-12-19): a mode the owner switches to lasts for this
- * content only. The rest of what they change (set, kind, colours) is remembered for the next. `post` and the
+ * content only, and so does a Desain AI style. The rest of what they change (set, kind, colours) is remembered for the next. `post` and the
  * idea its slides are `written` in are the draft, whose whole choice is kept in the browser.
  */
 export function useEditorDesign(boostId?: string, post?: string, written?: string): [DesignChoice, (patch: Partial<DesignChoice>) => void, changed: DesignChoice | undefined] {
@@ -132,7 +136,7 @@ export function useEditorDesign(boostId?: string, post?: string, written?: strin
   return [design, change, own]
 }
 export const editorChoice = (stored: DesignChoice, boost: boolean): DesignChoice =>
-  boost ? { ...stored, mode: 'template', slug: AUTO_TEMPLATE, kind: null } : { ...stored, mode: 'ai' }
+  boost ? { ...stored, mode: 'template', slug: AUTO_TEMPLATE, kind: null, style: null } : { ...stored, mode: 'ai', style: null }
 
 /** The colours a template is filled in: its own, the picked palette's, or the brand's (null without brand colours). */
 export function designTint(choice: DesignChoice, tint: BrandTint | null): BrandTint | null {

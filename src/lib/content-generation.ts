@@ -65,9 +65,10 @@ export async function processContentJob(job: ContentJob): Promise<void> {
     }
     await watch.check()
     // A carousel that follows no design and no image of the owner's takes the Carousely pola (pola-gpt.ts).
-    const pola = request.slides > 1 && !attachment && references.every((slide) => !slide.referenceImageId && !slide.example)
+    // Not in a picked style: the pola has one fixed layout, while a style brings its own look and layouts.
+    const pola = request.slides > 1 && !attachment && !request.style && references.every((slide) => !slide.referenceImageId && !slide.example)
     // One that follows a template pack or the owner's own reference takes template mode (template-system.ts).
-    const template = request.slides > 1 && !attachment && !pola ? references : null
+    const template = request.slides > 1 && !attachment && !pola && !request.style ? references : null
     let slides = 0
     await planContent(job.user_id, request, async (plan) => {
       await watch!.check()

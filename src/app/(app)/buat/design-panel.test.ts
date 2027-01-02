@@ -5,17 +5,21 @@ import { FIELD_SETS, isTemplateField, KIND_SHAPES, SHAPE_SETS, TEMPLATE_KINDS } 
 
 vi.mock('./template-picker', () => ({ brandedPreview: vi.fn(), TemplateThumb: vi.fn() }))
 
-const AI: DesignChoice = { mode: 'ai', slug: 'label-tegas', kind: 'promo', original: true, palette: null }
-const AUTO: DesignChoice = { mode: 'template', slug: AUTO_TEMPLATE, kind: null, original: false, palette: null }
+const AI: DesignChoice = { mode: 'ai', slug: 'label-tegas', kind: 'promo', original: true, palette: null, style: 'bold' }
+const AUTO: DesignChoice = { mode: 'template', slug: AUTO_TEMPLATE, kind: null, original: false, palette: null, style: null }
 
 describe('editorChoice', () => {
   it("opens a story as a template picked by AI and keeps the owner's stored choice as it was", () => {
-    expect(editorChoice(AI, true)).toEqual({ mode: 'template', slug: AUTO_TEMPLATE, kind: null, original: true, palette: null })
+    expect(editorChoice(AI, true)).toEqual({ mode: 'template', slug: AUTO_TEMPLATE, kind: null, original: true, palette: null, style: null })
     expect(AI.mode).toBe('ai')
   })
 
   it('opens other new content as Desain AI, even when a template was stored last time', () => {
     expect(editorChoice(AUTO, false)).toEqual({ ...AUTO, mode: 'ai' })
+  })
+
+  it('starts new content without the style picked for the last one', () => {
+    expect(editorChoice(AI, false).style).toBeNull()
   })
 })
 
@@ -27,6 +31,10 @@ describe('draftDesign', () => {
     expect(draftDesign(kept, undefined, 'b')).toEqual(AUTO)
     expect(draftDesign(kept, 'a', 'b')).toEqual(AI)
     expect(draftDesign(withDraftDesign(kept, 'a', AUTO), 'a')).toEqual(AUTO)
+  })
+
+  it('drops a style that no longer exists', () => {
+    expect(draftDesign(kept!.replace('"bold"', '"hilang"'), 'a')).toEqual({ ...AI, style: null })
   })
 
   it('leaves new content and drafts without a choice to the default, also when what is stored is broken', () => {

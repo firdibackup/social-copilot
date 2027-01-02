@@ -743,8 +743,9 @@ export function ContentEditor({
       topic,
       slides: newSlides,
       format,
-      // One entry of the pool; before the panel loaded, the server picks the starting Acuan.
-      referenceId: (acuanPool.next() ?? AUTO_REFERENCE) || null,
+      // A picked style is the whole look, so no Acuan. Else one entry of the pool; before the panel loaded, the
+      // server picks the starting one.
+      referenceId: design.style ? null : (acuanPool.next() ?? AUTO_REFERENCE) || null,
       // The planner picks the owner's photo for each slide whenever one fits.
       productGroupId: products.length > 0 ? AUTO_PRODUCT : null,
       // The planner picks the pillar itself; a post from an idea keeps the idea's.
@@ -753,6 +754,7 @@ export function ContentEditor({
       density: defaultDensity,
       ideaId: idea?.id ?? null,
       palette: design.palette,
+      style: design.style,
       script: script?.script ?? null,
       attachment,
     }).catch(() => ({ error: FAILED }))

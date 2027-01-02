@@ -361,12 +361,14 @@ const PLAIN_LAYOUTS: Record<LayoutRole, string> = {
  * The cover is never sent to the other slides, so they don't copy it.
  */
 export function buildImagePrompt(
-  input: Pick<ImageInput, 'scene' | 'headline' | 'format' | 'slide'> & Partial<Pick<ImageInput, 'includeLogo'>>,
-  brand: BrandVisual | null,
+  input: Pick<ImageInput, 'scene' | 'headline' | 'format' | 'slide'> & Partial<Pick<ImageInput, 'includeLogo' | 'style'>>,
+  kit: BrandVisual | null,
   images: PromptImage[],
   /** The template's small details this slide gets stamped (marksForSlide): the model keeps their places free. */
   marks: TemplateMark[] = [],
 ): string {
+  // A style picked for this post takes the place of the brand's own and of the look read from its past posts.
+  const brand = kit && input.style ? { ...kit, designStyle: input.style, visualStyle: '' } : kit
   const lines = [`An Instagram post image, ${IMAGE_FORMATS[input.format].aspect}.`]
   const carousel = input.slide !== null && input.slide.count > 1
   if (input.slide && carousel) {
@@ -396,7 +398,7 @@ export function buildImagePrompt(
 
   // A chosen design is the complete design authority. Admin styles and generic brand visual settings are fallbacks,
   // not ingredients to mix into a design the owner already supplied.
-  const style = ruled ? null : styleForBrand(brand)
+  const style = ruled ? null : styleForBrand(brand ?? (input.style ? { designStyle: input.style, visualStyle: '' } : null))
   // A chosen design shows the cover's layout, and a later inner slide follows its sibling's; the recipe would only
   // compete. A text-led single post brings its own layout in the scene.
   const textDesign = !carousel && input.headline.length > HEADLINE_MAX_LENGTH

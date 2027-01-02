@@ -1,6 +1,7 @@
 /** Choices and limits of AI slides, shared by the editor and the server. */
 import type { ContentLanguage } from './ai-language'
 import type { SlideRole } from './brand-options'
+import type { DesignStyleId } from './design-styles'
 import type { TemplateMark } from './mark-options'
 
 /**
@@ -78,6 +79,8 @@ export interface ImageInput extends Slide {
   palette?: string | null
   /** A template-mode slide keeps its template's own colours, not the brand's (ignored with a palette). */
   original?: boolean
+  /** A design style picked for the post in Buat: it replaces the brand kit's design style and visual style. */
+  style?: DesignStyleId | null
   /** The post's content language: the swipe button's words on a pola slide. Indonesian when absent. */
   language?: ContentLanguage
   /**

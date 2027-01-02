@@ -174,11 +174,11 @@ describe('processSlide', () => {
     expect(vi.mocked(drawImage).mock.calls[0].slice(0, 2)).toEqual(['user-1', 'ig-queued'])
   })
 
-  it('draws in the palette the owner picked for the post', async () => {
+  it('draws in the palette and the style the owner picked for the post', async () => {
     vi.mocked(runLogged).mockImplementation(async (_user, _task, _input, ask) => ask())
     vi.mocked(getPost).mockResolvedValue({ media: [] } as never)
     vi.mocked(listUnfinishedSlides).mockResolvedValue([claimed(1).slide])
-    vi.mocked(postLook).mockResolvedValueOnce({ palette: 'hijauSage', language: 'en' })
+    vi.mocked(postLook).mockResolvedValueOnce({ palette: 'hijauSage', style: 'bold', language: 'en' })
     vi.mocked(drawImage).mockReset().mockImplementation(async () => {
       vi.mocked(slideAttemptActive).mockResolvedValue(false)
       return { bytes: new Uint8Array(), prompt: '', sent: [], skipped: [] } as never
@@ -186,6 +186,7 @@ describe('processSlide', () => {
     await processSlide(claimed(1))
     expect(vi.mocked(postLook)).toHaveBeenCalledWith('user-1', claimed(1).slide.postId)
     expect(vi.mocked(drawImage).mock.calls[0][2].palette).toBe('hijauSage')
+    expect(vi.mocked(drawImage).mock.calls[0][2].style).toBe('bold')
     expect(vi.mocked(drawImage).mock.calls[0][2].language).toBe('en')
   })
 
