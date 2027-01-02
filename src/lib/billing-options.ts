@@ -201,8 +201,11 @@ export const usedPercent = (used: number, credits: number) =>
   Math.max(0, Math.min(100, Math.floor((used * 100) / credits)))
 
 
-/** What a cost is as a share of the period's `total` credits, e.g. "6,3%" or "0,2%". */
-export const formatCreditShare = (credits: number, total: number, locale: Locale = 'id') => `${new Intl.NumberFormat(intlLocale(locale), { maximumFractionDigits: 1 }).format((credits / total) * 100)}%`
+/** What a cost is as a share of the period's `total` credits, e.g. "6,3%" or "0,2%". A small cost reads "0,1%", never a free "0%". */
+export const formatCreditShare = (credits: number, total: number, locale: Locale = 'id') => {
+  const share = (credits / total) * 100
+  return `${new Intl.NumberFormat(intlLocale(locale), { maximumFractionDigits: 1 }).format(credits > 0 ? Math.max(0.1, share) : share)}%`
+}
 
 /** e.g. "Rp 99.000", with a no-break space. */
 export const formatRupiah = (amount: number, locale: Locale = 'id') =>
