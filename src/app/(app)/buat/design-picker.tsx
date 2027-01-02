@@ -16,7 +16,7 @@ const lookOf = (choice: DesignChoice) => (choice.mode === 'ai' ? AI_LOOK : choic
 const lookPatch = (look: string): Partial<DesignChoice> => (look === AI_LOOK ? { mode: 'ai' } : { mode: 'template', slug: look })
 
 /** The sets the row shows: six that look nothing alike. */
-const ROW_SETS = ['daftar-rapi', 'kartu-kaca', 'foto-belah', 'kotak-kuning', 'editorial-serif', 'garis-jingga']
+const ROW_SETS = ['kartu-kaca', 'foto-belah', 'kotak-kuning', 'editorial-serif', 'garis-jingga', 'daftar-rapi']
 /** The row's tiles. `extra` is a set picked in the dialog that the row doesn't have: it comes right after the two AI tiles. */
 export const rowLooks = (extra: string | null): string[] => [AI_LOOK, AUTO_TEMPLATE, ...(extra ? [extra] : []), ...ROW_SETS]
 /** The set the row has to add to show what is picked; null when it has it already. */
@@ -37,10 +37,15 @@ interface PickerProps extends LookSource {
 }
 
 function LookCover({ look, width, aiCover, suggested, brand }: LookSource & { look: string; width: number }) {
+  const t = useTranslations('editor.design')
   if (look === AI_LOOK) {
     return aiCover
       ? <MediaImage src={aiCover} className="aspect-[4/5] w-full bg-accent-soft object-cover" />
-      : <span className="flex aspect-[4/5] w-full items-center justify-center bg-accent-soft">{width > 100 ? <MimoMascot size={56} mood="smile" /> : <Sparkles size={14} className="text-accent" aria-hidden="true" />}</span>
+      : (
+        <span className="flex aspect-[4/5] w-full flex-col items-center justify-center gap-2 bg-accent-soft text-center text-xs font-medium text-balance text-accent">
+          {width > 100 ? <><MimoMascot size={56} mood="smile" /><span className="px-2">{t('aiCover')}</span></> : <Sparkles size={14} aria-hidden="true" />}
+        </span>
+      )
   }
   return <TemplateThumb doc={brandedPreview(templateSet(look) ?? suggested, brand)} index={0} width={width} bare />
 }
@@ -96,7 +101,7 @@ function onArrows(event: KeyboardEvent<HTMLElement>) {
 }
 
 /** "Pilih desain" on the page itself: a row of covers in the brand's colours, one tap each, and the way to all of them. */
-export function DesignRow({ onChange, disabled, onAll, compact = false, className = '', ...source }: PickerProps & { onAll: () => void; compact?: boolean; className?: string }) {
+export function DesignRow({ onChange, disabled, onAll, className = '', ...source }: PickerProps & { onAll: () => void; className?: string }) {
   const t = useTranslations('editor.design')
   const title = useId()
   const row = useRef<HTMLDivElement>(null)
@@ -125,8 +130,7 @@ export function DesignRow({ onChange, disabled, onAll, compact = false, classNam
       </div>
       <div ref={row} role="radiogroup" aria-labelledby={title} onKeyDown={onArrows} className="flex gap-3 overflow-x-auto px-4 pt-1.5 [scrollbar-width:none]">
         {rowLooks(extra).map((item) => (
-          <Tile key={item} look={item} on={item === look} disabled={disabled} onPick={() => onChange(lookPatch(item))} {...source}
-            className={`shrink-0 ${compact ? 'w-26' : 'w-28 sm:w-30'}`} />
+          <Tile key={item} look={item} on={item === look} disabled={disabled} onPick={() => onChange(lookPatch(item))} {...source} className="w-30 shrink-0" />
         ))}
       </div>
     </section>

@@ -1134,7 +1134,7 @@ export function ContentEditor({
               </div>
               {job?.status === 'failed' && job.error && <Notice tone="warning">{job.error}</Notice>}
               {/* A phone keeps its first slide in sight: there the bar below has the design. */}
-              <DesignRow {...designRow} compact className="hidden [@media(min-width:48rem)_and_(min-height:38rem)]:block" />
+              <DesignRow {...designRow} className="hidden [@media(min-width:48rem)_and_(min-height:38rem)]:block" />
               <SlideCards slides={cards} onChange={draft.setSlides} readOnly={busy !== null || mimoWorking} changed={mimoChanged} before={lastTurn?.slides?.before ?? cards} target={target} onTarget={setTouched} />
             </>
           ) : (

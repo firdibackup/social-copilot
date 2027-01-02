@@ -53,7 +53,7 @@
       {
         "target": "desain-template",
         "title": "Not sure which template?",
-        "body": "Tap **Automatic template**. The AI chooses one that fits your topic.",
+        "body": "Tap **Auto template**. The AI chooses one that fits your topic.",
         "optional": true
       },
       {
